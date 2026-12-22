@@ -236,6 +236,7 @@ public partial class GpuHost
         TrimUploads(UploadCacheLimit);
         EndPreviousBuffers();
         SweepPinned();
+        SweepUploads();
         StreamAreas(ref size);
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
@@ -601,7 +602,7 @@ public partial class GpuHost
     // A mesh can only have gone when a collection ran.
     private void SweepPinned()
     {
-        int collections = GC.CollectionCount(0);
+        int collections = Collections;
         if (_pins.Count == 0 || collections == _pinCollections) return;
         _pinCollections = collections;
         _pins.RemoveAll(pin =>

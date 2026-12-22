@@ -12,6 +12,9 @@ internal sealed unsafe partial class CocoaWindow
     private static readonly Dictionary<nint, CocoaWindow> Views = [];
     private static nint _blankCursor;
 
+    private const nuint FullScreenStyle = 1 << 14; // NSWindowStyleMaskFullScreen
+    private const nuint FullScreenNone = 1 << 9; // NSWindowCollectionBehaviorFullScreenNone
+
     private readonly nuint _style;
     private CursorState _pointer = new(true, CursorShape.Arrow, false);
     private WindowMode _mode;
@@ -19,6 +22,9 @@ internal sealed unsafe partial class CocoaWindow
     // The display whose mode exclusive fullscreen changed, the desktop mode to restore and the one it asked for.
     private (uint Display, nint Desktop, nint Wanted)? _changed;
     private bool _modeApplied;
+    // The window's collection behavior outside Mantis's own fullscreen, and whether macOS is animating it between Spaces.
+    private nuint _behavior;
+    private bool _changingSpace;
 
     [LibraryImport(Graphics)] private static partial nint CGDisplayCopyAllDisplayModes(uint display, nint options);
     [LibraryImport(Graphics)] private static partial nint CGDisplayCopyDisplayMode(uint display);
@@ -46,6 +52,50 @@ internal sealed unsafe partial class CocoaWindow
 
     [UnmanagedCallersOnly]
     private static byte Yes(nint self, nint selector) => 1;
+
+    private static void RegisterFullScreenMethods(nint cls)
+    {
+        foreach (string name in (string[])["windowWillEnterFullScreen:", "windowWillExitFullScreen:"])
+            class_addMethod(cls, Sel(name), (nint)(delegate* unmanaged<nint, nint, nint, void>)&WillChangeSpace, "v@:@");
+        foreach (string name in (string[])["windowDidEnterFullScreen:", "windowDidExitFullScreen:",
+            "windowDidFailToEnterFullScreen:", "windowDidFailToExitFullScreen:"])
+            class_addMethod(cls, Sel(name), (nint)(delegate* unmanaged<nint, nint, nint, void>)&DidChangeSpace, "v@:@");
+    }
+
+    [UnmanagedCallersOnly]
+    private static void WillChangeSpace(nint self, nint selector, nint notification)
+    {
+        if (Delegates.TryGetValue(self, out var window)) window._changingSpace = true;
+    }
+
+    [UnmanagedCallersOnly]
+    private static void DidChangeSpace(nint self, nint selector, nint notification)
+    {
+        if (Delegates.TryGetValue(self, out var window)) window._changingSpace = false;
+    }
+
+    private bool InFullScreenSpace => _changingSpace || (SendUInt(_window, Sel("styleMask")) & FullScreenStyle) != 0;
+
+    // The green button and Mission Control give the window a fullscreen Space of its own. AppKit throws, which ends
+    // the process, when the style mask loses its fullscreen bit there, so leave the Space and wait for the animation.
+    private bool LeaveFullScreenSpace()
+    {
+        long deadline = Environment.TickCount64 + 5000;
+        bool asked = false;
+        while (InFullScreenSpace)
+        {
+            if (Environment.TickCount64 >= deadline) return false;
+            // AppKit ignores the request during an animation.
+            if (!_changingSpace && !asked)
+            {
+                Send(_window, Sel("toggleFullScreen:"), (nint)0);
+                asked = true;
+            }
+            Pump();
+            Thread.Sleep(5);
+        }
+        return true;
+    }
 
     private static double PrimaryHeight()
     {
@@ -128,7 +178,7 @@ internal sealed unsafe partial class CocoaWindow
 
     public override void MoveToMonitor(Monitor monitor)
     {
-        if (_mode != WindowMode.Windowed) return;
+        if (_mode != WindowMode.Windowed || InFullScreenSpace) return;
         using var pool = new Pool();
         nint screen = ScreenFor(monitor.Id);
         if (screen == 0) return;
@@ -147,6 +197,7 @@ internal sealed unsafe partial class CocoaWindow
     public override bool SetMode(WindowMode mode, Monitor? monitor, DisplayMode? displayMode)
     {
         using var pool = new Pool();
+        if (!LeaveFullScreenSpace()) return false;
         monitor ??= CurrentMonitor();
         if (_mode == WindowMode.Windowed && mode != WindowMode.Windowed) _windowedFrame = SendRect(_window, Sel("frame"));
         if (_changed != null && (mode != WindowMode.ExclusiveFullscreen || displayMode == null || _changed.Value.Display.ToString() != monitor?.Id))
@@ -161,6 +212,7 @@ internal sealed unsafe partial class CocoaWindow
             _mode = WindowMode.Windowed;
             Send(_app, Sel("setPresentationOptions:"), (nuint)0);
             Send(_window, Sel("setStyleMask:"), _style);
+            Send(_window, Sel("setCollectionBehavior:"), _behavior);
             Send(_window, Sel("setLevel:"), (nint)0);
             Send(_window, Sel("setFrame:display:"), _windowedFrame, (byte)1);
             Send(_window, Sel("makeFirstResponder:"), _view);
@@ -187,6 +239,12 @@ internal sealed unsafe partial class CocoaWindow
         }
         nint screen = ScreenFor(monitor.Id);
         if (screen == 0) return false;
+        if (_mode == WindowMode.Windowed)
+        {
+            // Keep macOS from moving the undecorated window into a fullscreen Space.
+            _behavior = SendUInt(_window, Sel("collectionBehavior"));
+            Send(_window, Sel("setCollectionBehavior:"), FullScreenNone);
+        }
         _mode = mode;
         Send(_window, Sel("setStyleMask:"), (nuint)0); // NSWindowStyleMaskBorderless
         Send(_window, Sel("setFrame:display:"), SendRect(screen, Sel("frame")), (byte)1);

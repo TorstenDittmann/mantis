@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.7 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.11 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## From beta.6
 
@@ -14,6 +14,20 @@ Update the tool and run `mantis prepare` for projects with custom surfaces befor
 2. Use `blend` for whatever moves. See [smooth motion](projects.md#smooth-motion-on-fast-displays). A game that ignores it looks as it did before.
 
 Rules, replays, recordings and captures do not change. The tick rate is still 60 ticks per second.
+
+## From beta.9
+
+Rebuild with the updated SDK. For games with `Art/prepare.json`, run `mantis prepare` with the same target you used previously. Check custom surfaces, foliage and fog in representative scenes before shipping.
+
+## From beta.10
+
+Games compile without changes. Rebuild with the updated SDK and run `mantis prepare` for games with `Art/prepare.json`. Three defaults change how terrain and plants look and what they cost:
+
+- Plants dissolve between detail levels and at the end of their distance. Without temporal anti-aliasing the pattern can show up close. Set `FoliageLayer.Blend` to false to switch at once, as before.
+- Terrain moves its vertices between detail levels in small steps.
+- The shadows of the ground no longer depend on the camera. Far ground can cast more shadow triangles than before, and `TerrainGeometry.ShadowError` trades detail for speed. See the [terrain guide](terrain.md).
+
+[Detail streaming](detail-streaming.md) and placing plants on worker threads are off until a game asks for them.
 
 ## Platform scope
 
@@ -40,7 +54,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.11 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -49,7 +63,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.7 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.11 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 

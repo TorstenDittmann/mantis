@@ -151,6 +151,22 @@ public sealed class CameraDirector
         }
     }
 
+    /// <summary>
+    /// Show <paramref name="pose"/> for this tick instead of the active rig, for a scripted shot. Call it after
+    /// <see cref="Tick"/>. The rig keeps following its focus underneath, and the next Tick shows it again.
+    /// <paramref name="cut"/> starts a new shot. <see cref="TimelinePlayer.Direct"/> calls this for a cutscene.
+    /// </summary>
+    public void Show(CameraPose pose, bool cut = false)
+    {
+        if (!CameraRig.Finite(pose.Eye) || !CameraRig.Finite(pose.Target) || !float.IsFinite(pose.Roll)
+            || !(pose.FieldOfView is > 0 and < MathF.PI) || Vector3.DistanceSquared(pose.Eye, pose.Target) < 1e-10f)
+            throw new ArgumentOutOfRangeException(nameof(pose), "Expected a finite camera pose with a viewing direction and a field of view.");
+        Pose = pose;
+        if (!cut) return;
+        PreviousPose = pose;
+        Shot++;
+    }
+
     /// <summary>The camera part of the way from the previous tick to the last one, for interpolated Draw.</summary>
     public CameraPose PoseAt(float blend) =>
         blend >= 1 ? Pose : blend <= 0 ? PreviousPose : CameraPose.Lerp(PreviousPose, Pose, blend);
@@ -184,7 +200,7 @@ public sealed class CameraDirector
 
     // Move the eye in a straight line and turn the view direction, so the aim does not swing through
     // the space between two distant targets.
-    private static CameraPose Mix(CameraPose from, CameraPose to, float amount)
+    internal static CameraPose Mix(CameraPose from, CameraPose to, float amount)
     {
         var a = Direction(from);
         var b = Direction(to);

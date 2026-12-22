@@ -96,6 +96,8 @@ public override void Loops(AudioLoops loops) =>
 
 The offset is in clip time, so `Pitch` does not move it. A loop wraps it into one cycle and applies it each time its voice starts, including after a mute or a hold. Changing it while the loop plays has no effect until the loop restarts. A one-shot uses the same offset and stays silent when it would start past its end. `SoundClip.Duration` gives the clip length in seconds. A negative or non-finite offset throws. Hosts built with the older `StartVoice` callback ignore the offset and start every voice at the top.
 
+For dialogue and music that stay in step with a cutscene through pauses and skips, use [`TimelineSounds`](timeline.md#sound).
+
 ## Bend pitch
 
 `Pitch` sets the playback rate of any sound, one-shot or loop, from 1/8 to 8. A value of 2 plays an octave higher and twice as fast, and 0.5 an octave lower and half as fast. A one-shot keeps the pitch of the event that started it. Hosts resample with linear interpolation.
