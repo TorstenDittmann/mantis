@@ -16,7 +16,7 @@ internal sealed class Snowfall
     private readonly ShaderMaterial _look;
     private readonly Atlas _roofs = new(Across, Down, new byte[Across * Down * 4]);
     private readonly Vertex[] _vertices; private readonly uint[] _indices;
-    private Vector3 _gone, _before; private bool _open;
+    private Vector3 _gone, _before; private int _holes;
 
     public Snowfall(Assets assets, IReadOnlyList<WeatherShelter> roofs)
     {
@@ -27,22 +27,23 @@ internal sealed class Snowfall
             for (int c = 0; c < 4; c++) v[i * 4 + c] = new(at, Vector3.UnitY, kind, new(c is 0 or 3 ? -1 : 1, c < 2 ? -1 : 1));
             uint o = (uint)i * 4; (n[i * 6], n[i * 6 + 1], n[i * 6 + 2], n[i * 6 + 3], n[i * 6 + 4], n[i * 6 + 5]) = (o, o + 1, o + 2, o, o + 2, o + 3);
         }
-        (_vertices, _indices) = (v, n); Map(roofs, false);
+        (_vertices, _indices) = (v, n); Map(roofs, []);
         _look = assets.Surface("night_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, Order = 1 })
             .With("plot", Area).With("roofs", new TextureMap(_roofs, WrapS: 33071, WrapT: 33071, MinFilter: 9728, MagFilter: 9728));
     }
 
     // The height of the highest roof over each patch of ground, in two bytes.
-    private void Map(IReadOnlyList<WeatherShelter> roofs, bool open)
+    private void Map(IReadOnlyList<WeatherShelter> roofs, List<(Vector3 Min, Vector3 Max)> holes)
     {
         for (int y = 0; y < Down; y++) for (int x = 0; x < Across; x++)
         {
             var at = new Vector2(Area.X + (x + .5f) * Area.Z / Across, Area.Y + (y + .5f) * Area.W / Down); float top = -40;
-            foreach (var r in roofs) if (at.X > r.Min.X && at.X < r.Max.X && at.Y > r.Min.Z && at.Y < r.Max.Z && !(open && r.Max.Y == Layout.HallTall)) top = MathF.Max(top, r.Max.Y);
+            foreach (var r in roofs) if (at.X > r.Min.X && at.X < r.Max.X && at.Y > r.Min.Z && at.Y < r.Max.Z) top = MathF.Max(top, r.Max.Y);
+            foreach (var h in holes) if (at.X > h.Min.X && at.X < h.Max.X && at.Y > h.Min.Z && at.Y < h.Max.Z) top = -40;
             int code = (int)Math.Clamp((top + 40) / 140 * 65535, 0, 65535), p = (y * Across + x) * 4;
             (_roofs.Pixels[p], _roofs.Pixels[p + 1], _roofs.Pixels[p + 2], _roofs.Pixels[p + 3]) = ((byte)(code >> 8), (byte)code, 0, 255);
         }
-        _roofs.MarkPixelsChanged(); _open = open;
+        _roofs.MarkPixelsChanged(); _holes = holes.Count;
     }
 
     public void Reset() => _gone = _before = default;
@@ -55,9 +56,9 @@ internal sealed class Snowfall
         var turn = new Vector3(_gone.X > 1056 ? 1056 : _gone.X < 0 ? -1056 : 0, _gone.Y > 320 ? 320 : 0, _gone.Z > 1056 ? 1056 : _gone.Z < 0 ? -1056 : 0); _gone -= turn; _before -= turn;
     }
 
-    public void Draw(Scene scene, in Sight sight, Vector3 wind, float amount, bool hallOpen, IReadOnlyList<WeatherShelter> roofs)
+    public void Draw(Scene scene, in Sight sight, Vector3 wind, float amount, List<(Vector3 Min, Vector3 Max)> holes, IReadOnlyList<WeatherShelter> roofs)
     {
-        if (hallOpen != _open) Map(roofs, hallOpen);
+        if (holes.Count != _holes) Map(roofs, holes);
         if (amount <= .01f) return;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
         var look = _look.With("carry", new Vector4(gone, Fall)).With("gust", new Vector4(wind.X, 0, wind.Z, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0));

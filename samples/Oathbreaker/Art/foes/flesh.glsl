@@ -1,0 +1,53 @@
+// Dead skin, claws and teeth. The vertex color carries the point on the unposed body in metres, and in its last number
+// four times the part's number plus how sharp the edge is. UV holds the light that reaches the point and what was painted
+// there: below one half the flesh has died off, above it is bloody.
+//   pale   rgb of the skin, roughness
+//   dead   rgb of what has died off and of the hollows, amount
+//   blood  rgb of the blood, its roughness
+//   look   strength of the pores, veins, soft light through the skin, 1 for horn and 9 for eyes
+float hash31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+    vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(hash31(c), hash31(c + vec3(1, 0, 0)), f.x), mix(hash31(c + vec3(0, 1, 0)), hash31(c + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash31(c + vec3(0, 0, 1)), hash31(c + vec3(1, 0, 1)), f.x), mix(hash31(c + vec3(0, 1, 1)), hash31(c + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float cloud(vec3 p) { return .55 * noise3(p) + .29 * noise3(p * 2.03 + 7.1) + .16 * noise3(p * 4.1 + 3.7); }
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 p = i.color.xyz; float part = floor(i.color.w / 4. + .001), bend = i.color.w - part * 4.;
+    float open = clamp(i.uv.x, 0., 1.), paint = clamp(i.uv.y, 0., 1.);
+    vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    vec3 wx = dFdx(i.position), wy = dFdy(i.position), bx = dFdx(p), by = dFdy(p);
+    vec3 blend = pow(abs(normalize(cross(bx, by) + 1e-12)), vec3(5.)); blend /= blend.x + blend.y + blend.z;
+    vec3 q = p + part * vec3(.37, .73, .19) * look.w;
+    vec4 tx = texture(hide, q.zy * 7.), ty = texture(hide, q.xz * 7.), tz = texture(hide, q.xy * 7.);
+    vec4 fx = texture(hide, q.yz * 19.), fy = texture(hide, q.zx * 19.), fz = texture(hide, q.yx * 19.);
+    vec4 t = tx * blend.x + ty * blend.y + tz * blend.z, f = fx * blend.x + fy * blend.y + fz * blend.z;
+    vec2 ax = tx.xy * 2. - 1., ay = ty.xy * 2. - 1., az = tz.xy * 2. - 1., cx = fx.xy * 2. - 1., cy = fy.xy * 2. - 1., cz = fz.xy * 2. - 1.;
+    vec3 slope = .55 * (blend.x * vec3(0., ax.y, ax.x) + blend.y * vec3(ay.x, 0., ay.y) + blend.z * vec3(az.x, az.y, 0.));
+    slope += .75 * (blend.x * vec3(0., cx.x, cx.y) + blend.y * vec3(cy.y, 0., cy.x) + blend.z * vec3(cz.y, cz.x, 0.));
+
+    float broad = cloud(q * 11.), fine = cloud(q * 70.);
+    float ridge = clamp((bend - .54) * 5., 0., 1.), hollow = clamp((.47 - bend) * 5., 0., 1.);
+    // Skin lies thin and yellow over bone, and the blood that is left has sunk into the hollows.
+    float sunk = clamp((1. - open) * 1.15 + hollow * .55 + .55 * (broad - .5), 0., 1.);
+    vec3 color = pale.rgb * (.80 + .42 * t.a) * mix(vec3(1.), vec3(1.10, 1.0, .82), ridge * .8);
+    color = mix(color, color * vec3(.70, .52, .60), smoothstep(.42, .72, broad) * .75 * look.y * 1.8);
+    color = mix(color, vec3(.085, .095, .085), smoothstep(.25, .9, t.b) * look.y * (1. - .5 * ridge) * smoothstep(.30, .62, noise3(q * 9. + 4.)));
+    color = mix(color, dead.rgb, dead.a * smoothstep(.22, .95, sunk));
+    float black = smoothstep(.0, .42, .5 - paint); color = mix(color, dead.rgb * .55, black * .94);
+    float rough = pale.w + .16 * (t.a - .5) + .12 * sunk - .08 * ridge - .10 * black;
+    // Blood runs, pools and dries at its edge.
+    float wet = smoothstep(.10, .34, (paint - .5) * 1.15 + .30 * (fine - .5) + .22 * (t.a - .5)), rim = wet * (1. - smoothstep(.55, .95, wet));
+    color = mix(color, blood.rgb * (.55 + .9 * fine), wet * .96); color = mix(color, blood.rgb * .35, rim * .6); rough = mix(rough, blood.w + .30 * rim + .18 * fine, wet);
+    s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .95); s.occlusion = mix(1., open, .95);
+    s.translucency = look.z * vec3(.55, .16, .10) * (1. - wet) * (1. - black);
+
+    // Eyes throw light back, as a wolf's do.
+    if (look.w > 8.) { float glint = pow(clamp(dot(n, i.view), 0., 1.), 26.); s.baseColor = pale.rgb; s.roughness = .12; s.translucency = vec3(0.); s.emissive = vec3(.80, .13, .025) * glint; s.normal = n; return; }
+
+    slope *= .62 * look.x * (1. - .72 * wet);
+    vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
+    vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14);
+    float steep = length(lift); lift *= min(1., .85 / max(steep, 1e-6)); s.normal = normalize(n - lift);
+}

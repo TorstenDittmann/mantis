@@ -106,7 +106,7 @@ internal sealed class Ruin
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
     private static Vector3[] Points(string name)
     {
-        if (Hulls.TryGetValue(name, out var known)) return known; var kit = Kit.Load("hall").TryGetValue(name, out var c) || Kit.Load("rubble").TryGetValue(name, out c) ? c : Kit.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
         return Hulls[name] = [.. picks.Order().Select(i => from[i].Position)];
     }

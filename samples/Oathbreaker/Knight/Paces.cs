@@ -7,18 +7,18 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>
-/// OATH_STAGE=yard: one fighter on an empty floor under the armoury's lamps, who stands, walks, runs, turns, rolls and strikes, for judging
+/// OATH_STAGE=paces: one fighter on an empty floor under the armoury's lamps, who stands, walks, runs, turns, rolls and strikes, for judging
 /// everything that hangs on a body and moves with it. OATH_WHO names a kind of <see cref="Sheet.Kinds"/>, OATH_SIDE turns the camera by degrees and
 /// OATH_NEAR is its distance.
 /// </summary>
-internal sealed class Yard
+internal sealed class Paces
 {
     private readonly World _world; private readonly Bodies _bodies = new(); private readonly Kind _kind; private int _tick;
     private readonly float _side = float.TryParse(Environment.GetEnvironmentVariable("OATH_SIDE"), out float d) ? d * PI / 180 : 0;
     private readonly float _near = float.TryParse(Environment.GetEnvironmentVariable("OATH_NEAR"), out float n) ? n : 3.6f;
     private static WindField Wind(int tick) => WindField.Steady(new(1.6f, -1.1f), .9f, tick / 60.0);
 
-    public Yard()
+    public Paces()
     {
         _kind = Sheet.Kinds[Environment.GetEnvironmentVariable("OATH_WHO") ?? "knight"]();
         var level = new Level([new Floor()]); level.Reset(); _world = new(level); _world.Hero = new("hero", default, 0, _kind) { Ready = true };

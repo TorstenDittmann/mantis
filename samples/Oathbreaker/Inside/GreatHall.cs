@@ -16,7 +16,7 @@ internal sealed class GreatHall(Ruin ruin)
 
     private static Dictionary<string, Carving> Carvings()
     {
-        var all = Kit.Load("hall").Concat(Kit.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (var (name, piece) in Kit.Load("fittings")) all[name] = piece.With(Finish.Fitting); return all;
+        var all = Fittings.Load("hall").Concat(Fittings.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (var (name, piece) in Fittings.Load("fittings")) all[name] = piece.With(Finish.Fitting); return all;
     }
     private static List<Batch> Panes()
     {

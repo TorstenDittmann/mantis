@@ -6,6 +6,8 @@
 //   span   metres that the large tile covers, metres that the small one covers, strength of the relief
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    // Rock breaks in flat faces. Lean the smooth normal toward the true one, so that every ridge stays sharp.
+    vec3 flat_ = cross(dFdx(p), dFdy(p)); float size = dot(flat_, flat_); if (size > 1e-18) { flat_ /= sqrt(size); if (dot(flat_, i.view) < 0.) flat_ = -flat_; n = normalize(mix(n, flat_, .72)); }
     float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
     float away = distance(p, cameraPosition()), close = smoothstep(26., 9., away);
     vec3 w = abs(n); w = w * w * w; w /= w.x + w.y + w.z; w = max(w - .10, 0.); w /= w.x + w.y + w.z;
@@ -31,9 +33,9 @@ void surface(inout Surface s, SurfaceInput i) {
     // Melt water has blackened the hollows and frozen there.
     vec2 wall = vec2(p.x + p.z * 1.13, p.y); float upright = 1. - abs(n.y);
     float tongue = smoothstep(.50, .74, noise2(vec2(wall.x * .83, wall.y * .055)) * .6 + noise2(vec2(wall.x * 3.1, wall.y * .17 + 7.)) * .4 + .22 * (.5 - high));
-    float run = clamp(upright * tongue + wet, 0., 1.); color *= mix(1., .45, run); rough = mix(rough, .42, run);
-    float ice = coat.z * upright * smoothstep(.62, .80, noise2(vec2(wall.x * .47 + 5., wall.y * .045)) * .7 + .4 * tongue - .1 * high);
-    color = mix(color, vec3(.17, .24, .30), .75 * ice); rough = mix(rough, .16, ice); m = normalize(mix(m, n - .25 * sb, .7 * ice));
+    float run = clamp(upright * tongue + wet, 0., 1.); color *= mix(1., .45, run); rough = mix(rough, .52, run);
+    float ice = .75 * coat.z * upright * smoothstep(.66, .84, noise2(vec2(wall.x * .47 + 5., wall.y * .045)) * .7 + .4 * tongue - .1 * high);
+    color = mix(color, vec3(.17, .24, .30), .75 * ice); rough = mix(rough, .30, ice); m = normalize(mix(m, n - .25 * sb, .7 * ice));
     float moss = coat.y * smoothstep(.62, .95, .5 * (1. - high) + .5 * tint + .3 * m.y); color = mix(color, vec3(.026, .036, .014) * (.5 + high), moss);
 
     // Snow holds on every shelf. It fills the hollows first and leaves the brows bare.

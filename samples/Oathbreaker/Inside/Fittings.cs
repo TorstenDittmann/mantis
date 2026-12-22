@@ -15,7 +15,7 @@ internal sealed record Carving(string Name, Mesh[] Levels, float[] Errors, Vecto
 }
 
 /// <summary>The pieces that Art/inside/quarry.cs has packed.</summary>
-internal static class Kit
+internal static class Fittings
 {
     private static readonly Dictionary<string, Dictionary<string, Carving>> Read = [];
 

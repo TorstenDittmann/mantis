@@ -14,7 +14,7 @@ const int All = -1, Some = -2;
     ("first frame", All), ("nothing changed", 0), ("a far wall on the same page fell", 0), ("the wall by a lamp fell", Some),
     ("nothing changed", 0), ("a cart arrived", Some), ("the cart moved", Some), ("the cart stopped", 0), ("the cart left", Some),
     ("nothing changed", 0), ("a lamp moved", 6), ("the lamp moved back", 6), ("the budget fell to 24", All),
-    ("the camera moved a little", 0), ("the camera moved on", Some), ("the wall went up again", Some), ("no lamp asks", 0),
+    ("the camera moved a little", 0), ("the camera moved on", Some), ("the wall went up again", Some), ("no lamp asks", 0), ("the maps got finer", All),
 ];
 
 return await Check.Run(async () =>
@@ -47,6 +47,9 @@ return await Check.Run(async () =>
     var gained = frames[3].CountChanged(frames[2], 20);
     Check.That(gained > 400, ("light through the opened wall", gained));
     Check.That(frames[16].CountChanged(frames[1], 20) > 400, "shadows do not show");
+    // Finer maps only move the edges of the shadows. The street is the one of the step before the budget fell.
+    int edges = frames[17].CountChanged(frames[11], 4), moved = frames[17].CountChanged(frames[11], 60);
+    Check.That(edges > 40 && moved < 1200, ("finer maps", edges, moved));
 
     RenderProbe.Build(browser, "shadow-pool", web: true);
     var results = (await RenderProbe.WebGpu(browser, "shadow-pool",

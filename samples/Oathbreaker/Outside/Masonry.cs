@@ -8,14 +8,15 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>An opening in a wall in metres along it and up. An arched one is round or pointed above <paramref name="Spring"/>.</summary>
-internal readonly record struct Gap(float From, float To, float Bottom, float Top, float Spring = 1e9f, bool Pointed = true)
+/// <param name="Radius">Set for a pointed arch of two true arcs of that radius.</param>
+internal readonly record struct Gap(float From, float To, float Bottom, float Top, float Spring = 1e9f, bool Pointed = true, float Radius = 0)
 {
     /// <summary>Where the opening begins and ends at a height, or an empty span.</summary>
     public (float From, float To) At(float height)
     {
         if (height < Bottom || height > Top) return (0, 0);
         float middle = (From + To) / 2, half = (To - From) / 2; if (height <= Spring) return (From, To);
-        float t = (height - Spring) / (Top - Spring), wide = Pointed ? half * (1 - Pow(t, 1.75f)) : half * Sqrt(Max(0, 1 - t * t));
+        float t = (height - Spring) / (Top - Spring), wide = Radius > 0 ? Max(0, Sqrt(Max(0, Radius * Radius - (height - Spring) * (height - Spring))) - (Radius - half)) : Pointed ? half * (1 - Pow(t, 1.75f)) : half * Sqrt(Max(0, 1 - t * t));
         return (middle - wide, middle + wide);
     }
 }
@@ -68,7 +69,8 @@ internal sealed class Masonry
     /// <param name="Boss">Share of rough bosses at a height.</param>
     /// <param name="Loss">How likely a stone is missing at a point.</param>
     /// <param name="Wet">Damp from 0 to 1 at a point.</param>
-    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null);
+    /// <param name="Scale">Two or three lays larger stones, for walls that are only seen from afar.</param>
+    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null, int Scale = 1);
 
     /// <summary>
     /// A wall face from <paramref name="foot"/> along a path. <paramref name="path"/> gives the place and the outward normal for a distance
@@ -77,9 +79,9 @@ internal sealed class Masonry
     public void Face(float length, float bottom, float top, Func<float, (Vector3 At, Vector3 Out)> path, Way way, params ReadOnlySpan<Gap> gaps)
     {
         List<float> before = [], now = []; List<(float, float)> runs = [];
-        for (int k = CourseAt(bottom + .001f); Joint(k) < top - .001f; k++)
+        int big = way.Scale; for (int k = CourseAt(bottom + .001f); Joint(k) < top - .001f; k += big)
         {
-            float low = Max(bottom, Joint(k)), high = Min(top, Joint(k + 1)), tall = high - low, middle = (low + high) / 2; if (tall < .07f) continue;
+            float low = Max(bottom, Joint(k)), high = Min(top, Joint(k + big)), tall = high - low, middle = (low + high) / 2; if (tall < .07f) continue;
             var dice = new Dice(way.Seed, k, 91); (before, now) = (now, before); now.Clear();
             runs.Clear(); runs.Add((0, length));
             foreach (var gap in gaps)
@@ -93,16 +95,16 @@ internal sealed class Masonry
                 while (u < end - .02f)
                 {
                     float left = end - u, wide = left;
-                    if (left > 1.05f)
+                    if (left > 1.05f * big)
                         for (int attempt = 0; attempt < 5; attempt++)
                         {
-                            wide = Lengths[dice.Pick(4)] * dice.Range(.9f, 1.12f) * Math.Clamp(tall / Tall, .75f, 1.1f); if (left - wide < .32f) wide = left * .5f;
+                            wide = Lengths[dice.Pick(4)] * big * dice.Range(.9f, 1.12f) * Math.Clamp(tall / Tall / big, .75f, 1.1f); if (left - wide < .32f * big) wide = left * .5f;
                             float joint = u + wide; bool clear = true; foreach (float j in before) if (Abs(j - joint) < .09f) clear = false; if (clear) break;
                         }
-                    else if (left > .8f && dice.Chance(.6f)) wide = left * dice.Range(.42f, .58f);
+                    else if (left > .8f * big && dice.Chance(.6f)) wide = left * dice.Range(.42f, .58f);
                     var (at, n) = path(u + wide / 2); at.Y = middle; now.Add(u + wide); u += wide;
                     if (way.Loss != null && dice.Next() < way.Loss(at)) continue;
-                    bool boss = way.Boss != null && dice.Next() < way.Boss(at); int size = 0; for (int i = 1; i < 4; i++) if (Abs(Lengths[i] - wide) < Abs(Lengths[size] - wide)) size = i;
+                    bool boss = way.Boss != null && dice.Next() < way.Boss(at); int size = 0; for (int i = 1; i < 4; i++) if (Abs(Lengths[i] * big - wide) < Abs(Lengths[size] * big - wide)) size = i;
                     int kind = (size * Variants + dice.Pick(Variants)) * 2 + (boss ? 1 : 0);
                     var up = Vector3.UnitY; var along = Vector3.Cross(up, n); float turn = dice.Chance(.5f) ? PI : 0;
                     var spin = Matrix4x4.CreateScale(wide / Lengths[size], tall / Tall, 1) * Matrix4x4.CreateRotationZ(turn + dice.Swing(.006f)) * Matrix4x4.CreateTranslation(0, 0, dice.Swing(.007f) - (dice.Chance(.04f) ? .02f : 0));
@@ -146,6 +148,29 @@ internal sealed class Masonry
     public void Block(Vector3 low, Vector3 high, uint seed, float bevel = .02f, float rough = .008f, float chips = .3f, float sky = 1, ShaderMaterial? look = null, float open = 1) =>
         Block((low + high) / 2, high - low, Quaternion.Identity, seed, bevel, rough, chips, sky, look, open);
 
+    /// <summary>
+    /// The wedge stones of an arch. <paramref name="across"/> points along the span and <paramref name="axis"/> through the wall; the ring lies on top of
+    /// <paramref name="half"/> metres of clear opening. A radius larger than that makes the arch pointed. Angles count from each springing up and are in radians.
+    /// </summary>
+    /// <param name="rows">Stones behind each other through the wall.</param>
+    public void Arch(Vector3 centre, Vector3 across, Vector3 axis, float half, float ring, float deep, int rows, uint seed, float radius = 0, float stone = .42f, float fromLeft = 0, float fromRight = 0, float toLeft = 9, float toRight = 9, float sky = 1, ShaderMaterial? look = null, float bevel = .02f, float chips = .25f, Func<int, int, bool>? gone = null)
+    {
+        if (radius < half) radius = half; float peak = Acos((radius - half) / radius); int number = 0;
+        foreach (int side in (int[])[-1, 1])
+        {
+            float from = side < 0 ? fromLeft : fromRight, to = Min(peak, side < 0 ? toLeft : toRight); int count = Math.Max(1, (int)MathF.Round((to - from) * radius / stone)); var middle = centre - across * side * (radius - half);
+            for (int k = 0; k < count; k++) for (int r = 0; r < rows; r++)
+            {
+                number++; if (gone != null && gone(side * (k + 1), r)) continue; float a0 = from + (to - from) * k / count, a1 = from + (to - from) * (k + 1) / count, am = (a0 + a1) / 2, each = deep / rows; var dice = new Dice((int)seed, number); float proud = dice.Swing(.008f), slip = dice.Swing(.008f);
+                var size = new Vector3((a1 - a0) * (radius + ring / 2) - .012f, ring - .01f, each - .012f); float zed = -deep / 2 + (r + .5f) * each + slip; var at = middle + across * side * Cos(am) * (radius + ring / 2) + new Vector3(0, Sin(am) * (radius + ring / 2), 0) + axis * zed; float tone = dice.Next();
+                Vector3 Place(Vector3 p) { float a = am + p.X / (radius + ring / 2), far = radius + ring / 2 + p.Y + proud; return middle + across * side * Cos(a) * far + new Vector3(0, Sin(a) * far, 0) + axis * (zed + p.Z); }
+                // Keep the winding right on both sides of the arch.
+                bool mirror = Vector3.Dot(Vector3.Cross(across, Vector3.UnitY), axis) * side < 0 ? false : true; uint s = seed * 131 + (uint)number;
+                Work(at, (shape, level) => shape.Hew(size, mirror ? p => Place(p with { X = -p.X, }) : Place, new(1, .5f, tone, sky), s, level, bevel, .007f, chips), look);
+            }
+        }
+    }
+
     /// <summary>The dark inside of a wall behind its stones. It throws the wall's shadow and hides what lies behind.</summary>
     public void Core(Vector3 low, Vector3 high)
     {
@@ -174,17 +199,17 @@ internal sealed class Masonry
 
     public void Finish()
     {
-        var kit = Kit.Value; var light = Light; var settings = _settings; var lit = new Instance[settings.Count];
-        Parallel.For(0, lit.Length, i =>
+        var kit = Kit.Value; var light = Light; var settings = _settings;
+        var order = Enumerable.Range(0, settings.Count).GroupBy(i => Key(settings[i].At, settings[i].Look)).ToArray(); foreach (var cell in order) _cells[cell.Key] = new();
+        Parallel.ForEach(order, group =>
         {
-            var s = settings[i]; float open = light?.Reach(s.At + s.Normal * .12f, s.Normal) ?? 1;
-            lit[i] = new(s.Place, new(s.Number, .12f + .88f * open, 1 - s.Wet, s.Sky * (light?.Fall(s.At + s.Normal * .25f) ?? 1)));
+            Vector3 low = new(1e9f), high = new(-1e9f); foreach (int i in group) { low = Vector3.Min(low, settings[i].At); high = Vector3.Max(high, settings[i].At); }
+            var near = light?.Near(low, high); var cell = _cells[group.Key];
+            foreach (int i in group)
+            {
+                var s = settings[i]; (cell.Stones[s.Kind] ??= []).Add(new(s.Place, new(s.Number, .12f + .88f * (near?.Reach(s.At + s.Normal * .12f, s.Normal) ?? 1), 1 - s.Wet, s.Sky * (near?.Fall(s.At + s.Normal * .25f) ?? 1))));
+            }
         });
-        for (int i = 0; i < lit.Length; i++)
-        {
-            var key = Key(settings[i].At, settings[i].Look); if (!_cells.TryGetValue(key, out var cell)) _cells[key] = cell = new();
-            (cell.Stones[settings[i].Kind] ??= []).Add(lit[i]);
-        }
         var meshes = new Dictionary<(ShaderMaterial, int, int), Mesh>(); var boxes = kit.Select(k => Box(k[0])).ToArray();
         // How far each level strays from the finest in metres. The renderer picks by the size of that on the screen.
         ReadOnlySpan<float> stray = [0, .010f, .036f, float.PositiveInfinity];
@@ -203,10 +228,10 @@ internal sealed class Masonry
         var groups = _works.GroupBy(w => Key(w.At, w.Look)).ToArray(); var built = new (Shape Shape, float Reach)[groups.Length][];
         Parallel.For(0, groups.Length, g =>
         {
-            built[g] = new (Shape, float)[3];
+            built[g] = new (Shape, float)[3]; var known = new Dictionary<(int, int, int, int), (float, float)>(); var near = light?.Near(new Vector3(groups[g].Key.Item1, groups[g].Key.Item2, groups[g].Key.Item3) * _cell - new Vector3(2), new Vector3(groups[g].Key.Item1 + 1, groups[g].Key.Item2 + 1, groups[g].Key.Item3 + 1) * _cell + new Vector3(2));
             for (int level = 0; level < 3; level++)
             {
-                var shape = new Shape(); foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, level); Shade(shape, first); }
+                var shape = new Shape(); foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, level); Shade(shape, first, near, known); }
                 built[g][level] = (shape, 0);
             }
         });
@@ -222,11 +247,10 @@ internal sealed class Masonry
         if (_core.Vertices.Count > 0) _solid.Add(new Batch(_core.Finish(_look), [new(Matrix4x4.Identity, Vector4.One)]));
         _works.Clear();
 
-        void Shade(Shape shape, int first)
+        static void Shade(Shape shape, int first, Exposure? light, Dictionary<(int, int, int, int), (float, float)> known)
         {
             if (light == null) return; var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(shape.Vertices)[first..]; if (all.Length == 0) return;
-            // Corners of one part that lie close together share a measurement.
-            var known = new Dictionary<(int, int, int, int), (float, float)>();
+            // Corners that lie close together share a measurement, on all levels of detail.
             foreach (ref var v in all)
             {
                 var n = v.Normal; int side = Abs(n.Y) > .7f ? n.Y > 0 ? 1 : 2 : Abs(n.X) > Abs(n.Z) ? n.X > 0 ? 3 : 4 : n.Z > 0 ? 5 : 6; var p = v.Position;
@@ -248,41 +272,40 @@ internal sealed class Masonry
 /// <summary>Measures how much of the sky a point sees past the solids of the castle.</summary>
 internal sealed class Exposure
 {
-    private readonly (Vector3 Low, Vector3 High)[] _boxes; private static readonly Vector3[] Ways = Spread(48);
-    private readonly float _reach;
+    private static readonly Vector3[] Ways = Spread(44), Inverse = [.. Ways.Select(w => Vector3.One / w)], Up = [new(1e-4f, 1, 1e-4f), new(.28f, .96f, 1e-4f), new(-.28f, .96f, 1e-4f), new(1e-4f, .96f, .28f), new(1e-4f, .96f, -.28f)], UpInverse = [.. Up.Select(w => Vector3.One / w)];
+    private const float Far = 40;
+    private readonly (Vector3 Low, Vector3 High)[] _boxes;
 
-    public Exposure(IEnumerable<PhysicsBox> solids, float reach = 40) => (_boxes, _reach) = ([.. solids.Where(b => b.Center.Y > -500).Select(b => (b.Center - b.HalfSize + new Vector3(.03f), b.Center + b.HalfSize - new Vector3(.03f)))], reach);
+    public Exposure(IEnumerable<PhysicsBox> solids) => _boxes = [.. solids.Where(b => b.Center.Y > -500).Select(b => (b.Center - b.HalfSize + new Vector3(.03f), b.Center + b.HalfSize - new Vector3(.03f)))];
+    private Exposure((Vector3, Vector3)[] boxes) => _boxes = boxes;
+
+    /// <summary>The same measure for points inside a box, with only the solids that matter there.</summary>
+    public Exposure Near(Vector3 low, Vector3 high) { low -= new Vector3(Far); high += new Vector3(Far); return new([.. _boxes.Where(b => b.High.X > low.X && b.Low.X < high.X && b.High.Y > low.Y && b.Low.Y < high.Y && b.High.Z > low.Z && b.Low.Z < high.Z)]); }
 
     private static Vector3[] Spread(int count)
     {
-        var a = new Vector3[count]; for (int i = 0; i < count; i++) { float y = 1 - (i + .5f) / count * 2, r = Sqrt(1 - y * y), t = i * 2.3999632f; a[i] = new(Cos(t) * r, y, Sin(t) * r); } return a;
+        var a = new Vector3[count]; for (int i = 0; i < count; i++) { float y = 1 - (i + .5f) / count * 2, r = Sqrt(1 - y * y), t = i * 2.3999632f + .1f; a[i] = new(Cos(t) * r, y, Sin(t) * r); } return a;
     }
 
-    /// <summary>Light from all sides that reaches a face, 0 to 1. The sky counts fully and the ground half.</summary>
+    /// <summary>Light from all sides that reaches a face, 0 to 1. The sky counts fully and the ground a third.</summary>
     public float Reach(Vector3 at, Vector3 normal)
     {
         float got = 0, all = 0;
-        foreach (var way in Ways)
+        for (int i = 0; i < Ways.Length; i++)
         {
-            float turned = Vector3.Dot(way, normal); if (turned <= .02f) continue; float w = turned * (way.Y > -.05f ? 1 : .35f); all += turned * (way.Y > -.05f ? 1 : .35f);
-            float d = Nearest(at, way, _reach); got += w * Relief.Smooth(.0f, _reach, d);
+            float turned = Vector3.Dot(Ways[i], normal); if (turned <= .05f) continue; float w = turned * (Ways[i].Y > -.05f ? 1 : .35f); all += w; got += w * Relief.Smooth(0, Far, Nearest(at, Inverse[i], Far));
         }
         return all > 0 ? Pow(got / all, .75f) : 0;
     }
 
     /// <summary>Whether snow falls here: 1 under the open sky, 0 under a roof, soft at the edge.</summary>
-    public float Fall(Vector3 at)
-    {
-        ReadOnlySpan<Vector3> ways = [new(0, 1, 0), new(.28f, .96f, 0), new(-.28f, .96f, 0), new(0, .96f, .28f), new(0, .96f, -.28f)]; float open = 0;
-        foreach (var way in ways) if (Nearest(at, way, 60) >= 60) open += .2f; return open;
-    }
+    public float Fall(Vector3 at) { float open = 0; foreach (var way in UpInverse) if (Nearest(at, way, Far) >= Far) open += .2f; return open; }
 
-    public float Nearest(Vector3 at, Vector3 way, float reach)
+    private float Nearest(Vector3 at, Vector3 inverse, float best)
     {
-        var inverse = Vector3.One / new Vector3(Abs(way.X) < 1e-6f ? 1e-6f : way.X, Abs(way.Y) < 1e-6f ? 1e-6f : way.Y, Abs(way.Z) < 1e-6f ? 1e-6f : way.Z); float best = reach;
-        foreach (var (low, high) in _boxes)
+        foreach (ref readonly var box in _boxes.AsSpan())
         {
-            var a = (low - at) * inverse; var b = (high - at) * inverse; var near = Vector3.Min(a, b); var far = Vector3.Max(a, b);
+            var a = (box.Low - at) * inverse; var b = (box.High - at) * inverse; var near = Vector3.Min(a, b); var far = Vector3.Max(a, b);
             float enter = Max(near.X, Max(near.Y, near.Z)), leave = Min(far.X, Min(far.Y, far.Z)); if (enter <= leave && leave > 0 && enter < best) best = Max(0, enter);
         }
         return best;

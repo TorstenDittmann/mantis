@@ -108,6 +108,13 @@ internal static class Skies
         return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 64);
     }
 
+    /// <summary>The light between two maps. Filtering is linear, so this is the map of the light between.</summary>
+    public static EnvironmentMap Between(EnvironmentMap a, EnvironmentMap b, float t)
+    {
+        var map = a.Tinted(Vector3.One); for (int i = 0; i < map.Pixels.Length; i++) map.Pixels[i] = (Half)float.Lerp((float)a.Pixels[i], (float)b.Pixels[i], t);
+        return map;
+    }
+
     private static float Soft(Vector3 d, Vector3 to, float wide) { float away = Vector3.Distance(d, to) / wide; return Exp(-away * away); }
     public static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     private static byte Pack(float x) => (byte)Math.Clamp((int)Round(x * 255), 0, 255);

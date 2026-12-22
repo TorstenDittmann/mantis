@@ -123,6 +123,11 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
 {
     /// <summary>Opt into single-line text input while editing. The live hosts suspend gameplay shortcuts.</summary>
     public virtual bool WantsTextInput => false;
+    /// <summary>
+    /// Give Escape to the game as <see cref="PlayerButtons.Pause"/> instead of closing the desktop window, and pause when
+    /// the browser releases the pointer. The game then needs its own way out: the window closes once it is complete.
+    /// </summary>
+    public virtual bool EscapePauses => false;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>
