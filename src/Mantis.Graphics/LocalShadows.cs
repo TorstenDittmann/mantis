@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 using Vertex = Mantis.Rendering.Vertex;
@@ -30,13 +31,15 @@ public partial class GpuHost
         public int Idle;
     }
 
-    private readonly record struct SceneCaster(int Batch, LocalCaster Key, bool Keeps, BatchBounds Bounds);
+    // Most casters of a scene are out of every lamp's reach. Those get no key, which is what costs time to make.
+    private readonly record struct SceneCaster(int Batch, BatchBounds Bounds);
 
     // Draws after which an unused tile forgets its casters, so it cannot keep an unloaded level in memory.
     private const int LocalTileIdle = 600;
 
     private readonly LocalTile[] _localTiles = new LocalTile[LocalLight.ShadowFaceLimit];
     private readonly List<SceneCaster> _localCasters = [], _localReach = [];
+    private readonly List<(Vector3 Position, float Range)> _shadowLights = [];
     private readonly List<int> _localRedraws = [];
     private List<TileCaster> _localScratch = [];
     private int _localRows;
@@ -81,7 +84,7 @@ public partial class GpuHost
 
         var sun = scene.Lighting.GetValueOrDefault().EyeTime;
         var eye = new Vector3(sun.X, sun.Y, sun.Z);
-        if (CacheLocalShadows) ListLocalCasters(scene, eye);
+        if (CacheLocalShadows) ListLocalCasters(scene);
         int light = -1;
         for (int i = 0; i < LocalShadowFaces; i++)
         {
@@ -100,11 +103,8 @@ public partial class GpuHost
                 light = _localLights.TileLight(i);
                 ref readonly var source = ref scene.LocalLights[light];
                 _localReach.Clear();
-                foreach (var caster in _localCasters)
-                {
-                    var nearest = Vector3.Clamp(source.Position, caster.Bounds.Min, caster.Bounds.Max);
-                    if (Vector3.DistanceSquared(nearest, source.Position) <= source.Range * source.Range) _localReach.Add(caster);
-                }
+                foreach (ref readonly var caster in CollectionsMarshal.AsSpan(_localCasters))
+                    if (Reaches(source.Position, source.Range, caster.Bounds)) _localReach.Add(caster);
             }
             var projection = _localLights.Matrix(index);
             bool same = tile.Kept && tile.Projection == projection;
@@ -127,26 +127,50 @@ public partial class GpuHost
     }
 
     // Mirrors the shadow filter in DrawBatches.
-    private void ListLocalCasters(Scene scene, Vector3 eye)
+    private void ListLocalCasters(Scene scene)
     {
         _localCasters.Clear();
-        for (int i = 0; i < scene.Batches.Count; i++)
+        _shadowLights.Clear();
+        int light = -1;
+        for (int i = 0; i < LocalShadowFaces; i++)
         {
-            var batch = scene.Batches[i];
+            if (_localLights.TileLight(i) == light) continue;
+            light = _localLights.TileLight(i);
+            _shadowLights.Add((scene.LocalLights[light].Position, scene.LocalLights[light].Range));
+        }
+        var lights = CollectionsMarshal.AsSpan(_shadowLights);
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        for (int i = 0; i < batches.Length; i++)
+        {
+            ref readonly var batch = ref batches[i];
             var mesh = batch.Mesh;
             if ((batch.Passes & RenderPass.Shadow) == 0 || batch.Instances.Length == 0 || mesh.IndexCount == 0 ||
                 mesh.Ui != null || mesh.Surface is Surface.Water or Surface.Smoke or Surface.Sky) continue;
-            var program = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
-            bool mapped = mesh.Maps != null, resident = batch.Resident != null;
-            // The page itself stands for a resident batch's instances. See SameCasters.
-            var data = program == null ? null : batch.Data;
-            var key = new LocalCaster(mesh.VertexStore, mesh.VertexRevision, mesh.IndexStore, resident ? [] : batch.Instances,
-                resident ? 0 : batch.InstanceRevision, mesh.Skin, mesh.Skin?.Revision ?? 0, mesh.Maps, mapped ? mesh.Uv1 : null,
-                mapped ? mesh.Material : null, mapped && mesh.Shading != null, mesh.Maps?.BaseColor?.Image.Revision ?? 0,
-                program, data, data == null ? 0 : InstanceData.RevisionOf(data),
-                program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds);
-            _localCasters.Add(new(i, key, HoldsStill(batch), CasterBounds(batch)));
+            var bounds = CasterBounds(batch);
+            foreach (ref readonly var source in lights)
+                if (Reaches(source.Position, source.Range, bounds))
+                {
+                    _localCasters.Add(new(i, bounds));
+                    break;
+                }
         }
+    }
+
+    private static bool Reaches(Vector3 position, float range, in BatchBounds bounds) =>
+        Vector3.DistanceSquared(Vector3.Clamp(position, bounds.Min, bounds.Max), position) <= range * range;
+
+    private static LocalCaster KeyOf(in Batch batch, Vector3 eye)
+    {
+        var mesh = batch.Mesh;
+        var program = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
+        bool mapped = mesh.Maps != null, resident = batch.Resident != null;
+        // The page itself stands for a resident batch's instances. See SameCasters.
+        var data = program == null ? null : batch.Data;
+        return new(mesh.VertexStore, mesh.VertexRevision, mesh.IndexStore, resident ? [] : batch.Instances,
+            resident ? 0 : batch.InstanceRevision, mesh.Skin, mesh.Skin?.Revision ?? 0, mesh.Maps, mapped ? mesh.Uv1 : null,
+            mapped ? mesh.Material : null, mapped && mesh.Shading != null, mesh.Maps?.BaseColor?.Image.Revision ?? 0,
+            program, data, data == null ? 0 : InstanceData.RevisionOf(data),
+            program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds);
     }
 
     // False when time or a live image can change the silhouette while every array stays the same.
@@ -163,20 +187,21 @@ public partial class GpuHost
     private bool ListTileCasters(Scene scene, LocalTile tile, bool same, in Matrix4x4 projection, Vector3 eye)
     {
         _localScratch.Clear();
-        foreach (var caster in _localReach)
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        foreach (ref readonly var caster in CollectionsMarshal.AsSpan(_localReach))
         {
             if (!Geometry.Visible(caster.Bounds.Min, caster.Bounds.Max, projection)) continue;
-            var batch = scene.Batches[caster.Batch];
+            ref readonly var batch = ref batches[caster.Batch];
             if (batch.Resident is not { } page)
             {
                 if (VisibleRuns(batch, projection, scene, true) == 0) continue;
-                if (!caster.Keeps) return false;
-                _localScratch.Add(new(caster.Key, null, default, []));
+                if (!HoldsStill(batch)) return false;
+                _localScratch.Add(new(KeyOf(batch, eye), null, default, []));
                 continue;
             }
             (int First, int Count)[]? runs = null;
             if (same)
-                foreach (var known in tile.Casters)
+                foreach (ref readonly var known in CollectionsMarshal.AsSpan(tile.Casters))
                     if (ReferenceEquals(known.Page, page) && (!page.UsesDistance || known.Eye == eye))
                     {
                         runs = known.Runs;
@@ -187,22 +212,24 @@ public partial class GpuHost
                 if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
                 runs = _runs.AsSpan(0, page.Visible(projection, eye, true, _runs)).ToArray();
             }
-            if (runs.Length != 0 && !caster.Keeps) return false;
+            if (runs.Length != 0 && !HoldsStill(batch)) return false;
             // Pages without a run stay listed, so the next frame need not test their blocks again.
-            _localScratch.Add(new(caster.Key, page, eye, runs));
+            _localScratch.Add(new(KeyOf(batch, eye), page, eye, runs));
         }
         return true;
     }
 
-    private static bool SameCasters(List<TileCaster> before, List<TileCaster> now)
+    private static bool SameCasters(List<TileCaster> known, List<TileCaster> listed)
     {
+        ReadOnlySpan<TileCaster> before = CollectionsMarshal.AsSpan(known), now = CollectionsMarshal.AsSpan(listed);
         int i = 0, j = 0;
         while (true)
         {
-            while (i < before.Count && Empty(before[i])) i++;
-            while (j < now.Count && Empty(now[j])) j++;
-            if (i == before.Count || j == now.Count) return i == before.Count && j == now.Count;
-            var (a, b) = (before[i++], now[j++]);
+            while (i < before.Length && Empty(before[i])) i++;
+            while (j < now.Length && Empty(now[j])) j++;
+            if (i == before.Length || j == now.Length) return i == before.Length && j == now.Length;
+            ref readonly var a = ref before[i++];
+            ref readonly var b = ref now[j++];
             if (a.Caster != b.Caster || (a.Page == null) != (b.Page == null)) return false;
             if (a.Page != null && !SameRuns(a, b)) return false;
         }

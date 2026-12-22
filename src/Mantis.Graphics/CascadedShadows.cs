@@ -194,11 +194,54 @@ public partial class GpuHost
     {
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
+
+        // Equality without copying the other side, cheapest differences first.
+        public bool Same(in StaticCaster other) => ReferenceEquals(Instances, other.Instances)
+            && ReferenceEquals(Vertices, other.Vertices) && ReferenceEquals(Indices, other.Indices)
+            && Cascades == other.Cascades && Images == other.Images && Shaded == other.Shaded && Eye == other.Eye
+            && Bounds == other.Bounds && ReferenceEquals(Uv1, other.Uv1) && Maps == other.Maps
+            && VertexProgram == other.VertexProgram && Material == other.Material;
+    }
+
+    // One object for each distinct caster, so the sets below compare references instead of a dozen fields.
+    private sealed class CasterEntry(in StaticCaster key)
+    {
+        public readonly StaticCaster Key = key;
+        // Where the last scene listed it, and that scene's number.
+        public int Order;
+        public ulong Scene;
+    }
+
+    private readonly Dictionary<StaticCaster, CasterEntry> _casterEntries = [];
+    // The casters of the previous scene in its order. Scenes mostly repeat it, so most casters need no lookup.
+    private List<CasterEntry> _casterOrder = [], _nextOrder = [];
+    private ulong _casterScene;
+
+    private CasterEntry EntryOf(in StaticCaster key, ref int next)
+    {
+        var order = CollectionsMarshal.AsSpan(_casterOrder);
+        CasterEntry? entry = (uint)next < (uint)order.Length && order[next].Key.Same(key) ? order[next] : null;
+        if (entry == null && !_casterEntries.TryGetValue(key, out entry)) _casterEntries.Add(key, entry = new(key));
+        next = entry.Order + 1;
+        _nextOrder.Add(entry);
+        return entry;
+    }
+
+    // Forget the casters that this scene no longer has, so they cannot keep an unloaded level in memory.
+    // The sets that outlive a scene only hold casters of the last one.
+    private void EndCasterEntries()
+    {
+        (_casterOrder, _nextOrder) = (_nextOrder, _casterOrder);
+        _casterScene++;
+        for (int i = 0; i < _casterOrder.Count; i++) (_casterOrder[i].Order, _casterOrder[i].Scene) = (i, _casterScene);
+        foreach (var entry in _nextOrder)
+            if (entry.Scene != _casterScene) _casterEntries.Remove(entry.Key);
+        _nextOrder.Clear();
     }
 
     // Eligible casters of the last frame, those of this frame, and the set held in the static atlas.
-    private HashSet<StaticCaster> _seenCasters = [], _nextCasters = [];
-    private readonly HashSet<StaticCaster> _cachedCasters = [], _keptCasters = [];
+    private HashSet<CasterEntry> _seenCasters = [], _nextCasters = [];
+    private readonly HashSet<CasterEntry> _cachedCasters = [], _keptCasters = [];
     // Per batch of the current scene: drawn from the static atlas.
     private readonly List<bool> _batchCached = [];
     private readonly Matrix4x4[] _staticMatrices = new Matrix4x4[SunShadows.MaxCascades];
@@ -253,7 +296,8 @@ public partial class GpuHost
         _lastShadowShot = tiles ? scene.CameraShot : null;
         _lastShadowEye = eye;
         _movingCasters = false;
-        foreach (var batch in scene.Batches)
+        int next = 0;
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             bool cached = false;
             bool casts = enabled && CastsSunShadow(batch);
@@ -266,17 +310,19 @@ public partial class GpuHost
                 var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals));
-                _nextCasters.Add(key);
-                if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(key))
+                var entry = EntryOf(key, ref next);
+                _nextCasters.Add(entry);
+                if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(entry))
                 {
                     cached = true;
-                    _keptCasters.Add(key);
+                    _keptCasters.Add(entry);
                 }
             }
             if (casts && !cached) _movingCasters = true;
             _batchCached.Add(cached);
         }
         (_seenCasters, _nextCasters) = (_nextCasters, _seenCasters);
+        EndCasterEntries();
         if (_keptCasters.Count == 0)
         {
             // Keep this frame's candidates for their second observation.
@@ -365,12 +411,13 @@ public partial class GpuHost
         return new(min, max);
     }
 
-    private int ChangedTiles(HashSet<StaticCaster> from, HashSet<StaticCaster> to)
+    private int ChangedTiles(HashSet<CasterEntry> from, HashSet<CasterEntry> to)
     {
         int mask = 0;
-        foreach (var caster in from)
+        foreach (var entry in from)
         {
-            if (to.Contains(caster)) continue;
+            if (to.Contains(entry)) continue;
+            ref readonly var caster = ref entry.Key;
             for (int i = 0; i < _cascades.Count; i++)
             {
                 int bit = 1 << i;
@@ -402,6 +449,8 @@ public partial class GpuHost
             _lastShadowShot = null;
             _eyeWasMoving = false;
             _seenCasters.Clear();
+            _casterEntries.Clear();
+            _casterOrder.Clear();
         }
     }
 

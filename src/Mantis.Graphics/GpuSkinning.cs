@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 using Vertex = Mantis.Rendering.Vertex;
@@ -168,7 +169,7 @@ public partial class GpuHost
         _visibleSkins.Clear();
         bool all = !CullInstances || scene.Views.Count != 0 || _debug != DebugView.None;
         bool shadows = plan.Has(FrameStage.Shadow);
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if (batch.Mesh.Skin is not { } skin || _visibleSkins.Contains(skin) || batch.Instances.Length == 0) continue;
             if (all || (batch.Passes & RenderPass.Overlay) != 0 || batch.Mesh.Surface == Surface.Sky)

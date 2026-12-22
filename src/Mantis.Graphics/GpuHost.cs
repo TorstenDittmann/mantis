@@ -686,7 +686,7 @@ public partial class GpuHost : IDisposable
         // transparent pass, where both hold the finished opaque world.
         _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
         int index = -1;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             index++;
             if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;

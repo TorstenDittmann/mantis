@@ -289,7 +289,7 @@ public sealed class ResidentScene
     {
         ArgumentNullException.ThrowIfNull(scene);
         if (_held != null)
-            foreach (var batch in _held) Append(batch);
+            foreach (ref readonly var batch in CollectionsMarshal.AsSpan(_held)) Append(batch);
         else
             foreach (var page in Ordered()) Append(page.Packed ??= Pack(page));
 
@@ -299,7 +299,10 @@ public sealed class ResidentScene
                 throw new InvalidOperationException("A resident mesh changed. Replace it with immutable geometry.");
             if (batch.Resident!.UsesDistance && scene.Lighting == null)
                 throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
-            scene.Batches.Add(batch);
+            // Straight into the list: a batch is large, and Add would copy it twice.
+            int count = scene.Batches.Count;
+            CollectionsMarshal.SetCount(scene.Batches, count + 1);
+            CollectionsMarshal.AsSpan(scene.Batches)[count] = batch;
         }
     }
 
