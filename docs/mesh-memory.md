@@ -31,7 +31,7 @@ Positions stay exact, so depth, shadows and motion vectors are the same bit for 
 house.CompressCpuCopy();
 ```
 
-Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. A background thread compresses both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again and shares the result while something uses it, so read each property once rather than in a loop. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
+Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. A background thread compresses both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again, a few milliseconds per megabyte, and the result stays for a few seconds. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
 
 Use it for meshes that something still reads now and then. For the rest, drop the copy.
 
@@ -56,7 +56,7 @@ Do that work first, use a simpler mesh for it, compress the copy instead, or giv
 house.DropCpuCopy(() => LoadHouse("mill"));
 ```
 
-The function must return equal data each time and can run on any thread. The result is shared while something uses it, then collected.
+The function must return equal data each time and can run on any thread. The result is shared, and let go a few seconds later.
 
 It also decides what happens on the GPU. With a reload function, buffers that leave the scene are released like any others, and the mesh loads again when it returns. Without one the renderer keeps the buffers until the mesh itself is collected, and counts those out of the scene in `GpuHost.PinnedBytes`. A second renderer, or one created after a lost device, cannot draw a mesh without a reload function and says so.
 

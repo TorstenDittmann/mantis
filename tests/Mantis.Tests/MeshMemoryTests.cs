@@ -240,6 +240,11 @@ public sealed class MeshMemoryTests
         GC.KeepAlive(indices);
         Assert.InRange(calls, 1, 2);
 
+        var decal = new DecalMaterial(new PbrMaterial(Vector4.One, 0, 1), new SurfaceMaps(Alpha: AlphaMode.Blend));
+        var box = new DecalBox(Vector3.UnitZ * .5f, Vector3.UnitZ, new(.3f, .3f, .3f));
+        Assert.Equal(DecalProjector.Project(Cube(), Matrix4x4.Identity, box, decal)!.Vertices,
+            DecalProjector.Project(mesh, Matrix4x4.Identity, box, decal)!.Vertices);
+
         var wrong = Cube();
         wrong.DropCpuCopy(() => (new Vertex[3], [0, 1, 2]));
         Assert.Contains("returned 3 vertices", Assert.Throws<InvalidOperationException>(() => wrong.Vertices).Message);
@@ -298,6 +303,10 @@ public sealed class MeshMemoryTests
         var variant = new Mesh(read, mesh.Indices);
         Assert.Same(mesh.VertexStore, variant.VertexStore);
         Assert.Contains("CompressCpuCopy", Assert.Throws<InvalidOperationException>(mesh.MarkVerticesChanged).Message);
+        // What was expanded goes again without more work.
+        mesh.VertexStore.Compress();
+        Assert.Null(mesh.VertexStore.Data);
+        Assert.Same(read, mesh.Vertices);
         // Drawing does not take it away, and a later drop does.
         mesh.VertexStore.Release();
         Assert.Equal(4000, mesh.Vertices.Length);

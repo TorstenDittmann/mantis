@@ -158,9 +158,9 @@ public partial class GpuHost
         PushGPUFragmentUniformData(commands, 1, bytes, (uint)bytes.Length);
     }
 
-    // The vertex stage of a prepared vertex function: the pass's block, the parameters and, if it reads any, textures.
+    // The vertex stage of a prepared vertex function: the pass's block, the parameters and, if it reads them, the wind and textures.
     private nint VertexFunction(string code) => Shader(System.Text.Encoding.UTF8.GetBytes(code), GPUShaderStage.Vertex,
-        SurfaceVertex.SamplesTextures(code) ? VertexSamplers : 0, 2);
+        SurfaceVertex.SamplesTextures(code) ? VertexSamplers : 0, SurfaceVertex.UsesWind(code) ? 3u : 2u);
 
     // A vertex function reads the same parameter block from the second vertex uniform slot.
     private void PushVertexSurface(nint commands, ShaderMaterial material)

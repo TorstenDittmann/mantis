@@ -6,7 +6,7 @@ namespace Mantis.Rendering;
 /// The identity of one vertex or index array, shared by every mesh that wraps it. Hosts and caches key their data on
 /// the store, so it outlives the array when <see cref="Mesh.DropCpuCopy"/> lets the array go.
 /// </summary>
-internal abstract class GeometryStore
+internal abstract class GeometryStore : GeometryCompression.IWaiting
 {
     public int Length { get; protected init; }
     /// <summary>In-place edits so far.</summary>
@@ -21,6 +21,7 @@ internal abstract class GeometryStore
     public bool Compact;
     /// <summary>Compress an array that is kept that way, or a dropped one that is still waiting for a renderer.</summary>
     public abstract void Compress();
+    void GeometryCompression.IWaiting.Idle() => Compress();
 
     /// <summary>What a renderer found out about this data. It never changes for unrevised data.</summary>
     public object? Encoding;
@@ -48,7 +49,7 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     // Weak keys: a store lives as long as a mesh or its array does.
     private static readonly ConditionalWeakTable<T[], GeometryStore<T>> Stores = new();
     private T[]? _data;
-    // The array in use again, if any, stays shared.
+    // The array in use again, if any, stays shared. Readers index it through the mesh, so it also stays for a moment.
     private byte[]? _compressed;
     private readonly WeakReference<T[]> _again = new(null!);
 
@@ -66,13 +67,18 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
         if (Data is { } data) return data;
         lock (_again)
         {
-            if (_again.TryGetTarget(out var again)) return again;
+            if (_data is { } other) return other;
             if (_compressed == null) return null;
-            again = new T[Length];
-            GeometryCompression.Expand(_compressed, again);
-            _again.SetTarget(again);
-            // A mesh over the expanded array is a variant of this one, not new geometry.
-            Stores.Add(again, this);
+            if (!_again.TryGetTarget(out var again))
+            {
+                again = new T[Length];
+                GeometryCompression.Expand(_compressed, again);
+                _again.SetTarget(again);
+                // A mesh over the expanded array is a variant of this one, not new geometry.
+                Stores.Add(again, this);
+            }
+            Volatile.Write(ref _data, again);
+            GeometryCompression.Later(this);
             return again;
         }
     }
@@ -88,8 +94,10 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     }
     public override void Compress()
     {
-        if (Dropped == null && !Compact || Data is not { } data) return;
-        var compressed = GeometryCompression.Compress<T>(data);
+        // Browser builds have one thread, and stalling it would cost more than the memory.
+        if (OperatingSystem.IsBrowser() || Dropped == null && !Compact || Data is not { } data) return;
+        // An array that was only expanded for a reader still has its compressed form.
+        var compressed = Volatile.Read(ref _compressed) ?? GeometryCompression.Compress(data);
         lock (_again)
         {
             // A renderer can have uploaded and released it in the meantime.
@@ -102,21 +110,28 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
 }
 
 /// <summary>What a mesh without a CPU copy can still do: read its data again, or say why it cannot.</summary>
-internal sealed class DroppedGeometry(int vertices, int indices, string? name)
+internal sealed class DroppedGeometry(int vertices, int indices, string? name) : GeometryCompression.IWaiting
 {
     private readonly object _gate = new();
     private readonly WeakReference<Vertex[]> _vertices = new(null!);
     private readonly WeakReference<uint[]> _indices = new(null!);
+    // Readers index the arrays through the mesh, so a reload also stays for a moment.
+    private (Vertex[], uint[])? _held;
+    void GeometryCompression.IWaiting.Idle()
+    {
+        lock (_gate) _held = null;
+    }
     public Func<(Vertex[] Vertices, uint[] Indices)>? Reload;
     /// <summary>For data derived from a dropped mesh: that mesh, which decides whether it can load again.</summary>
     public DroppedGeometry? Origin;
     public bool CanReload => Origin?.CanReload ?? Reload != null;
 
-    /// <summary>The game's data again. The result stays shared for as long as anything uses it.</summary>
+    /// <summary>The game's data again. The result stays shared while anything uses it, and for a moment longer.</summary>
     public (Vertex[] Vertices, uint[] Indices) Read(string why)
     {
         lock (_gate)
         {
+            if (_held is { } held) return held;
             if (_vertices.TryGetTarget(out var heldVertices) && _indices.TryGetTarget(out var heldIndices))
                 return (heldVertices, heldIndices);
             string mesh = name == null ? "a mesh" : $"mesh '{name}'";
@@ -129,6 +144,8 @@ internal sealed class DroppedGeometry(int vertices, int indices, string? name)
                     + $"but the dropped copy had {vertices} and {indices}.");
             _vertices.SetTarget(v);
             _indices.SetTarget(i);
+            _held = (v, i);
+            GeometryCompression.Later(this);
             return (v, i);
         }
     }

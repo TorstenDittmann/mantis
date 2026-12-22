@@ -55,6 +55,8 @@ This time is part of `submissionMs`. To measure throughput, drain queued work at
 a complete route and check that the window stayed visible. An individual submit time cannot tell
 you when the display showed that frame.
 
+The offscreen benchmark cannot show stutter. To find out why a window or a page missed a frame, record a [frame trace](frame-traces.md).
+
 ## Inspect one frame
 
 For a frame at tick N greater than zero, start at N − 1 and request one measured frame. Use the actual returned tick if the game ended or the replay wrapped. A single measurement is useful for diagnosis. Use a longer run for percentiles.

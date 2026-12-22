@@ -258,6 +258,8 @@ public sealed class ResidentScene
         return _order = [.. _owner == null ? pages : pages.OrderBy(static page => page.Cells.Keys.First())];
     }
 
+    internal Cell? Find(int handle) => _locations.TryGetValue(handle, out var page) ? page.Cells[handle] : null;
+
     // The cells of a scratch scene that a ResidentPart filled, in the order they were added.
     internal (Key Key, Cell Cell)[] Cells() =>
         [.. _locations.OrderBy(static item => item.Key).Select(static item => (item.Value.Key, item.Value.Cells[item.Key]))];
@@ -339,7 +341,7 @@ public sealed class ResidentScene
         };
         return packed with
         {
-            Resident = new ResidentPage(packed, records, page.Blocks, new(low, high), Occluder,
+            Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 !key.Bounded && key.Mesh.Surface != Surface.Foliage
                 && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null))
         };
@@ -369,9 +371,37 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
     }
 }
 
-internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
+/// <summary>The range tests of one placement, for a draw that must show and hide with it.</summary>
+internal sealed record ResidentVisibility(BatchBounds Box, float From, float Until, RangeMetric Metric, LodRange? Parent, Matrix4x4 Model)
+{
+    // The model only matters to per-instance error, so other placements with equal ranges compare equal.
+    internal static ResidentVisibility? Of(ResidentScene.Cell cell, in Matrix4x4 model) =>
+        cell is { From: 0, Until: float.MaxValue, Parent: null } ? null :
+        new(cell.DistanceBox, cell.From, cell.Until, cell.Metric, cell.Parent, PerInstance(cell) ? model : Matrix4x4.Identity);
+
+    private static bool PerInstance(ResidentScene.Cell cell)
+    {
+        bool local = cell.Metric == RangeMetric.LocalError;
+        for (var range = cell.Parent; range != null; range = range.Parent) local |= range.Metric == RangeMetric.LocalError;
+        return local;
+    }
+
+    internal bool InRange(Vector3 eye, in LodProjection lod)
+    {
+        if (!Test(Box, From, Until, Metric, eye, lod)) return false;
+        for (var range = Parent; range != null; range = range.Parent)
+            if (!Test(range.Box, range.From, range.Until, range.Metric, eye, lod)) return false;
+        return true;
+    }
+
+    private bool Test(BatchBounds box, float from, float until, RangeMetric metric, Vector3 eye, in LodProjection lod) =>
+        new ResidentBlock(default, 0, default, ResidentBlock.Pack(0, 0, metric), box.Min, from, box.Max, until).InRange(eye, lod, Model);
+}
+
+internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
     bool occluder, bool refine)
 {
+    internal readonly ResidentScene Owner = owner;
     internal readonly ResidentBlock[] Blocks = blocks;
     internal readonly int BlockCount = blockCount;
     internal readonly BatchBounds Bounds = bounds;

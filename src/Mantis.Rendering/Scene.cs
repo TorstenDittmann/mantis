@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -77,11 +78,10 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
 
     /// <summary>
     /// Keep the vertex and index arrays compressed, without loss, at about a third of their size. Everything that reads
-    /// them keeps working: <see cref="Vertices"/> and <see cref="Indices"/> expand the arrays when they are read and
-    /// share them for as long as something uses them. That takes a few milliseconds per megabyte, so read them once
-    /// rather than in a loop. The work happens on a background thread a few seconds after the call. The memory is only
-    /// freed when the game holds no reference to the arrays either. Browser builds have no background thread and keep
-    /// the arrays as they are.
+    /// them keeps working: <see cref="Vertices"/> and <see cref="Indices"/> expand the arrays when they are read, which
+    /// takes a few milliseconds per megabyte, and let go of them again a few seconds later. The compression happens on
+    /// a background thread a few seconds after the call. The memory is only freed when the game holds no reference to
+    /// the arrays either. Browser builds have no background thread and keep the arrays as they are.
     /// </summary>
     public void CompressCpuCopy()
     {
@@ -96,9 +96,9 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
 
     /// <summary>
     /// Give up the vertex and index arrays, which are usually most of a static mesh's memory. The renderer lets go of
-    /// them once they are on the GPU. Until then, meshes that nothing draws yet wait compressed. Drawing, culling and shadows need nothing else. From this call on, on every host,
-    /// code that reads <see cref="Vertices"/> or <see cref="Indices"/> gets the arrays from <paramref name="reload"/>,
-    /// or an exception that names the mesh when there is none. That covers picking, decals, colliders, simplification
+    /// them once they are on the GPU. Until then, meshes that nothing draws yet wait compressed. Drawing, culling and
+    /// shadows need nothing else. From this call on, on every host, code that reads <see cref="Vertices"/> or
+    /// <see cref="Indices"/> gets the arrays from <paramref name="reload"/>, or an exception that names the mesh when there is none. That covers picking, decals, colliders, simplification
     /// and light baking. This applies to every mesh that wraps the same arrays. The memory is only freed when the game
     /// holds no reference to the arrays either.
     /// <para>
@@ -234,6 +234,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     internal ResidentPage? Resident { get; init; }
+    // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
+    internal ResidentVisibility? Shown { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
@@ -422,6 +424,16 @@ public sealed class Scene
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
     public Weather? Weather { get; set; }
+    /// <summary>
+    /// The wind that vertex functions read with windAt and windBend, usually <see cref="WeatherTimeline.Wind"/> for the
+    /// drawn tick. Null is still air. Requires Lighting, whose EyeTime.W holds the seconds. See docs/wind.md.
+    /// </summary>
+    public WindField? Wind { get; set; }
+    /// <summary>
+    /// What pushes plants aside in windBend, at most <see cref="Mantis.Core.PlantContacts.Limit"/>. A
+    /// <see cref="Mantis.Core.PlantContacts"/> keeps them over time.
+    /// </summary>
+    public PlantContact[] PlantContacts { get; set; } = [];
     /// <summary>
     /// Optional project resolve function. It runs on every pixel of the main camera after the
     /// transparent pass, reads the layer that RenderPass.Accumulate batches add into, and blends its

@@ -41,14 +41,20 @@ public static unsafe partial class Api
         return true;
     }
 
-    public static bool SubmitGPUCommandBuffer(nint commandBuffer)
+    public static bool SubmitGPUCommandBuffer(nint commandBuffer) => SubmitGPUCommandBuffer(commandBuffer, out _);
+
+    /// <summary>Submit the frame and present its window images. Reports the Stopwatch ticks spent in the present calls.</summary>
+    public static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks)
     {
+        presentTicks = 0;
         var commands = Get<CommandBuffer>(commandBuffer);
         var device = commands.Device;
         bool ok = Finish(commands, submit: true);
         foreach (var (window, texture) in commands.Presents)
         {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
             if (ok) W.SurfacePresent(window.Surface);
+            presentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             ReleaseTexture(texture);
         }
         foreach (var handle in commands.PresentHandles) Free(handle);

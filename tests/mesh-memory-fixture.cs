@@ -246,6 +246,8 @@ public static partial class Program
         for (int i = 0; i < Frames; i++)
         {
             host.Draw(_yard.Frame(i, empty: false), $"{mode}-{i}.png");
+            // What the uploads expanded goes after another two seconds.
+            if (mode == "compressed" && i == Frames - 1) Thread.Sleep(3000);
             if (host.MotionVectors is { } motion)
                 File.WriteAllBytes($"{mode}-{i}.motion", System.Runtime.InteropServices.MemoryMarshal.AsBytes(motion.AsSpan()).ToArray());
             if (i == 0) _area?.Dispose();

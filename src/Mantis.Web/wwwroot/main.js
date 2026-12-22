@@ -93,6 +93,7 @@ async function cinematic(game, anchor, paused, yaw, renderer) {
         }
         // Skip a draw while the device is behind. The simulation keeps its pace.
         if (!renderer.behind) draw();
+        else game.TraceSkippedDraw?.();
         requestAnimationFrame(frame);
     }
 
@@ -690,6 +691,12 @@ async function start() {
         // A capture waits for each frame instead, so every frame it reads is complete.
         background: !capture });
     window.mantisRenderer = stats;
+    // The slowest frames so far and where their time went. trace-frames=1 adds pose changes. See docs/frame-traces.md.
+    if (params.get('trace-frames') === '1') Mantis.Web.WebRenderer.EnableTracing();
+    window.mantisFrameTrace = () => {
+        const json = game.FrameTraceJson?.();
+        return json ? JSON.parse(json) : null;
+    };
     if (profile) {
         Mantis.Web.WebRenderer.EnableProfiling();
         game = stats.instrument(game);
@@ -873,7 +880,10 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         const moving = playing && !completed && (live || tick < end);
         if (moving) dirty = true;
         // Skip a draw while the device is behind. The simulation keeps its pace.
-        if (dirty && !compiling && !renderer.behind) draw(moving);
+        if (dirty && !compiling) {
+            if (!renderer.behind) draw(moving);
+            else game.TraceSkippedDraw?.();
+        }
         requestAnimationFrame(frame);
     }
 

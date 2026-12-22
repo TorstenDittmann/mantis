@@ -17,15 +17,22 @@ internal static class GeometryCompression
     // Below this many bytes the arrays cost less than the work.
     private const int Smallest = 4096;
 
-    private static readonly ConcurrentQueue<(WeakReference<GeometryStore> Store, long Since)> Waiting = [];
+    public interface IWaiting
+    {
+        /// <summary>Two seconds have passed.</summary>
+        void Idle();
+    }
+
+    private static readonly ConcurrentQueue<(WeakReference<IWaiting> Target, long Since)> Waiting = [];
     private static int _running;
 
-    /// <summary>Compress a store on a background thread, unless a renderer takes and releases it within two seconds.</summary>
-    public static void Later(GeometryStore store)
+    /// <summary>
+    /// Call back in two seconds, on a background thread where there is one. Stores then compress what no renderer has
+    /// taken and released, and let go of arrays that were expanded for a reader.
+    /// </summary>
+    public static void Later(IWaiting target)
     {
-        // Browser builds have one thread, and stalling it would cost more than the memory.
-        if (OperatingSystem.IsBrowser()) return;
-        Waiting.Enqueue((new(store), Stopwatch.GetTimestamp()));
+        Waiting.Enqueue((new(target), Stopwatch.GetTimestamp()));
         if (Interlocked.Exchange(ref _running, 1) == 0) _ = Task.Run(Work);
     }
 
@@ -37,7 +44,7 @@ internal static class GeometryCompression
             {
                 var left = Wait - Stopwatch.GetElapsedTime(next.Since);
                 if (left > TimeSpan.Zero) await Task.Delay(left).ConfigureAwait(false);
-                if (next.Store.TryGetTarget(out var store)) store.Compress();
+                if (next.Target.TryGetTarget(out var target)) target.Idle();
             }
             Volatile.Write(ref _running, 0);
             // Something can have arrived between the last look and the line above.
