@@ -172,7 +172,7 @@ The [Threshold film](../samples/Threshold) demonstrates the first doorway and a 
 
 Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
 
-[After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It misses 60 FPS at 1080p on an Apple M3 Pro, mostly because of the [fog](../samples/AfterTheRain/README.md#known-limits).
+[After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
 
 #### Evidence for each showcase
 
