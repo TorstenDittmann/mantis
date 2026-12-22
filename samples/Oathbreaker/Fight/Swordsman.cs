@@ -184,11 +184,10 @@ internal static class Swordsman
         ],
     };
 
-    /// <summary>A flask from the belt, under the visor.</summary>
+    /// <summary>A flask from the belt, under the visor. He may walk on slowly.</summary>
     public static readonly Move Drink = new("drink", 74)
     {
-        Next = 60, Free = 60, Aim = 74, Turn = 3, Sip = (40, .45f), Notes = [new(34, "drink", 1, Rig.Head)],
-        Steps = [new(Foot.Right, 4, 14, -.13f, -.10f, -24), new(Foot.Left, 60, 70, .13f, .20f, 6)],
+        Next = 60, Free = 60, Aim = 74, Turn = 3, Walks = 1.25f, Sip = (40, .45f), Notes = [new(34, "drink", 1, Rig.Head)],
         Keys =
         [
             new(11) { Hips = V(0, .930f, -.03f), Pelvis = V(-12, 2, 0), Chest = V(-14, 10, 0), Head = V(6, 16, 0), Grip = V(-.38f, .84f, .10f), Tip = V(-.20f, -.55f, .80f), Fist = V(.24f, .93f, .10f), Board = V(1, -.1f, .15f) },

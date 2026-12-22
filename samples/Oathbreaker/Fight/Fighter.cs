@@ -485,6 +485,11 @@ internal sealed class Fighter
         }
         if (move.Sip.At > 0 && was < move.Sip.At && At >= move.Sip.At && Flasks > 0) { Flasks--; Health = Min(Kind.Health, Health + Kind.Health * move.Sip.Share); world.Say("heal", Middle, default, 1, Id); }
         if (Plunges) return Plunge(will);
+        if (move.Walks > 0 && At < move.Length)
+        {
+            var change = new Vector3(will.Move.X, 0, will.Move.Y) * (move.Walks * Kind.Scale) - _velocity; float most = 18 * Kind.Scale / 60;
+            return change.Length() > most ? _velocity + Vector3.Normalize(change) * most : _velocity + change;
+        }
         var travel = Gone(film, At); var ahead = travel - _travelled; _travelled = travel;
         if (move.Way.Any(w => w.Up > 0) && travel.Y + Abs(ahead.Y) > .001f) _up = ahead.Y * 60 * Kind.Scale;
         // The steps of the move, in the order of their lift.
@@ -701,7 +706,7 @@ internal sealed class Fighter
     {
         float seconds = rate / 60; bool ready = Ready || Target is { Alive: true } foe && Vector3.Distance(foe.Feet, Feet) < 9 || Doing != Doing.Free || _guardUp > 0;
         _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Run + .5f ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
-        var moved = (Feet - Before) * 60; bool busy = Doing is Doing.Moving or Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
+        var moved = (Feet - Before) * 60; bool busy = Doing == Doing.Moving && Motion is not { Walks: > 0 } || Doing is Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
         if (_climb is { Walks: false } up) for (int i = 0; i < 2; i++) { var (at, yaw, heel) = up.Foot(i); _soles.Put(i, at, yaw, heel); }
         else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null || Plunges), _calm, rate);
 

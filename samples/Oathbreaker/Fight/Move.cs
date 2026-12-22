@@ -143,6 +143,8 @@ internal sealed record Move(string Name, int Length)
     public bool Steered { get; init; }
     /// <summary>The tick at which a flask heals, and the share of the full health that it gives.</summary>
     public (int At, float Share) Sip { get; init; }
+    /// <summary>The legs are free to walk meanwhile, this fast in metres a second.</summary>
+    public float Walks { get; init; }
     /// <summary>The first ticks in which it may still turn into another act, such as a heavy blow out of a light one.</summary>
     public int Yield { get; init; }
 
