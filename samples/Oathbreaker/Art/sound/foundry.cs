@@ -64,12 +64,12 @@ book.Takes("banner", 6, (k, d) => Air.Banner(d), -24, 3);
 // ---------------------------------------------------------------- big and old things
 book.Takes("portcullis", 1, (k, d) => Air.Portcullis(d, .733), -11, 5);
 book.Takes("door", 2, (k, d) => Air.Door(d, 1.5), -14);
-book.Takes("creak", 6, (k, d) => Air.Hinge(d, d.Between(.8, 1.8), d.Between(60, 260)), -26, 3);
+book.Takes("creak", 6, (k, d) => Air.Hinge(d, d.Between(.9, 1.9), d.Between(220, 460)), -26, 3);
 book.Takes("chain", 4, (k, d) => Air.Chain(d, d.Between(.7, 1.3), 9, 14), -26, 3);
 book.Takes("collapse", 4, (k, d) => Air.Collapse(d, d.Between(3.2, 4.2), 1 + .2 * k), -9.5, 5);
 book.Takes("groan", 3, (k, d) => Air.Collapse(d, 3, .35).Low(700), -18);
 book.Takes("glass", 3, (k, d) => Air.Glass(d), -13);
-book.Takes("bell", 1, (k, d) => Air.Toll(d, 146.8, 12), -13, 5);
+book.Takes("bell", 1, (k, d) => Air.Toll(d, 220, 9), -13, 5);
 // ---------------------------------------------------------------- hands
 book.Takes("draw", 3, (k, d) => Air.Draw(d), -17);
 book.Takes("chisel", 3, (k, d) => Air.Chisel(d), -14);

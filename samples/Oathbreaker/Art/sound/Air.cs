@@ -119,31 +119,47 @@ static class Air
     /// <summary>Heavy cloth that the wind takes and lets go.</summary>
     public static double[] Banner(Dice dice)
     {
-        double seconds = dice.Between(1.1, 1.9); var y = Dsp.New(seconds); double at = dice.Between(.02, .1), beat = dice.Between(.10, .16);
-        while (at < seconds - .2) { double p = dice.Between(.35, 1) * Sin(PI * at / seconds), hz = dice.Between(260, 520); y.Mix(Dsp.Pink(.12, dice).Band(hz, .6).Shape(t => Dsp.Ease(t / .012) * Exp(-t / .022)), at, 2.2 * p).Mix(Dsp.White(.07, dice).Band(1900, .5).Shape(t => Dsp.Ease(t / .006) * Exp(-t / .014)), at, .30 * p); at += beat * dice.Between(.55, 1.5); }
-        return y.Mix(Dsp.Pink(seconds, dice).Band(900, .5).Shape(t => Pow(Sin(PI * t / seconds), 2)), 0, .3).Low(5200).Fade(.01, .15);
+        double seconds = dice.Between(1.2, 2); var y = Dsp.New(seconds + .2); double at = dice.Between(.02, .1), beat = dice.Between(.11, .19);
+        while (at < seconds - .2)
+        {
+            // The cloth fills with a push of air and then cracks at its hem.
+            double p = dice.Between(.3, 1) * Sin(PI * at / seconds), hz = dice.Between(170, 330), slap = dice.Between(.028, .05);
+            y.Mix(Dsp.Pink(.12, dice).Band(hz, .9).Shape(t => Pow(Clamp(t / slap, 0, 1), 2) * Exp(-Max(0, t - slap) / .016)), at, 2.6 * p).Mix(Dsp.White(.05, dice).Band(dice.Between(900, 1700), .7).Shape(t => Exp(-t / .006)), at + slap, .8 * p * p).Mix(Dsp.Pink(.09, dice).Band(620, .8).Shape(t => Exp(-t / .018)), at + slap, 1.6 * p);
+            at += beat * dice.Between(.5, 1.7);
+        }
+        return y.Low(4200).Fade(.01, .15);
     }
 
     /// <summary>A chain, link by link. The rates say how many knocks a second it starts and ends with.</summary>
     public static double[] Chain(Dice dice, double seconds, double from, double to)
     {
         var y = Dsp.New(seconds + .5); double at = 0;
-        var links = Enumerable.Range(0, 24).Select(k => { double low = dice.Between(1100, 2600); var modes = new List<Mode>(); for (int m = 0; m < 14; m++) modes.Add(new(low * Pow(1 + m * dice.Between(.22, .34), 1.15), dice.Between(.018, .06), dice.Around(2.2))); return Dsp.Ring(Steel.Chatter(dice, .02, 3, .006, .00006), .12, modes).Level(1).Mix(Steel.Snap(dice, 1500, 14000, .0016, .012), 0, .7); }).ToArray();
+        // Links as thick as a thumb: short, dull, and each a little out of tune with the next.
+        var links = Enumerable.Range(0, 24).Select(k =>
+        {
+            double low = dice.Between(620, 1500); var modes = new List<Mode>(); for (int m = 0; m < 16; m++) modes.Add(new(low * Pow(1 + m * dice.Between(.20, .38), 1.1), dice.Between(.012, .045) * (m < 3 ? 1.6 : 1), dice.Around(2.4) * Exp(-m / 9.0)));
+            return Dsp.Ring(Steel.Chatter(dice, .03, 4, .007, .00012), .16, modes).Level(1).Mix(Steel.Snap(dice, 700, 6500, .0022, .014), 0, .6);
+        }).ToArray();
         while (at < seconds)
         {
-            double u = at / seconds; int crowd = 1 + dice.Pick(3); for (int k = 0; k < crowd; k++) y.Mix(links[dice.Pick(links.Length)], at + .035 * dice.Unit() * k, Pow(dice.Unit(), 1.3) * (.5 + .5 * u));
-            y.Mix(Steel.Weight(dice, 240, 130, .01, .06, .8), at, .05); at += -Log(dice.Unit() * .8 + .15) / (from + (to - from) * u * u);
+            double u = at / seconds; int crowd = 2 + dice.Pick(4); for (int k = 0; k < crowd; k++) y.Mix(links[dice.Pick(links.Length)], at + .05 * dice.Unit() * k, Pow(dice.Unit(), 1.2) * (.5 + .5 * u));
+            y.Mix(Steel.Weight(dice, 210, 110, .012, .07, .8), at, .12); at += -Log(dice.Unit() * .8 + .15) / (from + (to - from) * u * u);
         }
-        return y;
+        return y.Low(7500);
     }
 
     /// <summary>The great bell in the tower. Close by it is all strike, and the hum stays when everything else is gone.</summary>
     public static double[] Toll(Dice dice, double hz, double seconds)
     {
-        var modes = new List<Mode>(); foreach (var (r, g, t) in new[] { (.5, .08, 1.0), (1.0, .18, .8), (1.183, .55, .75), (1.506, .3, .6), (2.0, 1.0, .8), (2.514, .5, .6), (2.662, .55, .6), (3.011, 1.1, .7), (3.63, .5, .5), (4.166, 1.1, .62), (5.433, 1.0, .5), (6.796, .9, .4), (8.215, .8, .32), (9.7, .65, .26), (11.3, .55, .22), (13.0, .45, .18), (14.8, .36, .15), (17.1, .28, .12), (19.6, .2, .1) }) { modes.Add(new(hz * r, seconds * t, g)); modes.Add(new(hz * r * (1 + .0024 * dice.Between(.4, 1.6)), seconds * t * .9, .8 * g)); }
+        // Pitch, strength and length of the notes in a bell: a hum, a flat third, and pairs that beat against each other because no bell is round.
+        var modes = new List<Mode>(); foreach (var (r, g, t) in new[] { (.5, .6, 1.0), (1.0, .6, .5), (1.19, 1.0, .45), (1.5, .35, .3), (2.0, 1.0, .4), (2.5, .5, .25), (2.66, .5, .25), (3.0, .8, .3), (4.16, .8, .2), (5.43, .6, .15), (6.8, .4, .1), (8.2, .3, .08) })
+        { modes.Add(new(hz * r, 2.4 * seconds * t, g / r)); modes.Add(new(hz * r + dice.Between(.7, 1.7), 2.2 * seconds * t, .7 * g / r)); }
         // Above the notes that have names lies a crowd that has none. It is what makes the strike sound like metal.
-        for (int k = 0; k < 70; k++) { double r = 12 * Pow(6.5, dice.Unit()); modes.Add(new(hz * r, seconds * .16 * Pow(12 / r, .75) * dice.Around(1.5), .09 * dice.Around(2.2) * Pow(12 / r, .55))); }
-        var clapper = Dsp.New(.03); clapper.Push(0, .00016, 1); clapper.Push(.0032, .00012, .25); return Dsp.Ring(clapper, seconds, modes).Level(1).Mix(Dsp.White(.08, dice).Band(2100, .6).Shape(t => Exp(-t / .009)).Level(1), 0, .16).Mix(Steel.Weight(dice, 160, 70, .03, .2, .5), 0, .12).Drive(1.1).Fade(0, .6);
+        for (int k = 0; k < 60; k++) { double r = 5 * Pow(9, dice.Unit()); modes.Add(new(hz * r, seconds * .12 * dice.Between(.5, 1.5), .22 * dice.Unit() / r)); }
+        var clapper = Dsp.New(.03); clapper.Push(0, .00012, 1); clapper.Push(.0041, .0001, .2);
+        var near = Dsp.Ring(clapper, seconds, modes).Level(1).Mix(Dsp.White(.08, dice).Band(2400, .5).Shape(t => Exp(-t / .010)).Level(1), 0, .22).Mix(Steel.Weight(dice, 160, 70, .03, .2, .5), 0, .10);
+        // The valley answers.
+        var send = new Stereo(near, near.ToArray()); var far = new Hall(3.4, 1.8, 2600, 1.05, .05).Of(send, 2.5).L.Level(1); return Dsp.New(seconds + 2.5).Mix(near).Mix(far, 0, .8).Fade(0, 4);
     }
 
     /// <summary>Two tons of oak and iron come down in their grooves.</summary>
@@ -158,18 +174,23 @@ static class Air
     /// <summary>A hinge that sticks and slips. It starts as single knocks, finds a voice, loses it and finds another.</summary>
     public static double[] Hinge(Dice dice, double seconds, double top)
     {
-        var f = Dsp.New(seconds); var bend = Dsp.Drift(seconds, 3.1, dice); var grip = Dsp.Drift(seconds, 5, dice); double at = .01;
-        while (at < seconds) { double u = at / seconds, w = bend[(int)(at * Dsp.Rate)], rate = 14 + 1.5 * top * Pow(Clamp(.72 + .42 * w, 0, 1.2) * Pow(Sin(PI * Clamp(u, 0, 1)), .3), 1.8); f.Push(at, .0004, (.35 + .65 * dice.Unit()) * Sin(PI * Pow(u, .6)) * Clamp(.65 + .5 * grip[(int)(at * Dsp.Rate)], .1, 1) / Sqrt(1 + 25 / rate)); at += dice.Between(.975, 1.025) / rate; }
-        var body = new List<Mode>(); for (int m = 0; m < 26; m++) { double hz = 170 * Pow(26, (m + dice.Unit()) / 26); body.Add(new(hz, .035 * Pow(170 / hz, .35), dice.Around(3) * Pow(hz / 170, -.1))); }
-        return Dsp.Ring(f, seconds + .2, body);
+        var f = Dsp.New(seconds); double at = .01, sway = dice.Between(9, 15), lean = dice.Between(.85, 1.2); var grip = Dsp.Drift(seconds, 5, dice);
+        while (at < seconds - .03)
+        {
+            // Every slip is a small crack with a scrape in it. No two take the same time, or it would sing like a machine.
+            int i = (int)(at * Dsp.Rate); double u = at / seconds, rate = Max(16, top * (.32 + .68 * Sin(PI * u)) * (1 + .3 * Sin(sway * u)) * (1 + .5 * grip[i])), force = (.5 + .5 * dice.Unit()) * Pow(Sin(PI * u), .6) * Clamp(.75 + .6 * grip[i], .08, 1.1);
+            for (int k = 0; k < 72 && i + k < f.Length; k++) f[i + k] += force * (.7 * Exp(-k / 8.0) + .3 * dice.Gauss() * Exp(-k / 20.0)); at += dice.Between(.78, 1.22) / rate;
+        }
+        var body = new List<Mode>(); foreach (var (hz, q, gain) in new[] { (300.0, 7.0, .8), (560, 12, 1.0), (930, 16, 1.4), (1480, 18, 1.3), (2350, 16, 1.0), (3300, 14, .6) }) { double h = hz * lean * dice.Around(1.08); body.Add(new(h, 2.2 * q / h, gain * dice.Around(1.3) / q)); }
+        return Dsp.Ring(f, seconds + .2, body).Level(1).Walls(dice, .3, .012, .2, 14, 3400);
     }
 
     /// <summary>A tall door on hinges that nobody has oiled for thirty years.</summary>
     public static double[] Door(Dice dice, double swing)
     {
         var y = Dsp.New(swing + 2.2); y.Mix(Steel.Weight(dice, 150, 60, .05, .3, .9), 0, .5).Mix(Dsp.Ring(Steel.Chatter(dice, .05, 4, .012, .0004), .4, [new(140, .12, 1), new(233, .1, .8), new(390, .07, .7), new(610, .05, .5)]).Level(1), 0, .35);
-        y.Mix(Hinge(dice, swing * .95, 150).Level(1), .1, .85).Mix(Hinge(dice, swing * .7, 330).Level(1), .1 + swing * .22, .4);
-        var groan = Dsp.Pink(swing, dice).Band(100, 3); for (int i = 0; i < groan.Length; i++) groan[i] *= Sin(PI * i / groan.Length); y.Mix(groan.Level(1), .1, .35);
+        y.Mix(Hinge(dice, swing * .95, 260).Level(1), .1, 1.5).Mix(Hinge(dice, swing * .7, 420).Level(1), .1 + swing * .22, .8);
+        var groan = Dsp.Pink(swing, dice).Band(100, 3); for (int i = 0; i < groan.Length; i++) groan[i] *= Sin(PI * i / groan.Length); y.Mix(groan.Level(1), .1, .2);
         y.Mix(Steel.Weight(dice, 105, 34, .2, 1.2, 1), swing, .9).Mix(Dsp.Ring(Steel.Chatter(dice, .05, 3, .03, .0008), .9, [new(62, .5, 1), new(97, .4, .9), new(151, .3, .7), new(214, .2, .5), new(330, .14, .4)]).Level(1), swing, .6);
         return y.Drive(1.2).Walls(dice, .25, .012, .16, 16);
     }
@@ -209,13 +230,17 @@ static class Air
     /// <summary>A cork, three swallows and a breath.</summary>
     public static double[] Drink(Dice dice)
     {
-        var y = Dsp.New(2.2); y.Mix(Dsp.Ring(Steel.Chatter(dice, .01, 1, .001, .0009), .08, [new(520, .03, 1), new(910, .018, .6)]).Level(1), 0, .6).Mix(Steel.Snap(dice, 500, 5000, .004), 0, .25); double at = .26;
+        var y = Dsp.New(2.3); y.Mix(Dsp.Ring(Steel.Chatter(dice, .01, 1, .001, .0009), .08, [new(520, .03, 1), new(910, .018, .6)]).Level(1), 0, .6).Mix(Steel.Snap(dice, 500, 5000, .004), 0, .25); double at = .3;
         for (int k = 0; k < 3; k++)
         {
-            // The throat closes, lets a gulp through and opens again.
-            for (int b = 0; b < 7; b++) y.Mix(Ground.Bubble(dice, dice.Between(170, 300) * (1 + .13 * b)), at + .02 * b + .01 * dice.Unit(), .7 * Exp(-Pow((b - 2) / 2.5, 2))); y.Mix(Dsp.Pink(.15, dice).Band(260, 1.6).Shape(t => Pow(Sin(PI * Min(1, t / .15)), 2)), at, 2.4).Mix(Steel.Snap(dice, 500, 2600, .005), at + .13, .16); at += dice.Between(.33, .4);
+            // Air goes up into the flask as the drink comes down: one big bubble that rises in pitch as it shrinks, and small ones around it.
+            double length = dice.Between(.10, .14), low = dice.Between(190, 240), high = low * dice.Between(1.7, 2.1), phase = 0; var gulp = Dsp.New(length + .08);
+            for (int i = 0; i < gulp.Length; i++) { double t = (double)i / Dsp.Rate, u = t / length; phase += Tau * (low + (high - low) * Pow(Min(1.2, u), 1.6)) / Dsp.Rate; gulp[i] = (Sin(phase) + .35 * Sin(2 * phase) + .12 * Sin(3 * phase)) * Dsp.Ease(t / .012) * Exp(-Pow(Max(0, u - .55) / .35, 2)) * (.75 + .25 * Sin(Tau * 31 * t)); }
+            y.Mix(gulp, at, .9); for (int b = 0; b < 12; b++) y.Mix(Ground.Bubble(dice, dice.Between(420, 1500)), at + .2 * dice.Unit(), .30 * dice.Unit());
+            // Then the throat shuts behind it.
+            y.Mix(Steel.Snap(dice, 300, 2200, .006), at + length + .03, .35).Mix(Steel.Weight(dice, 150, 80, .02, .08, .7), at + length + .03, .35); at += dice.Between(.36, .43);
         }
-        return y.Low(3800).Mix(Voices.Pant(dice, false, .5).Level(1), at + .1, .22);
+        return y.Low(3800).Mix(Voices.Pant(dice, false, .5).Level(1), at + .05, .22);
     }
 
     /// <summary>Wings of skin, and the voice of something small.</summary>
