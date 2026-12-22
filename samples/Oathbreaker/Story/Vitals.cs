@@ -1,10 +1,11 @@
 namespace MantisProject;
 
 /// <summary>What the interface shows of a body. The only place in this folder that knows how the fight counts.</summary>
+/// <param name="Stance">How far the body is out of balance. At the most it breaks open.</param>
 internal readonly record struct Vitals(float Health, float HealthMost, float Stamina, float StaminaMost, float Stance, float StanceMost, int Flasks, int FlasksMost)
 {
-    public static Vitals Of(Fighter f) => new(f.Health, 100, 100, 100, 0, 100, 3, 3);
-    public static void Fill(Fighter f) => f.Health = 100;
+    public static Vitals Of(Fighter f) => new(f.Health, f.HealthMost, f.Stamina, f.StaminaMost, f.StanceMost - f.Stance, f.StanceMost, f.Flasks, f.FlasksMost);
+    public static void Fill(Fighter f) => f.Restore();
 }
 
 /// <summary>

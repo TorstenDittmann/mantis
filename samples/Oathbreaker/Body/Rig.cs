@@ -38,17 +38,17 @@ internal static class Rig
     public static Matrix4x4[] InverseBind { get; } = [.. Joints.Select(j => Matrix4x4.CreateTranslation(-j.At))];
 
     /// <summary>World places of every bone, for blade traces, sockets and tests.</summary>
-    public static void Resolve(ReadOnlySpan<Bone> local, in Matrix4x4 placement, Span<JointPose> world)
+    public static void Resolve(ReadOnlySpan<Bone> local, Vector3 feet, float yaw, float scale, Span<JointPose> world)
     {
-        var turn = Quaternion.CreateFromRotationMatrix(placement);
+        var turn = Turn.Yaw(yaw);
         for (int i = 0; i < Count; i++)
         {
-            var (parent, own) = (Bind[i].Parent, local[i]);
-            world[i] = parent < 0
-                ? new(Vector3.Transform(own.Translation, placement), Quaternion.Normalize(turn * own.Rotation))
-                : new(world[parent].Position + Vector3.Transform(own.Translation, world[parent].Rotation), Quaternion.Normalize(world[parent].Rotation * own.Rotation));
+            var own = local[i]; int parent = own.Parent;
+            var (at, facing) = parent < 0 ? (feet, turn) : (world[parent].Position, world[parent].Rotation);
+            world[i] = new(at + Vector3.Transform(own.Translation * scale, facing), Quaternion.Normalize(facing * own.Rotation));
         }
     }
+    public static Matrix4x4 Placement(Vector3 feet, float yaw, float scale) => Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
 }
 
 /// <summary>Where one foot stands: the point under the ankle, its heading, and how far the heel is raised over the ball.</summary>

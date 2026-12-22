@@ -16,6 +16,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
+    public override CommandBindings Bindings => Player.Bindings;
     public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
     internal float CameraYaw => _camera.Yaw;
@@ -26,6 +27,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Night _night = new();
     private readonly Soundscape _sound = new();
     private readonly List<LocalLight> _lights = [];
+    private readonly Player _player = new();
+    private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
     private Armoury? _armoury;
     internal World World => _world;
@@ -40,6 +43,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Behind the knight, wherever that is now.
     private void LookNorth()
     {
+        _player.Reset();
         int shot = _camera?.Shot ?? 0;
         _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
         while (_camera.Shot <= shot) _camera.Cut(null, new(_world.Hero.Feet));
@@ -52,10 +56,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _camera.Turn((float)-input.LookX, (float)-input.LookY);
-        var move = Vector3.Transform(new((float)input.MoveX, 0, (float)-input.MoveY), Turn.Yaw(_camera.Yaw));
-        var flat = new Vector2(move.X, move.Z); if (flat.LengthSquared() > 1) flat = Vector2.Normalize(flat);
-        _world.Advance(_tale.Will ?? new(flat, (input.Held & PlayerButtons.Sprint) != 0 ? Pace.Sprint : Pace.Run));
-        _tale.Follow(input);
+        _world.Advance(_tale.Will ?? _player.Read(_world, input, _camera.Yaw + PI));
+        _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth(); else _camera.Tick(new(_world.Hero.Feet));
         _tale.Direct(_camera);
         Announce();
@@ -80,6 +82,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
+        if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
         var scene = new Scene(); float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
@@ -93,13 +96,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (Studio.Eye == null && _tale.Lens(blend) is { } focus) scene.DepthOfField = focus;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        var hero = _world.Hero; var feet = Vector3.Lerp(hero.Before, hero.Feet, blend);
-        scene.Add(Figure, Matrix4x4.CreateRotationY(hero.YawBefore + Turn.Wrap(hero.Yaw - hero.YawBefore) * blend) * Matrix4x4.CreateTranslation(feet), Vector4.One);
+        _bodies.Draw(scene, _world, blend);
         scene.LocalLights = [.. _lights];
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         return scene;
     }
-
-    // A plain upright box with a nose, until the knight arrives.
-    private static readonly Mesh Figure = new([.. Geometry.Cube.Vertices.Select(v => v with { Position = v.Position * new Vector3(.5f, 1.86f, .34f) + new Vector3(0, .93f, 0) })], Geometry.Cube.Indices) { Material = new PbrMaterial(new(.5f, .5f, .52f, 1), .2f, .5f) };
 }

@@ -42,7 +42,7 @@ internal sealed class Overlay
             else
             {
                 Edge(Blood * .5f, Min(1, tale.Gauges.Hurt) * .8f + LowLife(tale) * .45f);
-                Bars(tale, 1 - gone); Foe(tale, 1 - gone); Place(tale); Prompts(tale); Written(tale);
+                Mark(scene, tale, blend); Bars(tale, 1 - gone); Foe(tale, 1 - gone); Place(tale); Prompts(tale); Written(tale);
                 // The way in from black, after a return and at the start of a stage.
                 Fill(new(.004f, .005f, .008f), 1 - Rise(0, 50, tale.Age));
             }
@@ -148,6 +148,14 @@ internal sealed class Overlay
         // How close his own guard is to breaking, only when it is in danger.
         if (g.Stance > .03f) { float s = Rise(.03f, .2f, g.Stance) * alpha; Blade(x, y + 21, wide * .5f * g.Stance, 2, 1, new(Brass, s), 4); }
         for (int i = 0; i < v.FlasksMost; i++) Flask(x + 6 + i * 21, y - 22, i < v.Flasks, alpha);
+    }
+
+    // A small lozenge of brass on the chest of the foe that the view is locked on.
+    private void Mark(Scene scene, Tale tale, float blend)
+    {
+        if (tale.Marked is not { Alive: true } foe || tale.Paused) return;
+        var clip = Vector4.Transform(new Vector4(Vector3.Lerp(foe.JointBefore(Rig.Chest).Position, foe.Joint(Rig.Chest).Position, blend), 1), scene.ViewProjection); if (clip.W < .1f) return;
+        float x = (clip.X / clip.W * .5f + .5f) * W, y = (.5f - clip.Y / clip.W * .5f) * H; Lozenge(x, y, 6.5f, new(0, 0, 0, .5f)); Lozenge(x, y, 4.6f, new(Vector3.Lerp(Brass, Vector3.One, .45f), .95f));
     }
 
     private void Flask(float x, float y, bool full, float alpha)

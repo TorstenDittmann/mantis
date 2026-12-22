@@ -67,6 +67,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public bool Choosing { get; private set; }
     public bool Mercy { get; private set; }
     public int Deaths { get; private set; }
+    /// <summary>The foe the player is locked on, for the mark on him.</summary>
+    public Fighter? Marked { get; set; }
     public Gauges Gauges { get; } = new();
     public GameProfile Profile { get; } = new("oathbreaker", 1);
 
@@ -101,7 +103,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Begin(Rest rest)
     {
-        world.Reset(_rest = rest); _player.Stop(); Cutscene = null; _waiting.Clear();
+        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) radu.Kneels = true;
+        _player.Stop(); Cutscene = null; _waiting.Clear();
         (Line, Reading, Offer, Lesson, Choosing, _skip, _afterFight, Page, Moved) = (null, null, null, null, false, 0, 0, null, true);
         (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
     }
@@ -148,6 +151,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     {
         if (Cutscene is not { } scene) return;
         _player.Advance(); world.Directions.Clear();
+        foreach (var body in world.Fighters) body.Untouchable = true;
         if (_player.Playing) scene.Play?.Invoke(_hand, _player.Tick);
         world.Staged = new(scene.Name, _player.Tick, scene.Timeline.Length);
     }
@@ -165,7 +169,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             if (_player.Playing) return;
             // Bodies jump to where the scene leaves them. The tick itself already happened.
             Cutscene = null; world.Staged = null; world.Directions.Clear();
-            foreach (var body in world.Foes) body.Acting = null; world.Hero.Acting = null;
+            foreach (var body in world.Fighters) (body.Acting, body.Untouchable) = (null, false);
             if (_player.Jumped) { scene.End?.Invoke(_hand); Moved = true; }
             world.Facts.Add(scene.Name);
             if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
@@ -325,7 +329,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         var was = Lesson;
         if (Lesson is { } now)
         {
-            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && Math.Abs(input.Lean) > .5 || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
         if (Lesson == null)
@@ -413,7 +417,7 @@ internal sealed record Lesson(string Id, string Text, string Keys, string PadKey
     public static readonly Lesson
         Walk = new("walk", "Walk", "W A S D", "LS", 0), Look = new("look", "Look", "mouse", "RS", 0),
         Strike = new("strike", "Strike", "mouse-left", "RB", PlayerButtons.Fire), Dodge = new("dodge", "Step aside", "Space", "A", PlayerButtons.Jump),
-        Lock = new("lock", "Face him", "Q", "R3", PlayerButtons.Prone), Guard = new("guard", "Hold to guard", "mouse-right", "LB", PlayerButtons.Aim),
+        Lock = new("lock", "Face him", "Q", "R3", 0), Guard = new("guard", "Hold to guard", "mouse-right", "LB", PlayerButtons.Aim),
         Parry = new("parry", "Guard as the blow lands to turn it", "mouse-right", "LB", PlayerButtons.Aim), Heavy = new("heavy", "Hold for a heavy blow. It breaks a guard", "mouse-left", "RT", PlayerButtons.Fire),
         Drink = new("drink", "Drink", "R", "X", PlayerButtons.Reload);
 }

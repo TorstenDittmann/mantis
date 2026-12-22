@@ -11,6 +11,7 @@ namespace MantisProject;
 ///   OATH_RUN=down                 play the whole game by itself, down through the crypt or up over the walls, see Story/Walkthrough.cs
 ///   OATH_KEYS=70:down,80:jump     press buttons at these ticks: names of PlayerButtons, or up, down, left and right for the stick. "80-200:up" holds one
 ///   OATH_GREY=1                   draw the solids as plain boxes
+///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 /// </summary>
 internal static class Studio
 {
