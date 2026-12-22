@@ -24,6 +24,7 @@ public static unsafe partial class Api
         public readonly TimingFrame[] Frames = new TimingFrame[TimingFramesInFlight];
         public readonly double[] Latest = new double[GPUTimingSlotCount];
         public readonly ulong[] LatestTicks = new ulong[GPUTimingSlotCount];
+        public readonly ulong[] LatestOverlaps = new ulong[GPUTimingSlotCount];
         public bool Have;
         public long LatestSubmit;
         // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
@@ -187,7 +188,14 @@ public static unsafe partial class Api
     /// arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
     /// first results arrive and a second of frames has calibrated the tick.
     /// </summary>
-    public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds)
+    public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds) =>
+        TryGetGPUTimings(device, milliseconds, default, out tickNanoseconds);
+
+    /// <summary>
+    /// The same, and how many milliseconds each slot's passes ran while earlier passes had not ended. The slot's own time
+    /// leaves that out.
+    /// </summary>
+    public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, Span<double> overlapped, out double tickNanoseconds)
     {
         var owner = Get<Device>(device);
         tickNanoseconds = 0;
@@ -199,6 +207,8 @@ public static unsafe partial class Api
         if (!timing.Have || timing.TickNanoseconds <= 0) return false;
         for (int i = 0; i < Math.Min(milliseconds.Length, GPUTimingSlotCount); i++)
             milliseconds[i] = timing.LatestTicks[i] * timing.TickNanoseconds / 1e6;
+        for (int i = 0; i < Math.Min(overlapped.Length, GPUTimingSlotCount); i++)
+            overlapped[i] = timing.LatestOverlaps[i] * timing.TickNanoseconds / 1e6;
         return true;
     }
 
@@ -214,7 +224,8 @@ public static unsafe partial class Api
             var ticks = (ulong*)N.Wgpu.BufferGetConstMappedRange(frame.Readback, 0, (nuint)(16 * frame.Count));
             if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
             {
-                ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums);
+                ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums,
+                    timing.LatestOverlaps);
                 sums.CopyTo(timing.LatestTicks);
                 bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
                 // Part of a frame's time would look like a fast frame, so the host learns nothing about it instead.
@@ -242,19 +253,25 @@ public static unsafe partial class Api
     /// pass ended: tile-based GPUs such as Apple's start a pass's vertex work while earlier passes still
     /// shade, so plain end minus begin counts the wait for each dependency again. A chain of small
     /// post-processing passes then adds up to several frames. A timestamp the GPU did not write in this frame
-    /// holds an older value and adds nothing.
+    /// holds an older value and adds nothing. <paramref name="overlaps"/> gets the ticks each slot's passes ran before
+    /// the previous pass ended.
     /// </summary>
-    internal static ulong ExclusiveTicks(ReadOnlySpan<ulong> ticks, ReadOnlySpan<int> slots, Span<ulong> sums)
+    internal static ulong ExclusiveTicks(ReadOnlySpan<ulong> ticks, ReadOnlySpan<int> slots, Span<ulong> sums,
+        Span<ulong> overlaps = default)
     {
         sums.Clear();
+        overlaps.Clear();
         ulong first = ulong.MaxValue, done = 0;
         for (int i = 0; i < slots.Length; i++)
         {
             ulong begin = ticks[2 * i], end = ticks[2 * i + 1];
             if (begin == 0 || end < begin) continue;
+            // No pass begins before the first one, so an earlier begin is an older frame's.
+            bool stale = first != ulong.MaxValue && begin < first;
             first = Math.Min(first, begin);
             ulong start = Math.Max(begin, done);
             if (end > start) sums[slots[i]] += end - start;
+            if (!overlaps.IsEmpty && !stale) overlaps[slots[i]] += Math.Min(end, start) - begin;
             done = Math.Max(done, end);
         }
         return first;

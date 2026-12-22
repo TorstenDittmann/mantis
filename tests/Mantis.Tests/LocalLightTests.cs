@@ -505,8 +505,8 @@ public sealed class LocalLightTests
         // Warm the same culling, validation and projection paths through tiered compilation.
         for (int i = 0; i < 16; i++)
             if (Draw() != 128 * (2 + 14)) throw new InvalidOperationException("Missing a batch or shadow face.");
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        int actual = Draw();
-        return (actual, GC.GetAllocatedBytesForCurrentThread() - start);
+        int actual = 0;
+        long bytes = AllocationTests.Fewest(() => actual = Draw());
+        return (actual, bytes);
     }
 }
