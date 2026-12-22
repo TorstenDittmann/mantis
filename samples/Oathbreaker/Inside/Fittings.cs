@@ -25,7 +25,7 @@ internal static class Fittings
         {
             if (Read.TryGetValue(name, out var known)) return known;
             using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Kits/{name}.kit") ?? throw new InvalidDataException($"Assets/Kits/{name}.kit is missing. Run Art/recipes.cs.");
-            return Read[name] = Unpack(file, name is not ("fittings" or "leavings" or "woodwork"));
+            return Read[name] = Unpack(file, name is not ("fittings" or "leavings" or "woodwork" or "cloth"));
         }
     }
 
@@ -92,6 +92,10 @@ internal static class Finish
 
     /// <summary>Oak, iron, wax, gold and cloth in one, told apart by the part's number.</summary>
     public static readonly ShaderMaterial Fitting = Make("inside_fitting", "stone").With("oak", Relief("oak")).With("iron", Relief("iron")).With("cloth", Relief("cloth"));
+
+    private static ShaderMaterial Woven(string picture, Vector4 cover) => Make("inside_weave", "cloth").With("picture", Sheets[picture].BaseColor! with { Anisotropy = 8 }).With("rose", Pane("rose")).With("extent", cover).With("shaft", new Vector4(Night.ToRose, cover.Z * .9f)).With("tone", cover.Z > 0 ? new Vector4(1, 1, 1, .9f) : new Vector4(1.7f, 1.6f, 1.6f, .85f));
+    /// <summary>The lord's red velvet with the sign of his house, and the carpet to his throne.</summary>
+    public static readonly ShaderMaterial Banner = Woven("banner", new(1.3f, 5.2f, 0, .5f)), Carpet = Woven("runner", new(2.6f, 4, 1, .95f));
 
     private static readonly ShaderMaterial Panes = Files.Surface("inside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f));
     /// <summary>A sheet of painted glass on its own plane, facing +Z.</summary>

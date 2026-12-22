@@ -47,6 +47,12 @@
       0,
       -99,
       0
+    ],
+    "beam": [
+      0.1,
+      0.36,
+      -0.93,
+      0
     ]
   },
   "scenes": {
@@ -125,6 +131,34 @@
         "oak": "2d",
         "iron": "2d",
         "cloth": "2d"
+      }
+    },
+    "inside_weave": {
+      "source": "inside/weave.glsl",
+      "parameters": {
+        "extent": [
+          1.3,
+          5.2,
+          0,
+          0.5
+        ],
+        "tone": [
+          1,
+          1,
+          1,
+          0.9
+        ],
+        "shaft": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "picture": "2d",
+        "relief": "2d",
+        "rose": "2d"
       }
     },
     "inside_water": {

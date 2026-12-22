@@ -3,7 +3,8 @@
 //   i.instance  x seed, y soot, z dust or frost on what faces up, below zero how much feet have polished a floor down its middle, w wet up to one, and above one how far it has cracked
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
-//   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
+//   shaft direction to the light that falls through the chapel's windows, w how much of the glass's color it carries
+//   beam  for every surface of the hall: direction to the light behind the rose window, w how far the morning has come
 //   dust   rgb of what settles on top, height in metres below which damp climbs the wall, none at zero
 // The color that a pane gives to the light, without its darkness: the bars throw their own shadows. A shine on the stone would wash it out,
 // so colored stone is dull.
@@ -60,7 +61,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 1.) : textureLod(lancet, side, 1.);
         c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
     } else if (shaft.w > 0.) {
-        vec3 to = normalize(shaft.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
+        vec3 to = normalize(beam.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
         vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
         c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
     }

@@ -152,7 +152,7 @@ internal sealed class Ruin
     private static void Rehearse()
     {
         var level = new Level([]); var world = new World(level) { Hero = new Fighter("nobody", new(0, 0, -20), 0) }; var ruin = new Ruin { _rehearses = true }; ruin.Reset(); ruin.Lay(level);
-        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim"]).Distinct()) Points(name);
+        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim", "heap0", "heap1"]).Distinct()) Points(name);
         for (int t = 0; t < 700; t++) { if (t is 5 or 40 or 305 or 340) ruin.Blow(world, t < 300 ? 3 : 2); ruin.Tick(world); }
         GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     }
@@ -162,9 +162,11 @@ internal sealed class Ruin
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
     private static Vector3[] Points(string name)
     {
-        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) || Fittings.Load("cloth").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
-        Vector3[] made = [.. picks.Order().Select(i => from[i].Position)]; lock (Hulls) return Hulls[name] = made;
+        Vector3[] made = [.. picks.Order().Select(i => from[i].Position)];
+        // Cloth and poles are too thin for that. The box around them is enough.
+        if (name.StartsWith("banner") || name.StartsWith("heap") || name == "pole") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
     }
 
     private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)
@@ -187,6 +189,7 @@ internal sealed class Ruin
     /// <summary>A stone hits the ground harder than mortar can bear.</summary>
     private void Shatter(Loose loose, Vector3 velocity, Vector3 spin)
     {
+        if (loose.Name.StartsWith("banner")) { _physics!.Remove(loose.Body); Pieces.Remove(loose); Add($"heap{(int)(Dice() * 1.99f)}", Matrix4x4.CreateRotationY(Dice() * 6), loose.At with { Y = Max(loose.At.Y, HallFloor + .2f) }, loose.Tint, Quaternion.Identity, velocity * .1f, default, .9f); return; }
         int parts = loose.Name.StartsWith("course") ? 4 : loose.Name.Contains("shell") ? 3 : loose.Name.Contains("rib") || loose.Name.Contains("arch") || loose.Name.Contains("arcade") || loose.Name.StartsWith("stilt_slim") ? 2 : 0; if (parts == 0) return;
         _physics!.Remove(loose.Body); Pieces.Remove(loose); var spread = velocity with { Y = Abs(velocity.Y) * .12f } * .8f;
         if (loose.Name.StartsWith("course"))

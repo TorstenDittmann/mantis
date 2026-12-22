@@ -39,7 +39,7 @@ internal sealed class Stonework
             }
             // Shadows need no chisel marks: the coarsest piece that keeps the outline to six centimetres casts them.
             // Floors hide nothing from the light.
-            if (carving.Name.Contains("floor")) continue; int cast = last; while (cast > 1 && carving.Errors[cast] > Rough) cast--; handles[^1] = _scene.Add(new Batch(carving.Levels[cast], all) { Passes = RenderPass.Shadow });
+            if (carving.Name.Contains("floor") || carving.Name.StartsWith("runner")) continue; int cast = last; while (cast > 1 && carving.Errors[cast] > Rough) cast--; handles[^1] = _scene.Add(new Batch(carving.Levels[cast], all) { Passes = RenderPass.Shadow });
         }
         _dirty.Clear(); _scene.AppendTo(scene);
     }
