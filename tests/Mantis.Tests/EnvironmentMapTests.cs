@@ -76,6 +76,26 @@ public sealed class EnvironmentMapTests
     }
 
     [Fact]
+    public void TintedLightMatchesABakeOfTheTintedRadiance()
+    {
+        Vector3 tint = new(.143f, .5f, 3);
+        static Vector3 Color(Vector3 direction) => new(1 + .8f * direction.Y + .3f * direction.X);
+        var white = Panorama(Color, size: 8, samples: 32);
+        var before = white.Pixels.ToArray();
+        var tinted = white.Tinted(tint);
+        var baked = Panorama(d => Color(d) * tint, size: 8, samples: 32);
+        for (int i = 0; i < baked.Pixels.Length; i++)
+            Assert.Equal((float)baked.Pixels[i], (float)tinted.Pixels[i], 3e-3f * Math.Max(1, (float)baked.Pixels[i]));
+        // The BRDF does not depend on the light, and the source stays as it was.
+        int brdf = 7 * (white.Size + 2) * white.Width * 4;
+        Assert.Equal(before[brdf..], tinted.Pixels[brdf..]);
+        Assert.Equal(before, white.Pixels);
+        Assert.Equal((Half)65504, white.Tinted(new(1e9f)).Pixels[0]);
+        Assert.Throws<ArgumentOutOfRangeException>(() => white.Tinted(new(-1, 0, 0)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => white.Tinted(new(float.NaN, 0, 0)));
+    }
+
+    [Fact]
     public void MinusXInterpolatesTheTwoEndsOfThePanorama()
     {
         var map = EnvironmentMap.Bake(4, 1, [Vector3.UnitX, default, default, Vector3.UnitY], 1, 1);
