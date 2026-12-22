@@ -12,7 +12,7 @@ public partial class GpuHost
 {
     private readonly TemporalHistory _temporal = new();
     // Motion vectors with their own depth, and two history images in the world format that swap each frame.
-    private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _temporalPipeline;
+    private nint _motion, _previousMotion, _motionDepth, _motionPipeline, _mappedMotionPipeline, _farMotionPipeline, _temporalPipeline;
     private GPUTextureFormat _temporalFormat;
     private readonly nint[] _history = new nint[2];
     private (int Width, int Height, int OutputWidth, int OutputHeight, GPUTextureFormat Format) _historyShape;
@@ -59,7 +59,8 @@ public partial class GpuHost
     /// <summary>
     /// The last captured motion vectors, four floats per pixel, top row first: motion in normalized
     /// device coordinates since the previous frame, window depth, then 1 for a covered pixel with a
-    /// history, 0.5 for one without and 0 for the background. Null without a capture.
+    /// history and 0.5 for one without. The background moves with the camera's rotation at depth 1. It is
+    /// all zero but for the depth under an orthographic camera. Null without a capture.
     /// </summary>
     public float[]? MotionVectors { get; private set; }
     /// <summary>
@@ -155,6 +156,7 @@ public partial class GpuHost
             }
             _motionPipeline = _motionPipeline != 0 ? _motionPipeline : CreateMotionPipeline(false);
             _mappedMotionPipeline = _mappedMotionPipeline != 0 ? _mappedMotionPipeline : CreateMotionPipeline(true);
+            _farMotionPipeline = _farMotionPipeline != 0 ? _farMotionPipeline : CreateFarMotionPipeline();
             _temporalPipeline = _temporalPipeline != 0 ? _temporalPipeline
                 : CreatePipeline("taa", 4, post: true, format: _temporalFormat = _worldFormat);
             _linearSampler = _linearSampler != 0 ? _linearSampler : LinearSampler();
@@ -206,8 +208,9 @@ public partial class GpuHost
         if (!pipelines) return;
         if (_motionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _motionPipeline);
         if (_mappedMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _mappedMotionPipeline);
+        if (_farMotionPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _farMotionPipeline);
         if (_temporalPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _temporalPipeline);
-        _motionPipeline = _mappedMotionPipeline = _temporalPipeline = 0;
+        _motionPipeline = _mappedMotionPipeline = _farMotionPipeline = _temporalPipeline = 0;
     }
 
     private void ReleasePreviousBuffers()
@@ -319,6 +322,34 @@ public partial class GpuHost
         }
     }
 
+    // The background's motion, tested against the far plane and never written to depth.
+    private nint CreateFarMotionPipeline()
+    {
+        var vertex = Shader("farmotion.vert", GPUShaderStage.Vertex);
+        nint fragment = 0;
+        try
+        {
+            fragment = Shader("motion.frag", GPUShaderStage.Fragment);
+            var info = new GPUGraphicsPipelineCreateInfo
+            {
+                VertexShader = vertex,
+                FragmentShader = fragment,
+                PrimitiveType = GPUPrimitiveType.TriangleList,
+                RasterizerState = new() { CullMode = GPUCullMode.None, EnableDepthClip = true },
+                MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
+                DepthStencilState = new() { EnableDepthTest = true, CompareOp = GPUCompareOp.LessOrEqual },
+                TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
+            };
+            ReadOnlySpan<GPUColorTargetDescription> targets = [new() { Format = FloatColor }];
+            return Require(CreateGPUGraphicsPipeline(_device, info, [], [], targets));
+        }
+        finally
+        {
+            ReleaseGPUShader(_device, vertex);
+            if (fragment != 0) ReleaseGPUShader(_device, fragment);
+        }
+    }
+
     // Matches the Motion block in motion.vert.
     [StructLayout(LayoutKind.Sequential)]
     private struct MotionUniforms
@@ -359,6 +390,15 @@ public partial class GpuHost
                 PreviousEye = new(_temporal.PreviousEye, 0),
                 RasterProjection = scene.ViewProjection
             };
+            // Whatever no surface below covers, such as a sky that skips depth, moves with the camera's rotation.
+            if (!late && TemporalAntialiasing.FarReprojection(_temporal.Current, _temporal.Previous) is { } far)
+            {
+                BindGPUGraphicsPipeline(pass, _farMotionPipeline);
+                Push(commands, far);
+                DrawGPUPrimitives(pass, 3, 1, 0, 0);
+                DrawCalls++;
+                Triangles++;
+            }
             nint bound = 0;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
             var replaced = _temporal.ReplacedInstances;

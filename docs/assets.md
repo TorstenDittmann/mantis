@@ -56,13 +56,13 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | [`meshes`](mesh-details.md) (.mlod) | Prepared static levels, signed tangents and an optional local-space ray collider. Use `assets.Details(id)` for the full chain. `assets.Mesh(id)` returns level zero. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
-| `rigs` (.glb) | One skinned mesh, one joint palette, up to four influences per vertex and named clips. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
+| `rigs` (.glb) | Skinned and rigid meshes under one skeleton, up to four influences per vertex, named clips and embedded PNG textures. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | [`fonts`](fonts.md) (.ttf, .otf, .woff, .woff2) | One font face per ID, with TrueType or CFF outlines, including CID-keyed CJK fonts. Read `assets.Font(id)` and combine faces into a `Typeface`. Collections load their first face. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 | [`sounds`](audio.md#load-recorded-sounds) (.ogg, .wav) | Ogg Vorbis, or WAV in 8, 16, 24 or 32-bit PCM or 32 or 64-bit float, mono or stereo, 8 to 192 kHz. Loading reads headers only. Short clips decode on first playback and long ones stream. |
 
-For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured GLBs. The `meshes` section keeps its original flattening behavior.
+For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured static GLBs and `rigs` for textured characters. The `meshes` section keeps its original flattening behavior.
 
 OBJ texture coordinates use a bottom-left origin and the loader flips V for the atlas. Mantis samples the atlas with nearest filtering and clamped edges. Untextured geometry uses UV `(0, 0)`. Reserve a white pixel there when combining colored geometry and sprites. An omitted atlas defaults to a white pixel.
 
@@ -126,7 +126,7 @@ Groups decode in parallel on desktop, which is why loading all four is faster th
 
 A page with `?capture=1`, and a film paused with `?tick=N`, wait for every texture, so their pictures match an embedded build. Preview pixels are for display. A game that reads `Atlas.Pixels` of a prepared texture in a tick would see different values, so keep gameplay data in another file.
 
-Read data without a manifest entry with `Assets.Open(assembly, "heights.raw")`. It works for embedded assets and every kind of export. Reading the assembly's resources directly fails when the assets are not embedded.
+Read data without a manifest entry with `Assets.Open(assembly, "heights.raw")`. It works for embedded assets and every kind of export. Reading the assembly's resources directly fails when the assets are not embedded, and the export prints a note when it finds such code.
 
 `window.mantisAssets` counts the files, their downloaded bytes and the textures that are expected, sharp or missed. Pass `--assets embedded` for a site whose game assembly holds everything, for example when a script loads the runtime files itself. A project whose `Game.csproj` lacks the `MantisAssetPacks` condition still exports that way.
 

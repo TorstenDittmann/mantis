@@ -28,7 +28,7 @@ public static class Finishes
                 using var stream = source.Open(path);
                 if (stream == null) return null;
                 var image = new Atlas(PreparedTexture.Load(stream));
-                source.Loaded(path, image);
+                AssetStream.Loaded(stream, image);
                 return image;
             }
             if (Read("color") is not { } color || Read("normal") is not { } normal || Read("orm") is not { } orm) return null;

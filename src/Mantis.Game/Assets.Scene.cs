@@ -37,8 +37,6 @@ public sealed partial class Assets
         public long TextureBytes = 2L << 30;
         /// <summary>Resolves prepared texture names relative to the GLB. Null for self-contained scenes.</summary>
         public Func<string, Stream?>? Open;
-        /// <summary>Receives each prepared texture once.</summary>
-        public Action<string, Atlas>? Loaded;
         public readonly Dictionary<string, Atlas> Textures = new(StringComparer.Ordinal);
         public readonly List<string> Used = [];
     }
@@ -60,7 +58,7 @@ public sealed partial class Assets
         budget.TextureBytes -= texture.Chains.Sum(c => (long)c.Data.Length);
         var atlas = new Atlas(texture);
         budget.Textures.Add(uri, atlas);
-        budget.Loaded?.Invoke(uri, atlas);
+        AssetStream.Loaded(stream, atlas);
         return atlas;
     }
 

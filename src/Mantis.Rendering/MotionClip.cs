@@ -14,8 +14,10 @@ public sealed class BoneTrack
     private readonly float[] _times;
     private readonly Vector4[] _values;
     private readonly Interpolation _interpolation;
-    internal int Bone { get; }
-    internal TrackPath Path { get; }
+    /// <summary>Index of the bone this channel moves, in <see cref="SkinnedModel.Bones"/>.</summary>
+    public int Bone { get; }
+    /// <summary>The part of the bone's local transform this channel sets.</summary>
+    public TrackPath Path { get; }
     internal float End => _times[^1];
     internal IReadOnlyList<float> Times => _times;
 
@@ -50,7 +52,7 @@ public sealed class BoneTrack
         }
     }
 
-    internal void Apply(Bone[] pose, float time)
+    internal void Apply(Span<Bone> pose, float time)
     {
         var value = Sample(time);
         ref var bone = ref pose[Bone];
@@ -103,7 +105,8 @@ public sealed class MotionClip
     /// <summary>Ground travel taken out of the tracks by <see cref="RootMotion.Extract"/>, or null.</summary>
     public RootMotion? Root { get; internal init; }
     internal int LastBone { get; }
-    internal IReadOnlyList<BoneTrack> Tracks => _tracks;
+    /// <summary>The clip's channels, at most one per bone and path. Bones without a channel are not animated.</summary>
+    public IReadOnlyList<BoneTrack> Tracks { get; }
 
     public MotionClip(string name, BoneTrack[] tracks)
     {
@@ -120,10 +123,18 @@ public sealed class MotionClip
         }
         Name = name;
         _tracks = tracks.ToArray();
+        Tracks = Array.AsReadOnly(_tracks);
     }
 
-    internal void Apply(Bone[] pose, float seconds, bool loop)
+    /// <summary>
+    /// Write the clip at an absolute time over local transforms in <see cref="SkinnedModel.Bones"/> order. Only the
+    /// channels in <see cref="Tracks"/> change, so a clip can be laid over another. Start from a copy of the rig's
+    /// bones for the pose that <see cref="SkinPose.Sample"/> gives. Looping wraps negative times too. Otherwise
+    /// endpoints clamp.
+    /// </summary>
+    public void Sample(Span<Bone> pose, float seconds, bool loop = true)
     {
+        if (pose.Length <= LastBone) throw new ArgumentException("Expected one transform per bone of the rig.", nameof(pose));
         if (!float.IsFinite(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (loop && Duration > 0)
         {
@@ -132,6 +143,7 @@ public sealed class MotionClip
         }
         foreach (var track in _tracks) track.Apply(pose, seconds);
     }
+
     /// <summary>Every key time of the tracks and a regular grid, from zero to the duration.</summary>
     internal float[] KeyTimes(float keysPerSecond)
     {

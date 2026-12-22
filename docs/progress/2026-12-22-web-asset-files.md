@@ -6,7 +6,7 @@ Roadmap: [#262](https://github.com/TorstenDittmann/mantis/issues/262) (texture m
 
 **Change.** `mantis export web` now writes one compressed file per asset, named by its content. The scene starts with 256-texel previews and the page loads the sharper levels in the background, in the encoding the GPU samples. See [web exports](../assets.md#web-exports) for the rules and the sizes per scene. `--assets embedded` keeps the old layout and `--assets packs` writes packs. `mantis live` still uses packs. The website's BridgeWakes player keeps its own streaming.
 
-Finishes and First Light's cliff data were read from the assembly's resources, so an export with packs lost them. Both now go through `Assets.Open`, which works for every kind of export.
+Finishes, First Light's cliff data and The Courtyard's scenes were read from the assembly's resources, so an export with packs lost them. All now go through `Assets.Open`, which works for every kind of export.
 
 Threshold, ahead-of-time build, a new visit at 50 Mbit/s with 30 ms latency in headless Chromium, one run each:
 

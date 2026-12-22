@@ -1,0 +1,20 @@
+{
+  "format": "mantis.route/1",
+  "name": "courtyard",
+  "project": "../../samples/Courtyard",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "seed": 2,
+  "passes": ["shadows", "direct"],
+  "segments": [
+    { "name": "climb", "tick": 420, "until": 480, "stride": 30 },
+    { "name": "square", "tick": 1800, "until": 1860, "stride": 30 },
+    { "name": "arch", "tick": 1960, "until": 2020, "stride": 30 },
+    { "name": "door", "tick": 2180, "until": 2240, "stride": 30 },
+    { "name": "hall", "tick": 2520, "until": 2580, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

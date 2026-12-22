@@ -237,6 +237,17 @@ internal sealed record AssetFileEntry(string Path, string Group, string File, in
 internal sealed record AssetFileDetail(int Width, int Height, AssetFileEncoding[] Encodings);
 internal sealed record AssetFileEncoding(TextureFormat Format, string File, int Size, int Bytes, bool Gzip, bool Planar);
 
+/// <summary>
+/// A downloaded file that knows whether it is a preview, also when a game passes it on to its own Assets.
+/// </summary>
+internal sealed class AssetStream(byte[] bytes, Action<Atlas>? loaded) : MemoryStream(bytes, false)
+{
+    private readonly Action<Atlas>? _loaded = loaded;
+
+    /// <summary>Ask for the sharper levels of an image that was decoded from a preview.</summary>
+    public static void Loaded(Stream stream, Atlas image) => (stream as AssetStream)?._loaded?.Invoke(image);
+}
+
 /// <summary>Separate files on a web server, downloaded by the page.</summary>
 internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads downloads, Action added) : AssetSource
 {
@@ -246,7 +257,8 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
     public override string Kind => "files";
     public override bool Remote => true;
     public override Stream? Open(string path) =>
-        _files.TryGetValue(path, out var entry) && downloads.Read(entry.File) is { } bytes ? new MemoryStream(bytes, false) : null;
+        _files.TryGetValue(path, out var entry) && downloads.Read(entry.File) is { } bytes
+            ? new AssetStream(bytes, entry.Detail is { } detail ? image => Add(new(path, image, detail)) : null) : null;
     public override double Weight(string path) => _files.TryGetValue(path, out var entry) ? entry.Size : 0;
     public override Task FetchAsync(string group, Action<double> progress, CancellationToken token) =>
         downloads.FetchAsync(group, progress, token);
@@ -255,10 +267,9 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
         if (group != AssetGroups.Core) downloads.Release(group);
     }
 
-    public override void Loaded(string path, Atlas image)
+    private void Add(TextureDetail detail)
     {
-        if (!_files.TryGetValue(path, out var entry) || entry.Detail is not { } detail) return;
-        lock (_details) _details.Add(new(path, image, detail));
+        lock (_details) _details.Add(detail);
         added();
     }
 

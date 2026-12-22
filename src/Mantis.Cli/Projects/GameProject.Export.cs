@@ -71,6 +71,9 @@ internal sealed partial class GameProject
         if (kind != "embedded" && !separable)
             throw new ArgumentException($"{Path.GetFileName(ProjectFile)} embeds Assets/ in every build. Add Condition=\"'$(MantisAssetPacks)' != 'true'\" " +
                 "to its EmbeddedResource, as in a new project, to export assets outside the game.");
+        if (kind != "embedded" && ReadsResources())
+            error.WriteLine("This game reads its assembly's resources, but the export keeps Assets/ outside the assembly. " +
+                "Read those files with Assets.Open(assembly, path), or pass --assets embedded.");
         string project = Prepare(options.Platform);
         string[] properties = [.. extra, .. kind != "embedded" ? (string[])["-p:MantisAssetPacks=true"] : [],
             .. files ? (string[])["-p:MantisAssetFiles=true"] : []];
@@ -92,6 +95,11 @@ internal sealed partial class GameProject
         }
         return ExportTargets(options, project, properties, packs, output, token);
     }
+
+    // Such a game passes its checks, which embed the assets, and then misses them in the export.
+    private bool ReadsResources() => Directory.EnumerateFiles(_path, "*.cs", SearchOption.AllDirectories)
+        .Where(f => !Path.GetRelativePath(_path, f).Replace('\\', '/').Split('/').Any(part => part is "obj" or "bin" or "Art"))
+        .Any(f => File.ReadAllText(f).Contains("GetManifestResourceStream", StringComparison.Ordinal));
 
     // The page names its index, so a new release never pairs with the index of an earlier one from a cache.
     private static void Link(string page, string index)

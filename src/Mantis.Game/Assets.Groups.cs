@@ -1,6 +1,5 @@
 using System.Reflection;
 using System.Text.Json;
-using Mantis.Rendering;
 
 namespace Mantis.Game;
 
@@ -281,8 +280,6 @@ internal abstract class AssetSource
     public virtual bool Remote => false;
     public virtual Task FetchAsync(string group, Action<double> progress, CancellationToken token) => Task.CompletedTask;
     public virtual void Release(string group) { }
-    /// <summary>A prepared texture was decoded. Sources that ship only its smaller levels then offer the others.</summary>
-    public virtual void Loaded(string path, Atlas image) { }
 }
 
 internal sealed class CallbackSource(byte[] manifest, Func<string, Stream?> open) : AssetSource
