@@ -42,7 +42,7 @@ internal static class Sanctuary
             if (s > 0) Kit.Pitch(st, low, end, ridge, last, 4300, Lost); else Kit.Pitch(st, end, low, last, ridge, 4400, (u, v) => Lost(1 - u, v));
         }
         for (float z = Front - .5f; z > Back; z -= .62f) { float at = z; far.Pinnacle(new(0, Ridge - .1f, at), .10f, .12f, .55f, thorns: 0); }
-        Gable(st, new(Side, Back), new(-Side, Back), -2.6f, Eaves, Ridge, way with { Seed = 97, Scale = 2 }, 4450, null);
+        Gable(st, new(Side, Back), new(-Side, Back), -2.6f, Eaves, Ridge, way with { Seed = 97, Scale = 2 }, 4450, [new(Side - 2.1f, Side + 2.1f, -.4f, 5.2f)]);
         BuildHall(st, far);
         // The passage of the stairs between the two.
         foreach (int s in (int[])[-1, 1]) { st.Wall(new(s * (AnteHalf + 1), s < 0 ? AnteNorth : Back), new(s * (AnteHalf + 1), s < 0 ? Back : AnteNorth), -2.6f, 9.2f, way with { Seed = 99 + s, Scale = 2 }); Vector3 a = new(s * (AnteHalf + 1.4f), 9.2f, Back), b = a with { Z = HallFront }, c = new(0, 12.5f, Back), d = c with { Z = HallFront }; if (s > 0) Kit.Pitch(st, a, b, c, d, 4470, (_, _) => false, .45f, 2); else Kit.Pitch(st, b, a, d, c, 4480, (_, _) => false, .45f, 2); st.Core(new(s < 0 ? -AnteHalf - .87f : AnteHalf + .75f, -2.6f, AnteNorth), new(s < 0 ? -AnteHalf - .75f : AnteHalf + .87f, 9.2f, Back)); }

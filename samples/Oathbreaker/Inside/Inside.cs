@@ -10,17 +10,9 @@ internal sealed class Inside : Place
     public override void Lay(Level level)
     {
         Crypt.Lay(level);
-        // The chapel: floor with a hole for those stairs, walls, galleries.
-        level.Box(-ChapelHalf, CryptExit.X - 1, CryptCeiling, 0, ChapelNorth, ChapelSouth); level.Box(CryptExit.X + 1, ChapelHalf, CryptCeiling, 0, ChapelNorth, ChapelSouth);
-        level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, CryptStones.ShaftSouth, ChapelSouth); level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, ChapelNorth, CryptNorth);
-        level.Box(-ChapelHalf - 1, -ChapelHalf, 0, Gallery, ChapelNorth, ChapelSouth); level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery + 3, ChapelTall, ChapelNorth, ChapelSouth);
-        level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery, Gallery + 3, ChapelNorth, RoofBridgeZ - RoofBridgeHalf); level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery, Gallery + 3, RoofBridgeZ + RoofBridgeHalf, ChapelSouth);
-        level.Box(ChapelHalf, ChapelHalf + 1, 0, ChapelTall, ChapelNorth, ChapelSouth);
-        level.Box(-ChapelHalf, -1.5f, 0, ChapelTall, ChapelSouth, ChapelSouth + 1); level.Box(1.5f, ChapelHalf, 0, ChapelTall, ChapelSouth, ChapelSouth + 1); level.Box(-1.5f, 1.5f, 0, ChapelTall, ChapelSouth + .3f, ChapelSouth + .7f);
-        level.Box(-ChapelHalf, -ChapelHalf + GalleryDeep, Gallery - .4f, Gallery, ChapelNorth, ChapelSouth); level.Box(ChapelHalf - GalleryDeep, ChapelHalf, Gallery - .4f, Gallery, ChapelNorth, ChapelSouth);
-        level.Box(-ChapelHalf, -1.5f, 0, ChapelTall, ChapelNorth - 1, ChapelNorth); level.Box(1.5f, ChapelHalf, 0, ChapelTall, ChapelNorth - 1, ChapelNorth); level.Box(-1.5f, 1.5f, 4, ChapelTall, ChapelNorth - 1, ChapelNorth);
+        _chapel.Lay(level);
         // Stairs up to the hall.
-        level.Box(-AnteHalf, AnteHalf, -1, 0, AnteNorth, ChapelNorth); level.Slope(-AnteHalf, AnteHalf, AnteNorth, ChapelNorth - 2, HallFloor, 0);
+        level.Box(-AnteHalf, AnteHalf, -1, 0, AnteNorth, ChapelNorth); level.Slope(-AnteHalf, AnteHalf, AnteNorth, ChapelNorth - 2, HallFloor, 0); foreach (int side in (int[])[-1, 1]) level.Box(side < 0 ? -AnteHalf : 2.5f, side < 0 ? -2.5f : AnteHalf, HallFloor, 9, HallSouth, HallSouth + 1.15f);
         level.Box(-AnteHalf - 1, -AnteHalf, 0, 9, AnteNorth, ChapelNorth); level.Box(AnteHalf, AnteHalf + 1, 0, 9, AnteNorth, ChapelNorth);
         // The great hall.
         level.Box(-HallHalf, HallHalf, HallFloor - 1, HallFloor, HallNorth, HallSouth); level.Box(-HallHalf - 1, -HallHalf, HallFloor, HallTall, HallNorth, HallSouth); level.Box(HallHalf, HallHalf + 1, HallFloor, HallTall, HallNorth, HallSouth);
@@ -32,15 +24,18 @@ internal sealed class Inside : Place
         GreatHall.Lay(level); _ruin.Lay(level);
     }
 
-    private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new();
-    public override void Reset() { _ruin.Reset(); _crypt.Reset(); }
-    public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); }
+    private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new(); private readonly Chapel _chapel = new();
+    public override void Reset() { _ruin.Reset(); _crypt.Reset(); _chapel.Reset(); }
+    public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); _chapel.Tick(world); }
     public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);
+
+    public override string? Offer(World world, Vector3 feet, float yaw) => _chapel.Offer(feet);
+    public override void Use(World world, Vector3 feet, float yaw) => _chapel.Use(world, feet);
 
     private GreatHall? _hall;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight);
-        if (sight.Eye.Z < HallSouth + 14) (_hall ??= new(_ruin)).Draw(scene, world, sight);
+        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye)) _chapel.Draw(scene, world, sight);
+        if (sight.Eye.Z < HallSouth + 8 || _chapel.Through(sight.Eye)) (_hall ??= new(_ruin)).Draw(scene, world, sight);
     }
 }

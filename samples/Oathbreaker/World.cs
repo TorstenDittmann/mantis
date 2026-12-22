@@ -44,7 +44,7 @@ internal sealed class World
     public void Reset(Rest from)
     {
         Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
-        Facts.UnionWith(from.Facts); Level.Reset(); Dawn.Reset();
+        Facts.UnionWith(from.Facts); Facts.UnionWith(Studio.Facts); Level.Reset(); Dawn.Reset();
         Hero = new Fighter("hero", from.Feet, from.Yaw);
         if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
         // Whoever fell before the last brazier stays down.

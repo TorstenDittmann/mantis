@@ -126,7 +126,7 @@ internal static class HallStones
         for (int row = 0; row < 13; row++) for (int column = 0; column < 8; column++)
         {
             float x = (column - 3.5f) * 4, z = HallSouth - 2 - row * 4; if (z < DaisSouth - 3 && Abs(x) < 4) continue; int pick = (int)(Any(row, column, 4) * 3.4f); if (pick == 1 && Abs(x) < 3) pick = 0;
-            Still(row / 2, $"floor{pick}", CreateRotationY(PI / 2 * (int)(Any(column, row) * 4)) * CreateTranslation(x, HallFloor, z), 0, .15f, .16f);
+            Still(row / 2, $"floor{pick}", CreateRotationY(PI / 2 * (int)(Any(column, row) * 4)) * CreateTranslation(x, HallFloor, z), 0, Abs(x) < 8 ? -1 : .15f, .16f);
         }
         foreach (int side in (int[])[-1, 1]) Still(5, "dais", CreateScale(side, 1, 1) * CreateTranslation(0, HallFloor, HallNorth));
     }

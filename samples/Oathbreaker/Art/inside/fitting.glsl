@@ -20,6 +20,9 @@ void surface(inout Surface s, SurfaceInput i) {
     if (part < 90.) {
         // Oak: black with age and polish, pale only where hands have worn it.
         c = mix(vec3(.050, .026, .014), vec3(.150, .080, .038), smoothstep(.25, .8, t.b + .3 * own)) * (1. + .5 * own) * (.7 + .6 * cloud); rough = .52 - .12 * t.b + .12 * cloud; c = mix(c, vec3(.27, .155, .075), edge * aged.y * .7); rough -= .10 * edge; depth = 1.1;
+    } else if (part > 94. && part < 100.) {
+        // Organ pipes: tin that was once bright, clouded and streaked, with a rub of silver on every lip.
+        float dull = smoothstep(.30, .75, cloud + .25 * (t.b - .5) + .15 * own); c = mix(vec3(.52, .49, .44), vec3(.20, .175, .145), dull) + .15 * edge; metal = .95; rough = .30 + .26 * dull; depth = .35;
     } else if (part < 100.) {
         float rust = smoothstep(.42, .72, cloud + .30 * hollow + .25 * (t.b - .5) - .25 * edge); c = mix(vec3(.105, .10, .098), vec3(.32, .31, .30), edge * .7); metal = 1. - rust; rough = mix(.46 + .2 * (1. - t.b), .92, rust); c = mix(c, vec3(.115, .044, .018) * (.6 + .8 * t.b), rust); depth = .8;
     } else if (part < 105.) {

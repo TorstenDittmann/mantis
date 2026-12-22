@@ -1,6 +1,6 @@
 // Cut stone. The vertex color carries the point in the stone's own bed in metres and the stone's number, UV how open the
 // point lies and how sharp the edge is there, both measured by quarry.cs. Each instance adds
-//   i.instance  x seed, y soot, z dust or frost on what faces up, w wet up to one, and above one how far it has cracked
+//   i.instance  x seed, y soot, z dust or frost on what faces up, below zero how much feet have polished a floor down its middle, w wet up to one, and above one how far it has cracked
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
 //   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
@@ -44,11 +44,19 @@ void surface(inout Surface s, SurfaceInput i) {
     // Water darkens stone and fills its pores.
     float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a - 1.7, i.position.y + 1.4 * (cloud - .5)) * step(.01, abs(dust.a)), 0., 1.) * (.6 + .5 * cloud);
     c *= 1. - .52 * damp; rough = mix(rough, .30 + .22 * f.b, damp * .85); slope *= 1. - .45 * damp;
+    // Four hundred years of feet walked down the middle of the hall. They wore the stone smooth and left the joints alone.
+    float trodden = clamp(-i.instance.z, 0., 1.) * smoothstep(4.6, 1.2, abs(i.position.x) + 3.4 * (cloud - .5)) * smoothstep(.7, .95, n.y) * smoothstep(.35, .60, open) * (1. - .8 * grime); if (mortar) trodden = 0.;
+    rough = mix(rough, .28 + .16 * f.b + .10 * g.b, trodden); slope *= 1. - .62 * trodden; c *= 1. + .10 * trodden;
     // Dust lies on ledges, thin at their edges.
-    float lying = i.instance.z * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
+    float lying = max(i.instance.z, 0.) * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
 
     // Where the light has come through the rose, it brings the color of the panes along.
-    if (shaft.w > 0.) {
+    if (shaft.w > 0. && shaft.x > .5) {
+        // The chapel: narrow windows in its eastern wall, seven metres apart, with splinters of glass in them.
+        vec3 to = normalize(shaft.xyz); vec2 hit = i.position.zy + to.zy * ((9.56 - i.position.x) / to.x); float bay = floor((hit.x + 40.) / 7.), x = hit.x + 36.5 - 7. * bay; vec2 side = vec2(x * .604167 + .5, (15.119 - 12.06 - (hit.y - 12.2) * 1.8125) / 10.219);
+        vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 1.) : textureLod(lancet, side, 1.);
+        c *= mix(vec3(1.), g.rgb * 2.2 + .05, shaft.w * g.a * step(0., dot(n, to)));
+    } else if (shaft.w > 0.) {
         vec3 to = normalize(shaft.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
         vec4 g = vec4(0.); if (dot(pane, pane) < .245) g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
         // Glass never lets all of the light through, and old glass scatters some of it.

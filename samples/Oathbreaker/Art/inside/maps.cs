@@ -28,6 +28,9 @@ var windows = new (string Name, int Wide, int Tall, Func<byte[]> Paint)[]
 {
     ("lancet0", 512, 1744, () => Glass.Paint(512, 1744, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 1)), ("lancet1", 512, 1744, () => Glass.Paint(512, 1744, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 2)),
     ("rose", 1024, 1024, () => Glass.Paint(1024, 1024, new(-4.6f), new(4.6f), Tracery.Wheel, true, 3)),
+    // The chapel's windows: most panes are gone. The second has been hit, and the third stands over the south door.
+    ("lancet2", 384, 1308, () => Glass.Paint(384, 1308, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 4, .42f)), ("lancet3", 384, 1308, () => Glass.Paint(384, 1308, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 5, .55f, new(.40f, 9.89f, 1.12f, 2.80f))),
+    ("lancet4", 384, 1308, () => Glass.Paint(384, 1308, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 6, .50f, new(-.08f, 11.60f, 1.03f, 1.90f))),
 };
 images = [.. images, .. windows.Select(w => Painted(w.Paint(), w.Wide, w.Tall, w.Name))];
 Write(Path.Combine(here, "maps.glb"), [.. sets.Select(s => s.Name), .. windows.Select(w => w.Name)], images, sets.Length); Console.WriteLine($"maps.glb: {images.Sum(i => i.Length) / 1024} KB");

@@ -16,6 +16,7 @@ namespace MantisProject;
 ///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
+///   OATH_FACTS=roof-open          what has already happened when the place is set up, separated by commas
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 /// </summary>
 internal static class Studio
@@ -27,6 +28,7 @@ internal static class Studio
     public static readonly float? Dawn = float.TryParse(Environment.GetEnvironmentVariable("OATH_DAWN"), CultureInfo.InvariantCulture, out float up) ? up : null;
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
 
+    public static readonly string[] Facts = Environment.GetEnvironmentVariable("OATH_FACTS")?.Split(',') ?? [];
     private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
 
     private static readonly int[] Breaks = [.. Environment.GetEnvironmentVariable("OATH_BREAK")?.Split(',').Select(int.Parse) ?? []];

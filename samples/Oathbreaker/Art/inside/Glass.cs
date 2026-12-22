@@ -14,7 +14,7 @@ static class Glass
     sealed class Ink { public Vector3 Color; public float Line = 9; public bool Gone; public void Edge(float d) => Line = Min(Line, Abs(d)); }
 
     /// <summary>Paint one window. The box is what the image covers, in metres on the window's plane.</summary>
-    public static byte[] Paint(int width, int height, Vector2 low, Vector2 high, Tracery holes, bool rose, int seed)
+    public static byte[] Paint(int width, int height, Vector2 low, Vector2 high, Tracery holes, bool rose, int seed, float broken = 0, Vector4 hit = default)
     {
         var pixels = new byte[width * height * 4]; uint s = (uint)seed * 401 + 13;
         Parallel.For(0, height, y =>
@@ -25,6 +25,7 @@ static class Glass
                 {
                     var p = new Vector2(low.X + (x + .25f + .5f * (k & 1)) / width * (high.X - low.X), high.Y - (y + .25f + .5f * (k >> 1)) / height * (high.Y - low.Y)); float o = holes.At(p); var ink = new Ink { Color = Lead };
                     if (o < .02f) { if (rose) Wheel(p, o, holes.Pane(p), ink, s); else Lancet(p, o, holes.Pane(p), ink, s); }
+                    if (broken > 0 && o < 0 && Smashed(p, o, broken, hit, s)) (ink.Line, ink.Gone) = (9, true);
                     if (o > -.010f) (ink.Line, ink.Gone) = (0, false); float lead = Shape.Smooth(.0085f, .0050f, ink.Line);
                     if (!ink.Gone) { var c = ink.Color * (.42f + .58f * Shape.Smooth(.004f, .045f, ink.Line)) * (.68f + .55f * Cloud(new(p * 3.1f, seed), 4, s)) * (.86f + .3f * Noise(new(p.X * 34, p.Y * 21, seed), s + 9)); sum += Vector3.Lerp(Vector3.Max(c, Lead), Lead, lead); solid++; }
                     else if (lead > .3f) { sum += Lead; solid++; }
@@ -36,6 +37,12 @@ static class Glass
         return pixels;
     }
 
+    /// <summary>A window after the siege. Splinters hold on along the stone, and nothing is left around the spot that was hit: its middle, and its reach in X and Y.</summary>
+    static bool Smashed(Vector2 p, float o, float broken, Vector4 hit, uint s)
+    {
+        var (_, _, id) = Cells(new(p.X * 6.5f + p.Y * 1.7f, p.Y * 3.6f - p.X * 1.2f, .5f), s + 77); float keep = .55f + .9f * ((id >> 9 & 1023) / 1024f - .5f) + .55f * Shape.Smooth(-.17f, -.02f, o) + .7f * Noise(new(p * .55f, 1), s + 31) - broken;
+        if (hit.Z > 0) keep -= 2 * Shape.Smooth(1.25f, .85f, new Vector2((p.X - hit.X) / hit.Z, (p.Y - hit.Y) / hit.W).Length()); return keep < 0;
+    }
     static bool Lost(uint id, Vector2 p, uint s, float share) => (id >> 5 & 1023) / 1024f < share + .55f * Max(0, Noise(new(p * .8f, 3), s + 21) - .45f);
     static void Shards(Ink ink, Vector2 p, float sx, float sy, uint s, float lost, params ReadOnlySpan<Vector3> tints)
     {

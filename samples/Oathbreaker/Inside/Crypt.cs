@@ -35,7 +35,7 @@ internal sealed class Crypt
         foreach (var (name, at, _) in Braziers) if (name == "crypt") level.Box(at.X - .36f, at.X + .36f, floor, floor + 1.05f, at.Z - .36f, at.Z + .36f);
     }
     /// <summary>A long box at any turn: a row of short ones follows it.</summary>
-    private static void Turned(Level level, Vector3 at, float turn, float half, float wide, float tall)
+    public static void Turned(Level level, Vector3 at, float turn, float half, float wide, float tall)
     {
         var along = new Vector3(Cos(turn), 0, -Sin(turn)); float square = Min(Abs(along.X), Abs(along.Z)); if (square < .13f) { bool overX = Abs(along.X) > .5f; float slack = square * half * .5f; level.Box(at.X - (overX ? half : wide + slack), at.X + (overX ? half : wide + slack), at.Y, at.Y + tall, at.Z - (overX ? wide + slack : half), at.Z + (overX ? wide + slack : half)); return; }
         const int parts = 5; for (int i = 0; i < parts; i++) { var c = at + along * (half - wide * .8f) * (2f * i / (parts - 1) - 1); level.Box(c.X - wide * .82f, c.X + wide * .82f, at.Y, at.Y + tall, c.Z - wide * .82f, c.Z + wide * .82f); }
