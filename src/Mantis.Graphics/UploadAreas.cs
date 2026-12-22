@@ -353,12 +353,16 @@ public partial class GpuHost
         int mips = item.Mips ? 1 + BitOperations.Log2((uint)Math.Max(image.Width, image.Height)) : 1;
         int width = chain?.Width ?? image.Width, height = chain?.Height ?? image.Height, levels = chain?.Levels ?? mips;
         if (item.Handle == 0)
+        {
+            // Pixels that change while the pieces are on their way upload again once the image is in use.
+            item.Revision = image.Revision;
             item.Handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
             {
                 Width = (uint)width, Height = (uint)height, Type = GPUTextureType.TextureType2D, NumLevels = (uint)levels,
                 LayerCountOrDepth = 1, Format = format, SampleCount = GPUSampleCount.SampleCount1,
                 Usage = GPUTextureUsageFlags.Sampler | (chain == null && levels > 1 ? GPUTextureUsageFlags.ColorTarget : 0)
             }));
+        }
         // Compressed images go in rows of blocks.
         int block = chain == null || chain.Format == TextureFormat.Rgba8 ? 1 : 4, unit = block == 1 ? 4 : 16;
         byte[] data = chain?.Data ?? image.Pixels;
@@ -385,7 +389,7 @@ public partial class GpuHost
         long total = chain?.Data.Length ?? 0;
         for (int level = 0; chain == null && level < levels; level++)
             total += 4L * Math.Max(1, width >> level) * Math.Max(1, height >> level);
-        _images.Add(key, new(item.Handle, levels, total, chain));
+        _images.Add(key, new(item.Handle, levels, total, chain, item.Revision));
         if (chain == null && levels > 1) _areaMips.Add(item.Handle);
         return true;
     }
