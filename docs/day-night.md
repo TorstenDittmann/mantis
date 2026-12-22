@@ -67,7 +67,7 @@ A `CloudLayer` in the [atmosphere](atmosphere.md) draws moving clouds with their
 | `Step` | 0.25 | Degrees of travel before sky colors and reflections update. Direction and brightness follow in between. |
 | `EnvironmentSize` | 16 | Face size of the environment map. [Reflection probes](reflections.md) in the scene need the same size. |
 
-For your own exposure or sky, set the pieces from the frame instead of calling `Apply`. `Dome()` is the sky batch. `Scene.SunLight` also works without `DaySky`. It scales the direct light of `Lighting.SunExposure` on surfaces, fog, clouds and rain, and is white by default.
+For your own exposure or sky, set the pieces from the frame instead of calling `Apply`. `Dome()` is the sky batch. `Scene.SunLight` also works without `DaySky`. It scales the direct light of `Lighting.SunExposure` on surfaces, fog, clouds and rain, and is white by default. See [how to dim the sun or moon](materials.md#dim-the-sun-or-moon).
 
 ## Use baked light
 

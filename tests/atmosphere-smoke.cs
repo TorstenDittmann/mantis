@@ -10,6 +10,7 @@ using Mantis.TestSupport;
 
 const int Width = 240, Height = 160;
 const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
+const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
 // variant, steps (zero for the host tier), cascades, clouds, ticks, HDR
 int[][] frames =
 [
@@ -18,6 +19,7 @@ int[][] frames =
     [Fog, 48, 1, 1, 0, 0], [Fog, 48, 1, 1, 1, 0], [Fog, 48, 1, 1, 120, 0], [Fog, 48, 1, 1, 0, 0],
     [Smoke, 48, 1, 0, 0, 0], [Clear, 48, 1, 0, 0, 1], [Fog, 48, 1, 0, 0, 1], [Fog, 0, 1, 0, 0, 0],
     [SunlessClear, 48, 0, 0, 0, 0], [Sunless, 48, 0, 0, 0, 0], [Sunless, 48, 0, 1, 0, 0], [SunlessLamp, 48, 0, 0, 0, 0],
+    [HalfScatter, 48, 0, 0, 0, 0], [HalfLights, 48, 0, 0, 0, 0], [NoScatter, 48, 0, 0, 0, 0], [NoLights, 48, 0, 0, 0, 0],
 ];
 (int Steps, int Index)[] tiers = [(12, 3), (24, 2), (48, 1)];
 // Reference blocks may differ from the GPU by this much per channel, in 8-bit steps, by step count.
@@ -289,6 +291,14 @@ List<Rgb> Verify(string nativeDir, JsonNode[] results, string? output, bool nati
     Check.That(clouds <= pixels / 1000, (name, "zero sun clouds", clouds));
     var (lamp, unlamped) = (Around(arrays[18]), Around(arrays[16]));
     Check.That(lamp[0] > unlamped[0] + 10, (name, "zero sun lamp", string.Join(",", lamp), string.Join(",", unlamped)));
+
+    // A light's own scatter multiplies the shared scale and leaves the light on surfaces alone.
+    double Apart(int a, int b) => Enumerable.Range(0, pixels).Max(p => PixelMax(arrays[a], arrays[b], p));
+    Check.That(Apart(19, 20) <= 1 && Apart(21, 22) <= 1, (name, "scatter", Apart(19, 20), Apart(21, 22)));
+    // Full, half and no scatter each brighten fewer pixels. The fog right at the lamp is already saturated.
+    int Brighter(int a, int b) => Enumerable.Range(0, pixels).Count(p => Enumerable.Range(0, 3).Max(c => arrays[a][p * 3 + c] - arrays[b][p * 3 + c]) > 4);
+    var (full, half) = (Brighter(18, 19), Brighter(19, 21));
+    Check.That(full > 1000 && half > 1000, (name, "scatter order", full, half));
 
     // HDR fogs the linear world before grading.
     var hdr = Enumerable.Range(0, pixels).Count(p => PixelMax(arrays[13], arrays[12], p) > 20);

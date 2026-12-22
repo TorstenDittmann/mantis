@@ -243,6 +243,18 @@ public sealed class Scene
     /// </summary>
     public Vector3 SunLight { get; set; } = Vector3.One;
     /// <summary>
+    /// Display color of the haze away from the sun, a pale blue by default. The haze shades from the color in
+    /// <see cref="Lighting.Haze"/> toward the sun to 74% of this one. Set it to that color for the same haze all round.
+    /// Without a sun direction it has no effect.
+    /// </summary>
+    public Vector3 HazeAway { get; set; } = DefaultHazeAway;
+    /// <summary>
+    /// Display color added to the haze around the sun, gold by default. Zero turns the glow off, for example around a
+    /// moon.
+    /// </summary>
+    public Vector3 HazeGlow { get; set; } = DefaultHazeGlow;
+    internal static readonly Vector3 DefaultHazeAway = new(.53f, .645f, .728f), DefaultHazeGlow = new(1, .725f, .386f);
+    /// <summary>
     /// Use this frame's opaque depth to cull resident pages. Lit scenes only. Ordinary batches and
     /// resident occluders draw depth first. The remaining pages test the hierarchical maximum depth.
     /// </summary>

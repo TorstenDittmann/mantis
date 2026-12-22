@@ -21,7 +21,7 @@ internal static partial class Program
 
     // Looking straight down, every 16 pixels span one world unit. The courtyard
     // floor is at Y=0. Its receivers are isolated from self-shadowing artifacts.
-    private static Scene Courtyard(int width, int height, int enabled, int shadows, int caster)
+    private static Scene Courtyard(int width, int height, int enabled, int shadows, int caster, int highlight)
     {
         Vector3 eye = new(0, 10, 0);
         var scene = new Scene
@@ -46,7 +46,7 @@ internal static partial class Program
         if (((enabled | shadows) & Blue) != 0)
             lights.Add(LocalLight.Spot(new(0, 3, 3), (enabled & Blue) != 0 ? new(0, 0, 165) : default,
                 7, Vector3.Normalize(new(0, -1, -1)), 10 * MathF.PI / 180, 26 * MathF.PI / 180, (shadows & Blue) != 0));
-        scene.LocalLights = lights.ToArray();
+        scene.LocalLights = lights.Select(l => l with { Specular = highlight / 100f }).ToArray();
 
         // Center the block halfway along a different source-to-floor ray in
         // each pose. None of the probes is directly under the block.
@@ -72,8 +72,8 @@ internal static partial class Program
     public static void Main() { }
 
     [JSExport]
-    public static void Render(int width, int height, int enabled, int shadows, int caster) =>
-        Renderer.Render(Courtyard(width, height, enabled, shadows, caster));
+    public static void Render(int width, int height, int enabled, int shadows, int caster, int highlight) =>
+        Renderer.Render(Courtyard(width, height, enabled, shadows, caster, highlight));
 #else
     public static void Main(string[] args)
     {
@@ -82,7 +82,7 @@ internal static partial class Program
         for (int i = 0; i < args.Length - 2; i++)
         {
             var frame = args[i + 2].Split(',').Select(int.Parse).ToArray();
-            host.Draw(Courtyard(width, height, frame[0], frame[1], frame[2]), $"{i}.png");
+            host.Draw(Courtyard(width, height, frame[0], frame[1], frame[2], frame[3]), $"{i}.png");
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 faces = host.LocalShadowFaces, targets = host.TargetCount,
