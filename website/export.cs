@@ -104,11 +104,11 @@ foreach (var name in films)
     var end = js.IndexOf("\n}", start, StringComparison.Ordinal);
     var film = js[start..end];
     const string Schedule = "requestAnimationFrame(frame);";
-    if (film.Split(Schedule).Length - 1 != 2)
+    // The loop schedules itself while shaders compile and after each frame, and once more to start.
+    if (film.Split(Schedule).Length - 1 != 3)
         throw new InvalidOperationException("Review the updated cinema playback loop before exporting.");
-    var first = film.IndexOf(Schedule, StringComparison.Ordinal);
-    film = film[..first] + "pending = " + film[first..];
-    film = film.Replace("else " + Schedule, """
+    film = film.Replace(Schedule, "pending = " + Schedule);
+    film = film.Replace("else pending = " + Schedule, """
         else if (window === parent) requestAnimationFrame(frame);
             else {
                 window.playFilm = active => {
