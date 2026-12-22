@@ -38,6 +38,29 @@ static class Crypt
         }, p => { var (joint, stone) = Lay(p.X, p.Y, s); return joint < .0045f ? 0 : stone; });
     }
 
+    /// <summary>The free end of a wall, seventy centimetres wide, of stones that reach right through it.</summary>
+    public static (Field, Func<Vector3, int>) End(int seed)
+    {
+        uint s = (uint)seed * 137 + 7; const float half = .35f, tall = 2 * CryptPlan.Storey;
+        (float, int) Look(Vector3 p) { int storey = (int)Floor(Math.Clamp(p.Y, 0, tall - .01f) / CryptPlan.Storey); float v = p.Y - storey * CryptPlan.Storey; int row = 0; while (row < 9 && v >= Rows[row + 1]) row++; int line = row + storey * 10; float bed = Min(v - Rows[row], Rows[row + 1] - v), cut = (Hash(line, 3, 0, s) - .5f) * .30f; bool one = Hash(line, 4, 0, s) < .4f; return (one ? bed : Min(bed, Abs(p.X - cut)), 1 + (int)(Hash(line, one || p.X < cut ? 5 : 6, 0, s) * 190)); }
+        return (p => { float box = Max(-p.Y - .004f, p.Y - tall); if (box > .1f) return box; var (joint, stone) = Look(p); float d = Meet(Abs(p.X) - half, p.Z, .025f); d = Max(d, -.30f - p.Z); return Max(Rough(d, joint, stone, p, s, .8f), box); }, p => { var (joint, stone) = Look(p); return joint < .0045f ? 0 : stone; });
+    }
+
+    /// <summary>The wall beside the lower steps that stand free in the room. It rises with them toward +X, under a sloping cap.</summary>
+    public static (Field, Func<Vector3, int>) Cheek(int seed)
+    {
+        uint s = (uint)seed * 149 + 9; const float half = CryptPlan.CheekHalf, thick = .15f;
+        float Shape(Vector3 p, out float joint, out int stone)
+        {
+            (joint, stone) = Lay(p.X, p.Y, s); float line = CryptPlan.CheekLow + (p.X + half) * .5f, over = (p.Y - line) * .894f; joint = Min(joint, Abs(over + .13f)); float d = Max(Max(Abs(p.Z) - thick, over + .13f), Abs(p.X) - half); d = Rough(d, joint, stone, p, s, .8f);
+            // The cap: long stones with a rounded top, and a block to end them.
+            float cap = Meet(Max(Abs(over + .065f) - .065f, Abs(p.X) - half), Abs(p.Z) - thick - .035f, .05f), run = (p.X + half) / .78f, k = Round(run); cap += .012f * Smooth(.012f, .003f, Abs(run - k) * .78f) + Dressing(p, s, .0018f) + Chips(p, Length(over, Abs(p.Z) - thick - .035f), .06f, .6f, s);
+            float block = Extrude(Box(new Vector2(p.X + half - .11f, p.Z), new(.21f, .21f), .02f), p.Y, 0, .72f, .02f); block = Min(block, Max(Max(Abs(p.X + half - .11f), Abs(p.Z)) - .21f + (p.Y - .72f) * 1.1f, Max(.70f - p.Y, p.Y - .90f)) * .67f) + Dressing(p, s, .0018f) + 1.2f * Chips(p, Length(Max(Abs(p.X + half - .11f), Abs(p.Z)) - .21f, p.Y - .72f), .06f, .6f, s + 2);
+            if (cap < d) { d = cap; joint = 9; stone = 40 + (int)Floor(run); } if (block < d) { d = block; joint = 9; stone = 60; } return Max(d, -p.Y);
+        }
+        return (p => Shape(p, out _, out _), p => { Shape(p, out float joint, out int stone); return joint < .0045f ? 0 : stone; });
+    }
+
     static float Niche(Vector2 p, float sill) { float half = CryptPlan.ShelfHalf, tall = CryptPlan.ShelfTall; var q = p - new Vector2(0, sill); return Max(Box(q - new Vector2(0, tall / 2), new(half, tall / 2), .015f), q.Length() < 5 ? Circle(q, new(0, tall - 1.9f), 1.9f) : 9); }
     /// <summary>Three shelves for the dead. What closes them differs: 0 open, 1 a whole slab, 2 half a slab, 3 rough stones.</summary>
     public static (Field, Func<Vector3, int>) Graves(int seed, int[] closed)
@@ -261,7 +284,8 @@ static class Crypt
         for (int i = 0; i < 3; i++) yard.Cut($"crypt_wall{i}", Plain(i + 1), new(-1, 0, -.45f), new(1, CryptPlan.Storey, .06f), .0125f, PlainLevels, far: .4f, hidden: Back(.45f));
         int[][] closed = [[0, 1, 0], [2, 0, 3], [0, 3, 1]]; for (int i = 0; i < 3; i++) yard.Cut($"crypt_graves{i}", Graves(i + 1, closed[i]), new(-1, 0, -.75f), new(1, 2 * CryptPlan.Storey, .08f), .0115f, WallLevels, hidden: Back(.75f));
         yard.Cut("crypt_recess", Recess(1), new(-1, 0, -1.1f), new(1, 2 * CryptPlan.Storey, .10f), .0115f, WallLevels, hidden: Back(1.1f));
-        yard.Cut("crypt_door", Door(1, -1.72f, 2.40f, 4.8f), new(-1.72f, 0, -.51f), new(2.40f, 4.8f, .10f), .0125f, Big, hidden: (p, n) => p.Z < -.49f && n.Z < -.6f || p.X < -1.70f || p.X > 2.38f || p.Y > 4.78f);
+        yard.Cut("crypt_door", Door(1, -1.72f, 2.40f, 6), new(-1.72f, 0, -.51f), new(2.40f, 6, .10f), .0125f, Big, hidden: (p, n) => p.Z < -.49f && n.Z < -.6f || p.X < -1.70f || p.X > 2.38f || p.Y > 5.98f);
+        yard.Cut("crypt_end", End(1), new(-.38f, 0, -.30f), new(.38f, 2 * CryptPlan.Storey, .04f), .0125f, PlainLevels, far: .4f, hidden: (p, n) => p.Z < -.28f || p.Y > 2 * CryptPlan.Storey - .02f); yard.Cut("crypt_cheek", Cheek(1), new(-CryptPlan.CheekHalf - .12f, 0, -.24f), new(CryptPlan.CheekHalf, CryptPlan.CheekLow + 2 * CryptPlan.CheekHalf * .5f, .24f), .0125f, [12000, 3200, 700], far: .5f, hidden: (p, n) => p.Y < .01f || p.X > CryptPlan.CheekHalf - .01f);
         for (int i = 0; i < 2; i++) yard.Cut($"crypt_pier{i}", Pier(i), new(-.56f, 0, -.56f), new(.56f, CryptPlan.Spring, .56f), .0085f, [17000, 4200, 900], hidden: (p, n) => p.Y > CryptPlan.Spring - .01f && n.Y > .8f || p.Y < .01f);
         foreach (var (name, half, seed) in ((string, float, int)[])[("short", CryptPlan.Short, 1), ("long", CryptPlan.Long, 2)])
         {

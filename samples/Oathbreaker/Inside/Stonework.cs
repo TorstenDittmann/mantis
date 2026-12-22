@@ -17,25 +17,29 @@ internal sealed class Stonework
     /// <summary>Set a stone. Stones of one cell are drawn and dropped together, so a cell is about one bay.</summary>
     public void Set(int cell, in Block block)
     {
-        if (!_heaps.TryGetValue((cell, block.Carving), out var heap)) _heaps[(cell, block.Carving)] = heap = new([], [.. block.Carving.Levels.Select(_ => -1)]);
+        if (!_heaps.TryGetValue((cell, block.Carving), out var heap)) _heaps[(cell, block.Carving)] = heap = new([], [.. block.Carving.Levels.Select(_ => -1), -1]);
         heap.Blocks.Add(block); _dirty.Add((cell, block.Carving));
     }
     public void Take(int cell, in Block block) { if (_heaps[(cell, block.Carving)].Blocks.Remove(block)) _dirty.Add((cell, block.Carving)); }
     public IEnumerable<Block> Blocks(int cell) => _heaps.Where(h => h.Key.Cell == cell).SelectMany(h => h.Value.Blocks);
     public void Clear() { foreach (var key in _heaps.Keys) { _heaps[key].Blocks.Clear(); _dirty.Add(key); } }
-    private readonly HashSet<(int, Carving)> _dirty = [];
+    private readonly HashSet<(int, Carving)> _dirty = []; private const float Rough = .06f;
 
     public void AppendTo(Scene scene)
     {
         foreach (var key in _dirty)
         {
             var (blocks, handles) = _heaps[key]; var carving = key.Item2; Instance[] all = [.. blocks.Select(b => new Instance(b.Place, b.Tint))]; var pad = new Vector3(carving.Errors[^1]); var box = new BatchBounds(carving.Low - pad, carving.High + pad);
-            for (int l = 0; l < handles.Length; l++)
+            for (int l = 0; l < handles.Length; l++) if (handles[l] >= 0) { _scene.Remove(handles[l]); handles[l] = -1; }
+            if (all.Length == 0) continue; int last = carving.Levels.Length - 1;
+            for (int l = 0; l <= last; l++)
             {
-                if (handles[l] >= 0) { _scene.Remove(handles[l]); handles[l] = -1; }
-                if (all.Length == 0 || l + 1 < handles.Length && carving.Errors[l + 1] <= (l == 0 ? 0 : carving.Errors[l])) continue;
-                handles[l] = _scene.Add(new Batch(carving.Levels[l], all), [ResidentRange.Detail(box, l == 0 ? 0 : carving.Errors[l], l + 1 < handles.Length ? carving.Errors[l + 1] : float.PositiveInfinity, perInstance: true)]);
+                if (l < last && carving.Errors[l + 1] <= (l == 0 ? 0 : carving.Errors[l])) continue;
+                handles[l] = _scene.Add(new Batch(carving.Levels[l], all) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, l == 0 ? 0 : carving.Errors[l], l < last ? carving.Errors[l + 1] : float.PositiveInfinity, perInstance: true)]);
             }
+            // Shadows need no chisel marks: the coarsest piece that keeps the outline to six centimetres casts them.
+            // Floors hide nothing from the light.
+            if (carving.Name.Contains("floor") || carving.Name.StartsWith("runner")) continue; int cast = last; while (cast > 1 && carving.Errors[cast] > Rough) cast--; handles[^1] = _scene.Add(new Batch(carving.Levels[cast], all) { Passes = RenderPass.Shadow });
         }
         _dirty.Clear(); _scene.AppendTo(scene);
     }

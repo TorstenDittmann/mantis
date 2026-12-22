@@ -12,7 +12,7 @@ namespace MantisProject;
 /// <list type="bullet">
 /// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
 /// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
-/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, glass, flame, burn, howl, bat, wind, draw, chisel</item>
+/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, glass, flame, burn, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
 /// Set OATH_SOUND=audition to hear every cue one after another, or OATH_SOUND=log to read what the music does.
@@ -227,6 +227,7 @@ internal sealed class Soundscape
             case "roar": Play(kind == Body.Radu ? "radu_roar" : "lunge", at, 1, 10, 160, priority: 6); break;
             case "drink": Play("drink", at, .8f, 3, 25); break;
 
+            case "bones": Play("rubble", at, .10f + .30f * Min(1, s), 3 + 4 * s, 20 + 25 * s, 1.9f, priority: 1); break;
             case "rubble": Play("rubble", at, .5f + .5f * Min(1, s), 5 + 5 * s, 60 + 60 * s, 1.15f - .3f * Min(1.5f, s), priority: 2); break;
             case "collapse": Play("collapse", at, 1, 14, 200, 1.05f - .15f * Min(1.5f, s), priority: 7); Play("rubble", at, .8f, 10, 120, .85f, delay: 20); _music.Hush(.5f); break;
             case "glass": Play("glass", at, .9f, 8, 120, priority: 5); break;

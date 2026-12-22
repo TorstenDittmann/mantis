@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Core;
+using Mantis.Game;
 using static System.MathF;
 using static MantisProject.Layout;
 
@@ -25,6 +26,11 @@ internal sealed class Ruin
         public Matrix4x4 Place(float blend) => Shape * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Turned, Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(Was, At, blend));
     }
 
+    /// <summary>A hall that has come down and lies still: the pillars that fell, the stones that are gone and where the rubble rests.</summary>
+    private sealed record Peace(int[] Hurt, int[] Gone, (string Name, Matrix4x4 Shape, Vector4 Tint, Vector3[] Points, Vector3 At, Quaternion Turn, float Bulk)[] Pieces, PhysicsBox[] Patches);
+    /// <summary>What the player has made of the hall. After the dawn it stays that way, also when the last fight starts over.</summary>
+    private Peace? _peace;
+
     private readonly int[] _hurt = new int[10], _fell = new int[10], _posts = new int[10], _struck = new int[10];
     private readonly List<(int Due, Stone Stone)> _waiting = [];
     private readonly Dictionary<Fighter, int> _hit = [];
@@ -41,20 +47,56 @@ internal sealed class Ruin
     public bool Open(int pillar) => _hurt[pillar] == 2 && _time - _fell[pillar] > 75;
     public int Fallen => _hurt.Count(h => h == 2);
 
-    public void Reset() { if (Gone.Count > 0 || _hurt.Any(h => h > 0)) Age++; Array.Clear(_hurt); Array.Clear(_struck); _waiting.Clear(); Gone.Clear(); Pieces.Clear(); _hit.Clear(); _physics = null; _time = 0; _calm = 0; _dice = 77; }
+    public void Reset() { if (Fallen >= Enough && _calm > 0) _peace = Keep(); if (Gone.Count > 0 || _hurt.Any(h => h > 0)) Age++; Array.Clear(_hurt); Array.Clear(_struck); _waiting.Clear(); Gone.Clear(); Pieces.Clear(); _hit.Clear(); _physics = null; _time = 0; _calm = 0; _dice = 77; }
     private float Dice() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
     private Vector3 Dice3() => new(Dice() * 2 - 1, Dice() * 2 - 1, Dice() * 2 - 1);
 
     /// <summary>What one bumps into: pillars with their feet, and room for the rubble.</summary>
     public void Lay(Level level)
     {
-        _level = level;
+        _level = level; if (!_rehearses) _rehearsed ??= Task.Run(Rehearse);
         for (int p = 0; p < 10; p++)
         {
             var foot = HallStones.Foot(p); void Post(float x, float deep, float bottom, float top) => level.Box(foot.X - x, foot.X + x, HallFloor + bottom, HallFloor + top, foot.Z - deep, foot.Z + deep);
             Post(.99f, .42f, 0, .42f); Post(.42f, .99f, 0, .42f); Post(.72f, .72f, 0, .42f); Post(.90f, .30f, .42f, 1.06f); Post(.30f, .90f, .42f, 1.06f); _posts[p] = level.Solids.Count; Post(.66f, .66f, .42f, HallPlan.Spring);
         }
         _firstPatch = level.Solids.Count; for (int i = 0; i < Patches; i++) level.Solids.Add(Level.Nowhere);
+        if (level.Facts.Contains("roof-open")) Lie(_peace ??= Baked()); else _peace = null;
+    }
+
+    private Peace Keep() => new([.. _hurt.Select(h => h == 2 ? 2 : 0)], [.. Gone.Select(g => g.Index)], [.. Pieces.Select(p => (p.Name, p.Shape, p.Tint, p.Points, p.At, p.Turn, p.Bulk))], [.. _laid]);
+    /// <summary>Everything is as it was left, without a sound.</summary>
+    private void Lie(Peace peace)
+    {
+        for (int i = 0; i < Patches; i++) _level.Solids[_firstPatch + i] = _laid[i] = peace.Patches[i]; foreach (int g in peace.Gone) Gone.Add(HallStones.All[g]);
+        for (int p = 0; p < 10; p++) if ((_hurt[p] = peace.Hurt[p]) == 2) { _fell[p] = -999; Stump(p); Uncover(p); }
+        foreach (var (name, shape, tint, points, at, turn, bulk) in peace.Pieces) Pieces.Add(new Loose { Name = name, Shape = shape, Tint = tint, Body = -1, Points = points, Was = at, At = at, Turned = turn, Turn = turn, Bulk = bulk, Rests = true, Landed = true, Fixed = true });
+    }
+    private void Stump(int p) => _level.Solids[_posts[p]] = Box(HallStones.Foot(p), .50f, .42f, HallPlan.Base);
+    private void Uncover(int p) { var foot = HallStones.Foot(p); bool west = foot.X < 0; _level.Holes.Add((new(west ? -13.5f : 1.2f, 21.5f, foot.Z - 3.6f), new(west ? -1.2f : 13.5f, 22.5f, foot.Z + 3.6f))); }
+
+    // A fall that Art/inside/fall.cs has let happen ahead of time, for whoever starts after the dawn.
+    private static Peace Baked()
+    {
+        using var file = Assets.Open(typeof(ProjectGame).Assembly, "Kits/fallen.kit") ?? throw new InvalidDataException("Assets/Kits/fallen.kit is missing. Run Art/recipes.cs."); using var from = new BinaryReader(file); float F() => from.ReadSingle(); Vector3 V() => new(F(), F(), F());
+        int[] Ints() { var a = new int[from.ReadInt32()]; for (int i = 0; i < a.Length; i++) a[i] = from.ReadInt32(); return a; }
+        int[] hurt = Ints(), gone = Ints(); var pieces = new (string, Matrix4x4, Vector4, Vector3[], Vector3, Quaternion, float)[from.ReadInt32()]; for (int i = 0; i < pieces.Length; i++) { string name = from.ReadString(); Vector3 x = V(), y = V(), z = V(), o = V(); var tint = new Vector4(V(), F()); var points = new Vector3[from.ReadByte()]; for (int k = 0; k < points.Length; k++) points[k] = V(); pieces[i] = (name, new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1), tint, points, V(), new(V(), F()), F()); }
+        var patches = new PhysicsBox[from.ReadInt32()]; for (int i = 0; i < patches.Length; i++) patches[i] = new(V(), V()); return new(hurt, gone, pieces, patches);
+    }
+    /// <summary>Let a hall fall with nobody in it, and write down how it comes to rest.</summary>
+    public static void Bake(string path)
+    {
+        var level = new Level([]); var world = new World(level); var ruin = new Ruin(); ruin.Reset(); ruin.Lay(level); world.Hero = new Fighter("nobody", new(0, 0, -20), 0); world.Foes.Clear(); int[] order = [3, 2, 5, 4, 7, 6];
+        for (int t = 0; t < 4000; t++)
+        {
+            if (t % 260 is 5 or 40 && t / 260 < order.Length) ruin.Blow(world, order[t / 260]);
+            ruin.Tick(world); if (t > 260 * order.Length && ruin._calm > 60) break;
+        }
+        // Both endings are played on the steps and just south of them.
+        world.Hero = new Fighter("nobody", new(0, HallFloor, -86), 0); ruin.Settle(world); world.Hero = new Fighter("nobody", new(0, HallFloor, -88), 0); ruin.Settle(world); var peace = ruin.Keep();
+        using var to = new BinaryWriter(File.Create(path)); void V(Vector3 v) { to.Write(v.X); to.Write(v.Y); to.Write(v.Z); } void Ints(int[] a) { to.Write(a.Length); foreach (int i in a) to.Write(i); } Ints(peace.Hurt); Ints(peace.Gone); to.Write(peace.Pieces.Length);
+        foreach (var (name, m, tint, points, at, turn, bulk) in peace.Pieces) { to.Write(name); V(new(m.M11, m.M12, m.M13)); V(new(m.M21, m.M22, m.M23)); V(new(m.M31, m.M32, m.M33)); V(m.Translation); V(new(tint.X, tint.Y, tint.Z)); to.Write(tint.W); to.Write((byte)points.Length); foreach (var p in points) V(p); V(at); V(new(turn.X, turn.Y, turn.Z)); to.Write(turn.W); to.Write(bulk); }
+        to.Write(peace.Patches.Length); foreach (var b in peace.Patches) { V(b.Center); V(b.HalfSize); } Console.WriteLine($"{peace.Pieces.Length} pieces, {peace.Patches.Count(b => b.Center.Y > -500)} boxes of rubble, {peace.Gone.Length} stones gone, highest {peace.Pieces.Max(p => p.At.Y) - HallFloor:0.0} m");
     }
 
     // ------------------------------------------------------------------ breaking
@@ -101,16 +143,32 @@ internal sealed class Ruin
         Still(-17, 17, HallFloor - 2, HallFloor, HallNorth - 2, HallSouth + 2); Still(-6, 6, HallFloor, HallFloor + .4f, HallNorth, DaisSouth); Still(-5, 5, HallFloor + .4f, HallFloor + .8f, HallNorth, DaisSouth - 1); Still(-4, 4, HallFloor + .8f, DaisHeight, HallNorth, DaisSouth - 2);
         foreach (int s in (int[])[-1, 1]) { Still(s < 0 ? -17 : 15, s < 0 ? -15 : 17, 0, 30, HallNorth - 2, HallSouth + 2); Still(s < 0 ? -15 : 14.58f, s < 0 ? -14.58f : 15, HallFloor, HallFloor + .5f, HallNorth, HallSouth); } Still(-17, 17, 0, 30, HallNorth - 2, HallNorth); Still(-17, 17, 0, 30, HallSouth, HallSouth + 2);
         for (int p = 0; p < 10; p++) { var f = HallStones.Foot(p); Still(f.X - .92f, f.X + .92f, HallFloor, HallFloor + .4f, f.Z - .92f, f.Z + .92f); Still(f.X - .74f, f.X + .74f, HallFloor + .4f, HallFloor + HallPlan.Base, f.Z - .74f, f.Z + .74f); _pillars[p] = Still(f.X - .66f, f.X + .66f, HallFloor + HallPlan.Base, HallFloor + HallPlan.Spring, f.Z - .66f, f.Z + .66f); }
+        // Rubble from before lies in the way of what still falls.
+        for (int p = 0; p < 10; p++) if (_hurt[p] == 2) w.SetEnabled(_pillars[p], false); foreach (var loose in Pieces) if (loose.Body < 0) loose.Body = w.Add(RigidMotion.Static, [RigidShape.Convex(ConvexHull.FromPoints(loose.Points), density: 2.2f)], loose.At, loose.Turn, .75f, .04f);
         return w;
     }
+
+    // The first fall must not wait for anything. Somewhere else two pillars have already fallen while the knight still walks, so that every
+    // outline is known and all of this code has run often enough to be fast. What loading has left behind is swept up as well.
+    private static Task? _rehearsed; private bool _rehearses;
+    private static void Rehearse()
+    {
+        var level = new Level([]); var world = new World(level) { Hero = new Fighter("nobody", new(0, 0, -20), 0) }; var ruin = new Ruin { _rehearses = true }; ruin.Reset(); ruin.Lay(level);
+        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim", "heap0", "heap1"]).Distinct()) Points(name);
+        for (int t = 0; t < 700; t++) { if (t is 5 or 40 or 305 or 340) ruin.Blow(world, t < 300 ? 3 : 2); ruin.Tick(world); }
+        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
+    }
+    private void Blow(World world, int pillar) { var foot = HallStones.Foot(pillar); Strike(world, foot + new Vector3(-Sign(foot.X) * .7f, 1.4f, .1f), new(Sign(foot.X), 0, .35f), 30); }
 
     // A few points on the outside of a carving stand for it when it falls.
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
     private static Vector3[] Points(string name)
     {
-        if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) || Fittings.Load("cloth").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
-        return Hulls[name] = [.. picks.Order().Select(i => from[i].Position)];
+        Vector3[] made = [.. picks.Order().Select(i => from[i].Position)];
+        // Cloth and poles are too thin for that. The box around them is enough.
+        if (name.StartsWith("banner") || name.StartsWith("heap") || name == "pole") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
     }
 
     private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)
@@ -133,6 +191,7 @@ internal sealed class Ruin
     /// <summary>A stone hits the ground harder than mortar can bear.</summary>
     private void Shatter(Loose loose, Vector3 velocity, Vector3 spin)
     {
+        if (loose.Name.StartsWith("banner")) { _physics!.Remove(loose.Body); Pieces.Remove(loose); Add($"heap{(int)(Dice() * 1.99f)}", Matrix4x4.CreateRotationY(Dice() * 6), loose.At with { Y = Max(loose.At.Y, HallFloor + .2f) }, loose.Tint, Quaternion.Identity, velocity * .1f, default, .9f); return; }
         int parts = loose.Name.StartsWith("course") ? 4 : loose.Name.Contains("shell") ? 3 : loose.Name.Contains("rib") || loose.Name.Contains("arch") || loose.Name.Contains("arcade") || loose.Name.StartsWith("stilt_slim") ? 2 : 0; if (parts == 0) return;
         _physics!.Remove(loose.Body); Pieces.Remove(loose); var spread = velocity with { Y = Abs(velocity.Y) * .12f } * .8f;
         if (loose.Name.StartsWith("course"))
@@ -157,7 +216,7 @@ internal sealed class Ruin
     {
         _time++; if (_physics == null) return;
         int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; Gone.Add(stone); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
-        for (int p = 0; p < 10; p++) if (_hurt[p] == 2 && _time - _fell[p] == 76) { var foot = HallStones.Foot(p); bool west = foot.X < 0; _level.Holes.Add((new(west ? -13.5f : 1.2f, 21.5f, foot.Z - 3.6f), new(west ? -1.2f : 13.5f, 22.5f, foot.Z + 3.6f))); }
+        for (int p = 0; p < 10; p++) if (_hurt[p] == 2 && _time - _fell[p] == 76) Uncover(p);
         if (_calm > 240 && _waiting.Count == 0) return;
         _physics.Step(); bool stirs = false; _loud = Math.Max(0, _loud - 1);
         for (int i = 0; i < Pieces.Count; i++)
@@ -188,7 +247,9 @@ internal sealed class Ruin
 
     // ------------------------------------------------------------------ the ground that is left
 
-    private const int Patches = 420, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
+    // The level forgets its solids before the hall is asked how it lay.
+    private readonly PhysicsBox[] _laid = new PhysicsBox[Patches];
+    private const int Patches = 1300, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
     private static int At(int x, int z) => z * Wide + x;
     private static Vector2 Middle(int c) => new(-HallHalf + (c % Wide + .5f) * Cell, HallSouth - (c / Wide + .5f) * Cell);
     private static readonly float[] Base = new float[Wide * Deep];
@@ -221,7 +282,7 @@ internal sealed class Ruin
             for (int b = 0; b < deep; b++) for (int a = 0; a < wide; a++) done[At(x + a, z + b)] = true; if (patch >= last) continue;
             float west = -HallHalf + x * Cell, south = HallSouth - z * Cell; _level.Solids[patch++] = PhysicsBox.FromBounds(new(west, HallFloor + floor, south - deep * Cell), new(west + wide * Cell, HallFloor + floor + h, south));
         }
-        while (patch < last) _level.Solids[patch++] = Level.Nowhere;
+        while (patch < last) _level.Solids[patch++] = Level.Nowhere; for (int i = 0; i < Patches; i++) _laid[i] = _level.Solids[_firstPatch + i];
     }
 
     /// <summary>The cells under a stone and how high it reaches there above the floor.</summary>

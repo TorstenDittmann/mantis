@@ -73,14 +73,15 @@ internal sealed class Fires
         foreach (var (at, entry) in _embers) if (entry.Seen < _frame - 240) { _embers.Remove(at); break; }
     }
 
-    // Candles that stand close together share one light. All those on a crown under the vault do, or the crown would throw a hard shadow of each on the floor.
+    // Candles that stand close together share one light, as high as the highest of them, so that it never sits inside their wax. All those on a
+    // crown under the vault do too, or the crown would throw a hard shadow of each on the floor.
     private void Group(Vector3 at, Vector3 light, float range, Flame kind, uint seed)
     {
         float weight = light.X + light.Y + light.Z;
         for (int i = 0; i < _groups.Count; i++)
         {
             var g = _groups[i]; if (g.Kind != kind || Vector3.DistanceSquared(g.At, at) > (kind != Flame.Candle ? .09f : at.Y > 6 ? 9 : .85f * .85f)) continue;
-            float all = g.Weight + weight; _groups[i] = (Vector3.Lerp(g.At, at, weight / all), g.Light + light, Max(g.Range, range) + .12f, all, kind, g.Seed); return;
+            float all = g.Weight + weight; _groups[i] = (Vector3.Lerp(g.At, at, weight / all) with { Y = Max(g.At.Y, at.Y) }, g.Light + light, Max(g.Range, range) + .12f, all, kind, g.Seed); return;
         }
         _groups.Add((at, light, range, weight, kind, seed));
     }

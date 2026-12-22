@@ -9,15 +9,15 @@ using static Shape;
 /// </summary>
 static class HallWall
 {
-    const float Row = .42f, Joint = .0035f;
+    public const float Row = .42f, Joint = .0035f;
     /// <summary>Distance to the nearest joint of a wall and the stone's number. Stones are a little longer than they are tall and never line up.</summary>
-    static (float Joint, int Stone) Courses(float x, float y, uint seed, float length = .86f)
+    public static (float Joint, int Stone) Courses(float x, float y, uint seed, float length = .86f)
     {
         int row = (int)Floor(y / Row); float bed = Min(y - row * Row, (row + 1) * Row - y), u = x / length + .5f * (row & 1) + .23f * Hash(row, 9, 0, seed); int i = (int)Floor(u); float End(int k) => k + .42f * (Hash(k, row, 1, seed) - .5f);
         if (u < End(i)) i--; else if (u >= End(i + 1)) i++; return (Min(bed, Min(u - End(i), End(i + 1) - u) * length), 1 + (int)(Hash(i, row, 2, seed) * 199));
     }
     /// <summary>Joints of an opening: long and short stones up the jambs, wedges around the arch.</summary>
-    static (float Joint, int Stone, bool Ring) Quoins(Vector2 p, float q, float half, float spring, float radius, float deep, uint seed)
+    public static (float Joint, int Stone, bool Ring) Quoins(Vector2 p, float q, float half, float spring, float radius, float deep, uint seed)
     {
         int side = p.X < 0 ? 0 : 1;
         if (p.Y <= spring) { int row = (int)Floor(p.Y / Row); float reach = deep + ((row & 1) == 0 ? .22f : 0); return q > reach + .3f ? (9, 0, false) : (Abs(q - reach), 1 + (int)(Hash(row, side, 3, seed) * 199), q < reach); }
@@ -25,7 +25,7 @@ static class HallWall
     }
 
     // ---- outlines. First number: into the wall from the opening's edge. Second: out of the wall
-    static readonly Mould Jamb = new Mould(0, -1.2f).To(9, -1.2f).To(9, 0).To(.60f, 0).To(.60f, .045f).Arc(.50f, .045f, .9f).To(.50f, 0).To(.47f, 0).Arc(.36f, -.12f, -.7f).To(.345f, -.13f)
+    public static readonly Mould Jamb = new Mould(0, -1.2f).To(9, -1.2f).To(9, 0).To(.60f, 0).To(.60f, .045f).Arc(.50f, .045f, .9f).To(.50f, 0).To(.47f, 0).Arc(.36f, -.12f, -.7f).To(.345f, -.13f)
         .Arc(.245f, -.23f, 1.25f).To(.24f, -.26f).Arc(.13f, -.37f, -.75f).To(.115f, -.385f).Arc(.055f, -.445f, 1.1f).To(.045f, -.47f).To(0, -.49f).Close();
     static readonly Mould NicheEdge = new Mould(0, -.5f).To(9, -.5f).To(9, 0).To(.125f, 0).Arc(.085f, -.035f, .8f).To(.080f, -.05f).Arc(.02f, -.105f, -.7f).To(0, -.115f).Close();
     static readonly Mould Bench = new Mould(-1, 0).To(.36f, 0).To(.36f, .10f).Arc(.33f, .14f, -.41f).To(.33f, .355f).Arc(.40f, .405f, -.5f).To(.42f, .415f).Arc(.42f, .485f, .85f).To(.40f, .50f).To(-1, .50f).Close();
@@ -33,7 +33,7 @@ static class HallWall
 
     // ---- the dado: a bench, and above it five trefoil niches on little columns
     const float Span = 1.25f, NicheHalf = .515f, NicheSpring = 2.35f, NicheBend = .82f;
-    static float Column(Vector3 p, float foot, float top, float r)
+    public static float Column(Vector3 p, float foot, float top, float r)
     {
         float l = new Vector2(p.X, p.Z).Length(), y = p.Y; if (l > r + .16f || y < foot - .1f || y > top + .1f) return Max(l - r - .12f, Max(foot - y, y - top));
         float shaft = l - r, b = y - foot, c = top - y; shaft = Min(shaft, Max(Length(l - r - .012f, b - .115f) - .024f, -9)); shaft = Min(shaft, Length(l - r - .030f, b - .055f) - .034f);

@@ -208,7 +208,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public static string Where(Vector3 feet)
     {
-        if (feet.Y < -1.5f && feet.Z < StairSouth && feet.Z > CryptNorth - 1) return "crypt";
+        if (feet.Y < -1 && feet.Z < StairSouth && feet.Z > CryptNorth - 1) return "crypt";
         if (feet.Z > BridgeSouth) return "pass"; if (feet.Z > WardSouth) return "bridge";
         if (feet.Y > Gallery - 1.6f && feet.X < -ChapelHalf - .9f) return feet.Z > TowerSouth ? "walls" : "tower";
         if (feet.Z > ChapelSouth) return "ward"; return feet.Z > AnteNorth + 6 ? "chapel" : "hall";

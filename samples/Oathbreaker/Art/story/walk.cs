@@ -21,7 +21,7 @@ for (; tick < most && !game.IsComplete && !walker.Lost; tick++)
     foreach (var cue in game.World.Cues) if (cue.Name is "death" or "kneel" or "rest" or "fall-in" or "seize" or "break") Tell($"  {cue.Name} {cue.Who} by {cue.By}");
     if (hero.Health < health - 1) Tell($"  hurt to {hero.Health:0} by {string.Join(',', game.World.Cues.Where(c => c.Name == "hit" && c.Who == "hero").Select(c => c.By + "/" + game.World.Foes.Find(f => f.Id == c.By)?.Motion?.Name))}"); health = hero.Health;
 }
-Tell($"{(game.IsComplete ? "COMPLETE" : walker.Lost ? "LOST, going to " + walker.Goal : "OUT OF TIME")} deaths {game.Tale.Deaths}, facing {string.Join(' ', game.World.Foes.Where(f => f.Alive).Select(f => f.Id))}. It took {clock.Elapsed.TotalSeconds:0} s.");
+Tell($"{(game.IsComplete ? "COMPLETE" : walker.Lost ? "LOST, going to " + walker.Goal : "OUT OF TIME")} deaths {game.Tale.Deaths}, facing {string.Join(", ", game.World.Foes.Where(f => f.Alive).Select(f => $"{f.Id} in the {Tale.Where(f.Feet)}"))}. It took {clock.Elapsed.TotalSeconds:0} s.");
 return game.IsComplete ? 0 : 1;
 
 void Tell(string what) { var at = game.World.Hero.Feet; Console.WriteLine($"{tick / 3600}:{tick / 60 % 60:00}.{tick % 60:00} [{at.X:0.0} {at.Y:0.0} {at.Z:0.0}] {what}"); }
