@@ -133,8 +133,9 @@ internal sealed class View
             var color = Flame * LampPower * power * (post ? 1 : .8f);
             // Downward the light is a spot, whose one shadow view costs a sixth of a point light's.
             var down = post ? -Vector3.UnitY : -Vector3.TransformNormal(Vector3.UnitY, place);
-            _lights[n++] = LocalLight.Spot(at, color, LampRange, down, .75f, 1.25f, shadows: post && i >= first && i < first + LocalLight.ShadowLimit);
-            _lights[n++] = LocalLight.Point(at, color * .3f, LampRange * .8f);
+            _lights[n++] = LocalLight.Spot(at, color, LampRange, down, .75f, 1.25f, shadows: post && i >= first && i < first + LocalLight.ShadowLimit) with { Specular = .6f };
+            // Wet stone already mirrors the globe and the spot. A third highlight from the fill would only add glitter.
+            _lights[n++] = LocalLight.Point(at, color * .3f, LampRange * .8f) with { Specular = 0 };
         }
         for (int i = 0; i < Houses.WallLamps.Length; i++)
         {
@@ -144,8 +145,8 @@ internal sealed class View
         }
         // The baker's window spills across the lane.
         var shop = Street.At(-Street.HalfWidth + .25f, Street.ShopZ, 2.3f);
-        _lights[n++] = LocalLight.Spot(shop, new Vector3(1, .7f, .4f) * 16, 9, Vector3.Normalize(new(1, -.42f, 0)), .7f, 1.2f);
-        foreach (float z in (ReadOnlySpan<float>)[-1.1f, 1.1f]) _lights[n++] = LocalLight.Point(shop + new Vector3(-.7f, 0, z), new Vector3(1, .7f, .4f) * .7f, 2.6f);
+        _lights[n++] = LocalLight.Spot(shop, new Vector3(1, .7f, .4f) * 16, 9, Vector3.Normalize(new(1, -.42f, 0)), .7f, 1.2f) with { Scatter = .3f, Specular = .4f };
+        foreach (float z in (ReadOnlySpan<float>)[-1.1f, 1.1f]) _lights[n++] = LocalLight.Point(shop + new Vector3(-.7f, 0, z), new Vector3(1, .7f, .4f) * .7f, 2.6f) with { Scatter = .05f, Specular = 0 };
         _scene.LocalLights = _lights;
         // A cage as close to its flame as this one would fill the whole shadow view, so it casts none.
         _scene.Batches.Add(_cages.Bind(_cage, RenderPass.Color) with { Id = "lanterns" });

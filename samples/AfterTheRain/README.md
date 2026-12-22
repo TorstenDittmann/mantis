@@ -50,7 +50,7 @@ dotnet run tests/after-rain-smoke.cs -- --headless
 
 **Reflections.** Wet stone traces the picture first. Where the trace finds nothing, it falls back to four [reflection probes](../../docs/reflections.md) along the street. [Night.cs](Night.cs) computes them at startup from the same lanterns, walls and sky, so a lantern above the picture still shines on the stones. The lane is 25,000 separate setts laid in arcs, and each breaks the mirror image a little.
 
-**Lanterns.** Each one is a downward [spot light](../../docs/local-lights.md) and a weak point light for the walls. A spot needs one shadow view where a point light needs six. Four posts cast shadows at a time: the two that the traveller passed last and the next two. A new one joins about 15 meters ahead, where its shadows are too small to pop. The walls and the paving receive shadows but cast none.
+**Lanterns.** Each one is a downward [spot light](../../docs/local-lights.md) and a weak point light for the walls. A spot needs one shadow view where a point light needs six. Four posts cast shadows at a time: the two that the traveller passed last and the next two. A new one joins about 15 meters ahead, where its shadows are too small to pop. The walls and the paving receive shadows but cast none. The fill light has no highlight of its own, so the stones mirror each lantern once.
 
 **Weather.** The [timeline](../../docs/weather.md) starts 150 seconds before the walk, so the street is soaked. After the rain, water still drips from the eaves and `Ripples` keeps a few rings in the puddles.
 
