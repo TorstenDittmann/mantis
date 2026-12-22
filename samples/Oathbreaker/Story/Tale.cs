@@ -171,7 +171,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     {
         if (Cutscene is { } scene)
         {
-            foreach (var cue in _player.Cues) { if (!cue.Cosmetic) world.Facts.Add(cue.Name); world.Say(cue.Name, world.Hero.Feet); }
+            foreach (var cue in _player.Cues) { if (!cue.Cosmetic) world.Facts.Add(cue.Name); world.Say(cue.Name, cue.Name == "ash" && _hand.Find("radu") is { } lord ? lord.Feet : world.Hero.Feet); }
             Speak(scene);
             if (_player.Playing) return;
             // Bodies jump to where the scene leaves them. The tick itself already happened.
@@ -266,6 +266,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (world.Facts.Contains("radu-risen") && radu.Health < Vitals.Of(radu).HealthMost * .84f && Once("said-duel")) Speak("duel-1");
         if (world.Facts.Contains("radu-smashes") && Once("said-pillars")) Speak("pillars-1", "pillars-2");
         if (world.Facts.Contains("roof-open") && !world.Facts.Contains("dawn")) { Start(Cutscenes.Dawn); return; }
+        // The morning eats at him from the first minute.
+        if (world.Facts.Contains("radu-burns")) radu.Ash = Math.Max(radu.Ash, .10f + .20f * (1 - radu.Health / Vitals.Of(radu).HealthMost));
         if (!radu.Alive && Once("radu-kneels")) Speak("kneel-1", "kneel-2", "kneel-3");
         Choosing = world.Facts.Contains("radu-kneels") && Line == null && _waiting.Count == 0;
         if (!Choosing) return;

@@ -40,6 +40,9 @@ internal sealed class World
     /// <summary>What the player chose in the menu. Rules never read it.</summary>
     public Settings Settings { get; } = new();
 
+    // Ticks for which a dead vampire lies there before it begins to burn.
+    private const int Embers = 80;
+
     /// <summary>Begin again at a place, with the facts that were true there.</summary>
     public void Reset(Rest from)
     {
@@ -56,6 +59,11 @@ internal sealed class World
         Tick++; Cues.Clear();
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
+        foreach (var foe in Foes)
+        {
+            if (foe is not { Doing: Doing.Dead, Kind.Undead: true, Ash: < 1 } || foe.Since < Embers) continue;
+            if (foe.Since == Embers) Say("ash", foe.Middle with { Y = foe.Feet.Y }, Vector3.UnitY, 1, foe.Id); foe.Ash = MathF.Min(1, (foe.Since - Embers) / 150f);
+        }
         foreach (var foe in Foes) foe.Step(this, !foe.Alive ? default : Staged == null ? foe.Mind?.Think(foe, this) ?? default : Directions.GetValueOrDefault(foe));
         Clash.Resolve(this); Dawn.Tick(this);
     }

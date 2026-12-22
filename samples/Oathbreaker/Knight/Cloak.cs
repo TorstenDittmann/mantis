@@ -66,7 +66,7 @@ internal sealed class Cloak
         {
             uint a = Point(i, j, 1), b = Point(i + 1, j, -1), c = Point(i, j + 1, 1), d = Point(i + 1, j + 1, -1); indices.AddRange((i + j) % 2 == 0 ? [a, c, b, b, c, d] : [a, c, d, a, d, b]);
         }
-        var look = Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("dye", cut.Cloth).With("thread", cut.Border).With("rags", new Vector4(cut.Torn, cut.Seed, cut.Fall, 0)).With("lining", cut.Lining);
+        var look = Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("dye", cut.Cloth).With("thread", cut.Border).With("rags", new Vector4(cut.Torn, cut.Seed, cut.Fall, 0)).With("lining", cut.Lining);
         // Wind the triangles so that their front looks away from the back they hang on.
         var first = Vector3.Cross(vertices[(int)indices[1]].Position - vertices[(int)indices[0]].Position, vertices[(int)indices[2]].Position - vertices[(int)indices[0]].Position);
         if (Vector3.Dot(first, vertices[(int)indices[0]].Normal) < 0) for (int t = 0; t < indices.Count; t += 3) (indices[t + 1], indices[t + 2]) = (indices[t + 2], indices[t + 1]);
@@ -134,5 +134,5 @@ internal sealed class Cloak
         _cloth.Step(_targets, wind, _body);
     }
 
-    public void Draw(Scene scene, float blend) { if (_hung) scene.Batches.Add(_mesh.Draw(_cloth, blend)); }
+    public void Draw(Scene scene, float blend, float ash = 0) { if (_hung) scene.Batches.Add(ash <= 0 ? _mesh.Draw(_cloth, blend) : new Batch(_mesh.Draw(_cloth, blend).Mesh, [new(Matrix4x4.Identity, new(1, 1, 1, 1 - ash))]) { Passes = Bodies.Shown(ash) }); }
 }

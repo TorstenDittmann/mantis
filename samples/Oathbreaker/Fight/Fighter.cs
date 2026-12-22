@@ -81,6 +81,8 @@ internal sealed class Fighter
     public Doing Doing { get; private set; }
     /// <summary>The ticks since <see cref="Doing"/> last changed.</summary>
     public int Since { get; private set; }
+    /// <summary>How far the body has burnt to ash: 0 for whole, black and glowing up to a third, then full of holes, and at 1 nothing is left.</summary>
+    public float Ash { get; set; }
     /// <summary>What it performs, and how far it is. <see cref="Kind.Film"/> gives the pose for any tick, also one that is still to come.</summary>
     public Move? Motion { get; private set; }
     public float At { get; private set; }

@@ -4,6 +4,15 @@
 //   thread  rgb of the embroidered border, how much of it is left
 //   lining  rgb of the side toward the body, roughness
 //   rags    how torn it is, a seed, its length
+// A vampire that burns: black first, with embers creeping under the black, and then it is eaten away. Gone runs from 0 to 1.
+void ashes(inout Surface s, float gone, vec3 p) {
+    if (gone <= 0.) return;
+    float n = clamp((.62 * noise2(p.xy * 8. + p.z * 5.) + .28 * noise2(p.zy * 29. + p.x * 11.) + .10 * noise2(p.xz * 90. + p.y * 40.) - .16) / .68, 0., 1.);
+    float holes = clamp((gone - .3) / .7, 0., 1.) * 1.03, heat = gone * 1.3; if (n < holes) discard;
+    float black = 1. - smoothstep(heat - .30, heat, n), rim = exp((holes - n) * 22.) * step(.001, holes), vein = exp(-abs(n - heat * .72) * 70.);
+    s.baseColor *= 1. - .93 * black; s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black; s.emissive += vec3(7., 1.15, .07) * (rim + .45 * vein);
+}
+
 void surface(inout Surface s, SurfaceInput i) {
     vec2 p = i.color.xy; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
     float broad = noise2(p * 7. + rags.y) * .6 + noise2(p * 19. + rags.y) * .4, fine = mix(.5, noise2(p * 130.), 1. - smoothstep(.3, .9, length(fwidth(p)) * 130.));
@@ -24,4 +33,5 @@ void surface(inout Surface s, SurfaceInput i) {
     // The nap stands off the cloth and catches light along every edge.
     float down = pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 3.); wool += (wool * 2.5 + vec3(.012)) * down * (1. - gold);
     s.baseColor = wool; s.alpha = 1.; s.metallic = gold * .7; s.roughness = mix(yarn.w, .42, gold); s.occlusion = mix(.75, 1., broad);
+    ashes(s, 1. - i.instance.w, vec3(p, 0.));
 }

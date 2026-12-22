@@ -17,8 +17,8 @@ internal sealed class Wardrobe
     private Wardrobe(Assets assets)
     {
         _assets = assets; var skin = new TextureMap(Tiles.Skin(512, 3), Anisotropy: 8); var weave = new TextureMap(Tiles.Weave(512, 5), Anisotropy: 8);
-        var flesh = assets.Surface("foes_flesh").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)).With("hide", skin);
-        var cloth = assets.Surface("foes_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("weave", weave);
+        var flesh = assets.Surface("foes_flesh").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), Bodies.Solid).With("hide", skin);
+        var cloth = assets.Surface("foes_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("weave", weave);
         _looks["foes_flesh"] = flesh;
         _looks["foes_bone"] = flesh.With("pale", new Vector4(.30f, .24f, .15f, .34f)).With("dead", new Vector4(.028f, .020f, .014f, .9f)).With("look", new Vector4(.35f, 0, .5f, 1));
         _looks["foes_eye"] = flesh.With("pale", new Vector4(.05f, .012f, .006f, .12f)).With("look", new Vector4(0, 0, 0, 9));
@@ -26,7 +26,7 @@ internal sealed class Wardrobe
         ShaderMaterial Cloth(Vector3 thread, float tiles, float deep, float fuzz, float vary, float dirt = .85f) => cloth.With("thread", new Vector4(thread, .94f)).With("span", new Vector4(tiles, deep, fuzz, vary)).With("dirt", new Vector4(.022f, .016f, .012f, dirt));
         _looks["foes_wool"] = Cloth(new(.052f, .041f, .031f), 14, 1.0f, .8f, .28f); _looks["foes_breeches"] = Cloth(new(.026f, .023f, .022f), 16, .9f, .7f, .25f); _looks["foes_wraps"] = Cloth(new(.118f, .101f, .078f), 15, 1.1f, .7f, .3f);
         _looks["foes_sack"] = Cloth(new(.150f, .108f, .062f), 9, 1.5f, .3f, .5f); _looks["foes_shawl"] = Cloth(new(.068f, .013f, .010f), 13, 1.1f, .9f, .3f); _looks["foes_straw"] = Cloth(new(.150f, .108f, .050f), 6, 1.2f, .1f, .6f, .85f); _looks["foes_fleece"] = Cloth(new(.120f, .100f, .076f), 40, .5f, 1.3f, .4f); _looks["foes_coat"] = Cloth(new(.024f, .027f, .034f), 14, 1.0f, .8f, .28f); _looks["foes_hemp"] = Cloth(new(.040f, .028f, .020f), 15, 1.0f, .6f, .3f);
-        var iron = assets.Surface("foes_gear").CreateMaterial(new PbrMaterial(Vector4.One, 1, .5f));
+        var iron = assets.Surface("foes_gear").CreateMaterial(new PbrMaterial(Vector4.One, 1, .5f), Bodies.Solid);
         _looks["foes_iron"] = iron; _looks["foes_bronze"] = iron.With("tone", new Vector4(.250f, .150f, .060f, .42f)).With("other", new Vector4(.045f, .062f, .048f, .7f));
         _looks["foes_wood"] = iron.With("tone", new Vector4(.130f, .082f, .045f, .62f)).With("other", new Vector4(.038f, .022f, .012f, .9f)).With("look", new Vector4(1, 0, 1, .7f));
         _looks["foes_mask"] = iron.With("tone", new Vector4(.190f, .125f, .068f, .60f)).With("other", new Vector4(.050f, .028f, .015f, .8f)).With("paint", new Vector4(.150f, .014f, .010f, .62f)).With("look", new Vector4(1, 1, 1, .6f));
