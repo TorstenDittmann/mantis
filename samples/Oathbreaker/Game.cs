@@ -12,7 +12,7 @@ namespace MantisProject;
 /// </summary>
 public sealed class ProjectGame : CommandGame, IProfileGame
 {
-    public ProjectGame() : base(256) => _tale = new(_world, Audio);
+    public ProjectGame() : base(256) => (_tale, _sound) = (new(_world, Audio), new(Audio));
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
@@ -25,8 +25,11 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Tale _tale;
     private Overlay? _overlay;
     private readonly Night _night = new();
-    private readonly Soundscape _sound = new();
+    private readonly Soundscape _sound;
     private readonly List<LocalLight> _lights = [];
+    private readonly List<Fire> _fires = [];
+    // One scene for the whole game, so that the hosts keep shadow maps between frames.
+    private readonly Scene _scene = new();
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
@@ -38,15 +41,15 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset()
     {
-        _tale.Reset(); _bodies.Reset(); LookNorth();
+        _tale.Reset(); _bodies.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
     }
 
     // Behind the knight, wherever that is now.
     private void LookNorth()
     {
         _player.Reset(); _eye = new(_world);
-        if (_camera == null) { _camera = new(CameraRig.Orbit(3.4f), new(_world.Hero.Feet)); _camera.Show(_eye.Pose, cut: true); }
-        else { _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose, cut: true); }
+        if (_camera == null) _camera = new(CameraRig.Orbit(3.4f), new(_world.Hero.Feet)); else _camera.Tick(new(_world.Hero.Feet));
+        _camera.Show(_eye.Pose, cut: true);
     }
 
     protected override void OnCommand(PlayerCommand command)
@@ -56,7 +59,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
-        _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
+        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, (int)Tick)); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else
@@ -65,14 +68,19 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
-        _tale.Direct(_camera);
+        _tale.Direct(_camera); Studio.Prompt(_world);
         Announce();
     }
 
-    private void Announce() { for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who)); }
+    private void Announce()
+    {
+        for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
+        _sound.Tick(_world, _camera.Pose.Eye);
+        for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
+    }
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
-    public override SpatialSound? SpatialSoundFor(GameEvent item) => int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? _sound.For(_world, _world.Cues[i]) : null;
+    public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     public override JsonObject State => new()
@@ -91,12 +99,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
         if (Studio.Stage == "paces") { var paces = new Scene(); (_paces ??= new()).To((int)Tick); _paces.Draw(paces, _armoury ??= new(), blend, aspect); return paces; }
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
-        var scene = new Scene(); float drawn = blend;
+        var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
         if (_tale.Still) blend = 1;
         var pose = Studio.Eye ?? _camera.PoseAt(blend);
-        _lights.Clear();
-        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights);
+        _lights.Clear(); _fires.Clear();
+        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         _night.Light(scene, _world, sight);
@@ -104,7 +112,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         _bodies.Draw(scene, _world, blend);
-        scene.LocalLights = [.. _lights];
+        _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         return scene;
     }

@@ -14,6 +14,7 @@ namespace MantisProject;
 ///   OATH_STAGE=paces              one fighter who moves about under lamps, see <see cref="Paces"/>
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 ///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
+///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 /// </summary>
 internal static class Studio
 {
@@ -22,6 +23,16 @@ internal static class Studio
     public static readonly string? Keys = Environment.GetEnvironmentVariable("OATH_KEYS");
     public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
+
+    private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
+
+    /// <summary>Say the cues of OATH_CUE, to look at an effect before anyone causes it.</summary>
+    public static void Prompt(World world)
+    {
+        if (Cues.Length == 0 || world.Tick < 20 || (world.Tick - 20) % 60 != 0) return;
+        string name = Cues[(world.Tick - 20) / 60 % Cues.Length]; var hero = world.Hero; var ahead = new Vector3(MathF.Sin(hero.Yaw), 0, MathF.Cos(hero.Yaw));
+        world.Say(name, hero.Feet + ahead * 1.2f + new Vector3(0, name is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.Cross(Vector3.UnitY, ahead), 1, name is "step" ? "hero" : "foe");
+    }
 
     private static CameraPose? Read(string? text)
     {
