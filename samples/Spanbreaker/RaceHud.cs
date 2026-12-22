@@ -243,7 +243,7 @@ internal sealed class RaceHud
             _hud.Panel(new(W / 2 - 63 + 46 * i, H * .235f, 34, 34), new(on ? Hot : Ink, new(.6f, .75f, .9f, .5f), 2, 17));
         }
         if (left <= 3) Say(W / 2, H * .3f, $"{left}", Round(110 - 26 * S(0, .3f, beat)), White with { W = 1 - S(.7f, 1, beat) }, .5f);
-        Say(W / 2, H * .925f, "Near misses, slipstreams and cells charge the boost", 19, White with { W = 1 - S(190, 215, f.Ticks) }, .5f, true);
+        Say(W / 2, H * .87f, "Near misses, slipstreams and cells charge the boost", 19, White with { W = 1 - S(190, 215, f.Ticks) }, .5f, true);
     }
 
     // The film ends its road at the tunnel mouths. Go dark on the way in, and find the next lap on the way out.
