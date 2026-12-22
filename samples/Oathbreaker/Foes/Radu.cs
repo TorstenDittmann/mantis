@@ -153,12 +153,12 @@ internal static class Radu
     }
     public static readonly Move Storm = Ruins(Brothers.Wrath, "storm", 21, .94f, (Act.Light, "storm2"), (Act.Heavy, "gale")), Storm2 = Ruins(Brothers.Rising, "storm2", 20, .94f, (Act.Light, "gale")), Gale = Ruins(Brothers.Crown, "gale", 25, .96f, (Act.Heavy, "ruin"));
     /// <summary>Straight down, through whatever is there.</summary>
-    public static readonly Move Ruin = Ruins(Brothers.Verdict, "ruin", 34, 1) with { Notes = [new(6, "breath", 1.3f, Rig.Head), new(43, "rubble", 1, Rig.Sword)] };
+    public static readonly Move Ruin = Ruins(Brothers.Verdict, "ruin", 38, 1) with { Notes = [new(6, "breath", 1.3f, Rig.Head), new(43, "rubble", 1, Rig.Sword)] };
 
     /// <summary>His cloak opens, and for a moment he hangs over the hall like the bird on his shield.</summary>
     public static readonly Move Wings = new("wings", 128)
     {
-        Next = 110, Free = 112, Aim = 40, Turn = 6, Reach = 1.2f, Steady = (14, 78), Safe = (36, 54), Notes = [new(28, "wings", 1.3f, Rig.Chest), new(67, "rubble", 1.4f, Rig.Sword)], Cuts = [new(60, 68, 32, 46) { Heft = Heft.Fell, Stop = 9, Push = 1.6f, Traits = Traits.Breaks }],
+        Next = 110, Free = 112, Aim = 40, Turn = 6, Reach = 1.2f, Steady = (14, 78), Safe = (36, 54), Notes = [new(28, "wings", 1.3f, Rig.Chest), new(67, "rubble", 1.4f, Rig.Sword)], Cuts = [new(60, 68, 36, 46) { Heft = Heft.Fell, Stop = 9, Push = 1.6f, Traits = Traits.Breaks }],
         Way = [new(28, 0), new(34, .30f, 0, .55f), new(43, 1.9f, 0, 2.05f), new(52, 3.6f, 0, 2.10f), new(60, 4.9f, 0, 1.0f), new(65, 5.4f), new(74, 5.5f)], Steps = [new(Foot.Right, 4, 14, -.18f, -.18f, -40), new(Foot.Left, 30, 65, .17f, .32f, 10, .16f), new(Foot.Right, 32, 66, -.17f, -.22f, -36, .24f), new(Foot.Right, 98, 114, -.16f, -.24f, -40)],
         Keys =
         [
@@ -175,7 +175,7 @@ internal static class Radu
     /// <summary>Shoulder first, through the hall and everything that stands in it.</summary>
     public static readonly Move Rush = new("rush", 122)
     {
-        Next = 104, Free = 106, Aim = 30, Turn = 6, Steady = (10, 74), Notes = [new(10, "breath", 1.4f, Rig.Head), new(28, "whoosh", 1.4f, Rig.Chest)], Cuts = [new(31, 58, 20, 40) { With = Shoulder, Heft = Heft.Fell, Stop = 8, Push = 2.2f, Traits = Traits.Breaks }], Way = [new(24, -.12f), new(30, .15f), new(44, 3.6f), new(56, 6.4f), new(68, 7.1f)],
+        Next = 104, Free = 106, Aim = 30, Turn = 6, Steady = (10, 74), Notes = [new(10, "breath", 1.4f, Rig.Head), new(28, "whoosh", 1.4f, Rig.Chest)], Cuts = [new(31, 58, 32, 40) { With = Shoulder, Heft = Heft.Fell, Stop = 8, Push = 2.2f, Traits = Traits.Breaks }], Way = [new(24, -.12f), new(30, .15f), new(44, 3.6f), new(56, 6.4f), new(68, 7.1f)],
         Steps = [new(Foot.Left, 4, 14, .15f, -.34f, 10), new(Foot.Left, 25, 33, .12f, .44f, 4), new(Foot.Right, 32, 40, -.12f, .50f, -8), new(Foot.Left, 39, 47, .12f, .52f, 4), new(Foot.Right, 46, 54, -.12f, .50f, -8), new(Foot.Left, 53, 62, .14f, .46f, 6), new(Foot.Right, 62, 74, -.17f, -.06f, -36)],
         Keys =
         [
@@ -219,7 +219,7 @@ internal static class Radu
     /// <summary>The first of the three: he duels.</summary>
     public static readonly Kind Duel = new("radu")
     {
-        Scale = 1.183f, Health = 920, Might = .76f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
+        Scale = 1.183f, Health = 880, Might = .58f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
         Stand = Court, Calm = Idle, Guard = Parry, Dash = Sweeps, Feet = (V(.10f, .24f, 2), V(-.13f, -.24f, -52)), CalmFeet = (V(.10f, .02f, 12), V(-.10f, -.03f, -16)), Track = .07f,
         Moves = Kind.Book(Lesson, Answer, Point, Later, Glide, Leaf, Leaf2, Rebuke, Veil, Bow),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "lesson", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "glide", [(Act.SpecialB, When.Stand)] = "leaf", [(Act.Bash, When.Stand)] = "rebuke", [(Act.Dodge, When.Stand)] = "veil", [(Act.Taunt, When.Stand)] = "bow" },

@@ -408,9 +408,9 @@ internal sealed class Fighter
     /// <summary>Something heavy falls on this one, such as a piece of the vault. No guard helps against it.</summary>
     public void Crush(World world, Vector3 way, float damage)
     {
-        if (!Alive || Doing == Doing.Caught) return; Health -= damage; _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
+        if (!Alive || Doing == Doing.Caught) return; Health = Max(Health - damage, Min(Health, Floor)); _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
         if (Health <= 0) { Fell(world, way * 2, null); return; }
-        Stance -= damage; if (Stance <= 0 && Doing != Doing.Broken) Break(world, this, way); else Throw(world, Heft.Heavy, way, way, this);
+        Stance -= damage / Max(1, Kind.Weight); if (Stance <= 0 && Doing != Doing.Broken) Break(world, this, way); else if (Kind.Weight < 3) Throw(world, Heft.Heavy, way, way, this);
     }
 
     /// <summary>A blow arrives.</summary>
@@ -419,7 +419,7 @@ internal sealed class Fighter
         if (Doing == Doing.Down) return Outcome.Missed;
         if (Doing == Doing.Moving && Motion is { } move && At >= move.Safe.From && At < move.Safe.To) { world.Say("evade", Middle, by.Heading, 1, Id, by.Id); return Outcome.Missed; }
         var toward = by.Feet - Feet; float off = Abs(Turn.Wrap(Atan2(toward.X, toward.Z) - Yaw)) * 180 / PI; bool covered = _guardUp > 0 && off < Kind.GuardArc;
-        var push = Vector3.Normalize((-toward with { Y = 0 }) + new Vector3(1e-5f, 0, 0)); Target ??= by; float stance = cut.Stance * power; _calmFor = 0;
+        var push = Vector3.Normalize((-toward with { Y = 0 }) + new Vector3(1e-5f, 0, 0)); Target ??= by; float stance = cut.Stance * power * (1 + by.Kind.Might) / 2; _calmFor = 0;
         if (covered && Parrying && (cut.Traits & Traits.NoParry) == 0)
         {
             var at = Meeting(touch); world.Say("parry", at, touch.Way, 1, Id, by.Id); Stop(7, 0); _shield.Kick(new(0, .4f, 1.6f)); _lean.Kick(new(.8f, .6f, 0)); Stamina = Min(Kind.Stamina, Stamina + 18); _rest = 0;

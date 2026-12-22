@@ -2,6 +2,7 @@ using System.Numerics;
 using Mantis.Core;
 using static System.MathF;
 using static Mantis.Core.Behavior<MantisProject.Mind>;
+using static MantisProject.Layout;
 
 namespace MantisProject;
 
@@ -35,7 +36,9 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     protected override Plan[] Plans => Self.Kind == Radu.Duel ? Courteous : Self.Kind == Radu.Fury ? Furious : Desperate;
     protected override int Reaction => Self.Kind == Radu.Duel ? 11 : 13;
 
-    private (Plan What, int At)? _next; private int _patience = 70, _cover, _since, _broken, _bowed = -1; private float _nerve = 1; private Vector3 _shade; private bool _lit;
+    // The pillar that he means to cut down, and since when he has been on his way there.
+    private int _pillar = -1, _walks; private Ruin? _hall; private readonly int[] _barred = new int[10]; private bool _turnabout;
+    private (Plan What, int At)? _next; private int _patience = 70, _cover, _since, _bowed = -1; private float _nerve = 1; private Vector3 _shade; private bool _lit;
 
     protected override BehaviorNode<Mind> Fight() => Selector("fights",
         Sequence("greeting", Condition("has not bowed", m => ((RaduMind)m).Bows()), Action("bows", _ => BehaviorStatus.Running)),
@@ -43,6 +46,7 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         Sequence("attack", Condition("is striking", m => ((RaduMind)m).Striking), Action("strikes", m => ((RaduMind)m).Carry())),
         Sequence("omen", Condition("has decided", m => ((RaduMind)m)._next != null), Action("lets his shadow go first", m => ((RaduMind)m).Await())),
         Sequence("cover", Condition("sees a blow coming", m => ((RaduMind)m).Covers()), Action("covers", m => ((RaduMind)m).Hold())),
+        Sequence("ruin", Condition("wants a pillar", m => ((RaduMind)m)._pillar >= 0), Action("goes behind it", m => ((RaduMind)m).Approach())),
         Sequence("answer", Condition("sees a mistake", m => ((RaduMind)m).Careless && m.Distance < 6.5f), Action("decides at once", m => ((RaduMind)m).Decide())),
         Sequence("attack soon", Condition("is ready", m => --((RaduMind)m)._patience <= 0), Action("decides", m => ((RaduMind)m).Decide())),
         Action("measures", m => ((RaduMind)m).Measures()));
@@ -70,19 +74,18 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         if (Self.Kind != Radu.Burning && facts.Contains("radu-burns")) { Forget(); GiveUp(); Self.Change(Radu.Burning); Self.Floor = 0; Self.Health = Min(Self.Health, Self.HealthMost * (Keeps + .04f)); _patience = 40; return false; }
         if (Self.Kind == Radu.Fury)
         {
-            foreach (var cue in World.Cues) if (cue.Name == "pillar") _broken = World.Tick;
             // He would wait forever for a roof that nobody can break.
-            if (_broken == 0 && World.Tick - _since > Patience) Self.Floor = 0; if (Self.Motion == Radu.Unveil) return Self.At < Radu.Unveil.Next;
+            if (World.Tick - _since > Patience) Self.Floor = 0; if (Self.Motion == Radu.Unveil) return Self.At < Radu.Unveil.Next;
         }
         return false;
     }
 
-    private void Forget() { _next = null; Self.Omen = null; }
+    private void Forget() { _next = null; _pillar = -1; Self.Omen = null; }
     private Move? Meant(Act act) { if (Self.Doing == MantisProject.Doing.Moving && Self.Motion is { } now) foreach (var (a, name) in now.Then) if (a == act && Self.Kind.Moves.TryGetValue(name, out var then)) return then; return Self.Kind.Open(act, When.Stand); }
 
     private BehaviorStatus Decide()
     {
-        if (!Free) return BehaviorStatus.Failure; var plan = Pick(Distance, .3f); if (plan == null) { _patience = 6; return Distance > 3 ? Closer() : Measures(); }
+        if (!Free) return BehaviorStatus.Failure; if (Self.Kind == Radu.Fury && Chooses()) return Approach(); var plan = Pick(Distance, .3f); if (plan == null) { _patience = 6; return Distance > 3 ? Closer() : Measures(); }
         _next = (plan, World.Tick + Lead); Self.Omen = Meant(plan.Acts[0]) is { } move ? (move, World.Tick + Lead) : null; return Await();
     }
 
@@ -92,6 +95,7 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         var (plan, at) = _next!.Value;
         if (Self.Doing is MantisProject.Doing.Reeling or MantisProject.Doing.Broken or MantisProject.Doing.Caught or MantisProject.Doing.Down or MantisProject.Doing.Falling) { Forget(); _patience = 20; return BehaviorStatus.Success; }
         if (World.Tick >= at) { _next = null; Strike(plan); Self.Omen = null; return Carry(); }
+        if (_pillar >= 0) { var foot = HallStones.Foot(_pillar); var off = Flat(Self.Feet - foot); Will = Will with { Face = foot + Vector3.UnitY * 1.5f, Move = off.Length() > Stands + .12f ? -new Vector2(off.X, off.Z) / off.Length() * .5f : default, Pace = Pace.Walk }; return BehaviorStatus.Running; }
         float want = Math.Clamp(Distance, plan.Near + .4f, Max(plan.Near + .5f, plan.Far - .5f)); if (Distance > want + .1f) return Closer(); Circle(want - .3f, want + .4f, Pace.Walk, .6f); return BehaviorStatus.Running;
     }
     private BehaviorStatus Closer()
@@ -101,12 +105,43 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
 
     private BehaviorStatus Carry()
     {
-        bool goes = Follow(); if (!goes) { Self.Omen = null; Rest(); return BehaviorStatus.Success; }
+        bool goes = Follow(); if (_pillar >= 0) Will = Will with { Face = HallStones.Foot(_pillar) + Vector3.UnitY * 1.5f }; if (!goes) { Self.Omen = null; _pillar = -1; Rest(); return BehaviorStatus.Success; }
         // What comes after this blow is decided too.
         if (Self.Doing == MantisProject.Doing.Moving && Self.Motion is { } now && Coming is { } act && now.Next - Self.At <= Lead && Meant(act) is { } move) Self.Omen = (move, World.Tick + Math.Max(1, (int)(now.Next - Self.At))); else if (Self.Motion != null) Self.Omen = null;
         return BehaviorStatus.Running;
     }
     private void Rest() { _nerve = 1; _patience = Self.Kind == Radu.Duel ? Luck.Next(50, 120) : Self.Kind == Radu.Fury ? Luck.Next(30, 80) : Luck.Next(14, 50); }
+
+    // ------------------------------------------------------------------ the pillars
+
+    /// <summary>How far from the middle of a pillar he stands when he cuts it down.</summary>
+    private const float Stands = 2.05f;
+    private static readonly Plan Fell = new("fells a pillar", [Act.Heavy], 0, 9, 1);
+    private Vector3 Behind(int pillar) { var foot = HallStones.Foot(pillar); var from = Flat(foot - Hero.Feet); from = from.LengthSquared() > .04f ? Vector3.Normalize(from) : Vector3.UnitX; return foot + from * Stands; }
+
+    // Every second time he does not go for the knight, but for the pillar next to him, so that it falls on him.
+    private bool Chooses()
+    {
+        _hall ??= World.Level.Places.OfType<Inside>().FirstOrDefault()?.Ruin; if (_hall == null || _hall.Fallen >= Ruin.Enough) return false; bool done = Self.Health <= Self.Floor + 1; if (_turnabout && !done || Luck.NextSingle() > (done ? .85f : .7f)) { _turnabout = false; return false; }
+        float best = 1e9f; for (int p = 0; p < 10; p++)
+        {
+            if (_hall.State(p) == 2 || World.Tick < _barred[p]) continue; var foot = HallStones.Foot(p); var spot = Behind(p); if (Abs(spot.X) > HallHalf - .9f || spot.Z < HallNorth + 1) continue;
+            float far = Vector3.Distance(spot, Self.Feet) + 1.5f * Max(0, Vector3.Distance(foot, Hero.Feet) - 3.5f); if (far < best) (best, _pillar) = (far, p);
+        }
+        _walks = 0; _turnabout = _pillar >= 0; return _turnabout;
+    }
+    private BehaviorStatus Approach()
+    {
+        if (!Free || _hall!.State(_pillar) == 2 || ++_walks > 150) { if (_walks > 150) _barred[_pillar] = World.Tick + 60 * 12; _pillar = -1; _patience = 1; return BehaviorStatus.Failure; }
+        var foot = HallStones.Foot(_pillar); var spot = Behind(_pillar); var off = Flat(Self.Feet - foot); bool there = off.Length() < Stands + .45f && (Vector3.Distance(Flat(spot - Self.Feet), default) < 1.2f || _walks > 80);
+        if (!there)
+        {
+            Go(spot, Pace.Sprint); var way = Flat(spot - Self.Feet); float far = way.Length();
+            // He does not let himself be cut down on the way.
+            if (_walks == 1 && Distance < 2.8f && far > 2.6f && Pack.Straight(Self.Feet, Self.Feet + way / far * 2.5f)) Will = Will with { Act = Act.Dodge, Face = Hero.Middle }; return BehaviorStatus.Running;
+        }
+        _next = (Fell, World.Tick + Lead); Self.Omen = (Radu.Ruin, World.Tick + Lead); return Await();
+    }
 
     // He slips aside, or lets the blow slide off the flat of his blade.
     private Move? _judged; private float _judgedAt;
