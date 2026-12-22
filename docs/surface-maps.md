@@ -47,6 +47,22 @@ Each slot independently chooses UV0 or UV1 and the glTF sampler values below.
 | MinFilter | Nearest 9728, linear 9729, nearest or linear within the nearest mip 9984 or 9985, nearest or linear across two mips 9986 or 9987 | 9987 |
 | Anisotropy | 1–16 samples along the steepest direction. Applies with MinFilter 9985 or 9987 and linear MagFilter | 1 |
 
+## Change part of an image
+
+Call `Update` between draws to replace a rectangle of an `Atlas`, such as a map that fills in or a sign that changes. Hosts upload about that area and rebuild the same part of the smaller mip levels.
+
+```csharp
+// 32 x 16 texels of RGBA8 at column 128, row 64.
+sheet.Update(new ImageRegion(128, 64, 32, 16), pixels);
+```
+
+- `pixels` holds the rows from the top. Pass a `stride` in bytes when the rows come from a wider image.
+- To draw into `Pixels` yourself, call `MarkChanged(region)` afterwards, or `MarkChanged()` for the whole image. If a worker draws the picture, let it fill its own buffer and call `Update` on the thread that draws.
+- Several changes before a draw upload together. Neighboring rectangles join, and with many scattered ones a few unchanged texels between them upload too.
+- The scene's `Texture` and the textures of surface functions change the same way. A cutout's cached shadow follows its image.
+- Images with prepared levels, render textures and `Atlas.White` cannot change and throw. Baked light keeps the colors it was baked with.
+- Interface images have the same methods. See [images in the interface](ui.md#change-part-of-an-interface-image).
+
 ## Use prepared textures
 
 Hosts build mip levels from an `Atlas` with pixels when it first needs a mip sampler. For large images, build `new Atlas(PreparedTexture.Load(stream))` from a `.mtex` file instead. [Preparation](preparation.md#prepare-large-textures) writes these files for glTF scenes, and `Assets.ReadScene` loads them with the scene. A prepared image carries its own levels in up to four GPU formats. Both hosts pick BC7, BC5 or ASTC 4x4 when the WebGPU device supports them. Without a supported format, the host decodes the first chain on the CPU once and uploads RGBA8 levels. `Pixels` decodes the first level on first use for CPU code.

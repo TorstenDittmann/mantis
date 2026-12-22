@@ -216,6 +216,9 @@ jobs:
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs
+      - name: Change parts of interface, material, atlas and cutout images and match full uploads on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/images-smoke.cs
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         if: matrix.shard == 'materials'
         run: dotnet run tests/glass-smoke.cs

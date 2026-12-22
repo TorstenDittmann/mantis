@@ -99,6 +99,7 @@ public sealed class Atlas
         Width = width;
         Height = height;
         _pixels = pixels;
+        Changes = new(width, height);
     }
 
     /// <summary>
@@ -110,6 +111,7 @@ public sealed class Atlas
         Prepared = prepared;
         Width = prepared.Width;
         Height = prepared.Height;
+        Changes = new(Width, Height);
     }
 
     public int Width { get; }
@@ -118,6 +120,42 @@ public sealed class Atlas
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
+    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkChanged()"/> reports new pixels.</summary>
+    public ulong Revision => Changes.Revision;
+    internal ImageChanges Changes { get; }
+
+    /// <summary>
+    /// Replace a rectangle of texels between draws. Pixels holds its RGBA8 rows from the top, each stride
+    /// bytes after the one before, or tightly packed when stride is zero. Hosts upload about that area and
+    /// rebuild the same part of the smaller mip levels. Prepared images and render textures cannot change.
+    /// </summary>
+    public void Update(ImageRegion region, ReadOnlySpan<byte> pixels, int stride = 0)
+    {
+        CheckMutable();
+        Changes.Write(_pixels!, 4, region, pixels, stride);
+    }
+
+    /// <summary>Call after changing Pixels inside one rectangle.</summary>
+    public void MarkChanged(ImageRegion region)
+    {
+        CheckMutable();
+        Changes.Mark(region);
+    }
+
+    /// <summary>Call after changing any number of Pixels. Hosts upload the whole image again.</summary>
+    public void MarkChanged()
+    {
+        CheckMutable();
+        Changes.Mark();
+    }
+
+    private void CheckMutable()
+    {
+        if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
+        if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");
+    }
+
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
