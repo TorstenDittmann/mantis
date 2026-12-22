@@ -194,11 +194,20 @@ public static partial class Program
 #else
     public static void Main(string[] args)
     {
+        // One process draws every mode, because a bake takes longer than the frames.
         if (args[0].StartsWith("wood"))
         {
             // Offscreen frames wait for the device, so a frame takes as long as its drawing. Moving the eye keeps nothing.
             using var wide = new NativeHost(1920, 1080, true, "Wood", "review");
-            var scenes = Enumerable.Range(0, 24).Select(i => Wood(args[0], i)).ToArray();
+            foreach (var mode in args) Time(wide, mode);
+            return;
+        }
+        using var host = new NativeHost(Width, Height, true, "Impostors", "review") { CaptureMotion = true };
+        foreach (var mode in args) Capture(host, mode);
+
+        static void Time(NativeHost wide, string mode)
+        {
+            var scenes = Enumerable.Range(0, 24).Select(i => Wood(mode, i)).ToArray();
             foreach (var scene in scenes[..4]) wide.Draw(scene, null);
             var times = new List<double>();
             foreach (var scene in scenes[4..])
@@ -208,16 +217,18 @@ public static partial class Program
                 times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds);
             }
             times.Sort();
-            wide.Draw(scenes[0], $"{args[0]}.png");
+            wide.Draw(scenes[0], $"{mode}.png");
             var result = JsonNode.Parse(wide.ProfileJson())!;
             result["ms"] = times[times.Count / 2];
             Console.WriteLine(result.ToJsonString());
-            return;
         }
-        using var host = new NativeHost(Width, Height, true, "Impostors", "review") { CaptureMotion = true };
+    }
+
+    private static void Capture(NativeHost host, string mode)
+    {
         for (int i = 0; i < Shots; i++)
         {
-            host.Draw(Frame(args[0], i), $"{args[0]}-{i}.png");
+            host.Draw(Frame(mode, i), $"{mode}-{i}.png");
             var report = JsonNode.Parse(host.ProfileJson())!;
             if (i == 10)
             {
