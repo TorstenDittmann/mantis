@@ -10,8 +10,6 @@ namespace Mantis.Rendering;
 internal sealed class LocalShadowSlots
 {
     private const int Columns = LocalLightBuffer.Columns;
-    // A shadow fades in while its light's score rises from the one that would lose the place to half as much again.
-    private const float FadeBand = .35f;
     // Below this the shadow is invisible, so the light gives up its tiles.
     private const float Faintest = 1e-3f;
 
@@ -97,8 +95,7 @@ internal sealed class LocalShadowSlots
                 {
                     used += FacesOf(lights[_order[next]]);
                     if (used <= budget) continue;
-                    float t = Math.Clamp((1 - _score[next] / _score[rank]) / FadeBand, 0, 1);
-                    strength = t * t * (3 - 2 * t);
+                    strength = ScreenWeight.Fade(_score[rank], _score[next]);
                     break;
                 }
             }
@@ -120,37 +117,13 @@ internal sealed class LocalShadowSlots
     private static float Score(Scene scene, in LocalLight light, out bool seen)
     {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        float weight = Weight(light, scene.ViewProjection, new(eye.X, eye.Y, eye.Z), out seen);
+        float weight = ScreenWeight.Of(light.Position, light.Range, scene.ViewProjection, new(eye.X, eye.Y, eye.Z), out seen);
         foreach (var view in scene.Views)
         {
-            weight = MathF.Max(weight, Weight(light, view.ViewProjection, view.Eye, out bool also));
+            weight = MathF.Max(weight, ScreenWeight.Of(light.Position, light.Range, view.ViewProjection, view.Eye, out bool also));
             seen |= also;
         }
         return MathF.Sqrt(Vector3.Dot(light.Intensity, new(.2126f, .7152f, .0722f))) * weight;
-    }
-
-    private static float Weight(in LocalLight light, in Matrix4x4 vp, Vector3 eye, out bool seen)
-    {
-        var x = new Vector4(vp.M11, vp.M21, vp.M31, vp.M41);
-        var y = new Vector4(vp.M12, vp.M22, vp.M32, vp.M42);
-        var z = new Vector4(vp.M13, vp.M23, vp.M33, vp.M43);
-        var w = new Vector4(vp.M14, vp.M24, vp.M34, vp.M44);
-        var center = new Vector4(light.Position, 1);
-        float r2 = light.Range * light.Range, d2 = Vector3.DistanceSquared(eye, light.Position);
-        // The largest distance outside a plane, in units of the range.
-        float beside = MathF.Max(MathF.Max(Outside(w + x, light.Range), Outside(w - x, light.Range)),
-            MathF.Max(Outside(w + y, light.Range), Outside(w - y, light.Range)));
-        seen = beside <= 1 && Outside(z, light.Range) <= 1 && Outside(w - z, light.Range) <= 1;
-        // About the sine of the angle between the light and the edge of the view. The range keeps it from swinging
-        // around as the eye passes a lamp. The exponential fades a turn at the same speed near and far.
-        float turned = MathF.Max(beside, 0) * light.Range / MathF.Sqrt(d2 + .25f * r2);
-        return MathF.Exp(-2 * MathF.Min(turned, 1)) * r2 / (r2 + d2);
-
-        float Outside(Vector4 plane, float range)
-        {
-            float length = new Vector3(plane.X, plane.Y, plane.Z).Length();
-            return length > 0 ? -Vector4.Dot(center, plane) / (length * range) : -1;
-        }
     }
 
     private void Place(LocalLight[] lights, int winners)

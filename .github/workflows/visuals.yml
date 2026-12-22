@@ -210,6 +210,9 @@ jobs:
       - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/atmosphere-smoke.cs -- --repeats 3
+      - name: Fill a room with a box of dust, compare its shafts with a reference and walk in through the door
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/fog-box-smoke.cs
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/weather-smoke.cs
