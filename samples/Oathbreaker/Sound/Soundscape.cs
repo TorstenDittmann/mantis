@@ -191,6 +191,13 @@ internal sealed class Soundscape
             case "breath": Play("inhale", at, .8f, 3, 24, kind == Body.Knight && !hero ? .85f : 1); break;
             case "hiss": Play("hiss", at, Math.Clamp(.7f * s, 0, 1), 4, 40, priority: 2); break;
             case "shriek": case "wake": Play("shriek", at, Math.Clamp(.8f * s, 0, 1), 6, 90, priority: 4); break;
+            case "groan": Play("moan", at, Math.Clamp(.8f * s, 0, 1), 4, 36); break;
+            case "veil": Play("veil", at, .9f, 5, 45, priority: 4); break;
+            case "wings": Play("wings", at, 1, 8, 120, priority: 5); break;
+            case "whoosh": Play("swing_great", at, .6f, 5, 45, .78f, priority: 2); Play("gust", at, .25f, 5, 40, 1.3f); break;
+            // The blade before the face: a little plate, and steel that is only touched.
+            case "salute": Play("harness", at, .5f, 4, 30, .95f); Play("draw", at, .22f, 4, 35, 1.12f); break;
+            case "reel": if (kind != Body.Flesh) Play("harness", at, Math.Clamp(.3f + .3f * s, 0, 1), 4, 28, .92f); break;
             case "roar": Play(kind == Body.Radu ? "radu_roar" : "lunge", at, 1, 10, 160, priority: 6); break;
             case "drink": Play("drink", at, .8f, 3, 25); break;
 

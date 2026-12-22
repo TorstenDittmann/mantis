@@ -243,6 +243,31 @@ static class Air
         return y.Low(3800).Mix(Voices.Pant(dice, false, .5).Level(1), at + .05, .22);
     }
 
+    /// <summary>A body that is mist for a moment: the air closes where it stood and opens where it stands.</summary>
+    public static double[] Veil(Dice dice)
+    {
+        double seconds = dice.Between(.62, .8), split = seconds * dice.Between(.40, .48); var y = Dsp.New(seconds + .3); var sweep = Dsp.Pink(seconds, dice); var low = new Svf();
+        for (int i = 0; i < sweep.Length; i++)
+        {
+            // It is drawn in like a breath, stops, and is let go again more slowly.
+            double t = (double)i / Dsp.Rate, inward = t < split ? Pow(t / split, 2.6) : 0, outward = t >= split ? Exp(-(t - split) / .11) : 0; low.Run(sweep[i], 300 + 3400 * inward + 1500 * outward, 1.6); sweep[i] = low.Lp * (inward + .8 * outward * Dsp.Ease((t - split) / .02));
+        }
+        return y.Mix(sweep.Level(1), 0, 1).Mix(Steel.Weight(dice, 95, 48, .06, .3, .3), split, .5).Mix(Voices.Pant(dice, true, .35).Level(1), split - .1, .18).Fade(.01, .15);
+    }
+
+    /// <summary>Wings as wide as a gate, three or four beats of them.</summary>
+    public static double[] Wings(Dice dice)
+    {
+        var y = Dsp.New(2.6); double at = .02, gap = dice.Between(.40, .46);
+        for (int k = 0; k < 4; k++)
+        {
+            // Down goes the air, and up snaps the skin.
+            double p = 1 - .17 * k, push = .17, hz = dice.Between(120, 170); y.Mix(Dsp.Pink(.42, dice).Band(hz, .7).Shape(t => Pow(Clamp(t / push, 0, 1), 1.6) * Exp(-Max(0, t - push) / .06)).Level(1), at, p).Mix(Dsp.Pink(.42, dice).Band(640, .6).Shape(t => Pow(Clamp(t / push, 0, 1), 2.4) * Exp(-Max(0, t - push) / .035)).Level(1), at, .5 * p);
+            y.Mix(Steel.Weight(dice, 80, 42, .07, .3, .4), at + push, .55 * p).Mix(Dsp.White(.06, dice).Band(1300, .7).Shape(t => Exp(-t / .008)).Level(1), at + push + .01, .32 * p); at += gap * (1 + .07 * k) * dice.Between(.95, 1.05);
+        }
+        return y.Low(5000).Drive(1.2).Fade(.01, .3);
+    }
+
     /// <summary>Wings of skin, and the voice of something small.</summary>
     public static double[] Bat(Dice dice)
     {

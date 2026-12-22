@@ -84,6 +84,8 @@ book.Takes("ui_choose", 2, (k, d) => Dsp.New(2.4).Mix(Orchestra.Hammer(62, .7)).
 book.Takes("ui_open", 2, (k, d) => Air.Paper(d).Level(1).Mix(Orchestra.Hammer(50, .5), .1, .6), -22, 3);
 book.Takes("ui_close", 2, (k, d) => Air.Paper(d).Level(1).Mix(Orchestra.Hammer(57, .4), .02, .3), -23, 3);
 // ---------------------------------------------------------------- throats
+book.Takes("veil", 5, (k, d) => Air.Veil(d), -21);
+book.Takes("wings", 3, (k, d) => Air.Wings(d), -16);
 book.Takes("bat", 5, (k, d) => Air.Bat(d), -24, 3);
 book.Takes("howl", 4, (k, d) => Voices.Howl(d, 1 + k % 3), -22, 3);
 book.Takes("raven", 4, (k, d) => Voices.Raven(d), -23, 3);
