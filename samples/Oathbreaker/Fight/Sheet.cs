@@ -8,7 +8,7 @@ namespace MantisProject;
 /// Contact sheets for judging movement. OATH_STAGE=sheet and OATH_MOVE=name draw one movement of the player's kind as a row of
 /// bodies at even times, seen from the front quarter above and from the right side below. Several names, separated by commas, show one after the
 /// other, one for each tick, so that <c>mantis sequence</c> draws them all in one go. OATH_MOVE may also be
-/// "walk", "run", "sprint", "strafe", "back", "reel", "crush", "broken", "guard", "stand", "turn" or a kind and a move, as in "brother/heavy".
+/// "walk", "run", "sprint", "strafe", "back", "reel", "crush", "broken", "guard", "stand", "turn", "death", "launch", "deathside", "deathback", "crumple", "fell", "fellfront" or a kind and a move, as in "brother/heavy".
 /// OATH_SPAN=from,to limits the ticks, and OATH_POSES sets how many bodies there are.
 /// </summary>
 internal sealed class Sheet
@@ -42,11 +42,13 @@ internal sealed class Sheet
         if (name == "stop") { for (int i = 0; i < 80; i++) self.Step(world, new(new(0, 1), Pace.Run)); }
         if (move != null) self.Start(move); if (name is "walk" or "run" or "sprint" or "strafe" or "back") length = (int)(2 * Feet.StepLength(self.Soles.Speed) / self.Soles.Speed * 60);
         if (name is "reel" or "crush" or "broken") length = name == "reel" ? 26 : name == "crush" ? 50 : 170;
+        var blow = name switch { "death" => -Vector3.UnitZ * 2, "launch" => new(-.6f, .6f, -4.2f), "deathside" => new(2.4f, 0, -.4f), "deathback" => new(0, 0, 2.4f), "crumple" => new(0, 0, -.3f), "fell" => -Vector3.UnitZ, "fellfront" => Vector3.UnitZ, _ => default(Vector3) }; bool falls = blow != default; if (falls) length = name.StartsWith("fell") ? 170 : 90;
         var span = Environment.GetEnvironmentVariable("OATH_SPAN")?.Split(',').Select(int.Parse).ToArray(); int from = span?[0] ?? 0, to = span?[1] ?? length, count = int.TryParse(Environment.GetEnvironmentVariable("OATH_POSES"), out int n) ? n : 10;
         var start = self.Feet; bool travels = name is "walk" or "run" or "sprint" or "strafe" or "back" or "start" or "stop" or "guardwalk"; int next = 0;
         for (int t = 0; t <= to; t++)
         {
             if (t == 0 && name is "reel" or "crush" or "broken") { if (t == 0) self.Knock(world, name == "reel" ? Heft.Light : Heft.Heavy, -Vector3.UnitZ, Vector3.UnitX, name == "broken"); }
+            if (t == 0 && falls) { if (name.StartsWith("fell")) self.Knock(world, Heft.Fell, blow, Vector3.UnitX); else self.Die(world, blow); }
             var push = name == "turn" ? new Intent(Face: new Vector3(-20, 0, -20)) : will; self.Step(world, push); if (t < from) continue;
             if (t < from + (to - from) * next / (float)Math.Max(1, count - 1) || next >= count) continue;
             next++; var place = self.PlacementAt(1) * Matrix4x4.CreateTranslation(travels ? -self.Feet : -start);

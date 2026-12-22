@@ -12,7 +12,7 @@ internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction =
 /// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture.</summary>
 internal sealed class World
 {
-    public World(Level? level = null) { Level = level ?? new([new Outside(), new Inside()]); }
+    public World(Level? level = null) { Level = level ?? new(Yard.Chosen ? [new Yard()] : [new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
     /// <summary>The player, and everyone who fights the player.</summary>
@@ -31,8 +31,8 @@ internal sealed class World
     {
         (Tick, _) = (0, 0); Cues.Clear(); Facts.Clear(); Foes.Clear(); Level.Reset();
         var stage = Layout.Stages.FirstOrDefault(s => s.Name == Studio.Stage, Layout.Stages[0]);
-        Hero = new Fighter("hero", stage.Feet, stage.Yaw);
-        Cast.Place(this); Spar.Place(this);
+        Hero = Yard.Chosen ? new Fighter("hero", new(0, 0, 3), MathF.PI) : new Fighter("hero", stage.Feet, stage.Yaw);
+        if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
     }
 
     public void Advance(in Intent hero)

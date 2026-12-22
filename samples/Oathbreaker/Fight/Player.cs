@@ -93,7 +93,7 @@ internal sealed class Bodies
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
     public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
-    public static readonly HashSet<string> Unarmed = ["knight"];
+    public static readonly HashSet<string> Unarmed = [];
 
     /// <summary>Everything that is drawn for a kind, posed by the same bones.</summary>
     public static SkinPose[] Of(Kind kind, SkinningMode mode)

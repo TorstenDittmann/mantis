@@ -11,7 +11,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Eye
 {
-    private readonly CameraProbe _walls; private Vector3 _pivot; private float _distance = 3.4f, _reach = 3.4f, _field = .90f, _locked, _quiet, _tall = 1.52f, _side = .42f;
+    private readonly CameraProbe _walls; private Vector3 _pivot; private float _distance = 3.4f, _reach = 3.4f, _field = .85f, _locked, _quiet, _tall = 1.52f, _side = .42f;
     private Spring _push = new(5.5f, .42f), _turn = new(6.5f, .40f); private bool _cut = true;
 
     /// <summary>The direction the camera looks along, as a heading and a tilt down.</summary>
@@ -36,11 +36,11 @@ internal sealed class Eye
         if (target != null)
         {
             // Look a little past the knight's left, which opens the view on the foe to the right.
-            var to = target.Feet - _pivot; float apart = Max(.6f, new Vector2(to.X, to.Z).Length()), open = float.Lerp(.27f, .10f, Turn.Smooth(1.5f, 7, apart)), yaw = Atan2(to.X, to.Z) + open;
-            float height = target.Middle.Y - (_pivot.Y + 1.35f), pitch = Math.Clamp(.20f - .55f * Atan2(height, apart) + .07f * (1 - Turn.Smooth(1.5f, 5, apart)), -.45f, .75f);
+            var to = target.Feet - _pivot; float apart = Max(.6f, new Vector2(to.X, to.Z).Length()), course = Atan2(to.X, to.Z); _open = Turn.Damp(_open, Room(course, float.Lerp(.46f, .10f, Turn.Smooth(1.3f, 6, apart))), .22f, dt); float yaw = course + _open;
+            float height = target.Middle.Y - (_pivot.Y + 1.35f), pitch = Math.Clamp(.20f - .55f * Atan2(height, apart) + .13f * (1 - Turn.Smooth(1.3f, 4.5f, apart)), -.45f, .75f);
             // Slow when the foe is near and swings around quickly, so that a dodge past it does not whip the picture round.
             float ease = float.Lerp(.16f, .085f, Turn.Smooth(1.2f, 4, apart)); Yaw = Turn.Wrap(Yaw + Turn.Wrap(yaw - Yaw) * (1 - Pow(2, -dt / ease)) + lookX * .15f); Pitch = Turn.Damp(Pitch, pitch, .16f, dt);
-            _distance = Turn.Damp(_distance, Math.Clamp(3.15f + .22f * (apart - 1.5f) + .5f * (target.Kind.Scale - 1), 3.1f, 4.6f), .30f, dt); _tall = Turn.Damp(_tall, 1.50f, .3f, dt); _side = Turn.Damp(_side, .50f, .25f, dt);
+            _distance = Turn.Damp(_distance, Math.Clamp(2.95f + .22f * (apart - 1.5f) + .6f * (target.Kind.Scale - 1), 2.9f, 4.6f), .30f, dt); _tall = Turn.Damp(_tall, 1.50f, .3f, dt); _side = Turn.Damp(_side, .56f, .25f, dt);
         }
         else
         {
@@ -49,10 +49,22 @@ internal sealed class Eye
             if (walks && _quiet > .9f) { float off = Turn.Wrap(hero.Yaw - Yaw); if (Abs(off) < 2.4f) Yaw = Turn.Wrap(Yaw + Sin(off) * .75f * dt * Math.Clamp((_quiet - .9f) * 1.5f, 0, 1)); Pitch = Turn.Damp(Pitch, .16f, 1.6f, dt); }
             bool runs = hero.Soles.Speed > hero.Kind.Run + .6f; _distance = Turn.Damp(_distance, runs ? 3.75f : 3.35f, .35f, dt); _tall = Turn.Damp(_tall, 1.54f, .3f, dt); _side = Turn.Damp(_side, runs ? .30f : .42f, .35f, dt);
         }
-        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .96f : .90f, .25f, dt);
+        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .93f : .85f, .25f, dt);
         foreach (var cue in world.Cues) Feel(cue, hero);
         _push.Tick(dt); _turn.Tick(dt); Place(hero);
     }
+
+    // With a wall behind the knight the camera swings to the side where there is room, instead of creeping into the armour.
+    private float Room(float course, float open)
+    {
+        float best = float.NegativeInfinity, chosen = open; var pivot = _pivot + Vector3.UnitY * _tall;
+        foreach (float turn in (ReadOnlySpan<float>)[open, open + .3f, open + .6f, open + .9f, open + 1.2f, -open, -open - .3f, -open - .6f, -open - .9f])
+        {
+            var back = -(Turn.Heading(course + turn) * .96f - Vector3.UnitY * .28f); float free = Clamp(_walls(pivot, back, _distance, .25f), _distance) / _distance; float score = Min(1, free * 1.15f) - .26f * Abs(turn - open) - .10f * Abs(turn - _open); if (score > best) (best, chosen) = (score, turn);
+        }
+        return chosen;
+    }
+    private float _open;
 
     // Blows push the camera the way they go. Small, or it makes people sick.
     private void Feel(in Cue cue, Fighter hero)
@@ -73,14 +85,17 @@ internal sealed class Eye
 
     private void Place(Fighter hero)
     {
-        float yaw = Yaw + _turn.Value.X, pitch = Pitch + _turn.Value.Y; var forward = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var right = new Vector3(-Cos(yaw), 0, Sin(yaw)); const float Clear = .20f;
-        var pivot = _pivot + Vector3.UnitY * (_tall * float.Lerp(1, hero.Kind.Scale, .8f)); float side = Clamp(_walls(pivot, right, _side, Clear + .01f), _side); var origin = pivot + right * side;
+        // Squeezed against a wall, it looks over the shoulder from higher up.
+        float tight = _tight = Turn.Damp(_tight, 1 - Turn.Smooth(1.1f, 2.5f, _reach), .16f, 1 / 60f);
+        float yaw = Yaw + _turn.Value.X, pitch = Math.Clamp(Pitch + _turn.Value.Y + .22f * tight, -1.2f, 1.3f); var forward = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var right = new Vector3(-Cos(yaw), 0, Sin(yaw)); const float Clear = .20f;
+        var pivot = _pivot + Vector3.UnitY * (_tall * float.Lerp(1, hero.Kind.Scale, .8f)); float lift = .42f * tight; pivot.Y += Clamp(_walls(pivot, Vector3.UnitY, lift + .01f, Clear), lift); float side = Clamp(_walls(pivot, right, _side + .12f * tight, Clear + .01f), _side + .12f * tight); var origin = pivot + right * side;
         float free = Clamp(_walls(origin, -forward, _distance, Clear), _distance);
         // Feel for walls beside the way back and come in gently before one of them blocks the view.
         float ahead = free; foreach (float turn in (ReadOnlySpan<float>)[-.30f, .30f]) { var way = -Vector3.Transform(forward, Turn.Yaw(turn)); ahead = Min(ahead, Max(1.6f, Clamp(_walls(origin, way, _distance, Clear), _distance) + .5f)); }
         _reach = _cut ? free : Min(free, Turn.Damp(_reach, ahead, ahead < _reach ? .14f : .32f, 1 / 60f)); _cut = false;
         var eye = origin - forward * _reach; var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
-        Pose = new(eye, eye + forward * Max(1, _reach), _field) { Roll = _turn.Value.Z * .6f };
+        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight) { Roll = _turn.Value.Z * .6f };
     }
+    private float _tight;
     private static float Clamp(float free, float most) => Math.Clamp(free, 0, most);
 }

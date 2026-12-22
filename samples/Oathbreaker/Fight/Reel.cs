@@ -78,3 +78,36 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open)
         };
     }
 }
+
+/// <summary>The two ways to get up: from the back and from the front. The body stands where the feet of the move are.</summary>
+internal static class Rises
+{
+    private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    /// <summary>How far the hips lie behind the place where the body will stand.</summary>
+    public const float Behind = .32f;
+    public static Vector3 Foot(bool faceUp, int foot) => faceUp ? V(foot == 0 ? .15f : -.16f, 0, .44f) : V(foot == 0 ? .13f : -.14f, 0, -1.08f);
+
+    public static readonly Move Back = new("rise_back", 58)
+    {
+        Aim = 58, Turn = 2, Safe = (0, 40), Next = 44, Free = 46, Steps = [new(MantisProject.Foot.Left, 7, 17, .15f, .15f, 8, .06f), new(MantisProject.Foot.Right, 16, 27, -.17f, -.24f, -38, .07f)],
+        Keys =
+        [
+            new(0) { Hips = V(0, .125f, -.32f), Pelvis = V(0, -84, 0), Chest = V(0, -80, 0), Head = V(0, -66, 0), Grip = V(-.46f, .14f, -.30f), Tip = V(-.25f, .10f, .96f), Fist = V(.40f, .16f, -.32f), Board = V(.35f, .9f, .1f) },
+            new(12) { Hips = V(.02f, .150f, -.27f), Pelvis = V(4, -48, 0), Chest = V(10, -26, 5), Head = V(4, -4, 0), Grip = V(-.36f, .34f, .10f), Tip = V(-.10f, .10f, 1), Fist = V(.38f, .24f, -.34f), Board = V(.8f, .5f, .2f) },
+            new(24) { Hips = V(.03f, .350f, -.10f), Pelvis = V(6, 12, 0), Chest = V(12, 48, 2), Head = V(4, 34, 0), Grip = V(-.24f, .56f, .40f), Tip = V(-.10f, -.80f, .58f), Fist = V(.26f, .48f, .30f), Board = V(.8f, .1f, .55f) },
+            new(37) { Hips = V(.01f, .640f, -.03f), Pelvis = V(0, 24, 0), Chest = V(2, 50, 0), Head = V(0, 34, 0), Grip = V(-.27f, .78f, .42f), Tip = V(-.10f, -.55f, .84f), Fist = V(.24f, .74f, .36f), Board = V(.7f, .0f, .7f) },
+        ],
+    };
+
+    public static readonly Move Front = new("rise_front", 60)
+    {
+        Aim = 60, Turn = 2, Safe = (0, 42), Next = 46, Free = 48, Steps = [new(MantisProject.Foot.Left, 9, 22, .15f, .15f, 8, .08f), new(MantisProject.Foot.Right, 23, 35, -.17f, -.24f, -38, .07f)],
+        Keys =
+        [
+            new(0) { Hips = V(0, .135f, -.32f), Pelvis = V(0, 86, 0), Chest = V(0, 84, 0), Head = V(0, 58, 0), Grip = V(-.40f, .12f, .12f), Tip = V(.10f, .04f, 1), Fist = V(.34f, .14f, .10f), Board = V(.5f, .8f, .2f) },
+            new(12) { Hips = V(0, .330f, -.44f), Pelvis = V(0, 66, 0), Chest = V(0, 50, 0), Head = V(0, 16, 0), Grip = V(-.36f, .16f, .18f), Tip = V(.10f, .04f, 1), Fist = V(.34f, .18f, .16f), Board = V(.8f, .4f, .3f) },
+            new(24) { Hips = V(.01f, .470f, -.24f), Pelvis = V(4, 34, 0), Chest = V(8, 58, 0), Head = V(0, 30, 0), Grip = V(-.28f, .42f, .36f), Tip = V(-.05f, -.45f, .88f), Fist = V(.26f, .42f, .32f), Board = V(.8f, .1f, .55f) },
+            new(38) { Hips = V(.01f, .660f, -.04f), Pelvis = V(0, 24, 0), Chest = V(2, 48, 0), Head = V(0, 32, 0), Grip = V(-.27f, .80f, .42f), Tip = V(-.10f, -.45f, .88f), Fist = V(.24f, .76f, .36f), Board = V(.7f, .0f, .7f) },
+        ],
+    };
+}

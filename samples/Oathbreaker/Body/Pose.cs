@@ -220,6 +220,22 @@ internal static class Skeleton
         }
     }
 
+    /// <summary>Put the plates between the limbs back in place after something else has moved the limbs, such as a fall.</summary>
+    public static void Plates(Span<Bone> local)
+    {
+        for (int side = 0; side < 2; side++)
+        {
+            int arm = side == 0 ? Rig.ArmL : Rig.ArmR, thigh = side == 0 ? Rig.ThighL : Rig.ThighR; var upper = local[arm].Rotation; var lower = local[arm + 1].Rotation;
+            // Turns against the collarbone, where these plates hang.
+            var swing = Turn.Arc(-Vector3.UnitY, Vector3.Transform(-Vector3.UnitY, upper)); var straight = Quaternion.Normalize(lower * Quaternion.CreateFromAxisAngle(Vector3.UnitY, -Turn.TwistY(lower)));
+            void Put(Span<Bone> local, int bone, Quaternion turn) => local[bone] = local[bone] with { Rotation = Quaternion.Normalize(turn) };
+            Put(local, side == 0 ? Rig.CopL : Rig.CopR, Quaternion.Slerp(Quaternion.Identity, swing, .42f)); Put(local, side == 0 ? Rig.LameL : Rig.LameR, swing);
+            Put(local, side == 0 ? Rig.CouterL : Rig.CouterR, Quaternion.Slerp(Quaternion.Identity, straight, .5f)); Put(local, side == 0 ? Rig.CubitL : Rig.CubitR, straight);
+            Put(local, side == 0 ? Rig.KneeL : Rig.KneeR, Quaternion.Slerp(Quaternion.Identity, local[thigh + 1].Rotation, .5f));
+            Put(local, side == 0 ? Rig.TassetL : Rig.TassetR, Quaternion.Slerp(Quaternion.Identity, local[thigh].Rotation, Vector3.Transform(-Vector3.UnitY, local[thigh].Rotation).Z > 0 ? .82f : .30f));
+        }
+    }
+
     private static Vector3 Bend(Vector3 root, TwoBonePose solved, Vector3 pole)
     {
         var axis = Vector3.Normalize(solved.End - root); var offset = solved.Joint - root; var bend = offset - axis * Vector3.Dot(offset, axis);

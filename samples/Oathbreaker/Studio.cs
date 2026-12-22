@@ -10,6 +10,7 @@ namespace MantisProject;
 ///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
 ///   OATH_GREY=1                   draw the solids as plain boxes
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
+///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
 /// </summary>
 internal static class Studio
 {
