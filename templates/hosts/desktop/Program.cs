@@ -737,6 +737,7 @@ try
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
             ["gpuOverlaps"] = GpuStages(stage => gpuFrames[(int)stage] == 0 ? null : gpuOverlaps[(int)stage] / gpuFrames[(int)stage]),
+            ["gpuLoss"] = GpuStages(stage => host.GpuStageLoss(stage)),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,

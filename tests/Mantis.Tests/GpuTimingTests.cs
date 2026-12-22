@@ -79,4 +79,17 @@ public sealed class GpuTimingTests
         Assert.True(Api.AllWritten([5000, 5100, 5050, 5200], ref newest));
         Assert.Equal(5200UL, newest);
     }
+
+    [Fact]
+    public void AMissingTimestampOnlyCostsItsOwnStage()
+    {
+        // Values up to 900 are from the buffer's last use: the second pass wrote nothing and the fourth no end.
+        ulong[] ticks = [1000, 1100, 800, 900, 1100, 1300, 1300, 850];
+        var sums = new ulong[Api.GPUTimingSlotCount];
+        var missing = new int[Api.GPUTimingSlotCount];
+        Assert.Equal(1000UL, Api.ExclusiveTicks(ticks, [1, 1, 2, 3], sums, newest: 900, missing: missing));
+        Assert.Equal([1, 0, 1], missing[1..4]);
+        Assert.Equal(200UL, sums[2]);
+        Assert.Equal(0UL, sums[3]);
+    }
 }

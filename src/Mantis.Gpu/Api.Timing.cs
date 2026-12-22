@@ -25,6 +25,10 @@ public static unsafe partial class Api
         public readonly double[] Latest = new double[GPUTimingSlotCount];
         public readonly ulong[] LatestTicks = new ulong[GPUTimingSlotCount];
         public readonly ulong[] LatestOverlaps = new ulong[GPUTimingSlotCount];
+        // False until a frame had every timestamp of the slot's passes, and how many frames did not, of all read ones.
+        public readonly bool[] Known = new bool[GPUTimingSlotCount];
+        public readonly long[] Incomplete = new long[GPUTimingSlotCount];
+        public long Read;
         public bool Have;
         public long LatestSubmit;
         // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
@@ -185,8 +189,8 @@ public static unsafe partial class Api
 
     /// <summary>
     /// The GPU milliseconds each slot's passes took in the most recent frame whose timestamps have
-    /// all arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
-    /// first results arrive and a second of frames has calibrated the tick.
+    /// all arrived, and the calibrated length of one timestamp tick in nanoseconds. NaN for a slot
+    /// that never had them all. False until the first results arrive and a second of frames has calibrated the tick.
     /// </summary>
     public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds) =>
         TryGetGPUTimings(device, milliseconds, default, out tickNanoseconds);
@@ -206,11 +210,15 @@ public static unsafe partial class Api
         tickNanoseconds = timing.TickNanoseconds;
         if (!timing.Have || timing.TickNanoseconds <= 0) return false;
         for (int i = 0; i < Math.Min(milliseconds.Length, GPUTimingSlotCount); i++)
-            milliseconds[i] = timing.LatestTicks[i] * timing.TickNanoseconds / 1e6;
+            milliseconds[i] = timing.Known[i] ? timing.LatestTicks[i] * timing.TickNanoseconds / 1e6 : double.NaN;
         for (int i = 0; i < Math.Min(overlapped.Length, GPUTimingSlotCount); i++)
-            overlapped[i] = timing.LatestOverlaps[i] * timing.TickNanoseconds / 1e6;
+            overlapped[i] = timing.Known[i] ? timing.LatestOverlaps[i] * timing.TickNanoseconds / 1e6 : double.NaN;
         return true;
     }
+
+    /// <summary>Share of the frames read so far, from 0 to 1, in which a pass of the slot lacked a timestamp.</summary>
+    public static double GetGPUTimingLoss(nint device, int slot) =>
+        Get<Device>(device).Timing is { Read: > 0 } timing ? (double)timing.Incomplete[slot] / timing.Read : 0;
 
     // Read every mapped frame, oldest submission first, and keep the newest as the result.
     private static void Collect(Timing timing)
@@ -218,6 +226,7 @@ public static unsafe partial class Api
         var ready = timing.Frames.Where(f => f.State is TimingFrame.Mapped or TimingFrame.Failed)
             .OrderBy(f => f.SubmittedAt).ToArray();
         Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount], overlaps = stackalloc ulong[GPUTimingSlotCount];
+        Span<int> missing = stackalloc int[GPUTimingSlotCount];
         foreach (var frame in ready)
         {
             if (frame.State == TimingFrame.Failed) { frame.State = TimingFrame.Free; continue; }
@@ -225,16 +234,19 @@ public static unsafe partial class Api
             if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
             {
                 ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums,
-                    overlaps);
+                    overlaps, frame.Newest, missing);
                 bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
-                // Part of a frame's time would look like a fast frame, so the host learns nothing about it instead and
-                // the last whole frame stays the latest result.
-                if (whole)
+                // Part of a stage's time would look like a fast stage, so its last complete result stays the latest one.
+                // Other stages of the frame still count: on some scenes no frame has every timestamp.
+                timing.Read++;
+                for (int slot = 0; slot < GPUTimingSlotCount; slot++)
                 {
-                    sums.CopyTo(timing.LatestTicks);
-                    overlaps.CopyTo(timing.LatestOverlaps);
-                    timing.Have = true;
+                    if (missing[slot] > 0) { timing.Incomplete[slot]++; continue; }
+                    (timing.LatestTicks[slot], timing.LatestOverlaps[slot]) = (sums[slot], overlaps[slot]);
+                    timing.Known[slot] = true;
                 }
+                timing.Have = true;
+                // For the same reason a frame's own total needs all of them.
                 if (frame.Number >= 0 && whole)
                 {
                     // A host that never takes results reuses the oldest.
@@ -245,7 +257,7 @@ public static unsafe partial class Api
                     timing.Done.Enqueue((frame.Number, ticksOf));
                 }
                 timing.LatestSubmit = frame.SubmittedAt;
-                if (whole && first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
+                if (first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
             }
             N.Wgpu.BufferUnmap(frame.Readback);
             frame.State = TimingFrame.Free;
@@ -259,18 +271,24 @@ public static unsafe partial class Api
     /// shade, so plain end minus begin counts the wait for each dependency again. A chain of small
     /// post-processing passes then adds up to several frames. A timestamp the GPU did not write in this frame
     /// holds an older value and adds nothing. <paramref name="overlaps"/> gets the ticks each slot's passes ran before
-    /// the previous pass ended.
+    /// the previous pass ended. <paramref name="missing"/> gets how many of each slot's passes lack a timestamp, or hold
+    /// one no newer than <paramref name="newest"/>, the newest value of the buffer before this frame. Those add nothing.
     /// </summary>
     internal static ulong ExclusiveTicks(ReadOnlySpan<ulong> ticks, ReadOnlySpan<int> slots, Span<ulong> sums,
-        Span<ulong> overlaps = default)
+        Span<ulong> overlaps = default, ulong newest = 0, Span<int> missing = default)
     {
         sums.Clear();
         overlaps.Clear();
+        missing.Clear();
         ulong first = ulong.MaxValue, done = 0;
         for (int i = 0; i < slots.Length; i++)
         {
             ulong begin = ticks[2 * i], end = ticks[2 * i + 1];
-            if (begin == 0 || end < begin) continue;
+            if (begin <= newest || end < begin)
+            {
+                if (!missing.IsEmpty) missing[slots[i]]++;
+                continue;
+            }
             // No pass begins before the first one, so an earlier begin is an older frame's.
             bool stale = first != ulong.MaxValue && begin < first;
             first = Math.Min(first, begin);
