@@ -123,6 +123,7 @@ public static unsafe partial class Api
     private static void ReleaseSurface(Device device, Window window)
     {
         if (window.Surface == 0) return;
+        Drain(device);
         if (window.Width > 0) W.SurfaceUnconfigure(window.Surface);
         W.SurfaceRelease(window.Surface);
         window.Surface = 0;
@@ -180,6 +181,8 @@ public static unsafe partial class Api
         var owned = Get<Window>(window);
         swapchainTexture = 0;
         commands.WindowFrame = true;
+        // The previous image has to be presented before the surface gives another.
+        Drain(commands.Device);
         var (width, height) = owned.Stub == GPUSwapchainStub.ZeroSize ? (0u, 0u) : owned.Size();
         swapchainTextureWidth = width;
         swapchainTextureHeight = height;

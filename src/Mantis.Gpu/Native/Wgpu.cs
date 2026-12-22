@@ -33,6 +33,18 @@ public static unsafe partial class Wgpu
     [LibraryImport(Library, EntryPoint = "wgpuDevicePoll")]
     public static partial uint DevicePoll(nint device, uint wait, ulong* submissionIndex);
 
+    /// <summary>
+    /// wgpu.h: the start of WGPUInstanceExtras. Zero in every later field keeps wgpu's own choice, and zero flags leave
+    /// out only the check of indirect draws, the one flag a release build of wgpu sets by itself.
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential, Size = 256)]
+    internal struct InstanceExtras
+    {
+        public ChainedStruct Chain;
+        public ulong Backends, Flags;
+        public const SType Kind = (SType)0x00030004;
+    }
+
     [LibraryImport(Library, EntryPoint = "wgpuQueueSubmitForIndex")]
     internal static partial ulong QueueSubmitForIndex(nint queue, nuint commandCount, nint* commands);
 

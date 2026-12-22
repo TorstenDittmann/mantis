@@ -54,6 +54,8 @@ Append once per frame, even when the district is offscreen. Pages group cells by
 
 With `GpuHost.GpuDriven` enabled (the default), the main camera tests block bounds, refines ordinary rigid mesh bounds per instance, and compacts transforms, tints and extra data in source order. Depth, opaque colour and motion share one indexed indirect command per participating page. Changing the projection or the error budget refreshes the affected compacted lists. No visibility readback is needed.
 
+wgpu can check the arguments of every indirect draw on the graphics card first, with a compute pass and a second copy before each render pass. Mantis writes those arguments in its own compute shaders, so the desktop hosts leave the check out. Set `MANTIS_CHECK_INDIRECT=1` to bring it back when you suspect a broken argument buffer. Browsers always check.
+
 Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
 
 ## Breakable parts

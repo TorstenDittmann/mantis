@@ -259,25 +259,21 @@ public partial class GpuHost
         _changedThisFrame.Clear();
     }
 
-    // Before a changed vertex or instance array replaces its buffer, copy the old contents aside.
+    // Before a changed vertex or instance array replaces its buffer, set the old contents aside.
     // The motion pass reads them as the previous frame's positions.
-    private void KeepPrevious(nint pass, object source, nint existing, int bytes)
+    // Each upload replaces the whole buffer, so the two change places instead of one being copied into the other.
+    // Returns the buffer to upload into.
+    private nint KeepPrevious(object source, nint existing, int bytes)
     {
-        if (!_motionActive || _motion == 0 || existing == 0 || source is not (GeometryStore<Vertex> or Instance[])) return;
-        if (!_previousBuffers.TryGetValue(source, out var copy))
-        {
-            copy = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
-            {
-                Size = (uint)bytes, Usage = GPUBufferUsageFlags.Vertex
-            }));
-            _previousBuffers[source] = copy;
-        }
-        CopyGPUBufferToBuffer(pass, new GPUBufferLocation { Buffer = existing },
-            new GPUBufferLocation { Buffer = copy }, (uint)bytes, true);
+        if (!_motionActive || _motion == 0 || existing == 0 || source is not (GeometryStore<Vertex> or Instance[])) return existing;
+        if (!_previousBuffers.TryGetValue(source, out var other))
+            other = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)bytes, Usage = UsageOf(source) }));
+        _previousBuffers[source] = existing;
         _changedThisFrame.Add(source);
+        return other;
     }
 
-    // A copy is only the previous frame's data on the frame that changed the array.
+    // The old contents are only the previous frame's data on the frame that changed the array.
     private void EndPreviousBuffers()
     {
         List<object>? stale = null;
