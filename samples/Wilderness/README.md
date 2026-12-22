@@ -78,5 +78,5 @@ The [route test](../../tests/wilderness-smoke.cs) requires that the traveller ne
 - It has not been timed on real hardware yet. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 million when a far shadow map is redrawn. [Ridgeway's timings](../Ridgeway) suggest that 60 FPS is within reach on an Apple M3 Pro, which is a guess until measured.
 - Trees change their detail in one step. The change is small but visible when you look for it.
 - Bark looks soft when the camera stands right beside a trunk.
-- An interpreted build in the browser takes minutes to start, because it draws the impostors first. It draws them with fewer samples than the desktop.
+- An interpreted build in the browser takes minutes to start, because it draws the impostors first.
 - The far country is only color, so forest beyond 224 m has no single trees.
