@@ -139,13 +139,13 @@ public sealed class WeatherTimeline
             if (i == 0) Add(key.Wind, key.Wind, Math.Min(tick, key.Tick));
             if (tick <= key.Tick) break;
             double length = Math.Min(tick, end) - key.Tick;
-            var until = i + 1 < _keys.Length ? Vector2.Lerp(key.Wind, _keys[i + 1].Wind, (float)(length / (end - key.Tick))) : key.Wind;
+            var until = i + 1 < _keys.Length ? Lerp(key.Wind, _keys[i + 1].Wind, (float)(length / (end - key.Tick))) : key.Wind;
             Add(key.Wind, until, length);
         }
         var (a, b, t) = Span(tick);
         return new()
         {
-            Velocity = Vector2.Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
+            Velocity = Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
             Travel = WindField.Wrap(x, z, GustSize),
         };
 
@@ -316,6 +316,8 @@ public sealed class WeatherTimeline
     }
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
+    // Vector2.Lerp may fuse its steps, which rounds differently on another platform.
+    private static Vector2 Lerp(Vector2 a, Vector2 b, float t) => new(Lerp(a.X, b.X, t), Lerp(a.Y, b.Y, t));
     private static float Clamp(float v) => Math.Clamp(v, 0, 1);
     private static float Smooth(float a, float b, float x) => WeatherShelter.SmoothStep(a, b, x);
 }
