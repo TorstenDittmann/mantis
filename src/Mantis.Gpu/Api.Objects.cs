@@ -12,7 +12,9 @@ public static unsafe partial class Api
         public readonly Queue<ulong> WindowSubmissions = new();
         public string Backend = "unknown", Name = "unknown", Description = "";
         public uint UniformAlignment = 256;
+        // The submit thread returns chunks to it, so lock it.
         public readonly Stack<UniformChunkBuffer> UniformPool = [];
+        public Submitter? Submitter;
         public uint StagingChunk = SmallStagingChunk;
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;

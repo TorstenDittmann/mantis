@@ -13,9 +13,6 @@ namespace MantisProject;
 internal static class Brothers
 {
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    /// <summary>The knight's own armour after a hundred winters without a polish.</summary>
-    public static SkinnedModel Suit() => MantisProject.Suit.Of("knight", new(new(.20f, .175f, .155f, .40f), new(.050f, .030f, .020f, .95f), new(1, .25f, .9f, .5f))).Model;
-
     // ------------------------------------------------------------------ Ilie, the greatsword
 
     /// <summary>From the high guard on the right down through the opposite hip.</summary>
@@ -134,7 +131,7 @@ internal static class Brothers
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Health = 260, Stance = 92, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Health = 540, Might = .60f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
@@ -192,7 +189,7 @@ internal static class Brothers
     private static readonly Pose Barred = new Key(0) { Hips = V(-.01f, .87f, -.05f), Pelvis = V(-22, 6, 0), Chest = V(-26, 13, 2), Head = V(-4, 6, 0), Grip = V(-.34f, 1.02f, .30f), Tip = V(.66f, .70f, .12f), Edge = V(0, 0, 1) }.On(Stances.Base);
     public static readonly Kind Tower = Gate with
     {
-        Name = "matei", Scale = 1.03f, Health = 220, Stance = 84, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
+        Name = "matei", Scale = 1.03f, Health = 500, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
         Calm = new Key(0) { Hips = V(0, .965f, -.01f), Pelvis = V(-6, 1, 0), Chest = V(-10, 5, 0), Head = V(0, 8, 0), Grip = V(-.30f, .86f, .24f), Tip = V(.10f, .99f, .06f), Edge = V(0, 0, 1) }.On(Stances.Base),
         Moves = Kind.Book(Fall, Pike, Pike2, Mow, Butt, Away, Salute with { Keys = [new(22) { Hips = V(0, .97f, 0), Pelvis = V(0, 0, 0), Chest = V(0, -3, 0), Head = V(0, 4, 0), Grip = V(-.18f, .98f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }, new(46) { Hips = V(0, .96f, 0), Chest = V(0, 8, 0), Head = V(0, 22, 0), Grip = V(-.18f, .96f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }] }),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "pike", [(Act.Heavy, When.Stand)] = "fall", [(Act.Bash, When.Stand)] = "butt", [(Act.SpecialB, When.Stand)] = "mow", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
@@ -214,7 +211,7 @@ internal static class Brothers
     }
     public static readonly Kind Office = Swordsman.Kind with
     {
-        Name = "toma", Scale = 1.02f, Health = 230, Stamina = 200, Stance = 88, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
+        Name = "toma", Scale = 1.02f, Health = 480, Might = .56f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
         Moves = Kind.Book(Late(Swordsman.Cut1, 6, 13, 17), Late(Swordsman.Cut2, 5, 8, 17), Late(Swordsman.Cut3, 11, 12, 27), Late(Swordsman.Heavy, 15, 9, 32) with { Charge = (24, 34) }, Late(Swordsman.Bash, 4, 9, 7), Late(Swordsman.Thrust, 8, 12, 21), Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "cut1", [(Act.Heavy, When.Stand)] = "heavy", [(Act.Bash, When.Stand)] = "bash", [(Act.SpecialA, When.Stand)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
