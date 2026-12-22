@@ -9,7 +9,7 @@ namespace MantisProject;
 /// <summary>A dark room with soft boxes, as a portrait photographer would light polished steel.</summary>
 internal sealed class Armoury
 {
-    public const int Shots = 40, ShotTicks = 20;
+    public const int Shots = 46, ShotTicks = 20;
     private readonly Scene _scene = new() { HdrExposure = .1f };
     private readonly EnvironmentMap _room = Room();
 
@@ -60,10 +60,13 @@ internal sealed class Armoury
             32 => (.75f, 1.62f, 1.25f, new Vector3(.20f, 1.42f, 0), 28f), 33 => (2.3f, 1.35f, 1.1f, new Vector3(.24f, 1.20f, 0), 28f),
             34 => (1.0f, 1.05f, .9f, new Vector3(.27f, .93f, .12f), 28f), 35 => (.5f, 1.05f, 1.3f, new Vector3(.05f, .95f, 0), 30f),
             36 => (.9f, .65f, 1.1f, new Vector3(.12f, .52f, .02f), 28f), 37 => (.9f, .45f, 1.0f, new Vector3(.12f, .10f, .08f), 28f),
-            38 => (.0f, 1.45f, 1.3f, new Vector3(0, 1.32f, 0), 30f), _ => (2.6f, .75f, 1.2f, new Vector3(.12f, .55f, 0), 28f),
+            38 => (.0f, 1.45f, 1.3f, new Vector3(0, 1.32f, 0), 30f),
+            // Sword and shield in guard: the shield from both sides, the hilt, the blade, and the whole man as the game shows him.
+            40 => (.25f, 1.35f, 1.9f, new Vector3(.12f, 1.12f, .40f), 30f), 41 => (2.75f, 1.45f, 1.25f, new Vector3(.13f, 1.18f, .35f), 32f), 42 => (-1.0f, 1.30f, .75f, new Vector3(-.36f, 1.17f, .20f), 28f),
+            43 => (-.8f, 1.5f, 2.0f, new Vector3(-.22f, 1.45f, .38f), 34f), 44 => (-.50f, 1.15f, 3.9f, new Vector3(-.02f, 1.04f, .1f), 34f), 45 => (3.6f, 1.75f, 3.2f, new Vector3(0, 1.10f, .1f), 38f), _ => (2.6f, .75f, 1.2f, new Vector3(.12f, .55f, 0), 28f),
         };
         if (shot < 6) yaw += .10f * (t - .5f);
-        var (posture, left, right) = Postures[shot is >= 14 and < 32 ? (shot - 14) / 3 : 0];
+        var (posture, left, right) = Postures[shot is >= 14 and < 32 ? (shot - 14) / 3 : shot >= 40 ? 1 : 0];
         Skeleton.Solve(posture, left, right, false, _bones); _knight.SetLocal(_bones);
         var eye = new Vector3(focus.X + distance * Sin(yaw), height, focus.Z + distance * Cos(yaw));
         var sun = Vector3.Normalize(new(-.75f, .8f, .72f));
