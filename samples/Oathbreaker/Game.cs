@@ -33,6 +33,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Scene _scene = new();
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
+    private readonly Smear _smear = new();
     private CameraDirector _camera = null!;
     private Eye _eye = null!;
     private Armoury? _armoury; private Paces? _paces; private Cabinet? _cabinet;
@@ -42,7 +43,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     protected override void OnReset()
     {
-        _tale.Reset(); _bodies.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
+        _tale.Reset(); _bodies.Reset(); _smear.Reset(); _night.Reset(); _sound.Reset(_world); LookNorth();
     }
 
     // Behind the knight, wherever that is now.
@@ -60,7 +61,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
-        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _night.Tick(_world);
+        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else
@@ -114,7 +115,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend);
+        _bodies.Draw(scene, _world, blend); _smear.Draw(scene, _world, blend);
         _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         return scene;
