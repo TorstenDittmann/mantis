@@ -32,24 +32,38 @@ const string Vertex = """
     }
 
     """;
+// The same bend with the strength of each column of blades and the lift looked up in textures. The first
+// declared texture is a volume, which only the surface function could read.
+const string Read = """
+    void vertex(inout Vertex v, VertexInput i) {
+        float h = i.local.y;
+        float phase = i.time * wind.y + i.origin.x * .7 + i.origin.z * .3;
+        float column = floor((i.origin.x + 1.65) / .55 + .5);
+        float strength = .6 + .5 * textureLod(gust, vec2((column + .5) / 7., .5), 0.).r;
+        float push = wind.x * strength * h * h;
+        v.position += vec3(push * sin(phase), 5. * lift.x * textureLod(rise, i.uv, 0.).g * h, push * .5 * cos(phase));
+    }
+
+    """;
 double[] times = [.4, .45, .5, .55];
 const int Width = 384, Height = 256;
 // Pixels whose channels may differ by more than Threshold between the GPU and CPU bends, out of
 // every pixel. Float rounding moves a few edges by one pixel.
 const int Threshold = 8;
 const double EdgeShare = .004;
-string[] modes = ["gpu", "cpu", "rest", "shared"];
+string[] modes = ["gpu", "cpu", "rest", "shared", "read", "compact"];
 
 return await Check.Run(async () =>
 {
     var output = RenderProbe.OutDirectory(args, "vertex-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-vertex-");
     var root = scratch.Path;
-    var (moved, still, sky) = Prepare(root);
+    var (moved, read, still, sky) = Prepare(root);
     Diagnostics(root);
     var fixture = new JsonObject
     {
         ["Moved"] = Convert.ToBase64String(moved),
+        ["Read"] = Convert.ToBase64String(read),
         ["Still"] = Convert.ToBase64String(still),
         ["Sky"] = Convert.ToBase64String(sky),
         ["Wind"] = new JsonArray(.35, 2.4, 0, 0),
@@ -65,7 +79,7 @@ return await Check.Run(async () =>
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
         // The moved surface needs its color, depth and motion programs; the still one only its color program.
         // One extra colour pipeline for the sky, with no depth or motion variants.
-        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" ? 4 : 2), (mode, status.ToJsonString()));
+        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" or "read" or "compact" ? 4 : 2), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);
@@ -89,12 +103,19 @@ static JsonObject Recipe(JsonObject? parameters) => new()
             ["source"] = "blade.glsl", ["vertex"] = "sway.glsl", ["defines"] = new JsonArray("WIND"),
             ["parameters"] = parameters ?? new JsonObject { ["wind"] = new JsonArray(.35, 2.4), ["lift"] = new JsonArray(.06) },
         },
+        ["read"] = new JsonObject
+        {
+            ["source"] = "blade.glsl", ["vertex"] = "read.glsl",
+            ["parameters"] = new JsonObject { ["wind"] = new JsonArray(.35, 2.4), ["lift"] = new JsonArray(.06) },
+            ["textures"] = new JsonObject { ["volume"] = "3d", ["gust"] = "2d" },
+        },
         ["still"] = "blade.glsl",
         ["sky"] = new JsonObject { ["source"] = "sky.glsl", ["lighting"] = "unlit" },
     },
+    ["globals"] = new JsonObject { ["rise"] = "2d" },
 };
 
-static string Project(string root, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null)
+static string Project(string root, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null, string read = Read)
 {
     var folder = Path.Combine(root, "project");
     if (Directory.Exists(folder))
@@ -105,18 +126,19 @@ static string Project(string root, string vertex = Vertex, JsonObject? parameter
     File.WriteAllText(Path.Combine(folder, "Art", "sky.glsl"),
         "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(.2, .32, .44); u.alpha = 1.; }");
     File.WriteAllText(Path.Combine(folder, "Art", "sway.glsl"), vertex);
+    File.WriteAllText(Path.Combine(folder, "Art", "read.glsl"), read);
     recipe ??= Recipe(parameters);
     recipe["license"] = "Test fixture";
     File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"), recipe.ToJsonString());
     return folder;
 }
 
-static (byte[] Moved, byte[] Still, byte[] Sky) Prepare(string root)
+static (byte[] Moved, byte[] Read, byte[] Still, byte[] Sky) Prepare(string root)
 {
     var folder = Project(root);
     var report = Cli.Json("prepare", "--project", folder);
     Check.That((string?)report["status"] == "prepared"
-        && report["surfacesCompiled"]!.AsArray().Select(n => (string)n!).Order().SequenceEqual(["moved", "sky", "still"]), report.ToJsonString());
+        && report["surfacesCompiled"]!.AsArray().Select(n => (string)n!).Order().SequenceEqual(["moved", "read", "sky", "still"]), report.ToJsonString());
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
     string Prepared(string name) => Path.Combine(folder, "Assets", (string)manifest["surfaces"]![name]!);
     var moved = JsonNode.Parse(System.IO.File.ReadAllText(Prepared("moved")))!;
@@ -131,6 +153,12 @@ static (byte[] Moved, byte[] Still, byte[] Sky) Prepare(string root)
     }
     Check.That(((string)moved["vertex"]!["glsl"]!).Contains("#define wind surfaceParameters[0]"), "wind define");
     Check.That(!still.AsObject().ContainsKey("vertex"), string.Join(",", still.AsObject().Select(p => p.Key)));
+
+    // Every program of a function that names a texture binds it. The others keep their texture-free programs.
+    var read = JsonNode.Parse(System.IO.File.ReadAllText(Prepared("read")))!;
+    foreach (var program in programs)
+        Check.That(((string)read["vertex"]![program]!).Contains("@group(0)")
+            && !((string)moved["vertex"]![program]!).Contains("@group(0)"), program);
 
     const string wind = "#define MATERIAL_WIND 1";
     Check.That(((string)moved["glsl"]!).Contains(wind) && ((string)moved["vertex"]!["glsl"]!).Contains(wind),
@@ -172,12 +200,13 @@ static (byte[] Moved, byte[] Still, byte[] Sky) Prepare(string root)
     System.IO.File.WriteAllText(sway, Vertex);
     Cli.Output("prepare", "--project", folder);
     Console.WriteLine("prepare: seven vertex programs, reused without tools, recompiled on edit");
-    return (File.ReadAllBytes(Prepared("moved")), File.ReadAllBytes(Prepared("still")), File.ReadAllBytes(Prepared("sky")));
+    return (File.ReadAllBytes(Prepared("moved")), File.ReadAllBytes(Prepared("read")), File.ReadAllBytes(Prepared("still")), File.ReadAllBytes(Prepared("sky")));
 }
 
-static void Rejected(string root, string fragment, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null)
+static void Rejected(string root, string fragment, string vertex = Vertex, JsonObject? parameters = null, JsonObject? recipe = null,
+    string read = Read)
 {
-    var folder = Project(root, vertex, parameters, recipe);
+    var folder = Project(root, vertex, parameters, recipe, read);
     var (code, stdout, stderr) = Cli.Run(null, "prepare", "--project", folder);
     Check.That(code != 0 && (stderr + stdout).Contains(fragment), (fragment, stdout, stderr));
     Check.That(!File.Exists(Path.Combine(folder, "Assets", "manifest.json")), folder);
@@ -189,6 +218,8 @@ static void Diagnostics(string root)
     Rejected(root, "must define 'void vertex(inout Vertex v, VertexInput i)'", vertex: "void main() {}\n");
     Rejected(root, "line 1: remove '#version'", vertex: "#version 450\n" + Vertex);
     Rejected(root, "Rename 'surfaces.moved.parameters.model'", parameters: new JsonObject { ["model"] = new JsonArray(1) });
+    // A vertex function reads the 2D textures only.
+    Rejected(root, "Art/read.glsl:5: 'volume' : undeclared identifier", read: Read.Replace("textureLod(gust, vec2(", "textureLod(volume, vec3(0., "));
     Rejected(root, "Expected a .glsl vertex function", recipe: new JsonObject
     {
         ["surfaces"] = new JsonObject { ["moved"] = new JsonObject { ["source"] = "blade.glsl", ["vertex"] = "sway.txt" } },
@@ -211,6 +242,10 @@ void Agree(byte[][] pngs, string label, string? output)
     var moved = Differing(gpu, rest);
     var shared = Differing(gpu, Rgb.FromPng(pngs[3]));
     Check.That(shared <= EdgeShare, (label, "shared motion", shared));
+    var read = Differing(gpu, Rgb.FromPng(pngs[4]));
+    Check.That(read <= EdgeShare, (label, "the bend read from textures", read));
+    var compact = Differing(gpu, Rgb.FromPng(pngs[5]));
+    Check.That(compact <= EdgeShare / 4, (label, "the bend of packed vertices", compact));
     if (output is not null)
         for (var m = 0; m < modes.Length; m++)
             File.WriteAllBytes(Path.Combine(output, $"{label}-{modes[m]}.png"), pngs[m]);
@@ -240,6 +275,9 @@ void CompareMotion(string native)
         Check.Equal(gpu.Length, shared.Length);
         var changed = gpu.Zip(shared).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
         Check.That(changed <= EdgeShare * gpu.Length, ("shared motion differs from separate motion", i, changed));
+        var read = gpu.Zip(Motion(Path.Combine(native, $"read-{i}.motion"))).Count(p => Moves(p.First[0] - p.Second[0], p.First[1] - p.Second[1]));
+        Check.That(gpu.Zip(Motion(Path.Combine(native, $"compact-{i}.motion"))).All(p => p.First.SequenceEqual(p.Second)), ("motion vectors of packed vertices differ", i));
+        Check.That(read <= EdgeShare * gpu.Length, ("motion vectors of the bend read from textures differ", i, read));
         var moving = gpu.Count(g => Moves(g[0], g[1]));
         var stillPixels = rest.Count(r => Moves(r[0], r[1]));
         Check.That(stillPixels == 0, ("the unbent meadow should not move", stillPixels));

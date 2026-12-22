@@ -173,6 +173,36 @@ public sealed class MeshReducerTests
         Assert.Equal(Batch.AllCascades, new Batch(source, []).ShadowCascades);
     }
 
+    [Fact]
+    public void ShadowProxiesOfThinTwigsAreAlmostFree()
+    {
+        // A closed twig of 16 sides and 12 rings, 4 long and tapering from .1. Its faces must grow long and thin.
+        const int sides = 16, rings = 12;
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        for (int r = 0; r < rings; r++)
+        for (int i = 0; i < sides; i++)
+        {
+            float a = MathF.Tau * i / sides, width = .1f - .008f * r;
+            vertices.Add(new(new(width * MathF.Cos(a), 4f * r / (rings - 1), width * MathF.Sin(a)), Vector3.UnitY, Vector4.One, default));
+            if (r == rings - 1) continue;
+            uint at = (uint)(r * sides + i), next = (uint)(r * sides + (i + 1) % sides);
+            indices.AddRange([at, at + sides, next, next, at + sides, next + sides]);
+        }
+        for (uint i = 1; i < sides - 1; i++)
+        {
+            uint top = (rings - 1) * sides;
+            indices.AddRange([0, i, i + 1, top, top + i + 1, top + i]);
+        }
+        var twig = new Mesh(vertices.ToArray(), indices.ToArray());
+        var proxy = MeshReducer.ShadowProxy(twig, .001f, .03f);
+        Assert.InRange(proxy.Indices.Length / 3, 4, 40);
+        Assert.Empty(CheckTopology(proxy, euler: 2));
+        Assert.InRange(proxy.Vertices.Max(v => v.Position.Y) - proxy.Vertices.Min(v => v.Position.Y), 3.9f, 4.1f);
+        // A tight limit keeps the round section.
+        Assert.True(MeshReducer.ShadowProxy(twig, .001f, .001f).Indices.Length > 4 * proxy.Indices.Length);
+    }
+
     private static Mesh Grid(int side, bool soup = false, string? seam = null)
     {
         List<Vertex> vertices = [];

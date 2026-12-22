@@ -42,7 +42,7 @@ Issues: [`GFX-01`](https://github.com/TorstenDittmann/mantis/issues/242) · [`GF
 
 Issues: [`MAT-01`](https://github.com/TorstenDittmann/mantis/issues/247) · [`MAT-04`](https://github.com/TorstenDittmann/mantis/issues/248) · [`MAT-02`](https://github.com/TorstenDittmann/mantis/issues/249) · [`MAT-03`](https://github.com/TorstenDittmann/mantis/issues/250) · [`LIT-01`](https://github.com/TorstenDittmann/mantis/issues/251) · [`LIT-02`](https://github.com/TorstenDittmann/mantis/issues/252) · [`LIT-03`](https://github.com/TorstenDittmann/mantis/issues/253) · [`LIT-04`](https://github.com/TorstenDittmann/mantis/issues/254)
 
-Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
+Start with image-based lighting, then ambient occlusion, baked lightmaps and probes. Reserve dynamic bounce lighting for scenes that need it. [Baked indirect light](baked-light.md) covers lightmaps and probes. Compare [Godot's GI options](https://docs.godotengine.org/en/stable/tutorials/3d/global_illumination/index.html), [Unity's probe volumes](https://docs.unity3d.com/6000.0/Documentation/Manual/urp/probevolumes-concept.html) and [Unreal's Lumen](https://dev.epicgames.com/documentation/unreal-engine/lumen-global-illumination-and-reflections-in-unreal-engine) against the same constraints on edits and moving objects.
 
 #### Image quality in motion
 
@@ -87,7 +87,6 @@ mantis import abandoned-house.glb
 mantis optimize abandoned-house
 mantis inspect materials
 mantis generate-lods
-mantis bake lighting
 mantis capture --material-preview weathered-brick
 mantis capture --pass indirect
 mantis inspect visibility
@@ -102,15 +101,19 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 #### Terrain and vegetation
 
-Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283)
+Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283) · [`LAND-04`](https://github.com/TorstenDittmann/mantis/issues/420)
+
+[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its grass, shrubs and pines are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks.
 
 #### Atmosphere and weather
 
 Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286)
 
+[Day and night](day-night.md) covers ENV-02. Its [yard test](../tests/daynight-smoke.cs) seeks between dawn, noon, dusk and night and compares sky, light, exposure and shadow direction with the CPU model.
+
 #### Water
 
-[First Light](../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard desktop and browser hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
 Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
 
@@ -119,6 +122,8 @@ Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WA
 Issues: [`VFX-01`](https://github.com/TorstenDittmann/mantis/issues/289) · [`VFX-02`](https://github.com/TorstenDittmann/mantis/issues/290) · [`VFX-03`](https://github.com/TorstenDittmann/mantis/issues/291)
 
 Start with [The Crossing](../samples/Crossing). Recreate one smoke burst through the reusable emitter API and use the existing breach tick as a timing reference. Let gameplay own damaging impacts and collision. Reconstruct cosmetic effects from recorded events with a documented warmup window where necessary.
+
+[Fire, smoke and explosions](fire-and-smoke.md) are ready to use, and [Tinderbox](../samples/Tinderbox) blows up a breakable store with them. The [render check](../tests/vfx-smoke.cs) draws every effect against white and black walls.
 
 [Impact effects](impacts.md) rebuild a projectile's trail, spark ribbons, particles, a decal, debris, a shock ring and a flash from one recorded event at any time. The Crossing's breach uses them, and the [replay check](../tests/impacts-smoke.cs) seeks and cuts through a wall impact on the desktop and in the browser.
 
@@ -134,13 +139,19 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
 
+[Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
+
+[Overland](../samples/Overland) is the reference for [wheeled vehicles](physics.md#drive-a-vehicle). A pickup carries loose crates over mounds, through a riverbed with stones and over a hill. The recorded controls give the same drive at every frame rate.
+
 #### AI, sound and camera direction
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
 
-Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
+Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin. [Scramble](../samples/Scramble) puts [full-body IK and foot placement](animation.md#full-body-ik) on stairs, rubble and a ladder. [Tumble](../samples/Tumble) falls down stairs as a [ragdoll](animation.md#ragdolls) and gets up again. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
 
 [Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
+
+[Shortcut](../samples/Shortcut) is the reference for [navigation meshes and crowds](navigation.md). Porters change their route when a wall breaks and again when a gate closes.
 
 ### Playable 3D showcases
 
@@ -155,11 +166,15 @@ Build a small photorealistic European courtyard first. Start with one doorway, a
 3. Record the same route in daylight, at sunset and in rain. Check the wet stone at grazing angles, rain under cover, lamp reflections and distant edges in motion. Retain a dry reference for the same camera and tick.
 4. Aim first for native 1080p at 60 FPS on the agreed mid-range GPU, with p95 frame time at or below 16.67 ms. Pin quality and render scale, report cold stalls separately and publish the actual measurements. This intermediate target precedes the broader Standard target.
 
-The [Threshold film](../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](atmosphere.md) are available for step 2 and are verified at a [test doorway](../tests/atmosphere-smoke.cs). [Rain, snow and wet surfaces](weather.md) are available for step 3 and are verified in a [test yard](../tests/weather-smoke.cs). The playable square, the recorded rain route and hardware measurements remain open.
+The [Threshold film](../samples/Threshold) demonstrates the first doorway and a repeatable path through its arch. [Fog and light shafts](atmosphere.md) are available for step 2 and are verified at a [test doorway](../tests/atmosphere-smoke.cs). [Rain, snow and wet surfaces](weather.md) are available for step 3 and are verified in a [test yard](../tests/weather-smoke.cs). [The Courtyard sample](../samples/Courtyard) is the playable square: one recorded route runs in daylight, at sunset, in rain and on dry stone under the same rain light. On an Apple M3 Pro its p95 frame time missed the 16.67 ms target when last measured. Later cuts were accepted by playing, without a new measurement. Its [reference images and clips](courtyard) were approved on 2026-12-22.
 
 #### Showcase checklist
 
 Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
+
+[After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
+
+[The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
 
 #### Evidence for each showcase
 

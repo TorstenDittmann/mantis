@@ -118,7 +118,8 @@ internal static unsafe partial class Gpu
     public static nint DeviceCreateBuffer(nint device, BufferDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateBuffer((nint)device, (nint)descriptor) : Wgpu.DeviceCreateBuffer(device, descriptor);
     public static nint DeviceCreateCommandEncoder(nint device, CommandEncoderDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateCommandEncoder((nint)device, (nint)descriptor) : Wgpu.DeviceCreateCommandEncoder(device, descriptor);
     public static nint DeviceCreatePipelineLayout(nint device, PipelineLayoutDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreatePipelineLayout((nint)device, (nint)descriptor) : Wgpu.DeviceCreatePipelineLayout(device, descriptor);
-    public static nint DeviceCreateRenderPipeline(nint device, RenderPipelineDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateRenderPipeline((nint)device, (nint)descriptor) : Wgpu.DeviceCreateRenderPipeline(device, descriptor);
+    // mayWait lets a browser page compile in the background and leave the pipeline's draws out until it is ready.
+    public static nint DeviceCreateRenderPipeline(nint device, RenderPipelineDescriptor* descriptor, bool mayWait = false) => IsBrowser ? (nint)Browser.DeviceCreateRenderPipeline((nint)device, (nint)descriptor, mayWait) : Wgpu.DeviceCreateRenderPipeline(device, descriptor);
     public static nint DeviceCreateSampler(nint device, SamplerDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateSampler((nint)device, (nint)descriptor) : Wgpu.DeviceCreateSampler(device, descriptor);
     public static nint DeviceCreateShaderModule(nint device, ShaderModuleDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateShaderModule((nint)device, (nint)descriptor) : Wgpu.DeviceCreateShaderModule(device, descriptor);
     public static nint DeviceCreateTexture(nint device, TextureDescriptor* descriptor) => IsBrowser ? (nint)Browser.DeviceCreateTexture((nint)device, (nint)descriptor) : Wgpu.DeviceCreateTexture(device, descriptor);
@@ -197,6 +198,11 @@ internal static unsafe partial class Gpu
     {
         if (IsBrowser) Browser.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
         else Wgpu.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
+    }
+    public static void RenderPassEncoderSetScissorRect(nint renderPassEncoder, uint x, uint y, uint width, uint height)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
+        else Wgpu.RenderPassEncoderSetScissorRect(renderPassEncoder, x, y, width, height);
     }
     public static void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, uint slot, nint buffer, ulong offset, ulong size)
     {
@@ -338,7 +344,11 @@ internal static unsafe partial class Browser
     [JSImport("deviceCreatePipelineLayout", Module)]
     public static partial nint DeviceCreatePipelineLayout(nint device, nint descriptor);
     [JSImport("deviceCreateRenderPipeline", Module)]
-    public static partial nint DeviceCreateRenderPipeline(nint device, nint descriptor);
+    public static partial nint DeviceCreateRenderPipeline(nint device, nint descriptor, bool mayWait);
+    [JSImport("compilingPipelines", Module)]
+    public static partial int CompilingPipelines();
+    [JSImport("takeHeldDraws", Module)]
+    public static partial bool TakeHeldDraws();
     [JSImport("deviceCreateSampler", Module)]
     public static partial nint DeviceCreateSampler(nint device, nint descriptor);
     [JSImport("deviceCreateShaderModule", Module)]
@@ -367,6 +377,8 @@ internal static unsafe partial class Browser
     public static partial void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, int format, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
     [JSImport("renderPassEncoderSetPipeline", Module)]
     public static partial void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline);
+    [JSImport("renderPassEncoderSetScissorRect", Module)]
+    public static partial void RenderPassEncoderSetScissorRect(nint renderPassEncoder, int x, int y, int width, int height);
     [JSImport("renderPassEncoderSetVertexBuffer", Module)]
     public static partial void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, int slot, nint buffer, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
     [JSImport("renderPassEncoderSetViewport", Module)]

@@ -3,7 +3,7 @@ using System.Numerics;
 namespace Mantis.Rendering;
 
 internal sealed record LodRange(BatchBounds Box, float From, float Until, LodRange? Parent,
-    RangeMetric Metric = RangeMetric.Distance);
+    RangeMetric Metric = RangeMetric.Distance, bool Blend = false);
 
 /// <summary>
 /// A forest of immutable resident batches. A group replaces all its descendants with one proxy
@@ -147,13 +147,23 @@ public sealed class LodHierarchy
     /// <summary>Rebuild edited branches and append all retained pages to the current frame.</summary>
     public void AppendTo(Scene scene)
     {
+        Flush();
+        _pages.AppendTo(scene);
+    }
+
+    // The pages under the hierarchy, where ResidentGroups puts trees it already built.
+    internal ResidentScene Pages => _pages;
+    internal bool Edited => _changed.Count != 0;
+
+    /// <summary>Rebuild edited branches without drawing them.</summary>
+    internal void Flush()
+    {
         foreach (var root in _changed)
         {
             Rebuild(root);
             Register(root, null);
         }
         _changed.Clear();
-        _pages.AppendTo(scene);
     }
 
     private static void Rebuild(Node node)

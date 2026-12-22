@@ -1,0 +1,197 @@
+using System.Reflection;
+using System.Text.Json.Nodes;
+using Mantis.Game;
+using Mantis.Rendering;
+using Xunit;
+
+namespace Mantis.Tests;
+
+// Mounting assets is process-wide, as for packs.
+[Collection("asset packs")]
+public sealed class AssetFileTests : IDisposable
+{
+    private const string Mesh = "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
+    private readonly DirectoryInfo _dir = Directory.CreateTempSubdirectory("mantis-files-");
+
+    public void Dispose()
+    {
+        AssetPacks.Reset();
+        _dir.Delete(true);
+    }
+
+    private string Project(string name)
+    {
+        string assets = Path.Combine(_dir.FullName, name);
+        Directory.CreateDirectory(Path.Combine(assets, "town"));
+        Directory.CreateDirectory(Path.Combine(assets, "Finishes"));
+        File.WriteAllText(Path.Combine(assets, "manifest.json"), """{ "meshes": { "rock": "rock.obj", "hut": "town/hut.obj" } }""");
+        File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
+        File.WriteAllText(Path.Combine(assets, "rock.obj"), Mesh);
+        File.WriteAllText(Path.Combine(assets, "town", "hut.obj"), Mesh + "v 0 0 1\nf 1 2 4\n");
+        File.WriteAllText(Path.Combine(assets, "notes.txt"), string.Concat(Enumerable.Repeat("plain data ", 200)));
+        foreach (var (suffix, role) in new[] { ("color", TextureRole.Color), ("normal", TextureRole.Normal), ("orm", TextureRole.Data) })
+            using (var stream = File.Create(Path.Combine(assets, "Finishes", $"brass.{suffix}.mtex")))
+                Texture(1024, role).Save(stream);
+        return assets;
+    }
+
+    // Blocks that differ in half of their bytes in one encoding and repeated blocks in the other. The first compress
+    // better by byte position and the others in order, so both ways to store levels occur.
+    private static PreparedTexture Texture(int size, TextureRole role)
+    {
+        TextureChain Chain(TextureFormat format, Func<int, byte> value)
+        {
+            var data = new byte[PreparedTexture.ChainBytes(format, size, size)];
+            for (int i = 0; i < data.Length; i++) data[i] = value(i);
+            return new(format, size, size, data);
+        }
+        var random = new Random(7);
+        var noise = new byte[1 << 19];
+        random.NextBytes(noise);
+        return new(size, size, role, 8, [
+            Chain(role == TextureRole.Normal ? TextureFormat.Bc5 : TextureFormat.Bc7, i => i % 16 < 8 ? (byte)(i % 16) : (byte)random.Next(256)),
+            Chain(TextureFormat.Astc4x4, i => noise[(i / 48 * 16 + i % 16) % noise.Length])]);
+    }
+
+    /// <summary>Stands in for the page: answers from the export's folder and undoes the compression.</summary>
+    private sealed class Folder : IAssetDownloads
+    {
+        private readonly string _path;
+        private readonly Dictionary<string, JsonNode> _entries = [];
+        public readonly HashSet<string> Groups = [AssetGroups.Core];
+        public string Index { get; }
+
+        public Folder(string path, string index)
+        {
+            _path = path;
+            Index = File.ReadAllText(Path.Combine(path, index));
+            foreach (var file in JsonNode.Parse(Index)!["files"]!.AsArray())
+            {
+                _entries.TryAdd((string)file!["file"]!, file);
+                foreach (var encoding in file["detail"]?["encodings"]?.AsArray() ?? [])
+                    _entries.TryAdd((string)encoding!["file"]!, encoding);
+            }
+        }
+
+        public byte[] Content(string file)
+        {
+            byte[] wire = File.ReadAllBytes(Path.Combine(_path, file));
+            Assert.Equal((int)_entries[file]["bytes"]!, wire.Length);
+            if (_entries[file]["gzip"] != null)
+            {
+                using var source = new System.IO.Compression.GZipStream(new MemoryStream(wire), System.IO.Compression.CompressionMode.Decompress);
+                using var data = new MemoryStream();
+                source.CopyTo(data);
+                wire = data.ToArray();
+            }
+            Assert.Equal((int)_entries[file]["size"]!, wire.Length);
+            return wire;
+        }
+
+        public Task FetchAsync(string group, Action<double> progress, CancellationToken token)
+        {
+            Groups.Add(group);
+            progress(1);
+            return Task.CompletedTask;
+        }
+
+        public byte[]? Read(string file) => Groups.Contains((string?)_entries[file]["group"] ?? AssetGroups.Core) ? Content(file) : null;
+        public void Release(string group) => Groups.Remove(group);
+    }
+
+    // An assembly without embedded assets, as in an export.
+    private static readonly Assembly Bare = typeof(FactAttribute).Assembly;
+
+    [Fact]
+    public void FilesLoadLikeADirectoryAndGroupsArriveOnDemand()
+    {
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        AssetFiles.Mount(folder.Index, folder);
+        // A new version of an assembly's assets replaces the cached ones, so ask the source directly.
+        using (var notes = Assets.Open(Bare, "notes.txt")!)
+            Assert.Equal(File.ReadAllBytes(Path.Combine(assets, "notes.txt")), new BinaryReader(notes).ReadBytes(1 << 20));
+        Assert.Null(Assets.Open(Bare, "town/hut.obj"));
+        Assert.Null(Assets.Open(Bare, "missing.txt"));
+
+        var core = Assets.Load(Bare);
+        Assert.Equal("files", core.Source);
+        Assert.Equal(3, core.Mesh("rock").Vertices.Length);
+        Assert.Throws<InvalidDataException>(() => core.Mesh("hut"));
+        var town = core.LoadGroup("town");
+        Assert.Equal(6, town.Wait().Mesh("hut").Vertices.Length);
+        Assert.Equal(1, town.Progress);
+        Assert.True(core.Unload("town"));
+        Assert.Equal([AssetGroups.Core], folder.Groups);
+    }
+
+    [Fact]
+    public void TexturesStartAsPreviewsAndRestoreEveryEncodingExactly()
+    {
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        AssetFiles.Mount(folder.Index, folder);
+        AssetFiles.TakeDetails();
+        int added = 0;
+        void Count() => added++;
+        AssetFiles.DetailsAdded += Count;
+        // Finishes are cached per assembly, so use one that no other test asks for.
+        var maps = Finishes.Find(typeof(Assert).Assembly, "brass");
+        AssetFiles.DetailsAdded -= Count;
+        Assert.NotNull(maps);
+        Assert.Equal(3, added);
+        var details = AssetFiles.TakeDetails();
+        Assert.Equal(3, details.Count);
+        Assert.Empty(AssetFiles.TakeDetails());
+        foreach (var detail in details)
+        {
+            var preview = detail.Image!.Prepared!;
+            Assert.Equal((AssetFiles.PreviewSize, 1024), (preview.Width, detail.Width));
+            using var stream = File.OpenRead(Path.Combine(assets, detail.Path));
+            var source = PreparedTexture.Load(stream);
+            Assert.Equal(source.Chains.Select(c => c.Format), detail.Formats);
+            foreach (var chain in source.Chains)
+            {
+                byte[] levels = detail.Levels(chain.Format, folder.Content(detail.File(chain.Format)));
+                Assert.Equal(chain.Data, preview.RestoreLevels(chain.Format, detail.Width, detail.Height, levels).Chains[0].Data);
+            }
+        }
+        var stored = JsonNode.Parse(folder.Index)!["files"]!.AsArray().SelectMany(f => f!["detail"]?["encodings"]?.AsArray() ?? []);
+        Assert.Contains(stored, e => e!["planar"] != null);
+        Assert.Contains(stored, e => e!["planar"] == null);
+    }
+
+    [Fact]
+    public void AnEditRenamesOnlyTheFilesItChanged()
+    {
+        string assets = Project("Assets");
+        string[] Export(string name)
+        {
+            string output = Path.Combine(_dir.FullName, name);
+            AssetFiles.Write(assets, output);
+            return [.. Directory.GetFiles(output).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)];
+        }
+        var first = Export("first");
+        Assert.Equal(first, Export("again"));
+        File.WriteAllText(Path.Combine(assets, "rock.obj"), Mesh.Replace("v 1 0 0", "v 2 0 0"));
+        var edited = Export("edited");
+        // The rock and the index.
+        Assert.Equal(2, first.Except(edited).Count());
+        Assert.Equal(2, edited.Except(first).Count());
+    }
+
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("not json")]
+    [InlineData("""{ "version": 2, "files": [] }""")]
+    [InlineData("""{ "version": 1, "files": [{ "path": "a" }] }""")]
+    public void RejectsAnIndexItCannotRead(string index) =>
+        Assert.Throws<InvalidDataException>(() => AssetFiles.Mount(index, null!));
+
+    [Fact]
+    public void WebExportsChooseHowAssetsShip()
+    {
+        Assert.Equal("files", Cli.GameProject.ParseExport(["export", "web", "--out", "x", "--assets", "files"], null).Assets);
+        Assert.Throws<ArgumentException>(() => Cli.GameProject.ParseExport(["export", "desktop", "--out", "x", "--assets", "files"], null));
+    }
+}

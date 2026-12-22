@@ -1,0 +1,49 @@
+@font-face { font-family: Chakra; src: url(./title.ttf); }
+:root { color-scheme: dark; background: #05070f; color: #e9f3f7; font: 500 14px/1.4 system-ui, sans-serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+main { position: relative; height: 100%; overflow: hidden; background: #05070f; }
+canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+.idle canvas { cursor: none; }
+.name {
+    position: absolute; inset: 0 0 12%; margin: 0;
+    display: grid; grid-auto-flow: column; place-content: center;
+    font: italic clamp(36px, 9vw, 104px)/1 Chakra, sans-serif;
+    text-transform: uppercase;
+}
+.name i { color: #ff5a36; }
+body:not(.loading) .name { display: none; }
+.notice {
+    position: absolute; left: 50%; top: 62%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+    width: max-content; max-width: 86%; text-align: center; color: #9fb2c0; font-variant-numeric: tabular-nums;
+}
+.notice.error { color: #ffc0b8; font-size: 16px; }
+.loader { width: min(320px, 70vw); height: 3px; overflow: hidden; background: #ffffff1c; }
+.loader span { display: block; height: 100%; width: 0; background: #53d9f0; }
+.loader[aria-valuenow] span { width: calc(var(--share, 0) * 100%); transition: width .2s ease-out; }
+button {
+    border: 0; border-radius: 10px; background: #05070f99; color: inherit;
+    font: 600 14px/1 system-ui, sans-serif; cursor: pointer; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button svg { width: 20px; height: 20px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button:hover { background: #1b2a3cd0; }
+:focus-visible { outline: 2px solid #53d9f0; outline-offset: 2px; }
+/* Below the lap time. They fade while nobody moves the pointer. */
+nav { position: absolute; right: max(18px, env(safe-area-inset-right)); top: 17%; display: flex; gap: 6px; transition: opacity .4s; }
+nav button { width: 38px; height: 38px; }
+.loading nav, .idle nav:not(:focus-within) { opacity: 0; pointer-events: none; }
+.touch { display: none; }
+@media (pointer: coarse) {
+    body:not(.loading) .touch { display: block; }
+    .touch .side, .touch .top { position: absolute; display: flex; gap: 10px; }
+    .touch .side { bottom: max(16px, env(safe-area-inset-bottom)); }
+    .touch .side:nth-of-type(2) { left: max(16px, env(safe-area-inset-left)); }
+    .touch .side:nth-of-type(3) { right: max(16px, env(safe-area-inset-right)); }
+    .touch .top { left: 50%; top: 13%; transform: translateX(-50%); }
+    .touch button { touch-action: none; }
+    .touch .side button { width: clamp(56px, 10vw, 84px); height: clamp(56px, 10vw, 84px); }
+    .touch .top button { padding: 11px 14px; }
+    .touch .boost { background: #14606e; }
+}

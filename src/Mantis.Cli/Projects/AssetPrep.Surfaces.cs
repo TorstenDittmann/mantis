@@ -108,9 +108,14 @@ internal sealed partial class AssetPrep
             if (!source.EndsWith(".glsl", StringComparison.OrdinalIgnoreCase))
                 throw Error($"Expected a .glsl {kind.Name} function in '{path}'.");
             if (vertex != null)
+            {
                 foreach (var parameter in parameters)
                     if (VertexTemplates.ReservedNames.Contains(parameter.Name))
                         throw Error($"Rename '{path}.parameters.{parameter.Name}'. The vertex template uses that name.");
+                foreach (var texture in textures)
+                    if (VertexTemplates.ReservedNames.Contains(texture.Name))
+                        throw Error($"Rename '{path}.textures.{texture.Name}'. The vertex template uses that name.");
+            }
             foreach (var texture in textures)
                 if (parameters.Any(p => p.Name == texture.Name))
                     throw Error($"Rename '{path}.textures.{texture.Name}'. A parameter has that name.");
@@ -194,7 +199,7 @@ internal sealed partial class AssetPrep
     private static MaterialTextureSlot[] Slots(SurfaceTexture[]? textures) =>
         textures?.Select(t => new MaterialTextureSlot(t.Name, SurfaceShader.ParseKind(t.Kind)!.Value)).ToArray() ?? [];
 
-    // Macros that name the globals, before a function body. Vertex functions read only the values.
+    // Macros that name the globals, before a function body. VertexTextures names the textures for a vertex function.
     private static string GlobalMacros(GlobalsRecipe? globals, bool textures)
     {
         if (globals == null) return "";
@@ -225,6 +230,29 @@ internal sealed partial class AssetPrep
         return native.Append(web).Append("#endif\n").ToString();
     }
 
+    // Declarations of the 2D textures a vertex function names, in the slots GpuHost.BindVertexTextures fills: the
+    // surface's own, then the globals. A function that names none keeps a program without texture bindings.
+    internal static string VertexTextures(string source, IReadOnlyList<MaterialTextureSlot> textures,
+        IReadOnlyList<MaterialTextureSlot> globals)
+    {
+        var used = ShaderTools.Identifiers(source).ToHashSet(StringComparer.Ordinal);
+        var text = new StringBuilder();
+        for (int i = 0; i < textures.Count; i++) Declare(textures[i], i);
+        for (int i = 0; i < globals.Count; i++) Declare(globals[i], SurfaceShader.TextureLimit + i);
+        return text.ToString();
+
+        void Declare(MaterialTextureSlot texture, int slot)
+        {
+            if (texture.Kind == MaterialTextureKind.Volume || !used.Contains(texture.Name)) return;
+            text.Append($"layout(set=0, binding={2 * slot}) uniform texture2D mantisVertexTexture{slot}; ")
+                .Append($"layout(set=0, binding={2 * slot + 1}) uniform sampler mantisVertexSampler{slot};\n")
+                .Append($"#define {texture.Name} sampler2D(mantisVertexTexture{slot}, mantisVertexSampler{slot})\n");
+        }
+    }
+
+    private bool CallsWind(SurfaceRecipe recipe) =>
+        recipe.Vertex != null && WindFunctions.For(Encoding.UTF8.GetString(_inputs[recipe.Vertex])) != "";
+
     private Dictionary<string, string> BakeSurfaces(SortedDictionary<string, SurfaceRecipe> surfaces,
         GlobalsRecipe? globals, Metadata? old, CancellationToken token)
     {
@@ -243,6 +271,9 @@ internal sealed partial class AssetPrep
                 {
                     hash, vertexTemplate = VertexTemplates.Digest, vertex = _dependencies[recipe.Vertex].Sha256
                 }));
+            // The engine's wind functions are part of the vertex functions that call them.
+            if (CallsWind(recipe))
+                hash = Digest(Encode(new { hash, wind = WindFunctions.Digest }));
             bool unlit = recipe.Lighting == "unlit";
             if (unlit) hash = Digest(Encode(new { hash, lighting = recipe.Lighting }));
             // Only include optional shader inputs in the cache key when present.
@@ -270,7 +301,8 @@ internal sealed partial class AssetPrep
             if (recipe.Vertex != null)
             {
                 string vertexText = ShaderTools.ValidateVertexSource(_inputs[recipe.Vertex], recipe.Vertex);
-                vertex = _shaderTools.CompileVertex(defines + GlobalMacros(globals, false) + ShaderTools.Body(vertexText, names),
+                vertex = _shaderTools.CompileVertex(WindFunctions.For(vertexText) + defines + GlobalMacros(globals, false)
+                    + VertexTextures(vertexText, Slots(recipe.Textures), Slots(globals?.Textures)) + ShaderTools.Body(vertexText, names),
                     recipe.Vertex, token);
             }
             var shader = new SurfaceShader(id, names,

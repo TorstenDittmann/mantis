@@ -17,6 +17,13 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
     /// <summary>Fraction of the normal camera offset. Zero retains reprojection without moving the projection.</summary>
     public float JitterScale { get; init; } = 1;
 
+    /// <summary>
+    /// Write motion vectors together with the camera's depth, so the opaque geometry is drawn once less. It takes effect
+    /// in single-sample scenes that draw depth first and changes rounding at moving edges.
+    /// See docs/temporal-antialiasing.md#share-camera-depth.
+    /// </summary>
+    public bool ShareDepth { get; init; }
+
     /// <summary>The largest history weight. One would keep the first frame forever.</summary>
     public const float MaxFeedback = .98f;
     /// <summary>Sub-pixel offsets in one jitter cycle, from the Halton (2, 3) sequence.</summary>
@@ -70,6 +77,26 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
         var ndc = JitterNdc(pixels, width, height);
         return viewProjection * Matrix4x4.CreateTranslation(ndc.X, ndc.Y, 0);
+    }
+
+    /// <summary>
+    /// Map a point on the far background from one camera to the previous one: (x, y, 1, 0) in normalized
+    /// device coordinates becomes the previous clip position (x, y, w, 0). A point infinitely far away is a
+    /// direction, so the cameras' positions drop out. Null for an orthographic camera, where a direction has
+    /// no place on the screen.
+    /// </summary>
+    internal static Matrix4x4? FarReprojection(Matrix4x4 current, Matrix4x4 previous)
+    {
+        // Clip x, y and w of the three axis directions. The row of the translation does not apply to them.
+        static Matrix4x4 Directions(Matrix4x4 m) => new(
+            m.M11, m.M12, m.M14, 0,
+            m.M21, m.M22, m.M24, 0,
+            m.M31, m.M32, m.M34, 0,
+            0, 0, 0, 1);
+        Matrix4x4 now = Directions(current), before = Directions(previous);
+        if (!Matrix4x4.Invert(now, out var inverse)) return null;
+        // A camera that did not turn reprojects exactly in place, without rounding.
+        return now == before ? Matrix4x4.Identity : inverse * before;
     }
 
     internal static Vector2 JitterNdc(Vector2 pixels, int width, int height) =>
@@ -141,15 +168,17 @@ public sealed class TemporalHistory
     /// A multisampled world already averages coverage inside each pixel. Hosts then pass a jitter
     /// scale of one half, so the history does not blur edges over two pixels. Motion blur without
     /// temporal anti-aliasing passes zero: the motion vectors follow the camera without jitter.
+    /// A host that stretches its history to a new render size passes <paramref name="rescaled"/>, so a new
+    /// size does not reset it.
     /// </remarks>
-    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1)
+    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1, bool rescaled = false)
     {
         if (!(jitterScale is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
         ArgumentNullException.ThrowIfNull(scene);
         if (_active) throw new InvalidOperationException("End the previous temporal frame first.");
         (int Width, int Height, int Format, int Shot) key = (width, height, format, scene.CameraShot);
         string? reason = !_valid ? _pending ?? "start"
-            : key.Width != _key.Width || key.Height != _key.Height ? "resize"
+            : !rescaled && (key.Width != _key.Width || key.Height != _key.Height) ? "resize"
             : key.Format != _key.Format ? "format"
             : key.Shot != _key.Shot ? "cut" : null;
         _current = scene.ViewProjection;
@@ -175,7 +204,7 @@ public sealed class TemporalHistory
             var (mesh, instances) = batches[i];
             Instance[]? previous = null;
             if (reason == null && !batches[i].StaticTransforms && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
-                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.Vertices) && _last[i].Instances.Length == instances.Length)
+                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.VertexStore) && _last[i].Instances.Length == instances.Length)
                 previous = _last[i].Instances;
             _replaced.Add(previous);
         }
@@ -208,7 +237,7 @@ public sealed class TemporalHistory
             {
                 // Static pages can be repacked and change slots when cells leave the scene. Never use
                 // such a slot as the previous pose of an unrelated draw with the same mesh and count.
-                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.Vertices, batch.Instances));
+                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.VertexStore, batch.Instances));
             }
         _batches = null;
     }

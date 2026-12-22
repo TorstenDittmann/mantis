@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../..</MantisRoot>
+    <Film>$(MSBuildThisFileDirectory)../BridgeWakes</Film>
+    <!-- The web release builds with smaller textures from another folder. -->
+    <FilmAssets Condition="'$(FilmAssets)' == ''">$(Film)/Assets</FilmAssets>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Art/**;Web/**" />
+    <!-- The race runs through the set of The Bridge Wakes. Its art, choreography and prepared assets stay there. -->
+    <Compile Include="$(Film)/*.cs" Exclude="$(Film)/Game.cs;$(Film)/Sound.cs" Link="Film/%(Filename)%(Extension)" />
+    <Compile Include="$(Film)/Art/Foundry.cs;$(Film)/Art/Bike.cs;$(Film)/Art/Racer.cs;$(Film)/Art/Traffic.cs;$(Film)/Art/Bridge.cs;$(Film)/Art/City.cs;$(Film)/Art/Interchange.cs;$(Film)/Art/Collapse.cs;$(Film)/Art/Colossus.cs"
+             Link="Film/Art/%(Filename)%(Extension)" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
+    <!-- The film owns Assets/. The race keeps its fonts, livery and music under Race/. -->
+    <EmbeddedResource Include="Assets/**/*" LogicalName="Race/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(FilmAssets)/**/*"
+                      LogicalName="Assets/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+</Project>

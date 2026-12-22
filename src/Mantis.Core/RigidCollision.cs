@@ -190,11 +190,11 @@ internal static class RigidCollision
     private static int Hulls(RigidPart a, RigidPart b, float margin, Span<ManifoldPoint> points, out Vector3 normal)
     {
         normal = default;
-        var (faceA, separationA) = FaceQuery(a, b);
+        var (faceA, separationA) = FaceQuery(a, b, margin);
         if (separationA > margin) return 0;
-        var (faceB, separationB) = FaceQuery(b, a);
+        var (faceB, separationB) = FaceQuery(b, a, margin);
         if (separationB > margin) return 0;
-        var (edgeA, edgeB, separationE, axis) = EdgeQuery(a, b);
+        var (edgeA, edgeB, separationE, axis) = EdgeQuery(a, b, margin);
         if (separationE > margin) return 0;
 
         // Prefer faces, which give a stable multi-point manifold.
@@ -219,7 +219,8 @@ internal static class RigidCollision
         return Clip(a, faceA, b, margin, points, flip: false);
     }
 
-    private static (int Face, float Separation) FaceQuery(RigidPart reference, RigidPart other)
+    // Any axis with a separation beyond the limit proves the hulls apart, so both queries return it at once.
+    private static (int Face, float Separation) FaceQuery(RigidPart reference, RigidPart other, float limit = float.PositiveInfinity)
     {
         int best = 0;
         float most = float.NegativeInfinity;
@@ -230,18 +231,27 @@ internal static class RigidCollision
             foreach (var v in other.Vertices) support = MathF.Min(support, Dot(n, v));
             float s = support - reference.Offsets[f];
             if (s > most) (most, best) = (s, f);
+            if (s > limit) break;
         }
         return (best, most);
     }
 
     // Separating axes from edge pairs that form a face of the Minkowski difference (Gregorius, GDC 2013).
-    private static (int EdgeA, int EdgeB, float Separation, Vector3 Axis) EdgeQuery(RigidPart a, RigidPart b)
+    private static (int EdgeA, int EdgeB, float Separation, Vector3 Axis) EdgeQuery(RigidPart a, RigidPart b,
+        float limit = float.PositiveInfinity)
     {
         var hullA = a.Shape.Hull!;
         var hullB = b.Shape.Hull!;
         int bestA = -1, bestB = -1;
         float most = float.NegativeInfinity;
         Vector3 axis = default;
+        var edgesB = hullB.Edges;
+        Span<GaussArc> arcs = edgesB.Length <= 64 ? stackalloc GaussArc[edgesB.Length] : new GaussArc[edgesB.Length];
+        for (int j = 0; j < arcs.Length; j++)
+        {
+            Vector3 u = -b.Normals[edgesB[j].Left], v = -b.Normals[edgesB[j].Right];
+            arcs[j] = new() { U = u, V = v, VxU = Cross(v, u) };
+        }
         for (int i = 0; i < hullA.Edges.Length; i++)
         {
             var ea = hullA.Edges[i];
@@ -249,15 +259,15 @@ internal static class RigidCollision
             var p1 = a.Vertices[ea.A];
             var e1 = a.Vertices[ea.B] - p1;
             var vxu = Cross(v1, u1);
-            for (int j = 0; j < hullB.Edges.Length; j++)
+            for (int j = 0; j < arcs.Length; j++)
             {
-                var eb = hullB.Edges[j];
-                Vector3 u2 = -b.Normals[eb.Left], v2 = -b.Normals[eb.Right];
-                float cba = Dot(u2, vxu), dba = Dot(v2, vxu);
+                ref readonly var arc = ref arcs[j];
+                float cba = Dot(arc.U, vxu), dba = Dot(arc.V, vxu);
                 if (!(cba * dba < 0)) continue;
-                var dxc = Cross(v2, u2);
+                var dxc = arc.VxU;
                 float adc = Dot(u1, dxc), bdc = Dot(v1, dxc);
                 if (!(adc * bdc < 0 && cba * bdc > 0)) continue;
+                var eb = edgesB[j];
                 var p2 = b.Vertices[eb.A];
                 var e2 = b.Vertices[eb.B] - p2;
                 var n = Cross(e1, e2);
@@ -268,12 +278,19 @@ internal static class RigidCollision
                 if (Dot(n, p1 - a.Centroid) < 0) n = -n;
                 float s = Dot(n, p2 - p1);
                 if (s > most) (most, bestA, bestB, axis) = (s, i, j, n);
+                if (s > limit) return (bestA, bestB, most, axis);
             }
         }
         return (bestA, bestB, most, axis);
     }
 
-    private static (Vector3, Vector3) SegmentClosest(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+    // The normals beside one edge, negated, and their cross product.
+    private struct GaussArc
+    {
+        public Vector3 U, V, VxU;
+    }
+
+    public static (Vector3, Vector3) SegmentClosest(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
     {
         Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
         float a = Dot(d1, d1), e = Dot(d2, d2), f = Dot(d2, r), c = Dot(d1, r), b = Dot(d1, d2);

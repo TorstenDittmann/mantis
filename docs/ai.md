@@ -63,14 +63,14 @@ mantis inspect --project samples/Watchpost watchpost.json decision --tick 500
 
 ```json
 {"objectId":"decision","tick":500,
- "fields":{"tick":386,"from":"chase intruder","to":"search last sighting","rule":"remembers intruder",
+ "fields":{"tick":387,"from":"chase intruder","to":"search last sighting","rule":"remembers intruder",
    "observations":["sees intruder: no (line to (10.0, -3.0) blocked by the east wall at (8.2, -2.5))",
                    "remembers intruder: yes (last seen at (10.0, -3.0) 1 tick ago, recall 150)"]},
- "lastChange":{"tick":386,"previous":{"from":"walk to noise","to":"chase intruder","rule":"sees intruder"}}}
+ "lastChange":{"tick":387,"previous":{"from":"walk to noise","to":"chase intruder","rule":"sees intruder"}}}
 ```
 
 `compare` finds the first tick at which two runs decided differently, and `step` walks through the ticks around it. Through MCP, use the same `inspect` call with `{"runId":"A","objectId":"decision","tick":500}`.
 
 ## Limits
 
-Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. Path finding around obstacles belongs to navigation meshes ([`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306)).
+Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. To find a way around obstacles, use a [navigation mesh and crowd](navigation.md).

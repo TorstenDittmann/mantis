@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Graphics;
 using Mantis.Platform;
 using Mantis.Rendering;
 
@@ -20,6 +21,12 @@ public sealed record LoopOptions
     public int Height { get; init; } = 720;
     /// <summary>auto, review, standard or cinematic, as for <c>mantis play --quality</c>.</summary>
     public string Quality { get; init; } = "auto";
+    /// <summary>
+    /// Multisample lit scenes (true) or not (false) for the whole run, over the preset and MANTIS_MSAA. Null lets the
+    /// preset decide: auto multisamples on hardware, except scenes with <see cref="Scene.Temporal"/>, and stops when
+    /// frames stay over budget.
+    /// </summary>
+    public bool? AntialiasLitScenes { get; init; }
     public int TicksPerSecond { get; init; } = 60;
     /// <summary>Draw into offscreen targets without opening a window, for captures and tests.</summary>
     public bool Offscreen { get; init; }
@@ -38,6 +45,11 @@ public sealed record LoopOptions
     public int? CaptureFrame { get; init; }
     /// <summary>Time each frame on the CPU and GPU and add the statistics to <see cref="LoopHost.Report"/>.</summary>
     public bool Profile { get; init; }
+    /// <summary>
+    /// Write a frame trace to this new JSON file on disposal: where each frame's time went around the slowest frames,
+    /// with GPU times and pose changes. See docs/frame-traces.md. <see cref="LoopHost.Report"/> has the summary either way.
+    /// </summary>
+    public string? Trace { get; init; }
     /// <summary>The signal file that <c>mantis play --watch</c> writes after each asset preparation.</summary>
     public string? ReloadSignal { get; init; }
     /// <summary>
@@ -59,12 +71,16 @@ public sealed record LoopOptions
     /// input issue the same commands.
     /// </summary>
     public string? AudioTrace { get; init; }
+    /// <summary>Write a <see cref="CrashReporter"/> file when a windowed game crashes. On by default.</summary>
+    public bool CrashReports { get; init; } = true;
+    /// <summary>The folder for crash reports. Defaults to <see cref="CrashReporter.DefaultFolder"/> for <see cref="Title"/>.</summary>
+    public string? CrashFolder { get; init; }
 
     /// <summary>
     /// Read the loop host's options from a command line and return the arguments it did not recognise, for the
     /// game to read. Options: <c>--width N</c>, <c>--height N</c>, <c>--quality NAME</c>, <c>--offscreen</c>,
     /// <c>--lockstep</c>, <c>--frames N</c>, <c>--capture FILE.png</c>, <c>--capture-frame N</c>,
-    /// <c>--profile</c>, <c>--reload SIGNAL</c>, <c>--watch-assets DIR</c>, <c>--reload-captures DIR</c>, <c>--mute</c>,
+    /// <c>--profile</c>, <c>--trace FILE.json</c>, <c>--reload SIGNAL</c>, <c>--watch-assets DIR</c>, <c>--reload-captures DIR</c>, <c>--mute</c>,
     /// <c>--record-audio FILE.wav</c> and <c>--audio-trace FILE.json</c>.
     /// </summary>
     public static LoopOptions Parse(string[] args, out string[] rest, LoopOptions? defaults = null)
@@ -77,7 +93,8 @@ public sealed record LoopOptions
             string arg = args[i];
             bool flag = arg is "--offscreen" or "--lockstep" or "--profile" or "--mute";
             bool known = flag || arg is "--width" or "--height" or "--quality" or "--frames" or "--capture"
-                or "--capture-frame" or "--reload" or "--watch-assets" or "--reload-captures" or "--record-audio" or "--audio-trace";
+                or "--capture-frame" or "--reload" or "--watch-assets" or "--reload-captures" or "--record-audio" or "--audio-trace"
+                or "--trace";
             if (!known)
             {
                 others.Add(arg);
@@ -100,6 +117,7 @@ public sealed record LoopOptions
                 "--mute" => options with { Mute = true },
                 "--record-audio" => options with { RecordAudio = Value() },
                 "--audio-trace" => options with { AudioTrace = Value() },
+                "--trace" => options with { Trace = Value() },
                 "--width" => options with { Width = Number(64, 8192) },
                 "--height" => options with { Height = Number(64, 8192) },
                 "--quality" => options with { Quality = GpuQuality(Value()) },
@@ -139,6 +157,8 @@ public sealed record LoopOptions
             throw new ArgumentException("--record-audio expects a .wav path.");
         if (AudioTrace != null && !AudioTrace.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("--audio-trace expects a .json path.");
+        if (Trace != null && !Trace.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("--trace expects a .json path.");
     }
 }
 
@@ -194,6 +214,12 @@ public sealed class LoopHost : IDisposable
     /// <see cref="LoopAudio.EndTick"/> after each tick. Offscreen hosts get headless audio, which opens no device.
     /// </summary>
     public LoopAudio Audio { get; }
+    /// <summary>
+    /// Writes a report when the game crashes and knows about the crash before this start. Set its
+    /// <see cref="CrashReporter.Details"/> to add the game's own facts. Null offscreen or without
+    /// <see cref="LoopOptions.CrashReports"/>.
+    /// </summary>
+    public CrashReporter? Crashes { get; }
     /// <summary>Outcomes of asset reloads, newest last.</summary>
     public IReadOnlyList<JsonObject> Reloads => _reloader?.Outcomes ?? [];
 
@@ -209,10 +235,21 @@ public sealed class LoopHost : IDisposable
         options.Validate();
         Options = options;
         _clock = new FixedClock(options.TicksPerSecond);
-        Renderer = new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
-        {
-            ProfileFrames = options.Profile
-        };
+        // First, because a missing graphics driver is the crash players meet most. It stays on when this constructor
+        // throws, so the error still leaves a report.
+        if (options.CrashReports && !options.Offscreen)
+            Crashes = new CrashReporter(options.Title, options.AssetAssembly, options.CrashFolder);
+        Renderer = options.AntialiasLitScenes is { } antialias
+            ? new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
+            {
+                ProfileFrames = options.Profile, AntialiasLitScenes = antialias, AdaptSamples = false
+            }
+            : new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
+            {
+                ProfileFrames = options.Profile
+            };
+        Crashes?.Attach(Renderer);
+        Renderer.Trace.Detailed = options.Trace != null;
         if (options.CapturePath != null)
         {
             string path = Path.GetFullPath(options.CapturePath);
@@ -220,6 +257,7 @@ public sealed class LoopHost : IDisposable
         }
         try
         {
+            if (options.Trace != null && Path.Exists(options.Trace)) throw new ArgumentException("Choose a new JSON path for --trace.");
             if (options.Offscreen && options.RecordAudio != null)
                 throw new ArgumentException("An offscreen host has headless audio. Drop --record-audio or --offscreen.");
             Audio = new LoopAudio(options, headless: options.Offscreen) { RumbleTarget = Rumble };
@@ -278,7 +316,10 @@ public sealed class LoopHost : IDisposable
     public int BeginFrame()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        Crashes?.Frame(Ticks);
+        CrashReporter.Drain(Audio.Device, Crashes);
         long now = Stopwatch.GetTimestamp();
+        Renderer.Trace.Enter(FramePhase.Events);
         if (Options.Profile && _frameStart != 0) _frameMs.Add(Stopwatch.GetElapsedTime(_frameStart, now).TotalMilliseconds);
         _frameStart = now;
         _events.Clear();
@@ -308,7 +349,7 @@ public sealed class LoopHost : IDisposable
         if (_reloader?.Poll(_timer.Elapsed) is { } loaded) Apply(loaded);
         if (Options.ReloadCaptures != null && Reloads.Count > outcomes) _reloadCapture = Reloads[^1];
 
-        int steps;
+        int steps, dropped = 0;
         if (Options.Lockstep) steps = 1;
         else
         {
@@ -317,11 +358,14 @@ public sealed class LoopHost : IDisposable
             _previous = elapsed;
             if (steps > Options.MaxCatchUpTicks)
             {
-                DroppedTicks += steps - Options.MaxCatchUpTicks;
+                DroppedTicks += dropped = steps - Options.MaxCatchUpTicks;
                 steps = Options.MaxCatchUpTicks;
             }
         }
         Ticks += steps;
+        Renderer.Trace.Stepped(Ticks, steps, dropped);
+        Renderer.Trace.Blended(Blend);
+        Renderer.Trace.Enter(FramePhase.Game);
         return steps;
     }
 
@@ -405,6 +449,7 @@ public sealed class LoopHost : IDisposable
             Renderer.WriteStartup(json);
             Renderer.WritePipelines(json);
             if (Window != null) Renderer.WritePresentation(json);
+            if (Window != null || Options.Trace != null) Renderer.WritePacing(json);
         }))
             report[name] = section;
         if (Options.Profile)
@@ -444,8 +489,18 @@ public sealed class LoopHost : IDisposable
     {
         if (_disposed) return;
         _disposed = true;
+        if (Options.Trace != null)
+        {
+            // A trace that cannot be written must not keep the window and sound open.
+            try { File.WriteAllText(Options.Trace, Renderer.TraceJson() + Environment.NewLine); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Mantis could not write the frame trace: {e.Message}");
+            }
+        }
         Audio.Dispose();
         if (_pads) Gamepads.Quit();
         Renderer.Dispose();
+        Crashes?.Dispose();
     }
 }

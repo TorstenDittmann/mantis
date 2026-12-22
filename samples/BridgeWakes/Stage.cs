@@ -31,9 +31,10 @@ internal sealed partial class Stage
     private const int Spans = 13;
     private float origin = float.NaN;
 
-    public Stage()
+    public Stage() : this(Assets.Load(typeof(ProjectGame).Assembly)) { }
+
+    internal Stage(Assets assets)
     {
-        var assets = Assets.Load(typeof(ProjectGame).Assembly);
         traffic = new(assets);
         var commuter = Tram().Build([]);
         tramCars = Enumerable.Range(0,5).Select(i=>new Rig("tram"+i,commuter)).ToArray();

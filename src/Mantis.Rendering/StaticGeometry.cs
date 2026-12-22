@@ -9,7 +9,7 @@ namespace Mantis.Rendering;
 public sealed class StaticGeometry
 {
     private readonly record struct Cluster(Batch Batch, Vector3 Min, Vector3 Max);
-    private readonly record struct Item(Instance Instance, Vector3 Center, Vector3 Radius);
+    private readonly record struct Item(Instance Instance, Vector3 Center, Vector3 Radius, Vector4 Chart);
     private readonly List<Cluster> _clusters = [];
 
     public StaticGeometry(IEnumerable<Batch> batches, int clusterSize = 256)
@@ -21,15 +21,9 @@ public sealed class StaticGeometry
             RenderGraph.ValidateMask(batch.Passes);
             if (batch.InstanceRevision != 0)
                 throw new ArgumentException("Static geometry requires immutable instances.", nameof(batches));
-            if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.Vertices.Length == 0)
+            if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.VertexCount == 0)
                 continue;
-            var min = new Vector3(float.PositiveInfinity);
-            var max = new Vector3(float.NegativeInfinity);
-            foreach (ref readonly var vertex in batch.Mesh.Vertices.AsSpan())
-            {
-                min = Vector3.Min(min, vertex.Position);
-                max = Vector3.Max(max, vertex.Position);
-            }
+            var (min, max) = InstanceBlocks.LocalBox(batch.Mesh);
             var center = (min + max) * .5f;
             var radius = (max - min) * .5f;
             // Maximum world-space sway applied in lit.vert to leaves and grass.
@@ -42,7 +36,8 @@ public sealed class StaticGeometry
                 var extents = Vector3.Abs(new Vector3(m.M11, m.M12, m.M13)) * radius.X
                     + Vector3.Abs(new Vector3(m.M21, m.M22, m.M23)) * radius.Y
                     + Vector3.Abs(new Vector3(m.M31, m.M32, m.M33)) * radius.Z;
-                items[i] = new Item(instance, Vector3.Transform(center, m), extents + wind);
+                items[i] = new Item(instance, Vector3.Transform(center, m), extents + wind,
+                    batch.Lightmap?.Charts[i] ?? default);
             }
             Partition(batch, items, clusterSize);
         }
@@ -91,6 +86,12 @@ public sealed class StaticGeometry
             for (int i = 0; i < items.Length; i++)
                 instances[i] = items[i].Instance;
             batch = batch with { Instances = instances };
+            if (batch.Lightmap is { } lightmap)
+            {
+                var charts = new Vector4[items.Length];
+                for (int i = 0; i < items.Length; i++) charts[i] = items[i].Chart;
+                batch = batch with { Lightmap = lightmap.With(charts) };
+            }
         }
         _clusters.Add(new Cluster(batch, min, max));
     }

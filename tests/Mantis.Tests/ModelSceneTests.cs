@@ -6,6 +6,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class ModelSceneTests
 {
     // Parent indices deliberately follow children. One embedded image uses two different samplers.

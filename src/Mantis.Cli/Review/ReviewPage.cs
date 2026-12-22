@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+using Mantis.Game;
 using Mantis.LockedGate;
 
 namespace Mantis.Cli;
@@ -262,7 +263,15 @@ internal static class ReviewPage
         var runtime = Directory.EnumerateFiles(framework)
             .Where(file => Path.GetExtension(file) is ".js" or ".wasm" or ".json" or ".dat")
             .Select(file => "_framework/" + Path.GetFileName(file));
-        string[] notices = ["commands.js", "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
+        string separate = Path.Combine(folder, AssetPacks.Folder);
+        if (Directory.Exists(separate))
+        {
+            RejectLink(separate);
+            runtime = runtime.Concat(Directory.EnumerateFiles(separate)
+                .Where(file => Path.GetExtension(file) is ".bin" or ".json" or AssetPack.Extension)
+                .Select(file => AssetPacks.Folder + "/" + Path.GetFileName(file)));
+        }
+        string[] notices = ["assets.js", "commands.js", "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
         var includedNotices = notices.Where(name => File.Exists(Path.Combine(folder, name)));
         foreach (string relative in entry.Concat(includedNotices).Concat(runtime.Order(StringComparer.Ordinal)))
         {

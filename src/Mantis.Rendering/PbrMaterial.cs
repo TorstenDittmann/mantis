@@ -13,6 +13,19 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
     // Separate from Surface, so legacy batches cannot opt in without valid factors.
     public const int ShaderId = 8;
 
+    /// <summary>
+    /// How much light passes through a thin surface, as a linear color in [0, 1] that multiplies the base color. One
+    /// lights the far side as much as the near side. Leaves, grass and cloth then brighten when a light stands behind
+    /// them. Zero blocks all light. A bright base color dims, so that both sides never return more than arrived.
+    /// </summary>
+    public Vector3 Translucency { get; init; }
+
+    /// <summary>
+    /// World units of leaves or cloth that light from the sun still passes behind a translucent surface, before its
+    /// shadow counts. Zero lets the front of a crown shade its whole back.
+    /// </summary>
+    public float TranslucencyDepth { get; init; }
+
     public PbrUniforms Uniforms => new(BaseColor, new(Emissive, NormalScale),
         new(Metallic, Roughness, OcclusionStrength, Region.HasValue ? 1 : 0), Region.GetValueOrDefault());
 
@@ -36,6 +49,9 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
         if (!Unit(OcclusionStrength)) throw new ArgumentOutOfRangeException(nameof(OcclusionStrength));
         if (!float.IsFinite(NormalScale) || !mapped && NormalScale < 0)
             throw new ArgumentOutOfRangeException(nameof(NormalScale));
+        if (!Unit(Translucency.X) || !Unit(Translucency.Y) || !Unit(Translucency.Z))
+            throw new ArgumentOutOfRangeException(nameof(Translucency), "Expected finite linear RGB in [0, 1].");
+        if (!PositiveOrZero(TranslucencyDepth)) throw new ArgumentOutOfRangeException(nameof(TranslucencyDepth));
         if (!PositiveOrZero(Emissive.X) || !PositiveOrZero(Emissive.Y) || !PositiveOrZero(Emissive.Z))
             throw new ArgumentOutOfRangeException(nameof(Emissive));
         if (Region is not Vector4 rect) return;

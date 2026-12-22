@@ -101,6 +101,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Locator("#switch").ClickAsync();
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
+    // The page asks to resume once its worklet module has loaded, which can take longer than the rescue.
+    await page.WaitForFunctionAsync("attempts > 0");
     await True("contexts === 1 && attempts === 1 && !started()");
     await page.EvaluateAsync("denySound()");
     var mute = page.Locator("#mute");
@@ -122,6 +124,15 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.GotoAsync(Url(site) + "index.html?tick=195&replay=1");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 30000 });
     await True("contexts === 0 && started() === 0", "Autoplay must be silent");
+
+    // The page records where its frames' time went, as the desktop does.
+    await page.GotoAsync(Url(site) + "index.html?tick=150&replay=1&trace-frames=1");
+    await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 30000 });
+    var trace = JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(mantisFrameTrace())"))!;
+    Check.Equal("mantis-frame-trace/1", (string)trace["format"]!);
+    Check.That((int)trace["presented"]! > 5 && (int)trace["ticks"]! >= 45 && (int)trace["poses"]!["unique"]! > 5, trace);
+    Check.That((double)trace["phaseMs"]!["simulation"]! >= 0 && trace["slowest"]!.AsArray().Count > 0, trace);
+    Check.That((string)trace["presentTiming"]! == "estimated" && (string)trace["gpuTiming"]! == "unsupported" && trace["unsupported"]!["gpuMs"] is not null, trace);
 
     await page.GotoAsync(Url(report) + (string)report["pinned"]!);
     await page.Locator("#after .play").ClickAsync();
@@ -145,6 +156,8 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     await page.Context.SetOfflineAsync(true);
     await True("!navigator.onLine");
     await page.Locator("#switch").ClickAsync();
+    // Sounds before the worklet opens are dropped on purpose.
+    await page.WaitForFunctionAsync("window.mantisAudio() && audio.state === 'running'");
     await page.Keyboard.PressAsync("Space");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 20000 });
     await page.WaitForFunctionAsync("started() > 0 && peaks.some(p => p > 0)");

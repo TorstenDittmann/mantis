@@ -82,7 +82,13 @@ public sealed class AtmosphereTests
             new() { Density = -1 }, new() { Density = float.NaN }, new() { Falloff = -.1f },
             new() { Albedo = new(1.1f, 0, 0) }, new() { Anisotropy = .95f }, new() { Distance = 0 },
             new() { Steps = 257 }, new() { Ambient = new(-1, 0, 0) }, new() { Height = float.PositiveInfinity },
-            new() { Volumes = new FogVolume[9] },
+            new() { Volumes = [.. Enumerable.Repeat(new FogVolume(Vector3.Zero, 1, 1, Vector3.One), Atmosphere.VolumeLimit + 1)] },
+            new() { Volumes = [new FogVolume(Vector3.Zero, 1, 1, Vector3.One) { Billows = 1.1f }] },
+            new() { Volumes = [new FogVolume(Vector3.Zero, 1, 1, Vector3.One) { Drift = new(0, float.NaN, 0) }] },
+            new() { Volumes = [FogVolume.Box(Vector3.Zero, new(1, 0, 1), 1, Vector3.One)] },
+            new() { Volumes = [FogVolume.Box(Vector3.Zero, new(1, float.NaN, 1), 1, Vector3.One)] },
+            new() { Volumes = [FogVolume.Box(Vector3.Zero, Vector3.One, 1, Vector3.One, -1)] },
+            new() { Volumes = [FogVolume.Box(Vector3.Zero, Vector3.One, 1, Vector3.One) with { Rotation = default }] },
             new() { Volumes = [new FogVolume(Vector3.Zero, 0, 1, Vector3.One)] },
             new() { Volumes = [new FogVolume(Vector3.Zero, 1, 1, new(2, 0, 0))] },
             new() { Clouds = new CloudLayer { Coverage = 1.5f } },
@@ -107,7 +113,7 @@ public sealed class AtmosphereTests
             Density = .03f, Height = 2, Falloff = .5f, Albedo = new(.7f, .8f, .9f), Anisotropy = -.2f,
             SunIntensity = 3, Ambient = new(.1f, .2f, .3f), LocalLights = .5f, Distance = 40,
             Volumes = [new FogVolume(new(1, 2, 3), 4, 5, new(.1f, .2f, .3f)) { Drift = new(6, 7, 8) },
-                       new FogVolume(new(-1, -2, -3), 1, 2, Vector3.One)],
+                       FogVolume.Box(new(-1, -2, -3), new(2, 3, 6), 2, Vector3.One, .5f) with { Rotation = new(0, .6f, 0, .8f) }],
             Clouds = new CloudLayer
             {
                 Base = 100, Thickness = 50, Coverage = .25f, Density = .02f, Wind = new(3, -4), FeatureSize = 90, Shadow = .75f
@@ -118,14 +124,14 @@ public sealed class AtmosphereTests
         buffer.Update(scene);
         Assert.True(buffer.Active);
         var d = buffer.Data;
-        Assert.Equal(160, AtmosphereBuffer.Floats);
+        Assert.Equal(4 * 57, AtmosphereBuffer.Floats);
         Matrix4x4.Invert(scene.ViewProjection, out var inverse);
         Assert.Equal(inverse, MemoryMarshal.Cast<float, Matrix4x4>(d.AsSpan())[0]);
         Assert.Equal(new[] { 1f, 2, 3, 4.5f, 0, 1, 0, .8f }, d[32..40]);
         Assert.Equal(new[] { .7f, .8f, .9f, .03f, 2, .5f, -.2f, 40, 3, .5f, 0, 0, .1f, .2f, .3f, 2 }, d[40..56]);
         Assert.Equal(new[] { 100f, 50, .25f, .02f, 3, -4, 90, .75f }, buffer.Clouds.ToArray());
-        Assert.Equal(new[] { 1f, 2, 3, 4, .1f, .2f, .3f, 5, 6, 7, 8, 0 }, d[64..76]);
-        Assert.Equal(new[] { -1f, -2, -3, 1, 1, 1, 1, 2, 0, .3f, 0, 0 }, d[76..88]);
+        Assert.Equal(new[] { 1f, 2, 3, 4, .1f, .2f, .3f, 5, 6, 7, 8, 1, 0, 0, 0, 0, 0, 0, 0, 0 }, d[64..84]);
+        Assert.Equal(new[] { -1f, -2, -3, 7, 1, 1, 1, 2, 0, .3f, 0, 0, 0, -.6f, 0, .8f, 2, 3, 6, .5f }, d[84..104]);
 
         buffer.Configure("review", linear: true);
         Assert.Equal(12, d[AtmosphereBuffer.StepsOffset]);
@@ -135,10 +141,88 @@ public sealed class AtmosphereTests
         Assert.Equal(7, buffer.Data[AtmosphereBuffer.StepsOffset]);
         Assert.Equal(48, Atmosphere.StepsFor("cinematic"));
         Assert.Equal(24, Atmosphere.StepsFor("auto"));
+        // The host picks the pass. A round of temporal frames visits every eighth of a step once.
+        Assert.Equal(AtmosphereBuffer.Floats - 1, AtmosphereBuffer.PassOffset);
+        Assert.Equal(0, d[AtmosphereBuffer.PassOffset]);
+        Assert.Equal(new[] { 0f, .5f, .25f, .75f, .125f, .625f, .375f, .875f },
+            Enumerable.Range(8, 8).Select(AtmosphereBuffer.PhaseOf));
 
         scene.Atmosphere = null;
         buffer.Update(scene);
         Assert.False(buffer.Active);
         Assert.All(buffer.Data, v => Assert.Equal(0, v));
+    }
+
+    private static Scene Looking(Vector3 eye, float yaw, FogVolume[] volumes)
+    {
+        var ahead = new Vector3(MathF.Sin(yaw), 0, -MathF.Cos(yaw));
+        var scene = Lit(new Atmosphere { Volumes = volumes });
+        scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(0, 1, 0, 1), default, default);
+        scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + ahead, Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.5f, .1f, 200);
+        return scene;
+    }
+
+    // Density of each volume in the frame, zero for those left out.
+    private static float[] Drawn(FogVolumeSlots slots, Scene scene)
+    {
+        slots.Update(scene, scene.Atmosphere!);
+        var result = new float[scene.Atmosphere!.Volumes.Length];
+        for (int i = 0; i < slots.Count; i++) result[slots.Drawn[i]] = slots.Strength[i];
+        return result;
+    }
+
+    // Rooms on both sides of a street, each a little different.
+    private static FogVolume[] Rooms(int count) => [.. Enumerable.Range(0, count).Select(i => FogVolume.Box(
+        new(i % 2 == 0 ? -6 : 6, 1.5f, -4 * i), new(2 + .1f * (i % 5), 1.5f, 2), .2f + .02f * (i % 7), Vector3.One))];
+
+    [Fact]
+    public void ALongListKeepsTheVolumesThatMatterMostOnScreen()
+    {
+        var slots = new FogVolumeSlots();
+        var few = Drawn(slots, Looking(new(0, 1.6f, 6), 0, Rooms(Atmosphere.MaxVolumes)));
+        Assert.All(few, v => Assert.Equal(1, v));
+
+        var many = Drawn(slots, Looking(new(0, 1.6f, 6), 0, Rooms(40)));
+        Assert.InRange(slots.Count, 5, Atmosphere.MaxVolumes);
+        Assert.Equal(1, many[0]);
+        Assert.Equal(1, many[1]);
+        Assert.All(many[12..], v => Assert.Equal(0, v));
+
+        // The room around the eye wins, wherever the eye looks.
+        var inside = Looking(new(-6, 1.5f, -80), 2, Rooms(40));
+        Assert.Equal(1, Drawn(slots, inside)[20]);
+
+        // Rooms behind the camera or beyond the fog's reach are not drawn.
+        Assert.All(Drawn(slots, Looking(new(0, 1.6f, 6), MathF.PI, Rooms(40))), v => Assert.Equal(0, v));
+        Assert.All(Drawn(slots, Looking(new(0, 1.6f, 100), 0, Rooms(40))), v => Assert.Equal(0, v));
+    }
+
+    [Fact]
+    public void VolumesFadeInsteadOfPoppingAndASeekAgrees()
+    {
+        var rooms = Rooms(40);
+        var slots = new FogVolumeSlots();
+        float[]? last = null;
+        // Walk down the street at 3 units per second and look around.
+        for (int tick = 0; tick < 1800; tick++)
+        {
+            var scene = Looking(new(0, 1.6f, 6 - tick / 20f), .7f * MathF.Sin(tick / 60f), rooms);
+            var now = Drawn(slots, scene);
+            if (last != null)
+                for (int i = 0; i < now.Length; i++)
+                    // A volume may only appear or vanish at once while it lies outside the view.
+                    if (now[i] > 0 && last[i] > 0 || Math.Max(now[i], last[i]) < .1f || InView(scene, rooms[i]))
+                        Assert.True(MathF.Abs(now[i] - last[i]) < .15f, $"Room {i} went from {last[i]} to {now[i]} at tick {tick}.");
+            if (tick % 100 == 0) Assert.Equal(now, Drawn(new FogVolumeSlots(), scene));
+            last = now;
+        }
+
+        // Well inside the view, away from the planes where the sphere around a room begins to show.
+        static bool InView(Scene scene, FogVolume v)
+        {
+            var clip = Vector4.Transform(new Vector4(v.Center, 1), scene.ViewProjection);
+            return clip.W > 0 && MathF.Abs(clip.X) < clip.W && MathF.Abs(clip.Y) < clip.W;
+        }
     }
 }

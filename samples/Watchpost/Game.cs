@@ -35,7 +35,13 @@ public sealed class ProjectGame : Game
 
     public static readonly string[] WallNames = ["south wall", "north wall", "west wall", "east wall", "east wall", "shed"];
 
+    // The mesh is a little wider than the guard, so rounding at a corner never catches it.
+    private static readonly NavBody Body = new(GuardSize + new Vector3(.01f, 0, .01f));
+    private static readonly NavMesh Ground = new(Body, [PhysicsBox.FromBounds(new(-8.2f, -1, -6.2f), new(8.2f, 0, 6.2f)), .. Walls]);
+
     private readonly BehaviorTree<ProjectGame> _tree;
+    private NavPath? _path;
+    private Vector3 _pathGoal;
     private Vector3 _guard, _intruder, _intruderGoal;
     private float _yaw;
     private int _waypoint, _lookedAround;
@@ -93,11 +99,14 @@ public sealed class ProjectGame : Game
         _sight = default;
         _memory = default;
         _resumed = false;
+        _path = null;
         _tree.Reset();
+        _before = Now;
     }
 
     protected override void OnTick(GameInput input)
     {
+        _before = Now;
         MoveIntruder(input);
         Perceive();
         var before = _tree.Active;
@@ -191,12 +200,30 @@ public sealed class ProjectGame : Game
         return BehaviorStatus.Running;
     }
 
-    /// <summary>Turn toward a point and walk at the given speed, sliding along walls. Returns true on arrival.</summary>
+    /// <summary>Walk the shortest way around the walls to a point at the given speed. Returns true on arrival.</summary>
     private bool Walk(Vector3 goal, float speed, float stop)
     {
         var offset = (goal - _guard) with { Y = 0 };
         float distance = offset.Length();
-        if (distance <= stop + .01f) return true;
+        if (distance <= stop + .01f && Ground.Walkable(_guard, goal)) return true;
+        // Plan again when the goal moves. A clear line needs no plan.
+        if (Ground.Walkable(_guard, goal)) _path = null;
+        else if (_path is null || _pathGoal != goal) (_path, _pathGoal) = (Ground.FindPath(_guard, goal), goal);
+        if (_path is { } path)
+        {
+            // Head for the farthest corner in a straight line. The rest of the path lies behind it.
+            var corner = path.Points[^1];
+            for (int i = path.Points.Count - 1; i > 0; i--)
+                if (Ground.Walkable(_guard, path.Points[i]))
+                {
+                    corner = path.Points[i];
+                    break;
+                }
+            offset = (corner - _guard) with { Y = 0 };
+            distance = offset.Length();
+            if (distance < 1e-4f) return true;
+            stop = 0;
+        }
         float desired = Atan2(offset.X, offset.Z);
         float turn = Math.Clamp(Wrap(desired - _yaw), -5f / TicksPerSecond, 5f / TicksPerSecond);
         _yaw = Wrap(_yaw + turn);
@@ -270,10 +297,24 @@ public sealed class ProjectGame : Game
         }
     }
 
-    private Yard? _yard;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_yard ??= new()).Draw(this, aspect);
+    /// <summary>What moves in the picture. Draw blends the last two ticks.</summary>
+    internal readonly record struct Look(Vector3 Guard, Vector3 Intruder, float Yaw, Vector3 LastSeen, Vector3 SightPoint)
+    {
+        public static Look Lerp(Look a, Look b, float t) => t >= 1 ? b : new(Vector3.Lerp(a.Guard, b.Guard, t),
+            Vector3.Lerp(a.Intruder, b.Intruder, t), a.Yaw + Wrap(b.Yaw - a.Yaw) * t, Near(a.LastSeen, b.LastSeen, t),
+            Near(a.SightPoint, b.SightPoint, t));
 
-    internal float Yaw => _yaw;
+        // A first sighting or a sight line that lands on another wall jumps. Only a small step is motion.
+        private static Vector3 Near(Vector3 a, Vector3 b, float t) =>
+            Vector3.DistanceSquared(a, b) < .25f ? Vector3.Lerp(a, b, t) : b;
+    }
+
+    private Look _before;
+    private Look Now => new(_guard, _intruder, _yaw, _memory.LastSeen, _sight.Point);
+
+    private Yard? _yard;
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_yard ??= new()).Draw(this, Look.Lerp(_before, Now, blend), aspect);
+
     internal Noise? LastNoise => _heardNoise;
     internal TargetMemory Memory => _memory;
 }

@@ -39,7 +39,7 @@ scene.Temporal = new TemporalAntialiasing();
 
 This example shades 1440 × 810 for a 1920 × 1080 output. Color and motion use the smaller grid. The resolve maps each output pixel to a jittered 3 × 3 input neighborhood and reprojects the unjittered coordinate into full-size history. Velocity disagreement, depth changes and local color bounds limit old samples on moving edges. The output receives grading and the HUD directly. Two HDR history images cost about 32 MiB at 1080p.
 
-Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A scale change or cut discards old samples, so frequent changes can reduce stability. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
+Inspect `host.TemporalUpscalingActive` after drawing. Native resolution, disabled temporal AA, automatic exposure, depth of field and motion blur retain their existing paths. A cut or new resolution settings discard old samples. A scale change by the controller stretches them, which softens the picture for a few frames. Thin moving edges and newly uncovered areas can appear softer than native. Keep jitter enabled for subpixel coverage.
 
 For a repeatable windowed comparison, `host.SetFixedOutput(1920, 1080)` pins the final image even if the OS constrains the window. Only the presentation blit fits the drawable. Use `host.SetFixedOutput(0, 0)` to resume following the window. Offscreen hosts use `Resize`.
 
@@ -47,7 +47,7 @@ Run `dotnet run tests/temporal-upscale.cs` on a hardware device for scale, histo
 
 ## Reset the history
 
-A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a resize, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
+A history reset draws one frame without jitter or blending, exactly as it looks without TAA, and starts again. Hosts reset automatically on the first frame, a new output size or fixed scale, a change between HDR and RGBA8 storage, a failed frame and when TAA is turned back on. Two cases need the game or host:
 
 - **Camera cuts.** Increase `Scene.CameraShot` when the camera jumps to a new shot. A teleport or a scripted cut otherwise blends the old view into the new one until motion clipping removes it. A [camera director](cameras.md#blend-and-cut) does this on every `Cut`.
 - **Replay seeks.** Call `NativeHost.ResetHistory()` or `WebRenderer.ResetHistory()` after `GameSession.Seek`. The desktop and web host templates already do this.
@@ -58,8 +58,8 @@ A history reset draws one frame without jitter or blending, exactly as it looks 
 
 The render graph adds a `Motion` stage (ID 9) after the opaque and atmosphere stages. It writes the `MotionVectors` resource, which the post-process stage reads.
 
-1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. A multisampled world uses half the offset, since the samples already cover each pixel.
-2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Sky pixels store camera rotation only.
+1. The host shifts `Scene.ViewProjection` by the frame's jitter for every pass, including shadows, clusters and views, and restores the unjittered camera after the frame. Offsets follow the Halton (2, 3) sequence over eight frames. The auto preset does not multisample such a scene. A world that is multisampled by choice uses half the offset, since the samples already cover each pixel.
+2. By default the motion pass draws depth-writing `Color` batches, except smoke, into an RGBA16F target with its own depth. It stores the change in normalized device coordinates since the previous frame, without jitter, the window depth and a coverage flag. Mapped alpha cutouts discard the same texels as the lit pass. Pixels that no surface covers, such as a sky that skips depth, store the motion of a point infinitely far away, which follows the camera's rotation alone. An orthographic camera leaves them without motion.
 3. The resolve runs at the start of post-processing, before bloom and the tone curve. It takes the motion of the nearest surface in a 3 × 3 neighborhood, samples the history with a five-tap Catmull-Rom filter, clips it to the variance of the current neighborhood in YCoCg and blends with luminance weights. Pixels whose neighborhood is still keep half of their unclipped history, so features thinner than a pixel survive. Motion nearby, in this frame or around the history's position in the previous frame, clips fully, so moving objects leave no trail and newly revealed surfaces take the new color at once.
 
 At native resolution the resolve checks current motion first. If it already reaches a quarter pixel, history is fully clipped. If clipping did not change history, the weight has no effect. In either case the shader skips nine previous-frame motion samples and up to 96 more samples on rings of radius 3, 6 and 12 pixels. Otherwise it checks the previous 3 × 3 neighborhood and stops the ring search as soon as it finds motion that requires full clipping. The [upscaling path](#reconstruct-at-output-resolution) uses a separate filter.
@@ -70,9 +70,9 @@ Transparent batches have no motion of their own. They use the motion of the surf
 
 ## Share camera depth
 
-Set `GpuHost.FuseMotion = true` to write velocity in an existing full, single-sample camera depth prepass. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
+Set `ShareDepth` on the scene's settings, `scene.Temporal = new(.9f) { ShareDepth = true }`, to write velocity in an existing full, single-sample camera depth prepass. Code that owns the host can set `GpuHost.FuseMotion = true` for every scene instead. A lit scene using ambient occlusion or hierarchical depth is a good candidate. The shader uses the jittered camera matrix for coverage and the two unjittered cameras for velocity. With hierarchical depth the late draws load both depth and motion from the occluders. This can change rounding at moving edges.
 
-Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sky geometry, explicit material face culling and older prepared vertex programs keep the separate pass. A custom sky with `DepthWrite = false` participates in neither depth nor motion and allows the world to share the prepass. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
+Check `GpuHost.MotionInDepthPass` after drawing. Multisampling, depth-writing sky geometry, explicit material face culling and older prepared vertex programs keep the separate pass. A custom sky with `DepthWrite = false`, and the dome of [DaySky](day-night.md), draws in neither depth nor motion and allows the world to share the prepass. Its pixels follow the camera's rotation, so the sky needs no geometry of its own there. Clouds or stars that move within such a sky have no motion vectors. Switching paths preserves temporal history. Run `mantis prepare` on the project to rebuild its surface programs after updating the engine.
 
 `GpuHost.ReuseDepthVertices` independently enables position sharing in the depth, shadow and motion passes. Static meshes with at least 20% repeated positions get a second index buffer. Masked surfaces, custom vertex functions, skinned meshes and meshes with vertex updates keep their original indices. Check `DepthIndexBytes` in the [profile](render-profiling.md) when weighing the memory cost.
 
@@ -94,6 +94,7 @@ The [temporal test](../tests/temporal-smoke.cs) draws a [fixture](../tests/tempo
 
 - Motion vectors against a CPU projection at camera, rigid, replaced-array, cutout and deformed-vertex probes.
 - Railing and foliage error against a 4 × 4 supersampled reference after 24 still frames, and frame-to-frame flicker against plain jitter.
+- The empty background around a tower while the camera turns slowly, turns fast and stops, against the same frames without TAA, and its motion vectors against distant points.
 - The wall exposed by a moving box against the plain wall, including a fast sweep and sudden stop.
 - Camera cuts, replay seeks, resizes and turning TAA off and on: the reset frame must equal the same frame drawn without TAA, and the reported reason must match. A camera jump without a new shot must differ.
 

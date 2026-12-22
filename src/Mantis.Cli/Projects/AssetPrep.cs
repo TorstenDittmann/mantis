@@ -122,6 +122,8 @@ internal sealed partial class AssetPrep(string project)
         bool sculta = meshes.Values.Any(IsSculta) || scenes.Values.Any(IsSculta);
         if (sculta) key = Digest(Encode(new { key, ScultaFilter }));
         if (settings.Count != 0) key = Digest(Encode(new { key, MeshFilter, settings }));
+        string[] streamed = [.. settings.Where(s => s.Value.Stream).Select(s => s.Key).Order(StringComparer.Ordinal)];
+        if (streamed.Length != 0) key = Digest(Encode(new { key, streamed }));
         if (prefabs.Count != 0) key = Digest(Encode(new { key, prefabs }));
         if (particles.Count != 0) key = Digest(Encode(new { key, particles }));
         if (fonts.Count != 0) key = Digest(Encode(new { key, fonts }));
@@ -130,6 +132,7 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         if (surfaces.Count != 0)
             key = Digest(Encode(new { key, SurfaceFilter, template = ShaderTools.TemplateDigest, surfaces }));
+        if (surfaces.Values.Any(CallsWind)) key = Digest(Encode(new { key, wind = WindFunctions.Digest }));
         if (globals != null) key = Digest(Encode(new { key, globals }));
         if (screens.Count != 0)
             key = Digest(Encode(new { key, ScreenFilter, template = ShaderKind.Screen.TemplateDigest, screens }));
@@ -206,6 +209,7 @@ internal sealed partial class AssetPrep(string project)
                     message = message.Replace("Assets/" + name, "Art/" + source, StringComparison.Ordinal);
                 throw Error(message);
             }
+            FinishDownloads(token);
             // Cache hits visit paths in a different order from cold builds.
             files = _outputs.OrderBy(f => f.Key, StringComparer.Ordinal).ToDictionary(f => f.Key, f => Digest(f.Value));
             _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)

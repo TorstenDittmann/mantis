@@ -3,7 +3,8 @@
 // of the camera depth prepass. The second averages a 4 x 4 block of the result, which removes the
 // rotation pattern, and skips neighbors at a different distance, so edges stay sharp. The lit
 // shaders multiply indirect light by the blurred value. WebGL builds this program from the same
-// source with the post vertex stage of webgl.js.
+// source with the post vertex stage of webgl.js. At half resolution the first draw traces one of each
+// 2 x 2 pixels, and the second averages the 4 x 4 traced pixels around each full one.
 #ifdef WEB
 precision highp float;
 precision highp int;
@@ -14,7 +15,8 @@ uniform vec4 occlusionData[2];
 #else
 layout(set = 2, binding = 0) uniform sampler2D sceneDepth;
 layout(set = 2, binding = 1) uniform sampler2D rawOcclusion;
-// Matches ReflectionBuffer.Occlusion: camera and inverse, radius, intensity, samples and mode, then the eye.
+// Matches ReflectionBuffer.Occlusion: camera and inverse, radius, intensity, samples and mode, then the eye and
+// the full pixels per traced one along each axis.
 layout(set = 3, binding = 0, std140) uniform Occlusion {
     mat4 occlusionMatrices[2];
     vec4 occlusionData[2];
@@ -82,14 +84,17 @@ vec3 reconstructNormal(ivec2 p, vec3 center, vec3 eye) {
     return dot(n, eye - center) < 0. ? -n : n;
 }
 
-float trace(ivec2 p) {
+int stride() { return max(int(occlusionData[1].w), 1); }
+
+float trace(ivec2 traced) {
+    ivec2 p = min(traced * stride(), size() - 1);
     float depth = depthAt(p);
     if (depth >= SKY_DEPTH) return 1.;
     vec3 eye = occlusionData[1].xyz;
     vec3 center = positionAt(p, depth);
     vec3 n = reconstructNormal(p, center, eye);
     // Sixteen rotations in a 4 x 4 block. The blur pass averages exactly one block.
-    float angle = float((p.x & 3) + 4 * (p.y & 3)) * (2. * pi / 16.);
+    float angle = float((traced.x & 3) + 4 * (traced.y & 3)) * (2. * pi / 16.);
     vec3 helper = abs(n.y) < .99 ? vec3(0., 1., 0.) : vec3(1., 0., 0.);
     vec3 t0 = normalize(cross(helper, n));
     vec3 b0 = cross(n, t0);
@@ -127,20 +132,29 @@ float trace(ivec2 p) {
 float blur(ivec2 p) {
     float depth = depthAt(p);
     if (depth >= SKY_DEPTH) return 1.;
-    vec3 eye = occlusionData[1].xyz;
-    float reference = distance(eye, positionAt(p, depth));
+    // Distance along the view direction. The x and y of a pixel do not change it, with a perspective or an
+    // orthographic camera, so it is a ratio of two lines in the stored depth and each neighbor stays cheap.
+    mat4 unproject = occlusionMatrices[1];
+    vec3 forward = normalize(cross(unproject[0].xyz, unproject[1].xyz));
+    vec2 slope = vec2(dot(forward, unproject[2].xyz - occlusionData[1].xyz * unproject[2].w), unproject[2].w);
+    vec2 start = vec2(dot(forward, unproject[3].xyz - occlusionData[1].xyz * unproject[3].w), unproject[3].w);
+    vec2 along = start + slope * depth;
+    float reference = along.x / along.y, tolerance = .05 * abs(reference) + .02;
     float sum = 0., weight = 0.;
+    // The traced pixel nearest to this one, and its block of sixteen rotations around this one.
+    ivec2 middle = (p + stride() / 2) / stride(), last = textureSize(rawOcclusion, 0) - 1;
     for (int y = -2; y < 2; y++)
         for (int x = -2; x < 2; x++) {
-            ivec2 q = clamp(p + ivec2(x, y), ivec2(0), size() - 1);
+            ivec2 traced = clamp(middle + ivec2(x, y), ivec2(0), last);
+            ivec2 q = min(traced * stride(), size() - 1);
             float d = depthAt(q);
             if (d >= SKY_DEPTH) continue;
-            float range = distance(eye, positionAt(q, d));
-            if (abs(range - reference) > .05 * reference + .02) continue;
-            sum += texelFetch(rawOcclusion, q, 0).r;
+            along = start + slope * d;
+            if (abs(along.x / along.y - reference) > tolerance) continue;
+            sum += texelFetch(rawOcclusion, traced, 0).r;
             weight += 1.;
         }
-    return weight > 0. ? sum / weight : texelFetch(rawOcclusion, p, 0).r;
+    return weight > 0. ? sum / weight : texelFetch(rawOcclusion, min(p / stride(), last), 0).r;
 }
 
 void main() {

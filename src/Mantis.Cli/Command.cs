@@ -20,6 +20,7 @@ public static class Command
           mantis new DIR [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check]
           mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
+          mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
           mantis check --project DIR
           mantis audit --project DIR [--from TRACE | --seed N] [--tick N] [--view 2d|3d]
                        [--width N] [--height N] [--no-build]
@@ -30,7 +31,7 @@ public static class Command
                      [--verify] [--save PATH | --segments DIR] [--expect-complete] [--expect OBJECT.FIELD=JSON]
                      [--json | --trace] [--no-build]
           mantis benchmark --project DIR --headless
-          mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic]
+          mantis benchmark --project DIR [--frames N] [--quality auto|review|standard|cinematic] [--windowed] [--trace FILE.json]
           mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET] [--pass NAME] [--x X --y Y]
           mantis step --from TRACE --tick N [--by M]
           mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
@@ -39,6 +40,7 @@ public static class Command
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
                       [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
+                      [--trace FILE.json]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
                           [--audio FILE.wav]
@@ -47,8 +49,10 @@ public static class Command
           mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --out DIR [--aot|--no-aot] [--assets embedded|packs]
+          mantis export web --out DIR [--aot|--no-aot] [--assets files|embedded|packs]
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
+          mantis live --project DIR [--port N]
+          mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
           mantis mcp [--project DIR]
 
         Use --project DIR with play, capture, benchmark and export web for custom games.
@@ -66,6 +70,8 @@ public static class Command
         --until            Stop after this tick. Defaults to the last input.
         --segments DIR     Save project frames in indexed segments up to tick 216000.
                            Single-file --save and --trace support up to tick 36000.
+        --windowed         Benchmark the replay in real time in a window instead of one frame per tick offscreen.
+        --trace FILE       Write where the time of the frames around the slowest ones went.
         --delay            Ticks between using the key and moving through the gate.
         --stop             Stop after the first matching event, e.g. gate-opened.
         --before-png FILE  Include a native capture of the earlier run in a review.
@@ -79,9 +85,14 @@ public static class Command
         --bookmark NAME    Use a saved camera with pick, audit or capture.
         finishes           Bake Art/finishes.json detail maps: 4K BC for desktop, 1K BC+ASTC for web.
                            Play, capture and export run it automatically when stale.
+        bake               Trace indirect light for static surfaces and probes into Assets/Baked, on the CPU.
+                           Only changed parts are traced again. --check returns 1 for missing or stale light.
+        --force            Trace everything again, without the cache in obj/.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
+        live               Serve a page that follows the replay and swaps in each edit at the running tick.
+                           --out writes one build for a static host and lists the changed files instead.
         --archive          Also write a .zip or .tar.gz per target with executable permissions.
         --assets           Embed Assets/ in the game or write asset packs beside it. Packs when Assets/packs.json exists.
         --expect-complete  Fail if the exit is not reached.

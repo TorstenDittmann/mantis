@@ -36,11 +36,14 @@ public sealed class ProjectGame : Game
         ["exposure"] = new JsonObject { ["stops"] = Round(_shot.Stops, 3) }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_library ??= new()).Draw(_shot, aspect);
+    // Bounced light for the still parts of the set. Run `mantis bake` after moving them or the sun.
+    public override IEnumerable<LightBake> LightBakes() => [(_library ??= new()).Bake()];
+
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_library ??= new()).Draw(Shot.At(TickAt(blend) % Period), aspect);
 
     internal readonly record struct Shot(float Phase, Vector3 Eye, Vector3 Target, float Stops)
     {
-        public static Shot At(int tick)
+        public static Shot At(double tick)
         {
             double a = tick * (Math.Tau / Period);
             float s = (float)Math.Sin(a), c = (float)Math.Cos(a);
@@ -69,6 +72,7 @@ internal sealed partial class Library
             LocalLight.Point(new(.34f, 3.68f, 1.72f), new(12.7f, 6.88f, 3.96f), 7.4f)
         ]
     };
+    private readonly Batch[] _still;
     private readonly Random _rng = new(1469);
     private readonly Matrix4x4 _shadow = Lighting.DirectionalShadow(new(0, 4, 0), Sun, 24);
     private float Range(float a, float b) => float.Lerp(a, b, _rng.NextSingle());
@@ -98,12 +102,35 @@ internal sealed partial class Library
         foreach (var group in new[] { _stone, _wood, _brass, _iron, _lantern, _pier, _balcony, _vault, _lancet,
                      _tracery, _pilaster, _desk, _binding, _stand, _dais, _lectern })
             _scene.Add(group.Mesh, group.Items.ToArray());
+        _still = [.. _scene.Batches];
+        _scene.BakedLight = assets.BakedLight("clerestory");
+        if (_scene.BakedLight is { } baked)
+        {
+            _scene.Batches.Clear();
+            _scene.Batches.AddRange(baked.Apply(_still));
+        }
         var glass = new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(12), Region: atlas.Regions[0]);
         _scene.Batches.Add(new(new(_panes.ToArray(), _indices.ToArray()) { Material = glass }, Unit)
             { Passes = RenderPass.Color });
         _panes.Clear();
         _indices.Clear();
         PrepareHaze(atlas.Regions[2]);
+    }
+
+    /// <summary>
+    /// Sun through the lancets and the light of the two reading standards. Walls, vault ribs and the floor take
+    /// lightmaps. Carved and cast models read the probes. The glass panes glow by themselves and let the sun in.
+    /// </summary>
+    public LightBake Bake()
+    {
+        var bake = new LightBake("clerestory")
+        {
+            Sun = Sun, Texture = _scene.Texture!, LocalLights = _scene.LocalLights!.Take(2).ToArray(),
+            ProbeVolume = new(new(-5, .3f, -8.8f), new(5, 9, 8.8f)), ProbeSpacing = 1.5f
+        };
+        foreach (var batch in _still)
+            bake.Add(batch with { Passes = RenderPass.Both }, lightmap: batch.Mesh.Vertices.Length <= 24);
+        return bake;
     }
 
     public Scene Draw(ProjectGame.Shot shot, float aspect)

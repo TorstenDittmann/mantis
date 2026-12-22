@@ -8,7 +8,7 @@ namespace MantisProject;
 /// <summary>The roadblock and the single impact that removes its central section.</summary>
 internal sealed class Breach
 {
-    private const int Impact = 780;
+    public const int Impact = 780;
     // The shell is in flight for 0.4 s. The simulation records it when it is fired, so the presentation can draw its
     // trail from the recorded event alone.
     private const int Fired = Impact - 24;
@@ -36,6 +36,7 @@ internal sealed class Breach
     {
         public PhysicsBody Body;
         public Vector3 Impulse, Offset;
+        public JointPose Before;
         public int Tint;
     }
 
@@ -50,6 +51,8 @@ internal sealed class Breach
     private Mesh? _sides;
     public int Moving { get; private set; }
     public float Flash { get; private set; }
+    private float _lastFlash;
+    public float FlashAt(float blend) => float.Lerp(_lastFlash, Flash, blend);
     public Vector3 Marker => _pieces[28].Body.Center;
 
     public int WriteColliders(Span<PhysicsBox> destination)
@@ -70,7 +73,7 @@ internal sealed class Breach
         Shell = null;
         _seed = (uint)seed;
         if (_sidesSeed != _seed) _sides = null;
-        Flash = 0;
+        Flash = _lastFlash = 0;
         _count = Moving = 0;
         _stones.Clear();
         var rng = new Random(seed ^ 0x50daf);
@@ -124,6 +127,7 @@ internal sealed class Breach
             _pieces[_count++] = new Piece
             {
                 Body = new PhysicsBody(position, half, mass),
+                Before = new(position, Quaternion.Identity),
                 Impulse = speed * mass,
                 Offset = offset,
                 Tint = tint
@@ -144,27 +148,30 @@ internal sealed class Breach
                 p.Body.ApplyImpulse(p.Impulse, p.Body.Center + p.Offset);
             Moving = _pieces.Length;
         }
+        _lastFlash = Flash;
         Flash = MathF.Max(0, 1 - (tick - Impact) / 27f);
         Flash *= Flash;
         if (Moving == 0) return;
         Moving = 0;
         foreach (ref var p in _pieces.AsSpan())
         {
+            p.Before = new(p.Body.Center, p.Body.Orientation);
             if (p.Body.Sleeping) continue;
             p.Body.Step(Scenery, Gravity, restitution: .18f, friction: .77f, damping: .15f);
             if (!p.Body.Sleeping) Moving++;
         }
     }
 
-    public void Draw(Shapes s, float seconds)
+    public void Draw(Shapes s, float seconds, float blend)
     {
         DrawWall(s);
         float age = seconds - Impact / 60f;
         if (!Open) return;
         foreach (ref readonly var p in _pieces.AsSpan())
         {
-            var model = CreateScale(p.Body.HalfSize * 2) * CreateFromQuaternion(p.Body.Orientation);
-            model.Translation = p.Body.Center;
+            var pose = JointPose.Lerp(p.Before, new(p.Body.Center, p.Body.Orientation), blend);
+            var model = CreateScale(p.Body.HalfSize * 2) * CreateFromQuaternion(pose.Rotation);
+            model.Translation = pose.Position;
             s.Box(model, p.Tint);
         }
         if (age < 6) DrawBlast(s, MathF.Max(age, 0));

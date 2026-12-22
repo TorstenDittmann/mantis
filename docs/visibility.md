@@ -56,6 +56,70 @@ With `GpuHost.GpuDriven` enabled (the default), the main camera tests block boun
 
 Set `GpuDriven = false` for a direct CPU comparison with the same pages. `CullInstances = false` also selects direct draws and retains distance and projected detail selection. Secondary cameras always test their own volumes on the CPU. See [resident profiling](render-profiling.md#resident-draws) for memory and counter limits.
 
+## Breakable parts
+
+One wall of a destructible town usually has placements in several scenes: its colour mesh, its bricks, its shadow casters and a simplified level. [`ResidentGroups`](../src/Mantis.Rendering/ResidentGroups.cs) owns them all under one handle and replaces them in the same frame. It can prepare the replacement on a worker thread while the old part keeps drawing.
+
+```csharp
+readonly ResidentScene _color = new(), _shadows = new();
+readonly LodHierarchy _levels = new();
+readonly ResidentGroups _parts = new();
+
+// Runs on a worker. Read only data that no longer changes, such as this copy of the wall.
+ResidentPart Build(WallState wall)
+{
+    var part = new ResidentPart { Tag = wall };
+    part.In(_color).Add(Bricks(wall), until: 60);
+    part.In(_shadows).Add(new Batch(Mesh(wall), wall.Place) { Passes = RenderPass.Shadow });
+    var tree = part.In(_levels);
+    tree.GroupByError([tree.Add(new Batch(Mesh(wall), wall.Place) { Passes = RenderPass.Color })], .1f, Simplify);
+    return part;
+}
+
+int handle = _parts.Add(Build(wall));                      // at load
+var broken = wall.Copy();
+_parts.Replace(handle, () => Build(broken));               // after a blast
+
+// Each frame, after setting Lighting and before appending the scenes
+_parts.Update(scene, wait: blend == 1);
+_color.AppendTo(scene);
+_shadows.AppendTo(scene);
+_levels.AppendTo(scene);
+```
+
+`part.In(target)` returns an empty scene or hierarchy to fill as you would fill the target, with the same ranges and proxies. Nothing reaches the target until the part shows. `Current(handle).Tag` returns whatever the game keeps with the part that shows now, so its own lists can switch in the same frame. `Remove` takes a whole part out.
+
+| Way to replace | When it shows | Cost on the drawing thread |
+| --- | --- | --- |
+| `Replace(handle, () => Build(state))` | A few frames later, when the part is built, packed and uploaded | Uploads within `Budget`, then the swap |
+| `Replace(handle, part)` | From the next append | The build, the repack and the upload in one frame |
+| `Update(scene, wait: true)` | From this frame, for every request so far | Waits for all workers. It ignores the budget. |
+
+Use the immediate form where the old part must not show again, such as a wall that no longer stops bullets.
+
+A background replacement depends on how fast the workers are. Pass `wait: true` wherever a picture must depend on the tick alone, which covers captures, seeks and paused frames. Hosts draw those with a blend of 1. The draw order inside the pages depends on the groups and not on the order they changed in, so a seek past ten breaks gives the picture of playing through them. If the same mesh fills more than one page, their split can differ, which only matters for surfaces at exactly equal depth.
+
+[`Budget`](../src/Mantis.Rendering/ResidentGroups.cs) limits each frame that does not wait. `UploadBytes` defaults to 4 MiB of geometry per frame, and one larger page goes alone. `Swaps` is the most groups that change together, and `Workers` the most prepared at once. Groups nearest to `Lighting.EyeTime` go first. Parts that share a mesh share pages, so breaking twenty walls together repacks their brick page once or a few times, not twenty times.
+
+- A group that breaks again while its replacement runs shows that result first, then the newest state. Requests in between are dropped.
+- A preparation that throws leaves the old part in place. The next `Update` throws the error.
+- `Changes` lists the groups that changed at the last `Update` with a box around their old and new parts.
+- Old and new pages are both in memory during a swap.
+- [Decals](decals.md#choose-a-surface) attach to a group and leave, or project again, in the frame that shows its replacement.
+- A scene or hierarchy can hold parts of one `ResidentGroups` only, next to ordinary registrations. Editing those during a swap finishes the swap at once. Edit before `Update`, not between two appends.
+- A hierarchy group cannot span several parts. Use a separate part for a proxy of a whole terrace.
+- Browser builds have one thread. They prepare one group per frame inside `Update`, so the build cost stays on that frame.
+
+[`dotnet run tests/groups-smoke.cs`](../tests/groups-smoke.cs) breaks walls in the native and browser hosts and compares every frame, sun shadows included, with a street built that way from nothing. Add `-- --measure` for the times below. Each wall has about 31,000 vertices and 1,660 bricks.
+
+| Break, in one tick | Worst frame, immediate | Worst frame, background | Shown after |
+| --- | ---: | ---: | ---: |
+| 1 wall | 16.6 ms | 4.3 ms | 5 frames |
+| 1 wall, 20,000 other bricks on its page | 20.9 ms | 4.0 ms | 5 frames |
+| 20 walls | 217 ms | 7.4 ms | 25 frames |
+
+These are means of six breaks on the drawing thread: requests, `Update`, appends and command recording with uploads. A quiet frame takes 1.1 ms. The largest single background frame was 10.9 ms, when the driver freed the old buffers of 20 walls. The machine was a 4-core Linux container with llvmpipe, which shares its cores with the workers. Compare the columns, and measure the target hardware.
+
 ## Loading the next view
 
 The renderer normally releases uploads as soon as a batch leaves the scene. For a route that revisits
@@ -75,7 +139,7 @@ It renders only `current`. The request adds no visibility tests to subsequent fr
 add a caster, change a pick or seed temporal history. UI, skins, revised vertices and dynamic
 transforms are skipped. Generate procedural placements at load time too.
 
-Preloading is synchronous. Requests count as active for the upload draw and can increase peak
+Preloading is synchronous. To spread the uploads of an area over frames, [stream it](mesh-memory.md#stream-an-area). Requests count as active for the upload draw and can increase peak
 staging memory. On subsequent draws `UploadCacheBytes` counts extra inactive storage, charging at
 least 256 bytes per entry. Add it to active geometry and material bytes when budgeting. The
 cache holds references to the source arrays and images, and excludes driver overhead and copies in
@@ -103,9 +167,11 @@ district.Add(posts with { Mesh = coarse }, [ResidentRange.Detail(box, .12f, perI
 
 The coarsest acceptable level wins. Here a tolerance of exactly .04 local units selects `medium`. A finite last threshold omits that detail beyond the threshold. Keep essential geometry unbounded. Omit `perInstance` to select a whole cell together using world bounds and world errors. Multiple ranges on one registration must all pass, so a distance reach and an error interval can coexist.
 
+Levels switch at once by default. Add `with { Blend = true }` to the ranges of all adjacent levels to dissolve one into the next. Each range then stays for a fifth of the distance or error beyond its end, while the next one fills the pixels that it leaves. Depth, motion vectors and color leave out the same pixels. Instances that dissolve draw with a second indirect command and a program that can discard. All others keep their early depth test. A page with blending ranges needs twice the room for its compacted instances. Blending applies to the main camera with `GpuDriven`. Secondary views, shadow casters and picking switch at once.
+
 For a [hierarchy](#hierarchical-detail), call `districtLod.GroupByError(children, worldError, buildProxy)`. The group and its descendants share one test against the combined leaf bounds. Specify total error relative to the leaves at every level. A parent's accepted proxy replaces the entire subtree. Optional `until` is still a distance.
 
-Mantis uses the larger horizontal or vertical focal length in pixels, adjusted for the current render target. With perspective, a world error projects to approximately `error * focalPixels / nearestDepth`. Orthographic projections use a constant pixel scale. Bounds crossing the near plane retain the finest level. The main camera uses its unjittered projection. Secondary cameras use their own targets. Picking uses the size passed to the picker, so use render dimensions and corresponding coordinates when rendering below display resolution. There is no hysteresis or cross-fade. Check motion through switches and test narrow fields of view.
+Mantis uses the larger horizontal or vertical focal length in pixels, adjusted for the current render target. With perspective, a world error projects to approximately `error * focalPixels / nearestDepth`. Orthographic projections use a constant pixel scale. Bounds crossing the near plane retain the finest level. The main camera uses its unjittered projection. Secondary cameras use their own targets. Picking uses the size passed to the picker, so use render dimensions and corresponding coordinates when rendering below display resolution. There is no hysteresis. Check motion through switches and test narrow fields of view.
 
 For ordinary geometry, compute a [projection](../src/Mantis.Rendering/LodProjection.cs) once per camera, then choose a mesh before submission. The example uses a static world-space mesh with an identity transform.
 

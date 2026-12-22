@@ -61,7 +61,7 @@ internal static partial class Program
     {
         var game = _session.Game;
         var scene = View.Draw(game, is3D, (float)aspect, (float)yaw,
-            (float)game.Tick / GateGame.TicksPerSecond, _session.Feedback);
+            game.IsComplete ? 1 : (float)blend, _session.Feedback);
         Renderer.Render(scene);
     }
 }

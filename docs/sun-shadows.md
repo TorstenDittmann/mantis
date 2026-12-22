@@ -91,7 +91,7 @@ scene.Batches.Add(new Batch(rock, placements) { ShadowCascades = 0b011 });
 scene.Batches.Add(new Batch(proxy, placements) { Passes = RenderPass.Shadow, ShadowCascades = 0b100 });
 ```
 
-`MeshReducer.ShadowProxy` joins vertices at the same position, since split normals and UVs do not change depth, drops the material, maps and shading and reduces the triangles with the same quadric reducer as `mantis prepare`. Its vertices are a subset of the source positions. Use it only for meshes without alpha cutouts or vertex functions, whose shadows depend on the maps or the shader. Local light shadows ignore `ShadowCascades`. The static cache treats a batch with another cascade mask as another caster. [First Light](../samples/FirstLight/README.md#how-it-is-drawn) draws bark, stones, cliffs and conifers this way.
+`MeshReducer.ShadowProxy` joins vertices at the same position, since split normals and UVs do not change depth, drops the material, maps and shading and reduces the triangles with the same quadric reducer as `mantis prepare`. Its vertices are a subset of the source positions. With a `maxDeviation`, in model units, it stops where the surface would leave the source by more than that on average, so pass a small share and let the deviation decide. Use it only for meshes without alpha cutouts or vertex functions, whose shadows depend on the maps or the shader. Local light shadows ignore `ShadowCascades`. The static cache treats a batch with another cascade mask as another caster. [First Light](../samples/FirstLight/README.md#how-it-is-drawn) picks a level for each cascade this way.
 
 ## Contact shadows
 
@@ -101,7 +101,7 @@ The lit shader marches eight steps toward the sun in screen space. A visible cas
 
 ## Budget local shadows
 
-`Scene.LocalShadowBudget` caps local shadow projections per frame. A point light costs six and a spotlight one. Shadowed lights closest to the eye, measured to their range, keep their shadows first. Ties keep array order. A light that does not fit still lights the scene without a shadow. Read `LocalShadowsDropped` on the desktop or `localShadowsDropped` in a browser profile. The default of 24 fits every slot.
+`Scene.LocalShadowBudget` caps the shadow projections of point lights and spotlights. See [how lights compete for it](local-lights.md#budget-shadows).
 
 ## Memory and profiles
 

@@ -60,6 +60,24 @@ Each set needs at least one image. Missing maps are white except for the neutral
 
 The [packer](../src/Mantis.Rendering/PbrAtlas.cs) puts base and normal above ORM and emission in a 2 × 2 block. A region stores the normalized top-left corner in XY and the full block size in ZW. The shader clamps local UVs to the centers of the outermost texels in each quadrant. The packer preserves a white texel at (0, 0), uses nearest sampling, and limits the atlas to 8192 pixels per side and the packing budget to 256 MiB. Device limits may be lower.
 
+## Let light through leaves and cloth
+
+Leaves, grass, paper and thin cloth glow when a light stands behind them. Set how much of it passes, as a linear color from 0 to 1:
+
+```csharp
+var leaf = new PbrMaterial(new(.1f, .24f, .04f, 1), 0, .8f)
+{
+    Translucency = new(.45f, .5f, .2f),
+    TranslucencyDepth = .5f,
+};
+```
+
+`Translucency` multiplies the base color, so a leaf texture and the instance color tint this light too. At 1 the far side is lit as much as the near side. The side that faces the light keeps its brightness, unless the base color is so bright that both sides together would return more light than arrived. It works for the sun, local lights, the environment and baked light, with constant factors, [surface maps](surface-maps.md) and [surface shaders](surface-shaders.md), and snow blocks it. Zero is the default and changes nothing.
+
+The leaves in front of a crown shade those behind them. `TranslucencyDepth` is the distance in world units that sunlight still passes through leaves before a shadow counts. It applies only to surfaces that face away from the sun. Start with a third of the crown's radius.
+
+Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Skin, wax and glass need other models: see [transmission](surface-maps.md#refract-through-glass) for glass.
+
 ## Inspect without graphics
 
 ```sh
@@ -71,9 +89,49 @@ In a project MCP session call `check` with `{}`. Look at `pbr["3d"]` or `pbr["2d
 
 ## Lighting model and limits
 
-The [shader](../src/Mantis.Graphics/Shaders/lit.frag) uses a white directional source with radiance π, [clustered local sources](local-lights.md#light-many-lamps), Lambertian diffuse, GGX microfacets, height-correlated Smith visibility and Schlick Fresnel. Dielectrics start at 4% reflectance. Conductors use the base color. Perceptual roughness has a floor of 0.045 for numerical stability. The shader reconstructs the tangent basis from position and UV derivatives, including mirrored UVs. It supports the directional shadow map and a constant diffuse ambient term of 0.12 attenuated by occlusion and the nonmetal fraction.
+The [shader](../src/Mantis.Graphics/Shaders/lit.frag) uses a directional source with radiance π times `Scene.SunLight`, which is white by default, [clustered local sources](local-lights.md#light-many-lamps), Lambertian diffuse, GGX microfacets, height-correlated Smith visibility and Schlick Fresnel. Dielectrics start at 4% reflectance. Conductors use the base color. Perceptual roughness has a floor of 0.045 for numerical stability. The shader reconstructs the tangent basis from position and UV derivatives, including mirrored UVs. It supports the directional shadow map and a constant diffuse ambient term of 0.12 attenuated by occlusion and the nonmetal fraction.
 
-By default the shader multiplies linear lighting plus emission by `SunExposure.W`, clamps to [0, 1] and converts to sRGB for the RGBA8 target. The optional world tint acts on those encoded values. Set [`Scene.HdrExposure`](hdr.md) to preserve highlights, blend in linear space and apply a tone curve before display conversion. `Lighting.Haze` fades these materials with the same extinction and sun-facing in-scattering as legacy surfaces, so both kinds fade together. Away from the sun the haze turns toward a built-in sky blue. A zero sun direction means no sun, and the haze then keeps its own color. The shader decodes the haze color from sRGB and blends it in linear light before exposure. Fog starts 3 units from the eye. A zero `Haze.W` leaves the output unchanged. This material path omits the legacy flash and vignette. An [HDR environment](environment-lighting.md) replaces the constant ambient term with diffuse and roughness-dependent specular light. The material maps still use nearest sampling. glTF map import and artist-authored tangent frames remain separate work. Foundry uses an emissive fill on the copper to keep dark regions visible.
+By default the shader multiplies linear lighting plus emission by `SunExposure.W`, clamps to [0, 1] and converts to sRGB for the RGBA8 target. The optional world tint acts on those encoded values. Set [`Scene.HdrExposure`](hdr.md) to preserve highlights, blend in linear space and apply a tone curve before display conversion. `Lighting.Haze` fades these materials with the same extinction and sun-facing in-scattering as legacy surfaces, so both kinds fade together. Away from the sun the haze turns toward a sky blue, and [the scene can change both that color and the glow around the sun](#set-the-haze-colors). A zero sun direction means no sun, and the haze then keeps its own color. The shader decodes the haze color from sRGB and blends it in linear light before exposure. Fog starts 3 units from the eye. A zero `Haze.W` leaves the output unchanged. This material path omits the legacy flash and vignette. An [HDR environment](environment-lighting.md) replaces the constant ambient term with diffuse and roughness-dependent specular light. The material maps still use nearest sampling. glTF map import and artist-authored tangent frames remain separate work. Foundry uses an emissive fill on the copper to keep dark regions visible.
+
+## Dim the sun or moon
+
+`Scene.SunLight` and `Lighting.SunExposure.W` both change how bright a scene looks, but only the first one belongs to the sun.
+
+| Value | What it scales |
+| --- | --- |
+| `Scene.SunLight` | The direct light of the sun or moon on physical materials, in fog, on clouds and on rain. A linear color, white by default. |
+| `Lighting.SunExposure.W` | The finished picture: direct light, local lights, the environment, emission, unlit surfaces, haze and fog alike. |
+
+Keep `SunExposure.W` at 1 and set the brightness of the sun or moon with `SunLight`. For a dim moon:
+
+```csharp
+scene.Lighting = lighting with { SunExposure = new(toMoon, 1) };
+scene.SunLight = new(.03f, .04f, .06f);
+```
+
+Lamps, flames, the sky and unlit effects then keep their own brightness. If you lower `SunExposure.W` instead, you have to multiply all of them back up. To darken or brighten the whole picture, use [`Scene.HdrExposure`](hdr.md).
+
+`SunLight` does not change `Scene.Environment` or `Atmosphere.Ambient`. Lower their intensity as well when the sky gets darker. [`DaySky`](day-night.md) sets all of these from the time of day. Legacy display-color surfaces ignore `SunLight`.
+
+## Set the haze colors
+
+`Lighting.Haze` holds a display color and the extinction. Two more display colors on the scene shape the haze when it has a sun direction:
+
+| Value | Default | Effect |
+| --- | --- | --- |
+| `Scene.HazeAway` | (0.53, 0.645, 0.728), pale blue | The haze away from the sun is 74% this color and 26% `Lighting.Haze`. Toward the sun it is `Lighting.Haze`. |
+| `Scene.HazeGlow` | (1, 0.725, 0.386), gold | Added to the haze around the sun. |
+
+For a gray or foggy evening with the same haze in every direction, and no golden glow around the moon:
+
+```csharp
+var gray = new Vector3(.32f, .33f, .35f);
+scene.Lighting = lighting with { Haze = new(gray, .02f) };
+scene.HazeAway = gray;
+scene.HazeGlow = Vector3.Zero;
+```
+
+Physical, surface-shader, unlit and legacy surfaces all use these colors. The built-in `Surface.Sky` keeps its own blue and its own glow around the sun. A project surface prepared by an older SDK has the default colors built in. Drawing it in haze with other colors stops with an error that asks for `mantis prepare`.
 
 ## Verify the shader
 

@@ -29,6 +29,33 @@ private void DrawStatus(Scene scene, float aspect, float energy)
 - `Text` aligns each line to X and places its top at Y. [PixelFont](../src/Mantis.Rendering/PixelFont.cs) draws 5 × 7 capitals, digits and ASCII punctuation. Lowercase maps to capitals. Other symbols use a question mark. At scale 1, characters advance six units and lines advance nine. `PixelFont.Measure(text, scale)` excludes trailing gaps. Use `PixelFont.Runs` to build matching world signs as in [Outpost](../samples/Outpost/Instruments.cs).
 - With a custom scene atlas, reserve an opaque white texel in its top left corner, or pass its normalized UV to `new Hud(whiteUv: ...)`. The default scene texture is already white.
 
+## Draw lines and shapes
+
+`Hud` also draws lines, routes, arcs, rings and filled polygons. Points and widths use the same logical units as everything else, and edges stay one pixel soft at any scale.
+
+```csharp
+private static readonly Vector4 Route = new(.3f, .8f, 1, .6f);
+
+private void DrawCompass(Vector2 center, float heading, ReadOnlySpan<Vector2> route)
+{
+    _hud.Ring(center, 24, 1.5f, Vector4.One);
+    // Zero points right and positive angles turn clockwise, so this arc is centered on the top.
+    _hud.Arc(center, 28, -MathF.PI / 2 - .4f, .8f, 3, Accent, LineCap.Round);
+    var way = new Vector2(MathF.Sin(heading), -MathF.Cos(heading));
+    var side = new Vector2(-way.Y, way.X);
+    _hud.Polygon([center + way * 18, center + side * 4, center - side * 4], Accent);
+    _hud.Line(center, center - way * 14, 1, Vector4.One);
+    _hud.Polyline(route, 3, Route, cap: LineCap.Round);
+}
+```
+
+- A `Polyline` has round joins and keeps one opacity through them. Pass `closed: true` to connect the last point to the first. A translucent line blends twice where it crosses itself, or where a sharp turn follows a segment shorter than the line is wide.
+- Lines and arcs end flat at their last point, or with half a disc past it with `LineCap.Round`. A round line without length is a dot.
+- The radius of a `Ring` or `Arc` runs through the middle of its width. An arc as wide as twice its radius is a filled sector. For a filled circle, use a `Panel` with a corner radius of half its size.
+- A `Polygon` may be concave and its points may run in either direction, but its edges must not cross. Concave outlines are cut into triangles on every call, so keep them to a few hundred points.
+- Shapes follow `PushClip`, the draw order and the alpha of their color. They share a draw with neighboring panels, text and images. In a custom `UiElement`, draw them from `DrawSelf` and multiply the alpha by the opacity it receives.
+- The HUD has no rotation of its own. Turn the points, or the start angle of an arc.
+
 ## Navigate a menu
 
 Apply input edges during simulation. This example accepts simple game inputs. In a command game, map the first movement beyond a stick threshold to Previous or Next and a pressed interact button to Confirm. Reset the menu and any input latch in `OnReset` for deterministic seeking.
@@ -111,6 +138,16 @@ Fill `_input` from the host before `Update`: `Pointer` in HUD units (convert wit
 
 The [interface tests](../tests/Mantis.Tests/UiTests.cs) show layout, focus, dialog, dropdown, text field and tween behavior. [fonts-smoke.cs](../tests/fonts-smoke.cs) draws a settings screen with an open dropdown and the focus ring on Vulkan and WebGPU and compares the two captures.
 
+## Change part of an interface image
+
+A `UiTexture` can change between draws, for example a map that reveals as the player explores. `Update` replaces a rectangle, and hosts upload about that area.
+
+```csharp
+_map.Update(new ImageRegion(x, y, 32, 32), tile);
+```
+
+Call `MarkChanged(region)` instead after writing to `Pixels` yourself, or `MarkChanged()` for the whole image. New glyphs upload the same way, without the rest of their page. For images on surfaces, see [surface maps](surface-maps.md#change-part-of-an-image).
+
 ## Rendering contract
 
-A nonempty HUD appends `RenderPass.Overlay` batches with an identity camera and zero normals. Fills, meters and PixelFont text use the basic shader. Panels, font glyphs and images use the interface program, which draws rounded panels with borders, distance-field glyphs and images and clips each to its clip rectangle. Consecutive draws share a batch, and a new batch starts only where the texture changes, so a frame usually needs one to three draws. The hosts preserve the world color, clear depth and draw the batches in order. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers, and glyph pages upload only when they change. Append overlays directly to the scene after any static world culling.
+A nonempty HUD appends `RenderPass.Overlay` batches with an identity camera and zero normals. Fills, meters and PixelFont text use the basic shader. Panels, font glyphs, images, lines and shapes use the interface program, which finds their coverage per pixel and clips each to its clip rectangle. Consecutive draws share a batch, and a new batch starts only where the texture changes, so a frame usually needs one to three draws. The hosts preserve the world color, clear depth and draw the batches in order. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers, and glyph pages upload only their new glyphs. Append overlays directly to the scene after any static world culling.

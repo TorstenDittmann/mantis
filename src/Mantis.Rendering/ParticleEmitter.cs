@@ -22,7 +22,9 @@ public readonly record struct ParticleSample(Vector3 Position, Vector3 Velocity,
 /// </summary>
 public sealed class ParticleEmitter
 {
-    private static readonly Lazy<SurfaceShader> LazyShader = new(LoadShader);
+    private static readonly Lazy<SurfaceShader> LazyShader = new(() => LoadShader("particles"));
+    private static readonly Lazy<SurfaceShader> LazyPuff = new(() => LoadShader("puff"));
+    private static readonly Lazy<SurfaceShader> LazyHaze = new(() => LoadShader("haze"));
     private static readonly Vertex[] Quad =
     [
         new(new(-.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(0, 1)),
@@ -48,11 +50,25 @@ public sealed class ParticleEmitter
     private Vector3 _boundsMin, _boundsMax;
     private int _alive;
 
-    /// <summary>The engine's prepared particle program. Every emitter draws with it.</summary>
+    // Second vec4 per instance of puffs and haze: spawn seconds, lifetime, seed and packed heat or bend.
+    private readonly Vector4[]? _data;
+    // The draw order of puffs, from the farthest to the nearest, rewritten for each eye.
+    private DynamicInstances? _sorted;
+    private Vector4[]? _sortedData;
+    private Batch _sortedBatch;
+    private (float Distance, int Slot)[]? _order;
+
+    /// <summary>The engine's prepared particle program. Glowing, lit and accumulated emitters draw with it.</summary>
     public static SurfaceShader Shader => LazyShader.Value;
+    /// <summary>The engine's prepared program of <see cref="ParticleLook.Puff"/>.</summary>
+    public static SurfaceShader PuffShader => LazyPuff.Value;
+    /// <summary>The engine's prepared program of <see cref="ParticleLook.Haze"/>. It reads the opaque world's color.</summary>
+    public static SurfaceShader HazeShader => LazyHaze.Value;
 
     internal static bool UsesParticleData(SurfaceShader shader) =>
-        LazyShader.IsValueCreated && ReferenceEquals(shader, LazyShader.Value);
+        LazyShader.IsValueCreated && ReferenceEquals(shader, LazyShader.Value) ||
+        LazyPuff.IsValueCreated && ReferenceEquals(shader, LazyPuff.Value) ||
+        LazyHaze.IsValueCreated && ReferenceEquals(shader, LazyHaze.Value);
 
     /// <summary>Start an emitter. Nothing spawns until the first <see cref="Advance"/>.</summary>
     /// <param name="effect">The validated definition.</param>
@@ -90,14 +106,24 @@ public sealed class ParticleEmitter
         _min = new Vector3[capacity];
         _max = new Vector3[capacity];
         var c = effect.Collision;
-        var material = Shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1))
-            .With("drift", new Vector4(effect.Drag, 1 / detail, effect.Stretch, effect.Look == ParticleLook.Lit ? 1 : 0))
+        bool gas = effect.Look is ParticleLook.Puff or ParticleLook.Haze;
+        var material = (effect.Look switch
+        {
+            ParticleLook.Puff => PuffShader.CreateMaterial(new PbrMaterial(Vector4.One, effect.Erosion, effect.Translucency, effect.HeatColor))
+                .With("billow", BillowNoise.Volume),
+            // Haze replaces the world behind it, so it draws before the other transparent layers.
+            ParticleLook.Haze => HazeShader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
+                new MaterialState { Blend = MaterialBlend.Mix, Fog = false, Order = -1 }).With("billow", BillowNoise.Volume),
+            _ => Shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1))
+        })
+            .With("drift", new Vector4(effect.Drag, 1 / detail, effect.Stretch, gas ? effect.Billows : effect.Look == ParticleLook.Lit ? 1 : 0))
             .With("ground", c is { Kill: false } bounce ? new Vector4(bounce.Normal, bounce.Offset) : Vector4.Zero)
             .With("grow", effect.SizeCurve.Keys)
             .With("wane", effect.Opacity.Keys);
         var mesh = new Mesh(Quad, QuadIndices) { Shading = material };
         _batch = _pool.Bind(mesh, effect.Look == ParticleLook.Accumulate ? RenderPass.Accumulate : RenderPass.Transparent)
             with { SoftDistance = effect.SoftDistance };
+        if (gas) _batch = _batch with { Data = _data = new Vector4[capacity] };
         _values = _batch.Instances;
     }
 
@@ -225,7 +251,34 @@ public sealed class ParticleEmitter
     {
         ArgumentNullException.ThrowIfNull(scene);
         var batch = Batch;
-        if (_alive > 0) scene.Batches.Add(batch);
+        if (_alive == 0) return;
+        if (Effect.Look == ParticleLook.Puff && _alive > 1 && scene.Lighting is { } lighting)
+            batch = Sorted(new(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z)) with { Bounds = batch.Bounds };
+        scene.Batches.Add(batch);
+    }
+
+    // The pool in back-to-front order. Smoke covers what lies behind it, so the order shows, unlike that of sparks.
+    private Batch Sorted(Vector3 eye)
+    {
+        if (_sorted == null)
+        {
+            _sorted = new DynamicInstances(_values.Length);
+            _sortedData = new Vector4[_values.Length];
+            _order = new (float, int)[_values.Length];
+            _sortedBatch = _sorted.Bind(_batch.Mesh, _batch.Passes) with { SoftDistance = _batch.SoftDistance, Data = _sortedData };
+        }
+        int count = 0;
+        for (int slot = 0; slot < _values.Length; slot++)
+            if (Sample(slot, _time) is { } p) _order![count++] = (-Vector3.DistanceSquared(p.Position, eye), slot);
+        // Equal distances fall back to the slot, so the order never depends on the previous frame.
+        _order.AsSpan(0, count).Sort();
+        for (int i = 0; i < _values.Length; i++)
+        {
+            _sorted[i] = i < count ? _values[_order![i].Slot] : default;
+            _sortedData![i] = i < count ? _data![_order![i].Slot] : default;
+        }
+        InstanceData.MarkChanged(_sortedData!);
+        return _sortedBatch;
     }
 
     /// <summary>
@@ -352,6 +405,11 @@ public sealed class ParticleEmitter
             velocity.X, velocity.Y, velocity.Z, life,
             accel.X, accel.Y, accel.Z, contact,
             bounce.X, bounce.Y, bounce.Z, PackColor(e.EndColor)), new Vector4(e.StartColor, size));
+        if (_data != null)
+        {
+            _data[slot] = new(at, life, Unit(Seed, n, 9), e.Look == ParticleLook.Haze ? e.Bend : PackHeat(e.Heat));
+            InstanceData.MarkChanged(_data);
+        }
         var (min, max) = Extent(origin, velocity, accel, contact, bounce, life, size * e.SizeCurve.Max);
         _min[slot] = min;
         _max[slot] = max;
@@ -523,6 +581,13 @@ public sealed class ParticleEmitter
         (_boundsMin, _boundsMax, _boundsExpire, _alive, _boundsDirty) = (min, max, expire, alive, false);
     }
 
+    // Four heats of six bits each, exact in a float.
+    internal static float PackHeat(ParticleCurve heat)
+    {
+        static uint Six(float h) => (uint)MathF.Round(Math.Clamp(h, 0, 1) * 63);
+        return Six(heat.Start) | Six(heat.First) << 6 | Six(heat.Second) << 12 | Six(heat.End) << 18;
+    }
+
     // Three channels as squared bytes up to MaxEndColor, exact in a float: r + 256 g + 65536 b.
     internal static float PackColor(Vector3 color)
     {
@@ -543,10 +608,10 @@ public sealed class ParticleEmitter
             throw new ArgumentOutOfRangeException(name, "Expected a finite vector.");
     }
 
-    private static SurfaceShader LoadShader()
+    private static SurfaceShader LoadShader(string name)
     {
-        using var stream = typeof(ParticleEmitter).Assembly.GetManifestResourceStream("Mantis.Rendering.particles.surface.gz")
-            ?? throw new InvalidOperationException("Mantis.Rendering is missing its particle program.");
+        using var stream = typeof(ParticleEmitter).Assembly.GetManifestResourceStream($"Mantis.Rendering.{name}.surface.gz")
+            ?? throw new InvalidOperationException($"Mantis.Rendering is missing its {name} program.");
         using var gzip = new GZipStream(stream, CompressionMode.Decompress);
         return SurfaceShader.Load(gzip);
     }

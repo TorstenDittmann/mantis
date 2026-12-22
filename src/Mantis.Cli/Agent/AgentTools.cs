@@ -96,8 +96,20 @@ internal sealed class AgentTools
                     Choices: ["embedded", "packs"]),
                 ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
             });
+            _tools["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
+            {
+                ["update"] = new("boolean", "When only game code changed, write artifacts/agent/live-update.json for the open page to swap in and leave the page's files alone. The update field of the result is null when a full build was needed."),
+                ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
+            });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
+            _tools["bake"] = new("Trace indirect light on the CPU into Assets/Baked for every LightBake the game describes. Reports lightmap instances, probes, blocks traced and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
+            {
+                ["id"] = new("string", "Bake one LightBake by its ID. Defaults to all."),
+                ["check"] = new("boolean", "Report missing or stale light without writing. Returns an error for either."),
+                ["force"] = new("boolean", "Trace everything again without the cache."),
+                ["noBuild"] = _tools["run"].Fields["noBuild"]
+            });
             _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
             {
                 ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
@@ -307,6 +319,12 @@ internal sealed class AgentTools
                 Option("width");
                 Option("height");
                 break;
+            case "bake":
+                Option("id");
+                if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
+                if (args["force"]?.GetValue<bool>() == true) command.Add("--force");
+                if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
+                break;
             case "audit":
                 if (args["runId"] != null) command.AddRange(["--from", Trace("runId")]);
                 Option("bookmark");
@@ -354,6 +372,11 @@ internal sealed class AgentTools
                 Option("target");
                 Option("assets");
                 if (args["archive"]?.GetValue<bool>() == true) command.Add("--archive");
+                break;
+            case "live":
+                command = ["live", "--out", CheckedPath("artifacts", "agent", "live")];
+                if (args["update"]?.GetValue<bool>() == true) command.AddRange(["--update", CheckedPath("artifacts", "agent", "live-update.json")]);
+                Option("note");
                 break;
             case "export_web":
                 command = ["export", "web", "--out", Artifact("web", id)];

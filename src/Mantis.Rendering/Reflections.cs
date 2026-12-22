@@ -17,6 +17,12 @@ public readonly record struct AmbientOcclusion(float Radius = .5f, float Intensi
     public const int MaxSamples = 16;
     public const float MaxIntensity = 4;
 
+    /// <summary>
+    /// Trace one of each 2 x 2 pixels and spread the result to its neighbors at the same distance. A quarter of the
+    /// samples, for slightly softer contacts. Creases narrower than about four pixels lose some of their shading.
+    /// </summary>
+    public bool HalfResolution { get; init; }
+
     /// <summary>A half-meter radius at full strength.</summary>
     public AmbientOcclusion() : this(.5f) { }
 
@@ -55,6 +61,12 @@ public readonly record struct ScreenReflections(float Intensity = 1, float MaxDi
     float Thickness = .35f, float MaxRoughness = .6f)
 {
     public const int MaxSteps = 64;
+
+    /// <summary>
+    /// Shift the steps by pixel and frame, so that temporal anti-aliasing can average fewer of them. Saves time, but
+    /// reflections of thin objects speckle while the view moves fast. Does nothing without <see cref="Scene.Temporal"/>.
+    /// </summary>
+    public bool VarySteps { get; init; }
 
     /// <summary>Full strength, 24 meter rays and quality-dependent steps.</summary>
     public ScreenReflections() : this(1) { }
@@ -170,8 +182,10 @@ public sealed record ReflectionProbe(EnvironmentMap Map, Vector3 Center, Vector3
 /// </summary>
 public sealed class EnvironmentAtlas
 {
-    internal EnvironmentAtlas(Half[] pixels, int width, int height, int layers)
+    internal EnvironmentAtlas(Half[] pixels, int width, int height, int layers, int pitch = 0, (int, int) baked = default)
     {
+        Pitch = pitch;
+        Baked = baked;
         Pixels = pixels;
         Width = width;
         Height = height;
@@ -181,6 +195,10 @@ public sealed class EnvironmentAtlas
     public Half[] Pixels { get; }
     public int Width { get; }
     public int Height { get; }
+    /// <summary>Size of one environment tile when <see cref="Scene.BakedLight"/> shares the image, otherwise zero.</summary>
+    internal int Pitch { get; }
+    /// <summary>Where the baked light starts.</summary>
+    internal (int X, int Y) Baked { get; }
     /// <summary>One for the scene environment plus one per probe.</summary>
     public int Layers { get; }
 }
@@ -200,7 +218,7 @@ public sealed class ReflectionBuffer
     public float[] Data { get; } = new float[Floats];
     private readonly float[] _occlusion = new float[40];
 
-    /// <summary>Occlusion pass block: camera and inverse, radius, intensity, samples, mode, then the eye.</summary>
+    /// <summary>Occlusion pass block: camera and inverse, radius, intensity, samples, mode, then the eye and the pixels per traced one along each axis.</summary>
     public ReadOnlySpan<float> Occlusion => _occlusion;
 
     /// <summary>True when this frame traces reflections. Off on a history reset frame.</summary>
@@ -226,9 +244,11 @@ public sealed class ReflectionBuffer
     /// <summary>
     /// Fill the buffer for this frame. ViewProjection must be the matrix every pass uses, jittered
     /// when temporal anti-aliasing is on. Format identifies the world color storage. Without a
-    /// quality, automatic step and sample counts stay zero for the host to fill in.
+    /// quality, automatic step and sample counts stay zero for the host to fill in. A host whose history
+    /// images may have another size than this frame passes <paramref name="rescaled"/>, so a new size does not
+    /// reset them.
     /// </summary>
-    public void Begin(Scene scene, int width, int height, int format, string? quality)
+    public void Begin(Scene scene, int width, int height, int format, string? quality, bool rescaled = false)
     {
         ArgumentNullException.ThrowIfNull(scene);
         Array.Clear(Data);
@@ -250,7 +270,7 @@ public sealed class ReflectionBuffer
             _occlusion[33] = ao.Intensity;
             _occlusion[34] = quality == null ? ao.Samples : ao.SamplesFor(quality);
             var eye = scene.Lighting!.Value.EyeTime;
-            (_occlusion[36], _occlusion[37], _occlusion[38]) = (eye.X, eye.Y, eye.Z);
+            (_occlusion[36], _occlusion[37], _occlusion[38], _occlusion[39]) = (eye.X, eye.Y, eye.Z, ao.HalfResolution ? 2 : 1);
         }
 
         Probes = 0;
@@ -277,7 +297,7 @@ public sealed class ReflectionBuffer
         var ssr = scene.Reflections!.Value;
         (int, int, int, int) key = (width, height, format, scene.CameraShot);
         string? reason = !_valid ? _pending ?? "start"
-            : key.Item1 != _key.Width || key.Item2 != _key.Height ? "resize"
+            : !rescaled && (key.Item1 != _key.Width || key.Item2 != _key.Height) ? "resize"
             : key.Item3 != _key.Format ? "format"
             : key.Item4 != _key.Shot ? "cut" : null;
         if (reason != null)
@@ -295,7 +315,7 @@ public sealed class ReflectionBuffer
         matrices[2] = Tracing ? _previous : _current;
         matrices[3] = Tracing ? _previousInverse : _currentInverse;
         Write(64, new Vector4(ssr.Intensity, ssr.MaxDistance, quality == null ? ssr.Steps : ssr.StepsFor(quality), ssr.Thickness));
-        Write(68, new Vector4(ssr.MaxRoughness, 0, Tracing ? 1 : 0, 1));
+        Write(68, new Vector4(ssr.MaxRoughness, ssr.VarySteps && scene.Temporal.HasValue ? Frame % 64 : -1, Tracing ? 1 : 0, 1));
     }
 
     /// <summary>Set the pass flags before pushing <see cref="Data"/>. Camera views and glass use none or only reflections.</summary>
@@ -364,34 +384,67 @@ public sealed class ReflectionBuffer
 
     private EnvironmentAtlas? _atlas;
     private EnvironmentMap? _atlasEnvironment;
+    private BakedLight? _atlasBaked;
     private readonly List<EnvironmentMap> _atlasProbes = [];
 
     /// <summary>
-    /// The scene environment stacked with its probe maps, or null without an environment. The
+    /// The scene environment stacked with its probe maps and any baked light, or null without either. The
     /// same object is returned while the maps are unchanged, so hosts upload it once.
     /// </summary>
     public EnvironmentAtlas? Atlas(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        if (scene.Environment?.Map is not { } map)
+        var map = scene.Environment?.Map;
+        var baked = scene.BakedLight;
+        if (map == null)
         {
-            _atlas = null;
+            if (baked != null && _atlas != null && _atlasEnvironment == null && ReferenceEquals(baked, _atlasBaked)) return _atlas;
+            _atlas = baked == null ? null : new EnvironmentAtlas(baked.Pixels, baked.Width, baked.Height, 0);
+            _atlasBaked = baked;
             _atlasEnvironment = null;
             _atlasProbes.Clear();
-            return null;
+            return _atlas;
         }
         var probes = scene.ReflectionProbes;
-        bool same = _atlas != null && ReferenceEquals(map, _atlasEnvironment) && probes.Count == _atlasProbes.Count;
+        bool same = _atlas != null && ReferenceEquals(map, _atlasEnvironment) && ReferenceEquals(baked, _atlasBaked) && probes.Count == _atlasProbes.Count;
         for (int i = 0; same && i < probes.Count; i++) same = ReferenceEquals(probes[i].Map, _atlasProbes[i]);
         if (same) return _atlas;
         _atlasEnvironment = map;
+        _atlasBaked = baked;
         _atlasProbes.Clear();
         foreach (var probe in probes) _atlasProbes.Add(probe.Map);
+        if (baked != null) return _atlas = Share(map, probes, baked);
         if (probes.Count == 0)
             return _atlas = new EnvironmentAtlas(map.Pixels, map.Width, map.Height, 1);
         var pixels = new Half[map.Pixels.Length * (probes.Count + 1)];
         map.Pixels.CopyTo(pixels, 0);
         for (int i = 0; i < probes.Count; i++) probes[i].Map.Pixels.CopyTo(pixels, map.Pixels.Length * (i + 1));
         return _atlas = new EnvironmentAtlas(pixels, map.Width, map.Height * (probes.Count + 1), probes.Count + 1);
+    }
+
+    // Lit programs have no free texture slot, so baked light moves in beside or below the environment.
+    private static EnvironmentAtlas Share(EnvironmentMap map, List<ReflectionProbe> probes, BakedLight baked)
+    {
+        int layers = probes.Count + 1, tall = map.Height * layers;
+        long beside = (long)(map.Width + baked.Width) * Math.Max(tall, baked.Height), below = (long)Math.Max(map.Width, baked.Width) * (tall + baked.Height);
+        const int limit = 8192;
+        bool right = (beside <= below || tall + baked.Height > limit) && map.Width + baked.Width <= limit;
+        int width = right ? map.Width + baked.Width : Math.Max(map.Width, baked.Width);
+        int height = right ? Math.Max(tall, baked.Height) : tall + baked.Height;
+        if (width > limit || height > limit)
+            throw new ArgumentException($"The environment, reflection probes and baked light need a {width}x{height} image, more than {limit}. " +
+                "Lower TexelsPerMeter or the environment size.");
+        var pixels = new Half[width * height * 4];
+        Copy(map.Pixels, map.Width, 0, 0);
+        for (int i = 0; i < probes.Count; i++) Copy(probes[i].Map.Pixels, map.Width, 0, map.Height * (i + 1));
+        var origin = right ? (map.Width, 0) : (0, tall);
+        Copy(baked.Pixels, baked.Width, origin.Item1, origin.Item2);
+        return new(pixels, width, height, layers, map.Size + 2, origin);
+
+        void Copy(Half[] source, int columns, int x, int y)
+        {
+            for (int row = 0; row < source.Length / (columns * 4); row++)
+                source.AsSpan(row * columns * 4, columns * 4).CopyTo(pixels.AsSpan(((y + row) * width + x) * 4));
+        }
     }
 }

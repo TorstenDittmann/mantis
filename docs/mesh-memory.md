@@ -1,0 +1,112 @@
+# Mesh memory and streamed uploads
+
+[Documentation](README.md) · [Visibility and detail levels](visibility.md) · [Render profiling](render-profiling.md) · [Detail that loads as the camera moves](detail-streaming.md)
+
+By default a [`Mesh`](../src/Mantis.Rendering/Scene.cs) keeps its `Vertex[]` and `uint[]` in memory for its whole life, and the GPU holds the same 48 bytes per vertex and four bytes per index. That suits meshes that change, get picked or collide. A large static world needs less. The settings here, each off until a game asks for it, cut the memory and spread the cost of an area over frames. They work the same on the desktop and in the browser.
+
+## Compact vertices and 16-bit indices
+
+```csharp
+host.CompactGeometry = true; // before the first draw
+```
+
+The renderer then packs static meshes as it uploads them. The arrays in the game stay as they are.
+
+| Part | Full | Compact |
+| --- | --- | --- |
+| Position | 12 bytes | 12 bytes, exact |
+| Normal | 12 bytes | 28 bits, within 0.03° |
+| Color | 16 bytes | 4 bytes, about as precise as an sRGB texture. 8 bytes for values outside 0 to 1 and for shader data |
+| UV | 8 bytes | 4 bytes, within 1/8192. 8 bytes, exact, for UVs far outside 0 to 1, or 4 when V is always zero |
+| Vertex | 48 bytes | 24, 28 or 32 bytes |
+| Index | 4 bytes | 2 bytes up to 65,536 vertices, else 4 |
+
+Each mesh gets the smallest form that keeps its data. A mesh keeps the full vertex when a value is not finite, when a normal is neither zero nor one unit long, or when a color exceeds the range of a half float. Skinned meshes, interface meshes and meshes that call `MarkVerticesChanged` always do. Meshes with a [surface shader](surface-shaders.md) can hold numbers in their vertex colors. Those stay within 1/2048 up to a value of 32, and a mesh with larger ones keeps the full vertex. Custom vertex functions need no change: they receive the unpacked values.
+
+Positions stay exact, so depth, shadows and motion vectors are the same bit for bit. Colors can differ by one step of 255. Each vertex layout needs its own pipelines, which the [pipeline cache](pipeline-cache.md) stores with the others.
+
+## Keep the CPU copy compressed
+
+```csharp
+house.CompressCpuCopy();
+```
+
+Picking, decals, simplification and the game's own code can still read `Vertices` and `Indices`. A background thread compresses both arrays without loss a few seconds after the call. In a game's town of 41 million vertices, they shrank to under a third. Reading them expands them again, a few milliseconds per megabyte, and the result stays for a few seconds. Vertices of a compressed mesh cannot change in place. Browser builds have no background thread and keep the arrays.
+
+Use it for meshes that something still reads now and then. For the rest, drop the copy.
+
+## Drop the CPU copy
+
+```csharp
+var house = new Mesh(vertices, indices);
+house.DropCpuCopy();
+```
+
+The renderer lets go of both arrays once they are on the GPU. On the desktop, meshes that no renderer has drawn after two seconds, such as nearer detail levels, wait compressed. The game must not hold the arrays either. `VertexCount`, `IndexCount`, bounds, culling, shadows and detail levels keep working. From the call on, reading `Vertices` or `Indices` throws an error that names the mesh. That is true on every host, also headless and before the upload, so a replay cannot depend on when a frame was drawn. These need the arrays:
+
+- [picking](picking.md) in views that show the mesh, and [decals](decals.md) on it
+- colliders, navigation and voxel conversion built from it
+- `MeshReducer` and `LodProxy`, and building a [detail hierarchy](visibility.md) from it
+- [light baking](baked-light.md)
+- a [rain map](weather.md#shelter-from-the-scene) that the mesh shelters. `RainMap.Casters` can leave it out
+
+Do that work first, use a simpler mesh for it, compress the copy instead, or give the mesh a way to load its data again:
+
+```csharp
+house.DropCpuCopy(() => LoadHouse("mill"));
+```
+
+The function must return equal data each time and can run on any thread. The result is shared, and let go a few seconds later.
+
+It also decides what happens on the GPU. With a reload function, buffers that leave the scene are released like any others, and the mesh loads again when it returns. Without one the renderer keeps the buffers until the mesh itself is collected, and counts those out of the scene in `GpuHost.PinnedBytes`. A second renderer, or one created after a lost device, cannot draw a mesh without a reload function and says so.
+
+Meshes that wrap the same arrays share them, so dropping one drops all. Give a mesh its material and surface shader variants before you drop it: a variant that needs more precise colors cannot get them from a copy that is gone. Skinned meshes and meshes whose vertices change in place cannot drop their copy.
+
+The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
+
+## Stream an area
+
+`GpuHost.Preload` uploads everything with the next draw. `Stream` spreads it:
+
+```csharp
+host.StreamBytesPerFrame = 2 << 20; // 4 MiB by default, 64 KiB at least
+UploadArea next = host.Stream(area.Batches);
+
+// Each frame, until the area is on the GPU:
+host.Draw(scene);
+if (next.Ready)
+{
+    scene.Batches.AddRange(area.Batches);
+    // After the first draw that shows it:
+    next.Dispose();
+}
+```
+
+All streamed areas together upload at most the budget with each frame. Large buffers and images go in pieces. On the desktop a worker thread sorts triangles, packs vertices and measures bounds a few frames ahead. The browser has one thread and prepares each mesh when its turn comes, so the budget limits its uploads but not that work.
+
+The area holds its uploads until it is disposed. Dispose it once the scene draws the batches, or to give up on it. `UploadedBytes` on the area reports its progress and `GpuHost.StreamedBytes` the last frame. An error while preparing, such as a reload function that throws, comes out of `Ready`.
+
+A batch that is drawn before its area is ready appears at once and complete. Its missing uploads then go with that frame, outside the budget. Pictures therefore never depend on the speed of the machine, and captures and replays need no special handling. For the same reason `Ready` depends on the renderer: use it to decide when to show something or when to open a loading door, never in simulation code.
+
+`Stream` covers what `Preload` covers: static geometry, instances and 2D material images, in the lighting mode of the next draw. It skips interface meshes, skins, revised arrays, 3D textures and pipelines.
+
+## Measure it
+
+The [frame profile](render-profiling.md) reports `geometryBytes`, `pinnedBytes`, `uploadedBytes` and `streamedBytes`. To compare the settings on a generated town, run:
+
+```sh
+dotnet run tests/mesh-memory-smoke.cs -- --measure 300
+```
+
+On a four-core Linux machine with a software Vulkan driver, entering an area of 300 houses with 4.65 million vertices took:
+
+| | GPU geometry | Managed heap once drawn | Largest upload in a frame | Worst frame |
+| --- | --- | --- | --- | --- |
+| Default, with `Preload` | 331 MB | 439 MB | 331 MB | 2,375 ms |
+| `CompactGeometry` | 166 MB | 439 MB | 165 MB | 3,021 ms |
+| and `DropCpuCopy` | 166 MB | 7 MB | 165 MB | 3,174 ms |
+| and `Stream` at 4 MiB per frame | 166 MB | 5 MB | 2.2 MB | 14 ms, ready after 136 frames |
+
+The heap includes the sorted indices that the renderer keeps for meshes with a CPU copy. Without streaming, packing makes the frame that uploads slower. These numbers show the change on one machine and are not a hardware claim.
+
+`dotnet run tests/mesh-memory-smoke.cs` draws a yard that needs every layout on both backends. It requires compact frames to stay within 2 of 255 of full ones, and dropped, reloaded and streamed frames to match them exactly.

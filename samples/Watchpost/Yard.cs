@@ -25,7 +25,7 @@ internal sealed class Yard
     private static Mesh Cube(Vector4 color, float roughness, float metallic = 0) =>
         new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(color, metallic, roughness) };
 
-    public Scene Draw(ProjectGame game, float aspect)
+    public Scene Draw(ProjectGame game, ProjectGame.Look look, float aspect)
     {
         var scene = new Scene
         {
@@ -44,21 +44,21 @@ internal sealed class Yard
             Box(scene, _brass, new(point.X, .02f, point.Y), new(.4f, .04f, .4f), Vector4.One);
 
         // Guard: body, head and a visor on the side it faces.
-        var guard = game.Guard;
-        var forward = new Vector3(Sin(game.Yaw), 0, Cos(game.Yaw));
-        var turn = CreateRotationY(game.Yaw);
+        var guard = look.Guard;
+        var forward = new Vector3(Sin(look.Yaw), 0, Cos(look.Yaw));
+        var turn = CreateRotationY(look.Yaw);
         Add(scene, _guard, CreateScale(.6f, 1.4f, .6f) * turn * CreateTranslation(guard + new Vector3(0, .7f, 0)), Vector4.One);
         Add(scene, _guard, CreateScale(.42f) * turn * CreateTranslation(guard + new Vector3(0, 1.62f, 0)), Vector4.One);
         Add(scene, _signal, CreateScale(.34f, .1f, .08f) * CreateTranslation(0, 0, .22f) * turn *
             CreateTranslation(guard + new Vector3(0, 1.66f, 0)), new(.95f, .9f, .6f, 1));
 
-        var intruder = game.Intruder;
+        var intruder = look.Intruder;
         Box(scene, _intruder, intruder + new Vector3(0, .8f, 0), new(.5f, 1.6f, .5f), Vector4.One);
 
         // View cone edges on the ground.
         foreach (float side in new[] { -1f, 1f })
         {
-            float angle = game.Yaw + side * ProjectGame.Cone.HalfAngle;
+            float angle = look.Yaw + side * ProjectGame.Cone.HalfAngle;
             Line(scene, guard + new Vector3(0, .03f, 0), guard + new Vector3(Sin(angle), 0, Cos(angle)) * ProjectGame.Cone.Range
                 + new Vector3(0, .03f, 0), .06f, new(.95f, .9f, .6f, 1));
         }
@@ -68,10 +68,10 @@ internal sealed class Yard
         var eye = guard + Vector3.UnitY * ProjectGame.EyeHeight;
         var chest = intruder + Vector3.UnitY * ProjectGame.ChestHeight;
         if (game.Sight.Result == SightResult.Seen) Line(scene, eye, chest, .08f, new(.2f, .95f, .3f, 1));
-        else if (game.Sight.Result == SightResult.Occluded) Line(scene, eye, game.Sight.Point, .08f, new(.95f, .2f, .15f, 1));
+        else if (game.Sight.Result == SightResult.Occluded) Line(scene, eye, look.SightPoint, .08f, new(.95f, .2f, .15f, 1));
 
         if (game.Memory.Known)
-            Box(scene, _signal, game.Memory.LastSeen + new Vector3(0, .6f, 0), new(.12f, 1.2f, .12f), new(1, .8f, .1f, 1));
+            Box(scene, _signal, look.LastSeen + new Vector3(0, .6f, 0), new(.12f, 1.2f, .12f), new(1, .8f, .1f, 1));
         if (game.LastNoise is { } noise)
             for (int i = 0; i < 12; i++)
             {

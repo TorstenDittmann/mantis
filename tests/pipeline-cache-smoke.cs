@@ -45,10 +45,10 @@ JsonObject Fixture(string surface) => new()
 
 // One run of the native fixture: the opened line, one line per step and the totals.
 (JsonNode Opened, JsonNode[] Steps, JsonNode Totals, Rgb[] Frames) Native(string folder, JsonObject fixture, string cache, string label,
-    string? output, int keep = 4)
+    string? output, int keep = 4, bool prepare = false)
 {
     var lines = RenderProbe.Lines(RenderProbe.NativeWithInput(folder, TimeSpan.FromSeconds(600), fixture.ToJsonString(),
-        $"{Width}", $"{Height}", cache, $"{keep}"));
+        [$"{Width}", $"{Height}", cache, $"{keep}", .. prepare ? new[] { "prepare" } : []]));
     Check.Equal(effects.Length + 2, lines.Length);
     var frames = new Rgb[effects.Length];
     for (int i = 0; i < effects.Length; i++)
@@ -123,6 +123,17 @@ async Task Desktop(string root, JsonObject original, JsonObject edited, string? 
     for (int i = 0; i < effects.Length; i++) Check.That(updated.Frames[i].SameAs(changed.Frames[i]), effects[i]);
     Console.WriteLine($"desktop: a changed driver stamp discarded the cache and all {compiled} pipelines compiled again");
 
+    // Prepare builds what every step needs before the first one draws, and records it for the next run too.
+    var preparedCache = Path.Combine(root, "prepared-cache");
+    var prepared = Native(folder, original, preparedCache, "prepared", output, prepare: true);
+    foreach (var step in prepared.Steps) Check.That((int)step["Compiled"]! == 0, step.ToJsonString());
+    for (int i = 0; i < effects.Length; i++)
+        Check.That(prepared.Frames[i].MaxChannelDifference(cold.Frames[i]) <= 1, (effects[i], prepared.Frames[i].MaxChannelDifference(cold.Frames[i])));
+    var reopened = Native(folder, original, preparedCache, "reopened", output, prepare: true);
+    Check.That((int)reopened.Opened["Warmed"]! > 20 && (int)reopened.Totals["Compiled"]! == 0
+        && (int)reopened.Totals["ModulesCompiled"]! == 0, reopened.Totals.ToJsonString());
+    Console.WriteLine($"desktop: with every step prepared, none of the {effects.Length} compiled a pipeline when it first drew");
+
     // Offscreen hosts leave caching off unless asked.
     var off = Native(folder, original, "off", "off", null);
     Check.That(!(bool)off.Opened["Cache"]! && (int)off.Totals["Compiled"]! == compiled, off.Totals.ToJsonString());
@@ -180,9 +191,10 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         ExecutablePath = string.IsNullOrEmpty(path) ? null : path,
         Args = RenderProbe.SoftwareWebGpu,
     });
-    object Request(JsonObject fixture, bool cache = true, bool clear = false, int keep = 4) =>
-        new { width = Width, height = Height, fixture = fixture.DeepClone(), cache, clear, keep };
+    object Request(JsonObject fixture, bool cache = true, bool clear = false, int keep = 4, bool background = false, bool replay = false, bool prepare = false) =>
+        new { width = Width, height = Height, fixture = fixture.DeepClone(), cache, clear, keep, background, replay, prepare };
     static Rgb Frame(JsonNode step) => Rgb.FromPng(Convert.FromBase64String((string)step["png"]!));
+    static Rgb Replayed(JsonNode step) => Rgb.FromPng(Convert.FromBase64String((string)step["replayed"]!));
     static JsonNode[] Steps(JsonNode result) => [.. result["steps"]!.AsArray().Select(s => s!)];
 
     // A cold start: an empty cache in a fresh browser profile.
@@ -194,6 +206,42 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
     Check.That(compiled > 20 && (int)cold["totals"]!["hits"]! == 0, cold["totals"]!.ToJsonString());
     // The C# host reads the same counters from the page.
     Check.Equal(compiled, (int)cold["host"]!["Compiled"]!);
+
+    // A page that compiles in the background holds back the first frame of a new effect until its pipelines are
+    // ready, and nothing it compiles blocks. A held frame restarts the temporal and reflection histories like a
+    // camera cut, so the frames compared start both pages from a fresh history.
+    await using (var context = await Launch())
+    {
+        var blocking = await Load(context, "blocking", Request(original, cache: false, replay: true));
+        var background = await Load(context, "background", Request(original, cache: false, background: true, replay: true));
+        var steps = Steps(background);
+        var expected = Steps(blocking);
+        for (int i = 0; i < effects.Length; i++)
+        {
+            Check.That((int)steps[i]["held"]! > 0 == (int)expected[i]["compiled"]! > 0, (effects[i], steps[i]["held"]!.ToJsonString()));
+            int difference = Replayed(steps[i]).MaxChannelDifference(Replayed(expected[i]));
+            Check.That(difference <= 1, (effects[i], difference));
+        }
+        foreach (bool behind in new[] { true, false })
+        {
+            var prepared = await Load(context, behind ? "prepared" : "prepared-blocking",
+                Request(original, cache: false, background: behind, replay: true, prepare: true));
+            var left = prepared["left"]!.AsArray().Select(n => (int)n!).ToArray();
+            Check.That(left[0] > 20 && left[^1] == 0 && left.Zip(left.Skip(1)).All(p => p.First >= p.Second), string.Join(" ", left));
+            var ready = Steps(prepared);
+            for (int i = 0; i < effects.Length; i++)
+            {
+                Check.That((int)ready[i]["held"]! == 0 && (int)ready[i]["compiled"]! == 0, (effects[i], ready[i]["held"]!.ToJsonString(), ready[i]["compiled"]!.ToJsonString()));
+                int difference = Replayed(ready[i]).MaxChannelDifference(Replayed(expected[i]));
+                Check.That(difference <= 1, (effects[i], difference));
+            }
+            Console.WriteLine($"browser: {left[0]} pipelines prepared {(behind ? "in the background" : "while blocking")}, and no step held a frame or compiled");
+        }
+        Check.Equal(0, (int)background["blocking"]!);
+        int requested = (int)background["totals"]!["compiled"]!;
+        Check.Equal((int)blocking["totals"]!["compiled"]!, requested);
+        Console.WriteLine($"browser: compiling in the background blocked for none of {requested} pipelines, {(int)blocking["blocking"]!} without, and drew the same frames");
+    }
 
     // Restart the browser on the same profile: every pipeline is compiled before .NET draws.
     await using (var context = await Launch())

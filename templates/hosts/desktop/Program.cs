@@ -1,19 +1,25 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Graphics;
 using Mantis.Native;
 using Mantis.Rendering;
 using MantisProject;
 
+CrashReporter? crashes = null;
 try
 {
     if (args.Length == 0) args = ["play"];
     if (args[0] is not ("play" or "capture" or "sequence" or "benchmark"))
         throw new ArgumentException("Expected play, capture, sequence or benchmark.");
     string mode = args[0];
+    // A windowed benchmark plays the replay in real time instead of drawing one frame per tick offscreen.
+    bool windowed = mode == "benchmark" && args.Contains("--windowed");
+    if (windowed) args = [.. args.Where(a => a != "--windowed")];
     var options = new Dictionary<string, string>();
     for (int i = 1; i < args.Length; i += 2)
     {
@@ -47,6 +53,14 @@ try
     int height = Number("--height", 720, 180, 4096);
     int frames = mode == "benchmark" ? Number("--frames", 120, 1, 36_000) : 0;
     string? path = null;
+    // Where the time of the frames around the slowest ones went. See docs/frame-traces.md.
+    string? tracePath = mode is "play" or "benchmark" ? Take("--trace") : null;
+    if (tracePath != null)
+    {
+        tracePath = Path.GetFullPath(tracePath);
+        if (!tracePath.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.Exists(tracePath))
+            throw new ArgumentException("Choose a new JSON path for --trace.");
+    }
     // A debug pass draws one channel of the lit world, such as normals or object IDs. See docs/render-debug.md.
     // A sequence draws the channel on every frame. Motion needs the tick before each frame, so it stays a capture.
     var debug = mode is "capture" or "sequence" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
@@ -95,11 +109,16 @@ try
         if (!soundPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(soundPath))
             throw new ArgumentException("Choose a new WAV path for the sound.");
     }
+    // Reports are for players, so only play writes them. Until the game names itself, they go by its product name.
+    var assembly = typeof(ProjectGame).Assembly;
+    if (mode == "play")
+        crashes = new CrashReporter(assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? "Game", assembly);
     Mantis.Game.Game game = new ProjectGame();
+    if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
-        throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
+        throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
     if (game.Cinematic) is3D = true;
     string? profiles = null;
@@ -111,29 +130,39 @@ try
         profiles = Path.Combine(local, "Mantis", "Profiles");
         player.Profile.OpenFiles(profiles);
     }
+    if (mode == "play" && from == null && tick < 0 && game is ICrashReportGame crashed && crashes?.TakePrevious() is { } previousCrash)
+        crashed.PreviousCrash(previousCrash);
     GameSession session;
     string? runId = null;
     if (from != null)
     {
-        session = GameSession.VerifyRecording(game, from, out runId);
+        try { session = GameSession.VerifyRecording(game, from, out runId); }
+        catch (Exception e) when (e is InvalidDataException or IOException or JsonException) { throw new UsageException(e.Message, e); }
         if (tick > session.LastTick)
-            throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
+            throw new UsageException($"Trace ends at tick {session.LastTick}.");
     }
     else session = new GameSession(game, seed);
     if (reloadSignal != null) session.KeepInputHistory();
+    if (crashes != null)
+    {
+        session.KeepRecentInputs();
+        crashes.Session = session;
+    }
 
     if (tick < 0) tick = mode == "capture" && from != null ? session.LastTick : 0;
     // Motion compares two frames, so draw the previous tick first.
     int first = debug == DebugView.Motion && tick > 0 ? tick - 1 : tick;
     if (session.Seek(first) != first)
-        throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
+        throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
-    using var host = new NativeHost(width, height, mode != "play", game.Title, quality)
+    using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark", Debug = debug, KeepPixels = pixelX >= 0
+        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
     };
+    crashes?.Attach(host);
+    host.Trace.Detailed = tracePath != null;
     if (pixelX >= width || pixelY >= height)
         throw new ArgumentException($"--x and --y must lie inside the {width} by {height} frame.");
     int litFrames = 0, lastLitSamples = 1;
@@ -237,13 +266,46 @@ try
             ["pass"] = debug == DebugView.None ? null : RenderDebug.Name(debug), ["draws"] = draws, ["pixel"] = pixel
         };
     }
-    // Live play presents every display refresh. Between ticks, an interpolating game draws
-    // partway from the previous tick so 120 Hz and faster displays show smooth motion.
+    // Live play presents every display refresh. Between ticks, a frame shows the world partway
+    // from the previous tick, so the frame rate never depends on the tick rate.
     void DrawBlended(float blend)
     {
         (width, height) = (host.Width, host.Height);
         game.Output = new(width, height);
-        host.Draw(game.Draw(is3D, (float)width / height, yaw, blend));
+        host.Trace.Blended(blend);
+        host.Trace.Enter(FramePhase.Scene);
+        var scene = game.Draw(is3D, (float)width / height, yaw, blend);
+        host.Draw(scene);
+    }
+    // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
+    // Returns false when the player closes the window meanwhile.
+    bool PrepareLooks()
+    {
+        var hud = new Hud();
+        bool Bar(float done)
+        {
+            foreach (var input in host.PollInputs(false))
+                if (input.Name == "quit" || input.Name == "escape" && input.Value != 0) return false;
+            float aspect = (float)host.Width / host.Height;
+            var scene = new Scene { ClearColor = new(.02f, .027f, .06f, 1) };
+            hud.Begin(aspect);
+            hud.Meter(new(hud.Width / 2 - 80, hud.Height / 2 - 1, 160, 2), done, new(1, 1, 1, .12f), new(1, .94f, .8f, 1));
+            hud.AppendTo(scene);
+            host.Draw(scene);
+            return true;
+        }
+        game.Output = new(host.Width, host.Height);
+        foreach (var look in game.Looks(is3D, (float)host.Width / host.Height))
+        {
+            // Keep what the looks upload until play shows it, and between two visits to the same place.
+            host.UploadCacheLimit = 256L << 20;
+            host.Prepare(look);
+            if (!Bar(0)) return false;
+        }
+        int total = host.PendingPipelines;
+        for (int left = total; left > 0; left = host.BuildPrepared())
+            if (!Bar(1 - (float)left / total)) return false;
+        return true;
     }
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
@@ -299,7 +361,8 @@ try
             ["effects"] = Json.List(host.ActiveEffects),
             ["occlusionStatus"] = host.OcclusionStatus, ["reflectionStatus"] = host.ReflectionStatus,
             ["reflectionResets"] = host.ReflectionResets,
-            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowRedraws"] = host.LocalShadowRedraws,
+            ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
             ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
             ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
@@ -310,11 +373,13 @@ try
         return 0;
     }
     // MANTIS_STARTUP_FRAMES=N ends play after N frames reached the window, for timing launches. See docs/pipeline-cache.md.
-    int startupFrames = mode == "play" && int.TryParse(Environment.GetEnvironmentVariable("MANTIS_STARTUP_FRAMES"),
+    // A windowed benchmark ends after --frames shown frames, or with the replay.
+    int startupFrames = windowed ? frames : mode == "play" && int.TryParse(Environment.GetEnvironmentVariable("MANTIS_STARTUP_FRAMES"),
         CultureInfo.InvariantCulture, out int n) && n > 0 ? n : 0;
     var startupIntervals = new List<double>();
     if (audio != null) Play(audio);
-    JsonObject? measurements = mode == "benchmark" ? Measure() : startupFrames > 0 ? StartupRun() : null;
+    else if (windowed) Play(null);
+    JsonObject? measurements = windowed ? null : mode == "benchmark" ? Measure() : startupFrames > 0 ? StartupRun() : null;
     string Receipt() => new JsonObject
     {
         ["scenario"] = game.Title, ["path"] = path, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw, ["width"] = width,
@@ -324,24 +389,28 @@ try
         ["build"] = game.Build, ["runId"] = runId, ["followingReplay"] = follow, ["driver"] = host.Driver,
         ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases,
         ["worldFormat"] = host.WorldFormat, ["hdrStatus"] = host.HdrStatus, ["hdrReason"] = host.HdrReason,
-        ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+        ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowRedraws"] = host.LocalShadowRedraws,
+        ["localShadowsDropped"] = host.LocalShadowsDropped,
         ["shadowCascades"] = host.ShadowCascades,
         ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
         ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
+        ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
-        ["underruns"] = audio.Underruns }
+        ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }
     }.ToJsonString();
+    if (tracePath != null) File.WriteAllText(tracePath, host.TraceJson() + Environment.NewLine);
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
 
-    void Play(NativeAudio sound)
+    void Play(NativeAudio? sound)
     {
-        var effects = new AudioPlayer(sound);
+        if (!PrepareLooks()) return;
+        var effects = sound == null ? null : new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
         var reloader = reloadSignal == null ? null : new Reloader(reloadSignal, reloadCaptures, profiles, session, host, output,
@@ -353,6 +422,9 @@ try
         bool editing = Editing();
         while (true)
         {
+            crashes?.Frame(game.Tick);
+            if (sound != null) crashes?.Check(sound);
+            host.Trace.Enter(FramePhase.Events);
             foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;
@@ -368,12 +440,12 @@ try
                 }
                 if (input.Value != 0 && key == "m")
                 {
-                    sound.ToggleMute();
+                    sound?.ToggleMute();
                     continue;
                 }
                 if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
                 {
-                    sound.Stop();
+                    sound?.Stop();
                     pending.Clear();
                     controls?.Reset();
                     if (key == "p" && game is IProfileGame profiled) profiled.Profile.Close();
@@ -413,6 +485,8 @@ try
             var now = timer.Elapsed;
             int steps = clock.Advance(now - previous);
             previous = now;
+            host.Trace.Enter(FramePhase.Simulation);
+            int stepped = 0;
             bool held = false;
             for (int i = 0; i < steps; i++)
             {
@@ -437,7 +511,8 @@ try
                     controls.Reset();
                     editing = !editing;
                 }
-                effects.Advance(game);
+                stepped++;
+                effects?.Advance(game);
                 foreach (var item in game.Events)
                     if (game.RumbleFor(item) is { } rumble)
                         host.Rumble(rumble.Strong, rumble.Weak, TimeSpan.FromMilliseconds(rumble.Milliseconds));
@@ -445,15 +520,19 @@ try
             // A finished or exhausted run holds its last tick instead of blending toward it.
             held |= game.IsComplete && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
-            if (held) sound.HoldLoops();
+            if (held) sound?.HoldLoops();
+            host.Trace.Stepped(game.Tick, stepped);
+            host.Trace.Enter(FramePhase.Host);
             if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
             else DrawBlended(held ? 1 : clock.Blend);
+            // A benchmark measures the replay from its first tick, not from wherever it is after the first draw's compiles.
+            if (windowed && host.Trace.Frame == 1) previous = timer.Elapsed;
             if (startupFrames > 0)
             {
                 long presented = host.Presentation.Presented;
                 if (presented > 1) startupIntervals.Add((timer.Elapsed - shown).TotalMilliseconds);
                 if (presented > 0) shown = timer.Elapsed;
-                if (presented >= startupFrames) return;
+                if (presented >= startupFrames || windowed && held) return;
             }
         }
     }
@@ -502,18 +581,23 @@ try
         double lastSimulation = 0, lastScene = 0;
         // GPU time per frame stage from timestamp queries. Results trail the frame by a few frames.
         var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
+        var gpuOverlaps = new double[gpuTotals.Length];
         var gpuFrames = new int[gpuTotals.Length];
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
         for (int i = 0; i < frames; i++)
         {
             long before = Stopwatch.GetTimestamp();
+            host.Trace.Enter(FramePhase.Simulation);
             if ((from != null && game.Tick >= session.LastTick) || !session.Step())
             {
                 session.Seek(tick);
                 host.ResetHistory();
             }
             long stepped = Stopwatch.GetTimestamp();
+            host.Trace.Stepped(game.Tick, 1);
+            host.Trace.Blended(1);
+            host.Trace.Enter(FramePhase.Scene);
             game.Output = new(width, height);
             var scene = game.Draw(is3D, (float)width / height, yaw);
             long drawn = Stopwatch.GetTimestamp();
@@ -536,7 +620,11 @@ try
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             foreach (var stage in host.LastPlan.Stages)
-                if (host.GpuStageMs(stage) is double g) { gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++; }
+                if (host.GpuStageMs(stage) is double g)
+                {
+                    gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
+                    gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
+                }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -610,7 +698,8 @@ try
             ["effects"] = Json.List(host.ActiveEffects),
             ["occlusionStatus"] = host.OcclusionStatus, ["reflectionStatus"] = host.ReflectionStatus,
             ["reflectionResets"] = host.ReflectionResets,
-            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowsDropped"] = host.LocalShadowsDropped,
+            ["localShadowFaces"] = host.LocalShadowFaces, ["localShadowRedraws"] = host.LocalShadowRedraws,
+            ["localShadowsDropped"] = host.LocalShadowsDropped,
             ["shadowCascades"] = host.ShadowCascades,
             ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
             ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
@@ -647,6 +736,8 @@ try
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
+            ["gpuOverlaps"] = GpuStages(stage => gpuFrames[(int)stage] == 0 ? null : gpuOverlaps[(int)stage] / gpuFrames[(int)stage]),
+            ["gpuLoss"] = GpuStages(stage => host.GpuStageLoss(stage)),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,
@@ -666,6 +757,7 @@ try
 catch (Exception ex)
 {
     Console.Error.WriteLine($"Mantis native host: {ex.Message}");
+    if (ex is not UsageException && crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
     return 2;
 }
 
@@ -690,6 +782,9 @@ static string Capture(string path, Func<string> describe, Action<string> draw)
         File.Delete(temp + ".json");
     }
 }
+
+// A mistake in the command, not a crash.
+internal sealed class UsageException(string message, Exception? inner = null) : ArgumentException(message, inner);
 
 // Receipts are JSON nodes rather than anonymous objects, so trimmed exports serialize them without reflection.
 internal static class Json

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public class StaticGeometryTests
 {
     private static Instance At(float x, float z = .5f) =>

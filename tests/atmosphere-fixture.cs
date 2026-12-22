@@ -13,10 +13,17 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A sunlit doorway in fog. Frame fields: variant, steps (zero picks the host tier), shadow mode
-// (0 single map, 1 cascades), clouds, time in ticks, HDR.
+// (0 single map, 1 cascades), clouds, time in ticks, HDR, half resolution,
+// frames of temporal anti-aliasing before the picture. The last two may be left out.
 internal static partial class Program
 {
-    internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3;
+    internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
+    // The same lamp with half its scatter, with half the scale of all lights, with no scatter and with no scale.
+    internal const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
+    // A spotlight in fog that thins with height, the same without fog, and the lamp without fog.
+    internal const int SpotFog = 11, SpotClear = 12, LampClear = 13;
+    // The lamp inside a ball of even smoke, which is stepped, and the lamp in fog with a volume too thin to see.
+    internal const int SteppedLamp = 14, FaintVolume = 15;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -38,55 +45,69 @@ internal static partial class Program
     {
         int variant = f[0], steps = f[1], cascades = f[2], clouds = f[3], ticks = f[4], hdr = f[5];
         float seconds = ticks / 60f;
+        bool half = f.Length > 6 && f[6] != 0;
+        // An indoor scene has a zero sun direction. Its default-material wall also reads the cloud shadow.
+        bool sunless = variant >= SunlessClear;
         var result = new Scene
         {
             ViewProjection = Matrix4x4.CreateLookAt(Eye, new(0, 1.4f, 0), Vector3.UnitY)
                 * Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3, (float)width / height, .1f, 60),
             Lighting = new Lighting(Lighting.DirectionalShadow(new(0, 0, 0), ToSun, 30, 2048),
-                new(Eye, seconds), new(ToSun, 1), default, default),
+                new(Eye, seconds), new(sunless ? default : ToSun, 1), default, default),
             ClearColor = new(.2f, .25f, .3f, 1),
             HdrExposure = hdr != 0 ? 0 : null,
+            Temporal = Warm(f) != 0 ? new TemporalAntialiasing() : null,
         };
         if (cascades != 0)
             result.SunShadows = new SunShadows { Cascades = 3, Distance = 40, Resolution = 1024, ContactLength = 0 };
-        if (variant != Clear)
+        if (variant is not (Clear or SunlessClear or SpotClear or LampClear))
         {
             result.Atmosphere = new Atmosphere
             {
-                Density = variant == Smoke ? .01f : .06f, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
-                SunIntensity = variant == Dark ? 0 : 1, Ambient = new(.02f, .02f, .025f), Distance = 40, Steps = steps,
-                LocalLights = variant == Smoke ? 1 : 0,
+                Density = variant == Smoke ? .01f : variant == SteppedLamp ? 0 : .06f, Falloff = variant == SpotFog ? .25f : 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
+                SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps, HalfResolution = half,
+                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter or SpotFog or SteppedLamp or FaintVolume ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
-                    : [],
+                    : variant == SteppedLamp ? [new FogVolume(new(2.5f, 1, 3), 3, .1f, new(.9f, .9f, .9f)) { Billows = 0 }]
+                    : variant == FaintVolume ? [new FogVolume(new(0, 1, 3), 2, 1e-4f, Vector3.One)] : [],
                 Clouds = clouds != 0
                     ? new CloudLayer { Coverage = .5f, Base = 40, Thickness = 20, Density = .05f, FeatureSize = 3,
                                        Wind = new(3, 1), Shadow = 1 }
                     : null
             };
         }
-        if (variant == Smoke)
-            result.LocalLights = [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false)];
+        if (variant is Smoke or >= SunlessLamp)
+            result.LocalLights = variant is SpotFog or SpotClear
+                ? [LocalLight.Spot(new(2.5f, 2.5f, 3), new(4, 2, .6f), 4, Vector3.Normalize(new(-.5f, -1, .2f)), .4f, .8f)]
+                : [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false) with
+                { Scatter = variant == HalfScatter ? .5f : variant == NoScatter ? 0 : 1 }];
         // The sky dome stays out of the depth prepass, so the fog reaches its full distance there.
         // HDR needs physical materials, so HDR frames show the clear color instead.
         if (hdr == 0) result.Add(Sky, Matrix4x4.CreateScale(100), Vector4.One);
         var floor = Matrix4x4.CreateScale(80, 1, 80) * Matrix4x4.CreateTranslation(0, -.5f, 0);
         // A floor without shadows still stops the fog: the depth prepass draws it with an atmosphere.
         result.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
-        result.Add(Stone, Wall.Select(w => new Instance(
+        result.Add(sunless ? Geometry.Cube : Stone, Wall.Select(w => new Instance(
             Matrix4x4.CreateScale(w.Size) * Matrix4x4.CreateTranslation(w.Center), Vector4.One)).ToArray());
         return result;
     }
+
+    private static int Warm(int[] f) => f.Length > 7 ? f[7] : 0;
 
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
 
     [JSExport]
-    public static void Render(int width, int height, int[] frame) => Renderer.Render(Build(width, height, frame));
+    public static void Render(int width, int height, int[] frame)
+    {
+        for (int i = 1; i < Warm(frame); i++) Renderer.Render(Build(width, height, frame));
+        Renderer.Render(Build(width, height, frame));
+    }
 #else
     // Usage: width height quality repeats frame... Each frame prints its plan, steps and the median
-    // wall time over the repeats, measured to an idle GPU.
+    // wall time over the repeats of the first four frames, measured to an idle GPU.
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]), repeats = int.Parse(args[3]);
@@ -95,9 +116,11 @@ internal static partial class Program
         {
             var frame = args[i + 4].Split(',').Select(int.Parse).ToArray();
             var scene = Build(width, height, frame);
+            for (int w = 1; w < Warm(frame); w++) host.Draw(scene);
             host.Draw(scene, $"{i}.png");
-            var times = new double[repeats];
-            for (int r = 0; r < repeats; r++)
+            int timed = i < 4 ? repeats : 0;
+            var times = new double[timed];
+            for (int r = 0; r < timed; r++)
             {
                 long start = Stopwatch.GetTimestamp();
                 host.Draw(scene);
@@ -108,7 +131,7 @@ internal static partial class Program
             {
                 stages = host.LastPlan.Stages.ToArray().Select(s => s.ToString()).ToArray(),
                 steps = host.AtmosphereSteps, format = host.WorldFormat, driver = host.Driver,
-                ms = repeats > 0 ? times[repeats / 2] : 0
+                ms = timed > 0 ? times[repeats / 2] : 0
             }));
         }
     }

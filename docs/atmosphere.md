@@ -1,6 +1,6 @@
 # Fog, light shafts and clouds
 
-[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Doorway test](../tests/atmosphere-smoke.cs)
+[Render plan](render-graph.md) · [Sun shadows](sun-shadows.md) · [Local lights](local-lights.md) · [HDR](hdr.md) · [Day and night](day-night.md) · [Doorway test](../tests/atmosphere-smoke.cs) · [Room test](../tests/fog-box-smoke.cs)
 
 Sunlight through a doorway lights a beam of fog on the far side of the wall. Fog in the wall's shadow is lit only by the sky. `Scene.Atmosphere` adds this light to a lit scene. It also adds local smoke, glows around lanterns, and a moving cloud layer that shadows the ground and the fog.
 
@@ -29,27 +29,64 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `Falloff` | 0.12 | Exponential density falloff per unit above `Height`. Zero gives uniform fog. |
 | `Albedo` | (0.9, 0.92, 0.95) | Share of extinguished light that is scattered, per channel. |
 | `Anisotropy` | 0.55 | Henyey-Greenstein asymmetry in [-0.9, 0.9]. Positive values brighten fog when the camera looks toward a light. |
-| `SunIntensity` | 1 | Scale for scattered sunlight. Zero removes light shafts. |
+| `SunIntensity` | 1 | Scale for scattered sunlight, on top of the color in `Scene.SunLight`. Zero removes light shafts. A scene whose sun direction is zero scatters no sunlight either. |
 | `Ambient` | (0.05, 0.06, 0.075) | Unshadowed linear sky light scattered in every direction. |
-| `LocalLights` | 1 | Scale for scattered point and spot lights. |
+| `LocalLights` | 1 | Scale for scattered point and spot lights, times the `Scatter` of [each light](local-lights.md#choose-intensity-range-and-cone). |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
 | `Steps` | 0 | Samples per pixel. Zero uses the quality tier: 12 for review, 24 for standard and auto, 48 for cinematic. |
-| `Volumes` | none | Up to eight spheres of smoke. Density fades to zero at the radius. Billows move with `Drift` in units per second. |
+| `HalfResolution` | false | One ray for each 2 x 2 pixels instead of one for every pixel, for about a quarter of the samples. See [Half resolution](#half-resolution). |
+| `Volumes` | none | Up to 1,024 spheres of smoke and [boxes of dust](#fill-a-room-with-dust). A frame draws the eight that matter most. |
 | `Clouds` | null | A cloud slab between `Base` and `Base + Thickness`, moved by `Wind` in units per second. |
 
 `CloudLayer.Coverage` is the covered share of the sky. `FeatureSize` is the width of the largest cloud cells. `Density` is the extinction inside a cloud, and `Shadow` scales how much the clouds dim direct sunlight, from 0 to 1. Cloud shadows reach every lit surface, including camera views and [surface shaders](surface-shaders.md), even where no fog is visible.
 
 All motion follows `Lighting.EyeTime.W`. Pass the tick's game time, not a wall clock, and a seek shows the same clouds and smoke.
 
+## Fill a room with dust
+
+A `FogVolume` is a sphere of smoke whose density fades to zero at its radius. `FogVolume.Box` makes a box, which can fill a room up to its walls:
+
+```csharp
+var dust = FogVolume.Box(center: new(0, 1.5f, -3), halfExtents: new(3, 1.5f, 3),
+    density: .25f, albedo: new(.9f, .8f, .7f), softness: .3f) with
+{
+    Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, .4f)
+};
+scene.Atmosphere = new Atmosphere { Density = .01f, Volumes = [dust] };
+```
+
+The box adds nothing outside its faces, so dust does not reach the street or the next room. The density rises from zero over `softness` units inside each face. Make the box as large as the room, or push a face into the wall by the softness to keep the dust dense up to that wall. Sunlight through a window draws shafts in it, because every sample looks up the sun's shadow map.
+
+| Setting | Sphere | Box | Effect |
+| --- | --- | --- | --- |
+| `Billows` | 1 | 0 | How uneven the density is, from even air to smoke. |
+| `Drift` | (0, 0.3, 0) | (0, 0.3, 0) | Movement of the billows in units per second. |
+| `Rotation` | unused | none | Turns the box around its center. |
+| `Softness` | unused | 0.25 | Distance inside each face over which the density rises. Zero gives hard faces. |
+
+Walking through a door does not pop. The fog a ray crosses grows with its length inside the box, and the samples move with it.
+
+**More than eight volumes.** List every dusty room of a village and let each frame choose. Volumes rank by size on screen and by how much they hide, and the one around the eye comes first. A volume near the limit fades with its rank. The choice depends only on the frame, so a seek shows the same fog. Volumes outside the view or beyond `Distance` are not drawn. Those just outside the view can still hold a place, as with [shadows](local-lights.md#budget-shadows), so a frame may draw fewer than eight. Two volumes that rank exactly the same with room for one both fade out.
+
 ## How it is drawn
 
 The plan adds `Atmosphere`, which runs after transparent draws and before post-processing. It reads the camera depth, which the opaque pass provides, or the `Depth` prepass when contact shadows, occlusion or reflections need one anyway. One full-screen triangle marches each view ray from the eye to that depth or to `Distance`. Each sample adds the fog, the volumes, sunlight from the shadow map, cloud transmittance, sky light and the local lights listed in the pixel's light cluster. Light scattered over a step is integrated against that step's extinction. The pass blends `world × transmittance + scattered light` over the world.
 
-A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands.
+A room is short next to `Distance`, so evenly spaced samples would mostly miss it. When a ray crosses boxes, up to half its samples go between the first box it enters and the last one it leaves. The step count does not change. Rays that cross no box keep even steps.
+
+A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
+
+The glow of [local lights](local-lights.md) in the fog needs no steps. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. Without sunlight and volumes, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. Lamps light `Volumes` at every step, and there few steps show as grain close to a lamp.
 
 Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
 
 An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
+
+### Half resolution
+
+`HalfResolution` marches one ray for each 2 x 2 pixels into a half-size RGBA16F image. The pass over the world then blends the four rays around each pixel. A ray counts when little fog lies between its end and the pixel's own surface, so a tree in front of far mountains keeps a sharp edge. A pixel that no ray fits, such as a thin twig, is marched on its own. Rays on both sides of the edge of a fog box are never blended, so no dust leaks past a wall. Clouds in the sky, rain and snow are drawn at full resolution.
+
+Edges of light shafts and of lamp beams get about a pixel softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
 
 ## Limits
 
@@ -62,7 +99,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 ## Cost
 
-Each sample takes one shadow map tap. Clouds add three noise lookups, a volume adds two and a local light adds one record read. The march runs at full resolution.
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume with billows adds two and a local light adds one record read inside a volume. The march runs at full resolution unless `HalfResolution` is set.
 
 Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
@@ -77,10 +114,13 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation and the uniform layout. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation, the uniform layout and the choice among many volumes. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It holds half resolution to the same reference and compares it with full resolution pixel by pixel. It integrates a lamp and a spotlight on the CPU and compares every pixel. It checks that temporal anti-aliasing reduces the grid of steps in a lamp inside a volume. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere
+dotnet run tests/fog-box-smoke.cs -- --out artifacts/fog-box
 ```
 
-It needs the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.
+The [room test](../tests/fog-box-smoke.cs) fills a turned room with dust and compares it with its own CPU reference at 12, 24 and 48 steps. It checks that no pixel changes next door or beside the door on the street, and follows the fog over 51 steps of a walk through the door.
+
+They need the .NET SDK with the WebAssembly packs, and a Vulkan driver; the first run restores Playwright and needs Chromium.

@@ -1,6 +1,19 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.6 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.7 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+
+## From beta.6
+
+Update the tool and run `mantis prepare` for projects with custom surfaces before comparing renders. Keep shader sources and prepared assets together. Surface variants can now specialize material branches at preparation time. See the [material guide](materials.md) for details.
+
+## From beta.7
+
+`Game.Draw` now takes a fourth argument and every game draws between ticks. `Interpolates` is gone, and a game cannot opt out. A project that does not compile against the new SDK needs two changes:
+
+1. Replace `Draw(bool is3D, float aspect, float yaw)` with `Draw(bool is3D, float aspect, float yaw, float blend)`, and delete any `Interpolates` override.
+2. Use `blend` for whatever moves. See [smooth motion](projects.md#smooth-motion-on-fast-displays). A game that ignores it looks as it did before.
+
+Rules, replays, recordings and captures do not change. The tick rate is still 60 ticks per second.
 
 ## Platform scope
 
@@ -8,7 +21,7 @@ The 0.4.0-beta.6 testing scope is a C# game outside the engine checkout, a local
 | --- | --- | --- |
 | Linux x64 | Primary headless and web export target | The Linux CI workflow builds with .NET SDK 11.0.101 and tests the installed tool on Ubuntu. |
 | Windows and macOS | Preview | CI covers building, tests, installed-tool use and packaging. Report the exact OS and architecture with any failure. |
-| Web review | Chromium desktop with WebAssembly and WebGL 2 | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
+| Web review | Chromium desktop with WebAssembly and WebGPU | Local test browser is Chromium 156 on Linux with SwiftShader. Check HTTP media types and audio activation. Other browsers and mobile devices need separate checks. |
 | Native desktop | Preview | WebGPU through wgpu-native: Vulkan on Linux, Vulkan or Direct3D 12 on Windows, Metal on macOS. Windows and input come from Mantis.Platform (X11 on Linux). Physical frame rates, memory budgets, device input and audio remain unqualified. |
 
 Desktop play, native capture and rendering profiles require a suitable graphics device or a working software renderer. Headless checks, replays and export do not require a browser or GPU. A GLB is a supported model input. Only projects rebuilding .sculta text need an external Sculta installation.
@@ -18,7 +31,7 @@ Desktop play, native capture and rendering profiles require a suitable graphics 
 - **C# and projects.** Keep source, original artwork, recipes and global.json. Rebuild after changing SDKs. Engine APIs and generated host files may change. Treat the SDK as source dependencies and pin the exact tool version. Existing games keep their own code and templates.
 - **MCP.** Initialize the session and discover tool schemas at startup. Supported protocol dates are 2024-11-05, 2025-03-26, 2025-06-18 and 2025-11-25. Read isError before using results. Older clients receive JSON text. More recent clients also get structuredContent for successful calls. Tool fields may be added during the beta.
 - **Assets.** Run prepare again when a recipe, target or SDK changes. Keep hand-authored files and their licenses. SDK cache keys and generated files may change. Prepared-only games should keep a copy of the matching SDK.
-- **Recordings.** This build reads mantis.game/1, mantis.game/2 and mantis.segments/1 at 60 Hz. Preserve the original game, SDK, inputs and seed for each baseline. Use compare to detect behavior changes between builds. Replay verification within one build cannot guarantee identical pixels or physics across releases.
+- **Recordings.** This build reads mantis.game/1, mantis.game/2 and mantis.segments/1 at 60 ticks per second. Preserve the original game, SDK, inputs and seed for each baseline. Use compare to detect behavior changes between builds. Replay verification within one build cannot guarantee identical pixels or physics across releases.
 - **Saves.** Retain an independent backup before opening existing saves. The mantis.save/1 envelope and game-specific schema versions are separate. A game must provide its own migrations. Older versions can reject newer saves. The local backup slot cannot replace an external copy.
 
 ## Upgrade from dev.20
@@ -27,7 +40,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.6 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -36,7 +49,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.6 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.7 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 

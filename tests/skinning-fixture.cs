@@ -12,7 +12,7 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// A synthetic three-part rig: a skinned body over three joints, a skinned arm with its own palette in a
+// A synthetic three-part rig: a skinned, textured body over three joints, a skinned arm with its own palette in a
 // different joint order, and a rigid hat that follows the head. "cpu" deforms each pose on the CPU, "gpu"
 // in the compute pass and "bind" leaves every pose at rest. The "check" scenario walks nine characters
 // through four frames under two cached sun cascades, ambient occlusion and temporal anti-aliasing, holds the
@@ -101,8 +101,14 @@ internal static partial class Program
             if (y > 1) w.Z = 1;
             return new SkinWeights(0, 1, 2, 0, w / Vector4.Sum(w));
         }).ToArray();
-        var bodyPart = new SkinPart("body", new Mesh([.. body], [.. bodyIndices])
-                { Material = new PbrMaterial(new(.75f, .55f, .4f, 1), 0, .6f) },
+        // The body has a base color texture, as a textured rig file has.
+        var checks = new Atlas(2, 2, [255, 255, 255, 255, 90, 60, 160, 255, 90, 60, 160, 255, 255, 255, 255, 255]);
+        var bodyVertices = body.Select(v => v with { UV = new(v.Position.X * 3, v.Position.Y * 3) }).ToArray();
+        var bodyPart = new SkinPart("body", new Mesh(bodyVertices, [.. bodyIndices])
+            {
+                Material = new PbrMaterial(new(.75f, .55f, .4f, 1), 0, .6f),
+                Maps = new SurfaceMaps(new TextureMap(checks)), Uv1 = new Vector2[bodyVertices.Length]
+            },
             [0, 1, 2], [Inverse(default), Inverse(new(0, .5f, 0)), Inverse(new(0, 1, 0))], bodyWeights);
 
         // The arm palette lists the elbow first, then the chest.

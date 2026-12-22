@@ -26,7 +26,7 @@ public static class MeshReducer
         if (!(maxDeviation > 0)) throw new ArgumentOutOfRangeException(nameof(maxDeviation), "Expected a positive deviation.");
         var welded = new Dictionary<Vector3, uint>();
         var vertices = new List<Vertex>();
-        var indices = new uint[source.Indices.Length];
+        var indices = new uint[source.IndexCount];
         for (int i = 0; i < indices.Length; i++)
         {
             var position = source.Vertices[source.Indices[i]].Position;
@@ -38,15 +38,17 @@ public static class MeshReducer
             indices[i] = index;
         }
         var depth = new Mesh(vertices.ToArray(), indices);
-        // Depth has no shading to protect, so creases may move and faces may turn up to 60 degrees.
+        // Depth has no shading to protect, so creases may move and faces may turn up to 84 degrees or grow long
+        // and thin. The deviation keeps the silhouette.
         return Simplify(depth, Math.Max(1, (int)MathF.Ceiling(indices.Length / 3 * fraction)),
-            new Limits(-2, .5f, (double)maxDeviation * maxDeviation));
+            new Limits(-2, .1f, (double)maxDeviation * maxDeviation, 1e-4));
     }
 
     // Movable vertices need neighbouring faces within CreaseCosine of each other. A collapse may turn a face
-    // by at most TurnCosine and leave its vertex at most MaxCost, a mean squared distance, from the original planes.
-    private readonly record struct Limits(double CreaseCosine, float TurnCosine, double MaxCost);
-    private static readonly Limits Shaded = new(.5, .96f, double.PositiveInfinity);
+    // by at most TurnCosine, leave its vertex at most MaxCost, a mean squared distance, from the original planes
+    // and leave no face whose doubled area is below MinShape of its summed squared sides.
+    private readonly record struct Limits(double CreaseCosine, float TurnCosine, double MaxCost, double MinShape);
+    private static readonly Limits Shaded = new(.5, .96f, double.PositiveInfinity, .04);
 
     public static Mesh Simplify(Mesh source, int targetTriangles, CancellationToken token = default) =>
         Simplify(source, targetTriangles, Shaded, token);
@@ -56,15 +58,15 @@ public static class MeshReducer
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(targetTriangles);
         token.ThrowIfCancellationRequested();
-        if (source.Indices.Length is 0 or > MaxTriangles * 3 || source.Indices.Length % 3 != 0 ||
-            source.Vertices.Length > MaxVertices)
+        if (source.IndexCount is 0 or > MaxTriangles * 3 || source.IndexCount % 3 != 0 ||
+            source.VertexCount > MaxVertices)
             throw new InvalidDataException($"Expected 1–{MaxTriangles} triangles and at most {MaxVertices} vertices.");
-        if (source.Uv1 != null && source.Uv1.Length != source.Vertices.Length)
+        if (source.Uv1 != null && source.Uv1.Length != source.VertexCount)
             throw new InvalidDataException("Secondary UVs must match the vertex count.");
         foreach (uint index in source.Indices)
-            if (index >= source.Vertices.Length)
+            if (index >= source.VertexCount)
                 throw new InvalidDataException("Mesh index out of bounds.");
-        for (int i = 0; i < source.Vertices.Length; i++)
+        for (int i = 0; i < source.VertexCount; i++)
         {
             if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
             ref readonly Vertex v = ref source.Vertices[i];
@@ -77,9 +79,9 @@ public static class MeshReducer
         }
         source = Geometry.RemoveDegenerateTriangles(source);
         token.ThrowIfCancellationRequested();
-        if (source.Indices.Length == 0)
+        if (source.IndexCount == 0)
             throw new InvalidDataException("Static mesh has no triangles with nonzero area.");
-        if (source.Indices.Length / 3 <= targetTriangles) return source;
+        if (source.IndexCount / 3 <= targetTriangles) return source;
         return new Reduction(source, limits, token).Run(targetTriangles);
     }
 
@@ -122,20 +124,30 @@ public static class MeshReducer
         }
     }
 
+    // A total order (including vertex indices) makes ties independent of hash
+    // order. Short edges win on flat surfaces, where plane errors are equal.
+    private readonly record struct Edge(double Cost, double LengthSquared, int From, int To) : IComparable<Edge>
+    {
+        public int CompareTo(Edge other) =>
+            Cost != other.Cost ? (Cost < other.Cost ? -1 : 1) :
+            LengthSquared != other.LengthSquared ? (LengthSquared < other.LengthSquared ? -1 : 1) :
+            From != other.From ? From.CompareTo(other.From) : To.CompareTo(other.To);
+    }
+
     private sealed class Reduction(Mesh mesh, Limits limits, CancellationToken token)
     {
         private readonly Vertex[] _vertices = mesh.Vertices;
-        private readonly int[] _corners = new int[mesh.Indices.Length];
-        private readonly Vector3[] _originalNormals = new Vector3[mesh.Indices.Length / 3];
-        private readonly Quadric[] _quadrics = new Quadric[mesh.Vertices.Length];
-        private readonly bool[] _fixed = new bool[mesh.Vertices.Length];
-        private readonly bool[] _busy = new bool[mesh.Vertices.Length];
-        private readonly int[] _map = new int[mesh.Vertices.Length];
-        private readonly int[] _degree = new int[mesh.Vertices.Length];
-        private readonly int[] _first = new int[mesh.Vertices.Length];
-        private readonly int[] _next = new int[mesh.Indices.Length];
-        private readonly int[] _scratch = new int[mesh.Vertices.Length];
-        private int _count = mesh.Indices.Length;
+        private readonly int[] _corners = new int[mesh.IndexCount];
+        private readonly Vector3[] _originalNormals = new Vector3[mesh.IndexCount / 3];
+        private readonly Quadric[] _quadrics = new Quadric[mesh.VertexCount];
+        private readonly bool[] _fixed = new bool[mesh.VertexCount];
+        private readonly bool[] _busy = new bool[mesh.VertexCount];
+        private readonly int[] _map = new int[mesh.VertexCount];
+        private readonly int[] _degree = new int[mesh.VertexCount];
+        private readonly int[] _first = new int[mesh.VertexCount];
+        private readonly int[] _next = new int[mesh.IndexCount];
+        private readonly int[] _scratch = new int[mesh.VertexCount];
+        private int _count = mesh.IndexCount;
 
         public Mesh Run(int target)
         {
@@ -150,9 +162,9 @@ public static class MeshReducer
                 _quadrics[c].Add(normal);
             }
 
-            // A total order (including vertex indices) makes ties independent of hash
-            // order. Short edges win on flat surfaces, where plane errors are equal.
-            List<(double Cost, double LengthSquared, int From, int To)> edges = new(_count);
+            List<Edge> edges = new(_count);
+            // Test every fan once. Later passes only revisit the vertices around a collapse.
+            Array.Fill(_busy, true);
             for (int pass = 0; pass < MaxPasses && _count / 3 >= target + 2; pass++)
             {
                 token.ThrowIfCancellationRequested();
@@ -165,7 +177,7 @@ public static class MeshReducer
                     var score = _quadrics[from].Score(_vertices[from].Position, _vertices[to].Position, _quadrics[to]);
                     // The mean squared distance to the planes both ends carry.
                     if (score.Cost > limits.MaxCost * Math.Max(1, _quadrics[from].Planes + _quadrics[to].Planes)) continue;
-                    edges.Add((score.Cost, score.LengthSquared, from, to));
+                    edges.Add(new(score.Cost, score.LengthSquared, from, to));
                 }
                 token.ThrowIfCancellationRequested();
                 edges.Sort();
@@ -188,7 +200,7 @@ public static class MeshReducer
                 ApplyCollapses();
             }
             token.ThrowIfCancellationRequested();
-            return _count == mesh.Indices.Length ? mesh : Compact();
+            return _count == mesh.IndexCount ? mesh : Compact();
         }
 
         private void Weld()
@@ -239,7 +251,7 @@ public static class MeshReducer
             for (int i = 0; i < _vertices.Length; i++)
             {
                 if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
-                if (!_fixed[i] && !ClosedFan(i)) _fixed[i] = true;
+                if (_busy[i] && !_fixed[i] && !ClosedFan(i)) _fixed[i] = true;
             }
         }
 
@@ -285,7 +297,7 @@ public static class MeshReducer
                 if (b == to || d == to) continue;
                 // Compare to the input face, so repeated collapses cannot accumulate winding drift.
                 Vector3 normal = Normal(_vertices[to].Position, _vertices[b].Position,
-                    _vertices[d].Position, replacement: true);
+                    _vertices[d].Position, limits.MinShape);
                 if (Vector3.Dot(normal, _originalNormals[c / 3]) < limits.TurnCosine || !SameUvWinding(to, c, c))
                     return false;
             }
@@ -350,19 +362,19 @@ public static class MeshReducer
 
         // Compute in double precision across the full float coordinate range. Treat
         // a near-collinear result as unusable for a proposed replacement triangle.
-        private static Vector3 Normal(Vector3 a, Vector3 b, Vector3 c, bool replacement = false)
+        private static Vector3 Normal(Vector3 a, Vector3 b, Vector3 c, double minShape = 0)
         {
             double x = (double)b.X - a.X, y = (double)b.Y - a.Y, z = (double)b.Z - a.Z;
             double u = (double)c.X - a.X, v = (double)c.Y - a.Y, w = (double)c.Z - a.Z;
             double nx = y * w - z * v, ny = z * u - x * w, nz = x * v - y * u;
             double length = Math.Sqrt(nx * nx + ny * ny + nz * nz);
             if (length == 0) return default;
-            if (replacement)
+            if (minShape > 0)
             {
                 double sides = x * x + y * y + z * z + u * u + v * v + w * w +
                     (x - u) * (x - u) + (y - v) * (y - v) + (z - w) * (z - w);
                 // Ratio of doubled area to sum of squared sides, independent of model units.
-                if (length < .04 * sides) return default;
+                if (length < minShape * sides) return default;
             }
             return new((float)(nx / length), (float)(ny / length), (float)(nz / length));
         }

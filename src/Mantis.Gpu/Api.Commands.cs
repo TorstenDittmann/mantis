@@ -6,8 +6,10 @@ namespace Mantis.Gpu;
 
 public static unsafe partial class Api
 {
-    private const uint StagingChunk = 4 * 1024 * 1024;
-    private const int UniformChunk = 1024 * 1024;
+    // The driver clears a mapped buffer when it creates it, so the first chunk of a submission is only as
+    // large as the previous one needed.
+    private const uint StagingChunk = 4 * 1024 * 1024, SmallStagingChunk = 256 * 1024;
+    private const int UniformChunk = 1024 * 1024, UniformPoolLimit = 8;
     // A slot pushed with fewer bytes than its block still binds this many, zero-filled.
     private const int UniformFloor = 256;
 
@@ -39,14 +41,20 @@ public static unsafe partial class Api
         return true;
     }
 
-    public static bool SubmitGPUCommandBuffer(nint commandBuffer)
+    public static bool SubmitGPUCommandBuffer(nint commandBuffer) => SubmitGPUCommandBuffer(commandBuffer, out _);
+
+    /// <summary>Submit the frame and present its window images. Reports the Stopwatch ticks spent in the present calls.</summary>
+    public static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks)
     {
+        presentTicks = 0;
         var commands = Get<CommandBuffer>(commandBuffer);
         var device = commands.Device;
         bool ok = Finish(commands, submit: true);
         foreach (var (window, texture) in commands.Presents)
         {
+            long start = System.Diagnostics.Stopwatch.GetTimestamp();
             if (ok) W.SurfacePresent(window.Surface);
+            presentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
             ReleaseTexture(texture);
         }
         foreach (var handle in commands.PresentHandles) Free(handle);
@@ -57,15 +65,17 @@ public static unsafe partial class Api
     private static bool Finish(CommandBuffer commands, bool submit)
     {
         var device = commands.Device;
+        ulong staged = 0;
         foreach (var chunk in commands.Staging)
+        {
+            staged += chunk.Used;
             W.UnmapUpload(chunk.Buffer, chunk.Memory, submit ? chunk.Used : 0);
+        }
+        if (staged != 0) device.StagingChunk = FirstStagingChunk(staged);
         bool ok = true;
         if (submit)
         {
-            if (commands.UniformBuffer != 0 && commands.UniformUsed > 0)
-                fixed (byte* data = commands.UniformData)
-                    W.QueueWriteBuffer(device.Queue, commands.UniformBuffer, 0, data, (nuint)commands.UniformUsed);
-            commands.Timing?.Resolve(commands.Encoder);
+            if (commands.Uniforms is { } uniforms) WriteUniforms(device, uniforms, commands.UniformUsed);
             var descriptor = N.CommandBufferDescriptor.Init;
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
@@ -74,7 +84,7 @@ public static unsafe partial class Api
                     device.WindowSubmissions.Enqueue(N.Wgpu.QueueSubmitForIndex(device.Queue, 1, &finished));
                 else W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
-                commands.Timing?.Submitted();
+                commands.Timing?.Submitted(device.Queue);
                 commands.Timing = null;
             }
             else ok = Fail("wgpuCommandEncoderFinish failed.");
@@ -84,13 +94,19 @@ public static unsafe partial class Api
         W.CommandEncoderRelease(commands.Encoder);
         foreach (var chunk in commands.Staging) W.BufferRelease(chunk.Buffer);
         foreach (var group in commands.Groups) W.BindGroupRelease(group);
-        if (commands.UniformBuffer != 0) W.BufferRelease(commands.UniformBuffer);
-        foreach (var buffer in commands.Released) W.BufferRelease(buffer);
+        // The queue orders later writes to these buffers after this submission, so the next frame can fill them.
+        if (commands.Uniforms != null) Recycle(device, commands.Uniforms);
+        foreach (var chunk in commands.FilledUniforms) Recycle(device, chunk);
+        commands.Uniforms = null;
+        commands.FilledUniforms.Clear();
         commands.Staging.Clear();
         commands.Groups.Clear();
         commands.GroupCache.Clear();
         return ok;
     }
+
+    internal static uint FirstStagingChunk(ulong used) =>
+        (uint)Math.Clamp(System.Numerics.BitOperations.RoundUpToPowerOf2(used), SmallStagingChunk, StagingChunk);
 
     // Reserve aligned space in this command buffer's mapped upload memory.
     private static (nint Buffer, nint Memory, uint Offset) Stage(CommandBuffer commands, uint size, uint alignment)
@@ -106,7 +122,7 @@ public static unsafe partial class Api
                 return (last.Buffer, last.Memory, offset);
             }
         }
-        uint chunk = Math.Max(StagingChunk, checked(size + 255) & ~255u);
+        uint chunk = Math.Max(commands.Staging.Count == 0 ? commands.Device.StagingChunk : StagingChunk, checked(size + 255) & ~255u);
         var descriptor = N.BufferDescriptor.Init;
         descriptor.Size = chunk;
         descriptor.Usage = N.BufferUsage.CopySrc | N.BufferUsage.MapWrite;
@@ -211,7 +227,7 @@ public static unsafe partial class Api
     }
 
     // Native diagnostic path. Gather the instanceCount word of every indexed indirect command in a single mapping.
-    internal static void DownloadGPUInstanceCounts(nint commandBuffer, ReadOnlySpan<nint> arguments, nint destination)
+    internal static void DownloadGPUInstanceCounts(nint commandBuffer, ReadOnlySpan<GPUBufferBinding> arguments, nint destination)
     {
         var commands = Get<CommandBuffer>(commandBuffer);
         var transfer = Get<TransferBuffer>(destination);
@@ -223,7 +239,7 @@ public static unsafe partial class Api
         nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         transfer.Pending.Add(new Readback(buffer, 0, bytes, bytes, 1));
         for (int i = 0; i < arguments.Length; i++)
-            W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i]).Handle, 4, buffer, (uint)i * 4, 4);
+            W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i].Buffer).Handle, arguments[i].Offset + 4, buffer, (uint)i * 4, 4);
     }
 
     public static void DownloadFromGPUTexture(nint copyPass, in GPUTextureRegion source, in GPUTextureTransferInfo destination)
@@ -262,13 +278,14 @@ public static unsafe partial class Api
 
     private static void PushUniforms(CommandBuffer commands, bool fragment, uint slot, ReadOnlySpan<byte> data)
     {
-        var slots = fragment ? commands.FragmentUniforms : commands.VertexUniforms;
-        var lengths = fragment ? commands.FragmentLengths : commands.VertexLengths;
-        if (slots[slot] == null || slots[slot].Length < data.Length) slots[slot] = new byte[Math.Max(data.Length, UniformFloor)];
-        data.CopyTo(slots[slot]);
-        slots[slot].AsSpan(data.Length).Clear();
-        lengths[slot] = Math.Max(lengths[slot], data.Length);
-        commands.UniformVersion++;
+        var stage = fragment ? commands.FragmentUniforms : commands.VertexUniforms;
+        ref var block = ref stage.Slots[slot];
+        if (block.Data == null || block.Data.Length < data.Length) block.Data = new byte[Math.Max(data.Length, UniformFloor)];
+        data.CopyTo(block.Data);
+        block.Data.AsSpan(data.Length).Clear();
+        block.Length = Math.Max(block.Length, data.Length);
+        block.Placed = null;
+        stage.Version++;
     }
 
     // The dynamic offsets in a bind group all address the same buffer. Rolling to a new chunk
@@ -290,34 +307,73 @@ public static unsafe partial class Api
         return true;
     }
 
-    private static void ReserveUniformGroup(CommandBuffer commands, byte[][] slots, ReadOnlySpan<int> sizes, Span<uint> offsets)
+    // Give every slot a place in the current buffer. A slot keeps the place it has until its data changes, so a
+    // new material copies its own block and not the large lighting block beside it.
+    private static void PlaceUniforms(CommandBuffer commands, Span<UniformSlot> slots, Span<uint> offsets)
     {
-        if (LayoutUniformGroup(commands.UniformUsed, commands.UniformData.Length, commands.Device.UniformAlignment,
-            sizes, offsets, out int end))
+        Span<int> sizes = stackalloc int[slots.Length], pending = stackalloc int[slots.Length];
+        Span<uint> places = stackalloc uint[slots.Length];
+        int count = 0;
+        for (int i = 0; i < slots.Length; i++)
         {
-            // Start a fresh buffer. Earlier draws keep the groups that reference the previous one.
-            if (commands.UniformBuffer != 0)
-            {
-                fixed (byte* bytes = commands.UniformData)
-                    W.QueueWriteBuffer(commands.Device.Queue, commands.UniformBuffer, 0, bytes, (nuint)commands.UniformUsed);
-                commands.Released.Add(commands.UniformBuffer);
-            }
-            int size = Math.Max(UniformChunk, end);
-            var descriptor = N.BufferDescriptor.Init;
-            descriptor.Size = (ulong)size;
-            descriptor.Usage = N.BufferUsage.Uniform | N.BufferUsage.CopyDst;
-            commands.UniformBuffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
-            commands.UniformData = new byte[size];
-            commands.GroupCache.Clear();
+            if (slots[i].Placed != null && slots[i].Placed == commands.Uniforms && slots[i].PlacedSize == slots[i].Size) continue;
+            sizes[count] = slots[i].Size;
+            pending[count++] = i;
         }
-        for (int i = 0; i < sizes.Length; i++)
+        if (LayoutUniformGroup(commands.UniformUsed, commands.Uniforms?.Data.Length ?? 0, commands.Device.UniformAlignment,
+            sizes[..count], places, out int end))
         {
-            var destination = commands.UniformData.AsSpan((int)offsets[i], sizes[i]);
-            var source = slots[i].AsSpan(0, Math.Min(slots[i].Length, sizes[i]));
+            // The offsets of a group address one buffer, so every slot moves to the new one.
+            for (count = 0; count < slots.Length; count++) (sizes[count], pending[count]) = (slots[count].Size, count);
+            LayoutUniformGroup(0, int.MaxValue, commands.Device.UniformAlignment, sizes, places, out end);
+            // Earlier draws keep the groups that reference the previous buffer.
+            if (commands.Uniforms is { } filled)
+            {
+                WriteUniforms(commands.Device, filled, commands.UniformUsed);
+                commands.FilledUniforms.Add(filled);
+            }
+            commands.Uniforms = TakeUniforms(commands.Device, Math.Max(UniformChunk, end));
+        }
+        for (int i = 0; i < count; i++)
+        {
+            ref var slot = ref slots[pending[i]];
+            var destination = commands.Uniforms!.Data.AsSpan((int)places[i], sizes[i]);
+            var source = slot.Data.AsSpan(0, Math.Min(slot.Data?.Length ?? 0, sizes[i]));
             source.CopyTo(destination);
             destination[source.Length..].Clear();
+            (slot.Placed, slot.PlacedSize, slot.Offset) = (commands.Uniforms, sizes[i], places[i]);
         }
+        for (int i = 0; i < slots.Length; i++) offsets[i] = slots[i].Offset;
         commands.UniformUsed = end;
+    }
+
+    private static void WriteUniforms(Device device, UniformChunkBuffer chunk, int used)
+    {
+        fixed (byte* data = chunk.Data)
+            W.QueueWriteBuffer(device.Queue, chunk.Buffer, 0, data, (nuint)used);
+    }
+
+    private static UniformChunkBuffer TakeUniforms(Device device, int size)
+    {
+        if (size == UniformChunk && device.UniformPool.TryPop(out var pooled)) return pooled;
+        var descriptor = N.BufferDescriptor.Init;
+        descriptor.Size = (ulong)size;
+        descriptor.Usage = N.BufferUsage.Uniform | N.BufferUsage.CopyDst;
+        nint buffer = W.DeviceCreateBuffer(device.Handle, &descriptor);
+        if (buffer == 0) throw new InvalidOperationException("Could not allocate uniform memory.");
+        return new UniformChunkBuffer(buffer, new byte[size]);
+    }
+
+    private static void Recycle(Device device, UniformChunkBuffer chunk)
+    {
+        if (chunk.Data.Length == UniformChunk && device.UniformPool.Count < UniformPoolLimit) device.UniformPool.Push(chunk);
+        else ReleaseUniforms(chunk);
+    }
+
+    private static void ReleaseUniforms(UniformChunkBuffer chunk)
+    {
+        foreach (var group in chunk.Groups.Values) W.BindGroupRelease(group);
+        W.BufferRelease(chunk.Buffer);
     }
 
     private static N.LoadOp Load(GPULoadOp op) => op == GPULoadOp.Load ? N.LoadOp.Load : N.LoadOp.Clear;
@@ -395,7 +451,7 @@ public static unsafe partial class Api
         pass.Pipeline = pipeline;
         pass.Variant = null;
         pass.TexturesDirty = true;
-        pass.UniformVersion = -1;
+        pass.VertexVersion = pass.FragmentVersion = -1;
     }
 
     public static void BindGPUFragmentSamplers(nint renderPass, uint firstSlot, ReadOnlySpan<GPUTextureSamplerBinding> bindings,
@@ -443,7 +499,7 @@ public static unsafe partial class Api
     public static void DrawGPUPrimitives(nint renderPass, uint numVertices, uint numInstances, uint firstVertex, uint firstInstance)
     {
         var pass = Get<RenderPass>(renderPass);
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDraw(pass.Handle, numVertices, numInstances, firstVertex, firstInstance);
     }
 
@@ -451,7 +507,7 @@ public static unsafe partial class Api
         int vertexOffset, uint firstInstance)
     {
         var pass = Get<RenderPass>(renderPass);
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDrawIndexed(pass.Handle, numIndices, numInstances, firstIndex, vertexOffset, firstInstance);
     }
 
@@ -461,26 +517,33 @@ public static unsafe partial class Api
         var pass = Get<RenderPass>(renderPass);
         var buffer = Get<Buffer>(arguments);
         if ((offset & 3) != 0 || (ulong)offset + 20 > buffer.Size) throw new ArgumentOutOfRangeException(nameof(offset));
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDrawIndexedIndirect(pass.Handle, buffer.Handle, offset);
     }
 
-    // Bind the pipeline variant, textures and uniforms the next draw needs.
-    private static void Flush(RenderPass pass)
+    // Bind the pipeline variant, textures and uniforms the next draw needs. False leaves the draw out: the device is
+    // only planning which pipelines the frame needs.
+    private static bool Flush(RenderPass pass)
     {
         var pipeline = pass.Pipeline ?? throw new InvalidOperationException("Draw without a pipeline.");
         var commands = pass.Commands;
         var device = commands.Device;
+        if (device.Plan.Recording)
+        {
+            PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default));
+            return false;
+        }
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                Signature(pipeline.Vertex, pass.VertexTextures))
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {
                 W.RenderPassEncoderSetPipeline(pass.Handle, variant.Handle);
                 pass.Variant = variant;
-                pass.UniformVersion = -1;
+                pass.VertexVersion = pass.FragmentVersion = -1;
             }
             W.RenderPassEncoderSetBindGroup(pass.Handle, 0,
                 TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
@@ -488,15 +551,21 @@ public static unsafe partial class Api
                 TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
             pass.TexturesDirty = false;
         }
-        if (pass.UniformVersion != commands.UniformVersion)
+        // Materials change the vertex block for most draws, while the much larger fragment block stays.
+        if (pass.VertexVersion != commands.VertexUniforms.Version)
         {
-            BindUniforms(pass, 1, pipeline.VertexUniforms, pipeline.Vertex.Uniforms, commands.VertexUniforms, commands.VertexLengths);
-            BindUniforms(pass, 3, pipeline.FragmentUniforms, pipeline.Fragment.Uniforms, commands.FragmentUniforms, commands.FragmentLengths);
-            pass.UniformVersion = commands.UniformVersion;
+            BindUniforms(pass, 1, pipeline.VertexUniforms, pipeline.Vertex.Uniforms, commands.VertexUniforms);
+            pass.VertexVersion = commands.VertexUniforms.Version;
         }
+        if (pass.FragmentVersion != commands.FragmentUniforms.Version)
+        {
+            BindUniforms(pass, 3, pipeline.FragmentUniforms, pipeline.Fragment.Uniforms, commands.FragmentUniforms);
+            pass.FragmentVersion = commands.FragmentUniforms.Version;
+        }
+        return true;
     }
 
-    private static void BindUniforms(RenderPass pass, uint group, nint layout, uint count, byte[][] slots, int[] lengths)
+    private static void BindUniforms(RenderPass pass, uint group, nint layout, uint count, UniformStage stage)
     {
         var commands = pass.Commands;
         if (count == 0)
@@ -505,36 +574,30 @@ public static unsafe partial class Api
             return;
         }
         var offsets = stackalloc uint[(int)count];
-        Span<nint> key = stackalloc nint[(int)count + 1];
-        Span<int> sizes = stackalloc int[(int)count];
-        for (int i = 0; i < count; i++)
-        {
-            int length = Math.Max(lengths[i], UniformFloor);
-            sizes[i] = (length + 15) & ~15;
-            slots[i] ??= new byte[UniformFloor];
-            key[i] = sizes[i];
-        }
-        ReserveUniformGroup(commands, slots, sizes, new Span<uint>(offsets, (int)count));
-        key[(int)count] = commands.UniformBuffer;
-        var cacheKey = new GroupKey(layout, key);
-        if (!commands.GroupCache.TryGetValue(cacheKey, out var bindGroup))
+        Span<nint> key = stackalloc nint[(int)count];
+        var slots = stage.Slots.AsSpan(0, (int)count);
+        for (int i = 0; i < count; i++) key[i] = slots[i].Size;
+        PlaceUniforms(commands, slots, new Span<uint>(offsets, (int)count));
+        var uniforms = commands.Uniforms!;
+        var groups = uniforms.Groups.GetAlternateLookup<GroupItems>();
+        var items = new GroupItems(layout, key);
+        if (!groups.TryGetValue(items, out var bindGroup))
         {
             var entries = stackalloc N.BindGroupEntry[(int)count];
             for (int i = 0; i < count; i++)
             {
                 entries[i] = N.BindGroupEntry.Init;
                 entries[i].Binding = (uint)i;
-                entries[i].Buffer = commands.UniformBuffer;
+                entries[i].Buffer = uniforms.Buffer;
                 entries[i].Offset = 0;
-                entries[i].Size = (ulong)sizes[i];
+                entries[i].Size = (ulong)slots[i].Size;
             }
             var descriptor = N.BindGroupDescriptor.Init;
             descriptor.Layout = layout;
             descriptor.EntryCount = count;
             descriptor.Entries = entries;
             bindGroup = W.DeviceCreateBindGroup(commands.Device.Handle, &descriptor);
-            commands.Groups.Add(bindGroup);
-            commands.GroupCache[cacheKey] = bindGroup;
+            groups[items] = bindGroup;
         }
         W.RenderPassEncoderSetBindGroup(pass.Handle, group, bindGroup, count, offsets);
     }
@@ -555,8 +618,9 @@ public static unsafe partial class Api
             // An unfilterable texture takes a nearest sampler with the same wrapping.
             items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
         }
-        var key = new GroupKey(layout, items);
-        if (commands.GroupCache.TryGetValue(key, out var group)) return group;
+        var groups = commands.GroupCache.GetAlternateLookup<GroupItems>();
+        var key = new GroupItems(layout, items);
+        if (groups.TryGetValue(key, out var group)) return group;
         var entries = stackalloc N.BindGroupEntry[(int)count * 2];
         for (int i = 0; i < count * 2; i++)
         {
@@ -571,7 +635,7 @@ public static unsafe partial class Api
         descriptor.Entries = entries;
         group = W.DeviceCreateBindGroup(device.Handle, &descriptor);
         commands.Groups.Add(group);
-        commands.GroupCache[key] = group;
+        groups[key] = group;
         return group;
     }
 

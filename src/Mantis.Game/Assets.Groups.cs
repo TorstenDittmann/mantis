@@ -155,7 +155,7 @@ public sealed partial class Assets
     {
         get { lock (_loads) return _loads.Values.Where(l => l.IsCompleted).Select(l => l.Group).ToArray(); }
     }
-    /// <summary>Where the files come from: embedded, directory, packs or callback.</summary>
+    /// <summary>Where the files come from: embedded, directory, packs, files or callback.</summary>
     public string Source => _source.Kind;
 
     /// <summary>
@@ -274,6 +274,23 @@ internal abstract class AssetSource
     public abstract string Kind { get; }
     public virtual string MissingManifest => "Missing Assets/manifest.json.";
     public abstract Stream? Open(string path);
+    /// <summary>Fill the buffer from a part of a file. Runs on any thread.</summary>
+    public virtual void ReadPart(string path, long offset, Span<byte> buffer)
+    {
+        using var stream = Open(path) ?? throw new InvalidDataException($"'{path}' is not there any more. Was its group unloaded?");
+        if (stream.CanSeek) stream.Position = offset;
+        else
+        {
+            var skipped = new byte[1 << 16];
+            for (long left = offset; left > 0;)
+            {
+                int read = stream.Read(skipped, 0, (int)Math.Min(left, skipped.Length));
+                if (read == 0) throw new EndOfStreamException();
+                left -= read;
+            }
+        }
+        stream.ReadExactly(buffer);
+    }
     /// <summary>Progress weight of a file, normally its size in bytes.</summary>
     public virtual double Weight(string path) => 1;
     /// <summary>True when groups must be downloaded before they can be opened.</summary>

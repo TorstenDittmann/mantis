@@ -95,6 +95,150 @@ public sealed class EnvironmentMap
         return map;
     }
 
+    /// <summary>
+    /// The same light with each color channel scaled. Filtering is linear, so this gives the map that Bake makes
+    /// from the scaled radiance, up to rounding, at a small part of the cost. Use it for a sky that changes color
+    /// but not shape, such as the steps of a sunrise. Light brighter than a half float holds is clamped.
+    /// </summary>
+    public EnvironmentMap Tinted(Vector3 tint)
+    {
+        if (!(tint.X is >= 0 and <= float.MaxValue && tint.Y is >= 0 and <= float.MaxValue && tint.Z is >= 0 and <= float.MaxValue))
+            throw new ArgumentOutOfRangeException(nameof(tint), "Expected finite nonnegative factors.");
+        var map = new EnvironmentMap(Size);
+        Pixels.CopyTo(map.Pixels, 0);
+        // The last row holds the BRDF, which does not depend on the light.
+        var light = map.Pixels.AsSpan(0, 7 * (Size + 2) * Width * 4);
+        for (int i = 0; i < light.Length; i += 4)
+        {
+            light[i] = (Half)MathF.Min((float)light[i] * tint.X, 65504);
+            light[i + 1] = (Half)MathF.Min((float)light[i + 1] * tint.Y, 65504);
+            light[i + 2] = (Half)MathF.Min((float)light[i + 2] * tint.Z, 65504);
+        }
+        return map;
+    }
+
+    /// <summary>
+    /// A fixed set of samples that filters many panoramas of one size quickly, for skies that change while a game
+    /// runs. It reads the nearest texel per sample, so it suits smooth radiance.
+    /// </summary>
+    internal sealed class Filter
+    {
+        private readonly int _width, _height;
+        private readonly EnvironmentMap _template;
+        // One run of panorama texels per output texel, in Store order, for the rows from first reflection to diffuse.
+        private readonly int[][] _taps = new int[6][];
+        private readonly Vector3[] _normals;
+        private readonly float[][] _weights = new float[6][];
+
+        public Filter(int size, int samples, int width, int height)
+        {
+            (_width, _height) = (width, height);
+            _template = Bake(1, 1, [Vector3.Zero], size, samples);
+            _normals = new Vector3[6 * (size + 2) * (size + 2)];
+            for (int face = 0, i = 0; face < 6; face++)
+                for (int y = -1; y <= size; y++)
+                    for (int x = -1; x <= size; x++) _normals[i++] = Direction(face, (2 * x + 1f) / size - 1, (2 * y + 1f) / size - 1);
+            var sequence = Hammersley(samples);
+            for (int row = 1; row <= 6; row++)
+            {
+                bool diffuse = row == 6;
+                var kernel = new List<Vector3>();
+                foreach (var sample in sequence)
+                {
+                    var h = Ggx(sample, diffuse ? 1 : row * .2f);
+                    var l = diffuse ? h : 2 * h.Z * h - Vector3.UnitZ;
+                    if (l.Z > 0) kernel.Add(l);
+                }
+                float total = diffuse ? kernel.Count : kernel.Sum(l => l.Z);
+                _weights[row - 1] = [.. kernel.Select(l => (diffuse ? 1 : l.Z) / total)];
+                var taps = new List<int>();
+                foreach (var n in _normals)
+                {
+                    var up = MathF.Abs(n.Y) > .999f ? Vector3.UnitZ : Vector3.UnitY;
+                    var tangent = Vector3.Normalize(Vector3.Cross(up, n));
+                    var bitangent = Vector3.Cross(n, tangent);
+                    foreach (var l in kernel)
+                    {
+                        var d = tangent * l.X + bitangent * l.Y + n * l.Z;
+                        int x = (int)((.5f + MathF.Atan2(d.Z, d.X) / MathF.Tau) * width);
+                        int y = (int)((.5f - MathF.Asin(Math.Clamp(d.Y, -1, 1)) / MathF.PI) * height);
+                        taps.Add(Math.Clamp(y, 0, height - 1) * width + Math.Clamp(x, 0, width - 1));
+                    }
+                }
+                _taps[row - 1] = [.. taps];
+            }
+        }
+
+        /// <summary>Rows of filtered light: mirror reflections, five rougher ones and diffuse light.</summary>
+        public const int Rows = 7;
+        /// <summary>Texels in one row, padding included.</summary>
+        public int Texels => _normals.Length;
+
+        /// <summary>Filter one face of one row into an array of <see cref="Rows"/> times <see cref="Texels"/> colors.</summary>
+        public void Face(ReadOnlySpan<Vector3> radiance, int row, int face, Span<Vector3> destination)
+        {
+            if (radiance.Length != _width * _height) throw new ArgumentException("Expected one value per panorama texel.");
+            int count = Texels / 6, first = face * count;
+            destination = destination.Slice(row * Texels + first, count);
+            if (row == 0)
+            {
+                for (int i = 0; i < count; i++) destination[i] = Sample(_width, _height, radiance, _normals[first + i]);
+                return;
+            }
+            ReadOnlySpan<float> weights = _weights[row - 1];
+            ReadOnlySpan<int> taps = _taps[row - 1].AsSpan(first * weights.Length, count * weights.Length);
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 sum = default;
+                for (int k = 0; k < weights.Length; k++) sum += radiance[taps[k]] * weights[k];
+                taps = taps[weights.Length..];
+                destination[i] = sum;
+            }
+        }
+
+        /// <summary>Texels to blend for light turned about +Y, with the shares of the next column and row.</summary>
+        public (int Texel, float X, float Y)[] Turn(float angle)
+        {
+            var (s, c) = MathF.SinCos(angle);
+            int size = _template.Size, pitch = size + 2;
+            return [.. _normals.Select(n =>
+            {
+                float x = n.X * c + n.Z * s, y = n.Y, z = n.Z * c - n.X * s;
+                float ax = MathF.Abs(x), ay = MathF.Abs(y), az = MathF.Abs(z);
+                // The inverse of Direction.
+                var (face, u, v) = ax >= ay && ax >= az ? (x > 0 ? 0 : 1, -z / x, -y / ax)
+                    : ay >= az ? (y > 0 ? 2 : 3, x / ay, z / y)
+                    : (z > 0 ? 4 : 5, x / z, -y / az);
+                u = (u + 1) * size / 2 + .5f;
+                v = (v + 1) * size / 2 + .5f;
+                int left = Math.Min((int)u, size), top = Math.Min((int)v, size);
+                return ((face * pitch + top) * pitch + left, u - left, v - top);
+            })];
+        }
+
+        /// <summary>A map of filtered colors.</summary>
+        public EnvironmentMap Map(ReadOnlySpan<Vector3> light)
+        {
+            var map = new EnvironmentMap(_template.Size);
+            _template.Pixels.CopyTo(map.Pixels, 0);
+            int pitch = map.Size + 2, at = 0;
+            for (int row = 0; row < Rows; row++)
+                for (int face = 0; face < 6; face++)
+                    for (int y = -1; y <= map.Size; y++)
+                    {
+                        int offset = ((row * pitch + y + 1) * map.Width + face * pitch) * 4;
+                        for (int x = 0; x < pitch; x++, offset += 4)
+                        {
+                            var color = light[at++];
+                            map.Pixels[offset] = (Half)color.X;
+                            map.Pixels[offset + 1] = (Half)color.Y;
+                            map.Pixels[offset + 2] = (Half)color.Z;
+                        }
+                    }
+            return map;
+        }
+    }
+
     private static Vector3 Direction(int face, float s, float t) => Vector3.Normalize(face switch
     {
         0 => new(1, -t, -s), 1 => new(-1, -t, s),

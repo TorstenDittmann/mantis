@@ -82,14 +82,12 @@ public sealed class LodGroup
 
         void Include(Mesh mesh)
         {
-            if (mesh.Vertices.Length == 0 || mesh.Indices.Length == 0)
+            if (mesh.VertexCount == 0 || mesh.IndexCount == 0)
                 throw new ArgumentException("Expected nonempty detail meshes.");
-            foreach (ref readonly var vertex in mesh.Vertices.AsSpan())
-            {
-                if (!Finite(vertex.Position)) throw new ArgumentException("Expected finite vertices.");
-                low = Vector3.Min(low, vertex.Position);
-                high = Vector3.Max(high, vertex.Position);
-            }
+            var (least, most) = InstanceBlocks.LocalBox(mesh);
+            if (!Finite(least) || !Finite(most)) throw new ArgumentException("Expected finite vertices.");
+            low = Vector3.Min(low, least);
+            high = Vector3.Max(high, most);
         }
     }
 

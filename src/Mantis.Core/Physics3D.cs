@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace Mantis.Core;
 
@@ -40,11 +42,11 @@ public static partial class Physics3D
     public static PhysicsContact MoveWithPlatforms(ref Vector3 center, ref Vector3 velocity, Vector3 halfSize,
         ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<MovingBox> platforms,
         float seconds = TickSeconds, float restitution = 0, float friction = 0) =>
-        SweepWorld(ref center, ref velocity, halfSize, solids, platforms, [], seconds, restitution, friction);
+        SweepWorld(ref center, ref velocity, halfSize, solids, platforms, [], null, seconds, restitution, friction);
 
     internal static PhysicsContact SweepWorld(ref Vector3 center, ref Vector3 velocity, Vector3 halfSize,
         ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<MovingBox> platforms, ReadOnlySpan<WalkRamp> ramps,
-        float seconds, float restitution = 0, float friction = 0)
+        Terrain? terrain, float seconds, float restitution = 0, float friction = 0, bool walking = false)
     {
         if (!float.IsFinite(seconds) || seconds <= 0)
             throw new ArgumentOutOfRangeException(nameof(seconds));
@@ -64,15 +66,20 @@ public static partial class Physics3D
         bool grounded = false, blocked = false;
         float impact = 0, remaining = seconds;
         Vector3 normal = default;
+        var ground = terrain is null ? default : new Footing(terrain, ref center, ref velocity, halfSize.Y, walking);
+        if (ground.Following) (grounded, normal) = (true, ground.Normal);
         // Bound the work in narrow gaps. At the limit keep the last safe position.
         for (int iteration = 0; iteration < 8 && remaining > 0; iteration++)
         {
+            if (terrain is not null) ground.Refresh(ref center, ref velocity);
             var delta = velocity * remaining;
             var first = new Hit(2, 0, 0, Vector3.Zero);
+            var path = new Path(delta);
             foreach (ref readonly var solid in solids)
             {
                 // Expand the static box by the moving half extents, then sweep its center as a point.
                 Vector3 min = solid.Min - halfSize, max = solid.Max + halfSize;
+                if (path.Misses(center, min, max)) continue;
                 if (Sweep(center, delta, min, max, out var hit) && hit.Time < first.Time)
                     first = hit;
             }
@@ -107,6 +114,35 @@ public static partial class Physics3D
                 first = new(t, 1, ramp.Height(at) + halfSize.Y, ramp.Normal);
                 incline = i;
             }
+            if (terrain is not null)
+            {
+                if (ground.Following)
+                {
+                    // Continue on the next triangle, uphill or downhill, unless something is in the way before it.
+                    float exit = ground.ExitTime(remaining);
+                    if (exit <= 1 && exit < first.Time)
+                    {
+                        center += delta * exit;
+                        remaining *= 1 - exit;
+                        ground.Cross(ref center, ref velocity);
+                        iteration--;
+                        continue;
+                    }
+                }
+                else if (ground.Land(center, velocity, remaining, out float t, out float height, out var slope) && t < first.Time)
+                {
+                    center += delta * t;
+                    center.Y = height;
+                    remaining *= 1 - t;
+                    normal = slope;
+                    impact = MathF.Max(impact, -Vector3.Dot(normal, velocity));
+                    bool stands = ground.Touch(center, ref velocity);
+                    grounded |= stands;
+                    blocked |= !stands;
+                    following = -1;
+                    continue;
+                }
+            }
             if (following >= 0)
             {
                 // Stop following the plane at its outer edge, including within a fast tick.
@@ -118,12 +154,14 @@ public static partial class Physics3D
                     velocity.Y = 0;
                     remaining *= 1 - exit;
                     following = -1;
+                    ground.Stale = true;
                     continue;
                 }
             }
             if (first.Time > 1)
             {
                 center += delta;
+                if (ground.Following) center.Y = ground.Height(remaining);
                 break;
             }
             center += delta * first.Time;
@@ -132,12 +170,14 @@ public static partial class Physics3D
             normal = first.Normal;
             grounded |= normal.Y > 0;
             blocked |= normal.Y == 0;
+            ground.Stale = true;
 
             if (incline >= 0)
             {
                 // Walk at the requested horizontal speed and follow the surface.
                 impact = MathF.Max(impact, -Vector3.Dot(normal, velocity));
                 following = incline;
+                ground.Following = false;
                 velocity.Y = ramps[incline].Rise(velocity);
                 continue;
             }
@@ -152,6 +192,7 @@ public static partial class Physics3D
             if (speed > 0 && friction > 0)
                 tangent *= MathF.Max(0, 1 - friction * (inward + rebound) / speed);
             velocity = surface + tangent + normal * rebound;
+            if (ground.Following) ground.Slide(normal, ref velocity);
             if (following >= 0)
             {
                 // A wall can remove the horizontal speed that caused our ascent.
@@ -169,6 +210,22 @@ public static partial class Physics3D
     }
 
     internal static bool Finite(Vector3 v) => float.IsFinite(v.X) && float.IsFinite(v.Y) && float.IsFinite(v.Z);
+
+    /// <summary>
+    /// Rejects boxes beside a segment in one comparison per side. It keeps every box within rounding of the
+    /// segment, so the exact test decides those and results do not change.
+    /// </summary>
+    internal readonly struct Path(Vector3 delta)
+    {
+        // Four lanes, because reading back a spilled three-lane vector stalls on every box.
+        private readonly Vector128<float> _low = Vector3.Min(delta, Vector3.Zero).AsVector128(),
+            _high = Vector3.Max(delta, Vector3.Zero).AsVector128();
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool Misses(Vector3 start, Vector3 min, Vector3 max) =>
+            Vector128.GreaterThanAny((min - start).AsVector128() * .9999f, _high)
+            || Vector128.LessThanAny((max - start).AsVector128() * .9999f, _low);
+    }
 
     private readonly record struct Hit(float Time, int Axis, float Plane, Vector3 Normal);
 

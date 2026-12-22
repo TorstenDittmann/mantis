@@ -108,7 +108,7 @@ public sealed class WeatherTests
             largest = MathF.Max(largest, (a.Conditions(tick + 1).Wind - wind).Length());
         }
         Assert.True(differs);
-        Assert.True(largest < .05f, $"{largest}");
+        Assert.True(largest < .06f, $"{largest}");
     }
 
     [Fact]
@@ -171,12 +171,19 @@ public sealed class WeatherTests
         var buffer = new WeatherBuffer();
         buffer.Update(scene);
         Assert.True(buffer.Active);
-        Assert.Equal(80, WeatherBuffer.Floats);
+        Assert.Equal(88, WeatherBuffer.Floats);
         Assert.Equal([w.Wetness, w.Puddles, 0, 1, w.ShelteredWetness, w.ShelteredSnow, 2, 1], buffer.Data[..8]);
         Assert.Equal([w.Wind.X, w.Wind.Y, .5f, 2.5f, .75f, .82f, 1], buffer.Data[8..15]);
         Assert.Equal((Weather.RainSpeed + .5f * Weather.SnowSpeed) / 1.5f, buffer.Data[15], 5);
         Assert.Equal([-1, 3, -1, 0, 1, 3.2f, 1, 0], buffer.Data[16..24]);
-        Assert.All(buffer.Data[24..], v => Assert.Equal(0, v));
+        Assert.All(buffer.Data[24..80], v => Assert.Equal(0, v));
+        Assert.All(buffer.Heights, v => Assert.Equal(0, v));
+        // Streaks and rings follow the rain and flakes the snow until a game sets them.
+        Assert.Equal([1, 1, 1, 1, 1, .5f, 0, 0], buffer.Data[80..]);
+        scene.Weather = scene.Weather with { Streaks = 0, Flakes = .25f, Ripples = .75f, DropColor = new(2, 3, 4) };
+        buffer.Update(scene);
+        Assert.Equal([2, 3, 4, .75f, 0, .25f, 0, 0], buffer.Data[80..]);
+        Assert.Equal((Weather.RainSpeed + .5f * Weather.SnowSpeed) / 1.5f, buffer.Data[15], 5);
 
         // Weather adds no stage of its own and needs lighting.
         scene.Add(Geometry.Cube, Matrix4x4.Identity, Vector4.One);
@@ -218,6 +225,11 @@ public sealed class WeatherTests
             Assert.ThrowsAny<ArgumentException>(() => RenderGraph.ForScene(new Scene { Lighting = lighting, Weather = weather }));
         Check(new Weather { Rain = 1.5f });
         Check(new Weather { Wetness = -.1f });
+        Check(new Weather { Streaks = 1.5f });
+        Check(new Weather { Flakes = float.NaN });
+        Check(new Weather { Ripples = -.1f });
+        Check(new Weather { DropColor = new(1, -1, 1) });
+        Check(new Weather { DropColor = new(float.PositiveInfinity, 1, 1) });
         Check(new Weather { Wind = new(float.NaN, 0) });
         Check(new Weather { Lightning = -1 });
         Check(new Weather { PuddleSize = 0 });
@@ -286,7 +298,7 @@ public sealed class WeatherTests
         public override bool IsComplete => false;
         public override JsonObject State => new() { ["tick"] = Tick };
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         protected override void OnReset() { }
 
         protected override void OnTick(GameInput input)

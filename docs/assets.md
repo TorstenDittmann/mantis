@@ -53,16 +53,16 @@ The example uses `Mantis.Game` and `System.Numerics`. Treat shared mesh arrays a
 | [`prefabs`](prefabs.md) (.json) | Static mesh and sprite compositions, including nested references with transforms and local material overrides. Inspect leaf IDs through `assets.Prefab(id).Parts`. |
 | `sprites` | `[x, y, width, height]` in integer pixels from the top left of the atlas. A sprite is an unlit, centered unit square in XY. Scale its transform to the desired aspect ratio. |
 | [Sculta-Pipe](sculta.md) in `Art/` | Prepare a `.sculta` program as a named GLB scene or as a flat mesh. The runtime manifest points to the generated GLB or mesh detail file. |
-| [`meshes`](mesh-details.md) (.mlod) | Prepared static levels, signed tangents and an optional local-space ray collider. Use `assets.Details(id)` for the full chain. `assets.Mesh(id)` returns level zero. |
+| [`meshes`](mesh-details.md) (.mlod) | Prepared static levels, signed tangents and an optional local-space ray collider. Use `assets.Details(id)` for the full chain. `assets.Mesh(id)` returns level zero. With `{ "path": "….mlod", "stream": true }` the finer levels [load as the camera needs them](detail-streaming.md), through `assets.Streamed(id)`. |
 | `meshes` (.obj) | OBJ positions (`v`), optional UVs (`vt`) and normals (`vn`), triangles and convex quads. Positive and relative indices are supported. Groups are flattened. Export normals for smooth surfaces. Missing normals use the triangle normal. Disable material library export and apply a tint in C#. |
 | `meshes` (.glb) | Static binary glTF 2.0 with a single embedded buffer. The loader flattens the active scene, applies node transforms and accepts indexed or unindexed triangles. Normals, UV0, vertex colors and material base color are supported. Bake textures into the scene atlas and remap UV0 before export. Embedded images, external resources, required extensions, compression, morph targets, skins and clips are unsupported. |
-| `rigs` (.glb) | One skinned mesh, one joint palette, up to four influences per vertex and named clips. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
+| `rigs` (.glb) | Skinned and rigid meshes under one skeleton, up to four influences per vertex, named clips and embedded PNG or JPEG textures. See [skeletal animation](animation.md) for bind transforms, export limits and blending. |
 | `meshes` (.vox) | MagicaVoxel 150 with one SIZE, XYZI and RGBA chunk. Coordinates keep their original axes, centered on the size box. Index zero is empty. The loader removes internal faces and merges adjacent coplanar faces with matching palette indices. |
 | [`fonts`](fonts.md) (.ttf, .otf, .woff, .woff2) | One font face per ID, with TrueType or CFF outlines, including CID-keyed CJK fonts. Read `assets.Font(id)` and combine faces into a `Typeface`. Collections load their first face. |
 | `materials` | RGBA multipliers written as `#RRGGBB` or `#RRGGBBAA`. Alpha defaults to 255. |
 | [`sounds`](audio.md#load-recorded-sounds) (.ogg, .wav) | Ogg Vorbis, or WAV in 8, 16, 24 or 32-bit PCM or 32 or 64-bit float, mono or stereo, 8 to 192 kHz. Loading reads headers only. Short clips decode on first playback and long ones stream. |
 
-For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured GLBs. The `meshes` section keeps its original flattening behavior.
+For lit world draws, [pack a metallic-roughness atlas](materials.md) from matching RGBA8 images and assign `Mesh.Material`. This is an opt-in C# workflow. Use the `scenes` section for textured static GLBs and `rigs` for textured characters. The `meshes` section keeps its original flattening behavior.
 
 OBJ texture coordinates use a bottom-left origin and the loader flips V for the atlas. Mantis samples the atlas with nearest filtering and clamped edges. Untextured geometry uses UV `(0, 0)`. Reserve a white pixel there when combining colored geometry and sprites. An omitted atlas defaults to a white pixel.
 
@@ -72,6 +72,18 @@ OBJ texture coordinates use a bottom-left origin and the loader flips V for the 
 
 `Assets.Metadata` exposes each asset's kind, stable ID, source and relevant details such as pixel bounds, triangle counts or tint. For in-memory tests, `Assets.Load(manifestStream, open)` accepts a callback that maps a relative path to a fresh stream or returns `null` for a missing asset. The loader closes each returned stream. The caller owns the manifest stream.
 
+## Read a picture yourself
+
+`Assets.ReadPng` and `Assets.ReadJpeg` turn a stream into an `Atlas` with RGBA8 pixels, for pictures without a manifest entry such as a loading screen. Neither needs a graphics device, so a background thread can call them.
+
+```csharp
+using var file = Assets.Open(typeof(ProjectGame).Assembly, "loading/harbor.jpg")!;
+Atlas picture = Assets.ReadJpeg(file);
+```
+
+`ReadJpeg` reads baseline and progressive files with 8 bits per channel, in grayscale, YCbCr or RGB, up to 4,096 pixels on each side. Pass a second argument to raise or lower that limit, up to 8,192. The result is opaque and within 3 of 255 levels of libjpeg in the tests. It ignores embedded color profiles and the EXIF orientation, so save photos upright and in sRGB. CMYK, 12-bit, lossless and arithmetic-coded files throw an `InvalidDataException`, and so do files that are cut short.
+
+JPEG suits photos and painted pictures. Keep PNG for normal maps, masks, pixel art and anything with transparency.
 
 ## Ship assets in packs
 
@@ -100,7 +112,7 @@ assets.Unload("town");                           // between levels
 
 Keep gameplay independent of when a load finishes, so replays stay deterministic. Start a load from a tick if you like, but enter the level through an explicit input, or check completion only in `Draw`. `mantis check` loads every group and labels each asset with its `group`. `LoadAllGroups()` does the same in a test, and `AssetLoad.Wait()` blocks on one group in tools. Never wait in a browser game, because the download needs the page's thread.
 
-**Exports.** With `packs.json` present, `mantis export` stops embedding `Assets/` and writes `core.mpak` plus one `.mpak` per group: in `assets/` beside a desktop executable, in `Contents/Resources/assets` of a macOS app, and in the web site's `assets/` folder. Pass `--assets embedded` or `--assets packs` to choose explicitly. A pack stores each file unchanged with its SHA-256, and loading checks the hash. Desktop games read the packs from disk. Browser games fetch `core.mpak` before the game starts, with its download on the page's loading bar, and each group's pack when it loads. Both use the same IDs as the embedded build, and `Assets.Source` reports `embedded`, `packs`, `directory` or `callback`. To export packs, a project's `Game.csproj` needs the `MantisAssetPacks` condition that new projects have. Projects made before it can copy the two lines from [the template](../templates/game/Game.csproj).
+**Exports.** With `packs.json` present, `mantis export desktop` stops embedding `Assets/` and writes `core.mpak` plus one `.mpak` per group: in `assets/` beside the executable, or in `Contents/Resources/assets` of a macOS app. Pass `--assets embedded` or `--assets packs` to choose explicitly. Web exports write [separate files](#web-exports) instead, and download a group's files when the game loads it. `--assets packs` writes packs to the web site's `assets/` folder. A pack stores each file unchanged with its SHA-256, and loading checks the hash. Desktop games read the packs from disk. Browser games with packs fetch `core.mpak` before the game starts, with its download on the page's loading bar, and each group's pack when it loads. Every kind uses the same IDs as the embedded build, and `Assets.Source` reports `embedded`, `packs`, `files`, `directory` or `callback`. To export packs or separate files, a project's `Game.csproj` needs the `MantisAssetPacks` condition that new projects have. Projects made before it can copy the two lines from [the template](../templates/game/Game.csproj).
 
 Development builds keep embedding `Assets/`, and `mantis play --watch` reloads groups too: after an edit, every group the running game had loaded is loaded again from the new files before the game is rebuilt. `Assets.LoadPacks(directory)` reads packs directly, for example in a test of an export.
 
@@ -114,5 +126,32 @@ Measured with [a 400 MB set](../tests/asset-packs-measure.cs) of 100 static GLB 
 | Packs, every group at once | 136 ms | 1,748 ms | 1,143 MB |
 
 Groups decode in parallel on desktop, which is why loading all four is faster than the embedded build.
+
+## Web exports
+
+`mantis export web` writes each asset as its own file in the site's `assets/` folder, so the page can start before everything has arrived. It needs no setup in new projects.
+
+- **Names.** A file is named by the hash of its content, and the page checks that hash. A second visit takes unchanged files from the browser's cache, also after a new release at the same address. `index.html` names the index that maps asset paths to files.
+- **Compression.** The export compresses a file with gzip when that saves at least 5%, because many hosts do not compress model and texture files themselves. The host only has to serve `.bin` and `.json` files.
+- **Textures.** A prepared texture (`.mtex`) larger than 256 texels starts as a preview of 256 texels or less. The scene starts with previews, and the page then loads the sharper levels in the background, one texture per frame. It loads only the encoding that the player's GPU samples, such as BC on a desktop and ASTC on a phone. If one fails to load, its preview stays.
+- **Groups.** The core group loads before the game starts, beside the runtime. The files of [a group](#ship-assets-in-packs) load when the game calls `LoadGroup`.
+
+A page with `?capture=1`, and a film paused with `?tick=N`, wait for every texture, so their pictures match an embedded build. Preview pixels are for display. A game that reads `Atlas.Pixels` of a prepared texture in a tick would see different values, so keep gameplay data in another file.
+
+Read data without a manifest entry with `Assets.Open(assembly, "heights.raw")`. It works for embedded assets and every kind of export. Reading the assembly's resources directly fails when the assets are not embedded, and the export prints a note when it finds such code.
+
+`window.mantisAssets` counts the files, their downloaded bytes and the textures that are expected, sharp or missed. Pass `--assets embedded` for a site whose game assembly holds everything, for example when a script loads the runtime files itself. A project whose `Game.csproj` lacks the `MantisAssetPacks` condition still exports that way.
+
+Downloads of the largest sample scenes, ahead-of-time runtime not included (about 18 MB before the host's compression), in MB:
+
+| Scene | Assets embedded | Before the scene starts | Sharp textures afterwards |
+| --- | ---: | ---: | ---: |
+| Threshold | 49.1 | 5.8 | 10.1 |
+| Clerestory | 49.1 | 6.9 | 11.1 |
+| First Light | 48.1 | 5.8 | 23.7 |
+| Outpost | 26.4 | 1.2 | 5.7 |
+| The Crossing | 39.1 | 22.7 | 3.1 |
+
+The Crossing gains least because its character GLB holds 13.6 MB of PNG textures, which load whole. [Prepare such textures](preparation.md) to stream them.
 
 See [The Crossing manifest](../samples/Crossing/Assets/manifest.json) for a mixed scene. Its [asset guide](../samples/Crossing/ASSETS.md) lists source files, dimensions, orientations and texture preparation. Use `mantis check --project samples/Crossing` to inspect IDs, vertex counts and triangle counts. An unsupported model fails preflight with its ID and source path.

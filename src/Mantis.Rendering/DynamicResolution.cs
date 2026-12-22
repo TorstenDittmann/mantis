@@ -99,7 +99,7 @@ public sealed class DynamicResolution
 {
     /// <summary>Scales are multiples of this step, so small changes in cost do not reallocate the targets.</summary>
     public const float Step = .05f;
-    /// <summary>Frames skipped after a change, while targets are rebuilt and temporal history restarts.</summary>
+    /// <summary>Frames skipped after a change, while targets are rebuilt and temporal history settles.</summary>
     public const int SettleFrames = 10;
     /// <summary>Frames in one measurement. The decision uses their median.</summary>
     public const int WindowFrames = 30;

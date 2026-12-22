@@ -148,13 +148,6 @@ partial class Film
         }
         for (int i = 0; i < 42; i++) StepCloth();
     }
-    void Link(int a, int b, float span, bool fixedRoot, float strength = 1)
-    {
-        var d = cloth[b] - cloth[a];
-        var offset = d * ((1 - span / Max(1e-6f, d.Length())) * strength * (fixedRoot ? 1 : .5f));
-        cloth[b] -= offset;
-        if (!fixedRoot) cloth[a] += offset;
-    }
     static Vector3 Limited(Vector3 f, float limit) => f * Min(1, limit / Max(1e-8f, f.Length()));
     void StepCloth()
     {
@@ -195,36 +188,69 @@ partial class Film
             cloth[i] = p + Limited((p - old[i]) * .957f, .031f) + air / 3600 + inertia * .27f;
             old[i] = p;
         }
-        // Structural, shear and bend constraints. Alternate direction to avoid a preferred curl.
-        for (int pass = 0; pass < 6; pass++)
-        {
-            for (int j = 1; j < N; j++)
-            {
-                float v = j / (N - 1f);
-                float span = .0091f + .0109f * S(0, .34f, v) + .0053f * v;
-                float diag = Sqrt(.0273f * .0273f + span * span);
-                for (int c = 0; c < W; c++)
-                {
-                    int dx = (pass & 1) == 0 ? 1 : -1, x = dx > 0 ? c : W - 1 - c, i = j * W + x;
-                    Link(i - W, i, .0273f, j == 1);
-                    if (c > 0)
-                    {
-                        Link(i - dx, i, span, false, .87f);
-                        Link(i - W - dx, i, diag, j == 1, .29f);
-                    }
-                    if (c > 1) Link(i - 2 * dx, i, span * 1.934f, false, .33f);
-                    if (j > 1) Link(i - 2 * W, i, .0544f, j == 2, .53f);
-                    // Prevent long-chain stretch without straightening compressed folds.
-                    if (j >= 7 && Vector3.DistanceSquared(cloth[i], cloth[i - 7 * W]) > .0377f)
-                        Link(i - 7 * W, i, .1941f, j == 7, .74f);
-                    ref var p = ref cloth[i];
-                    p.Z = Max(p.Z, bias[CellY(p.Y) * NX + CellX(p.X)] + .011f);
-                    p.Y = Max(.067f, p.Y);
-                }
-            }
-        }
+        Weave();
         Constrain();
         FlowHair(lag, cross, pressure);
+    }
+    // One row of the weave: the spans its links pull towards.
+    readonly record struct Course(float Span, float Diagonal);
+    static readonly Course[] courses = Enumerable.Range(0, N).Select(j =>
+    {
+        float v = j / (N - 1f);
+        float span = .0091f + .0109f * S(0, .34f, v) + .0053f * v;
+        return new Course(span, Sqrt(.0273f * .0273f + span * span));
+    }).ToArray();
+    // Structural, shear and bend constraints. Alternate direction to avoid a preferred curl.
+    // A stitch pulls on the stitches before it in its row and above it, and on none more than two columns
+    // back. So a row can follow three columns behind the one above and still see the values it would see
+    // after that row finished. Working on four rows at once keeps four chains of dependent arithmetic in
+    // flight instead of one. The cloth is the same to the last bit.
+    void Weave()
+    {
+        const int Rows = 4, Lag = 3;
+        for (int pass = 0; pass < 6; pass++)
+        {
+            int dx = (pass & 1) == 0 ? 1 : -1;
+            for (int first = 1; first < N; first += Rows)
+            {
+                int rows = Math.Min(Rows, N - first);
+                for (int step = 0; step < W + (rows - 1) * Lag; step++)
+                    for (int row = 0; row < rows; row++)
+                    {
+                        int c = step - row * Lag;
+                        if ((uint)c < W) Stitch(cloth, bias, first + row, c, dx);
+                    }
+            }
+        }
+    }
+    static void Stitch(Vector3[] cloth, float[] bias, int j, int c, int dx)
+    {
+        var (span, diagonal) = courses[j];
+        int i = j * W + (dx > 0 ? c : W - 1 - c);
+        var p = cloth[i];
+        Pull(ref cloth[i - W], ref p, .0273f, j == 1);
+        if (c > 0)
+        {
+            Pull(ref cloth[i - dx], ref p, span, false, .87f);
+            Pull(ref cloth[i - W - dx], ref p, diagonal, j == 1, .29f);
+        }
+        if (c > 1) Pull(ref cloth[i - 2 * dx], ref p, span * 1.934f, false, .33f);
+        if (j > 1) Pull(ref cloth[i - 2 * W], ref p, .0544f, j == 2, .53f);
+        // Prevent long-chain stretch without straightening compressed folds.
+        if (j >= 7 && Vector3.DistanceSquared(p, cloth[i - 7 * W]) > .0377f)
+            Pull(ref cloth[i - 7 * W], ref p, .1941f, j == 7, .74f);
+        p.Z = Max(p.Z, bias[CellY(p.Y) * NX + CellX(p.X)] + .011f);
+        p.Y = Max(.067f, p.Y);
+        cloth[i] = p;
+    }
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+    static void Pull(ref Vector3 a, ref Vector3 b, float span, bool fixedRoot, float strength = 1)
+    {
+        var from = a;
+        var d = b - from;
+        var offset = d * ((1 - span / Max(1e-6f, d.Length())) * strength * (fixedRoot ? 1 : .5f));
+        b -= offset;
+        if (!fixedRoot) a = from + offset;
     }
     readonly float[] fall = new float[NX * NY];
     void FlowHair(Matrix4x4 lag, float cross, float pressure)
@@ -247,8 +273,8 @@ partial class Film
         for (int s = 0; s < Guides; s++)
         {
             int start = W * N + s * Steps;
-            var root = cloth[start] = Root(s);
-            float side = Sin(9.87f * s), len = lengths[s], twist = Sin(s * 5.32f);
+            cloth[start] = Root(s);
+            float side = Sin(9.87f * s), twist = twists[s];
             float phase0 = time * 5.6f + side * 1.55f + 1.25f * twist;
             float lift = Sin(phase0 * .68f + time * .63f);
             for (int j = 1; j < Steps; j++)
@@ -263,27 +289,34 @@ partial class Film
                 cloth[i] = p + Limited((p - old[i]) * .949f, .041f) + Limited(Vector3.Transform(p, lag), .0048f) * .87f + air / 3600;
                 old[i] = p;
             }
-            for (int it = 0; it < 5; it++) for (int j = 1; j < Steps; j++)
-            {
-                int i = start + j;
-                Link(i - 1, i, len, j == 1);
-                if (j > 1) Link(i - 2, i, 1.983f * len, j == 2, .4f);
-                ref var p = ref cloth[i];
-                float r = (p.Y - 1.46f) * 8.48f;
-                float cowl = .294f * sqrtSafe(1 - r * r - p.X * p.X * 12);
-                float local = fall[CellY(p.Y) * NX + CellX(p.X)];
-                float edge = Max(local, cowl) + .014f + .013f * twist;
-                if (j < 8)
-                {
-                    float arc = j * .19635f;
-                    edge = Max(edge, root.Z + (.194f + .018f * twist) * Sin(arc));
-                }
-                if (p.Z < edge)
-                {
-                    p.Z = edge; old[i].Z = Max(old[i].Z, edge - .003f);
-                }
-            }
         }
+        // Guides never touch each other. Settle four together, for the same reason as in Weave.
+        for (int first = 0; first < Guides; first += 4)
+            for (int it = 0; it < 5; it++) for (int j = 1; j < Steps; j++)
+                for (int s = first; s < Math.Min(first + 4, Guides); s++) Settle(s, j);
+    }
+    static readonly float[] twists = Enumerable.Range(0, Guides).Select(s => Sin(s * 5.32f)).ToArray();
+    void Settle(int s, int j)
+    {
+        int start = W * N + s * Steps, i = start + j;
+        float len = lengths[s], twist = twists[s];
+        var p = cloth[i];
+        Pull(ref cloth[i - 1], ref p, len, j == 1);
+        if (j > 1) Pull(ref cloth[i - 2], ref p, 1.983f * len, j == 2, .4f);
+        float r = (p.Y - 1.46f) * 8.48f;
+        float cowl = .294f * sqrtSafe(1 - r * r - p.X * p.X * 12);
+        float local = fall[CellY(p.Y) * NX + CellX(p.X)];
+        float edge = Max(local, cowl) + .014f + .013f * twist;
+        if (j < 8)
+        {
+            float arc = j * .19635f;
+            edge = Max(edge, cloth[start].Z + (.194f + .018f * twist) * Sin(arc));
+        }
+        if (p.Z < edge)
+        {
+            p.Z = edge; old[i].Z = Max(old[i].Z, edge - .003f);
+        }
+        cloth[i] = p;
         static float sqrtSafe(float x) => Sqrt(Max(0, x));
     }
     // All attachments, the render pose and the collision map share these matrices.
@@ -421,7 +454,7 @@ partial class Film
     }
     void Pose()
     {
-        foreach (var (mesh, i) in armour) scene.Add(Dress(mesh), bones[i], Vector4.One);
+        foreach (var (mesh, i) in armour) AddArmour(mesh, bones[i]);
         for (int i = 0; i < W * N; i++)
         {
             int x = i % W, j = i / W;

@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class SkinningTests
 {
     private static readonly Bone Root = new("root", -1, default, Quaternion.Identity, Vector3.One);
@@ -28,6 +29,47 @@ public sealed class SkinningTests
         new(bone, TrackPath.Rotation, Interpolation.Linear, [0, 1],
             [Vector4.UnitW, -Quaternion.CreateFromAxisAngle(Vector3.UnitZ, 2 * MathF.PI / 3).AsVector4()])
     ]);
+
+    [Fact]
+    public void AGameCanLayClipsAndPoseTheRigItself()
+    {
+        var model = Rig(Move(), Turn(1));
+        MotionClip move = model.Clips[0], turn = model.Clips[1];
+        Assert.Equal([(0, TrackPath.Translation)], move.Tracks.Select(t => (t.Bone, t.Path)));
+        Assert.Equal([(1, TrackPath.Rotation)], turn.Tracks.Select(t => (t.Bone, t.Path)));
+
+        // Each clip writes only its own channels.
+        Bone[] local = [.. model.Bones];
+        move.Sample(local, .5f);
+        Assert.Equal(model.Bones[1], local[1]);
+        turn.Sample(local, 3, loop: false);
+        Assert.Equal(Vector3.UnitX, local[0].Translation);
+        Assert.Equal(Vector3.UnitX, local[1].Translation);
+        // Looping is the default and wraps negative times.
+        Bone[] wrapped = [.. model.Bones];
+        move.Sample(wrapped, -1.5f);
+        Near(local[0].Translation, wrapped[0].Translation);
+
+        var gpu = model.CreatePose(SkinningMode.Gpu);
+        ulong revision = gpu.Mesh.Skin!.Revision;
+        gpu.SetLocal(local);
+        Assert.True(gpu.Mesh.Skin.Revision > revision);
+        Near(new(2, 0, 0), gpu.BoneWorld(1).Translation);
+        var sampled = model.CreatePose();
+        sampled.Sample("move", .5f);
+        var set = model.CreatePose();
+        Bone[] same = [.. model.Bones];
+        move.Sample(same, .5f);
+        set.SetLocal(same);
+        Assert.Equal(sampled.Mesh.Vertices, set.Mesh.Vertices);
+
+        // A rejected pose leaves the current one in place.
+        Assert.Throws<ArgumentException>(() => gpu.SetLocal(local.AsSpan(0, 1)));
+        Assert.Throws<ArgumentException>(() => gpu.SetLocal([local[0], local[1] with { Parent = -1 }]));
+        Near(new(2, 0, 0), gpu.BoneWorld(1).Translation);
+        Assert.Throws<ArgumentException>(() => turn.Sample(local.AsSpan(0, 1), 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => turn.Sample(local, float.NaN));
+    }
 
     [Fact]
     public void ReversePaletteAndInverseBindRotateAroundChildPivotAndUpdateExactBounds()

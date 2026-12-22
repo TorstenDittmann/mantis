@@ -13,7 +13,7 @@ public sealed class ProjectGame : Game, IProfileGame
     public override string Title => "Profile Probe";
     public override bool IsComplete => false;
     public override Replay<GameInput> Replay { get; } = new([new(1, GameInput.Use)]);
-    public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
     private int _count;
     private bool _recovered, _saved;
 

@@ -51,6 +51,30 @@ public sealed class TemporalTests
     }
 
     [Fact]
+    public void TheFarBackgroundFollowsTheCameraRotationAlone()
+    {
+        static Matrix4x4 Camera(Vector3 eye, float yaw, Matrix4x4 projection) => Matrix4x4.CreateLookAt(eye,
+            eye + new Vector3(MathF.Sin(yaw), .1f, -MathF.Cos(yaw)), Vector3.UnitY) * projection;
+        var perspective = Matrix4x4.CreatePerspectiveFieldOfView(1, 1.6f, .1f, 100);
+        Vector3 from = new(3, 1, -2), to = new(3.5f, 1.2f, -2.5f);
+        var current = Camera(to, .3f, perspective);
+        var previous = Camera(from, .2f, perspective);
+        var map = TemporalAntialiasing.FarReprojection(current, previous)!.Value;
+        foreach (var direction in new[] { new Vector3(.3f, .1f, -1), new Vector3(0, -.2f, -1), new Vector3(.7f, .4f, -1) })
+        {
+            var a = Vector4.Transform(new Vector4(direction, 0), current);
+            var b = Vector4.Transform(new Vector4(direction, 0), previous);
+            var mapped = Vector4.Transform(new Vector4(a.X / a.W, a.Y / a.W, 1, 0), map);
+            Assert.True(mapped.Z > 0);
+            Assert.Equal(b.X / b.W, mapped.X / mapped.Z, 4);
+            Assert.Equal(b.Y / b.W, mapped.Y / mapped.Z, 4);
+        }
+        Assert.Equal(Matrix4x4.Identity, TemporalAntialiasing.FarReprojection(current, current));
+        var flat = Camera(to, .3f, Matrix4x4.CreateOrthographic(8, 5, .1f, 100));
+        Assert.Null(TemporalAntialiasing.FarReprojection(flat, flat));
+    }
+
+    [Fact]
     public void HistoryResetsOnStartCutResizeFormatRequestFailureAndSettings()
     {
         var scene = Lit();
@@ -97,6 +121,26 @@ public sealed class TemporalTests
         Assert.Throws<InvalidOperationException>(() => history.Begin(scene, 65, 32, 1));
         history.End(true);
         Assert.Throws<ArgumentOutOfRangeException>(() => history.Begin(scene, 65, 32, 1, 1.5f));
+    }
+
+    [Fact]
+    public void AStretchedHistorySurvivesANewRenderSizeButNotACut()
+    {
+        var scene = Lit();
+        var history = new TemporalHistory();
+        void Frame(int width)
+        {
+            history.Begin(scene, width, 32, 0, rescaled: true);
+            history.End(true);
+        }
+        Frame(64);
+        Assert.Equal("start", history.LastReason);
+        Frame(48);
+        Assert.Equal((1, 1), (history.Frame, history.Resets));
+        Assert.Equal(TemporalAntialiasing.JitterNdc(history.Jitter, 48, 32), history.JitterNdc);
+        scene.CameraShot++;
+        Frame(64);
+        Assert.Equal((0, "cut"), (history.Frame, history.LastReason));
     }
 
     [Fact]

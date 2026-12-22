@@ -40,14 +40,14 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
-        (_display ??= new()).Draw(_pose, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
+        (_display ??= new()).Draw(Pose.At(TickAt(blend)), aspect);
 }
 
 internal readonly record struct Pose(Vector3 Eye, Drive Front, Drive Rear, float Rotation)
 {
     public const int Length = 960;
-    public static Pose At(int tick)
+    public static Pose At(double tick)
     {
         // At half-time the camera and all the machinery return to their original poses.
         // Only the environment differs, by exactly a half turn.

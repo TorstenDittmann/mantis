@@ -14,7 +14,7 @@ namespace Mantis.Probe;
 
 internal sealed record Swatch(float[] Base, float Metal, float Rough, float[] Glow, float Scale, float Occlusion,
     int Block, float[] Uv, bool ZeroNormal);
-internal sealed record Light(float[] Sun, float[] Eye, float[] Haze);
+internal sealed record Light(float[] Sun, float[] Eye, float[] Haze, float[]? Away = null, float[]? Glow = null);
 internal sealed record Grid(int Columns, Light[] Lights, float[] VertexTint, float[] InstanceTint,
     byte[][][] Maps, Swatch[] Swatches);
 
@@ -39,6 +39,8 @@ internal static partial class Program
             Lighting = new Lighting(Matrix4x4.CreateTranslation(4, 0, 0), new(new Vector3(light.Eye), 0),
                 new(Sun(new Vector3(sun)), sun[3]), default, new(light.Haze))
         };
+        if (light.Away != null) scene.HazeAway = new(light.Away);
+        if (light.Glow != null) scene.HazeGlow = new(light.Glow);
         for (int i = 0; i < grid.Swatches.Length; i++)
         {
             var tile = grid.Swatches[i];

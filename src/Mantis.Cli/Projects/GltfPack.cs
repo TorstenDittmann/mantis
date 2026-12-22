@@ -251,6 +251,7 @@ internal static class GltfPack
         int existing = views.Count, encodedBudget = MaxBytes, decodedBudget = MaxBytes;
         var result = new int[images.Count];
         int position = 0;
+        var converted = prepared && normalize != null ? ConvertImages(images, payloads, normalize) : [];
         var seen = new Dictionary<string, (int View, string Mime)>(StringComparer.Ordinal);
         foreach (var item in images)
         {
@@ -292,7 +293,7 @@ internal static class GltfPack
                 {
                     if (normalize == null)
                         throw new InvalidDataException($"A {format} image needs conversion to 8-bit RGB or RGBA PNG.");
-                    bytes = normalize(bytes, format) ?? throw new InvalidDataException("No converted image data.");
+                    bytes = converted.GetValueOrDefault(index) ?? normalize(bytes, format) ?? throw new InvalidDataException("No converted image data.");
                     if (NeedsConversion(bytes))
                         throw new InvalidDataException("Expected a converted 8-bit RGB or RGBA PNG.");
                 }
@@ -325,6 +326,26 @@ internal static class GltfPack
             result[position++] = packed.View;
         }
         return result;
+    }
+
+    // Conversion is most of the time spent on a large scene, so embedded images convert side by side.
+    // A failure is left out: the ordered pass converts that image again and reports the first error.
+    private static Dictionary<int, byte[]> ConvertImages(JsonArray images, List<ReadOnlyMemory<byte>> payloads, Func<byte[], string, byte[]> normalize)
+    {
+        int[] views = images.OfType<JsonObject>().Select(i => i["bufferView"] is JsonValue v && v.TryGetValue(out int view) ? view : -1)
+            .Where(v => v >= 0 && v < payloads.Count).Distinct().ToArray();
+        var results = new byte[]?[views.Length];
+        Parallel.For(0, views.Length, i =>
+        {
+            try
+            {
+                byte[] bytes = payloads[views[i]].ToArray();
+                if (IsPng(bytes) ? NeedsConversion(bytes) : bytes is [255, 216, 255, ..])
+                    results[i] = normalize(bytes, IsPng(bytes) ? "image/png" : "image/jpeg");
+            }
+            catch (Exception) { }
+        });
+        return Enumerable.Range(0, views.Length).Where(i => results[i] != null).ToDictionary(i => views[i], i => results[i]!);
     }
 
     // Materials decide how an image is filtered. Mixed normal and other uses fall back to plain data.

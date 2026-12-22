@@ -15,8 +15,20 @@ public sealed class FontFamily
         _faces = (Font[])faces.Clone();
     }
 
+    private sealed record Matched(int Weight, int Stretch, bool Italic, Font Face);
+    // Every character of a layout asks for the same face.
+    private volatile Matched? _matched;
+
     /// <summary>The face closest to the request: width first, then slope, then weight (CSS Fonts 4, 5.2).</summary>
     public Font Match(int weight = 400, int stretch = 5, bool italic = false)
+    {
+        if (_matched is { } last && last.Weight == weight && last.Stretch == stretch && last.Italic == italic) return last.Face;
+        var face = Find(weight, stretch, italic);
+        _matched = new(weight, stretch, italic, face);
+        return face;
+    }
+
+    private Font Find(int weight, int stretch, bool italic)
     {
         // Width: exact, else narrower for normal and condensed requests, wider for expanded ones.
         var widths = _faces.Select(f => f.Stretch).Distinct().ToArray();

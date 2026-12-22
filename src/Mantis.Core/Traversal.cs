@@ -47,12 +47,13 @@ public sealed partial class CharacterMotor
 
     /// <summary>
     /// Walk relative to a supporting platform. Supply platform positions at the start of the tick.
-    /// Steps require clearance at the actual ledge height. Ramps support the foot center.
+    /// Steps require clearance at the actual ledge height. Ramps and terrain support the foot center.
+    /// Terrain steeper than its walkable slope blocks the way up and lets the character slide down.
     /// </summary>
     public PhysicsContact Traverse(Vector2 targetVelocity, ReadOnlySpan<PhysicsBox> solids,
         ReadOnlySpan<MovingBox> platforms = default, ReadOnlySpan<WalkRamp> ramps = default,
         float stepHeight = 0, float jumpSpeed = 0, float acceleration = 16, float gravity = 9.81f,
-        float seconds = Physics3D.TickSeconds)
+        float seconds = Physics3D.TickSeconds, Terrain? terrain = null)
     {
         if (stepHeight < 0 || !float.IsFinite(stepHeight)) throw new ArgumentOutOfRangeException(nameof(stepHeight));
         var desired = Accelerate(targetVelocity, acceleration, gravity, jumpSpeed, seconds);
@@ -74,7 +75,8 @@ public sealed partial class CharacterMotor
         }
 
         var velocity = desired;
-        var hit = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, seconds);
+        var hit = Physics3D.SweepWorld(ref center, ref velocity, HalfSize, solids, platforms, ramps, terrain, seconds,
+            walking: walking);
         if (walking && hit.Blocked && stepHeight > 0 && TryStep(start, desired, solids, platforms, stepHeight,
             seconds, center, out var raised))
         {

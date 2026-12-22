@@ -39,8 +39,10 @@ public partial class GpuHost
     {
         public readonly Batch Batch = batch;
         public readonly int View = view;
-        public bool HasData => View == MainView && Batch.Data != null;
-        public readonly Vector4[] Camera = new Vector4[11];
+        // The one attribute that culling compacts with the instances: project data or lightmap charts.
+        public Vector4[]? Data => View == MainView ? Batch.Data ?? Batch.Lightmap?.Charts : null;
+        public bool HasData => Data != null;
+        public readonly Vector4[] Camera = new Vector4[12];
         public Matrix4x4 Projection;
         public Vector3 Eye;
         public ulong Revision;
@@ -49,6 +51,10 @@ public partial class GpuHost
         public long Bytes;
         public int Stages;
         public bool Active, Late, StaticDraw;
+        // Instances that dissolve draw on their own, with programs that leave out pixels. They follow the others in
+        // Instances and Attributes, and their arguments the first ones.
+        public bool Blends;
+        public uint FadeOffset => Blends ? (uint)Batch.Instances.Length : 0;
     }
 
     private LodProjection _lod;
@@ -89,11 +95,8 @@ public partial class GpuHost
         for (int i = 0; i < _cascades.Count; i++)
             if ((batch.ShadowCascades & (1 << i)) != 0)
                 PrepareResident(scene, batch, page, i, _cascades.Matrix(i));
-        for (int i = 0; i < LocalShadowFaces; i++)
-        {
-            int tile = _localLights.Tiles[i];
+        foreach (int tile in _localRedraws)
             PrepareResident(scene, batch, page, SunShadows.MaxCascades + tile, _localLights.Matrix(tile));
-        }
     }
 
     private void PrepareResident(Scene scene, in Batch batch, ResidentPage page, int view, Matrix4x4 vp)
@@ -101,14 +104,14 @@ public partial class GpuHost
         if (view != MainView)
         {
             if (!page.Intersects(vp)) return;
-            long bytes = 20 + page.BlockCount * 12 + batch.Instances.Length * 80 + 16;
+            long bytes = ArgumentBytes(page) + batch.Instances.Length * 80 + 16;
             if (ShadowScratchBytes + bytes > ShadowScratchLimit) return;
             ShadowScratchBytes += bytes;
         }
         var key = (page, view);
         if (!_residentTargets.TryGetValue(key, out var target))
         {
-            target = new ResidentTarget(batch, view);
+            target = new ResidentTarget(batch, view) { Blends = view == MainView && page.Blends && CanDissolve(batch.Mesh) };
             _residentTargets.Add(key, target);
         }
         if (target.Active) throw new ArgumentException("Append each resident scene once per frame.");
@@ -122,8 +125,10 @@ public partial class GpuHost
         bool late = view == MainView && scene.HierarchicalDepth && scene.Lighting.HasValue && !page.Occluder;
         HierarchicalDepthActive |= late;
         float pixelScale = page.UsesError ? ProjectionFor(view).ErrorPerW : 0;
+        // Temporal anti-aliasing averages a pattern that moves each frame. Without it the pattern stands still.
+        float pattern = !target.Blends ? 0 : 1 + (_temporalActive ? _temporal.Frame % 64 * .618034f % 1 : 0);
         if (target.Revision != 0 && vp == target.Projection && eye == target.Eye && target.Late == late &&
-            target.Camera[9].Z == pixelScale) return;
+            target.Camera[9].Z == pixelScale && target.Camera[9].W == pattern) return;
         if (target.Late != late)
         {
             ReleaseGPUComputeBindings(target.Bindings);
@@ -143,19 +148,25 @@ public partial class GpuHost
         p[3] = w - y;
         p[4] = z;
         p[5] = w - z;
-        p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.Indices.Length));
+        p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.IndexCount));
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
-        p[7] = new(center, target.HasData ? 1 : 0);
+        p[7] = new(center, target.HasData ? 1 : page.Reaches != null ? 2 : 0);
         p[8] = new(radius, page.Refine ? 1 : 0);
-        p[9] = new(late ? 1 : 0, page.BlockCount, pixelScale, 0);
+        p[9] = new(late ? 1 : 0, page.BlockCount, pixelScale, pattern);
         p[10] = w;
+        p[11] = new(target.FadeOffset, 0, 0, 0);
         target.Projection = vp;
         target.Eye = eye;
         target.Revision++;
     }
 
+    // Two draws, then what mark keeps for each block.
+    private static int ArgumentBytes(ResidentPage page) => 40 + page.BlockCount * 24;
+
     private ResidentTarget? ResidentTargetFor(in Batch batch, int view = MainView) =>
         batch.Resident is { } page && GpuDriven && CullInstances &&
+        // Pages with both attributes draw their visible blocks directly.
+        !(view == MainView && batch.Data != null && batch.Lightmap != null) &&
         _residentTargets.TryGetValue((page, view), out var target) && target.Active ? target : null;
 
     private void CullResidents(nint commands)
@@ -172,9 +183,9 @@ public partial class GpuHost
             var batch = target.Batch;
             if (target.Arguments == 0)
             {
-                int args = 20 + batch.Resident!.BlockCount * 12;
-                int instances = batch.Instances.Length * 80;
-                int attributes = target.HasData ? batch.Instances.Length * 16 : 16;
+                int args = ArgumentBytes(batch.Resident!), count = batch.Instances.Length * (target.Blends ? 2 : 1);
+                int instances = count * 80;
+                int attributes = target.HasData ? count * 16 : 16;
                 target.Arguments = Allocate(args, GPUBufferUsageFlags.Indirect);
                 target.Instances = Allocate(instances, GPUBufferUsageFlags.Vertex);
                 target.Attributes = Allocate(attributes, GPUBufferUsageFlags.Vertex);
@@ -187,7 +198,7 @@ public partial class GpuHost
                 // for pages with no attributes. The unused binding is read-only.
                 target.Bindings = Require(CreateGPUComputeBindings(_device, _residentKernels[0],
                     [_buffers[target.Camera].Handle, _buffers[batch.Resident!.Blocks].Handle, source,
-                     target.HasData ? _buffers[batch.Data!].Handle : source,
+                     target.HasData ? _buffers[target.Data!].Handle : batch.Resident.Reaches is { } reaches ? _buffers[reaches].Handle : source,
                      target.Late ? _hierarchy : _buffers[target.Camera].Handle,
                      target.Arguments, target.Instances, target.Attributes]));
             }
@@ -222,9 +233,10 @@ public partial class GpuHost
         finally { EndGPUComputePass(pass); }
     }
 
-    private void DrawResident(nint pass, ResidentTarget target, FrameStage stage)
+    // Draw the solid instances, or the dissolving ones after binding their program and buffers.
+    private void DrawResident(nint pass, ResidentTarget target, FrameStage stage, bool dissolving = false)
     {
-        DrawGPUIndexedPrimitivesIndirect(pass, target.Arguments, 0);
+        DrawGPUIndexedPrimitivesIndirect(pass, target.Arguments, dissolving ? 20u : 0);
         target.Stages |= 1 << (int)stage;
         if (stage == FrameStage.Shadow)
         {
@@ -238,10 +250,10 @@ public partial class GpuHost
     private void DownloadResidentCounts(nint commands)
     {
         if (!CaptureResidentCounts || OperatingSystem.IsBrowser() || _residentFrame.Count == 0) return;
-        var buffers = new nint[_residentFrame.Count];
-        for (int i = 0; i < buffers.Length; i++) buffers[i] = _residentFrame[i].Arguments;
-        _residentDownload = Transfer(buffers.Length * 4, GPUTransferBufferUsage.Download);
-        DownloadGPUInstanceCounts(commands, buffers, _residentDownload);
+        var draws = new GPUBufferBinding[_residentFrame.Count * 2];
+        for (int i = 0; i < draws.Length; i++) draws[i] = new() { Buffer = _residentFrame[i / 2].Arguments, Offset = i % 2 == 0 ? 0 : 20u };
+        _residentDownload = Transfer(draws.Length * 4, GPUTransferBufferUsage.Download);
+        DownloadGPUInstanceCounts(commands, draws, _residentDownload);
     }
 
     private unsafe void ReadResidentCounts()
@@ -256,9 +268,10 @@ public partial class GpuHost
                 var target = _residentFrame[i];
                 if (target.Stages == 0) continue;
                 var batch = target.Batch;
-                uint count = counts[i];
+                // Dissolving instances are a separate draw, and appear in two levels.
+                uint count = counts[2 * i] + counts[2 * i + 1];
                 if (count > batch.Instances.Length) throw new InvalidOperationException("Invalid indirect instance count.");
-                long triangles = (long)count * (batch.Mesh.Indices.Length / 3);
+                long triangles = (long)count * (batch.Mesh.IndexCount / 3);
                 if (target.View == MainView) ResidentVisible += count;
                 else
                 {

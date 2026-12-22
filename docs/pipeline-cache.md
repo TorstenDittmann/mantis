@@ -6,9 +6,63 @@ The renderer compiles a pipeline the first time it draws with one: a lit program
 
 ## Weather and local lights
 
-During play the renderer first looks for an exact program match. If rain clears or the last lamp leaves the view, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time may still require compilation.
+During play the renderer first looks for an exact program match. If rain clears or the last lamp leaves the view, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
 
 Run `dotnet run tests/lighting-transitions.cs` to compare both orders and check the number of compiled programs.
+
+## Programs stay on the device
+
+A lit program also depends on the format of the world's color target and on its sample count. A frame without lighting, such as a menu, draws in RGBA8, a lit frame with `HdrExposure` in RGBA16F. The renderer keeps the programs of both, so going to the menu and back compiles nothing. The same holds for sample counts and for surface shaders that leave the scene and return. The host holds up to 512 programs that no recent frame uses and then releases the ones unused for longest.
+
+## Prepare what a game will need
+
+`Prepare(scene)` finds every pipeline a scene needs and queues the missing ones, without showing anything. `BuildPrepared` builds them on other threads and returns how many are left, so a loading bar can follow it and keep moving:
+
+```csharp
+Scene[] looks = [Street(clear), Street(rain), Street(fog)];   // every look the game can change to
+foreach (var look in looks) host.Renderer.Prepare(look);
+int total = Math.Max(1, host.Renderer.PendingPipelines), left = total;
+while (host.Running && left > 0)
+{
+    host.BeginFrame();
+    host.Present(LoadingScreen(1 - left / (float)total));
+    left = host.Renderer.BuildPrepared();   // returns at once
+}
+```
+
+One pipeline can keep a driver busy for seconds, so no frame waits for one to finish: `BuildPrepared` only hands over what is new and takes what is ready. It uses half of the processor's threads, at most four. Pass `wait: true` to return when all are ready, for example before a capture. In a browser the page compiles in the background and cannot wait. Pipelines an earlier run recorded in the cache count as built.
+
+If a scene draws with a pipeline that is still being built, that frame waits for it. Show the scene once the count is 0.
+
+- Prepare a scene as the game would draw it: the same effects, materials, lights and quality. Batches behind the camera and lamps out of view count too, and so do moving shadow casters and camera cuts. A batch without instances and a material that is not in the scene do not.
+- HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
+- `Prepare` uploads the scene's meshes and images. It restarts temporal histories, so call it behind a loading screen or at a cut.
+- A driver can postpone part of its own work until a pipeline first draws. Lavapipe does. The frame then still costs more than a later one, although nothing compiles in the engine.
+
+`BuiltPipelines` lists every pipeline built so far by name, with its time and whether it was prepared. Compare its length before and after a change to see what the change needed: `lit (rgba16f, Cascades + CloudShadows + Weather)` names the program, its target format and the features it keeps. The [frame trace](frame-traces.md) names the pipelines that slowed a frame down.
+
+Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on while pipelines build, and that a menu between lit frames, prepared weather, a turning camera and a change of antialiasing build nothing in play.
+
+### Let the standard hosts do it
+
+A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare them behind their loading bars and then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
+
+```csharp
+public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+{
+    foreach (int tick in new[] { 40, 280, 1960 }) yield return Preview(tick, aspect);
+}
+```
+
+To find the moments that need one, prepare the looks, then prepare the replay's frames in order and print each tick where the count rises. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders.
+
+## Compiling in the browser
+
+Chrome runs `createRenderPipeline` on the main thread of its GPU process. That thread also draws every other tab and the browser's own interface, so a scene that asked for dozens of programs on its first frame froze the whole browser, not only its own tab. The page now compiles with `createRenderPipelineAsync`, two to four pipelines at a time, and creates each shader module just before its pipeline.
+
+A frame that needs a pipeline that is still compiling is held: its uploads reach the device, but the canvas keeps the previous picture. `GpuHost.HeldFrame` is true, and the page draws again once the pipelines are ready. While a scene loads, the notice counts the shaders. During play, films and games wait on their last picture when a new effect appears, and the premiere player keeps its clock and sound running. A held frame restarts the temporal, reflection and exposure histories, as a camera cut does.
+
+`createRenderer` does this with `background: true`, which the page sets unless it captures. Its `settle(draw)` repeats a draw until a complete frame shows. Capturing pages and `createRenderer` without the option block as before, so every frame they read is complete. The desktop compiles where a pipeline is first used and stalls only its own window.
 
 ## What is cached
 
@@ -37,6 +91,8 @@ A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL 
 - `compiled` and `compileMs`: pipelines compiled when first drawn, and the time spent compiling them and their shader modules.
 - `invalidated`: why the stored cache was discarded, or null.
 - `served` and `unused`: warmed pipelines a frame asked for at least once, and those it has not. Unused pipelines cost startup time for nothing so far.
+- `prepared` and `preparedMs`: pipelines built by `BuildPrepared`, which `compiled` leaves out. A browser page counts them in both.
+- `slowest`: the names and times of the eight slowest pipelines compiled at first use.
 - `maxCompileMs` and `slowCompiles`: the longest single compile at first use, and how many took longer than a 60 Hz frame. The browser compiles asynchronously and reports neither.
 - `deferred` and `pending`: whether the warm-up is deferred, and how many recorded pipelines it has yet to compile.
 
@@ -44,7 +100,7 @@ In the browser, `renderer.pipelines()` returns the page's counters and `renderer
 
 ## Measure first use
 
-[tests/pipeline-cache-smoke.cs](../tests/pipeline-cache-smoke.cs) draws a courtyard that adds one feature per step: lit materials, sun cascades, shadowed point and spot lights, ambient occlusion, screen reflections, temporal anti-aliasing, bloom, exposure and grading, depth of field, motion blur, fog with cloud shadows, rain and a project surface shader. The first frame of each step is the first use of that feature's pipelines. The test prints the time of each first frame with a cold and a warm cache on Lavapipe and on SwiftShader in Chromium. It also checks that a warm run compiles nothing and draws identical pixels, that an edited surface shader recompiles only its own pipelines, that the stale entries are pruned, and that a changed driver stamp discards the cache.
+[tests/pipeline-cache-smoke.cs](../tests/pipeline-cache-smoke.cs) draws a courtyard that adds one feature per step: lit materials, sun cascades, shadowed point and spot lights, ambient occlusion, screen reflections, temporal anti-aliasing, bloom, exposure and grading, depth of field, motion blur, fog with cloud shadows, rain and a project surface shader. The first frame of each step is the first use of that feature's pipelines. The test prints the time of each first frame with a cold and a warm cache on Lavapipe and on SwiftShader in Chromium. It also checks that a warm run compiles nothing and draws identical pixels, that an edited surface shader recompiles only its own pipelines, that the stale entries are pruned, that a changed driver stamp discards the cache, and that a run which prepares every step compiles nothing when it draws them.
 
 Software rasterizers compile slowly, so they show the stall clearly, but they cannot qualify hardware. On a GPU, run the smoke test or compare `compiled` and `compileMs` in a profile of the first frames, cold and warm.
 
@@ -59,7 +115,7 @@ Software rasterizers compile slowly, so they show the stall clearly, but they ca
 
 Set `MANTIS_STARTUP_FRAMES=N` to end `mantis play` after N frames reached the window. Its receipt then holds `measurements` for those frames: the median, p95, p99 and worst interval after the first one, and `stalls`, the frames longer than twice the median and a 60 Hz frame. Launch it three ways on the same machine: with a new cache folder in `MANTIS_PIPELINE_CACHE` (cold), again with the same folder (warm), and with `MANTIS_PIPELINE_CACHE=0` (no cache). In the browser, compare a fresh profile or `clearPipelineCache()` with a second load.
 
-`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines after each submitted frame, for up to 2 ms. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play.
+`MANTIS_PIPELINE_WARMUP=deferred` tries the alternative to the default eager warm-up on the desktop: the host opens without compiling, compiles a pipeline the first frames ask for where it is used, and compiles the rest of the recorded pipelines on other threads. A frame spends about 2 ms at most on handing them over and never waits for one it does not draw with. In the browser, pass `pipelineCache: { defer: true }` to `createRenderer` to start the page while the recorded pipelines compile in the background. Eager stays the default until hardware runs show that deferring improves readiness without moving stalls into play.
 
 Outpost at 960 by 540 with the standard preset, 20 frames, on Lavapipe under Xvfb:
 
@@ -74,7 +130,7 @@ The cold run was 60 frames at the same settings. The table shows the second warm
 
 ## Limits
 
-- Warm-up moves the compilation to startup; it does not make it cheaper. A game that has used many pipelines takes longer to open. On Lavapipe, 37 pipelines take about 3 seconds.
+- Warm-up moves the compilation to startup. It uses the same threads as `BuildPrepared`, but the host still opens only when all are ready. A game that has used many pipelines takes longer to open. On Lavapipe, 37 pipelines take about 3 seconds.
 - wgpu-native does not expose the driver's own pipeline cache data, so the desktop cannot reuse compiled machine code across runs. Drivers that keep their own shader cache, such as Mesa and NVIDIA, add to the saving.
-- The first run on a device, and the first visit to a site, are always cold.
+- The first run on a device, and the first visit to a site, are always cold. [Prepare](#prepare-what-a-game-will-need) moves their compilation to a loading screen.
 - Two processes of the same game on the same device share a folder. The index is written atomically, and the last writer wins.

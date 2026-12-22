@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using static Mantis.Core.Behavior<MantisProject.ProjectGame.Guard>;
 
 namespace MantisProject;
 
@@ -36,23 +37,65 @@ public sealed partial class ProjectGame : Game
     private int BreachTick, PulseTick, HitTick, IntelTick, PulseX, PulseY;
 
     // Patrols advance on their own clocks. Losing sight resets the firing delay.
-    private sealed class Guard(string id, int x, int y, int facing, int period)
+    public sealed class Guard
     {
-        public readonly string Id = id;
+        private readonly int _x, _y, _facing, _period;
+        private readonly BehaviorTree<Guard> _tree;
+
+        public Guard(string id, int x, int y, int facing, int period)
+        {
+            (Id, _x, _y, _facing, _period) = (id, x, y, facing, period);
+            // The tree decides what a guard does with what it sees. It walks its beat on a clock of its own.
+            _tree = new(Selector("guard",
+                Sequence("stunned",
+                    Condition("caught in the pulse", g => g.Tick < g.StunnedUntil, g => $"until tick {g.StunnedUntil}"),
+                    Action("recover", g => g.HoldFire())),
+                Sequence("engage",
+                    Condition("sees the diver", g => g.SeesPlayer, g => g.Sighting),
+                    Action("take aim", g => g.TakeAim())),
+                Action("walk the beat", g => g.HoldFire())));
+        }
+
+        public readonly string Id;
         public int X, Y, PreviousX, PreviousY, MovedAt, Facing, StunnedUntil, Aim;
         public bool SeesPlayer;
         public int NextMove;
-        public int Period => period;
+        public int Period => _period;
+        public int Tick;
+        public string Sighting = "";
+        public string? Action => _tree.Active;
+        public BehaviorTransition? Decision => _tree.Transition;
+
+        public void Decide(int tick)
+        {
+            Tick = tick;
+            _tree.Tick(this, tick);
+        }
+
+        private BehaviorStatus HoldFire()
+        {
+            Aim = 0;
+            return BehaviorStatus.Running;
+        }
+
+        private BehaviorStatus TakeAim()
+        {
+            Aim++;
+            return BehaviorStatus.Running;
+        }
 
         public void Reset(int offset)
         {
-            PreviousX = X = x;
-            PreviousY = Y = y;
-            Facing = facing;
+            PreviousX = X = _x;
+            PreviousY = Y = _y;
+            Facing = _facing;
             MovedAt = -1000;
             Aim = StunnedUntil = 0;
-            NextMove = period + offset;
+            NextMove = _period + offset;
             SeesPlayer = false;
+            Tick = 0;
+            Sighting = "";
+            _tree.Reset();
         }
     }
 
@@ -181,7 +224,8 @@ public sealed partial class ProjectGame : Game
         }
         if (seen && !guard.SeesPlayer) Emit(new("spotted", guard.Id));
         guard.SeesPlayer = seen;
-        guard.Aim = seen ? guard.Aim + 1 : 0;
+        guard.Sighting = seen ? $"diver at ({X}, {Y}), {Distance(guard.X, guard.Y)} m" : $"nobody within {Sight} m";
+        guard.Decide(Tick);
         if (guard.Aim >= 35 && Tick - HitTick >= 80)
         {
             HitTick = Tick;
@@ -210,7 +254,13 @@ public sealed partial class ProjectGame : Game
                 {
                     ["x"] = guard.X, ["y"] = guard.Y, ["facing"] = guard.Facing,
                     ["stunnedUntil"] = guard.StunnedUntil, ["seesPlayer"] = guard.SeesPlayer,
-                    ["aim"] = guard.Aim, ["nextMove"] = guard.NextMove
+                    ["aim"] = guard.Aim, ["nextMove"] = guard.NextMove,
+                    // Changes only with the action, so `inspect` can say why a guard did what it did.
+                    ["decision"] = guard.Decision is not { } made ? null : new JsonObject
+                    {
+                        ["tick"] = made.Tick, ["from"] = made.From, ["to"] = made.To, ["rule"] = made.Rule,
+                        ["observations"] = new JsonArray([.. made.Checks.Select(c => (JsonNode)c.ToString())])
+                    }
                 };
             return state;
         }

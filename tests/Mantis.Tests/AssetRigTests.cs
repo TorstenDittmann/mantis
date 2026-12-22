@@ -30,8 +30,23 @@ public class AssetRigTests
         """;
 
     private static Assets Import(Action<JsonObject>? mutate = null, string section = "rigs", bool wide = false,
-        int rotation = 5126, bool extraBind = false)
+        int rotation = 5126, bool extraBind = false, bool textured = false)
     {
+        var stream = Model(mutate, wide, rotation, extraBind, textured);
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes(
+            "{\"" + section + "\":{\"arm\":\"robot.glb\",\"alias\":\"robot.glb\"}}"));
+        return Assets.Load(manifest, _ => stream);
+    }
+
+    // Two RGBA texels.
+    private static readonly byte[] Png = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGM4kWL0X0TD5j8AEWsD1coLHlkAAAAASUVORK5CYII=");
+
+    // A textured model adds UV0 as accessor 8 and the image as buffer view 9, used by its only material.
+    private static MemoryStream Model(Action<JsonObject>? mutate = null, bool wide = false,
+        int rotation = 5126, bool extraBind = false, bool textured = false, byte[]? picture = null)
+    {
+        picture ??= Png;
         var root = JsonNode.Parse(Source)!.AsObject();
         using var binary = new MemoryStream();
         using var w = new BinaryWriter(binary);
@@ -76,6 +91,21 @@ public class AssetRigTests
                     default: w.Write(v); break;
                 }
         }, rotation, rotation != 5126);
+        if (textured)
+        {
+            Add(3, "VEC2", () => Floats(0,0, 1,0, .25f,.5f));
+            views.Add(JsonSerializer.SerializeToNode(new { buffer = 0, byteOffset = (int)binary.Position, byteLength = picture.Length }));
+            w.Write(picture);
+            while (binary.Position % 4 != 0) w.Write((byte)0);
+            root["images"] = JsonNode.Parse("""[{"bufferView":9,"mimeType":"image/png"}]""");
+            root["textures"] = JsonNode.Parse("""[{"source":0}]""");
+            root["materials"] = JsonNode.Parse("""
+                [{"name":"skin","pbrMetallicRoughness":{"baseColorFactor":[1,0.5,1,1],"metallicFactor":0,"baseColorTexture":{"index":0}}}]
+                """);
+            var primitive = root["meshes"]![0]!["primitives"]![0]!;
+            primitive["material"] = 0;
+            primitive["attributes"]!["TEXCOORD_0"] = 8;
+        }
         root["buffers"] = JsonSerializer.SerializeToNode(new[] { new { byteLength = binary.Length } });
         root["bufferViews"] = views;
         root["accessors"] = accessors;
@@ -95,9 +125,154 @@ public class AssetRigTests
         glb.Write(0x004e4942);
         glb.Write(binary.ToArray());
         stream.Position = 0;
-        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes(
-            "{\"" + section + "\":{\"arm\":\"robot.glb\",\"alias\":\"robot.glb\"}}"));
-        return Assets.Load(manifest, _ => stream);
+        return stream;
+    }
+
+    [Fact]
+    public void ReadRigLoadsAStreamAndLeavesItOpen()
+    {
+        using var stream = Model();
+        var rig = Assets.ReadRig(stream);
+        Assert.Equal(["reach", "turn"], rig.Clips.Select(c => c.Name));
+        Assert.Empty(rig.Diagnostics);
+        Assert.Null(rig.Mesh.Maps);
+        Assert.Null(rig.Mesh.Material);
+        Assert.True(stream.CanRead);
+        Assert.Throws<ArgumentNullException>(() => Assets.ReadRig(null!));
+        Assert.Throws<InvalidDataException>(() => Assets.ReadRig(new MemoryStream(new byte[64])));
+    }
+
+    [Theory]
+    [InlineData(SkinningMode.Cpu)]
+    [InlineData(SkinningMode.Gpu)]
+    public void TexturedRigsKeepTheirMapsOnEveryPose(SkinningMode mode)
+    {
+        var assets = Import(textured: true);
+        Assert.Null(assets.Metadata[0].Diagnostics);
+        var rig = assets.Rig("arm");
+        Assert.Empty(rig.Diagnostics);
+        // The factor stays in the material instead of the vertex color.
+        Assert.Equal(new Vector4(1, .5f, 1, 1), rig.Mesh.Material!.Value.BaseColor);
+        Assert.All(rig.Mesh.Vertices, v => Assert.Equal(Vector4.One, v.Color));
+
+        var pose = rig.CreatePose(mode);
+        pose.Sample("reach", .5f);
+        var image = pose.Mesh.Maps!.BaseColor!.Image;
+        Assert.Equal((2, 1), (image.Width, image.Height));
+        Assert.Equal([200, 100, 50, 255, 20, 40, 60, 255], image.Pixels);
+        Assert.Equal(rig.Mesh.Material, pose.Mesh.Material);
+        Assert.Equal(pose.Mesh.Vertices.Length, pose.Mesh.Uv1!.Length);
+        Assert.Equal(new Vector2(.25f, .5f), pose.Mesh.Vertices[2].UV);
+    }
+
+    [Fact]
+    public void PrimitivesWithTheirOwnTextureBecomeParts()
+    {
+        using var stream = Model(d =>
+        {
+            d["materials"]!.AsArray().Add(JsonNode.Parse("""{"name":"plain","pbrMetallicRoughness":{"baseColorFactor":[0,1,0,1]}}"""));
+            d["materials"]!.AsArray().Add(JsonNode.Parse(
+                """{"name":"veil","alphaMode":"BLEND","pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}"""));
+            var primitives = d["meshes"]![0]!["primitives"]!.AsArray();
+            foreach (int material in new[] { 1, 0, 2, 1 })
+            {
+                var copy = primitives[0]!.DeepClone();
+                copy["material"] = material;
+                primitives.Add(copy);
+            }
+        }, textured: true);
+        var rig = Assets.ReadRig(stream);
+        // Untextured primitives still share one part, and so do primitives with one textured material.
+        Assert.Equal(["part-0", "part-1", "part-2"], rig.Parts.Select(p => p.Name));
+        Assert.Equal([6, 6, 3], rig.Parts.Select(p => p.Mesh.Vertices.Length));
+        Assert.Null(rig.Parts[1].Mesh.Maps);
+        Assert.Equal(new Vector4(0, 1, 0, 1), rig.Parts[1].Mesh.Vertices[0].Color);
+        Assert.Same(rig.Parts[0].Mesh.Maps!.BaseColor!.Image, rig.Parts[2].Mesh.Maps!.BaseColor!.Image);
+
+        // A blended part has to draw in the transparent pass.
+        var scene = new Scene();
+        rig.CreatePose().AddTo(scene, Matrix4x4.Identity, Vector4.One);
+        Assert.Equal([RenderPass.Both, RenderPass.Both, RenderPass.Transparent], scene.Batches.Select(b => b.Passes));
+        rig.CreatePose().AddTo(scene, Matrix4x4.Identity, Vector4.One, RenderPass.Shadow);
+        Assert.Equal([RenderPass.Shadow, RenderPass.Shadow, RenderPass.None], scene.Batches.Skip(3).Select(b => b.Passes));
+
+        using var named = Model(d =>
+        {
+            d["nodes"]![1]!["name"] = "body";
+            var primitives = d["meshes"]![0]!["primitives"]!.AsArray();
+            var copy = primitives[0]!.DeepClone().AsObject();
+            copy.Remove("material");
+            primitives.Insert(0, copy);
+        }, textured: true);
+        Assert.Equal(["body", "body-skin"], Assets.ReadRig(named).Parts.Select(p => p.Name));
+    }
+
+    [Fact]
+    public void RigsAndScenesReadEmbeddedJpegs()
+    {
+        byte[] jpeg = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "jpeg", "progressive-420.jpg"));
+        void Tag(JsonObject d) => d["images"]![0]!["mimeType"] = "image/jpeg";
+        using var glb = Model(Tag, textured: true, picture: jpeg);
+        var rig = Assets.ReadRig(glb);
+        Assert.Empty(rig.Diagnostics);
+        var image = rig.Mesh.Maps!.BaseColor!.Image;
+        Assert.Equal((41, 27), (image.Width, image.Height));
+
+        using var still = Model(d =>
+        {
+            Tag(d);
+            d.Remove("skins");
+            d.Remove("animations");
+            d["nodes"]![1]!.AsObject().Remove("skin");
+            var attributes = d["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject();
+            attributes.Remove("JOINTS_0");
+            attributes.Remove("WEIGHTS_0");
+        }, textured: true, picture: jpeg);
+        var scene = Assets.ReadScene(still);
+        Assert.Equal(image.Pixels, Assert.Single(scene.Primitives).Mesh.Maps!.BaseColor!.Image.Pixels);
+    }
+
+    [Fact]
+    public void UnreadableTexturesAreSkippedWithADiagnostic()
+    {
+        var assets = Import(d =>
+        {
+            // The bytes are a PNG.
+            d["images"]![0]!["mimeType"] = "image/jpeg";
+            // Without their texture, these factors would make the surface metal and glowing.
+            d["materials"]![0]!["emissiveFactor"] = new JsonArray(1, 1, 1);
+            d["materials"]![0]!["emissiveTexture"] = JsonNode.Parse("""{"index":0}""");
+        }, textured: true);
+        var rig = assets.Rig("arm");
+        string message = Assert.Single(rig.Diagnostics);
+        Assert.Contains("glTF image 0 (image/jpeg)", message);
+        Assert.Equal(rig.Diagnostics, assets.Metadata[0].Diagnostics!);
+        // The base color factor colors the vertices, as in a model without textures.
+        Assert.Null(rig.Mesh.Maps);
+        Assert.Null(rig.Mesh.Material);
+        Assert.Equal(.7353569f, rig.Mesh.Vertices[0].Color.Y, 5);
+
+        // One unreadable image leaves the others in place.
+        using var mixed = Model(d =>
+        {
+            d["images"]!.AsArray().Add(JsonNode.Parse("""{"uri":"external.png"}"""));
+            d["textures"]!.AsArray().Add(JsonNode.Parse("""{"source":1}"""));
+            var material = d["materials"]![0]!;
+            material["pbrMetallicRoughness"]!.AsObject().Remove("metallicFactor");
+            material["pbrMetallicRoughness"]!["metallicRoughnessTexture"] = JsonNode.Parse("""{"index":1}""");
+            material["emissiveFactor"] = new JsonArray(1, 1, 1);
+            material["emissiveTexture"] = JsonNode.Parse("""{"index":1,"texCoord":1}""");
+        }, textured: true);
+        rig = Assets.ReadRig(mixed);
+        Assert.Contains("glTF image 1.", Assert.Single(rig.Diagnostics));
+        Assert.NotNull(rig.Mesh.Maps!.BaseColor);
+        Assert.Null(rig.Mesh.Maps.MetallicRoughness);
+        Assert.Equal((0, Vector3.Zero), (rig.Mesh.Material!.Value.Metallic, rig.Mesh.Material.Value.Emissive));
+
+        // A texture needs its coordinates, and a static mesh still refuses textures.
+        Assert.Throws<InvalidDataException>(() => Import(d =>
+            d["meshes"]![0]!["primitives"]![0]!["attributes"]!.AsObject().Remove("TEXCOORD_0"), textured: true));
+        Assert.Throws<InvalidDataException>(() => Import(section: "meshes", textured: true));
     }
 
     [Theory]

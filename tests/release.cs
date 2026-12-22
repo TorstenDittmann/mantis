@@ -2,7 +2,7 @@
 // Usage: dotnet run tests/release.cs
 #:project Support/Mantis.TestSupport.csproj
 #:project ../tools/Support/Mantis.Tools.csproj
-#:package YamlDotNet@16.3.0
+#:package YamlDotNet@18.1.2
 #:property PublishAot=false
 using System.Text;
 using System.Text.Json.Nodes;

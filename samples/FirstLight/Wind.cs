@@ -14,8 +14,7 @@ partial class Film
         foreach (var b in place)
         {
             int kind = kinds[b.Mesh];
-            if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) BuildCells(b, kind);
-            else if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh), RenderPass.Color)); }
+            if (kind == 20) { leafRest = b.Instances; leafFall = new(b.Instances); fixedOut.Add(leafFall.Bind(Dress(b.Mesh), RenderPass.Color)); }
             else if (kind == 7) { moteRest = b.Instances; motes = new(b.Instances); }
             else if (kind == 21) { flockRest = b.Mesh; flockAt = b.Instances; }
             else if (kind == 8) parcels = b.Instances;

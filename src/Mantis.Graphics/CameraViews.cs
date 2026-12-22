@@ -10,13 +10,12 @@ public partial class GpuHost
     private const GPUTextureFormat SrgbColor = GPUTextureFormat.R8G8B8A8UnormSRGB;
 
     /// <summary>One render texture: its sampled image plus world attachments at its own size.</summary>
-    private sealed class ViewTarget
+    private sealed class ViewTarget(LocalLightBuffer main)
     {
         public nint Image, Color, Depth, MultisampleColor, MultisampleDepth;
-        // Local light clusters for this camera.
-        public readonly LocalLightBuffer Lights = new();
-        public nint LightData, LightTransfer;
-        public int LightRows;
+        // Local light clusters for this camera. The shadow maps are the main camera's.
+        public readonly LocalLightBuffer Lights = new(main);
+        public readonly LightTexture LightData = new();
         public readonly float[] Cascades = new float[CascadeBuffer.Floats];
         public GPUTextureFormat Format;
         public int Samples;
@@ -65,7 +64,7 @@ public partial class GpuHost
         foreach (var view in scene.Views) _neededViews.Add(view.Target);
         foreach (var batch in scene.Batches)
         {
-            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0)
+            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0)
                 continue;
             for (int i = 0; i < 5; i++)
                 if (maps[i]?.Image.Feed is { } feed) _neededViews.Add(feed);
@@ -83,7 +82,7 @@ public partial class GpuHost
         {
             if (!_views.TryGetValue(texture, out var target))
             {
-                target = new ViewTarget
+                target = new ViewTarget(_localLights)
                 {
                     Image = Target(texture.Width, texture.Height, SrgbColor,
                         GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler)
@@ -122,8 +121,7 @@ public partial class GpuHost
             target.Lights.Update(scene, view.ViewProjection, view.Eye);
             var sun = scene.Lighting.GetValueOrDefault().EyeTime;
             _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, view.ViewProjection);
-            LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
-                ref target.LightRows);
+            LocalLightBytes += UploadLights(commands, target.Lights, target.LightData);
         }
     }
 
@@ -178,7 +176,7 @@ public partial class GpuHost
     private void ReleaseView(ViewTarget target)
     {
         ReleaseWorld(target);
-        ReleaseLightData(ref target.LightData, ref target.LightTransfer, ref target.LightRows);
+        ReleaseLightData(target.LightData);
         ReleaseTarget(target.Image);
         target.Image = 0;
     }
@@ -187,7 +185,7 @@ public partial class GpuHost
     {
         foreach (var target in _views.Values) ReleaseView(target);
         _views.Clear();
-        if (_lensPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _lensPipeline);
+        if (_lensPipeline != 0) ReleasePipeline(_lensPipeline);
         _lensPipeline = 0;
     }
 }

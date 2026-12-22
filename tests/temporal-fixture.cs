@@ -12,9 +12,9 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// One frame of the study. A null feedback draws without temporal anti-aliasing.
+// One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead.
 internal sealed record Shot(string Name, float? Feedback, float CameraX, float CameraY, float BoxX, float LeafX,
-    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion);
+    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw);
 internal sealed record Study(Shot[] Shots);
 internal sealed record Probe(string Kind, int X, int Y, float[] Expected);
 internal sealed record Report(string Name, int Frame, int Resets, string? Reason, string Status, Probe[] Probes,
@@ -37,6 +37,8 @@ internal static partial class Program
         ClearColor = new(0, 0, 0, 1),
         HdrExposure = 0
     };
+    // A tower against an empty background, which no surface covers in the motion pass.
+    private static readonly Scene Tower = new() { ClearColor = new(.25f, .45f, .8f, 1), HdrExposure = 0 };
     private static readonly DynamicInstances Box = new(1);
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
@@ -104,6 +106,10 @@ internal static partial class Program
         _wavy = new Mesh(_wavyRest.ToArray(), [0, 1, 2, 0, 2, 3]) { Material = Glow(.8f, .1f, .7f) };
         Add(_wavy, Matrix4x4.CreateTranslation(0, 0, .1f));
         World.Batches.Add(Box.Bind(Quad(-.25f, .25f, -.25f, .25f, Glow(1.5f, .55f, .1f)), RenderPass.Color));
+
+        Tower.Lighting = World.Lighting;
+        Tower.Batches.Add(new(Quad(-.4f, .4f, -5, 5, Glow(.05f, .03f, .02f)), [new(Matrix4x4.Identity, Vector4.One)])
+            { Passes = RenderPass.Color });
     }
 
     private static Vector3 Eye(Shot s) => new(s.CameraX, s.CameraY, 4);
@@ -111,7 +117,8 @@ internal static partial class Program
     private static Matrix4x4 Camera(Shot s)
     {
         var eye = Eye(s);
-        return Matrix4x4.CreateLookAt(eye, eye with { Z = 0 }, Vector3.UnitY)
+        float yaw = s.Yaw ?? 0;
+        return Matrix4x4.CreateLookAt(eye, eye + new Vector3(MathF.Sin(yaw), 0, -MathF.Cos(yaw)), Vector3.UnitY)
             * Matrix4x4.CreatePerspectiveFieldOfView(50 * MathF.PI / 180, (float)s.Width / s.Height, .1f, 50);
     }
 
@@ -121,6 +128,14 @@ internal static partial class Program
 
     private static Scene Frame(Shot s)
     {
+        if (s.Yaw.HasValue)
+        {
+            Tower.Temporal = s.Feedback is { } history ? new TemporalAntialiasing(history) : null;
+            Tower.CameraShot = s.CameraShot;
+            Tower.ViewProjection = Camera(s);
+            Tower.Lighting = Tower.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
+            return Tower;
+        }
         World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) : null;
         World.CameraShot = s.CameraShot;
         World.ViewProjection = Camera(s);
@@ -157,6 +172,16 @@ internal static partial class Program
             var motion = ndc - Ndc(before, old);
             int x = (int)MathF.Floor((ndc.X * .5f + .5f) * s.Width), y = (int)MathF.Floor((.5f - ndc.Y * .5f) * s.Height);
             probes.Add(new(kind, x, y, [motion.X, motion.Y]));
+        }
+        if (s.Yaw is { } yaw)
+        {
+            // Points far away move with the camera's rotation alone, whatever the camera's position.
+            foreach (var (side, up) in new[] { (-.5f, .3f), (.5f, -.3f) })
+            {
+                var far = new Vector3(MathF.Sin(yaw + side), up, -MathF.Cos(yaw + side)) * 1e6f;
+                Point("background", Eye(s) + far, Eye(previous) + far);
+            }
+            return [.. probes];
         }
         Vector3 Behind(Vector3 p)
         {

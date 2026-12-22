@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices.JavaScript;
 using Mantis.Game;
+using Mantis.Graphics;
 using System.Text.Json.Nodes;
 using MantisProject;
 
@@ -50,6 +51,79 @@ internal static partial class Program
 #endif
     }
 
+#if MANTIS_ASSET_FILES
+    // assets.js downloads the files and checks them. It has the core group before the game starts.
+    private sealed partial class Downloads : IAssetDownloads
+    {
+        [JSImport("fetch", "assets")]
+        private static partial Task Fetch(string group, [JSMarshalAs<JSType.Function<JSType.Number>>] Action<double> progress);
+
+        [JSImport("cancel", "assets")]
+        private static partial void Cancel(string group);
+
+        [JSImport("read", "assets")]
+        private static partial byte[]? ReadFile(string file);
+
+        [JSImport("release", "assets")]
+        private static partial void ReleaseGroup(string group);
+
+        [JSImport("added", "assets")]
+        internal static partial void Added();
+
+        public async Task FetchAsync(string group, Action<double> progress, CancellationToken token)
+        {
+            using var stop = token.Register(() => Cancel(group));
+            try { await Fetch(group, progress); }
+            catch (JSException e)
+            {
+                token.ThrowIfCancellationRequested();
+                throw new IOException(e.Message, e);
+            }
+        }
+
+        public byte[]? Read(string file) => ReadFile(file);
+        public void Release(string group) => ReleaseGroup(group);
+    }
+
+    private static readonly List<TextureDetail> Details = [];
+
+    [JSExport]
+    public static void MountAssetFiles(string index)
+    {
+        AssetFiles.DetailsAdded += Downloads.Added;
+        AssetFiles.Mount(index, new Downloads());
+    }
+
+    /// <summary>The files with the sharper levels of textures loaded since the last call, as [id, file] pairs in JSON.</summary>
+    [JSExport]
+    public static string TextureDetails()
+    {
+        var list = new JsonArray();
+        foreach (var detail in AssetFiles.TakeDetails())
+        {
+            list.Add((JsonNode)new JsonArray(Details.Count, detail.File(Encoding(detail))));
+            Details.Add(detail);
+        }
+        return list.ToJsonString();
+    }
+
+    /// <summary>Add the levels from a downloaded file. The next frame that uses the texture draws them.</summary>
+    [JSExport]
+    public static void RefineTexture(int id, byte[] content)
+    {
+        var detail = Details[id];
+        if (detail.Image is not { } image) return;
+        var format = Encoding(detail);
+        Renderer.Host.RefineImage(image, format, detail.Width, detail.Height, detail.Levels(format, content));
+    }
+
+    private static Mantis.Rendering.TextureFormat Encoding(TextureDetail detail) =>
+        Renderer.Host.PreferredEncoding(detail.Formats, detail.Width, detail.Height);
+
+    [JSExport]
+    public static void ResetHistory() => Renderer.ResetHistory();
+#endif
+
     [JSExport]
     public static int ConfigureLive(int seed)
     {
@@ -73,6 +147,76 @@ internal static partial class Program
         _session = trace.Length == 0 ? new GameSession(game, seed) : GameSession.Verify(game, trace);
         return _session.LastTick;
     }
+
+#if MANTIS_LIVE
+    // The page of `mantis live` replaces the game's assembly while it runs. The device, the renderer and unchanged
+    // assets stay. The running game keeps drawing until the new one has reached its tick and drawn a frame.
+    private static System.Reflection.Assembly _code = typeof(ProjectGame).Assembly, _nextCode = null!;
+    private static GameSession? _next;
+
+    /// <summary>
+    /// Create the game from a newly built Game.dll and return its last tick, or -1 when the page has to load again
+    /// because its controls would differ. Before Configure, this game becomes the first one.
+    /// </summary>
+    [JSExport]
+    public static int LoadUpdate(byte[] code, bool assets, int seed)
+    {
+        _next = null;
+        var assembly = _nextCode = System.Reflection.Assembly.Load(code);
+        if (!assets && _session != null) Assets.Replace(assembly, Assets.Load(_code));
+        var (game, next) = Named(() =>
+        {
+            var game = (Mantis.Game.Game)Activator.CreateInstance(assembly.GetType(typeof(ProjectGame).FullName!, throwOnError: true)!)!;
+            return (game, new GameSession(game, _session?.Game.Seed ?? seed));
+        });
+        if (_session?.Game is { } running)
+        {
+            if (game is CommandGame != running is CommandGame || game.Cinematic != running.Cinematic || game.Orbits != running.Orbits
+                || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
+            game.ViewerOrbit = running.ViewerOrbit;
+            _next = next;
+        }
+        else
+        {
+            next.Seek(0);
+            (_session, _code) = (next, assembly);
+        }
+        return next.LastTick;
+    }
+
+    /// <summary>Follow the replay toward a tick for some milliseconds. Returns true once the new game is there.</summary>
+    [JSExport]
+    public static bool PrepareUpdate(int tick, double milliseconds) => Named(() =>
+    {
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        // The running replay started again. Follow it from the start too.
+        if (_next!.Game.Tick > tick || _next.Game.Tick == 0) _next.Seek(0);
+        while (_next.Game.Tick < tick && timer.Elapsed.TotalMilliseconds < milliseconds)
+            if (!_next.Step()) return true;
+        return _next.Game.Tick >= tick;
+    });
+
+    /// <summary>Draw the new game and make it the running one. A game that cannot draw leaves the old one in place.</summary>
+    [JSExport]
+    public static int ApplyUpdate(bool is3D, double aspect, double yaw) => Named(() =>
+    {
+        var next = _next!;
+        _next = null;
+        next.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        var scene = next.Game.Draw(is3D, (float)aspect, (float)yaw, 1);
+        Renderer.ResetHistory();
+        Renderer.Render(scene);
+        (_session, _code) = (next, _nextCode);
+        return next.Game.Tick;
+    });
+
+    // Report the cause, such as an engine member that this page's build left out, not the type or constructor around it.
+    private static T Named<T>(Func<T> run)
+    {
+        try { return run(); }
+        catch (Exception e) when (e.InnerException != null) { throw new InvalidOperationException(e.GetBaseException().Message, e); }
+    }
+#endif
 
     [JSExport]
     public static int Seed() => _session.Game.Seed;
@@ -177,6 +321,7 @@ internal static partial class Program
     [JSExport]
     public static int Animate(int ticks)
     {
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
             _session.Step();
@@ -186,7 +331,7 @@ internal static partial class Program
                 Renderer.ResetHistory();
             }
         }
-        return _session.Game.Tick;
+        return Stepped(ticks);
     }
 
     [JSExport]
@@ -225,6 +370,8 @@ internal static partial class Program
     [JSExport]
     public static int Advance(int ticks, int action)
     {
+        int before = _session.Game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
@@ -233,13 +380,15 @@ internal static partial class Program
             if (action > 0)
                 action = (int)GameInput.None;
         }
-        return _session.Game.Tick;
+        return Stepped(_session.Game.Tick - before);
     }
 
     [JSExport]
     public static int AdvanceCommands(int ticks, double x, double y, double lean,
         double mouseX, double mouseY, double stickX, double stickY, int held, int pressed, int released)
     {
+        int before = _session.Game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
         // Stick deflection applies each tick. Consume relative mouse movement
         // and button edges once, even if the host is catching up several ticks.
         var continuous = new PlayerCommand(x, y, stickX, stickY, lean, (PlayerButtons)held);
@@ -255,8 +404,25 @@ internal static partial class Program
             if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
-        return _session.Game.Tick;
+        return Stepped(_session.Game.Tick - before);
     }
+
+    // Count the steps in the frame trace. What follows until the draw is the page's own time.
+    private static int Stepped(int steps)
+    {
+        int tick = _session.Game.Tick;
+        Renderer.Trace?.Stepped(tick, steps);
+        Renderer.Trace?.Enter(FramePhase.Host);
+        return tick;
+    }
+
+    /// <summary>The page drew nothing for a refresh because the device was behind.</summary>
+    [JSExport]
+    public static void TraceSkippedDraw() => Renderer.Trace?.SkippedDraw();
+
+    /// <summary>The frame trace as JSON, as `mantis play --trace` writes it, or empty before the first frame. See docs/frame-traces.md.</summary>
+    [JSExport]
+    public static string FrameTraceJson() => Renderer.Trace == null ? "" : Renderer.Host.TraceJson();
 
     // Sound runs through the same C# mixer as the desktop host. JavaScript asks for blocks at the
     // AudioContext's rate and plays them from an AudioWorklet. Nothing plays until the page opens audio.
@@ -316,6 +482,8 @@ internal static partial class Program
         if (_mixer == null) return 0;
         var block = MixBuffer.AsSpan(0, 2 * Math.Clamp(frames, 0, MaxMixFrames));
         _mixer.Mix(block);
+        while (_mixer.TryTakeFault(out var fault))
+            Console.Error.WriteLine($"Mantis audio: the {fault.Source} failed and was silenced. {fault.Error}");
         foreach (float sample in block) _peak = MathF.Max(_peak, MathF.Abs(sample));
         fixed (float* samples = MixBuffer) return (int)samples;
     }
@@ -388,13 +556,38 @@ internal static partial class Program
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
 
+    private static IEnumerator<Mantis.Rendering.Scene>? _looks;
+
+    /// <summary>
+    /// Prepare the next scene the game says it will show. Returns the shaders left to build over all of them, or -1
+    /// after the last one. The page calls it while loading, then BuildLooks until that returns 0.
+    /// </summary>
     [JSExport]
-    public static bool Interpolates() => _session.Game.Interpolates;
+    public static int PrepareLook(bool is3D, double aspect)
+    {
+        _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        _looks ??= _session.Game.Looks(is3D, (float)aspect).GetEnumerator();
+        if (!_looks.MoveNext())
+        {
+            _looks.Dispose();
+            _looks = null;
+            return -1;
+        }
+        // Keep what the looks upload until play shows it, and between two visits to the same place.
+        Renderer.Host.UploadCacheLimit = 256L << 20;
+        return Renderer.Host.Prepare(_looks.Current);
+    }
+
+    [JSExport]
+    public static int BuildLooks() => Renderer.Host.BuildPrepared();
 
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, (float)Math.Clamp(blend, 0, 1)));
+        float at = (float)Math.Clamp(blend, 0, 1);
+        Renderer.Trace?.Blended(at);
+        Renderer.Trace?.Enter(FramePhase.Scene);
+        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, at));
     }
 }

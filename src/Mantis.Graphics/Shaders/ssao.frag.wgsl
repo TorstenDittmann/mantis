@@ -16,11 +16,6 @@ var rawOcclusionSampler: sampler;
 var<private> gl_FragCoord_1: vec4<f32>;
 var<private> pixel: vec4<f32>;
 
-fn size_u0028_() -> vec2<i32> {
-    let _e100 = textureDimensions(sceneDepthTexture, 0i);
-    return vec2<i32>(_e100);
-}
-
 fn toUV_u0028_vf2_u003b(ndc: ptr<function, vec2<f32>>) -> vec2<f32> {
     var uv: vec2<f32>;
 
@@ -30,6 +25,11 @@ fn toUV_u0028_vf2_u003b(ndc: ptr<function, vec2<f32>>) -> vec2<f32> {
     uv[1u] = (1f - _e107);
     let _e110 = uv;
     return _e110;
+}
+
+fn size_u0028_() -> vec2<i32> {
+    let _e100 = textureDimensions(sceneDepthTexture, 0i);
+    return vec2<i32>(_e100);
 }
 
 fn positionAt_u0028_vi2_u003b_f1_u003b(p: ptr<function, vec2<i32>>, depth: ptr<function, f32>) -> vec3<f32> {
@@ -177,7 +177,13 @@ fn reconstructNormal_u0028_vi2_u003b_vf3_u003b_vf3_u003b(p_2: ptr<function, vec2
     return _e200;
 }
 
-fn trace_u0028_vi2_u003b(p_3: ptr<function, vec2<i32>>) -> f32 {
+fn stride_u0028_() -> i32 {
+    let _e103 = unnamed.occlusionData[1i][3u];
+    return max(i32(_e103), 1i);
+}
+
+fn trace_u0028_vi2_u003b(traced: ptr<function, vec2<i32>>) -> f32 {
+    var p_3: vec2<i32>;
     var depth_1: f32;
     var param_12: vec2<i32>;
     var eye_1: vec3<f32>;
@@ -217,242 +223,274 @@ fn trace_u0028_vi2_u003b(p_3: ptr<function, vec2<i32>>) -> f32 {
     var local_4: f32;
     var ao: f32;
 
-    let _e139 = (*p_3);
-    param_12 = _e139;
-    let _e140 = depthAt_u0028_vi2_u003b((&param_12));
-    depth_1 = _e140;
-    let _e141 = depth_1;
-    if (_e141 >= 0.9999998f) {
+    let _e140 = (*traced);
+    let _e141 = stride_u0028_();
+    let _e144 = size_u0028_();
+    p_3 = min((_e140 * vec2(_e141)), (_e144 - vec2(1i)));
+    let _e148 = p_3;
+    param_12 = _e148;
+    let _e149 = depthAt_u0028_vi2_u003b((&param_12));
+    depth_1 = _e149;
+    let _e150 = depth_1;
+    if (_e150 >= 0.9999998f) {
         return 1f;
     }
-    let _e145 = unnamed.occlusionData[1i];
-    eye_1 = _e145.xyz;
-    let _e147 = (*p_3);
-    param_13 = _e147;
-    let _e148 = depth_1;
-    param_14 = _e148;
-    let _e149 = positionAt_u0028_vi2_u003b_f1_u003b((&param_13), (&param_14));
-    center_1 = _e149;
-    let _e150 = (*p_3);
-    param_15 = _e150;
-    let _e151 = center_1;
-    param_16 = _e151;
-    let _e152 = eye_1;
-    param_17 = _e152;
-    let _e153 = reconstructNormal_u0028_vi2_u003b_vf3_u003b_vf3_u003b((&param_15), (&param_16), (&param_17));
-    n_1 = _e153;
-    let _e155 = (*p_3)[0u];
-    let _e158 = (*p_3)[1u];
-    angle = (f32(((_e155 & 3i) + (4i * (_e158 & 3i)))) * 0.3926991f);
-    let _e165 = n_1[1u];
-    helper = select(vec3<f32>(1f, 0f, 0f), vec3<f32>(0f, 1f, 0f), vec3((abs(_e165) < 0.99f)));
-    let _e170 = helper;
-    let _e171 = n_1;
-    t0_ = normalize(cross(_e170, _e171));
-    let _e174 = n_1;
-    let _e175 = t0_;
-    b0_ = cross(_e174, _e175);
-    let _e177 = t0_;
-    let _e178 = angle;
-    let _e181 = b0_;
-    let _e182 = angle;
-    t = ((_e177 * cos(_e178)) + (_e181 * sin(_e182)));
-    let _e186 = n_1;
-    let _e187 = t;
-    b = cross(_e186, _e187);
-    let _e192 = unnamed.occlusionData[0i][0u];
-    radius = _e192;
-    let _e196 = unnamed.occlusionData[0i][2u];
-    samples = i32(_e196);
+    let _e154 = unnamed.occlusionData[1i];
+    eye_1 = _e154.xyz;
+    let _e156 = p_3;
+    param_13 = _e156;
+    let _e157 = depth_1;
+    param_14 = _e157;
+    let _e158 = positionAt_u0028_vi2_u003b_f1_u003b((&param_13), (&param_14));
+    center_1 = _e158;
+    let _e159 = p_3;
+    param_15 = _e159;
+    let _e160 = center_1;
+    param_16 = _e160;
+    let _e161 = eye_1;
+    param_17 = _e161;
+    let _e162 = reconstructNormal_u0028_vi2_u003b_vf3_u003b_vf3_u003b((&param_15), (&param_16), (&param_17));
+    n_1 = _e162;
+    let _e164 = (*traced)[0u];
+    let _e167 = (*traced)[1u];
+    angle = (f32(((_e164 & 3i) + (4i * (_e167 & 3i)))) * 0.3926991f);
+    let _e174 = n_1[1u];
+    helper = select(vec3<f32>(1f, 0f, 0f), vec3<f32>(0f, 1f, 0f), vec3((abs(_e174) < 0.99f)));
+    let _e179 = helper;
+    let _e180 = n_1;
+    t0_ = normalize(cross(_e179, _e180));
+    let _e183 = n_1;
+    let _e184 = t0_;
+    b0_ = cross(_e183, _e184);
+    let _e186 = t0_;
+    let _e187 = angle;
+    let _e190 = b0_;
+    let _e191 = angle;
+    t = ((_e186 * cos(_e187)) + (_e190 * sin(_e191)));
+    let _e195 = n_1;
+    let _e196 = t;
+    b = cross(_e195, _e196);
+    let _e201 = unnamed.occlusionData[0i][0u];
+    radius = _e201;
+    let _e205 = unnamed.occlusionData[0i][2u];
+    samples = i32(_e205);
     occluded = 0f;
-    let _e198 = center_1;
-    let _e199 = n_1;
-    let _e200 = radius;
-    origin = (_e198 + (_e199 * (0.02f * _e200)));
-    let _e204 = eye_1;
-    let _e205 = origin;
-    centerDistance = distance(_e204, _e205);
+    let _e207 = center_1;
+    let _e208 = n_1;
+    let _e209 = radius;
+    origin = (_e207 + (_e208 * (0.02f * _e209)));
+    let _e213 = eye_1;
+    let _e214 = origin;
+    centerDistance = distance(_e213, _e214);
     i = 0i;
     loop {
-        let _e207 = i;
-        if (_e207 < 16i) {
-            let _e209 = i;
-            let _e210 = samples;
-            if (_e209 >= _e210) {
+        let _e216 = i;
+        if (_e216 < 16i) {
+            let _e218 = i;
+            let _e219 = samples;
+            if (_e218 >= _e219) {
                 break;
             }
-            let _e212 = i;
+            let _e221 = i;
             indexable = array<vec3<f32>, 16>(vec3<f32>(0.0237f, 0f, 0.1008f), vec3<f32>(0.3022f, 0.1104f, 0.211f), vec3<f32>(-0.1743f, -0.0308f, 0.0631f), vec3<f32>(-0.3897f, -0.2258f, 0.5282f), vec3<f32>(0.0112f, -0.1276f, 0.0302f), vec3<f32>(0.1683f, -0.3597f, 0.344f), vec3<f32>(-0.0634f, 0.2358f, 0.1204f), vec3<f32>(-0.2552f, 0.363f, 0.7727f), vec3<f32>(-0.0672f, 0.0615f, 0.0686f), vec3<f32>(-0.4108f, 0.1696f, 0.0797f), vec3<f32>(0.111f, -0.0706f, 0.1844f), vec3<f32>(0.7099f, -0.1561f, 0.307f), vec3<f32>(0.0672f, 0.0876f, 0.1106f), vec3<f32>(0.174f, 0.5548f, 0.1715f), vec3<f32>(-0.0586f, -0.1128f, 0.2991f), vec3<f32>(-0.1116f, -0.8615f, 0.4953f));
-            let _e214 = indexable[_e212];
-            k = _e214;
-            let _e215 = origin;
-            let _e216 = t;
-            let _e218 = k[0u];
-            let _e220 = b;
-            let _e222 = k[1u];
-            let _e225 = n_1;
-            let _e227 = k[2u];
-            let _e230 = radius;
-            s = (_e215 + ((((_e216 * _e218) + (_e220 * _e222)) + (_e225 * _e227)) * _e230));
-            let _e235 = unnamed.occlusionMatrices[0i];
-            let _e236 = s;
-            clip = (_e235 * vec4<f32>(_e236.x, _e236.y, _e236.z, 1f));
-            let _e243 = clip[3u];
-            if (_e243 <= 0f) {
+            let _e223 = indexable[_e221];
+            k = _e223;
+            let _e224 = origin;
+            let _e225 = t;
+            let _e227 = k[0u];
+            let _e229 = b;
+            let _e231 = k[1u];
+            let _e234 = n_1;
+            let _e236 = k[2u];
+            let _e239 = radius;
+            s = (_e224 + ((((_e225 * _e227) + (_e229 * _e231)) + (_e234 * _e236)) * _e239));
+            let _e244 = unnamed.occlusionMatrices[0i];
+            let _e245 = s;
+            clip = (_e244 * vec4<f32>(_e245.x, _e245.y, _e245.z, 1f));
+            let _e252 = clip[3u];
+            if (_e252 <= 0f) {
                 continue;
             }
-            let _e245 = clip;
-            let _e248 = clip[3u];
-            ndc_2 = (_e245.xyz / vec3(_e248));
-            let _e251 = ndc_2;
-            if any((abs(_e251.xy) > vec2<f32>(1f, 1f))) {
+            let _e254 = clip;
+            let _e257 = clip[3u];
+            ndc_2 = (_e254.xyz / vec3(_e257));
+            let _e260 = ndc_2;
+            if any((abs(_e260.xy) > vec2<f32>(1f, 1f))) {
                 continue;
             }
-            let _e256 = ndc_2;
-            param_18 = _e256.xy;
-            let _e258 = toUV_u0028_vf2_u003b((&param_18));
-            let _e259 = size_u0028_();
-            q = vec2<i32>(floor((_e258 * vec2<f32>(_e259))));
-            let _e264 = q;
-            param_19 = _e264;
-            let _e265 = depthAt_u0028_vi2_u003b((&param_19));
-            d = _e265;
-            let _e266 = d;
-            if (_e266 >= 0.9999998f) {
+            let _e265 = ndc_2;
+            param_18 = _e265.xy;
+            let _e267 = toUV_u0028_vf2_u003b((&param_18));
+            let _e268 = size_u0028_();
+            q = vec2<i32>(floor((_e267 * vec2<f32>(_e268))));
+            let _e273 = q;
+            param_19 = _e273;
+            let _e274 = depthAt_u0028_vi2_u003b((&param_19));
+            d = _e274;
+            let _e275 = d;
+            if (_e275 >= 0.9999998f) {
                 continue;
             }
-            let _e268 = q;
-            param_20 = _e268;
-            let _e269 = d;
-            param_21 = _e269;
-            let _e270 = positionAt_u0028_vi2_u003b_f1_u003b((&param_20), (&param_21));
-            surface = _e270;
-            let _e271 = eye_1;
-            let _e272 = s;
-            let _e274 = eye_1;
-            let _e275 = surface;
-            hidden = (distance(_e271, _e272) - distance(_e274, _e275));
-            let _e278 = hidden;
-            let _e279 = radius;
-            if (_e278 > (0.02f * _e279)) {
-                let _e282 = surface;
-                let _e283 = center_1;
-                range = distance(_e282, _e283);
-                let _e285 = range;
-                let _e286 = radius;
-                if (_e285 <= _e286) {
+            let _e277 = q;
+            param_20 = _e277;
+            let _e278 = d;
+            param_21 = _e278;
+            let _e279 = positionAt_u0028_vi2_u003b_f1_u003b((&param_20), (&param_21));
+            surface = _e279;
+            let _e280 = eye_1;
+            let _e281 = s;
+            let _e283 = eye_1;
+            let _e284 = surface;
+            hidden = (distance(_e280, _e281) - distance(_e283, _e284));
+            let _e287 = hidden;
+            let _e288 = radius;
+            if (_e287 > (0.02f * _e288)) {
+                let _e291 = surface;
+                let _e292 = center_1;
+                range = distance(_e291, _e292);
+                let _e294 = range;
+                let _e295 = radius;
+                if (_e294 <= _e295) {
                     local_4 = 1f;
                 } else {
-                    let _e288 = range;
-                    let _e289 = radius;
-                    local_4 = clamp((2f - (_e288 / _e289)), 0f, 1f);
+                    let _e297 = range;
+                    let _e298 = radius;
+                    local_4 = clamp((2f - (_e297 / _e298)), 0f, 1f);
                 }
-                let _e293 = local_4;
-                let _e294 = occluded;
-                occluded = (_e294 + _e293);
+                let _e302 = local_4;
+                let _e303 = occluded;
+                occluded = (_e303 + _e302);
             }
             continue;
         } else {
             break;
         }
         continuing {
-            let _e296 = i;
-            i = (_e296 + 1i);
+            let _e305 = i;
+            i = (_e305 + 1i);
         }
     }
-    let _e298 = occluded;
-    let _e299 = samples;
-    ao = (1f - (_e298 / f32(max(_e299, 1i))));
-    let _e307 = unnamed.occlusionData[0i][1u];
-    let _e308 = ao;
-    return clamp((1f - (_e307 * (1f - _e308))), 0f, 1f);
+    let _e307 = occluded;
+    let _e308 = samples;
+    ao = (1f - (_e307 / f32(max(_e308, 1i))));
+    let _e316 = unnamed.occlusionData[0i][1u];
+    let _e317 = ao;
+    return clamp((1f - (_e316 * (1f - _e317))), 0f, 1f);
 }
 
 fn blur_u0028_vi2_u003b(p_4: ptr<function, vec2<i32>>) -> f32 {
     var depth_2: f32;
     var param_22: vec2<i32>;
-    var eye_2: vec3<f32>;
+    var unproject: mat4x4<f32>;
+    var forward: vec3<f32>;
+    var slope: vec2<f32>;
+    var start: vec2<f32>;
+    var along: vec2<f32>;
     var reference: f32;
-    var param_23: vec2<i32>;
-    var param_24: f32;
+    var tolerance: f32;
     var sum: f32;
     var weight: f32;
+    var middle: vec2<i32>;
+    var last: vec2<i32>;
     var y: i32;
     var x: i32;
+    var traced_1: vec2<i32>;
     var q_1: vec2<i32>;
     var d_1: f32;
-    var param_25: vec2<i32>;
-    var range_1: f32;
-    var param_26: vec2<i32>;
-    var param_27: f32;
+    var param_23: vec2<i32>;
     var local_5: f32;
 
-    let _e118 = (*p_4);
-    param_22 = _e118;
-    let _e119 = depthAt_u0028_vi2_u003b((&param_22));
-    depth_2 = _e119;
-    let _e120 = depth_2;
-    if (_e120 >= 0.9999998f) {
+    let _e121 = (*p_4);
+    param_22 = _e121;
+    let _e122 = depthAt_u0028_vi2_u003b((&param_22));
+    depth_2 = _e122;
+    let _e123 = depth_2;
+    if (_e123 >= 0.9999998f) {
         return 1f;
     }
-    let _e124 = unnamed.occlusionData[1i];
-    eye_2 = _e124.xyz;
-    let _e126 = eye_2;
-    let _e127 = (*p_4);
-    param_23 = _e127;
-    let _e128 = depth_2;
-    param_24 = _e128;
-    let _e129 = positionAt_u0028_vi2_u003b_f1_u003b((&param_23), (&param_24));
-    reference = distance(_e126, _e129);
+    let _e127 = unnamed.occlusionMatrices[1i];
+    unproject = _e127;
+    let _e129 = unproject[0];
+    let _e132 = unproject[1];
+    forward = normalize(cross(_e129.xyz, _e132.xyz));
+    let _e136 = forward;
+    let _e138 = unproject[2];
+    let _e142 = unnamed.occlusionData[1i];
+    let _e146 = unproject[2][3u];
+    let _e152 = unproject[2][3u];
+    slope = vec2<f32>(dot(_e136, (_e138.xyz - (_e142.xyz * _e146))), _e152);
+    let _e154 = forward;
+    let _e156 = unproject[3];
+    let _e160 = unnamed.occlusionData[1i];
+    let _e164 = unproject[3][3u];
+    let _e170 = unproject[3][3u];
+    start = vec2<f32>(dot(_e154, (_e156.xyz - (_e160.xyz * _e164))), _e170);
+    let _e172 = start;
+    let _e173 = slope;
+    let _e174 = depth_2;
+    along = (_e172 + (_e173 * _e174));
+    let _e178 = along[0u];
+    let _e180 = along[1u];
+    reference = (_e178 / _e180);
+    let _e182 = reference;
+    tolerance = ((0.05f * abs(_e182)) + 0.02f);
     sum = 0f;
     weight = 0f;
+    let _e186 = (*p_4);
+    let _e187 = stride_u0028_();
+    let _e191 = stride_u0028_();
+    middle = ((_e186 + vec2((_e187 / 2i))) / vec2(_e191));
+    let _e194 = textureDimensions(rawOcclusionTexture, 0i);
+    last = (vec2<i32>(_e194) - vec2(1i));
     y = -2i;
     loop {
-        let _e131 = y;
-        if (_e131 < 2i) {
+        let _e198 = y;
+        if (_e198 < 2i) {
             x = -2i;
             loop {
-                let _e133 = x;
-                if (_e133 < 2i) {
-                    let _e135 = (*p_4);
-                    let _e136 = x;
-                    let _e137 = y;
-                    let _e140 = size_u0028_();
-                    q_1 = clamp((_e135 + vec2<i32>(_e136, _e137)), vec2<i32>(0i, 0i), (_e140 - vec2(1i)));
-                    let _e144 = q_1;
-                    param_25 = _e144;
-                    let _e145 = depthAt_u0028_vi2_u003b((&param_25));
-                    d_1 = _e145;
-                    let _e146 = d_1;
-                    if (_e146 >= 0.9999998f) {
+                let _e200 = x;
+                if (_e200 < 2i) {
+                    let _e202 = middle;
+                    let _e203 = x;
+                    let _e204 = y;
+                    let _e207 = last;
+                    traced_1 = clamp((_e202 + vec2<i32>(_e203, _e204)), vec2<i32>(0i, 0i), _e207);
+                    let _e209 = traced_1;
+                    let _e210 = stride_u0028_();
+                    let _e213 = size_u0028_();
+                    q_1 = min((_e209 * vec2(_e210)), (_e213 - vec2(1i)));
+                    let _e217 = q_1;
+                    param_23 = _e217;
+                    let _e218 = depthAt_u0028_vi2_u003b((&param_23));
+                    d_1 = _e218;
+                    let _e219 = d_1;
+                    if (_e219 >= 0.9999998f) {
                         continue;
                     }
-                    let _e148 = eye_2;
-                    let _e149 = q_1;
-                    param_26 = _e149;
-                    let _e150 = d_1;
-                    param_27 = _e150;
-                    let _e151 = positionAt_u0028_vi2_u003b_f1_u003b((&param_26), (&param_27));
-                    range_1 = distance(_e148, _e151);
-                    let _e153 = range_1;
-                    let _e154 = reference;
-                    let _e157 = reference;
-                    if (abs((_e153 - _e154)) > ((0.05f * _e157) + 0.02f)) {
+                    let _e221 = start;
+                    let _e222 = slope;
+                    let _e223 = d_1;
+                    along = (_e221 + (_e222 * _e223));
+                    let _e227 = along[0u];
+                    let _e229 = along[1u];
+                    let _e231 = reference;
+                    let _e234 = tolerance;
+                    if (abs(((_e227 / _e229) - _e231)) > _e234) {
                         continue;
                     }
-                    let _e161 = q_1;
-                    let _e162 = textureLoad(rawOcclusionTexture, _e161, 0i);
-                    let _e164 = sum;
-                    sum = (_e164 + _e162.x);
-                    let _e166 = weight;
-                    weight = (_e166 + 1f);
+                    let _e236 = traced_1;
+                    let _e237 = textureLoad(rawOcclusionTexture, _e236, 0i);
+                    let _e239 = sum;
+                    sum = (_e239 + _e237.x);
+                    let _e241 = weight;
+                    weight = (_e241 + 1f);
                     continue;
                 } else {
                     break;
                 }
                 continuing {
-                    let _e168 = x;
-                    x = (_e168 + 1i);
+                    let _e243 = x;
+                    x = (_e243 + 1i);
                 }
             }
             continue;
@@ -460,43 +498,45 @@ fn blur_u0028_vi2_u003b(p_4: ptr<function, vec2<i32>>) -> f32 {
             break;
         }
         continuing {
-            let _e170 = y;
-            y = (_e170 + 1i);
+            let _e245 = y;
+            y = (_e245 + 1i);
         }
     }
-    let _e172 = weight;
-    if (_e172 > 0f) {
-        let _e174 = sum;
-        let _e175 = weight;
-        local_5 = (_e174 / _e175);
+    let _e247 = weight;
+    if (_e247 > 0f) {
+        let _e249 = sum;
+        let _e250 = weight;
+        local_5 = (_e249 / _e250);
     } else {
-        let _e177 = (*p_4);
-        let _e178 = textureLoad(rawOcclusionTexture, _e177, 0i);
-        local_5 = _e178.x;
+        let _e252 = (*p_4);
+        let _e253 = stride_u0028_();
+        let _e256 = last;
+        let _e258 = textureLoad(rawOcclusionTexture, min((_e252 / vec2(_e253)), _e256), 0i);
+        local_5 = _e258.x;
     }
-    let _e180 = local_5;
-    return _e180;
+    let _e260 = local_5;
+    return _e260;
 }
 
 fn main_1() {
     var p_5: vec2<i32>;
     var ao_1: f32;
     var local_6: f32;
-    var param_28: vec2<i32>;
-    var param_29: vec2<i32>;
+    var param_24: vec2<i32>;
+    var param_25: vec2<i32>;
 
     let _e105 = gl_FragCoord_1;
     p_5 = vec2<i32>(_e105.xy);
     let _e111 = unnamed.occlusionData[0i][3u];
     if (_e111 > 0.5f) {
         let _e113 = p_5;
-        param_28 = _e113;
-        let _e114 = blur_u0028_vi2_u003b((&param_28));
+        param_24 = _e113;
+        let _e114 = blur_u0028_vi2_u003b((&param_24));
         local_6 = _e114;
     } else {
         let _e115 = p_5;
-        param_29 = _e115;
-        let _e116 = trace_u0028_vi2_u003b((&param_29));
+        param_25 = _e115;
+        let _e116 = trace_u0028_vi2_u003b((&param_25));
         local_6 = _e116;
     }
     let _e117 = local_6;

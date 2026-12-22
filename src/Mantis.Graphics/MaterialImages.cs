@@ -14,7 +14,9 @@ public partial class GpuHost
         public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy) { }
     }
     // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
-    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain);
+    // Revision is that of the runtime pixels it holds.
+    // Streamed levels belong to a detail and go with it.
+    private readonly record struct ImageTexture(nint Handle, int Levels, long Bytes, TextureChain? Chain, ulong Revision = 0, bool Streamed = false);
     private readonly Dictionary<ImageKey, ImageTexture> _images = [];
     private System.Runtime.CompilerServices.ConditionalWeakTable<Atlas, PreparedTexture>? _refinements;
 
@@ -28,6 +30,17 @@ public partial class GpuHost
         var details = _refinements ??= new();
         if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
         details.AddOrUpdate(image, preview.RestoreLevels(format, width, height, prefix));
+        // Cached sun depth holds cutouts drawn with the preview's alpha.
+        if (preview.Role == TextureRole.Color) _staticValid = 0;
+    }
+
+    /// <summary>The encoding this device would use of those a prepared texture has, in order of preference.</summary>
+    public TextureFormat PreferredEncoding(IReadOnlyList<TextureFormat> formats, int width, int height)
+    {
+        foreach (var format in formats)
+            if (Samples(format, false, width, height, out _)) return format;
+        // The host decodes the first encoding on the CPU.
+        return formats[0];
     }
 
     /// <summary>Whether this renderer can sample ASTC when BC is unavailable.</summary>
@@ -76,7 +89,7 @@ public partial class GpuHost
     {
         foreach (var (key, sampler) in _samplers)
         {
-            if (_neededSamplers.Contains(key)) continue;
+            if (_preparing || _neededSamplers.Contains(key)) continue;
             ReleaseGPUSampler(_device, sampler);
             _samplers.Remove(key);
         }
@@ -85,9 +98,9 @@ public partial class GpuHost
 
         foreach (var (key, image) in _images)
         {
-            if (_neededImages.ContainsKey(key)) continue;
+            if (_preparing || _neededImages.ContainsKey(key)) continue;
             _images.Remove(key);
-            if (UploadCacheLimit <= 0 || !Retain(new(new(key.Image, key.Srgb), default, image)))
+            if (UploadCacheLimit <= 0 || image.Streamed || !Retain(new(new(key.Image, key.Srgb), default, image)))
                 ReleaseGPUTexture(_device, image.Handle);
         }
 
@@ -105,7 +118,7 @@ public partial class GpuHost
             {
                 if (_refinements != null && _refinements.TryGetValue(image, out var refined))
                     prepared = refined;
-                if (!_images.TryGetValue(key, out var resident) || resident.Levels != prepared.Levels)
+                if (!_images.TryGetValue(key, out var resident) || (resident.Streamed ? !HoldsImage(key) : resident.Levels != prepared.Levels))
                 {
                     var (chain, format) = ChooseEncoding(prepared, key.Srgb);
                     var handle = Require(CreateGPUTexture(_device, new GPUTextureCreateInfo
@@ -139,12 +152,21 @@ public partial class GpuHost
                 for (int level = 0; level < levels; level++)
                     bytes += 4L * Math.Max(1, image.Width >> level) * Math.Max(1, image.Height >> level);
                 if (texture.Handle != 0) ReleaseGPUTexture(_device, texture.Handle);
-                _images[key] = texture = new(handle, levels, bytes, null);
+                _images[key] = texture = new(handle, levels, bytes, null, image.Revision);
                 size = checked((size + 15) & ~15);
                 _newImages.Add((key, size));
                 size = checked(size + image.Pixels.Length);
             }
-            else if (cachedImage) UploadCacheHits++;
+            else
+            {
+                if (cachedImage) UploadCacheHits++;
+                if (texture.Revision != image.Revision)
+                {
+                    PatchChanges(ref size, texture.Handle, image.Pixels, image.Width, image.Height, 4, image.Changes,
+                        texture.Revision, mips: texture.Levels > 1);
+                    _images[key] = texture with { Revision = image.Revision };
+                }
+            }
             MaterialBytes += texture.Bytes;
         }
     }
@@ -158,22 +180,27 @@ public partial class GpuHost
     {
         foreach (var chain in prepared.Chains)
         {
-            GPUTextureFormat? format = chain.Format switch
-            {
-                TextureFormat.Bc7 => srgb ? GPUTextureFormat.BC7RGBAUnormSRGB : GPUTextureFormat.BC7RGBAUnorm,
-                TextureFormat.Bc5 when !srgb => GPUTextureFormat.BC5RGUnorm,
-                TextureFormat.Astc4x4 => srgb ? GPUTextureFormat.ASTC4X4UnormSRGB : GPUTextureFormat.ASTC4X4Unorm,
-                TextureFormat.Rgba8 => srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba,
-                _ => null
-            };
-            if (format is not { } supported || (chain.Format != TextureFormat.Rgba8 && (prepared.Width % 4 != 0 || prepared.Height % 4 != 0))
-                || !GPUTextureSupportsFormat(_device, supported, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler))
-                continue;
+            if (!Samples(chain.Format, srgb, prepared.Width, prepared.Height, out var supported)) continue;
             PreparedEncoding = chain.Format.ToString().ToLowerInvariant();
             return (chain, supported);
         }
         PreparedEncoding = "rgba8";
         return (prepared.Fallback, srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba);
+    }
+
+    private bool Samples(TextureFormat encoding, bool srgb, int width, int height, out GPUTextureFormat format)
+    {
+        GPUTextureFormat? known = encoding switch
+        {
+            TextureFormat.Bc7 => srgb ? GPUTextureFormat.BC7RGBAUnormSRGB : GPUTextureFormat.BC7RGBAUnorm,
+            TextureFormat.Bc5 when !srgb => GPUTextureFormat.BC5RGUnorm,
+            TextureFormat.Astc4x4 => srgb ? GPUTextureFormat.ASTC4X4UnormSRGB : GPUTextureFormat.ASTC4X4Unorm,
+            TextureFormat.Rgba8 => srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba,
+            _ => null
+        };
+        format = known ?? default;
+        return known != null && (encoding == TextureFormat.Rgba8 || (width % 4 == 0 && height % 4 == 0))
+            && GPUTextureSupportsFormat(_device, format, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler);
     }
 
     private nint CreateSampler(SamplerKey key)

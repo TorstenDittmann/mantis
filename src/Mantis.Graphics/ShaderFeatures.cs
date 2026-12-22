@@ -23,13 +23,14 @@ internal enum UnusedFeatures
     ScreenOcclusion = 1 << 6,
     Probes = 1 << 7,
     Transmission = 1 << 8,
-    DebugViews = 1 << 9
+    DebugViews = 1 << 9,
+    BakedLight = 1 << 10
 }
 
 public partial class GpuHost
 {
     // The texture view dimension is a binding contract, even when MANTIS_SPECIALIZE=0.
-    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun)
+    private readonly record struct ShaderVariant(UnusedFeatures Unused, bool LayeredSun, bool Lightmap = false, bool Dissolve = false)
     {
         public uint DepthArraySlots => LayeredSun ? 1u << 1 : 0;
     }
@@ -37,8 +38,9 @@ public partial class GpuHost
     private readonly Dictionary<nint, Func<ShaderVariant, nint>> _specializable = [];
     private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized = [];
     private ShaderVariant _variant;
+    private bool _anyLocalLights;
 
-    /// <summary>Specialized surface and fog programs resident alongside the general ones.</summary>
+    /// <summary>Specialized surface and fog programs compiled alongside the general ones and still held.</summary>
     public int SpecializedPipelines => _specialized.Count;
 
     /// <summary>
@@ -46,6 +48,18 @@ public partial class GpuHost
     /// output or timing with and without specialization.
     /// </summary>
     private static readonly bool Specialize = Environment.GetEnvironmentVariable("MANTIS_SPECIALIZE") != "0";
+
+    // The features a program keeps, for its name in reports.
+    private static string? FeatureNames(ShaderVariant variant)
+    {
+        if (variant == default) return null;
+        var names = Enum.GetValues<UnusedFeatures>().Where(f => f != 0 && (variant.Unused & f) == 0).Select(f => f.ToString());
+        if (variant.LayeredSun) names = names.Append("MovingSunShadows");
+        if (variant.Lightmap) names = names.Append("Lightmap");
+        if (variant.Dissolve) names = names.Append("Dissolve");
+        string kept = string.Join(" + ", names);
+        return kept.Length == 0 ? "no features" : kept;
+    }
 
     // naga writes `@id(N) override NO_NAME: bool = false;` for each specialization constant. Replace each
     // one with a plain constant, so no backend has to support pipeline-overridable constants.
@@ -110,6 +124,9 @@ public partial class GpuHost
         if ((int)data[reflections + 8] <= 0) unused |= UnusedFeatures.Probes;
         if (data[reflections + 12] < .5f) unused |= UnusedFeatures.ScreenOcclusion;
         if (data[reflections + 13] < .5f) unused |= UnusedFeatures.ScreenReflections;
+        if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
+        if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
         return unused;
     }
@@ -119,27 +136,33 @@ public partial class GpuHost
         _specializable[pipeline] = create;
 
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
-    private nint Specialized(nint pipeline)
+    // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
+    // Depth and motion programs only have a copy for instances that dissolve.
+    private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false)
     {
-        if (_variant == default || !_specializable.TryGetValue(pipeline, out var create)) return pipeline;
-        if (_specialized.TryGetValue((pipeline, _variant), out var handle)) return handle;
+        var variant = (depth ? default : _variant) with { Lightmap = lightmap, Dissolve = dissolve };
+        if (variant == default) return pipeline;
+        if (!_specializable.TryGetValue(pipeline, out var create))
+            // Without its copy both levels would fill every pixel.
+            return dissolve ? throw new InvalidOperationException("This program cannot dissolve.") : pipeline;
+        if (_specialized.TryGetValue((pipeline, variant), out var handle)) return handle;
 
         // A dry interval or the last light leaving the view should not compile
         // another copy of every material. Those branches already test the
         // frame uniforms. Only reuse in the richer -> simpler direction and
         // keep the exact binding layout, including the sun's array dimension.
-        var disabled = _variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
+        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
-            var richer = _variant with { Unused = _variant.Unused & ~subset };
+            var richer = variant with { Unused = variant.Unused & ~subset };
             if (_specialized.TryGetValue((pipeline, richer), out handle)) return handle;
         }
-        _specialized.Add((pipeline, _variant), handle = create(_variant));
+        _specialized.Add((pipeline, variant), handle = create(variant));
         return handle;
     }
 
-    // Release a program and any specialized copies of it.
-    private void ReleasePipeline(nint pipeline)
+    // Destroy a program and any specialized copies of it. ReleasePipeline keeps it for a later request instead.
+    private void DestroyPipeline(nint pipeline)
     {
         if (_specializable.Remove(pipeline))
             foreach (var key in _specialized.Keys.Where(k => k.Pipeline == pipeline).ToList())

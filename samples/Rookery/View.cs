@@ -17,12 +17,12 @@ public sealed class View(Town town, int lights, bool occlusion, bool effects, bo
     private EnvironmentMap? _sky;
     static readonly Vector3 Sun = Vector3.Normalize(new(-.55f, .3f, -.8f));
 
-    public Scene Draw(int frame, float aspect, out Submitted submitted)
+    public Scene Draw(float frame, float aspect, out Submitted submitted)
     {
         var camera = Route.Camera(frame, town.Half);
         var s = _scene;
         s.ViewProjection = camera.ViewProjection(aspect, .25f, 700);
-        s.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, Sun, 2 * town.Half), new(camera.Eye, frame / 60f),
+        s.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, Sun, 2 * town.Half), new(camera.Eye, frame / 60),
             new(Sun, .55f), default, new(.3f, .28f, .36f, .0016f));
         s.SunShadows = new() { Cascades = 4, Distance = 90, Resolution = 2048 };
         s.Environment = new(_sky ??= Sky(), Intensity: .25f);

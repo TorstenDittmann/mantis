@@ -70,7 +70,7 @@ public sealed class ProjectGame : Game
         _distance = (int)MathF.Round(hit.Distance * 10000);
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         var eye = Range * (Range == 4 ? Vector3.UnitZ : new Vector3(.6f, 0, .8f));
         var scene = new Scene

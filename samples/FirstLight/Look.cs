@@ -4,7 +4,6 @@ partial class Film
 {
     readonly Dictionary<Mesh, Mesh> dressed = new();
     List<Batch>? fixedBatches;
-    readonly List<Batch> floor = [];
 
     static PbrMaterial Pbr(float r, float g, float b, float metallic, float roughness, Vector3 emission = default) =>
         new(new(r, g, b, 1), metallic, roughness, emission);
@@ -188,7 +187,7 @@ partial class Film
         var source = mesh.Vertices;
         var vertices = new List<Vertex>(source.Length);
         var uv1 = new List<Vector2>(source.Length);
-        var copies = new Dictionary<long, uint>();
+        var copies = new uint[source.Length * 3]; // One more than the copy of a vertex for each axis, or 0.
         var indices = new uint[mesh.Indices.Length];
         for (int i = 0; i < indices.Length; i += 3)
         {
@@ -197,14 +196,14 @@ partial class Film
             for (int k = 0; k < 3; k++)
             {
                 uint at = mesh.Indices[i + k];
-                long key = at * 3L + axis;
-                if (!copies.TryGetValue(key, out uint copy))
+                ref uint copy = ref copies[at * 3 + axis];
+                if (copy == 0)
                 {
-                    copies[key] = copy = (uint)vertices.Count;
+                    copy = (uint)vertices.Count + 1;
                     vertices.Add(source[at] with { Color = Vector4.One });
                     uv1.Add(project(source[at].Position, axis));
                 }
-                indices[i + k] = copy;
+                indices[i + k] = copy - 1;
             }
         }
         return (vertices.ToArray(), indices, uv1.ToArray());
@@ -218,9 +217,8 @@ partial class Film
 
     // The forest floor takes two scans: trampled earth along the trail and leaf litter on the
     // banks. Each triangle goes to one of them by a noisy distance from the trail's middle.
-    void LayFloor(Batch b)
+    IEnumerable<(Mesh Part, Func<Mesh, Mesh> Dress)> FloorParts(Mesh mesh)
     {
-        var mesh = b.Mesh;
         var vertices = mesh.Vertices.Select(v => v with { Color = Vector4.One }).ToArray();
         var trail = new List<uint>(); var banks = new List<uint>();
         for (int i = 0; i < mesh.Indices.Length; i += 3)
@@ -229,15 +227,20 @@ partial class Film
             float edge = Abs(c.X) + .34f * Grain(c.X * 2.6f, c.Z * 2.6f) + .13f * Grain(c.X * 7, c.Z * 7);
             (edge < .45f ? trail : banks).AddRange(mesh.Indices.AsSpan(i, 3));
         }
-        var earth = vertices.Select(v => new Vector2(v.Position.X, v.Position.Z) * .53f).ToArray();
-        var litter = vertices.Select(v => new Vector2(v.Position.Z + v.Position.X * .53f, v.Position.X - v.Position.Z * .53f) * .43f).ToArray();
         var shader = ShadingOf(1)!;
-        foreach (var (indices, pick, set, uv1) in new[] { (trail, 0f, "ground", earth), (banks, 1f, "leaves", litter) })
+        // Every tile of a part shares its material.
+        ShaderMaterial trailLook = shader.With("pick", 0f), banksLook = shader.With("pick", 1f);
+        Mesh Lay(Mesh part, ShaderMaterial shading, string set, Func<Vector3, Vector2> uv)
         {
-            var part = new Mesh(vertices, indices.ToArray()) { Shading = shader.With("pick", pick), Maps = Set(set), Uv1 = uv1 };
-            kinds[part] = 1;
-            floor.Add(b with { Mesh = part });
+            var look = new Mesh(part.Vertices, part.Indices)
+            {
+                Shading = shading, Maps = Set(set), Uv1 = part.Vertices.Select(v => uv(v.Position)).ToArray()
+            };
+            kinds[look] = 1;
+            return look;
         }
+        yield return (new(vertices, trail.ToArray()), m => Lay(m, trailLook, "ground", p => new Vector2(p.X, p.Z) * .53f));
+        yield return (new(vertices, banks.ToArray()), m => Lay(m, banksLook, "leaves", p => new Vector2(p.Z + p.X * .53f, p.X - p.Z * .53f) * .43f));
     }
 
     // A dome seen from inside. It follows the camera and draws only in the colour pass.
@@ -256,14 +259,13 @@ partial class Film
     // The original film filled the shadows with a cool sky term, (.57 + .56 n.y) times a blue that
     // greys toward the sunrise, and lit everything else with a strong key. A sky whose radiance
     // rises linearly toward the zenith gives exactly that irradiance. Dark ridges below the
-    // horizon give metal something to reflect. Baked once per step of the sunrise.
-    readonly EnvironmentMap?[] fills = new EnvironmentMap?[9];
+    // horizon give metal something to reflect. Only the sky's color changes during the sunrise, so one
+    // bake at load gives every step.
+    EnvironmentMap[]? fills;
+    const int FillSteps = 9;
     EnvironmentMap Fill(int step)
     {
-        if (fills[step] is { } done) return done;
-        float warm = step / (fills.Length - 1f);
-        // The grade warms the whole frame at dawn. The fill stays cool, as in the film.
-        var tint = L(V(.143f, .246f, .377f), V(.154f, .15f, .19f) / V(1.1f, .98f, .84f), warm);
+        if (fills != null) return fills[step];
         const int width = 128, height = 64;
         var sky = new Vector3[width * height];
         for (int y = 0; y < height; y++)
@@ -271,10 +273,13 @@ partial class Film
         {
             float up = Cos(PI * (y + .5f) / height), az = Tau * (x + .5f) / width;
             float crest = .04f + .03f * Sin(az * 3.1f) + .015f * Sin(az * 11.3f + 1.7f);
-            float shade = 1.2f * Max(0, .57f + .84f * up) * (up > crest ? 1 : .55f);
-            sky[y * width + x] = tint * shade;
+            sky[y * width + x] = new(1.2f * Max(0, .57f + .84f * up) * (up > crest ? 1 : .55f));
         }
-        return fills[step] = EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
+        var white = EnvironmentMap.Bake(width, height, sky, size: 32, samples: 96);
+        // The grade warms the whole frame at dawn. The fill stays cool, as in the film.
+        fills = [.. Enumerable.Range(0, FillSteps).Select(i =>
+            white.Tinted(L(V(.143f, .246f, .377f), V(.154f, .15f, .19f) / V(1.1f, .98f, .84f), i / (FillSteps - 1f))))];
+        return fills[step];
     }
 
     // Spray hangs where the falls strike the ledge and the pool, thin enough to see the rock through it.
@@ -300,25 +305,19 @@ partial class Film
             {
                 int kind = kinds[b.Mesh];
                 if (kind is 7 or 8 or 20 or 21) continue;
-                if (kind is 2 or 3 or 4 or 15 or 16 or 17 or 18 or 22 && b.Instances.Length > 1) continue;
-                if (kind == 1) { LayFloor(b); continue; }
-                fixedBatches.Add(b with { Mesh = Dress(b.Mesh) });
+                if (kind == 1 || Scattered(b, kind) || Terrain(b, kind)) continue;
+                // The pool lies flat below everything that receives the sun.
+                fixedBatches.Add(b with { Mesh = Dress(b.Mesh), Passes = kind == 6 ? RenderPass.Color : b.Passes });
             }
+            PrepareCells();
+            PrepareArmour();
         }
-        // The boots darken the earth where they press into it.
         scene.Batches.Clear();
         dome ??= Dome();
         var sky = dome.Shading!.With("tone", new Vector4(dawn, 1, 0, 0));
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
-        foreach (var part in floor)
-        {
-            var trail = part.Mesh.Shading!.With("feet", new Vector4(feet.X, feet.Z, 0, 0)).With("left", leftSole).With("right", rightSole);
-            scene.Batches.Add(part with { Mesh = new(part.Mesh.Vertices, part.Mesh.Indices) { Shading = trail, Maps = part.Mesh.Maps, Uv1 = part.Mesh.Uv1 } });
-        }
-        foreach (var b in fixedBatches)
-            if ((b.Passes & RenderPass.Shadow) != 0) AddCaster(b);
-            else scene.Batches.Add(b);
-        Cull(from);
+        scene.Batches.AddRange(fixedBatches);
+        Cull(from, aspect);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });
@@ -332,16 +331,16 @@ partial class Film
         scene.Lighting = new(light, new(from, time), new(sun, key), new(feet, 0), new(haze, 0));
         scene.SunShadows = new() { Cascades = 3, Distance = 64, Resolution = 2048 };
         // Exposure scales every light, so the fill is divided by it to keep the film's key-to-fill ratio.
-        scene.Environment = new(Fill((int)MathF.Round(dawn * (fills.Length - 1))), Intensity: 1 / key);
+        scene.Environment = new(Fill((int)MathF.Round(dawn * (FillSteps - 1))), Intensity: 1 / key);
         // The film darkened creases, roots and the ground under stones with screen-space occlusion.
-        scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f);
+        scene.AmbientOcclusion = new AmbientOcclusion(.6f, 1.6f) { HalfResolution = true };
         scene.Atmosphere = new Atmosphere
         {
             Density = float.Lerp(.009f, .005f, dawn), Height = .3f, Falloff = .09f, Anisotropy = .5f,
             Albedo = V(.88f, .92f, .96f),
             SunIntensity = float.Lerp(.8f, .6f, dawn),
             Ambient = L(V(.05f, .075f, .1f), V(.05f, .042f, .036f), dawn),
-            Distance = 90, Volumes = mist
+            Distance = 90, Volumes = mist, HalfResolution = true
         };
         scene.HdrExposure = .2f;
         scene.Bloom = new Bloom(1.1f, .35f, .72f, .5f);

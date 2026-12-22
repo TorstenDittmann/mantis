@@ -16,8 +16,7 @@ public partial class GpuHost
     public string? HdrReason { get; private set; }
 
     private readonly LocalLightBuffer _localLights = new();
-    private nint _localAtlas, _lightData, _lightTransfer;
-    private int _lightDataRows;
+    private nint _localAtlas;
     /// <summary>Lights inside the view and their light-cluster pairs in the most recent frame.</summary>
     public int VisibleLocalLights => _localLights.VisibleLights;
     public int LocalLightAssignments => _localLights.Assignments;
@@ -32,63 +31,8 @@ public partial class GpuHost
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
 
-    private void PrepareLocalShadows()
-    {
-        if (LocalShadowFaces == 0)
-        {
-            ReleaseTarget(_localAtlas);
-            _localAtlas = 0;
-        }
-        else if (_localAtlas == 0)
-        {
-            _localAtlas = Target(TileSize * LocalLightBuffer.Columns, TileSize * LocalLightBuffer.Rows,
-                Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
-        }
-    }
-
-    // Copy this frame's light records and cluster lists into a nearest-sampled RGBA32F texture.
     private void UploadLocalLights(nint commands) =>
-        LocalLightBytes = UploadLights(commands, _localLights, ref _lightData, ref _lightTransfer, ref _lightDataRows);
-
-    // Camera views keep their own copy, since the clusters follow each camera.
-    private unsafe int UploadLights(nint commands, LocalLightBuffer lights, ref nint texture, ref nint transfer,
-        ref int capacity)
-    {
-        int rows = lights.TextureRows;
-        if (rows == 0) return 0;
-        const int rowBytes = LocalLightBuffer.TextureWidth * 16;
-        if (rows > capacity)
-        {
-            ReleaseLightData(ref texture, ref transfer, ref capacity);
-            capacity = (rows + 15) / 16 * 16;
-            texture = Texture(LocalLightBuffer.TextureWidth, capacity,
-                GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
-            transfer = Transfer(capacity * rowBytes, GPUTransferBufferUsage.Upload);
-        }
-        int bytes = rows * rowBytes;
-        var mapped = Require(MapGPUTransferBuffer(_device, transfer, true));
-        try
-        {
-            MemoryMarshal.AsBytes(lights.Texels.AsSpan()).Slice(0, bytes).CopyTo(new Span<byte>((void*)mapped, bytes));
-        }
-        finally { UnmapGPUTransferBuffer(_device, transfer); }
-        var pass = Require(BeginGPUCopyPass(commands));
-        // Shaders read only the rows written this frame, so cycling may discard the rest.
-        UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = transfer },
-            Region(texture, LocalLightBuffer.TextureWidth, rows), true);
-        EndGPUCopyPass(pass);
-        return bytes;
-    }
-
-    private void ReleaseLightData() => ReleaseLightData(ref _lightData, ref _lightTransfer, ref _lightDataRows);
-
-    private void ReleaseLightData(ref nint texture, ref nint transfer, ref int capacity)
-    {
-        if (texture != 0) ReleaseGPUTexture(_device, texture);
-        if (transfer != 0) ReleaseGPUTransferBuffer(_device, transfer);
-        texture = transfer = 0;
-        capacity = 0;
-    }
+        LocalLightBytes = UploadLights(commands, _localLights, _lightData);
 
     private nint _postColor, _postPipeline, _alphaPipeline, _litAlphaPipeline;
     // Single-sample copy of the opaque world for transmissive materials, in the world format.
@@ -114,8 +58,8 @@ public partial class GpuHost
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
-                + AccumulationBytes + OutputBytes
-                + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
+                + AccumulationBytes + OutputBytes + AtmosphereBytes
+                + LocalAtlasBytes;
         }
     }
 
@@ -143,6 +87,8 @@ public partial class GpuHost
         if (_mappedPipeline != 0) ReleasePipeline(_mappedPipeline);
         if (_mappedAlphaPipeline != 0) ReleasePipeline(_mappedAlphaPipeline);
         _mappedPipeline = _mappedAlphaPipeline = 0;
+        if (_impostorPipeline != 0) ReleasePipeline(_impostorPipeline);
+        _impostorPipeline = 0;
         ReleaseCulled(_mappedCulled);
         ReleaseCulled(_mappedAlphaCulled);
         ReleaseSurfaces();
@@ -154,13 +100,14 @@ public partial class GpuHost
     private void ReleaseLighting()
     {
         ReleaseLitColor();
-        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
-        if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
+        if (_shadowPipeline != 0) ReleasePipeline(_shadowPipeline);
+        if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
-        ReleaseTarget(_localAtlas);
-        _localAtlas = 0;
-        ReleaseLightData();
+        ReleaseLocalAtlas();
+        ReleaseLightData(_lightData);
+        if (_noLightData != 0) ReleaseGPUTexture(_device, _noLightData);
+        _noLightData = 0;
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
         LayeredSunDepth = false;
