@@ -159,32 +159,63 @@ internal static class PassThings
 
     // ---------------------------------------------------------------- dead firs
 
-    /// <summary>Firs that died standing: a trunk with drooping stubs. A few shapes, set many times along the crest and behind the walls.</summary>
+    /// <summary>Firs along the crest and behind the walls. Most carry snow on dark boughs, and some died standing. A few shapes, set many times.</summary>
     public static void Firs(ResidentScene land)
     {
-        var spots = new List<Matrix4x4>[4]; for (int i = 0; i < 4; i++) spots[i] = []; var dice = new Dice(404);
-        void Plant(Vector3 at, float scale) => spots[dice.Pick(4)].Add(Matrix4x4.CreateScale(scale, scale * dice.Range(.9f, 1.15f), scale) * Matrix4x4.CreateRotationZ(dice.Swing(.05f)) * Matrix4x4.CreateRotationY(dice.Range(0, 6)) * Matrix4x4.CreateTranslation(at));
-        for (float z = 88; z < 186; z += dice.Range(1.6f, 4.4f)) { var top = Pass.CrestAt(z, dice.Range(.42f, .93f)); Plant(top - new Vector3(0, .5f, 0), dice.Range(.7f, 1.25f)); }
+        const int shapes = 5; var spots = new List<Matrix4x4>[shapes]; for (int i = 0; i < shapes; i++) spots[i] = []; var dice = new Dice(404);
+        void Plant(Vector3 at, float scale) => spots[dice.Pick(shapes)].Add(Matrix4x4.CreateScale(scale, scale * dice.Range(.9f, 1.15f), scale) * Matrix4x4.CreateRotationZ(dice.Swing(.05f)) * Matrix4x4.CreateRotationY(dice.Range(0, 6)) * Matrix4x4.CreateTranslation(at));
+        for (float z = 88; z < 186; z += dice.Range(1.2f, 3.4f)) { var top = Pass.CrestAt(z, dice.Range(.42f, .95f)); Plant(top - new Vector3(0, .5f, 0), dice.Range(.7f, 1.35f)); }
         for (int k = 0; k < 26; k++) Plant(new(dice.Range(-6, 9), RoadLow + dice.Range(.4f, 1.4f), dice.Range(173, 186)), dice.Range(.8f, 1.3f));
-        for (int shape = 0; shape < 4; shape++)
+        ReadOnlySpan<float> stray = [0, .02f, .07f, float.PositiveInfinity]; var box = new BatchBounds(new(-2.6f, -.7f, -2.6f), new(2.6f, 11, 2.6f));
+        for (int shape = 0; shape < shapes; shape++)
         {
-            if (spots[shape].Count == 0) continue; Instance[] all = [.. spots[shape].Select((m, i) => new Instance(m, new(i * .37f, 1, 1, 1)))]; Shape first = Fir((uint)shape + 60, 0), second = Fir((uint)shape + 60, 1), third = Fir((uint)shape + 60, 2); var box = new BatchBounds(new(-2.4f, -.5f, -2.4f), new(2.4f, 11, 2.4f));
-            land.Add(new Batch(first.Finish(StoneLook.Bark), all) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, 0, .02f, perInstance: true)]); land.Add(new Batch(second.Finish(StoneLook.Bark), all) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, .02f, .07f, perInstance: true)]);
-            var far = third.Finish(StoneLook.Bark); land.Add(new Batch(far, all) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, .07f, float.PositiveInfinity, perInstance: true)]); land.Add(new Batch(far, all) { Passes = RenderPass.Shadow });
+            if (spots[shape].Count == 0) continue; Instance[] all = [.. spots[shape].Select((m, i) => new Instance(m, new(i * .37f, 1, 1, 1)))];
+            for (int level = 0; level < 3; level++)
+            {
+                var (wood, boughs) = Fir((uint)shape + 60, level); foreach (var (part, look) in (ReadOnlySpan<(Shape, ShaderMaterial)>)[(wood, StoneLook.Bark), (boughs, StoneLook.Needle)])
+                {
+                    if (part.Vertices.Count == 0) continue; var mesh = part.Finish(look); land.Add(new Batch(mesh, all) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, stray[level], stray[level + 1], perInstance: true)]); if (level == 2) land.Add(new Batch(mesh, all) { Passes = RenderPass.Shadow });
+                }
+            }
         }
     }
 
-    private static Shape Fir(uint seed, int level)
+    private static (Shape Wood, Shape Boughs) Fir(uint seed, int level)
     {
-        var s = new Shape(); var dice = new Dice(seed); float tall = dice.Range(7.5f, 10), lean = dice.Swing(.35f); Vector3 Trunk(float t) => new(lean * t * t + .10f * Sin(t * 5 + seed), tall * t, .08f * Sin(t * 7 + seed * 2)); bool snapped = seed % 4 == 1;
+        var s = new Shape(); var green = new Shape(); var dice = new Dice(seed); float tall = dice.Range(8, 10.5f), lean = dice.Swing(.35f); Vector3 Trunk(float t) => new(lean * t * t + .10f * Sin(t * 5 + seed), tall * t, .08f * Sin(t * 7 + seed * 2)); bool snapped = seed % 5 == 1, bare = snapped || seed % 5 == 3;
         var line = new Vector3[8]; for (int i = 0; i < 8; i++) line[i] = Trunk(i / 7f * (snapped ? .72f : 1)); line[0] -= new Vector3(0, .6f, 0); Timber.Round(s, level, line, .19f, snapped ? .07f : .012f, seed, cell: .35f, rough: .02f, jag: snapped ? .25f : 0);
-        for (float t = .16f; t < (snapped ? .70f : .985f); t += dice.Range(.010f, .021f))
+        for (float t = bare ? .16f : .09f; t < (snapped ? .70f : .985f); t += dice.Range(.010f, .021f) * (bare ? 1 : .82f))
         {
-            float a = dice.Range(0, Tau), reach = (1.9f * Pow(1 - t, .8f) + .12f) * dice.Range(.45f, 1.05f) * (t < .3f ? .45f : 1), droop = dice.Range(.25f, .6f); if (dice.Chance(.12f)) continue; var from = Trunk(t); var o = new Vector3(Sin(a), 0, Cos(a)); var side = new Vector3(o.Z, 0, -o.X);
+            float a = dice.Range(0, Tau), reach = (2.1f * Pow(1 - t, .85f) + .14f) * dice.Range(.55f, 1.05f) * (t < .3f && bare ? .45f : 1), droop = dice.Range(.25f, .6f); if (dice.Chance(.10f)) continue; var from = Trunk(t); var o = new Vector3(Sin(a), 0, Cos(a)); var side = new Vector3(o.Z, 0, -o.X); uint mine = seed * 97 + (uint)(t * 5000);
             Vector3 On(float q) => from + o * reach * q + new Vector3(0, .10f * q * reach - droop * reach * q * q + .12f * reach * Pow(q, 5), 0);
-            Timber.Round(s, Math.Min(2, level + 1), [On(0), On(.35f), On(.7f), On(1)], .030f * (1 - .6f * t), .005f, seed * 97 + (uint)(t * 5000), cell: level == 2 ? 3 : .3f, rough: 0); if (level == 2) continue;
+            if (bare || level == 0) Timber.Round(s, Math.Min(2, level + 1), [On(0), On(.35f), On(.7f), On(1)], .030f * (1 - .6f * t), .005f, mine, cell: level == 2 ? 3 : .3f, rough: 0);
+            if (!bare)
+            {
+                var own = new Dice(mine); if (level > 0) { Frond(On(.02f), On(.55f), On(1.04f), side, reach * .30f, own.Next()); continue; }
+                int count = (int)(reach * 9) + 2; for (int k = 0; k < count; k++)
+                {
+                    float q = .12f + .86f * (k + own.Next()) / count, l = (reach * .42f * (1.12f - .75f * q) + .07f) * own.Range(.7f, 1.25f); int e = k % 2 * 2 - 1; var b = On(q); var way = o * own.Range(.55f, .95f) + side * e * own.Range(.5f, .95f);
+                    Frond(b, b + way * l * .5f - new Vector3(0, l * .10f, 0), b + way * l - new Vector3(0, l * own.Range(.28f, .55f), 0), Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)), own.Range(.045f, .075f) + l * .06f, own.Next());
+                }
+                Frond(On(.8f), On(.96f), On(1.12f), side, .06f, own.Next()); continue;
+            }
+            if (level == 2) continue;
             int twigs = (int)(reach * 6); for (int k = 0; k < twigs; k++) { float q = .3f + .68f * (k + dice.Next()) / twigs, l = reach * .30f * (1.15f - q) * dice.Range(.6f, 1.3f); int e = k % 2 * 2 - 1; var b = On(q); Timber.Round(s, 2, [b, b + (o * .7f + side * e * .8f) * l - new Vector3(0, l * dice.Range(.25f, .8f), 0)], .008f, .002f, seed * 31 + (uint)k, cell: 3, rough: 0); }
         }
-        return s;
+        return (s, green);
+
+        // A tuft of needles: a leaf with a ridge, so that both of its sides catch some light.
+        void Frond(Vector3 root, Vector3 middle, Vector3 tip, Vector3 across, float half, float tone)
+        {
+            var up = Vector3.Normalize(Vector3.Cross(across, tip - root)); if (up.Y < 0) up = -up; Vector3 l = middle - across * half - up * half * .45f, r = middle + across * half - up * half * .45f; Side(root, l, tip, middle); Side(root, middle, tip, r);
+            void Side(Vector3 p, Vector3 q, Vector3 v, Vector3 w)
+            {
+                var n = Vector3.Cross(q - p, w - p); if (n.Y < 0) n = -n; n = Vector3.Normalize(Vector3.Normalize(n + new Vector3(0, 1e-6f, 0)) + up * .5f); foreach (int face in (int[])[1, -1])
+                {
+                    var c = new Skin(face > 0 ? 1 : .45f, .5f, tone, face > 0 ? 1 : 0).Color; uint i = green.Add(p, n * face, c, new(p.X, p.Y)), j = green.Add(q, n * face, c, new(q.X, q.Y)), k = green.Add(v, n * face, c, new(v.X, v.Y)), m = green.Add(w, n * face, c, new(w.X, w.Y));
+                    if (Vector3.Dot(Vector3.Cross(q - p, v - p), n * face) > 0) { green.Triangle(i, j, k); green.Triangle(i, k, m); } else { green.Triangle(i, k, j); green.Triangle(i, m, k); }
+                }
+            }
+        }
     }
 }

@@ -93,10 +93,15 @@ internal static class Pass
 
     // ---------------------------------------------------------------- snow on the road
 
+    /// <summary>The middle of the way that feet have trodden, from the foot of the road to the chapel's door.</summary>
+    public static float Track(float z) => float.Lerp(.8f * Sin(z * .2f) * Relief.Smooth(38, 28, z), -.5f + .7f * Sin(z * .06f) * Relief.Smooth(168, 150, z), Relief.Smooth(86, 104, z));
+    /// <summary>Place beside and along that way, for the prints in the snow.</summary>
+    public static Vector2 Trail(float x, float z) => new(x - Track(z), 200 - z);
+
     /// <summary>The snow on the road, at most four centimetres from the plain slope where anyone walks.</summary>
     public static Vector3 Snow(float x, float z)
     {
-        float track = -.5f + .7f * Sin(z * .06f) * Relief.Smooth(168, 150, z), rut = Exp(-Pow((x - track - .72f) / .17f, 2)) + Exp(-Pow((x - track + .72f) / .17f, 2)), lumps = Relief.Cloud(new(x * 1.4f, 0, z * 1.4f), 3, 2);
+        float track = Track(z), rut = Exp(-Pow((x - track - .72f) / .17f, 2)) + Exp(-Pow((x - track + .72f) / .17f, 2)), lumps = Relief.Cloud(new(x * 1.4f, 0, z * 1.4f), 3, 2);
         float bank = 1.1f * Pow(Relief.Smooth(-2.7f, -5.4f, x), 1.5f) + .30f * Relief.Smooth(3.4f, 4.3f, x) * (1 + Relief.Noise(new(0, 3, z * .5f), 5));
         return new(x, Road(z) + .02f - .055f * rut * (.6f + .4f * lumps) + .016f * lumps + bank, z);
     }
@@ -109,8 +114,8 @@ internal static class Pass
             for (int i = 0; i <= nx; i++)
             {
                 float x = west + (east - west) * i / nx, z = CliffEnd - .2f + (CliffStart - CliffEnd) * (1 - j / (float)nz); var p = Snow(x, z); if (i == nx) p.Y -= .5f; if (j == nz) p.Y -= .5f;
-                float track = -.5f + .7f * Sin(z * .06f) * Relief.Smooth(168, 150, z), trodden = Exp(-Pow((x - track) / 1.35f, 2)), deep = .92f - .50f * trodden * (.75f + .5f * Relief.Cloud(new(x * .5f, 2, z * .5f), 2, 8)) + .10f * Relief.Smooth(-2.5f, -4, x);
-                made[j * (nx + 1) + i] = new(p, Vector3.UnitY, new(.55f + .45f * Relief.Smooth(-4.6f, -1.5f, x), Math.Clamp(deep, 0, 1), 0, 1), default);
+                float track = Track(z), trodden = Exp(-Pow((x - track) / 1.35f, 2)), deep = .92f - .50f * trodden * (.75f + .5f * Relief.Cloud(new(x * .5f, 2, z * .5f), 2, 8)) + .10f * Relief.Smooth(-2.5f, -4, x);
+                made[j * (nx + 1) + i] = new(p, Vector3.UnitY, new(.55f + .45f * Relief.Smooth(-4.6f, -1.5f, x), Math.Clamp(deep, 0, 1), 0, 1), Trail(x, z));
             }
         });
         shape.Vertices.AddRange(made); for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { uint a = (uint)(first + j * (nx + 1) + i); shape.Quad(a, a + 1, a + 2 + (uint)nx, a + 1 + (uint)nx); }

@@ -190,11 +190,11 @@ internal static class Ward
         Vector4 Skin(float x, float z)
         {
             // Feet have trodden a way from the gate to the chapel and to the stairs.
-            float way = Min(Abs(x - .8f * Sin(z * .2f)) - .3f, Max(Abs((x - 15.5f) * .8f + (z - 4) * .75f) * .8f, 4 - z)), trod = Exp(-Pow(Max(0, way) / 1.5f, 2)), wall = Wall(x, z), mound = Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) : 0), graves = Relief.Smooth(-8.4f, -10, x) * Relief.Smooth(18, 19.5f, z);
+            float way = Min(Abs(x - Pass.Track(z)) - .3f, Max(Abs((x - 15.5f) * .8f + (z - 4) * .75f) * .8f, 4 - z)), trod = Exp(-Pow(Max(0, way) / 1.5f, 2)), wall = Wall(x, z), mound = Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) : 0), graves = Relief.Smooth(-8.4f, -10, x) * Relief.Smooth(18, 19.5f, z);
             float deep = .62f - .34f * trod + .34f * Relief.Cloud(new(x * .33f, 4, z * .33f), 3, 6) + .4f * Relief.Smooth(1.6f, .2f, wall) + .25f * Relief.Smooth(0, .2f, mound) + .12f * graves; return new(.55f + .45f * Relief.Smooth(0, 1.8f, wall), Math.Clamp(deep, 0, 1), 1 - Math.Clamp(graves + 4 * mound, 0, 1), 1);
         }
         bool Cut(float x, float z) => Hole(x, z) < .1f || Sqrt(Pow(x - Well.X, 2) + Pow(z - Well.Z, 2)) < .9f || Abs(x + 17.3f) < .60f && Abs(z - 21.3f) < 1.05f;
-        Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut);
+        Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut, true);
         // The rubble goes on through the breach and down outside.
         Kit.Floor(s, WardHalf, WardHalf + 9, Curtain.BreachZ - 6, Curtain.BreachZ + 6, .3f, (x, z) => Curtain.Heap(x, z) * .92f - 2.4f * Relief.Smooth(25, 29, x) - .2f, (x, z) => new(.8f, .8f, 0, 1), (x, z) => x < 25.1f && Abs(z - Curtain.BreachZ) > 1.6f);
     }

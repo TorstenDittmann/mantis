@@ -38,6 +38,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
     /// <summary>Leaded glass with candles behind it, see Art/outside/glass.glsl.</summary>
     public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
+    /// <summary>Fir needles, nearly black under their snow.</summary>
+    public static readonly ShaderMaterial Needle = Banner.With("tone", new Vector4(.010f, .016f, .013f, .95f)).With("other", new Vector4(.030f, .036f, .026f, .6f)).With("coat", new Vector4(1, 0, 1, .6f));
     /// <summary>Rose canes that have dried and gone grey under frost.</summary>
     public static readonly ShaderMaterial Cane = Wood.With("tone", new Vector4(.13f, .095f, .07f, .85f)).With("other", new Vector4(.24f, .225f, .20f, .8f)).With("coat", new Vector4(1, .3f, 1, .4f));
     /// <summary>Petals of roses that dried on the stem.</summary>

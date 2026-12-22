@@ -79,10 +79,10 @@ internal static class Kit
     }
 
     /// <summary>A sheet of ground over a rectangle of the plan. The color carries what Art/outside/snow.glsl reads.</summary>
-    public static void Floor(Shape shape, float west, float east, float north, float south, float step, Func<float, float, float> height, Func<float, float, Vector4> skin, Func<float, float, bool>? hole = null)
+    public static void Floor(Shape shape, float west, float east, float north, float south, float step, Func<float, float, float> height, Func<float, float, Vector4> skin, Func<float, float, bool>? hole = null, bool trail = false)
     {
         int nx = Math.Max(1, (int)Round((east - west) / step)), nz = Math.Max(1, (int)Round((south - north) / step)), first = shape.Vertices.Count, firstIndex = shape.Indices.Count; var made = new Vertex[(nx + 1) * (nz + 1)];
-        Parallel.For(0, nz + 1, j => { for (int i = 0; i <= nx; i++) { float x = west + (east - west) * i / nx, z = south + (north - south) * j / nz; made[j * (nx + 1) + i] = new(new(x, height(x, z), z), Vector3.UnitY, skin(x, z), default); } });
+        Parallel.For(0, nz + 1, j => { for (int i = 0; i <= nx; i++) { float x = west + (east - west) * i / nx, z = south + (north - south) * j / nz; made[j * (nx + 1) + i] = new(new(x, height(x, z), z), Vector3.UnitY, skin(x, z), trail ? Pass.Trail(x, z) : default); } });
         shape.Vertices.AddRange(made); for (int j = 0; j < nz; j++) for (int i = 0; i < nx; i++) { if (hole != null && hole(west + (east - west) * (i + .5f) / nx, south + (north - south) * (j + .5f) / nz)) continue; uint a = (uint)(first + j * (nx + 1) + i); shape.Quad(a, a + 1, a + 2 + (uint)nx, a + 1 + (uint)nx); }
         shape.Soften(first, firstIndex);
     }
