@@ -25,4 +25,6 @@ internal static class StoneLook
     /// <summary>Plain faces whose joints are painted, for the parts of the castle that nobody reaches. UV is metres along the wall and up.</summary>
     public static readonly ShaderMaterial Courses = Make("outside_courses");
     public static readonly ShaderMaterial Rock = Make("outside_rock").With("cliff", Cliff);
+    /// <summary>Ground under snow. The vertex color says how deep it lies and whether setts are below.</summary>
+    public static readonly ShaderMaterial Ground = Store.Surface("outside_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("ashlar", Ashlar).With("cliff", Cliff);
 }

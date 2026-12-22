@@ -63,9 +63,9 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= 1. - .42 * wet * (1. - moss); rough = mix(rough, .30 + .3 * high, .7 * wet * (1. - moss));
 
     // Snow lies on what faces up, frost whitens every little ledge of the relief.
-    float facing = m.y * .72 + n.y * .28, drift = .30 * (noise2(p.xz * 1.9 + p.y) - .5) + .22 * (low - .5) + .16 * (high - .5);
+    float facing = m.y * .72 + n.y * .28, drift = .30 * (noise2(p.xz * 1.9 + p.y * vec2(1.3, -1.7)) - .5) + .22 * (low - .5) + .16 * (high - .5);
     float snow = sky * coat.x * smoothstep(.52, .70, facing + drift + .10 * coat.x);
-    float rime = sky * coat.z * smoothstep(.10, .55, m.y - .55 * n.y * step(n.y, 0.) + .5 * (cloud - .42) + .18 * (noise2(p.xz * 5. + p.y * 3.) - .5)) * (.35 + .65 * smoothstep(.35, .75, high));
+    float rime = sky * coat.z * smoothstep(.10, .55, m.y - .55 * n.y * step(n.y, 0.) + .5 * (cloud - .42) + .18 * (noise2(p.xz * 5. + p.y * vec2(3.1, -4.3)) - .5)) * (.35 + .65 * smoothstep(.35, .75, high));
     float white = clamp(max(snow, .62 * rime), 0., 1.);
     color = mix(color, vec3(.72, .77, .84), white); rough = mix(rough, .82, white);
     m = normalize(mix(m, n - .10 * broad, .75 * snow));

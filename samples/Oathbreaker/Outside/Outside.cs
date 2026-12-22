@@ -9,6 +9,8 @@ namespace MantisProject;
 internal sealed partial class Outside : Place
 {
     private Masonry? _stone;
+    private Keep? _keep;
+    private ResidentScene? _land;
 
     public override void Lay(Level level) => LaySolids(level);
 
@@ -17,6 +19,9 @@ internal sealed partial class Outside : Place
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
         var stone = _stone ??= Build(world);
         stone.AppendTo(scene);
+        (_keep ??= new()).AppendTo(scene);
+        if (_land == null) { _land = new(); Pass.Rocks(_land); Pass.Ground(_land); }
+        _land.AppendTo(scene);
     }
 
     private static Masonry Build(World world)

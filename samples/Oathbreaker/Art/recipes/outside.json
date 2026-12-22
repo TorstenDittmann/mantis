@@ -1,20 +1,25 @@
 {
-  "scenes": { "outside_maps": "outside/maps.glb" },
+  "scenes": {"outside_maps": "outside/maps.glb"},
   "surfaces": {
     "outside_stone": {
       "source": "outside/stone.glsl",
-      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [0.95, 1, 0.42, 1.5] },
-      "textures": { "ashlar": "2d" }
+      "parameters": {"tone": [0.2, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.2, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [0.95, 1, 0.42, 1.5]},
+      "textures": {"ashlar": "2d"}
     },
     "outside_courses": {
       "source": "outside/stone.glsl", "defines": ["COURSES"],
-      "parameters": { "tone": [0.20, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.20, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [1.9, 1, 0.42, 1.5] },
-      "textures": { "ashlar": "2d" }
+      "parameters": {"tone": [0.2, 0.195, 0.185, 0.86], "other": [0.255, 0.235, 0.2, 0.7], "coat": [1, 0.6, 0.8, 0.9], "span": [1.9, 1, 0.42, 1.5]},
+      "textures": {"ashlar": "2d"}
     },
     "outside_rock": {
       "source": "outside/rock.glsl",
-      "parameters": { "tone": [0.105, 0.108, 0.115, 0.88], "other": [0.17, 0.155, 0.135, 0.8], "coat": [1, 0.4, 0.8, 0.9], "span": [9, 2.6, 1, 0] },
-      "textures": { "cliff": "2d", "ashlar": "2d" }
+      "parameters": {"tone": [0.105, 0.108, 0.115, 0.88], "other": [0.17, 0.155, 0.135, 0.8], "coat": [1, 0.4, 0.8, 0.9], "span": [9, 2.6, 1, 0]},
+      "textures": {"cliff": "2d", "ashlar": "2d"}
+    },
+    "outside_snow": {
+      "source": "outside/snow.glsl",
+      "parameters": {"earth": [0.055, 0.047, 0.04, 0.85], "white": [0.74, 0.79, 0.86, 1], "setts": [0.34, 0.22, 1, 0.6]},
+      "textures": {"cliff": "2d", "ashlar": "2d"}
     }
   }
 }
