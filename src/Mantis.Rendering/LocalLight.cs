@@ -19,6 +19,19 @@ public readonly record struct LocalLight
     public Vector3 Direction { get; init; }
     public float InnerAngle { get; init; }
     public float OuterAngle { get; init; }
+    /// <summary>
+    /// Scale for this light in the fog, multiplied into <see cref="Atmosphere.LocalLights"/>. One by default. Zero
+    /// keeps the light on surfaces and out of the fog.
+    /// </summary>
+    public float Scatter { get; init; } = 1;
+    /// <summary>
+    /// Scale for the specular highlight on surfaces. One, the default, is physical. Zero leaves only diffuse light, so
+    /// wet or polished ground does not glint and metals receive nothing from this light.
+    /// </summary>
+    public float Specular { get; init; } = 1;
+
+    /// <summary>A light with the default scales. Prefer <see cref="Point"/> and <see cref="Spot"/>.</summary>
+    public LocalLight() { }
 
     public static LocalLight Point(Vector3 position, Vector3 intensity, float range, bool shadows = false) =>
         new() { Position = position, Intensity = intensity, Range = range, Shadows = shadows };
@@ -40,6 +53,10 @@ public readonly record struct LocalLight
             throw new ArgumentException("Expected a finite local light position and nonnegative RGB intensity.");
         if (!float.IsFinite(Range) || Range < .01f)
             throw new ArgumentOutOfRangeException(nameof(Range), "Expected a finite light range of at least 0.01.");
+        if (!float.IsFinite(Scatter) || Scatter < 0)
+            throw new ArgumentOutOfRangeException(nameof(Scatter), "Expected a finite nonnegative fog scale.");
+        if (!float.IsFinite(Specular) || Specular < 0)
+            throw new ArgumentOutOfRangeException(nameof(Specular), "Expected a finite nonnegative highlight scale.");
         if (!IsSpot) return;
         if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
             throw new ArgumentException("Expected a finite nonzero spot direction.");
@@ -204,7 +221,8 @@ public sealed class LocalLightBuffer
             texels[4 * i] = new(light.Position, light.Range);
             texels[4 * i + 1] = new(light.Intensity, light.IsSpot ? 1 : 0);
             texels[4 * i + 2] = new(axis, light.IsSpot ? MathF.Cos(light.OuterAngle) : 0);
-            texels[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _granted[i] ? shadow + 1 : 0, 0, 0);
+            texels[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _granted[i] ? shadow + 1 : 0,
+                light.Scatter, light.Specular);
             if (!_granted[i]) continue;
 
             float fov = light.IsSpot ? light.OuterAngle * 2 : MathF.PI / 2;

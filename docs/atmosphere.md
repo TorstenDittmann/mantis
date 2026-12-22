@@ -31,7 +31,7 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `Anisotropy` | 0.55 | Henyey-Greenstein asymmetry in [-0.9, 0.9]. Positive values brighten fog when the camera looks toward a light. |
 | `SunIntensity` | 1 | Scale for scattered sunlight, on top of the color in `Scene.SunLight`. Zero removes light shafts. A scene whose sun direction is zero scatters no sunlight either. |
 | `Ambient` | (0.05, 0.06, 0.075) | Unshadowed linear sky light scattered in every direction. |
-| `LocalLights` | 1 | Scale for scattered point and spot lights. |
+| `LocalLights` | 1 | Scale for scattered point and spot lights, times the `Scatter` of [each light](local-lights.md#choose-intensity-range-and-cone). |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
 | `Steps` | 0 | Samples per pixel. Zero uses the quality tier: 12 for review, 24 for standard and auto, 48 for cinematic. |
 | `Volumes` | none | Up to eight spheres of smoke. Density fades to zero at the radius. Billows move with `Drift` in units per second. |
