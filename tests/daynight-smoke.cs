@@ -1,6 +1,7 @@
 // Check DaySky on the desktop and in the browser at dawn, noon, dusk and night in a gray yard: sky colors, exposure
 // and lit and shaded ground against the CPU model, the post's shadow away from the sun or moon, both discs where
-// they belong with the moon's phase, clouds, light baked at noon, and the same pixels after a seek.
+// they belong with the moon's phase, clouds, light baked at noon, the same pixels after a seek, and no star trails
+// under temporal anti-aliasing while the camera turns.
 // Usage: dotnet run tests/daynight-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -19,6 +20,10 @@ const int Width = 320, Height = 180;
     ("noon-baked", [12000, 0, 0, 60, 4, 60, 2]), ("dusk-baked", [19300, 0, 0, -40, 4, 60, 2]),
     // Back to times that were drawn before, after other times filled the tables.
     ("night-again", [24000, 0, 0, 0, 4, 60, 0]), ("dawn-again", [5000, 0, 0, 40, 4, 60, 0]),
+    // Eight frames of a turning camera with temporal anti-aliasing, eight at rest, and the same view without it.
+    ("stars", [24000, 0, 0, 8, 30, 60, 0]),
+    .. Enumerable.Range(1, 8).Select(i => ($"turn-{i}", new[] { 24000, 0, 0, i, 30, 60, 8 })),
+    .. Enumerable.Range(1, 8).Select(i => ($"rest-{i}", new[] { 24000, 0, 0, 8, 30, 60, 8 })),
 ];
 
 return await Check.Run(async () =>
@@ -142,4 +147,24 @@ void Verify(string host, Dictionary<string, Rgb> images, JsonNode[] expected)
     }
     foreach (var name in new[] { "night", "dawn" })
         Check.That(images[name].Pixels.AsSpan().SequenceEqual(images[name + "-again"].Pixels), $"{host}: {name} differs after a seek");
+
+    var stars = images["stars"];
+    int Bright(Rgb image) => Enumerable.Range(0, Width * Height / 2).Count(i => Level(image, i % Width, i / Width) > 100);
+    int trails = 0;
+    for (var y = 3; y < Height - 3; y++)
+        for (var x = 3; x < Width - 3; x++)
+        {
+            double most = 0;
+            for (var k = 0; k < 49; k++) most = Math.Max(most, Level(stars, x + k % 7 - 3, y + k / 7 - 3));
+            if (Level(images["turn-8"], x, y) > most + 8) trails++;
+        }
+    Console.WriteLine($"{host}: {trails} pixels of star trails after a turn, {Bright(images["rest-8"])} bright star pixels at rest, {Bright(stars)} without temporal anti-aliasing");
+    Check.That(trails < 20, $"{host}: stars leave trails while the camera turns");
+    Check.That(Bright(stars) > 40 && Bright(images["rest-8"]) > Bright(stars) / 4, $"{host}: temporal anti-aliasing removes the stars");
+
+    static double Level(Rgb image, int x, int y)
+    {
+        var (r, g, b) = image.Pixel(x, y);
+        return (r + g + b) / 3.0;
+    }
 }

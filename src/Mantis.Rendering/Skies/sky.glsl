@@ -40,8 +40,8 @@ float skyStars(vec3 d, float pixelSize) {
     float seed = hash21(cell + face * 131.);
     if (seed > .4) return 0.;
     vec2 at = .2 + .6 * vec2(hash21(cell + 17.3 + face * 71.), hash21(cell + 41.9 + face * 37.));
-    // A star keeps its light when it is smaller than a pixel.
-    float radius = max(.05, .7 * pixelSize * 48.);
+    // A star keeps its light when it is smaller than a pixel. A width of two pixels survives temporal anti-aliasing.
+    float radius = max(.05, 1.2 * pixelSize * 48.);
     vec2 offset = st - cell - at;
     float magnitude = hash21(cell + 5.1 + face * 13.);
     return (.06 + pow(magnitude, 12.)) * min(1., .01 / (radius * radius)) * exp(-2. * dot(offset, offset) / (radius * radius));
@@ -53,7 +53,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     // Below the horizon, the last row of the sky fades into the ground's color.
     vec3 seen = normalize(vec3(d.x, max(d.y, 0.), d.z) + vec3(0., 1e-5, 0.));
     vec3 c = skyScatter(seen, sunAxis.xyz, 0., sunAxis.w) + skyScatter(seen, moonAxis.xyz, 2., moonAxis.w)
-        + vec3(.0002, .00028, .0005) * (1.5 - seen.y);
+        + vec3(.0002, .00028, .0005) * (1.6667 - seen.y);
     float clear = 1. - overcast.w;
     c = mix(c, overcast.rgb * (1. + 2. * seen.y) / 3., overcast.w);
     c = mix(c, i.instance.rgb, smoothstep(0., .2, -d.y));

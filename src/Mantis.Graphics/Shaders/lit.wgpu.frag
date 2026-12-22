@@ -1037,9 +1037,7 @@ vec4 probeLight(vec3 n, vec3 v) {
 // Baked irradiance / pi and its share against the environment.
 vec4 bakedIrradiance(vec3 n, vec3 v) {
     if (NO_BAKED_LIGHT || bakedLight[0].z < .5) return vec4(0.);
-    vec4 tint = vec4(skyLight[1].rgb, 1.);
-    if (lightmapCoord.z > -.5) return tint * vec4(lightmapLight(n), 1.);
-    return tint * probeLight(n, v);
+    return vec4(skyLight[1].rgb, 1.) * (lightmapCoord.z > -.5 ? vec4(lightmapLight(n), 1.) : probeLight(n, v));
 }
 
 vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n, vec3 v, out vec3 reflection) {

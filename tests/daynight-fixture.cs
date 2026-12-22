@@ -13,7 +13,8 @@ namespace Mantis.Probe;
 
 // A gray yard with a post, a wall and a chrome ball under DaySky. Frame fields: thousandths of an hour, percent of
 // clouds and haze, heading in degrees from north, pitch, field of view and options. Heading -1 looks at the sun and
-// -2 at the moon. Option 1 adds fog with a cloud layer, 2 reads light baked at noon and 4 leaves out the yard.
+// -2 at the moon. Option 1 adds fog with a cloud layer, 2 reads light baked at noon,
+// 4 leaves out the yard and 8 adds temporal anti-aliasing, for frames that follow each other.
 internal static partial class Program
 {
     private const float Gray = .4f, Post = 2.2f;
@@ -80,6 +81,7 @@ internal static partial class Program
             scene.BakedLight = _baked;
             scene.BakedLightTint = sky.BakedTint(noon, 0);
         }
+        if ((f[6] & 8) != 0) scene.Temporal = new TemporalAntialiasing();
         sky.Apply(scene);
         if ((f[6] & 4) != 0) return scene;
         scene.Batches.AddRange((f[6] & 2) != 0 ? _baked!.Apply([Floor]) : [Floor]);

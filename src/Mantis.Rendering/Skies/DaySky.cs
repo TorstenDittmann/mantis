@@ -150,7 +150,7 @@ public sealed class DaySky
             Moonlit = light.Moonlit, MoonPhase = lit, ClearLight = light.Direct, SunLight = light.Covered, SkyLight = light.Sky,
             GroundLight = light.Ground, Overcast = light.Overcast, Cover = light.Cover, Exposure = exposure,
             Environment = Reflect(sunGlow, moonGlow, lit, weather.Clouds, Brightness(light.Sky)),
-            StarTurn = stars, StarLight = .012f * Settings.Stars * WeatherShelter.SmoothStep(4, 14, -Elevation(sun)),
+            StarTurn = stars, StarLight = .03f * Settings.Stars * WeatherShelter.SmoothStep(4, 14, -Elevation(sun)),
             SunDisc = Vector3.Min(_air.Through(AirModel.Eye, MathF.Max(sun.Y, Lowest)), Vector3.One)
         };
     }
@@ -286,7 +286,7 @@ public sealed class DaySky
     private static Vector3 Radiance(in Glow sun, in Glow moon, Vector3 overcast, float cover, Vector3 ground, Vector3 d)
     {
         var seen = Vector3.Normalize(new Vector3(d.X, MathF.Max(d.Y, 0) + 1e-5f, d.Z));
-        var c = Scatter(sun, seen) + Scatter(moon, seen) + Airglow * (1.5f - seen.Y);
+        var c = Scatter(sun, seen) + Scatter(moon, seen) + Airglow * (1.6667f - seen.Y);
         c = Vector3.Lerp(c, overcast * ((1 + 2 * seen.Y) / 3), cover);
         return Vector3.Lerp(c, ground, WeatherShelter.SmoothStep(0, .2f, -d.Y));
     }
