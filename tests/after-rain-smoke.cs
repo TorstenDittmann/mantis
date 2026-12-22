@@ -30,7 +30,7 @@ return await Check.Run(async () =>
 
     (int Seed, int Tick)[] shots = [(After, Down), (Mist, Down), (After, Bend), (Dry, Bend)];
     var site = Path.Combine(scratch.Path, "site");
-    Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site);
+    Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site, "--no-aot");
     string[] size = ["--width", $"{Width}", "--height", $"{Height}", "--quality", "review"];
     Rgb[] Sequence(string name, int seed, int from, int until, int stride, bool build = false)
     {
@@ -158,12 +158,14 @@ async Task<Rgb[]> Browse(string folder, (int Seed, int Tick)[] shots, JsonArray[
     await using var __ = browser;
     var images = new Rgb[shots.Length];
     // The page's bars above and below the canvas take the rest of the window.
-    for (int i = 0; i < shots.Length; i++)
+    // Two pages side by side keep the cores busy while one of them starts or replays.
+    await Parallel.ForAsync(0, shots.Length, new ParallelOptions { MaxDegreeOfParallelism = 2 }, async (i, _) =>
     {
         var (seed, tick) = shots[i];
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = Width, Height = Height + Bars }, DeviceScaleFactor = 1 });
         page.SetDefaultTimeout(180000);
         var errors = Browser.Errors(page);
+        await Browser.SmallFirstFrame(page);
         await page.GotoAsync($"{site.Url}?quality=review&profile=1&capture=1&seed={seed}&tick={tick}");
         await page.WaitForSelectorAsync("body[data-ready], #notice.error");
         Check.That(await page.Locator("#notice.error").CountAsync() == 0, await page.Locator("#notice").InnerTextAsync());
@@ -175,13 +177,13 @@ async Task<Rgb[]> Browse(string folder, (int Seed, int Tick)[] shots, JsonArray[
             }
             """))!;
         Check.That(JsonNode.DeepEquals(snapshot, runs[seed][tick]), $"{conditions[seed]} at tick {tick}: {snapshot}");
-        // The first frame fills the window. The page draws again once its bars have taken their part.
+        // The page draws again once its bars have taken their part.
         await page.WaitForFunctionAsync($"!window.mantisRenderer.busy && document.querySelector('canvas').height === {Height}");
         images[i] = await Browser.Frame(page);
         Check.Equal((Width, Height), (images[i].Width, images[i].Height));
         Check.That(errors.Count == 0, string.Join('\n', errors));
         await page.CloseAsync();
-    }
+    });
     return images;
 }
 

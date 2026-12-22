@@ -41,6 +41,17 @@ public static class Browser
         return found;
     }
 
+    /// <summary>
+    /// Draw the page's first frame on a canvas 16 pixels high. A loading page fills the window with its canvas and
+    /// draws again once its bars have taken their part, so a test that reads the settled frame pays for two. The
+    /// size change starts the second frame without any history, small first frame or not. Call before GotoAsync.
+    /// </summary>
+    public static Task SmallFirstFrame(IPage page) => page.AddInitScriptAsync("""
+        const small = new CSSStyleSheet()
+        small.replaceSync('.loading main { height: 16px }')
+        document.adoptedStyleSheets = [small]
+        """);
+
     /// <summary>Ask the page to keep its frames readable. Headless browsers cannot read a WebGPU canvas.</summary>
     public static string Capture(string url)
     {
