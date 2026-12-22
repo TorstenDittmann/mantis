@@ -315,7 +315,7 @@ partial class Film
         var sky = dome.Shading!.With("tone", new Vector4(dawn, 1, 0, 0));
         scene.Batches.Add(new(new Mesh(dome.Vertices, dome.Indices) { Shading = sky }, [new(CreateScale(320) * CreateTranslation(from), Vector4.One)]) { Passes = RenderPass.Color });
         scene.Batches.AddRange(fixedBatches);
-        Cull(from);
+        Cull(from, aspect);
         Animate(from);
         if (time < 21 || time > 26.5f) scene.Batches.Add(motes!.Bind(moteMesh!, RenderPass.Transparent) with { SoftDistance = .2f });
         if (time > 27 && flock != null) scene.Batches.Add(new(flock, [one]) { Passes = RenderPass.Color });

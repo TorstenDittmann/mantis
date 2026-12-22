@@ -120,11 +120,11 @@ partial class Film
 
     // Choose this frame's batches. Grass and sorrel sway in their vertex function, so every
     // batch keeps its instances where they were placed and nothing is uploaded again.
-    void Cull(Vector3 from)
+    void Cull(Vector3 from, float aspect)
     {
+        PrepareCut(aspect);
         ViewPlanes(scene.ViewProjection);
-        // Metres that one unit of allowed error covers, per metre of distance.
-        float allowed = DetailPixels * 2 * Tan(fov * PI / 360) / (Output.Height > 0 ? Output.Height : 1080);
+        float allowed = AllowedError();
         // The boots darken the earth where they press into it.
         var worn = new Dictionary<ShaderMaterial, ShaderMaterial>();
         ShaderMaterial Worn(ShaderMaterial look) => worn.TryGetValue(look, out var steps) ? steps
@@ -132,16 +132,55 @@ partial class Film
         foreach (var cell in floor)
         {
             if (!InView(cell.Center, cell.Radius)) continue;
-            var look = LevelAt(cell).Color;
+            var look = LevelAt(cell, from, allowed).Color;
             scene.Batches.Add(new(new(look.Vertices, look.Indices) { Shading = Worn(look.Shading!), Maps = look.Maps, Uv1 = look.Uv1 }, cell.Rest) { Passes = RenderPass.Color });
         }
         foreach (var cell in cells)
-            if (InView(cell.Center, cell.Radius)) scene.Batches.Add(new(LevelAt(cell).Color, cell.Rest) { Passes = RenderPass.Color });
+            if (InView(cell.Center, cell.Radius)) scene.Batches.Add(new(LevelAt(cell, from, allowed).Color, cell.Rest) { Passes = RenderPass.Color });
         scene.Batches.AddRange(FullDetail ? standingFull : standing);
+        AddUpcoming();
+    }
 
-        // Measure at the near edge of the cell and at its largest instance.
-        Level LevelAt(Cell cell) => FullDetail ? cell.Levels[0]
-            : Within(cell.Levels, allowed * Max(0, Vector3.Distance(from, cell.Center) - cell.Radius) / cell.Scale);
+    // Metres that one unit of allowed error covers, per metre of distance.
+    float AllowedError() => DetailPixels * 2 * Tan(fov * PI / 360) / (Output.Height > 0 ? Output.Height : 1080);
+
+    // Measure at the near edge of the cell and at its largest instance.
+    Level LevelAt(Cell cell, Vector3 from, float allowed) => FullDetail ? cell.Levels[0]
+        : Within(cell.Levels, allowed * Max(0, Vector3.Distance(from, cell.Center) - cell.Radius) / cell.Scale);
+
+    // A cut brings a whole new set of meshes into view. Uploading them all in that frame stalls it, so the shot
+    // before the cut submits a few more of them each frame at a place the camera never sees.
+    static readonly float[] cuts = [10, 27];
+    const float CutLead = 1.5f;
+    // An instance far below the ground, for a cell the current view draws at another level.
+    static readonly Instance[] unseen = [new(CreateTranslation(0, -10_000, 0), Vector4.One)];
+    readonly List<(Cell Cell, Mesh Mesh)> upcoming = [];
+    (float Cut, float Aspect, OutputSize Output, bool Full) prepared;
+
+    void PrepareCut(float aspect)
+    {
+        float cut = cuts.FirstOrDefault(c => time >= c - CutLead && time < c);
+        var wanted = (cut, aspect, Output, FullDetail);
+        if (wanted == prepared) return;
+        prepared = wanted;
+        upcoming.Clear();
+        if (cut == 0) return;
+        float now = time;
+        Direct(cut);
+        ViewPlanes(new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .06f, 350));
+        float allowed = AllowedError();
+        foreach (var cell in floor.Concat(cells))
+            if (InView(cell.Center, cell.Radius)) upcoming.Add((cell, LevelAt(cell, eye, allowed).Color));
+        Direct(now);
+    }
+
+    void AddUpcoming()
+    {
+        if (upcoming.Count == 0) return;
+        // All of them are in place a few frames before the cut.
+        float done = (time - prepared.Cut + CutLead) / (CutLead - .1f);
+        foreach (var (cell, mesh) in upcoming.Take((int)Ceiling(upcoming.Count * done)))
+            scene.Batches.Add(new(mesh, InView(cell.Center, cell.Radius) ? unseen : cell.Rest) { Passes = RenderPass.Color });
     }
 
     // The forest is in view before the crane rises over the gorge and after it returns.
