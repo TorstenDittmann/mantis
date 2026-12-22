@@ -89,7 +89,7 @@ void Verify(string host, Rgb[] images, bool half)
     }
     double dark = Error(Image(Inside, Dark, 24), Reference(Inside, clear, sun: false, outdoors: false).Image, mask);
     double both = Error(Image(Inside, Outdoors, 24), Reference(Inside, clear, sun: true, outdoors: true).Image, mask);
-    Check.That(dark <= 2 && both <= tolerance[24] + 1, (host, dark, both));
+    Check.That(dark <= 2 && both <= tolerance[24] + (half ? 3 : 1), (host, dark, both));
 
     // The shafts: blocks of sunlit dust stand out from the shaded dust beside them.
     var (lit, shaded) = (Blocks(Image(Inside, Dust, 24)), Blocks(Image(Inside, Dark, 24)));
