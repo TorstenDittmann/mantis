@@ -10,9 +10,9 @@ namespace MantisProject;
 /// changes nothing in the world, so a run is the same with and without it.
 /// <para>Cues it knows, with strength from 0 to 1 and beyond, and who for the one who does it or takes it:</para>
 /// <list type="bullet">
-/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, reel, seize, bite, drain</item>
-/// <item>step, leap, land, slide, kneel, death, fall, drop, breath, hiss, shriek, roar, wake, drink</item>
-/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse, glass, flame, burn, howl, bat, wind, draw, chisel</item>
+/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, seize, bite, drain</item>
+/// <item>step, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, whoosh, veil, wings</item>
+/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, glass, flame, burn, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
 /// Set OATH_SOUND=audition to hear every cue one after another, or OATH_SOUND=log to read what the music does.
@@ -36,10 +36,14 @@ internal sealed class Soundscape
         mixer.MasterVolume = .9f; mixer.VoiceLimit = 96;
         // Blows that land together share the room instead of clipping.
         mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 3, Attack = .004f, Release = .12f, Knee = 8 });
+        mixer.Bus(AudioGroup.Effects).Effects.Add(_ears); mixer.Bus(AudioGroup.Ambience).Effects.Add(_air); mixer.Bus(AudioGroup.Music).Effects.Add(_score);
         // Radu has no mouth in a wall. What he says there comes out of the stone itself.
         _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(new Reverb { RoomSize = .88f, Damping = .45f, Wet = .34f });
     }
     private readonly AudioBus _walls;
+    // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
+    private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
+    private const float Clear = 20000; private float _deaf, _away;
 
     /// <summary>The sounds that start in this tick.</summary>
     public IReadOnlyList<SpatialSound> Now => _now;
@@ -51,7 +55,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed) = (0, 0, null, false); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf) = (0, 0, null, false, 0); _later.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -61,9 +65,15 @@ internal sealed class Soundscape
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
-        Score(world);
+        Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
         if (Audition) Demonstrate(world); if (Logs) Tell(world);
+    }
+
+    private void Muffle(Fighter hero)
+    {
+        bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
+        _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
     }
 
     public void Loops(World world, AudioLoops loops)
@@ -94,7 +104,9 @@ internal sealed class Soundscape
         bool boss = radu is { Alive: true } && world.Facts.Contains("radu-risen");
         float want = _show.Scene != null ? 0 : boss || _duel != null ? 1 : blows && eyes ? 1 : eyes ? .55f : 0; _fight += (want - _fight) * (want > _fight ? .06f : .008f);
         if (eyes && blows && _duel == null && !boss && _clock - _alarmTick > 90 * 60) { _alarmTick = _clock; Stroke("alarm", .8f); } else if (eyes && blows) _alarmTick = Math.Max(_alarmTick, _clock - 60 * 60);
-        float need = _duel != null || boss ? Max(1 - hero.Health / hero.HealthMost, 1 - (boss ? radu!.Health / radu.HealthMost : weakest)) : 0;
+        // Radu's fight has three parts, and each of them comes to its own edge.
+        float left = boss ? radu!.Health / radu.HealthMost : weakest; var (top, end) = !boss ? (1, 0) : world.Facts.Contains("radu-burns") ? (.34f, 0) : world.Facts.Contains("radu-smashes") ? (.66f, .30f) : (1, .66f);
+        float need = _duel != null || boss ? Max(1 - hero.Health / hero.HealthMost, Math.Clamp((top - left) / (top - end), 0, 1) * (boss ? .75f : 1)) : 0;
         _music.Tick(_clock, Piece(world, boss), _fight, need, _clock < _spokenUntil, _show);
     }
 
@@ -163,10 +175,10 @@ internal sealed class Soundscape
             case "block": Play("shield", at, .6f + .4f * Min(1, s), 5, 70, priority: 3); if (s > .7f) Play("clash", at, .3f, 5, 60, priority: 1); break;
             case "clang": Play("clash", at, .8f, 5, 80, .86f, priority: 2); Play("rubble", at, .25f, 4, 30, 1.5f); break;
             case "scrape": Play("draw", at, .30f + .3f * s, 4, 40, .8f, .12f); break;
-            case "parry": Parry(at); Throat(cue.By, "hurt", at, .5f, 5); break;
+            case "parry": Parry(at); _music.Hush(.5f); Throat(cue.By, "hurt", at, .5f, 5); break;
             // Without a fighter it is a pillar that breaks.
             case "break" when cue.Who == null: goto case "collapse";
-            case "break": Play("break", at, 1, 6, 100, priority: 5); Throat(cue.Who, "hurt", at, .8f, 6); break;
+            case "break": Play("break", at, 1, 6, 100, priority: 5); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
             case "hit":
                 Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
                 if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
@@ -202,7 +214,7 @@ internal sealed class Soundscape
             case "drink": Play("drink", at, .8f, 3, 25); break;
 
             case "rubble": Play("rubble", at, .5f + .5f * Min(1, s), 5 + 5 * s, 60 + 60 * s, 1.15f - .3f * Min(1.5f, s), priority: 2); break;
-            case "collapse": Play("collapse", at, 1, 14, 200, 1.05f - .15f * Min(1.5f, s), priority: 7); Play("rubble", at, .8f, 10, 120, .85f, delay: 20); break;
+            case "collapse": Play("collapse", at, 1, 14, 200, 1.05f - .15f * Min(1.5f, s), priority: 7); Play("rubble", at, .8f, 10, 120, .85f, delay: 20); _music.Hush(.5f); break;
             case "glass": Play("glass", at, .9f, 8, 120, priority: 5); break;
             case "bell":
                 // It swings on by itself for a while after somebody has pulled the rope.

@@ -49,6 +49,9 @@ internal sealed class Music
     /// <summary>Let the music end with this bar and stay away for some ticks.</summary>
     public void Rest(int clock, int ticks) => _restUntil = clock + ticks;
 
+    /// <summary>Step back at once for a sound that matters more, and come back within a second.</summary>
+    public void Hush(float to) => _duck = Min(_duck, to);
+
     /// <param name="want">The piece that fits this moment, or null for silence.</param>
     /// <param name="fight">From 0, nobody near, over .5, eyes on the knight, to 1, blows.</param>
     /// <param name="need">From 0 to 1, how close the fight is to its end.</param>
