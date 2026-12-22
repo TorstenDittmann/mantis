@@ -137,7 +137,7 @@ public partial class GpuHost
 
             _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Require(CreateGPUComputePipeline(_device,
                 ShaderText("skin.comp"), "main", readOnlyBuffers: 5, readWriteBuffers: 1));
-            var pass = Require(BeginGPUComputePass(commands));
+            var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
             try
             {
                 BindGPUComputePipeline(pass, _skinPipeline);
