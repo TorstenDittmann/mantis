@@ -1,5 +1,5 @@
 // Prepare the engine's embedded surfaces and store them compressed beside their sources, where Mantis.Rendering
-// embeds them: the particle program in src/Mantis.Rendering/Particles, the impact ribbon and distortion programs
+// embeds them: the particle, puff and haze programs in src/Mantis.Rendering/Particles, the impact ribbon and distortion programs
 // in src/Mantis.Rendering/Impacts and the sky in src/Mantis.Rendering/Skies. Needs a Release build of the CLI, glslang and naga.
 // Usage: dotnet run tools/particle-shaders.cs -- [--check]
 //   --check  compare the prepared surfaces with the stored ones and write nothing.
@@ -35,6 +35,9 @@ var programs = new (string Folder, string Name, JsonObject Surface, string Licen
             ["grow"] = new JsonArray(1, 1, 1, 1), ["wane"] = new JsonArray(1, 1, 1, 0),
         },
     }, "Mantis engine particle program, MIT"),
+    // Puffs of smoke and fire, and the heat haze above them, move with the same vertex function.
+    ("Particles", "puff", Puff("puff.glsl", "lit"), "Mantis engine smoke and fire program, MIT"),
+    ("Particles", "haze", Puff("haze.glsl", "unlit"), "Mantis engine heat haze program, MIT"),
     ("Impacts", "ribbon", new JsonObject { ["source"] = "ribbon.glsl", ["lighting"] = "unlit" },
         "Mantis engine impact ribbon program, MIT"),
     ("Impacts", "distortion", new JsonObject { ["source"] = "distortion.glsl", ["lighting"] = "unlit" },
@@ -113,5 +116,16 @@ foreach (var (folder, name, surface, license) in programs)
     }
 }
 return status;
+
+static JsonObject Puff(string source, string lighting) => new()
+{
+    ["source"] = source, ["vertex"] = "motion.glsl", ["lighting"] = lighting, ["defines"] = new JsonArray("PUFF"),
+    ["parameters"] = new JsonObject
+    {
+        ["drift"] = new JsonArray(0, 1, 0, 2), ["ground"] = new JsonArray(0, 0, 0, 0),
+        ["grow"] = new JsonArray(1, 1, 1, 1), ["wane"] = new JsonArray(1, 1, 1, 0),
+    },
+    ["textures"] = new JsonObject { ["billow"] = "3d" },
+};
 
 static string ThisFile([CallerFilePath] string path = "") => path;

@@ -147,6 +147,9 @@ jobs:
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'geometry'
         run: dotnet run tests/impacts-smoke.cs
+      - name: Draw fire, smoke, explosions, sparks, dust and heat haze before white and black walls on Vulkan and WebGPU
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/vfx-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         if: matrix.shard == 'materials'
         run: dotnet run tests/hot-reload-smoke.cs
