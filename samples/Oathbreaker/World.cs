@@ -82,8 +82,8 @@ internal sealed class Level(Place[] places)
         Physics3D.FindGround(feet, up, down, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Solids), [], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Ramps), out hit);
 }
 
-/// <summary>Where the picture is taken from.</summary>
-internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights)
+/// <summary>Where the picture is taken from, and what lights it. Add a flame to <paramref name="Fires"/> rather than a lamp: Night draws it and its light.</summary>
+internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights, List<Fire> Fires)
 {
     public float Seconds => Tick / 60;
 }

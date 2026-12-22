@@ -25,13 +25,16 @@ public sealed class ProjectGame : CommandGame
     private readonly List<LocalLight> _lights = [];
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
+    private readonly List<Fire> _fires = [];
+    // One scene for the whole game, so that the hosts keep shadow maps between frames.
+    private readonly Scene _scene = new();
     private CameraDirector _camera = null!;
     private Armoury? _armoury;
     internal World World => _world;
 
     protected override void OnReset()
     {
-        _world.Reset(); _player.Reset();
+        _world.Reset(); _player.Reset(); _night.Reset();
         _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
     }
 
@@ -40,6 +43,7 @@ public sealed class ProjectGame : CommandGame
         _camera.Turn((float)-input.LookX, (float)-input.LookY);
         _world.Advance(_player.Read(_world, input, _camera.Yaw + PI));
         _camera.Tick(new(_world.Hero.Feet));
+        _night.Tick(_world);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
     }
 
@@ -57,17 +61,17 @@ public sealed class ProjectGame : CommandGame
     {
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
-        var scene = new Scene();
+        var scene = _scene; scene.Batches.Clear(); scene.LocalLights = [];
         var pose = Studio.Eye ?? _camera.PoseAt(blend);
-        _lights.Clear();
-        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights);
+        _lights.Clear(); _fires.Clear();
+        var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         _night.Light(scene, _world, sight);
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         _bodies.Draw(scene, _world, blend);
-        scene.LocalLights = [.. _lights];
+        _night.Finish(scene, _world, sight);
         return scene;
     }
 }

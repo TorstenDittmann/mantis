@@ -37,7 +37,7 @@ internal static class Layout
     public const float KeepTop = 95;
 
     /// <summary>Where the light comes from. The moon hangs low behind the castle, and the sun rises beside it at the end.</summary>
-    public static readonly Vector3 ToMoon = Vector3.Normalize(new(-.34f, .30f, -.89f)), ToDawn = Vector3.Normalize(new(.16f, .24f, -.96f));
+    public static readonly Vector3 ToMoon = Vector3.Normalize(new(.2995f, .2840f, -.9109f)), ToDawn = Vector3.Normalize(new(.16f, .24f, -.96f));
 
     /// <summary>Places to start from while building. Set OATH_STAGE to one of these names.</summary>
     public static readonly (string Name, Vector3 Feet, float Yaw)[] Stages =
