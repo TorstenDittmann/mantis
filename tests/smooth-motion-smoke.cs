@@ -13,10 +13,11 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    // Astrolabe draws models that `mantis prepare` bakes with Sculta, so a fresh checkout cannot draw it.
+    // A fresh checkout cannot draw a game whose assets `mantis prepare` still has to make. Astrolabe needs Sculta for that,
+    // and Oathbreaker needs the shader tools, so the visual checks prepare it and name it here.
     string[] samples = args.Length > 0 ? args : [.. Directory.GetFiles(Path.Combine(Repo.Root, "samples"), "Game.csproj",
         new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1 })
-        .Select(p => Path.GetFileName(Path.GetDirectoryName(p))!).Where(n => n != "Astrolabe").Order()];
+        .Select(p => Path.GetFileName(Path.GetDirectoryName(p))!).Where(n => n is not ("Astrolabe" or "Oathbreaker")).Order()];
     Check.That(samples.Length > 0);
     var lines = new ConcurrentBag<string>();
     var failures = new ConcurrentBag<string>();
