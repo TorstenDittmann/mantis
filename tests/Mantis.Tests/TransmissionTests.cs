@@ -7,6 +7,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class TransmissionTests
 {
     private static readonly PbrMaterial Clear = new(new(.8f, .9f, 1, .3f), 0, .1f);

@@ -5,6 +5,7 @@ using Xunit.Abstractions;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public class MeshOcclusionTests(ITestOutputHelper output)
 {
     private const float Aspect = 16f / 9;
