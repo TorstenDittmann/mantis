@@ -58,7 +58,7 @@ internal sealed class Music
     /// <param name="spoken">Somebody speaks, so the music steps back.</param>
     public void Tick(int clock, string? want, float fight, float need, bool spoken, in Showing show)
     {
-        if (clock < _restUntil || _scene != null && !_sceneLeaves) want = null;
+        if (clock < _restUntil || _scene != null && !_sceneLeaves || show.Scene != null && Takes.Get("scene_" + show.Scene) != null) want = null;
         if (want != null && !Pieces.ContainsKey(want)) want = null;
         int at = _now == null ? 0 : (clock - _now.Since) % _now.Piece.Length; Bar = _now == null || at % _now.Piece.Bar == 0;
         if (Bar && want != Name)
