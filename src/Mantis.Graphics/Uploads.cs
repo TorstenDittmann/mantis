@@ -95,8 +95,8 @@ public partial class GpuHost
         bool depthGeometry = ReuseDepthVertices && scene.Lighting.HasValue &&
             (plan.Has(FrameStage.Depth) || plan.Has(FrameStage.Shadow) || _motionActive || scene.LocalLights.Length > 0);
         // Meshes can share vertices, so learn what all of them need before the first one is queued.
-        if (CompactGeometry) foreach (var batch in scene.Batches) RequirePrecision(batch.Mesh);
-        foreach (var batch in scene.Batches)
+        if (CompactGeometry) foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches)) RequirePrecision(batch.Mesh);
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)
@@ -110,7 +110,6 @@ public partial class GpuHost
                 for (int i = start; i < _residentFrame.Count; i++)
                 {
                     var target = _residentFrame[i];
-                    Queue(target.Camera, target.Revision);
                     if (page.Reaches is { } reaches) Queue(reaches);
                     if (target.Data is { } attributes)
                         Queue(attributes, attributes == batch.Data ? InstanceData.RevisionOf(attributes) : 0);
@@ -118,9 +117,11 @@ public partial class GpuHost
             }
             if (mesh.Skin is { } skin)
             {
-                // The bind vertices above are the input. The palette is all that changes per pose.
+                // The bind vertices above are the input. The palette and the shape weights are all that change per pose.
                 Queue(skin.Weights);
                 Queue(skin.Palette, skin.Revision);
+                Queue(skin.MorphTable);
+                Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
                 QueueSkin(skin);
             }
             if (batch.Lightmap is { } lightmap && lightmap.Source == _bakedLight)
@@ -157,7 +158,6 @@ public partial class GpuHost
             {
                 Queue(key.Page.Blocks);
                 if (key.Page.Reaches is { } reaches) Queue(reaches);
-                Queue(target.Camera, target.Revision);
                 ShadowScratchBytes += target.Bytes;
                 ResidentScratchBytes += target.Bytes;
                 continue;
@@ -165,6 +165,9 @@ public partial class GpuHost
             ReleaseResident(target);
             _residentTargets.Remove(key);
         }
+        ListResidents();
+        foreach (var list in _residentLists)
+            if (list.Work.Count > 0) Queue(list.Table, list.Revision);
         // An instance array the game replaced stays resident for one more frame as the previous transforms.
         if (_motionActive)
         {
@@ -410,7 +413,7 @@ public partial class GpuHost
         // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
         GeometryStore<Vertex> or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
         ResidentBlock[] => GPUBufferUsageFlags.Storage,
-        System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
+        System.Numerics.Matrix4x4[] or SkinWeights[] or uint[] or float[] => GPUBufferUsageFlags.Storage,
         _ => GPUBufferUsageFlags.Vertex
     };
 
@@ -478,6 +481,8 @@ public partial class GpuHost
         ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
         System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
         SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
+        uint[] table => MemoryMarshal.AsBytes(table.AsSpan()),
+        float[] amounts => MemoryMarshal.AsBytes(amounts.AsSpan()),
         byte[] bytes => bytes,
         _ => throw new InvalidOperationException("Unsupported vertex data.")
     };

@@ -524,7 +524,9 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
     // The camera depth holds the card instead of the leaves, so it says nothing about contact.
     return cascadedVisibility(world, b, dpdx, dpdy) * clouds;
 #endif
-    return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l, dpdx, dpdy, depthSlope) * clouds;
+    // Nothing can darken a pixel that the map already shades completely, so it need not march.
+    float mapped = cascadedVisibility(world, b, dpdx, dpdy);
+    return mapped > 0. ? mapped * contactShadow(world, b, l, dpdx, dpdy, depthSlope) * clouds : 0.;
 }
 
 // Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,

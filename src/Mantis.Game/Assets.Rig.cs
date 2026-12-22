@@ -82,6 +82,9 @@ public sealed partial class Assets
             var parts = new List<SkinPart>(meshNodes.Count);
             var names = new HashSet<string>(StringComparer.Ordinal);
             int vertices = 0, indices = 0;
+            // Meshes that name the same shape share it, so an index belongs to the rig. The first default counts.
+            var shapeNames = new Dictionary<string, (int Index, float Default)>(StringComparer.Ordinal);
+            var nodeShapes = new Dictionary<int, int[]>();
             foreach (var (node, mesh, skinIndex) in meshNodes)
             foreach (var group in _meshes[mesh].GetProperty("primitives").EnumerateArray().GroupBy(Mapped))
             {
@@ -91,6 +94,7 @@ public sealed partial class Assets
                 _vertices.Clear();
                 _indices.Clear();
                 List<Vector2>? secondary = slot == null ? null : [];
+                var shapes = Shapes(node, mesh);
                 string name = Name(_nodes[node], Name(_meshes[mesh], $"part-{p}"));
                 if (!names.Add(name) && !names.Add(name = $"{name}-{slot?.Name ?? $"{p}"}")) names.Add(name = $"{name}-{p}");
                 if (skinIndex >= 0)
@@ -101,18 +105,19 @@ public sealed partial class Assets
                     // world transform here as well would move vertices twice under a common parent.
                     List<SkinWeights> weights = [];
                     foreach (var primitive in group)
-                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, joints.Length, slot, secondary);
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, joints.Length, slot, secondary, shapes);
                     if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
-                    parts.Add(new SkinPart(name, Build(slot, secondary), joints, inverse, weights.ToArray()));
+                    parts.Add(new SkinPart(name, Build(slot, secondary), joints, inverse, weights.ToArray(), shapes?.Build() ?? []));
                 }
                 else
                 {
                     // A rigid mesh stays in its node's space and follows the node.
                     foreach (var primitive in group)
-                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, mapped: slot, secondary: secondary);
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, mapped: slot, secondary: secondary, shapes: shapes);
                     if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
-                    parts.Add(SkinPart.Rigid(name, Build(slot, secondary), nodeMap[node]));
+                    parts.Add(SkinPart.Rigid(name, Build(slot, secondary), nodeMap[node], shapes?.Build() ?? []));
                 }
+                if (shapes != null && !nodeShapes.ContainsKey(node)) nodeShapes.Add(node, Share(name, shapes));
                 vertices += _vertices.Count;
                 indices += _indices.Count;
                 if (vertices > 1_000_000 || indices > 3_000_000)
@@ -120,7 +125,21 @@ public sealed partial class Assets
             }
             _vertices.Clear();
             _indices.Clear();
-            return new SkinnedModel(parts.ToArray(), bones.ToArray(), Animations(nodeMap)) { Diagnostics = diagnostics.AsReadOnly() };
+            return new SkinnedModel(parts.ToArray(), bones.ToArray(), Animations(nodeMap, nodeShapes, [.. shapeNames.Keys], diagnostics)) { Diagnostics = diagnostics.AsReadOnly() };
+
+            int[] Share(string part, ShapeReader own)
+            {
+                var map = new int[own.Names.Length];
+                for (int i = 0; i < map.Length; i++)
+                {
+                    var (shape, weight) = (own.Names[i], own.Defaults[i]);
+                    if (!shapeNames.TryGetValue(shape, out var known)) shapeNames.Add(shape, known = (shapeNames.Count, weight));
+                    else if (known.Default != weight)
+                        diagnostics.Add($"The mesh '{part}' starts shape '{shape}' at another weight than an earlier mesh. The first one counts.");
+                    map[i] = known.Index;
+                }
+                return map;
+            }
 
             // The primitive's material when it has a texture to keep, or -1.
             int Mapped(JsonElement primitive)
@@ -139,8 +158,8 @@ public sealed partial class Assets
                 if (depth >= 64 || !nodeMap.TryAdd(id, index))
                     throw new InvalidDataException("GLB nodes form a cycle, repeat, or exceed 64 levels.");
                 var node = _nodes[id];
-                if (node.TryGetProperty("extensions", out _) || node.TryGetProperty("weights", out _))
-                    throw new InvalidDataException("Extended or morphing rig nodes are unsupported.");
+                if (node.TryGetProperty("extensions", out _))
+                    throw new InvalidDataException("Extended rig nodes are unsupported.");
                 if (node.TryGetProperty("mesh", out var mesh))
                 {
                     int skin = Number(node, "skin", -1);
@@ -203,7 +222,8 @@ public sealed partial class Assets
             return new(Joint(0), Joint(1), Joint(2), Joint(3), w);
         }
 
-        private MotionClip[] Animations(Dictionary<int, int> nodeMap)
+        private MotionClip[] Animations(Dictionary<int, int> nodeMap, Dictionary<int, int[]> nodeShapes, string[] shapeNames,
+            List<string> diagnostics)
         {
             var animations = Table(root, "animations");
             if (animations.Length > 256) throw new InvalidDataException("More than 256 GLB clips.");
@@ -219,18 +239,25 @@ public sealed partial class Assets
                 remainingTracks -= channels.Length;
                 if (channels.Length == 0 || remainingTracks < 0)
                     throw new InvalidDataException($"Empty or excessive GLB animation channels in '{name}'.");
-                var tracks = new BoneTrack[channels.Length];
+                var tracks = new List<BoneTrack>(channels.Length);
+                var morphs = new Dictionary<int, (Interpolation Method, float[] Times, float[] Weights)>();
                 for (int j = 0; j < channels.Length; j++)
                 {
                     var channel = channels[j];
                     var target = channel.GetProperty("target");
                     int node = target.GetProperty("node").GetInt32();
-                    if (!nodeMap.TryGetValue(node, out var bone) || _nodes[node].TryGetProperty("matrix", out _))
-                        throw new InvalidDataException($"Clip '{name}' must target TRS nodes in the active scene.");
+                    if (!nodeMap.TryGetValue(node, out var bone))
+                        throw new InvalidDataException($"Clip '{name}' must target nodes in the active scene.");
                     string path = target.GetProperty("path").GetString() ?? "";
+                    if (path != "weights" && _nodes[node].TryGetProperty("matrix", out _))
+                        throw new InvalidDataException($"Clip '{name}' must target TRS nodes in the active scene.");
+                    int[]? shapes = null;
+                    if (path == "weights" && !nodeShapes.TryGetValue(node, out shapes))
+                        throw new InvalidDataException($"Clip '{name}' animates the shapes of a node without any.");
                     var property = path switch
                     {
                         "translation" => TrackPath.Translation, "rotation" => TrackPath.Rotation, "scale" => TrackPath.Scale,
+                        "weights" => default,
                         _ => throw new InvalidDataException($"Unsupported GLB channel '{path}' in clip '{name}'.")
                     };
                     var sampler = samplers[channel.GetProperty("sampler").GetInt32()];
@@ -242,7 +269,7 @@ public sealed partial class Assets
                     };
                     var input = Accessor(sampler.GetProperty("input"), "time");
                     int stride = interpolation == Interpolation.CubicSpline ? 3 : 1;
-                    int total = checked(input.Count * stride);
+                    int total = checked(input.Count * stride * (shapes?.Length ?? 1));
                     if (total > remainingValues)
                         throw new InvalidDataException("More than one million expanded GLB animation values.");
                     remainingValues -= total;
@@ -252,6 +279,19 @@ public sealed partial class Assets
                     float tolerance = output.Size == 1 ? (output.Signed ? .016f : .008f) : .001f;
                     float[] times = new float[input.Count];
                     for (int k = 0; k < times.Length; k++) times[k] = input.Float(k, 0);
+                    if (shapes != null)
+                    {
+                        // Each key holds one weight per shape. A cubic key holds all incoming tangents, values and outgoing tangents.
+                        for (int s = 0; s < shapes.Length; s++)
+                        {
+                            var weights = new float[times.Length * stride];
+                            for (int k = 0; k < weights.Length; k++) weights[k] = output.Float(k * shapes.Length + s, 0);
+                            if (!morphs.TryAdd(shapes[s], (interpolation, times, weights)) && !(morphs[shapes[s]] is var first
+                                && first.Method == interpolation && first.Times.AsSpan().SequenceEqual(times) && first.Weights.AsSpan().SequenceEqual(weights)))
+                                diagnostics.Add($"Clip '{name}' moves shape '{shapeNames[shapes[s]]}' differently on several meshes. The first one counts.");
+                        }
+                        continue;
+                    }
                     Vector4[] values = new Vector4[total];
                     for (int k = 0; k < total; k++)
                     {
@@ -260,9 +300,9 @@ public sealed partial class Assets
                             && MathF.Abs(values[k].LengthSquared() - 1) > tolerance)
                             throw new InvalidDataException($"Invalid quaternion in clip '{name}', key {k / stride}.");
                     }
-                    tracks[j] = new(bone, property, interpolation, times, values);
+                    tracks.Add(new(bone, property, interpolation, times, values));
                 }
-                clips[i] = new(name, tracks);
+                clips[i] = new(name, [.. tracks], [.. morphs.Select(m => new MorphTrack(m.Key, m.Value.Method, m.Value.Times, m.Value.Weights))]);
             }
             return clips;
         }
