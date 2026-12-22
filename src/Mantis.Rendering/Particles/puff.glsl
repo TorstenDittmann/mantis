@@ -1,0 +1,90 @@
+// Smoke, fire and dust puffs of Mantis.Rendering.ParticleEmitter, drawn as balls of noisy gas rather than flat discs.
+// Each pixel finds how much of the ball lies in front of the opaque world, wears the ball away with noise as it ages,
+// and lets the engine light what is left. See docs/fire-and-smoke.md.
+//
+// i.data: spawn seconds, lifetime, seed and heat at ages 0, 1/3, 2/3 and 1 packed as four 6-bit numbers.
+// Material factors: metallic is the erosion, roughness the translucency, emissive the light of the hottest gas.
+// drift.w: noise cells across a puff. billow: xyz the slope of tileable noise, w its value.
+
+float puffHeat(float code, float t) {
+    uint bits = uint(code);
+    vec4 keys = vec4(uvec4(bits, bits >> 6u, bits >> 12u, bits >> 18u) & uvec4(63u)) / 63.;
+    return mix(mix(mix(keys.x, keys.y, clamp(t * 3., 0., 1.)), keys.z, clamp(t * 3. - 1., 0., 1.)), keys.w,
+        clamp(t * 3. - 2., 0., 1.));
+}
+
+float puffSize(vec4 keys, float t) {
+    return mix(mix(mix(keys.x, keys.y, clamp(t * 3., 0., 1.)), keys.z, clamp(t * 3. - 1., 0., 1.)), keys.w,
+        clamp(t * 3. - 2., 0., 1.));
+}
+
+void surface(inout Surface s, SurfaceInput i) {
+    float erosion = s.metallic, translucency = s.roughness, opacity = i.color.a;
+    vec3 glow = s.emissive, color = opacity > 1e-5 ? clamp(i.color.rgb / opacity, 0., 1.) : vec3(0.);
+    s.alpha = 0.;
+    s.metallic = 0.;
+    s.roughness = 1.;
+    s.emissive = vec3(0.);
+    vec2 o = vec2(i.uv.x * 2. - 1., 1. - i.uv.y * 2.);
+    float r2 = dot(o, o);
+    if (r2 >= 1. || opacity <= 0.) return;
+    float z = sqrt(1. - r2);
+    float age = i.time - i.data.x, t = clamp(age / max(i.data.y, 1e-4), 0., 1.), seed = i.data.z;
+
+    // The ball's frame: v toward the eye, then the quad's right and up, recovered from the rounded vertex normal.
+    vec3 v = i.view;
+    vec3 radial = i.normal - v * dot(i.normal, v);
+    float slope = length(radial), r = sqrt(r2);
+    radial = slope > 1e-5 ? radial / slope : normalize(cross(v, vec3(.31, .9, .3)));
+    vec3 around = cross(radial, v);
+    vec2 turn = r > 1e-5 ? o / r : vec2(1., 0.);
+    vec3 right = radial * turn.x - around * turn.y, up = radial * turn.y + around * turn.x;
+
+    // Two samples of tileable noise on the front of the ball. The gas rolls outward and boils as it ages.
+    float spin = seed * 6.2832, c = cos(spin), k = sin(spin);
+    vec3 q = vec3(c * o.x - k * o.y, k * o.x + c * o.y, z * .7) * drift.w * .125;
+    vec3 shift = vec3(seed * 7.31, seed * 3.77, seed * 5.13 + age * .06);
+    vec4 coarse = textureLod(billow, q * (1. - .25 * t) + shift, 0.);
+    vec4 fine = textureLod(billow, q * 2.7 + shift.zxy * 1.7 + (coarse.xyz - .5) * .12, 0.);
+    float noise = coarse.w * .64 + fine.w * .36;
+    vec3 bump = (coarse.xyz - .5) * 1.2 + (fine.xyz - .5) * .8;
+    bump.xy = vec2(c * bump.x + k * bump.y, c * bump.y - k * bump.x);
+
+    // Thickness left at this pixel, from 0 at the ragged edge to about 1 through the middle.
+    // A puff that stretches along its motion narrows toward its head, like a tongue of flame.
+    float taper = min(drift.z * 4., 1.) * smoothstep(-.6, 1., o.y) * .8;
+    float body = z + (noise - .5) * 2.2 - .12 - erosion * t * 1.1 - taper;
+    float cover = smoothstep(0., .75, body);
+    // Only the part of the ball in front of the opaque world counts, so it sinks into walls and floors without a seam.
+    float radius = .5 * max(i.instance.w * puffSize(grow, t), 1e-4);
+    float range = distance(i.position, cameraPosition());
+    float center = range + min(radius, range);
+    float front = center - z * radius;
+    cover *= clamp((sceneDistance(i.screen) - front) / (2. * z * radius), 0., 1.);
+    s.alpha = opacity * cover;
+
+    vec3 n = normalize(right * o.x + up * o.y + v * z - (right * bump.x + up * bump.y + v * bump.z) * .9);
+    // Sunlight that reaches this side through the gas, instead of a hard Lambert edge. Thin gas glows against the sun.
+    vec3 l = sun.xyz;
+    float day = dot(l, l);
+    if (day > .5) {
+        float facing = dot(n, l), density = mix(2.2, .7, translucency);
+        float through = exp(-density * (1. - facing)) * mix(.62, 1., clamp(noise * 1.5, 0., 1.));
+        float against = pow(clamp(-dot(v, l), 0., 1.), 6.);
+        through = clamp(through + translucency * against * (1. - .8 * cover), .02, 1.);
+        vec3 side = n - l * facing;
+        float across = dot(side, side);
+        side = across > 1e-6 ? side * inversesqrt(across) : normalize(cross(l, vec3(.31, .2, .93)));
+        // The engine's diffuse term is the cosine to the sun, so this normal hands it exactly that much light.
+        n = l * through + side * sqrt(max(0., 1. - through * through));
+    }
+    s.normal = n;
+    s.occlusion = mix(.45, 1., clamp(noise * 1.4, 0., 1.)) * mix(1., .7, z * opacity);
+
+    // Burning gas: hottest in the thick middle, through orange to dull red at the edges and in the gaps.
+    float heat = puffHeat(i.data.w, t);
+    float hot = clamp(heat * (.45 + .55 * z) + (noise - .5) * 1.5 * heat, 0., 1.);
+    vec3 fire = vec3(pow(hot, 2.4), .32 * pow(hot, 3.6), .09 * pow(hot, 5.));
+    s.emissive = glow * fire;
+    s.baseColor = color * (1. - .85 * clamp(hot * 2., 0., 1.));
+}

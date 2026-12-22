@@ -70,6 +70,31 @@ partial class Film
         }
     }
 
+    // The frames before a cut submit every mesh the first frame after it shows, where the camera cannot see them.
+    internal void CheckCuts()
+    {
+        Output = new(1920, 1080);
+        foreach (int cut in cuts.Select(c => (int)(c * 60)))
+        {
+            Jump(cut - 1);
+            View(16f / 9);
+            var before = scene.Batches.Where(b => b.Passes == RenderPass.Color).ToArray();
+            var submitted = before.Select(b => b.Mesh.Indices).ToHashSet();
+            var seen = floor.Concat(cells).Where(c => InView(c.Center, c.Radius)).Select(c => c.Rest).ToHashSet();
+            // Each cell in view draws once, at the level of this shot.
+            if (before.Where(b => seen.Contains(b.Instances)).GroupBy(b => b.Instances).Any(g => g.Count() > 1)) throw new Exception("Doubled cell");
+            int early = before.Count(b => b.Instances == unseen);
+            Step();
+            View(16f / 9);
+            if (upcoming.Count != 0) throw new Exception("Upcoming meshes outlived the cut");
+            var cellInstances = floor.Concat(cells).Select(c => c.Rest).ToHashSet();
+            var after = scene.Batches.Where(b => b.Passes == RenderPass.Color && cellInstances.Contains(b.Instances)).ToArray();
+            int late = after.Count(b => !submitted.Contains(b.Mesh.Indices));
+            Console.WriteLine($"cut at tick {cut}: {after.Length} batches in view, {early} loaded out of sight, {late} not loaded before");
+            if (late != 0) throw new Exception("A cut uploads meshes");
+        }
+    }
+
     // Edges without a neighbour running the other way.
     static HashSet<(Vector3, Vector3)> Outline(Mesh mesh)
     {

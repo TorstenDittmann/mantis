@@ -23,6 +23,8 @@ public partial class GpuHost
         _weather.Update(scene);
         new Vector4(scene.SunLight, 0).CopyTo(_skyLight);
         new Vector4(scene.BakedLightTint, 0).CopyTo(_skyLight, 4);
+        new Vector4(scene.HazeAway, 0).CopyTo(_skyLight, 8);
+        new Vector4(scene.HazeGlow, 0).CopyTo(_skyLight, 12);
     }
 
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.

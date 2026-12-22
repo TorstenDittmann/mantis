@@ -200,8 +200,14 @@ public sealed class CrashReporter : IDisposable
         {
             Directory.CreateDirectory(_folder);
             var time = DateTimeOffset.UtcNow;
-            string path = Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture,
-                $"{prefix}{time:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}.json"));
+            // Two faults can fall in one millisecond. The later one takes the next free name, which still sorts by time.
+            string path;
+            for (var stamp = time; ; stamp = stamp.AddMilliseconds(1))
+            {
+                path = Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture,
+                    $"{prefix}{stamp:yyyyMMdd-HHmmss-fff}-{Environment.ProcessId}.json"));
+                if (!File.Exists(path)) break;
+            }
             // An interrupted write leaves a .tmp file, never half a report.
             string temporary = path + ".tmp";
             using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
