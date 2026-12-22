@@ -79,19 +79,15 @@ The home page uses stills and short clips of the samples, drawn by the native re
 
 | Files | Sample | Seed and ticks | Preset and size |
 | --- | --- | --- | --- |
+| `knight`, `knight-small`, `knight-tall` | [First Light](../samples/FirstLight) | Resized and cropped from [hero.webp](../docs/hero.webp) | 3360 × 1440 |
 | `square-daylight`, `square-sunset`, `square-rain` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, tick 1700 | standard, 2560 × 1440 |
-| `pass-*` | Courtyard | Seed 2, tick 1700, one [render pass](../docs/render-debug.md) each | standard, 1920 × 1080 |
 | `fire`, `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 500, stride 2 | cinematic, 960 × 600 |
 | `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
 | `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
-| `terrain` | [Ridgeway](../samples/Ridgeway) | Seed 0, tick 250 | standard, 1280 × 800 |
-| `ai` | [Shortcut](../samples/Shortcut) | Seed 0, tick 440 | standard, 1280 × 800 |
 | `starter`, `range-1`, `range-2` | The starter game | Seed 17, tick 0, then tick 20 with `RescueRange` 1 and 2 | cinematic |
 
-`destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `lighting`, `animation`, `cloth` and `materials` are the first frames of their clips.
-
-The hero panel shows values from Courtyard's [Mood.cs](../samples/Courtyard/Mood.cs). The run and compare results under Coding agents are the output of the starter game with seed 17. Update both when their source changes.
+`destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
 
 ## Credits
 
-Anybody sets the headings, Instrument Sans the text and Martian Mono the code. The Bridge Wakes page uses DM Sans and Space Grotesk. All are under the SIL Open Font License, with the license files in `static/fonts/`.
+Hanken Grotesk sets the site. The Bridge Wakes page uses DM Sans and Space Grotesk. All are under the SIL Open Font License, with the license files in `static/fonts/`.

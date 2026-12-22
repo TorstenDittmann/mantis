@@ -66,7 +66,7 @@
         ></iframe>
       {/if}
       {#if manual && !loaded}
-        <button disabled={!shown} class="launch" onclick={toggle}>
+        <button disabled={!shown} class="button launch" onclick={toggle}>
           <svg aria-hidden="true"><use href="#play" /></svg>Launch scene
         </button>
       {:else}
@@ -80,7 +80,7 @@
       {/if}
     {/if}
   </div>
-  <figcaption>
+  <figcaption class="page">
     <h1>{scene.name}</h1>
     <div>
       <p class="lead">{scene.description}</p>
@@ -126,7 +126,7 @@
   }
   button {
     position: absolute;
-    right: var(--gutter);
+    right: clamp(20px, 5vw, 64px);
     bottom: clamp(16px, 3vw, 40px);
     display: flex;
     align-items: center;
@@ -134,21 +134,25 @@
     gap: 10px;
     min-width: 56px;
     min-height: 56px;
-    background: var(--green);
-    font-weight: 650;
-  }
-  button:hover {
+    border-radius: 6px;
     background: white;
   }
+  button:hover {
+    background: var(--mist);
+  }
   .launch {
-    padding: 0 26px;
+    padding: 0 24px;
+    background: var(--red);
+  }
+  .launch:hover {
+    background: #8a1f23;
   }
   figcaption {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
     gap: 18px clamp(28px, 5vw, 96px);
-    align-items: end;
-    padding: clamp(28px, 3.6vw, 64px) var(--gutter);
+    align-items: start;
+    padding-block: clamp(28px, 3.6vw, 56px);
   }
   .missing {
     margin-top: 10px;
@@ -158,8 +162,6 @@
     align-items: center;
     min-height: 44px;
     margin-top: 10px;
-    font-weight: 650;
-    text-underline-offset: 4px;
   }
   @media (max-width: 800px) {
     figcaption {

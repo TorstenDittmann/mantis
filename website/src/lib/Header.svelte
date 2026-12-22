@@ -1,54 +1,68 @@
-<header>
-  <a class="logo" href="./"><img src="mark.svg" alt="" />Mantis</a>
-  <nav aria-label="Main">
-    <a href="./#features">Features</a>
-    <a href="showcase.html">Showcase</a>
-    <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a>
-    <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
-  </nav>
+<script lang="ts">
+  let { over = false }: { over?: boolean } = $props();
+</script>
+
+<header class={{ over }}>
+  <div class="page">
+    <a class="logo" href="./"><img src="mark.svg" alt="" />Mantis</a>
+    <nav aria-label="Main">
+      <a href="./#features">Features</a>
+      <a href="showcase.html">Showcase</a>
+      <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a
+      >
+      <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+    </nav>
+  </div>
 </header>
 
 <style>
-  header {
+  .over {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 1;
+    color: white;
+  }
+  .page {
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 4px 24px;
-    padding: 18px var(--gutter);
+    gap: 0 24px;
+    padding-block: 18px;
   }
-  .logo {
+  a {
     display: flex;
     align-items: center;
-    gap: 12px;
-    font: 800 25px/1 var(--display);
-    letter-spacing: -0.03em;
-    text-decoration: none;
     min-height: 44px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+  .logo {
+    gap: 10px;
+    font-size: 21px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
   img {
-    width: 36px;
+    width: 28px;
     filter: brightness(0);
+  }
+  .over img {
+    filter: brightness(0) invert(1);
+  }
+  .over a:hover {
+    color: white;
   }
   nav {
     display: flex;
-    gap: clamp(16px, 2.6vw, 40px);
-  }
-  nav a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    font-weight: 600;
-    text-decoration: none;
+    gap: clamp(18px, 2.6vw, 36px);
   }
   nav a:hover {
     text-decoration: underline;
-    text-decoration-thickness: 2px;
-    text-underline-offset: 5px;
   }
   @media (max-width: 560px) {
-    header {
-      padding-block: 12px 6px;
+    .page {
+      padding-block: 10px;
     }
     nav {
       width: 100%;

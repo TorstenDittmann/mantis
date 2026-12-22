@@ -4,151 +4,273 @@
   import Header from "$lib/Header.svelte";
   import Install from "$lib/Install.svelte";
   import Lights from "$lib/Lights.svelte";
-  import Passes from "$lib/Passes.svelte";
   import Starter from "$lib/Starter.svelte";
 </script>
 
-<svelte:head><title>Mantis · Open-source C# game engine</title></svelte:head>
-<Header />
+<svelte:head>
+  <title>Mantis, an open-source game engine</title>
+  <meta
+    name="description"
+    content="Mantis is an open-source game engine for the agentic era. Write 2D and 3D games in C# for Windows, macOS, Linux and the browser."
+  />
+</svelte:head>
+
+<Header over />
 <main>
-  <section class="intro">
-    <h1>Open-source game engine for the agentic era</h1>
-    <div>
-      <p class="lead">
-        Build 2D and 3D games in C#, by hand or with a coding agent. There is no
-        editor to install. Games run on Windows, macOS, Linux and in the
-        browser.
-      </p>
-      <div class="actions">
-        <a class="button" href="#install">Get started</a>
-        <a class="button line" href="#features">See the features</a>
+  <section class="hero">
+    <picture>
+      <source
+        media="(max-aspect-ratio: 1/1)"
+        srcset="images/knight-tall.webp"
+      />
+      <img
+        src="images/knight.webp"
+        srcset="images/knight-small.webp 1680w, images/knight.webp 3360w"
+        sizes="max(100vw, 210svh)"
+        width="3360"
+        height="1440"
+        fetchpriority="high"
+        alt="An armored knight in a red cape looks out over a misty, forested gorge"
+      />
+    </picture>
+    <div class="page">
+      <div class="words">
+        <h1>An open-source game engine for the agentic era</h1>
+        <p>
+          Write 2D and 3D games in C#, yourself or with a coding agent. They run
+          on Windows, macOS, Linux and in the browser.
+        </p>
+        <div class="actions">
+          <a class="button light" href="#install">Get started</a>
+          <a class="button clear" href="#starter">Play a game</a>
+        </div>
       </div>
     </div>
   </section>
-  <Lights />
 
-  <section class="band paper" id="features">
+  <section class="page part" id="features">
     <h2>Features</h2>
+    <div class="lights"><Lights /></div>
     <Features />
-    <p class="lead also">
-      Also in the engine: spatial audio with room acoustics, multiplayer with
-      client prediction, menus and HUDs, gamepad and touch input, save files and
-      hot reload. <a
+    <p class="more">
+      Mantis also has terrain, game AI, multiplayer, spatial audio, menus,
+      gamepad and touch input, and save files.
+      <a
         href="https://github.com/TorstenDittmann/mantis/blob/main/docs/README.md"
-        >All guides</a
+        >Browse the guides</a
       >
     </p>
   </section>
 
-  <section class="dark renderer">
-    <div class="head">
-      <h2>Renderer</h2>
-      <p class="lead">
-        One WebGPU renderer, written in C#, draws the game on the desktop and in
-        the browser. You can capture each part of a frame to see how it was
-        made.
-      </p>
+  <section class="agents">
+    <div class="page part">
+      <div>
+        <h2>Work with a coding agent</h2>
+        <p>
+          Your agent can run the game without opening a window, take screenshots
+          and look up any object in the scene. After a change, it compares both
+          versions and finds the first moment they differ.
+        </p>
+        <p>
+          Here the agent was asked to let the boat rescue ducks from further
+          away.
+        </p>
+        <p>
+          <a
+            href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md"
+            >Set up your agent</a
+          >
+        </p>
+      </div>
+      <Agents />
     </div>
-    <Passes />
   </section>
 
-  <section class="band agents">
-    <div class="head">
-      <h2>Coding agents</h2>
-      <p class="lead">
-        Mantis has an MCP server. An agent can build the game, run it without a
-        window, look up any object and find the first difference between two
-        runs. <a
-          href="https://github.com/TorstenDittmann/mantis/blob/main/docs/agents.md"
-          >Set it up</a
-        >
-      </p>
-    </div>
-    <div class="session"><Agents /></div>
+  <section class="page part" id="starter">
+    <h2>Play the starter game</h2>
+    <p class="lead">
+      Every new project starts as this small game. Sail next to a duck with WASD
+      and press Space to rescue it.
+    </p>
+    <div class="game"><Starter /></div>
   </section>
 
-  <section class="starter">
-    <div class="head">
-      <h2>Starter game</h2>
-      <p class="lead">
-        <code>mantis new</code> creates this small rescue game. Sail next to a
-        duck with WASD and press Space to save it. V switches between 2D and 3D.
-      </p>
+  <section class="film">
+    <img
+      src="images/bridge/poster.webp"
+      loading="lazy"
+      alt="A rider on a red motorcycle passes a taxi on a bridge at night"
+    />
+    <div class="page">
+      <h2>The Bridge Wakes</h2>
+      <p>A 75-second film, drawn live in your browser.</p>
+      <div class="actions">
+        <a class="button light" href="bridge-wakes.html">Watch the film</a>
+        <a class="button clear" href="showcase.html">See all scenes</a>
+      </div>
     </div>
-    <Starter />
   </section>
 
-  <section class="band install" id="install">
+  <section class="page part install" id="install">
     <div>
       <h2>Get started</h2>
       <p class="lead">
-        Mantis is in beta and free under the MIT license. The
-        <a
+        Mantis is in beta and free under the MIT license. The <a
           href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md"
           >beta guide</a
-        > covers checksums and agent setup.
+        > has more detail.
       </p>
     </div>
-    <div><Install /></div>
+    <Install />
   </section>
 </main>
 
 <style>
-  .intro {
-    display: grid;
-    grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
-    gap: 28px clamp(28px, 5vw, 96px);
-    align-items: end;
-    padding: clamp(20px, 3.4vw, 60px) var(--gutter) clamp(28px, 3.2vw, 56px);
+  .hero,
+  .film {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    background: #2b3a46;
+    color: white;
+  }
+  .hero {
+    align-items: center;
+    height: clamp(600px, 92svh, 1000px);
+  }
+  .hero img,
+  .film img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .hero img {
+    object-position: 88% 50%;
+  }
+  .hero .page,
+  .film .page {
+    position: relative;
+  }
+  .words {
+    width: min(48%, 560px);
+    margin-left: auto;
+    text-shadow: 0 1px 24px #14212a80;
+  }
+  .words p {
+    margin-top: 20px;
+    font-size: 20px;
+    line-height: 1.5;
+    text-wrap: pretty;
   }
   .actions {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    margin-top: 26px;
+    margin-top: 30px;
+    text-shadow: none;
   }
-  .head {
+  .part {
+    padding-block: var(--gap);
+  }
+  .lights {
+    margin-top: 32px;
+  }
+  .more {
+    margin-top: clamp(44px, 5vw, 64px);
+    max-width: 44em;
+  }
+  .agents {
+    background: var(--mist);
+  }
+  .agents .page {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 18px clamp(28px, 5vw, 96px);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: clamp(32px, 5vw, 80px);
+    align-items: center;
+  }
+  .agents p {
+    margin-top: 18px;
+    max-width: 32em;
+    text-wrap: pretty;
+  }
+  .part > .lead {
+    margin-top: 12px;
+  }
+  .game {
+    margin-top: 32px;
+  }
+  .film {
     align-items: end;
+    height: clamp(480px, 80svh, 820px);
   }
-  .also {
-    margin-top: clamp(36px, 4vw, 72px);
+  .film::after {
+    content: "";
+    position: absolute;
+    inset: 40% 0 0;
+    background: linear-gradient(transparent, #0b1016cc);
   }
-  .lead a {
-    font-weight: 650;
-    text-underline-offset: 4px;
+  .film .page {
+    z-index: 1;
+    padding-bottom: clamp(36px, 5vw, 64px);
   }
-  .renderer {
-    padding-bottom: clamp(64px, 7vw, 120px);
+  .film p {
+    margin-top: 8px;
+    font-size: 19px;
   }
-  .renderer .head,
-  .starter .head {
-    padding: clamp(64px, 8.5vw, 148px) var(--gutter) clamp(32px, 3.6vw, 64px);
-  }
-  .session {
-    display: grid;
-    gap: clamp(22px, 2.6vw, 48px);
-    margin-top: clamp(32px, 3.6vw, 64px);
-  }
-  .starter {
-    background: var(--ink);
-    color: var(--paper);
+  .film .actions {
+    margin-top: 22px;
   }
   .install {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-    gap: 32px clamp(28px, 5vw, 96px);
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 32px clamp(32px, 5vw, 80px);
   }
   .install .lead {
-    margin-top: 22px;
+    margin-top: 12px;
+  }
+  /* Wide windows show the whole picture, so the text moves clear of the knight. */
+  @media (min-aspect-ratio: 19/10) {
+    .words {
+      transform: translateX(clamp(0px, 30vw - 360px, 8vw));
+    }
   }
   @media (max-width: 900px) {
-    .intro,
-    .head,
+    .agents .page,
     .install {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-aspect-ratio: 1/1) {
+    .hero {
+      align-items: end;
+      height: min(100svh, 1100px);
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 30% 0 0;
+      background: linear-gradient(transparent, #14212ae6 60%);
+    }
+    .hero img {
+      object-position: 30% 0;
+    }
+    .hero .page {
+      z-index: 1;
+      padding-bottom: 32px;
+    }
+    .words {
+      width: auto;
+      max-width: 560px;
+      margin-left: 0;
+    }
+    .words p {
+      margin-top: 14px;
+      font-size: 18px;
+    }
+    .actions {
+      margin-top: 22px;
     }
   }
 </style>

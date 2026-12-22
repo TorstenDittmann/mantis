@@ -19,44 +19,45 @@
   </symbol>
 </svg>
 {@render children()}
-<footer class="dark">
-  <nav aria-label="Footer">
+<footer>
+  <nav class="page" aria-label="Footer">
     <a href="showcase.html">Showcase</a>
     <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a>
     <a href="https://github.com/users/TorstenDittmann/projects/2">Roadmap</a>
     <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
-    <a href="public/LICENSE.txt">MIT license</a>
     <a href="public/credits.txt">Credits</a>
+    <a href="public/LICENSE.txt">MIT license</a>
   </nav>
-  <p class="word" aria-hidden="true">Mantis</p>
 </footer>
 
 <style>
   footer {
-    padding: 44px var(--gutter) 0;
-    overflow: hidden;
+    border-top: 1px solid var(--line);
+    background: white;
   }
   nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px clamp(20px, 3vw, 48px);
+    gap: 0 32px;
+    padding-block: 28px;
   }
   a {
     display: flex;
     align-items: center;
     min-height: 44px;
+    font-size: 16px;
+    color: var(--muted);
     text-decoration: none;
-    font-weight: 550;
   }
   a:hover {
-    color: var(--green);
+    text-decoration: underline;
   }
-  .word {
-    font: 900 21.2vw/0.76 var(--display);
-    font-stretch: 116%;
-    letter-spacing: -0.05em;
-    margin: 0.16em 0 -0.03em -0.04em;
-    color: var(--paper);
-    white-space: nowrap;
+  a:last-child {
+    margin-left: auto;
+  }
+  @media (max-width: 700px) {
+    a:last-child {
+      margin-left: 0;
+    }
   }
 </style>

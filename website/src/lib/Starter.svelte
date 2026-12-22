@@ -28,8 +28,8 @@
       onload={() => frame?.focus()}
     ></iframe>
   {:else if media.starter && ready && supported}
-    <button onclick={() => (started = true)}>
-      <svg aria-hidden="true"><use href="#play" /></svg>Play it here
+    <button class="button" onclick={() => (started = true)}>
+      <svg aria-hidden="true"><use href="#play" /></svg>Play
     </button>
   {:else if media.starter && ready}
     <p>This browser has no WebGPU, so the game cannot run here.</p>
@@ -39,9 +39,10 @@
 <style>
   .game {
     position: relative;
-    height: clamp(440px, 82svh, 940px);
-    background: #10408f;
+    aspect-ratio: 16/9;
     overflow: hidden;
+    border-radius: 6px;
+    background: #10408f;
   }
   img,
   iframe {
@@ -51,7 +52,6 @@
     height: 100%;
     border: 0;
     object-fit: cover;
-    object-position: bottom;
   }
   button,
   p {
@@ -59,25 +59,22 @@
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    background: var(--paper);
-    color: var(--ink);
-    font-weight: 650;
   }
-  button {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 60px;
-    padding: 0 30px;
+  .button {
+    min-height: 56px;
+    padding: 0 28px 0 24px;
     font-size: 19px;
-    white-space: nowrap;
-  }
-  button:hover {
-    background: var(--green);
   }
   p {
     padding: 12px 18px;
+    border-radius: 6px;
     width: max-content;
     max-width: calc(100% - 32px);
+    background: white;
+  }
+  @media (max-width: 640px) {
+    .game {
+      aspect-ratio: 4/5;
+    }
   }
 </style>

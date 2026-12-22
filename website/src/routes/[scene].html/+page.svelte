@@ -15,7 +15,7 @@
     {#key data.scene.slug}
       <Player scene={data.scene} />
     {/key}
-    <nav aria-label="Scenes">
+    <nav class="page" aria-label="Scenes">
       <a href="showcase.html">All scenes</a>
       <a href={data.next.slug + ".html"}>Next: {data.next.name}</a>
     </nav>
@@ -28,13 +28,11 @@
     flex-wrap: wrap;
     justify-content: space-between;
     gap: 4px 24px;
-    padding: 24px var(--gutter) 48px;
+    padding-block: 20px 40px;
   }
   a {
     display: flex;
     align-items: center;
     min-height: 44px;
-    font-weight: 650;
-    text-underline-offset: 4px;
   }
 </style>

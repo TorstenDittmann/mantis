@@ -1,132 +1,69 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { watchVisibility } from "./visibility";
-
-  // The values come from samples/Courtyard/Mood.cs.
+  // Three captures of samples/Courtyard at the same tick with seeds 0, 1 and 2.
   const moods = [
     {
       name: "Daylight",
       file: "daylight",
       alt: "A walled square in bright daylight, with a pink house, a striped awning and a fountain",
-      sun: "new(-.58f, .66f, .42f)",
-      stops: ".55f",
-      temperature: ".1f",
-      fog: ".0025f",
-      lamps: "0",
-      weather: "",
     },
     {
       name: "Sunset",
       file: "sunset",
-      alt: "The same square at sunset, with long shadows and orange walls",
-      sun: "new(-.88f, .3f, .3f)",
-      stops: ".75f",
-      temperature: ".62f",
-      fog: ".006f",
-      lamps: ".8f",
-      weather: "",
+      alt: "The same square at sunset, with long shadows and warm walls",
     },
     {
       name: "Rain",
       file: "rain",
-      alt: "The same square in rain, with lit lamps reflected in the wet paving",
-      sun: "new(-.3f, .9f, .3f)",
-      stops: "-4",
-      temperature: "-.1f",
-      fog: ".006f",
-      lamps: "2.5f",
-      weather: "Rain = .75f, Gusts = .35f",
+      alt: "The same square on a rainy evening, with lamps reflected in the wet paving",
     },
   ];
-  let current = $state(0);
-  let previous = $state(0);
-  let touched = $state(false);
-  let shown = $state(false);
-  let stage: HTMLElement;
-  let mood = $derived(moods[current]);
-  let lines = $derived([
-    ["Name", `"${mood.file}"`],
-    ["Sun", mood.sun],
-    ["SunStops", mood.stops],
-    ["Temperature", mood.temperature],
-    ["FogDensity", mood.fog],
-    ["Lamps", mood.lamps],
-    ["Weather", mood.weather || "null"],
-  ]);
-
-  function show(index: number) {
-    if (index === current) return;
-    previous = current;
-    current = index;
-  }
-  onMount(() =>
-    watchVisibility(stage, (visible, reduced) => (shown = visible && !reduced)),
-  );
-  $effect(() => {
-    if (!shown || touched) return;
-    const timer = setInterval(() => show((current + 1) % moods.length), 4500);
-    return () => clearInterval(timer);
-  });
+  let current = $state(1);
 </script>
 
-<figure bind:this={stage}>
+<figure>
   <div class="view">
-    {#each moods as item, i (item.file)}
+    {#each moods as mood, i (mood.file)}
       <img
-        src={`images/square-${item.file}.webp`}
-        srcset={`images/square-${item.file}-small.webp 1280w, images/square-${item.file}.webp 2560w`}
-        sizes="max(100vw, 160svh)"
+        src={`images/square-${mood.file}.webp`}
+        srcset={`images/square-${mood.file}-small.webp 1280w, images/square-${mood.file}.webp 2560w`}
+        sizes="(max-width: 1300px) 100vw, 1200px"
         width="2560"
         height="1440"
-        alt={i === current ? item.alt : ""}
+        loading="lazy"
+        alt={i === current ? mood.alt : ""}
         aria-hidden={i !== current}
-        fetchpriority={i === 0 ? "high" : "low"}
-        class={{ current: i === current, previous: i === previous }}
+        class={{ current: i === current }}
       />
     {/each}
-  </div>
-  <figcaption>
     <div class="choices" role="group" aria-label="Light and weather">
-      {#each moods as item, i (item.file)}
-        <button
-          aria-pressed={i === current}
-          onclick={() => {
-            touched = true;
-            show(i);
-          }}
-        >
-          {item.name}
+      {#each moods as mood, i (mood.file)}
+        <button aria-pressed={i === current} onclick={() => (current = i)}>
+          {mood.name}
         </button>
       {/each}
     </div>
-    <div class="code">
+  </div>
+  <figcaption>
+    <h3>
       <a
-        href="https://github.com/TorstenDittmann/mantis/blob/main/samples/Courtyard/Mood.cs"
+        href="https://github.com/TorstenDittmann/mantis/blob/main/docs/atmosphere.md"
+        >Light and weather</a
       >
-        Mood.cs
-      </a>
-      <dl>
-        {#each lines as [key, value] (key)}
-          <div>
-            <dt>{key}</dt>
-            {#key value}<dd>{value}</dd>{/key}
-          </div>
-        {/each}
-      </dl>
-    </div>
+    </h3>
+    <p>
+      Move the sun, light the lamps or make it rain. Shadows, reflections and
+      wet ground follow.
+    </p>
   </figcaption>
 </figure>
 
 <style>
-  figure {
-    position: relative;
-    isolation: isolate;
-    background: var(--ink);
-  }
   .view {
     position: relative;
-    height: clamp(480px, 88svh, 1100px);
+    aspect-ratio: 2;
     overflow: hidden;
+    border-radius: 6px;
+    background: var(--mist);
   }
   img {
     position: absolute;
@@ -134,99 +71,61 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 60%;
-    visibility: hidden;
-  }
-  .previous {
-    visibility: visible;
-    z-index: 1;
+    opacity: 0;
+    transition: opacity 0.5s;
   }
   .current {
-    visibility: visible;
-    z-index: 2;
-    animation: wipe 0.9s cubic-bezier(0.7, 0, 0.2, 1);
-  }
-  @keyframes wipe {
-    from {
-      clip-path: polygon(0 0, 0 0, -30% 100%, 0 100%);
-    }
-    to {
-      clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
-    }
-  }
-  figcaption {
-    position: absolute;
-    z-index: 3;
-    right: var(--gutter);
-    bottom: clamp(18px, 4vw, 64px);
-    width: min(430px, calc(100% - 2 * var(--gutter)));
+    opacity: 1;
   }
   .choices {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    background: var(--paper);
-    color: var(--ink);
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    display: flex;
+    padding: 4px;
+    border-radius: 8px;
+    background: white;
   }
   button {
-    min-height: 52px;
-    font-weight: 650;
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 5px;
+    font-size: 16px;
+    font-weight: 500;
   }
   button:hover {
-    background: var(--green);
+    background: var(--mist);
   }
-  button[aria-pressed="true"] {
+  [aria-pressed="true"],
+  [aria-pressed="true"]:hover {
     background: var(--ink);
-    color: var(--green);
+    color: white;
   }
-  button:focus-visible {
-    outline-offset: -6px;
+  figcaption {
+    padding-top: 18px;
   }
-  .code {
-    padding: 18px 20px 20px;
-    background: var(--ink);
-    color: var(--paper);
-    font: 13px/1.75 var(--code);
-    font-stretch: 75%;
+  h3 a {
+    text-decoration: none;
   }
-  .code a {
-    color: #a9b39c;
+  h3 a:hover {
+    text-decoration: underline;
   }
-  dl {
-    margin: 8px 0 0;
+  p {
+    margin-top: 4px;
+    color: var(--muted);
   }
-  dl div {
-    display: flex;
-  }
-  dt {
-    width: 12.5ch;
-    flex: none;
-    color: #c5cebb;
-  }
-  dd {
-    margin: 0;
-    color: var(--green);
-    white-space: nowrap;
-    animation: change 0.9s;
-  }
-  @keyframes change {
-    from {
-      background: var(--green);
-      color: var(--ink);
-    }
-  }
-  @media (max-width: 700px) {
+  @media (max-width: 640px) {
     .view {
-      height: min(118vw, 62svh);
+      aspect-ratio: 4/5;
     }
-    img {
-      object-position: 58% 50%;
+    .choices {
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
     }
-    figcaption {
-      position: static;
-      width: auto;
-    }
-    .code {
-      padding-inline: var(--gutter);
+    button {
+      flex: 1;
+      padding: 0;
     }
   }
 </style>
