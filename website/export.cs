@@ -1,5 +1,5 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse] [--bridge] [--stream] [--stage directory]
+// Usage: dotnet run website/export.cs -- [--reuse] [--starter] [--bridge] [--stream] [--stage directory]
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -44,6 +44,18 @@ if (args.Contains("--stream") && !reuse)
 }
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
+// The home page embeds the unmodified game that `mantis new` creates.
+if (!reuse && !args.Contains("--bridge"))
+{
+    var work = Directory.CreateTempSubdirectory("mantis-starter-").FullName;
+    var starter = Path.Combine(publicFolder, "starter");
+    Run(cli, "new", Path.Combine(work, "Tidepool"));
+    Run(cli, "export", "web", "--project", Path.Combine(work, "Tidepool"), "--out", Path.Combine(work, "web"));
+    if (Directory.Exists(starter)) Directory.Delete(starter, true);
+    Copy(Path.Combine(work, "web"), starter);
+    Directory.Delete(work, true);
+    if (args.Contains("--starter")) return 0;
+}
 string[] films = args.Contains("--bridge") ? ["BridgeWakes"]
     : ["BridgeWakes", "Pelagic", "Ornithopter", "Clerestory", "FirstLight"];
 foreach (var name in films)
@@ -136,6 +148,14 @@ static void Run(params string[] arguments)
     process.WaitForExit();
     if (process.ExitCode != 0)
         throw new InvalidOperationException($"dotnet {string.Join(' ', arguments)} exited with {process.ExitCode}");
+}
+
+// The temporary folder can be on another volume, where Directory.Move fails.
+static void Copy(string from, string to)
+{
+    Directory.CreateDirectory(to);
+    foreach (var file in Directory.EnumerateFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
+    foreach (var folder in Directory.EnumerateDirectories(from)) Copy(folder, Path.Combine(to, Path.GetFileName(folder)));
 }
 
 static string ThisFile([CallerFilePath] string path = "") => path;

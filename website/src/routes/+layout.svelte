@@ -19,17 +19,44 @@
   </symbol>
 </svg>
 {@render children()}
-<footer class="wrap">
-  <a class="brand" href="./"><img src="mark.svg" alt="" />Mantis</a>
-  <a href="public/first-light-credits.txt">Credits</a><a
-    href="public/LICENSE.txt"
-  >
-    MIT license
-  </a>
-  <a
-    class="cta"
-    href="https://github.com/TorstenDittmann/mantis/blob/main/docs/beta-start.md"
-  >
-    Get started <svg><use href="#arrow" /></svg>
-  </a>
+<footer class="dark">
+  <nav aria-label="Footer">
+    <a href="showcase.html">Showcase</a>
+    <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a>
+    <a href="https://github.com/users/TorstenDittmann/projects/2">Roadmap</a>
+    <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
+    <a href="public/LICENSE.txt">MIT license</a>
+    <a href="public/credits.txt">Credits</a>
+  </nav>
+  <p class="word" aria-hidden="true">Mantis</p>
 </footer>
+
+<style>
+  footer {
+    padding: 44px var(--gutter) 0;
+    overflow: hidden;
+  }
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px clamp(20px, 3vw, 48px);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: none;
+    font-weight: 550;
+  }
+  a:hover {
+    color: var(--green);
+  }
+  .word {
+    font: 900 21.2vw/0.76 var(--display);
+    font-stretch: 116%;
+    letter-spacing: -0.05em;
+    margin: 0.16em 0 -0.03em -0.04em;
+    color: var(--green);
+    white-space: nowrap;
+  }
+</style>

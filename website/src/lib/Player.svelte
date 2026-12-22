@@ -53,7 +53,7 @@
 </script>
 
 <svelte:window onmessage={receive} />
-<figure class={{ armor: manual }} data-scene={scene.name}>
+<figure data-scene={scene.name}>
   <div class={["player", { ready }]} {@attach observe}>
     <img src={scene.poster} alt={scene.feature} />
     {#if available && !failed}
@@ -67,7 +67,7 @@
       {/if}
       {#if manual && !loaded}
         <button disabled={!shown} class="launch" onclick={toggle}>
-          Launch scene <svg><use href="#play" /></svg>
+          <svg aria-hidden="true"><use href="#play" /></svg>Launch scene
         </button>
       {:else}
         <button
@@ -81,18 +81,89 @@
     {/if}
   </div>
   <figcaption>
+    <h1>{scene.name}</h1>
     <div>
-      <h3>{scene.name}</h3>
-      <p>{scene.description}</p>
-      {#if !available || failed}<small>
-          Still image · Live preview unavailable
-        </small>{/if}
+      <p class="lead">{scene.description}</p>
+      {#if !available || failed}
+        <p class="missing">
+          This is a still image. The live scene is not available here.
+        </p>
+      {/if}
+      <a
+        href={"https://github.com/TorstenDittmann/mantis/tree/main/samples/" +
+          scene.name.replace(" ", "")}
+      >
+        View source
+      </a>
     </div>
-    <a
-      href={"https://github.com/TorstenDittmann/mantis/tree/main/samples/" +
-        scene.name.replace(" ", "")}
-    >
-      View source ↗
-    </a>
   </figcaption>
 </figure>
+
+<style>
+  .player {
+    position: relative;
+    height: min(56.25vw, 82svh);
+    min-height: 320px;
+    overflow: hidden;
+    background: var(--ink);
+  }
+  img,
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: cover;
+    pointer-events: none;
+  }
+  iframe {
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+  .ready iframe {
+    opacity: 1;
+  }
+  button {
+    position: absolute;
+    right: var(--gutter);
+    bottom: clamp(16px, 3vw, 40px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 56px;
+    min-height: 56px;
+    background: var(--green);
+    font-weight: 650;
+  }
+  button:hover {
+    background: white;
+  }
+  .launch {
+    padding: 0 26px;
+  }
+  figcaption {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: 18px clamp(28px, 5vw, 96px);
+    align-items: end;
+    padding: clamp(28px, 3.6vw, 64px) var(--gutter);
+  }
+  .missing {
+    margin-top: 10px;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 10px;
+    font-weight: 650;
+    text-underline-offset: 4px;
+  }
+  @media (max-width: 800px) {
+    figcaption {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

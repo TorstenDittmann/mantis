@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 await mkdir("static/public", { recursive: true });
 await copyFile("../LICENSE", "static/public/LICENSE.txt");
 await copyFile(
@@ -9,7 +9,17 @@ await copyFile(
   "../samples/BridgeWakes/CREDITS.md",
   "static/public/bridge-credits.txt",
 );
-// A fresh checkout can render the landing page before the optional native capture.
+// The home page shows stills and clips of these samples.
+const credits = await Promise.all(
+  [
+    "../samples/FirstLight/CREDITS.md",
+    "../samples/Courtyard/ASSETS.md",
+    "../samples/AfterTheRain/ASSETS.md",
+    "../samples/BridgeWakes/CREDITS.md",
+  ].map((path) => readFile(path, "utf8")),
+);
+await writeFile("static/public/credits.txt", credits.join("\n\n"));
+// A fresh checkout can render the showcase before any player is exported.
 import { constants } from "node:fs";
 try {
   await copyFile(
@@ -22,7 +32,7 @@ try {
 }
 
 // Only link captures and players present in this build. A checkout without
-// native renders can still serve the posters and the nine feature clips.
+// exported players still serves the stills and the feature clips.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const assets = "static/public/";
 const players = ["armor"];
@@ -42,8 +52,7 @@ const media = {
   bridgeRevision: revision ?? "",
   bridgeStreaming: existsSync(bridgeLayout),
   bridgeRecording: !existsSync(bridgeLayout) && existsSync(assets + "bridge-wakes.mp4"),
-  hero: existsSync(assets + "first-light.mp4"),
-  portrait: existsSync(assets + "portrait.mp4"),
+  starter: existsSync(assets + "starter/index.html"),
   players: players.filter((path) => existsSync(assets + path + "/index.html")),
 };
 writeFileSync("src/lib/media.json", JSON.stringify(media));
