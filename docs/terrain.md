@@ -104,7 +104,7 @@ Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [reside
 
 - **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md).
 - **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
-- **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change.
+- **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind.
 - **Reach per layer.** Grass can end long before trees.
 
 With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.

@@ -80,6 +80,9 @@ jobs:
       - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
         if: matrix.shard == 'input'
         run: dotnet run tests/window-smoke.cs
+      - name: Stall a window on purpose and check that the frame trace names the cause
+        if: matrix.shard == 'input'
+        run: dotnet run tests/frame-trace-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
         if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
@@ -204,6 +207,9 @@ jobs:
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/weather-smoke.cs
+      - name: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/rain-map-smoke.cs
       - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/daynight-smoke.cs
@@ -222,7 +228,7 @@ jobs:
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         if: matrix.shard == 'materials'
         run: dotnet run tests/glass-smoke.cs
-      - name: Check projected decals across a corner, fades, eviction and wall removal
+      - name: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
         if: matrix.shard == 'materials'
         run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL

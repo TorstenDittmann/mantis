@@ -30,6 +30,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
 - [Sea and rivers](water.md#draw-it) with refraction, foam, caustics and the view under water
+- [Wind](wind.md) whose gusts cross grass, trees and smoke in turn, and grass that yields to bodies and blasts
 - [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
@@ -64,6 +65,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
+- [Frame traces](frame-traces.md) that explain why a window or page stuttered
 - [CPU geometry audits](geometry-audit.md) and [frame profiling](render-profiling.md) with per-pass GPU timings on supported hardware
 - [MCP server](agents.md) for coding agents to build, run, inspect, compare and export projects
 

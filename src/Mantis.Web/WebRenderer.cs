@@ -12,10 +12,17 @@ internal sealed partial class WebRenderer : IDisposable
 {
     private GpuHost? _host;
     private DebugView _debug;
-    private static bool _profiling;
+    private static bool _profiling, _tracing;
 
     /// <summary>The renderer behind the canvas, with the same counters and statuses as a desktop host.</summary>
     public GpuHost Host => _host ??= Open();
+
+    /// <summary>The frame trace, or null before the first frame opened the renderer.</summary>
+    public FrameTrace? Trace => _host?.Trace;
+
+    /// <summary>Whether frame traces include pose changes, for ?trace-frames=1 on the page. See docs/frame-traces.md.</summary>
+    [JSExport]
+    public static void EnableTracing() => _tracing = true;
 
     // A capturing page, such as a test, draws offscreen and reads each frame back instead of presenting.
     private static GpuHost Open()
@@ -25,6 +32,7 @@ internal sealed partial class WebRenderer : IDisposable
         {
             ProfileFrames = _profiling
         };
+        host.Trace.Detailed = _tracing;
         try
         {
             // Film playback's defaults apply over the host's, and the page's budget and scale parameters over those,

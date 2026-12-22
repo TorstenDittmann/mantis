@@ -219,6 +219,7 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("Weather requires Scene.Lighting.");
             weather.Validate();
         }
+        WindBuffer.Validate(scene);
         if (scene.Lens is { } lens)
         {
             lens.Validate();
@@ -339,6 +340,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
                     "Scene.SunLight. Run mantis prepare with the current SDK.");
+            if (scene.Weather?.Map != null && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsRainMap: false } sheltered }
+                && scene.Lighting.HasValue && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{sheltered.Name}' was prepared before surface shaders could read " +
+                    "Weather.Map. Run mantis prepare with the current SDK.");
             if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
             {

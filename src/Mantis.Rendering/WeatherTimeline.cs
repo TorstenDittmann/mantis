@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
 
@@ -66,7 +67,7 @@ public sealed record WeatherRates
 }
 
 /// <summary>
-/// A seeded, seekable weather schedule for a simulation at a fixed 60 ticks per second. Conditions, gusts and lightning
+/// A seeded, seekable weather schedule for a simulation at a fixed 60 ticks per second. Conditions, wind and lightning
 /// are pure functions of the seed and tick. Surface water and snow integrate tick by tick from tick
 /// zero, with cached checkpoints, so a seek and an uninterrupted run report the same state. Gameplay
 /// reads it in Tick, plays thunder on its event tick and passes <see cref="Render"/> to the scene.
@@ -120,20 +121,54 @@ public sealed class WeatherTimeline
     public WeatherRates Rates { get; }
     public ReadOnlySpan<WeatherKey> Keys => _keys;
 
-    /// <summary>Blended conditions with the seeded gust on top of the mean wind.</summary>
-    public WeatherConditions Conditions(int tick)
+    /// <summary>
+    /// The wind at a tick, which may lie between two ticks when drawing: the blended mean and gusts that travel with it.
+    /// Assign it to <see cref="Scene.Wind"/>. See docs/wind.md.
+    /// </summary>
+    public WindField Wind(double tick)
+    {
+        if (!(tick >= 0 && tick <= int.MaxValue)) throw new ArgumentOutOfRangeException(nameof(tick));
+        // The mean changes linearly between keys, so its distance has a closed form and a seek costs nothing.
+        double x = 0, z = 0;
+        for (int i = 0; i < _keys.Length; i++)
+        {
+            var key = _keys[i];
+            double start = i == 0 ? 0 : key.Tick, end = i + 1 < _keys.Length ? _keys[i + 1].Tick : double.PositiveInfinity;
+            if (tick <= start) break;
+            // The first key also holds before its tick.
+            if (i == 0) Add(key.Wind, key.Wind, Math.Min(tick, key.Tick));
+            if (tick <= key.Tick) break;
+            double length = Math.Min(tick, end) - key.Tick;
+            var until = i + 1 < _keys.Length ? Lerp(key.Wind, _keys[i + 1].Wind, (float)(length / (end - key.Tick))) : key.Wind;
+            Add(key.Wind, until, length);
+        }
+        var (a, b, t) = Span(tick);
+        return new()
+        {
+            Velocity = Lerp(a.Wind, b.Wind, t), Gusts = Lerp(a.Gusts, b.Gusts, t), GustSize = GustSize, Seed = Seed,
+            Travel = WindField.Wrap(x, z, GustSize),
+        };
+
+        void Add(Vector2 from, Vector2 to, double ticks)
+        {
+            x += ((double)from.X + to.X) / 2 * ticks / TicksPerSecond;
+            z += ((double)from.Y + to.Y) / 2 * ticks / TicksPerSecond;
+        }
+    }
+
+    /// <summary>Typical distance between two gusts in world units.</summary>
+    public float GustSize { get; init => field = value is >= .1f and <= 10000 ? value : throw new ArgumentOutOfRangeException(nameof(value)); } = 16;
+
+    /// <summary>Blended conditions with the wind of <see cref="Wind"/> at the world origin.</summary>
+    public WeatherConditions Conditions(int tick) => Conditions(tick, Vector3.Zero);
+
+    /// <summary>Blended conditions with the wind of <see cref="Wind"/> at a position, such as the eye.</summary>
+    public WeatherConditions Conditions(int tick, Vector3 position)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(tick);
         var (a, b, t) = Span(tick);
-        var wind = Vector2.Lerp(a.Wind, b.Wind, t);
-        float gusts = Lerp(a.Gusts, b.Gusts, t);
-        // Smooth value noise over two-second cells, from calm (0.5x) to strong gusts (1.5x).
-        float g = tick / (2f * TicksPerSecond);
-        int cell = (int)MathF.Floor(g);
-        float f = g - cell;
-        f = f * f * (3 - 2 * f);
-        float n = Lerp(Hash(0x67u, (uint)cell), Hash(0x67u, (uint)(cell + 1)), f);
-        wind *= 1 + gusts * (n - .5f);
+        var gust = a.Wind == default && b.Wind == default ? default : Wind(tick).At(position);
+        var wind = new Vector2(gust.X, gust.Z);
         return new(Lerp(a.Rain, b.Rain, t), Lerp(a.Snow, b.Snow, t), Lerp(a.Storm, b.Storm, t), wind,
             Lerp(a.Temperature, b.Temperature, t), Lerp(a.Sun, b.Sun, t));
     }
@@ -250,21 +285,22 @@ public sealed class WeatherTimeline
     {
         var c = Conditions(tick);
         var s = Surfaces(tick);
+        var (a, b, t) = Span(tick);
         return new Weather
         {
-            Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, Lightning = Flash(tick),
+            Rain = c.Rain, Snow = c.Snow, Wind = c.Wind, SteadyWind = Vector2.Lerp(a.Wind, b.Wind, t), Lightning = Flash(tick),
             Wetness = s.Wetness, Puddles = s.Puddles, SnowCover = s.Snow,
             ShelteredWetness = s.ShelteredWetness, ShelteredSnow = s.ShelteredSnow,
             Shelters = shelters ?? []
         };
     }
 
-    private (WeatherKey A, WeatherKey B, float T) Span(int tick)
+    private (WeatherKey A, WeatherKey B, float T) Span(double tick)
     {
         if (tick <= _keys[0].Tick) return (_keys[0], _keys[0], 0);
         for (int i = 1; i < _keys.Length; i++)
             if (tick < _keys[i].Tick)
-                return (_keys[i - 1], _keys[i], (float)(tick - _keys[i - 1].Tick) / (_keys[i].Tick - _keys[i - 1].Tick));
+                return (_keys[i - 1], _keys[i], (float)((tick - _keys[i - 1].Tick) / (_keys[i].Tick - _keys[i - 1].Tick)));
         return (_keys[^1], _keys[^1], 0);
     }
 
@@ -281,6 +317,8 @@ public sealed class WeatherTimeline
     }
 
     private static float Lerp(float a, float b, float t) => a + (b - a) * t;
+    // Vector2.Lerp may fuse its steps, which rounds differently on another platform.
+    private static Vector2 Lerp(Vector2 a, Vector2 b, float t) => new(Lerp(a.X, b.X, t), Lerp(a.Y, b.Y, t));
     private static float Clamp(float v) => Math.Clamp(v, 0, 1);
     private static float Smooth(float a, float b, float x) => WeatherShelter.SmoothStep(a, b, x);
 }
