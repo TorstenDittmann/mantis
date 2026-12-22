@@ -1,6 +1,6 @@
 # Wind
 
-[Weather](weather.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Terrain plants](terrain.md#scatter-plants) · [Particles](particles.md) · [Cloth](cloth.md) · [Test](../tests/wind-smoke.cs)
+[Weather](weather.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Terrain plants](terrain.md#scatter-plants) · [Particles](particles.md) · [Cloth](cloth.md) · [Seasons](seasons.md) · [Test](../tests/wind-smoke.cs)
 
 One `WindField` drives everything that the air moves. It has a mean velocity and gusts that travel over the ground with it, so a gust bends a field, then the hedge behind it, then the tree. The field is a pure function of its values, so the same tick always shows the same picture, also after a seek.
 
@@ -104,7 +104,7 @@ scene.Batches.Add(new(stillTree, trees) { Passes = RenderPass.Shadow, ShadowCasc
 - The gust pattern repeats after 64 gust sizes, 1,024 units by default.
 - Contacts push sideways from their center. They do not collide with single blades.
 - `Surface.Foliage`, the built-in sway of legacy materials, does not read this wind.
-- The seasons are up to the game: change the colors in the surface function and the leaf amount in the vertex function.
+- Wind does not tear leaves off. They fall with the [season](seasons.md).
 
 ## Cost
 

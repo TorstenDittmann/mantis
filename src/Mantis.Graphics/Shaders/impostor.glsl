@@ -6,8 +6,10 @@ layout(location=7) flat in vec3 cardEye;
 layout(location=8) flat in vec4 view0;
 layout(location=9) flat in vec4 view1;
 layout(location=10) flat in vec4 view2;
-layout(location=11) flat in vec3 viewColumns;
-layout(location=12) flat in vec3 viewRows;
+layout(location=11) flat in vec4 viewColumns;
+layout(location=12) flat in vec4 viewRows;
+// The color of turned leaves and the share of the crown that leaves still cover.
+layout(location=14) flat in vec4 cardAutumn;
 struct ImpostorPoint {
     vec3 color;
     float alpha;
@@ -19,7 +21,15 @@ struct ImpostorPoint {
 vec2 impostorTexel(vec2 at, vec2 cell, float lod) {
     // Stay half a texel of the coarser level inside the tile.
     vec2 inset = .5 * exp2(ceil(lod)) / impostorTile.xy;
-    return (cell + clamp(at, inset, 1. - inset)) / impostorShape.yz;
+    return (cell + clamp(at, inset, 1. - inset)) / vec2(impostorShape.y, impostorShape.z * (1. + impostorTile.w));
+}
+// The place in the order of falling, as LeafOrder gives it to a mesh, of the leaves around a point of the tree.
+float impostorOrder(vec3 p) {
+    ivec3 cell = ivec3(floor(p * impostorTile.x / (6. * impostorCenter.w))) + 512;
+    uint h = uint(cell.x) * 0x9E3779B1u ^ uint(cell.y) * 0x85EBCA77u ^ uint(cell.z) * 0xC2B2AE3Du;
+    h = (h ^ h >> 15) * 0x7FEB352Du;
+    h = (h ^ h >> 14) * 0x846CA68Bu;
+    return float((h ^ h >> 16) >> 8) / 16777216.;
 }
 void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPoint sum) {
     if (view.w <= 0.) return;
@@ -35,17 +45,32 @@ void impostorView(vec4 view, vec2 cell, vec3 toward, float lod, inout ImpostorPo
     float reach = (depth * deep - dot(cardPoint, d)) / lean;
     uv = vec2(.5, .5) + vec2(.5, -.5) * (at + along * reach) / size;
     if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.)))) return;
+    vec2 place = uv;
     uv = impostorTexel(uv, cell, lod);
     vec4 base = textureLod(impostorColor, uv, lod);
+    float order = 0.;
+    if ((cardAutumn.a < 1. || viewColumns.w > 0.) && base.a > 0.) order = impostorOrder(cardPoint + toward * reach);
+    if (cardAutumn.a < 1. && base.a > 0. && order * .998 + .001 >= cardAutumn.a) {
+        // These leaves have fallen. Show what the same view has behind them.
+        uv = impostorTexel(place, cell + vec2(0., impostorShape.z), lod);
+        base = textureLod(impostorColor, uv, lod);
+    }
     float weight = view.w * base.a;
     if (weight <= 0.) return;
     sum.alpha += weight;
 #ifdef IMPOSTOR
     vec4 shape = textureLod(impostorSurface, uv, lod);
     vec2 tilt = shape.rg * 2. - 1.;
+    vec4 rough = textureLod(impostorMaterial, uv, max(lod - 1., 0.));
+    if (viewColumns.w + viewRows.w > 0.) {
+        // Equal to seasonTint in season.glsl.
+        float turned = clamp(viewColumns.w * 1.6 - .6 * (1. - order), 0., 1.);
+        vec3 leaf = mix(mix(vec3(1.), vec3(1.45, 1.3, .7), viewRows.w), cardAutumn.rgb, turned);
+        base.rgb *= mix(vec3(1.), leaf, rough.a);
+    }
     sum.color += weight * base.rgb;
     sum.normal += weight * (right * tilt.x + up * tilt.y + d * sqrt(max(0., 1. - dot(tilt, tilt))));
-    sum.material += weight * vec4(textureLod(impostorMaterial, uv, max(lod - 1., 0.)).rgb, shape.a);
+    sum.material += weight * vec4(rough.rgb, shape.a);
     sum.reach += weight * reach;
 #endif
 }

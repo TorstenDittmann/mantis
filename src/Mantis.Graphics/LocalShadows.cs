@@ -13,7 +13,7 @@ public partial class GpuHost
     private readonly record struct LocalCaster(GeometryStore Vertices, ulong VertexRevision, GeometryStore Indices, Instance[] Instances,
         ulong InstanceRevision, GpuSkin? Skin, ulong SkinRevision, SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material,
         bool Shaded, ulong ImageRevision, ShaderMaterial? VertexProgram, Vector4[]? Data, ulong DataRevision, Vector3? Eye,
-        BatchBounds? Bounds);
+        BatchBounds? Bounds, int Season);
 
     // A resident page also lists the runs of its instances inside the tile, so an edit elsewhere on the page or a
     // switch of detail outside the light's reach leaves the tile alone.
@@ -144,7 +144,8 @@ public partial class GpuHost
                 resident ? 0 : batch.InstanceRevision, mesh.Skin, mesh.Skin?.Revision ?? 0, mesh.Maps, mapped ? mesh.Uv1 : null,
                 mapped ? mesh.Material : null, mapped && mesh.Shading != null, mesh.Maps?.BaseColor?.Image.Revision ?? 0,
                 program, data, data == null ? 0 : InstanceData.RevisionOf(data),
-                program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds);
+                program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds,
+                CasterSeason(scene, program));
             _localCasters.Add(new(i, key, HoldsStill(batch), CasterBounds(batch)));
         }
     }
