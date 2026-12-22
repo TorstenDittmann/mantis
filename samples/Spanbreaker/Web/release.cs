@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Mantis.Rendering;
 
-const int Limit = 40_000_000, Pixels = 1024;
+const int Pixels = 1024;
 if (args.Length != 1) throw new ArgumentException("Supply an output directory.");
 string site = Path.GetFullPath(args[0]), web = Path.GetDirectoryName(Here())!, race = Path.GetDirectoryName(web)!, root = Path.GetFullPath(Path.Combine(race, "../.."));
 if (Directory.Exists(site)) throw new InvalidOperationException("Choose a new output directory.");
@@ -49,20 +49,21 @@ try
 }
 finally { Directory.Delete(slim, true); }
 
-// Hosts limit the size of one file. Large ones travel as compressed parts that the page joins.
-var parts = new Dictionary<string, int>();
-foreach (string file in Directory.GetFiles(Path.Combine(site, "_framework"), "*.wasm").Where(f => new FileInfo(f).Length > Limit))
+// Many small hosts send WebAssembly uncompressed, so the runtime and the code travel compressed and the page unpacks them.
+var packed = new Dictionary<string, long>();
+foreach (string file in Directory.GetFiles(Path.Combine(site, "_framework"), "*.wasm"))
 {
-    using var packed = new MemoryStream();
-    using (var zip = new GZipStream(packed, CompressionLevel.SmallestSize, true)) zip.Write(File.ReadAllBytes(file));
-    byte[] data = packed.ToArray();
-    int count = 0;
-    for (int at = 0; at < data.Length; at += Limit, count++) File.WriteAllBytes($"{file}.{count}.bin", data[at..Math.Min(data.Length, at + Limit)]);
-    parts[Path.GetFileName(file)] = count;
+    using (var target = File.Create(file + ".bin"))
+    using (var zip = new GZipStream(target, CompressionLevel.SmallestSize)) zip.Write(File.ReadAllBytes(file));
+    packed[Path.GetFileName(file)] = new FileInfo(file).Length;
     File.Delete(file);
 }
 
-foreach (string name in new[] { "index.html", "style.css" }) File.Copy(Path.Combine(web, name), Path.Combine(site, name), true);
+// The race has a page of its own. It needs the line that names the export's assets.
+string page = Path.Combine(site, "index.html");
+string index = File.ReadLines(page).Single(l => l.Contains("name=\"mantis-assets\"", StringComparison.Ordinal));
+File.WriteAllText(page, File.ReadAllText(Path.Combine(web, "index.html")).Replace("</head>", index + "\n</head>", StringComparison.Ordinal));
+File.Copy(Path.Combine(web, "style.css"), Path.Combine(site, "style.css"), true);
 File.Copy(Path.Combine(race, "Art/ChakraPetch-BoldItalic.ttf"), Path.Combine(site, "title.ttf"));
 File.Copy(Path.Combine(race, "Art/OFL.txt"), Path.Combine(site, "OFL.txt"));
 File.Copy(Path.Combine(race, "CREDITS.md"), Path.Combine(site, "CREDITS.txt"));
@@ -70,8 +71,10 @@ File.Copy(Path.Combine(root, "samples/BridgeWakes/CREDITS.md"), Path.Combine(sit
 
 Patch("main.js",
     // The address carries no settings, so a link always opens the game itself.
-    ("const url = new URL(location.href), params", "const cut = " + JsonSerializer.Serialize(parts) + ";\nconst url = new URL(location.pathname, location.origin), params"),
-    ("const response = await fetch(url, { cache, credentials: 'same-origin' });", "const response = await joined(url, cache);"),
+    ("const url = new URL(location.href), params", "const packed = " + JsonSerializer.Serialize(packed) + ";\nconst url = new URL(location.pathname, location.origin), params"),
+    // The page only loads files itself whose size it knows, and the SDK leaves out the size of a relinked runtime.
+    ("                    if (!(resource.payloadSize > 0)) continue;", "                    resource.payloadSize ??= packed[resource.name];\n                    if (!(resource.payloadSize > 0)) continue;"),
+    ("const response = await fetch(url, { cache, credentials: 'same-origin' });", "const response = await unpacked(url, cache);"),
     ("        if (!resume) history.replaceState(null, '', url);\n", ""),
     ("title + ' · Mantis'", "title"),
     ("    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });\n", ""),
@@ -95,19 +98,12 @@ function quiet() {
     wake();
 }
 
-async function joined(url, cache) {
-    const file = new URL(url, document.baseURI), count = cut[file.pathname.split('/').pop()];
-    if (!count) return fetch(url, { cache, credentials: 'same-origin' });
-    const responses = await Promise.all(Array.from({ length: count }, (_, i) =>
-        fetch(`${file.href}.${i}.bin`, { cache, credentials: 'same-origin' })));
-    const failed = responses.find(r => !r.ok || !r.body);
-    if (failed) return failed;
-    const { readable, writable } = new TransformStream();
-    (async () => {
-        for (const r of responses) await r.body.pipeTo(writable, { preventClose: true });
-        await writable.close();
-    })().catch(error => writable.abort(error).catch(() => {}));
-    return new Response(readable.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
+async function unpacked(url, cache) {
+    const file = new URL(url, document.baseURI);
+    if (!(file.pathname.split('/').pop() in packed)) return fetch(url, { cache, credentials: 'same-origin' });
+    const response = await fetch(`${file.href}.bin`, { cache, credentials: 'same-origin' });
+    if (!response.ok || !response.body) return response;
+    return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });
 }
 
 """);

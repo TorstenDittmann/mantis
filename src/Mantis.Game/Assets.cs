@@ -125,6 +125,20 @@ public sealed partial class Assets
     }
 
     /// <summary>
+    /// The impostor that mantis bake wrote to Assets/Baked/ID.impostor. Without a file, or when its options or the shape
+    /// of its meshes changed, this draws it now, which can take minutes in an interpreted browser build. List the same
+    /// description in <see cref="Game.ImpostorBakes"/>. Keep the result. See docs/impostors.md.
+    /// </summary>
+    public Impostor Impostor(ImpostorBake bake)
+    {
+        ArgumentNullException.ThrowIfNull(bake);
+        string path = Rendering.Impostor.PathFor(bake.Id);
+        bool baked;
+        using (var stream = _source.Open(path)) baked = stream != null;
+        return (baked ? Decode(bake.Id, path, _source.Open, stream => Rendering.Impostor.Load(stream, bake)) : null) ?? Rendering.Impostor.Bake(bake);
+    }
+
+    /// <summary>
     /// An Ogg Vorbis or WAV sound from the manifest's sounds section. Loading reads only headers:
     /// short clips decode on first playback and long ones stream. See docs/audio.md.
     /// </summary>

@@ -9,26 +9,32 @@ namespace MantisProject;
 /// <summary>Meshes of the grass, the shrubs and the pines, and how far each is drawn.</summary>
 internal static class Plants
 {
+    private static readonly PbrMaterial Green = new(Vector4.One, 0, .9f) { Translucency = new(.4f, .5f, .2f), TranslucencyDepth = .5f };
+    private static readonly Vector4 PineBend = new(.7f, .12f, .012f, 0);
+
+    /// <summary>
+    /// From about 70 meters on, a pine is a picture of itself on twelve triangles, which mantis bake draws. The surface
+    /// function does not run then, so repeat what plant.glsl reads from the vertex colors.
+    /// </summary>
+    public static ImpostorBake FarPine => new("pine", [Pine(11, 6, null, Green)], new()
+    {
+        Sway = new(PineBend.X, 6.4f, 1.5f), Shade = static (Mesh _, ref ImpostorSample s) =>
+        {
+            s.Occlusion = s.VertexColor.W;
+            if (s.VertexColor.X > s.VertexColor.Y) s.Thinness = 0;
+        }
+    });
+
     public static TerrainFoliage Create(ProjectGame game, Assets assets)
     {
-        var green = new PbrMaterial(Vector4.One, 0, .9f) { Translucency = new(.4f, .5f, .2f), TranslucencyDepth = .5f };
-        var plant = assets.Surface("plant").CreateMaterial(green);
+        var plant = assets.Surface("plant").CreateMaterial(Green);
         // How far the top of each plant moves with its trunk, its branches, its leaves and under a foot, in a wind of ten
         // units per second. Then its height and how fast it sways.
-        Vector4 grass = new(.4f, 0, .012f, 1.1f), shrub = new(.12f, .1f, .012f, .3f), pine = new(.7f, .12f, .012f, 0);
+        Vector4 grass = new(.4f, 0, .012f, 1.1f), shrub = new(.12f, .1f, .012f, .3f), pine = PineBend;
         var blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("bend", grass).With("stem", new Vector4(.7f, 3.2f, 0, 0));
         var leaves = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", shrub).With("stem", new Vector4(.9f, 2.6f, 0, 0));
         var needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", pine).With("stem", new Vector4(6.4f, 1.5f, 0, 0));
-        // From about 70 meters on, a pine is a picture of itself on twelve triangles. The surface function does not run
-        // while it is taken, so repeat what plant.glsl reads from the vertex colors.
-        var far = Impostor.Bake([Pine(11, 6, needles)], new()
-        {
-            Sway = new(pine.X, 6.4f, 1.5f), Shade = static (Mesh _, ref ImpostorSample s) =>
-            {
-                s.Occlusion = s.VertexColor.W;
-                if (s.VertexColor.X > s.VertexColor.Y) s.Thinness = 0;
-            }
-        });
+        var far = assets.Impostor(FarPine);
         return new(game.Terrain,
             new FoliageLayer(game.Grass, new FoliageLevel(0, Tuft(7, true, blades)), new FoliageLevel(.02f, Tuft(5, false, blades)))
             {
@@ -116,7 +122,7 @@ internal static class Plants
         static Vector4 Leaf(Vector3 p) => Vector4.Lerp(new(.05f, .09f, .03f, .4f), new(.17f, .25f, .07f, 1), Math.Clamp(p.Y / .9f, 0, 1));
     }
 
-    private static Mesh Pine(int sides, int tiers, ShaderMaterial? material)
+    private static Mesh Pine(int sides, int tiers, ShaderMaterial? material, PbrMaterial? plain = null)
     {
         var vertices = new List<Vertex>();
         var indices = new List<uint>();
@@ -143,7 +149,7 @@ internal static class Plants
             Vector3 Edge(int s) => Ring(s % sides, sides, wide * (1 + (tiers > 1 ? .16f * Sin(s % sides * 4.3f + t * 2.1f) : 0)),
                 low + .12f * Sin(s % sides * 3.1f + t), t * .6f);
         }
-        return new([.. vertices], [.. indices]) { Shading = material, Material = material == null ? new PbrMaterial(Vector4.One, 0, 1) : null };
+        return new([.. vertices], [.. indices]) { Shading = material, Material = material == null ? plain ?? new PbrMaterial(Vector4.One, 0, 1) : null };
 
         static Vector3 Ring(int s, int sides, float radius, float y, float turn = 0)
         {

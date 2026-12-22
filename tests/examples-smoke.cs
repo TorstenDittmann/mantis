@@ -300,6 +300,8 @@ return await Check.Run(() =>
     {
         // The courier turns back from its detour once the cut is open, and the cut survives eviction.
         var (_, frames) = Replay("Ridgeway", 2153);
+        var baked = Command.Run("dotnet", [Repo.Cli, "bake", "--check", "--project", Path.Combine(Repo.Root, "samples", "Ridgeway"), "--no-build"], Repo.Root, unset: unset);
+        Check.That(baked.Code == 0, (baked.Output, baked.Error));
         Check.Equal("60:dug 120:broken 1097:evicted 1108:delivered 1378:restored 2153:returned", string.Join(" ",
             frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e!["kind"]}"))));
         int crossed = 0;

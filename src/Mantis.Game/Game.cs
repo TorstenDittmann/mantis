@@ -106,5 +106,11 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// </summary>
     public virtual IEnumerable<LightBake> LightBakes() => [];
 
+    /// <summary>
+    /// Impostors to draw ahead of time. mantis bake calls it at tick 0 and writes Assets/Baked/ID.impostor for each
+    /// result. Read it back with <see cref="Assets.Impostor"/>. See docs/impostors.md.
+    /// </summary>
+    public virtual IEnumerable<ImpostorBake> ImpostorBakes() => [];
+
     public string Build => $"{typeof(FixedClock).Module.ModuleVersionId:N}/{typeof(Game).Module.ModuleVersionId:N}/{GetType().Module.ModuleVersionId:N}";
 }

@@ -122,4 +122,74 @@ public sealed class ImpostorTests
         Assert.All(scene.Batches, b => Assert.All(MemoryMarshal.Cast<Vector4, float>(b.Resident!.Reaches)[..b.Instances.Length].ToArray(),
             r => Assert.InRange(r, 25, 50)));
     }
+
+    private static MemoryStream Saved(ImpostorBake bake)
+    {
+        var file = new MemoryStream();
+        Impostor.Bake(bake).Save(file, bake);
+        file.Position = 0;
+        return file;
+    }
+
+    [Fact]
+    public void AStoredImpostorIsTheOneThatWasDrawn()
+    {
+        var bake = new ImpostorBake("box", [Box(Red with { Translucency = new(.1f, .2f, .3f), TranslucencyDepth = 2 })], Small with { Sway = new(.5f, 4, 1) });
+        var drawn = Impostor.Bake(bake);
+        var file = Saved(bake);
+        Assert.Equal(Impostor.InputHash(bake), Impostor.StoredHash(file));
+        file.Position = 0;
+        var read = Impostor.Load(file, bake)!;
+        Assert.Equal(drawn.Uniforms, read.Uniforms);
+        Assert.Equal(drawn.Error, read.Error);
+        foreach (var (a, b) in new[] { (drawn.Color, read.Color), (drawn.Surface, read.Surface), (drawn.Material, read.Material) })
+        {
+            Assert.Equal((a.Width, a.Height, a.Prepared!.Role), (b.Width, b.Height, b.Prepared!.Role));
+            Assert.Equal(a.Prepared!.Fallback.Data, b.Prepared!.Fallback.Data);
+        }
+        foreach (var (a, b) in new[] { (drawn.Mesh, read.Mesh), (drawn.Shadow, read.Shadow) })
+        {
+            Assert.Equal(a.Vertices, b.Vertices);
+            Assert.Equal(a.Indices, b.Indices);
+            Assert.Equal(a.Material, b.Material);
+        }
+        Assert.Same(read, read.Mesh.Impostor);
+    }
+
+    [Fact]
+    public void AStoredImpostorOfOtherOptionsOrShapesIsNotUsed()
+    {
+        var bake = new ImpostorBake("box", [Box(Red)], Small);
+        byte[] file = Saved(bake).ToArray();
+        Impostor? Load(ImpostorBake other) => Impostor.Load(new MemoryStream(file), other);
+        Assert.NotNull(Load(bake));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Rows = 1 })));
+        Assert.Null(Load(new("box", bake.Meshes, Small with { Sway = new(.5f, 4, 1) })));
+        Assert.Null(Load(new("box", [.. bake.Meshes, Box(Red)], Small)));
+        // Another machine can round differently, but a taller box is another box.
+        Mesh Taller(float by) => new([.. bake.Meshes[0].Vertices.Select(v => v with { Position = v.Position * new Vector3(1, by, 1) })], bake.Meshes[0].Indices) { Material = Red };
+        Assert.NotNull(Load(new("box", [Taller(1.000001f)], Small)));
+        Assert.Null(Load(new("box", [Taller(1.1f)], Small)));
+
+        file[^40] ^= 1;
+        Assert.Throws<InvalidDataException>(() => Load(bake));
+        Assert.Throws<InvalidDataException>(() => Impostor.StoredHash(new MemoryStream(file)));
+        Assert.Throws<ArgumentException>(() => new ImpostorBake("../box", bake.Meshes));
+    }
+
+    [Fact]
+    public void TheInputHashFollowsEverythingThatIsDrawn()
+    {
+        SurfaceMaps Maps(byte red) => new(new TextureMap(new Atlas(1, 1, [red, 0, 0, 255])));
+        Mesh Mapped(byte red) => new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = Red, Maps = Maps(red) };
+        string Hash(Mesh mesh, ImpostorOptions? options = null) => Impostor.InputHash(new("box", [mesh], options ?? Small));
+        Assert.Equal(Hash(Mapped(9)), Hash(Mapped(9)));
+        string[] hashes =
+        [
+            Hash(Box(Red)), Hash(Box(Red with { Roughness = .5f })), Hash(Mapped(9)), Hash(Mapped(10)), Hash(Box(Red), Small with { Samples = 1 }),
+            Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .5f }),
+            Hash(Box(Red), Small with { Shade = static (Mesh _, ref ImpostorSample s) => s.Occlusion = .4f }),
+        ];
+        Assert.Equal(hashes.Length, hashes.Distinct().Count());
+    }
 }

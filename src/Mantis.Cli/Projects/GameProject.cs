@@ -220,7 +220,7 @@ internal sealed partial class GameProject
         public void Pack(string directory, CancellationToken token)
         {
             AssetPrep.CheckExport(path, "web", token);
-            if (_packs) Mantis.Game.AssetPacks.Write(Path.Combine(path, "Assets"), directory);
+            if (_packs) new GameProject(path, source).ReadAssets(assets => Mantis.Game.AssetPacks.Write(assets, directory), token);
         }
     }
 
