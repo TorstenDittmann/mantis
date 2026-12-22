@@ -17,6 +17,12 @@ public readonly record struct AmbientOcclusion(float Radius = .5f, float Intensi
     public const int MaxSamples = 16;
     public const float MaxIntensity = 4;
 
+    /// <summary>
+    /// Trace one of each 2 x 2 pixels and spread the result to its neighbors at the same distance. A quarter of the
+    /// samples, for slightly softer contacts. Creases narrower than about four pixels lose some of their shading.
+    /// </summary>
+    public bool HalfResolution { get; init; }
+
     /// <summary>A half-meter radius at full strength.</summary>
     public AmbientOcclusion() : this(.5f) { }
 
@@ -206,7 +212,7 @@ public sealed class ReflectionBuffer
     public float[] Data { get; } = new float[Floats];
     private readonly float[] _occlusion = new float[40];
 
-    /// <summary>Occlusion pass block: camera and inverse, radius, intensity, samples, mode, then the eye.</summary>
+    /// <summary>Occlusion pass block: camera and inverse, radius, intensity, samples, mode, then the eye and the pixels per traced one along each axis.</summary>
     public ReadOnlySpan<float> Occlusion => _occlusion;
 
     /// <summary>True when this frame traces reflections. Off on a history reset frame.</summary>
@@ -258,7 +264,7 @@ public sealed class ReflectionBuffer
             _occlusion[33] = ao.Intensity;
             _occlusion[34] = quality == null ? ao.Samples : ao.SamplesFor(quality);
             var eye = scene.Lighting!.Value.EyeTime;
-            (_occlusion[36], _occlusion[37], _occlusion[38]) = (eye.X, eye.Y, eye.Z);
+            (_occlusion[36], _occlusion[37], _occlusion[38], _occlusion[39]) = (eye.X, eye.Y, eye.Z, ao.HalfResolution ? 2 : 1);
         }
 
         Probes = 0;

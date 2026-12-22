@@ -18,20 +18,30 @@ Desktop and browser differ by 0.39 to 0.67 of 255 on average over four frames
 
 ## Frame times
 
-These were taken when four posts at a time cast shadows. Twelve lights cast them now.
+Offscreen benchmark at 1920 × 1080, standard quality, 2,900 frames per run, on an Apple M3 Pro (14-core GPU), macOS 27.2.1, mains power, Metal, with a browser and other apps open. Times are in milliseconds, and the target is a p95 of 16.67. Commit cfd2071 has the half resolution fog and twelve shadowed lights. Commit 496180d marched the fog 24 steps at every pixel and had four shadowed lights.
 
-Commit 496180d on an Apple M3 Pro (14-core GPU), macOS 27.2.1, mains power, wgpu-native 29.0.1.1 on Metal. Offscreen benchmark at 1920 × 1080, standard quality, 2,900 frames per run, with a browser and other apps open. Times are in milliseconds, and the target is a p95 of 16.67.
-
-| Condition (seed) | Median | p95 | p99 | Worst | First frame | Fog, average |
+| Condition (seed) | Median | p95 | p99 | Worst | First frame | p95 at 496180d |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| After the rain (0) | 40.2 | 45.5 | 46.9 | 59.8 | 4130 | 22.5 |
-| Rain (1) | 42.1 | 48.1 | 49.5 | 56.9 | 1182 | 24.3 |
-| Mist (2) | 39.2 | 45.4 | 45.7 | 50.3 | 1271 | 22.1 |
-| Dry (3) | 36.0 | 42.0 | 43.2 | 48.5 | 2438 | 22.1 |
+| After the rain (0) | 22.7 | 25.3 | 26.5 | 197.7 | 1403 | 45.5 |
+| After the rain, repeat | 24.3 | 29.7 | 31.9 | 39.4 | 1971 | |
+| Rain (1) | 25.3 | 31.1 | 33.6 | 91.4 | 1507 | 48.1 |
+| Rain, repeat | 25.2 | 29.2 | 30.4 | 50.2 | 1177 | |
+| Mist (2) | 21.5 | 25.7 | 27.3 | 37.9 | 1249 | 45.4 |
+| Dry (3) | 22.9 | 30.6 | 37.2 | 162.0 | 3218 | 42.0 |
+| Dry, repeat | 17.5 | 21.3 | 21.4 | 34.1 | 1262 | |
 
-The rain row is a repeat. Its first run had a p95 of 67.3 and a worst frame of 148.3, and the cause was not found. The other conditions ran once.
+Average GPU time per pass, from the first run of each condition and the repeat of the dry one:
 
-In the wet scenes the opaque pass averages 7 to 7.5, occlusion 3.2 and post-processing 2. The fog marches 24 steps at full resolution, so a cheaper march is the first thing to try. The halos of distant lanterns also show a fine dot pattern when enlarged.
+| Pass | After the rain | Rain | Mist | Dry |
+| --- | ---: | ---: | ---: | ---: |
+| Opaque, with traced reflections | 7.65 | 8.11 | 7.34 | 3.98 |
+| Fog | 4.94 | 7.47 | 4.72 | 4.48 |
+| Occlusion | 3.26 | 3.28 | 3.16 | 3.17 |
+| Post-processing | 2.00 | 2.08 | 1.93 | 1.90 |
+| Depth, shadow and motion | 1.02 | 1.07 | 1.06 | 1.03 |
+| All, with transparent | 18.92 | 22.15 | 18.29 | 14.61 |
+
+The fog took 22 to 24 ms at 496180d. Now the opaque pass costs the most, and 3.4 to 4.1 ms more on wet stone than on dry. Traced reflections are the likely reason, but nobody has timed them alone. The dot pattern in the halos of distant lanterns is gone.
 
 ## Still open
 

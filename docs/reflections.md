@@ -20,7 +20,7 @@ scene.ReflectionProbes.Add(new ReflectionProbe(Assets.Load<EnvironmentMap>("hall
 
 Each feature is independent and requires `Scene.Lighting`. They affect batches drawn with [PBR materials](materials.md). Unlit and `Lambert` batches are unchanged.
 
-- `AmbientOcclusion(Radius, Intensity, Samples)` searches `Radius` meters around each pixel. `Intensity` runs from zero to `AmbientOcclusion.MaxIntensity` (4). One darkens a fully enclosed corner to black. `Samples` is up to 16 points per pixel. Zero picks 8, 12 or 16 for review, standard and cinematic quality. Only the indirect light (environment, sky and haze terms) is darkened, so sunlight and local lights keep their own [shadows](sun-shadows.md).
+- `AmbientOcclusion(Radius, Intensity, Samples)` searches `Radius` meters around each pixel. `Intensity` runs from zero to `AmbientOcclusion.MaxIntensity` (4). One darkens a fully enclosed corner to black. `Samples` is up to 16 points per pixel. Zero picks 8, 12 or 16 for review, standard and cinematic quality. Set `HalfResolution` to trace one of each 2 x 2 pixels and spread it to neighbors at the same distance, for slightly softer contacts. Only the indirect light (environment, sky and haze terms) is darkened, so sunlight and local lights keep their own [shadows](sun-shadows.md).
 - `ScreenReflections(Intensity, MaxDistance, Steps, Thickness, MaxRoughness)` weights traced reflections over the fallback with `Intensity` (0 to 1) and traces rays up to `MaxDistance` meters. `Steps` is up to 64 depth tests per ray. Zero picks 16, 32 or 48 by quality. `Thickness` is how deep a surface in the depth buffer is assumed to be, so a ray more than that far behind it passes. Traced reflections fade out toward `MaxRoughness` (default 0.6). Rougher surfaces use the probes and environment only.
 - `ReflectionProbe(Map, Center, Extents, Blend, Intensity)` is a box of half-size `Extents` around `Center` with a prepared [environment map](environment-lighting.md) captured at `Center`. Up to `ReflectionProbe.Limit` (4) probes are allowed, every map must match the size of `Scene.Environment`, and probes require `Scene.Environment`.
 
@@ -52,7 +52,7 @@ Hosts reset the reflection history on the first frame, a new output size or fixe
 
 ## Cost
 
-Occlusion tests 8–16 depth samples per pixel and blurs 16 more. Reflections add up to 64 depth tests and six refinements per lit pixel that traces, and probes add one or two atlas reads per probe in reach. Memory per pixel is two RGBA8 occlusion images (8 bytes), plus a history copy in the world format and a second 32-bit depth for reflections (12 bytes with HDR, 8 without). A 1920 × 1080 HDR frame with both adds about 41 MB, which `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include. Each probe adds one environment map to the atlas. Hardware timings are not measured yet.
+Occlusion tests 8–16 depth samples per pixel and blurs 16 more. `HalfResolution` tests them for a quarter of the pixels. Reflections add up to 64 depth tests and six refinements per lit pixel that traces, and probes add one or two atlas reads per probe in reach. Memory per pixel is two RGBA8 occlusion images (8 bytes), plus a history copy in the world format and a second 32-bit depth for reflections (12 bytes with HDR, 8 without). A 1920 × 1080 HDR frame with both adds about 41 MB, which `NativeHost.TargetBytes` and the profile's `textures.targetBytes` include. Each probe adds one environment map to the atlas. Hardware timings are not measured yet.
 
 ## Verify
 
