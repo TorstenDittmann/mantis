@@ -141,6 +141,15 @@ internal abstract class EffectProcessor
     public static float Decibels(float db) => MathF.Pow(10, db / 20);
 }
 
+/// <summary>Stands in for an effect that failed. It leaves the signal alone.</summary>
+internal sealed class BypassProcessor : EffectProcessor
+{
+    public static readonly BypassProcessor Instance = new();
+    public override void Configure(AudioEffect effect) { }
+    public override void Process(Span<float> stereo, int frames) { }
+    public override void Reset() { }
+}
+
 internal sealed class ReverbProcessor : EffectProcessor
 {
     private static readonly int[] CombTuning = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];

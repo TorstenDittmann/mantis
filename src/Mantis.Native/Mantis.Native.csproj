@@ -1,6 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Crash reports name the engine's version. A packaged SDK carries it in a file and a checkout has it in the
+         CLI project. The packaged copy builds inside the game's repository, whose commit is not Mantis' own. -->
+    <Version Condition="Exists('../../VERSION')">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
+    <IncludeSourceRevisionInInformationalVersion Condition="Exists('../../VERSION')">false</IncludeSourceRevisionInInformationalVersion>
+    <Version Condition="!Exists('../../VERSION')">$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../Mantis.Cli/Mantis.Cli.csproj')), '&lt;Version&gt;([^&lt;]+)&lt;').Groups[1].Value)</Version>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Mantis.Tests" />

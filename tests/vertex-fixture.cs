@@ -12,9 +12,10 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// Moved has the surface function and a vertex function. Still has only the same surface function.
+// Moved has the surface function and a vertex function. Read has one that reads textures.
+// Still has only the same surface function.
 // Wind holds the default "wind" parameter: strength, frequency and two unused components.
-internal sealed record Fixture(string Moved, string Still, string Sky, float[] Wind, float Lift, float[] Times);
+internal sealed record Fixture(string Moved, string Read, string Still, string Sky, float[] Wind, float Lift, float[] Times);
 
 [JsonSerializable(typeof(Fixture))]
 internal partial class FixtureJson : JsonSerializerContext { }
@@ -25,8 +26,10 @@ internal static partial class Program
     // function; "cpu" bends a copy of each blade's vertices on the CPU with the same formula and
     // draws it with the surface alone; "rest" draws them unbent. Shadows, ambient occlusion and
     // contact shadows read the camera depth prepass, and temporal anti-aliasing draws motion vectors,
-    // so the gpu and cpu frames agree only if the vertex function runs in every pass.
-    private static SurfaceShader? _moved, _still, _sky;
+    // so the gpu and cpu frames agree only if the vertex function runs in every pass. "read" bends them
+    // with a vertex function that looks the same numbers up in the surface's and the globals' textures.
+    private static SurfaceShader? _moved, _read, _still, _sky;
+    private static MaterialGlobals? _globals;
     private static readonly Dictionary<int, Vertex[]> _bent = [];
     private static readonly Dictionary<int, Mesh> _meshes = [];
 
@@ -69,6 +72,7 @@ internal static partial class Program
     {
         var fixture = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!;
         _moved ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Moved)));
+        _read ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Read)));
         _still ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Still)));
         _sky ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Sky)));
         var wind = new Vector4(fixture.Wind[0], fixture.Wind[1], fixture.Wind[2], fixture.Wind[3]);
@@ -101,6 +105,19 @@ internal static partial class Program
         if (mode is "gpu" or "shared")
         {
             var material = _moved.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift);
+            scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
+            return scene;
+        }
+        if (mode == "read")
+        {
+            // One texel per column of blades: 0, .2 or .4, for the .6, .7 or .8 in the instance color.
+            var gust = new Atlas(7, 1, [.. Enumerable.Range(0, 7).SelectMany(x => new byte[] { (byte)(51 * (x % 3)), 0, 0, 255 })]);
+            // A fifth in green alone. White, the texture of an unbound slot, would lift the blades five times as far.
+            _globals ??= new MaterialGlobals([], [], [new("rise", MaterialTextureKind.Data)]);
+            _globals.SetTexture("rise", new TextureMap(new Atlas(1, 1, [0, 51, 0, 255])));
+            scene.Globals = _globals;
+            var material = _read.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift)
+                .With("gust", new TextureMap(gust, 0, 33071, 33071, 9728, 9728));
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
             return scene;
         }

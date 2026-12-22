@@ -12,7 +12,11 @@ public readonly record struct ReloadResult(int Tick, ReloadMethod Method, double
 
 public sealed partial class GameSession
 {
-    private bool _history;
+    /// <summary>The non-idle ticks that <see cref="KeepRecentInputs"/> keeps once a run exceeds its limit.</summary>
+    public const int RecentInputs = 600;
+    private readonly Lock _historyGate = new();
+    private bool _history, _historyCut;
+    private int _historyLimit;
     private List<ScheduledInput<GameInput>>? _inputLog;
     private List<ScheduledInput<PlayerCommand>>? _commandLog;
 
@@ -23,17 +27,82 @@ public sealed partial class GameSession
     /// </summary>
     public void KeepInputHistory()
     {
+        _historyLimit = 0;
         if (_history) return;
         _history = true;
         if (Game.Tick == 0) RestartHistory();
     }
 
+    /// <summary>
+    /// Keep applied inputs for <see cref="CaptureInputs"/>, such as in a crash report. The history is complete from
+    /// tick 0 until it holds more than <paramref name="limit"/> non-idle ticks. From then on it keeps only the
+    /// latest <see cref="RecentInputs"/>, so a long session never grows. <see cref="KeepInputHistory"/> has no limit
+    /// and wins when both are called.
+    /// </summary>
+    public void KeepRecentInputs(int limit = TraceData.MaxTick)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(limit, RecentInputs);
+        if (_history) return;
+        _historyLimit = limit;
+        _history = true;
+        if (Game.Tick == 0) RestartHistory();
+    }
+
+    /// <summary>
+    /// The inputs applied so far, including those of a tick that threw, as an object with <c>format</c>,
+    /// <c>seed</c>, <c>tick</c>, <c>complete</c>, <c>textHidden</c> and <c>inputs</c>. Typed letters and digits
+    /// become x, because text can be personal. Returns null without a history. Safe to call from another thread
+    /// than the one that steps.
+    /// </summary>
+    public JsonObject? CaptureInputs()
+    {
+        lock (_historyGate)
+        {
+            if (_inputLog == null && _commandLog == null) return null;
+            var inputs = new JsonArray();
+            bool hidden = false;
+            int last = 0;
+            void Add(int tick, JsonNode input)
+            {
+                inputs.Add((JsonNode)new JsonObject { ["tick"] = tick, ["input"] = input });
+                last = tick;
+            }
+            void AddCommand(int tick, PlayerCommand command)
+            {
+                if (System.Text.Rune.IsLetterOrDigit(command.Text) && command.Text.Value != 'x')
+                {
+                    command = command with { Text = new('x') };
+                    hidden = true;
+                }
+                Add(tick, command.ToJson());
+            }
+            foreach (var (tick, command) in _commandLog ?? []) AddCommand(tick, command);
+            foreach (var (tick, input) in _inputLog ?? []) Add(tick, TraceData.Name(input));
+            if (_stepping && Game.Tick > last)
+            {
+                if (_commandLog != null && LastCommand != default) AddCommand(Game.Tick, LastCommand);
+                else if (_inputLog != null && LastInput != GameInput.None) Add(Game.Tick, TraceData.Name(LastInput));
+            }
+            return new JsonObject
+            {
+                ["format"] = TraceData.FormatFor(Game), ["seed"] = Game.Seed, ["tick"] = Game.Tick,
+                ["complete"] = !_historyCut, ["textHidden"] = hidden, ["inputs"] = inputs
+            };
+        }
+    }
+
     /// <summary>Whether <see cref="Reload"/> can replay to the current tick without a checkpoint.</summary>
-    public bool HasInputHistory => _inputLog != null || _commandLog != null;
+    public bool HasInputHistory => (_inputLog != null || _commandLog != null) && !_historyCut;
 
     partial void RestartHistory()
     {
         if (!_history) return;
+        lock (_historyGate) Restart();
+    }
+
+    private void Restart()
+    {
+        _historyCut = false;
         // Seek has reset the game or restored a checkpoint on the original recording.
         // Either way, the inputs consumed so far are the recording's first _next entries.
         if (_commands != null)
@@ -50,8 +119,19 @@ public sealed partial class GameSession
 
     partial void RecordInput()
     {
-        if (_commandLog != null && LastCommand != default) _commandLog.Add(new(Game.Tick, LastCommand));
-        else if (_inputLog != null && LastInput != GameInput.None) _inputLog.Add(new(Game.Tick, LastInput));
+        if (_commandLog != null && LastCommand != default) Append(_commandLog, new(Game.Tick, LastCommand));
+        else if (_inputLog != null && LastInput != GameInput.None) Append(_inputLog, new(Game.Tick, LastInput));
+    }
+
+    private void Append<T>(List<ScheduledInput<T>> log, ScheduledInput<T> entry) where T : struct
+    {
+        lock (_historyGate)
+        {
+            log.Add(entry);
+            if (_historyLimit == 0 || log.Count <= (_historyCut ? 2 * RecentInputs : _historyLimit)) return;
+            log.RemoveRange(0, log.Count - RecentInputs);
+            _historyCut = true;
+        }
     }
 
     /// <summary>

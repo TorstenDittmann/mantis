@@ -266,7 +266,7 @@ public partial class GpuHost
     {
         string program = mapped ? "motionmapped" : "motion";
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex)
-            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
+            : VertexFunction(vertexCode);
         nint fragment = 0;
         try
         {
@@ -437,7 +437,11 @@ public partial class GpuHost
                     (uniforms.PbrBase, uniforms.PbrRegion) = (pbr.BaseColor, pbr.Region);
                 }
                 Push(commands, uniforms);
-                if (moved != null) PushVertexSurface(commands, moved);
+                if (moved != null)
+                {
+                    PushVertexSurface(commands, moved);
+                    BindVertexTextures(pass, moved);
+                }
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
                 bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };

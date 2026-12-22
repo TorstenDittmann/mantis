@@ -36,6 +36,8 @@ public partial class GpuHost : IDisposable
     public int RenderWidth { get; private set; }
     public int RenderHeight { get; private set; }
     public string Driver { get; }
+    /// <summary>The graphics driver's name and version as its backend reports them. Some backends report nothing.</summary>
+    public string DriverVersion { get; } = "";
     public int DrawCalls { get; private set; }
     /// <summary>Submitted triangles over all passes. Indirect work requires CaptureResidentCounts.</summary>
     public long Triangles { get; private set; }
@@ -78,6 +80,7 @@ public partial class GpuHost : IDisposable
             Height = height;
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
+            DriverVersion = GetGPUDeviceDescription(_device);
             _deviceMs = SinceCreated;
             OpenPipelineCache(window != null);
             _cacheMs = SinceCreated - _deviceMs;
@@ -625,7 +628,7 @@ public partial class GpuHost : IDisposable
         SurfaceMaps? previousMaps = null;
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
-        ShaderMaterial? boundTextures = null;
+        ShaderMaterial? boundTextures = null, boundVertexTextures = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -734,6 +737,11 @@ public partial class GpuHost : IDisposable
                 boundTextures = shading;
             }
             else if (!own) boundTextures = null;
+            if (moved && !ReferenceEquals(boundVertexTextures, shading))
+            {
+                BindVertexTextures(pass, shading!);
+                boundVertexTextures = shading;
+            }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))

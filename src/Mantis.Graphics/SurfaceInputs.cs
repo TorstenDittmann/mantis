@@ -10,6 +10,8 @@ public partial class GpuHost
 {
     // Slots of a surface program after the lit nine: the opaque copy, then four material textures.
     private const uint SceneColorSlot = 9, GlobalTextureSlot = 14;
+    // A vertex function's slots: the surface's four textures, then the two global textures.
+    private const uint VertexSamplers = SurfaceShader.TextureLimit + MaterialGlobals.TextureLimit;
     private static readonly TextureMap White = new(Atlas.White, 0, 33071, 33071, 9728, 9728);
 
     private readonly Dictionary<VolumeTexture, nint> _volumes = [];
@@ -132,5 +134,22 @@ public partial class GpuHost
             bindings[5 + i] = _globals?.TextureAt(i) is { } map ? ImageBinding(map, _globals.IsColor(i)) : white;
         if (mapped) BindGPUFragmentSamplers(pass, GlobalTextureSlot, bindings[5..], 2);
         else BindGPUFragmentSamplers(pass, SceneColorSlot, bindings, 7);
+    }
+
+    // Bind the 2D textures a vertex function reads. Every pass that moves the mesh needs them, shadows included.
+    // Volumes stay with the fragment stage, so their slots hold white.
+    private void BindVertexTextures(nint pass, ShaderMaterial shading)
+    {
+        var shader = shading.Shader;
+        if (shader.Vertex is not { ReadsTextures: true }) return;
+        Span<GPUTextureSamplerBinding> bindings = stackalloc GPUTextureSamplerBinding[(int)VertexSamplers];
+        bindings.Fill(ImageBinding(White, false));
+        for (int i = 0; i < shader.Textures.Count; i++)
+            if (shading.TextureAt(i) is TextureMap map)
+                bindings[i] = ImageBinding(map, shader.Textures[i].Kind == MaterialTextureKind.Color);
+        for (int i = 0; i < MaterialGlobals.TextureLimit; i++)
+            if (_globals?.TextureAt(i) is { } map)
+                bindings[SurfaceShader.TextureLimit + i] = ImageBinding(map, _globals.IsColor(i));
+        BindGPUVertexSamplers(pass, 0, bindings, VertexSamplers);
     }
 }
