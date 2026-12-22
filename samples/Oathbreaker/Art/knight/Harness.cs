@@ -40,13 +40,36 @@ static class Anatomy
         new((.90, .024), (.97, .028), (1.04, .036), (1.10, .042), (1.15, .043), (1.195, .041), (1.23, .042), (1.31, .046), (1.38, .048), (1.45, .050), (1.52, .045)));
 }
 
+/// <summary>The surface over the left shoulder: s is the way in metres from the neck over the joint and down the arm, a turns around the arm from its front (90) to its back (-90).</summary>
+static class Way
+{
+    const double R = .108, Cx = .181, Cy = 1.466, Start = -47;
+    public const double Dome = R * 118 * PI / 180;
+    static readonly Curve Half = new((0, .086), (.05, .104), (.11, .116), (.19, .116), (.26, .098), (.34, .078), (.44, .070)), Depth = new((0, .042), (.06, .052), (.12, .058), (.20, .068), (.28, .078), (.42, .078));
+    public static double Deep(double s) => Depth.At(s);
+    static (double X, double Y, double Nx, double Ny) Path(double s)
+    {
+        double beta = Start + s / R * 180 / PI;
+        if (beta <= 90) { double b = beta * PI / 180; return (Cx + R * Sin(b), Cy + R * Cos(b), Sin(b), Cos(b)); }
+        double rest = s - (90 - Start) * PI / 180 * R; return (Cx + R - .10 * rest, Cy - rest, 1, .1);
+    }
+    public static P Shoulder(double s, double a, double push)
+    {
+        var (x, y, nx, ny) = Path(s); double t = a * PI / 180, h = Half.At(s), d = Depth.At(s);
+        // The wing in front stays short of the breast and the one behind covers the shoulder blade.
+        double z = (h + push) * Sin(t), drop = (d + push) * (1 - Cos(t)) - push;
+        double hang = (a > 0 ? .058 : .046) * Pow(1 - Cos(t), 1.3);
+        return V(x - nx * drop, y - ny * drop - hang, -.012 + z * (z < 0 ? 1.10 : 1));
+    }
+}
+
 /// <summary>A gothic field harness: cuirass, fauld and tassets, and for each side a shoulder, an arm, a gauntlet, a leg and a foot.</summary>
 static class Harness
 {
-    const double Steel = .0014;
+    public const double Steel = .0014;
 
     /// <summary>A plate wrapped around a limb between two edges that may curve.</summary>
-    static void Wrap(this Smith smith, string name, Limb limb, Func<double, (double From, double To)> span, Func<double, double> low, Func<double, double> high,
+    public static void Wrap(this Smith smith, string name, Limb limb, Func<double, (double From, double To)> span, Func<double, double> low, Func<double, double> high,
         Func<double, double, double, double> push, int columns, int rows, double lowRoll = 1, double highRoll = 1, double sideRoll = 0, double thickness = Steel)
     {
         smith.Plate(name, columns, Rows.Edged(rows), (u, v) =>
@@ -60,7 +83,7 @@ static class Harness
     }
 
     /// <summary>A plate that closes around a limb.</summary>
-    static void Tube(this Smith smith, string name, Limb limb, Func<double, double> low, Func<double, double> high,
+    public static void Tube(this Smith smith, string name, Limb limb, Func<double, double> low, Func<double, double> high,
         Func<double, double, double, double> push, int columns, int rows, double lowRoll = 1, double highRoll = 1, double thickness = Steel) =>
         smith.Plate(name, columns, Rows.Edged(rows), (u, v) =>
         {
@@ -68,7 +91,7 @@ static class Harness
             return limb.At(y, phi, push(phi, y, v) + lowRoll * Rolled(y - lo) + highRoll * Rolled(hi - y));
         }, thickness, closed: true);
 
-    static double Near(double phi, double at) => Abs(IEEERemainder(phi - at, 360));
+    public static double Near(double phi, double at) => Abs(IEEERemainder(phi - at, 360));
 
     public static void Trunk(Smith smith)
     {
@@ -135,31 +158,14 @@ static class Harness
     {
         var arm = Anatomy.Arm;
         // ---- shoulder. A dome over the joint, then four lames that follow the upper arm.
-        const double R = .108, Cx = .181, Cy = 1.466, Start = -47, Dome = 118;
-        double domeLength = R * Dome * PI / 180;
-        (double X, double Y, double Nx, double Ny) Path(double s)
-        {
-            double beta = Start + s / R * 180 / PI;
-            if (beta <= 90) { double b = beta * PI / 180; return (Cx + R * Sin(b), Cy + R * Cos(b), Sin(b), Cos(b)); }
-            double rest = s - (90 - Start) * PI / 180 * R; return (Cx + R - .10 * rest, Cy - rest, 1, .1);
-        }
-        var half = new Curve((0, .086), (.05, .104), (.11, .116), (.19, .116), (.26, .098), (.34, .078), (.44, .070));
-        var deep = new Curve((0, .042), (.06, .052), (.12, .058), (.20, .068), (.28, .078), (.42, .078));
-        P Shoulder(double s, double a, double push, double wrap)
-        {
-            var (x, y, nx, ny) = Path(s); double t = a * PI / 180, h = half.At(s), d = deep.At(s);
-            // The wing in front stays short of the breast and the one behind covers the shoulder blade.
-            double z = (h + push) * Sin(t), drop = (d + push) * (1 - Cos(t)) - push;
-            double hang = (a > 0 ? .058 : .046) * Pow(1 - Cos(t), 1.3);
-            return V(x - nx * drop, y - ny * drop - hang, -.012 + z * (z < 0 ? 1.10 : 1));
-        }
+        double domeLength = Way.Dome;
         smith.Plate("arm_cop.L", 73, Rows.Even(48), (u, v) =>
         {
-            double s = v * domeLength, a = -88 + 176 * Rows.Edge(u), r = Max(.045, deep.At(s));
+            double s = v * domeLength, a = -88 + 176 * Rows.Edge(u), r = Max(.045, Way.Deep(s));
             double ridge = .0060 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) * Smooth(0, .25, v);
             double flute = .0034 * Flute(a / 15) * Smooth(.18, .40, v) * Smooth(.98, .80, v) * Smooth(78, 55, Abs(a)) * Smooth(8, 20, Abs(a));
             double edge = Rolled((s, .7 * Smooth(82, 50, Abs(a))), (domeLength - s, 1), ((88 - Abs(a)) * PI / 180 * r, 1));
-            return Shoulder(s, a, .0060 + ridge + flute + edge, 1);
+            return Way.Shoulder(s, a, .0060 + ridge + flute + edge);
         }, Steel);
         smith.Bind("arm_cop.L", "cop.L");
         for (int k = 0; k < 4; k++)
@@ -168,7 +174,7 @@ static class Harness
             smith.Plate($"arm_spaudler{k}.L", 57, Rows.Even(15), (u, v) =>
             {
                 double w = 86 - 4 * lame, a = (2 * Rows.Edge(u) - 1) * w, s = from + v * (length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4));
-                return Shoulder(s, a, .0036 * v - .0090 * Pow(1 - v, 1.7) - .0012 * lame + .0045 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) + .9 * Rolled(from + length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4) - s), 1);
+                return Way.Shoulder(s, a, .0036 * v - .0090 * Pow(1 - v, 1.7) - .0012 * lame + .0045 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) + .9 * Rolled(from + length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4) - s));
             }, Steel);
             smith.Bind($"arm_spaudler{k}.L", "cop.L", "lame.L", .25 * (k + 1));
         }
@@ -234,7 +240,7 @@ static class Harness
     }
 
     /// <summary>A fluted fan plate that guards the side of a joint. Its narrow lobe points toward <paramref name="lobe"/> degrees from the front.</summary>
-    static void Fan(Smith smith, string name, (double X, double Y, double Z) at, double tall, double deep, double lobe) =>
+    public static void Fan(Smith smith, string name, (double X, double Y, double Z) at, double tall, double deep, double lobe) =>
         smith.Plate(name, 72, [.. Rows.Even(10).Select(v => .09 + .91 * v)], (u, v) =>
         {
             double a = u * 71 / 72 * 2 * PI, notch = 1 - .17 * Pow(Max(0, 1 - Abs(IEEERemainder(a - lobe * PI / 180, 2 * PI)) / .5), 1.3);

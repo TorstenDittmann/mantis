@@ -12,6 +12,12 @@ static class Flesh
     public sealed record Skin(Vec[] Position, Vec[] Normal, int[] Index, SkinWeight[] Weights);
     public readonly record struct SkinWeight(int A, int B, int C, int D, Vector4 W);
 
+    /// <summary>What sets one body apart from another: how the skin is reshaped after it has grown, where the skirt ends and what covers each place.</summary>
+    public sealed record Build(Func<Vec, Vec> Shape, float Hem, Func<string, Vec, string> Cover)
+    {
+        public static readonly Build Knight = new(p => p, .742f, Flesh.Cover);
+    }
+
     static float Section(Limb limb, Vec p, float low, float high, float round = .03f)
     {
         double y = Math.Clamp(p.Y, low, high); float dx = p.X - (float)limb.Cx.At(y), dz = p.Z - (float)limb.Cz.At(y);
@@ -57,22 +63,23 @@ static class Flesh
         return Vec.Normalize(new(body(p + new Vec(e, 0, 0)) - body(p - new Vec(e, 0, 0)), body(p + new Vec(0, e, 0)) - body(p - new Vec(0, e, 0)), body(p + new Vec(0, 0, e)) - body(p - new Vec(0, 0, e))));
     }
 
-    public static (string Name, Skin Skin)[] Pieces() =>
+    public static (string Name, Skin Skin)[] Pieces(Build build) => [.. Grown(build.Hem).Select(p => (p.Name, p.Skin with { Position = [.. p.Skin.Position.Select(build.Shape)] }))];
+    static (string Name, Skin Skin)[] Grown(float hem) =>
     [
         ("body_torso", Grow(Torso, TorsoWeights, new(-.31f, .72f, -.19f), new(.31f, 1.75f, .23f))),
         ("body_arm.L", Grow(Arm, ArmWeights, new(.04f, .78f, -.13f), new(.30f, 1.60f, .13f), .0075f)),
         ("body_leg.L", Grow(Leg, LegWeights, new(-.02f, -.02f, -.17f), new(.25f, 1.02f, .24f))),
-        ("body_skirt", Skirt()),
+        ("body_skirt", Skirt(hem)),
     ];
 
     /// <summary>A short skirt of mail with a dagged hem. It closes the crotch and swings with both thighs.</summary>
-    static Skin Skirt()
+    static Skin Skirt(float end)
     {
         const int Columns = 144, Rows = 22;
         var position = new Vec[2 * Columns * (Rows + 1)]; var normal = new Vec[position.Length]; var weights = new SkinWeight[position.Length]; var index = new List<int>();
         Vec At(float u, float v, float inside)
         {
-            float phi = u * Tau, s = Sin(phi), c = Cos(phi), hem = .742f + .024f * Abs(2 * (u * 18 - Floor(u * 18)) - 1), y = float.Lerp(.962f, hem, v), k = Turn.Smooth(.965f, .80f, y);
+            float phi = u * Tau, s = Sin(phi), c = Cos(phi), hem = end + .024f * Abs(2 * (u * 18 - Floor(u * 18)) - 1), y = float.Lerp(.962f, hem, v), k = Turn.Smooth(.965f, .80f, y) + .5f * Turn.Smooth(.80f, .45f, y);
             return new((float.Lerp(.176f, .222f, k) - inside) * s, y, (c > 0 ? float.Lerp(.116f, .138f, k) : float.Lerp(.132f, .154f, k)) * c - inside * c);
         }
         for (int side = 0; side < 2; side++) for (int j = 0; j <= Rows; j++) for (int i = 0; i < Columns; i++)
