@@ -105,6 +105,8 @@ The shadow stage draws the sun first and then the local projections into one dep
 | Review | 128 px | 1.5 MiB | 3 MiB | 6 MiB |
 | Standard and cinematic | 256 px | 6 MiB | 12 MiB | 24 MiB |
 
+`Scene.LocalShadowSize` sets the tile edge itself: 128, 256 or 512 pixels, at any quality. A tile covers the whole cone of a spotlight, so a narrow cone also gives a sharper shadow. Use 512 where a shadow is the subject of the picture, such as a figure thrown on a wall. It takes four times the memory of 256: 24 MiB up to a budget of 24.
+
 The engine releases the atlas on the first frame with no active local shadows. Memory figures assume four bytes per depth sample and exclude driver padding.
 
 [Project surfaces](surface-shaders.md) prepared by an older SDK keep working while at most four lights ask and the budget is 24 or less, but do not fade. Beyond that the frame fails with a message that names the surface. Run `mantis prepare` to update it.
