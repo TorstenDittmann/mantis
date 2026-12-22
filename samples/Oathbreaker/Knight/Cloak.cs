@@ -21,6 +21,8 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     public Vector4 Lining { get; init; } = new(.070f, .0055f, .006f, .9f);
     /// <summary>How much light shines through it.</summary>
     public float Sheer { get; init; }
+    /// <summary>How far feathers or plates stand out under it below the belt, in metres.</summary>
+    public float Train { get; init; }
     /// <summary>Points along the hem, like the wing of a bat, and how far they hang below it in metres.</summary>
     public int Points { get; init; }
     public float Dag { get; init; }
@@ -34,7 +36,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
     {
-        Lining = new(.24f, .007f, .010f, .42f), Sheer = 1.8f, Plumage = 1, Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
+        Lining = new(.19f, .0056f, .009f, .46f), Sheer = 3.4f, Train = .15f, Plumage = 1, Points = 9, Dag = .13f, Wings = [("wings", 27, 39, 60), ("unveil", 42, 60, 84)],
     };
 }
 
@@ -43,7 +45,7 @@ internal sealed class Cloak
 {
     private const int Columns = 36, Rows = 28;
     private readonly ClothDesign _design; private readonly Cloth _cloth; private readonly Vector3[] _targets, _now; private readonly Drape _cut; private readonly float[] _across; private readonly Sheet _close, _plain; private bool _hung;
-    private readonly ClothCollider[] _body = new ClothCollider[17];
+    private readonly ClothCollider[] _body = new ClothCollider[18];
     private static readonly Dictionary<Drape, (Mantis.Rendering.ShaderMaterial Look, SurfaceMaps Maps)> Woven = [];
 
     public Cloak(Drape cut)
@@ -172,6 +174,7 @@ internal sealed class Cloak
         }
         // The plates over the seat stand out behind, and so do the edges of the back plate.
         _body[n++] = Bar(At(Rig.Hips, .10f, .0f, -.075f), At(Rig.Hips, -.10f, .0f, -.075f), .135f, .135f); _body[n++] = Bar(At(Rig.Chest, .09f, .05f, -.050f), At(Rig.Chest, -.09f, .05f, -.050f), .118f, .118f);
+        _body[n++] = Bar(At(Rig.Hips, 0, -.04f, -.08f), At(Rig.Hips, 0, -.36f - _cut.Train, -.05f - _cut.Train), .12f, .06f + .5f * _cut.Train);
         _body[n++] = ClothCollider.Plane(wearer.Feet, Vector3.UnitY);
         _cloth.Step(_targets, wind, _body);
     }

@@ -9,11 +9,18 @@ void surface(inout Surface s, SurfaceInput i) {
     // A twill: ribs of two millimetres that climb at forty-five degrees, and the fuzz over them.
     float grain = length(fwidth(p)), near = 1. - smoothstep(.00035, .0011, grain); float ribs = sin((p.x + p.y) * 2600.), rib = mix(.5, ribs * .5 + .5, near), nap = mix(.5, noise2(p * vec2(700., 240.)), 1. - smoothstep(.0004, .0012, grain)), felt = mix(.5, noise2(p * 150.), 1. - smoothstep(.002, .006, grain));
     vec3 cloth = s.baseColor; float metal = s.metallic, rough = s.roughness;
-    if (within) { cloth = mix(lining.rgb * (.7 + .5 * noise2(p * vec2(23., 3.))), vec3(.045, .033, .024), dirt * .7); metal = 0.; rough = mix(lining.w, .95, dirt); }
+    // Light finds the veins in a thin lining, as in the wing of a bat: one along each fold, and branches that leave it upward.
+    float vein = 1.;
+    if (ells.w > 0.) {
+        float wide = 2. * mix(ells.x, ells.y, i.uv.y) / 9., away = abs(fract(i.uv.x * 9. + .5) - .5) * wide, wander = noise2(p * 7.) * .11 + noise2(p * 23.) * .025, along = (p.y + away * 1.25 + wander) * 7.5, twig = abs(fract(along) - .5) / 7.5, fork = abs(fract(along * 2.6 + .3) - .5) / 19.5;
+        float thick = .0045 * clamp(1.2 - 1.6 * away / wide, .15, 1.);
+        vein = (.22 + .78 * smoothstep(.003, .013, away + .006 * (noise2(p * 40.) - .5))) * (.45 + .55 * smoothstep(thick * .5, thick * 1.6, twig)) * (.74 + .26 * smoothstep(thick * .25, thick, fork)) * (.62 + .7 * noise2(p * 3.1 + 2.));
+    }
+    if (within) { cloth = mix(lining.rgb * vein * (.7 + .5 * noise2(p * vec2(23., 3.))), vec3(.045, .033, .024), dirt * .7); metal = 0.; rough = mix(lining.w, .95, dirt); }
     cloth *= mix(.72 + .56 * rib, 1., clamp(metal * 1.4, 0., 1.) * .5) * (.80 + .40 * nap) * (.86 + .28 * felt);
     vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1); vec2 mx = dFdx(p), my = dFdy(p), slope = vec2(cos((p.x + p.y) * 2600.)) * .20 * near + (vec2(noise2(p * 150. + vec2(.3, 0.)), noise2(p * 150. + vec2(0., .3))) - noise2(p * 150.)) * .35 * (1. - smoothstep(.002, .006, grain));
     vec3 lift = (r1 * dot(slope, mx) + r2 * dot(slope, my)) * sign(det) / max(abs(det), 1e-14); lift *= min(1., .6 / max(length(lift), 1e-6)); n = normalize(n - lift);
     // The nap stands off the cloth and catches light along every edge.
-    float down = pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 4.); cloth += (cloth * 1.4 + vec3(.004)) * down * (1. - metal);
-    s.normal = n; s.baseColor = cloth; s.metallic = metal; s.roughness = rough; s.occlusion = 1. - .35 * dirt; s.translucency = lining.rgb * ells.w * (.7 + .6 * felt) * (1. - metal);
+    float down = pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 4.); cloth += (cloth * 1.4 + vec3(.0025)) * down * (1. - metal);
+    s.normal = n; s.baseColor = cloth; s.metallic = metal; s.roughness = rough; s.occlusion = 1. - .35 * dirt; s.translucency = lining.rgb * ells.w * vein * (.7 + .6 * felt) * (1. - metal);
 }

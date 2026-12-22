@@ -91,12 +91,14 @@ internal static class Loom
                 float quill = 0, barb = 0, shade = 0, plume = 0;
                 if (cut.Plumage > 0)
                 {
-                    const float Row = .074f, Long = .176f; int count = 15; int top = (int)Floor(down / Row);
-                    for (int r = top - 2; r <= top; r++)
+                    const float Row = .072f, Long = .31f; const int Count = 21; int top = (int)Floor(down / Row);
+                    for (int r = top - 4; r <= top; r++)
                     {
-                        float t = (down - r * Row) / Long, g = u * count + (r & 1) * .5f, s = (g - Floor(g) - .5f) * 2, w = 1.06f * Sqrt(Max(0, 1 - Pow(Max(0, t * 1.55f - .55f), 2.2f))); if (t is < 0 or > 1 || Abs(s) > w) continue;
-                        float reach = 2 * half / count * .5f, inward = (w - Abs(s)) * reach; float split = Hash((int)Floor(g) + r * 57, 3); float notch = Ease(.0f, .006f, Abs(t - .55f - .3f * split - Abs(s) * .13f) * Long) + (Abs(s) < .25f ? 1 : 0);
-                        plume = 1; shade = Ease(0, .010f, inward) * Min(1, notch); quill = Line(s * reach, .0022f * (1 - .6f * t), .001f); barb = Sin((t * Long * 1.0f - Abs(s) * reach * 1.25f) * 1700 + (s > 0 ? 1.3f : 0)); break;
+                        // Each keeps its own length, lean and split. Its tip is a point.
+                        float g = u * Count + (r & 1) * .5f, s = (g - Floor(g) - .5f) * 2; int which = (int)Floor(g) + r * 57; float t = (down - r * Row) / (Long * (.86f + .22f * Hash(which, 1))); if (t is < 0 or > 1) continue; s += (Hash(which, 2) - .5f) * .35f * t * t;
+                        float w = 1.10f * Pow(1 - Pow(t, 3.2f), .62f), split = .45f + .45f * Hash(which, 3); if (Abs(s) > w) continue; float reach = half / Count, inward = (w - Abs(s)) * reach;
+                        if (t > .4f && Abs(t - split - .16f * (1 - Abs(s))) * Long < .0016f * Ease(.12f, .5f, Abs(s)) && Hash(which, 4) > .5f) continue;
+                        plume = 1; shade = Ease(0, .0045f, inward) * (.35f + .65f * Ease(.15f, .95f, t)); quill = Line(s * reach, .0016f * (1 - .7f * t), .001f) * Ease(1, .8f, t); barb = Sin((t * Long - Abs(s) * reach * 1.5f) * 1150 + Hash(which, 5) * 6); break;
                     }
                 }
 
@@ -109,13 +111,13 @@ internal static class Loom
                 var dye = new Vector3(cut.Cloth.X, cut.Cloth.Y, cut.Cloth.Z); var wool = dye * (.74f + .34f * b + .30f * (l - .5f) + .22f * (f - .5f)); float grey = Vector3.Dot(dye, new(.5f, .3f, .2f));
                 wool = Vector3.Lerp(wool, Vector3.Lerp(wool, new Vector3(grey), .25f) * 1.45f + new Vector3(.016f, .009f, .003f), sun * .85f * (1 - ghost)); wool = Vector3.Lerp(wool, dye * new Vector3(.62f, .45f, .5f) * (.75f + .4f * f), ghost * .85f);
                 wool = Vector3.Lerp(wool, new Vector3(.030f, .024f, .021f) * (.7f + .6f * l), other); wool = Vector3.Lerp(wool, new Vector3(.052f, .037f, .025f) * (.45f + .8f * f + .3f * l), mud * .85f); wool = Vector3.Lerp(wool, new Vector3(.004f, .003f, .003f), Max(burnt * .95f, Max(slit, needle * .8f)));
-                if (cut.Plumage > 0) wool = Vector3.Lerp(wool, new Vector3(.0075f, .0085f, .0140f) * (.55f + .5f * shade + .35f * quill), plume * cut.Plumage);
+                if (cut.Plumage > 0) wool = Vector3.Lerp(wool, new Vector3(.0085f, .0095f, .0150f) * (.25f + 1.0f * shade + .5f * quill + .16f * barb * shade), plume * cut.Plumage);
                 wool = Vector3.Lerp(wool, new Vector3(.16f, .125f, .085f) * (.6f + .6f * f), stitch); wool = Vector3.Lerp(wool, new Vector3(.20f, .195f, .19f), silver * .85f); wool = Vector3.Lerp(wool, new Vector3(cut.Border.X, cut.Border.Y, cut.Border.Z) * (.55f + .45f * Sin((run + rim * .8f) * 2300)), gold * (1 - mud * .7f));
 
-                float rough = cut.Cloth.W; if (plume > 0) rough = float.Lerp(rough, .40f + .13f * barb + .2f * (1 - shade), cut.Plumage); rough = float.Lerp(rough, .45f, Max(gold, silver)); rough = float.Lerp(rough, .97f, mud);
+                float rough = cut.Cloth.W; if (plume > 0) rough = float.Lerp(rough, .78f + .07f * barb + .16f * (1 - shade) - .14f * quill, cut.Plumage); rough = float.Lerp(rough, .45f, Max(gold, silver)); rough = float.Lerp(rough, .97f, mud);
                 float crease = 1 - Abs(2 * At(broad, side * .8f + down * .3f, down * .55f + .1f) - 1), small = 1 - Abs(2 * At(fine, side * .45f, down * .30f) - 1), seam = Min(Abs(u - 1 / 3f), Abs(u - 2 / 3f)) * 2 * half;
                 height[i] = cut.Torn * (.0050f * Pow(crease, 4) + .0022f * Pow(small, 3)) + .0008f * f + .0012f * Max(gold, silver * .7f) + .0014f * stitch - .0016f * slit + .0016f * welt + .0009f * other - .0009f * needle + .0010f * mud * f + (.0010f * (1 - Ease(.002f, .010f, seam)) - .0012f * Line(seam, .0008f)) * (cut.Plumage > 0 ? 0 : 1)
-                    + cut.Plumage * plume * (.0016f * shade + .0010f * quill + .00016f * barb);
+                    + cut.Plumage * plume * (.0011f * shade + .0008f * quill + .00011f * barb);
                 paint[4 * i] = Tone(wool.X); paint[4 * i + 1] = Tone(wool.Y); paint[4 * i + 2] = Tone(wool.Z); paint[4 * i + 3] = Byte(.5f + hole / .004f);
                 feel[4 * i] = Byte(1 - mud); feel[4 * i + 1] = Byte(rough); feel[4 * i + 2] = Byte(Max(gold, silver * .8f) * (1 - mud) * .75f); feel[4 * i + 3] = 255;
             }
