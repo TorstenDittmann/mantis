@@ -59,11 +59,17 @@ Levels arrive together: the image is sent again with all levels it needs, and th
 
 Web exports with separate files, the default, already fetch the sharper levels of a texture in the background, one texture per frame and only in the encoding the device samples. There `StreamedImage` leaves the work to them and `span` has no effect. See [web exports](assets.md#web-exports).
 
+## Plants
+
+[`TerrainFoliage`](terrain.md#place-plants-on-workers) places the plants of new terrain tiles on worker threads when its `Background` is set. It uses `Loads`, `Ahead` and `Wait` from here, counts its own loads, and has its own limit for memory.
+
 ## What loads first, and what leaves
 
 Detail in view comes first, then detail in range behind the camera, then what comes into range within `Ahead` world units, each nearest first. Use at least the distance the camera covers while a detail loads. The uploads share the [budget of streamed areas](mesh-memory.md#stream-an-area), `GpuHost.StreamBytesPerFrame`.
 
 Nothing is thrown away just because the camera turned. Detail leaves when something nearer needs its place, the longest unused first. When the view itself needs more than `GpuBytes`, the farthest detail keeps its standby. Loads stop when the camera no longer needs them. `CpuBytes` covers loads and data that waits for its upload. The rest keeps detail that already left the graphics memory, or soon may, for a return without another read. A single detail larger than that loads alone.
+
+Levels that [blend](visibility.md) stay a fifth beyond the end of their range. They load, and keep their place, for that whole distance.
 
 Neither budget covers standbys and previews, nor the instance lists.
 
