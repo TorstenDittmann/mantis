@@ -1,0 +1,21 @@
+{
+  "format": "mantis.route/1",
+  "name": "wilderness",
+  "project": "../../samples/Wilderness",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "seed": 0,
+  "passes": ["shadows", "direct"],
+  "segments": [
+    { "name": "trailhead", "tick": 240, "until": 300, "stride": 30 },
+    { "name": "forest", "tick": 1440, "until": 1500, "stride": 30 },
+    { "name": "ferns", "tick": 2240, "until": 2300, "stride": 30 },
+    { "name": "clearing", "tick": 4240, "until": 4300, "stride": 30 },
+    { "name": "climb", "tick": 7440, "until": 7500, "stride": 30 },
+    { "name": "ridge", "tick": 11840, "until": 11900, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

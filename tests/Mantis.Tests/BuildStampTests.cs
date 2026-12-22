@@ -123,8 +123,8 @@ public sealed class BuildStampTests : IDisposable
     {
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "templates", "game", "Game.csproj")));
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "Directory.Build.props")));
-        // BridgeWakes can embed files from a folder that a site export chooses.
+        // BridgeWakes can embed files from a folder that a site export chooses. Spanbreaker compiles the source of BridgeWakes.
         foreach (string path in Directory.GetFiles(Path.Combine(Root(), "samples"), "Game.csproj", SearchOption.AllDirectories))
-            Assert.Equal(!path.Contains("BridgeWakes", StringComparison.Ordinal), BuildStamp.Understood(path));
+            Assert.Equal(!path.Contains("BridgeWakes", StringComparison.Ordinal) && !path.Contains("Spanbreaker", StringComparison.Ordinal), BuildStamp.Understood(path));
     }
 }

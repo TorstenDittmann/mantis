@@ -22,6 +22,11 @@ public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] 
     /// a vertex function reads as i.instance.w and can use to shrink the plant before it goes.
     /// </summary>
     public float Dense { get; init; } = .5f;
+    /// <summary>
+    /// Dissolve plants from one level into the next and over the last fifth of their distance. False switches at once.
+    /// Plants that dissolve draw both levels for a while.
+    /// </summary>
+    public bool Blend { get; init; } = true;
     /// <summary>How far plants lean with the ground, from 0 for upright trees to 1 for grass.</summary>
     public float Tilt { get; init; }
     /// <summary>Largest distance in world units that a vertex function moves a vertex out of the resting mesh.</summary>
@@ -67,6 +72,24 @@ public sealed class TerrainFoliage : IDisposable
         public bool Stale;
     }
 
+    /// <summary>The plants of a tile before the scene has them. Any thread can make them.</summary>
+    private sealed class Plan
+    {
+        public int Plants;
+        public Vector3 Min = new(float.PositiveInfinity), Max = new(float.NegativeInfinity);
+        public long Bytes;
+        public readonly List<(Batch Batch, int Level, float[] Reaches)> Color = [];
+        public readonly List<Batch> Casters = [];
+    }
+
+    private sealed class Job
+    {
+        public required CancellationTokenSource Stop;
+        public required Task<Plan> Plan;
+        /// <summary>The ground changed since it started.</summary>
+        public bool Stale;
+    }
+
     private sealed class Kind(FoliageLayer layer, float tileSize)
     {
         public readonly FoliageLayer Layer = layer;
@@ -76,6 +99,14 @@ public sealed class TerrainFoliage : IDisposable
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];
         public readonly Dictionary<TerrainTile, Group> Groups = [];
+        public readonly Dictionary<TerrainTile, Job> Jobs = [];
+        /// <summary>Bytes of tiles that had to leave because the plants needed too much memory.</summary>
+        public readonly Dictionary<TerrainTile, long> Refused = [];
+
+        public void Cancel(TerrainTile tile)
+        {
+            if (Jobs.Remove(tile, out var job)) job.Stop.Cancel();
+        }
 
         private static BatchBounds Bounds(FoliageLayer layer)
         {
@@ -89,10 +120,16 @@ public sealed class TerrainFoliage : IDisposable
         }
     }
 
+    // Tiles in reach come first, then those that soon will be, each nearest first.
+    private readonly record struct Want(bool Later, float Distance, int Kind, TerrainTile Tile) : IComparable<Want>
+    {
+        public int CompareTo(Want other) =>
+            (Later, Distance, Kind, Tile.Z, Tile.X).CompareTo((other.Later, other.Distance, other.Kind, other.Tile.Z, other.Tile.X));
+    }
+
     private readonly Terrain _terrain;
     private readonly Kind[] _kinds;
-    private readonly List<ScatterPoint> _points = [];
-    private readonly List<(float Distance, Kind Kind, TerrainTile Tile)> _missing = [];
+    private readonly List<Want> _missing = [], _order = [];
     private readonly List<TerrainTile> _remove = [];
     private bool _disposed;
 
@@ -128,11 +165,38 @@ public sealed class TerrainFoliage : IDisposable
     /// </summary>
     public long InstanceBytes => _kinds.Sum(k => k.Patches.Values.Sum(p => p.Bytes));
 
+    /// <summary>
+    /// Place plants on worker threads for scenes with <see cref="Scene.Details"/>. Its Loads, Ahead and Wait apply:
+    /// tiles start before they come into reach, and a frame that waits has all its plants. Densities and tints then run
+    /// on several threads at once, so they must not read anything that changes. A browser build has no worker threads
+    /// and places one tile per call.
+    /// </summary>
+    public bool Background { get; init; }
+
+    /// <summary>
+    /// Most <see cref="InstanceBytes"/>, unlimited by default. When the plants in reach need more, the farthest tiles of
+    /// all layers stay empty.
+    /// </summary>
+    public long MaxInstanceBytes
+    {
+        get;
+        set => field = value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = long.MaxValue;
+
+    /// <summary>
+    /// Tiles in reach whose plants are still on their way after the last <see cref="Append"/>, counted for each layer.
+    /// For displays and loading screens only. It depends on the speed of the machine.
+    /// </summary>
+    public int Waiting { get; private set; }
+
     /// <summary>Place everything again, for example after changing what a density returns.</summary>
     public void Clear()
     {
         foreach (var kind in _kinds)
         {
+            foreach (var job in kind.Jobs.Values) job.Stop.Cancel();
+            kind.Jobs.Clear();
+            kind.Refused.Clear();
             kind.Patches.Clear();
             kind.Groups.Clear();
         }
@@ -150,19 +214,29 @@ public sealed class TerrainFoliage : IDisposable
         if (!area.Edit)
         {
             var tile = TerrainTile.FromQuad(area.X0, area.Z0);
-            foreach (var kind in _kinds) Remove(kind, tile);
+            foreach (var kind in _kinds)
+            {
+                kind.Cancel(tile);
+                kind.Refused.Remove(tile);
+                Remove(kind, tile);
+            }
             return;
         }
         for (int z = (area.Z0 - 1) >> 5; z <= area.Z1 >> 5; z++)
             for (int x = (area.X0 - 1) >> 5; x <= area.X1 >> 5; x++)
                 foreach (var kind in _kinds)
+                {
                     if (kind.Patches.TryGetValue(new(x, z), out var patch)) patch.Stale = true;
+                    if (kind.Jobs.TryGetValue(new(x, z), out var job)) job.Stale = true;
+                    kind.Refused.Remove(new(x, z));
+                }
     }
 
     /// <summary>
     /// Append the plants around the eye of <see cref="Scene.Lighting"/>, including those outside the view, because the
     /// GPU selects them. Places new tiles, nearest first, up to a number per call that spreads the cost over frames.
-    /// Tiles with edited ground are always placed again at once.
+    /// Tiles with edited ground are always placed again at once. With <see cref="Background"/> the number limits the
+    /// finished tiles that a call takes over.
     /// </summary>
     public void Append(Scene scene, int maxTiles = int.MaxValue)
     {
@@ -172,26 +246,59 @@ public sealed class TerrainFoliage : IDisposable
         if (scene.Lighting is not { } lighting) throw new InvalidOperationException("Foliage needs lighting with a camera position.");
         var eye = lighting.EyeTime.AsVector3();
         float size = _terrain.TileSize;
+        var details = Background ? scene.Details : null;
+        bool wait = details is { Wait: true }, workers = details != null && !wait;
+        float ahead = details?.Ahead ?? 0;
+        if (wait) maxTiles = int.MaxValue;
         _missing.Clear();
-        foreach (var kind in _kinds)
+        for (int k = 0; k < _kinds.Length; k++)
         {
+            var kind = _kinds[k];
             // Keep a tile a little longer than needed, so that small movements do not place it over and over.
+            float reach = kind.Layer.Reach, keep = reach + ahead + size / 2;
             _remove.Clear();
             foreach (var (tile, patch) in kind.Patches)
-                if (Distance(tile) > kind.Layer.Reach + size / 2) _remove.Add(tile);
-                else if (patch.Stale) _missing.Add((-1, kind, tile));
-            foreach (var tile in _remove) Remove(kind, tile);
+                if (patch.Stale || Distance(tile) > keep) _remove.Add(tile);
+            foreach (var tile in _remove)
+            {
+                Remove(kind, tile);
+                if (Distance(tile) <= keep) Join(kind, tile, Now(kind, tile));
+            }
+            _remove.Clear();
+            foreach (var (tile, job) in kind.Jobs)
+                if (job.Stale || Distance(tile) > keep) _remove.Add(tile);
+            foreach (var tile in _remove)
+            {
+                kind.Cancel(tile);
+                // Ground that changes every tick would otherwise never show its plants.
+                if (Distance(tile) < reach) Join(kind, tile, Now(kind, tile));
+            }
             foreach (var tile in _terrain.Tiles)
-                if (Distance(tile) is var distance && distance < kind.Layer.Reach && !kind.Patches.ContainsKey(tile))
-                    _missing.Add((distance, kind, tile));
+                if (Distance(tile) is var distance && (distance < reach || workers && (distance < reach + ahead || kind.Jobs.ContainsKey(tile))) &&
+                    !kind.Patches.ContainsKey(tile))
+                    _missing.Add(new(distance >= reach, distance, k, tile));
         }
-        _missing.Sort(static (a, b) => (a.Distance, a.Tile.Z, a.Tile.X).CompareTo((b.Distance, b.Tile.Z, b.Tile.X)));
-        foreach (var (distance, kind, tile) in _missing)
+        _missing.Sort();
+        Fit();
+        for (int i = 0; i < _missing.Count;)
         {
-            if (distance >= 0 && maxTiles-- <= 0) break;
-            Remove(kind, tile);
-            Place(kind, tile);
+            var (_, _, k, tile) = _missing[i];
+            var kind = _kinds[k];
+            kind.Jobs.TryGetValue(tile, out var job);
+            if (workers && job is not { Plan.IsCompleted: true })
+            {
+                i++;
+                continue;
+            }
+            if (maxTiles-- <= 0) break;
+            _missing.RemoveAt(i);
+            kind.Jobs.Remove(tile);
+            Join(kind, tile, job?.Plan.GetAwaiter().GetResult() ?? Now(kind, tile));
+            // This can take tiles after this one off the list.
+            Fit();
         }
+        if (workers) Start(details!.Loads);
+        Waiting = _missing.Count(static want => !want.Later);
         foreach (var kind in _kinds)
         {
             if (kind.Layer.Shadow != null)
@@ -203,11 +310,74 @@ public sealed class TerrainFoliage : IDisposable
             }
         }
 
+        Plan Now(Kind kind, TerrainTile tile) => Place(kind.Layer, kind.Box, kind.Fades, tile, _terrain.Samples(tile), _terrain.CellSize, default);
+
+        // Make room by dropping the farthest tiles, whether they are placed or only wanted.
+        void Fit()
+        {
+            if (MaxInstanceBytes == long.MaxValue) return;
+            _order.Clear();
+            _order.AddRange(_missing);
+            for (int k = 0; k < _kinds.Length; k++)
+                foreach (var tile in _kinds[k].Patches.Keys)
+                {
+                    // Tiles at the edge of the memory would otherwise replace each other over and over.
+                    float distance = Distance(tile);
+                    _order.Add(new(distance >= _kinds[k].Layer.Reach, wait ? distance : distance * .8f, k, tile));
+                }
+            _order.Sort();
+            long left = MaxInstanceBytes;
+            int kept = 0;
+            for (; kept < _order.Count; kept++)
+            {
+                var (kind, tile) = (_kinds[_order[kept].Kind], _order[kept].Tile);
+                left -= kind.Patches.TryGetValue(tile, out var patch) ? patch.Bytes : kind.Refused.GetValueOrDefault(tile);
+                if (left < 0) break;
+            }
+            foreach (var want in _order.Skip(kept))
+            {
+                var kind = _kinds[want.Kind];
+                kind.Cancel(want.Tile);
+                if (kind.Patches.TryGetValue(want.Tile, out var patch)) kind.Refused[want.Tile] = patch.Bytes;
+                Remove(kind, want.Tile);
+                _missing.Remove(want);
+            }
+        }
+
         float Distance(TerrainTile tile)
         {
             var (low, high) = _terrain.Range(tile);
             var min = new Vector3((float)((double)tile.X * size), low, (float)((double)tile.Z * size));
             return Vector3.Distance(eye, Vector3.Clamp(eye, min, new(min.X + size, high, min.Z + size)));
+        }
+    }
+
+    private void Start(int loads)
+    {
+        // Finished tiles that a call did not take over yet count too, so that they do not pile up.
+        loads -= _kinds.Sum(static k => k.Jobs.Count);
+        foreach (var want in _missing)
+        {
+            if (loads <= 0) return;
+            var kind = _kinds[want.Kind];
+            if (kind.Jobs.ContainsKey(want.Tile)) continue;
+            loads--;
+            var (layer, box, fades, tile, cell) = (kind.Layer, kind.Box, kind.Fades, want.Tile, _terrain.CellSize);
+            var stop = new CancellationTokenSource();
+            var heights = _terrain.Samples(tile).ToArray();
+            if (OperatingSystem.IsBrowser())
+            {
+                kind.Jobs.Add(tile, new() { Stop = stop, Plan = Task.FromResult(Place(layer, box, fades, tile, heights, cell, default)) });
+                return;
+            }
+            kind.Jobs.Add(tile, new() { Stop = stop, Plan = Task.Run(() =>
+            {
+                var plan = Place(layer, box, fades, tile, heights, cell, stop.Token);
+                // The scene needs these bounds. It finds them ready then.
+                foreach (var (batch, _, _) in plan.Color) InstanceBlocks.Of(batch);
+                foreach (var batch in plan.Casters) InstanceBlocks.Of(batch);
+                return plan;
+            }, stop.Token) });
         }
     }
 
@@ -235,74 +405,88 @@ public sealed class TerrainFoliage : IDisposable
         if (--patch.Group.Tiles == 0) kind.Groups.Remove(GroupOf(kind, tile));
     }
 
-    private void Place(Kind kind, TerrainTile tile)
+    private static void Join(Kind kind, TerrainTile tile, Plan plan)
     {
-        var layer = kind.Layer;
-        _points.Clear();
-        layer.Scatter.Collect(_terrain, tile, _points);
-        var key = GroupOf(kind, tile);
+        var (layer, key) = (kind.Layer, GroupOf(kind, tile));
         if (!kind.Groups.TryGetValue(key, out var group)) kind.Groups.Add(key, group = new());
         group.Tiles++;
-        var patch = new Patch { Group = group, Plants = _points.Count, Min = new(float.PositiveInfinity), Max = new(float.NegativeInfinity) };
+        var patch = new Patch { Group = group, Plants = plan.Plants, Min = plan.Min, Max = plan.Max, Bytes = plan.Bytes, Casters = [.. plan.Casters] };
         kind.Patches.Add(tile, patch);
-        if (_points.Count == 0) return;
+        kind.Refused.Remove(tile);
+        foreach (var (batch, level, reaches) in plan.Color)
+        {
+            ReadOnlySpan<ResidentRange> ranges = [ResidentRange.Detail(kind.Box, layer.Levels[level].Error,
+                level + 1 < layer.Levels.Length ? layer.Levels[level + 1].Error : float.PositiveInfinity, perInstance: true)
+                with { Blend = layer.Blend }];
+            if (layer.Levels.Length == 1) ranges = [];
+            patch.Color.Add(group.Color.Add(batch, ranges, reaches, layer.Blend));
+        }
+    }
+
+    // Reads nothing that changes, so that it can run on any thread.
+    private static Plan Place(FoliageLayer layer, BatchBounds mesh, bool fades, TerrainTile tile, ReadOnlySpan<float> heights, float cell, CancellationToken stop)
+    {
+        var points = new List<ScatterPoint>();
+        layer.Scatter.Collect(heights, tile, cell, points, stop);
+        var plan = new Plan { Plants = points.Count };
+        if (points.Count == 0) return plan;
 
         // The GPU rejects blocks of 64 plants before it looks at single ones. Dense plants are therefore split into
-        // quarters of the tile, and each quarter by the distance at which its plants disappear.
-        int quarters = _points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
-        int tiers = layer.Dense < 1 ? Math.Clamp(_points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
-        float half = _terrain.TileSize / quarters;
-        var buckets = new List<Instance>[quarters * quarters * tiers];
+        // quarters of the tile, and each quarter by the distance at which its plants disappear, so that whole blocks do.
+        int quarters = points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
+        int tiers = layer.Dense < 1 ? Math.Clamp(points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
+        float size = TerrainTile.Size * cell, half = size / quarters;
+        var buckets = new List<(Instance Plant, float Vanish)>[quarters * quarters * tiers];
         for (int i = 0; i < buckets.Length; i++) buckets[i] = [];
-        foreach (var point in _points)
+        foreach (var point in points)
         {
-            int x = Math.Clamp((int)((point.Position.X - tile.X * _terrain.TileSize) / half), 0, quarters - 1);
-            int z = Math.Clamp((int)((point.Position.Z - tile.Z * _terrain.TileSize) / half), 0, quarters - 1);
+            int x = Math.Clamp((int)((point.Position.X - tile.X * size) / half), 0, quarters - 1);
+            int z = Math.Clamp((int)((point.Position.Z - tile.Z * size) / half), 0, quarters - 1);
             int tier = Math.Min((int)(point.Rank * tiers), tiers - 1);
             var tint = layer.Tint?.Invoke(point) ?? Vector3.One;
             float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
-            buckets[(z * quarters + x) * tiers + tier].Add(new(Transform(point, layer.Tilt), new(tint, kind.Fades ? vanish : 1)));
+            buckets[(z * quarters + x) * tiers + tier].Add((new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1)), vanish));
         }
 
-        var casters = new List<Batch>();
         for (int bucket = 0; bucket < buckets.Length; bucket++)
         {
             if (buckets[bucket].Count == 0) continue;
             // Few objects fill a tile this far, but a page holds a limited number.
-            foreach (var chunk in buckets[bucket].Chunk(ResidentScene.PageCapacity))
+            foreach (var plants in buckets[bucket].Chunk(ResidentScene.PageCapacity))
             {
-                var box = Bounds(chunk, kind.Box, layer.Sway);
-                patch.Min = Vector3.Min(patch.Min, box.Min);
-                patch.Max = Vector3.Max(patch.Max, box.Max);
-                float until = layer.Reach * (layer.Dense + (1 - layer.Dense) * (bucket % tiers + 1) / tiers);
+                Instance[] chunk = [.. plants.Select(static p => p.Plant)];
+                // Cards that dissolve at the end of their distance do not shrink as well.
+                var cards = fades && layer.Blend && layer.Levels.Any(static l => l.Meshes.Any(static m => m.Impostor != null))
+                    ? Array.ConvertAll(chunk, static p => p with { Color = p.Color with { W = 1 } }) : chunk;
+                float[] reaches = [.. plants.Select(static p => p.Vanish)];
+                var box = Bounds(chunk, mesh, layer.Sway);
+                plan.Min = Vector3.Min(plan.Min, box.Min);
+                plan.Max = Vector3.Max(plan.Max, box.Max);
                 for (int level = 0; level < layer.Levels.Length; level++)
                 {
-                    ReadOnlySpan<ResidentRange> ranges = [ResidentRange.Detail(kind.Box, layer.Levels[level].Error,
-                        level + 1 < layer.Levels.Length ? layer.Levels[level + 1].Error : float.PositiveInfinity, perInstance: true), new(box, 0, until)];
-                    if (layer.Levels.Length == 1) ranges = ranges[1..];
-                    foreach (var mesh in layer.Levels[level].Meshes)
+                    foreach (var part in layer.Levels[level].Meshes)
                     {
                         // A box replaces the test of single plants, so only plants that leave their mesh bounds take one.
-                        patch.Color.Add(group.Color.Add(new Batch(mesh, chunk)
+                        plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
                         {
                             Passes = RenderPass.Color, StaticTransforms = true, Bounds = layer.Sway > 0 ? box : null,
-                        }, ranges));
-                        patch.Bytes += chunk.Length * 80L;
+                        }, level, reaches));
+                        plan.Bytes += chunk.Length * 84L;
                     }
                 }
                 if (layer.Shadow is not { } shadow) continue;
                 int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
-                casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near });
-                patch.Bytes += chunk.Length * 80L;
+                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near });
+                plan.Bytes += chunk.Length * 80L;
                 if (layer.SwayingShadow is not { } swaying) continue;
-                casters.Add(new Batch(swaying, chunk)
+                plan.Casters.Add(new Batch(swaying, chunk)
                 {
                     Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
                 });
-                patch.Bytes += chunk.Length * 80L;
+                plan.Bytes += chunk.Length * 80L;
             }
         }
-        patch.Casters = [.. casters];
+        return plan;
     }
 
     private static Matrix4x4 Transform(in ScatterPoint point, float tilt)

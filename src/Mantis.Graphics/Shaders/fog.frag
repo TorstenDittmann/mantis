@@ -164,6 +164,29 @@ float mapCover(vec3 p, vec3 n, int layer) {
 float airCover(vec3 p, int layer) {
     return max(shelterCover(p), mapCover(p, vec3(0., 1., 0.), layer));
 }
+// The part of a ray outside which airCover is 0. Nothing is covered where the end comes before the start.
+vec2 coverSpan(vec3 eye, vec3 ray, float limit) {
+    if (WEATHER_MAP.z + WEATHER_MAP.w > .5) return vec2(0., limit);
+    int count = int(WEATHER_COVER.w);
+    vec2 slant = WEATHER_WIND.xy / max(WEATHER_FLASH.w, .001), span = vec2(limit, 0.);
+    for (int i = 0; i < 8; i++) {
+        if (i >= count) break;
+        vec3 lo = weatherData[4 + 2 * i].xyz, hi = weatherData[5 + 2 * i].xyz;
+        // Every edge in shelterCover moves evenly along the ray: at + by * t is above 0 inside it.
+        float h = lo.y - eye.y, edge = .081 + .03 * h, wider = -.03 * ray.y;
+        vec2 q = eye.xz - slant * h, turn = ray.xz + slant * ray.y;
+        vec4 at = vec4(q - lo.xz, hi.xz - q) + edge, by = vec4(turn, -turn) + wider;
+        vec2 part = vec2(0., limit);
+        if (abs(ray.y) > 1e-6) part = ray.y > 0. ? vec2(0., min(limit, h / ray.y)) : vec2(max(0., h / ray.y), limit);
+        else if (h < 0.) continue;
+        for (int k = 0; k < 4; k++) {
+            if (abs(by[k]) > 1e-6) part = by[k] > 0. ? vec2(max(part.x, -at[k] / by[k]), part.y) : vec2(part.x, min(part.y, -at[k] / by[k]));
+            else if (at[k] < 0.) part.y = 0.;
+        }
+        if (part.y > part.x) span = vec2(min(span.x, part.x), max(span.y, part.y));
+    }
+    return span;
+}
 
 vec3 unitOr(vec3 v, vec3 fallback) {
     float length2 = dot(v, v);
@@ -404,21 +427,30 @@ vec2 clipCone(vec2 span, vec3 from, vec3 ray, vec3 axis, float cosine) {
 // at which it sees the ray, where inverse-square light is even, so five samples do and leave no pattern.
 // The hazes are the extinction of rain and snow in the open. Early and late hold what haze and volumes add to the
 // extinction from the eye to each eighth of the ray.
-vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float snowHaze, vec4 early, vec4 late) {
+vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float snowHaze, vec2 cover, vec4 early, vec4 late) {
     const float at[5] = float[5](-.9061798, -.5384693, 0., .5384693, .9061798);
     const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
     vec4 grid = localLights[1], slices = localLights[2];
     float g = FOG_SHAPE.z;
+    // The eye's end of fogDepth is the same for every sample, and the other end uses the density there.
+    float k = FOG_SHAPE.y, low = eye.y - FOG_SHAPE.x;
+    float below = low > 0. ? (1. - exp(-k * low)) / k : low;
     vec3 sum = vec3(0.);
-    for (int slice = 0; slice < int(grid.z); slice++) {
-        if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
-        int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
-        vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
-        vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
-        int first = int(entry.x), count = int(entry.y);
-        for (int k = 0; k < count; k++) {
-            int item = first + k;
-            int i = int(lightTexel(int(slices.z) + item / 4)[item & 3]);
+    // A few lamps are faster to test once each than to look up in the list of every slice along the ray.
+    bool few = localLights[0].x < 64.5;
+    for (int slice = 0; slice < (few ? 1 : int(grid.z)); slice++) {
+        int first = 0, count = int(localLights[0].x);
+        if (!few) {
+            if (slice > 0 && slices.x * exp(float(slice) / slices.y) > limit) break;
+            int cluster = (slice * int(grid.y) + tile.y) * int(grid.x) + tile.x;
+            vec4 ranges = lightTexel(int(grid.w) + cluster / 2);
+            vec2 entry = (cluster & 1) == 0 ? ranges.xy : ranges.zw;
+            first = int(entry.x);
+            count = int(entry.y);
+        }
+        for (int m = 0; m < count; m++) {
+            int item = first + m;
+            int i = few ? item : int(lightTexel(int(slices.z) + item / 4)[item & 3]);
             vec4 source = lightTexel(4 * i);
             vec3 from = eye - source.xyz;
             float middle = -dot(from, ray), r2 = source.w * source.w;
@@ -428,9 +460,11 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             vec2 span = vec2(max(middle - reach, 0.), min(middle + reach, limit));
             if (span.y <= span.x) continue;
             // A lamp is listed in every slice it reaches. Count it where the ray enters its range.
-            float enter = mix(span.x, span.y, .001);
-            int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
-            if (home != slice) continue;
+            if (!few) {
+                float enter = mix(span.x, span.y, .001);
+                int home = enter <= slices.x ? 0 : int(floor(log(enter / slices.x) * slices.y));
+                if (home != slice) continue;
+            }
             vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
             if (settings.z <= 0.) continue;
             bool spot = intensity.w > .5;
@@ -442,9 +476,13 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             // Light stops growing within .1 units of a lamp.
             float h = max(sqrt(near2), .1);
             float a = atan((span.x - middle) / h), b = atan((span.y - middle) / h);
+            // The samples lie in pairs around the middle, so the sum rule for tangents needs three of them, not five.
+            float center = tan(.5 * (a + b));
+            vec2 sides = tan(.5 * (b - a) * vec2(at[3], at[4]));
             float total = 0.;
             for (int n = 0; n < 5; n++) {
-                float x = h * tan(.5 * (a + b) + .5 * (b - a) * at[n]), t = middle + x;
+                float side = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
+                float x = h * (center + side) / (1. - center * side), t = middle + x;
                 float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
                 vec3 p = eye + ray * t;
                 float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
@@ -452,15 +490,18 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
                 }
-                float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
-                if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
-                if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
+                float high = p.y - FOG_SHAPE.x, thin = exp(-k * max(high, 0.)), fog = FOG_COLOR.w * thin;
+                float depth = abs(high - low) * k < .01 ? fogDepth(eye, ray, t)
+                    : FOG_COLOR.w * ((high > 0. ? (1. - thin) / k : high) - below) / ray.y;
+                bool open = t < cover.x || t > cover.y;
+                if (rainHaze > 0.) fog += open ? rainHaze : rainHaze * (1. - airCover(p, 0));
+                if (snowHaze > 0.) fog += open ? snowHaze : snowHaze * (1. - airCover(p, 1));
                 float eighth = clamp(8. * t / limit, 0., 7.999);
                 int part = int(eighth);
                 float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
-                total += share[n] * light * fog * exp(-fogDepth(eye, ray, t) - thicker) * phase(g, cosine);
+                total += share[n] * light * fog * exp(-depth - thicker) * phase(g, cosine);
             }
             sum += intensity.rgb * settings.z * total * .5 * (b - a);
         }
@@ -479,13 +520,13 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
     bool sunlit = sunPhase > 0. && any(greaterThan(SUN_LIGHT, vec3(0.)));
     float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
     bool lamps = FOG_LIGHT.y > 0. && localLights[0].x > .5, halos = lamps && FOG_COLOR.w + rainHaze + snowHaze > 0.;
-    bool covered = rainHaze + snowHaze > 0. && (WEATHER_COVER.w > 0. || WEATHER_MAP.z + WEATHER_MAP.w > .5);
-    if (!sunlit && volumes == 0 && !covered) {
+    vec2 cover = rainHaze + snowHaze > 0. ? coverSpan(eye, ray, limit) : vec2(limit, 0.);
+    if (!sunlit && volumes == 0 && cover.y <= cover.x) {
         // Sky light in even fog needs no steps.
         float haze = rainHaze + snowHaze;
         transmittance = exp(-fogDepth(eye, ray, limit) - haze * limit);
         scattered = FOG_COLOR.rgb * AMBIENT.rgb * (1. - transmittance);
-        if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze,
+        if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, cover,
             haze * limit * vec4(.125, .25, .375, .5), haze * limit * vec4(.625, .75, .875, 1.));
         return;
     }
@@ -514,8 +555,9 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
         float base = fog;
         // Falling rain and snow thicken the air outside shelters.
-        if (rainHaze > 0.) fog += rainHaze * (1. - airCover(p, 0));
-        if (snowHaze > 0.) fog += snowHaze * (1. - airCover(p, 1));
+        bool open = t < cover.x || t > cover.y;
+        if (rainHaze > 0.) fog += open ? rainHaze : rainHaze * (1. - airCover(p, 0));
+        if (snowHaze > 0.) fog += open ? snowHaze : snowHaze * (1. - airCover(p, 1));
         float extinction = fog;
         vec3 smoke = vec3(0.);
         for (int v = 0; v < 8; v++) {
@@ -542,7 +584,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         early = mix(early, vec4(thicker), greaterThanEqual(limit * vec4(.125, .25, .375, .5), passed));
         late = mix(late, vec4(thicker), greaterThanEqual(limit * vec4(.625, .75, .875, 2.), passed));
     }
-    if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, early, late);
+    if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, cover, early, late);
 }
 
 vec2 ndcAt(vec2 position, ivec2 size) {

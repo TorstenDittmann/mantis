@@ -1,0 +1,48 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "6d634611874c522c0b1fd70e2d91132c0ad69714b6c2be00f9dfb3256a44d8aa",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original surface functions by the Mantis authors, MIT",
+  "dependencies": {
+    "fir.glsl": {
+      "sha256": "8c75544f218f7907987805b08777117a023f8eaf24559b05f17bde06477738e3",
+      "bytes": 710,
+      "license": null
+    },
+    "ground.glsl": {
+      "sha256": "f0228d6b99bbef043ba1b18f60e464e9bb41362a0dc19c3e4bc0740ee1484756",
+      "bytes": 3183,
+      "license": null
+    },
+    "land.glsl": {
+      "sha256": "8806c459e8a79ae98db2c47c7fe1dc1602d91ff8cbd2b351756bca5dc7e04df4",
+      "bytes": 1212,
+      "license": null
+    },
+    "plant.glsl": {
+      "sha256": "77d58478ad4263a0cb5461bcaa08a07dca44d6ca6cf3367a1411a4350b0b3e3a",
+      "bytes": 496,
+      "license": null
+    },
+    "recede.glsl": {
+      "sha256": "3e42f2d6ffecccace1213f1948d100a632cba940506a4868680cf659b595a5b1",
+      "bytes": 337,
+      "license": null
+    },
+    "sway.glsl": {
+      "sha256": "8927c8dcf737440d55dc5e13c71a647ba1b8e99964cf4da6eb4ed91a77d3d85a",
+      "bytes": 637,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/2458712b2c0eb9abd4cc37f476d16b9d25163286fa4985d26541a27fa6b8f102.surface": "58f063c047bac00f96ec6ee30231e084562fec0237cb05ad8c3b2507b3aa2fdc",
+    "Prepared/3e278a2241cca270862b7a0780733ccedc52109a99d02b4b0e5efe6c2bea0715.surface": "17283d1612b62fb9bd9277d9c4fcfc119b620bfc5e73497978b01ed670b5b521",
+    "Prepared/73917bd3bfc41d7c237e1d12d78ce51b73a3e0c589e4548b1d181c74ea2de136.surface": "196a25824453d7565f20a7befe1b88cde78b0d19a377abe13f51c949ed402a54",
+    "Prepared/b7744fb3e9be7063e643b588227ea9d66fcb37231a6350d676b874e099c617ec.surface": "b6e7cc50ce0659066acc250064ae964de281f1b1b0c46a80779660cae669e0fc",
+    "manifest.json": "e0a59e8578553c1ecb243fe51bdd9c1ffd71f4eb1d426f7b8f003b3e7dfa5b86"
+  },
+  "toolVersion": "0.4.0-beta.11",
+  "target": "universal"
+}

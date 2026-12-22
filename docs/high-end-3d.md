@@ -101,7 +101,7 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 #### Terrain and vegetation
 
-Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283)
+Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283) · [`LAND-04`](https://github.com/TorstenDittmann/mantis/issues/420)
 
 [Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its grass, shrubs and pines are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks.
 
@@ -173,6 +173,8 @@ The [Threshold film](../samples/Threshold) demonstrates the first doorway and a 
 Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
 
 [After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
+
+[The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
 
 #### Evidence for each showcase
 

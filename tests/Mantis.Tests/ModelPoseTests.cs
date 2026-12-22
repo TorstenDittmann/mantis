@@ -174,9 +174,8 @@ public sealed class ModelPoseTests
             return total;
         }
         ulong warm = Run();
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        ulong measured = Run();
-        long allocated = GC.GetAllocatedBytesForCurrentThread() - start;
+        ulong measured = 0;
+        long allocated = AllocationTests.Fewest(() => measured = Run());
         return (warm, measured, allocated);
     }
 

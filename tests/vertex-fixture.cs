@@ -89,7 +89,7 @@ internal static partial class Program
                 new(Vector3.Normalize(new Vector3(-.8f, .45f, .35f)), 1.6f), default, default),
             SunShadows = new SunShadows { Cascades = 2, Distance = 12, Resolution = 1024, ContactLength = .2f },
             AmbientOcclusion = new AmbientOcclusion(.4f, 1.2f),
-            Temporal = new TemporalAntialiasing(.85f)
+            Temporal = new TemporalAntialiasing(.85f) { ShareDepth = mode == "shared" }
         };
         Vertex[] plate =
         [
@@ -162,10 +162,9 @@ internal static partial class Program
     [JSExport]
     public static void Render(string json, string mode, int frame)
     {
-        Renderer.Host.FuseMotion = mode == "shared";
         Renderer.Host.CompactGeometry = mode == "compact";
         Renderer.Render(Build(json, mode, frame));
-        if (Renderer.Host.MotionInDepthPass != Renderer.Host.FuseMotion)
+        if (Renderer.Host.MotionInDepthPass != (mode == "shared"))
             throw new InvalidOperationException("Unexpected motion pass selection.");
     }
 #else
@@ -179,11 +178,11 @@ internal static partial class Program
         int frames = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!.Times.Length;
         string quality = args.Length > 3 ? args[3] : "review";
         using var host = new NativeHost(width, height, true, "Vertex functions", quality)
-            { CaptureMotion = true, FuseMotion = mode == "shared", CompactGeometry = mode == "compact" };
+            { CaptureMotion = true, CompactGeometry = mode == "compact" };
         for (int i = 0; i < frames; i++)
         {
             host.Draw(Build(input, mode, i), $"{mode}-{i}.png");
-            if (host.MotionInDepthPass != host.FuseMotion)
+            if (host.MotionInDepthPass != (mode == "shared"))
                 throw new InvalidOperationException("Unexpected motion pass selection.");
             if (host.MotionVectors is { } motion)
                 File.WriteAllBytes($"{mode}-{i}.motion", System.Runtime.InteropServices.MemoryMarshal.AsBytes(motion.AsSpan()).ToArray());

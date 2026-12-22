@@ -66,29 +66,52 @@ public sealed class TerrainScatter
     {
         ArgumentNullException.ThrowIfNull(terrain);
         double size = terrain.TileSize;
-        Collect(terrain, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, points);
+        Collect(terrain, terrain.Samples(tile), terrain.CellSize, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, points, default);
+    }
+
+    /// <summary>
+    /// The same from a copy of <see cref="Terrain.Samples"/>, on any thread, while the terrain changes. The density then
+    /// runs on that thread.
+    /// </summary>
+    /// <param name="cellSize"><see cref="Terrain.CellSize"/> of the terrain with these samples.</param>
+    public void Collect(ReadOnlySpan<float> samples, TerrainTile tile, float cellSize, List<ScatterPoint> points, CancellationToken stop = default)
+    {
+        if (samples.Length != TerrainTile.Stride * TerrainTile.Stride) throw new ArgumentException("Expected 35 × 35 samples.", nameof(samples));
+        if (!(cellSize > 0) || !float.IsFinite(cellSize)) throw new ArgumentOutOfRangeException(nameof(cellSize));
+        double size = TerrainTile.Size * (double)cellSize;
+        Collect(null, samples, cellSize, tile.X * size, tile.Z * size, (tile.X + 1) * size, (tile.Z + 1) * size, points, stop);
     }
 
     /// <summary>Append the objects from one corner up to, but not including, the other, for example around a character.</summary>
     public void Collect(Terrain terrain, Vector2 from, Vector2 to, List<ScatterPoint> points) =>
-        Collect(terrain, from.X, from.Y, to.X, to.Y, points);
+        Collect(terrain ?? throw new ArgumentNullException(nameof(terrain)), default, 0, from.X, from.Y, to.X, to.Y, points, default);
 
-    private void Collect(Terrain terrain, double x0, double z0, double x1, double z1, List<ScatterPoint> points)
+    // Reads the ground from the samples of a tile around all places, or from the terrain when there are none.
+    private void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
+        List<ScatterPoint> points, CancellationToken stop)
     {
-        ArgumentNullException.ThrowIfNull(terrain);
         ArgumentNullException.ThrowIfNull(points);
         if (!(x0 <= x1 && z0 <= z1 && double.IsFinite(x1 - x0) && double.IsFinite(z1 - z0))) throw new ArgumentException("Expected ordered finite corners.");
         int cx0 = (int)Math.Floor(x0 / Spacing), cx1 = (int)Math.Floor(x1 / Spacing);
         int cz0 = (int)Math.Floor(z0 / Spacing), cz1 = (int)Math.Floor(z1 / Spacing);
         for (int cz = cz0; cz <= cz1; cz++)
+        {
+            stop.ThrowIfCancellationRequested();
             for (int cx = cx0; cx <= cx1; cx++)
             {
                 ulong random = Mix(_seed + (uint)cx + ((ulong)(uint)cz << 32));
                 float x = (float)((cx + .5 + (Unit(random) - .5) * Jitter) * Spacing);
                 float z = (float)((cz + .5 + (Unit(random >> 32) - .5) * Jitter) * Spacing);
                 if (!(x >= x0 && x < x1 && z >= z0 && z < z1)) continue;
-                terrain.Smooth(x, z, out _, out var gradient);
-                var position = new Vector3(x, terrain.Height(x, z), z);
+                float height;
+                Vector2 gradient;
+                if (samples.IsEmpty)
+                {
+                    terrain!.Smooth(x, z, out _, out gradient);
+                    height = terrain.Height(x, z);
+                }
+                else Terrain.Surface(samples, cell, x, z, out height, out gradient);
+                var position = new Vector3(x, height, z);
                 random = Mix(random);
                 if (_density != null && !(Unit(random) < _density(position, gradient.Length()))) continue;
                 float turn = (float)Unit(random >> 32);
@@ -98,6 +121,7 @@ public sealed class TerrainScatter
                 points.Add(new(position, new((float)(-gradient.X * length), (float)length, (float)(-gradient.Y * length)),
                     turn, scale, (float)Unit(random >> 32)));
             }
+        }
     }
 
     // 24 bits, so the value is exact as a float and stays below 1.

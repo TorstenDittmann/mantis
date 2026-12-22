@@ -76,7 +76,6 @@ public static unsafe partial class Api
         if (submit)
         {
             if (commands.Uniforms is { } uniforms) WriteUniforms(device, uniforms, commands.UniformUsed);
-            commands.Timing?.Resolve(commands.Encoder);
             var descriptor = N.CommandBufferDescriptor.Init;
             nint finished = W.CommandEncoderFinish(commands.Encoder, &descriptor);
             if (finished != 0)
@@ -85,7 +84,7 @@ public static unsafe partial class Api
                     device.WindowSubmissions.Enqueue(N.Wgpu.QueueSubmitForIndex(device.Queue, 1, &finished));
                 else W.QueueSubmit(device.Queue, 1, &finished);
                 W.CommandBufferRelease(finished);
-                commands.Timing?.Submitted();
+                commands.Timing?.Submitted(device.Queue);
                 commands.Timing = null;
             }
             else ok = Fail("wgpuCommandEncoderFinish failed.");
@@ -228,7 +227,7 @@ public static unsafe partial class Api
     }
 
     // Native diagnostic path. Gather the instanceCount word of every indexed indirect command in a single mapping.
-    internal static void DownloadGPUInstanceCounts(nint commandBuffer, ReadOnlySpan<nint> arguments, nint destination)
+    internal static void DownloadGPUInstanceCounts(nint commandBuffer, ReadOnlySpan<GPUBufferBinding> arguments, nint destination)
     {
         var commands = Get<CommandBuffer>(commandBuffer);
         var transfer = Get<TransferBuffer>(destination);
@@ -240,7 +239,7 @@ public static unsafe partial class Api
         nint buffer = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
         transfer.Pending.Add(new Readback(buffer, 0, bytes, bytes, 1));
         for (int i = 0; i < arguments.Length; i++)
-            W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i]).Handle, 4, buffer, (uint)i * 4, 4);
+            W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(arguments[i].Buffer).Handle, arguments[i].Offset + 4, buffer, (uint)i * 4, 4);
     }
 
     public static void DownloadFromGPUTexture(nint copyPass, in GPUTextureRegion source, in GPUTextureTransferInfo destination)

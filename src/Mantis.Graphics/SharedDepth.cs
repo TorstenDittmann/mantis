@@ -21,12 +21,13 @@ public partial class GpuHost
     /// <summary>
     /// Allow a single-sample full camera prepass to write motion vectors, avoiding a second
     /// geometry pass. MSAA, depth-writing skies, material culling and legacy vertex programs fall back.
+    /// A scene can ask for it with <see cref="TemporalAntialiasing.ShareDepth"/>.
     /// </summary>
     public bool FuseMotion { get; set; }
 
     private bool CanShareMotion(Scene scene)
     {
-        if (!FuseMotion || !_motionActive || _multisampleDepth != 0 ||
+        if (!(FuseMotion || scene.Temporal is { ShareDepth: true }) || !_motionActive || _multisampleDepth != 0 ||
             !scene.Lighting.HasValue || !RenderGraph.DepthCoversOpaque(scene)) return false;
         foreach (var batch in scene.Batches)
         {

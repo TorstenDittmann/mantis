@@ -226,6 +226,7 @@ internal sealed class Model(bool districts = false)
 internal sealed class Rig(string name, Mesh[] meshes, int count = 1)
 {
     private readonly DynamicInstances instances = new(count);
+    public Mesh[] Meshes => meshes;
     public void Put(Matrix4x4 pose, int i = 0) => instances[i] = new(pose, Vector4.One);
     public void Put(Matrix4x4 pose, Vector4 color, int i = 0) => instances[i] = new(pose, color);
     public void Draw(Scene scene, RenderPass pass = RenderPass.Both)

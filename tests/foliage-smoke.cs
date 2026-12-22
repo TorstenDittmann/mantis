@@ -1,20 +1,27 @@
 // Walk through a forest. Compare TerrainFoliage with plain batches of the same plants pixel by pixel, GPU selection
 // with CPU selection, and what detail levels, thinning and cached shadows save, on the desktop and in the browser.
 // Usage: dotnet run tests/foliage-smoke.cs -- [--out NEW_DIRECTORY]
+//        dotnet run tests/foliage-smoke.cs -- --measure, which only times placing plants while walking over new tiles
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Frames = 9, Held = 6, Dug = 7, Returned = 8;
-string[] modes = ["plain", "exact", "tuned", "tuned-direct"];
+string[] modes = ["plain", "exact", "tuned", "tuned-direct", "background"];
 
 return await Check.Run(async () =>
 {
-    var output = RenderProbe.OutDirectory(args, "foliage-smoke.cs");
+    bool measure = args is ["--measure"];
+    var output = measure ? null : RenderProbe.OutDirectory(args, "foliage-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-foliage-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "foliage", web: false);
+    if (measure)
+    {
+        foreach (var line in RenderProbe.Native(native, TimeSpan.FromMinutes(3), "measure").Split('\n', StringSplitOptions.RemoveEmptyEntries)) Console.WriteLine(line);
+        return;
+    }
     RenderProbe.Build(browser, "foliage", web: true);
     Verify(modes.ToDictionary(m => m, m => RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(2), m))), false);
     var pages = await RenderProbe.WebGpu(browser, "foliage", modes.Select(m => (m, (object?)new { mode = m })));
@@ -29,6 +36,7 @@ return await Check.Run(async () =>
         {
             Check.That(shots["exact"][i].SameAs(shots["plain"][i]), (host, i, "placed plants differ from plain batches"));
             Check.That(shots["tuned"][i].SameAs(shots["tuned-direct"][i]), (host, i, "the GPU and the CPU selected different plants"));
+            Check.That(shots["background"][i].SameAs(shots["tuned"][i]), (host, i, "workers placed different plants"));
             // Smaller shapes and fewer far plants change pixels along outlines, not the picture.
             int changed = shots["tuned"][i].CountChanged(shots["plain"][i], 60);
             Check.That(changed < 480 * 270 / 25, (host, i, "detail levels changed too much", changed));

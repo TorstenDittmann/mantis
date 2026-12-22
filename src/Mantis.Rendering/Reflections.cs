@@ -62,6 +62,12 @@ public readonly record struct ScreenReflections(float Intensity = 1, float MaxDi
 {
     public const int MaxSteps = 64;
 
+    /// <summary>
+    /// Shift the steps by pixel and frame, so that temporal anti-aliasing can average fewer of them. Saves time, but
+    /// reflections of thin objects speckle while the view moves fast. Does nothing without <see cref="Scene.Temporal"/>.
+    /// </summary>
+    public bool VarySteps { get; init; }
+
     /// <summary>Full strength, 24 meter rays and quality-dependent steps.</summary>
     public ScreenReflections() : this(1) { }
 
@@ -309,7 +315,7 @@ public sealed class ReflectionBuffer
         matrices[2] = Tracing ? _previous : _current;
         matrices[3] = Tracing ? _previousInverse : _currentInverse;
         Write(64, new Vector4(ssr.Intensity, ssr.MaxDistance, quality == null ? ssr.Steps : ssr.StepsFor(quality), ssr.Thickness));
-        Write(68, new Vector4(ssr.MaxRoughness, 0, Tracing ? 1 : 0, 1));
+        Write(68, new Vector4(ssr.MaxRoughness, ssr.VarySteps && scene.Temporal.HasValue ? Frame % 64 : -1, Tracing ? 1 : 0, 1));
     }
 
     /// <summary>Set the pass flags before pushing <see cref="Data"/>. Camera views and glass use none or only reflections.</summary>

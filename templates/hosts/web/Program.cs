@@ -556,6 +556,31 @@ internal static partial class Program
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
 
+    private static IEnumerator<Mantis.Rendering.Scene>? _looks;
+
+    /// <summary>
+    /// Prepare the next scene the game says it will show. Returns the shaders left to build over all of them, or -1
+    /// after the last one. The page calls it while loading, then BuildLooks until that returns 0.
+    /// </summary>
+    [JSExport]
+    public static int PrepareLook(bool is3D, double aspect)
+    {
+        _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
+        _looks ??= _session.Game.Looks(is3D, (float)aspect).GetEnumerator();
+        if (!_looks.MoveNext())
+        {
+            _looks.Dispose();
+            _looks = null;
+            return -1;
+        }
+        // Keep what the looks upload until play shows it, and between two visits to the same place.
+        Renderer.Host.UploadCacheLimit = 256L << 20;
+        return Renderer.Host.Prepare(_looks.Current);
+    }
+
+    [JSExport]
+    public static int BuildLooks() => Renderer.Host.BuildPrepared();
+
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {

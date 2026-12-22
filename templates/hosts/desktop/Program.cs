@@ -277,6 +277,36 @@ try
         var scene = game.Draw(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
     }
+    // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
+    // Returns false when the player closes the window meanwhile.
+    bool PrepareLooks()
+    {
+        var hud = new Hud();
+        bool Bar(float done)
+        {
+            foreach (var input in host.PollInputs(false))
+                if (input.Name == "quit" || input.Name == "escape" && input.Value != 0) return false;
+            float aspect = (float)host.Width / host.Height;
+            var scene = new Scene { ClearColor = new(.02f, .027f, .06f, 1) };
+            hud.Begin(aspect);
+            hud.Meter(new(hud.Width / 2 - 80, hud.Height / 2 - 1, 160, 2), done, new(1, 1, 1, .12f), new(1, .94f, .8f, 1));
+            hud.AppendTo(scene);
+            host.Draw(scene);
+            return true;
+        }
+        game.Output = new(host.Width, host.Height);
+        foreach (var look in game.Looks(is3D, (float)host.Width / host.Height))
+        {
+            // Keep what the looks upload until play shows it, and between two visits to the same place.
+            host.UploadCacheLimit = 256L << 20;
+            host.Prepare(look);
+            if (!Bar(0)) return false;
+        }
+        int total = host.PendingPipelines;
+        for (int left = total; left > 0; left = host.BuildPrepared())
+            if (!Bar(1 - (float)left / total)) return false;
+        return true;
+    }
     bool follow = game.Cinematic || from != null || mode != "play";
     if (mode == "sequence")
     {
@@ -379,6 +409,7 @@ try
 
     void Play(NativeAudio? sound)
     {
+        if (!PrepareLooks()) return;
         var effects = sound == null ? null : new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
         var clock = new FixedClock(ProjectGame.TicksPerSecond);
@@ -550,6 +581,7 @@ try
         double lastSimulation = 0, lastScene = 0;
         // GPU time per frame stage from timestamp queries. Results trail the frame by a few frames.
         var gpuTotals = new double[(int)Enum.GetValues<FrameStage>().Max() + 1];
+        var gpuOverlaps = new double[gpuTotals.Length];
         var gpuFrames = new int[gpuTotals.Length];
         System.Numerics.Matrix4x4 camera = default;
         start = Stopwatch.GetTimestamp();
@@ -588,7 +620,11 @@ try
             if (profile.AtmosphereMs is double f) { fog += f; fogFrames++; }
             if (profile.OverlayMs is double o) { overlay += o; overlays++; }
             foreach (var stage in host.LastPlan.Stages)
-                if (host.GpuStageMs(stage) is double g) { gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++; }
+                if (host.GpuStageMs(stage) is double g)
+                {
+                    gpuTotals[(int)stage] += g; gpuFrames[(int)stage]++;
+                    gpuOverlaps[(int)stage] += host.GpuOverlapMs(stage) ?? 0;
+                }
             totalUploadBytes += host.UploadedBytes;
             clusterMs += host.LocalLightBuildMs;
             mostVisible = Math.Max(mostVisible, host.VisibleLocalLights);
@@ -700,6 +736,8 @@ try
             ["submissionMs"] = submission / frames, ["waitMs"] = wait / frames, ["uploadMs"] = upload / frames,
             ["gpuStatus"] = host.GpuTimingStatus, ["gpuReason"] = gpuReason, ["gpuTickNs"] = host.GpuTickNanoseconds,
             ["gpuStages"] = GpuStages(stage => GpuAverage(stage)),
+            ["gpuOverlaps"] = GpuStages(stage => gpuFrames[(int)stage] == 0 ? null : gpuOverlaps[(int)stage] / gpuFrames[(int)stage]),
+            ["gpuLoss"] = GpuStages(stage => host.GpuStageLoss(stage)),
             ["localLights"] = new JsonObject
             {
                 ["buildMs"] = clusterMs / frames, ["visible"] = mostVisible, ["assignments"] = mostAssignments,

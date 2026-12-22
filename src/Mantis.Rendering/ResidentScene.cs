@@ -11,6 +11,16 @@ public readonly record struct ResidentRange(BatchBounds Box, float From = 0, flo
 {
     internal RangeMetric Metric { get; init; }
 
+    /// <summary>Part of a threshold over which a blending range dissolves into the next one.</summary>
+    internal const float BlendShare = .2f;
+
+    /// <summary>
+    /// Dissolve at the edges of the interval instead of switching at once. The range then stays for a fifth of the
+    /// distance or error beyond its end, while the next one appears in the pixels that it leaves. Set it on all adjacent
+    /// levels. It applies to the main camera when the GPU selects the instances. Shadows and other views switch at once.
+    /// </summary>
+    public bool Blend { get; init; }
+
     /// <summary>
     /// Draw when the displacement allowed by Scene.LodPixelError lies in [error, nextError).
     /// Give all levels the same box and adjacent thresholds, starting at zero for the source.
@@ -44,7 +54,7 @@ public sealed class ResidentScene
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap);
     internal sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
-        LodRange? Parent, RangeMetric Metric);
+        LodRange? Parent, RangeMetric Metric, bool Blend = false, float[]? Reaches = null);
     internal sealed class Page(Key key)
     {
         public readonly Key Key = key;
@@ -83,6 +93,16 @@ public sealed class ResidentScene
     /// <summary>Require all intervals, for example a shadow mesh switch and its containing cell's reach.</summary>
     public int Add(Batch batch, ReadOnlySpan<ResidentRange> ranges) => SetLevel(0, batch, Chain(ranges));
 
+    // Each instance disappears at its own distance from the eye to its origin. With blend it dissolves before.
+    internal int Add(Batch batch, ReadOnlySpan<ResidentRange> ranges, float[] reaches, bool blend)
+    {
+        int handle = checked(++_next);
+        var range = Chain(ranges);
+        Insert(handle, batch, range?.From ?? 0, range?.Until ?? float.MaxValue, range?.Box, range?.Parent,
+            range?.Metric ?? RangeMetric.Distance, blend, reaches);
+        return handle;
+    }
+
     /// <summary>Replace a registration and all its visibility tests.</summary>
     public void Replace(int handle, Batch batch, ReadOnlySpan<ResidentRange> ranges)
     {
@@ -99,7 +119,7 @@ public sealed class ResidentScene
             var (box, from, until) = ranges[i];
             if (!Valid(box) || !(from >= 0 && from < until && from < float.MaxValue))
                 throw new ArgumentException("Expected ordered bounds and 0 <= from < until.", nameof(ranges));
-            result = new(box, from, Math.Min(until, float.MaxValue), result, ranges[i].Metric);
+            result = new(box, from, Math.Min(until, float.MaxValue), result, ranges[i].Metric, ranges[i].Blend);
         }
         return result;
     }
@@ -139,7 +159,7 @@ public sealed class ResidentScene
     {
         if (handle == 0) handle = checked(++_next);
         Insert(handle, batch, range?.From ?? 0, range?.Until ?? float.MaxValue, range?.Box, range?.Parent,
-            range?.Metric ?? RangeMetric.Distance);
+            range?.Metric ?? RangeMetric.Distance, range?.Blend ?? false);
         return handle;
     }
 
@@ -177,7 +197,7 @@ public sealed class ResidentScene
     }
 
     private void Insert(int handle, Batch batch, float from, float until, BatchBounds? distanceBox,
-        LodRange? parent = null, RangeMetric metric = RangeMetric.Distance)
+        LodRange? parent = null, RangeMetric metric = RangeMetric.Distance, bool blend = false, float[]? reaches = null)
     {
         if (!(from >= 0 && from < until)) throw new ArgumentException("Expected 0 <= from < until.");
         var box = Validate(batch);
@@ -185,7 +205,7 @@ public sealed class ResidentScene
         var blocks = InstanceBlocks.Of(batch);
         var key = new Key(batch.Mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
             batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates);
-        var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric);
+        var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric, blend, reaches);
         // Validate first. An invalid replacement must leave the old registration intact.
         Settle();
         Put(handle, key, cell);
@@ -289,6 +309,7 @@ public sealed class ResidentScene
         var data = page.Key.Data ? new Vector4[page.Count] : null;
         var charts = page.Key.Lightmap != null ? new Vector4[page.Count] : null;
         var records = new ResidentBlock[page.Blocks];
+        Vector4[]? reaches = null;
         // Store shared ancestor tests after the draw blocks in the same storage binding.
         // Flat registrations have no trailer. Index zero always denotes the end of a chain.
         Dictionary<LodRange, int>? indices = null;
@@ -301,7 +322,7 @@ public sealed class ResidentScene
             int next = ParentIndex(range.Parent);
             parents ??= [];
             index = page.Blocks + parents.Count;
-            parents.Add(new(default, 0, default, ResidentBlock.Pack(0, next, range.Metric),
+            parents.Add(new(default, 0, default, ResidentBlock.Pack(0, next, range.Metric, range.Blend),
                 range.Box.Min, range.From, range.Box.Max, range.Until));
             indices.Add(range, index);
             return index;
@@ -314,6 +335,11 @@ public sealed class ResidentScene
             batch.Instances.CopyTo(instances, first);
             batch.Data?.CopyTo(data!, first);
             batch.Lightmap?.Charts.CopyTo(charts!, first);
+            if (cell.Reaches != null)
+            {
+                if (reaches == null) Array.Fill(reaches = new Vector4[(page.Count + 3) / 4], new(float.MaxValue));
+                cell.Reaches.CopyTo(MemoryMarshal.Cast<Vector4, float>(reaches.AsSpan())[first..]);
+            }
             var blocks = InstanceBlocks.Of(batch);
             int parent = ParentIndex(cell.Parent);
             for (int i = 0; i < blocks.Count; i++)
@@ -323,7 +349,7 @@ public sealed class ResidentScene
                 high = Vector3.Max(high, bounds.Max);
                 int offset = i * InstanceBlocks.Size;
                 int count = Math.Min(InstanceBlocks.Size, batch.Instances.Length - offset);
-                records[index++] = new(bounds.Min, first + offset, bounds.Max, ResidentBlock.Pack(count, parent, cell.Metric),
+                records[index++] = new(bounds.Min, first + offset, bounds.Max, ResidentBlock.Pack(count, parent, cell.Metric, cell.Blend),
                     cell.DistanceBox.Min, cell.From, cell.DistanceBox.Max, cell.Until);
             }
             first += batch.Instances.Length;
@@ -343,7 +369,7 @@ public sealed class ResidentScene
         {
             Resident = new ResidentPage(this, packed, records, page.Blocks, new(low, high), Occluder,
                 !key.Bounded && key.Mesh.Surface != Surface.Foliage
-                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null))
+                && (RefineVertexBounds || key.Mesh.Shading?.Shader.Vertex == null), reaches)
         };
     }
 }
@@ -353,13 +379,19 @@ public sealed class ResidentScene
 internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Max, int CountAndParent,
     Vector3 Low, float From, Vector3 High, float Until)
 {
-    // Low byte counts instances, next 22 bits index the trailer, high two select the metric.
-    internal static int Pack(int count, int parent, RangeMetric metric) => count | parent << 8 | (int)metric << 30;
-    internal int Count => CountAndParent & 255;
+    // Seven bits count instances and one says that the range blends. The next 22 index the trailer, the high two
+    // select the metric.
+    internal static int Pack(int count, int parent, RangeMetric metric, bool blend = false) =>
+        count | (blend ? 128 : 0) | parent << 8 | (int)metric << 30;
+    internal int Count => CountAndParent & 127;
+    internal bool Blend => (CountAndParent & 128) != 0;
     internal int Parent => (CountAndParent >>> 8) & 0x3fffff;
     internal RangeMetric Metric => (RangeMetric)(CountAndParent >>> 30);
 
-    internal bool InRange(Vector3 eye, in LodProjection lod, in Matrix4x4 model)
+    // The end of the range while the GPU dissolves it into the next one.
+    internal float BlendUntil => Blend && Until < float.MaxValue ? Until * (1 + ResidentRange.BlendShare) : Until;
+
+    internal bool InRange(Vector3 eye, in LodProjection lod, in Matrix4x4 model, bool blend = false)
     {
         float value = Metric switch
         {
@@ -367,7 +399,7 @@ internal readonly record struct ResidentBlock(Vector3 Min, int First, Vector3 Ma
             RangeMetric.LocalError => lod.LocalLimit((Low + High) * .5f, (High - Low) * .5f, model),
             _ => Vector3.Distance(eye, Vector3.Clamp(eye, Low, High))
         };
-        return value >= From && (Until == float.MaxValue || value < Until);
+        return value >= From && (Until == float.MaxValue || value < (blend ? BlendUntil : Until));
     }
 }
 
@@ -399,7 +431,7 @@ internal sealed record ResidentVisibility(BatchBounds Box, float From, float Unt
 }
 
 internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBlock[] blocks, int blockCount, BatchBounds bounds,
-    bool occluder, bool refine)
+    bool occluder, bool refine, Vector4[]? reaches)
 {
     internal readonly ResidentScene Owner = owner;
     internal readonly ResidentBlock[] Blocks = blocks;
@@ -408,12 +440,15 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal readonly BatchBounds Bounds = bounds;
     internal bool Intersects(in Matrix4x4 volume) => Geometry.Visible(Bounds.Min, Bounds.Max, volume);
     internal readonly bool Occluder = occluder;
-    internal readonly bool UsesDistance = Array.Exists(blocks, static b => b.Metric == RangeMetric.Distance &&
+    // The distances at which the instances disappear, four to an entry, or null.
+    internal readonly Vector4[]? Reaches = reaches;
+    internal readonly bool Blends = Array.Exists(blocks, static b => b.Blend);
+    internal readonly bool UsesDistance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.Distance &&
         (b.From != 0 || b.Until < float.MaxValue));
     internal readonly bool UsesError = Array.Exists(blocks, static b => b.Metric != RangeMetric.Distance);
     internal bool Ranged => UsesDistance || UsesError;
     internal readonly bool Refine = refine;
-    internal readonly bool PerInstance = Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError);
+    internal readonly bool PerInstance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.LocalError);
     internal int MaxRuns => PerInstance ? (packed.Instances.Length + 1) / 2 : BlockCount;
 
     // A record copy with different buffers would reuse stale culling bounds and GPU bindings.
@@ -426,12 +461,14 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
             throw new InvalidOperationException("Resident distance ranges require lighting with a camera position.");
     }
 
-    internal bool InRange(in ResidentBlock block, Vector3 eye, in LodProjection lod, int instance)
+    // With blend, whether the GPU draws any part of the instance. Otherwise the ranges switch at once.
+    internal bool InRange(in ResidentBlock block, Vector3 eye, in LodProjection lod, int instance, bool blend = false)
     {
         ref readonly var item = ref packed.Instances[instance];
-        if (!block.InRange(eye, lod, item.Model)) return false;
+        if (Reaches != null && Vector3.Distance(eye, item.Model.Translation) >= Reaches[instance >> 2][instance & 3]) return false;
+        if (!block.InRange(eye, lod, item.Model, blend)) return false;
         for (int i = block.Parent; i != 0; i = Blocks[i].Parent)
-            if (!Blocks[i].InRange(eye, lod, item.Model)) return false;
+            if (!Blocks[i].InRange(eye, lod, item.Model, blend)) return false;
         return true;
     }
 

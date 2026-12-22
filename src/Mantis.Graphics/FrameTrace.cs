@@ -51,7 +51,7 @@ public sealed class FrameTrace
     /// <summary>The slow moments kept, and the frames kept on each side of one.</summary>
     public const int Moments = 8, Around = 8;
     // GPU results trail their frame by at most this many frames, so a slow moment is copied out this much later.
-    private const int GpuDelay = 8;
+    private const int GpuDelay = 12;
 
     internal enum Result : byte { Presented, Offscreen, Missed, Skipped, Held }
 
@@ -557,7 +557,9 @@ internal sealed class PoseHash
             if (batch.Passes == RenderPass.Overlay || batch.Instances.Length == 0) continue;
             world = Mix(world, Known(batch.Instances, batch.InstanceRevision));
             if (batch.Mesh.Skin is { } skin) world = Mix(world, Hash<System.Numerics.Matrix4x4>(skin.Palette));
-            world = Mix(world, Known(batch.Mesh.Vertices, batch.Mesh.VertexRevision));
+            // Vertices without a CPU copy never change, so which ones they are is enough.
+            world = Mix(world, batch.Mesh.CpuCopyDropped ? (ulong)RuntimeHelpers.GetHashCode(batch.Mesh.VertexStore)
+                : Known(batch.Mesh.Vertices, batch.Mesh.VertexRevision));
         }
         return (Hash<System.Numerics.Matrix4x4>(new(ref camera)), world);
     }

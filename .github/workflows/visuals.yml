@@ -33,7 +33,8 @@ jobs:
     # recent run when a shard grows past about 12 minutes.
     name: software-rendering (${{ matrix.shard }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # Shards take 6 to 15 minutes. On a bad day the Ubuntu mirror adds up to 18 for the packages.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
@@ -57,11 +58,14 @@ jobs:
       - name: Install software rendering and browser test dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools weston
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers xvfb xauth xdotool x11-xserver-utils glslang-tools
           driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
           test -f "$driver"
           echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
           echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Install Weston for the Wayland window check
+        if: matrix.shard == 'input'
+        run: sudo apt-get install -y weston
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
@@ -116,6 +120,9 @@ jobs:
       - name: Walk through a scattered forest and compare it with plain batches on both backends
         if: matrix.shard == 'scenes'
         run: dotnet run tests/foliage-smoke.cs
+      - name: Walk through a forest and look for levels of detail that change at once on both backends
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/pop-in-smoke.cs
       - name: Compare trees with their impostors and measure light through thin sheets on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/impostor-smoke.cs
@@ -128,6 +135,9 @@ jobs:
       - name: Compare compact, dropped and streamed meshes with full ones on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/mesh-memory-smoke.cs
+      - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/detail-streaming-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -205,6 +215,9 @@ jobs:
       - name: Compare After the Rain's reflections, wetness, mist and shadow handover on the desktop and in the browser
         if: matrix.shard == 'scenes'
         run: dotnet run tests/after-rain-smoke.cs
+      - name: Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/wilderness-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs
@@ -304,6 +317,9 @@ jobs:
       - name: Drive Overland at several frame rates and in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/overland-smoke.cs
+      - name: Race Spanbreaker in WebAssembly, crash and fall off the bridge
+        if: matrix.shard == 'web'
+        run: dotnet run tests/spanbreaker-smoke.cs
       - name: Check MCP, pinned replay links and browser takeover
         if: matrix.shard == 'web'
         run: dotnet run tests/web-smoke.cs

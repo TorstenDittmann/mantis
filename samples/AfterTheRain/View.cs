@@ -37,7 +37,7 @@ internal sealed class View
         _scene.HdrExposure = 1;
         _scene.Grading = new(-.04f, 0, 1.08f, 1.02f);
         _scene.AmbientOcclusion = new(.5f, 1.1f, 6) { HalfResolution = true };
-        _scene.Reflections = new ScreenReflections(1, 22, 0, MaxRoughness: .5f);
+        _scene.Reflections = new ScreenReflections(1, 22, 12, MaxRoughness: .5f) { VarySteps = true };
         _scene.Bloom = new(1.4f, .3f, .7f);
         _scene.Temporal = new(.9f);
         _scene.ClearColor = new(.01f, .012f, .02f, 1);

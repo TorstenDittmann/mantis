@@ -978,24 +978,30 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     vec4 settings = reflectionData[0], history = reflectionData[1];
     if (NO_SCREEN_REFLECTIONS || reflectionData[3].y < .5 || history.z < .5 || roughness >= history.x || settings.x <= 0.) return vec4(0.);
     vec3 r = reflect(-v, n);
+    // Rough surfaces and rays toward the eye fade out. Skip the march where nothing would remain.
+    float fade = (1. - smoothstep(.7 * history.x, history.x, roughness)) * (1. - smoothstep(.55, .9, dot(r, v)));
+    if (fade <= 0.) return vec4(0.);
     float reach = settings.y, thickness = settings.w;
     int steps = int(settings.z);
     float eyeDistance = distance(camera.xyz, world);
     vec3 start = world + n * max(.01, .002 * eyeDistance);
+    // The ray is a line in clip space too, so a step costs one multiply and add instead of a matrix.
+    vec4 origin = reflectionMatrices[0] * vec4(start, 1.), along = reflectionMatrices[0] * vec4(r, 0.);
+    // Steps may differ by pixel and frame, for temporal anti-aliasing to average.
+    float early = history.y < 0. ? 0. : fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * history.y, vec2(.06711056, .00583715))));
     float last = 0., found = -1.;
     for (int k = 1; k <= 64; k++) {
         if (k > steps) break;
         // Quadratic spacing keeps short contacts precise and still reaches far.
-        float f = float(k) / float(steps), t = reach * f * f;
-        vec3 q = start + r * t;
-        vec4 clip = reflectionMatrices[0] * vec4(q, 1.);
+        float f = (float(k) - early) / float(steps), t = reach * f * f;
+        vec4 clip = origin + along * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
         if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
         if (d < SKY_DEPTH && d < ndc.z) {
             vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
-            float gap = distance(camera.xyz, q) - distance(camera.xyz, h.xyz / h.w);
+            float gap = distance(camera.xyz, start + r * t) - distance(camera.xyz, h.xyz / h.w);
             if (gap < thickness + (t - last)) {
                 found = t;
                 break;
@@ -1008,12 +1014,12 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     float lo = last, hi = found;
     for (int k = 0; k < 6; k++) {
         float mid = .5 * (lo + hi);
-        vec4 clip = reflectionMatrices[0] * vec4(start + r * mid, 1.);
+        vec4 clip = origin + along * mid;
         vec3 ndc = clip.xyz / clip.w;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
         if (d < ndc.z) hi = mid; else lo = mid;
     }
-    vec4 clip = reflectionMatrices[0] * vec4(start + r * hi, 1.);
+    vec4 clip = origin + along * hi;
     vec3 ndc = clip.xyz / clip.w;
     vec2 uv = historyUV(ndc);
     float d = textureLod(sceneDepth, uv, 0.).r;
@@ -1051,12 +1057,10 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     // The history holds exposed light. Undo the exposure so the BRDF can weight it like probes.
     c /= max(sun.w, 1e-6);
 
-    // Fade toward the screen edges, the end of the ray, the roughness limit and rays toward the eye.
+    // Fade toward the screen edges and the end of the ray too.
     vec2 edge = min(min(uv, 1. - uv), min(back, 1. - back));
-    float confidence = smoothstep(0., .06, min(edge.x, edge.y));
+    float confidence = fade * smoothstep(0., .06, min(edge.x, edge.y));
     confidence *= 1. - smoothstep(.75, 1., hi / reach);
-    confidence *= 1. - smoothstep(.7 * history.x, history.x, roughness);
-    confidence *= 1. - smoothstep(.55, .9, dot(r, v));
     return vec4(max(c, vec3(0.)), confidence * settings.x);
 }
 

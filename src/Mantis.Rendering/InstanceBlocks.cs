@@ -173,6 +173,12 @@ public sealed class InstanceBlocks
         return Meshes.TryGetValue(mesh.VertexStore, out var bounds) ? (bounds.Min, bounds.Max) : default;
     }
 
+    /// <summary>The box of vertices that are not in memory, so that nothing loads them to measure it.</summary>
+    internal static void Remember(GeometryStore vertices, BatchBounds box) => Meshes.Add(vertices, new MeshBounds
+    {
+        Min = box.Min, Max = box.Max, Center = (box.Min + box.Max) * .5f, Radius = (box.Max - box.Min) * .5f
+    });
+
     private static (Vector3 Center, Vector3 Radius, bool Empty) Bounds(Mesh mesh)
     {
         // A GPU pose keeps the bind vertices. Its animated bounds come from the joint palette.

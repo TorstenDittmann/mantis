@@ -31,7 +31,8 @@ return await Check.Run(async () =>
     string[] exported = [Path.Combine(export, "Desktop")];
 
     // Each kind has its own data folder, so the runs do not see each other's reports.
-    // xvfb-run sends standard error to standard output, so both arrive as one text.
+    // xvfb-run sends standard error to standard output, so both arrive as one text. Without -noreset, the X server
+    // signals xvfb-run again when the game leaves, and xvfb-run can then exit with 5 instead of the game's code.
     async Task<(int Code, string Text, string Folder)> Play(string[] host, string data, string kind, int frames = 0)
     {
         var variables = new Dictionary<string, string>(environment)
@@ -39,7 +40,7 @@ return await Check.Run(async () =>
             ["HOME"] = home, ["XDG_DATA_HOME"] = Path.Combine(work, data), ["CRASH_ON"] = kind, ["DOTNET_DbgEnableMiniDump"] = "0"
         };
         if (frames > 0) variables["MANTIS_STARTUP_FRAMES"] = frames.ToString();
-        var result = await Task.Run(() => Command.Run("xvfb-run", ["-a", .. host, "play", "--width", 320, "--height", 180],
+        var result = await Task.Run(() => Command.Run("xvfb-run", ["-a", "-s", "-screen 0 1280x1024x24 -noreset", .. host, "play", "--width", 320, "--height", 180],
             environment: variables, timeout: TimeSpan.FromSeconds(60)));
         return (result.Code, result.Output + result.Error, Path.Combine(work, data, "Mantis", "Crashes", "crash-probe"));
     }
