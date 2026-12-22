@@ -78,6 +78,8 @@ jobs:
         run: dotnet run tests/smooth-motion-smoke.cs
       - name: Check Cloister's reverb transition and door occlusion headless
         run: dotnet run tests/cloister-smoke.cs -- --headless
+      - name: Walk The Courtyard's route in daylight, at sunset and in rain headless
+        run: dotnet run tests/courtyard-smoke.cs -- --headless
       - name: Measure foot sliding and seek into animation fades
         run: dotnet run tests/drillyard-smoke.cs
       - name: Check foot and hand contacts on stairs, rubble and a ladder
