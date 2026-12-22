@@ -1,0 +1,21 @@
+{
+  "surfaces": {
+    "ground": {
+      "source": "ground.glsl",
+      "textures": { "weights": "2d", "needles": "color", "moss": "color", "rock": "color" }
+    },
+    "land": { "source": "land.glsl", "vertex": "recede.glsl", "parameters": { "recede": [150, 200] } },
+    "fir": {
+      "source": "fir.glsl",
+      "vertex": "sway.glsl",
+      "parameters": { "bend": [0, 0, 0, 0], "stem": [1, 1] }
+    },
+    "plant": {
+      "source": "plant.glsl",
+      "vertex": "sway.glsl",
+      "parameters": { "leaf": [0, 0], "bend": [0, 0, 0, 0], "stem": [1, 1] }
+    }
+  },
+  "globals": { "gravel": "color" },
+  "license": "Original surface functions by the Mantis authors, MIT"
+}
