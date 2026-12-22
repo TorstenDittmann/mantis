@@ -154,6 +154,37 @@ public sealed class MeshDetailSet
         }
     }
 
+    // Where the vertex count of a level lies in the file.
+    internal long OffsetOf(int level)
+    {
+        long at = HeaderSize;
+        for (int i = 0; i < level; i++) at += LevelSize(Levels[i].Mesh.VertexCount, Levels[i].Mesh.IndexCount / 3, int.MaxValue);
+        return at;
+    }
+
+    /// <summary>Read the geometry of one level whose sizes are known, without its tangents.</summary>
+    internal static (Vertex[], uint[]) ReadLevel(ReadPart read, long at, int vertices, int indices, CancellationToken token)
+    {
+        Span<int> sizes = stackalloc int[2];
+        Part(at, sizes);
+        // The file was checked as a whole when it was opened. This finds one that was replaced since.
+        if (sizes[0] != vertices || sizes[1] != indices / 3) throw new InvalidDataException("The prepared mesh changed after it was opened.");
+        var data = new Vertex[vertices];
+        var order = new uint[indices];
+        token.ThrowIfCancellationRequested();
+        Part(at + 8, data.AsSpan());
+        token.ThrowIfCancellationRequested();
+        Part(at + 8 + vertices * 64L, order.AsSpan());
+        return (data, order);
+
+        void Part<T>(long offset, Span<T> target) where T : unmanaged
+        {
+            var bytes = MemoryMarshal.AsBytes(target);
+            read(offset, bytes);
+            if (!BitConverter.IsLittleEndian) Swap(bytes);
+        }
+    }
+
     private static void Swap(Span<byte> bytes)
     {
         var words = MemoryMarshal.Cast<byte, int>(bytes);

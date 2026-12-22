@@ -49,11 +49,17 @@ public readonly struct LodProjection
         Vector3 x = new(model.M11, model.M12, model.M13), y = new(model.M21, model.M22, model.M23),
             z = new(model.M31, model.M32, model.M33);
         var extent = Vector3.Abs(x) * radius.X + Vector3.Abs(y) * radius.Y + Vector3.Abs(z) * radius.Z;
+        float stretch = Stretch(x, y, z);
+        return stretch > 0 ? Limit(Vector3.Transform(center, model), extent) / stretch : 0;
+    }
+
+    /// <summary>The most that a transform with these axes lengthens anything.</summary>
+    internal static float Stretch(Vector3 x, Vector3 y, Vector3 z)
+    {
         // Largest absolute row sum of the Gram matrix bounds squared stretch under shear.
         // For orthogonal axes this is exactly the largest squared scale.
         float xy = MathF.Abs(Vector3.Dot(x, y)), xz = MathF.Abs(Vector3.Dot(x, z)), yz = MathF.Abs(Vector3.Dot(y, z));
-        float stretch = MathF.Sqrt(MathF.Max(x.LengthSquared() + xy + xz,
+        return MathF.Sqrt(MathF.Max(x.LengthSquared() + xy + xz,
             MathF.Max(y.LengthSquared() + xy + yz, z.LengthSquared() + xz + yz)));
-        return stretch > 0 ? Limit(Vector3.Transform(center, model), extent) / stretch : 0;
     }
 }

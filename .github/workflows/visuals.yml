@@ -120,6 +120,9 @@ jobs:
       - name: Walk through a scattered forest and compare it with plain batches on both backends
         if: matrix.shard == 'scenes'
         run: dotnet run tests/foliage-smoke.cs
+      - name: Walk through a forest and look for levels of detail that change at once on both backends
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/pop-in-smoke.cs
       - name: Compare trees with their impostors and measure light through thin sheets on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/impostor-smoke.cs
@@ -132,6 +135,9 @@ jobs:
       - name: Compare compact, dropped and streamed meshes with full ones on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/mesh-memory-smoke.cs
+      - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/detail-streaming-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs

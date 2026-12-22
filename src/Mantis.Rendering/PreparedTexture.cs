@@ -140,6 +140,39 @@ public sealed class PreparedTexture
         return new PreparedTexture(width, height, Role, Anisotropy, [new TextureChain(format, width, height, bytes)]);
     }
 
+    /// <summary>
+    /// Split off the levels whose longer side is above a size. They stay in the file that this texture was loaded from.
+    /// Returns an image that holds the rest, or the whole image when there is nothing above.
+    /// </summary>
+    /// <param name="read">Reads from the same file that <see cref="Save"/> wrote.</param>
+    /// <param name="span">World units that the whole image covers at an instance scale of one. See <see cref="StoredLevels"/>.</param>
+    public Atlas Stream(ReadPart read, float span, int preview = 64, string? name = null)
+    {
+        ArgumentNullException.ThrowIfNull(read);
+        ArgumentOutOfRangeException.ThrowIfLessThan(preview, 1);
+        int skip = 0;
+        while (Math.Max(Width, Height) >> skip > preview) skip++;
+        if (skip == 0) return new(this);
+        int width = Math.Max(1, Width >> skip), height = Math.Max(1, Height >> skip);
+        var starts = new Dictionary<TextureFormat, (long At, int[] Levels)>();
+        long at = 20 + 8 * Chains.Count;
+        foreach (var chain in Chains)
+        {
+            starts.TryAdd(chain.Format, (at, [.. Enumerable.Range(0, chain.Levels + 1).Select(i => i == chain.Levels ? chain.Data.Length : chain.Offset(i))]));
+            at += chain.Data.Length;
+        }
+        var small = new PreparedTexture(width, height, Role, Anisotropy,
+            [.. Chains.Select(c => new TextureChain(c.Format, width, height, c.Data[c.Offset(skip)..]))]);
+        return new(small, new(Width, Height, span, (format, first, count, token) =>
+        {
+            var (start, levels) = starts[format];
+            token.ThrowIfCancellationRequested();
+            var bytes = new byte[levels[first + count] - levels[first]];
+            read(start + levels[first], bytes);
+            return bytes;
+        }, name));
+    }
+
     public void Save(Stream destination)
     {
         Span<byte> header = stackalloc byte[20];

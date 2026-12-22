@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 using Mantis.Core;
 using Mantis.Rendering;
 using Xunit;
@@ -104,16 +105,21 @@ public sealed class ImpostorTests
         Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
     }
 
-    [Fact]
-    public void FoliageTellsACardWhenItsPlantDisappears()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FoliageTellsACardWhenItsPlantDisappears(bool blend)
     {
         var terrain = new Terrain((_, _) => 0);
         terrain.Stream(default, 60);
         var impostor = Impostor.Bake([Box(Red)], Small);
-        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(new TerrainScatter(1, 8), new FoliageLevel(0, impostor.Mesh)) { Reach = 50, Dense = .5f });
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(new TerrainScatter(1, 8), new FoliageLevel(0, impostor.Mesh)) { Reach = 50, Dense = .5f, Blend = blend });
         var scene = new Scene { Lighting = new Lighting() };
         foliage.Append(scene);
         Assert.NotEmpty(scene.Batches);
-        Assert.All(scene.Batches.SelectMany(b => b.Instances), i => Assert.InRange(i.Color.W, 25, 50));
+        // A card that dissolves does not shrink as well.
+        Assert.All(scene.Batches.SelectMany(b => b.Instances), i => Assert.InRange(i.Color.W, blend ? 1 : 25, blend ? 1 : 50));
+        Assert.All(scene.Batches, b => Assert.All(MemoryMarshal.Cast<Vector4, float>(b.Resident!.Reaches)[..b.Instances.Length].ToArray(),
+            r => Assert.InRange(r, 25, 50)));
     }
 }

@@ -100,6 +100,32 @@ public sealed class ResidentSceneTests
     }
 
     [Fact]
+    public void EachInstanceDisappearsAtItsOwnDistance()
+    {
+        var world = new ResidentScene();
+        var cell = Cell(0, 5);
+        float x = cell.Instances[0].Model.Translation.X;
+        // A cell without distances fills the page up to an odd place.
+        world.Add(Cell(0, 3));
+        world.Add(cell, [ResidentRange.Detail(new(-Vector3.One, Vector3.One), 0, .5f, perInstance: true) with { Blend = true }],
+            [10, 20, 30, 20, 10], blend: true);
+        var scene = new Scene { Lighting = new Lighting() };
+        world.AppendTo(scene);
+        var page = scene.Batches[0].Resident!;
+        Assert.True(page.Blends && page.PerInstance && page.UsesDistance);
+        Assert.Equal([(3, false), (5, true)], page.Blocks[..page.BlockCount].Select(b => (b.Count, b.Blend)));
+        var runs = new (int First, int Count)[page.MaxRuns];
+        // The CPU switches at once.
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, new(x + 9, 0, 0), false, runs));
+        Assert.Equal((0, 8), runs[0]);
+        Assert.Equal(2, page.Visible(Matrix4x4.Identity, new(x + 15, 0, 0), false, runs));
+        Assert.Equal([(0, 3), (4, 3)], runs[..2]);
+        Assert.Equal(2, page.Visible(Matrix4x4.Identity, new(x + 25, 0, 0), false, runs));
+        Assert.Equal([(0, 3), (5, 1)], runs[..2]);
+        Assert.Equal(1, page.Visible(Matrix4x4.Identity, new(x + 31, 0, 0), false, runs));
+    }
+
+    [Fact]
     public void PickingSkipsInactiveCameraRanges()
     {
         var world = new ResidentScene();

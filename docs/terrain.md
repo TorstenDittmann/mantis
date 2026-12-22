@@ -73,7 +73,7 @@ void surface(inout Surface s, SurfaceInput i) {
 }
 ```
 
-Every tile gets its own small weight texture with two texels per quad (`WeightDetail`). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides and mixes two texture sizes to hide repetition from afar.
+Every tile gets its own small weight texture with two texels per quad (`WeightDetail`). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge, also in the smaller images that distant ground reads. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides and mixes two texture sizes to hide repetition from afar.
 
 ## Scatter plants
 
@@ -103,11 +103,13 @@ foliage.Append(scene);
 Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [resident scene](visibility.md). A compute pass picks the visible plants and a level for each, by its error in pixels. Edits place the plants of the changed tiles again. `Append` places every missing tile at once. Pass `maxTiles` to spread very dense plants over frames, but then plants are missing for some frames after the camera jumps. Four things keep a forest cheap:
 
 - **Levels.** The second number of a level is its error in world units, as in [mesh details](mesh-details.md). The last one can be an [impostor](impostors.md).
-- **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one.
+- **Thinning.** Up to `Dense` × `Reach` all plants are drawn. From there to `Reach` they disappear one by one. Each dissolves over the last fifth of its own distance, so a layer looks thinner a little before the end.
 - **Shadows.** Only `Shadow` casts, on tiles within `ShadowReach`. Without a vertex function on that mesh, the sun's maps are only drawn again when the camera moves far enough or tiles change. `SwayingShadow` takes over the nearest `SwayCascades` sun cascades with a mesh that bends in the wind.
 - **Reach per layer.** Grass can end long before trees.
 
-With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.
+Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
+
+With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. [Impostors](impostors.md) shrink only in layers that do not blend. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.
 
 ### What it saves
 
@@ -116,11 +118,11 @@ With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w`
 | | Draws | Color triangles | Shadow triangles | Transforms | GPU lists |
 | --- | --- | --- | --- | --- | --- |
 | All plants in plain batches | 104 | 196,719 | 187,433 | 3.0 MB | none |
-| `TerrainFoliage`, one level, same picture | 97 | 150,109 | 128,441 | 3.1 MB | 3.0 MB |
-| With levels, thinning and simple shadows | 110 | 24,189 | 73,354 | 3.0 MB | 2.9 MB |
-| The same, selected on the CPU | 363 | 31,777 | 73,354 | 3.0 MB | none |
+| `TerrainFoliage`, one level, same picture | 105 | 150,109 | 163,768 | 3.3 MB | 6.1 MB |
+| With levels, thinning and simple shadows | 110 | 21,043 | 108,681 | 3.1 MB | 2.9 MB |
+| The same, selected on the CPU | 552 | 27,822 | 108,681 | 3.1 MB | none |
 
-The first two rows give identical pixels, as do the last two. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
+The first two rows give identical pixels, as do the last two. The last two switch levels at once, because the CPU does not blend them. Blending doubles the GPU lists, as in the second row. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
 
 ## Walk and climb
 
@@ -152,6 +154,10 @@ ground.AppendVisible(scene, width, height);
 
 Each tile has six grids, from 32 × 32 quads to a single one. It uses the coarsest whose height error stays below `Scene.LodPixelError` pixels. Where a neighbor is coarser, the tile's edge uses only the neighbor's vertices. Tiles therefore share the same vertices along every edge, and no crack can open between them. Normals always come from the full grid. `Shading` accepts a [surface shader](surface-shaders.md), and texture coordinates are world X and Z.
 
+A tile does not switch to the next grid at once. Its vertices move there in sixteen steps while the camera moves away, together with their normals and colors. Both tiles at an edge take the same step there. A step moves the surface by a small part of a pixel, and the drawn error stays below `LodPixelError` all the way.
+
+Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
+
 ## Cost
 
 Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise:
@@ -168,18 +174,16 @@ Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise
 
 Placing 55,938 plants of two layers in one frame took 75 ms. While moving with one new tile per frame, `TerrainFoliage.Append` took 0.2 ms on average and up to 4.4 ms.
 
-Noise is most of the cost of a tile. Weights for four materials add 0.24 ms per tile when it is first drawn or changes, and 17 KB. WebAssembly has not been measured.
+Noise is most of the cost of a tile. Weights for four materials add 0.3 ms per tile when it is first drawn or changes, and 23 KB. Walking at 5 m/s over 400 m of ground moved the vertices of 1 to 3 tiles per frame, which took 0.2 to 0.4 ms with `AppendVisible` and up to 72 KB of uploads. WebAssembly has not been measured.
 
 ## Limits
 
 - A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
 - `PhysicsBody` debris and `Physics3D.MoveWithPlatforms` do not collide with terrain. Use [rigid bodies](physics.md#stand-on-terrain).
 - Rigid bodies need contacts accurate to millimetres, so keep them within about 10,000 units of the origin.
-- Detail levels switch at once. Keep `LodPixelError` near one pixel to hide it.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
-- Coarse levels also cast the shadows.
-- Plants without a vertex function that shrinks them pop at their distance, and detail levels of plants switch at once.
-- Weight textures have no mip levels. From very far away, a path narrower than a pixel can flicker.
+- Plants switch levels at once in secondary views, when the CPU selects them, and with surfaces prepared by an early engine version.
+- Shadows of plants do not blend. Give a layer one `Shadow` mesh, so that they have no levels.
 
 ## Verify a change
 
@@ -188,7 +192,8 @@ dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~Terrain|F
 dotnet run tests/terrain-smoke.cs
 dotnet run tests/ground-smoke.cs
 dotnet run tests/foliage-smoke.cs
+dotnet run tests/pop-in-smoke.cs
 dotnet run tests/examples-smoke.cs
 ```
 
-The tests compare shared samples and mesh edges between tiles at every pair of levels, walk characters over seams, slopes and slabs, and compare local navigation updates with fresh builds. The smoke test renders the ground from above on the desktop and in the browser and looks for background pixels. One frame has mismatched edges on purpose, to prove that it would see a crack. The ground test compares drawn materials with the shares that gameplay reads, close to a tile corner, from far away, after carving and after eviction.
+The tests compare shared samples and mesh edges between tiles at every pair of levels, walk characters over seams, slopes and slabs, and compare local navigation updates with fresh builds. The smoke test renders the ground from above on the desktop and in the browser and looks for background pixels. One frame has mismatched edges on purpose, to prove that it would see a crack. The ground test compares drawn materials with the shares that gameplay reads, close to a tile corner, from far away, after carving and after eviction. The pop-in test walks through a forest and counts the parts of the picture that change at once, with and without blending.
