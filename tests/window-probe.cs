@@ -5,6 +5,7 @@
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using static Mantis.Gpu.Api;
 using Mantis.Native;
 using Mantis.Platform;
@@ -108,6 +109,8 @@ return await Check.Run(() =>
     Check.Equal((320, 200), window.PixelSize);
     Check.Equal(target.Current, Monitors.List().First(m => m.Id == target.Id).Current);
 
+    if (OperatingSystem.IsMacOS()) LeaveSpaces(window, target);
+
     // Rumble reaches a pad and stops when its duration ends.
     Gamepads.Init();
     var pad = Gamepads.AttachVirtual("Rumble probe");
@@ -125,6 +128,34 @@ return await Check.Run(() =>
     Console.WriteLine("Window probe passed");
     return Task.CompletedTask;
 });
+
+// The green button gives a window its own fullscreen Space. AppKit throws if the style mask changes there, so each
+// mode has to leave the Space first, also while macOS still animates into it.
+static void LeaveSpaces(Window window, Mantis.Platform.Monitor target)
+{
+    nint handle = Cocoa.Window();
+    foreach (bool settled in new[] { true, false })
+        foreach (var mode in new[] { WindowMode.BorderlessFullscreen, WindowMode.ExclusiveFullscreen, WindowMode.Windowed })
+        {
+            Cocoa.ToggleFullScreen(handle);
+            if (settled)
+            {
+                Wait(window, () => Cocoa.InFullScreenSpace(handle));
+                Check.That(Cocoa.InFullScreenSpace(handle), "macOS did not enter its own fullscreen");
+                // The style changes before the animation ends.
+                for (int i = 0; i < 20; i++) Settle(window);
+            }
+            Check.That(window.SetMode(mode, target), $"{mode} refused from a fullscreen Space");
+            Check.That(!Cocoa.InFullScreenSpace(handle), $"{mode} kept the fullscreen Space");
+            var expected = mode == WindowMode.Windowed ? (320, 200) : (target.Width, target.Height);
+            Wait(window, () => window.PixelSize == expected);
+            Check.Equal(expected, window.PixelSize);
+            Check.That(window.SetMode(WindowMode.Windowed), "windowed refused");
+            Wait(window, () => window.PixelSize == (320, 200));
+            Check.Equal((320, 200), window.PixelSize);
+            Console.WriteLine($"Left a fullscreen Space for {mode}{(settled ? "" : " during its animation")}");
+        }
+}
 
 // WebGPU presents to the window in each mode, follows its size and honors a frame-rate cap.
 static void Present()
@@ -230,4 +261,23 @@ static void Expect<T>(Action action) where T : Exception
     try { action(); }
     catch (T) { return; }
     throw new CheckFailed($"expected {typeof(T).Name}");
+}
+
+static class Cocoa
+{
+    private const string Lib = "/usr/lib/libobjc.A.dylib";
+    [DllImport(Lib)] private static extern nint objc_getClass(string name);
+    [DllImport(Lib)] private static extern nint sel_registerName(string name);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector);
+    [DllImport(Lib, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector, nint a);
+
+    /// <summary>The process's first NSWindow.</summary>
+    public static nint Window()
+    {
+        nint app = Send(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+        return Send(Send(app, sel_registerName("windows")), sel_registerName("objectAtIndex:"), 0);
+    }
+
+    public static void ToggleFullScreen(nint window) => Send(window, sel_registerName("toggleFullScreen:"), 0);
+    public static bool InFullScreenSpace(nint window) => (Send(window, sel_registerName("styleMask")) & 1 << 14) != 0;
 }

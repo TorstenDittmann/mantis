@@ -128,6 +128,85 @@ public class AssetRigTests
         return stream;
     }
 
+    // Two shapes over the existing buffers: the positions as dense offsets, and a sparse one for the first two vertices.
+    private static void Shapes(JsonObject root)
+    {
+        var accessors = root["accessors"]!.AsArray();
+        accessors.Add(JsonNode.Parse("""
+            {"componentType":5126,"count":3,"type":"VEC3","sparse":{"count":2,
+             "indices":{"bufferView":1,"componentType":5121},"values":{"bufferView":0}}}
+            """));
+        accessors.Add(JsonNode.Parse("""{"bufferView":5,"componentType":5126,"count":4,"type":"SCALAR"}"""));
+        var mesh = root["meshes"]![0]!;
+        mesh["primitives"]![0]!["targets"] = JsonNode.Parse("""[{"POSITION":0,"NORMAL":0},{"POSITION":8}]""");
+        mesh["weights"] = JsonNode.Parse("[0.5,0]");
+        mesh["extras"] = JsonNode.Parse("""{"targetNames":["smile","jawOpen"]}""");
+        root["animations"]!.AsArray().Add(JsonNode.Parse("""
+            {"name":"talk","samplers":[{"input":4,"output":9}],"channels":[{"sampler":0,"target":{"node":1,"path":"weights"}}]}
+            """));
+    }
+
+    [Fact]
+    public void ShapesLoadWithNamesDefaultsAndClips()
+    {
+        var assets = Import(Shapes);
+        var rig = assets.Rig("arm");
+        Assert.Equal(["smile", "jawOpen"], rig.Morphs);
+        Assert.Equal([.5f, 0], rig.MorphDefaults);
+        Assert.Empty(rig.Diagnostics);
+        Assert.Equal(["smile", "jawOpen"], assets.Metadata.First(a => a.Id == "arm").Morphs);
+        var pose = rig.CreatePose();
+        var rest = pose.Mesh.Vertices.Select(v => v.Position).ToArray();
+        pose.SetMorphs([.5f, 1]);
+        // The sparse values are the first two positions. The third vertex keeps its place.
+        Assert.Equal([new(1, 0, 0), new(2, 0, 0), default], pose.Mesh.Vertices.Zip(rest, (v, r) => v.Position - r));
+        pose.Sample("talk", .5f);
+        Assert.Equal([.5f, 1.5f], pose.Morphs.ToArray());
+        pose.Sample("reach", 0);
+        Assert.Equal([.5f, 0], pose.Morphs.ToArray());
+
+        // A node's weights win over its mesh's, and unnamed shapes get names from the mesh.
+        rig = Import(root =>
+        {
+            Shapes(root);
+            root["nodes"]![1]!["weights"] = JsonNode.Parse("[0,1]");
+            root["meshes"]![0]!["name"] = "head";
+            root["meshes"]![0]!.AsObject().Remove("extras");
+        }).Rig("arm");
+        Assert.Equal(["head-shape-0", "head-shape-1"], rig.Morphs);
+        Assert.Equal([0, 1], rig.MorphDefaults);
+    }
+
+    [Fact]
+    public void MeshesThatDisagreeAboutASharedShapeAreReported()
+    {
+        var rig = Import(root =>
+        {
+            Shapes(root);
+            root["nodes"]!.AsArray().Add(JsonNode.Parse("""{"mesh":0,"skin":0,"weights":[0,0]}"""));
+            root["scenes"]![0]!["nodes"]!.AsArray().Add(3);
+            var talk = root["animations"]![2]!;
+            talk["samplers"]!.AsArray().Add(JsonNode.Parse("""{"input":4,"output":9,"interpolation":"STEP"}"""));
+            talk["channels"]!.AsArray().Add(JsonNode.Parse("""{"sampler":1,"target":{"node":3,"path":"weights"}}"""));
+        }).Rig("arm");
+        Assert.Equal(2, rig.Morphs.Count);
+        Assert.Equal(3, rig.Diagnostics.Count);
+        Assert.Equal([.5f, 0], rig.MorphDefaults);
+    }
+
+    [Fact]
+    public void MalformedShapesFail()
+    {
+        void Fails(Action<JsonObject> change) => Assert.Throws<InvalidDataException>(() => Import(root => { Shapes(root); change(root); }));
+        Fails(root => root["meshes"]![0]!["weights"] = JsonNode.Parse("[1]"));
+        Fails(root => root["accessors"]![8]!["count"] = 2);
+        Fails(root => root["accessors"]![8]!["sparse"]!["count"] = 3); // The third index repeats zero.
+        Fails(root => root["accessors"]![8]!["sparse"]!["values"]!["byteOffset"] = 16);
+        Fails(root => root["accessors"]![9]!["count"] = 2);
+        Fails(root => root["animations"]![2]!["channels"]![0]!["target"]!["node"] = 0);
+        Fails(root => root["meshes"]![0]!["primitives"]!.AsArray().Add(JsonNode.Parse("""{"attributes":{"POSITION":0,"JOINTS_0":1,"WEIGHTS_0":2}}""")));
+    }
+
     [Fact]
     public void ReadRigLoadsAStreamAndLeavesItOpen()
     {

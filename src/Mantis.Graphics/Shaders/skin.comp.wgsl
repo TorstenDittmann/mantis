@@ -1,4 +1,4 @@
-// Linear blend skinning of one rig part for one pose. Hand-written WGSL with no GLSL source.
+// Shape blending and linear blend skinning of one rig part for one pose. Hand-written WGSL with no GLSL source.
 // It matches SkinPart.Deform in Mantis.Rendering, the CPU reference, step for step.
 // Vertices are Mantis.Rendering.Vertex: position, normal, color and UV as 12 packed floats.
 // Weights are SkinWeights: four palette indices, then four weights, as 8 words.
@@ -7,7 +7,11 @@
 @group(0) @binding(0) var<storage, read> bind: array<f32>;
 @group(0) @binding(1) var<storage, read> weights: array<u32>;
 @group(0) @binding(2) var<storage, read> palette: array<vec4<f32>>;
-@group(0) @binding(3) var<storage, read_write> skinned: array<f32>;
+// MorphSet.Table: where each vertex's entries begin and a final end, then seven words per entry with the shape's
+// index, its position offset and its normal offset. A part without shapes binds a single zero.
+@group(0) @binding(3) var<storage, read> shapes: array<u32>;
+@group(0) @binding(4) var<storage, read> amounts: array<f32>;
+@group(0) @binding(5) var<storage, read_write> skinned: array<f32>;
 
 fn row(joint: u32, index: u32) -> vec4<f32> {
     return palette[joint * 4u + index];
@@ -38,9 +42,25 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
             r3 += row(j, 3u) * s;
         }
     }
-    let p = vec3<f32>(bind[v], bind[v + 1u], bind[v + 2u]);
+    var p = vec3<f32>(bind[v], bind[v + 1u], bind[v + 2u]);
+    let authored = vec3<f32>(bind[v + 3u], bind[v + 4u], bind[v + 5u]);
+    var n = authored;
+    let vertices = arrayLength(&bind) / 12u;
+    if (arrayLength(&shapes) > vertices) {
+        for (var k = shapes[i]; k < shapes[i + 1u]; k++) {
+            let e = vertices + 1u + k * 7u;
+            let a = amounts[shapes[e]];
+            if (a != 0.0) {
+                p += a * vec3<f32>(bitcast<f32>(shapes[e + 1u]), bitcast<f32>(shapes[e + 2u]), bitcast<f32>(shapes[e + 3u]));
+                n += a * vec3<f32>(bitcast<f32>(shapes[e + 4u]), bitcast<f32>(shapes[e + 5u]), bitcast<f32>(shapes[e + 6u]));
+            }
+        }
+        // A zero normal marks an unlit vertex. Opposing shapes that cancel a normal keep the authored one.
+        if (all(authored == vec3<f32>(0.0)) || dot(n, n) <= 1e-12) {
+            n = authored;
+        }
+    }
     let position = p.x * r0.xyz + p.y * r1.xyz + p.z * r2.xyz + r3.xyz;
-    let n = vec3<f32>(bind[v + 3u], bind[v + 4u], bind[v + 5u]);
     var normal = n;
     // A zero normal marks an unlit vertex.
     if (any(n != vec3<f32>(0.0))) {

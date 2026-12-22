@@ -221,7 +221,7 @@ public sealed class BakedLight
         return samples;
     }
 
-    private static bool Same(Vector3[] a, Vector3[] b)
+    internal static bool Same(Vector3[] a, Vector3[] b)
     {
         if (a.Length != b.Length) return false;
         for (int i = 0; i < a.Length; i++)

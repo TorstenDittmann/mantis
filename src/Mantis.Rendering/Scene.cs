@@ -315,7 +315,7 @@ public enum ShadowVertexMotion
 {
     /// <summary>Time, wind or other frame inputs can move vertices. Always redraw.</summary>
     Dynamic,
-    /// <summary>Only the immutable mesh, material and instances determine the silhouette.</summary>
+    /// <summary>Only the immutable mesh, material and instances, and <see cref="Scene.Season"/>, determine the silhouette.</summary>
     Fixed,
     /// <summary>The silhouette also depends on the world-space eye, for example distance-faded cards.</summary>
     Eye
@@ -523,6 +523,12 @@ public sealed class Scene
     /// drawn tick. Null is still air. Requires Lighting, whose EyeTime.W holds the seconds. See docs/wind.md.
     /// </summary>
     public WindField? Wind { get; set; }
+    /// <summary>
+    /// The time of the year that vertex functions read with seasonAt and seasonLeaf and that the cards of an
+    /// <see cref="Impostor"/> with <see cref="ImpostorOptions.Season"/> follow. Null is a summer that never ends.
+    /// Requires Lighting. See docs/seasons.md.
+    /// </summary>
+    public Season? Season { get; set; }
     /// <summary>
     /// What pushes plants aside in windBend, at most <see cref="Mantis.Core.PlantContacts.Limit"/>. A
     /// <see cref="Mantis.Core.PlantContacts"/> keeps them over time.

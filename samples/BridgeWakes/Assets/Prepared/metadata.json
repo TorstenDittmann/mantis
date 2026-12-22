@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "11cd6986422a37a80c66ea23f4de13eceee85ef5888ec8142dd7336e3ec89765",
+  "fingerprint": "0d4e8197995d9e93efac694ba6096d14798b29221039ec6cee3da1de5eb9c9e5",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original work for Mantis, MIT",
@@ -973,6 +973,6 @@
       ]
     }
   },
-  "toolVersion": "0.4.0-beta.7",
+  "toolVersion": "0.4.0-beta.11",
   "target": "web"
 }

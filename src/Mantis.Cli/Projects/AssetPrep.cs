@@ -132,7 +132,8 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         if (surfaces.Count != 0)
             key = Digest(Encode(new { key, SurfaceFilter, template = ShaderTools.TemplateDigest, surfaces }));
-        if (surfaces.Values.Any(CallsWind)) key = Digest(Encode(new { key, wind = WindFunctions.Digest }));
+        foreach (string wind in surfaces.Values.Where(CallsWind).Select(WindDigest).Distinct().Order(StringComparer.Ordinal))
+            key = Digest(Encode(new { key, wind }));
         if (globals != null) key = Digest(Encode(new { key, globals }));
         if (screens.Count != 0)
             key = Digest(Encode(new { key, ScreenFilter, template = ShaderKind.Screen.TemplateDigest, screens }));

@@ -43,15 +43,19 @@ public sealed class SkinPart
     internal readonly SkinWeights[] Weights;
     // Bind-space bounds of the vertices each palette entry influences. Empty entries have Min > Max.
     internal readonly Vector3[] JointMin, JointMax;
+    internal readonly MorphSet? Shapes;
 
     public string Name { get; }
     /// <summary>Shared bind geometry. Keep it immutable.</summary>
     public Mesh Mesh { get; }
     /// <summary>Bone index of each palette entry.</summary>
     public IReadOnlyList<int> Palette { get; }
+    /// <summary>Names of the shapes this part can blend, in the order they were given.</summary>
+    public IReadOnlyList<string> Morphs { get; }
 
-    public SkinPart(string name, Mesh mesh, int[] joints, Matrix4x4[] inverseBind, SkinWeights[] weights)
+    public SkinPart(string name, Mesh mesh, int[] joints, Matrix4x4[] inverseBind, SkinWeights[] weights, params MorphTarget[] morphs)
     {
+        ArgumentNullException.ThrowIfNull(morphs);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(mesh);
         ArgumentNullException.ThrowIfNull(joints);
@@ -113,21 +117,23 @@ public sealed class SkinPart
             Include(w.C, Weights[i].Weights.Z);
             Include(w.D, Weights[i].Weights.W);
         }
+        Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, Weights, morphs);
+        Morphs = Array.AsReadOnly(Shapes?.Names ?? []);
     }
 
     /// <summary>A mesh that follows one bone rigidly, such as a helmet or a sword in its socket.</summary>
-    public static SkinPart Rigid(string name, Mesh mesh, int bone)
+    public static SkinPart Rigid(string name, Mesh mesh, int bone, params MorphTarget[] morphs)
     {
         ArgumentNullException.ThrowIfNull(mesh);
         var weights = new SkinWeights[mesh.Vertices?.Length ?? 0];
         Array.Fill(weights, new SkinWeights(0, 0, 0, 0, Vector4.UnitX));
-        return new SkinPart(name, mesh, [bone], [Matrix4x4.Identity], weights);
+        return new SkinPart(name, mesh, [bone], [Matrix4x4.Identity], weights, morphs);
     }
 
     private static bool Finite(Vector4 v) => Vector4.AllWhereAllBitsSet(Vector4.IsFinite(v));
 
     /// <summary>The CPU reference deformation. Writes every vertex and returns exact rig-space bounds.</summary>
-    internal (Vector3 Min, Vector3 Max) Deform(ReadOnlySpan<Matrix4x4> palette, Span<Vertex> output)
+    internal (Vector3 Min, Vector3 Max) Deform(ReadOnlySpan<Matrix4x4> palette, ReadOnlySpan<float> morphs, Span<Vertex> output)
     {
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
@@ -140,11 +146,13 @@ public sealed class SkinPart
             if (w.Weights.Y != 0) m += palette[w.B] * w.Weights.Y;
             if (w.Weights.Z != 0) m += palette[w.C] * w.Weights.Z;
             if (w.Weights.W != 0) m += palette[w.D] * w.Weights.W;
-            var p = Vector3.Transform(v.Position, m);
+            var (position, normal) = (v.Position, v.Normal);
+            Shapes?.Apply(i, morphs, ref position, ref normal);
+            var p = Vector3.Transform(position, m);
             if (!SkinnedModel.Finite(p)) throw new InvalidDataException("Nonfinite skinned vertex.");
             min = Vector3.Min(min, p);
             max = Vector3.Max(max, p);
-            output[i] = v with { Position = p, Normal = Normal(v.Normal, m) };
+            output[i] = v with { Position = p, Normal = Normal(normal, m) };
         }
         return (min, max);
     }
@@ -152,16 +160,33 @@ public sealed class SkinPart
     /// <summary>
     /// Bounds that contain every deformed vertex without visiting them. A skinned vertex is a weighted
     /// average of its joints' transforms of the same point, so it lies inside the union of each joint's
-    /// transformed bind box.
+    /// transformed bind box. Shapes grow the bind boxes first.
     /// </summary>
-    internal (Vector3 Min, Vector3 Max) Bounds(ReadOnlySpan<Matrix4x4> palette)
+    internal (Vector3 Min, Vector3 Max) Bounds(ReadOnlySpan<Matrix4x4> palette, ReadOnlySpan<float> morphs)
+    {
+        ReadOnlySpan<Vector3> jointMin = JointMin, jointMax = JointMax;
+        if (Shapes != null)
+        {
+            // A palette has at most a few hundred joints.
+            Span<Vector3> grownMin = palette.Length <= 256 ? stackalloc Vector3[palette.Length] : new Vector3[palette.Length];
+            Span<Vector3> grownMax = palette.Length <= 256 ? stackalloc Vector3[palette.Length] : new Vector3[palette.Length];
+            jointMin.CopyTo(grownMin);
+            jointMax.CopyTo(grownMax);
+            Shapes.Expand(morphs, grownMin, grownMax);
+            return Union(palette, grownMin, grownMax);
+        }
+        return Union(palette, jointMin, jointMax);
+    }
+
+    private static (Vector3 Min, Vector3 Max) Union(ReadOnlySpan<Matrix4x4> palette, ReadOnlySpan<Vector3> jointMin,
+        ReadOnlySpan<Vector3> jointMax)
     {
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
         for (int j = 0; j < palette.Length; j++)
         {
-            var low = JointMin[j];
-            var high = JointMax[j];
+            var low = jointMin[j];
+            var high = jointMax[j];
             if (low.X > high.X) continue;
             ref readonly var m = ref palette[j];
             var center = Vector3.Transform((low + high) * .5f, m);
@@ -200,12 +225,23 @@ public sealed class SkinnedModel
     private readonly Dictionary<string, MotionClip> _byName = new(StringComparer.Ordinal);
     private readonly Bone[] _bones;
     private readonly SkinPart[] _parts;
+    private readonly string[] _morphs;
+    private readonly float[] _morphDefaults;
+    // The rig's shape index of each part's shapes.
+    internal readonly int[][] MorphMaps;
 
     /// <summary>The first part's bind geometry. A multi-mesh rig has more in <see cref="Parts"/>.</summary>
     public Mesh Mesh => _parts[0].Mesh;
     public IReadOnlyList<SkinPart> Parts { get; }
     public IReadOnlyList<Bone> Bones { get; }
     public IReadOnlyList<MotionClip> Clips { get; }
+    /// <summary>
+    /// Names of the shapes the rig's parts can blend, such as the expressions of a face. A set of weights has one
+    /// entry per name, in this order. Parts that name the same shape share its weight.
+    /// </summary>
+    public IReadOnlyList<string> Morphs { get; }
+    /// <summary>The weight of each of the <see cref="Morphs"/> in the bind pose.</summary>
+    public IReadOnlyList<float> MorphDefaults { get; }
     /// <summary>What a loader left out of this rig, such as a texture it cannot read. Empty for a complete import.</summary>
     public IReadOnlyList<string> Diagnostics { get; init; } = [];
     /// <summary>Vertices of all parts.</summary>
@@ -247,9 +283,28 @@ public sealed class SkinnedModel
         VertexCount = _parts.Sum(p => p.Mesh.VertexCount);
         TriangleCount = _parts.Sum(p => p.Mesh.IndexCount / 3);
 
+        var shapes = new Dictionary<string, int>(StringComparer.Ordinal);
+        var defaults = new List<float>();
+        MorphMaps = new int[_parts.Length][];
+        for (int p = 0; p < _parts.Length; p++)
+        {
+            var set = _parts[p].Shapes;
+            var map = MorphMaps[p] = new int[set?.Names.Length ?? 0];
+            for (int i = 0; i < map.Length; i++)
+            {
+                if (shapes.TryGetValue(set!.Names[i], out map[i])) continue;
+                shapes.Add(set.Names[i], map[i] = shapes.Count);
+                defaults.Add(set.Defaults[i]);
+            }
+        }
+        _morphs = [.. shapes.Keys];
+        _morphDefaults = [.. defaults];
+        Morphs = Array.AsReadOnly(_morphs);
+        MorphDefaults = Array.AsReadOnly(_morphDefaults);
+
         foreach (var clip in clips)
-            if (clip == null || clip.LastBone >= bones.Length || !_byName.TryAdd(clip.Name, clip))
-                throw new ArgumentException("Expected uniquely named clips targeting valid bones.", nameof(clips));
+            if (clip == null || clip.LastBone >= bones.Length || clip.LastMorph >= _morphs.Length || !_byName.TryAdd(clip.Name, clip))
+                throw new ArgumentException("Expected uniquely named clips targeting valid bones and shapes.", nameof(clips));
         Clips = Array.AsReadOnly(clips.ToArray());
     }
 
@@ -260,12 +315,22 @@ public sealed class SkinnedModel
 
     internal void Reset(Bone[] pose) => _bones.CopyTo(pose, 0);
 
-    internal void Sample(Bone[] pose, string name, float seconds, bool loop)
+    internal void Reset(float[] morphs) => _morphDefaults.CopyTo(morphs, 0);
+
+    internal void Sample(Bone[] pose, float[] morphs, string name, float seconds, bool loop)
     {
         if (!_byName.TryGetValue(name, out var clip))
             throw new ArgumentException($"Unknown motion clip '{name}'.", nameof(name));
         Reset(pose);
-        clip.Sample(pose, seconds, loop);
+        Reset(morphs);
+        clip.Sample(pose, morphs, seconds, loop);
+    }
+
+    /// <summary>The index of a shape in <see cref="Morphs"/> and in every set of weights.</summary>
+    public int FindMorph(string name)
+    {
+        int index = Array.IndexOf(_morphs, name);
+        return index >= 0 ? index : throw new KeyNotFoundException($"Unknown shape '{name}'.");
     }
 
     /// <summary>Resolve a unique pose node by name, including sockets outside the joint palette.</summary>
@@ -307,6 +372,7 @@ public sealed class GpuSkin
     {
         _part = part;
         Palette = new Matrix4x4[part.Joints.Length];
+        MorphWeights = part.Shapes == null ? MorphSet.EmptyWeights : new float[part.Shapes.Names.Length];
     }
 
     /// <summary>The bind vertices the host deforms, shared by every pose of the rig.</summary>
@@ -316,7 +382,16 @@ public sealed class GpuSkin
     public SkinWeights[] Weights => _part.Weights;
     /// <summary>Rig-space joint transforms of this pose in row-vector order: inverse bind times joint world.</summary>
     public Matrix4x4[] Palette { get; }
-    /// <summary>Changes whenever the palette does. Starts at one.</summary>
+    /// <summary>
+    /// The part's shapes, shared by every pose of the rig: the first entry of each bind vertex and a final end, then
+    /// seven words per entry with the shape's index, its position offset and its normal offset. One zero without shapes.
+    /// </summary>
+    public uint[] MorphTable => _part.Shapes?.Table ?? MorphSet.EmptyTable;
+    /// <summary>Whether the part has shapes to blend.</summary>
+    public bool Morphs => _part.Shapes != null;
+    /// <summary>This pose's weight of each of the part's shapes. One zero without shapes.</summary>
+    public float[] MorphWeights { get; }
+    /// <summary>Changes whenever the palette or the shape weights do. Starts at one.</summary>
     public ulong Revision { get; internal set; }
     /// <summary>Conservative rig-space bounds of the deformed vertices.</summary>
     public Vector3 Min { get; internal set; }
@@ -330,7 +405,7 @@ public sealed class GpuSkin
     {
         if (_deformedRevision == Revision && _deformed != null) return _deformed;
         _deformed ??= new Vertex[Bind.Length];
-        _part.Deform(Palette, _deformed);
+        _part.Deform(Palette, MorphWeights, _deformed);
         _deformedRevision = Revision;
         return _deformed;
     }
@@ -343,6 +418,8 @@ public sealed class SkinPose
     private readonly Bone[] _local, _other;
     private readonly Matrix4x4[] _world;
     private readonly Matrix4x4[][] _palettes;
+    private readonly float[] _morphs, _otherMorphs;
+    private readonly float[][] _partMorphs;
     private Mesh[]? _cpu, _gpu;
     private Mesh[] _meshes;
     private SkinningMode _mode;
@@ -362,9 +439,13 @@ public sealed class SkinPose
         _other = new Bone[_local.Length];
         _world = new Matrix4x4[_local.Length];
         _palettes = model.Parts.Select(p => new Matrix4x4[p.Joints.Length]).ToArray();
+        _morphs = new float[model.Morphs.Count];
+        _otherMorphs = new float[_morphs.Length];
+        _partMorphs = model.MorphMaps.Select(m => new float[m.Length]).ToArray();
         _mode = mode;
         _meshes = Create(mode);
         _model.Reset(_local);
+        _model.Reset(_morphs);
         Deform();
     }
 
@@ -409,12 +490,47 @@ public sealed class SkinPose
     /// </summary>
     public void SetLocal(ReadOnlySpan<Bone> local)
     {
+        Copy(local);
+        Deform();
+    }
+
+    /// <summary>Replace the local transforms and the shape weights, and deform once.</summary>
+    public void SetLocal(ReadOnlySpan<Bone> local, ReadOnlySpan<float> morphs)
+    {
+        Check(morphs);
+        Copy(local);
+        morphs.CopyTo(_morphs);
+        Deform();
+    }
+
+    /// <summary>The current weight of each of the rig's <see cref="SkinnedModel.Morphs"/>.</summary>
+    public ReadOnlySpan<float> Morphs => _morphs;
+
+    /// <summary>
+    /// Replace the shape weights and deform, keeping the bones. Weights usually range from 0 to 1. Others extrapolate.
+    /// Set both at once with <see cref="SetLocal(ReadOnlySpan{Bone}, ReadOnlySpan{float})"/> when the bones change too.
+    /// </summary>
+    public void SetMorphs(ReadOnlySpan<float> morphs)
+    {
+        Check(morphs);
+        morphs.CopyTo(_morphs);
+        Deform();
+    }
+
+    private void Check(ReadOnlySpan<float> morphs)
+    {
+        if (morphs.Length != _morphs.Length) throw new ArgumentException("Expected one weight per shape of the rig.", nameof(morphs));
+        foreach (float weight in morphs)
+            if (!float.IsFinite(weight)) throw new ArgumentException("Expected finite weights.", nameof(morphs));
+    }
+
+    private void Copy(ReadOnlySpan<Bone> local)
+    {
         if (local.Length != _local.Length) throw new ArgumentException("Expected one transform per bone.", nameof(local));
         for (int i = 0; i < local.Length; i++)
             if (local[i].Parent != _local[i].Parent)
                 throw new ArgumentException($"Bone {i} has another parent than in the rig. Change copies of SkinnedModel.Bones.", nameof(local));
         local.CopyTo(_local);
-        Deform();
     }
 
     public Matrix4x4 BoneWorld(int index) => (uint)index < _world.Length
@@ -423,13 +539,14 @@ public sealed class SkinPose
     public void Bind()
     {
         _model.Reset(_local);
+        _model.Reset(_morphs);
         Deform();
     }
 
     /// <summary>Sample at an absolute time. Looping wraps negative times too. Otherwise endpoints clamp.</summary>
     public void Sample(string clip, float seconds, bool loop = true)
     {
-        _model.Sample(_local, clip, seconds, loop);
+        _model.Sample(_local, _morphs, clip, seconds, loop);
         Deform();
     }
 
@@ -437,23 +554,41 @@ public sealed class SkinPose
     public void Blend(string first, float firstSeconds, string second, float secondSeconds, float weight, bool loop = true)
     {
         if (!(weight >= 0 && weight <= 1)) throw new ArgumentOutOfRangeException(nameof(weight));
-        _model.Sample(_local, first, firstSeconds, loop);
-        _model.Sample(_other, second, secondSeconds, loop);
+        _model.Sample(_local, _morphs, first, firstSeconds, loop);
+        _model.Sample(_other, _otherMorphs, second, secondSeconds, loop);
         for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(_local[i], _other[i], weight);
+        for (int i = 0; i < _morphs.Length; i++) _morphs[i] = float.Lerp(_morphs[i], _otherMorphs[i], weight);
         Deform();
     }
 
     /// <summary>
     /// Blend two sets of local transforms, such as the previous and the current tick's
     /// <see cref="Animator.Evaluate(Span{Bone})"/>, for an interpolated Draw. Both need one entry per bone of this rig.
+    /// The shape weights stay.
     /// </summary>
     public void Blend(ReadOnlySpan<Bone> from, ReadOnlySpan<Bone> to, float amount)
+    {
+        Mix(from, to, amount);
+        Deform();
+    }
+
+    /// <summary>Blend two ticks' local transforms and shape weights, and deform once.</summary>
+    public void Blend(ReadOnlySpan<Bone> from, ReadOnlySpan<Bone> to, ReadOnlySpan<float> fromMorphs, ReadOnlySpan<float> toMorphs,
+        float amount)
+    {
+        Check(fromMorphs);
+        Check(toMorphs);
+        Mix(from, to, amount);
+        for (int i = 0; i < _morphs.Length; i++) _morphs[i] = float.Lerp(fromMorphs[i], toMorphs[i], amount);
+        Deform();
+    }
+
+    private void Mix(ReadOnlySpan<Bone> from, ReadOnlySpan<Bone> to, float amount)
     {
         if (!(amount >= 0 && amount <= 1)) throw new ArgumentOutOfRangeException(nameof(amount));
         if (from.Length != _local.Length || to.Length != _local.Length)
             throw new ArgumentException("Expected one transform per bone.", from.Length != _local.Length ? nameof(from) : nameof(to));
         for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(from[i], to[i], amount);
-        Deform();
     }
 
     /// <summary>
@@ -500,13 +635,20 @@ public sealed class SkinPose
                 changed |= joint != palette[i];
                 palette[i] = joint;
             }
+            var morphs = mesh.Skin?.MorphWeights ?? _partMorphs[p];
+            var map = _model.MorphMaps[p];
+            for (int i = 0; i < map.Length; i++)
+            {
+                changed |= morphs[i] != _morphs[map[i]];
+                morphs[i] = _morphs[map[i]];
+            }
             (Vector3 Min, Vector3 Max) bounds;
             if (mesh.Skin is { } skin)
             {
-                // A part whose joints did not move keeps its revision, so hosts neither upload nor deform it again.
+                // A part whose joints and shapes did not move keeps its revision, so hosts neither upload nor deform it again.
                 if (changed || skin.Revision == 0)
                 {
-                    bounds = part.Bounds(palette);
+                    bounds = part.Bounds(palette, morphs);
                     (skin.Min, skin.Max) = bounds;
                     skin.Revision++;
                 }
@@ -514,7 +656,7 @@ public sealed class SkinPose
             }
             else
             {
-                bounds = part.Deform(palette, mesh.Vertices);
+                bounds = part.Deform(palette, morphs, mesh.Vertices);
                 mesh.MarkVerticesChanged();
             }
             min = Vector3.Min(min, bounds.Min);

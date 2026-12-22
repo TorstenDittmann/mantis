@@ -118,9 +118,11 @@ public partial class GpuHost
             }
             if (mesh.Skin is { } skin)
             {
-                // The bind vertices above are the input. The palette is all that changes per pose.
+                // The bind vertices above are the input. The palette and the shape weights are all that change per pose.
                 Queue(skin.Weights);
                 Queue(skin.Palette, skin.Revision);
+                Queue(skin.MorphTable);
+                Queue(skin.MorphWeights, skin.Morphs ? skin.Revision : 0);
                 QueueSkin(skin);
             }
             if (batch.Lightmap is { } lightmap && lightmap.Source == _bakedLight)
@@ -236,6 +238,7 @@ public partial class GpuHost
         TrimUploads(UploadCacheLimit);
         EndPreviousBuffers();
         SweepPinned();
+        SweepUploads();
         StreamAreas(ref size);
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
@@ -409,7 +412,7 @@ public partial class GpuHost
         // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
         GeometryStore<Vertex> or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
         ResidentBlock[] => GPUBufferUsageFlags.Storage,
-        System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
+        System.Numerics.Matrix4x4[] or SkinWeights[] or uint[] or float[] => GPUBufferUsageFlags.Storage,
         _ => GPUBufferUsageFlags.Vertex
     };
 
@@ -477,6 +480,8 @@ public partial class GpuHost
         ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
         System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
         SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
+        uint[] table => MemoryMarshal.AsBytes(table.AsSpan()),
+        float[] amounts => MemoryMarshal.AsBytes(amounts.AsSpan()),
         byte[] bytes => bytes,
         _ => throw new InvalidOperationException("Unsupported vertex data.")
     };
@@ -601,7 +606,7 @@ public partial class GpuHost
     // A mesh can only have gone when a collection ran.
     private void SweepPinned()
     {
-        int collections = GC.CollectionCount(0);
+        int collections = Collections;
         if (_pins.Count == 0 || collections == _pinCollections) return;
         _pinCollections = collections;
         _pins.RemoveAll(pin =>

@@ -86,10 +86,14 @@ jobs:
         run: dotnet run tests/wilderness-smoke.cs -- --headless
       - name: Measure foot sliding and seek into animation fades
         run: dotnet run tests/drillyard-smoke.cs
+      - name: Match a puppet's lips to its words and seek into them
+        run: dotnet run tests/footlight-smoke.cs
       - name: Check foot and hand contacts on stairs, rubble and a ladder
         run: dotnet run tests/scramble-smoke.cs
       - name: Fall down stairs, interrupt the recovery and check who touches the world
         run: dotnet run tests/tumble-smoke.cs
+      - name: Watch, skip and seek a cutscene and compare the game after it
+        run: dotnet run tests/portcullis-smoke.cs
       - name: Verify one simulated hour and inspect late ticks
         run: dotnet run tests/trace-soak.cs
 

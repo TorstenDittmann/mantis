@@ -14,7 +14,7 @@ public partial class GpuHost
     private readonly record struct LocalCaster(GeometryStore Vertices, ulong VertexRevision, GeometryStore Indices, Instance[] Instances,
         ulong InstanceRevision, GpuSkin? Skin, ulong SkinRevision, SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material,
         bool Shaded, ulong ImageRevision, ShaderMaterial? VertexProgram, Vector4[]? Data, ulong DataRevision, Vector3? Eye,
-        BatchBounds? Bounds);
+        BatchBounds? Bounds, int Season);
 
     // A resident page also lists the runs of its instances inside the tile, so an edit elsewhere on the page or a
     // switch of detail outside the light's reach leaves the tile alone.
@@ -159,7 +159,7 @@ public partial class GpuHost
     private static bool Reaches(Vector3 position, float range, in BatchBounds bounds) =>
         Vector3.DistanceSquared(Vector3.Clamp(position, bounds.Min, bounds.Max), position) <= range * range;
 
-    private static LocalCaster KeyOf(in Batch batch, Vector3 eye)
+    private static LocalCaster KeyOf(Scene scene, in Batch batch, Vector3 eye)
     {
         var mesh = batch.Mesh;
         var program = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
@@ -170,7 +170,8 @@ public partial class GpuHost
             resident ? 0 : batch.InstanceRevision, mesh.Skin, mesh.Skin?.Revision ?? 0, mesh.Maps, mapped ? mesh.Uv1 : null,
             mapped ? mesh.Material : null, mapped && mesh.Shading != null, mesh.Maps?.BaseColor?.Image.Revision ?? 0,
             program, data, data == null ? 0 : InstanceData.RevisionOf(data),
-            program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds);
+            program != null && batch.ShadowMotion == ShadowVertexMotion.Eye ? eye : null, resident ? null : batch.Bounds,
+            CasterSeason(scene, program));
     }
 
     // False when time or a live image can change the silhouette while every array stays the same.
@@ -196,7 +197,7 @@ public partial class GpuHost
             {
                 if (VisibleRuns(batch, projection, scene, true) == 0) continue;
                 if (!HoldsStill(batch)) return false;
-                _localScratch.Add(new(KeyOf(batch, eye), null, default, []));
+                _localScratch.Add(new(KeyOf(scene, batch, eye), null, default, []));
                 continue;
             }
             (int First, int Count)[]? runs = null;
@@ -214,7 +215,7 @@ public partial class GpuHost
             }
             if (runs.Length != 0 && !HoldsStill(batch)) return false;
             // Pages without a run stay listed, so the next frame need not test their blocks again.
-            _localScratch.Add(new(KeyOf(batch, eye), page, eye, runs));
+            _localScratch.Add(new(KeyOf(scene, batch, eye), page, eye, runs));
         }
         return true;
     }

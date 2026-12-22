@@ -16,7 +16,7 @@ internal static partial class Program
     public static void Main()
     {
 #if !WEB
-        Run();
+        Run().GetAwaiter().GetResult();
 #endif
     }
 
@@ -27,7 +27,7 @@ internal static partial class Program
 
     [JSExport]
 #endif
-    public static void Run()
+    public static async Task Run()
     {
 #if WEB
         var renderer = new WebRenderer();
@@ -145,6 +145,53 @@ internal static partial class Program
         Cached(0, 1, 0, 0);
         device.UploadCacheLimit = 0;
         Cached(0, 0, 0, 0);
+
+        // An interface hands over a new array whenever it changes. Nothing can draw the old ones again, so their
+        // buffers must go with them instead of filling the budget. What the game still holds stays cached.
+        device.UploadCacheLimit = 1 << 20;
+        Batch held = new(right.Mesh, [new(Matrix4x4.Identity, Vector4.One)]);
+        scene.Batches.Add(held);
+        Changing(236);
+        for (int i = 0; i < 240; i++)
+        {
+            scene.Batches.Clear();
+            scene.Batches.Add(new(right.Mesh, [new(Matrix4x4.Identity, Vector4.One)]));
+            Changing(80);
+            if (i % 10 == 9) await Collect();
+        }
+        if (device.UploadCacheBytes > 100 * 256)
+            throw new Exception($"{device.UploadCacheBytes / 256} buffers kept for arrays that are gone.");
+        scene.Batches.Clear();
+        scene.Batches.Add(held);
+        Changing(0);
+        if (device.UploadCacheHits != 1) throw new Exception("An array the game still holds lost its buffer.");
+        scene.Batches.Clear();
+        device.UploadCacheLimit = 0;
+        Cached(0, 0, 0, 0);
+
+        // The browser runtime collects only while no managed code is on the stack, so let the page have a turn.
+        static async Task Collect()
+        {
+            GC.Collect();
+#if WEB
+            await Task.Delay(1);
+#else
+            await Task.CompletedTask;
+#endif
+        }
+
+        void Changing(int uploaded)
+        {
+#if WEB
+            renderer.Render(scene);
+            Check(frame, device.GeometryBuffers + (int)(device.UploadCacheBytes / 256), uploaded, -1, -1);
+#else
+            host.Draw(scene, null);
+#endif
+            if (device.GeometryBuffers != 3 || device.UploadedBytes != uploaded)
+                throw new Exception($"Frame {frame}, {device.GeometryBuffers} active, {device.UploadedBytes} uploaded.");
+            frame++;
+        }
 
         void Cached(int active, int idle, int hits, int uploaded, int a = -1, int b = -1)
         {

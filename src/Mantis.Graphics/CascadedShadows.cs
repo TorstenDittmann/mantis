@@ -190,7 +190,7 @@ public partial class GpuHost
     // function or a changed cutout input can change the silhouette.
     private readonly record struct StaticCaster(GeometryStore Vertices, GeometryStore Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
-        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images)
+        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images, int Season)
     {
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
@@ -309,7 +309,8 @@ public partial class GpuHost
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
                 var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
-                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals));
+                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
+                    CasterSeason(scene, vertex));
                 var entry = EntryOf(key, ref next);
                 _nextCasters.Add(entry);
                 if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(entry))
@@ -385,6 +386,11 @@ public partial class GpuHost
             if (globals!.TextureAt(i) is { } map) sum += map.Image.Revision;
         return sum;
     }
+
+    // Leaves come and go, so a kept shadow of a vertex function that can read the season lasts for a few hours. Less than
+    // one percent of the leaves falls in one step.
+    internal static int CasterSeason(Scene scene, ShaderMaterial? vertex) =>
+        scene.Season is { } season && vertex?.Shader.Vertex is { ReadsWind: true } ? 1 + (int)(season.Year * 2048) : 0;
 
     internal static bool CanCache(in Batch batch, bool tiles)
     {

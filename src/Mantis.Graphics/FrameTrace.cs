@@ -557,7 +557,7 @@ internal sealed class PoseHash
         {
             if (batch.Passes == RenderPass.Overlay || batch.Instances.Length == 0) continue;
             world = Mix(world, Known(batch.Instances, batch.InstanceRevision));
-            if (batch.Mesh.Skin is { } skin) world = Mix(world, Hash<System.Numerics.Matrix4x4>(skin.Palette));
+            if (batch.Mesh.Skin is { } skin) world = Mix(world, Hash<System.Numerics.Matrix4x4>(skin.Palette) ^ (skin.Morphs ? Hash<float>(skin.MorphWeights) : 0));
             // Vertices without a CPU copy never change, so which ones they are is enough.
             world = Mix(world, batch.Mesh.CpuCopyDropped ? (ulong)RuntimeHelpers.GetHashCode(batch.Mesh.VertexStore)
                 : Known(batch.Mesh.Vertices, batch.Mesh.VertexRevision));
