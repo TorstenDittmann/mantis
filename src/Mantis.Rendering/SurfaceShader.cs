@@ -347,7 +347,7 @@ public sealed class SurfaceVertex
     /// <summary>True when the function reads the surface's own or the project's global 2D textures.</summary>
     public bool ReadsTextures { get; }
 
-    /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt or windBend.</summary>
+    /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt, windBend or windFlag.</summary>
     public bool ReadsWind { get; }
 
     // The wind block follows the pass's own block and the surface parameters.
