@@ -171,7 +171,7 @@ internal static partial class Program
         if (_session?.Game is { } running)
         {
             if (game is CommandGame != running is CommandGame || game.Cinematic != running.Cinematic || game.Orbits != running.Orbits
-                || game.Interpolates != running.Interpolates || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
+                || game.SupportsViewSwitch != running.SupportsViewSwitch) return -1;
             game.ViewerOrbit = running.ViewerOrbit;
             _next = next;
         }
