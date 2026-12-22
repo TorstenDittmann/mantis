@@ -3,7 +3,12 @@
     "ground": {
       "source": "ground.glsl",
       "textures": { "weights": "2d", "turf": "color", "stone": "color", "earth": "color" }
+    },
+    "plant": {
+      "source": "plant.glsl",
+      "vertex": "sway.glsl",
+      "parameters": { "leaf": [0, 0], "wind": [0, 0, 0] }
     }
   },
-  "license": "Original surface function by the Mantis authors, MIT"
+  "license": "Original surface functions by the Mantis authors, MIT"
 }

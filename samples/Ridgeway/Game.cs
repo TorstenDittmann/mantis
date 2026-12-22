@@ -40,6 +40,34 @@ public sealed class ProjectGame : Game
         return (float)(Hills.Height(x, z) + 15 * side * side * (3 - 2 * side) * end * end * (3 - 2 * end));
     }
 
+    // Nothing grows on the paths, in the future cut, around the huts or on steep ground. Trees stand in groves.
+    private static readonly TerrainNoise Groves = new(77, 0, new TerrainLayer(38, 1, 2));
+
+    private static float Room(Vector3 at, float slope, float steepest)
+    {
+        if (slope > steepest) return 0;
+        float used = MathF.Max(MathF.Max(Road.Coverage(at.X, at.Z), River.Coverage(at.X, at.Z)), Cut.Coverage(at.X, at.Z));
+        foreach (var place in (ReadOnlySpan<Vector2>)[Village, Depot])
+            if (Vector2.Distance(place + new Vector2(-1, -4), new(at.X, at.Z)) < 6) return 0;
+        return Math.Clamp(1 - used * 1.6f, 0, 1);
+    }
+
+    public TerrainScatter Grass { get; } = new(1, .8f, (p, slope) => Room(p, slope, .95f) * Math.Clamp(.75f - Groves.Height(p.X * 2, p.Z * 2), .15f, 1)) { MinScale = .7f, MaxScale = 1.5f };
+    public TerrainScatter Shrubs { get; } = new(2, 3.5f, (p, slope) => Room(p, slope, .7f) * (.12f + .5f * MathF.Max(0, Groves.Height(p.X, p.Z))))
+        { MinScale = .6f, MaxScale = 1.4f };
+    public TerrainScatter Pines { get; } = new(3, 3.2f, (p, slope) => Room(p, slope, .6f) > .99f ? Math.Clamp(Groves.Height(p.X, p.Z) * 3 - .1f, 0, .8f) : 0)
+        { Jitter = .6f, MinScale = .7f, MaxScale = 1.5f };
+    private readonly List<ScatterPoint> _trees = [];
+
+    // Append the trunks between two corners. The courier has to walk around them.
+    private void Trunks(Vector2 from, Vector2 to)
+    {
+        _trees.Clear();
+        Pines.Collect(_terrain, from, to, _trees);
+        foreach (var tree in _trees)
+            _solids.Add(new(tree.Position + new Vector3(0, 1, 0), new(.16f * tree.Scale, 2, .16f * tree.Scale)));
+    }
+
     /// <summary>Grass, bare rock where it is steep, gravel in the riverbed and dirt on the road and in the cut.</summary>
     public TerrainMaterials Materials { get; }
 
@@ -91,6 +119,7 @@ public sealed class ProjectGame : Game
                 for (int x = 0; x < 2; x++) _voxels.Set(x, y, z, (byte)(1 + (x * 5 + y * 3 + z * 7 & 1)));
         _solids.Clear();
         _voxels.Query(PhysicsBox.FromBounds(new(-50), new(50)), _solids);
+        Trunks(new(-140, -120), new(210, 140));
         _mesh = new(new(HalfSize + new Vector3(.01f, 0, .01f), StepHeight), CollectionsMarshal.AsSpan(_solids), terrain: _terrain);
         _crowd = new(_mesh);
         _courier = new(On(Village), HalfSize);
@@ -123,6 +152,7 @@ public sealed class ProjectGame : Game
         var reach = HalfSize + new Vector3(.5f);
         var center = _courier.Feet + Vector3.UnitY * HalfSize.Y;
         _voxels.Query(PhysicsBox.FromBounds(center - reach, center + reach), _solids);
+        Trunks(new(center.X - 1, center.Z - 1), new(center.X + 1, center.Z + 1));
         _courier.Traverse(new(go.X, go.Z), CollectionsMarshal.AsSpan(_solids), stepHeight: StepHeight, acceleration: 60, terrain: _terrain);
         _crowd.Place(_agent, _courier.Feet);
 
@@ -153,6 +183,7 @@ public sealed class ProjectGame : Game
             var (min, max) = _mesh.UpdateBounds(hole);
             _solids.Clear();
             _voxels.Query(PhysicsBox.FromBounds(new(min.X, -50, min.Y), new(max.X, 50, max.Y)), _solids);
+            Trunks(min, max);
             _mesh.Update(hole, CollectionsMarshal.AsSpan(_solids));
             _stage++;
             Emit(new("broken", "wall"));
@@ -199,5 +230,5 @@ public sealed class ProjectGame : Game
     };
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, (float)(TickAt(blend) / 60));
 }
