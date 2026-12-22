@@ -20,6 +20,21 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
+    public void TranslucencyStaysBetweenZeroAndOne()
+    {
+        RenderGraph.ForScene(Build(Copper with { Translucency = new(1, .5f, 0), TranslucencyDepth = 2 }));
+        foreach (var bad in new[] { new Vector3(1.1f, 0, 0), new(0, -.1f, 0), new(0, 0, float.NaN) })
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(Build(Copper with { Translucency = bad })));
+        Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(Build(Copper with { TranslucencyDepth = -1 })));
+
+        // A surface prepared before the setting existed would ignore it.
+        var old = new SurfaceShader("leaf", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}");
+        var scene = Build(Copper);
+        scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = old.CreateMaterial(Copper with { Translucency = Vector3.One }) }, Objects));
+        Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+    }
+
+    [Fact]
     public void BrowserAndNativeUniformsPackFiveContiguousVec4s()
     {
         var material = Copper with

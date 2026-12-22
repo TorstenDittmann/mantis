@@ -87,6 +87,8 @@ public partial class GpuHost
         if (_mappedPipeline != 0) ReleasePipeline(_mappedPipeline);
         if (_mappedAlphaPipeline != 0) ReleasePipeline(_mappedAlphaPipeline);
         _mappedPipeline = _mappedAlphaPipeline = 0;
+        if (_impostorPipeline != 0) ReleasePipeline(_impostorPipeline);
+        _impostorPipeline = 0;
         ReleaseCulled(_mappedCulled);
         ReleaseCulled(_mappedAlphaCulled);
         ReleaseSurfaces();

@@ -296,6 +296,8 @@ public partial class GpuHost : IDisposable
             ClearNewViewImages(commands);
             // Every vertex function that reads the wind shares this slot for the whole frame.
             PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
+            // Cards read the wind too, but not the parameters of a vertex function before it.
+            if (_impostors) PushGPUVertexUniformData(commands, 1, new byte[16], 16);
             RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
@@ -500,6 +502,8 @@ public partial class GpuHost : IDisposable
         public Vector4 Material;
         public PbrUniforms Pbr;
         public Vector4 PixelToNdc;
+        public Vector4 Thin;
+        public ImpostorUniforms Impostor;
     }
 
     private static void Push<T>(nint commands, in T value) where T : unmanaged
@@ -656,6 +660,7 @@ public partial class GpuHost : IDisposable
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null, boundVertexTextures = null;
+        Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
         if (debug) uniforms.Material.W = (float)_debug;
@@ -747,7 +752,8 @@ public partial class GpuHost : IDisposable
                 ? SurfacePipeline(shading!.Shader, shadow ? camera ? SurfaceProgram.Prepass : SurfaceProgram.Shadow
                     : required == RenderPass.Transparent ? SurfaceProgram.Transparent : SurfaceProgram.Color, maps != null,
                     state, faces)
-                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps)) : pipeline;
+                : maps != null ? MappedProgram(required, camera, FacesOf(batch, maps))
+                : mesh.Impostor != null ? camera ? _prepassImpostorPipeline : _impostorPipeline : pipeline;
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
             bool lightmapped = lit && !shadow && batch.Lightmap is { } applied && applied.Source == scene.BakedLight;
@@ -776,6 +782,18 @@ public partial class GpuHost : IDisposable
                 BindVertexTextures(pass, shading!);
                 boundVertexTextures = shading;
             }
+            if (mesh.Impostor != previousImpostor)
+            {
+                if (mesh.Impostor is { } impostor)
+                {
+                    BindImpostor(pass, impostor, camera ? 0 : LitSamplers);
+                    uniforms.Impostor = impostor.Uniforms;
+                    // A surface material binds its own images to the same slots.
+                    boundTextures = null;
+                }
+                previousImpostor = mesh.Impostor;
+                previous = null;
+            }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
                 previousSoft != soft))
@@ -786,6 +804,7 @@ public partial class GpuHost : IDisposable
                 // Shadow cutouts of a shaded mesh also leave out the instance color.
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
+                uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry

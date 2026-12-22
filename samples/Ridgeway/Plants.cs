@@ -11,13 +11,24 @@ internal static class Plants
 {
     public static TerrainFoliage Create(ProjectGame game, Assets assets)
     {
-        var plant = assets.Surface("plant").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
+        var green = new PbrMaterial(Vector4.One, 0, .9f) { Translucency = new(.4f, .5f, .2f), TranslucencyDepth = .5f };
+        var plant = assets.Surface("plant").CreateMaterial(green);
         // How far the top of each plant moves with its trunk, its branches, its leaves and under a foot, in a wind of ten
         // units per second. Then its height and how fast it sways.
         Vector4 grass = new(.4f, 0, .012f, 1.1f), shrub = new(.12f, .1f, .012f, .3f), pine = new(.7f, .12f, .012f, 0);
         var blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("bend", grass).With("stem", new Vector4(.7f, 3.2f, 0, 0));
         var leaves = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", shrub).With("stem", new Vector4(.9f, 2.6f, 0, 0));
         var needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", pine).With("stem", new Vector4(6.4f, 1.5f, 0, 0));
+        // From about 70 meters on, a pine is a picture of itself on twelve triangles. The surface function does not run
+        // while it is taken, so repeat what plant.glsl reads from the vertex colors.
+        var far = Impostor.Bake([Pine(11, 6, needles)], new()
+        {
+            Sway = new(pine.X, 6.4f, 1.5f), Shade = static (Mesh _, ref ImpostorSample s) =>
+            {
+                s.Occlusion = s.VertexColor.W;
+                if (s.VertexColor.X > s.VertexColor.Y) s.Thinness = 0;
+            }
+        });
         return new(game.Terrain,
             new FoliageLayer(game.Grass, new FoliageLevel(0, Tuft(7, true, blades)), new FoliageLevel(.02f, Tuft(5, false, blades)))
             {
@@ -31,8 +42,8 @@ internal static class Plants
                 SwayingShadow = Shrub(0, leaves), SwayCascades = 2,
                 Tint = p => Vector3.Lerp(new(.8f, .95f, .8f), new(1.3f, 1.1f, .8f), p.Turn),
             },
-            new FoliageLayer(game.Pines, new FoliageLevel(0, Pine(11, 6, needles)), new FoliageLevel(.05f, Pine(7, 4, needles)),
-                new FoliageLevel(.14f, Pine(5, 2, needles)))
+            new FoliageLayer(game.Pines, new FoliageLevel(0, Pine(11, 6, needles)), new FoliageLevel(.03f, Pine(7, 4, needles)),
+                new FoliageLevel(far.Error, far.Mesh))
             {
                 Reach = 260, Dense = .7f, Sway = Sway(pine, 1.5f, 1.6f), Shadow = Pine(4, 1, null), ShadowReach = 110,
                 SwayingShadow = Pine(4, 1, needles), SwayCascades = 2,

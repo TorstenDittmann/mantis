@@ -9,10 +9,12 @@ shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.ve
          mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert legacy.vert legacymapped.vert \
          litbaked.vert mappedbaked.vert custombaked.vert custommappedbaked.vert fog.vert fog.frag \
          bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
+         impostor.vert impostor.frag impostordepth.vert impostordepth.frag impostormotion.vert impostormotion.frag \
          taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
-variant() { # shader: sets source and define
+variant() { # shader: sets source, define and the functions that follow it
     source=$1
     define=
+    append=
     case "$1" in
         shadow.vert) source=lit.vert; define=-DSHADOW ;;
         mapped.*) source=lit.${1#*.}; define=-DMAPPED ;;
@@ -26,6 +28,12 @@ variant() { # shader: sets source and define
         custombaked.vert) source=lit.vert; define="-DCUSTOM -DLIGHTMAP" ;;
         custommappedbaked.vert) source=lit.vert; define="-DMAPPED -DCUSTOM -DLIGHTMAP" ;;
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
+        impostor.vert) append=wind.glsl ;;
+        impostordepth.vert) source=impostor.vert; define=-DSHADOW; append=wind.glsl ;;
+        impostormotion.vert) source=impostor.vert; define=-DMOTION; append=wind.glsl ;;
+        impostor.frag) source=lit.frag; define=-DIMPOSTOR; append=impostor.glsl ;;
+        impostordepth.frag) source=cover.frag; append=impostor.glsl ;;
+        impostormotion.frag) source=cover.frag; define=-DMOTION; append=impostor.glsl ;;
         motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac
 }
@@ -34,6 +42,7 @@ variant() { # shader: sets source and define
 set -- lit.frag lit.wgpu.frag post.frag post.wgpu.frag resolve.frag resolve.wgpu.frag
 for shader in $shaders; do
     variant "$shader"
+    [ -z "$append" ] || { cat "$source" "$append" > "$work/joined.$shader"; source="$work/joined.$shader"; }
     set -- "$@" "$source" "$work/$shader"
 done
 dotnet run ../../../tools/split_samplers.cs -- "$@"

@@ -111,7 +111,7 @@ public partial class GpuHost
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
         string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, MaterialState? material = null)
     {
-        var output = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba);
+        var output = format ?? (program is "lit" or "mapped" or "custom" or "impostor" ? _worldFormat : Rgba);
         var key = new ProgramKey(program, samples, depthOnly ? default : output, (object?)surface ?? screen, vertexCode,
             transparent, cull, material, depthOnly, _debug == DebugView.Overdraw, samplers, post, fog);
         return Pooled(key, () => BuildPipeline(program, samplers, depthOnly, samples, transparent, post, surface,
@@ -220,7 +220,7 @@ public partial class GpuHost
             {
                 Format = format,
                 // Fog adds scattered light and keeps alpha times the transmittance of the world behind it.
-                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom"
+                BlendState = _debug == DebugView.Overdraw && !post && program is "lit" or "mapped" or "custom" or "impostor"
                     ? DebugBlend() : blend is { } chosen ? MaterialBlendState(chosen) : new()
                 {
                     EnableBlend = !post || fog,
@@ -234,7 +234,7 @@ public partial class GpuHost
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = depthOnly ? [] : [target];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
-            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "fog")
+            if (variant == default && screen == null && !depthOnly && program is "lit" or "mapped" or "custom" or "impostor" or "fog")
                 RegisterSpecializable(pipeline, features => BuildPipeline(program, samplers, depthOnly, samples,
                     transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
             return pipeline;
@@ -287,7 +287,9 @@ public partial class GpuHost
             "fog.frag" => 2,
             "ssao.frag" => 1,
             "effects.frag" => 1,
-            "lit.frag" or "mapped.frag" => 1,
+            "lit.frag" or "mapped.frag" or "impostor.frag" => 1,
+            // The draw, an unused slot and the wind.
+            "impostor.vert" or "impostordepth.vert" or "impostormotion.vert" => 3,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
         return Shader(code, stage, samplers, uniforms, multisampled, depthArrays: variant.DepthArraySlots);

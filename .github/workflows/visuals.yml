@@ -112,6 +112,9 @@ jobs:
       - name: Walk through a scattered forest and compare it with plain batches on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/foliage-smoke.cs
+      - name: Compare trees with their impostors and measure light through thin sheets on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/impostor-smoke.cs
       - name: Compare resident direct and indirect draws on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/resident-smoke.cs

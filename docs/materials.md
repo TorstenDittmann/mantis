@@ -60,6 +60,24 @@ Each set needs at least one image. Missing maps are white except for the neutral
 
 The [packer](../src/Mantis.Rendering/PbrAtlas.cs) puts base and normal above ORM and emission in a 2 × 2 block. A region stores the normalized top-left corner in XY and the full block size in ZW. The shader clamps local UVs to the centers of the outermost texels in each quadrant. The packer preserves a white texel at (0, 0), uses nearest sampling, and limits the atlas to 8192 pixels per side and the packing budget to 256 MiB. Device limits may be lower.
 
+## Let light through leaves and cloth
+
+Leaves, grass, paper and thin cloth glow when a light stands behind them. Set how much of it passes, as a linear color from 0 to 1:
+
+```csharp
+var leaf = new PbrMaterial(new(.1f, .24f, .04f, 1), 0, .8f)
+{
+    Translucency = new(.45f, .5f, .2f),
+    TranslucencyDepth = .5f,
+};
+```
+
+`Translucency` multiplies the base color, so a leaf texture and the instance color tint this light too. At 1 the far side is lit as much as the near side. The side that faces the light keeps its brightness, unless the base color is so bright that both sides together would return more light than arrived. It works for the sun, local lights, the environment and baked light, with constant factors, [surface maps](surface-maps.md) and [surface shaders](surface-shaders.md), and snow blocks it. Zero is the default and changes nothing.
+
+The leaves in front of a crown shade those behind them. `TranslucencyDepth` is the distance in world units that sunlight still passes through leaves before a shadow counts. It applies only to surfaces that face away from the sun. Start with a third of the crown's radius.
+
+Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Skin, wax and glass need other models: see [transmission](surface-maps.md#refract-through-glass) for glass.
+
 ## Inspect without graphics
 
 ```sh
