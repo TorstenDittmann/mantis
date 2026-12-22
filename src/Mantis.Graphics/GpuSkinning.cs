@@ -6,7 +6,7 @@ using Vertex = Mantis.Rendering.Vertex;
 namespace Mantis.Graphics;
 
 // GPU skinning. A pose in SkinningMode.Gpu keeps the shared bind vertices on its meshes. The uploads send
-// the bind vertices and weights once per rig part and the palette whenever it changes. Before any pass
+// the bind vertices, weights and shapes once per rig part and the palette and shape weights whenever they change. Before any pass
 // draws, one compute pass deforms each changed part into a vertex buffer owned by its pose, which every
 // pass then binds in place of the bind vertices. See docs/animation.md#gpu-skinning.
 public partial class GpuHost
@@ -135,18 +135,20 @@ public partial class GpuHost
             if (copy != 0) EndGPUCopyPass(copy);
 
             _skinPipeline = _skinPipeline != 0 ? _skinPipeline : Require(CreateGPUComputePipeline(_device,
-                ShaderText("skin.comp"), "main", readOnlyBuffers: 3, readWriteBuffers: 1));
+                ShaderText("skin.comp"), "main", readOnlyBuffers: 5, readWriteBuffers: 1));
             var pass = Require(BeginGPUComputePass(commands));
             try
             {
                 BindGPUComputePipeline(pass, _skinPipeline);
-                Span<nint> buffers = stackalloc nint[4];
+                Span<nint> buffers = stackalloc nint[6];
                 foreach (var (skin, target) in _dispatches)
                 {
                     buffers[0] = _buffers[skin.BindStore].Handle;
                     buffers[1] = _buffers[skin.Weights].Handle;
                     buffers[2] = _buffers[skin.Palette].Handle;
-                    buffers[3] = target.Output;
+                    buffers[3] = _buffers[skin.MorphTable].Handle;
+                    buffers[4] = _buffers[skin.MorphWeights].Handle;
+                    buffers[5] = target.Output;
                     BindGPUComputeStorageBuffers(pass, buffers);
                     uint groups = (uint)((skin.Bind.Length + SkinGroup - 1) / SkinGroup);
                     DispatchGPUCompute(pass, Math.Min(groups, SkinRow), (groups + SkinRow - 1) / SkinRow, 1);

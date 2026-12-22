@@ -167,7 +167,7 @@ public sealed class RetargetTests
     private static Vector3[] Positions(SkinnedModel rig, string clip, float seconds, bool loop = false)
     {
         var local = new Bone[rig.Bones.Count];
-        rig.Sample(local, clip, seconds, loop);
+        rig.Sample(local, new float[rig.Morphs.Count], clip, seconds, loop);
         var pose = new JointSpace(local.Length);
         new RigSpace(rig).Evaluate(local, pose);
         return pose.Position;

@@ -171,7 +171,7 @@ public sealed class RootMotion
             new(index, TrackPath.Translation, Interpolation.Linear, times, translation),
             new(index, TrackPath.Rotation, Interpolation.Linear, times, rotation)
         ];
-        return new MotionClip(clip.Name, tracks) { Root = new RootMotion(times, path) };
+        return new MotionClip(clip.Name, tracks, [.. clip.Morphs]) { Root = new RootMotion(times, path) };
     }
 
     // The mean cosine and sine of the headings from zero to an angle.

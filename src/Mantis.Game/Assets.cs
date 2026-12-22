@@ -50,6 +50,9 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     /// <summary>Mesh names of a rig with more than one mesh, in pose order.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parts { get; init; }
+    /// <summary>Names of the shapes a rig can blend, such as facial expressions.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Morphs { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parameters { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
@@ -498,6 +501,7 @@ public sealed partial class Assets
                         _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
+                            Morphs = rig.Morphs.Count > 0 ? rig.Morphs : null,
                             Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
                             Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
                         });
