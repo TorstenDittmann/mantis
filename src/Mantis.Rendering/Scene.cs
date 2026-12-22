@@ -100,6 +100,7 @@ public sealed class Atlas
         Width = width;
         Height = height;
         _pixels = pixels;
+        Changes = new(width, height);
     }
 
     /// <summary>
@@ -111,25 +112,54 @@ public sealed class Atlas
         Prepared = prepared;
         Width = prepared.Width;
         Height = prepared.Height;
+        Changes = new(Width, Height);
     }
 
     public int Width { get; }
     public int Height { get; }
     public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
     public PreparedTexture? Prepared { get; }
+    /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
+    public RenderTexture? Feed { get; internal init; }
+    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkPixelsChanged()"/> reports new pixels.</summary>
+    public ulong Revision => Changes.Revision;
+    internal ImageChanges Changes { get; }
+
     /// <summary>
-    /// Call after writing into the pixel array of an atlas that a material texture shows. Hosts then copy the pixels
-    /// again into the same GPU image, so a picture that changes every frame needs no new Atlas. Not for prepared
-    /// textures or <see cref="Scene.Texture"/>.
+    /// Replace a rectangle of texels between draws. Pixels holds its RGBA8 rows from the top, each stride
+    /// bytes after the one before, or tightly packed when stride is zero. Hosts upload about that area and
+    /// rebuild the same part of the smaller mip levels. Prepared images and render textures cannot change.
+    /// </summary>
+    public void Update(ImageRegion region, ReadOnlySpan<byte> pixels, int stride = 0)
+    {
+        CheckMutable();
+        Changes.Write(_pixels!, 4, region, pixels, stride);
+    }
+
+    /// <summary>
+    /// Call after writing into Pixels. Hosts then copy the whole image again into the same GPU texture, so a
+    /// picture that changes every frame needs no new Atlas.
     /// </summary>
     public void MarkPixelsChanged()
     {
-        if (Prepared != null || Feed != null) throw new InvalidOperationException("Only an atlas made from pixels can change.");
-        Revision++;
+        CheckMutable();
+        Changes.Mark();
     }
-    public ulong Revision { get; private set; }
-    /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
-    public RenderTexture? Feed { get; internal init; }
+
+    /// <summary>Call after writing into Pixels inside one rectangle. Hosts upload about that area.</summary>
+    public void MarkPixelsChanged(ImageRegion region)
+    {
+        CheckMutable();
+        Changes.Mark(region);
+    }
+
+    private void CheckMutable()
+    {
+        if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
+        if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");
+    }
+
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
