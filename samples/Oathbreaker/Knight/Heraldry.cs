@@ -24,10 +24,10 @@ internal static class Heraldry
     // The head looks to one side, so it is drawn whole.
     private static readonly Vector2[] Head = [new(-.030f, .32f), new(-.032f, .25f), new(-.015f, .205f), new(.015f, .190f), new(.045f, .200f), new(.062f, .218f), new(.125f, .240f), new(.120f, .250f), new(.066f, .252f), new(.110f, .275f), new(.060f, .270f), new(.036f, .32f)];
 
-    /// <summary>How far a point lies from the raven on a field one unit wide, negative inside it.</summary>
+    /// <summary>How far a point lies from the outline of the raven of Radu's house, negative inside. The field is one unit wide and its Y runs down.</summary>
     public static float Raven(Vector2 p)
     {
-        if (p.X is < -.05f or > 1.05f || p.Y is < 0 or > .95f) return .1f;
+        if (p.X is < -.05f or > 1.05f || p.Y is < 0 or > .95f) return .2f;
         float bird = float.MaxValue; var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); return Min(bird, Distance(Head, p with { X = p.X - .5f }));
     }
 

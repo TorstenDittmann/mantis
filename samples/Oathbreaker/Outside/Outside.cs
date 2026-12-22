@@ -8,7 +8,7 @@ namespace MantisProject;
 /// <summary>The pass, the bridge, the gatehouse, the ward, the walls and the bell tower.</summary>
 internal sealed partial class Outside : Place
 {
-    private Masonry? _stone;
+    private Masonry? _stone, _door;
     private Keep? _keep;
     private ResidentScene? _land;
     private readonly Gatehouse _gate = new();
@@ -24,25 +24,36 @@ internal sealed partial class Outside : Place
     {
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
         if (_land == null) Build();
-        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
+        _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); if (!world.Facts.Contains("chapel-open")) _door!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
         Sanctuary.Lights(sight);
-        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
+        foreach (var t in Ward.Torches) sight.Fires.Add(new(Flame.Torch, t + Kit.TorchFire(Vector3.UnitZ)));
+        foreach (var b in Siege.Baskets) sight.Fires.Add(new(Flame.Brazier, b + new Vector3(0, Kit.BrazierFire, 0), .75f));
+        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, Kit.Wick(c), 0)));
     }
 
     private void Build()
     {
         var clock = System.Diagnostics.Stopwatch.StartNew(); var far = new Gothic(); var land = new ResidentScene();
         // Only walls and ground keep light away. Things that stand about would darken themselves.
-        var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls) };
-        PassThings.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
-        Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far);
-        long laid = clock.ElapsedMilliseconds; stone.Finish(); long finished = clock.ElapsedMilliseconds;
+        var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls), Walked = Walked };
+        PassThings.Build(stone); Stakes.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
+        Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far); var door = new Masonry(StoneLook.Weathered) { Light = stone.Light }; Sanctuary.BuildDoor(door);
+        long laid = clock.ElapsedMilliseconds; stone.Finish(); door.Finish(); long finished = clock.ElapsedMilliseconds;
         Pass.Rocks(land); PassThings.Firs(land);
         var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
-        Distant(far, land); _keep = new(); _stone = stone; _land = land;
-        if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
+        Distant(far, land); _keep = new(); (_stone, _door) = (stone, door); _land = land;
+        if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles, {stone.Bytes / 1e6f:F0} MB; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
     }
+
+    // Where the player gets to, in boxes from knee to eye. The road climbs, so it is cut into pieces.
+    private static readonly (Vector3 Low, Vector3 High)[] Ways =
+    [
+        .. Enumerable.Range(0, 14).Select(k => { float z = RoadTop + 6 * k; return (new Vector3(-RoadHalf, Pass.Road(z), z), new Vector3(RoadHalf, Pass.Road(z + 6) + 2, z + 6)); }).Select(b => (Vector3.Min(b.Item1, b.Item2), Vector3.Max(b.Item1, b.Item2))),
+        (new(-BridgeHalf, BridgeHeight, GateSouth), new(BridgeHalf, 2, BridgeSouth)), (new(-GateHalf, 0, WardSouth), new(GateHalf, 2, GateSouth)), (new(-WardHalf, 0, WardNorth), new(WardHalf, 2, WardSouth)),
+        (new(-WardHalf - WallThick, Walk, TowerSouth), new(-WardHalf, Walk + 2, WardSouth)), (new(TowerWest, Walk, TowerNorth), new(TowerEast, BellFloor + 2, TowerSouth)), (new(TowerEast, Walk, RoofBridgeZ - 1), new(-ChapelHalf, Walk + 2, RoofBridgeZ + 1)), (new(StairWest, CryptFloor, StairNorth), new(StairEast, 2, StairSouth)),
+    ];
+    private static float Walked(Vector3 p) { float best = 1e9f; foreach (var (low, high) in Ways) best = Min(best, Vector3.Distance(p, Vector3.Clamp(p, low, high))); return best; }
 
     // The parts that nobody reaches, with painted joints.
     private static void Distant(Gothic g, ResidentScene land)
