@@ -98,7 +98,7 @@ internal sealed class View
         _scene.Lighting = new(Identity, new(camera.Eye, now.Seconds), new(0, 0, 0, 1), default, default);
         _scene.Atmosphere = new()
         {
-            Density = night.Fog, Falloff = .1f, Ambient = new(.007f, .009f, .014f), SunIntensity = 0, Distance = 60, Anisotropy = .35f, Steps = 24
+            Density = night.Fog, Falloff = .1f, Ambient = new(.007f, .009f, .014f), SunIntensity = 0, Distance = 60, Anisotropy = .35f, HalfResolution = true
         };
         // The eaves go on dripping after the rain, and the puddles below them show it.
         _scene.Weather = night.Weather?.Render(now.Tick + Night.Soak, Street.Shelters) is { } w
