@@ -38,6 +38,7 @@ The renderer lets go of both arrays once they are on the GPU. The game must not 
 - colliders, navigation and voxel conversion built from it
 - `MeshReducer` and `LodProxy`, and building a [detail hierarchy](visibility.md) from it
 - [light baking](baked-light.md)
+- a [rain map](weather.md#shelter-from-the-scene) that the mesh shelters. `RainMap.Casters` can leave it out
 
 Do that work first, use a simpler mesh for it, or give the mesh a way to load its data again:
 

@@ -15,8 +15,7 @@ public partial class GpuHost
         public nint Image, Color, Depth, MultisampleColor, MultisampleDepth;
         // Local light clusters for this camera.
         public readonly LocalLightBuffer Lights = new();
-        public nint LightData, LightTransfer;
-        public int LightRows;
+        public readonly LightTexture LightData = new();
         public readonly float[] Cascades = new float[CascadeBuffer.Floats];
         public GPUTextureFormat Format;
         public int Samples;
@@ -122,8 +121,7 @@ public partial class GpuHost
             target.Lights.Update(scene, view.ViewProjection, view.Eye);
             var sun = scene.Lighting.GetValueOrDefault().EyeTime;
             _cascades.CopyForView(target.Cascades, new Vector3(sun.X, sun.Y, sun.Z), view.Eye, view.ViewProjection);
-            LocalLightBytes += UploadLights(commands, target.Lights, ref target.LightData, ref target.LightTransfer,
-                ref target.LightRows);
+            LocalLightBytes += UploadLights(commands, target.Lights, target.LightData);
         }
     }
 
@@ -178,7 +176,7 @@ public partial class GpuHost
     private void ReleaseView(ViewTarget target)
     {
         ReleaseWorld(target);
-        ReleaseLightData(ref target.LightData, ref target.LightTransfer, ref target.LightRows);
+        ReleaseLightData(target.LightData);
         ReleaseTarget(target.Image);
         target.Image = 0;
     }

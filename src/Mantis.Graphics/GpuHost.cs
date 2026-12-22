@@ -36,6 +36,8 @@ public partial class GpuHost : IDisposable
     public int RenderWidth { get; private set; }
     public int RenderHeight { get; private set; }
     public string Driver { get; }
+    /// <summary>The graphics driver's name and version as its backend reports them. Some backends report nothing.</summary>
+    public string DriverVersion { get; } = "";
     public int DrawCalls { get; private set; }
     /// <summary>Submitted triangles over all passes. Indirect work requires CaptureResidentCounts.</summary>
     public long Triangles { get; private set; }
@@ -78,6 +80,7 @@ public partial class GpuHost : IDisposable
             Height = height;
             _device = Require(CreateGPUDevice(GPUShaderFormat.WGSL, false, null));
             Driver = $"WebGPU wgpu-native {GetGPUVersion()} / {GetGPUDeviceDriver(_device)} / {GetGPUDeviceName(_device)}";
+            DriverVersion = GetGPUDeviceDescription(_device);
             _deviceMs = SinceCreated;
             OpenPipelineCache(window != null);
             _cacheMs = SinceCreated - _deviceMs;
@@ -272,6 +275,7 @@ public partial class GpuHost : IDisposable
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
@@ -467,7 +471,7 @@ public partial class GpuHost : IDisposable
     {
         get
         {
-            var texture = _activeView != null ? _activeView.LightData : _lightData;
+            var texture = (_activeView?.LightData ?? _lightData).Texture;
             return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
         }
     }

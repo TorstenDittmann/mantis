@@ -27,6 +27,10 @@ public sealed partial class SurfaceShader
     internal bool ReadsBakedLight { get; }
     /// <summary>False for code from an SDK whose sunlight was always white.</summary>
     internal bool ReadsSunLight { get; }
+    /// <summary>False for code from an SDK with fixed haze colors and highlights of full strength.</summary>
+    internal bool ReadsHazeColors { get; }
+    /// <summary>Whether the prepared code can read the heights of <see cref="Weather.Map"/>.</summary>
+    internal bool ReadsRainMap { get; }
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
@@ -69,6 +73,8 @@ public sealed partial class SurfaceShader
         Wgsl = wgsl;
         ReadsBakedLight = wgsl.Contains("bakedLight", StringComparison.Ordinal);
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
+        ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
+        ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;

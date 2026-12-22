@@ -16,6 +16,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
 - [Player profiles](saves.md) with save migration and recovery from a backup
+- [Crash reports](crash-reports.md) that name the error, versions and hardware, and play the crash again from its inputs
 
 ## Rendering
 
@@ -27,7 +28,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
 - [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
-- [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
+- [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
 - [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)

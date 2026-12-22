@@ -149,15 +149,21 @@ public sealed class ResidentGroupsTests
         var street = new Street();
         int a = street.Groups.Add(street.Part(0, 1)), b = street.Groups.Add(street.Part(1, 1));
         street.Frame(wait: false);
+        // Wait until the swap is under way and nothing shows yet. One group per swap, since the number of
+        // workers decides which groups are ready together.
         street.Groups.Replace(a, () => street.Part(0, 2));
-        street.Groups.Replace(b, () => street.Part(1, 2));
-        // Wait until the swap is under way and nothing shows yet.
         street.Until(() => street.Scene.Upcoming.Count != 0);
         street.Groups.Replace(a, street.Part(0, 3));
         var frame = street.Frame(wait: false);
         Assert.Equal([3], Street.Versions(frame, 0));
+        // An immediate replacement also shows the swap of another group.
+        street.Groups.Replace(b, () => street.Part(1, 2));
+        street.Until(() => street.Scene.Upcoming.Count != 0);
+        street.Groups.Replace(a, street.Part(0, 4));
+        frame = street.Frame(wait: false);
+        Assert.Equal([4], Street.Versions(frame, 0));
         Assert.Equal([2], Street.Versions(frame, 1));
-        street.Groups.Replace(a, () => street.Part(0, 4));
+        street.Groups.Replace(a, () => street.Part(0, 5));
         street.Frame(wait: false);
         Assert.True(street.Groups.Remove(a));
         Assert.False(street.Groups.Remove(a));

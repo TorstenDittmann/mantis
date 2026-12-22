@@ -18,6 +18,9 @@ public interface IAudioHost
     void Configure(AudioMixer settings);
 }
 
+/// <summary>An error the mixer survived: what was silenced and why.</summary>
+public readonly record struct AudioFault(string Source, Exception Error);
+
 /// <summary>
 /// Mixes voices to interleaved stereo at a fixed output rate, such as the device's 44.1 or 48 kHz.
 /// Each voice resamples its clip with cubic interpolation, ramps gain, pitch and its low-pass
@@ -59,7 +62,10 @@ public sealed class SoundMixer : IAudioHost
     private readonly Voice[] _voices;
     private readonly List<BusState> _buses = [new()];
     private readonly float[] _scratch = new float[BlockFrames * 2];
+    private readonly Queue<AudioFault> _faults = [];
+    private int _faultCount;
     private bool _enabled = true;
+    private const int KeptFaults = 8;
 
     public SoundMixer(int sampleRate, int slots = AudioPlayer.SlotCount)
     {
@@ -82,6 +88,20 @@ public sealed class SoundMixer : IAudioHost
     public long FramesMixed { get; private set; }
     /// <summary>Voices that stopped because their clip failed to decode while playing.</summary>
     public int DecodeErrors { get; private set; }
+    /// <summary>
+    /// Errors the mixer survived by silencing a voice, bypassing an effect or stopping a recording. Safe to read
+    /// without the lock. <see cref="TryTakeFault"/> returns the details of the first few.
+    /// </summary>
+    public int Faults => Volatile.Read(ref _faultCount);
+
+    /// <summary>Take the oldest unread fault. It keeps at most eight, so a repeating error cannot fill memory.</summary>
+    public bool TryTakeFault(out AudioFault fault) => _faults.TryDequeue(out fault);
+
+    private void Fault(string source, Exception error)
+    {
+        if (_faults.Count < KeptFaults) _faults.Enqueue(new(source, error));
+        Volatile.Write(ref _faultCount, _faultCount + 1);
+    }
 
     /// <summary>Voices currently playing or fading out.</summary>
     public int ActiveVoices
@@ -258,7 +278,8 @@ public sealed class SoundMixer : IAudioHost
 
     /// <summary>
     /// Mix the next frames into interleaved stereo. Returns false when no voice played, although
-    /// effect tails can still sound.
+    /// effect tails can still sound. An error in a voice, an effect or the recording never leaves this
+    /// method, because an exception on the audio thread would end the game. See <see cref="Faults"/>.
     /// </summary>
     public bool Mix(Span<float> output)
     {
@@ -268,8 +289,19 @@ public sealed class SoundMixer : IAudioHost
         {
             int frames = Math.Min(output.Length / 2, BlockFrames);
             var block = output[..(2 * frames)];
-            active |= MixBlock(block, frames);
-            Capture?.Write(block);
+            try { active |= MixBlock(block, frames); }
+            catch (Exception e)
+            {
+                block.Clear();
+                Fault("mixer", e);
+            }
+            try { Capture?.Write(block); }
+            catch (Exception e)
+            {
+                // Such as a full disk. The owner still disposes the recorder it created.
+                Capture = null;
+                Fault("recording", e);
+            }
             FramesMixed += frames;
             output = output[(2 * frames)..];
         }
@@ -289,15 +321,16 @@ public sealed class SoundMixer : IAudioHost
             try
             {
                 produced = voice.Data != null ? RenderMemory(voice, scratch, frames) : RenderStream(voice, scratch, frames);
+                if (voice.Filtering) Filter(voice, scratch, frames);
             }
-            catch (Exception e) when (e is InvalidDataException or IndexOutOfRangeException or ArgumentException)
+            catch (Exception e)
             {
                 // A damaged stream stops its own voice and leaves the rest of the mix alone.
                 DecodeErrors++;
                 Free(voice);
+                Fault("voice", e);
                 continue;
             }
-            if (voice.Filtering) Filter(voice, scratch, frames);
             var target = _buses[(uint)voice.Bus < (uint)_buses.Count ? voice.Bus : 0].Buffer;
             float left = voice.Left, right = voice.Right;
             float dl = (voice.TargetLeft - left) / frames, dr = (voice.TargetRight - right) / frames;
@@ -320,7 +353,19 @@ public sealed class SoundMixer : IAudioHost
             var bus = _buses[b];
             var buffer = bus.Buffer.AsSpan(0, 2 * frames);
             for (int e = 0; e < bus.Processors.Count; e++)
-                if (bus.Sources[e].Enabled) bus.Processors[e].Process(buffer, frames);
+            {
+                if (!bus.Sources[e].Enabled) continue;
+                // A failed effect passes the sound it received through and stays bypassed until the game replaces it.
+                var dry = _scratch.AsSpan(0, 2 * frames);
+                buffer.CopyTo(dry);
+                try { bus.Processors[e].Process(buffer, frames); }
+                catch (Exception error)
+                {
+                    dry.CopyTo(buffer);
+                    bus.Processors[e] = BypassProcessor.Instance;
+                    Fault($"{bus.Sources[e].GetType().Name} effect on bus {b}", error);
+                }
+            }
             float volume = bus.Volume, step = (bus.TargetVolume - volume) / frames;
             if (volume != 1 || step != 0)
                 for (int i = 0; i < frames; i++, volume += step)

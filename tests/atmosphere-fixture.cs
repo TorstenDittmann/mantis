@@ -17,6 +17,8 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     internal const int Clear = 0, Fog = 1, Smoke = 2, Dark = 3, SunlessClear = 4, Sunless = 5, SunlessLamp = 6;
+    // The same lamp with half its scatter, with half the scale of all lights, with no scatter and with no scale.
+    internal const int HalfScatter = 7, HalfLights = 8, NoScatter = 9, NoLights = 10;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.3f, .3f, .3f, 1), 0, 1)
@@ -57,7 +59,7 @@ internal static partial class Program
             {
                 Density = variant == Smoke ? .01f : .06f, Falloff = 0, Albedo = new(.9f, .9f, .9f), Anisotropy = .5f,
                 SunIntensity = variant == Dark ? 0 : 1, Ambient = sunless ? new(.1f, .2f, .2f) : new(.02f, .02f, .025f), Distance = 40, Steps = steps,
-                LocalLights = variant is Smoke or SunlessLamp ? 1 : 0,
+                LocalLights = variant is Smoke or SunlessLamp or HalfScatter or NoScatter ? 1 : variant == HalfLights ? .5f : 0,
                 Volumes = variant == Smoke
                     ? [new FogVolume(new(-2, 1.2f, 3), 1.4f, 1.5f, new(.6f, .6f, .6f)) { Drift = new(0, .4f, .1f) }]
                     : [],
@@ -67,8 +69,9 @@ internal static partial class Program
                     : null
             };
         }
-        if (variant is Smoke or SunlessLamp)
-            result.LocalLights = [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false)];
+        if (variant is Smoke or >= SunlessLamp)
+            result.LocalLights = [LocalLight.Point(new(2.5f, 1, 3), new(4, 2, .6f), 4, false) with
+                { Scatter = variant == HalfScatter ? .5f : variant == NoScatter ? 0 : 1 }];
         // The sky dome stays out of the depth prepass, so the fog reaches its full distance there.
         // HDR needs physical materials, so HDR frames show the clear color instead.
         if (hdr == 0) result.Add(Sky, Matrix4x4.CreateScale(100), Vector4.One);

@@ -16,7 +16,15 @@ public enum ParticleLook
     /// Splats into the accumulation layer for a project resolve function. Each particle adds its color times
     /// its opacity to RGB and its opacity to alpha. Requires <see cref="Scene.Resolve"/>.
     /// </summary>
-    Accumulate
+    Accumulate,
+    /// <summary>
+    /// Balls of noisy gas: smoke, steam, dust and fire. They have thickness, so they sink into walls and floors
+    /// without a seam, scatter sunlight and local lights, and wear away with <see cref="ParticleEffect.Erosion"/>.
+    /// <see cref="ParticleEffect.Heat"/> makes them burn. Particles draw from the farthest to the nearest.
+    /// </summary>
+    Puff,
+    /// <summary>Hot air that bends the opaque world behind it by up to <see cref="ParticleEffect.Bend"/>. It has no color.</summary>
+    Haze
 }
 
 /// <summary>The volume new particles start in, centered on the emitter.</summary>
@@ -138,6 +146,21 @@ public sealed record ParticleEffect
     /// Zero keeps particles round.
     /// </summary>
     public float Stretch { get; init; }
+    /// <summary>
+    /// How hot a <see cref="ParticleLook.Puff"/> burns over its life, from 0 (smoke) to 1 (white-hot). Hot gas gives off
+    /// <see cref="HeatColor"/>, and cools through orange to dull red before only the smoke is left.
+    /// </summary>
+    public ParticleCurve Heat { get; init; } = 0;
+    /// <summary>Linear light of the hottest gas. Values above 1 bloom in an HDR scene.</summary>
+    public Vector3 HeatColor { get; init; } = new(3.6f);
+    /// <summary>How much of a puff has worn away into wisps by the end of its life, from 0 to 1.</summary>
+    public float Erosion { get; init; } = .6f;
+    /// <summary>Billows across a <see cref="ParticleLook.Puff"/> or ripples across <see cref="ParticleLook.Haze"/>, 0.25 to 8.</summary>
+    public float Billows { get; init; } = 2;
+    /// <summary>How freely light passes through a puff, from 0 (thick soot) to 1 (thin steam that glows against the sun).</summary>
+    public float Translucency { get; init; } = .4f;
+    /// <summary>Largest shift of the world behind <see cref="ParticleLook.Haze"/>, as a fraction of the particle's size, 0 to 1.</summary>
+    public float Bend { get; init; } = .1f;
     /// <summary>Optional plane the particles bounce off or die on.</summary>
     public ParticleCollision? Collision { get; init; }
 
@@ -171,10 +194,16 @@ public sealed record ParticleEffect
         Require(Curve(Opacity, 1), nameof(Opacity), "Expected opacities from 0 to 1.");
         Require(Color(StartColor, 65504), nameof(StartColor), "Expected a nonnegative start color.");
         Require(Color(EndColor, MaxEndColor), nameof(EndColor), $"Expected end color channels from 0 to {MaxEndColor}.");
-        Require(Enum.IsDefined(Look), nameof(Look), "Expected glow, lit or accumulate.");
+        Require(Enum.IsDefined(Look), nameof(Look), "Expected glow, lit, accumulate, puff or haze.");
         Require(SoftDistance is >= 0 and <= Batch.MaxSoftDistance, nameof(SoftDistance),
             $"Expected a soft distance from 0 to {Batch.MaxSoftDistance}.");
         Require(Stretch is >= 0 and <= 10, nameof(Stretch), "Expected a stretch from 0 to 10 seconds.");
+        Require(Curve(Heat, 1), nameof(Heat), "Expected heats from 0 to 1.");
+        Require(Color(HeatColor, 1000), nameof(HeatColor), "Expected heat color channels from 0 to 1000.");
+        Require(Erosion is >= 0 and <= 1, nameof(Erosion), "Expected an erosion from 0 to 1.");
+        Require(Billows is >= .25f and <= 8, nameof(Billows), "Expected 0.25 to 8 billows.");
+        Require(Translucency is >= 0 and <= 1, nameof(Translucency), "Expected a translucency from 0 to 1.");
+        Require(Bend is >= 0 and <= 1, nameof(Bend), "Expected a bend from 0 to 1.");
         if (Collision is { } c)
             Require(Finite(c.Normal) && MathF.Abs(c.Normal.Length() - 1) < 1e-3f && float.IsFinite(c.Offset)
                 && c.Restitution is >= 0 and <= 1 && c.Friction is >= 0 and <= 1, nameof(Collision),
@@ -184,6 +213,18 @@ public sealed record ParticleEffect
         {
             if (!condition) throw new ArgumentException($"{name}: {message}", name);
         }
+    }
+
+    /// <summary>
+    /// The same effect giving off <paramref name="scale"/> times the light: the heat of a puff and the colors of glowing
+    /// particles. Lit smoke and dust keep their colors. Use it to match an effect to the exposure of a scene.
+    /// </summary>
+    public ParticleEffect Brighten(float scale)
+    {
+        if (!(scale is >= 0 and <= 1000)) throw new ArgumentOutOfRangeException(nameof(scale), "Expected a scale from 0 to 1000.");
+        return Look == ParticleLook.Glow
+            ? this with { StartColor = StartColor * scale, EndColor = Vector3.Min(EndColor * scale, new(MaxEndColor)) }
+            : this with { HeatColor = Vector3.Min(HeatColor * scale, new(1000)) };
     }
 
     /// <summary>The longest any particle of this effect can live after its spawn.</summary>
@@ -246,6 +287,12 @@ public sealed record ParticleEffect
                     "look" => effect with { Look = Choice<ParticleLook>(v, p.Name) },
                     "softDistance" => effect with { SoftDistance = Number(v, p.Name) },
                     "stretch" => effect with { Stretch = Number(v, p.Name) },
+                    "heat" => effect with { Heat = ReadCurve(v, p.Name) },
+                    "heatColor" => effect with { HeatColor = ReadVector(v, p.Name, allowScalar: true) },
+                    "erosion" => effect with { Erosion = Number(v, p.Name) },
+                    "billows" => effect with { Billows = Number(v, p.Name) },
+                    "translucency" => effect with { Translucency = Number(v, p.Name) },
+                    "bend" => effect with { Bend = Number(v, p.Name) },
                     "collision" => effect with { Collision = ReadCollision(v) },
                     "license" => effect,
                     _ => throw new InvalidDataException($"Unknown particle setting '{p.Name}'.")
@@ -261,6 +308,7 @@ public sealed record ParticleEffect
     /// <summary>Write the JSON form that <see cref="Parse"/> reads back to an equal effect.</summary>
     public string ToJson()
     {
+        var defaults = new ParticleEffect();
         using var stream = new MemoryStream();
         using (var w = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
         {
@@ -296,6 +344,16 @@ public sealed record ParticleEffect
             w.WriteString("look", Look.ToString().ToLowerInvariant());
             w.WriteNumber("softDistance", SoftDistance);
             w.WriteNumber("stretch", Stretch);
+            if (Look == ParticleLook.Puff || Heat != 0 || HeatColor != defaults.HeatColor || Erosion != defaults.Erosion
+                || Translucency != defaults.Translucency)
+            {
+                Floats(w, "heat", Heat.Start, Heat.First, Heat.Second, Heat.End);
+                Floats(w, "heatColor", HeatColor.X, HeatColor.Y, HeatColor.Z);
+                w.WriteNumber("erosion", Erosion);
+                w.WriteNumber("translucency", Translucency);
+            }
+            if (Look is ParticleLook.Puff or ParticleLook.Haze || Billows != defaults.Billows) w.WriteNumber("billows", Billows);
+            if (Look == ParticleLook.Haze || Bend != defaults.Bend) w.WriteNumber("bend", Bend);
             if (Collision is { } c)
             {
                 w.WriteStartObject("collision");
@@ -325,7 +383,9 @@ public sealed record ParticleEffect
         ShapeSize == other.ShapeSize && Direction == other.Direction && Spread == other.Spread && Speed == other.Speed &&
         Gravity == other.Gravity && Drag == other.Drag && Size == other.Size && SizeCurve == other.SizeCurve &&
         Opacity == other.Opacity && StartColor == other.StartColor && EndColor == other.EndColor && Look == other.Look &&
-        SoftDistance == other.SoftDistance && Stretch == other.Stretch && Collision == other.Collision;
+        SoftDistance == other.SoftDistance && Stretch == other.Stretch && Heat == other.Heat && HeatColor == other.HeatColor &&
+        Erosion == other.Erosion && Billows == other.Billows && Translucency == other.Translucency && Bend == other.Bend &&
+        Collision == other.Collision;
 
     public override int GetHashCode() => HashCode.Combine(Capacity, Rate, Bursts.Count, Lifetime, Look, Size, Speed, Collision);
 

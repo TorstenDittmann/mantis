@@ -21,7 +21,7 @@ static void Prepare(Vector3[] radiance, int width, int height, Stream output)
 
 The center of the panorama faces +X. Three quarters of the way across faces +Z. The top points along +Y. The longitude wraps at ±π. Input values must be finite and in [0, 65504]. The face size can be 1 through 256 and sample count 1 through 4096. More samples increase bake time. They do not increase GPU storage.
 
-Bake outside the frame loop. For production, distribute the same saved map to all hosts. Floating-point calculations during independent bakes can vary between runtimes. The [versioned stream](../src/Mantis.Rendering/EnvironmentMap.cs) begins with `MIBL`, a little-endian 16-bit version and a 16-bit face size. A SHA-256 checksum follows the half-float pixel data. Both methods leave the stream open. Load reads a single complete map and rejects trailing bytes.
+Bake outside the frame loop. If only the sky's color changes, bake it once and call `Tinted` for each color. It scales the filtered light, which gives the same map as baking the scaled radiance, up to rounding. For production, distribute the same saved map to all hosts. Floating-point calculations during independent bakes can vary between runtimes. The [versioned stream](../src/Mantis.Rendering/EnvironmentMap.cs) begins with `MIBL`, a little-endian 16-bit version and a 16-bit face size. A SHA-256 checksum follows the half-float pixel data. Both methods leave the stream open. Load reads a single complete map and rejects trailing bytes.
 
 ## Rotate without uploading again
 

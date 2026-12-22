@@ -140,6 +140,10 @@ Focus loss leaves sound playing, as in the generated desktop host, while `Action
 
 For per-pass timings, set `host.Renderer.ProfileFrames` and read `host.Renderer.LastTimings` after each `Present`, as described in [render profiling](render-profiling.md).
 
+## Crash reports
+
+A windowed `LoopHost` writes a [crash report](crash-reports.md#games-that-own-their-loop) when the game crashes on any thread. `host.Crashes` tells the next start about it and takes the game's own facts, such as its seed and recorded commands.
+
 ## Hot reload
 
 With `--watch-assets Assets` the host checks the directory ten times a second. After a change has held still for one check, it loads `manifest.json` and its files, installs them for the game's assembly with `Assets.Replace` and raises `AssetsReloaded`. Rebuild meshes, materials and other presentation caches in the handler. The simulation is the game's, so nothing is replayed: keep gameplay state out of assets, or reload it yourself.

@@ -261,6 +261,9 @@ public static unsafe partial class Api
     /// <summary>The adapter's device name, such as llvmpipe (LLVM 19.1.1, 256 bits).</summary>
     public static string GetGPUDeviceName(nint device) => Get<Device>(device).Name;
 
+    /// <summary>The driver's own name and version as the backend reports them, or an empty string.</summary>
+    public static string GetGPUDeviceDescription(nint device) => Get<Device>(device).Description;
+
     /// <summary>The wgpu-native release, such as 29.0.1.1.</summary>
     public static string GetGPUVersion()
     {

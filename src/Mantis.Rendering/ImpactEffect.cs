@@ -263,6 +263,24 @@ public sealed record ImpactFlash(float Intensity = 3, float Duration = .45f, flo
     }
 }
 
+/// <summary>The light a blast throws on the world, for <see cref="Scene.LocalLights"/>. It lights PBR surfaces and smoke.</summary>
+/// <param name="Intensity">Linear RGB at unit distance at the impact. It falls with the square of the remaining time.</param>
+/// <param name="Range">World units the light reaches.</param>
+/// <param name="Duration">Seconds until the light is gone.</param>
+/// <param name="Lift">World distance along the event normal from the hit point to the light.</param>
+/// <param name="Shadows">Whether the light asks for one of the scene's shadow slots.</param>
+public sealed record ImpactLight(Vector3 Intensity, float Range, float Duration = .5f, float Lift = .5f, bool Shadows = false)
+{
+    internal static bool Valid(Vector3 intensity, float range) => intensity.X is >= 0 and <= 1e8f && intensity.Y is >= 0 and <= 1e8f
+        && intensity.Z is >= 0 and <= 1e8f && range is >= .01f and <= 1e4f;
+
+    internal void Validate()
+    {
+        if (!Valid(Intensity, Range) || !(Duration is > 0 and <= 60) || !float.IsFinite(Lift))
+            throw new ArgumentException("Expected light channels in [0, 1e8], a range in [0.01, 10000], a duration in (0, 60] and a finite lift.");
+    }
+}
+
 /// <summary>
 /// Every cosmetic layer of one kind of impact. Each layer is optional. <see cref="ImpactEffects"/> draws an
 /// <see cref="ImpactEvent"/> with it from <see cref="Lead"/> seconds before the event until <see cref="Span"/> seconds
@@ -277,6 +295,7 @@ public sealed record ImpactEffect
     public ImpactDebris? Debris { get; init; }
     public ImpactDistortion? Distortion { get; init; }
     public ImpactFlash? Flash { get; init; }
+    public ImpactLight? Light { get; init; }
 
     /// <summary>Seconds before the event when the effect starts to draw: the trail's lead, or zero.</summary>
     public float Lead => Trail?.Lead ?? 0;
@@ -293,8 +312,26 @@ public sealed record ImpactEffect
             if (Debris != null) span = MathF.Max(span, Debris.MaxLifetime);
             if (Distortion != null) span = MathF.Max(span, Distortion.Delay + Distortion.Duration);
             if (Flash != null) span = MathF.Max(span, Flash.Duration);
+            if (Light != null) span = MathF.Max(span, Light.Duration);
             return span;
         }
+    }
+
+    /// <summary>
+    /// The same effect giving off <paramref name="scale"/> times the light, to match the exposure of a scene: burning and
+    /// glowing particles, glowing trails and ribbons, the light and the flash.
+    /// </summary>
+    public ImpactEffect Brighten(float scale)
+    {
+        Vector3 Scaled(Vector3 color, ImpactLook look) => look == ImpactLook.Glow ? Vector3.Min(color * scale, new(64)) : color;
+        return this with
+        {
+            Particles = [.. Particles.Select(p => p with { Effect = p.Effect.Brighten(scale) })],
+            Trail = Trail is { } t ? t with { HeadColor = Scaled(t.HeadColor, t.Look), TailColor = Scaled(t.TailColor, t.Look) } : null,
+            Ribbons = Ribbons is { } r ? r with { HeadColor = Scaled(r.HeadColor, r.Look), TailColor = Scaled(r.TailColor, r.Look) } : null,
+            Flash = Flash is { } flash ? flash with { Intensity = flash.Intensity * scale } : null,
+            Light = Light is { } light ? light with { Intensity = light.Intensity * scale } : null
+        };
     }
 
     /// <summary>Throws an <see cref="ArgumentException"/> that names the first invalid layer.</summary>
@@ -308,5 +345,6 @@ public sealed record ImpactEffect
         Debris?.Validate();
         Distortion?.Validate();
         Flash?.Validate();
+        Light?.Validate();
     }
 }
