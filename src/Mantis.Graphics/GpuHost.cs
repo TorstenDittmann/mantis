@@ -15,6 +15,8 @@ public interface IGpuWindow : IDisposable
     SurfaceSource Surface();
     /// <summary>The drawable size in pixels, or zero while minimized.</summary>
     (uint Width, uint Height) Pixels();
+    /// <summary>The refresh rate of the display the window is on, in Hz, or null when unknown.</summary>
+    double? RefreshRate => null;
 }
 
 /// <summary>Draws scenes with WebGPU on the calling thread. Use one host at a time.</summary>
@@ -177,9 +179,11 @@ public partial class GpuHost : IDisposable
         StaticCascadeBypassed = false;
         ReusedSunDepth = false;
         StaticCascadeCopyBytes = 0;
+        _trace.Enter(FramePhase.Prepare, _drawStart);
         if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
         {
             LastTimings = default;
+            EndTrace(FrameTrace.Result.Skipped);
             return;
         }
         BeginStartupFrame();
@@ -187,6 +191,7 @@ public partial class GpuHost : IDisposable
         {
             ApplySampleCap();
             ApplyRenderScale();
+            TracePose(scene);
             RenderDebug.Saved? debug = _debug != DebugView.None ? RenderDebug.Apply(scene, _debug) : null;
             try { DrawScene(scene, pngPath, start); }
             finally { debug?.Restore(scene); }
@@ -201,6 +206,8 @@ public partial class GpuHost : IDisposable
         }
         finally { CancelProbe(); }
     }
+
+    private readonly WindBuffer _wind = new();
 
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
@@ -219,6 +226,7 @@ public partial class GpuHost : IDisposable
         finally
         {
             EndReflections(submittedFrame);
+            if (submittedFrame) _wind.Submitted();
             if (unjittered is { } camera)
             {
                 scene.ViewProjection = camera;
@@ -248,7 +256,8 @@ public partial class GpuHost : IDisposable
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
-        PrepareLocalShadows();
+        _wind.Update(scene);
+        PrepareLocalShadows(scene);
         PrepareViews(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
@@ -261,12 +270,15 @@ public partial class GpuHost : IDisposable
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
         bool upscaled = false;
 
-        if (ProfileFrames && !_gpuTimingTried)
+        if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried)
         {
             _gpuTimingTried = true;
             _gpuTiming = EnableGPUTimings(_device, true);
         }
+        _trace.Enter(FramePhase.QueueWait);
         nint commands = FrameCommands();
+        _trace.Enter(FramePhase.Upload);
+        if (_gpuTiming) SetGPUTimingFrame(commands, _trace.Frame);
         bool motionCapture = false, shown = false;
         try
         {
@@ -275,11 +287,14 @@ public partial class GpuHost : IDisposable
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            // Every vertex function that reads the wind shares this slot for the whole frame.
+            PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
             RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
             UploadViewLights(commands, scene);
             if (ProfileFrames) upload = Stopwatch.GetElapsedTime(before).TotalMilliseconds;
+            _trace.Enter(FramePhase.Record);
             foreach (var stage in plan.Stages)
             {
                 int calls = DrawCalls;
@@ -383,6 +398,7 @@ public partial class GpuHost : IDisposable
             motionCapture = DownloadMotion(commands);
             DownloadResidentCounts(commands);
             HeldFrame = TakeGPUHeldDraws();
+            _trace.Enter(FramePhase.Acquire);
             if (_window != null && !HeldFrame) shown = Present(commands);
         }
         catch
@@ -395,7 +411,9 @@ public partial class GpuHost : IDisposable
             throw;
         }
 
-        try { Check(SubmitGPUCommandBuffer(commands)); }
+        _trace.Enter(FramePhase.Submit);
+        long presentTicks = 0;
+        try { Check(SubmitGPUCommandBuffer(commands, out presentTicks)); }
         catch
         {
             // The next draw must recreate any uploads and visibility lists from the failed frame.
@@ -404,6 +422,9 @@ public partial class GpuHost : IDisposable
             ReleaseUploads();
             throw;
         }
+        _presentedAt = Stopwatch.GetTimestamp();
+        _trace.Enter(FramePhase.Finish, _presentedAt);
+        _trace.Move(FramePhase.Submit, FramePhase.Present, presentTicks);
         EndStartupFrame(shown);
         if (_window != null)
         {
@@ -413,7 +434,9 @@ public partial class GpuHost : IDisposable
             else if (!HeldFrame) _presents.Miss(Stopwatch.GetTimestamp(), skipped: false);
         }
         WarmPipelines();
+        _trace.Enter(FramePhase.Pace);
         PaceFrame();
+        _trace.Enter(FramePhase.Finish);
         // Record pipelines this frame compiled for the next run. Writes nothing when none were new.
         FlushGPUPipelineCache(_device);
         LastPlan = plan;
@@ -421,7 +444,12 @@ public partial class GpuHost : IDisposable
         long submitted = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
         // A fence wait includes queueing and synchronization. It is not a GPU timer.
         bool wait = _window == null || download || motionCapture;
-        if (wait) Check(WaitForGPUIdle(_device));
+        if (wait)
+        {
+            _trace.Enter(FramePhase.QueueWait);
+            Check(WaitForGPUIdle(_device));
+            _trace.Enter(FramePhase.Finish);
+        }
         // Offscreen frames wait for the device, so their duration is the frame's cost.
         // A browser page cannot block, so its offscreen frames report their cost through RecordFrameTime.
         if (_window == null && wait && !OperatingSystem.IsBrowser())
@@ -442,6 +470,8 @@ public partial class GpuHost : IDisposable
             SaveImage(pngPath);
         if (motionCapture) ReadMotion();
         if (download && DebugMotion) SaveMotion(pngPath);
+        EndTrace(HeldFrame ? FrameTrace.Result.Held : _window == null ? FrameTrace.Result.Offscreen
+            : shown ? FrameTrace.Result.Presented : FrameTrace.Result.Missed);
     }
 
     // Matches the shared std140 vertex block. Both passes use the same
@@ -564,34 +594,6 @@ public partial class GpuHost : IDisposable
         }
     }
 
-    private void DrawLocalShadows(nint commands, Scene scene)
-    {
-        var depth = new GPUDepthStencilTargetInfo
-        {
-            Texture = _localAtlas, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
-            StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
-        };
-        var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, depth));
-        try
-        {
-            // One clear for the entire atlas. A spotlight uses the first tile of its row.
-            for (int i = 0; i < LocalShadowFaces; i++)
-            {
-                // A previous face may have ended with a mapped cutout.
-                BindGPUGraphicsPipeline(pass, _shadowPipeline);
-                int tile = _localLights.Tiles[i];
-                SetGPUViewport(pass, new GPUViewport
-                {
-                    X = tile % LocalLightBuffer.Columns * TileSize,
-                    Y = tile / LocalLightBuffer.Columns * TileSize,
-                    W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
-                });
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile);
-            }
-        }
-        finally { EndGPURenderPass(pass); }
-    }
-
     // Static draws only the casters kept in the static cascade atlas, Moving all others.
     private enum Casters { All, Static, Moving }
 
@@ -664,7 +666,7 @@ public partial class GpuHost : IDisposable
                 {
                     BindGPUGraphicsPipeline(pass, UiPipeline);
                     bound = UiPipeline;
-                    Push(commands, Matrix4x4.Identity);
+                    Push(commands, UiCamera);
                 }
                 if (!ReferenceEquals(boundUi, ui))
                 {
@@ -677,6 +679,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                Push(commands, Matrix4x4.Identity);
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
@@ -815,6 +818,11 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Shown is { } shown)
+        {
+            var (eye, lod) = Detail(volume, scene, view, residentView);
+            if (!shown.InRange(eye, lod)) return 0;
+        }
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
         if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
@@ -827,10 +835,16 @@ public partial class GpuHost : IDisposable
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
+        var (eye, lod) = Detail(volume, scene, view, residentView);
+        return page.Visible(volume, eye, CullInstances, _runs, lod);
+    }
+
+    // The eye and error budget that select resident detail for one view.
+    private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
+    {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        var lod = view == null ? ProjectionFor(residentView) :
-            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError);
-        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 
     // Blit the output to the window's image. Returns false when the window had none: minimized, covered or busy.

@@ -29,6 +29,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsSunLight { get; }
     /// <summary>False for code from an SDK with fixed haze colors and highlights of full strength.</summary>
     internal bool ReadsHazeColors { get; }
+    /// <summary>False for a program that finds local shadows in the fixed atlas of four rows.</summary>
+    internal bool ReadsShadowPool { get; }
     /// <summary>Whether the prepared code can read the heights of <see cref="Weather.Map"/>.</summary>
     internal bool ReadsRainMap { get; }
 
@@ -74,6 +76,7 @@ public sealed partial class SurfaceShader
         ReadsBakedLight = wgsl.Contains("bakedLight", StringComparison.Ordinal);
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
+        ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
@@ -324,6 +327,7 @@ public sealed class SurfaceVertex
             && MappedMotion.Contains("rasterProjection:", StringComparison.Ordinal);
         Accumulate = Check(accumulate, nameof(accumulate));
         ReadsTextures = SamplesTextures(Color);
+        ReadsWind = UsesWind(Color);
 
         static string Check(string wgsl, string argument)
         {
@@ -345,6 +349,12 @@ public sealed class SurfaceVertex
     public string Accumulate { get; }
     /// <summary>True when the function reads the surface's own or the project's global 2D textures.</summary>
     public bool ReadsTextures { get; }
+
+    /// <summary>True when the function reads Scene.Wind or Scene.PlantContacts through windAt, windBend or windFlag.</summary>
+    public bool ReadsWind { get; }
+
+    // The wind block follows the pass's own block and the surface parameters.
+    internal static bool UsesWind(string wgsl) => wgsl.Contains("@group(1) @binding(2)", StringComparison.Ordinal);
 
     // Bind group 0 holds only the vertex stage's textures and samplers.
     internal static bool SamplesTextures(string wgsl) => wgsl.Contains("@group(0)", StringComparison.Ordinal);

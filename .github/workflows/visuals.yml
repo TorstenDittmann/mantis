@@ -80,6 +80,9 @@ jobs:
       - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
         if: matrix.shard == 'input'
         run: dotnet run tests/window-smoke.cs
+      - name: Stall a window on purpose and check that the frame trace names the cause
+        if: matrix.shard == 'input'
+        run: dotnet run tests/frame-trace-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
         if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
@@ -174,6 +177,9 @@ jobs:
       - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/fonts-smoke.cs
+      - name: Compare interface lines, routes, arcs, rings and polygons with an exact reference at 1x and 2x on Vulkan and WebGPU
+        if: matrix.shard == 'post'
+        run: dotnet run tests/shapes-smoke.cs
       - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
         if: matrix.shard == 'post'
         run: dotnet run tests/resolution-smoke.cs
@@ -189,6 +195,9 @@ jobs:
       - name: Match 117 clustered lamps with the analytic sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/many-lights-smoke.cs
+      - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/shadow-pool-smoke.cs
       - name: Verify program reuse as rain and local lights switch off
         if: matrix.shard == 'lighting'
         run: dotnet run tests/lighting-transitions.cs
@@ -210,6 +219,9 @@ jobs:
       - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
         if: matrix.shard == 'lighting'
         run: dotnet run tests/daynight-smoke.cs
+      - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/water-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
@@ -219,10 +231,13 @@ jobs:
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs
+      - name: Change parts of interface, material, atlas and cutout images and match full uploads on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/images-smoke.cs
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         if: matrix.shard == 'materials'
         run: dotnet run tests/glass-smoke.cs
-      - name: Check projected decals across a corner, fades, eviction and wall removal
+      - name: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
         if: matrix.shard == 'materials'
         run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL

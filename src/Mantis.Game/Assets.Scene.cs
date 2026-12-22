@@ -64,9 +64,12 @@ public sealed partial class Assets
 
     private static Atlas ReadSceneImage(byte[] data, int offset, int length, string mimeType, SceneBudget budget)
     {
-        if (mimeType != "image/png")
-            throw new InvalidDataException("Run mantis prepare to convert JPEG scene textures to PNG.");
         var bytes = data.AsSpan(offset, length);
+        if (mimeType == "image/jpeg")
+            return Jpeg.Read(bytes, 4096, size =>
+            {
+                if ((budget.PixelBytes -= size) < 0) throw new InvalidDataException("Decoded glTF images exceed 128 MiB.");
+            });
         if (bytes.Length < 24)
             throw new InvalidDataException("Run mantis prepare to normalize this glTF image to RGB or RGBA PNG.");
         int width = BinaryPrimitives.ReadInt32BigEndian(bytes[16..]);

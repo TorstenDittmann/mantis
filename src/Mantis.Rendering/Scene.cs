@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -99,6 +100,7 @@ public sealed class Atlas
         Width = width;
         Height = height;
         _pixels = pixels;
+        Changes = new(width, height);
     }
 
     /// <summary>
@@ -110,6 +112,7 @@ public sealed class Atlas
         Prepared = prepared;
         Width = prepared.Width;
         Height = prepared.Height;
+        Changes = new(Width, Height);
     }
 
     public int Width { get; }
@@ -118,6 +121,45 @@ public sealed class Atlas
     public PreparedTexture? Prepared { get; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
+    /// <summary>Changes whenever <see cref="Update"/> or <see cref="MarkPixelsChanged()"/> reports new pixels.</summary>
+    public ulong Revision => Changes.Revision;
+    internal ImageChanges Changes { get; }
+
+    /// <summary>
+    /// Replace a rectangle of texels between draws. Pixels holds its RGBA8 rows from the top, each stride
+    /// bytes after the one before, or tightly packed when stride is zero. Hosts upload about that area and
+    /// rebuild the same part of the smaller mip levels. Prepared images and render textures cannot change.
+    /// </summary>
+    public void Update(ImageRegion region, ReadOnlySpan<byte> pixels, int stride = 0)
+    {
+        CheckMutable();
+        Changes.Write(_pixels!, 4, region, pixels, stride);
+    }
+
+    /// <summary>
+    /// Call after writing into Pixels. Hosts then copy the whole image again into the same GPU texture, so a
+    /// picture that changes every frame needs no new Atlas.
+    /// </summary>
+    public void MarkPixelsChanged()
+    {
+        CheckMutable();
+        Changes.Mark();
+    }
+
+    /// <summary>Call after writing into Pixels inside one rectangle. Hosts upload about that area.</summary>
+    public void MarkPixelsChanged(ImageRegion region)
+    {
+        CheckMutable();
+        Changes.Mark(region);
+    }
+
+    private void CheckMutable()
+    {
+        if (Prepared != null) throw new InvalidOperationException("A prepared image cannot change. Create an Atlas from RGBA8 pixels.");
+        if (Feed != null) throw new InvalidOperationException("Hosts draw a render texture. Its pixels cannot change.");
+        if (ReferenceEquals(this, White)) throw new InvalidOperationException("Atlas.White is shared and cannot change.");
+    }
+
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
 }
 
@@ -158,6 +200,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     internal ResidentPage? Resident { get; init; }
+    // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
+    internal ResidentVisibility? Shown { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
@@ -280,7 +324,7 @@ public sealed class Scene
     /// tints it here. <see cref="DaySky.Frame.BakedTint"/> gives the value for a time of day.
     /// </summary>
     public Vector3 BakedLightTint { get; set; } = Vector3.One;
-    /// <summary>Up to 1024 local sources for PBR materials, four of them shadowed. Assign before selecting visible clusters.</summary>
+    /// <summary>Up to 1024 local sources for PBR materials. Any of them may ask for a shadow. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>
     /// Opt into cascaded sun shadows fitted to ViewProjection. Null keeps the single map in
@@ -288,10 +332,12 @@ public sealed class Scene
     /// </summary>
     public SunShadows? SunShadows { get; set; }
     /// <summary>
-    /// Most local shadow projections per frame: six per point light, one per spotlight. Lights nearest the
-    /// eye keep their shadows first. Others still light the scene unshadowed. See LocalShadowsDropped.
+    /// Most local shadow projections per frame: six per point light, one per spotlight, at most
+    /// <see cref="LocalLight.ShadowFaceLimit"/>. The lights that are brightest and largest on screen win. A shadow
+    /// fades out as its light comes close to losing its place, so none pops. The others still light the scene
+    /// unshadowed. The shadow atlas grows with a budget above the default 24. See docs/local-lights.md#budget-shadows.
     /// </summary>
-    public int LocalShadowBudget { get; set; } = LocalLight.ShadowLimit * LocalLightBuffer.Columns;
+    public int LocalShadowBudget { get; set; } = LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
     private (Matrix4x4 Camera, Vector3 Eye, Vector3 Sun, SunShadows Settings) _fitKey;
@@ -346,6 +392,16 @@ public sealed class Scene
     /// terms apply to physical materials. Falling precipitation draws with the Atmosphere. See docs/weather.md.
     /// </summary>
     public Weather? Weather { get; set; }
+    /// <summary>
+    /// The wind that vertex functions read with windAt and windBend, usually <see cref="WeatherTimeline.Wind"/> for the
+    /// drawn tick. Null is still air. Requires Lighting, whose EyeTime.W holds the seconds. See docs/wind.md.
+    /// </summary>
+    public WindField? Wind { get; set; }
+    /// <summary>
+    /// What pushes plants aside in windBend, at most <see cref="Mantis.Core.PlantContacts.Limit"/>. A
+    /// <see cref="Mantis.Core.PlantContacts"/> keeps them over time.
+    /// </summary>
+    public PlantContact[] PlantContacts { get; set; } = [];
     /// <summary>
     /// Optional project resolve function. It runs on every pixel of the main camera after the
     /// transparent pass, reads the layer that RenderPass.Accumulate batches add into, and blends its

@@ -678,7 +678,7 @@ vec3 sceneColor(vec2 uv) {
 }
 #endif
 
-// Each shadow slot owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
+// A shadowed point light owns one row of the atlas, a spotlight one tile. Point lights use +X, -X, +Y, -Y, +Z, -Z.
 int pointFace(vec3 ray) {
     vec3 a = abs(ray);
     if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
@@ -690,9 +690,18 @@ vec4 lightTexel(int index) {
     return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
-float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+// The projection of one tile of the shadow atlas. The matrices follow the light records.
+mat4 localShadowMatrix(int tile) {
+    int at = 4 * int(localLights[0].x) + 4 * tile;
+    return mat4(lightTexel(at), lightTexel(at + 1), lightTexel(at + 2), lightTexel(at + 3));
+}
+
+// The setting holds the slot plus one and, as its fraction, how much of the shadow has faded away. Slot n starts
+// in row n % rows and column n / rows, so a slot below the row count begins a row. See LocalShadowSlots.
+float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
     vec2 size = vec2(textureSize(localShadowMap, 0));
-    vec2 tile = size / vec2(6., 4.);
+    vec2 tile = vec2(size.x / 6.);
+    int slot = int(setting) - 1, rows = int(size.y / tile.y + .5);
     // Bias in world units proportional to a projected texel. A constant depth
     // offset can detach shadows far from the light under perspective projection.
     float footprint = 2. * distanceToLight / tile.x;
@@ -702,7 +711,8 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     if (nl < 0.) normal = -normal;
     vec3 receiver = world + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
     int face = spot ? 0 : pointFace(receiver - position);
-    vec4 clip = localMatrices[6 * slot + face] * vec4(receiver, 1.);
+    ivec2 cell = ivec2(slot / rows + face, slot % rows);
+    vec4 clip = localShadowMatrix(6 * cell.y + cell.x) * vec4(receiver, 1.);
     if (clip.w <= 0.) return 1.;
     vec3 p = clip.xyz / clip.w;
     if (p.z < 0. || p.z > 1. || any(greaterThan(abs(p.xy), vec2(1.00001)))) return 1.;
@@ -714,7 +724,7 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     // before adding the tile origin so adjacent lights cannot leak across edges.
     vec2 texel = uv * tile - .5;
     vec2 first = floor(texel) + .5;
-    vec2 origin = tile * vec2(float(face), float(slot));
+    vec2 origin = tile * vec2(cell);
     vec2 lo = (origin + clamp(first, vec2(.5), tile - .5)) / size;
     vec2 hi = (origin + clamp(first + 1., vec2(.5), tile - .5)) / size;
     vec2 f = fract(texel);
@@ -723,7 +733,7 @@ float localVisibility(int slot, bool spot, vec3 position, vec3 l, float distance
     float b = step(z, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r);
     float c = step(z, textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r);
     float d = step(z, textureLod(localShadowMap, hi, 0.).r);
-    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1., fract(setting));
 }
 
 // Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
@@ -1358,7 +1368,7 @@ vec4 physicalColor() {
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
+        if (settings.y > .5) attenuation *= localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), cone.w);
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
         direct += directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);

@@ -1,8 +1,10 @@
-// Bends plants in the wind and shrinks each one before the distance at which it disappears, so none pops.
+// Bends plants with the scene's wind and away from what walks through them, and shrinks each one before the distance
+// at which it disappears, so none pops.
 void vertex(inout Vertex v, VertexInput i) {
-    float gust = sin(i.time * 1.3 + i.origin.x * .21 + i.origin.z * .17) * .6 + sin(i.time * 3.1 + i.origin.x * 1.7 + i.origin.z) * .4;
-    float height = v.position.y - i.origin.y;
-    v.position.xz += wind.xy * gust * min(height * height * wind.z, 1.);
+    float scale = length(i.transform[1].xyz), h = max(i.local.y, 0.) / stem.x;
+    // The stem bends more towards its top, and branches more towards their ends.
+    vec4 amount = scale * bend * vec4(h * h, length(i.local.xz) * h, h, h);
+    windBend(v, i, amount, stem.y / sqrt(scale));
     float left = 1. - distance(i.origin, i.eye) / i.instance.w;
     v.position = i.origin + (v.position - i.origin) * smoothstep(0., .2, left);
 }

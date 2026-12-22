@@ -1,0 +1,153 @@
+// The surface of the sea or, with RIVER, of a river, from above and from below. What lies beneath comes from the
+// opaque world behind it. The engine adds the reflection, the sun and the haze.
+
+// White water where coverage is high. The pattern holds an even spread of values, so coverage is the drawn share.
+float foamAt(vec2 p, float coverage, float seconds) {
+    if (coverage <= .01) return 0.;
+    vec2 swirl = (texture(grain, p * .07 + seconds * .01).rg - .5) * .5;
+    float pattern = .55 * texture(grain, p * .31 + swirl).b + .45 * texture(grain, vec2(-p.y, p.x) * .83 - swirl).b;
+    return smoothstep(1. - coverage, 1.25 - coverage * .9, pattern + .12) * smoothstep(.01, .15, coverage);
+}
+
+vec2 slopeAt(vec2 uv) { return texture(grain, uv).rg * 2. - 1.; }
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 p = i.position, ray = -i.view, absorb = emissionNormal.rgb;
+    float seconds = i.time + crest.w, dist = distance(p, camera.xyz);
+    // The side of the triangle that faces the camera, whatever the shading normal says.
+    vec3 face = cross(dFdx(p), dFdy(p));
+    face *= sign(face.y);
+    bool above = dot(face, i.view) > 0.;
+    float footprint = dist * .0011 / max(abs(ray.y), .06);
+
+    vec3 n;
+    vec2 small;
+    float rough = .045, white, blur = 0., level;
+    float near = 1. / (1. + footprint * 1.5);
+#ifdef MATERIAL_RIVER
+    // Two copies of the pattern flow for a while and swap while the other is invisible.
+    vec2 flow = i.color.xy;
+    float speed = length(flow), t = seconds * .55 + noise2(p.xz * .3) * .5;
+    float one = fract(t), two = fract(t + .5), share = abs(one * 2. - 1.);
+    vec2 a = p.xz - flow * one * 1.8, b = p.xz - flow * two * 1.8 + 7.3;
+    small = mix(slopeAt(a * .37) + .7 * slopeAt(a.yx * 1.13), slopeAt(b * .37) + .7 * slopeAt(b.yx * 1.13), share);
+    small *= .06 + .11 * min(speed, 3.) + .35 * i.color.z;
+    n = i.normal;
+    level = p.y;
+    float churn = mix(foamAt(a, i.color.z * .75, 0.), foamAt(b, i.color.z * .75, 0.), share);
+    // Streaks that the current draws out.
+    vec2 along = speed > .01 ? flow / speed : vec2(1., 0.);
+    vec2 streak = vec2(dot(p.xz, along) * .09 - seconds * speed * .09, dot(p.xz, vec2(-along.y, along.x)) * .8);
+    white = max(churn, smoothstep(.6, 1., texture(grain, streak).b) * smoothstep(1., 3., speed) * .22);
+#else
+    Sea sea = waves(i.color.xy, seconds, max(footprint, .02));
+    n = seaNormal(sea);
+    blur = sea.blur;
+    level = crest.z;
+    vec2 wind = seaway.xy * seconds;
+    float strength = clamp(seaway.w * 1.4 + .15, .15, .8);
+    small = slopeAt(p.xz * .21 + wind * .06) + slopeAt(p.zx * .57 - wind.yx * .11) + .6 * slopeAt(p.xz * 1.63 + wind * .23);
+    small *= .16 * strength;
+    // Crests turn white where the sideways motion squeezes the surface.
+    float squeeze = sea.stretch.x * sea.stretch.z - sea.stretch.y * sea.stretch.y;
+    white = foamAt(p.xz - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, seaway.w * crest.x) * near, seconds);
+#endif
+    vec4 rings = rippleAt(p.xz, i.instance);
+    small -= rings.xy;
+    white = max(white, foamAt(p.xz, rings.z * .72, seconds));
+    n = normalize(n + vec3(small.x, 0., small.y) * near);
+    blur += dot(small, small) * (1. - near) * .3;
+    rough = sqrt(sqrt(rough * rough * rough * rough + min(blur, .25) * .35));
+
+    // What the pixel shows without the bend of the surface.
+    vec3 hit = sceneAt(i.screen, ray);
+    float reach = distance(hit, camera.xyz) - dist;
+
+    if (!above) {
+        // From below: a bright window overhead shows the world above, and a mirror of the dark water surrounds it.
+        n = -n;
+        if (dot(n, i.view) < .02) n = normalize(n + i.view * (.02 - dot(n, i.view)));
+        vec3 through = refract(ray, n, 1.33);
+        float open = dot(through, through) > .5 ? 1. : 0.;
+        float c = open > 0. ? abs(dot(through, n)) : 0.;
+        float mirror = open > 0. ? .02 + .98 * pow(1. - c, 5.) : 1.;
+        // The mirror shows the ground below, through as much water again.
+        vec3 bounce = reflect(ray, n);
+        bounce.y = min(bounce.y, -.04);
+#ifdef MATERIAL_RIVER
+        float fall = 1.5;
+#else
+        float fall = finish.x > 0. ? max(level - bedHeight(p.xz), .2) : 50.;
+#endif
+        float down = fall / -bounce.y;
+        vec3 clear = exp(-(absorb + finish.w) * min(down, 60.));
+        vec3 deep = .3 * mediumLight() * exp(-absorb * fall) * causticAt(p + bounce * min(down, 60.), level, seconds, 2. * (dist + down)) * clear
+            + mediumColor(0., bounce, 12.) * (1. - clear) * 1.25;
+        vec3 outside = sceneColor(clamp(i.screen + n.xz * .12, .002, .998));
+        vec3 light = mix(outside, deep, mirror);
+        light = mix(light, mediumLight() * .5, white * .6);
+        float start = max(level - camera.y, 0.);
+        vec3 left = exp(-(absorb + finish.w) * dist);
+        s.emissive = withoutHaze(light * left + mediumColor(start, ray, dist) * (1. - left), dist, ray, p.y);
+        s.baseColor = vec3(0.);
+        s.roughness = 1.;
+        s.occlusion = 0.;
+        s.normal = n;
+        // Far away only the water itself is left, which the view from below has already drawn.
+        s.alpha = smoothstep(.01, .12, max(left.x, max(left.y, left.z)));
+        return;
+    }
+
+    if (dot(n, i.view) < .02) n = normalize(n + i.view * (.02 - dot(n, i.view)));
+    // Bend the view of what lies below, unless something in front of the water is there.
+    vec2 bend = n.xz * vec2(1., 1.) * clamp(reach, 0., 1.5) * .22 / max(dist * .35, 1.);
+    vec2 uv = clamp(i.screen + bend, .002, .998);
+    if (sceneDistance(uv) < dist) uv = i.screen;
+    vec3 below = sceneAt(uv, ray);
+    float path = max(distance(below, camera.xyz) - dist, 0.);
+    float shallow = max(p.y - hit.y, 0.);
+
+    // Foam at the shore and around whatever stands in the water. Lines run up a beach with the waves.
+    float shore = smoothstep(.22, .0, shallow) * .5;
+#ifndef MATERIAL_RIVER
+    float rest = level - bedHeight(p.xz);
+    if (finish.x > 0. && seaway.w > 0.) {
+        float beach = smoothstep(2.4 * seaway.w + .5, .1, rest);
+        float line = sin(6.2831853 * (rest / (seaway.w * 1.6 + .2) + seconds * .16) + 2.5 * noise2(p.xz * .22));
+        shore = max(shore, beach * (.12 + .75 * smoothstep(.35, 1., line)));
+    }
+#endif
+    white = max(white, foamAt(p.xz + small * .3, clamp(shore, 0., 1.), seconds));
+    white = clamp(white * finish.y, 0., 1.);
+
+    vec3 left = exp(-(absorb + finish.w) * path);
+    float solid = 1. - dot(left, vec3(1. / 3.));
+    float facing = clamp(dot(n, i.view), 0., 1.), mirror = .02 + .98 * pow(1. - facing, 5.);
+    vec3 ground = withoutHaze(sceneColor(uv), dist, ray, p.y) * causticAt(below, level, seconds, dist + path) * left;
+    // Thin crests glow when the sun stands behind them.
+    vec3 glow = vec3(0.);
+#ifndef MATERIAL_RIVER
+    float behind = pow(max(dot(ray, unitOr(vec3(sun.x, 0., sun.z), vec3(0.))), 0.), 4.);
+    glow = baseFactor.rgb * skyLight[0].rgb * behind * clamp(i.color.z / max(seaway.w * 2., .05), 0., 1.) * 1.6;
+#endif
+    s.emissive = (ground + glow * solid) * (1. - mirror) * (1. - white);
+    if (localLights[0].y < 0.) {
+        // Without an environment the sky is as bright as the haze, and darker overhead.
+        vec3 up = reflect(ray, n);
+        s.emissive += mirror * (1. - white) * srgbToLinear(hazeColor(max(dot(up, sun.xyz), 0.))) * mix(1., .55, clamp(up.y, 0., 1.));
+    }
+    // The engine lights this part like a matte surface, which is how cloudy water looks from above.
+    s.baseColor = mix(baseFactor.rgb * (1. - left), vec3(.62, .67, .69), white);
+    s.normal = normalize(mix(n, vec3(0., 1., 0.), white * .5));
+    s.roughness = mix(rough, .75, white);
+    s.metallic = 0.;
+    s.occlusion = 1.;
+    // The last centimetres thin out, so the waterline has no hard edge.
+    s.alpha = smoothstep(0., .06, max(shallow, path * .3));
+    // From under water, a ray can leave through one wave and meet the top of the next. Little of that is left far away.
+    if (camera.y < level - seaway.w) s.alpha *= exp(-(absorb.z + finish.w) * dist * 2.);
+#ifdef MATERIAL_RIVER
+    // A river ends under the sea.
+    s.alpha *= smoothstep(-.03, .2, p.y - crest.z);
+#endif
+}

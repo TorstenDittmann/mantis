@@ -124,6 +124,7 @@ Focus loss leaves sound playing, as in the generated desktop host, while `Action
 | `--capture FILE.png` | Write a frame to a new PNG with a JSON receipt beside it |
 | `--capture-frame N` | The frame to capture, counted from 0. Defaults to the last of `--frames`. |
 | `--profile` | Time every frame and add statistics to the report |
+| `--trace FILE.json` | Write a [frame trace](frame-traces.md) on exit: where the time of the frames around the slowest ones went |
 | `--reload SIGNAL` | Reload assets from the signal file of `mantis play --watch` |
 | `--watch-assets DIR` | Reload assets whenever a file under DIR changes |
 | `--reload-captures DIR` | Capture the frame after each reload outcome to `DIR/reload-NNNNNN.png`, named by the revision, and record it in the outcome |
