@@ -36,6 +36,10 @@ return await Check.Run(() =>
 
     Probe("X11", "xvfb-run", ["-a", "-s", "-screen 0 1280x800x24", "dotnet", "run", probe],
         new(gpu) { ["MANTIS_VIDEO_DRIVER"] = "x11", ["MANTIS_AUDIO_DRIVER"] = "dummy" }, ["WAYLAND_DISPLAY"]);
+    // The same frames, submitted and presented by the optional submit thread.
+    if (gpu.Count > 0)
+        Probe("X11 with the submit thread", "xvfb-run", ["-a", "-s", "-screen 0 1280x800x24", "dotnet", "run", probe],
+            new(gpu) { ["MANTIS_VIDEO_DRIVER"] = "x11", ["MANTIS_AUDIO_DRIVER"] = "dummy", ["MANTIS_SUBMIT_THREAD"] = "1" }, ["WAYLAND_DISPLAY"]);
 
     using var scratch = new RenderProbe.Scratch("mantis-wayland-");
     string runtime = scratch.Path;
