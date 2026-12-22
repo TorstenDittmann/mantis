@@ -90,7 +90,19 @@ internal static class Gestures
         new(196) { Hips = V(0, .982f, .13f), Pelvis = V(0, -1, 0), Chest = V(0, -3, 0), Head = V(0, 7, 0), Grip = V(-.02f, 1.06f, .45f), Tip = V(0, -1, .02f), Edge = V(-1, 0, 0), ElbowR = .25f, ElbowL = .25f, Still = true })
     { Feet = [new(0, new(.21f, .40f, 14, 0), new(-.21f, .37f, -14, 0)), new(70, new(.21f, .40f, 14, 0), new(-.21f, .37f, -14, 0)), new(100, new(.17f, .18f, 14, 0), new(-.17f, .10f, -14, 0), .03f)] };
 
-    public static readonly Gesture[] All = [LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend];
+    /// <summary>The blade before the face, as one greets a lord. Then over the head, and down.</summary>
+    public static readonly Gesture Relieve = new("relieve", 330,
+        new(0) { }, new(46) { Hips = V(0, .962f, 0), Pelvis = V(-6, 0, 0), Chest = V(-12, 0, 0), Head = V(-2, 9, 0), Grip = V(-.07f, 1.29f, .31f), Tip = V(.02f, 1, .04f), Edge = V(0, .04f, 1), Fist = V(.27f, .97f, .20f), ElbowR = .25f },
+        new(104) { Hips = V(0, .962f, 0), Pelvis = V(-6, 0, 0), Chest = V(-12, 1, 0), Head = V(-2, 17, 0), Grip = V(-.07f, 1.27f, .31f), Tip = V(.02f, 1, .05f), Edge = V(0, .05f, 1), Fist = V(.27f, .97f, .20f), ElbowR = .25f, Still = true },
+        new(140) { Hips = V(-.02f, .930f, -.05f), Pelvis = V(-26, -2, 0), Chest = V(-38, -9, 2), Head = V(-6, 12, 0), Grip = V(-.22f, 1.80f, -.02f), Tip = V(-.12f, .42f, -.90f), Fist = V(.20f, 1.22f, .34f), ElbowR = .7f },
+        new(176) { Hips = V(-.02f, .935f, -.05f), Pelvis = V(-26, -2, 0), Chest = V(-39, -10, 2), Head = V(-6, 14, 0), Grip = V(-.21f, 1.83f, -.02f), Tip = V(-.10f, .50f, -.86f), Fist = V(.20f, 1.22f, .34f), ElbowR = .7f, Still = true },
+        new(181) { Pelvis = V(-10, 6, 0), Chest = V(-14, 10, 0), Grip = V(-.18f, 1.60f, .42f), Tip = V(-.02f, .55f, .84f) },
+        new(186) { Hips = V(.02f, .845f, .09f), Pelvis = V(6, 14, 0), Chest = V(10, 32, 0), Head = V(0, 22, 0), Grip = V(-.02f, .98f, .56f), Tip = V(.10f, -.50f, .86f), Fist = V(.30f, 1.00f, .10f) },
+        new(210) { Hips = V(.02f, .855f, .07f), Chest = V(12, 34, 0), Head = V(2, 26, 0), Grip = V(-.02f, .92f, .50f), Tip = V(.12f, -.62f, .76f), Still = true },
+        new(290) { Hips = V(0, .950f, .02f), Pelvis = V(-4, 4, 0), Chest = V(-5, 12, 0), Head = V(0, 26, 0), Grip = V(-.29f, .83f, .16f), Tip = V(-.06f, -.76f, .64f), Edge = V(0, -.6f, -.8f), Fist = V(.27f, .96f, .22f), Still = true })
+    { Feet = [Easy, new(104, Easy.Left, Easy.Right), new(136, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(176, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(188, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(236, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(286, new(.11f, .14f, 9, 0), new(-.12f, .08f, -12, 0))] };
+
+    public static readonly Gesture[] All = [LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend, Relieve];
 
     /// <summary>The gestures side by side: OATH_STAGE=sheet with OATH_MOVE=story/kneel.</summary>
     public static SheetRow? Row(string name) => All.FirstOrDefault(g => g.Name == name) is { } gesture ? new(gesture.Move.Length, (self, t) => self.Acting = gesture.At(self.Kind, t)) : null;

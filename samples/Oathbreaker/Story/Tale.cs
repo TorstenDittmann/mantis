@@ -86,9 +86,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     // Whoever starts in the middle has done what leads there.
     private static string[] Known(string stage) => stage switch
     {
-        "pass" => [], "bridge" => ["castle"], "ward" => ["castle", "gate", "portcullis-fell"], "chapel" => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
-        "hall" => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell", "toma-fell", "chapel-open", "doors", "hall-open"],
-        _ => ["castle", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
+        "pass" => [], "bridge" => ["castle", "said-road"], "ward" => ["castle", "said-road", "said-bridge", "gate", "portcullis-fell"], "chapel" => ["castle", "said-road", "said-bridge", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
+        "hall" => ["castle", "said-road", "said-bridge", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell", "toma-fell", "chapel-open", "doors", "hall-open"],
+        _ => ["castle", "said-road", "said-bridge", "gate", "portcullis-fell", "ilie", "ilie-met", "ilie-fell"],
     };
     private static Rest Before(Cutscene scene)
     {
@@ -171,11 +171,13 @@ internal sealed class Tale(World world, AudioMixer mixer)
             Cutscene = null; world.Staged = null; world.Directions.Clear();
             foreach (var body in world.Fighters) (body.Acting, body.Untouchable) = (null, false);
             if (_player.Jumped) { scene.End?.Invoke(_hand); Moved = true; }
-            world.Facts.Add(scene.Name);
+            if (scene.Name == "rest") RestedAt = Clock; else world.Facts.Add(scene.Name);
             if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
             if (scene.Name == "opening") (Stage, StageSince) = ("", Clock);
         }
         if (Phase != Phase.Play) return;
+        // Two of them have waited for a long time, and do so until their scene begins.
+        if (!world.Facts.Contains("ilie")) _hand.Do(_hand.Find("ilie"), Gestures.Watch, Clock); if (!world.Facts.Contains("throne")) _hand.Do(_hand.Find("radu"), Gestures.Throned, Clock);
         Talk(); Travel(); Fights(input); Things(input); Teach(input); Gauges.Tick(world);
         if (!world.Hero.Alive) { Enter(Phase.Dead); Deaths++; Line = null; _waiting.Clear(); Reading = null; Offer = null; Lesson = null; world.Say("died", world.Hero.Feet); }
     }
@@ -277,7 +279,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         {
             if (Vector3.Distance(at, feet) > RestReach || danger) continue;
             Offer = "Rest"; if (!use) return;
-            RestHere(name, feet, hero.Yaw); return;
+            RestHere(name); return;
         }
         foreach (var writing in Script.Writings)
         {
@@ -293,10 +295,11 @@ internal sealed class Tale(World world, AudioMixer mixer)
         }
     }
 
-    private void RestHere(string name, Vector3 feet, float yaw)
+    private void RestHere(string name)
     {
-        Vitals.Fill(world.Hero); RestedAt = Clock; world.Facts.Add("rested-" + name); world.Say("rest", feet, who: name);
-        _rest = new(name, feet, yaw, [.. world.Facts.Order(StringComparer.Ordinal)]); Save();
+        var (_, at, toward) = Braziers.First(b => b.Name == name); Vitals.Fill(world.Hero); world.Facts.Add("rested-" + name);
+        _rest = new(name, at - Turn.Heading(toward) * 1.5f, toward, [.. world.Facts.Order(StringComparer.Ordinal)]); Save();
+        Start(Cutscenes.Resting(world, name, at, toward));
     }
 
     // ---------------------------------------------------------------- words
