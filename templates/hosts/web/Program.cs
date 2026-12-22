@@ -459,6 +459,8 @@ internal static partial class Program
         if (_mixer == null) return 0;
         var block = MixBuffer.AsSpan(0, 2 * Math.Clamp(frames, 0, MaxMixFrames));
         _mixer.Mix(block);
+        while (_mixer.TryTakeFault(out var fault))
+            Console.Error.WriteLine($"Mantis audio: the {fault.Source} failed and was silenced. {fault.Error}");
         foreach (float sample in block) _peak = MathF.Max(_peak, MathF.Abs(sample));
         fixed (float* samples = MixBuffer) return (int)samples;
     }

@@ -16,6 +16,8 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     private readonly object _quiet = new();
     private AudioDevice? _device;
     private bool _attempted;
+    private int _taken;
+    private WaveRecorder? _recorder;
 
     public bool Muted { get; private set; }
     public int ClipsQueued { get { lock (Sync) return _mixer.ClipsStarted; } }
@@ -24,6 +26,21 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     /// <summary>Times the device ran short of samples, from the driver or a late mix. Zero before it opens.</summary>
     public int Underruns => _device?.Underruns ?? 0;
     public string? Driver { get; private set; }
+    /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>
+    public int Faults => _mixer.Faults;
+
+    /// <summary>Take the oldest unread error. Poll it from the host thread, which costs one read while nothing failed.</summary>
+    public bool TryTakeFault(out AudioFault fault)
+    {
+        fault = default;
+        if (_mixer.Faults == _taken) return false;
+        lock (Sync)
+        {
+            if (_mixer.TryTakeFault(out fault)) return true;
+            _taken = _mixer.Faults;
+            return false;
+        }
+    }
 
     // Before the device opens nothing else touches the mixer, but a lock keeps the rules simple.
     private object Sync => _device?.Sync ?? _quiet;
@@ -83,18 +100,14 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
         var recorder = WaveRecorder.Create(path, _mixer.SampleRate);
         lock (Sync)
         {
-            _mixer.Capture?.Dispose();
-            _mixer.Capture = recorder;
+            _recorder?.Dispose();
+            _mixer.Capture = _recorder = recorder;
         }
     }
 
     public void StopRecording()
     {
-        lock (Sync)
-        {
-            _mixer.Capture?.Dispose();
-            _mixer.Capture = null;
-        }
+        lock (Sync) CloseRecorder();
     }
 
     public void ToggleMute()
@@ -115,7 +128,16 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
         _device?.Dispose();
         _device = null;
         _mixer.Stop();
-        _mixer.Capture?.Dispose();
+        CloseRecorder();
+    }
+
+    private void CloseRecorder()
+    {
+        // The mixer lets go of a recording that failed, such as on a full disk. Finishing it can fail again.
+        bool failed = _recorder != null && _mixer.Capture == null;
         _mixer.Capture = null;
+        try { _recorder?.Dispose(); }
+        catch (IOException) when (failed) { }
+        _recorder = null;
     }
 }
