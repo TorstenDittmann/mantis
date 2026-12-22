@@ -58,7 +58,7 @@ static class Baker
                 if (part.Name == "body_mail_skirt") continue;
                 var mid = Cut(part, t => !Flesh.Covered(part.Position[part.Index[t]]) || (color[part.Index[t]] & 255) > 8, color, out colors[k]); parts[k] = Thin(mid, ref colors[k], .5f); continue;
             }
-            var kept = Cut(part, t => Math.Max(color[part.Index[t]] & 255, Math.Max(color[part.Index[t + 1]] & 255, color[part.Index[t + 2]] & 255)) > 13, color, out colors[k]); parts[k] = Thin(kept, ref colors[k], part.Model == "helm" ? .50f : .55f);
+            var kept = Cut(part, t => Math.Max(color[part.Index[t]] & 255, Math.Max(color[part.Index[t + 1]] & 255, color[part.Index[t + 2]] & 255)) > 13, color, out colors[k]); Seep(kept, colors[k]); parts[k] = Thin(kept, ref colors[k], part.Model == "helm" ? .50f : .55f);
         }
         var strips = parts.Select(p => smith.Bands.TryGetValue(p.Name, out var shape) ? Strip(p, shape) : null).ToArray();
         Write(Path.Combine(folder, name + ".glb"), parts, colors, strips);
@@ -96,6 +96,26 @@ static class Baker
             if (keep(t)) for (int c = 0; c < 3; c++) { int i = part.Index[t + c]; if (!map.TryGetValue(i, out int m)) { map[i] = m = order.Count; order.Add(i); } index.Add(m); }
         kept = [.. order.Select(i => color[i])];
         return part with { Position = [.. order.Select(i => part.Position[i])], Normal = [.. order.Select(i => part.Normal[i])], Index = [.. index], Weights = [.. order.Select(i => part.Weights[i])] };
+    }
+    /// <summary>
+    /// A point that lies under another plate is all dirt, and the shader would draw that dirt out to the next point in the open. It takes the look
+    /// of the open points beside it instead.
+    /// </summary>
+    static void Seep(Part part, uint[] color)
+    {
+        const int Buried = 46; var near = new Dictionary<Vec, HashSet<Vec>>(); var look = new Dictionary<Vec, (int, int, int)>();
+        for (int i = 0; i < color.Length; i++) if ((color[i] & 255) > Buried) look[part.Position[i]] = ((int)(color[i] & 255), (int)(color[i] >> 8 & 255), (int)(color[i] >> 16 & 255));
+        for (int t = 0; t < part.Index.Length; t++)
+        {
+            var a = part.Position[part.Index[t]]; var b = part.Position[part.Index[t % 3 == 2 ? t - 2 : t + 1]];
+            (near.TryGetValue(a, out var x) ? x : near[a] = []).Add(b); (near.TryGetValue(b, out var y) ? y : near[b] = []).Add(a);
+        }
+        for (int pass = 0; pass < 3; pass++)
+        {
+            var found = near.Where(n => !look.ContainsKey(n.Key)).Select(n => (n.Key, Open: n.Value.Where(look.ContainsKey).Select(v => look[v]).ToArray())).Where(n => n.Open.Length > 0).ToArray();
+            foreach (var (at, open) in found) look[at] = ((int)open.Average(o => o.Item1), (int)open.Average(o => o.Item2), (int)open.Average(o => o.Item3));
+        }
+        for (int i = 0; i < color.Length; i++) if (look.TryGetValue(part.Position[i], out var l)) color[i] = color[i] & 0xff000000 | (uint)l.Item1 | (uint)l.Item2 << 8 | (uint)l.Item3 << 16;
     }
     /// <summary>Drop triangles where the plate is nearly flat. Points only disappear, so the rest keep what was measured on them.</summary>
     static Part Thin(Part part, ref uint[] color, float share)
