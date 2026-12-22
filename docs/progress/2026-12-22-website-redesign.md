@@ -2,7 +2,7 @@
 
 No roadmap ID. The home page, showcase and scene pages in [website](../../website/README.md) have a new design, structure and copy. The Bridge Wakes page keeps its own look.
 
-The home page opens on the First Light knight. Below it are one square in three kinds of light, nine features with a picture or clip each, a change to a game shown before and after, Tumbledown playable in the page, The Bridge Wakes and the install steps. `website/export.cs` exports Tumbledown with `--aot`, about 11 MB compressed, and `--game` builds only that. `website/game.css` hides the player's debugging controls and keeps the touch buttons the game uses.
+The home page opens on the First Light knight. Below it are one square in three kinds of light, nine features with a picture or clip each, a clip of the automated run through Tumbledown, which a coding agent wrote, Tumbledown playable in the page, The Bridge Wakes and the install steps. `website/export.cs` exports Tumbledown with `--aot`, about 11 MB compressed, and `--game` builds only that. `website/game.css` hides the player's debugging controls and keeps the touch buttons the game uses.
 
 `capture.sh` and the pictures and clips of the old home page are gone. The website README lists the sample, seed and ticks behind each new picture.
 

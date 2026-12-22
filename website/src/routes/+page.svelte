@@ -67,9 +67,9 @@
       <div>
         <h2>Work with a coding agent</h2>
         <p>
-          Say what you want in plain words. Your agent edits the game, plays the
-          same moment again and looks at the result, all without opening a
-          window.
+          A coding agent wrote Tumbledown, the game below. It can play the game
+          without opening a window, take screenshots and look up any object to
+          check its own work.
         </p>
         <p>
           <a
