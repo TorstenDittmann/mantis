@@ -276,6 +276,9 @@ jobs:
       - name: Collapse Keystone in WebAssembly and stream the ruin out and back
         if: matrix.shard == 'web'
         run: dotnet run tests/keystone-smoke.cs
+      - name: Drive Overland at several frame rates and in WebAssembly
+        if: matrix.shard == 'web'
+        run: dotnet run tests/overland-smoke.cs
       - name: Check MCP, pinned replay links and browser takeover
         if: matrix.shard == 'web'
         run: dotnet run tests/web-smoke.cs

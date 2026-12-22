@@ -8,7 +8,11 @@ namespace Mantis.Core;
 /// along it over the tick, so a resting body reports its weight. Speed is how fast the surfaces approached
 /// before the contact was solved. Use it to tell an impact from a rest.
 /// </summary>
-public readonly record struct RigidContact(int BodyA, int BodyB, Vector3 Point, Vector3 Normal, float Impulse, float Speed);
+public readonly record struct RigidContact(int BodyA, int BodyB, Vector3 Point, Vector3 Normal, float Impulse, float Speed)
+{
+    /// <summary>The momentum that friction gave body B over the tick. Body A got the opposite.</summary>
+    public Vector3 Friction { get; init; }
+}
 
 // Changes to the set of bodies while the world runs.
 public sealed partial class RigidWorld
@@ -95,7 +99,7 @@ public sealed partial class RigidWorld
         ref readonly var m = ref _manifolds[index];
         Vector3 anchor = default;
         for (int k = m.First; k < m.First + m.Count; k++) anchor += _points[k].AnchorA;
-        return new(m.A, m.B, _bodies[m.A].Center + RigidMath.Scale(anchor, 1f / m.Count), m.Normal, m.Impulse, m.Speed);
+        return new(m.A, m.B, _bodies[m.A].Center + RigidMath.Scale(anchor, 1f / m.Count), m.Normal, m.Impulse, m.Speed) { Friction = m.Drag };
     }
 
     private static void SetMass(ref Body b, RigidMotion motion)

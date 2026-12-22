@@ -6,9 +6,10 @@ namespace Mantis.Core;
 public sealed partial class RigidWorld
 {
     // Version 1 had no removed slots and kept each body's motion in the signature. Version 2 had no ball joints,
-    // drives, disabled bodies and ignored pairs. Version 3 had no terrain.
-    private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, ThirdSaveMagic = 0x3357524D, SaveMagic = 0x3457524D; // "MRW1" to "MRW4"
-    private const int SaveVersion = 4;
+    // drives, disabled bodies and ignored pairs. Version 3 had no terrain. Version 4 had no wheels.
+    private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, ThirdSaveMagic = 0x3357524D, FourthSaveMagic = 0x3457524D,
+        SaveMagic = 0x3557524D; // "MRW1" to "MRW5"
+    private const int SaveVersion = 5;
 
     /// <summary>
     /// Save everything that changes over time: poses, velocities, motion types, removed and disabled bodies, ignored
@@ -44,6 +45,7 @@ public sealed partial class RigidWorld
             FirstSaveMagic => 1,
             SecondSaveMagic => 2,
             ThirdSaveMagic => 3,
+            FourthSaveMagic => 4,
             SaveMagic => SaveVersion,
             _ => throw new InvalidDataException("This is not a supported rigid-body save.")
         };
@@ -182,6 +184,11 @@ public sealed partial class RigidWorld
             j.DriveDamping = codec.Value(j.DriveDamping);
             j.DriveTorque = codec.Value(j.DriveTorque);
             j.DriveImpulse = codec.Value(j.DriveImpulse);
+            if (codec.Version < 5) continue;
+            j.Stiffness = codec.Value(j.Stiffness);
+            j.Damping = codec.Value(j.Damping);
+            j.Preload = codec.Value(j.Preload);
+            j.MotorSpeed = codec.Value(j.MotorSpeed);
         }
 
         int ignored = codec.Version < 3 ? 0 : codec.Value(world._ignored.Count);
@@ -214,6 +221,7 @@ public sealed partial class RigidWorld
             if (codec.Version < 2) continue;
             m.Impulse = codec.Value(m.Impulse);
             m.Speed = codec.Value(m.Speed);
+            if (codec.Version >= 5) m.Drag = codec.Value(m.Drag);
         }
         foreach (ref var p in world._points.AsSpan(0, world._pointCount))
         {
