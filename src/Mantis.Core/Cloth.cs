@@ -315,7 +315,13 @@ public sealed class Cloth
         for (int c = 0; c < colliders.Length; c++) _now[c] = met ? _colliders[c] : colliders[c];
         if (_shift.Length != colliders.Length) _shift = new float[colliders.Length];
         for (int c = 0; c < colliders.Length; c++)
-            _shift[c] = met && _colliders[c].Kind == colliders[c].Kind ? MathF.Max(RigidMath.Length(colliders[c].A - _colliders[c].A), RigidMath.Length(colliders[c].B - _colliders[c].B)) : 0;
+        {
+            _shift[c] = 0;
+            if (!met || _colliders[c].Kind != colliders[c].Kind) continue;
+            ref readonly var from = ref _colliders[c];
+            ref readonly var to = ref colliders[c];
+            _shift[c] = MathF.Max(RigidMath.Length(to.A - from.A), RigidMath.Length(to.B - from.B)) + MathF.Max(0, MathF.Max(from.RadiusA, from.RadiusB) - MathF.Max(to.RadiusA, to.RadiusB));
+        }
         for (int i = 0; i < _at.Length; i++)
         {
             _stray[i] = room + RigidMath.Length(_speed[i]) / 40;
