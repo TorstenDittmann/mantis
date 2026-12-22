@@ -76,4 +76,11 @@ static class HallVault
             return d + Dressing(p, s, .0016f) + Chips(p, Abs(r - .42f), .07f, .5f, s);
         }, _ => 1);
     }
+
+    /// <summary>One stone of a rib, broken at both ends.</summary>
+    public static (Field, Func<Vector3, int>) Bit(Rib kind, int seed)
+    {
+        var (run, _) = Run(kind, 0, .56f, 1, seed); uint s = (uint)seed * 23 + (uint)kind;
+        return (p => Meet(run(p), Abs(p.Y - .28f) - .23f + .06f * Noise(p * 5, s) + .02f * Noise(p * 17, s + 1), .012f), _ => 1 + (int)kind);
+    }
 }
