@@ -21,10 +21,15 @@ Instance[] ground = [new(Matrix4x4.CreateScale(12, 1, 12), Vector4.One)];
 var menu = new Scene { ClearColor = new(.1f, .1f, .2f, 1) };
 menu.Batches.Add(new(new Mesh([.. quad.Vertices], [.. quad.Indices]), [new(Matrix4x4.CreateRotationX(MathF.PI / 2), Vector4.One)]));
 
-// A street looking north. The lamp and the pane stand behind the camera until it turns.
+// A mapped sign that only shows from closer than three units.
+var sign = new Mesh([.. quad.Vertices], [.. quad.Indices]) { Material = quad.Material, Maps = new SurfaceMaps(), Uv1 = new Vector2[4] };
+var near = new ResidentScene();
+near.Add(new(sign, [new(Matrix4x4.CreateTranslation(1, 1.2f, 5), Vector4.One)]), until: 3);
+
+// A street looking north. The lamp, the pane and the sign stand behind the camera until it turns and walks to them.
 Scene Street(string sky, float x = 0, bool turned = false, bool temporal = true)
 {
-    var eye = new Vector3(0, 2, 0);
+    var eye = new Vector3(0, 2, turned ? 3 : 0);
     var sun = Vector3.Normalize(new Vector3(-.5f, .8f, .3f));
     var scene = new Scene
     {
@@ -43,6 +48,7 @@ Scene Street(string sky, float x = 0, bool turned = false, bool temporal = true)
     scene.Batches.Add(new(quad, ground));
     scene.Batches.Add(new(quad, [new(Matrix4x4.CreateTranslation(x, 1, -5), Vector4.One)]));
     scene.Batches.Add(new(glass, [new(Matrix4x4.CreateTranslation(0, 1, 5), Vector4.One)]) { Passes = RenderPass.Transparent });
+    near.AppendTo(scene);
     if (sky == "rain") scene.Weather = new Weather { Rain = .7f, Wetness = .8f, Puddles = .4f };
     if (sky == "fog") scene.Atmosphere = new Atmosphere { Density = .03f, Albedo = new(.9f), SunIntensity = 1, Ambient = new(.05f), Distance = 40 };
     return scene;
@@ -157,7 +163,7 @@ using (var host = Open())
             for (int i = 0; i < pixels.Length; i++) worst = Math.Max(worst, Math.Abs(pixels[i] - reference[sky][i]));
             Expect(worst <= 1, $"{sky} differs from an unprepared run by {worst}.");
         });
-        Quiet(host, $"Turning to the lamp and the pane in {sky}", () => { for (int i = 0; i < 3; i++) host.Draw(Street(sky, 0, turned: true)); });
+        Quiet(host, $"Turning to the lamp, the pane and the sign in {sky}", () => { for (int i = 0; i < 3; i++) host.Draw(Street(sky, 0, turned: true)); });
     }
     Console.WriteLine($"Prepare found {total} pipelines for {skies.Length} skies in {found:0} ms and built them in {stats.PreparedMs:0} ms. " +
         $"The first frame without it took {cold:0} ms, the slowest one with it {slowest:0} ms.");

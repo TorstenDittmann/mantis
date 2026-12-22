@@ -7,7 +7,7 @@
     "plant": {
       "source": "plant.glsl",
       "vertex": "sway.glsl",
-      "parameters": { "leaf": [0, 0], "wind": [0, 0, 0] }
+      "parameters": { "leaf": [0, 0], "bend": [0, 0, 0, 0], "stem": [1, 1] }
     }
   },
   "license": "Original surface functions by the Mantis authors, MIT"

@@ -78,8 +78,8 @@ public sealed partial class Assets
                 catch (InvalidDataException) when (skipped != null)
                 {
                     string kind = images[i].TryGetProperty("mimeType", out var tag) ? $" ({tag.GetString()})" : "";
-                    skipped.Add($"Skipped glTF image {i}{kind}. Rigs keep embedded, non-interlaced 8-bit PNGs of up to 4096 pixels " +
-                        "per side and 128 MiB of decoded pixels in total.");
+                    skipped.Add($"Skipped glTF image {i}{kind}. Rigs keep embedded JPEGs and non-interlaced 8-bit PNGs of up to " +
+                        "4096 pixels per side and 128 MiB of decoded pixels in total.");
                 }
             }
             return result;

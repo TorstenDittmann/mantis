@@ -123,7 +123,8 @@ public partial class GpuHost
                 {
                     if ((_staticRedraws & (1 << i)) == 0) continue;
                     SetGPUViewport(pass, new GPUViewport { X = i * size, Y = 0, W = size, H = size, MinDepth = 0, MaxDepth = 1 });
-                    if (!all)
+                    // Planning clears a tile as well, since a later frame may redraw only some of them.
+                    if (!all || _preparing)
                     {
                         // Reset this tile to the far plane. Load keeps the other tiles.
                         BindGPUGraphicsPipeline(pass, _fillPipeline);

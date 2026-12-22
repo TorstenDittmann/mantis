@@ -242,6 +242,15 @@ public sealed class ResidentGroups
         return _replaced.TryGetValue(target, out var shown) ? shown : target.Part;
     }
 
+    // The same for a group that may be gone.
+    internal bool TryShown(int group, out ResidentPart? part)
+    {
+        part = null;
+        if (!_groups.ContainsKey(group)) return false;
+        part = Current(group);
+        return true;
+    }
+
     /// <summary>Whether a replacement of the group does not show yet.</summary>
     public bool IsPending(int group)
     {

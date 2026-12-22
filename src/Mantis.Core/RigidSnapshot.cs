@@ -51,6 +51,7 @@ public sealed partial class RigidWorld
         if (count < 0 || count > _bodies.Count || reader.ReadUInt64() != Signature(count, version == 1))
             throw new InvalidDataException("The save belongs to a world with other bodies or settings.");
 
+        ClearForces(CollectionsMarshal.AsSpan(_bodies));
         if (count < _bodies.Count)
         {
             int parts = _bodies[count].FirstPart;

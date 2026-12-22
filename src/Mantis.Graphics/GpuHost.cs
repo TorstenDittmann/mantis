@@ -208,6 +208,8 @@ public partial class GpuHost : IDisposable
         finally { CancelProbe(); }
     }
 
+    private readonly WindBuffer _wind = new();
+
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
         var plan = RenderGraph.ForScene(scene);
@@ -226,6 +228,7 @@ public partial class GpuHost : IDisposable
         finally
         {
             EndReflections(submittedFrame);
+            if (submittedFrame) _wind.Submitted();
             if (unjittered is { } camera)
             {
                 scene.ViewProjection = camera;
@@ -256,6 +259,7 @@ public partial class GpuHost : IDisposable
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
         _anyLocalLights = scene.LocalLights.Length > 0;
+        _wind.Update(scene);
         PrepareLocalShadows();
         PrepareViews(scene);
         PrepareEffects(plan, scene);
@@ -288,6 +292,8 @@ public partial class GpuHost : IDisposable
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
+            // Every vertex function that reads the wind shares this slot for the whole frame.
+            PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
             RainMapBytes = 0;
             if (plan.Has(FrameStage.Shadow)) UploadLocalLights(commands);
             else LocalLightBytes = 0;
@@ -706,7 +712,7 @@ public partial class GpuHost : IDisposable
                 {
                     BindGPUGraphicsPipeline(pass, UiPipeline);
                     bound = UiPipeline;
-                    Push(commands, Matrix4x4.Identity);
+                    Push(commands, UiCamera);
                 }
                 if (!ReferenceEquals(boundUi, ui))
                 {
@@ -719,6 +725,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
+                Push(commands, Matrix4x4.Identity);
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
@@ -744,7 +751,13 @@ public partial class GpuHost : IDisposable
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
             int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
-            if (runs == 0 && !_preparing)
+            if (runs == 0 && _preparing)
+            {
+                // Detail for another distance, or a page this view does not see. The program is what counts.
+                _runs[0] = (0, instances.Length);
+                runs = 1;
+            }
+            if (runs == 0)
             {
                 CulledInstances += instances.Length;
                 continue;
@@ -857,6 +870,11 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Shown is { } shown)
+        {
+            var (eye, lod) = Detail(volume, scene, view, residentView);
+            if (!shown.InRange(eye, lod)) return 0;
+        }
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
         if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
@@ -869,10 +887,16 @@ public partial class GpuHost : IDisposable
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
+        var (eye, lod) = Detail(volume, scene, view, residentView);
+        return page.Visible(volume, eye, CullInstances, _runs, lod);
+    }
+
+    // The eye and error budget that select resident detail for one view.
+    private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
+    {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        var lod = view == null ? ProjectionFor(residentView) :
-            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError);
-        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 
     // Blit the output to the window's image. Returns false when the window had none: minimized, covered or busy.
