@@ -7,6 +7,8 @@
     <Film>$(MSBuildThisFileDirectory)../BridgeWakes</Film>
     <!-- The web release builds with smaller textures from another folder. -->
     <FilmAssets Condition="'$(FilmAssets)' == ''">$(Film)/Assets</FilmAssets>
+    <!-- The constant rebuilds the game when an export takes the assets out of it. -->
+    <DefineConstants Condition="'$(MantisAssetPacks)' == 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Art/**;Web/**" />
@@ -15,8 +17,11 @@
     <Compile Include="$(Film)/Art/Foundry.cs;$(Film)/Art/Bike.cs;$(Film)/Art/Racer.cs;$(Film)/Art/Traffic.cs;$(Film)/Art/Bridge.cs;$(Film)/Art/City.cs;$(Film)/Art/Interchange.cs;$(Film)/Art/Collapse.cs;$(Film)/Art/Colossus.cs"
              Link="Film/Art/%(Filename)%(Extension)" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
-    <!-- The film owns Assets/. The race keeps its fonts, livery and music under Race/. -->
-    <EmbeddedResource Include="Assets/**/*" LogicalName="Race/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
+  <!-- The film owns Assets/. The race keeps its fonts, livery and music under Assets/Race/. A web export ships both as
+       separate files, which it finds by these names. -->
+  <ItemGroup Condition="'$(MantisAssetPacks)' != 'true'">
+    <EmbeddedResource Include="Assets/**/*" LogicalName="Assets/Race/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(FilmAssets)/**/*"
                       LogicalName="Assets/%(RecursiveDir)%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>

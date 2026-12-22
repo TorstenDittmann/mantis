@@ -50,6 +50,9 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
     /// <summary>Mesh names of a rig with more than one mesh, in pose order.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parts { get; init; }
+    /// <summary>Names of the shapes a rig can blend, such as facial expressions.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? Morphs { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public IReadOnlyList<string>? Parameters { get; init; }
     public IReadOnlyDictionary<string, float>? Clips { get; init; }
@@ -122,6 +125,20 @@ public sealed partial class Assets
             using (var stream = _source.Open(path)) baked = stream != null;
             return _bakedLights[id] = baked ? Decode(id, path, _source.Open, Rendering.BakedLight.Load) : null;
         }
+    }
+
+    /// <summary>
+    /// The impostor that mantis bake wrote to Assets/Baked/ID.impostor. Without a file, or when its options or the shape
+    /// of its meshes changed, this draws it now, which can take minutes in an interpreted browser build. List the same
+    /// description in <see cref="Game.ImpostorBakes"/>. Keep the result. See docs/impostors.md.
+    /// </summary>
+    public Impostor Impostor(ImpostorBake bake)
+    {
+        ArgumentNullException.ThrowIfNull(bake);
+        string path = Rendering.Impostor.PathFor(bake.Id);
+        bool baked;
+        using (var stream = _source.Open(path)) baked = stream != null;
+        return (baked ? Decode(bake.Id, path, _source.Open, stream => Rendering.Impostor.Load(stream, bake)) : null) ?? Rendering.Impostor.Bake(bake);
     }
 
     /// <summary>
@@ -498,6 +515,7 @@ public sealed partial class Assets
                         _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
+                            Morphs = rig.Morphs.Count > 0 ? rig.Morphs : null,
                             Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
                             Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
                         });

@@ -1,7 +1,7 @@
 // Check GPU skinning and multi-mesh rigs against the CPU reference on the desktop and in the browser, then
 // measure a crowd of independently animated characters.
 //
-// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat) deformed on
+// The fixture draws a three-part rig (two skinned meshes with different palettes and a rigid hat, blending two shapes) deformed on
 // the CPU, deformed in the compute pass, and left at rest. The GPU frames must match the CPU frames through sun
 // cascades with a static cache, the camera depth prepass, ambient occlusion and temporal anti-aliasing, and their
 // motion vectors must agree. Unchanged poses must not be deformed again, and a character outside every pass must

@@ -175,6 +175,7 @@ public static unsafe partial class Api
             device.UniformAlignment = Math.Max(limits.MinUniformBufferOffsetAlignment, 16);
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
+            device.MaxStorageBinding = StorageBinding(limits.MaxStorageBufferBindingSize, limits.MaxBufferSize);
             Span<N.FeatureName> features = stackalloc N.FeatureName[3];
             int count = 0;
             if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TextureCompressionBC) != 0)
@@ -236,6 +237,9 @@ public static unsafe partial class Api
         }
     }
 
+    // Sizes and offsets are 32-bit in this API.
+    private static long StorageBinding(double binding, double buffer) => (long)Math.Min(Math.Min(binding, buffer), uint.MaxValue - 255);
+
     // The page opened the adapter and device before .NET started. Errors arrive asynchronously and are queued in gpu.js.
     private static nint BrowserDevice(Device device)
     {
@@ -250,6 +254,7 @@ public static unsafe partial class Api
         device.UniformAlignment = Math.Max((uint)N.Browser.Limit("minUniformBufferOffsetAlignment"), 16);
         device.MaxUniformBinding = (ulong)N.Browser.Limit("maxUniformBufferBindingSize");
         device.MaxTextureSize = (uint)N.Browser.Limit("maxTextureDimension2D");
+        device.MaxStorageBinding = StorageBinding(N.Browser.Limit("maxStorageBufferBindingSize"), N.Browser.Limit("maxBufferSize"));
         device.Bc = N.Browser.HasFeature("texture-compression-bc");
         device.Astc = N.Browser.HasFeature("texture-compression-astc");
         return Handle(device);
@@ -353,6 +358,8 @@ public static unsafe partial class Api
         foreach (var source in owner.CompactModules.Values) source.Release();
         foreach (var window in owner.Windows.ToArray()) ReleaseSurface(owner, window);
         while (owner.UniformPool.TryPop(out var chunk)) ReleaseUniforms(chunk);
+        foreach (var group in owner.TextureGroups.Values) W.BindGroupRelease(group);
+        owner.TextureGroups.Clear();
         foreach (var layout in owner.UniformLayouts.Values) W.BindGroupLayoutRelease(layout);
         foreach (var layout in owner.TextureLayouts.Values) W.BindGroupLayoutRelease(layout);
         foreach (var layout in owner.PipelineLayouts.Values) W.PipelineLayoutRelease(layout);

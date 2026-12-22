@@ -31,7 +31,7 @@ internal sealed partial class Stage
     private void Equip()
     {
         // Rivals ride the same machine in their own colors. The livery swaps the film's red for the instance color.
-        var livery = Kit.Assets.Surface("livery");
+        var livery = Kit.Own.Surface("livery");
         Mesh Repaint(Mesh m)
         {
             // Treads and visors have shaders of their own that ignore the tint.

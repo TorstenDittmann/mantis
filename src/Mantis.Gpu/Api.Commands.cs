@@ -475,8 +475,15 @@ public static unsafe partial class Api
         var pass = Get<RenderPass>(renderPass);
         for (int i = 0; i < numBindings; i++)
         {
+            uint slot = firstSlot + (uint)i;
+            if (slot < pass.VertexBuffers.Length)
+            {
+                ref var bound = ref pass.VertexBuffers[slot];
+                if (bound == (bindings[i].Buffer, bindings[i].Offset)) continue;
+                bound = (bindings[i].Buffer, bindings[i].Offset);
+            }
             var buffer = Get<Buffer>(bindings[i].Buffer);
-            W.RenderPassEncoderSetVertexBuffer(pass.Handle, firstSlot + (uint)i, buffer.Handle, bindings[i].Offset,
+            W.RenderPassEncoderSetVertexBuffer(pass.Handle, slot, buffer.Handle, bindings[i].Offset,
                 buffer.Size - bindings[i].Offset);
         }
     }
@@ -484,6 +491,8 @@ public static unsafe partial class Api
     public static void BindGPUIndexBuffer(nint renderPass, in GPUBufferBinding binding, GPUIndexElementSize indexElementSize)
     {
         var pass = Get<RenderPass>(renderPass);
+        if (pass.IndexBuffer == (binding.Buffer, binding.Offset, indexElementSize)) return;
+        pass.IndexBuffer = (binding.Buffer, binding.Offset, indexElementSize);
         var buffer = Get<Buffer>(binding.Buffer);
         W.RenderPassEncoderSetIndexBuffer(pass.Handle, buffer.Handle,
             indexElementSize == GPUIndexElementSize.IndexElementSize32Bit ? N.IndexFormat.Uint32 : N.IndexFormat.Uint16,
@@ -618,10 +627,38 @@ public static unsafe partial class Api
             // An unfilterable texture takes a nearest sampler with the same wrapping.
             items[2 * i + 1] = texture.Unfilterable && sampler.Filtering ? Unfiltered(device, sampler.Address) : sampler.Handle;
         }
-        var groups = commands.GroupCache.GetAlternateLookup<GroupItems>();
-        var key = new GroupItems(layout, items);
-        if (groups.TryGetValue(key, out var group)) return group;
-        var entries = stackalloc N.BindGroupEntry[(int)count * 2];
+        lock (device.TextureGroups)
+        {
+            var groups = device.TextureGroups.GetAlternateLookup<GroupItems>();
+            if (groups.TryGetValue(new GroupItems(layout, items), out var group)) return group;
+            group = CreateTextureGroup(device, layout, items);
+            if (group == 0) return 0;
+            var kept = new GroupKey(layout, items.ToArray());
+            device.TextureGroups[kept] = group;
+            for (int i = 0; i < count; i++)
+            {
+                Keep(Get<Texture>(bindings[i].Texture), device, kept);
+                Keep(Get<Sampler>(bindings[i].Sampler), device, kept);
+            }
+            return group;
+        }
+    }
+
+    // Remember a group with something it names. Hold the lock on the device's groups.
+    private static void Keep(Bindable item, Device device, GroupKey key)
+    {
+        item.GroupsOn = device;
+        // A sampler outlives the textures it is bound with, so forget groups that went with those now and then.
+        if (item.Groups is { Count: >= 256 } old && System.Numerics.BitOperations.IsPow2(old.Count))
+            old.RemoveAll(kept => !device.TextureGroups.ContainsKey(kept));
+        // One group can name a texture or a sampler in several slots.
+        if (item.Groups is not { Count: > 0 } keys || !ReferenceEquals(keys[^1], key)) (item.Groups ??= []).Add(key);
+    }
+
+    private static nint CreateTextureGroup(Device device, nint layout, ReadOnlySpan<nint> items)
+    {
+        int count = items.Length / 2;
+        var entries = stackalloc N.BindGroupEntry[count * 2];
         for (int i = 0; i < count * 2; i++)
         {
             entries[i] = N.BindGroupEntry.Init;
@@ -631,12 +668,9 @@ public static unsafe partial class Api
         }
         var descriptor = N.BindGroupDescriptor.Init;
         descriptor.Layout = layout;
-        descriptor.EntryCount = count * 2;
+        descriptor.EntryCount = (nuint)(count * 2);
         descriptor.Entries = entries;
-        group = W.DeviceCreateBindGroup(device.Handle, &descriptor);
-        commands.Groups.Add(group);
-        groups[key] = group;
-        return group;
+        return W.DeviceCreateBindGroup(device.Handle, &descriptor);
     }
 
     private static nint Unfiltered(Device device, GPUSamplerAddressMode mode)

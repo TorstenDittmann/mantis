@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Rendering;
 
@@ -123,10 +124,27 @@ public sealed class LodGroup
         }
         bool distant = levelIndex != 0;
         if (distant)
-            scene.Batches.Add(new Batch(_reductions[levelIndex - 1].Mesh, _full.Instances)
-                { Passes = cameraPass, Id = _full.Id, StaticTransforms = _full.StaticTransforms });
+            Append(scene.Batches, 4 * levelIndex, cameraPass, levelIndex);
         var fullPasses = distant ? passes & RenderPass.Shadow : passes;
-        if (fullPasses != RenderPass.None) scene.Batches.Add(_full with { Passes = fullPasses });
+        if (fullPasses != RenderPass.None) Append(scene.Batches, 0, fullPasses, 0);
         return new(passes, distant, occluded) { Level = levelIndex };
     }
+
+    // The last batches this group appended for each level. A batch is large and full of references, so build each
+    // combination of passes once and copy it straight into the list.
+    private void Append(List<Batch> batches, int slot, RenderPass passes, int level)
+    {
+        // Passes change with the view between a few combinations. Two bits spread them over a level's four slots.
+        slot += ((passes & RenderPass.Shadow) != 0 ? 1 : 0) + ((passes & ~RenderPass.Shadow) != 0 ? 2 : 0);
+        _appended ??= new Batch[4 * (_reductions.Length + 1)];
+        ref var batch = ref _appended[slot];
+        if (batch.Mesh == null || batch.Passes != passes)
+            batch = level == 0 ? _full with { Passes = passes } : new Batch(_reductions[level - 1].Mesh, _full.Instances)
+                { Passes = passes, Id = _full.Id, StaticTransforms = _full.StaticTransforms };
+        int count = batches.Count;
+        CollectionsMarshal.SetCount(batches, count + 1);
+        CollectionsMarshal.AsSpan(batches)[count] = batch;
+    }
+
+    private Batch[]? _appended;
 }

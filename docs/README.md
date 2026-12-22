@@ -32,6 +32,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
 - [Sea and rivers](water.md#draw-it) with refraction, foam, caustics and the view under water
 - [Wind](wind.md) whose gusts cross grass, trees and smoke in turn, and grass that yields to bodies and blasts
+- [Seasons](seasons.md) in which leaves turn, fall and sprout again, on near plants and on distant ones
 - [Fire, smoke and explosions](fire-and-smoke.md), [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
@@ -45,6 +46,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
+- [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
 - [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)

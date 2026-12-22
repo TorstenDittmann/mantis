@@ -79,6 +79,41 @@ sealed class Smith
         double lift = Lift; Bands[name] = (u, v) => shape(u, v) is var p ? p with { Z = p.Z + lift } : default;
         Plate(name, columns, Rows.Even(rows), shape, thickness);
     }
+    /// <summary>Leave out parts that another smith drew.</summary>
+    public void Drop(params string[] names) { foreach (string name in names) { string start = name.Replace('.', '_'); _lines.RemoveAll(l => l.StartsWith(start)); } }
+    /// <summary>
+    /// A feather of steel: a blade with a shaft, vanes that hang to both sides and ragged edges, laid on a surface that takes metres along,
+    /// metres across and metres above it. It is <paramref name="long"/> metres from its root to its point, which stands <paramref name="lift"/> off the surface.
+    /// </summary>
+    public void Quill(string name, double @long, double wide, double lift, Func<double, double, double, P> surface, double thickness = .0012, int columns = 40)
+    {
+        double phase = name.Sum(c => c) % 7 / 7.0;
+        P Shape(double u, double v)
+        {
+            double w = 2 * v - 1, notch = (u * 4.6 + phase + (w > 0 ? .4 : 0)) % 1, half = Max(.0014, wide / 2 * (.58 + .42 * Smooth(0, .28, u)) * Pow(Max(0, 1 - Pow(u, 2.6)), .80) * (1 - .13 * Pow(notch, 3) * Smooth(.22, .5, u) * Smooth(1, .9, u)));
+            // The point is too narrow for a shaft.
+            double shaft = .0034 * Pow(Max(0, 1 - Abs(w) / .17), 1.25) * (1 - .55 * u) * Smooth(.0030, .0095, half), hang = .16 * half * w * w; return surface(@long * u, half * w, .0008 + lift * Pow(u, 1.7) + shaft - hang);
+        }
+        double rise = Lift; Bands[name] = (u, v) => Shape(u, v) is var p ? p with { Z = p.Z + rise } : default;
+        Plate(name, columns, [0, .22, .41, .5, .59, .78, 1], Shape, thickness);
+    }
+    /// <summary>A feather that stands free: it grows from a point along a direction and turns its face toward <paramref name="face"/>.</summary>
+    public void Quill(string name, double @long, double wide, double lift, System.Numerics.Vector3 at, System.Numerics.Vector3 along, System.Numerics.Vector3 face, double sweep = 0, double thickness = .0012)
+    {
+        var d = System.Numerics.Vector3.Normalize(along); var n = System.Numerics.Vector3.Normalize(face - d * System.Numerics.Vector3.Dot(face, d)); var side = System.Numerics.Vector3.Cross(n, d);
+        Quill(name, @long, wide, lift, (l, m, push) => { double t = l / @long; var p = at + d * (float)l + side * (float)(m + sweep * t * t) + n * (float)push; return V(p.X, p.Y, p.Z); }, thickness);
+    }
+    /// <summary>A wire along a path, for borders. <paramref name="axis"/> is a point that the path runs around at its own height.</summary>
+    public void Wire(string name, int count, double radius, (double X, double Z) axis, Func<double, P> path, bool closed = false)
+    {
+        Plate(name, 10, Rows.Even(count), (u, v) =>
+        {
+            double t = closed ? v : Clamp(v, 0, 1), e = .5 / count, a = u * 9 / 10 * 2 * PI; var p = path(t); var from = path(closed ? (t - e + 1) % 1 : Max(0, t - e)); var to = path(closed ? (t + e) % 1 : Min(1, t + e));
+            var way = System.Numerics.Vector3.Normalize(new((float)(to.X - from.X), (float)(to.Y - from.Y), (float)(to.Z - from.Z))); var outward = new System.Numerics.Vector3((float)(p.X - axis.X), (float)(p.Y + axis.Z), 0);
+            var n = System.Numerics.Vector3.Normalize(outward - way * System.Numerics.Vector3.Dot(outward, way)); var b = System.Numerics.Vector3.Cross(way, n); double r = radius;
+            return new(p.X + r * (n.X * Cos(a) + b.X * Sin(a)), p.Y + r * (n.Y * Cos(a) + b.Y * Sin(a)), p.Z + r * (n.Z * Cos(a) + b.Z * Sin(a)));
+        }, radius * .35, closed: true);
+    }
     public static string N(double x)
     {
         string s = Round(x, 5).ToString("0.#####", CultureInfo.InvariantCulture);

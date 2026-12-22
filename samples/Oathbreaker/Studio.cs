@@ -15,6 +15,7 @@ namespace MantisProject;
 ///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 ///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
+///   OATH_COUNT=file               write what the scene submits, heaviest first, into a file when the picture is taken
 ///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 ///   OATH_STILL=0                  draw as in play even with a stage or an eye: smoothed over time, with reflections of the last frame. For sequences
@@ -53,6 +54,17 @@ internal static class Studio
         if (text?.Split(':') is not { Length: >= 2 } parts) return null;
         static Vector3 Point(string s) { var n = s.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray(); return new(n[0], n[1], n[2]); }
         return new(Point(parts[0]), Point(parts[1]), (parts.Length > 2 ? float.Parse(parts[2], CultureInfo.InvariantCulture) : 50) * MathF.PI / 180);
+    }
+
+    private static readonly string? Tally = Environment.GetEnvironmentVariable("OATH_COUNT");
+
+    /// <summary>Write the triangles of every batch, before anything is culled, and the lamps.</summary>
+    public static void Count(Scene scene)
+    {
+        if (Tally == null) return;
+        static long Size(Batch b) => (long)b.Mesh.IndexCount / 3 * b.Instances.Length; bool Casts(Batch b) => (b.Passes & RenderPass.Shadow) != 0;
+        var rows = scene.Batches.OrderByDescending(Size).Take(40).Select(b => $"{Size(b),9} = {b.Instances.Length} x {b.Mesh.IndexCount / 3}, {b.Passes}, {b.Mesh.Skin?.GetType().Name} {b.Id}");
+        File.WriteAllText(Tally, $"{scene.Batches.Count} batches, {scene.Batches.Sum(Size)} triangles, {scene.Batches.Where(Casts).Sum(Size)} cast shadows, {scene.LocalLights.Length} lamps\n{string.Join('\n', rows)}\n{string.Join('\n', scene.LocalLights.Take(4))}\n");
     }
 
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.34f, .33f, .32f, 1), 0, .9f) };

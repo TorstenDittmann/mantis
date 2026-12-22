@@ -130,6 +130,14 @@ public sealed class BoneMask
     }
 
     public int Count => _weights.Length;
+    /// <summary>
+    /// How much the layer changes the rig's shapes, from 0 to 1. A mask of bones leaves the face alone unless it says so.
+    /// </summary>
+    public float Morphs
+    {
+        get;
+        init => field = value is >= 0 and <= 1 ? value : throw new ArgumentOutOfRangeException(nameof(value), "Weights range from 0 to 1.");
+    }
     public float this[int bone] => _weights[bone];
 }
 
@@ -144,6 +152,8 @@ public sealed class AnimatorGraph
     internal readonly Dictionary<string, int> ParameterIndex = new(StringComparer.Ordinal);
     internal readonly CompiledLayer[] Layers;
     internal readonly int MaxPoints;
+    // Whether any clip of the graph moves a shape. Otherwise the pose's weights belong to the game.
+    internal readonly bool AnimatesMorphs;
 
     public AnimatorGraph(SkinnedModel model, AnimatorParameter[] parameters, AnimatorLayer[] layers)
     {
@@ -174,6 +184,7 @@ public sealed class AnimatorGraph
                 throw new ArgumentException("The base layer must override.", nameof(layers));
             Layers[l] = new CompiledLayer(this, layer, clips);
             MaxPoints = Math.Max(MaxPoints, Layers[l].States.Max(s => s.Motion?.Clips.Length ?? 0));
+            AnimatesMorphs |= Layers[l].States.Any(s => s.Motion?.Clips.Any(c => c.Morphs.Count != 0) ?? false);
         }
     }
 
@@ -195,7 +206,7 @@ public sealed class AnimatorGraph
     {
         public readonly string Name;
         public readonly float[]? Mask;
-        public readonly float Weight;
+        public readonly float Weight, MorphWeight = 1;
         public readonly LayerBlend Blend;
         public readonly CompiledState[] States;
         public readonly CompiledTransition[] Any;
@@ -212,6 +223,7 @@ public sealed class AnimatorGraph
             if (layer.Mask != null)
             {
                 Mask = new float[layer.Mask.Count];
+                MorphWeight = layer.Mask.Morphs;
                 for (int i = 0; i < Mask.Length; i++) Mask[i] = layer.Mask[i];
             }
             var index = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -413,6 +425,7 @@ public sealed class Animator
     private readonly Bone[] _scratch, _layer, _result;
     private readonly Vector3[] _translation, _scale;
     private readonly Vector4[] _rotation;
+    private readonly float[] _morphScratch, _morphSum, _morphResult;
 
     internal Animator(AnimatorGraph graph)
     {
@@ -427,6 +440,10 @@ public sealed class Animator
         _translation = new Vector3[bones];
         _scale = new Vector3[bones];
         _rotation = new Vector4[bones];
+        int morphs = graph.Model.Morphs.Count;
+        _morphScratch = new float[morphs];
+        _morphSum = new float[morphs];
+        _morphResult = new float[morphs];
         Reset();
     }
 
@@ -644,13 +661,17 @@ public sealed class Animator
         layer.Fading = false;
     }
 
-    /// <summary>Write the blended local pose into a pose of the same rig and deform it.</summary>
+    /// <summary>
+    /// Write the blended local pose into a pose of the same rig and deform it. The pose keeps its shape weights
+    /// unless a clip of the graph moves a shape.
+    /// </summary>
     public void Apply(SkinPose pose)
     {
         ArgumentNullException.ThrowIfNull(pose);
         if (pose.Model != _graph.Model) throw new ArgumentException("The pose belongs to another rig.", nameof(pose));
         Evaluate();
-        pose.SetLocal(_result);
+        if (_graph.AnimatesMorphs) pose.SetLocal(_result, _morphResult);
+        else pose.SetLocal(_result);
     }
 
     /// <summary>Copy the blended local transforms, one per bone, without deforming anything.</summary>
@@ -661,9 +682,18 @@ public sealed class Animator
         _result.CopyTo(local);
     }
 
+    /// <summary>Copy the blended local transforms and the weights of the rig's <see cref="SkinnedModel.Morphs"/>.</summary>
+    public void Evaluate(Span<Bone> local, Span<float> morphs)
+    {
+        if (morphs.Length != _morphResult.Length) throw new ArgumentException("Expected one weight per shape of the rig.", nameof(morphs));
+        Evaluate(local);
+        _morphResult.CopyTo(morphs);
+    }
+
     private void Evaluate()
     {
         var bind = _graph.Model.Bones;
+        var rested = _graph.Model.MorphDefaults;
         for (int l = 0; l < _layers.Length; l++)
         {
             var layer = _layers[l];
@@ -678,16 +708,24 @@ public sealed class Animator
                 total += e.Weight;
                 if (state.Motion == null)
                 {
-                    for (int b = 0; b < _scratch.Length; b++) _scratch[b] = bind[b];
+                    _graph.Model.Reset(_scratch);
+                    _graph.Model.Reset(_morphScratch);
                     Add(e.Weight);
                 }
                 else Accumulate(state, e.Time, e.Weight);
             }
             var target = l == 0 ? _result : _layer;
             Resolve(target);
-            if (l == 0) continue;
-            float alpha = Math.Min(1, total) * layer.Weight;
+            float alpha = l == 0 ? 1 : Math.Min(1, total) * layer.Weight;
             if (alpha <= 0) continue;
+            for (int m = 0; m < _morphResult.Length; m++)
+            {
+                float above = _total > 0 ? _morphSum[m] / _total : rested[m], a = alpha * compiled.MorphWeight;
+                if (l == 0) _morphResult[m] = above;
+                else if (compiled.Blend == LayerBlend.Additive) _morphResult[m] += (above - rested[m]) * a;
+                else _morphResult[m] = float.Lerp(_morphResult[m], above, a);
+            }
+            if (l == 0) continue;
             var mask = compiled.Mask;
             for (int b = 0; b < _result.Length; b++)
             {
@@ -745,7 +783,8 @@ public sealed class Animator
     private void Sample(MotionClip clip, double phase)
     {
         _graph.Model.Reset(_scratch);
-        clip.Sample(_scratch, (float)(phase * clip.Duration), loop: false);
+        _graph.Model.Reset(_morphScratch);
+        clip.Sample(_scratch, _morphScratch, (float)(phase * clip.Duration), loop: false);
     }
 
     private float _total;
@@ -755,12 +794,14 @@ public sealed class Animator
         Array.Clear(_translation);
         Array.Clear(_scale);
         Array.Clear(_rotation);
+        Array.Clear(_morphSum);
         _total = 0;
     }
 
     private void Add(float weight)
     {
         _total += weight;
+        for (int m = 0; m < _morphSum.Length; m++) _morphSum[m] += _morphScratch[m] * weight;
         for (int b = 0; b < _scratch.Length; b++)
         {
             ref readonly var bone = ref _scratch[b];

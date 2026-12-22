@@ -147,8 +147,21 @@ public static unsafe partial class Api
         Free(texture);
     }
 
+    private static void DropGroups(Bindable item)
+    {
+        if (item.GroupsOn is not { } device || item.Groups is not { } keys) return;
+        lock (device.TextureGroups)
+        {
+            // Another texture of the same group may have dropped it already.
+            foreach (var key in keys)
+                if (device.TextureGroups.Remove(key, out var group)) W.BindGroupRelease(group);
+        }
+        item.Groups = null;
+    }
+
     private static void ReleaseTexture(Texture texture)
     {
+        DropGroups(texture);
         if (texture.LayerViews != null)
             foreach (var view in texture.LayerViews)
                 if (view != 0) W.TextureViewRelease(view);
@@ -198,7 +211,9 @@ public static unsafe partial class Api
     public static void ReleaseGPUSampler(nint device, nint sampler)
     {
         if (sampler == 0) return;
-        W.SamplerRelease(Get<Sampler>(sampler).Handle);
+        var owned = Get<Sampler>(sampler);
+        DropGroups(owned);
+        W.SamplerRelease(owned.Handle);
         Free(sampler);
     }
 

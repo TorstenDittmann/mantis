@@ -11,8 +11,7 @@ public sealed partial class ProjectGame
     private static readonly ConcurrentDictionary<string, SoundClip> Clips = new();
     private static SoundClip Clip(string name) => Clips.GetOrAdd(name, static id =>
     {
-        using var stream = Kit.Open($"Race/Audio/{id}.ogg") ?? Kit.Open($"Assets/Audio/{id}.ogg")
-            ?? throw new FileNotFoundException($"No sound '{id}'.");
+        using var stream = Kit.Open($"Audio/{id}.ogg") ?? throw new FileNotFoundException($"No sound '{id}'.");
         return SoundClip.Load(stream);
     });
 
