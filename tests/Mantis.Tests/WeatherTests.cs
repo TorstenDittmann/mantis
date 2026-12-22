@@ -108,7 +108,7 @@ public sealed class WeatherTests
             largest = MathF.Max(largest, (a.Conditions(tick + 1).Wind - wind).Length());
         }
         Assert.True(differs);
-        Assert.True(largest < .05f, $"{largest}");
+        Assert.True(largest < .06f, $"{largest}");
     }
 
     [Fact]

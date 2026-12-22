@@ -208,6 +208,7 @@ public static class RenderGraph
             if (!scene.Lighting.HasValue) throw new ArgumentException("Weather requires Scene.Lighting.");
             weather.Validate();
         }
+        WindBuffer.Validate(scene);
         if (scene.Lens is { } lens)
         {
             lens.Validate();

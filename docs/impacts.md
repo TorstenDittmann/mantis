@@ -67,7 +67,7 @@ Decals appear at the event's tick and follow their material's fades and lifetime
 - Trails and ribbons are one strip mesh per event and look, `ImpactEffects.Segments` (10) segments per ribbon, rewritten on the CPU each frame and uploaded while the event is active. Debris is one instanced draw per event. Each ring is one quad.
 - A ring reads the opaque world's color, so a frame with a ring needs [the scene copy](surface-shaders.md#read-the-scene-behind) that refraction uses. It does not bend other transparent layers, and it draws before them, so smoke covers it.
 - Debris does not collide with walls or other pieces, and the floor is horizontal. Debris that matters to gameplay belongs in the simulation, as in [the Crossing's breach](../samples/Crossing/Breach.cs).
-- Particle wind is read when particles spawn. Keep it constant during an event, or a seek can rebuild it differently.
+- Particle wind is read when particles spawn. Take it once per event, for example from [`WindField.At`](wind.md) at its tick, and keep it constant during the event, or a seek can rebuild it differently.
 - The ribbon and distortion programs are prepared ahead of time and embedded in `Mantis.Rendering`. Maintainers regenerate them with `dotnet run tools/particle-shaders.cs` after editing [ribbon.glsl](../src/Mantis.Rendering/Impacts/ribbon.glsl) or [distortion.glsl](../src/Mantis.Rendering/Impacts/distortion.glsl).
 
 ## Verify

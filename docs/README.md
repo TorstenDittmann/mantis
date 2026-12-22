@@ -27,6 +27,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
 - [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
+- [Wind](wind.md) whose gusts cross grass, trees and smoke in turn, and grass that yields to bodies and blasts
 - [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
