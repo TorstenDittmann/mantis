@@ -10,11 +10,11 @@ public partial class GpuHost
     private const GPUTextureFormat SrgbColor = GPUTextureFormat.R8G8B8A8UnormSRGB;
 
     /// <summary>One render texture: its sampled image plus world attachments at its own size.</summary>
-    private sealed class ViewTarget
+    private sealed class ViewTarget(LocalLightBuffer main)
     {
         public nint Image, Color, Depth, MultisampleColor, MultisampleDepth;
-        // Local light clusters for this camera.
-        public readonly LocalLightBuffer Lights = new();
+        // Local light clusters for this camera. The shadow maps are the main camera's.
+        public readonly LocalLightBuffer Lights = new(main);
         public nint LightData, LightTransfer;
         public int LightRows;
         public readonly float[] Cascades = new float[CascadeBuffer.Floats];
@@ -83,7 +83,7 @@ public partial class GpuHost
         {
             if (!_views.TryGetValue(texture, out var target))
             {
-                target = new ViewTarget
+                target = new ViewTarget(_localLights)
                 {
                     Image = Target(texture.Width, texture.Height, SrgbColor,
                         GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler)

@@ -32,20 +32,6 @@ public partial class GpuHost
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
 
-    private void PrepareLocalShadows()
-    {
-        if (LocalShadowFaces == 0)
-        {
-            ReleaseTarget(_localAtlas);
-            _localAtlas = 0;
-        }
-        else if (_localAtlas == 0)
-        {
-            _localAtlas = Target(TileSize * LocalLightBuffer.Columns, TileSize * LocalLightBuffer.Rows,
-                Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
-        }
-    }
-
     // Copy this frame's light records and cluster lists into a nearest-sampled RGBA32F texture.
     private void UploadLocalLights(nint commands) =>
         LocalLightBytes = UploadLights(commands, _localLights, ref _lightData, ref _lightTransfer, ref _lightDataRows);
@@ -115,7 +101,7 @@ public partial class GpuHost
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
                 + AccumulationBytes + OutputBytes
-                + (_localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * LocalLightBuffer.Rows : 0);
+                + LocalAtlasBytes;
         }
     }
 
@@ -158,8 +144,7 @@ public partial class GpuHost
         if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
-        ReleaseTarget(_localAtlas);
-        _localAtlas = 0;
+        ReleaseLocalAtlas();
         ReleaseLightData();
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;

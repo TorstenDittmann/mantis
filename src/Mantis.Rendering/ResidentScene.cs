@@ -373,6 +373,7 @@ internal sealed class ResidentPage(Batch packed, ResidentBlock[] blocks, int blo
     bool occluder, bool refine)
 {
     internal readonly ResidentBlock[] Blocks = blocks;
+    internal Instance[] Instances => packed.Instances;
     internal readonly int BlockCount = blockCount;
     internal readonly BatchBounds Bounds = bounds;
     internal bool Intersects(in Matrix4x4 volume) => Geometry.Visible(Bounds.Min, Bounds.Max, volume);

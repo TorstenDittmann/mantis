@@ -25,7 +25,7 @@ scene.LocalLights[0] = scene.LocalLights[0] with { Position = newPosition };
 scene.LocalLights[1] = scene.LocalLights[1] with { Intensity = Vector3.Zero };
 ```
 
-The second line switches off the spotlight without changing any shadow slot. A scene accepts up to 1,024 local lights. At most four of them may request shadows, including disabled ones, and each such request keeps its atlas row in array order. Shadows default to off. An empty array is the default. Only PBR surfaces receive local lighting. The legacy flash and non-PBR surface effects keep their existing behavior.
+The second line switches off the spotlight. A scene accepts up to 1,024 local lights, and any of them may ask for a shadow. [The budget](#budget-shadows) decides which ones get it. Shadows default to off. An empty array is the default. Only PBR surfaces receive local lighting. The legacy flash and non-PBR surface effects keep their existing behavior.
 
 Two more values set how a light looks rather than how far it reaches:
 
@@ -39,7 +39,7 @@ scene.LocalLights[0] = scene.LocalLights[0] with { Scatter = .05f, Specular = 0 
 
 Every lamp, strip segment and sign can be its own `LocalLight`. Each frame the host sorts the lights into a clustered grid: 16 × 9 screen tiles times 24 distance slices from the eye, spaced exponentially out to the farthest lit point. A pixel only evaluates the lights listed for its cluster, so a hall of a hundred small lamps costs a few lights per pixel rather than a hundred. Lights with zero intensity or outside the view are skipped. With a perspective camera the host also trims each light to the tile cones its sphere can reach. The light records and cluster lists travel to the GPU as one RGBA32F texture, 256 texels wide, uploaded every lit frame on the desktop and in the browser.
 
-Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not with the scene total. Model a strip as a row of short-range point lights. Only the first four shadow requests get shadows, so give them to the sources that matter most.
+Keep ranges tight. Per-pixel work grows with how many ranges overlap there, not with the scene total. Model a strip as a row of short-range point lights. Let every lamp that should cast ask for a shadow, and set the budget to what the scene can afford.
 
 The cluster lists may fill at most 2,048 rows of the light texture, a texture height every supported device allows. That holds about two million light-cluster pairs, far more than tight ranges need. If a frame needs more, every list is cut to the same length and keeps its lowest light indices, so put the lights that matter first. The cut pairs are reported as overflow, and pixels in those clusters miss some light.
 
@@ -79,23 +79,45 @@ On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.
 
 ## Budget shadows
 
-The existing shadow stage draws the sun once. Each enabled, shadowed spotlight adds one projection. A point light adds six. The hosts clear a single depth atlas and draw the caster list into each active tile. The shader samples four depths, clamping at tile edges. This first implementation submits the same caster batches for every active projection. Keep small decorative meshes and noncasting surfaces on `RenderPass.Color` to limit that cost. Set `Scene.LocalShadowBudget` to cap the projections per frame. Lights nearest the eye keep their shadows first. See [the budget rules](sun-shadows.md#budget-local-shadows).
+A spotlight's shadow takes one projection and a point light's takes six. `Scene.LocalShadowBudget` caps the projections of a frame. The default is 24, enough for four point lights or 24 spotlights, and the most is `LocalLight.ShadowFaceLimit`, 96. Lights over the budget still light the scene without a shadow.
 
-| Quality | Tile edge | Atlas storage when active |
-| --- | ---: | ---: |
-| Review | 128 px | 1.5 MiB |
-| Standard and cinematic | 256 px | 6 MiB |
+```csharp
+scene.LocalLights = [.. lamps.Select(l => LocalLight.Point(l.Position, l.Color, 7, shadows: true))];
+scene.LocalShadowBudget = 48;
+```
 
-The atlas holds six columns by four rows. The engine releases it on the first frame with no active local shadows. A change of color or position reuses it. Memory figures assume four bytes per depth sample and exclude driver padding.
+**Who gets a shadow.** Each frame ranks the lights that ask by brightness and by size on screen, so near, strong and far-reaching lights win. Lights outside the view rank lower the further out they lie, and take no tiles. They still hold some of the budget, because freeing it at once would pop another shadow while the camera turns. A frame can therefore draw fewer projections than the budget allows. Lights that a [camera view](camera-views.md) sees count as well.
+
+**Fading.** A shadow is at full strength while its light ranks well above the one that would take its place, and fades to nothing as the two draw level. The strength depends only on the current scene, so a seek shows the same shadows as playing up to the tick. Two lights that rank exactly the same with room for only one both go without. A [camera cut](temporal-antialiasing.md) switches shadows at once, as it should.
+
+**What it costs.** A light keeps its shadow map while it stands still. A projection is drawn again only when the light moves, when a caster inside that projection appears, leaves, moves or deforms, or when a [resident](visibility.md#resident-scenes) level of detail there switches. A wall that breaks redraws the lights that reach it, in the same frame. Changing a light's color redraws nothing. Replacing one cell of a resident page leaves lights elsewhere on the page alone. These casters redraw their projections every frame:
+
+- a vertex function, unless its batch sets [`ShadowMotion`](sun-shadows.md#cache-static-casters)
+- the built-in sway of `Surface.Foliage`
+- a cutout that shows a live camera view
+
+Each drawn projection submits only the casters inside it. Keep small decorative meshes and noncasting surfaces on `RenderPass.Color` to limit the cost further. A fire that flickers in color is free, while one that also moves draws six projections a frame. Leave `Shadows` off for a light that lasts a few ticks, such as a muzzle flash. It would take a place from another light for that moment.
+
+The shadow stage draws the sun first and then the local projections into one depth atlas of six columns. A point light takes a row and a spotlight one tile. The shader blends four depth samples and stays inside the tile. The atlas has four rows up to a budget of 24, and one more for every six projections above it:
+
+| Quality | Tile edge | Budget up to 24 | Budget of 48 | Budget of 96 |
+| --- | ---: | ---: | ---: | ---: |
+| Review | 128 px | 1.5 MiB | 3 MiB | 6 MiB |
+| Standard and cinematic | 256 px | 6 MiB | 12 MiB | 24 MiB |
+
+The engine releases the atlas on the first frame with no active local shadows. Memory figures assume four bytes per depth sample and exclude driver padding.
+
+[Project surfaces](surface-shaders.md) prepared by an older SDK keep working while at most four lights ask and the budget is 24 or less, but do not fade. Beyond that the frame fails with a message that names the surface. Run `mantis prepare` to update it.
 
 ## Inspect and verify
 
-Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, scatter, specular, spot parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it.
+Run `mantis check --project samples/Lamplighter` or call MCP `check` with `{}`. Read `localLights["3d"]` for the authored positions, ranges, RGB intensities, scatter, specular, spot parameters and shadow requests at tick zero. For actual work, inspect `measurements.lastFrame.localShadowFaces` in a native [profile](render-profiling.md) or `window.mantisProfile.localShadowFaces` in the browser. The shadow pass counts include the sun. The local face count excludes it. `localShadowRedraws` tells how many of those projections the frame drew, and `localShadowsDropped` how many lights in view asked and got no shadow. Set `GpuHost.CacheLocalShadows` to false to draw every projection every frame, for comparison.
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests'
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~LocalLightTests|FullyQualifiedName~LocalShadowTests'
 dotnet run tests/local-lights-smoke.cs -- --out artifacts/courtyard-probe
 dotnet run tests/many-lights-smoke.cs -- --out artifacts/hall-probe
+dotnet run tests/shadow-pool-smoke.cs -- --out artifacts/street-probe
 ```
 
-Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps.
+Use the [visual test dependencies](testing.md#visual-checks-without-hardware-acceleration) and an unused output directory. The [fixture](../tests/local-lights-fixture.cs) moves a caster through two point lights and a tilted spot. The [reference](../tests/local-lights-smoke.cs) checks twelve floor positions over sixteen frames per backend. It tests penumbra, falloff, shadow occlusion and atlas release. A difference above three levels per channel from the analytic prediction or two levels between host images fails the test. The [hall fixture](../tests/many-lights-fixture.cs) lays out 117 lamps on a grid and checks 21 floor probes against the summed analytic prediction, with every third lamp dimmed, in perspective, and with four shadowed sources among the lamps. The [street fixture](../tests/shadow-pool-fixture.cs) lights a night street with 30 lamps that all ask for a shadow. It breaks and rebuilds a wall, moves a cart and a lamp, changes the budget and moves the camera. The [test](../tests/shadow-pool-smoke.cs) checks how many projections each step redraws, and that every frame matches one reached from the other direction with nothing kept.
