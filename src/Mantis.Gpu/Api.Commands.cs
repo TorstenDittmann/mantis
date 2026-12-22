@@ -43,21 +43,22 @@ public static unsafe partial class Api
 
     public static bool SubmitGPUCommandBuffer(nint commandBuffer) => SubmitGPUCommandBuffer(commandBuffer, out _);
 
-    /// <summary>Submit the frame and present its window images. Reports the Stopwatch ticks spent in the present calls.</summary>
+    /// <summary>Submit the frame and present its window images. Reports the Stopwatch ticks spent in the
+    /// present calls, 0 when the submit thread makes them.</summary>
     public static bool SubmitGPUCommandBuffer(nint commandBuffer, out long presentTicks)
     {
         presentTicks = 0;
         var commands = Get<CommandBuffer>(commandBuffer);
         var device = commands.Device;
-        bool ok = Finish(commands, submit: true);
-        foreach (var (window, texture) in commands.Presents)
+        if (SubmitThread && commands.Presents.Count > 0)
         {
-            long start = System.Diagnostics.Stopwatch.GetTimestamp();
-            if (ok) W.SurfacePresent(window.Surface);
-            presentTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
-            ReleaseTexture(texture);
+            Free(commandBuffer);
+            (device.Submitter ??= new()).Take(commands);
+            // What goes wrong in this frame is reported with the next one.
+            return TakeErrors(device);
         }
-        foreach (var handle in commands.PresentHandles) Free(handle);
+        Drain(device);
+        bool ok = FinishAndPresent(commands, out presentTicks);
         Free(commandBuffer);
         return ok && TakeErrors(device);
     }
@@ -355,7 +356,8 @@ public static unsafe partial class Api
 
     private static UniformChunkBuffer TakeUniforms(Device device, int size)
     {
-        if (size == UniformChunk && device.UniformPool.TryPop(out var pooled)) return pooled;
+        lock (device.UniformPool)
+            if (size == UniformChunk && device.UniformPool.TryPop(out var pooled)) return pooled;
         var descriptor = N.BufferDescriptor.Init;
         descriptor.Size = (ulong)size;
         descriptor.Usage = N.BufferUsage.Uniform | N.BufferUsage.CopyDst;
@@ -366,8 +368,13 @@ public static unsafe partial class Api
 
     private static void Recycle(Device device, UniformChunkBuffer chunk)
     {
-        if (chunk.Data.Length == UniformChunk && device.UniformPool.Count < UniformPoolLimit) device.UniformPool.Push(chunk);
-        else ReleaseUniforms(chunk);
+        lock (device.UniformPool)
+            if (chunk.Data.Length == UniformChunk && device.UniformPool.Count < UniformPoolLimit)
+            {
+                device.UniformPool.Push(chunk);
+                return;
+            }
+        ReleaseUniforms(chunk);
     }
 
     private static void ReleaseUniforms(UniformChunkBuffer chunk)
