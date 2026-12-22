@@ -7,7 +7,12 @@ namespace Mantis.Cli;
 internal sealed partial class AssetPrep
 {
     private const string MeshFilter = "mantis.mesh/1";
-    private sealed record MeshRecipe(float[] Lod, bool Collision);
+    private sealed record MeshRecipe(float[] Lod, bool Collision)
+    {
+        // How the game loads the file. It does not change the file.
+        [System.Text.Json.Serialization.JsonIgnore]
+        public bool Stream { get; init; }
+    }
 
     private static SortedDictionary<string, string> ReadMeshes(JsonElement recipe, out Dictionary<string, MeshRecipe> settings)
     {
@@ -22,15 +27,16 @@ internal sealed partial class AssetPrep
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
-                    if (key.Name is not ("source" or "lod" or "collision"))
+                    if (key.Name is not ("source" or "lod" or "collision" or "stream"))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
-                bool collision = false;
-                if (value.TryGetProperty("collision", out var flag))
+                bool Flag(string name)
                 {
+                    if (!entry.Value.TryGetProperty(name, out var flag)) return false;
                     if (flag.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
-                        throw Error($"Expected true or false for '{path}.collision'.");
-                    collision = flag.GetBoolean();
+                        throw Error($"Expected true or false for '{path}.{name}'.");
+                    return flag.GetBoolean();
                 }
+                bool collision = Flag("collision"), stream = Flag("stream");
                 List<float> lod = [];
                 if (value.TryGetProperty("lod", out var array))
                 {
@@ -45,17 +51,18 @@ internal sealed partial class AssetPrep
                     }
                 }
                 if (!value.TryGetProperty("source", out value)) throw Error($"Missing '{path}.source'.");
-                settings.Add(entry.Name, new(lod.ToArray(), collision));
+                if (stream && lod.Count == 0) throw Error($"'{path}.stream' needs coarser levels in '{path}.lod' to show while it loads.");
+                settings.Add(entry.Name, new(lod.ToArray(), collision) { Stream = stream });
             }
             files.Add(entry.Name, Value(path, value));
         }
         return files;
     }
 
-    private Dictionary<string, string> BakeMeshes(SortedDictionary<string, string> meshes,
+    private Dictionary<string, object> BakeMeshes(SortedDictionary<string, string> meshes,
         Dictionary<string, MeshRecipe> settings, Metadata? old, List<string> bakes, CancellationToken token)
     {
-        var paths = new Dictionary<string, string>();
+        var paths = new Dictionary<string, object>();
         int remaining = MeshDetailSet.MaxBytes;
         foreach (var (id, source) in meshes)
         {
@@ -83,12 +90,14 @@ internal sealed partial class AssetPrep
             }));
             if (generated) hash = Digest(Encode(new { hash, ScultaFilter }));
             string name = $"Prepared/{hash}.mlod";
-            paths.Add(id, name);
+            paths.Add(id, recipe.Stream ? new { path = name, stream = true } : name);
             if (_outputs.ContainsKey(name)) continue;
             _sources.Add(name, source);
+            // The limit is for what a game keeps in memory. A streamed mesh keeps its coarsest level.
+            int limit = recipe.Stream ? MeshDetailSet.MaxBytes : remaining;
             if (old?.Files.ContainsKey(name) == true)
             {
-                _outputs[name] = ReadSmall(SafePath(_assets, name), remaining);
+                _outputs[name] = ReadSmall(SafePath(_assets, name), limit);
             }
             else
             {
@@ -101,7 +110,7 @@ internal sealed partial class AssetPrep
                     var bytesIn = ModelBytes(source, token);
                     var model = Assets.Load(manifest, _ => new MemoryStream(bytesIn, false)).Mesh(id);
                     var details = PrepareMesh(model, recipe, token);
-                    if (details.EncodedSize > remaining) throw new InvalidDataException("Prepared meshes exceed 128 MiB.");
+                    if (details.EncodedSize > limit) throw new InvalidDataException("Prepared meshes exceed 128 MiB.");
                     byte[] bytes = new byte[details.EncodedSize];
                     using var output = new MemoryStream(bytes);
                     details.Write(output);
@@ -113,7 +122,7 @@ internal sealed partial class AssetPrep
                     throw Error($"Mesh '{id}' in Art/{source}. {e.Message.Replace("Assets/" + source, "Art/" + source, StringComparison.Ordinal)}");
                 }
             }
-            remaining -= _outputs[name].Length;
+            if (!recipe.Stream) remaining -= _outputs[name].Length;
         }
         return paths;
     }

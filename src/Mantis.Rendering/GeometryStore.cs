@@ -54,6 +54,8 @@ internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
     private readonly WeakReference<T[]> _again = new(null!);
 
     private GeometryStore(T[] data) => (_data, Length) = (data, data.Length);
+    /// <summary>Data that is still in storage. The caller sets Dropped to say how it loads.</summary>
+    public GeometryStore(int length) => Length = length;
 
     public static GeometryStore<T> Of(T[] data) => Stores.GetValue(data, static source => new(source));
 

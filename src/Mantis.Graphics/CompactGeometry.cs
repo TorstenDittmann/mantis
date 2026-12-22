@@ -88,11 +88,18 @@ internal static class CompactVertices
 
     public static bool FitsShort(GeometryStore<uint> store)
     {
-        if (store.Encoding is IndexWidth known) return known.Short;
+        if (store.Encoding is not IndexWidth) Learn(store, store.Load());
+        return ((IndexWidth)store.Encoding!).Short;
+    }
+
+    /// <summary>Find the forms of data that the store itself does not hold.</summary>
+    public static void Learn(GeometryStore<Vertex> store, Vertex[] vertices) => store.Encoding ??= Choose(vertices);
+    public static void Learn(GeometryStore<uint> store, uint[] indices)
+    {
+        if (store.Encoding != null) return;
         uint largest = 0;
-        foreach (uint index in store.Load()) largest = Math.Max(largest, index);
+        foreach (uint index in indices) largest = Math.Max(largest, index);
         store.Encoding = new IndexWidth(largest <= ushort.MaxValue);
-        return largest <= ushort.MaxValue;
     }
 
     public static Layouts Choose(ReadOnlySpan<Vertex> vertices)

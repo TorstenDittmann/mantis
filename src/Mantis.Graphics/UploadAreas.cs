@@ -14,6 +14,8 @@ public sealed class UploadArea : IDisposable
     internal readonly List<Batch> Batches;
     internal GpuHost.AreaWork? Work;
     internal bool Done;
+    // Goes with the next frame, whatever the budget.
+    internal bool Urgent;
 
     internal UploadArea(IEnumerable<Batch> batches) => Batches = [.. batches];
 
@@ -101,6 +103,9 @@ public partial class GpuHost
         internal object? Form, Image;
         public bool Mips;
         public int Level, Row;
+        // The levels of a streamed image, in place of those its Atlas holds.
+        public TextureChain? Chain;
+        public GPUTextureFormat Format;
     }
 
     // An area's items, prepared on a worker a few megabytes ahead of the frames that send them.
@@ -118,6 +123,14 @@ public partial class GpuHost
         public readonly List<object> Held = [];
         public readonly Dictionary<object, bool> Images = [];
         public bool Finished => _produced && _ready.IsEmpty && Current == null && Error == null;
+
+        /// <summary>Work whose items are all prepared.</summary>
+        public static AreaWork Of(AreaItem[] prepared)
+        {
+            var work = new AreaWork([], 0) { _produced = true };
+            foreach (var item in prepared) work._ready.Enqueue(item);
+            return work;
+        }
 
         public void Start()
         {
@@ -285,10 +298,12 @@ public partial class GpuHost
     {
         _slices.Clear();
         _areaMips.Clear();
-        int left = StreamBytesPerFrame;
+        int budget = StreamBytesPerFrame, urgent = 0;
         foreach (var area in _areas)
         {
             var work = area.Work!;
+            int left = area.Urgent ? int.MaxValue : budget;
+            int all = left;
             while (left > 0 && work.Next() is { } item)
             {
                 int before = left;
@@ -304,8 +319,10 @@ public partial class GpuHost
                 work.Held.Add(item.Source!);
                 if (item.Source is GeometryStore { Resident: true } store && (store.Dropped != null || store.Compact)) _dropping.Add(store);
             }
+            if (area.Urgent) urgent += all - left;
+            else budget = left;
         }
-        StreamedBytes = StreamBytesPerFrame - left;
+        StreamedBytes = StreamBytesPerFrame - budget + urgent;
     }
 
     // Send what fits. True when the buffer is complete, or the scene uploaded it in the meantime.
@@ -339,7 +356,8 @@ public partial class GpuHost
     private bool SendImage(AreaItem item, ref int size, ref int left)
     {
         var key = (ImageKey)item.Image!;
-        if (_images.ContainsKey(key) || item.Handle == 0 && _idle.ContainsKey(new(key.Image, key.Srgb)))
+        if (item.Chain == null ? _images.ContainsKey(key) || item.Handle == 0 && _idle.ContainsKey(new(key.Image, key.Srgb))
+            : _images.TryGetValue(key, out var there) && there.Streamed && there.Levels == item.Chain.Levels)
         {
             // The next frame asks for it by its key, which takes it out of the cache or adds missing levels.
             if (item.Handle != 0) ReleaseGPUTexture(_device, item.Handle);
@@ -348,7 +366,7 @@ public partial class GpuHost
         var image = key.Image;
         var prepared = image.Prepared;
         if (prepared != null && _refinements != null && _refinements.TryGetValue(image, out var refined)) prepared = refined;
-        var (chain, format) = prepared != null ? ChooseEncoding(prepared, key.Srgb)
+        var (chain, format) = item.Chain != null ? (item.Chain, item.Format) : prepared != null ? ChooseEncoding(prepared, key.Srgb)
             : (null, key.Srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba);
         int mips = item.Mips ? 1 + BitOperations.Log2((uint)Math.Max(image.Width, image.Height)) : 1;
         int width = chain?.Width ?? image.Width, height = chain?.Height ?? image.Height, levels = chain?.Levels ?? mips;
@@ -389,6 +407,16 @@ public partial class GpuHost
         long total = chain?.Data.Length ?? 0;
         for (int level = 0; chain == null && level < levels; level++)
             total += 4L * Math.Max(1, width >> level) * Math.Max(1, height >> level);
+        if (item.Chain != null)
+        {
+            // This frame binds its images after the uploads, so it already draws the new levels.
+            if (_images.TryGetValue(key, out var before)) ReleaseGPUTexture(_device, before.Handle);
+            // Its preview may have been about to go with this same frame.
+            _newImages.RemoveAll(image => image.Item1.Equals(key));
+            _images[key] = new(item.Handle, levels, total, null, item.Revision, Streamed: true);
+            _neededImages[key] = true;
+            return true;
+        }
         _images.Add(key, new(item.Handle, levels, total, chain, item.Revision));
         if (chain == null && levels > 1) _areaMips.Add(item.Handle);
         return true;
@@ -435,6 +463,7 @@ public partial class GpuHost
     private void ResetAreas(bool closing)
     {
         foreach (var area in _areas) Abandon(area);
+        ResetDetails(closing);
         if (closing) _areas.Clear();
         _slices.Clear();
         _areaMips.Clear();
