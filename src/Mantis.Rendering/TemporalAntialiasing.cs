@@ -161,15 +161,17 @@ public sealed class TemporalHistory
     /// A multisampled world already averages coverage inside each pixel. Hosts then pass a jitter
     /// scale of one half, so the history does not blur edges over two pixels. Motion blur without
     /// temporal anti-aliasing passes zero: the motion vectors follow the camera without jitter.
+    /// A host that stretches its history to a new render size passes <paramref name="rescaled"/>, so a new
+    /// size does not reset it.
     /// </remarks>
-    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1)
+    public Matrix4x4 Begin(Scene scene, int width, int height, int format, float jitterScale = 1, bool rescaled = false)
     {
         if (!(jitterScale is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(jitterScale));
         ArgumentNullException.ThrowIfNull(scene);
         if (_active) throw new InvalidOperationException("End the previous temporal frame first.");
         (int Width, int Height, int Format, int Shot) key = (width, height, format, scene.CameraShot);
         string? reason = !_valid ? _pending ?? "start"
-            : key.Width != _key.Width || key.Height != _key.Height ? "resize"
+            : !rescaled && (key.Width != _key.Width || key.Height != _key.Height) ? "resize"
             : key.Format != _key.Format ? "format"
             : key.Shot != _key.Shot ? "cut" : null;
         _current = scene.ViewProjection;

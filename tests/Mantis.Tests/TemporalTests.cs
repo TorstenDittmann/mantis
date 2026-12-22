@@ -124,6 +124,26 @@ public sealed class TemporalTests
     }
 
     [Fact]
+    public void AStretchedHistorySurvivesANewRenderSizeButNotACut()
+    {
+        var scene = Lit();
+        var history = new TemporalHistory();
+        void Frame(int width)
+        {
+            history.Begin(scene, width, 32, 0, rescaled: true);
+            history.End(true);
+        }
+        Frame(64);
+        Assert.Equal("start", history.LastReason);
+        Frame(48);
+        Assert.Equal((1, 1), (history.Frame, history.Resets));
+        Assert.Equal(TemporalAntialiasing.JitterNdc(history.Jitter, 48, 32), history.JitterNdc);
+        scene.CameraShot++;
+        Frame(64);
+        Assert.Equal((0, "cut"), (history.Frame, history.LastReason));
+    }
+
+    [Fact]
     public void ReplacedInstanceArraysOfTheSameShapeBecomeThePreviousTransforms()
     {
         var scene = Lit();

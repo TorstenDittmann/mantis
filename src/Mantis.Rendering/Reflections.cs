@@ -232,9 +232,11 @@ public sealed class ReflectionBuffer
     /// <summary>
     /// Fill the buffer for this frame. ViewProjection must be the matrix every pass uses, jittered
     /// when temporal anti-aliasing is on. Format identifies the world color storage. Without a
-    /// quality, automatic step and sample counts stay zero for the host to fill in.
+    /// quality, automatic step and sample counts stay zero for the host to fill in. A host whose history
+    /// images may have another size than this frame passes <paramref name="rescaled"/>, so a new size does not
+    /// reset them.
     /// </summary>
-    public void Begin(Scene scene, int width, int height, int format, string? quality)
+    public void Begin(Scene scene, int width, int height, int format, string? quality, bool rescaled = false)
     {
         ArgumentNullException.ThrowIfNull(scene);
         Array.Clear(Data);
@@ -283,7 +285,7 @@ public sealed class ReflectionBuffer
         var ssr = scene.Reflections!.Value;
         (int, int, int, int) key = (width, height, format, scene.CameraShot);
         string? reason = !_valid ? _pending ?? "start"
-            : key.Item1 != _key.Width || key.Item2 != _key.Height ? "resize"
+            : !rescaled && (key.Item1 != _key.Width || key.Item2 != _key.Height) ? "resize"
             : key.Item3 != _key.Format ? "format"
             : key.Item4 != _key.Shot ? "cut" : null;
         if (reason != null)
