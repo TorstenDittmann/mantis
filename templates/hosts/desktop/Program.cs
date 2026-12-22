@@ -390,7 +390,7 @@ try
         while (true)
         {
             crashes?.Frame(game.Tick);
-            crashes?.Check(sound);
+            if (sound != null) crashes?.Check(sound);
             host.Trace.Enter(FramePhase.Events);
             foreach (var input in host.PollInputs(controls != null, editing))
             {
