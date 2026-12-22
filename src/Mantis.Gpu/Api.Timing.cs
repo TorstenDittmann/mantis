@@ -185,7 +185,7 @@ public static unsafe partial class Api
 
     /// <summary>
     /// The GPU milliseconds each slot's passes took in the most recent frame whose timestamps have
-    /// arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
+    /// all arrived, and the calibrated length of one timestamp tick in nanoseconds. False until the
     /// first results arrive and a second of frames has calibrated the tick.
     /// </summary>
     public static bool TryGetGPUTimings(nint device, Span<double> milliseconds, out double tickNanoseconds) =>
@@ -217,7 +217,7 @@ public static unsafe partial class Api
     {
         var ready = timing.Frames.Where(f => f.State is TimingFrame.Mapped or TimingFrame.Failed)
             .OrderBy(f => f.SubmittedAt).ToArray();
-        Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount];
+        Span<ulong> sums = stackalloc ulong[GPUTimingSlotCount], overlaps = stackalloc ulong[GPUTimingSlotCount];
         foreach (var frame in ready)
         {
             if (frame.State == TimingFrame.Failed) { frame.State = TimingFrame.Free; continue; }
@@ -225,10 +225,16 @@ public static unsafe partial class Api
             if (ticks != null && frame.SubmittedAt > timing.LatestSubmit)
             {
                 ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums,
-                    timing.LatestOverlaps);
-                sums.CopyTo(timing.LatestTicks);
+                    overlaps);
                 bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
-                // Part of a frame's time would look like a fast frame, so the host learns nothing about it instead.
+                // Part of a frame's time would look like a fast frame, so the host learns nothing about it instead and
+                // the last whole frame stays the latest result.
+                if (whole)
+                {
+                    sums.CopyTo(timing.LatestTicks);
+                    overlaps.CopyTo(timing.LatestOverlaps);
+                    timing.Have = true;
+                }
                 if (frame.Number >= 0 && whole)
                 {
                     // A host that never takes results reuses the oldest.
@@ -238,9 +244,8 @@ public static unsafe partial class Api
                     sums.CopyTo(ticksOf);
                     timing.Done.Enqueue((frame.Number, ticksOf));
                 }
-                timing.Have = true;
                 timing.LatestSubmit = frame.SubmittedAt;
-                if (first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
+                if (whole && first != ulong.MaxValue) Calibrate(timing, frame.SubmittedAt, first);
             }
             N.Wgpu.BufferUnmap(frame.Readback);
             frame.State = TimingFrame.Free;
