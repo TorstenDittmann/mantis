@@ -230,6 +230,25 @@ public sealed class SurfaceShaderTests
     }
 
     [Fact]
+    public void VertexFunctionsBindOnlyTheTexturesTheyName()
+    {
+        MaterialTextureSlot[] own = [new("cloud", MaterialTextureKind.Volume), new("height", MaterialTextureKind.Data)];
+        MaterialTextureSlot[] globals = [new("heat", MaterialTextureKind.Data), new("tint", MaterialTextureKind.Color)];
+        Assert.Equal("", AssetPrep.VertexTextures("v.position.y += wind.x; // not height\n", own, globals));
+        // The volume stays with the surface function.
+        string text = AssetPrep.VertexTextures("textureLod(height, p, 0.) + textureLod(tint, p, 0.) + cloud", own, globals);
+        Assert.Contains("binding=2) uniform texture2D mantisVertexTexture1;", text);
+        Assert.Contains("#define height sampler2D(mantisVertexTexture1, mantisVertexSampler1)", text);
+        Assert.Contains("binding=10) uniform texture2D mantisVertexTexture5;", text);
+        Assert.DoesNotContain("cloud", text);
+        Assert.DoesNotContain("heat ", text);
+
+        Assert.False(Vertex().ReadsTextures);
+        string reads = "@group(0) @binding(2) var t: texture_2d<f32>;\n" + VertexWgsl;
+        Assert.True(new SurfaceVertex("g", reads, reads, reads, reads, reads, reads, reads).ReadsTextures);
+    }
+
+    [Fact]
     public void VertexSourceChecksRunBeforeAnyCompiler()
     {
         const string ok = "void vertex(inout Vertex v, VertexInput i) { v.position.y += .1; }\n";
