@@ -3,7 +3,16 @@ using System.Numerics;
 namespace Mantis.Rendering;
 
 /// <summary>Local bind transform. A root has parent -1. Each parent must precede its children.</summary>
-public readonly record struct Bone(string Name, int Parent, Vector3 Translation, Quaternion Rotation, Vector3 Scale);
+public readonly record struct Bone(string Name, int Parent, Vector3 Translation, Quaternion Rotation, Vector3 Scale)
+{
+    /// <summary>Blend one bone's local transforms, from 0 to 1. The rotation takes the shorter arc.</summary>
+    public static Bone Lerp(Bone a, Bone b, float amount) => amount <= 0 ? a : amount >= 1 ? b : a with
+    {
+        Translation = Vector3.Lerp(a.Translation, b.Translation, amount),
+        Rotation = Quaternion.Normalize(Quaternion.Slerp(a.Rotation, b.Rotation, amount)),
+        Scale = Vector3.Lerp(a.Scale, b.Scale, amount)
+    };
+}
 
 /// <summary>Four indices into the skin's joint palette and their corresponding weights.</summary>
 public readonly record struct SkinWeights(int A, int B, int C, int D, Vector4 Weights);
@@ -197,6 +206,8 @@ public sealed class SkinnedModel
     public IReadOnlyList<SkinPart> Parts { get; }
     public IReadOnlyList<Bone> Bones { get; }
     public IReadOnlyList<MotionClip> Clips { get; }
+    /// <summary>What a loader left out of this rig, such as a texture it cannot read. Empty for a complete import.</summary>
+    public IReadOnlyList<string> Diagnostics { get; init; } = [];
     /// <summary>Vertices of all parts.</summary>
     public int VertexCount { get; }
     /// <summary>Triangles of all parts.</summary>
@@ -254,7 +265,7 @@ public sealed class SkinnedModel
         if (!_byName.TryGetValue(name, out var clip))
             throw new ArgumentException($"Unknown motion clip '{name}'.", nameof(name));
         Reset(pose);
-        clip.Apply(pose, seconds, loop);
+        clip.Sample(pose, seconds, loop);
     }
 
     /// <summary>Resolve a unique pose node by name, including sockets outside the joint palette.</summary>
@@ -378,16 +389,29 @@ public sealed class SkinPose
         var parts = _model.Parts;
         if (mode == SkinningMode.Cpu)
             return _cpu ??= [.. parts.Select(p => new Mesh(new Vertex[p.Mesh.Vertices.Length], p.Mesh.Indices)
-                { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading })];
+                {
+                Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
+                Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1
+            })];
         return _gpu ??= [.. parts.Select(p => new Mesh(p.Mesh.Vertices, p.Mesh.Indices)
-            { Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading, Skin = new GpuSkin(p) })];
+            {
+                Surface = p.Mesh.Surface, Material = p.Mesh.Material, Shading = p.Mesh.Shading,
+                Maps = p.Mesh.Maps, Uv1 = p.Mesh.Uv1, Skin = new GpuSkin(p)
+        })];
     }
 
     internal SkinnedModel Model => _model;
 
-    /// <summary>Replace the local transforms, such as an <see cref="Animator"/>'s blend, and deform.</summary>
-    internal void SetLocal(ReadOnlySpan<Bone> local)
+    /// <summary>
+    /// Replace the local transforms and deform, for a pose from an <see cref="Animator"/> or from a game's own blending.
+    /// Pass one entry per bone in <see cref="SkinnedModel.Bones"/> order, with the rig's parents and unit rotations.
+    /// </summary>
+    public void SetLocal(ReadOnlySpan<Bone> local)
     {
+        if (local.Length != _local.Length) throw new ArgumentException("Expected one transform per bone.", nameof(local));
+        for (int i = 0; i < local.Length; i++)
+            if (local[i].Parent != _local[i].Parent)
+                throw new ArgumentException($"Bone {i} has another parent than in the rig. Change copies of SkinnedModel.Bones.", nameof(local));
         local.CopyTo(_local);
         Deform();
     }
@@ -414,17 +438,20 @@ public sealed class SkinPose
         if (!(weight >= 0 && weight <= 1)) throw new ArgumentOutOfRangeException(nameof(weight));
         _model.Sample(_local, first, firstSeconds, loop);
         _model.Sample(_other, second, secondSeconds, loop);
-        for (int i = 0; i < _local.Length; i++)
-        {
-            var a = _local[i];
-            var b = _other[i];
-            _local[i] = weight == 0 ? a : weight == 1 ? b : a with
-            {
-                Translation = Vector3.Lerp(a.Translation, b.Translation, weight),
-                Rotation = Quaternion.Normalize(Quaternion.Slerp(a.Rotation, b.Rotation, weight)),
-                Scale = Vector3.Lerp(a.Scale, b.Scale, weight)
-            };
-        }
+        for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(_local[i], _other[i], weight);
+        Deform();
+    }
+
+    /// <summary>
+    /// Blend two sets of local transforms, such as the previous and the current tick's
+    /// <see cref="Animator.Evaluate(Span{Bone})"/>, for an interpolated Draw. Both need one entry per bone of this rig.
+    /// </summary>
+    public void Blend(ReadOnlySpan<Bone> from, ReadOnlySpan<Bone> to, float amount)
+    {
+        if (!(amount >= 0 && amount <= 1)) throw new ArgumentOutOfRangeException(nameof(amount));
+        if (from.Length != _local.Length || to.Length != _local.Length)
+            throw new ArgumentException("Expected one transform per bone.", from.Length != _local.Length ? nameof(from) : nameof(to));
+        for (int i = 0; i < _local.Length; i++) _local[i] = Bone.Lerp(from[i], to[i], amount);
         Deform();
     }
 
@@ -436,7 +463,13 @@ public sealed class SkinPose
     {
         ArgumentNullException.ThrowIfNull(scene);
         Instance[] instances = [new(placement, color)];
-        foreach (var mesh in _meshes) scene.Batches.Add(new Batch(mesh, instances) { Passes = passes });
+        foreach (var mesh in _meshes)
+        {
+            // Blended and refractive materials draw in the transparent pass and cast no shadow.
+            var pass = mesh.Maps is not { Translucent: true } ? passes
+                : (passes & (RenderPass.Color | RenderPass.Transparent)) != 0 ? RenderPass.Transparent : RenderPass.None;
+            scene.Batches.Add(new Batch(mesh, instances) { Passes = pass });
+        }
     }
 
     private void Deform()

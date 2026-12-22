@@ -275,6 +275,7 @@ public sealed partial class Assets
         int detailBudget = MeshDetailSet.MaxBytes;
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         var sceneBudget = new SceneBudget();
+        var rigBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
         var sceneTextures = new Dictionary<string, (string Path, PreparedTexture Texture)[]>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
@@ -450,7 +451,7 @@ public sealed partial class Assets
                         string file = PathFor(value, id, ".glb");
                         if (!rigFiles.TryGetValue(file, out var rig))
                         {
-                            rig = Decode(id, file, open, ReadRig);
+                            rig = Decode(id, file, open, stream => ReadRig(stream, rigBudget));
                             rigFiles.Add(file, rig);
                         }
                         _rigs.Add(id, rig);
@@ -459,7 +460,8 @@ public sealed partial class Assets
                         _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
-                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null
+                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
+                            Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
                         });
                         break;
                     case "sprites":

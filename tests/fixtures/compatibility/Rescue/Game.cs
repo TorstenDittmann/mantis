@@ -108,7 +108,7 @@ public sealed class ProjectGame : Game
         }
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) =>
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
         (_harbor ??= new Harbor()).Draw(_boat, _saved, Tick, Seed, is3D, aspect, yaw,
             IsComplete ? "ALL SAFE" : Tick < _signalUntil ? _signal : "RESCUE");
 }

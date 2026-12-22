@@ -46,6 +46,8 @@ The starter is a small boat rescue. Move next to each duckling and press Space. 
 
 Add `--watch` to `mantis play` to [hot reload](hot-reload.md) edited textures, models, materials and surface shaders without restarting. The game keeps its tick and state. A broken file leaves the last good version on screen.
 
+Use `mantis live` to keep a [browser page](live.md) open that swaps in C# and asset changes while the scene runs, for example while an agent works on the game.
+
 - `Game.cs` defines the game. `Harbor.cs` builds its scene. Replace both to create a different game.
 - `Game.csproj` references the C# API and embeds the files in `Assets/`. The generated `Mantis.local.props` points your IDE to the selected SDK. Successful builds with the installed tool refresh unmodified generated hints after an [SDK upgrade](upgrades.md). It is ignored by Git. On another machine, use the installed tool or set `MANTIS_ROOT` to a trusted checkout.
 - `mantis` recognizes Game.csproj in the working directory. From another directory use `mantis run --project /path/to/game`. Paths to replays, recordings and exports are relative to the caller. Use `mantis mcp --project /path/to/game` to opt a specific project into the agent server.
@@ -105,9 +107,8 @@ The public entry point is `MantisProject.ProjectGame`, a class with a parameterl
 | `IsComplete` and `Succeeded` | Stop the game at a terminal state. Override Succeeded if losing is also terminal. |
 | `Replay` | Return a sparse sequence of strictly increasing ticks and actions. The runner supports 36,000 ticks in a single file and 216,000 with `--segments DIR`. |
 | `Title` and `ActionLabel` | Name the game and its primary action in the player. |
-| `Draw(is3D, aspect, yaw)` | Construct a scene from the current state. Use radians for yaw. Avoid changing the world. |
+| `Draw(is3D, aspect, yaw, blend)` | Construct a scene `blend` of the way from the previous tick (0) to the current tick (1). Use radians for yaw. Avoid changing the world. See [smooth motion](#smooth-motion-on-fast-displays). |
 | `Output` | Read-only in practice. Hosts set the pixel size of the window, canvas or capture before each `Draw`. Use it for layout, never in `OnTick`. A [lens](screen-shaders.md#size-pixels-by-rows) can size its pixels in rows without it. |
-| `Interpolates` and `Draw(is3D, aspect, yaw, blend)` | Optional. Set `Interpolates` and draw `blend` of the way from the previous tick (0) to the current tick (1). Live hosts then present every display refresh, so 120 Hz and faster displays show smooth motion. See [smooth motion](#smooth-motion-on-fast-displays). |
 | `Cinematic`, `Orbits` and `ViewerOrbit` | Optional. A cinematic game plays its replay on a loop with no game controls. Set `Orbits` as well to let viewers drag to turn the camera around its target, scroll or pinch to zoom, and double-click or press C to reset. Hosts set `ViewerOrbit` (a `ViewOrbit` of yaw, pitch and zoom) before each `Draw`. Apply it to the camera only, never in `OnTick`. [First Light](../samples/FirstLight) uses it. |
 | `SoundFor(GameEvent)` | Optionally return a cached mono clip for a live event. Return null for silence. |
 
@@ -117,9 +118,35 @@ A scene contains a camera matrix, clear color, an optional RGBA atlas and ordere
 
 ### Smooth motion on fast displays
 
-Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The tick rate does not depend on the frame rate. Desktop play presents at the display's refresh rate. By default a game draws whole ticks, so a 144 Hz display shows each tick about 2.4 times. The browser player redraws such a game only when a tick, the camera or the canvas changes. With interpolation, it draws on every `requestAnimationFrame` the device can keep up with.
+Gameplay always advances at a fixed 60 ticks per second, so replays, recordings and network sessions stay deterministic. The frame rate is separate. While a game runs, desktop play draws at the display's refresh rate and the browser player draws on every `requestAnimationFrame` the device can keep up with. Every frame shows a moment between the last two ticks, so motion is as smooth as the display allows. There is nothing to turn on.
 
-To fill those frames, override `Interpolates` to return true and implement the four-argument `Draw`. The host passes the fraction of a tick elapsed since the last step. Keep the previous tick's presentation values, such as positions or the camera, in `OnReset` and `OnTick`, then blend them with `Vector3.Lerp` or `Quaternion.Slerp`. Interpolation shows the world up to one tick (16.7 ms) late. Paused, finished and pinned views, captures and headless tools draw with a blend of 1 or call the three-argument overload, so both must agree on the current tick. Never change gameplay state while drawing. [Astrolabe](../samples/Astrolabe) evaluates its camera track at a fractional tick.
+The host passes `blend`, the fraction of a tick elapsed since the last step. A game that ignores it still runs, but its motion only advances 60 times per second. Use it in one of two ways:
+
+- **Motion that follows a clock.** Evaluate it at `TickAt(blend)`, the tick with its fraction. Divide by 60 for seconds. Use this for `Lighting.EyeTime`, animated materials, authored camera tracks, particles and fades. An event that happened on this tick lies up to one tick ahead of the picture, so clamp its age to zero.
+- **Simulated motion.** Keep the previous tick's positions, angles or camera in `OnTick`, and blend them with the current ones using `Vector3.Lerp`, `JointPose.Lerp` or, for skeletons, [`SkinPose.Blend`](animation.md#blend-between-ticks). A [`CameraDirector`](cameras.md) does this for you.
+
+```csharp
+private Vector3 _boat, _lastBoat;
+
+protected override void OnReset() => _boat = _lastBoat = Start;     // Nothing to blend from yet.
+
+protected override void OnTick(GameInput input)
+{
+    _lastBoat = _boat;
+    // ... move the boat ...
+}
+
+public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
+{
+    var boat = Vector3.Lerp(_lastBoat, _boat, blend);
+    float seconds = (float)TickAt(blend) / 60;
+    // ... build the scene ...
+}
+```
+
+Set the previous value to the current one in `OnReset`, and after a teleport, a camera cut or a restored checkpoint, so those jump instead of sliding across the scene. Rules, HUD numbers and anything that appears or disappears can use the current tick.
+
+The picture is up to one tick (16.7 ms) behind the simulation. Paused, finished and pinned views, captures and headless tools draw with a blend of 1, which must show exactly the current tick. `Draw(is3D, aspect, yaw)` is a shorthand for that. Never change gameplay state while drawing. `dotnet run tests/smooth-motion-smoke.cs` checks these rules on the samples in this repository.
 
 For sound, list Ogg Vorbis or WAV recordings in the manifest's `sounds` section and read them with `Assets.Sound(id)`, or generate clips with `SoundClip.Sweep`, `SoundClip.Notes` or mono samples at 24 kHz passed to `new SoundClip(samples)`. Cache them outside the simulation. See [spatial audio](audio.md) for buses, effects and voice priorities. Desktop play uses the operating system's audio service through [Mantis.Platform](../src/Mantis.Platform/README.md) and browser play uses Web Audio after user interaction. Press M to mute. Headless runs, offscreen captures and verification do not require sound output.
 

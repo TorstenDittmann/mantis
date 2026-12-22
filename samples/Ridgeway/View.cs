@@ -1,12 +1,13 @@
 using System.Numerics;
 using Mantis.Core;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
-/// <summary>Draws the ground by slope and height, the wall, the two places and the courier with its route.</summary>
+/// <summary>Draws the ground with its materials, the wall, the two places and the courier with its route.</summary>
 internal sealed class View : IDisposable
 {
     private static readonly Vector3 Sun = Vector3.Normalize(new(-.35f, .75f, .6f));
@@ -17,7 +18,12 @@ internal sealed class View : IDisposable
 
     public View(ProjectGame game)
     {
-        _ground = new(game.Terrain, Tint) { Material = new PbrMaterial(Vector4.One, 0, .95f) };
+        _ground = new(game.Terrain)
+        {
+            Materials = game.Materials,
+            Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
+                .With("turf", GroundTextures.Turf).With("stone", GroundTextures.Stone).With("earth", GroundTextures.Earth),
+        };
         _wall = new(game.Voxels, id => id == 1 ? new(.62f, .42f, .3f, 1) : new(.52f, .33f, .24f, 1));
     }
 
@@ -27,16 +33,10 @@ internal sealed class View : IDisposable
         _wall.Dispose();
     }
 
-    private static Vector4 Tint(Vector3 position, Vector3 normal)
+    public Scene Draw(ProjectGame game, float blend, float aspect)
     {
-        var grass = Vector3.Lerp(new(.17f, .27f, .08f), new(.33f, .38f, .13f), Math.Clamp(position.Y / 9, 0, 1));
-        var rock = Vector3.Lerp(new(.36f, .31f, .26f), new(.5f, .47f, .43f), Math.Clamp(position.Y / 16, 0, 1));
-        return new(Vector3.Lerp(rock, grass, Math.Clamp((normal.Y - .74f) * 7, 0, 1)), 1);
-    }
-
-    public Scene Draw(ProjectGame game, float aspect)
-    {
-        var target = game.Feet + new Vector3(7, 1, -2);
+        var feet = game.Feet(blend);
+        var target = feet + new Vector3(7, 1, -2);
         var eye = target + new Vector3(-30, 32, 17);
         // Stay above the hills between the camera and the courier.
         eye.Y = Max(eye.Y, game.Terrain.Height(eye.X, eye.Z) + 6);
@@ -52,7 +52,6 @@ internal sealed class View : IDisposable
 
         Hut(scene, game.Place(false), new(.75f, .3f, .2f, 1));
         Hut(scene, game.Place(true), new(.2f, .4f, .7f, 1));
-        var feet = game.Feet;
         Box(scene, feet + new Vector3(0, .8f, 0), new(1, 1.6f, 1), new(.9f, .75f, .2f, 1));
         Box(scene, feet + new Vector3(0, 1.95f, 0), new(.6f), new(.85f, .66f, .5f, 1));
         if (game.Outbound) Box(scene, feet + new Vector3(-.65f, 1.1f, 0), new(.4f, .8f, .8f), new(.45f, .28f, .16f, 1));

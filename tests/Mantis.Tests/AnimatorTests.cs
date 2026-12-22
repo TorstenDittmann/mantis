@@ -336,7 +336,7 @@ public sealed class AnimatorTests
         public override Replay<GameInput> Replay { get; } = new([
             new(40, GameInput.Use), new(41, GameInput.North), new(150, GameInput.Use), new(220, GameInput.East),
             new(300, GameInput.Use), new(400, GameInput.None)]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
 
         protected override void OnReset() => _animator.Reset();
 

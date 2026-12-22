@@ -9,7 +9,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Rigid-body physics](physics.md#rigid-bodies) with spheres, convex hulls and compound shapes, plus [hinges, springs and ropes](physics.md#joints) that can break. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
 - [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
-- [Seeded heightmap terrain](terrain.md) with streaming, digging, saved edits and detail levels that meet without cracks
+- [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, saved edits and detail levels that meet without cracks
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
@@ -57,6 +57,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Deterministic replay](replay.md) with seeded runs, [recorded inputs](commands.md), [checkpoints](checkpoints.md) and live takeover
 - [Headless tests](testing.md) with state assertions, replay verification and an option to stop on a named event
 - [Recording comparisons](replay.md#find-the-first-difference) that report the first changed tick, object, field and values
+- [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work
 - [Side-by-side reviews](replay.md#review-a-change) with a shared timeline, event history and playable browser builds
 - [Object picking and camera bookmarks](picking.md), [render pass captures and pixel inspection](render-debug.md)
 - [CPU geometry audits](geometry-audit.md) and [frame profiling](render-profiling.md) with per-pass GPU timings on supported hardware

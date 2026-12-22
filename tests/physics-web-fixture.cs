@@ -12,7 +12,7 @@ public sealed class ProjectGame : Game
     public override string Title => "Fast contacts";
     public override Replay<GameInput> Replay { get; } = new([new(60, GameInput.None)]);
     public override bool IsComplete => Tick == 60;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
 
     private Trial _crossing, _bounce, _push;
     protected override void OnReset() => _crossing = _bounce = _push = default;

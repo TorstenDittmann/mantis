@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "ea53594d462e9824f9a9fc4fd96da6e030fcac8cbc43de6d3464c1d00d08fea4",
+  "fingerprint": "9ca43f9ba504dac6b4505ec4aa3658f1b63dddc32a1653afb444e6d413f9d7ef",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original sounds and surface function by the Mantis authors, MIT",
@@ -40,10 +40,10 @@
     "Prepared/11d18238270a374828a9957e8f5f09bccf7281ebe9f7b1fb427899588df793c5.wav": "11d18238270a374828a9957e8f5f09bccf7281ebe9f7b1fb427899588df793c5",
     "Prepared/513c2f5604ff4e71203e42451c4c54f4e9930303adff58131972e821d4288935.wav": "513c2f5604ff4e71203e42451c4c54f4e9930303adff58131972e821d4288935",
     "Prepared/610738b6a445340a478121d3e652b165a1af7cab46b47eeae2f3b940486fde03.wav": "610738b6a445340a478121d3e652b165a1af7cab46b47eeae2f3b940486fde03",
+    "Prepared/76c60fb12c9b16c1f18d9ebe278b2cb2c411c66acdd2b7f27ada12f7f5f4bf46.surface": "9c2645ee30f4645d86402f131c43890031ede087a198222ed17c9b5d275d7210",
     "Prepared/925ff5098c34fc94f565bab9c9ceb5655ed4d024cb3ba0e025ac20d35fcfb927.wav": "925ff5098c34fc94f565bab9c9ceb5655ed4d024cb3ba0e025ac20d35fcfb927",
-    "Prepared/a07bc5e2597e19fc3403b2fb1f1d4c30ec097a92d23e96870475543ce3b77266.surface": "9c2645ee30f4645d86402f131c43890031ede087a198222ed17c9b5d275d7210",
     "Prepared/e945e7bd895b0db7116354038dbb640c94e2bcff506818b12c503cdbfd7d689a.wav": "e945e7bd895b0db7116354038dbb640c94e2bcff506818b12c503cdbfd7d689a",
-    "manifest.json": "d5eaaf498a5677e136e4216d3fca9faee6f65becfbb07b00b5d57e74bcbc3ad0"
+    "manifest.json": "b4b4d8b532edf4a36d878198b9eb1c705002cf2f475f389b787858f093f1a963"
   },
   "toolVersion": "0.4.0-beta.7",
   "target": "universal"

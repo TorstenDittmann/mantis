@@ -28,9 +28,9 @@ internal sealed class View
     private static Mesh Cube(Vector4 color, float roughness) =>
         new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(color, 0, roughness) };
 
-    public Scene Draw(ProjectGame game, float aspect)
+    public Scene Draw(ProjectGame game, float blend, float aspect)
     {
-        float seconds = game.Tick / 60f;
+        float seconds = game.Seconds(blend);
         foreach (var blast in game.Blasts) _effects.Record(blast, Blast);
         _effects.Advance(seconds);
         var scene = new Scene
@@ -50,9 +50,9 @@ internal sealed class View
             for (int p = 0; p < _pieces.Length; p++)
             {
                 if (hall.State(p) == StructurePieceState.Removed) continue;
-                var (position, orientation) = hall.Pose(p);
+                var stone = game.Stone(p, blend);
                 float tone = .86f + .14f * (p * 7 % 11) / 10;
-                Add(scene, _pieces[p], CreateFromQuaternion(orientation) * CreateTranslation(position), new(tone, tone, tone, 1));
+                Add(scene, _pieces[p], CreateFromQuaternion(stone.Rotation) * CreateTranslation(stone.Position), new(tone, tone, tone, 1));
             }
         // A red charge on every pillar that is still to go, blinking while its fuse burns.
         for (int i = game.Fired; i < ProjectGame.Charges.Length && !game.Away; i++)
@@ -75,13 +75,14 @@ internal sealed class View
             foreach (var porter in game.Crew)
             {
                 var agent = porter.Agent;
+                var at = Vector3.Lerp(porter.Before, agent.Position, blend);
                 var color = Hue(porter.Id);
-                Box(scene, _paint, agent.Position + new Vector3(0, .65f, 0), new(.5f, 1.3f, .4f), color);
-                Box(scene, _paint, agent.Position + new Vector3(0, 1.5f, 0), new(.34f), new(.85f, .66f, .5f, 1));
-                if (porter.Carrying) Box(scene, _paint, agent.Position + new Vector3(0, 1.85f, 0), new(.7f, .34f, .5f), new(.86f, .78f, .58f, 1));
+                Box(scene, _paint, at + new Vector3(0, .65f, 0), new(.5f, 1.3f, .4f), color);
+                Box(scene, _paint, at + new Vector3(0, 1.5f, 0), new(.34f), new(.85f, .66f, .5f, 1));
+                if (porter.Carrying) Box(scene, _paint, at + new Vector3(0, 1.85f, 0), new(.7f, .34f, .5f), new(.86f, .78f, .58f, 1));
                 if (agent.Path is not { } path) continue;
-                var from = agent.Position;
-                foreach (var to in path.Points.Skip(Ahead(path, agent.Position)))
+                var from = at;
+                foreach (var to in path.Points.Skip(Ahead(path, at)))
                 {
                     Line(scene, from + new Vector3(0, .05f, 0), to + new Vector3(0, .05f, 0), color);
                     from = to;

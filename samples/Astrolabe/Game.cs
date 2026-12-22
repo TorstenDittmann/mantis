@@ -32,17 +32,11 @@ public sealed class ProjectGame : Game
         }
     };
 
-    public override bool Interpolates => true;
-
-    public override Scene Draw(bool is3D, float aspect, float yaw) => Draw(_shot, aspect);
-
     // The track is a function of time, so a fractional tick places the camera between
-    // the previous and current ticks on displays faster than 60 Hz.
+    // the previous and current ticks.
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
-        Draw(CameraTrack.At(Math.Max(0, Tick - 1 + (double)blend)), aspect);
-
-    private Scene Draw(CameraTrack shot, float aspect) =>
-        (_stage ??= new(Dress(Assets.Load(typeof(ProjectGame).Assembly).Scene("clock"), "brass", .4f))).Draw(shot, aspect);
+        (_stage ??= new(Dress(Assets.Load(typeof(ProjectGame).Assembly).Scene("clock"), "brass", .4f)))
+            .Draw(CameraTrack.At(TickAt(blend)), aspect);
 }
 
 internal readonly record struct CameraTrack(Vector3 Eye, Vector3 Aim, float Phase)

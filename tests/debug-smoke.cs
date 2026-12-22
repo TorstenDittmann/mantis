@@ -362,7 +362,7 @@ partial class Program
                 Panel("faulty", 1.2f);
             }
 
-            public override Scene Draw(bool is3D, float aspect, float yaw) => _scene;
+            public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => _scene;
         }
 
         """;

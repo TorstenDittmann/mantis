@@ -276,7 +276,7 @@ public sealed class LoopingAudioTests
         public override bool IsComplete => false;
         public override JsonObject State => new() { ["tick"] = Tick };
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         protected override void OnReset() { }
         protected override void OnTick(GameInput input) => Emit(new("sting", "music"));
         public override SpatialSound? SpatialSoundFor(GameEvent item) =>
@@ -292,7 +292,7 @@ public sealed class LoopingAudioTests
         public override bool IsComplete => false;
         public override JsonObject State => new() { ["tick"] = Tick };
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         protected override void OnReset() { }
         protected override void OnTick(GameInput input) { if (Ping) Emit(new("ping", "bell")); }
         public bool Ping;

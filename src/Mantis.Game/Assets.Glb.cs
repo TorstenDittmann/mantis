@@ -9,7 +9,20 @@ public sealed partial class Assets
 {
     // One JSON chunk and one embedded BIN chunk. The same parser runs on desktop and WASM.
     private static Mesh ReadGlb(Stream stream) => ReadContainer(stream, static glb => glb.Flatten());
-    private static SkinnedModel ReadRig(Stream stream) => ReadContainer(stream, static glb => glb.Skin());
+
+    /// <summary>
+    /// Read a skinned model with its skeleton and clips from a self-contained GLB 2.0 stream, like an entry in the
+    /// manifest's rigs section. Embedded PNG textures stay on the parts' meshes. Any other texture is left out
+    /// and named in <see cref="SkinnedModel.Diagnostics"/>. The caller owns the stream.
+    /// </summary>
+    public static SkinnedModel ReadRig(Stream glb)
+    {
+        ArgumentNullException.ThrowIfNull(glb);
+        return ReadRig(glb, new SceneBudget());
+    }
+
+    // Charge the images of every rig in a manifest to one budget.
+    private static SkinnedModel ReadRig(Stream glb, SceneBudget budget) => ReadContainer(glb, file => file.Skin(budget));
 
     private static T ReadContainer<T>(Stream stream, Func<Glb, T> import)
     {
@@ -99,6 +112,8 @@ public sealed partial class Assets
         private readonly JsonElement[] _accessors = Table(root, "accessors");
         private readonly JsonElement[] _materials = Table(root, "materials");
         private int _bufferSize;
+        // A rig leaves out textures it cannot read. A static mesh never has any.
+        private bool _skipTextures;
 
         private static JsonElement[] Table(JsonElement obj, string name)
         {
@@ -128,7 +143,7 @@ public sealed partial class Assets
             if (_bufferSize <= 0 || _bufferSize > data.Length || data.Length - _bufferSize > 3)
                 throw new InvalidDataException("Invalid GLB buffer length.");
             foreach (var view in _views)
-                if (!textured && view.TryGetProperty("extensions", out _))
+                if ((skinned || !textured) && view.TryGetProperty("extensions", out _))
                     throw new InvalidDataException("Compressed or extended GLB buffer views are unsupported.");
             return root.GetProperty("scenes")[Number(root, "scene")];
         }
@@ -167,11 +182,11 @@ public sealed partial class Assets
         private Vector4 Tint(int index)
         {
             var material = _materials[index];
-            if (material.TryGetProperty("normalTexture", out _) || material.TryGetProperty("occlusionTexture", out _) ||
-                material.TryGetProperty("emissiveTexture", out _))
+            if (!_skipTextures && (material.TryGetProperty("normalTexture", out _) || material.TryGetProperty("occlusionTexture", out _) ||
+                material.TryGetProperty("emissiveTexture", out _)))
                 throw new InvalidDataException("GLB textures are unsupported.");
             if (!material.TryGetProperty("pbrMetallicRoughness", out var pbr)) return Vector4.One;
-            if (pbr.TryGetProperty("baseColorTexture", out _) || pbr.TryGetProperty("metallicRoughnessTexture", out _))
+            if (!_skipTextures && (pbr.TryGetProperty("baseColorTexture", out _) || pbr.TryGetProperty("metallicRoughnessTexture", out _)))
                 throw new InvalidDataException("GLB textures are unsupported.");
             if (!pbr.TryGetProperty("baseColorFactor", out var factor)) return Vector4.One;
             var c = Values(factor, 4);
@@ -179,7 +194,7 @@ public sealed partial class Assets
         }
 
         private void Append(JsonElement primitive, Matrix4x4 world, Matrix4x4 normals,
-            List<SkinWeights>? weights = null, int paletteSize = 0)
+            List<SkinWeights>? weights = null, int paletteSize = 0, Slot? mapped = null, List<Vector2>? secondary = null)
         {
             var attributes = primitive.GetProperty("attributes");
             if (Number(primitive, "mode", 4) != 4 || primitive.TryGetProperty("targets", out _) ||
@@ -202,7 +217,12 @@ public sealed partial class Assets
             var influence = Optional("WEIGHTS_0");
             if (weights != null && (joints.Count == 0 || influence.Count == 0))
                 throw new InvalidDataException("Each skinned primitive requires JOINTS_0 and WEIGHTS_0.");
-            var tint = primitive.TryGetProperty("material", out var m) ? Tint(m.GetInt32()) : Vector4.One;
+            var uv1 = mapped != null ? Optional("TEXCOORD_1") : default;
+            for (int i = 0; i < 5; i++)
+                if (mapped?.Maps[i] is { } map && (map.TexCoord == 0 ? uv : uv1).Count == 0)
+                    throw new InvalidDataException($"Missing TEXCOORD_{map.TexCoord} for the texture of material '{mapped.Name}'.");
+            // A mapped mesh keeps its factors in Mesh.Material. Any other bakes the base color into its vertices.
+            var tint = mapped == null && primitive.TryGetProperty("material", out var m) ? Tint(m.GetInt32()) : Vector4.One;
             var indices = primitive.TryGetProperty("indices", out var ix) ? Accessor(ix, "indices") : default;
             int count = indices.Count == 0 ? position.Count : indices.Count;
             int start = _vertices.Count;
@@ -218,7 +238,10 @@ public sealed partial class Assets
                 var c = tint;
                 if (color.Count != 0)
                     c *= new Vector4(color.Vector(i), color.Dimensions == 4 ? color.Float(i, 3) : 1);
-                _vertices.Add(new Vertex(point, n, new(Srgb(c.X), Srgb(c.Y), Srgb(c.Z), c.W), tex));
+                if (mapped == null) c = new(Srgb(c.X), Srgb(c.Y), Srgb(c.Z), c.W);
+                else if (!UnitColor(c)) throw new InvalidDataException("Expected linear COLOR_0 values in [0,1].");
+                _vertices.Add(new Vertex(point, n, c, tex));
+                secondary?.Add(uv1.Count == 0 ? default : new(uv1.Float(i, 0), uv1.Float(i, 1)));
             }
 
             int Index(int offset)

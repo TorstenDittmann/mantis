@@ -16,7 +16,7 @@
     <Compile Include="../Mantis.Desktop/HostRequest.cs" Link="HostRequest.cs" />
     <ProjectReference Include="../../benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
     <InternalsVisibleTo Include="Mantis.Tests" />
-    <EmbeddedResource Include="Review/Assets/*" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Review/Assets/*;Live/*" LogicalName="%(Filename)%(Extension)" />
     <!-- Prepared surface functions compile against the engine's lit template. -->
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/lit.frag" LogicalName="surface-template.frag" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/post.frag" LogicalName="screen-template.frag" />

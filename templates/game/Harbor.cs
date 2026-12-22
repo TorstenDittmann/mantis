@@ -16,7 +16,7 @@ internal sealed class Harbor
     private Instance[] _coast = [];
     private int? _seed;
 
-    public Scene Draw((int X, int Y) boat, bool[] saved, int tick, int seed, bool is3D, float aspect, float yaw, string signal)
+    public Scene Draw(Vector2 boat, bool[] saved, float seconds, int seed, bool is3D, float aspect, float yaw, string signal)
     {
         float angle = yaw + .32f;
         float size = is3D ? Math.Max(8.6f, 9.2f / aspect) : Math.Max(7.2f, 8 / aspect);
@@ -37,13 +37,12 @@ internal sealed class Harbor
         _scene.Add(Geometry.Cube, _coast);
 
         _parts.Clear();
-        float t = tick / 60f;
-        Tug(boat.X - 3, boat.Y - 2, t);
+        Tug(boat.X - 3, boat.Y - 2, seconds);
         int rescued = 0;
         for (int i = 0; i < Ducks.Length; i++)
         {
             if (saved[i]) rescued++;
-            else Duck(Ducks[i].X - 3, Ducks[i].Y - 2, t + i);
+            else Duck(Ducks[i].X - 3, Ducks[i].Y - 2, seconds + i);
         }
         _scene.Add(Geometry.Cube, _parts.ToArray());
         Status(signal, rescued, aspect);

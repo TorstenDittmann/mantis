@@ -1,0 +1,14 @@
+{
+  "scenes": {
+    "doorway": "courtyard.glb"
+  },
+  "rigs": {
+    "traveller": "traveller.glb"
+  },
+  "meshes": {
+    "lantern": "lantern.glb"
+  },
+  "fonts": {
+    "ui": "ui.ttf"
+  }
+}

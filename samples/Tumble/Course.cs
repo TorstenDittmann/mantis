@@ -53,14 +53,13 @@ internal sealed class View
         _fixed = _scene.Batches.Count;
     }
 
-    public Scene Draw(BodyIk ik, ReadOnlySpan<Bone> shown, Matrix4x4 placement, IEnumerable<JointPose> balls, Vector3 focus, float aspect)
+    public Scene Draw(Bone[] before, Bone[] shown, float blend, Matrix4x4 placement, IEnumerable<JointPose> balls, Vector3 focus, float aspect)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
         var eye = focus + new Vector3(3.9f, 1.1f, -1.5f);
         _scene.ViewProjection = new CameraPose(eye, focus, .72f).ViewProjection(aspect, .05f, 60);
         _scene.Lighting = new(Lighting.DirectionalShadow(focus, Sun, 5), new(eye, 0), new(Sun, 1), default, default);
-        // The shown pose already includes the feet. A solve without goals only deforms it.
-        ik.Solve(shown, _pose, placement, []);
+        _pose.Blend(before, shown, blend);
         _pose.AddTo(_scene, placement, Vector4.One);
         Instance[] instances = [.. balls.Select(b => new Instance(b.Matrix, Vector4.One))];
         if (instances.Length > 0) _scene.Batches.Add(new(_ball, instances));

@@ -24,7 +24,7 @@ decals.Add(wall, new DecalBox(Center: hit, Normal: Vector3.UnitZ, Size: new(.8f,
 // In Draw, after adding the frame's batches and sorting transparent layers:
 scene.Batches.Add(wall);
 scene.SortTransparent(eye);
-decals.Submit(scene, Tick);
+decals.Submit(scene, (float)TickAt(blend));
 ```
 
 `DecalBox.Center` lies on the surface. `Normal` points out of it toward the side the decal is seen from, and the image projects along the opposite direction. `Size.X` and `Size.Y` are the image width and height. `Size.Z` is the depth that the box reaches into and out of the surface. With no `Angle`, the top of the image faces world +Y, or world −Z on a floor or ceiling. `Angle` turns the image about the normal in radians, for example to point a footprint along a walk.

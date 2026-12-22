@@ -46,10 +46,10 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     public override string Title => "Tumbledown";
     public GameProfile Profile { get; } = new("mantis-tumbledown", version: 1);
     public override bool SupportsViewSwitch => false;
-    public override bool Interpolates => true;
     public override string ActionLabel => "Fire";
     /// <summary>The run ends once every level has been cleared.</summary>
-    public override bool IsComplete => _finished && Tick >= _decided + Curtain;
+    // A complete game stops, so only a run without a player completes. A player may go back for more medals.
+    public override bool IsComplete => !Profile.Enabled && _finished && Tick >= _decided + Curtain;
     public override bool Succeeded => IsComplete;
 
     internal Level Current => _level;
@@ -109,7 +109,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         _history.Clear();
         (_iron, _powder) = (_level.Iron, _level.Powder);
         _charge = _loadedAt = _calm = _held = _slow = _decided = 0;
-        _cleared = false;
+        _cleared = _finished = false;
         _started = Tick;
         _ammo = _iron > 0 ? Ammo.Iron : Ammo.Powder;
         _verdict = Verdict.None;
@@ -164,7 +164,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
             return true;
         }
         if (turn != 0 && turn != before) next += turn;
-        else if (_verdict == Verdict.Won && go && !_finished) next++;
+        else if (_verdict == Verdict.Won && go && next < Level.Levels - 1) next++;
         else return false;
         if (next < 0 || next >= Level.Levels || !Open(next))
         {

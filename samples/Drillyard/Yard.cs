@@ -22,7 +22,7 @@ internal sealed class Yard
         _fixed = _scene.Batches.Count;
     }
 
-    public Scene Draw(Animator animator, Matrix4x4 placement, Vector3 position, float seconds, float aspect,
+    public Scene Draw(Bone[] before, Bone[] now, float blend, Matrix4x4 placement, Vector3 position, float seconds, float aspect,
         ReadOnlySpan<Vector3> prints)
     {
         _scene.Batches.RemoveRange(_fixed, _scene.Batches.Count - _fixed);
@@ -34,7 +34,7 @@ internal sealed class Yard
         _scene.ViewProjection = camera.ViewProjection(aspect, .05f, 80);
         _scene.Lighting = new(Lighting.DirectionalShadow(focus with { Y = .6f }, Sun, 4), new(eye, seconds), new(Sun, 1),
             default, default);
-        animator.Apply(_pose);
+        _pose.Blend(before, now, blend);
         _pose.AddTo(_scene, placement, Vector4.One);
         for (int i = 0; i < prints.Length; i++)
             _prints[i] = new(Matrix4x4.CreateTranslation(prints[i] with { Y = .003f }), new(.12f, .09f, .07f, 1));

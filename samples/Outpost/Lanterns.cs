@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject;
@@ -18,6 +19,7 @@ public sealed partial class ProjectGame
         private static readonly Vector3[] Hooks = [new(-1.15f, 3.06f, GateZ + .72f), new(1.15f, 3.06f, GateZ + .72f)];
         private RigidWorld _world = null!;
         private readonly int[] _lamps = new int[2];
+        private readonly JointPose[] _before = new JointPose[2];
 
         public void Reset()
         {
@@ -28,6 +30,7 @@ public sealed partial class ProjectGame
                 _lamps[i] = _world.Add(RigidMotion.Dynamic, [RigidShape.Box(new(Half, .13f, Half))], Hooks[i] - Vector3.UnitY * (Cord + .13f));
                 _world.AddRope(lintel, _lamps[i], Hooks[i], Hooks[i] - Vector3.UnitY * Cord);
             }
+            Remember();
         }
 
         public void Jolt()
@@ -36,14 +39,25 @@ public sealed partial class ProjectGame
                 _world.ApplyImpulse(id, new Vector3(id == _lamps[0] ? .5f : -.4f, 0, 1.1f) * _world[id].Mass, _world[id].CenterOfMass);
         }
 
-        public void Step() => _world.Step();
+        public void Step()
+        {
+            Remember();
+            _world.Step();
+        }
 
-        public IEnumerable<(Vector3 Hook, Matrix4x4 Pose)> Poses()
+        private void Remember()
+        {
+            for (int i = 0; i < 2; i++) _before[i] = At(i);
+        }
+
+        private JointPose At(int i) => new(_world[_lamps[i]].Position, _world[_lamps[i]].Orientation);
+
+        public IEnumerable<(Vector3 Hook, Matrix4x4 Pose)> Poses(float blend)
         {
             for (int i = 0; i < 2; i++)
             {
-                var body = _world[_lamps[i]];
-                yield return (Hooks[i], Matrix4x4.CreateFromQuaternion(body.Orientation) * Matrix4x4.CreateTranslation(body.Position));
+                var body = JointPose.Lerp(_before[i], At(i), blend);
+                yield return (Hooks[i], Matrix4x4.CreateFromQuaternion(body.Rotation) * Matrix4x4.CreateTranslation(body.Position));
             }
         }
 

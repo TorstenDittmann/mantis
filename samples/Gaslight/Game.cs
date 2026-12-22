@@ -55,7 +55,8 @@ public sealed class ProjectGame : Game
     /// <summary>The first dark garland, counted from the near end of the street.</summary>
     public static int DarkGarland(int tick) => (10 - tick / 30 % 10) % 10;
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_market ??= new()).Draw(Tick, _camera, _crowd, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_market ??= new())
+        .Draw((float)TickAt(blend), Street.Camera((float)TickAt(blend)), _crowd, blend, aspect);
 }
 
 internal sealed class Market
@@ -179,15 +180,15 @@ internal sealed class Market
         _scene.Batches.Add(_dark.Bind(hat, RenderPass.Color));
     }
 
-    private void Place(Crowd crowd)
+    private void Place(Crowd crowd, float blend)
     {
         foreach (var s in crowd.Shoppers)
         {
-            var agent = crowd[s];
-            float pace = Min(1, agent.Velocity.Length() / .5f), stride = s.Walked * 4.4f;
+            var at = Stance.Lerp(s.Before, s.Now, blend);
+            float pace = Min(1, at.Speed / .5f), stride = at.Walked * 4.4f;
             float bob = .018f * pace * Abs(Sin(stride));
             float height = .94f + .13f * (s.Id * 7 % 11 / 10f);
-            var body = CreateScale(height) * CreateRotationY(s.Heading) * CreateTranslation(agent.Position + Vector3.UnitY * bob);
+            var body = CreateScale(height) * CreateRotationY(at.Heading) * CreateTranslation(at.Position + Vector3.UnitY * bob);
             _coats[s.Id] = new(CreateScale(1.08f, 1, .8f) * CreateRotationY(.05f * pace * Sin(stride)) * body, Coats[s.Id % Coats.Length]);
             _heads[s.Id] = new(body, Vector4.One);
             // A brimmed hat for some, a cap for the others, then two boots.
@@ -203,9 +204,9 @@ internal sealed class Market
         }
     }
 
-    public Scene Draw(int tick, CameraPose camera, Crowd crowd, float aspect)
+    public Scene Draw(float tick, CameraPose camera, Crowd crowd, float blend, float aspect)
     {
-        Place(crowd);
+        Place(crowd, blend);
         _scene.ViewProjection = camera.ViewProjection(aspect, .1f, Street.FarPlane);
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 0, -59), Street.Moon, 130), new(camera.Eye, 0),
             new(Street.Moon, Street.Exposure), default, default);

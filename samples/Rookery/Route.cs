@@ -22,13 +22,14 @@ public static class Route
 
     public static int Length => Shots[^1].Start + Shots[^1].Length;
 
-    public static Shot ShotAt(int frame) => Shots.Last(s => frame >= s.Start);
+    public static Shot ShotAt(float frame) => Shots.Last(s => frame >= s.Start);
 
-    public static CameraPose Camera(int frame, float half)
+    /// <summary>The camera at a moment of the route. A fraction lies between two frames, for displays faster than 60 Hz.</summary>
+    public static CameraPose Camera(float frame, float half)
     {
         frame = Math.Clamp(frame, 0, Length - 1);
         var shot = ShotAt(frame);
-        float t = Ease((frame - shot.Start) / (float)(shot.Length - 1));
+        float t = Ease(Math.Min(1, (frame - shot.Start) / (shot.Length - 1)));
         float fov = 65 * PI / 180;
         switch (shot.Name)
         {

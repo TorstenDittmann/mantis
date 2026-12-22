@@ -14,7 +14,7 @@ public sealed class ProjectGameTests
     {
         public override string Title => "Counter";
         public override Replay<GameInput> Replay { get; } = new([new(2, GameInput.Use), new(4, GameInput.Use)]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         public override bool IsComplete => Tick == 6;
         public override bool Succeeded => IsComplete && _count == Seed + 2;
         private int _count;

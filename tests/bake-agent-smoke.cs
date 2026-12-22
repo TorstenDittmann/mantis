@@ -137,7 +137,7 @@ partial class Program
             }.Add(Room);
         }
 
-        public override Scene Draw(bool is3D, float aspect, float yaw)
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
         {
             var scene = new Scene
             {

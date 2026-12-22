@@ -57,7 +57,7 @@ public sealed class ProjectGame : Game
     public override Replay<GameInput> Replay { get; } = new([new(Length, GameInput.None)]);
 
     /// <summary>How far the vestry door has swung, from 0 to 1.</summary>
-    public static float Swing(int tick)
+    public static float Swing(float tick)
     {
         float t = Math.Clamp((tick - DoorStart) / (float)(DoorOpen - DoorStart), 0, 1);
         return t * t * (3 - 2 * t);
@@ -141,7 +141,7 @@ public sealed class ProjectGame : Game
     // Sunlight through the arch and the lamps' bounces. Run `mantis bake` after moving a wall, a lamp or the sun.
     public override IEnumerable<LightBake> LightBakes() => [(_view ??= new()).Bake()];
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new()).Draw(_pose, Swing(Tick), aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(Walk.At((float)TickAt(blend)), Swing((float)TickAt(blend)), aspect);
 }
 
 /// <summary>The listener's route: keyframes eased one into the next.</summary>
@@ -166,7 +166,7 @@ public static class Walk
         (ProjectGame.Length, new(8.2f, 0, -7), PI / 2)
     ];
 
-    public static Pose At(int tick)
+    public static Pose At(float tick)
     {
         tick = Math.Clamp(tick, 0, ProjectGame.Length);
         int i = 0;

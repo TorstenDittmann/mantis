@@ -173,6 +173,11 @@ vec4 precipitation(vec3 eye, vec3 ray, float dist, float time, vec3 sky, vec3 su
     return vec4(sum, covered);
 }
 
+vec3 unitOr(vec3 v, vec3 fallback) {
+    float length2 = dot(v, v);
+    return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
+}
+
 float phase(float g, float c) {
     float d = 1. + g * g - 2. * g * c;
     return (1. - g * g) / (4. * pi * d * sqrt(d));
@@ -264,7 +269,9 @@ void main() {
     float d = texelFetch(sceneDepth, texel, 0).r;
     bool sky = d >= SKY_DEPTH;
     vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
-    vec3 eye = EYE.xyz, l = normalize(SUN.xyz);
+    vec3 eye = EYE.xyz, l = unitOr(SUN.xyz, vec3(0.));
+    // Indoor scenes may have no sun. A zero direction then scatters no sunlight.
+    float sunScale = dot(l, l) > 0. ? FOG_LIGHT.x : 0.;
     vec3 path = hit.xyz / hit.w - eye;
     float dist = length(path);
     if (!(dist > 1e-5) || !(dist < 1e30)) {
@@ -285,7 +292,7 @@ void main() {
     ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), max(grid.xy - 1., vec2(0.))));
     int volumes = int(AMBIENT.w);
     bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
-    float sunPhase = pi * FOG_LIGHT.x * phase(g, dot(ray, l));
+    float sunPhase = pi * sunScale * phase(g, dot(ray, l));
     float haze = .012 * WEATHER_OPEN.w + .03 * WEATHER_WIND.z;
     vec3 scattered = vec3(0.);
     float transmittance = 1.;
@@ -329,7 +336,7 @@ void main() {
         if (end > start && horizon > 0.) {
             int cloudSteps = max(steps / 2, 4);
             float ct = (end - start) / float(cloudSteps);
-            float cloudPhase = pi * FOG_LIGHT.x * (.12 + phase(.5, dot(ray, l)));
+            float cloudPhase = pi * sunScale * (.12 + phase(.5, dot(ray, l)));
             vec3 cloudLight = vec3(0.);
             float cloudTransmittance = 1.;
             for (int k = 0; k < 128; k++) {

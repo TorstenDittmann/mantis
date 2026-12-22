@@ -19,11 +19,11 @@ return await Check.Run(async () =>
     Invoke("new", project);
     string game = Path.Combine(project, "Game.cs");
     string source = File.ReadAllText(game);
-    const string draw = "public override Scene Draw(bool is3D, float aspect, float yaw) =>";
+    const string draw = "public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>";
     Check.That(source.Contains(draw), "the template's Draw changed");
     // The game starts the town group from Draw and logs once it is ready. It never blocks the page's thread.
     File.WriteAllText(game, source.Replace(draw, """
-        public override Scene Draw(bool is3D, float aspect, float yaw) { Probe.Poll(); return DrawHarbor(is3D, aspect, yaw); }
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) { Probe.Poll(); return DrawHarbor(is3D, aspect, yaw, blend); }
             private static class Probe
             {
                 private static readonly Assets Core = Assets.Load(typeof(ProjectGame).Assembly);
@@ -39,7 +39,7 @@ return await Check.Run(async () =>
                         : $"mantis-packs failed {_town.Task.Exception?.GetBaseException().Message}");
                 }
             }
-            private Scene DrawHarbor(bool is3D, float aspect, float yaw) =>
+            private Scene DrawHarbor(bool is3D, float aspect, float yaw, float blend) =>
         """));
     string assets = Path.Combine(project, "Assets");
     Directory.CreateDirectory(Path.Combine(assets, "town"));

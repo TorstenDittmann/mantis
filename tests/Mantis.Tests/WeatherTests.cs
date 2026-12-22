@@ -286,7 +286,7 @@ public sealed class WeatherTests
         public override bool IsComplete => false;
         public override JsonObject State => new() { ["tick"] = Tick };
         public override Replay<GameInput> Replay { get; } = new([]);
-        public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
         protected override void OnReset() { }
 
         protected override void OnTick(GameInput input)

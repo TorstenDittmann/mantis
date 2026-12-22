@@ -9,7 +9,6 @@ namespace MantisProject;
 public sealed partial class ProjectGame
 {
     private Stage? _stage;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_stage ??= new()).Draw(this, aspect, blend);
 }
 

@@ -72,6 +72,26 @@ public readonly record struct TemporalAntialiasing(float Feedback = .9f)
         return viewProjection * Matrix4x4.CreateTranslation(ndc.X, ndc.Y, 0);
     }
 
+    /// <summary>
+    /// Map a point on the far background from one camera to the previous one: (x, y, 1, 0) in normalized
+    /// device coordinates becomes the previous clip position (x, y, w, 0). A point infinitely far away is a
+    /// direction, so the cameras' positions drop out. Null for an orthographic camera, where a direction has
+    /// no place on the screen.
+    /// </summary>
+    internal static Matrix4x4? FarReprojection(Matrix4x4 current, Matrix4x4 previous)
+    {
+        // Clip x, y and w of the three axis directions. The row of the translation does not apply to them.
+        static Matrix4x4 Directions(Matrix4x4 m) => new(
+            m.M11, m.M12, m.M14, 0,
+            m.M21, m.M22, m.M24, 0,
+            m.M31, m.M32, m.M34, 0,
+            0, 0, 0, 1);
+        Matrix4x4 now = Directions(current), before = Directions(previous);
+        if (!Matrix4x4.Invert(now, out var inverse)) return null;
+        // A camera that did not turn reprojects exactly in place, without rounding.
+        return now == before ? Matrix4x4.Identity : inverse * before;
+    }
+
     internal static Vector2 JitterNdc(Vector2 pixels, int width, int height) =>
         new(2 * pixels.X / width, 2 * pixels.Y / height);
 }

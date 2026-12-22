@@ -69,23 +69,28 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// as HUD layout. Ticks must not read it, since a replay must not depend on the window.
     /// </summary>
     public OutputSize Output { get; set; }
-    /// <summary>Draw the current tick. Captures, headless tools and paused hosts call this overload.</summary>
-    public abstract Scene Draw(bool is3D, float aspect, float yaw);
+    /// <summary>
+    /// Draw part of the way from the previous tick to the current one. A blend of 0 shows the previous
+    /// tick and 1 shows the current tick. Hosts draw every display refresh while the game runs, so motion
+    /// stays smooth at any frame rate and the tick rate never limits it. Paused, finished and captured
+    /// views use a blend of 1.
+    /// <para>
+    /// Evaluate motion that is a function of time at <see cref="TickAt"/>. For simulated motion, keep the
+    /// previous tick's positions, angles or camera in OnTick, and blend them with the current ones. Set both
+    /// to the same value in OnReset and after a teleport or a camera cut, so those never blend. Never change
+    /// gameplay state here.
+    /// </para>
+    /// </summary>
+    public abstract Scene Draw(bool is3D, float aspect, float yaw, float blend);
+
+    /// <summary>Draw the current tick, for captures and headless tools.</summary>
+    public Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
 
     /// <summary>
-    /// Whether <see cref="Draw(bool, float, float, float)"/> uses its blend. Hosts then draw every
-    /// display refresh instead of once per tick, so 120 Hz and faster displays show smooth motion.
+    /// The fractional tick that a blended Draw shows, from the previous tick at 0 to <see cref="Simulation{TInput,TState,TEvent}.Tick"/>
+    /// at 1. It is 0 throughout tick 0, which has no previous tick. Divide by 60 for seconds.
     /// </summary>
-    public virtual bool Interpolates => false;
-
-    /// <summary>
-    /// Draw part of the way from the previous tick to the current one. A blend of 0 shows the
-    /// previous tick's state and 1 shows the current tick, as the other overload does. The
-    /// simulation stays at 60 ticks per second. Keep the previous tick's presentation state, such as positions
-    /// or a camera, in OnReset and OnTick. Never change gameplay state here. Override together
-    /// with <see cref="Interpolates"/>.
-    /// </summary>
-    public virtual Scene Draw(bool is3D, float aspect, float yaw, float blend) => Draw(is3D, aspect, yaw);
+    protected double TickAt(float blend) => Math.Max(0, Tick - 1 + (double)blend);
 
     /// <summary>
     /// Static geometry and lights to bake into lightmaps and probes. mantis bake calls it at tick 0 and writes

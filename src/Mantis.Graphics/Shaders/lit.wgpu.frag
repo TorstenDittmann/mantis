@@ -469,9 +469,16 @@ float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
     return mix(1., exp(-depth), motion.w);
 }
 
+vec3 unitOr(vec3 v, vec3 fallback) {
+    float length2 = dot(v, v);
+    return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
+}
+
 // Take the derivatives before any alpha test discards a pixel of the quad.
 float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
-    float clouds = cloudShadow(world, normalize(sun.xyz), camera.w, cloudLayer, cloudMotion);
+    // Zero without a sun, where clouds cast no shadow.
+    vec3 l = unitOr(sun.xyz, vec3(0.));
+    float clouds = cloudShadow(world, l, camera.w, cloudLayer, cloudMotion);
     if (NO_CASCADES || cascadeView.w < .5) {
 #if defined(WGPU) && !defined(MAPPED)
         // Only a single sun map uses this projection. Mapped vertices keep their
@@ -481,7 +488,6 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
 #endif
         return visibility(shadowCoord) * clouds;
     }
-    vec3 l = normalize(sun.xyz);
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
     return cascadedVisibility(world, b, dpdx, dpdy) * contactShadow(world, b, l, dpdx, dpdy, depthSlope) * clouds;
@@ -654,11 +660,6 @@ vec3 sceneColor(vec2 uv) {
     return (surfaceMode.y > .5 ? c : srgbToLinear(c)) / max(sun.w, 1e-6);
 }
 #endif
-
-vec3 unitOr(vec3 v, vec3 fallback) {
-    float length2 = dot(v, v);
-    return length2 > 1e-20 ? v * inversesqrt(length2) : fallback;
-}
 
 // Each shadow slot owns one atlas row. Point lights use +X, -X, +Y, -Y, +Z, -Z.
 int pointFace(vec3 ray) {

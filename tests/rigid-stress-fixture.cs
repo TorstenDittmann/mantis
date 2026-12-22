@@ -19,7 +19,7 @@ public sealed class ProjectGame : Game
     public override string Title => "Rigid stress";
     public override Replay<GameInput> Replay { get; } = new([new(Total, GameInput.None)]);
     public override bool IsComplete => Tick == Total;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
 
     protected override void OnReset()
     {

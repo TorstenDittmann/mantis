@@ -28,7 +28,7 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
         ["marker"] = new JsonObject { ["active"] = Tick > 239 }
     };
     protected override void OnReset() => _pulses = 0;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => new();
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
     public byte[] CaptureCheckpoint() => BitConverter.GetBytes(_pulses);
     public void RestoreCheckpoint(ReadOnlySpan<byte> data) => _pulses = BitConverter.ToInt32(data);
 }

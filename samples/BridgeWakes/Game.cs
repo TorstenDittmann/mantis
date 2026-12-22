@@ -14,7 +14,6 @@ public sealed partial class ProjectGame : Game
     public override string Title => "The Bridge Wakes";
     public override bool Cinematic => true;
     public override bool SupportsViewSwitch => false;
-    public override bool Interpolates => true;
     public override bool IsComplete => Tick >= End;
     public override Replay<GameInput> Replay { get; } = new([new(End, GameInput.None)]);
     private Stage? stage;
@@ -119,7 +118,6 @@ public sealed partial class ProjectGame : Game
         ["pegY"] = bike.World(Peg).Y
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => Draw(is3D, aspect, yaw, 1);
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
         (stage ??= new()).Draw(At(Max(0, Tick - (1 - blend)) / 60), aspect);
 }

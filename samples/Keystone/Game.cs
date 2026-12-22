@@ -14,6 +14,8 @@ public sealed class Porter(int id, int agent, NavCrowd crowd, BehaviorTree<Porte
     public BehaviorTree<Porter> Tree => tree;
     public bool Carrying { get; set; }
     public int Deliveries { get; set; }
+    /// <summary>Where the porter stood one tick ago, for drawing.</summary>
+    public Vector3 Before { get; set; } = crowd[agent].Position;
     public NavAgent Agent => crowd[agent];
     public bool Warned => yard.Closed;
 
@@ -75,6 +77,8 @@ public sealed class ProjectGame : Game
     private NavCrowd _crowd = null!;
     private RigidWorld _world = null!;
     private Structure? _hall;
+    // Every stone one tick ago. Draw blends from there to its body.
+    private readonly JointPose[] _stones = new JointPose[Hall.Design.Pieces.Count];
     private StructureObstacles _obstacles = null!;
     private byte[] _save = [];
     private bool _fuse;
@@ -104,6 +108,7 @@ public sealed class ProjectGame : Game
         _world = new();
         foreach (var solid in Yard) _world.Add(RigidMotion.Static, [RigidShape.Box(solid.HalfSize)], solid.Center);
         _hall = new(Hall.Design, _world);
+        Remember();
         _mesh = new(Body, Yard);
         _obstacles = new(_mesh);
         _obstacles.Sync(_hall);
@@ -130,6 +135,8 @@ public sealed class ProjectGame : Game
         if (input == GameInput.Use) Act();
         // Nothing happens in the yard while the player is away.
         if (_hall is null) return;
+        Remember();
+        foreach (var porter in _porters) porter.Before = porter.Agent.Position;
         if (_fuse && !_porters.Exists(p => InDanger(p.Agent.Position))) Fire();
         _world.Step();
         _hall.Step();
@@ -153,6 +160,25 @@ public sealed class ProjectGame : Game
             porter.Carrying = !porter.Carrying;
         }
     }
+
+    private void Remember()
+    {
+        for (int p = 0; p < _stones.Length; p++)
+            if (_hall!.State(p) != StructurePieceState.Removed)
+                _stones[p] = Now(p);
+    }
+
+    private JointPose Now(int piece)
+    {
+        var (position, orientation) = _hall!.Pose(piece);
+        return new(position, orientation);
+    }
+
+    /// <summary>A stone between the previous tick (0) and the current one (1).</summary>
+    public JointPose Stone(int piece, float blend) => JointPose.Lerp(_stones[piece], Now(piece), blend);
+
+    /// <summary>Seconds at the same moment.</summary>
+    public float Seconds(float blend) => (float)TickAt(blend) / 60;
 
     private void Act()
     {
@@ -239,5 +265,5 @@ public sealed class ProjectGame : Game
     }
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_view ??= new()).Draw(this, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(this, blend, aspect);
 }

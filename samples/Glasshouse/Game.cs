@@ -37,14 +37,14 @@ public sealed class ProjectGame : Game
         ["tint"] = new JsonObject { ["r"] = Q(_shot.Tint.X), ["g"] = Q(_shot.Tint.Y), ["b"] = Q(_shot.Tint.Z) }
     };
 
-    public override Scene Draw(bool is3D, float aspect, float yaw) => (_garden ??= new()).Draw(_shot, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_garden ??= new()).Draw(Shot.At(TickAt(blend)), aspect);
 }
 
-// The clock is absolute so a seek, a live frame and a replay share the same pose.
+// The clock is absolute so a seek, a live frame between two ticks and a replay share the same pose.
 internal readonly record struct Shot(float Phase, Vector3 Eye, Vector3 Target, Vector3 Tint)
 {
     public const int Length = 960;
-    public static Shot At(int tick)
+    public static Shot At(double tick)
     {
         double a = tick % Length * (Math.Tau / Length);
         float c = (float)Math.Cos(a), s = (float)Math.Sin(a);

@@ -26,6 +26,18 @@
     <OutputPath>bin/$(Configuration)/aot/</OutputPath>
     <EmccExtraCFlags>$(EmccExtraCFlags) -ffile-prefix-map=$([MSBuild]::EnsureTrailingSlash($(NetCoreRoot)))=/dotnet/</EmccExtraCFlags>
   </PropertyGroup>
+  <!-- The page of mantis live replaces Game.dll while it runs. Later code can use an engine or library member that
+       the exported game did not, so keep those whole. Its build stays apart, as above. -->
+  <PropertyGroup Condition="'$(MantisLive)' == 'true'">
+    <DefineConstants>$(DefineConstants);MANTIS_LIVE</DefineConstants>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Configuration)/live/</IntermediateOutputPath>
+    <OutputPath>bin/$(Configuration)/live/</OutputPath>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MantisLive)' == 'true'">
+    <TrimmerRootAssembly Include="Mantis.Core;Mantis.Game;Mantis.Rendering" />
+    <TrimmerRootAssembly Include="System.Private.CoreLib;System.Runtime;System.Collections;System.Collections.Concurrent;System.Linq" />
+    <TrimmerRootAssembly Include="System.Memory;System.Numerics.Vectors;System.Runtime.InteropServices;System.Runtime.Intrinsics;System.Text.Json;System.Threading" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../../Game.csproj" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Graphics/Mantis.Graphics.csproj" />

@@ -27,6 +27,10 @@ public sealed class ProjectGame : Game
     private readonly LimbReach[] _reach = [new(0, .3f), new(1, .3f), new(2, .32f), new(3, .32f)];
     private readonly IkGoal[] _goals = new IkGoal[4];
     private readonly Bone[] _animated = new Bone[Rig.Bones.Count];
+    // The solved pose and the props of the previous and the current tick. Draw blends them.
+    private Bone[] _before = new Bone[Rig.Bones.Count], _solved = new Bone[Rig.Bones.Count];
+    private Matrix4x4 _lastPlacement = Matrix4x4.Identity;
+    private JointPose _lastWheel;
     private readonly SkinPose _pose = Rig.CreatePose(SkinningMode.Gpu);
     private readonly Vector3[] _joints = new Vector3[Rig.Bones.Count];
     private CharacterMotor _motor = new(Vector3.Zero, new(.2f, .85f, .2f));
@@ -55,6 +59,8 @@ public sealed class ProjectGame : Game
         _speed = _pace = _back = _step = _air = 0;
         _arrived = _fastest = 0;
         Pose();
+        _solved.CopyTo(_before, 0);
+        (_lastPlacement, _lastWheel) = (_placement, _wheel);
         _step = 0;
     }
 
@@ -89,6 +95,8 @@ public sealed class ProjectGame : Game
 
     private void Pose()
     {
+        (_before, _solved) = (_solved, _before);
+        (_lastPlacement, _lastWheel) = (_placement, _wheel);
         _animator.Evaluate(_animated);
         var feet = _motor.Feet;
         var root = Matrix4x4.CreateTranslation(feet - Vector3.UnitZ * _back);
@@ -123,7 +131,9 @@ public sealed class ProjectGame : Game
             if (goal.Weight > 0 && foot) goal = goal with { Pole = new Vector3(-side * .8f, .2f, 1) };
             _goals[i] = foot ? goal.Over(_feet.Goals[i]) : goal;
         }
-        _ik.Solve(_animated, _pose, _placement, _goals);
+        _animated.CopyTo(_solved, 0);
+        _ik.Solve(_solved.AsSpan(), _placement, _goals);
+        _pose.Blend(_solved, _solved, 1);
 
         _step = 0;
         for (int i = 0; i < _joints.Length; i++)
@@ -172,9 +182,10 @@ public sealed class ProjectGame : Game
         }
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw)
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _view ??= new(Rig);
-        return _view.Draw(_animated, _ik, _goals, _placement, _wheel, aspect);
+        return _view.Draw(_before, _solved, blend, Matrix4x4.Lerp(_lastPlacement, _placement, blend),
+            JointPose.Lerp(_lastWheel, _wheel, blend), aspect);
     }
 }
