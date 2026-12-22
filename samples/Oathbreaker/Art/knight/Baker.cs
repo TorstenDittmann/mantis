@@ -4,6 +4,8 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Mantis.Game;
 using Mantis.Rendering;
+using MantisProject;
+using SkinWeight = Flesh.SkinWeight;
 using Vec = System.Numerics.Vector3;
 
 /// <summary>
@@ -12,9 +14,9 @@ using Vec = System.Numerics.Vector3;
 /// </summary>
 static class Baker
 {
-    sealed record Part(string Name, string Model, Vec[] Position, Vec[] Normal, int[] Index);
+    sealed record Part(string Name, string Model, Vec[] Position, Vec[] Normal, int[] Index, SkinWeight[] Weights);
 
-    public static void Bake(string folder, string name, string[] models, Smith smith)
+    public static void Bake(string folder, string name, string[] models, Smith smith, int rays = 64)
     {
         var clock = Stopwatch.StartNew();
         var parts = new List<Part>();
@@ -24,16 +26,96 @@ static class Baker
             var scene = Assets.ReadScene(file);
             foreach (var p in scene.Primitives)
             {
-                var world = scene.Nodes[p.NodeIndex].World;
-                parts.Add(Shade(scene.Nodes[p.NodeIndex].Name, model, [.. p.Mesh.Indices.Select(i => Vec.Transform(p.Mesh.Vertices[(int)i].Position, world))]));
+                var world = scene.Nodes[p.NodeIndex].World; string part = scene.Nodes[p.NodeIndex].Name; if (part.EndsWith("_L")) part = part[..^2] + ".L";
+                var plate = Shade(part, model, [.. p.Mesh.Indices.Select(i => Vec.Transform(p.Mesh.Vertices[(int)i].Position, world))]);
+                if (model == "helm") plate = Refine(plate, [.. smith.Fine.Select(f => (new Vec((float)f.At.X, (float)f.At.Z, (float)-f.At.Y), (float)f.Radius))]);
+                var (first, second, share) = smith.Bones[part];
+                parts.Add(Carry(plate, first, second, (float)share));
+                if (part.EndsWith(".L")) parts.Add(Mirror(parts[^1]));
             }
         }
-        for (int i = 0; i < parts.Count; i++) parts[i] = Refine(parts[i], [.. smith.Fine.Select(f => (new Vec((float)f.At.X, (float)f.At.Z, (float)-f.At.Y), (float)f.Radius))]);
-        var tree = new Tree([.. parts.SelectMany(p => p.Index.Select(i => p.Position[i]))]);
-        var colors = parts.Select((p, k) => Masks(p, k, tree)).ToArray();
+        foreach (var (piece, flesh) in Flesh.Pieces())
+            foreach (string cover in (string[])["mail", "cloth", "leather"])
+            {
+                var part = Cut(new($"body_{cover}{piece[4..]}", "flesh", flesh.Position, flesh.Normal, flesh.Index, flesh.Weights), t => Flesh.Cover(piece, (flesh.Position[flesh.Index[t]] + flesh.Position[flesh.Index[t + 1]] + flesh.Position[flesh.Index[t + 2]]) / 3) == cover);
+                if (part.Index.Length == 0) continue;
+                parts.Add(part); if (piece.EndsWith(".L")) parts.Add(Mirror(part));
+            }
+        // Light is measured with the arms and legs a little apart, so that they do not shade each other for good.
+        var stand = Stand(); var posed = parts.Select(p => Move(p, stand)).ToArray();
+        Tree Around(Func<Part, bool> which) => new([.. posed.Where(which).SelectMany(p => p.Index.Select(i => p.Position[i]))]);
+        // What he carries moves on its own, so it neither shades him nor is shaded by him.
+        var body = Around(p => p.Model != "arms"); var arms = parts.Any(p => p.Model == "arms") ? Around(p => p.Model == "arms") : body;
+        var colors = parts.Select((p, k) => Masks(p, posed[k], k, p.Model == "arms" ? arms : body, rays)).ToArray();
+        // Nobody ever sees the inside of a plate where no light gets in.
+        int all = parts.Sum(p => p.Index.Length / 3);
+        for (int k = 0; k < parts.Count; k++)
+        {
+            var (part, color) = (parts[k], colors[k]); if (part.Name.StartsWith("cloth")) continue;
+            if (part.Model == "flesh")
+            {
+                // Skin stays near every joint, where plates part when he moves.
+                if (part.Name == "body_mail_skirt") continue;
+                var mid = Cut(part, t => !Flesh.Covered(part.Position[part.Index[t]]) || (color[part.Index[t]] & 255) > 8, color, out colors[k]); parts[k] = Thin(mid, ref colors[k], .5f); continue;
+            }
+            var kept = Cut(part, t => Math.Max(color[part.Index[t]] & 255, Math.Max(color[part.Index[t + 1]] & 255, color[part.Index[t + 2]] & 255)) > 13, color, out colors[k]); parts[k] = Thin(kept, ref colors[k], part.Model == "helm" ? .50f : .55f);
+        }
         var strips = parts.Select(p => smith.Bands.TryGetValue(p.Name, out var shape) ? Strip(p, shape) : null).ToArray();
         Write(Path.Combine(folder, name + ".glb"), parts, colors, strips);
-        Console.WriteLine($"{name}: {parts.Count} plates, {parts.Sum(p => p.Index.Length / 3)} triangles, masks in {clock.Elapsed.TotalSeconds:0.0} s");
+        Console.WriteLine($"{name}: {parts.Count} parts, {parts.Sum(p => p.Index.Length / 3)} of {all} triangles, masks in {clock.Elapsed.TotalSeconds:0.0} s");
+        foreach (var g in parts.GroupBy(p => p.Model)) Console.WriteLine($"  {g.Key}: {g.Sum(p => p.Index.Length / 3)}");
+    }
+
+    static int Bone(string name) => Array.FindIndex(Rig.Joints, j => j.Name == name) is >= 0 and var i ? i : throw new ArgumentException($"No bone '{name}'.");
+    static Part Carry(Part part, string first, string second, float share)
+    {
+        var weight = new SkinWeight(Bone(first), Bone(second), 0, 0, new(1 - share, share, 0, 0)); return part with { Weights = [.. part.Position.Select(_ => weight)] };
+    }
+    static Part Mirror(Part part)
+    {
+        static Vec Flip(Vec v) => v with { X = -v.X }; static int Other(int bone) => Rig.Joints[bone].Name is var name && name.EndsWith(".L") ? Bone(name[..^1] + "R") : bone;
+        int[] other = [.. Enumerable.Range(0, Rig.Count).Select(Other)];
+        var index = part.Index.ToArray(); for (int t = 0; t < index.Length; t += 3) (index[t + 1], index[t + 2]) = (index[t + 2], index[t + 1]);
+        return new(part.Name[..^1] + "R", part.Model, [.. part.Position.Select(Flip)], [.. part.Normal.Select(Flip)], index, [.. part.Weights.Select(w => w with { A = other[w.A], B = other[w.B], C = other[w.C], D = other[w.D] })]);
+    }
+    static Part Cut(Part part, Func<int, bool> keep) => Cut(part, keep, new uint[part.Position.Length], out _);
+    static Part Cut(Part part, Func<int, bool> keep, uint[] color, out uint[] kept)
+    {
+        var map = new Dictionary<int, int>(); var order = new List<int>(); var index = new List<int>();
+        for (int t = 0; t < part.Index.Length; t += 3)
+            if (keep(t)) for (int c = 0; c < 3; c++) { int i = part.Index[t + c]; if (!map.TryGetValue(i, out int m)) { map[i] = m = order.Count; order.Add(i); } index.Add(m); }
+        kept = [.. order.Select(i => color[i])];
+        return part with { Position = [.. order.Select(i => part.Position[i])], Normal = [.. order.Select(i => part.Normal[i])], Index = [.. index], Weights = [.. order.Select(i => part.Weights[i])] };
+    }
+    /// <summary>Drop triangles where the plate is nearly flat. Points only disappear, so the rest keep what was measured on them.</summary>
+    static Part Thin(Part part, ref uint[] color, float share)
+    {
+        if (part.Index.Length < 3 * 200) return part;
+        var mesh = MeshReducer.Simplify(new Mesh([.. part.Position.Select((p, i) => new Vertex(p, part.Normal[i], new Vector4(i, 0, 0, 0), default))], [.. part.Index.Select(i => (uint)i)]), (int)(part.Index.Length / 3 * share));
+        int[] from = [.. mesh.Vertices.Select(v => (int)v.Color.X)]; var old = color; color = [.. from.Select(i => old[i])];
+        return part with { Position = [.. from.Select(i => part.Position[i])], Normal = [.. from.Select(i => part.Normal[i])], Index = [.. mesh.Indices.Select(i => (int)i)], Weights = [.. from.Select(i => part.Weights[i])] };
+    }
+    static Matrix4x4[] Stand()
+    {
+        var local = Rig.Bind.ToArray();
+        void Set(int bone, float x, float z) => local[bone] = local[bone] with { Rotation = Quaternion.CreateFromYawPitchRoll(0, x, z) };
+        foreach (int side in (int[])[1, -1])
+        {
+            Set(side > 0 ? Rig.ArmL : Rig.ArmR, 0, side * .62f); Set(side > 0 ? Rig.CopL : Rig.CopR, 0, side * .28f); Set(side > 0 ? Rig.ForeL : Rig.ForeR, -.35f, 0); Set(side > 0 ? Rig.CouterL : Rig.CouterR, -.18f, 0); Set(side > 0 ? Rig.LameL : Rig.LameR, 0, side * .62f); Set(side > 0 ? Rig.CubitL : Rig.CubitR, -.35f, 0);
+            Set(side > 0 ? Rig.ThighL : Rig.ThighR, 0, side * .16f); Set(side > 0 ? Rig.TassetL : Rig.TassetR, 0, side * .14f);
+        }
+        var world = new JointPose[Rig.Count]; Rig.Resolve(local, default, 0, 1, world);
+        return [.. world.Select((w, i) => Matrix4x4.CreateTranslation(-Rig.At(i)) * w.Matrix)];
+    }
+    static Part Move(Part part, Matrix4x4[] bones)
+    {
+        var position = new Vec[part.Position.Length]; var normal = new Vec[position.Length];
+        Parallel.For(0, position.Length, i =>
+        {
+            var w = part.Weights[i]; var m = bones[w.A] * w.W.X + bones[w.B] * w.W.Y + bones[w.C] * w.W.Z + bones[w.D] * w.W.W;
+            position[i] = Vec.Transform(part.Position[i], m); normal[i] = Vec.Normalize(Vec.TransformNormal(part.Normal[i], m));
+        });
+        return part with { Position = position, Normal = normal };
     }
 
     /// <summary>Smooth normals weighted by area, so a small cut does not bend the light on the large faces beside it.</summary>
@@ -56,7 +138,7 @@ static class Baker
             sum = Vec.Normalize(sum.LengthSquared() > 0 ? sum : own); sum = new(MathF.Round(sum.X, 3), MathF.Round(sum.Y, 3), MathF.Round(sum.Z, 3));
             if (!made.TryGetValue((corners[group[0]], sum), out index[i])) { made[(corners[group[0]], sum)] = index[i] = position.Count; position.Add(corners[group[0]]); normal.Add(Vec.Normalize(sum)); }
         }
-        return new(name, model, [.. position], [.. normal], index);
+        return new(name, model, [.. position], [.. normal], index, []);
     }
 
     /// <summary>Halve long edges near a cut until none is longer than a millimetre and a half. The shape stays as it is.</summary>
@@ -122,7 +204,7 @@ static class Baker
         return result;
     }
 
-    static uint[] Masks(Part part, int number, Tree tree)
+    static uint[] Masks(Part part, Part posed, int number, Tree tree, int rays)
     {
         int n = part.Position.Length;
         // Weld by position: Sculta splits vertices along creases, and an edge needs both of its sides.
@@ -177,25 +259,30 @@ static class Baker
         var result = new uint[n];
         Parallel.For(0, n, i =>
         {
-            const int Rays = 64; const float Far = .16f, Near = .014f;
-            var up = part.Normal[i]; var at = part.Position[i] + up * .0004f;
+            const float Far = .16f, Near = .014f;
+            var up = posed.Normal[i]; var at = posed.Position[i] + up * .0004f;
             var side = Vec.Normalize(MathF.Abs(up.Y) < .9f ? Vec.Cross(up, Vec.UnitY) : Vec.Cross(up, Vec.UnitX));
             var other = Vec.Cross(up, side);
             float open = 0, free = 0;
             float turn = (uint)HashCode.Combine(weld[i] * 7919) % 1000 * .00628f;
             turn = (weld[i] * 2.399963f) % MathF.Tau;
-            for (int r = 0; r < Rays; r++)
+            for (int r = 0; r < rays; r++)
             {
-                float u = (r + .5f) / Rays, radius = MathF.Sqrt(u), angle = r * 2.399963f + turn;
+                float u = (r + .5f) / rays, radius = MathF.Sqrt(u), angle = r * 2.399963f + turn;
                 var ray = side * (radius * MathF.Cos(angle)) + other * (radius * MathF.Sin(angle)) + up * MathF.Sqrt(1 - u);
                 float hit = tree.Cast(at, ray, Far);
                 open += hit >= Far ? 1 : .35f * hit / Far;
                 free += Math.Min(1, hit / Near);
             }
             float curve = Math.Clamp(.5f + bend[weld[i]] / 700, 0, 1);
-            result[i] = Pack(open / Rays) | Pack(curve) << 8 | Pack(1 - free / Rays) << 16 | (uint)(number * 37 % 251 + 2) << 24;
+            result[i] = Pack(open / rays) | Pack(curve) << 8 | Pack(1 - free / rays) << 16 | (uint)(number * 37 % 251 + 2) << 24;
         });
         return result;
+    }
+    static byte[] Shares(Vector4 w)
+    {
+        // Four bytes that add up to exactly one.
+        byte y = (byte)MathF.Round(w.Y * 255), z = (byte)MathF.Round(w.Z * 255), last = (byte)MathF.Round(w.W * 255); return [(byte)(255 - y - z - last), y, z, last];
     }
     static uint Pack(float x) => (uint)Math.Clamp((int)MathF.Round(x * 255), 0, 255);
 
@@ -215,25 +302,37 @@ static class Baker
             accessors.Add(accessor);
             return accessors.Count - 1;
         }
-        foreach (var (part, color, strip) in parts.Zip(colors, strips))
+        // The skeleton first, then one skinned mesh for each kind of surface.
+        for (int i = 0; i < Rig.Count; i++)
         {
-            var low = part.Position.Aggregate(Vec.Min); var high = part.Position.Aggregate(Vec.Max);
+            var bind = Rig.Bind[i]; var node = new JsonObject { ["name"] = bind.Name, ["translation"] = new JsonArray(bind.Translation.X, bind.Translation.Y, bind.Translation.Z) };
+            int[] children = [.. Enumerable.Range(0, Rig.Count).Where(c => Rig.Bind[c].Parent == i)];
+            if (children.Length > 0) node["children"] = new JsonArray([.. children.Select(c => (JsonNode)c)]);
+            nodes.Add(node);
+        }
+        int inverse = Store([.. Rig.InverseBind], 5126, "MAT4", Rig.Count);
+        static string Kind(string part) => part.StartsWith("body_") ? part.Split('_')[1].Split('.')[0] : part[..part.IndexOf('_')] is var kind && kind is "brass" or "band" or "leather" or "blade" or "shield" ? kind : part == "cloth_cap" ? "cap" : "steel";
+        foreach (var kind in Enumerable.Range(0, parts.Count).GroupBy(k => Kind(parts[k].Name)))
+        {
+            int offset = 0; var index = new List<uint>(); foreach (int k in kind) { index.AddRange(parts[k].Index.Select(i => (uint)(i + offset))); offset += parts[k].Position.Length; }
+            Vec[] position = [.. kind.SelectMany(k => parts[k].Position)], normal = [.. kind.SelectMany(k => parts[k].Normal)]; SkinWeight[] weight = [.. kind.SelectMany(k => parts[k].Weights)]; uint[] color = [.. kind.SelectMany(k => colors[k])];
+            var low = position.Aggregate(Vec.Min); var high = position.Aggregate(Vec.Max);
             var attributes = new JsonObject
             {
-                ["POSITION"] = Store(part.Position, 5126, "VEC3", part.Position.Length, false, new JsonArray(low.X, low.Y, low.Z), new JsonArray(high.X, high.Y, high.Z)),
-                ["NORMAL"] = Store(part.Normal, 5126, "VEC3", part.Normal.Length),
-                ["COLOR_0"] = Store(color, 5121, "VEC4", color.Length, true),
+                ["POSITION"] = Store(position, 5126, "VEC3", offset, false, new JsonArray(low.X, low.Y, low.Z), new JsonArray(high.X, high.Y, high.Z)),
+                ["NORMAL"] = Store(normal, 5126, "VEC3", offset), ["COLOR_0"] = Store(color, 5121, "VEC4", offset, true),
+                ["JOINTS_0"] = Store([.. weight.SelectMany(w => (byte[])[(byte)w.A, (byte)w.B, (byte)w.C, (byte)w.D])], 5121, "VEC4", offset), ["WEIGHTS_0"] = Store([.. weight.SelectMany(w => Shares(w.W))], 5121, "VEC4", offset, true),
             };
-            if (strip != null) attributes["TEXCOORD_0"] = Store(strip, 5126, "VEC2", strip.Length);
-            int indices = Store([.. part.Index.Select(i => (uint)i)], 5125, "SCALAR", part.Index.Length);
-            meshes.Add(new JsonObject { ["name"] = part.Name, ["primitives"] = new JsonArray(new JsonObject { ["attributes"] = attributes, ["indices"] = indices, ["material"] = 0 }) });
-            nodes.Add(new JsonObject { ["name"] = part.Name, ["mesh"] = meshes.Count - 1 });
+            if (kind.Key == "band") attributes["TEXCOORD_0"] = Store([.. kind.SelectMany(k => strips[k]!)], 5126, "VEC2", offset);
+            meshes.Add(new JsonObject { ["name"] = kind.Key, ["primitives"] = new JsonArray(new JsonObject { ["attributes"] = attributes, ["indices"] = Store([.. index], 5125, "SCALAR", index.Count), ["material"] = 0 }) });
+            nodes.Add(new JsonObject { ["name"] = kind.Key, ["mesh"] = meshes.Count - 1, ["skin"] = 0 });
         }
         var document = new JsonObject
         {
             ["asset"] = new JsonObject { ["version"] = "2.0", ["generator"] = "Oathbreaker armory" },
-            ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray([.. Enumerable.Range(0, nodes.Count).Select(i => (JsonNode)i)]) }),
+            ["scene"] = 0, ["scenes"] = new JsonArray(new JsonObject { ["nodes"] = new JsonArray([0, .. Enumerable.Range(Rig.Count, meshes.Count).Select(i => (JsonNode)i)]) }),
             ["nodes"] = nodes, ["meshes"] = meshes,
+            ["skins"] = new JsonArray(new JsonObject { ["joints"] = new JsonArray([.. Enumerable.Range(0, Rig.Count).Select(i => (JsonNode)i)]), ["inverseBindMatrices"] = inverse, ["skeleton"] = 0 }),
             ["materials"] = new JsonArray(new JsonObject { ["name"] = "Armour", ["pbrMetallicRoughness"] = new JsonObject() }),
             ["accessors"] = accessors, ["bufferViews"] = views, ["buffers"] = new JsonArray(new JsonObject { ["byteLength"] = (int)binary.Length }),
         };

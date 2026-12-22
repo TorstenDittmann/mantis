@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -6,6 +7,9 @@ namespace MantisProject;
 /// <summary>Moon, sky, fog, exposure and grade for the whole picture. A stand-in: a plain cold light.</summary>
 internal sealed class Night
 {
+    /// <summary>The air at a moment of the night.</summary>
+    public WindField Wind(World world, double seconds) => WindField.Steady(new(-2.2f, 1.2f), .8f, seconds);
+
     public void Light(Scene scene, World world, in Sight sight)
     {
         scene.HdrExposure = 1.2f;

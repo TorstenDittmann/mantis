@@ -10,7 +10,16 @@ static class Shaping
     public static double Bell(double x, double w) => Exp(-x * x / (w * w));
     public static double Smooth(double a, double b, double x) { double t = Clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
     /// <summary>The section of a turned-over edge: a round bead, then a shallow sunk border. d is the distance from the edge in metres.</summary>
-    public static double Rolled(double d) => .0026 * Bell(d - .0030, .0026) - .0010 * Bell(d - .0095, .0032);
+    public static double Rolled(double d) => .0024 * Bell(d - .0034, .0031) - .0009 * Bell(d - .0110, .0036);
+    /// <summary>The same border where several edges meet in a corner: it follows the nearest edge and turns the corner in a soft mitre.</summary>
+    public static double Rolled(params ReadOnlySpan<(double Distance, double Weight)> edges)
+    {
+        double near = double.MaxValue, sum = 0, weight = 0, blend = 0;
+        foreach (var (d, w) in edges) if (w > 0) near = Min(near, d);
+        if (near == double.MaxValue) return 0;
+        foreach (var (d, w) in edges) { if (w <= 0) continue; double share = Exp(-(d - near) / .0022); sum += share; weight += share * w; }
+        blend = near - .0022 * Log(sum) + .0022 * Log(sum) / sum; return weight / sum * Rolled(Max(0, blend));
+    }
     /// <summary>Hollow flutes that meet in crisp ridges, one for each unit of x.</summary>
     public static double Flute(double x) => Pow(1 - Abs(Sin(PI * x)), 1.6) - .30;
     /// <summary>A point given as the game sees it: Y up, facing +Z.</summary>
@@ -55,6 +64,8 @@ static class Rows
 sealed class Smith
 {
     readonly List<string> _lines = [];
+    /// <summary>Metres by which everything that follows is raised.</summary>
+    public double Lift { get; set; }
     readonly List<Task> _running = [];
     /// <summary>The bones that carry each part, the second one by the given share. A name on the left side is mirrored to the right.</summary>
     public Dictionary<string, (string First, string Second, double Share)> Bones { get; } = [];
@@ -65,7 +76,7 @@ sealed class Smith
     public List<(P At, double Radius)> Fine { get; } = [];
     public void Band(string name, int columns, int rows, Func<double, double, P> shape, double thickness)
     {
-        Bands[name] = shape;
+        double lift = Lift; Bands[name] = (u, v) => shape(u, v) is var p ? p with { Z = p.Z + lift } : default;
         Plate(name, columns, Rows.Even(rows), shape, thickness);
     }
     public static string N(double x)
@@ -73,7 +84,8 @@ sealed class Smith
         string s = Round(x, 5).ToString("0.#####", CultureInfo.InvariantCulture);
         return s == "-0" ? "0" : s;
     }
-    public void Add(string name, string expression, double smooth = 40) => _lines.Add($"{name} = {expression} | smooth({N(smooth)}) | pivot(\"origin\")");
+    public void Add(string name, string expression, double smooth = 40) => Write(name, Lift == 0 ? expression : $"{expression} | move(0,0,{N(Lift)})", smooth);
+    void Write(string name, string expression, double smooth) => _lines.Add($"{name.Replace('.', '_')} = {expression} | smooth({N(smooth)}) | pivot(\"origin\")");
     public void Plate(string name, int columns, double[] rows, Func<double, double, P> shape, double thickness, string operations = "", bool closed = false)
     {
         var text = new StringBuilder("sheet([");
@@ -83,18 +95,22 @@ sealed class Smith
             for (int i = 0; i < columns; i++)
             {
                 var p = shape((double)i / (columns - 1), rows[j]);
-                text.Append(i == 0 ? "(" : ",(").Append(N(p.X)).Append(',').Append(N(p.Y)).Append(',').Append(N(p.Z)).Append(')');
+                text.Append(i == 0 ? "(" : ",(").Append(N(p.X)).Append(',').Append(N(p.Y)).Append(',').Append(N(p.Z + Lift)).Append(')');
             }
             text.Append(']');
         }
-        Add(name, text.Append("],t=").Append(N(thickness)).Append(closed ? ",closed=true)" : ")").Append(operations).ToString());
+        Write(name, text.Append("],t=").Append(N(thickness)).Append(closed ? ",closed=true)" : ")").Append(operations).ToString(), 40);
     }
-    public void Save(string folder, string name, string? render)
+    /// <summary>A solid along the Z axis of the game, given as rings of X and Y around <paramref name="at"/>.</summary>
+    public void Solid(string name, int columns, double[] places, Func<double, double, (double X, double Y)> ring, P at, double smooth = 34) => Write(name, "loft([" + string.Join(",\n", places.Select(z =>
+        $"({N(z)},[{string.Join(",", Enumerable.Range(0, columns).Select(i => ring((double)i / columns, z)).Select(p => $"({N(p.X)},{N(p.Y)})"))}])")) + $"]) | rot(90,0,0) | move({N(at.X)},{N(at.Y)},{N(at.Z)})", smooth);
+    public void Save(string folder, string name, string? render, bool compile = true)
     {
         string path = Path.Combine(folder, name + ".sculta");
+        if (!compile) { _lines.Clear(); return; }
         File.WriteAllText(path, string.Join("\n", _lines) + "\n");
         _lines.Clear();
-        string tool = Path.Combine(folder, "../../../tools/sculta/node_modules/sculta-3d/bin/sculta.mjs");
+        string tool = Path.Combine(folder, "../../../../tools/sculta/node_modules/sculta-3d/bin/sculta.mjs");
         _running.Add(Task.Run(() =>
         {
             var start = new ProcessStartInfo("bun", [tool, "eval", path, "--scene", "--strict", "--json", "--out", Path.Combine(folder, name + ".glb")]) { RedirectStandardOutput = true, RedirectStandardError = true };
@@ -109,5 +125,6 @@ sealed class Smith
         Directory.CreateDirectory(render);
         foreach (string view in (string[])["front", "right", "iso"])
             Process.Start(new ProcessStartInfo("bun", [tool, "render", "--scene", "--size", "900", "--view", view, "--out", Path.Combine(render, $"{name}-{view}.png"), path]) { RedirectStandardOutput = true, RedirectStandardError = true })!.WaitForExit();
-    }    public void Wait() { Task.WaitAll([.. _running]); _running.Clear(); }
+    }
+    public void Wait() { Task.WaitAll([.. _running]); _running.Clear(); }
 }

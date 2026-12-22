@@ -43,7 +43,7 @@ static class Anatomy
 /// <summary>A gothic field harness: cuirass, fauld and tassets, and for each side a shoulder, an arm, a gauntlet, a leg and a foot.</summary>
 static class Harness
 {
-    const double Steel = .0015;
+    const double Steel = .0014;
 
     /// <summary>A plate wrapped around a limb between two edges that may curve.</summary>
     static void Wrap(this Smith smith, string name, Limb limb, Func<double, (double From, double To)> span, Func<double, double> low, Func<double, double> high,
@@ -54,7 +54,7 @@ static class Harness
             var (from, to) = span(v); double s = sideRoll > 0 ? Rows.Edge(u) : u, phi = from + (to - from) * s;
             double lo = low(phi), hi = high(phi), y = lo + (hi - lo) * v, r = limb.Radius(y);
             double side = Min(phi - from, to - phi) * PI / 180 * r;
-            double roll = lowRoll * Rolled(y - lo) + highRoll * Rolled(hi - y) + sideRoll * Rolled(side);
+            double roll = Rolled((y - lo, lowRoll), (hi - y, highRoll), (side, sideRoll));
             return limb.At(y, phi, push(phi, y, v) + roll);
         }, thickness);
     }
@@ -99,14 +99,6 @@ static class Harness
                     + .0024 * Flute(off / 13) * Smooth(1.29, 1.10, y) * Smooth(1.06, 1.09, y) * Smooth(70, 40, off) + .0075 * Smooth(1.085, 1.060, y);
             }, 97, 32, .8, 1, 1);
         smith.Bind("trunk_back", "chest");
-        // Shoulder straps join the two halves under the collar and the pauldrons.
-        smith.Plate("leather_shoulder.L", 13, Rows.Even(24), (u, v) =>
-        {
-            double phi = 44 + 92 * v, arch = Sin(PI * v); var (x, z) = shell.Section(1.492, phi, .004);
-            return V(x * (1 - .18 * arch) + (u - .5) * .036 * (.7 + .3 * arch), 1.480 + .050 * arch - (u - .5) * .014, z);
-        }, .003);
-        smith.Bind("leather_shoulder.L", "chest");
-
         // Fauld: five hoops that slide over each other, so the waist can turn and bow.
         var skirt = new Limb(new((0, 0), (3, 0)), new((.80, -.004), (1.10, 0)),
             new((.86, .178), (.95, .158), (1.02, .138), (1.08, .126)), new((.86, .184), (.95, .166), (1.02, .140), (1.08, .118)),
@@ -122,15 +114,28 @@ static class Harness
         var tasset = new Limb(new((.60, .112), (1.0, .108)), new((.60, .006), (1.0, .010)),
             new((.68, .116), (.78, .128), (.88, .143), (.96, .148)), new((.68, .1), (1, .1)), new((.68, .106), (.78, .112), (.88, .118), (.96, .112)), new((.68, .094), (.78, .100), (.88, .104), (.96, .098)));
         smith.Wrap("trunk_tasset.L", tasset, v => (-52 + 10 * Bell(v, .25), 88 - 26 * Bell(v, .30)), phi => .708 + .090 * Pow(Abs(phi - 16) / 72, 1.7), _ => .922,
-            (phi, y, v) => .0070 * Pow(Max(0, 1 - Abs(phi - 16) / 9), 1.2) + .0030 * Flute((phi - 16) / 17) * Smooth(.03, .16, v) * Smooth(1, .70, v) * Smooth(70, 45, Abs(phi - 16)), 73, 28, 1, 0, 1);
+            (phi, y, v) => .0070 * Pow(Max(0, 1 - Abs(phi - 16) / 9), 1.2) + .0030 * Flute((phi - 16) / 17) * Smooth(.03, .16, v) * Smooth(1, .70, v) * Smooth(70, 45, Abs(phi - 16)), 73, 28, 1, .8, 1);
         smith.Bind("trunk_tasset.L", "tasset.L");
+        // Two straps with buckles carry each tasset.
+        int strap = 0;
+        foreach (double at in (double[])[-14, 44])
+        {
+            smith.Plate($"leather_tasset{strap}.L", 7, Rows.Even(14), (u, v) =>
+            {
+                double y = .872 + .066 * v, phi = at + (u - .5) * 9.5, lift = .0115 + .0030 * Sin(PI * v) + .0025 * Smooth(.55, 1, v) - .002 * Pow(2 * u - 1, 2); return tasset.At(y, phi, lift);
+            }, .0026);
+            smith.Bind($"leather_tasset{strap}.L", "tasset.L", "hips", .4);
+            var c = tasset.At(.900, at, .0165); var o = tasset.At(.900, at, .0265); double turn = Atan2(o.X - c.X, -(o.Y - c.Y)) * 180 / PI;
+            smith.Add($"brass_buckle{strap}.L", $"box(0.024,0.0042,0.021) | cut(box(0.0165,0.02,0.0135)) | bevel(\"sharp\",0.0008) | rot(0,0,{Smith.N(turn)}) | move({Smith.N(c.X)},{Smith.N(c.Y)},{Smith.N(c.Z)})", 34);
+            smith.Bind($"brass_buckle{strap}.L", "tasset.L", "hips", .4); strap++;
+        }
     }
 
     public static void Arm(Smith smith)
     {
         var arm = Anatomy.Arm;
         // ---- shoulder. A dome over the joint, then four lames that follow the upper arm.
-        const double R = .101, Cx = .176, Cy = 1.459, Start = -47, Dome = 118;
+        const double R = .108, Cx = .181, Cy = 1.466, Start = -47, Dome = 118;
         double domeLength = R * Dome * PI / 180;
         (double X, double Y, double Nx, double Ny) Path(double s)
         {
@@ -138,37 +143,38 @@ static class Harness
             if (beta <= 90) { double b = beta * PI / 180; return (Cx + R * Sin(b), Cy + R * Cos(b), Sin(b), Cos(b)); }
             double rest = s - (90 - Start) * PI / 180 * R; return (Cx + R - .10 * rest, Cy - rest, 1, .1);
         }
-        var half = new Curve((0, .078), (.05, .094), (.11, .106), (.18, .108), (.25, .092), (.34, .076), (.42, .070));
-        var deep = new Curve((0, .030), (.06, .070), (.12, .098), (.20, .106), (.28, .096), (.42, .078));
+        var half = new Curve((0, .086), (.05, .104), (.11, .116), (.19, .116), (.26, .098), (.34, .078), (.44, .070));
+        var deep = new Curve((0, .042), (.06, .052), (.12, .058), (.20, .068), (.28, .078), (.42, .078));
         P Shoulder(double s, double a, double push, double wrap)
         {
             var (x, y, nx, ny) = Path(s); double t = a * PI / 180, h = half.At(s), d = deep.At(s);
             // The wing in front stays short of the breast and the one behind covers the shoulder blade.
             double z = (h + push) * Sin(t), drop = (d + push) * (1 - Cos(t)) - push;
-            return V(x - nx * drop, y - ny * drop, -.012 + z * (z < 0 ? 1.10 : 1));
+            double hang = (a > 0 ? .058 : .046) * Pow(1 - Cos(t), 1.3);
+            return V(x - nx * drop, y - ny * drop - hang, -.012 + z * (z < 0 ? 1.10 : 1));
         }
-        smith.Plate("arm_cop.L", 73, Rows.Edged(44), (u, v) =>
+        smith.Plate("arm_cop.L", 73, Rows.Even(48), (u, v) =>
         {
-            double s = v * domeLength, a = -92 + 184 * Rows.Edge(u), r = .10;
+            double s = v * domeLength, a = -88 + 176 * Rows.Edge(u), r = Max(.045, deep.At(s));
             double ridge = .0060 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) * Smooth(0, .25, v);
             double flute = .0034 * Flute(a / 15) * Smooth(.18, .40, v) * Smooth(.98, .80, v) * Smooth(78, 55, Abs(a)) * Smooth(8, 20, Abs(a));
-            double edge = Rolled(s) + Rolled(domeLength - s) + Rolled((92 - Abs(a)) * PI / 180 * r);
+            double edge = Rolled((s, .7 * Smooth(82, 50, Abs(a))), (domeLength - s, 1), ((88 - Abs(a)) * PI / 180 * r, 1));
             return Shoulder(s, a, .0060 + ridge + flute + edge, 1);
         }, Steel);
         smith.Bind("arm_cop.L", "cop.L");
         for (int k = 0; k < 4; k++)
         {
             int lame = k; double from = domeLength - .014 + .0375 * k, length = .0560;
-            smith.Plate($"arm_spaudler{k}.L", 57, Rows.Edged(12), (u, v) =>
+            smith.Plate($"arm_spaudler{k}.L", 57, Rows.Even(15), (u, v) =>
             {
                 double w = 86 - 4 * lame, a = (2 * Rows.Edge(u) - 1) * w, s = from + v * (length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4));
-                return Shoulder(s, a, .0034 * v - .0026 * (1 - v) - .0016 * lame + .0045 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) + .9 * Rolled(from + length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4) - s), 1);
+                return Shoulder(s, a, .0036 * v - .0090 * Pow(1 - v, 1.7) - .0012 * lame + .0045 * Pow(Max(0, 1 - Abs(a) / 10), 1.25) + .9 * Rolled(from + length + .010 * Pow(Max(0, 1 - Abs(a) / 40), 1.4) - s), 1);
             }, Steel);
-            smith.Bind($"arm_spaudler{k}.L", "cop.L", "arm.L", .28 + .24 * k);
+            smith.Bind($"arm_spaudler{k}.L", "cop.L", "lame.L", .25 * (k + 1));
         }
         // A round shield before the armpit, where no plate can follow the arm.
         smith.Add("arm_besagew.L", "revolve([(0,0.0130),(0.0040,0.0125),(0.0085,0.0072),(0.0130,0.0052),(0.0210,0.0060),(0.0300,0.0050),(0.0400,0.0030),(0.0465,0.0022),(0.0492,0.0036),(0.0510,0.0022),(0.0500,0.0000),(0.0400,-0.0010),(0.0200,0.0020),(0,0.0060)],segs=72)"
-            + " | rot(76,0,20) | move(0.158,-0.142,1.392)", 34);
+            + " | scale(.86) | rot(76,0,24) | move(0.166,-0.136,1.388)", 34);
         smith.Bind("arm_besagew.L", "chest", "cop.L", .35);
 
         // ---- upper arm and elbow
@@ -179,11 +185,11 @@ static class Harness
         smith.Wrap("arm_couterup.L", arm, Crook, _ => 1.214, _ => 1.262, (phi, y, v) => .0128 + .0035 * (1 - v) + .003 * Cup(phi), 57, 8, 0, .9);
         smith.Bind("arm_couterup.L", "arm.L", "couter.L", .5);
         smith.Wrap("arm_couterlow.L", arm, Crook, _ => 1.128, _ => 1.176, (phi, y, v) => .0128 + .0035 * v + .003 * Cup(phi), 57, 8, .9, 0);
-        smith.Bind("arm_couterlow.L", "couter.L", "forearm.L", .5);
+        smith.Bind("arm_couterlow.L", "couter.L", "cubit.L", .5);
         smith.Wrap("arm_couter.L", arm, _ => (44, 316), _ => 1.150, _ => 1.240,
             (phi, y, v) => .0180 + (.0160 * Bell(y - 1.195, .024) + .008 * Pow(Max(0, 1 - Abs(y - 1.195) / .018), 1.2) + .007 * Pow(Max(0, 1 - Near(phi, 180) / 12), 1.2)) * Cup(phi), 73, 22, 1, 1, 1);
         smith.Bind("arm_couter.L", "couter.L");
-        Fan(smith, "arm_couterwing.L", (.195 + .064, 1.195, -.016), .058, .044, 180);
+        Fan(smith, "arm_couterwing.L", (.195 + .080, 1.195, -.018), .052, .040, 180);
         smith.Bind("arm_couterwing.L", "couter.L");
 
         // ---- forearm and hand
@@ -256,40 +262,47 @@ static class Harness
         smith.Wrap("leg_poleyn.L", leg, _ => (-110, 122), _ => .452, _ => .580,
             (phi, y, v) => .0200 + (.0200 * Bell(y - .518, .034) + .009 * Pow(Max(0, 1 - Abs(phi - 4) / 13), 1.2) + .005 * Pow(Max(0, 1 - Abs(y - .518) / .018), 1.2)) * Cap(phi), 81, 26, 1, 1, 1);
         smith.Bind("leg_poleyn.L", "knee.L");
-        Fan(smith, "leg_wing.L", (.100 + .080, .518, -.012), .066, .054, 180);
+        Fan(smith, "leg_wing.L", (.100 + .097, .518, -.014), .060, .050, 180);
         smith.Bind("leg_wing.L", "knee.L");
-        smith.Tube("leg_greave.L", leg, _ => .112, phi => .452 - .055 * Smooth(70, 150, Near(phi, 0)), (phi, y, v) =>
+        smith.Tube("leg_greave.L", leg, _ => .118, phi => .452 - .055 * Smooth(70, 150, Near(phi, 0)), (phi, y, v) =>
             .0095 + .0058 * Pow(Max(0, 1 - Near(phi, 0) / 12), 1.25) * Smooth(1, .9, v) + .0060 * Smooth(.10, 0, v) + .0020 * Pow(Max(0, 1 - Near(phi, 90) / 3), 1) + .0020 * Pow(Max(0, 1 - Near(phi, 270) / 3), 1), 89, 36);
         smith.Bind("leg_greave.L", "shin.L");
 
-        // ---- foot: eight lames from the instep to a moderate point.
-        var wide = new Curve((-.09, .030), (-.05, .038), (0, .040), (.06, .045), (.12, .050), (.17, .045), (.20, .034), (.228, .013), (.24, .006));
-        var tall = new Curve((-.09, .085), (0, .118), (.035, .098), (.07, .078), (.11, .062), (.15, .050), (.19, .038), (.228, .024), (.24, .020));
+        // Two lames let the ankle bend between the greave and the foot.
+        smith.Wrap("leg_ankle0.L", leg, _ => (-128, 128), _ => .084, _ => .134, (phi, y, v) => .0088 + .0050 * (1 - v) + .0070 * (1 - v) * Smooth(70, 0, Abs(phi)), 49, 10, .8, 0);
+        smith.Bind("leg_ankle0.L", "shin.L", "foot.L", .35);
+        smith.Wrap("leg_ankle1.L", leg, _ => (-124, 124), _ => .058, _ => .102, (phi, y, v) => .0092 + .0090 * (1 - v) + (.0060 + .0190 * (1 - v)) * Smooth(75, 0, Abs(phi)), 49, 10, .8, 0);
+        smith.Bind("leg_ankle1.L", "shin.L", "foot.L", .70);
+
+        // ---- foot: ten lames from the ankle to a moderate point.
+        var wide = new Curve((-.09, .034), (-.05, .042), (0, .042), (.06, .046), (.12, .051), (.17, .046), (.205, .034), (.245, .014));
+        var tall = new Curve((-.09, .100), (-.03, .118), (0, .118), (.035, .104), (.07, .088), (.11, .072), (.15, .058), (.19, .045), (.225, .031), (.245, .022));
         P Foot(double z, double a, double push)
         {
-            double t = a * PI / 180, w = wide.At(z) + push, h = tall.At(z) + push, s = Sin(t), c = Cos(t);
-            return V(.100 + w * CopySign(Pow(Abs(s), .80), s) + .010 * Smooth(.05, .22, z) * 0, .004 + h * Pow(Max(0, c), .75), z);
+            double t = a * PI / 180, tip = Sqrt(Max(.004, 1 - Pow(Max(0, z - .205) / .0405, 2))), w = (wide.At(z) + push) * tip, h = (tall.At(z) + push) * tip, s = Sin(t), c = Cos(t);
+            return V(.100 + w * CopySign(Pow(Abs(s), .80), s), .004 + h * Pow(Max(0, c), .75), z);
         }
-        for (int k = 0; k < 8; k++)
+        const int Lames = 10;
+        for (int k = 0; k < Lames; k++)
         {
-            double from = .020 + .0245 * k, to = k == 7 ? .234 : from + .0375; int lame = k;
-            smith.Plate($"leg_sabaton{k}.L", 41, Rows.Edged(k == 7 ? 14 : 9), (u, v) =>
+            double from = -.036 + .0245 * k, to = k == Lames - 1 ? .2445 : from + .0375; int lame = k;
+            smith.Plate($"leg_sabaton{k}.L", 41, k == Lames - 1 ? [.. Rows.Even(22).Select(v => 1 - Pow(1 - v, 1.5))] : Rows.Edged(9), (u, v) =>
             {
                 double a = -90 + 180 * u, z = from + (to - from) * v;
                 // Every lame tucks under the one behind it.
-                return Foot(z, a, .0060 + .0032 * v - .0022 * (1 - v) + .0045 * Pow(Max(0, 1 - Abs(a) / 13), 1.2) + (lame == 7 ? 0 : .7) * Rolled(to - z));
+                return Foot(z, a, .0060 + .0032 * v - .0022 * (1 - v) + .0045 * Pow(Max(0, 1 - Abs(a) / 13), 1.2) + (lame == Lames - 1 ? 0 : .7) * Rolled(to - z));
             }, Steel);
             smith.Bind($"leg_sabaton{k}.L", "foot.L", "toe.L", Clamp((from + .010 - .100) / .045, 0, 1));
         }
         smith.Plate("leg_heel.L", 49, Rows.Edged(12), (u, v) =>
         {
-            double a = (100 + 160 * u) * PI / 180, y = .006 + .118 * v, r = 1 + .06 * v * v;
-            return V(.100 + (.0475 - .003 * v) * Sin(a) * r, y, -.012 + (.068 - .010 * v + .006 * Bell(v, .4)) * Cos(a) * r);
+            double a = (92 + 176 * u) * PI / 180, y = .006 + .118 * v, r = 1 + .06 * v * v;
+            return V(.100 + (.0485 - .003 * v) * Sin(a) * r, y, -.022 + (.060 - .010 * v + .006 * Bell(v, .4)) * Cos(a) * r);
         }, Steel);
         smith.Bind("leg_heel.L", "foot.L");
         smith.Plate("leather_sole.L", 33, [.. Rows.Even(18)], (u, v) =>
         {
-            double z = -.082 + .316 * v, w = wide.At(z) + .004; return V(.100 + (2 * u - 1) * w * (v < .04 ? .75 : 1), .0045 + .010 * Smooth(.20, .24, z), z);
+            double z = -.082 + .316 * v, w = (wide.At(z) + .004) * Sqrt(Max(.02, 1 - Pow(Max(0, z - .195) / .042, 2))); return V(.100 + (2 * u - 1) * w * (v < .04 ? .75 : 1), .0045 + .010 * Smooth(.20, .24, z), z);
         }, .009);
         smith.Bind("leather_sole.L", "foot.L", "toe.L", 0);
     }

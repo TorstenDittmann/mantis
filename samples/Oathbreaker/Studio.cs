@@ -9,6 +9,8 @@ namespace MantisProject;
 ///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, or "armoury" for the knight's equipment
 ///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
 ///   OATH_GREY=1                   draw the solids as plain boxes
+///   OATH_STAGE=yard               one fighter who moves about under lamps, see <see cref="Yard"/>
+///   OATH_STAGE=sheet              contact sheets of movements, see <see cref="Sheet"/>
 /// </summary>
 internal static class Studio
 {
