@@ -41,8 +41,10 @@ public sealed partial class ProjectGame
                 return At(Struck.Stone, knock.Body % 2 == 0 ? Clips.Crack : Clips.Thud, .16f + .55f * force, 1.3f - .5f * force + .12f * (knock.Body % 5 - 2) / 2);
             case "loaded": return new(Clips.Load, Volume: .4f, Group: AudioGroup.UI, Pitch: item.Reason == "powder" ? .85f : 1);
             case "rejected": return new(Clips.Load, Volume: .3f, Group: AudioGroup.UI, Pitch: .6f);
-            case "won": return new(Clips.Won, Volume: .5f, Group: AudioGroup.UI);
-            case "lost": return new(item.Reason == "bell-fell" ? Clips.Bell : Clips.Lost, Volume: .55f, Group: AudioGroup.UI);
+            case "won": return new(Clips.Won, Volume: .5f, Group: AudioGroup.UI, Pitch: item.Reason == "gold" ? 1.12f : 1);
+            case "cleared": return new(Clips.Blast, Volume: .45f, Group: AudioGroup.UI, Pitch: .6f);
+            case "lost": return new(item.Reason == "blue-fell" && _level.Bridge ? Clips.Bell : Clips.Lost, Volume: .5f, Group: AudioGroup.UI);
+            case "retried" or "entered": return new(Clips.Load, Volume: .3f, Group: AudioGroup.UI, Pitch: 1.2f);
             default: return null;
         }
     }

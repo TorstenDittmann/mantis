@@ -6,52 +6,40 @@ namespace MantisProject;
 internal enum Struck { Stone, Ball, Powder, Muzzle }
 
 /// <summary>A recorded blow. Sound and effects are rebuilt from these and never feed back into the rules.</summary>
-internal readonly record struct Blow(int Tick, int Body, Struck Kind, Vector3 Point, Vector3 Normal, Vector3 Velocity, float Force);
+internal readonly record struct Blow(int Tick, int Body, Struck Kind, Vector3 Point, Vector3 Normal, float Force);
 
-/// <summary>
-/// Reads blows from the solver's results. The rigid world reports no contacts, so a body was struck when its velocity
-/// changed by more than gravity explains during one tick.
-/// </summary>
-internal sealed class Blows(RigidWorld world)
+/// <summary>Picks the blows worth hearing and seeing from the contacts of a tick, and pushes bodies away from powder.</summary>
+internal sealed class Blows(Level level)
 {
     public const int PerTick = 3, Rest = 14;
     private const float Quiet = 4;
-    private readonly List<Vector3> _before = [];
-    private readonly List<int> _heard = [];
-    private readonly (int Id, float Force)[] _loudest = new (int, float)[PerTick];
+    private readonly RigidWorld _world = level.World;
+    private readonly HashSet<int> _stones = [.. level.Pieces.Where(p => p.Loose && p.Look is not (Look.Keg or Look.Link)).Select(p => p.Id)];
+    private readonly Dictionary<int, int> _heard = [];
+    private readonly (int Id, float Force, Vector3 Point, Vector3 Normal)[] _loudest = new (int, float, Vector3, Vector3)[PerTick];
 
-    public void Remember()
-    {
-        while (_heard.Count < world.Count) _heard.Add(-Rest);
-        _before.Clear();
-        for (int i = 0; i < world.Count; i++) _before.Add(world[i].Velocity);
-    }
-
-    public Vector3 Before(int id) => _before[id];
-    public Vector3 Change(int id) => world[id].Velocity - _before[id] - world.Gravity * Physics3D.TickSeconds;
-
-    /// <summary>The strongest blows to masonry this tick, loudest first and the lower body on a tie.</summary>
-    public int Loudest(int tick, List<Stone> stones, Span<(int Id, float Force)> result)
+    /// <summary>The strongest contacts of loose masonry this tick, loudest first and in contact order on a tie.</summary>
+    public ReadOnlySpan<(int Id, float Force, Vector3 Point, Vector3 Normal)> Loudest(int tick)
     {
         int count = 0;
-        foreach (var stone in stones)
+        for (int c = 0; c < _world.ContactCount; c++)
         {
-            if (world[stone.Id].Sleeping || tick - _heard[stone.Id] < Rest) continue;
-            float force = Change(stone.Id).Length() * world[stone.Id].Mass;
-            if (force < Quiet) continue;
+            var contact = _world.Contact(c);
+            if (contact.Speed < 1.2f || contact.Impulse < Quiet) continue;
+            int id = _stones.Contains(contact.BodyB) ? contact.BodyB : contact.BodyA;
+            if (!_stones.Contains(id) || tick - _heard.GetValueOrDefault(id, -Rest) < Rest) continue;
             int at = count;
-            while (at > 0 && _loudest[at - 1].Force < force) at--;
+            for (int i = 0; i < count; i++)
+                if (_loudest[i].Id == id) at = -1;
+            if (at < 0) continue;
+            while (at > 0 && _loudest[at - 1].Force < contact.Impulse) at--;
             if (at >= PerTick) continue;
             count = Math.Min(count + 1, PerTick);
             for (int i = count - 1; i > at; i--) _loudest[i] = _loudest[i - 1];
-            _loudest[at] = (stone.Id, force);
+            _loudest[at] = (id, contact.Impulse, contact.Point, id == contact.BodyB ? contact.Normal : -contact.Normal);
         }
-        for (int i = 0; i < count; i++)
-        {
-            result[i] = _loudest[i];
-            _heard[_loudest[i].Id] = tick;
-        }
-        return count;
+        for (int i = 0; i < count; i++) _heard[_loudest[i].Id] = tick;
+        return _loudest.AsSpan(0, count);
     }
 
     /// <summary>Throw everything near a powder charge outward and a little up. Power falls to nothing at the radius.</summary>
@@ -59,6 +47,7 @@ internal sealed class Blows(RigidWorld world)
     {
         for (int i = 0; i < world.Count; i++)
         {
+            if (!world.Contains(i)) continue;
             var body = world[i];
             if (body.Motion != RigidMotion.Dynamic) continue;
             var away = body.CenterOfMass - center;

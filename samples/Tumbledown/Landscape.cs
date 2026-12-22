@@ -93,6 +93,73 @@ internal static class Masonry
         return Cut(corners, bevel, color, material);
     }
 
+    /// <summary>One solid wall drawn as staggered courses of cut stone.</summary>
+    public static Mesh Wall(Vector3 size, float bevel, Vector3 color, PbrMaterial material)
+    {
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        int courses = Math.Max(1, (int)Round(size.Y / .95f)), deep = Math.Max(1, (int)Round(size.Z / 1.7f));
+        float height = size.Y / courses, depth = size.Z / deep;
+        for (int c = 0; c < courses; c++)
+            for (int k = 0; k < deep; k++)
+            {
+                int count = Math.Max(1, (int)Round(size.X / 1.75f));
+                float width = size.X / count;
+                bool shifted = count > 1 && (c + k) % 2 == 1;
+                for (int i = 0; i < count + (shifted ? 1 : 0); i++)
+                {
+                    float from = shifted ? Max(0, (i - .5f) * width) : i * width, to = shifted ? Min(size.X, (i + .5f) * width) : (i + 1) * width;
+                    // Stones inside the wall are never seen.
+                    if (k > 0 && k < deep - 1 && c < courses - 1 && from > 0 && to < size.X) continue;
+                    float tone = .84f + .3f * Noise.Hash(c * 31 + i, k + 3, 77);
+                    var stone = Box(new(to - from - .02f, height - .02f, depth - .02f), bevel, color * tone, material);
+                    var at = new Vector3((from + to - size.X) / 2, (c + .5f) * height - size.Y / 2, (k + .5f) * depth - size.Z / 2);
+                    Append(vertices, indices, stone, at);
+                }
+            }
+        return new([.. vertices], [.. indices]) { Material = material };
+    }
+
+    /// <summary>Several boxes in one mesh, such as planks and their iron straps.</summary>
+    public static Mesh Boxes(PbrMaterial material, params ReadOnlySpan<(Vector3 Center, Vector3 Size, Vector3 Color)> parts)
+    {
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        foreach (var (center, size, color) in parts)
+            Append(vertices, indices, Box(size, Min(.04f, Min(size.X, Min(size.Y, size.Z)) * .2f), color, material), center);
+        return new([.. vertices], [.. indices]) { Material = material };
+    }
+
+    private static void Append(List<Vertex> vertices, List<uint> indices, Mesh mesh, Vector3 offset)
+    {
+        uint first = (uint)vertices.Count;
+        foreach (var v in mesh.Vertices) vertices.Add(v with { Position = v.Position + offset });
+        foreach (uint i in mesh.Indices) indices.Add(first + i);
+    }
+
+    /// <summary>A swallow-tailed cloth along +X with a ripple in it, hung from the top of its pole.</summary>
+    public static Mesh Cloth(float length, float drop, PbrMaterial material)
+    {
+        const int steps = 14;
+        List<Vertex> vertices = [];
+        List<uint> indices = [];
+        for (int i = 0; i <= steps; i++)
+        {
+            float t = i / (float)steps, x = t * length, bend = 5.5f * t, z = .13f * t * Sin(bend), slope = .13f * (Sin(bend) + bend * Cos(bend)) / length;
+            var normal = Vector3.Normalize(new Vector3(-slope, 0, 1));
+            for (int row = 0; row < 3; row++)
+            {
+                // The middle of the free edge is cut back into a notch.
+                float along = row == 1 ? x * (1 - .28f * t) : x;
+                vertices.Add(new(new(along, -drop * row / 2 - .1f * t * t, z), normal, Vector4.One, default));
+            }
+            if (i == 0) continue;
+            uint a = (uint)(3 * (i - 1)), b = (uint)(3 * i);
+            for (uint row = 0; row < 2; row++) indices.AddRange([a + row, a + row + 1, b + row, b + row, a + row + 1, b + row + 1]);
+        }
+        return new([.. vertices], [.. indices]) { Material = material, Maps = new(new TextureMap(Atlas.White), DoubleSided: true), Uv1 = new Vector2[vertices.Count] };
+    }
+
     public static Mesh Wedge(float bevel, Vector3 color, PbrMaterial material)
     {
         var (s, c) = Exact.SinCos(Math.PI / Viaduct.Wedges / 2);

@@ -177,27 +177,36 @@ return await Check.Run(() =>
         Check.That((string?)resumed["rule"] == "otherwise" && resumed["observations"]!.ToJsonString().Contains("151 ticks ago"), resumed);
     }
     {
-        var (end, frames) = Replay("Tumbledown", 1307, "--expect", "result.medal=\"gold\"");
-        var kinds = Events(frames).Select(e => (string)e["kind"]!).ToList();
-        Check.That(kinds.Count(k => k == "fired") == 2 && kinds.Count(k => k == "exploded") == 4 && kinds[^1] == "won", string.Join(" ", kinds));
-        // The arches must stand on their own until the first ball lands.
-        Check.That((int)State(frames, 324)["viaduct"]!["down"]! == 0 && (bool)State(frames, 324)["viaduct"]!["calm"]!, State(frames, 324)["viaduct"]);
-        Check.That((int)end["state"]!["viaduct"]!["percent"]! >= 70 && (bool)end["state"]!["chapel"]!["standing"]!, end["state"]);
-        // Hold the trigger from each starting tick for the given time, aiming at fixed angles.
-        string Shots(string name, string aim, int hold, params int[] starts)
+        // Eight levels, eight golds. The untouched level must not lose a stone before the first ball lands.
+        var (end, frames) = Replay("Tumbledown", 6021, "--expect", "medals.7=3");
+        var events = Events(frames).ToList();
+        Check.Equal(8, events.Count(e => (string?)e["kind"] == "won" && (string?)e["reason"] == "gold"));
+        Check.That(end["state"]!["medals"]!.AsArray().All(m => (int)m! == 3), end["state"]);
+        Check.That(events.Count(e => (string?)e["kind"] is "lost" or "rejected") == 0, "no failures");
+        for (int tick = 0; tick < 212; tick++) Check.That((int)State(frames, tick)["banners"]!["red"]! == 2 && (bool?)State(frames, tick)["result"]!["medal"] is null, tick);
+
+        // Each step is a command held from its tick for a number of ticks.
+        string Script(string name, params (int Tick, int Ticks, string Input, string Press)[] steps)
         {
             var path = Path.Combine(scratch.Path, name);
-            var entries = starts.SelectMany(start => Enumerable.Range(0, hold + 1).Select(i =>
-                $$$"""{"tick":{{{start + i}}},"input":{{{{aim}}},"absoluteLook":true{{{(i == 0 ? ",\"pressed\":[\"fire\"]" : "")}}}{{{(i < hold ? ",\"held\":[\"fire\"]" : ",\"released\":[\"fire\"]")}}}}}"""));
+            var entries = steps.SelectMany(step => Enumerable.Range(0, step.Ticks).Select(i =>
+                $$$"""{"tick":{{{step.Tick + i}}},"input":{{{{(i == 0 && step.Press != "" ? $"\"pressed\":[\"{step.Press}\"]," : "")}}}{{{step.Input}}}}}"""));
             File.WriteAllText(path, $"[{string.Join(",", entries)}]");
             return path;
         }
-        // A tap costs nothing. Five shots away from the viaduct lose, and so does one through the third arch into the bell tower.
-        Run("Tumbledown", 0, "--no-build", "--replay", Shots("tap.json", "\"lookX\":0", 5, 1), "--until", 60, "--verify", "--expect", "ammunition.fired=0");
-        Run("Tumbledown", 0, "--no-build", "--replay", Shots("wasted.json", "\"lookX\":-0.8,\"lookY\":-0.3", 12, 1, 90, 180, 270, 360),
-            "--until", 1200, "--verify", "--expect", "result.verdict=\"out-of-shots\"");
-        Run("Tumbledown", 0, "--no-build", "--replay", Shots("tower.json", "\"lookX\":0.13255,\"lookY\":0.08457", 80, 1),
-            "--until", 900, "--verify", "--expect", "result.verdict=\"bell-fell\"");
+        const string away = "\"lookX\":-0.8,\"lookY\":0.1,\"absoluteLook\":true";
+        JsonNode Play(string replay, int until, params string[] expect) => JsonNode.Parse(Run("Tumbledown", 0,
+            ["--no-build", "--replay", replay, "--until", $"{until}", "--verify", .. expect.SelectMany(e => new[] { "--expect", e })]))!;
+        // A tap costs nothing. Four shots at the cliff lose the first level, and R starts it again.
+        Play(Script("tap.json", (1, 5, away + ",\"held\":[\"fire\"]", "fire"), (6, 1, away, "")), 60, "ammunition.fired=0");
+        (int, int, string, string)[] wasted = [.. new[] { 1, 120, 240, 360 }.Select(t => (t, 12, away + ",\"held\":[\"fire\"]", "fire"))];
+        Play(Script("wasted.json", wasted), 1100, "result.verdict=\"out-of-shots\"");
+        Play(Script("retry.json", [.. wasted, (1101, 1, away, "reload")]), 1102, "result.verdict=\"none\"", "ammunition.iron=4", "level=1", "banners.red=2");
+        // E moves on to the open levels and stops at the first closed one.
+        Play(Script("levels.json", (10, 1, "\"lean\":1", ""), (30, 1, "\"lean\":1", ""), (50, 1, "\"lean\":1", "")), 60, "level=3", "banners.blue=2");
+        // Knocking a cottage about loses the third level.
+        Play(Script("cottage.json", (10, 1, "\"lean\":1", ""), (30, 1, "\"lean\":1", ""), (60, 70, "\"lookX\":0.156,\"lookY\":-0.137,\"absoluteLook\":true,\"held\":[\"fire\"]", "fire")),
+            500, "result.verdict=\"blue-fell\"");
     }
     {
         // Porters use the gate, then the breach. Once the gate closes, nobody passes where it stands.
