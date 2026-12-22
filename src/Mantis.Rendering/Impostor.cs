@@ -119,18 +119,21 @@ public sealed class Impostor
         {
             if (mesh is not { Material: { Region: null }, Skin: null, Impostor: null } || mesh.Maps is { Translucent: true })
                 throw new ArgumentException("Expected opaque or masked meshes with a PBR material and without a skin or packed maps.", nameof(meshes));
-            foreach (uint index in mesh.Indices)
-                (min, max) = (Vector3.Min(min, mesh.Vertices[index].Position), Vector3.Max(max, mesh.Vertices[index].Position));
         }
+        // Reading them again could expand a compressed copy each time.
+        var geometry = meshes.Select(static m => (m.Vertices, m.Indices)).ToArray();
+        foreach (var (vertices, indices) in geometry)
+            foreach (uint index in indices)
+                (min, max) = (Vector3.Min(min, vertices[index].Position), Vector3.Max(max, vertices[index].Position));
         var size = max - min;
         if (!(float.IsFinite(size.X + size.Y + size.Z) && size.X + size.Y + size.Z > 0))
             throw new ArgumentException("Expected finite triangles.", nameof(meshes));
         var center = (min + max) / 2;
         float radius = 0;
-        foreach (var mesh in meshes)
-            foreach (uint index in mesh.Indices)
+        foreach (var (vertices, indices) in geometry)
+            foreach (uint index in indices)
             {
-                var p = mesh.Vertices[index].Position - center;
+                var p = vertices[index].Position - center;
                 radius = MathF.Max(radius, MathF.Sqrt(p.X * p.X + p.Z * p.Z));
             }
         float least = .01f * size.Length();
@@ -146,7 +149,7 @@ public sealed class Impostor
 
         int columns = options.Columns, rows = options.Rows, tw = impostor.TileWidth, th = impostor.TileHeight, width = columns * tw, height = rows * th;
         var texels = new Texel[width * height];
-        Parallel.For(0, columns * rows, view => impostor.Draw(meshes, images, thin, view % columns, view / columns, texels));
+        Parallel.For(0, columns * rows, view => impostor.Draw(meshes, geometry, images, thin, view % columns, view / columns, texels));
         if (!texels.Any(static t => t.Alpha > 0)) throw new ArgumentException("No view shows the meshes.", nameof(meshes));
 
         var (color, surface, rough) = Encode(texels, columns, rows, tw, th);
@@ -190,7 +193,7 @@ public sealed class Impostor
             new() { Color = a.Color * b, Shape = a.Shape * b, Material = a.Material * b, Alpha = a.Alpha * b };
     }
 
-    private void Draw(IReadOnlyList<Mesh> meshes, (Texels? Base, Texels? Occlusion)[] images, Vector3 thin,
+    private void Draw(IReadOnlyList<Mesh> meshes, (Vertex[] Vertices, uint[] Indices)[] geometry, (Texels? Base, Texels? Occlusion)[] images, Vector3 thin,
         int column, int row, Texel[] texels)
     {
         int s = Options.Samples, w = TileWidth * s, h = TileHeight * s;
@@ -203,19 +206,20 @@ public sealed class Impostor
             var mesh = meshes[m];
             var material = mesh.Material!.Value;
             var maps = mesh.Maps;
+            var (vertices, indices) = geometry[m];
             var (baseImage, occlusionImage) = images[m];
-            var points = new Vector3[mesh.Vertices.Length];
+            var points = new Vector3[vertices.Length];
             for (int i = 0; i < points.Length; i++)
             {
-                var p = mesh.Vertices[i].Position - Center;
+                var p = vertices[i].Position - Center;
                 points[i] = new((Vector3.Dot(p, right) / Radius * .5f + .5f) * w, (.5f - Vector3.Dot(p, up) / tall * .5f) * h, Vector3.Dot(p, toward));
             }
             // The card's material holds the largest translucency of the meshes.
             var own = material.Translucency;
             float thinness = thin == Vector3.Zero ? 0 : (own.X + own.Y + own.Z) / (thin.X + thin.Y + thin.Z);
-            for (int t = 0; t + 2 < mesh.Indices.Length; t += 3)
+            for (int t = 0; t + 2 < indices.Length; t += 3)
             {
-                uint ia = mesh.Indices[t], ib = mesh.Indices[t + 1], ic = mesh.Indices[t + 2];
+                uint ia = indices[t], ib = indices[t + 1], ic = indices[t + 2];
                 Vector3 a = points[ia], b = points[ib], c = points[ic];
                 float area = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
                 if (area == 0 || !float.IsFinite(area)) continue;
@@ -225,9 +229,9 @@ public sealed class Impostor
                 int x0 = Math.Max(0, (int)MathF.Floor(MathF.Min(a.X, MathF.Min(b.X, c.X)))), x1 = Math.Min(w - 1, (int)MathF.Max(a.X, MathF.Max(b.X, c.X)));
                 int y0 = Math.Max(0, (int)MathF.Floor(MathF.Min(a.Y, MathF.Min(b.Y, c.Y)))), y1 = Math.Min(h - 1, (int)MathF.Max(a.Y, MathF.Max(b.Y, c.Y)));
                 if (x0 > x1 || y0 > y1) continue;
-                ref readonly var va = ref mesh.Vertices[ia];
-                ref readonly var vb = ref mesh.Vertices[ib];
-                ref readonly var vc = ref mesh.Vertices[ic];
+                ref readonly var va = ref vertices[ia];
+                ref readonly var vb = ref vertices[ib];
+                ref readonly var vc = ref vertices[ic];
                 Vector2 ta = Uv(maps?.BaseColor, ia), tb = Uv(maps?.BaseColor, ib), tc = Uv(maps?.BaseColor, ic);
                 Vector2 oa = Uv(maps?.Occlusion, ia), ob = Uv(maps?.Occlusion, ib), oc = Uv(maps?.Occlusion, ic);
                 int baseLevel = baseImage?.Level(ta, tb, tc, area) ?? 0, occlusionLevel = occlusionImage?.Level(oa, ob, oc, area) ?? 0;
@@ -269,7 +273,7 @@ public sealed class Impostor
             }
 
             Vector2 Uv(TextureMap? map, uint vertex) =>
-                map == null ? default : map.TexCoord == 1 && mesh.Uv1 != null ? mesh.Uv1[vertex] : mesh.Vertices[vertex].UV;
+                map == null ? default : map.TexCoord == 1 && mesh.Uv1 != null ? mesh.Uv1[vertex] : vertices[vertex].UV;
         }
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
