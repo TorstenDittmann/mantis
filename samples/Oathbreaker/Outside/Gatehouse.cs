@@ -78,6 +78,7 @@ internal sealed class Gatehouse
         var slits = new List<Gap> { Door(front), Head(front) };
         // Three machicolations over the arch carry a small balcony of stone, from which things were poured.
         st.Wall(new(-front, GateSouth), new(front, GateSouth), -1.2f, Roof, way, [.. slits]);
+        foreach (float z in (float[])[GateSouth + .02f, GateNorth + .06f]) Kit.Icicles(st, u => (new(u, 0, z), Vector3.UnitZ), -GateHalf * .9f, GateHalf * .9f, u => Spring + Sqrt(GateHalf * GateHalf - u * u), .02f, 905 + (uint)z, .36f, .62f);
         st.Arch(new(0, Spring, GateSouth - .38f), Vector3.UnitX, Vector3.UnitZ, GateHalf, ring, 1.0f, 2, 910, bevel: .03f, stone: .44f); foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 7; k++) { float h = Spring / 7; bool wide = (k & 1) == 0; float w = wide ? .74f : .5f; st.Block(new Vector3(s * (GateHalf + w / 2 - .01f), (k + .5f) * h, GateSouth - .32f), new(w, h - .012f, .92f), Quaternion.Identity, (uint)(920 + k + (s > 0 ? 20 : 0)), .028f, .012f, .45f); }
         Balcony(st, new(0, 8.1f, GateSouth));
         // The passage: walls, a groove for the portcullis, a barrel of wedge stones and ribs.
@@ -95,7 +96,7 @@ internal sealed class Gatehouse
             var c = new Vector3(s * GateTowerX, 0, TowerZ); const float r = GateTowerRadius, from = -2.05f, to = 2.05f; float Radius(float y) => r + .55f * Relief.Smooth(2.4f, -9, y); var track = Kit.Circle(c, r, from); float At(float a) => (a - from) * r; var gaps = new List<Gap>(); uint seed = s > 0 ? 1000u : 1100u;
             foreach (var (a, y) in (ReadOnlySpan<(float, float)>)[(s * -.75f, 2.1f), (s * .35f, 4.6f), (s * -.25f, 8.2f), (s * .95f, 8.8f), (s * -.9f, 11.6f), (s * .4f, 12.2f)]) { var g = Kit.Slit(st, track, At(a), y, seed++); gaps.Add(g with { From = g.From / r + from, To = g.To / r + from }); }
             st.Round(c, Radius, from, to, -11, GateTowerTop - 1.6f, way with { Seed = s + 30 }, [.. gaps]);
-            foreach (float y in (float[])[6.6f, 14.2f]) Kit.String(st, track, 0, At(to), y, seed + 9 + (uint)y);
+            foreach (float y in (float[])[6.6f, 14.2f]) { Kit.String(st, track, 0, At(to), y, seed + 9 + (uint)y); Kit.Icicles(st, track, 0, At(to), _ => y, .13f, seed + 12 + (uint)y, .75f, .5f); }
             var whole = Kit.Circle(c, r); Kit.Battlement(st, whole, 0, Tau * r, GateTowerTop - 1.05f, seed + 20, over: .5f, loss: s > 0 ? .1f : .4f, gone: s < 0 ? p => p.X < -9.5f && p.Z < 39 && p.Y > GateTowerTop - .2f : null);
             st.Round(c, _ => r, to, Tau + from, Roof - .3f, GateTowerTop - 1.6f, way with { Seed = s + 40 }); st.Drum(c, y => Radius(y) - .13f, -11, GateTowerTop - 1.1f, 28);
             // A roof of slates stands inside the crown. The western one burnt.

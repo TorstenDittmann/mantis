@@ -174,6 +174,25 @@ internal static class Kit
         }
     }
 
+    /// <summary>
+    /// Icicles in clusters under an edge. The path gives the edge, <paramref name="out_"/> metres before the wall, and they hang from <paramref name="low"/>.
+    /// </summary>
+    /// <param name="thick">Share of the edge that carries any.</param>
+    public static void Icicles(Masonry st, Course path, float from, float to, Func<float, float> low, float out_, uint seed, float longest = .5f, float thick = .5f)
+    {
+        var dice = new Dice((int)seed, 51); for (float u = from + .05f; u < to; u += dice.Range(.05f, .13f))
+        {
+            float crowd = Relief.Noise(new(u * .55f, seed, 0), 52) * .5f + .5f; if (crowd > thick) { dice.Next(); dice.Next(); continue; }
+            var (at, o) = path(u); float full = 1 - crowd / thick, tall = longest * (.18f + .82f * full) * Pow(dice.Next(), 1.6f) + .05f, wide = .010f + .030f * tall / Max(.3f, longest) * dice.Range(.7f, 1.2f) * Min(1, longest * 2), bend = dice.Swing(.02f), number = dice.Next(); at = at with { Y = low(u) + .01f } + o * (out_ - .02f + dice.Swing(.02f)); var side = Vector3.Cross(Vector3.UnitY, o); uint mine = seed * 57 + (uint)(u * 100);
+            st.Work(at, (s, level) =>
+            {
+                if (level == 2 && tall < .16f) return; int sides = level == 0 ? 7 : level == 1 ? 5 : 3, rings = level == 0 ? 7 : level == 1 ? 3 : 1, first = s.Vertices.Count, start = s.Indices.Count; var own = new Dice(mine);
+                for (int k = 0; k <= rings; k++) { float t = k / (float)rings, r = wide * Pow(1 - t, .72f) * (1 + (k == 0 ? .5f : own.Swing(.16f))) + .0012f; for (int j = 0; j < sides; j++) { float a = j * Tau / sides; s.Add(at + side * (Sin(a) * r + bend * t * t) + o * Cos(a) * r - new Vector3(0, tall * t, 0), Vector3.UnitY, new(1, .5f, number, t)); } }
+                for (int k = 0; k < rings; k++) for (int j = 0; j < sides; j++) { uint a = (uint)(first + k * sides + j), b = (uint)(first + k * sides + (j + 1) % sides), c = b + (uint)sides, d = a + (uint)sides; s.Quad(a, d, c, b); } s.Soften(first, start);
+            }, StoneLook.Ice);
+        }
+    }
+
     /// <summary>An iron basket on three legs with coals. Add its flame yourself, <see cref="BrazierFire"/> metres above the foot.</summary>
     public static void Brazier(Masonry st, Vector3 foot, uint seed, float sky = 1)
     {

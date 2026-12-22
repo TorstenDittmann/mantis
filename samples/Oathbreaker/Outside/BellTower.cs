@@ -10,6 +10,8 @@ internal sealed class BellTower
 {
     private const float Thick = .9f, DoorX = -23.25f, DoorHalf = .78f, DoorJamb = 1.75f, DoorRise = 1.05f, MidX = (TowerWest + TowerEast) / 2, MidZ = (TowerNorth + TowerSouth) / 2, Axle = 19.75f, HoleHalf = 1.25f;
     private const float Sill = 16.3f, Jamb = 4.1f, Rise = 1.35f, LightHalf = .66f, LightAt = 1.45f;
+    // One beside the door shows the way from the ward and from the walkway, one inside shows the way to the roof bridge.
+    private static readonly (Vector3 At, Vector3 Out)[] Torches = [(new(-21.72f, Walk + 2.2f, TowerSouth), Vector3.UnitZ), (new(TowerEast - Thick, Walk + 2.3f, RoofBridgeZ + 1.7f), -Vector3.UnitX)];
     private static readonly Vector3 Hearth = new(-27.4f, Walk, -13.6f), Rope = new(MidX + .98f, 0, MidZ + .1f), Fallen = new(-25.2f, Walk, -18.45f);
     private float _angle, _speed, _before; private Mesh? _bell, _yoke, _clapper, _rope;
 
@@ -47,7 +49,7 @@ internal sealed class BellTower
         if (_bell == null) { Shape bell = new(), yoke = new(), clapper = new(), rope = new(); Cast(bell, .92f, 1.62f, 48, new(0, -.42f - 1.62f, 0)); Yoke(yoke); Timber.Round(clapper, 0, [new(0, 0, 0), new(0, -1.35f, 0)], .025f, .03f, 5); Crag.Boulder(clapper, new(0, -1.42f, 0), new(.17f, .20f, .17f), 6, 1); Timber.Round(rope, 0, [new(0, 0, 0), new(.01f, -3.6f, .02f), new(0, -9.1f, 0)], .017f, .017f, 8, cell: .5f); for (int k = 0; k < 9; k++) Timber.Ring(rope, 0, new(0, -9.1f - k * .035f, 0), Vector3.UnitY, .018f, .034f, .034f, 9, round: 1); _bell = bell.Finish(StoneLook.Bronze); _yoke = yoke.Finish(StoneLook.Wood); _clapper = clapper.Finish(StoneLook.Iron); _rope = rope.Finish(StoneLook.Rope); }
         float a = float.Lerp(_before, _angle, blend); var turn = Matrix4x4.CreateRotationX(a) * Matrix4x4.CreateTranslation(axle); void Add(Mesh mesh, Matrix4x4 at) => scene.Batches.Add(new(mesh, [new(at, new(0, .85f, 1, .1f))]));
         Add(_bell!, turn); Add(_yoke!, turn); Add(_clapper!, Matrix4x4.CreateRotationX(a * 1.25f) * Matrix4x4.CreateTranslation(axle - Vector3.Transform(new Vector3(0, .55f, 0), Matrix4x4.CreateRotationX(a)))); Add(_rope!, Matrix4x4.CreateTranslation(Rope.X, Axle - 1.1f - .95f * Sin(a), Rope.Z + 1.02f));
-        sight.Fires.Add(new(Flame.Brazier, Hearth + new Vector3(0, Kit.BrazierFire, 0), .62f));
+        sight.Fires.Add(new(Flame.Brazier, Hearth + new Vector3(0, Kit.BrazierFire, 0), .70f, Light: 1.9f)); foreach (var (at, outward) in Torches) sight.Fires.Add(new(Flame.Torch, at + Kit.TorchFire(outward)));
     }
 
     /// <summary>A bell with its mouth at the origin's height, thick at the lip and girdled with raised lines.</summary>
@@ -98,7 +100,7 @@ internal sealed class BellTower
 
     private static void BuildRoom(Masonry st)
     {
-        Kit.Brazier(st, Hearth, 3750, .3f); var at = new Vector3(MidX, BellFloor, MidZ);
+        Kit.Brazier(st, Hearth, 3750, .3f); foreach (var (t, o) in Torches) Kit.Torch(st, t, o, 3760 + (uint)Abs(t.Z)); var at = new Vector3(MidX, BellFloor, MidZ);
         // The bell floor: joists, boards and a hole that shows the bell.
         st.Work(at, (s, level) =>
         {

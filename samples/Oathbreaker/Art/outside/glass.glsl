@@ -4,7 +4,7 @@
 //   lead    rgb of the light behind the glass, strength
 //   span    middle of a light from the mullion, half its width, height of a roundel, share of panes that are gone
 void surface(inout Surface s, SurfaceInput i) {
-    vec2 u = i.uv; float blur = fwidth(u.x) + fwidth(u.y), number = i.color.z * 17.; vec2 q = vec2(abs(u.x) - span.x, u.y);
+    vec2 u = i.uv; float blur = fwidth(u.x) + fwidth(u.y), number = floor(i.color.z * 97. + .5) * .17; vec2 q = vec2(abs(u.x) - span.x, u.y);
     vec3 amber = vec3(1., .40, .08), straw = vec3(1., .58, .20), ruby = vec3(.74, .016, .010), sea = vec3(.10, .15, .22), pane; float cut, h;
     // Diamonds of pale glass.
     vec2 d = vec2(q.x * 1.45 + q.y, q.x * 1.45 - q.y) * 3.9, c = floor(d), f = min(fract(d), 1. - fract(d)); cut = min(f.x, f.y) / 5.; h = hash21(c + number);

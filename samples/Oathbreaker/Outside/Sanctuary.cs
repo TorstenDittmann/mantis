@@ -21,20 +21,21 @@ internal static class Sanctuary
     }
 
     /// <summary>Two torches still burn beside the door that is barred, and two great bowls before it.</summary>
-    public static void Lights(in Sight sight) { foreach (int s in (int[])[-1, 1]) { sight.Fires.Add(new(Flame.Torch, Torch(s) + Kit.TorchFire(Vector3.UnitZ))); sight.Fires.Add(new(Flame.Brazier, Bowl(s) + new Vector3(0, Kit.BowlFire, 0), 1.1f, Light: 1.6f)); } }
+    public static void Lights(in Sight sight) { sight.Fires.Add(new(Flame.Torch, Lamp + Kit.TorchFire(-Vector3.UnitX))); foreach (int s in (int[])[-1, 1]) { sight.Fires.Add(new(Flame.Torch, Torch(s) + Kit.TorchFire(Vector3.UnitZ))); sight.Fires.Add(new(Flame.Brazier, Bowl(s) + new Vector3(0, Kit.BowlFire, 0), 1.1f, Light: 1.6f)); } }
     private static Vector3 Bowl(int side) => new(side * 6.6f, 0, Front + 3.6f);
+    private static readonly Vector3 Lamp = new(-Side, Gallery + 2.35f, RoofBridgeZ + 1.95f);
     private static Vector3 Torch(int side) => new(side * 3.55f, 2.6f, Front);
 
     public static void Build(Masonry st, Gothic far)
     {
-        BuildFront(st, far); foreach (int s in (int[])[-1, 1]) Kit.Torch(st, Torch(s), Vector3.UnitZ, (uint)(4090 + s)); var way = new Masonry.Way(90, p => p.Y < 0 ? .6f : .06f, p => p.Y > 13 ? .03f : .006f, p => Relief.Smooth(1, -2, p.Y) * .6f);
+        BuildFront(st, far); Kit.Torch(st, Lamp, -Vector3.UnitX, 4088); foreach (int s in (int[])[-1, 1]) Kit.Torch(st, Torch(s), Vector3.UnitZ, (uint)(4090 + s)); var way = new Masonry.Way(90, p => p.Y < 0 ? .6f : .06f, p => p.Y > 13 ? .03f : .006f, p => Relief.Smooth(1, -2, p.Y) * .6f);
         // The chapel's long sides.
         foreach (int s in (int[])[-1, 1])
         {
             var a = new Vector2(s * Side, s < 0 ? Back : Front); var b = new Vector2(s * Side, s < 0 ? Front : Back); float U(float z) => Abs(z - a.Y); var gaps = new List<Gap>(); uint seed = s < 0 ? 4100u : 4200u; var o = new Vector3(s, 0, 0);
             foreach (float z in ChapelWindows) { if (s < 0 && z > -16) continue; Kit.Opening(gaps, U(z), 9.6f, .8f, 2.6f, 1.55f); Kit.Pointed(st, new(s * Side, 9.6f, z), o, .8f, 2.6f, 1.55f, seed + (uint)-z, .36f); }
             if (s < 0) { Kit.Opening(gaps, U(RoofBridgeZ), Gallery, RoofBridgeHalf, 1.9f, 1.3f); Kit.Pointed(st, new(-Side, Gallery, RoofBridgeZ), o, RoofBridgeHalf, 1.9f, 1.3f, seed + 60, .55f, false); }
-            st.Wall(a, b, -2.6f, Eaves, way with { Seed = 90 + s }, [.. gaps]); var track = Kit.Line(a, b); float run = Front - Back; Kit.String(st, track, 0, run, 8.6f, seed + 61); Kit.Row(st, track, 0, run, Eaves - .1f, .42f, .3f, .34f, .95f, seed + 62, chips: .35f, cut: (p, size) => { if (p.Y < 0 && p.Z > 0) p.Z *= .45f + .55f * (p.Y / size.Y + .5f) * 2; return p; });
+            st.Wall(a, b, -2.6f, Eaves, way with { Seed = 90 + s }, [.. gaps]); var track = Kit.Line(a, b); float run = Front - Back; Kit.String(st, track, 0, run, 8.6f, seed + 61); if (s < 0) Kit.Icicles(st, track, 0, run, _ => 8.6f, .13f, seed + 63, .6f, .5f); Kit.Row(st, track, 0, run, Eaves - .1f, .42f, .3f, .34f, .95f, seed + 62, chips: .35f, cut: (p, size) => { if (p.Y < 0 && p.Z > 0) p.Z *= .45f + .55f * (p.Y / size.Y + .5f) * 2; return p; });
             foreach (float z in (float[])[-19, -26, -33, -40.2f]) { Kit.Pier(st, new(s * Side, -2.6f, z), o, 1.1f, 1.7f, 13.8f, seed + 70 + (uint)-z); far.Pinnacle(new(s * (Side + .28f), 13.7f, z), .72f, 1.9f, 3.4f, thorns: .2f); }
             // Posts of the dark core stand between the windows.
             var stops = new List<float> { Front - .13f }; foreach (float z in ChapelWindows) if (!(s < 0 && z > -16)) { stops.Add(z + 1.05f); stops.Add(z - 1.05f); } else { stops.Add(RoofBridgeZ + 1.35f); stops.Add(RoofBridgeZ - 1.35f); } stops.Add(Back + .13f);
@@ -67,15 +68,20 @@ internal static class Sanctuary
         // Slender shafts stand in the steps, with rings and leaves at the top.
         foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 3; k++) { float x = s * (half + .20f + k * .27f), z = Front + .10f + k * .20f; int n = k; st.Work(new(x, 1.5f, z), (shape, level) => { Timber.Round(shape, level, [new(x, .22f, z), new(x, jamb - .30f, z)], .072f, .070f, (uint)(4540 + n), new Skin(1, .5f, .3f + .1f * n), .3f, .003f); shape.Hew(new(.24f, .24f, .24f), p => new Vector3(x, .11f, z) + p * (p.Y > .06f ? .8f : 1), new(1, .5f, .4f), (uint)(4550 + n), level, .02f, .004f, .2f); shape.Hew(new(.25f, .32f, .25f), p => new Vector3(x, jamb - .15f, z) + new Vector3(p.X * (.62f + 1.15f * (p.Y + .16f)), p.Y, p.Z * (.62f + 1.15f * (p.Y + .16f))), new(1, .5f, .5f), (uint)(4560 + n), level, .02f, .012f, .2f, .06f); }); }
         Kit.Pointed(st, new(0, 6.2f, Front), Vector3.UnitZ, 1.9f, 3.8f, 2.83f, 4570, .34f); Kit.Pointed(st, new(0, 17.6f, Front), Vector3.UnitZ, .75f, .5f, 1.25f, 4580, .5f);
-        Gable(st, new(-Side, Front), new(Side, Front), -.4f, Eaves + .4f, Ridge + .7f, way, 4600, gaps); var front = Kit.Line(new(-Side, Front), new(Side, Front)); Kit.String(st, front, 0, Side - 2.9f, 5.35f, 4650); Kit.String(st, front, Side + 2.9f, 2 * Side, 5.35f, 4651); Kit.String(st, front, 0, 2 * Side, 14.4f, 4652, .2f, .32f);
+        Gable(st, new(-Side, Front), new(Side, Front), -.4f, Eaves + .4f, Ridge + .7f, way, 4600, gaps); var front = Kit.Line(new(-Side, Front), new(Side, Front)); Kit.Icicles(st, front, 1.8f, Side - 2.9f, _ => 5.35f, .13f, 4655, .6f, .55f); Kit.Icicles(st, front, Side + 2.9f, 2 * Side - 1.8f, _ => 5.35f, .13f, 4656, .6f, .55f); Kit.String(st, front, 0, Side - 2.9f, 5.35f, 4650); Kit.String(st, front, Side + 2.9f, 2 * Side, 5.35f, 4651); Kit.String(st, front, 0, 2 * Side, 14.4f, 4652, .2f, .32f);
         Window(st, new(0, 6.2f, Front)); foreach (int s in (int[])[-1, 1]) Kit.Bowl(st, Bowl(s), (uint)(4900 + s * 20));
         // Blind lancets on both sides of the window, where saints stood before the siege.
         foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 2; k++) { var at = new Vector3(s * (3.75f + k * 1.95f), 7.1f, Front); Statue(st, at + new Vector3(0, .1f, .22f), s * .25f, 4700 + (uint)(k + s + 1), k == 0 && s < 0 || k == 1 && s > 0); st.Block(at + new Vector3(0, -.12f, .22f), new(.95f, .42f, .72f), Quaternion.Identity, 4720 + (uint)(k * 3 + s + 1), .05f, .012f, .4f); for (int j = 0; j < 3; j++) st.Block(at + new Vector3(0, 2.55f + j * .22f, .22f - j * .02f), new(.96f - j * .26f, .22f, .74f - j * .2f), Quaternion.Identity, (uint)(4730 + k * 6 + (s > 0 ? 3 : 0) + j), .03f, .01f, .4f); far.Pinnacle(at + new Vector3(0, 3.15f, .16f), .20f, .1f, 1.5f, thorns: .1f); }
         foreach (int s in (int[])[-1, 1]) { Kit.Pier(st, new(s * 8.9f, -.3f, Front), Vector3.UnitZ, 1.5f, 1.35f, 16.2f, (uint)(4800 + s)); far.Pinnacle(new(s * 8.9f, 16.1f, Front + .1f), 1.15f, 2.6f, 6.2f, thorns: .3f); Kit.Corner(st, s * Side, Front, -s, -1, -.4f, Eaves, (uint)(4820 + s)); }
-        // The door is oak under iron. It stays shut from this side, so its face is all there is.
+        st.Core(new(-Side + .13f, -.4f, Front - .87f), new(-2.6f, Eaves, Front - .16f)); st.Core(new(2.6f, -.4f, Front - .87f), new(Side - .13f, Eaves, Front - .16f)); st.Core(new(-2.6f, 5.7f, Front - .87f), new(2.6f, 6.0f, Front - .16f)); st.Core(new(-2.6f, 13.1f, Front - .87f), new(2.6f, Eaves, Front - .16f)); foreach (int s in (int[])[-1, 1]) st.Core(new(s < 0 ? -2.6f : 2.15f, 6, Front - .87f), new(s < 0 ? -2.15f : 2.6f, 13.1f, Front - .16f));
+    }
+
+    /// <summary>The door's outer face, oak under iron, for as long as it is barred. Whoever draws the open leaves draws them whole.</summary>
+    public static void BuildDoor(Masonry st)
+    {
+        const float jamb = 2.7f;
         foreach (int s in (int[])[-1, 1]) st.Work(new(0, 2, Front - .3f), (shape, level) => { for (int k = 0; k < 6; k++) { float x = s * (.13f + k * .245f), up = jamb + Max(0, Sqrt(Max(0, 2.51f * 2.51f - Pow(Abs(x) + 1.01f, 2)))); Timber.Beam(shape, level, new(x, .02f, Front - .38f), new(x, up, Front - .38f), .238f, .10f, (uint)(4830 + k + (s > 0 ? 8 : 0)), Vector3.UnitZ, skin: new Skin(.8f, .5f, 0, .3f)); } }, StoneLook.Wood);
         st.Work(new(0, 2, Front - .3f), (shape, level) => { foreach (int s in (int[])[-1, 1]) { for (int k = 0; k < 4; k++) { float y = .45f + k * .95f, z = Front - .322f; Timber.Beam(shape, level, new(s * 1.46f, y, z), new(s * .32f, y, z), .012f, .085f, 4860, round: .3f); foreach (int f in (int[])[-1, 1]) Timber.Round(shape, level, [new(s * .34f, y, z), new(s * .22f, y + f * .05f, z), new(s * .20f, y + f * .14f, z), new(s * .29f, y + f * .16f, z)], .014f, .008f, 4861, cell: .06f); } Timber.Ring(shape, level, new(s * .16f, 1.25f, Front - .28f), new Vector3(0, .15f, 1), .085f, .018f, .018f, 4862, round: 1); } }, StoneLook.Iron);
-        st.Core(new(-Side + .13f, -.4f, Front - .87f), new(-2.6f, Eaves, Front - .16f)); st.Core(new(2.6f, -.4f, Front - .87f), new(Side - .13f, Eaves, Front - .16f)); st.Core(new(-2.6f, 5.7f, Front - .87f), new(2.6f, 6.0f, Front - .16f)); st.Core(new(-2.6f, 13.1f, Front - .87f), new(2.6f, Eaves, Front - .16f)); foreach (int s in (int[])[-1, 1]) st.Core(new(s < 0 ? -2.6f : 2.15f, 6, Front - .87f), new(s < 0 ? -2.15f : 2.6f, 13.1f, Front - .16f));
     }
 
     // Two lights and a ring of stone, glazed. The candles behind it are the only warm thing in the court.

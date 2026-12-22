@@ -7,17 +7,19 @@
 //   other  rgb of the second stone in the wall, how much the stones differ
 //   coat   snow, moss, frost, dirt
 //   span   metres that one tile covers, strength of the relief, with COURSES: height and length of a stone
+// A number that is the same all over a stone still wavers in its last digit from pixel to pixel, and a hash would turn that into noise.
+float steady(float n) { return floor(n * 4093. + .5) / 4093.; }
 float seedOf(float n) { return fract(sin(n * 91.345 + 4.1) * 4375.85); }
 
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
-    float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, stone = fract(i.color.z + i.instance.x), sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
+    float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, stone = fract(steady(i.color.z + i.instance.x)), sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
     float away = distance(p, cameraPosition());
 #ifdef MATERIAL_COURSES
     // Far walls are plain faces. Their joints are painted, and fade out before they are thinner than a pixel.
     float row = floor(i.uv.y / span.z), part = fract(i.uv.y / span.z), shift = seedOf(row) * 7.;
     float along = i.uv.x / span.w + shift, column = floor(along), side = fract(along), cut = .30 + .4 * seedOf(column + row * 17.);
-    float which = side < cut ? 0. : 1.; stone = seedOf(column * 2. + which + row * 31. + i.color.z * 9.);
+    float which = side < cut ? 0. : 1.; stone = seedOf(column * 2. + which + row * 31. + steady(i.color.z) * 9.);
     float across = min(min(abs(side - cut), side), 1. - side) * span.w, up = min(part, 1. - part) * span.z, blur = max(fwidth(i.uv.y), fwidth(i.uv.x)) + 1e-5;
     float joint = (1. - smoothstep(.010, .022 + blur, min(across, up))) * clamp(.06 / blur, 0., 1.);
     open *= 1. - .62 * joint; edge = .5; float streak = .45, soot = 0.;
@@ -42,7 +44,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The stone itself: two quarries, patches, a dark skin that wear and flakes open.
     float worn = clamp((edge - .55) * 3., 0., 1.), hollow = clamp((.45 - edge) * 3., 0., 1.);
     vec3 color = mix(tone.rgb, other.rgb, clamp((b - .5) * 2. * other.w + .5 * other.w + .5 * (cloud - .5), 0., 1.));
-    color *= 1. + other.w * .72 * (c - .5); color *= .66 + .42 * tint + .20 * low + .12 * high;
+    color *= 1. + other.w * .72 * (c - .5); color *= .74 + .27 * tint + .20 * low + .12 * high;
     // Whole reaches of a wall have weathered darker or paler, and a few stones never matched.
     vec2 wall = vec2(p.x + p.z * 1.13, p.y); float reach = noise2(wall * vec2(.21, .27) + 3.) * .65 + noise2(wall * vec2(.63, .71) + 9.) * .35;
     color *= mix(1., mix(.58, 1.34, smoothstep(.22, .78, reach)), .35 + .65 * clamp(sky, 0., 1.)); color *= a > .95 ? .60 : a < .04 ? 1.32 : 1.;
@@ -51,7 +53,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float rough = tone.w + .12 * (tint - .5);
 
     // Dirt lies where a brush of rain cannot reach. Water leaves dark tongues below every ledge.
-    float dirt = coat.w * clamp((1. - open) * .9 + .42 * smoothstep(.46, .12, high) + .5 * hollow, 0., 1.);
+    float dirt = coat.w * clamp((1. - open) * .9 + .26 * smoothstep(.46, .12, high) + .5 * hollow, 0., 1.);
     color *= mix(vec3(1.), vec3(.30, .28, .27), clamp(dirt, 0., .92));
     float upright = 1. - abs(n.y);
     float tongue = smoothstep(.46, .78, noise2(vec2(wall.x * 2.9, wall.y * .16)) * .62 + noise2(vec2(wall.x * 9.7, wall.y * .43 + 7.)) * .38 + .16 * (cloud - .5));
