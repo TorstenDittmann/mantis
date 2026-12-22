@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -50,6 +51,8 @@ internal sealed class Masonry
     public Exposure? Light { get; set; }
     public int StoneCount => _settings.Count;
     public int Triangles { get; private set; }
+    /// <summary>Size of the freely built parts in memory.</summary>
+    public long Bytes { get; private set; }
 
     public Masonry(ShaderMaterial look, float cell = 7) => (_look, _cell) = (look, cell);
 
@@ -195,12 +198,18 @@ internal sealed class Masonry
 
     // ---------------------------------------------------------------- finish and draw
 
-    private (int, int, int, ShaderMaterial) Key(Vector3 p, ShaderMaterial look) => ((int)Floor(p.X / _cell), (int)Floor(p.Y / _cell), (int)Floor(p.Z / _cell), look);
+    // How far the middle and the farthest level stray from the finest in metres, and how near one must stand to need the finest at all.
+    private const float Middle = .007f, Rough = .036f, Close = 10;
+    /// <summary>Distance in metres from a point to the nearest place where the player can walk.</summary>
+    public Func<Vector3, float>? Walked { get; init; }
+    // There is much stone, and little wood and iron.
+    private float Span(ShaderMaterial look) => look == _look || look == StoneLook.Sheltered ? _cell * 2 : _cell * 4;
+    private static (int, int, int, ShaderMaterial) Key(Vector3 p, ShaderMaterial look, float cell) => ((int)Floor(p.X / cell), (int)Floor(p.Y / cell), (int)Floor(p.Z / cell), look);
 
     public void Finish()
     {
         var kit = Kit.Value; var light = Light; var settings = _settings;
-        var order = Enumerable.Range(0, settings.Count).GroupBy(i => Key(settings[i].At, settings[i].Look)).ToArray(); foreach (var cell in order) _cells[cell.Key] = new();
+        var order = Enumerable.Range(0, settings.Count).GroupBy(i => Key(settings[i].At, settings[i].Look, _cell)).ToArray(); foreach (var cell in order) _cells[cell.Key] = new();
         Parallel.ForEach(order, group =>
         {
             Vector3 low = new(1e9f), high = new(-1e9f); foreach (int i in group) { low = Vector3.Min(low, settings[i].At); high = Vector3.Max(high, settings[i].At); }
@@ -211,8 +220,8 @@ internal sealed class Masonry
             }
         });
         var meshes = new Dictionary<(ShaderMaterial, int, int), Mesh>(); var boxes = kit.Select(k => Box(k[0])).ToArray();
-        // How far each level strays from the finest in metres. The renderer picks by the size of that on the screen.
-        ReadOnlySpan<float> stray = [0, .010f, .036f, float.PositiveInfinity];
+        // The renderer picks a level by the size of its error on the screen.
+        ReadOnlySpan<float> stray = [0, Middle, Rough, float.PositiveInfinity];
         foreach (var ((_, _, _, look), cell) in _cells)
             for (int kind = 0; kind < Kinds; kind++)
             {
@@ -224,30 +233,40 @@ internal sealed class Masonry
                 }
                 Triangles += stones.Length * kit[kind][0].Triangles;
             }
-        // Freely built parts, merged by cell and look.
-        var groups = _works.GroupBy(w => Key(w.At, w.Look)).ToArray(); var built = new (Shape Shape, float Reach)[groups.Length][];
+        // Freely built parts, merged by cell and look. The two finer levels share a cell, and the farthest one is merged over eight of them.
+        // Where nobody can stand close, the finest level is left out.
+        var groups = _works.GroupBy(w => Key(w.At, w.Look, Span(w.Look))).ToArray(); var built = new Shape?[groups.Length][];
         Parallel.For(0, groups.Length, g =>
         {
-            built[g] = new (Shape, float)[3]; var known = new Dictionary<(int, int, int, int), (float, float)>(); var near = light?.Near(new Vector3(groups[g].Key.Item1, groups[g].Key.Item2, groups[g].Key.Item3) * _cell - new Vector3(2), new Vector3(groups[g].Key.Item1 + 1, groups[g].Key.Item2 + 1, groups[g].Key.Item3 + 1) * _cell + new Vector3(2));
-            for (int level = 0; level < 3; level++)
+            var (x, y, z, look) = groups[g].Key; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<(int, int, int, int), (float, float)>();
+            bool[] close = [.. groups[g].Select(w => (Walked?.Invoke(w.At) ?? 0) < Close)]; built[g] = new Shape?[3];
+            for (int level = Array.IndexOf(close, true) < 0 ? 1 : 0; level < 3; level++)
             {
-                var shape = new Shape(); foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, level); Shade(shape, first, near, known); }
-                built[g][level] = (shape, 0);
+                var shape = new Shape(); int number = 0; foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, close[number++] ? level : Math.Max(1, level)); Shade(shape, first, near, known); }
+                built[g][level] = shape;
             }
         });
-        for (int g = 0; g < groups.Length; g++)
+        Instance[] one = [new(Matrix4x4.Identity, Vector4.One)];
+        foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
         {
-            var look = groups[g].Key.Item4; var box = Box(built[g][0].Shape); ReadOnlySpan<float> far = [0, .009f, .036f, float.PositiveInfinity];
-            for (int level = 0; level < 3; level++)
-                if (built[g][level].Shape.Vertices.Count > 0)
-                    _near.Add(new Batch(built[g][level].Shape.Finish(look), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, far[level], far[level + 1])]);
-            if (built[g][2].Shape.Vertices.Count > 0) _near.Add(new Batch(built[g][2].Shape.Finish(look), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Shadow });
-            Triangles += built[g][0].Shape.Triangles;
+            var look = wide.Key.look; var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity); if (far.Vertices.Count == 0) continue;
+            var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
+            foreach (int g in wide)
+            {
+                var (fine, middle) = (built[g][0], built[g][1]!); if (middle.Vertices.Count == 0) continue; var box = Box(fine is { Vertices.Count: > 0 } ? fine : middle);
+                if (fine != null) _near.Add(new Batch(fine.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, 0, Middle)]);
+                _near.Add(new Batch(middle.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, fine != null ? Middle : 0), ResidentRange.Detail(around, 0, Rough)]);
+                Triangles += (fine ?? middle).Triangles;
+            }
+            foreach (int g in wide) foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L;
+            var mesh = far.Finish(look); _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
+            // Arrows are too thin for the shadow maps.
+            if (look != StoneLook.Shaft) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow });
         }
         if (_core.Vertices.Count > 0) _solid.Add(new Batch(_core.Finish(_look), [new(Matrix4x4.Identity, Vector4.One)]));
         _works.Clear();
 
-        static void Shade(Shape shape, int first, Exposure? light, Dictionary<(int, int, int, int), (float, float)> known)
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)] static void Shade(Shape shape, int first, Exposure? light, Dictionary<(int, int, int, int), (float, float)> known)
         {
             if (light == null) return; var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(shape.Vertices)[first..]; if (all.Length == 0) return;
             // Corners that lie close together share a measurement, on all levels of detail.
@@ -288,7 +307,7 @@ internal sealed class Exposure
     }
 
     /// <summary>Light from all sides that reaches a face, 0 to 1. The sky counts fully and the ground a third.</summary>
-    public float Reach(Vector3 at, Vector3 normal)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] public float Reach(Vector3 at, Vector3 normal)
     {
         float got = 0, all = 0;
         for (int i = 0; i < Ways.Length; i++)
@@ -301,7 +320,7 @@ internal sealed class Exposure
     /// <summary>Whether snow falls here: 1 under the open sky, 0 under a roof, soft at the edge.</summary>
     public float Fall(Vector3 at) { float open = 0; foreach (var way in UpInverse) if (Nearest(at, way, Far) >= Far) open += .2f; return open; }
 
-    private float Nearest(Vector3 at, Vector3 inverse, float best)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private float Nearest(Vector3 at, Vector3 inverse, float best)
     {
         foreach (ref readonly var box in _boxes.AsSpan())
         {
