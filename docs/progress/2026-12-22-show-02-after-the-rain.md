@@ -1,8 +1,8 @@
 **SHOW-02 · After the Rain, a wet street at night with one recorded walk**
 
-[Issue #312](https://github.com/TorstenDittmann/mantis/issues/312). [After the Rain](../../samples/AfterTheRain/README.md) follows a traveller down a wet cobbled street, past eight lanterns and three that swing on ropes, to a clock tower. The rain has put one lantern out, and the walk lights it again. The same input runs after the rain, in steady rain, in mist and on dry stone. No engine code changed.
+[Issue #312](https://github.com/TorstenDittmann/mantis/issues/312). [After the Rain](../../samples/AfterTheRain/README.md) follows a traveller down a wet cobbled street, past eight lanterns and three that swing on ropes, to a clock tower. The rain has put one lantern out, and the walk lights it again. The same input runs after the rain, in steady rain, in mist and on dry stone. The engine change that came with it is in [its own note](2026-12-22-scale-change-flicker.md).
 
-The scene joins screen reflections with four computed probes (GFX-07), eight posts of which four at a time cast shadows from one spot view each (LIT-02), and the weather timeline with its finer rain, separate ripples and fog (SKY-02). Per-light `Specular` keeps the fill lights from adding glitter to the wet setts, and `Scatter` keeps the baker's lamps out of the fog. The figure and the photographed surfaces are the CC0 files of The Courtyard.
+The scene joins screen reflections with four computed probes (GFX-07), eleven lanterns and a shop window that all cast shadows from one spot view each (LIT-02), and the weather timeline with its finer rain, separate ripples and fog (SKY-02). Per-light `Specular` keeps the fill lights from adding glitter to the wet setts, and `Scatter` keeps the baker's lamps out of the fog. The figure and the photographed surfaces are the CC0 files of The Courtyard.
 
 `dotnet run tests/after-rain-smoke.cs` on Linux x64 with Lavapipe and SwiftShader in Chromium:
 
@@ -17,6 +17,8 @@ Desktop and browser differ by 0.39 to 0.67 of 255 on average over four frames
 `mantis audit` reports no errors or warnings in 490,000 triangles.
 
 ## Frame times
+
+These were taken when four posts at a time cast shadows. Twelve lights cast them now.
 
 Commit 496180d on an Apple M3 Pro (14-core GPU), macOS 27.2.1, mains power, wgpu-native 29.0.1.1 on Metal. Offscreen benchmark at 1920 × 1080, standard quality, 2,900 frames per run, with a browser and other apps open. Times are in milliseconds, and the target is a p95 of 16.67.
 

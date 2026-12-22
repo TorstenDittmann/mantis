@@ -8,8 +8,7 @@ namespace MantisProject;
 
 /// <summary>Everything the picture depends on. It comes from the tick alone, so a seek draws the same frame.</summary>
 /// <param name="Relit">How far the dark lantern burns again, from 0 to 1.</param>
-/// <param name="Near">Z of the traveller, around whom the lanterns cast shadows.</param>
-internal readonly record struct Shown(int Condition, float Seconds, int Tick, CameraPose Camera, int Shot, float Relit, float Near);
+internal readonly record struct Shown(int Condition, float Seconds, int Tick, CameraPose Camera, int Shot, float Relit);
 
 /// <summary>Lights and draws the street.</summary>
 internal sealed class View
@@ -110,17 +109,9 @@ internal sealed class View
         return _scene;
     }
 
-    /// <summary>The first of the four posts that cast shadows: the two that the traveller passed last, then the next two.</summary>
-    public static int ShadowsFrom(float z)
-    {
-        int next = 0;
-        while (next < Street.Posts && Street.PostZ(next) > z) next++;
-        return Math.Clamp(next - 2, 0, Street.Posts - LocalLight.ShadowLimit);
-    }
-
     private void Lanterns(in Shown now)
     {
-        int first = ShadowsFrom(now.Near), n = 0;
+        int n = 0;
         for (int i = 0; i < Lamps; i++)
         {
             bool post = i < Street.Posts, dark = i == Street.Dark;
@@ -133,7 +124,7 @@ internal sealed class View
             var color = Flame * LampPower * power * (post ? 1 : .8f);
             // Downward the light is a spot, whose one shadow view costs a sixth of a point light's.
             var down = post ? -Vector3.UnitY : -Vector3.TransformNormal(Vector3.UnitY, place);
-            _lights[n++] = LocalLight.Spot(at, color, LampRange, down, .75f, 1.25f, shadows: post && i >= first && i < first + LocalLight.ShadowLimit) with { Specular = .6f };
+            _lights[n++] = LocalLight.Spot(at, color, LampRange, down, .75f, 1.25f, shadows: true) with { Specular = .6f };
             // Wet stone already mirrors the globe and the spot. A third highlight from the fill would only add glitter.
             _lights[n++] = LocalLight.Point(at, color * .3f, LampRange * .8f) with { Specular = 0 };
         }
@@ -145,7 +136,7 @@ internal sealed class View
         }
         // The baker's window spills across the lane.
         var shop = Street.At(-Street.HalfWidth + .25f, Street.ShopZ, 2.3f);
-        _lights[n++] = LocalLight.Spot(shop, new Vector3(1, .7f, .4f) * 16, 9, Vector3.Normalize(new(1, -.42f, 0)), .7f, 1.2f) with { Scatter = .3f, Specular = .4f };
+        _lights[n++] = LocalLight.Spot(shop, new Vector3(1, .7f, .4f) * 16, 9, Vector3.Normalize(new(1, -.42f, 0)), .7f, 1.2f, shadows: true) with { Scatter = .3f, Specular = .4f };
         foreach (float z in (ReadOnlySpan<float>)[-1.1f, 1.1f]) _lights[n++] = LocalLight.Point(shop + new Vector3(-.7f, 0, z), new Vector3(1, .7f, .4f) * .7f, 2.6f) with { Scatter = .05f, Specular = 0 };
         _scene.LocalLights = _lights;
         // A cage as close to its flame as this one would fill the whole shadow view, so it casts none.

@@ -201,7 +201,7 @@ public sealed class ProjectGame : CommandGame
             var state = new JsonObject
             {
                 ["traveller"] = new JsonObject { ["x"] = Q(_shown.X), ["z"] = Q(_shown.Z), ["heading"] = Q(_heading), ["dry"] = Dry },
-                ["lanterns"] = new JsonObject { ["passed"] = _passed, ["lit"] = Street.Posts - (_litTick > 0 ? 0 : 1), ["shadowsFrom"] = View.ShadowsFrom(_shown.Z) },
+                ["lanterns"] = new JsonObject { ["passed"] = _passed, ["lit"] = Street.Posts - (_litTick > 0 ? 0 : 1) },
                 ["street"] = new JsonObject { ["condition"] = Weather.Name },
                 ["camera"] = new JsonObject
                 {
@@ -225,7 +225,7 @@ public sealed class ProjectGame : CommandGame
             _view = new(files);
             _face = new(files.Font("ui"));
         }
-        var scene = _view.Draw(new(_condition, (float)(TickAt(blend) / TicksPerSecond), Tick, _camera.PoseAt(blend), _camera.Shot, Relit(blend), _shown.Z), aspect);
+        var scene = _view.Draw(new(_condition, (float)(TickAt(blend) / TicksPerSecond), Tick, _camera.PoseAt(blend), _camera.Shot, Relit(blend)), aspect);
         _figure ??= Traveller.Dress(_drawn);
         _drawn.Blend(_bonesBefore, _bones, blend);
         Instance[] here = [new(CreateRotationY(PI - (_headingBefore + Wrap(_heading - _headingBefore) * blend)) *

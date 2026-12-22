@@ -1,8 +1,8 @@
 // Walk After the Rain's recorded route after the rain, in rain, in mist and on dry stone.
-// Headless, check that every condition produces the same events and the same walk, and that the four lantern
-// shadows only change hands far from the traveller. On the desktop and in Chromium, check the wet paving against
-// dry stone, the reflection of the walking traveller, the light of lanterns above the picture, the mist and a
-// shadow handover, and that both renderers agree.
+// Headless, check that every condition produces the same events and the same walk. On the desktop and in
+// Chromium, check the wet paving against
+// dry stone, the reflection of the walking traveller, the light of lanterns above the picture, the mist and
+// steady shadows between two lanterns, and that both renderers agree.
 // Usage: dotnet run tests/after-rain-smoke.cs [-- --headless | --out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -12,9 +12,9 @@ using Mantis.TestSupport;
 const int Width = 640, Height = 360, Bars = 97, End = 2905;
 string[] conditions = ["after", "rain", "mist", "dry"];
 const int After = 0, Rain = 1, Mist = 2, Dry = 3;
-// The low camera at the bend, the view down at the paving with every lantern above the picture, and the tick on
-// which the first of the four shadowed lanterns hands its shadow to one ahead.
-const int Bend = 1960, Down = 1050, Handover = 1241;
+// The low camera at the bend, the view down at the paving with every lantern above the picture, and a
+// tick between two lanterns, whose shadows cross on the traveller.
+const int Bend = 1960, Down = 1050, Between = 1241;
 
 return await Check.Run(async () =>
 {
@@ -40,7 +40,7 @@ return await Check.Run(async () =>
         return [.. Directory.GetFiles(folder, "*.png").Order(StringComparer.Ordinal).Select(Rgb.Load)];
     }
     // The first run builds the desktop host, the others share it.
-    var handover = Sequence("handover", Dry, Handover - 4, Handover + 4, 1, build: true);
+    var between = Sequence("between", Dry, Between - 4, Between + 4, 1, build: true);
     // Neither a single capture nor a pinned page has a previous frame to trace, so both show the fallback alone.
     var native = new Rgb[shots.Length];
     Rgb[] wet = [], dry = [], down = [];
@@ -70,11 +70,11 @@ return await Check.Run(async () =>
     Console.WriteLine($"With the lanterns offscreen the picture averages {with.R:0.0} {with.G:0.0} {with.B:0.0} with traced reflections and {without.R:0.0} {without.G:0.0} {without.B:0.0} without");
     Check.That(Math.Abs(with.R - without.R) < .1 * with.R && Math.Abs(with.G - without.G) < .1 * with.G && Math.Abs(with.B - without.B) < .1 * with.B, (with, without));
 
-    // When a shadow moves to another lantern the picture changes no more than on the ticks around it.
-    var steps = handover.Zip(handover.Skip(1), (a, b) => a.MeanDifference(b)).ToArray();
-    double handed = steps[3], around = steps.Where((_, i) => i != 3).Max();
-    Console.WriteLine($"The shadow handover changes the picture by {handed:0.00}, the ticks around it by up to {around:0.00} of 255");
-    Check.That(steps.Length == 8 && handed < around * 1.15, string.Join(' ', steps));
+    // A shadow that pops would make one tick change the picture more than its neighbors do.
+    var steps = between.Zip(between.Skip(1), (a, b) => a.MeanDifference(b)).ToArray();
+    double typical = steps.Order().ElementAt(steps.Length / 2), largest = steps.Max();
+    Console.WriteLine($"Between two lanterns a tick changes the picture by {typical:0.00} of 255, and at most by {largest:0.00}");
+    Check.That(steps.Length == 8 && largest < typical * 1.4, string.Join(' ', steps));
 
     var web = await Browse(site, shots, runs);
     Save(output, "browser", shots, web);
@@ -133,11 +133,6 @@ JsonArray[] Headless(string project, string folder)
     Check.That((double)At(frames[After], 1)["weather"]!["rain"]! > .4 && (double)At(frames[After], 420)["weather"]!["rain"]! == 0, "after");
     Check.That((double)At(frames[Rain], End)["weather"]!["rain"]! > .5 && (double)At(frames[Mist], 1)["weather"]!["rain"]! == 0, "rain and mist");
 
-    // Four of the eight posts cast shadows. The window moves one post at a time and never back.
-    var windows = frames[0].Select(f => (int)f!["state"]!["lanterns"]!["shadowsFrom"]!).ToArray();
-    Check.That(windows.Zip(windows.Skip(1)).All(p => p.Second - p.First is 0 or 1) && windows[0] == 0 && windows[^1] == 4, "shadow windows");
-    Check.Equal(1, windows[Handover - 1]);
-    Check.Equal(2, windows[Handover]);
     return frames;
 }
 

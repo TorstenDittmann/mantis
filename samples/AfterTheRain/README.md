@@ -50,7 +50,7 @@ dotnet run tests/after-rain-smoke.cs -- --headless
 
 **Reflections.** Wet stone traces the picture first. Where the trace finds nothing, it falls back to four [reflection probes](../../docs/reflections.md) along the street. [Night.cs](Night.cs) computes them at startup from the same lanterns, walls and sky, so a lantern above the picture still shines on the stones. The lane is 25,000 separate setts laid in arcs, and each breaks the mirror image a little.
 
-**Lanterns.** Each one is a downward [spot light](../../docs/local-lights.md) and a weak point light for the walls. A spot needs one shadow view where a point light needs six. Four posts cast shadows at a time: the two that the traveller passed last and the next two. A new one joins about 15 meters ahead, where its shadows are too small to pop. The walls and the paving receive shadows but cast none. The fill light has no highlight of its own, so the stones mirror each lantern once.
+**Lanterns.** Each one is a downward [spot light](../../docs/local-lights.md) and a weak point light for the walls. A spot needs one shadow view where a point light needs six. All eleven lanterns and the baker's window cast shadows. Their twelve views fit the default [shadow budget](../../docs/local-lights.md#budget-shadows) of 24, so none has to fade out for another. The walls and the paving receive shadows but cast none. The fill light has no highlight of its own, so the stones mirror each lantern once.
 
 **Weather.** The [timeline](../../docs/weather.md) starts 150 seconds before the walk, so the street is soaked. After the rain, water still drips from the eaves and `Ripples` keeps a few rings in the puddles.
 
@@ -67,7 +67,7 @@ mantis sequence --project samples/AfterTheRain --seed 3 --tick 1952 --until 1960
   --width 1920 --height 1080 --out artifacts/bend-dry
 ```
 
-The [route test](../../tests/after-rain-smoke.cs) replays all four seeds and requires the same events and the same walk. On the desktop it checks that wet paving follows the traveller at least twice as much as dry paving does, that the picture is equally bright with and without traced reflections while every lantern is offscreen, and that a shadow handover changes the picture no more than the ticks around it. It then compares wet against dry stone, mist against clear air, and the desktop against Chromium.
+The [route test](../../tests/after-rain-smoke.cs) replays all four seeds and requires the same events and the same walk. On the desktop it checks that wet paving follows the traveller at least twice as much as dry paving does, that the picture is equally bright with and without traced reflections while every lantern is offscreen, and that shadows do not pop on nine ticks between two lanterns. It then compares wet against dry stone, mist against clear air, and the desktop against Chromium.
 
 ## Files
 
@@ -80,5 +80,4 @@ The [route test](../../tests/after-rain-smoke.cs) replays all four seeds and req
 
 - It misses 60 FPS at 1080p on an Apple M3 Pro: p95 is 42 to 48 ms, and the fog takes 22 to 24 ms of each frame. The [handoff](../../docs/progress/2026-12-22-show-02-after-the-rain.md#frame-times) has every number.
 - The first frame after a camera cut has no history, so its reflections come from the probes alone.
-- The swinging lanterns and the baker's window cast no shadows, because a scene has four shadowed lights.
 - Small bright specks flicker on the wet setts close to the camera.
