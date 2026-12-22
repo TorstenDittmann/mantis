@@ -839,6 +839,11 @@ public partial class GpuHost : IDisposable
         int count = batch.Instances.Length;
         _runs[0] = (0, count);
         if (batch.Resident is { } page) return ResidentRuns(page, volume, scene, view, residentView);
+        if (batch.Shown is { } shown)
+        {
+            var (eye, lod) = Detail(volume, scene, view, residentView);
+            if (!shown.InRange(eye, lod)) return 0;
+        }
         if (!cull) return 1;
         // Only the explicit box holds instances displaced by a vertex function.
         if (batch.Bounds is { } bounds) return Geometry.Visible(bounds.Min, bounds.Max, volume) ? 1 : 0;
@@ -851,10 +856,16 @@ public partial class GpuHost : IDisposable
     private int ResidentRuns(ResidentPage page, in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
     {
         if (_runs.Length < page.MaxRuns) _runs = new (int, int)[page.MaxRuns];
+        var (eye, lod) = Detail(volume, scene, view, residentView);
+        return page.Visible(volume, eye, CullInstances, _runs, lod);
+    }
+
+    // The eye and error budget that select resident detail for one view.
+    private (Vector3 Eye, LodProjection Lod) Detail(in Matrix4x4 volume, Scene scene, CameraView? view, int residentView)
+    {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
-        var lod = view == null ? ProjectionFor(residentView) :
-            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError);
-        return page.Visible(volume, view?.Eye ?? new(eye.X, eye.Y, eye.Z), CullInstances, _runs, lod);
+        return (view?.Eye ?? new(eye.X, eye.Y, eye.Z), view == null ? ProjectionFor(residentView) :
+            LodProjection.Create(volume, view.Target.Width, view.Target.Height, scene.LodPixelError));
     }
 
     // Blit the output to the window's image. Returns false when the window had none: minimized, covered or busy.

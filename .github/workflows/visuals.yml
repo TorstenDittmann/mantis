@@ -225,7 +225,7 @@ jobs:
       - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
         if: matrix.shard == 'materials'
         run: dotnet run tests/glass-smoke.cs
-      - name: Check projected decals across a corner, fades, eviction and wall removal
+      - name: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
         if: matrix.shard == 'materials'
         run: dotnet run tests/decals-smoke.cs
       - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
