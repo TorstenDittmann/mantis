@@ -18,7 +18,8 @@ public partial class GpuHost
     // One program per prepared surface, engine program and vertex layout: meshes with SurfaceMaps
     // use the mapped vertex stage, the fragment variant and the cutout depth program.
     // A program stays resident until it goes unused for EvictionFrames, the world format or
-    // sample count changes, or the host closes. Brief culling never forces a recompile.
+    // sample count changes, or the host closes. Brief culling never forces a recompile, and the pool keeps
+    // evicted programs for when they are drawn again.
     private const int EvictionFrames = 300;
     // The material state and cull mode are part of the key for the color, transparent and prepass programs.
     private readonly Dictionary<(SurfaceShader Shader, SurfaceProgram Program, bool Mapped, MaterialState State, GPUCullMode Cull),
@@ -26,7 +27,7 @@ public partial class GpuHost
     private readonly List<(SurfaceShader, SurfaceProgram, bool, MaterialState, GPUCullMode)> _staleSurfaces = [];
     private long _surfaceFrame;
 
-    /// <summary>Compiled surface shader programs currently resident.</summary>
+    /// <summary>Surface shader programs recent frames drew with.</summary>
     public int SurfacePipelines => _surfacePipelines.Count;
 
     // Called during uploads, after the frame negotiated its color format and sample count.
@@ -95,8 +96,8 @@ public partial class GpuHost
                     vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
                     samples: samples, vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
-                SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion),
-                SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate),
+                SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion, shader.Name),
+                SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate, shader.Name),
                 _ => CreatePipeline(mapped ? "mapped" : "custom", SurfaceSamplers,
                     samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,
                     vertexCode: vertex == null ? null : mapped ? vertex.Mapped : vertex.Color, cull: cull,

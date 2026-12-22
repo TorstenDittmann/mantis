@@ -139,6 +139,7 @@ public partial class GpuHost
             fragment = Shader("depth.frag", GPUShaderStage.Fragment, 1, multisampled: 1);
             var info = new GPUGraphicsPipelineCreateInfo
             {
+                Name = "depth resolve",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -162,16 +163,16 @@ public partial class GpuHost
     // The prepass programs follow the lit sample count, so they go with the lit color programs.
     private void ReleasePrepass()
     {
-        if (_prepassPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassPipeline);
-        if (_prepassCutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassCutoutPipeline);
-        if (_prepassImpostorPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _prepassImpostorPipeline);
+        if (_prepassPipeline != 0) ReleasePipeline(_prepassPipeline);
+        if (_prepassCutoutPipeline != 0) ReleasePipeline(_prepassCutoutPipeline);
+        if (_prepassImpostorPipeline != 0) ReleasePipeline(_prepassImpostorPipeline);
         _prepassPipeline = _prepassCutoutPipeline = _prepassImpostorPipeline = 0;
         ReleaseCulled(_prepassCutoutCulled);
     }
 
     private void ReleaseDepthResolve()
     {
-        if (_depthResolvePipeline != 0) ReleaseGPUGraphicsPipeline(_device, _depthResolvePipeline);
+        if (_depthResolvePipeline != 0) ReleasePipeline(_depthResolvePipeline);
         _depthResolvePipeline = 0;
     }
 }

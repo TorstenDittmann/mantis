@@ -210,6 +210,9 @@ jobs:
       - name: Verify program reuse as rain and local lights switch off
         if: matrix.shard == 'lighting'
         run: dotnet run tests/lighting-transitions.cs
+      - name: Check that menus, prepared weather and antialiasing build no shaders in play
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/shader-stalls.cs
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/light-route-smoke.cs

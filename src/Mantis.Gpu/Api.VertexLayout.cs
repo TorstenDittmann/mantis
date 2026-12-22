@@ -70,19 +70,21 @@ public static unsafe partial class Api
         };
     }
 
-    // The vertex module for a layout, compiled on first use and kept with the device.
-    private static nint VertexModule(Pipeline pipeline, GPUVertexLayout layout)
+    // The vertex module for a layout with a reference for the caller, compiled on first use and kept with the device.
+    // Builder threads call this too.
+    private static nint LoadVertexModule(Pipeline pipeline, GPUVertexLayout layout, out double ms)
     {
-        var shader = pipeline.Vertex;
-        if (layout == GPUVertexLayout.Full) return shader.Module;
-        var device = pipeline.Device;
-        shader.Code ??= device.Cache is { } cache && shader.Hash is { } hash ? File.ReadAllBytes(ShaderPath(cache, hash))
+        var (device, shader) = (pipeline.Device, pipeline.Vertex);
+        if (layout == GPUVertexLayout.Full) return LoadModule(device, shader, out ms);
+        var code = shader.Code ??= device.Cache is { } cache && shader.Hash is { } hash ? File.ReadAllBytes(ShaderPath(cache, hash))
             : throw new InvalidOperationException("The text of a vertex shader is missing.");
-        var key = (shader.Hash ?? Hash(shader.Code), layout);
-        if (device.CompactModules.TryGetValue(key, out var module)) return module;
-        module = CompileModule(device, Encoding.UTF8.GetBytes(CompactVertexShader(Encoding.UTF8.GetString(shader.Code), layout)));
-        if (module != 0) device.CompactModules.Add(key, module);
-        return module;
+        var key = (shader.Hash ?? Hash(code), layout);
+        ShaderSource? source;
+        lock (device.CompactModules)
+            if (!device.CompactModules.TryGetValue(key, out source))
+                device.CompactModules.Add(key, source = new(
+                    () => Encoding.UTF8.GetBytes(CompactVertexShader(Encoding.UTF8.GetString(code), layout)), null) { Recorded = true });
+        return source.Load(device, out ms);
     }
 
     /// <summary>Rewrite a vertex shader's entry point to take compact normals, colors and UVs, and decode them first.</summary>

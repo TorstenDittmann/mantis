@@ -113,7 +113,7 @@ public partial class GpuHost
             _exposureHistory.Stop();
         }
         if (!pipeline || _effectsPipeline == 0) return;
-        ReleaseGPUGraphicsPipeline(_device, _effectsPipeline);
+        ReleasePipeline(_effectsPipeline);
         _effectsPipeline = 0;
     }
 

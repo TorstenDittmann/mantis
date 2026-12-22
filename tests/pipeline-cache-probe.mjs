@@ -6,8 +6,9 @@ import { clearPipelineCache } from './gpu.js';
 // background: true compiles as the page does, off the browser's GPU thread, and draws a held frame again.
 // blocking counts the calls that would freeze every tab while they compile.
 // replay: true draws each step's two frames once more from a fresh history, with every pipeline ready.
+// prepare: true finds and builds every step's pipelines before the first step draws.
 // cache: false draws without the pipeline cache. clear drops the stored cache first, for a cold start.
-export async function run({ width, height, fixture, cache = true, clear = false, keep = 4, background = false, replay = false }) {
+export async function run({ width, height, fixture, cache = true, clear = false, keep = 4, background = false, replay = false, prepare = false }) {
     let blocking = 0;
     const create = GPUDevice.prototype.createRenderPipeline;
     GPUDevice.prototype.createRenderPipeline = function (descriptor) {
@@ -29,6 +30,14 @@ export async function run({ width, height, fixture, cache = true, clear = false,
         renderer.drawn();
         while (renderer.busy) await new Promise(resolve => setTimeout(resolve, 0));
     };
+    const left = [];
+    if (prepare) {
+        left.push(Program.Prepare());
+        while (left.at(-1) > 0) {
+            left.push(Program.BuildPrepared());
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+    }
     const steps = [];
     for (let step = 0; step < Program.Steps(); step++) {
         const before = renderer.pipelines();
@@ -54,5 +63,5 @@ export async function run({ width, height, fixture, cache = true, clear = false,
     }
     await renderer.flushPipelines();
     GPUDevice.prototype.createRenderPipeline = create;
-    return { opened, steps, blocking, totals: renderer.pipelines(), host: JSON.parse(Program.Stats()) };
+    return { opened, left, steps, blocking, totals: renderer.pipelines(), host: JSON.parse(Program.Stats()) };
 }

@@ -61,7 +61,7 @@ public partial class GpuHost
         foreach (var (_, resident) in _uiTextures) ReleaseGPUTexture(_device, resident.Handle);
         _uiTextures.Clear();
         if (!pipeline) return;
-        if (_uiPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _uiPipeline);
+        if (_uiPipeline != 0) ReleasePipeline(_uiPipeline);
         if (_uiSampler != 0) ReleaseGPUSampler(_device, _uiSampler);
         _uiPipeline = _uiSampler = 0;
     }

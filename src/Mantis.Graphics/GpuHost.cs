@@ -86,7 +86,8 @@ public partial class GpuHost : IDisposable
             _deviceMs = SinceCreated;
             OpenPipelineCache(window != null);
             _cacheMs = SinceCreated - _deviceMs;
-            AntialiasLitScenes = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
+            _antialias = quality == "auto" ? DefaultMultisampling(Driver) : quality == "cinematic";
+            _antialiasFixed = quality != "auto" || Environment.GetEnvironmentVariable("MANTIS_MSAA") is "0" or "1";
             AdaptSamples = window != null && quality == "auto" && Environment.GetEnvironmentVariable("MANTIS_MSAA") is null;
             _resolution = new(DefaultResolution(window != null, quality, SoftwareDriver(Driver)));
 
@@ -212,6 +213,7 @@ public partial class GpuHost : IDisposable
     private void DrawScene(Scene scene, string? pngPath, long start)
     {
         var plan = RenderGraph.ForScene(scene);
+        ChooseSamples(scene);
         // Every pass of a temporal frame, the light clusters included, sees the jittered camera. The cascades
         // are fitted to the unjittered camera the game culled with, so their maps can stay cached.
         var fitCamera = scene.ViewProjection;
@@ -221,7 +223,7 @@ public partial class GpuHost : IDisposable
         try
         {
             DrawPlan(scene, plan, pngPath, start, fitCamera);
-            submittedFrame = !HeldFrame;
+            submittedFrame = _preparing || !HeldFrame;
         }
         finally
         {
@@ -257,6 +259,7 @@ public partial class GpuHost : IDisposable
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
         _localLights.Update(scene, _refractionColor != 0);
+        _anyLocalLights = scene.LocalLights.Length > 0;
         _wind.Update(scene);
         PrepareLocalShadows(scene);
         PrepareViews(scene);
@@ -266,12 +269,13 @@ public partial class GpuHost : IDisposable
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
         bool download = pngPath is not null || KeepPixels;
-        if (!download) Pixels = null;
+        if (_preparing) download = false;
+        else if (!download) Pixels = null;
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
         bool upscaled = false;
 
-        if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried)
+        if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
         {
             _gpuTimingTried = true;
             _gpuTiming = EnableGPUTimings(_device, true);
@@ -279,7 +283,8 @@ public partial class GpuHost : IDisposable
         _trace.Enter(FramePhase.QueueWait);
         nint commands = FrameCommands();
         _trace.Enter(FramePhase.Upload);
-        if (_gpuTiming) SetGPUTimingFrame(commands, _trace.Frame);
+        bool timing = _gpuTiming && !_preparing;
+        if (timing) SetGPUTimingFrame(commands, _trace.Frame);
         bool motionCapture = false, shown = false;
         try
         {
@@ -304,7 +309,7 @@ public partial class GpuHost : IDisposable
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
-                if (_gpuTiming) SetGPUTimingSlot(commands, (int)stage);
+                if (timing) SetGPUTimingSlot(commands, (int)stage);
                 switch (stage)
                 {
                     case FrameStage.Shadow:
@@ -390,7 +395,7 @@ public partial class GpuHost : IDisposable
                 }
                 _stats[(int)stage] = new(DrawCalls - calls, Triangles - triangles);
             }
-            if (_gpuTiming) SetGPUTimingSlot(commands, -1);
+            if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
             if (download && !DebugMotion)
             {
@@ -399,11 +404,14 @@ public partial class GpuHost : IDisposable
                     new GPUTextureTransferInfo { TransferBuffer = _download });
                 EndGPUCopyPass(pass);
             }
-            motionCapture = DownloadMotion(commands);
-            DownloadResidentCounts(commands);
-            HeldFrame = TakeGPUHeldDraws();
+            if (!_preparing)
+            {
+                motionCapture = DownloadMotion(commands);
+                DownloadResidentCounts(commands);
+                HeldFrame = TakeGPUHeldDraws();
+            }
             _trace.Enter(FramePhase.Acquire);
-            if (_window != null && !HeldFrame) shown = Present(commands);
+            if (_window != null && !HeldFrame && !_preparing) shown = Present(commands);
         }
         catch
         {
@@ -430,6 +438,8 @@ public partial class GpuHost : IDisposable
             ReleaseUploads();
             throw;
         }
+        // A planned frame only submits its uploads. Nothing was shown, so it is no sample of anything.
+        if (_preparing) return;
         _presentedAt = Stopwatch.GetTimestamp();
         _trace.Enter(FramePhase.Finish, _presentedAt);
         _trace.Move(FramePhase.Submit, FramePhase.Present, presentTicks);
@@ -502,13 +512,20 @@ public partial class GpuHost : IDisposable
         PushGPUVertexUniformData(commands, 0, bytes, (uint)bytes.Length);
     }
 
-    // Frames without local lights never read it. Bind a valid texture regardless.
+    // Frames without local lights never read it. Bind a texture of the same format regardless: another one would
+    // need another copy of every lit program, compiled when the first lamp or rain map arrives.
     private GPUTextureSamplerBinding LightData
     {
         get
         {
             var texture = (_activeView?.LightData ?? _lightData).Texture;
-            return new() { Texture = texture == 0 ? _atlas : texture, Sampler = _sampler };
+            if (texture == 0)
+            {
+                if (_noLightData == 0)
+                    _noLightData = Texture(1, 1, GPUTextureFormat.R32G32B32A32Float, GPUTextureUsageFlags.Sampler);
+                texture = _noLightData;
+            }
+            return new() { Texture = texture, Sampler = _sampler };
         }
     }
 
@@ -628,7 +645,8 @@ public partial class GpuHost : IDisposable
             uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
         // Each pass keeps only the instance blocks inside the volume it rasterizes. Clipping drops
         // everything outside it anyway, so the image does not change.
-        bool cull = CullInstances && !overlay;
+        // Planning looks at the whole scene, since the camera may turn to any of it.
+        bool cull = CullInstances && !overlay && !_preparing;
         var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
             : camera ? scene.ViewProjection : uniforms.Camera;
         int residentView = !shadow || camera ? MainView :
@@ -716,6 +734,12 @@ public partial class GpuHost : IDisposable
             if (camera && shading != null && !state.WritesDepth(RenderPass.Color)) continue;
             var indirect = active == null ? ResidentTargetFor(batch, residentView) : null;
             int runs = indirect == null ? VisibleRuns(batch, volume, scene, cull, active, residentView) : 1;
+            if (runs == 0 && _preparing)
+            {
+                // Detail for another distance, or a page this view does not see. The program is what counts.
+                _runs[0] = (0, instances.Length);
+                runs = 1;
+            }
             if (runs == 0)
             {
                 CulledInstances += instances.Length;
@@ -945,10 +969,11 @@ public partial class GpuHost : IDisposable
             ReleaseViews();
             ReleaseScreens();
             ReleaseAccumulation();
-            if (_postPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _postPipeline);
-            if (_alphaPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _alphaPipeline);
-            if (_pipeline != 0) ReleaseGPUGraphicsPipeline(_device, _pipeline);
+            if (_postPipeline != 0) ReleasePipeline(_postPipeline);
+            if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
+            if (_pipeline != 0) ReleasePipeline(_pipeline);
             ReleaseDepthResolve();
+            ReleasePrograms();
             if (_sampler != 0) ReleaseGPUSampler(_device, _sampler);
             ReleaseOutput();
             if (_depth != 0) ReleaseTarget(_depth);

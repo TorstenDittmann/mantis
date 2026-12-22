@@ -500,7 +500,7 @@ public static unsafe partial class Api
     public static void DrawGPUPrimitives(nint renderPass, uint numVertices, uint numInstances, uint firstVertex, uint firstInstance)
     {
         var pass = Get<RenderPass>(renderPass);
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDraw(pass.Handle, numVertices, numInstances, firstVertex, firstInstance);
     }
 
@@ -508,7 +508,7 @@ public static unsafe partial class Api
         int vertexOffset, uint firstInstance)
     {
         var pass = Get<RenderPass>(renderPass);
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDrawIndexed(pass.Handle, numIndices, numInstances, firstIndex, vertexOffset, firstInstance);
     }
 
@@ -518,16 +518,23 @@ public static unsafe partial class Api
         var pass = Get<RenderPass>(renderPass);
         var buffer = Get<Buffer>(arguments);
         if ((offset & 3) != 0 || (ulong)offset + 20 > buffer.Size) throw new ArgumentOutOfRangeException(nameof(offset));
-        Flush(pass);
+        if (!Flush(pass)) return;
         W.RenderPassEncoderDrawIndexedIndirect(pass.Handle, buffer.Handle, offset);
     }
 
-    // Bind the pipeline variant, textures and uniforms the next draw needs.
-    private static void Flush(RenderPass pass)
+    // Bind the pipeline variant, textures and uniforms the next draw needs. False leaves the draw out: the device is
+    // only planning which pipelines the frame needs.
+    private static bool Flush(RenderPass pass)
     {
         var pipeline = pass.Pipeline ?? throw new InvalidOperationException("Draw without a pipeline.");
         var commands = pass.Commands;
         var device = commands.Device;
+        if (device.Plan.Recording)
+        {
+            PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default));
+            return false;
+        }
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
@@ -556,6 +563,7 @@ public static unsafe partial class Api
             BindUniforms(pass, 3, pipeline.FragmentUniforms, pipeline.Fragment.Uniforms, commands.FragmentUniforms);
             pass.FragmentVersion = commands.FragmentUniforms.Version;
         }
+        return true;
     }
 
     private static void BindUniforms(RenderPass pass, uint group, nint layout, uint count, UniformStage stage)
