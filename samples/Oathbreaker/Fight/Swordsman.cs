@@ -1,0 +1,211 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// The moves of a knight with a sword and a shield. The fallen brothers learned them in the same hall.
+/// Every blow is drawn as where the hand and the tip are at a few ticks. The rest of the body leads into it from the ground:
+/// the foot lands, the hips turn, then the chest, then the hand.
+/// </summary>
+internal static class Swordsman
+{
+    private static Vector3 V(float x, float y, float z) => new(x, y, z);
+
+    /// <summary>From the right shoulder down across the body.</summary>
+    public static readonly Move Cut1 = new("cut1", 36)
+    {
+        Cost = 13, Next = 17, Free = 23, Aim = 10, Turn = 14, Reach = 1.42f, Yield = 11, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(10, 14, 16, 12) { Stop = 4, Push = .5f }], Way = [new(3, .06f), new(12, .56f), new(20, .64f)],
+        Steps = [new(Foot.Left, 1, 10, .12f, .32f, 4), new(Foot.Right, 15, 24, -.15f, -.22f, -40)],
+        Keys =
+        [
+            new(6) { Hips = V(-.055f, .900f, -.05f), Pelvis = V(-40, 3, 0), Chest = V(-60, 3, 6), Grip = V(-.42f, 1.50f, -.12f), Tip = V(-.35f, .62f, -.70f), Fist = V(.12f, 1.24f, .42f), ElbowR = .35f },
+            new(10) { Hips = V(-.01f, .880f, .05f), Pelvis = V(-14, 6, 0), Chest = V(-34, 8, 3), Grip = V(-.38f, 1.47f, .28f), Tip = V(-.74f, .48f, .46f), Fist = V(.17f, 1.17f, .34f), ElbowR = .25f },
+            new(12) { Pelvis = V(2, 7, 0), Chest = V(-4, 14, 0), Grip = V(-.12f, 1.30f, .56f), Tip = V(-.06f, .06f, 1) },
+            new(14) { Hips = V(.025f, .862f, .10f), Pelvis = V(10, 7, 0), Chest = V(20, 16, -3), Grip = V(.14f, 1.10f, .47f), Tip = V(.78f, -.30f, .55f), Fist = V(.24f, 1.10f, .16f) },
+            new(18) { Pelvis = V(15, 6, 0), Chest = V(35, 14, -5), Grip = V(.23f, .99f, .27f), Tip = V(.82f, -.28f, -.46f), Board = V(.62f, .05f, .8f), ElbowR = 0 },
+            new(23) { Hips = V(.03f, .870f, .08f), Chest = V(33, 13, -4), Grip = V(.22f, .98f, .25f), Tip = V(.80f, -.24f, -.54f), Fist = V(.25f, 1.10f, .18f) },
+        ],
+    };
+
+    /// <summary>The backhand, level at the height of the ribs, with a passing step.</summary>
+    public static readonly Move Cut2 = new("cut2", 38)
+    {
+        Cost = 13, Next = 18, Free = 24, Aim = 9, Turn = 12, Reach = 1.42f, Yield = 10, Then = [(Act.Light, "cut3"), (Act.Heavy, "heavy")],
+        Cuts = [new(9, 13, 16, 12) { Stop = 4, Push = .5f }], Way = [new(2, .05f), new(11, .58f), new(19, .66f)],
+        Steps = [new(Foot.Right, 0, 9, -.13f, .24f, -14), new(Foot.Left, 17, 27, .13f, .20f, 6)],
+        Keys =
+        [
+            new(0) { Hips = V(.03f, .872f, .06f), Pelvis = V(15, 6, 0), Chest = V(34, 13, -4), Grip = V(.22f, 1.00f, .26f), Tip = V(.82f, -.22f, -.50f), Fist = V(.25f, 1.10f, .18f), Board = V(.62f, .05f, .8f) },
+            new(5) { Hips = V(.04f, .890f, .02f), Pelvis = V(20, 4, 0), Chest = V(47, 7, -6), Grip = V(.25f, 1.24f, .20f), Tip = V(.62f, .28f, -.74f), Fist = V(.27f, 1.02f, .10f), ElbowR = .5f },
+            new(9) { Hips = V(.01f, .872f, .08f), Pelvis = V(6, 6, 0), Chest = V(27, 10, -2), Grip = V(.19f, 1.27f, .42f), Tip = V(.89f, .10f, .44f), ElbowR = .5f },
+            new(11) { Pelvis = V(-10, 6, 0), Chest = V(2, 12, 0), Grip = V(-.07f, 1.25f, .57f), Tip = V(.12f, .02f, 1), Fist = V(.30f, 1.06f, .06f) },
+            new(13) { Hips = V(-.02f, .860f, .11f), Pelvis = V(-22, 6, 0), Chest = V(-24, 11, 3), Grip = V(-.34f, 1.22f, .43f), Tip = V(-.80f, .02f, .56f), Fist = V(.27f, 1.12f, .14f) },
+            new(17) { Pelvis = V(-30, 5, 0), Chest = V(-46, 8, 5), Grip = V(-.50f, 1.21f, .15f), Tip = V(-.92f, .16f, -.38f), Fist = V(.18f, 1.18f, .34f), ElbowR = .2f },
+            new(23) { Hips = V(-.03f, .872f, .07f), Chest = V(-46, 7, 5), Grip = V(-.49f, 1.19f, .12f), Tip = V(-.86f, .24f, -.46f) },
+        ],
+    };
+
+    /// <summary>High over the head and straight down, with the weight of the whole body behind it.</summary>
+    public static readonly Move Cut3 = new("cut3", 52)
+    {
+        Cost = 17, Next = 32, Free = 34, Aim = 13, Turn = 9, Reach = 1.45f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")], Yield = 13,
+        Cuts = [new(14, 18, 24, 22) { Stop = 6, Push = .9f, Heft = Heft.Heavy }], Way = [new(4, .08f), new(16, .78f), new(24, .86f)],
+        Steps = [new(Foot.Left, 4, 14, .14f, .34f, 4), new(Foot.Right, 20, 31, -.16f, -.22f, -40)],
+        Keys =
+        [
+            new(0) { Hips = V(-.03f, .872f, .06f), Pelvis = V(-30, 5, 0), Chest = V(-46, 7, 5), Grip = V(-.48f, 1.20f, .13f), Tip = V(-.90f, .18f, -.40f) },
+            new(7) { Hips = V(-.02f, .925f, -.03f), Pelvis = V(-22, 0, 0), Chest = V(-28, -8, 3), Grip = V(-.24f, 1.76f, .00f), Tip = V(-.18f, .50f, -.85f), Fist = V(.14f, 1.36f, .42f), ElbowR = .7f },
+            new(11) { Hips = V(0, .930f, .00f), Pelvis = V(-16, 0, 0), Chest = V(-20, -10, 1), Grip = V(-.16f, 1.84f, .08f), Tip = V(.00f, .36f, -.93f), Fist = V(.16f, 1.30f, .44f), ElbowR = .8f },
+            new(14) { Hips = V(.01f, .885f, .10f), Pelvis = V(-8, 8, 0), Chest = V(-10, 8, 0), Grip = V(-.11f, 1.72f, .40f), Tip = V(-.02f, .88f, .46f), ElbowR = .5f },
+            new(16) { Pelvis = V(0, 12, 0), Chest = V(0, 25, 0), Grip = V(-.07f, 1.36f, .62f), Tip = V(.00f, .06f, 1), Fist = V(.24f, 1.12f, .26f) },
+            new(18) { Hips = V(.01f, .800f, .15f), Pelvis = V(4, 15, 0), Chest = V(5, 37, 0), Grip = V(-.05f, .98f, .54f), Tip = V(.05f, -.64f, .76f), Fist = V(.28f, 1.00f, .14f), ElbowR = .1f },
+            new(23) { Hips = V(.01f, .785f, .14f), Chest = V(6, 38, 0), Grip = V(-.03f, .87f, .46f), Tip = V(.10f, -.76f, .64f) },
+            new(31) { Hips = V(.01f, .820f, .09f), Chest = V(2, 30, 0), Grip = V(-.06f, .88f, .42f), Tip = V(.10f, -.62f, .76f), Fist = V(.24f, 1.04f, .22f) },
+        ],
+    };
+
+    /// <summary>Wound up from the back foot. Held, it gathers strength.</summary>
+    public static readonly Move Heavy = new("heavy", 66)
+    {
+        Cost = 26, Next = 44, Free = 47, Aim = 21, Turn = 8, Reach = 1.45f, Charge = (15, 42), Steady = (13, 28), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(21, 26, 30, 36) { Stop = 8, Push = 1.4f, Heft = Heft.Heavy }], Way = [new(15, -.05f), new(24, .92f), new(32, 1.02f)],
+        Steps = [new(Foot.Left, 15.5f, 22, .15f, .42f, 6), new(Foot.Right, 31, 43, -.16f, -.22f, -40)],
+        Keys =
+        [
+            new(9) { Hips = V(-.09f, .865f, -.12f), Pelvis = V(-46, 2, 0), Chest = V(-66, -3, 8), Grip = V(-.42f, 1.58f, -.18f), Tip = V(-.32f, .52f, -.79f), Fist = V(.11f, 1.30f, .44f), ElbowR = .55f },
+            new(15) { Hips = V(-.10f, .840f, -.15f), Pelvis = V(-50, 2, 0), Chest = V(-72, -5, 9), Grip = V(-.42f, 1.60f, -.24f), Tip = V(-.24f, .34f, -.91f), Fist = V(.10f, 1.30f, .46f), ElbowR = .6f, Still = true },
+            new(20) { Hips = V(-.01f, .885f, .05f), Pelvis = V(-22, 6, 0), Chest = V(-44, 4, 4), Grip = V(-.40f, 1.70f, .16f), Tip = V(-.58f, .80f, .10f), Fist = V(.20f, 1.18f, .32f), ElbowR = .5f },
+            new(22) { Pelvis = V(-4, 9, 0), Chest = V(-14, 18, 0), Grip = V(-.22f, 1.50f, .54f), Tip = V(-.36f, .34f, .87f) },
+            new(24) { Hips = V(.03f, .800f, .17f), Pelvis = V(12, 13, 0), Chest = V(14, 32, -3), Grip = V(.02f, 1.08f, .58f), Tip = V(.22f, -.38f, .90f), Fist = V(.27f, 1.04f, .10f) },
+            new(27) { Pelvis = V(20, 13, 0), Chest = V(34, 38, -6), Grip = V(.21f, .78f, .38f), Tip = V(.70f, -.66f, .27f), ElbowR = 0 },
+            new(33) { Hips = V(.04f, .780f, .15f), Chest = V(38, 38, -6), Grip = V(.24f, .76f, .30f), Tip = V(.78f, -.62f, .04f), Fist = V(.28f, 1.00f, .08f) },
+            new(43) { Hips = V(.03f, .815f, .10f), Chest = V(28, 32, -4), Grip = V(.20f, .80f, .32f), Tip = V(.72f, -.62f, .20f), Fist = V(.26f, 1.04f, .12f) },
+        ],
+    };
+
+    /// <summary>Out of a sprint: the blade comes from behind and rises through the foe.</summary>
+    public static readonly Move Rush = new("rush", 50)
+    {
+        Cost = 18, Next = 30, Free = 33, Aim = 12, Turn = 8, Reach = 1.45f, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(12, 17, 24, 20) { Stop = 6, Push = 1.2f, Heft = Heft.Heavy }], Way = [new(6, .62f), new(15, 1.75f), new(26, 2.05f)],
+        Steps = [new(Foot.Right, 0, 7, -.12f, .34f, -20), new(Foot.Left, 7, 15, .14f, .40f, 8), new(Foot.Right, 21, 32, -.15f, -.22f, -40)],
+        Keys =
+        [
+            new(0) { Hips = V(-.02f, .880f, .02f), Pelvis = V(-14, 12, 0), Chest = V(-26, 22, 0), Grip = V(-.40f, .94f, -.10f), Tip = V(-.36f, -.20f, -.91f), Fist = V(.15f, 1.14f, .40f) },
+            new(7) { Hips = V(-.05f, .850f, -.02f), Pelvis = V(-40, 9, 0), Chest = V(-62, 17, 6), Grip = V(-.50f, 1.02f, -.10f), Tip = V(-.62f, -.14f, -.77f), Fist = V(.10f, 1.24f, .46f), ElbowR = .2f },
+            new(12) { Hips = V(0, .845f, .08f), Pelvis = V(-10, 9, 0), Chest = V(-32, 13, 3), Grip = V(-.40f, 1.04f, .34f), Tip = V(-.90f, -.08f, .42f), Fist = V(.20f, 1.14f, .30f) },
+            new(14) { Pelvis = V(8, 7, 0), Chest = V(2, 10, 0), Grip = V(-.08f, 1.17f, .60f), Tip = V(-.12f, .06f, 1) },
+            new(17) { Hips = V(.03f, .880f, .13f), Pelvis = V(20, 4, 0), Chest = V(34, 4, -4), Grip = V(.26f, 1.38f, .42f), Tip = V(.84f, .26f, .46f), Fist = V(.28f, 1.02f, .06f), ElbowR = .4f },
+            new(22) { Hips = V(.03f, .890f, .12f), Chest = V(48, 2, -5), Grip = V(.33f, 1.50f, .20f), Tip = V(.76f, .42f, -.50f), ElbowR = .5f },
+            new(31) { Hips = V(.03f, .885f, .08f), Chest = V(40, 5, -4), Grip = V(.28f, 1.36f, .22f), Tip = V(.72f, .36f, -.60f), Fist = V(.27f, 1.04f, .12f) },
+        ],
+    };
+
+    private static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .06f), new(0, .26f, .06f), .19f);
+
+    /// <summary>The shield itself, thrown forward out of a guard. It hurts little and takes the balance.</summary>
+    public static readonly Move Bash = new("bash", 32)
+    {
+        Cost = 15, Next = 17, Free = 20, Aim = 8, Turn = 12, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
+        Cuts = [new(8, 12, 6, 30) { With = ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .04f), new(9, .66f), new(16, .74f)],
+        Steps = [new(Foot.Left, 0, 8, .11f, .34f, 4), new(Foot.Right, 13, 22, -.15f, -.22f, -40)],
+        Keys =
+        [
+            new(4) { Hips = V(-.03f, .850f, -.07f), Pelvis = V(-38, 6, 0), Chest = V(-52, 10, 3), Grip = V(-.42f, 1.02f, .02f), Tip = V(-.05f, .66f, .75f), Fist = V(.12f, 1.26f, .28f), Board = V(.12f, .10f, 1) },
+            new(9) { Hips = V(.01f, .845f, .15f), Pelvis = V(-2, 10, 0), Chest = V(10, 17, -2), Grip = V(-.46f, 1.00f, -.10f), Tip = V(-.22f, .60f, .77f), Fist = V(.00f, 1.35f, .74f), Board = V(-.05f, .06f, 1), ElbowL = .3f },
+            new(13) { Hips = V(.01f, .850f, .15f), Chest = V(12, 16, -2), Fist = V(.00f, 1.34f, .70f), Board = V(-.05f, .06f, 1) },
+            new(20) { Hips = V(0, .870f, .05f), Chest = V(-18, 12, 0), Fist = V(.08f, 1.26f, .50f), Grip = V(-.40f, 1.04f, .08f), Tip = V(.05f, .62f, .78f) },
+        ],
+    };
+
+    /// <summary>The point past the edge of the shield.</summary>
+    public static readonly Move Thrust = new("thrust", 44)
+    {
+        Cost = 18, Next = 26, Free = 28, Aim = 12, Turn = 10, Reach = 1.75f, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cuts = [new(13, 17, 22, 16) { Stop = 5, Push = .6f }], Way = [new(4, .02f), new(15, .72f), new(22, .78f)],
+        Steps = [new(Foot.Left, 4, 13, .12f, .44f, 4), new(Foot.Right, 20, 30, -.15f, -.22f, -40)],
+        Keys =
+        [
+            new(8) { Hips = V(-.05f, .860f, -.10f), Pelvis = V(-44, 4, 0), Chest = V(-60, 5, 4), Grip = V(-.42f, 1.24f, -.20f), Tip = V(.10f, .02f, 1), Edge = V(-.6f, -.8f, 0), Fist = V(.08f, 1.32f, .46f), Board = V(.10f, .08f, 1), ElbowR = .5f },
+            new(12) { Hips = V(-.01f, .850f, .08f), Pelvis = V(-22, 7, 0), Chest = V(-26, 10, 2), Grip = V(-.30f, 1.29f, .30f), Tip = V(.06f, .00f, 1), Edge = V(-.6f, -.8f, 0), Fist = V(.16f, 1.24f, .36f) },
+            new(15) { Hips = V(.02f, .825f, .20f), Pelvis = V(4, 11, 0), Chest = V(22, 20, -2), Grip = V(-.07f, 1.32f, .80f), Tip = V(.02f, -.03f, 1), Edge = V(-.6f, -.8f, 0), Fist = V(.27f, 1.08f, .08f), Board = V(.7f, .1f, .7f), ElbowR = .1f },
+            new(19) { Hips = V(.02f, .825f, .19f), Chest = V(22, 20, -2), Grip = V(-.08f, 1.30f, .76f), Tip = V(.02f, -.04f, 1), Edge = V(-.6f, -.8f, 0) },
+            new(27) { Hips = V(0, .860f, .08f), Chest = V(-10, 12, 0), Grip = V(-.30f, 1.14f, .32f), Tip = V(.10f, .22f, .97f), Edge = V(-.3f, -.9f, .1f), Fist = V(.18f, 1.18f, .30f) },
+        ],
+    };
+
+    /// <summary>A low, quick step any way. For most of it no blade finds the body.</summary>
+    public static readonly Move Dodge = new("dodge", 28)
+    {
+        Cost = 17, Next = 15, Free = 18, Aim = 28, Turn = 8, Safe = (1, 14), Steered = true,
+        Way = [new(2, .24f), new(6, 1.10f), new(13, 2.05f), new(20, 2.30f)], Steps = [new(Foot.Left, 0, 9, .15f, .22f, 6), new(Foot.Right, 3, 14, -.17f, -.24f, -40)], Notes = [new(1, "dodge")],
+        Keys =
+        [
+            new(5) { Hips = V(-.01f, .790f, -.02f), Pelvis = V(-24, 10, 0), Chest = V(-30, 22, 0), Grip = V(-.42f, .98f, .10f), Tip = V(-.10f, .46f, .88f), Fist = V(.12f, 1.14f, .38f) },
+            new(13) { Hips = V(-.01f, .800f, -.02f), Pelvis = V(-24, 9, 0), Chest = V(-30, 18, 0), Grip = V(-.40f, 1.00f, .12f), Tip = V(-.05f, .50f, .86f), Fist = V(.12f, 1.16f, .38f) },
+            new(19) { Hips = V(-.015f, .870f, -.02f), Chest = V(-30, 12, 0) },
+        ],
+    };
+
+    /// <summary>A flask from the belt, under the visor.</summary>
+    public static readonly Move Drink = new("drink", 74)
+    {
+        Next = 60, Free = 60, Aim = 74, Turn = 3, Sip = (40, .45f), Notes = [new(34, "drink", 1, Rig.Head)],
+        Steps = [new(Foot.Right, 4, 14, -.13f, -.10f, -24), new(Foot.Left, 60, 70, .13f, .20f, 6)],
+        Keys =
+        [
+            new(12) { Hips = V(0, .930f, -.03f), Pelvis = V(-10, 2, 0), Chest = V(-8, 8, 0), Head = V(0, 14, 0), Grip = V(-.38f, .84f, .10f), Tip = V(-.20f, -.55f, .80f), Fist = V(.22f, .94f, .16f), Board = V(1, -.1f, .2f) },
+            new(26) { Chest = V(-6, 0, 0), Head = V(4, -6, 0), Fist = V(.075f, 1.60f, .20f), Board = V(1, .3f, .3f) },
+            new(36) { Chest = V(-6, -8, 0), Head = V(4, -26, 0), Fist = V(.060f, 1.66f, .19f), Board = V(1, .5f, .2f) },
+            new(46) { Chest = V(-6, -7, 0), Head = V(4, -24, 0), Fist = V(.060f, 1.66f, .19f), Board = V(1, .5f, .2f) },
+            new(58) { Hips = V(0, .930f, -.03f), Chest = V(-10, 6, 0), Head = V(0, 6, 0), Fist = V(.20f, 1.00f, .22f), Grip = V(-.38f, .90f, .12f), Tip = V(-.10f, -.10f, 1) },
+        ],
+    };
+
+    /// <summary>For a foe whose balance is gone: the shield lifts the chin, the point goes in under the arm.</summary>
+    public static readonly Move Riposte = new("riposte", 100)
+    {
+        Aim = 0, Safe = (0, 92), Next = 92, Free = 92, Steps = [new(Foot.Left, 2, 14, .13f, .26f, 4), new(Foot.Right, 78, 90, -.15f, -.22f, -40)], Notes = [new(26, "swing", 1.2f, Rig.Sword), new(66, "draw", 1, Rig.Sword)],
+        Keys =
+        [
+            new(14) { Hips = V(-.05f, .870f, -.06f), Pelvis = V(-44, 4, 0), Chest = V(-58, 6, 4), Grip = V(-.42f, 1.18f, -.22f), Tip = V(.14f, .04f, 1), Edge = V(-.7f, -.7f, 0), Fist = V(.10f, 1.34f, .62f), Board = V(.05f, .20f, 1), ElbowR = .4f },
+            new(26) { Hips = V(-.06f, .860f, -.08f), Pelvis = V(-46, 4, 0), Chest = V(-62, 5, 4), Grip = V(-.42f, 1.16f, -.26f), Tip = V(.14f, .06f, 1), Edge = V(-.7f, -.7f, 0), Fist = V(.10f, 1.40f, .64f), ElbowR = .4f, Still = true },
+            new(32) { Hips = V(.01f, .860f, .10f), Pelvis = V(-6, 8, 0), Chest = V(6, 12, 0), Grip = V(-.14f, 1.18f, .42f), Tip = V(.08f, .10f, 1), Edge = V(-.7f, -.7f, 0), Fist = V(.20f, 1.36f, .52f), Board = V(.3f, .2f, 1) },
+            new(48) { Hips = V(.01f, .870f, .13f), Pelvis = V(-2, 8, 0), Chest = V(12, 12, 0), Grip = V(-.12f, 1.22f, .46f), Tip = V(.08f, .16f, 1), Edge = V(-.7f, -.7f, 0), Fist = V(.20f, 1.38f, .50f) },
+            new(62) { Hips = V(0, .870f, .10f), Pelvis = V(-6, 8, 0), Chest = V(4, 14, 0), Grip = V(-.14f, 1.17f, .44f), Tip = V(.08f, .08f, 1), Edge = V(-.7f, -.7f, 0), Fist = V(.12f, 1.32f, .56f), Board = V(.0f, .05f, 1), Still = true },
+            new(72) { Hips = V(-.04f, .880f, -.06f), Pelvis = V(-36, 4, 0), Chest = V(-50, 4, 4), Grip = V(-.46f, 1.10f, -.20f), Tip = V(.05f, -.06f, 1), Edge = V(-.6f, -.8f, 0), Fist = V(.06f, 1.34f, .70f), Board = V(0, .05f, 1) },
+            new(84) { Chest = V(-40, 8, 2), Grip = V(-.50f, 1.02f, .16f), Tip = V(-.50f, -.52f, .70f), Fist = V(.12f, 1.24f, .46f) },
+        ],
+        Pair = null,
+    };
+
+    /// <summary>What the riposte does to the other body.</summary>
+    public static readonly Move Run_Through = new("run_through", 100)
+    {
+        Steps = [new(Foot.Right, 26, 33, -.17f, -.30f, -30), new(Foot.Right, 70, 79, -.18f, -.55f, -30), new(Foot.Left, 76, 86, .15f, -.10f, 8)],
+        Keys =
+        [
+            new(0) { Hips = V(-.03f, .735f, -.06f), Pelvis = V(-17, 17, 0), Chest = V(-12, 49, 8), Head = V(-6, 57, 4), Grip = V(-.27f, .74f, .44f), Tip = V(-.16f, -.80f, .58f), Edge = V(0, -.5f, -.8f), Fist = V(.20f, .66f, .36f), Board = V(.75f, -.35f, .55f) },
+            new(16) { Hips = V(0, .860f, -.05f), Pelvis = V(-6, 0, 0), Chest = V(-4, -4, 0), Head = V(0, -28, 0), Grip = V(-.44f, .80f, .10f), Tip = V(-.30f, -.80f, .40f), Fist = V(.36f, .86f, .14f), Board = V(.9f, 0, .3f) },
+            new(29) { Hips = V(0, .865f, -.04f), Chest = V(-4, -6, 0), Head = V(0, -32, 0), Grip = V(-.46f, .82f, .06f), Tip = V(-.32f, -.78f, .40f) },
+            new(34) { Hips = V(.02f, .850f, -.14f), Pelvis = V(4, 14, 0), Chest = V(8, 34, -4), Head = V(4, 44, -4), Grip = V(-.46f, 1.00f, .32f), Tip = V(-.60f, -.40f, .70f), Fist = V(.24f, 1.10f, .38f), Board = V(.7f, .1f, .7f) },
+            new(48) { Hips = V(.02f, .815f, -.12f), Chest = V(6, 26, -4), Head = V(6, 6, -4), Grip = V(-.50f, .82f, .20f), Tip = V(-.44f, -.82f, .30f), Fist = V(.20f, 1.12f, .42f) },
+            new(63) { Hips = V(.01f, .790f, -.10f), Chest = V(4, 32, -3), Head = V(4, 34, -4), Grip = V(-.48f, .74f, .16f), Tip = V(-.36f, -.88f, .26f), Fist = V(.24f, 1.00f, .36f) },
+            new(74) { Hips = V(-.02f, .840f, -.30f), Pelvis = V(-10, -6, 0), Chest = V(-14, -16, 3), Head = V(-10, 2, 4), Grip = V(-.56f, .96f, .10f), Tip = V(-.66f, -.52f, .46f), Fist = V(.44f, 1.08f, .16f), Board = V(.9f, 0, .3f) },
+            new(86) { Hips = V(-.02f, .800f, -.22f), Chest = V(-16, 26, 3), Head = V(-8, 30, 3), Grip = V(-.42f, .84f, .22f), Tip = V(-.30f, -.50f, .80f), Fist = V(.26f, 1.00f, .32f) },
+        ],
+    };
+
+    public static readonly Kind Kind = new("knight")
+    {
+        Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4,
+        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }),
+        Openers = new Dictionary<(Act, When), string>
+        {
+            [(Act.Light, When.Stand)] = "cut1", [(Act.Light, When.Sprint)] = "rush", [(Act.Light, When.Guard)] = "bash", [(Act.Light, When.Dodge)] = "cut2", [(Act.Bash, When.Stand)] = "bash",
+            [(Act.Heavy, When.Stand)] = "heavy", [(Act.Heavy, When.Sprint)] = "rush", [(Act.Heavy, When.Guard)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Heal, When.Stand)] = "drink",
+        },
+    };
+}
