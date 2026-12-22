@@ -47,6 +47,7 @@ public sealed class ProjectGame : CommandGame
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
     public override SpatialSound? SpatialSoundFor(GameEvent item) => int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? _sound.For(_world, _world.Cues[i]) : null;
+    public override Rumble? RumbleFor(GameEvent item) => int.TryParse(item.ObjectId, out int i) && i < _world.Cues.Count ? Shake.For(_world, i) : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     public override JsonObject State => new()

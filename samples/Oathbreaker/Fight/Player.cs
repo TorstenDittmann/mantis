@@ -109,6 +109,7 @@ internal sealed class Bodies
         {
             if (!_poses.TryGetValue(fighter, out var poses)) _poses[fighter] = poses = Of(fighter.Kind, SkinningMode.Gpu);
             foreach (var pose in poses) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One); }
+            Flask.Draw(scene, fighter, blend);
         }
     }
 }
