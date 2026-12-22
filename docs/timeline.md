@@ -89,6 +89,18 @@ cutscene.Lay(Acting, bones);                                         // Then IK,
 
 Overlapping clips cross-fade when the later one fades in. Clips are listed in order of their start. Use one track per character, and a second one for gestures on top.
 
+For a character with a [face](faces.md), pass its shape weights too. Expressions from `Act` and spoken lines from `Speak` are clips like any other. Start the line's clip and its sound on the same tick:
+
+```csharp
+static readonly TimelineTrack<MotionClip> Speech = new(
+    new TimelineClip<MotionClip>(faceRig.Speak("line", cues), Start: 200, Length: 126) { FadeIn = 5, FadeOut = 5 });
+
+animator.Evaluate(bones, weights);
+face.Evaluate(weights);
+cutscene.Lay(Acting, bones, weights);
+cutscene.Lay(Speech, bones, weights);
+```
+
 Move a character along marks with a curve, and leave the character where the curve ends:
 
 ```csharp

@@ -84,6 +84,7 @@ public sealed class ProjectGame : CommandGame
     public override bool SupportsViewSwitch => false;
     public override bool IsComplete => _homeTick > 0 && Tick >= _homeTick + Rest;
     public override Replay<PlayerCommand> CommandReplay { get; } = Route.Record();
+    public override IEnumerable<ImpostorBake> ImpostorBakes() => Plants.Impostors();
     internal Terrain Terrain => _terrain;
 
     protected override void OnReset()

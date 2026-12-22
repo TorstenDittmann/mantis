@@ -29,11 +29,7 @@ public sealed class BoneTrack
         ArgumentNullException.ThrowIfNull(times);
         ArgumentNullException.ThrowIfNull(values);
         bool cubic = interpolation == Interpolation.CubicSpline;
-        if (times.Length == 0 || times.LongLength * (cubic ? 3 : 1) != values.Length)
-            throw new ArgumentException("Expected one value per key or three per cubic key.", nameof(values));
-        for (int i = 0; i < times.Length; i++)
-            if (!float.IsFinite(times[i]) || times[i] < 0 || i > 0 && times[i] <= times[i - 1])
-                throw new ArgumentException("Key times must be finite, nonnegative and strictly increasing.", nameof(times));
+        Check(times, values.Length, cubic ? 3 : 1);
 
         Bone = bone;
         Path = path;
@@ -50,6 +46,29 @@ public sealed class BoneTrack
                 throw new ArgumentException("Expected a nonzero rotation quaternion.", nameof(values));
             _values[i] = Vector4.Normalize(v);
         }
+    }
+
+    /// <summary>Key times as clips accept them, for both kinds of track.</summary>
+    internal static void Check(float[] times, int values, int perKey)
+    {
+        if (times.Length == 0 || times.LongLength * perKey != values)
+            throw new ArgumentException("Expected one value per key or three per cubic key.", nameof(values));
+        for (int i = 0; i < times.Length; i++)
+            if (!float.IsFinite(times[i]) || times[i] < 0 || i > 0 && times[i] <= times[i - 1])
+                throw new ArgumentException("Key times must be finite, nonnegative and strictly increasing.", nameof(times));
+    }
+
+    /// <summary>The key at or before a time that lies between the first and the last.</summary>
+    internal static int Key(float[] times, float time)
+    {
+        int lo = 0, hi = times.Length - 1;
+        while (hi - lo > 1)
+        {
+            int mid = lo + (hi - lo) / 2;
+            if (time < times[mid]) hi = mid;
+            else lo = mid;
+        }
+        return lo;
     }
 
     internal void Apply(Span<Bone> pose, float time)
@@ -69,13 +88,7 @@ public sealed class BoneTrack
         bool cubic = _interpolation == Interpolation.CubicSpline;
         if (time <= _times[0]) return _values[cubic ? 1 : 0];
         if (time >= End) return _values[cubic ? ^2 : ^1];
-        int lo = 0, hi = _times.Length - 1;
-        while (hi - lo > 1)
-        {
-            int mid = lo + (hi - lo) / 2;
-            if (time < _times[mid]) hi = mid;
-            else lo = mid;
-        }
+        int lo = Key(_times, time), hi = lo + 1;
         var a = _values[cubic ? 3 * lo + 1 : lo];
         if (_interpolation == Interpolation.Step || time == _times[lo]) return a;
         var b = _values[cubic ? 3 * hi + 1 : hi];
@@ -96,23 +109,81 @@ public sealed class BoneTrack
     }
 }
 
+/// <summary>
+/// The weight of one shape of a rig over time, in seconds. Cubic keys contain incoming tangent, value, outgoing
+/// tangent in that order.
+/// </summary>
+public sealed class MorphTrack
+{
+    private readonly float[] _times, _values;
+    private readonly Interpolation _interpolation;
+    /// <summary>Index of the shape this channel sets, in <see cref="SkinnedModel.Morphs"/>.</summary>
+    public int Morph { get; }
+    internal float End => _times[^1];
+    internal IReadOnlyList<float> Times => _times;
+
+    public MorphTrack(int morph, Interpolation interpolation, float[] times, float[] values)
+        : this(morph, interpolation, times?.ToArray()!, values?.ToArray()!, validate: true) { }
+
+    private MorphTrack(int morph, Interpolation interpolation, float[] times, float[] values, bool validate)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(morph);
+        if (!Enum.IsDefined(interpolation)) throw new ArgumentOutOfRangeException(nameof(interpolation));
+        ArgumentNullException.ThrowIfNull(times);
+        ArgumentNullException.ThrowIfNull(values);
+        if (validate)
+        {
+            BoneTrack.Check(times, values.Length, interpolation == Interpolation.CubicSpline ? 3 : 1);
+            foreach (float value in values)
+                if (!float.IsFinite(value)) throw new ArgumentException("Expected finite weights.", nameof(values));
+        }
+        (Morph, _interpolation, _times, _values) = (morph, interpolation, times, values);
+    }
+
+    /// <summary>The same keys for a shape at another index, such as the same name on another rig.</summary>
+    internal MorphTrack For(int morph) => morph == Morph ? this : new(morph, _interpolation, _times, _values, validate: false);
+
+    internal float Sample(float time)
+    {
+        bool cubic = _interpolation == Interpolation.CubicSpline;
+        if (time <= _times[0]) return _values[cubic ? 1 : 0];
+        if (time >= End) return _values[cubic ? ^2 : ^1];
+        int lo = BoneTrack.Key(_times, time), hi = lo + 1;
+        float a = _values[cubic ? 3 * lo + 1 : lo];
+        if (_interpolation == Interpolation.Step || time == _times[lo]) return a;
+        float b = _values[cubic ? 3 * hi + 1 : hi];
+        float span = _times[hi] - _times[lo], t = (time - _times[lo]) / span;
+        if (!cubic) return float.Lerp(a, b, t);
+        // Tangents are derivatives per second.
+        float slope = (1 - t) * _values[3 * lo + 2] - t * _values[3 * hi];
+        return float.Lerp(a, b, t * t * (3 - 2 * t)) + span * t * (1 - t) * slope;
+    }
+}
+
 /// <summary>Immutable channels that share a clock. Short channels hold their final key.</summary>
 public sealed class MotionClip
 {
     private readonly BoneTrack[] _tracks;
+    private readonly MorphTrack[] _morphs;
     public string Name { get; }
     public float Duration { get; }
     /// <summary>Ground travel taken out of the tracks by <see cref="RootMotion.Extract"/>, or null.</summary>
     public RootMotion? Root { get; internal init; }
-    internal int LastBone { get; }
+    // -1 without a channel of the kind.
+    internal int LastBone { get; } = -1;
+    internal int LastMorph { get; } = -1;
     /// <summary>The clip's channels, at most one per bone and path. Bones without a channel are not animated.</summary>
     public IReadOnlyList<BoneTrack> Tracks { get; }
+    /// <summary>The clip's shape weights, at most one channel per shape. Shapes without a channel are not animated.</summary>
+    public IReadOnlyList<MorphTrack> Morphs { get; }
 
-    public MotionClip(string name, BoneTrack[] tracks)
+    /// <summary>A clip needs at least one channel of either kind. An expression or a spoken line may move no bone.</summary>
+    public MotionClip(string name, BoneTrack[] tracks, params MorphTrack[] morphs)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(tracks);
-        if (tracks.Length == 0) throw new ArgumentException("Expected at least one channel.", nameof(tracks));
+        ArgumentNullException.ThrowIfNull(morphs);
+        if (tracks.Length == 0 && morphs.Length == 0) throw new ArgumentException("Expected at least one channel.", nameof(tracks));
         var channels = new HashSet<(int, TrackPath)>();
         foreach (var track in tracks)
         {
@@ -121,9 +192,19 @@ public sealed class MotionClip
             Duration = MathF.Max(Duration, track.End);
             LastBone = Math.Max(LastBone, track.Bone);
         }
+        var shapes = new HashSet<int>();
+        foreach (var track in morphs)
+        {
+            if (track == null || !shapes.Add(track.Morph))
+                throw new ArgumentException("Expected one channel per animated shape.", nameof(morphs));
+            Duration = MathF.Max(Duration, track.End);
+            LastMorph = Math.Max(LastMorph, track.Morph);
+        }
         Name = name;
         _tracks = tracks.ToArray();
+        _morphs = morphs.ToArray();
         Tracks = Array.AsReadOnly(_tracks);
+        Morphs = Array.AsReadOnly(_morphs);
     }
 
     /// <summary>
@@ -135,13 +216,40 @@ public sealed class MotionClip
     public void Sample(Span<Bone> pose, float seconds, bool loop = true)
     {
         if (pose.Length <= LastBone) throw new ArgumentException("Expected one transform per bone of the rig.", nameof(pose));
+        seconds = Wrap(seconds, loop);
+        foreach (var track in _tracks) track.Apply(pose, seconds);
+    }
+
+    /// <summary>
+    /// Write the clip's bones and shape weights at an absolute time. Like the transforms, only the weights of the
+    /// channels in <see cref="Morphs"/> change. Start them from <see cref="SkinnedModel.MorphDefaults"/>.
+    /// </summary>
+    public void Sample(Span<Bone> pose, Span<float> morphs, float seconds, bool loop = true)
+    {
+        Sample(pose, seconds, loop);
+        SampleMorphs(morphs, seconds, loop);
+    }
+
+    /// <summary>
+    /// Write only the shape weights at an absolute time, in <see cref="SkinnedModel.Morphs"/> order, such as laying
+    /// a spoken line over an expression.
+    /// </summary>
+    public void SampleMorphs(Span<float> morphs, float seconds, bool loop = true)
+    {
+        if (morphs.Length <= LastMorph) throw new ArgumentException("Expected one weight per shape of the rig.", nameof(morphs));
+        seconds = Wrap(seconds, loop);
+        foreach (var track in _morphs) morphs[track.Morph] = track.Sample(seconds);
+    }
+
+    private float Wrap(float seconds, bool loop)
+    {
         if (!float.IsFinite(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (loop && Duration > 0)
         {
             seconds %= Duration;
             if (seconds < 0) seconds += Duration;
         }
-        foreach (var track in _tracks) track.Apply(pose, seconds);
+        return seconds;
     }
 
     /// <summary>Every key time of the tracks and a regular grid, from zero to the duration.</summary>

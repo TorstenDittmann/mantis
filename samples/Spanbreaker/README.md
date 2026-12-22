@@ -26,13 +26,13 @@ dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Spanb
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Spanbreaker
 ```
 
-To play in a browser, build the release page and serve the folder. It shows the game alone, without the engine's replay and debug controls, and downloads about 75 MB.
+To play in a browser, build the release page and serve the folder. It shows the game alone, without the engine's replay and debug controls, and downloads about 20 MB before the race can start. Sharper textures follow in the background.
 
 ```sh
 dotnet run samples/Spanbreaker/Web/release.cs -- artifacts/spanbreaker
 ```
 
-[release.cs](Web/release.cs) leaves out the largest level of nine textures and cuts the game into parts below 40 MB, so that small static hosts accept it. It needs the `wasm-tools` workload. `mantis export web` still builds the engine's own page at about 160 MB.
+[release.cs](Web/release.cs) leaves out the largest level of nine textures and compresses the runtime, because many small static hosts do not. It needs the `wasm-tools` workload. `mantis export web` builds the engine's own page with [the same separate assets](../../docs/assets.md#web-exports) at full size.
 
 The race has lightning flashes and one bright flash at the finish.
 

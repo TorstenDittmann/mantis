@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static Mantis.Gpu.Api;
 
@@ -29,7 +30,7 @@ public partial class GpuHost
     {
         if (!(FuseMotion || scene.Temporal is { ShareDepth: true }) || !_motionActive || _multisampleDepth != 0 ||
             !scene.Lighting.HasValue || !RenderGraph.DepthCoversOpaque(scene)) return false;
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
         {
             if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
                 batch.Mesh.IndexCount == 0) continue;
@@ -97,7 +98,7 @@ public partial class GpuHost
 
     private static bool HasMappedWorld(Scene scene)
     {
-        foreach (var batch in scene.Batches)
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
             if (batch.Mesh.Maps != null && (batch.Passes & RenderPass.Color) != 0) return true;
         return false;
     }

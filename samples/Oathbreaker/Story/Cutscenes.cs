@@ -20,12 +20,12 @@ internal static class Cutscenes
             // Black, with the oath on it, then the brow of the helmet: the word that somebody struck out, and the last one.
             Rail(0, 590, Lens(Start + new Vector3(.24f, 1.765f, -.57f), Start + new Vector3(.045f, 1.7175f, 0), 11.5f), Lens(Start + new Vector3(.13f, 1.755f, -.61f), Start + new Vector3(.020f, 1.7175f, 0), 10), CameraEase.Linear),
             Rail(590, 760, Lens(Start + new Vector3(-.10f, 1.75f, -.61f), Start + new Vector3(-.012f, 1.7175f, 0), 11), Lens(Start + new Vector3(-.17f, 1.75f, -.60f), Start + new Vector3(-.026f, 1.7175f, 0), 10.4f), CameraEase.Linear),
-            // Far off on a long lens: a man on a road, and what sits above it.
-            Rail(760, 1300, Lens(new(3.4f, RoadLow + 1.1f, 187), new(-6, 13, 40), 26), Lens(new(3.4f, RoadLow + 1.1f, 183), new(-6, 16, 40), 25)),
+            // A man on a road, and what sits above it.
+            Rail(760, 1300, Lens(new(2.6f, RoadLow + .9f, 171.2f), new(3.4f, 7, -30), 41), Lens(new(2.3f, RoadLow + .9f, 169.4f), new(3.4f, 9, -30), 40)),
             // He looks up.
             Rail(1300, 1560, Lens(Start + new Vector3(-.78f, 1.50f, -.98f), Start + new Vector3(.03f, 1.69f, 0), 22), Lens(Start + new Vector3(-.72f, 1.47f, -1.04f), Start + new Vector3(.03f, 1.71f, 0), 21), CameraEase.Linear),
             // Low behind him, and the road is the player's.
-            Rail(1560, 1900, Lens(Start + new Vector3(.7f, .42f, 3.4f), Start + new Vector3(0, 2.4f, -6), 46), Lens(Start + new Vector3(.4f, 1.0f, 3.5f), Start + new Vector3(0, 2.0f, -6), 48)),
+            Rail(1560, 1900, Lens(Start + new Vector3(-.9f, .42f, 3.4f), Start + new Vector3(.9f, 2.6f, -6), 46), Lens(Start + new Vector3(-.4f, 1.0f, 3.5f), Start + new Vector3(.5f, 2.2f, -6), 48)),
             TimelineShot.Live(1900, 80)),
         Cards = new(Show(40, 230, Script.Oath, Script.OathMeans), Show(320, 260, Script.Opening[0], low: true), Show(600, 290, Script.Opening[1], low: true),
             Show(950, 250, Script.Opening[2], low: true), Show(1330, 220, Script.Opening[3], low: true)),
@@ -58,7 +58,11 @@ internal static class Cutscenes
     /// <summary>The figure on the throne of rock, and a voice.</summary>
     public static readonly Cutscene Castle = new("castle", 420, new TimelineCue(40, "wind") { Cosmetic = true })
     {
-        Shots = new(Rail(0, 420, Lens(new(-1.2f, RoadLow + 7.6f, 126), new(-9, 44, -60), 24), Lens(new(-1.2f, RoadLow + 7.6f, 126), new(-9, 50, -60), 20)), TimelineShot.Live(419)),
+        Shots = new(
+            // The whole seat of the lord, then what looks down from it.
+            Rail(0, 200, Lens(new(.9f, -8.6f, 139), new(36, 8, -50), 46), Lens(new(.9f, -8.4f, 137.6f), new(40, 12, -50), 44)),
+            Rail(200, 420, Lens(new(1, -8, 138), new(85, 46, -120), 26), Lens(new(1, -8, 138), new(92, 66, -130), 17), CameraEase.Linear),
+            TimelineShot.Live(419)),
         Speech = Say((60, "castle-1"), (210, "castle-2")),
         Play = (hand, t) => hand.Stand(hand.Hero),
     };
@@ -112,7 +116,7 @@ internal static class Cutscenes
     public static readonly Cutscene Throne = new("throne", 1240, new(430, "shadow-stands"), new(860, "radu-stands"), new(1236, "radu-risen"))
     {
         Shots = new(
-            Rail(0, 330, Lens(new(0, HallFloor + .9f, -52.5f), new(0, HallFloor + 5.4f, -97), 34), Lens(new(0, HallFloor + .9f, -57), new(0, HallFloor + 4.6f, -97), 32)),
+            Rail(0, 330, Lens(new(2.9f, HallFloor + .55f, -56.5f), new(-1.2f, HallFloor + 6.4f, -97), 36), Lens(new(2.3f, HallFloor + .55f, -60.5f), new(-.8f, HallFloor + 5.2f, -97), 34)),
             Still(330, Layout.Throne + new Vector3(-2.2f, 1.7f, 5.2f), Layout.Throne + new Vector3(0, 1.55f, 0), 24),
             // The wall behind the throne. Nobody stands there.
             Rail(560, 760, Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 5, -99.5f), 34), Lens(new(5.5f, HallFloor + 2, -86), new(-7, HallFloor + 7.5f, -99.5f), 34)),
@@ -180,6 +184,6 @@ internal static class Cutscenes
     public static CameraPose Title(double tick)
     {
         float t = (float)(tick / 60), breath = MathF.Sin(t * .11f);
-        return Lens(new(2.2f + .3f * breath, RoadLow + 1.25f, 167.4f), new(-9 + .5f * breath, 17.5f, 0), 40);
+        return Lens(new(2.2f + .3f * breath, RoadLow + 1.4f, 167.4f), new(11 + .5f * breath, 17, -28), 40);
     }
 }

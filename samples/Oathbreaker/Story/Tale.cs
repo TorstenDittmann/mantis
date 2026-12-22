@@ -96,7 +96,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     private static Rest Before(Cutscene scene)
     {
         string stage = scene.Name switch { "opening" or "castle" => "pass", "gate" => "bridge", "ilie" => "ward", "doors" => "chapel", _ => "hall" };
-        var (_, feet, yaw) = Stages.First(s => s.Name == stage); string[] facts = Known(stage);
+        var (_, feet, yaw) = Stages.First(s => s.Name == stage); string[] facts = [.. Known(stage), .. scene.Name == "castle" ? (string[])["thrall-1-fell"] : []];
+        // Where he walks into it.
+        feet = scene.Name switch { "castle" => new(0, -10.9f, 127.8f), "gate" => new(0, 0, 38.6f), "ilie" => new(0, 0, 23.4f), "doors" => new(.6f, 0, -34), "throne" => new(0, HallFloor, -62), _ => feet };
         if (scene.Name is "dawn" or "mercy" or "sun") facts = [.. facts, "throne", "radu-stands", "radu-risen", "shadow-stands"];
         if (scene.Name is "mercy" or "sun") facts = [.. facts, "dawn", "radu-burns", "radu-kneels"];
         return new(stage, feet, yaw, facts);

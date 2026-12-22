@@ -454,7 +454,7 @@ public partial class GpuHost
             var replaced = _temporal.ReplacedInstances;
             for (int i = 0; i < scene.Batches.Count; i++)
             {
-                var batch = scene.Batches[i];
+                ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.IndexCount == 0
                     || mesh.Surface == Surface.Smoke) continue;
@@ -500,7 +500,7 @@ public partial class GpuHost
                     BindVertexTextures(pass, moved);
                 }
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
-                bindings[1] = new() { Buffer = indirect?.Instances ?? _buffers[instances].Handle };
+                bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
                 bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = batch.StaticTransforms ? bindings[1]
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
@@ -514,7 +514,7 @@ public partial class GpuHost
                     if (indirect.Blends)
                     {
                         BindGPUGraphicsPipeline(pass, bound = Specialized(wanted, dissolve: true, depth: true));
-                        bindings[1].Offset = bindings[3].Offset = indirect.FadeOffset * 80;
+                        bindings[3].Offset = bindings[1].Offset += indirect.FadeOffset * 80;
                         BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
                         DrawResident(pass, indirect, stage, dissolving: true);
                     }
