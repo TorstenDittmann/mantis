@@ -1,0 +1,184 @@
+// Downloads the files of an export with separate assets. Every file is named by the hash of its bytes, so a copy in
+// the browser's cache stays valid across releases. The core files load beside the runtime. Groups load when the game
+// asks for them, and the sharper levels of textures follow once the scene is up.
+const parallel = 8, parallelDetails = 3;
+
+async function inflate(bytes, size) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const data = new Uint8Array(await new Response(stream).arrayBuffer());
+    if (data.length !== size) throw new Error('It has the wrong size.');
+    return data;
+}
+
+async function check(bytes, file) {
+    if (!globalThis.crypto?.subtle) return;
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const name = Array.from(digest.subarray(0, 16), b => b.toString(16).padStart(2, '0')).join('');
+    if (!file.startsWith(name + '.')) throw new Error('It is damaged.');
+}
+
+/**
+ * Start downloading the index and the core files. `site` is the index's address and `count(file, loaded, total)`
+ * receives the bytes of each core file, first with 0 loaded. `core` resolves once the game can start.
+ */
+export function openAssets(site, count) {
+    const status = { files: 0, bytes: 0, textures: { expected: 0, applied: 0, missed: 0 } };
+
+    // A damaged or missing download gets one more try past the cache.
+    async function download(entry, name, { received, signal, priority } = {}) {
+        for (let attempt = 0; ; attempt++) {
+            try {
+                received?.(0);
+                const response = await fetch(new URL(entry.file, site),
+                    { cache: attempt ? 'reload' : 'force-cache', credentials: 'same-origin', signal, priority });
+                if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+                const bytes = new Uint8Array(entry.bytes), reader = response.body.getReader();
+                let at = 0;
+                for (let part; !(part = await reader.read()).done; received?.(at)) {
+                    if (at + part.value.length > bytes.length) throw new Error('It has the wrong size.');
+                    bytes.set(part.value, at);
+                    at += part.value.length;
+                }
+                if (at !== bytes.length) throw new Error('It has the wrong size.');
+                await check(bytes, entry.file);
+                const data = entry.gzip ? await inflate(bytes, entry.size) : bytes;
+                status.files++;
+                status.bytes += entry.bytes;
+                return data;
+            } catch (error) {
+                if (signal?.aborted) throw error;
+                if (attempt) throw new Error(`Could not load ${name}. ${error.message} Reload the page to try again.`, { cause: error });
+            }
+        }
+    }
+
+    // Run work on every item, a few at a time. The first failure stops the rest.
+    async function each(items, limit, work) {
+        let next = 0, failed = false;
+        await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+            while (next < items.length && !failed) {
+                try { await work(items[next++]); }
+                catch (error) { failed = true; throw error; }
+            }
+        }));
+    }
+
+    let text = '';
+    const groups = new Map(), details = new Map(), loads = new Map();
+    const index = (async () => {
+        const response = await fetch(site, { cache: 'force-cache', credentials: 'same-origin' });
+        if (!response.ok) throw new Error(`The asset index is unavailable. The server answered ${response.status}.`);
+        text = await response.text();
+        for (const entry of JSON.parse(text).files) {
+            const name = entry.group ?? 'core';
+            if (!groups.has(name)) groups.set(name, new Map());
+            // Two assets with the same content share one file.
+            groups.get(name).set(entry.file, entry);
+            for (const encoding of entry.detail?.encodings ?? []) details.set(encoding.file, { ...encoding, path: entry.path });
+        }
+    })();
+
+    // A group's bytes stay here because a game may open a file at any time, until it unloads the group.
+    function load(group, received) {
+        const running = loads.get(group);
+        if (running) return running.done;
+        const stop = new AbortController(), files = new Map();
+        const started = { files, stop, done: (async () => {
+            await index;
+            const entries = [...groups.get(group)?.values() ?? []];
+            for (const entry of entries) received(entry, 0);
+            try {
+                await each(entries, parallel, async entry => {
+                    files.set(entry.file, await download(entry, entry.path,
+                        { received: loaded => received(entry, loaded), signal: stop.signal }));
+                });
+            } catch (error) {
+                stop.abort();
+                if (loads.get(group) === started) loads.delete(group);
+                throw error;
+            }
+        })() };
+        loads.set(group, started);
+        return started.done;
+    }
+
+    const core = load('core', (entry, loaded) => count(entry.file, loaded, entry.bytes));
+    // The page awaits this later. A failure before that must not count as unhandled.
+    core.catch(() => {});
+
+    let game = null, redraw = null, waiting = false, turn = Promise.resolve();
+    const nextFrame = () => new Promise(resolve => document.hidden ? setTimeout(resolve, 50) : requestAnimationFrame(resolve));
+
+    // Fetch sharper levels in the background and add one texture per frame, so uploads do not stall the picture.
+    async function refine(paced, progress) {
+        waiting = false;
+        const list = JSON.parse(game.TextureDetails()).map(([id, file]) => ({ id, entry: details.get(file) }));
+        status.textures.expected += list.length;
+        const total = list.reduce((sum, item) => sum + item.entry.bytes, 0);
+        let loaded = 0;
+        await each(list, paced ? parallelDetails : parallel, async ({ id, entry }) => {
+            try {
+                const data = await download(entry, entry.path, { priority: paced ? 'low' : 'auto' });
+                progress?.(loaded += entry.bytes, total);
+                await (turn = turn.catch(() => {}).then(async () => {
+                    if (paced) await nextFrame();
+                    game.RefineTexture(id, data);
+                    status.textures.applied++;
+                    redraw?.();
+                }));
+            } catch (error) {
+                // The preview stays. The game still works.
+                status.textures.missed++;
+                console.warn(error);
+            }
+        });
+        return list.length;
+    }
+    function follow() {
+        if (!redraw || waiting) return;
+        waiting = true;
+        // Textures of one group arrive together. Collect them.
+        setTimeout(() => refine(true).catch(console.warn));
+    }
+
+    return {
+        core: core.then(() => text),
+        status,
+        /** The functions that the .NET host imports as 'assets'. */
+        imports: {
+            fetch(group, progress) {
+                const sizes = new Map();
+                return load(group, (entry, bytes) => {
+                    sizes.set(entry, bytes);
+                    let loaded = 0, total = 0;
+                    for (const [file, n] of sizes) loaded += n, total += file.bytes;
+                    if (total) progress(loaded / total);
+                });
+            },
+            cancel: group => loads.get(group)?.stop.abort(),
+            read(file) {
+                for (const { files } of loads.values()) if (files.has(file)) return files.get(file);
+                return null;
+            },
+            release(group) {
+                loads.get(group)?.stop.abort();
+                loads.delete(group);
+            },
+            added: follow
+        },
+        /**
+         * Load the sharper levels of all textures the game has loaded, now and later, while it runs.
+         * `drawn` hears about each one, so a still picture can draw again.
+         */
+        follow(host, drawn) {
+            game = host;
+            redraw = drawn;
+            follow();
+        },
+        /** Load the sharper levels at once, for a picture that must be complete. Resolves to how many there were. */
+        complete(host, progress) {
+            game = host;
+            return refine(false, progress);
+        }
+    };
+}

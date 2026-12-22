@@ -225,6 +225,7 @@ public sealed partial class RigidWorld
         ref var b = ref Get(id);
         if (!Physics3D.Finite(position) || !RigidMath.Finite(orientation) || !(orientation.LengthSquared() > 0))
             throw new ArgumentException("Expected a finite pose.");
+        if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
         b.Rotation = RigidMath.Normalize(orientation);
         b.Center = position + Rotate(b.Rotation, b.LocalCenter);
         Wake(ref b);
@@ -240,6 +241,7 @@ public sealed partial class RigidWorld
     {
         ref var b = ref Get(id);
         if (b.Disabled != enabled) return;
+        if (b.Terrain is not null) _groundSeen = -1;
         if (enabled)
         {
             b.Disabled = false;
@@ -304,6 +306,7 @@ public sealed partial class RigidWorld
     {
         if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         if (Substeps < 1) throw new InvalidOperationException("Use at least one sub-step.");
+        WakeOnChangedGround();
         Collide(seconds);
         int awake = UpdateIslands();
         Solve(seconds);
@@ -361,7 +364,7 @@ public sealed partial class RigidWorld
         (_points, _previousPoints) = (_previousPoints, _points);
         _previousManifoldCount = _manifoldCount;
         _previous.Clear();
-        for (int i = 0; i < _previousManifoldCount; i++) _previous[_previousManifolds[i].Key] = i;
+        for (int i = 0; i < _previousManifoldCount; i++) _previous.TryAdd(_previousManifolds[i].Key, i);
         _manifoldCount = _pointCount = 0;
 
         // Sweep and prune along X. Insertion sort keeps the nearly sorted order cheap and deterministic.
@@ -444,6 +447,7 @@ public sealed partial class RigidWorld
                 AddManifold(key, a.Body, b.Body, normal, found[..count], a.Shape.Hull is null || b.Shape.Hull is null);
             }
         }
+        CollideGround(seconds, ref pairs, ref deep, ref penetration);
         int points = 0;
         for (int i = 0; i < _manifoldCount; i++) points += _manifolds[i].Count;
         Stats = new RigidStepStats(pairs, _manifoldCount, points, 0, 0, penetration, deep);
@@ -494,7 +498,9 @@ public sealed partial class RigidWorld
             Restitution = MathF.Max(bodyA.Restitution, bodyB.Restitution),
             Rolling = round ? RollingResistance : 0
         };
-        bool matched = _previous.TryGetValue(key, out int old);
+        // CollideGround matches its own points.
+        int old = -1;
+        bool matched = key < GroundKey && _previous.TryGetValue(key, out old);
         for (int k = 0; k < found.Length; k++)
         {
             var p = new Point
@@ -608,6 +614,7 @@ public sealed partial class RigidWorld
             if (b.Motion != RigidMotion.Dynamic || b.Sleeping || least[Find(i)] < SleepSeconds) continue;
             b.Sleeping = true;
             b.Velocity = b.AngularVelocity = Vector3.Zero;
+            b.Ground = GroundUnder(i);
             slept++;
         }
         return slept;
@@ -888,9 +895,19 @@ public sealed partial class RigidWorld
                 if (other.Body == i || bodies[other.Body].Disabled || fast[other.Body] && bodies[other.Body].Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
-                    float t = TimeOfImpact(_parts[k].Probe, other, c0, q0, c1, q1, travel, toi, false);
+                    float t = TimeOfImpact(_parts[k].Probe, other, null, c0, q0, c1, q1, travel, toi, false);
                     // Already touching: contacts handle the surface, but the centroid must not cross it.
-                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, c0, q0, c1, q1, travel, toi, true);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, null, c0, q0, c1, q1, travel, toi, true);
+                    if (t >= 0) toi = MathF.Min(toi, t);
+                }
+            }
+            foreach (int ground in _grounds)
+            {
+                if (GroundOf(ground) is not { } terrain || Linked(ground, i)) continue;
+                for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
+                {
+                    float t = TimeOfImpact(_parts[k].Probe, null, terrain, c0, q0, c1, q1, travel, toi, false);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, null, terrain, c0, q0, c1, q1, travel, toi, true);
                     if (t >= 0) toi = MathF.Min(toi, t);
                 }
             }
@@ -907,7 +924,7 @@ public sealed partial class RigidWorld
     // Conservative advancement with a lower bound on the separation. Returns 1 when the sweep
     // misses before the limit, or -1 when the shapes already touch at the start. A core sweep
     // starts touching by design. It may sink one slop into a surface, and once inside no deeper.
-    private static float TimeOfImpact(RigidPart probe, RigidPart other, Vector3 c0, Quaternion q0, Vector3 c1,
+    private float TimeOfImpact(RigidPart probe, RigidPart? other, Terrain? terrain, Vector3 c0, Quaternion q0, Vector3 c1,
         Quaternion q1, float travel, float limit, bool core)
     {
         if (!(travel > 0)) return 1;
@@ -915,7 +932,7 @@ public sealed partial class RigidWorld
         for (int iteration = 0; iteration < 32; iteration++)
         {
             probe.Pose(c0 + Scale(c1 - c0, t), Lerp(q0, q1, t));
-            float distance = RigidCollision.Separation(probe, other);
+            float distance = other is null ? GroundSeparation(terrain!, probe, travel) : RigidCollision.Separation(probe, other);
             if (iteration == 0 && core) stop = distance > 0 ? MathF.Min(distance, LinearSlop) - LinearSlop : distance;
             else if (distance <= stop) return iteration == 0 ? -1 : t;
             t += (distance - stop + .5f * LinearSlop) / travel;
@@ -936,6 +953,9 @@ public sealed partial class RigidWorld
         public int FirstPart, PartCount;
         public Vector3 DeltaPosition;
         public Quaternion StartRotation, DeltaRotation;
+        // Terrain is a body without parts. The hash tells a sleeping body when the ground under it changed.
+        public Terrain? Terrain;
+        public ulong Ground;
     }
 
     private struct Manifold

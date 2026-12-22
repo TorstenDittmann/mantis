@@ -9,7 +9,7 @@ public readonly record struct RigidRayHit(int Body, float Fraction, Vector3 Poin
 public sealed partial class RigidWorld
 {
     /// <summary>
-    /// Find the first static body between two points. Shapes that contain the start do not count, and neither do
+    /// Find the first static body or terrain between two points. Shapes that contain the start do not count, and neither do
     /// kinematic, dynamic or disabled bodies.
     /// </summary>
     public bool CastStatic(Vector3 from, Vector3 to, out RigidRayHit hit)
@@ -48,6 +48,7 @@ public sealed partial class RigidWorld
                 }
             if (enter >= 0 && enter <= exit && enter < hit.Fraction) hit = new(part.Body, enter, from + Scale(d, enter), normal);
         }
+        CastGround(from, to, ref hit);
         return hit.Body >= 0;
     }
 }

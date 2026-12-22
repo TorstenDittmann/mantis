@@ -210,6 +210,33 @@ public sealed partial class Terrain
         return true;
     }
 
+    /// <summary>The same triangle whether or not its tile is resident. False only beyond the terrain extent.</summary>
+    internal bool Ground(int x, int z, bool lower, out TerrainFace face)
+    {
+        face = default;
+        if (x < -_limit || z < -_limit || x >= _limit || z >= _limit) return false;
+        if (!Face(x, z, lower, out face)) face = new(Sample(x, z), Sample(x + 1, z), Sample(x, z + 1), Sample(x + 1, z + 1), lower, x, z, CellSize);
+        return true;
+    }
+
+    /// <summary>Copy rows of samples inside the extent, X fastest, whether or not their tiles are resident.</summary>
+    internal void Read(int x0, int z0, int width, Span<float> heights)
+    {
+        for (int z = z0; !heights.IsEmpty; z++, heights = heights[width..])
+            for (int x = x0; x < x0 + width;)
+            {
+                int run = Math.Min(x0 + width - x, TerrainTile.Size - (x & 31));
+                var to = heights.Slice(x - x0, run);
+                if (_tiles.TryGetValue(TerrainTile.FromQuad(x, z), out var data)) data.Heights.AsSpan(Offset(x, z), run).CopyTo(to);
+                else
+                    for (int i = 0; i < run; i++) to[i] = Sample(x + i, z);
+                x += run;
+            }
+    }
+
+    /// <summary>The farthest sample from the origin, in cells.</summary>
+    internal int Limit => _limit;
+
     internal bool Walkable(in TerrainFace face) => face.Gx * face.Gx + face.Gz * face.Gz <= (double)MaxSlope * MaxSlope;
 
     internal (double U, double V) Lattice(double x, double z)

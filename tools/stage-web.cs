@@ -30,7 +30,7 @@ static void Stage(string source, string output)
     if (Path.Exists(output) || Link(output) || (output + Path.DirectorySeparatorChar).StartsWith(real + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         throw new InvalidDataException("Choose a new directory outside the export.");
     // Only include known public files from an export, even if the directory has other neighbors.
-    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "commands.js",
+    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "commands.js",
         "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
     var framework = Path.Combine(source, "_framework");
     if (Link(framework) || !File.Exists(Path.Combine(framework, "dotnet.js")))
@@ -48,6 +48,12 @@ static void Stage(string source, string output)
         digest.AppendData([.. Encoding.UTF8.GetBytes(name), 0, .. SHA256.HashData(data)]);
         entries.Add((name, data));
     }
+    // Asset files are named by their content and belong to the page. Beside it, every build shares those that did not change.
+    var separate = Path.Combine(source, "assets");
+    string[] shared = !Directory.Exists(separate) ? [] : [.. Directory.GetFileSystemEntries(separate).Order(StringComparer.Ordinal)];
+    if (Link(separate) || shared.Any(Link)) throw new InvalidDataException("Expected regular asset files.");
+    if (shared.Any(f => Path.GetExtension(f) is not (".bin" or ".json")))
+        throw new InvalidDataException("Asset packs keep their names between builds. Export with --assets files.");
     var prefix = "build-" + Convert.ToHexStringLower(digest.GetHashAndReset())[..24];
     var html = Encoding.UTF8.GetString(entries[0].Data);
     if (!html.Contains("content=\"Mantis.Web\"") || !html.Contains("src=\"./main.js\"") || !html.Contains("href=\"./style.css\""))
@@ -65,6 +71,8 @@ static void Stage(string source, string output)
         File.WriteAllBytes(Path.Combine(site, "index.html"), Encoding.UTF8.GetBytes(html));
         foreach (var (name, data) in entries.Skip(1))
             File.WriteAllBytes(Path.Combine(site, prefix, name), data);
+        if (shared.Length > 0) Directory.CreateDirectory(Path.Combine(site, "assets"));
+        foreach (var file in shared) File.Copy(file, Path.Combine(site, "assets", Path.GetFileName(file)));
         Directory.Move(site, output);
     }
     finally
