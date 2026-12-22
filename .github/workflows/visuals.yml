@@ -33,7 +33,8 @@ jobs:
     # recent run when a shard grows past about 12 minutes.
     name: software-rendering (${{ matrix.shard }})
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    # Shards take 6 to 15 minutes. On a bad day the Ubuntu mirror adds up to 18 for the packages.
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
