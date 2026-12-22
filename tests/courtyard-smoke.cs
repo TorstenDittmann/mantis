@@ -34,8 +34,8 @@ return await Check.Run(async () =>
     void Capture(int i)
     {
         var path = Path.Combine(scratch.Path, $"native-{i}.png");
-        Cli.Output(TimeSpan.FromSeconds(300), "capture", "--project", project, .. i > 0 ? ["--no-build"] : Array.Empty<string>(), "--seed", $"{shots[i].Seed}", "--tick", $"{shots[i].Tick}",
-            "--width", $"{Width}", "--height", $"{Height}", "--quality", "review", "--out", path);
+        Cli.Output(TimeSpan.FromSeconds(300), ["capture", "--project", project, .. i > 0 ? ["--no-build"] : Array.Empty<string>(),
+            "--seed", $"{shots[i].Seed}", "--tick", $"{shots[i].Tick}", "--width", $"{Width}", "--height", $"{Height}", "--quality", "review", "--out", path]);
         native[i] = Rgb.Load(path);
     }
     // The first capture builds the desktop host, the others share it.
