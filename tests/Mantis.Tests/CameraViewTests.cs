@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class CameraViewTests
 {
     private static readonly RenderTexture Feed = new(32, 16);

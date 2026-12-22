@@ -4,6 +4,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class SkinningTests
 {
     private static readonly Bone Root = new("root", -1, default, Quaternion.Identity, Vector3.One);
