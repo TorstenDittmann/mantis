@@ -29,6 +29,7 @@
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/motion.vert" LogicalName="motion-template.vert" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/accum.vert" LogicalName="accumulate-template.vert" />
     <EmbeddedResource Include="../Mantis.Graphics/Shaders/wind.glsl" LogicalName="wind.glsl" />
+    <EmbeddedResource Include="../Mantis.Graphics/Shaders/season.glsl" LogicalName="season.glsl" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>

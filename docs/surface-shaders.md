@@ -200,6 +200,10 @@ Each vertex function is compiled offline with the surface. `prepare` writes seve
 
 `windAt` and `windBend` read the scene's [wind](wind.md), so plants need no sway formula of their own. `windBend` moves a trunk, its branches and its leaves by amounts you give per vertex, and lets grass yield to bodies and blasts.
 
+### Follow the season
+
+`seasonLeaf` turns a leaf yellow, drops it and lets it sprout again with [`Scene.Season`](seasons.md). `seasonAt` returns the state of a plant for effects of your own.
+
 ### Read textures in a vertex function
 
 A vertex function can read the `"2d"` and `"color"` [textures the surface declares](#bind-textures) and the project's [global textures](#share-global-values) by name. Give the level explicitly with `textureLod`. The picture below holds the height where rain stops, and each splash sits on it:

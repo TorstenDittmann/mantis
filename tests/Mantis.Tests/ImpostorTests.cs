@@ -76,6 +76,33 @@ public sealed class ImpostorTests
     }
 
     [Fact]
+    public void ASeasonAddsTheViewsWithoutLeaves()
+    {
+        // A box of leaves around a post.
+        Mesh leaf = Box(Red with { Translucency = new(.4f, .8f, .4f) }), wood = Box(new(new(0, .5f, 0, 1), 0, 1));
+        for (int i = 0; i < wood.Vertices.Length; i++) wood.Vertices[i] = wood.Vertices[i] with { Position = wood.Vertices[i].Position * new Vector3(.5f, 1, .2f) };
+        var plain = Impostor.Bake([leaf, wood], Small);
+        var falls = Impostor.Bake([leaf, wood], Small with { Season = new(new(3, 1, 1)) });
+        var stays = Impostor.Bake([leaf, wood], Small with { Season = new(new(3, 1, 1), Falls: false) });
+        int x = falls.TileWidth / 2, y = falls.TileHeight / 2, bare = y + Small.Rows * falls.TileHeight;
+        Assert.Equal((plain.Color.Width, 2 * plain.Color.Height), (falls.Color.Width, falls.Color.Height));
+        Assert.Equal(plain.Color.Height, stays.Color.Height);
+        Assert.Equal(Texel(plain.Color, x, y), Texel(falls.Color, x, y));
+        Assert.Equal((0, 188, 0, 255), Texel(falls.Color, x, bare));
+        // Beside the post, only leaves cover the view.
+        Assert.Equal((255, 0), (Texel(falls.Color, 2, y).A, Texel(falls.Color, 2, bare).A));
+        Assert.Equal((255, 0), (Texel(falls.Material, x / 2, y / 2).A, Texel(falls.Material, x / 2, bare / 2).A));
+        Assert.Equal((1f, 0f), (falls.Uniforms.Tile.W, stays.Uniforms.Tile.W));
+        // The front and the back of the box, where the post does not hide the back.
+        Assert.InRange(falls.Uniforms.Season.W, 1.2f, 2.5f);
+        Assert.Equal(new Vector4(3, 1, 1, 1), stays.Uniforms.Season);
+        Assert.Equal(Vector4.Zero, plain.Uniforms.Season);
+        Assert.Equal(plain.Shadow.Vertices, falls.Shadow.Vertices);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([leaf], Small with { Season = new(new(-1, 0, 0)) }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Impostor.Bake([leaf], Small with { Columns = 4, Rows = 16, Size = 512, Season = new(Vector3.One) }));
+    }
+
+    [Fact]
     public void TheCardAndTheShadowStayInTheMesh()
     {
         var impostor = Impostor.Bake([Box(Red)], Small);
