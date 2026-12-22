@@ -10,7 +10,7 @@ Verify the scene and the renderer:
 dotnet run -c Release --project samples/FirstLight/Checks -- detail
 dotnet run -c Release --project samples/FirstLight/Checks -- verify
 dotnet run -c Release --project samples/FirstLight/Checks -- tally
-dotnet test --project tests/Mantis.Tests -c Release
+dotnet test tests/Mantis.Tests -c Release
 mantis export web --project samples/FirstLight --out /tmp/first-light && dotnet run tests/first-light-smoke.cs -- /tmp/first-light
 ```
 
