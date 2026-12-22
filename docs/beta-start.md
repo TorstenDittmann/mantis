@@ -1,23 +1,23 @@
-# Mantis 0.4.0-beta.7
+# Mantis 0.4.0-beta.8
 
 Build a C# game with a coding agent on a CPU. The game you create can run a verified, deterministic replay, switch between 2D and 3D and export to a browser with WebGPU. The [compatibility notes](beta-compatibility.md) cover upgrade, rollback and known issues.
 
 ## Install the local tool
 
-Check the ZIP against the supplied SHA-256 before extracting it. On Linux, keep the ZIP and checksum together and run `sha256sum -c Mantis-0.4.0-beta.7.zip.sha256`. On macOS use `shasum -a 256 -c Mantis-0.4.0-beta.7.zip.sha256`. On Windows compare `(Get-FileHash .\Mantis-0.4.0-beta.7.zip).Hash` with the checksum.
+Check the ZIP against the supplied SHA-256 before extracting it. On Linux, keep the ZIP and checksum together and run `sha256sum -c Mantis-0.4.0-beta.8.zip.sha256`. On macOS use `shasum -a 256 -c Mantis-0.4.0-beta.8.zip.sha256`. On Windows compare `(Get-FileHash .\Mantis-0.4.0-beta.8.zip).Hash` with the checksum.
 
 Extract the beta ZIP into a new directory. Use a stable .NET 11 SDK. The archive includes the Mantis package, SDK selection file and license. Keep the package for rollbacks. Use a local feed for this unsigned build. Run these commands from the extracted directory.
 
 ```sh
 dotnet --version
-dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.7
+dotnet tool install Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.8
 ./tools/mantis --version
 ./tools/mantis doctor --json
 ./tools/mantis new Tidepool
 ./tools/mantis doctor --project Tidepool --json
 ```
 
-On Windows use `./tools/mantis.exe`. Expect `0.4.0-beta.7`, then `ready: true`, `engine: package` and a detected project on the second check. Unset `MANTIS_ROOT` to use the bundled SDK. If the CLI cannot start, check the .NET installation and PATH first. Initial package restore for exports needs NuGet access or a populated cache.
+On Windows use `./tools/mantis.exe`. Expect `0.4.0-beta.8`, then `ready: true`, `engine: package` and a detected project on the second check. Unset `MANTIS_ROOT` to use the bundled SDK. If the CLI cannot start, check the .NET installation and PATH first. Initial package restore for exports needs NuGet access or a populated cache.
 
 ## Connect an agent
 

@@ -11,7 +11,7 @@ Use the [Mantis issue tracker](https://github.com/TorstenDittmann/mantis/issues/
 
 This intentional change to the starter demonstrates the level of detail needed to investigate a regression.
 
-- **Environment** — Mantis 0.4.0-beta.7 on Linux x64 with .NET SDK 11.0.101. CPU-only. No graphics device involved.
+- **Environment** — Mantis 0.4.0-beta.8 on Linux x64 with .NET SDK 11.0.101. CPU-only. No graphics device involved.
 - **Steps** — Create Tidepool. Run with seed 17 and verification enabled. Save before.json. Change RescueRange from 1 to 2 in Game.cs. Rerun with the same input and save after.json.
 - **Expected** — At tick 15 the first rescue is still out of range.
 - **Observed** — Both runs complete at tick 210. Compare exits 1. The first difference is `goal.rescued` at tick 15, expected 0, actual 1. Inspecting `duck-1` shows `rescued` changed from false to true. Reverting the radius restores the original timing.
