@@ -111,6 +111,7 @@ public partial class GpuHost
                 {
                     var target = _residentFrame[i];
                     Queue(target.Camera, target.Revision);
+                    if (page.Reaches is { } reaches) Queue(reaches);
                     if (target.Data is { } attributes)
                         Queue(attributes, attributes == batch.Data ? InstanceData.RevisionOf(attributes) : 0);
                 }
@@ -155,6 +156,7 @@ public partial class GpuHost
                 ShadowScratchBytes + target.Bytes <= ShadowScratchLimit)
             {
                 Queue(key.Page.Blocks);
+                if (key.Page.Reaches is { } reaches) Queue(reaches);
                 Queue(target.Camera, target.Revision);
                 ShadowScratchBytes += target.Bytes;
                 ResidentScratchBytes += target.Bytes;
@@ -182,7 +184,11 @@ public partial class GpuHost
             if (instances.Length == 0 || mesh.IndexCount == 0 || mesh.Ui != null ||
                 mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) return;
             QueueGeometry(batch, preload: true);
-            if (batch.Resident is { } page) Queue(page.Blocks);
+            if (batch.Resident is { } page)
+            {
+                Queue(page.Blocks);
+                if (page.Reaches is { } reaches) Queue(reaches);
+            }
             else if (CullInstances && batch.Bounds == null) InstanceBlocks.Of(batch);
             if (mesh.Maps is { } maps)
             {
