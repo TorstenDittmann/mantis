@@ -31,14 +31,14 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
     private Eye _eye = null!;
-    private Armoury? _armoury;
+    private Armoury? _armoury; private Paces? _paces;
     internal World World => _world;
     internal Tale Tale => _tale;
     public GameProfile Profile => _tale.Profile;
 
     protected override void OnReset()
     {
-        _tale.Reset(); LookNorth();
+        _tale.Reset(); _bodies.Reset(); LookNorth();
     }
 
     // Behind the knight, wherever that is now.
@@ -56,6 +56,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
+        _bodies.Tick(_world, _night.Wind(_world, (float)Tick / 60));
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else
@@ -88,6 +89,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);
+        if (Studio.Stage == "paces") { var paces = new Scene(); (_paces ??= new()).To((int)Tick); _paces.Draw(paces, _armoury ??= new(), blend, aspect); return paces; }
         if (Studio.Stage == "armoury") return (_armoury ??= new()).Draw((float)TickAt(blend), aspect);
         var scene = new Scene(); float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
