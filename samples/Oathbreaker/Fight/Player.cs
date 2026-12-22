@@ -125,7 +125,9 @@ internal sealed class Bodies
         foreach (var fighter in world.Fighters)
         {
             if (!_poses.TryGetValue(fighter, out var poses)) _poses[fighter] = poses = Of(fighter.Kind, SkinningMode.Gpu);
-            foreach (var pose in poses) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One); }
+            // The lord casts no shadow of his own, see Shade.
+            var pass = Shade.Leads(fighter) ? RenderPass.Color : RenderPass.Both;
+            foreach (var pose in poses) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One, pass); }
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
         }
     }

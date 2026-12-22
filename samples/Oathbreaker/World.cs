@@ -28,6 +28,8 @@ internal sealed class World
     public IEnumerable<Fighter> Fighters { get { yield return Hero; for (int i = 0; i < Foes.Count; i++) yield return Foes[i]; } }
     /// <summary>The vampires never hurt each other.</summary>
     public bool Hostile(Fighter a, Fighter b) => (a == Hero) != (b == Hero);
+    /// <summary>The sun over the last fight.</summary>
+    public Daybreak Dawn { get; } = new();
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
     /// <summary>Story facts, such as "portcullis-fell" or "chapel-open". See Story/README.md. A place that a fact changes lays itself out by it.</summary>
@@ -42,7 +44,7 @@ internal sealed class World
     public void Reset(Rest from)
     {
         Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
-        Facts.UnionWith(from.Facts); Level.Reset();
+        Facts.UnionWith(from.Facts); Level.Reset(); Dawn.Reset();
         Hero = new Fighter("hero", from.Feet, from.Yaw);
         if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
         // Whoever fell before the last brazier stays down.
@@ -55,7 +57,7 @@ internal sealed class World
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
         foreach (var foe in Foes) foe.Step(this, !foe.Alive ? default : Staged == null ? foe.Mind?.Think(foe, this) ?? default : Directions.GetValueOrDefault(foe));
-        Clash.Resolve(this);
+        Clash.Resolve(this); Dawn.Tick(this);
     }
 
     public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? by = null) => Cues.Add(new(name, at, direction, strength, who, by));
@@ -76,11 +78,13 @@ internal sealed class Level(Place[] places)
     public List<WalkRamp> Ramps { get; } = [];
     /// <summary>The same facts as <see cref="World.Facts"/>, for <see cref="Place.Lay"/> after the knight returns.</summary>
     public HashSet<string> Facts { get; } = [];
+    /// <summary>Holes in roofs, as boxes in the plane of the roof. Whoever breaks a roof adds one, and snow, moon and sun come in.</summary>
+    public List<(Vector3 Min, Vector3 Max)> Holes { get; } = [];
     public static readonly PhysicsBox Nowhere = new(new(0, -900, 0), new(.01f));
 
     public void Reset()
     {
-        Solids.Clear(); Ramps.Clear();
+        Solids.Clear(); Ramps.Clear(); Holes.Clear();
         foreach (var place in Places) { place.Reset(); place.Lay(this); }
     }
 

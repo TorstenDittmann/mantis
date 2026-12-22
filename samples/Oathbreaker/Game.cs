@@ -59,7 +59,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
-        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, (int)Tick)); _night.Tick(_world);
+        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else
