@@ -158,7 +158,7 @@ internal sealed class Night
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
         // The moon stands low and the castle tall, so casters reach far.
         // What the picture may cost is the player's choice. The light and what one can see through it stay the same.
-        bool plain = world.Settings.Detail <= 0, full = world.Settings.Detail >= 2;
+        int detail = Studio.Detail ?? world.Settings.Detail; bool plain = detail <= 0, full = detail >= 2;
         scene.SunShadows = new SunShadows { Cascades = plain ? 3 : 4, Distance = plain ? 55 : 90, Resolution = plain ? 1024 : 2048, Softness = .035f, ContactLength = plain ? 0 : .3f, CasterReach = 130, ReuseTiles = true, SplitBlend = .82f };
         var hall = _rooms[2]; var around = _open;
         if (up > 0)
