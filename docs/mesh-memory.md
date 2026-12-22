@@ -95,7 +95,18 @@ A batch that is drawn before its area is ready appears at once and complete. Its
 The [frame profile](render-profiling.md) reports `geometryBytes`, `pinnedBytes`, `uploadedBytes` and `streamedBytes`. To compare the settings on a generated town, run:
 
 ```sh
-dotnet run tests/mesh-memory-smoke.cs -- --measure 400
+dotnet run tests/mesh-memory-smoke.cs -- --measure 300
 ```
+
+On a four-core Linux machine with a software Vulkan driver, entering an area of 300 houses with 4.65 million vertices took:
+
+| | GPU geometry | Managed heap once drawn | Largest upload in a frame | Worst frame |
+| --- | --- | --- | --- | --- |
+| Default, with `Preload` | 331 MB | 439 MB | 331 MB | 2,375 ms |
+| `CompactGeometry` | 166 MB | 439 MB | 165 MB | 3,021 ms |
+| and `DropCpuCopy` | 166 MB | 7 MB | 165 MB | 3,174 ms |
+| and `Stream` at 4 MiB per frame | 166 MB | 5 MB | 2.2 MB | 14 ms, ready after 136 frames |
+
+The heap includes the sorted indices that the renderer keeps for meshes with a CPU copy. Without streaming, packing makes the frame that uploads slower. These numbers show the change on one machine and are not a hardware claim.
 
 `dotnet run tests/mesh-memory-smoke.cs` draws a yard that needs every layout on both backends. It requires compact frames to stay within 2 of 255 of full ones, and dropped, reloaded and streamed frames to match them exactly.
