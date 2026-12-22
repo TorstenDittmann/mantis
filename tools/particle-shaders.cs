@@ -1,6 +1,7 @@
 // Prepare the engine's embedded surfaces and store them compressed beside their sources, where Mantis.Rendering
 // embeds them: the particle program in src/Mantis.Rendering/Particles, the impact ribbon and distortion programs
-// in src/Mantis.Rendering/Impacts and the sky in src/Mantis.Rendering/Skies. Needs a Release build of the CLI, glslang and naga.
+// in src/Mantis.Rendering/Impacts, the sky in src/Mantis.Rendering/Skies and the water in src/Mantis.Rendering/Waters.
+// A source that lists several files, separated by +, joins them in that order. Needs a Release build of the CLI, glslang and naga.
 // Usage: dotnet run tools/particle-shaders.cs -- [--check]
 //   --check  compare the prepared surfaces with the stored ones and write nothing.
 using System.Diagnostics;
@@ -24,6 +25,29 @@ if (!File.Exists(cli))
 
 // Parameter defaults of the particle program: no drag, full opacity, no stretch, glowing; no plane; constant size;
 // fade at the end.
+JsonObject Water(string source, string? vertex, params string[] defines)
+{
+    var surface = new JsonObject
+    {
+        ["source"] = source,
+        ["parameters"] = new JsonObject
+        {
+            ["seaway"] = new JsonArray(1, 0, 10, 0), ["crest"] = new JsonArray(0, 0, 0, 0),
+            ["seabed"] = new JsonArray(0, 0, 1, 0), ["finish"] = new JsonArray(0, 1, 1, 0),
+        },
+        ["textures"] = new JsonObject { ["bed"] = "2d", ["ripple"] = "2d", ["grain"] = "2d" },
+        ["defines"] = new JsonArray([.. defines.Select(d => (JsonNode)d)]),
+    };
+    if (vertex != null) surface["vertex"] = vertex;
+    return surface;
+}
+JsonObject Below()
+{
+    var surface = Water("waves.glsl+medium.glsl+below.glsl", null);
+    surface["lighting"] = "unlit";
+    return surface;
+}
+const string WaterLicense = "Mantis engine water programs, MIT";
 var programs = new (string Folder, string Name, JsonObject Surface, string License)[]
 {
     ("Particles", "particles", new JsonObject
@@ -49,6 +73,9 @@ var programs = new (string Folder, string Name, JsonObject Surface, string Licen
         },
         ["textures"] = new JsonObject { ["skyHigh"] = "2d", ["skyLow"] = "2d" },
     }, "Mantis engine sky program, MIT"),
+    ("Waters", "sea", Water("waves.glsl+medium.glsl+water.glsl", "waves.glsl+heave.glsl"), WaterLicense),
+    ("Waters", "river", Water("waves.glsl+medium.glsl+water.glsl", "waves.glsl+heave.glsl", "RIVER"), WaterLicense),
+    ("Waters", "below", Below(), WaterLicense),
 };
 
 int status = 0;
@@ -63,7 +90,11 @@ foreach (var (folder, name, surface, license) in programs)
         File.WriteAllText(Path.Combine(project, "Game.csproj"), "<Project />");
         foreach (var key in new[] { "source", "vertex" })
             if (surface[key] is { } file)
-                File.Copy(Path.Combine(sources, (string)file!), Path.Combine(project, "Art", (string)file!));
+            {
+                var parts = ((string)file!).Split('+');
+                File.WriteAllText(Path.Combine(project, "Art", parts[^1]), string.Concat(parts.Select(p => File.ReadAllText(Path.Combine(sources, p)))));
+                surface[key] = parts[^1];
+            }
         var recipe = new JsonObject { ["surfaces"] = new JsonObject { [name] = surface.DeepClone() }, ["license"] = license };
         File.WriteAllText(Path.Combine(project, "Art", "prepare.json"), recipe.ToJsonString());
         var start = new ProcessStartInfo("dotnet", [cli, "prepare", "--project", project])

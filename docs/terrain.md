@@ -43,7 +43,7 @@ var road = TerrainPath.Follow(hills.Height, [new(-34, 0), new(14, 52), new(104, 
 var terrain = new Terrain((x, z) => road.Shape(x, z, river.Shape(x, z, hills.Height(x, z))));
 ```
 
-A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead.
+A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead. `Find` returns the closest point of the line with its direction and slope. A [river](water.md#add-a-river) fills the bed.
 
 `Shape` makes the path part of the generated ground, which costs no edits. `terrain.Carve(path)` cuts it while the game runs and uses one edit slot per changed sample. Both use world coordinates, so tile borders do not show in height, collision or color. `Coverage` returns how much a point belongs to the path. Keep the radius of bends larger than `Reach`, or the inside of the bend gets a step.
 

@@ -116,6 +116,17 @@ public sealed class Atlas
     public int Height { get; }
     public byte[] Pixels => Prepared is null ? _pixels! : _pixels ??= Prepared.Fallback.Level(0).ToArray();
     public PreparedTexture? Prepared { get; }
+    /// <summary>
+    /// Call after writing into the pixel array of an atlas that a material texture shows. Hosts then copy the pixels
+    /// again into the same GPU image, so a picture that changes every frame needs no new Atlas. Not for prepared
+    /// textures or <see cref="Scene.Texture"/>.
+    /// </summary>
+    public void MarkPixelsChanged()
+    {
+        if (Prepared != null || Feed != null) throw new InvalidOperationException("Only an atlas made from pixels can change.");
+        Revision++;
+    }
+    public ulong Revision { get; private set; }
     /// <summary>The render texture this image stands for. Hosts bind its GPU image instead of these pixels.</summary>
     public RenderTexture? Feed { get; internal init; }
     public static Atlas White { get; } = new(1, 1, [255, 255, 255, 255]);
