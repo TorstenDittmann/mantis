@@ -1,0 +1,16 @@
+{
+  "scenes": { "armour": "knight/armour.glb" },
+  "surfaces": {
+    "plate": {
+      "source": "knight/plate.glsl",
+      "parameters": { "bare": [0.44, 0.445, 0.46, 0.25], "patina": [0.060, 0.055, 0.052, 0.95], "wear": [1, 0.8, 0, 0] },
+      "textures": { "grain": "2d" }
+    },
+    "band": {
+      "source": "knight/band.glsl",
+      "parameters": { "bare": [0.62, 0.40, 0.17, 0.30], "tall": [0.0105, 0.0, 0, 0] },
+      "textures": { "oath": "2d", "grain": "2d" }
+    },
+    "wall": "knight/wall.glsl"
+  }
+}

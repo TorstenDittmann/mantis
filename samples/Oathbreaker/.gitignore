@@ -1,0 +1,7 @@
+# While several branches build this game, everything generated stays out of Git. Run Art/recipes.cs and `mantis prepare`.
+Art/prepare.json
+Assets/
+Art/knight/helm.glb
+Art/knight/torso.glb
+Art/knight/arm.glb
+Art/knight/leg.glb

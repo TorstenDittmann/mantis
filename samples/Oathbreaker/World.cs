@@ -1,0 +1,98 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>Something that happened this tick and that can be seen, heard or felt, such as "clash" or "step".</summary>
+internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null);
+
+/// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture.</summary>
+internal sealed class World
+{
+    public World() { Level = new([new Outside(), new Inside()]); }
+    public Level Level { get; }
+    public int Tick { get; private set; }
+    /// <summary>The player, and everyone who fights the player.</summary>
+    public Fighter Hero { get; private set; } = null!;
+    public List<Fighter> Foes { get; } = [];
+    /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
+    public List<Cue> Cues { get; } = [];
+    /// <summary>Story facts, such as "portcullis-fell" or "chapel-open".</summary>
+    public HashSet<string> Facts { get; } = [];
+
+    public void Reset()
+    {
+        (Tick, _) = (0, 0); Cues.Clear(); Facts.Clear(); Foes.Clear(); Level.Reset();
+        var stage = Layout.Stages.FirstOrDefault(s => s.Name == Studio.Stage, Layout.Stages[0]);
+        Hero = new Fighter("hero", stage.Feet, stage.Yaw);
+        Cast.Place(this);
+    }
+
+    public void Advance(in Intent hero)
+    {
+        Tick++; Cues.Clear();
+        foreach (var place in Level.Places) place.Tick(this);
+        Hero.Step(this, hero);
+        foreach (var foe in Foes) foe.Step(this, foe.Mind?.Think(foe, this) ?? default);
+    }
+
+    public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null) => Cues.Add(new(name, at, direction, strength, who));
+
+    /// <summary>A blow that can break the castle. Returns whether something gave way.</summary>
+    public bool Strike(Vector3 at, Vector3 direction, float force)
+    {
+        bool broke = false; foreach (var place in Level.Places) broke |= place.Strike(this, at, direction, force); return broke;
+    }
+}
+
+/// <summary>What bodies stand on and bump into.</summary>
+internal sealed class Level(Place[] places)
+{
+    public Place[] Places { get; } = places;
+    /// <summary>Axis-aligned and always in the same order. A door or a broken pillar replaces its entry instead of removing it.</summary>
+    public List<PhysicsBox> Solids { get; } = [];
+    public List<WalkRamp> Ramps { get; } = [];
+    public static readonly PhysicsBox Nowhere = new(new(0, -900, 0), new(.01f));
+
+    public void Reset()
+    {
+        Solids.Clear(); Ramps.Clear();
+        foreach (var place in Places) { place.Reset(); place.Lay(this); }
+    }
+
+    /// <summary>Add a solid between two corners and return its index.</summary>
+    public int Box(float west, float east, float bottom, float top, float north, float south)
+    {
+        Solids.Add(PhysicsBox.FromBounds(new(west, bottom, north), new(east, top, south))); return Solids.Count - 1;
+    }
+
+    /// <summary>A slope along Z that leads from one height to another.</summary>
+    public void Slope(float west, float east, float north, float south, float heightNorth, float heightSouth) =>
+        Ramps.Add(new(new(west, north), new(east, south), heightNorth, new(0, (heightSouth - heightNorth) / (south - north))));
+
+    public bool Ground(Vector3 feet, float up, float down, out GroundHit hit) =>
+        Physics3D.FindGround(feet, up, down, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Solids), [], System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Ramps), out hit);
+}
+
+/// <summary>Where the picture is taken from.</summary>
+internal readonly record struct Sight(Vector3 Eye, Vector3 Forward, float Tick, float Blend, List<LocalLight> Lights)
+{
+    public float Seconds => Tick / 60;
+}
+
+/// <summary>A part of the castle: its solids, what moves in it and how it looks.</summary>
+internal abstract class Place
+{
+    public virtual void Reset() { }
+    /// <summary>Add solids and slopes. Called after every reset, always in the same way.</summary>
+    public abstract void Lay(Level level);
+    public virtual void Tick(World world) { }
+    /// <summary>A blow landed. Break what it hits, change the solids and return true if something gave way.</summary>
+    public virtual bool Strike(World world, Vector3 at, Vector3 direction, float force) => false;
+    /// <summary>What the interact button would do here, such as "Lift the bar", or null.</summary>
+    public virtual string? Offer(World world, Vector3 feet, float yaw) => null;
+    public virtual void Use(World world, Vector3 feet, float yaw) { }
+    /// <summary>Add this place to the picture, and its lamps to <see cref="Sight.Lights"/>. Skip what the eye cannot see.</summary>
+    public abstract void Draw(Scene scene, World world, in Sight sight);
+}

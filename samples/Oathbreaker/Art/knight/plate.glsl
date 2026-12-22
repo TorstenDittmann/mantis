@@ -1,0 +1,73 @@
+// Forged plate. The vertex color carries the point on the unposed armour in metres and a number for the plate,
+// UV the light that reaches it and the sharpness of its edge, both measured by armory.cs.
+//   bare    rgb of the clean metal, roughness
+//   patina  rgb of the oxide that nobody can polish out of the hollows, amount
+//   wear    bright edges, rust, soot
+float hash31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+float noise3(vec3 p) {
+    vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+    return mix(mix(mix(hash31(c), hash31(c + vec3(1, 0, 0)), f.x), mix(hash31(c + vec3(0, 1, 0)), hash31(c + vec3(1, 1, 0)), f.x), f.y),
+               mix(mix(hash31(c + vec3(0, 0, 1)), hash31(c + vec3(1, 0, 1)), f.x), mix(hash31(c + vec3(0, 1, 1)), hash31(c + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float cloud(vec3 p) { return .52 * noise3(p) + .27 * noise3(p * 2.03 + 7.1) + .14 * noise3(p * 4.1 + 3.7) + .07 * noise3(p * 8.3); }
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec3 p = i.color.xyz; float plate = i.color.w;
+    float open = clamp(i.uv.x, 0., 1.), bend = i.uv.y;
+    vec3 n = normalize(i.normal);
+    if (dot(n, i.view) < 0.) n = -n;
+
+    // The same surface seen from the posed world and from the bench, one step right and one step down the screen.
+    vec3 wx = dFdx(i.position), wy = dFdy(i.position), bx = dFdx(p), by = dFdy(p);
+    vec3 face = abs(normalize(cross(bx, by) + 1e-12));
+    vec3 blend = pow(face, vec3(6.)); blend /= blend.x + blend.y + blend.z;
+    vec3 q = p + plate * vec3(.37, .73, .19);
+
+    // Scratches, pits and hammer marks from three sides. RG is a slope, B the depth of a scratch, A grime.
+    vec4 gx = texture(grain, q.zy * 6.1), gy = texture(grain, q.xz * 6.1), gz = texture(grain, q.xy * 6.1);
+    vec4 fx = texture(grain, q.yz * 17.3), fy = texture(grain, q.zx * 17.3), fz = texture(grain, q.yx * 17.3);
+    vec4 g = gx * blend.x + gy * blend.y + gz * blend.z, f = fx * blend.x + fy * blend.y + fz * blend.z;
+    vec2 ax = gx.xy * 2. - 1., ay = gy.xy * 2. - 1., az = gz.xy * 2. - 1.;
+    vec2 cx = fx.xy * 2. - 1., cy = fy.xy * 2. - 1., cz = fz.xy * 2. - 1.;
+    vec3 slope = blend.x * vec3(0., ax.y, ax.x) + blend.y * vec3(ay.x, 0., ay.y) + blend.z * vec3(az.x, az.y, 0.);
+    slope += .55 * (blend.x * vec3(0., cx.x, cx.y) + blend.y * vec3(cy.y, 0., cy.x) + blend.z * vec3(cz.y, cz.x, 0.));
+    // Planished by hand: the sheet is never quite true, and that is what makes its reflections swim.
+    float e = .0022; vec3 h = q * 62.;
+    float h0 = noise3(h) + .45 * noise3(h * 2.3);
+    vec3 planish = vec3(noise3(h + vec3(e * 62., 0, 0)) + .45 * noise3(h * 2.3 + vec3(e * 142.6, 0, 0)),
+                        noise3(h + vec3(0, e * 62., 0)) + .45 * noise3(h * 2.3 + vec3(0, e * 142.6, 0)),
+                        noise3(h + vec3(0, 0, e * 62.)) + .45 * noise3(h * 2.3 + vec3(0, 0, e * 142.6))) - h0;
+
+    float broad = cloud(q * 19.), fine = cloud(q * 95.);
+    float convex = clamp((bend - .56) * 4.2, 0., 1.), hollow = clamp((.47 - bend) * 5., 0., 1.);
+    float closed = 1. - open;
+    // Handled edges and high spots rub bright. Grime and oxide stay where a cloth cannot reach.
+    float rub = smoothstep(.34, .74, convex * (.62 + .75 * fine) + .10 * (broad - .5)) * smoothstep(.12, .5, open);
+    float dirt = smoothstep(.38, .92, closed * 1.05 + hollow * .55 + .62 * (broad - .5) + .35 * (g.a - .5));
+    float scratch = max(g.b, .7 * f.b) * smoothstep(.2, .6, broad + .2);
+
+    // Oil and smoke have blackened the sheet. Wear takes it back to white metal from the edges inwards.
+    float polish = clamp(smoothstep(.30, .72, broad + .30 * (open - .75) + .35 * (g.a - .5)) * .55 + rub, 0., 1.);
+    polish = max(polish, scratch * (.55 + .45 * open) * (1. - dirt)) * (1. - .85 * dirt);
+    vec3 dark = mix(bare.rgb * .34, patina.rgb, patina.w * .55);
+    vec3 color = mix(dark, bare.rgb * (.92 + .22 * fine), polish);
+    color = mix(color, bare.rgb * 1.5, wear.x * rub);
+    color = mix(color, patina.rgb, patina.w * dirt);
+    float rough = bare.w + .19 * (1. - polish) + .10 * (fine - .5) + .26 * dirt - .09 * wear.x * rub + .07 * (g.a - .5);
+    float metallic = 1. - .55 * dirt * patina.w;
+    // Rust blooms out of the hollows and along rivets and creases.
+    float bloom = wear.y * smoothstep(.60, .80, .52 * dirt + .42 * fine + .32 * broad) * (1. - rub);
+    vec3 rust = mix(vec3(.105, .036, .012), vec3(.27, .098, .028), smoothstep(.35, .75, noise3(q * 310.)));
+    color = mix(color, rust, bloom); metallic = mix(metallic, 0., bloom); rough = mix(rough, .88, bloom);
+
+    s.baseColor = color; s.alpha = 1.; s.metallic = metallic; s.roughness = clamp(rough, .12, .95);
+    s.occlusion = mix(1., open, .92);
+
+    slope = slope * (.42 + .10 * dirt) - planish * .085 * (1. - .4 * dirt);
+    slope += bloom * .5 * vec3(noise3(q * 800.) - .5, noise3(q * 800. + 9.) - .5, noise3(q * 800. + 21.) - .5);
+    // Carry the slope from the bench to the world. Two screen steps fix the turn between them.
+    vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
+    vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14);
+    float steep = length(lift); lift *= min(1., .9 / max(steep, 1e-6));
+    s.normal = normalize(n - lift);
+}

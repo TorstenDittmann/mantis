@@ -1,0 +1,30 @@
+using System.Globalization;
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// Switches for people who build the game. They change nothing unless they are set.
+///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, or "armoury" for the knight's equipment
+///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
+///   OATH_GREY=1                   draw the solids as plain boxes
+/// </summary>
+internal static class Studio
+{
+    public static readonly string? Stage = Environment.GetEnvironmentVariable("OATH_STAGE");
+    public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
+    public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
+
+    private static CameraPose? Read(string? text)
+    {
+        if (text?.Split(':') is not { Length: >= 2 } parts) return null;
+        static Vector3 Point(string s) { var n = s.Split(',').Select(v => float.Parse(v, CultureInfo.InvariantCulture)).ToArray(); return new(n[0], n[1], n[2]); }
+        return new(Point(parts[0]), Point(parts[1]), (parts.Length > 2 ? float.Parse(parts[2], CultureInfo.InvariantCulture) : 50) * MathF.PI / 180);
+    }
+
+    private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.34f, .33f, .32f, 1), 0, .9f) };
+    /// <summary>Plain boxes for every solid, tinted by height so that steps stand out.</summary>
+    public static void DrawSolids(Scene scene, Level level) => scene.Add(Block, [.. level.Solids.Where(b => b.Center.Y > -500).Select(b =>
+        new Instance(Matrix4x4.CreateScale(b.HalfSize * 2) * Matrix4x4.CreateTranslation(b.Center), new(1, 1 - .02f * MathF.Abs(b.Center.Y % 5), 1 - .04f * MathF.Abs(b.Center.Y % 5), 1)))]);
+}
