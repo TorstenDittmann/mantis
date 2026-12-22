@@ -180,7 +180,7 @@ public partial class GpuHost
 
     // Compare arrays by reference. Colour-only program changes keep the depth, while a vertex
     // function or a changed cutout input can change the silhouette.
-    private readonly record struct StaticCaster(Vertex[] Vertices, uint[] Indices, Instance[] Instances,
+    private readonly record struct StaticCaster(GeometryStore Vertices, GeometryStore Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
         ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds)
     {
@@ -255,7 +255,7 @@ public partial class GpuHost
                 bool mapped = mesh.Maps != null;
                 var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
-                var key = new StaticCaster(mesh.Vertices, mesh.Indices, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
+                var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null);
                 _nextCasters.Add(key);
@@ -363,7 +363,7 @@ public partial class GpuHost
     // Mirrors the shadow filter in DrawBatches.
     private bool CastsSunShadow(in Batch batch) => (batch.Passes & RenderPass.Shadow) != 0
         && (batch.ShadowCascades & ((1 << _cascades.Count) - 1)) != 0
-        && batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0
+        && batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0
         && batch.Mesh.Surface is not (Surface.Water or Surface.Smoke or Surface.Sky);
 
     private void ReleaseStaticCascades(bool forget = true)

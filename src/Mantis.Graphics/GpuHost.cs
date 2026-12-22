@@ -391,7 +391,11 @@ public partial class GpuHost : IDisposable
             throw;
         }
 
-        try { Check(SubmitGPUCommandBuffer(commands)); }
+        try
+        {
+            Check(SubmitGPUCommandBuffer(commands));
+            EndUploads();
+        }
         catch
         {
             // The next draw must recreate any uploads and visibility lists from the failed frame.
@@ -650,7 +654,7 @@ public partial class GpuHost : IDisposable
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
             var (mesh, instances) = batch;
-            if (instances.Length == 0 || mesh.Indices.Length == 0)
+            if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
             // Interface meshes draw only in the overlay, with their own program and texture.
             if (mesh.Ui is { } ui)
@@ -784,8 +788,7 @@ public partial class GpuHost : IDisposable
                 bindings[(int)buffers++] = new() { Buffer = indirect != null ? indirect.Attributes : _buffers[batch.Lightmap.Charts].Handle };
             }
             BindGPUVertexBuffers(pass, 0, bindings, buffers);
-            BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[shadow && lit ? DepthIndices(mesh) : mesh.Indices].Handle },
-                GPUIndexElementSize.IndexElementSize32Bit);
+            BindGeometry(pass, mesh, shadow && lit ? DepthIndices(mesh) : mesh.IndexStore);
             if (indirect != null)
             {
                 indirect.StaticDraw = casters == Casters.Static;
@@ -796,11 +799,11 @@ public partial class GpuHost : IDisposable
             for (int run = 0; run < runs; run++)
             {
                 var (first, count) = _runs[run];
-                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)count, 0, 0, (uint)first);
+                DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)count, 0, 0, (uint)first);
                 DrawCalls++;
                 drawn += count;
             }
-            Triangles += (long)(mesh.Indices.Length / 3) * drawn;
+            Triangles += (long)(mesh.IndexCount / 3) * drawn;
             CulledInstances += instances.Length - drawn;
         }
     }
@@ -888,7 +891,7 @@ public partial class GpuHost : IDisposable
             WaitForGPUIdle(_device);
             if (_claimed) ReleaseWindowFromGPUDevice(_device, _surface);
             if (_download != 0) ReleaseGPUTransferBuffer(_device, _download);
-            ReleaseUploads();
+            ReleaseUploads(closing: true);
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseResidents();

@@ -145,7 +145,7 @@ public partial class GpuHost
         p[3] = w - y;
         p[4] = z;
         p[5] = w - z;
-        p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.Indices.Length));
+        p[6] = new(eye, BitConverter.Int32BitsToSingle(batch.Mesh.IndexCount));
         var (center, radius) = InstanceBlocks.LocalBounds(batch.Mesh);
         p[7] = new(center, target.HasData ? 1 : 0);
         p[8] = new(radius, page.Refine ? 1 : 0);
@@ -262,7 +262,7 @@ public partial class GpuHost
                 var batch = target.Batch;
                 uint count = counts[i];
                 if (count > batch.Instances.Length) throw new InvalidOperationException("Invalid indirect instance count.");
-                long triangles = (long)count * (batch.Mesh.Indices.Length / 3);
+                long triangles = (long)count * (batch.Mesh.IndexCount / 3);
                 if (target.View == MainView) ResidentVisible += count;
                 else
                 {

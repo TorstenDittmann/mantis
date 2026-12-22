@@ -84,7 +84,7 @@ public partial class GpuHost
             {
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;
-                if (instances.Length == 0 || mesh.Indices.Length == 0) continue;
+                if (instances.Length == 0 || mesh.IndexCount == 0) continue;
                 // A surface's vertex function moves the vertices and sets the value they add.
                 var moved = mesh.Shading;
                 nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Accumulate, false)
@@ -109,11 +109,10 @@ public partial class GpuHost
                 bindings[0] = new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = new() { Buffer = _buffers[instances].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, 2);
-                BindGPUIndexBuffer(pass, new GPUBufferBinding { Buffer = _buffers[mesh.Indices].Handle },
-                    GPUIndexElementSize.IndexElementSize32Bit);
-                DrawGPUIndexedPrimitives(pass, (uint)mesh.Indices.Length, (uint)instances.Length, 0, 0, 0);
+                BindGeometry(pass, mesh, mesh.IndexStore);
+                DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, (uint)instances.Length, 0, 0, 0);
                 DrawCalls++;
-                Triangles += (long)(mesh.Indices.Length / 3) * instances.Length;
+                Triangles += (long)(mesh.IndexCount / 3) * instances.Length;
             }
         }
         finally { EndGPURenderPass(pass); }

@@ -339,7 +339,8 @@ public static unsafe partial class Api
             Volumes = info.VolumeSlots,
             DepthArrays = info.DepthArraySlots,
             Entry = entrypoint,
-            Hash = hash
+            Hash = hash,
+            Code = info.Stage == GPUShaderStage.Vertex ? code.ToArray() : null
         });
     }
 
@@ -374,12 +375,13 @@ public static unsafe partial class Api
             Attributes = attributes.ToArray(),
             Targets = targets.ToArray()
         };
+        pipeline.DrawsVertices = Array.Exists(pipeline.Buffers, static b => HoldsVertices(b));
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
         // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
         var handle = Handle(pipeline);
-        if (Build(pipeline, DefaultSignature(fragment), DefaultSignature(vertex)) == null)
+        if (Build(pipeline, DefaultSignature(fragment), WithLayout(DefaultSignature(vertex), info.FirstLayout)) == null)
         {
             ReleaseGPUGraphicsPipeline(device, handle);
             return 0;
@@ -558,6 +560,7 @@ public static unsafe partial class Api
         ulong fragmentSignature, ulong vertexSignature)
     {
         var device = pipeline.Device;
+        vertexSignature &= ~LayoutMask;
         nint vertexTextures = TextureLayout(device, N.ShaderStage.Vertex, vertexSignature, (int)pipeline.Vertex.Samplers);
         nint fragmentTextures = TextureLayout(device, N.ShaderStage.Fragment, fragmentSignature, (int)pipeline.Fragment.Samplers);
         var key = (vertexTextures, pipeline.VertexUniforms, fragmentTextures, pipeline.FragmentUniforms);
@@ -580,6 +583,9 @@ public static unsafe partial class Api
         var info = pipeline.Info;
         var (vertexTextures, fragmentTextures, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
         var variant = new Variant { VertexTextures = vertexTextures, FragmentTextures = fragmentTextures };
+        var vertexLayout = LayoutOf(vertexSignature);
+        nint vertexModule = VertexModule(pipeline, vertexLayout);
+        if (vertexModule == 0) return null;
 
         int attributeCount = pipeline.Attributes.Length, bufferCount = pipeline.Buffers.Length;
         var attributes = stackalloc N.VertexAttribute[Math.Max(attributeCount, 1)];
@@ -591,17 +597,17 @@ public static unsafe partial class Api
         for (int slot = 0; slot < slots; slot++)
         {
             int start = written;
+            var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
+            bool compact = vertexLayout != GPUVertexLayout.Full && HoldsVertices(description);
             foreach (var attribute in pipeline.Attributes)
             {
                 if (attribute.BufferSlot != slot) continue;
-                attributes[written++] = new N.VertexAttribute
-                {
-                    Format = VertexFormat(attribute.Format), Offset = attribute.Offset, ShaderLocation = attribute.Location
-                };
+                var (format, offset) = compact ? CompactAttribute(attribute.Offset, vertexLayout)
+                    : (VertexFormat(attribute.Format), attribute.Offset);
+                attributes[written++] = new N.VertexAttribute { Format = format, Offset = offset, ShaderLocation = attribute.Location };
             }
-            var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
             layouts[slot] = N.VertexBufferLayout.Init;
-            layouts[slot].ArrayStride = description.Pitch;
+            layouts[slot].ArrayStride = compact ? (uint)GPUVertexSize(vertexLayout) : description.Pitch;
             layouts[slot].StepMode = description.InputRate == GPUVertexInputRate.Instance
                 ? N.VertexStepMode.Instance : N.VertexStepMode.Vertex;
             layouts[slot].AttributeCount = (nuint)(written - start);
@@ -648,7 +654,7 @@ public static unsafe partial class Api
             {
                 var descriptor = N.RenderPipelineDescriptor.Init;
                 descriptor.Layout = layout;
-                descriptor.Vertex.Module = pipeline.Vertex.Module;
+                descriptor.Vertex.Module = vertexModule;
                 descriptor.Vertex.EntryPoint = W.Text(vertexName, vertexEntry.Length);
                 descriptor.Vertex.BufferCount = (nuint)slots;
                 descriptor.Vertex.Buffers = layouts;

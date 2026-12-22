@@ -31,7 +31,7 @@ public partial class GpuHost
         foreach (var batch in scene.Batches)
         {
             if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
-                batch.Mesh.Indices.Length == 0) continue;
+                batch.Mesh.IndexCount == 0) continue;
             // Both the camera prepass and the standalone motion pass skip these
             // draws. A colour-only sky must not force a second pass over the world.
             if (batch.Mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;

@@ -74,8 +74,10 @@ public sealed class TerrainFoliage : IDisposable
         {
             Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
             foreach (var mesh in layer.Levels.SelectMany(l => l.Meshes))
-                foreach (ref readonly var v in mesh.Vertices.AsSpan())
-                    (min, max) = (Vector3.Min(min, v.Position), Vector3.Max(max, v.Position));
+            {
+                var (low, high) = InstanceBlocks.LocalBox(mesh);
+                (min, max) = (Vector3.Min(min, low), Vector3.Max(max, high));
+            }
             return new(min, max);
         }
     }

@@ -20,11 +20,10 @@ public sealed record MeshSource(string Asset, string? Part = null, string? Mater
 /// <summary>Reusable geometry with immutable indices and optional in-place vertex updates.</summary>
 public sealed class Mesh(Vertex[] vertices, uint[] indices)
 {
-    // A surface variant can wrap the same vertices. Revision ownership follows the
-    // buffer, and the weak key lets the last mesh release its storage normally.
-    private sealed class Version { public ulong Value; }
-    private static readonly ConditionalWeakTable<Vertex[], Version> Versions = new();
-    private readonly Version _revision = Versions.GetValue(vertices, static _ => new Version());
+    // A surface variant can wrap the same arrays. Revisions and dropped copies follow the
+    // array, and its weak key lets the last mesh release its storage normally.
+    private readonly GeometryStore<Vertex> _vertices = GeometryStore<Vertex>.Of(vertices);
+    private readonly GeometryStore<uint>? _indices = indices == null ? null : GeometryStore<uint>.Of(indices);
 
     // Provenance follows the buffers, so a material variant or a recolored copy of an asset's
     // vertices still reports its source. Keys are weak and never keep geometry alive.
@@ -58,15 +57,64 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// pose, and hosts draw the vertices they deform with this skin instead.
     /// </summary>
     public GpuSkin? Skin { get; init; }
-    public Vertex[] Vertices { get; } = vertices;
-    public uint[] Indices { get; } = indices;
+    /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
+    public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Data! : Read("Something needs").Vertices;
+    /// <summary>The indices, three per triangle. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
+    public uint[] Indices => _indices == null ? null! : _indices.Dropped == null ? _indices.Data! : ReadIndices("Something needs");
+
+    /// <summary>Number of vertices, also without a CPU copy.</summary>
+    public int VertexCount => _vertices.Length;
+    /// <summary>Number of indices, also without a CPU copy.</summary>
+    public int IndexCount => _indices?.Length ?? 0;
+    /// <summary>Whether <see cref="DropCpuCopy"/> gave up this mesh's vertices or indices.</summary>
+    public bool CpuCopyDropped => _vertices.Dropped != null || _indices?.Dropped != null;
+
+    /// <summary>Whether Vertices and Indices return data.</summary>
+    internal bool CpuCopyReadable => _vertices.Dropped is null or { Reload: not null } && _indices?.Dropped is null or { Reload: not null };
+
+    internal GeometryStore<Vertex> VertexStore => _vertices;
+    internal GeometryStore<uint> IndexStore => _indices ?? throw new InvalidOperationException("The mesh has no indices.");
+
+    /// <summary>
+    /// Give up the vertex and index arrays, which are usually most of a static mesh's memory. The renderer lets go of
+    /// them once they are on the GPU. Drawing, culling and shadows need nothing else. From this call on, on every host,
+    /// code that reads <see cref="Vertices"/> or <see cref="Indices"/> gets the arrays from <paramref name="reload"/>,
+    /// or an exception that names the mesh when there is none. That covers picking, decals, colliders, simplification
+    /// and light baking. This applies to every mesh that wraps the same arrays. The memory is only freed when the game
+    /// holds no reference to the arrays either.
+    /// <para>
+    /// With <paramref name="reload"/>, the GPU buffers are released and loaded again like those of any other mesh. The
+    /// function must return equal data each time and may run on any thread. Without it the renderer keeps the buffers
+    /// for as long as the mesh lives, and a second renderer cannot draw the mesh.
+    /// </para>
+    /// </summary>
+    public void DropCpuCopy(Func<(Vertex[] Vertices, uint[] Indices)>? reload = null)
+    {
+        if (Skin != null) throw new InvalidOperationException("A skinned mesh needs its CPU copy.");
+        if (VertexRevision != 0) throw new InvalidOperationException("A mesh whose vertices change in place needs its CPU copy.");
+        var store = IndexStore;
+        if (_vertices.Dropped is { } earlier && ReferenceEquals(earlier, store.Dropped))
+        {
+            earlier.Reload = reload ?? earlier.Reload;
+            return;
+        }
+        // Culling keeps the bounds, so measure them while the vertices are here.
+        InstanceBlocks.LocalBounds(this);
+        var dropped = new DroppedGeometry(VertexCount, IndexCount, Source is { } source ? source.Part ?? source.Asset : null) { Reload = reload };
+        _vertices.Dropped ??= dropped;
+        store.Dropped ??= dropped;
+    }
+
+    // The vertices and indices can have been dropped with different meshes, which reload one of the two arrays.
+    private (Vertex[] Vertices, uint[] Indices) Read(string why) => _vertices.Dropped!.Read(why);
+    private uint[] ReadIndices(string why) => _indices!.Dropped!.Read(why).Indices;
 
     /// <summary>
     /// The asset this geometry came from, or null for generated geometry. Meshes that wrap the same
     /// vertex array, or copy vertices but keep the index array, report the same source.
     /// </summary>
     public MeshSource? Source =>
-        Sources.TryGetValue(Vertices, out var source) || Sources.TryGetValue(Indices, out source) ? source : null;
+        Sources.TryGetValue(_vertices, out var source) || _indices != null && Sources.TryGetValue(_indices, out source) ? source : null;
 
     /// <summary>
     /// Record where this mesh's buffers came from. The first description of a buffer is kept, so
@@ -76,18 +124,23 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentException.ThrowIfNullOrWhiteSpace(source.Asset);
-        Sources.TryAdd(Vertices, source);
-        Sources.TryAdd(Indices, source);
+        Sources.TryAdd(_vertices, source);
+        if (_indices != null) Sources.TryAdd(_indices, source);
     }
 
     /// <summary>Changes are shared by all meshes wrapping the same vertex array.</summary>
-    public ulong VertexRevision => _revision.Value;
+    public ulong VertexRevision => _vertices.Revision;
 
     /// <summary>
     /// Call after modifying Vertices, before submitting the scene. Multiple updates between draws
     /// require just one upload. Use a new mesh to change topology or resize either array.
     /// </summary>
-    public void MarkVerticesChanged() => _revision.Value++;
+    public void MarkVerticesChanged()
+    {
+        if (_vertices.Dropped != null)
+            throw new InvalidOperationException("DropCpuCopy gave up these vertices, so they cannot change. Use a new mesh.");
+        _vertices.Revision++;
+    }
 }
 
 public sealed class Atlas

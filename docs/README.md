@@ -31,6 +31,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur
 - MSAA, [temporal anti-aliasing](temporal-antialiasing.md) and [dynamic resolution](dynamic-resolution.md)
 - [Level of detail and occlusion culling](visibility.md), [breakable parts](visibility.md#breakable-parts), static shadow caching and [pipeline caching](pipeline-cache.md)
+- [Compact vertices, meshes without a CPU copy and uploads streamed within a budget](mesh-memory.md)
 
 ## Assets, materials and animation
 

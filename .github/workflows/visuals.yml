@@ -112,6 +112,9 @@ jobs:
       - name: Break walls in the background and compare every frame with a street built that way on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/groups-smoke.cs
+      - name: Compare compact, dropped and streamed meshes with full ones on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/mesh-memory-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs

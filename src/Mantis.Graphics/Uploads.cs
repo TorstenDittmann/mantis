@@ -7,14 +7,14 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    private readonly Dictionary<Array, GeometryUpload> _buffers = [];
-    private readonly HashSet<Array> _visible = [];
-    private readonly List<(Array Source, int Offset, int Size, nint Existing, ulong Revision)> _pending = [];
-    private readonly List<(Array Source, nint Buffer)> _retired = [];
+    private readonly Dictionary<object, GeometryUpload> _buffers = [];
+    private readonly HashSet<object> _visible = [];
+    private readonly List<(object Source, int Offset, int Size, GeometryUpload Existing, ulong Revision, GeometryForm Form)> _pending = [];
+    private readonly List<(object Source, GeometryUpload Buffer)> _retired = [];
     // Index arrays this frame may upload in vertex cache order, with their vertex counts, and those that must keep theirs.
-    private readonly Dictionary<uint[], int> _reorderable = new(ReferenceEqualityComparer.Instance);
-    private readonly HashSet<uint[]> _keepOrder = new(ReferenceEqualityComparer.Instance);
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<uint[], uint[]> CacheOrdered = new();
+    private readonly Dictionary<GeometryStore<uint>, int> _reorderable = [];
+    private readonly HashSet<GeometryStore<uint>> _keepOrder = [];
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GeometryStore, uint[]> CacheOrdered = new();
     // Meshes below this size gain nothing measurable from reordering.
     private const int ReorderTriangles = 64;
     private nint _atlas, _staging;
@@ -91,10 +91,12 @@ public partial class GpuHost
         GeometryBytes = DepthIndexBytes = 0;
         bool depthGeometry = ReuseDepthVertices && scene.Lighting.HasValue &&
             (plan.Has(FrameStage.Depth) || plan.Has(FrameStage.Shadow) || _motionActive || scene.LocalLights.Length > 0);
+        // Meshes can share vertices, so learn what all of them need before the first one is queued.
+        if (CompactGeometry) foreach (var batch in scene.Batches) RequirePrecision(batch.Mesh);
         foreach (var batch in scene.Batches)
         {
             var (mesh, instances) = batch;
-            if (instances.Length == 0 || mesh.Indices.Length == 0)
+            if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
             QueueGeometry(batch);
             if (batch.Resident is { } page && GpuDriven && CullInstances)
@@ -173,7 +175,7 @@ public partial class GpuHost
         void QueueUpcoming(in Batch batch)
         {
             var (mesh, instances) = batch;
-            if (instances.Length == 0 || mesh.Indices.Length == 0 || mesh.Ui != null ||
+            if (instances.Length == 0 || mesh.IndexCount == 0 || mesh.Ui != null ||
                 mesh.Skin != null || mesh.VertexRevision != 0 || batch.InstanceRevision != 0) return;
             QueueGeometry(batch, preload: true);
             if (batch.Resident is { } page) Queue(page.Blocks);
@@ -196,8 +198,9 @@ public partial class GpuHost
         }
         // Triangle order is part of the upload. A later transparent or unlit draw can
         // share the very same array with an opaque batch from an earlier camera.
-        foreach (var indices in _keepOrder) Queue(indices);
-        foreach (var indices in _reorderable.Keys) Queue(indices, 1);
+        foreach (var indices in _keepOrder) QueueStore(indices, 0);
+        foreach (var indices in _reorderable.Keys) QueueStore(indices, 1);
+        KeepAreas(scene.Lighting.HasValue, depthGeometry);
         EvictSurfaces();
         PrepareImages(ref size);
         PrepareVolumes(ref size);
@@ -208,14 +211,17 @@ public partial class GpuHost
         {
             if (_visible.Contains(array)) continue;
             _buffers.Remove(array);
-            if (UploadCacheLimit > 0 && (array is uint[] || buffer.Revision == 0 && array is
-                Vertex[] or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
+            if (Pin(array, buffer)) continue;
+            if (UploadCacheLimit > 0 && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
+                GeometryStore<Vertex> or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
-            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer.Handle));
+            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer));
             else ReleaseGPUBuffer(_device, buffer.Handle);
         }
         TrimUploads(UploadCacheLimit);
         EndPreviousBuffers();
+        SweepPinned();
+        StreamAreas(ref size);
         // A one-off chunk load must not pin peak transfer storage for the rest of a session.
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
         if (_capacity > 4 * 1024 * 1024 && _capacity > 2L * size)
@@ -254,16 +260,20 @@ public partial class GpuHost
             if (changed)
                 UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)mapBytes },
                     Region(_atlas, atlas.Width, atlas.Height), false);
-            foreach (var (source, offset, bytes, existing, revision) in _pending)
+            foreach (var (source, offset, bytes, existing, revision, form) in _pending)
             {
-                var handle = existing != 0 ? existing : TakeBuffer(source, bytes);
-                _buffers[source] = new(handle, revision, bytes);
-                KeepPrevious(pass, source, existing, bytes);
+                bool reuse = existing.Handle != 0 && existing.Bytes == bytes;
+                var handle = reuse ? existing.Handle : TakeBuffer(source, bytes);
+                _buffers[source] = new(handle, revision, bytes, form);
+                // The previous pose must have the layout that this frame's draws use.
+                if (reuse && existing.Form == form) KeepPrevious(pass, source, existing.Handle, bytes);
+                else if (existing.Handle != 0 && !reuse) ReleaseGPUBuffer(_device, existing.Handle);
                 // Every replacement covers the entire buffer. Cycle its backing
                 // storage when an earlier frame still has this handle in flight.
                 UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
                     new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
             }
+            UploadSlices(pass);
             UploadUi(pass);
             foreach (var (key, offset) in _newImages)
             {
@@ -301,20 +311,42 @@ public partial class GpuHost
         // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
         foreach (var (key, _) in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
+        FinishAreaImages(commands);
 
         void QueueGeometry(in Batch batch, bool preload = false)
         {
             var (mesh, instances) = batch;
-            Queue(mesh.Vertices, mesh.VertexRevision);
+            if (preload && CompactGeometry) RequirePrecision(mesh);
+            QueueStore(mesh.VertexStore, mesh.VertexRevision);
             Queue(instances, batch.InstanceRevision);
             // A hint must never change the order of a visible batch.
-            if (!preload || !_reorderable.ContainsKey(mesh.Indices) && !_keepOrder.Contains(mesh.Indices))
+            if (!preload || !_reorderable.ContainsKey(mesh.IndexStore) && !_keepOrder.Contains(mesh.IndexStore))
                 NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
             if (!depthGeometry || (batch.Passes & RenderPass.Both) == 0) return;
             var depth = PositionIndices(mesh);
-            if (depth == mesh.Indices || _visible.Contains(depth)) return;
-            Queue(depth);
-            DepthIndexBytes += depth.LongLength * sizeof(uint);
+            if (depth == mesh.IndexStore || _visible.Contains(depth)) return;
+            QueueStore(depth, 0);
+            DepthIndexBytes += BytesOf(depth, FormOf(depth));
+        }
+
+        void QueueStore<T>(GeometryStore<T> store, ulong revision) where T : unmanaged
+        {
+            if (!_visible.Add(store)) return;
+            // Its data can go once this frame is submitted, uploaded now or earlier.
+            if (store.Dropped != null && store.Resident) _dropping.Add(store);
+            bool held = _buffers.TryGetValue(store, out var buffer) || Restore(store, revision, out buffer);
+            // What was uploaded stays when nothing is left to upload it from.
+            if (held && !store.Resident && store.Dropped is { CanReload: false })
+            {
+                GeometryBytes += buffer.Bytes;
+                return;
+            }
+            var form = store is GeometryStore<Vertex> vertices ? FormOf(vertices) : FormOf((GeometryStore<uint>)(object)store);
+            int bytes = BytesOf(store, form);
+            GeometryBytes += bytes;
+            if (held && buffer.Revision == revision && buffer.Form == form) return;
+            _pending.Add((store, size, bytes, buffer, revision, form));
+            size = checked(size + bytes);
         }
 
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
@@ -323,50 +355,63 @@ public partial class GpuHost
             int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
             GeometryBytes += bytes;
             if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
-            if (buffer.Handle == 0 && _idle.Count != 0 && Reclaim(new(data), out var cached))
-            {
-                if (cached.Buffer.Revision == revision)
-                {
-                    _buffers.Add(data, cached.Buffer);
-                    UploadCacheHits++;
-                    return;
-                }
-                // A dormant revision is not a previous pose for motion vectors.
-                ReleaseGPUBuffer(_device, cached.Buffer.Handle);
-            }
-            _pending.Add((data, size, bytes, buffer.Handle, revision));
+            if (buffer.Handle == 0 && Restore(data, revision, out _)) return;
+            _pending.Add((data, size, bytes, buffer, revision, default));
             size = checked(size + bytes);
         }
     }
 
-    private nint TakeBuffer(Array source, int bytes)
+    // Bring back a buffer that left the scene but is still on the GPU.
+    private bool Restore(object key, ulong revision, out GeometryUpload buffer)
+    {
+        if (Unpin(key, out buffer)) _buffers.Add(key, buffer);
+        else
+        {
+            if (_idle.Count == 0 || !Reclaim(new(key), out var cached)) return false;
+            buffer = cached.Buffer;
+            if (buffer.Revision != revision)
+            {
+                // A dormant revision is not a previous pose for motion vectors.
+                ReleaseGPUBuffer(_device, buffer.Handle);
+                buffer = default;
+                return false;
+            }
+            _buffers.Add(key, buffer);
+        }
+        UploadCacheHits++;
+        return true;
+    }
+
+    private static GPUBufferUsageFlags UsageOf(object source) => source switch
+    {
+        GeometryStore<uint> => GPUBufferUsageFlags.Index,
+        // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
+        GeometryStore<Vertex> or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
+        ResidentBlock[] => GPUBufferUsageFlags.Storage,
+        System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
+        _ => GPUBufferUsageFlags.Vertex
+    };
+
+    private nint TakeBuffer(object source, int bytes)
     {
         for (int i = 0; i < _retired.Count; i++)
         {
-            var (old, handle) = _retired[i];
-            if (old.Length != source.Length || old.GetType() != source.GetType()) continue;
+            var (old, buffer) = _retired[i];
+            if (buffer.Bytes != bytes || UsageOf(old) != UsageOf(source)) continue;
             _retired[i] = _retired[^1];
             _retired.RemoveAt(_retired.Count - 1);
-            return handle;
+            return buffer.Handle;
         }
         return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
         {
             Size = (uint)bytes,
-            Usage = source switch
-            {
-                uint[] => GPUBufferUsageFlags.Index,
-                // Vertices may be the bind pose of a GPU skin, which the compute pass reads.
-                Vertex[] or Instance[] or System.Numerics.Vector4[] => GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage,
-                ResidentBlock[] => GPUBufferUsageFlags.Storage,
-                System.Numerics.Matrix4x4[] or SkinWeights[] => GPUBufferUsageFlags.Storage,
-                _ => GPUBufferUsageFlags.Vertex
-            }
+            Usage = UsageOf(source)
         }));
     }
 
     private void ReleaseRetired()
     {
-        foreach (var (_, handle) in _retired) ReleaseGPUBuffer(_device, handle);
+        foreach (var (_, buffer) in _retired) ReleaseGPUBuffer(_device, buffer.Handle);
         _retired.Clear();
     }
 
@@ -390,26 +435,29 @@ public partial class GpuHost
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
             StageUi(destination);
-            foreach (var (array, offset, length, _, _) in _pending)
+            foreach (var (source, offset, length, _, _, form) in _pending)
             {
-                ReadOnlySpan<byte> source = array switch
-                {
-                    System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
-                    System.Numerics.Vector3[] places => MemoryMarshal.AsBytes(places.AsSpan()),
-                    System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
-                    Vertex[] v => MemoryMarshal.AsBytes(v.AsSpan()),
-                    Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
-                    ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
-                    uint[] indices => MemoryMarshal.AsBytes(UploadOrder(indices).AsSpan()),
-                    System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
-                    SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
-                    _ => throw new InvalidOperationException("Unsupported vertex data.")
-                };
-                source.CopyTo(destination.Slice(offset, length));
+                var target = destination.Slice(offset, length);
+                if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
+                else BytesOf(source).CopyTo(target);
             }
+            StageSlices(destination);
         }
         finally { UnmapGPUTransferBuffer(_device, _staging); }
     }
+
+    private static ReadOnlySpan<byte> BytesOf(object source) => source switch
+    {
+        System.Numerics.Vector2[] uv => MemoryMarshal.AsBytes(uv.AsSpan()),
+        System.Numerics.Vector3[] places => MemoryMarshal.AsBytes(places.AsSpan()),
+        System.Numerics.Vector4[] data => MemoryMarshal.AsBytes(data.AsSpan()),
+        Instance[] i => MemoryMarshal.AsBytes(i.AsSpan()),
+        ResidentBlock[] blocks => MemoryMarshal.AsBytes(blocks.AsSpan()),
+        System.Numerics.Matrix4x4[] palette => MemoryMarshal.AsBytes(palette.AsSpan()),
+        SkinWeights[] weights => MemoryMarshal.AsBytes(weights.AsSpan()),
+        byte[] bytes => bytes,
+        _ => throw new InvalidOperationException("Unsupported vertex data.")
+    };
 
     private void ReleaseEnvironment()
     {
@@ -419,7 +467,8 @@ public partial class GpuHost
         _environmentMap = null;
     }
 
-    private void ReleaseUploads()
+    // After a failed frame, uploads of earlier frames that nothing can repeat stay. Closing the host releases everything.
+    private void ReleaseUploads(bool closing = false)
     {
         TrimUploads(0);
         _preload = null;
@@ -428,7 +477,11 @@ public partial class GpuHost
         ReleaseEnvironment();
         ReleaseRetired();
         ReleaseSkins(pipeline: false);
-        foreach (var buffer in _buffers.Values) ReleaseGPUBuffer(_device, buffer.Handle);
+        ResetAreas(closing);
+        foreach (var (key, buffer) in _buffers)
+            if (closing || !Pin(key, buffer)) ReleaseGPUBuffer(_device, buffer.Handle);
+        if (closing) ReleasePinned();
+        _dropping.Clear();
         _buffers.Clear();
         _visible.Clear();
         _pending.Clear();
@@ -451,25 +504,97 @@ public partial class GpuHost
     // so any batch that draws the same indices in another pass keeps the game's order for all of them.
     private void NoteIndexOrder(Mesh mesh, RenderPass passes, bool lit)
     {
-        var indices = mesh.Indices;
-        if (lit && (passes & ~RenderPass.Both) == 0 && indices.Length >= ReorderTriangles * 3)
-            _reorderable.TryAdd(indices, mesh.Vertices.Length);
-        else
-            _keepOrder.Add(indices);
+        if (Reorders(mesh, passes, lit)) _reorderable.TryAdd(mesh.IndexStore, mesh.VertexCount);
+        else _keepOrder.Add(mesh.IndexStore);
     }
+
+    private static bool Reorders(Mesh mesh, RenderPass passes, bool lit) =>
+        lit && (passes & ~RenderPass.Both) == 0 && mesh.IndexCount >= ReorderTriangles * 3;
 
     static GpuHost() => ResidentGroups.PrepareUpload = static mesh =>
     {
         // Workers that prepare a replacement do this work before the upload asks for it.
-        if (mesh.Indices.Length >= ReorderTriangles * 3) CacheOrder(mesh.Indices, mesh.Vertices.Length);
+        if (mesh.IndexCount >= ReorderTriangles * 3) CacheOrder(mesh.IndexStore, mesh.VertexCount);
         if (_depthIndicesUsed) PositionIndices(mesh);
+        if (!_compactUsed || mesh.VertexRevision != 0) return;
+        CompactVertices.LayoutsOf(mesh.VertexStore);
+        CompactVertices.FitsShort(mesh.IndexStore);
     };
 
-    private static uint[] CacheOrder(uint[] indices, int vertices) =>
-        CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(source, vertices));
+    private static uint[] CacheOrder(GeometryStore<uint> indices, int vertices) =>
+        CacheOrdered.GetValue(indices, source => VertexCacheOrder.Of(((GeometryStore<uint>)source).Load(), vertices));
 
-    private uint[] UploadOrder(uint[] indices) =>
-        !_keepOrder.Contains(indices) && _reorderable.TryGetValue(indices, out int vertices)
-            ? CacheOrder(indices, vertices)
-            : indices;
+    private uint[]? UploadOrder(GeometryStore store) =>
+        store is GeometryStore<uint> indices && !_keepOrder.Contains(indices) && _reorderable.TryGetValue(indices, out int vertices)
+            ? CacheOrder(indices, vertices) : null;
+
+    // Dropped geometry whose arrays can go once this frame's commands are on their way.
+    private readonly List<GeometryStore> _dropping = [];
+
+    private void EndUploads()
+    {
+        foreach (var store in _dropping)
+        {
+            store.Release();
+            CacheOrdered.Remove(store);
+        }
+        _dropping.Clear();
+        foreach (var area in _areas) area.Submitted();
+    }
+
+    // Buffers of meshes that are out of the scene and have no other copy. They go with their mesh.
+    private sealed class PinnedUpload { public GeometryUpload Buffer; }
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, PinnedUpload> _pinned = new();
+    private readonly List<(WeakReference<object> Store, PinnedUpload Upload)> _pins = [];
+    private int _pinCollections;
+
+    /// <summary>GPU bytes held for meshes that are out of the scene and gave up their CPU copy without a reload function.</summary>
+    public long PinnedBytes { get; private set; }
+
+    private bool Pin(object key, in GeometryUpload buffer)
+    {
+        if (key is not GeometryStore { Resident: false, Dropped.CanReload: false }) return false;
+        var pinned = new PinnedUpload { Buffer = buffer };
+        _pinned.Add(key, pinned);
+        _pins.Add((new(key), pinned));
+        PinnedBytes += buffer.Bytes;
+        return true;
+    }
+
+    private bool Unpin(object key, out GeometryUpload buffer)
+    {
+        buffer = default;
+        if (_pins.Count == 0 || !_pinned.TryGetValue(key, out var pinned)) return false;
+        buffer = pinned.Buffer;
+        // The sweep drops its entry.
+        pinned.Buffer = default;
+        _pinned.Remove(key);
+        PinnedBytes -= buffer.Bytes;
+        return true;
+    }
+
+    // A mesh can only have gone when a collection ran.
+    private void SweepPinned()
+    {
+        int collections = GC.CollectionCount(0);
+        if (_pins.Count == 0 || collections == _pinCollections) return;
+        _pinCollections = collections;
+        _pins.RemoveAll(pin =>
+        {
+            if (pin.Upload.Buffer.Handle == 0) return true;
+            if (pin.Store.TryGetTarget(out _)) return false;
+            PinnedBytes -= pin.Upload.Buffer.Bytes;
+            ReleaseGPUBuffer(_device, pin.Upload.Buffer.Handle);
+            return true;
+        });
+    }
+
+    private void ReleasePinned()
+    {
+        foreach (var (_, upload) in _pins)
+            if (upload.Buffer.Handle != 0) ReleaseGPUBuffer(_device, upload.Buffer.Handle);
+        _pins.Clear();
+        _pinned.Clear();
+        PinnedBytes = 0;
+    }
 }

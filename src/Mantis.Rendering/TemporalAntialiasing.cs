@@ -195,7 +195,7 @@ public sealed class TemporalHistory
             var (mesh, instances) = batches[i];
             Instance[]? previous = null;
             if (reason == null && !batches[i].StaticTransforms && i < _last.Count && !ReferenceEquals(_last[i].Instances, instances)
-                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.Vertices) && _last[i].Instances.Length == instances.Length)
+                && ReferenceEquals(_last[i].Vertices, (object?)mesh.Skin ?? mesh.VertexStore) && _last[i].Instances.Length == instances.Length)
                 previous = _last[i].Instances;
             _replaced.Add(previous);
         }
@@ -228,7 +228,7 @@ public sealed class TemporalHistory
             {
                 // Static pages can be repacked and change slots when cells leave the scene. Never use
                 // such a slot as the previous pose of an unrelated draw with the same mesh and count.
-                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.Vertices, batch.Instances));
+                _last.Add(batch.StaticTransforms ? (null, []) : ((object?)batch.Mesh.Skin ?? batch.Mesh.VertexStore, batch.Instances));
             }
         _batches = null;
     }

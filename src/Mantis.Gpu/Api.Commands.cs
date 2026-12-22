@@ -525,7 +525,7 @@ public static unsafe partial class Api
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                Signature(pipeline.Vertex, pass.VertexTextures))
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {

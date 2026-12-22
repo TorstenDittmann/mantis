@@ -26,7 +26,7 @@ public static class MeshReducer
         if (!(maxDeviation > 0)) throw new ArgumentOutOfRangeException(nameof(maxDeviation), "Expected a positive deviation.");
         var welded = new Dictionary<Vector3, uint>();
         var vertices = new List<Vertex>();
-        var indices = new uint[source.Indices.Length];
+        var indices = new uint[source.IndexCount];
         for (int i = 0; i < indices.Length; i++)
         {
             var position = source.Vertices[source.Indices[i]].Position;
@@ -58,15 +58,15 @@ public static class MeshReducer
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(targetTriangles);
         token.ThrowIfCancellationRequested();
-        if (source.Indices.Length is 0 or > MaxTriangles * 3 || source.Indices.Length % 3 != 0 ||
-            source.Vertices.Length > MaxVertices)
+        if (source.IndexCount is 0 or > MaxTriangles * 3 || source.IndexCount % 3 != 0 ||
+            source.VertexCount > MaxVertices)
             throw new InvalidDataException($"Expected 1–{MaxTriangles} triangles and at most {MaxVertices} vertices.");
-        if (source.Uv1 != null && source.Uv1.Length != source.Vertices.Length)
+        if (source.Uv1 != null && source.Uv1.Length != source.VertexCount)
             throw new InvalidDataException("Secondary UVs must match the vertex count.");
         foreach (uint index in source.Indices)
-            if (index >= source.Vertices.Length)
+            if (index >= source.VertexCount)
                 throw new InvalidDataException("Mesh index out of bounds.");
-        for (int i = 0; i < source.Vertices.Length; i++)
+        for (int i = 0; i < source.VertexCount; i++)
         {
             if ((i & 4095) == 0) token.ThrowIfCancellationRequested();
             ref readonly Vertex v = ref source.Vertices[i];
@@ -79,9 +79,9 @@ public static class MeshReducer
         }
         source = Geometry.RemoveDegenerateTriangles(source);
         token.ThrowIfCancellationRequested();
-        if (source.Indices.Length == 0)
+        if (source.IndexCount == 0)
             throw new InvalidDataException("Static mesh has no triangles with nonzero area.");
-        if (source.Indices.Length / 3 <= targetTriangles) return source;
+        if (source.IndexCount / 3 <= targetTriangles) return source;
         return new Reduction(source, limits, token).Run(targetTriangles);
     }
 
@@ -137,17 +137,17 @@ public static class MeshReducer
     private sealed class Reduction(Mesh mesh, Limits limits, CancellationToken token)
     {
         private readonly Vertex[] _vertices = mesh.Vertices;
-        private readonly int[] _corners = new int[mesh.Indices.Length];
-        private readonly Vector3[] _originalNormals = new Vector3[mesh.Indices.Length / 3];
-        private readonly Quadric[] _quadrics = new Quadric[mesh.Vertices.Length];
-        private readonly bool[] _fixed = new bool[mesh.Vertices.Length];
-        private readonly bool[] _busy = new bool[mesh.Vertices.Length];
-        private readonly int[] _map = new int[mesh.Vertices.Length];
-        private readonly int[] _degree = new int[mesh.Vertices.Length];
-        private readonly int[] _first = new int[mesh.Vertices.Length];
-        private readonly int[] _next = new int[mesh.Indices.Length];
-        private readonly int[] _scratch = new int[mesh.Vertices.Length];
-        private int _count = mesh.Indices.Length;
+        private readonly int[] _corners = new int[mesh.IndexCount];
+        private readonly Vector3[] _originalNormals = new Vector3[mesh.IndexCount / 3];
+        private readonly Quadric[] _quadrics = new Quadric[mesh.VertexCount];
+        private readonly bool[] _fixed = new bool[mesh.VertexCount];
+        private readonly bool[] _busy = new bool[mesh.VertexCount];
+        private readonly int[] _map = new int[mesh.VertexCount];
+        private readonly int[] _degree = new int[mesh.VertexCount];
+        private readonly int[] _first = new int[mesh.VertexCount];
+        private readonly int[] _next = new int[mesh.IndexCount];
+        private readonly int[] _scratch = new int[mesh.VertexCount];
+        private int _count = mesh.IndexCount;
 
         public Mesh Run(int target)
         {
@@ -200,7 +200,7 @@ public static class MeshReducer
                 ApplyCollapses();
             }
             token.ThrowIfCancellationRequested();
-            return _count == mesh.Indices.Length ? mesh : Compact();
+            return _count == mesh.IndexCount ? mesh : Compact();
         }
 
         private void Weld()

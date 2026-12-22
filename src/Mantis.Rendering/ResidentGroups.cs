@@ -424,7 +424,7 @@ public sealed class ResidentGroups
     }
 
     private static long Bytes(in Batch batch) =>
-        batch.Mesh.Vertices.LongLength * Unsafe.SizeOf<Vertex>() + batch.Mesh.Indices.LongLength * sizeof(uint)
+        batch.Mesh.VertexCount * Unsafe.SizeOf<Vertex>() + batch.Mesh.IndexCount * sizeof(uint)
         + batch.Instances.LongLength * Unsafe.SizeOf<Instance>() + (batch.Data?.LongLength ?? 0) * Unsafe.SizeOf<Vector4>()
         + batch.Resident!.Blocks.LongLength * Unsafe.SizeOf<ResidentBlock>();
 

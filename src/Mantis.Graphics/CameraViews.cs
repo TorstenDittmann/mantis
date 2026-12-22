@@ -65,7 +65,7 @@ public partial class GpuHost
         foreach (var view in scene.Views) _neededViews.Add(view.Target);
         foreach (var batch in scene.Batches)
         {
-            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0)
+            if (batch.Mesh.Maps is not { } maps || batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0)
                 continue;
             for (int i = 0; i < 5; i++)
                 if (maps[i]?.Image.Feed is { } feed) _neededViews.Add(feed);

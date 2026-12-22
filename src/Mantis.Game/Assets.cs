@@ -345,8 +345,8 @@ public sealed partial class Assets
                             part.Mesh.Describe(new(id, part.MeshName, part.MaterialName));
                         var unique = model.Primitives.Select(p => p.Mesh).Distinct().ToArray();
                         _metadata.Add(new("scene", id, scenePath,
-                            Vertices: unique.Sum(m => m.Vertices.Length),
-                            Triangles: unique.Sum(m => m.Indices.Length / 3))
+                            Vertices: unique.Sum(m => m.VertexCount),
+                            Triangles: unique.Sum(m => m.IndexCount / 3))
                         {
                             Nodes = model.Nodes.Count(n => n.Active), Primitives = model.Primitives.Count,
                             Materials = model.Primitives.Select(p => p.MaterialIndex).Distinct().Count(),
@@ -449,10 +449,10 @@ public sealed partial class Assets
                         if (details != null)
                             foreach (var level in details.Levels) level.Mesh.Describe(new(id));
                         else mesh.Describe(new(id));
-                        _metadata.Add(new("mesh", id, path, Vertices: mesh.Vertices.Length, Triangles: mesh.Indices.Length / 3)
+                        _metadata.Add(new("mesh", id, path, Vertices: mesh.VertexCount, Triangles: mesh.IndexCount / 3)
                         {
-                            Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.Vertices.Length,
-                                l.Mesh.Indices.Length / 3, l.Tangents.Length)).ToArray(),
+                            Levels = details?.Levels.Select(l => new MeshLevelInfo(l.Mesh.VertexCount,
+                                l.Mesh.IndexCount / 3, l.Tangents.Length)).ToArray(),
                             CollisionTriangles = details?.Collider?.TriangleCount ?? 0
                         });
                         break;

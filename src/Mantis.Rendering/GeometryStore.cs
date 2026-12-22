@@ -1,0 +1,94 @@
+using System.Runtime.CompilerServices;
+
+namespace Mantis.Rendering;
+
+/// <summary>
+/// The identity of one vertex or index array, shared by every mesh that wraps it. Hosts and caches key their data on
+/// the store, so it outlives the array when <see cref="Mesh.DropCpuCopy"/> lets the array go.
+/// </summary>
+internal abstract class GeometryStore
+{
+    public int Length { get; protected init; }
+    /// <summary>In-place edits so far.</summary>
+    public ulong Revision;
+    /// <summary>Set once the game gave up the CPU copy. Only a renderer that has yet to upload it may read it then.</summary>
+    public DroppedGeometry? Dropped;
+    /// <summary>Whether the array is still in memory.</summary>
+    public abstract bool Resident { get; }
+    /// <summary>Let go of a dropped array. Called once it is on the GPU.</summary>
+    public abstract void Release();
+
+    /// <summary>What a renderer found out about this data. It never changes for unrevised data.</summary>
+    public object? Encoding;
+    /// <summary>The most precise GPU form any mesh over this data needs. It never goes back.</summary>
+    public GeometryPrecision Precision;
+    public void Require(GeometryPrecision precision)
+    {
+        if (precision > Precision) Precision = precision;
+    }
+}
+
+/// <summary>How closely a compact GPU copy must follow the CPU data.</summary>
+internal enum GeometryPrecision : byte
+{
+    /// <summary>Colors may round as an 8-bit texture does.</summary>
+    Color,
+    /// <summary>A surface shader may read the color as data.</summary>
+    Data,
+    /// <summary>A program reads the full vertex.</summary>
+    Full
+}
+
+internal sealed class GeometryStore<T> : GeometryStore where T : unmanaged
+{
+    // Weak keys: a store lives as long as a mesh or its array does.
+    private static readonly ConditionalWeakTable<T[], GeometryStore<T>> Stores = new();
+    private T[]? _data;
+
+    private GeometryStore(T[] data) => (_data, Length) = (data, data.Length);
+
+    public static GeometryStore<T> Of(T[] data) => Stores.GetValue(data, static source => new(source));
+
+    public T[]? Data => Volatile.Read(ref _data);
+    /// <summary>The array for a renderer, which may still read a dropped copy before it is on the GPU.</summary>
+    public T[] Load() => Data ?? (T[])(object)(typeof(T) == typeof(uint) ? Dropped!.Read(Again).Indices : Dropped!.Read(Again).Vertices);
+    private const string Again = "The renderer has to upload again";
+    public override bool Resident => Data != null;
+    public override void Release()
+    {
+        if (Dropped != null) Volatile.Write(ref _data, null);
+    }
+}
+
+/// <summary>What a mesh without a CPU copy can still do: read its data again, or say why it cannot.</summary>
+internal sealed class DroppedGeometry(int vertices, int indices, string? name)
+{
+    private readonly object _gate = new();
+    private readonly WeakReference<Vertex[]> _vertices = new(null!);
+    private readonly WeakReference<uint[]> _indices = new(null!);
+    public Func<(Vertex[] Vertices, uint[] Indices)>? Reload;
+    /// <summary>For data derived from a dropped mesh: that mesh, which decides whether it can load again.</summary>
+    public DroppedGeometry? Origin;
+    public bool CanReload => Origin?.CanReload ?? Reload != null;
+
+    /// <summary>The game's data again. The result stays shared for as long as anything uses it.</summary>
+    public (Vertex[] Vertices, uint[] Indices) Read(string why)
+    {
+        lock (_gate)
+        {
+            if (_vertices.TryGetTarget(out var heldVertices) && _indices.TryGetTarget(out var heldIndices))
+                return (heldVertices, heldIndices);
+            string mesh = name == null ? "a mesh" : $"mesh '{name}'";
+            if (Reload == null)
+                throw new InvalidOperationException($"{why} the CPU copy of {mesh} ({vertices} vertices), which Mesh.DropCpuCopy gave up. "
+                    + "Keep the copy, use a separate mesh for this work, or pass DropCpuCopy a function that loads it again.");
+            var (v, i) = Reload();
+            if (v?.Length != vertices || i?.Length != indices)
+                throw new InvalidOperationException($"Reloading {mesh} returned {v?.Length ?? 0} vertices and {i?.Length ?? 0} indices, "
+                    + $"but the dropped copy had {vertices} and {indices}.");
+            _vertices.SetTarget(v);
+            _indices.SetTarget(i);
+            return (v, i);
+        }
+    }
+}

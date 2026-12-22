@@ -140,7 +140,7 @@ public static class RenderGraph
         foreach (var batch in scene.Batches)
             if ((batch.SoftDistance > 0 || batch.Mesh.Shading?.Shader.ReadsSceneDepth == true)
                 && (batch.Passes & RenderPass.Transparent) != 0 &&
-                batch.Instances.Length != 0 && batch.Mesh.Indices.Length != 0) return true;
+                batch.Instances.Length != 0 && batch.Mesh.IndexCount != 0) return true;
         return false;
     }
 
@@ -355,7 +355,7 @@ public static class RenderGraph
                 if (!scene.Lighting.HasValue)
                     throw new ArgumentException("A soft transparent draw requires Scene.Lighting.");
             }
-            if (batch.Instances.Length == 0 || batch.Mesh.Indices.Length == 0) continue;
+            if (batch.Instances.Length == 0 || batch.Mesh.IndexCount == 0) continue;
             // Soft edges compare against the camera depth of every opaque surface.
             if (batch.SoftDistance > 0) key |= Soft;
             // Functions that read the camera depth or the opaque world do so in the transparent pass.

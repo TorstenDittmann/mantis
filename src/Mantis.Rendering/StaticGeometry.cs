@@ -21,15 +21,9 @@ public sealed class StaticGeometry
             RenderGraph.ValidateMask(batch.Passes);
             if (batch.InstanceRevision != 0)
                 throw new ArgumentException("Static geometry requires immutable instances.", nameof(batches));
-            if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.Vertices.Length == 0)
+            if (batch.Passes == RenderPass.None || batch.Instances.Length == 0 || batch.Mesh.VertexCount == 0)
                 continue;
-            var min = new Vector3(float.PositiveInfinity);
-            var max = new Vector3(float.NegativeInfinity);
-            foreach (ref readonly var vertex in batch.Mesh.Vertices.AsSpan())
-            {
-                min = Vector3.Min(min, vertex.Position);
-                max = Vector3.Max(max, vertex.Position);
-            }
+            var (min, max) = InstanceBlocks.LocalBox(batch.Mesh);
             var center = (min + max) * .5f;
             var radius = (max - min) * .5f;
             // Maximum world-space sway applied in lit.vert to leaves and grass.

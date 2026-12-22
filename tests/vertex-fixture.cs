@@ -28,6 +28,7 @@ internal static partial class Program
     // contact shadows read the camera depth prepass, and temporal anti-aliasing draws motion vectors,
     // so the gpu and cpu frames agree only if the vertex function runs in every pass. "read" bends them
     // with a vertex function that looks the same numbers up in the surface's and the globals' textures.
+    // "compact" draws "gpu" from packed vertices.
     private static SurfaceShader? _moved, _read, _still, _sky;
     private static MaterialGlobals? _globals;
     private static readonly Dictionary<int, Vertex[]> _bent = [];
@@ -102,7 +103,7 @@ internal static partial class Program
         var cube = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky, Shading = sky };
         scene.Batches.Add(new Batch(cube, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
         var blades = Blades();
-        if (mode is "gpu" or "shared")
+        if (mode is "gpu" or "shared" or "compact")
         {
             var material = _moved.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift);
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
@@ -161,6 +162,7 @@ internal static partial class Program
     public static void Render(string json, string mode, int frame)
     {
         Renderer.Host.FuseMotion = mode == "shared";
+        Renderer.Host.CompactGeometry = mode == "compact";
         Renderer.Render(Build(json, mode, frame));
         if (Renderer.Host.MotionInDepthPass != Renderer.Host.FuseMotion)
             throw new InvalidOperationException("Unexpected motion pass selection.");
@@ -176,7 +178,7 @@ internal static partial class Program
         int frames = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!.Times.Length;
         string quality = args.Length > 3 ? args[3] : "review";
         using var host = new NativeHost(width, height, true, "Vertex functions", quality)
-            { CaptureMotion = true, FuseMotion = mode == "shared" };
+            { CaptureMotion = true, FuseMotion = mode == "shared", CompactGeometry = mode == "compact" };
         for (int i = 0; i < frames; i++)
         {
             host.Draw(Build(input, mode, i), $"{mode}-{i}.png");
