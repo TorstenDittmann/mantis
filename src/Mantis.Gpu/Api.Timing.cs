@@ -54,6 +54,8 @@ public static unsafe partial class Api
         public readonly int[] Slots = new int[TimedPassLimit];
         public int Count;
         public long Number = -1;
+        // The newest timestamp this buffer has ever held. Anything up to it was not written since.
+        public ulong Newest;
         public long SubmittedAt;
         public volatile int State;
         public GCHandle Self;
@@ -214,7 +216,9 @@ public static unsafe partial class Api
             {
                 ulong first = ExclusiveTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), frame.Slots.AsSpan(0, frame.Count), sums);
                 sums.CopyTo(timing.LatestTicks);
-                if (frame.Number >= 0)
+                bool whole = AllWritten(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count), ref frame.Newest);
+                // Part of a frame's time would look like a fast frame, so the host learns nothing about it instead.
+                if (frame.Number >= 0 && whole)
                 {
                     // A host that never takes results reuses the oldest.
                     var ticksOf = timing.Done.Count >= 2 * TimingFramesInFlight ? timing.Done.Dequeue().Ticks
@@ -254,6 +258,23 @@ public static unsafe partial class Api
             done = Math.Max(done, end);
         }
         return first;
+    }
+
+    /// <summary>
+    /// True when the GPU wrote every timestamp since the query buffer was last used. Metal sometimes leaves a pass's
+    /// out, and the buffer then still holds zero or an older frame's value. Updates the buffer's newest value.
+    /// </summary>
+    internal static bool AllWritten(ReadOnlySpan<ulong> ticks, ref ulong newest)
+    {
+        bool whole = true;
+        ulong last = newest;
+        for (int i = 0; i < ticks.Length; i++)
+        {
+            if (ticks[i] <= newest || (i & 1) == 1 && ticks[i] < ticks[i - 1]) whole = false;
+            last = Math.Max(last, ticks[i]);
+        }
+        newest = last;
+        return whole;
     }
 
     private static void Calibrate(Timing timing, long cpu, ulong gpu)

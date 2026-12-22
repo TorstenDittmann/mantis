@@ -73,10 +73,10 @@ A [crash report](crash-reports.md) holds the last 60 frames in the same form.
 
 The cause is a guess from one frame's numbers. Check it against the frames around it.
 
-The first frame holds the load, so percentiles leave it out. Read `startup` for it. They also leave out frames that found no window image and the first one after, because a minimized window is not a stutter. `presented`, `missed`, `skipped`, `held` and `skippedDraws` count what happened to each frame. `ticks` counts simulation steps, and `droppedTicks` those a `LoopHost` left out after a stall. `poses.unique` counts frames that showed a different camera or different objects than the frame before, and `repeated` the ones that did not. Shader animation, lights and the HUD do not count as a pose.
+The first frame holds the load, so percentiles leave it out. Read `startup` for it. They also leave out frames that found no window image and the first one after, because a minimized window is not a stutter. `presented`, `missed`, `skipped`, `held` and `skippedDraws` count what happened to each frame. `missed` frames were drawn before the window turned out to have no image, and `skipped` ones were not drawn. The receipt's `presentation.missed` counts both. `ticks` counts simulation steps, and `droppedTicks` those a `LoopHost` left out after a stall. `poses.unique` counts frames that showed a different camera or different objects than the frame before, and `repeated` the ones that did not. Shader animation, lights and the HUD do not count as a pose.
 
 ## What it cannot see
 
 - `presentTiming` is `estimated`. wgpu-native does not say when the display showed a frame, so `presentIntervalMs` is the time between returns of the present call. A browser page does not learn it either, and its intervals are between the ends of draws. `unsupported` lists every field a host cannot measure, and why.
-- GPU times need timestamp queries and arrive a few frames late. A frame drawn while every timing buffer was still in use has `gpuMs: null`. The browser host has none.
+- GPU times need timestamp queries and arrive a few frames late. A frame drawn while every timing buffer was still in use has `gpuMs: null`, and so does one for which the GPU left out a timestamp, which happens on Metal. The browser host has none.
 - `overhead` is the trace's own cost per frame. It covers the CPU only. Compare a run without `--trace` to see whether the GPU timestamps slow a device down.
