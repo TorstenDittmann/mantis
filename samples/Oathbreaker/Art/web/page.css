@@ -1,0 +1,22 @@
+/* The game fills the window, and its curtain hangs until the first picture stands. Appended to the page that `mantis export web` writes. */
+@font-face { font-family: Fell; src: url(./fell.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: "Fell SC"; src: url(./fell-capitals.woff2) format("woff2"); font-display: block; }
+:root { background: #05070c; }
+body, body.commands, body.loading { display: block; overflow: hidden; background: #05070c; }
+header, footer, .camera { display: none !important; }
+main, .loading main { position: fixed; inset: 0; height: auto; background: #05070c; }
+.commands canvas { cursor: default; }
+main::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 1.6s ease-out;
+    background: radial-gradient(120% 90% at 50% 42%, transparent 30%, #05070ce6 100%), linear-gradient(#05070c40 55%, #05070cf2 92%), url(./curtain.jpg) center 35% / cover no-repeat;
+}
+.loading main::before { opacity: 1; transition: none; }
+main::after {
+    content: "Oathbreaker"; position: absolute; z-index: 2; left: 0; right: 0; bottom: 21vh; text-align: center; pointer-events: none; opacity: 0; transition: opacity .8s ease-out;
+    font: clamp(42px, 8.2vw, 132px)/1 "Fell SC", serif; letter-spacing: .06em; color: #e9e2d0; text-shadow: 0 0 60px #000, 0 2px 10px #000c;
+}
+.loading main::after { opacity: 1; transition: none; }
+.notice:not(.error) { z-index: 3; inset: auto 0 11vh 0; transform: none; width: auto; margin: 0; padding: 0; background: none; border: 0; font: italic 17px/1.4 Fell, serif; letter-spacing: .02em; color: #b9b09a; }
+.loader { width: min(420px, 60vw); height: 1px; margin: 0 auto; background: #ffffff1c; }
+.loader span { background: linear-gradient(90deg, #8c1a16, #d9b26a); box-shadow: 0 0 12px #d9742c80; }
+.notice.error { z-index: 3; }
