@@ -20,7 +20,9 @@ internal static class Pass
     private static Vector3 Cliff(float u, float v)
     {
         float z = CliffStart + (CliffEnd - 3 - CliffStart) * u, foot = Road(z) - 1.4f, tall = Crest(z) - foot, y = foot + tall * v, up = y - Road(z);
-        float bay = 1.5f * Exp(-Pow((z - 139) / 5, 2)) + 1.1f * Exp(-Pow((z - 108) / 4, 2)), back = .10f * Max(0, up) + 4.2f * Relief.Smooth(3, 15, up) + 9 * Pow(v, 6);
+        // It is laid down in beds that end in ledges, and snow lies on those.
+        const float thick = 2.9f; float shift = 1.2f * Relief.Noise(new(z * .05f, 9, 0), 4) + .45f * Relief.Noise(new(z * .23f, 11, 0), 4), bed = up / thick + shift, whole = Floor(bed), lean = float.Lerp(up, thick * (whole + Relief.Smooth(.60f, 1, bed - whole) - shift), .85f);
+        float bay = 1.5f * Exp(-Pow((z - 139) / 5, 2)) + 1.1f * Exp(-Pow((z - 108) / 4, 2)), back = .10f * Max(0, lean) + 4.2f * Relief.Smooth(3, 15, lean) + 9 * Pow(v, 6);
         // Round the last corner toward the gorge.
         float corner = 9 * Pow(Relief.Smooth(CliffEnd + 9, CliffEnd - 3, z), 2.4f);
         return new(-RoadHalf - .75f - bay - back - corner, y, z);
