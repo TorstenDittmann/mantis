@@ -142,8 +142,9 @@ transforms are skipped. Generate procedural placements at load time too.
 Preloading is synchronous. To spread the uploads of an area over frames, [stream it](mesh-memory.md#stream-an-area). Requests count as active for the upload draw and can increase peak
 staging memory. On subsequent draws `UploadCacheBytes` counts extra inactive storage, charging at
 least 256 bytes per entry. Add it to active geometry and material bytes when budgeting. The
-cache holds references to the source arrays and images, and excludes driver overhead and copies in
-flight. `UploadCacheHits` counts resources restored without a transfer on the latest draw. Check
+cache does not keep the source arrays and images alive: an upload is released within about 60 draws of its
+source being collected, so an interface that hands over new arrays cannot fill the budget. Hold on to what a
+later view will draw. The count excludes driver overhead and copies in flight. `UploadCacheHits` counts resources restored without a transfer on the latest draw. Check
 `uploadedBytes`, `uploadCacheBytes` and `uploadCacheHits` in the frame profile. Lowering the budget,
 including setting it to zero, takes effect on the next draw. Disposal releases everything.
 
