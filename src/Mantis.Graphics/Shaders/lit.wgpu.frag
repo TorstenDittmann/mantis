@@ -139,11 +139,12 @@ uniform vec4 cascadeView;
 uniform vec4 cascadeSettings;
 uniform vec4 cloudLayer;
 uniform vec4 cloudMotion;
-uniform vec4 weatherData[20];
+uniform vec4 weatherData[22];
 uniform mat4 reflectionMatrices[4];
 uniform vec4 reflectionData[12];
 uniform vec4 bakedLight[4];
 uniform vec4 skyLight[2];
+uniform vec4 hazeColors[2];
 #else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
@@ -160,7 +161,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeSettings;
     vec4 cloudLayer;
     vec4 cloudMotion;
-    vec4 weatherData[20];
+    vec4 weatherData[22];
     // Matches ReflectionBuffer: this frame's camera and inverse, the previous frame's camera and
     // inverse, then reflection settings, history, probe header, pass flags and two vectors per probe.
     mat4 reflectionMatrices[4];
@@ -170,6 +171,8 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 bakedLight[4];
     // Scene.SunLight and Scene.BakedLightTint.
     vec4 skyLight[2];
+    // Scene.HazeAway and Scene.HazeGlow.
+    vec4 hazeColors[2];
 };
 #endif
 #ifndef MAPPED
@@ -498,11 +501,12 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
 
 // Weather, shared with fog.frag: open wetness, puddles, open snow and rain; sheltered wetness,
 // sheltered snow, lightning and shelter count; wind, falling snow and puddle size; flash color and
-// fall speed; then the corners of each shelter box.
+// fall speed; the corners of each shelter box; then drop color and ripples, drawn streaks and flakes.
 #define WEATHER_OPEN weatherData[0]
 #define WEATHER_COVER weatherData[1]
 #define WEATHER_WIND weatherData[2]
 #define WEATHER_FLASH weatherData[3]
+#define WEATHER_RIPPLES weatherData[20].w
 
 // From 0 in open air to 1 below a shelter. Follow the slanted path of a drop up to each box.
 float shelterCover(vec3 p) {
@@ -549,7 +553,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
     float wet = mix(WEATHER_OPEN.x, WEATHER_COVER.x, cover);
     float snow = mix(WEATHER_OPEN.z, WEATHER_COVER.y, cover);
     float puddles = WEATHER_OPEN.y * (1. - cover);
-    float rain = WEATHER_OPEN.w * (1. - cover);
+    float rings = WEATHER_RIPPLES * (1. - cover);
     float up = clamp(geometric.y, 0., 1.);
     vec2 xz = world.xz / max(WEATHER_WIND.w, .001);
     float pattern = .62 * noise2(xz) + .26 * noise2(xz * 2.7 + 3.1) + .12 * noise2(xz * 7.3 + 1.7);
@@ -567,7 +571,7 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         metallic = mix(metallic, 0., water);
         roughness = mix(roughness, .02, water);
         ao = mix(ao, 1., water);
-        vec2 slope = rain > 0. ? rain * ripples(world.xz, camera.w) : vec2(0.);
+        vec2 slope = rings > 0. ? rings * ripples(world.xz, camera.w) : vec2(0.);
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
     }
     if (snow > 0.) {
@@ -782,7 +786,8 @@ vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
 
 // Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
 // maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
-vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3 l) {
+// Highlight scales the specular lobe alone. The sun uses one, a local light its own scale.
+vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec3 n, vec3 v, vec3 l) {
     const float pi = 3.141592653589793;
     vec3 h = unitOr(v + l, n);
     float nl = clamp(dot(n, l), 0., 1.);
@@ -794,7 +799,7 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, vec3 n, vec3 v, vec3
     float f = (1. - nh * nh) + a2 * nh * nh;
     float distribution = a2 / (pi * f * f);
     float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
-    float specular = smith > 0. ? distribution * (.5 / smith) : 0.;
+    float specular = smith > 0. ? highlight * distribution * (.5 / smith) : 0.;
     float schlick = pow(1. - vh, 5.);
     vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
     vec3 metal = mix(base, vec3(1.), schlick) * specular;
@@ -1107,12 +1112,17 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
 
-// Haze color along a view ray. With a sun, it shades from a sky blue away from
-// the sun to the haze color toward it. A zero sun direction means no sun, so the
+// Haze color along a view ray. With a sun, it shades from Scene.HazeAway, a sky blue by
+// default, to the haze color toward the sun. A zero sun direction means no sun, so the
 // haze keeps its own color, such as a dark indoor or night fog.
 vec3 hazeColor(float light) {
     float away = dot(sun.xyz, sun.xyz) > 1e-20 ? .74 * (1. - pow(light, 4.)) : 0.;
-    return mix(fog.rgb, vec3(.53,.645,.728), away);
+    return mix(fog.rgb, hazeColors[0].rgb, away);
+}
+
+// The glow that Scene.HazeGlow adds to the haze around the sun.
+vec3 hazeGlow(float light) {
+    return hazeColors[1].rgb * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
 }
 
 // Legacy extinction and in-scattering, so physical and legacy surfaces fade
@@ -1123,8 +1133,7 @@ vec3 applyHaze(vec3 c) {
     float dist = length(path);
     float light = max(0., dot(path / max(dist, .001), sun.xyz));
     float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
-    vec3 airColor = hazeColor(light);
-    airColor += gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.));
+    vec3 airColor = hazeColor(light) + hazeGlow(light);
     return mix(c, srgbToLinear(airColor), air);
 }
 
@@ -1201,7 +1210,7 @@ vec4 unlitColor() {
         float dist = length(path);
         float light = max(0., dot(path / max(dist, .001), sun.xyz));
         float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - world.y * .05, 0., 1.)));
-        vec3 airColor = srgbToLinear(hazeColor(light) + gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.)));
+        vec3 airColor = srgbToLinear(hazeColor(light) + hazeGlow(light));
         c = blend == 0 ? mix(c, airColor, air) : blend == 2 ? c * (1. - air) + airColor * (a * air) : c * (1. - air);
     }
     c *= sun.w;
@@ -1295,7 +1304,7 @@ vec4 physicalColor() {
     vec3 direct = vec3(0.);
     if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || debugView() == DEBUG_SHADOWS) {
         shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope);
-        if (shadow > 0.) direct = skyLight[0].rgb * directBrdf(shadedBase, metallic, roughness, n, v, l) * shadow;
+        if (shadow > 0.) direct = skyLight[0].rgb * directBrdf(shadedBase, metallic, roughness, 1., n, v, l) * shadow;
     }
     // Clustered forward shading. The host lists the lights that can reach each
     // screen tile and distance slice, so the loop visits only nearby sources.
@@ -1341,7 +1350,7 @@ vec4 physicalColor() {
         }
         if (settings.y > .5) attenuation *= localVisibility(int(settings.y) - 1, spot, source.xyz, toward, sqrt(d2), cone.w);
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
-        direct += directBrdf(shadedBase, metallic, roughness, n, v, toward)
+        direct += directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward)
                   * intensity.rgb * (attenuation / 3.141592653589793);
     }
     vec3 reflection;
@@ -1474,7 +1483,7 @@ void main() {
     float air = 1.-exp(-fog.w*max(0.,dist-3.)*(.86+.14*clamp(1.-world.y*.05,.0,1.)));
     vec3 airColor = hazeColor(light);
     c = mix(c,airColor,air);
-    c += gold*(.42*pow(light,38.)+.29*pow(light,7.))*(air+.055);
+    c += hazeGlow(light)*(air+.055);
     pixel = vec4(grade(c,ndc),base.a*softEdge());
 #endif
 }

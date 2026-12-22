@@ -6,6 +6,9 @@
     <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
     <!-- The particle program, prepared by tools/particle-shaders.cs from the GLSL beside it. -->
     <EmbeddedResource Include="Particles/particles.surface.gz" LogicalName="Mantis.Rendering.particles.surface.gz" />
+    <!-- Smoke, fire and heat haze, prepared by the same tool. -->
+    <EmbeddedResource Include="Particles/puff.surface.gz" LogicalName="Mantis.Rendering.puff.surface.gz" />
+    <EmbeddedResource Include="Particles/haze.surface.gz" LogicalName="Mantis.Rendering.haze.surface.gz" />
     <!-- The impact ribbon and distortion programs, prepared by the same tool. -->
     <EmbeddedResource Include="Impacts/ribbon.surface.gz" LogicalName="Mantis.Rendering.ribbon.surface.gz" />
     <EmbeddedResource Include="Impacts/distortion.surface.gz" LogicalName="Mantis.Rendering.distortion.surface.gz" />

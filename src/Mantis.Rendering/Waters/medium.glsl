@@ -60,6 +60,6 @@ vec3 withoutHaze(vec3 c, float dist, vec3 ray, float y) {
     if (fog.w <= 0.) return c;
     float light = max(0., dot(ray, sun.xyz));
     float air = 1. - exp(-fog.w * max(0., dist - 3.) * (.86 + .14 * clamp(1. - y * .05, 0., 1.)));
-    vec3 color = srgbToLinear(hazeColor(light) + gold * (.42 * pow(light, 38.) + .29 * pow(light, 7.)));
+    vec3 color = srgbToLinear(hazeColor(light) + hazeGlow(light));
     return max(c - color * air, vec3(0.)) / max(1. - air, .05);
 }

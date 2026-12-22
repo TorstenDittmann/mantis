@@ -109,6 +109,7 @@ The sea draws tiles of 32 × 32 quads that double in size with distance. The cos
 - The surface is a height field. Waves do not curl over, and water does not fall, pour or fill a hull. A boat with a hole keeps floating.
 - Waves pass through objects and do not bend around islands. Ripples do reflect from the shore.
 - Only opaque things show through the water. Glass and smoke behind the surface disappear, and transparent things under water draw in front of the surface or not at all.
+- [Snow cover](weather.md) lies on the water like on the ground. Keep it at zero where a sea is in view.
 - Water casts no shadows and does not draw into the camera depth, so fog and depth of field use the ground below it.
 - One sea has one level. For a lake in the hills, use a second `Water` with its own bed and `WaterGeometry`.
 

@@ -235,7 +235,11 @@ public sealed class ImpactEffects
                 r.Ring[0] = Billboard(instance, ring, scene.ViewProjection, eye, r.Event);
                 scene.Batches.Add(r.Ring.Bind(RingMesh.Value, RenderPass.Transparent));
             }
-            foreach (var emitter in r.Emitters) emitter?.Draw(scene);
+            // Haze replaces the world behind it, so it draws before the other particles.
+            foreach (var emitter in r.Emitters)
+                if (emitter?.Effect.Look == ParticleLook.Haze) emitter.Draw(scene);
+            foreach (var emitter in r.Emitters)
+                if (emitter?.Effect.Look != ParticleLook.Haze) emitter?.Draw(scene);
         }
         PlaceDecals(scene);
         _decals.Submit(scene, Tick(t));
@@ -283,6 +287,25 @@ public sealed class ImpactEffects
             if (intensity > best.W) best = new(r.Event.Position + r.Event.Normal * flash.Lift, intensity);
         }
         return best;
+    }
+
+    /// <summary>
+    /// The lights of every blast that still glows at the current time, for <see cref="Scene.LocalLights"/>. Empty when none
+    /// does. Unlike <see cref="Flash"/>, they light PBR surfaces and lit smoke, and several can glow at once.
+    /// </summary>
+    public IReadOnlyList<LocalLight> Lights()
+    {
+        List<LocalLight>? lights = null;
+        foreach (var r in _order)
+        {
+            if (r.Effect.Light is not { } light) continue;
+            float age = _time - r.Event.Time;
+            if (!(age >= 0 && age < light.Duration)) continue;
+            float fade = 1 - age / light.Duration;
+            (lights ??= []).Add(LocalLight.Point(r.Event.Position + r.Event.Normal * light.Lift, light.Intensity * (fade * fade), light.Range,
+                light.Shadows));
+        }
+        return lights ?? (IReadOnlyList<LocalLight>)[];
     }
 
     /// <summary>What the set draws at the current time. Counts the same after a seek as after continuous playback.</summary>

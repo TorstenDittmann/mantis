@@ -83,6 +83,9 @@ jobs:
       - name: Verify profile reload, backup recovery and replay isolation
         if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
+      - name: Crash a game on the main, worker and audio threads, read the reports and play one again
+        if: matrix.shard == 'input'
+        run: dotnet run tests/crash-smoke.cs
       - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
         if: matrix.shard == 'export'
         run: dotnet run tests/cross-export-smoke.cs -- --run
@@ -109,6 +112,9 @@ jobs:
       - name: Compare resident direct and indirect draws on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/resident-smoke.cs
+      - name: Break walls in the background and compare every frame with a street built that way on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/groups-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -144,6 +150,9 @@ jobs:
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'geometry'
         run: dotnet run tests/impacts-smoke.cs
+      - name: Draw fire, smoke, explosions, sparks, dust and heat haze before white and black walls on Vulkan and WebGPU
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/vfx-smoke.cs
       - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
         if: matrix.shard == 'materials'
         run: dotnet run tests/hot-reload-smoke.cs
