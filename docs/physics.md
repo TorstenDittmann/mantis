@@ -164,7 +164,7 @@ A `Vehicle` faces +Z and is made of ordinary bodies: a chassis and one ball per 
 
 `Place` puts a vehicle back on its wheels. For a trailer axle or another layout, use `AddWheel` and `DriveWheel` of the world directly.
 
-A round wheel is a ball in the physics. It has no flat sides, so a stone beside a tire touches it a little earlier than the drawn tire. Fast wheels are swept with their center only, so a wheel can sink into a curb for a few ticks before it is lifted. Something very light that gets under a wheel is pressed into the ground. Keep loose objects heavier than about a hundredth of the vehicle.
+A round wheel is a ball in the physics. It has no flat sides, so a stone beside a tire touches it a little earlier than the drawn tire. Fast wheels are swept with their center only, so a wheel can sink into a curb for a few ticks before it is lifted. Something very light that gets under a wheel is pressed into the ground. Keep loose objects heavier than about a fiftieth of the vehicle.
 
 [Overland](../samples/Overland) is a playable example.
 
@@ -202,7 +202,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 | `hills` | 60 boxes, balls, rocks and brackets thrown onto rough terrain, with a pit dug under them later | 0.083 | 0 | 914 | 0.85 / 2.4 | 1.8 / 4.0 |
 | `trail` | A truck in a slalom over rough terrain and through a pile of crates, then braking, reversing and parking | 0.23 | 0 | 1331 | 0.13 / 0.51 | WEB |
 
-Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The truck reaches it when a wheel rolls over a crate that weighs a two-hundredth of it. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
+Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The truck reaches it when a wheel rolls over a crate that weighs a seventieth of it. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
 
 | Scene | Joint drift (max, units) | Hinge misalignment or overshoot (max, rad) | Error at the end | Broken under load | Recovered |
 | --- | --- | --- | --- | --- | --- |
