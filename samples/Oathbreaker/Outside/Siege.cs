@@ -22,6 +22,7 @@ internal static class Siege
         foreach (var b in Baskets) level.Box(b.X - .30f, b.X + .30f, 0, 1.0f, b.Z - .30f, b.Z + .30f);
         foreach (var (at, _) in Barrels) level.Box(at.X - .32f, at.X + .32f, 0, .92f, at.Z - .32f, at.Z + .32f); level.Box(Store.X - .6f, Store.X + .55f, 0, .62f, Store.Z + 1.35f, Store.Z + 2.35f); foreach (var (x, z, r) in Shots) level.Box(x - r * .8f, x + r * .8f, 0, r * 1.3f, z - r * .8f, z + r * .8f);
         level.Box(Wagon.X - .1f, Wagon.X + .5f, 0, .92f, Wagon.Z - 2.4f, Wagon.Z - 1.8f); level.Box(Wagon.X - .6f, Wagon.X + .4f, 0, .62f, Wagon.Z + 1.7f, Wagon.Z + 2.7f);
+        level.Box(Store.X + 1.13f, Store.X + 1.97f, 0, .52f, Store.Z + .72f, Store.Z + 1.48f);
         // The wagon lies on its side and at an angle, so a row of boxes follows it.
         for (int k = -2; k <= 2; k++) { var m = Wagon + new Vector3(Sin(WagonTurn), 0, Cos(WagonTurn)) * k * .62f; level.Box(m.X - .52f, m.X + .52f, 0, 1.45f, m.Z - .52f, m.Z + .52f); }
     }
