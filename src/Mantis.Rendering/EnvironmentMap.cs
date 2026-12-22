@@ -96,6 +96,28 @@ public sealed class EnvironmentMap
     }
 
     /// <summary>
+    /// The same light with each color channel scaled. Filtering is linear, so this gives the map that Bake makes
+    /// from the scaled radiance, up to rounding, at a small part of the cost. Use it for a sky that changes color
+    /// but not shape, such as the steps of a sunrise. Light brighter than a half float holds is clamped.
+    /// </summary>
+    public EnvironmentMap Tinted(Vector3 tint)
+    {
+        if (!(tint.X is >= 0 and <= float.MaxValue && tint.Y is >= 0 and <= float.MaxValue && tint.Z is >= 0 and <= float.MaxValue))
+            throw new ArgumentOutOfRangeException(nameof(tint), "Expected finite nonnegative factors.");
+        var map = new EnvironmentMap(Size);
+        Pixels.CopyTo(map.Pixels, 0);
+        // The last row holds the BRDF, which does not depend on the light.
+        var light = map.Pixels.AsSpan(0, 7 * (Size + 2) * Width * 4);
+        for (int i = 0; i < light.Length; i += 4)
+        {
+            light[i] = (Half)MathF.Min((float)light[i] * tint.X, 65504);
+            light[i + 1] = (Half)MathF.Min((float)light[i + 1] * tint.Y, 65504);
+            light[i + 2] = (Half)MathF.Min((float)light[i + 2] * tint.Z, 65504);
+        }
+        return map;
+    }
+
+    /// <summary>
     /// A fixed set of samples that filters many panoramas of one size quickly, for skies that change while a game
     /// runs. It reads the nearest texel per sample, so it suits smooth radiance.
     /// </summary>
