@@ -57,7 +57,7 @@ public partial class GpuHost
             long bytesPerPixel = (_color != 0 ? 4 : 0) + (_depth != 0 ? 4 : 0) + (_postColor != 0 ? colorBytes : 0)
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
-            return pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
+            return _spareBytes + pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
                 + AccumulationBytes + OutputBytes + AtmosphereBytes
                 + LocalAtlasBytes;
         }
@@ -66,17 +66,61 @@ public partial class GpuHost
     private nint Target(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, uint layers = 1)
     {
-        var texture = Texture(width, height, format, usage, samples, layers);
+        var shape = new TargetShape(width, height, format, usage, samples, layers);
+        nint texture = 0;
+        // The latest first: its shape is the likeliest to come back.
+        for (int i = _spareTargets.Count - 1; i >= 0 && texture == 0; i--)
+            if (_spareTargets[i].Shape == shape)
+            {
+                texture = _spareTargets[i].Texture;
+                _spareTargets.RemoveAt(i);
+                _spareBytes -= shape.Bytes;
+            }
+        if (texture == 0) texture = Texture(width, height, format, usage, samples, layers);
+        if (KeepsTargets(shape)) _targetShapes[texture] = shape;
         TargetCount++;
         return texture;
+    }
+
+    // While the render scale adapts, a scale it leaves is often the one it returns to. Making a whole set of targets
+    // takes a frame of its own, so the last sets stay for that, up to this many bytes.
+    private const long SpareTargetLimit = 256 << 20;
+    private readonly record struct TargetShape(int Width, int Height, GPUTextureFormat Format, GPUTextureUsageFlags Usage,
+        GPUSampleCount Samples, uint Layers)
+    {
+        // An upper bound for every format a target has.
+        public long Bytes => 8L * Width * Height * Layers << (int)Samples;
+    }
+    private readonly Dictionary<nint, TargetShape> _targetShapes = [];
+    private readonly List<(nint Texture, TargetShape Shape)> _spareTargets = [];
+    private long _spareBytes;
+
+    // Small targets, such as the exposure, hold values from frame to frame and cost nothing to make.
+    private bool KeepsTargets(in TargetShape shape) => _resolution.Settings.Adapts && shape.Width >= 64 && shape.Height >= 64;
+
+    private void ReleaseSpareTargets(long limit)
+    {
+        int count = 0;
+        for (; _spareBytes > limit; count++)
+        {
+            ReleaseGPUTexture(_device, _spareTargets[count].Texture);
+            _spareBytes -= _spareTargets[count].Shape.Bytes;
+        }
+        _spareTargets.RemoveRange(0, count);
     }
 
     private void ReleaseTarget(nint texture)
     {
         if (texture == 0) return;
-        ReleaseGPUTexture(_device, texture);
         TargetCount--;
         TargetReleases++;
+        if (_targetShapes.Remove(texture, out var shape) && KeepsTargets(shape) && !_disposed)
+        {
+            _spareTargets.Add((texture, shape));
+            _spareBytes += shape.Bytes;
+            ReleaseSpareTargets(SpareTargetLimit);
+        }
+        else ReleaseGPUTexture(_device, texture);
     }
 
     private void ReleaseLitColor()

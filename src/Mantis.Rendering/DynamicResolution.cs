@@ -101,7 +101,7 @@ public sealed class DynamicResolution
     public const float Step = .05f;
     /// <summary>Frames skipped after a change, while targets are rebuilt and temporal history settles.</summary>
     public const int SettleFrames = 10;
-    /// <summary>Frames in one measurement. The decision uses their median.</summary>
+    /// <summary>Frames in one measurement. The decision uses their median, or their average when late frames raise it.</summary>
     public const int WindowFrames = 30;
     /// <summary>
     /// An interval this long, or four budgets if that is longer, is a pause, such as a hidden window or a load,
@@ -153,7 +153,7 @@ public sealed class DynamicResolution
     public ResolutionSettings Settings { get; }
     /// <summary>The current scale of each axis.</summary>
     public float Scale { get; private set; }
-    /// <summary>The median of the last full measurement in milliseconds, or zero before the first.</summary>
+    /// <summary>The interval the last full measurement found in milliseconds, or zero before the first. See <see cref="WindowFrames"/>.</summary>
     public double MedianMs { get; private set; }
     /// <summary>Scale changes down and up since the start.</summary>
     public int Drops { get; private set; }
@@ -212,7 +212,7 @@ public sealed class DynamicResolution
         // Early, the window holds only the frames that ended it.
         var window = _intervals.AsSpan(early ? _count - EarlyFrames : 0, early ? EarlyFrames : WindowFrames);
         window.Sort();
-        double median = MedianMs = window[window.Length / 2];
+        double median = MedianMs = Pace(window);
         _count = _over = _farOver = _under = 0;
         bool probe = _probing;
         _probing = false;
@@ -284,6 +284,17 @@ public sealed class DynamicResolution
         if (!Apply(raised)) return false;
         _probing = true;
         return true;
+    }
+
+    // With display sync a frame that is late takes two refreshes, and the median hides those until they are half of
+    // all frames. The average tells of them. The two slowest frames of a full window are left out as hitches.
+    private static double Pace(ReadOnlySpan<double> sorted)
+    {
+        double median = sorted[sorted.Length / 2];
+        if (sorted.Length < WindowFrames) return median;
+        double sum = 0;
+        foreach (double interval in sorted[..^2]) sum += interval;
+        return Math.Max(median, sum / (sorted.Length - 2));
     }
 
     // Lower the scale and judge the drop by the next measurement.
