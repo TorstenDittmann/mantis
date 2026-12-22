@@ -120,7 +120,7 @@ public sealed class RootMotion
         for (int k = 0; k < times.Length; k++)
         {
             model.Reset(local);
-            clip.Apply(local, times[k], loop: false);
+            clip.Sample(local, times[k], loop: false);
             skeleton.Evaluate(local, space);
             poses[k] = (space.Rotation[index], space.Position[index]);
             int parent = model.Bones[index].Parent;

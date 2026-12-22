@@ -10,9 +10,18 @@ public sealed partial class Assets
     {
         // Build parent-first poses. glTF's node indices and joint palette order are independent.
         // Every mesh node becomes a part: a skinned node deforms with its skin, any other mesh follows its node.
-        public SkinnedModel Skin()
+        // The primitives of one node that share a mapped material become a part of their own.
+        public SkinnedModel Skin(SceneBudget budget)
         {
-            var scene = Scene(skinned: true);
+            var scene = Scene(skinned: true, textured: true);
+            var diagnostics = new List<string>();
+            Slot[] slots = [];
+            if (Table(root, "textures").Length > 0)
+            {
+                _skipTextures = true;
+                diagnostics.AddRange(ExtensionDiagnostics());
+                slots = SceneMaterials(budget, diagnostics);
+            }
             var skins = Table(root, "skins");
             if (skins.Length > 64 || _nodes.Length is 0 or > 1024)
                 throw new InvalidDataException("Expected up to 64 GLB skins and up to 1024 nodes.");
@@ -70,16 +79,20 @@ public sealed partial class Assets
                 return palettes[index] = (joints, inverse);
             }
 
-            var parts = new SkinPart[meshNodes.Count];
+            var parts = new List<SkinPart>(meshNodes.Count);
             var names = new HashSet<string>(StringComparer.Ordinal);
             int vertices = 0, indices = 0;
-            for (int p = 0; p < parts.Length; p++)
+            foreach (var (node, mesh, skinIndex) in meshNodes)
+            foreach (var group in _meshes[mesh].GetProperty("primitives").EnumerateArray().GroupBy(Mapped))
             {
-                var (node, mesh, skinIndex) = meshNodes[p];
+                int p = parts.Count;
+                if (p == 1024) throw new InvalidDataException("Expected up to 1024 parts in a GLB rig.");
+                var slot = group.Key < 0 ? null : slots[group.Key];
                 _vertices.Clear();
                 _indices.Clear();
+                List<Vector2>? secondary = slot == null ? null : [];
                 string name = Name(_nodes[node], Name(_meshes[mesh], $"part-{p}"));
-                if (!names.Add(name)) name = $"{name}-{p}";
+                if (!names.Add(name) && !names.Add(name = $"{name}-{slot?.Name ?? $"{p}"}")) names.Add(name = $"{name}-{p}");
                 if (skinIndex >= 0)
                 {
                     if (skinIndex >= skins.Length) throw new InvalidDataException("GLB mesh node names a missing skin.");
@@ -87,18 +100,18 @@ public sealed partial class Assets
                     // glTF skinned positions transform through the joints. Applying the mesh node's
                     // world transform here as well would move vertices twice under a common parent.
                     List<SkinWeights> weights = [];
-                    foreach (var primitive in _meshes[mesh].GetProperty("primitives").EnumerateArray())
-                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, joints.Length);
+                    foreach (var primitive in group)
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, weights, joints.Length, slot, secondary);
                     if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
-                    parts[p] = new SkinPart(name, new Mesh(_vertices.ToArray(), _indices.ToArray()), joints, inverse, weights.ToArray());
+                    parts.Add(new SkinPart(name, Build(slot, secondary), joints, inverse, weights.ToArray()));
                 }
                 else
                 {
                     // A rigid mesh stays in its node's space and follows the node.
-                    foreach (var primitive in _meshes[mesh].GetProperty("primitives").EnumerateArray())
-                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity);
+                    foreach (var primitive in group)
+                        Append(primitive, Matrix4x4.Identity, Matrix4x4.Identity, mapped: slot, secondary: secondary);
                     if (_indices.Count == 0) throw new InvalidDataException($"The GLB mesh '{name}' has no triangles.");
-                    parts[p] = SkinPart.Rigid(name, new Mesh(_vertices.ToArray(), _indices.ToArray()), nodeMap[node]);
+                    parts.Add(SkinPart.Rigid(name, Build(slot, secondary), nodeMap[node]));
                 }
                 vertices += _vertices.Count;
                 indices += _indices.Count;
@@ -107,7 +120,18 @@ public sealed partial class Assets
             }
             _vertices.Clear();
             _indices.Clear();
-            return new SkinnedModel(parts, bones.ToArray(), Animations(nodeMap));
+            return new SkinnedModel(parts.ToArray(), bones.ToArray(), Animations(nodeMap)) { Diagnostics = diagnostics.AsReadOnly() };
+
+            // The primitive's material when it has a texture to keep, or -1.
+            int Mapped(JsonElement primitive)
+            {
+                int material = OptionalIndex(primitive, "material", _materials.Length);
+                return material >= 0 && slots.Length > 0 && Enumerable.Range(0, 5).Any(i => slots[material].Maps[i] != null) ? material : -1;
+            }
+
+            Mesh Build(Slot? slot, List<Vector2>? secondary) => slot == null
+                ? new(_vertices.ToArray(), _indices.ToArray())
+                : new(_vertices.ToArray(), _indices.ToArray()) { Material = slot.Factors, Maps = slot.Maps, Uv1 = secondary!.ToArray() };
 
             void VisitBone(int id, int parent, int depth)
             {

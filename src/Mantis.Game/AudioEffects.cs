@@ -396,10 +396,11 @@ internal sealed class DelayProcessor : EffectProcessor
         {
             // Glide toward a new time at most half a sample per sample.
             _delay += Math.Clamp(_targetDelay - _delay, -.5f, .5f);
-            float read = _write - _delay;
-            if (read < 0) read += length;
-            int index = (int)read;
-            float fraction = read - index;
+            // Wrap whole samples only. Adding the length to a tiny negative float can round to the length itself.
+            int whole = (int)MathF.Ceiling(_delay);
+            float fraction = whole - _delay;
+            int index = _write - whole;
+            if (index < 0) index += length;
             int next = index + 1 == length ? 0 : index + 1;
             float l = _left[index] + fraction * (_left[next] - _left[index]);
             float r = _right[index] + fraction * (_right[next] - _right[index]);

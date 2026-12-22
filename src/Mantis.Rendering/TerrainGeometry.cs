@@ -21,6 +21,7 @@ public sealed class TerrainGeometry : IDisposable
         public readonly float[] Errors = new float[Levels];
         public Vector3 Min, Max;
         public Batch Batch;
+        public ShaderMaterial? Shading;
         public int Key = -1;
     }
 
@@ -30,6 +31,9 @@ public sealed class TerrainGeometry : IDisposable
     // Tiles with the same level and neighbors share their indices.
     private readonly Dictionary<int, uint[]> _indices = [];
     private bool _disposed;
+
+    /// <summary>Draw with <see cref="Shading"/> or <see cref="Material"/> and no tint.</summary>
+    public TerrainGeometry(Terrain terrain) : this(terrain, static (_, _) => Vector4.One) { }
 
     /// <param name="terrain">The terrain to draw.</param>
     /// <param name="color">Linear RGBA tint for a world position and its surface normal.</param>
@@ -64,9 +68,36 @@ public sealed class TerrainGeometry : IDisposable
         }
     }
 
+    /// <summary>
+    /// Give <see cref="Shading"/> the shares of these materials. The surface shader has to declare a "2d" texture
+    /// named weights. Each tile binds its own, with the first material in red, and instance colors hold what maps
+    /// world X and Z into it: i.instance.zw + i.position.xz * i.instance.xy.
+    /// </summary>
+    public TerrainMaterials? Materials
+    {
+        get;
+        set
+        {
+            field = value;
+            Clear();
+        }
+    }
+
+    /// <summary>Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.</summary>
+    public int WeightDetail
+    {
+        get;
+        set
+        {
+            if (value is < 1 or > 4) throw new ArgumentOutOfRangeException(nameof(value), "Expected 1 to 4 weights per quad.");
+            field = value;
+            Clear();
+        }
+    } = 2;
+
     public int CachedTiles => _tiles.Count;
 
-    /// <summary>Drop all cached meshes, for example after changing what the color function returns.</summary>
+    /// <summary>Drop all cached meshes and weights, for example after changing what the color function or a mask returns.</summary>
     public void Clear() => _tiles.Clear();
 
     public void Dispose()
@@ -78,7 +109,7 @@ public sealed class TerrainGeometry : IDisposable
 
     private void Restyle()
     {
-        foreach (var entry in _tiles.Values) entry.Key = -1;
+        foreach (var entry in _tiles.Values) (entry.Key, entry.Shading) = (-1, null);
     }
 
     private void Invalidate(TerrainArea area)
@@ -88,7 +119,7 @@ public sealed class TerrainGeometry : IDisposable
             _tiles.Remove(TerrainTile.FromQuad(area.X0, area.Z0));
             return;
         }
-        // Normals also depend on the samples next to a changed one.
+        // Normals and weights also depend on the samples next to a changed one.
         for (int z = (area.Z0 - 1) >> 5; z <= area.Z1 >> 5; z++)
             for (int x = (area.X0 - 1) >> 5; x <= area.X1 >> 5; x++) _tiles.Remove(new(x, z));
     }
@@ -146,13 +177,45 @@ public sealed class TerrainGeometry : IDisposable
         if (entry.Key == key) return entry.Batch;
         if (!_indices.TryGetValue(key, out var indices)) _indices.Add(key, indices = Index(key));
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
-        var mesh = new Mesh(entry.Vertices[level] ??= Vertices(tile, 1 << level), indices) { Material = Material, Shading = Shading };
+        var mesh = new Mesh(entry.Vertices[level] ??= Vertices(tile, 1 << level), indices) { Material = Material, Shading = Shade(tile, entry) };
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
-        var instances = entry.Batch.Instances ?? [new Instance(Matrix4x4.CreateTranslation(origin), Vector4.One)];
+        var instances = entry.Batch.Instances ?? [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin))];
         entry.Batch = new Batch(mesh, instances) { StaticTransforms = true };
         entry.Key = key;
         return entry.Batch;
     }
+
+    // Weights lie on the tile's edges too, at the centers of the outer texels. Neighbors compute the same values there,
+    // so filtering needs no border and leaves no seam.
+    private Vector4 WeightTransform(Vector3 origin)
+    {
+        int quads = Size * WeightDetail, side = quads + 1;
+        float scale = quads / (_terrain.TileSize * side);
+        return new(scale, scale, .5f / side - origin.X * scale, .5f / side - origin.Z * scale);
+    }
+
+    private ShaderMaterial? Shade(TerrainTile tile, Entry entry)
+    {
+        if (Materials is not { } materials || Shading is not { } shading) return Shading;
+        if (entry.Shading != null) return entry.Shading;
+        int detail = WeightDetail, side = Size * detail + 1, at = 0;
+        var samples = _terrain.Samples(tile);
+        var pixels = new byte[side * side * 4];
+        for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                int i = Math.Min(x / detail, Size - 1), j = Math.Min(z / detail, Size - 1);
+                Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, _terrain.CellSize,
+                    out float height, out var gradient);
+                var weights = materials.Blend((float)((tile.X * Size + (double)x / detail) * _terrain.CellSize),
+                    (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length()) * 255 + new Vector4(.5f);
+                for (int k = 0; k < 4; k++) pixels[at++] = (byte)weights[k];
+            }
+        var image = new Atlas(side, side, pixels);
+        return entry.Shading = shading.With("weights", new TextureMap(image, 0, ClampToEdge, ClampToEdge, Linear, Linear));
+    }
+
+    private const int ClampToEdge = 33071, Linear = 9729;
 
     private Entry Get(TerrainTile tile)
     {

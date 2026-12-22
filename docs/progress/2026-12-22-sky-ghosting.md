@@ -1,0 +1,7 @@
+**Background motion under temporal anti-aliasing.** Fixes a report from a game built on Mantis.
+
+A sky with `DepthWrite = false` left faint copies of buildings behind while the camera turned. Such a sky draws no motion vectors, so [the resolve](../../src/Mantis.Graphics/Shaders/taa.frag) treated its pixels as still and kept half of their old color without clipping. An empty background had the same fault.
+
+The motion pass now starts with one triangle at the far plane, [farmotion.vert.wgsl](../../src/Mantis.Graphics/Shaders/farmotion.vert.wgsl), which writes the motion of a point infinitely far away. Only the camera's rotation and projection move it. Every surface draws over it. It works in the separate motion pass and in the shared depth prepass, so a game with `FuseMotion` keeps its single pass over the world. An orthographic camera has no such point and keeps the previous behavior. [Motion blur](../post-effects.md#motion-blur) reads the same vectors, so an uncovered background now blurs with a turning camera.
+
+`dotnet run tests/temporal-smoke.cs` turns the camera past a tower against an empty background. Before the change the tower's copy differed from the background by up to 43/255 on lavapipe. It is now 0/255 on lavapipe and SwiftShader, at review and cinematic quality. Apple and Windows hardware were not tested. Clouds or stars that move within a sky that skips depth still have no motion vectors of their own.
