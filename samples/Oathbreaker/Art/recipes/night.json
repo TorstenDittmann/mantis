@@ -37,6 +37,19 @@
           1
         ]
       }
+    },
+    "night_glint": {
+      "source": "night/glint.glsl",
+      "vertex": "night/glint.vert.glsl",
+      "lighting": "unlit"
+    },
+    "night_mark": {
+      "source": "night/mark.glsl",
+      "vertex": "night/mark.vert.glsl"
+    },
+    "night_bat": {
+      "source": "night/bat.glsl",
+      "vertex": "night/bat.vert.glsl"
     }
   },
   "screens": {

@@ -41,7 +41,7 @@ public sealed class ProjectGame : CommandGame
         var move = Vector3.Transform(new((float)input.MoveX, 0, (float)-input.MoveY), Turn.Yaw(_camera.Yaw));
         var flat = new Vector2(move.X, move.Z); if (flat.LengthSquared() > 1) flat = Vector2.Normalize(flat);
         _world.Advance(new(flat, (input.Held & PlayerButtons.Sprint) != 0 ? Pace.Sprint : Pace.Run));
-        _camera.Tick(new(_world.Hero.Feet));
+        _camera.Tick(new(_world.Hero.Feet)); Studio.Prompt(_world);
         _night.Tick(_world);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
     }
