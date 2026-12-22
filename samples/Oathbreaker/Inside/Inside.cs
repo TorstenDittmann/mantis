@@ -9,19 +9,10 @@ internal sealed class Inside : Place
 {
     public override void Lay(Level level)
     {
-        // Stairs down from the ward, then the crypt.
-        level.Slope(StairWest, StairEast, StairNorth, StairSouth, CryptFloor, 0);
-        level.Box(StairWest - .5f, StairWest, CryptFloor, 0, StairNorth, StairSouth); level.Box(StairEast, StairEast + .5f, CryptFloor, 0, StairNorth, StairSouth);
-        level.Box(VaultWest - 1, CryptEast + 1, CryptFloor - 1, CryptFloor, CryptNorth - 6, StairSouth);
-        level.Box(CryptEast, CryptEast + 1, CryptFloor, CryptCeiling, CryptNorth, StairNorth); level.Box(VaultWest, CryptEast, CryptFloor, CryptCeiling, CryptNorth - 1, CryptNorth);
-        level.Box(CryptWest, StairWest, CryptFloor, CryptCeiling, StairNorth, StairNorth + 1); level.Box(StairEast, CryptEast, CryptFloor, CryptCeiling, StairNorth, StairNorth + 1);
-        level.Box(CryptWest - 1, CryptWest, CryptFloor, CryptCeiling, VaultSouth, StairNorth); level.Box(VaultWest, CryptWest, CryptFloor, CryptCeiling, VaultSouth, VaultSouth + 1);
-        level.Box(VaultWest - 1, VaultWest, CryptFloor, CryptCeiling, CryptNorth, VaultSouth);
-        // Up into the chapel along its east wall.
-        level.Slope(CryptExit.X - 1, CryptExit.X + 1, CryptNorth, CryptNorth + 12, 0, CryptFloor);
+        Crypt.Lay(level);
         // The chapel: floor with a hole for those stairs, walls, galleries.
         level.Box(-ChapelHalf, CryptExit.X - 1, CryptCeiling, 0, ChapelNorth, ChapelSouth); level.Box(CryptExit.X + 1, ChapelHalf, CryptCeiling, 0, ChapelNorth, ChapelSouth);
-        level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, CryptNorth + 12, ChapelSouth); level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, ChapelNorth, CryptNorth);
+        level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, CryptStones.ShaftSouth, ChapelSouth); level.Box(CryptExit.X - 1, CryptExit.X + 1, CryptCeiling, 0, ChapelNorth, CryptNorth);
         level.Box(-ChapelHalf - 1, -ChapelHalf, 0, Gallery, ChapelNorth, ChapelSouth); level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery + 3, ChapelTall, ChapelNorth, ChapelSouth);
         level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery, Gallery + 3, ChapelNorth, RoofBridgeZ - RoofBridgeHalf); level.Box(-ChapelHalf - 1, -ChapelHalf, Gallery, Gallery + 3, RoofBridgeZ + RoofBridgeHalf, ChapelSouth);
         level.Box(ChapelHalf, ChapelHalf + 1, 0, ChapelTall, ChapelNorth, ChapelSouth);
@@ -41,14 +32,15 @@ internal sealed class Inside : Place
         GreatHall.Lay(level); _ruin.Lay(level);
     }
 
-    private readonly Ruin _ruin = new();
-    public override void Reset() => _ruin.Reset();
-    public override void Tick(World world) => _ruin.Tick(world);
+    private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new();
+    public override void Reset() { _ruin.Reset(); _crypt.Reset(); }
+    public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); }
     public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);
 
     private GreatHall? _hall;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight);
         if (sight.Eye.Z < HallSouth + 14) (_hall ??= new(_ruin)).Draw(scene, world, sight);
     }
 }

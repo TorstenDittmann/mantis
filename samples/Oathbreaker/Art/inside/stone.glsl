@@ -4,7 +4,7 @@
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
 //   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
-//   dust   rgb of what settles on top, height in metres below which damp climbs the wall
+//   dust   rgb of what settles on top, height in metres below which damp climbs the wall, none at zero
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz + i.instance.x * vec3(3.17, 1.73, 2.39); float stone = floor(i.color.w + .5), seed = stone * 7.3 + i.instance.x * 13.7;
@@ -31,7 +31,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Grime gathers where hands, rain and brooms never reach, and runs down in streaks.
     float closed = 1. - open, hollow = clamp((.47 - bend) * 4., 0., 1.);
     float grime = worn.x * smoothstep(.18, .85, closed * 1.05 + .55 * hollow + .5 * (cloud - .5) + .35 * (.5 - g.b));
-    float streak = texture(relief, vec2((i.position.x + i.position.z) * .55, i.position.y * .035)).b; grime = max(grime, worn.x * .55 * smoothstep(.55, .85, streak + .25 * (cloud - .5)) * (1. - abs(n.y)));
+    float streak = texture(relief, vec2((i.position.x + i.position.z) * .37, i.position.y * .035), 2.6).b; grime = max(grime, worn.x * .55 * smoothstep(.55, .85, streak + .25 * (cloud - .5)) * (1. - abs(n.y)));
     c = mix(c, c * vec3(.20, .17, .15), grime); rough = mix(rough, .92, grime);
     c = mix(c, tone.rgb * 1.42, worn.y * rubbed * (1. - .7 * grime)); rough -= .12 * rubbed * worn.y;
     c *= 1. - .80 * clamp(i.instance.y * (.55 + .9 * cloud), 0., 1.);
@@ -42,7 +42,7 @@ void surface(inout Surface s, SurfaceInput i) {
         float thin = .030 * smoothstep(-.12, .12, w) * burst, line = max(smoothstep(thin, thin * .35, abs(v)), smoothstep(.020, .007, abs(w)) * .8); c *= 1. - .90 * line; rough = mix(rough, .97, line); c = mix(c, tone.rgb * 1.35, .5 * smoothstep(thin * 3., thin, abs(v)) * (1. - line) * burst); slope *= 1. + line;
     }
     // Water darkens stone and fills its pores.
-    float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a * .2, i.position.y + 1.4 * (cloud - .5)) * step(.01, dust.a), 0., 1.) * (.6 + .5 * cloud);
+    float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a - 1.7, i.position.y + 1.4 * (cloud - .5)) * step(.01, abs(dust.a)), 0., 1.) * (.6 + .5 * cloud);
     c *= 1. - .52 * damp; rough = mix(rough, .30 + .22 * f.b, damp * .85); slope *= 1. - .45 * damp;
     // Dust lies on ledges, thin at their edges.
     float lying = i.instance.z * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;

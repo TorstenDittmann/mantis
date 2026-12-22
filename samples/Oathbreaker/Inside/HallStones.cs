@@ -151,9 +151,6 @@ internal static class HallStones
     /// <summary>Set something that burns, and remember its flames.</summary>
     private static void Burning(int cell, string name, Vector3 at, float turn, int hangs = 0, float late = 0)
     {
-        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late);
-        void Light(Vector3 wick, float size, float bright = 1) => Flames.Add((of, new(Flame.Candle, Vector3.Transform(wick, place), size, 1, bright)));
-        if (name == "brazier") Flames.Add((of, new(Flame.Brazier, at + new Vector3(0, .98f, 0), .8f))); else if (name == "tree") foreach (var (foot, tall) in Wicks.Tree) Light(foot + new Vector3(0, tall + .004f, 0), 1); else if (name == "crown") foreach (var (foot, tall) in Wicks.Crown) Light(foot + new Vector3(0, tall + .004f, 0), 1.1f);
-        else { var hill = Wicks.Hills[name[^1] - '0']; float reach = hill.Max(c => new Vector2(c.Foot.X, c.Foot.Z).Length()); foreach (var (foot, tall, _) in hill) Light(foot + new Vector3(0, Wicks.Mound(new Vector2(foot.X, foot.Z).Length(), reach) + tall + .004f, 0), .9f, .45f); }
+        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late); foreach (var fire in MantisProject.Burning.Of(name, place)) Flames.Add((of, fire));
     }
 }

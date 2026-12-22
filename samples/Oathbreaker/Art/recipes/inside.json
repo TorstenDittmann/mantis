@@ -1,4 +1,54 @@
 {
+  "globals": {
+    "tread0": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread1": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread2": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread3": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread4": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread5": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread6": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread7": [
+      0,
+      0,
+      -99,
+      0
+    ]
+  },
   "scenes": {
     "inside_maps": "inside/maps.glb"
   },
@@ -76,6 +126,9 @@
         "iron": "2d",
         "cloth": "2d"
       }
+    },
+    "inside_water": {
+      "source": "inside/water.glsl"
     }
   },
   "textures": {

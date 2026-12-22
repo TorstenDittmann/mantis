@@ -23,12 +23,16 @@ internal sealed partial class Outside : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
+        if (Hidden(world, sight.Eye)) return;
         if (_land == null) Build();
         _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
         Sanctuary.Lights(sight);
         foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
+
+    /// <summary>Deep in the crypt, and in the hall while its vault still holds, nothing of the outside can be seen.</summary>
+    private static bool Hidden(World world, Vector3 eye) => eye.Y < -1 && eye.Z < StairNorth - 5 && eye.Z > CryptNorth - 1 || eye.Z < HallSouth - 2 && eye.Z > HallNorth && Abs(eye.X) < HallHalf && eye.Y < HallTall && world.Level.Holes.Count == 0;
 
     private void Build()
     {

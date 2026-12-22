@@ -89,6 +89,7 @@ internal sealed class Soundscape
             case "step": Step(world, at, s, cue.Who); break;
             case "land": Play(world, "step_" + Rooms.Under(at), at, 1, 4, 40, pitch: .82f); Play(world, "harness", at, .8f, 4, 30, pitch: .9f); if (s > .6f) Play(world, "mail", at, .35f * s, 4, 30, pitch: .8f); break;
             case "fall": Play(world, kind == Body.Flesh ? "step_dirt" : "fall", at, 1, 5, 50, pitch: kind == Body.Flesh ? .7f : 1, priority: 2); break;
+            case "bones": Play(world, "rubble", at, .10f + .30f * Min(1, s), 3 + 4 * s, 20 + 25 * s, pitch: 1.9f, priority: 1); break;
             case "rubble": Play(world, "rubble", at, .5f + .5f * Min(1, s), 5 + 5 * s, 60 + 60 * s, pitch: 1.15f - .3f * Min(1.5f, s), priority: 2); break;
         }
     }
