@@ -17,6 +17,7 @@ namespace MantisProject;
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
+///   OATH_STILL=0                  draw as in play even with a stage or an eye: smoothed over time, with reflections of the last frame. For sequences
 /// </summary>
 internal static class Studio
 {

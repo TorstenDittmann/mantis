@@ -10,7 +10,7 @@ namespace MantisProject;
 internal sealed class Night
 {
     /// <summary>The picture is one frame taken for review, so nothing may rely on the frames before it.</summary>
-    private static readonly bool Still = Studio.Stage != null || Studio.Eye != null;
+    private static readonly bool Still = (Studio.Stage != null || Studio.Eye != null) && Environment.GetEnvironmentVariable("OATH_STILL") != "0";
 
     private readonly ShaderMaterial _sky;
     private readonly ScreenEffect _film;
@@ -127,6 +127,8 @@ internal sealed class Night
         foreach (float z in (ReadOnlySpan<float>)[-60, -76]) lights.Add(LocalLight.Point(new(0, HallFloor + 9.2f, z), new(5.6f, 2.6f, 1.0f), 17) with { Scatter = 0, Specular = 0 });
     }
 
+    private static float Noise(float x) { float i = MathF.Floor(x), f = x - i; f = f * f * (3 - 2 * f); return Hash(i) + (Hash(i + 1) - Hash(i)) * f; static float Hash(float n) { float s = MathF.Sin(n * 127.1f) * 43758.547f; return s - MathF.Floor(s); } }
+
     private (int, EnvironmentMap, ReflectionProbe) Morning(float day, int step)
     {
         return (step, Skies.Between(_open, _day, day), _rooms[2] with { Map = Skies.Between(_rooms[2].Map, _lit, day) });
@@ -148,6 +150,8 @@ internal sealed class Night
                 Fog = float.Lerp(mood.Fog, .026f, day), Red = mood.Red * (1 - day), Warmth = float.Lerp(mood.Warmth, .10f, day), Contrast = float.Lerp(mood.Contrast, 1.05f, day), Vignette = mood.Vignette * (1 - .4f * day),
             };
         }
+        // Clouds pass before the moon.
+        float veil = Noise(time * .055f) * .65f + Noise(time * .13f + 40) * .35f; if (up <= 0) mood = mood with { Moon = mood.Moon * (1.06f - .42f * Skies.Smooth(.48f, .80f, veil)) };
         scene.HdrExposure = mood.Exposure;
         scene.SunLight = mood.Moon * open;
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
