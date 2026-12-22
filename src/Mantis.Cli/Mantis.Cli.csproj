@@ -32,6 +32,13 @@
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <ProjectReference Include="../../samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
   </ItemGroup>
+  <!-- The packaged SDK has no CLI project to read its version from. -->
+  <Target Name="WriteSdkVersion" BeforeTargets="GenerateNuspec;_GetPackageFiles">
+    <WriteLinesToFile File="$(IntermediateOutputPath)VERSION" Lines="$(Version)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)VERSION" Pack="true" PackagePath="$(SdkFolder)/" />
+    </ItemGroup>
+  </Target>
   <!-- Ship the project runtime and host templates without a source checkout,
        examples, tests, build directories or any user's games. -->
   <ItemGroup>

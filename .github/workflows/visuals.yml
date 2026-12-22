@@ -83,6 +83,9 @@ jobs:
       - name: Verify profile reload, backup recovery and replay isolation
         if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
+      - name: Crash a game on the main, worker and audio threads, read the reports and play one again
+        if: matrix.shard == 'input'
+        run: dotnet run tests/crash-smoke.cs
       - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
         if: matrix.shard == 'export'
         run: dotnet run tests/cross-export-smoke.cs -- --run

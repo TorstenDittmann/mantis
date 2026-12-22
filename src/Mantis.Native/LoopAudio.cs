@@ -79,6 +79,9 @@ public sealed class LoopAudio : IDisposable
     public int Dropped => _player.Dropped;
     /// <summary>The audio driver once a voice opened the device, such as pulseaudio or dummy. Null headless or without a device.</summary>
     public string? Driver => _device?.Driver;
+    /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>
+    public int Faults => _device?.Faults ?? 0;
+    internal NativeAudio? Device => _device;
     /// <summary>The device's mixing rate. Zero headless.</summary>
     public int SampleRate => _device?.SampleRate ?? 0;
 
@@ -186,7 +189,7 @@ public sealed class LoopAudio : IDisposable
         {
             ["headless"] = Headless, ["driver"] = Driver, ["sampleRate"] = SampleRate, ["muted"] = Muted, ["ticks"] = _ticks,
             ["clipsQueued"] = _device?.ClipsQueued ?? 0, ["loopsStarted"] = _device?.LoopsStarted ?? 0,
-            ["underruns"] = _device?.Underruns ?? 0,
+            ["underruns"] = _device?.Underruns ?? 0, ["faults"] = Faults,
             ["stolen"] = Stolen, ["dropped"] = Dropped, ["rumbles"] = _rumbles
         };
         if (_voices is { Logging: true } voices)

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Core;
@@ -8,6 +9,7 @@ using Mantis.Native;
 using Mantis.Rendering;
 using MantisProject;
 
+CrashReporter? crashes = null;
 try
 {
     if (args.Length == 0) args = ["play"];
@@ -95,11 +97,16 @@ try
         if (!soundPath.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || Path.Exists(soundPath))
             throw new ArgumentException("Choose a new WAV path for the sound.");
     }
+    // Reports are for players, so only play writes them. Until the game names itself, they go by its product name.
+    var assembly = typeof(ProjectGame).Assembly;
+    if (mode == "play")
+        crashes = new CrashReporter(assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? "Game", assembly);
     Mantis.Game.Game game = new ProjectGame();
+    if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
-        throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode}.");
+        throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
     if (game.Cinematic) is3D = true;
     string? profiles = null;
@@ -111,22 +118,30 @@ try
         profiles = Path.Combine(local, "Mantis", "Profiles");
         player.Profile.OpenFiles(profiles);
     }
+    if (mode == "play" && from == null && tick < 0 && game is ICrashReportGame crashed && crashes?.TakePrevious() is { } previousCrash)
+        crashed.PreviousCrash(previousCrash);
     GameSession session;
     string? runId = null;
     if (from != null)
     {
-        session = GameSession.VerifyRecording(game, from, out runId);
+        try { session = GameSession.VerifyRecording(game, from, out runId); }
+        catch (Exception e) when (e is InvalidDataException or IOException or JsonException) { throw new UsageException(e.Message, e); }
         if (tick > session.LastTick)
-            throw new ArgumentException($"Trace ends at tick {session.LastTick}.");
+            throw new UsageException($"Trace ends at tick {session.LastTick}.");
     }
     else session = new GameSession(game, seed);
     if (reloadSignal != null) session.KeepInputHistory();
+    if (crashes != null)
+    {
+        session.KeepRecentInputs();
+        crashes.Session = session;
+    }
 
     if (tick < 0) tick = mode == "capture" && from != null ? session.LastTick : 0;
     // Motion compares two frames, so draw the previous tick first.
     int first = debug == DebugView.Motion && tick > 0 ? tick - 1 : tick;
     if (session.Seek(first) != first)
-        throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
+        throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
         ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
@@ -134,6 +149,7 @@ try
     {
         ProfileFrames = mode == "benchmark", Debug = debug, KeepPixels = pixelX >= 0
     };
+    crashes?.Attach(host);
     if (pixelX >= width || pixelY >= height)
         throw new ArgumentException($"--x and --y must lie inside the {width} by {height} frame.");
     int litFrames = 0, lastLitSamples = 1;
@@ -334,7 +350,7 @@ try
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
-        ["underruns"] = audio.Underruns }
+        ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }
     }.ToJsonString();
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
@@ -353,6 +369,8 @@ try
         bool editing = Editing();
         while (true)
         {
+            crashes?.Frame(game.Tick);
+            crashes?.Check(sound);
             foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;
@@ -666,6 +684,7 @@ try
 catch (Exception ex)
 {
     Console.Error.WriteLine($"Mantis native host: {ex.Message}");
+    if (ex is not UsageException && crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
     return 2;
 }
 
@@ -690,6 +709,9 @@ static string Capture(string path, Func<string> describe, Action<string> draw)
         File.Delete(temp + ".json");
     }
 }
+
+// A mistake in the command, not a crash.
+internal sealed class UsageException(string message, Exception? inner = null) : ArgumentException(message, inner);
 
 // Receipts are JSON nodes rather than anonymous objects, so trimmed exports serialize them without reflection.
 internal static class Json

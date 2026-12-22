@@ -17,7 +17,8 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     internal const int Dry = 0, Wet = 1, Puddles = 2, Snow = 3, Flash = 4, Rain = 5, Clear = 6, Snowfall = 7,
-        Driven = 8, Timeline = 9, Porch = 10, PorchClear = 11, Ripples = 12;
+        Driven = 8, Timeline = 9, Porch = 10, PorchClear = 11, Ripples = 12, OwnDrops = 13,
+        BlackDrops = 14, BrightDrops = 15, RingsOnly = 16, OwnFlakes = 17;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.42f, .4f, .37f, 1), 0, .85f)
@@ -94,10 +95,16 @@ internal static partial class Program
             PorchClear => new Weather { Wetness = 1, Puddles = .55f, Shelters = [Canopy] },
             // Rain on puddles without the atmosphere: ripples but no streaks.
             Ripples => new Weather { Rain = 1, Wetness = 1, Puddles = .55f, Shelters = shelters },
+            // The rain of a game that draws its own drops: haze and rings without streaks.
+            OwnDrops => new Weather { Rain = 1, Streaks = 0, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
+            BlackDrops => new Weather { Rain = 1, DropColor = default, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
+            BrightDrops => new Weather { Rain = 1, DropColor = new(3), Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
+            RingsOnly => new Weather { Ripples = 1, Wetness = 1, Puddles = .55f, Wind = windVector, Shelters = shelters },
+            OwnFlakes => new Weather { Snow = 1, Flakes = 0, SnowCover = .9f, Wind = windVector, Shelters = shelters },
             _ => null
         };
         // Falling rain and snow draw in the atmosphere stage. A clear atmosphere adds no fog.
-        if (variant is Rain or Clear or Snowfall or Timeline or Porch or PorchClear)
+        if (variant is Rain or Clear or Snowfall or Timeline or Porch or PorchClear or >= OwnDrops)
             result.Atmosphere = new Atmosphere { Density = 0, Ambient = new(.05f, .055f, .065f), Steps = 4, LocalLights = 0 };
         result.Add(Sky, Matrix4x4.CreateScale(100), Vector4.One);
         result.Add(Stone, Matrix4x4.CreateScale(40, 1, 40) * Matrix4x4.CreateTranslation(0, -.5f, 0), Vector4.One);
