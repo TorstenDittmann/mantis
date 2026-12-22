@@ -51,6 +51,17 @@ public sealed class InstanceBlocks
     /// <summary>Upper corner of one block's world bounds.</summary>
     public Vector3 Max(int block) => _max[block];
 
+    /// <summary>The union of all blocks.</summary>
+    internal BatchBounds Box
+    {
+        get
+        {
+            var (min, max) = (new Vector3(float.PositiveInfinity), new Vector3(float.NegativeInfinity));
+            for (int i = 0; i < Count; i++) (min, max) = (Vector3.Min(min, _min[i]), Vector3.Max(max, _max[i]));
+            return new(min, max);
+        }
+    }
+
     /// <summary>
     /// 1 when no instance mirrors the mesh, -1 when every instance does and 0 when the batch mixes both.
     /// An instance mirrors when the determinant of its model matrix is negative, as the lit programs decide.
@@ -62,31 +73,42 @@ public sealed class InstanceBlocks
     {
         var instances = batch.Instances;
         var blocks = Cache.GetValue(instances, static _ => new InstanceBlocks());
-        if (blocks._valid && !ReferenceEquals(blocks._vertices, batch.Mesh.Vertices))
+        // ResidentGroups measures new batches on a worker, which can share arrays with the frame being drawn.
+        // The first measurement decides whose vertices the entry belongs to.
+        if (!Volatile.Read(ref blocks._valid))
+            lock (blocks)
+                if (!blocks._valid)
+                {
+                    blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
+                    return blocks;
+                }
+        if (!ReferenceEquals(blocks._vertices, batch.Mesh.Vertices))
         {
-            blocks._others ??= new();
-            blocks = blocks._others.GetValue(batch.Mesh.Vertices, static _ => new InstanceBlocks());
+            var others = LazyInitializer.EnsureInitialized(ref blocks._others, static () => new());
+            blocks = others.GetValue(batch.Mesh.Vertices, static _ => new InstanceBlocks());
         }
-        blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
+        if (!blocks.Current(batch.Mesh, instances, batch.InstanceRevision))
+            lock (blocks) blocks.Refresh(batch.Mesh, instances, batch.InstanceRevision);
         return blocks;
     }
+
+    private bool Current(Mesh mesh, Instance[] instances, ulong revision) =>
+        Volatile.Read(ref _valid) && ReferenceEquals(_vertices, mesh.Vertices) && _vertexRevision == mesh.VertexRevision &&
+        ReferenceEquals(_skin, mesh.Skin) && _skinRevision == (mesh.Skin?.Revision ?? 0) &&
+        _instanceRevision == revision && _sway == (mesh.Surface == Surface.Foliage) && Count == (instances.Length + Size - 1) / Size;
 
     private void Refresh(Mesh mesh, Instance[] instances, ulong revision)
     {
         bool sway = mesh.Surface == Surface.Foliage;
         var skin = mesh.Skin;
         ulong skinRevision = skin?.Revision ?? 0;
-        if (_valid && ReferenceEquals(_vertices, mesh.Vertices) && _vertexRevision == mesh.VertexRevision &&
-            ReferenceEquals(_skin, skin) && _skinRevision == skinRevision &&
-            _instanceRevision == revision && _sway == sway && Count == (instances.Length + Size - 1) / Size)
-            return;
+        if (Current(mesh, instances, revision)) return;
         _vertices = mesh.Vertices;
         _vertexRevision = mesh.VertexRevision;
         _skin = skin;
         _skinRevision = skinRevision;
         _instanceRevision = revision;
         _sway = sway;
-        _valid = true;
         Count = (instances.Length + Size - 1) / Size;
         if (_min.Length < Count)
         {
@@ -135,6 +157,7 @@ public sealed class InstanceBlocks
             _min[block] = min;
             _max[block] = max;
         }
+        Volatile.Write(ref _valid, true);
     }
 
     internal static (Vector3 Center, Vector3 Radius) LocalBounds(Mesh mesh)
@@ -149,7 +172,7 @@ public sealed class InstanceBlocks
         if (mesh.Skin is { } skin)
             return ((skin.Min + skin.Max) * .5f, (skin.Max - skin.Min) * .5f, false);
         var bounds = Meshes.GetValue(mesh.Vertices, static _ => new MeshBounds { Revision = ulong.MaxValue });
-        if (bounds.Revision == mesh.VertexRevision) return (bounds.Center, bounds.Radius, bounds.Empty);
+        if (Volatile.Read(ref bounds.Revision) == mesh.VertexRevision) return (bounds.Center, bounds.Radius, bounds.Empty);
         var min = new Vector3(float.PositiveInfinity);
         var max = new Vector3(float.NegativeInfinity);
         foreach (ref readonly var vertex in mesh.Vertices.AsSpan())
@@ -160,7 +183,8 @@ public sealed class InstanceBlocks
         bounds.Empty = mesh.Vertices.Length == 0;
         bounds.Center = (min + max) * .5f;
         bounds.Radius = (max - min) * .5f;
-        bounds.Revision = mesh.VertexRevision;
+        // Last, so another thread that sees the revision also sees the box. Racing threads write equal values.
+        Volatile.Write(ref bounds.Revision, mesh.VertexRevision);
         return (bounds.Center, bounds.Radius, bounds.Empty);
     }
 

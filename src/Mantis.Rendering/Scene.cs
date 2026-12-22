@@ -409,6 +409,11 @@ public sealed class Scene
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;
     public List<Batch> Batches { get; } = [];
+    /// <summary>
+    /// Batches that hosts upload with this frame without drawing them, by who asked. ResidentGroups replaces its
+    /// own entry each frame until the swap that draws them.
+    /// </summary>
+    internal Dictionary<object, List<Batch>> Upcoming { get; } = [];
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>

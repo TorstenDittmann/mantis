@@ -112,6 +112,9 @@ jobs:
       - name: Compare resident direct and indirect draws on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/resident-smoke.cs
+      - name: Break walls in the background and compare every frame with a street built that way on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/groups-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
