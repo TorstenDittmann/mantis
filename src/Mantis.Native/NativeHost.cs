@@ -57,6 +57,8 @@ public sealed partial class NativeHost : GpuHost
         public (uint Width, uint Height) Pixels() =>
             window.PixelSize is var (w, h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
 
+        public double? RefreshRate => !window.Disposed && window.Monitor is { Current.RefreshRate: > 0 } monitor ? monitor.Current.RefreshRate : null;
+
         // The native handles behind the window, for the WebGPU surface.
         public SurfaceSource Surface()
         {

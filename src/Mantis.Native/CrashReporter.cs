@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -21,7 +20,7 @@ public sealed class CrashReporter : IDisposable
 {
     /// <summary>Reports kept per game. The oldest are deleted.</summary>
     public const int KeptReports = 10;
-    private const int KeptFrames = 120, KeptFaults = 3;
+    private const int KeptFrames = 60, KeptFaults = 3;
     private const string Crash = "crash-", Fault = "audio-", Seen = "seen.txt";
     // Written for people first. Every value is data in a local file, never markup.
     private static readonly JsonWriterOptions Layout = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
@@ -30,14 +29,13 @@ public sealed class CrashReporter : IDisposable
     private readonly Assembly? _assembly;
     private readonly int _main = Environment.CurrentManagedThreadId;
     private readonly Lock _gate = new();
-    private readonly double[] _frames = new double[KeptFrames];
     private readonly HashSet<string> _faults = [];
     private readonly LogTail _log = new();
     private readonly TextWriter _error, _output, _teedError, _teedOutput;
     private string _title;
     private string? _folder, _graphics, _graphicsVersion, _written;
     private readonly bool _ownFolder;
-    private long _lastFrame, _frameCount, _tick = -1;
+    private long _tick = -1;
     private bool _disposed;
 
     /// <summary>Start watching for crashes on every thread and remember recent console output.</summary>
@@ -99,17 +97,14 @@ public sealed class CrashReporter : IDisposable
     /// </summary>
     public Func<JsonNode?>? Details { get; set; }
 
-    /// <summary>Note the graphics device, so a report can name it after the host is gone.</summary>
-    public void Attach(GpuHost host) => (_graphics, _graphicsVersion) = (host.Driver, host.DriverVersion);
+    /// <summary>Note the graphics device and follow the host's frames, so a report can describe both after the host is gone.</summary>
+    public void Attach(GpuHost host) => (_graphics, _graphicsVersion, Trace) = (host.Driver, host.DriverVersion, host.Trace);
+
+    /// <summary>Where the report's recent frames come from.</summary>
+    internal FrameTrace? Trace { get; set; }
 
     /// <summary>Call once per drawn frame with the current tick.</summary>
-    public void Frame(long tick)
-    {
-        long now = Stopwatch.GetTimestamp();
-        if (_lastFrame != 0) _frames[_frameCount++ % KeptFrames] = Stopwatch.GetElapsedTime(_lastFrame, now).TotalMilliseconds;
-        _lastFrame = now;
-        Volatile.Write(ref _tick, tick);
-    }
+    public void Frame(long tick) => Volatile.Write(ref _tick, tick);
 
     /// <summary>Add a line to the log in the next report without printing it.</summary>
     public void Log(string message) => _log.Add(message);
@@ -269,14 +264,23 @@ public sealed class CrashReporter : IDisposable
     private void Frames(Utf8JsonWriter json)
     {
         json.WriteStartObject("frames");
-        long count = _frameCount;
-        int kept = (int)Math.Min(count, KeptFrames);
-        json.WriteNumber("drawn", count);
-        // Oldest first, in milliseconds from one frame to the next, on one line.
-        var times = new JsonArray();
-        for (int i = 0; i < kept; i++) times.Add((JsonNode)Math.Round(_frames[(count - kept + i) % KeptFrames], 2));
-        json.WritePropertyName("recentMs");
-        json.WriteRawValue(times.ToJsonString());
+        json.WriteNumber("drawn", Trace?.Frame ?? 0);
+        // Oldest first and one frame per line, so the times before a crash can be compared at a glance.
+        json.WriteStartArray("recent");
+        try
+        {
+            var buffer = new MemoryStream();
+            using (var recent = new Utf8JsonWriter(buffer))
+            {
+                recent.WriteStartObject();
+                if (Trace is { } trace) trace.WriteRecent(recent, KeptFrames);
+                recent.WriteEndObject();
+            }
+            if (JsonNode.Parse(buffer.ToArray())!["recentFrames"] is JsonArray frames)
+                foreach (var frame in frames) json.WriteRawValue(frame!.ToJsonString());
+        }
+        catch (Exception) { /* Another thread may still be drawing. The rest of the report matters more. */ }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 

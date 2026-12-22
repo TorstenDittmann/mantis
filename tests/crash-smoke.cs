@@ -66,7 +66,7 @@ return await Check.Run(async () =>
         Check.That(((string)report["game"]!["version"]!).StartsWith("1.2.3"), report["game"]!.ToJsonString());
         Check.That(((string)report["mantis"]!["version"]!).StartsWith("0."), report["mantis"]!.ToJsonString());
         Check.That(((string)report["graphics"]!["device"]!).Contains("vulkan"), report["graphics"]!.ToJsonString());
-        Check.That(report["frames"]!["recentMs"]!.AsArray().Count > 0, "No frame times");
+        Check.That(report["frames"]!["recent"]!.AsArray() is { Count: > 0 } frames && frames[^1]!["phaseMs"] is not null, "No frame times");
         Check.That(report["log"]!.AsArray().Any(line => ((string)line!).Contains("Reached tick 10 in ~/probe")), report["log"]!.ToJsonString());
         Check.That(report["error"]!["stack"]!.AsArray().Count > 1, "No stack");
         // The next start hears about it once.
