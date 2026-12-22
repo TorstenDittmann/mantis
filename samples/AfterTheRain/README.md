@@ -54,7 +54,7 @@ dotnet run tests/after-rain-smoke.cs -- --headless
 
 **Weather.** The [timeline](../../docs/weather.md) starts 150 seconds before the walk, so the street is soaked. After the rain, water still drips from the eaves and `Ripples` keeps a few rings in the puddles.
 
-**Fog.** Thin [fog](../../docs/atmosphere.md) puts a halo around every lantern. There is no sun and no moonlight, because the houses stand too close for either to reach the paving.
+**Fog.** Thin [fog](../../docs/atmosphere.md) puts a halo around every lantern. It marches one ray for each 2 x 2 pixels, which is enough for fog this soft. There is no sun and no moonlight, because the houses stand too close for either to reach the paving.
 
 ## Compare images
 
