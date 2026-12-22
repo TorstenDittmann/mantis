@@ -274,10 +274,10 @@ internal sealed class Masonry
                 built[g][level] = shape;
             }
         });
-        Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; var thin = new Shape();
+        Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; Dictionary<ShaderMaterial, Shape> late = new() { [StoneLook.Shaft] = new(), [StoneLook.Gloom] = new() };
         foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
         {
-            var look = wide.Key.look; if (look == StoneLook.Shaft) { foreach (int g in wide) thin.Append(built[g][1]!, Matrix4x4.Identity); continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
+            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) thin.Append(built[g][1]!, Matrix4x4.Identity); continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
             // What is too small to see from afar has nothing on the farthest level.
             var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
             foreach (int g in wide)
@@ -292,7 +292,7 @@ internal sealed class Masonry
             if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow });
         }
         // Arrows are too thin for shadow maps, and the short rays that shade contacts would step right over them. So they are drawn after everything else.
-        if (thin.Vertices.Count > 0) _thin = new Batch(thin.Finish(StoneLook.Shaft), one) { Passes = RenderPass.Transparent };
+        _late = [.. late.Where(p => p.Value.Vertices.Count > 0).OrderBy(p => p.Key == StoneLook.Shaft).Select(p => new Batch(p.Value.Finish(p.Key), one) { Passes = RenderPass.Transparent })];
         if (_core.Vertices.Count > 0) _solid.Add(new Batch(_core.Finish(_look), [new(Matrix4x4.Identity, Vector4.One)]));
         _works.Clear();
 
@@ -315,8 +315,8 @@ internal sealed class Masonry
         Vector3 low = new(1e9f), high = new(-1e9f); foreach (var v in shape.Vertices) { low = Vector3.Min(low, v.Position); high = Vector3.Max(high, v.Position); } return new(low, high);
     }
 
-    public void AppendTo(Scene scene) { _solid.AppendTo(scene); _near.AppendTo(scene); if (_thin is { } t) scene.Batches.Add(t); }
-    private Batch? _thin;
+    public void AppendTo(Scene scene) { _solid.AppendTo(scene); _near.AppendTo(scene); scene.Batches.AddRange(_late); }
+    private Batch[] _late = [];
 }
 
 /// <summary>Measures how much of the sky a point sees past the solids of the castle.</summary>

@@ -28,8 +28,8 @@ internal static class StoneLook
     /// <summary>Oak and fir that stood in the weather for a century, and the iron on it. <see cref="Timber"/> lays the grain into the UV.</summary>
     public static readonly ShaderMaterial Wood = Store.Surface("outside_timber").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f));
     public static readonly ShaderMaterial Iron = Store.Surface("outside_iron").CreateMaterial(new PbrMaterial(Vector4.One, 1, .5f));
-    /// <summary>Iron that holds a fire and casts no shadow, and the shadow it would cast if the fire were as wide as it looks. Lights are points here.</summary>
-    public static readonly ShaderMaterial Kettle = Iron.With("coat", new Vector4(1, 0, .6f, .7f)), Shade = Iron.With("coat", Vector4.Zero);
+    /// <summary>Iron that holds a fire and casts no shadow, the small one that it casts instead, and the soft dark painted on the ground around it. Lights are points here, flames are not.</summary>
+    public static readonly ShaderMaterial Kettle = Iron.With("coat", new Vector4(1, 0, .6f, .7f)), Shade = Iron.With("coat", Vector4.Zero), Gloom = Store.Surface("outside_gloom").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, Fog = false });
     public static readonly ShaderMaterial Bark = Wood.With("tone", new Vector4(.052f, .042f, .036f, .9f)).With("other", new Vector4(.085f, .082f, .08f, .8f));
     public static readonly ShaderMaterial Rope = Wood.With("tone", new Vector4(.13f, .10f, .07f, .95f)).With("other", new Vector4(.17f, .15f, .125f, .8f));
     /// <summary>Oak that went through a fire, and the pale shafts of arrows.</summary>

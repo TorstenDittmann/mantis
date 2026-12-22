@@ -33,6 +33,9 @@
       "source": "outside/glass.glsl",
       "parameters": {"lead": [1, 0.86, 0.7, 0.95], "span": [0.985, 0.8, 1.32, 0.27]}
     },
+    "outside_gloom": {
+      "source": "outside/gloom.glsl", "lighting": "unlit"
+    },
     "outside_ice": {
       "source": "outside/ice.glsl",
       "parameters": {"ice": [0.30, 0.42, 0.52, 0.08]}

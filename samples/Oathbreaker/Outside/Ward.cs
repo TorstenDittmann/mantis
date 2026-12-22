@@ -183,7 +183,7 @@ internal static class Ward
     private static float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z));
     private static float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
     /// <summary>Height of the snow in the ward.</summary>
-    private static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
+    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
 
     public static void Ground(Shape s)
     {

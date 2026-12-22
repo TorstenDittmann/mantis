@@ -194,20 +194,29 @@ internal static class Kit
     }
 
     /// <summary>An iron basket on three legs with coals. Add its flame yourself, <see cref="BrazierFire"/> metres above the foot.</summary>
-    public static void Brazier(Masonry st, Vector3 foot, uint seed, float sky = 1)
+    public static void Brazier(Masonry st, Vector3 foot, uint seed, float sky = 1, Func<float, float, float>? ground = null)
     {
         st.Work(foot + new Vector3(0, .5f, 0), (s, level) =>
         {
             var skin = new Skin(1, .5f, 0, sky); for (int k = 0; k < 3; k++) { float a = k * Tau / 3 + .4f; Vector3 P(float r, float y) => foot + new Vector3(Sin(a) * r, y, Cos(a) * r); Timber.Round(s, level, [P(.34f, 0), P(.27f, .06f), P(.15f, .42f), P(.24f, .74f), P(.33f, 1.02f)], .018f, .014f, seed + (uint)k, skin, .09f, .001f); }
-            Timber.Ring(s, level, foot + new Vector3(0, .40f, 0), Vector3.UnitY, .155f, .012f, .035f, seed, skin); foreach (var (y, r) in (ReadOnlySpan<(float, float)>)[(.66f, .20f), (.80f, .262f), (.95f, .315f)]) Timber.Ring(s, level, foot + new Vector3(0, y, 0), Vector3.UnitY, r, .010f, .032f, seed + 5, skin);
+        }, StoneLook.Kettle);
+        st.Work(foot + new Vector3(0, .5f, 0), (s, level) =>
+        {
+            for (int k = 0; k < 3; k++) { float a = k * Tau / 3 + .4f; Vector3 P(float r, float y) => foot + new Vector3(Sin(a) * r, y, Cos(a) * r); Timber.Round(s, 1, [P(.34f, 0), P(.27f, .06f), P(.15f, .42f)], .018f, .016f, seed); }
+            Turned(s, foot, [new(0, .62f), new(.10f, .66f), new(.12f, .72f), new(0, .76f)], 26, default);
+        }, StoneLook.Shade);
+        st.Work(foot + new Vector3(0, .5f, 0), (s, level) =>
+        {
+            var skin = new Skin(1, .5f, 0, sky); Timber.Ring(s, level, foot + new Vector3(0, .40f, 0), Vector3.UnitY, .155f, .012f, .035f, seed, skin); foreach (var (y, r) in (ReadOnlySpan<(float, float)>)[(.66f, .20f), (.80f, .262f), (.95f, .315f)]) Timber.Ring(s, level, foot + new Vector3(0, y, 0), Vector3.UnitY, r, .010f, .032f, seed + 5, skin);
             for (int k = 0; k < 12; k++) { float a = k * Tau / 12; Vector3 P(float r, float y) => foot + new Vector3(Sin(a) * r, y, Cos(a) * r); Timber.Round(s, Math.Max(1, level), [P(.05f, .60f), P(.17f, .63f), P(.255f, .78f), P(.32f, .98f), P(.335f, 1.05f + (k % 3 == 0 ? .05f : 0))], .008f, .006f, seed + 20 + (uint)k, skin, .12f, 0); }
-        }, StoneLook.Iron);
-        st.Work(foot + new Vector3(0, .5f, 0), (s, level) => { var dice = new Dice((int)seed); for (int k = 0; k < 16; k++) { float a = dice.Range(0, Tau), r = .19f * Sqrt(dice.Next()); Crag.Boulder(s, foot + new Vector3(Sin(a) * r, .70f + .10f * dice.Next() + .04f * (1 - r * 5), Cos(a) * r), new(dice.Range(.08f, .13f), .07f, .09f), (int)seed + k, Math.Max(1, level)); } }, StoneLook.Coal);
+        }, StoneLook.Kettle);
+        st.Work(foot + new Vector3(0, .5f, 0), (s, level) => { if (level == 2) return; var dice = new Dice((int)seed); for (int k = 0; k < 16; k++) { float a = dice.Range(0, Tau), r = .19f * Sqrt(dice.Next()); Crag.Boulder(s, foot + new Vector3(Sin(a) * r, .70f + .10f * dice.Next() + .04f * (1 - r * 5), Cos(a) * r), new(dice.Range(.08f, .13f), .07f, .09f), (int)seed + k, Math.Max(1, level)); } }, StoneLook.Coal);
+        Gloom(st, foot, 1.35f, .78f, ground);
     }
     public const float BrazierFire = .86f;
 
     /// <summary>A great iron bowl with a crown of spikes on a foot of stone, tall as a man's chest. Add its flame yourself, <see cref="BowlFire"/> metres above the ground.</summary>
-    public static void Bowl(Masonry st, Vector3 foot, uint seed, float sky = 1)
+    public static void Bowl(Masonry st, Vector3 foot, uint seed, float sky = 1, Func<float, float, float>? ground = null)
     {
         // Three stones: a plinth, a waisted shaft and a cap, all with their corners cut to an octagon.
         foreach (var (low, tall, wide, waist, n) in (ReadOnlySpan<(float, float, float, float, uint)>)[(-.06f, .24f, 1.04f, 0, 0), (.17f, .56f, .66f, .12f, 1), (.72f, .15f, .90f, 0, 2)])
@@ -229,15 +238,17 @@ internal static class Kit
         }, StoneLook.Kettle);
         st.Work(foot + new Vector3(0, 1.1f, 0), (s, level) => { if (level == 2) return; var dice = new Dice((int)seed, 2); for (int k = 0; k < 30; k++) { float a = dice.Range(0, Tau), r = .42f * Sqrt(dice.Next()); Crag.Boulder(s, foot + new Vector3(Sin(a) * r, 1.10f + .12f * dice.Next() + .10f * (1 - r / .42f), Cos(a) * r), new(dice.Range(.10f, .17f), .09f, .12f), (int)seed + k, Math.Max(1, level)); } }, StoneLook.Coal);
         st.Work(foot + new Vector3(0, 1.1f, 0), (s, level) => { if (level == 2) return; for (int k = 0; k < 5; k++) { float a = k * Tau / 5 + .5f; var o = new Vector3(Sin(a), 0, Cos(a)); Timber.Round(s, level, [foot + o * .46f + new Vector3(0, 1.20f, 0), foot + o * .02f + new Vector3(o.Z * .1f, 1.56f + .05f * (k % 2), o.X * .1f)], .042f, .030f, seed + 40 + (uint)k, new Skin(.6f, .5f, .3f, 0), .12f, .008f, .05f); } }, StoneLook.Charred);
-        // A flame as wide as the bowl leaves no edge on the snow. Rings that thin out toward the rim do the same for a light that is a point.
-        st.Work(foot + new Vector3(0, 1.1f, 0), (s, level) =>
-        {
-            const int sides = 28; const float inner = .22f, outer = .47f, step = .006f, y = 1.29f; int first = s.Vertices.Count; void Circle(float r) { for (int k = 0; k < sides; k++) { float a = k * Tau / sides; s.Vertices.Add(new(foot + new Vector3(Sin(a) * r, y, Cos(a) * r), -Vector3.UnitY, Vector4.One, default)); } }
-            void Band(int a, int b) { for (int k = 0; k < sides; k++) { uint n = (uint)((k + 1) % sides), m = (uint)k; s.Quad((uint)a + m, (uint)a + n, (uint)b + n, (uint)b + m); s.Quad((uint)b + m, (uint)b + n, (uint)a + n, (uint)a + m); } }
-            Circle(.004f); Circle(inner); Band(first, first + sides); for (float r = inner; r < outer; r += step) { int a = s.Vertices.Count; Circle(r); Circle(r + step * (1 - Relief.Smooth(inner, outer, r + step / 2))); Band(a, a + sides); }
-        }, StoneLook.Shade);
+        Gloom(st, foot, 2.4f, .84f, ground);
     }
     public const float BowlFire = 1.28f;
+
+    // The soft dark around the foot of a fire, laid on the ground like a cloth.
+    private static void Gloom(Masonry st, Vector3 foot, float radius, float dark, Func<float, float, float>? ground) => st.Work(foot, (s, _) =>
+    {
+        const int sides = 28, rings = 7; int first = s.Vertices.Count;
+        for (int j = 0; j <= rings; j++) for (int k = 0; k <= sides; k++) { float r = j / (float)rings, a = k * Tau / sides, x = foot.X + Sin(a) * r * radius, z = foot.Z + Cos(a) * r * radius; s.Vertices.Add(new(new(x, (ground?.Invoke(x, z) ?? foot.Y) + .03f, z), Vector3.UnitY, Vector4.One, new(r, dark))); }
+        for (int j = 0; j < rings; j++) for (int k = 0; k < sides; k++) { uint a = (uint)(first + j * (sides + 1) + k), b = a + 1, d = a + sides + 1, c = d + 1; s.Quad(a, d, c, b); }
+    }, StoneLook.Gloom);
 
     /// <summary>A body turned on a lathe around the vertical through <paramref name="foot"/>. The outline gives radius and height and has its outside on the right.</summary>
     public static void Turned(Shape s, Vector3 foot, ReadOnlySpan<Vector2> line, int sides, Skin skin)

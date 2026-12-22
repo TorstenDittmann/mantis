@@ -29,7 +29,7 @@ internal static class Siege
 
     public static void Build(Masonry st, Func<float, float, float> ground)
     {
-        foreach (var b in Baskets) Kit.Brazier(st, b, 6980 + (uint)(b.X + 10));
+        foreach (var b in Baskets) Kit.Brazier(st, b, 6980 + (uint)(b.X + 10), ground: ground);
         for (int k = 0; k < Barrels.Length; k++) Barrel(st, Matrix4x4.CreateRotationY(k * 1.3f) * Matrix4x4.CreateTranslation(Barrels[k].At), 7000 + (uint)k * 40, k == 1); Barrel(st, Matrix4x4.CreateTranslation(0, -.45f, 0) * Matrix4x4.CreateRotationX(PI / 2) * Matrix4x4.CreateRotationY(.9f) * Matrix4x4.CreateTranslation(Store + new Vector3(1.55f, .27f, 1.1f)), 7130, true);
         Barrel(st, Matrix4x4.CreateRotationY(2) * Matrix4x4.CreateTranslation(Wagon + new Vector3(.2f, 0, -2.1f)), 7140, true); Crate(st, Matrix4x4.CreateRotationY(-.5f) * Matrix4x4.CreateTranslation(Wagon + new Vector3(-.1f, 0, 2.2f)), 7150); Crate(st, Matrix4x4.CreateRotationY(.12f) * Matrix4x4.CreateTranslation(Store + new Vector3(-.02f, 0, 1.86f)), 7160); BuildWagon(st);
         var dice = new Dice(7300); foreach (var (x, z, r) in Shots) { uint seed = 7310 + (uint)(x * 3 + 90); float y = ground(x, z); st.Work(new(x, y + r * .5f, z), (s, level) => Crag.Boulder(s, new(x, y + r * .42f, z), new(r * 2.1f, r * 2, r * 2.1f), (int)seed, level), StoneLook.Rubble); }
