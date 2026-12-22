@@ -95,7 +95,11 @@ public partial class GpuHost
                     BindGPUFragmentSamplers(pass, 0, textures, 1);
                     bound = wanted;
                 }
-                if (moved != null) PushVertexSurface(commands, moved);
+                if (moved != null)
+                {
+                    PushVertexSurface(commands, moved);
+                    BindVertexTextures(pass, moved);
+                }
                 if (frame.EyeSoft.W != batch.SoftDistance)
                 {
                     frame.EyeSoft.W = batch.SoftDistance;
@@ -203,7 +207,7 @@ public partial class GpuHost
     private nint AccumulatePipeline(string? vertexCode)
     {
         nint vertex = vertexCode == null ? EngineShader("accum.vert", GPUShaderStage.Vertex, 0, 1)
-            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2), fragment = 0;
+            : VertexFunction(vertexCode), fragment = 0;
         try
         {
             fragment = EngineShader("accum.frag", GPUShaderStage.Fragment, 1, 1);

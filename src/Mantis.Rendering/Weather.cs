@@ -12,10 +12,18 @@ public sealed record Weather
 {
     public const int MaxShelters = 8;
 
-    /// <summary>Falling rain in [0, 1]. Drives streaks, haze and ripples in puddles.</summary>
+    /// <summary>Falling rain in [0, 1]. Drives haze, and streaks and ripples unless they are set themselves.</summary>
     public float Rain { get; init; }
-    /// <summary>Falling snow in [0, 1]. Drives flakes and haze.</summary>
+    /// <summary>Falling snow in [0, 1]. Drives haze, and flakes unless they are set themselves.</summary>
     public float Snow { get; init; }
+    /// <summary>Drawn rain streaks in [0, 1]. Null follows <see cref="Rain"/>. Zero lets a game draw its own drops.</summary>
+    public float? Streaks { get; init; }
+    /// <summary>Drawn snowflakes in [0, 1]. Null follows <see cref="Snow"/>. Zero lets a game draw its own flakes.</summary>
+    public float? Flakes { get; init; }
+    /// <summary>Raindrop rings in puddles in [0, 1]. Null follows <see cref="Rain"/>.</summary>
+    public float? Ripples { get; init; }
+    /// <summary>Linear color multiplied into the light of streaks and flakes. Above one brightens them.</summary>
+    public Vector3 DropColor { get; init; } = Vector3.One;
     /// <summary>Surface water in open air in [0, 1]: darker porous bases and smoother, glossier surfaces.</summary>
     public float Wetness { get; init; }
     /// <summary>Standing water in open air in [0, 1]. Puddles cover flat ground and grow with the level.</summary>
@@ -61,6 +69,11 @@ public sealed record Weather
         if (!Unit(Rain) || !Unit(Snow) || !Unit(Wetness) || !Unit(Puddles) || !Unit(SnowCover) ||
             !Unit(ShelteredWetness) || !Unit(ShelteredSnow))
             throw new ArgumentOutOfRangeException(nameof(Rain), "Expected rain, snow, wetness, puddles and snow cover in [0, 1].");
+        if (!Unit(Streaks ?? 0) || !Unit(Flakes ?? 0) || !Unit(Ripples ?? 0))
+            throw new ArgumentOutOfRangeException(nameof(Streaks), "Expected streaks, flakes and ripples in [0, 1].");
+        var d = DropColor;
+        if (!(d.X is >= 0 and <= 1000) || !(d.Y is >= 0 and <= 1000) || !(d.Z is >= 0 and <= 1000))
+            throw new ArgumentOutOfRangeException(nameof(DropColor), "Expected a drop color in [0, 1000].");
         if (!float.IsFinite(Wind.X) || !float.IsFinite(Wind.Y) || Wind.Length() > 100)
             throw new ArgumentOutOfRangeException(nameof(Wind), "Expected a finite wind up to 100 units per second.");
         if (!(Lightning is >= 0 and <= 1000))
@@ -108,11 +121,12 @@ public readonly record struct WeatherShelter(Vector3 Min, Vector3 Max)
 /// <summary>
 /// Shared native and browser uniform data for weather, std140 like the lit and fog shaders: surface
 /// terms in open air and rain, sheltered terms with the flash and shelter count, wind with snow and
-/// the puddle size, the flash color with the fall speed, then two vectors per shelter.
+/// the puddle size, the flash color with the fall speed, two vectors per shelter, then the drop color
+/// with the ripples and the drawn streaks and flakes.
 /// </summary>
 public sealed class WeatherBuffer
 {
-    public const int Vectors = 4 + 2 * Weather.MaxShelters;
+    public const int Vectors = 4 + 2 * Weather.MaxShelters + 2;
     public const int Floats = 4 * Vectors;
     public float[] Data { get; } = new float[Floats];
     /// <summary>True when the last update found Scene.Weather on a lit scene.</summary>
@@ -133,6 +147,8 @@ public sealed class WeatherBuffer
             Write(16 + 8 * i, new(w.Shelters[i].Min, 0));
             Write(20 + 8 * i, new(w.Shelters[i].Max, 0));
         }
+        Write(Floats - 8, new(w.DropColor, w.Ripples ?? w.Rain));
+        Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, 0, 0));
     }
 
     private void Write(int offset, Vector4 v) =>

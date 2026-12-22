@@ -76,15 +76,29 @@ The weather changes physical materials: PBR materials, surface maps and [surface
 | Weather field | Effect |
 | --- | --- |
 | `Wetness` | Darkens porous bases by up to half and lowers roughness toward 0.12. Walls take about half the water of the ground. |
-| `Puddles` | Fills the low cells of a noise pattern of `PuddleSize` units on faces within 25° of level. Water is nearly mirror-smooth and reflects the environment. Falling rain draws expanding rings. |
+| `Puddles` | Fills the low cells of a noise pattern of `PuddleSize` units on faces within 25° of level. Water is nearly mirror-smooth and reflects the environment. `Ripples` draws expanding rings on it. |
 | `SnowCover` | Covers upward faces with rough white snow. Steeper faces hold less, and walls none. |
 | `Lightning`, `LightningColor` | Adds a flash of light from the sky, stronger on upward faces. Shelters block three quarters of it. |
-| `Rain`, `Snow`, `Wind` | With an atmosphere: streaks and flakes on four layers from 1.5 to 12 units from the eye, slanted by the wind, plus a light haze. |
+| `Rain`, `Snow`, `Wind` | With an atmosphere: a light haze, streaks on six layers from 1.5 to 48 units from the eye and flakes on four from 1.5 to 12, slanted by the wind. |
+| `Streaks`, `Flakes`, `Ripples` | The drawn drops, the drawn flakes and the rings in puddles, each in [0, 1]. Null, the default, follows `Rain`, `Snow` and `Rain`. |
+| `DropColor` | Linear color multiplied into the light of streaks and flakes, white by default. Values above 1 brighten them. |
 | `Shelters` | Up to eight boxes. Below a box, the sheltered values replace the open ones and nothing falls. |
 
 A point is sheltered when the slanted path rain takes to reach it passes through a box's footprint above it. Rain falls at 9 units per second and snow at 1.4, so the same wind blows snow farther under a roof. The edge is soft and widens with height. `Weather.Cover(point)` returns the same value on the CPU, so gameplay can decide whether a character stays dry.
 
-Precipitation layers are world-locked cylinders around the eye. Turning the camera does not move the drops, and a still camera at the same tick sees the same frame. A layer stops at the camera depth, so drops do not fall in front of a closer wall. Drops catch sky light, sunlight, the nearest local lights in the cluster and the lightning flash.
+Precipitation layers are world-locked cylinders around the eye. Turning the camera does not move the drops, and a still camera at the same tick sees the same frame. A layer stops at the camera depth, so drops do not fall in front of a closer wall. Drops catch sky light, sunlight, the local lights around them and the lightning flash. Fog dims the far layers.
+
+A streak is a few millimeters wide, but never narrower than the pixels can show. It fades by as much as it is widened, so near drops stay thin and the far layers blend into a veil at any resolution. Streaks only add light and never darken what is behind them. Flakes cover it. In a dark scene the drops are as dim as `Atmosphere.Ambient` and the lamps make them. Raise `DropColor` to show more of the rain at night.
+
+### Draw your own drops
+
+Set `Streaks` or `Flakes` to zero when a game draws its own. The haze, the slant under shelters and the rings still follow `Rain` and `Snow`. To have rings without any other rain, leave `Rain` at zero and set `Ripples`.
+
+```csharp
+scene.Weather = _weather.Render(Tick, shelters) with { Streaks = 0 };          // own drops, engine haze and rings
+scene.Weather = _weather.Render(Tick, shelters) with { DropColor = new(3) };   // brighter drops at night
+scene.Weather = new Weather { Wetness = 1, Puddles = .5f, Ripples = .8f };     // only rings
+```
 
 ## Limits
 
@@ -104,7 +118,7 @@ The surface terms add three noise lookups per lit pixel, two more on puddles whi
 
 `WeatherTests` cover wetting, puddles, drying under cover and in the open, snow settling and melting, seeks across checkpoints, gusts, thunder delays, event ranges, shelters, the shared uniform layout and validation. A small storm game plays thunder, rain and wind loops, and a replay and a restored checkpoint produce the same events and loop levels on the same ticks.
 
-The [yard test](../tests/weather-smoke.cs) renders a stone yard with a roof on the desktop and in the browser. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, rain rings, and a seeded storm that repeats exactly at the same tick and dries afterward. Desktop and browser frames are compared pixel by pixel.
+The [yard test](../tests/weather-smoke.cs) renders a stone yard with a roof on the desktop and in the browser. It checks that open ground darkens when wet while ground under the roof keeps its exact color, that wind moves the dry patch to where the slanted path predicts, that driven rain wets sheltered ground less, puddles, snow, lightning, falling rain and snow in motion, a canopy that keeps everything dry, streaks, flakes and rain rings on their own, streaks that never darken the wall behind them, and a seeded storm that repeats exactly at the same tick and dries afterward. Desktop and browser frames are compared pixel by pixel.
 
 ```sh
 dotnet run tests/weather-smoke.cs -- --out artifacts/weather

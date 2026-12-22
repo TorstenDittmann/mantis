@@ -104,7 +104,7 @@ public partial class GpuHost
         }
         if (variant.Lightmap) vertexName += "baked";
         var vertex = vertexCode == null ? Shader($"{vertexName}.vert", GPUShaderStage.Vertex)
-            : Shader(System.Text.Encoding.UTF8.GetBytes(vertexCode), GPUShaderStage.Vertex, 0, 2);
+            : VertexFunction(vertexCode);
         nint fragment = 0;
         try
         {
