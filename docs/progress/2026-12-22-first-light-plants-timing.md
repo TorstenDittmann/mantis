@@ -27,6 +27,8 @@ Whole film offscreen, first run of each:
 | Waiting for the GPU | 17.76 | 18.49 |
 | Submission | 3.42 | 3.46 |
 
+The stage times above may be too low. The offscreen benchmark may count frames in which Metal left timestamps out, which [#422](https://github.com/TorstenDittmann/mantis/pull/422) looks into. Frame times and the window's GPU time are not affected. Read the first two points below as likely, not proven.
+
 **What it means**
 
 - The opaque pass no longer starts behind the passes before it. Its own time and its overlap together fell from 9.4 to 6.9 ms, but the part that the frame waits for grew. The vertex work of the camera passes was therefore mostly hidden already, and removing it did not shorten the frame.
