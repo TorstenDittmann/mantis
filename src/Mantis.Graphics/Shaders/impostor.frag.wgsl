@@ -1225,14 +1225,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_5: ptr<function, vec3<f32>>, v_2:
     var param_43: vec3<f32>;
     var param_44: vec3<f32>;
     var param_45: vec3<f32>;
-    var phi_5059_: bool;
+    var phi_5063_: bool;
 
-    phi_5059_ = NO_BAKED_LIGHT;
+    phi_5063_ = NO_BAKED_LIGHT;
     if !(NO_BAKED_LIGHT) {
         let _e298 = unnamed.bakedLight[0i][2u];
-        phi_5059_ = (_e298 < 0.5f);
+        phi_5063_ = (_e298 < 0.5f);
     }
-    let _e301 = phi_5059_;
+    let _e301 = phi_5063_;
     if _e301 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
@@ -1256,14 +1256,14 @@ fn bakedIrradiance_u0028_vf3_u003b_vf3_u003b(n_5: ptr<function, vec3<f32>>, v_2:
 }
 
 fn screenOcclusion_u0028_() -> f32 {
-    var phi_4548_: bool;
+    var phi_4552_: bool;
 
-    phi_4548_ = NO_SCREEN_OCCLUSION;
+    phi_4552_ = NO_SCREEN_OCCLUSION;
     if !(NO_SCREEN_OCCLUSION) {
         let _e292 = unnamed.reflectionData[3i][0u];
-        phi_4548_ = (_e292 < 0.5f);
+        phi_4552_ = (_e292 < 0.5f);
     }
-    let _e295 = phi_4548_;
+    let _e295 = phi_4552_;
     if _e295 {
         return 1f;
     }
@@ -1287,17 +1287,19 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_6: ptr<function, vec3<f
     var settings: vec4<f32>;
     var history: vec4<f32>;
     var r_1: vec3<f32>;
+    var fade: f32;
     var reach_1: f32;
     var thickness: f32;
     var steps: i32;
     var eyeDistance: f32;
     var start: vec3<f32>;
+    var origin: vec4<f32>;
+    var along: vec4<f32>;
     var last_1: f32;
     var found: f32;
     var k: i32;
     var f_1: f32;
     var t_1: f32;
-    var q_1: vec3<f32>;
     var clip: vec4<f32>;
     var ndc_2: vec3<f32>;
     var d_3: f32;
@@ -1338,350 +1340,353 @@ fn screenReflection_u0028_vf3_u003b_vf3_u003b_f1_u003b(n_6: ptr<function, vec3<f
     var phi_3960_: bool;
     var phi_3968_: bool;
     var phi_3975_: bool;
-    var phi_4079_: bool;
-    var phi_4100_: bool;
+    var phi_4108_: bool;
+    var phi_4129_: bool;
 
-    let _e343 = unnamed.reflectionData[0i];
-    settings = _e343;
-    let _e346 = unnamed.reflectionData[1i];
-    history = _e346;
+    let _e345 = unnamed.reflectionData[0i];
+    settings = _e345;
+    let _e348 = unnamed.reflectionData[1i];
+    history = _e348;
     phi_3953_ = NO_SCREEN_REFLECTIONS;
     if !(NO_SCREEN_REFLECTIONS) {
-        let _e351 = unnamed.reflectionData[3i][1u];
-        phi_3953_ = (_e351 < 0.5f);
+        let _e353 = unnamed.reflectionData[3i][1u];
+        phi_3953_ = (_e353 < 0.5f);
     }
-    let _e354 = phi_3953_;
-    phi_3960_ = _e354;
-    if !(_e354) {
-        let _e357 = history[2u];
-        phi_3960_ = (_e357 < 0.5f);
+    let _e356 = phi_3953_;
+    phi_3960_ = _e356;
+    if !(_e356) {
+        let _e359 = history[2u];
+        phi_3960_ = (_e359 < 0.5f);
     }
-    let _e360 = phi_3960_;
-    phi_3968_ = _e360;
-    if !(_e360) {
-        let _e362 = (*roughness_2);
-        let _e364 = history[0u];
-        phi_3968_ = (_e362 >= _e364);
+    let _e362 = phi_3960_;
+    phi_3968_ = _e362;
+    if !(_e362) {
+        let _e364 = (*roughness_2);
+        let _e366 = history[0u];
+        phi_3968_ = (_e364 >= _e366);
     }
-    let _e367 = phi_3968_;
-    phi_3975_ = _e367;
-    if !(_e367) {
-        let _e370 = settings[0u];
-        phi_3975_ = (_e370 <= 0f);
+    let _e369 = phi_3968_;
+    phi_3975_ = _e369;
+    if !(_e369) {
+        let _e372 = settings[0u];
+        phi_3975_ = (_e372 <= 0f);
     }
-    let _e373 = phi_3975_;
-    if _e373 {
+    let _e375 = phi_3975_;
+    if _e375 {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e374 = (*v_3);
-    let _e376 = (*n_6);
-    r_1 = reflect(-(_e374), _e376);
-    let _e379 = settings[1u];
-    reach_1 = _e379;
-    let _e381 = settings[3u];
-    thickness = _e381;
-    let _e383 = settings[2u];
-    steps = i32(_e383);
-    let _e386 = unnamed_1.camera;
-    let _e388 = world;
-    eyeDistance = distance(_e386.xyz, _e388);
-    let _e390 = world;
-    let _e391 = (*n_6);
-    let _e392 = eyeDistance;
-    start = (_e390 + (_e391 * max(0.01f, (0.002f * _e392))));
+    let _e376 = (*v_3);
+    let _e378 = (*n_6);
+    r_1 = reflect(-(_e376), _e378);
+    let _e381 = history[0u];
+    let _e384 = history[0u];
+    let _e385 = (*roughness_2);
+    let _e388 = r_1;
+    let _e389 = (*v_3);
+    fade = ((1f - smoothstep((0.7f * _e381), _e384, _e385)) * (1f - smoothstep(0.55f, 0.9f, dot(_e388, _e389))));
+    let _e394 = fade;
+    if (_e394 <= 0f) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
+    }
+    let _e397 = settings[1u];
+    reach_1 = _e397;
+    let _e399 = settings[3u];
+    thickness = _e399;
+    let _e401 = settings[2u];
+    steps = i32(_e401);
+    let _e404 = unnamed_1.camera;
+    let _e406 = world;
+    eyeDistance = distance(_e404.xyz, _e406);
+    let _e408 = world;
+    let _e409 = (*n_6);
+    let _e410 = eyeDistance;
+    start = (_e408 + (_e409 * max(0.01f, (0.002f * _e410))));
+    let _e417 = unnamed.reflectionMatrices[0i];
+    let _e418 = start;
+    origin = (_e417 * vec4<f32>(_e418.x, _e418.y, _e418.z, 1f));
+    let _e426 = unnamed.reflectionMatrices[0i];
+    let _e427 = r_1;
+    along = (_e426 * vec4<f32>(_e427.x, _e427.y, _e427.z, 0f));
     last_1 = 0f;
     found = -1f;
     k = 1i;
     loop {
-        let _e397 = k;
-        if (_e397 <= 64i) {
-            let _e399 = k;
-            let _e400 = steps;
-            if (_e399 > _e400) {
+        let _e433 = k;
+        if (_e433 <= 64i) {
+            let _e435 = k;
+            let _e436 = steps;
+            if (_e435 > _e436) {
                 break;
             }
-            let _e402 = k;
-            let _e404 = steps;
-            f_1 = (f32(_e402) / f32(_e404));
-            let _e407 = reach_1;
-            let _e408 = f_1;
-            let _e410 = f_1;
-            t_1 = ((_e407 * _e408) * _e410);
-            let _e412 = start;
-            let _e413 = r_1;
-            let _e414 = t_1;
-            q_1 = (_e412 + (_e413 * _e414));
-            let _e419 = unnamed.reflectionMatrices[0i];
-            let _e420 = q_1;
-            clip = (_e419 * vec4<f32>(_e420.x, _e420.y, _e420.z, 1f));
-            let _e427 = clip[3u];
-            if (_e427 <= 0f) {
+            let _e438 = k;
+            let _e440 = steps;
+            f_1 = (f32(_e438) / f32(_e440));
+            let _e443 = reach_1;
+            let _e444 = f_1;
+            let _e446 = f_1;
+            t_1 = ((_e443 * _e444) * _e446);
+            let _e448 = origin;
+            let _e449 = along;
+            let _e450 = t_1;
+            clip = (_e448 + (_e449 * _e450));
+            let _e454 = clip[3u];
+            if (_e454 <= 0f) {
                 break;
             }
-            let _e429 = clip;
-            let _e432 = clip[3u];
-            ndc_2 = (_e429.xyz / vec3(_e432));
-            let _e435 = ndc_2;
-            let _e439 = any((abs(_e435.xy) > vec2<f32>(1f, 1f)));
-            phi_4079_ = _e439;
-            if !(_e439) {
-                let _e442 = ndc_2[2u];
-                phi_4079_ = (_e442 > 1f);
+            let _e456 = clip;
+            let _e459 = clip[3u];
+            ndc_2 = (_e456.xyz / vec3(_e459));
+            let _e462 = ndc_2;
+            let _e466 = any((abs(_e462.xy) > vec2<f32>(1f, 1f)));
+            phi_4108_ = _e466;
+            if !(_e466) {
+                let _e469 = ndc_2[2u];
+                phi_4108_ = (_e469 > 1f);
             }
-            let _e445 = phi_4079_;
-            if _e445 {
+            let _e472 = phi_4108_;
+            if _e472 {
                 break;
             }
-            let _e446 = ndc_2;
-            param_46 = _e446;
-            let _e447 = historyUV_u0028_vf3_u003b((&param_46));
-            let _e448 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e447, 0f);
-            d_3 = _e448.x;
-            let _e450 = d_3;
-            let _e451 = (_e450 < 0.9999998f);
-            phi_4100_ = _e451;
-            if _e451 {
-                let _e452 = d_3;
-                let _e454 = ndc_2[2u];
-                phi_4100_ = (_e452 < _e454);
+            let _e473 = ndc_2;
+            param_46 = _e473;
+            let _e474 = historyUV_u0028_vf3_u003b((&param_46));
+            let _e475 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e474, 0f);
+            d_3 = _e475.x;
+            let _e477 = d_3;
+            let _e478 = (_e477 < 0.9999998f);
+            phi_4129_ = _e478;
+            if _e478 {
+                let _e479 = d_3;
+                let _e481 = ndc_2[2u];
+                phi_4129_ = (_e479 < _e481);
             }
-            let _e457 = phi_4100_;
-            if _e457 {
-                let _e460 = unnamed.reflectionMatrices[1i];
-                let _e461 = ndc_2;
-                let _e462 = _e461.xy;
-                let _e463 = d_3;
-                h_1 = (_e460 * vec4<f32>(_e462.x, _e462.y, _e463, 1f));
-                let _e469 = unnamed_1.camera;
-                let _e471 = q_1;
-                let _e474 = unnamed_1.camera;
-                let _e476 = h_1;
-                let _e479 = h_1[3u];
-                gap_1 = (distance(_e469.xyz, _e471) - distance(_e474.xyz, (_e476.xyz / vec3(_e479))));
-                let _e484 = gap_1;
-                let _e485 = thickness;
-                let _e486 = t_1;
-                let _e487 = last_1;
-                if (_e484 < (_e485 + (_e486 - _e487))) {
-                    let _e491 = t_1;
-                    found = _e491;
+            let _e484 = phi_4129_;
+            if _e484 {
+                let _e487 = unnamed.reflectionMatrices[1i];
+                let _e488 = ndc_2;
+                let _e489 = _e488.xy;
+                let _e490 = d_3;
+                h_1 = (_e487 * vec4<f32>(_e489.x, _e489.y, _e490, 1f));
+                let _e496 = unnamed_1.camera;
+                let _e498 = start;
+                let _e499 = r_1;
+                let _e500 = t_1;
+                let _e505 = unnamed_1.camera;
+                let _e507 = h_1;
+                let _e510 = h_1[3u];
+                gap_1 = (distance(_e496.xyz, (_e498 + (_e499 * _e500))) - distance(_e505.xyz, (_e507.xyz / vec3(_e510))));
+                let _e515 = gap_1;
+                let _e516 = thickness;
+                let _e517 = t_1;
+                let _e518 = last_1;
+                if (_e515 < (_e516 + (_e517 - _e518))) {
+                    let _e522 = t_1;
+                    found = _e522;
                     break;
                 }
             }
-            let _e492 = t_1;
-            last_1 = _e492;
+            let _e523 = t_1;
+            last_1 = _e523;
             continue;
         } else {
             break;
         }
         continuing {
-            let _e493 = k;
-            k = (_e493 + 1i);
+            let _e524 = k;
+            k = (_e524 + 1i);
         }
     }
-    let _e495 = found;
-    if (_e495 < 0f) {
+    let _e526 = found;
+    if (_e526 < 0f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e497 = last_1;
-    lo_2 = _e497;
-    let _e498 = found;
-    hi_2 = _e498;
+    let _e528 = last_1;
+    lo_2 = _e528;
+    let _e529 = found;
+    hi_2 = _e529;
     k_1 = 0i;
     loop {
-        let _e499 = k_1;
-        if (_e499 < 6i) {
-            let _e501 = lo_2;
-            let _e502 = hi_2;
-            mid = (0.5f * (_e501 + _e502));
-            let _e507 = unnamed.reflectionMatrices[0i];
-            let _e508 = start;
-            let _e509 = r_1;
-            let _e510 = mid;
-            let _e512 = (_e508 + (_e509 * _e510));
-            clip_1 = (_e507 * vec4<f32>(_e512.x, _e512.y, _e512.z, 1f));
-            let _e518 = clip_1;
-            let _e521 = clip_1[3u];
-            ndc_3 = (_e518.xyz / vec3(_e521));
-            let _e524 = ndc_3;
-            param_47 = _e524;
-            let _e525 = historyUV_u0028_vf3_u003b((&param_47));
-            let _e526 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e525, 0f);
-            d_4 = _e526.x;
-            let _e528 = d_4;
-            let _e530 = ndc_3[2u];
-            if (_e528 < _e530) {
-                let _e532 = mid;
-                hi_2 = _e532;
+        let _e530 = k_1;
+        if (_e530 < 6i) {
+            let _e532 = lo_2;
+            let _e533 = hi_2;
+            mid = (0.5f * (_e532 + _e533));
+            let _e536 = origin;
+            let _e537 = along;
+            let _e538 = mid;
+            clip_1 = (_e536 + (_e537 * _e538));
+            let _e541 = clip_1;
+            let _e544 = clip_1[3u];
+            ndc_3 = (_e541.xyz / vec3(_e544));
+            let _e547 = ndc_3;
+            param_47 = _e547;
+            let _e548 = historyUV_u0028_vf3_u003b((&param_47));
+            let _e549 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e548, 0f);
+            d_4 = _e549.x;
+            let _e551 = d_4;
+            let _e553 = ndc_3[2u];
+            if (_e551 < _e553) {
+                let _e555 = mid;
+                hi_2 = _e555;
             } else {
-                let _e533 = mid;
-                lo_2 = _e533;
+                let _e556 = mid;
+                lo_2 = _e556;
             }
             continue;
         } else {
             break;
         }
         continuing {
-            let _e534 = k_1;
-            k_1 = (_e534 + 1i);
+            let _e557 = k_1;
+            k_1 = (_e557 + 1i);
         }
     }
-    let _e538 = unnamed.reflectionMatrices[0i];
-    let _e539 = start;
-    let _e540 = r_1;
-    let _e541 = hi_2;
-    let _e543 = (_e539 + (_e540 * _e541));
-    clip_2 = (_e538 * vec4<f32>(_e543.x, _e543.y, _e543.z, 1f));
-    let _e549 = clip_2;
-    let _e552 = clip_2[3u];
-    ndc_4 = (_e549.xyz / vec3(_e552));
-    let _e555 = ndc_4;
-    param_48 = _e555;
-    let _e556 = historyUV_u0028_vf3_u003b((&param_48));
-    uv_3 = _e556;
-    let _e557 = uv_3;
-    let _e558 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e557, 0f);
-    d_5 = _e558.x;
-    let _e560 = d_5;
-    if (_e560 >= 0.9999998f) {
+    let _e559 = origin;
+    let _e560 = along;
+    let _e561 = hi_2;
+    clip_2 = (_e559 + (_e560 * _e561));
+    let _e564 = clip_2;
+    let _e567 = clip_2[3u];
+    ndc_4 = (_e564.xyz / vec3(_e567));
+    let _e570 = ndc_4;
+    param_48 = _e570;
+    let _e571 = historyUV_u0028_vf3_u003b((&param_48));
+    uv_3 = _e571;
+    let _e572 = uv_3;
+    let _e573 = textureSampleLevel(sceneDepthTexture, sceneDepthSampler, _e572, 0f);
+    d_5 = _e573.x;
+    let _e575 = d_5;
+    if (_e575 >= 0.9999998f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e564 = unnamed.reflectionMatrices[1i];
-    let _e565 = ndc_4;
-    let _e566 = _e565.xy;
-    let _e567 = d_5;
-    h_2 = (_e564 * vec4<f32>(_e566.x, _e566.y, _e567, 1f));
-    let _e572 = h_2;
-    let _e575 = h_2[3u];
-    hit_1 = (_e572.xyz / vec3(_e575));
-    let _e580 = unnamed.reflectionMatrices[2i];
-    let _e581 = hit_1;
-    before = (_e580 * vec4<f32>(_e581.x, _e581.y, _e581.z, 1f));
-    let _e588 = before[3u];
-    if (_e588 <= 0f) {
+    let _e579 = unnamed.reflectionMatrices[1i];
+    let _e580 = ndc_4;
+    let _e581 = _e580.xy;
+    let _e582 = d_5;
+    h_2 = (_e579 * vec4<f32>(_e581.x, _e581.y, _e582, 1f));
+    let _e587 = h_2;
+    let _e590 = h_2[3u];
+    hit_1 = (_e587.xyz / vec3(_e590));
+    let _e595 = unnamed.reflectionMatrices[2i];
+    let _e596 = hit_1;
+    before = (_e595 * vec4<f32>(_e596.x, _e596.y, _e596.z, 1f));
+    let _e603 = before[3u];
+    if (_e603 <= 0f) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e590 = before;
-    let _e593 = before[3u];
-    previous = (_e590.xyz / vec3(_e593));
-    let _e596 = previous;
-    if any((abs(_e596.xy) > vec2<f32>(1f, 1f))) {
-        return vec4<f32>(0f, 0f, 0f, 0f);
-    }
-    let _e601 = previous;
-    param_49 = _e601;
-    let _e602 = historyUV_u0028_vf3_u003b((&param_49));
-    back = _e602;
-    let _e603 = back;
-    let _e604 = textureSampleLevel(previousDepthTexture, previousDepthSampler, _e603, 0f);
-    pd = _e604.x;
-    let _e606 = pd;
-    if (_e606 >= 0.9999998f) {
-        return vec4<f32>(0f, 0f, 0f, 0f);
-    }
-    let _e610 = unnamed.reflectionMatrices[3i];
+    let _e605 = before;
+    let _e608 = before[3u];
+    previous = (_e605.xyz / vec3(_e608));
     let _e611 = previous;
-    let _e612 = _e611.xy;
-    let _e613 = pd;
-    ph = (_e610 * vec4<f32>(_e612.x, _e612.y, _e613, 1f));
-    let _e618 = thickness;
-    let _e621 = unnamed_1.camera;
-    let _e623 = hit_1;
-    tolerance = max((0.5f * _e618), (0.02f * distance(_e621.xyz, _e623)));
-    let _e627 = ph;
-    let _e630 = ph[3u];
-    let _e633 = hit_1;
-    let _e635 = tolerance;
-    if (distance((_e627.xyz / vec3(_e630)), _e633) > _e635) {
+    if any((abs(_e611.xy) > vec2<f32>(1f, 1f))) {
         return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e637 = textureDimensions(reflectionHistoryTexture, 0i);
-    size_2 = vec2<f32>(vec2<i32>(_e637));
-    let _e640 = size_2;
-    limit = (vec2(1f) - (vec2(0.5f) / _e640));
-    let _e645 = back;
-    let _e646 = size_2;
-    let _e649 = limit;
-    let _e651 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp(_e645, (vec2(0.5f) / _e646), _e649), 0f);
-    c_5 = _e651.xyz;
-    let _e653 = (*roughness_2);
-    let _e654 = (*roughness_2);
-    let _e656 = hi_2;
-    let _e659 = unnamed_1.camera;
-    let _e661 = hit_1;
-    spread = min((((_e653 * _e654) * _e656) / max(distance(_e659.xyz, _e661), 0.1f)), 0.05f);
-    let _e666 = spread;
-    let _e668 = size_2[1u];
-    if ((_e666 * _e668) >= 1f) {
-        let _e671 = spread;
-        let _e673 = size_2[1u];
-        let _e676 = size_2[0u];
-        let _e678 = spread;
-        o = vec2<f32>(((_e671 * _e673) / _e676), _e678);
-        let _e680 = back;
-        let _e681 = o;
-        let _e683 = size_2;
-        let _e686 = limit;
-        let _e688 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e680 + _e681), (vec2(0.5f) / _e683), _e686), 0f);
-        let _e690 = c_5;
-        c_5 = (_e690 + _e688.xyz);
-        let _e692 = back;
-        let _e693 = o;
-        let _e695 = size_2;
-        let _e698 = limit;
-        let _e700 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e692 - _e693), (vec2(0.5f) / _e695), _e698), 0f);
-        let _e702 = c_5;
-        c_5 = (_e702 + _e700.xyz);
-        let _e704 = back;
-        let _e706 = o[0u];
-        let _e708 = o[1u];
-        let _e712 = size_2;
-        let _e715 = limit;
-        let _e717 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e704 + vec2<f32>(_e706, -(_e708))), (vec2(0.5f) / _e712), _e715), 0f);
-        let _e719 = c_5;
-        c_5 = (_e719 + _e717.xyz);
-        let _e721 = back;
-        let _e723 = o[0u];
-        let _e726 = o[1u];
-        let _e729 = size_2;
-        let _e732 = limit;
-        let _e734 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e721 + vec2<f32>(-(_e723), _e726)), (vec2(0.5f) / _e729), _e732), 0f);
-        let _e736 = c_5;
-        c_5 = (_e736 + _e734.xyz);
-        let _e738 = c_5;
-        c_5 = (_e738 * 0.2f);
+    let _e616 = previous;
+    param_49 = _e616;
+    let _e617 = historyUV_u0028_vf3_u003b((&param_49));
+    back = _e617;
+    let _e618 = back;
+    let _e619 = textureSampleLevel(previousDepthTexture, previousDepthSampler, _e618, 0f);
+    pd = _e619.x;
+    let _e621 = pd;
+    if (_e621 >= 0.9999998f) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e741 = surfaceMode[1u];
-    if (_e741 < 0.5f) {
-        let _e743 = c_5;
-        param_50 = _e743;
-        let _e744 = srgbToLinear_u0028_vf3_u003b((&param_50));
-        c_5 = _e744;
+    let _e625 = unnamed.reflectionMatrices[3i];
+    let _e626 = previous;
+    let _e627 = _e626.xy;
+    let _e628 = pd;
+    ph = (_e625 * vec4<f32>(_e627.x, _e627.y, _e628, 1f));
+    let _e633 = thickness;
+    let _e636 = unnamed_1.camera;
+    let _e638 = hit_1;
+    tolerance = max((0.5f * _e633), (0.02f * distance(_e636.xyz, _e638)));
+    let _e642 = ph;
+    let _e645 = ph[3u];
+    let _e648 = hit_1;
+    let _e650 = tolerance;
+    if (distance((_e642.xyz / vec3(_e645)), _e648) > _e650) {
+        return vec4<f32>(0f, 0f, 0f, 0f);
     }
-    let _e747 = unnamed_1.sun[3u];
-    let _e749 = c_5;
-    c_5 = (_e749 / vec3(max(_e747, 0.000001f)));
-    let _e752 = uv_3;
-    let _e753 = uv_3;
-    let _e757 = back;
-    let _e758 = back;
-    edge_1 = min(min(_e752, (vec2(1f) - _e753)), min(_e757, (vec2(1f) - _e758)));
-    let _e764 = edge_1[0u];
-    let _e766 = edge_1[1u];
-    confidence = smoothstep(0f, 0.06f, min(_e764, _e766));
-    let _e769 = hi_2;
-    let _e770 = reach_1;
-    let _e774 = confidence;
-    confidence = (_e774 * (1f - smoothstep(0.75f, 1f, (_e769 / _e770))));
-    let _e777 = history[0u];
-    let _e780 = history[0u];
-    let _e781 = (*roughness_2);
-    let _e784 = confidence;
-    confidence = (_e784 * (1f - smoothstep((0.7f * _e777), _e780, _e781)));
-    let _e786 = r_1;
-    let _e787 = (*v_3);
+    let _e652 = textureDimensions(reflectionHistoryTexture, 0i);
+    size_2 = vec2<f32>(vec2<i32>(_e652));
+    let _e655 = size_2;
+    limit = (vec2(1f) - (vec2(0.5f) / _e655));
+    let _e660 = back;
+    let _e661 = size_2;
+    let _e664 = limit;
+    let _e666 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp(_e660, (vec2(0.5f) / _e661), _e664), 0f);
+    c_5 = _e666.xyz;
+    let _e668 = (*roughness_2);
+    let _e669 = (*roughness_2);
+    let _e671 = hi_2;
+    let _e674 = unnamed_1.camera;
+    let _e676 = hit_1;
+    spread = min((((_e668 * _e669) * _e671) / max(distance(_e674.xyz, _e676), 0.1f)), 0.05f);
+    let _e681 = spread;
+    let _e683 = size_2[1u];
+    if ((_e681 * _e683) >= 1f) {
+        let _e686 = spread;
+        let _e688 = size_2[1u];
+        let _e691 = size_2[0u];
+        let _e693 = spread;
+        o = vec2<f32>(((_e686 * _e688) / _e691), _e693);
+        let _e695 = back;
+        let _e696 = o;
+        let _e698 = size_2;
+        let _e701 = limit;
+        let _e703 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e695 + _e696), (vec2(0.5f) / _e698), _e701), 0f);
+        let _e705 = c_5;
+        c_5 = (_e705 + _e703.xyz);
+        let _e707 = back;
+        let _e708 = o;
+        let _e710 = size_2;
+        let _e713 = limit;
+        let _e715 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e707 - _e708), (vec2(0.5f) / _e710), _e713), 0f);
+        let _e717 = c_5;
+        c_5 = (_e717 + _e715.xyz);
+        let _e719 = back;
+        let _e721 = o[0u];
+        let _e723 = o[1u];
+        let _e727 = size_2;
+        let _e730 = limit;
+        let _e732 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e719 + vec2<f32>(_e721, -(_e723))), (vec2(0.5f) / _e727), _e730), 0f);
+        let _e734 = c_5;
+        c_5 = (_e734 + _e732.xyz);
+        let _e736 = back;
+        let _e738 = o[0u];
+        let _e741 = o[1u];
+        let _e744 = size_2;
+        let _e747 = limit;
+        let _e749 = textureSampleLevel(reflectionHistoryTexture, reflectionHistorySampler, clamp((_e736 + vec2<f32>(-(_e738), _e741)), (vec2(0.5f) / _e744), _e747), 0f);
+        let _e751 = c_5;
+        c_5 = (_e751 + _e749.xyz);
+        let _e753 = c_5;
+        c_5 = (_e753 * 0.2f);
+    }
+    let _e756 = surfaceMode[1u];
+    if (_e756 < 0.5f) {
+        let _e758 = c_5;
+        param_50 = _e758;
+        let _e759 = srgbToLinear_u0028_vf3_u003b((&param_50));
+        c_5 = _e759;
+    }
+    let _e762 = unnamed_1.sun[3u];
+    let _e764 = c_5;
+    c_5 = (_e764 / vec3(max(_e762, 0.000001f)));
+    let _e767 = uv_3;
+    let _e768 = uv_3;
+    let _e772 = back;
+    let _e773 = back;
+    edge_1 = min(min(_e767, (vec2(1f) - _e768)), min(_e772, (vec2(1f) - _e773)));
+    let _e778 = fade;
+    let _e780 = edge_1[0u];
+    let _e782 = edge_1[1u];
+    confidence = (_e778 * smoothstep(0f, 0.06f, min(_e780, _e782)));
+    let _e786 = hi_2;
+    let _e787 = reach_1;
     let _e791 = confidence;
-    confidence = (_e791 * (1f - smoothstep(0.55f, 0.9f, dot(_e786, _e787))));
+    confidence = (_e791 * (1f - smoothstep(0.75f, 1f, (_e786 / _e787))));
     let _e793 = c_5;
     let _e794 = max(_e793, vec3<f32>(0f, 0f, 0f));
     let _e795 = confidence;
@@ -1702,7 +1707,7 @@ fn indirectLight_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_
     var nv: f32;
     var c0_: vec4<f32>;
     var c1_: vec4<f32>;
-    var q_2: vec4<f32>;
+    var q_1: vec4<f32>;
     var a004_: f32;
     var ab: vec2<f32>;
     var layers: f32;
@@ -1788,15 +1793,15 @@ fn indirectLight_u0028_vf3_u003b_f1_u003b_f1_u003b_f1_u003b_vf3_u003b_vf3_u003b_
             let _e389 = (*roughness_3);
             let _e390 = c0_;
             let _e392 = c1_;
-            q_2 = ((_e390 * _e389) + _e392);
-            let _e395 = q_2[0u];
-            let _e397 = q_2[0u];
+            q_1 = ((_e390 * _e389) + _e392);
+            let _e395 = q_1[0u];
+            let _e397 = q_1[0u];
             let _e399 = nv;
-            let _e404 = q_2[0u];
-            let _e407 = q_2[1u];
+            let _e404 = q_1[0u];
+            let _e407 = q_1[1u];
             a004_ = ((min((_e395 * _e397), exp2((-9.28f * _e399))) * _e404) + _e407);
             let _e409 = a004_;
-            let _e411 = q_2;
+            let _e411 = q_1;
             ab = ((vec2<f32>(-1.04f, 1.04f) * _e409) + _e411.zw);
             let _e414 = traced;
             let _e417 = traced[3u];
@@ -2046,7 +2051,7 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     var uv_4: vec2<f32>;
     var texel_1: vec2<f32>;
     var first_1: vec2<f32>;
-    var origin: vec2<f32>;
+    var origin_1: vec2<f32>;
     var lo_3: vec2<f32>;
     var hi_3: vec2<f32>;
     var f_3: vec2<f32>;
@@ -2157,13 +2162,13 @@ fn localVisibility_u0028_f1_u003b_b1_u003b_vf3_u003b_vf3_u003b_f1_u003b_f1_u003b
     first_1 = (floor(_e456) + vec2(0.5f));
     let _e460 = tile_2;
     let _e461 = cell_1;
-    origin = (_e460 * vec2<f32>(_e461));
-    let _e464 = origin;
+    origin_1 = (_e460 * vec2<f32>(_e461));
+    let _e464 = origin_1;
     let _e465 = first_1;
     let _e466 = tile_2;
     let _e471 = size_3;
     lo_3 = ((_e464 + clamp(_e465, vec2<f32>(0.5f, 0.5f), (_e466 - vec2(0.5f)))) / _e471);
-    let _e473 = origin;
+    let _e473 = origin_1;
     let _e474 = first_1;
     let _e477 = tile_2;
     let _e482 = size_3;
@@ -2315,40 +2320,40 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     var hi_4: vec2<f32>;
     var v_6: f32;
     var offset: vec2<f32>;
-    var q_3: vec2<f32>;
+    var q_2: vec2<f32>;
     var plane: f32;
     var offset_1: vec2<f32>;
-    var q_4: vec2<f32>;
+    var q_3: vec2<f32>;
     var plane_1: f32;
     var offset_2: vec2<f32>;
-    var q_5: vec2<f32>;
+    var q_4: vec2<f32>;
     var plane_2: f32;
     var offset_3: vec2<f32>;
-    var q_6: vec2<f32>;
+    var q_5: vec2<f32>;
     var plane_3: f32;
     var offset_4: vec2<f32>;
-    var q_7: vec2<f32>;
+    var q_6: vec2<f32>;
     var plane_4: f32;
     var offset_5: vec2<f32>;
-    var q_8: vec2<f32>;
+    var q_7: vec2<f32>;
     var plane_5: f32;
     var offset_6: vec2<f32>;
-    var q_9: vec2<f32>;
+    var q_8: vec2<f32>;
     var plane_6: f32;
     var offset_7: vec2<f32>;
-    var q_10: vec2<f32>;
+    var q_9: vec2<f32>;
     var plane_7: f32;
     var offset_8: vec2<f32>;
-    var q_11: vec2<f32>;
+    var q_10: vec2<f32>;
     var plane_8: f32;
     var offset_9: vec2<f32>;
-    var q_12: vec2<f32>;
+    var q_11: vec2<f32>;
     var plane_9: f32;
     var offset_10: vec2<f32>;
-    var q_13: vec2<f32>;
+    var q_12: vec2<f32>;
     var plane_10: f32;
     var offset_11: vec2<f32>;
-    var q_14: vec2<f32>;
+    var q_13: vec2<f32>;
     var plane_11: f32;
 
     let _e348 = (*i_5);
@@ -2437,7 +2442,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e501 = offset;
     let _e503 = lo_4;
     let _e504 = hi_4;
-    q_3 = clamp((_e500 + _e501), _e503, _e504);
+    q_2 = clamp((_e500 + _e501), _e503, _e504);
     let _e506 = z_1;
     let _e507 = slope;
     let _e508 = offset;
@@ -2446,9 +2451,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane = (_e506 + clamp(dot(_e507, _e508), -(_e510), _e512));
     let _e515 = plane;
     let _e516 = (*i_5);
-    let _e519 = q_3[0u];
+    let _e519 = q_2[0u];
     let _e521 = count_2;
-    let _e524 = q_3[1u];
+    let _e524 = q_2[1u];
     let _e526 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e516) + _e519) / _e521), _e524), 0f);
     let _e529 = v_6;
     v_6 = (_e529 + step(_e515, _e526.x));
@@ -2458,7 +2463,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e534 = offset_1;
     let _e536 = lo_4;
     let _e537 = hi_4;
-    q_4 = clamp((_e533 + _e534), _e536, _e537);
+    q_3 = clamp((_e533 + _e534), _e536, _e537);
     let _e539 = z_1;
     let _e540 = slope;
     let _e541 = offset_1;
@@ -2467,9 +2472,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_1 = (_e539 + clamp(dot(_e540, _e541), -(_e543), _e545));
     let _e548 = plane_1;
     let _e549 = (*i_5);
-    let _e552 = q_4[0u];
+    let _e552 = q_3[0u];
     let _e554 = count_2;
-    let _e557 = q_4[1u];
+    let _e557 = q_3[1u];
     let _e559 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e549) + _e552) / _e554), _e557), 0f);
     let _e562 = v_6;
     v_6 = (_e562 + step(_e548, _e559.x));
@@ -2479,7 +2484,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e567 = offset_2;
     let _e569 = lo_4;
     let _e570 = hi_4;
-    q_5 = clamp((_e566 + _e567), _e569, _e570);
+    q_4 = clamp((_e566 + _e567), _e569, _e570);
     let _e572 = z_1;
     let _e573 = slope;
     let _e574 = offset_2;
@@ -2488,9 +2493,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_2 = (_e572 + clamp(dot(_e573, _e574), -(_e576), _e578));
     let _e581 = plane_2;
     let _e582 = (*i_5);
-    let _e585 = q_5[0u];
+    let _e585 = q_4[0u];
     let _e587 = count_2;
-    let _e590 = q_5[1u];
+    let _e590 = q_4[1u];
     let _e592 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e582) + _e585) / _e587), _e590), 0f);
     let _e595 = v_6;
     v_6 = (_e595 + step(_e581, _e592.x));
@@ -2500,7 +2505,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e600 = offset_3;
     let _e602 = lo_4;
     let _e603 = hi_4;
-    q_6 = clamp((_e599 + _e600), _e602, _e603);
+    q_5 = clamp((_e599 + _e600), _e602, _e603);
     let _e605 = z_1;
     let _e606 = slope;
     let _e607 = offset_3;
@@ -2509,9 +2514,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_3 = (_e605 + clamp(dot(_e606, _e607), -(_e609), _e611));
     let _e614 = plane_3;
     let _e615 = (*i_5);
-    let _e618 = q_6[0u];
+    let _e618 = q_5[0u];
     let _e620 = count_2;
-    let _e623 = q_6[1u];
+    let _e623 = q_5[1u];
     let _e625 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e615) + _e618) / _e620), _e623), 0f);
     let _e628 = v_6;
     v_6 = (_e628 + step(_e614, _e625.x));
@@ -2521,7 +2526,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e633 = offset_4;
     let _e635 = lo_4;
     let _e636 = hi_4;
-    q_7 = clamp((_e632 + _e633), _e635, _e636);
+    q_6 = clamp((_e632 + _e633), _e635, _e636);
     let _e638 = z_1;
     let _e639 = slope;
     let _e640 = offset_4;
@@ -2530,9 +2535,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_4 = (_e638 + clamp(dot(_e639, _e640), -(_e642), _e644));
     let _e647 = plane_4;
     let _e648 = (*i_5);
-    let _e651 = q_7[0u];
+    let _e651 = q_6[0u];
     let _e653 = count_2;
-    let _e656 = q_7[1u];
+    let _e656 = q_6[1u];
     let _e658 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e648) + _e651) / _e653), _e656), 0f);
     let _e661 = v_6;
     v_6 = (_e661 + step(_e647, _e658.x));
@@ -2542,7 +2547,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e666 = offset_5;
     let _e668 = lo_4;
     let _e669 = hi_4;
-    q_8 = clamp((_e665 + _e666), _e668, _e669);
+    q_7 = clamp((_e665 + _e666), _e668, _e669);
     let _e671 = z_1;
     let _e672 = slope;
     let _e673 = offset_5;
@@ -2551,9 +2556,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_5 = (_e671 + clamp(dot(_e672, _e673), -(_e675), _e677));
     let _e680 = plane_5;
     let _e681 = (*i_5);
-    let _e684 = q_8[0u];
+    let _e684 = q_7[0u];
     let _e686 = count_2;
-    let _e689 = q_8[1u];
+    let _e689 = q_7[1u];
     let _e691 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e681) + _e684) / _e686), _e689), 0f);
     let _e694 = v_6;
     v_6 = (_e694 + step(_e680, _e691.x));
@@ -2563,7 +2568,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e699 = offset_6;
     let _e701 = lo_4;
     let _e702 = hi_4;
-    q_9 = clamp((_e698 + _e699), _e701, _e702);
+    q_8 = clamp((_e698 + _e699), _e701, _e702);
     let _e704 = z_1;
     let _e705 = slope;
     let _e706 = offset_6;
@@ -2572,9 +2577,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_6 = (_e704 + clamp(dot(_e705, _e706), -(_e708), _e710));
     let _e713 = plane_6;
     let _e714 = (*i_5);
-    let _e717 = q_9[0u];
+    let _e717 = q_8[0u];
     let _e719 = count_2;
-    let _e722 = q_9[1u];
+    let _e722 = q_8[1u];
     let _e724 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e714) + _e717) / _e719), _e722), 0f);
     let _e727 = v_6;
     v_6 = (_e727 + step(_e713, _e724.x));
@@ -2584,7 +2589,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e732 = offset_7;
     let _e734 = lo_4;
     let _e735 = hi_4;
-    q_10 = clamp((_e731 + _e732), _e734, _e735);
+    q_9 = clamp((_e731 + _e732), _e734, _e735);
     let _e737 = z_1;
     let _e738 = slope;
     let _e739 = offset_7;
@@ -2593,9 +2598,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_7 = (_e737 + clamp(dot(_e738, _e739), -(_e741), _e743));
     let _e746 = plane_7;
     let _e747 = (*i_5);
-    let _e750 = q_10[0u];
+    let _e750 = q_9[0u];
     let _e752 = count_2;
-    let _e755 = q_10[1u];
+    let _e755 = q_9[1u];
     let _e757 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e747) + _e750) / _e752), _e755), 0f);
     let _e760 = v_6;
     v_6 = (_e760 + step(_e746, _e757.x));
@@ -2605,7 +2610,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e765 = offset_8;
     let _e767 = lo_4;
     let _e768 = hi_4;
-    q_11 = clamp((_e764 + _e765), _e767, _e768);
+    q_10 = clamp((_e764 + _e765), _e767, _e768);
     let _e770 = z_1;
     let _e771 = slope;
     let _e772 = offset_8;
@@ -2614,9 +2619,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_8 = (_e770 + clamp(dot(_e771, _e772), -(_e774), _e776));
     let _e779 = plane_8;
     let _e780 = (*i_5);
-    let _e783 = q_11[0u];
+    let _e783 = q_10[0u];
     let _e785 = count_2;
-    let _e788 = q_11[1u];
+    let _e788 = q_10[1u];
     let _e790 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e780) + _e783) / _e785), _e788), 0f);
     let _e793 = v_6;
     v_6 = (_e793 + step(_e779, _e790.x));
@@ -2626,7 +2631,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e798 = offset_9;
     let _e800 = lo_4;
     let _e801 = hi_4;
-    q_12 = clamp((_e797 + _e798), _e800, _e801);
+    q_11 = clamp((_e797 + _e798), _e800, _e801);
     let _e803 = z_1;
     let _e804 = slope;
     let _e805 = offset_9;
@@ -2635,9 +2640,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_9 = (_e803 + clamp(dot(_e804, _e805), -(_e807), _e809));
     let _e812 = plane_9;
     let _e813 = (*i_5);
-    let _e816 = q_12[0u];
+    let _e816 = q_11[0u];
     let _e818 = count_2;
-    let _e821 = q_12[1u];
+    let _e821 = q_11[1u];
     let _e823 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e813) + _e816) / _e818), _e821), 0f);
     let _e826 = v_6;
     v_6 = (_e826 + step(_e812, _e823.x));
@@ -2647,7 +2652,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e831 = offset_10;
     let _e833 = lo_4;
     let _e834 = hi_4;
-    q_13 = clamp((_e830 + _e831), _e833, _e834);
+    q_12 = clamp((_e830 + _e831), _e833, _e834);
     let _e836 = z_1;
     let _e837 = slope;
     let _e838 = offset_10;
@@ -2656,9 +2661,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_10 = (_e836 + clamp(dot(_e837, _e838), -(_e840), _e842));
     let _e845 = plane_10;
     let _e846 = (*i_5);
-    let _e849 = q_13[0u];
+    let _e849 = q_12[0u];
     let _e851 = count_2;
-    let _e854 = q_13[1u];
+    let _e854 = q_12[1u];
     let _e856 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e846) + _e849) / _e851), _e854), 0f);
     let _e859 = v_6;
     v_6 = (_e859 + step(_e845, _e856.x));
@@ -2668,7 +2673,7 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     let _e864 = offset_11;
     let _e866 = lo_4;
     let _e867 = hi_4;
-    q_14 = clamp((_e863 + _e864), _e866, _e867);
+    q_13 = clamp((_e863 + _e864), _e866, _e867);
     let _e869 = z_1;
     let _e870 = slope;
     let _e871 = offset_11;
@@ -2677,9 +2682,9 @@ fn cascadeVisibility_u0028_i1_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(i_5:
     plane_11 = (_e869 + clamp(dot(_e870, _e871), -(_e873), _e875));
     let _e878 = plane_11;
     let _e879 = (*i_5);
-    let _e882 = q_14[0u];
+    let _e882 = q_13[0u];
     let _e884 = count_2;
-    let _e887 = q_14[1u];
+    let _e887 = q_13[1u];
     let _e889 = textureSampleLevel(shadowMapTexture, shadowMapSampler, vec2<f32>(((f32(_e879) + _e882) / _e884), _e887), 0f);
     let _e892 = v_6;
     v_6 = (_e892 + step(_e878, _e889.x));
@@ -2804,7 +2809,7 @@ fn cascadedVisibility_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b(p_7: ptr<fun
 
 fn visibility_u0028_vf3_u003b(p_8: ptr<function, vec3<f32>>) -> f32 {
     var edge_2: vec2<f32>;
-    var fade: f32;
+    var fade_1: f32;
     var d_7: vec2<f32>;
     var z_2: f32;
     var v_8: f32;
@@ -2818,8 +2823,8 @@ fn visibility_u0028_vf3_u003b(p_8: ptr<function, vec3<f32>>) -> f32 {
     edge_2 = min(_e296.xy, (vec2(1f) - _e298.xy));
     let _e304 = edge_2[0u];
     let _e306 = edge_2[1u];
-    fade = smoothstep(0f, 0.065f, min(_e304, _e306));
-    let _e309 = fade;
+    fade_1 = smoothstep(0f, 0.065f, min(_e304, _e306));
+    let _e309 = fade_1;
     let _e310 = (_e309 == 0f);
     phi_401_ = _e310;
     if !(_e310) {
@@ -2869,7 +2874,7 @@ fn visibility_u0028_vf3_u003b(p_8: ptr<function, vec3<f32>>) -> f32 {
     let _e377 = v_8;
     v_8 = (_e377 + (step(_e360, _e365.x) + step(_e368, _e373.x)));
     let _e379 = v_8;
-    let _e381 = fade;
+    let _e381 = fade_1;
     return mix(1f, (_e379 * 0.2f), _e381);
 }
 
@@ -2889,7 +2894,7 @@ fn hash21_u0028_vf2_u003b(p_9: ptr<function, vec2<f32>>) -> f32 {
 }
 
 fn noise2_u0028_vf2_u003b(p_10: ptr<function, vec2<f32>>) -> f32 {
-    var q_15: vec2<f32>;
+    var q_14: vec2<f32>;
     var f_6: vec2<f32>;
     var param_105: vec2<f32>;
     var param_106: vec2<f32>;
@@ -2897,24 +2902,24 @@ fn noise2_u0028_vf2_u003b(p_10: ptr<function, vec2<f32>>) -> f32 {
     var param_108: vec2<f32>;
 
     let _e295 = (*p_10);
-    q_15 = floor(_e295);
+    q_14 = floor(_e295);
     let _e297 = (*p_10);
     f_6 = fract(_e297);
     let _e299 = f_6;
     let _e300 = f_6;
     let _e302 = f_6;
     f_6 = ((_e299 * _e300) * (vec2(3f) - (_e302 * 2f)));
-    let _e307 = q_15;
+    let _e307 = q_14;
     param_105 = _e307;
     let _e308 = hash21_u0028_vf2_u003b((&param_105));
-    let _e309 = q_15;
+    let _e309 = q_14;
     param_106 = (_e309 + vec2<f32>(1f, 0f));
     let _e311 = hash21_u0028_vf2_u003b((&param_106));
     let _e313 = f_6[0u];
-    let _e315 = q_15;
+    let _e315 = q_14;
     param_107 = (_e315 + vec2<f32>(0f, 1f));
     let _e317 = hash21_u0028_vf2_u003b((&param_107));
-    let _e318 = q_15;
+    let _e318 = q_14;
     param_108 = (_e318 + vec2<f32>(1f, 1f));
     let _e320 = hash21_u0028_vf2_u003b((&param_108));
     let _e322 = f_6[0u];
@@ -3638,11 +3643,11 @@ fn physicalColor_u0028_() -> vec4<f32> {
     var radiance: vec3<f32>;
     var param_237: vec3<f32>;
     var param_238: vec3<f32>;
-    var phi_5755_: bool;
-    var phi_5843_: bool;
-    var phi_5851_: bool;
-    var phi_5859_: bool;
-    var phi_5874_: bool;
+    var phi_5759_: bool;
+    var phi_5847_: bool;
+    var phi_5855_: bool;
+    var phi_5863_: bool;
+    var phi_5878_: bool;
 
     let _e432 = unnamed_1.baseFactor;
     let _e433 = albedo;
@@ -3727,15 +3732,15 @@ fn physicalColor_u0028_() -> vec4<f32> {
     thin = (_e536 * _e535);
     let _e541 = unnamed.weatherData[1i][3u];
     let _e542 = (_e541 > 0f);
-    phi_5755_ = _e542;
+    phi_5759_ = _e542;
     if !(_e542) {
         let _e546 = unnamed.weatherData[0i];
         let _e549 = unnamed.weatherData[0i];
         let _e554 = unnamed.weatherData[1i][0u];
         let _e559 = unnamed.weatherData[1i][1u];
-        phi_5755_ = (((dot(_e546, _e549) + _e554) + _e559) > 0f);
+        phi_5759_ = (((dot(_e546, _e549) + _e554) + _e559) > 0f);
     }
-    let _e563 = phi_5755_;
+    let _e563 = phi_5759_;
     weather = _e563;
     if NO_WEATHER {
         weather = false;
@@ -3804,27 +3809,27 @@ fn physicalColor_u0028_() -> vec4<f32> {
     l_4 = _e619;
     shadow_1 = 1f;
     direct_1 = vec3<f32>(0f, 0f, 0f);
-    phi_5843_ = NO_CASCADES;
+    phi_5847_ = NO_CASCADES;
     if !(NO_CASCADES) {
         let _e623 = unnamed.cascadeView[3u];
-        phi_5843_ = (_e623 < 0.5f);
+        phi_5847_ = (_e623 < 0.5f);
     }
-    let _e626 = phi_5843_;
-    phi_5851_ = _e626;
+    let _e626 = phi_5847_;
+    phi_5855_ = _e626;
     if !(_e626) {
         let _e628 = n_15;
         let _e629 = l_4;
-        phi_5851_ = (dot(_e628, _e629) > 0f);
+        phi_5855_ = (dot(_e628, _e629) > 0f);
     }
-    let _e633 = phi_5851_;
+    let _e633 = phi_5855_;
     let _e634 = translucent;
     let _e635 = (_e633 || _e634);
-    phi_5859_ = _e635;
+    phi_5863_ = _e635;
     if !(_e635) {
         let _e637 = debugView_u0028_();
-        phi_5859_ = (_e637 == 9i);
+        phi_5863_ = (_e637 == 9i);
     }
-    let _e640 = phi_5859_;
+    let _e640 = phi_5863_;
     if _e640 {
         let _e641 = surfaceNormal;
         param_178 = _e641;
@@ -3832,13 +3837,13 @@ fn physicalColor_u0028_() -> vec4<f32> {
         param_179 = _e642;
         let _e643 = unitOr_u0028_vf3_u003b_vf3_u003b((&param_178), (&param_179));
         let _e644 = translucent;
-        phi_5874_ = _e644;
+        phi_5878_ = _e644;
         if _e644 {
             let _e645 = n_15;
             let _e646 = l_4;
-            phi_5874_ = (dot(_e645, _e646) < 0f);
+            phi_5878_ = (dot(_e645, _e646) < 0f);
         }
-        let _e650 = phi_5874_;
+        let _e650 = phi_5878_;
         if _e650 {
             let _e653 = unnamed_1.drawThin[3u];
             local_19 = _e653;
@@ -4225,7 +4230,7 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     var deep: f32;
     var lean: f32;
     var at_6: vec2<f32>;
-    var along: vec2<f32>;
+    var along_1: vec2<f32>;
     var uv_7: vec2<f32>;
     var depth_2: f32;
     var param_239: vec2<f32>;
@@ -4239,7 +4244,7 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     var weight_1: f32;
     var shape_1: vec4<f32>;
     var tilt: vec2<f32>;
-    var phi_6675_: bool;
+    var phi_6679_: bool;
 
     let _e318 = (*view_2)[3u];
     if (_e318 <= 0f) {
@@ -4282,7 +4287,7 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     let _e371 = right;
     let _e373 = (*toward_1);
     let _e374 = up_1;
-    along = vec2<f32>(dot(_e370, _e371), dot(_e373, _e374));
+    along_1 = vec2<f32>(dot(_e370, _e371), dot(_e373, _e374));
     let _e377 = at_6;
     let _e379 = size_5;
     uv_7 = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * _e377) / _e379));
@@ -4303,18 +4308,18 @@ fn impostorView_u0028_vf4_u003b_vf2_u003b_vf3_u003b_f1_u003b_struct_u002d_Impost
     let _e398 = lean;
     reach_2 = (((_e391 * _e392) - dot(_e394, _e395)) / _e398);
     let _e400 = at_6;
-    let _e401 = along;
+    let _e401 = along_1;
     let _e402 = reach_2;
     let _e406 = size_5;
     uv_7 = (vec2<f32>(0.5f, 0.5f) + ((vec2<f32>(0.5f, -0.5f) * (_e400 + (_e401 * _e402))) / _e406));
     let _e409 = uv_7;
     let _e411 = any((_e409 < vec2<f32>(0f, 0f)));
-    phi_6675_ = _e411;
+    phi_6679_ = _e411;
     if !(_e411) {
         let _e413 = uv_7;
-        phi_6675_ = any((_e413 > vec2<f32>(1f, 1f)));
+        phi_6679_ = any((_e413 > vec2<f32>(1f, 1f)));
     }
-    let _e417 = phi_6675_;
+    let _e417 = phi_6679_;
     if _e417 {
         return;
     }
@@ -4577,7 +4582,7 @@ fn main_1() {
 fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u003b(p_14: ptr<function, vec3<f32>>, n_16: ptr<function, vec3<f32>>, l_5: ptr<function, vec3<f32>>, dpdx_4: ptr<function, vec3<f32>>, dpdy_4: ptr<function, vec3<f32>>, depthSlope_2: ptr<function, vec2<f32>>) -> f32 {
     var reach_3: f32;
     var size_6: vec2<f32>;
-    var origin_1: vec4<f32>;
+    var origin_2: vec4<f32>;
     var delta_1: vec4<f32>;
     var end: vec4<f32>;
     var screen: vec2<f32>;
@@ -4598,7 +4603,7 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
     var offset_13: vec2<f32>;
     var expected: f32;
     var hit_2: vec4<f32>;
-    var q_16: vec3<f32>;
+    var q_15: vec3<f32>;
     var gap_2: f32;
     var phi_1353_: bool;
     var phi_1399_: bool;
@@ -4623,16 +4628,16 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
     size_6 = vec2<f32>(vec2<i32>(_e332));
     let _e336 = unnamed.cameraViewProjection;
     let _e337 = (*p_14);
-    origin_1 = (_e336 * vec4<f32>(_e337.x, _e337.y, _e337.z, 1f));
+    origin_2 = (_e336 * vec4<f32>(_e337.x, _e337.y, _e337.z, 1f));
     let _e344 = unnamed.cameraViewProjection;
     let _e345 = (*l_5);
     let _e346 = reach_3;
     let _e347 = (_e345 * _e346);
     delta_1 = (_e344 * vec4<f32>(_e347.x, _e347.y, _e347.z, 0f));
-    let _e353 = origin_1;
+    let _e353 = origin_2;
     let _e354 = delta_1;
     end = (_e353 + _e354);
-    let _e357 = origin_1[3u];
+    let _e357 = origin_2[3u];
     let _e358 = (_e357 <= 0f);
     phi_1399_ = _e358;
     if !(_e358) {
@@ -4643,8 +4648,8 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
     if _e364 {
         return 1f;
     }
-    let _e365 = origin_1;
-    let _e368 = origin_1[3u];
+    let _e365 = origin_2;
+    let _e368 = origin_2[3u];
     screen = (_e365.xy / vec2(_e368));
     let _e371 = end;
     let _e374 = end[3u];
@@ -4684,7 +4689,7 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
     let _e409 = (*dpdx_4);
     let _e411 = (*dpdy_4);
     clearance = max((0.01f * _e407), (0.1f * min(length(_e409), length(_e411))));
-    let _e416 = origin_1;
+    let _e416 = origin_2;
     let _e418 = unnamed.cameraViewProjection;
     let _e419 = plane_12;
     let _e420 = reach_3;
@@ -4778,9 +4783,9 @@ fn contactShadow_u0028_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf3_u003b_vf2_u00
             let _e553 = (*l_5);
             let _e554 = t_3;
             let _e557 = reach_3;
-            q_16 = (_e550 + (((_e551 * 0.02f) + (_e553 * _e554)) * _e557));
+            q_15 = (_e550 + (((_e551 * 0.02f) + (_e553 * _e554)) * _e557));
             let _e561 = unnamed_1.camera;
-            let _e563 = q_16;
+            let _e563 = q_15;
             let _e566 = unnamed_1.camera;
             let _e568 = hit_2;
             gap_2 = (distance(_e561.xyz, _e563) - distance(_e566.xyz, _e568.xyz));
