@@ -64,6 +64,21 @@
           0.8
         ]
       }
+    },
+    "shield": {
+      "source": "knight/shield.glsl",
+      "parameters": {
+        "frame": [
+          0.195,
+          1.39,
+          0.56,
+          0.74
+        ]
+      },
+      "textures": {
+        "paint": "2d",
+        "relief": "2d"
+      }
     }
   },
   "rigs": {
