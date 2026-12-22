@@ -75,7 +75,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private void Announce()
     {
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
-        _sound.Tick(_world, _camera.Pose.Eye);
+        _sound.Tick(_world, _camera.Pose.Eye, Showing.Of(_tale));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
     }
 
