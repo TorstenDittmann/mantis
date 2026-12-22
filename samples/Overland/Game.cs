@@ -15,6 +15,10 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
 {
     private const float Radius = 96;
 
+    public static WeatherTimeline Weather { get; } = new(47, new WeatherKey(0) { Wind = new(-5, 4), Gusts = 1 });
+    /// <summary>Grass that the wheels press down. It is only drawn and never changes the physics.</summary>
+    public PlantContacts Pressed { get; } = new();
+
     private Terrain _terrain = null!;
     private RigidWorld _world = null!;
     private Vehicle _truck = null!;
@@ -66,6 +70,7 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
         _stones = [.. Course.Stones().Select(s => _world.Add(RigidMotion.Dynamic, [RigidShape.Convex(View.Stone(s.Size), density: 900)],
             On(_terrain, s.At, s.Size), Quaternion.CreateFromAxisAngle(Vector3.UnitY, s.Turn)))];
         Array.Clear(_lost);
+        Pressed.Clear();
         _gate = _parked = _air = 0;
         _done = false;
         _before = new JointPose[1 + _truck.WheelCount + _crates.Length + _stones.Length];
@@ -113,7 +118,12 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
     {
         int touching = 0;
         for (int i = 0; i < _truck.WheelCount; i++)
-            if (_truck.Wheel(i).Grounded) touching++;
+            if (_truck.Wheel(i) is { Grounded: true } wheel)
+            {
+                touching++;
+                Pressed.Touch(wheel.Point, .8f);
+            }
+        Pressed.Step();
         if (touching == 0) _air++;
         else
         {
@@ -205,6 +215,9 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
         var world = _world.Save();
         w.Write(world.Length);
         w.Write(world);
+        var pressed = Pressed.Save();
+        w.Write(pressed.Length);
+        w.Write(pressed);
         foreach (bool lost in _lost) w.Write(lost);
         foreach (int value in (ReadOnlySpan<int>)[_gate, _parked, _air]) w.Write(value);
         w.Write(_done);
@@ -226,6 +239,7 @@ public sealed class ProjectGame : CommandGame, ICheckpointableGame
     {
         using var r = new BinaryReader(new MemoryStream(data.ToArray()));
         _world.Restore(r.ReadBytes(r.ReadInt32()));
+        Pressed.Load(r.ReadBytes(r.ReadInt32()));
         for (int i = 0; i < _lost.Length; i++) _lost[i] = r.ReadBoolean();
         (_gate, _parked, _air) = (r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
         _done = r.ReadBoolean();

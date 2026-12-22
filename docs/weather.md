@@ -1,6 +1,6 @@
 # Rain, snow and wet surfaces
 
-[Day and night](day-night.md) · [Fog and clouds](atmosphere.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.cs)
+[Day and night](day-night.md) · [Fog and clouds](atmosphere.md) · [Wind](wind.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.cs)
 
 `Scene.Weather` makes physical surfaces wet, adds puddles and lying snow, and flashes lightning across the scene. With an [atmosphere](atmosphere.md), rain streaks and snowflakes fall in front of the camera. A seeded `WeatherTimeline` turns a schedule of conditions into the state for each tick, so a replay or a seek shows the same storm and plays its thunder on the same tick.
 
@@ -53,7 +53,7 @@ public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
 
 Each 60-tick window holds at most one lightning strike. Its odds follow the storm strength at the window's start. Its tick, distance (300–5,000 units), direction and strength come from the seed. Thunder arrives `distance / 343` seconds later, rounded to a tick, with the same `Strike` number and direction. `Events` lists every strike and thunder in a half-open range of ticks in order, so stepping one tick at a time, jumping or restoring a checkpoint never drops or repeats one.
 
-Play thunder from `SpatialSoundFor` at a position along `Direction`, and keep rain and wind loops whose volume and pitch follow `Conditions(Tick)`. They come from the tick, never from a wall clock. `Flash(tick)` returns the lightning brightness: three fading pulses over 24 ticks after each strike. `Render` copies it into `Weather.Lightning`.
+Play thunder from `SpatialSoundFor` at a position along `Direction`, and keep rain and wind loops whose volume and pitch follow `Conditions(Tick)`. They come from the tick, never from a wall clock. The gusts travel over the ground: `Wind(tick)` returns the [wind field](wind.md) that bends plants, `Conditions(tick)` reads it at the world origin and `Conditions(tick, position)` somewhere else. `Flash(tick)` returns the lightning brightness: three fading pulses over 24 ticks after each strike. `Render` copies it into `Weather.Lightning`.
 
 ## Surfaces
 

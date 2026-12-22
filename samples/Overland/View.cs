@@ -61,6 +61,8 @@ internal sealed class View : IDisposable
             ClearColor = new(Sky, 1),
             Lighting = new(Lighting.DirectionalShadow(truck.Position, Sun, 40), new(camera.Eye, seconds), new(Sun, 1), new(Sky, .012f), default),
             SunShadows = new SunShadows { Distance = 80 },
+            Wind = ProjectGame.Weather.Wind(seconds * 60),
+            PlantContacts = game.Pressed.At(truck.Position, blend),
         };
         _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
         _plants.Append(scene);

@@ -37,7 +37,7 @@ internal sealed class View : IDisposable
         _wall.Dispose();
     }
 
-    public Scene Draw(ProjectGame game, float blend, float aspect, float seconds)
+    public Scene Draw(ProjectGame game, float blend, float aspect, float seconds, WindField wind)
     {
         var feet = game.Feet(blend);
         var target = feet + new Vector3(7, 1, -2);
@@ -50,6 +50,8 @@ internal sealed class View : IDisposable
             ClearColor = new(Sky, 1),
             Lighting = new(Lighting.DirectionalShadow(target, Sun, 60), new(eye, seconds), new(Sun, 1), new(Sky, .016f), default),
             SunShadows = new SunShadows { Distance = 120 },
+            Wind = wind,
+            PlantContacts = game.Pressed.At(feet, blend),
         };
         _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
         _plants.Append(scene);

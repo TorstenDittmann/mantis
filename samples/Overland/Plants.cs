@@ -12,22 +12,29 @@ internal static class Plants
     public static TerrainFoliage Create(Terrain terrain, Assets assets)
     {
         var plant = assets.Surface("plant").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
-        var blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("wind", new Vector4(.09f, .05f, 2, 0));
-        var needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("wind", new Vector4(.12f, .07f, .02f, 0));
+        // How far the top of each plant moves with its trunk, its branches, its leaves and under a wheel, in a wind of ten
+        // units per second. Then its height and how fast it sways.
+        Vector4 grass = new(.4f, 0, .012f, .9f), pine = new(.7f, .12f, .012f, 0);
+        var blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("bend", grass).With("stem", new Vector4(.56f, 3.2f, 0, 0));
+        var needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", pine).With("stem", new Vector4(6.4f, 1.5f, 0, 0));
         return new(terrain,
             new FoliageLayer(Course.Grass, new FoliageLevel(0, Tuft(6, blades)), new FoliageLevel(.03f, Tuft(4, blades)))
             {
-                Reach = 45, Dense = .4f, Tilt = 1, Sway = .11f,
+                Reach = 45, Dense = .4f, Tilt = 1, Sway = Sway(grass, 1.3f, 0),
                 Tint = p => Vector3.Lerp(new(.75f, .9f, .7f), new(1.35f, 1.15f, .8f), p.Rank * .4f + p.Turn * .3f),
             },
             // Shadows use coarse shapes that stand still, so the sun's maps are drawn once.
             new FoliageLayer(Course.Pines, new FoliageLevel(0, Pine(11, 6, needles)), new FoliageLevel(.05f, Pine(7, 4, needles)),
                 new FoliageLevel(.14f, Pine(5, 2, needles)))
             {
-                Reach = 130, Dense = .7f, Sway = .14f, Shadow = Pine(4, 1, null), ShadowReach = 70,
+                Reach = 130, Dense = .7f, Sway = Sway(pine, 1.7f, 1.6f), Shadow = Pine(4, 1, null), ShadowReach = 70,
                 Tint = p => Vector3.Lerp(new(.75f, .85f, .85f), new(1.2f, 1.15f, .85f), p.Turn),
             });
     }
+
+    // How far the largest plant of a layer can leave its mesh in the strongest gust.
+    private static float Sway(Vector4 bend, float scale, float width) =>
+        scale * WindField.Reach(bend.X, bend.Y * width, bend.Z, bend.W, 1.5f * ProjectGame.Weather.Wind(0).Velocity.Length());
 
     // Vertex alpha is how open a point is to the sky.
     private static Mesh Tuft(int blades, ShaderMaterial material)
