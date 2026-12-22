@@ -140,16 +140,23 @@ static class Voices
     public static double[] Effort(Dice dice, double hz, double power, double size, double rough)
     {
         double s = dice.Between(.22, .32) + .16 * power, top = hz * (1.2 + .5 * power) * dice.Between(.94, 1.08), wide = dice.Between(1080, 1500);
-        return Cry(dice, s, C((0, hz * .8), (.16, top), (.4, top * .86), (1, hz * .55)), C((0, 0), (.12, .10 + .45 * power), (.35, .25 * power), (.6, .04), (1, 0)), C((0, .2), (.1, 1.2), (.45, 1.6), (1, 0)), C((0, 1), (.2, .55 + .4 * rough), (.5, 1), (1, 1)), C((0, .15), (.15, .5 + .5 * power), (.6, .45), (1, .2)), wide, size, .35, .09).Mix(Steel.Snap(dice, 300, 1800, .012, .06), 0, .05);
+        return Cry(dice, s, C((0, hz * .8), (.16, top), (.4, top * .86), (1, hz * .55)), C((0, 0), (.12, .10 + .45 * power), (.35, .25 * power), (.6, .04), (1, 0)), C((0, .2), (.1, 1.2), (.45, 1.6), (1, 0)), C((0, .5), (.2, .12 + .5 * rough), (.5, .5), (1, .8)), C((0, .15), (.15, .5 + .5 * power), (.6, .45), (1, .2)), wide, size, .1, .04).Mix(Steel.Snap(dice, 300, 1800, .012, .06), 0, .05);
     }
     public static double[] Hurt(Dice dice, double hz, double power, double size, double rough)
     {
         double s = dice.Between(.34, .5) + .25 * power, top = hz * dice.Between(1.5, 2.0), wide = dice.Between(1150, 1550);
-        return Cry(dice, s, C((0, hz), (.09, top), (.35, top * .78), (1, hz * .6)), C((0, .1), (.08, .8), (.3, .5), (.6, .15), (1, 0)), C((0, .5), (.1, 1.2), (.5, 1.7), (1, .2)), C((0, 1), (.12, .45 + .4 * rough), (.45, .9), (1, 1)), C((0, .3), (.12, .95), (.5, .6), (1, .25)), wide, size, .35, .10);
+        return Cry(dice, s, C((0, hz), (.09, top), (.35, top * .78), (1, hz * .6)), C((0, .1), (.08, .8), (.3, .5), (.6, .15), (1, 0)), C((0, .5), (.1, 1.2), (.5, 1.7), (1, .2)), C((0, .5), (.12, .10 + .5 * rough), (.45, .4), (1, .8)), C((0, .3), (.12, .95), (.5, .6), (1, .25)), wide, size, .1, .045);
     }
     public static double[] Dying(Dice dice, double hz, double size, double rough, double wet)
     {
-        double s = dice.Between(1.3, 1.9); return Cry(dice, s, C((0, hz * 1.5), (.15, hz * 1.3), (.6, hz * .8), (1, hz * .5)), C((0, .3), (.06, 1), (.4, .5), (.75, .22), (1, 0)), C((0, .6), (.4, .8), (.8, 1), (1, 0)), C((0, rough), (.5, rough + .3), (1, 1)), C((0, .5), (.1, .9), (1, .25)), 1200, size, wet);
+        double s = dice.Between(1.3, 1.9); return Cry(dice, s, C((0, hz * 1.5), (.15, hz * 1.3), (.6, hz * .8), (1, hz * .5)), C((0, .3), (.06, 1), (.4, .5), (.75, .22), (1, 0)), C((0, .6), (.4, .8), (.8, 1), (1, 0)), C((0, .5 * rough), (.5, .5 * rough + .1), (1, .9)), C((0, .4), (.08, .95), (.5, .7), (1, .25)), 1250, size, .5 * wet, .035);
+    }
+    /// <summary>Somebody falls and there is no ground. The cry gets smaller, and the air takes over.</summary>
+    public static double[] Plunge(Dice dice, double hz, double size)
+    {
+        double s = dice.Between(1.7, 2.1); var y = Cry(dice, s, C((0, hz * 1.4), (.08, hz * 2.7), (.35, hz * 2.4), (1, hz * 1.5)), C((0, .2), (.05, 1), (.5, .8), (1, .3)), C((0, .9), (.5, .7), (1, .5)), C((0, .4), (.12, .06), (1, .2)), C((0, .4), (.07, 1), (.5, .85), (1, .6)), 1250, size, 0, .035).Level(1);
+        double fall = s + .3; for (int i = 0; i < y.Length; i++) { double u = (double)i / y.Length; y[i] *= Pow(1 - .93 * u, 1.6); } var low = 0.0; for (int i = 0; i < y.Length; i++) { double k = .75 - .62 * i / y.Length; low += k * (y[i] - low); y[i] = low; }
+        return Dsp.New(fall).Mix(y).Mix(Steel.Gust(dice, fall, 300, 900, .5).Level(1), 0, .22).Fade(.002, .3);
     }
     /// <summary>In and out, behind a visor.</summary>
     public static double[] Pant(Dice dice, bool inward, double force)
@@ -173,7 +180,7 @@ static class Voices
         return y.High(300).Low(11000);
     }
     /// <summary>Low and wet, with the ribs in it.</summary>
-    public static double[] Growl(Dice dice, double seconds, double hz, double size) { var x = Cry(dice, seconds, C((0, hz), (.3, hz * 1.25), (1, hz * .8)), C((0, 0), (.15, 1), (.7, .8), (1, 0)), C((0, .5), (.5, .8), (1, .6)), C((0, .9), (1, 1)), C((0, .15), (.4, .5), (1, .2)), 1000, size, .6, .05); return x.Level(1).Drive(2).Low(4200); }
+    public static double[] Growl(Dice dice, double seconds, double hz, double size) { var x = Cry(dice, seconds, C((0, hz), (.3, hz * 1.6), (1, hz * .7)), C((0, 0), (.15, 1), (.7, .8), (1, 0)), C((0, 1), (.5, 1.3), (1, 1)), C((0, .9), (.3, .55), (1, .95)), C((0, .15), (.3, .75), (1, .25)), 900, size, .35, .04); return x.Level(1).Drive(2.2).Low(5000); }
     /// <summary>Teeth: quick dry clicks, for those who crawl on ceilings.</summary>
     public static double[] Clicks(Dice dice) { var y = Dsp.New(.9); double at = 0, gap = .045; while (at < .7) { y.Mix(Dsp.Ring(Steel.Chatter(dice, .006, 1, .001, .00012), .05, [new(dice.Between(1100, 1500), .012, 1), new(dice.Between(2300, 2900), .009, .8), new(4300, .006, .4)]).Level(1), at, dice.Between(.4, 1) * (1 - at)); at += gap * dice.Between(.7, 1.4); gap *= dice.Between(.85, 1.12); } return y; }
     /// <summary>One who sleeps in a stone box, and has not needed air for years.</summary>
