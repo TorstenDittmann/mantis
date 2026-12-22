@@ -290,7 +290,7 @@ public static unsafe partial class Api
     }
 
     private static void Blit(CommandBuffer commands, nint sourceView, nint targetView, N.TextureFormat format, bool linear,
-        N.LoadOp load, N.Color clear, float x, float y, float w, float h)
+        N.LoadOp load, N.Color clear, float x, float y, float w, float h, (uint X, uint Y, uint W, uint H)? scissor = null)
     {
         var device = commands.Device;
         nint pipeline = BlitPipeline(device, format);
@@ -319,6 +319,7 @@ public static unsafe partial class Api
         W.RenderPassEncoderSetPipeline(pass, pipeline);
         W.RenderPassEncoderSetBindGroup(pass, 0, group, 0, null);
         W.RenderPassEncoderSetViewport(pass, x, y, w, h, 0, 1);
+        if (scissor is { } part) W.RenderPassEncoderSetScissorRect(pass, part.X, part.Y, part.W, part.H);
         W.RenderPassEncoderDraw(pass, 3, 1, 0, 0);
         W.RenderPassEncoderEnd(pass);
         W.RenderPassEncoderRelease(pass);
@@ -346,5 +347,18 @@ public static unsafe partial class Api
             Blit(commands, owned.LevelView(level - 1), owned.LevelView(level), owned.Native, true, N.LoadOp.Clear, default,
                 0, 0, w, h);
         }
+    }
+
+    /// <summary>
+    /// Fill a rectangle of one level with a linear downsample of the level above. It writes the same texels as
+    /// <see cref="GenerateMipmapsForGPUTexture"/> and keeps the rest of the level.
+    /// </summary>
+    public static void GenerateMipmapForGPUTexture(nint commandBuffer, nint texture, uint level, uint x, uint y, uint width, uint height)
+    {
+        var commands = Get<CommandBuffer>(commandBuffer);
+        var owned = Get<Texture>(texture);
+        uint w = Math.Max(1, owned.Width >> (int)level), h = Math.Max(1, owned.Height >> (int)level);
+        Blit(commands, owned.LevelView(level - 1), owned.LevelView(level), owned.Native, true, N.LoadOp.Load, default,
+            0, 0, w, h, (x, y, width, height));
     }
 }

@@ -746,6 +746,7 @@ const imports = {
         get(pass).setIndexBuffer(get(buffer), named('IndexFormat', indexFormat), offset, size < 0 ? undefined : size),
     renderPassEncoderSetViewport: (pass, x, y, width, height, minDepth, maxDepth) =>
         get(pass).setViewport(x, y, width, height, minDepth, maxDepth),
+    renderPassEncoderSetScissorRect: (pass, x, y, width, height) => get(pass).setScissorRect(x, y, width, height),
     renderPassEncoderDraw: (pass, vertices, instances, firstVertex, firstInstance) => {
         if (compiling.pass !== pass) get(pass).draw(vertices, instances, firstVertex, firstInstance);
     },

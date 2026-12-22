@@ -1,0 +1,14 @@
+{
+  "surfaces": {
+    "ground": {
+      "source": "ground.glsl",
+      "textures": { "weights": "2d", "turf": "color", "stone": "color", "earth": "color" }
+    },
+    "plant": {
+      "source": "plant.glsl",
+      "vertex": "sway.glsl",
+      "parameters": { "leaf": [0, 0], "bend": [0, 0, 0, 0], "stem": [1, 1] }
+    }
+  },
+  "license": "Original surface functions by the Mantis authors, MIT"
+}

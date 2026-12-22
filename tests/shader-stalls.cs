@@ -105,6 +105,20 @@ foreach (string sky in skies)
     reference[sky] = host.Read(Street(sky, .3f));
 }
 
+// The planned frames draw no shadows, so the first frame after them must not take the lamp's or the sun's as kept.
+using (var host = Open())
+{
+    byte[] Lamp(bool prepare)
+    {
+        host.Draw(menu);
+        if (prepare) host.Prepare(Street("clear", turned: true));
+        return (byte[])host.Read(Street("clear", turned: true)).Clone();
+    }
+    byte[] plain = Lamp(false), prepared = Lamp(true);
+    int worst = plain.Zip(prepared, (a, b) => Math.Abs(a - b)).Max();
+    Expect(worst <= 1, $"The first frame after Prepare differs by {worst}.");
+}
+
 // An explicit choice holds for every scene.
 using (var fixedHost = new LoopHost(new() { Width = 64, Height = 64, Offscreen = true, Mute = true, AntialiasLitScenes = true }))
 {

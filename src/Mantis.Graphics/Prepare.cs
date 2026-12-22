@@ -41,6 +41,7 @@ public partial class GpuHost
             _preparing = _planMovers = false;
             // The planned frames drew nothing, so no later frame may reuse what they would have left behind.
             ReleaseStaticCascades();
+            ReleaseLocalAtlas();
             ResetHistory();
             _trace.Enter(FramePhase.Game);
         }

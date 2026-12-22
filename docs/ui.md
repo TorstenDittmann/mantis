@@ -138,6 +138,16 @@ Fill `_input` from the host before `Update`: `Pointer` in HUD units (convert wit
 
 The [interface tests](../tests/Mantis.Tests/UiTests.cs) show layout, focus, dialog, dropdown, text field and tween behavior. [fonts-smoke.cs](../tests/fonts-smoke.cs) draws a settings screen with an open dropdown and the focus ring on Vulkan and WebGPU and compares the two captures.
 
+## Change part of an interface image
+
+A `UiTexture` can change between draws, for example a map that reveals as the player explores. `Update` replaces a rectangle, and hosts upload about that area.
+
+```csharp
+_map.Update(new ImageRegion(x, y, 32, 32), tile);
+```
+
+Call `MarkChanged(region)` instead after writing to `Pixels` yourself, or `MarkChanged()` for the whole image. New glyphs upload the same way, without the rest of their page. For images on surfaces, see [surface maps](surface-maps.md#change-part-of-an-image).
+
 ## Rendering contract
 
-A nonempty HUD appends `RenderPass.Overlay` batches with an identity camera and zero normals. Fills, meters and PixelFont text use the basic shader. Panels, font glyphs, images, lines and shapes use the interface program, which finds their coverage per pixel and clips each to its clip rectangle. Consecutive draws share a batch, and a new batch starts only where the texture changes, so a frame usually needs one to three draws. The hosts preserve the world color, clear depth and draw the batches in order. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers, and glyph pages upload only when they change. Append overlays directly to the scene after any static world culling.
+A nonempty HUD appends `RenderPass.Overlay` batches with an identity camera and zero normals. Fills, meters and PixelFont text use the basic shader. Panels, font glyphs, images, lines and shapes use the interface program, which finds their coverage per pixel and clips each to its clip rectangle. Consecutive draws share a batch, and a new batch starts only where the texture changes, so a frame usually needs one to three draws. The hosts preserve the world color, clear depth and draw the batches in order. Camera motion, lighting and shadows leave the HUD unchanged. Draw later controls over earlier ones. Unchanged HUDs reuse immutable instance buffers, and glyph pages upload only their new glyphs. Append overlays directly to the scene after any static world culling.

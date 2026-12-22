@@ -22,7 +22,7 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
-uniform vec4 fogData[33];
+uniform vec4 fogData[49];
 uniform vec4 weatherData[22];
 uniform vec4 rainMap[3];
 #else
@@ -51,7 +51,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[33];
+    vec4 fogData[49];
 };
 #endif
 layout(location=0) out vec4 pixel;
@@ -59,7 +59,8 @@ layout(location=0) out vec4 pixel;
 // fogMatrices: inverse camera, single sun map. fogData: eye and time, sun and exposure,
 // albedo and density, height, falloff, anisotropy and distance, sun scale, local scale,
 // steps and linear output, ambient and volume count, cloud layer, cloud motion, then
-// center and radius, albedo and density, drift for each volume. Scene.SunLight comes last.
+// five vectors for each volume: center and bounding radius, albedo and density, drift and
+// billows, inverse rotation, half extents and softness. Scene.SunLight comes last.
 #define EYE fogData[0]
 #define SUN fogData[1]
 #define FOG_COLOR fogData[2]
@@ -68,7 +69,8 @@ layout(location=0) out vec4 pixel;
 #define AMBIENT fogData[5]
 #define CLOUD_LAYER fogData[6]
 #define CLOUD_MOTION fogData[7]
-#define SUN_LIGHT fogData[32].rgb
+#define SUN_LIGHT fogData[48].rgb
+#define VOLUME(v, field) fogData[8 + 5 * (v) + (field)]
 const float pi = 3.141592653589793;
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -239,6 +241,46 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
     return sum;
 }
 
+vec3 turn(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+
+// Extinction of one volume at a point. Exactly zero outside a sphere's radius or a box's faces.
+float volumeDensity(int v, vec3 p, float time) {
+    vec4 sphere = VOLUME(v, 0), motion = VOLUME(v, 2), box = VOLUME(v, 4);
+    vec3 local = p - sphere.xyz;
+    float r2 = dot(local, local) / (sphere.w * sphere.w), density = VOLUME(v, 1).w;
+    if (r2 >= 1. || density <= 0.) return 0.;
+    if (box.x > 0.) {
+        vec3 inside = box.xyz - abs(turn(VOLUME(v, 3), local));
+        if (any(lessThanEqual(inside, vec3(0.)))) return 0.;
+        vec3 edge = smoothstep(vec3(0.), max(min(box.xyz, box.w), 1e-6), inside);
+        density *= edge.x * edge.y * edge.z;
+    } else density *= (1. - r2) * (1. - r2);
+    if (motion.w > 0.) {
+        // Two crossed noise planes give billows that drift with the volume's wind.
+        vec3 w = (local - motion.xyz * time) * (3. / sphere.w);
+        float billow = .5 * (noise2(w.xz + 1.7) + noise2(w.xy * 1.3 + 4.1));
+        density *= mix(1., .3 + 1.4 * billow, motion.w);
+    }
+    return density;
+}
+
+// The part of a view ray from the first box it enters to the last one it leaves, up to a limit.
+vec2 boxSpan(vec3 eye, vec3 ray, float limit, int volumes) {
+    vec2 span = vec2(limit, 0.);
+    for (int v = 0; v < 8; v++) {
+        if (v >= volumes) break;
+        vec3 size = VOLUME(v, 4).xyz;
+        if (size.x <= 0.) continue;
+        vec3 from = turn(VOLUME(v, 3), eye - VOLUME(v, 0).xyz), along = turn(VOLUME(v, 3), ray);
+        along = mix(along, vec3(1e-6), lessThan(abs(along), vec3(1e-6)));
+        vec3 a = (-size - from) / along, b = (size - from) / along;
+        vec3 near = min(a, b), far = max(a, b);
+        float first = max(max(near.x, near.y), max(near.z, 0.)), last = min(min(far.x, far.y), min(far.z, limit));
+        if (last > first) span = vec2(min(span.x, first), max(span.y, last));
+    }
+    return span;
+}
+
 // Light on a drop: the sky from all around with lightning, the sun and the lamps at its place.
 vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool clouds, float sun) {
     vec3 sky = pi * AMBIENT.rgb + WEATHER_COVER.z * WEATHER_FLASH.rgb;
@@ -350,10 +392,18 @@ void main() {
 #ifndef WEB
     rows.y = float(size.y) - rows.y;
 #endif
-    float dt = limit / float(steps), offset = dither(rows);
+    float offset = dither(rows);
     vec4 grid = localLights[1];
     ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), max(grid.xy - 1., vec2(0.))));
     int volumes = int(AMBIENT.w);
+    // A room is short next to the whole path. Up to half the samples go where the ray crosses boxes, fewer for a
+    // crossing shorter than a step, so the picture changes smoothly as the span opens. Without boxes all steps are equal.
+    vec2 span = boxSpan(eye, ray, limit, volumes);
+    float even = limit / float(steps), crossed = max(span.y - span.x, 0.);
+    float extra = .5 * (1. - crossed / limit) * crossed / (crossed + even);
+    // Samples per unit outside and inside the span, as shares of the total, and the shares used up at its ends.
+    float sparse = (1. - extra) / limit, dense = crossed > 0. ? sparse + extra / crossed : sparse;
+    float enter = crossed > 0. ? span.x * sparse : 2., leave = enter + crossed * dense;
     bool clouds = CLOUD_LAYER.y > 0. && CLOUD_MOTION.w > 0.;
     float sunPhase = pi * sunScale * phase(g, dot(ray, l));
     float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
@@ -361,7 +411,12 @@ void main() {
     float transmittance = 1.;
     for (int k = 0; k < 256; k++) {
         if (k >= steps) break;
-        float t = (float(k) + offset) * dt;
+        float share = (float(k) + offset) / float(steps), t = share / sparse, dt = even;
+        if (extra > 0.) {
+            bool within = share >= enter && share < leave;
+            if (share >= enter) t = within ? span.x + (share - enter) / dense : span.y + (share - leave) / sparse;
+            dt = 1. / (float(steps) * (within ? dense : sparse));
+        }
         vec3 p = eye + ray * t;
         float fog = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(p.y - FOG_SHAPE.x, 0.));
         // Falling rain and snow thicken the air outside shelters.
@@ -371,14 +426,9 @@ void main() {
         vec3 albedo = FOG_COLOR.rgb * fog;
         for (int v = 0; v < 8; v++) {
             if (v >= volumes) break;
-            vec4 sphere = fogData[8 + 3 * v], material = fogData[9 + 3 * v];
-            vec3 local = p - sphere.xyz;
-            float r2 = dot(local, local) / (sphere.w * sphere.w);
-            if (r2 >= 1. || material.w <= 0.) continue;
-            // Two crossed noise planes give billows that drift with the volume's wind.
-            vec3 w = (local - fogData[10 + 3 * v].xyz * time) * (3. / sphere.w);
-            float billow = .5 * (noise2(w.xz + 1.7) + noise2(w.xy * 1.3 + 4.1));
-            float density = material.w * (1. - r2) * (1. - r2) * (.3 + 1.4 * billow);
+            float density = volumeDensity(v, p, time);
+            if (density <= 0.) continue;
+            vec4 material = VOLUME(v, 1);
             extinction += density;
             albedo += material.rgb * density;
         }

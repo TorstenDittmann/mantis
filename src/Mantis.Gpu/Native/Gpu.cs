@@ -199,6 +199,11 @@ internal static unsafe partial class Gpu
         if (IsBrowser) Browser.RenderPassEncoderSetPipeline((nint)renderPassEncoder, (nint)pipeline);
         else Wgpu.RenderPassEncoderSetPipeline(renderPassEncoder, pipeline);
     }
+    public static void RenderPassEncoderSetScissorRect(nint renderPassEncoder, uint x, uint y, uint width, uint height)
+    {
+        if (IsBrowser) Browser.RenderPassEncoderSetScissorRect(renderPassEncoder, (int)x, (int)y, (int)width, (int)height);
+        else Wgpu.RenderPassEncoderSetScissorRect(renderPassEncoder, x, y, width, height);
+    }
     public static void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, uint slot, nint buffer, ulong offset, ulong size)
     {
         if (IsBrowser) Browser.RenderPassEncoderSetVertexBuffer((nint)renderPassEncoder, (int)slot, (nint)buffer, (long)offset, (long)size);
@@ -372,6 +377,8 @@ internal static unsafe partial class Browser
     public static partial void RenderPassEncoderSetIndexBuffer(nint renderPassEncoder, nint buffer, int format, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
     [JSImport("renderPassEncoderSetPipeline", Module)]
     public static partial void RenderPassEncoderSetPipeline(nint renderPassEncoder, nint pipeline);
+    [JSImport("renderPassEncoderSetScissorRect", Module)]
+    public static partial void RenderPassEncoderSetScissorRect(nint renderPassEncoder, int x, int y, int width, int height);
     [JSImport("renderPassEncoderSetVertexBuffer", Module)]
     public static partial void RenderPassEncoderSetVertexBuffer(nint renderPassEncoder, int slot, nint buffer, [JSMarshalAs<JSType.Number>] long offset, [JSMarshalAs<JSType.Number>] long size);
     [JSImport("renderPassEncoderSetViewport", Module)]
