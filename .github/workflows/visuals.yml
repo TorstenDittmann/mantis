@@ -27,7 +27,7 @@ concurrency:
 jobs:
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Seven shards of 3 to 6 minutes of checks run side by side;
+    # about 40 minutes for all of them. Eight shards of 3 to 6 minutes of checks run side by side;
     # each spends about a minute on setup and a build, then runs only the steps marked with its name.
     # Rebalance with the step times of a recent run when a shard grows past about 8 minutes.
     name: software-rendering (${{ matrix.shard }})
@@ -43,8 +43,9 @@ jobs:
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.
         # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution, and the routes of The Courtyard and After the Rain.
-        # lighting: the pipeline cache, local and clustered lights, cascades, atmosphere, weather and IBL.
-        shard: [input, export, web, geometry, materials, post, lighting]
+        # lighting: the pipeline cache, local and clustered lights, cascades, IBL and baked light.
+        # weather: fog, boxes of dust, rain, snow, day and night, rivers and sea.
+        shard: [input, export, web, geometry, materials, post, lighting, weather]
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@v5
@@ -226,22 +227,22 @@ jobs:
         if: matrix.shard == 'lighting'
         run: dotnet run tests/cascades-smoke.cs
       - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/atmosphere-smoke.cs -- --repeats 3
       - name: Fill a room with a box of dust, compare its shafts with a reference and walk in through the door
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/fog-box-smoke.cs
       - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/weather-smoke.cs
       - name: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/rain-map-smoke.cs
       - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/daynight-smoke.cs
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
-        if: matrix.shard == 'lighting'
+        if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'

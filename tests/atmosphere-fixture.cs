@@ -107,7 +107,7 @@ internal static partial class Program
     }
 #else
     // Usage: width height quality repeats frame... Each frame prints its plan, steps and the median
-    // wall time over the repeats, measured to an idle GPU.
+    // wall time over the repeats of the first four frames, measured to an idle GPU.
     public static void Main(string[] args)
     {
         int width = int.Parse(args[0]), height = int.Parse(args[1]), repeats = int.Parse(args[3]);
@@ -118,8 +118,9 @@ internal static partial class Program
             var scene = Build(width, height, frame);
             for (int w = 1; w < Warm(frame); w++) host.Draw(scene);
             host.Draw(scene, $"{i}.png");
-            var times = new double[repeats];
-            for (int r = 0; r < repeats; r++)
+            int timed = i < 4 ? repeats : 0;
+            var times = new double[timed];
+            for (int r = 0; r < timed; r++)
             {
                 long start = Stopwatch.GetTimestamp();
                 host.Draw(scene);
@@ -130,7 +131,7 @@ internal static partial class Program
             {
                 stages = host.LastPlan.Stages.ToArray().Select(s => s.ToString()).ToArray(),
                 steps = host.AtmosphereSteps, format = host.WorldFormat, driver = host.Driver,
-                ms = repeats > 0 ? times[repeats / 2] : 0
+                ms = timed > 0 ? times[repeats / 2] : 0
             }));
         }
     }
