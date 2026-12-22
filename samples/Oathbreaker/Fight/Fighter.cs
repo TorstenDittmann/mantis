@@ -405,6 +405,14 @@ internal sealed class Fighter
 
     private void Stop(int ticks, float rate) { _stopFor = Math.Max(_stopFor, ticks); _stopRate = rate; }
 
+    /// <summary>Something heavy falls on this one, such as a piece of the vault. No guard helps against it.</summary>
+    public void Crush(World world, Vector3 way, float damage)
+    {
+        if (!Alive || Doing == Doing.Caught) return; Health -= damage; _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
+        if (Health <= 0) { Fell(world, way * 2, null); return; }
+        Stance -= damage; if (Stance <= 0 && Doing != Doing.Broken) Break(world, this, way); else Throw(world, Heft.Heavy, way, way, this);
+    }
+
     /// <summary>A blow arrives.</summary>
     private Outcome Take(World world, Fighter by, Cut cut, float power, in Touch touch)
     {
