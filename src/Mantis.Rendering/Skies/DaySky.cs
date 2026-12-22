@@ -126,6 +126,12 @@ public sealed class DaySky
     public DaySkySettings Settings { get; }
 
     /// <summary>
+    /// The season at a time in hours, for <see cref="Scene.Season"/>. It follows the day of the year and, south of the
+    /// equator, runs half a year ahead.
+    /// </summary>
+    public Core.Season Season(double hours, float spread = .02f) => Core.Season.OnDay(Settings.DayOfYear + hours / 24, Settings.Latitude < 0, spread);
+
+    /// <summary>
     /// The sky at a time in hours of local solar time: 12 is noon, when the sun is highest. Hours past 24 continue
     /// into the next days, which moves the moon and the season along.
     /// </summary>

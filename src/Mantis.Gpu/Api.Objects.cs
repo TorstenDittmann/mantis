@@ -16,6 +16,7 @@ public static unsafe partial class Api
         public uint StagingChunk = SmallStagingChunk;
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
+        public long MaxStorageBinding = 128 << 20;
         public bool Bc, Astc;
         public readonly ConcurrentQueue<string> Errors = new();
         public GCHandle Self;
@@ -27,6 +28,9 @@ public static unsafe partial class Api
         public readonly Dictionary<(N.TextureFormat Format, bool Linear), nint> Blits = [];
         public nint BlitModule, BlitLayout, BlitLinear;
         public readonly Dictionary<GPUSamplerAddressMode, nint> Unfiltered = [];
+        // Texture bind groups live until a texture or sampler they name is released, so a frame that binds the same
+        // materials as the last one creates none. Lock it to use it: textures can be released on loader threads.
+        public readonly Dictionary<GroupKey, nint> TextureGroups = new(GroupComparer.Instance);
         public readonly List<Window> Windows = [];
         // Timestamp queries around render passes, when the adapter offers them. See Api.Timing.cs.
         public bool Timestamps;
@@ -44,7 +48,14 @@ public static unsafe partial class Api
         public readonly Dictionary<(string Hash, GPUVertexLayout Layout), ShaderSource> CompactModules = [];
     }
 
-    private sealed class Texture
+    // Something bind groups name, with the groups to drop when it goes.
+    private abstract class Bindable
+    {
+        public Device? GroupsOn;
+        public List<GroupKey>? Groups;
+    }
+
+    private sealed class Texture : Bindable
     {
         public nint Handle, View;
         public GPUTextureFormat Format;
@@ -92,7 +103,7 @@ public static unsafe partial class Api
         }
     }
 
-    private sealed class Sampler
+    private sealed class Sampler : Bindable
     {
         public nint Handle;
         public bool Filtering;
@@ -219,6 +230,9 @@ public static unsafe partial class Api
         public int VertexVersion = -1, FragmentVersion = -1;
         public uint SampleCount;
         public GPUVertexLayout Layout;
+        // What the encoder already has bound. Draws of one mesh share its buffers.
+        public readonly (nint Buffer, uint Offset)[] VertexBuffers = new (nint, uint)[8];
+        public (nint Buffer, uint Offset, GPUIndexElementSize Size) IndexBuffer;
     }
 
     private sealed class CopyPass

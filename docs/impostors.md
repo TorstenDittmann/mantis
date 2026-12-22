@@ -16,7 +16,29 @@ var foliage = new TerrainFoliage(terrain,
         { Reach = 260, Shadow = far.Shadow, ShadowReach = 110, Sway = 1.2f });
 ```
 
-Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs, and nothing is written to disk. A build from [`mantis live`](live.md) interprets the game, where a bake can take many seconds. Fewer `Samples` or a smaller `Size` shorten it.
+Bake once, when the game starts. The meshes stand on the origin with Y up and have [PBR materials](materials.md). The result depends only on the inputs.
+
+## Bake ahead of time
+
+A bake takes about a second per tree on a desktop. In a browser it can take many seconds, and minutes when the game is interpreted, as in a build from [`mantis live`](live.md) or with `--no-aot`. Let `mantis bake` do it instead. Give each impostor a name and list it in your [game](projects.md):
+
+```csharp
+public override IEnumerable<ImpostorBake> ImpostorBakes() => [Pine];
+private static readonly ImpostorBake Pine = new("pine", [Trunk, Crown], new() { Sway = new(.7f, 6.4f, 1.5f) });
+
+// Where the game creates its trees:
+var far = assets.Impostor(Pine);
+```
+
+```sh
+mantis bake --project MyGame
+```
+
+The command writes `Assets/Baked/pine.impostor`. Commit it. The next build embeds it, and exports ship it. The picture is the same as from a bake at the start. A file holds the three textures without loss and is 0.6 to 5.4 MB in [Ridgeway](../samples/Ridgeway) and [the Wilderness](../samples/Wilderness), which a browser has to download.
+
+`mantis bake` skips files that are current, and `--check` only reports them. `mantis check` lists their state under `impostors`. When a file is missing, or the options or the shape of the meshes changed since, the game draws the impostor at the start as before. That check does not notice a changed texture, material or `Shade`, so run `mantis bake` after such an edit. Processors can round generated meshes differently, so `--check` can report a file from another kind of machine as stale. The game still uses it.
+
+Fewer `Samples` or a smaller `Size` shorten a bake.
 
 ## What the card shows
 
@@ -25,6 +47,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md)
 - `Scene.Wind`. The card bends like the stem in `windBend`, with the same phase, when `Sway` matches the tree's `amount.x`, height and `rate`. Both grow with the scale of the tree, and the sway slows with its root.
+- `Scene.Season`, when `ImpostorOptions.Season` is set. [Leaves turn, fall and sprout](seasons.md#distant-trees) on the card as on the mesh.
 - the instance color, and motion vectors for temporal anti-aliasing
 
 `far.Shadow` is a closed hull with the average outline of the tree. It stands still, so the sun's maps are drawn once. Use one caster for all levels, as `FoliageLayer.Shadow` does. The shadow then stays the same when the level changes.
@@ -39,6 +62,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 | `Columns` | 16 | Directions around the tree. More blend less. |
 | `Rows`, `Elevation` | 3, 1 | Directions from the horizon up to this angle in radians. For a camera high above a wood, add rows up to 1.4. |
 | `Samples` | 3 | Samples along each side of a texel. They only cost time while baking. |
+| `Season` | none | Lets leaves turn and fall with the [season](seasons.md#distant-trees). Falling leaves double the memory. |
 | `Shade` | none | Changes a sample before it is kept. |
 
 The defaults take 9 MB for a wide tree and half of that for one twice as high as it is wide.

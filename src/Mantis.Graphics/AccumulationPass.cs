@@ -80,7 +80,7 @@ public partial class GpuHost
             var frame = new AccumulationUniforms { Inverse = inverse, EyeSoft = new(eye.X, eye.Y, eye.Z, -1) };
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[2];
             nint bound = 0;
-            foreach (var batch in scene.Batches)
+            foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
             {
                 if (batch.Passes != RenderPass.Accumulate) continue;
                 var (mesh, instances) = batch;

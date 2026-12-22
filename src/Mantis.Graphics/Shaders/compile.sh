@@ -28,9 +28,9 @@ variant() { # shader: sets source, define and the functions that follow it
         custombaked.vert) source=lit.vert; define="-DCUSTOM -DLIGHTMAP" ;;
         custommappedbaked.vert) source=lit.vert; define="-DMAPPED -DCUSTOM -DLIGHTMAP" ;;
         bloom.vert|taa.vert|effects.vert|ssao.vert) source=post.vert ;;
-        impostor.vert) append=wind.glsl ;;
-        impostordepth.vert) source=impostor.vert; define=-DSHADOW; append=wind.glsl ;;
-        impostormotion.vert) source=impostor.vert; define=-DMOTION; append=wind.glsl ;;
+        impostor.vert) append="wind.glsl season.glsl" ;;
+        impostordepth.vert) source=impostor.vert; define=-DSHADOW; append="wind.glsl season.glsl" ;;
+        impostormotion.vert) source=impostor.vert; define=-DMOTION; append="wind.glsl season.glsl" ;;
         impostor.frag) source=lit.frag; define=-DIMPOSTOR; append=impostor.glsl ;;
         impostordepth.frag) source=cover.frag; append=impostor.glsl ;;
         impostormotion.frag) source=cover.frag; define=-DMOTION; append=impostor.glsl ;;
@@ -42,7 +42,7 @@ variant() { # shader: sets source, define and the functions that follow it
 set -- lit.frag lit.wgpu.frag post.frag post.wgpu.frag resolve.frag resolve.wgpu.frag
 for shader in $shaders; do
     variant "$shader"
-    [ -z "$append" ] || { cat "$source" "$append" > "$work/joined.$shader"; source="$work/joined.$shader"; }
+    [ -z "$append" ] || { cat "$source" $append > "$work/joined.$shader"; source="$work/joined.$shader"; }
     set -- "$@" "$source" "$work/$shader"
 done
 dotnet run ../../../tools/split_samplers.cs -- "$@"

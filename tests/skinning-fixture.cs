@@ -13,7 +13,8 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // A synthetic three-part rig: a skinned, textured body over three joints, a skinned arm with its own palette in a
-// different joint order, and a rigid hat that follows the head. "cpu" deforms each pose on the CPU, "gpu"
+// different joint order, and a rigid hat that follows the head. The body and the hat share a "puff" shape, and
+// the body has a "lean" shape whose normals follow from its triangles. "cpu" deforms each pose on the CPU, "gpu"
 // in the compute pass and "bind" leaves every pose at rest. The "check" scenario walks nine characters
 // through four frames under two cached sun cascades, ambient occlusion and temporal anti-aliasing, holds the
 // third frame, and keeps a tenth character far outside every pass. Each character's instance array is reused
@@ -109,7 +110,9 @@ internal static partial class Program
                 Material = new PbrMaterial(new(.75f, .55f, .4f, 1), 0, .6f),
                 Maps = new SurfaceMaps(new TextureMap(checks)), Uv1 = new Vector2[bodyVertices.Length]
             },
-            [0, 1, 2], [Inverse(default), Inverse(new(0, .5f, 0)), Inverse(new(0, 1, 0))], bodyWeights);
+            [0, 1, 2], [Inverse(default), Inverse(new(0, .5f, 0)), Inverse(new(0, 1, 0))], bodyWeights,
+            new("puff", [.. bodyVertices.Select(v => v.Normal * .12f * Tent(v.Position.Y, .6f, .4f))]),
+            new("lean", [.. bodyVertices.Select(v => new Vector3(.25f * MathF.Max(0, v.Position.Y - .7f), 0, 0))]));
 
         // The arm palette lists the elbow first, then the chest.
         var (arm, armIndices) = Tube(new(.12f, .9f, 0), new(.8f, .9f, 0), .07f, 8, 8);
@@ -123,8 +126,8 @@ internal static partial class Program
             [4, 2], [Inverse(new(.4f, .9f, 0)), Inverse(new(0, 1, 0))], armWeights);
 
         // The hat is modeled in the head's space and follows it rigidly.
-        var hat = SkinPart.Rigid("hat", Box(new(-.22f, 0, -.22f), new(.22f, .16f, .22f),
-            new PbrMaterial(new(.85f, .8f, .25f, 1), 0, .4f)), 3);
+        var box = Box(new(-.22f, 0, -.22f), new(.22f, .16f, .22f), new PbrMaterial(new(.85f, .8f, .25f, 1), 0, .4f));
+        var hat = SkinPart.Rigid("hat", box, 3, new MorphTarget("puff", [.. box.Vertices.Select(v => new Vector3(0, v.Position.Y, 0))]));
 
         Vector4 Turn(Vector3 axis, float angle) => Quaternion.CreateFromAxisAngle(axis, angle).AsVector4();
         float[] times = [0, .5f, 1, 1.5f, 2];
@@ -137,7 +140,7 @@ internal static partial class Program
             Rotate(2, Vector3.UnitX, 0, .35f, .5f, -.25f, 0),
             Rotate(4, Vector3.UnitZ, 0, -.9f, -1.4f, -.6f, 0),
             Rotate(3, Vector3.UnitY, 0, .7f, 1.4f, .7f, 0)
-        ]);
+        ], new MorphTrack(0, Interpolation.Linear, times, [0, 1, .2f, .8f, 0]), new MorphTrack(1, Interpolation.Linear, times, [0, -.6f, 1.2f, .5f, 0]));
         return new SkinnedModel([bodyPart, armPart, hat], bones, [clip]);
     }
 

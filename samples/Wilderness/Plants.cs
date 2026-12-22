@@ -15,6 +15,24 @@ internal static class Plants
     private static readonly Vector2[] FirStem = [new(19, .9f), new(14, 1.1f), new(14.5f, 1.05f), new(8.8f, 1.5f)];
     private static readonly Vector4 GrassBend = new(.32f, 0, .014f, .6f), TuftBend = new(.16f, 0, .01f, .4f), FernBend = new(.06f, .08f, .012f, .3f);
 
+    /// <summary>Far trees are pictures. mantis bake draws them, because an interpreted browser build would take minutes.</summary>
+    public static IEnumerable<ImpostorBake> Impostors() => Firs.Select((_, kind) => Far(kind));
+
+    private static ImpostorBake Far(int kind) => new(Firs[kind], [Plain(Scenes.Load("forest"), Firs[kind] + "-1")], new()
+    {
+        Sway = new(FirBend[kind].X, FirStem[kind].X, FirStem[kind].Y), Columns = 12, Rows = 3, Elevation = .8f, Samples = 2, Size = 256,
+        // The bake cannot run fir.glsl, so repeat it here.
+        Shade = static (Mesh _, ref ImpostorSample s) =>
+        {
+            float open = Max(s.VertexColor.X, .05f);
+            bool needle = s.UV.X < .5f && s.UV.Y < .5f;
+            s.BaseColor *= (needle ? .8f + .45f * open : .82f) / open;
+            s.Occlusion *= .35f + .65f * open;
+            s.Thinness = needle ? open : 0;
+            if (needle) s.Roughness = .62f;
+        }
+    });
+
     /// <param name="wind">The strongest gust in units per second.</param>
     public static TerrainFoliage Create(Terrain terrain, Mantis.Game.Assets assets, float wind)
     {
@@ -26,20 +44,7 @@ internal static class Plants
             string name = Firs[kind];
             var (bend, stem) = (FirBend[kind], FirStem[kind]);
             var shading = needles.With("bend", bend).With("stem", new Vector4(stem.X, stem.Y, 0, 0));
-            var far = Impostor.Bake([Plain(forest, name + "-1")], new()
-            {
-                Sway = new(bend.X, stem.X, stem.Y), Columns = 12, Rows = 3, Elevation = .8f, Samples = 2, Size = 256,
-                // The bake cannot run fir.glsl, so repeat it here.
-                Shade = static (Mesh _, ref ImpostorSample s) =>
-                {
-                    float open = Max(s.VertexColor.X, .05f);
-                    bool needle = s.UV.X < .5f && s.UV.Y < .5f;
-                    s.BaseColor *= (needle ? .8f + .45f * open : .82f) / open;
-                    s.Occlusion *= .35f + .65f * open;
-                    s.Thinness = needle ? open : 0;
-                    if (needle) s.Roughness = .62f;
-                }
-            });
+            var far = assets.Impostor(Far(kind));
             // Shadows come from simpler trees. The nearest ones move with the wind, the far ones stand still, so the sun's maps
             // are drawn once.
             layers.Add(new(Valley.Trees(kind), new FoliageLevel(0, Shaded(forest, name + "-0", shading)), new FoliageLevel(.022f, Shaded(forest, name + "-1", shading)),
