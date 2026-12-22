@@ -244,6 +244,9 @@ return await Check.Run(() =>
             crossed++;
         }
         Check.Equal(2, crossed);
+        // The courier leaves the road, walks through the dug cut and crosses the riverbed.
+        foreach (var (tick, ground) in new[] { (1, "dirt"), (150, "grass"), (330, "dirt"), (720, "gravel"), (2153, "dirt") })
+            Check.Equal(ground, (string)State(frames, tick)["courier"]!["on"]!);
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",

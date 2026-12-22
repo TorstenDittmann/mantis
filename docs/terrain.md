@@ -34,6 +34,47 @@ terrain.RestoreEdits(save);
 
 Edits belong to samples and not to tiles, so they survive eviction and may cross tiles. `editCapacity` bounds them. A save holds 16 bytes per changed sample. A save from another seed is rejected, because it records the original heights, and changes nothing.
 
+## Cut roads and riverbeds
+
+```csharp
+var river = TerrainPath.Follow(hills.Height, [new(66, -130), new(58, -70), new(54, 20), new(52, 130)],
+    width: 7, shoulder: 6, depth: 1.2f, downhill: true);
+var road = TerrainPath.Follow(hills.Height, [new(-34, 0), new(14, 52), new(104, 6)], width: 2.6f, shoulder: 2);
+var terrain = new Terrain((x, z) => road.Shape(x, z, river.Shape(x, z, hills.Height(x, z))));
+```
+
+A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead.
+
+`Shape` makes the path part of the generated ground, which costs no edits. `terrain.Carve(path)` cuts it while the game runs and uses one edit slot per changed sample. Both use world coordinates, so tile borders do not show in height, collision or color. `Coverage` returns how much a point belongs to the path. Keep the radius of bends larger than `Reach`, or the inside of the bend gets a step.
+
+## Blend ground materials
+
+```csharp
+var materials = new TerrainMaterials(
+    new TerrainMaterial("grass"),
+    new TerrainMaterial("rock", Slope: TerrainBand.Above(.85f, fade: .3f)),
+    new TerrainMaterial("snow", Height: TerrainBand.Above(40, fade: 8)),
+    new TerrainMaterial("dirt", Mask: road.Coverage));
+string step = materials.Find(terrain, feet.X, feet.Z).Name;
+```
+
+Up to four materials lie on top of each other in order, each with an optional height range, slope range and mask. The first one lies everywhere. `At` returns the four shares at a position and `Find` the largest, for footsteps, speed or tracks. Neither needs a GPU.
+
+To draw them, set `Materials` and give `Shading` a [surface shader](surface-shaders.md#bind-textures) that declares a `"2d"` texture named `weights`:
+
+```csharp
+var ground = new TerrainGeometry(terrain) { Materials = materials, Shading = assets.Surface("ground").CreateMaterial(factors) };
+```
+
+```glsl
+void surface(inout Surface s, SurfaceInput i) {
+    vec4 share = texture(weights, i.instance.zw + i.position.xz * i.instance.xy);
+    s.baseColor = texture(turf, i.uv / 3.).rgb * share.x + texture(stone, i.uv / 4.).rgb * share.y;
+}
+```
+
+Every tile gets its own small weight texture with two texels per quad (`WeightDetail`). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides and mixes two texture sizes to hide repetition from afar.
+
 ## Walk and climb
 
 ```csharp
@@ -74,7 +115,7 @@ Measured in .NET on a shared cloud Linux x64 machine with eight octaves of noise
 | Trace a ray of up to 300 units | 0.013 ms |
 | Append 94 visible tiles with cached meshes | 0.1 ms |
 
-Noise is most of the cost of a tile. WebAssembly has not been measured.
+Noise is most of the cost of a tile. Weights for four materials add 0.24 ms per tile when it is first drawn or changes, and 17 KB. WebAssembly has not been measured.
 
 ## Limits
 
@@ -83,13 +124,15 @@ Noise is most of the cost of a tile. WebAssembly has not been measured.
 - Detail levels switch at once. Keep `LodPixelError` near one pixel to hide it.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
 - Coarse levels also cast the shadows.
+- Weight textures have no mip levels. From very far away, a path narrower than a pixel can flicker.
 
 ## Verify a change
 
 ```sh
 dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~Terrain|FullyQualifiedName~NavMeshTests"
 dotnet run tests/terrain-smoke.cs
+dotnet run tests/ground-smoke.cs
 dotnet run tests/examples-smoke.cs
 ```
 
-The tests compare shared samples and mesh edges between tiles at every pair of levels, walk characters over seams, slopes and slabs, and compare local navigation updates with fresh builds. The smoke test renders the ground from above on the desktop and in the browser and looks for background pixels. One frame has mismatched edges on purpose, to prove that it would see a crack.
+The tests compare shared samples and mesh edges between tiles at every pair of levels, walk characters over seams, slopes and slabs, and compare local navigation updates with fresh builds. The smoke test renders the ground from above on the desktop and in the browser and looks for background pixels. One frame has mismatched edges on purpose, to prove that it would see a crack. The ground test compares drawn materials with the shares that gameplay reads, close to a tile corner, from far away, after carving and after eviction.

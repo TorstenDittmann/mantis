@@ -22,13 +22,32 @@ public sealed class ProjectGame : Game
     private static readonly Vector2 Village = new(-34, 0), Depot = new(104, 6);
     private static readonly TerrainNoise Hills = new(1201, 2, new(70, 5, 3), new(9, .4f, 2));
 
+    // An old road leads over the pass, and a dry riverbed crosses it. Both are part of the generated ground, so they
+    // need no edits and continue from tile to tile.
+    private static readonly TerrainPath River = TerrainPath.Follow(Ridge, [new(66, -130), new(58, -70), new(63, -25), new(54, 20),
+        new(62, 60), new(52, 130)], width: 7, shoulder: 6, depth: 1.2f, smoothing: 40, downhill: true);
+    private static readonly TerrainPath Road = TerrainPath.Follow((x, z) => River.Shape(x, z, Ridge(x, z)), [Village, new(-26, 24),
+        new(-9, 49), new(14, 52), new(34, 36), new(56, 22), new(80, 14), Depot], width: 2.6f, shoulder: 2, smoothing: 14);
+    private static readonly TerrainPath Cut = new([new(-14, CutFloor, 0), new(14, CutFloor, 0)], width: 8, shoulder: 4);
+
+    private static float Height(float x, float z) => Road.Shape(x, z, River.Shape(x, z, Ridge(x, z)));
+
     // The ridge ends at a pass in the north.
-    private static float Height(float x, float z)
+    private static float Ridge(float x, float z)
     {
         double side = Math.Clamp(1 - Math.Abs(x - 3 * Hills.Height(0, z) * .2) / 11, 0, 1);
         double end = Math.Clamp((44 - z) / 9, 0, 1);
         return (float)(Hills.Height(x, z) + 15 * side * side * (3 - 2 * side) * end * end * (3 - 2 * end));
     }
+
+    /// <summary>Grass, bare rock where it is steep, gravel in the riverbed and dirt on the road and in the cut.</summary>
+    public TerrainMaterials Materials { get; }
+
+    public ProjectGame() => Materials = new(
+        new TerrainMaterial("grass"),
+        new TerrainMaterial("rock", Slope: TerrainBand.Above(.85f, .3f)),
+        new TerrainMaterial("gravel", Mask: River.Coverage),
+        new TerrainMaterial("dirt", Mask: (x, z) => MathF.Max(Road.Coverage(x, z), _stage > 0 ? Cut.Coverage(x, z) : 0)));
 
     private Terrain _terrain = null!;
     private VoxelWorld _voxels = null!;
@@ -118,7 +137,9 @@ public sealed class ProjectGame : Game
     {
         if (_stage == 0)
         {
-            _terrain.Grade(new(-14, CutFloor, 0), new(14, CutFloor, 0), 4, 8);
+            // The view asks for the materials again once the ground changes.
+            _stage++;
+            _terrain.Carve(Cut);
             Emit(new("dug", "ridge"));
         }
         else if (_stage == 1)
@@ -133,21 +154,21 @@ public sealed class ProjectGame : Game
             _solids.Clear();
             _voxels.Query(PhysicsBox.FromBounds(new(min.X, -50, min.Y), new(max.X, 50, max.Y)), _solids);
             _mesh.Update(hole, CollectionsMarshal.AsSpan(_solids));
+            _stage++;
             Emit(new("broken", "wall"));
         }
         else return;
-        _stage++;
         _cut = Digest();
     }
 
     // The ridge tiles must come back exactly as they were left.
-    private static readonly TerrainTile[] Ridge = [new(-1, -1), new(0, -1), new(-1, 0), new(0, 0)];
+    private static readonly TerrainTile[] RidgeTiles = [new(-1, -1), new(0, -1), new(-1, 0), new(0, 0)];
 
     private void CheckTheRidge()
     {
-        bool loaded = Ridge.All(_terrain.Contains);
+        bool loaded = RidgeTiles.All(_terrain.Contains);
         if (loaded == _ridgeLoaded) return;
-        if (loaded || !Ridge.Any(_terrain.Contains))
+        if (loaded || !RidgeTiles.Any(_terrain.Contains))
         {
             _ridgeLoaded = loaded;
             Emit(new(loaded ? Digest() == _cut ? "restored" : "damaged" : "evicted", "ridge"));
@@ -157,7 +178,7 @@ public sealed class ProjectGame : Game
     private string Digest()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var tile in Ridge) hash.AppendData(MemoryMarshal.AsBytes(_terrain.Samples(tile)));
+        foreach (var tile in RidgeTiles) hash.AppendData(MemoryMarshal.AsBytes(_terrain.Samples(tile)));
         return Convert.ToHexString(hash.GetHashAndReset())[..16];
     }
 
@@ -167,6 +188,7 @@ public sealed class ProjectGame : Game
         {
             ["x"] = MathF.Round(_courier.Feet.X, 3), ["y"] = MathF.Round(_courier.Feet.Y, 3), ["z"] = MathF.Round(_courier.Feet.Z, 3),
             ["ground"] = MathF.Round(_terrain.Height(_courier.Feet.X, _courier.Feet.Z), 3), ["grounded"] = _courier.Grounded,
+            ["on"] = Materials.Find(_terrain, _courier.Feet.X, _courier.Feet.Z).Name,
             ["errand"] = _outbound ? "to the depot" : "home", ["route"] = MathF.Round(Courier.Path?.Length ?? 0, 2),
         },
         ["terrain"] = new JsonObject
