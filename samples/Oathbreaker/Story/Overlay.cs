@@ -277,7 +277,7 @@ internal sealed class Overlay
     }
     private void Help(Tale tale, float alpha)
     {
-        float x = W - 64, y = H - 44; string choose = tale.Pad ? "A" : "Space", back = tale.Pad ? "B" : "C"; x -= Lay("Back", 17, Italic).Width; Say(x, y - 11, "Back", 17, Ash, alpha, face: Italic); x -= 10 + KeyWide(back); Key(x, y, back, alpha);
+        float x = W - 64, y = H - 44; string choose = tale.Pad ? "A" : "Space", back = tale.Pad ? "B" : "Esc"; x -= Lay("Back", 17, Italic).Width; Say(x, y - 11, "Back", 17, Ash, alpha, face: Italic); x -= 10 + KeyWide(back); Key(x, y, back, alpha);
         x -= 26 + Lay("Choose", 17, Italic).Width; Say(x, y - 11, "Choose", 17, Ash, alpha, face: Italic); x -= 10 + KeyWide(choose); Key(x, y, choose, alpha);
     }
 

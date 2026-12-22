@@ -184,6 +184,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     }
     private Cutscene? _shown;
 
+    /// <summary>The lens of a cutscene, or null for a deep picture.</summary>
+    public DepthOfField? Lens(float blend) => Cutscene?.Focus is { } focus && focus(_player.At(blend)) is { Aperture: > 0 } f ? new(f.Distance, f.Distance * .04f, f.Aperture) : null;
+
     private void Start(Cutscene scene)
     {
         Cutscene = _shown = scene; _player.Play(scene.Timeline); _skip = 0; SkipShown = -999; (Line, Reading, Offer, Lesson) = (null, null, null, null); _waiting.Clear();
@@ -375,6 +378,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public void Back()
     {
         if (Page == Page.Options || Page == Page.Controls) { bool settings = Page == Page.Options; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == (settings ? "Settings" : "Controls"))); Save(); }
+        else if (Page == Page.Title || Page == Page.End) { int leave = Rows.Length - 1; if (Focus == leave) Leave(); else Focus = leave; }
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }
     public void Show(Page page) { _under = Page; Open(page); }

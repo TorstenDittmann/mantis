@@ -15,7 +15,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public ProjectGame() : base(256) => _tale = new(_world, Audio);
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
-    public override bool IsComplete => _tale.Phase == Phase.Over;
+    public override bool EscapePauses => true;
+    public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
     internal float CameraYaw => _camera.Yaw;
 
@@ -89,6 +90,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
         _night.Light(scene, _world, sight);
+        if (Studio.Eye == null && _tale.Lens(blend) is { } focus) scene.DepthOfField = focus;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         var hero = _world.Hero; var feet = Vector3.Lerp(hero.Before, hero.Feet, blend);

@@ -29,7 +29,7 @@ internal static class Cutscenes
         Cards = new(Show(40, 230, Script.Oath, Script.OathMeans), Show(300, 270, Script.Opening[0], low: true), Show(590, 300, Script.Opening[1], low: true),
             Show(940, 250, Script.Opening[2], low: true), Show(1320, 230, Script.Opening[3], low: true)),
         Black = Dark((0, 1), (270, 1), (390, 0), (735, 0), (758, 1), (762, 1), (820, 0)),
-        Focus = t => t < 760 ? (.62f, 2.2f) : t is >= 1300 and < 1560 ? (2.7f, 1.2f) : (40, 0),
+        Focus = t => t < 760 ? (.62f, .022f) : t is >= 1300 and < 1560 ? (2.7f, .014f) : (40, 0),
         Play = (hand, t) => { if (t == 0) hand.Put(hand.Hero, Start, MathF.PI); hand.Stand(hand.Hero); },
         End = hand => hand.Put(hand.Hero, Start, MathF.PI),
     };
