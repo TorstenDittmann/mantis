@@ -41,7 +41,6 @@ internal sealed class Overlay
             if (tale.Cutscene is { } scene_) Film(tale, scene_, tale.Player.At(blend));
             else
             {
-                Edge(Blood * .5f, Min(1, tale.Gauges.Hurt) * .8f + LowLife(tale) * .45f);
                 Mark(scene, tale, blend); Bars(tale, 1 - gone); Foe(tale, 1 - gone); Place(tale); Prompts(tale); Written(tale);
                 // The way in from black, after a return and at the start of a stage.
                 Fill(new(.004f, .005f, .008f), 1 - Rise(0, 50, tale.Age));
@@ -168,7 +167,7 @@ internal sealed class Overlay
     private void Foe(Tale tale, float alpha)
     {
         var g = tale.Gauges; alpha *= g.FoeShown; if (alpha <= .004f || g.Foe == null || !Script.Names.TryGetValue(g.Foe.Id, out var name)) return;
-        bool lord = g.Foe.Id == "radu"; float half = lord ? 330 : 210, y = H - 78, x = W / 2; Shade(x, y - 14, half * 2.8f, 120, .45f * alpha);
+        bool lord = g.Foe.Id == "radu"; float half = lord ? 330 : 210, y = 74, x = W / 2; Shade(x, y - 12, half * 2.8f, 120, .45f * alpha);
         Say(x, y - 43, name.Name, 25, Bone, alpha, .5f, Capitals, .10f); Say(x, y + 13, name.Office, 17, Ash, .9f * alpha, .5f, Italic);
         void Both(float part, Vector4 color, float tall, float top) { part = Math.Clamp(part, 0, 1) * half; if (part < .5f) return; float tip = Min(16, part); _hud.Polygon([new(x - part, top), new(x + part, top), new(x + part - tip * (part > half - 1 ? 1 : 0), top + tall), new(x - part + tip * (part > half - 1 ? 1 : 0), top + tall)], color); }
         Both(1, new(.012f, .014f, .02f, .62f * alpha), 5, y); Both(g.FoeLost, new(Pale, .75f * alpha), 5, y); Both(g.FoeHealth, new(.70f, .085f, .06f, alpha), 5, y);
@@ -179,7 +178,7 @@ internal sealed class Overlay
     private void Place(Tale tale)
     {
         if (tale.Stage == "" || !Script.Stages.TryGetValue(tale.Stage, out var stage) || tale.Phase != Phase.Play || tale.Paused) return;
-        float age = tale.Clock - tale.StageSince - 30, alpha = Swell(age, 230, 50, 70); if (alpha <= .004f) return;
+        float age = tale.Clock - tale.StageSince - 30, alpha = Swell(age, 230, 50, 70) * (1 - tale.Gauges.FoeShown); if (alpha <= .004f) return;
         float y = H * .16f, open = Rise(0, 90, age); Shade(W / 2, y + 26, 900, 190, .5f * alpha);
         Say(W / 2, y - 16, stage.Name, 42, Bone, alpha, .5f, Capitals, .13f); Hair(W / 2, y + 45, 40 + 210 * open, Brass, .9f * alpha, true); Say(W / 2, y + 55, tale.Task, 21, Ash, alpha * Rise(40, 90, age), .5f, Italic);
     }
@@ -195,9 +194,10 @@ internal sealed class Overlay
         if (tale.Offer is { } offer) Prompt(W / 2, H * .72f, tale.Pad ? "Y" : "F", offer, 1);
         if (tale.Lesson is { } lesson)
         {
-            float alpha = Rise(0, 24, tale.Clock - tale.LessonSince), wide = KeyWide(tale.Pad ? lesson.PadKeys : lesson.Keys), x = W - 64, y = H * .66f; float text = Lay(lesson.Text, 23, Plain).Width;
-            Shade(x - (text + wide) / 2, y, (text + wide) * 2, 90, .45f * alpha); Say(x, y - 15, lesson.Text, 23, Bone, alpha, 1); Key(x - text - 14 - wide, y, tale.Pad ? lesson.PadKeys : lesson.Keys, alpha);
-            Hair(x - (text + wide) / 2, y + 23, (text + wide) * .6f, Brass, .8f * alpha);
+            float alpha = Rise(0, 24, tale.Clock - tale.LessonSince), wide = KeyWide(tale.Pad ? lesson.PadKeys : lesson.Keys), x = W / 2 + 178, y = H * .62f; float text = Lay(lesson.Text, 23, Plain).Width;
+            // Beside the knight, where the eye already is in a fight.
+            Shade(x + (text + wide) / 2, y, (text + wide) * 2, 90, .45f * alpha); Key(x, y, tale.Pad ? lesson.PadKeys : lesson.Keys, alpha); Say(x + wide + 14, y - 15, lesson.Text, 23, Bone, alpha);
+            Hair(x + (text + wide) / 2, y + 23, (text + wide) * .6f, Brass, .8f * alpha);
         }
         float rested = Swell(tale.Clock - tale.RestedAt, 110, 20, 60); if (rested > 0) { Shade(W / 2, H * .3f, 620, 110, .45f * rested); Say(W / 2, H * .3f - 20, "Rested", 34, Brass, rested, .5f, Capitals, .12f); Hair(W / 2, H * .3f + 27, 130, Brass, rested, true); }
     }
@@ -214,8 +214,9 @@ internal sealed class Overlay
     {
         if (tale.Line is not { } line || !tale.World.Settings.Subtitles || tale.Paused) return;
         float age = tale.Clock - tale.LineSince, alpha = Rise(0, 9, age) * (1 - Rise(line.Length - 14, line.Length, age)); if (alpha <= .004f) return;
-        var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, 820); float y = H - 132 - words.Height + (tale.Cutscene != null ? 34 : tale.Gauges.FoeShown > .05f ? -26 : 0);
-        Shade(W / 2, y + words.Height / 2 - 6, words.Width * 1.5f + 160, words.Height + 90, .5f * alpha); Say(W / 2, y - 25, line.Who, 17, Brass, .95f * alpha, .5f, Capitals, .08f); Say(W / 2, y, line.Text, 25, Bone, alpha, .5f, width: 820);
+        // Between the gauges on the left and the edge, below the knight's feet.
+        float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most); float y = H - (tale.Cutscene != null ? 112 : 58) - words.Height;
+        Shade(W / 2, y + words.Height / 2 - 6, words.Width * 1.5f + 160, words.Height + 90, .5f * alpha); Say(W / 2, y - 25, line.Who, 17, Brass, .95f * alpha, .5f, Capitals, .08f); Say(W / 2, y, line.Text, 25, Bone, alpha, .5f, width: most);
     }
 
     // ---------------------------------------------------------------- cutscenes

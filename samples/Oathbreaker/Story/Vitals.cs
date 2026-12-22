@@ -14,21 +14,21 @@ internal readonly record struct Vitals(float Health, float HealthMost, float Sta
 /// </summary>
 internal sealed class Gauges
 {
-    public float Health, HealthLost, Stamina, Stance, Shown, FoeHealth, FoeLost, FoeStance, FoeShown, Hurt;
+    public float Health, HealthLost, Stamina, Stance, Shown, FoeHealth, FoeLost, FoeStance, FoeShown;
     public Fighter? Foe { get; private set; }
     private int _calm, _lostHold, _foeHold, _foeCalm;
     private float _last, _foeLast;
 
     public void Reset(Fighter hero)
     {
-        var v = Vitals.Of(hero); Health = HealthLost = _last = v.Health / v.HealthMost; Stamina = 1; (Stance, Shown, FoeShown, Hurt) = (0, 0, 0, 0); (Foe, _calm) = (null, 999);
+        var v = Vitals.Of(hero); Health = HealthLost = _last = v.Health / v.HealthMost; Stamina = 1; (Stance, Shown, FoeShown) = (0, 0, 0); (Foe, _calm) = (null, 999);
     }
 
     public void Tick(World world)
     {
         var v = Vitals.Of(world.Hero); float health = Math.Clamp(v.Health / v.HealthMost, 0, 1), stamina = Math.Clamp(v.Stamina / v.StaminaMost, 0, 1);
-        if (health < _last - .001f) { _lostHold = 42; Hurt = Math.Min(1, Hurt + .35f + 1.6f * (_last - health)); }
-        _last = health; Health += (health - Health) * .35f; Stamina += (stamina - Stamina) * .4f; Stance += (Math.Clamp(v.Stance / v.StanceMost, 0, 1) - Stance) * .3f; Hurt *= .955f;
+        if (health < _last - .001f) _lostHold = 42;
+        _last = health; Health += (health - Health) * .35f; Stamina += (stamina - Stamina) * .4f; Stance += (Math.Clamp(v.Stance / v.StanceMost, 0, 1) - Stance) * .3f;
         if (_lostHold > 0) _lostHold--; else HealthLost += (Health - HealthLost) * .09f; HealthLost = Math.Max(HealthLost, Health);
         var foe = Watch(world); bool near = foe != null || world.Foes.Any(f => f.Alive && f.Mind != null && System.Numerics.Vector3.Distance(f.Feet, world.Hero.Feet) < 12);
         _calm = near || stamina < .98f || health < .98f || Stance > .02f ? 0 : _calm + 1; Shown += ((_calm < 150 ? 1 : 0) - Shown) * .07f;
