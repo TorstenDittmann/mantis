@@ -1,23 +1,34 @@
 // Check projected decals across a corner, fading, attachment, eviction and wall removal on SDL and WebGL.
-// Usage: dotnet run tests/decals-smoke.cs -- [--out NEW_DIRECTORY]
+// Repeats every frame with resident surfaces, where a breakable wall takes its own marks away.
+// Usage: dotnet run tests/decals-smoke.cs -- [--out NEW_DIRECTORY] [--measure]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Full = 0, Fade = 1, Moved = 2, Evict = 3, Removed = 4, Rebuilt = 5;
+// Resident frames add ten to the mode they must match. A resident wall never moves, so mode 2 has no twin. In the
+// Across a single burn lies on pillar and wall. In Kept the wall is replaced and takes its marks over.
+const int Resident = 10, Across = 16, Kept = 17;
 const int Width = 192, Height = 96;
-int[] frames = [Full, Fade, Moved, Evict, Removed, Rebuilt, Full];
+int[] frames = [Full, Fade, Moved, Evict, Removed, Rebuilt, Full,
+    Resident + Full, Resident + Fade, Resident + Evict, Resident + Removed, Resident + Rebuilt, Across, Kept, Resident + Full];
 double[][] stripes = [[220, 40, 40], [40, 200, 60], [40, 60, 220]];
 double[] brown = [120, 80, 40], black = [0, 0, 0];
 double[] pillar = [Srgb(.3), Srgb(.3), Srgb(.3)], wall = [Srgb(.5), Srgb(.5), Srgb(.5)];
 
 return await Check.Run(async () =>
 {
-    var output = RenderProbe.OutDirectory(args, "decals-smoke.cs");
+    bool measure = args.Contains("--measure");
+    var output = RenderProbe.OutDirectory([.. args.Where(a => a != "--measure")], "decals-smoke.cs");
     using var scratch = new RenderProbe.Scratch("mantis-decals-");
     string native = Path.Combine(scratch.Path, "native"), browser = Path.Combine(scratch.Path, "browser");
     RenderProbe.Build(native, "decals", web: false);
+    if (measure)
+    {
+        Console.Write(RenderProbe.Native(native, TimeSpan.FromSeconds(90), ["measure"]));
+        return;
+    }
     RenderProbe.Build(browser, "decals", web: true);
     var samples = new Dictionary<string, int>();
     foreach (var quality in new[] { "review", "cinematic" })
@@ -38,6 +49,8 @@ return await Check.Run(async () =>
     Console.WriteLine($"SDL and WebGL passed {frames.Length} decal frames with 1 and {samples["cinematic"]} samples");
 });
 
+static int Twin(int mode) => mode == Kept ? Full : mode - Resident;
+
 static double Srgb(double x)
 {
     x = Math.Clamp(x, 0, 1);
@@ -53,6 +66,10 @@ static bool Inside(double x, double y, double left, double right, double bottom,
 // The expected color at a world point on the z = 0 view plane.
 double[] Color(int mode, double x, double y)
 {
+    if (mode == Across)
+        return Inside(x, y, -1, 1, -.5, .5) && (Math.Abs(x + 1.5) < Math.Sqrt(2) || x >= .25) ? brown
+            : Math.Abs(x + 1.5) < Math.Sqrt(2) ? pillar : x is >= .25 and < 3 ? wall : black;
+    if (mode >= Resident) mode = Twin(mode);
     var shift = mode == Moved ? .25 : 0;
     // The pillar is a 2 x 2 square turned 45 degrees, so its silhouette spans the diagonal.
     if (Math.Abs(x + 1.5) < Math.Sqrt(2))
@@ -140,8 +157,11 @@ Dictionary<int, Rgb> Verify(string folder, JsonNode[] results, string? output, b
             continue;
         }
         var (pixels, worst) = Analytic(rgb, mode, host);
-        if (mode != Removed)
+        if (mode is not (Removed or Resident + Removed or Across))
             Seam(rgb, mode);
+        // Only the order of rounding differs between a batch and a resident page.
+        if (mode >= Resident && mode != Across && shots.TryGetValue(Twin(mode), out var twin))
+            Check.That(rgb.CountChanged(twin, 2) <= 4, (host, i, "resident", rgb.CountChanged(twin, 2)));
         Console.WriteLine($"{host} frame {i}: {pixels} pixels within {worst:0.0}/255");
         shots[mode] = rgb;
     }
