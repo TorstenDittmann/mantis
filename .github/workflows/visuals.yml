@@ -80,6 +80,9 @@ jobs:
       - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
         if: matrix.shard == 'input'
         run: dotnet run tests/window-smoke.cs
+      - name: Stall a window on purpose and check that the frame trace names the cause
+        if: matrix.shard == 'input'
+        run: dotnet run tests/frame-trace-smoke.cs
       - name: Verify profile reload, backup recovery and replay isolation
         if: matrix.shard == 'input'
         run: dotnet run tests/profile-smoke.cs
