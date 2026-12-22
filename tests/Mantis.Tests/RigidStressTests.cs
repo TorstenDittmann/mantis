@@ -17,6 +17,7 @@ public class RigidStressTests
     [InlineData("impact",   .12f,        1200,      -1,       6998300985567358597UL)]
     [InlineData("load",     .02f,        1800,      -1,       11400121421298855818UL)]
     [InlineData("door",     .05f,        1200,      -1,       17501330399505043212UL)]
+    [InlineData("hills",    .1f,         1200,      -1,       7655352784293231928UL)]
     public void SceneStaysStableAndReproducible(string name, float penetration, int settleBy, float drift, ulong digest)
     {
         var run = RigidStress.Create(name);

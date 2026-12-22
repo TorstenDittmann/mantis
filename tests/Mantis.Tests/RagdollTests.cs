@@ -32,13 +32,16 @@ public class RagdollTests
         public float Yaw, Step, Clock;
         public string Clip = "walk";
         private readonly PhysicsBox[] _solids;
+        private readonly Terrain? _terrain;
         private readonly SkinPose _pose = Rig.CreatePose(SkinningMode.Gpu);
         private readonly BodyIk _ik = new(Rig, "hips", [], [new("foot", "thigh.L", "shin.L", "foot.L", Vector3.UnitZ)]);
         private bool _posed;
 
-        public Actor(PhysicsBox[] solids, Vector3 feet, float yaw = 0, float clock = 0)
+        public Actor(PhysicsBox[] solids, Vector3 feet, float yaw = 0, float clock = 0, Terrain? terrain = null)
         {
             _solids = solids;
+            _terrain = terrain;
+            if (terrain is not null) World.AddTerrain(terrain, friction: .7f);
             foreach (var s in solids) World.Add(RigidMotion.Static, [RigidShape.Box(s.HalfSize)], s.Center, friction: .7f);
             Ragdoll = new(World, Rig, Figure.Parts());
             Motor = new(feet, Half);
@@ -82,7 +85,7 @@ public class RagdollTests
         public bool Rise()
         {
             var rest = Ragdoll.Rest;
-            if (!Physics3D.FindStanding(rest.Hips, Half, 1.5f, .35f, 1, _solids, [], [], out var feet)) return false;
+            if (!Physics3D.FindStanding(rest.Hips, Half, 1.5f, .35f, 1, _solids, [], [], out var feet, _terrain)) return false;
             Ragdoll.Rise();
             Motor = new(feet, Half);
             (Yaw, Clip, Clock) = (rest.Yaw, rest.FaceUp ? "back" : "front", 0);
@@ -98,6 +101,7 @@ public class RagdollTests
                 foreach (var s in _solids)
                     Assert.False(Vector3.Abs(c - s.Center) is var d && d.X < s.HalfSize.X && d.Y < s.HalfSize.Y && d.Z < s.HalfSize.Z,
                         $"body {body} is inside a solid at {c}");
+                if (_terrain is not null) Assert.True(c.Y > _terrain.Height(c.X, c.Z), $"body {body} is below the ground at {c}");
             }
         }
 
@@ -129,7 +133,7 @@ public class RagdollTests
                 Assert.True(MathF.Max(gap.X, MathF.Max(gap.Y, gap.Z)) > -1e-3f, $"{Motor.Feet} overlaps {s}");
             });
             var feet = Motor.Feet;
-            for (int i = 0; i < 30; i++) Motor.Traverse(Vector2.Zero, _solids);
+            for (int i = 0; i < 30; i++) Motor.Traverse(Vector2.Zero, _solids, terrain: _terrain);
             Assert.True(Motor.Grounded);
             Assert.InRange(Vector3.Distance(feet, Motor.Feet), 0, .001f);
         }
@@ -218,6 +222,52 @@ public class RagdollTests
             actor.CheckBodies(.12f);
         }
         actor.Recover();
+    }
+
+    // The same on hills, where the ground is no box: fall, tumble down the slope, stop and stand on it.
+    [Theory]
+    [InlineData(0, 0, 4)]
+    [InlineData(9, 7, 3)]
+    [InlineData(-13, 4, 5)]
+    [InlineData(5, -14, 2)]
+    [InlineData(-8, -9, 4)]
+    public void FallsOnTerrainSettleAndRecoverToAValidStand(float x, float z, float speed)
+    {
+        var terrain = new Terrain(new TerrainNoise(31, 0, new TerrainLayer(30, 6, 3), new TerrainLayer(5, .5f)).Height, .5f);
+        terrain.Stream(Vector2.Zero, 60);
+        terrain.FindSurface(x, z, out float height, out var normal);
+        var actor = new Actor([], new(x, height, z), MathF.Atan2(normal.X, normal.Z), terrain: terrain);
+        for (int i = 0; i < 20; i++) actor.Tick();
+        actor.Hit(Vector3.Normalize(normal with { Y = 0 }) * speed);
+        for (int i = 0; i < 240; i++)
+        {
+            actor.Tick();
+            actor.CheckBodies(.12f);
+        }
+        actor.Recover();
+        Assert.True(terrain.FindSurface(actor.Motor.Feet.X, actor.Motor.Feet.Z, out _, out var stand) && stand.Y > .7f);
+    }
+
+    [Fact]
+    public void StandingPlacesOnTerrainAreFlatEnoughAndInReach()
+    {
+        // Flat, then a 60° slope from X = 2, then a plateau.
+        var terrain = new Terrain((x, _) => Math.Clamp(x - 2, 0, 2) * 1.75f, .5f);
+        terrain.Stream(Vector2.Zero, 20);
+        bool Find(Vector3 near, float radius, out Vector3 feet, params PhysicsBox[] solids) =>
+            Physics3D.FindStanding(near, Half, radius, .5f, 1, solids, [], [], out feet, terrain);
+        Assert.True(Find(new(0, .1f, 0), 1, out var flat));
+        Assert.Equal(Vector3.Zero, flat);
+        // A body that lies on the slope gets up below it, and one just under the surface still finds its place.
+        Assert.True(Find(new(2.3f, .6f, 0), 1.5f, out var below));
+        Assert.True(below.X <= 2 && below.Y == 0);
+        Assert.True(Find(new(0, -.05f, 0), 1, out _));
+        Assert.False(Find(new(3, 1.85f, 0), .4f, out _));
+        // A step on the ground carries the feet. A slab under it does not count.
+        Assert.True(Find(new(0, .3f, 0), 0, out var step, PhysicsBox.FromBounds(new(-1, -1, -1), new(1, .2f, 1))));
+        Assert.Equal(.2f, step.Y, 1e-6f);
+        Assert.True(Find(new(0, .3f, 0), 0, out var ground, PhysicsBox.FromBounds(new(-1, -1, -1), new(1, -.2f, 1))));
+        Assert.Equal(0, ground.Y);
     }
 
     [Fact]
