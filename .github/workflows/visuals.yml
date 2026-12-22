@@ -215,6 +215,9 @@ jobs:
       - name: Compare After the Rain's reflections, wetness, mist and shadow handover on the desktop and in the browser
         if: matrix.shard == 'scenes'
         run: dotnet run tests/after-rain-smoke.cs
+      - name: Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/wilderness-smoke.cs
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs

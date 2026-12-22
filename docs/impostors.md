@@ -55,7 +55,7 @@ A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md
 | Simplest leafy meshes, 80 leaf cards each | 432,002 | 150 ms |
 | Impostors | 28,802 | 72 ms |
 
-A software renderer pays most for pixels. These numbers compare the three with each other and say nothing about a GPU. A pixel of an impostor costs more than one of an opaque mesh, so a tree that is a plain cone gains nothing in frame time from it. Measure your own wood with [`mantis benchmark`](render-profiling.md).
+A software renderer pays most for pixels. These numbers compare the three with each other and say nothing about a GPU. A pixel of an impostor costs more than one of an opaque mesh, so a tree that is a plain cone gains nothing in frame time from it. On an M3 Pro, impostors take a wood of pines with 1,410 triangles each from 11.9 to 8.1 ms of GPU time, and one of 142-triangle cones from 5.1 to 4.4 ms ([timings](progress/2026-12-22-forest-timings.md)). Measure your own wood with [`mantis benchmark`](render-profiling.md).
 
 ## Limits
 
