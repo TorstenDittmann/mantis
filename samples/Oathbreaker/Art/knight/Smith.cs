@@ -66,6 +66,8 @@ sealed class Smith
     readonly List<string> _lines = [];
     /// <summary>Metres by which everything that follows is raised.</summary>
     public double Lift { get; set; }
+    /// <summary>Where Sculta is, for a forge that works in another folder.</summary>
+    public string? Tool { get; init; }
     readonly List<Task> _running = [];
     /// <summary>The bones that carry each part, the second one by the given share. A name on the left side is mirrored to the right.</summary>
     public Dictionary<string, (string First, string Second, double Share)> Bones { get; } = [];
@@ -145,7 +147,7 @@ sealed class Smith
         if (!compile) { _lines.Clear(); return; }
         File.WriteAllText(path, string.Join("\n", _lines) + "\n");
         _lines.Clear();
-        string tool = Path.Combine(folder, "../../../../tools/sculta/node_modules/sculta-3d/bin/sculta.mjs");
+        string tool = Tool ?? Path.Combine(folder, "../../../../tools/sculta/node_modules/sculta-3d/bin/sculta.mjs");
         _running.Add(Task.Run(() =>
         {
             var start = new ProcessStartInfo("bun", [tool, "eval", path, "--scene", "--strict", "--json", "--out", Path.Combine(folder, name + ".glb")]) { RedirectStandardOutput = true, RedirectStandardError = true };

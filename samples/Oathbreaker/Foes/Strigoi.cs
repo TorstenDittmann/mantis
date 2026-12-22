@@ -117,7 +117,7 @@ internal static class Strigoi
 
     public static readonly Kind Kind = new("strigoi")
     {
-        Health = 62, Stance = 34, StanceBack = 12, Weight = 1, Skin = Stuff.Flesh, CanGuard = false, ParryFor = 0, BrokenFor = 130, Walk = 1.9f, Run = 4.4f, Sprint = 7.4f, Turning = 11, Arms = 1.17f,
+        Health = 84, Stance = 40, StanceBack = 12, Weight = 1, Skin = Stuff.Flesh, CanGuard = false, ParryFor = 0, BrokenFor = 130, Walk = 1.9f, Run = 4.4f, Sprint = 7.4f, Turning = 11, Arms = 1.17f,
         Stand = Bent, Calm = Bent, Dash = Bent, Guard = Bent, Weapon = ClawR, Bind = Frame.Strigoi.Bind, Feet = (V(.20f, .10f, 14), V(-.20f, -.22f, -30)), CalmFeet = (V(.15f, .08f, 14), V(-.16f, -.12f, -22)),
         Drive = (self, world, will) => Prowl.Of(self).Drive(self, world), Shape = (self, world, bones) => Prowl.Of(self).Shape(self, world, bones),
         Moves = Kind.Book(Rake, Rake2, Pounce, Slam, Seize with { Pair = new(Bite, Bitten, .66f, 27, 30) { Loose = 80 } }, Spring, Shriek),

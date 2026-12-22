@@ -25,6 +25,9 @@ internal sealed class Feet(Kind kind)
     }
     public enum Why : byte { None, Gait, Settle, Move, Drag }
 
+    /// <summary>From now on stand and walk like another kind.</summary>
+    public void Change(Kind next) => kind = next;
+
     private readonly One[] _feet = new One[2];
     // How far each heel really is up: a leg that is stretched to its end raises it.
     private readonly float[] _raised = new float[2];
