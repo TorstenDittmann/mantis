@@ -18,9 +18,9 @@ public static class TransparentOrder
     /// <summary>
     /// Stably sort the transparent batches of <paramref name="batches"/> from the farthest to the nearest
     /// <paramref name="eye"/>. A batch sorts by the mean world position of its instances' bounding-box
-    /// centers. Equal distances keep the submitted order. A shader material's <see cref="MaterialState.Order"/>
-    /// comes first: lower values draw first, and the distance sort applies within one value. Returns true when
-    /// the order changed.
+    /// centers, or by the center of <see cref="Batch.Bounds"/> when it has them. Equal distances keep the submitted
+    /// order. A shader material's <see cref="MaterialState.Order"/> comes first: lower values draw first, and the
+    /// distance sort applies within one value. Returns true when the order changed.
     /// </summary>
     public static bool Sort(List<Batch> batches, Vector3 eye)
     {
@@ -91,6 +91,8 @@ public static class TransparentOrder
     /// <summary>The world position that <see cref="Sort"/> compares for a batch.</summary>
     public static Vector3 Position(Batch batch)
     {
+        // Particle instances hold launch data rather than placements. Their batch says where they are.
+        if (batch.Bounds is { } bounds) return (bounds.Min + bounds.Max) * .5f;
         var center = LocalCenter(batch.Mesh);
         var instances = batch.Instances;
         if (instances.Length < CachedInstances) return Mean(instances, center);

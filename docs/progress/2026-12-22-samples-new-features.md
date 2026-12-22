@@ -24,4 +24,4 @@ Tried and left out: baking Lamplighter darkened it, because its lanterns fade an
 | `Mantis.ThresholdBench -- --check` | Zero bytes allocated over 960 frames |
 | `picket-smoke` | Passed up to the watched surface edit, which needs `naga` and was left to CI |
 
-All captures used software Vulkan on Linux. No GPU frame times were measured. The soundscapes were checked for level and clipping in an offline mix, not by ear on a device. Baked files add 8 MB to the repository and the courier 17 MB. Next: rebuild the website's prebuilt scene players, and take over the final boot texture when the Courtyard lands.
+All captures used software Vulkan on Linux. No GPU frame times were measured. The soundscapes were checked for level and clipping in an offline mix, not by ear on a device. Baked files add 8 MB to the repository and the courier 17 MB. Next: rebuild the website's prebuilt scene players.
