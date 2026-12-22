@@ -18,6 +18,8 @@ internal sealed class Night
     private readonly ReflectionProbe[] _rooms;
     private readonly Fires _fires;
     private readonly Effects _effects;
+    private readonly Snowfall _snow;
+    private readonly Mist _mist;
     private WindField _wind = WindField.Steady(default, 0, 0);
 
     public Night()
@@ -25,7 +27,7 @@ internal sealed class Night
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
         _sky = assets.Surface("night_sky").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false })
             .With("vapour", new TextureMap(Skies.Clouds(512), Anisotropy: 8)).With("lunar", new TextureMap(Skies.Moon(512), WrapS: 33071, WrapT: 33071, Anisotropy: 4));
-        _fires = new(assets); _effects = new(assets);
+        _fires = new(assets); _effects = new(assets); _snow = new(assets, Roofs); _mist = new(assets);
         _film = assets.Screen("night_film").CreateEffect();
         Vector3 cold = new(.16f, .20f, .30f), ember = new(.060f, .030f, .012f);
         _rooms =
@@ -68,15 +70,21 @@ internal sealed class Night
         return false;
     }
 
-    public void Reset() => _effects.Reset();
+    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); }
 
     /// <summary>Called after every tick with what happened in it.</summary>
-    public void Tick(World world) => _effects.Tick(world);
+    public void Tick(World world)
+    {
+        var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = WindField.Steady(mood.Wind, mood.Gusts, world.Tick / 60.0);
+        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world);
+    }
 
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        _effects.Bats(scene, sight); _effects.Ground(scene, sight);
+        var mood = Mood.At(sight.Eye); bool open = world.Facts.Contains("roof-open");
+        _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
+        _snow.Draw(scene, sight, _wind.At(sight.Eye), open && sight.Eye.Z < HallSouth ? .7f : mood.Snow, open, Roofs);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind);
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);

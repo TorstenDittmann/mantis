@@ -7,7 +7,8 @@ namespace MantisProject;
 internal static class Palette
 {
     private static readonly Mesh Chip = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .92f) };
-    private static readonly Vector3 Stone = new(.27f, .26f, .26f), White = new(.70f, .75f, .84f);
+    private static readonly Vector3 Stone = new(.27f, .26f, .26f);
+    public static readonly Vector3 White = new(.70f, .75f, .84f);
     private static ParticleCollision? On(float? floor, float bounce = .45f, float grip = .3f) => floor is { } y ? ParticleCollision.Floor(y + .008f, bounce, grip) : null;
 
     /// <summary>Steel on steel: streaks that burn out in the air, a few drops that bounce, a wisp of smoke.</summary>
@@ -143,6 +144,13 @@ internal static class Palette
 
     /// <summary>A sound so loud that one sees it.</summary>
     public static ImpactEffect Shake(float reach) => new() { Distortion = new() { Radius = reach, Duration = .55f, Width = .16f, Strength = .035f, Lift = 0 } };
+
+    /// <summary>Loose snow that a gust drives along the ground.</summary>
+    public static readonly ParticleEffect Veil = new()
+    {
+        Capacity = 7, Rate = 12, Duration = .55f, Lifetime = new(.9f, 2), Shape = ParticleShape.Box, ShapeSize = new(.7f, .06f, .7f), Spread = .10f, Gravity = new(0, -.05f, 0), Drag = 1.2f,
+        Size = new(.35f, .8f), SizeCurve = new(.5f, 1.4f, 2.2f, 2.8f), Opacity = new(0, .17f, .10f, 0), Look = ParticleLook.Puff, Erosion = .8f, Billows = 2.2f, Translucency = .9f, Stretch = .12f,
+    };
 
     /// <summary>One breath out.</summary>
     public static readonly ParticleEffect Breath = new()

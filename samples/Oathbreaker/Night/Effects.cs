@@ -145,6 +145,16 @@ internal sealed class Effects
         _air.Start(Palette.Breath with { Direction = Vector3.Normalize(look + new Vector3(0, .12f, 0)), Speed = new(.5f + .5f * _toil, 1 + _toil) }, seed, head.Position + Vector3.Transform(new(0, .05f, .16f), head.Rotation) + (hero.Feet - hero.Before) * 5, now);
     }
 
+    /// <summary>Gusts lift loose snow and drive it over the ground in low veils.</summary>
+    public void Drift(World world, WindField wind, float snow)
+    {
+        if (world.Tick % 7 != 0 || snow < .05f) return;
+        uint seed = Hash((uint)world.Tick * 53 + 11); float far = 3 + 12 * Unit(seed), turn = Unit(seed + 1) * Tau; var at = world.Hero.Feet + new Vector3(Sin(turn) * far, 0, Cos(turn) * far);
+        var blow = wind.At(at + Vector3.UnitY); float speed = blow.Length(); if (speed < 1.2f || Unit(seed + 2) > speed / 7 || !world.Level.Ground(at, 1.5f, 4, out var ground)) return;
+        at.Y = ground.Height; if (!InSnow(at)) return;
+        if (_air.Start(Palette.Veil with { Direction = Vector3.Normalize(blow + new Vector3(0, .06f * speed, 0)), Speed = new(speed * .7f, speed), StartColor = Palette.White, EndColor = Palette.White }, seed, at + new Vector3(0, .16f, 0), world.Tick / 60f) is { } veil) veil.Wind = blow;
+    }
+
     private void Blast(ImpactEffect effect, Vector3 at, Vector3 normal, uint seed, float now)
     {
         if (normal.LengthSquared() < 1e-6f) normal = Vector3.UnitY; ulong id = ++_ids << 8;
