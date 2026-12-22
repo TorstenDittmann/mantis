@@ -113,7 +113,7 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[First Light](../samples/FirstLight#water-and-spray) demonstrates rock deflection, breaking waves and foam at a plunge pool on the standard desktop and browser hosts. The sample uses fixed terrain and a steady current. The shared engine, underwater and interactive checks below remain open.
+[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
 Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
 

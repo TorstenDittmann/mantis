@@ -1,5 +1,5 @@
-// Wind for project vertex functions. Preparation puts this file before a vertex function that names windAt or
-// windBend, so other functions keep their programs. GpuHost fills the block from Scene.Wind and Scene.PlantContacts.
+// Wind for project vertex functions. Preparation puts this file before a vertex function that names windAt,
+// windBend or windFlag, so other functions keep their programs. GpuHost fills the block from Scene.Wind and Scene.PlantContacts.
 // This frame's 43 vectors come first, then the previous frame's, which the motion pass asks for by its time.
 layout(set=1, binding=2, std140) uniform MantisWind {
     vec4 mantisWind[86];
@@ -93,4 +93,24 @@ void windBend(inout Vertex v, vec3 root, vec4 amount, float rate, float time) {
 }
 void windBend(inout Vertex v, VertexInput i, vec4 amount, float rate) {
     windBend(v, i.origin, amount, rate, i.time);
+}
+// A flag without simulation, equal to WindField.Flag. The mesh is a sheet with its pole at local X = 0 and its top at
+// Y = 0, as ClothMesh.Sheet lays it out, and the instance places the top of the pole. The instance's turn and scale do
+// not matter. rate is in waves per second.
+void windFlag(inout Vertex v, VertexInput i, float rate) {
+    int frame = mantisWindFrame(i.time);
+    vec2 wind = mantisWind[frame].xy;
+    float mean = length(wind), fly = i.local.x;
+    vec3 along = mean > 0. ? vec3(wind.x, 0., wind.y) / mean : vec3(1., 0., 0.);
+    vec3 side = vec3(-along.z, 0., along.x);
+    float speed = mean * (1. + mantisWind[frame].z * (mantisWindGust(i.origin, frame) - .5));
+    float lift = max(speed * speed / (12. + speed * speed), .08);
+    vec3 stream = normalize(vec3(along.x * lift, lift - 1., along.z * lift));
+    float phase = 2. * fract(.45 * fly - rate * i.time + .15 * i.local.y + .37 * i.origin.x + .61 * i.origin.z) - 1.;
+    float wave = 4. * phase * (1. - abs(phase)), slope = 8. * (1. - 2. * abs(phase));
+    float wide = .4 * lift * (1.4 - lift), swing = wide * fly / (1. + fly);
+    vec3 outward = stream + side * (wide / ((1. + fly) * (1. + fly)) * wave + swing * slope * .45);
+    vec3 normal = normalize(cross(outward, vec3(0., 1., 0.) + side * swing * slope * .15));
+    v.position = i.origin + vec3(0., i.local.y, 0.) + stream * fly + side * swing * wave + normal * i.local.z;
+    v.normal = i.localNormal.z < 0. ? -normal : normal;
 }
