@@ -84,12 +84,22 @@ vec3 reconstructNormal(ivec2 p, vec3 center, vec3 eye) {
     return dot(n, eye - center) < 0. ? -n : n;
 }
 
+// The first draw keeps each traced pixel's depth beside its occlusion, so the second reads one image instead of two.
+// 24 bits hold a distance to far less than the blur's tolerance. The sky is all ones, which no other depth reaches.
+vec3 packDepth(float depth) {
+    float bits = floor(depth * 16777215. + .5);
+    float high = floor(bits / 65536.), rest = bits - high * 65536.;
+    float middle = floor(rest / 256.);
+    return vec3(high, middle, rest - middle * 256.) / 255.;
+}
+float unpackDepth(vec3 v) { return dot(floor(v * 255. + .5), vec3(65536., 256., 1.)) / 16777215.; }
+
 int stride() { return max(int(occlusionData[1].w), 1); }
 
-float trace(ivec2 traced) {
+vec4 trace(ivec2 traced) {
     ivec2 p = min(traced * stride(), size() - 1);
     float depth = depthAt(p);
-    if (depth >= SKY_DEPTH) return 1.;
+    if (depth >= SKY_DEPTH) return vec4(1.);
     vec3 eye = occlusionData[1].xyz;
     vec3 center = positionAt(p, depth);
     vec3 n = reconstructNormal(p, center, eye);
@@ -126,7 +136,7 @@ float trace(ivec2 traced) {
         }
     }
     float ao = 1. - occluded / float(max(samples, 1));
-    return clamp(1. - occlusionData[0].y * (1. - ao), 0., 1.);
+    return vec4(clamp(1. - occlusionData[0].y * (1. - ao), 0., 1.), packDepth(depth));
 }
 
 float blur(ivec2 p) {
@@ -146,12 +156,12 @@ float blur(ivec2 p) {
     for (int y = -2; y < 2; y++)
         for (int x = -2; x < 2; x++) {
             ivec2 traced = clamp(middle + ivec2(x, y), ivec2(0), last);
-            ivec2 q = min(traced * stride(), size() - 1);
-            float d = depthAt(q);
+            vec4 raw = texelFetch(rawOcclusion, traced, 0);
+            float d = unpackDepth(raw.gba);
             if (d >= SKY_DEPTH) continue;
             along = start + slope * d;
             if (abs(along.x / along.y - reference) > tolerance) continue;
-            sum += texelFetch(rawOcclusion, traced, 0).r;
+            sum += raw.r;
             weight += 1.;
         }
     return weight > 0. ? sum / weight : texelFetch(rawOcclusion, min(p / stride(), last), 0).r;
@@ -159,6 +169,5 @@ float blur(ivec2 p) {
 
 void main() {
     ivec2 p = ivec2(gl_FragCoord.xy);
-    float ao = occlusionData[0].w > .5 ? blur(p) : trace(p);
-    pixel = vec4(ao, ao, ao, 1.);
+    pixel = occlusionData[0].w > .5 ? vec4(vec3(blur(p)), 1.) : trace(p);
 }
