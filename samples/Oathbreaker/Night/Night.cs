@@ -93,6 +93,7 @@ internal sealed class Night
         _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs); _snow.Dust(scene, sight, mood.Dust);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
         Edges(sight, world, mood.Edge * (1 - Skies.Smooth(.1f, .5f, world.Dawn.Up)));
+        if (sight.Eye.Z < HallSouth + 14) Blind.Draw(scene);
         if (sight.Eye.Z < HallSouth + 14) Vault(sight.Lights, 1 - Skies.Smooth(0, .4f, world.Dawn.Up));
         Snowlight(sight, scene.SunLight * (24 * (1 - Skies.Smooth(0, .3f, world.Dawn.Up))));
         scene.LocalLights = [.. sight.Lights];
