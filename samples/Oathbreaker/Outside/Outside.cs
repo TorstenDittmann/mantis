@@ -29,7 +29,7 @@ internal sealed partial class Outside : Place
         Sanctuary.Lights(sight);
         foreach (var t in Ward.Torches) sight.Fires.Add(new(Flame.Torch, t + Kit.TorchFire(Vector3.UnitZ)));
         foreach (var b in Siege.Baskets) sight.Fires.Add(new(Flame.Brazier, b + new Vector3(0, Kit.BrazierFire, 0), .75f));
-        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
+        foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, Kit.Wick(c), 0)));
     }
 
     private void Build()

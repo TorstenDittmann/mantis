@@ -16,7 +16,13 @@ internal static class Ward
         (-19.4f, 25.6f, .08f, Mark.Sword), (-17.1f, 25.4f, -.04f, Mark.Cross), (-14.8f, 25.8f, .02f, Mark.Cross), (-12.5f, 25.3f, -.09f, Mark.Stake), (-19.0f, 29.3f, .05f, Mark.Cross), (-16.6f, 29.2f, -.03f, Mark.Slab), (-14.4f, 29.5f, .12f, Mark.Stake),
     ];
     private const float MoundTall = .30f; private static readonly Vector3 Gallows = new(13.2f, 0, 25.6f), Ram = new(8.6f, 0, 27.6f); private const float RamTurn = .52f;
-    public static readonly Vector3[] Candles = [new(13.72f, .97f, 3.6f), new(13.80f, .97f, 3.42f), new(17.28f, .97f, 3.55f), new(17.22f, .97f, 3.30f), new(17.36f, .97f, 3.12f)];
+    private static Vector3 Lit(float x, float z) => new(x, Top(x, z) - .012f, z);
+    // Somebody still lights candles: on the wall of the stairs, on the ledges that lead up to the wall, and on one of the graves.
+    public static readonly Vector3[] Candles =
+    [
+        new(13.72f, .955f, 3.6f), new(13.80f, .955f, 3.42f), new(17.28f, .955f, 3.55f), new(17.22f, .955f, 3.30f), new(17.36f, .955f, 3.12f),
+        new(-21.78f, Ledges[0], 9.78f), new(-21.66f, Ledges[0], 9.70f), new(-21.80f, Ledges[1], 2.22f), new(-21.67f, Ledges[1], 2.31f), new(-22.22f, Walk + .02f, 2.45f), new(-22.34f, Walk + .02f, 2.33f), Lit(-12.36f, 22.93f), Lit(-12.47f, 23.02f),
+    ];
 
     public static void Walls(Level level)
     {
@@ -38,7 +44,7 @@ internal static class Ward
 
     public static void Build(Masonry st)
     {
-        BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st); BuildRoses(st); Siege.Build(st, Top);
+        foreach (var c in Candles) Kit.Candle(st, c); BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st); BuildRoses(st); Siege.Build(st, Top);
     }
 
     // ---------------------------------------------------------------- well and stairs

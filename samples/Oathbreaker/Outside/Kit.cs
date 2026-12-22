@@ -250,6 +250,17 @@ internal static class Kit
         for (int j = 0; j < rings; j++) for (int k = 0; k < sides; k++) { uint a = (uint)(first + j * (sides + 1) + k), b = a + 1, d = a + sides + 1, c = d + 1; s.Quad(a, d, c, b); }
     }, StoneLook.Gloom);
 
+    /// <summary>How tall a candle is that stands at a point, from its foot to the root of its flame.</summary>
+    public static float Wick(Vector3 foot) => .055f + .085f * new Dice((int)(foot.X * 1000), (int)(foot.Z * 1000)).Next();
+    /// <summary>The stump of a candle, slumped on the side that the wind keeps warm, on a pool of its own wax. Add its flame yourself, <see cref="Wick"/> metres above the foot.</summary>
+    public static void Candle(Masonry st, Vector3 foot) => st.Work(foot, (s, level) =>
+    {
+        if (level == 2) return; float tall = Wick(foot), r = .017f + .10f * (.14f - tall) * .8f, turn = foot.X * 91; var skin = new Skin(1, .5f, .5f); int sides = level == 0 ? 18 : 9, first = s.Vertices.Count;
+        Turned(s, foot, [new(0, 0), new(r * 2.5f, .001f), new(r * 2.1f, .007f), new(r * 1.25f, .013f), new(r, .030f), new(r * .97f, tall * .8f), new(r * 1.05f, tall - .001f), new(r * .86f, tall + .002f), new(r * .55f, tall - .007f), new(0, tall - .009f)], sides, skin);
+        // Runs of wax make the outline uneven.
+        for (int k = first; k < s.Vertices.Count; k++) { var v = s.Vertices[k]; var o = v.Position - foot; float a = Atan2(o.X, o.Z), run = 1 + .22f * Pow(Max(0, Sin(a * 3 + turn)), 3) * Relief.Smooth(tall, tall * .3f, o.Y) + .10f * Sin(a * 2 + turn * 1.7f); s.Vertices[k] = v with { Position = foot + new Vector3(o.X * run, o.Y, o.Z * run) }; }
+    }, StoneLook.Wax);
+
     /// <summary>A body turned on a lathe around the vertical through <paramref name="foot"/>. The outline gives radius and height and has its outside on the right.</summary>
     public static void Turned(Shape s, Vector3 foot, ReadOnlySpan<Vector2> line, int sides, Skin skin)
     {
