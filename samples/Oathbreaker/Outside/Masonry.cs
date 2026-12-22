@@ -62,7 +62,7 @@ internal sealed class Masonry
     private static float[] MakeJoints()
     {
         // Courses run at the same height through the whole castle, so that they meet at every corner.
-        var up = new float[900]; for (int i = Below + 1; i < up.Length; i++) up[i] = up[i - 1] + .31f + .11f * new Dice(i, 7).Next(); for (int i = Below - 1; i >= 0; i--) up[i] = up[i + 1] - .31f - .11f * new Dice(i, 7).Next(); return up;
+        var up = new float[900]; for (int i = Below + 1; i < up.Length; i++) up[i] = up[i - 1] + .27f + .19f * new Dice(i, 7).Next(); for (int i = Below - 1; i >= 0; i--) up[i] = up[i + 1] - .27f - .19f * new Dice(i, 7).Next(); return up;
     }
     /// <summary>The height of joint number k. Joint 0 lies at the height of the ward.</summary>
     public static float Joint(int k) => Joints[Math.Clamp(k + Below, 0, Joints.Length - 1)];
@@ -73,7 +73,14 @@ internal sealed class Masonry
     /// <param name="Loss">How likely a stone is missing at a point.</param>
     /// <param name="Wet">Damp from 0 to 1 at a point.</param>
     /// <param name="Scale">Two or three lays larger stones, for walls that are only seen from afar.</param>
-    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null, int Scale = 1);
+    /// <param name="Age">Share of the usual decay: bulges, sagging courses, and patches where the dressed face has fallen from the rubble behind.</param>
+    public sealed record Way(int Seed = 1, Func<Vector3, float>? Boss = null, Func<Vector3, float>? Loss = null, Func<Vector3, float>? Wet = null, float Sky = 1, ShaderMaterial? Look = null, int Scale = 1, float Age = 1);
+
+    // An old wall leans out here and there and its courses sag. The solids stay flat, so this keeps within a hand's breadth.
+    private static float Bulge(Vector3 p) => .018f + .022f * Relief.Noise(p * .23f, 41) + .008f * Relief.Noise(p * .8f, 42);
+    private static float Sag(Vector3 p) => .020f * Relief.Noise(new(p.X * .17f, p.Y * .11f, p.Z * .17f), 43);
+    // Where the face has come off: about 1 in patches a stride wide, 0 elsewhere.
+    private static float Bare(Vector3 p, int seed) => Relief.Smooth(.42f, .56f, Relief.Cloud(p * new Vector3(.42f, .36f, .42f) + new Vector3(seed * 3.7f, 0, 0), 2, 44));
 
     /// <summary>
     /// A wall face from <paramref name="foot"/> along a path. <paramref name="path"/> gives the place and the outward normal for a distance
@@ -107,12 +114,33 @@ internal sealed class Masonry
                     else if (left > .8f * big && dice.Chance(.6f)) wide = left * dice.Range(.42f, .58f);
                     var (at, n) = path(u + wide / 2); at.Y = middle; now.Add(u + wide); u += wide;
                     if (way.Loss != null && dice.Next() < way.Loss(at)) continue;
+                    bool old = way.Age > 0 && big == 1 && way.Look == null; float deep = 0;
+                    if (old)
+                    {
+                        float mid = u - wide / 2, clear = Min(Min(mid, length - mid), Min(at.Y - bottom, top - at.Y)); foreach (var gap in gaps) if (at.Y > gap.Bottom - .8f && at.Y < gap.Top + .8f) clear = Min(clear, Max(gap.From - mid, mid - gap.To));
+                        bool bare = clear > .8f && dice.Next() < way.Age * Bare(at, way.Seed); deep = way.Age * Bulge(at); at.Y += way.Age * Sag(at);
+                        if (bare)
+                        {
+                            // The field stones that fill the wall, bedded in mortar and set back.
+                            int count = Math.Max(1, (int)MathF.Round(wide / .27f)); for (int k2 = 0; k2 < count; k2++)
+                            {
+                                float each = wide / count; var (q, o) = path(u - wide + (k2 + .5f) * each); q.Y = at.Y + dice.Swing(.02f);
+                                Set((dice.Chance(.7f) ? 0 : Variants) + dice.Pick(Variants), dice.Chance(.55f), q, o, each * 1.12f, tall * dice.Range(.98f, 1.12f), deep - .078f + dice.Swing(.012f), dice.Swing(.30f), StoneLook.Rubble);
+                            }
+                            continue;
+                        }
+                        // Now and then two flat stones make up one course.
+                        if (wide < .62f && tall > .3f && dice.Chance(.12f)) { float cut = tall * dice.Range(.4f, .6f), middleY = at.Y; foreach (bool upper in (bool[])[false, true]) { at.Y = middleY + (upper ? cut / 2 : (cut - tall) / 2); Set((wide > .47f ? Variants : 0) + dice.Pick(Variants), false, at, n, wide, upper ? tall - cut : cut, deep + dice.Swing(.008f), dice.Chance(.5f) ? PI : 0, null); } continue; }
+                    }
                     bool boss = way.Boss != null && dice.Next() < way.Boss(at); int size = 0; for (int i = 1; i < 4; i++) if (Abs(Lengths[i] * big - wide) < Abs(Lengths[size] * big - wide)) size = i;
-                    int kind = (size * Variants + dice.Pick(Variants)) * 2 + (boss ? 1 : 0);
-                    var up = Vector3.UnitY; var along = Vector3.Cross(up, n); float turn = dice.Chance(.5f) ? PI : 0;
-                    var spin = Matrix4x4.CreateScale(wide / Lengths[size], tall / Tall, 1) * Matrix4x4.CreateRotationZ(turn + dice.Swing(.006f)) * Matrix4x4.CreateTranslation(0, 0, dice.Swing(.007f) - (dice.Chance(.04f) ? .02f : 0));
-                    var stand = new Matrix4x4(along.X, along.Y, along.Z, 0, up.X, up.Y, up.Z, 0, n.X, n.Y, n.Z, 0, at.X, at.Y, at.Z, 1);
-                    _settings.Add(new(kind, spin * stand, at, n, dice.Next(), way.Wet?.Invoke(at) ?? 0, way.Sky, way.Look ?? _look));
+                    Set(size * Variants + dice.Pick(Variants), boss, at, n, wide, tall, deep + dice.Swing(.007f) - (dice.Chance(.04f) ? .02f : 0), (dice.Chance(.5f) ? PI : 0) + dice.Swing(.006f), null);
+
+                    void Set(int shape, bool rough, Vector3 at, Vector3 n, float wide, float tall, float proud, float turn, ShaderMaterial? look)
+                    {
+                        var up = Vector3.UnitY; var along = Vector3.Cross(up, n); var spin = Matrix4x4.CreateScale(wide / Lengths[shape / Variants], tall / Tall, 1) * Matrix4x4.CreateRotationZ(turn) * Matrix4x4.CreateTranslation(0, 0, proud);
+                        var stand = new Matrix4x4(along.X, along.Y, along.Z, 0, up.X, up.Y, up.Z, 0, n.X, n.Y, n.Z, 0, at.X, at.Y, at.Z, 1);
+                        _settings.Add(new(shape * 2 + (rough ? 1 : 0), spin * stand, at, n, dice.Next(), way.Wet?.Invoke(at) ?? 0, way.Sky, look ?? way.Look ?? _look));
+                    }
                 }
             }
         }
@@ -246,10 +274,11 @@ internal sealed class Masonry
                 built[g][level] = shape;
             }
         });
-        Instance[] one = [new(Matrix4x4.Identity, Vector4.One)];
+        Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; var thin = new Shape();
         foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
         {
-            var look = wide.Key.look; var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity); if (far.Vertices.Count == 0) continue;
+            var look = wide.Key.look; if (look == StoneLook.Shaft) { foreach (int g in wide) thin.Append(built[g][1]!, Matrix4x4.Identity); continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
+            // What is too small to see from afar has nothing on the farthest level.
             var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
             foreach (int g in wide)
             {
@@ -259,10 +288,11 @@ internal sealed class Masonry
                 Triangles += (fine ?? middle).Triangles;
             }
             foreach (int g in wide) foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L;
-            var mesh = far.Finish(look); _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
-            // Arrows are too thin for the shadow maps.
-            if (look != StoneLook.Shaft) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow });
+            if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
+            _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow });
         }
+        // Arrows are too thin for shadow maps, and the short rays that shade contacts would step right over them. So they are drawn after everything else.
+        if (thin.Vertices.Count > 0) _thin = new Batch(thin.Finish(StoneLook.Shaft), one) { Passes = RenderPass.Transparent };
         if (_core.Vertices.Count > 0) _solid.Add(new Batch(_core.Finish(_look), [new(Matrix4x4.Identity, Vector4.One)]));
         _works.Clear();
 
@@ -285,7 +315,8 @@ internal sealed class Masonry
         Vector3 low = new(1e9f), high = new(-1e9f); foreach (var v in shape.Vertices) { low = Vector3.Min(low, v.Position); high = Vector3.Max(high, v.Position); } return new(low, high);
     }
 
-    public void AppendTo(Scene scene) { _solid.AppendTo(scene); _near.AppendTo(scene); }
+    public void AppendTo(Scene scene) { _solid.AppendTo(scene); _near.AppendTo(scene); if (_thin is { } t) scene.Batches.Add(t); }
+    private Batch? _thin;
 }
 
 /// <summary>Measures how much of the sky a point sees past the solids of the castle.</summary>

@@ -12,7 +12,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 t = u * 260.; float weave = coat.y * keep * (sin(t.x) * sin(t.y) * .5);
     vec3 color = mix(tone.rgb, other.rgb, clamp(other.w * (broad * 1.3 - .15), 0., 1.)); color *= (.62 + .6 * crease) * (1. + .22 * weave);
     color *= mix(1., .4, coat.w * clamp(.6 * smoothstep(.6, .25, broad) + (1. - open), 0., 1.));
-    float facing = n.y, snow = sky * coat.x * smoothstep(.50, .70, facing + .4 * (broad - .5)), rime = sky * coat.z * smoothstep(.45, .85, crease * .6 + broad * .5) * .4, white = clamp(max(snow, rime), 0., 1.);
+    float facing = n.y, snow = sky * smoothstep(.50, .70, facing + .4 * (broad - .5)) * smoothstep(1. - coat.x, 1.25 - coat.x, broad * 1.25 + .12 * crease), rime = sky * coat.z * smoothstep(.45, .85, crease * .6 + broad * .5) * .4, white = clamp(max(snow, rime), 0., 1.);
     color = mix(color, vec3(.72, .77, .84), white);
     vec3 g = vec3(noise2(p.yz * 9.) - .5, noise2(p.xz * 9.) - .5, noise2(p.xy * 9.) - .5);
     s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = mix(tone.w, .82, white); s.normal = normalize(n + .30 * g * (1. - snow)); s.occlusion = open;

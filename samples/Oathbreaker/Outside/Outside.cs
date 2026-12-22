@@ -27,6 +27,8 @@ internal sealed partial class Outside : Place
         _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
         Sanctuary.Lights(sight);
+        foreach (var t in Ward.Torches) sight.Fires.Add(new(Flame.Torch, t + Kit.TorchFire(Vector3.UnitZ)));
+        foreach (var b in Siege.Baskets) sight.Fires.Add(new(Flame.Brazier, b + new Vector3(0, Kit.BrazierFire, 0), .75f));
         foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, .1f, 0)));
     }
 

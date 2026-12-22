@@ -42,7 +42,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // The stone itself: two quarries, patches, a dark skin that wear and flakes open.
     float worn = clamp((edge - .55) * 3., 0., 1.), hollow = clamp((.45 - edge) * 3., 0., 1.);
     vec3 color = mix(tone.rgb, other.rgb, clamp((b - .5) * 2. * other.w + .5 * other.w + .5 * (cloud - .5), 0., 1.));
-    color *= 1. + other.w * .55 * (c - .5); color *= .66 + .42 * tint + .20 * low + .12 * high;
+    color *= 1. + other.w * .72 * (c - .5); color *= .66 + .42 * tint + .20 * low + .12 * high;
+    // Whole reaches of a wall have weathered darker or paler, and a few stones never matched.
+    vec2 wall = vec2(p.x + p.z * 1.13, p.y); float reach = noise2(wall * vec2(.21, .27) + 3.) * .65 + noise2(wall * vec2(.63, .71) + 9.) * .35;
+    color *= mix(1., mix(.58, 1.34, smoothstep(.22, .78, reach)), .35 + .65 * clamp(sky, 0., 1.)); color *= a > .95 ? .60 : a < .04 ? 1.32 : 1.;
     float rub = smoothstep(.45, .8, worn * (.6 + .7 * high));
     color = mix(color, color * 1.45 + .012, .65 * rub);
     float rough = tone.w + .12 * (tint - .5);
@@ -50,9 +53,10 @@ void surface(inout Surface s, SurfaceInput i) {
     // Dirt lies where a brush of rain cannot reach. Water leaves dark tongues below every ledge.
     float dirt = coat.w * clamp((1. - open) * .9 + .42 * smoothstep(.46, .12, high) + .5 * hollow, 0., 1.);
     color *= mix(vec3(1.), vec3(.30, .28, .27), clamp(dirt, 0., .92));
-    vec2 wall = vec2(p.x + p.z * 1.13, p.y); float upright = 1. - abs(n.y);
+    float upright = 1. - abs(n.y);
     float tongue = smoothstep(.46, .78, noise2(vec2(wall.x * 2.9, wall.y * .16)) * .62 + noise2(vec2(wall.x * 9.7, wall.y * .43 + 7.)) * .38 + .16 * (cloud - .5));
-    float run = clamp(streak * upright * (.35 + tongue), 0., 1.);
+    float gully = smoothstep(.56, .80, noise2(vec2(wall.x * .47, wall.y * .035 + 2.)) * .62 + noise2(vec2(wall.x * 1.9, wall.y * .06 + 5.)) * .38) * clamp(sky, 0., 1.) * coat.w;
+    float run = clamp(max(streak, gully) * upright * (.35 + tongue), 0., 1.);
     color *= mix(vec3(1.), vec3(.34, .345, .36), .8 * run); rough = mix(rough, rough * .72, run * .6);
     // Lichen makes pale crusts on the open faces, moss sits in the joints and on the damp side.
     float crust = smoothstep(.60, .66, noise2(p.xz * 3.1 + p.y * vec2(2.3, 2.9)) * .55 + noise2(p.xz * 11. + p.y * vec2(9.1, 7.7)) * .3 + .2 * tint) * sky * coat.y;

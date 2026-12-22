@@ -36,6 +36,12 @@ internal static class StoneLook
     /// <summary>Cloth in the lord's red, and waxed leather.</summary>
     public static readonly ShaderMaterial Banner = Store.Surface("outside_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f));
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
+    /// <summary>Leaded glass with candles behind it, see Art/outside/glass.glsl.</summary>
+    public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
+    /// <summary>Rose canes that have dried and gone grey under frost.</summary>
+    public static readonly ShaderMaterial Cane = Wood.With("tone", new Vector4(.13f, .095f, .07f, .85f)).With("other", new Vector4(.24f, .225f, .20f, .8f)).With("coat", new Vector4(1, .3f, 1, .4f));
+    /// <summary>Petals of roses that dried on the stem.</summary>
+    public static readonly ShaderMaterial Petal = Banner.With("tone", new Vector4(.26f, .012f, .018f, .8f)).With("other", new Vector4(.15f, .035f, .022f, .6f)).With("coat", new Vector4(.8f, 0, .8f, .5f));
     /// <summary>Field stones and rough blocks, darker and with more moss than the castle's ashlar.</summary>
     public static readonly ShaderMaterial Rubble = Weathered.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f)).With("coat", new Vector4(1, .9f, .8f, 1));
     public static readonly ShaderMaterial Slate = Weathered.With("tone", new Vector4(.062f, .066f, .078f, .66f)).With("other", new Vector4(.085f, .078f, .08f, .9f)).With("coat", new Vector4(1.15f, .5f, .9f, .6f));
