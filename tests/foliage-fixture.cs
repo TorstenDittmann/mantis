@@ -53,9 +53,9 @@ public static partial class Program
     ];
     private static readonly FoliageLayer[] Tuned =
     [
-        new(Grass, new FoliageLevel(0, Tufts[0]), new FoliageLevel(.03f, Tufts[1])) { Reach = 60, Dense = .4f, Tilt = 1 },
+        new(Grass, new FoliageLevel(0, Tufts[0]), new FoliageLevel(.03f, Tufts[1])) { Reach = 60, Blend = false, Dense = .4f, Tilt = 1 },
         new(Trees, new FoliageLevel(0, Pines[0]), new FoliageLevel(.05f, Pines[1]), new FoliageLevel(.25f, Pines[2]))
-            { Reach = 300, Dense = .6f, Shadow = Pines[2], ShadowReach = 60 },
+            { Reach = 300, Blend = false, Dense = .6f, Shadow = Pines[2], ShadowReach = 60 },
     ];
 
     private static Batch[] Plain(FoliageLayer[] layers)

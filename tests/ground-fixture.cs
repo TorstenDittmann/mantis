@@ -29,7 +29,7 @@ internal static partial class Program
     private static TerrainGeometry? _geometry;
 
     private static Vector3 Center(int mode) => mode == 1 ? new(20, 0, 10) : new(32, 0, 0);
-    private static float Pixel(int mode) => mode == 1 ? .9f : .05f;
+    private static float Pixel(int mode) => mode == 1 ? .5f : .05f;
 
     /// <summary>0 is close, 1 far away with coarse meshes, 2 close after digging, 3 the same after leaving and returning.</summary>
     private static Scene Frame(string surface, int mode)

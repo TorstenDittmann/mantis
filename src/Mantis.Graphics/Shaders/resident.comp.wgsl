@@ -7,19 +7,27 @@ struct Block {
     lo: vec3f, first: u32, hi: vec3f, count: u32,
     cellLo: vec3f, start: f32, cellHi: vec3f, end: f32,
 }
+// Low 7 bits of a block's count, then one bit for a range that dissolves into its neighbor. See ResidentBlock.
 struct Camera {
     planes: array<vec4f, 6>,
     eye: vec3f, indexCount: u32,
+    // 1 when data holds an attribute of each instance, 2 when it holds the distances at which they disappear.
     center: vec3f, hasData: f32,
     radius: vec3f, refine: f32,
+    // Whether to test the pyramid, the number of blocks, the error per W, and 1 plus the shift of the dissolve
+    // pattern or 0 to switch at once.
     hierarchical: vec4f,
     clipW: vec4f,
+    // The number of instances, where the dissolving ones start in the output.
+    sizes: vec4f,
 }
 struct Pyramid { size: vec2u, levels: array<vec2u, 8>, depths: array<f32> }
-struct Mark { low: u32, high: u32, offset: u32 }
+// The solid survivors of a block and those that dissolve, each with the index of its first one.
+struct Mark { low: u32, high: u32, offset: u32, fadeLow: u32, fadeHigh: u32, fadeOffset: u32 }
 struct Draw {
-    // drawIndexedIndirect reads just these first five words.
+    // drawIndexedIndirect reads just these first five words, and the next five for the dissolving instances.
     indices: u32, instances: u32, firstIndex: u32, baseVertex: i32, firstInstance: u32,
+    fadeIndices: u32, fadeInstances: u32, fadeFirstIndex: u32, fadeBaseVertex: i32, fadeFirstInstance: u32,
     marks: array<Mark>,
 }
 @group(0) @binding(0) var<storage, read> camera: Camera;
@@ -103,74 +111,116 @@ fn limit(level: Block, index: u32) -> f32 {
     return max(0.0, depth) * camera.hierarchical.z / scale;
 }
 
-fn keep(b: Block, lane: u32) -> bool {
-    if (lane >= (b.count & 255u)) { return false; }
-    // Reject off-camera blocks before fetching per-instance transforms and ancestor ranges.
-    if (!intersects((b.lo + b.hi) * 0.5, (b.hi - b.lo) * 0.5)) { return false; }
+// The part of a switch distance or error over which two levels dissolve into each other, and of the distance at which
+// an instance disappears over which it dissolves. Matches ResidentRange.BlendShare.
+const SHARE = 0.2;
+
+// How far a level that ends at this threshold has given way to the next one.
+fn passed(d: f32, threshold: f32) -> f32 {
+    return clamp((d - threshold) / (threshold * SHARE), 0.0, 1.0);
+}
+
+// The part of the dissolve pattern that an instance covers: from x up to y of 0 to 1. Levels that share a threshold
+// cover parts that touch, so together they fill every pixel once. Empty when the instance is not drawn.
+fn window(b: Block, index: u32) -> vec2f {
+    let blends = camera.hierarchical.w > 0.0;
+    var part = vec2f(0.0, 1.0);
     var level = b;
     loop {
-        let d = limit(level, b.first + lane);
-        if (d < level.start || (d >= level.end && level.end < bitcast<f32>(0x7f7fffffu))) { return false; }
+        let d = limit(level, index);
+        let last = level.end >= bitcast<f32>(0x7f7fffffu);
+        if (blends && (level.count & 128u) != 0u) {
+            if (level.start > 0.0) { part.y = min(part.y, passed(d, level.start)); }
+            if (!last) { part.x = max(part.x, passed(d, level.end)); }
+        } else if (d < level.start || (d >= level.end && !last)) { return vec2f(0.0); }
         let parent = (level.count >> 8u) & 0x3fffffu;
         if (parent == 0u) { break; }
         level = blocks[parent];
     }
-    if (camera.refine == 0.0) { return true; }
+    if (camera.hasData == 2.0) {
+        let reach = data[index >> 2u][index & 3u];
+        let d = distance(camera.eye, source[index].origin.xyz);
+        if (d >= reach) { return vec2f(0.0); }
+        if (blends && (b.count & 128u) != 0u) { part.y = min(part.y, (reach - d) / (reach * SHARE)); }
+    }
+    return part;
+}
+
+// 0 for an instance that is not drawn, 1 for a solid one and 2 for one that dissolves.
+fn keep(b: Block, lane: u32) -> u32 {
+    if (lane >= (b.count & 127u)) { return 0u; }
+    // Reject off-camera blocks before fetching per-instance transforms and ancestor ranges.
+    if (!intersects((b.lo + b.hi) * 0.5, (b.hi - b.lo) * 0.5)) { return 0u; }
+    let part = window(b, b.first + lane);
+    if (part.x >= part.y) { return 0u; }
+    let kind = select(1u, 2u, part.x > 0.0 || part.y < 1.0);
+    if (camera.refine == 0.0) { return kind; }
     let inst = source[b.first + lane];
     let c = camera.center;
     let r = camera.radius;
     let center = inst.x.xyz * c.x + inst.y.xyz * c.y + inst.z.xyz * c.z + inst.origin.xyz;
     let radius = abs(inst.x.xyz) * r.x + abs(inst.y.xyz) * r.y + abs(inst.z.xyz) * r.z;
-    return intersects(center, radius);
+    return select(0u, kind, intersects(center, radius));
 }
 
 // Each lane owns a unique bit. Clear the masks explicitly: some Vulkan drivers (lavapipe) reuse
 // workgroup memory across workgroups without the zero initialization WGSL promises.
-var<workgroup> masks: array<atomic<u32>, 2>;
+var<workgroup> masks: array<atomic<u32>, 4>;
 @compute @workgroup_size(64)
 fn mark(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) lane: u32) {
-    if (lane < 2u) { atomicStore(&masks[lane], 0u); }
+    if (lane < 4u) { atomicStore(&masks[lane], 0u); }
     workgroupBarrier();
-    if (keep(blocks[group.x], lane)) { atomicOr(&masks[lane >> 5u], 1u << (lane & 31u)); }
+    let b = blocks[group.x];
+    let kind = keep(b, lane);
+    if (kind != 0u) { atomicOr(&masks[2u * kind - 2u + (lane >> 5u)], 1u << (lane & 31u)); }
     workgroupBarrier();
     if (lane == 0u) {
         let lo = atomicLoad(&masks[0]);
         let hi = atomicLoad(&masks[1]);
-        draw.marks[group.x] = Mark(lo, hi, countOneBits(lo) + countOneBits(hi));
+        let fadeLo = atomicLoad(&masks[2]);
+        let fadeHi = atomicLoad(&masks[3]);
+        draw.marks[group.x] = Mark(lo, hi, countOneBits(lo) + countOneBits(hi),
+            fadeLo, fadeHi, countOneBits(fadeLo) + countOneBits(fadeHi));
     }
 }
 
 // One workgroup per page. A lane owns at most 32 consecutive blocks.
-var<workgroup> totals: array<u32, 128>;
+var<workgroup> totals: array<vec2u, 128>;
 @compute @workgroup_size(128)
 fn prefix(@builtin(local_invocation_index) lane: u32) {
     let n = u32(camera.hierarchical.y);
     let chunk = (n + 127u) / 128u;
     let begin = lane * chunk;
     let limit = min(n, begin + chunk);
-    var sum = 0u;
-    for (var i = begin; i < limit; i++) { sum += draw.marks[i].offset; }
+    var sum = vec2u(0u);
+    for (var i = begin; i < limit; i++) { sum += vec2u(draw.marks[i].offset, draw.marks[i].fadeOffset); }
     totals[lane] = sum;
     for (var step = 1u; step < 128u; step *= 2u) {
         workgroupBarrier();
-        var prev = 0u;
+        var prev = vec2u(0u);
         if (lane >= step) { prev = totals[lane - step]; }
         workgroupBarrier();
         totals[lane] += prev;
     }
     var offset = totals[lane] - sum;
     for (var i = begin; i < limit; i++) {
-        let count = draw.marks[i].offset;
-        draw.marks[i].offset = offset;
+        let count = vec2u(draw.marks[i].offset, draw.marks[i].fadeOffset);
+        draw.marks[i].offset = offset.x;
+        draw.marks[i].fadeOffset = offset.y;
         offset += count;
     }
     if (lane == 127u) {
         draw.indices = camera.indexCount;
-        draw.instances = offset;
+        draw.instances = offset.x;
         draw.firstIndex = 0u;
         draw.baseVertex = 0;
         // Portable without the optional indirect-first-instance feature.
         draw.firstInstance = 0u;
+        draw.fadeIndices = camera.indexCount;
+        draw.fadeInstances = offset.y;
+        draw.fadeFirstIndex = 0u;
+        draw.fadeBaseVertex = 0;
+        draw.fadeFirstInstance = 0u;
     }
 }
 
@@ -179,9 +229,24 @@ fn scatter(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index)
     let m = draw.marks[group.x];
     let bits = select(m.low, m.high, lane >= 32u);
     let bit = 1u << (lane & 31u);
-    if ((bits & bit) == 0u) { return; }
-    let before = select(0u, countOneBits(m.low), lane >= 32u) + countOneBits(bits & (bit - 1u));
-    let i = blocks[group.x].first + lane;
-    visible[m.offset + before] = source[i];
-    if (camera.hasData != 0.0) { attributes[m.offset + before] = data[i]; }
+    let b = blocks[group.x];
+    let i = b.first + lane;
+    if ((bits & bit) != 0u) {
+        let before = select(0u, countOneBits(m.low), lane >= 32u) + countOneBits(bits & (bit - 1u));
+        visible[m.offset + before] = source[i];
+        if (camera.hasData == 1.0) { attributes[m.offset + before] = data[i]; }
+        return;
+    }
+    let fadeBits = select(m.fadeLow, m.fadeHigh, lane >= 32u);
+    if ((fadeBits & bit) == 0u) { return; }
+    let before = select(0u, countOneBits(m.fadeLow), lane >= 32u) + countOneBits(fadeBits & (bit - 1u));
+    let at = u32(camera.sizes.x) + m.fadeOffset + before;
+    var item = source[i];
+    // The last row of an affine transform is free to carry the part. Dissolve.cs takes it out again.
+    let part = window(b, i);
+    item.x.w = part.x;
+    item.y.w = part.y;
+    item.z.w = camera.hierarchical.w - 1.0;
+    visible[at] = item;
+    if (camera.hasData == 1.0) { attributes[at] = data[i]; }
 }

@@ -11,7 +11,7 @@ One recorded route plays the 845 m in 5 minutes 35 seconds.
 | Ticks | Where | What to look for |
 | --- | --- | --- |
 | 1–584 | Trailhead | A fixed camera between the trunks |
-| 585–3697 | Forest | Trees change their detail while the camera moves. From 1937 a low camera stands in the ferns, against the sun |
+| 585–3697 | Forest | Trees dissolve from one detail level into the next while the camera moves. From 1937 a low camera stands in the ferns, against the sun |
 | 3698–5900 | Clearing | Gusts cross the tall grass, and it gives way under the feet. The first camera stands 95 cm above the trail |
 | 5901–8334 | Climb | The path is cut into the slope. No step may show between two tiles of ground |
 | 8335–11156 | Ridge | The last trees, the grass of the crest and the mountains beyond the loaded ground. The trailhead is unloaded at 9356 |
@@ -75,8 +75,7 @@ The [route test](../../tests/wilderness-smoke.cs) requires that the traveller ne
 
 ## Known limits
 
-- It has not been timed on real hardware yet. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 million when a far shadow map is redrawn. [Ridgeway's timings](../Ridgeway) suggest that 60 FPS is within reach on an Apple M3 Pro, which is a guess until measured.
-- Trees change their detail in one step. The change is small but visible when you look for it.
+- It has not been timed on real hardware yet. A software renderer counts 1.1 to 1.4 million triangles in most frames and 2.2 to 2.3 million when a far shadow map is redrawn. [Ridgeway's timings](../Ridgeway) suggest that 60 FPS is within reach on an Apple M3 Pro, which is a guess until measured.
 - Bark looks soft when the camera stands right beside a trunk.
 - An interpreted build in the browser takes minutes to start, because it draws the impostors first.
 - The far country is only color, so forest beyond 224 m has no single trees.

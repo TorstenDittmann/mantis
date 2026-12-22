@@ -160,7 +160,8 @@ public partial class GpuHost
     }
 
     // The vertex stage of a prepared vertex function: the pass's block, the parameters and, if it reads them, the wind and textures.
-    private nint VertexFunction(string code) => Shader(System.Text.Encoding.UTF8.GetBytes(code), GPUShaderStage.Vertex,
+    private nint VertexFunction(string code, bool dissolve = false) => Shader(
+        System.Text.Encoding.UTF8.GetBytes(dissolve ? DissolveVertex(code) : code), GPUShaderStage.Vertex,
         SurfaceVertex.SamplesTextures(code) ? VertexSamplers : 0, SurfaceVertex.UsesWind(code) ? 3u : 2u);
 
     // A vertex function reads the same parameter block from the second vertex uniform slot.

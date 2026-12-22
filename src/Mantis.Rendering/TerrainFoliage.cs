@@ -22,6 +22,11 @@ public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] 
     /// a vertex function reads as i.instance.w and can use to shrink the plant before it goes.
     /// </summary>
     public float Dense { get; init; } = .5f;
+    /// <summary>
+    /// Dissolve plants from one level into the next and over the last fifth of their distance. False switches at once.
+    /// Plants that dissolve draw both levels for a while.
+    /// </summary>
+    public bool Blend { get; init; } = true;
     /// <summary>How far plants lean with the ground, from 0 for upright trees to 1 for grass.</summary>
     public float Tilt { get; init; }
     /// <summary>Largest distance in world units that a vertex function moves a vertex out of the resting mesh.</summary>
@@ -248,11 +253,11 @@ public sealed class TerrainFoliage : IDisposable
         if (_points.Count == 0) return;
 
         // The GPU rejects blocks of 64 plants before it looks at single ones. Dense plants are therefore split into
-        // quarters of the tile, and each quarter by the distance at which its plants disappear.
+        // quarters of the tile, and each quarter by the distance at which its plants disappear, so that whole blocks do.
         int quarters = _points.Count > 4 * InstanceBlocks.Size ? 2 : 1;
         int tiers = layer.Dense < 1 ? Math.Clamp(_points.Count / (quarters * quarters * InstanceBlocks.Size), 1, 4) : 1;
         float half = _terrain.TileSize / quarters;
-        var buckets = new List<Instance>[quarters * quarters * tiers];
+        var buckets = new List<(Instance Plant, float Vanish)>[quarters * quarters * tiers];
         for (int i = 0; i < buckets.Length; i++) buckets[i] = [];
         foreach (var point in _points)
         {
@@ -261,7 +266,7 @@ public sealed class TerrainFoliage : IDisposable
             int tier = Math.Min((int)(point.Rank * tiers), tiers - 1);
             var tint = layer.Tint?.Invoke(point) ?? Vector3.One;
             float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
-            buckets[(z * quarters + x) * tiers + tier].Add(new(Transform(point, layer.Tilt), new(tint, kind.Fades ? vanish : 1)));
+            buckets[(z * quarters + x) * tiers + tier].Add((new(Transform(point, layer.Tilt), new(tint, kind.Fades ? vanish : 1)), vanish));
         }
 
         var casters = new List<Batch>();
@@ -269,25 +274,30 @@ public sealed class TerrainFoliage : IDisposable
         {
             if (buckets[bucket].Count == 0) continue;
             // Few objects fill a tile this far, but a page holds a limited number.
-            foreach (var chunk in buckets[bucket].Chunk(ResidentScene.PageCapacity))
+            foreach (var part in buckets[bucket].Chunk(ResidentScene.PageCapacity))
             {
+                Instance[] chunk = [.. part.Select(static p => p.Plant)];
+                // Cards that dissolve at the end of their distance do not shrink as well.
+                var cards = kind.Fades && layer.Blend && layer.Levels.Any(static l => l.Meshes.Any(static m => m.Impostor != null))
+                    ? Array.ConvertAll(chunk, static p => p with { Color = p.Color with { W = 1 } }) : chunk;
+                float[] reaches = [.. part.Select(static p => p.Vanish)];
                 var box = Bounds(chunk, kind.Box, layer.Sway);
                 patch.Min = Vector3.Min(patch.Min, box.Min);
                 patch.Max = Vector3.Max(patch.Max, box.Max);
-                float until = layer.Reach * (layer.Dense + (1 - layer.Dense) * (bucket % tiers + 1) / tiers);
                 for (int level = 0; level < layer.Levels.Length; level++)
                 {
                     ReadOnlySpan<ResidentRange> ranges = [ResidentRange.Detail(kind.Box, layer.Levels[level].Error,
-                        level + 1 < layer.Levels.Length ? layer.Levels[level + 1].Error : float.PositiveInfinity, perInstance: true), new(box, 0, until)];
-                    if (layer.Levels.Length == 1) ranges = ranges[1..];
+                        level + 1 < layer.Levels.Length ? layer.Levels[level + 1].Error : float.PositiveInfinity, perInstance: true)
+                        with { Blend = layer.Blend }];
+                    if (layer.Levels.Length == 1) ranges = [];
                     foreach (var mesh in layer.Levels[level].Meshes)
                     {
                         // A box replaces the test of single plants, so only plants that leave their mesh bounds take one.
-                        patch.Color.Add(group.Color.Add(new Batch(mesh, chunk)
+                        patch.Color.Add(group.Color.Add(new Batch(mesh, mesh.Impostor != null ? cards : chunk)
                         {
                             Passes = RenderPass.Color, StaticTransforms = true, Bounds = layer.Sway > 0 ? box : null,
-                        }, ranges));
-                        patch.Bytes += chunk.Length * 80L;
+                        }, ranges, reaches, layer.Blend));
+                        patch.Bytes += chunk.Length * 84L;
                     }
                 }
                 if (layer.Shadow is not { } shadow) continue;

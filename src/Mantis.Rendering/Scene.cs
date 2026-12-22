@@ -19,12 +19,26 @@ public readonly record struct Instance(Matrix4x4 Model, Vector4 Color);
 public sealed record MeshSource(string Asset, string? Part = null, string? Material = null);
 
 /// <summary>Reusable geometry with immutable indices and optional in-place vertex updates.</summary>
-public sealed class Mesh(Vertex[] vertices, uint[] indices)
+public sealed class Mesh
 {
     // A surface variant can wrap the same arrays. Revisions and dropped copies follow the
     // array, and its weak key lets the last mesh release its storage normally.
-    private readonly GeometryStore<Vertex> _vertices = GeometryStore<Vertex>.Of(vertices);
-    private readonly GeometryStore<uint>? _indices = indices == null ? null : GeometryStore<uint>.Of(indices);
+    private readonly GeometryStore<Vertex> _vertices;
+    private readonly GeometryStore<uint>? _indices;
+
+    public Mesh(Vertex[] vertices, uint[] indices)
+    {
+        _vertices = GeometryStore<Vertex>.Of(vertices);
+        _indices = indices == null ? null : GeometryStore<uint>.Of(indices);
+    }
+
+    /// <summary>A mesh whose data stays in storage until something needs it. It cannot change in place.</summary>
+    public Mesh(StoredGeometry stored)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        (Stored, _vertices, _indices) = (stored, stored.Vertices, stored.Indices);
+        if (stored.Name is { Length: > 0 } name) Describe(new(name));
+    }
 
     // Provenance follows the buffers, so a material variant or a recolored copy of an asset's
     // vertices still reports its source. Keys are weak and never keep geometry alive.
@@ -58,6 +72,23 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// pose, and hosts draw the vertices they deform with this skin instead.
     /// </summary>
     public GpuSkin? Skin { get; init; }
+    /// <summary>Where this mesh's data comes from, or null for one that was made from arrays.</summary>
+    public StoredGeometry? Stored { get; }
+    /// <summary>
+    /// What to draw at the same places while <see cref="Scene.Details"/> loads this mesh or has no memory for it,
+    /// usually the next coarser level. It can be stored too and have a standby of its own. Null draws nothing meanwhile.
+    /// Only for meshes made from a <see cref="StoredGeometry"/>. Give it a similar box and the same kind of material.
+    /// </summary>
+    public Mesh? Standby
+    {
+        get;
+        init
+        {
+            if (value != null && Stored == null) throw new ArgumentException("Only a mesh made from StoredGeometry can have a standby.");
+            if (value is { Skin: not null } or { Ui: not null }) throw new ArgumentException("A standby must be a static world mesh.");
+            field = value;
+        }
+    }
     /// <summary>The views that this card shows, or null for an ordinary mesh. See <see cref="Rendering.Impostor"/>.</summary>
     public Impostor? Impostor { get; internal init; }
     /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
@@ -191,6 +222,24 @@ public sealed class Atlas
         Height = prepared.Height;
         Changes = new(Width, Height);
     }
+
+    /// <summary>
+    /// A prepared image whose sharper levels stay in storage. Width, Height and Pixels describe the preview.
+    /// <see cref="Scene.Details"/> loads the other levels as the view needs them.
+    /// </summary>
+    public Atlas(PreparedTexture preview, StoredLevels stored) : this(preview)
+    {
+        ArgumentNullException.ThrowIfNull(stored);
+        stored.Check(preview);
+        Stored = stored;
+        AnyStored = true;
+    }
+
+    // Lets renderers skip the search for such images in games that have none.
+    internal static volatile bool AnyStored;
+
+    /// <summary>The levels above <see cref="Prepared"/> that are still in storage, or null.</summary>
+    public StoredLevels? Stored { get; }
 
     public int Width { get; }
     public int Height { get; }
@@ -541,6 +590,12 @@ public sealed class Scene
     public Vector4 ClearColor { get; set; } = new(.045f, .065f, .13f, 1);
     public Matrix4x4 ViewProjection { get; set; } = Matrix4x4.Identity;
     public Atlas Texture { get; set; } = Atlas.White;
+    /// <summary>
+    /// Loads stored mesh and texture detail in the background within memory budgets. Keep one object for the whole game
+    /// and set it on every scene, because a frame without it lets go of what was loaded. Null loads every stored mesh that is drawn at once, in the frame that draws it, and
+    /// shows only the previews of stored textures. See docs/detail-streaming.md.
+    /// </summary>
+    public DetailStream? Details { get; set; }
     public List<Batch> Batches { get; } = [];
     /// <summary>
     /// Batches that hosts upload with this frame without drawing them, by who asked. ResidentGroups replaces its
