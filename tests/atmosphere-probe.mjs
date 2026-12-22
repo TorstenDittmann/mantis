@@ -15,8 +15,10 @@ export async function run({ width, height, frames, repeats, quality }) {
         const profile = window.mantisProfile;
         const png = await renderer.png();
         // Median wall time to a finished frame. Reading the frame back waits for the GPU.
+        // The first four frames hold the clear picture and each step count.
+        const timed = frames.indexOf(frame) < 4 ? repeats : 0;
         const times = [];
-        for (let r = 0; r < repeats; r++) {
+        for (let r = 0; r < timed; r++) {
             const start = performance.now();
             game.Draw(frame);
             await renderer.pixels();
@@ -25,7 +27,7 @@ export async function run({ width, height, frames, repeats, quality }) {
         times.sort((a, b) => a - b);
         return {
             stages: profile.stages, steps: profile.atmosphereSteps, format: profile.worldFormat,
-            ms: repeats ? times[repeats >> 1] : 0, png
+            ms: timed ? times[repeats >> 1] : 0, png
         };
     });
 }
