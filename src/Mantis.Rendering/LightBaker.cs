@@ -261,6 +261,8 @@ public static class LightBaker
     {
         using var hash = new LightTracer.Hasher();
         hash.Add(Algorithm).Add(bake.Samples).Add(bake.Bounces).Add(bake.Sun);
+        // White sunlight keeps the hash of files baked before it had a color.
+        if (bake.SunLight != Vector3.One) hash.Add(bake.SunLight);
         if (bake.Environment is { } env)
             hash.Add(env.Intensity).Add(env.Rotation).Add(env.Map.Size).Bytes(MemoryMarshal.AsBytes(env.Map.Pixels.AsSpan()));
         return hash.Finish();

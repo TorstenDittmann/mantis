@@ -22,13 +22,60 @@ public sealed class ProjectGame : Game
     private static readonly Vector2 Village = new(-34, 0), Depot = new(104, 6);
     private static readonly TerrainNoise Hills = new(1201, 2, new(70, 5, 3), new(9, .4f, 2));
 
+    // An old road leads over the pass, and a dry riverbed crosses it. Both are part of the generated ground, so they
+    // need no edits and continue from tile to tile.
+    private static readonly TerrainPath River = TerrainPath.Follow(Ridge, [new(66, -130), new(58, -70), new(63, -25), new(54, 20),
+        new(62, 60), new(52, 130)], width: 7, shoulder: 6, depth: 1.2f, smoothing: 40, downhill: true);
+    private static readonly TerrainPath Road = TerrainPath.Follow((x, z) => River.Shape(x, z, Ridge(x, z)), [Village, new(-26, 24),
+        new(-9, 49), new(14, 52), new(34, 36), new(56, 22), new(80, 14), Depot], width: 2.6f, shoulder: 2, smoothing: 14);
+    private static readonly TerrainPath Cut = new([new(-14, CutFloor, 0), new(14, CutFloor, 0)], width: 8, shoulder: 4);
+
+    private static float Height(float x, float z) => Road.Shape(x, z, River.Shape(x, z, Ridge(x, z)));
+
     // The ridge ends at a pass in the north.
-    private static float Height(float x, float z)
+    private static float Ridge(float x, float z)
     {
         double side = Math.Clamp(1 - Math.Abs(x - 3 * Hills.Height(0, z) * .2) / 11, 0, 1);
         double end = Math.Clamp((44 - z) / 9, 0, 1);
         return (float)(Hills.Height(x, z) + 15 * side * side * (3 - 2 * side) * end * end * (3 - 2 * end));
     }
+
+    // Nothing grows on the paths, in the future cut, around the huts or on steep ground. Trees stand in groves.
+    private static readonly TerrainNoise Groves = new(77, 0, new TerrainLayer(38, 1, 2));
+
+    private static float Room(Vector3 at, float slope, float steepest)
+    {
+        if (slope > steepest) return 0;
+        float used = MathF.Max(MathF.Max(Road.Coverage(at.X, at.Z), River.Coverage(at.X, at.Z)), Cut.Coverage(at.X, at.Z));
+        foreach (var place in (ReadOnlySpan<Vector2>)[Village, Depot])
+            if (Vector2.Distance(place + new Vector2(-1, -4), new(at.X, at.Z)) < 6) return 0;
+        return Math.Clamp(1 - used * 1.6f, 0, 1);
+    }
+
+    public TerrainScatter Grass { get; } = new(1, .8f, (p, slope) => Room(p, slope, .95f) * Math.Clamp(.75f - Groves.Height(p.X * 2, p.Z * 2), .15f, 1)) { MinScale = .7f, MaxScale = 1.5f };
+    public TerrainScatter Shrubs { get; } = new(2, 3.5f, (p, slope) => Room(p, slope, .7f) * (.12f + .5f * MathF.Max(0, Groves.Height(p.X, p.Z))))
+        { MinScale = .6f, MaxScale = 1.4f };
+    public TerrainScatter Pines { get; } = new(3, 3.2f, (p, slope) => Room(p, slope, .6f) > .99f ? Math.Clamp(Groves.Height(p.X, p.Z) * 3 - .1f, 0, .8f) : 0)
+        { Jitter = .6f, MinScale = .7f, MaxScale = 1.5f };
+    private readonly List<ScatterPoint> _trees = [];
+
+    // Append the trunks between two corners. The courier has to walk around them.
+    private void Trunks(Vector2 from, Vector2 to)
+    {
+        _trees.Clear();
+        Pines.Collect(_terrain, from, to, _trees);
+        foreach (var tree in _trees)
+            _solids.Add(new(tree.Position + new Vector3(0, 1, 0), new(.16f * tree.Scale, 2, .16f * tree.Scale)));
+    }
+
+    /// <summary>Grass, bare rock where it is steep, gravel in the riverbed and dirt on the road and in the cut.</summary>
+    public TerrainMaterials Materials { get; }
+
+    public ProjectGame() => Materials = new(
+        new TerrainMaterial("grass"),
+        new TerrainMaterial("rock", Slope: TerrainBand.Above(.85f, .3f)),
+        new TerrainMaterial("gravel", Mask: River.Coverage),
+        new TerrainMaterial("dirt", Mask: (x, z) => MathF.Max(Road.Coverage(x, z), _stage > 0 ? Cut.Coverage(x, z) : 0)));
 
     private Terrain _terrain = null!;
     private VoxelWorld _voxels = null!;
@@ -72,6 +119,7 @@ public sealed class ProjectGame : Game
                 for (int x = 0; x < 2; x++) _voxels.Set(x, y, z, (byte)(1 + (x * 5 + y * 3 + z * 7 & 1)));
         _solids.Clear();
         _voxels.Query(PhysicsBox.FromBounds(new(-50), new(50)), _solids);
+        Trunks(new(-140, -120), new(210, 140));
         _mesh = new(new(HalfSize + new Vector3(.01f, 0, .01f), StepHeight), CollectionsMarshal.AsSpan(_solids), terrain: _terrain);
         _crowd = new(_mesh);
         _courier = new(On(Village), HalfSize);
@@ -104,6 +152,7 @@ public sealed class ProjectGame : Game
         var reach = HalfSize + new Vector3(.5f);
         var center = _courier.Feet + Vector3.UnitY * HalfSize.Y;
         _voxels.Query(PhysicsBox.FromBounds(center - reach, center + reach), _solids);
+        Trunks(new(center.X - 1, center.Z - 1), new(center.X + 1, center.Z + 1));
         _courier.Traverse(new(go.X, go.Z), CollectionsMarshal.AsSpan(_solids), stepHeight: StepHeight, acceleration: 60, terrain: _terrain);
         _crowd.Place(_agent, _courier.Feet);
 
@@ -118,7 +167,9 @@ public sealed class ProjectGame : Game
     {
         if (_stage == 0)
         {
-            _terrain.Grade(new(-14, CutFloor, 0), new(14, CutFloor, 0), 4, 8);
+            // The view asks for the materials again once the ground changes.
+            _stage++;
+            _terrain.Carve(Cut);
             Emit(new("dug", "ridge"));
         }
         else if (_stage == 1)
@@ -132,22 +183,23 @@ public sealed class ProjectGame : Game
             var (min, max) = _mesh.UpdateBounds(hole);
             _solids.Clear();
             _voxels.Query(PhysicsBox.FromBounds(new(min.X, -50, min.Y), new(max.X, 50, max.Y)), _solids);
+            Trunks(min, max);
             _mesh.Update(hole, CollectionsMarshal.AsSpan(_solids));
+            _stage++;
             Emit(new("broken", "wall"));
         }
         else return;
-        _stage++;
         _cut = Digest();
     }
 
     // The ridge tiles must come back exactly as they were left.
-    private static readonly TerrainTile[] Ridge = [new(-1, -1), new(0, -1), new(-1, 0), new(0, 0)];
+    private static readonly TerrainTile[] RidgeTiles = [new(-1, -1), new(0, -1), new(-1, 0), new(0, 0)];
 
     private void CheckTheRidge()
     {
-        bool loaded = Ridge.All(_terrain.Contains);
+        bool loaded = RidgeTiles.All(_terrain.Contains);
         if (loaded == _ridgeLoaded) return;
-        if (loaded || !Ridge.Any(_terrain.Contains))
+        if (loaded || !RidgeTiles.Any(_terrain.Contains))
         {
             _ridgeLoaded = loaded;
             Emit(new(loaded ? Digest() == _cut ? "restored" : "damaged" : "evicted", "ridge"));
@@ -157,7 +209,7 @@ public sealed class ProjectGame : Game
     private string Digest()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        foreach (var tile in Ridge) hash.AppendData(MemoryMarshal.AsBytes(_terrain.Samples(tile)));
+        foreach (var tile in RidgeTiles) hash.AppendData(MemoryMarshal.AsBytes(_terrain.Samples(tile)));
         return Convert.ToHexString(hash.GetHashAndReset())[..16];
     }
 
@@ -167,6 +219,7 @@ public sealed class ProjectGame : Game
         {
             ["x"] = MathF.Round(_courier.Feet.X, 3), ["y"] = MathF.Round(_courier.Feet.Y, 3), ["z"] = MathF.Round(_courier.Feet.Z, 3),
             ["ground"] = MathF.Round(_terrain.Height(_courier.Feet.X, _courier.Feet.Z), 3), ["grounded"] = _courier.Grounded,
+            ["on"] = Materials.Find(_terrain, _courier.Feet.X, _courier.Feet.Z).Name,
             ["errand"] = _outbound ? "to the depot" : "home", ["route"] = MathF.Round(Courier.Path?.Length ?? 0, 2),
         },
         ["terrain"] = new JsonObject
@@ -177,5 +230,5 @@ public sealed class ProjectGame : Game
     };
 
     private View? _view;
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, (float)(TickAt(blend) / 60));
 }

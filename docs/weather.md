@@ -1,6 +1,6 @@
 # Rain, snow and wet surfaces
 
-[Fog and clouds](atmosphere.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.cs)
+[Day and night](day-night.md) · [Fog and clouds](atmosphere.md) · [Render plan](render-graph.md) · [Materials](materials.md) · [Replays](replay.md) · [Test](../tests/weather-smoke.cs)
 
 `Scene.Weather` makes physical surfaces wet, adds puddles and lying snow, and flashes lightning across the scene. With an [atmosphere](atmosphere.md), rain streaks and snowflakes fall in front of the camera. A seeded `WeatherTimeline` turns a schedule of conditions into the state for each tick, so a replay or a seek shows the same storm and plays its thunder on the same tick.
 

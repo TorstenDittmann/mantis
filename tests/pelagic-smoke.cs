@@ -91,7 +91,7 @@ async Task<List<Rgb>> BrowserFrames(string url, JsonArray frames)
             window.sample = async delta => {
                 if (delta < 0) game.Seek(0)
                 else if (delta) game.Animate(delta)
-                game.Draw(true, canvas.width / canvas.height, 0)
+                game.Draw(true, canvas.width / canvas.height, 0, 1)
                 return JSON.stringify({image: await mantisRenderer.png(), frame: JSON.parse(game.Snapshot())})
             }
         }

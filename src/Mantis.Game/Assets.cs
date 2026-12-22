@@ -152,7 +152,16 @@ public sealed partial class Assets
     /// assembly's embedded resources, or from asset packs beside the executable when the game was exported
     /// with packs. Both give the same IDs. Groups declared in Assets/packs.json load later with <see cref="LoadGroup"/>.
     /// </summary>
-    public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source =>
+    public static Assets Load(Assembly assembly) => Cache.GetValue(assembly, static source => Load(SourceOf(source)));
+
+    /// <summary>
+    /// Open any file under Assets/ of a game, such as raw data without a manifest entry, or null when it does not
+    /// exist. This works for embedded assets and for every kind of export. A file of a group opens once the group
+    /// has loaded.
+    /// </summary>
+    public static Stream? Open(Assembly assembly, string path) => SourceOf(assembly).Open(path);
+
+    internal static AssetSource SourceOf(Assembly source)
     {
         var resources = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (string name in source.GetManifestResourceNames())
@@ -162,9 +171,9 @@ public sealed partial class Assets
                 throw new InvalidDataException($"Duplicate game resource '{path}'.");
         }
         if (!resources.ContainsKey("manifest.json") && AssetPacks.Find() is { } packs)
-            return Load(packs);
-        return Load(new ResourceSource(source, resources));
-    });
+            return packs;
+        return new ResourceSource(source, resources);
+    }
 
     /// <summary>
     /// Load manifest.json and the files it names from a directory, such as a project's Assets
@@ -275,6 +284,7 @@ public sealed partial class Assets
         int detailBudget = MeshDetailSet.MaxBytes;
         var meshFiles = new Dictionary<string, Mesh>(StringComparer.Ordinal);
         var sceneBudget = new SceneBudget();
+        var rigBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
         var sceneTextures = new Dictionary<string, (string Path, PreparedTexture Texture)[]>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
@@ -450,7 +460,7 @@ public sealed partial class Assets
                         string file = PathFor(value, id, ".glb");
                         if (!rigFiles.TryGetValue(file, out var rig))
                         {
-                            rig = Decode(id, file, open, ReadRig);
+                            rig = Decode(id, file, open, stream => ReadRig(stream, rigBudget));
                             rigFiles.Add(file, rig);
                         }
                         _rigs.Add(id, rig);
@@ -459,7 +469,8 @@ public sealed partial class Assets
                         _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),
-                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null
+                            Parts = rig.Parts.Count > 1 ? rig.Parts.Select(p => p.Name).ToArray() : null,
+                            Diagnostics = rig.Diagnostics.Count > 0 ? rig.Diagnostics : null
                         });
                         break;
                     case "sprites":

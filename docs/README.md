@@ -9,7 +9,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Rigid-body physics](physics.md#rigid-bodies) with spheres, convex hulls and compound shapes, plus [hinges, springs and ropes](physics.md#joints) that can break. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
 - [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
-- [Seeded heightmap terrain](terrain.md) with streaming, digging, saved edits and detail levels that meet without cracks
+- [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
@@ -25,6 +25,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion
 - [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
+- [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning
 - [GPU particles](particles.md), [impact and destruction effects](impacts.md), [projected decals](decals.md) and [accumulation layers](accumulation.md) for water and smoke
 - [HDR](hdr.md), tone mapping, bloom, auto exposure, [color grading](post-effects.md), depth of field and motion blur

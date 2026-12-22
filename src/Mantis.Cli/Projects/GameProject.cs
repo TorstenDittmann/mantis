@@ -203,7 +203,7 @@ internal sealed partial class GameProject
         public void Export(string directory, TextWriter error, CancellationToken token)
         {
             AssetPrep.CheckExport(path, "web", token);
-            new GameProject(path, source).Export(new("web", directory, [], _packs, false, false), TextWriter.Null, error, token,
+            new GameProject(path, source).Export(new("web", directory, [], _packs ? "packs" : "embedded", false, false), TextWriter.Null, error, token,
                 "-p:MantisLive=true");
         }
 

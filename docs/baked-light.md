@@ -104,5 +104,5 @@ dotnet run tests/baked-light-smoke.cs -- --out artifacts/baked-light
 ## Limitations
 
 - One `BakedLight` per scene. Bake the whole level into it.
-- The light does not follow a moving sun, an opened door or a destroyed wall.
+- The light does not follow a moving sun, an opened door or a destroyed wall. For a [day-night cycle](day-night.md#use-baked-light), `Scene.BakedLightTint` changes its brightness and color. The bounce stays where it was baked.
 - [Camera views](camera-views.md) and transparent surfaces read the probes and lightmaps like the main view, but nothing is baked through glass. Leave windows out of the bake.

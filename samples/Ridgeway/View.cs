@@ -1,40 +1,43 @@
 using System.Numerics;
 using Mantis.Core;
+using Mantis.Game;
 using Mantis.Rendering;
 using static System.MathF;
 using static System.Numerics.Matrix4x4;
 
 namespace MantisProject;
 
-/// <summary>Draws the ground by slope and height, the wall, the two places and the courier with its route.</summary>
+/// <summary>Draws the ground with its materials, the wall, the two places and the courier with its route.</summary>
 internal sealed class View : IDisposable
 {
     private static readonly Vector3 Sun = Vector3.Normalize(new(-.35f, .75f, .6f));
     private static readonly Vector3 Sky = new(.52f, .68f, .84f);
     private readonly TerrainGeometry _ground;
+    private readonly TerrainFoliage _plants;
     private readonly VoxelGeometry _wall;
     private readonly Mesh _box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
 
     public View(ProjectGame game)
     {
-        _ground = new(game.Terrain, Tint) { Material = new PbrMaterial(Vector4.One, 0, .95f) };
+        var assets = Assets.Load(typeof(ProjectGame).Assembly);
+        _plants = Plants.Create(game, assets);
+        _ground = new(game.Terrain)
+        {
+            Materials = game.Materials,
+            Shading = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
+                .With("turf", GroundTextures.Turf).With("stone", GroundTextures.Stone).With("earth", GroundTextures.Earth),
+        };
         _wall = new(game.Voxels, id => id == 1 ? new(.62f, .42f, .3f, 1) : new(.52f, .33f, .24f, 1));
     }
 
     public void Dispose()
     {
         _ground.Dispose();
+        _plants.Dispose();
         _wall.Dispose();
     }
 
-    private static Vector4 Tint(Vector3 position, Vector3 normal)
-    {
-        var grass = Vector3.Lerp(new(.17f, .27f, .08f), new(.33f, .38f, .13f), Math.Clamp(position.Y / 9, 0, 1));
-        var rock = Vector3.Lerp(new(.36f, .31f, .26f), new(.5f, .47f, .43f), Math.Clamp(position.Y / 16, 0, 1));
-        return new(Vector3.Lerp(rock, grass, Math.Clamp((normal.Y - .74f) * 7, 0, 1)), 1);
-    }
-
-    public Scene Draw(ProjectGame game, float blend, float aspect)
+    public Scene Draw(ProjectGame game, float blend, float aspect, float seconds)
     {
         var feet = game.Feet(blend);
         var target = feet + new Vector3(7, 1, -2);
@@ -45,10 +48,12 @@ internal sealed class View : IDisposable
         {
             ViewProjection = new CameraPose(eye, target, 42 * PI / 180).ViewProjection(aspect, .5f, 260),
             ClearColor = new(Sky, 1),
-            Lighting = new(Lighting.DirectionalShadow(target, Sun, 60), new(eye, 0), new(Sun, 1), new(Sky, .016f), default),
+            Lighting = new(Lighting.DirectionalShadow(target, Sun, 60), new(eye, seconds), new(Sun, 1), new(Sky, .016f), default),
             SunShadows = new SunShadows { Distance = 120 },
         };
         _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
+        // Place all plants in the first frame, then a few tiles per frame as the courier moves.
+        _plants.Append(scene, _plants.Plants == 0 ? int.MaxValue : 3);
         _wall.AppendVisible(scene);
 
         Hut(scene, game.Place(false), new(.75f, .3f, .2f, 1));

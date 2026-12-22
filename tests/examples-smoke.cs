@@ -159,6 +159,11 @@ return await Check.Run(() =>
             State(frames, 1080));
     }
     {
+        // The visit ends beside the lit lantern. tests/courtyard-smoke.cs repeats it in every light and weather.
+        var (end, _) = Replay("Courtyard", 2731);
+        Check.That((bool)end["state"]!["terrace"]!["reached"]! && (bool)end["state"]!["lantern"]!["lit"]!, end["state"]);
+    }
+    {
         // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
         var (_, frames) = Replay("Watchpost", 820);
         Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 387:search last sighting 537:patrol route",
@@ -232,7 +237,7 @@ return await Check.Run(() =>
     {
         // The courier turns back from its detour once the cut is open, and the cut survives eviction.
         var (_, frames) = Replay("Ridgeway", 2153);
-        Check.Equal("60:dug 120:broken 1099:evicted 1109:delivered 1378:restored 2153:returned", string.Join(" ",
+        Check.Equal("60:dug 120:broken 1097:evicted 1108:delivered 1378:restored 2153:returned", string.Join(" ",
             frames.SelectMany(f => f!["events"]!.AsArray().Select(e => $"{f["tick"]}:{e!["kind"]}"))));
         int crossed = 0;
         for (int tick = 2; tick < frames.Count; tick++)
@@ -244,10 +249,13 @@ return await Check.Run(() =>
             crossed++;
         }
         Check.Equal(2, crossed);
+        // The courier leaves the road, walks through the dug cut and crosses the riverbed.
+        foreach (var (tick, ground) in new[] { (1, "dirt"), (150, "grass"), (330, "dirt"), (720, "gravel"), (2153, "dirt") })
+            Check.Equal(ground, (string)State(frames, tick)["courier"]!["on"]!);
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Ridgeway" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Cloister", "Courtyard", "Ridgeway" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -256,7 +264,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Ridgeway and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Cloister, Courtyard, Ridgeway and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

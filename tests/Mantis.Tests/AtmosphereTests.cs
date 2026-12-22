@@ -118,7 +118,7 @@ public sealed class AtmosphereTests
         buffer.Update(scene);
         Assert.True(buffer.Active);
         var d = buffer.Data;
-        Assert.Equal(160, AtmosphereBuffer.Floats);
+        Assert.Equal(164, AtmosphereBuffer.Floats);
         Matrix4x4.Invert(scene.ViewProjection, out var inverse);
         Assert.Equal(inverse, MemoryMarshal.Cast<float, Matrix4x4>(d.AsSpan())[0]);
         Assert.Equal(new[] { 1f, 2, 3, 4.5f, 0, 1, 0, .8f }, d[32..40]);
