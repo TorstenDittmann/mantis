@@ -57,7 +57,7 @@ internal sealed class Effects
     /// <summary>Called after every tick. All that follows depends on the cues and the tick alone.</summary>
     public void Tick(World world)
     {
-        float now = world.Tick / 60f; _air.Advance(now); Hurt *= .955f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .90f;
+        float now = world.Tick / 60f; _air.Advance(now); Hurt *= .915f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .90f;
         for (int i = _running.Count - 1; i >= 0; i--) if (_running[i].End < now) { _blasts.Remove(_running[i].Id); _running.RemoveAt(i); }
         _glints.RemoveAll(g => now > g.Start + g.Span); _swarms.RemoveAll(s => now > s.Start + 5);
         foreach (var cue in CollectionsMarshal.AsSpan(world.Cues)) Follow(world, cue, now);

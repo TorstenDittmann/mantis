@@ -11,6 +11,15 @@ float noise3(vec3 p) {
 }
 float cloud(vec3 p) { return .52 * noise3(p) + .27 * noise3(p * 2.03 + 7.1) + .14 * noise3(p * 4.1 + 3.7) + .07 * noise3(p * 8.3); }
 
+// A vampire that burns: black first, with embers creeping under the black, and then it is eaten away. Gone runs from 0 to 1.
+void ashes(inout Surface s, float gone, vec3 p) {
+    if (gone <= 0.) return;
+    float n = clamp((.62 * noise2(p.xy * 8. + p.z * 5.) + .28 * noise2(p.zy * 29. + p.x * 11.) + .10 * noise2(p.xz * 90. + p.y * 40.) - .16) / .68, 0., 1.);
+    float holes = clamp((gone - .3) / .7, 0., 1.) * 1.03, heat = gone * 1.3; if (n < holes) discard;
+    float black = 1. - smoothstep(heat - .30, heat, n), rim = exp((holes - n) * 22.) * step(.001, holes), vein = exp(-abs(n - heat * .72) * 70.);
+    s.baseColor *= 1. - .93 * black; s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black; s.emissive += vec3(7., 1.15, .07) * (rim + .45 * vein);
+}
+
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz; float plate = i.color.w;
     float open = clamp(i.uv.x, 0., 1.), bend = i.uv.y;
@@ -71,4 +80,5 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14);
     float steep = length(lift); lift *= min(1., .9 / max(steep, 1e-6));
     s.normal = normalize(n - lift);
+    ashes(s, 1. - i.instance.w, p);
 }

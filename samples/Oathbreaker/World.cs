@@ -10,7 +10,12 @@ namespace MantisProject;
 internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null, string? By = null);
 
 /// <summary>Where the knight comes back to after death, and what the castle remembers of the way there.</summary>
-internal sealed record Rest(string Name, Vector3 Feet, float Yaw, params string[] Facts);
+internal sealed record Rest(string Name, Vector3 Feet, float Yaw, params string[] Facts)
+{
+    public const int All = 99;
+    /// <summary>How many flasks he has left when he comes back here. A brazier fills them all.</summary>
+    public int Flasks { get; init; } = All;
+}
 
 /// <summary>The cutscene that is on screen, for light, sound and places that take part in it.</summary>
 internal readonly record struct Staging(string Name, int Tick, int Length);
@@ -40,12 +45,15 @@ internal sealed class World
     /// <summary>What the player chose in the menu. Rules never read it.</summary>
     public Settings Settings { get; } = new();
 
+    // Ticks for which a dead vampire lies there before it begins to burn.
+    private const int Embers = 80;
+
     /// <summary>Begin again at a place, with the facts that were true there.</summary>
     public void Reset(Rest from)
     {
         Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
         Facts.UnionWith(from.Facts); Facts.UnionWith(Studio.Facts); Level.Reset(); Dawn.Reset();
-        Hero = new Fighter("hero", from.Feet, from.Yaw);
+        Hero = new Fighter("hero", from.Feet, from.Yaw); Hero.Flasks = Math.Min(Hero.Flasks, from.Flasks);
         if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
         // Whoever fell before the last brazier stays down.
         Foes.RemoveAll(f => Facts.Contains(f.Id + "-fell"));
@@ -56,6 +64,11 @@ internal sealed class World
         Tick++; Cues.Clear();
         foreach (var place in Level.Places) place.Tick(this);
         Hero.Step(this, hero);
+        foreach (var foe in Foes)
+        {
+            if (foe is not { Doing: Doing.Dead, Kind.Undead: true, Ash: < 1 } || foe.Since < Embers) continue;
+            if (foe.Since == Embers) Say("ash", foe.Middle with { Y = foe.Feet.Y }, Vector3.UnitY, 1, foe.Id); foe.Ash = MathF.Min(1, (foe.Since - Embers) / 150f);
+        }
         foreach (var foe in Foes) foe.Step(this, !foe.Alive ? default : Staged == null ? foe.Mind?.Think(foe, this) ?? default : Directions.GetValueOrDefault(foe));
         Clash.Resolve(this); Dawn.Tick(this);
     }

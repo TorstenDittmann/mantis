@@ -70,7 +70,7 @@ internal sealed class Cloak
         }
         _design = new([.. points], [.. triangles]); _targets = new Vector3[points.Count]; _now = new Vector3[points.Count]; _across = new float[points.Count]; foreach (var ((i, _, _), at) in place) _across[at] = 2f * i / Columns - 1;
         if (!Woven.TryGetValue(cut, out var cloth))
-            Woven[cut] = cloth = (Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("ells", new Vector4(cut.Pins, cut.Hem, cut.Fall, cut.Sheer)).With("lining", cut.Lining), Loom.Weave(cut, tears, cut.Hem > 1 ? 1536 : 1024));
+            Woven[cut] = cloth = (Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("ells", new Vector4(cut.Pins, cut.Hem, cut.Fall, cut.Sheer)).With("lining", cut.Lining), Loom.Weave(cut, tears, cut.Hem > 1 ? 1536 : 1024));
         Sheet Drawn(int fine) => new(fine, (i, j, side) => split.TryGetValue(i, out int high) && j > high ? (Point(i, j, side), true) : (Point(i, j, 0), false), cloth.Look, cloth.Maps); _close = Drawn(3); _plain = Drawn(1);
         float Slack(Vector3 p) { float down = (cut.Top - p.Y) / cut.Fall; return down < .035f ? 0 : down < .075f ? .008f : .86f * (cut.Top - p.Y); }
         _cloth = new(_design, Slack, new() { Weight = 1.1f, Stiffness = .16f, Drag = .30f, Damping = .92f, Gravity = 15, Friction = .25f, Room = .022f, Steps = 8, FadeTicks = 9 });
@@ -111,14 +111,14 @@ internal sealed class Cloak
             _vertices = [.. vertices]; _point = [.. points]; _share = [.. shares]; _mesh = new(_vertices, [.. indices]) { Material = new PbrMaterial(Vector4.One, 0, .9f), Shading = look, Maps = maps, Uv1 = new Vector2[_vertices.Length] };
         }
 
-        public Batch Draw(ReadOnlySpan<Vector3> points)
+        public Batch Draw(ReadOnlySpan<Vector3> points, float ash)
         {
             for (int i = 0, k = 0; i < _vertices.Length; i++)
             {
                 Vector3 at = default, across = default, down = default; for (int e = k + 16; k < e; k++) { var p = points[_point[k]]; var w = _share[k]; at += p * w.X; across += p * w.Y; down += p * w.Z; }
                 var n = Vector3.Cross(across, down); float length = n.Length(); _vertices[i] = _vertices[i] with { Position = at, Normal = length > 1e-9f ? n / length : Vector3.UnitY };
             }
-            _mesh.MarkVerticesChanged(); return new(_mesh, Placed);
+            _mesh.MarkVerticesChanged(); return new(_mesh, ash <= 0 ? Placed : [new(Matrix4x4.Identity, new(1, 1, 1, 1 - ash))]);
         }
     }
 
@@ -127,6 +127,7 @@ internal sealed class Cloak
     /// <summary>From 0, hanging, to 1, wide open.</summary>
     private float Open(Fighter wearer)
     {
+        if (_cut.Wings.Length > 0 && wearer.Acting is { Wings: > 0 } acting) return acting.Wings * acting.Weight;
         if (wearer.Doing != Doing.Moving || wearer.Motion is not { } move) return 0;
         foreach (var (name, from, wide, until) in _cut.Wings) if (move.Name == name) return wearer.At < from || wearer.At > until ? 0 : .02f + .98f * Turn.Smooth(from, wide, wearer.At);
         return 0;
@@ -183,8 +184,8 @@ internal sealed class Cloak
     }
 
     /// <summary>Between the tick before and this one. Close to the eye the folds are drawn finer than they are simulated.</summary>
-    public void Draw(Scene scene, float blend, bool close = true, RenderPass passes = RenderPass.Both)
+    public void Draw(Scene scene, float blend, bool close = true, float ash = 0)
     {
-        if (!_hung) return; for (int i = 0; i < _now.Length; i++) _now[i] = _cloth.At(i, blend); scene.Batches.Add((close ? _close : _plain).Draw(_now) with { Passes = passes });
+        if (!_hung) return; for (int i = 0; i < _now.Length; i++) _now[i] = _cloth.At(i, blend); scene.Batches.Add((close ? _close : _plain).Draw(_now, ash) with { Passes = ash <= 0 ? RenderPass.Both : Bodies.Shown(ash) });
     }
 }
