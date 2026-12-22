@@ -10,7 +10,7 @@ Three laps of the bridge from [The Bridge Wakes](../BridgeWakes), against five r
 | W / S | Right and left trigger | Throttle and brake |
 | Space or Shift | South | Boost. South or Space also starts the race. |
 | C | East | Look back |
-| V | D-pad up | Chase, low or helmet camera |
+| V | D-pad up | Chase, far or helmet camera |
 | R | West | Restart |
 | Tab | Start | Pause |
 

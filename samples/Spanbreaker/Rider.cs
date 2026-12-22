@@ -11,7 +11,7 @@ internal struct Rider
 {
     public const float Top = 58, BoostTop = 79, Dt = 1f / 60;
     /// <summary>Sideways speed with the bars all the way over, in metres per second.</summary>
-    public const float Across = 6.4f;
+    public const float Across = 5.8f;
     public double S;
     public float Z, Speed, Drift, Lean, Y, Rise, Fork, ForkSpeed, Nose;
     /// <summary>Where the bars are, from -1 on the left to 1.</summary>
@@ -52,13 +52,12 @@ internal struct Rider
             if (input.Throttle < .05f && !Burning) push = Min(push, -2.4f);
             if (!Air) Speed = Max(0, Speed + (push - 27 * input.Brake) * Dt);
             // A key is all or nothing, so the bars take a moment to follow it: a tap nudges the line, holding changes lanes.
-            float turn = Math.Clamp(input.Steer, -1, 1) - Bars, rate = (Bars * turn < 0 ? 5.5f : 3.3f) * Dt;
+            float turn = Math.Clamp(input.Steer, -1, 1) - Bars, rate = (Bars * turn < 0 ? 4.2f : 3.3f) * Dt;
             Bars += Math.Clamp(turn, -rate, rate);
             float want = Bars * Min(Across, .3f * Speed) * (Air ? .5f : 1);
-            // It leans in gently and straightens up faster, so that letting go stops the slide.
-            bool settle = Abs(want) < Abs(Drift) || want * Drift < 0;
-            float grip = settle ? 18 : 13, pushAside = Math.Clamp((want - Drift) * (settle ? 7 : 5), -grip, grip) * (Air ? .3f : 1);
-            Lean += (pushAside - Lean) * .16f;
+            // Letting go eases the bike back onto its line. It never snaps upright.
+            float pushAside = Math.Clamp((want - Drift) * 4.2f, -12, 12) * (Air ? .3f : 1);
+            Lean += (pushAside - Lean) * .13f;
             Drift += Lean * Dt;
         }
         S += Speed * Dt;

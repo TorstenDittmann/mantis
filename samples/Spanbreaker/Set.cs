@@ -7,7 +7,7 @@ internal struct Frame
 {
     public Rider[] Riders;
     public Phase Phase;
-    public float Ticks, Clock, Time, Film, Chase, ChaseHeight, Shake;
+    public float Ticks, Clock, Time, Film, Chase, ChaseHeight, Surge, Shake;
     public int View, Cuts;
     public bool LookBack;
 }
@@ -74,9 +74,9 @@ internal sealed partial class Stage
     /// <summary>A rider's place and lean in the terms of the film's bike.</summary>
     private static Ride Pose(in Rider a, float film, float seconds)
     {
-        float bank = .94f * Atan(a.Lean / Gravity * .72f), yaw = a.Speed > 3 ? -Atan(a.Drift / a.Speed) : 0;
+        // Mostly the way it is going and a little of the force, so that it stands up out of a lane change without rolling past upright.
+        float bank = .94f * Atan((1.35f * a.Drift + .3f * a.Lean) / Gravity * .72f), yaw = a.Speed > 3 ? -Atan(a.Drift / a.Speed) : 0;
         float pitch = Atan(a.Nose), side = a.Drift >= 0 ? 1 : -1, lift = 0;
-        if (a.Burning) pitch += .035f;
         if (a.Slide > .01f)
         {
             // Down on one side, turning around the tank.
@@ -239,7 +239,7 @@ internal sealed partial class Stage
     private CameraPose View(in Frame f, in Ride p, float aspect)
     {
         ref var me = ref f.Riders[Race.Player];
-        float t = f.Clock, fast = me.Speed / Rider.Top, boost = me.Burning ? 1 : 0;
+        float t = f.Clock, fast = Min(1, me.Speed / Rider.Top), boost = f.Surge;
         float shake = Min(1.6f, f.Shake);
         var jolt = V(0, .055f * Sin(61 * t) + .03f * Sin(97 * t), .05f * Sin(53 * t + 1)) * shake
             + V(0, .0035f * Sin(37 * t), .003f * Sin(29 * t)) * fast * fast;
@@ -254,24 +254,25 @@ internal sealed partial class Stage
             return new(eye + jolt, V(p.Rear.X + float.Lerp(.75f, 9, u), Radius + float.Lerp(.42f, .74f, u), p.Rear.Z * (1 - .3f * u)), 1.02f);
         }
         if (f.LookBack)
-            return new(V(p.Rear.X + 3.6f, ground.Y + 1.05f, f.Chase) + jolt, V(p.Rear.X - 9, ground.Y + .9f, f.Chase * .9f), 1.12f);
+            return new(V(p.Rear.X + 3.6f, ground.Y + 1.95f, f.Chase) + jolt, V(p.Rear.X - 9, ground.Y + 1.2f, f.Chase * .9f), 1.12f);
         // The road stays level while the bike leans. A little of the lean and of the line leaks into the camera.
         if (f.View == 2 && me.Down <= 0)
         {
             var head = p.World(V(.98f, .97f, 0));
-            return new(head + jolt * .5f, head + V(10, -1.15f + 6 * Sin(p.Pitch) + me.Fork * 4, -3 * Sin(p.Yaw)), 1.24f + .12f * boost, .5f * p.Bank);
+            return new(head + jolt * .5f, head + V(10, -1.15f + 6 * Sin(p.Pitch) + me.Fork * 4, -3 * Sin(p.Yaw)), 1.24f + .04f * boost, .5f * p.Bank);
         }
-        bool low = f.View == 1;
-        float back = (low ? 2.55f : 3.75f) + .55f * fast * fast + .5f * boost, high = low ? .56f : 1.1f;
+        // High enough to see the traffic over the rider's head.
+        bool far = f.View == 1;
+        float back = (far ? 7.2f : 4.7f) + .4f * fast * fast + .15f * boost, high = far ? 3.35f : 2.25f;
         float z = float.Lerp(f.Chase, p.Rear.Z, .25f);
-        var at = V(p.Rear.X - back + .72f * (low ? 0 : 1), ground.Y + high, z * .97f);
+        var at = V(p.Rear.X - back + .72f * (far ? 0 : 1), ground.Y + high, z * .97f);
         // Do not look through the tunnel's end wall just after coming out of it.
         at.X = Max(at.X, Course.West + .6f - origin);
-        var focus = V(p.Rear.X + 9, ground.Y + (low ? .42f : .62f) + .35f * p.Pitch * 9, float.Lerp(f.Chase, p.Rear.Z, .7f));
+        var focus = V(p.Rear.X + 9, ground.Y + (far ? 1.7f : 1.42f) + .35f * p.Pitch * 9, float.Lerp(f.Chase, p.Rear.Z, .7f));
         // Look up at the machine while it stands over the road ahead.
         float ahead = Approach(f.Film) + 14 - me.X, lift = f.Film < 30 ? 0 : (1 - S(80, 190, ahead)) * S(2, 34, ahead);
-        focus.Y += 1.6f * lift;
-        float field = (low ? 1.08f : 1.0f) + .15f * fast * fast + .13f * boost + .08f * lift;
+        focus.Y += 1.4f * lift;
+        float field = (far ? .96f : 1.0f) + .1f * fast * fast + .04f * boost + .08f * lift;
         return new(at + jolt, focus + jolt * .6f, field, roll);
     }
 

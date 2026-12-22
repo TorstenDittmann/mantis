@@ -57,6 +57,8 @@ internal sealed class Race
     public float Shake { get; private set; }
     public float Chase { get; private set; }
     public float ChaseHeight { get; private set; }
+    /// <summary>The boost as the camera sees it. It swells and fades instead of switching.</summary>
+    public float Surge { get; private set; }
     public bool LookBack { get; private set; }
     /// <summary>Bumped when the camera cuts, so that no frame blends across it.</summary>
     public int Cuts { get; private set; }
@@ -89,7 +91,7 @@ internal sealed class Race
             _aim[i] = Riders[i].Z;
         }
         Array.Clear(Finished);
-        Time = LapStart = LastLap = StreakTime = Shake = TopSpeed = ChaseHeight = 0;
+        Time = LapStart = LastLap = StreakTime = Shake = TopSpeed = ChaseHeight = Surge = 0;
         Lap = Streak = BestStreak = Crashes = 0;
         Film = Story.Dormant;
         Chase = You.Z;
@@ -444,6 +446,7 @@ internal sealed class Race
         ref var me = ref You;
         Chase += (me.Z - Chase) * rate;
         ChaseHeight += (Max(me.Y, -2.5f) - ChaseHeight) * .16f;
+        Surge += ((me.Burning ? 1 : 0) - Surge) * .04f;
     }
 
     private void Spark(double s, float z, float height, float side, float force)

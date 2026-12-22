@@ -24,6 +24,7 @@ public sealed partial class ProjectGame
         _now.Film = race.Film;
         _now.Chase = race.Chase;
         _now.ChaseHeight = race.ChaseHeight;
+        _now.Surge = race.Surge;
         _now.Shake = race.Shake;
         _now.View = race.View;
         _now.Cuts = race.Cuts;
@@ -39,6 +40,7 @@ public sealed partial class ProjectGame
         {
             Riders = _shown, Ticks = Mix(_before.Ticks, _now.Ticks), Clock = Mix(_before.Clock, _now.Clock), Time = Mix(_before.Time, _now.Time),
             Film = Mix(_before.Film, _now.Film), Chase = Mix(_before.Chase, _now.Chase), ChaseHeight = Mix(_before.ChaseHeight, _now.ChaseHeight),
+            Surge = Mix(_before.Surge, _now.Surge),
             Shake = Mix(_before.Shake, _now.Shake)
         };
         for (int i = 0; i < Race.Field; i++)
