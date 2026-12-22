@@ -29,8 +29,8 @@ internal static class Plants
             var far = Impostor.Bake([Plain(forest, name + "-1")], new()
             {
                 Sway = new(bend.X, stem.X, stem.Y), Columns = 12, Rows = 3, Elevation = .8f,
-                // An interpreted build in the browser would take minutes for the large pictures.
-                Samples = OperatingSystem.IsBrowser() ? 1 : 2, Size = OperatingSystem.IsBrowser() ? 128 : 256,
+                // An interpreted build in the browser is slow at this, so it takes a quarter of the samples.
+                Samples = OperatingSystem.IsBrowser() ? 1 : 2, Size = 256,
                 // The bake cannot run fir.glsl, so repeat it here.
                 Shade = static (Mesh _, ref ImpostorSample s) =>
                 {
