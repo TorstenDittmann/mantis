@@ -13,7 +13,7 @@ internal sealed class Armoury
     private readonly Scene _scene = new() { HdrExposure = .1f };
     private readonly EnvironmentMap _room = Room();
 
-    private readonly SkinPose _knight = Suit.Of("knight").Model.CreatePose(SkinningMode.Gpu);
+    private readonly SkinPose _knight = (Environment.GetEnvironmentVariable("OATH_WHO") is "radu" ? Suit.Of("radu", Suit.Tarnish.Raven) : Suit.Of("knight")).Model.CreatePose(SkinningMode.Gpu);
     private readonly Bone[] _bones = new Bone[Rig.Count];
     private readonly Mesh _hall = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = Assets.Load(typeof(ProjectGame).Assembly).Surface("wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)) };
 

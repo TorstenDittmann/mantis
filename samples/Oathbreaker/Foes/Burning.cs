@@ -33,7 +33,7 @@ internal static class Burning
                 // Lamps between the flames would only light the inside of his helmet, so they hang above him and before his chest.
                 if (bright <= 0) continue; bright /= all; float breath = 1 + .07f * Sin(sight.Tick * .21f) + .05f * Sin(sight.Tick * .53f + 1);
                 var (crown, _) = Place(foe, Rig.Head, new(0, 2.16f, .10f), sight.Blend); var (chest, _) = Place(foe, Rig.Chest, new(0, 1.62f, .62f), sight.Blend);
-                sight.Lights.Add(LocalLight.Point(crown, new Vector3(1.9f, .86f, .29f) * (bright * breath), 9, false) with { Scatter = .04f, Specular = .7f }); sight.Lights.Add(LocalLight.Point(chest, new Vector3(.55f, .25f, .08f) * (bright * breath), 4, false) with { Scatter = 0, Specular = .5f });
+                sight.Lights.Add(LocalLight.Point(crown, new Vector3(1.35f, .60f, .20f) * (bright * breath), 9, false) with { Scatter = .04f, Specular = .7f }); sight.Lights.Add(LocalLight.Point(chest, new Vector3(.50f, .23f, .08f) * (bright * breath), 4, false) with { Scatter = 0, Specular = .5f });
             }
         }
     }

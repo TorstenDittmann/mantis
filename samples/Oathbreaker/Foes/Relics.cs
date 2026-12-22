@@ -14,7 +14,7 @@ internal static class Relics
     private static Fate Of(string name) => name switch
     {
         // Pitch and fire at the gate blackened Ilie, and rain has been at him since.
-        "ilie" => new(new(.170f, .158f, .150f, .40f), new(.092f, .034f, .012f, .92f), new(.90f, 0, 0, .8f), new(.30f, .17f, .065f, .42f), .55f),
+        "ilie" => new(new(.150f, .140f, .134f, .40f), new(.076f, .027f, .010f, .90f), new(.90f, 0, 0, .8f), new(.30f, .17f, .065f, .42f), .55f),
         // The wind on the tower has bleached Matei, and the frost never leaves him.
         "matei" => new(new(.270f, .285f, .300f, .42f), new(.075f, .038f, .021f, .44f), new(.10f, .95f, 0, .7f), new(.30f, .24f, .14f, .45f), .35f),
         // Toma's was the finest, blackened and gilt. A hundred years of candles have burnt down on it.
@@ -22,9 +22,9 @@ internal static class Relics
     };
 
     /// <summary>Matei's cloak has been a flag in the wind of the tower for so long that hardly any color is left.</summary>
-    public static readonly Drape Shroud = new(1.500f, 1.16f, .180f, .62f, 1, 29, new(.150f, .158f, .168f, .93f), new(.20f, .20f, .19f, .15f));
+    public static readonly Drape Shroud = new(1.500f, 1.16f, .180f, .62f, 1, 29, new(.150f, .158f, .168f, .93f), new(.20f, .20f, .19f, .15f)) { Lining = new(.075f, .078f, .082f, .93f) };
     /// <summary>Toma still wears the black of the office, with its gold along the hem.</summary>
-    public static readonly Drape Vestment = new(1.500f, 1.12f, .180f, .56f, .40f, 43, new(.017f, .014f, .017f, .90f), new(.46f, .30f, .10f, .85f));
+    public static readonly Drape Vestment = new(1.500f, 1.12f, .180f, .56f, .40f, 43, new(.017f, .014f, .017f, .90f), new(.46f, .30f, .10f, .85f)) { Lining = new(.042f, .012f, .050f, .85f) };
 
     public static SkinnedModel Suit(string name)
     {
@@ -39,16 +39,21 @@ internal static class Relics
         var cloth = assets.Surface("under").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", new Vector4(.030f, .024f, .021f, .92f)); Lazy<ShaderMaterial> shield = new(() => Shield(assets));
         var wax = steel.With("sort", new Vector4(2, 0, 0, 0)).With("bare", new Vector4(.60f, .47f, .29f, .36f)).With("rust", new Vector4(1.9f, .62f, .13f, 1)).With("years", new Vector4(.25f, 0, 0, 0));
         var ice = wax.With("bare", new Vector4(.40f, .50f, .58f, .10f)).With("rust", new Vector4(0, 0, 0, 0)).With("years", new Vector4(.5f, 0, 0, 0));
-        var source = assets.Rig(name); var bound = source.CreatePose(SkinningMode.Gpu); int[] joints = [.. Enumerable.Range(0, Rig.Count)];
-        return Made[name] = new([.. source.Parts.Select((part, i) => new SkinPart(part.Name, part.Name switch
+        var whole = Made[name] = Dress(name); MantisProject.Suit.Lesser[whole] = (Dress(name + "_mid"), Dress(name + "_far")); return whole;
+
+        SkinnedModel Dress(string file)
         {
-            "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
-            "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.004f, .004f, .004f, 1), 0, .95f) },
-            "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "shield" => Dressed(part.Mesh, shield.Value),
-            "wax" => Lit(part.Mesh, wax, Wicks(name)), "ice" => Dressed(part.Mesh, ice), "wick" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .005f, .004f, 1), 0, .9f) },
-            "feather" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Material = new PbrMaterial(new(.13f, .115f, .10f, 1), 0, .88f) },
-            "wood" => Grown(part.Mesh, "foes_wood"), "leather" => Grown(part.Mesh, "foes_leather"), _ => Dressed(part.Mesh, steel),
-        }, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights))], Rig.Bind, []);
+            var source = assets.Rig(file); var bound = source.CreatePose(SkinningMode.Gpu); int[] joints = [.. Enumerable.Range(0, Rig.Count)];
+            return new([.. source.Parts.Select((part, i) => new SkinPart(part.Name, part.Name switch
+            {
+                "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
+                "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.004f, .004f, .004f, 1), 0, .95f) },
+                "wax" => Lit(part.Mesh, wax, Wicks(name)), "ice" => Dressed(part.Mesh, ice), "wick" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .005f, .004f, 1), 0, .9f) },
+                "feather" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Material = new PbrMaterial(new(.13f, .115f, .10f, 1), 0, .88f) },
+                "wood" => Grown(part.Mesh, "foes_wood"), "leather" => Grown(part.Mesh, "foes_leather"),
+                "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "shield" => Dressed(part.Mesh, shield.Value), _ => Dressed(part.Mesh, steel),
+            }, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights))], Rig.Bind, []);
+        }
     }
 
     /// <summary>The point on the unposed armour goes where the shader looks for it, because a file cannot hold it in a color.</summary>

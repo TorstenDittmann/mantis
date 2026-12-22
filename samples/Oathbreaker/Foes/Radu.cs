@@ -16,9 +16,6 @@ internal static class Radu
     // The left hand rests in the small of his back.
     private static Key Lord(float at) => new(at) { Fist = V(.00f, 1.045f, -.175f), Board = V(.10f, 0, -1), BoardUp = V(0, -1, 0), ElbowL = 0 };
 
-    /// <summary>The knight's suit in the colour of old blood, until his own is forged.</summary>
-    public static SkinnedModel Suit() => MantisProject.Suit.Of("knight", new(new(.34f, .030f, .028f, .30f), new(.030f, .006f, .006f, .95f), new(.7f, .2f, 1, .4f))).Model;
-
     // ------------------------------------------------------------------ the lesson
 
     /// <summary>One slow and perfect cut from the shoulder. He waits at the top of it to see whether the pupil has understood.</summary>

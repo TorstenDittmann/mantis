@@ -56,7 +56,10 @@ internal sealed class Wardrobe
             })], part.Mesh.Indices) { Shading = _looks[part.Name] };
             parts[k] = new(part.Name, mesh, [.. palette], [.. palette.Select(b => Matrix4x4.CreateTranslation(-frame.Joints[b].At))], [.. weights.Select(w => new SkinWeights(At(w.A), At(w.B), At(w.C), At(w.D), w.Weights))]);
         }
-        return _bodies[name] = new(parts, frame.Bind, []);
+        var body = _bodies[name] = new(parts, frame.Bind, []);
+        // The coarse body stands in for it across a room, and casts its shadow.
+        if (!name.EndsWith("_far")) { var far = Body(name + "_far", frame); Suit.Lesser[body] = (far, far); }
+        return body;
     }
 }
 

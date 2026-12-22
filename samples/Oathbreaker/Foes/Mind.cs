@@ -77,7 +77,7 @@ internal abstract class Mind : IMind
     public Intent Think(Fighter self, World world)
     {
         (Self, World, Will) = (self, world, default); if (_born < 0) { _born = world.Tick; Begin(); }
-        if (Post.After is { } fact && !world.Facts.Contains(fact)) { Wait(); return Will; }
+        if (Post.After is { } fact && !world.Facts.Contains(fact) && (Self.Kneels || Self.Health >= Self.HealthMost)) { Wait(); return Will; }
         Distance = Flat(Hero.Feet - self.Feet).Length() + Max(0, Abs(Hero.Feet.Y - self.Feet.Y) - 1.2f) * 2; if (Distance > 45 && !Knows) return Will;
         Pack = Pack.Of(world); Pack.Tick(); _head = (_head + 1) % _past.Length; _past[_head] = (Hero.Motion, Hero.At, Hero.Doing, Hero.Guarding, Distance);
         Sense(); self.Target = Knows ? Hero : null; if (Self.Motion != _motion || Self.At < _at) Changed(); (_motion, _at) = (Self.Motion, Self.At);

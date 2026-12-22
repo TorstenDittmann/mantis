@@ -6,8 +6,8 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// Uniform data for wind.glsl, std140: the wind and the plant contacts of this frame, then of the last submitted one
-/// for motion vectors. Per frame: velocity, gust strength and size; travel, seconds and seed; the contact count; the
-/// contacts with their radii; four strengths per vector.
+/// for motion vectors. Per frame: velocity, gust strength and size; travel, seconds and seed; the contact count, then the
+/// season's part of the year, its spread and 1, which season.glsl reads; the contacts with their radii; four strengths per vector.
 /// </summary>
 internal sealed class WindBuffer
 {
@@ -25,7 +25,7 @@ internal sealed class WindBuffer
         data[0] = wind == null ? new(0, 0, 0, 1) : new(wind.Velocity, wind.Gusts, wind.GustSize);
         data[1] = new(wind?.Travel ?? default, scene.Lighting?.EyeTime.W ?? 0, (wind?.Seed ?? 0) & 0xFFFFFF);
         var contacts = scene.PlantContacts;
-        data[2].X = contacts.Length;
+        data[2] = scene.Season is { } season ? new(contacts.Length, season.Year, season.Spread, 1) : new(contacts.Length, 0, 0, 0);
         var strengths = MemoryMarshal.Cast<Vector4, float>(data[(3 + PlantContacts.Limit)..]);
         for (int i = 0; i < contacts.Length; i++)
         {
@@ -40,6 +40,7 @@ internal sealed class WindBuffer
     internal static void Validate(Scene scene)
     {
         scene.Wind?.Validate();
+        scene.Season?.Validate();
         ArgumentNullException.ThrowIfNull(scene.PlantContacts);
         if (scene.PlantContacts.Length > PlantContacts.Limit)
             throw new ArgumentException($"A scene accepts at most {PlantContacts.Limit} plant contacts.");

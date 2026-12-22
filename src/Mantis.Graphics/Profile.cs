@@ -81,9 +81,9 @@ public partial class GpuHost
             json.WriteEndArray();
             json.WriteString("gpuStatus", GpuTimingStatus);
             json.WriteNumber("gpuTickNs", GpuTickNanoseconds);
-            // Every planned stage's GPU time, including those without an entry under passes.
+            // Every planned stage's GPU time, including those without an entry under passes, and that of compute passes.
             json.WriteStartObject("gpuStages");
-            foreach (var stage in LastPlan.Stages)
+            foreach (var stage in TimedStages)
             {
                 string key = JsonNamingPolicy.CamelCase.ConvertName(stage.ToString());
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);

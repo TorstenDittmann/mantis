@@ -29,10 +29,10 @@ static class Keepsakes
     // ------------------------------------------------------------------ Ilie
     public static void Gate(Smith smith, Probe body)
     {
-        // Arrows from the last siege. The first two broke when he fell on them.
+        // Arrows from the last siege. Two of them broke when he fell on them.
         (Vec Aim, Vec Way, double Out, string Bone, string? Second)[] shots =
         [
-            (new(.062f, 1.150f, .02f), new(.30f, .16f, 1), .44, "belly", "spine"), (new(-.070f, 1.330f, 0), new(-.22f, .28f, -1), .47, "chest", null), (new(.055f, 1.405f, -.02f), new(.30f, .42f, -1), .50, "chest", null),
+            (new(.062f, 1.150f, .02f), new(.30f, .16f, 1), .14, "belly", "spine"), (new(-.070f, 1.330f, 0), new(-.22f, .28f, -1), .47, "chest", null), (new(.055f, 1.405f, -.02f), new(.30f, .42f, -1), .50, "chest", null),
             (new(-.040f, 1.235f, 0), new(.12f, .10f, -1), .13, "chest", "belly"), (new(.155f, 1.500f, -.01f), new(.55f, .62f, .55f), .43, "clavicle.L", null), (new(.100f, .800f, .01f), new(.42f, .22f, 1), .15, "thigh.L", null),
         ];
         int k = 0; foreach (var (aim, way, out_, bone, second) in shots)

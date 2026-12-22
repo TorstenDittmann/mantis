@@ -253,6 +253,8 @@ internal sealed partial class AssetPrep
     private bool CallsWind(SurfaceRecipe recipe) =>
         recipe.Vertex != null && WindFunctions.For(Encoding.UTF8.GetString(_inputs[recipe.Vertex])) != "";
 
+    private string WindDigest(SurfaceRecipe recipe) => WindFunctions.Digest(Encoding.UTF8.GetString(_inputs[recipe.Vertex!]));
+
     private Dictionary<string, string> BakeSurfaces(SortedDictionary<string, SurfaceRecipe> surfaces,
         GlobalsRecipe? globals, Metadata? old, CancellationToken token)
     {
@@ -271,9 +273,9 @@ internal sealed partial class AssetPrep
                 {
                     hash, vertexTemplate = VertexTemplates.Digest, vertex = _dependencies[recipe.Vertex].Sha256
                 }));
-            // The engine's wind functions are part of the vertex functions that call them.
+            // The engine's wind and season functions are part of the vertex functions that call them.
             if (CallsWind(recipe))
-                hash = Digest(Encode(new { hash, wind = WindFunctions.Digest }));
+                hash = Digest(Encode(new { hash, wind = WindDigest(recipe) }));
             bool unlit = recipe.Lighting == "unlit";
             if (unlit) hash = Digest(Encode(new { hash, lighting = recipe.Lighting }));
             // Only include optional shader inputs in the cache key when present.

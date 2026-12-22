@@ -35,8 +35,10 @@ foreach (var (name, head, arms, ruin) in ((string, Action<Smith>, Action<Smith>,
         Console.WriteLine($"{name}: relics"); if (name == "ilie") Keepsakes.Gate(smith, new(folder, "helm", "torso", "arm", "leg")); else if (name == "matei") { Keepsakes.Tower(smith, new(folder, "helm", "torso", "arm", "leg"), phi => Fallen.Brim(phi)); Keepsakes.Pole(smith); } else Keepsakes.Office(smith, new(folder, "helm", "torso", "arm"));
         smith.Save(folder, "relics", null); smith.Wait();
     }
-    var damage = ruin(); Baker.Bake(folder, name, args.Contains("--helm") ? ["helm", "arms"] : ["helm", "torso", "arm", "leg", "arms", "relics"], smith, rays, parts => Baker.Break(parts, damage), .30f, Baker.Dark);
-    File.Copy(Path.Combine(folder, name + ".glb"), Path.Combine(here, name + ".glb"), true); Console.WriteLine($"{name}: {new FileInfo(Path.Combine(here, name + ".glb")).Length / 1024} KB");
+    string[] all = args.Contains("--helm") ? ["helm", "arms"] : ["helm", "torso", "arm", "leg", "arms", "relics"]; var damage = ruin(); Baker.Bake(folder, name, all, smith, rays, ruin: parts => Baker.Break(parts, damage), dense: .26f, dark: Baker.Dark);
+    // Torn edges hold on to their small triangles, so the model for the other side of a room is broken more roughly.
+    if (!args.Contains("--helm")) { Baker.Bake(folder, name + "-rough", all, smith, 8, ruin: parts => Baker.Break(parts, damage, rough: true), dense: .5f, dark: (part, t) => Baker.Dark(part, t, 150)); File.Copy(Path.Combine(folder, name + "-rough_mid.glb"), Path.Combine(folder, name + "_mid.glb"), true); }
+    foreach (string file in (string[])[name, name + "_mid", name + "_far"]) { File.Copy(Path.Combine(folder, file + ".glb"), Path.Combine(here, file + ".glb"), true); Console.WriteLine($"{file}: {new FileInfo(Path.Combine(here, file + ".glb")).Length / 1024} KB"); }
 }
 
 static string Here([CallerFilePath] string path = "") => path;

@@ -87,7 +87,7 @@ internal static partial class Program
                     || !Valid(FrameStage.Transparent, timings.TransparentMs)
                     || !Valid(FrameStage.PostProcess, timings.PostProcessMs) || !Valid(FrameStage.Hud, timings.OverlayMs))
                     throw new InvalidOperationException($"Frame {i} has incorrect stage timings: {timings}");
-                var passes = Enum.GetValues<FrameStage>().ToDictionary(stage => stage.ToString().ToLowerInvariant(), stage =>
+                var passes = Enum.GetValues<FrameStage>().Where(stage => stage != FrameStage.Compute).ToDictionary(stage => stage.ToString().ToLowerInvariant(), stage =>
                 {
                     var stats = host.PassStats(stage);
                     return new[] { stats.DrawCalls, stats.Triangles };

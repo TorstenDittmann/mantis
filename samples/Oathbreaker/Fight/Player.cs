@@ -89,14 +89,14 @@ internal sealed class Player
 /// <summary>Draws the bodies of everyone who fights.</summary>
 internal sealed class Bodies
 {
-    private readonly Dictionary<Fighter, SkinPose[]> _poses = [];
+    private readonly Dictionary<Fighter, (SkinPose Whole, SkinPose Mid, SkinPose Far)[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = () => Relics.Suit("ilie"), ["toma"] = () => Relics.Suit("toma"), ["radu"] = Radu.Suit, ["matei"] = () => Relics.Suit("matei"),
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = () => Relics.Suit("ilie"), ["matei"] = () => Relics.Suit("matei"), ["toma"] = () => Relics.Suit("toma"), ["radu"] = () => Suit.Of("radu", Suit.Tarnish.Raven).Model,
         ["thrall-hook"] = () => Wardrobe.Shared.Body("thrall-hook", Frame.Plain), ["thrall-fork"] = () => Wardrobe.Shared.Body("thrall-fork", Frame.Plain), ["thrall-torch"] = () => Wardrobe.Shared.Body("thrall-torch", Frame.Plain) };
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
     public static readonly HashSet<string> Unarmed = [];
     /// <summary>Cloaks by the name of the kind.</summary>
-    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["matei"] = Relics.Shroud, ["toma"] = Relics.Vestment };
+    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["radu"] = Drape.Lord, ["matei"] = Relics.Shroud, ["toma"] = Relics.Vestment };
     private readonly Dictionary<Fighter, Cloak> _cloaks = [];
 
     /// <summary>Everybody's cloak hangs still again.</summary>
@@ -105,30 +105,53 @@ internal sealed class Bodies
     /// <summary>Let the cloaks swing after everybody moved.</summary>
     public void Tick(World world, Mantis.Core.WindField wind)
     {
+        _swinging.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!Cuts.TryGetValue(fighter.Kind.Name, out var cut)) continue;
+            if (!Cuts.TryGetValue(fighter.Kind.Name, out var cut)) continue; float far = Vector3.Distance(fighter.Feet, world.Hero.Feet);
+            // Nobody sees the cloak of somebody in another part of the castle. It hangs anew when the knight comes near.
+            if (far > Seen) { _cloaks.Remove(fighter); continue; }
             if (!_cloaks.TryGetValue(fighter, out var cloak)) _cloaks[fighter] = cloak = new(cut);
-            cloak.Tick(fighter, wind);
+            if (far > Swings) cloak.Tick(fighter, wind, false); else _swinging.Add((cloak, fighter));
         }
+        // Every cloak minds only its own, so they can swing at the same time.
+        if (_swinging.Count == 1) _swinging[0].Item1.Tick(_swinging[0].Item2, wind); else Parallel.ForEach(_swinging, c => c.Item1.Tick(c.Item2, wind));
     }
+    private readonly List<(Cloak, Fighter)> _swinging = []; private const float Swings = 24;
 
     /// <summary>Everything that is drawn for a kind, posed by the same bones.</summary>
-    public static SkinPose[] Of(Kind kind, SkinningMode mode)
+    public static SkinPose[] Of(Kind kind, SkinningMode mode, bool fine = true) => [.. Parts(kind).Select(m => (!fine && Suit.Lesser.TryGetValue(m, out var less) ? less.Mid : m).CreatePose(mode))];
+
+    private static SkinnedModel[] Parts(Kind kind)
     {
-        if (!Models.TryGetValue(kind.Name, out var model)) return [Dummy.Model(!kind.Paired).CreatePose(mode)];
-        return Unarmed.Contains(kind.Name) ? [model().CreatePose(mode), Dummy.Arms(!kind.Paired).CreatePose(mode)] : [model().CreatePose(mode)];
+        if (!Models.TryGetValue(kind.Name, out var model)) return [Dummy.Model(!kind.Paired)];
+        return Unarmed.Contains(kind.Name) ? [model(), Dummy.Arms(!kind.Paired)] : [model()];
     }
 
-    public void Draw(Scene scene, World world, float blend)
+    /// <summary>Metres up to which the full model and the middle one are drawn, up to which bodies cast shadows, and up to which anybody is drawn.</summary>
+    private const float Near = 6, Middle = 14, Shaded = 38, Seen = 75;
+
+    /// <summary>Everybody, seen from a point. The full model is only for those close to it, and shadows never need it.</summary>
+    public void Draw(Scene scene, World world, float blend, Vector3? eye = null)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!_poses.TryGetValue(fighter, out var poses)) _poses[fighter] = poses = Of(fighter.Kind, SkinningMode.Gpu);
+            var place = fighter.PlacementAt(blend); float far = eye is { } from ? Vector3.Distance(place.Translation, from) : 0; if (far > Seen) continue;
+            if (!_poses.TryGetValue(fighter, out var poses))
+                _poses[fighter] = poses = [.. Parts(fighter.Kind).Select(m =>
+                {
+                    var whole = m.CreatePose(SkinningMode.Gpu); if (!Suit.Lesser.TryGetValue(m, out var less)) return (whole, whole, whole);
+                    var mid = less.Mid.CreatePose(SkinningMode.Gpu); return (whole, mid, less.Mid == less.Far ? mid : less.Far.CreatePose(SkinningMode.Gpu));
+                })];
             // The lord casts no shadow of his own, see Shade.
-            var pass = Shade.Leads(fighter) ? RenderPass.Color : RenderPass.Both;
-            foreach (var pose in poses) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One, pass); }
+            bool shades = far < Shaded && !Shade.Leads(fighter);
+            foreach (var (whole, mid, last) in poses)
+            {
+                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, Vector4.One, passes); }
+                var chosen = far < Near ? whole : far < Middle ? mid : last;
+                if (chosen == last) Show(last, shades ? RenderPass.Both : RenderPass.Color); else { Show(chosen, RenderPass.Color); if (shades) Show(last, RenderPass.Shadow); }
+            }
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
         }
     }

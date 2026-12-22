@@ -63,14 +63,15 @@ static partial class Baker
         float L(int b, int c) => float.Lerp(Hash(x, y + b, z + c), Hash(x + 1, y + b, z + c), u); return float.Lerp(float.Lerp(L(0, 0), L(1, 0), v), float.Lerp(L(0, 1), L(1, 1), v), w);
     }
 
-    public static List<Part> Break(List<Part> parts, Ruin ruin)
+    /// <summary>Let the years at the finished plates. A rough break is for the model that is seen across a room.</summary>
+    public static List<Part> Break(List<Part> parts, Ruin ruin, bool rough = false)
     {
         var made = new Part?[parts.Count];
         Parallel.For(0, parts.Count, k =>
         {
             var part = parts[k]; if (ruin.Lost.Contains(part.Name)) return;
             var fields = ruin.Gone.Where(g => g.On(part.Name)).Select(g => g.Field).ToArray(); var moves = ruin.Bent.Where(g => g.On(part.Name)).Select(g => g.Move).ToArray();
-            if (fields.Length > 0) part = Tear(part, p => { float f = 1; foreach (var g in fields) f = Min(f, g(p)); return f; }); part = part with { Need = Min(1, 1.15f * parts[k].Index.Length / Max(1, part.Index.Length)) };
+            if (fields.Length > 0) part = Tear(part, p => { float f = 1; foreach (var g in fields) f = Min(f, g(p)); return f; }, rough); part = part with { Need = Min(1, 1.15f * parts[k].Index.Length / Max(1, part.Index.Length)) };
             if (moves.Length > 0 && part.Index.Length > 0)
             {
                 var position = part.Position.Select((p, i) => { foreach (var m in moves) p = m(p, part.Normal[i]); return p; }).ToArray(); var weight = new Dictionary<Vec, SkinWeight>(); for (int i = 0; i < position.Length; i++) weight[position[i]] = part.Weights[i];
@@ -94,7 +95,8 @@ static partial class Baker
     })]);
 
     /// <summary>The inner side of a plate stays only where somebody can look at it.</summary>
-    internal static int Dark(Part part, int t) => part.Model is not ("arms" or "relics") && Inner(part, part.Index[t]) && Inner(part, part.Index[t + 1]) && Inner(part, part.Index[t + 2]) ? 74 : 13;
+    internal static int Dark(Part part, int t) => Dark(part, t, 74);
+    internal static int Dark(Part part, int t, int least) => part.Model is not ("arms" or "relics") && Inner(part, part.Index[t]) && Inner(part, part.Index[t + 1]) && Inner(part, part.Index[t + 2]) ? least : 13;
     private static bool Inner(Part part, int i)
     {
         float side = part.Model == "arm" ? .195f : part.Model == "leg" ? .100f : 0; if (part.Name.EndsWith('R')) side = -side; var p = part.Position[i]; 
@@ -114,12 +116,12 @@ static partial class Baker
     }
 
     // Halve long edges near the border of what is gone, then cut the triangles along it.
-    private static Part Tear(Part part, Func<Vec, float> field)
+    private static Part Tear(Part part, Func<Vec, float> field, bool rough)
     {
         var position = part.Position.ToList(); var normal = part.Normal.ToList(); var weight = part.Weights.ToList(); var index = part.Index; var value = position.Select(field).ToList(); if (value.TrueForAll(v => v > .05f)) return part;
         int Add(int a, int b, float t) { position.Add(Vec.Lerp(position[a], position[b], t)); normal.Add(Vec.Normalize(Vec.Lerp(normal[a], normal[b], t))); weight.Add(weight[a]); value.Add(field(position[^1])); return position.Count - 1; }
         // Mail frays coarser than steel tears.
-        float fine = part.Name.StartsWith("body_") ? .012f : part.Name.StartsWith("helm_") || part.Name.StartsWith("blade") ? .0026f : .0042f;
+        float fine = rough ? .016f : part.Name.StartsWith("body_") ? .012f : part.Name.StartsWith("helm_") || part.Name.StartsWith("blade") ? .0026f : .0042f;
         for (int pass = 0; pass < 4; pass++)
         {
             var made = new Dictionary<(int, int), int>(); var next = new List<int>(index.Length);
