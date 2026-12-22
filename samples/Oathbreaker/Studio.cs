@@ -16,6 +16,7 @@ namespace MantisProject;
 ///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_COUNT=file               write what the scene submits, heaviest first, into a file when the picture is taken
+///   OATH_SHOW=radu:wings@40       let somebody, by their id, perform a move at a tick, wherever they stand
 ///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 /// </summary>
@@ -29,6 +30,18 @@ internal static class Studio
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
 
     private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
+
+    private static readonly string[] Shows = Environment.GetEnvironmentVariable("OATH_SHOW")?.Split(',') ?? [];
+    /// <summary>Start the moves of OATH_SHOW. A move of another kind of the same name will do, for foes who fight in several ways.</summary>
+    public static void Perform(World world)
+    {
+        foreach (string show in Shows)
+        {
+            var parts = show.Split(':', '@'); if (world.Tick != int.Parse(parts[2], CultureInfo.InvariantCulture)) continue;
+            if (world.Fighters.FirstOrDefault(f => f.Id == parts[0]) is not { } who) throw new ArgumentException($"OATH_SHOW: nobody here is called '{parts[0]}'.");
+            who.Start(who.Kind.Moves.TryGetValue(parts[1], out var move) ? move : Sheet.Kinds.Values.Select(k => k()).First(k => k.Name == who.Kind.Name && k.Moves.ContainsKey(parts[1])).Moves[parts[1]]);
+        }
+    }
 
     private static readonly int[] Breaks = [.. Environment.GetEnvironmentVariable("OATH_BREAK")?.Split(',').Select(int.Parse) ?? []];
     /// <summary>Strike the pillars of OATH_BREAK twice each, from the nave outward.</summary>
