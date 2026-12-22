@@ -14,6 +14,8 @@ Apple M3 Pro, Metal, 1920 × 1080, standard preset, 2,700 frames, mains power, c
 | Sunset | 23.1 | 29.5 | 31.5 | 18.1 |
 | Rain | 26.5 | 33.4 | 38.6 | 21.5 |
 
-The target is a p95 of 16.67 ms, so **all three miss it**. In rain the largest single savings were the lamps' shadows (median 6 ms), screen reflections, the haze and ambient occlusion. Later commits remove the lamps' shadows and the haze, shorten the reflection rays and reduce the props. They are not measured yet.
+The target is a p95 of 16.67 ms, so **all three miss it**. In rain the largest single savings were the lamps' shadows (median 6 ms), screen reflections, the haze and ambient occlusion. Later commits remove the lamps' shadows and the haze, shorten the reflection rays and reduce the props. They are not measured. Torsten Dittmann played commit 7e93ae1 on that Mac, accepted the frame rate and asked for no further measurement.
 
-Open for #311: the new measurement, reference images and motion clips from the M3 Pro with their tolerances, and the reviewer's decision. The issue stays open until then. Bounced light from `mantis bake` is a possible replacement for ambient occlusion.
+[docs/courtyard](../courtyard) holds 20 reference images and three motion clips, rendered with Lavapipe from commit fb2860e. A fresh seek to tick 2003 in rain reproduced its image exactly.
+
+Open for #311: the reviewer's decision on the reference images and clips. Bounced light from `mantis bake` is a possible replacement for ambient occlusion.
