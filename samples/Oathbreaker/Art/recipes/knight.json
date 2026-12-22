@@ -105,6 +105,7 @@
     }
   },
   "rigs": {
-    "knight": "knight/knight.glb"
+    "knight": "knight/knight.glb",
+    "knight_far": "knight/knight_far.glb"
   }
 }

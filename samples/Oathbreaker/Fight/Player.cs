@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Game;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject;
@@ -88,9 +89,9 @@ internal sealed class Player
 /// <summary>Draws the bodies of everyone who fights.</summary>
 internal sealed class Bodies
 {
-    private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
+    private readonly Dictionary<Fighter, (SkinPose Whole, SkinPose? Far)> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
     /// <summary>Cloaks by the name of the kind.</summary>
     public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight };
     private readonly Dictionary<Fighter, Cloak> _cloaks = [];
@@ -109,13 +110,22 @@ internal sealed class Bodies
         }
     }
 
-    public void Draw(Mantis.Rendering.Scene scene, World world, float blend)
+    private const float Near = 8;
+
+    /// <summary>Everybody, seen from a point. The full model is only for those close to it, and its shadow never needs it.</summary>
+    public void Draw(Mantis.Rendering.Scene scene, World world, float blend, Vector3? eye = null)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = (Models.TryGetValue(fighter.Kind.Name, out var model) ? model() : Dummy.Model(!fighter.Kind.Paired)).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
-            pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One);
+            if (!_poses.TryGetValue(fighter, out var pose))
+            {
+                var model = Models.TryGetValue(fighter.Kind.Name, out var made) ? made() : Dummy.Model(!fighter.Kind.Paired);
+                _poses[fighter] = pose = (model.CreatePose(SkinningMode.Gpu), Suit.Lesser.TryGetValue(model, out var less) ? less.CreatePose(SkinningMode.Gpu) : null);
+            }
+            var place = fighter.PlacementAt(blend); bool near = pose.Far == null || eye is not { } from || Vector3.DistanceSquared(place.Translation, from) < Near * Near;
+            if (near) { pose.Whole.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.Whole.AddTo(scene, place, Vector4.One, pose.Far == null ? RenderPass.Both : RenderPass.Color); }
+            if (pose.Far is { } far) { far.Blend(fighter.BonesBefore, fighter.Bones, blend); far.AddTo(scene, place, Vector4.One, near ? RenderPass.Shadow : RenderPass.Both); }
             if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
         }
     }

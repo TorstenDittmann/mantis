@@ -62,6 +62,16 @@ static class Baker
         }
         var strips = parts.Select(p => smith.Bands.TryGetValue(p.Name, out var shape) ? Strip(p, shape) : null).ToArray();
         Write(Path.Combine(folder, name + ".glb"), parts, colors, strips);
+        // The same suit for the far side of a hall and for shadows.
+        var (fewer, faded) = (new List<Part>(), new List<uint[]>()); var ribbons = new List<System.Numerics.Vector2[]?>(); 
+        for (int k = 0; k < parts.Count; k++)
+        {
+            var color = colors[k]; var small = parts[k];
+            // A strip keeps all its points, because each knows its place along the writing.
+            if (strips[k] == null) small = Far(small, ref color, .12f); fewer.Add(small); faded.Add(color); ribbons.Add(strips[k]);
+        }
+        Write(Path.Combine(folder, name + "_far.glb"), fewer, [.. faded], [.. ribbons]);
+        Console.WriteLine($"{name}_far: {fewer.Sum(p => p.Index.Length / 3)} triangles");
         Console.WriteLine($"{name}: {parts.Count} parts, {parts.Sum(p => p.Index.Length / 3)} of {all} triangles, masks in {clock.Elapsed.TotalSeconds:0.0} s");
         foreach (var g in parts.GroupBy(p => p.Model)) Console.WriteLine($"  {g.Key}: {g.Sum(p => p.Index.Length / 3)}");
     }
@@ -94,6 +104,21 @@ static class Baker
         var mesh = MeshReducer.Simplify(new Mesh([.. part.Position.Select((p, i) => new Vertex(p, part.Normal[i], new Vector4(i, 0, 0, 0), default))], [.. part.Index.Select(i => (uint)i)]), (int)(part.Index.Length / 3 * share));
         int[] from = [.. mesh.Vertices.Select(v => (int)v.Color.X)]; var old = color; color = [.. from.Select(i => old[i])];
         return part with { Position = [.. from.Select(i => part.Position[i])], Normal = [.. from.Select(i => part.Normal[i])], Index = [.. mesh.Indices.Select(i => (int)i)], Weights = [.. from.Select(i => part.Weights[i])] };
+    }
+    /// <summary>A part as seen from across a room: creases may go, and the light is smoothed anew over what is left.</summary>
+    static Part Far(Part part, ref uint[] color, float share)
+    {
+        var hull = Hull(part, share, .0015f); var at = Enumerable.Range(0, part.Position.Length).GroupBy(i => part.Position[i]).ToDictionary(g => g.Key, g => g.ToArray());
+        // Every corner takes the finer model's light from the side of the crease it lies on.
+        var smooth = Shade(part.Name, part.Model, [.. hull.Index.Select(i => hull.Position[i])]); int[] from = [.. smooth.Position.Select((p, i) => at[p].MaxBy(k => Vec.Dot(part.Normal[k], smooth.Normal[i])))]; var old = color; color = [.. from.Select(i => old[i])];
+        return smooth with { Normal = [.. from.Select(i => part.Normal[i])], Weights = [.. from.Select(i => part.Weights[i])] };
+    }
+    /// <summary>Only the shape of a part, for depth.</summary>
+    static Part Hull(Part part, float share, float stray)
+    {
+        var at = new Dictionary<Vec, int>(); for (int i = 0; i < part.Position.Length; i++) at.TryAdd(part.Position[i], i);
+        var mesh = MeshReducer.ShadowProxy(new Mesh([.. part.Position.Select(p => new Vertex(p, Vec.UnitY, Vector4.One, default))], [.. part.Index.Select(i => (uint)i)]), share, stray); int[] from = [.. mesh.Vertices.Select(v => at[v.Position])];
+        return new(part.Name, part.Model, [.. mesh.Vertices.Select(v => v.Position)], [.. from.Select(i => part.Normal[i])], [.. mesh.Indices.Select(i => (int)i)], [.. from.Select(i => part.Weights[i])]);
     }
     static Matrix4x4[] Stand()
     {

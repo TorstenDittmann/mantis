@@ -9,6 +9,8 @@ internal sealed class Suit
 {
     private static readonly Dictionary<(string, Tarnish), Suit> Made = [];
     public SkinnedModel Model { get; }
+    /// <summary>What stands in for a model farther away and casts its shadow.</summary>
+    public static readonly Dictionary<SkinnedModel, SkinnedModel> Lesser = [];
 
     /// <summary>How a suit has aged: the clean metal and its roughness, the oxide and how much of it, and edge wear, rust and soot.</summary>
     public readonly record struct Tarnish(Vector4 Bare, Vector4 Patina, Vector4 Wear)
@@ -35,20 +37,25 @@ internal sealed class Suit
         var mail = under.CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f)).With("fabric", new Vector4(0, 0, 0, 0));
         var cloth = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", new Vector4(.055f, .040f, .034f, .9f));
         var leather = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)).With("fabric", new Vector4(2, 0, 0, 0)).With("tint", new Vector4(.060f, .034f, .020f, .55f));
-        var source = assets.Rig(rig); var bound = source.CreatePose(SkinningMode.Gpu);
-        // The file lists its joints in the order of the skeleton, whatever order its nodes are read in.
-        int[] joints = [.. Enumerable.Range(0, Rig.Count)];
-        Model = new([.. source.Parts.Select((part, i) =>
+        Model = Dress(rig); Lesser[Model] = Dress(rig + "_far");
+
+        SkinnedModel Dress(string file)
         {
-            var mesh = part.Name switch
+            var source = assets.Rig(file); var bound = source.CreatePose(SkinningMode.Gpu);
+            // The file lists its joints in the order of the skeleton, whatever order its nodes are read in.
+            int[] joints = [.. Enumerable.Range(0, Rig.Count)];
+            return new([.. source.Parts.Select((part, i) =>
             {
-                "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
-                "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .006f, .006f, 1), 0, .95f) },
-                "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "shield" => Dressed(part.Mesh, shield), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather),
-                _ => Dressed(part.Mesh, steel),
-            };
-            return new SkinPart(part.Name, mesh, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights);
-        })], Rig.Bind, []);
+                var mesh = part.Name switch
+                {
+                    "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
+                    "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .006f, .006f, 1), 0, .95f) },
+                    "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "shield" => Dressed(part.Mesh, shield), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather),
+                    _ => Dressed(part.Mesh, steel),
+                };
+                return new SkinPart(part.Name, mesh, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights);
+            })], Rig.Bind, []);
+        }
     }
 
     /// <summary>Hand the shader the point on the unposed armour, which its color cannot hold in a file.</summary>
