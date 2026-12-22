@@ -34,7 +34,7 @@ public readonly record struct PanelStyle(Vector4 Fill, Vector4 Border = default,
 /// Fill, Meter and pixel Text draw with the scene atlas, which needs a solid white texel at whiteUv
 /// (top left by default). Panels, images and font text draw with the screen interface program.
 /// </summary>
-public sealed class Hud
+public sealed partial class Hud
 {
     private readonly Mesh _quad;
     private readonly float _minWidth, _minHeight;
