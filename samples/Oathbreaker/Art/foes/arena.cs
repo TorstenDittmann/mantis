@@ -48,7 +48,7 @@ foreach (string name in wanted)
 
 World Stage(string name, int seed)
 {
-    var world = new World(name == "crypt" ? null : new([new Yard()])); world.Reset(); world.Foes.Clear(); Pack.Forget(world);
+    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(); world.Foes.Clear(); Pack.Forget(world);
     world.Hero = new("hero", name == "crypt" ? new(15.5f, Layout.CryptFloor, -10) : new(0, 0, 5), MathF.PI);
     void Add(string id, Kind kind, Vector3 at, Func<Post, int, Mind> mind, Post? post = null) => world.Foes.Add(new(id, at, 0, kind) { Mind = mind(post ?? new(at, 0) { Sees = 30 }, seed * 31 + world.Foes.Count) });
     switch (name)
@@ -64,7 +64,7 @@ World Stage(string name, int seed)
 }
 
 /// <summary>Plain ground with a wall around it.</summary>
-sealed class Yard : Place
+sealed class Pen : Place
 {
     public override void Lay(Level level) { level.Box(-14, 14, -1, 0, -14, 14); level.Box(-15, -14, 0, 6, -15, 15); level.Box(14, 15, 0, 6, -15, 15); level.Box(-15, 15, 0, 6, -15, -14); level.Box(-15, 15, 0, 6, 14, 15); }
     public override void Draw(Mantis.Rendering.Scene scene, World world, in Sight sight) { }
