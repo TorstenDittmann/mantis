@@ -18,7 +18,7 @@ internal readonly record struct Staging(string Name, int Tick, int Length);
 /// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture.</summary>
 internal sealed class World
 {
-    public World(Level? level = null) { Level = level ?? new([new Outside(), new Inside()]); }
+    public World(Level? level = null) { Level = level ?? new(Yard.Chosen ? [new Yard()] : [new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
     /// <summary>The player, and everyone who fights the player.</summary>
@@ -44,7 +44,7 @@ internal sealed class World
         Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
         Facts.UnionWith(from.Facts); Level.Reset();
         Hero = new Fighter("hero", from.Feet, from.Yaw);
-        Cast.Place(this);
+        if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
         // Whoever fell before the last brazier stays down.
         Foes.RemoveAll(f => Facts.Contains(f.Id + "-fell"));
     }

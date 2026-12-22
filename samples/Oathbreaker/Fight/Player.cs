@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Game;
+using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject;
@@ -88,17 +89,26 @@ internal sealed class Player
 /// <summary>Draws the bodies of everyone who fights.</summary>
 internal sealed class Bodies
 {
-    private readonly Dictionary<Fighter, Mantis.Rendering.SkinPose> _poses = [];
+    private readonly Dictionary<Fighter, SkinPose[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<Mantis.Rendering.SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model };
+    /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
+    public static readonly HashSet<string> Unarmed = [];
 
-    public void Draw(Mantis.Rendering.Scene scene, World world, float blend)
+    /// <summary>Everything that is drawn for a kind, posed by the same bones.</summary>
+    public static SkinPose[] Of(Kind kind, SkinningMode mode)
+    {
+        if (!Models.TryGetValue(kind.Name, out var model)) return [Dummy.Model(!kind.Paired).CreatePose(mode)];
+        return Unarmed.Contains(kind.Name) ? [model().CreatePose(mode), Dummy.Arms(!kind.Paired).CreatePose(mode)] : [model().CreatePose(mode)];
+    }
+
+    public void Draw(Scene scene, World world, float blend)
     {
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!_poses.TryGetValue(fighter, out var pose)) _poses[fighter] = pose = (Models.TryGetValue(fighter.Kind.Name, out var model) ? model() : Dummy.Model(!fighter.Kind.Paired)).CreatePose(Mantis.Rendering.SkinningMode.Gpu);
-            pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One);
+            if (!_poses.TryGetValue(fighter, out var poses)) _poses[fighter] = poses = Of(fighter.Kind, SkinningMode.Gpu);
+            foreach (var pose in poses) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, fighter.PlacementAt(blend), Vector4.One); }
         }
     }
 }

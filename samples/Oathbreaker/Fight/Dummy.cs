@@ -7,16 +7,19 @@ namespace MantisProject;
 /// <summary>A jointed wooden figure on the shared skeleton, for judging movement and for everyone whose model is not ready.</summary>
 internal static class Dummy
 {
-    private static SkinnedModel? _shield, _plain;
-    public static SkinnedModel Model(bool shield) => shield ? _shield ??= Build(true) : _plain ??= Build(false);
+    private static SkinnedModel? _shield, _plain, _arms, _blade;
+    public static SkinnedModel Model(bool shield) => shield ? _shield ??= Build(true, true) : _plain ??= Build(true, false);
+    /// <summary>Only the sword and the shield, for a model that comes without them.</summary>
+    public static SkinnedModel Arms(bool shield) => shield ? _arms ??= Build(false, true) : _blade ??= Build(false, false);
 
-    private static SkinnedModel Build(bool shield)
+    private static SkinnedModel Build(bool body, bool shield)
     {
         var vertices = new List<Vertex>(); var indices = new List<uint>(); var weights = new List<SkinWeights>();
         Vector4 wood = new(.46f, .34f, .22f, 1), dark = new(.16f, .12f, .09f, 1), left = new(.20f, .33f, .46f, 1), right = new(.50f, .20f, .14f, 1), steel = new(.62f, .64f, .68f, 1), pale = new(.72f, .66f, .54f, 1);
         // A round bar between two points whose section goes from one ellipse to another, with rounded ends.
         void Bar(int bone, Vector3 from, Vector3 to, Vector2 a, Vector2 b, Vector4 color, float belly = 0, Vector3? front = null)
         {
+            if (!body && bone != Rig.Sword) return;
             const int Around = 14, Along = 10; var axis = Vector3.Normalize(to - from); var z = front ?? Vector3.UnitZ; z = Vector3.Normalize(z - axis * Vector3.Dot(z, axis)); var x = Vector3.Cross(axis, z); uint first = (uint)vertices.Count; float length = Vector3.Distance(from, to), cap = Min(a.X, a.Y) * .8f, end = Min(b.X, b.Y) * .8f;
             for (int i = 0; i <= Along; i++)
                 for (int k = 0; k <= Around; k++)

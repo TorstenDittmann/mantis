@@ -39,6 +39,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public bool Moved { get; private set; }
     public Cutscene? Cutscene { get; private set; }
     public TimelinePlayer Player => _player;
+    /// <summary>A shot of a cutscene hides the player's own view.</summary>
+    public bool Covered => Phase == Phase.Title || Cutscene is { } scene && _player.Playing && scene.Shots.IndexAt(_player.Tick) is >= 0 and int i && scene.Shots.Shots[i].Camera != null;
     /// <summary>How far the skip button has been held, from 0 to 1.</summary>
     public float Skipping => _skip / (float)SkipTicks;
     public int SkipShown { get; private set; } = -999;
@@ -77,6 +79,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         (Clock, Deaths, _last, Page, Paused, Mercy, Pad) = (0, 0, default, null, false, false, false);
         world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
         var stage = Stages.FirstOrDefault(s => s.Name == Studio.Stage); var scene = Cutscenes.All.FirstOrDefault(c => c.Name == Studio.Stage);
+        if (Yard.Chosen) { Begin(new("yard", new(0, 0, 3), MathF.PI, [.. Known("hall"), "throne"])); return; }
         if (stage.Name != null) { Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name))); return; }
         if (scene != null) { Begin(Before(scene)); Start(scene); return; }
         Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);

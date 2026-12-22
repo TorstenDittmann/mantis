@@ -19,7 +19,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override CommandBindings Bindings => Player.Bindings;
     public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;
-    internal float CameraYaw => _camera.Yaw;
+    internal float CameraYaw => _eye.Yaw;
 
     private readonly World _world = new();
     private readonly Tale _tale;
@@ -30,6 +30,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
     private CameraDirector _camera = null!;
+    private Eye _eye = null!;
     private Armoury? _armoury;
     internal World World => _world;
     internal Tale Tale => _tale;
@@ -43,10 +44,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Behind the knight, wherever that is now.
     private void LookNorth()
     {
-        _player.Reset();
-        int shot = _camera?.Shot ?? 0;
-        _camera = new(CameraRig.Orbit(3.6f, 1.55f) with { FieldOfView = .92f, Radius = .18f }, new(_world.Hero.Feet), yaw: _world.Hero.Yaw + PI, pitch: .16f, obstacles: CameraProbes.Boxes(_world.Level.Solids));
-        while (_camera.Shot <= shot) _camera.Cut(null, new(_world.Hero.Feet));
+        _player.Reset(); _eye = new(_world);
+        if (_camera == null) { _camera = new(CameraRig.Orbit(3.4f), new(_world.Hero.Feet)); _camera.Show(_eye.Pose, cut: true); }
+        else { _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose, cut: true); }
     }
 
     protected override void OnCommand(PlayerCommand command)
@@ -55,10 +55,15 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Moved) LookNorth();
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
-        _camera.Turn((float)-input.LookX, (float)-input.LookY);
-        _world.Advance(_tale.Will ?? _player.Read(_world, input, _camera.Yaw + PI));
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Yaw));
         _tale.Marked = _player.Lock; _tale.Follow(input);
-        if (_tale.Moved) LookNorth(); else _camera.Tick(new(_world.Hero.Feet));
+        if (_tale.Moved) LookNorth();
+        else
+        {
+            // Behind a cutscene the view waits at the knight's back.
+            if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Lock ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
+            _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
+        }
         _tale.Direct(_camera);
         Announce();
     }

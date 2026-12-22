@@ -59,19 +59,19 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk)
     private static readonly Vector3[] Hall = [new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
 
     private readonly Vector3[] _way = [.. Road, .. down ? Down : Up, .. Hall];
-    private int _next, _stuck, _tick, _blow; private Vector3 _was; private PlayerButtons _held;
+    private int _next, _stuck, _tick; private Vector3 _was; private PlayerButtons _held;
     /// <summary>Nothing has moved for a long time.</summary>
     public bool Lost => _stuck > 60 * 40;
 
     public PlayerCommand Next()
     {
-        _tick++; var tale = game.Tale; PlayerButtons want = 0; Vector2 move = default; double turn = 0;
+        _tick++; var tale = game.Tale; PlayerButtons want = 0; Vector2 move = default; double turn = 0, lean = 0;
         if (tale.Page != null) want = Menu(tale, ref move);
         else if (tale.Phase == Phase.Dead) { want = tale.Age > 100 && _tick % 20 < 6 ? PlayerButtons.Jump : 0; _next = 0; }
         else if (tale.Cutscene != null) want = brisk && tale.Player.Tick > 30 ? PlayerButtons.Jump : 0;
-        else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn);
+        else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn, ref lean);
         _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet;
-        var command = new PlayerCommand(Math.Round(move.X, 2), Math.Round(move.Y, 2), Math.Round(turn, 3), 0, 0, want, want & ~_held, _held & ~want); _held = want; return command;
+        var command = new PlayerCommand(Math.Round(move.X, 2), Math.Round(move.Y, 2), Math.Round(turn, 3), 0, lean, want, want & ~_held, _held & ~want); _held = want; return command;
     }
 
     private PlayerButtons Menu(Tale tale, ref Vector2 move)
@@ -81,27 +81,33 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk)
         if (at == tale.Focus || at < 0) return PlayerButtons.Jump; move.Y = at > tale.Focus ? -1 : 1; return 0;
     }
 
-    private PlayerButtons Play(Tale tale, ref Vector2 move, ref double turn)
+    private PlayerButtons Play(Tale tale, ref Vector2 move, ref double turn, ref double lean)
     {
-        var world = game.World; var feet = world.Hero.Feet; float yaw = game.CameraYaw;
+        var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.CameraYaw;
         while (_next < _way.Length - 1 && Passed(feet)) _next++;
-        var goal = _way[_next]; PlayerButtons want = 0;
-        var foe = world.Foes.Where(f => f.Alive && f.Mind != null).MinBy(f => Vector3.Distance(f.Feet, feet));
+        var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
-        else if (foe != null && Vector3.Distance(foe.Feet, feet) < 9 && Abs(foe.Feet.Y - feet.Y) < 2)
+        else if (world.Foes.Where(f => f.Alive && f.Mind != null && Abs(f.Feet.Y - feet.Y) < 2 && Vector3.Distance(f.Feet, feet) < 9).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
-            goal = foe.Feet; if (Vector3.Distance(goal, feet) < 2.1f) { _blow = (_blow + 1) % 100; want = _blow % 34 < 4 && _blow < 72 ? PlayerButtons.Fire : _blow > 76 ? PlayerButtons.Aim : 0; goal = feet; Face(foe.Feet - feet, yaw, ref turn); return want; }
+            // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
+            var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; Face(foe.Feet - feet, yaw, ref turn); move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
+            if (will.Guard) want |= PlayerButtons.Aim; if (will.Pace == Pace.Sprint && will.Move != default) want |= PlayerButtons.Sprint;
+            bool again = _tick - _pressed > 4; if (again && will.Act != Act.None) { _pressed = _tick; switch (will.Act) { case Act.Light: want |= PlayerButtons.Fire; break; case Act.Heavy: lean = 1; break; case Act.Dodge: want |= PlayerButtons.Jump; break; case Act.Bash: want |= PlayerButtons.Vault; break; case Act.Heal: want |= PlayerButtons.Reload; break; } }
+            return want;
         }
-        var way = goal - feet; way.Y = 0; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
+        var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
         // Turn the view along the way first, and walk relative to it as a player does.
-        Face(way, yaw, ref turn); var local = Vector3.Transform(way, Quaternion.Conjugate(Turn.Yaw(yaw))); move = new(local.X, -local.Z);
+        Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
         if (goal.Y - feet.Y > 1.5f && _stuck > 20) want |= _tick % 40 < 6 ? PlayerButtons.Jump : 0;
         return want;
     }
+    private readonly Bot _bot = new(.95f, 7); private int _pressed;
+
+    private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }
 
     private bool Passed(Vector3 feet)
     {
         var goal = _way[_next]; float flat = new Vector2(goal.X - feet.X, goal.Z - feet.Z).Length(); return flat < .5f && Abs(goal.Y - feet.Y) < 1.6f;
     }
-    private static void Face(Vector3 way, float yaw, ref double turn) => turn = -Math.Clamp(Turn.Wrap(Atan2(-way.X, -way.Z) - yaw) * .12f, -.06f, .06f);
+    private static void Face(Vector3 way, float yaw, ref double turn) => turn = -Math.Clamp(Turn.Wrap(Atan2(way.X, way.Z) - yaw) * .12f, -.06f, .06f);
 }
