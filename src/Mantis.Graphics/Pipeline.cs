@@ -113,7 +113,7 @@ public partial class GpuHost
     {
         var output = format ?? (program is "lit" or "mapped" or "custom" ? _worldFormat : Rgba);
         var key = new ProgramKey(program, samples, depthOnly ? default : output, (object?)surface ?? screen, vertexCode,
-            transparent, cull, material, depthOnly, _debug == DebugView.Overdraw);
+            transparent, cull, material, depthOnly, _debug == DebugView.Overdraw, samplers, post, fog);
         return Pooled(key, () => BuildPipeline(program, samplers, depthOnly, samples, transparent, post, surface,
             output, fog, screen, vertexCode, cull, default, material));
     }
@@ -173,7 +173,8 @@ public partial class GpuHost
                     EnableDepthWrite = depthWrite,
                     CompareOp = GPUCompareOp.LessOrEqual
                 },
-                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth }
+                TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth },
+                FirstLayout = post || program == "scene" ? default : WorldLayout
             };
             GPUVertexBufferDescription[] buffers = post ? [] :
             [

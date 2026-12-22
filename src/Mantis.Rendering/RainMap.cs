@@ -260,8 +260,8 @@ public sealed class RainMap
         private readonly Batch _batch = batch;
         private Block[]? _blocks;
 
-        public bool Same(in Batch other) => ReferenceEquals(Mesh.Vertices, other.Mesh.Vertices) &&
-            ReferenceEquals(Mesh.Indices, other.Mesh.Indices) && Revision == other.Mesh.VertexRevision &&
+        public bool Same(in Batch other) => ReferenceEquals(Mesh.VertexStore, other.Mesh.VertexStore) &&
+            ReferenceEquals(Mesh.IndexStore, other.Mesh.IndexStore) && Revision == other.Mesh.VertexRevision &&
             (ReferenceEquals(Instances, other.Instances) || _batch.Resident == null && other.Resident == null &&
                 Instances.Length == other.Instances.Length &&
                 MemoryMarshal.AsBytes(Instances.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(other.Instances.AsSpan())));
@@ -270,8 +270,8 @@ public sealed class RainMap
 
         private Block[] Measure()
         {
-            var id = Meshes.GetValue(Mesh.Vertices, static _ => new Identity()).Value * 0x9E3779B97F4A7C15ul
-                ^ Meshes.GetValue(Mesh.Indices, static _ => new Identity()).Value * 0xC2B2AE3D27D4EB4Ful ^ Revision;
+            var id = Meshes.GetValue(Mesh.VertexStore, static _ => new Identity()).Value * 0x9E3779B97F4A7C15ul
+                ^ Meshes.GetValue(Mesh.IndexStore, static _ => new Identity()).Value * 0xC2B2AE3D27D4EB4Ful ^ Revision;
             var blocks = new List<Block>();
             if (_batch.Resident is { } resident)
                 foreach (ref readonly var block in resident.Blocks.AsSpan(0, resident.BlockCount))
@@ -339,7 +339,7 @@ public sealed class RainMap
     private bool Shelters(in Batch batch)
     {
         var mesh = batch.Mesh;
-        if (batch.Instances.Length == 0 || mesh.Indices.Length == 0 || mesh.Skin != null || batch.InstanceRevision != 0
+        if (batch.Instances.Length == 0 || mesh.IndexCount == 0 || mesh.Skin != null || batch.InstanceRevision != 0
             || mesh.Shading?.Shader.Vertex != null) return false;
         if (Casters != null) return Casters(batch);
         return (batch.Passes & RenderPass.Shadow) != 0 && (batch.ShadowCascades & 1) != 0 && mesh.Surface != Surface.Foliage

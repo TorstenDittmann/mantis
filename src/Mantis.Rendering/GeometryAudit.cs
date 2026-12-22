@@ -106,6 +106,12 @@ public static class GeometryAudit
         private bool InspectBatch(Batch batch, bool cameraValid)
         {
             var (mesh, instances) = batch;
+            if (mesh is { CpuCopyReadable: false })
+            {
+                Issue("droppedCpuCopy", null, "The mesh gave up its CPU copy, so its geometry was not inspected.",
+                    "Audit before calling Mesh.DropCpuCopy, or pass it a reload function.", warning: true);
+                return true;
+            }
             if (mesh?.Vertices == null || mesh.Indices == null || instances == null)
             {
                 Issue("missingBuffer", null, "Missing mesh, vertices, indices or instances.",

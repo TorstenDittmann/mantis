@@ -531,15 +531,14 @@ public static unsafe partial class Api
         var device = commands.Device;
         if (device.Plan.Recording)
         {
-            if (pass.TexturesDirty)
-                PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures), Signature(pipeline.Vertex, pass.VertexTextures));
-            pass.TexturesDirty = false;
+            PlanVariant(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default));
             return false;
         }
         if (pass.TexturesDirty || pass.Variant == null)
         {
             var variant = Build(pipeline, Signature(pipeline.Fragment, pass.FragmentTextures),
-                Signature(pipeline.Vertex, pass.VertexTextures))
+                WithLayout(Signature(pipeline.Vertex, pass.VertexTextures), pipeline.DrawsVertices ? pass.Layout : default))
                 ?? throw new InvalidOperationException($"Pipeline variant failed: {GetError()}");
             if (variant != pass.Variant)
             {

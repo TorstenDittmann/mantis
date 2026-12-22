@@ -141,8 +141,9 @@ public static unsafe partial class Api
     private static void PlanVariant(Pipeline pipeline, ulong fragmentSignature, ulong vertexSignature)
     {
         var planned = (pipeline, fragmentSignature, vertexSignature);
-        if (pipeline.Variants.ContainsKey((fragmentSignature, vertexSignature)) || pipeline.Device.Builder.Planned.ContainsKey(planned)) return;
         var device = pipeline.Device;
+        if (pipeline.Variants.ContainsKey((fragmentSignature, vertexSignature)) || device.Builder.Planned.ContainsKey(planned)
+            || device.Plan.Queued.Contains(planned)) return;
         if (KeyOf(planned) is { } key && device.Cache!.Warm.ContainsKey(key)) Build(pipeline, fragmentSignature, vertexSignature);
         else if (device.Plan.Queued.Add(planned)) device.Plan.Queue.Enqueue(planned);
     }

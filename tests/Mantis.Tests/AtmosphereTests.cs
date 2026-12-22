@@ -141,6 +141,11 @@ public sealed class AtmosphereTests
         Assert.Equal(7, buffer.Data[AtmosphereBuffer.StepsOffset]);
         Assert.Equal(48, Atmosphere.StepsFor("cinematic"));
         Assert.Equal(24, Atmosphere.StepsFor("auto"));
+        // The host picks the pass. A round of temporal frames visits every eighth of a step once.
+        Assert.Equal(AtmosphereBuffer.Floats - 1, AtmosphereBuffer.PassOffset);
+        Assert.Equal(0, d[AtmosphereBuffer.PassOffset]);
+        Assert.Equal(new[] { 0f, .5f, .25f, .75f, .125f, .625f, .375f, .875f },
+            Enumerable.Range(8, 8).Select(AtmosphereBuffer.PhaseOf));
 
         scene.Atmosphere = null;
         buffer.Update(scene);

@@ -12,10 +12,13 @@ namespace Mantis.Gpu;
 public static unsafe partial class Api
 {
     // WGSL text whose module is compiled when the first pipeline needs it. Every shader and job that names it owns it.
-    private sealed class ShaderSource(byte[] code, string? hash)
+    private sealed class ShaderSource(Func<byte[]> code, string? hash)
     {
+        public ShaderSource(byte[] code, string? hash) : this(() => code, hash) { }
+
         private int _owners = 1;
         private nint _module;
+        // Leave it out of the module counts.
         public bool Recorded { get; init; }
 
         public void AddRef() => Interlocked.Increment(ref _owners);
@@ -31,7 +34,7 @@ public static unsafe partial class Api
             ms = 0;
             lock (this)
             {
-                if (_module == 0) _module = Module(device, code, hash, out ms, Recorded);
+                if (_module == 0) _module = Module(device, code(), hash, out ms, Recorded);
                 if (_module != 0) W.ShaderModuleAddRef(_module);
                 return _module;
             }
@@ -90,9 +93,9 @@ public static unsafe partial class Api
             try
             {
                 long start = Stopwatch.GetTimestamp();
-                vertex = LoadModule(Pipeline.Device, Pipeline.Vertex, out _);
+                vertex = LoadVertexModule(Pipeline, LayoutOf(Vertex), out _);
                 if (vertex != 0) fragment = LoadModule(Pipeline.Device, Pipeline.Fragment, out _);
-                if (fragment != 0) Handle = Compile(Pipeline, Layouts.Layout, vertex, fragment);
+                if (fragment != 0) Handle = Compile(Pipeline, Layouts.Layout, LayoutOf(Vertex), vertex, fragment);
                 Ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 if (Handle == 0) Error = GetError();
             }

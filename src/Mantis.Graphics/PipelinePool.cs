@@ -11,7 +11,8 @@ public partial class GpuHost
     // Everything that makes two programs different. Shader is the project's surface, screen or resolve shader.
     private readonly record struct ProgramKey(string Program, GPUSampleCount Samples = GPUSampleCount.SampleCount1,
         GPUTextureFormat Format = default, object? Shader = null, string? VertexCode = null, bool Transparent = false,
-        GPUCullMode Cull = GPUCullMode.None, MaterialState? Material = null, bool DepthOnly = false, bool Overdraw = false);
+        GPUCullMode Cull = GPUCullMode.None, MaterialState? Material = null, bool DepthOnly = false, bool Overdraw = false,
+        uint Samplers = 0, bool Post = false, bool Fog = false);
 
     private sealed class PooledProgram
     {

@@ -623,10 +623,10 @@ public static unsafe partial class Api
         }
         var (vertexLayout, fragmentLayout, layout) = Layouts(pipeline, fragmentSignature, vertexSignature);
         double fragmentMs = 0;
-        nint vertexModule = LoadModule(device, pipeline.Vertex, out double vertexMs);
+        nint vertexModule = LoadVertexModule(pipeline, LayoutOf(vertexSignature), out double vertexMs);
         nint fragmentModule = vertexModule == 0 ? 0 : LoadModule(device, pipeline.Fragment, out fragmentMs);
         long start = Stopwatch.GetTimestamp();
-        nint handle = fragmentModule == 0 ? 0 : Compile(pipeline, layout, vertexModule, fragmentModule);
+        nint handle = fragmentModule == 0 ? 0 : Compile(pipeline, layout, LayoutOf(vertexSignature), vertexModule, fragmentModule);
         double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
         if (vertexModule != 0) W.ShaderModuleRelease(vertexModule);
         if (fragmentModule != 0) W.ShaderModuleRelease(fragmentModule);

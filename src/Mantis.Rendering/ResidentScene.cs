@@ -149,7 +149,7 @@ public sealed class ResidentScene
     internal static BatchBounds Validate(Batch batch)
     {
         var (mesh, instances) = batch;
-        if (batch.Resident != null || mesh == null || mesh.Vertices.Length == 0 || mesh.Indices.Length == 0 ||
+        if (batch.Resident != null || mesh == null || mesh.VertexCount == 0 || mesh.IndexCount == 0 ||
             instances is not { Length: > 0 and <= PageCapacity } || batch.Data != null && batch.Data.Length != instances.Length)
             throw new ArgumentException("Expected a nonempty source batch fitting one page, with matching instance data.");
         batch.Lightmap?.Validate(batch);

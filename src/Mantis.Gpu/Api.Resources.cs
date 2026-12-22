@@ -353,7 +353,8 @@ public static unsafe partial class Api
             DepthArrays = info.DepthArraySlots,
             Entry = entrypoint,
             Hash = hash,
-            Source = text == null ? null : new ShaderSource(text, hash)
+            Source = text == null ? null : new ShaderSource(text, hash),
+            Code = info.Stage == GPUShaderStage.Vertex ? code.ToArray() : null
         });
     }
 
@@ -388,6 +389,7 @@ public static unsafe partial class Api
             Attributes = attributes.ToArray(),
             Targets = targets.ToArray()
         };
+        pipeline.DrawsVertices = Array.Exists(pipeline.Buffers, static b => HoldsVertices(b));
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
@@ -395,7 +397,7 @@ public static unsafe partial class Api
         var handle = Handle(pipeline);
         // While planning, only the variants that draws ask for are compiled, and later.
         if (owner.Plan.Recording || info.AtFirstDraw) return handle;
-        if (Build(pipeline, DefaultSignature(fragment), DefaultSignature(vertex)) == null)
+        if (Build(pipeline, DefaultSignature(fragment), WithLayout(DefaultSignature(vertex), info.FirstLayout)) == null)
         {
             ReleaseGPUGraphicsPipeline(device, handle);
             return 0;
@@ -576,6 +578,7 @@ public static unsafe partial class Api
         ulong fragmentSignature, ulong vertexSignature)
     {
         var device = pipeline.Device;
+        vertexSignature &= ~LayoutMask;
         nint vertexTextures = TextureLayout(device, N.ShaderStage.Vertex, vertexSignature, (int)pipeline.Vertex.Samplers);
         nint fragmentTextures = TextureLayout(device, N.ShaderStage.Fragment, fragmentSignature, (int)pipeline.Fragment.Samplers);
         var key = (vertexTextures, pipeline.VertexUniforms, fragmentTextures, pipeline.FragmentUniforms);
@@ -592,7 +595,7 @@ public static unsafe partial class Api
     }
 
     // Compile the render pipeline over this layout. Builder threads call this too, so it only reads the pipeline.
-    private static nint Compile(Pipeline pipeline, nint layout, nint vertexModule, nint fragmentModule)
+    private static nint Compile(Pipeline pipeline, nint layout, GPUVertexLayout vertexLayout, nint vertexModule, nint fragmentModule)
     {
         var device = pipeline.Device;
         var info = pipeline.Info;
@@ -606,17 +609,17 @@ public static unsafe partial class Api
         for (int slot = 0; slot < slots; slot++)
         {
             int start = written;
+            var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
+            bool compact = vertexLayout != GPUVertexLayout.Full && HoldsVertices(description);
             foreach (var attribute in pipeline.Attributes)
             {
                 if (attribute.BufferSlot != slot) continue;
-                attributes[written++] = new N.VertexAttribute
-                {
-                    Format = VertexFormat(attribute.Format), Offset = attribute.Offset, ShaderLocation = attribute.Location
-                };
+                var (format, offset) = compact ? CompactAttribute(attribute.Offset, vertexLayout)
+                    : (VertexFormat(attribute.Format), attribute.Offset);
+                attributes[written++] = new N.VertexAttribute { Format = format, Offset = offset, ShaderLocation = attribute.Location };
             }
-            var description = pipeline.Buffers.FirstOrDefault(b => b.Slot == slot);
             layouts[slot] = N.VertexBufferLayout.Init;
-            layouts[slot].ArrayStride = description.Pitch;
+            layouts[slot].ArrayStride = compact ? (uint)GPUVertexSize(vertexLayout) : description.Pitch;
             layouts[slot].StepMode = description.InputRate == GPUVertexInputRate.Instance
                 ? N.VertexStepMode.Instance : N.VertexStepMode.Vertex;
             layouts[slot].AttributeCount = (nuint)(written - start);

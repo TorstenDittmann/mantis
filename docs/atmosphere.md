@@ -34,6 +34,7 @@ Set `Lighting.Haze.W` to zero when you use the atmosphere. Otherwise surfaces re
 | `LocalLights` | 1 | Scale for scattered point and spot lights, times the `Scatter` of [each light](local-lights.md#choose-intensity-range-and-cone). |
 | `Distance` | 80 | Longest marched path. Surfaces and sky beyond it get the fog of this distance. |
 | `Steps` | 0 | Samples per pixel. Zero uses the quality tier: 12 for review, 24 for standard and auto, 48 for cinematic. |
+| `HalfResolution` | false | One ray for each 2 x 2 pixels instead of one for every pixel, for about a quarter of the samples. See [Half resolution](#half-resolution). |
 | `Volumes` | none | Up to 1,024 spheres of smoke and [boxes of dust](#fill-a-room-with-dust). A frame draws the eight that matter most. |
 | `Clouds` | null | A cloud slab between `Base` and `Base + Thickness`, moved by `Wind` in units per second. |
 
@@ -73,11 +74,19 @@ The plan adds `Atmosphere`, which runs after transparent draws and before post-p
 
 A room is short next to `Distance`, so evenly spaced samples would mostly miss it. When a ray crosses boxes, up to half its samples go between the first box it enters and the last one it leaves. The step count does not change. Rays that cross no box keep even steps.
 
-A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands.
+A screen-locked dither offsets the first sample of each pixel. A still camera sees the same offsets every frame, so fog does not flicker. Neighboring pixels cover the gaps between steps, which leaves fine grain at 12 steps instead of bands. With [temporal anti-aliasing](temporal-antialiasing.md) the offset moves by eighths of a step from frame to frame, so the grain averages away. The sun's shadow and the cloud shadow are only looked up when sunlight reaches the fog, so a scene with `SunIntensity` 0 does not pay for them.
+
+The glow of [local lights](local-lights.md) in the fog needs no steps. Each lamp near the ray is summed on its own with five samples, spread by the angle at which the lamp sees the ray, so its halo is smooth at any step count. Without sunlight and volumes, sky light needs no steps either, and `Steps` has no effect. Shelters from rain and snow still need steps for the haze. Lamps light `Volumes` at every step, and there few steps show as grain close to a lamp.
 
 Sky pixels beyond the fog also march the cloud slab with half the steps. Clouds fade out near the horizon.
 
 An HDR world adds linear light before exposure and grading. An 8-bit world holds display colors, so the fog blends as a display color, like the old haze. Its strength is one minus the transmittance.
+
+### Half resolution
+
+`HalfResolution` marches one ray for each 2 x 2 pixels into a half-size RGBA16F image. The pass over the world then blends the four rays around each pixel. A ray counts when little fog lies between its end and the pixel's own surface, so a tree in front of far mountains keeps a sharp edge. A pixel that no ray fits, such as a thin twig, is marched on its own. Rays on both sides of the edge of a fog box are never blended, so no dust leaks past a wall. Clouds in the sky, rain and snow are drawn at full resolution.
+
+Edges of light shafts and of lamp beams get about a pixel softer, and the grain between steps gets finer. Use it for wide, soft fog at 1080p and above. Hosts without RGBA16F targets march every pixel. `AtmosphereHalfResolution` on the host says whether the last frame used it.
 
 ## Limits
 
@@ -90,7 +99,7 @@ An HDR world adds linear light before exposure and grading. An 8-bit world holds
 
 ## Cost
 
-Each sample takes one shadow map tap. Clouds add three noise lookups, a volume with billows adds two and a local light adds one record read. The march runs at full resolution.
+Each sample takes one shadow map tap. Clouds add three noise lookups, a volume with billows adds two and a local light adds one record read inside a volume. The march runs at full resolution unless `HalfResolution` is set.
 
 Median frame times at 1280 × 720 for the [doorway](../tests/atmosphere-fixture.cs) on llvmpipe 20.1 (software Vulkan, review quality, cascades), measured on the earlier SDL host:
 
@@ -105,7 +114,7 @@ Clouds at 48 steps measured 296 ms. A smoke volume with a lantern doubled the 48
 
 ## Verify
 
-`AtmosphereTests` cover the plan, validation, the uniform layout and the choice among many volumes. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
+`AtmosphereTests` cover the plan, validation, the uniform layout and the choice among many volumes. The [doorway test](../tests/atmosphere-smoke.cs) renders a wall with a sunlit doorway on the desktop and in the browser. It integrates the same fog for every pixel on the CPU, with 600 samples and analytic occlusion by the wall, and composes it over the host's own fog-free frame. It compares 4 × 4 blocks at 12, 24 and 48 steps, without sunlight and with the single map. It holds half resolution to the same reference and compares it with full resolution pixel by pixel. It integrates a lamp and a spotlight on the CPU and compares every pixel. It checks that temporal anti-aliasing reduces the grid of steps in a lamp inside a volume. It then checks the shafts, cloud shadows and their motion, exact repeats, smoke, a lantern, scenes without a sun direction, HDR and desktop against browser, and prints the median frame time for each tier.
 
 ```sh
 dotnet run tests/atmosphere-smoke.cs -- --out artifacts/atmosphere
