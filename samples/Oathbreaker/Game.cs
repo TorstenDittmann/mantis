@@ -39,6 +39,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private Armoury? _armoury; private Paces? _paces; private Cabinet? _cabinet;
     internal World World => _world;
     internal Tale Tale => _tale;
+    /// <summary>Nobody looks at this game, so its cloaks need not swing.</summary>
+    internal bool Unseen { get; init; }
     public GameProfile Profile => _tale.Profile;
 
     protected override void OnReset()
@@ -61,7 +63,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
-        _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
+        if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
         else

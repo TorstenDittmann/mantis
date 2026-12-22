@@ -24,6 +24,8 @@ internal static class Studio
 {
     public static readonly string? Stage = Environment.GetEnvironmentVariable("OATH_STAGE");
     public static readonly string? Run = Environment.GetEnvironmentVariable("OATH_RUN");
+    /// <summary>A picture out of a long run needs its cloaks only for the last seconds before it.</summary>
+    public static readonly long Seen = Run != null && Environment.GetCommandLineArgs() is var words && Array.IndexOf(words, "--tick") is > 0 and var at && long.TryParse(words[at + 1], out long until) ? until - 300 : 0;
     public static readonly string? Keys = Environment.GetEnvironmentVariable("OATH_KEYS");
     public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
     public static readonly float? Dawn = float.TryParse(Environment.GetEnvironmentVariable("OATH_DAWN"), CultureInfo.InvariantCulture, out float up) ? up : null;

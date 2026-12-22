@@ -43,7 +43,7 @@ internal static class Walkthrough
 
     public static Replay<PlayerCommand> Record(bool down, bool brisk, int most = 60 * 60 * 25)
     {
-        var game = new ProjectGame(); game.Reset(); var walker = new Walker(game, down, brisk); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        var game = new ProjectGame { Unseen = true }; game.Reset(); var walker = new Walker(game, down, brisk); var inputs = new List<ScheduledInput<PlayerCommand>>();
         while (!game.IsComplete && inputs.Count < most && !walker.Lost) { var command = walker.Next(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
         return new([.. inputs]);
     }

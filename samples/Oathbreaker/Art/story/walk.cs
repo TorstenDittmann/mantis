@@ -8,7 +8,7 @@ using MantisProject;
 
 string way = args.FirstOrDefault(a => a.StartsWith("down") || a.StartsWith("up")) ?? "down-brisk"; var numbers = args.Where(a => float.TryParse(a, out _)).Select(float.Parse).ToArray();
 float skill = numbers.ElementAtOrDefault(0) is > 0 and var s ? s : .95f; int seed = (int)(numbers.Length > 1 ? numbers[1] : 7); int most = (int)(60 * 60 * (numbers.Length > 2 ? numbers[2] : 25));
-var clock = Stopwatch.StartNew(); var game = new ProjectGame(); game.Reset(); var walker = new Walker(game, way.StartsWith("down"), way.EndsWith("-brisk"), skill, seed);
+var clock = Stopwatch.StartNew(); var game = new ProjectGame { Unseen = true }; game.Reset(); var walker = new Walker(game, way.StartsWith("down"), way.EndsWith("-brisk"), skill, seed);
 int tick = 0; string where = "", scene = ""; var facts = new HashSet<string>(); var phase = Phase.Title; float health = 0;
 for (; tick < most && !game.IsComplete && !walker.Lost; tick++)
 {
