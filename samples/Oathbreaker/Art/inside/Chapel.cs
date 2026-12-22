@@ -241,6 +241,13 @@ static class Chapel
         bool Back(Vector3 p, Vector3 n) => p.Z < -.5f && n.Z < -.5f;
         yard.Cut("ante_door", Wall(28, new(0, 0), new(5, 9), new(0, ChapelPlan.NorthHalf, 0, ChapelPlan.NorthSpring, ChapelPlan.NorthBend, false)), new(0, 0, -.6f), new(5, 9, .12f), .0165f, [14000, 3600, 800], hidden: (p, n) => Back(p, n) && p.X > 1.7f);
         yard.Cut("ante_gate", Wall(29, new(0, 0), new(5, 7), new(0, 2.5f, 0, 3.6f, 3.6f, false)), new(0, 0, -.6f), new(5, 7, .12f), .0165f, [12000, 3200, 700], hidden: (p, n) => Back(p, n) && p.X > 2.7f);
+        // The side walls run from the chapel on the left to the hall on the right. A rail of stone climbs with the steps, a third of a metre for each metre.
+        float Stair(float x) => Math.Clamp((x + 2.5f) / 3, 0, 2);
+        yard.Cut("ante_wall", Wall(30, new(-3.7f, 0), new(3.7f, 8.8f), null, more: (p, d) =>
+        {
+            float y = p.Y - Stair(p.X); d = Min(d, Max(p.Z - .075f + .05f * Smooth(.26f, .34f, y), y - .34f)); d = Blend(d, Length((y - 1.02f) * .95f, p.Z - .035f) - .046f, .02f);
+            return Min(d, Max(Abs(p.Y - 5.62f) - .055f, p.Z - .085f + .5f * Max(0, 5.62f - p.Y)));
+        }), new(-3.7f, 0, -.56f), new(3.7f, 8.8f, .10f), .0165f, [34000, 9000, 1800], hidden: Back);
         yard.Pack("ante"); yard.Show();
     }
 }

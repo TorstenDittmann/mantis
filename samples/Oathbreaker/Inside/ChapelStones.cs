@@ -140,17 +140,17 @@ internal static class ChapelStones
         foreach (var (at, turn, burnt, over) in Pews) Thing(burnt ? "pew1" : "pew0", (over ? CreateRotationX(PI / 2 - .06f) * CreateTranslation(0, .43f, 0) : Identity) * CreateRotationY(turn) * CreateTranslation(at), burnt ? .62f : .30f, .55f);
         Thing("loft", CreateTranslation(0, ChapelPlan.Loft, ChapelNorth), .10f, .4f); Thing("organ", CreateScale(1.06f, 1, 1) * CreateTranslation(0, ChapelPlan.Loft, ChapelNorth + .06f), .06f, .35f);
         // The saint that the story reads from.
-        Stone("base", CreateScale(.58f, .62f, .58f) * CreateTranslation(Fallen)); Stone("saint1", CreateScale(1.14f) * CreateRotationY(-PI / 2 - .12f) * CreateTranslation(Fallen + new Vector3(0, .69f, 0)), 0, .4f);
+        Stone("base", CreateScale(.58f, .62f, .58f) * CreateTranslation(Fallen)); Stone("saint2", CreateScale(1.14f) * CreateRotationY(-PI / 2 - .12f) * CreateTranslation(Fallen + new Vector3(0, .69f, 0)), 0, .4f);
         // One came down from its console and broke on the floor.
-        Stone("saint2", CreateRotationX(-PI / 2) * CreateRotationY(2.3f) * CreateTranslation(-7.7f, .27f, -21.4f), .1f, .6f);
+        Stone("saint0", CreateRotationX(-PI / 2) * CreateRotationY(2.3f) * CreateTranslation(-7.7f, .27f, -21.4f), .1f, .6f);
     }
 
     private static void Lights()
     {
-        void Hill(int which, float x, float y, float z, float bright = 1.5f) => Light($"hill{which}", CreateRotationY(Any(x, z) * 6) * CreateTranslation(x, y, z), bright);
+        void Hill(int which, float x, float y, float z, float bright = 1.25f) => Light($"hill{which}", CreateRotationY(Any(x, z) * 6) * CreateTranslation(x, y, z), bright);
         foreach (var (name, at, _) in Braziers) if (name == "chapel") Light("brazier", CreateTranslation(at), 1);
         // Two trees beside the northern door, and candles on the loft that light the ribs from below.
-        foreach (int s in (int[])[-1, 1]) { Light("tree", CreateRotationY(s * .3f) * CreateTranslation(s * 2.75f, 0, -38.95f), 1.5f); Hill(s < 0 ? 1 : 0, s * 1.75f, ChapelPlan.Loft, -38.72f, 2.1f); }
+        foreach (int s in (int[])[-1, 1]) { Light("tree", CreateRotationY(s * .3f) * CreateTranslation(s * 2.75f, 0, -38.95f), 1.1f); Hill(s < 0 ? 1 : 0, s * 1.75f, ChapelPlan.Loft, -38.72f, 1.9f); }
         // At the feet of the saints.
         Hill(1, 6.95f, 0, -20.45f); Hill(2, 7.1f, 0, -21.3f); Hill(0, -6.15f, 0, -32.9f); Hill(2, -6.1f, 0, -36.3f); Hill(2, 6.2f, 0, -18.75f); Hill(0, -6.2f, 0, -15.2f); Hill(2, 6.15f, 0, -12.9f);
         // Around the way up from the crypt, and up on the gallery beside the way in.
@@ -165,12 +165,12 @@ internal static class ChapelStones
         for (int k = 0; k < 5; k++) Stone($"chapel_floor{k & 1}", CreateScale(1, 1, 2) * CreateTranslation(-4 + 2 * k, 0, steps + .98f), 0, .3f, .1f); for (int k = 0; k < 2; k++) Stone($"chapel_floor{k & 1}", CreateScale(.8f, 1, 1.1f) * CreateTranslation(k == 0 ? -.8f : .8f, 0, ChapelNorth - .5f), 0, .2f, .1f);
         foreach (int side in (int[])[-1, 1])
         {
-            for (int k = 0; k < 3; k++) { float high = k < 2 ? 1 : .40f; Stone("wall_plain", CreateTranslation(0, -8.4f, 0) * CreateScale(1, high, 1) * Beside(side, AnteHalf, 3.78f * k, (south + HallSouth) / 2), .1f + .1f * k); }
+            Stone("ante_wall", CreateScale(-side, 1, 1) * Beside(side, AnteHalf, 0, (south + HallSouth) / 2), .1f);
             var half = CreateScale(side, 1, 1); Stone("ante_door", half * CreateRotationY(PI) * CreateTranslation(0, 0, south), .1f); Stone("ante_gate", CreateScale(side, 1.06f, 1) * CreateTranslation(0, 1.58f, north), .1f);
             foreach (float z in (float[])[south - .42f, north + .42f]) { Shaft(new(side * 4.66f, z < -44 ? 1.55f : 0, z), .34f, .38f, z < -44 ? 6 : 8, z < -44 ? 4.0f : 5.55f, .1f); Stone("crypt_band_short", CreateScale(side * 5 / 3f, 1.25f, 1) * CreateTranslation(0, 3.1f, z), .3f, 0); }
             foreach (int way in (int[])[-1, 1]) { Stone("crypt_vault_short", CreateScale(side * 5 / 3f, 1.25f, way * 1.02f) * CreateTranslation(0, 3.1f, (south + north) / 2), .3f, 0); Stone("crypt_band_short", CreateScale(way * 1.02f, 1.25f, 1) * CreateRotationY(PI / 2) * CreateTranslation(side * 4.95f, 3.1f, (south + north) / 2), .3f, 0); }
         }
         float middle = (south + north) / 2; Light("crown", CreateRotationY(.2f) * CreateTranslation(0, 5.5f, middle), 1.2f); for (float y = 7.47f; y < 8.7f; y += .5f) Thing("chain", CreateTranslation(0, y, middle), 0, .2f, 1);
-        foreach (int side in (int[])[-1, 1]) foreach (var (which, step) in ((int, int)[])[(1, 1), (2, 5), (0, 9)]) Light($"hill{(which + (side > 0 ? 1 : 0)) % 3}", CreateRotationY(step * side) * CreateTranslation(side * 4.45f, (step + .5f) * CryptPlan.Riser, steps - .26f - step * .5f), 1.3f);
+        foreach (int side in (int[])[-1, 1]) foreach (var (which, step) in ((int, int)[])[(1, 1), (2, 5), (0, 9)]) Light($"hill{(which + (side > 0 ? 1 : 0)) % 3}", CreateRotationY(step * side) * CreateTranslation(side * 4.45f, (step + .5f) * CryptPlan.Riser, steps - .26f - step * .5f), .8f);
     }
 }

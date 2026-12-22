@@ -52,7 +52,7 @@ internal sealed class Ruin
     /// <summary>What one bumps into: pillars with their feet, and room for the rubble.</summary>
     public void Lay(Level level)
     {
-        _level = level; _rehearsed ??= Task.Run(Rehearse);
+        _level = level; if (!_rehearses) _rehearsed ??= Task.Run(Rehearse);
         for (int p = 0; p < 10; p++)
         {
             var foot = HallStones.Foot(p); void Post(float x, float deep, float bottom, float top) => level.Box(foot.X - x, foot.X + x, HallFloor + bottom, HallFloor + top, foot.Z - deep, foot.Z + deep);
@@ -87,7 +87,7 @@ internal sealed class Ruin
         var level = new Level([]); var world = new World(level); var ruin = new Ruin(); ruin.Reset(); ruin.Lay(level); world.Hero = new Fighter("nobody", new(0, 0, -20), 0); world.Foes.Clear(); int[] order = [3, 2, 5, 4, 7, 6];
         for (int t = 0; t < 4000; t++)
         {
-            if (t % 260 is 5 or 40 && t / 260 < order.Length) { var foot = HallStones.Foot(order[t / 260]); ruin.Strike(world, foot + new Vector3(-Sign(foot.X) * .7f, 1.4f, .1f), new(Sign(foot.X), 0, .35f), 30); }
+            if (t % 260 is 5 or 40 && t / 260 < order.Length) ruin.Blow(world, order[t / 260]);
             ruin.Tick(world); if (t > 260 * order.Length && ruin._calm > 60) break;
         }
         // Both endings are played on the steps and just south of them.
@@ -146,15 +146,17 @@ internal sealed class Ruin
         return w;
     }
 
-    // The first fall must not wait for anything: a rehearsal finds every outline ahead of time and lets a few stones drop where nobody sees them.
-    private static Task? _rehearsed;
+    // The first fall must not wait for anything. Somewhere else two pillars have already fallen while the knight still walks, so that every
+    // outline is known and all of this code has run often enough to be fast. What loading has left behind is swept up as well.
+    private static Task? _rehearsed; private bool _rehearses;
     private static void Rehearse()
     {
-        var w = new RigidWorld { Substeps = 2 }; w.Add(RigidMotion.Static, [RigidShape.Box(new(40, 1, 40))], new(0, -1, 0), Quaternion.Identity, .85f, 0); int n = 0;
-        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim"]).Distinct())
-            w.Add(RigidMotion.Dynamic, [RigidShape.Convex(ConvexHull.FromPoints([.. Points(name)]), density: 2.2f)], new(n % 6 * .8f, 1 + n / 6, n++ % 5 * .7f), Quaternion.Identity, .75f, .04f);
-        for (int i = 0; i < 90; i++) w.Step();
+        var level = new Level([]); var world = new World(level) { Hero = new Fighter("nobody", new(0, 0, -20), 0) }; var ruin = new Ruin { _rehearses = true }; ruin.Reset(); ruin.Lay(level);
+        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim"]).Distinct()) Points(name);
+        for (int t = 0; t < 700; t++) { if (t is 5 or 40 or 305 or 340) ruin.Blow(world, t < 300 ? 3 : 2); ruin.Tick(world); }
+        GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     }
+    private void Blow(World world, int pillar) { var foot = HallStones.Foot(pillar); Strike(world, foot + new Vector3(-Sign(foot.X) * .7f, 1.4f, .1f), new(Sign(foot.X), 0, .35f), 30); }
 
     // A few points on the outside of a carving stand for it when it falls.
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
@@ -242,7 +244,7 @@ internal sealed class Ruin
 
     // The level forgets its solids before the hall is asked how it lay.
     private readonly PhysicsBox[] _laid = new PhysicsBox[Patches];
-    private const int Patches = 800, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
+    private const int Patches = 1300, Wide = 60, Deep = 104; private const float Cell = .5f, Rise = .20f;
     private static int At(int x, int z) => z * Wide + x;
     private static Vector2 Middle(int c) => new(-HallHalf + (c % Wide + .5f) * Cell, HallSouth - (c / Wide + .5f) * Cell);
     private static readonly float[] Base = new float[Wide * Deep];

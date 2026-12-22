@@ -5,6 +5,9 @@
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
 //   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
 //   dust   rgb of what settles on top, height in metres below which damp climbs the wall, none at zero
+// The color that a pane gives to the light, without its darkness: the bars throw their own shadows. A shine on the stone would wash it out,
+// so colored stone is dull.
+vec3 stained(vec3 g) { return pow((g + .03) / (max(g.r, max(g.g, g.b)) + .03), vec3(1.7)) * .50 + .03; }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz + i.instance.x * vec3(3.17, 1.73, 2.39); float stone = floor(i.color.w + .5), seed = stone * 7.3 + i.instance.x * 13.7;
@@ -55,12 +58,11 @@ void surface(inout Surface s, SurfaceInput i) {
         // The chapel: narrow windows in its eastern wall, seven metres apart, with splinters of glass in them.
         vec3 to = normalize(shaft.xyz); vec2 hit = i.position.zy + to.zy * ((9.56 - i.position.x) / to.x); float bay = floor((hit.x + 40.) / 7.), x = hit.x + 36.5 - 7. * bay; vec2 side = vec2(x * .604167 + .5, (15.119 - 12.06 - (hit.y - 12.2) * 1.8125) / 10.219);
         vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 1.) : textureLod(lancet, side, 1.);
-        c *= mix(vec3(1.), g.rgb * 2.2 + .05, shaft.w * g.a * step(0., dot(n, to)));
+        c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
     } else if (shaft.w > 0.) {
         vec3 to = normalize(shaft.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
-        vec4 g = vec4(0.); if (dot(pane, pane) < .245) g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
-        // Glass never lets all of the light through, and old glass scatters some of it.
-        c *= mix(vec3(1.), g.rgb * 1.9 + .035, shaft.w * g.a * step(0., dot(n, to)));
+        vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
+        c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
     }
     s.baseColor = c; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .98); s.occlusion = mix(1., open, .95) * (.78 + .22 * smoothstep(.15, .5, g.b));
     slope *= worn.z; vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);

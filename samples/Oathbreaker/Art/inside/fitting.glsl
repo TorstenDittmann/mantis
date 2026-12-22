@@ -29,7 +29,7 @@ void surface(inout Surface s, SurfaceInput i) {
         // Gold leaf over red bole.
         float gone = smoothstep(.62, .80, cloud * .55 + .5 * edge * aged.w + .25 * (1. - t.b) * aged.w); c = mix(vec3(.95, .62, .24), vec3(.16, .030, .016), gone); metal = 1. - gone; rough = mix(.27 + .18 * cloud, .8, gone); depth = .35;
     } else if (part < 120.) {
-        c = vec3(.66, .55, .37) * (.82 + .2 * cloud) * (.9 + .15 * own); rough = .36 + .12 * cloud; depth = .12; float thin = pow(1. - clamp(dot(n, i.view), 0., 1.), 2.); glow = vec3(.62, .235, .055) * lit * (.16 + .5 * thin) * open;
+        c = vec3(.47, .385, .25) * (.82 + .2 * cloud) * (.9 + .15 * own); rough = .36 + .12 * cloud; depth = .12; float thin = pow(1. - clamp(dot(n, i.view), 0., 1.), 2.); glow = vec3(.62, .235, .055) * lit * (.16 + .5 * thin) * open;
     } else if (part < 140.) {
         c = mix(vec3(.24, .17, .10), vec3(.50, .41, .28), smoothstep(.2, .7, cloud + .3 * (t.b - .5) + .3 * edge)); rough = .62; depth = .5;
     } else if (part < 150.) {
