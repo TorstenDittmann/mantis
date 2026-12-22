@@ -94,6 +94,10 @@ xcrun stapler staple "$app"
 
 Re-create the archive after stapling. On Linux CI, [rcodesign](https://github.com/indygreg/apple-platform-rs/tree/main/apple-codesign) can sign with the same certificate, the hardened runtime flag and `entitlements.plist`, and submit to the notary service and staple. Follow its documentation for the certificate and App Store Connect key setup.
 
+## Crashes on a player's computer
+
+An exported game writes a [crash report](crash-reports.md) to the player's local application data and can show a message on its next start. Set `Version` so reports name the release.
+
 ## Game-owned hosts
 
 A game that [owns its main loop](game-loop.md) on `LoopHost` is an ordinary executable project, such as [Picket](../samples/Picket). Export it with the same command, pointing `--project` at its folder:

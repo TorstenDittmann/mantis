@@ -59,6 +59,10 @@ public sealed record LoopOptions
     /// input issue the same commands.
     /// </summary>
     public string? AudioTrace { get; init; }
+    /// <summary>Write a <see cref="CrashReporter"/> file when a windowed game crashes. On by default.</summary>
+    public bool CrashReports { get; init; } = true;
+    /// <summary>The folder for crash reports. Defaults to <see cref="CrashReporter.DefaultFolder"/> for <see cref="Title"/>.</summary>
+    public string? CrashFolder { get; init; }
 
     /// <summary>
     /// Read the loop host's options from a command line and return the arguments it did not recognise, for the
@@ -194,6 +198,12 @@ public sealed class LoopHost : IDisposable
     /// <see cref="LoopAudio.EndTick"/> after each tick. Offscreen hosts get headless audio, which opens no device.
     /// </summary>
     public LoopAudio Audio { get; }
+    /// <summary>
+    /// Writes a report when the game crashes and knows about the crash before this start. Set its
+    /// <see cref="CrashReporter.Details"/> to add the game's own facts. Null offscreen or without
+    /// <see cref="LoopOptions.CrashReports"/>.
+    /// </summary>
+    public CrashReporter? Crashes { get; }
     /// <summary>Outcomes of asset reloads, newest last.</summary>
     public IReadOnlyList<JsonObject> Reloads => _reloader?.Outcomes ?? [];
 
@@ -209,10 +219,15 @@ public sealed class LoopHost : IDisposable
         options.Validate();
         Options = options;
         _clock = new FixedClock(options.TicksPerSecond);
+        // First, because a missing graphics driver is the crash players meet most. It stays on when this constructor
+        // throws, so the error still leaves a report.
+        if (options.CrashReports && !options.Offscreen)
+            Crashes = new CrashReporter(options.Title, options.AssetAssembly, options.CrashFolder);
         Renderer = new NativeHost(options.Width, options.Height, options.Offscreen, options.Title, options.Quality)
         {
             ProfileFrames = options.Profile
         };
+        Crashes?.Attach(Renderer);
         if (options.CapturePath != null)
         {
             string path = Path.GetFullPath(options.CapturePath);
@@ -278,6 +293,8 @@ public sealed class LoopHost : IDisposable
     public int BeginFrame()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        Crashes?.Frame(Ticks);
+        CrashReporter.Drain(Audio.Device, Crashes);
         long now = Stopwatch.GetTimestamp();
         if (Options.Profile && _frameStart != 0) _frameMs.Add(Stopwatch.GetElapsedTime(_frameStart, now).TotalMilliseconds);
         _frameStart = now;
@@ -447,5 +464,6 @@ public sealed class LoopHost : IDisposable
         Audio.Dispose();
         if (_pads) Gamepads.Quit();
         Renderer.Dispose();
+        Crashes?.Dispose();
     }
 }

@@ -153,6 +153,12 @@ public static class RenderGraph
         if (!Light(scene.BakedLightTint))
             throw new ArgumentOutOfRangeException(nameof(scene.BakedLightTint), "Expected a finite nonnegative tint.");
         bool tinted = scene.SunLight != Vector3.One || scene.BakedLight != null && scene.BakedLightTint != Vector3.One;
+        if (!Light(scene.HazeAway))
+            throw new ArgumentOutOfRangeException(nameof(scene.HazeAway), "Expected a finite nonnegative haze color.");
+        if (!Light(scene.HazeGlow))
+            throw new ArgumentOutOfRangeException(nameof(scene.HazeGlow), "Expected a finite nonnegative glow color.");
+        bool hazed = scene.Lighting is { Haze.W: > 0 }
+            && (scene.HazeAway != Scene.DefaultHazeAway || scene.HazeGlow != Scene.DefaultHazeGlow);
         ArgumentNullException.ThrowIfNull(scene.LocalLights);
         if (scene.LocalLights.Length > LocalLight.Limit)
             throw new ArgumentException($"A scene accepts at most {LocalLight.Limit} local lights.");
@@ -163,7 +169,12 @@ public static class RenderGraph
             throw new ArgumentException($"At most {LocalLight.ShadowLimit} local lights can request shadows.");
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
-        foreach (ref readonly var light in scene.LocalLights.AsSpan()) light.Validate();
+        bool dulled = false;
+        foreach (ref readonly var light in scene.LocalLights.AsSpan())
+        {
+            light.Validate();
+            dulled |= light.Specular != 1;
+        }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
         if (scene.SunShadows is { } cascades)
@@ -328,6 +339,17 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
                     "Scene.SunLight. Run mantis prepare with the current SDK.");
+            if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+            {
+                var (shader, state) = (fixedLook.Shader, fixedLook.State);
+                if (hazed && (!shader.Unlit || state.Fog))
+                    throw new ArgumentException($"Surface '{shader.Name}' was prepared before surface shaders could read " +
+                        "Scene.HazeAway and Scene.HazeGlow. Run mantis prepare with the current SDK.");
+                if (dulled && !shader.Unlit)
+                    throw new ArgumentException($"Surface '{shader.Name}' was prepared before surface shaders could read " +
+                        "LocalLight.Specular. Run mantis prepare with the current SDK.");
+            }
             if (batch.Data is { } data && data.Length != batch.Instances.Length)
                 throw new ArgumentException($"Batch.Data holds {data.Length} entries for {batch.Instances.Length} instances.");
             if (batch.Mesh is { Surface: Surface.Sky, Shading: { } sky } && (!sky.Shader.Unlit || batch.Mesh.Maps != null))
