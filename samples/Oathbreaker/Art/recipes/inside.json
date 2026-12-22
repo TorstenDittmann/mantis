@@ -1,0 +1,87 @@
+{
+  "scenes": {
+    "inside_maps": "inside/maps.glb"
+  },
+  "surfaces": {
+    "inside_stone": {
+      "source": "inside/stone.glsl",
+      "parameters": {
+        "tone": [
+          0.43,
+          0.405,
+          0.365,
+          0.82
+        ],
+        "worn": [
+          0.72,
+          0.42,
+          1,
+          0.4
+        ],
+        "dust": [
+          0.34,
+          0.33,
+          0.32,
+          0
+        ],
+        "shaft": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "relief": "2d",
+        "rose": "2d",
+        "lancet": "2d"
+      }
+    },
+    "inside_glass": {
+      "source": "inside/glass.glsl",
+      "parameters": {
+        "outer": [
+          0.3,
+          0.36,
+          0.5,
+          1
+        ],
+        "shaft": [
+          0.1,
+          0.36,
+          -0.93,
+          6
+        ]
+      }
+    },
+    "inside_fitting": {
+      "source": "inside/fitting.glsl",
+      "parameters": {
+        "dye": [
+          0.17,
+          0.006,
+          0.01,
+          0.6
+        ],
+        "aged": [
+          0.8,
+          0.6,
+          1,
+          0.8
+        ]
+      },
+      "textures": {
+        "relief": "2d",
+        "oak": "2d",
+        "iron": "2d",
+        "cloth": "2d"
+      }
+    }
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 8
+  }
+}
