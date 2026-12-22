@@ -6,6 +6,8 @@ static class Helm
 {
     public static void Forge(Smith smith)
     {
+        // Drawn for a longer neck than he has, so the whole helmet sits lower.
+        const double Seat = -.028; smith.Lift = Seat;
         // Metres, Z up, facing -Y. The skull and the visor share the axis through the ears, as a real armet does,
         // so every plate narrows into an arm that ends under the round pivot.
         var ear = (Y: -.004, Z: 1.757);
@@ -79,7 +81,7 @@ static class Helm
                         double tall = .0098 - .0006 * Abs(k - 2.5);
                         var a = Ear(lambda, psi, visorArc.At(psi) + .012, Half + .0068, .74, .24);
                         var (pitch, yaw) = (Asin((a.Z - ear.Z) / .19) * 180 / PI, Atan2(a.X, -a.Y) * 180 / PI);
-                        smith.Fine.Add((a, .011));
+                        smith.Fine.Add((a with { Z = a.Z + Seat }, .011));
                         yield return $"box(0.0024,0.05,{Smith.N(tall)}) | bevel(all,0.0011,segs=2) | rot({Smith.N(-pitch * .6)},0,{Smith.N(yaw * .8)}) | move({Smith.N(a.X)},{Smith.N(a.Y)},{Smith.N(a.Z)})";
                     }
         }
@@ -160,5 +162,10 @@ static class Helm
         }, .0009);
         // A dark arming cap fills the helm, so that nothing shines through the sight.
         smith.Add("cloth_cap", $"sphere(1,segs=48,rings=32) | scale(0.090,0.100,0.118) | move(0,0.010,1.768)", 60);
+        foreach (string part in (string[])["helm_skull", "helm_brow", "helm_visor", "helm_bossL", "helm_bossR", "brass_pinL", "brass_pinR", "band_brow", "brass_browrivets", "brass_skullrivets", "cloth_cap"]) smith.Bind(part, "head");
+        foreach (string part in (string[])["helm_bevor", "helm_nape", "brass_neckrivets"]) smith.Bind(part, "head", "neck", .35);
+        // The collar turns half with the neck and half with the chest, like the lames it is made of.
+        smith.Bind("gorget_lame0", "neck", "chest", .45); smith.Bind("gorget_lame1", "chest", "neck", .25); smith.Bind("gorget_lame2", "chest"); smith.Bind("band_gorget", "chest");
+        smith.Lift = 0;
     }
 }

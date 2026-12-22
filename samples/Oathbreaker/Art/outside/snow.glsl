@@ -19,9 +19,9 @@ void surface(inout Surface s, SurfaceInput i) {
     // Snow fills what lies low first.
     float cover = sky * smoothstep(.0, .24, deep * 1.25 - .62 * relief * (1. - .6 * smoothstep(.55, .9, deep)) + .34 * (noise2(p.xz * 1.7) - .5) + .20 * (noise2(p.xz * 6.1) - .5));
     float drift = noise2(p.xz * vec2(.55, 1.6) + 3.) * .6 + noise2(p.xz * vec2(1.9, 5.3)) * .4; const float e = .06;
-    vec2 at = p.xz; float r0 = noise2(at * vec2(1.7, 5.)) + .5 * noise2(at * 13.);
-    vec2 ripple = vec2(noise2((at + vec2(e, 0.)) * vec2(1.7, 5.)) + .5 * noise2((at + vec2(e, 0.)) * 13.) - r0, noise2((at + vec2(0., e)) * vec2(1.7, 5.)) + .5 * noise2((at + vec2(0., e)) * 13.) - r0) / e;
-    vec3 crust = vec3(ripple.x, 0., ripple.y) * .028 * white.w * (.3 + .7 * close) + .10 * vec3(c.x * 2. - 1., 0., c.y * 2. - 1.) + .05 * close * vec3(b.x * 2. - 1., 0., b.y * 2. - 1.);
+    vec2 at = p.xz; float r0 = noise2(at * vec2(1.1, 2.3)) + .5 * noise2(at * 13.);
+    vec2 ripple = vec2(noise2((at + vec2(e, 0.)) * vec2(1.1, 2.3)) + .5 * noise2((at + vec2(e, 0.)) * 13.) - r0, noise2((at + vec2(0., e)) * vec2(1.1, 2.3)) + .5 * noise2((at + vec2(0., e)) * 13.) - r0) / e;
+    vec3 crust = vec3(ripple.x, 0., ripple.y) * .017 * white.w * (.25 + .75 * close) + .10 * vec3(c.x * 2. - 1., 0., c.y * 2. - 1.) + .05 * close * vec3(b.x * 2. - 1., 0., b.y * 2. - 1.);
     vec3 snow = white.rgb * (.90 + .14 * drift); snow = mix(snow, earth.rgb * 2.2 + .10, setts.w * smoothstep(.75, .2, deep) * (.4 + .5 * a.a));
     s.baseColor = mix(color, snow, cover); s.alpha = 1.; s.metallic = 0.;
     s.roughness = mix(mix(earth.w, .55 + .3 * b.b, stone), .78, cover);
