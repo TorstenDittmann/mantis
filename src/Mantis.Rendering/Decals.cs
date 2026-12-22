@@ -112,88 +112,134 @@ public static class DecalProjector
     public static bool IsDecal(Mesh mesh) => mesh != null && Projected.TryGetValue(mesh, out _);
 
     /// <summary>
+    /// Build the triangle index of a mesh now, for example on the worker that builds a breakable part. Projection then
+    /// costs about the same on a large mesh as on a small one. Without this, the first projection onto a large mesh
+    /// scans it and starts building the index in the background. The picture is the same either way. Meshes that are
+    /// small or change in place have no index. Safe to call from any thread.
+    /// </summary>
+    public static void Prepare(Mesh mesh)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        TriangleIndex.Prepare(mesh);
+    }
+
+    /// <summary>
     /// Project <paramref name="material"/> onto the triangles of <paramref name="target"/> drawn with
     /// <paramref name="model"/>. Returns null when no surface facing the projector lies inside the box.
-    /// The cost grows with the target's triangle count. Split large static surfaces.
+    /// A triangle faces the side its vertex normals point to, or its winding when it has none.
     /// </summary>
     public static Mesh? Project(Mesh target, in Matrix4x4 model, DecalBox box, DecalMaterial material)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(material);
         material.Validate();
-        var boxWorld = box.World;
-        if (!Matrix4x4.Invert(boxWorld, out var worldToBox) || !Matrix4x4.Invert(model, out var worldToLocal))
-            throw new ArgumentException("Expected an invertible model matrix.");
-        var toBox = model * worldToBox;
-        Matrix4x4.Invert(toBox, out var fromBox);
-        var axis = Vector3.Normalize(box.Normal);
-        // Normals transform by the inverse transpose. Mirrored models reverse the winding.
-        var normalMatrix = Matrix4x4.Transpose(worldToLocal);
-        bool mirrored = model.GetDeterminant() < 0;
-        var lift = Vector3.TransformNormal(axis * material.Offset, worldToLocal);
+        var output = new Builder(box, material, world: false);
+        output.Add(target, model);
+        return output.Build();
+    }
 
-        var vertices = target.Vertices;
-        var indices = target.Indices;
-        if (indices.Length % 3 != 0) throw new ArgumentException("Expected three indices per triangle.", nameof(target));
-        var boxed = new Vector3[vertices.Length];
-        for (int i = 0; i < vertices.Length; i++) boxed[i] = Vector3.Transform(vertices[i].Position, toBox);
+    /// <summary>
+    /// Collects the clipped triangles of one or more meshes. In world mode the result is in world space relative to
+    /// the center of the box, so it draws with a translation to that center.
+    /// </summary>
+    internal sealed class Builder
+    {
+        private readonly DecalMaterial _material;
+        private readonly bool _world;
+        private readonly Vector3 _axis;
+        private readonly Matrix4x4 _boxWorld, _worldToBox;
+        private readonly List<Vertex> _output = [];
+        private readonly List<uint> _triangles = [];
 
-        List<Vertex> output = [];
-        List<uint> triangles = [];
-        Span<Point> polygon = stackalloc Point[12];
-        Span<Point> scratch = stackalloc Point[12];
-        for (int t = 0; t < indices.Length; t += 3)
+        public Builder(DecalBox box, DecalMaterial material, bool world)
         {
-            uint a = indices[t], b = indices[t + 1], c = indices[t + 2];
-            if (a >= vertices.Length || b >= vertices.Length || c >= vertices.Length)
-                throw new ArgumentException($"Invalid index in triangle {t / 3}.", nameof(target));
-            Vector3 pa = boxed[a], pb = boxed[b], pc = boxed[c];
-            // Reject triangles entirely outside one face of the box before any other work.
-            if (pa.X < -.5f && pb.X < -.5f && pc.X < -.5f || pa.X > .5f && pb.X > .5f && pc.X > .5f
-                || pa.Y < -.5f && pb.Y < -.5f && pc.Y < -.5f || pa.Y > .5f && pb.Y > .5f && pc.Y > .5f
-                || pa.Z < -.5f && pb.Z < -.5f && pc.Z < -.5f || pa.Z > .5f && pb.Z > .5f && pc.Z > .5f)
-                continue;
-            var wa = Vector3.Transform(vertices[a].Position, model);
-            var face = Vector3.Cross(Vector3.Transform(vertices[b].Position, model) - wa,
-                Vector3.Transform(vertices[c].Position, model) - wa);
-            if (mirrored) face = -face;
-            float area = face.Length();
-            if (!(area > 0) || Vector3.Dot(face, axis) / area <= material.Facing.X) continue;
-
-            polygon[0] = new(pa, vertices[a].Normal);
-            polygon[1] = new(pb, vertices[b].Normal);
-            polygon[2] = new(pc, vertices[c].Normal);
-            int count = 3;
-            for (int plane = 0; plane < 6 && count > 0; plane++)
-            {
-                count = Clip(polygon[..count], scratch, plane);
-                scratch[..count].CopyTo(polygon);
-            }
-            if (count < 3) continue;
-
-            uint first = (uint)output.Count;
-            for (int i = 0; i < count; i++)
-            {
-                var p = polygon[i];
-                var world = Vector3.Normalize(Vector3.TransformNormal(p.Normal, normalMatrix) is { } n && n != Vector3.Zero
-                    ? n : face);
-                float facing = Smooth(material.Facing.X, material.Facing.Y, Vector3.Dot(world, axis));
-                float depth = material.DepthFade > 0 ? Math.Clamp((.5f - MathF.Abs(p.Box.Z)) / (.5f * material.DepthFade), 0, 1) : 1;
-                var uv = new Vector2(material.Region.X + (p.Box.X + .5f) * material.Region.Z,
-                    material.Region.Y + (.5f - p.Box.Y) * material.Region.W);
-                var normal = p.Normal == Vector3.Zero ? p.Normal : Vector3.Normalize(p.Normal);
-                output.Add(new(Vector3.Transform(p.Box, fromBox) + lift, normal, new(1, 1, 1, facing * depth), uv));
-            }
-            for (int i = 1; i + 1 < count; i++) triangles.AddRange([first, first + (uint)i, first + (uint)i + 1]);
+            (_material, _world) = (material, world);
+            _boxWorld = box.World;
+            if (!Matrix4x4.Invert(_boxWorld, out _worldToBox)) throw new ArgumentException("Expected an invertible decal box.");
+            _axis = Vector3.Normalize(box.Normal);
         }
-        if (triangles.Count == 0) return null;
-        var result = output.ToArray();
-        var mesh = new Mesh(result, triangles.ToArray())
+
+        public void Add(Mesh target, in Matrix4x4 model)
         {
-            Material = material.Factors, Maps = material.Maps, Uv1 = Array.ConvertAll(result, v => v.UV)
-        };
-        Projected.Add(mesh, material);
-        return mesh;
+            var material = _material;
+            var axis = _axis;
+            var toBox = model * _worldToBox;
+            if (!Matrix4x4.Invert(model, out var worldToLocal) || !Matrix4x4.Invert(toBox, out var fromBox))
+                throw new ArgumentException("Expected an invertible model matrix.");
+            // Normals transform by the inverse transpose. Mirrored models reverse the winding.
+            var normalMatrix = Matrix4x4.Transpose(worldToLocal);
+            bool mirrored = model.GetDeterminant() < 0;
+            var lift = _world ? axis * material.Offset : Vector3.TransformNormal(axis * material.Offset, worldToLocal);
+
+            var vertices = target.Vertices;
+            var indices = target.Indices;
+            Span<Point> polygon = stackalloc Point[12];
+            Span<Point> scratch = stackalloc Point[12];
+            foreach (int t in TriangleIndex.Near(target, fromBox))
+            {
+                ref readonly var a = ref vertices[indices[t]];
+                ref readonly var b = ref vertices[indices[t + 1]];
+                ref readonly var c = ref vertices[indices[t + 2]];
+                Vector3 pa = Vector3.Transform(a.Position, toBox), pb = Vector3.Transform(b.Position, toBox),
+                    pc = Vector3.Transform(c.Position, toBox);
+                // Reject triangles entirely outside one face of the box before any other work.
+                if (pa.X < -.5f && pb.X < -.5f && pc.X < -.5f || pa.X > .5f && pb.X > .5f && pc.X > .5f
+                    || pa.Y < -.5f && pb.Y < -.5f && pc.Y < -.5f || pa.Y > .5f && pb.Y > .5f && pc.Y > .5f
+                    || pa.Z < -.5f && pb.Z < -.5f && pc.Z < -.5f || pa.Z > .5f && pb.Z > .5f && pc.Z > .5f)
+                    continue;
+                var wa = Vector3.Transform(a.Position, model);
+                var face = Vector3.Cross(Vector3.Transform(b.Position, model) - wa, Vector3.Transform(c.Position, model) - wa);
+                if (mirrored) face = -face;
+                // Some sources wind their triangles the other way round. The normals say which side is lit.
+                bool reversed = Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - a.Position),
+                    a.Normal + b.Normal + c.Normal) < 0;
+                if (reversed) face = -face;
+                float area = face.Length();
+                if (!(area > 0) || Vector3.Dot(face, axis) / area <= material.Facing.X) continue;
+
+                polygon[0] = new(pa, a.Normal);
+                polygon[1] = new(pb, b.Normal);
+                polygon[2] = new(pc, c.Normal);
+                int count = 3;
+                for (int plane = 0; plane < 6 && count > 0; plane++)
+                {
+                    count = Clip(polygon[..count], scratch, plane);
+                    scratch[..count].CopyTo(polygon);
+                }
+                if (count < 3) continue;
+
+                uint first = (uint)_output.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    var p = polygon[i];
+                    var world = Vector3.Normalize(Vector3.TransformNormal(p.Normal, normalMatrix) is { } n && n != Vector3.Zero
+                        ? n : face);
+                    float facing = Smooth(material.Facing.X, material.Facing.Y, Vector3.Dot(world, axis));
+                    float depth = material.DepthFade > 0 ? Math.Clamp((.5f - MathF.Abs(p.Box.Z)) / (.5f * material.DepthFade), 0, 1) : 1;
+                    var uv = new Vector2(material.Region.X + (p.Box.X + .5f) * material.Region.Z,
+                        material.Region.Y + (.5f - p.Box.Y) * material.Region.W);
+                    var normal = p.Normal == Vector3.Zero ? p.Normal : _world ? world : Vector3.Normalize(p.Normal);
+                    var position = _world ? Vector3.TransformNormal(p.Box, _boxWorld) : Vector3.Transform(p.Box, fromBox);
+                    _output.Add(new(position + lift, normal, new(1, 1, 1, facing * depth), uv));
+                }
+                // The decal faces the projector. World space has no mirrored model to turn it back.
+                uint flip = reversed != (_world && mirrored) ? 1u : 0;
+                for (uint i = 1; i + 1 < count; i++)
+                    _triangles.AddRange([first, first + i + flip, first + i + 1 - flip]);
+            }
+        }
+
+        public Mesh? Build()
+        {
+            if (_triangles.Count == 0) return null;
+            var result = _output.ToArray();
+            var mesh = new Mesh(result, _triangles.ToArray())
+            {
+                Material = _material.Factors, Maps = _material.Maps, Uv1 = Array.ConvertAll(result, v => v.UV)
+            };
+            Projected.Add(mesh, _material);
+            return mesh;
+        }
     }
 
     private static float Smooth(float edge0, float edge1, float x)
@@ -235,33 +281,63 @@ public static class DecalProjector
         x.X != y.X ? x.X < y.X : x.Y != y.Y ? x.Y < y.Y : x.Z < y.Z;
 }
 
-/// <summary>A decal placed in a <see cref="DecalSet"/>.</summary>
+/// <summary>A decal placed in a <see cref="DecalSet"/>. It can lie on several surfaces.</summary>
 public sealed class Decal
 {
-    internal Decal(string target, int instance, Mesh mesh, DecalMaterial material, int placed, long sequence)
+    // One draw: the part of the decal on one batch instance, or on resident placements that show and hide together.
+    internal sealed class Piece(Mesh mesh, string? id, ResidentVisibility? shown, BatchBounds? bounds, ResidentScene? scene = null)
     {
-        Target = target;
-        Instance = instance;
-        Mesh = mesh;
-        Material = material;
-        Placed = placed;
-        Sequence = sequence;
-        Slot = new DynamicInstances(1);
+        public readonly Mesh Mesh = mesh;
+        public readonly string? Id = id;
+        public readonly ResidentScene? Scene = scene;
+        public readonly ResidentVisibility? Shown = shown;
+        public readonly BatchBounds? Bounds = bounds;
+        public readonly DynamicInstances Slot = new(1);
     }
 
-    /// <summary>The batch ID of the surface the decal is attached to.</summary>
-    public string Target { get; }
+    internal sealed class Attachment(DecalSurface surface)
+    {
+        public readonly DecalSurface Surface = surface;
+        // What a resident surface showed when it was projected onto. Null for other surfaces.
+        public object? State;
+        public List<Piece> Pieces = [];
+    }
+
+    internal Decal(DecalBox box, DecalMaterial material, int placed)
+    {
+        Box = box;
+        Material = material;
+        Placed = placed;
+    }
+
+    internal readonly List<Attachment> Attachments = [];
+
+    // Whether the decal still lies on anything. A decal that does not keeps describing its last surface.
+    internal bool Lies()
+    {
+        if (Attachments.Find(static a => a.Pieces.Count != 0) is not { } first) return false;
+        (Target, Instance, Mesh) = (first.Surface.Target, first.Surface.Instance, first.Pieces[0].Mesh);
+        return true;
+    }
+
+    /// <summary>The batch ID of the first surface the decal lies on, or null when that is resident or in world space.</summary>
+    public string? Target { get; private set; }
     /// <summary>The instance of the target batch whose model matrix carries the decal.</summary>
-    public int Instance { get; }
-    /// <summary>The clipped geometry in the target's space.</summary>
-    public Mesh Mesh { get; }
+    public int Instance { get; private set; }
+    /// <summary>
+    /// The clipped geometry on the first surface. It is in the target's space for a batch, and in world space relative
+    /// to the center of <see cref="Box"/> otherwise.
+    /// </summary>
+    public Mesh Mesh { get; private set; } = null!;
+    /// <summary>The clipped geometry on every surface, one mesh per draw.</summary>
+    public IEnumerable<Mesh> Meshes => Attachments.SelectMany(static a => a.Pieces).Select(static p => p.Mesh);
+    /// <summary>Where the decal was projected.</summary>
+    public DecalBox Box { get; }
     public DecalMaterial Material { get; }
     /// <summary>The tick the decal was placed.</summary>
     public int Placed { get; }
     /// <summary>The tick eviction started its fade, or null.</summary>
     public int? Evicted { get; internal set; }
-    internal long Sequence { get; }
-    internal DynamicInstances Slot { get; }
 
     /// <summary>The tick at which the decal disappears, or null while it lasts until removed.</summary>
     public int? Ends
@@ -286,15 +362,16 @@ public sealed class Decal
 }
 
 /// <summary>
-/// A bounded set of decals attached to batches by ID. Place decals from game state during a tick or a
-/// draw, then call <see cref="Submit"/> once per frame. When more than <see cref="Capacity"/> decals are
-/// live, the oldest fades out over its material's FadeOut. Remove a surface's decals when it is destroyed.
+/// A bounded set of decals attached to batches by ID, to resident placements, to breakable groups or to the world. Place
+/// decals from game state during a tick or a draw, then call <see cref="Submit"/> once per frame. When more than
+/// <see cref="Capacity"/> decals are live, the oldest fades out over its material's FadeOut. Remove a batch's decals when
+/// it is destroyed. Decals on resident surfaces leave when their surface is replaced.
 /// </summary>
 public sealed class DecalSet
 {
     private readonly List<Decal> _decals = [];
     private readonly Dictionary<string, Batch> _targets = new(StringComparer.Ordinal);
-    private long _sequence;
+    private readonly HashSet<ResidentScene> _shown = [];
 
     public DecalSet(int capacity = 64)
     {
@@ -330,9 +407,28 @@ public sealed class DecalSet
     {
         ArgumentException.ThrowIfNullOrEmpty(target);
         ArgumentOutOfRangeException.ThrowIfNegative(instance);
-        var geometry = DecalProjector.Project(mesh, model, box, material);
-        if (geometry == null) return null;
-        var decal = new Decal(target, instance, geometry, material, tick, _sequence++);
+        return Add(box, material, tick, DecalSurface.Of(target, mesh, model, instance));
+    }
+
+    /// <summary>
+    /// Project one decal onto all <paramref name="surfaces"/> inside the box, for example a burn that lies on ground,
+    /// road and wall. It counts once against <see cref="Capacity"/> and meets without a seam where the surfaces do.
+    /// Returns null when the box misses every surface that faces it.
+    /// </summary>
+    public Decal? Add(DecalBox box, DecalMaterial material, int tick, params ReadOnlySpan<DecalSurface> surfaces)
+    {
+        ArgumentNullException.ThrowIfNull(material);
+        material.Validate();
+        box.Validate();
+        var decal = new Decal(box, material, tick);
+        foreach (var surface in surfaces)
+        {
+            var attachment = new Decal.Attachment(surface) { State = surface.State(required: true) };
+            attachment.Pieces = surface.Project(box, material, attachment.State);
+            if (attachment.Pieces.Count != 0 || surface.Reproject) decal.Attachments.Add(attachment);
+        }
+        if (!decal.Lies()) return null;
+        Refresh();
         _decals.Add(decal);
         Live++;
         while (Live > Capacity)
@@ -353,18 +449,43 @@ public sealed class DecalSet
         return decal;
     }
 
-    /// <summary>Remove every decal on a surface, for example when a wall is destroyed. Returns the count.</summary>
-    public int Remove(string target)
+    // Take decals off resident surfaces that no longer show what they were projected onto, or project them again.
+    private void Refresh()
     {
-        int removed = 0;
         for (int i = _decals.Count - 1; i >= 0; i--)
         {
-            if (_decals[i].Target != target) continue;
+            var decal = _decals[i];
+            foreach (var attachment in decal.Attachments)
+            {
+                if (!attachment.Surface.IsResident) continue;
+                var state = attachment.Surface.State(required: false);
+                if (ReferenceEquals(state, attachment.State)) continue;
+                attachment.State = state;
+                attachment.Pieces = attachment.Surface.Reproject && state != null
+                    ? attachment.Surface.Project(decal.Box, decal.Material, state) : [];
+            }
+            if (decal.Lies()) continue;
             Drop(i);
-            removed++;
+            RemovedCount++;
         }
-        RemovedCount += removed;
-        return removed;
+    }
+
+    /// <summary>
+    /// Take every decal off the batch with this ID, for example when a wall is destroyed. A decal that also lies on other
+    /// surfaces stays there. Returns the number of decals that lay on it.
+    /// </summary>
+    public int Remove(string target)
+    {
+        int touched = 0;
+        for (int i = _decals.Count - 1; i >= 0; i--)
+        {
+            if (_decals[i].Attachments.RemoveAll(a => a.Surface.Target == target) == 0) continue;
+            touched++;
+            if (_decals[i].Lies()) continue;
+            Drop(i);
+            RemovedCount++;
+        }
+        return touched;
     }
 
     public bool Remove(Decal decal)
@@ -407,9 +528,11 @@ public sealed class DecalSet
     }
 
     /// <summary>
-    /// Expire finished decals and draw the rest at <paramref name="tick"/>, which may be fractional. Each decal follows the current
-    /// model matrix of its target batch in <paramref name="scene"/>. A decal whose target is absent this
-    /// frame, for example culled, is skipped but kept. Decals draw in the transparent pass in placement
+    /// Expire finished decals and draw the rest at <paramref name="tick"/>, which may be fractional. Call it after
+    /// everything the decals lie on is in <paramref name="scene"/>, including resident scenes. A decal on a batch follows
+    /// the batch's current model matrix. One on a resident surface draws while its placement is in range, and leaves in
+    /// the frame that shows a replacement. A decal whose surface is absent this frame, for example culled, is skipped but
+    /// kept. Decals draw in the transparent pass in placement
     /// order, after decals already submitted and before the scene's other transparent batches.
     /// <see cref="Scene.SortTransparent"/> leaves them in place. Returns the number of decals drawn.
     /// </summary>
@@ -417,9 +540,11 @@ public sealed class DecalSet
     {
         ArgumentNullException.ThrowIfNull(scene);
         Expire((int)MathF.Floor(tick));
+        Refresh();
         if (_decals.Count == 0) return 0;
         var batches = scene.Batches;
         _targets.Clear();
+        _shown.Clear();
         int insert = batches.Count;
         for (int i = 0; i < batches.Count; i++)
         {
@@ -427,17 +552,36 @@ public sealed class DecalSet
             if (insert == batches.Count && (batch.Passes & RenderPass.Transparent) != 0 && batch.Instances.Length > 0
                 && !DecalProjector.IsDecal(batch.Mesh))
                 insert = i;
+            if (batch.Resident is { } page) _shown.Add(page.Owner);
             if (batch.Id != null && (batch.Passes & RenderPass.Color) != 0) _targets.TryAdd(batch.Id, batch);
         }
         int drawn = 0;
         foreach (var decal in _decals)
         {
-            if (!_targets.TryGetValue(decal.Target, out var target) || decal.Instance >= target.Instances.Length) continue;
             float opacity = decal.Opacity(tick);
             if (opacity <= 0) continue;
-            var instance = target.Instances[decal.Instance];
-            decal.Slot[0] = new(instance.Model, new(1, 1, 1, opacity));
-            batches.Insert(insert + drawn++, decal.Slot.Bind(decal.Mesh, RenderPass.Transparent) with { Id = decal.Target });
+            var color = new Vector4(1, 1, 1, opacity);
+            int first = insert;
+            foreach (var attachment in decal.Attachments)
+            {
+                Matrix4x4 model;
+                if (attachment.Surface.Target is { } id)
+                {
+                    if (!_targets.TryGetValue(id, out var target) || attachment.Surface.Instance >= target.Instances.Length) continue;
+                    model = target.Instances[attachment.Surface.Instance].Model;
+                }
+                else model = Matrix4x4.CreateTranslation(decal.Box.Center);
+                foreach (var piece in attachment.Pieces)
+                {
+                    if (piece.Scene != null && !_shown.Contains(piece.Scene)) continue;
+                    piece.Slot[0] = new(model, color);
+                    batches.Insert(insert++, piece.Slot.Bind(piece.Mesh, RenderPass.Transparent) with
+                    {
+                        Id = piece.Id, Bounds = piece.Bounds, Shown = piece.Shown
+                    });
+                }
+            }
+            if (insert != first) drawn++;
         }
         return drawn;
     }

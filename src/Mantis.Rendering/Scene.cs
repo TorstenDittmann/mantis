@@ -158,6 +158,8 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
 {
     public RenderPass Passes { get; init; } = RenderPass.Both;
     internal ResidentPage? Resident { get; init; }
+    // Draw only while a resident placement does. Decals set it, so a mark hides with the level it lies on.
+    internal ResidentVisibility? Shown { get; init; }
     /// <summary>
     /// The instances stay in place even when visibility changes the batch's draw slot. Exclude these
     /// transforms from motion history matching in both directions. Camera and vertex motion still apply.
