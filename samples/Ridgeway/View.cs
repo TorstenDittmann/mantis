@@ -15,16 +15,23 @@ internal sealed class View : IDisposable
     private readonly TerrainGeometry _ground;
     private readonly TerrainFoliage _plants;
     private readonly VoxelGeometry _wall;
+    private readonly Terrain _land;
     private readonly Mesh _box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
 
     public View(ProjectGame game)
     {
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
-        _plants = Plants.Create(game, assets);
-        _ground = new(game.Terrain)
+        _land = game.Terrain;
+        if (Timing.Has("wide"))
+        {
+            _land = new(ProjectGame.WideHeight, capacity: 1024);
+            _land.Stream(new(30, 5), 330);
+        }
+        _plants = Plants.Create(game, assets, _land);
+        _ground = new(_land)
         {
             Materials = game.Materials,
-            Shading = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
+            Shading = Timing.Has("flatground") ? null : assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
                 .With("turf", GroundTextures.Turf).With("stone", GroundTextures.Stone).With("earth", GroundTextures.Earth),
         };
         _wall = new(game.Voxels, id => id == 1 ? new(.62f, .42f, .3f, 1) : new(.52f, .33f, .24f, 1));
@@ -43,17 +50,22 @@ internal sealed class View : IDisposable
         var target = feet + new Vector3(7, 1, -2);
         var eye = target + new Vector3(-30, 32, 17);
         // Stay above the hills between the camera and the courier.
-        eye.Y = Max(eye.Y, game.Terrain.Height(eye.X, eye.Z) + 6);
+        if (Timing.Has("low"))
+        {
+            eye = feet + new Vector3(-7, 3, 1);
+            target = feet + new Vector3(10, 1.8f, .4f);
+        }
+        eye.Y = Max(eye.Y, game.Terrain.Height(eye.X, eye.Z) + (Timing.Has("low") ? 1.7f : 6));
         var scene = new Scene
         {
             ViewProjection = new CameraPose(eye, target, 42 * PI / 180).ViewProjection(aspect, .5f, 260),
             ClearColor = new(Sky, 1),
             Lighting = new(Lighting.DirectionalShadow(target, Sun, 60), new(eye, seconds), new(Sun, 1), new(Sky, .016f), default),
-            SunShadows = new SunShadows { Distance = 120 },
-            Wind = wind,
+            SunShadows = Timing.Has("noshadows") ? null : new SunShadows { Distance = Timing.Value("sundistance", 120) },
+            Wind = Timing.Has("still") ? null : wind,
             PlantContacts = game.Pressed.At(feet, blend),
         };
-        _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
+        if (!Timing.Has("noground")) _ground.AppendVisible(scene, (int)(1080 * aspect), 1080);
         _plants.Append(scene);
         _wall.AppendVisible(scene);
 

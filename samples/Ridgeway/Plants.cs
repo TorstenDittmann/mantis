@@ -9,19 +9,20 @@ namespace MantisProject;
 /// <summary>Meshes of the grass, the shrubs and the pines, and how far each is drawn.</summary>
 internal static class Plants
 {
-    public static TerrainFoliage Create(ProjectGame game, Assets assets)
+    public static TerrainFoliage Create(ProjectGame game, Assets assets, Terrain land)
     {
         var green = new PbrMaterial(Vector4.One, 0, .9f) { Translucency = new(.4f, .5f, .2f), TranslucencyDepth = .5f };
         var plant = assets.Surface("plant").CreateMaterial(green);
         // How far the top of each plant moves with its trunk, its branches, its leaves and under a foot, in a wind of ten
         // units per second. Then its height and how fast it sways.
         Vector4 grass = new(.4f, 0, .012f, 1.1f), shrub = new(.12f, .1f, .012f, .3f), pine = new(.7f, .12f, .012f, 0);
-        var blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("bend", grass).With("stem", new Vector4(.7f, 3.2f, 0, 0));
-        var leaves = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", shrub).With("stem", new Vector4(.9f, 2.6f, 0, 0));
-        var needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", pine).With("stem", new Vector4(6.4f, 1.5f, 0, 0));
+        ShaderMaterial? blades = plant.With("leaf", new Vector4(.75f, 1, 0, 0)).With("bend", grass).With("stem", new Vector4(.7f, 3.2f, 0, 0));
+        ShaderMaterial? leaves = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", shrub).With("stem", new Vector4(.9f, 2.6f, 0, 0));
+        ShaderMaterial? needles = plant.With("leaf", new Vector4(0, 1, 0, 0)).With("bend", pine).With("stem", new Vector4(6.4f, 1.5f, 0, 0));
+        if (Timing.Has("plain")) blades = leaves = needles = null;
         // From about 70 meters on, a pine is a picture of itself on twelve triangles. The surface function does not run
         // while it is taken, so repeat what plant.glsl reads from the vertex colors.
-        var far = Impostor.Bake([Pine(11, 6, needles)], new()
+        var far = Impostor.Bake([Timing.Has("rich") ? Pine(28, 25, needles) : Pine(11, 6, needles)], new()
         {
             Sway = new(pine.X, 6.4f, 1.5f), Shade = static (Mesh _, ref ImpostorSample s) =>
             {
@@ -29,10 +30,16 @@ internal static class Plants
                 if (s.VertexColor.X > s.VertexColor.Y) s.Thinness = 0;
             }
         });
-        return new(game.Terrain,
+        bool rich = Timing.Has("rich");
+        FoliageLevel[] pines = [new(0, rich ? Pine(28, 25, needles) : Pine(11, 6, needles)), new(.03f, rich ? Pine(14, 12, needles) : Pine(7, 4, needles)), new(far.Error, far.Mesh)];
+        if (Timing.Has("noimpostor")) pines = pines[..2];
+        if (Timing.Has("nolevels")) pines = pines[..1];
+        if (Timing.Has("onlyimpostor")) pines = [new(0, far.Mesh)];
+        var layers = new[]
+        {
             new FoliageLayer(game.Grass, new FoliageLevel(0, Tuft(7, true, blades)), new FoliageLevel(.02f, Tuft(5, false, blades)))
             {
-                Reach = 75, Dense = .35f, Tilt = 1, Sway = Sway(grass, 1.5f, 0),
+                Reach = Timing.Value("grassreach", 75), Dense = .35f, Tilt = 1, Sway = Sway(grass, 1.5f, 0),
                 Tint = p => Vector3.Lerp(new(.75f, .9f, .7f), new(1.35f, 1.15f, .8f), p.Rank * .4f + p.Turn * .3f),
             },
             // Near shadows move with the plants. Far ones stand still, so the sun's maps are drawn once.
@@ -42,13 +49,20 @@ internal static class Plants
                 SwayingShadow = Shrub(0, leaves), SwayCascades = 2,
                 Tint = p => Vector3.Lerp(new(.8f, .95f, .8f), new(1.3f, 1.1f, .8f), p.Turn),
             },
-            new FoliageLayer(game.Pines, new FoliageLevel(0, Pine(11, 6, needles)), new FoliageLevel(.03f, Pine(7, 4, needles)),
-                new FoliageLevel(far.Error, far.Mesh))
+            new FoliageLayer(Timing.Pines(game.Pines), pines)
             {
-                Reach = 260, Dense = .7f, Sway = Sway(pine, 1.5f, 1.6f), Shadow = Pine(4, 1, null), ShadowReach = 110,
+                Reach = Timing.Value("pinereach", 260), Dense = .7f, Sway = Sway(pine, 1.5f, 1.6f), Shadow = Pine(4, 1, null), ShadowReach = Timing.Value("pineshadowreach", 110),
                 SwayingShadow = Pine(4, 1, needles), SwayCascades = 2,
                 Tint = p => Vector3.Lerp(new(.75f, .85f, .85f), new(1.2f, 1.15f, .85f), p.Turn),
-            });
+            },
+        };
+        string[] names = ["grass", "shrubs", "pines"];
+        for (int i = 0; i < layers.Length; i++)
+        {
+            if (Timing.Has("still")) layers[i] = layers[i] with { SwayingShadow = null };
+            if (Timing.Has("nocasters")) layers[i] = layers[i] with { Shadow = null, SwayingShadow = null };
+        }
+        return new(land, [.. layers.Where((_, i) => !Timing.Has("no" + names[i]) && !Timing.Has("noplants"))]);
     }
 
     // How far the largest plant of a layer can leave its mesh in the strongest gust.
@@ -56,7 +70,7 @@ internal static class Plants
         scale * WindField.Reach(bend.X, bend.Y * width, bend.Z, bend.W, 1.5f * ProjectGame.Weather.Wind(0).Velocity.Length());
 
     // Vertex alpha is how open a point is to the sky.
-    private static Mesh Tuft(int blades, bool curved, ShaderMaterial material)
+    private static Mesh Tuft(int blades, bool curved, ShaderMaterial? material)
     {
         var vertices = new List<Vertex>();
         var indices = new List<uint>();
@@ -83,7 +97,7 @@ internal static class Plants
             vertices.Add(new(root + lean + new Vector3(0, height, 0), normal, high, default));
             indices.AddRange([first, first + 2, first + 1]);
         }
-        return new([.. vertices], [.. indices]) { Shading = material };
+        return new([.. vertices], [.. indices]) { Shading = material, Material = material == null ? new PbrMaterial(Vector4.One, 0, 1) : null };
     }
 
     private static Mesh Shrub(int detail, ShaderMaterial? material)
