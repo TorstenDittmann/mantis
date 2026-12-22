@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Mantis.Core;
 
 /// <summary>
@@ -72,6 +74,9 @@ public abstract class Simulation<TInput, TState, TEvent>
     }
 
     /// <summary>Advance with one input (default means idle). Returns false if already complete.</summary>
+    // Once a game has run for a while, .NET inlines OnTick into its caller, and a crash report then
+    // has no line that names the game. Leaving this small caller unoptimized prevents that.
+    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.NoOptimization)]
     public bool Step(TInput input = default)
     {
         if (!BeginTick()) return false;

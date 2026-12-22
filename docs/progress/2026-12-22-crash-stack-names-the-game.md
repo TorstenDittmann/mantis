@@ -1,0 +1,3 @@
+**Crash reports name the game's tick after a long run.** Follow-up to the [crash reports](2026-12-22-crash-reports.md). `ACrashInATickIsReportedAndHappensAgainFromTheReport` failed once on Windows because the stack had no `OnCommand` line.
+
+After many ticks .NET inlined `OnTick` and `OnCommand` into the engine methods that call them, so real reports lost the line too. `Simulation.Step`, `CommandGame.StepValidated` and `CommandGame.OnTick` are now left unoptimized, which keeps the call. They run once per tick and do almost nothing themselves. `ACrashAfterALongRunStillNamesTheGame` covers both kinds of game and fails without the change. Other small game methods can still be inlined, which the [guide](../crash-reports.md#limits) says.
