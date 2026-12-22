@@ -21,9 +21,9 @@ internal sealed partial class GameProject
     internal static readonly string[] AllTargets = ["win-x64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"];
     private const string ExportUsage =
         "Expected export desktop --out DIR [--target all|RID,...] [--assets embedded|packs] [--archive], " +
-        "or export web --out DIR [--assets embedded|packs] [--aot|--no-aot].";
+        "or export web --out DIR [--assets files|embedded|packs] [--aot|--no-aot].";
 
-    internal sealed record ExportOptions(string Platform, string Out, string[] Targets, bool? Packs, bool Archive, bool? Aot);
+    internal sealed record ExportOptions(string Platform, string Out, string[] Targets, string? Assets, bool Archive, bool? Aot);
 
     internal static ExportOptions ParseExport(string[] args, bool? aot)
     {
@@ -49,7 +49,8 @@ internal sealed partial class GameProject
             }
         }
         if (output == null) throw new ArgumentException(ExportUsage);
-        if (assets is not (null or "embedded" or "packs")) throw new ArgumentException("--assets expects embedded or packs.");
+        if (assets is not (null or "embedded" or "packs") && !(assets == "files" && platform == "web"))
+            throw new ArgumentException(platform == "web" ? "--assets expects files, embedded or packs." : "--assets expects embedded or packs.");
         string[] list = targets == null ? [] : targets == "all" ? AllTargets
             : targets.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         foreach (string target in list)
@@ -57,17 +58,25 @@ internal sealed partial class GameProject
                 throw new ArgumentException($"Unknown target '{target}'. Expected all or {string.Join(", ", Targets)}.");
         if (list.Distinct().Count() != list.Length) throw new ArgumentException("Name each target once.");
         if (archive && list.Length == 0) throw new ArgumentException("--archive needs --target.");
-        return new(platform, output, list, assets == null ? null : assets == "packs", archive, aot);
+        return new(platform, output, list, assets, archive, aot);
     }
 
     private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token, params string[] extra)
     {
-        bool packs = options.Packs ?? File.Exists(Path.Combine(_path, "Assets", AssetGroups.FileName));
-        if (packs && !File.ReadAllText(ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal))
+        bool grouped = File.Exists(Path.Combine(_path, "Assets", AssetGroups.FileName));
+        bool separable = File.ReadAllText(ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal);
+        // Older projects embed their assets in every build. Those without groups keep exporting that way.
+        string kind = options.Assets ?? (options.Platform == "web" && (separable || grouped) ? "files" : grouped ? "packs" : "embedded");
+        bool packs = kind == "packs", files = kind == "files";
+        if (kind != "embedded" && !separable)
             throw new ArgumentException($"{Path.GetFileName(ProjectFile)} embeds Assets/ in every build. Add Condition=\"'$(MantisAssetPacks)' != 'true'\" " +
-                "to its EmbeddedResource, as in a new project, to export asset packs.");
+                "to its EmbeddedResource, as in a new project, to export assets outside the game.");
+        if (kind != "embedded" && ReadsResources())
+            error.WriteLine("This game reads its assembly's resources, but the export keeps Assets/ outside the assembly. " +
+                "Read those files with Assets.Open(assembly, path), or pass --assets embedded.");
         string project = Prepare(options.Platform);
-        string[] properties = [.. extra, .. packs ? (string[])["-p:MantisAssetPacks=true"] : []];
+        string[] properties = [.. extra, .. kind != "embedded" ? (string[])["-p:MantisAssetPacks=true"] : [],
+            .. files ? (string[])["-p:MantisAssetFiles=true"] : []];
         // Compile a generated desktop host ahead of time, so its first frames do not wait for the JIT. Pass this only
         // here, because in the host project it would add the compiler package to every development build's restore.
         if (options.Platform == "desktop" && _owned == null &&
@@ -77,10 +86,28 @@ internal sealed partial class GameProject
         if (options.Targets.Length == 0)
         {
             return Hosts.Export(options.Platform, options.Out, output, project, _root, token, options.Aot, error, properties,
-                directory => { if (packs) AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)); },
-                packs ? "packs" : "embedded", Executable);
+                directory =>
+                {
+                    if (packs) AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder));
+                    if (files) Link(Path.Combine(directory, "index.html"), AssetFiles.Write(assets, Path.Combine(directory, AssetPacks.Folder)));
+                },
+                kind, Executable);
         }
         return ExportTargets(options, project, properties, packs, output, token);
+    }
+
+    // Such a game passes its checks, which embed the assets, and then misses them in the export.
+    private bool ReadsResources() => Directory.EnumerateFiles(_path, "*.cs", SearchOption.AllDirectories)
+        .Where(f => !Path.GetRelativePath(_path, f).Replace('\\', '/').Split('/').Any(part => part is "obj" or "bin" or "Art"))
+        .Any(f => File.ReadAllText(f).Contains("GetManifestResourceStream", StringComparison.Ordinal));
+
+    // The page names its index, so a new release never pairs with the index of an earlier one from a cache.
+    private static void Link(string page, string index)
+    {
+        string html = File.ReadAllText(page);
+        int at = html.IndexOf("</head>", StringComparison.Ordinal);
+        if (at < 0) throw new IOException("The web export has no page to extend.");
+        File.WriteAllText(page, html.Insert(at, $"  <meta name=\"mantis-assets\" content=\"{AssetPacks.Folder}/{index}\">\n"));
     }
 
     private int ExportTargets(ExportOptions options, string project, string[] properties, bool packs, TextWriter output, CancellationToken token)

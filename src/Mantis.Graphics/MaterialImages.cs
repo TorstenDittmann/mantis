@@ -28,6 +28,17 @@ public partial class GpuHost
         var details = _refinements ??= new();
         if (details.TryGetValue(image, out var current) && current.Levels >= PreparedTexture.LevelCount(width, height)) return;
         details.AddOrUpdate(image, preview.RestoreLevels(format, width, height, prefix));
+        // Cached sun depth holds cutouts drawn with the preview's alpha.
+        if (preview.Role == TextureRole.Color) _staticValid = 0;
+    }
+
+    /// <summary>The encoding this device would use of those a prepared texture has, in order of preference.</summary>
+    public TextureFormat PreferredEncoding(IReadOnlyList<TextureFormat> formats, int width, int height)
+    {
+        foreach (var format in formats)
+            if (Samples(format, false, width, height, out _)) return format;
+        // The host decodes the first encoding on the CPU.
+        return formats[0];
     }
 
     /// <summary>Whether this renderer can sample ASTC when BC is unavailable.</summary>
@@ -158,22 +169,27 @@ public partial class GpuHost
     {
         foreach (var chain in prepared.Chains)
         {
-            GPUTextureFormat? format = chain.Format switch
-            {
-                TextureFormat.Bc7 => srgb ? GPUTextureFormat.BC7RGBAUnormSRGB : GPUTextureFormat.BC7RGBAUnorm,
-                TextureFormat.Bc5 when !srgb => GPUTextureFormat.BC5RGUnorm,
-                TextureFormat.Astc4x4 => srgb ? GPUTextureFormat.ASTC4X4UnormSRGB : GPUTextureFormat.ASTC4X4Unorm,
-                TextureFormat.Rgba8 => srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba,
-                _ => null
-            };
-            if (format is not { } supported || (chain.Format != TextureFormat.Rgba8 && (prepared.Width % 4 != 0 || prepared.Height % 4 != 0))
-                || !GPUTextureSupportsFormat(_device, supported, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler))
-                continue;
+            if (!Samples(chain.Format, srgb, prepared.Width, prepared.Height, out var supported)) continue;
             PreparedEncoding = chain.Format.ToString().ToLowerInvariant();
             return (chain, supported);
         }
         PreparedEncoding = "rgba8";
         return (prepared.Fallback, srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba);
+    }
+
+    private bool Samples(TextureFormat encoding, bool srgb, int width, int height, out GPUTextureFormat format)
+    {
+        GPUTextureFormat? known = encoding switch
+        {
+            TextureFormat.Bc7 => srgb ? GPUTextureFormat.BC7RGBAUnormSRGB : GPUTextureFormat.BC7RGBAUnorm,
+            TextureFormat.Bc5 when !srgb => GPUTextureFormat.BC5RGUnorm,
+            TextureFormat.Astc4x4 => srgb ? GPUTextureFormat.ASTC4X4UnormSRGB : GPUTextureFormat.ASTC4X4Unorm,
+            TextureFormat.Rgba8 => srgb ? GPUTextureFormat.R8G8B8A8UnormSRGB : Rgba,
+            _ => null
+        };
+        format = known ?? default;
+        return known != null && (encoding == TextureFormat.Rgba8 || (width % 4 == 0 && height % 4 == 0))
+            && GPUTextureSupportsFormat(_device, format, GPUTextureType.TextureType2D, GPUTextureUsageFlags.Sampler);
     }
 
     private nint CreateSampler(SamplerKey key)

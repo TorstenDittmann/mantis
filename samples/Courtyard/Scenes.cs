@@ -16,10 +16,6 @@ internal static class Scenes
     {
         var assembly = typeof(ProjectGame).Assembly;
         using var manifest = new MemoryStream(Encoding.UTF8.GetBytes("{\"scenes\":{\"" + name + "\":\"" + name + ".glb\"}}"));
-        return Assets.Load(manifest, path =>
-        {
-            var file = assembly.GetManifestResourceNames().FirstOrDefault(n => n.Replace('\\', '/') == "Assets/" + path);
-            return file == null ? null : assembly.GetManifestResourceStream(file);
-        }).Scene(name);
+        return Assets.Load(manifest, path => Assets.Open(assembly, path)).Scene(name);
     });
 }

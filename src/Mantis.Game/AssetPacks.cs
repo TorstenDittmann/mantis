@@ -68,6 +68,12 @@ public static class AssetPacks
         return Location;
     }
 
+    /// <summary>Use another source for games that embed no assets.</summary>
+    internal static void Mount(AssetSource source)
+    {
+        lock (Gate) (_mounted, _searched, Location) = (source, true, null);
+    }
+
     /// <summary>Forget mounted packs, for tests.</summary>
     public static void Reset()
     {
