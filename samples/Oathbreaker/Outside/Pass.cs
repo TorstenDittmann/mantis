@@ -62,7 +62,7 @@ internal static class Pass
             s => Crag.Sheet(s, 40, 60, (u, v) => { float x = -13 + 18 * u, top = RoadHigh - .6f, y = top - 118 * Pow(1 - v, 1.5f), down = top - y; return new(x, y, CliffEnd + .5f - .12f * down - 1.2f * Relief.Smooth(0, 4, down)); }, (_, v) => .4f + 6 * Relief.Smooth(1, .8f, v), 8, 53),
             // The way back is buried.
             s => { var dice = new Dice(71); for (int k = 0; k < 26; k++) { float size = dice.Range(1.2f, 4.6f); Crag.Boulder(s, new(dice.Range(-5, 7), RoadLow + dice.Range(-.6f, 2.6f), dice.Range(170.6f, 180)), new Vector3(size, size * dice.Range(.6f, .95f), size * dice.Range(.7f, 1.1f)), 500 + k, 0); } },
-            Mount,
+            Mount, Stakes.Rock,
         };
         var built = parts.AsParallel().AsOrdered().Select(p => { var s = new Shape(); p(s); return s; }).ToArray();
         foreach (var s in built) land.Add(new Batch(s.Finish(StoneLook.Rock), [new(Matrix4x4.Identity, Vector4.One)]));

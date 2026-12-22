@@ -37,7 +37,7 @@ internal sealed partial class Outside : Place
         var clock = System.Diagnostics.Stopwatch.StartNew(); var far = new Gothic(); var land = new ResidentScene();
         // Only walls and ground keep light away. Things that stand about would darken themselves.
         var stone = new Masonry(StoneLook.Weathered) { Light = new(_walls), Walked = Walked };
-        PassThings.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
+        PassThings.Build(stone); Stakes.Build(stone); Crossing.Build(stone, far); Gatehouse.Build(stone);
         Curtain.Build(stone); Ward.Build(stone); BellTower.Build(stone); Sanctuary.Build(stone, far); var door = new Masonry(StoneLook.Weathered) { Light = stone.Light }; Sanctuary.BuildDoor(door);
         long laid = clock.ElapsedMilliseconds; stone.Finish(); door.Finish(); long finished = clock.ElapsedMilliseconds;
         Pass.Rocks(land); PassThings.Firs(land);
