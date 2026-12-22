@@ -6,7 +6,7 @@ using static MantisProject.Layout;
 namespace MantisProject;
 
 /// <summary>
-/// How the great hall comes down. A pillar cracks at the first heavy blow and breaks at the second. Its drums topple, the vault above it
+/// How the great hall comes down. A pillar cracks at the first heavy blow and breaks at the second, or at once when the blow is terrible. Its drums topple, the vault above it
 /// follows stone by stone, and what lands stays: it is ground to climb, cover to hide behind, and never a wall around anybody. The rules
 /// run this and the picture only reads it.
 /// </summary>
@@ -14,6 +14,8 @@ internal sealed class Ruin
 {
     /// <summary>So many pillars carry the roof. When they are gone the morning can come in.</summary>
     public const int Enough = 6;
+    /// <summary>From this force on one blow is enough.</summary>
+    public const float Terrible = 31;
 
     /// <summary>A stone that has left its place.</summary>
     public sealed class Loose
@@ -65,8 +67,8 @@ internal sealed class Ruin
             var foot = HallStones.Foot(p); if (_hurt[p] == 2 || Vector2.Distance(new(at.X, at.Z), new(foot.X, foot.Z)) > 1.35f) continue;
             // One swing is one blow, however many ticks it takes to pass through.
             if (_time - _struck[p] < 24 && _struck[p] > 0) return true; _struck[p] = Math.Max(1, _time); var way = direction with { Y = 0 }; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.UnitZ;
-            if (_hurt[p]++ == 0) { world.Say("rubble", at, -way, 1); for (int i = 0; i < 5; i++) Chip(at - way * .15f + Dice3() * .25f, -way * (1.2f + 2 * Dice()) + Dice3() * 1.4f, .42f + .3f * Dice()); }
-            else Topple(world, p, at, way);
+            if (_hurt[p]++ == 0 && force < Terrible) { world.Say("rubble", at, -way, 1); for (int i = 0; i < 5; i++) Chip(at - way * .15f + Dice3() * .25f, -way * (1.2f + 2 * Dice()) + Dice3() * 1.4f, .42f + .3f * Dice()); }
+            else { _hurt[p] = 2; Topple(world, p, at, way); }
             return true;
         }
         return false;

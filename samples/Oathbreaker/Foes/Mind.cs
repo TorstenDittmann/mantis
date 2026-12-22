@@ -159,6 +159,8 @@ internal abstract class Mind : IMind
 
     protected bool Striking => _plan != null;
     public Plan? Now => _plan?.What;
+    /// <summary>What it will press next in the attack that it is in, or null after the last one.</summary>
+    protected Act? Coming => _plan is { } p && p.Step < p.What.Acts.Length ? p.What.Acts[p.Step] : null;
 
     /// <summary>Choose an attack that could begin near this distance. The one before is less likely.</summary>
     protected Plan? Pick(float distance, float slack = 0)

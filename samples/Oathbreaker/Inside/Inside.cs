@@ -42,6 +42,8 @@ internal sealed class Inside : Place
     }
 
     private readonly Ruin _ruin = new();
+    /// <summary>The state of the great hall, for a mind that wants to know which pillars still stand.</summary>
+    public Ruin Ruin => _ruin;
     public override void Reset() => _ruin.Reset();
     public override void Tick(World world) => _ruin.Tick(world);
     public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);

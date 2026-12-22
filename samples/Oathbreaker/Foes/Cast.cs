@@ -23,6 +23,8 @@ internal static class Cast
         Sleeper(world, "strigoi-4", new(-6.5f, CryptFloor, -31), PI / 2, 304); Hanger(world, "strigoi-5", new(-2, CryptCeiling, -29), 0, 305);
         // The chapel: Toma, the Reader of the Office.
         Brother(world, "toma", Brothers.Office, new(0, 0, -34), 0, 203, (new(-ChapelHalf, -1, ChapelNorth), new(ChapelHalf, 3, ChapelSouth)));
+        // The hall: the lord. He sits until the story lets him rise, and kneels when he is beaten.
+        world.Foes.Add(new("radu", Throne, 0, Radu.Duel) { Kneels = true, Mind = new RaduMind(new(Throne, 0) { After = "radu-risen", Sees = 80, View = 180, Hears = 3, Room = (new(-HallHalf, 1, HallNorth), new(HallHalf, 6, HallSouth)) }, 900) });
     }
 
     private static float Road(float z) => float.Lerp(RoadHigh, RoadLow, Math.Clamp((z - RoadTop) / (RoadFoot - RoadTop), 0, 1));

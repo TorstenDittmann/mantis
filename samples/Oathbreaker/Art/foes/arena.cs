@@ -1,19 +1,10 @@
 #!/usr/bin/env dotnet
 // Let a knight of adjustable skill fight the vampires hundreds of times without drawing anything, and report who wins and how.
-// Usage: dotnet run -c Release samples/Oathbreaker/Art/foes/arena.cs -- [ROUNDS] [FIGHT...]   Fights: ilie matei toma thralls thrall strigoi crypt radu
-// With --trace it tells one fight of each kind blow by blow.
-#:project ../../../../src/Mantis.Game/Mantis.Game.csproj
+// Usage: dotnet run -c Release samples/Oathbreaker/Art/foes/arena.cs -- [ROUNDS] [FIGHT...]   Fights: ilie matei toma thralls thrall strigoi crypt radu (on plain ground) hall (radu in his house)
+// With --player the Fight piece's own bot plays the knight, which reads later and is greedier. With --trace it tells one fight of each kind blow by blow, and --skill=.8 tries only that one.
+#:project ../../Game.csproj
 #:property PublishAot=false
 #:property NoWarn=CS0162;CS0649
-#:include ../../*.cs
-#:include ../../Body/*.cs
-#:include ../../Fight/*.cs
-#:include ../../Foes/*.cs
-#:include ../../Knight/*.cs
-#:include ../../Inside/*.cs
-#:include ../../Outside/*.cs
-#:include ../../Night/*.cs
-#:include ../../Sound/*.cs
 using System.Diagnostics;
 using System.Numerics;
 using MantisProject;
@@ -21,15 +12,18 @@ using MantisProject;
 bool trace = args.Contains("--trace"); int rounds = args.Where(a => int.TryParse(a, out _)).Select(int.Parse).FirstOrDefault(trace ? 1 : 40);
 var wanted = args.Where(a => !a.StartsWith('-') && !int.TryParse(a, out _)).ToArray(); if (wanted.Length == 0) wanted = ["thrall", "thralls", "strigoi", "crypt", "ilie", "matei", "toma"];
 foreach (string name in wanted)
-    foreach (float skill in trace ? (float[])[.6f] : [.25f, .5f, .75f, .95f])
+    foreach (float skill in args.FirstOrDefault(a => a.StartsWith("--skill=")) is { } only ? (float[])[float.Parse(only[8..])] : trace ? [.6f] : [.25f, .5f, .75f, .95f])
     {
         int won = 0, ticks = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
         Parallel.For(0, rounds, new ParallelOptions { MaxDegreeOfParallelism = trace ? 1 : 3 }, round =>
         {
-            var world = Stage(name, round); var bot = new Bot(skill, round * 7 + 5); var mine = new Dictionary<string, (int, int, int)>(); int t = 0; var last = new Dictionary<Fighter, (Move?, float)>();
+            var world = Stage(name, round); var bot = new Fencer(skill, round * 7 + 5); var player = args.Contains("--player") ? new Bot(skill, (uint)round * 7 + 5) : null; var mine = new Dictionary<string, (int, int, int)>(); int t = 0; var last = new Dictionary<Fighter, (Move?, float)>();
             for (; t < 60 * 180 && world.Hero.Alive && world.Foes.Any(f => f.Alive); t++)
             {
-                world.Advance(bot.Think(world));
+                long began = Stopwatch.GetTimestamp(); world.Advance(player?.Think(world.Hero, world) ?? bot.Think(world)); double spent = Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (trace && t > 100 && spent > 12) Tell($"    slow: {spent:0} ms");
+                // The story breaks the roof open when the lord cannot be hurt any further.
+                if (world.Facts.Contains("roof-open")) { world.Facts.Add("dawn"); world.Facts.Add("radu-burns"); }
+                if (name == "radu" && world.Facts.Contains("radu-smashes") && world.Foes.Any(f => f.Floor > 0 && f.Health <= f.Floor)) world.Facts.Add("radu-burns");
                 foreach (var foe in world.Foes) { var before = last.GetValueOrDefault(foe); if (foe.Motion is { } m && (m != before.Item1 || foe.At < before.Item2)) { Count(m.Name, 1, 0, 0); if (trace) Tell($"{foe.Id} {m.Name} at {Vector3.Distance(foe.Feet, world.Hero.Feet):0.0} m, he does {world.Hero.Doing} {world.Hero.Motion?.Name}"); } last[foe] = (foe.Motion, foe.At); }
                 foreach (var cue in world.Cues)
                 {
@@ -43,21 +37,22 @@ foreach (string name in wanted)
             lock (gate) { if (world.Hero.Alive && t < 60 * 180) { won++; left += world.Hero.Health; } else if (world.Hero.Alive) stuck++; ticks += t; foreach (var (k, v) in mine) { var old = blows.GetValueOrDefault(k); blows[k] = (old.Begun + v.Item1, old.Hit + v.Item2, old.Stopped + v.Item3); } }
         });
         worst = clock.ElapsedMilliseconds; Console.WriteLine($"{name,-8} skill {skill:0.00}  won {100f * won / rounds,4:0}%  {ticks / 60f / rounds,5:0.0} s  health left {(won > 0 ? left / won : 0),3:0}  {(stuck > 0 ? $"{stuck} without an end  " : "")}{1000f * worst * 3 / Math.Max(1, ticks),4:0} us a tick");
-        if (skill is .5f or .6f) Console.WriteLine("           " + string.Join("  ", blows.Select(b => $"{b.Key} {b.Value.Begun / (float)rounds:0.0}x {100f * b.Value.Hit / Math.Max(1, b.Value.Begun):0}%/{100f * b.Value.Stopped / Math.Max(1, b.Value.Begun):0}%")));
+        if (skill is .5f or .6f || args.Any(a => a.StartsWith("--skill="))) Console.WriteLine("           " + string.Join("  ", blows.Select(b => $"{b.Key} {b.Value.Begun / (float)rounds:0.0}x {100f * b.Value.Hit / Math.Max(1, b.Value.Begun):0}%/{100f * b.Value.Stopped / Math.Max(1, b.Value.Begun):0}%")));
     }
 
 World Stage(string name, int seed)
 {
-    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(); world.Foes.Clear(); Pack.Forget(world);
+    var world = new World(name == "crypt" ? null : new([new Pen()])); world.Reset(new("arena", default, 0)); world.Foes.Clear(); Pack.Forget(world);
     world.Hero = new("hero", name == "crypt" ? new(15.5f, Layout.CryptFloor, -10) : new(0, 0, 5), MathF.PI);
     void Add(string id, Kind kind, Vector3 at, Func<Post, int, Mind> mind, Post? post = null) => world.Foes.Add(new(id, at, 0, kind) { Mind = mind(post ?? new(at, 0) { Sees = 30 }, seed * 31 + world.Foes.Count) });
     switch (name)
     {
-        case "ilie": Add("ilie", Brothers.Gate, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "matei": Add("matei", Brothers.Tower, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "toma": Add("toma", Brothers.Office, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break;
+        case "hall": { world = new World(); world.Reset(new("hall", new(0, Layout.HallFloor, -66), MathF.PI, "hall-open", "radu-stands", "radu-risen")); world.Foes.RemoveAll(f => f.Id != "radu"); world.Foes[0].Carry(new(0, Layout.HallFloor, -88), 0); break; }
+        case "radu": Add("radu", Radu.Duel, new(0, 0, -3), (p, s) => new RaduMind(p with { Sees = 80, View = 180, Hears = 3 }, s)); world.Foes[0].Kneels = true; break; case "ilie": Add("ilie", Brothers.Gate, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "matei": Add("matei", Brothers.Tower, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "toma": Add("toma", Brothers.Office, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break;
         case "thrall": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); break;
         case "thralls": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); Add("thrall-2", Thralls.Fork, new(2, 0, -4), (p, s) => new ThrallMind(p, s)); Add("thrall-3", Thralls.Torch, new(-2, 0, -4), (p, s) => new ThrallMind(p, s)); break;
         case "strigoi": Add("strigoi-1", Strigoi.Kind, new(0, 0, -4), (p, s) => new StrigoiMind(p, s)); break;
-        case "crypt": { var all = new World(); all.Reset(); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
+        case "crypt": { var all = new World(); all.Reset(new("crypt", default, 0)); foreach (var foe in all.Foes.Where(f => f.Id.StartsWith("strigoi"))) world.Foes.Add(foe); break; }
         default: throw new ArgumentException($"No fight '{name}'.");
     }
     return world;
@@ -71,7 +66,7 @@ sealed class Pen : Place
 }
 
 /// <summary>A knight who sees a blow after a while, answers it as well as he can, and strikes when he thinks he may.</summary>
-sealed class Bot(float skill, int seed)
+sealed class Fencer(float skill, int seed)
 {
     private readonly Random _luck = new(seed); private readonly Dictionary<Fighter, (Move Move, float At, int Answer)> _seen = []; private int _guard, _wait; private readonly int _reaction = (int)(26 - 12 * skill);
     public Intent Think(World world)
