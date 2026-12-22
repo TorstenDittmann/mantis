@@ -38,8 +38,9 @@ public partial class GpuHost
     private readonly Dictionary<nint, Func<ShaderVariant, nint>> _specializable = [];
     private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized = [];
     private ShaderVariant _variant;
+    private bool _anyLocalLights;
 
-    /// <summary>Specialized surface and fog programs resident alongside the general ones.</summary>
+    /// <summary>Specialized surface and fog programs compiled alongside the general ones and still held.</summary>
     public int SpecializedPipelines => _specialized.Count;
 
     /// <summary>
@@ -47,6 +48,17 @@ public partial class GpuHost
     /// output or timing with and without specialization.
     /// </summary>
     private static readonly bool Specialize = Environment.GetEnvironmentVariable("MANTIS_SPECIALIZE") != "0";
+
+    // The features a program keeps, for its name in reports.
+    private static string? FeatureNames(ShaderVariant variant)
+    {
+        if (variant == default) return null;
+        var names = Enum.GetValues<UnusedFeatures>().Where(f => f != 0 && (variant.Unused & f) == 0).Select(f => f.ToString());
+        if (variant.LayeredSun) names = names.Append("MovingSunShadows");
+        if (variant.Lightmap) names = names.Append("Lightmap");
+        string kept = string.Join(" + ", names);
+        return kept.Length == 0 ? "no features" : kept;
+    }
 
     // naga writes `@id(N) override NO_NAME: bool = false;` for each specialization constant. Replace each
     // one with a plain constant, so no backend has to support pipeline-overridable constants.
@@ -112,6 +124,8 @@ public partial class GpuHost
         if (data[reflections + 12] < .5f) unused |= UnusedFeatures.ScreenOcclusion;
         if (data[reflections + 13] < .5f) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
+        if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
         return unused;
     }
@@ -142,8 +156,8 @@ public partial class GpuHost
         return handle;
     }
 
-    // Release a program and any specialized copies of it.
-    private void ReleasePipeline(nint pipeline)
+    // Destroy a program and any specialized copies of it. ReleasePipeline keeps it for a later request instead.
+    private void DestroyPipeline(nint pipeline)
     {
         if (_specializable.Remove(pipeline))
             foreach (var key in _specialized.Keys.Where(k => k.Pipeline == pipeline).ToList())

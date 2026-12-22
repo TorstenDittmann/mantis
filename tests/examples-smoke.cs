@@ -164,6 +164,11 @@ return await Check.Run(() =>
         Check.That((bool)end["state"]!["terrace"]!["reached"]! && (bool)end["state"]!["lantern"]!["lit"]!, end["state"]);
     }
     {
+        // The walk ends at the tower with all eight lanterns burning. tests/after-rain-smoke.cs repeats it in every weather.
+        var (end, _) = Replay("AfterTheRain", 2905);
+        Check.That((int)end["state"]!["lanterns"]!["passed"]! == 8 && (int)end["state"]!["lanterns"]!["lit"]! == 8, end["state"]);
+    }
+    {
         // The guard hears the can, chases the intruder, loses sight at the east wall, searches and resumes its patrol.
         var (_, frames) = Replay("Watchpost", 820);
         Check.Equal("1:patrol route 30:walk to noise 41:chase intruder 387:search last sighting 537:patrol route",

@@ -349,7 +349,7 @@ public static class GameRunner
             return new
             {
                 baseColor = new[] { c.X, c.Y, c.Z, c.W }, metallic = mat.Metallic, roughness = mat.Roughness,
-                emissive = new[] { e.X, e.Y, e.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
+                emissive = new[] { e.X, e.Y, e.Z }, translucency = new[] { mat.Translucency.X, mat.Translucency.Y, mat.Translucency.Z }, normalScale = mat.NormalScale, occlusionStrength = mat.OcclusionStrength,
                 region = mat.Region is { } r ? new[] { r.X, r.Y, r.Z, r.W } : null
             };
         }

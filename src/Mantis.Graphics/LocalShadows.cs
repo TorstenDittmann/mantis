@@ -233,7 +233,7 @@ public partial class GpuHost
         if (_localRedraws.Count == 0) return;
         // Clear the whole atlas when no tile in it is worth keeping. Otherwise reset each tile to the far plane.
         bool all = !Array.Exists(_localTiles, static tile => tile is { Kept: true });
-        if (!all && _fillPipeline == 0) _fillPipeline = CreateFillPipeline();
+        if ((!all || _preparing) && _fillPipeline == 0) _fillPipeline = CreateFillPipeline();
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0,
             DepthTarget(_localAtlas, all ? GPULoadOp.Clear : GPULoadOp.Load)));
         try
@@ -246,7 +246,8 @@ public partial class GpuHost
                     Y = tile / LocalLightBuffer.Columns * TileSize,
                     W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
                 });
-                if (!all)
+                // As for the cascades, a later frame may reset single tiles.
+                if (!all || _preparing)
                 {
                     BindGPUGraphicsPipeline(pass, _fillPipeline);
                     DrawGPUPrimitives(pass, 3, 1, 0, 0);

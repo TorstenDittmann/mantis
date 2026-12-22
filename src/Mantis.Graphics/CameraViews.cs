@@ -185,7 +185,7 @@ public partial class GpuHost
     {
         foreach (var target in _views.Values) ReleaseView(target);
         _views.Clear();
-        if (_lensPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _lensPipeline);
+        if (_lensPipeline != 0) ReleasePipeline(_lensPipeline);
         _lensPipeline = 0;
     }
 }

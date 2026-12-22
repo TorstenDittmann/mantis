@@ -55,7 +55,7 @@ A frame runs from the end of one draw to the end of the next. `phaseMs` divides 
 | `finish` | Storing new pipelines and writing captures |
 | `host` | Everything else. In a browser this includes the wait for the next animation frame |
 
-Some costs lie inside those phases and are listed beside them: `compileMs` for pipelines compiled at first use, `jitMs` for .NET code compiled on the main thread, and `gcPauseMs` with `collections` for garbage collections of generation 0, 1 and 2.
+Some costs lie inside those phases and are listed beside them: `compileMs` for pipelines compiled at first use, with their names in `pipelines`, `jitMs` for .NET code compiled on the main thread, and `gcPauseMs` with `collections` for garbage collections of generation 0, 1 and 2.
 
 Each entry of `slowest` has a `cause`, which explains at least half of the time over the median:
 

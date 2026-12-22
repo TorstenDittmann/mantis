@@ -71,7 +71,7 @@ public sealed class TerrainFoliage : IDisposable
     {
         public readonly FoliageLayer Layer = layer;
         public readonly BatchBounds Box = Bounds(layer);
-        public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null));
+        public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null || m.Impostor != null));
         // Few plants per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];

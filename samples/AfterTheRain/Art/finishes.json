@@ -1,0 +1,8 @@
+{
+  "size": 2048,
+  "web": { "size": 512 },
+  "finishes": {
+    "iron": { "pattern": "cast", "seed": 312, "relief": 0.8, "wear": 0.8 }
+  },
+  "license": "Original procedural finishes by the project authors, MIT"
+}

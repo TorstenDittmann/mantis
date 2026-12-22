@@ -81,6 +81,7 @@ public partial class GpuHost
         _neededVolumes.Clear();
         _newVolumes.Clear();
         _zeroNeeded = 0;
+        _impostors = false;
         _globals = scene.Lighting.HasValue ? scene.Globals : null;
         KeepGlobals(_globals);
         _changedThisFrame.Clear();
@@ -126,6 +127,7 @@ public partial class GpuHost
                 Queue(lightmap.Coordinates);
                 Queue(lightmap.Charts);
             }
+            if (mesh.Impostor is { } impostor) KeepImpostor(impostor);
             bool shaded = mesh.Shading != null && scene.Lighting.HasValue;
             if (mesh.Maps is { } maps)
             {
@@ -187,6 +189,7 @@ public partial class GpuHost
                 Queue(mesh.Uv1!);
                 KeepMaps(maps, 0);
             }
+            if (mesh.Impostor is { } impostor) KeepImpostor(impostor);
             if (mesh.Shading is { } shading && scene.Lighting.HasValue)
             {
                 KeepShaded(batch, shading, preload: true);
@@ -213,7 +216,8 @@ public partial class GpuHost
         // even when a scene change retires thousands of unrelated chunks at once.
         foreach (var (array, buffer) in _buffers)
         {
-            if (_visible.Contains(array)) continue;
+            // Planning a scene must not cost the shown one its uploads. The next draw releases what it does not use.
+            if (_preparing || _visible.Contains(array)) continue;
             _buffers.Remove(array);
             if (Pin(array, buffer)) continue;
             if (UploadCacheLimit > 0 && (array is GeometryStore<uint> || buffer.Revision == 0 && array is

@@ -28,6 +28,7 @@ void surface(inout Surface s, SurfaceInput i) {
 | `float metallic`, `float roughness` | Factors × packed ORM map or surface metallic-roughness map | Clamped. Roughness has a 0.045 floor. |
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
+| `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
 
 | `SurfaceInput i` field | Meaning |
 | --- | --- |

@@ -58,6 +58,8 @@ public sealed class Mesh(Vertex[] vertices, uint[] indices)
     /// pose, and hosts draw the vertices they deform with this skin instead.
     /// </summary>
     public GpuSkin? Skin { get; init; }
+    /// <summary>The views that this card shows, or null for an ordinary mesh. See <see cref="Rendering.Impostor"/>.</summary>
+    public Impostor? Impostor { get; internal init; }
     /// <summary>The vertices. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>
     public Vertex[] Vertices => _vertices.Dropped == null ? _vertices.Load() : Read("Something needs").Vertices;
     /// <summary>The indices, three per triangle. After <see cref="DropCpuCopy"/> this reloads them or throws.</summary>

@@ -87,6 +87,8 @@ public partial class GpuHost
         if (_mappedPipeline != 0) ReleasePipeline(_mappedPipeline);
         if (_mappedAlphaPipeline != 0) ReleasePipeline(_mappedAlphaPipeline);
         _mappedPipeline = _mappedAlphaPipeline = 0;
+        if (_impostorPipeline != 0) ReleasePipeline(_impostorPipeline);
+        _impostorPipeline = 0;
         ReleaseCulled(_mappedCulled);
         ReleaseCulled(_mappedAlphaCulled);
         ReleaseSurfaces();
@@ -98,12 +100,14 @@ public partial class GpuHost
     private void ReleaseLighting()
     {
         ReleaseLitColor();
-        if (_shadowPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _shadowPipeline);
-        if (_cutoutPipeline != 0) ReleaseGPUGraphicsPipeline(_device, _cutoutPipeline);
+        if (_shadowPipeline != 0) ReleasePipeline(_shadowPipeline);
+        if (_cutoutPipeline != 0) ReleasePipeline(_cutoutPipeline);
         _cutoutPipeline = 0;
         ReleaseCulled(_cutoutCulled);
         ReleaseLocalAtlas();
         ReleaseLightData(_lightData);
+        if (_noLightData != 0) ReleaseGPUTexture(_device, _noLightData);
+        _noLightData = 0;
         ReleaseTarget(_shadowMap);
         _shadowPipeline = _shadowMap = 0;
         LayeredSunDepth = false;
