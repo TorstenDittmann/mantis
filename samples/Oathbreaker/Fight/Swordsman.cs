@@ -236,7 +236,7 @@ internal static class Swordsman
     /// <summary>The end of a foe who has no strength left: the rim of the shield under the chin, and then the sword down through the shoulder.</summary>
     public static readonly Move Finish = new("finish", 108)
     {
-        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (35, 50), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 31, 41, .17f, .42f, 8), new(Foot.Right, 82, 94, -.15f, -.22f, -40)],
+        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (35, 50), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 31, 41, .17f, .42f, 8), new(Foot.Right, 80, 92, -.15f, -.22f, -40), new(Foot.Left, 93, 105, .15f, .17f, 8, .05f)],
         Notes = [new(8, "swing", .7f, Rig.Shield), new(12, "bash", 1.2f, Rig.Shield), new(37, "swing", 1.6f, Rig.Sword)],
         Keys =
         [
