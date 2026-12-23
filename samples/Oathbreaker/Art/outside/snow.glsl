@@ -33,16 +33,19 @@ void surface(inout Surface s, SurfaceInput i) {
     float open = i.color.x, deep = i.color.y, paved = i.color.z, sky = i.color.w, away = distance(p, cameraPosition()), close = smoothstep(30., 8., away);
     vec4 a = texture(cliff, p.xz / 2.3), b = texture(ashlar, p.zx / .8);
     // Setts lie in rows across the way, each a little out of line.
-    vec2 q = vec2(p.x / setts.x, p.z / setts.y); float row = floor(q.y); q.x += .5 * mod(row, 2.) + .21 * sin(row * 7.3); vec2 cell = vec2(floor(q.x), row), f = fract(q) - .5;
-    float h1 = hash21(cell), h2 = hash21(cell + 17.3); vec2 d = .5 - abs(f); float rim = min(d.x * setts.x, d.y * setts.y) - .012 * noise2(p.xz * 23.);
-    float stone = paved * smoothstep(.006, .035, rim), crown = clamp(rim / .09, 0., 1.);
+    // The rows sag and differ in width, the stones differ in length, and their corners are worn round.
+    vec2 q = (p.xz + .13 * (vec2(noise2(p.xz * .7), noise2(p.zx * .7 + 5.)) - .5)) / setts.xy, size = setts.xy; size.y /= 1. + .37 * cos(q.y * 2.3); q.y += .16 * sin(q.y * 2.3);
+    float row = floor(q.y); q.x += .5 * mod(row, 2.) + .21 * sin(row * 7.3); size.x /= 1. + .40 * cos(q.x * 1.9 + row * 4.1); q.x += .21 * sin(q.x * 1.9 + row * 4.1); vec2 cell = vec2(floor(q.x), row), f = fract(q) - .5;
+    float h1 = hash21(cell), h2 = hash21(cell + 17.3), worn = .05 + .03 * h2; vec2 d = max(worn - (.5 - abs(f)) * size, 0.); float rim = worn - length(d) - .012 * noise2(p.xz * 23.);
+    float stone = paved * smoothstep(.006, .035, rim), crown = clamp(rim / worn, 0., 1.);
     vec3 lean = vec3((h1 - .5) * .16 + f.x * .22 * (1. - crown), 0., (h2 - .5) * .16 + f.y * .22 * (1. - crown)) * stone;
     float relief = mix(a.b, .30 + .35 * crown + .35 * b.b + .22 * (h1 - .5), paved);
     vec3 color = earth.rgb * (.45 + .8 * a.a) * (.55 + .7 * relief); color = mix(color, vec3(.13, .128, .125) * (.65 + .7 * h2) * (.6 + .6 * b.b), stone); color *= mix(1., .45, paved * (1. - stone));
     vec3 slope = mix(vec3(a.x * 2. - 1., 0., a.y * 2. - 1.) * .8, vec3(b.x * 2. - 1., 0., b.y * 2. - 1.) * .55 - lean * 1.6, paved);
 
-    // Snow fills what lies low first.
-    float cover = sky * smoothstep(.0, .24, deep * 1.25 - .62 * relief * (1. - .6 * smoothstep(.55, .9, deep)) + .34 * (noise2(p.xz * 1.7) - .5) + .20 * (noise2(p.xz * 6.1) - .5));
+    // Snow fills what lies low first. Its edge runs aslant to the rows.
+    vec2 aslant = vec2(.8 * p.x + .6 * p.z, .8 * p.z - .6 * p.x); aslant += .22 * vec2(noise2(aslant * 2.9), noise2(aslant.yx * 2.9 + 3.));
+    float cover = sky * smoothstep(.0, .24, deep * 1.25 - .62 * relief * (1. - .6 * smoothstep(.55, .9, deep)) + .34 * (noise2(aslant * 1.7) - .5) + .20 * (noise2(aslant * 6.1) - .5));
     float drift = noise2(p.xz * vec2(.55, 1.6) + 3.) * .6 + noise2(p.xz * vec2(1.9, 5.3)) * .4; const float e = .06;
     // The wind has drawn ripples in some places and left a crust of grains and crumbs everywhere.
     vec2 at = p.xz + .30 * vec2(noise2(p.xz * .9), noise2(p.zx * .9 + 7.)), long_ = vec2(2.3, 6.1); float drawn = smoothstep(.42, .72, noise2(p.xz * .37 + 2.)) * .55, r0 = 1.3 * noise2(at * .9) + drawn * noise2(at * long_ + 5.);
