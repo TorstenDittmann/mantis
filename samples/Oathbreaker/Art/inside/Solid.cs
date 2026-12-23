@@ -119,6 +119,12 @@ sealed class Solid
         }
         Index = [.. keep]; return Compact();
     }
+    /// <summary>Leave out crumbs that hang in the air, where thin bars of the field met by chance.</summary>
+    public Solid Whole(int least)
+    {
+        var up = Enumerable.Range(0, At.Length).ToArray(); int Root(int i) { while (up[i] != i) i = up[i] = up[up[i]]; return i; } for (int t = 0; t < Index.Length; t += 3) { up[Root(Index[t])] = Root(Index[t + 1]); up[Root(Index[t + 1])] = Root(Index[t + 2]); }
+        var many = new int[At.Length]; for (int t = 0; t < Index.Length; t += 3) many[Root(Index[t])]++; Index = [.. Index.Chunk(3).Where(t => many[Root(t[0])] >= least).SelectMany(t => t)]; return Compact();
+    }
     public Solid Compact()
     {
         var map = new int[At.Length]; Array.Fill(map, -1); int n = 0; foreach (int i in Index) if (map[i] < 0) map[i] = n++;

@@ -77,6 +77,7 @@ static class Hall
         for (int i = 0; i < 6; i++) yard.Cut($"shard{i}", HallStone.Shard(i + 1), new(-.42f), new(.42f), .0125f, [1500, 460, 120]);
         foreach (var (name, kind) in ((string, HallVault.Rib)[])[("bit_slim", HallVault.Rib.Slim), ("bit_broad", HallVault.Rib.Broad), ("bit_heavy", HallVault.Rib.Heavy)])
             yard.Cut(name, HallVault.Bit(kind, 7), new(-HallVault.Deep(kind), 0, -HallVault.Wide(kind)), new(.07f, .56f, HallVault.Wide(kind)), .0115f, [2000, 620, 170]);
+        for (int i = 0; i < 3; i++) yard.Cut($"crumbs{i}_floor", HallStone.Crumbs(i + 1), new(-.80f, 0, -.80f), new(.80f, .11f, .80f), .0062f, [2800, 800], far: .12f, edge: .006f, hidden: (p, n) => p.Y < .001f);
         yard.Pack("rubble"); yard.Show();
     }
 }

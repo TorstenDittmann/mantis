@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Rendering;
+using static System.MathF;
 using static MantisProject.Layout;
 using static System.Numerics.Matrix4x4;
 
@@ -31,7 +32,7 @@ internal sealed class GreatHall(Ruin ruin)
         foreach (int side in (int[])[-1, 1])
         {
             level.Box(side < 0 ? -HallHalf : HallHalf - .42f, side < 0 ? .42f - HallHalf : HallHalf, HallFloor, HallFloor + .5f, HallNorth, HallSouth); float x = side * 11.5f; level.Box(x - 3.5f, x + 3.5f, HallFloor, HallFloor + .5f, HallNorth, HallNorth + .42f); level.Box(x - 3.5f, x + 3.5f, HallFloor, HallFloor + .5f, HallSouth - .42f, HallSouth);
-            level.Box(side * 3.1f - .36f, side * 3.1f + .36f, DaisHeight, DaisHeight + 1.1f, -96.56f, -95.84f); foreach (float z in HallStones.Trees) level.Box(side * 6.35f - .10f, side * 6.35f + .10f, HallFloor, HallFloor + 1.6f, z - .10f, z + .10f);
+            level.Box(side * 3.1f - .36f, side * 3.1f + .36f, DaisHeight, DaisHeight + 1.1f, -96.56f, -95.84f);
         }
         level.Box(-.72f, .72f, DaisHeight, DaisHeight + .55f, Throne.Z - .80f, Throne.Z + .15f); level.Box(-.72f, .72f, DaisHeight + .55f, DaisHeight + 3, Throne.Z - .80f, Throne.Z - .52f);
     }
@@ -44,7 +45,7 @@ internal sealed class GreatHall(Ruin ruin)
     {
         if (_age != ruin.Age)
         {
-            _age = ruin.Age; _taken = 0; Array.Clear(_state); _stones.Clear(); _rubble.Clear(); _resting.Clear(); _out.Clear(); foreach (var stone in HallStones.All) _stones.Set(stone.Cell, Of(stone)); _fires = [.. HallStones.Flames.Select(f => f.Fire)];
+            _age = ruin.Age; _taken = 0; Array.Clear(_state); _stones.Clear(); _rubble.Clear(); _resting.Clear(); _strewn.Clear(); _out.Clear(); foreach (var stone in HallStones.All) _stones.Set(stone.Cell, Of(stone)); _fires = [.. HallStones.Flames.Select(f => f.Fire)];
         }
         for (int p = 0; p < 10; p++) if (_state[p] == 0 && ruin.State(p) > 0) { _state[p] = 1; foreach (var stone in HallStones.All) if (Cracks(stone, p)) { _stones.Take(stone.Cell, Of(stone)); _stones.Set(stone.Cell, Cracked(stone)); } }
         if (_taken < ruin.Gone.Count)
@@ -53,8 +54,17 @@ internal sealed class GreatHall(Ruin ruin)
             _fires = [.. HallStones.Flames.Where(f => !_out.Contains(f.Of)).Select(f => f.Fire)];
         }
         // What lies still moves over to the resident rubble, and comes back when something falls on it.
+        foreach (var loose in ruin.Pieces) if (loose.Landed || loose.Rests) Strew(loose);
         foreach (var loose in ruin.Pieces) if (loose.Rests != _resting.ContainsKey(loose)) { if (loose.Rests) { var block = new Block(_kit[loose.Name], loose.Place(1), loose.Tint); _rubble.Set(0, block); _resting[loose] = block; } else { _rubble.Take(0, _resting[loose]); _resting.Remove(loose); } }
         if (_resting.Count > ruin.Pieces.Count(l => l.Rests)) foreach (var gone in _resting.Keys.Except(ruin.Pieces).ToArray()) { _rubble.Take(0, _resting[gone]); _resting.Remove(gone); }
+    }
+    /// <summary>Whatever lands strews gravel and mortar dust around it. It stays, also when the stone itself crumbles.</summary>
+    private readonly HashSet<(int, int)> _strewn = [];
+    private void Strew(Ruin.Loose loose)
+    {
+        if (loose.At.Y > HallFloor + .8f || loose.Bulk < .02f || Abs(loose.At.X) > 14.2f || loose.At.Z < DaisSouth + .8f || loose.At.Z > HallSouth - .8f) return; int x = (int)Floor(loose.At.X / 1.1f), z = (int)Floor(loose.At.Z / 1.1f); if (!_strewn.Add((x, z))) return;
+        float Any(int k) { float s = Sin(x * 127.1f + z * 311.7f + k * 74.7f) * 43758.547f; return s - Floor(s); } float size = .8f + .5f * Any(0);
+        _rubble.Set(0, new(_kit[$"crumbs{(int)(Any(1) * 2.99f)}_floor"], CreateScale(size, .8f + .4f * Any(2), size) * CreateRotationY(Any(3) * 6.28f) * CreateTranslation((x + .2f + .6f * Any(4)) * 1.1f, HallFloor, (z + .2f + .6f * Any(5)) * 1.1f), new(Any(6), 0, .75f, 0)));
     }
     private Block Cracked(Stone stone) => Of(stone) with { Tint = stone.Tint with { W = 2 } };
 

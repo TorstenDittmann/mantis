@@ -112,4 +112,22 @@ static class HallStone
             return (d + .003f * Noise(p * 60, s + 4)) * .9f;
         }, _ => 1 + seed);
     }
+    /// <summary>What lies between the big stones: a thin drift of mortar dust, gravel in it, and a few chips as large as a fist.</summary>
+    public static (Field, Func<Vector3, int>) Crumbs(int seed)
+    {
+        uint s = (uint)seed * 83 + 5; var random = new Random(seed * 31 + 9); var lumps = new List<(Vector3 At, float R, Vector3[] Ways, float[] Far)>();
+        for (int i = 0; i < 120; i++)
+        {
+            float a = random.NextSingle() * Tau, far = .72f * Sqrt(random.NextSingle()) * (.45f + .55f * random.NextSingle()), r = i < 6 ? .040f + .022f * random.NextSingle() : i < 34 ? .019f + .014f * random.NextSingle() : .009f + .007f * random.NextSingle(); var ways = new Vector3[8]; var fars = new float[8];
+            for (int k = 0; k < 8; k++) { float z = 1 - 2 * (k + .5f) / 8, w = Sqrt(1 - z * z), b = k * 2.39996f + i; ways[k] = Vector3.Normalize(new Vector3(w * Cos(b), z, w * Sin(b)) + .5f * new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f)); fars[k] = r * (.66f + .6f * random.NextSingle()); }
+            lumps.Add((new(far * Cos(a), r * .38f, far * Sin(a)), r, ways, fars));
+        }
+        float Drift(Vector3 p) { float r = new Vector2(p.X, p.Z).Length(); return p.Y - (.026f * Smooth(.70f, .12f, r + .16f * Noise(new Vector3(p.X * 3.1f, seed, p.Z * 3.1f), s)) * (.55f + .6f * Noise(new Vector3(p.X * 8, seed, p.Z * 8), s + 1)) - .008f + .0016f * Noise(p * 70, s + 2)); }
+        (float D, int Id) Near(Vector3 p)
+        {
+            var (d, id) = (Drift(p) * .8f, 0); for (int i = 0; i < lumps.Count; i++) { var (at, r, ways, far) = lumps[i]; var q = p - at; float round = q.Length() - r * 1.4f; if (round > Min(d, .03f)) continue; float e = -9; for (int k = 0; k < 8; k++) e = Max(e, Vector3.Dot(q, ways[k]) - far[k]); e += .12f * r * Noise(p * 45, s + 3); if (e < d) (d, id) = (e, 1 + i % 23); }
+            return (d, id);
+        }
+        return (p => Near(p).D * .9f, p => Near(p).Id);
+    }
 }
