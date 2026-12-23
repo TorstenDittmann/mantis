@@ -669,7 +669,8 @@ internal sealed class Fighter
         {
             // He goes on with what he does, but it is seen that he was struck.
             _shove += push * cut.Push * cut.Flings * .42f / Kind.Weight; float jolt = .9f * Max(0, cut.Flings - 1);
-            _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * jolt); _hips.Kick(side with { Y = 0 } * jolt);
+            var back = Vector3.Transform(push, Turn.Yaw(-Yaw));
+            _lean.Kick(new Vector3(side.X * 2.5f, back.Z * 9, -(side.X + back.X * .5f) * 7) * jolt); _hips.Kick((side with { Y = 0 } + back) * (1.2f * jolt));
         }
         return Outcome.Hit;
     }
