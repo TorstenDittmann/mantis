@@ -22,11 +22,14 @@ internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
 
     public static readonly Page Controls = new("Controls", tale => [new("Back", tale.Back)]);
 
+    /// <summary>Asked before a new game, because it takes the place of the one that is kept.</summary>
+    public static readonly Page Anew = new("Begin anew", tale => [new("Keep the way you have come", tale.Back), new("Forget it and begin anew", tale.NewGame)]);
+
     public static readonly Page Title = new("Title", tale =>
-        [.. (Row[])(tale.CanContinue ? [new("Go on", tale.Continue)] : []), new("Begin", tale.NewGame), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave", tale.Leave)]);
+        [.. (Row[])(tale.CanContinue ? [new("Go on", tale.Continue)] : []), new("Begin", tale.CanContinue ? () => tale.Show(Anew) : tale.NewGame), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave", tale.Leave)]);
 
     public static readonly Page Pause = new("Pause", tale =>
-        [new("Go on", tale.Back), new("Back to the last brazier", tale.Return), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave for the title", tale.ToTitle)]);
+        [new("Go on", tale.Back), new("Back to the last safe place", tale.Return), new("Settings", () => tale.Show(Options)), new("Controls", () => tale.Show(Controls)), new("Leave for the title", tale.ToTitle)]);
 
     /// <summary>After the credits: once more, or enough.</summary>
     public static readonly Page End = new("End", tale => [new("Begin again", tale.NewGame), new("Return to the title", tale.ToTitle), new("Close the book", tale.Leave)]);
@@ -35,6 +38,6 @@ internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
     public static readonly (string Does, string Keys, string PadKeys)[] Buttons =
     [
         ("Walk", "W A S D", "LS"), ("Look", "mouse", "RS"), ("Strike", "mouse-left", "RB"), ("Heavy blow", "mouse-left hold", "RT"), ("Guard, or parry in time", "mouse-right", "LB"),
-        ("Strike with the shield", "V", "LB RB"), ("Step aside, climb", "Space", "A"), ("Run", "Shift", "L3"), ("Face a foe", "Q", "R3"), ("Drink", "R", "X"), ("Use, rest, read", "F", "Y"), ("Pause", "Esc Tab", "Start"),
+        ("Strike with the shield", "V", "LB RB"), ("Step aside, climb", "Space", "A"), ("Run", "Shift", "L3"), ("Walk softly", "C", "B"), ("Face a foe", "Q", "R3"), ("Drink", "R", "X"), ("Use, rest, read", "F", "Y"), ("Pause", "Esc Tab", "Start"),
     ];
 }

@@ -206,7 +206,8 @@ internal sealed class Feet(Kind kind)
         float s = kind.Scale; f.Flown += rate; f.Done += (1 - f.Done) * Min(1, rate / Max(.01f, f.Left)); f.Left -= rate; if (f.Left < .01f) f.Done = 1; float u = f.Done, e = Ease(u);
         var to = Ground(world.Level, f.To, root.Y); var at = Vector3.Lerp(f.From, to, e);
         // In a run the foot swings through under the body. From place to place alone it would hang back first and then wait ahead.
-        f.Carry = f.Share > 0 && f.Why is Why.Gait or Why.Drag ? ((root - f.Set) * (1 - e) - f.Go * (Max(0, f.Left) / 60 * e)) with { Y = 0 } * f.Share : f.Carry * .7f; at += f.Carry;
+        // It leaves the ground slowly, so that the knee turns round without a snap.
+        f.Carry = f.Share > 0 && f.Why is Why.Gait or Why.Drag ? ((root - f.Set) * ((1 - e) * (f.Why == Why.Gait ? Turn.Smooth(0, .30f, u) : 1)) - f.Go * (Max(0, f.Left) / 60 * e)) with { Y = 0 } * f.Share : f.Carry * .7f; at += f.Carry;
         float lift = Sin(PI * Pow(u, .8f)); float rise = Max(0, to.Y - f.From.Y);
         // A running foot whips up behind before the knee drives it forward.
         float whip = f.Tuck * .30f * Turn.Smooth(0, .32f, u) * (1 - Turn.Smooth(.42f, .88f, u));

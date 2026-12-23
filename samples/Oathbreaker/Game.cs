@@ -65,8 +65,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _tale.Perform();
         _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
         Studio.Prompt(_world); Studio.Hammer(_world); Studio.Perform(_world);
-        if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
-        _tale.Marked = _player.Lock; _tale.Follow(input);
+        if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world);
+        // The night hears what the tale says too, such as the ash at the end of a scene.
+        _tale.Marked = _player.Lock; _tale.Follow(input); _night.Tick(_world);
         if (_tale.Moved) LookNorth();
         else
         {
@@ -153,7 +154,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); _smear.Draw(scene, _world, blend);
+        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
         _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         Studio.Count(scene);

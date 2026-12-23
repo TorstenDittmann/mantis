@@ -116,14 +116,16 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     private int _shut, _looked; private static readonly Plan Over = new("over the rubble", [Act.SpecialA], 0, 99);
     private bool Shut()
     {
-        if (Self.Kind == Radu.Duel || Distance < (Pack.Straight(Self.Feet, Hero.Feet) ? 3.2f : 1.3f)) { _shut = 0; return false; }
-        if (!Free) return false; if (World.Tick - _looked >= 15) { _looked = World.Tick; _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; } return _shut > 2;
+        if (Self.Kind == Radu.Duel || Distance < 1.3f || Pack.Straight(Self.Feet, Hero.Feet)) { _shut = 0; return false; }
+        if (!Free) return false; if (World.Tick - _looked >= 15) { _looked = World.Tick; _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; }
+        // Someone close by whom he sees, as one with his back to a wall, can mostly be struck from here.
+        return _shut > (Clear ? 12 : 2);
     }
     private BehaviorStatus Fly() { _shut = 0; _next = (Self.Kind == Radu.Fury ? Over : Over with { Acts = [Act.SpecialC] }, World.Tick + Lead); Self.Omen = (Radu.Wings, World.Tick + Lead); return Await(); }
 
     private BehaviorStatus Closer()
     {
-        if (Pack.Straight(Self.Feet, Hero.Feet)) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
+        if (Clear) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
     }
 
     private BehaviorStatus Carry()
