@@ -9,8 +9,8 @@
   <div class="intro">
     <h1>Showcase</h1>
     <p class="lead">
-      Five scenes made with Mantis. Each one runs live in your browser and needs
-      WebGPU.
+      Two games and five scenes made with Mantis. They run live in your browser
+      and need WebGPU.
     </p>
   </div>
   <ul>

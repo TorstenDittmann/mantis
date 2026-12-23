@@ -16,6 +16,7 @@ const credits = await Promise.all(
     "../samples/Courtyard/ASSETS.md",
     "../samples/AfterTheRain/ASSETS.md",
     "../samples/BridgeWakes/CREDITS.md",
+    "../samples/Spanbreaker/CREDITS.md",
   ].map((path) => readFile(path, "utf8")),
 );
 await writeFile("static/public/credits.txt", credits.join("\n\n"));
@@ -35,10 +36,14 @@ try {
 // exported players still serves the stills and the feature clips.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const assets = "static/public/";
-const players = ["armor"];
+const players = ["armor", "game"];
 if (existsSync(assets + "films")) {
   for (const name of readdirSync(assets + "films"))
     players.push("films/" + name);
+}
+if (existsSync(assets + "games")) {
+  for (const name of readdirSync(assets + "games"))
+    players.push("games/" + name);
 }
 const framework = assets + "films/BridgeWakes/_framework";
 const gameFile = existsSync(framework)
@@ -52,7 +57,6 @@ const media = {
   bridgeRevision: revision ?? "",
   bridgeStreaming: existsSync(bridgeLayout),
   bridgeRecording: !existsSync(bridgeLayout) && existsSync(assets + "bridge-wakes.mp4"),
-  game: existsSync(assets + "game/index.html"),
   players: players.filter((path) => existsSync(assets + path + "/index.html")),
 };
 writeFileSync("src/lib/media.json", JSON.stringify(media));
