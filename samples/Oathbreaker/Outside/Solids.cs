@@ -14,6 +14,6 @@ internal sealed partial class Outside
         Ward.Walls(level); Curtain.Solids(level);
         BellTower.Solids(level);
         if (_walls.Count == 0) _walls.AddRange([.. level.Solids, Mantis.Core.PhysicsBox.FromBounds(new(-10, 0, -40), new(10, 19, -12)), Mantis.Core.PhysicsBox.FromBounds(new(-16, 0, -100), new(16, 24, -48))]);
-        PassThings.Solids(level); Stakes.Solids(level); Ward.Solids(level); Siege.Solids(level); BellTower.Things(level); Sanctuary.Solids(level);
+        PassThings.Solids(level); Stakes.Solids(level); Ward.Solids(level); Siege.Solids(level); Stable.Solids(level); BellTower.Things(level); Sanctuary.Solids(level);
     }
 }
