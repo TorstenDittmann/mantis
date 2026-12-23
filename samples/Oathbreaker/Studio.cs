@@ -18,6 +18,8 @@ namespace MantisProject;
 ///   OATH_COUNT=file               write what the scene submits, heaviest first, into a file when the picture is taken
 ///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
+///   OATH_STILL=0                  draw as in play even with a stage or an eye: smoothed over time, with reflections of the last frame. For sequences
+///   OATH_DETAIL=0                 the level of detail of the options menu, from 0 to 2
 /// </summary>
 internal static class Studio
 {
@@ -27,6 +29,8 @@ internal static class Studio
     public static readonly bool Grey = Environment.GetEnvironmentVariable("OATH_GREY") is "1";
     public static readonly float? Dawn = float.TryParse(Environment.GetEnvironmentVariable("OATH_DAWN"), CultureInfo.InvariantCulture, out float up) ? up : null;
     public static readonly CameraPose? Eye = Read(Environment.GetEnvironmentVariable("OATH_EYE"));
+
+    public static readonly int? Detail = int.TryParse(Environment.GetEnvironmentVariable("OATH_DETAIL"), out int level) ? Math.Clamp(level, 0, 2) : null;
 
     private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
 

@@ -37,6 +37,8 @@ internal sealed class Effects
     /// <summary>How hard the player was just hit, from 0 to 1, and how bright the last parry still is. The film over the picture shows both.</summary>
     public float Hurt { get; private set; }
     public float Shine { get; private set; }
+    /// <summary>How much a heavy blow still shakes the picture, from 0 to 1. It is smeared for that long.</summary>
+    public float Jolt { get; private set; }
 
     public Effects(Assets assets)
     {
@@ -49,13 +51,13 @@ internal sealed class Effects
     public void Reset()
     {
         _marks.Clear(); _glints.Clear(); _swarms.Clear(); _running.Clear(); _bloody.Clear(); _air.Clear(); _blasts = new(1);
-        (_ids, _breath, _toil, Hurt, Shine) = (0, .8f, 0, 0, 0);
+        (_ids, _breath, _toil, Hurt, Shine, Jolt) = (0, .8f, 0, 0, 0, 0);
     }
 
     /// <summary>Called after every tick. All that follows depends on the cues and the tick alone.</summary>
     public void Tick(World world)
     {
-        float now = world.Tick / 60f; _air.Advance(now); Hurt *= .955f; Shine *= .86f;
+        float now = world.Tick / 60f; _air.Advance(now); Hurt *= .955f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .90f;
         for (int i = _running.Count - 1; i >= 0; i--) if (_running[i].End < now) { _blasts.Remove(_running[i].Id); _running.RemoveAt(i); }
         _glints.RemoveAll(g => now > g.Start + g.Span); _swarms.RemoveAll(s => now > s.Start + 5);
         foreach (var cue in CollectionsMarshal.AsSpan(world.Cues)) Follow(world, cue, now);
@@ -67,6 +69,7 @@ internal sealed class Effects
         uint seed = Hash((uint)world.Tick * 31 + (uint)++_ids * 977); var way = cue.Direction.LengthSquared() > 1e-6f ? Vector3.Normalize(cue.Direction) : Vector3.UnitY;
         var at = cue.At; float force = cue.Strength <= 0 ? 1 : Math.Clamp(cue.Strength, .2f, 4);
         float? floor = Floor(world, at); bool snow = floor is { } level && InSnow(at with { Y = level });
+        if (cue.Name is "hit" && force >= 1.3f || cue.Name is "break" && cue.Who != null || cue.Name is "death") Jolt = 1; else if (cue.Name is "swing" && force >= 1.3f) Jolt = MathF.Max(Jolt, .7f);
         switch (cue.Name)
         {
             case "clash":
