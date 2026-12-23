@@ -109,9 +109,9 @@ static class Woodwork
     public static void Break(Yard yard)
     {
         (Vector3 Low, Vector3 High)[] boxes = [(new(-1.36f, 0, -.36f), new(-1.15f, 1.26f, .46f)), (new(1.15f, 0, -.36f), new(1.36f, 1.26f, .46f)), (new(-1.2f, 0, -.32f), new(.45f, .56f, .26f)), (new(-.15f, 0, -.32f), new(1.2f, .56f, .26f)), (new(-1.2f, .46f, .03f), new(.05f, 1.06f, .40f)), (new(-.55f, .46f, .03f), new(1.2f, 1.06f, .40f)), (new(-1.2f, .10f, .22f), new(1.2f, .44f, .46f))];
-        for (int k = 0; k < 2; k++) for (int part = 0; part < 7; part++) if (k == 0 || part != 1) yard.Cut($"pew{k}_{part}", Broken(k + 1, k == 1, part), boxes[part].Low, boxes[part].High, .0088f, part is > 1 and < 6 ? [7000, 2000, 450] : [3400, 1000, 260], far: .4f, edge: .008f);
-        for (int part = 0; part < 9; part++) { var (low, high) = CoffinBoxes[part]; yard.Cut($"coffin_{part}", Coffin(part), low, high, .0070f, part is 7 or 8 ? [6000, 1700, 420] : [3000, 900, 240], far: .3f, edge: .006f); }
-        for (int half = 0; half < 2; half++) yard.Cut($"lid_{half}", Lid(half), new(half == 0 ? -1.03f : -.12f, -.01f, -.39f), new(half == 0 ? .30f : 1.03f, .10f, .39f), .0070f, [4200, 1200, 300], far: .3f, edge: .006f);
+        for (int k = 0; k < 2; k++) for (int part = 0; part < 7; part++) if (k == 0 || part != 1) yard.Cut($"pew{k}_{part}", Broken(k + 1, k == 1, part), boxes[part].Low, boxes[part].High, .0088f, part is > 1 and < 6 ? [3600, 1000, 260] : [2200, 700, 200], far: .4f, edge: .008f);
+        for (int part = 0; part < 9; part++) { var (low, high) = CoffinBoxes[part]; yard.Cut($"coffin_{part}", Coffin(part), low, high, .0070f, part is 7 or 8 ? [3200, 900, 260] : [1700, 500, 180], far: .3f, edge: .006f); }
+        for (int half = 0; half < 2; half++) yard.Cut($"lid_{half}", Lid(half), new(half == 0 ? -1.03f : -.12f, -.01f, -.39f), new(half == 0 ? .30f : 1.03f, .10f, .39f), .0070f, [2200, 650, 200], far: .3f, edge: .006f);
         yard.Pack("wreck"); yard.Show();
     }
 

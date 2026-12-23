@@ -22,6 +22,6 @@ if (Wanted("strigoi")) Cast("strigoi", Strigoi.Fire);
 if (Wanted("thrall-hook")) Cast("thrall-hook", Villagers.Hook);
 if (Wanted("thrall-fork")) Cast("thrall-fork", Villagers.Fork);
 if (Wanted("thrall-torch")) Cast("thrall-torch", Villagers.Torch);
-void Cast(string name, Action<string, float, string> fire) { if (near) fire(here, name == "strigoi" ? 1 : .8f, name); if (far) fire(here, .16f, name + "_far"); }
+void Cast(string name, Action<string, float, string> fire) { if (near) fire(here, name == "strigoi" ? .95f : .72f, name); if (far) fire(here, .16f, name + "_far"); }
 
 static string Here([CallerFilePath] string path = "") => path;

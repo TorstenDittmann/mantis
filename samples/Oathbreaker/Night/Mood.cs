@@ -65,10 +65,10 @@ internal readonly record struct Mood
     // Candle and black water.
     private static readonly Mood Crypt = new()
     {
-        Exposure = 1.5f, Moon = new(.5f, .62f, .9f), Fill = .85f, Company = new(.27f, .235f, .22f), Edge = new(2.7f, 3.2f, 4.3f), Fog = .024f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0055f, .0085f, .0135f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f, Dust = .5f,
+        Exposure = 1.5f, Moon = new(.5f, .62f, .9f), Fill = .85f, Company = new(.30f, .265f, .245f), Edge = new(5.0f, 5.9f, 7.9f), Fog = .024f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0055f, .0085f, .0135f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f, Dust = .5f,
         Warmth = -.02f, Contrast = 1.12f, Saturation = .96f, Vignette = .5f,
     };
-    private static readonly Mood Chapel = Crypt with { Warmth = .05f, Snow = .85f, Wind = new(.5f, .3f), Saturation = 1.04f, Exposure = 1.2f, Fill = .7f, Dust = .9f, Company = new(.36f, .32f, .32f), Moon = new(.34f, .42f, .63f), Fog = .027f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .85f, Vignette = .45f };
+    private static readonly Mood Chapel = Crypt with { Edge = new(2.7f, 3.2f, 4.3f), Warmth = .05f, Snow = .85f, Wind = new(.5f, .3f), Saturation = 1.04f, Exposure = 1.2f, Fill = .7f, Dust = .9f, Company = new(.36f, .32f, .32f), Moon = new(.34f, .42f, .63f), Fog = .027f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .85f, Vignette = .45f };
     private static readonly Mood Hall = Chapel with { Snow = 0, Wind = Crypt.Wind, Exposure = 1.18f, Fill = .5f, Moon = new(.39f, .47f, .66f), Shafts = .56f, Company = new(.42f, .37f, .37f), Fog = .017f, Floor = HallFloor, Thin = .04f, Reach = 80, Air = new(.0070f, .0066f, .0092f), Red = 1.4f, Contrast = 1.1f };
 
     // Boxes that each mood fills, and how far outside them it still counts.
