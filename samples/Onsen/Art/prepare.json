@@ -1,0 +1,9 @@
+{
+  "surfaces": {
+    "skin": { "source": "skin.glsl" },
+    "hair": { "source": "hair.glsl", "vertex": "sway.glsl" },
+    "water": { "source": "water.glsl" }
+  },
+  "globals": { "sway": [0, 0, 0, 0] },
+  "license": "Original surface functions by the Mantis authors, MIT"
+}

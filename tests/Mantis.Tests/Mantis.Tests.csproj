@@ -13,6 +13,8 @@
     <ProjectReference Include="../../src/Mantis.Cli/Mantis.Cli.csproj" />
     <!-- The jointed figure with its ragdoll parts and get-up clips. -->
     <Compile Include="../../samples/Tumble/Figure.cs" Link="Tumble/Figure.cs" />
+    <!-- The city that the traffic and crowd tests drive through. -->
+    <Compile Include="../../samples/Crosstown/City.cs" Link="Crosstown/City.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fixtures/jpeg/*" LinkBase="jpeg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

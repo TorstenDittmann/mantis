@@ -7,7 +7,11 @@ namespace Mantis.Core;
 /// One member of a <see cref="NavCrowd"/>. Velocity is the motion of the last tick in units per second.
 /// Arrived means it stands at its goal. A goal that cannot be reached leaves Path.Complete false.
 /// </summary>
-public readonly record struct NavAgent(Vector3 Position, Vector3 Velocity, Vector3? Goal, NavPath? Path, bool Arrived);
+public readonly record struct NavAgent(Vector3 Position, Vector3 Velocity, Vector3? Goal, NavPath? Path, bool Arrived)
+{
+    /// <summary>The velocity it would have walked with alone, in units per second.</summary>
+    public Vector3 Wanted { get; init; }
+}
 
 /// <summary>
 /// Moves agents along shortest paths on a mesh while they avoid each other. Agents plan again when the mesh
@@ -28,6 +32,8 @@ public sealed class NavCrowd(NavMesh mesh)
         public int Next, Version;
         public float Speed, Radius;
         public Vector2 Wanted, Chosen;
+        public bool Fenced;
+        public Vector2 FencePoint, FenceNormal;
     }
 
     /// <summary>The half plane of velocities to the left of a line.</summary>
@@ -37,7 +43,7 @@ public sealed class NavCrowd(NavMesh mesh)
     private readonly List<(float X, int Index)> _order = []; // Sorted by X to find neighbors.
     private readonly List<(float Distance, int Index)> _near = [];
     private readonly List<HalfPlane> _planes = [];
-    private int _planner;
+    private int _planner, _steps, _firm; // The first planes hold even in a crush.
 
     public NavMesh Mesh { get; } = mesh ?? throw new ArgumentNullException(nameof(mesh));
 
@@ -49,6 +55,12 @@ public sealed class NavCrowd(NavMesh mesh)
 
     /// <summary>The most paths to plan in one tick. The rest wait their turn and keep following their old path.</summary>
     public int PlansPerTick { get; set; } = 8;
+
+    /// <summary>
+    /// Ticks between two looks along the path, for a corner to skip or a line that is no longer free. One is the most
+    /// precise. With larger values the agents take turns, which makes a crowd of thousands cheaper.
+    /// </summary>
+    public int LookInterval { get; set; } = 1;
 
     /// <summary>
     /// Add an agent and return its id. Two agents keep their radii apart. The default radius is the larger
@@ -64,6 +76,11 @@ public sealed class NavCrowd(NavMesh mesh)
         return _members.Count - 1;
     }
 
+    /// <summary>One more than the highest id. Use <see cref="Contains"/> to skip removed agents.</summary>
+    public int Capacity => _members.Count;
+
+    public bool Contains(int id) => id >= 0 && id < _members.Count && _members[id].Used;
+
     public void Remove(int id) => At(id) = default;
 
     public NavAgent this[int id]
@@ -71,7 +88,7 @@ public sealed class NavCrowd(NavMesh mesh)
         get
         {
             ref var m = ref At(id);
-            return new(m.Position, m.Velocity, m.Goal, m.Path, m.Arrived);
+            return new(m.Position, m.Velocity, m.Goal, m.Path, m.Arrived) { Wanted = new(m.Wanted.X, 0, m.Wanted.Y) };
         }
     }
 
@@ -99,6 +116,25 @@ public sealed class NavCrowd(NavMesh mesh)
         At(id).Speed = speed;
     }
 
+    /// <summary>The speed and radius that an agent was given.</summary>
+    public float Speed(int id) => At(id).Speed;
+    public float Radius(int id) => At(id).Radius;
+
+    /// <summary>
+    /// Keep an agent behind a line until <see cref="ClearFence"/>, for example at a kerb. It still walks up to the line and makes
+    /// room for others, and nobody pushes it over. The line goes through the point, and Beyond points to the closed side.
+    /// </summary>
+    public void SetFence(int id, Vector3 point, Vector3 beyond)
+    {
+        if (!Physics3D.Finite(point)) throw new ArgumentOutOfRangeException(nameof(point));
+        float length = Flat(beyond);
+        if (!(length > 0) || !float.IsFinite(length)) throw new ArgumentOutOfRangeException(nameof(beyond));
+        ref var m = ref At(id);
+        (m.Fenced, m.FencePoint, m.FenceNormal) = (true, new(point.X, point.Z), new(beyond.X / length, beyond.Z / length));
+    }
+
+    public void ClearFence(int id) => At(id).Fenced = false;
+
     /// <summary>
     /// Set an agent's position. A game that moves a <see cref="CharacterMotor"/> with the agent's velocity calls
     /// this with the motor's feet after every tick.
@@ -115,6 +151,7 @@ public sealed class NavCrowd(NavMesh mesh)
         if (!float.IsFinite(seconds) || seconds <= 0) throw new ArgumentOutOfRangeException(nameof(seconds));
         var members = CollectionsMarshal.AsSpan(_members);
         Plan(members);
+        _steps = _steps == int.MaxValue ? 0 : _steps + 1;
         float widest = 0, fastest = 0;
         _order.Clear();
         for (int i = 0; i < members.Length; i++)
@@ -177,7 +214,8 @@ public sealed class NavCrowd(NavMesh mesh)
     {
         if (m.Path is not { } path || path.Points.Count < 2) return default;
         // Go to the farthest corner in sight. Evasion can push an agent off its line or past a corner.
-        while (m.Next + 1 < path.Points.Count && Mesh.Walkable(m.Position, path.Points[m.Next + 1])) m.Next++;
+        bool looks = LookInterval <= 1 || (_steps + index) % LookInterval == 0;
+        while (looks && m.Next + 1 < path.Points.Count && Mesh.Walkable(m.Position, path.Points[m.Next + 1])) m.Next++;
         var target = path.Points[m.Next];
         float dx = target.X - m.Position.X, dz = target.Z - m.Position.Z;
         float distance = MathF.Sqrt(dx * dx + dz * dz);
@@ -189,7 +227,7 @@ public sealed class NavCrowd(NavMesh mesh)
             distance = MathF.Sqrt(dx * dx + dz * dz);
         }
         if (distance <= Skin) return default;
-        if (!Mesh.Walkable(m.Position, target)) m.Stale = true;
+        if (looks && !Mesh.Walkable(m.Position, target)) m.Stale = true;
         float speed = MathF.Min(m.Speed, distance / seconds) / distance;
         // Two agents walking straight at each other need a reason to pick a side.
         float lean = distance > 1 ? .01f + .001f * (index % 7) : 0;
@@ -211,9 +249,17 @@ public sealed class NavCrowd(NavMesh mesh)
                 if (distance <= range * range && MathF.Abs(other.Position.Y - m.Position.Y) < 2 * Mesh.Body.HalfSize.Y)
                     _near.Add((distance, _order[s].Index));
             }
-        if (_near.Count == 0) return m.Wanted;
+        if (_near.Count == 0 && !m.Fenced) return m.Wanted;
         _near.Sort();
         _planes.Clear();
+        if (m.Fenced)
+        {
+            // Someone past the line walks back at half speed.
+            float left = (m.FencePoint.X - m.Position.X) * m.FenceNormal.X + (m.FencePoint.Y - m.Position.Z) * m.FenceNormal.Y;
+            float allowed = MathF.Max(left / seconds, -.5f * m.Speed);
+            _planes.Add(new(m.FenceNormal * allowed, new(-m.FenceNormal.Y, m.FenceNormal.X)));
+        }
+        _firm = _planes.Count;
         for (int i = 0; i < Math.Min(MaxNeighbors, _near.Count); i++)
             _planes.Add(Reciprocal(m, members[_near[i].Index], self < _near[i].Index, seconds));
 
@@ -266,7 +312,7 @@ public sealed class NavCrowd(NavMesh mesh)
         result = length > speed ? wanted * (speed / length) : wanted;
         for (int i = 0; i < _planes.Count; i++)
         {
-            var (point, direction) = Shift(_planes[i], slack);
+            var (point, direction) = Shift(_planes[i], i < _firm ? 0 : slack);
             if (Cross(direction, result - point) >= -1e-5f) continue;
             // The best point now lies on this line, between the speed limit and the earlier planes.
             float middle = -Dot(point, direction), offset = Cross(direction, point);
@@ -276,7 +322,7 @@ public sealed class NavCrowd(NavMesh mesh)
             float low = middle - half, high = middle + half;
             for (int j = 0; j < i; j++)
             {
-                var (otherPoint, otherDirection) = Shift(_planes[j], slack);
+                var (otherPoint, otherDirection) = Shift(_planes[j], j < _firm ? 0 : slack);
                 float slope = Cross(otherDirection, direction), start = Cross(otherDirection, point - otherPoint);
                 if (MathF.Abs(slope) < 1e-6f)
                 {

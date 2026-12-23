@@ -13,6 +13,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Water](water.md): waves, tides, rivers and ripples that rigid bodies float on, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
@@ -51,6 +52,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
 - [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
+- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
