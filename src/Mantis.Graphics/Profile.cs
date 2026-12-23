@@ -45,6 +45,10 @@ public partial class GpuHost
             json.WriteNumber("uploadMs", t.UploadMs);
             json.WriteNumber("uploadedBytes", UploadedBytes);
             json.WriteNumber("geometryBytes", GeometryBytes);
+            var shared = SharedBuffers;
+            json.WriteNumber("sharedBuffers", shared.Parts);
+            json.WriteNumber("sharedChunks", shared.Chunks);
+            json.WriteNumber("sharedChunkBytes", shared.Bytes);
             json.WriteNumber("uploadCacheBytes", UploadCacheBytes);
             json.WriteNumber("uploadCacheHits", UploadCacheHits);
             json.WriteNumber("depthIndexBytes", DepthIndexBytes);

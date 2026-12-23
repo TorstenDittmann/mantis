@@ -71,6 +71,7 @@ public sealed class SkinPart
 
         Name = name;
         Mesh = mesh;
+        mesh.VertexStore.Computed = true;
         var used = new HashSet<int>();
         InverseBind = inverseBind.ToArray();
         for (int i = 0; i < joints.Length; i++)

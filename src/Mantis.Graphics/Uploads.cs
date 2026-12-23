@@ -37,6 +37,11 @@ public partial class GpuHost
     public int GeometryBuffers => _buffers.Count;
     /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
     public long GeometryBytes { get; private set; }
+    /// <summary>
+    /// How many of the host's vertex, index and instance buffers are parts of larger GPU buffers, how many larger ones
+    /// hold them, and the bytes of those with their free room.
+    /// </summary>
+    public (int Parts, int Chunks, long Bytes) SharedBuffers => GPUSharedBuffers(_device);
     /// <summary>Capacity of the reusable transfer buffer, in bytes. Whole buffers and images go to the GPU without it.</summary>
     public int StagingBytes => _capacity;
 
@@ -239,7 +244,7 @@ public partial class GpuHost
             if (UploadCacheLimit > 0 && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
                 GeometryStore<Vertex> or Instance[] or System.Numerics.Vector2[] or System.Numerics.Vector3[] or System.Numerics.Vector4[] or ResidentBlock[]) &&
                 Retain(new(new(array), buffer, default))) continue;
-            if (_pending.Count != 0 && _retired.Count < 64) _retired.Add((array, buffer));
+            if (_pending.Count != 0 && _retired.Count < 64 && !IsGPUBufferShared(buffer.Handle)) _retired.Add((array, buffer));
             else ReleaseGPUBuffer(_device, buffer.Handle);
         }
         _evicted.Clear();
@@ -288,9 +293,10 @@ public partial class GpuHost
                     Region(_atlas, atlas.Width, atlas.Height), false);
             foreach (var (source, bytes, existing, revision, form) in _pending)
             {
-                bool reuse = existing.Handle != 0 && existing.Bytes == bytes;
+                bool reuse = existing.Handle != 0 && existing.Bytes == bytes
+                    && !(source is GeometryStore { Computed: true } && IsGPUBufferShared(existing.Handle));
                 // The previous pose must have the layout that this frame's draws use.
-                var handle = !reuse ? TakeBuffer(source, bytes)
+                var handle = !reuse ? TakeBuffer(source, bytes, revision, form)
                     : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
                 _buffers[source] = new(handle, revision, bytes, form) { Used = _uploads };
                 if (existing.Handle != 0 && !reuse)
@@ -377,7 +383,7 @@ public partial class GpuHost
             var form = store is GeometryStore<Vertex> vertices ? FormOf(vertices) : FormOf((GeometryStore<uint>)(object)store);
             int bytes = BytesOf(store, form);
             GeometryBytes += bytes;
-            if (held && buffer.Revision == revision && buffer.Form == form) return;
+            if (held && buffer.Revision == revision && buffer.Form == form && !(store.Computed && IsGPUBufferShared(buffer.Handle))) return;
             _pending.Add((store, bytes, buffer, revision, form));
             // Its sorted indices must not stay behind at full size.
             if (store.Compact && store.Dropped == null) _dropping.Add(store);
@@ -446,8 +452,33 @@ public partial class GpuHost
         _ => GPUBufferUsageFlags.Vertex
     };
 
-    private nint TakeBuffer(object source, int bytes)
+    // Bytes of one element when a buffer can share a larger one: it keeps its contents, and only draws read it.
+    private static uint StrideOf(object source, ulong revision, GeometryForm form) => source switch
     {
+        GeometryStore<uint> => form.Short ? 2u : 4u,
+        _ when revision != 0 => 0,
+        GeometryStore<Vertex> { Computed: false } => (uint)GPUVertexSize(form.Layout),
+        Instance[] => 80,
+        System.Numerics.Vector4[] => 16,
+        System.Numerics.Vector3[] => 12,
+        System.Numerics.Vector2[] => 8,
+        _ => 0
+    };
+
+    private nint CreateBuffer(object source, int bytes, ulong revision, GeometryForm form)
+    {
+        uint stride = StrideOf(source, revision, form);
+        return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
+        {
+            Size = (uint)bytes,
+            Stride = stride,
+            Usage = stride == 0 ? UsageOf(source) : source is GeometryStore<uint> ? GPUBufferUsageFlags.Index : GPUBufferUsageFlags.Vertex
+        }));
+    }
+
+    private nint TakeBuffer(object source, int bytes, ulong revision, GeometryForm form)
+    {
+        if (StrideOf(source, revision, form) != 0) return CreateBuffer(source, bytes, revision, form);
         for (int i = 0; i < _retired.Count; i++)
         {
             var (old, buffer) = _retired[i];
@@ -456,11 +487,7 @@ public partial class GpuHost
             _retired.RemoveAt(_retired.Count - 1);
             return buffer.Handle;
         }
-        return Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
-        {
-            Size = (uint)bytes,
-            Usage = UsageOf(source)
-        }));
+        return CreateBuffer(source, bytes, revision, form);
     }
 
     private void ReleaseRetired()

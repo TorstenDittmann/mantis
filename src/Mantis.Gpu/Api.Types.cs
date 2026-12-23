@@ -72,7 +72,16 @@ public static partial class Api
         public bool EnableAnisotropy, EnableCompare;
     }
 
-    public struct GPUBufferCreateInfo { public GPUBufferUsageFlags Usage; public uint Size; }
+    public struct GPUBufferCreateInfo
+    {
+        public GPUBufferUsageFlags Usage;
+        public uint Size;
+        /// <summary>
+        /// Bytes of one element of a vertex or index buffer, or 0. With a stride the buffer may become a part of a larger
+        /// one that draws can keep bound. Compute passes cannot bind it.
+        /// </summary>
+        public uint Stride;
+    }
     public struct GPUTransferBufferCreateInfo { public GPUTransferBufferUsage Usage; public uint Size; }
 
     public struct GPUShaderCreateInfo

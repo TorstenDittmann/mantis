@@ -220,6 +220,7 @@ public static unsafe partial class Api
     public static nint CreateGPUBuffer(nint device, in GPUBufferCreateInfo info)
     {
         var owner = Get<Device>(device);
+        if (info.Stride != 0 && ShareBuffer(owner, (info.Size + 3u) & ~3u, info.Usage, info.Stride) is { } shared) return Handle(shared);
         var descriptor = N.BufferDescriptor.Init;
         descriptor.Size = (info.Size + 3u) & ~3u;
         descriptor.Usage = N.BufferUsage.CopyDst | N.BufferUsage.CopySrc |
@@ -234,7 +235,9 @@ public static unsafe partial class Api
     public static void ReleaseGPUBuffer(nint device, nint buffer)
     {
         if (buffer == 0) return;
-        W.BufferRelease(Get<Buffer>(buffer).Handle);
+        var released = Get<Buffer>(buffer);
+        if (released.Shared != null) ReturnShared(Get<Device>(device), released);
+        else W.BufferRelease(released.Handle);
         Free(buffer);
     }
 

@@ -20,6 +20,8 @@ public static unsafe partial class Api
         public readonly List<StagingChunkBuffer> StagingPool = [], StagingFailed = [];
         public long StagingBytes;
         public int StagingMapping;
+        // Lock it to use it: buffers can be created on loader threads.
+        public readonly List<SharedChunk> SharedChunks = [];
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
         public long MaxStorageBinding = 128 << 20;
@@ -120,6 +122,9 @@ public static unsafe partial class Api
     {
         public nint Handle;
         public ulong Size;
+        // Where it starts in the chunk it shares with others. See Api.SharedBuffers.cs.
+        public ulong Offset;
+        public SharedChunk? Shared;
     }
 
     private sealed class TransferBuffer
@@ -237,8 +242,15 @@ public static unsafe partial class Api
         public uint SampleCount;
         public GPUVertexLayout Layout;
         // What the encoder already has bound. Draws of one mesh share its buffers.
-        public readonly (nint Buffer, uint Offset)[] VertexBuffers = new (nint, uint)[8];
-        public (nint Buffer, uint Offset, GPUIndexElementSize Size) IndexBuffer;
+        public readonly (nint Handle, ulong Offset)[] BoundVertexBuffers = new (nint, ulong)[8];
+        public (nint Handle, ulong Offset, GPUIndexElementSize Size) BoundIndexBuffer;
+        // What the next draw reads.
+        public readonly (nint Handle, Buffer? Buffer, uint Offset)[] VertexBuffers = new (nint, Buffer?, uint)[8];
+        public (nint Handle, Buffer? Buffer, uint Offset, GPUIndexElementSize Size) IndexBuffer;
+        public bool BuffersDirty = true, BuffersDirect;
+        // Where the bound buffers start inside their chunks. See Api.SharedBuffers.cs.
+        public int BaseVertex;
+        public uint BaseIndex, BaseInstance;
         // The bind groups in place, with their dynamic offsets. A stage has at most four uniform slots.
         public readonly (nint Group, uint A, uint B, uint C, uint D)[] BoundGroups = new (nint, uint, uint, uint, uint)[4];
     }

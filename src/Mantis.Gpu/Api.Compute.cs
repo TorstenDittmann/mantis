@@ -144,7 +144,7 @@ public static unsafe partial class Api
         int count = (int)(pipeline.ReadOnly + pipeline.ReadWrite);
         if (buffers.Length != count) throw new ArgumentException($"Expected {count} storage buffers.", nameof(buffers));
         Span<nint> natives = stackalloc nint[count];
-        for (int i = 0; i < count; i++) natives[i] = Get<Buffer>(buffers[i]).Handle;
+        for (int i = 0; i < count; i++) natives[i] = Whole(Get<Buffer>(buffers[i]));
         var commands = pass.Commands;
         var groups = commands.GroupCache.GetAlternateLookup<GroupItems>();
         var key = new GroupItems(pipeline.GroupLayout, natives);
@@ -161,7 +161,7 @@ public static unsafe partial class Api
     {
         var pass = Get<ComputePass>(computePass);
         var pipeline = pass.Pipeline ?? throw new InvalidOperationException("Bind a depth pipeline first.");
-        var group = ComputeBindings(pass.Commands.Device, pipeline, [Get<Buffer>(buffer).Handle], Get<Texture>(depth).View);
+        var group = ComputeBindings(pass.Commands.Device, pipeline, [Whole(Get<Buffer>(buffer))], Get<Texture>(depth).View);
         pass.Commands.Groups.Add(group);
         W.ComputePassEncoderSetBindGroup(pass.Handle, 0, group);
     }
@@ -195,7 +195,7 @@ public static unsafe partial class Api
         var program = Get<ComputePipeline>(pipeline);
         if (buffers.Length != program.ReadOnly + program.ReadWrite) throw new ArgumentException("Wrong storage buffer count.");
         Span<nint> natives = stackalloc nint[buffers.Length];
-        for (int i = 0; i < buffers.Length; i++) natives[i] = Get<Buffer>(buffers[i]).Handle;
+        for (int i = 0; i < buffers.Length; i++) natives[i] = Whole(Get<Buffer>(buffers[i]));
         return ComputeBindings(Get<Device>(device), program, natives);
     }
 

@@ -184,7 +184,7 @@ internal static partial class Program
         {
 #if WEB
             renderer.Render(scene);
-            Check(frame, device.GeometryBuffers + (int)(device.UploadCacheBytes / 256), uploaded, -1, -1);
+            Check(frame, Live(device.GeometryBuffers + (int)(device.UploadCacheBytes / 256)), uploaded, -1, -1);
 #else
             host.Draw(scene, null);
 #endif
@@ -197,7 +197,7 @@ internal static partial class Program
         {
 #if WEB
             renderer.Render(scene);
-            Check(frame, active + idle, uploaded, a, b);
+            Check(frame, Live(active + idle), uploaded, a, b);
 #else
             host.Draw(scene, a < 0 ? null : $"{frame}-{a:x6}-{b:x6}.png");
 #endif
@@ -207,6 +207,11 @@ internal static partial class Program
                     $"{device.UploadCacheHits} hits, {device.UploadedBytes} uploaded.");
             frame++;
         }
+
+#if WEB
+        // Parts of a shared buffer are one live buffer for the page. A part that stays behind makes the counts differ.
+        int Live(int buffers) => buffers - renderer.Host.SharedBuffers.Parts + renderer.Host.SharedBuffers.Chunks;
+#endif
 
         Mesh Pose(float x, Vector4 color) => new([
             new(new(x - .4f, -.75f, .5f), default, color, default),
@@ -228,7 +233,7 @@ internal static partial class Program
 #if WEB
             renderer.Render(scene);
             var host = renderer.Host;
-            Check(frame, current.Count, uploaded, left, right);
+            Check(frame, Live(current.Count), uploaded, left, right);
 #else
             host.Draw(scene, left < 0 ? null : $"{frame}-{left:x6}-{right:x6}.png");
 #endif
