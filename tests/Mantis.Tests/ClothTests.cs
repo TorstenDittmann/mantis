@@ -270,6 +270,28 @@ public sealed class ClothTests
     }
 
     [Fact]
+    public void HeavyClothStaysDownWhenItsWearerDropsAndTrailsAsFar()
+    {
+        static float Hem(Cloth cloth, Func<Vector3, float> of) => Enumerable.Range(160, 16).Average(i => of(cloth.At(i)));
+        static float Top(Vector3 p) => p.Y == 0 ? 0 : float.PositiveInfinity;
+        (float Rise, float Trail) Drop(float sinking)
+        {
+            var cloth = new Cloth(Sheet, Top, new() { Settling = 4, Sinking = sinking });
+            float y = 5, z = 0, rise = 0;
+            void Tick(float climb) { y += climb / 60; z += 3 / 60f; cloth.Step(Place(Sheet, Matrix4x4.CreateTranslation(0, y, z))); }
+            for (int tick = 0; tick < 240; tick++) Tick(0);
+            float rest = Hem(cloth, p => p.Y) - y, trail = z - Hem(cloth, p => p.Z);
+            for (int tick = 0; tick < 60; tick++) { Tick(tick < 20 ? -6 : 0); rise = MathF.Max(rise, Hem(cloth, p => p.Y) - y - rest); }
+            return (rise, trail);
+        }
+        var (flies, streams) = Drop(0);
+        var (stays, trails) = Drop(25);
+        Assert.True(flies > .3f, $"{flies}");
+        Assert.True(stays < flies / 2, $"{stays} against {flies}");
+        Assert.InRange(trails, streams - .1f, streams + .1f);
+    }
+
+    [Fact]
     public void LeavingOutFarCollidersNeverChangesTheResult()
     {
         // The solver leaves out far limbs among the first 64 colliders and always asks the ones after them.

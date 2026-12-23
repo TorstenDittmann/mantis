@@ -41,7 +41,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     public static readonly Drape Knight = new(1.500f, 1.10f, .236f, .70f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f))
     {
         // Thick wool, wet from the snow. It hangs from his shoulders and drags behind him.
-        Raven = 1, Deep = .180f, Girth = 1.24f, Stuff = new() { Weight = 2.6f, Stiffness = .30f, Drag = .30f, Damping = .92f, Settling = 4.5f, Gravity = 21, Friction = .30f, Room = .022f, Steps = 8, FadeTicks = 9 },
+        Raven = 1, Deep = .180f, Girth = 1.24f, Stuff = new() { Weight = 2.6f, Stiffness = .30f, Drag = .30f, Damping = .92f, Settling = 4.5f, Sinking = 25, Gravity = 21, Friction = .30f, Room = .022f, Steps = 8, FadeTicks = 9 },
     };
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
