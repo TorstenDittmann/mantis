@@ -63,7 +63,7 @@ internal sealed class StrigoiMind(Post post, int seed) : Mind(post, seed)
 
     private BehaviorStatus Come()
     {
-        bool level = Abs(Hero.Feet.Y - Self.Feet.Y) < .7f, clear = level && Pack.Straight(Self.Feet, Hero.Feet);
+        bool level = Abs(Hero.Feet.Y - Self.Feet.Y) < .7f, clear = level && Clear;
         if (clear && Vector3.Dot(ToHero, Self.Heading) > .85f && Pick(Distance) is { } plan && (Distance < 2.2f || plan.Acts[0] != Act.Heavy || Luck.Next(20) == 0)) { Strike(plan); Follow(); return BehaviorStatus.Running; }
         if (clear) { var way = ToHero + new Vector3(ToHero.Z, 0, -ToHero.X) * (Side * Math.Clamp((Distance - 2) * .22f, 0, .8f)); way = Vector3.Normalize(way); Will = new(new(way.X, way.Z), Distance > 4 ? Pace.Sprint : Pace.Run, Hero.Middle); } else Go(Hero.Feet, Distance > 4 ? Pace.Sprint : Pace.Run, Distance < 5); return BehaviorStatus.Running;
     }

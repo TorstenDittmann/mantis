@@ -18,6 +18,8 @@ internal static class CryptStones
     public static readonly float[] X = [CryptWest, 8.6f, 13.9f, CryptEast], Z = [StairNorth, -14, VaultSouth, -28, CryptNorth], WestX = [VaultWest, -3.5f, CryptWest], WestZ = [VaultSouth, -28, CryptNorth];
     /// <summary>The way up lies in a shaft between two walls, open to the chapel above.</summary>
     public const float ShaftSouth = -28, ShaftWest = 6, ShaftEast = 8, ShaftWall = 5.3f, StairFoot = CryptNorth + 12, DoorX = 15.7f;
+    /// <summary>The wall over the foot of the shaft is cut lower than a whole piece, so that a helmet fits under it.</summary>
+    public const float Lintel = .78f;
     /// <summary>Chests of stone: the middle of the foot, its turn and what lies on top.</summary>
     public static readonly (Vector3 At, float Turn, string Lid)[] Chests =
     [
@@ -135,7 +137,7 @@ internal static class CryptStones
         {
             float low = -1.2f + storey * CryptPlan.Storey; Row(Part.Shaft, new(ShaftWest, CryptFloor, ShaftSouth), new(ShaftWest, CryptFloor, CryptNorth), PI / 2, i => low + CryptPlan.Storey < 2 + i ? null : $"crypt_wall{(i + storey) % 3}", low); Row(Part.Shaft, new(ShaftEast, CryptFloor, CryptNorth), new(ShaftEast, CryptFloor, ShaftSouth), -PI / 2, i => low + CryptPlan.Storey < 5 - i ? null : $"crypt_wall{(i + storey + 1) % 3}", low);
         }
-        Stone(Part.Shaft, "crypt_wall1", CreateRotationY(PI) * CreateTranslation((ShaftWest + ShaftEast) / 2, -CryptPlan.Storey, ShaftSouth - .30f));
+        Stone(Part.Shaft, "crypt_wall1", CreateScale(1, Lintel, 1) * CreateRotationY(PI) * CreateTranslation((ShaftWest + ShaftEast) / 2, -CryptPlan.Storey * Lintel, ShaftSouth - .30f));
         Stone(Part.Rooms, "crypt_end", CreateTranslation((ShaftWall + ShaftWest) / 2, CryptFloor, ShaftSouth)); Stone(Part.Rooms, "crypt_end", CreateScale(.9f, 1, 1) * CreateTranslation(ShaftEast + .32f, CryptFloor, ShaftSouth));
         foreach (float x in (float[])[ShaftWest - .15f, ShaftEast + .15f]) Stone(Part.Rooms, "crypt_cheek", CreateRotationY(PI / 2) * CreateTranslation(x, CryptFloor, StairFoot - 2), .05f, .4f, .3f);
         // The stairs from the ward run between plain walls under the open sky.

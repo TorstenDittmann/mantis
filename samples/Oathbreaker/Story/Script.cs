@@ -11,7 +11,11 @@ internal sealed record Line(string Id, string Who, string Text)
 }
 
 /// <summary>Something written on a stone, a wall or a letter.</summary>
-internal sealed record Inscribed(string Id, Vector3 At, string Where, string Text);
+internal sealed record Inscribed(string Id, Vector3 At, string Where, string Text)
+{
+    /// <summary>Where it gleams until somebody has read it, from the place where one reads it.</summary>
+    public Vector3 Gleam { get; init; } = new(0, .9f, 0);
+}
 
 /// <summary>Every word in the game.</summary>
 internal static class Script
@@ -86,17 +90,17 @@ internal static class Script
     /// <summary>What is written on things. The places must have something to write on at these points.</summary>
     public static readonly Inscribed[] Writings =
     [
-        new("coach", new(2.2f, RoadLow + 3.6f, 137), "A letter in the coach", "To the lady Ilinca Corvane.\nThe road will be open by Christmas. Bring the children.\nR."),
-        new("post", new(-3.1f, RoadLow + 8.1f, 108), "Cut into the milestone", "Here the lord's peace begins.\nBelow it, with a knife: and does not stop."),
-        new("cooper", new(-14.9f, 0, 22.3f), "A grave in the ward", "Andrei, cooper.\nHe asked for water. The water was good then."),
-        new("rest", new(-17.3f, 0, 20), "The last grave of the row", "Here we meant to put the others."),
-        new("well", new(-12, 0, -2.9f), "On the rim of the well", "Do not drink. It is not bad water.\nIt is only that you will want more.\nIlie"),
-        new("tally", new(-24.5f, Walk, 3), "Scratched into the parapet", "Day 214. Rats, good ones.\nDay 215. No rats."),
-        new("bell", new(-25.2f, Walk, -18.2f), "On the lip of the bell", "Vivos voco. I call the living.\nBelow it, scratched: no one came."),
-        new("sleeper", new(4, CryptFloor, -25.2f), "A lid that was never closed", "Matei's Ana.\nShe would not drink."),
-        new("names", new(-6.4f, CryptFloor, -33.6f), "Chalk on the vault", "They sleep better when nobody says their names."),
-        new("saint", new(7.4f, 0, -20), "Under a saint without a face", "He looked away, so we took his eyes."),
-        new("roll", new(-6.6f, 0, -36), "The roll of the order", "Twelve names, in twelve hands.\nThe twelfth is struck out. The ink is not old."),
+        new("coach", new(2.2f, RoadLow + 3.6f, 137), "A letter nailed to the coach", "To the lady Ilinca Corvane.\nThe road will be open by Christmas. Bring the children.\nR.") { Gleam = new(.34f, 1.3f, .35f) },
+        new("post", new(-3.1f, RoadLow + 8.1f, 108), "Cut into the milestone", "Here the lord's peace begins.\nBelow it, with a knife: and does not stop.") { Gleam = new(.05f, .75f, .2f) },
+        new("cooper", new(-14.9f, 0, 22.3f), "A grave in the ward", "Andrei, cooper.\nHe asked for water. The water was good then.") { Gleam = new(0, 1.0f, .15f) },
+        new("rest", new(-17.3f, 0, 20), "The last grave of the row", "Here we meant to put the others.") { Gleam = new(0, .35f, 0) },
+        new("well", new(-12, 0, -2.9f), "On the rim of the well", "Do not drink. It is not bad water.\nIt is only that you will want more.\nIlie") { Gleam = new(.35f, .85f, .5f) },
+        new("tally", new(-24.5f, Walk, 3), "Scratched into the parapet", "Day 214. Rats, good ones.\nDay 215. No rats.") { Gleam = new(.06f, .75f, .3f) },
+        new("bell", new(-25.2f, Walk, -18.2f), "On the lip of the bell", "Vivos voco. I call the living.\nBelow it, scratched: no one came.") { Gleam = new(.3f, .55f, .5f) },
+        new("sleeper", new(4, CryptFloor, -25.2f), "A lid that was never closed", "Matei's Ana.\nShe would not drink.") { Gleam = new(0, 1.05f, 0) },
+        new("names", new(-6.4f, CryptFloor, -34.6f), "Chalk on the vault", "They sleep better when nobody says their names.") { Gleam = new(.4f, 1.45f, -1.2f) },
+        new("saint", new(7.4f, 0, -20), "Under a saint without a face", "He looked away, so we took his eyes.") { Gleam = new(-.2f, .95f, .4f) },
+        new("roll", new(-6.6f, 0, -36), "The roll of the order", "Twelve names, in twelve hands.\nThe twelfth is struck out. The ink is not old.") { Gleam = new(.1f, 1.45f, -.5f) },
     ];
 
     /// <summary>The name of a stage and what the knight means to do there.</summary>

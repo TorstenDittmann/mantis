@@ -33,13 +33,15 @@ internal static class Curtain
         for (float z = BreachZ - 5; z < BreachZ + 5; z++) for (float x = 16.5f; x < WardHalf; x++) { float h = Heap(x + .5f, z + .5f); if (h > .12f) level.Box(x, x + 1, -.5f, h, z, z + 1); }
     }
 
+    // How far below the walkway the course under its edge begins.
+    private const float Lip = .40f;
     public static void Build(Masonry st)
     {
         var inner = new Masonry.Way(3, p => p.Y < 1.5f ? .75f : .10f, p => Breached(p) ? 1 : p.Y > 7 ? .04f : .006f, p => Relief.Smooth(1.3f, 0, p.Y) * .7f); var outer = inner with { Seed = 4, Boss = p => p.Y < 1 ? .8f : .16f };
         // West.
-        st.Wall(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth), -.3f, Walk - .28f, inner); st.Wall(new(West, TowerSouth), new(West, South), -9, Walk, outer);
+        st.Wall(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth), -.3f, Walk - Lip + .01f, inner); st.Wall(new(West, TowerSouth), new(West, South), -9, Walk, outer);
         // South, on both sides of the gatehouse.
-        st.Wall(new(-GateWide, WardSouth), new(-WardHalf, WardSouth), -.3f, Walk - .28f, inner); st.Wall(new(WardHalf, WardSouth), new(GateWide, WardSouth), -.3f, Walk - .28f, inner); st.Wall(new(West, South), new(-GateWide, South), -5, Walk, outer); st.Wall(new(GateWide, South), new(East, South), -5, Walk, outer);
+        st.Wall(new(-GateWide, WardSouth), new(-WardHalf, WardSouth), -.3f, Walk - Lip + .01f, inner); st.Wall(new(WardHalf, WardSouth), new(GateWide, WardSouth), -.3f, Walk - Lip + .01f, inner); st.Wall(new(West, South), new(-GateWide, South), -5, Walk, outer); st.Wall(new(GateWide, South), new(East, South), -5, Walk, outer);
         // East.
         st.Wall(new(WardHalf, WardNorth), new(WardHalf, WardSouth), -.3f, Walk - .28f, inner); st.Wall(new(East, South), new(East, North), -9, Walk, outer);
         // North, higher, beside the chapel.
@@ -50,8 +52,11 @@ internal static class Curtain
         Kit.Corner(st, West, South, 1, -1, -9, Walk, 2001); Kit.Corner(st, East, South, -1, -1, -9, Walk, 2002); Kit.Corner(st, East, North, -1, 1, -9, NorthTall, 2003); st.Wall(new(East, WardNorth + .6f), new(East, North), Walk, NorthTall, outer); st.Wall(new(WardHalf, WardNorth + .6f), new(East, WardNorth + .6f), Walk - .3f, NorthTall, outer);
 
         // Walkway edges: a string course on the inside, battlements outside.
-        Kit.Icicles(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, _ => Walk - .29f, .10f, 2015, .62f, .52f); Kit.Icicles(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, _ => Walk - .29f, .10f, 2016, .5f, .5f); Kit.Icicles(st, Kit.Line(new(WardHalf, WardNorth), new(WardHalf, BreachZ - 4.5f)), 0, BreachZ - 4.5f - WardNorth, _ => Walk - .29f, .10f, 2017, .5f, .45f);
-        Kit.String(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, Walk - .29f, 2010, .12f, .28f); Kit.String(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, Walk - .29f, 2011, .12f, .28f); Kit.String(st, Kit.Line(new(WardHalf, WardSouth), new(GateWide, WardSouth)), 0, WardHalf - GateWide, Walk - .29f, 2012, .12f, .28f);
+        Kit.Icicles(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, _ => Walk - Lip, .10f, 2015, .62f, .52f); Kit.Icicles(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, _ => Walk - Lip, .10f, 2016, .5f, .5f); Kit.Icicles(st, Kit.Line(new(WardHalf, WardNorth), new(WardHalf, BreachZ - 4.5f)), 0, BreachZ - 4.5f - WardNorth, _ => Walk - .29f, .10f, 2017, .5f, .45f);
+        Kit.String(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, Walk - Lip, 2010, .12f, .28f); Kit.String(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, Walk - Lip, 2011, .12f, .28f); Kit.String(st, Kit.Line(new(WardHalf, WardSouth), new(GateWide, WardSouth)), 0, WardHalf - GateWide, Walk - Lip, 2012, .12f, .28f);
+        // Worn slabs lie on that course and carry the edge of the walkway.
+        foreach (var (from, to, seed) in (ReadOnlySpan<(Vector2, Vector2, uint)>)[(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth), 2014), (new(-GateWide, WardSouth), new(-WardHalf, WardSouth), 2018), (new(WardHalf, WardSouth), new(GateWide, WardSouth), 2019)])
+            Kit.Row(st, Kit.Line(from, to), 0, Vector2.Distance(from, to), Walk - Lip + .275f, Lip - .245f, .46f, .035f, .84f, seed, bevel: .034f, rough: .014f, chips: .7f);
         Kit.Row(st, Kit.Line(new(WardHalf, WardNorth), new(WardHalf, WardSouth)), 0, WardSouth - WardNorth, Walk - .29f, .28f, .3f, .12f, .95f, 2013, gone: Breached);
         Kit.Battlement(st, Kit.Line(new(West, TowerSouth), new(West, South)), .05f, South - TowerSouth, Walk, 2020, over: 0, parapet: Parapet - Walk, merlon: Tooth, thick: .5f, loss: .22f); Kit.Battlement(st, Kit.Line(new(West, South), new(-GateWide, South)), .5f, -GateWide - West, Walk, 2030, over: 0, parapet: Parapet - Walk, merlon: Tooth, thick: .5f, loss: .2f);
         Kit.Battlement(st, Kit.Line(new(GateWide, South), new(East, South)), 0, East - GateWide, Walk, 2040, loss: .3f); Kit.Battlement(st, Kit.Line(new(East, South), new(East, WardNorth + .6f)), 0, South - WardNorth - .6f, Walk, 2050, loss: .3f, gone: p => Abs(p.Z - BreachZ) < Gape(8) + .3f);
@@ -99,8 +104,13 @@ internal static class Curtain
     {
         Vector4 Skin(float x, float z) => new(.75f, Math.Clamp(.40f + .45f * Relief.Smooth(-23.3f, West + .5f, x) + .30f * Relief.Cloud(new(x * .6f, 4, z * .5f), 2, 6), 0, 1), 1, 1);
         float Top(float x, float z) => Walk + .008f + .010f * Relief.Cloud(new(x * 1.6f, 1, z * 1.6f), 2, 5) + .18f * Relief.Smooth(West + 1.1f, West + .5f, x);
-        Kit.Floor(s, West + .45f, -WardHalf + .1f, TowerSouth, South - .45f, .2f, Top, Skin); Kit.Floor(s, -WardHalf + .1f, -GateWide, WardSouth - .1f, South - .45f, .2f, (x, z) => Walk + .008f + .18f * Relief.Smooth(South - 1.1f, South - .5f, z), Skin);
-        Vector4 Deep(float x, float z) => new(.8f, .85f, 1, 1); Kit.Floor(s, GateWide, East - .45f, WardSouth - .1f, South - .1f, .4f, (_, _) => Walk + .02f, Deep); Kit.Floor(s, WardHalf - .1f, East, WardNorth + .6f, WardSouth, .3f, (_, _) => Walk + .02f, Deep, (x, z) => Abs(z - BreachZ) < Gape(8) + .1f);
+        // Snow lies in patches over the slabs of the edge, and ends before their rim.
+        float Rim(float inward, float along) => Relief.Smooth(.66f, .42f, inward) * (.026f + .042f * Relief.Cloud(new(along * .8f, 3, inward * 1.6f), 2, 9)) - .12f * Relief.Smooth(.20f, .02f, inward);
+        Vector4 Edge(float x, float z, float inward) { var skin = Skin(x, z); skin.Y = Min(1, skin.Y + .45f * Relief.Smooth(.8f, .5f, inward)); return skin; }
+        const float West0 = -WardHalf - .01f;
+        Kit.Floor(s, West + .45f, West0, TowerSouth, South - .45f, .2f, (x, z) => Top(x, z) + (z < WardSouth ? Rim(West0 - x, z) : 0), (x, z) => Edge(x, z, z < WardSouth ? West0 - x : 9));
+        Kit.Floor(s, West0, -GateWide, WardSouth + .01f, South - .45f, .2f, (x, z) => Walk + .008f + .18f * Relief.Smooth(South - 1.1f, South - .5f, z) + Rim(z - WardSouth - .01f, x), (x, z) => Edge(x, z, z - WardSouth));
+        Vector4 Deep(float x, float z) => new(.8f, .85f, 1, 1); Kit.Floor(s, GateWide, East - .45f, WardSouth + .3f, South - .1f, .4f, (_, _) => Walk + .02f, Deep); Kit.Floor(s, WardHalf - .1f, East, WardNorth + .6f, WardSouth, .3f, (_, _) => Walk + .02f, Deep, (x, z) => Abs(z - BreachZ) < Gape(8) + .1f);
         Kit.Floor(s, TowerEast, -ChapelHalf - 1, North, WardNorth, .4f, (_, _) => NorthTall + .02f, Deep); Kit.Floor(s, ChapelHalf + 1, East, North, WardNorth, .4f, (_, _) => NorthTall + .02f, Deep);
     }
 }

@@ -27,7 +27,7 @@ internal static class Relief
     {
         uint h = 2166136261u; foreach (int p in parts) { h = (h ^ (uint)p) * 2654435761u; h ^= h >> 15; h *= 2246822519u; h ^= h >> 13; } return h;
     }
-    [MethodImpl(MethodImplOptions.AggressiveInlining)] private static float Hash(int x, int y, int z, int s)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)] public static float Hash(int x, int y, int z, int s)
     {
         uint v = (uint)x * 1597334677u ^ (uint)y * 3812015801u ^ (uint)z * 2798796415u ^ (uint)s * 1979697957u;
         v = (v ^ v >> 16) * 2246822519u; v = (v ^ v >> 13) * 3266489917u; return ((v ^ v >> 16) >> 8) / 16777216f;

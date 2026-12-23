@@ -32,6 +32,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Kettle = Iron.With("coat", new Vector4(1, 0, .6f, .7f)), Shade = Iron.With("coat", Vector4.Zero), Gloom = Store.Surface("outside_gloom").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, Fog = false });
     public static readonly ShaderMaterial Bark = Wood.With("tone", new Vector4(.052f, .042f, .036f, .9f)).With("other", new Vector4(.085f, .082f, .08f, .8f));
     public static readonly ShaderMaterial Rope = Wood.With("tone", new Vector4(.13f, .10f, .07f, .95f)).With("other", new Vector4(.17f, .15f, .125f, .8f));
+    /// <summary>Hay that has lain for a winter.</summary>
+    public static readonly ShaderMaterial Hay = Wood.With("tone", new Vector4(.46f, .36f, .18f, .95f)).With("other", new Vector4(.34f, .29f, .19f, .8f)).With("coat", new Vector4(.25f, 0, .5f, .4f));
     /// <summary>Oak that went through a fire, and the pale shafts of arrows.</summary>
     public static readonly ShaderMaterial Charred = Wood.With("tone", new Vector4(.022f, .019f, .018f, .8f)).With("other", new Vector4(.055f, .052f, .05f, .6f));
     public static readonly ShaderMaterial Shaft = Wood.With("tone", new Vector4(.30f, .25f, .18f, .8f)).With("other", new Vector4(.36f, .34f, .30f, .6f)).With("coat", new Vector4(0, 0, .3f, .2f));
@@ -54,6 +56,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
     public static readonly ShaderMaterial Ice = Store.Surface("outside_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f));
     public static readonly ShaderMaterial Wax = Ice.With("ice", new Vector4(.60f, .47f, .29f, .34f));
+    /// <summary>A raven and its joints, see Art/outside/raven.vert.glsl.</summary>
+    public static readonly ShaderMaterial Plumage = Store.Surface("outside_raven").CreateMaterial(new PbrMaterial(Vector4.One, 0, .45f));
     /// <summary>Fir needles, nearly black under their snow.</summary>
     public static readonly ShaderMaterial Needle = Banner.With("tone", new Vector4(.010f, .016f, .013f, .95f)).With("other", new Vector4(.030f, .036f, .026f, .6f)).With("coat", new Vector4(1, 0, 1, .6f));
     /// <summary>Rose canes that have dried and gone grey under frost.</summary>

@@ -93,7 +93,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         // Fallen off a climb: begin again below.
         while (_next > 0 && hero.Doing == Doing.Free && _way[_next].Y - feet.Y > Climb.Tallest && _way[_next - 1].Y > feet.Y + 1) _next--;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
-        if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
+        if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 4.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
         else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
@@ -113,18 +113,21 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         if (tale.Offer == "Rest" && (hero.Flasks < hero.FlasksMost || hero.Health < hero.HealthMost * .8f)) return _tick % 20 < 5 ? PlayerButtons.Interact : 0;
         // In the hall he goes to the lord, wherever that one has gone.
         if (!tale.Choosing && world.Facts.Contains("radu-risen") && world.Foes.Find(f => f.Id == "radu") is { Alive: true } risen) goal = risen.Feet;
-        var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
-        // Fallen stones lie in the straight line through the hall, so he looks for a way around them.
-        if (feet.Z < Layout.HallSouth && goal.Z < Layout.HallSouth && way.LengthSquared() > 0) { if (_tick % 10 == 0) _around = Around(world.Level, feet, goal); if (_around is { } corner && (corner - feet) with { Y = 0 } is var aside && aside.Length() > .05f) way = Vector3.Normalize(aside); }
+        if (tale.Stage == "hall" && world.Facts.Contains("radu-risen")) { if (_tick % 10 == 0) _ahead = Ahead(world.Level, feet, goal); goal = _ahead ?? Around(feet, goal); }
+        var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f)
+        {
+            // Right below a ledge it goes on the way it came, up against the wall.
+            if (goal.Y - feet.Y < 1.5f || _next == 0) return want; way = (goal - _way[_next - 1]) with { Y = 0 };
+        }
+        way = Vector3.Normalize(way);
         // Turn the view along the way first, and walk relative to it as a player does.
         Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
         if (goal.Y - feet.Y > 1.5f && (_stuck > 20 || (goal - feet) is var up && new Vector2(up.X, up.Z).Length() < 3.2f)) want |= _tick % 14 < 4 ? PlayerButtons.Jump : 0;
         return want;
     }
-    // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
-    private int _passes; private Vector3? _around;
+    private Vector3? _ahead;
     /// <summary>The next point on the shortest walk through the great hall, or null if there is none. Fallen stones lie on a grid of half metres, and a body is a little wider than that, so he walks from corner to corner of the grid, where he needs all four cells around him.</summary>
-    private static Vector3? Around(Level level, Vector3 from, Vector3 to)
+    private static Vector3? Ahead(Level level, Vector3 from, Vector3 to)
     {
         const int wide = 59, deep = 103; const float cell = .5f; Vector3 Corner(int c) => new(c % wide * cell - 14.5f, from.Y, Layout.HallSouth - .5f - c / wide * cell); int Near(Vector3 p) => Math.Clamp((int)Round((p.X + 14.5f) / cell), 1, wide - 2) + wide * Math.Clamp((int)Round((Layout.HallSouth - .5f - p.Z) / cell), 1, deep - 2);
         var tops = new float[wide * deep]; for (int c = 0; c < tops.Length; c++) tops[c] = level.Ground(Corner(c) + new Vector3(cell / 2, Layout.HallFloor - from.Y, -cell / 2), 4, .2f, out var ground) ? ground.Height : 99;
@@ -135,6 +138,15 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         // Go to the corner beside him first when he stands too far off the line between the two.
         var line = Corner(at) - Corner(start); var off = Corner(start) - from; float beside = line.X != 0 ? off.Z : off.X; if (Abs(beside) > .12f) return from + (line.X != 0 ? new Vector3(0, 0, beside) : new Vector3(beside, 0, 0)); int far = next[at]; return far - at == at - start && far != end ? Corner(far) : Corner(at);
     }
+    // Tables stand and pillars fall in the hall, so he walks around them.
+    private Vector3 _corner; private int _looked = -99;
+    private Vector3 Around(Vector3 feet, Vector3 goal)
+    {
+        if (_tick - _looked < 15 && Vector3.Distance(_corner, feet) > .4f) return _corner; _looked = _tick;
+        return _corner = Pack.Of(game.World).Map.FindPath(feet, goal)?.Points.FirstOrDefault(p => Vector3.Distance(p, feet) > .4f, goal) ?? goal;
+    }
+    // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
+    private int _passes;
     private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 

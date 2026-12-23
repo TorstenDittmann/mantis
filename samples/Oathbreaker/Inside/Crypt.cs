@@ -28,7 +28,23 @@ internal sealed class Crypt
             level.Box(side + .15f - .21f, side + .15f + .21f, floor, floor + .80f, CryptStones.StairFoot - .32f, CryptStones.StairFoot + .10f);
         }
         void Pier(float px, float pz) { level.Box(px - .50f, px + .50f, floor, floor + .17f, pz - .50f, pz + .50f); level.Box(px - .40f, px + .40f, floor, floor + .40f, pz - .40f, pz + .40f); level.Box(px - .30f, px + .30f, floor + .40f, floor + CryptPlan.Spring, pz - .30f, pz + .30f); level.Box(px - .52f, px + .52f, floor + 1.74f, top, pz - .52f, pz + .52f); }
-        foreach (float px in x) foreach (float pz in z) Pier(px, pz); for (int i = 0; i < 2; i++) foreach (float pz in wz) Pier(wx[i], pz);
+        foreach (float px in x) foreach (float pz in z) { Pier(px, pz); Vault(x, z, px, pz); } for (int i = 0; i < 2; i++) foreach (float pz in wz) { Pier(wx[i], pz); Vault(wx, wz, wx[i], pz); }
+        // Nobody's head goes through the wall over the stairs, and the camera stays out of it too.
+        level.Veil(CryptStones.ShaftWest, CryptStones.ShaftEast, -CryptPlan.Storey * CryptStones.Lintel, 0, CryptStones.ShaftSouth - .32f, CryptStones.ShaftSouth);
+        // The vault opens above a pillar like a cup, in steps. That keeps the camera below its shell.
+        void Vault(float[] xs, float[] zs, float px, float pz)
+        {
+            float Half(float[] at, float here, int way) { int k = Array.IndexOf(at, here) + way; return k < 0 || k >= at.Length ? 0 : Abs(at[k] - here) / 2; }
+            ReadOnlySpan<float> steps = [.7f, 1.3f, 1.8f, 2.2f, 2.5f, top - floor - CryptPlan.Spring];
+            for (int i = 0; i + 1 < steps.Length; i++)
+            {
+                float up = (steps[i] + Min(steps[i + 1], CryptPlan.Rise)) / 2 / CryptPlan.Rise, share = Sqrt(1 - up * up); float Out(float half) => half > 0 ? half - (half - CryptPlan.Corner) * share : 0;
+                float west = Out(Half(xs, px, -1)), east = Out(Half(xs, px, 1)), north = Out(Half(zs, pz, 1)), south = Out(Half(zs, pz, -1)), low = floor + CryptPlan.Spring + steps[i], high = floor + CryptPlan.Spring + steps[i + 1];
+                // The shaft of the stairs has no vault.
+                bool shaft = px == x[1] && pz <= CryptStones.ShaftSouth; if (shaft) level.Veil(px, px + east, low, high, pz - north, pz + south); if (shaft && pz == CryptNorth) continue;
+                level.Veil(px - west, px + east, low, high, shaft ? pz : pz - north, pz + south);
+            }
+        }
         foreach (var (at, turn, lid) in CryptStones.Chests) Turned(level, at, turn, 1.06f, .43f, lid switch { "knight" => 1.08f, "open" => .74f, _ => .96f });
         foreach (var piece in CryptStones.All) if (piece.Name is "heap" && piece.Place.M42 < floor && piece.Place.M11 * piece.Place.M11 + piece.Place.M13 * piece.Place.M13 > .3f) { float size = Sqrt(piece.Place.M11 * piece.Place.M11 + piece.Place.M13 * piece.Place.M13); level.Box(piece.Place.M41 - .42f * size, piece.Place.M41 + .42f * size, floor, floor + .30f * size, piece.Place.M43 - .34f * size, piece.Place.M43 + .34f * size); }
         foreach (var (name, at, _) in Braziers) if (name == "crypt") level.Box(at.X - .36f, at.X + .36f, floor, floor + 1.05f, at.Z - .36f, at.Z + .36f);
@@ -74,12 +90,13 @@ internal sealed class Crypt
         Board(CryptWest - .3f, CryptStones.ShaftWest - .02f, Over - .1f, Over, CryptNorth - 1, StairNorth + .5f), Board(CryptStones.ShaftEast + .02f, CryptEast + 1, Over - .1f, Over, CryptNorth - 1, StairNorth + .5f), Board(CryptStones.ShaftWest - .02f, CryptStones.ShaftEast + .02f, Over - .1f, Over, CryptStones.ShaftSouth - .25f, StairNorth + .5f), Board(VaultWest - 1, CryptWest - .3f, Over - .1f, Over, CryptNorth - 1, VaultSouth + 1),
         Board(VaultWest - 1, CryptEast + 1, Under - .1f, Under, CryptNorth - 1, StairNorth + .5f), Board(CryptEast + Deep, CryptEast + 1, Under, Over, CryptNorth - 1, StairNorth + 1), Board(VaultWest - 1, CryptEast + 1, Under, Over, CryptNorth - 1.2f, CryptNorth - 1.12f), Board(VaultWest - 1, VaultWest - Deep, Under, Over, CryptNorth - 1, VaultSouth + 1), Board(VaultWest - 1, CryptWest - Deep, Under, Over, VaultSouth + Deep, VaultSouth + 1), Board(CryptWest - 1, CryptWest - Deep, Under, Over, VaultSouth + Deep, StairNorth + 1),
         Board(CryptWest - 1, CryptStones.DoorX - 1.9f, Under, Over, StairNorth + Deep, StairNorth + .95f), Board(StairEast + .55f, CryptEast + 1, Under, Over, StairNorth + Deep, StairNorth + .95f), Board(CryptStones.ShaftWall + .25f, CryptStones.ShaftWest - .35f, Under, Over, CryptNorth, CryptStones.ShaftSouth - .1f), Board(CryptStones.ShaftEast + .25f, CryptStones.X[1] - .25f, Under, Over, CryptNorth, CryptStones.ShaftSouth - .1f),
+        Board(StairEast + .12f, StairEast + .5f, Under, Over, StairNorth + .7f, StairNorth + 1.6f), Board(StairWest - .5f, StairWest - .12f, Under, Over, StairNorth + .7f, StairNorth + 1.6f),
     ];
 
     /// <summary>Whether the eye can look into the crypt: from inside, down the stairs from the ward, or down the shaft from the chapel.</summary>
     public static bool Sees(Vector3 eye) => Rooms(eye) || Stairs(eye) || Shaft(eye);
     private static bool Rooms(Vector3 eye) => eye.Z < StairSouth + 1 && eye.Z > CryptNorth - 1 && eye.Y < -.5f || Stairs(eye) && eye.X is > StairWest - 1.5f and < StairEast + 1.5f && eye.Z < StairSouth + 6 || Shaft(eye) && eye.X is > 4 and < 9 && eye.Z < CryptStones.ShaftSouth + 3;
-    private static bool Stairs(Vector3 eye) => eye.Z > StairNorth - .5f ? Vector2.Distance(new(eye.X, eye.Z), new(15.5f, 0)) < 26 : eye.Y < -.5f && eye.Z > VaultSouth - 4 && eye.X > 7;
+    private static bool Stairs(Vector3 eye) => eye.Z > StairNorth - .5f ? Vector2.Distance(new(eye.X, eye.Z), new(15.5f, 0)) < 26 : eye.Y < -.5f && eye.Z > CryptNorth - 1 && eye.X > CryptWest - 1;
     private static bool Shaft(Vector3 eye) => eye.Z < CryptStones.ShaftSouth + 14 && eye.Z > ChapelNorth - 1 && Abs(eye.X) < ChapelHalf + 1 || eye.Y < -.5f && eye.Z < -13;
 
     public void Draw(Scene scene, World world, Wreck wreck, in Sight sight)
