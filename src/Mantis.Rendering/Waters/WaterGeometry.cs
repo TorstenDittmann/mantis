@@ -187,11 +187,11 @@ public sealed class WaterGeometry
         {
             var tiles = _visible[edges];
             if (tiles.Count == 0) continue;
-            // Steps of four keep the number of buffers low. The rest of a buffer holds tiles without a size.
+            // Steps of four keep the number of buffers low. The rest of a buffer holds tiles too small to see. The audit rejects a size of zero.
             int count = (tiles.Count + 3) & ~3;
             if (!_instances.TryGetValue((edges, count), out var instances)) _instances.Add((edges, count), instances = new(count));
             for (int i = 0; i < count; i++)
-                instances[i] = i < tiles.Count ? tiles[i] : new(Matrix4x4.CreateScale(0) * Matrix4x4.CreateTranslation(min), map);
+                instances[i] = i < tiles.Count ? tiles[i] : new(Matrix4x4.CreateScale(1e-5f, 1, 1e-5f) * Matrix4x4.CreateTranslation(min), map);
             if (_seaMeshes[edges]?.Shading != shading)
                 _seaMeshes[edges] = new(_tile ??= Tile(), TileIndices[edges] ??= Index(edges)) { Shading = shading };
             var mesh = _seaMeshes[edges]!;

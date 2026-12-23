@@ -1,0 +1,58 @@
+# The Storm
+
+[Water](../../docs/water.md) · [Weather](../../docs/weather.md) · [Breakable structures](../../docs/structures.md) · [Fire, smoke and explosions](../../docs/fire-and-smoke.md) · [Test](../../tests/storm-smoke.cs)
+
+[![A fishing boat passes a burning pier in a storm](../../docs/storm.jpg)](View.cs)
+
+Bring a fishing boat home past a pier. Lightning hits the crane, three oil stores blow up, and the pier falls into the channel bay by bay. Press R to bring back the moment of the bolt. With the same helm, every plank falls the same way again. The bundled replay takes 2,682 ticks:
+
+| Tick | Change | Result |
+| --- | --- | --- |
+| 0 | The boat heads out in heavy swell | Bow and crests throw spray |
+| 420 | The buoyancy panel opens | It shows the hull, the wave it sits on, heel, pitch and draft |
+| 769 | Lightning hits the crane, 34 m away | The thunder arrives 6 ticks later |
+| 817 | The first store blows up | The crane falls, and the bays behind it follow |
+| 1094, 1371 | The second and third stores blow up | Drums and deck panels drift among the waves |
+| 2531 | The boat passes the harbour lights | The run completes 150 ticks later |
+
+## Run and inspect
+
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
+
+```sh
+mantis play --project samples/Storm
+mantis run --project samples/Storm --verify --expect-complete --save storm.json
+mantis inspect --project samples/Storm storm.json buoyancy --tick 560
+mantis inspect --project samples/Storm storm.json pier --tick 1430
+mantis capture --project samples/Storm --tick 1430 --quality cinematic --out pier.png
+mantis export web --project samples/Storm --out artifacts/storm
+dotnet run -c Release tests/storm-smoke.cs -- --headless
+```
+
+`run`, `inspect` and the headless test need no GPU, window or sound device.
+
+| Action | Keyboard and mouse |
+| --- | --- |
+| Throttle and wheel | WASD |
+| Look around | Mouse |
+| Open the buoyancy panel | F |
+| Repeat the strike | R |
+
+A hull that takes too many knocks, or a boat that stays upside down, repeats the strike too.
+
+## How it works
+
+**Water.** [Buoyancy](../../docs/water.md) lifts the boat, the buoys, the drums and every loose piece of the pier. The picture shows the same waves that the bodies float on. The panel reads its numbers from the simulation.
+
+**One clock.** [Game.cs](Game.cs) decides when the bolt falls and when each store blows up. It records every splash, spark and blast with a tick and a place. [View.cs](View.cs) draws from these records. A sound waits until it has covered its distance at 343 m/s.
+
+**Repeat.** The first bolt keeps the boat and the water, then builds the pier and the physics world anew. R does the same. The first strike and all its repeats start from one state, so they agree to the last bit.
+
+**Lightning.** The engine lights the clouds for [distant strikes](../../docs/weather.md) but draws no bolts. This sample draws its own, from bars that glow and branch.
+
+**Assets.** Every mesh, texture and sound is made in code.
+
+## Known limits
+
+- The simulation takes 3 ms per tick on average on a cloud machine, and up to 42 ms while a blast breaks the pier.
+- Frame times on real graphics hardware are not measured yet.

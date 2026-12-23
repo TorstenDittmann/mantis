@@ -1,0 +1,19 @@
+**SHOW-06, The Storm is playable, December 23, 2026.**
+
+[The Storm](../../samples/Storm/README.md) joins ENV-03, SKY-02, PHYS-03 and VFX-03 in one scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). A fishing boat passes a pier in heavy swell. Lightning hits the crane, three stores blow up, and the pier falls into the channel. F opens a panel that shows how the boat floats. R repeats the strike.
+
+- The boat, 195 pieces of the pier, 12 drums and 7 buoys float on the waves in the picture.
+- A strike starts from a saved boat and sea and a new physics world. The first strike goes the same way, so all repeats agree in every bit.
+- Thunder, blasts and cracking timber wait for their distance at 343 m/s. Light, spray and debris follow the same tick clock.
+- The sample draws its own bolts, because the engine has none.
+- Empty places in a sea tile's buffer had a size of zero, which `mantis audit` reports as an error. They now have a tiny size.
+
+```sh
+dotnet run -c Release tests/storm-smoke.cs
+```
+
+It passes on Linux x64 with software Vulkan and in Chromium. Six repeats match the first strike tick for tick, up to 1,913 ticks after the bolt. The browser reaches the same state as the desktop at 269 moments of the trip. Two pictures from both renderers differ by less than 3 of 255 on average.
+
+Not tested: real graphics hardware, frame times, a visible window, sound by ear, macOS and Windows. The issue stays open for a review by a person.
+
+Next: play it on a Mac or Windows computer and measure its frame times.
