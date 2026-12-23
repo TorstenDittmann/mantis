@@ -894,13 +894,20 @@ public sealed partial class RigidWorld
             var end = f.Center;
             var reach = new Vector3(f.MaxExtent + LinearSlop);
             var first = new Impact(1, -1);
+            var still = StartOf(f, -1, bodies);
+            Vector3 low = Vector3.Min(still.Center, end) - reach, high = Vector3.Max(still.Center, end) + reach;
             for (int p = 0; p < _parts.Count; p++)
             {
                 var other = _parts[p];
                 ref readonly var o = ref bodies[other.Body];
                 bool moves = (f.Wheeled || o.Wheeled) && o.Solving && (o.DeltaPosition != Vector3.Zero || o.DeltaRotation != Quaternion.Identity);
-                var (start, q0, q1) = StartOf(f, moves ? other.Body : -1, bodies);
-                Vector3 min = Vector3.Min(start, end) - reach, max = Vector3.Max(start, end) + reach;
+                var (start, q0, q1) = still;
+                var (min, max) = (low, high);
+                if (moves)
+                {
+                    (start, q0, q1) = StartOf(f, other.Body, bodies);
+                    (min, max) = (Vector3.Min(start, end) - reach, Vector3.Max(start, end) + reach);
+                }
                 if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
                     other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
                 if (other.Body == i || o.Disabled || fast[other.Body] && o.Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
@@ -916,7 +923,7 @@ public sealed partial class RigidWorld
             foreach (int ground in _grounds)
             {
                 if (GroundOf(ground) is not { } terrain || Linked(ground, i)) continue;
-                var (start, q0, q1) = StartOf(f, -1, bodies);
+                var (start, q0, q1) = still;
                 float travel = Travel(f, false, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
@@ -976,7 +983,9 @@ public sealed partial class RigidWorld
         for (int iteration = 0; iteration < 32; iteration++)
         {
             probe.Pose(c0 + Scale(c1 - c0, t), Lerp(q0, q1, t));
-            float distance = other is null ? GroundSeparation(terrain!, probe, travel) : RigidCollision.Separation(probe, other);
+            // With this much room, the rest of the sweep is free.
+            float enough = (limit - t) * travel + LinearSlop;
+            float distance = other is null ? GroundSeparation(terrain!, probe, travel) : RigidCollision.Separation(probe, other, enough);
             if (iteration == 0 && core) stop = distance > 0 ? MathF.Min(distance, LinearSlop) - LinearSlop : distance;
             else if (distance <= stop) return iteration == 0 ? -1 : t;
             t += (distance - stop + .5f * LinearSlop) / travel;

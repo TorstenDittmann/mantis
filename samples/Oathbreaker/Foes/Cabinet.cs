@@ -33,7 +33,7 @@ internal sealed class Cabinet
             new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(-8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, -8), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, 8), Vector4.One)]); _still = _scene.Batches.Count; if (_stage == null) _pose.AddTo(_scene, Matrix4x4.Identity, Vector4.One);
     }
     private sealed class Ground : Place { public override void Lay(Level level) => level.Box(-500, 500, -1, 0, -500, 500); public override void Draw(Scene scene, World world, in Sight sight) { } }
-    private void Play() { if (_dies && _played == 70) _stage!.Hero.Crush(_stage, Vector3.Normalize(new(.25f, 0, -1)), 9999); _stage!.Hero.Step(_stage, default); _played++; _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, _played / 60.0)); }
+    private void Play() { if (_dies && _played == 70) _stage!.Hero.Crush(_stage, Vector3.Normalize(new(.25f, 0, -1)), 9999); _stage!.Hero.Step(_stage, default); _played++; if (_dies && _stage.Hero is { Kind.Undead: true } dead) dead.Ash = Math.Clamp((_played - 70 - World.Embers) / 150f, 0, 1); _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, _played / 60.0)); }
 
     public Scene Draw(float tick, float aspect)
     {
@@ -41,7 +41,8 @@ internal sealed class Cabinet
         if (_stage is { } world)
         {
             while (_played - 60 < tick) Play(); _scene.Batches.RemoveRange(_still, _scene.Batches.Count - _still); at = world.Hero.Feet; turn = (float.TryParse(Environment.GetEnvironmentVariable("OATH_TURN"), System.Globalization.CultureInfo.InvariantCulture, out float degrees) ? degrees : 28) * PI / 180;
-            _pose.SetLocal(world.Hero.Bones); _pose.AddTo(_scene, world.Hero.PlacementAt(1), Vector4.One); _cloak?.Draw(_scene, 1);
+            _pose.SetLocal(world.Hero.Bones); float ash = _dies ? world.Hero.Ash : 0;
+            if (ash < 1) Bodies.Add(_scene, _pose, world.Hero.PlacementAt(1), new(1, 1, 1, 1 - ash), ash > 0 ? Bodies.Shown(ash) : RenderPass.Both); _cloak?.Draw(_scene, 1);
         }
         var pose = Studio.Eye ?? new CameraPose(new(3.4f * Sin(turn), 1.35f, 3.4f * Cos(turn)), new(0, _tall * .5f, 0), 38 * PI / 180); pose = pose with { Eye = pose.Eye + at, Target = pose.Target + at };
         _scene.ViewProjection = pose.ViewProjection(aspect, .05f, 40); var sun = Vector3.Normalize(new(-.75f, .8f, .72f));

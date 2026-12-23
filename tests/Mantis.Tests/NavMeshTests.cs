@@ -227,8 +227,12 @@ public class NavMeshTests
                 mesh.Update(old with { HalfSize = old.HalfSize + new Vector3(.2f) }, [Floor(14), .. walls]);
                 var fresh = new NavMesh(Body, [Floor(14), .. walls], tileSize: 4);
                 Assert.Equal(fresh.Surfaces, mesh.Surfaces);
-                Vector3 from = new(-13, 0, -13), to = new(random.NextSingle() * 26 - 13, 0, 13);
-                Assert.Equal(fresh.FindPath(from, to)!.Points, mesh.FindPath(from, to)!.Points);
+                // The searches of earlier rounds left their knowledge of corners behind.
+                for (int n = 0; n < 6; n++)
+                {
+                    Vector3 from = new(-13, 0, random.NextSingle() * 26 - 13), to = new(random.NextSingle() * 26 - 13, 0, 13);
+                    Assert.Equal(fresh.FindPath(from, to)!.Points, mesh.FindPath(from, to)!.Points);
+                }
             }
         }
     }

@@ -104,6 +104,17 @@ internal sealed class Bodies
     /// to hide what lies behind it.
     /// </summary>
     public static readonly MaterialState Solid = new() { DepthWrite = true };
+    /// <summary>
+    /// Threads and wool are cut out of cards by their surface. The depth that is drawn first knows nothing of that, so they go into the pass after
+    /// the world, ahead of everything else there.
+    /// </summary>
+    public static readonly MaterialState Loose = new() { DepthWrite = true, Order = -9 };
+    /// <summary>Adds a posed body to the picture, with its loose threads in their own pass.</summary>
+    public static void Add(Scene scene, SkinPose pose, Matrix4x4 place, Vector4 color, RenderPass passes = RenderPass.Both)
+    {
+        int from = scene.Batches.Count; pose.AddTo(scene, place, color, passes); if (passes == RenderPass.Shadow) return;
+        for (int i = from; i < scene.Batches.Count; i++) if (scene.Batches[i].Mesh.Shading?.State.Order == Loose.Order) scene.Batches[i] = scene.Batches[i] with { Passes = RenderPass.Transparent };
+    }
     /// <summary>The pass in which a body or its cloak shows itself.</summary>
     public static RenderPass Shown(float ash) => ash > .3f ? RenderPass.Transparent : RenderPass.Color;
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
@@ -161,7 +172,7 @@ internal sealed class Bodies
             bool shades = far < Shaded && !Shade.Leads(fighter);
             foreach (var (whole, mid, last) in poses)
             {
-                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, new(1, 1, 1, 1 - fighter.Ash), passes); }
+                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); Add(scene, pose, place, new(1, 1, 1, 1 - fighter.Ash), passes); }
                 var chosen = far < Near ? whole : far < Middle ? mid : last;
                 var seen = Shown(fighter.Ash);
                 if (chosen == last && shades && seen == RenderPass.Color) Show(last, RenderPass.Both); else { Show(chosen, seen); if (shades && seen == RenderPass.Color) Show(last, RenderPass.Shadow); }

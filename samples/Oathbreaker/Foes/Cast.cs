@@ -33,7 +33,8 @@ internal static class Cast
     private static void Sleeper(World world, string id, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .8f }, seed) });
     private static void Hanger(World world, string id, Vector3 at, float yaw, int seed)
     {
-        // It holds on from the first tick, also while a scene plays and nobody thinks. Otherwise it would fall off before the game begins.
-        var it = new Fighter(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .7f, Hangs = -Vector3.UnitY, Sees = 9, View = 100 }, seed) }; Prowl.Of(it).Cling(it, at, -Vector3.UnitY, Turn.Heading(yaw)); world.Foes.Add(it);
+        var it = new Fighter(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .7f, Hangs = -Vector3.UnitY, Sees = 9, View = 100 }, seed) };
+        // It holds on from the start. While a scene plays nobody thinks, and it would fall.
+        Prowl.Of(it).Cling(it, at, -Vector3.UnitY, Turn.Heading(yaw)); world.Foes.Add(it);
     }
 }

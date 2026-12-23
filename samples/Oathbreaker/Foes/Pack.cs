@@ -18,7 +18,7 @@ internal sealed class Pack
     public static void Forget(World world) => All.Remove(world);
 
     private readonly World _world; private int _tick = -1; private readonly PhysicsBox[] _solids;
-    private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, int Since)> _goals = [];
+    private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, int Since)> _goals = []; private readonly Dictionary<Fighter, int> _asked = [];
     private readonly List<(Fighter Who, int Since)> _turns = []; private readonly Dictionary<Fighter, (float Score, int Waits, int Asked)> _asks = []; private int _rest;
     private readonly List<(Noise Sound, float Stirs)> _noises = [], _told = [];
     private readonly Random _luck = new(1476);
@@ -33,7 +33,7 @@ internal sealed class Pack
     /// <summary>Bring everything up to this tick. The first vampire that thinks does it for all.</summary>
     public void Tick()
     {
-        if (_tick == _world.Tick) return; _tick = _world.Tick; Listen(); Turns(); if (_goals.Count > 0) Walk();
+        if (_tick == _world.Tick) return; _tick = _world.Tick; Listen(); Turns(); if (_crowd != null) Walk();
     }
 
     // ------------------------------------------------------------------ noises
@@ -88,7 +88,7 @@ internal sealed class Pack
         get
         {
             if (_map != null) return _map;
-            return _map = new(new(new(.34f, .92f, .34f), .36f), CollectionsMarshal.AsSpan(_world.Level.Solids), CollectionsMarshal.AsSpan(_world.Level.Ramps), 6);
+            return _map = new(new(new(.34f, .92f, .34f), .41f), CollectionsMarshal.AsSpan(_world.Level.Solids), CollectionsMarshal.AsSpan(_world.Level.Ramps), 6);
         }
     }
 
@@ -97,6 +97,7 @@ internal sealed class Pack
     {
         _crowd ??= new(Map) { Horizon = .8f, ArriveDistance = .15f, PlansPerTick = 3 };
         if (!_walkers.TryGetValue(who, out int id)) _walkers[who] = id = _crowd.Add(who.Feet, speed, .42f * who.Kind.Scale);
+        _asked[who] = _tick;
         // Small changes of the goal are not worth a new plan.
         if (!_goals.TryGetValue(who, out var old) || Vector3.Distance(old.Goal, goal) > .45f) { _goals[who] = (goal, _tick); _crowd.SetGoal(id, goal); }
         // A way that ends too early deserves a second look, because rubble moves and doors open.
@@ -124,8 +125,10 @@ internal sealed class Pack
             foreach (var box in _before) if (!_after.Contains(box)) Soil(box); foreach (var box in _after) if (!_before.Contains(box)) Soil(box);
         }
         for (int n = 0; n < 2 && _soiled.Count > 0; n++) { var (cell, bounds) = _soiled.First(); _soiled.Remove(cell); _map!.Update(PhysicsBox.FromBounds(bounds.Min, bounds.Max), CollectionsMarshal.AsSpan(solids), CollectionsMarshal.AsSpan(_world.Level.Ramps)); }
+        // Whoever has not asked for a way in a while, because the knight is rooms away, needs none, and stones that fall here would only have it searched again.
+        foreach (var (who, id) in _walkers) if (_goals.ContainsKey(who) && _tick - _asked[who] > 60) { _crowd!.ClearGoal(id); _goals.Remove(who); }
         _gone.Clear(); foreach (var (who, id) in _walkers) if (who.Alive) _crowd!.Place(id, who.Feet); else { _crowd!.Remove(id); _gone.Add(who); }
-        foreach (var who in _gone) { _walkers.Remove(who); _goals.Remove(who); }
+        foreach (var who in _gone) { _walkers.Remove(who); _goals.Remove(who); _asked.Remove(who); }
         _crowd!.Step();
     }
 }

@@ -50,7 +50,7 @@ internal sealed class World
     public Settings Settings { get; } = new();
 
     // Ticks for which a dead vampire lies there before it begins to burn.
-    private const int Embers = 80;
+    public const int Embers = 80;
 
     /// <summary>Begin again at a place, with the facts that were true there.</summary>
     public void Reset(Rest from)
