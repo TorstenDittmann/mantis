@@ -34,7 +34,7 @@ internal sealed class Effects
     private readonly Dictionary<string, int> _bloody = [];
     private readonly ParticleSet _air = new(32_768);
     private ImpactEffects _blasts = new(1);
-    private ulong _ids; private float _breath, _toil; private int _last;
+    private ulong _ids; private float _breath, _toil, _dust; private int _last;
 
     /// <summary>How hard the player was just hit, from 0 to 1, and how bright the last parry still is. The film over the picture shows both.</summary>
     public float Hurt { get; private set; }
@@ -53,7 +53,7 @@ internal sealed class Effects
     public void Reset()
     {
         _marks.Clear(); _glints.Clear(); _swarms.Clear(); _running.Clear(); _bloody.Clear(); _air.Clear(); _blasts = new(1);
-        (_ids, _breath, _toil, Hurt, Shine, Jolt) = (0, .8f, 0, 0, 0, 0);
+        (_ids, _breath, _toil, _dust, Hurt, Shine, Jolt) = (0, .8f, 0, 0, 0, 0, 0);
     }
 
     /// <summary>Called after every tick. All that follows depends on the cues and the tick alone.</summary>
@@ -61,7 +61,7 @@ internal sealed class Effects
     {
         // The snow and the stones are clean again when the world is laid out anew.
         if (world.Tick <= _last) Reset(); _last = world.Tick;
-        float now = world.Time / 60f; _air.Advance(now); Hurt *= .915f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .85f;
+        float now = world.Time / 60f; _air.Advance(now); Hurt *= .915f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .85f; _dust *= .975f;
         for (int i = _running.Count - 1; i >= 0; i--) if (_running[i].End < now) { _blasts.Remove(_running[i].Id); _running.RemoveAt(i); }
         _glints.RemoveAll(g => now > g.Start + g.Span); _swarms.RemoveAll(s => now > s.Start + 5);
         foreach (var cue in CollectionsMarshal.AsSpan(world.Cues)) Follow(world, cue, now);
@@ -93,7 +93,15 @@ internal sealed class Effects
                 Bleed(world, at, way, force, seed, floor, now); if (cue.Who == world.Hero.Id) Hurt = Min(1, Hurt + .45f + .25f * force); break;
             // A guard or a balance that gives way, and masonry that does.
             case "break" when cue.Who != null: Flash(1, at, 1.6f, .20f, seed, .35f, now); Blast(Palette.Shake(1.7f), at, way, seed, now); break;
-            case "break" or "rubble":
+            case "rubble":
+                // Thirty stones land when a pillar comes down. Each finds the air full of the dust of those before it and adds less.
+                // Where somebody fights, the dust stays at the floor, so that the next blow can be seen coming. Elsewhere, and over their heads, it may rise.
+                float thick = 1 / (1 + .05f * _dust), room = 99; _dust += MathF.Min(force, 1.5f); bool low = floor is { } r && at.Y - r < 1.7f;
+                foreach (var who in world.Fighters) if (who.Alive) room = MathF.Min(room, Vector2.Distance(new(who.Feet.X, who.Feet.Z), new(at.X, at.Z)));
+                float over = MathF.Max(room - 3.5f, at.Y - world.Hero.Feet.Y - 2.4f); if (over > 1) Blast(Palette.Break(floor, MathF.Min(force, 1.8f), 1.3f * thick * MathF.Min(over / 2, 1)), at, Vector3.UnitY, seed, now);
+                else Blast(Palette.Rubble(floor, MathF.Min(force, 1.8f), thick), low ? at with { Y = floor!.Value + .05f } : at, Vector3.UnitY, seed, now);
+                if (floor is { } bed && at.Y - bed < 1.2f) Lay(new(5, at with { Y = bed }, Vector3.UnitY, Turned(seed), 1, .9f * force, .3f, Unit(seed), .8f, now)); break;
+            case "break":
                 Blast(Palette.Break(floor, force), at, cue.Direction.LengthSquared() > 1e-6f ? Vector3.Normalize(way + Vector3.UnitY * .5f) : Vector3.UnitY, seed, now);
                 if (floor is { } b && at.Y - b < 1.2f) Lay(new(5, at with { Y = b }, Vector3.UnitY, Turned(seed), 1, .9f * force, .3f, Unit(seed), .8f, now)); break;
             case "timber": Blast(Palette.Splinter(floor, force), at, Vector3.Normalize(way + Vector3.UnitY * .6f), seed, now); break;
