@@ -17,7 +17,7 @@ dotnet run -c Release --file samples/Oathbreaker/Art/story/looks.cs -- down-bris
 
 A test player that presses the buttons of a gamepad finishes both ways on Linux x64: through the cellars in seven and a half minutes with three deaths, over the walls in 13:44 with six. The last command plays the game again and fails at every moment that needs a shader which `Game.Looks` did not prepare. All 128 are ready before the title appears.
 
-The game also asked for three changes in the engine. `Assets.ReleaseRig` [lets go of a rig](../mesh-memory.md) once its meshes exist. Buffers and images go straight to the GPU's staging memory instead of waiting in a second copy, which took the game in the browser from 2,027 MB of WebAssembly memory to 1,181 MB. [Exported models and environments](../assets.md) are stored in an order that packs a third smaller.
+The game also asked for four changes in the engine. `Assets.ReleaseRig` [lets go of a rig](../mesh-memory.md) once its meshes exist. Buffers and images go straight to the GPU's staging memory instead of waiting in a second copy, which took the game in the browser from 2,027 MB of WebAssembly memory to 1,181 MB. [Exported models and environments](../assets.md) are stored in an order that packs a third smaller. A [preparation recipe](../preparation.md) says which sounds stream, so a spoken line starts within a millisecond instead of holding a frame for up to 15.
 
 [The release page](../../samples/Oathbreaker/Web/release.cs) puts the game into the whole window behind a curtain of its own.
 
