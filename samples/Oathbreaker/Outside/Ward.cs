@@ -16,7 +16,13 @@ internal static class Ward
         (-19.4f, 25.6f, .08f, Mark.Sword), (-17.1f, 25.4f, -.04f, Mark.Cross), (-14.8f, 25.8f, .02f, Mark.Cross), (-12.5f, 25.3f, -.09f, Mark.Stake), (-19.0f, 29.3f, .05f, Mark.Cross), (-16.6f, 29.2f, -.03f, Mark.Slab), (-14.4f, 29.5f, .12f, Mark.Stake),
     ];
     private const float MoundTall = .30f; private static readonly Vector3 Gallows = new(13.2f, 0, 25.6f), Ram = new(8.6f, 0, 27.6f); private const float RamTurn = .52f;
-    public static readonly Vector3[] Candles = [new(13.72f, .97f, 3.6f), new(13.80f, .97f, 3.42f), new(17.28f, .97f, 3.55f), new(17.22f, .97f, 3.30f), new(17.36f, .97f, 3.12f)];
+    private static Vector3 Lit(float x, float z) => new(x, Top(x, z) - .012f, z);
+    // Somebody still lights candles: on the wall of the stairs, on the ledges that lead up to the wall, and on one of the graves.
+    public static readonly Vector3[] Candles =
+    [
+        new(13.72f, .955f, 3.6f), new(13.80f, .955f, 3.42f), new(17.28f, .955f, 3.55f), new(17.22f, .955f, 3.30f), new(17.36f, .955f, 3.12f),
+        new(-21.78f, Ledges[0], 9.78f), new(-21.66f, Ledges[0], 9.70f), new(-21.80f, Ledges[1], 2.22f), new(-21.67f, Ledges[1], 2.31f), new(-22.22f, Walk + .02f, 2.45f), new(-22.34f, Walk + .02f, 2.33f), Lit(-12.36f, 22.93f), Lit(-12.47f, 23.02f),
+    ];
 
     public static void Walls(Level level)
     {
@@ -38,7 +44,7 @@ internal static class Ward
 
     public static void Build(Masonry st)
     {
-        BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st);
+        foreach (var c in Candles) Kit.Candle(st, c); BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st); BuildRoses(st); Siege.Build(st, Top);
     }
 
     // ---------------------------------------------------------------- well and stairs
@@ -147,6 +153,18 @@ internal static class Ward
         // A dead fire burnt here afterwards.
     }
 
+    // ---------------------------------------------------------------- roses
+
+    // One bush holds the corner below the bell tower, the other the chapel's eastern pier.
+    public static readonly Vector3[] Torches = [new(-18.7f, 2.9f, WardNorth), new(12.7f, 2.9f, WardNorth)];
+    private static void BuildRoses(Masonry st)
+    {
+        foreach (var t in Torches) Kit.Torch(st, t, Vector3.UnitZ, 6090 + (uint)Abs(t.X));
+        var west = new Vector3(-15.6f, 0, WardNorth); Roses.Climb(st, west, Vector3.UnitZ, 12.5f, 6.2f, 9, 6100, (u, h) => west.X + u < -10.4f && h < 13.2f); var side = new Vector3(-WardHalf, 0, -8.6f); Roses.Climb(st, side, Vector3.UnitX, 8.5f, 3.4f, 5, 6400, (u, h) => side.Z - u < -4.4f && side.Z - u > WardNorth + .1f && h < 7.4f);
+        var east = new Vector3(11.4f, 0, WardNorth); Roses.Climb(st, east, Vector3.UnitZ, 10, 4.2f, 6, 6700, (u, h) => east.X + u > 10.3f && h < 11.4f);
+        foreach (var (at, wide, count) in (ReadOnlySpan<(Vector3, float, int)>)[(west + new Vector3(0, 0, 1), 2.6f, 40), (side + new Vector3(.9f, 0, 0), 1.8f, 18), (east + new Vector3(0, 0, .9f), 2.0f, 24)]) Roses.Fallen(st, at, wide, count, 6900 + (uint)count, Top);
+    }
+
     // ---------------------------------------------------------------- arrows
 
     /// <summary>Arrows that nobody pulled out. They stand in the snow, in timber and between stones, slanted the way they came.</summary>
@@ -164,22 +182,25 @@ internal static class Ward
 
     // ---------------------------------------------------------------- ground
 
+    private static float Mound(float x, float z)
+    {
+        float high = 0; foreach (var (gx, gz, turn, mark) in Graves) { if (mark == Mark.Open) { float e = Pow((x - gx - 1.1f) / .62f, 2) + Pow((z - gz) / 1.2f, 2); high = Max(high, .5f * Max(0, 1 - e)); continue; } float a = x - gx, b = z - gz, u = a * Cos(turn) - b * Sin(turn), v = a * Sin(turn) + b * Cos(turn), d = Pow(Abs(u) / .62f, 2.6f) + Pow(Abs(v) / 1.12f, 2.6f); high = Max(high, MoundTall * Relief.Smooth(1, .15f, d)); } return high;
+    }
+    private static float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z));
+    private static float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
+    /// <summary>Height of the snow in the ward.</summary>
+    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
+
     public static void Ground(Shape s)
     {
-        float Mound(float x, float z)
-        {
-            float high = 0; foreach (var (gx, gz, turn, mark) in Graves) { if (mark == Mark.Open) { float e = Pow((x - gx - 1.1f) / .62f, 2) + Pow((z - gz) / 1.2f, 2); high = Max(high, .5f * Max(0, 1 - e)); continue; } float a = x - gx, b = z - gz, u = a * Cos(turn) - b * Sin(turn), v = a * Sin(turn) + b * Cos(turn), d = Pow(Abs(u) / .62f, 2.6f) + Pow(Abs(v) / 1.12f, 2.6f); high = Max(high, MoundTall * Relief.Smooth(1, .15f, d)); } return high;
-        }
-        float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z)); float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
-        float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
         Vector4 Skin(float x, float z)
         {
             // Feet have trodden a way from the gate to the chapel and to the stairs.
-            float way = Min(Abs(x - .8f * Sin(z * .2f)) - .3f, Max(Abs((x - 15.5f) * .8f + (z - 4) * .75f) * .8f, 4 - z)), trod = Exp(-Pow(Max(0, way) / 1.5f, 2)), wall = Wall(x, z), mound = Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) : 0), graves = Relief.Smooth(-8.4f, -10, x) * Relief.Smooth(18, 19.5f, z);
+            float way = Min(Abs(x - Pass.Track(z)) - .3f, Max(Abs((x - 15.5f) * .8f + (z - 4) * .75f) * .8f, 4 - z)), trod = Exp(-Pow(Max(0, way) / 1.5f, 2)), wall = Wall(x, z), mound = Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) : 0), graves = Relief.Smooth(-8.4f, -10, x) * Relief.Smooth(18, 19.5f, z);
             float deep = .62f - .34f * trod + .34f * Relief.Cloud(new(x * .33f, 4, z * .33f), 3, 6) + .4f * Relief.Smooth(1.6f, .2f, wall) + .25f * Relief.Smooth(0, .2f, mound) + .12f * graves; return new(.55f + .45f * Relief.Smooth(0, 1.8f, wall), Math.Clamp(deep, 0, 1), 1 - Math.Clamp(graves + 4 * mound, 0, 1), 1);
         }
         bool Cut(float x, float z) => Hole(x, z) < .1f || Sqrt(Pow(x - Well.X, 2) + Pow(z - Well.Z, 2)) < .9f || Abs(x + 17.3f) < .60f && Abs(z - 21.3f) < 1.05f;
-        Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut);
+        Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut, true);
         // The rubble goes on through the breach and down outside.
         Kit.Floor(s, WardHalf, WardHalf + 9, Curtain.BreachZ - 6, Curtain.BreachZ + 6, .3f, (x, z) => Curtain.Heap(x, z) * .92f - 2.4f * Relief.Smooth(25, 29, x) - .2f, (x, z) => new(.8f, .8f, 0, 1), (x, z) => x < 25.1f && Abs(z - Curtain.BreachZ) > 1.6f);
     }

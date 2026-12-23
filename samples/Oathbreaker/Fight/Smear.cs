@@ -23,14 +23,14 @@ internal sealed class Smear
     {
         foreach (var fighter in world.Fighters)
         {
-            var cut = fighter.Doing == Doing.Moving && fighter.Motion is { } move ? move.Cuts.FirstOrDefault(c => fighter.At >= c.From - 3 && fighter.At <= c.To + 2) : null; var edge = cut?.With ?? fighter.Kind.Weapon;
-            if (edge.Bone == Rig.Shield) (cut, edge) = (null, fighter.Kind.Weapon);
-            if (!_past.TryGetValue(fighter, out var past)) { if (cut == null) continue; _past[fighter] = past = new(); }
+            var cut = fighter.Doing == Doing.Moving && fighter.Motion is { } move ? move.Cuts.FirstOrDefault(c => fighter.At >= c.From - 3 && fighter.At > move.Falls && fighter.At <= c.To + 2) : null; var edge = cut?.With ?? fighter.Kind.Weapon;
+            float harm = cut?.Damage ?? (fighter is { Doing: Doing.Moving, Motion: { Trail.To: > 0 } last } && fighter.At >= last.Trail.From && fighter.At <= last.Trail.To ? 70 : 0); if (edge.Bone == Rig.Shield) (harm, edge) = (0, fighter.Kind.Weapon);
+            if (!_past.TryGetValue(fighter, out var past)) { if (harm == 0) continue; _past[fighter] = past = new(); }
             if (past.Edge != edge) { past.Edge = edge; Array.Fill(past.Ticks, (fighter.JointBefore(edge.Bone), 0)); }
             for (int i = Keep - 1; i > 0; i--) past.Ticks[i] = past.Ticks[i - 1];
             // Only what is fast enough to blur.
             var now = fighter.Joint(edge.Bone); var tip = edge.To * fighter.Kind.Scale; float speed = Vector3.Distance(now.Position + Vector3.Transform(tip, now.Rotation), past.Ticks[1].At.Position + Vector3.Transform(tip, past.Ticks[1].At.Rotation)) * 60;
-            past.Ticks[0] = (now, cut == null || speed > 90 ? 0 : Min(past.Ticks[1].Shine + .5f, Turn.Smooth(6, 20, speed) * Math.Clamp(.6f + cut.Damage / 90, .6f, 1.4f))); past.Seen = world.Tick;
+            past.Ticks[0] = (now, harm == 0 || speed > 90 ? 0 : Min(past.Ticks[1].Shine + .5f, Turn.Smooth(6, 20, speed) * Math.Clamp(.6f + harm / 90, .6f, 1.4f))); past.Seen = world.Tick;
         }
         if (_past.Count > 12) foreach (var gone in _past.Where(p => p.Value.Seen < world.Tick - 30).Select(p => p.Key).ToArray()) _past.Remove(gone);
     }

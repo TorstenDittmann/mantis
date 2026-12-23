@@ -86,14 +86,14 @@ internal static class Script
     /// <summary>What is written on things. The places must have something to write on at these points.</summary>
     public static readonly Inscribed[] Writings =
     [
-        new("coach", new(2.9f, RoadLow + 3.4f, 138), "A letter in the coach", "To the lady Ilinca Corvane.\nThe road will be open by Christmas. Bring the children.\nR."),
+        new("coach", new(2.2f, RoadLow + 3.6f, 137), "A letter in the coach", "To the lady Ilinca Corvane.\nThe road will be open by Christmas. Bring the children.\nR."),
         new("post", new(-3.1f, RoadLow + 8.1f, 108), "Cut into the milestone", "Here the lord's peace begins.\nBelow it, with a knife: and does not stop."),
-        new("cooper", new(-15, 0, 22), "A grave in the ward", "Andrei, cooper.\nHe asked for water. The water was good then."),
-        new("rest", new(-17.4f, 0, 19.4f), "The last grave of the row", "Here we meant to put the others."),
-        new("well", new(-12, 0, -2.4f), "On the rim of the well", "Do not drink. It is not bad water.\nIt is only that you will want more.\nIlie"),
-        new("tally", new(-23.9f, Walk, 3), "Scratched into the parapet", "Day 214. Rats, good ones.\nDay 215. No rats."),
-        new("bell", new(-25, Walk, -18.6f), "On the lip of the bell", "Vivos voco. I call the living.\nBelow it, scratched: no one came."),
-        new("sleeper", new(4.2f, CryptFloor, -25), "A lid that was never closed", "Matei's Ana.\nShe would not drink."),
+        new("cooper", new(-14.9f, 0, 22.3f), "A grave in the ward", "Andrei, cooper.\nHe asked for water. The water was good then."),
+        new("rest", new(-17.3f, 0, 20), "The last grave of the row", "Here we meant to put the others."),
+        new("well", new(-12, 0, -2.9f), "On the rim of the well", "Do not drink. It is not bad water.\nIt is only that you will want more.\nIlie"),
+        new("tally", new(-24.5f, Walk, 3), "Scratched into the parapet", "Day 214. Rats, good ones.\nDay 215. No rats."),
+        new("bell", new(-25.2f, Walk, -18.2f), "On the lip of the bell", "Vivos voco. I call the living.\nBelow it, scratched: no one came."),
+        new("sleeper", new(4, CryptFloor, -25.2f), "A lid that was never closed", "Matei's Ana.\nShe would not drink."),
         new("names", new(-6.4f, CryptFloor, -33.6f), "Chalk on the vault", "They sleep better when nobody says their names."),
         new("saint", new(7.4f, 0, -20), "Under a saint without a face", "He looked away, so we took his eyes."),
         new("roll", new(-6.6f, 0, -36), "The roll of the order", "Twelve names, in twelve hands.\nThe twelfth is struck out. The ink is not old."),

@@ -17,13 +17,13 @@ if (args.Contains("--moves"))
     foreach (string who in Option("moves", "knight").Split(',')) foreach (var move in Sheet.Kinds[who]().Moves.Values)
     {
         var level = new Level([new Bare()]); level.Reset(); var place = new World(level); var self = place.Hero = new("hero", default, 0, Sheet.Kinds[who]()) { Ready = true }; for (int t = 0; t < 30; t++) self.Step(place, default);
-        (float Far, float At) strain = default, hips = default, head = default; Vector3 a = self.Joint(Rig.Hips).Position, b = self.Joint(Rig.Head).Position, va = default, vb = default; self.Start(move);
+        (float Far, float At) strain = default, hips = default, head = default; Vector3 a = self.Joint(Rig.Hips).Position, b = self.Joint(Rig.Head).Position, va = default, vb = default; Vector3 Tip() => self.Joint(Rig.Sword).Position + Vector3.Transform(Vector3.UnitZ * .9f, self.Joint(Rig.Sword).Rotation); var tip = Tip(); int seen = 0; self.Start(move);
         for (int t = 1; t < move.Length + 12; t++)
         {
-            place.Advance(default); if (self.Strain.Length() > strain.Far) strain = (self.Strain.Length(), self.Doing == Doing.Moving ? self.At : -t); Jolt(Rig.Hips, ref a, ref va, ref hips); Jolt(Rig.Head, ref b, ref vb, ref head);
+            place.Advance(default); if (seen == 0 && Vector3.Distance(tip, Tip()) > .06f) seen = t; if (self.Strain.Length() > strain.Far) strain = (self.Strain.Length(), self.Doing == Doing.Moving ? self.At : -t); Jolt(Rig.Hips, ref a, ref va, ref hips); Jolt(Rig.Head, ref b, ref vb, ref head);
             void Jolt(int bone, ref Vector3 old, ref Vector3 v, ref (float Far, float At) most) { var at = self.Joint(bone).Position; var now = at - old; if ((now - v).Length() > most.Far) most = ((now - v).Length(), self.Doing == Doing.Moving ? self.At : -t); (old, v) = (at, now); }
         }
-        Console.WriteLine($"{who,-12} {move.Name,-12} held {strain.Far * 100,5:0.0} cm at {strain.At,5:0.0}   hips {hips.Far * 100,5:0.0} at {hips.At,5:0.0}   head {head.Far * 100,5:0.0} at {head.At,5:0.0}{(strain.Far > .06f ? "   <- step" : "")}");
+        Console.WriteLine($"{who,-12} {move.Name,-12} held {strain.Far * 100,5:0.0} cm at {strain.At,5:0.0}   hips {hips.Far * 100,5:0.0} at {hips.At,5:0.0}   head {head.Far * 100,5:0.0} at {head.At,5:0.0}   seen after {seen} ticks{(move.Cuts.Length > 0 ? $", cuts {move.Cuts[0].From}-{move.Cuts[^1].To}, next {move.Next}, stops {move.Cuts[0].Stop}, goes {Vector3.Distance(self.Feet, default):0.00} m" : "")}{(strain.Far > .06f ? "   <- step" : "")}");
     }
     return;
 }
@@ -32,7 +32,7 @@ for (int t = 0; t < ticks; t++)
 {
     world.Advance(Spar.Play(world) ?? default); var pops = "";
     foreach (var (bone, name, limit) in joints) { var at = hero.Joint(bone).Position; var v = at - was[bone]; float jump = (v - speed[bone]).Length() / limit; was[bone] = at; speed[bone] = v; if (t > 3 && jump > 1) pops += $" {name} x{jump:0.0}"; }
-    string cues = string.Join(" ", world.Cues.Select(c => $"{c.Name}:{c.Strength:0.0}"));
+    string cues = string.Join(" ", world.Cues.Select(c => $"{c.Name}:{c.Strength:0.0}")) + string.Concat(world.Foes.Take(1).Select(f => $" | foe {f.Doing} {f.Health:0} {f.Stance:0}"));
     if (world.Tick >= int.Parse(Option("from", "0")) && (!quiet || pops != "" || cues != "")) Console.WriteLine($"{world.Tick,4} {hero.Doing,-8} {hero.Climb?.Now,-6} {hero.Feet:0.00} drawn {hero.PlacementAt(1).Translation.Y:0.00} {hero.PlacementAt(1).Translation.Z:0.00} soles {hero.Soles.Left.At.Y:0.00} {hero.Soles.Right.At.Y:0.00} |{pops} | {cues}");
 }
 

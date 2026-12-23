@@ -54,6 +54,10 @@ internal sealed class Stagehand(World world)
     }
     public void Stand(Fighter? who, Vector3? face = null) { if (who != null) World.Directions[who] = new(Face: face); }
     public void Put(Fighter? who, Vector3 mark, float yaw) => who?.Place(mark, yaw);
+    /// <summary>Carry the fallen stones away between a mark and the camera that looks at it.</summary>
+    public void Room(Vector3 mark, Vector3 eye, float reach = .8f) => World.Level.Places.OfType<Inside>().FirstOrDefault()?.Ruin.Room(World, mark, eye, reach);
+    /// <summary>Let the morning burn somebody, from blackened to nothing between two ticks.</summary>
+    public void Burn(Fighter? who, float from, float to, float tick) { if (who != null) who.Ash = .30f + .70f * Math.Clamp((tick - from) / (to - from), 0, 1); }
     /// <summary>Show a gesture at a tick of its own, over the body's stance by a weight.</summary>
     public void Do(Fighter? who, Gesture gesture, float tick, float weight = 1) { if (who != null) who.Acting = weight <= 0 ? null : gesture.At(who.Kind, Math.Clamp(tick, 0, gesture.Move.Length), weight); }
     public static float Ease(float from, float to, float tick) => Turn.Smooth(from, to, tick);

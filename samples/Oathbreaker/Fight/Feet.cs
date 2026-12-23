@@ -72,6 +72,15 @@ internal sealed class Feet(Kind kind)
     /// <summary>Set a foot down somewhere at once, as when a body gets up from where it lay.</summary>
     public void Put(int foot, Vector3 at, float yaw, float heel) => _feet[foot] = new() { At = at, Yaw = yaw, Heel = heel };
 
+    /// <summary>The body is stopped or thrown in the middle of a step: a foot in the air comes down below it and not where it was going.</summary>
+    public void Falter(Vector3 root, float yaw)
+    {
+        for (int i = 0; i < 2; i++) { ref var f = ref _feet[i]; if (!f.Up) continue; float left = Math.Clamp(f.Left, 4, 7); Lift(ref f, Why.Settle, left, .02f, 0); (f.To, f.ToYaw) = Home(i, root, yaw, 0); }
+    }
+
+    /// <summary>Both feet strike the ground at once, the left one flat and the right one on its ball.</summary>
+    public void Stamp(float ground) { for (int i = 0; i < 2; i++) { ref var f = ref _feet[i]; Put(i, f.At with { Y = ground }, f.Yaw, i == 0 ? 0 : .8f); } }
+
     /// <summary>Both feet reach the ground after a fall.</summary>
     public void Land(World world, Vector3 root)
     {
@@ -100,6 +109,8 @@ internal sealed class Feet(Kind kind)
             for (int i = 0; i < 2; i++)
             {
                 ref var f = ref _feet[i]; var (home, turn) = Home(i, root, yaw, .6f); home += Vector3.Transform(new(0, i == 0 ? .10f : .02f, i == 0 ? .12f : -.16f), Turn.Yaw(yaw)) * s;
+                // Before a blow from above one knee is high and the other leg trails.
+                if (self.Plunges) home = root + Vector3.Transform(i == 0 ? new(.16f, .20f, .38f) : new(-.15f, .05f, -.36f), Turn.Yaw(yaw)) * s;
                 f.At = Turn.Damp(f.At + velocity / 60 * rate, home, .06f, rate / 60); f.Yaw += Turn.Wrap(turn - f.Yaw) * .2f; f.Heel = Turn.Damp(f.Heel, .7f, .06f, rate / 60); f.Up = false; f.Why = Why.None;
             }
             return;

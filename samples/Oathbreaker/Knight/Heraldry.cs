@@ -24,6 +24,13 @@ internal static class Heraldry
     // The head looks to one side, so it is drawn whole.
     private static readonly Vector2[] Head = [new(-.030f, .32f), new(-.032f, .25f), new(-.015f, .205f), new(.015f, .190f), new(.045f, .200f), new(.062f, .218f), new(.125f, .240f), new(.120f, .250f), new(.066f, .252f), new(.110f, .275f), new(.060f, .270f), new(.036f, .32f)];
 
+    /// <summary>How far a point lies from the outline of the raven of Radu's house, negative inside. The field is one unit wide and its Y runs down.</summary>
+    public static float Raven(Vector2 p)
+    {
+        if (p.X is < -.05f or > 1.05f || p.Y is < 0 or > .95f) return .2f;
+        float bird = float.MaxValue; var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); return Min(bird, Distance(Head, p with { X = p.X - .5f }));
+    }
+
     public static (Atlas Paint, Atlas Shape) Bake(int wide, bool whole = false)
     {
         int tall = (int)(wide * Tall / Wide); var random = new Random(1476); float unit = wide / 1024f;
@@ -59,8 +66,7 @@ internal static class Heraldry
             for (int x = 0; x < wide; x++)
             {
                 var p = new Vector2((x + .5f) / wide, (y + .5f) / wide); int i = y * wide + x; float nx = x / unit, ny = y / unit;
-                float bird = float.MaxValue; var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Half) bird = Min(bird, Distance(part, m)); bird = Min(bird, Distance(Head, p with { X = p.X - .5f }));
-                float inside = Math.Clamp(.5f - bird * wide / 2.2f, 0, 1), outline = Math.Clamp(1.4f - Abs(bird) * wide / (2.4f * unit), 0, 1);
+                float bird = Raven(p), inside = Math.Clamp(.5f - bird * wide / 2.2f, 0, 1), outline = Math.Clamp(1.4f - Abs(bird) * wide / (2.4f * unit), 0, 1);
                 float worn = Math.Clamp((Noise(broad, nx * .7f, ny * .7f) - .56f) * 5 + (Noise(fine, nx, ny) - .5f) * 1.6f, 0, 1);
                 float gone = Math.Clamp(scrape[i] * 1.5f - .25f * Noise(fine, nx * 2, ny * 2), 0, 1), slash = Math.Clamp(cut[i] * 1.6f, 0, 1), leather = Noise(fine, nx * 1.7f, ny * 1.7f), grain = Noise(fibre, nx * 5.5f, ny * .32f);
                 float leaf = inside * (1 - Max(gone, worn * .55f)), bare = Math.Clamp(Max(slash, gone * (inside > .1f ? .85f : .55f) * (.45f + .8f * Noise(broad, nx * 1.9f + 300, ny * 1.9f))), 0, 1);

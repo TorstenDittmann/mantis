@@ -31,11 +31,12 @@ internal sealed class Eye
     {
         const float dt = 1 / 60f; var hero = world.Hero; bool still = Abs(lookX) + Abs(lookY) < 1e-4f; _quiet = still ? _quiet + dt : 0;
         // A riposte is watched from the side and from near by, with a lock or without one.
-        if (hero.Partner != null) target = hero.Partner; _near = Turn.Damp(_near, hero.Partner != null ? 1 : 0, hero.Partner != null ? .11f : .28f, dt); _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
+        if (hero.Partner != null) target = hero.Partner; else target ??= hero.Prey; _near = Turn.Damp(_near, hero.Partner != null ? 1 : 0, hero.Partner != null ? .11f : .28f, dt); _locked = Turn.Damp(_locked, target != null ? 1 : 0, .13f, dt);
         var feet = hero.PlacementAt(1).Translation; bool lies = hero.Doing is Doing.Down or Doing.Dead; _low = Turn.Damp(_low, lies ? 1 : 0, lies ? .25f : .45f, dt);
         // Whoever lies on the ground is where his body is.
         if (_low > .01f) feet = Vector3.Lerp(feet, hero.Middle with { Y = feet.Y }, _low); float far = Vector3.Distance(_pivot with { Y = 0 }, feet with { Y = 0 });
-        _pivot = far > 6 ? feet : new(Turn.Damp(_pivot.X, feet.X, .055f, dt), Turn.Damp(_pivot.Y, feet.Y, .11f, dt), Turn.Damp(_pivot.Z, feet.Z, .055f, dt));
+        // Stairs move it slowly. In a long fall it stays with him.
+        float behind = (_pivot.Y - feet.Y) / .5f; _pivot = far > 6 ? feet : new(Turn.Damp(_pivot.X, feet.X, .055f, dt), Turn.Damp(_pivot.Y, feet.Y, .11f / (1 + behind * behind), dt), Turn.Damp(_pivot.Z, feet.Z, .055f, dt));
         if (target != null) { Frame(world, hero, target); if (!still) Yaw = Turn.Wrap(Yaw + lookX * .15f); }
         else
         {
@@ -60,7 +61,7 @@ internal sealed class Eye
     private Vector3? _brink; private Vector3 _sight;
 
     // How far from the knight's spine the view on the foe has to pass, so that neither helmet nor shoulders cover him.
-    private const float Clear = .62f;
+    private const float Clear = .74f;
 
     // Stand beside the line from the knight to the foe and look at a point between both.
     private void Frame(World world, Fighter hero, Fighter foe)
@@ -69,7 +70,7 @@ internal sealed class Eye
         int others = 0; bool blows = Strikes(hero); foreach (var other in world.Foes) if (other.Alive && Vector3.DistanceSquared(other.Feet, hero.Feet) < 30) { if (other != foe && other.Mind != null) others++; blows |= Strikes(other); }
         // Where it stands now, seen from the knight.
         var flat = Turn.Heading(Yaw) * (_distance * Cos(Pitch)) - new Vector3(-Cos(Yaw), 0, Sin(Yaw)) * _side; float bearing = Atan2(flat.X, flat.Z), radius = Max(.5f, flat.Length()), tall = _tall + Sin(Pitch) * _distance, lean = Turn.Wrap(Yaw - bearing);
-        float back = 2.65f + .9f * _low - .75f * _near + .16f * Math.Clamp(apart - 1.5f, 0, 8) + .5f * (size - 1) + .22f * Math.Min(others, 3), aside = Min(2.1f, Clear * size * (apart + back) / apart), least = Atan2(aside, back) + .22f * _near, wide = Sqrt(aside * aside + back * back);
+        float back = 2.65f + .9f * _low - .75f * _near + .16f * Math.Clamp(apart - 1.5f, 0, 8) + .5f * (size - 1) + .22f * Math.Min(others, 3), aside = Min(2.2f, Clear * size * (apart + back) / apart), least = Atan2(aside, back) + .22f * _near, wide = Sqrt(aside * aside + back * back);
         float turn = Room(course, bearing, least, wide, 2.05f, blows), off = Turn.Wrap(course + turn - bearing);
         // Slow when the foe is near and swings around quickly, so that a dodge past him does not whip the picture round.
         float haste = .693f / float.Lerp(.15f, .10f, Turn.Smooth(1.2f, 4, apart)); _swing = Turn.Damp(_swing, Math.Clamp(off * haste, -3.4f, 3.4f), .035f, dt); bearing += _swing * dt; radius = Turn.Damp(radius, wide, .26f, dt); tall = Turn.Damp(tall, 2.05f - .30f * _near + .25f * (size - 1) + .08f * Math.Min(others, 3), .20f, dt);
@@ -129,12 +130,18 @@ internal sealed class Eye
         // Squeezed against a wall, it looks over the shoulder from higher up.
         float tight = _tight = Turn.Damp(_tight, 1 - Turn.Smooth(1.1f, 2.5f, _reach), .16f, 1 / 60f);
         float yaw = Yaw + _turn.Value.X, pitch = Math.Clamp(Pitch + _turn.Value.Y + .22f * tight, -1.2f, 1.3f); var forward = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var right = new Vector3(-Cos(yaw), 0, Sin(yaw)); const float Skin = .20f;
-        var pivot = _pivot + Vector3.UnitY * (_tall * float.Lerp(1, hero.Kind.Scale, .8f)); float lift = .42f * tight; pivot.Y += Clamp(_walls(pivot, Vector3.UnitY, lift + .01f, Skin), lift);
-        // First to the shoulder, and from there straight to its place.
-        float side = _side + Sign(_side) * .12f * tight, shoulder = Math.Clamp(side, -.45f, .45f); var out_ = right * Sign(shoulder); var origin = pivot + out_ * Clamp(_walls(pivot, out_, Abs(shoulder), Skin + .01f), Abs(shoulder)); var way = pivot + right * side - forward * _distance - origin; float most = Max(.1f, way.Length()); way /= most;
+        float size = float.Lerp(1, hero.Kind.Scale, .8f), lift = .42f * tight; var pivot = _pivot + Vector3.UnitY * (1.54f * size); lift = Clamp(_walls(pivot, Vector3.UnitY, lift + .01f, Skin), lift); pivot.Y += lift;
+        // From the head to the shoulder, and from there straight to its place.
+        float side = _side + Sign(_side) * .12f * tight, shoulder = Math.Clamp(side, -.45f, .45f); var out_ = right * Sign(shoulder); var origin = pivot + out_ * Clamp(_walls(pivot, out_, Abs(shoulder), Skin + .01f), Abs(shoulder)); var way = _pivot + Vector3.UnitY * (_tall * size + lift) + right * side - forward * _distance - origin; float most = Max(.1f, way.Length()); way /= most;
         float free = Clamp(_walls(origin, way, most, Skin), most);
         // Feel for walls beside the way back and come in gently before one of them blocks the view.
         float ahead = free; foreach (float turn in (ReadOnlySpan<float>)[-.30f, .30f]) ahead = Min(ahead, Max(1.6f, Clamp(_walls(origin, Vector3.Transform(way, Turn.Yaw(turn)), most, Skin), most) + .5f));
+        if (hero.Doing == Doing.Falling || hero.Plunges)
+        {
+            // The ledge behind one who falls must not come between. Feel for it below his feet, before it does.
+            float Below(float height) { var from = _pivot + Vector3.UnitY * height; var line = origin + way * most - from; float whole = line.Length(); return Clamp(_walls(from, line / whole, whole, .12f), whole) / whole * most; }
+            ahead = Min(ahead, Max(1.3f, Below(-.9f))); free = Min(free, Max(.9f, Below(.8f)));
+        }
         _reach = _cut ? free : Min(free, Turn.Damp(_reach, ahead, ahead < _reach ? .14f : .32f, 1 / 60f)); _cut = false;
         var eye = origin + way * _reach; var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
         Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight) { Roll = _turn.Value.Z * .6f };

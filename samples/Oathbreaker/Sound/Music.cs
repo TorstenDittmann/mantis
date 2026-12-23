@@ -31,7 +31,7 @@ internal sealed class Music
     private static readonly Dictionary<string, Piece> Pieces = new Piece[]
     {
         new("title", 240, 3840), new("pass", 240, 2880, .9f), new("elegy", 180, 2520), new("walls", 180, 2160, .95f), new("crypt", 240, 2880), new("chapel", 240, 2880, .85f),
-        new("duel", 126, 2016, Fade: 60), new("courteous", 81, 1944, Fade: 60), new("house", 160, 1920, Fade: 60), new("burning", 160, 1920, Fade: 60), new("dawn", 240, 3840),
+        new("duel", 126, 2016, Fade: 60), new("courteous", 81, 1944, Fade: 60), new("house", 160, 1920, .86f, Fade: 60), new("burning", 160, 1920, Fade: 60), new("dawn", 240, 3840),
     }.ToDictionary(p => p.Name);
 
     private sealed class Playing(Piece piece, int since) { public readonly Piece Piece = piece; public readonly int Since = since; public readonly float[] Gain = new float[3], Aim = new float[3]; public bool Leaves; }
