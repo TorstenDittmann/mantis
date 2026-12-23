@@ -40,9 +40,9 @@ return await Check.Run(async () =>
     foreach (string kind in new[] { "slammed", "splashed", "gave-way", "cracked", "quenched" })
         Check.That(trip.Any(t => t.Events.Any(e => e.StartsWith(kind))), $"nothing {kind}");
 
-    // The boat floats: its hull carries its weight over the trip, and it never lies on its side.
+    // The boat is heavy: it follows the swell without leaving the water, and it never rolls far.
     double under = trip.Average(t => t.Submerged), heel = trip.Max(t => Math.Abs(t.Heel)), pitch = trip.Max(t => Math.Abs(t.Pitch));
-    Check.That(under is > .3 and < .5 && heel is > 8 and < 40 && pitch is > 8 and < 40, (under, heel, pitch));
+    Check.That(under is > .4 and < .6 && trip.Skip(60).Min(t => t.Submerged) > .1 && heel is > 2 and < 12 && pitch is > 4 and < 15, (under, heel, pitch));
     Console.WriteLine($"Home after {last} ticks with {under:P0} of the hull under water on average, at most {heel:0} degrees of heel and {pitch:0} of pitch.");
 
     // Repeat the strike at three moments, one after the other, and once more after the pier is down.
@@ -83,7 +83,7 @@ return await Check.Run(async () =>
         Check.That(wreck.StepCommand(new(MoveX: Math.Clamp((bow.X * to.Z - bow.Z * to.X) / to.Length() * 3, -1, 1), MoveY: astern > 0 ? -1 : 1)), wreck.Tick);
         back = wreck.Events.ToArray().Any(e => e.Kind == "repeated");
     }
-    Check.That(back && wreck.HullLeft > 50 && wreck.Body(wreck.Boat).Position.X is > 30 and < 50, (back, wreck.HullLeft, wreck.Body(wreck.Boat).Position));
+    Check.That(back && wreck.HullLeft > 50 && wreck.Body(wreck.Boat).Position.X is > ProjectGame.StrikeLine - 1 and < ProjectGame.StrikeLine + 2, (back, wreck.HullLeft, wreck.Body(wreck.Boat).Position));
     Console.WriteLine($"Rammed the headland until the hull gave in at tick {wreck.Tick}, and the strike came back.");
 
     // Four boats start drawing at different places, so that no frame depends on an earlier one.

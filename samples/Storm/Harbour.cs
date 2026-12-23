@@ -124,13 +124,13 @@ public static class Harbour
 
     // Shapes that the simulation and the drawing share.
 
-    /// <summary>The boat's hull in the water. The bow points along X, and the waterline lies near zero.</summary>
+    /// <summary>The boat's hull, 14 meters long. The bow points along X, and the waterline lies near zero.</summary>
     public static readonly ConvexHull Hull = ConvexHull.FromPoints(
     [
-        new(5, 1.5f, 0), new(3.2f, 1.2f, 1.05f), new(3.2f, 1.2f, -1.05f), new(0, .85f, 1.55f), new(0, .85f, -1.55f),
-        new(-4.5f, .9f, 1.3f), new(-4.5f, .9f, -1.3f), new(4.25f, -.35f, 0), new(2.6f, -.85f, .3f), new(2.6f, -.85f, -.3f),
-        new(0, -.95f, .62f), new(0, -.95f, -.62f), new(-4.2f, -.7f, .55f), new(-4.2f, -.7f, -.55f), new(0, .1f, 1.45f), new(0, .1f, -1.45f),
-        new(-4.4f, .1f, 1.15f), new(-4.4f, .1f, -1.15f)
+        new(7.1f, 2.15f, 0), new(4.6f, 1.7f, 1.55f), new(4.6f, 1.7f, -1.55f), new(0, 1.2f, 2.25f), new(0, 1.2f, -2.25f),
+        new(-6.6f, 1.3f, 1.9f), new(-6.6f, 1.3f, -1.9f), new(6.1f, -.5f, 0), new(3.7f, -1.45f, .45f), new(3.7f, -1.45f, -.45f),
+        new(0, -1.6f, .95f), new(0, -1.6f, -.95f), new(-6.1f, -1.15f, .85f), new(-6.1f, -1.15f, -.85f), new(0, .1f, 2.15f), new(0, .1f, -2.15f),
+        new(-6.45f, .1f, 1.7f), new(-6.45f, .1f, -1.7f)
     ]);
 
     public static readonly ConvexHull Drum = Prism(.42f, .6f), Buoy = Prism(.75f, .45f);

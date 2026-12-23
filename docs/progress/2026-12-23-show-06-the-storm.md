@@ -6,13 +6,17 @@
 - A strike starts from a saved boat and sea and a new physics world. The first strike goes the same way, so all repeats agree in every bit.
 - Thunder, blasts and cracking timber wait for their distance at 343 m/s. Light, spray and debris follow the same tick clock.
 - The sample draws its own bolts, because the engine has none.
+- The boat is a 14 m trawler. Added resistance to heave, roll and pitch keeps it calm in swell of 3 m. It heels at most 4 degrees and pitches 8 on the recorded trip.
+- Scripts build the boat, the pier and the shore from CC0 scans. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
+- The bolt, the blast and the fires are prepared behind the loading bar.
+- The scene uses no cloud layer. Fog on the sky covered the fireball, so the fog ends at 110 m.
 - Empty places in a sea tile's buffer had a size of zero, which `mantis audit` reports as an error. They now have a tiny size.
 
 ```sh
 dotnet run -c Release tests/storm-smoke.cs
 ```
 
-It passes on Linux x64 with software Vulkan and in Chromium. Six repeats match the first strike tick for tick, up to 1,913 ticks after the bolt. The browser reaches the same state as the desktop at 269 moments of the trip. Two pictures from both renderers differ by less than 3 of 255 on average.
+It passes on Linux x64 with software Vulkan and in Chromium. Six repeats match the first strike tick for tick, up to 1,509 ticks after the bolt. The browser reaches the same state as the desktop at 226 moments of the trip. Two pictures from both renderers differ by less than 3 of 255 on average.
 
 Not tested: real graphics hardware, frame times, a visible window, sound by ear, macOS and Windows. The issue stays open for a review by a person.
 

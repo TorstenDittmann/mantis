@@ -16,10 +16,10 @@ internal sealed class View
     private static readonly ImpactEffect Blast = Sooty(EffectLibrary.Explosion(5.2f, floor: 0)).Brighten(Fires), Spark = EffectLibrary.Sparks(.5f).Brighten(Fires);
     private static readonly VisualEffect[] Flares = [SmallFire, Fire, Burning(1.7f)];
 
-    // Burning oil turns to soot soon after the blast.
+    // The ball of fire burns out before it thins, because fog covers what glows faintly before the sky.
     private static ImpactEffect Sooty(ImpactEffect blast) => blast with
     {
-        Particles = [.. blast.Particles.Select(p => p.Effect.Heat.Max > 0 ? p with { Effect = p.Effect with { Heat = new(1, .04f, 0, 0), StartColor = new(.03f), EndColor = new(.08f) } } : p)]
+        Particles = [.. blast.Particles.Select(p => p.Effect.Heat.Max > 0 ? p with { Effect = p.Effect with { Heat = new(1, .16f, 0, 0), Lifetime = new(p.Effect.Lifetime.Min * .55f, p.Effect.Lifetime.Max * .55f), StartColor = new(.03f), EndColor = new(.08f) } } : p)]
     };
 
     private static VisualEffect Burning(float size)
@@ -53,12 +53,13 @@ internal sealed class View
     };
 
     private static readonly Vector3 Overhead = Vector3.Normalize(new(-.35f, .8f, .5f));
-    private readonly DaySky _sky = new(new DaySkySettings { Latitude = 56, DayOfYear = 290, North = 2.2f, Ground = new(.05f, .07f, .08f), Stars = 0 });
+    private readonly DaySky _sky = new(new DaySkySettings { Latitude = 56, DayOfYear = 290, North = 2.2f, Ground = new(.05f, .07f, .08f), Stars = 0, SunSize = .01f });
     private readonly WaterGeometry _water;
     private readonly Batch[] _shore = [.. Models.Shore()];
-    private readonly (Mesh Mesh, bool Glows)[] _boat = Models.Boat();
-    private readonly (Mesh Mesh, int[] Pieces)[] _pier = Models.Pier();
-    private readonly Mesh _drum = Models.Drum(), _red = Models.Buoy(true), _green = Models.Buoy(false), _ball = new Shapes().Ball(default, Vector3.One, Vector3.One).Build(Models.Glow(Vector3.One));
+    private readonly Batch[] _boat = Scenes.Boat.Instantiate();
+    private readonly (Mesh[] Meshes, int[] Pieces)[] _pier = Models.Pier();
+    private readonly Mesh[] _drum = Scenes.Part("drum"), _red = Scenes.Part("buoy-red"), _green = Scenes.Part("buoy-green"), _post = Scenes.Part("Post-0-0-0");
+    private readonly Mesh _ball = new Shapes().Ball(default, Vector3.One, Vector3.One).Build(Models.Glow(Vector3.One));
     private readonly Dictionary<Vector3, Mesh> _bulbs = [];
     private readonly ImpactEffects _impacts = new();
     private readonly Dictionary<int, List<ParticleEmitter>> _sprays = [];
@@ -105,8 +106,7 @@ internal sealed class View
             ViewProjection = camera.ViewProjection(aspect, .12f, 1500),
             Lighting = new(Identity, new(camera.Eye, seconds), new(Vector3.UnitY, 1), default, default),
             CameraShot = game.Take,
-            SunShadows = new SunShadows { Distance = 90, Softness = .06f },
-            Atmosphere = new Atmosphere { Density = .0036f, Falloff = .035f, Height = 0, Distance = 420, Anisotropy = .5f, LocalLights = .06f, Clouds = new CloudLayer { Base = 220, Thickness = 160, FeatureSize = 210, Density = .02f, Wind = new(-14, 5) } },
+            Atmosphere = new Atmosphere { Density = .0028f, Falloff = .035f, Height = 0, Distance = 110, Anisotropy = .5f, LocalLights = .06f, HalfResolution = true },
             Reflections = new ScreenReflections(),
             Bloom = new Bloom(Threshold: 1.15f, Intensity: .4f),
             Temporal = new TemporalAntialiasing(),
@@ -115,14 +115,14 @@ internal sealed class View
         _sky.At(16.5, new SkyWeather(.97f, .1f)).Apply(scene, -.55f);
         // What light is left comes down through the clouds, cold and from no clear direction.
         scene.Lighting = scene.Lighting!.Value with { SunExposure = new(Overhead, 1) };
-        scene.SunLight = new(.0105f, .0125f, .0135f);
-        scene.Atmosphere = scene.Atmosphere with { Ambient = new(.0055f, .0066f, .0069f), Clouds = scene.Atmosphere.Clouds! with { Coverage = .7f } };
-        scene.Weather = weather with { Lightning = flash * .075f, LightningColor = new(.75f, .84f, 1), Wetness = 1, Puddles = .3f, Streaks = weather.Rain * .55f };
+        scene.SunLight = new(.017f, .0202f, .0215f);
+        scene.Atmosphere = scene.Atmosphere with { Ambient = new(.0062f, .0074f, .0078f) };
+        scene.Weather = weather with { Lightning = Min(flash, 1.2f) * .03f, LightningColor = new(.75f, .84f, 1), Wetness = 1, Puddles = .3f, Streaks = weather.Rain * .55f };
         if (flash > .05f)
         {
             var toward = Vector3.Normalize(source with { Y = Max(source.Y, .35f * new Vector2(source.X, source.Z).Length()) });
             scene.Lighting = scene.Lighting!.Value with { SunExposure = new(toward, 1) };
-            scene.SunLight = Vector3.Max(scene.SunLight, new Vector3(.62f, .74f, 1) * (flash * .38f));
+            scene.SunLight = Vector3.Max(scene.SunLight, new Vector3(.62f, .74f, 1) * (Min(flash, 1.2f) * .22f));
         }
 
         var lights = new List<LocalLight>();
@@ -142,20 +142,19 @@ internal sealed class View
     private void DrawBoat(Scene scene, ProjectGame game, float blend, List<LocalLight> lights)
     {
         var at = Place(game.Pose(game.Boat, blend));
-        foreach (var (mesh, glows) in _boat) scene.Batches.Add(new(mesh, [new(at, Vector4.One)]) { Passes = glows ? RenderPass.Color : RenderPass.Both });
-        for (int i = 0; i < Models.Lamps.Length; i++)
+        Instance[] here = [new(at, Vector4.One)];
+        foreach (var batch in _boat) scene.Batches.Add(batch with { Instances = here });
+        foreach (var (place, color, size, light, range) in Models.Lamps)
         {
-            var (place, color, size) = Models.Lamps[i];
-            var here = Vector3.Transform(place, at);
-            Bulb(scene, here, color * (i < 2 ? 3 : 2.5f), size);
-            lights.Add(LocalLight.Point(here, color * (i == 0 ? 5 : i == 1 ? 1.6f : .5f), i == 0 ? 12 : i == 1 ? 5 : 3) with { Scatter = .3f });
+            var lamp = Vector3.Transform(place, at);
+            if (size > 0) Bulb(scene, lamp, color * 2.2f, size);
+            lights.Add(LocalLight.Point(lamp, color * light, range) with { Scatter = .15f });
         }
         // The searchlight on the roof looks over the bow.
-        var lamp = Vector3.Transform(new Vector3(-.8f, 3.12f, 0), at);
+        var glass = Vector3.Transform(new Vector3(.8f, 4.15f, .35f), at);
         var ahead = Vector3.TransformNormal(new Vector3(1, -.1f, 0), at);
-        ahead.Y = ahead.Y * .35f - .09f;
-        Bulb(scene, lamp, new Vector3(1, .93f, .8f) * 4, .12f);
-        lights.Add(LocalLight.Spot(lamp + ahead * .3f, new Vector3(1, .9f, .72f) * 900, 80, ahead, .07f, .22f, shadows: true) with { Scatter = .35f });
+        ahead.Y = ahead.Y * .35f - .1f;
+        lights.Add(LocalLight.Spot(glass + ahead * .3f, new Vector3(1, .9f, .72f) * 260, 90, ahead, .03f, .24f, shadows: true) with { Scatter = 1.2f });
     }
 
     // Emission belongs to the material, so each color of lamp has its own ball.
@@ -169,7 +168,7 @@ internal sealed class View
     {
         var pier = game.Pier;
         float burnt = game.Struck < 0 ? float.NegativeInfinity : game.Flame;
-        foreach (var (mesh, pieces) in _pier)
+        foreach (var (meshes, pieces) in _pier)
         {
             var items = new Instance[pieces.Length];
             for (int i = 0; i < pieces.Length; i++)
@@ -183,7 +182,7 @@ internal sealed class View
                         if (burnt >= store.X) tone *= 1 - .72f * Exp(-Pow((Harbour.Pier.Pieces[p].Position.X - store.X) / 5, 2));
                 items[i] = new(Place(pose), new(tone, tone, tone, 1));
             }
-            scene.Batches.Add(new(mesh, items));
+            foreach (var mesh in meshes) scene.Batches.Add(new(mesh, items));
         }
         // Lamps along the seaward edge of the deck. They go out when their planks fall.
         int lamp = 0;
@@ -192,18 +191,17 @@ internal sealed class View
             if (Harbour.Parts[p] != Harbour.Part.Deck || lamp++ % 6 != 2) continue;
             bool on = pier.State(p) == StructurePieceState.Standing;
             var at = Place(on ? new(pier.Pose(p).Position, pier.Pose(p).Orientation) : game.Pose(pier.Body(p), blend));
-            _posts ??= new Shapes().Tube(default, new(0, 2.7f, 0), .05f, .04f, new(.05f, .05f, .05f), 8).Tube(new(0, 2.7f, 0), new(0, 2.7f, .5f), .03f, .03f, new(.05f, .05f, .05f), 6)
-                .Tube(new(0, 2.62f, .5f), new(0, 2.75f, .5f), .2f, .05f, new(.05f, .06f, .05f), 12).Build(new(Vector4.One, .3f, .6f));
-            scene.Batches.Add(new(_posts, [new(CreateTranslation(0, .1f, Harbour.PierHalf - .1f) * at, Vector4.One)]));
-            var bulb = Vector3.Transform(new Vector3(0, 2.62f, Harbour.PierHalf + .4f), at);
+            Instance[] foot = [new(CreateTranslation(0, .1f, Harbour.PierHalf - .15f) * at, Vector4.One)];
+            foreach (var mesh in _post) scene.Batches.Add(new(mesh, foot));
+            var bulb = Vector3.Transform(new Vector3(0, 2.72f, Harbour.PierHalf + .35f), at);
             float flicker = .85f + .15f * Sin(seconds * 31 + p) * Sin(seconds * 7.3f + 2 * p);
             if (!on) continue;
             Bulb(scene, bulb, new(6, 3.4f, 1.3f), .1f);
             lights.Add(LocalLight.Point(bulb, new Vector3(16, 8.6f, 3.2f) * flicker, 13) with { Scatter = .25f });
         }
-        scene.Batches.Add(new(_drum, [.. game.Drums.Select(id => new Instance(Place(game.Pose(id, blend)), Vector4.One))]));
+        Instance[] drums = [.. game.Drums.Select(id => new Instance(Place(game.Pose(id, blend)), Vector4.One))];
+        foreach (var mesh in _drum) scene.Batches.Add(new(mesh, drums));
     }
-    private Mesh? _posts;
 
     private void DrawLights(Scene scene, ProjectGame game, float blend, float seconds, List<LocalLight> lights)
     {
@@ -211,10 +209,11 @@ internal sealed class View
         {
             bool red = Harbour.Buoys[i].Y < 0;
             var at = Place(game.Pose(game.Buoys[i], blend));
-            scene.Batches.Add(new(red ? _red : _green, [new(at, Vector4.One)]));
+            Instance[] here = [new(at, Vector4.One)];
+            foreach (var mesh in red ? _red : _green) scene.Batches.Add(new(mesh, here));
             // Each buoy blinks at its own moment of a three second beat.
             float beat = (seconds + .4f * i) % 3, on = beat < .8f ? Sin(beat / .8f * PI) : 0;
-            var top = Vector3.Transform(new Vector3(0, 2.24f, 0), at);
+            var top = Vector3.Transform(new Vector3(0, 2.8f, 0), at);
             var color = red ? new Vector3(1, .06f, .03f) : new(.05f, 1, .3f);
             Bulb(scene, top, on > .3f ? color * 8 : color * .3f, .15f);
             if (on > 0) lights.Add(LocalLight.Point(top, color * (4 * on), 9));
@@ -225,7 +224,9 @@ internal sealed class View
         for (int k = 0; k < 2; k++)
         {
             var way = new Vector3(Cos(turn + k * PI), -.035f, Sin(turn + k * PI));
-            lights.Add(LocalLight.Spot(tower + way * 1.6f, new Vector3(1, .86f, .6f) * 2600, 190, way, .035f, .085f) with { Scatter = .55f, Specular = .3f });
+            // A lighthouse is dark toward the land.
+            float open = Math.Clamp(way.Z * 5, 0, 1);
+            if (open > 0) lights.Add(LocalLight.Spot(tower + way * 1.6f, new Vector3(1, .86f, .6f) * (500 * open), 190, way, .02f, .085f) with { Scatter = 2.6f, Specular = .3f });
         }
         lights.Add(LocalLight.Point(tower + new Vector3(0, -2.4f, 3), new(16, 12, 7), 14) with { Scatter = 0 });
         Bulb(scene, Models.Light(1), new(.4f, 9, 2.4f), .3f);

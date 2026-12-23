@@ -12,8 +12,8 @@ internal sealed class Panel
     private static readonly Vector4 Ink = new(.92f, .95f, .96f, 1), Soft = new(.72f, .8f, .84f, .8f), Shade = new(.02f, .045f, .06f, .72f), Sea = new(.16f, .5f, .62f, .55f),
         Line = new(.55f, .9f, 1, 1), Hull = new(.78f, .2f, .12f, 1), Warm = new(1, .72f, .3f, 1);
     // The outline of Harbour.Hull from the side and across its middle.
-    private static readonly Vector2[] Side = [new(5, 1.5f), new(3.2f, 1.2f), new(0, .85f), new(-4.5f, .9f), new(-4.2f, -.7f), new(0, -.95f), new(2.6f, -.85f), new(4.25f, -.35f)];
-    private static readonly Vector2[] Across = [new(1.55f, .85f), new(1.45f, .1f), new(.62f, -.95f), new(-.62f, -.95f), new(-1.45f, .1f), new(-1.55f, .85f)];
+    private static readonly Vector2[] Side = [new(7.1f, 2.15f), new(4.6f, 1.7f), new(0, 1.2f), new(-6.6f, 1.3f), new(-6.45f, .1f), new(-6.1f, -1.15f), new(0, -1.6f), new(3.7f, -1.45f), new(6.1f, -.5f)];
+    private static readonly Vector2[] Across = [new(2.25f, 1.2f), new(2.15f, .1f), new(.95f, -1.6f), new(-.95f, -1.6f), new(-2.15f, .1f), new(-2.25f, 1.2f)];
     private readonly Hud _hud = new(480, 270);
 
     public void Draw(Scene scene, ProjectGame game, float aspect, float blend)
@@ -25,7 +25,7 @@ internal sealed class Panel
         _hud.Text(14, bottom - 21, $"{knots:0} KN", Ink, 2);
         _hud.Text(14, bottom, "HULL", Soft);
         _hud.Meter(new(42, bottom, 70, 6), game.HullLeft / 100, new(0, 0, 0, .5f), game.HullLeft > 40 ? Ink : Warm);
-        _hud.Text(_hud.Width - 14, bottom, game.Struck < 0 ? "WASD STEER   F BUOYANCY" : "WASD STEER   F BUOYANCY   R REPEAT THE STRIKE", Soft, 1, TextAlign.Right);
+        _hud.Text(_hud.Width - 14, bottom, game.Struck < 0 ? "WASD STEER   F BUOYANCY" : "R REPEAT THE STRIKE", Soft, 1, TextAlign.Right);
         if (game.Home) _hud.Text(_hud.Width / 2, 40, "HOME", Ink, 3, TextAlign.Center);
         if (game.Gauge) Float(game, blend);
         _hud.AppendTo(scene);
@@ -33,7 +33,7 @@ internal sealed class Panel
 
     private void Float(ProjectGame game, float blend)
     {
-        const float wide = 176, high = 142, scale = 13;
+        const float wide = 176, high = 142, scale = 9.5f;
         float left = _hud.Width - wide - 14, top = 14;
         _hud.Panel(new(left, top, wide, high), new(Shade, Radius: 5));
         var pose = game.Pose(game.Boat, blend);
@@ -43,7 +43,7 @@ internal sealed class Panel
         _hud.Text(left + 9, top + 8, "FROM THE SIDE", Soft);
         Section(new(left + 9, top + 18, wide - 18, 46), Side, frame.Bow.Y, bow, scale);
         _hud.Text(left + 9, top + 71, "FROM ASTERN", Soft);
-        Section(new(left + 9, top + 81, 74, 52), Across, frame.Side.Y, side, 17);
+        Section(new(left + 9, top + 81, 74, 52), Across, frame.Side.Y, side, 12.5f);
 
         var trim = game.Trim;
         float x = left + 94, y = top + 73;

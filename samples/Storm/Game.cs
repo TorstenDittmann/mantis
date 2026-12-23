@@ -22,9 +22,9 @@ public readonly record struct Blaze(int Piece, Vector3 Offset, float Size, int S
 /// </summary>
 public sealed partial class ProjectGame : CommandGame
 {
-    public const float StrikeLine = 40, RunSpeed = 5.2f;
+    public const float StrikeLine = 49, RunSpeed = 5.2f;
     private const int Fuse = 48, SoundSpeed = 343;
-    private static readonly WaterWaves Waves = new(new(-1, .34f), wavelength: 36, height: 2.8f, spread: .55f, choppiness: .85f);
+    private static readonly WaterWaves Waves = new(new(-1, .34f), wavelength: 46, height: 3, spread: .5f, choppiness: .85f);
     private static readonly WaterBed Ground = new(new(-90, -130), 340, Harbour.Ground, 341);
     private static readonly WeatherTimeline Sky = new(seed: 23,
         new WeatherKey(0) { Rain = .75f, Storm = .8f, Wind = new(-9, 3), Gusts = .6f, Sun = 0 },
@@ -120,8 +120,10 @@ public sealed partial class ProjectGame : CommandGame
         for (int i = 0; i < 9; i++) _world.Add(RigidMotion.Static, [RigidShape.Box(new(6, 8, 10))], new(134 + 12 * i, 0, i == 0 ? -25 : -23));
         _boat = _world.Add(RigidMotion.Dynamic,
         [
-            RigidShape.Convex(Harbour.Hull, density: .31f),
-            RigidShape.Box(new(2.2f, .14f, .22f), new(-.5f, -.86f, 0), density: 7),
+            RigidShape.Convex(Harbour.Hull, density: .36f),
+            // Engine, fuel and ballast low in the hull. The weight at both ends makes it slow to pitch.
+            RigidShape.Box(new(.9f, .3f, .6f), new(-3.9f, -1, 0), density: 5),
+            RigidShape.Box(new(1.2f, .22f, .35f), new(2.6f, -1.05f, 0), density: 5),
         ], moment.Boat.Position, moment.Boat.Rotation, friction: .25f);
         _world.SetVelocity(_boat, moment.Velocity, moment.Spin);
         for (int i = 0; i < _buoys.Length; i++)
@@ -314,21 +316,32 @@ public sealed partial class ProjectGame : CommandGame
     private void Steer(PlayerCommand input)
     {
         float ahead = _home ? .25f : (float)Math.Clamp(input.MoveY, -.5, 1), turn = (float)Math.Clamp(input.MoveX, -1, 1);
-        _throttle += Math.Clamp(ahead - _throttle, -.02f, .02f);
-        _rudder += Math.Clamp(turn - _rudder, -.05f, .05f);
+        _throttle += Math.Clamp(ahead - _throttle, -.012f, .012f);
+        _rudder += Math.Clamp(turn - _rudder, -.03f, .03f);
         var body = _world[_boat];
         var frame = Frame(body.Orientation);
         var bow = Flat(frame.Bow);
         var right = new Vector3(-bow.Z, 0, bow.X);
-        var stern = body.Position + frame.Bow * -4.2f - frame.Up * .6f;
+        // The sea that the boat pushes aside resists every heave, pitch and roll. That is what makes a heavy boat calm.
+        // The boat goes up and down with the water under its whole length, so a short wave moves it less than a long one.
+        float wet = MathF.Min(1, 2.5f * Submerged), mass = body.Mass, lift = 0;
+        for (int k = -1; k <= 1; k++)
+            if (_water.Sample(body.Position.X + bow.X * 4.5f * k, body.Position.Z + bow.Z * 4.5f * k, out var under)) lift += under.Wave.Y / 3;
+        _world.ApplyForce(_boat, new(0, mass * Heave * wet * (lift - body.Velocity.Y), 0));
+        var spin = body.AngularVelocity;
+        float roll = Vector3.Dot(spin, frame.Bow), pitch = Vector3.Dot(spin, frame.Side);
+        _world.ApplyTorque(_boat, (frame.Bow * (-roll * 5) + frame.Side * (-pitch * 75)) * (mass * wet));
+        var stern = body.Position + frame.Bow * -6 - frame.Up * 1;
         if (!_water.Sample(stern.X, stern.Z, out var here) || here.Height < stern.Y) return;   // The screw is out of the water.
         float speed = Vector3.Dot(body.Velocity, bow);
-        _world.ApplyForce(_boat, bow * (_throttle * 46), stern with { Y = body.CenterOfMass.Y - .3f });
+        _world.ApplyForce(_boat, bow * (_throttle * Thrust * mass), stern with { Y = body.CenterOfMass.Y - .3f });
         // The rudder works on the wash of the screw and on the boat's own speed.
-        float bite = _rudder * (4 * MathF.Max(_throttle, 0) + 1.1f * speed);
+        float bite = _rudder * (.3f * MathF.Max(_throttle, 0) + .08f * speed) * mass;
         _world.ApplyForce(_boat, right * -bite, stern with { Y = body.CenterOfMass.Y });
-        _world.ApplyTorque(_boat, new(0, -9 * body.AngularVelocity.Y, 0));
+        _world.ApplyTorque(_boat, new(0, -5 * mass * body.AngularVelocity.Y, 0));
     }
+
+    private const float Heave = 4.8f, Thrust = 2.6f;
 
     private static Vector3 Flat(Vector3 v)
     {
@@ -349,7 +362,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         var body = _world[_boat];
         var frame = Frame(body.Orientation);
-        var stem = body.Position + frame.Bow * 4.3f + frame.Up * .15f;
+        var stem = body.Position + frame.Bow * 6.2f + frame.Up * .3f;
         if (_water.Sample(stem.X, stem.Z, out var sea))
         {
             float depth = sea.Height - stem.Y, plunge = (depth - _bowDepth) * 60;
@@ -393,7 +406,7 @@ public sealed partial class ProjectGame : CommandGame
             float mass = _world[contact.BodyA == _boat ? contact.BodyB : contact.BodyA] is { Motion: RigidMotion.Dynamic } other ? MathF.Min(other.Mass, 6) : 6;
             _knocked = _clock;
             _knocks++;
-            _hull = MathF.Max(0, _hull - Math.Clamp(contact.Speed * mass * .9f, 1, 35));
+            _hull = MathF.Max(0, _hull - Math.Clamp(contact.Speed * mass * .8f, .5f, 35));
             Emit(new("knocked", "boat"));
         }
         _marks.RemoveAll(m => _clock - m.Clock > (m.Kind == MarkKind.Blast ? 1200 : 300));
@@ -438,13 +451,13 @@ public sealed partial class ProjectGame : CommandGame
         var gaze = Flat(Vector3.Lerp(bow, Flat(to), lean));
         float c = MathF.Cos(yaw), s = MathF.Sin(yaw);
         gaze = new(gaze.X * c - gaze.Z * s, 0, gaze.X * s + gaze.Z * c);
-        float distance = 12.5f, height = 3.5f + 9 * pitch;
+        float distance = 18, height = 5.2f + 12 * pitch;
         var wantEye = body.Position - gaze * distance + new Vector3(0, height, 0);
         // Keep the eye above the waves.
-        if (_water.Sample(wantEye.X, wantEye.Z, out var sea)) wantEye.Y = MathF.Max(wantEye.Y, sea.Height + 1.7f);
-        var wantTarget = body.Position + gaze * 9 + new Vector3(0, 1.9f - 2 * pitch + 2.6f * away * (_looked > 0 ? 0 : 1), 0);
+        if (_water.Sample(wantEye.X, wantEye.Z, out var sea)) wantEye.Y = MathF.Max(wantEye.Y, sea.Height + 2.4f);
+        var wantTarget = body.Position + gaze * 9 + new Vector3(0, 2.6f - 2 * pitch + 2.6f * away * (_looked > 0 ? 0 : 1), 0);
         _camera = cut || eye == default ? (wantEye, wantTarget, 0, 0, 0)
-            : (Ease(eye, wantEye, .07f, .045f), Ease(target, wantTarget, .09f, .04f), yaw, pitch, away);
+            : (Ease(eye, wantEye, .07f, .035f), Ease(target, wantTarget, .09f, .03f), yaw, pitch, away);
         if (cut) _cameraBefore = _camera;
 
         static Vector3 Ease(Vector3 from, Vector3 to, float flat, float up) =>
@@ -468,7 +481,7 @@ public sealed partial class ProjectGame : CommandGame
             var body = _world[_boat];
             var frame = Frame(body.Orientation);
             _water.Sample(body.Position.X, body.Position.Z, out var here);
-            return (Degrees(-frame.Side.Y), Degrees(frame.Bow.Y), here.Height - (body.Position.Y - .95f * frame.Up.Y), here.Height);
+            return (Degrees(-frame.Side.Y), Degrees(frame.Bow.Y), here.Height - (body.Position.Y - 1.6f * frame.Up.Y), here.Height);
         }
     }
 
@@ -515,8 +528,25 @@ public sealed partial class ProjectGame : CommandGame
         }
     }
 
-    private static float Q(float n) => MathF.Round(n, 2);
+    // Adding zero turns a negative zero into a plain one, which browsers print the same way.
+    private static float Q(float n) => MathF.Round(n, 2) + 0f;
 
     private View? _view;
+
+    /// <summary>One picture of everything that shows up later: the bolt, the blast, fire, spray and the drawing of the hull.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        // Another boat starts right before the strike, so that this one stays at its start.
+        var scout = new ProjectGame { _view = _view ??= new(this), Output = Output };
+        scout.Reset();
+        scout.Stage(scout._start with { Boat = new(new(StrikeLine - .2f, .3f, 3), Quaternion.Identity) });
+        scout._gauge = true;
+        for (int tick = 0; tick < 100; tick++)
+        {
+            scout.Step(default);
+            if (tick is 0 or 8 or 56 or 62 or 80 or 99) yield return scout.Draw(is3D, aspect, 0, 1);
+        }
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);
 }

@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>The recorded trip home. One letter holds the wheel for ten ticks, from a (hard to port) over m (straight) to y (hard to starboard).</summary>
 internal static class Helm
 {
-    private const string Wheel = "mmmmmmmmmmmnooooonnmmnoooooooooqqoopppnihhgfedddffffghgffedccbaabbbceeffedpqrsrqqprstttuuutttsssrqqqqqqqqmoqqplllmnnnnmmmmnooopqrqppqrssrqqqqrtvnkjkkjiiihgggffeefghijjjhhhgfeeeklihhihooonmmmmpooooommmmmmmnnmpppoooonnnnnmkhiihhggghgghhhiihfeffgfeefghiijjklkkmmmmnmlkllkk";
+    private const string Wheel = "mmmmmmmmmmmmmmmmmmmmmmmnmmmnnmnmmmmmmmmmmmlkkkkkkkkkkllkkkkkihjjjkkkkjjjkkkkkkjjjjjjjiihlllllllllmmmmmmmmllllmmmmmmlllmlnnnnnnnnnmmmmnnmnnnmmmmmmlllmmmmlkkkkjjkkjjjjjiiiiiihkklllllkkkjjjjjjjjjjnoonnnnmmmnnmmmmmmmmnmmmmnmnmmmmm";
 
     // The buoyancy panel is open while the boat works through the first big waves.
     private const int GaugeOn = 420, GaugeOff = 700;
