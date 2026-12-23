@@ -74,7 +74,7 @@ internal sealed class Music
             if (p.Leaves && gone <= 0) _on.RemoveAt(i);
         }
         Scene(clock, show);
-        _duck += ((spoken ? .42f : 1) - _duck) * (spoken ? .09f : .025f);
+        _duck += ((spoken ? .34f : 1) - _duck) * (spoken ? .09f : .025f);
     }
 
     // The first layer always plays. The second is the fight and the third is the edge of it.

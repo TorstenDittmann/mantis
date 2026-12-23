@@ -20,6 +20,8 @@ internal sealed class Effects
 {
     private const int MostMarks = 360;
     // Boxes in metres: kind of mark, middle, up, ahead, width over length, length, depth, seed, opacity, start.
+    // Added to the opacity of blood that fell on snow.
+    private const float Soaked = 1;
     private readonly record struct Mark(int Kind, Vector3 At, Vector3 Up, Vector3 Ahead, float Wide, float Long, float Depth, float Seed, float Opacity, float Start);
     private readonly record struct Glint(int Kind, Matrix4x4 Place, float Start, float Span, float Seed, float Strength);
     private readonly record struct Swarm(Vector3 At, float Start, int Count, uint Seed);
@@ -118,7 +120,7 @@ internal sealed class Effects
             var go = Vector3.Transform(Flat(way), Quaternion.CreateFromAxisAngle(Vector3.UnitY, swing));
             if (Hit(world.Level, at, go, reach + .3f) is { } wall) { Lay(new(0, wall.At - new Vector3(0, .1f * reach, 0), wall.Normal, -Vector3.UnitY, .8f, size, .25f, Unit(k), .95f, now + .06f)); continue; }
             var to = at + go * reach; if (!world.Level.Ground(to, .3f, 3, out var ground)) continue;
-            Lay(new(0, to with { Y = ground.Height }, ground.Normal, go, .6f + .4f / (1 + reach), size, .18f, Unit(k), .95f, now + Sqrt(2 * Max(at.Y - ground.Height, .05f) / 9.81f) * .8f));
+            Lay(new(0, to with { Y = ground.Height }, ground.Normal, go, .6f + .4f / (1 + reach), size, .18f, Unit(k), InSnow(to) ? Soaked + .95f : .95f, now + Sqrt(2 * Max(at.Y - ground.Height, .05f) / 9.81f) * .8f));
         }
     }
 
@@ -191,7 +193,9 @@ internal sealed class Effects
                 new(m.Kind + Math.Clamp(m.Seed, .001f, .998f), m.Opacity, m.Start, m.Wide)));
             data.Add(new(m.At, m.Depth)); low = Vector3.Min(low, m.At - new Vector3(m.Long + .5f)); high = Vector3.Max(high, m.At + new Vector3(m.Long + .5f));
         }
-        if (places.Count > 0) scene.Batches.Add(new(_mark, [.. places]) { Passes = RenderPass.Transparent, Data = [.. data], Bounds = new(low, high), Id = "marks" });
+        // Boot prints read the picture behind them, and every lit shader has another version for frames that can be read. One mark that nobody sees keeps it to that one.
+        if (places.Count == 0) { var under = eye - new Vector3(0, 400, 0); places.Add(new(Matrix4x4.CreateScale(.01f) * Matrix4x4.CreateTranslation(under), default)); data.Add(new(under, .01f)); (low, high) = (under - Vector3.One, under + Vector3.One); }
+        scene.Batches.Add(new(_mark, [.. places]) { Passes = RenderPass.Transparent, Data = [.. data], Bounds = new(low, high), Id = "marks" });
     }
 
     /// <summary>Bats, and the bats that circle the towers.</summary>
