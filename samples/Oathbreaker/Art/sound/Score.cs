@@ -207,14 +207,17 @@ static class Score
     // The cutscenes, one second to the beat, with every stroke on its cut.
     static void Scenes(Book book)
     {
-        // Three blows of a chisel, the oath, and the road. The castle is first seen at 13 seconds.
-        book.Layers("scene_opening", -18, 3, ("", Once(1, 34, s =>
+        // Three blows of a chisel, the oath in the dark, and the road. The knight tells all of it, so the music leaves the middle free. The castle
+        // is first seen after 22 seconds. He looks up at it, and then the road is the player's.
+        const double road = 22.17, look = 34.5, behind = 40.33;
+        book.Layers("scene_opening", -18, 3, ("", Once(1, 48, s =>
         {
-            s.Strings(Bowed.Basses, N("ppp D2:5 | pp D2:5 | Bb1:2.7 | mf D2:9 | p Bb1:4.3 | A1:7"), .5, .2, .5); s.Strings(Bowed.Cello, N("mp D3:1.6 E3:.8 F3:.8 | A3:2.4 G3:.8 | mp F3:1.2 E3:.4 D3:.9 Bb2:.8 | A2:1.2", 4.9), .75, -.1, .25, glide: .12);
-            s.Choir(0, N("p D3:1 D3:1 | Bb2:1.9", 9.5), .5, -.3, .9, "m"); s.Put(Orchestra.Gong(48, 9, 1.2).Backwards(2.6), .22, .6, 0, 10.05);
-            s.Organ(N("f D2+D3+A3:5.5", 12.7), "bBP", .64, .85); s.Choir(0, N("ff D3:5 | mp D3:3.5", 12.7), .8, -.3, .75, "a"); s.Choir(1, N("ff A3:2.5 Bb3:2.5 | mp A3:3.5", 12.7), .7, .3, .75, "a"); s.Choir(2, N("f D4:2.5 Eb4:2.5 | mp D4:3.5", 12.7), .5, 0, .8, "a"); s.Put(Orchestra.Gong(44, 12, .15), .6, .6, 0, 12.7); s.Bells(N("f D3:8", 12.7), .4, 12, .6, .2, .9); s.Timpani(N("ff D2:3", 12.7), .7); s.Brass(N("f D2+A2:3.5 mp D2+A2:2", 12.7), .5, .3, .6);
-            s.Strings(Bowed.Violins, N("mf D5+A5:2.5 D5+Bb5:2.5 | p D5+A5:4 | r:.3 ppp A5+E6:5", 12.7), .4, -.4, .6, Bow.Shiver);
-            s.Cimbalom([.. N("p A4:.5 F4 E4 D4:2.5", 21.9), .. N("pp D4:.5 E4 F4 A4:3", 26)], .45, .4, .5, .35, 1.2); s.Strings(Bowed.Cellos, N("p D3+A3:4.3 | pp D3+A3:3 mp D3+F3:4", 21.7), .5, -.2, .5); s.Pluck(N("mp D2:1 r:1 D2:1 mf A1:1 mf D2:1 r:1 mf D2:1", 26), .6);
+            s.Strings(Bowed.Basses, N("r:2 ppp D2:5.2 | pp D2:4.6 | Bb1:5 | G1:3 A1:2.3 | mf D2:9 | p G1:3.4 | Bb1:5.8 | A1:7"), .5, .2, .5); s.Strings(Bowed.Cello, N("mp D3:1.6 E3:.8 F3:.8 | A3:2.4 G3:.8 | mp F3:1.2 E3:.4 D3:.9 Bb2:.8 | A2:1.2", 11.8), .75, -.1, .25, glide: .12);
+            s.Choir(0, N("ppp D3:2.6 F3:2.5", 2.2), .4, -.3, .95, "m"); s.Strings(Bowed.Cellos, N("ppp D3+A3:2.2 pp F3+A3:2.2", 7.4), .45, -.2, .6);
+            s.Choir(0, N("p D3:1.1 D3:1.1 | Bb2:2", road - 3.3), .5, -.3, .9, "m"); s.Put(Orchestra.Gong(48, 9, 1.2).Backwards(2.6), .22, .6, 0, road - 2.65);
+            s.Organ(N("f D2+D3+A3:5.5", road), "bBP", .64, .85); s.Choir(0, N("ff D3:5 | mp D3:3.5 | p Bb2:3.2", road), .8, -.3, .75, "a"); s.Choir(1, N("ff A3:2.5 Bb3:2.5 | mp A3:3.5 | p G3:3.2", road), .7, .3, .75, "a"); s.Choir(2, N("f D4:2.5 Eb4:2.5 | mp D4:3.5", road), .5, 0, .8, "a"); s.Put(Orchestra.Gong(44, 12, .15), .6, .6, 0, road); s.Bells(N("f D3:8", road), .4, 12, .6, .2, .9); s.Timpani(N("ff D2:3", road), .7); s.Brass(N("f D2+A2:3.5 mp D2+A2:2", road), .5, .3, .6);
+            s.Strings(Bowed.Violins, N("mf D5+A5:2.5 D5+Bb5:2.5 | p D5+A5:4 | pp D5+G5:3.2 | r:.3 ppp A5+E6:5.6", road), .4, -.4, .6, Bow.Shiver);
+            s.Cimbalom([.. N("p A4:.5 F4 E4 D4:2.5", look + .2), .. N("pp D4:.5 E4 F4 A4:3", behind)], .45, .4, .5, .35, 1.2); s.Strings(Bowed.Cellos, N("p D3+A3:5.8 | pp D3+A3:3 mp D3+F3:4", look), .5, -.2, .5); s.Pluck(N("mp D2:1 r:1 D2:1 mf A1:1 mf D2:1 r:1 mf D2:1", behind), .6);
         }, 5)));
         // The figure on the throne of rock. He speaks at one second, so the blow comes first and then makes room.
         book.Layers("scene_castle", -15, 3, ("", Once(1, 10, s =>
@@ -222,22 +225,22 @@ static class Score
             s.Put(Orchestra.Gong(42, 10, .1), .7, .6, 0); s.Organ(N("ff D2+D3+A3+D4:.9 pp D2+D3:6"), "bBPO", .64, .85); s.Choir(0, N("ff D3:.9 ppp D3:6"), .9, -.3, .75); s.Choir(1, N("ff A3:.9 ppp Bb3:3 A3:3"), .8, .3, .75); s.Choir(3, N("f D5:.9 r:2.6 ppp A4:4"), .45, 0, .85); s.Bells(N("ff D3:8"), .5, 12, .7, -.2, .9); s.Timpani(N("fff D2:3"), .9);
             s.Brass(N("ff D2+A2+D3:.8"), .8, .3, .6); s.Strings(Bowed.Basses, N("ff D2:.9 pp D2:6"), .7, .2, .5); s.Strings(Bowed.Violins, N("ff D5+Eb5:.8 ppp D6+Eb6:6"), .35, -.4, .6, Bow.Shiver);
         }, 5.5, 1)));
-        // Ilie asks for the word. He knows the answer. The swords are drawn at 9.3 seconds.
-        book.Layers("scene_ilie", -20, 3, ("", Once(1, 16, s =>
+        // Ilie asks for the word. He knows the answer. The swords are drawn at 10.2 seconds.
+        book.Layers("scene_ilie", -20, 3, ("", Once(1, 17, s =>
         {
-            s.Strings(Bowed.Violas, N("ppp A3+D4:3.3 | pp A3+Eb4:2.9 | A3+D4:3.1 | p Bb3+D4:4.4"), .5, .3, .6); s.Strings(Bowed.Cello, N("r:3.4 p D3:.9 E3:.5 F3:.5 A3:2.2 r:2 mp G3:1 F3:.5 E3:2.6"), .7, -.1, .3, glide: .12); s.Strings(Bowed.Basses, N("ppp D2:6.2 | Bb1:3.1 | p A1:4.5"), .5, .2, .5); s.Bells(N("pp A3:8 | r:1.3 p A3:4"), .3, 9, .4, .3, .95);
-            s.Drums(N("r:9.33 f D2:1.5 mf D2:1 mp D2:.5 mf D2:.5 f D2:.4 f D2:.3 ff D2:.2"), 52, 1.2, .8); s.Strings(Bowed.Violins, N("r:9.4 pp D5+Eb5:2 mp D5+Eb5:1.4 f C#5+E5:1"), .4, -.4, .5, Bow.Shiver);
+            s.Strings(Bowed.Violas, N("ppp A3+D4:3.3 | pp A3+Eb4:2.9 | A3+D4:4 | p Bb3+D4:4.8"), .5, .3, .6); s.Strings(Bowed.Cello, N("r:3.4 p D3:.9 E3:.5 F3:.5 A3:2.2 r:2 mp G3:1 F3:.5 E3:2.6"), .7, -.1, .3, glide: .12); s.Strings(Bowed.Basses, N("ppp D2:6.2 | Bb1:4 | p A1:4.9"), .5, .2, .5); s.Bells(N("pp A3:8 | r:1.3 p A3:4"), .3, 9, .4, .3, .95);
+            s.Drums(N("r:10.25 f D2:1.7 mf D2:1.1 mp D2:.5 mf D2:.5 f D2:.4 f D2:.3 ff D2:.2"), 52, 1.2, .8); s.Strings(Bowed.Violins, N("r:10.3 pp D5+Eb5:2.2 mp D5+Eb5:1.5 f C#5+E5:1"), .4, -.4, .5, Bow.Shiver);
         })));
         // The doors of the hall swing open at one second and a half.
         book.Layers("scene_doors", -17, 3, ("", Once(1, 8.5, s =>
         {
             s.Put(Orchestra.Gong(46, 8, .8).Backwards(1.5), .3, .6, 0); s.Organ(N("f D2+A2+D3+F3:1.6 Eb2+Bb2+Eb3+G3:1.6 | ff D2+A2+D3+F#3:2.3", 1.5), "BPOQSM", .51, .85); s.Choir(0, N("f D3:1.6=a Eb3:1.6=a D3:2.4=a", 1.5), .7, -.3, .8); s.Choir(1, N("f A3:1.6=a Bb3:1.6=a A3:2.4=a", 1.5), .65, .3, .8); s.Choir(3, N("f F4:1.6=a G4:1.6=a F#4:2.4=a", 1.5), .5, 0, .8); s.Timpani(N("f D2:1.6 Eb2:1.6 D2:2", 1.5), .6); s.Strings(Bowed.Basses, N("pp A1:1.5 f D2:1.6 Eb2:1.6 D2:2.4"), .6, .2, .5);
         }, 5.5, 1)));
-        // He sits. At seven seconds his shadow already stands. At fourteen, so does he.
-        book.Layers("scene_throne", -18, 3, ("", Once(1, 23, s =>
+        // He sits. At seven seconds his shadow already stands. At fourteen, so does he. The knight answers at eighteen, and at twenty the wings open.
+        book.Layers("scene_throne", -18, 3, ("", Once(1, 27.5, s =>
         {
-            s.Organ(N("mp D3:5.5 | Bb2:3.8 | mf A2:3.3 | f D3:4 | G2:2 A2:2"), "bB", .96, .85); s.Strings(Bowed.Cellos, N("pp D3+F3:5.5 | p D3+F3:3.8 | mp C#3+E3:3.3 | mf D3+A3:4 | f D3+G3:2 E3+C#4:2"), .5, -.2, .55); s.Strings(Bowed.Violins, N("r:5.5 ppp F5+E6:1.6 mf F5+B5:2.2 | p E5+Bb5:3.3 | mf A5+D6:4 | f Bb5+D6:2 A5+C#6:2.2"), .36, -.4, .6, Bow.Shiver);
-            s.Cimbalom([.. N("p A4:.6 G#4:.3 A4:.9 D5:1.6 | F5:.6 E5:.3 D5:1", 1.2), .. N("mp D3:.3 A3 F4 D5:3", 9.4)], .4, .4, .5, .4, 1.1); s.Put(Orchestra.Gong(40, 9, .9), .4, .7, 0, 7.17); s.Choir(0, N("p D3:2.1 | mp C#3:3.3 | f D3:4=fi | f G2:2=ser A2:2.2=bo", 7.2), .75, -.3, .8, "o"); s.Choir(1, N("p F3:2.1 | mp E3:3.3 | f A3:4=fi | f Bb3:2=ser G3:2.2=bo", 7.2), .65, .3, .8, "o"); s.Timpani(N("mf D2:4 | f Bb1:.5 A1:1.5 | mf A1:.25 A1 A1 A1 f A1 A1 A1 ff A1", 14.33), .7); s.Brass(N("f D3:1.2 E3:.8 F3:.8 A3:1.2 | ff G3:2 E3:2", 14.33), .7, .35, .55);
+            s.Organ(N("mp D3:5.5 | Bb2:3.8 | mf A2:3.3 | f D3:5.4 | p D3:2.6 | f G2:2.4 A2:2.6"), "bB", .96, .85); s.Strings(Bowed.Cellos, N("pp D3+F3:5.5 | p D3+F3:3.8 | mp C#3+E3:3.3 | mf D3+A3:5.4 | p D3+F3:2.6 | f D3+G3:2.4 E3+C#4:2.6"), .5, -.2, .55); s.Strings(Bowed.Violins, N("r:5.5 ppp F5+E6:1.6 mf F5+B5:2.2 | p E5+Bb5:3.3 | mf A5+D6:5.4 | r:2.6 | f Bb5+D6:2.4 A5+C#6:2.8"), .36, -.4, .6, Bow.Shiver);
+            s.Cimbalom([.. N("p A4:.6 G#4:.3 A4:.9 D5:1.6 | F5:.6 E5:.3 D5:1", 1.2), .. N("mp D3:.3 A3 F4 D5:3", 9.4)], .4, .4, .5, .4, 1.1); s.Put(Orchestra.Gong(40, 9, .9), .4, .7, 0, 7.17); s.Choir(0, N("p D3:2.1 | mp C#3:3.3 | f D3:5.3=fi | r:2.7 | f G2:2.4=ser A2:2.8=bo", 7.2), .75, -.3, .8, "o"); s.Choir(1, N("p F3:2.1 | mp E3:3.3 | f A3:5.3=fi | r:2.7 | f Bb3:2.4=ser G3:2.8=bo", 7.2), .65, .3, .8, "o"); s.Timpani(N("mf D2:4 | r:2.25 f Bb1:.5 A1:3.8 | mf A1:.25 A1 A1 A1 f A1 A1 A1 ff A1", 14.33), .7); s.Brass(N("f D3:1.2 E3:.8 F3:.8 A3:1.6 | r:1.85 ff G3:2.4 E3:2.4", 14.33), .7, .35, .55);
         }, 5, 1)));
         // The roof is gone. Dust, and then gold: at 3.8 seconds the light reaches him.
         book.Layers("scene_dawn", -16, 3, ("", Once(1, 13, s =>

@@ -23,6 +23,9 @@ internal sealed class Takes
     /// <summary>One certain take, or null when the sounds have not been prepared.</summary>
     public static SoundClip? Get(string family, int take = 0) => Families.TryGetValue(family, out var clips) ? clips[Math.Clamp(take, 0, clips.Length - 1)] : null;
 
+    /// <summary>How long a take plays, in ticks.</summary>
+    public static int Ticks(string family, int take = 0) => Get(family, take) is { } clip ? (int)(clip.Frames * 60L / clip.Rate) : 0;
+
     /// <summary>The next take, and a number from 0 to 1 to vary its pitch with.</summary>
     public (SoundClip Clip, float Chance)? Next(string family)
     {

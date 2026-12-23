@@ -16,7 +16,7 @@ public sealed class WaterGeometry
     // are never wider than a 48th of the distance, which the vertex program relies on.
     private const int Quads = 32;
     private const float Finest = 8, SplitRange = 1.5f;
-    private const float ChunkLength = 32, Margin = 1;
+    private const float ChunkLength = 32;
     // The surface from below covers what the view through the water has drawn.
     private const int BelowOrder = -30, SeaOrder = -20, RiverOrder = -10;
 
@@ -291,7 +291,7 @@ public sealed class WaterGeometry
     private void Build(River river)
     {
         var path = river.Path;
-        float half = river.HalfWidth + Margin;
+        float half = river.HalfWidth + river.Margin;
         int columns = Math.Clamp((int)MathF.Ceiling(2 * half / .6f), 4, 64), chunks = Math.Max(1, (int)MathF.Round(path.Length / ChunkLength));
         var rows = new List<(Vector2 Center, Vector2 Direction, float Height, float Slope, float Along)>();
         for (int i = 0; i + 1 < path.Points.Count; i++)

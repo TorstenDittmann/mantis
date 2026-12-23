@@ -287,6 +287,11 @@ sealed class Book(string folder, string[] only)
     {
         if (Wants(name)) for (int k = 0; k < count; k++) { int take = k; _work.Add(($"{name}_{take}", () => Save($"{name}_{take}", [Trim(make(take, new(Dice.Seed($"{name}/{take}"))).Steady())], loudness, .08, quality, rate))); }
     }
+    /// <summary>Something said. It ends in a second of silence, so that a game that runs a little late never hears it begin again.</summary>
+    public void Said(string name, Func<Dice, Stereo> make, double loudness, double quality, int rate = 48000)
+    {
+        if (Wants(name)) _work.Add((name, () => { var s = make(new(Dice.Seed(name))); double[][] all = ReferenceEquals(s.L, s.R) ? [s.L] : [s.L, s.R]; Save(name, [.. all.Select(c => c.Fade(.004, .05).Concat(Dsp.New(1)).ToArray())], loudness, .4, quality, rate); }));
+    }
     /// <summary>One stereo sound, such as a bed or a stem. Level is the gain, or null to bring it to the loudness.</summary>
     public void Wide(string name, Func<Dice, Stereo> make, double? loudness = -20, double quality = 4, int rate = 48000)
     {

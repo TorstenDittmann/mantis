@@ -136,6 +136,14 @@ scene.Weather = _weather.Render(Tick, shelters) with { DropColor = new(3) };   /
 scene.Weather = new Weather { Wetness = 1, Puddles = .5f, Ripples = .8f };     // only rings
 ```
 
+A [surface function](surface-shaders.md) can ask whether the weather reaches a place, for example to draw splashes or to keep a flame lit. `rainShelter(p)` and `snowShelter(p)` return 0 in the open and 1 below cover, like `Weather.Cover` for a floor. They read the shelter boxes and the scene's rain map. The map follows only what falls or lies. Ask `snowShelter` while there is snow and `rainShelter` while it is raining or wet.
+
+```glsl
+void unlit(inout Unlit u, SurfaceInput i) {
+    u.alpha *= 1. - rainShelter(i.position);   // No splash under a roof.
+}
+```
+
 ## Limits
 
 - Falling rain and snow need `Scene.Atmosphere`. Use `Density = 0` for no fog. Camera views show wet surfaces but no falling drops.
