@@ -13,6 +13,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Water](water.md): waves, tides, rivers and ripples that rigid bodies float on, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
