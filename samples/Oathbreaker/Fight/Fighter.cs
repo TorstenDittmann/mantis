@@ -131,7 +131,7 @@ internal sealed class Fighter
             if (s.Lift > tick) continue; at = Math.Clamp((tick - s.Lift) / (s.Land - s.Lift), 0, 1); var after = film.Travel(s.Land) - gone; var land = new Sole(new Vector3(s.Left, 0, s.Forward) + after with { Y = 0 }, s.Yaw * PI / 180, 0);
             var sole = Sole.Lerp(soles[(int)s.Foot], land, Turn.Smooth(at)); soles[(int)s.Foot] = sole with { At = sole.At + Vector3.UnitY * (s.Height * Sin(PI * at)) };
         }
-        Skeleton.Solve(film.At(tick), soles[0], soles[1], Kind.Paired, bones, Kind.Arms, Kind.Legs, span: Kind.Span);
+        Skeleton.Solve(film.At(tick), soles[0], soles[1], Kind.Paired, bones, Kind.Arms, Kind.Legs, span: Kind.Span, broad: Kind.Broad);
         return Rig.Placement(_root + Vector3.Transform(gone * Kind.Scale, Turn.Yaw(Yaw)), Yaw, Kind.Scale);
     }
 
@@ -833,7 +833,7 @@ internal sealed class Fighter
         Sole left = _soles.Sole(0, _root, Yaw), right = _soles.Sole(1, _root, Yaw);
         if (Acting is { } acting) { if (acting.Left is { } l) left = MantisProject.Sole.Lerp(left, l, acting.Weight); if (acting.Right is { } r) right = MantisProject.Sole.Lerp(right, r, acting.Weight); }
         if (Doing == Doing.Kneeling) { right.Heel = Max(right.Heel, 1.1f * Turn.Smooth(Since / 26f)); }
-        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _last, Hands, Kind.Span);
+        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _last, Hands, Kind.Span, Kind.Broad);
         if (world != null) Kind.Shape?.Invoke(this, world, _bones);
         Rig.Resolve(_bones, _root, Yaw, Kind.Scale, _world);
     }

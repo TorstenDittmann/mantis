@@ -60,7 +60,7 @@ internal record struct Pose
 internal readonly record struct Packed(float Sword, float Shield, Quaternion Palm)
 {
     /// <summary>The grip of the sword at the hip, in the frame of the hips, and the shield on the back, in the frame of the chest.</summary>
-    public static readonly Vector3 Hip = new(.205f, .035f, .11f), Back = new(0, -.03f, -.165f);
+    public static readonly Vector3 Hip = new(.232f, .035f, .122f), Back = new(0, -.03f, -.190f);
     public static readonly Quaternion HipTurn = Turn.FrameZY(new(.07f, -.75f, -.66f), new(0, .66f, -.75f)), BackTurn = Turn.FrameZY(-Vector3.UnitZ, new(.10f, 1, 0));
     /// <summary>The hand that reaches across to the hip.</summary>
     public static readonly Quaternion HipHand = Turn.FrameZY(new(.07f, -.75f, -.66f), new(-.75f, .35f, .35f));
@@ -77,7 +77,8 @@ internal static class Skeleton
     /// <param name="legs">The length of the legs against the bind pose.</param>
     /// <param name="last">What the last tick leaves to this one, for a body in motion: where both elbows pointed, right first, so that they do not flip over when two answers are equally good, and how far the legs held the hips back, so that these do not snap out of it.</param>
     /// <param name="span">Where along the weapon a paired left hand holds it, in metres from the right one.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f)
+    /// <param name="broad">How much farther each shoulder stands from the neck than in the bind pose, in metres.</param>
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f, float broad = 0)
     {
         float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
@@ -89,6 +90,7 @@ internal static class Skeleton
                 Rig.ForeL or Rig.ForeR or Rig.HandL or Rig.HandR or Rig.CouterL or Rig.CouterR or Rig.Shield => arms,
                 Rig.ShinL or Rig.ShinR or Rig.FootL or Rig.FootR or Rig.KneeL or Rig.KneeR => legs, _ => 1
             });
+            offset.X += bone switch { Rig.ArmL or Rig.CopL or Rig.LameL => broad, Rig.ArmR or Rig.CopR or Rig.LameR => -broad, _ => 0 };
             at[bone] = at[parent] + Vector3.Transform(offset, turn[parent]);
             local[bone] = bind with { Translation = offset, Rotation = Turn.Between(turn[parent], world) };
         }
@@ -236,10 +238,10 @@ internal static class Skeleton
         Vector3 Shoulder(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int clavicle, Vector3 goal, float side)
         {
             var chest = turn[Rig.Chest]; Set(turn, at, local, clavicle, chest);
-            var rest = at[clavicle] + Vector3.Transform(Rig.Bind[clavicle + 1].Translation, chest);
+            var rest = at[clavicle] + Vector3.Transform(Rig.Bind[clavicle + 1].Translation + new Vector3(side * broad, 0, 0), chest);
             var reach = goal - rest; var ask = reach / Max(.35f, reach.Length()) + Vector3.Transform(Vector3.UnitY, chest);
             Set(turn, at, local, clavicle, Quaternion.Normalize(Turn.Arc(rest - at[clavicle], rest + ask * .042f - at[clavicle]) * chest));
-            return at[clavicle] + Vector3.Transform(Rig.Bind[clavicle + 1].Translation, turn[clavicle]);
+            return at[clavicle] + Vector3.Transform(Rig.Bind[clavicle + 1].Translation + new Vector3(side * broad, 0, 0), turn[clavicle]);
         }
 
         void Cops(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int clavicle, Quaternion straight)

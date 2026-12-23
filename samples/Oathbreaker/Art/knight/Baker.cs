@@ -383,7 +383,7 @@ static partial class Baker
         return result;
     }
     /// <summary>The surface that a part wears, from the first word of its name.</summary>
-    static string Kind(string part) => part.StartsWith("body_") ? part.Split('_')[1].Split('.')[0] : part[..part.IndexOf('_')] is var kind && kind is "brass" or "band" or "vane" or "gilt" or "leather" or "blade" or "shield" ? kind : part == "cloth_cap" ? "cap" : "steel";
+    static string Kind(string part) => part.StartsWith("body_") ? part.Split('_')[1].Split('.')[0] : part[..part.IndexOf('_')] is var kind && kind is "brass" or "band" or "vane" or "gilt" or "leather" or "wool" or "blade" or "shield" ? kind : part == "cloth_cap" ? "cap" : "steel";
     static byte[] Shares(Vector4 w)
     {
         // Four bytes that add up to exactly one.
