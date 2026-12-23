@@ -359,6 +359,7 @@ public static unsafe partial class Api
         WaitForGPUIdle(device);
         owner.Submitter?.Dispose();
         ReleaseTiming(owner);
+        if (!W.IsBrowser) ReleaseStaging(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);
         foreach (var source in owner.CompactModules.Values) source.Release();

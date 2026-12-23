@@ -93,7 +93,7 @@ public static unsafe partial class Api
         commands.Timing?.Cancel();
         commands.Timing = null;
         W.CommandEncoderRelease(commands.Encoder);
-        foreach (var chunk in commands.Staging) W.BufferRelease(chunk.Buffer);
+        foreach (var chunk in commands.Staging) ReturnStaging(device, chunk);
         foreach (var group in commands.Groups) W.BindGroupRelease(group);
         // The queue orders later writes to these buffers after this submission, so the next frame can fill them.
         if (commands.Uniforms != null) Recycle(device, commands.Uniforms);
@@ -115,7 +115,7 @@ public static unsafe partial class Api
         if (commands.Staging.Count > 0)
         {
             // Keep the end of every chunk, including row padding and gaps before aligned copies.
-            ref var last = ref CollectionsMarshal.AsSpan(commands.Staging)[^1];
+            var last = commands.Staging[^1];
             uint offset = checked(last.Used + (alignment - 1)) / alignment * alignment;
             if (offset <= last.Capacity && size <= last.Capacity - offset)
             {
@@ -131,15 +131,10 @@ public static unsafe partial class Api
             }
         }
         uint chunk = Math.Max(commands.Staging.Count == 0 ? commands.Device.StagingChunk : StagingChunk, checked(size + 255) & ~255u);
-        var descriptor = N.BufferDescriptor.Init;
-        descriptor.Size = chunk;
-        descriptor.Usage = N.BufferUsage.CopySrc | N.BufferUsage.MapWrite;
-        descriptor.MappedAtCreation = 1;
-        nint created = W.DeviceCreateBuffer(commands.Device.Handle, &descriptor);
-        if (created == 0) throw new InvalidOperationException("Could not allocate upload memory.");
-        nint mapped = W.MapUpload(created, chunk);
-        commands.Staging.Add((created, mapped, chunk, size));
-        return (created, mapped, 0);
+        var taken = TakeStaging(commands.Device, chunk);
+        taken.Used = size;
+        commands.Staging.Add(taken);
+        return (taken.Buffer, taken.Memory, 0);
     }
 
     public static nint BeginGPUCopyPass(nint commandBuffer) => Handle(new CopyPass { Commands = Get<CommandBuffer>(commandBuffer) });
@@ -223,6 +218,8 @@ public static unsafe partial class Api
         uint size = (destination.Size + 3u) & ~3u;
         var (staging, staged, offset) = Stage(commands, size, 16);
         W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, offset, buffer.Handle, destination.Offset, size);
+        // A chunk used before still holds its old bytes, and the copy covers whole words.
+        new Span<byte>((byte*)staged + offset + destination.Size, (int)(size - destination.Size)).Clear();
         return new((byte*)staged + offset, checked((int)destination.Size));
     }
 
@@ -306,6 +303,9 @@ public static unsafe partial class Api
     {
         var stage = fragment ? commands.FragmentUniforms : commands.VertexUniforms;
         ref var block = ref stage.Slots[slot];
+        // Many draws in a row push the block they already have.
+        if (block.Data != null && block.Length >= data.Length && data.SequenceEqual(block.Data.AsSpan(0, data.Length)) &&
+            !block.Data.AsSpan(data.Length).ContainsAnyExcept((byte)0)) return;
         if (block.Data == null || block.Data.Length < data.Length) block.Data = new byte[Math.Max(data.Length, UniformFloor)];
         data.CopyTo(block.Data);
         block.Data.AsSpan(data.Length).Clear();
@@ -586,9 +586,9 @@ public static unsafe partial class Api
                 pass.Variant = variant;
                 pass.VertexVersion = pass.FragmentVersion = -1;
             }
-            W.RenderPassEncoderSetBindGroup(pass.Handle, 0,
+            SetGroup(pass, 0,
                 TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
-            W.RenderPassEncoderSetBindGroup(pass.Handle, 2,
+            SetGroup(pass, 2,
                 TextureGroup(commands, variant.FragmentTextures, pass.FragmentTextures, pipeline.Fragment), 0, null);
             pass.TexturesDirty = false;
         }
@@ -606,12 +606,22 @@ public static unsafe partial class Api
         return true;
     }
 
+    // A pass keeps its groups when the pipeline changes, so only a different group needs a call.
+    private static void SetGroup(RenderPass pass, uint index, nint group, uint count, uint* offsets)
+    {
+        var wanted = (group, count > 0 ? offsets[0] : 0, count > 1 ? offsets[1] : 0, count > 2 ? offsets[2] : 0, count > 3 ? offsets[3] : 0);
+        ref var bound = ref pass.BoundGroups[index];
+        if (bound == wanted) return;
+        bound = wanted;
+        W.RenderPassEncoderSetBindGroup(pass.Handle, index, group, count, offsets);
+    }
+
     private static void BindUniforms(RenderPass pass, uint group, nint layout, uint count, UniformStage stage)
     {
         var commands = pass.Commands;
         if (count == 0)
         {
-            W.RenderPassEncoderSetBindGroup(pass.Handle, group, commands.Device.EmptyGroup, 0, null);
+            SetGroup(pass, group, commands.Device.EmptyGroup, 0, null);
             return;
         }
         var offsets = stackalloc uint[(int)count];
@@ -640,7 +650,7 @@ public static unsafe partial class Api
             bindGroup = W.DeviceCreateBindGroup(commands.Device.Handle, &descriptor);
             groups[items] = bindGroup;
         }
-        W.RenderPassEncoderSetBindGroup(pass.Handle, group, bindGroup, count, offsets);
+        SetGroup(pass, group, bindGroup, count, offsets);
     }
 
     private static nint TextureGroup(CommandBuffer commands, nint layout, GPUTextureSamplerBinding[] bindings, Shader shader)
