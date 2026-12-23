@@ -33,7 +33,6 @@ internal sealed class LightTracer
         public required UInt128 Hash;
     }
 
-    private struct Node { public Vector3 Min; public int First; public Vector3 Max; public int Count; }
     private struct Triangle { public Vector3 A, E1, E2; public int Item, Index; }
 
     public struct Hit { public float T, U, V; public int Triangle; public bool Back; }
@@ -46,8 +45,7 @@ internal sealed class LightTracer
     private Triangle[] _triangles = [];
     private Vector3[] _normals = [];
     private int[] _rank = [];
-    private Node[] _nodes = [];
-    private int _nodeCount;
+    private BoxTree.Node[] _nodes = [];
     private readonly (LocalLight Light, Vector3 Axis, float Inner, float Outer)[] _lights;
     private readonly Vector3 _sun, _sunLight;
     private readonly EnvironmentLighting? _environment;
@@ -74,7 +72,7 @@ internal sealed class LightTracer
             var mesh = batch.Mesh;
             if (mesh.IndexCount == 0) continue;
             if (!looks.TryGetValue((mesh, albedo), out var look))
-                looks.Add((mesh, albedo), look = MakeLook(bake, mesh, albedo, hashes));
+                looks.Add((mesh, albedo), look = LookOf(mesh, albedo, bake.Texture, HashOf(bake.Texture, mesh, albedo, hashes)));
             for (int i = 0; i < batch.Instances.Length; i++)
             {
                 var instance = batch.Instances[i];
@@ -138,7 +136,7 @@ internal sealed class LightTracer
         GlowMap = look.GlowMap, Region = look.Region, Hash = look.Hash
     };
 
-    private static Look MakeLook(LightBake bake, Mesh mesh, Vector3? albedo, Dictionary<object, UInt128> hashes)
+    private static UInt128 HashOf(Atlas texture, Mesh mesh, Vector3? albedo, Dictionary<object, UInt128> hashes)
     {
         var material = mesh.Material;
         var maps = mesh.Maps;
@@ -150,21 +148,30 @@ internal sealed class LightTracer
             .Add(region ?? default).Add(region.HasValue ? 1 : 0).Add(albedo ?? new Vector3(-1)).Add(mesh.Shading == null ? 0 : 1);
         if (mesh.Uv1 != null) hash.Add(Of(mesh.Uv1, MemoryMarshal.AsBytes(mesh.Uv1.AsSpan()), hashes));
         // Prepared images decode to the same pixels everywhere, and hashing them once per bake is cheap next to tracing.
-        if (region.HasValue || material == null) hash.Add(Of(bake.Texture, bake.Texture.Pixels, hashes)).Add(bake.Texture.Width);
-        TextureMap? color = maps?.BaseColor, glow = maps?.Emissive;
-        foreach (var map in new[] { color, glow })
+        if (region.HasValue || material == null) hash.Add(Of(texture, texture.Pixels, hashes)).Add(texture.Width);
+        foreach (var map in new[] { maps?.BaseColor, maps?.Emissive })
             if (map == null) hash.Add(-1);
             else hash.Add(Of(map.Image, map.Image.Pixels, hashes)).Add(map.Image.Width).Add(map.TexCoord).Add(map.WrapS).Add(map.WrapT);
-        bool foliage = material == null && mesh.Surface == Surface.Foliage;
-        hash.Add(maps == null ? 0 : 1 + (int)maps.Alpha + (maps.DoubleSided ? 8 : 0)).Add(maps?.Cutoff ?? 0).Add(foliage ? 1 : 0);
+        hash.Add(maps == null ? 0 : 1 + (int)maps.Alpha + (maps.DoubleSided ? 8 : 0)).Add(maps?.Cutoff ?? 0).Add(Foliage(mesh) ? 1 : 0);
+        return hash.Finish();
+    }
+
+    private static bool Foliage(Mesh mesh) => mesh.Material == null && mesh.Surface == Surface.Foliage;
+
+    /// <summary>The colors of a mesh. The hash identifies its content in a bake and may be zero elsewhere.</summary>
+    public static Look LookOf(Mesh mesh, Vector3? albedo, Atlas texture, UInt128 hash = default)
+    {
+        var material = mesh.Material;
+        var maps = mesh.Maps;
+        var region = material?.Region;
         var b = material?.BaseColor ?? Vector4.One;
         return new()
         {
-            Mesh = mesh, Hash = hash.Finish(), Fixed = albedo.HasValue, Region = region,
+            Mesh = mesh, Hash = hash, Fixed = albedo.HasValue, Region = region,
             Base = albedo ?? new Vector3(b.X, b.Y, b.Z), Alpha = b.W, Emissive = material?.Emissive ?? default,
-            DoubleSided = maps?.DoubleSided == true || foliage, Mask = maps?.Alpha == AlphaMode.Mask, Cutoff = maps?.Cutoff ?? 0,
-            ColorMap = color, GlowMap = glow, Color = region.HasValue || material == null ? bake.Texture : null,
-            Glow = region.HasValue ? bake.Texture : null
+            DoubleSided = maps?.DoubleSided == true || Foliage(mesh), Mask = maps?.Alpha == AlphaMode.Mask, Cutoff = maps?.Cutoff ?? 0,
+            ColorMap = maps?.BaseColor, GlowMap = maps?.Emissive, Color = region.HasValue || material == null ? texture : null,
+            Glow = region.HasValue ? texture : null
         };
     }
 
@@ -194,118 +201,20 @@ internal sealed class LightTracer
     private void Build(CancellationToken token)
     {
         int count = _triangles.Length;
-        _nodes = new Node[Math.Max(1, 2 * count)];
-        _nodeCount = 1;
-        if (count == 0) return;
         var low = new Vector3[count];
         var high = new Vector3[count];
         for (int i = 0; i < count; i++)
         {
             ref var t = ref _triangles[i];
-            Vector3 b = t.A + t.E1, c = t.A + t.E2;
-            // Wide enough that rounding in the box test never hides a face the triangle test would hit.
-            var margin = Vector3.Max(Vector3.Abs(t.A), Vector3.Max(Vector3.Abs(b), Vector3.Abs(c))) * 1e-5f + new Vector3(1e-5f);
-            low[i] = Vector3.Min(t.A, Vector3.Min(b, c)) - margin;
-            high[i] = Vector3.Max(t.A, Vector3.Max(b, c)) + margin;
+            BoxTree.Enclose(t.A, t.A + t.E1, t.A + t.E2, out low[i], out high[i]);
         }
-        var order = new int[count];
-        for (int i = 0; i < count; i++) order[i] = i;
-        var stack = new Stack<int>();
-        _nodes[0] = Bound(0, count);
-        stack.Push(0);
-        const int bins = 12;
-        Span<int> counts = stackalloc int[bins];
-        Span<Vector3> mins = stackalloc Vector3[bins], maxs = stackalloc Vector3[bins];
-        Span<float> right = stackalloc float[bins];
-        while (stack.TryPop(out int index))
-        {
-            token.ThrowIfCancellationRequested();
-            var node = _nodes[index];
-            if (node.Count <= 4) continue;
-            Vector3 cmin = new(float.PositiveInfinity), cmax = new(float.NegativeInfinity);
-            for (int i = node.First; i < node.First + node.Count; i++)
-            {
-                var c = low[order[i]] + high[order[i]];
-                cmin = Vector3.Min(cmin, c);
-                cmax = Vector3.Max(cmax, c);
-            }
-            var extent = cmax - cmin;
-            int axis = extent.X >= extent.Y && extent.X >= extent.Z ? 0 : extent.Y >= extent.Z ? 1 : 2;
-            int middle = node.First + node.Count / 2;
-            if (extent[axis] > 0)
-            {
-                float scale = bins * .9999f / extent[axis];
-                counts.Clear();
-                mins.Fill(new(float.PositiveInfinity));
-                maxs.Fill(new(float.NegativeInfinity));
-                for (int i = node.First; i < node.First + node.Count; i++)
-                {
-                    int id = order[i], bin = (int)((low[id][axis] + high[id][axis] - cmin[axis]) * scale);
-                    counts[bin]++;
-                    mins[bin] = Vector3.Min(mins[bin], low[id]);
-                    maxs[bin] = Vector3.Max(maxs[bin], high[id]);
-                }
-                Vector3 a = new(float.PositiveInfinity), b = new(float.NegativeInfinity);
-                int n = 0;
-                for (int i = bins - 1; i > 0; i--)
-                {
-                    a = Vector3.Min(a, mins[i]);
-                    b = Vector3.Max(b, maxs[i]);
-                    right[i] = (n += counts[i]) * Area(a, b);
-                }
-                (a, b, n) = (new(float.PositiveInfinity), new(float.NegativeInfinity), 0);
-                float best = float.PositiveInfinity;
-                int split = -1;
-                for (int i = 0; i < bins - 1; i++)
-                {
-                    a = Vector3.Min(a, mins[i]);
-                    b = Vector3.Max(b, maxs[i]);
-                    n += counts[i];
-                    float cost = n * Area(a, b) + right[i + 1];
-                    if (n > 0 && n < node.Count && cost < best) (best, split) = (cost, i);
-                }
-                if (split >= 0)
-                {
-                    int l = node.First, r = node.First + node.Count - 1;
-                    while (l <= r)
-                    {
-                        int id = order[l];
-                        if ((int)((low[id][axis] + high[id][axis] - cmin[axis]) * scale) <= split) l++;
-                        else (order[l], order[r]) = (order[r--], order[l]);
-                    }
-                    middle = l;
-                }
-            }
-            int left = _nodeCount;
-            _nodeCount += 2;
-            _nodes[left] = Bound(node.First, middle - node.First);
-            _nodes[left + 1] = Bound(middle, node.First + node.Count - middle);
-            _nodes[index].First = left;
-            _nodes[index].Count = 0;
-            stack.Push(left);
-            stack.Push(left + 1);
-        }
+        var tree = new BoxTree();
+        tree.Build(low, high, token);
+        _nodes = tree.Nodes;
         var triangles = new Triangle[count];
         var normals = new Vector3[count];
-        for (int i = 0; i < count; i++) (triangles[i], normals[i]) = (_triangles[order[i]], _normals[order[i]]);
+        for (int i = 0; i < count; i++) (triangles[i], normals[i]) = (_triangles[tree.Order[i]], _normals[tree.Order[i]]);
         (_triangles, _normals) = (triangles, normals);
-
-        Node Bound(int first, int n)
-        {
-            Vector3 a = new(float.PositiveInfinity), b = new(float.NegativeInfinity);
-            for (int i = first; i < first + n; i++)
-            {
-                a = Vector3.Min(a, low[order[i]]);
-                b = Vector3.Max(b, high[order[i]]);
-            }
-            return new() { Min = a, Max = b, First = first, Count = n };
-        }
-
-        static float Area(Vector3 a, Vector3 b)
-        {
-            var d = b - a;
-            return d.X < 0 ? 0 : d.X * d.Y + d.Y * d.Z + d.Z * d.X;
-        }
     }
 
     /// <summary>The nearest hit, or with <paramref name="any"/> some hit, before <paramref name="limit"/>.</summary>
@@ -357,7 +266,7 @@ internal sealed class LightTracer
     // Visit boxes slightly beyond the best hit, so equal distances always meet the tie rule.
     private static float Reach(float t) => t * 1.00001f + 1e-5f;
 
-    private static bool Box(in Node node, Vector3 origin, Vector3 inverse, float limit, out float near)
+    private static bool Box(in BoxTree.Node node, Vector3 origin, Vector3 inverse, float limit, out float near)
     {
         Vector3 a = (node.Min - origin) * inverse, b = (node.Max - origin) * inverse;
         Vector3 low = Vector3.Min(a, b), high = Vector3.Max(a, b);
@@ -402,7 +311,8 @@ internal sealed class LightTracer
             : mesh.Vertices[a].UV * (1 - u - v) + mesh.Vertices[b].UV * u + mesh.Vertices[c].UV * v;
     }
 
-    private static float Alpha(Look look, int index, float u, float v)
+    /// <summary>What a cutout compares with its cutoff at a point of a triangle.</summary>
+    public static float Alpha(Look look, int index, float u, float v)
     {
         var mesh = look.Mesh;
         float a = look.Alpha * (mesh.Vertices[mesh.Indices[3 * index]].Color.W * (1 - u - v)
@@ -418,24 +328,31 @@ internal sealed class LightTracer
         var normal = hit.Back ? -_normals[hit.Triangle] : _normals[hit.Triangle];
         // The hidden side of a closed or single-sided surface absorbs light.
         if (hit.Back && !look.DoubleSided) return (default, default, normal);
+        var (color, glow) = Color(look, tri.Index, hit.U, hit.V);
+        // Real surfaces keep some light. The cap also makes paths in a white room end.
+        return (Vector3.Clamp(color, Vector3.Zero, new Vector3(.95f)), glow, normal);
+    }
+
+    /// <summary>The linear base color and emission at a point of a triangle.</summary>
+    public static (Vector3 Base, Vector3 Emissive) Color(Look look, int index, float u, float v)
+    {
         var color = look.Base;
         var glow = look.Emissive;
         if (!look.Fixed)
         {
             var mesh = look.Mesh;
-            uint a = mesh.Indices[3 * tri.Index], b = mesh.Indices[3 * tri.Index + 1], c = mesh.Indices[3 * tri.Index + 2];
-            var tint = mesh.Vertices[a].Color * (1 - hit.U - hit.V) + mesh.Vertices[b].Color * hit.U + mesh.Vertices[c].Color * hit.V;
+            uint a = mesh.Indices[3 * index], b = mesh.Indices[3 * index + 1], c = mesh.Indices[3 * index + 2];
+            var tint = mesh.Vertices[a].Color * (1 - u - v) + mesh.Vertices[b].Color * u + mesh.Vertices[c].Color * v;
             color *= new Vector3(tint.X, tint.Y, tint.Z);
-            if (look.ColorMap is { } map) color *= Linear(Texel(map, Uv(look, tri.Index, hit.U, hit.V, map.TexCoord)));
-            else if (look.Color is { } atlas) color *= Linear(Region(atlas, look.Region, Uv(look, tri.Index, hit.U, hit.V, 0), 0));
+            if (look.ColorMap is { } map) color *= Linear(Texel(map, Uv(look, index, u, v, map.TexCoord)));
+            else if (look.Color is { } atlas) color *= Linear(Region(atlas, look.Region, Uv(look, index, u, v, 0), 0));
         }
         if (glow != Vector3.Zero)
         {
-            if (look.GlowMap is { } map) glow *= Linear(Texel(map, Uv(look, tri.Index, hit.U, hit.V, map.TexCoord)));
-            else if (look.Glow is { } atlas) glow *= Linear(Region(atlas, look.Region, Uv(look, tri.Index, hit.U, hit.V, 0), 3));
+            if (look.GlowMap is { } map) glow *= Linear(Texel(map, Uv(look, index, u, v, map.TexCoord)));
+            else if (look.Glow is { } atlas) glow *= Linear(Region(atlas, look.Region, Uv(look, index, u, v, 0), 3));
         }
-        // Real surfaces keep some light. The cap also makes paths in a white room end.
-        return (Vector3.Clamp(color, Vector3.Zero, new Vector3(.95f)), glow, normal);
+        return (color, glow);
     }
 
     private static Vector4 Texel(TextureMap map, Vector2 uv) =>
