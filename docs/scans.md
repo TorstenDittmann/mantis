@@ -36,7 +36,7 @@ Each part of each instance draws the coarsest level whose error stays within `Sc
 
 | Setting | Meaning |
 | --- | --- |
-| `source` | A `.gltf` or `.glb` file below `Art/`, with everything it refers to. A plain path instead of the object uses the defaults. |
+| `source` | A `.gltf` or `.glb` file below `Art/`, with everything it refers to. A plain path instead of the object uses the defaults. JPEG textures need [Python with Pillow](gltf.md#prepare-a-folder-from-blender). |
 | `triangles` | The most triangles in one part, 256 to 262,144. The default is 16,384. Small parts load in smaller steps and follow the camera more closely, but cost more draws. |
 | `lod` | One to four decreasing fractions of the source triangles. The default is `[0.25, 0.06]`. |
 | `collision` | Keep a mesh for ray queries, off by default. It is the finest level with at most 250,000 triangles. The report names its error. |

@@ -72,6 +72,11 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
+      - name: Install Pillow for the JPEG textures of the photo scan
+        if: matrix.shard == 'geometry'
+        run: |
+          sudo apt-get install -y python3-pil
+          python3 -I -c "import PIL"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'

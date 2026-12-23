@@ -1,6 +1,7 @@
 // Prepare the photo scan of samples/Kopje and compare it with its own source, far away and close up, on both backends.
 // Then export the sample, find its credits in the export and compare the close-up in the browser with the desktop.
 // Usage: dotnet run tests/scan-smoke.cs -- [--native | --web | --export] [--out NEW_DIRECTORY]
+// Its JPEG textures need Python 3 with Pillow.
 // Add --measure instead for memory, uploads, the time with standbys and frame times, or --measure-cliff for the same
 // with a cliff of 1.5 million triangles. That one downloads about 80 MB from Poly Haven and checks it.
 #:project Support/Mantis.TestSupport.csproj
