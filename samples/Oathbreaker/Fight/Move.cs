@@ -94,6 +94,8 @@ internal sealed record Cut(int From, int To, float Damage, float Stance)
     public Traits Traits { get; init; }
     /// <summary>Metres that it throws the other body back.</summary>
     public float Push { get; init; } = .5f;
+    /// <summary>How far somebody reels who gives way to it, times the usual.</summary>
+    public float Flings { get; init; } = 1;
     /// <summary>Ticks for which both bodies hang on the blow.</summary>
     public int Stop { get; init; } = 4;
 }
@@ -113,6 +115,8 @@ internal sealed record Move(string Name, int Length)
     public Way[] Way { get; init; } = [];
     public Cut[] Cuts { get; init; } = [];
     public Note[] Notes { get; init; } = [];
+    /// <summary>The tick at which the blade drives into the ground, whoever was in its way.</summary>
+    public int Digs { get; init; }
     /// <summary>The tick from which the next attack may start. It defaults to the end.</summary>
     public int Next { get; init; } = Length;
     /// <summary>The tick from which walking, guarding and dodging may end the move.</summary>
@@ -145,8 +149,20 @@ internal sealed record Move(string Name, int Length)
     public (int At, float Share) Sip { get; init; }
     /// <summary>The legs are free to walk meanwhile, this fast in metres a second.</summary>
     public float Walks { get; init; }
-    /// <summary>The first ticks in which it may still turn into another act, such as a heavy blow out of a light one.</summary>
+    /// <summary>The first ticks in which it may still turn into another act: a heavy blow out of a light one, a dodge or a guard.</summary>
     public int Yield { get; init; }
+
+    /// <summary>The same blow by a heavier hand. It takes longer to wind up and to recover, and the cut itself stays as fast. Force goes into the damage, the stance and how long the blow hangs.</summary>
+    public Move Weigh(float before, float after, float force)
+    {
+        float from = Cuts[0].From, to = Cuts[^1].To; float W(float at) => at <= from ? at * before : at <= to ? from * before + at - from : from * before + to - from + (at - to) * after; int T(int at) => (int)Round(W(at));
+        return this with
+        {
+            Length = T(Length), Next = T(Next), Free = T(Free), Aim = T(Aim), Safe = (T(Safe.From), T(Safe.To)), Steady = (T(Steady.From), T(Steady.To)), Charge = (T(Charge.At), Charge.Most), Falls = T(Falls), Trail = (T(Trail.From), T(Trail.To)), Yield = T(Yield),
+            Keys = [.. Keys.Select(k => k with { At = W(k.At) })], Way = [.. Way.Select(w => w with { At = W(w.At) })], Steps = [.. Steps.Select(s => s with { Lift = W(s.Lift), Land = W(s.Land) })], Notes = [.. Notes.Select(n => n with { At = T(n.At) })],
+            Cuts = [.. Cuts.Select(c => c with { From = T(c.From), To = T(c.To), Damage = c.Damage * force, Stance = c.Stance * force, Stop = (int)Round(c.Stop * (.5f + force)), Push = c.Push * force, Flings = c.Flings * Sqrt(force) })],
+        };
+    }
 
     /// <summary>The same move at another speed, such as 1.2 to make it a fifth slower.</summary>
     public Move Stretch(float by)

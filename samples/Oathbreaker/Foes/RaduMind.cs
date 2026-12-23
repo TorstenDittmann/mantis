@@ -135,7 +135,7 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         if (Self.Doing == MantisProject.Doing.Moving && Self.Motion is { } now && Coming is { } act && now.Next - Self.At <= Lead && Meant(act) is { } move) Self.Omen = (move, World.Tick + Math.Max(1, (int)(now.Next - Self.At))); else if (Self.Motion != null) Self.Omen = null;
         return BehaviorStatus.Running;
     }
-    private void Rest() { _nerve = 1; _patience = Self.Kind == Radu.Duel ? Luck.Next(50, 120) : Self.Kind == Radu.Fury ? Luck.Next(30, 80) : Luck.Next(14, 50); }
+    private void Rest() { _nerve = 1; _patience = Self.Kind == Radu.Duel ? Luck.Next(60, 140) : Self.Kind == Radu.Fury ? Luck.Next(40, 98) : Luck.Next(22, 66); }
 
     // ------------------------------------------------------------------ the pillars
 

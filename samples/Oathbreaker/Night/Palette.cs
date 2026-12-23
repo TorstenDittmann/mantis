@@ -56,11 +56,11 @@ internal static class Palette
     /// <summary>Dark, heavy and quickly gone: strands, drops and a breath of mist. The marks on the ground stay.</summary>
     public static ImpactEffect Blood(float? floor, float force) => new()
     {
-        Ribbons = new() { Count = (int)(7 + 5 * force), Spread = .62f, Speed = new(1.6f, 4 + 1.6f * force), Lifetime = new(.22f, .55f), Drag = .8f, Length = .06f, Width = .026f, HeadColor = new(.13f, .006f, .005f), TailColor = new(.07f, .003f, .003f), Look = ImpactLook.Smoke, Opacity = .95f },
+        Ribbons = new() { Count = (int)(6 + 8 * force), Spread = .62f, Speed = new(1.6f, 4 + 1.6f * force), Lifetime = new(.22f, .55f), Drag = .8f, Length = .06f, Width = .022f + .008f * MathF.Min(force, 2.5f), HeadColor = new(.13f, .006f, .005f), TailColor = new(.07f, .003f, .003f), Look = ImpactLook.Smoke, Opacity = .95f },
         Particles =
         [
             new(new() { Capacity = 40, Bursts = [new(0, (int)(14 + 10 * MathF.Min(force, 2)))], Lifetime = new(.4f, .95f), Spread = .75f, Speed = new(1.2f, 5), Drag = .4f, Size = new(.010f, .034f), SizeCurve = new(1, .9f, .8f, .6f), Opacity = new(1, 1, 1, .6f), StartColor = new(.34f, .012f, .010f), EndColor = new(.16f, .006f, .005f), Look = ParticleLook.Lit, Stretch = .03f, Collision = floor is { } y ? new ParticleCollision(Vector3.UnitY, y, 0, 1, true) : null }),
-            new(new() { Capacity = 9, Bursts = [new(0, 9)], Lifetime = new(.22f, .5f), Shape = ParticleShape.Sphere, ShapeSize = new(.06f), Spread = .8f, Speed = new(.6f, 2.2f), Gravity = new(0, -1.5f, 0), Drag = 3.5f, Size = new(.10f, .22f), SizeCurve = new(.5f, 1.3f, 1.8f, 2.1f), Opacity = new(.7f, .5f, .22f, 0), StartColor = new(.48f, .018f, .014f), EndColor = new(.30f, .012f, .010f), Look = ParticleLook.Puff, Erosion = .85f, Billows = 2.4f, Translucency = .5f }),
+            new(new() { Capacity = 9, Bursts = [new(0, 9)], Lifetime = new(.22f, .5f), Shape = ParticleShape.Sphere, ShapeSize = new(.06f), Spread = .8f, Speed = new(.6f, 2.2f), Gravity = new(0, -1.5f, 0), Drag = 3.5f, Size = new(.075f + .035f * MathF.Min(force, 2.5f), .165f + .077f * MathF.Min(force, 2.5f)), SizeCurve = new(.5f, 1.3f, 1.8f, 2.1f), Opacity = new(.7f, .5f, .22f, 0), StartColor = new(.48f, .018f, .014f), EndColor = new(.30f, .012f, .010f), Look = ParticleLook.Puff, Erosion = .85f, Billows = 2.4f, Translucency = .5f }),
         ],
     };
 
