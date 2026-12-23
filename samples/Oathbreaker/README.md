@@ -36,6 +36,8 @@ To play in a browser, build the release page and serve the folder. It needs the 
 dotnet run samples/Oathbreaker/Web/release.cs -- artifacts/oathbreaker
 ```
 
+A browser starts the game's types in another order than a PC. `dotnet run samples/Oathbreaker/Art/starts.cs` finds the ones that depend on it, without a browser.
+
 ## Inspect the run
 
 [Walkthrough.cs](Story/Walkthrough.cs) plays the game with a player's buttons. It has to look, walk, climb, fight and read its way through, and it can take either way:

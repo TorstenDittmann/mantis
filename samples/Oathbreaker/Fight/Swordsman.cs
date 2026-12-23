@@ -105,13 +105,11 @@ internal static class Swordsman
         ],
     };
 
-    private static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .09f), new(0, .26f, .09f), .19f);
-
     /// <summary>The shield itself, thrown forward out of a guard. It hurts little and takes the balance.</summary>
     public static readonly Move Bash = new("bash", 32)
     {
         Cost = 15, Next = 17, Free = 20, Aim = 8, Turn = 12, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [new(8, 12, 6, 30) { With = ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .05f), new(9, .60f), new(16, .74f)],
+        Cuts = [new(8, 12, 6, 30) { With = Blows.ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .05f), new(9, .60f), new(16, .74f)],
         Steps = [new(Foot.Left, 0, 8, .11f, .34f, 4), new(Foot.Right, 6, 17, -.15f, -.22f, -40)],
         Keys =
         [

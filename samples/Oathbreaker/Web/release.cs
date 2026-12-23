@@ -100,8 +100,8 @@ Patch("commands.js",
 File.AppendAllText(Path.Combine(site, "commands.js"), "\nconst meant = code => code === 'Enter' || code === 'NumpadEnter' ? 'Space' : code;\n");
 Console.WriteLine($"{site}: {Directory.GetFiles(site, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) / 1e6:0} MB");
 
-// Models are measured much finer than anybody can see, and those last digits do not pack. Write the assets again with an eighth of a millimetre
-// for places and a twentieth of a degree for normals, and return the name of the new index.
+// Models are measured much finer than anybody can see, and those last digits do not pack. Write the assets again with a quarter of a millimetre
+// for places and a tenth of a degree for normals, and return the name of the new index.
 string Lighten()
 {
     string from = Path.Combine(project, "Assets"), to = Directory.CreateTempSubdirectory("oathbreaker-").FullName, assets = Path.Combine(site, "assets");
@@ -121,7 +121,7 @@ static byte[] Settle(byte[] model)
 {
     int json = BitConverter.ToInt32(model, 12); using var document = JsonDocument.Parse(model.AsMemory(20, json)); var root = document.RootElement; var steps = new Dictionary<int, float>();
     foreach (var mesh in root.GetProperty("meshes").EnumerateArray()) foreach (var primitive in mesh.GetProperty("primitives").EnumerateArray()) foreach (var attribute in primitive.GetProperty("attributes").EnumerateObject())
-        if (attribute.Name is "POSITION" or "NORMAL" or "TEXCOORD_0") steps[attribute.Value.GetInt32()] = attribute.Name == "NORMAL" ? 1024 : 8192;
+        if (attribute.Name is "POSITION" or "NORMAL" or "TEXCOORD_0") steps[attribute.Value.GetInt32()] = attribute.Name switch { "NORMAL" => 512, "POSITION" => 4096, _ => 8192 };
     foreach (var (number, step) in steps)
     {
         var accessor = root.GetProperty("accessors")[number]; var view = root.GetProperty("bufferViews")[accessor.GetProperty("bufferView").GetInt32()]; if (accessor.GetProperty("componentType").GetInt32() != 5126 || view.TryGetProperty("byteStride", out _)) continue;

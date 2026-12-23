@@ -185,13 +185,14 @@ jobs:
         run: |
           dotnet run tools/particle-shaders.cs -- --check
           dotnet run tests/particles-smoke.cs
-      - name: Prepare Oathbreaker, verify its replay and check that it moves smoothly between ticks
+      - name: Prepare Oathbreaker, verify its replay and check that it moves smoothly between ticks and starts in any order
         if: matrix.shard == 'motion'
         run: |
           dotnet run samples/Oathbreaker/Art/recipes.cs
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Oathbreaker
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Oathbreaker --verify
           dotnet run tests/smooth-motion-smoke.cs -- Oathbreaker
+          dotnet run -c Release samples/Oathbreaker/Art/starts.cs
       - name: Play Oathbreaker from its title to both endings with a player's buttons, and go on from every place that it saves
         if: matrix.shard == 'motion'
         run: |
