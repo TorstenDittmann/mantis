@@ -93,6 +93,8 @@ internal sealed class Fighter
     /// <summary>What it performs, and how far it is. <see cref="Kind.Film"/> gives the pose for any tick, also one that is still to come.</summary>
     public Move? Motion { get; private set; }
     public float At { get; private set; }
+    /// <summary>The way in which a dodge is going, or zero. Brittle wood gives way to it.</summary>
+    public Vector3 Rolls => Doing == Doing.Moving && Motion is { Steered: true } dodge && At >= 1 && At <= dodge.Safe.To ? Turn.Heading(_bound) : default;
     public bool Guarding => _guardUp > 0;
     /// <summary>A guard raised this recently parries.</summary>
     public bool Parrying => _guardUp > 0 && _guardUp <= (_guardDown < 24 ? Kind.ParryFor / 3 : Kind.ParryFor);

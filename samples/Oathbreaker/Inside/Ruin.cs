@@ -122,7 +122,12 @@ internal sealed class Ruin
     {
         if (at.Y < HallFloor || at.Y > HallFloor + 1.4f || at.Z > HallSouth || Abs(at.X) < 9) return false; way.Y = 0; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.UnitZ;
         if (TableAt(at, .15f) is >= 0 and int table) { Break(world, table, at, way * 2.2f, 1); return true; }
-        foreach (var (of, low, high) in HallStones.Wood) if (of.Name != "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < .15f && !Gone.Contains(of)) { Gone.Add(of); Leave(of); Physics(); Free(of, way * 3.4f + new Vector3(0, 1.6f, 0), Vector3.Cross(Vector3.UnitY, way) * 3 + Dice3()); _calm = 0; world.Say("timber", at, -way, .5f); return true; }
+        return Kick(world, at, way, .15f, 1);
+    }
+    /// <summary>A chair or a bench flies away from a point. True if there was one.</summary>
+    private bool Kick(World world, Vector3 at, Vector3 way, float near, float force)
+    {
+        foreach (var (of, low, high) in HallStones.Wood) if (of.Name != "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < near && !Gone.Contains(of)) { Gone.Add(of); Leave(of); Physics(); Free(of, (way * 3.4f + new Vector3(0, 1.6f, 0)) * force, (Vector3.Cross(Vector3.UnitY, way) * 3 + Dice3()) * force); _calm = 0; world.Say("timber", at, -way, .5f * force); return true; }
         return false;
     }
     /// <summary>The table that stands at a point, or -1.</summary>
@@ -159,7 +164,14 @@ internal sealed class Ruin
     /// <summary>Whoever is thrown onto a table goes through it.</summary>
     private void Topple(World world)
     {
-        foreach (var f in world.Fighters) if (f.Doing is Doing.Down or Doing.Dead && f.Since < 60 && f.Feet.Z < HallSouth && Abs(f.Feet.X) > 11) { var body = f.Joint(Rig.Chest).Position; if (TableAt(body, .45f) is >= 0 and int table) Break(world, table, body, (body - f.Feet) with { Y = 0 } * .8f, 1); }
+        foreach (var f in world.Fighters)
+        {
+            if (f.Feet.Z > HallSouth || Abs(f.Feet.X) < 9 || f.Feet.Y > HallFloor + 1) continue;
+            // A roll kicks chairs and benches away, a body that is thrown takes the tables too.
+            var rolls = f.Rolls; if (rolls != default) { Kick(world, f.Feet + new Vector3(0, .45f, 0) + rolls * .25f, rolls, .32f, .8f); continue; }
+            if (!(f.Doing is Doing.Down or Doing.Dead && f.Since < 60)) continue; var body = f.Joint(Rig.Chest).Position; var way = (body - f.Feet) with { Y = 0 };
+            if (TableAt(body, .45f) is >= 0 and int table) Break(world, table, body, way * .8f, 1); else Kick(world, body, way, .35f, .8f);
+        }
     }
 
     private void Topple(World world, int pillar, Vector3 at, Vector3 way)

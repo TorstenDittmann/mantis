@@ -76,6 +76,25 @@ static class Woodwork
         }, s, .0016f);
     }
 
+    /// <summary>One of the seven parts into which a pew breaks: its ends, the halves of its seat and of its back, and the rail to kneel on. Together they are the pew.</summary>
+    static (Field, Func<Vector3, int>) Broken(int seed, bool burnt, int part)
+    {
+        var (whole, id) = Pew(seed, burnt); uint s = (uint)seed * 91 + 7;
+        return (p =>
+        {
+            // Oak tears along its grain, so the break is a row of long teeth.
+            float teeth = .17f * Noise(new(1, p.Y * 23, p.Z * 23), s) + .06f * Noise(new(2, p.Y * 62, p.Z * 62), s), rail = Max(p.Y - .42f, .24f - p.Z), back = Max(.487f - p.Y, .05f - p.Z), seat = Max(-rail, -back), inside = Abs(p.X) - 1.188f;
+            float own = part switch { 0 => p.X + 1.186f, 1 => 1.186f - p.X, 2 => Max(Max(seat, inside), (p.X - .16f + teeth) * .35f), 3 => Max(Max(seat, inside), (.17f - p.X - teeth) * .35f), 4 => Max(Max(back, inside), (p.X + .24f + teeth) * .35f), 5 => Max(Max(back, inside), (-.23f - p.X - teeth) * .35f), _ => Max(rail, inside) };
+            return Max(whole(p), own);
+        }, id);
+    }
+    public static void Break(Yard yard)
+    {
+        (Vector3 Low, Vector3 High)[] boxes = [(new(-1.36f, 0, -.36f), new(-1.15f, 1.26f, .46f)), (new(1.15f, 0, -.36f), new(1.36f, 1.26f, .46f)), (new(-1.2f, 0, -.32f), new(.45f, .56f, .26f)), (new(-.15f, 0, -.32f), new(1.2f, .56f, .26f)), (new(-1.2f, .46f, .03f), new(.05f, 1.06f, .40f)), (new(-.55f, .46f, .03f), new(1.2f, 1.06f, .40f)), (new(-1.2f, .10f, .22f), new(1.2f, .44f, .46f))];
+        for (int k = 0; k < 2; k++) for (int part = 0; part < 7; part++) if (k == 0 || part != 1) yard.Cut($"pew{k}_{part}", Broken(k + 1, k == 1, part), boxes[part].Low, boxes[part].High, .0088f, part is > 1 and < 6 ? [7000, 2000, 450] : [3400, 1000, 260], far: .4f, edge: .008f);
+        yard.Pack("wreck"); yard.Show();
+    }
+
     /// <summary>A stretch of roof that has come down in one piece: two rafters, battens and the slates that still hang on them. Z runs along the rafters.</summary>
     static (Field, Func<Vector3, int>) Slates(int seed)
     {
