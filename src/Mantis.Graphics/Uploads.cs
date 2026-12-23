@@ -9,7 +9,7 @@ public partial class GpuHost
 {
     private readonly Dictionary<object, GeometryUpload> _buffers = [];
     private readonly HashSet<object> _visible = [];
-    private readonly List<(object Source, int Offset, int Size, GeometryUpload Existing, ulong Revision, GeometryForm Form)> _pending = [];
+    private readonly List<(object Source, int Size, GeometryUpload Existing, ulong Revision, GeometryForm Form)> _pending = [];
     private readonly List<(object Source, GeometryUpload Buffer)> _retired = [];
     // Index arrays this frame may upload in vertex cache order, with their vertex counts, and those that must keep theirs.
     private readonly Dictionary<GeometryStore<uint>, int> _reorderable = [];
@@ -18,7 +18,9 @@ public partial class GpuHost
     // Meshes below this size gain nothing measurable from reordering.
     private const int ReorderTriangles = 64;
     private nint _atlas, _staging;
-    private int _capacity;
+    // The size of the transfer buffer, and the bytes this frame writes straight into upload memory instead: whole buffers
+    // and images. A second copy of a large area would cost a browser memory that it never gets back.
+    private int _capacity, _direct;
     private Atlas? _texture;
     private ulong _textureRevision;
     private EnvironmentAtlas? _environmentMap;
@@ -32,7 +34,7 @@ public partial class GpuHost
     public int GeometryBuffers => _buffers.Count;
     /// <summary>Requested GPU storage for those buffers. Excludes driver overhead and in-flight copies.</summary>
     public long GeometryBytes { get; private set; }
-    /// <summary>Capacity of the reusable upload transfer buffer, in bytes.</summary>
+    /// <summary>Capacity of the reusable transfer buffer, in bytes. Whole buffers and images go to the GPU without it.</summary>
     public int StagingBytes => _capacity;
 
     private nint Texture(int width, int height, GPUTextureFormat format, GPUTextureUsageFlags usage,
@@ -70,6 +72,7 @@ public partial class GpuHost
         // Place half-float texels before the RGBA8 atlas to keep the copy offset aligned.
         int mapBytes = uploadMap ? checked(map!.Pixels.Length * sizeof(ushort)) : 0;
         size = checked(size + mapBytes);
+        _direct = 0;
 
         UploadCacheHits = 0;
         TrimUploads(UploadCacheLimit);
@@ -219,7 +222,7 @@ public partial class GpuHost
         if (!changed && atlas.Revision != _textureRevision)
             PatchChanges(ref size, _atlas, atlas.Pixels, atlas.Width, atlas.Height, 4, atlas.Changes, _textureRevision);
         PrepareImages(ref size);
-        PrepareVolumes(ref size);
+        PrepareVolumes();
         PrepareUi(ref size);
         // Offer replaced geometry to this frame's uploads. Keep the search bounded
         // even when a scene change retires thousands of unrelated chunks at once.
@@ -245,7 +248,7 @@ public partial class GpuHost
         // Keep small buffers warm and use hysteresis for ordinary frame-to-frame variation.
         if (_capacity > 4 * 1024 * 1024 && _capacity > 2L * size)
             ReleaseStaging();
-        if (size == 0) return;
+        if (size == 0 && _direct == 0) return;
 
         if (changed)
         {
@@ -269,7 +272,7 @@ public partial class GpuHost
             _environment = replacement;
         }
 
-        Stage(changed ? atlas.Pixels : [], uploadMap ? MemoryMarshal.AsBytes(map!.Pixels.AsSpan()) : [], size);
+        if (size != 0) Stage(changed ? atlas.Pixels : [], uploadMap ? MemoryMarshal.AsBytes(map!.Pixels.AsSpan()) : [], size);
         var pass = Require(BeginGPUCopyPass(commands));
         try
         {
@@ -279,7 +282,7 @@ public partial class GpuHost
             if (changed)
                 UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)mapBytes },
                     Region(_atlas, atlas.Width, atlas.Height), false);
-            foreach (var (source, offset, bytes, existing, revision, form) in _pending)
+            foreach (var (source, bytes, existing, revision, form) in _pending)
             {
                 bool reuse = existing.Handle != 0 && existing.Bytes == bytes;
                 // The previous pose must have the layout that this frame's draws use.
@@ -292,40 +295,38 @@ public partial class GpuHost
                     // An earlier pose of another size has no place to go back to.
                     if (_previousBuffers.Remove(source, out var earlier)) ReleaseGPUBuffer(_device, earlier);
                 }
-                // Every replacement covers the entire buffer. Cycle its backing
-                // storage when an earlier frame still has this handle in flight.
-                UploadToGPUBuffer(pass, new GPUTransferBufferLocation { TransferBuffer = _staging, Offset = (uint)offset },
-                    new GPUBufferRegion { Buffer = handle, Size = (uint)bytes }, true);
+                // Every replacement covers the entire buffer.
+                var target = StageGPUBuffer(pass, new GPUBufferRegion { Buffer = handle, Size = (uint)bytes });
+                if (_packed.TryGetValue(source, out var packed) && packed.Form == form && packed.Bytes == bytes) packed.Data.CopyTo(target);
+                else if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
+                else BytesOf(source).CopyTo(target);
             }
             UploadSlices(pass);
             UploadPatches(pass);
-            foreach (var (key, offset) in _newImages)
+            foreach (var key in _newImages)
             {
                 var texture = _images[key];
                 if (texture.Chain is not { } chain)
                 {
-                    UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
-                        Region(texture.Handle, key.Image.Width, key.Image.Height), false);
+                    UploadToGPUTexture(pass, key.Image.Pixels, Region(texture.Handle, key.Image.Width, key.Image.Height));
                     continue;
                 }
                 for (int level = 0; level < chain.Levels; level++)
                 {
                     var region = Region(texture.Handle, Math.Max(1, chain.Width >> level), Math.Max(1, chain.Height >> level));
                     region.MipLevel = (uint)level;
-                    UploadToGPUTexture(pass, new GPUTextureTransferInfo
-                    {
-                        TransferBuffer = _staging, Offset = (uint)(offset + chain.Offset(level))
-                    }, region, false);
+                    UploadToGPUTexture(pass, chain.Data.AsSpan(chain.Offset(level)), region);
                 }
             }
-            foreach (var (volume, offset) in _newVolumes)
-                UploadToGPUTexture(pass, new GPUTextureTransferInfo { TransferBuffer = _staging, Offset = (uint)offset },
-                    new GPUTextureRegion { Texture = _volumes[volume], W = (uint)volume.Width, H = (uint)volume.Height,
-                        D = (uint)volume.Depth }, false);
+            foreach (var volume in _newVolumes)
+                UploadToGPUTexture(pass, volume.Pixels, new GPUTextureRegion
+                {
+                    Texture = _volumes[volume], W = (uint)volume.Width, H = (uint)volume.Height, D = (uint)volume.Depth
+                });
             _environmentMap = map;
             _texture = atlas;
             _textureRevision = atlas.Revision;
-            UploadedBytes = size;
+            UploadedBytes = checked(size + _direct);
         }
         finally
         {
@@ -334,7 +335,7 @@ public partial class GpuHost
         }
 
         // Prepared images already carry their filtered levels. Only runtime pixels need generated mips.
-        foreach (var (key, _) in _newImages)
+        foreach (var key in _newImages)
             if (_images[key] is { Chain: null, Levels: > 1 } generated) GenerateMipmapsForGPUTexture(commands, generated.Handle);
         FinishAreaImages(commands);
         PatchMips(commands);
@@ -373,10 +374,10 @@ public partial class GpuHost
             int bytes = BytesOf(store, form);
             GeometryBytes += bytes;
             if (held && buffer.Revision == revision && buffer.Form == form) return;
-            _pending.Add((store, size, bytes, buffer, revision, form));
+            _pending.Add((store, bytes, buffer, revision, form));
             // Its sorted indices must not stay behind at full size.
             if (store.Compact && store.Dropped == null) _dropping.Add(store);
-            size = checked(size + bytes);
+            _direct = checked(_direct + bytes);
         }
 
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
@@ -386,8 +387,8 @@ public partial class GpuHost
             GeometryBytes += bytes;
             if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
             if (buffer.Handle == 0 && Restore(data, revision, out _)) return;
-            _pending.Add((data, size, bytes, buffer, revision, default));
-            size = checked(size + bytes);
+            _pending.Add((data, bytes, buffer, revision, default));
+            _direct = checked(_direct + bytes);
         }
     }
 
@@ -445,7 +446,7 @@ public partial class GpuHost
         _retired.Clear();
     }
 
-    // One mapped staging buffer per frame, cycled by SDL while earlier copies are in flight.
+    // What is not a whole buffer or image goes through one transfer buffer: the atlas, the environment, patches and pieces of areas.
     private unsafe void Stage(ReadOnlySpan<byte> pixels, ReadOnlySpan<byte> environment, int size)
     {
         if (_capacity < size)
@@ -458,20 +459,9 @@ public partial class GpuHost
         try
         {
             var destination = new Span<byte>((void*)mapped, size);
-            foreach (var (key, offset) in _newImages)
-                (_images[key].Chain?.Data ?? key.Image.Pixels).AsSpan().CopyTo(destination[offset..]);
-            foreach (var (volume, offset) in _newVolumes)
-                volume.Pixels.AsSpan().CopyTo(destination[offset..]);
             environment.CopyTo(destination);
             pixels.CopyTo(destination[environment.Length..]);
             StagePatches(destination);
-            foreach (var (source, offset, length, _, _, form) in _pending)
-            {
-                var target = destination.Slice(offset, length);
-                if (_packed.TryGetValue(source, out var packed) && packed.Form == form && packed.Bytes == length) packed.Data.CopyTo(target);
-                else if (source is GeometryStore store) Encode(store, form, UploadOrder(store), target);
-                else BytesOf(source).CopyTo(target);
-            }
             StageSlices(destination);
         }
         finally { UnmapGPUTransferBuffer(_device, _staging); }

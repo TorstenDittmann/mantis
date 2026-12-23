@@ -265,7 +265,7 @@ internal sealed class Masonry
         // Freely built parts, merged by cell and look. The two finer levels share a cell, and the farthest one is merged over eight of them.
         // Where nobody can stand close, the finest level is left out.
         var groups = _works.GroupBy(w => Key(w.At, w.Look, Span(w.Look))).ToArray(); var built = new Shape?[groups.Length][];
-        Parallel.For(0, groups.Length, g =>
+        void Grow(int g)
         {
             var (x, y, z, look) = groups[g].Key; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<long, (float, float)>();
             bool[] close = [.. groups[g].Select(w => (Walked?.Invoke(w.At) ?? 0) < Close)]; built[g] = new Shape?[3];
@@ -274,11 +274,14 @@ internal sealed class Masonry
                 var shape = new Shape(); int number = 0; foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, close[number++] ? level : Math.Max(1, level)); Shade(shape, first, near, known); }
                 built[g][level] = shape;
             }
-        });
+        }
+        // A browser has one thread and little memory, so there every group grows just before it is finished.
+        bool thrifty = OperatingSystem.IsBrowser(); if (!thrifty) Parallel.For(0, groups.Length, Grow);
         Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; Dictionary<ShaderMaterial, Shape> late = new() { [StoneLook.Shaft] = new(), [StoneLook.Gloom] = new() };
         foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
         {
-            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) thin.Append(built[g][1]!, Matrix4x4.Identity); continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
+            if (thrifty) foreach (int g in wide) Grow(g);
+            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) { thin.Append(built[g][1]!, Matrix4x4.Identity); built[g] = []; } continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
             // What is too small to see from afar has nothing on the farthest level.
             var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
             foreach (int g in wide)

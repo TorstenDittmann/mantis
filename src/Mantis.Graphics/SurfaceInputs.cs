@@ -16,7 +16,7 @@ public partial class GpuHost
 
     private readonly Dictionary<VolumeTexture, nint> _volumes = [];
     private readonly HashSet<VolumeTexture> _neededVolumes = [];
-    private readonly List<(VolumeTexture Volume, int Offset)> _newVolumes = [];
+    private readonly List<VolumeTexture> _newVolumes = [];
     // Zeros for shaded batches without Batch.Data, at least as long as the largest such batch.
     private Vector4[] _zeroData = [];
     private int _zeroNeeded;
@@ -64,8 +64,8 @@ public partial class GpuHost
             if (globals.TextureAt(i) is { } map) KeepImage(map, globals.IsColor(i));
     }
 
-    // Create the volumes this frame needs and release the others. New volumes take staging space after size.
-    private void PrepareVolumes(ref int size)
+    // Create the volumes this frame needs and release the others.
+    private void PrepareVolumes()
     {
         foreach (var (volume, handle) in _volumes)
         {
@@ -82,9 +82,8 @@ public partial class GpuHost
                 Type = GPUTextureType.TextureType3D, NumLevels = 1, Format = Rgba,
                 SampleCount = GPUSampleCount.SampleCount1, Usage = GPUTextureUsageFlags.Sampler
             }));
-            size = checked((size + 15) & ~15);
-            _newVolumes.Add((volume, size));
-            size = checked(size + volume.Pixels.Length);
+            _newVolumes.Add(volume);
+            _direct = checked(_direct + volume.Pixels.Length);
         }
         foreach (var volume in _volumes.Keys) MaterialBytes += volume.Pixels.Length;
     }
