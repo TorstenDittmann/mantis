@@ -27,6 +27,8 @@ internal sealed record Kind(string Name)
     public float Stance { get; init; } = 60;
     /// <summary>Points of stamina and stance that come back in a second.</summary>
     public float StaminaBack { get; init; } = 38;
+    /// <summary>The share of a blow that its armour lets through.</summary>
+    public float Mail { get; init; } = 1;
     public float StanceBack { get; init; } = 9;
     /// <summary>For how many ticks a broken body stays open to a riposte.</summary>
     public int BrokenFor { get; init; } = 150;

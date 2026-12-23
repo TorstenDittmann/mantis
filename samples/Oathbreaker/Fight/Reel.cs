@@ -7,13 +7,14 @@ namespace MantisProject;
 /// <param name="Push">Where the blow pushes, in the body's own frame.</param>
 /// <param name="Side">How much the blade travelled to the body's left.</param>
 /// <param name="Open">The blade was beaten aside, so the sword arm flies up and back.</param>
-internal struct Reel(Heft heft, Vector3 push, float side, bool open)
+/// <param name="Far">How far it is thrown, times the usual.</param>
+internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far = 1)
 {
     public float At;
     public readonly int Length => heft switch { Heft.Fell => 62, Heft.Heavy => open ? 50 : 42, _ => 23 };
     public readonly bool Heavy => heft >= Heft.Heavy;
     public readonly bool Done => At >= Length;
-    private readonly float Far => heft switch { Heft.Fell => 1.9f, Heft.Heavy => open ? .75f : 1.05f, _ => .42f };
+    private readonly float Far => far * heft switch { Heft.Fell => 1.9f, Heft.Heavy => open ? .75f : 1.05f, _ => .42f };
 
     public readonly Vector3 Travel(float t) { float u = Math.Clamp(t / (Length * .72f), 0, 1); return push * (Far * (1 - (1 - u) * (1 - u) * (1 - u))); }
 
@@ -29,7 +30,7 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open)
 
     public readonly Pose On(in Pose stand, float t)
     {
-        float hard = heft switch { Heft.Fell => 1.35f, Heft.Heavy => 1, _ => .55f }, u = t / Length;
+        float hard = heft switch { Heft.Fell => 1.35f, Heft.Heavy => 1, _ => .55f } * Min(1.35f, Sqrt(Max(1, far))), u = t / Length;
         float hit = Turn.Smooth(t / 4) * (1 - Turn.Smooth(.18f, .95f, u)), late = Turn.Smooth(t / 9) * (1 - Turn.Smooth(.35f, 1, u)), sway = Sin(Math.Clamp(u, 0, 1) * Tau * 1.1f) * (1 - u);
         var lean = new Vector3(Math.Clamp(side, -1, 1) * .55f * hit, push.Z * .48f * hit + .22f * late * hard, -push.X * .42f * hit + .10f * sway) * hard;
         var pose = stand.Lean(push * (.09f * hard * hit) - Vector3.UnitY * (.055f * hard * late), lean, .75f);
