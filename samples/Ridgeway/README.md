@@ -2,7 +2,7 @@
 
 [Terrain guide](../../docs/terrain.md) · [Seasons guide](../../docs/seasons.md) · [Weather guide](../../docs/weather.md) · [Year check](../../tests/ridgeway-smoke.cs) · [Example checks](../../tests/examples-smoke.cs)
 
-[![The same hills in spring, summer, autumn and winter](../../docs/ridgeway.jpg)](../../docs/seasons.md)
+[![The same hills in spring, summer, autumn and winter](../../docs/ridgeway-year.jpg)](../../docs/seasons.md)
 
 A courier carries mail from a village to a depot and back over seeded hills, and the errand takes a whole year. A steep ridge lies between them, and its only pass is far to the north. An old road leads over it and crosses a dry riverbed. Maples, birches, cherries and pines grow in groves, and the courier walks around their trunks. The bundled replay takes 2,568 ticks, 43 seconds:
 

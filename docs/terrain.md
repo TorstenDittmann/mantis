@@ -4,7 +4,7 @@
 
 `Terrain` turns a height function into ground that streams around the player, can be dug up and keeps its changes. Characters, rays, navigation and the nearest detail level all use the same triangles. `Terrain` lives in `Mantis.Core` and needs no GPU. `TerrainGeometry` in `Mantis.Rendering` draws it.
 
-![A courier detours around a ridge, then uses the cut that the player dug, also after the ridge was evicted](ridgeway.jpg)
+![The ridge before the player digs, the new cut, the courier on the way through it, and the same cut in winter after the ridge was evicted and loaded again](ridgeway.jpg)
 
 ## Generate and stream
 
