@@ -8,7 +8,7 @@
 
 The tale also keeps the way by itself: after a scene, where a place begins for the first time (`way-<stage>`) and after a brother has fallen. He comes back where he last stood on firm ground with nobody near, with full health and the flasks he had, but at least two. Only a brazier fills everything. Every death on the same stretch takes an eighth off the blows that he gets there, down to half (`Fighter.Mail`).
 
-`Art/story/walk.cs` plays the whole game with a player's buttons and starts a second game at every place that is saved. The visual checks run it for both endings, so a change that leaves the way blocked or a saved game broken does not pass.
+`Art/story/walk.cs` plays the whole game with a player's buttons and starts a second game at every place that is saved. The visual checks run it for both endings, so a change that leaves the way blocked or a saved game broken does not pass. The last page tells how long the night was, how often the knight fell, what he read, and which way and which ending are still to find. `Tale.Spent` and `Tale.Deaths` are saved with the place for that.
 
 | Fact | Set by | Means |
 | --- | --- | --- |

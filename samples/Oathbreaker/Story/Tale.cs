@@ -75,6 +75,10 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public bool Beside { get; private set; }
     public bool Mercy { get; private set; }
     public int Deaths { get; private set; }
+    /// <summary>Ticks of this one night, without the menus. It goes on where a kept game goes on.</summary>
+    public int Spent { get; private set; }
+    /// <summary>What the last page tells about the night that is over.</summary>
+    public string[] Told { get; private set; } = [];
     /// <summary>The foe the player is locked on, for the mark on him.</summary>
     public Fighter? Marked { get; set; }
     public Gauges Gauges { get; } = new();
@@ -82,7 +86,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Reset()
     {
-        (Clock, Deaths, _falls, _last, Page, Paused, Mercy, Pad) = (0, 0, 0, default, null, false, false, false);
+        (Clock, Deaths, Spent, _falls, _last, Page, Paused, Mercy, Pad) = (0, 0, 0, 0, default, null, false, false, false);
         world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
         if (Studio.Stage is { } chosen && Go(chosen)) return;
         Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);
@@ -145,6 +149,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (x + y > 0) Pad = x is not (0 or 1) && Math.Abs(x - Math.Sqrt(.5)) > .01 || y is not (0 or 1) && Math.Abs(y - Math.Sqrt(.5)) > .01;
         var pressed = input.Pressed; var last = _last; _last = input;
         if (Page != null) { Menu(input, last); return default; }
+        if (Phase == Phase.Play) Spent++;
         switch (Phase)
         {
             case Phase.Title: return default;
@@ -197,7 +202,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             if (scene.Name == "rest") RestedAt = Clock; else { world.Facts.Add(scene.Name); _keep = scene.Name; }
             // Radu is so near after this one that the place has to be given.
             if (scene.Name == "dawn") Keep("dawn", world.Hero.Feet, world.Hero.Yaw);
-            if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
+            if (scene.Name is "mercy" or "sun") { Told = Script.Told(world.Facts, Spent, Deaths); Enter(Phase.Credits); return; }
             if (scene.Name == "opening") (Stage, StageSince, _keep) = ("", Clock, null);
         }
         if (Phase != Phase.Play) return;
@@ -458,12 +463,13 @@ internal sealed class Tale(World world, AudioMixer mixer)
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }
     public void Show(Page page) { _under = Page; Open(page); }
-    public void NewGame() { _falls = 0; Begin(Beginning()); Deaths = 0; Start(Cutscenes.Opening); }
+    public void NewGame() { _falls = 0; Begin(Beginning()); (Deaths, Spent) = (0, 0); Start(Cutscenes.Opening); }
     public bool CanContinue => Profile.Current?.Data["rest"] is JsonObject;
     public void Continue()
     {
         if (Profile.Current?.Data["rest"] is not JsonObject r) { NewGame(); return; }
         float N(string key) => (float)(double)r[key]!;
+        (Deaths, Spent) = r.ContainsKey("spent") ? ((int)N("deaths"), (int)N("spent")) : (0, 0);
         Begin(new((string)r["name"]!, new(N("x"), N("y"), N("z")), N("yaw"), [.. r["facts"]!.AsArray().Select(f => (string)f!)]) { Flasks = r.ContainsKey("flasks") ? (int)N("flasks") : Rest.All });
     }
     public void Return() { Paused = false; Begin(_rest); }
@@ -475,7 +481,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (!Profile.Enabled || Rehearses) return;
         var data = new JsonObject { ["settings"] = world.Settings.Write() };
         if (_rest.Name != "pass" || _rest.Facts.Length > 0)
-            data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["flasks"] = (double)_rest.Flasks, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };
+            data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["flasks"] = (double)_rest.Flasks, ["deaths"] = (double)Deaths, ["spent"] = (double)Spent, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };
         else if (Profile.Current?.Data["rest"] is { } old) data["rest"] = old.DeepClone();
         try { Profile.Save(data); } catch (IOException) { }
     }

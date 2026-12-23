@@ -260,7 +260,7 @@ internal sealed class Overlay
     {
         for (int i = 0; i < tale.Rows.Length; i++, y += step)
         {
-            var row = tale.Rows[i]; bool on = i == tale.Focus; float a = alpha * (row.Enabled ? on ? 1 : .62f : .3f); var color = on ? Bone : Ash;
+            var row = tale.Rows[i]; bool on = i == tale.Focus; float a = alpha * (row.Enabled ? on ? 1 : .78f : .3f); var color = on ? Bone : Ash;
             float wide = Say(x, y, row.Text, size, color, a, anchor, spacing: .02f); float left = x - wide * anchor;
             if (on) { float beat = .75f + .25f * Sin(_t * 3); Lozenge(left - 20, y + size * .62f, 4.2f, new(Brass, a * beat)); _hud.Polygon([new(left - 8, y + step - 7), new(left + wide * .3f, y + step - 7.7f), new(left + (row.Value != null ? value + 90 : wide + 30), y + step - 7), new(left + wide * .3f, y + step - 6.3f)], new(Brass, a * .9f)); }
             if (row.Value == null) continue;
@@ -285,7 +285,10 @@ internal sealed class Overlay
         {
             _hud.Image(new(x - 26, y - tall / 2, wide, tall), _name, tint: new(1, 1, 1, up)); Hair(x + wide * .47f, y + tall * .40f, wide * .5f * Rise(40, 200, tale.Age), Brass, .9f * up);
             Say(x + 6, y + tall * .40f + 12, tale.Page == Page.End ? "Every oath ends somewhere." : "They swore to keep faith until death. Their lord took death away.", 22, Ash, up, face: Italic);
-            Lines(tale, x + 26, H * .60f, 0, menu);
+            float rows = tale.Rows.Length * 40; Shade(x + 110, H * .60f + rows / 2, 720, rows + 190, 1.1f * menu); Lines(tale, x + 26, H * .60f, 0, menu);
+            // How the night went, one line after the other.
+            if (tale.Page == Page.End) Shade(x + 690, H * .60f + 66, 1250, 300, 1.2f * Rise(200, 300, tale.Age));
+            if (tale.Page == Page.End) for (int i = 0; i < tale.Told.Length; i++) { float a = Rise(230 + i * 70, 320 + i * 70, tale.Age); Lozenge(x + 372, H * .60f + 15 + i * 34, 3.4f, new(Brass, a * .8f)); Say(x + 392, H * .60f + 2 + i * 34, tale.Told[i], 22, Bone, .9f * a, face: Italic); }
         }
         else { Say(x, H * .13f, tale.Page!.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f); if (tale.Page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 118 + Page.Buttons.Length * 33, 0, 1); } else Lines(tale, x + 26, H * .13f + 94, 0, 1, 42, 25); }
         if (tale.Age < 900 || !first) Help(tale, menu * .8f);
