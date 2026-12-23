@@ -66,6 +66,6 @@ internal sealed class Rooms
         if (feet.X < TowerEast && feet.Z is < TowerSouth and > TowerNorth) return "wood";
         if (feet.X is > TowerEast and < -ChapelHalf && feet.Y > 4) return "wood";
         if (feet.Y < -1) return feet.X < CryptWest ? "water" : "stone";
-        return feet.Z > ChapelSouth ? "snow" : "stone";
+        return feet.Z > ChapelSouth || ChapelSnow.Lies(feet) ? "snow" : "stone";
     }
 }

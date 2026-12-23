@@ -44,8 +44,11 @@ internal sealed class Night
     // Roofs that keep the snow off.
     private static readonly WeatherShelter[] Roofs =
     [
-        new(new(-13.5f, GateTall, GateNorth), new(13.5f, GateTop, GateSouth)), new(new(-ChapelHalf - 1, ChapelTall - 1, ChapelNorth), new(ChapelHalf + 1, ChapelTall, ChapelSouth + 1)),
-        new(new(-AnteHalf - 1, 8, AnteNorth), new(AnteHalf + 1, 9, ChapelNorth)), new(new(-HallHalf - 1, HallTall - 1, HallNorth - 1), new(HallHalf + 1, HallTall, HallSouth + 1)),
+        new(new(-13.5f, GateTall, GateNorth), new(13.5f, GateTop, GateSouth)),
+        // The chapel's roof has a hole above the eastern half of its nave. The roof of the stairs behind it is one with its two northern pieces.
+        new(new(-ChapelHalf - 1, ChapelTall - 1, AnteNorth), new(-1.2f, ChapelTall, ChapelSouth + 1)), new(new(7.4f, ChapelTall - 1, -27.4f), new(ChapelHalf + 1, ChapelTall, -20.4f)),
+        new(new(-1.2f, ChapelTall - 1, AnteNorth), new(ChapelHalf + 1, ChapelTall, -27.4f)), new(new(-1.2f, ChapelTall - 1, -20.4f), new(ChapelHalf + 1, ChapelTall, ChapelSouth + 1)),
+        new(new(-HallHalf - 1, HallTall - 1, HallNorth - 1), new(HallHalf + 1, HallTall, HallSouth + 1)),
         new(new(VaultWest - 1, CryptCeiling, CryptNorth - 6), new(CryptEast + 1, CryptCeiling + .8f, StairNorth)), new(new(TowerWest, TowerTop - 1, TowerNorth), new(TowerEast, TowerTop, TowerSouth)),
     ];
 

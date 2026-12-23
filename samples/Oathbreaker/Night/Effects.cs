@@ -229,8 +229,8 @@ internal sealed class Effects
 
     // What the ground is ------------------------------------------------------------------------------------------------
 
-    /// <summary>Whether snow lies here: under the open sky and not on the tower's or the chapel's roof beams.</summary>
-    public static bool InSnow(Vector3 at) => Cold(at) && !Night.Sheltered(at);
+    /// <summary>Whether snow lies here: under the open sky and not on the tower's or the chapel's roof beams, or below the hole in the chapel's roof.</summary>
+    public static bool InSnow(Vector3 at) => Cold(at) && !Night.Sheltered(at) || ChapelSnow.Lies(at);
     /// <summary>Whether breath shows here. The crypt is cold too.</summary>
     public static bool Cold(Vector3 at) => at.Z > Layout.ChapelSouth || at.Y < -2 || Abs(at.X) > Layout.HallHalf + 2;
 

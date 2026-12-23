@@ -63,6 +63,7 @@ internal sealed class Chapel
     {
         foreach (string name in (string[])["hall", "rubble", "chapel", "ante", "crypt"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Chapel); foreach (string name in (string[])["fittings", "woodwork", "wreck"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting); foreach (var (part, piece) in Fittings.Load("mural")) _kit[part] = piece.With(Finish.Murals[part[^1] - '0']);
         foreach (var piece in ChapelStones.All) _stones.Set(piece.Cell, new(_kit[piece.Name], piece.Place, piece.Tint)); foreach (var piece in ChapelStones.Stairs) _stairs.Set(0, new(_kit[piece.Name], piece.Place, piece.Tint));
+        _glass.Add(ChapelSnow.Build());
         // Splinters of painted glass still hang in the windows.
         const float k = Small; var windows = new List<Instance>[] { [], [] }; foreach (int side in (int[])[-1, 1]) foreach (float z in ChapelPlan.Windows) if (side > 0 || z < -16) windows[ChapelStones.Broken(side, z)].Add(new(CreateScale(k) * CreateTranslation(0, ChapelPlan.WindowSpring - 12.06f * k, -.56f) * CreateRotationY(side < 0 ? PI / 2 : -PI / 2) * CreateTranslation(side * ChapelHalf, 0, z), Vector4.One));
         for (int i = 0; i < 2; i++) _glass.Add(new(Finish.Glass($"lancet{i + 2}", new(-1.5f, 4.9f), new(1.5f, 15.119f)), [.. windows[i]]) { Passes = RenderPass.Color });
