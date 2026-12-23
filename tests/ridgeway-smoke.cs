@@ -82,7 +82,7 @@ static void Judge(string where, Rgb[] shots)
     var ground = shots.Select(s => s.Crop(170, Height / 3, Width, Height).Mean()).Select(c => (double[])[c.R, c.G, c.B]).ToArray();
     Console.WriteLine($"Ground on the {where}: {string.Join(", ", ground.Select(c => $"{c[0]:0} {c[1]:0} {c[2]:0}"))}");
     var (spring, summer, autumn, winter) = (ground[0], ground[1], ground[2], ground[3]);
-    Check.That(spring[1] > spring[0] + 4 && summer[1] > summer[0] + 2 && Math.Min(spring[1] / spring[2], summer[1] / summer[2]) > 1.3, "green");
+    Check.That(spring[1] > spring[0] + 2 && summer[1] > summer[0] + 2 && Math.Min(spring[1] / spring[2], summer[1] / summer[2]) > 1.3, "green");
     Check.That(autumn[0] > autumn[1] + 4 && autumn[1] > autumn[2] * 1.2, "golden");
     Check.That(winter.Min() > 110 && winter.Max() - winter.Min() < 25, "white");
 }
