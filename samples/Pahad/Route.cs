@@ -64,6 +64,12 @@ public sealed partial class ProjectGame
             Move(new(spot.X, spot.Y), 26);
             Click();
             while (game._turn != turn) Send(pressed: PlayerButtons.Reload);
+            if (game._pieces.Count == 2)
+            {
+                // One look at a place that cannot be.
+                Move(game.Aimed(Hill.Heart + new Vector2(1, 3)), 34);
+                Wait(46);
+            }
             for (int i = 0; i < 46; i++)
             {
                 // Follow the place while the camera settles.
@@ -74,7 +80,7 @@ public sealed partial class ProjectGame
             }
             Wait(24);
             Click();
-            Wait(game._lands > 1 && game.Tick - game.LandTick < 20 ? 190 : 96);
+            Wait(game._lands > 1 && game.Tick - game.LandTick < 20 ? 280 : 96);
         }
         while (game._phase == Phase.Build && game.Tick < 14000) Send();
         Wait(1700);

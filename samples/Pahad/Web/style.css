@@ -1,0 +1,30 @@
+@font-face { font-family: Laila; font-weight: 500; src: url(./laila-latin-500-normal.woff2) format("woff2"); font-display: block; }
+@font-face { font-family: Laila; font-weight: 700; src: url(./laila-latin-700-normal.woff2) format("woff2"); font-display: block; }
+:root { color-scheme: light; background: #d8cdbc; color: #42291a; font: 500 17px/1.4 Laila, serif; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
+main { position: relative; height: 100%; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* The picture is the game's own first view, so the curtain can dissolve into it. The words stand where the title will. */
+.curtain { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .9s ease-out; text-align: center; background: url(./curtain.jpg) center / cover no-repeat; }
+.loading .curtain { opacity: 1; transition: none; }
+h1 { margin: 13vh 0 0; font: 700 min(17vh, 28vw)/1.2 Laila, serif; color: #fffaed; text-shadow: 0 .02em 0 #4d2a1355; }
+.curtain p { margin: 6vh 0 0; font-weight: 700; font-size: max(16px, min(3.6vh, 5vw)); color: #fffaed; text-shadow: 0 1px 2px #4d2a1366; }
+.notice {
+    position: absolute; left: 50%; bottom: 11vh; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 10px;
+    width: max-content; max-width: 86%; padding: 12px 26px 15px; border-radius: 28px; background: #fbf2dff5; box-shadow: 0 3px 0 #29140842; text-align: center; font-variant-numeric: tabular-nums;
+}
+.notice.error { color: #b3301f; }
+.loader { width: min(260px, 60vw); height: 8px; border-radius: 4px; background: #9e734559; overflow: hidden; }
+.loader span { display: block; height: 100%; width: 0; border-radius: 4px; background: #f7941d; }
+.loader[aria-valuenow] span { width: calc(var(--share, 0) * 100%); transition: width .2s ease-out; }
+button { border: 0; border-radius: 50%; background: #fbf2dff2; color: inherit; box-shadow: 0 2px 0 #29140842; cursor: pointer; user-select: none; -webkit-user-select: none; }
+button svg { width: 20px; height: 20px; display: block; margin: auto; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+button:hover { color: #cc5410; }
+:focus-visible { outline: 2px solid #f7941d; outline-offset: 2px; }
+canvas:focus-visible { outline: none; }
+nav { position: absolute; right: max(16px, env(safe-area-inset-right)); top: max(16px, env(safe-area-inset-top)); display: flex; gap: 8px; transition: opacity .4s; }
+nav button { width: 40px; height: 40px; }
+.loading nav, .idle nav:not(:focus-within) { opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .curtain, nav, .loader span { transition: none !important; } }

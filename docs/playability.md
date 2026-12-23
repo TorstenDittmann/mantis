@@ -12,6 +12,20 @@ Escape closes a desktop window by default. Override `CommandGame.EscapePauses` t
 
 To offer full screen in a settings menu, override `CommandGame.Fullscreen` with the player's choice. The desktop host changes the window when the value changes. In a browser, the page fills the screen, for example with `requestFullscreen` on a click, so leave the entry out when `OperatingSystem.IsBrowser()`.
 
+## Play by pointing
+
+A builder, a board game or a card game needs the pointer itself, not how far it moved. Override `CommandGame.FreePointer` to return true. The hosts then leave the pointer visible and never capture it.
+
+| Input | What the command carries |
+| --- | --- |
+| Mouse over the view | `AbsoluteLook` is true. `LookX` goes to the right and `LookY` up from the middle of the view, both in halves of its height. |
+| Mouse outside the view | `AbsoluteLook` is false. |
+| One finger | A pointer that holds `Fire`, from touch to lift. |
+| Two fingers | `Aim`, with the pointer between them. After a pinch, lift both fingers to press again. |
+| Wheel or pinch | `Lean`, at most one step per tick and positive to come closer. |
+
+The numbers mean the same ray at every window size, so a recorded session picks the same things on every screen. Compute the ray from the camera of the tick, not from the drawn one, and place buttons around the middle of the view in the same units. [Pahad](../samples/Pahad/Camera.cs) does both and records its own replay by [steering a pointer](../samples/Pahad/Route.cs).
+
 ## Edit one line
 
 Override `CommandGame.WantsTextInput` to return true while an in-game field is active. Render the draft and edit it in `OnCommand`. Include the draft, editing flag, menu focus and any navigation latch in checkpoints if your game uses them. An example with `System.Text` and a draft stored as `List<Rune>` follows.

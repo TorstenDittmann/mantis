@@ -28,7 +28,7 @@ Reset both fields in `OnReset`. Include them in the `player` object of your `Sta
 | Input | Contract |
 | --- | --- |
 | `moveX`, `moveY`, `lean` | Each axis is in [−1, 1]. Right, forward and leaning right are positive. The game decides how to normalize diagonals. |
-| `lookX`, `lookY` | Yaw right and pitch up in radians. Deltas apply once. Set `absoluteLook` to true for absolute angles. |
+| `lookX`, `lookY` | Yaw right and pitch up in radians. Deltas apply once. Set `absoluteLook` to true for absolute angles. In a game with a [free pointer](playability.md#play-by-pointing), they are its place in the view. |
 | `held` | Buttons down during this tick. Repeat these on every tick they are held. |
 | `pressed`, `released` | Edges since the previous tick. A quick tap may set both even when `held` is empty. |
 

@@ -46,7 +46,7 @@ internal static class Icons
             }
             foreach (uint i in indices) faces.Add(first + (int)i);
         }
-        float scale = fine * 1.02f / Max(high.X - low.X, high.Y - low.Y);
+        float scale = fine * .97f / Max(high.X - low.X, high.Y - low.Y);
         var middle = (low + high) / 2;
         var depth = new float[fine * fine];
         var color = new Vector4[fine * fine];

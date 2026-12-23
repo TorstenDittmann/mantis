@@ -11,7 +11,7 @@ internal enum Phase { Title, Build, Feast, Free }
 
 internal readonly record struct News(Kind Kind, string Head, string Detail, int Tick)
 {
-    public const int Length = 210;
+    public const int Length = 200;
 }
 
 /// <summary>
@@ -82,7 +82,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     internal bool Choosing { get; private set; }
     internal bool BookOpen { get; private set; }
     /// <summary>The choice waits until the mist has gone.</summary>
-    internal bool Asking => Choosing && Tick - LandTick > 170 && _phase == Phase.Build;
+    internal bool Asking => Choosing && Tick - LandTick > 270 && _phase == Phase.Build;
     internal bool Bare { get; private set; }
     internal int BareTick { get; private set; }
     internal (Find Find, Piece? With)? Chance { get; private set; }
@@ -385,7 +385,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     }
 
     private void Tell(Kind kind, string head, string detail) =>
-        _told.Add(new(kind, head, detail, Math.Max(Tick + 45, _told.Count > 0 ? _told[^1].Tick + News.Length + 12 : 0)));
+        _told.Add(new(kind, head, detail, _told.Count > 0 && _told[^1].Tick > Tick ? _told[^1].Tick + 120 : Tick + 45));
 
     /// <summary>Choose what the village is known for. Its piece earns more from now on, and one comes as a gift.</summary>
     private void Settle(int fame)

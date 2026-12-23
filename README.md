@@ -42,6 +42,8 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 [Oathbreaker](samples/Oathbreaker) is a third-person sword fighting game in a vampire's castle, with two ways in, a hall that comes down around you and two endings. Its armour, castle, cloth, movement, sounds and music are all made by code in this repository.
 
+[Pahad](samples/Pahad) is a cosy village builder on a hillside in Nepal, played with a mouse or a finger. Its models, music and sounds are made by code.
+
 ## Quickstart
 
 Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.11), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.

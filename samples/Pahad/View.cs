@@ -588,21 +588,21 @@ internal sealed class View
     private static readonly ParticleEffect Gleam = new()
     {
         Capacity = 420, Rate = 130, Duration = 2.4f, Lifetime = new(1.2f, 2.6f), Shape = ParticleShape.Disc, ShapeSize = new(3.2f), Spread = .5f, Speed = new(1.2f, 4.4f), Gravity = new(0, .5f, 0), Drag = .8f,
-        Size = new(.06f, .17f), Opacity = new(0, 1, .7f, 0), StartColor = new(1, .8f, .36f), EndColor = new(1, .5f, .12f), Look = ParticleLook.Glow
+        Size = new(.09f, .24f), Opacity = new(0, 1, .7f, 0), StartColor = new(1, .62f, .16f), EndColor = new(1, .36f, .05f), Look = ParticleLook.Glow
     };
 
     /// <summary>Dust where a piece lands, and gold in the mist where the hill opens.</summary>
     private void Bursts(ProjectGame game, Scene scene, float tick, float time)
     {
         int last = game.Pieces.Count > 0 ? game.Pieces[^1].Id : -1;
-        if (last >= 0 && game.Pieces[^1] is var p && tick - p.Tick is >= 13 and < 30 && _dusty != p.Tick)
+        if (last >= 0 && game.Pieces[^1] is var p && tick - p.Tick is >= 13 and < 80 && _dusty != p.Tick)
         {
             _dusty = p.Tick;
             _dust.Clear();
-            _dust.Add(new(Dust, (uint)p.Id + 900, new(p.At.X, p.Floor + .2f, p.At.Y), time));
+            _dust.Add(new(Dust, (uint)p.Id + 900, new(p.At.X, p.Floor + .2f, p.At.Y), (p.Tick + 13) / 60f));
         }
         float since = tick - game.LandTick;
-        if (since is >= 0 and < 20 && _burstLand != game.LandTick)
+        if (since is >= 0 and < 330 && _burstLand != game.LandTick)
         {
             _burstLand = game.LandTick;
             _burst.Clear();
@@ -612,7 +612,7 @@ internal sealed class View
                 float a = i * 2.4f, r = 8 + i * .1f;
                 Vector2 at = Hill.Heart + new Vector2(Cos(a), Sin(a)) * r;
                 if (Hill.Inside(game.Lands, at) < 2 || Abs(Hill.Inside(game.Lands - 1, at) + 2) > 1.6f || _burst.Any(b => Vector2.Distance(new(b.Position.X, b.Position.Z), at) < 5)) continue;
-                _burst.Add(new(Gleam.Brighten(4), (uint)(800 + i), Hill.On(at, .8f), time));
+                _burst.Add(new(Gleam.Brighten(1.5f), (uint)(800 + i), Hill.On(at, .8f), game.LandTick / 60f));
             }
         }
         if (since is < 0 or > 330) _burst.Clear();
@@ -769,7 +769,7 @@ internal sealed class View
                 for (int k = 0; k < 4; k++)
                 {
                     float a = Tau * k / 4 + .5f;
-                    lights.Add(LocalLight.Point(Hill.On(Hill.Heart) + new Vector3(Sin(a) * 4.2f, 1.7f, Cos(a) * 4.2f), warm * bright * 2.1f * (.93f + .07f * Sin(time * 8 + k * 2)), 11));
+                    lights.Add(LocalLight.Point(Hill.On(Hill.Heart) + new Vector3(Sin(a) * 4.2f, 1.7f, Cos(a) * 4.2f), warm * bright * 1.35f * (.93f + .07f * Sin(time * 8 + k * 2)), 11));
                 }
             if (feast)
                 for (int k = 0; k < game.People.Count && k < 30; k += 5)
@@ -797,7 +797,7 @@ internal sealed class View
             for (int k = 0; k < 4; k++)
             {
                 float a = Tau * k / 4 + .8f;
-                _sparks.Add(new(Fountain.Brighten(3), (uint)(70 + k), Hill.On(Hill.Heart + new Vector2(Sin(a), Cos(a)) * 7.8f, .15f), time));
+                _sparks.Add(new(Fountain.Brighten(3), (uint)(70 + k), Hill.On(Hill.Heart + new Vector2(Sin(a), Cos(a)) * 7.8f, .15f), time - (since - ProjectGame.MarchEnd + 40) / 60));
             }
         foreach (var spark in _sparks)
         {

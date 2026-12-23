@@ -133,7 +133,7 @@ internal sealed class Interface
         }
         int lands = game.Lands, start = lands >= 3 ? ProjectGame.Prices[2] : ProjectGame.Prices[lands - 1], to = lands >= 3 ? ProjectGame.Goal : ProjectGame.Prices[lands];
         int have = Math.Clamp(game.Marigolds - start, 0, to - start), all = to - start, fresh = last?.Marigolds ?? 0;
-        float step = Min(10.5f, Min(_hud.Width - 44, 260) / all), petal = Min(4.4f, step * .54f), width = Max(132, step * all + 24);
+        float step = Min(10.5f, Min(_hud.Width - 44, 176) / all), petal = Min(4.4f, step * .54f), width = Max(132, step * all + 24);
         var gift = game.NextGift;
         Paper_(new(10, 10, width, gift != null ? 66 : 45), 9);
         // The number follows the flowers.
@@ -212,10 +212,10 @@ internal sealed class Interface
     {
         _hud.Panel(new(box.X + .5f, box.Y + 2, box.Width, box.Height), new(new(.16f, .08f, .03f, .26f * shown), default, 0, 7));
         _hud.Panel(box, new(Fade(Tint(card), shown), card.Gold ? Fade(new(.86f, .55f, .1f, 1), shown) : Fade(Edge, shown), card.Gold ? 1.6f : .7f, 7));
-        float size = (box.Height - name - 4.4f) * pop;
+        float size = (box.Height - name - 6.6f) * pop;
         // A narrow card is one that is turning over.
         float squeeze = box.Width / box.Height;
-        if (size > 1) _hud.Image(new(box.X + (box.Width - size * squeeze) / 2, box.Y + 1.5f + (box.Height - name - 4.4f - size) / 2, size * squeeze, size), _pictures[card.Kind].At(turn), tint: new(1, 1, 1, shown));
+        if (size > 1) _hud.Image(new(box.X + (box.Width - size * squeeze) / 2, box.Y + 1.5f + (box.Height - name - 6.6f - size) / 2, size * squeeze, size), _pictures[card.Kind].At(turn), tint: new(1, 1, 1, shown));
         if (pop > .6f && squeeze > .9f) Center(box.X + box.Width / 2, box.Y + box.Height - name - 4.2f, Rules.Name(card.Kind), _strong with { Size = name, Color = Fade(Ink, shown) }, box.Width + 20);
     }
 
@@ -427,7 +427,7 @@ internal sealed class Interface
             float shown = Ease((age - 8) / 8) * Ease((130 - age) / 34), t = age - 8, size = 13 * (1 - Exp(-t * .17f) * Cos(t * .22f)), rise = 10 + 14 * Ease(t / 30) + Max(0, age - 90) * .5f;
             string text = last is { New: true, Find: { } find } ? Finds.Name(find) : game.Said.Tick == last.Tick ? game.Said.Text : "";
             float half = text.Length > 0 && size > 1 ? Wide(text, _strong with { Size = size }) / 2 : 0;
-            float x = Math.Clamp(from.X, Min(half + 8, middle), Max(_hud.Width - half - 8, middle)), y = Math.Clamp(from.Y, 128, 250) - rise;
+            float x = Math.Clamp(from.X, Min(half + 8, middle), Max(_hud.Width - half - 8, middle)), y = Math.Clamp(from.Y, _hud.Width < 470 ? 156 : 128, 250) - rise;
             if (half > 0)
             {
                 foreach (var (dx, dy) in (ReadOnlySpan<(float, float)>)[(-.7f, 0), (.7f, 0), (0, -.7f), (.5f, 1)])
@@ -435,8 +435,8 @@ internal sealed class Interface
                 Center(x, y, text, _strong with { Size = size, Color = Fade(new(1, .93f, .74f, 1), shown) }, 600);
             }
         }
-        if (_tick - game.LandTick is >= 0 and < 260 and var since)
-            Banner(middle, 92, "The mist lifts", game.Lands == 2 ? "There is room up the hill and over the bridge" : "The whole hill is yours to build on", Ease(since / 30) * Ease((260 - since) / 40));
+        if (_tick - game.LandTick - 76 is >= 0 and < 190 and var since)
+            Banner(middle, 92, "The mist lifts", game.Lands == 2 ? "There is room up the hill and over the bridge" : "The whole hill is yours to build on", Ease(since / 30) * Ease((190 - since) / 40));
         // The first steps, one at a time.
         string? help = game.Phase == Phase.Free ? (game.Since < 420 ? "Every piece is yours now. The sun button changes the hour." : null) : game.Pieces.Count switch
         {
@@ -467,11 +467,14 @@ internal sealed class Interface
     {
         foreach (var news in game.Told)
         {
-            float age = _tick - news.Tick;
-            if (age is < 0 or >= News.Length) continue;
-            float shown = Ease(age / 16) * Ease((News.Length - age) / 20), fit = Min(1, (_hud.Width - 60) / Max(1, Wide(news.Detail, _text)));
+            float age = _tick - news.Tick, end = News.Length;
+            // The next one takes over.
+            foreach (var other in game.Told) if (other.Tick > news.Tick) end = Min(end, other.Tick - news.Tick);
+            if (age < 0 || age >= end) continue;
+            float shown = Ease(age / 16) * Ease((end - age) / 16), fit = Min(1, (_hud.Width - 60) / Max(1, Wide(news.Detail, _text)));
             float wide = Max(Wide(news.Head, _strong), Wide(news.Detail, _text) * fit) + 50, y = (_hud.Width < 470 ? 82 : 10) - 26 * (1 - shown), x = (_hud.Width - wide) / 2;
-            if (_hud.Width >= 470) x = Max(x, 0);
+            // Beside the garland, which is at most 214 wide.
+            if (_hud.Width >= 470) x = Max(x, 222);
             Paper_(new(x, y, wide, 36), 10, shown);
             float size = 30 * (1 - Exp(-age * .12f) * Cos(age * .25f));
             if (size > 1) _hud.Image(new(x + 21 - size / 2, y + 18 - size / 2, size, size), _pictures[news.Kind].At(Ease(age / 70)), tint: new(1, 1, 1, shown));
@@ -482,7 +485,7 @@ internal sealed class Interface
 
     private void Choose(ProjectGame game)
     {
-        float middle = _hud.Width / 2, since = _tick - game.LandTick - 170;
+        float middle = _hud.Width / 2, since = _tick - game.LandTick - 270;
         _hud.Panel(new(-2, -2, _hud.Width + 4, 364), new(new(.16f, .08f, .04f, .4f * Ease(since / 20)), default, 0, 0));
         Banner(middle, 80, "What is your village known for?", "One piece comes as a gift, and earns more from now on", Ease(since / 24));
         for (int i = 0; i < ProjectGame.Fames.Length; i++)
@@ -530,7 +533,7 @@ internal sealed class Interface
     private void Banner(float middle, float y, string heading, string detail, float shown)
     {
         if (shown <= 0) return;
-        float fit = Min(1, _hud.Width / 300);
+        float fit = Min(1, (_hud.Width - 16) / Max(Wide(heading, _strong with { Size = 27 }), Wide(detail, _text with { Size = 11 }) + 1));
         foreach (var (off, color) in (ReadOnlySpan<(float, Vector4)>)[(1, new(.16f, .08f, .04f, .5f * shown)), (0, Fade(White, shown))])
         {
             Center(middle + off, y + off, heading, _strong with { Size = 27 * fit, Color = color }, 700);
