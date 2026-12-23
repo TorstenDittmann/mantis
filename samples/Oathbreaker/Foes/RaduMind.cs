@@ -16,8 +16,8 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     public const int Lead = 28;
     /// <summary>The share of his health at which he stops being polite, and the one he keeps until the roof is open.</summary>
     public const float Smashes = .66f, Keeps = .30f;
-    /// <summary>If the hall will not break, the fight goes on without the morning.</summary>
-    private const int Patience = 60 * 80;
+    /// <summary>So long he fights for the roof, and so long he lets himself be hit without falling. Then he brings the hall down himself.</summary>
+    private const int Patience = 60 * 70, Pride = 60 * 12;
 
     private static readonly Plan[] Courteous =
     [
@@ -38,7 +38,7 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
 
     // The pillar that he means to cut down, and since when he has been on his way there.
     private int _pillar = -1, _walks; private Ruin? _hall; private readonly int[] _barred = new int[10]; private bool _turnabout;
-    private (Plan What, int At)? _next; private int _patience = 70, _cover, _since, _bowed = -1; private float _nerve = 1; private Vector3 _shade; private bool _lit;
+    private (Plan What, int At)? _next; private int _patience = 70, _cover, _since, _held, _last = -1, _bowed = -1; private float _nerve = 1; private Vector3 _shade; private bool _lit;
 
     protected override BehaviorNode<Mind> Fight() => Selector("fights",
         Sequence("greeting", Condition("has not bowed", m => ((RaduMind)m).Bows()), Action("bows", _ => BehaviorStatus.Running)),
@@ -77,10 +77,21 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         if (Self.Kind != Radu.Burning && facts.Contains("radu-burns")) { Forget(); GiveUp(); Self.Change(Radu.Burning); Self.Floor = 0; Self.Health = Min(Self.Health, Self.HealthMost * (Keeps + .04f)); _patience = 40; return false; }
         if (Self.Kind == Radu.Fury)
         {
-            // He would wait forever for a roof that nobody can break.
-            if (World.Tick - _since > Patience) Self.Floor = 0; if (Self.Motion == Radu.Unveil) return Self.At < Radu.Unveil.Next;
+            _hall ??= World.Level.Places.OfType<Inside>().FirstOrDefault()?.Ruin; _held = Self.Health <= Self.Floor + 1 ? _held + 1 : 0;
+            // Without a hall there is no morning to wait for.
+            if (_hall == null && World.Tick - _since > Patience) Self.Floor = 0;
+            if (_hall?.Fallen < Ruin.Enough && _last < 0 && Free && (_held > Pride || World.Tick - _since > Patience)) { Forget(); GiveUp(); Self.Start(Radu.Unveil); _last = World.Tick; }
+            if (_last >= 0) Breaks(); if (Self.Motion == Radu.Unveil) return Self.At < Radu.Unveil.Next;
         }
         return false;
+    }
+
+    // He opens his wings a second time, and what still carries the roof breaks, one pillar after the other. None of them falls toward the knight.
+    private void Breaks()
+    {
+        int t = World.Tick - _last - 52; if (t < 0 || t % 38 != 0 || _hall!.Fallen >= Ruin.Enough) return; int next = -1; float best = 1e9f;
+        for (int p = 0; p < 10; p++) { float far = Vector3.Distance(HallStones.Foot(p), Self.Feet); if (_hall.State(p) < 2 && far < best) (best, next) = (far, p); }
+        var foot = HallStones.Foot(next); var away = Flat(foot - Hero.Feet); away = away.LengthSquared() > .04f ? Vector3.Normalize(away) : Vector3.UnitZ; _hall.Strike(World, foot + new Vector3(0, 2.4f, 0) - away * .7f, away, Ruin.Terrible + 1);
     }
 
     private void Forget() { _next = null; _pillar = -1; Self.Omen = null; }
@@ -102,11 +113,13 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         float want = Math.Clamp(Distance, plan.Near + .4f, Max(plan.Near + .5f, plan.Far - .5f)); if (Distance > want + .1f) return Closer(); Circle(want - .3f, want + .4f, Pace.Walk, .6f); return BehaviorStatus.Running;
     }
     // Rubble lies between the two, or the knight stands on a stone that nobody can walk up to. Then he flies.
-    private int _shut; private static readonly Plan Over = new("over the rubble", [Act.SpecialA], 0, 99);
+    private int _shut, _looked; private static readonly Plan Over = new("over the rubble", [Act.SpecialA], 0, 99);
     private bool Shut()
     {
-        if (Self.Kind == Radu.Duel || Distance < 1.7f || Clear) { _shut = 0; return false; } if (!Free) return false;
-        if (World.Tick % 15 == 0) _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; return _shut > 2;
+        if (Self.Kind == Radu.Duel || Distance < 1.3f || Pack.Straight(Self.Feet, Hero.Feet)) { _shut = 0; return false; }
+        if (!Free) return false; if (World.Tick - _looked >= 15) { _looked = World.Tick; _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; }
+        // Someone close by whom he sees, as one with his back to a wall, can mostly be struck from here.
+        return _shut > (Clear ? 12 : 2);
     }
     private BehaviorStatus Fly() { _shut = 0; _next = (Self.Kind == Radu.Fury ? Over : Over with { Acts = [Act.SpecialC] }, World.Tick + Lead); Self.Omen = (Radu.Wings, World.Tick + Lead); return Await(); }
 

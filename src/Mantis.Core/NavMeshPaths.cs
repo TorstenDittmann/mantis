@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Mantis.Core;
 
@@ -51,30 +52,38 @@ public sealed partial class NavMesh
     // ---- Shortest path (Polyanya, Cui, Harabor and Grastien 2017). A search node is a root point and the part of
     // a portal that it sees. The path only turns at corners of blocked areas, so the result needs no smoothing.
 
-    private sealed class Node(Node? parent, Link link, Root root, double g, double lo, double hi)
+    private sealed class Node
     {
-        public readonly Node? Parent = parent;
-        public readonly Link Link = link;
-        public readonly Root Root = root;
-        public readonly double G = g, Lo = lo, Hi = hi;
+        public Node? Parent;
+        public Link Link = null!;
+        public Root Root;
+        public double G, Lo, Hi;
         public bool Final;
     }
 
     private readonly record struct Root(float X, float Z, float Y);
 
+    // The working memory of a search, kept for the next one. A search can open thousands of nodes.
+    private readonly PriorityQueue<Node, (double, int)> _open = new();
+    private readonly List<Node> _nodes = [];
+    private readonly Dictionary<Root, double> _roots = [];
+    private readonly Dictionary<(Root, Link), int> _seen = [];
+    private readonly List<(double Lo, double Hi, double G, int Before)> _intervals = [];
+
     private NavPath Search(Cell start, Vector3 from, Cell goal, Vector3 to, bool complete)
     {
         if (start == goal) return new([from, to], (float)Distance(from.X, from.Z, to.X, to.Z), complete);
-        var open = new PriorityQueue<Node, (double, int)>();
-        var roots = new Dictionary<Root, double>();
-        var seen = new Dictionary<(Root, Link), List<(double Lo, double Hi, double G)>>();
+        _open.Clear();
+        _roots.Clear();
+        _seen.Clear();
+        _intervals.Clear();
         int order = 0;
         var origin = new Root(from.X, from.Z, from.Y);
         foreach (var link in start.Links) Push(null, link, origin, 0, link.Lo, link.Hi);
-        while (open.TryDequeue(out var node, out _))
+        while (_open.TryDequeue(out var node, out _))
         {
             if (node.Final) return Trace(node);
-            if (roots[node.Root] < node.G - Slack) continue;
+            if (_roots[node.Root] < node.G - Slack) continue;
             var (link, root) = (node.Link, node.Root);
             var cell = link.To;
             // Turning is possible only at a true corner, and only if this node still reaches it.
@@ -106,7 +115,7 @@ public sealed partial class NavMesh
             void Finish(Root r, double g)
             {
                 double total = g + Distance(r.X, r.Z, to.X, to.Z);
-                open.Enqueue(new(node, link, r, total, node.Lo, node.Hi) { Final = true }, (total, order++));
+                Open(node, link, r, total, node.Lo, node.Hi, true, total);
             }
         }
         // Rounding could only cause this at an opening as narrow as the smallest portal. Stay put.
@@ -116,15 +125,24 @@ public sealed partial class NavMesh
         {
             // The slack at a cut can show the very end of a portal that leads back. A straight line cannot take it.
             if ((link.At - (link.AlongZ ? root.X : root.Z)) * link.Side < 0) return;
-            double known = roots.GetValueOrDefault(root, double.PositiveInfinity);
+            double known = _roots.GetValueOrDefault(root, double.PositiveInfinity);
             if (known < g - Slack) return;
-            roots[root] = Math.Min(known, g);
+            _roots[root] = Math.Min(known, g);
             // Several equally long routes can reach one root. Expand each visible interval once.
-            if (!seen.TryGetValue((root, link), out var intervals)) seen[(root, link)] = intervals = [];
-            foreach (var i in intervals)
-                if (lo >= i.Lo - Slack && hi <= i.Hi + Slack && g >= i.G - Slack) return;
-            intervals.Add((lo, hi, g));
-            open.Enqueue(new(parent, link, root, g, lo, hi), (g + Estimate(root, link, lo, hi), order++));
+            ref int last = ref CollectionsMarshal.GetValueRefOrAddDefault(_seen, (root, link), out bool met);
+            for (int i = met ? last : -1; i >= 0; i = _intervals[i].Before)
+                if (lo >= _intervals[i].Lo - Slack && hi <= _intervals[i].Hi + Slack && g >= _intervals[i].G - Slack) return;
+            _intervals.Add((lo, hi, g, met ? last : -1));
+            last = _intervals.Count - 1;
+            Open(parent, link, root, g, lo, hi, false, g + Estimate(root, link, lo, hi));
+        }
+
+        void Open(Node? parent, Link link, Root root, double g, double lo, double hi, bool final, double estimate)
+        {
+            if (order == _nodes.Count) _nodes.Add(new());
+            var node = _nodes[order];
+            (node.Parent, node.Link, node.Root, node.G, node.Lo, node.Hi, node.Final) = (parent, link, root, g, lo, hi, final);
+            _open.Enqueue(node, (estimate, order++));
         }
 
         double Estimate(Root root, Link link, double lo, double hi)
@@ -211,11 +229,12 @@ public sealed partial class NavMesh
     // both by walking around the point and by probing near it, where edges can differ by a rounding error.
     private bool Corner(Link link, bool high)
     {
-        if (link.CornerVersion != _version)
+        // A change of the ground makes new links in its tile and in those around it, which is as far as a corner looks.
+        if (!link.CornersKnown)
         {
             link.LoCorner = Test(link, false);
             link.HiCorner = Test(link, true);
-            link.CornerVersion = _version;
+            link.CornersKnown = true;
         }
         return high ? link.HiCorner : link.LoCorner;
 
