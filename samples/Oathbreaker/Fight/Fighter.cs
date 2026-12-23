@@ -620,7 +620,7 @@ internal sealed class Fighter
     /// <summary>Something heavy falls on this one, such as a piece of the vault. No guard helps against it.</summary>
     public void Crush(World world, Vector3 way, float damage)
     {
-        if (!Alive || Doing == Doing.Caught) return; Lose(damage); _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
+        if (!Alive || Untouchable || Doing == Doing.Caught) return; Lose(damage); _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
         if (Health <= 0) { Fell(world, way * 2, null); return; }
         Stance -= damage / Max(1, Kind.Weight); if (Stance <= 0 && Doing != Doing.Broken) Break(world, this, way); else if (Kind.Weight < 3) Throw(world, Heft.Heavy, way, way, this);
     }

@@ -82,7 +82,7 @@ internal static class Blows
     {
         Cost = 28, Next = 84, Free = 88, Aim = 43, Turn = 6, Reach = 1.46f, Charge = (28, 42), Steady = (18, 55), Yield = 30, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
         Cuts = [new(41, 51, 88, 84) { Stop = 20, Push = 2.4f, Flings = 2.6f, Heft = Heft.Heavy }], Way = [new(16, -.12f), new(28, -.15f), new(46, .96f), new(59, 1.16f)],
-        Steps = [new(Foot.Right, 5, 17, -.20f, -.34f, -62), new(Foot.Left, 29, 43, .16f, .46f, 6, .13f), new(Foot.Right, 60, 78, -.16f, -.24f, -40)],
+        Steps = [new(Foot.Right, 5, 17, -.20f, -.34f, -62), new(Foot.Left, 29, 43, .16f, .46f, 6, .13f), new(Foot.Right, 44, 57, -.20f, -.38f, -56, .035f), new(Foot.Right, 72, 88, -.16f, -.24f, -40)],
         Keys =
         [
             new(8) { Hips = V(-.050f, .895f, -.08f), Pelvis = V(-30, 2, 0), Chest = V(-37, 4, 2), Hand = V(-.27f, -.12f, .20f), Point = V(-.25f, .85f, .45f), Fist = V(.15f, 1.18f, .41f) },
