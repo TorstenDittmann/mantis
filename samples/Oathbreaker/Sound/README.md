@@ -24,7 +24,7 @@ A new line in the script needs its phonemes in `Lines.cs` under the same id. Wit
 
 `Soundscape` turns cues into sounds. Call `world.Say("clash", at, direction, strength, who, by)` and it is heard. The list of names is at the top of the class. A family such as `clash_0` to `clash_8` never plays the same take twice in a row.
 
-The air of a blade is loudest where it lands. `Soundscape.Coil` reads the ticks of the cut from the move and starts the rush of air that much earlier, so a new move needs no timing for its sound. The body behind a hard blow is the `thud`, and `dent` when it meets plate. Both grow with the strength of the cue.
+The air of a blade is loudest where it lands. `Soundscape.Coil` reads the ticks of the cut from the move and starts the rush of air that much earlier, so a new move needs no timing for its sound. A hard blow is made in `Soundscape.Slam`: a dry `crack` in the first instant, a deep `thud`, `dent` when it meets plate, a second crunch when both bodies come free of it, and `boom` from the walls for the heaviest. All of it grows with the strength of the cue. While the bodies hang on the blade, wind and music step back.
 
 `Music` picks the piece and keeps it in time. Layers of a piece start together and loop together, and change only where a bar begins.
 
@@ -48,4 +48,4 @@ OATH_SOUND=audition mantis sequence --project samples/Oathbreaker --out /tmp/a -
 OATH_SOUND=log OATH_RUN=down mantis sequence --project samples/Oathbreaker --out /tmp/b --until 36000 --stride 36000 --audio /tmp/b.wav  # a whole run, and what the music did
 ```
 
-Ten minutes of play measure about -20 LUFS. Quiet places lie near -32 and duels near -20.
+Ten minutes of play measure about -22 LUFS. The rest is room for hard blows: raise the mix, and the limiter takes it from them. Quiet places lie near -32 and duels near -20.
