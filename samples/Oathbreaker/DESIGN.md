@@ -1,6 +1,6 @@
 # Oathbreaker: the shared design
 
-A third-person sword fighting game of 15 to 20 minutes, made to show everything Mantis can do. It runs on the desktop and in the browser. You can win, lose and replay it. Everyone who builds a piece reads this first. The game's owner asked for "comobat, scenery, cinematics, gameplay, story, aaa graphics, sounds and everything", models that are "top top notch", mechanics of AAA quality, and "a vampire setting, and a castle like Dracula from the movie".
+A third-person sword fighting game of 8 to 20 minutes, made to show everything Mantis can do. It runs on the desktop and in the browser. You can win, lose and replay it. Read this before you change a piece of it.
 
 ## The story
 
@@ -25,7 +25,7 @@ The knight's helmet (`OATH_STAGE=armoury`) sets the bar: every edge is turned, e
 
 - **Models** are ours, written as text for Sculta or generated in C#. No downloaded models. Photo-scanned ground, rock and plant *materials* under CC0 are allowed with a note of source and license, generated ones are preferred. No bare realistic faces: helmets, hoods, masks, bandages, shadow.
 - **Shape before surface.** First a silhouette that reads at 30 metres, then forms, then detail. Nothing is a plain box: stones are chipped, joints are uneven, timber sags. Nothing floats and nothing passes through anything.
-- **Judge pictures, not code.** After each step take pictures from the player's height with `look.sh`, look at them critically next to what a big studio ships, write down the three worst things and fix them. Repeat until you would put it on the box.
+- **Judge pictures, not code.** After each step take pictures from the player's height with `mantis capture`, look at them critically next to what a big studio ships, write down the three worst things and fix them.
 - **Play is a rule machine.** Everything in ticks is deterministic: no clock, no unseeded randomness, no reading from drawing. Solids match what is drawn to 5 cm wherever a body can touch.
 - **Budget for a middling gaming PC at 1440p and 60 frames:** 3 million triangles and 900 draws in view, the knight 250,000 triangles, a foe 100,000, 40 lamps in view of which 6 cast shadows. Use `LodGroup`, `ResidentScene` and instances. A software renderer cannot measure frame rates, so count.
 
@@ -49,7 +49,7 @@ A brazier is a checkpoint: it fills your health and flasks. Death brings you bac
 
 | Piece | Folder | Does |
 | --- | --- | --- |
-| Lead and knight | `Body/`, `Knight/`, `Art/knight/`, `Game.cs`, `World.cs`, `Layout.cs`, `Studio.cs` | Shared contracts, skeleton, the knight, joining and playtests |
+| Shared parts and the knight | `Body/`, `Knight/`, `Art/knight/`, `Game.cs`, `World.cs`, `Layout.cs`, `Studio.cs` | Contracts, skeleton, the knight, the cloaks, joining it all |
 | Fight | `Fight/` | `Fighter`, moves and their animation, hits, parries, player control, camera, climbing |
 | Foes | `Foes/`, `Art/foes/` | Thralls, strigoi, fallen brothers and Radu: models, moves, minds, where they wait |
 | Outside | `Outside/`, `Art/outside/` | Pass, bridge, gatehouse, ward, walls, tower, the castle's mass, rock and masonry surfaces |
@@ -58,12 +58,11 @@ A brazier is a checkpoint: it fills your health and flasks. Death brings you bac
 | Sound | `Sound/`, `Art/sound/` | Effects, beds, rooms, music, voices |
 | Story | `Story/`, `Art/story/` | Opening, cutscenes, ending, dialogue text, objectives, checkpoints, HUD, menus, pause |
 
-Rules that keep eight people out of each other's way:
+Rules that keep the pieces apart:
 
-- Change only your own folder. Need something from a shared file or another folder? A small additive change is fine: say so in the pull request. Anything larger, message the lead's thread.
-- Your recipe is `Art/recipes/<piece>.json` with paths relative to `Art/`. Prefix your names with your piece, such as `inside_velvet`. `Art/prepare.json` and `Assets/` are generated and stay out of Git for now.
-- Everything is namespace `MantisProject`, `internal`, and follows the engine's style: short doc comments in plain English, single-file C# tools instead of Python, no new packages.
-- Something happened? Call `world.Say("clash", at, direction, strength, who)`. Sound, effects, rumble and camera listen. The names so far: `swing`, `hit`, `clash`, `parry`, `break`, `step`, `land`, `fall`, `roar`, `bell`, `gate`, `door`, `rubble`, `flame`, `drink`, `howl`, `bat`. Add your own.
-- Branch from `torsten/project-thread-rx315s` and open your pull request **against that branch**, not `main`. Push early: the first useful version within the first hour, then small pull requests often.
-- **Merge your own pull requests** into that branch, nobody has to approve them. Before each merge: merge that branch into yours and resolve conflicts, run `Art/recipes.cs` and `mantis prepare`, then `mantis run --project samples/Oathbreaker --verify` must pass and `look.sh` must show your stage and one other without errors. If the shared branch is broken, whoever sees it first fixes it. Only the lead merges that branch into `main`.
-- Tools for a fresh container: `/mnt/project-files/oathbreaker/setup.sh` and `look.sh`. `OATH_STAGE`, `OATH_EYE` and `OATH_GREY` are explained in `Studio.cs`.
+- Every piece keeps to its own folder. The shared files stay small.
+- A piece's recipe is `Art/recipes/<piece>.json` with paths relative to `Art/`, and its assets start with its name, such as `inside_velvet`. `Art/recipes.cs` joins them. `Art/prepare.json` and `Assets/` are generated and stay out of Git.
+- Everything is namespace `MantisProject` and `internal`, with short doc comments in plain English and single-file C# tools.
+- Something happened? Call `world.Say("clash", at, direction, strength, who)`. Sound, effects, rumble and camera listen.
+- `Studio.cs` explains the variables that start the game in any place, such as `OATH_STAGE=hall`.
+- After a change, `mantis run --project samples/Oathbreaker --verify` and both ways of `Art/story/walk.cs` must pass, and `Art/story/looks.cs` must find no shader that comes late.

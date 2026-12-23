@@ -43,7 +43,7 @@
     </ItemGroup>
     <DownloadFile Condition="!Exists('$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)')"
                   SourceUrl="https://github.com/gfx-rs/wgpu-native/releases/download/$(WgpuVersion)/wgpu-%(_WgpuWanted.Asset)-release.zip"
-                  DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" DestinationFileName="wgpu.zip" Retries="3" />
+                  DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" DestinationFileName="wgpu.zip" Retries="3" Timeout="600000" />
     <VerifyFileHash Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip')"
                     File="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip" Hash="%(_WgpuWanted.Hash)" />
     <Unzip Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip')"
