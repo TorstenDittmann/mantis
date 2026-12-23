@@ -68,7 +68,7 @@ internal static class Relics
             uint first = (uint)points.Count; for (int j = 0; j <= Along; j++) for (int i = 0; i <= Around; i++) { float a = i * Tau / Around, b = j * PI / Along; var n = new Vector3(Cos(a) * Sin(b), Sin(a) * Sin(b), -Cos(b)); points.Add(new(at + n * .0098f, n, new(at + n * .0098f, .5f), new(1, .5f + .5f * n.Z))); }
             for (uint j = 0; j < Along; j++) for (uint i = 0; i < Around; i++) { uint p = first + j * (Around + 1) + i; index.AddRange([p, p + Around + 2, p + 1, p, p + Around + 1, p + Around + 2]); }
         }
-        return new([.. points], [.. index]) { Shading = Wardrobe.Shared["foes_ember"] };
+        return new([.. points], [.. index]) { Shading = Wardrobe.Shared["foes_gaze"] };
     }
 
     /// <summary>The point on the unposed armour goes where the shader looks for it, because a file cannot hold it in a color.</summary>

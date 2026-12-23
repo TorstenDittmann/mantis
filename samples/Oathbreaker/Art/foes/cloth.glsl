@@ -49,7 +49,7 @@ void surface(inout Surface s, SurfaceInput i) {
         q = vec3(m.x, tip * .05, part * 3.7); vec3 color = thread.rgb * (.70 + .60 * own) * (.70 + .45 * tip) * (.8 + .4 * noise3(vec3(cell, tip * 9., part)));
         float stain = smoothstep(.36, .62, paint * .95 + .42 * (noise3(vec3(m.x * 40., tip, part)) - .5)); color = mix(color, dirt.rgb, dirt.a * clamp(.55 * (1. - open) + .5 * (1. - tip) * (own - .3) + .5 * smoothstep(.75, .05, high), 0., 1.)); color = mix(color, blood.rgb, blood.a * stain);
         float white = look.y * smoothstep(.5, .9, up * .8 + .6 * (own - .5) + .3 * tip) * smoothstep(.45, .85, open) * smoothstep(1.0, 1.4, high); color = mix(color, vec3(.60, .65, .72), white);
-        s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = .72; s.occlusion = mix(1., open, .7); s.translucency = thread.rgb * .12;
+        s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = .72; s.occlusion = mix(1., open, .95); s.translucency = thread.rgb * .45 * (1. - stain);
         vec3 across = cross(wy, n) * mx.x + cross(n, wx) * my.x; s.normal = normalize(n + normalize(across * sign(dot(wx, cross(wy, n))) + 1e-9) * f * 1.1); ashes(s, 1. - i.instance.w, q); return;
     }
     vec2 yarn = m + .0045 * (vec2(noise3(q * 13.), noise3(q * 13. + 5.3)) - .5) + .0012 * (vec2(noise3(q * 70.), noise3(q * 70. + 5.3)) - .5);

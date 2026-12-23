@@ -18,17 +18,17 @@ internal sealed class Wardrobe
     {
         _assets = assets; var skin = new TextureMap(Tiles.Skin(512, 3), Anisotropy: 8); var weave = new TextureMap(Tiles.Weave(512, 5), Anisotropy: 8);
         var flesh = assets.Surface("foes_flesh").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), Bodies.Solid).With("hide", skin);
-        var cloth = assets.Surface("foes_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("weave", weave);
+        var cloth = assets.Surface("foes_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("weave", weave); var loose = assets.Surface("foes_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Loose).With("weave", weave);
         _looks["foes_flesh"] = flesh;
         _looks["foes_bone"] = flesh.With("pale", new Vector4(.42f, .34f, .20f, .28f)).With("dead", new Vector4(.028f, .020f, .014f, .9f)).With("look", new Vector4(.35f, 0, .5f, 1));
         _looks["foes_fang"] = flesh.With("pale", new Vector4(.52f, .43f, .27f, .24f)).With("dead", new Vector4(.120f, .058f, .024f, .40f)).With("look", new Vector4(.3f, 0, .6f, 1));
         _looks["foes_eye"] = flesh.With("pale", new Vector4(.05f, .012f, .006f, .12f)).With("look", new Vector4(0, 0, 0, 9));
         // Behind a visor there is no other light.
-        _looks["foes_ember"] = _looks["foes_eye"].With("look", new Vector4(5, 0, 0, 9));
+        _looks["foes_gaze"] = _looks["foes_eye"].With("look", new Vector4(3, 0, 0, 9));
         // Every cloth also comes as loose threads, for its torn edges and for wool that is still on the hide.
         void Cloth(string name, Vector3 thread, float tiles, float deep, float fuzz, float vary, float snow = 0, float worn = 0, float creased = .8f, float sort = 0, float dirt = .85f)
         {
-            var made = cloth.With("thread", new Vector4(thread, .94f)).With("span", new Vector4(tiles, deep, fuzz, vary)).With("dirt", new Vector4(.030f, .022f, .016f, dirt)); _looks[name] = made.With("look", new Vector4(sort, snow, worn, creased)); _looks[name + "_hair"] = made.With("look", new Vector4(name == "foes_fleece" ? 3 : 2, snow, 0, 0));
+            ShaderMaterial Dyed(ShaderMaterial made) => made.With("thread", new Vector4(thread, .94f)).With("span", new Vector4(tiles, deep, fuzz, vary)).With("dirt", new Vector4(.030f, .022f, .016f, dirt)); _looks[name] = Dyed(cloth).With("look", new Vector4(sort, snow, worn, creased)); _looks[name + "_hair"] = Dyed(loose).With("look", new Vector4(name == "foes_fleece" ? 3 : 2, snow, 0, 0));
         }
         Cloth("foes_linen", new(.320f, .280f, .215f), 30, .9f, .5f, .4f, 0, .20f, 1); Cloth("foes_wool", new(.330f, .290f, .226f), 17, .8f, .5f, .42f, .9f, .30f, 1); Cloth("foes_breeches", new(.170f, .138f, .106f), 16, .8f, .6f, .35f, 0, .24f, .9f); Cloth("foes_wraps", new(.210f, .182f, .140f), 18, .9f, .6f, .4f, 0, .20f, .5f);
         Cloth("foes_sack", new(.250f, .182f, .104f), 10, 1.1f, .3f, .6f, .8f, .22f, .7f); Cloth("foes_shawl", new(.150f, .018f, .013f), 14, .9f, .7f, .4f, 1, .24f, 1); Cloth("foes_coat", new(.150f, .172f, .205f), 16, .8f, .6f, .4f, .9f, .28f, 1);
