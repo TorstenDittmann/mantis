@@ -271,7 +271,8 @@ static class Harness
         Fan(smith, "leg_wing.L", (.100 + .097, .518, -.014), .060, .050, 180);
         smith.Bind("leg_wing.L", "knee.L");
         smith.Tube("leg_greave.L", leg, _ => .118, phi => .452 - .055 * Smooth(70, 150, Near(phi, 0)), (phi, y, v) =>
-            .0095 + .0058 * Pow(Max(0, 1 - Near(phi, 0) / 12), 1.25) * Smooth(1, .9, v) + .0060 * Smooth(.10, 0, v) + .0020 * Pow(Max(0, 1 - Near(phi, 90) / 3), 1) + .0020 * Pow(Max(0, 1 - Near(phi, 270) / 3), 1), 89, 36);
+            .0095 + .0058 * Pow(Max(0, 1 - Near(phi, 0) / 12), 1.25) * Smooth(1, .9, v) + .0060 * Smooth(.10, 0, v) + .0020 * Pow(Max(0, 1 - Near(phi, 90) / 3), 1) + .0020 * Pow(Max(0, 1 - Near(phi, 270) / 3), 1)
+            + .0042 * Pow(Max(0, 1 - Near(phi, 180) / 14), 1.25) * Smooth(.12, .30, v) * Smooth(1, .9, v), 89, 36);
         smith.Bind("leg_greave.L", "shin.L");
 
         // Two lames let the ankle bend between the greave and the foot.
@@ -306,6 +307,24 @@ static class Harness
             return V(.100 + (.0485 - .003 * v) * Sin(a) * r, y, -.022 + (.060 - .010 * v + .006 * Bell(v, .4)) * Cos(a) * r);
         }, Steel);
         smith.Bind("leg_heel.L", "foot.L");
+        // Spurs, because once he rode: a yoke around the heel, a neck, a star that turns, and a strap over the instep.
+        smith.Wire("brass_spur.L", 48, .0034, (.100, -.020), t =>
+        {
+            double k = 2 * t - 1, a = (180 + 90 * Clamp(k * 1.35, -1, 1)) * PI / 180, ahead = Max(0, Abs(k) - 1 / 1.35) * .150; return V(.100 + .0560 * Sin(a) - .010 * k * ahead / .04, .086 - .16 * ahead, -.020 + .0700 * Cos(a) + ahead);
+        });
+        smith.Wire("brass_spurneck.L", 14, .0036, (.100, .2), t => V(.100, .084 + .020 * t * t, -.088 - .044 * t));
+        smith.Add("brass_rowel.L", "union([box(0.0018,0.0370,0.0058) | rot(i*45,0,0) for i in range(4)] + [cyl(0.0068,0.0040,segs=20) | rot(0,90,0)]) | move(0.100,0.139,0.105)", 30);
+        smith.Plate("leather_spur.L", 9, Rows.Even(36), (u, v) => Foot(.022 + (u - .5) * .017, -84 + 168 * v, .0150 + .0010 * Sin(PI * u)), .0024);
+        var clasp = Foot(.022, 62, .0185); smith.Add("brass_spurclasp.L", $"box(0.0200,0.0220,0.0034) | cut(box(0.0125,0.0140,0.02)) | bevel(\"sharp\",0.0008) | rot(0,62,0) | move({Smith.N(clasp.X)},{Smith.N(clasp.Y)},{Smith.N(clasp.Z)})", 34);
+        foreach (string part in (string[])["brass_spur.L", "brass_spurneck.L", "brass_rowel.L", "leather_spur.L", "brass_spurclasp.L"]) smith.Bind(part, "foot.L");
+        // The greave opens at the inner side of the calf and is shut with two straps, and it turns on two hinges at the outer side.
+        foreach (var (at, n) in ((double, int)[])[(.335, 0), (.190, 1)])
+        {
+            smith.Wrap($"leather_calf{n}.L", leg, _ => (196, 300), _ => at - .0085, _ => at + .0085, (phi, y, v) => .0142 + .0042 * Pow(Max(0, 1 - Near(phi, 180) / 14), 1.25), 33, 5, 0, 0, 0, .0026); smith.Bind($"leather_calf{n}.L", "shin.L");
+            var buckle = leg.At(at, 232, .0180); var o = leg.At(at, 232, .0280); double turn = Atan2(o.X - buckle.X, -(o.Y - buckle.Y)) * 180 / PI;
+            smith.Add($"brass_calf{n}.L", $"box(0.0200,0.0038,0.0225) | cut(box(0.0130,0.02,0.0145)) | bevel(\"sharp\",0.0008) | rot(0,0,{Smith.N(turn)}) | move({Smith.N(buckle.X)},{Smith.N(buckle.Y)},{Smith.N(buckle.Z)})", 34); smith.Bind($"brass_calf{n}.L", "shin.L");
+            var pin = leg.At(at, 98, .0135); smith.Add($"steel_hinge{n}.L", $"union([cyl(0.0040,0.0300,segs=20), box(0.0030,0.0260,0.0200) | move(-0.0012,0,0)]) | bevel(\"sharp\",0.0006) | move({Smith.N(pin.X)},{Smith.N(pin.Y)},{Smith.N(pin.Z)})", 34); smith.Bind($"steel_hinge{n}.L", "shin.L");
+        }
         smith.Plate("leather_sole.L", 33, [.. Rows.Even(18)], (u, v) =>
         {
             double z = -.082 + .316 * v, w = (wide.At(z) + .004) * Sqrt(Max(.02, 1 - Pow(Max(0, z - .195) / .042, 2))); return V(.100 + (2 * u - 1) * w * (v < .04 ? .75 : 1), .0045 + .010 * Smooth(.20, .24, z), z);

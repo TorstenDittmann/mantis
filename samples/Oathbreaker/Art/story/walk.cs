@@ -10,7 +10,7 @@ using MantisProject;
 string way = args.FirstOrDefault(a => a.StartsWith("down") || a.StartsWith("up")) ?? "down-brisk"; var numbers = args.Where(a => float.TryParse(a, out _)).Select(float.Parse).ToArray();
 float skill = numbers.ElementAtOrDefault(0) is > 0 and var s ? s : .95f; int seed = (int)(numbers.Length > 1 ? numbers[1] : 7); int most = (int)(60 * 60 * (numbers.Length > 2 ? numbers[2] : 25));
 string? file = args.FirstOrDefault(a => a.EndsWith(".json")); var pressed = new System.Text.StringBuilder();
-var clock = Stopwatch.StartNew(); var game = new ProjectGame(); game.Reset(); var walker = new Walker(game, way.StartsWith("down"), way.EndsWith("-brisk"), skill, seed);
+var clock = Stopwatch.StartNew(); var game = new ProjectGame { Unseen = true }; game.Reset(); var walker = new Walker(game, way.StartsWith("down"), way.EndsWith("-brisk"), skill, seed);
 int tick = 0; string where = "", scene = ""; var facts = new HashSet<string>(); var phase = Phase.Title; float health = 0; Rest? back = null;
 for (; tick < most && !game.IsComplete && !walker.Lost; tick++)
 {
@@ -26,7 +26,7 @@ for (; tick < most && !game.IsComplete && !walker.Lost; tick++)
     if (hero.Health < health - 1) Tell($"  hurt to {hero.Health:0} by {string.Join(',', game.World.Cues.Where(c => c.Name == "hit" && c.Who == "hero").Select(c => c.By + "/" + game.World.Foes.Find(f => f.Id == c.By)?.Motion?.Name))}"); health = hero.Health;
 }
 if (file != null) File.WriteAllText(file, pressed.Append(']').ToString());
-Tell($"{(game.IsComplete ? "COMPLETE" : walker.Lost ? "LOST, going to " + walker.Goal : "OUT OF TIME")} deaths {game.Tale.Deaths}, facing {string.Join(' ', game.World.Foes.Where(f => f.Alive).Select(f => f.Id))}. It took {clock.Elapsed.TotalSeconds:0} s.");
+Tell($"{(game.IsComplete ? "COMPLETE" : walker.Lost ? "LOST, going to " + walker.Goal : "OUT OF TIME")} deaths {game.Tale.Deaths}, facing {string.Join(", ", game.World.Foes.Where(f => f.Alive).Select(f => $"{f.Id} in the {Tale.Where(f.Feet)}"))}. It took {clock.Elapsed.TotalSeconds:0} s.");
 return game.IsComplete ? 0 : 1;
 
 void Tell(string what) { var at = game.World.Hero.Feet; Console.WriteLine($"{tick / 3600}:{tick / 60 % 60:00}.{tick % 60:00} [{at.X:0.0} {at.Y:0.0} {at.Z:0.0}] {what}"); }

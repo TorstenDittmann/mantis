@@ -43,11 +43,14 @@ internal static class Curtain
         // East.
         st.Wall(new(WardHalf, WardNorth), new(WardHalf, WardSouth), -.3f, Walk - .28f, inner); st.Wall(new(East, South), new(East, North), -9, Walk, outer);
         // North, higher, beside the chapel.
-        st.Wall(new(-WardHalf + .8f, WardNorth), new(-ChapelHalf - 1, WardNorth), -.3f, NorthTall, inner); st.Wall(new(ChapelHalf + 1, WardNorth), new(WardHalf, WardNorth), -.3f, NorthTall, inner); st.Wall(new(-ChapelHalf - 1, North), new(TowerEast, North), -2.4f, NorthTall, outer); st.Wall(new(East, North), new(ChapelHalf + 1, North), -4, NorthTall, outer);
+        st.Wall(new(-WardHalf + .8f, WardNorth), new(-ChapelHalf - 1, WardNorth), -.3f, NorthTall, inner); st.Wall(new(ChapelHalf + 1, WardNorth), new(WardHalf, WardNorth), -.3f, NorthTall, inner); st.Wall(new(-ChapelHalf - 1, North), new(TowerEast, North), -2.4f, NorthTall, outer); st.Wall(new(East, North), new(CryptEast + 1, North), -4, NorthTall, outer);
+        // The crypt lies under the rest, and its vault must stay free.
+        st.Wall(new(CryptEast + 1, North), new(ChapelHalf + 1, North), -1, NorthTall, outer);
         // The corners, and what shows of the ends.
         Kit.Corner(st, West, South, 1, -1, -9, Walk, 2001); Kit.Corner(st, East, South, -1, -1, -9, Walk, 2002); Kit.Corner(st, East, North, -1, 1, -9, NorthTall, 2003); st.Wall(new(East, WardNorth + .6f), new(East, North), Walk, NorthTall, outer); st.Wall(new(WardHalf, WardNorth + .6f), new(East, WardNorth + .6f), Walk - .3f, NorthTall, outer);
 
         // Walkway edges: a string course on the inside, battlements outside.
+        Kit.Icicles(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, _ => Walk - .29f, .10f, 2015, .62f, .52f); Kit.Icicles(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, _ => Walk - .29f, .10f, 2016, .5f, .5f); Kit.Icicles(st, Kit.Line(new(WardHalf, WardNorth), new(WardHalf, BreachZ - 4.5f)), 0, BreachZ - 4.5f - WardNorth, _ => Walk - .29f, .10f, 2017, .5f, .45f);
         Kit.String(st, Kit.Line(new(-WardHalf, WardSouth), new(-WardHalf, TowerSouth)), 0, WardSouth - TowerSouth, Walk - .29f, 2010, .12f, .28f); Kit.String(st, Kit.Line(new(-GateWide, WardSouth), new(-WardHalf, WardSouth)), 0, WardHalf - GateWide, Walk - .29f, 2011, .12f, .28f); Kit.String(st, Kit.Line(new(WardHalf, WardSouth), new(GateWide, WardSouth)), 0, WardHalf - GateWide, Walk - .29f, 2012, .12f, .28f);
         Kit.Row(st, Kit.Line(new(WardHalf, WardNorth), new(WardHalf, WardSouth)), 0, WardSouth - WardNorth, Walk - .29f, .28f, .3f, .12f, .95f, 2013, gone: Breached);
         Kit.Battlement(st, Kit.Line(new(West, TowerSouth), new(West, South)), .05f, South - TowerSouth, Walk, 2020, over: 0, parapet: Parapet - Walk, merlon: Tooth, thick: .5f, loss: .22f); Kit.Battlement(st, Kit.Line(new(West, South), new(-GateWide, South)), .5f, -GateWide - West, Walk, 2030, over: 0, parapet: Parapet - Walk, merlon: Tooth, thick: .5f, loss: .2f);
@@ -56,7 +59,7 @@ internal static class Curtain
 
         // Their dark insides. The breach takes a bite out of the eastern one.
         st.Core(new(West + .13f, -9, TowerSouth), new(-WardHalf - .13f, Walk - .05f, South - .13f)); st.Core(new(-WardHalf - .13f, -5, WardSouth + .13f), new(-GateWide + .5f, Walk - .05f, South - .13f)); st.Core(new(GateWide - .5f, -5, WardSouth + .13f), new(East - .13f, Walk - .05f, South - .13f));
-        st.Core(new(TowerEast - .5f, -2, North + .13f), new(-ChapelHalf - 1, NorthTall - .05f, WardNorth - .13f)); st.Core(new(ChapelHalf + 1, -2, North + .13f), new(East - .13f, NorthTall - .05f, WardNorth - .13f)); st.Core(new(WardHalf + .13f, -2, WardNorth - .2f), new(East - .13f, NorthTall - .05f, WardNorth + .47f));
+        st.Core(new(TowerEast - .5f, -2, North + .13f), new(-ChapelHalf - 1, NorthTall - .05f, WardNorth - .13f)); st.Core(new(ChapelHalf + 1, -1, North + .13f), new(East - .13f, NorthTall - .05f, WardNorth - .13f)); st.Core(new(WardHalf + .13f, -2, WardNorth - .2f), new(East - .13f, NorthTall - .05f, WardNorth + .47f));
         st.Core(new(WardHalf + .13f, -9, North + .13f), new(East - .13f, BreachLow, South - .13f));
         for (float y = BreachLow; y < Walk - .1f; y += .45f)
         {

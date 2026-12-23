@@ -46,7 +46,7 @@ internal static class Walkthrough
 
     public static Replay<PlayerCommand> Record(bool down, bool brisk, int most = 60 * 60 * 25)
     {
-        var game = new ProjectGame(); game.Reset(); var walker = new Walker(game, down, brisk); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        var game = new ProjectGame { Unseen = true }; game.Reset(); var walker = new Walker(game, down, brisk); var inputs = new List<ScheduledInput<PlayerCommand>>();
         while (!game.IsComplete && inputs.Count < most && !walker.Lost) { var command = walker.Next(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
         return new([.. inputs]);
     }
@@ -58,7 +58,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     // Where to walk, in order. The way starts over from the nearest reachable point after a death.
     private static readonly Vector3[] Road = [new(.4f, RoadLow, 150), new(.2f, RoadHigh, 86), new(-1.2f, BridgeHeight, 72), new(-1.2f, BridgeHeight, 62), new(0, BridgeHeight, 50), new(0, 0, 36), new(0, 0, 21)];
     private static readonly Vector3[] Down = [new(9, 0, 8), new(15.5f, 0, 6), new(15.5f, CryptFloor, -9.5f), new(11, CryptFloor, -18), new(7, CryptFloor, -22.6f), new(7, 0, -37.6f), new(0, 0, -38.4f)];
-    private static readonly Vector3[] Up = [new(-20.6f, 0, 7.4f), new(-21.6f, Ledges[0], 7.4f), new(-21.6f, Ledges[1], 4.4f), new(-23.4f, Walk, 4.4f), new(-23.4f, Walk, -11), new(-23.4f, Walk, -13.4f), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-5, 0, -18), new(0, 0, -38.4f)];
+    private static readonly Vector3[] Up = [new(-20.6f, 0, 7.4f), new(-21.6f, Ledges[0], 7.4f), new(-21.6f, Ledges[1], 4.4f), new(-23.4f, Walk, 4.4f), new(-23.4f, Walk, -11), new(-23.4f, Walk, -13.4f), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-8, Gallery, -18.4f), new(-6, 7.6f, -18.2f), new(-6, .1f, -29.2f), new(0, 0, -38.4f)];
     private static readonly Vector3[] Hall = [new(-3.4f, 0, -36.9f), new(0, 0, -38.6f), new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
 
     private readonly Vector3[] _way = [.. Road, .. down ? Down : Up, .. Hall];
@@ -74,7 +74,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         else if (tale.Phase == Phase.Dead) { want = tale.Age > 100 && _tick % 20 < 6 ? PlayerButtons.Jump : 0; _next = -1; }
         else if (tale.Cutscene != null) want = brisk && tale.Player.Tick > 30 ? PlayerButtons.Jump : 0;
         else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn, ref lean);
-        _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet;
+        _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet; if (_stuck == 120) _passes = _tick + 180;
         var command = new PlayerCommand(Math.Round(move.X, 2), Math.Round(move.Y, 2), Math.Round(turn, 3), 0, lean, want, want & ~_held, _held & ~want); _held = want; return command;
     }
 
@@ -119,8 +119,9 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         if (goal.Y - feet.Y > 1.5f && (_stuck > 20 || (goal - feet) is var up && new Vector2(up.X, up.Z).Length() < 3.2f)) want |= _tick % 14 < 4 ? PlayerButtons.Jump : 0;
         return want;
     }
-    // Foes behind a wall or on another floor do not matter yet.
-    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < 9 && Player.Sees(game.World, hero, foe); }
+    // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
+    private int _passes;
+    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 
     private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }

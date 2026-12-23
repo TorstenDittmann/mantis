@@ -163,7 +163,7 @@ internal sealed class Bodies
                 var seen = Shown(fighter.Ash);
                 if (chosen == last && shades && seen == RenderPass.Color) Show(last, RenderPass.Both); else { Show(chosen, seen); if (shades && seen == RenderPass.Color) Show(last, RenderPass.Shadow); }
             }
-            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, fighter.Ash);
+            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, far < Near, fighter.Ash);
             Flask.Draw(scene, fighter, blend);
         }
     }

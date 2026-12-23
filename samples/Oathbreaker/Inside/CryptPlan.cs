@@ -22,6 +22,8 @@ internal static class CryptPlan
     /// <summary>The burial niches in a wall piece: their sills, and half the width, height and depth of each.</summary>
     public static readonly float[] Shelves = [.34f, 1.10f, 1.86f];
     public const float ShelfHalf = .83f, ShelfTall = .52f, ShelfDeep = .60f;
+    /// <summary>The walls beside the free steps: half their length, and their height at the foot.</summary>
+    public const float CheekHalf = 2, CheekLow = .55f;
     /// <summary>The doorway from the stairs.</summary>
     public const float DoorHalf = 1.3f, DoorSpring = 1.75f;
 }

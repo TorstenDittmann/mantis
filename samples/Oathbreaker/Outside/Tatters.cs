@@ -8,9 +8,9 @@ internal static class Tatters
 {
     /// <summary>
     /// A sheet through points for u and v from 0 to 1. Cells for which <paramref name="torn"/> holds are missing, and the edge of a tear runs in threads.
-    /// The UV carries metres, <paramref name="size"/> wide and tall.
+    /// The UV carries metres, <paramref name="size"/> wide and tall. <paramref name="free"/> says how far the wind may move it, less than a half before a wall.
     /// </summary>
-    public static void Sheet(Shape shape, int level, int across, int up, Func<float, float, Vector3> stand, Func<float, float, bool> torn, Vector2 size, int seed, float thick = .006f, float open = 1)
+    public static void Sheet(Shape shape, int level, int across, int up, Func<float, float, Vector3> stand, Func<float, float, bool> torn, Vector2 size, int seed, float thick = .006f, float open = 1, float free = .5f)
     {
         int step = level == 0 ? 1 : level == 1 ? 2 : 4, nu = across / step, nv = up / step, w = nu + 1; var at = new Vector3[w * (nv + 1)]; var normal = new Vector3[at.Length]; var gone = new bool[nu * nv];
         for (int j = 0; j <= nv; j++) for (int i = 0; i <= nu; i++) at[j * w + i] = stand(i / (float)nu, j / (float)nv);
@@ -28,7 +28,7 @@ internal static class Tatters
         for (int face = 0; face < 2; face++)
         {
             int first = shape.Vertices.Count; float s = face == 0 ? 1 : -1;
-            for (int k = 0; k < at.Length; k++) shape.Add(at[k] + normal[k] * thick * .5f * s, normal[k] * s, new Skin(open, .5f, .3f).Color, new(k % w / (float)nu * size.X, k / w / (float)nv * size.Y));
+            for (int k = 0; k < at.Length; k++) shape.Add(at[k] + normal[k] * thick * .5f * s, normal[k] * s, new Skin(open, free, .3f).Color, new(k % w / (float)nu * size.X, k / w / (float)nv * size.Y));
             for (int j = 0; j < nv; j++) for (int i = 0; i < nu; i++)
             {
                 if (gone[j * nu + i]) continue; uint a = (uint)(first + j * w + i), b = a + 1, d = a + (uint)w, c = d + 1; if (face == 0) shape.Quad(a, b, c, d); else shape.Quad(b, a, d, c);

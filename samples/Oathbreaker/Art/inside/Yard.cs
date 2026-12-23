@@ -28,6 +28,16 @@ sealed class Yard(string folder, bool draft, string[] look, string shots)
             Say($"{name}: {s.Triangles} to {string.Join(", ", thin.Select(t => $"{t.Triangles} ({t.Error * 1000:0.0} mm)"))}"); return thin;
         }));
     }
+    /// <summary>A thin sheet that is already made of triangles. With a thickness it gets a second side.</summary>
+    public void Lay(string name, Func<Solid> make, float[] levels, float far, float thick = 0)
+    {
+        if (Looking && !look.Any(name.StartsWith)) return;
+        _jobs.Add((name, () =>
+        {
+            var s = make(); var thin = Reducer.Reduce(s, levels); if (thick > 0) thin = [.. thin.Select(t => t.Doubled(thick))]; foreach (var t in thin) t.Shade(new Tree([(t, Matrix4x4.Identity)]), far);
+            Say($"{name}: {s.Triangles} to {string.Join(", ", thin.Select(t => $"{t.Triangles} ({t.Error * 1000:0.0} mm)"))}"); return thin;
+        }));
+    }
     public void Say(string text) { lock (_clock) Console.WriteLine($"{_clock.Elapsed.TotalSeconds,6:0.0} s  {text}"); }
 
     public void Pack(string kit)

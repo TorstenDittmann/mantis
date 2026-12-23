@@ -45,7 +45,7 @@ internal sealed class Pack
         _noises.Clear(); _noises.AddRange(_told); _told.Clear(); var hero = _world.Hero;
         foreach (var cue in _world.Cues)
         {
-            float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
+            float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "bones" => 3 + 11 * cue.Strength, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
             if (far > 0 && (cue.Who == hero.Id || cue.By == hero.Id || cue.Who == null)) _noises.Add(new(cue.At, far, _tick));
         }
     }

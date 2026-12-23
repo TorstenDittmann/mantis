@@ -1,10 +1,14 @@
 // Cut stone. The vertex color carries the point in the stone's own bed in metres and the stone's number, UV how open the
 // point lies and how sharp the edge is there, both measured by quarry.cs. Each instance adds
-//   i.instance  x seed, y soot, z dust or frost on what faces up, w wet up to one, and above one how far it has cracked
+//   i.instance  x seed, y soot, z dust or frost on what faces up, below zero how much feet have polished a floor down its middle, w wet up to one, and above one how far it has cracked
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
-//   shaft direction to the light that falls through the rose window, w how much of the glass's color it carries
-//   dust   rgb of what settles on top, height in metres below which damp climbs the wall
+//   shaft direction to the light that falls through the chapel's windows, w how much of the glass's color it carries
+//   beam  for every surface of the hall: direction to the light behind the rose window, w how far the morning has come
+//   dust   rgb of what settles on top, height in metres below which damp climbs the wall, none at zero
+// The color that a pane gives to the light, without its darkness: the bars throw their own shadows. A shine on the stone would wash it out,
+// so colored stone is dull.
+vec3 stained(vec3 g) { return pow((g + .03) / (max(g.r, max(g.g, g.b)) + .03), vec3(1.7)) * .50 + .03; }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz + i.instance.x * vec3(3.17, 1.73, 2.39); float stone = floor(i.color.w + .5), seed = stone * 7.3 + i.instance.x * 13.7;
@@ -31,7 +35,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Grime gathers where hands, rain and brooms never reach, and runs down in streaks.
     float closed = 1. - open, hollow = clamp((.47 - bend) * 4., 0., 1.);
     float grime = worn.x * smoothstep(.18, .85, closed * 1.05 + .55 * hollow + .5 * (cloud - .5) + .35 * (.5 - g.b));
-    float streak = texture(relief, vec2((i.position.x + i.position.z) * .55, i.position.y * .035)).b; grime = max(grime, worn.x * .55 * smoothstep(.55, .85, streak + .25 * (cloud - .5)) * (1. - abs(n.y)));
+    float streak = textureLod(relief, vec2((i.position.x + i.position.z) * .15 + i.position.y * .004, i.position.y * .022), 3.4).b; grime = max(grime, worn.x * .42 * smoothstep(.50, .74, streak + .5 * (cloud - .5)) * (1. - abs(n.y)));
     c = mix(c, c * vec3(.20, .17, .15), grime); rough = mix(rough, .92, grime);
     c = mix(c, tone.rgb * 1.42, worn.y * rubbed * (1. - .7 * grime)); rough -= .12 * rubbed * worn.y;
     c *= 1. - .80 * clamp(i.instance.y * (.55 + .9 * cloud), 0., 1.);
@@ -42,17 +46,24 @@ void surface(inout Surface s, SurfaceInput i) {
         float thin = .030 * smoothstep(-.12, .12, w) * burst, line = max(smoothstep(thin, thin * .35, abs(v)), smoothstep(.020, .007, abs(w)) * .8); c *= 1. - .90 * line; rough = mix(rough, .97, line); c = mix(c, tone.rgb * 1.35, .5 * smoothstep(thin * 3., thin, abs(v)) * (1. - line) * burst); slope *= 1. + line;
     }
     // Water darkens stone and fills its pores.
-    float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a * .2, i.position.y + 1.4 * (cloud - .5)) * step(.01, dust.a), 0., 1.) * (.6 + .5 * cloud);
+    float damp = clamp(wet + .75 * smoothstep(dust.a, dust.a - 1.7, i.position.y + 1.4 * (cloud - .5)) * step(.01, abs(dust.a)), 0., 1.) * (.6 + .5 * cloud);
     c *= 1. - .52 * damp; rough = mix(rough, .30 + .22 * f.b, damp * .85); slope *= 1. - .45 * damp;
+    // Four hundred years of feet walked down the middle of the hall. They wore the stone smooth and left the joints alone.
+    float trodden = clamp(-i.instance.z, 0., 1.) * smoothstep(4.6, 1.2, abs(i.position.x) + 3.4 * (cloud - .5)) * smoothstep(.7, .95, n.y) * smoothstep(.35, .60, open) * (1. - .8 * grime); if (mortar) trodden = 0.;
+    rough = mix(rough, .28 + .16 * f.b + .10 * g.b, trodden); slope *= 1. - .62 * trodden; c *= 1. + .10 * trodden;
     // Dust lies on ledges, thin at their edges.
-    float lying = i.instance.z * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
+    float lying = max(i.instance.z, 0.) * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
 
     // Where the light has come through the rose, it brings the color of the panes along.
-    if (shaft.w > 0.) {
-        vec3 to = normalize(shaft.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
-        vec4 g = vec4(0.); if (dot(pane, pane) < .245) g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
-        // Glass never lets all of the light through, and old glass scatters some of it.
-        c *= mix(vec3(1.), g.rgb * 1.9 + .035, shaft.w * g.a * step(0., dot(n, to)));
+    if (shaft.w > 0. && shaft.x > .5) {
+        // The chapel: narrow windows in its eastern wall, seven metres apart, with splinters of glass in them.
+        vec3 to = normalize(shaft.xyz); vec2 hit = i.position.zy + to.zy * ((9.56 - i.position.x) / to.x); float bay = floor((hit.x + 40.) / 7.), x = hit.x + 36.5 - 7. * bay; vec2 side = vec2(x * .604167 + .5, (15.119 - 12.06 - (hit.y - 12.2) * 1.8125) / 10.219);
+        vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 1.) : textureLod(lancet, side, 1.);
+        c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
+    } else if (shaft.w > 0.) {
+        vec3 to = normalize(beam.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
+        vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
+        c *= mix(vec3(1.), stained(g.rgb), shaft.w * g.a * step(0., dot(n, to))); rough = mix(rough, .85, shaft.w * g.a);
     }
     s.baseColor = c; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .98); s.occlusion = mix(1., open, .95) * (.78 + .22 * smoothstep(.15, .5, g.b));
     slope *= worn.z; vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);

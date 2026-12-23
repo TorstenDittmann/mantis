@@ -33,6 +33,7 @@ public partial class GpuHost
         {
             _resolution = new(value);
             _rescale = true;
+            if (!_resolution.Settings.Adapts) ReleaseSpareTargets(0);
         }
     }
 

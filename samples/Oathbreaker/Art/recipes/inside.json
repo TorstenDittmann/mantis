@@ -1,4 +1,60 @@
 {
+  "globals": {
+    "tread0": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread1": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread2": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread3": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread4": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread5": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread6": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "tread7": [
+      0,
+      0,
+      -99,
+      0
+    ],
+    "beam": [
+      0.1,
+      0.36,
+      -0.93,
+      0
+    ]
+  },
   "scenes": {
     "inside_maps": "inside/maps.glb"
   },
@@ -76,6 +132,58 @@
         "iron": "2d",
         "cloth": "2d"
       }
+    },
+    "inside_weave": {
+      "source": "inside/weave.glsl",
+      "parameters": {
+        "extent": [
+          1.3,
+          5.2,
+          0,
+          0.5
+        ],
+        "tone": [
+          1,
+          1,
+          1,
+          0.9
+        ],
+        "shaft": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "picture": "2d",
+        "relief": "2d",
+        "rose": "2d"
+      }
+    },
+    "inside_mural": {
+      "source": "inside/mural.glsl",
+      "parameters": {
+        "extent": [
+          4.5,
+          4.4,
+          1.12,
+          -2.8
+        ],
+        "tone": [
+          1.6,
+          1.52,
+          1.4,
+          0.93
+        ]
+      },
+      "textures": {
+        "picture": "2d",
+        "relief": "2d"
+      }
+    },
+    "inside_water": {
+      "source": "inside/water.glsl"
     }
   },
   "textures": {
