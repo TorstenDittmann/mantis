@@ -56,7 +56,7 @@ static class Voices
         ["M"] = new(Kind.Nose, 95, 270, 1050, 2200, .75), ["N"] = new(Kind.Nose, 78, 270, 1600, 2550, .75), ["NG"] = new(Kind.Nose, 80, 280, 2150, 2700, .75),
         ["S"] = new(Kind.Hiss, 110, 330, 1720, 2550, 0, HissHz: 6600, HissQ: 1.5, Hiss: .5), ["Z"] = new(Kind.Hiss, 80, 300, 1720, 2550, .55, HissHz: 6400, HissQ: 1.4, Hiss: .3), ["SH"] = new(Kind.Hiss, 115, 320, 1850, 2600, 0, HissHz: 3300, HissQ: 1.3, Hiss: .5), ["ZH"] = new(Kind.Hiss, 80, 300, 1850, 2600, .55, HissHz: 3200, HissQ: 1.2, Hiss: .3),
         ["F"] = new(Kind.Hiss, 95, 340, 1050, 2250, 0, HissHz: 5200, HissQ: .5, Hiss: .20), ["V"] = new(Kind.Hiss, 60, 290, 1050, 2250, .7, HissHz: 4800, HissQ: .5, Hiss: .09), ["TH"] = new(Kind.Hiss, 95, 330, 1350, 2550, 0, HissHz: 6200, HissQ: .5, Hiss: .15), ["DH"] = new(Kind.Hiss, 45, 290, 1350, 2550, .75, HissHz: 5800, HissQ: .5, Hiss: .06), ["HH"] = new(Kind.Hiss, 92, 0, 0, 0, 0),
-        ["P"] = new(Kind.Stop, 105, 300, 860, 2150, 0, HissHz: 1100, HissQ: .7, Hiss: .5), ["T"] = new(Kind.Stop, 95, 300, 1780, 2650, 0, HissHz: 4600, HissQ: .9, Hiss: .7), ["K"] = new(Kind.Stop, 118, 300, 1900, 2350, 0, HissHz: 2000, HissQ: 1.8, Hiss: 1.0),
+        ["P"] = new(Kind.Stop, 105, 300, 860, 2150, 0, HissHz: 650, HissQ: .5, Hiss: .7), ["T"] = new(Kind.Stop, 95, 300, 1780, 2650, 0, HissHz: 4600, HissQ: .9, Hiss: .7), ["K"] = new(Kind.Stop, 118, 300, 1900, 2350, 0, HissHz: 2000, HissQ: 1.8, Hiss: 1.0),
         ["CH"] = new(Kind.Stop, 165, 310, 1820, 2600, 0, HissHz: 3300, HissQ: 1.2, Hiss: .75, Tail: 42), ["JH"] = new(Kind.Stop, 140, 290, 1820, 2600, .4, HissHz: 3200, HissQ: 1.2, Hiss: .7, Tail: 40),
         ["B"] = new(Kind.Stop, 75, 260, 860, 2150, .4, HissHz: 900, HissQ: .7, Hiss: .4), ["D"] = new(Kind.Stop, 70, 260, 1780, 2650, .4, HissHz: 3900, HissQ: .9, Hiss: .5), ["G"] = new(Kind.Stop, 75, 260, 1900, 2300, .4, HissHz: 1900, HissQ: 1.8, Hiss: .6),
         ["'"] = new(Kind.Rest, 55, 480, 1400, 2450, 0), [","] = new(Kind.Rest, 190, 480, 1400, 2450, 0), ["."] = new(Kind.Rest, 380, 480, 1400, 2450, 0),
@@ -90,9 +90,9 @@ static class Voices
             // The tune of a tired man: it falls through the phrase, lifts a little on what matters and sinks at the end.
             double way = Clamp((n - phrase) / Max(1, phraseEnd - phrase), 0, 1); double want = s.Kind == Kind.Vowel ? stress == 1 ? 1 : stress == 2 ? .45 : 0 : accent * .985; accent += .05 * (want - accent);
             double hz = pitch * (1.13 - .20 * way - (way > .85 ? .10 * (way - .85) / .15 : 0)) * (1 + .15 * accent) * (1 + .02 * sway[n * Step]);
-            double loudV = s.Voice, loudH = 0, air = 1, b1w = 70, hissHz = Max(200, s.HissHz), hissQ = s.HissQ;
+            double loudV = s.Voice, loudH = 0, air = 1, b1w = 70, hissHz = Max(200, s.HissHz), hissQ = s.HissQ, push = 1.0;
             // K and g break open where the next vowel begins.
-            if (s.Kind == Kind.Stop && s.F2 == 1900) hissHz = f2 > 1700 ? 2750 : f2 * 1.12;
+            if (s.Kind == Kind.Stop && s.F2 == 1900) (hissHz, push) = f2 > 1700 ? (2750.0, 2.0) : (f2 * 1.12, 1.0);
             switch (s.Kind)
             {
                 case Kind.Vowel: loudV = .82 + .22 * (stress == 1 ? 1 : 0); break;
@@ -102,7 +102,7 @@ static class Voices
                 case Kind.Stop:
                     // Closed, then a burst, then the breath that follows it.
                     double shut = length * 2 * (s.Voice > 0 ? .66 : .5), after = fromStart - shut; bool last = i + 1 >= parts.Count || parts[i + 1].Sound.Kind is Kind.Rest;
-                    if (after < 0) { loudV = s.Voice * .35; air = 0; b1w = 300; } else { loudH = s.Hiss * Exp(-after / (s.Tail > 0 ? s.Tail : s.Voice > 0 ? 6 : 11)); loudV = s.Voice > 0 ? .7 : 0; air = s.Voice > 0 ? .5 : last ? .5 * Exp(-after / 30) : 1.15; }
+                    if (after < 0) { loudV = s.Voice * .35; air = 0; b1w = 300; } else { loudH = push * s.Hiss * Exp(-after / (s.Tail > 0 ? s.Tail : s.Voice > 0 ? 6 : 11)); loudV = s.Voice > 0 ? .7 : 0; air = s.Voice > 0 ? .5 : last ? .5 * Exp(-after / 30) : 1.15; }
                     break;
             }
             double edge = Min(1, Min(n - lead + 6, count - n) / 14.0); if (n >= starts[^1]) { loudV *= Max(0, 1 - (n - starts[^1]) / 28); air *= Max(0, 1 - (n - starts[^1]) / 45); loudH = 0; } if (n < lead) { loudV = 0; loudH = 0; }

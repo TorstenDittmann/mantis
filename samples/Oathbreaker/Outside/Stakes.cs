@@ -53,27 +53,44 @@ internal static class Stakes
         (new(-14.6f, -3.0f, 42.2f), 5.8f, .4f, Load.Cloak, 1), (new(-18.8f, -3.4f, 37.7f), 5.2f, .3f, Load.Bare, 0), (new(-22.4f, -3.4f, 37.8f), 6.4f, .4f, Load.Wheel, 0), (new(14.8f, -3.0f, 42.0f), 6.1f, -.4f, Load.Cloak, 0), (new(19.6f, -3.4f, 37.7f), 5.6f, -.3f, Load.Cage, 0), (new(23.4f, -3.4f, 37.6f), 5.1f, -.4f, Load.Cloak, 2),
     ];
 
+    /// <summary>Where living ravens sit on the stakes near the road, see <see cref="Ravens"/>. The ones on the ridge never move.</summary>
+    public static IEnumerable<(Vector3 At, float Turn)> Seats()
+    {
+        uint seed = 9000; foreach (var (foot, tall, turn, load, _) in Near)
+        {
+            seed += 60; if (!Perched(seed)) continue; var dice = new Dice((int)seed, 3); var place = Matrix4x4.CreateFromYawPitchRoll(turn, dice.Swing(.07f), dice.Swing(.08f)) * Matrix4x4.CreateTranslation(foot);
+            yield return (Vector3.Transform(Seat(load, tall, dice.Swing(.10f)), place), turn + .9f);
+        }
+    }
+    // Every third stake has its bird.
+    private static bool Perched(uint seed) => seed / 60 % 3 == 0;
+    private static Vector3 Bent(float bend, float tall, float y) => new(bend * Sin(y / tall * 2.6f), y, bend * .5f * Sin(y / tall * 4));
+    private static Vector3 Seat(Load load, float tall, float bend) => load switch
+    {
+        Load.Wheel => Bent(bend, tall, tall) + new Vector3(.56f, .10f, .25f), Load.Cloak => Bent(bend, tall, tall - .66f) + new Vector3(-.52f, .05f, 0), Load.Cage => Bent(bend, tall, tall) + new Vector3(.40f, .07f, 0), _ => Bent(bend, tall, tall),
+    };
+
     public static void Solids(Level level) { foreach (var (foot, _, _, _, _) in Near) if (foot.Z > BridgeSouth) level.Box(foot.X - .11f, foot.X + .11f, foot.Y - 1, foot.Y + 2.6f, foot.Z - .11f, foot.Z + .11f); }
 
     public static void Build(Masonry st)
     {
-        uint seed = 9000; foreach (var (foot, tall, turn, load, cloth) in Near) Stake(st, foot, tall, turn, load, cloth, seed += 60);
+        uint seed = 9000; foreach (var (foot, tall, turn, load, cloth) in Near) Stake(st, foot, tall, turn, load, cloth, seed += 60, false);
         // On the ridge they stand in no order, tallest on the crest. All of them look at the road.
         var dice = new Dice(9900); float facing = Atan2(38, 42);
         for (int k = 0; k < 34; k++)
         {
             float t = (k + dice.Range(.1f, .9f)) / 34, s = dice.Swing(.78f); var foot = On(t, s) - new Vector3(0, .5f, 0); var load = k % 9 == 4 ? Load.Wheel : k % 11 == 7 ? Load.Cage : dice.Chance(.24f) ? Load.Bare : Load.Cloak;
-            Stake(st, foot, dice.Range(4.2f, 6.2f) + 1.9f * (1 - Abs(s)) + (load == Load.Wheel ? .8f : 0), facing + dice.Swing(.5f), load, (int)(dice.Next() * 2.99f), seed += 60);
+            Stake(st, foot, dice.Range(4.2f, 6.2f) + 1.9f * (1 - Abs(s)) + (load == Load.Wheel ? .8f : 0), facing + dice.Swing(.5f), load, (int)(dice.Next() * 2.99f), seed += 60, true);
         }
     }
 
     // ---------------------------------------------------------------- one stake
 
-    private static void Stake(Masonry st, Vector3 foot, float tall, float turn, Load load, int cloth, uint seed)
+    private static void Stake(Masonry st, Vector3 foot, float tall, float turn, Load load, int cloth, uint seed, bool still)
     {
         var dice = new Dice((int)seed, 3); var place = Matrix4x4.CreateFromYawPitchRoll(turn, dice.Swing(.07f), dice.Swing(.08f)) * Matrix4x4.CreateTranslation(foot); bool sharp = load is Load.Cloak or Load.Bare;
         void Part(ShaderMaterial look, float y, Action<Shape, int> build) => st.Work(Vector3.Transform(new Vector3(0, y, 0), place), (all, level) => { var s = new Shape(); build(s, level); all.Append(s, place); }, look);
-        float bend = dice.Swing(.10f); Vector3 Pole(float y) => new(bend * Sin(y / tall * 2.6f), y, bend * .5f * Sin(y / tall * 4));
+        float bend = dice.Swing(.10f); Vector3 Pole(float y) => Bent(bend, tall, y);
         Part(StoneLook.Bark, tall * .5f, (s, level) =>
         {
             Timber.Round(s, level, [Pole(-2.4f), Pole(tall * .33f), Pole(tall * .66f), Pole(tall - .42f)], .092f, .058f, seed, new Skin(1, .5f, dice.Next()), .34f, .012f);
@@ -83,8 +100,7 @@ internal static class Stakes
         if (load == Load.Cloak) Cloak(Part, Pole, tall, cloth, seed, dice.Range(0, 9));
         else if (load == Load.Wheel) Wheel(Part, Pole(tall), seed, cloth);
         else if (load == Load.Cage) Cage(Part, Pole, tall, seed, cloth);
-        // Every third stake has its bird.
-        if (seed / 60 % 3 == 0) Raven(Part, load == Load.Wheel ? Pole(tall) + new Vector3(.56f, .10f, .25f) : load == Load.Cloak ? Pole(tall - .66f) + new Vector3(-.52f, .05f, 0) : load == Load.Cage ? Pole(tall) + new Vector3(.40f, .07f, 0) : Pole(tall) + new Vector3(0, .0f, 0), dice.Range(0, Tau), seed + 50);
+        if (still && Perched(seed)) Raven(Part, Seat(load, tall, bend), dice.Range(0, Tau), seed + 50);
     }
 
     // A crossbar with a cloak over it and the helmet of its owner on the tip. The wind of a whole winter has torn the hem.

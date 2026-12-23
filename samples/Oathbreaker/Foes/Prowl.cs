@@ -63,7 +63,8 @@ internal sealed class Prowl
 
         Beast want; object source; Sole left = self.Soles.Sole(0, root, yaw), right = self.Soles.Sole(1, root, yaw); float fade = 9;
         if (Hold != null && _drops) (want, source) = (Falling(Math.Clamp(_fallen / 9, 0, 1)), typeof(World));
-        else if (self.Doing == Doing.Moving && self.Motion is { } move && Take.All.TryGetValue(move.Name, out var take)) { want = take.At(self.At, left, right); source = move; fade = self.At < _at && _source == source ? 7 : 6; if (self.At < _at - 4) _source = null; }
+        else if (self.Doing is Doing.Moving or Doing.Caught && self.Motion is { } move && Take.All.TryGetValue(move.Name, out var take)) { want = take.At(self.At, left, right); source = move; fade = self.At < _at && _source == source ? 7 : 6; if (self.At < _at - 4) _source = null; }
+        else if (self.Dying is { } end && Take.All.TryGetValue(end.Move.Name, out var last)) (want, source) = (last.At(end.At, left, right), end.Move);
         else if (self.Doing is Doing.Free) (want, source) = (Resting(left, right), this);
         else { want = Beast.Of(self.Shown, left, right); want.Jaw = .35f; source = self.Doing; fade = 5; }
         if (_drawn && !Equals(source, _source)) (_from, _fade, _fadeFor) = (_now, 0, fade); (_source, _drawn, _at) = (source, true, self.At);

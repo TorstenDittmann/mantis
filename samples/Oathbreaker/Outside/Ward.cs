@@ -44,7 +44,7 @@ internal static class Ward
 
     public static void Build(Masonry st)
     {
-        foreach (var c in Candles) Kit.Candle(st, c); BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st); BuildRoses(st); Siege.Build(st, Top);
+        foreach (var c in Candles) Kit.Candle(st, c); BuildWell(st); BuildStairhead(st); BuildGraves(st); BuildGallows(st); BuildRam(st); Arrows(st); BuildRoses(st); Siege.Build(st, Top); Stable.Build(st, Top);
     }
 
     // ---------------------------------------------------------------- well and stairs
@@ -189,7 +189,7 @@ internal static class Ward
     private static float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z));
     private static float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
     /// <summary>Height of the snow in the ward.</summary>
-    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
+    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; drift *= 1 - .85f * Stable.Dry(x, z); return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
 
     public static void Ground(Shape s)
     {
@@ -197,7 +197,7 @@ internal static class Ward
         {
             // Feet have trodden a way from the gate to the chapel and to the stairs.
             float way = Min(Abs(x - Pass.Track(z)) - .3f, Max(Abs((x - 15.5f) * .8f + (z - 4) * .75f) * .8f, 4 - z)), trod = Exp(-Pow(Max(0, way) / 1.5f, 2)), wall = Wall(x, z), mound = Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) : 0), graves = Relief.Smooth(-8.4f, -10, x) * Relief.Smooth(18, 19.5f, z);
-            float deep = .62f - .34f * trod + .34f * Relief.Cloud(new(x * .33f, 4, z * .33f), 3, 6) + .4f * Relief.Smooth(1.6f, .2f, wall) + .25f * Relief.Smooth(0, .2f, mound) + .12f * graves; return new(.55f + .45f * Relief.Smooth(0, 1.8f, wall), Math.Clamp(deep, 0, 1), 1 - Math.Clamp(graves + 4 * mound, 0, 1), 1);
+            float deep = .62f - .34f * trod + .34f * Relief.Cloud(new(x * .33f, 4, z * .33f), 3, 6) + .4f * Relief.Smooth(1.6f, .2f, wall) + .25f * Relief.Smooth(0, .2f, mound) + .12f * graves - .62f * Stable.Dry(x, z); return new(.55f + .45f * Relief.Smooth(0, 1.8f, wall), Math.Clamp(deep, 0, 1), 1 - Math.Clamp(graves + 4 * mound, 0, 1), 1);
         }
         bool Cut(float x, float z) => Hole(x, z) < .1f || Sqrt(Pow(x - Well.X, 2) + Pow(z - Well.Z, 2)) < .9f || Abs(x + 17.3f) < .60f && Abs(z - 21.3f) < 1.05f;
         Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut, true);
