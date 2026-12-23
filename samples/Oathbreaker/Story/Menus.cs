@@ -6,6 +6,12 @@ internal sealed record Row(string Text, Action? Choose = null, string? Value = n
 /// <summary>A page of the menu. Its lines are made anew whenever a value changes.</summary>
 internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
 {
+    /// <summary>The way in units from the start of a line to the middle of its value, and between two steps of an amount.</summary>
+    public const float Value = 330, Notch = 15;
+    /// <summary>Where the first line of a page stands on a screen of this height, how far the next one is below it, and the size of its letters.</summary>
+    public (float X, float Y, float Step, float Size) Place(bool title, float height) =>
+        this == Controls ? (title ? 100 : 146, height * .13f + 118 + Buttons.Length * 33, 40, 27) : title && (this == Title || this == End) ? (100, height * .60f, 40, 27)
+        : title ? (100, height * .13f + 94, 42, 25) : this == Pause ? (146, height * .13f + 150, 42, 28) : (146, height * .13f + 94, 42, 25);
     private static Row Amount(string text, int value, Action<int> set) => new(text, Value: $"{value}", Turn: d => set(Math.Clamp(value + d, 0, Settings.Steps)));
     private static Row Switch(string text, bool value, Action<bool> set) => new(text, Value: value ? "On" : "Off", Turn: _ => set(!value));
 

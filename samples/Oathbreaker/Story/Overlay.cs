@@ -257,17 +257,31 @@ internal sealed class Overlay
 
     // ---------------------------------------------------------------- menus
 
-    private void Lines(Tale tale, float x, float y, float anchor, float alpha, float step = 40, float size = 27, float value = 330)
+    private void Lines(Tale tale, float alpha)
     {
+        const float value = Page.Value, notch = Page.Notch; var (left, y, step, size) = tale.Page!.Place(tale.Phase == Phase.Title, H);
         for (int i = 0; i < tale.Rows.Length; i++, y += step)
         {
             var row = tale.Rows[i]; bool on = i == tale.Focus; float a = alpha * (row.Enabled ? on ? 1 : .78f : .3f); var color = on ? Bone : Ash;
-            float wide = Say(x, y, row.Text, size, color, a, anchor, spacing: .02f); float left = x - wide * anchor;
+            float wide = Say(left, y, row.Text, size, color, a, spacing: .02f);
             if (on) { float beat = .75f + .25f * Sin(_t * 3); Lozenge(left - 20, y + size * .62f, 4.2f, new(Brass, a * beat)); _hud.Polygon([new(left - 8, y + step - 7), new(left + wide * .3f, y + step - 7.7f), new(left + (row.Value != null ? value + 90 : wide + 30), y + step - 7), new(left + wide * .3f, y + step - 6.3f)], new(Brass, a * .9f)); }
             if (row.Value == null) continue;
-            if (int.TryParse(row.Value, out int n)) for (int k = 0; k < Settings.Steps; k++) Lozenge(left + value - 72 + k * 15, y + size * .62f, k < n ? 4.4f : 2, new(k < n ? on ? Brass : Ash : Ash, a * (k < n ? 1 : .6f)));
+            if (int.TryParse(row.Value, out int n)) for (int k = 0; k < Settings.Steps; k++) Lozenge(left + value - 72 + k * notch, y + size * .62f, k < n ? 4.4f : 2, new(k < n ? on ? Brass : Ash : Ash, a * (k < n ? 1 : .6f)));
             else Say(left + value, y, row.Value, size * .9f, on ? Brass : Ash, a, .5f, Italic);
         }
+    }
+
+    /// <summary>A small dagger that points up and to the left. Its tip is the point.</summary>
+    private void Pointer(Tale tale, float alpha)
+    {
+        if (!tale.Points || tale.Page is not { } page || alpha <= 0) return;
+        bool title = tale.Phase == Phase.Title; var at = tale.Pointer + new Vector2(0, page.Place(title, H).Y - page.Place(title, 720).Y); const float turn = .42f;
+        Vector2 On(float along, float across) => at + along * new Vector2(Sin(turn), Cos(turn)) + across * new Vector2(Cos(turn), -Sin(turn));
+        void Piece(Vector3 color, float a, params ReadOnlySpan<Vector2> outline) => _hud.Polygon(outline, new(color, a * alpha));
+        // A dark edge first, so that it reads on snow as well as on stone.
+        Vector3 dark = new(.004f, .005f, .009f); Piece(dark, .8f, On(-2.6f, 0), On(9, 4.9f), On(22.5f, 4.6f), On(22.5f, -4.6f), On(9, -4.9f)); Piece(dark, .8f, On(20.6f, 9), On(26.6f, 9), On(26.6f, -9), On(20.6f, -9)); Piece(dark, .8f, On(25, 3.6f), On(39.5f, 3.6f), On(39.5f, -3.6f), On(25, -3.6f));
+        Piece(new(.86f, .87f, .90f), 1, On(0, 0), On(9, 3.1f), On(22, 2.9f), On(22, 0)); Piece(new(.40f, .43f, .50f), 1, On(0, 0), On(22, 0), On(22, -2.9f), On(9, -3.1f));
+        Piece(Brass, 1, On(22, 7.4f), On(25.2f, 7.4f), On(25.2f, -7.4f), On(22, -7.4f)); Piece(new(.16f, .055f, .040f), 1, On(25.2f, 2), On(35, 2.2f), On(35, -2.2f), On(25.2f, -2)); Piece(Brass, 1, On(34, 0), On(36.6f, 3), On(39, 0), On(36.6f, -3));
     }
 
     private void Buttons(Tale tale, float x, float y, float alpha)
@@ -286,13 +300,14 @@ internal sealed class Overlay
         {
             _hud.Image(new(x - 26, y - tall / 2, wide, tall), _name, tint: new(1, 1, 1, up)); Hair(x + wide * .47f, y + tall * .40f, wide * .5f * Rise(40, 200, tale.Age), Brass, .9f * up);
             Say(x + 6, y + tall * .40f + 12, tale.Page == Page.End ? "Every oath ends somewhere." : "They swore to keep faith until death. Their lord took death away.", 22, Ash, up, face: Italic);
-            float rows = tale.Rows.Length * 40; Shade(x + 110, H * .60f + rows / 2, 720, rows + 190, 1.1f * menu); Lines(tale, x + 26, H * .60f, 0, menu);
+            float rows = tale.Rows.Length * 40; Shade(x + 110, H * .60f + rows / 2, 720, rows + 190, 1.1f * menu); Lines(tale, menu);
             // How the night went, one line after the other.
             if (tale.Page == Page.End) Shade(x + 690, H * .60f + 66, 1250, 300, 1.2f * Rise(200, 300, tale.Age));
             if (tale.Page == Page.End) for (int i = 0; i < tale.Told.Length; i++) { float a = Rise(230 + i * 70, 320 + i * 70, tale.Age); Lozenge(x + 372, H * .60f + 15 + i * 34, 3.4f, new(Brass, a * .8f)); Say(x + 392, H * .60f + 2 + i * 34, tale.Told[i], 22, Bone, .9f * a, face: Italic); }
         }
-        else { Say(x, H * .13f, tale.Page!.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f); if (tale.Page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 118 + Page.Buttons.Length * 33, 0, 1); } else Lines(tale, x + 26, H * .13f + 94, 0, 1, 42, 25); }
+        else { Say(x, H * .13f, tale.Page!.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f); if (tale.Page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, 1); } else Lines(tale, 1); }
         if (tale.Age < 900 || !first) Help(tale, menu * .8f);
+        Pointer(tale, menu);
     }
     private void Help(Tale tale, float alpha)
     {
@@ -305,8 +320,9 @@ internal sealed class Overlay
         Fill(new(.004f, .006f, .011f), .74f); Edge(Vector3.Zero, .8f); float x = 120; var page = tale.Page ?? Page.Pause; bool main = page == Page.Pause;
         Say(x, H * .13f, main ? Script.Stages.GetValueOrDefault(tale.Stage).Name ?? "The tale waits" : page.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f);
         if (main && tale.Task != "") Say(x, H * .13f + 74, tale.Task, 22, Ash, 1, face: Italic);
-        if (page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 118 + Page.Buttons.Length * 33, 0, 1); } else Lines(tale, x + 26, H * .13f + (main ? 150 : 94), 0, 1, 42, main ? 28 : 25);
+        if (page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, 1); } else Lines(tale, 1);
         Help(tale, .8f);
+        Pointer(tale, 1);
     }
 
     // ---------------------------------------------------------------- the end
