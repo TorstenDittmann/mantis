@@ -14,10 +14,11 @@ internal sealed partial class Outside : Place
     private ResidentScene? _land, _far;
     private readonly Gatehouse _gate = new();
     private readonly BellTower _tower = new();
+    private readonly Ravens _ravens = new();
 
     public override void Lay(Level level) => LaySolids(level);
-    public override void Reset() => _tower.Reset();
-    public override void Tick(World world) { _gate.Tick(world); _tower.Tick(world); }
+    public override void Reset() { _tower.Reset(); _ravens.Reset(); }
+    public override void Tick(World world) { _gate.Tick(world); _tower.Tick(world); _ravens.Tick(world); }
     public override string? Offer(World world, Vector3 feet, float yaw) => BellTower.Offer(feet);
     public override void Use(World world, Vector3 feet, float yaw) => BellTower.Use(world, feet);
 
@@ -27,7 +28,7 @@ internal sealed partial class Outside : Place
         if (Hidden(world, sight)) return;
         if (_land == null) Build();
         bool shut = !world.Facts.Contains("chapel-open"), chapel = shut && Enclosed(sight.Eye);
-        _keep!.AppendTo(scene); _far!.AppendTo(scene); _stone!.AppendTo(scene, chapel); if (shut) _door!.AppendTo(scene); _tower.Draw(scene, sight, sight.Blend); Sanctuary.Lights(sight); if (chapel) return;
+        _keep!.AppendTo(scene); _far!.AppendTo(scene); _stone!.AppendTo(scene, chapel); if (shut) _door!.AppendTo(scene); _tower.Draw(scene, sight, sight.Blend); _ravens.Draw(scene, sight); Sanctuary.Lights(sight); if (chapel) return;
         _land!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend);
         _traces!.Draw(scene, sight.Eye);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
