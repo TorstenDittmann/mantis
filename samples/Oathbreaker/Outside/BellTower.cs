@@ -76,7 +76,8 @@ internal sealed class BellTower
             for (int k = 0; k + 1 < n; k++) for (int j = 0; j < sides; j++) { uint a = (uint)(first + k * (sides + 1) + j), b = a + 1, d = a + (uint)sides + 1, c = d + 1; if (outside) s.Quad(a, b, c, d); else s.Quad(b, a, d, c); }
             s.Soften(first, start); for (int k = 0; k < n; k++) { int a = first + k * (sides + 1), b = a + sides; var m = Vector3.Normalize(s.Vertices[a].Normal + s.Vertices[b].Normal); s.Vertices[a] = s.Vertices[a] with { Normal = m }; s.Vertices[b] = s.Vertices[b] with { Normal = m }; }
         }
-        int loops = s.Vertices.Count; for (int k = 0; k < 3; k++) { float t = k * PI / 3; var o = new Vector3(Sin(t), 0, Cos(t)) * .13f * r; var top = at + new Vector3(0, tall * .955f, 0); Timber.Round(s, 0, [top - o, top - o + new Vector3(0, .16f * r, 0), top + new Vector3(0, .26f * r, 0), top + o + new Vector3(0, .16f * r, 0), top + o], .035f * r, .035f * r, 4, new Skin(1, .5f, .9f, 0), .06f, 0); }
+        // Three loops at the crown, by which it hung.
+        int loops = s.Vertices.Count; for (int k = 0; k < 3; k++) { float t = k * PI / 3; var o = new Vector3(Sin(t), 0, Cos(t)); var top = at + new Vector3(0, tall * .945f, 0); var bow = new Vector3[sides > 30 ? 17 : 7]; for (int j = 0; j < bow.Length; j++) { float a = PI * j / (bow.Length - 1); bow[j] = top + (o * Cos(a) * .15f + new Vector3(0, .30f * Pow(Max(0, Sin(a)), .7f), 0)) * r; } Timber.Round(s, sides > 30 ? 0 : 2, bow, .038f * r, .038f * r, 4, new Skin(1, .6f, .8f, 0), .06f, 0); }
         for (int k = loops; k < s.Vertices.Count; k++) s.Vertices[k] = s.Vertices[k] with { UV = s.Vertices[k].UV + new Vector2(0, 10) };
     }
 
