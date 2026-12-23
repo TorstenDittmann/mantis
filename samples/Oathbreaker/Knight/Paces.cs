@@ -9,7 +9,7 @@ namespace MantisProject;
 /// <summary>
 /// OATH_STAGE=paces: one fighter on an empty floor under the armoury's lamps, who stands, walks, runs, turns, rolls and strikes, for judging
 /// everything that hangs on a body and moves with it. OATH_WHO names a kind of <see cref="Sheet.Kinds"/>, OATH_SIDE turns the camera by degrees and
-/// OATH_NEAR is its distance and OATH_AT the height it looks at. OATH_MOVE names the move that starts at tick 330 instead of the usual blows. OATH_FAR=20 shows him as he is drawn from 20 metres.
+/// OATH_NEAR is its distance and OATH_HEIGHT the height it looks at. OATH_MOVE names the move that starts at tick 330 instead of the usual blows. OATH_FAR=20 shows him as he is drawn from 20 metres.
 /// </summary>
 internal sealed class Paces
 {
@@ -17,7 +17,7 @@ internal sealed class Paces
     private readonly float _side = float.TryParse(Environment.GetEnvironmentVariable("OATH_SIDE"), out float d) ? d * PI / 180 : 0;
     private readonly float _far = float.TryParse(Environment.GetEnvironmentVariable("OATH_FAR"), out float f) ? f : 0;
     private readonly float _near = float.TryParse(Environment.GetEnvironmentVariable("OATH_NEAR"), out float n) ? n : 3.6f;
-    private readonly float _at = float.TryParse(Environment.GetEnvironmentVariable("OATH_AT"), out float a) ? a : 1;
+    private readonly float _at = float.TryParse(Environment.GetEnvironmentVariable("OATH_HEIGHT"), out float a) ? a : 1;
     private readonly string? _shown = Environment.GetEnvironmentVariable("OATH_MOVE");
     private static WindField Wind(int tick) => WindField.Steady(new(1.6f, -1.1f), .9f, tick / 60.0);
 

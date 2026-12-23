@@ -7,7 +7,8 @@
 body { margin: 0; height: 100vh; height: 100dvh; overflow: hidden; }
 main { position: relative; height: 100%; overflow: hidden; background: #05070c; }
 canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
-.idle canvas { cursor: none; }
+/* The game draws its own pointer. */
+canvas { cursor: none; }
 /* The game begins in black, so its curtain sinks into black and not into the picture. */
 .curtain {
     position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.4s ease-in;

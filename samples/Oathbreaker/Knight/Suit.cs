@@ -20,6 +20,8 @@ internal sealed class Suit
         /// <summary>The leather of hands, feet and straps, and its roughness. Then how black the mail is.</summary>
         public Vector4 Hide { get; init; } = new(.060f, .034f, .020f, .55f);
         public float Mail { get; init; }
+        /// <summary>The scarf from which his cape hangs, and its roughness.</summary>
+        public Vector4 Wool { get; init; } = new(.122f, .0145f, .0155f, .92f);
         /// <summary>Gilded borders instead of brass, with roughness.</summary>
         public Vector4 Gold { get; init; } = new(.62f, .40f, .17f, .32f);
         public static readonly Tarnish Kept = new(new(.44f, .445f, .46f, .25f), new(.060f, .055f, .052f, .95f), new(1, .5f, 0, 0));
@@ -48,6 +50,7 @@ internal sealed class Suit
         var mail = under.CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f), Bodies.Solid).With("fabric", new Vector4(0, tarnish.Mail, 0, 0));
         var cloth = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", tarnish.Cloth);
         var leather = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), Bodies.Solid).With("fabric", new Vector4(2, 0, 0, 0)).With("tint", tarnish.Hide);
+        var wool = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("fabric", new Vector4(3, 0, 0, 0)).With("tint", tarnish.Wool);
         Model = Dress(rig); Lesser[Model] = (Dress(rig + "_mid"), Dress(rig + "_far")); foreach (string end in (string[])["", "_mid", "_far"]) assets.ReleaseRig(rig + end);
 
         SkinnedModel Dress(string file)
@@ -62,7 +65,7 @@ internal sealed class Suit
                     "band" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = band },
                     "cap" => new Mesh([.. part.Mesh.Vertices.Select(v => v with { Color = Vector4.One })], part.Mesh.Indices) { Material = new PbrMaterial(new(.006f, .006f, .006f, 1), 0, .95f) },
                     "vane" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = vane }, "gilt" => new Mesh(part.Mesh.Vertices, part.Mesh.Indices) { Shading = gilt },
-                    "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "shield" => Dressed(part.Mesh, shield), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather),
+                    "brass" => Dressed(part.Mesh, brass), "blade" => Dressed(part.Mesh, blade), "shield" => Dressed(part.Mesh, shield), "mail" => Dressed(part.Mesh, mail), "cloth" => Dressed(part.Mesh, cloth), "leather" => Dressed(part.Mesh, leather), "wool" => Dressed(part.Mesh, wool),
                     _ => Dressed(part.Mesh, steel),
                 };
                 return new SkinPart(part.Name, mesh, joints, Rig.InverseBind, bound.Meshes[i].Skin!.Weights);

@@ -1,5 +1,5 @@
 // What a knight wears under steel. The vertex color carries the point on the unposed body in metres, UV the light that reaches it.
-//   fabric    0 riveted mail, 1 quilted linen, 2 leather; then how black the mail is
+//   fabric    0 riveted mail, 1 quilted linen, 2 leather, 3 napped wool like that of a cape; then how black the mail is
 //   tint    rgb, roughness
 float speck(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float smudge(vec2 p) {
@@ -26,6 +26,11 @@ float relief(vec2 q, float sort, out float tone) {
         float x = q.x / .021, seam = abs(fract(x) - .5) * 2.; float pull = smudge(vec2(floor(x) * 7., q.y * 90.));
         tone = smudge(q * 900.); return .0042 * sqrt(max(0., 1. - seam * seam * seam)) + .0012 * pull * (1. - seam) + .00010 * tone;
     }
+    if (sort > 2.5) {
+        // A twill with ribs of two millimetres, and the nap that has worn off in places.
+        float rib = sin((q.x + q.y) * 2600.) * .5 + .5, felt = smudge(q * 150.), nap = smudge(q * vec2(700., 240.));
+        tone = (.60 * rib + .40 * nap) * .7 + .3 * felt; return .00014 * rib + .00012 * nap + .0007 * felt;
+    }
     float grainy = smudge(q * 620.) * .6 + smudge(q * 1400.) * .4, crease = smudge(q * vec2(40., 95.));
     tone = .6 * smudge(q * 26.) + .4 * grainy; return .00022 * grainy + .0011 * smoothstep(.35, .75, crease);
 }
@@ -45,6 +50,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float wrap = axis.x == 0. ? .150 : abs(axis.x) > .15 ? .046 : .075;
     vec2 q = vec2(atan(p.x - axis.x, p.z - axis.y) * wrap, p.y);
     vec3 face = abs(normalize(cross(dFdx(p), dFdy(p)) + 1e-14)); if (face.y > .72) q = p.xz;
+    if (fabric.x > 2.5) q = vec2(atan(p.x, -p.z) * .165, p.y);
     float tone, other, e = max(.0002, length(fwidth(p)) * .7);
     float h = relief(q, fabric.x, tone), hx = relief(q + vec2(e, 0.), fabric.x, other), hy = relief(q + vec2(0., e), fabric.x, other);
     // Slopes along the pattern, laid into the posed surface through screen derivatives.
@@ -61,6 +67,8 @@ void surface(inout Surface s, SurfaceInput i) {
         s.occlusion = open * mix(.25, 1., up);
     } else {
         s.baseColor = tint.rgb * mix(.6, 1.35, tone); s.metallic = 0.; s.roughness = tint.a * mix(.9, 1.1, tone); s.occlusion = open;
+        // The nap stands off the wool and catches light along every edge.
+        if (fabric.x > 2.5) s.baseColor += (s.baseColor * 1.4 + .0025) * pow(1. - clamp(abs(dot(n, i.view)), 0., 1.), 4.);
     }
     ashes(s, 1. - i.instance.w, i.color.xyz);
 }
