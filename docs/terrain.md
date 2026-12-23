@@ -176,6 +176,15 @@ Each tile has six grids, from 32 × 32 quads to a single one. It uses the coarse
 
 A tile does not switch to the next grid at once. Its vertices move there in sixteen steps while the camera moves away, together with their normals and colors. Both tiles at an edge take the same step there. A step moves the surface by a small part of a pixel, and the drawn error stays below `LodPixelError` all the way.
 
+A decal or a thin mesh laid on the ground, such as a painted road, follows the full grid. Where the tile below draws a coarser one, it can sink in or float. Pin that tile to keep its full grid at any distance, about 2,000 triangles for the camera and as many for the shadows:
+
+```csharp
+var tile = new TerrainTile((int)MathF.Floor(place.X / hills.TileSize), (int)MathF.Floor(place.Z / hills.TileSize));
+ground.Pin(tile);   // Pin(tile, false) lets it coarsen again.
+```
+
+An edge still follows a coarser neighbor, so pin both tiles where something crosses it.
+
 Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
 
 ## Cost

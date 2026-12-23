@@ -32,6 +32,12 @@ var water = new Water(level: 0, waves, bed, river);
 
 The surface lies `freeboard` below the banks. The current is fastest in the middle, speeds up where the path is steep, and flows around the rocks. Steep stretches and the wakes of rocks are rough and draw white. Where the river reaches the sea, the higher surface counts, and the current fades out toward the end of the path. Let the path end below low tide.
 
+The drawn surface reaches one unit under the bank on each side, where the ground hides it. On an uneven bank that can be too little, and the edge of the water shows as a straight line. Raise `Margin` until the ground covers it, or set it to 0 between walls. It changes only the picture: `HalfWidth` stays the waterline for gameplay.
+
+```csharp
+var river = new River(path, speed: 2.6f) { Margin = 2.5f };
+```
+
 ## Read it in gameplay
 
 ```csharp

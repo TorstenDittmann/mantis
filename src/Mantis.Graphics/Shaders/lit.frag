@@ -711,6 +711,11 @@ vec2 mantisScreen() {
 // The camera position in world space.
 vec3 cameraPosition() { return camera.xyz; }
 
+// How much of the rain, or of the snow, something above keeps off a point in the air: 0 in the open, 1 below cover.
+// Reads the scene's RainMap and shelters like the engine's own drops, for functions that draw their own.
+float rainShelter(vec3 p) { return max(shelterCover(p), mapCover(p, vec3(0., 1., 0.), 0)); }
+float snowShelter(vec3 p) { return max(shelterCover(p), mapCover(p, vec3(0., 1., 0.), 1)); }
+
 // Distance from the camera to the nearest opaque surface at a screen position, or 1e9 for the sky and
 // when this pass has no camera depth. Compare with distance(i.position, cameraPosition()) for soft intersections.
 float sceneDistance(vec2 uv) {

@@ -8,9 +8,9 @@ namespace MantisProject;
 /// <param name="Scene">The cutscene on screen, or null.</param>
 /// <param name="At">Its tick.</param>
 /// <param name="Paused">The world stands still behind a menu.</param>
-internal readonly record struct Showing(Phase Phase = Phase.Play, string? Scene = null, int At = 0, bool Paused = false)
+internal readonly record struct Showing(Phase Phase = Phase.Play, string? Scene = null, int At = 0, bool Paused = false, string? Line = null)
 {
-    public static Showing Of(Tale tale) => new(tale.Phase, tale.World.Staged?.Name, tale.World.Staged?.Tick ?? 0, tale.Paused);
+    public static Showing Of(Tale tale) => new(tale.Phase, tale.World.Staged?.Name, tale.World.Staged?.Tick ?? 0, tale.Paused, tale.Line?.Id);
 }
 
 /// <summary>

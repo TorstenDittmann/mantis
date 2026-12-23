@@ -52,6 +52,15 @@ public sealed class River
     /// <summary>Distance from the middle to the waterline.</summary>
     public float HalfWidth { get; }
     public IReadOnlyList<Vector3> Rocks => _rocks;
+    /// <summary>
+    /// How far the drawn surface reaches under the banks on each side. The ground there hides it. Use 0 for water
+    /// between walls, as in a mill race.
+    /// </summary>
+    public float Margin
+    {
+        get;
+        init => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1;
 
     private static int Cell(float value) => (int)MathF.Floor(value / CellSize);
 
