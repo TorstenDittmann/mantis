@@ -13,6 +13,8 @@ internal readonly record struct Mood
     public float Fill { get; init; }
     /// <summary>The soft light that goes with the eye, so that the knight's back is never only a shape.</summary>
     public Vector3 Company { get; init; }
+    /// <summary>The cold edge that a living foe gets from behind, so that his wind-up shows before a dark wall.</summary>
+    public Vector3 Edge { get; init; }
     /// <summary>Fog: its density at <see cref="Floor"/>, how fast it thins above it, how far to look and the light in it.</summary>
     public float Fog { get; init; }
     public float Floor { get; init; }
@@ -26,6 +28,8 @@ internal readonly record struct Mood
     public float Cover { get; init; }
     /// <summary>Falling snow, the wind on X and Z and how it gusts.</summary>
     public float Snow { get; init; }
+    /// <summary>How much dust hangs in the air, from 0 to 1.</summary>
+    public float Dust { get; init; }
     public Vector2 Wind { get; init; }
     public float Gusts { get; init; }
     /// <summary>The grade.</summary>
@@ -36,22 +40,22 @@ internal readonly record struct Mood
 
     private static Mood Sum(in Mood a, in Mood b, float k) => new()
     {
-        Exposure = a.Exposure + k * b.Exposure, Moon = a.Moon + k * b.Moon, Fill = a.Fill + k * b.Fill, Company = a.Company + k * b.Company, Fog = a.Fog + k * b.Fog, Floor = a.Floor + k * b.Floor, Thin = a.Thin + k * b.Thin,
-        Reach = a.Reach + k * b.Reach, Air = a.Air + k * b.Air, Shafts = a.Shafts + k * b.Shafts, Halos = a.Halos + k * b.Halos, Red = a.Red + k * b.Red, Cover = a.Cover + k * b.Cover, Snow = a.Snow + k * b.Snow,
+        Exposure = a.Exposure + k * b.Exposure, Moon = a.Moon + k * b.Moon, Fill = a.Fill + k * b.Fill, Company = a.Company + k * b.Company, Edge = a.Edge + k * b.Edge, Fog = a.Fog + k * b.Fog, Floor = a.Floor + k * b.Floor, Thin = a.Thin + k * b.Thin,
+        Reach = a.Reach + k * b.Reach, Air = a.Air + k * b.Air, Shafts = a.Shafts + k * b.Shafts, Halos = a.Halos + k * b.Halos, Red = a.Red + k * b.Red, Cover = a.Cover + k * b.Cover, Snow = a.Snow + k * b.Snow, Dust = a.Dust + k * b.Dust,
         Wind = a.Wind + k * b.Wind, Gusts = a.Gusts + k * b.Gusts, Warmth = a.Warmth + k * b.Warmth, Contrast = a.Contrast + k * b.Contrast, Saturation = a.Saturation + k * b.Saturation, Vignette = a.Vignette + k * b.Vignette,
     };
 
     // Blue snow light. The mist lies deep in the gorge like a sea and thins out before it reaches the road.
     private static readonly Mood Pass = new()
     {
-        Exposure = .45f, Moon = new(.33f, .40f, .55f), Fill = .72f, Company = new(.36f, .34f, .40f), Fog = .030f, Floor = -44, Thin = .105f, Reach = 280, Air = new(.0125f, .0160f, .0240f), Shafts = .075f, Halos = 1, Red = 1, Cover = .50f,
+        Exposure = .45f, Moon = new(.33f, .40f, .55f), Fill = .72f, Company = new(.28f, .27f, .32f), Edge = new(5.4f, 6.6f, 9.0f), Fog = .030f, Floor = -44, Thin = .105f, Reach = 280, Air = new(.0125f, .0160f, .0240f), Shafts = .075f, Halos = 1, Red = 1, Cover = .50f,
         Snow = .34f, Wind = new(1.3f, .7f), Gusts = .5f, Warmth = -.03f, Contrast = 1.10f, Saturation = 1, Vignette = .42f,
     };
     private static readonly Mood Bridge = Pass with { Fog = .034f, Floor = -40, Snow = .5f, Wind = new(5.2f, 1.4f), Gusts = .9f, Red = 1.25f, Cover = .54f };
     // Hard moon and black shade.
     private static readonly Mood Ward = Pass with
     {
-        Moon = new(.30f, .36f, .50f), Fill = .60f, Fog = .012f, Floor = -.4f, Thin = .55f, Reach = 140, Air = new(.0105f, .0135f, .0210f), Shafts = .12f, Snow = .16f, Wind = new(.8f, .5f), Gusts = .6f,
+        Moon = new(.30f, .36f, .50f), Fill = .84f, Fog = .012f, Floor = -.4f, Thin = .55f, Reach = 140, Air = new(.0105f, .0135f, .0210f), Shafts = .12f, Snow = .16f, Wind = new(.8f, .5f), Gusts = .6f,
         Contrast = 1.14f, Red = .9f, Cover = .46f,
     };
     // Up in the wind.
@@ -59,11 +63,11 @@ internal readonly record struct Mood
     // Candle and black water.
     private static readonly Mood Crypt = new()
     {
-        Exposure = 1.15f, Moon = new(.5f, .62f, .9f), Fill = .5f, Company = new(.15f, .13f, .12f), Fog = .034f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0045f, .0060f, .0085f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f,
+        Exposure = 1.15f, Moon = new(.5f, .62f, .9f), Fill = .5f, Company = new(.15f, .13f, .12f), Edge = new(2.7f, 3.2f, 4.3f), Fog = .034f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0045f, .0060f, .0085f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f, Dust = .5f,
         Warmth = .05f, Contrast = 1.12f, Saturation = 1.04f, Vignette = .55f,
     };
-    private static readonly Mood Chapel = Crypt with { Exposure = .95f, Moon = new(.7f, .85f, 1.2f), Fog = .020f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .35f, Vignette = .45f };
-    private static readonly Mood Hall = Chapel with { Exposure = .95f, Fog = .017f, Floor = HallFloor, Thin = .04f, Reach = 80, Air = new(.0070f, .0066f, .0092f), Red = 1.4f, Contrast = 1.1f };
+    private static readonly Mood Chapel = Crypt with { Exposure = .95f, Dust = .9f, Moon = new(.7f, .85f, 1.2f), Fog = .020f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .35f, Vignette = .45f };
+    private static readonly Mood Hall = Chapel with { Exposure = 1.18f, Moon = new(.47f, .56f, .78f), Shafts = .48f, Company = new(.27f, .24f, .24f), Fog = .017f, Floor = HallFloor, Thin = .04f, Reach = 80, Air = new(.0070f, .0066f, .0092f), Red = 1.4f, Contrast = 1.1f };
 
     // Boxes that each mood fills, and how far outside them it still counts.
     private static readonly (Mood Look, Vector3 Min, Vector3 Max, float Soft)[] Rooms =

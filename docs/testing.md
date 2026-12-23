@@ -67,6 +67,8 @@ dotnet run tests/commands-smoke.cs -- --visual
 dotnet run tests/command-native-smoke.cs
 ```
 
+Software renderers are slow at anisotropic filtering. A room full of stone with several filtered maps can take minutes per picture. Set `MANTIS_ANISOTROPY=1` to cap the filter for pictures that only judge light and shape. Values from 1 to 16 are valid, and pictures taken with different values differ.
+
 The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
 
 To check browser review, provide a Chrome or Chromium executable via `CHROMIUM_PATH`, or let the first run download Playwright's Chromium. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through the [test support library](../tests/Support). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
