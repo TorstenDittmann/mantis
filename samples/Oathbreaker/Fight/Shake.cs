@@ -37,6 +37,7 @@ internal static class Shake
             "heave" when mine => Make(.14f * s, 0, 160),
             "kneel" or "death" when mine => Make(1, .4f, 650),
             "death" when by => Make(.5f, .2f, 180),
+            "timber" when near > 0 => Make(.5f * s * near, .3f * near, 160 + 60 * s),
             "rubble" or "slam" when near > 0 => Make(.8f * s * near, .35f * near, 220 + 120 * s),
             _ => null
         };

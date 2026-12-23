@@ -90,6 +90,7 @@ internal sealed class Effects
             case "break" or "rubble":
                 Blast(Palette.Break(floor, force), at, cue.Direction.LengthSquared() > 1e-6f ? Vector3.Normalize(way + Vector3.UnitY * .5f) : Vector3.UnitY, seed, now);
                 if (floor is { } b && at.Y - b < 1.2f) Lay(new(5, at with { Y = b }, Vector3.UnitY, Turned(seed), 1, .9f * force, .3f, Unit(seed), .8f, now)); break;
+            case "timber": Blast(Palette.Splinter(floor, force), at, Vector3.Normalize(way + Vector3.UnitY * .6f), seed, now); break;
             case "land" or "fall":
                 bool body = cue.Name == "fall"; if (floor is not { } g) break;
                 Blast(snow ? Palette.Snow(g, body ? 1.5f * force : force) : Palette.Dust(g, body ? 1.2f * force : .8f * force), at with { Y = g + .05f }, Vector3.UnitY, seed, now);
