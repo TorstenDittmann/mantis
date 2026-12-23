@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "71cf7c857cd7f3f306b442a2cec226463d8f405ffa610b2cf7702e581aaf6e5b",
+  "fingerprint": "44883c462921303df8539f21dce284ae60e10a617d29d0c8485ebe0f7acafc10",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT",
@@ -12,8 +12,8 @@
     }
   },
   "files": {
-    "Prepared/b8434cf7eac7cbf23e82a2fb36c4c3df9c6eeb1928db7ae33b18109abd838f85.surface": "e18c8764d83436dc9c1cf1432e4d3cd2ce283c2eca723391ae8e22425c4de6ec",
-    "manifest.json": "4092e8ec5b3bbf7daae99925947a11c55852c4b01c908dd7635f5ddbb6cf3531"
+    "Prepared/dc71220205752168e5473f1ba95fba0d012f604f1acd3f747ee6950749ff7145.surface": "7f2c4e1243a5180acfbed4d1deb8737b9d13210886b2f6a2ba615019411dcba6",
+    "manifest.json": "6180cff55349bd92992fc917a42f96ba7c0dc942359a8225cb95595456d15e5f"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"

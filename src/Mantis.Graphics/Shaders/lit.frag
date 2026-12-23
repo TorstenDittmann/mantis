@@ -551,8 +551,9 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
         shadowCoord.xy = shadowCoord.xy * vec2(.5, -.5) + .5;
 #endif
 #ifdef WGPU
+        // The vertex offset in shadowCoord can be wider than a face or a lock of hair, so start from the point itself.
         if (entersSurface())
-            return visibility(shadowCoord + (drawLightProjection * vec4(shadowOffset, 0.)).xyz * vec3(.5, -.5, 1.)) * clouds;
+            return visibility((drawLightProjection * vec4(world + shadowOffset, 1.)).xyz * vec3(.5, -.5, 1.) + vec3(.5, .5, 0.)) * clouds;
         if (through > 0.) return visibility(shadowCoord + (drawLightProjection * vec4(l * through, 0.)).xyz * vec3(.5, -.5, 1.)) * clouds;
 #endif
         return visibility(shadowCoord) * clouds;

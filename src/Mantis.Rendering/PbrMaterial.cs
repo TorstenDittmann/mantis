@@ -109,7 +109,12 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
 /// <param name="Backlight">Strength of the glow when a light stands behind the hair. 1 is measured hair.</param>
 /// <param name="Lean">Tilt of the scales in radians. It pulls the white and the colored highlight apart.</param>
 /// <param name="Upright">Strands stand along the normal, as in a fur shell, instead of along V.</param>
-public readonly record struct HairShading(float Depth = .03f, float Backlight = 1, float Lean = .035f, bool Upright = false);
+public readonly record struct HairShading(float Depth = .03f, float Backlight = 1, float Lean = .035f, bool Upright = false)
+{
+    /// <summary>Measured human hair.</summary>
+    // Without this constructor new() would leave every value at zero.
+    public HairShading() : this(.03f) { }
+}
 
 /// <summary>Five vec4 values in the shared SDL std140 and WebGL draw layout.</summary>
 [StructLayout(LayoutKind.Sequential)]
