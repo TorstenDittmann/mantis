@@ -275,8 +275,8 @@ internal sealed class Overlay
     private void Pointer(Tale tale, float alpha)
     {
         if (!tale.Points || tale.Page is not { } page || alpha <= 0) return;
-        bool title = tale.Phase == Phase.Title; var at = tale.Pointer + new Vector2(0, page.Place(title, H).Y - page.Place(title, 720).Y); const float turn = .42f;
-        Vector2 On(float along, float across) => at + along * new Vector2(Sin(turn), Cos(turn)) + across * new Vector2(Cos(turn), -Sin(turn));
+        bool title = tale.Phase == Phase.Title; var at = tale.Pointer + new Vector2(0, page.Place(title, H).Y - page.Place(title, 720).Y); const float turn = .46f, big = 1.4f;
+        Vector2 On(float along, float across) => at + big * along * new Vector2(Sin(turn), Cos(turn)) + big * across * new Vector2(Cos(turn), -Sin(turn));
         void Piece(Vector3 color, float a, params ReadOnlySpan<Vector2> outline) => _hud.Polygon(outline, new(color, a * alpha));
         // A dark edge first, so that it reads on snow as well as on stone.
         Vector3 dark = new(.004f, .005f, .009f); Piece(dark, .8f, On(-2.6f, 0), On(9, 4.9f), On(22.5f, 4.6f), On(22.5f, -4.6f), On(9, -4.9f)); Piece(dark, .8f, On(20.6f, 9), On(26.6f, 9), On(26.6f, -9), On(20.6f, -9)); Piece(dark, .8f, On(25, 3.6f), On(39.5f, 3.6f), On(39.5f, -3.6f), On(25, -3.6f));

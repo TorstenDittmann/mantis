@@ -6,7 +6,7 @@ The renderer compiles a pipeline the first time it draws with one: a lit program
 
 ## Effects that come and go
 
-During play the renderer first looks for an exact program match. If rain clears, the last lamp leaves the view or a player turns reflections or contact shadows off, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
+During play the renderer first looks for an exact program match. If rain clears, the last lamp or the last water or glass leaves the view, or a player turns reflections or contact shadows off, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
 
 Reflections read the last frame, and a start or a camera cut has none. Those frames draw with the program of the frames that follow.
 
@@ -37,6 +37,8 @@ One pipeline can keep a driver busy for seconds, so no frame waits for one to fi
 If a scene draws with a pipeline that is still being built, that frame waits for it. Show the scene once the count is 0.
 
 - Prepare a scene as the game would draw it: the same effects, materials, lights and quality. Batches behind the camera and lamps out of view count too, and so do moving shadow casters and camera cuts. A batch without instances and a material that is not in the scene do not.
+- Water and glass that see through to the world behind them change the lit programs of the whole frame when they appear. Prepare one scene that holds them. It then also covers views without them.
+- With `CompactGeometry`, a terrain grid that moves between two levels has other pipelines than one that stands still. Preparing a `Terrain` in either state covers both.
 - HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
 - `Prepare` uploads the scene's meshes and images. It restarts temporal histories, so call it behind a loading screen or at a cut.
 - A driver can postpone part of its own work until a pipeline first draws. Lavapipe does. The frame then still costs more than a later one, although nothing compiles in the engine.

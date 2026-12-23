@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using Vertex = Mantis.Rendering.Vertex;
@@ -8,7 +9,9 @@ namespace Mantis.Graphics;
 public partial class GpuHost
 {
     private readonly Dictionary<object, GeometryUpload> _buffers = [];
+    // What this upload uses and _buffers did not hold when it was asked for. A buffer notes its own use.
     private readonly HashSet<object> _visible = [];
+    private ulong _uploads;
     private readonly List<(object Source, int Size, GeometryUpload Existing, ulong Revision, GeometryForm Form)> _pending = [];
     private readonly List<(object Source, GeometryUpload Buffer)> _retired = [];
     // Index arrays this frame may upload in vertex cache order, with their vertex counts, and those that must keep theirs.
@@ -77,6 +80,7 @@ public partial class GpuHost
         UploadCacheHits = 0;
         TrimUploads(UploadCacheLimit);
         _visible.Clear();
+        _uploads++;
         _pending.Clear();
         _neededImages.Clear();
         _neededSamplers.Clear();
@@ -229,7 +233,7 @@ public partial class GpuHost
         foreach (var (array, buffer) in _buffers)
         {
             // Planning a scene must not cost the shown one its uploads. The next draw releases what it does not use.
-            if (_preparing || _visible.Contains(array)) continue;
+            if (_preparing || buffer.Used == _uploads) continue;
             _buffers.Remove(array);
             if (Pin(array, buffer)) continue;
             if (UploadCacheLimit > 0 && !_evicted.Contains(array) && (array is GeometryStore<uint> || buffer.Revision == 0 && array is
@@ -288,7 +292,7 @@ public partial class GpuHost
                 // The previous pose must have the layout that this frame's draws use.
                 var handle = !reuse ? TakeBuffer(source, bytes)
                     : existing.Form == form ? KeepPrevious(source, existing.Handle, bytes) : existing.Handle;
-                _buffers[source] = new(handle, revision, bytes, form);
+                _buffers[source] = new(handle, revision, bytes, form) { Used = _uploads };
                 if (existing.Handle != 0 && !reuse)
                 {
                     ReleaseGPUBuffer(_device, existing.Handle);
@@ -353,17 +357,17 @@ public partial class GpuHost
                 NoteIndexOrder(mesh, batch.Passes, scene.Lighting.HasValue);
             if (!depthGeometry || (batch.Passes & RenderPass.Both) == 0) return;
             var depth = PositionIndices(mesh);
-            if (depth == mesh.IndexStore || _visible.Contains(depth)) return;
+            if (depth == mesh.IndexStore || Uses(depth)) return;
             QueueStore(depth, 0);
             DepthIndexBytes += BytesOf(depth, FormOf(depth));
         }
 
         void QueueStore<T>(GeometryStore<T> store, ulong revision) where T : unmanaged
         {
-            if (!_visible.Add(store)) return;
+            if (!FirstUse(store, out bool held, out var buffer)) return;
             // Its data can go once this frame is submitted, uploaded now or earlier.
             if (store.Dropped != null && store.Resident) _dropping.Add(store);
-            bool held = _buffers.TryGetValue(store, out var buffer) || Restore(store, revision, out buffer);
+            held = held || Restore(store, revision, out buffer);
             // What was uploaded stays when nothing is left to upload it from.
             if (held && !store.Resident && store.Dropped is { CanReload: false })
             {
@@ -382,20 +386,39 @@ public partial class GpuHost
 
         void Queue<T>(T[] data, ulong revision = 0) where T : unmanaged
         {
-            if (!_visible.Add(data)) return;
+            if (!FirstUse(data, out bool held, out var buffer)) return;
             int bytes = MemoryMarshal.AsBytes(data.AsSpan()).Length;
             GeometryBytes += bytes;
-            if (_buffers.TryGetValue(data, out var buffer) && buffer.Revision == revision) return;
-            if (buffer.Handle == 0 && Restore(data, revision, out _)) return;
+            if (held && buffer.Revision == revision) return;
+            if (!held && Restore(data, revision, out _)) return;
             _pending.Add((data, bytes, buffer, revision, default));
             _direct = checked(_direct + bytes);
         }
     }
 
+    // Note that this upload uses a buffer. False when it already did. Most draws repeat a buffer of the last frame, and
+    // one lookup answers for those.
+    private bool FirstUse(object key, out bool held, out GeometryUpload buffer)
+    {
+        ref var known = ref CollectionsMarshal.GetValueRefOrNullRef(_buffers, key);
+        held = !Unsafe.IsNullRef(ref known);
+        if (!held)
+        {
+            buffer = default;
+            return _visible.Add(key);
+        }
+        buffer = known;
+        if (known.Used == _uploads) return false;
+        known.Used = _uploads;
+        return true;
+    }
+
+    private bool Uses(object key) => _buffers.TryGetValue(key, out var buffer) ? buffer.Used == _uploads : _visible.Contains(key);
+
     // Bring back a buffer that left the scene but is still on the GPU.
     private bool Restore(object key, ulong revision, out GeometryUpload buffer)
     {
-        if (Unpin(key, out buffer)) _buffers.Add(key, buffer);
+        if (Unpin(key, out buffer)) _buffers.Add(key, buffer with { Used = _uploads });
         else
         {
             if (_idle.Count == 0 || !Reclaim(new(key), out var cached)) return false;
@@ -407,7 +430,7 @@ public partial class GpuHost
                 buffer = default;
                 return false;
             }
-            _buffers.Add(key, buffer);
+            _buffers.Add(key, buffer with { Used = _uploads });
         }
         UploadCacheHits++;
         return true;

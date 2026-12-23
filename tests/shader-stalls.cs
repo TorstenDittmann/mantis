@@ -1,11 +1,13 @@
 // dotnet run tests/shader-stalls.cs
 // What builds shaders in the middle of play, and what must not (see docs/pipeline-cache.md):
 // a menu without lighting between two lit frames, weather and lamps that Prepare has seen, a camera that turns to them,
+// water that leaves the view, terrain grids that start to move,
 // and temporal antialiasing on a window that would otherwise multisample.
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Native;
 using Mantis.Rendering;
 
@@ -133,6 +135,60 @@ using (var host = Open())
     byte[] plain = Lamp(false), prepared = Lamp(true);
     int worst = plain.Zip(prepared, (a, b) => Math.Abs(a - b)).Max();
     Expect(worst <= 1, $"The first frame after Prepare differs by {worst}.");
+}
+
+// Water or glass that bends the world behind it, leaving the view and coming back.
+using (var host = Open())
+{
+    var pane = new Mesh([.. quad.Vertices], [.. quad.Indices])
+        { Material = quad.Material, Maps = new SurfaceMaps { Transmission = 1, Ior = 1.33f, Thickness = .1f }, Uv1 = new Vector2[4] };
+    Scene Pool(bool water, float x)
+    {
+        var scene = Street("clear", x);
+        if (water) scene.Batches.Add(new(pane, [new(Matrix4x4.CreateTranslation(0, .5f, -4), Vector4.One)]) { Passes = RenderPass.Transparent });
+        return scene;
+    }
+    host.Prepare(Pool(true, 0));
+    host.BuildPrepared(wait: true);
+    host.Draw(menu);
+    Quiet(host, "Water that leaves the view and returns", () =>
+    {
+        foreach (bool water in new[] { true, false, true })
+            for (int i = 0; i < 3; i++) host.Draw(Pool(water, i * .1f));
+    });
+}
+
+// Terrain grids that stand still are stored in another layout than those that move between two levels. Prepare sees one kind.
+foreach (bool startsMoving in new[] { false, true })
+{
+    using var host = Open();
+    host.CompactGeometry = true;
+    var hills = new TerrainNoise(280, 0, new(90, 14, 4), new(40, 6, 3, Ridged: true));
+    var land = new Terrain((x, z) => hills.Height(x, z));
+    land.Stream(default, 120);
+    using var geometry = new TerrainGeometry(land, (p, n) => new(.3f, .5f, .2f, 1)) { Material = new PbrMaterial(new(1, 1, 1, 1), 0, .9f) };
+    Scene Walk(bool moving, float x)
+    {
+        var scene = Street("clear", x);
+        scene.Batches.Clear();
+        var eye = new Vector3(x, 22, 0);
+        scene.ViewProjection = Matrix4x4.CreateLookAt(eye, eye + new Vector3(1, -.25f, .4f), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1, 1.5f, .2f, 300);
+        scene.Lighting = scene.Lighting!.Value with { EyeTime = new(eye, 0) };
+        // Without an allowed error every grid stays at its finest and still.
+        scene.LodPixelError = moving ? 3 : 0;
+        geometry.AppendVisible(scene, 240, 160);
+        int moved = scene.Batches.Count(b => b.Mesh.VertexRevision != 0);
+        Expect(moving ? moved > 0 && moved < scene.Batches.Count : moved == 0, $"{moved} of {scene.Batches.Count} grids move.");
+        return scene;
+    }
+    host.Prepare(Walk(startsMoving, 0));
+    host.BuildPrepared(wait: true);
+    host.Draw(menu);
+    Quiet(host, $"Terrain that {(startsMoving ? "stops" : "starts")} changing its grids", () =>
+    {
+        foreach (bool moving in new[] { startsMoving, !startsMoving })
+            for (int i = 0; i < 3; i++) host.Draw(Walk(moving, i));
+    });
 }
 
 // An explicit choice holds for every scene.

@@ -52,7 +52,7 @@ internal sealed class Fighter
 
     public Fighter(string id, Vector3 feet, float yaw, Kind? kind = null)
     {
-        Id = id; Kind = kind ?? Swordsman.Kind; (_bones, _before) = ([.. Kind.Bind], [.. Kind.Bind]); Motor = new(feet, Bulk()); _soles = new(Kind); (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks);
+        Id = id; Kind = kind ?? Swordsman.Kind; (_bones, _before) = ([.. Kind.Bind], [.. Kind.Bind]); Motor = new(feet, Kind.Bulk); _soles = new(Kind); (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks);
         Place(feet, yaw);
     }
 
@@ -157,13 +157,13 @@ internal sealed class Fighter
     /// <summary>Stand at a mark at once, idle and whole in motion, with nothing left of the way there.</summary>
     public void Place(Vector3 feet, float yaw)
     {
-        Motor = new(feet, Bulk()); Before = _root = _rootBefore = feet; Yaw = YawBefore = yaw; _velocity = default; _soles.Reset(feet, yaw, null, !Ready);
+        Motor = new(feet, Kind.Bulk); Before = _root = _rootBefore = feet; Yaw = YawBefore = yaw; _velocity = default; _soles.Reset(feet, yaw, null, !Ready);
         Motion = null; At = 0; Become(Alive ? Doing.Free : Doing); _bridge.Clear(); _bridging = false; _calm = Ready ? 0 : 1; _dash = _guardWeight = 0; (_guardUp, _wantedFor, _stopFor, _answers) = (0, 0, 0, 0); _reel = default; _fall = null; _climb = null; _slack = default; _sink = _sinks = 0; _packed = 0; _hips.Value = _hips.Speed = _lean.Value = _lean.Speed = _arm.Value = _arm.Speed = _shield.Value = _shield.Speed = default;
         _last.AsSpan().Clear(); _shown = _shownBefore = Carriage.Of(Kind, _soles, _calm, 0, 0, _seconds); Solve(null); _bones.CopyTo(_before, 0); _world.CopyTo(_worldBefore, 0);
     }
 
     /// <summary>Set the body somewhere in this tick, for a kind that moves itself on walls or ceilings.</summary>
-    public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Bulk()); Yaw = yaw; }
+    public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Kind.Bulk); Yaw = yaw; }
 
     /// <summary>Full health, stamina, stance and flasks, as after a rest at a brazier.</summary>
     public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (Doing is not (Doing.Falling or Doing.Climbing)) { LetGo(); Become(Doing.Free); } Motion = null; _fall = null; }
@@ -404,7 +404,6 @@ internal sealed class Fighter
     // A leap that ends does not go on lifting.
     private void Become(Doing next) { Doing = next; Since = 0; if (next != Doing.Dead) _dies = null; if (next != Doing.Moving) _up = null; }
     private void Bridged(float halfLife) { _bridging = true; _bridgeFor = halfLife; }
-    private Vector3 Bulk() => new Vector3(.30f, .92f, .30f) * Kind.Scale;
 
     private void Regain()
     {

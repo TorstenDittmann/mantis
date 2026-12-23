@@ -27,6 +27,11 @@ internal abstract class GeometryStore : GeometryCompression.IWaiting
     public object? Encoding;
     /// <summary>The most precise GPU form any mesh over this data needs. It never goes back.</summary>
     public GeometryPrecision Precision;
+    /// <summary>
+    /// The game draws this mesh now with revised and now with unrevised data, which hosts store in different layouts.
+    /// Preparing it plans the pipelines of both.
+    /// </summary>
+    public bool Morphs;
     public void Require(GeometryPrecision precision)
     {
         if (precision > Precision) Precision = precision;
