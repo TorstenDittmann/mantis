@@ -21,7 +21,7 @@ public enum WindowMode
 /// <summary>A resolution and refresh rate a monitor supports, in physical pixels.</summary>
 public readonly record struct DisplayMode(int Width, int Height, double RefreshRate)
 {
-    public override string ToString() => $"{Width}x{Height}@{RefreshRate:0.##}Hz";
+    public override string ToString() => FormattableString.Invariant($"{Width}x{Height}@{RefreshRate:0.##}Hz");
 }
 
 /// <summary>
