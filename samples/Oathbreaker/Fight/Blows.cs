@@ -14,9 +14,9 @@ internal static class Blows
     /// <summary>From the right shoulder down across the body.</summary>
     public static readonly Move Cut1 = new("cut1", 58)
     {
-        Cost = 15, Next = 28, Free = 34, Aim = 17, Turn = 11, Reach = 1.44f, Yield = 13, Steady = (12, 22), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
+        Cost = 15, Next = 32, Free = 36, Aim = 17, Turn = 11, Reach = 1.44f, Yield = 13, Steady = (12, 22), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
         Cuts = [new(17, 21, 23, 17) { Stop = 7, Push = .9f, Flings = 1.25f }], Way = [new(6, -.03f), new(11, .02f), new(19, .66f), new(28, .80f)],
-        Steps = [new(Foot.Left, 9, 17, .14f, .38f, 5), new(Foot.Right, 25, 38, -.16f, -.24f, -40)],
+        Steps = [new(Foot.Left, 10.5f, 17.5f, .14f, .38f, 5), new(Foot.Right, 25, 38, -.16f, -.24f, -40)],
         Keys =
         [
             new(4) { Hips = V(-.045f, .872f, -.05f), Pelvis = V(-34, 2, 0), Chest = V(-40, 6, 3), Grip = V(-.45f, 1.10f, .07f), Tip = V(-.26f, .62f, .74f), Fist = V(.17f, 1.16f, .39f), ElbowR = .25f },
@@ -35,7 +35,7 @@ internal static class Blows
     /// <summary>The backhand, level at the height of the ribs, with a passing step.</summary>
     public static readonly Move Cut2 = new("cut2", 60)
     {
-        Cost = 15, Next = 29, Free = 35, Aim = 16, Turn = 10, Reach = 1.44f, Yield = 12, Steady = (11, 21), Then = [(Act.Light, "cut3"), (Act.Heavy, "heavy")],
+        Cost = 15, Next = 33, Free = 37, Aim = 16, Turn = 10, Reach = 1.44f, Yield = 12, Steady = (11, 21), Then = [(Act.Light, "cut3"), (Act.Heavy, "heavy")],
         Cuts = [new(16, 20, 24, 17) { Stop = 7, Push = .9f, Flings = 1.25f }], Way = [new(5, 0), new(9, .04f), new(18, .70f), new(28, .84f)],
         Steps = [new(Foot.Right, 6, 16, -.14f, .34f, -14), new(Foot.Left, 26, 39, .14f, .20f, 6)],
         Keys =

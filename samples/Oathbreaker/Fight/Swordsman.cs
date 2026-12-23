@@ -325,7 +325,7 @@ internal static class Swordsman
 
     public static readonly Kind Kind = new("knight")
     {
-        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Stand = Weight.Stand, Calm = Weight.Calm, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
+        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Stand = Weight.Stand, Calm = Weight.Calm, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
         Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Rush.Weigh(1.35f, 1.25f, 1.4f) with { Steady = (6, 24) }, Bash.Weigh(1.35f, 1.2f, 1.3f), Thrust.Weigh(1.4f, 1.25f, 1.4f), Answer.Weigh(1.2f, 1.2f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>
