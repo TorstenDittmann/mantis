@@ -15,8 +15,8 @@ struct Frame {
     sunLight: vec3f, placed: u32,
     // Cosine and sine of the rotation, intensity and face size. Without a size the light is constant.
     sky: vec4f,
-    // Rounds since the list was written, and one while the probes hold no earlier light.
-    round: u32, fresh: u32, pad0: u32, pad1: u32,
+    // Rounds since the list was written, one while the probes hold no earlier light, and what to add to the ages.
+    round: u32, fresh: u32, older: u32, pad0: u32,
     lamp: array<Lamp, 1024>,
     // Probe in the low half and age in the high half, then how often it traced.
     list: array<vec2u>,
@@ -410,7 +410,7 @@ fn trace(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i
 @compute @workgroup_size(64)
 fn blend(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) i: u32) {
     let entry = frame.list[group.x];
-    let age = (entry.x >> 16u) + frame.round;
+    let age = (entry.x >> 16u) + frame.older;
     let probe = entry.x & 0xffffu;
     // Later rays saw better light in the probes, so they count for more than an even mean.
     let share = 2.0 / f32(age + 2u);

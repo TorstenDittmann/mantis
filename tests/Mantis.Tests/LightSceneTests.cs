@@ -170,6 +170,40 @@ public sealed class LightSceneTests
     }
 
     [Fact]
+    public void AWallThatBreaksIsSuddenAndACrateThatRollsIsNot()
+    {
+        var scene = new LightScene();
+        var wall = Place(Paint(Geometry.Cube, Vector3.One), Matrix4x4.CreateScale(1, 4, 4) * Matrix4x4.CreateTranslation(5, 0, 0));
+        var pebble = Place(Paint(Geometry.Cube, Vector3.One), Matrix4x4.CreateScale(.1f));
+        var crate = new DynamicInstances([new(Matrix4x4.CreateTranslation(2, 0, 0), Vector4.One)]);
+        var batch = crate.Bind(Paint(Geometry.Cube, Vector3.One));
+        Step(LightChange.Sudden, wall, batch);
+        Step(LightChange.None, wall, batch);
+        // Another order is no change.
+        Step(LightChange.None, batch, wall);
+        crate[0] = new(Matrix4x4.CreateTranslation(2.1f, 0, 0), Vector4.One);
+        Step(LightChange.Gradual, batch, wall);
+        Assert.InRange(scene.Changed.Min.X, 1.49f, 1.5f);
+        Assert.InRange(scene.Changed.Max.X, 2.6f, 2.61f);
+        Step(LightChange.Gradual, batch, wall, pebble);
+        Step(LightChange.Sudden, batch, pebble);
+        Assert.InRange(scene.Changed.Min.X, 4.49f, 4.5f);
+        crate[0] = new(Matrix4x4.CreateTranslation(-7, 0, 0), Vector4.One);
+        Step(LightChange.Sudden, batch, pebble);
+        // Painted.
+        crate[0] = new(Matrix4x4.CreateTranslation(-7, 0, 0), new(1, 0, 0, 1));
+        Step(LightChange.Sudden, batch, pebble);
+        Step(LightChange.Sudden);
+        Step(LightChange.None);
+
+        void Step(LightChange expected, params Batch[] batches)
+        {
+            Update(scene, batches);
+            Assert.Equal(expected, scene.Change);
+        }
+    }
+
+    [Fact]
     public void MovingObjectsAllocateNothing()
     {
         var scene = new LightScene();
