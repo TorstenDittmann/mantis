@@ -13,7 +13,7 @@ namespace Mantis.Probe;
 
 internal static partial class Program
 {
-    private const int Red = 1, Green = 2, Blue = 4;
+    private const int Red = 1, Green = 2, Blue = 4, Wide = 8;
     private static readonly Mesh Stone = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {
         Material = new PbrMaterial(new(.25f, .25f, .25f, 1), 0, 1)
@@ -32,7 +32,8 @@ internal static partial class Program
                 new(eye, 0), new(Vector3.UnitY, .65f), default, default)
         };
         var floor = Matrix4x4.CreateScale(14, 1, 10) * Matrix4x4.CreateTranslation(0, -.5f, 0);
-        scene.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = RenderPass.Color });
+        // The wide lamp's floor casts too, so that a shadow bias that is too small shows as stripes.
+        scene.Batches.Add(new(Stone, [new(floor, Vector4.One)]) { Passes = (enabled & Wide) != 0 ? RenderPass.Both : RenderPass.Color });
 
         // Passing a shadow flag without enabling the bulb keeps a dark slot in
         // the list. This exercises sparse slots and zero-intensity retirement.
@@ -46,6 +47,8 @@ internal static partial class Program
         if (((enabled | shadows) & Blue) != 0)
             lights.Add(LocalLight.Spot(new(0, 3, 3), (enabled & Blue) != 0 ? new(0, 0, 165) : default,
                 7, Vector3.Normalize(new(0, -1, -1)), 10 * MathF.PI / 180, 26 * MathF.PI / 180, (shadows & Blue) != 0));
+        if ((enabled & Wide) != 0)
+            lights.Add(LocalLight.Spot(new(0, 1.5f, 0), new(6), 9, Vector3.Normalize(new(.3f, -1, .2f)), 1.2f, 1.36f, (shadows & Wide) != 0));
         scene.LocalLights = lights.Select(l => l with { Specular = highlight / 100f }).ToArray();
 
         // Center the block halfway along a different source-to-floor ray in

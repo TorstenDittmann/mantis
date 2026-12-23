@@ -35,6 +35,34 @@ public sealed class PbrMaterialTests
     }
 
     [Fact]
+    public void SkinAndHairNeedValidDepthsAndExcludeEachOther()
+    {
+        var skin = new PbrMaterial(new(.8f, .5f, .4f, 1), 0, .4f) { Scatter = new(.5f, .2f, .1f), ScatterDepth = .006f };
+        var hair = new PbrMaterial(new(.2f, .1f, .05f, 1), 0, .3f) { Hair = new HairShading() };
+        RenderGraph.ForScene(Build(skin));
+        RenderGraph.ForScene(Build(hair));
+        PbrMaterial[] outside =
+        [
+            skin with { Scatter = new(1.1f, 0, 0) }, skin with { Scatter = new(0, float.NaN, 0) }, skin with { ScatterDepth = 0 },
+            skin with { ScatterDepth = -1 }, skin with { ScatterDepth = float.PositiveInfinity }, hair with { Hair = new(Depth: 0) },
+            hair with { Hair = new(Backlight: -1) }, hair with { Hair = new(Lean: .4f) }, hair with { Hair = new(Lean: float.NaN) }
+        ];
+        foreach (var bad in outside)
+            Assert.Throws<ArgumentOutOfRangeException>(() => RenderGraph.ForScene(Build(bad)));
+        foreach (var bad in new[] { hair with { Metallic = .5f }, skin with { Hair = new HairShading() } })
+            Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(Build(bad)));
+
+        // A surface prepared before the settings existed would ignore them.
+        var old = new SurfaceShader("face", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}");
+        foreach (var factors in new[] { skin, hair })
+        {
+            var scene = Build(Copper);
+            scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = old.CreateMaterial(factors) }, Objects));
+            Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
+        }
+    }
+
+    [Fact]
     public void BrowserAndNativeUniformsPackFiveContiguousVec4s()
     {
         var material = Copper with

@@ -19,6 +19,8 @@ struct Camera {
     pbrTransmission: vec4<f32>,
     pixelToNdc: vec4<f32>,
     pbrThin: vec4<f32>,
+    pbrScatter: vec4<f32>,
+    pbrFiber: vec4<f32>,
     impostorCenter: vec4<f32>,
     impostorShape: vec4<f32>,
     impostorTile: vec4<f32>,
@@ -75,36 +77,36 @@ var<private> color_1: vec4<f32>;
 fn mantisWindLoad_u0028_f1_u003b(speed: ptr<function, f32>) -> f32 {
     var x: f32;
 
-    let _e112 = (*speed);
     let _e113 = (*speed);
-    x = ((_e112 * _e113) / 100f);
-    let _e116 = x;
-    let _e118 = x;
-    return ((1.3f * _e116) / (1f + (0.3f * _e118)));
+    let _e114 = (*speed);
+    x = ((_e113 * _e114) / 100f);
+    let _e117 = x;
+    let _e119 = x;
+    return ((1.3f * _e117) / (1f + (0.3f * _e119)));
 }
 
 fn mantisWindHash_u0028_vi2_u003b_u1_u003b(cell: ptr<function, vec2<i32>>, seed: ptr<function, u32>) -> f32 {
     var h: u32;
 
-    let _e113 = (*seed);
-    let _e116 = (*cell)[0u];
-    let _e121 = (*cell)[1u];
-    h = (((_e113 * 2654435761u) ^ (bitcast<u32>(_e116) * 2246822519u)) ^ (bitcast<u32>(_e121) * 3266489917u));
-    let _e125 = h;
-    let _e128 = h;
-    h = (_e128 ^ (_e125 >> u32(16i)));
-    let _e130 = h;
-    h = (_e130 * 2146121005u);
-    let _e132 = h;
-    let _e135 = h;
-    h = (_e135 ^ (_e132 >> u32(15i)));
-    let _e137 = h;
-    h = (_e137 * 2221713035u);
-    let _e139 = h;
-    let _e142 = h;
-    h = (_e142 ^ (_e139 >> u32(16i)));
-    let _e144 = h;
-    return (f32((_e144 >> u32(8i))) / 16777216f);
+    let _e114 = (*seed);
+    let _e117 = (*cell)[0u];
+    let _e122 = (*cell)[1u];
+    h = (((_e114 * 2654435761u) ^ (bitcast<u32>(_e117) * 2246822519u)) ^ (bitcast<u32>(_e122) * 3266489917u));
+    let _e126 = h;
+    let _e129 = h;
+    h = (_e129 ^ (_e126 >> u32(16i)));
+    let _e131 = h;
+    h = (_e131 * 2146121005u);
+    let _e133 = h;
+    let _e136 = h;
+    h = (_e136 ^ (_e133 >> u32(15i)));
+    let _e138 = h;
+    h = (_e138 * 2221713035u);
+    let _e140 = h;
+    let _e143 = h;
+    h = (_e143 ^ (_e140 >> u32(16i)));
+    let _e145 = h;
+    return (f32((_e145 >> u32(8i))) / 16777216f);
 }
 
 fn mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b(p: ptr<function, vec2<f32>>, mask: ptr<function, i32>, seed_1: ptr<function, u32>) -> f32 {
@@ -121,47 +123,47 @@ fn mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b(p: ptr<function, vec2<f32>>
     var param_6: vec2<i32>;
     var param_7: u32;
 
-    let _e125 = (*p);
-    q = floor(_e125);
-    let _e127 = (*p);
-    let _e128 = q;
-    f = (_e127 - _e128);
-    let _e130 = q;
-    let _e132 = (*mask);
-    a = (vec2<i32>(_e130) & vec2(_e132));
-    let _e135 = q;
-    let _e139 = (*mask);
-    b = ((vec2<i32>(_e135) + vec2(1i)) & vec2(_e139));
-    let _e142 = f;
+    let _e126 = (*p);
+    q = floor(_e126);
+    let _e128 = (*p);
+    let _e129 = q;
+    f = (_e128 - _e129);
+    let _e131 = q;
+    let _e133 = (*mask);
+    a = (vec2<i32>(_e131) & vec2(_e133));
+    let _e136 = q;
+    let _e140 = (*mask);
+    b = ((vec2<i32>(_e136) + vec2(1i)) & vec2(_e140));
     let _e143 = f;
-    let _e145 = f;
-    f = ((_e142 * _e143) * (vec2(3f) - (_e145 * 2f)));
-    let _e150 = a;
-    param = _e150;
-    let _e151 = (*seed_1);
-    param_1 = _e151;
-    let _e152 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param), (&param_1));
-    let _e154 = b[0u];
-    let _e156 = a[1u];
-    param_2 = vec2<i32>(_e154, _e156);
-    let _e158 = (*seed_1);
-    param_3 = _e158;
-    let _e159 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_2), (&param_3));
-    let _e161 = f[0u];
-    let _e164 = a[0u];
-    let _e166 = b[1u];
-    param_4 = vec2<i32>(_e164, _e166);
-    let _e168 = (*seed_1);
-    param_5 = _e168;
-    let _e169 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_4), (&param_5));
-    let _e170 = b;
-    param_6 = _e170;
-    let _e171 = (*seed_1);
-    param_7 = _e171;
-    let _e172 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_6), (&param_7));
-    let _e174 = f[0u];
-    let _e177 = f[1u];
-    return mix(mix(_e152, _e159, _e161), mix(_e169, _e172, _e174), _e177);
+    let _e144 = f;
+    let _e146 = f;
+    f = ((_e143 * _e144) * (vec2(3f) - (_e146 * 2f)));
+    let _e151 = a;
+    param = _e151;
+    let _e152 = (*seed_1);
+    param_1 = _e152;
+    let _e153 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param), (&param_1));
+    let _e155 = b[0u];
+    let _e157 = a[1u];
+    param_2 = vec2<i32>(_e155, _e157);
+    let _e159 = (*seed_1);
+    param_3 = _e159;
+    let _e160 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_2), (&param_3));
+    let _e162 = f[0u];
+    let _e165 = a[0u];
+    let _e167 = b[1u];
+    param_4 = vec2<i32>(_e165, _e167);
+    let _e169 = (*seed_1);
+    param_5 = _e169;
+    let _e170 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_4), (&param_5));
+    let _e171 = b;
+    param_6 = _e171;
+    let _e172 = (*seed_1);
+    param_7 = _e172;
+    let _e173 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_6), (&param_7));
+    let _e175 = f[0u];
+    let _e178 = f[1u];
+    return mix(mix(_e153, _e160, _e162), mix(_e170, _e173, _e175), _e178);
 }
 
 fn mantisWindGust_u0028_vf3_u003b_i1_u003b(position_1: ptr<function, vec3<f32>>, frame: ptr<function, i32>) -> f32 {
@@ -175,46 +177,46 @@ fn mantisWindGust_u0028_vf3_u003b_i1_u003b(position_1: ptr<function, vec3<f32>>,
     var param_12: i32;
     var param_13: u32;
 
-    let _e121 = (*position_1);
-    let _e123 = (*frame);
-    let _e127 = unnamed_2.mantisWind[(_e123 + 1i)];
-    let _e130 = (*frame);
-    let _e134 = unnamed_2.mantisWind[_e130][3u];
-    q_1 = ((_e121.xz - _e127.xy) / vec2(_e134));
-    let _e137 = (*frame);
-    let _e142 = unnamed_2.mantisWind[(_e137 + 1i)][3u];
-    seed_2 = u32(_e142);
-    let _e144 = q_1;
-    param_8 = _e144;
+    let _e122 = (*position_1);
+    let _e124 = (*frame);
+    let _e128 = unnamed_2.mantisWind[(_e124 + 1i)];
+    let _e131 = (*frame);
+    let _e135 = unnamed_2.mantisWind[_e131][3u];
+    q_1 = ((_e122.xz - _e128.xy) / vec2(_e135));
+    let _e138 = (*frame);
+    let _e143 = unnamed_2.mantisWind[(_e138 + 1i)][3u];
+    seed_2 = u32(_e143);
+    let _e145 = q_1;
+    param_8 = _e145;
     param_9 = 63i;
-    let _e145 = seed_2;
-    param_10 = _e145;
-    let _e146 = mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b((&param_8), (&param_9), (&param_10));
-    let _e148 = q_1;
-    param_11 = ((_e148 * 2f) + vec2<f32>(17.25f, 5.75f));
+    let _e146 = seed_2;
+    param_10 = _e146;
+    let _e147 = mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b((&param_8), (&param_9), (&param_10));
+    let _e149 = q_1;
+    param_11 = ((_e149 * 2f) + vec2<f32>(17.25f, 5.75f));
     param_12 = 127i;
-    let _e151 = seed_2;
-    param_13 = _e151;
-    let _e152 = mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b((&param_11), (&param_12), (&param_13));
-    n = ((0.65f * _e146) + (0.35f * _e152));
-    let _e155 = n;
-    return smoothstep(0.2f, 0.8f, _e155);
+    let _e152 = seed_2;
+    param_13 = _e152;
+    let _e153 = mantisWindNoise_u0028_vf2_u003b_i1_u003b_u1_u003b((&param_11), (&param_12), (&param_13));
+    n = ((0.65f * _e147) + (0.35f * _e153));
+    let _e156 = n;
+    return smoothstep(0.2f, 0.8f, _e156);
 }
 
 fn mantisWindFrame_u0028_f1_u003b(time: ptr<function, f32>) -> i32 {
     var phi_712_: bool;
 
-    let _e111 = (*time);
-    let _e115 = unnamed_2.mantisWind[1i][2u];
-    let _e116 = (_e111 != _e115);
-    phi_712_ = _e116;
-    if _e116 {
-        let _e117 = (*time);
-        let _e121 = unnamed_2.mantisWind[44i][2u];
-        phi_712_ = (_e117 == _e121);
+    let _e112 = (*time);
+    let _e116 = unnamed_2.mantisWind[1i][2u];
+    let _e117 = (_e112 != _e116);
+    phi_712_ = _e117;
+    if _e117 {
+        let _e118 = (*time);
+        let _e122 = unnamed_2.mantisWind[44i][2u];
+        phi_712_ = (_e118 == _e122);
     }
-    let _e124 = phi_712_;
-    return select(0i, 43i, _e124);
+    let _e125 = phi_712_;
+    return select(0i, 43i, _e125);
 }
 
 fn windAt_u0028_vf3_u003b_f1_u003b(position_2: ptr<function, vec3<f32>>, time_1: ptr<function, f32>) -> vec3<f32> {
@@ -225,30 +227,30 @@ fn windAt_u0028_vf3_u003b_f1_u003b(position_2: ptr<function, vec3<f32>>, time_1:
     var param_15: vec3<f32>;
     var param_16: i32;
 
-    let _e118 = (*time_1);
-    param_14 = _e118;
-    let _e119 = mantisWindFrame_u0028_f1_u003b((&param_14));
-    frame_1 = _e119;
-    let _e120 = frame_1;
-    let _e123 = unnamed_2.mantisWind[_e120];
-    mean = _e123.xy;
-    let _e125 = mean;
-    if all((_e125 == vec2<f32>(0f, 0f))) {
+    let _e119 = (*time_1);
+    param_14 = _e119;
+    let _e120 = mantisWindFrame_u0028_f1_u003b((&param_14));
+    frame_1 = _e120;
+    let _e121 = frame_1;
+    let _e124 = unnamed_2.mantisWind[_e121];
+    mean = _e124.xy;
+    let _e126 = mean;
+    if all((_e126 == vec2<f32>(0f, 0f))) {
         return vec3<f32>(0f, 0f, 0f);
     }
-    let _e128 = frame_1;
-    let _e132 = unnamed_2.mantisWind[_e128][2u];
-    let _e133 = (*position_2);
-    param_15 = _e133;
-    let _e134 = frame_1;
-    param_16 = _e134;
-    let _e135 = mantisWindGust_u0028_vf3_u003b_i1_u003b((&param_15), (&param_16));
-    speed_1 = (1f + (_e132 * (_e135 - 0.5f)));
-    let _e140 = mean[0u];
-    let _e141 = speed_1;
-    let _e144 = mean[1u];
-    let _e145 = speed_1;
-    return vec3<f32>((_e140 * _e141), 0f, (_e144 * _e145));
+    let _e129 = frame_1;
+    let _e133 = unnamed_2.mantisWind[_e129][2u];
+    let _e134 = (*position_2);
+    param_15 = _e134;
+    let _e135 = frame_1;
+    param_16 = _e135;
+    let _e136 = mantisWindGust_u0028_vf3_u003b_i1_u003b((&param_15), (&param_16));
+    speed_1 = (1f + (_e133 * (_e136 - 0.5f)));
+    let _e141 = mean[0u];
+    let _e142 = speed_1;
+    let _e145 = mean[1u];
+    let _e146 = speed_1;
+    return vec3<f32>((_e141 * _e142), 0f, (_e145 * _e146));
 }
 
 fn windBend_u0028_struct_u002d_Vertex_u002d_vf3_u002d_vf3_u002d_vf41_u003b_vf3_u003b_vf4_u003b_f1_u003b_f1_u003b(v: ptr<function, Vertex>, root: ptr<function, vec3<f32>>, amount: ptr<function, vec4<f32>>, rate: ptr<function, f32>, time_2: ptr<function, f32>) {
@@ -287,206 +289,206 @@ fn windBend_u0028_struct_u002d_Vertex_u002d_vf3_u002d_vf3_u002d_vf41_u003b_vf3_u
     var param_23: f32;
     var wave: f32;
     var flutter: f32;
-    var phi_1214_: bool;
+    var phi_1215_: bool;
 
-    let _e150 = (*time_2);
-    param_17 = _e150;
-    let _e151 = mantisWindFrame_u0028_f1_u003b((&param_17));
-    frame_2 = _e151;
-    let _e153 = (*v).position;
-    let _e154 = (*root);
-    stem = (_e153 - _e154);
-    let _e157 = (*v).position;
-    at = _e157;
-    let _e158 = stem;
-    reach = length(_e158);
-    let _e160 = frame_2;
-    let _e163 = unnamed_2.mantisWind[_e160];
-    mean_1 = _e163.xy;
-    let _e165 = mean_1;
-    if all((_e165 == vec2<f32>(0f, 0f))) {
+    let _e151 = (*time_2);
+    param_17 = _e151;
+    let _e152 = mantisWindFrame_u0028_f1_u003b((&param_17));
+    frame_2 = _e152;
+    let _e154 = (*v).position;
+    let _e155 = (*root);
+    stem = (_e154 - _e155);
+    let _e158 = (*v).position;
+    at = _e158;
+    let _e159 = stem;
+    reach = length(_e159);
+    let _e161 = frame_2;
+    let _e164 = unnamed_2.mantisWind[_e161];
+    mean_1 = _e164.xy;
+    let _e166 = mean_1;
+    if all((_e166 == vec2<f32>(0f, 0f))) {
         local = vec3<f32>(0f, 0f, 0f);
     } else {
-        let _e169 = mean_1[0u];
-        let _e171 = mean_1[1u];
-        local = normalize(vec3<f32>(_e169, 0f, _e171));
+        let _e170 = mean_1[0u];
+        let _e172 = mean_1[1u];
+        local = normalize(vec3<f32>(_e170, 0f, _e172));
     }
-    let _e174 = local;
-    along = _e174;
-    let _e176 = along[2u];
-    let _e179 = along[0u];
-    across = vec3<f32>(-(_e176), 0f, _e179);
-    let _e182 = (*root)[0u];
-    let _e185 = (*root)[2u];
-    phase = (6.2831855f * fract(((_e182 * 0.379f) + (_e185 * 0.617f))));
+    let _e175 = local;
+    along = _e175;
+    let _e177 = along[2u];
+    let _e180 = along[0u];
+    across = vec3<f32>(-(_e177), 0f, _e180);
+    let _e183 = (*root)[0u];
+    let _e186 = (*root)[2u];
+    phase = (6.2831855f * fract(((_e183 * 0.379f) + (_e186 * 0.617f))));
     bend = vec3<f32>(0f, 0f, 0f);
-    let _e191 = (*amount)[0u];
-    if (_e191 != 0f) {
-        let _e193 = (*root);
-        param_18 = _e193;
-        let _e194 = (*time_2);
-        param_19 = _e194;
-        let _e195 = windAt_u0028_vf3_u003b_f1_u003b((&param_18), (&param_19));
-        param_20 = length(_e195);
-        let _e197 = mantisWindLoad_u0028_f1_u003b((&param_20));
-        load = _e197;
-        let _e198 = load;
-        let _e200 = (*amount)[0u];
-        let _e202 = along;
-        let _e203 = (*time_2);
-        let _e204 = (*rate);
-        let _e206 = phase;
-        let _e212 = across;
-        let _e214 = (*time_2);
-        let _e215 = (*rate);
-        let _e218 = phase;
-        bend = (((_e202 * (0.8f + (0.2f * sin(((_e203 * _e204) + _e206))))) + ((_e212 * 0.15f) * sin((((_e214 * _e215) * 0.73f) + (2f * _e218))))) * (_e198 * _e200));
+    let _e192 = (*amount)[0u];
+    if (_e192 != 0f) {
+        let _e194 = (*root);
+        param_18 = _e194;
+        let _e195 = (*time_2);
+        param_19 = _e195;
+        let _e196 = windAt_u0028_vf3_u003b_f1_u003b((&param_18), (&param_19));
+        param_20 = length(_e196);
+        let _e198 = mantisWindLoad_u0028_f1_u003b((&param_20));
+        load = _e198;
+        let _e199 = load;
+        let _e201 = (*amount)[0u];
+        let _e203 = along;
+        let _e204 = (*time_2);
+        let _e205 = (*rate);
+        let _e207 = phase;
+        let _e213 = across;
+        let _e215 = (*time_2);
+        let _e216 = (*rate);
+        let _e219 = phase;
+        bend = (((_e203 * (0.8f + (0.2f * sin(((_e204 * _e205) + _e207))))) + ((_e213 * 0.15f) * sin((((_e215 * _e216) * 0.73f) + (2f * _e219))))) * (_e199 * _e201));
     }
-    let _e226 = (*amount)[3u];
-    if (_e226 == 0f) {
+    let _e227 = (*amount)[3u];
+    if (_e227 == 0f) {
         local_1 = 0i;
     } else {
-        let _e228 = frame_2;
-        let _e233 = unnamed_2.mantisWind[(_e228 + 2i)][0u];
-        local_1 = i32(_e233);
+        let _e229 = frame_2;
+        let _e234 = unnamed_2.mantisWind[(_e229 + 2i)][0u];
+        local_1 = i32(_e234);
     }
-    let _e235 = local_1;
-    contacts = _e235;
+    let _e236 = local_1;
+    contacts = _e236;
     push = vec2<f32>(0f, 0f);
     i = 0i;
     loop {
-        let _e236 = i;
-        let _e237 = contacts;
-        if (_e236 < _e237) {
-            let _e239 = frame_2;
-            let _e241 = i;
-            let _e245 = unnamed_2.mantisWind[((_e239 + 3i) + _e241)];
-            contact = _e245;
-            let _e246 = at;
-            let _e248 = contact;
-            away = (_e246.xz - _e248.xz);
-            let _e251 = away;
-            distance_ = length(_e251);
-            let _e253 = distance_;
-            let _e255 = contact[3u];
-            if (_e253 >= _e255) {
+        let _e237 = i;
+        let _e238 = contacts;
+        if (_e237 < _e238) {
+            let _e240 = frame_2;
+            let _e242 = i;
+            let _e246 = unnamed_2.mantisWind[((_e240 + 3i) + _e242)];
+            contact = _e246;
+            let _e247 = at;
+            let _e249 = contact;
+            away = (_e247.xz - _e249.xz);
+            let _e252 = away;
+            distance_ = length(_e252);
+            let _e254 = distance_;
+            let _e256 = contact[3u];
+            if (_e254 >= _e256) {
                 continue;
             }
-            let _e257 = frame_2;
-            let _e259 = i;
-            let _e262 = i;
-            let _e273 = unnamed_2.mantisWind[((_e257 + 35i) + (_e259 / 4i))][(_e262 - (i32(floor((f32(_e262) / f32(4i)))) * 4i))];
-            strength = _e273;
-            let _e274 = distance_;
-            let _e276 = contact[3u];
-            near = (1f - smoothstep(0.3f, 1f, (_e274 / _e276)));
-            let _e281 = (*root)[1u];
-            let _e283 = contact[1u];
-            let _e287 = contact[3u];
-            let _e291 = near;
-            near = (_e291 * (1f - smoothstep(1f, 2f, (abs((_e281 - _e283)) / _e287))));
-            let _e293 = away;
-            let _e294 = distance_;
-            let _e298 = near;
-            let _e300 = strength;
-            let _e302 = push;
-            push = (_e302 + (((_e293 / vec2(max(_e294, 0.001f))) * _e298) * _e300));
+            let _e258 = frame_2;
+            let _e260 = i;
+            let _e263 = i;
+            let _e274 = unnamed_2.mantisWind[((_e258 + 35i) + (_e260 / 4i))][(_e263 - (i32(floor((f32(_e263) / f32(4i)))) * 4i))];
+            strength = _e274;
+            let _e275 = distance_;
+            let _e277 = contact[3u];
+            near = (1f - smoothstep(0.3f, 1f, (_e275 / _e277)));
+            let _e282 = (*root)[1u];
+            let _e284 = contact[1u];
+            let _e288 = contact[3u];
+            let _e292 = near;
+            near = (_e292 * (1f - smoothstep(1f, 2f, (abs((_e282 - _e284)) / _e288))));
+            let _e294 = away;
+            let _e295 = distance_;
+            let _e299 = near;
+            let _e301 = strength;
+            let _e303 = push;
+            push = (_e303 + (((_e294 / vec2(max(_e295, 0.001f))) * _e299) * _e301));
             continue;
         } else {
             break;
         }
         continuing {
-            let _e304 = i;
-            i = (_e304 + 1i);
+            let _e305 = i;
+            i = (_e305 + 1i);
         }
     }
-    let _e306 = push;
-    pressed = length(_e306);
-    let _e308 = pressed;
-    if (_e308 > 1.5f) {
-        let _e310 = pressed;
-        let _e312 = push;
-        push = (_e312 * (1.5f / _e310));
+    let _e307 = push;
+    pressed = length(_e307);
+    let _e309 = pressed;
+    if (_e309 > 1.5f) {
+        let _e311 = pressed;
+        let _e313 = push;
+        push = (_e313 * (1.5f / _e311));
     }
-    let _e315 = (*amount)[3u];
-    let _e316 = push;
-    let _e318 = bend;
-    let _e320 = (_e318.xz + (_e316 * _e315));
-    bend[0u] = _e320.x;
-    bend[2u] = _e320.y;
-    let _e325 = bend;
-    let _e328 = reach;
-    if (any((_e325 != vec3<f32>(0f, 0f, 0f))) && (_e328 > 0.0001f)) {
-        let _e331 = stem;
-        let _e332 = reach;
-        from_ = (_e331 / vec3(_e332));
-        let _e335 = stem;
-        let _e336 = bend;
-        to = normalize((_e335 + _e336));
-        let _e339 = from_;
-        let _e340 = to;
-        axis = cross(_e339, _e340);
-        let _e342 = (*root);
-        let _e343 = to;
-        let _e344 = reach;
-        (*v).position = (_e342 + (_e343 * _e344));
-        let _e348 = from_;
-        let _e349 = to;
-        turn = (1f + dot(_e348, _e349));
-        let _e352 = turn;
-        if (_e352 > 0.001f) {
-            let _e354 = axis;
-            let _e356 = (*v).normal;
-            let _e358 = axis;
+    let _e316 = (*amount)[3u];
+    let _e317 = push;
+    let _e319 = bend;
+    let _e321 = (_e319.xz + (_e317 * _e316));
+    bend[0u] = _e321.x;
+    bend[2u] = _e321.y;
+    let _e326 = bend;
+    let _e329 = reach;
+    if (any((_e326 != vec3<f32>(0f, 0f, 0f))) && (_e329 > 0.0001f)) {
+        let _e332 = stem;
+        let _e333 = reach;
+        from_ = (_e332 / vec3(_e333));
+        let _e336 = stem;
+        let _e337 = bend;
+        to = normalize((_e336 + _e337));
+        let _e340 = from_;
+        let _e341 = to;
+        axis = cross(_e340, _e341);
+        let _e343 = (*root);
+        let _e344 = to;
+        let _e345 = reach;
+        (*v).position = (_e343 + (_e344 * _e345));
+        let _e349 = from_;
+        let _e350 = to;
+        turn = (1f + dot(_e349, _e350));
+        let _e353 = turn;
+        if (_e353 > 0.001f) {
+            let _e355 = axis;
+            let _e357 = (*v).normal;
             let _e359 = axis;
-            let _e361 = (*v).normal;
-            let _e364 = turn;
-            let _e369 = (*v).normal;
-            (*v).normal = (_e369 + (cross(_e354, _e356) + (cross(_e358, cross(_e359, _e361)) / vec3(_e364))));
+            let _e360 = axis;
+            let _e362 = (*v).normal;
+            let _e365 = turn;
+            let _e370 = (*v).normal;
+            (*v).normal = (_e370 + (cross(_e355, _e357) + (cross(_e359, cross(_e360, _e362)) / vec3(_e365))));
         }
     }
-    let _e373 = (*amount)[1u];
-    let _e374 = (_e373 != 0f);
-    phi_1214_ = _e374;
-    if !(_e374) {
-        let _e377 = (*amount)[2u];
-        phi_1214_ = (_e377 != 0f);
+    let _e374 = (*amount)[1u];
+    let _e375 = (_e374 != 0f);
+    phi_1215_ = _e375;
+    if !(_e375) {
+        let _e378 = (*amount)[2u];
+        phi_1215_ = (_e378 != 0f);
     }
-    let _e380 = phi_1214_;
-    if _e380 {
-        let _e381 = at;
-        param_21 = _e381;
-        let _e382 = (*time_2);
-        param_22 = _e382;
-        let _e383 = windAt_u0028_vf3_u003b_f1_u003b((&param_21), (&param_22));
-        param_23 = length(_e383);
-        let _e385 = mantisWindLoad_u0028_f1_u003b((&param_23));
-        load_1 = _e385;
-        let _e386 = (*time_2);
-        let _e387 = (*rate);
-        let _e390 = phase;
-        let _e392 = stem;
-        wave = ((((_e386 * _e387) * 2.6f) + _e390) + dot(_e392, vec3<f32>(0.9f, 0.6f, 1.1f)));
-        let _e395 = load_1;
-        let _e397 = (*amount)[1u];
-        let _e399 = along;
-        let _e400 = wave;
-        let _e405 = wave;
-        let _e411 = across;
-        let _e413 = wave;
-        let _e420 = (*v).position;
-        (*v).position = (_e420 + ((((_e399 * (0.45f + (0.35f * sin(_e400)))) + vec3<f32>(0f, (0.4f * sin((_e405 * 1.31f))), 0f)) + ((_e411 * 0.3f) * sin((_e413 * 0.83f)))) * (_e395 * _e397)));
-        let _e423 = (*time_2);
-        let _e424 = (*rate);
-        let _e427 = stem;
-        flutter = (((_e423 * _e424) * 7f) + dot(_e427, vec3<f32>(13f, 9f, 11f)));
-        let _e430 = load_1;
-        let _e433 = (*amount)[2u];
-        let _e435 = flutter;
-        let _e437 = flutter;
-        let _e441 = flutter;
-        let _e447 = (*v).position;
-        (*v).position = (_e447 + (vec3<f32>(sin(_e435), sin(((_e437 * 1.17f) + 2f)), cos((_e441 * 0.91f))) * (min(_e430, 1f) * _e433)));
+    let _e381 = phi_1215_;
+    if _e381 {
+        let _e382 = at;
+        param_21 = _e382;
+        let _e383 = (*time_2);
+        param_22 = _e383;
+        let _e384 = windAt_u0028_vf3_u003b_f1_u003b((&param_21), (&param_22));
+        param_23 = length(_e384);
+        let _e386 = mantisWindLoad_u0028_f1_u003b((&param_23));
+        load_1 = _e386;
+        let _e387 = (*time_2);
+        let _e388 = (*rate);
+        let _e391 = phase;
+        let _e393 = stem;
+        wave = ((((_e387 * _e388) * 2.6f) + _e391) + dot(_e393, vec3<f32>(0.9f, 0.6f, 1.1f)));
+        let _e396 = load_1;
+        let _e398 = (*amount)[1u];
+        let _e400 = along;
+        let _e401 = wave;
+        let _e406 = wave;
+        let _e412 = across;
+        let _e414 = wave;
+        let _e421 = (*v).position;
+        (*v).position = (_e421 + ((((_e400 * (0.45f + (0.35f * sin(_e401)))) + vec3<f32>(0f, (0.4f * sin((_e406 * 1.31f))), 0f)) + ((_e412 * 0.3f) * sin((_e414 * 0.83f)))) * (_e396 * _e398)));
+        let _e424 = (*time_2);
+        let _e425 = (*rate);
+        let _e428 = stem;
+        flutter = (((_e424 * _e425) * 7f) + dot(_e428, vec3<f32>(13f, 9f, 11f)));
+        let _e431 = load_1;
+        let _e434 = (*amount)[2u];
+        let _e436 = flutter;
+        let _e438 = flutter;
+        let _e442 = flutter;
+        let _e448 = (*v).position;
+        (*v).position = (_e448 + (vec3<f32>(sin(_e436), sin(((_e438 * 1.17f) + 2f)), cos((_e442 * 0.91f))) * (min(_e431, 1f) * _e434)));
     }
     return;
 }
@@ -503,50 +505,50 @@ fn place_u0028_mf44_u003b_vf3_u003b_f1_u003b(m: ptr<function, mat4x4<f32>>, loca
     var left: f32;
     var local_3: f32;
 
-    let _e124 = (*m)[1];
-    scale = length(_e124.xyz);
-    let _e128 = (*local_2)[1u];
-    let _e132 = unnamed.impostorSway[1u];
-    h_1 = (max(_e128, 0f) / _e132);
-    let _e134 = (*m);
-    let _e135 = (*local_2);
-    v_1 = Vertex((_e134 * vec4<f32>(_e135.x, _e135.y, _e135.z, 1f)).xyz, vec3<f32>(0f, 1f, 0f), vec4<f32>(1f, 1f, 1f, 1f));
-    let _e145 = unnamed.impostorSway[0u];
-    if (_e145 != 0f) {
-        let _e147 = scale;
-        let _e150 = unnamed.impostorSway[0u];
-        let _e152 = h_1;
-        let _e154 = h_1;
-        let _e159 = unnamed.impostorSway[2u];
-        let _e160 = scale;
-        let _e163 = v_1;
-        param_24 = _e163;
-        let _e165 = (*m)[3];
-        param_25 = _e165.xyz;
-        param_26 = vec4<f32>((((_e147 * _e150) * _e152) * _e154), 0f, 0f, 0f);
-        param_27 = (_e159 / sqrt(_e160));
-        let _e167 = (*time_3);
-        param_28 = _e167;
+    let _e125 = (*m)[1];
+    scale = length(_e125.xyz);
+    let _e129 = (*local_2)[1u];
+    let _e133 = unnamed.impostorSway[1u];
+    h_1 = (max(_e129, 0f) / _e133);
+    let _e135 = (*m);
+    let _e136 = (*local_2);
+    v_1 = Vertex((_e135 * vec4<f32>(_e136.x, _e136.y, _e136.z, 1f)).xyz, vec3<f32>(0f, 1f, 0f), vec4<f32>(1f, 1f, 1f, 1f));
+    let _e146 = unnamed.impostorSway[0u];
+    if (_e146 != 0f) {
+        let _e148 = scale;
+        let _e151 = unnamed.impostorSway[0u];
+        let _e153 = h_1;
+        let _e155 = h_1;
+        let _e160 = unnamed.impostorSway[2u];
+        let _e161 = scale;
+        let _e164 = v_1;
+        param_24 = _e164;
+        let _e166 = (*m)[3];
+        param_25 = _e166.xyz;
+        param_26 = vec4<f32>((((_e148 * _e151) * _e153) * _e155), 0f, 0f, 0f);
+        param_27 = (_e160 / sqrt(_e161));
+        let _e168 = (*time_3);
+        param_28 = _e168;
         windBend_u0028_struct_u002d_Vertex_u002d_vf3_u002d_vf3_u002d_vf41_u003b_vf3_u003b_vf4_u003b_f1_u003b_f1_u003b((&param_24), (&param_25), (&param_26), (&param_27), (&param_28));
-        let _e168 = param_24;
-        v_1 = _e168;
+        let _e169 = param_24;
+        v_1 = _e169;
     }
-    let _e170 = tint_1[3u];
-    if (_e170 > 1f) {
-        let _e173 = (*m)[3];
-        let _e176 = unnamed.eyeTime;
-        let _e180 = tint_1[3u];
-        local_3 = smoothstep(0f, 0.2f, (1f - (distance(_e173.xyz, _e176.xyz) / _e180)));
+    let _e171 = tint_1[3u];
+    if (_e171 > 1f) {
+        let _e174 = (*m)[3];
+        let _e177 = unnamed.eyeTime;
+        let _e181 = tint_1[3u];
+        local_3 = smoothstep(0f, 0.2f, (1f - (distance(_e174.xyz, _e177.xyz) / _e181)));
     } else {
         local_3 = 1f;
     }
-    let _e184 = local_3;
-    left = _e184;
-    let _e186 = (*m)[3];
-    let _e189 = v_1.position;
-    let _e191 = (*m)[3];
-    let _e194 = left;
-    return (_e186.xyz + ((_e189 - _e191.xyz) * _e194));
+    let _e185 = local_3;
+    left = _e185;
+    let _e187 = (*m)[3];
+    let _e190 = v_1.position;
+    let _e192 = (*m)[3];
+    let _e195 = left;
+    return (_e187.xyz + ((_e190 - _e192.xyz) * _e195));
 }
 
 fn seasonAt_u0028_vf3_u003b_f1_u003b(root_1: ptr<function, vec3<f32>>, time_4: ptr<function, f32>) -> vec4<f32> {
@@ -563,68 +565,68 @@ fn seasonAt_u0028_vf3_u003b_f1_u003b(root_1: ptr<function, vec3<f32>>, time_4: p
     var young: f32;
     var local_7: f32;
 
-    let _e124 = (*time_4);
-    param_29 = _e124;
-    let _e125 = mantisWindFrame_u0028_f1_u003b((&param_29));
-    let _e129 = unnamed_2.mantisWind[(_e125 + 2i)];
-    season = _e129;
-    let _e131 = season[3u];
-    if (_e131 == 0f) {
+    let _e125 = (*time_4);
+    param_29 = _e125;
+    let _e126 = mantisWindFrame_u0028_f1_u003b((&param_29));
+    let _e130 = unnamed_2.mantisWind[(_e126 + 2i)];
+    season = _e130;
+    let _e132 = season[3u];
+    if (_e132 == 0f) {
         return vec4<f32>(1f, 0f, 0f, 0.3f);
     }
-    let _e134 = season[1u];
-    let _e136 = season[2u];
-    let _e137 = (*root_1);
-    param_30 = vec2<i32>(floor((_e137.xz * 4f)));
+    let _e135 = season[1u];
+    let _e137 = season[2u];
+    let _e138 = (*root_1);
+    param_30 = vec2<i32>(floor((_e138.xz * 4f)));
     param_31 = 283u;
-    let _e142 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_30), (&param_31));
-    y = (_e134 + (_e136 * ((2f * _e142) - 1f)));
-    let _e147 = y;
-    let _e149 = y;
-    y = (_e149 - floor(_e147));
-    let _e151 = y;
-    if (_e151 < 0.3f) {
-        let _e153 = y;
-        local_4 = smoothstep(0.03f, 0.13f, _e153);
+    let _e143 = mantisWindHash_u0028_vi2_u003b_u1_u003b((&param_30), (&param_31));
+    y = (_e135 + (_e137 * ((2f * _e143) - 1f)));
+    let _e148 = y;
+    let _e150 = y;
+    y = (_e150 - floor(_e148));
+    let _e152 = y;
+    if (_e152 < 0.3f) {
+        let _e154 = y;
+        local_4 = smoothstep(0.03f, 0.13f, _e154);
     } else {
-        let _e155 = y;
-        local_4 = (1f - smoothstep(0.6f, 0.73f, _e155));
+        let _e156 = y;
+        local_4 = (1f - smoothstep(0.6f, 0.73f, _e156));
     }
-    let _e158 = local_4;
-    leaves = _e158;
-    let _e159 = y;
-    if (_e159 < 0.3f) {
-        let _e161 = y;
-        local_5 = (1f - smoothstep(0.95f, 1.03f, (_e161 + 1f)));
+    let _e159 = local_4;
+    leaves = _e159;
+    let _e160 = y;
+    if (_e160 < 0.3f) {
+        let _e162 = y;
+        local_5 = (1f - smoothstep(0.95f, 1.03f, (_e162 + 1f)));
     } else {
-        let _e165 = y;
-        if (_e165 < 0.8f) {
-            let _e167 = y;
-            local_6 = smoothstep(0.47f, 0.62f, _e167);
+        let _e166 = y;
+        if (_e166 < 0.8f) {
+            let _e168 = y;
+            local_6 = smoothstep(0.47f, 0.62f, _e168);
         } else {
-            let _e169 = y;
-            local_6 = (1f - smoothstep(0.95f, 1.03f, _e169));
+            let _e170 = y;
+            local_6 = (1f - smoothstep(0.95f, 1.03f, _e170));
         }
-        let _e172 = local_6;
-        local_5 = _e172;
+        let _e173 = local_6;
+        local_5 = _e173;
     }
-    let _e173 = local_5;
-    turned = _e173;
-    let _e174 = y;
-    if (_e174 < 0.3f) {
-        let _e176 = y;
-        local_7 = (1f - smoothstep(0.08f, 0.27f, _e176));
+    let _e174 = local_5;
+    turned = _e174;
+    let _e175 = y;
+    if (_e175 < 0.3f) {
+        let _e177 = y;
+        local_7 = (1f - smoothstep(0.08f, 0.27f, _e177));
     } else {
-        let _e179 = y;
-        local_7 = select(1f, 0f, (_e179 < 0.9f));
+        let _e180 = y;
+        local_7 = select(1f, 0f, (_e180 < 0.9f));
     }
-    let _e182 = local_7;
-    young = _e182;
-    let _e183 = leaves;
-    let _e184 = turned;
-    let _e185 = young;
-    let _e186 = y;
-    return vec4<f32>(_e183, _e184, _e185, _e186);
+    let _e183 = local_7;
+    young = _e183;
+    let _e184 = leaves;
+    let _e185 = turned;
+    let _e186 = young;
+    let _e187 = y;
+    return vec4<f32>(_e184, _e185, _e186, _e187);
 }
 
 fn viewAt_u0028_vf2_u003b_f1_u003b(cell_1: ptr<function, vec2<f32>>, weight: ptr<function, f32>) -> vec4<f32> {
@@ -632,27 +634,27 @@ fn viewAt_u0028_vf2_u003b_f1_u003b(cell_1: ptr<function, vec2<f32>>, weight: ptr
     var e: f32;
     var local_8: f32;
 
-    let _e116 = (*cell_1)[0u];
-    let _e120 = unnamed.impostorShape[1u];
-    a_1 = ((_e116 * 6.2831855f) / _e120);
-    let _e124 = unnamed.impostorShape[2u];
-    if (_e124 > 1f) {
-        let _e127 = (*cell_1)[1u];
-        let _e130 = unnamed.impostorShape[3u];
-        let _e134 = unnamed.impostorShape[2u];
-        local_8 = ((_e127 * _e130) / (_e134 - 1f));
+    let _e117 = (*cell_1)[0u];
+    let _e121 = unnamed.impostorShape[1u];
+    a_1 = ((_e117 * 6.2831855f) / _e121);
+    let _e125 = unnamed.impostorShape[2u];
+    if (_e125 > 1f) {
+        let _e128 = (*cell_1)[1u];
+        let _e131 = unnamed.impostorShape[3u];
+        let _e135 = unnamed.impostorShape[2u];
+        local_8 = ((_e128 * _e131) / (_e135 - 1f));
     } else {
         local_8 = 0f;
     }
-    let _e137 = local_8;
-    e = _e137;
-    let _e138 = a_1;
-    let _e140 = e;
-    let _e143 = e;
-    let _e145 = a_1;
-    let _e147 = e;
-    let _e150 = (*weight);
-    return vec4<f32>((sin(_e138) * cos(_e140)), sin(_e143), (cos(_e145) * cos(_e147)), _e150);
+    let _e138 = local_8;
+    e = _e138;
+    let _e139 = a_1;
+    let _e141 = e;
+    let _e144 = e;
+    let _e146 = a_1;
+    let _e148 = e;
+    let _e151 = (*weight);
+    return vec4<f32>((sin(_e139) * cos(_e141)), sin(_e144), (cos(_e146) * cos(_e148)), _e151);
 }
 
 fn main_1() {
@@ -702,253 +704,253 @@ fn main_1() {
     var param_42: f32;
     var phi_534_: bool;
 
-    let _e154 = model0_1;
-    let _e155 = model1_1;
-    let _e156 = model2_1;
-    let _e157 = model3_1;
-    m_1 = mat4x4<f32>(vec4<f32>(_e154.x, _e154.y, _e154.z, _e154.w), vec4<f32>(_e155.x, _e155.y, _e155.z, _e155.w), vec4<f32>(_e156.x, _e156.y, _e156.z, _e156.w), vec4<f32>(_e157.x, _e157.y, _e157.z, _e157.w));
-    let _e179 = m_1;
-    let _e189 = unnamed.eyeTime;
-    let _e192 = m_1[3];
-    let _e197 = unnamed.impostorCenter;
-    eye = ((_naga_inverse_3x3_f32(mat3x3<f32>(_e179[0].xyz, _e179[1].xyz, _e179[2].xyz)) * (_e189.xyz - _e192.xyz)) - _e197.xyz);
-    let _e200 = eye;
-    dist = max(length(_e200), 0.0001f);
-    let _e203 = eye;
-    let _e204 = dist;
-    d = (_e203 / vec3(_e204));
-    let _e207 = d;
-    flatLength = length(_e207.xz);
-    let _e210 = flatLength;
-    if (_e210 > 0.00001f) {
-        let _e213 = d[0u];
-        let _e215 = d[2u];
-        local_9 = atan2(_e213, _e215);
+    let _e155 = model0_1;
+    let _e156 = model1_1;
+    let _e157 = model2_1;
+    let _e158 = model3_1;
+    m_1 = mat4x4<f32>(vec4<f32>(_e155.x, _e155.y, _e155.z, _e155.w), vec4<f32>(_e156.x, _e156.y, _e156.z, _e156.w), vec4<f32>(_e157.x, _e157.y, _e157.z, _e157.w), vec4<f32>(_e158.x, _e158.y, _e158.z, _e158.w));
+    let _e180 = m_1;
+    let _e190 = unnamed.eyeTime;
+    let _e193 = m_1[3];
+    let _e198 = unnamed.impostorCenter;
+    eye = ((_naga_inverse_3x3_f32(mat3x3<f32>(_e180[0].xyz, _e180[1].xyz, _e180[2].xyz)) * (_e190.xyz - _e193.xyz)) - _e198.xyz);
+    let _e201 = eye;
+    dist = max(length(_e201), 0.0001f);
+    let _e204 = eye;
+    let _e205 = dist;
+    d = (_e204 / vec3(_e205));
+    let _e208 = d;
+    flatLength = length(_e208.xz);
+    let _e211 = flatLength;
+    if (_e211 > 0.00001f) {
+        let _e214 = d[0u];
+        let _e216 = d[2u];
+        local_9 = atan2(_e214, _e216);
     } else {
         local_9 = 0f;
     }
-    let _e217 = local_9;
-    azimuth = _e217;
-    let _e218 = flatLength;
-    if (_e218 > 0.00001f) {
-        let _e221 = d[2u];
-        let _e223 = d[0u];
-        let _e226 = flatLength;
-        local_10 = (vec3<f32>(_e221, 0f, -(_e223)) / vec3(_e226));
+    let _e218 = local_9;
+    azimuth = _e218;
+    let _e219 = flatLength;
+    if (_e219 > 0.00001f) {
+        let _e222 = d[2u];
+        let _e224 = d[0u];
+        let _e227 = flatLength;
+        local_10 = (vec3<f32>(_e222, 0f, -(_e224)) / vec3(_e227));
     } else {
         local_10 = vec3<f32>(1f, 0f, 0f);
     }
-    let _e229 = local_10;
-    right = _e229;
-    let _e230 = d;
-    let _e231 = right;
-    up = cross(_e230, _e231);
-    let _e235 = unnamed.impostorCenter[3u];
-    wide = _e235;
-    let _e238 = unnamed.impostorShape[0u];
-    tall = _e238;
-    let _e239 = tall;
-    let _e240 = flatLength;
-    let _e242 = wide;
-    let _e244 = d[1u];
-    height = ((_e239 * _e240) + (_e242 * abs(_e244)));
-    let _e248 = wide;
-    let _e249 = flatLength;
-    let _e251 = tall;
-    let _e253 = d[1u];
-    depth = ((_e248 * _e249) + (_e251 * abs(_e253)));
-    let _e257 = dist;
+    let _e230 = local_10;
+    right = _e230;
+    let _e231 = d;
+    let _e232 = right;
+    up = cross(_e231, _e232);
+    let _e236 = unnamed.impostorCenter[3u];
+    wide = _e236;
+    let _e239 = unnamed.impostorShape[0u];
+    tall = _e239;
+    let _e240 = tall;
+    let _e241 = flatLength;
+    let _e243 = wide;
+    let _e245 = d[1u];
+    height = ((_e240 * _e241) + (_e243 * abs(_e245)));
+    let _e249 = wide;
+    let _e250 = flatLength;
+    let _e252 = tall;
+    let _e254 = d[1u];
+    depth = ((_e249 * _e250) + (_e252 * abs(_e254)));
     let _e258 = dist;
-    let _e259 = depth;
-    let _e261 = dist;
-    spread = (_e257 / max((_e258 - _e259), (0.2f * _e261)));
-    let _e265 = spread;
-    let _e266 = right;
-    let _e268 = uv_1[0u];
-    let _e272 = wide;
-    let _e274 = up;
-    let _e276 = uv_1[1u];
-    let _e280 = height;
-    at_1 = ((((_e266 * ((_e268 * 2f) - 1f)) * _e272) + ((_e274 * (1f - (_e276 * 2f))) * _e280)) * _e265);
-    let _e285 = unnamed.impostorCenter;
-    let _e287 = at_1;
-    local_11 = (_e285.xyz + _e287);
-    let _e289 = azimuth;
-    let _e294 = unnamed.impostorShape[1u];
-    column = (fract((_e289 / 6.2831855f)) * _e294);
-    let _e298 = unnamed.impostorShape[2u];
-    if (_e298 > 1f) {
-        let _e301 = d[1u];
-        let _e306 = unnamed.impostorShape[3u];
-        let _e311 = unnamed.impostorShape[2u];
-        local_12 = (clamp((asin(clamp(_e301, -1f, 1f)) / _e306), 0f, 1f) * (_e311 - 1f));
+    let _e259 = dist;
+    let _e260 = depth;
+    let _e262 = dist;
+    spread = (_e258 / max((_e259 - _e260), (0.2f * _e262)));
+    let _e266 = spread;
+    let _e267 = right;
+    let _e269 = uv_1[0u];
+    let _e273 = wide;
+    let _e275 = up;
+    let _e277 = uv_1[1u];
+    let _e281 = height;
+    at_1 = ((((_e267 * ((_e269 * 2f) - 1f)) * _e273) + ((_e275 * (1f - (_e277 * 2f))) * _e281)) * _e266);
+    let _e286 = unnamed.impostorCenter;
+    let _e288 = at_1;
+    local_11 = (_e286.xyz + _e288);
+    let _e290 = azimuth;
+    let _e295 = unnamed.impostorShape[1u];
+    column = (fract((_e290 / 6.2831855f)) * _e295);
+    let _e299 = unnamed.impostorShape[2u];
+    if (_e299 > 1f) {
+        let _e302 = d[1u];
+        let _e307 = unnamed.impostorShape[3u];
+        let _e312 = unnamed.impostorShape[2u];
+        local_12 = (clamp((asin(clamp(_e302, -1f, 1f)) / _e307), 0f, 1f) * (_e312 - 1f));
     } else {
         local_12 = 0f;
     }
-    let _e314 = local_12;
-    row = _e314;
-    let _e315 = column;
-    let _e317 = row;
-    let _e321 = unnamed.impostorShape[2u];
-    cell_2 = vec2<f32>(floor(_e315), min(floor(_e317), max((_e321 - 2f), 0f)));
-    let _e326 = column;
-    let _e327 = row;
-    let _e329 = cell_2;
-    part = (vec2<f32>(_e326, _e327) - _e329);
-    let _e332 = part[0u];
-    let _e334 = part[1u];
-    upper = ((_e332 + _e334) > 1f);
-    let _e337 = upper;
-    if _e337 {
-        let _e338 = cell_2;
-        local_13 = (_e338 + vec2(1f));
+    let _e315 = local_12;
+    row = _e315;
+    let _e316 = column;
+    let _e318 = row;
+    let _e322 = unnamed.impostorShape[2u];
+    cell_2 = vec2<f32>(floor(_e316), min(floor(_e318), max((_e322 - 2f), 0f)));
+    let _e327 = column;
+    let _e328 = row;
+    let _e330 = cell_2;
+    part = (vec2<f32>(_e327, _e328) - _e330);
+    let _e333 = part[0u];
+    let _e335 = part[1u];
+    upper = ((_e333 + _e335) > 1f);
+    let _e338 = upper;
+    if _e338 {
+        let _e339 = cell_2;
+        local_13 = (_e339 + vec2(1f));
     } else {
-        let _e341 = cell_2;
-        local_13 = _e341;
+        let _e342 = cell_2;
+        local_13 = _e342;
     }
-    let _e342 = local_13;
-    a_2 = _e342;
-    let _e343 = cell_2;
-    b_1 = (_e343 + vec2<f32>(1f, 0f));
-    let _e345 = cell_2;
-    c = (_e345 + vec2<f32>(0f, 1f));
-    let _e347 = upper;
-    if _e347 {
-        let _e349 = part[0u];
-        let _e351 = part[1u];
-        let _e355 = part[1u];
-        let _e358 = part[0u];
-        local_14 = vec3<f32>(((_e349 + _e351) - 1f), (1f - _e355), (1f - _e358));
+    let _e343 = local_13;
+    a_2 = _e343;
+    let _e344 = cell_2;
+    b_1 = (_e344 + vec2<f32>(1f, 0f));
+    let _e346 = cell_2;
+    c = (_e346 + vec2<f32>(0f, 1f));
+    let _e348 = upper;
+    if _e348 {
+        let _e350 = part[0u];
+        let _e352 = part[1u];
+        let _e356 = part[1u];
+        let _e359 = part[0u];
+        local_14 = vec3<f32>(((_e350 + _e352) - 1f), (1f - _e356), (1f - _e359));
     } else {
-        let _e362 = part[0u];
-        let _e365 = part[1u];
-        let _e368 = part[0u];
-        let _e370 = part[1u];
-        local_14 = vec3<f32>(((1f - _e362) - _e365), _e368, _e370);
+        let _e363 = part[0u];
+        let _e366 = part[1u];
+        let _e369 = part[0u];
+        let _e371 = part[1u];
+        local_14 = vec3<f32>(((1f - _e363) - _e366), _e369, _e371);
     }
-    let _e372 = local_14;
-    weights = _e372;
-    let _e373 = weights;
+    let _e373 = local_14;
+    weights = _e373;
     let _e374 = weights;
-    weights = max(((_e373 * _e374) - vec3(0.04f)), vec3(0f));
-    let _e381 = weights[0u];
-    let _e383 = weights[1u];
-    let _e386 = weights[2u];
-    let _e388 = weights;
-    weights = (_e388 / vec3(((_e381 + _e383) + _e386)));
-    let _e392 = weights[1u];
-    let _e394 = weights[0u];
-    let _e395 = (_e392 > _e394);
-    phi_534_ = _e395;
-    if _e395 {
-        let _e397 = weights[1u];
-        let _e399 = weights[2u];
-        phi_534_ = (_e397 >= _e399);
+    let _e375 = weights;
+    weights = max(((_e374 * _e375) - vec3(0.04f)), vec3(0f));
+    let _e382 = weights[0u];
+    let _e384 = weights[1u];
+    let _e387 = weights[2u];
+    let _e389 = weights;
+    weights = (_e389 / vec3(((_e382 + _e384) + _e387)));
+    let _e393 = weights[1u];
+    let _e395 = weights[0u];
+    let _e396 = (_e393 > _e395);
+    phi_534_ = _e396;
+    if _e396 {
+        let _e398 = weights[1u];
+        let _e400 = weights[2u];
+        phi_534_ = (_e398 >= _e400);
     }
-    let _e402 = phi_534_;
-    if _e402 {
-        let _e403 = a_2;
-        swap = _e403;
-        let _e404 = b_1;
-        a_2 = _e404;
-        let _e405 = swap;
-        b_1 = _e405;
-        let _e406 = weights;
-        weights = _e406.yxz;
+    let _e403 = phi_534_;
+    if _e403 {
+        let _e404 = a_2;
+        swap = _e404;
+        let _e405 = b_1;
+        a_2 = _e405;
+        let _e406 = swap;
+        b_1 = _e406;
+        let _e407 = weights;
+        weights = _e407.yxz;
     } else {
-        let _e409 = weights[2u];
-        let _e411 = weights[0u];
-        if (_e409 > _e411) {
-            let _e413 = a_2;
-            swap_1 = _e413;
-            let _e414 = c;
-            a_2 = _e414;
-            let _e415 = swap_1;
-            c = _e415;
-            let _e416 = weights;
-            weights = _e416.zyx;
+        let _e410 = weights[2u];
+        let _e412 = weights[0u];
+        if (_e410 > _e412) {
+            let _e414 = a_2;
+            swap_1 = _e414;
+            let _e415 = c;
+            a_2 = _e415;
+            let _e416 = swap_1;
+            c = _e416;
+            let _e417 = weights;
+            weights = _e417.zyx;
         }
     }
-    let _e418 = a_2;
-    param_32 = _e418;
-    let _e420 = weights[0u];
-    param_33 = _e420;
-    let _e421 = viewAt_u0028_vf2_u003b_f1_u003b((&param_32), (&param_33));
-    view0_ = _e421;
-    let _e422 = b_1;
-    param_34 = _e422;
-    let _e424 = weights[1u];
-    param_35 = _e424;
-    let _e425 = viewAt_u0028_vf2_u003b_f1_u003b((&param_34), (&param_35));
-    view1_ = _e425;
-    let _e426 = c;
-    param_36 = _e426;
-    let _e428 = weights[2u];
-    param_37 = _e428;
-    let _e429 = viewAt_u0028_vf2_u003b_f1_u003b((&param_36), (&param_37));
-    view2_ = _e429;
-    let _e431 = a_2[0u];
-    let _e433 = b_1[0u];
-    let _e435 = c[0u];
-    let _e436 = vec3<f32>(_e431, _e433, _e435);
-    let _e439 = unnamed.impostorShape[1u];
-    let _e440 = vec3(_e439);
-    let _e444 = (_e436 - (floor((_e436 / _e440)) * _e440));
-    viewColumns = vec4<f32>(_e444.x, _e444.y, _e444.z, 0f);
-    let _e450 = a_2[1u];
-    let _e452 = b_1[1u];
-    let _e454 = c[1u];
-    viewRows = vec4<f32>(_e450, _e452, _e454, 0f);
+    let _e419 = a_2;
+    param_32 = _e419;
+    let _e421 = weights[0u];
+    param_33 = _e421;
+    let _e422 = viewAt_u0028_vf2_u003b_f1_u003b((&param_32), (&param_33));
+    view0_ = _e422;
+    let _e423 = b_1;
+    param_34 = _e423;
+    let _e425 = weights[1u];
+    param_35 = _e425;
+    let _e426 = viewAt_u0028_vf2_u003b_f1_u003b((&param_34), (&param_35));
+    view1_ = _e426;
+    let _e427 = c;
+    param_36 = _e427;
+    let _e429 = weights[2u];
+    param_37 = _e429;
+    let _e430 = viewAt_u0028_vf2_u003b_f1_u003b((&param_36), (&param_37));
+    view2_ = _e430;
+    let _e432 = a_2[0u];
+    let _e434 = b_1[0u];
+    let _e436 = c[0u];
+    let _e437 = vec3<f32>(_e432, _e434, _e436);
+    let _e440 = unnamed.impostorShape[1u];
+    let _e441 = vec3(_e440);
+    let _e445 = (_e437 - (floor((_e437 / _e441)) * _e441));
+    viewColumns = vec4<f32>(_e445.x, _e445.y, _e445.z, 0f);
+    let _e451 = a_2[1u];
+    let _e453 = b_1[1u];
+    let _e455 = c[1u];
+    viewRows = vec4<f32>(_e451, _e453, _e455, 0f);
     cardAutumn = vec4<f32>(1f, 1f, 1f, 1f);
-    let _e458 = unnamed.impostorSeason[3u];
-    if (_e458 > 0f) {
-        let _e461 = m_1[3];
-        param_38 = _e461.xyz;
-        let _e465 = unnamed.eyeTime[3u];
-        param_39 = _e465;
-        let _e466 = seasonAt_u0028_vf3_u003b_f1_u003b((&param_38), (&param_39));
-        season_1 = _e466;
-        let _e468 = unnamed.impostorSeason;
-        let _e469 = _e468.xyz;
-        cardAutumn[0u] = _e469.x;
-        cardAutumn[1u] = _e469.y;
-        cardAutumn[2u] = _e469.z;
-        let _e477 = season_1[1u];
-        viewColumns[3u] = _e477;
-        let _e480 = season_1[2u];
-        viewRows[3u] = _e480;
-        let _e484 = unnamed.impostorTile[3u];
-        if (_e484 > 0f) {
-            let _e487 = season_1[0u];
-            if (_e487 <= 0.001f) {
-                let _e491 = unnamed.impostorShape[2u];
-                let _e492 = viewRows;
-                let _e495 = (_e492.xyz + vec3(_e491));
-                viewRows[0u] = _e495.x;
-                viewRows[1u] = _e495.y;
-                viewRows[2u] = _e495.z;
+    let _e459 = unnamed.impostorSeason[3u];
+    if (_e459 > 0f) {
+        let _e462 = m_1[3];
+        param_38 = _e462.xyz;
+        let _e466 = unnamed.eyeTime[3u];
+        param_39 = _e466;
+        let _e467 = seasonAt_u0028_vf3_u003b_f1_u003b((&param_38), (&param_39));
+        season_1 = _e467;
+        let _e469 = unnamed.impostorSeason;
+        let _e470 = _e469.xyz;
+        cardAutumn[0u] = _e470.x;
+        cardAutumn[1u] = _e470.y;
+        cardAutumn[2u] = _e470.z;
+        let _e478 = season_1[1u];
+        viewColumns[3u] = _e478;
+        let _e481 = season_1[2u];
+        viewRows[3u] = _e481;
+        let _e485 = unnamed.impostorTile[3u];
+        if (_e485 > 0f) {
+            let _e488 = season_1[0u];
+            if (_e488 <= 0.001f) {
+                let _e492 = unnamed.impostorShape[2u];
+                let _e493 = viewRows;
+                let _e496 = (_e493.xyz + vec3(_e492));
+                viewRows[0u] = _e496.x;
+                viewRows[1u] = _e496.y;
+                viewRows[2u] = _e496.z;
             } else {
-                let _e503 = season_1[0u];
-                let _e507 = unnamed.impostorSeason[3u];
-                cardAutumn[3u] = (1f - pow((1f - _e503), _e507));
+                let _e504 = season_1[0u];
+                let _e508 = unnamed.impostorSeason[3u];
+                cardAutumn[3u] = (1f - pow((1f - _e504), _e508));
             }
         }
     }
-    let _e511 = at_1;
-    cardPoint = _e511;
-    let _e512 = eye;
-    cardEye = _e512;
-    let _e513 = m_1;
-    param_40 = _e513;
-    let _e514 = local_11;
-    param_41 = _e514;
-    let _e517 = unnamed.eyeTime[3u];
-    param_42 = _e517;
-    let _e518 = place_u0028_mf44_u003b_vf3_u003b_f1_u003b((&param_40), (&param_41), (&param_42));
-    p_1 = _e518;
-    let _e520 = unnamed.lightViewProjection;
-    let _e521 = p_1;
-    unnamed_1.gl_Position = (_e520 * vec4<f32>(_e521.x, _e521.y, _e521.z, 1f));
+    let _e512 = at_1;
+    cardPoint = _e512;
+    let _e513 = eye;
+    cardEye = _e513;
+    let _e514 = m_1;
+    param_40 = _e514;
+    let _e515 = local_11;
+    param_41 = _e515;
+    let _e518 = unnamed.eyeTime[3u];
+    param_42 = _e518;
+    let _e519 = place_u0028_mf44_u003b_vf3_u003b_f1_u003b((&param_40), (&param_41), (&param_42));
+    p_1 = _e519;
+    let _e521 = unnamed.lightViewProjection;
+    let _e522 = p_1;
+    unnamed_1.gl_Position = (_e521 * vec4<f32>(_e522.x, _e522.y, _e522.z, 1f));
     return;
 }
 

@@ -76,7 +76,7 @@ var leaf = new PbrMaterial(new(.1f, .24f, .04f, 1), 0, .8f)
 
 The leaves in front of a crown shade those behind them. `TranslucencyDepth` is the distance in world units that sunlight still passes through leaves before a shadow counts. It applies only to surfaces that face away from the sun. Start with a third of the crown's radius.
 
-Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Skin, wax and glass need other models: see [transmission](surface-maps.md#refract-through-glass) for glass.
+Mapped double-sided materials turn their normal towards the eye, so both faces of a leaf card work. Without maps, the normal decides which side is lit. The effect is for thin surfaces. Thicker ones need other models: see [skin and hair](hair-fur-skin.md), also for wax and marble, and [transmission](surface-maps.md#refract-through-glass) for glass.
 
 ## Inspect without graphics
 

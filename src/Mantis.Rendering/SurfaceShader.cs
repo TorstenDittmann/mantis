@@ -35,6 +35,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsRainMap { get; }
     // PbrMaterial.Translucency, from the draw block.
     internal bool ReadsTranslucency { get; }
+    // PbrMaterial.Scatter and Hair, from the draw block.
+    internal bool ReadsHairAndSkin { get; }
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;
@@ -79,6 +81,7 @@ public sealed partial class SurfaceShader
         ReadsSunLight = wgsl.Contains("skyLight", StringComparison.Ordinal);
         ReadsHazeColors = wgsl.Contains("hazeColors", StringComparison.Ordinal);
         ReadsTranslucency = unlit || wgsl.Contains("drawThin", StringComparison.Ordinal);
+        ReadsHairAndSkin = unlit || wgsl.Contains("drawScatter", StringComparison.Ordinal);
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         Glsl = glsl;
