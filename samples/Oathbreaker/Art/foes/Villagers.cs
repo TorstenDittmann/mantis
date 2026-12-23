@@ -19,13 +19,13 @@ static class Villagers
     static readonly Func<float, float> Middle = Curve((.84f, -.004f), (1.10f, 0), (1.35f, -.006f), (1.50f, -.014f), (1.58f, -.010f));
     static Vector3 On(float y, float a, float push = 0) { float c = Cos(a); return V((Half(y) + push) * Sin(a), y, Middle(y) + ((c > 0 ? Front(y) : Back(y)) + push) * c); }
 
-    /// <summary>What the clothes hang on. Nobody sees it.</summary>
-    static Clay Core()
+    /// <summary>What the clothes hang on. Nobody sees it. Whatever hangs over the breeches hangs on thicker legs.</summary>
+    static Clay Core(float puff = 0)
     {
         var c = new Clay(); c.Add(Body.Trunk(.86f, 1.55f, Half, Front, Back, Middle, 2.2f, .035f), 0);
         foreach (string k in (string[])["L", "R"])
         {
-            Vector3 hip = P("thigh." + k), kn = P("shin." + k), an = P("foot." + k); c.Add(new Tube([new(hip + V(0, .01f, 0), .088f), new(hip + V(0, -.20f, .004f), .074f), new(kn, .056f), new(kn + V(0, -.05f, 0), .052f)], 4), .03f);
+            Vector3 hip = P("thigh." + k), kn = P("shin." + k), an = P("foot." + k); c.Add(new Tube([new(hip + V(0, .01f, 0), .088f + puff * .5f), new(hip + V(0, -.20f, .004f), .074f + puff), new(kn, .056f + puff), new(kn + V(0, -.05f, 0), .052f + puff)], 4), .03f);
             c.Add(new Tube([new(kn, .053f), new(kn + V(0, -.13f, -.012f), .055f), new(kn + V(0, -.28f, -.004f), .040f), new(an, .034f)], 4), .02f);
         }
         return c;
@@ -35,7 +35,8 @@ static class Villagers
         string k = s > 0 ? "L" : "R"; Vector3 sh = P("arm." + k), el = P("forearm." + k), wr = P("hand." + k); var c = new Clay();
         c.Add(new Tube([new(sh + V(-.034f * s, -.034f, 0), .052f), new(sh + V(-.006f * s, -.056f, 0), .054f), new(sh + V(0, -.12f, 0), .050f), new(el + V(0, .02f, 0), .040f), new(el, .041f)], 4), 0); c.Add(Fore(s), .015f); return c;
     }
-    static Tube Fore(float s) { string k = s > 0 ? "L" : "R"; Vector3 el = P("forearm." + k), wr = P("hand." + k); return new([new(el + V(0, .035f, 0), .038f), new(el + V(.002f * s, -.055f, .002f), .041f), new(el + V(0, -.16f, 0), .031f), new(wr + V(0, .012f, 0), .0235f)], 5); }
+    /// <summary>A forearm. What the sleeve hides ends below the elbow, or it would come out behind it when the arm bends.</summary>
+    static Tube Fore(float s, bool bare = false) { string k = s > 0 ? "L" : "R"; Vector3 el = P("forearm." + k), wr = P("hand." + k); return new([bare ? new(el + V(0, -.022f, 0), .030f) : new(el + V(0, .035f, 0), .038f), new(el + V(.002f * s, -.055f, .002f), bare ? .038f : .041f), new(el + V(0, -.16f, 0), .031f), new(wr + V(0, .012f, 0), .0235f)], 5); }
 
     // ------------------------------------------------------------------ hands and feet
 
@@ -97,6 +98,14 @@ static class Villagers
         }
     }
 
+    /// <summary>Cloth over the legs moves like the leg under it, or the leg would come through when it bends.</summary>
+    static Vector3 Onto(Mould body, Vector3 p)
+    {
+        if (p.Y > 1.02f) return p; var q = p;
+        for (int i = 0; i < 3; i++) { float d = body.At(q); if (d is < .022f or > .17f) break; q -= body.Out(q) * Min(d - .020f, .06f); }
+        return Vector3.Lerp(p, q, Smooth(1.02f, .96f, p.Y) * Smooth(.0f, .085f, Abs(p.X)));
+    }
+
     static float Paint(Vector3 p) => .40f - .26f * Smooth(.45f, .75f, Cloud(p * 26, 3));
 
     static Clothes Dress(string name, float detail, int seed, float hem, bool closed, float bar, string wool)
@@ -106,7 +115,7 @@ static class Villagers
         {
             float s = k == "L" ? 1 : -1; var lift = kiln.Lifted("arm." + k); Vector3 sh = P("arm." + k), el = P("forearm." + k), wr = P("hand." + k), hip = P("thigh." + k), kn = P("shin." + k), an = P("foot." + k);
             // Forearm and hand.
-            var arm = new Clay(); arm.Add(Fore(s)); if (k == "R" || closed) Fist(arm, s, bar); else Open(arm, s); arm.Skin(.0012f, p => .0018f * (Cloud(p * 60, 3) - .5f));
+            var arm = new Clay(); arm.Add(Fore(s, true)); if (k == "R" || closed) Fist(arm, s, bar); else Open(arm, s); arm.Skin(.0012f, p => .0018f * (Cloud(p * 60, 3) - .5f));
             var hung = arm; kiln.Clay("hand" + k, "foes_flesh", new Clay().Add(new Joined(hung, lift), 0), .0030f, 3600, ["forearm." + k, "hand." + k], .03f, care: p => Vector3.Distance(p, Vector3.Transform(wr + V(0, -.08f, 0), lift)) < .10f ? 5 : 1, paint: (p, n) => { Matrix4x4.Invert(lift, out var back); var q = Vector3.Transform(p, back); return Paint(p) - .12f * Smooth(.88f, .82f, q.Y) + .55f * Smooth(.05f, .0f, Abs(q.X - el.X + .02f * s)) * Smooth(1.02f, 1.10f, q.Y) * Smooth(.42f, .60f, Cloud(q * 24, 3)); });
             // The arm was opened again and again, so it is bound.
             var skin = Mould.Of(arm, .0055f, .04f); if (k == "L" || seed % 2 == 0) kiln.Add("bandage" + k, "foes_linen", global::Body.Wound(skin.At, el + V(0, -.02f, 0), Vector3.Lerp(el, wr, .92f), 6.5f, .038f, .0017f, seed + (int)s, .085f, .35f, N(20)).Moved(lift), ["forearm." + k, "hand." + k], .03f, (p, n) => { Matrix4x4.Invert(lift, out var back); var q = Vector3.Transform(p, back); return .15f + .9f * Bell(q.Y - 1.09f, .05f) * Clamp01(.5f - (q.X - el.X) * s * 22); });
@@ -119,8 +128,8 @@ static class Villagers
             }, true, (u, v) => 1.12f, (u, v) => v < .05f ? 1 : v < .12f ? .5f : v > .985f ? .35f : 0, .05f, 1.12f) { Room = .006f, Grip = .5f }.Settle(limb, 150);
             kiln.Add("sleeve" + k, wool, Sheet.Cut(N(40), N(38), sleeve.Shape, .0030f, (u, v) => (1 - v) * .40f - global::Body.Torn(u * .42f, seed + s, .035f, .06f), true, lined: (u, v) => v > .80f).Moved(lift), ["arm." + k, "forearm." + k, "clavicle." + k], .05f, (p, n) => .2f);
             // Trousers, bloused over the wraps.
-            var leg = new Loom(48, 52, (u, v) => { float a = u * Tau, y = 1.00f - .60f * v, r = Mix(.108f, .080f, v) - .024f * Smooth(.88f, .98f, v), x = Mix(.080f, .100f, Smooth(0, .3f, v)) * s + r * Sin(a); return V(s > 0 ? Max(x, .004f) : Min(x, -.004f), y, Mix(-.004f, 0, v) + r * 1.02f * Cos(a)); }, true, (u, v) => 1.0f + .22f * Smooth(.3f, .9f, v), (u, v) => v < .06f ? 1 : v > .97f ? .9f : 0, .05f, 1.07f) { Room = .006f, Grip = .4f }.Settle(wear.Body, 170);
-            kiln.Add("leg" + k, "foes_breeches", Sheet.Cut(N(40), N(40), leg.Shape, .0030f, (u, v) => v - .22f, true, lined: (u, v) => false), ["hips", "thigh." + k, "shin." + k], .07f, (p, n) => .1f);
+            var leg = new Loom(48, 52, (u, v) => { float a = u * Tau, y = 1.00f - .60f * v, r = Mix(.102f, .078f, v) - .024f * Smooth(.88f, .98f, v), x = Mix(.080f, .100f, Smooth(0, .3f, v)) * s + r * Sin(a); return V(s > 0 ? Max(x, .004f) : Min(x, -.004f), y, Mix(-.004f, 0, v) + r * 1.02f * Cos(a)); }, true, (u, v) => 1.0f + .22f * Smooth(.3f, .9f, v), (u, v) => v < .06f ? 1 : v > .97f ? .9f : 0, .05f, 1.07f) { Room = .006f, Grip = .4f }.Settle(wear.Body, 170);
+            kiln.Add("leg" + k, "foes_breeches", Sheet.Cut(N(40), N(40), leg.Shape, .0030f, (u, v) => v - .22f, true, lined: (u, v) => false), ["hips", "thigh." + k, "shin." + k], .07f, (p, n) => .1f, p => Onto(wear.Body, p));
             // Wraps up to the knee with cords crossed over them, and a shoe.
             Vector3 low = an + V(0, .010f, 0), high = kn + V(0, -.075f, 0); kiln.Add("wrap" + k, "foes_wraps", global::Body.Wound(wear.Body.At, high, low, 7.4f, .062f, .0024f, seed + 4 + (int)s, .12f, .2f, N(17), over: .0036f), ["shin." + k, "foot." + k], .03f, (p, n) => .1f);
             foreach (int way in (int[])[-1, 1]) kiln.Add($"cord{way}{k}", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, N(46)).Select(i => { float t = i / (float)(N(46) - 1), a = way * t * Tau * 2.4f + .2f; var c = Vector3.Lerp(low + V(0, .01f, 0), high + V(0, .012f, 0), t); return new Vector4(global::Body.Land(wear.Body.At, c, V(Sin(a), 0, Cos(a)), .12f, .0095f), .0030f); })], 5, 1, (u, v) => .15f * Sin(u * Tau * 2 - v * 300)), ["shin." + k, "foot." + k], .03f);
@@ -129,12 +138,12 @@ static class Villagers
         // The smock: over the shoulders, tied at the waist, torn above the knee.
         float[] length = new float[65], height = new float[65]; { float y = 1.538f, l = 0; for (int i = 0; i < 65; i++) { height[i] = y; length[i] = l; float next = Mix(1.538f, hem, (i + 1) / 64f), dx = Half(Max(next, .86f)) - Half(Max(y, .86f)); l += Sqrt((next - y) * (next - y) + dx * dx); y = next; } }
         float High(float v) { float l = v * length[^1]; int i = 0; while (i < 63 && length[i + 1] < l) i++; return Mix(height[i], height[i + 1], Clamp01((l - length[i]) / (length[i + 1] - length[i]))); }
-        var smock = new Loom(104, 78, (u, v) => { float y = High(v); var q = On(Max(y, .95f), u * Tau, .014f + .016f * Smooth(1.40f, 1.2f, y) - .014f * Bell(y - Waist, .03f) + .085f * Smooth(1.0f, .55f, y)); q.Y = y; return q; }, true, (u, v) => { float y = High(v); return 1 + .16f * Smooth(1.45f, 1.3f, y) + .10f * Smooth(1.05f, .9f, y); },
-            (u, v) => { float y = High(v); return y > 1.50f ? 1 : y > 1.44f ? .3f : Abs(y - Waist) < .012f ? .6f : 0; }, .045f, 1.035f) { Room = .012f, Grip = .30f }.Settle(wear.Body, 260);
+        var over = Mould.Of(Core(.042f)); var smock = new Loom(104, 78, (u, v) => { float y = High(v); var q = On(Max(y, .95f), u * Tau, .014f + .016f * Smooth(1.40f, 1.2f, y) - .014f * Bell(y - Waist, .03f) + .085f * Smooth(1.0f, .55f, y)); q.Y = y; return q; }, true, (u, v) => { float y = High(v); return 1 + .16f * Smooth(1.45f, 1.3f, y) + .10f * Smooth(1.05f, .9f, y); },
+            (u, v) => { float y = High(v); return y > 1.50f ? 1 : y > 1.44f ? .3f : Abs(y - Waist) < .012f ? .6f : 0; }, .045f, 1.035f) { Room = .012f, Grip = .30f }.Settle(over, 260);
         wear.Wear(smock.Shape); kiln.Add("smock", wool, Sheet.Cut(N(100), N(80), smock.Shape, .0032f, (u, v) =>
         {
             float cut = (1 - v) * length[^1] - global::Body.Torn(u * 1.25f, seed, .15f, .075f) - .05f * Cloud(new Vector3(u * 5, seed, 2), 2); float slit = Bell(IEEERemainder(u * Tau, Tau), .02f + .02f * Smooth(.12f, .02f, v)) * Smooth(.17f, .02f, v); return Min(cut, .5f - slit);
-        }, true, lined: (u, v) => v > .66f), Trunks, .085f, (p, n) => .12f + .5f * Smooth(.95f, .6f, p.Y) * Cloud(p * 8, 3) + .75f * Smooth(1.32f, 1.46f, p.Y) * Smooth(.13f, .02f, Abs(p.X - .05f)) * (p.Z > 0 ? 1 : 0) * Cloud(p * V(24, 5, 24), 3));
+        }, true, lined: (u, v) => v > .66f), Trunks, .07f, (p, n) => .12f + .5f * Smooth(.95f, .6f, p.Y) * Cloud(p * 8, 3) + .75f * Smooth(1.32f, 1.46f, p.Y) * Smooth(.13f, .02f, Abs(p.X - .05f)) * (p.Z > 0 ? 1 : 0) * Cloud(p * V(24, 5, 24), 3), p => Onto(wear.Body, p));
         kiln.Add("belt", "foes_rope", Strigoi.Rope(a => On(Waist, a, .0235f) + V(0, .006f * Sin(a * 2 + seed) - .012f, 0), .0072f, N(84), 2.15f), ["hips", "spine"], .05f);
         var knot = On(Waist, .35f, .032f); for (int i = 0; i < 2; i++) { int e = i; kiln.Add($"beltend{i}", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 7).Select(j => new Vector4(knot + V(.012f * e + .010f * Sin(j * .9f + e), -.040f * j * (1 - .2f * e), .014f * Sin(j * .5f) + .010f), .0062f))], 6, N(4), (u, v) => .14f * Sin(u * Tau * 3 - v * 70)), ["hips", "thigh.L"], .08f); }
         kiln.Add("beltknot", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 11).Select(j => { float t = j / 10f * Tau; return new Vector4(knot + V(.014f * Sin(t * 2), .013f * Cos(t) - .006f, .006f + .008f * Sin(t)), .0072f); })], 7, N(3), (u, v) => .14f * Sin(u * Tau * 3 - v * 40)), ["hips"]);
@@ -184,7 +193,7 @@ static class Villagers
         kiln.Add("nooseknot", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 34).Select(j => { float a = j * .62f; return new Vector4(end + V(.0125f * Sin(a), .004f - .0022f * j, .006f + .0125f * Cos(a)), .0062f); })], 6, 2, (u, v) => .14f * Sin(u * Tau * 3 - v * 160)), ["neck", "chest"], .05f);
         // A butcher's apron, stiff with what dried on it.
         var apron = new Loom(44, 56, (u, v) => { float y = Mix(1.33f, .60f, v), w = Mix(.105f, .235f, Smooth(.02f, .42f, v)), x = (u - .5f) * 2 * w, a = Asin(Math.Clamp(x / (Half(Max(y, .95f)) + .05f), -1, 1)); var q = On(Max(y, .95f), a, .045f + .05f * Smooth(1, .6f, y)); return V(q.X, y, q.Z); }, hold: (u, v) => v < .03f && (u < .12f || u > .88f) ? 1 : Abs(Mix(1.33f, .60f, v) - Waist) < .012f && (u < .06f || u > .94f) ? 1 : 0, wide: (u, v) => 1.02f, bend: .30f) { Room = .006f, Grip = .4f }.Settle(new Mould(p => wear.Dressed(p, .014f), V(-.4f, .4f, -.3f), V(.4f, 1.6f, .45f), .0075f), 220);
-        kiln.Add("apron", "foes_leather", Sheet.Cut(N(40), N(48), apron.Shape, .0044f, (u, v) => { float side = Min(u, 1 - u) * .40f, top = v * .73f, low = (1 - v) * .73f; return Min(Min(side, top), low - Body.Torn(u * .45f, 9, .05f, .10f) - .05f * Pow(Abs(u - .5f) * 2, 3)); }), ["hips", "spine", "belly", "chest", "thigh.L", "thigh.R"], .09f, (p, n) => .5f + .5f * Smooth(.48f, .66f, Cloud(p * V(9, 5, 9) + V(3, 1, 0), 4)) * Smooth(1.28f, 1.05f, p.Y));
+        kiln.Add("apron", "foes_leather", Sheet.Cut(N(40), N(48), apron.Shape, .0044f, (u, v) => { float side = Min(u, 1 - u) * .40f, top = v * .73f, low = (1 - v) * .73f; return Min(Min(side, top), low - Body.Torn(u * .45f, 9, .05f, .10f) - .05f * Pow(Abs(u - .5f) * 2, 3)); }), ["hips", "spine", "belly", "chest", "thigh.L", "thigh.R"], .07f, (p, n) => .5f + .5f * Smooth(.48f, .66f, Cloud(p * V(9, 5, 9) + V(3, 1, 0), 4)) * Smooth(1.28f, 1.05f, p.Y), p => Onto(wear.Body, p));
         foreach (int s in (int[])[-1, 1]) { int side = s; kiln.Add("strap" + s, "foes_leather", Strap([.. Enumerable.Range(0, 9).Select(i => { float t = i / 8f, a = Mix(.55f, 2.7f, t) * side; float y = 1.325f + .20f * Sin(PI * Min(1, t * 1.02f)); return On(Min(y, 1.49f), a, .032f) with { Y = y + .010f }; })], .020f, .003f, N(4)), ["chest", "clavicle.L", "clavicle.R", "neck"], .07f, (p, n) => .5f); }
         // Billhook: the grip at the origin of the fist, the edge toward -Y.
         var g = P("sword"); kiln.Add("haft", "foes_wood", Sheet.Loft(14, N(26), (u, v) => { float a = u * Tau, z = Mix(-.135f, .165f, v), r = .0150f + .0030f * Bell(z + .125f, .02f) + .0014f * Cos(z * 26) + .0007f * Sin(a * 3 + z * 40); return g + V(r * .84f * Cos(a), r * 1.15f * Sin(a), z); }, .5f), ["sword"], paint: (p, n) => .5f - .25f * Smooth(.4f, .7f, Cloud(p * 30, 3)));
