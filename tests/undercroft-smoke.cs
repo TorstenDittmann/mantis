@@ -23,6 +23,13 @@ return await Check.Run(async () =>
         Check.That(view.Image.Crop(40, 40, 600, 320).HasMoreColorsThan(512), $"Missing lit scene at tick {tick}");
         Check.That((int)view.Profile["triangles"]! > 0 && (int)view.Profile["drawCalls"]! > 0, view.Profile);
     }
+    foreach (var view in views)
+    {
+        // A page that opens at a tick settles all probes in its first frame. Later frames of that tick trace nothing.
+        var light = view.Profile["liveLight"]!;
+        Check.That((int)light["probes"]! == 210 && (int)light["rays"]! == 64 * (int)light["updates"]! && (int)light["objects"]! >= 9
+            && (int)light["triangles"]! >= 108 && (long)light["bytes"]! > 0, light);
+    }
     // The breach removes the panel and its chips. The decals add geometry that leaves with them.
     Check.That((int)chipped.Profile["triangles"]! > (int)breached.Profile["triangles"]!, (chipped.Profile["triangles"], breached.Profile["triangles"]));
     Check.That((int)burst.Profile["triangles"]! > (int)breached.Profile["triangles"]! + 500, (burst.Profile["triangles"], breached.Profile["triangles"]));

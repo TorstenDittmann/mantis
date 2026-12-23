@@ -34,7 +34,12 @@ public enum DebugView
     /// Fragments of world draws that passed the depth test per pixel, as grey rising by
     /// <see cref="RenderDebug.OverdrawSteps"/> per fragment. 63 or more fragments saturate.
     /// </summary>
-    Overdraw
+    Overdraw,
+    /// <summary>
+    /// Light of the nearest probe of Scene.LiveLight or Scene.BakedLight on a white surface, after exposure, sRGB
+    /// encoded. Magenta marks a probe inside a wall. Black without probes.
+    /// </summary>
+    Probes
 }
 
 /// <summary>Names, encodings and the scene settings of debug captures.</summary>
@@ -54,7 +59,7 @@ public static class RenderDebug
 
     private static readonly string[] Names =
         ["none", "albedo", "normals", "roughness", "depth", "ids", "direct", "indirect", "reflections", "shadows",
-         "motion", "overdraw"];
+         "motion", "overdraw", "probes"];
 
     /// <summary>Command-line names in enum order, without none.</summary>
     public static IReadOnlyList<string> Passes { get; } = Names[1..];

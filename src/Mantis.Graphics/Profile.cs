@@ -125,6 +125,19 @@ public partial class GpuHost
             json.WriteNumber("reflectionProbes", ReflectionProbes);
             json.WriteNumber("reflectionSteps", ReflectionSteps);
             json.WriteNumber("reflectionResets", ReflectionResets);
+            if (LiveProbes > 0)
+            {
+                var (objects, triangles) = LiveGeometry;
+                json.WriteStartObject("liveLight");
+                json.WriteNumber("probes", LiveProbes);
+                json.WriteNumber("updates", LiveProbeUpdates);
+                json.WriteNumber("rays", LiveProbeUpdates * LiveRays);
+                json.WriteNumber("unsettled", LiveProbesUnsettled);
+                json.WriteNumber("objects", objects);
+                json.WriteNumber("triangles", triangles);
+                json.WriteNumber("bytes", LiveLightBytes);
+                json.WriteEndObject();
+            }
             json.WriteStartArray("effects");
             foreach (var effect in ActiveEffects) json.WriteStringValue(effect);
             json.WriteEndArray();

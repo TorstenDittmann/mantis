@@ -294,6 +294,9 @@ jobs:
       - name: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
         if: matrix.shard == 'lighting'
         run: dotnet run tests/live-light-change-smoke.cs
+      - name: Break and rebuild the wall of the Undercroft film and compare its live light with a bake on every tick
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/undercroft-light-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs

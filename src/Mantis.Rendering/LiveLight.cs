@@ -80,6 +80,18 @@ public sealed class LiveLight
     /// <summary>Take out all geometry, for example before adding a changed set.</summary>
     public void Clear() => _entries.Clear();
 
+    /// <summary>
+    /// Count what the light traces in a scene, without a GPU. Throws when that is more than it can hold.
+    /// </summary>
+    public (int Objects, int Triangles) Measure(Scene scene)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        var traced = new LightScene();
+        var reach = new Vector3(Reach);
+        traced.Update(Entries(scene, []), scene.Texture, Box.Min - reach, Box.Max + reach);
+        return (traced.ObjectCount, traced.TriangleCount);
+    }
+
     /// <summary>What to trace. The list serves batches that come from the scene.</summary>
     internal ReadOnlySpan<LightScene.Entry> Entries(Scene scene, List<LightScene.Entry> found)
     {

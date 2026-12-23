@@ -1,6 +1,6 @@
 # Debug captures
 
-A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion or overdraw. The desktop and browser hosts write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it.
+A debug capture draws one channel of the lit world instead of the shaded frame: albedo, normals, roughness, depth, object IDs, direct light, indirect light, reflections, shadows, motion, overdraw or light probes. The desktop and browser hosts write the same encodings, so a pixel means the same thing on both hosts. Use an object ID capture to trace a wrong pixel to the draw and input file behind it.
 
 ## Capture a pass
 
@@ -26,6 +26,7 @@ mantis capture --project samples/Threshold --from threshold.json --tick 120 --pa
 | `shadows` | Sun visibility after cascades, contact shadows and cloud shadows. White is fully lit. |
 | `motion` | Screen motion since the previous tick. Red is 128 plus eight times the motion to the right in pixels, green the same for downward motion. Blue is 255 for a surface with history, 128 without. The background moves with the camera's rotation and counts as a surface with history, except under an orthographic camera, where blue is 0. |
 | `overdraw` | Fragments of world draws that passed the depth test, as grey rising by 4 per fragment. 63 or more saturate. |
+| `probes` | Light of the nearest probe of [live](live-light.md#look-at-the-probes) or [baked](baked-light.md) light on a white surface, after exposure, sRGB encoded. Magenta marks a probe inside a wall. Black without probes. |
 
 A debug capture draws only the main camera of a lit 3D scene. It turns off HDR, bloom, [post effects](post-effects.md), the lens, screen functions, fog and the HUD, clears to black and draws single-sampled, so every pixel holds an exact value. Transparent draws replace what is behind them instead of blending, so `ids` names the front-most surface as [picking](picking.md) does. Camera views keep their normal output. A motion capture draws the previous tick first and needs no `Scene.Temporal`. With `Scene.Weather`, falling rain and snow disappear with the fog, but albedo, normals and roughness show surfaces after wetness, puddles and snow cover, and a lightning flash counts as direct light. Pixels count from the top left.
 

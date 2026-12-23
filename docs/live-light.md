@@ -1,6 +1,6 @@
 # Live indirect light
 
-[Baked indirect light](baked-light.md) · [Environment lighting](environment-lighting.md) · [Local lights](local-lights.md)
+[Baked indirect light](baked-light.md) · [Environment lighting](environment-lighting.md) · [Local lights](local-lights.md) · [Undercroft sample](../samples/Undercroft)
 
 Light bounces off walls and floors and carries their color. [Baked light](baked-light.md) stores that for a scene that does not change. Live light traces it on the GPU while the game runs. There is nothing to bake.
 
@@ -40,8 +40,27 @@ An object counts as large when one of its sides covers half a square of the prob
 
 ## What it costs
 
-One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes trace twice a tick after a change. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest when nothing changes and cost nothing then. The host reports `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled` and `LiveLightBytes`.
+One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes trace twice a tick after a change. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest when nothing changes and cost nothing then.
+
+`mantis check` counts what the light would trace at tick 0 without a GPU, under `liveLight`: `probes`, `spacing`, `reach`, `objects` and `triangles`. A [profile](render-profiling.md) reports a drawn frame under `liveLight`: `probes`, `updates`, `rays`, `unsettled`, `objects`, `triangles` and `bytes`. It is absent without live light. Hosts have the same numbers as `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled`, `LiveGeometry` and `LiveLightBytes`.
 
 The light follows game time in `Lighting.EyeTime.W`, so it does not depend on the frame rate. Never read it back into the simulation.
 
 Clouds do not dim the sun that the probes see, and reflections stay with the environment and its [probes](reflections.md).
+
+## Look at the probes
+
+```sh
+mantis capture --project samples/Undercroft --tick 480 --pass probes --out probes.png
+```
+
+This [debug capture](render-debug.md) paints every surface with the light of its nearest probe alone, as a white surface would show it. Each cell of the grid becomes one patch.
+
+| What you see | What to do |
+| --- | --- |
+| Magenta patches | The probe is inside a wall. Surfaces around it use the others. Move the box a little when many are. |
+| A bright patch in a closed, dark room | The probe is on the lit side of the wall. Lit pictures ignore it when the wall is thick enough. If light leaks, use a smaller spacing or a thicker wall. |
+| Large jumps from patch to patch | The spacing is too wide for the room. |
+| Black patches | No probe is within one spacing, or no light arrives. The box may not cover the place. |
+
+`--pass indirect` shows the light that surfaces take from the probes. To compare with a bake, describe the same box as a `LightBake`. [Undercroft](../samples/Undercroft) has a switch for that, and a test holds both against each other through the breach of a wall.

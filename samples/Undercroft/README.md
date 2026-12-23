@@ -1,6 +1,6 @@
 # Undercroft
 
-[Decal guide](../../docs/decals.md) · [Cross-host decal test](../../tests/decals-smoke.cs)
+[Decal guide](../../docs/decals.md) · [Live light guide](../../docs/live-light.md) · [Cross-host decal test](../../tests/decals-smoke.cs)
 
 A 12-second film of a cellar that collects marks. Every mark is a [projected decal](../../docs/decals.md) on the existing floor, walls, pillar and panel. The schedule is fixed, so any tick can be drawn again, and the last tick shows the clean cellar of tick 0.
 
@@ -15,7 +15,9 @@ A 12-second film of a cellar that collects marks. Every mark is a [projected dec
 
 Every chip and the breach also play an [impact effect](../../docs/impacts.md) with sparks, dust and falling crumbs. The game records each impact once with its tick, so any tick rebuilds the same pieces. The rubble is gone before the panel returns.
 
-The bounced light is [baked](../../docs/baked-light.md) twice, once with the panel standing and once with the storeroom lamp shining through the gap. Run `mantis bake --project samples/Undercroft` after moving a wall or a lamp.
+The bounced light is [live](../../docs/live-light.md). 210 probes trace the cellar on the GPU, so the storeroom lamp reaches the floor as soon as the panel breaks, and the light goes when the panel returns. The rubble takes part too.
+
+To compare it with [baked light](../../docs/baked-light.md), set `Baked` in [Game.cs](Game.cs) and run `mantis bake --project samples/Undercroft`. That traces the same probes on the CPU once for each state of the wall. `tests/undercroft-light-smoke.cs` does this in a copy and compares every tick around the breach and the repair.
 
 ## Run and inspect
 
@@ -25,6 +27,7 @@ Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means
 mantis check --project samples/Undercroft
 mantis run --project samples/Undercroft --verify --expect-complete
 mantis sequence --project samples/Undercroft --tick 0 --until 600 --stride 120 --out artifacts/undercroft-frames
+mantis capture --project samples/Undercroft --tick 480 --pass probes --out artifacts/undercroft-probes.png
 mantis export web --project samples/Undercroft --out artifacts/undercroft
 dotnet run tests/undercroft-smoke.cs -- artifacts/undercroft
 ```
