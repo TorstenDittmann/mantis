@@ -82,8 +82,8 @@ internal sealed class Shade
     {
         foreach (var g in _ghosts)
         {
-            // Ash casts none.
-            if (Vector3.Distance(g.At, eye) > Seen || g.Owner.Ash > .3f) continue;
+            // He keeps it until more than half of him is ash.
+            if (Vector3.Distance(g.At, eye) > Seen || g.Owner.Ash > .6f) continue;
             // An outline needs only the lightest body.
             var kind = g.Owner.Kind; if (g.Pose == null) { var body = Bodies.Models.TryGetValue(kind.Name, out var made) ? made() : Dummy.Model(!kind.Paired); g.Pose = (Suit.Lesser.TryGetValue(body, out var less) ? less.Far : body).CreatePose(SkinningMode.Gpu); }
             g.Pose.Blend(g.Before, g.Now, blend);
