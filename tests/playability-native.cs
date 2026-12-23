@@ -91,7 +91,7 @@ public sealed partial class ProjectGame
                 break;
             case 13:
                 Key(Code.Up, false);
-                Tap(Code.Space);
+                Tap(Code.Return);
                 break;
             case 14: Require(!_paused, "Resume"); break;
             case 15:

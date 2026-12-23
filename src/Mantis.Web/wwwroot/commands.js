@@ -25,11 +25,15 @@ export function bindCommands(canvas, game, host) {
     let x = 0, y = 0, yaw = 0, pitch = 0;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
+    // Enter confirms a menu, as Space does.
+    const enter = code => code === 'Enter' || code === 'NumpadEnter';
+    const bound = code => current[code] ?? (enter(code) ? 'Jump' : undefined);
+
     // Merge sources before detecting edges. Releasing one of two bindings for
     // crouch must not release the logical button while the other is still down.
     function merge() {
         down.clear();
-        for (const code of keys) down.add(current[code]);
+        for (const code of keys) down.add(bound(code));
         for (const code of padDown) down.add(current[code]);
         for (const action of touches.values()) down.add(action);
         let next = 0;
@@ -120,10 +124,10 @@ export function bindCommands(canvas, game, host) {
             return;
         }
         if (e.ctrlKey && !code.startsWith('Control') && !keys.has('ControlLeft') && !keys.has('ControlRight')) return;
-        if (e.target.closest('button') && code === 'Space') return;
+        if (e.target.closest('button') && code === 'Space' || enter(code) && e.target !== canvas && e.target !== document.body) return;
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
-        if (current[code]) {
+        if (bound(code)) {
             if (!e.repeat && host.activate()) {
                 keys.add(code);
                 merge();
