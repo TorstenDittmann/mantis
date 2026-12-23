@@ -41,6 +41,7 @@ internal sealed class Bot(float skill, uint seed) : IMind
             if (answer == Answer.Dodge) return will with { Act = Act.Dodge, Move = Next() < .5f ? side * _circle : -way };
             _guardFor = answer == Answer.Parry ? 14 : 34;
         }
+        if (self.Answers && far < 2.4f && self.Stamina > 20 && Next() < .04f + .16f * skill) { _guardFor = 0; return will with { Act = Act.Heavy }; }
         if (_guardFor > 0) return will with { Guard = true, Move = far > 3 ? way * .5f : default };
 
         if (self.Doing is Doing.Reeling or Doing.Broken or Doing.Caught) { _wait = Math.Max(_wait, (int)(12 * (1 - skill))); return will; }

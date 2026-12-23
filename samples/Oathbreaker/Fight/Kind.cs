@@ -30,6 +30,8 @@ internal sealed record Kind(string Name)
     public float Weight { get; init; } = 1;
     /// <summary>What the body is made of, for sound, sparks or blood, and for how a blade passes through it.</summary>
     public Stuff Skin { get; init; } = Stuff.Flesh;
+    /// <summary>Its body does not stay. It burns to ash when it has died.</summary>
+    public bool Undead { get; init; }
     public float Walk { get; init; } = 1.7f;
     public float Run { get; init; } = 4.1f;
     public float Sprint { get; init; } = 6.3f;

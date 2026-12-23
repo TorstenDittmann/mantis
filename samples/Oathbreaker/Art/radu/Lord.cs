@@ -218,7 +218,7 @@ static class Lord
     public static void Limbs(Smith smith)
     {
         // What his smith made for all the knights, without their shoulders' lames and the fans at elbow and knee.
-        Harness.Arm(smith); Harness.Leg(smith); smith.Drop("arm_besagew", "arm_couterwing", "leg_wing", "arm_spaudler0", "arm_spaudler1", "arm_spaudler2");
+        Harness.Arm(smith); Harness.Leg(smith); smith.Drop("brass_spur", "brass_rowel", "leather_spur", "arm_besagew", "arm_couterwing", "leg_wing", "arm_spaudler0", "arm_spaudler1", "arm_spaudler2");
         // The forearms carry the long feathers of a wing.
         for (int k = 0; k < 4; k++)
         {

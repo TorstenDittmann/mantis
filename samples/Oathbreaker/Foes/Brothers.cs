@@ -157,7 +157,7 @@ internal static class Brothers
     };
     /// <summary>A thrust with the spike, from farther than a sword reaches.</summary>
     public static readonly Move Pike = Thralls.Jab with { Name = "pike", Length = 62, Next = 38, Free = 48, Turn = 8, Reach = 2.35f, Notes = [], Then = [(Act.Light, "pike2"), (Act.Heavy, "mow")], Cuts = [new(28, 32, 18, 16) { Stop = 5, Push = .8f }], Way = [new(18, -.08f), new(25, -.02f), new(32, .74f), new(42, .80f)] };
-    public static readonly Move Pike2 = (Pike with { Name = "pike2", Then = [(Act.Heavy, "mow")], Way = [new(18, 0), new(25, .04f), new(32, .80f), new(42, .86f)] }).Stretch(.72f);
+    public static readonly Move Pike2 = (Pike with { Name = "pike2", Then = [(Act.Heavy, "mow")], Way = [new(13, 0), new(22, .14f), new(31, .70f), new(44, .86f)] }).Stretch(.72f);
     /// <summary>A wide mowing at the height of the knees and the waist. It asks for a step in, not for a step back.</summary>
     public static readonly Move Mow = new("mow", 100)
     {

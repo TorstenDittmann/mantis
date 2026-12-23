@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Mantis.Rendering;
 using static System.MathF;
@@ -45,7 +46,7 @@ internal sealed class Shape
     /// Smooth normals for the vertices from <paramref name="first"/> on, weighted by area, so that broad faces stay flat and only
     /// their narrow edges turn.
     /// </summary>
-    public void Soften(int first, int firstIndex)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] public void Soften(int first, int firstIndex)
     {
         var sum = new Vector3[Vertices.Count - first];
         for (int i = firstIndex; i < Indices.Count; i += 3)
@@ -69,7 +70,7 @@ internal sealed class Shape
     /// <param name="level">0 for a block at arm's length, 1 across a yard, 2 far away.</param>
     /// <param name="rough">Depth of the hollows and bumps in metres.</param>
     /// <param name="chips">Chance that a corner is gone.</param>
-    public void Hew(Vector3 size, Func<Vector3, Vector3> place, Skin skin, uint seed, int level, float bevel = .018f, float rough = .006f, float chips = .3f, float cell = .15f)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] public void Hew(Vector3 size, Func<Vector3, Vector3> place, Skin skin, uint seed, int level, float bevel = .018f, float rough = .006f, float chips = .3f, float cell = .15f)
     {
         var dice = new Dice(seed); var half = size * .5f; float r = Min(bevel, .3f * Min(size.X, Min(size.Y, size.Z))); int noise = (int)(seed & 0xffff);
         float[] Lines(float h) { if (level >= 2) return [-h, h]; if (level == 1) return [-h, -h + r * 1.3f, h - r * 1.3f, h];
@@ -85,11 +86,11 @@ internal sealed class Shape
                 var corner = new Vector3(((c & 1) * 2 - 1) * half.X, ((c & 2) - 1) * half.Y, ((c >> 1 & 2) - 1) * half.Z);
                 blows[count++] = new(toward, Vector3.Dot(toward, corner) - least * dice.Range(.10f, .42f));
             }
-        int first = Vertices.Count, firstIndex = Indices.Count; var map = new Dictionary<int, uint>((nx * ny + ny * nz + nz * nx) * 2);
+        int first = Vertices.Count, firstIndex = Indices.Count; var map = System.Buffers.ArrayPool<uint>.Shared.Rent(nx * ny * nz); Array.Clear(map, 0, nx * ny * nz);
         var knocks = blows[..count].ToArray();
-        uint At(int i, int j, int k)
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)] uint At(int i, int j, int k)
         {
-            int key = (k * ny + j) * nx + i; if (map.TryGetValue(key, out uint found)) return found;
+            int key = (k * ny + j) * nx + i; if (map[key] > 0) return map[key] - 1;
             var p = new Vector3(lx[i], ly[j], lz[k]); var inner = Vector3.Clamp(p, -half + new Vector3(r), half - new Vector3(r)); var away = p - inner; float edge = .5f;
             if (away != default)
             {
@@ -106,9 +107,9 @@ internal sealed class Shape
                     if (over > 0) { p -= n * over; edge = over < .006f ? .8f : .47f; }
                 }
             }
-            Vector3 stands = place(p); uint v = Add(stands, Vector3.UnitY, (skin with { Edge = edge }).Color); map[key] = v; return v;
+            Vector3 stands = place(p); uint v = Add(stands, Vector3.UnitY, (skin with { Edge = edge }).Color); map[key] = v + 1; return v;
         }
-        void Side(int na, int nb, Func<int, int, uint> at, bool flip)
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)] void Side(int na, int nb, Func<int, int, uint> at, bool flip)
         {
             for (int b = 0; b + 1 < nb; b++) for (int a = 0; a + 1 < na; a++)
                 if (flip) Quad(at(a, b), at(a, b + 1), at(a + 1, b + 1), at(a + 1, b)); else Quad(at(a, b), at(a + 1, b), at(a + 1, b + 1), at(a, b + 1));
@@ -116,7 +117,7 @@ internal sealed class Shape
         Side(nx, ny, (a, b) => At(a, b, nz - 1), false); Side(nx, ny, (a, b) => At(a, b, 0), true);
         Side(nz, ny, (a, b) => At(nx - 1, b, a), true); Side(nz, ny, (a, b) => At(0, b, a), false);
         Side(nx, nz, (a, b) => At(a, ny - 1, b), true); Side(nx, nz, (a, b) => At(a, 0, b), false);
-        if (level >= 2) Flatten(first, firstIndex); else Soften(first, firstIndex);
+        System.Buffers.ArrayPool<uint>.Shared.Return(map); if (level >= 2) Flatten(first, firstIndex); else Soften(first, firstIndex);
     }
 
     // Give every triangle since a point its own corners and one normal.
@@ -140,7 +141,7 @@ internal sealed class Shape
     /// The face of one stone in a wall, looking along +Z, with its bed of mortar around it. The middle of the face is the origin.
     /// Bosses are left rough and swell out of the wall.
     /// </summary>
-    public void WallStone(float length, float height, uint seed, int level, float boss = 0)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] public void WallStone(float length, float height, uint seed, int level, float boss = 0)
     {
         var dice = new Dice(seed); float hx = length / 2 - .006f, hy = height / 2 - .006f; var shift = new Vector3(dice.Range(0, 90), dice.Range(0, 90), dice.Range(0, 90));
         const float mortar = -.030f, back = -.13f; float lean = dice.Swing(.005f), tip = dice.Swing(.004f);

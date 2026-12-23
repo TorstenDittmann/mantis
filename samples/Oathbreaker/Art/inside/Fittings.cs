@@ -15,9 +15,9 @@ static class Fittings
     public static (Field, Func<Vector3, int>) Of(Action<Vector3, Pile> shape, uint seed = 1, float rough = .0008f) =>
         (p => { var pile = new Pile(); shape(p, pile); return pile.D > .08f ? pile.D : pile.D + Dressing(p, seed, rough); }, p => { var pile = new Pile(); shape(p, pile); return pile.Id; });
 
-    static float Length(float x, float y, float z = 0) => Sqrt(x * x + y * y + z * z);
+    public static float Length(float x, float y, float z = 0) => Sqrt(x * x + y * y + z * z);
     /// <summary>A bent bar through three points.</summary>
-    static float Bow(Vector3 p, Vector3 a, Vector3 b, Vector3 c, float ra, float rb, int n = 10) { float d = 99; var last = a; for (int i = 1; i <= n; i++) { float t = i / (float)n, u = 1 - t; var at = a * (u * u) + b * (2 * u * t) + c * (t * t); d = Min(d, Capsule(p, last, at, ra + (rb - ra) * (i - 1f) / n, ra + (rb - ra) * t)); last = at; } return d; }
+    public static float Bow(Vector3 p, Vector3 a, Vector3 b, Vector3 c, float ra, float rb, int n = 10) { float d = 99; var last = a; for (int i = 1; i <= n; i++) { float t = i / (float)n, u = 1 - t; var at = a * (u * u) + b * (2 * u * t) + c * (t * t); d = Min(d, Capsule(p, last, at, ra + (rb - ra) * (i - 1f) / n, ra + (rb - ra) * t)); last = at; } return d; }
     /// <summary>A square bar twisted around the upright axis.</summary>
     static float Twist(Vector3 p, float half, float low, float high, float turns) { var q = Turn(new(p.X, p.Z), p.Y * turns); return Extrude(Box(q, new(half, half), half * .35f), p.Y, low, high, .003f) * .85f; }
 

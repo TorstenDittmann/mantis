@@ -24,7 +24,7 @@ internal static class HallStones
     /// <summary>The bays from south to north: where each begins and ends and what vaults it has.</summary>
     public static readonly (float South, float North, Vault Nave, Vault Aisle)[] Bays =
         [.. Enumerable.Range(0, 5).Select(i => (HallSouth - 8f * i, HallSouth - 8f * (i + 1), HallPlan.Nave, HallPlan.Aisle)), (PillarZ[^1], HallNorth, HallPlan.Choir, HallPlan.ChoirAisle)];
-    public static readonly float[] Trees = [-57.35f, -73.35f, -86.65f];
+    public static readonly float[] Trees = [-54.70f, -70.70f, -86.70f];
 
     /// <summary>The number of the free pillar at a point, or -1. West comes before east, and they count from the south.</summary>
     public static int Pillar(float x, float z) { int row = Array.FindIndex(PillarZ, p => Abs(p - z) < .5f); return row < 0 || Abs(Abs(x) - PillarX) > .5f ? -1 : row * 2 + (x > 0 ? 1 : 0); }
@@ -37,7 +37,7 @@ internal static class HallStones
         for (int line = 0; line < lines.Length; line++) foreach (float x in (float[])[-15.12f, -PillarX, PillarX, 15.12f])
             Shaft(line, new(x, HallFloor, line == 0 ? HallSouth + .1f : line == lines.Length - 1 ? HallNorth - .1f : lines[line]));
         for (int b = 0; b < Bays.Length; b++) Ceiling(b);
-        Walls(); Ground(); Furnish();
+        Walls(); Ground(); Furnish(); Drape();
     }
 
     public static float Any(int a, int b = 0, int c = 0) { float s = Sin(a * 12.9898f + b * 78.233f + c * 37.719f) * 43758.5453f; return s - Floor(s); }
@@ -126,7 +126,7 @@ internal static class HallStones
         for (int row = 0; row < 13; row++) for (int column = 0; column < 8; column++)
         {
             float x = (column - 3.5f) * 4, z = HallSouth - 2 - row * 4; if (z < DaisSouth - 3 && Abs(x) < 4) continue; int pick = (int)(Any(row, column, 4) * 3.4f); if (pick == 1 && Abs(x) < 3) pick = 0;
-            Still(row / 2, $"floor{pick}", CreateRotationY(PI / 2 * (int)(Any(column, row) * 4)) * CreateTranslation(x, HallFloor, z), 0, .15f, .16f);
+            Still(row / 2, $"floor{pick}", CreateRotationY(PI / 2 * (int)(Any(column, row) * 4)) * CreateTranslation(x, HallFloor, z), 0, Abs(x) < 8 ? -1 : .15f, .16f);
         }
         foreach (int side in (int[])[-1, 1]) Still(5, "dais", CreateScale(side, 1, 1) * CreateTranslation(0, HallFloor, HallNorth));
     }
@@ -138,22 +138,31 @@ internal static class HallStones
         Put(5, "throne", CreateTranslation(Throne + new Vector3(0, 0, -.35f)), .15f);
         foreach (int side in (int[])[-1, 1])
         {
-            Burning(5, "brazier", new(side * 3.1f, DaisHeight, -96.2f), 0);
-            foreach (float z in Trees) Burning(0, "tree", new(side * 6.35f, HallFloor, z), side * PI / 2 + .3f * side, 1 << Pillar(side * PillarX, z > -60 ? -56 : z > -80 ? -72 : -88), .55f);
-            foreach (var (x, z, which) in ((float, float, int)[])[(2.55f, -92.55f, 1), (4.75f, -91.55f, 0), (3.4f, -93.4f, 2), (5.4f, -94.3f, 0), (14.62f, -60.6f, 2), (14.6f, -75.2f, 0)]) Burning(5, $"hill{which}", new(side * x, x > 14 ? HallFloor + .5f : z < -93 ? x < 4 ? HallFloor + .8f : HallFloor + .4f : z < -92 ? HallFloor + (x < 3 ? .4f : 0) : HallFloor, z), Any(which, (int)z) * 6);
+            Candlelight(5, "brazier", new(side * 3.1f, DaisHeight, -96.2f), 0);
+            foreach (float z in Trees) Candlelight(0, "tree", new(side * 6.35f, HallFloor, z), side * PI / 2 + .3f * side, 1 << Pillar(side * PillarX, z > -60 ? -56 : z > -80 ? -72 : -88), .55f);
+            foreach (var (x, z, which) in ((float, float, int)[])[(2.55f, -92.55f, 1), (4.75f, -91.55f, 0), (3.4f, -93.4f, 2), (5.4f, -94.3f, 0), (14.62f, -60.6f, 2), (14.6f, -75.2f, 0)]) Candlelight(5, $"hill{which}", new(side * x, x > 14 ? HallFloor + .5f : z < -93 ? x < 4 ? HallFloor + .8f : HallFloor + .4f : z < -92 ? HallFloor + (x < 3 ? .4f : 0) : HallFloor, z), Any(which, (int)z) * 6);
         }
         foreach (float z in (float[])[-60, -76])
         {
-            int hangs = 0; foreach (int side in (int[])[-1, 1]) foreach (int way in (int[])[-1, 1]) hangs |= 1 << Pillar(side * PillarX, z + 4 * way); var ring = new Vector3(0, HallFloor + 7.4f, z); Burning(1, "crown", ring, .2f, hangs, .95f);
+            int hangs = 0; foreach (int side in (int[])[-1, 1]) foreach (int way in (int[])[-1, 1]) hangs |= 1 << Pillar(side * PillarX, z + 4 * way); var ring = new Vector3(0, HallFloor + 7.4f, z); Candlelight(1, "crown", ring, .2f, hangs, .95f);
             float top = HallFloor + HallPlan.Spring + HallPlan.Nave.Diagonal.Rise - .7f; for (float y = ring.Y + 1.99f; y < top; y += .5f) Put(1, "chain", CreateTranslation(0, y, z), hangs: hangs, late: .95f);
         }
     }
-    /// <summary>Set something that burns, and remember its flames.</summary>
-    private static void Burning(int cell, string name, Vector3 at, float turn, int hangs = 0, float late = 0)
+    /// <summary>The carpet to the throne, and the lord's banner beside every pillar.</summary>
+    private static void Drape()
     {
-        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late);
-        void Light(Vector3 wick, float size, float bright = 1) => Flames.Add((of, new(Flame.Candle, Vector3.Transform(wick, place), size, 1, bright)));
-        if (name == "brazier") Flames.Add((of, new(Flame.Brazier, at + new Vector3(0, .98f, 0), .8f))); else if (name == "tree") foreach (var (foot, tall) in Wicks.Tree) Light(foot + new Vector3(0, tall + .004f, 0), 1); else if (name == "crown") foreach (var (foot, tall) in Wicks.Crown) Light(foot + new Vector3(0, tall + .004f, 0), 1.1f);
-        else { var hill = Wicks.Hills[name[^1] - '0']; float reach = hill.Max(c => new Vector2(c.Foot.X, c.Foot.Z).Length()); foreach (var (foot, tall, _) in hill) Light(foot + new Vector3(0, Wicks.Mound(new Vector2(foot.X, foot.Z).Length(), reach) + tall + .004f, 0), .9f, .45f); }
+        for (int k = 0; k < 10; k++) Still(k / 2, k == 0 ? "runner2" : k is 2 or 5 or 8 ? "runner1" : "runner0", (k & 1) == 1 && k != 5 ? CreateTranslation(.05f * Sin(k * 2.1f), HallFloor, DaisSouth + 2.8f + 38 - 4 * k) : CreateScale(-1, 1, 1) * CreateTranslation(.05f * Sin(k * 2.1f), HallFloor, DaisSouth + 2.8f + 38 - 4 * k), 0, .5f, 0);
+        Still(5, "runner_steps", CreateTranslation(0, HallFloor, DaisSouth), .8f, .5f, .1f);
+        for (int p = 0; p < 10; p++)
+        {
+            var foot = Foot(p); float side = Sign(foot.X), y = HallFloor + 8.75f; int hangs = 1 << p; var turn = side > 0 ? Identity : CreateRotationY(PI);
+            Put(p / 2, "pole", turn * CreateTranslation(side * (PillarX - 1.78f), y, foot.Z), hangs: hangs, late: .30f); Add(p / 2, $"banner{(p * 2 + p / 4) % 3}", turn * CreateTranslation(side * (PillarX - 1.78f), y, foot.Z), new(Any(p, 5), 0, .5f, .25f * Any(p, 6)), hangs, .34f);
+        }
+    }
+
+    /// <summary>Set something that burns, and remember its flames.</summary>
+    private static void Candlelight(int cell, string name, Vector3 at, float turn, int hangs = 0, float late = 0)
+    {
+        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late); foreach (var fire in MantisProject.Candlelight.Of(name, place)) Flames.Add((of, fire));
     }
 }
