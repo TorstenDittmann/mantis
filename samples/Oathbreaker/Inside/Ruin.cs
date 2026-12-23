@@ -34,7 +34,7 @@ internal sealed class Ruin
     private readonly int[] _hurt = new int[10], _fell = new int[10], _posts = new int[10], _struck = new int[10];
     private readonly List<(int Due, Stone Stone)> _waiting = [];
     private readonly Dictionary<Fighter, int> _hit = [];
-    private RigidWorld? _physics; private int _time, _calm, _firstPatch, _loud; private Level _level = null!; private uint _dice;
+    private RigidWorld? _physics; private readonly List<(int Due, Vector3 At)> _dishes = []; private int _time, _calm, _firstPatch, _loud; private Level _level = null!; private uint _dice;
 
     /// <summary>Counts up whenever everything is whole again.</summary>
     public int Age { get; private set; }
@@ -47,7 +47,7 @@ internal sealed class Ruin
     public bool Open(int pillar) => _hurt[pillar] == 2 && _time - _fell[pillar] > 75;
     public int Fallen => _hurt.Count(h => h == 2);
 
-    public void Reset() { if (Fallen >= Enough && _calm > 0) _peace = Keep(); if (Gone.Count > 0 || _hurt.Any(h => h > 0)) Age++; Array.Clear(_hurt); Array.Clear(_struck); _waiting.Clear(); Gone.Clear(); Pieces.Clear(); _hit.Clear(); _physics = null; _time = 0; _calm = 0; _dice = 77; }
+    public void Reset() { if (Fallen >= Enough && _calm > 0) _peace = Keep(); if (Gone.Count > 0 || _hurt.Any(h => h > 0)) Age++; Array.Clear(_hurt); Array.Clear(_struck); _waiting.Clear(); _dishes.Clear(); Gone.Clear(); Pieces.Clear(); _hit.Clear(); _physics = null; _time = 0; _calm = 0; _dice = 77; }
     private float Dice() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
     private Vector3 Dice3() => new(Dice() * 2 - 1, Dice() * 2 - 1, Dice() * 2 - 1);
 
@@ -122,7 +122,7 @@ internal sealed class Ruin
     {
         if (at.Y < HallFloor || at.Y > HallFloor + 1.4f || at.Z > HallSouth || Abs(at.X) < 9) return false; way.Y = 0; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.UnitZ;
         if (TableAt(at, .15f) is >= 0 and int table) { Break(world, table, at, way * 2.2f, 1); return true; }
-        foreach (var (of, low, high) in HallStones.Wood) if (of.Name != "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < .15f && !Gone.Contains(of)) { Gone.Add(of); Leave(of); Physics(); Free(of, way * 3.4f + new Vector3(0, 1.6f, 0), Vector3.Cross(Vector3.UnitY, way) * 3 + Dice3()); _calm = 0; world.Say("rubble", at, -way, .5f); return true; }
+        foreach (var (of, low, high) in HallStones.Wood) if (of.Name != "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < .15f && !Gone.Contains(of)) { Gone.Add(of); Leave(of); Physics(); Free(of, way * 3.4f + new Vector3(0, 1.6f, 0), Vector3.Cross(Vector3.UnitY, way) * 3 + Dice3()); _calm = 0; world.Say("timber", at, -way, .5f); return true; }
         return false;
     }
     /// <summary>The table that stands at a point, or -1.</summary>
@@ -133,7 +133,7 @@ internal sealed class Ruin
     /// <summary>A table goes to pieces, and everything on it flies.</summary>
     private void Break(World world, int table, Vector3 at, Vector3 way, float force)
     {
-        Physics(); _calm = 0; world.Say("rubble", at, Vector3.UnitY, .55f * force); world.Say("drop", at, Vector3.UnitY, 1);
+        Physics(); _calm = 0; world.Say("timber", at, Vector3.UnitY, 1.4f * force); _dishes.Add((_time + 7, at));
         foreach (var stone in HallStones.All)
         {
             if (stone.Table != table || Gone.Contains(stone)) continue; Gone.Add(stone); var from = stone.Place.Translation;
@@ -264,7 +264,8 @@ internal sealed class Ruin
     public void Tick(World world)
     {
         _time++; Topple(world); if (_physics == null) return;
-        int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; if (Gone.Contains(stone)) continue; if (stone.Name == "table") { Break(world, stone.Table, stone.Place.Translation + new Vector3(0, .9f, 0), Dice3() * .4f, 1); continue; } Gone.Add(stone); Leave(stone); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
+        for (int i = _dishes.Count - 1; i >= 0; i--) if (_dishes[i].Due <= _time) { world.Say("dishes", _dishes[i].At, Vector3.UnitY, 1.2f); _dishes.RemoveAt(i); }
+        int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; if (Gone.Contains(stone)) continue; if (stone.Name == "table") { Break(world, stone.Table, stone.Place.Translation + new Vector3(0, .9f, 0), Dice3() * .4f, 1); continue; } Gone.Add(stone); Leave(stone); if (stone.Name.StartsWith("banner")) world.Say("tear", stone.Place.Translation - new Vector3(0, 1.5f, 0), -Vector3.UnitY, .9f); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
         for (int p = 0; p < 10; p++) if (_hurt[p] == 2 && _time - _fell[p] == 76) Uncover(p);
         if (_calm > 240 && _waiting.Count == 0) return;
         _physics.Step(); bool stirs = false; _loud = Math.Max(0, _loud - 1);

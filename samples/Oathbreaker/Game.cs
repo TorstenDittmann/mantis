@@ -62,7 +62,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Moved) LookNorth();
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
-        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way)); Studio.Hammer(_world);
         if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
@@ -72,7 +72,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Watched ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
-        _tale.Direct(_camera); Studio.Prompt(_world); Studio.Hammer(_world); Studio.Perform(_world);
+        _tale.Direct(_camera); Studio.Prompt(_world); Studio.Perform(_world);
         Announce();
     }
 
