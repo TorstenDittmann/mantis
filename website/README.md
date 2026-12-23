@@ -12,7 +12,7 @@ bun run check
 bun run dev
 ```
 
-A clean checkout has every still and clip on the home page. The game on the home page, the game pages and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
+A clean checkout has every still and clip on the home page. The game pages and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
 
 ## Generate the full site
 
@@ -26,7 +26,7 @@ python3 -m http.server 4173 --directory build --bind 127.0.0.1
 
 Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `application/wasm` and enable compression for the framework files. No Node server or SPA fallback is needed. The extracted build archive can be served directly with `python3 -m http.server 4173 --bind 127.0.0.1`.
 
-The export script builds the game on the home page, [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The game on the home page is [Tumbledown](../samples/Tumbledown), compiled ahead of time, which needs the .NET `wasm-tools` workload. Use `dotnet run export.cs -- --game` to build only that. The script adds [game.css](game.css), which hides the player's debugging controls. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
+The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
 ## The Bridge Wakes
 
@@ -79,12 +79,12 @@ The home page uses stills and short clips of the samples, drawn by the native re
 
 | Files | Sample | Seed and ticks | Preset and size |
 | --- | --- | --- | --- |
-| `knight`, `knight-small`, `knight-tall` | [First Light](../samples/FirstLight) | Resized and cropped from [hero.webp](../docs/hero.webp) | 3360 × 1440 |
+| `knight`, `knight-small` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=pass`, `OATH_EYE=0.14,-14.55,167.6:-1.51,-13.15,157.9:42`, tick 60 | cinematic, 3360 × 1440 |
+| `knight-tall` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=pass`, `OATH_EYE=0,-14.5,168.2:1.04,-15.2,158.3:62`, tick 60 | cinematic, 1080 × 1620 |
 | `square-daylight`, `square-sunset`, `square-rain` | [Courtyard](../samples/Courtyard) | Seeds 0, 1 and 2, tick 1700 | standard, 2560 × 1440 |
 | `fire`, `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 500, stride 2 | cinematic, 960 × 600 |
 | `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
 | `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
-| `tumbledown` | [Tumbledown](../samples/Tumbledown) | Seed 0, tick 5322 | standard, 1920 × 1080 |
 | `oathbreaker`, `oathbreaker-side` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=throne`, tick 1310, without the black bars and the subtitle | cinematic, 2560 × 1440 |
 | `spanbreaker` | [Spanbreaker](../samples/Spanbreaker) | Seed 0, tick 9160 | cinematic, 1920 × 1080 |
 | `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |

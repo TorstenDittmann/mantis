@@ -1,7 +1,6 @@
 <script lang="ts">
   import Agents from "$lib/Agents.svelte";
   import Features from "$lib/Features.svelte";
-  import Game from "$lib/Game.svelte";
   import Header from "$lib/Header.svelte";
   import Install from "$lib/Install.svelte";
   import Lights from "$lib/Lights.svelte";
@@ -30,7 +29,7 @@
         width="3360"
         height="1440"
         fetchpriority="high"
-        alt="An armored knight in a red cape looks out over a misty, forested gorge"
+        alt="A knight in a red cape stands on a snowy pass before a castle under a full moon"
       />
     </picture>
     <div class="page">
@@ -42,7 +41,7 @@
         </p>
         <div class="actions">
           <a class="button light" href="#install">Get started</a>
-          <a class="button clear" href="#game">Play a game</a>
+          <a class="button clear" href="oathbreaker.html">Play Oathbreaker</a>
         </div>
       </div>
     </div>
@@ -97,25 +96,6 @@
     </div>
   </section>
 
-  <section class="page part" id="game">
-    <h2>Play Tumbledown</h2>
-    <p class="lead">
-      Knock down everything with a red banner, and leave the blue ones standing.
-      <span class="mouse"
-        >Aim with the mouse, hold the left button for power and let go to fire.</span
-      >
-      <span class="touch"
-        >Drag to aim, hold Fire for power and let go to shoot.</span
-      >
-    </p>
-    <div class="game"><Game
-        name="Tumbledown"
-        path="game"
-        image="images/tumbledown.webp"
-        alt="A stone viaduct collapses beside a small chapel in a forested quarry"
-      /></div>
-  </section>
-
   <section class="film">
     <img
       src="images/bridge/poster.webp"
@@ -151,23 +131,12 @@
 </main>
 
 <style>
-  .touch {
-    display: none;
-  }
-  @media (pointer: coarse) {
-    .mouse {
-      display: none;
-    }
-    .touch {
-      display: inline;
-    }
-  }
   .hero,
   .film {
     position: relative;
     display: flex;
     overflow: hidden;
-    background: #2b3a46;
+    background: #101823;
     color: white;
   }
   .hero {
@@ -183,13 +152,16 @@
     object-fit: cover;
   }
   .hero img {
-    object-position: 88% 50%;
+    object-position: 52% 50%;
   }
   .hero::after {
     content: "";
     position: absolute;
-    inset: 62% 0 0;
-    background: linear-gradient(transparent, var(--ground));
+    inset: 0;
+    background:
+      linear-gradient(transparent 74%, var(--ground)),
+      linear-gradient(#0a1018b3, transparent 16%),
+      linear-gradient(90deg, #0a1018d9 10%, transparent 48%);
   }
   .hero .page,
   .film .page {
@@ -197,8 +169,7 @@
     z-index: 1;
   }
   .words {
-    width: min(48%, 560px);
-    margin-left: auto;
+    width: min(42%, 470px);
     text-shadow: 0 1px 24px #14212a80;
   }
   .words p {
@@ -232,9 +203,6 @@
   }
   .part > .lead {
     margin-top: 12px;
-  }
-  .game {
-    margin-top: 32px;
   }
   .film {
     align-items: end;
@@ -274,12 +242,6 @@
   .install .lead {
     margin-top: 12px;
   }
-  /* Wide windows show the whole picture, so the text moves clear of the knight. */
-  @media (min-aspect-ratio: 19/10) {
-    .words {
-      transform: translateX(clamp(0px, 30vw - 360px, 8vw));
-    }
-  }
   @media (max-width: 900px) {
     .install {
       grid-template-columns: minmax(0, 1fr);
@@ -298,11 +260,14 @@
       height: min(100svh, 1100px);
     }
     .hero::after {
-      inset: 30% 0 0;
-      background: linear-gradient(transparent, #0f181ee6 60%, var(--ground));
+      background: linear-gradient(
+        transparent 40%,
+        #0f181ee6 72%,
+        var(--ground)
+      );
     }
     .hero img {
-      object-position: 30% 0;
+      object-position: 68% 0;
     }
     .hero .page {
       padding-bottom: 32px;
@@ -310,7 +275,6 @@
     .words {
       width: auto;
       max-width: 560px;
-      margin-left: 0;
     }
     .words p {
       margin-top: 14px;
