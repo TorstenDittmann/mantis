@@ -1,0 +1,25 @@
+{
+  "fonts": {
+    "ui": "Prepared/5918d9ccfd6daac5a12c40cfa731df7fb68458c5a1b1d0df88159a59662423e6.ttf"
+  },
+  "surfaces": {
+    "cloth": "Prepared/8b77770c4f0b83c377aed9ebc85e342f90e871ab69492129bff2fb986ad1106b.surface",
+    "cloud": "Prepared/e145bf65cc774818e8534e953f1edb8463148804056f0533cfd87694997f969e.surface",
+    "eyes": "Prepared/8a9795ef65eabc90cdc6e03a541fa9530f9480a13a0141708eac908e206f9a5e.surface",
+    "ground": "Prepared/c77605693d64fd820a83d340989da4f0a7247877227cdb0b9ab925937273517a.surface",
+    "hair": "Prepared/557f9714f55c85acbed4000c4217c240058fe4f8c7976b221d69132813a7d304.surface",
+    "land": "Prepared/f84e210dbb005de7edcba8f59142a46f2f8af299440708d607e62655e48278d0.surface",
+    "painted": "Prepared/c86b95ef5e079387111f919fa12651b111ee9f5863a5223e8cc8a1e8ffa8b918.surface",
+    "rock": "Prepared/f94ff3c8cba7dbe58cf12cf7b69189d4bc2c6f1c6c3df42af86cf3dd0bcd459a.surface",
+    "skin": "Prepared/598c591ab0ceecc04428aa3dcbad70c7d02040a82845d7fab754e6cca2a78814.surface"
+  },
+  "globals": {
+    "breeze": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "drift": "color"
+  }
+}
