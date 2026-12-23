@@ -15,6 +15,10 @@ internal sealed record Kind(string Name)
     /// <summary>The lengths of the arms and legs against the shared skeleton. The model has to match.</summary>
     public float Arms { get; init; } = 1;
     public float Legs { get; init; } = 1;
+    /// <summary>How much farther each shoulder stands from the neck than on the shared skeleton, in metres at scale 1.</summary>
+    public float Broad { get; init; }
+    /// <summary>Half the size of the box that walls and ceilings stop, in metres.</summary>
+    public Vector3 Bulk { get => field == default ? new Vector3(.30f, .92f, .30f) * Scale : field; init; }
     public float Health { get; init; } = 100;
     /// <summary>How much of the damage that its moves name it really does. A long duel needs a foe who does not end it in four blows. Half of it counts for the stance.</summary>
     public float Might { get; init; } = 1;

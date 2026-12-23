@@ -152,6 +152,41 @@ static class Harness
             smith.Add($"brass_buckle{strap}.L", $"box(0.024,0.0042,0.021) | cut(box(0.0165,0.02,0.0135)) | bevel(\"sharp\",0.0008) | rot(0,0,{Smith.N(turn)}) | move({Smith.N(c.X)},{Smith.N(c.Y)},{Smith.N(c.Z)})", 34);
             smith.Bind($"brass_buckle{strap}.L", "tasset.L", "hips", .4); strap++;
         }
+        Cowl(smith);
+    }
+
+    /// <summary>
+    /// The scarf of wool that his cape hangs from. It lies across the shoulder blades in folds that sag between two clasps and run together under
+    /// them, and it covers the row of threads by which the cape is pinned.
+    /// </summary>
+    static void Cowl(Smith smith)
+    {
+        // The same line that the cape is pinned to, seen from above, and a point that stands off it.
+        const double Half = .185, Bow = 1.15, Clasp = .64;
+        (double X, double Z, double Nx, double Nz) Line(double w) { double b = w * Clasp * Bow, x = Half * Sin(b) / Sin(Bow), nx = .62 * Sin(b), nz = -Cos(b), l = Sqrt(nx * nx + nz * nz); return (x, .012 - .170 * (.62 + .38 * Cos(b)), nx / l, nz / l); }
+        double Middle(double w) => 1.477 - .006 * Pow(Abs(w), 3) - .010 * w * (1 - Min(1, w * w));
+        P On(double w, double y, double off) { var (x, z, nx, nz) = Line(w); return V(x + nx * off, y, z + nz * off); }
+        smith.Plate("wool_cowl", 97, Rows.Even(40), (u, v) =>
+        {
+            double w = (2 * u - 1) * 1.17, a = Abs(w), gather = Smooth(.18, 1, a), over = Max(0, a - 1) / .17;
+            // Tall in the middle, a hand's breadth, and drawn together under the clasps. Behind them the end of the scarf fans out again.
+            double tall = .047 * (1 - gather) + .0125 * gather + .009 * over, sag = .014 * (1 - w * w) * (1 - over) * Smooth(0, 1, v), tuck = Max(0, 1 - v / .16), s = v + .035 * Sin(w * 2.6 + 1.1) * Sin(PI * v);
+            // Three folds that lean over what is below them, and the pleats that the clasps pull into them.
+            double fold = s * 3, part = fold - Floor(fold), bow = Max(0, Sin(PI * Pow(part, .72 + .28 * gather))), swell = Pow(bow, 1.35 + .65 * gather), deep = .0165 * (1 - gather) + .0030 * gather, k = Floor(fold);
+            deep *= 1 + .22 * Sin(k * 2.4 + w * 1.7); double pleat = .0006 * Sin(2 * PI * (s * 5 + .3 * w)) * Smooth(.35, .95, a) + .0012 * Sin(w * 17 + k * 2.1 + s * 5) * (1 - gather);
+            double hem = Smooth(0, .05, v) * Smooth(1, .95, v), off = .0030 + .0035 * Sin(PI * v) + deep * swell * hem + pleat * hem - (.034 - .022 * gather) * Pow(tuck, 1.4);
+            return On(w, Middle(w) + tall - 2 * tall * v - (.024 - .018 * gather) * tuck * tuck - sag - (.38 - .30 * gather) * deep * swell * hem, off);
+        }, .0010);
+        smith.Bind("wool_cowl", "chest");
+        // A rose with six leaves in a corded rim. It stands square to the shoulder blade that it lies on.
+        var (x, z, nx, nz) = Line(1); double y = Middle(1) + .001, tilt = .20, l = Sqrt(1 + tilt * tilt); var n = (X: nx / l, Y: tilt / l, Z: nz / l); var e = (X: -nz, Z: nx); var up = (X: -n.Y * nx, Y: 1 / l, Z: -n.Y * nz);
+        smith.Plate("brass_clasp.L", 73, [0, .06, .12, .19, .26, .34, .42, .50, .58, .65, .71, .76, .80, .84, .88, .92, .96, 1], (u, v) =>
+        {
+            double turn = u * 2 * PI * 72 / 73, r = (.0004 + .0204 * v), petal = Pow(Abs(Cos(3 * turn)), .55), h = .0052 * Sqrt(Max(0, 1 - Pow(r / .0056, 2)));
+            h = Max(h, (.0016 + .0036 * petal * Pow(Max(0, Sin(PI * Clamp((r - .0040) / .0122, 0, 1))), .7)) * Smooth(.0172, .0160, r)); h = Max(h, .0040 * Sqrt(Max(0, 1 - Pow((r - .0181) / .0023, 2))) * (.86 + .14 * Sin(turn * 30))); h += .0030 * (1 - v * v);
+            double a = r * Cos(turn), b = r * Sin(turn), off = .0095 + h * 1.2; a *= 1.22; b *= 1.22; return V(x + e.X * a + up.X * b + n.X * off, y + up.Y * b + n.Y * off, z + e.Z * a + up.Z * b + n.Z * off);
+        }, .0010, closed: true);
+        smith.Bind("brass_clasp.L", "chest");
     }
 
     public static void Arm(Smith smith)

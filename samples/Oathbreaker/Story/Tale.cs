@@ -24,7 +24,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     private Rest _rest = null!;
     private PlayerCommand _last;
     private int _steer, _repeat, _skip, _afterFight;
-    private float _drag;
+    private bool _slides;
 
     public World World => world;
     public Phase Phase { get; private set; }
@@ -48,6 +48,12 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// <summary>The open menu page and the line in focus.</summary>
     public Page? Page { get; private set; }
     public int Focus { get; private set; }
+    /// <summary>
+    /// The pointer of the menus. The game holds the mouse, so it draws its own, and this is its place on a screen of 1280 by 720 units. It rests
+    /// while keys or a pad move the focus.
+    /// </summary>
+    public Vector2 Pointer { get; private set; } = new(560, 470);
+    public bool Points { get; private set; } = true;
 
     public string Stage { get; private set; } = "";
     public int StageSince { get; private set; }
@@ -438,7 +444,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     // ---------------------------------------------------------------- menus
 
-    private void Open(Page page) { Page = page; Focus = 0; _steer = 0; _repeat = 0; _drag = 0; Rows = page.Rows(this); }
+    private void Open(Page page) { Page = page; Focus = 0; _steer = 0; _repeat = 0; _slides = false; Rows = page.Rows(this); }
     public Row[] Rows { get; private set; } = [];
     private Page? _under;
 
@@ -449,8 +455,24 @@ internal sealed class Tale(World world, AudioMixer mixer)
         int steer = input.MoveY > .55 ? -1 : input.MoveY < -.55 ? 1 : 0, turn = input.MoveX > .55 ? 1 : input.MoveX < -.55 ? -1 : 0, held = steer != 0 ? steer : 2 * turn, go = 0;
         if (held != _steer) (go, _repeat) = (held, 0); else if (held != 0 && ++_repeat > 22 && _repeat % 7 == 0) go = held;
         _steer = held;
-        // The mouse has no pointer in a game that locks it, so its way up and down moves the focus.
-        if (!Pad) { _drag -= (float)input.LookY; if (Math.Abs(_drag) > .16f) { if (go == 0) go = Math.Sign(_drag); _drag = 0; } }
+        if (Pad || go != 0) Points = false;
+        // The line under the pointer takes the focus, but only while the mouse moves, so that keys can leave it.
+        int under = -1; var (left, top, step, _) = Page!.Place(Phase == Phase.Title, 720); bool moves = !Pad && (input.LookX != 0 || input.LookY != 0);
+        if (moves) { Points = true; Pointer = Vector2.Clamp(Pointer + new Vector2((float)input.LookX, -(float)input.LookY) * 425, new(4, 4), new(1270, 706)); }
+        if (Points)
+        {
+            float across = Pointer.X - left; int line = (int)MathF.Floor((Pointer.Y - top + 5) / step); if (across is > -44 and < 470 && line >= 0 && line < Rows.Length && Rows[line].Enabled) under = line;
+            if (moves && !_slides && under >= 0 && under != Focus) { Focus = under; world.Say("menu-move", world.Hero.Feet); }
+            bool down = (input.Pressed & PlayerButtons.Fire) != 0; if ((input.Held & PlayerButtons.Fire) == 0) _slides = false;
+            if (down && under < 0) input = input with { Pressed = input.Pressed & ~PlayerButtons.Fire };
+            else if ((down || _slides) && Rows[Focus] is { Turn: { } turns } at)
+            {
+                // A press on an amount sets it, and it follows the pointer until the button is let go. Other values turn toward the side that was pressed.
+                input = input with { Pressed = input.Pressed & ~PlayerButtons.Fire }; float off = across - Page.Value; bool was = _slides;
+                if (int.TryParse(at.Value, out int now)) { _slides = true; int want = Math.Clamp((int)MathF.Floor((off + 72) / Page.Notch + 1.5f), 0, Settings.Steps); if ((was || Math.Abs(off) < 96) && want != now) { turns(want - now); Changed(); world.Say("menu-turn", world.Hero.Feet); } }
+                else if (down) { turns(off < -12 && off > -96 ? -1 : 1); Changed(); world.Say("menu-turn", world.Hero.Feet); }
+            }
+        }
         if (go is 1 or -1) { do Focus = (Focus + go + Rows.Length) % Rows.Length; while (!Rows[Focus].Enabled); world.Say("menu-move", world.Hero.Feet); }
         var row = Rows[Focus];
         if (go is 2 or -2 && row.Turn != null) { row.Turn(go / 2); Changed(); world.Say("menu-turn", world.Hero.Feet); }

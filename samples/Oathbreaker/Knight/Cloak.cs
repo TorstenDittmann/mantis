@@ -23,6 +23,9 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     public float Sheer { get; init; }
     /// <summary>How far feathers or plates stand out under it below the belt, in metres.</summary>
     public float Train { get; init; }
+    /// <summary>How far the pins stand behind the middle of the chest, in metres, and how thick the body is under the cloth against the shared one.</summary>
+    public float Deep { get; init; } = .148f;
+    public float Girth { get; init; } = 1;
     /// <summary>Points along the hem, like the wing of a bat, and how far they hang below it in metres.</summary>
     public int Points { get; init; }
     public float Dag { get; init; }
@@ -32,7 +35,7 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     /// <summary>Moves that throw it open like wings: when it begins to open, when it is wide and when he lets it fall.</summary>
     public (string Move, int From, int Wide, int Until)[] Wings { get; init; } = [];
 
-    public static readonly Drape Knight = new(1.500f, 1.10f, .185f, .60f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f)) { Raven = 1 };
+    public static readonly Drape Knight = new(1.500f, 1.10f, .236f, .70f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f)) { Raven = 1, Deep = .180f, Girth = 1.24f };
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
     {
@@ -55,7 +58,7 @@ internal sealed class Cloak
         var split = tears.ToDictionary(t => (int)Round(t.U * Columns), t => (int)Floor(t.V * Rows)); var points = new List<Vector3>(); var place = new Dictionary<(int, int, int), int>();
         foreach (int j in Enumerable.Range(0, Rows + 1)) foreach (int i in Enumerable.Range(0, Columns + 1)) foreach (int side in split.TryGetValue(i, out int high) && j > high ? (int[])[-1, 1] : [0])
         {
-            float u = (float)i / Columns, v = (float)j / Rows, across = 2 * u - 1, half = float.Lerp(cut.Pins, cut.Hem, Pow(v, .8f)), bend = across * 1.15f, depth = .148f + .06f * v;
+            float u = (float)i / Columns, v = (float)j / Rows, across = 2 * u - 1, half = float.Lerp(cut.Pins, cut.Hem, Pow(v, .8f)), bend = across * 1.15f, depth = cut.Deep + .06f * v;
             // Pinned along the back of the collar. Pleats give it more cloth than width.
             float pleat = Cos(across * PI * 5.5f) * (.012f + .040f * v); var p = new Vector3(half * Sin(bend) / Sin(1.15f), cut.Top - cut.Fall * v - .030f * across * across * (1 - v), .012f - (depth + pleat) * (.62f + .38f * Cos(bend)) - .02f * v);
             if (side != 0) p.X += side * .0015f * (j - high);
@@ -162,7 +165,7 @@ internal sealed class Cloak
         }
         if (!_hung) { _cloth.Reset(_targets); _hung = true; }
         Vector3 At(int bone, float x, float y, float z) { var j = wearer.Joint(bone); return j.Position + Vector3.Transform(new Vector3(x, y, z) * scale, j.Rotation); }
-        ClothCollider Bar(Vector3 a, Vector3 b, float ra, float rb) => ClothCollider.Capsule(a, b, ra * scale, rb * scale);
+        ClothCollider Bar(Vector3 a, Vector3 b, float ra, float rb) => ClothCollider.Capsule(a, b, ra * scale * _cut.Girth, rb * scale * _cut.Girth);
         int n = 0;
         foreach (int side in (int[])[1, -1])
         {
