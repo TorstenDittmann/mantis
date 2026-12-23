@@ -114,7 +114,7 @@ internal sealed class Eye
         if (foe == null) { _hand = 1; return usual; }
         var to = foe.Feet - _pivot; float ahead = Vector3.Dot(to, Turn.Heading(Yaw)), beside = Vector3.Dot(to, new(-Cos(Yaw), 0, Sin(Yaw))), back = _distance * Cos(Pitch); if (ahead < .5f) return usual; fights = true;
         // The view on the foe passes the knight at side + (beside - side) * back / (back + ahead).
-        float By(int hand) => hand * Math.Clamp(hand * (hand * Clear * (back + ahead) - beside * back) / ahead, hand > 0 ? .30f : .45f, 1.25f); float right = By(1), left = By(-1); if (!Strikes(hero) && !Strikes(foe) && Abs(_hand > 0 ? right : left) > Abs(_hand > 0 ? left : right) + .35f) _hand = -_hand;
+        float By(int hand) => hand * Math.Clamp(hand * (hand * Clear * (back + ahead) - beside * back) / ahead, hand > 0 ? .30f : .45f, 1.05f); float right = By(1), left = By(-1); if (!Strikes(hero) && !Strikes(foe) && Abs(_hand > 0 ? right : left) > Abs(_hand > 0 ? left : right) + .35f) _hand = -_hand;
         return _hand > 0 ? right : left;
     }
 

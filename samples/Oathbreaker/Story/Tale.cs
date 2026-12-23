@@ -353,7 +353,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     // Nobody has to win twice or walk far to try again. The tale keeps the way by itself where a new place begins and
     // where something hard is over. That is no rest: it heals nobody now, and a fire gives more.
-    private const int Spare = 2;
+    private const int Spare = 3;
     private string? _keep; private Vector3 _firm; private float _firmYaw;
     // Whoever falls again and again on the same stretch is hurt a little less each time, down to half. Half of that help is gone with the next stretch.
     private int _falls;

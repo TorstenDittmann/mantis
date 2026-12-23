@@ -221,7 +221,7 @@ internal sealed class Fighter
         if (Doing == Doing.Reeling && _reel.Done) Free(4);
         // A guard may rise as soon as the body is its own again.
         // So may one in a swing that has not come forward yet: whoever sees a blow coming can take his own back.
-        bool own = Doing == Doing.Free || Doing == Doing.Moving && Motion != null && (At >= Motion.Free || Regrets && At > 2);
+        bool own = Doing == Doing.Free || Doing == Doing.Moving && Motion != null && (At >= Motion.Free || Regrets && will.Guard && !_covers); _covers = will.Guard;
         bool guard = will.Guard && own && Kind.CanGuard && grounded && !(will.Pace == Pace.Sprint && will.Move != default) && _windedFor == 0;
         if (guard)
         {
@@ -231,7 +231,7 @@ internal sealed class Fighter
         else if (_guardUp > 0) { _guardUp = 0; _guardDown = 0; }
         else _guardDown++;
         if (will.Climb && will.Face == null && will.Move.LengthSquared() > .2f && Doing is Doing.Free or Doing.Falling && Wall(world, will)) return;
-        if (_wantedFor > 0 && Choose(world, will) is { } move) { _wantedFor = 0; Begin(move, 2.6f); Steer(move, will); }
+        if (_wantedFor > 0 && Choose(world, will) is { } move) { _wantedFor = 0; Begin(move, 2.6f); Steer(move, will); if (move.Cuts is [{ From: >= 12 } first, ..]) world.Say("windup", _world[Rig.Sword].Position, Heading, first.Damage / 20, Id); }
         else if (Doing == Doing.Moving && Motion != null && At >= Motion.Free && will.Move.LengthSquared() > .04f) Free(5);
     }
     private float _fallSpeed;
@@ -346,6 +346,7 @@ internal sealed class Fighter
     }
 
     // The blade still goes back, so nothing has been given away.
+    private bool _covers;
     private bool Regrets => Motion is { Cuts.Length: > 0 } move && At < move.Yield;
 
     private When Situation(in Intent will) => _guardUp > 0 || will.Guard ? When.Guard : will.Pace == Pace.Sprint && _soles.Speed > Kind.Run + .4f ? When.Sprint : When.Stand;
@@ -655,7 +656,7 @@ internal sealed class Fighter
             _shaken += 70; if (_shaken > 190) { _firm = 70; _shaken = 0; }
             Throw(world, cut.Heft, push, touch.Way, by, far: Math.Clamp(cut.Flings / Sqrt(Max(.8f, Kind.Weight)), 1, 2));
         }
-        else _shove += push * cut.Push * .35f / Kind.Weight;
+        else _shove += push * cut.Push * cut.Flings * .42f / Kind.Weight;
         return Outcome.Hit;
     }
     private Vector3 _shove;
@@ -700,7 +701,7 @@ internal sealed class Fighter
     // Get ready to go down. The blow still hangs for a few ticks before the body lets go.
     private void Lay(Vector3 push)
     {
-        Push = push; Bridged(1.6f); _fall = null; _up = null; _backward = 0; var way = push.LengthSquared() > .01f ? Vector3.Transform(Vector3.Normalize(push with { Y = 0 } + new Vector3(0, 0, 1e-4f)), Turn.Yaw(-Yaw)) : -Vector3.UnitZ; _reel = new(Heft.Heavy, way, 0, false);
+        _stood = Feet; Push = push; Bridged(1.6f); _fall = null; _up = null; _backward = 0; var way = push.LengthSquared() > .01f ? Vector3.Transform(Vector3.Normalize(push with { Y = 0 } + new Vector3(0, 0, 1e-4f)), Turn.Yaw(-Yaw)) : -Vector3.UnitZ; _reel = new(Heft.Heavy, way, 0, false);
     }
 
     // The body goes where it falls, and a living one gets up again.
@@ -709,14 +710,16 @@ internal sealed class Fighter
         _reel.At += rate; _velocity = default; if (_fall == null) return;
         var rest = _fall.Rest; var level = _level!; var solids = CollectionsMarshal.AsSpan(level.Solids); var ramps = CollectionsMarshal.AsSpan(level.Ramps); Motor = new(level.Ground(rest.Hips, .4f, 1.6f, out var ground) ? rest.Hips with { Y = ground.Height } : Feet, Motor.HalfSize);
         if (Doing != Doing.Down || rest.Still < .12f && Since < 110 || Since < 34) return;
-        if (!Physics3D.FindStanding(rest.Hips + rest.Facing * (Rises.Behind * Kind.Scale), Motor.HalfSize, .4f, .35f, .6f, solids, [], ramps, out var feet) && !Physics3D.FindStanding(rest.Hips, Motor.HalfSize, 1.5f, .35f, 1, solids, [], ramps, out feet)) return;
+        // Between broken stones there may be no room beside the body. Then it climbs out over them, or gets up where it was struck.
+        if (!Physics3D.FindStanding(rest.Hips + rest.Facing * (Rises.Behind * Kind.Scale), Motor.HalfSize, .4f, .35f, .6f, solids, [], ramps, out var feet) && !Physics3D.FindStanding(rest.Hips, Motor.HalfSize, 1.5f, .35f, 1, solids, [], ramps, out feet)
+            && (Since < 60 || !Physics3D.FindStanding(rest.Hips + Vector3.UnitY, Motor.HalfSize, 2.2f, .5f, 2, solids, [], ramps, out feet)) && (Since < 100 || !Physics3D.FindStanding(_stood + Vector3.UnitY, Motor.HalfSize, 4, 1, 2, solids, [], ramps, out feet))) return;
         // From here on the place of the body is where it will stand. What is shown stays where it lay and blends over.
         var hips = _world[Rig.Hips]; _fall.Rise(); Motor = new(feet, Motor.HalfSize); _root = _rootBefore = Before = feet; Yaw = YawBefore = rest.Yaw; var back = Turn.Yaw(-Yaw);
         _before[Rig.Hips] = _before[Rig.Hips] with { Translation = Vector3.Transform(hips.Position - feet, back) / Kind.Scale, Rotation = Quaternion.Normalize(back * hips.Rotation) };
         for (int i = 0; i < 2; i++) _soles.Put(i, feet + Vector3.Transform(Rises.Foot(rest.FaceUp, i) * Kind.Scale, Turn.Yaw(Yaw)), Yaw, rest.FaceUp ? 0 : 1.3f);
         Begin(rest.FaceUp ? Rises.Back : Rises.Front, 0); _bridge.Clear(); _bridging = false; Stance = Max(Stance, Kind.Stance * .5f);
     }
-    private Level? _level;
+    private Level? _level; private Vector3 _stood;
 
     private void Fell(World world, Vector3 push, string? by)
     {
