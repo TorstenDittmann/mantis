@@ -7,7 +7,7 @@ public sealed class Crossing : Set
     public Crossing() : base(67, 150)
     {
         Pieces.Grade = 1.9f; Storm.Start = new(74, 0, -104); Storm.Travel = new(-2.6f, 0, 11.5f); Storm.Core = 37; Storm.Speed = 112; Storm.DustHeight = 25; Storm.DustAmount = 1.15f; Storm.Lean = new(60, -70); Storm.Clock = 330;
-        Weather = new() { Sun = Vector3.Normalize(new(-.85f, .36f, .25f)), Level = .76f, SunColor = new(.50f, .46f, .40f), Haze = new(.29f, .33f, .35f, .0008f), Rain = .7f, Puddles = .85f };
+        Weather = new() { Sun = Vector3.Normalize(new(-.85f, .36f, .25f)), Level = .76f, SunColor = new(.50f, .46f, .40f), Haze = new(.29f, .33f, .35f, .0012f), Rain = .7f, Puddles = .85f };
         Pieces.Ground = Height;
         // Road along z over the track along x, fields on both sides.
         Land(-4.2f, -300, 4.2f, 90, 1.1f, Asphalt(1), Height, (x, z) => new(Abs(z - Rail) < 2 ? .5f : 0, 0, Abs(z - Rail) < 5 ? 0 : 1, .35f * Smooth(2.4f, 4.2f, Abs(x))), (x, z) => new(x, z));
@@ -41,6 +41,12 @@ public sealed class Crossing : Set
         }
         for (int r = 0; r < 18; r++) for (int i = 0; i < 9; i++) { float w = Props.Size("corn-row.1").Max.X * 2, gx = 15 + i * w * .96f, gz = 1.5f + r * 1.05f; Props.Add("corn-row.1", Turned(new(gx, Height(gx, gz) - .05f, gz), Dice.Pick(2) * PI + Dice.In(-.05f, .05f), Dice.In(.85f, 1.1f)), new Vector3(.80f, .68f, .48f) * Dice.In(.55f, .95f), 0, "", 0, null, new(2.4f, .0002f, .75f, .06f)); }
         for (int i = 0; i < 46; i++) { float tx = Dice.In(-190, 190), tz = Dice.In(-240, -70); if (Abs(tx) < 9) tx += 20; Tree(i % 3 == 0 ? "plane-tree.2" : "sugar-maple.2", new(tx, 0, tz), Dice.In(.7f, 1.15f), new Vector3(.52f, .64f, .42f) * Dice.In(.8f, 1.1f)); }
+        // A village on the far side of the line: sheds and yards by the rails, homes along the road, farms, woods.
+        for (int i = 0; i < 7; i++) { float sx = -128 + i * 34; if (Abs(sx) > 18 && Abs(sx - 30) > 24) Far.Shed(new(sx, 0, -34 - i % 2 * 6), i % 3 * .03f, Dice.In(20, 28), Dice.In(11, 14), i % 2 == 0 ? new(.95f, .97f, 1) : new(.75f, .42f, .34f)); }
+        for (int k = -1; k <= 1; k += 2) for (float hz = -62; hz > -290; hz -= Dice.In(19, 25)) { Far.House(new(k * Dice.In(18, 22), -.05f, hz), -k * PI / 2); if (Dice.Next() < .7f) Far.House(new(k * Dice.In(48, 54), -.05f, hz + 5), k * PI / 2); }
+        Free = static (hx, _) => Abs(hx) > 66; Homes(-420, 420, -120, -640, [0, -170, 170, 290, -290]); Free = static (_, _) => true;
+        Far.Church(new(-33, 0, -110), .4f); Far.Tower(new(-74, 0, -190)); Far.Elevator(new(-150, 0, -150), .1f, 6); Centre(new(0, 0, -330), 10, 190); Woods(-900, 900, -680, 260, 420);
+        for (int i = 0; i < 60; i++) { float fx = (i % 2 == 0 ? -1 : 1) * Dice.In(9, 60); Tree(i % 3 == 0 ? "plane-tree.2" : "sugar-maple.2", new(fx, 0, Dice.In(-280, -58)), Dice.In(.55f, 1), new Vector3(.52f, .64f, .42f) * Dice.In(.8f, 1.1f)); }
         for (int i = 0; i < 4; i++) Works.House(new(-26 - i * 22, .05f, -128), .1f * i, 12, 8.5f, 1 + i % 2, Stuff.Siding, new(.9f, .92f, .9f), new(.56f, .55f, .55f), 1, false);
         for (int i = 0; i < 3; i++) Works.House(new(22 + i * 22, .05f, -96), .2f * i, 12, 8.5f, 1 + i % 2, Stuff.Clapboard, new(.9f, .86f, .78f), new(.6f, .55f, .52f), .9f, false);
         Props.Add("pickup-truck.0", Turned(new(-2.0f, Height(-2, 14), 14), PI), new(.05f, .08f, .12f), .8f, "stop", 9); Props.Add("family-sedan.1", Turned(new(-2.0f, Height(-2, 22), 22.5f), PI + .05f), new(.5f, .5f, .5f), .7f, "stop", 9);

@@ -24,7 +24,7 @@ public sealed class Works
         return i;
     }
 
-    static Matrix4x4 Model(Vector3 scale, Quaternion turn, Vector3 at)
+    internal static Matrix4x4 Model(Vector3 scale, Quaternion turn, Vector3 at)
     {
         var m = Matrix4x4.CreateFromQuaternion(turn);
         m.M11 *= scale.X; m.M12 *= scale.X; m.M13 *= scale.X; m.M21 *= scale.Y; m.M22 *= scale.Y; m.M23 *= scale.Y; m.M31 *= scale.Z; m.M32 *= scale.Z; m.M33 *= scale.Z;

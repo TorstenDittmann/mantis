@@ -12,7 +12,7 @@ public sealed class MainStreet : Set
     public MainStreet() : base(11, 150)
     {
         Storm.Start = new(-28, 0, -500); Storm.Travel = new(3, 0, 15); Storm.Core = 74; Storm.Speed = 92; Storm.DustHeight = 38; Storm.Lean = new(70, -60); Storm.Clock = 40;
-        Weather = new() { Sun = Vector3.Normalize(new(.75f, .5f, -.62f)), Level = .62f, SunColor = new(.34f, .36f, .38f), Haze = new(.27f, .33f, .37f, .0006f), Rain = .8f, Puddles = 1.15f };
+        Weather = new() { Sun = Vector3.Normalize(new(.75f, .5f, -.62f)), Level = .62f, SunColor = new(.34f, .36f, .38f), Haze = new(.27f, .33f, .37f, .0009f), Rain = .8f, Puddles = 1.15f };
         Pieces.Ground = Height;
         // Ground: road with a crown, pavement behind stone kerbs, fields after the last house.
         var asphalt = Asphalt(1); var walk = Pavement(.6f); var lawn = Lawn();
@@ -26,7 +26,7 @@ public sealed class MainStreet : Set
                 Land(x0, a, x1, b, 1.1f, walk, Height, (x, z) => new(Forms.Noise(x * .3f, z * .3f, 2) > .8f ? .5f : 0, 0, 0, .3f), null);
                 for (float z = a; z < b - .1f; z += 2.4f) Works.Block(new(s * (Road + .08f), .05f, z + 1.2f), new(.17f, .24f, 2.392f), Quaternion.Identity, Stuff.Concrete, Works.Never, -1, new(1.05f, 1.05f, 1.05f, 1));
             }
-            Land(s < 0 ? -260 : Road, -420, s < 0 ? -Road : 260, -104, 6, lawn, (x, z) => .02f + 1.2f * Forms.Noise(x * .02f, z * .02f, 4) * Smooth(Road, 40, Abs(x)), (x, z) => new(Forms.Noise(x * .05f, z * .05f, 6) * .7f, 0, 0, 0));
+            Land(s < 0 ? -260 : Road, -420, s < 0 ? -Road : 260, -104, 6, lawn, (_, _) => .02f, (x, z) => new(Forms.Noise(x * .05f, z * .05f, 6) * .7f, 0, 0, 0));
             Land(s < 0 ? -260 : Walk + 13.9f, -104, s < 0 ? -Walk - 13.9f : 260, 40, 6, lawn, (_, _) => .05f, (_, _) => new(.3f, 0, 0, 0));
         }
         Land(-Road, -420, Road, -190, 4, asphalt, (_, _) => .03f, (_, _) => new(0, 0, 1, 0), (x, z) => new(x, z));
@@ -77,12 +77,23 @@ public sealed class MainStreet : Set
         Props.Add("fire-hydrant.0", Turned(new(-6.35f, .14f, -1.5f), 1.4f), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(6.7f, .14f, 2.6f), -PI / 2), Vector3.One, .5f);
         Props.Add("dumpster.1", Turned(new(12, .02f, -31), .3f), Vector3.One, .8f);
         for (int i = 0; i < 6; i++) for (int s = -1; s <= 1; s += 2) Props.Add("street-lamp.0", Turned(new(s * 6.3f, .14f, 8 - i * 21 + (s > 0 ? 9 : 0)), s > 0 ? PI : 0), Vector3.One, .4f);
-        for (int i = 0; i < 26; i++)
+        // The street goes on: brick fronts to the edge of the centre, homes and trees after them, roofs and steeples above.
+        Stuff[] bricks = [Stuff.Brick, Stuff.Buff, Stuff.PaintedBrick]; Vector3[] trims = [new(.72f, .70f, .62f), new(.3f, .36f, .32f), new(.75f, .2f, .15f), new(.22f, .27f, .36f)];
+        for (int k = -1; k <= 1; k += 2)
         {
-            float x = (i % 2 == 0 ? -1 : 1) * Dice.In(26, 90), z = Dice.In(-230, -20); if (z < -108) x *= Dice.In(.3f, .9f); if (Abs(x) < 9) x = 12 * MathF.Sign(x);
-            Tree(i % 3 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.8f, 1.25f), new Vector3(.62f, .70f, .50f) * Dice.In(.8f, 1.1f));
+            for (float z = -98; z > -215;) { float w = Dice.In(8, 13); Far.Block(new(k * (Walk + 6.5f), .05f, z - w * .5f), -k * PI / 2, w, 13, 1 + Dice.Pick(3), bricks[Dice.Pick(3)], trims[Dice.Pick(4)], 1); z -= w + (Dice.Next() < .15f ? 9 : .2f); }
+            // A second and a third row behind the shops, each higher than the one before it.
+            for (float z = 20; z > -210;) { float w = Dice.In(12, 19); if ((z - w > -25 || z < -38) && !(z is < -60 and > -185)) Far.Block(new(k * Dice.In(39, 43), .05f, z - w * .5f), -k * PI / 2, w, 15, 3 + Dice.Pick(3), bricks[Dice.Pick(3)], trims[Dice.Pick(4)], 1); z -= w + Dice.In(1, 9); }
+            for (float z = -40; z > -260; z -= Dice.In(22, 34)) Far.Block(new(k * Dice.In(68, 80), .05f, z), -k * PI / 2, Dice.In(15, 24), 18, 4 + Dice.Pick(3), bricks[Dice.Pick(3)], trims[Dice.Pick(4)], 1);
+            for (float z = -228; z > -440; z -= Dice.In(17, 22)) { Far.House(new(k * Dice.In(17, 20), .05f, z), -k * PI / 2, 1); Far.House(new(k * Dice.In(46, 52), .05f, z + 6), k * PI / 2, 1); }
+            for (int i = 0; i < 34; i++) { float z = Dice.In(-450, -60); Tree(i % 3 == 0 ? "plane-tree.far" : "sugar-maple.2", new(k * (z < -225 ? Dice.In(9.5f, 11.5f) : Dice.In(28, 31)), 0, z), Dice.In(.6f, 1), new Vector3(.55f, .64f, .46f) * Dice.In(.8f, 1.1f)); }
+            // What stands in the side street, on both sides of it.
+            for (int i = 0; i < 4; i++) foreach (var (z, yaw) in ((float, float)[])[(-46, 0), (-17, PI)]) if (i > 0 || z < -40) Far.Block(new(k * (32 + i * 16), .05f, z), yaw, 15, 14, 2 + Dice.Pick(2), bricks[Dice.Pick(3)], trims[Dice.Pick(4)], 1);
+            // Windows, a downpipe and a painted advertisement on the bare side wall over the crossing.
+            for (int i = 0; i < 4; i++) { Far.Window(new(k * (Walk + 1.6f + i * 2.7f), 5.6f, -37.99f), Quaternion.Identity, 1, 1.8f, trims[3], 1); if (i != 1) Far.Window(new(k * (Walk + 1.6f + i * 2.7f), 2.3f, -37.99f), Quaternion.Identity, 1, 1.6f, trims[3], 1); }
+            Far.Pole(new(k * (Walk + .4f), .1f, -37.9f), 7, .12f, Stuff.Steel, new(.6f));
         }
-        for (int i = 0; i < 7; i++) { int k = i % 2 == 0 ? -1 : 1; Works.House(new(k * Dice.In(18, 48), 0, -122 - i * 17), k * PI / 2 + Dice.In(-.1f, .1f), Dice.In(9, 12), Dice.In(7, 9), 1 + i % 2, Stuff.Siding, Paint(i), new(.6f, .58f, .56f), 1, false); }
+        Far.Church(new(-37, 0, -104), .5f); Far.Tower(new(37, 0, -158)); Far.Elevator(new(-120, 0, -330), 1.2f); Woods(-500, 500, -470, 260, 300);
         for (int i = 0; i < 90; i++)
         {
             // Litter that already lies about: splinters, leaves of siding, bricks.

@@ -54,7 +54,7 @@ public sealed class Film
         // The operator stands in the same wind.
         float gust = set.Storm.Wind(eye, t).Length() / 60; var shake = new Vector3(Forms.Noise(seconds * 5, 1, 1) - .5f, Forms.Noise(seconds * 6, 2, 2) - .5f, 0) * (.012f + .020f * gust) + new Vector3(Forms.Noise(seconds * 1.1f, 3, 3) - .5f, Forms.Noise(seconds * .9f, 4, 4) - .5f, 0) * .02f;
         var ahead = Vector3.Normalize(aim - eye); var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); aim = eye + ahead + right * shake.X + Vector3.UnitY * shake.Y;
-        _scene.Batches.Clear(); _scene.ViewProjection = new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .08f, 9000); _scene.CameraShot = Index;
+        _scene.Batches.Clear(); _scene.ViewProjection = new CameraPose(eye, aim, fov * PI / 180).ViewProjection(aspect, .2f, 9000); _scene.CameraShot = Index;
         _sky.Apply(_scene, eye, seconds, set.Storm, t, set.Weather, set.Bolt, set.Power);
         set.Eye = eye; set.Draw(_scene, blend);
         _scene.SunShadows = new() { Cascades = 4, Distance = 170, Resolution = 2048, Softness = .22f, CasterReach = 90, ContactLength = .5f };

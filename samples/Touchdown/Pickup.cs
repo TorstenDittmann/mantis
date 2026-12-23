@@ -8,7 +8,7 @@ public sealed class Pickup : Set
     public Pickup() : base(37, 24)
     {
         Pieces.Grade = 2.3f; Storm.Start = new(30.14f, 0, -6.6f); Storm.Travel = new(-8.61f, 0, 1.57f); Storm.Core = 30.54f; Storm.Speed = 93.1f; Storm.DustHeight = 24; Storm.DustAmount = .55f; Storm.Lean = new(40, -60); Storm.Clock = 20.06f;
-        Weather = new() { Sun = Vector3.Normalize(new(.65f, .5f, .4f)), Level = .72f, SunColor = new(.55f, .46f, .36f), Haze = new(.35f, .325f, .28f, .0042f), Rain = .5f, Puddles = .85f };
+        Weather = new() { Sun = Vector3.Normalize(new(.65f, .5f, .4f)), Level = .72f, SunColor = new(.55f, .46f, .36f), Haze = new(.35f, .325f, .28f, .0030f), Rain = .5f, Puddles = .85f };
         Pieces.Ground = static (x, z) => z < -Road ? .16f : .05f;
         // The street runs along x here. The shops stand behind it.
         Land(-120, -Road, 120, Road + 3, .9f, Asphalt(1), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .4f, z * .4f, 3) > .66f ? .4f : 0, 0, 1, Smooth(3.4f, 5.4f, Abs(z))), (x, z) => new(z, x));
@@ -21,7 +21,14 @@ public sealed class Pickup : Set
         ];
         // Fronts look toward +z, so they run along +x.
         float at = -29; foreach (var s in shops) { Works.Shop(new(at, .16f, -9.6f), Vector3.UnitX, s.W, 12, s.F, s.B, s.Trim, s.Sign, s.Cloth, s.Hold, 0, s.Awning); at += s.W + .05f; }
-        for (int i = 0; i < 4; i++) Works.House(new(-40 + i * 21, .1f, -44), 0, 12, 8.5f, 1 + i % 2, Stuff.Siding, new(.8f, .85f, .85f), new(.6f, .58f, .56f), .7f, false);
+        // The street on both sides, and the blocks behind it, one row after the other into the dust.
+        Stuff[] bricks = [Stuff.Brick, Stuff.Buff, Stuff.PaintedBrick]; Vector3[] trims = [new(.72f, .70f, .62f), new(.3f, .36f, .32f), new(.75f, .2f, .15f), new(.22f, .27f, .36f)];
+        for (int row = 0; row < 5; row++) for (float x = -170; x < 170;)
+        {
+            float w = Dice.In(10, 17), z = row == 0 ? -16.2f : row == 1 ? -45 : -45 - (row - 1) * 30; if (row > 0 || x + w < -30 || x > 21) Backed(x + w * .5f, z, w, row); x += w + (Dice.Next() < .25f ? Dice.In(4, 10) : .2f);
+        }
+        void Backed(float x, float z, float w, int row) { int floors = 2 + Dice.Pick(row > 0 ? 3 : 2); Far.Block(new(x, .1f, z), row == 1 ? PI : 0, w, 13, floors, bricks[Dice.Pick(3)], trims[Dice.Pick(4)]); }
+        Far.Church(new(-34, 0, -96), .3f); Far.Tower(new(38, 0, -120)); for (int i = 0; i < 40; i++) Tree("sugar-maple.2", new(Dice.In(-130, 130), 0, -30 - Dice.Pick(4) * 30 + Dice.In(-2, 2)), Dice.In(.6f, .95f), new Vector3(.52f, .62f, .42f));
         Vector3[]? last = null; for (int i = 0; i < 4; i++) { var ties = UtilityPole(new(-46 + i * 30, .16f, -6.5f), Vector3.UnitX, 9.5f); if (last != null) Wires(last, ties); last = ties; }
         _truck = Car("pickup-truck.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.40f, .014f, .010f), 1900, 2.46f); _truck.Drag = .36f; Car("family-sedan.1", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("suv.1", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.05f, .07f, .1f), 2300, .3f);
         Props.Add("fire-hydrant.0", Turned(new(-4.6f, .16f, -6.5f), 0), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(3.6f, .16f, -6.6f), 0), Vector3.One, .5f); Props.Add("street-lamp.0", Turned(new(6.5f, .16f, -6.2f), -PI / 2), Vector3.One, .4f);

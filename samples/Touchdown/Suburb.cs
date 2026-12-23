@@ -7,7 +7,7 @@ public sealed class Suburb : Set
     public Suburb() : base(23, 260)
     {
         Pieces.Grade = 2; Storm.Start = new(-90, 0, -124); Storm.Travel = new(15, 0, 6.5f); Storm.Core = 46; Storm.Speed = 98; Storm.DustHeight = 30; Storm.DustAmount = 1.15f; Storm.Wall = 230; Storm.Lean = new(-50, -70); Storm.Clock = 90;
-        Weather = new() { Sun = Vector3.Normalize(new(-.8f, .45f, -.35f)), Level = .72f, SunColor = new(.50f, .44f, .36f), Haze = new(.31f, .34f, .35f, .0009f), Rain = .45f, Puddles = .85f };
+        Weather = new() { Sun = Vector3.Normalize(new(-.8f, .45f, -.35f)), Level = .72f, SunColor = new(.50f, .44f, .36f), Haze = new(.31f, .34f, .35f, .0013f), Rain = .45f, Puddles = .85f };
         Pieces.Ground = static (x, z) => .05f;
         var road = Asphalt(.95f); var walk = Pavement(.5f); var lawn = Lawn(.35f);
         // Streets: one along x in front, one along z on the right, and one more behind.
@@ -46,14 +46,17 @@ public sealed class Suburb : Set
         for (int i = 0; i < 7; i++) Home(4 - i * 21, -83, 0, false);
         for (int i = 0; i < 5; i++) Home(4 - i * 21, -119, PI, false);
         for (int i = 0; i < 4; i++) { Home(44 + i * 21, -8.5f, 0, i < 1); Home(44 + i * 21, -45.5f, PI, false); if (i < 3) Home(44 + i * 21, -83, 0, false); }
-        for (int i = 0; i < 50; i++)
+        for (int i = 0; i < 120; i++)
         {
-            float x = Dice.In(-120, 125), z = Dice.In(-170, 2); if (Abs(x - R) < 6.5f) x += 13; foreach (float c in cross) if (Abs(z - c) < 7) z = c - 8.5f;
+            float x = Dice.In(-120, 125), z = Dice.In(-142, 2); if (Abs(x - R) < 6.5f) x += 13; foreach (float c in cross) if (Abs(z - c) < 7) z = c - 8.5f;
             foreach (float row in (float[])[-8.5f, -45.5f, -83, -119]) if (Abs(z - row) < 7) z = row - Dice.In(8, 11);
-            Tree(i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.45f, .85f), new Vector3(.55f, .68f, .42f) * Dice.In(.75f, 1.1f));
+            Tree(z > -75 && x > -75 && x < 75 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.45f, .85f), new Vector3(.55f, .68f, .42f) * Dice.In(.75f, 1.1f));
         }
         foreach (var (x, z) in ((float, float)[])[(-6.5f, 1.4f), (-49, 1.4f)]) Tree("sugar-maple.0", new(x, 0, z), Dice.In(.5f, .62f), new(.56f, .68f, .42f));
-        for (int i = 0; i < 60; i++) Tree(i % 3 == 0 ? "plane-tree.2" : "sugar-maple.2", new(Dice.In(-260, 260), 0, Dice.In(-330, -175)), Dice.In(.8f, 1.2f), new(.5f, .6f, .42f));
+        // The town goes on: more streets behind and on both sides, the old centre on the right, woods at the end.
+        Free = static (x, z) => z < -140 || x is < -150 or > 128;
+        Homes(-420, 460, -190, -760, [R, -82, -188, -294, 130, 236, 342]); Homes(134, 460, 10, -150, [236, 342]); Homes(-420, -154, 10, -150, [-188, -294]);
+        Far.Church(new(96, 0, -232), .2f); Far.Tower(new(176, 0, -330)); Far.Elevator(new(300, 0, -560), .3f); Free = static (_, _) => true; Centre(new(210, 0, -400), 12, 190); Woods(-900, 900, -790, 260, 420);
         Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(R - W - 2.9f, .05f, 34 - i * 32.4f), -Vector3.UnitZ); if (last != null) Wires(last, ties, 14); last = ties; }
         Works.Pole(Spark - new Vector3(-.2f, 1.1f, .3f), Spark - new Vector3(-.2f, .15f, .3f), .5f, Stuff.Tank, Works.Never, -1, new(.55f, .58f, .58f, 1));
         Car("suv.1", new(R + 1.9f, .05f, -24), PI); Car("family-sedan.1", new(R + 1.9f, .05f, -36), PI); Car("pickup-truck.0", new(R - 1.7f, .05f, -2), 0); Car("family-sedan.1", new(-22, .05f, 11.8f), PI / 2);

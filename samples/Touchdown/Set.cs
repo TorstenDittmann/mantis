@@ -11,10 +11,12 @@ public abstract class Set
     /// <summary>Ticks since the simulation of this set began, and the second that this is on the shot's own clock.</summary>
     public int Tick; public readonly int Before; public float Now(float blend) => (Tick - 1 + blend - Before) / 60f;
     public float Power = 1; public Vector4 Bolt;
+    /// <summary>The town beyond the pieces that can break.</summary>
+    protected readonly Backdrop Far;
 
     protected Set(uint seed, int before)
     {
-        Before = before; Dice = new(seed * 7 + 1); Look = new(); Works = new(Look, seed); Props = new(Look); Puffs = new(Look, seed);
+        Before = before; Dice = new(seed * 7 + 1); Look = new(); Works = new(Look, seed); Props = new(Look); Puffs = new(Look, seed); Far = new(Look, seed, Clear);
     }
 
     protected Pieces Pieces => Works.Pieces;
@@ -23,7 +25,7 @@ public abstract class Set
     {
         // Country as far as the horizon, below everything a set lays out itself.
         var far = Look.Land("grass", 40, new(.42f, .52f, .34f), "mud", 60, new(.6f, .55f, .48f), new(3, 0, .3f, 0)); Land(-4500, -4500, 4500, 4500, 500, far, static (_, _) => -.35f, static (x, z) => new(Forms.Noise(x * .003f, z * .003f, 9), 0, 0, 0));
-        Works.Ready(); Puffs.Ready();
+        Works.Ready(); Puffs.Ready(); Ground.AddRange(Far.Batches());
         var moving = Carried.SelectMany(c => c.Copy).Select(c => c.Item1).ToHashSet(); Props.Freeze(moving.Contains);
     }
 
@@ -143,6 +145,70 @@ public abstract class Set
     }
 
     protected void Wires(Vector3[] a, Vector3[] b, int links = 16, float slack = .006f) { for (int i = 0; i < a.Length; i++) Ropes.Add(new(Works, a[i], b[i], slack + Dice.In(0, .003f), links, .022f)); }
+
+    /// <summary>Metres between a place and the edge of the core at its closest, from the first tick to the end of the shot.</summary>
+    float Clear(float x, float z)
+    {
+        float best = 1e9f; for (int i = 0; i <= 24; i++) { float t = -Before / 60f + (Before / 60f + 6) * i / 24; var p = Storm.Axis(4, t); best = Min(best, Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z))); }
+        return best - Storm.Core * 1.05f;
+    }
+
+    /// <summary>Whether a spot is free for the background town.</summary>
+    protected Func<float, float, bool> Free = static (_, _) => true;
+
+    /// <summary>
+    /// Blocks of homes between two depths, with streets, pavements, trees and parked cars. Avenues run along z,
+    /// streets along x every so many metres, and two rows of houses stand back to back between them.
+    /// </summary>
+    protected void Homes(float x0, float x1, float near, float far, float[] avenues, float pitch = 74, float dense = .92f)
+    {
+        var road = Asphalt(.6f); const float W = 4.2f;
+        bool Avenue(float x, float gap) => avenues.Any(a => Abs(x - a) < gap);
+        void Garden(float x, float z, float size)
+        {
+            if (!Free(x, z) || Avenue(x, W + 3) || Clear(x, z) < 0) return; bool deep = z < near - 90 || Abs(x) > 130; string kind = Dice.Next() < .3f ? "plane-tree" : "sugar-maple";
+            Tree(kind + (deep ? ".far" : ".2"), new(x, 0, z), size, new Vector3(.52f, .64f, .42f) * Dice.In(.7f, 1.12f));
+        }
+        for (float z = near; z > far; z -= pitch)
+        {
+            // The street, then the row that faces it from behind and the row that faces the next one.
+            Land(x0, z - W, x1, z + W, 7, road, (_, _) => .12f, (x, q) => new(0, 0, Avenue(x, 6) ? 0 : 1, .3f), (x, q) => new(q - z, x));
+            foreach (float s in (float[])[-1, 1]) Far.Box(new((x0 + x1) * .5f, -.1f, z + s * (W + 2)), new(x1 - x0, .56f, 1.5f), Quaternion.Identity, Stuff.Concrete, Vector3.One);
+            for (int row = 0; row < 2; row++)
+            {
+                float line = row == 0 ? z - W - 14 : z - pitch + W + 14; float x = x0 + Dice.In(4, 12);
+                for (; x < x1 - 8; x += Dice.In(18.5f, 23))
+                {
+                    if (Avenue(x, 14)) { x += 9; continue; }
+                    if (!Free(x, line)) continue;
+                    if (Dice.Next() < dense) Far.House(new(x, .05f, line + Dice.In(-1.5f, 1.5f)), row == 0 ? 0 : PI); else for (int i = 0; i < 3; i++) Garden(x + Dice.In(-7, 7), line + Dice.In(-7, 7), Dice.In(.7f, 1.1f));
+                    float back = row == 0 ? -1 : 1;
+                    Garden(x + Dice.In(-9, 9), line + back * Dice.In(8, 14), Dice.In(.6f, 1.05f)); if (Dice.Next() < .75f) Garden(x + 10 + Dice.In(-1, 1), line - back * Dice.In(4, 8), Dice.In(.45f, .85f));
+                    if (Dice.Next() < .3f && Clear(x, line) > 25) Props.Add(Dice.Next() < .5f ? "suv.1" : "family-minivan.2", Turned(new(x + Dice.In(-5, 5), .13f, row == 0 ? z - 2.9f : z - pitch + 2.9f), PI / 2 * (row == 0 ? 1 : -1)), Paint(), .7f);
+                }
+            }
+            for (float x = x0; x < x1; x += 38) if (Free(x, z) && Clear(x, z) > 6) Far.Mast(new(x, 0, z + W + 3.2f), Vector3.UnitX, 38);
+        }
+        foreach (float a in avenues)
+        {
+            Land(a - W, far, a + W, near + W, 7, road, (_, _) => .14f, (_, _) => new(0, 0, 1, .3f), (x, z) => new(x - a, z));
+            foreach (float s in (float[])[-1, 1]) Far.Box(new(a + s * (W + 2), -.1f, (near + far) * .5f), new(1.5f, .58f, near - far), Quaternion.Identity, Stuff.Concrete, Vector3.One);
+        }
+    }
+    protected Vector3 Paint() => Dice.Pick(6) switch { 0 => new(.36f, .02f, .015f), 1 => new(.55f, .56f, .56f), 2 => new(.03f, .035f, .04f), 3 => new(.06f, .09f, .15f), 4 => new(.62f, .60f, .55f), _ => new(.10f, .13f, .10f) };
+
+    /// <summary>A belt of trees across the view, several deep. It closes the horizon.</summary>
+    protected void Woods(float x0, float x1, float z, float deep, int count)
+    {
+        for (int i = 0; i < count; i++) Tree(i % 3 == 0 ? "plane-tree.far" : "sugar-maple.far", new(Dice.In(x0, x1), 0, z - deep * Dice.Next()), Dice.In(.9f, 1.6f), new Vector3(.46f, .58f, .42f) * Dice.In(.7f, 1.05f));
+    }
+
+    /// <summary>The old centre in the distance: brick blocks around a church, a water tower and the silos by the railway.</summary>
+    protected void Centre(Vector3 at, int blocks, float spread)
+    {
+        Stuff[] bricks = [Stuff.Brick, Stuff.Buff, Stuff.PaintedBrick]; Vector3[] trims = [new(.8f, .78f, .7f), new(.3f, .36f, .32f), new(.24f, .2f, .16f)];
+        for (int i = 0; i < blocks; i++) { float x = at.X + ((i + .5f) / blocks - .5f) * spread, z = at.Z + (i % 3) * -17 + Dice.In(-3, 3); if (Free(x, z)) Far.Block(new(x, .05f, z), 0, Dice.In(11, 17), Dice.In(12, 16), 2 + Dice.Pick(3), bricks[Dice.Pick(3)], trims[Dice.Pick(3)]); }
+    }
 
     protected Matrix4x4 Turned(Vector3 at, float yaw, float scale = 1) => Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(at);
 

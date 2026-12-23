@@ -11,7 +11,7 @@ public sealed class Tower : Set
     public Tower() : base(51, 170)
     {
         Storm.Start = new(-64, 0, -92); Storm.Travel = new(8, 0, 4.0f); Storm.Core = 50; Storm.Speed = 96; Storm.DustHeight = 32; Storm.DustAmount = 1; Storm.Lean = new(-60, -50); Storm.Clock = 200;
-        Weather = new() { Sun = Vector3.Normalize(new(.8f, .5f, .25f)), Level = .74f, SunColor = new(.56f, .49f, .40f), Haze = new(.32f, .335f, .33f, .0012f), Rain = .5f, Puddles = .85f };
+        Weather = new() { Sun = Vector3.Normalize(new(.8f, .5f, .25f)), Level = .74f, SunColor = new(.56f, .49f, .40f), Haze = new(.32f, .335f, .33f, .0015f), Rain = .5f, Puddles = .85f };
         Pieces.Ground = static (_, _) => .05f;
         Land(-160, 14, 160, 22.4f, 1.2f, Asphalt(1), (_, _) => .05f, (x, z) => new(0, 0, 1, .3f * Smooth(2.5f, 4.2f, Abs(z - 18.2f))), (x, z) => new(z - 18.2f, x));
         Land(-160, 12, 160, 14, 1, Pavement(.5f), (_, _) => .14f, (_, _) => default); Land(-160, 22.4f, 160, 24.4f, 1, Pavement(.5f), (_, _) => .14f, (_, _) => default);
@@ -71,8 +71,12 @@ public sealed class Tower : Set
         for (int i = 0; i < 12; i++) Works.House(new(-120 + i * 20, .05f, -46), i % 2 * PI, 11, 8, 1 + i % 3 / 2, Stuff.Siding, paints[(i * 3) % 4], new(.6f, .56f, .54f), .85f, false);
         string[] cars = ["suv.1", "family-sedan.1", "family-minivan.2"];
         for (int i = 0; i < 6; i++) Props.Add(cars[i % 3], Turned(new(-44 + i * 17 + Dice.In(-2, 2), .05f, i % 2 == 0 ? 15.6f : 20.8f), i % 2 == 0 ? PI / 2 : -PI / 2), i % 3 == 0 ? new(.05f, .06f, .08f) : i % 3 == 1 ? new(.52f, .53f, .53f) : new(.32f, .03f, .02f), .6f);
-        for (int i = 0; i < 64; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; Tree(i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.6f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
+        for (int i = 0; i < 130; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; Tree(z > -45 && Abs(x) < 70 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.5f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
+        for (int i = 0; i < 26; i++) Tree("hazel-shrub.0", new(Dice.In(-12, 52), 0, Dice.In(25.6f, 32)), Dice.In(.4f, .95f), new Vector3(.55f, .66f, .42f) * Dice.In(.8f, 1.1f));
         Tree("sugar-maple.0", new(41, 0, 27.5f), .75f, new(.56f, .68f, .42f));
+        for (int i = 0; i < 14; i++) { float x = -150 + i * 21; if (Abs(x) > 20) Far.House(new(x, .05f, -22), PI); }
+        Free = static (x, z) => z < -62 || Abs(x) > 135; Homes(-460, 460, -88, -700, [-172, -66, 40, 146, 252], 74, .94f); Homes(138, 460, 18.2f, -70, [252, 360]); Homes(-460, -138, 18.2f, -70, [-280]);
+        Free = static (_, _) => true; Far.Church(new(66, 0, -140), -.2f); Far.Elevator(new(170, 0, -420), .2f); Centre(new(40, 0, -300), 14, 230); Woods(-900, 900, -730, 260, 420);
         Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(-70 + i * 30, .05f, 24.9f), Vector3.UnitX, 10); if (last != null) Wires(last, ties, 14); last = ties; }
         Puffs.Fill(new(5, 20, 0), new(55, 22, 50), 2600); Puffs.Rain(800);
         Score.Add(("groan", new(0, 14, 0), 1, .15f)); Score.Add(("groan", new(6, 12, 0), .9f, 2.1f)); Ready();

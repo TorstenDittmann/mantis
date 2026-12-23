@@ -43,6 +43,8 @@ Two environment variables help while you work on a shot:
 
 [Works.cs](Works.cs) builds houses and shops from plates that are cracked in advance. [Kit.cs](Kit.cs) cuts each plate into ragged shards that fit together, so a wall shows no seam until it breaks. [Look.cs](Look.cs) and [solid.glsl](Art/solid.glsl) lay scanned materials over whole walls and add streaks, bare edges and rain.
 
+[Backdrop.cs](Backdrop.cs) builds the rest of the town out to the horizon: homes, brick blocks, churches, silos and tree lines that stand still. A house there is a few plates instead of hundreds of loose pieces, and where the storm has already passed only floors and heaps of boards are left.
+
 [Rope.cs](Rope.cs) simulates the cables, [Puffs.cs](Puffs.cs) the dust, spray, sparks, leaves and rain, and [Sky.cs](Sky.cs) the light. [Synth.cs](Synth.cs) makes all 17 sounds in code, and [Sound.cs](Sound.cs) places them where things break.
 
 After editing the shaders in [Art](Art), run `mantis prepare --project samples/Touchdown`.
