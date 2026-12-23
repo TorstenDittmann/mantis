@@ -94,7 +94,11 @@ internal sealed class Ravens
         // First straight up and away, then in a wide turn toward the others.
         float first = 1 - Relief.Smooth(1.0f, 2.8f, t); want = Vector3.Lerp(want, new Vector3(Sin(bird.Turn) * 5.4f, 4.6f, Cos(bird.Turn) * 5.4f), first); var push = (want - bird.Speed) * 2.3f;
         // They rise before a wall.
-        if (bird.At.Y < 34) { var ahead = bird.At + bird.Speed * .55f; foreach (var solid in level.Solids) { var d = Vector3.Abs(ahead - solid.Center) - solid.HalfSize; if (d.X < .8f && d.Y < .8f && d.Z < .8f) { push.Y += 15; push.X -= bird.Speed.X * 2.5f; push.Z -= bird.Speed.Z * 2.5f; break; } } }
+        if (bird.Since > 30 && bird.At.Y < 34) for (int k = 1; k < 4; k++)
+        {
+            var ahead = bird.At + bird.Speed * (.30f * k); bool wall = false; foreach (var solid in level.Solids) { var d = Vector3.Abs(ahead - solid.Center) - solid.HalfSize; if (wall = d.X < .8f && d.Y < .8f && d.Z < .8f) break; }
+            if (!wall) continue; float near = 1.4f - .3f * k; push += new Vector3(-3.4f * bird.Speed.X, 19, -3.4f * bird.Speed.Z) * near; break;
+        }
         bird.Speed += push * Step; bird.At += bird.Speed * Step;
         float effort = Math.Clamp(.38f + .20f * bird.Speed.Y + first, 0, 1); if (first == 0 && effort < .62f && Sin(t * 1.27f + bird.Number * 2.1f) > .05f) effort = 0; bird.Effort += (effort - bird.Effort) * .07f; bird.Phase += (2.7f + 1.9f * Max(effort, first)) * Tau * Step;
     }
