@@ -24,9 +24,13 @@ internal sealed class Suit
         public Vector4 Wool { get; init; } = new(.122f, .0145f, .0155f, .92f);
         /// <summary>Gilded borders instead of brass, with roughness.</summary>
         public Vector4 Gold { get; init; } = new(.62f, .40f, .17f, .32f);
-        public static readonly Tarnish Kept = new(new(.44f, .445f, .46f, .25f), new(.060f, .055f, .052f, .95f), new(1, .5f, 0, 0));
+        /// <summary>The engraved borders, with roughness.</summary>
+        public Vector4 Latten { get; init; } = new(.62f, .40f, .17f, .30f);
+        /// <summary>What the road did: the scars of weapons, mud from below, stains, and how much one plate differs from the next.</summary>
+        public Vector4 Battle { get; init; }
+        public static readonly Tarnish Kept = new(new(.250f, .257f, .274f, .42f), new(.040f, .035f, .031f, .95f), new(1, .80f, 0, 0)) { Battle = new(1, 1, .85f, .8f), Gold = new(.36f, .235f, .105f, .44f), Latten = new(.38f, .25f, .115f, .43f) };
         /// <summary>The lord's black: steel boiled in oil, crimson silk under it, old gold on its borders.</summary>
-        public static readonly Tarnish Raven = new(new(.135f, .138f, .155f, .25f), new(.012f, .012f, .015f, .9f), new(1, 0, .15f, 0)) { Cloth = new(.125f, .006f, .009f, .55f), Hide = new(.012f, .010f, .011f, .42f), Mail = .72f, Gold = new(.60f, .33f, .085f, .27f) };
+        public static readonly Tarnish Raven = new(new(.135f, .138f, .155f, .25f), new(.012f, .012f, .015f, .9f), new(1, 0, .15f, 0)) { Battle = new(.22f, 0, .15f, .15f), Cloth = new(.125f, .006f, .009f, .55f), Hide = new(.012f, .010f, .011f, .42f), Mail = .72f, Gold = new(.60f, .33f, .085f, .27f) };
     }
 
     public static Suit Of(string rig, Tarnish? tarnish = null) =>
@@ -36,11 +40,11 @@ internal sealed class Suit
     {
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
         var grain = new TextureMap(Grain.Bake(1024, 5), Anisotropy: 8);
-        var steel = assets.Surface("plate").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), Bodies.Solid).With("grain", grain).With("bare", tarnish.Bare).With("patina", tarnish.Patina).With("wear", tarnish.Wear);
+        var steel = assets.Surface("plate").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), Bodies.Solid).With("grain", grain).With("bare", tarnish.Bare).With("patina", tarnish.Patina).With("wear", tarnish.Wear).With("battle", tarnish.Battle).With("scars", new TextureMap(Scars.Bake(1024, 1 / 1.9f, 11), Anisotropy: 8));
         var brass = steel.With("bare", tarnish.Gold).With("patina", new Vector4(.075f, .058f, .036f, .8f)).With("wear", new Vector4(1, .05f, tarnish.Wear.Z, 0));
-        var band = assets.Surface("band").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), Bodies.Solid).With("grain", grain).With("oath", new TextureMap(Inscription.Bake(160), WrapS: 33071, WrapT: 33071, Anisotropy: 8));
+        var band = assets.Surface("band").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), Bodies.Solid).With("grain", grain).With("bare", tarnish.Latten).With("oath", new TextureMap(Inscription.Bake(160), WrapS: 33071, WrapT: 33071, Anisotropy: 8));
         // A blade is wiped after every fight, so it stays brighter than the plates.
-        var blade = steel.With("bare", new Vector4(.52f, .525f, .54f, .17f)).With("patina", new Vector4(.075f, .070f, .066f, .7f)).With("wear", new Vector4(1, .25f * tarnish.Wear.Y, tarnish.Wear.Z, 0));
+        var blade = steel.With("bare", tarnish == Tarnish.Kept ? new Vector4(.40f, .405f, .42f, .26f) : new Vector4(.52f, .525f, .54f, .17f)).With("patina", new Vector4(.075f, .070f, .066f, .7f)).With("wear", new Vector4(1, .25f * tarnish.Wear.Y, tarnish.Wear.Z, 0)).With("battle", tarnish.Battle * new Vector4(.55f, 0, .3f, 0));
         ShaderMaterial Vane(Vector4 bare, Vector4 deep, float temper) => assets.Surface("vane").CreateMaterial(new PbrMaterial(Vector4.One, 1, .3f), Bodies.Solid).With("grain", grain).With("bare", bare).With("deep", deep).With("bright", new Vector4(1, temper, temper > 0 ? 2.1f : 1.25f, 0));
         var vane = Vane(tarnish.Bare * new Vector4(1.05f, 1.05f, 1.1f, 1.05f), new(.006f, .0065f, .009f, .8f), .8f); var gilt = Vane(tarnish.Gold * new Vector4(1.35f, 1.25f, 1.1f, 1), new(.060f, .036f, .014f, .8f), 0);
         var (paint, shape) = Heraldry.Bake(1024);

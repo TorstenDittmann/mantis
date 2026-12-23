@@ -86,7 +86,7 @@ static class Flesh
         {
             float u = i / (float)Columns, v = j / (float)Rows, inside = side * .0022f; int k = (side * (Rows + 1) + j) * Columns + i; var p = position[k] = At(u, v, inside);
             normal[k] = Vec.Normalize(Vec.Cross(At(u, v + .01f, inside) - At(u, v - .01f, inside), At(u + .002f, v, inside) - At(u - .002f, v, inside))) * (side == 0 ? 1 : -1);
-            float swing = .82f * Turn.Smooth(.945f, .77f, p.Y), left = Turn.Smooth(-.075f, .075f, p.X); weights[k] = new(Rig.Hips, Rig.ThighL, Rig.ThighR, 0, new(1 - swing, swing * left, swing * (1 - left), 0));
+            float swing = .82f * Turn.Smooth(.945f, .77f, p.Y) * (.40f + .60f * Turn.Smooth(.02f, .13f, Abs(p.X))), left = Turn.Smooth(-.075f, .075f, p.X); weights[k] = new(Rig.Hips, Rig.ThighL, Rig.ThighR, 0, new(1 - swing, swing * left, swing * (1 - left), 0));
             if (j == Rows) continue;
             int n = i + 1 < Columns ? k + 1 : k + 1 - Columns, d = k + Columns, e = n + Columns; index.AddRange(side == 0 ? [k, d, n, n, d, e] : [k, n, d, n, e, d]);
         }

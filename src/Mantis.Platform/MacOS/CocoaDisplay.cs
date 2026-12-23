@@ -379,6 +379,7 @@ internal sealed unsafe partial class CocoaWindow
         if (CGWarpMouseCursorPosition(ToDisplay(x, y)) != 0) return false;
         // Warping suppresses movement for a quarter second unless the pointer is reattached.
         if (!_cursorHidden) CGAssociateMouseAndMouseCursorPosition(1);
+        else _parked = (x, y);
         return true;
     }
 

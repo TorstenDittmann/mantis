@@ -20,7 +20,9 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     private readonly nint _window, _view, _delegate;
     private readonly HashSet<Key> _down = [];
     private nint _layer;
-    private bool _focused, _relative, _text, _cursorHidden, _captureWaits;
+    private bool _focused, _active, _relative, _text, _cursorHidden, _captureWaits;
+    // Where a captured cursor was left, in window units.
+    private (double X, double Y) _parked;
 
     [LibraryImport("/usr/lib/libSystem.B.dylib")]
     private static partial int pthread_main_np();
@@ -165,11 +167,13 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         UpdateCursor();
     }
 
-    // Detach and hide the cursor while relative mode is on and the window is key. Deltas still arrive.
+    // Detach and hide the cursor while relative mode is on, the window is key and the application is active.
+    // macOS ignores the request of an application that is still starting. Deltas still arrive.
     // A hidden or shaped pointer outside relative mode comes from the view's cursor rectangle instead.
     private void UpdateCursor()
     {
-        bool capture = _relative && _focused;
+        _active = SendBool(_app, Sel("isActive")) != 0;
+        bool capture = _relative && _focused && _active;
         // A press on the title bar or a border moves or sizes the window. The mouse is taken once it is let go.
         _captureWaits = capture && !_cursorHidden && !CursorWellInside() && SendUInt(Class("NSEvent"), Sel("pressedMouseButtons")) != 0;
         if (_captureWaits) capture = false;
@@ -177,16 +181,30 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         {
             // A captured cursor stands still, and AppKit gives its movement and clicks to whatever lies under it.
             // So it must stand on the content, and away from the borders that a press would drag.
-            if (capture && !CursorWellInside())
+            if (capture)
             {
                 var bounds = SendRect(_view, Sel("bounds"));
-                CGWarpMouseCursorPosition(ToDisplay(bounds.Size.Width / 2, bounds.Size.Height / 2));
+                _parked = CursorWellInside() ? CursorPosition()!.Value : (bounds.Size.Width / 2, bounds.Size.Height / 2);
+                Park();
             }
-            CGAssociateMouseAndMouseCursorPosition((byte)(capture ? 0 : 1));
+            else CGAssociateMouseAndMouseCursorPosition(1);
             Send(Class("NSCursor"), Sel(capture ? "hide" : "unhide"));
             _cursorHidden = capture;
         }
         Send(_window, Sel("invalidateCursorRectsForView:"), _view);
+    }
+
+    private void Park()
+    {
+        CGWarpMouseCursorPosition(ToDisplay(_parked.X, _parked.Y));
+        CGAssociateMouseAndMouseCursorPosition(0);
+    }
+
+    // The application became active or a press on the frame ended, or something set a captured cursor free again.
+    private void WatchCursor()
+    {
+        if (_captureWaits || _relative && _active != (SendBool(_app, Sel("isActive")) != 0)) UpdateCursor();
+        else if (_cursorHidden && (CursorPosition() is not var (x, y) || Math.Abs(x - _parked.X) + Math.Abs(y - _parked.Y) > 4)) Park();
     }
 
     private bool CursorWellInside()
@@ -225,7 +243,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             if (!Handle(e)) Send(_app, Sel("sendEvent:"), e);
         }
         Send(_app, Sel("updateWindows"));
-        if (_captureWaits) UpdateCursor();
+        WatchCursor();
     }
 
     // Return true when the event is consumed here and must not reach AppKit.

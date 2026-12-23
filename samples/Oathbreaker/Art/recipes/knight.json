@@ -20,10 +20,17 @@
           0.8,
           0,
           0
+        ],
+        "battle": [
+          0,
+          0,
+          0,
+          0
         ]
       },
       "textures": {
-        "grain": "2d"
+        "grain": "2d",
+        "scars": "2d"
       }
     },
     "band": {

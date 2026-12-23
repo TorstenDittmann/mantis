@@ -56,14 +56,7 @@ static class Brawn
     {
         bool right = part.Name.EndsWith(".R"); string left = right ? part.Name[..^1] + "L" : part.Name; var way = Way(left, smith.Bones.TryGetValue(left, out var bones) ? bones.First : ""); var mirror = new Vec(right ? -1 : 1, 1, 1);
         Vec At(Vec p) => way(p * mirror) * mirror;
-        var position = new Vec[part.Position.Length]; var normal = new Vec[position.Length];
-        Parallel.For(0, position.Length, i =>
-        {
-            // A normal turns with the two directions that lie in the surface.
-            var p = part.Position[i]; var n = part.Normal[i]; var a = Vec.Normalize(Vec.Cross(n, Abs(n.Y) < .8f ? Vec.UnitY : Vec.UnitX)); var b = Vec.Cross(n, a); const float e = .0005f;
-            position[i] = At(p); normal[i] = Vec.Normalize(Vec.Cross(At(p + a * e) - At(p - a * e), At(p + b * e) - At(p - b * e)));
-        });
-        return part with { Position = position, Normal = normal };
+        return Baker.Bend(part, At);
     })];
 
     /// <summary>Lettering is measured along its strips, so the strips grow with the plates that they lie on.</summary>
@@ -72,7 +65,7 @@ static class Brawn
         foreach (string name in smith.Bands.Keys.ToArray())
         {
             var shape = smith.Bands[name]; var way = Way(name, smith.Bones[name].First);
-            smith.Bands[name] = (u, v) => { var p = shape(u, v); var q = way(new((float)p.X, (float)p.Z, (float)-p.Y)); return Shaping.V(q.X, q.Y, q.Z); };
+            smith.Bands[name] = (u, v) => { var p = shape(u, v); var q = Worn.Along(way(new((float)p.X, (float)p.Z, (float)-p.Y))); return Shaping.V(q.X, q.Y, q.Z); };
         }
     }
 }

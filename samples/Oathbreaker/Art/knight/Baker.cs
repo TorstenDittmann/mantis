@@ -244,8 +244,20 @@ static partial class Baker
         return new(name, model, [.. position], [.. normal], index, []);
     }
 
+    /// <summary>Move every point of a part. A normal turns with the two directions that lie in the surface.</summary>
+    internal static Part Bend(Part part, Func<Vec, Vec> way)
+    {
+        var position = new Vec[part.Position.Length]; var normal = new Vec[position.Length];
+        Parallel.For(0, position.Length, i =>
+        {
+            var p = part.Position[i]; var n = part.Normal[i]; var a = Vec.Normalize(Vec.Cross(n, MathF.Abs(n.Y) < .8f ? Vec.UnitY : Vec.UnitX)); var b = Vec.Cross(n, a); const float e = .0005f;
+            position[i] = way(p); normal[i] = Vec.Normalize(Vec.Cross(way(p + a * e) - way(p - a * e), way(p + b * e) - way(p - b * e)));
+        });
+        return part with { Position = position, Normal = normal };
+    }
+
     /// <summary>Halve long edges near a cut until none is longer than a millimetre and a half. The shape stays as it is.</summary>
-    static Part Refine(Part part, (Vec At, float Radius)[] places)
+    internal static Part Refine(Part part, (Vec At, float Radius)[] places)
     {
         var position = part.Position.ToList(); var normal = part.Normal.ToList(); var index = part.Index;
         bool Long(int a, int b)
