@@ -22,4 +22,8 @@ internal enum Pace : byte { Walk, Run, Sprint }
 internal interface IMind { Intent Think(Fighter self, World world); }
 
 /// <summary>A pose that a cutscene lays over whatever the body does this tick. Without soles the feet stay the body's own.</summary>
-internal readonly record struct Acting(Pose Pose, float Weight, Sole? Left = null, Sole? Right = null);
+internal readonly record struct Acting(Pose Pose, float Weight, Sole? Left = null, Sole? Right = null)
+{
+    /// <summary>How far a cloak that can be a pair of wings stands open, from 0 to 1.</summary>
+    public float Wings { get; init; }
+}
