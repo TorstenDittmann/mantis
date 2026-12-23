@@ -131,7 +131,7 @@ internal static class Brothers
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Health = 540, Might = .58f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Health = 540, Might = .53f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
