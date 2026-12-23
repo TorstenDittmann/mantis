@@ -27,12 +27,12 @@ if (args.Contains("--moves"))
     }
     return;
 }
-var was = new Vector3[Rig.Count]; var speed = new Vector3[Rig.Count];
+foreach (var foe in world.Foes) world.Facts.Add(foe.Id + "-met"); var was = new Vector3[Rig.Count]; var speed = new Vector3[Rig.Count];
 for (int t = 0; t < ticks; t++)
 {
     world.Advance(Spar.Play(world) ?? default); var pops = "";
     foreach (var (bone, name, limit) in joints) { var at = hero.Joint(bone).Position; var v = at - was[bone]; float jump = (v - speed[bone]).Length() / limit; was[bone] = at; speed[bone] = v; if (t > 3 && jump > 1) pops += $" {name} x{jump:0.0}"; }
-    string cues = string.Join(" ", world.Cues.Select(c => $"{c.Name}:{c.Strength:0.0}")) + string.Concat(world.Foes.Take(1).Select(f => $" | foe {f.Doing} {f.Health:0} {f.Stance:0}"));
+    string cues = string.Join(" ", world.Cues.Select(c => $"{c.Name}:{c.Strength:0.0}")) + string.Concat(world.Foes.Where(f => Option("foe", "") is var id && (id == "" ? f == world.Foes[0] : f.Id == id)).Select(f => $" | foe {f.Doing} {f.Health:0} {f.Stance:0} at {f.Feet:0.0} yaw {f.Yaw * 180 / MathF.PI:0}{(f.Guarding ? " guards" : "")} {f.Motion?.Name}"));
     if (world.Tick >= int.Parse(Option("from", "0")) && (!quiet || pops != "" || cues != "")) Console.WriteLine($"{world.Tick,4} {hero.Doing,-8} {hero.Climb?.Now,-6} {hero.Feet:0.00} drawn {hero.PlacementAt(1).Translation.Y:0.00} {hero.PlacementAt(1).Translation.Z:0.00} soles {hero.Soles.Left.At.Y:0.00} {hero.Soles.Right.At.Y:0.00} |{pops} | {cues}");
 }
 

@@ -17,7 +17,7 @@ if (args.Contains("--walk"))
     {
         game.StepCommand(walker.Next()); var hero = game.World.Hero; if (game.Tale.Phase != Phase.Play || game.Tale.Cutscene != null || !hero.Alive) continue;
         if (game.World.Foes.Where(f => f.Alive && f.Mind != null && Vector3.Distance(f.Feet, hero.Feet) < 6 && Player.Sees(game.World, hero, f)).MinBy(f => Vector3.Distance(f.Feet, hero.Feet)) is not { } foe) continue;
-        if (!by.TryGetValue(foe.Id, out var tally)) by[foe.Id] = tally = new() { From = tick }; tally.To = tick; tally.Look(game.View, hero, foe, $"{tick}");
+        if (!by.TryGetValue(foe.Id, out var tally)) by[foe.Id] = tally = new() { From = tick }; tally.To = tick; tally.Look(game.World.Level, game.View, hero, foe, $"{tick}");
     }
     foreach (var (id, tally) in by) Console.WriteLine($"{id,-10} {tally.From}-{tally.To} {tally}"); Console.WriteLine($"{tick} ticks, {(game.IsComplete ? "complete" : "not finished")}"); return;
 }
@@ -42,7 +42,7 @@ foreach (string name in wanted)
             world.Advance(bot.Think(hero, world)); var foe = hero.Target is { Alive: true } aim ? aim : world.Foes.Where(f => f.Alive).MinBy(f => Vector3.Distance(f.Feet, hero.Feet)); if (foe == null) break;
             // A player changes the lock now and then, not with every step.
             if (held is not { Alive: true } || Vector3.Distance(held.Feet, hero.Feet) > Vector3.Distance(foe.Feet, hero.Feet) + 1) held = foe; var to = held.Feet - hero.Feet; float off = Turn.Wrap(MathF.Atan2(to.X, to.Z) - eye.Yaw);
-            eye.Tick(world, free ? null : held, free && MathF.Abs(off) > .3f ? Math.Clamp(off * .08f, -.05f, .05f) : 0, 0); tally.Look(eye.Pose, hero, held, $"round {round} tick {t}");
+            eye.Tick(world, free ? null : held, free && MathF.Abs(off) > .3f ? Math.Clamp(off * .08f, -.05f, .05f) : 0, 0); tally.Look(world.Level, eye.Pose, hero, held, $"round {round} tick {t}");
         }
     }
     Console.WriteLine($"{name,-8} {(free ? "free" : "lock")} {tally}");
@@ -51,9 +51,9 @@ foreach (string name in wanted)
 /// <summary>Counts what the camera shows.</summary>
 sealed class Tally
 {
-    public bool Trace; public int From, To; private readonly int[] _ticks = new int[4]; private readonly int[,] _hidden = new int[4, 4]; private int _out, _crowded; private float _jolt; private Vector3? _was, _way; private float _turned; private readonly List<float> _spins = [];
+    public bool Trace; public int From, To; private readonly int[] _ticks = new int[4]; private readonly int[,] _hidden = new int[4, 4]; private int _out, _crowded, _walled, _lost; private float _jolt; private Vector3? _was, _way; private float _turned; private readonly List<float> _spins = [];
     public void Cut() => (_was, _way) = (null, null);
-    public void Look(CameraPose pose, Fighter hero, Fighter foe, string when)
+    public void Look(Level level, CameraPose pose, Fighter hero, Fighter foe, string when)
     {
         float apart = new Vector2(foe.Feet.X - hero.Feet.X, foe.Feet.Z - hero.Feet.Z).Length(); int band = apart < 1.5f ? 0 : apart < 2.5f ? 1 : apart < 4 ? 2 : 3; var eye = pose.Eye;
         var sight = Vector3.Normalize(pose.Target - eye);
@@ -62,6 +62,9 @@ sealed class Tally
         _ticks[band]++; if (head) _hidden[band, 0]++; if (chest) _hidden[band, 1]++; if (hand) _hidden[band, 2]++; if (head && chest || chest && hand || head && hand) _hidden[band, 3]++;
         // Both should be well inside the picture.
         if (!Inside(pose, foe.Middle, .92f) || !Inside(pose, hero.Middle, .96f)) _out++; if (Vector3.Distance(eye, hero.Joint(Rig.Head).Position) < 1.3f) _crowded++;
+        // Stone, wood or a pew between the camera and one of the two.
+        bool Behind(Vector3 at) => Clash.Wall(level, eye, eye, at, out _, out _, out _); bool walled = Behind(foe.Joint(Rig.Head).Position) && Behind(foe.Joint(Rig.Chest).Position), lost = Behind(hero.Joint(Rig.Chest).Position); if (walled) _walled++; if (lost) _lost++;
+        if (Trace && (walled || lost)) Console.WriteLine($"   {when} behind something: {(walled ? "foe " : "")}{(lost ? "knight " : "")}apart {apart:0.0} hero {hero.Feet:0.0} foe {foe.Id} {foe.Feet:0.0} eye {eye:0.0}");
         if (Trace && head && chest) Console.WriteLine($"   {when} apart {apart:0.0} eye {Vector3.Transform(eye - hero.Feet, Turn.Yaw(-MathF.Atan2(foe.Feet.X - hero.Feet.X, foe.Feet.Z - hero.Feet.Z))):0.0} he {hero.Doing} {hero.Motion?.Name} foe {foe.Doing} {foe.Motion?.Name}");
     }
     private static readonly (int A, int B, float Radius)[] Body = [(Rig.Hips, Rig.Belly, .20f), (Rig.Belly, Rig.Neck, .25f), (Rig.Neck, Rig.Head, .15f), (Rig.ArmL, Rig.ForeL, .10f), (Rig.ForeL, Rig.HandL, .09f), (Rig.ArmR, Rig.ForeR, .10f), (Rig.ForeR, Rig.HandR, .09f), (Rig.ThighL, Rig.ShinL, .13f), (Rig.ThighR, Rig.ShinR, .13f)];
@@ -74,7 +77,7 @@ sealed class Tally
     public override string ToString()
     {
         int all = Math.Max(1, _ticks.Sum()); _spins.Sort(); string Band(int b, string n) => _ticks[b] == 0 ? "" : $"{n} {100f * _ticks[b] / all,3:0}%: {100f * _hidden[b, 0] / _ticks[b],3:0}/{100f * _hidden[b, 1] / _ticks[b],3:0}/{100f * _hidden[b, 2] / _ticks[b],3:0}  "; float Of(int k) => 100f * Enumerable.Range(0, 4).Sum(b => _hidden[b, k]) / all;
-        return $"hidden head {Of(0),3:0}% chest {Of(1),3:0}% hand {Of(2),3:0}% two of them {Of(3),3:0}% | {Band(0, "<1.5")}{Band(1, "<2.5")}{Band(2, "<4")}{Band(3, ">4")}| off picture {100f * _out / all:0.0}% crowded {100f * _crowded / all:0.0}% | turns {_spins.DefaultIfEmpty().Average():0.00} rad/s, 95 in 100 under {(_spins.Count > 0 ? _spins[(int)(_spins.Count * .95f)] : 0):0.0}, most {(_spins.Count > 0 ? _spins[^1] : 0):0.0}, jolt {_jolt:0.0}";
+        return $"hidden head {Of(0),3:0}% chest {Of(1),3:0}% hand {Of(2),3:0}% two of them {Of(3),3:0}% | {Band(0, "<1.5")}{Band(1, "<2.5")}{Band(2, "<4")}{Band(3, ">4")}| off picture {100f * _out / all:0.0}% crowded {100f * _crowded / all:0.0}% behind stone {100f * _walled / all:0.0}%, the knight {100f * _lost / all:0.0}% | turns {_spins.DefaultIfEmpty().Average():0.00} rad/s, 95 in 100 under {(_spins.Count > 0 ? _spins[(int)(_spins.Count * .95f)] : 0):0.0}, most {(_spins.Count > 0 ? _spins[^1] : 0):0.0}, jolt {_jolt:0.0}";
     }
 }
 
