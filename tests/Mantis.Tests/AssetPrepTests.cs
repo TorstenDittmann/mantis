@@ -76,6 +76,28 @@ public sealed class AssetPrepTests : IDisposable
     }
 
     [Fact]
+    public void ARecipeSaysHowASoundPlays()
+    {
+        File.WriteAllBytes(FileAt("Art/ping.wav"), AudioFileTests.Wave([.. Enumerable.Repeat(.5f, 8000)], 8000, 1, 1, 16));
+        void Recipe(string ping) => File.WriteAllText(FileAt("Art/prepare.json"), "{\"sounds\":{\"plain\":\"ping.wav\",\"ping\":" + ping + "}}");
+        Recipe("""{"path":"ping.wav","stream":true,"loopStart":0.25,"loopEnd":0.75}""");
+        Assert.Equal(2, (int)Prepare()["sounds"]!);
+        var assets = Assets.LoadDirectory(FileAt("Assets"));
+        Assert.True(assets.Sound("ping").Streamed);
+        Assert.Equal((2000, 6000), (assets.Sound("ping").LoopStart, assets.Sound("ping").LoopEnd));
+        Assert.False(assets.Sound("plain").Streamed);
+        // The same file with other settings is another result.
+        Recipe("""{"path":"ping.wav","stream":false}""");
+        Assert.Equal("stale", (string?)JsonNode.Parse(CommandResult(1, "--check"))!["status"]);
+        Prepare();
+        Assert.False(Assets.LoadDirectory(FileAt("Assets")).Sound("ping").Streamed);
+        Recipe("""{"path":"ping.wav","volume":1}""");
+        Assert.Contains("Received 'volume'", CommandResult(2));
+        Recipe("""{"stream":true}""");
+        Assert.Contains("sounds.ping.path", CommandResult(2));
+    }
+
+    [Fact]
     public void GameOwnedHostsPrepareAndCheckWithoutBuilding()
     {
         File.Delete(FileAt("Game.csproj"));

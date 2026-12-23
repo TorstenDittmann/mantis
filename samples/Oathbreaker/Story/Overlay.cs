@@ -189,7 +189,7 @@ internal sealed class Overlay
         if (tale.Choosing)
         {
             float a = .78f + .22f * Sin(_t * 2.2f), y = H * .74f; Shade(W / 2, y + 6, 900, 130, .5f);
-            Prompt(W / 2 - 170, y, tale.Pad ? "RB" : "mouse-left", "Relieve him", a, 25); Prompt(W / 2 + 180, y, tale.Pad ? "Y" : "F", "Leave him to the morning", a, 25);
+            Prompt(W / 2 - 170, y, tale.Pad ? "RB" : "mouse-left", "Relieve him", tale.Beside ? a : .35f, 25); Prompt(W / 2 + 180, y, tale.Pad ? "Y" : "F", "Leave him to the morning", a, 25);
             return;
         }
         if (tale.Offer is { } offer) Prompt(W / 2, H * .72f, tale.Pad ? "Y" : "F", offer, 1);
@@ -287,7 +287,7 @@ internal sealed class Overlay
             Say(x + 6, y + tall * .40f + 12, tale.Page == Page.End ? "Every oath ends somewhere." : "They swore to keep faith until death. Their lord took death away.", 22, Ash, up, face: Italic);
             Lines(tale, x + 26, H * .60f, 0, menu);
         }
-        else { Say(x, H * .13f, tale.Page!.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f); if (tale.Page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 480, 0, 1); } else Lines(tale, x + 26, H * .13f + 94, 0, 1, 42, 25); }
+        else { Say(x, H * .13f, tale.Page!.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f); if (tale.Page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 118 + Page.Buttons.Length * 33, 0, 1); } else Lines(tale, x + 26, H * .13f + 94, 0, 1, 42, 25); }
         if (tale.Age < 900 || !first) Help(tale, menu * .8f);
     }
     private void Help(Tale tale, float alpha)
@@ -301,7 +301,7 @@ internal sealed class Overlay
         Fill(new(.004f, .006f, .011f), .74f); Edge(Vector3.Zero, .8f); float x = 120; var page = tale.Page ?? Page.Pause; bool main = page == Page.Pause;
         Say(x, H * .13f, main ? Script.Stages.GetValueOrDefault(tale.Stage).Name ?? "The tale waits" : page.Name, 44, Bone, 1, face: Capitals, spacing: .1f); Hair(x + 150, H * .13f + 62, 230, Brass, .9f);
         if (main && tale.Task != "") Say(x, H * .13f + 74, tale.Task, 22, Ash, 1, face: Italic);
-        if (page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 480, 0, 1); } else Lines(tale, x + 26, H * .13f + (main ? 150 : 94), 0, 1, 42, main ? 28 : 25);
+        if (page == Page.Controls) { Buttons(tale, x + 46, H * .13f + 122, 1); Lines(tale, x + 26, H * .13f + 118 + Page.Buttons.Length * 33, 0, 1); } else Lines(tale, x + 26, H * .13f + (main ? 150 : 94), 0, 1, 42, main ? 28 : 25);
         Help(tale, .8f);
     }
 

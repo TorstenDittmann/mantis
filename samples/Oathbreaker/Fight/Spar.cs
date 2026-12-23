@@ -56,6 +56,7 @@ internal static class Spar
                 case 'j': climb = true; if (world.Tick == from) act = Act.Dodge; break; case 'k': act = Act.Heal; break; case 'b': act = Act.Bash; break; case 'l': if (world.Tick == from) act = Act.Light; break; case 'h': hold = true; if (world.Tick == from) act = Act.Heavy; break;
             }
         }
-        return new(way == default ? way : Vector2.Normalize(way), pace, null, act, guard, hold, climb);
+        var hero = world.Hero; if (act is Act.Light or Act.Heavy or Act.Bash) hero.Target = Player.Aimed(world, hero, way == default ? hero.Heading : new(way.X, 0, way.Y));
+        return new(way == default ? way : Vector2.Normalize(way), pace, hero.Doing == Doing.Moving && hero.Motion is { Cuts.Length: > 0 } ? hero.Target?.Middle : null, act, guard, hold, climb);
     }
 }

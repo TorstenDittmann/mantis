@@ -143,6 +143,8 @@ internal sealed record Move(string Name, int Length)
     public bool Steered { get; init; }
     /// <summary>The tick at which a flask heals, and the share of the full health that it gives.</summary>
     public (int At, float Share) Sip { get; init; }
+    /// <summary>The legs are free to walk meanwhile, this fast in metres a second.</summary>
+    public float Walks { get; init; }
     /// <summary>The first ticks in which it may still turn into another act, such as a heavy blow out of a light one.</summary>
     public int Yield { get; init; }
 
@@ -167,6 +169,10 @@ internal sealed record Pair(Move Mine, Move Theirs, float Distance, int Wound, f
 {
     /// <summary>The tick at which the second body is let go. If the wound killed it, it falls then.</summary>
     public int Loose { get; init; } = Wound;
+    /// <summary>The second body looks the same way, because it is taken from behind.</summary>
+    public bool Behind { get; init; }
+    /// <summary>The second body stays where it lies, and the first one steps up to it.</summary>
+    public bool Lies { get; init; }
     /// <summary>Which way it throws a body that dies of it, in metres a second as the attacker sees it.</summary>
     public Vector3 Throws { get; init; } = new(0, 0, 2.5f);
 }

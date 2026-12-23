@@ -89,7 +89,7 @@ internal sealed partial class AssetPrep(string project)
         var prefabs = Entries("prefabs");
         var particles = Entries("particles");
         var fonts = Entries("fonts");
-        var sounds = Entries("sounds");
+        var sounds = ReadSounds(spec, out var playback);
         var scenes = Entries("scenes");
         var environments = ReadEnvironments(spec);
         var surfaces = ReadSurfaces(spec);
@@ -128,6 +128,7 @@ internal sealed partial class AssetPrep(string project)
         if (particles.Count != 0) key = Digest(Encode(new { key, particles }));
         if (fonts.Count != 0) key = Digest(Encode(new { key, fonts }));
         if (sounds.Count != 0) key = Digest(Encode(new { key, sounds }));
+        if (playback.Count != 0) key = Digest(Encode(new { key, playback }));
         if (environments.Count != 0)
             key = Digest(Encode(new { key, EnvironmentFilter, environments }));
         if (surfaces.Count != 0)
@@ -168,7 +169,7 @@ internal sealed partial class AssetPrep(string project)
             if (prefabs.Count > 0) manifest.Add("prefabs", CopyFiles(prefabs));
             if (particles.Count > 0) manifest.Add("particles", CopyFiles(particles));
             if (fonts.Count > 0) manifest.Add("fonts", CopyFiles(fonts));
-            if (sounds.Count > 0) manifest.Add("sounds", CopyFiles(sounds));
+            if (sounds.Count > 0) manifest.Add("sounds", CopySounds(sounds, playback));
             if (scenes.Count > 0)
             {
                 foreach (var (source, scene) in sceneFiles)

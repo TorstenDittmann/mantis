@@ -45,13 +45,13 @@ internal static class Cutscenes
     public static Cutscene Resting(World world, string name, Vector3 fire, float yaw)
     {
         var ahead = Turn.Heading(yaw); var mark = fire - ahead * 1.5f; var side = new Vector3(ahead.Z, 0, -ahead.X);
-        // On the side of the fire that has room for a camera.
-        Vector3 Eye(float s) => fire + ahead * .75f + side * (1.15f * s) + Vector3.UnitY * .92f; var chest = mark + Vector3.UnitY * .98f;
-        float s = Clash.Wall(world.Level, chest, chest, Eye(1), out _, out _, out _) ? -1 : 1;
+        // Across the fire, or beside it when it stands in a corner, on the side that has room for a camera.
+        var chest = mark + Vector3.UnitY * .98f; var eyes = new Vector2[] { new(.75f, 1.15f), new(.75f, -1.15f), new(-.1f, 1.35f), new(-.1f, -1.35f), new(-.6f, 1.6f), new(-.6f, -1.6f) }.Select(e => fire + ahead * e.X + side * e.Y + Vector3.UnitY * .92f).ToArray();
+        var eye = eyes.FirstOrDefault(e => !Clash.Wall(world.Level, chest, chest, e + (e - chest) * .1f, out _, out _, out _), eyes[0]);
         return new("rest", 330, new TimelineCue(118, "rest") { Cosmetic = true })
         {
-            Shots = new(Rail(0, 250, Lens(Eye(s), chest, 33), Lens(Eye(s) - ahead * .12f + Vector3.UnitY * .05f, chest, 29), CameraEase.Linear), TimelineShot.Live(250, 80)),
-            Focus = _ => (2.5f, .012f), Bars = false,
+            Shots = new(Rail(0, 250, Lens(eye, chest, 33), Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest, 29), CameraEase.Linear), TimelineShot.Live(250, 80)),
+            Focus = _ => (Vector3.Distance(eye, chest), .012f), Bars = false,
             Play = (hand, t) =>
             {
                 if (t < 60) hand.Walk(hand.Hero, mark, face: fire); else hand.Stand(hand.Hero, fire);
@@ -86,7 +86,7 @@ internal static class Cutscenes
     };
 
     /// <summary>A brother at his post asks for the word that is no longer there.</summary>
-    public static readonly Cutscene Ilie = new("ilie", 830, new(700, "ilie-met"), new(560, "draw") { Cosmetic = true })
+    public static readonly Cutscene Ilie = new("ilie", 830, new TimelineCue(700, "ilie-met"))
     {
         Shots = new(
             // Over the knight's shoulder: a shape in the snow that could be a grave.

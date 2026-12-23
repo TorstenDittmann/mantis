@@ -41,12 +41,13 @@ internal sealed class Soundscape
         // Words come first. Their soft ends are lifted over the wind and the strings.
         mixer.Bus(AudioGroup.Dialogue).Effects.Add(new Compressor { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 });
         // Radu has no mouth in a wall. What he says there comes out of the stone itself.
+        _strokes = mixer.AddBus("strokes", mixer.Bus(AudioGroup.Music));
         _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(new Reverb { RoomSize = .88f, Damping = .45f, Wet = .34f });
     }
-    private readonly AudioBus _walls, _blows, _winds; private float _talk;
+    private readonly AudioBus _walls, _blows, _winds, _strokes; private float _talk;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
-    private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick;
+    private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick, _birds, _birdTick;
 
     /// <summary>The sounds that start in this tick.</summary>
     public IReadOnlyList<SpatialSound> Now => _now;
@@ -58,7 +59,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -68,7 +69,7 @@ internal sealed class Soundscape
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
-        Unveil(world); Score(world); Muffle(world.Hero);
+        Unveil(world); Follow(world); Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
         if (Audition) Demonstrate(world); if (Logs) Tell(world);
     }
@@ -78,7 +79,7 @@ internal sealed class Soundscape
         bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
         // While somebody speaks, steel and wind step back a little too.
-        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .38f * _talk; _winds.Volume = 1 - .5f * _talk;
+        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .5f * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
     }
 
     public void Loops(World world, AudioLoops loops)
@@ -89,11 +90,17 @@ internal sealed class Soundscape
 
     // ---------------------------------------------------------------- the score
 
+    private void Follow(World world)
+    {
+        if (_show.Scene is not { } scene) return;
+        foreach (var touch in Foley.All)
+            if (touch.At == _show.At && touch.Scene == scene && (touch.Who == "hero" ? world.Hero : world.Foes.Find(f => f.Id == touch.Who)) is { } who)
+                Play(touch.Family == "step" ? "step_" + Rooms.Under(who.Feet) : touch.Family, touch.Family.StartsWith("step", StringComparison.Ordinal) ? who.Feet : who.Middle, touch.Volume, touch.Family == "cloak" ? 12 : 5, touch.Family == "cloak" ? 160 : 60, touch.Pitch, .04f, 4);
+    }
+
     // He opens his cloak when he stops being polite.
     private void Unveil(World world)
     {
-        // In the cutscene before the fight the whole bird of his shield opens behind his crown.
-        if (_show is { Scene: "throne", At: 1056 } && world.Foes.Find(f => f.Id == "radu") is { } lord) { Play("cloak", lord.Middle, 1, 12, 160, .84f, 0, 6); Play("feathers", lord.Middle, .8f, 8, 90, .9f, delay: 12); }
         float was = _veil; _veil = world.Foes.Find(f => f.Id == "radu") is { Motion.Name: "unveil" } radu ? radu.At : 0; if (was < 42 && _veil >= 42) { Play("cloak", world.Foes.Find(f => f.Id == "radu")!.Middle, 1, 10, 140, .9f, priority: 6); _music.Hush(.5f); }
     }
 
@@ -137,7 +144,7 @@ internal sealed class Soundscape
             "crypt" or "vault" or "stair" => "crypt", "chapel" => "chapel", _ => null,
         };
     }
-    private void Stroke(string name, float level = .9f) { if (!Dry && Takes.Get("stroke_" + name) is { } clip) _now.Add(new(clip, null, level * Music.Level, Group: AudioGroup.Music) { Priority = 20 }); }
+    private void Stroke(string name, float level = .9f) { if (!Dry && Takes.Get("stroke_" + name) is { } clip) _now.Add(new(clip, null, level * Music.Level, Group: AudioGroup.Music) { Priority = 20, Bus = _strokes.Name }); }
 
     // ---------------------------------------------------------------- playing
 
@@ -256,6 +263,11 @@ internal sealed class Soundscape
             case "burn": (_burnTick, _burnAt) = (_clock, at); if (Chance(.04f, 2)) Play("radu_burning", at, .8f, 8, 90, priority: 4); break;
             case "howl": Play("howl", at + new Vector3(60, 40, -70), .9f, 50, 420, dull: 1400); break;
             case "bat": Play("bat", at, .8f, 4, 40); break;
+            // Birds fly up, often several at once. They do not all start on the same beat, and only one has something to say about it.
+            case "flutter":
+                int bird = _clock - _birdTick > 90 ? 0 : _birds + 1; (_birds, _birdTick) = (bird, _clock); var up = (cue.Direction.LengthSquared() > .01f ? Vector3.Normalize(cue.Direction) * 2 : default) + Vector3.UnitY;
+                Play("flutter", at + up, Math.Clamp(1.1f * s, 0, 1) / (1 + .2f * bird), 5, 55, 1, .09f, 1, bird == 0 ? 0 : 1 + 5 * bird % 23);
+                if (bird == 0 && Chance(.55f, 4)) Play("raven", at + 6 * up, .7f, 10, 130, 1, .08f, 1, 34); break;
             case "wind": Play("gust", _ear + new Vector3(3, 2, -5), 1, 8, 60, .85f); break;
             case "draw": Play("draw", at, .8f, 4, 50); break;
             case "chisel": Play("chisel", at, .9f, 5, 60, priority: 5); break;
@@ -284,12 +296,13 @@ internal sealed class Soundscape
     {
         if (cue.Who is not { } id || Takes.Get("say_" + id.Replace("-", "")) is not { } clip) return;
         _spokenUntil = _clock + (int)(clip.Frames * 60L / clip.Rate) + 12; string word = id[..id.IndexOf('-')]; bool brother = word is "ilie" or "matei" or "toma" && id != "ilie-5", knight = id is "ilie-5" or "mercy-1";
+        if (Logs) Console.Error.WriteLine(FormattableString.Invariant($"cue {_clock} voice {(double)clip.Frames / clip.Rate:F2} {id}"));
         // A voice across the yard is heard from where it stands, and a little closer than it is, as in a film.
-        if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .8f, 12, 80, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .75f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
-        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .7f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .60f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
+        if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .60f, 12, 80, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .88f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
+        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .45f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .80f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
         // Close and dry for the words, and from the stone for the rest.
-        _now.Add(new(clip, null, .72f, Group: AudioGroup.Dialogue) { Priority = 12 });
-        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .34f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
+        _now.Add(new(clip, null, .85f, Group: AudioGroup.Dialogue) { Priority = 12 });
+        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .27f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
     }
 
     private void Step(Vector3 at, float strength, string? who)
@@ -335,7 +348,7 @@ internal sealed class Soundscape
         ("swing", .4f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", 1, "hero", 55), ("swing", 1.5f, "brother", 60), ("swing", .5f, "strigoi", 45), ("swing", 1.5f, "radu", 70),
         ("clash", .4f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", 1, "hero", 70), ("clash", 1, "hero", 80), ("block", .5f, "hero", 50), ("block", 1, "hero", 70),
         ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 140), ("break", 1, "brother", 110), ("hit", .5f, "thrall", 45), ("hit", 1, "thrall", 45), ("hit", .5f, "brother", 45), ("hit", 1, "hero", 70), ("bash", 1, "hero", 50),
-        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60), ("bones", .2f, "hero", 40), ("bones", .6f, "hero", 50), ("bones", 1, "hero", 70), ("ash", 1, "strigoi1", 220), ("timber", .4f, "", 110), ("timber", 1, "", 130), ("dishes", .6f, "", 130), ("tear", .4f, "", 80), ("tear", 1, "", 110),
+        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60), ("bones", .2f, "hero", 40), ("bones", .6f, "hero", 50), ("bones", 1, "hero", 70), ("ash", 1, "strigoi1", 220), ("timber", .4f, "", 110), ("timber", 1, "", 130), ("dishes", .6f, "", 130), ("flutter", .8f, "", 120), ("flutter", .8f, "", 6), ("flutter", .8f, "", 140), ("tear", .4f, "", 80), ("tear", 1, "", 110),
         ("fall", 1, "brother", 110), ("rubble", .5f, "", 120), ("rubble", 1.4f, "", 160),
     ];
     private void Demonstrate(World world)

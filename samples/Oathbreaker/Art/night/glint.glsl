@@ -1,4 +1,4 @@
-// Kind 0: the star where steel meets steel. 1: a soft glow. 2: the crescent that a parry leaves in the air.
+// Kind 0: the star where steel meets steel. 1: a soft glow. 2: the crescent that a parry leaves in the air. 3: a small gleam that swells and goes.
 float glintRay(vec2 p, float turn, float reach) {
     vec2 d = vec2(cos(turn), sin(turn)); float along = abs(dot(p, d)), off = abs(p.x * d.y - p.y * d.x);
     float w = .012 + .02 * (1. - smoothstep(0., reach, along));
@@ -14,6 +14,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
         light = mix(gold, white, clamp(core + .35, 0., 1.)) * (core + rays * .9) * left * left;
     } else if (i.instance.x < 1.5) {
         light = mix(gold, white, exp(-r * 3.)) * exp(-r * r * 5.) * left * left;
+    } else if (i.instance.x > 2.5) {
+        float swell = pow(sin(3.1416 * clamp(age, 0., 1.)), 2.), turn = .35 + .5 * age;
+        light = mix(gold, white, .6) * (exp(-r * r * 220.) * 1.5 + exp(-r * r * 16.) * .10 + (glintRay(p, turn, .55) + .6 * glintRay(p, turn + 1.5708, .38)) * .9) * swell;
     } else {
         // The head runs ahead and the tail thins out behind it.
         float turn = atan(p.y, p.x), head = mix(-2.3, 1.75, 1. - pow(1. - min(age * 2.2, 1.), 3.)), back = mod(head - turn, 6.2832);
