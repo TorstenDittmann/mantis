@@ -96,6 +96,7 @@ book.Takes("feathers", 9, (k, d) => Air.Feathers(d), -24);
 book.Takes("ash", 5, (k, d) => Air.Ash(d), -18);
 book.Takes("tear", 5, (k, d) => Air.Tear(d), -18);
 book.Takes("bat", 5, (k, d) => Air.Bat(d), -24, 3);
+book.Takes("flutter", 7, (k, d) => Air.Flutter(d), -20, 3);
 book.Takes("howl", 4, (k, d) => Voices.Howl(d, 1 + k % 3), -22, 3);
 book.Takes("raven", 4, (k, d) => Voices.Raven(d), -23, 3);
 book.Takes("moan", 9, (k, d) => Voices.Moan(d), -21);
@@ -125,10 +126,20 @@ Score.Write(book);
 
 book.Run();
 
-// List every sound that exists, also those that were not made this time.
+// List every sound that exists, also those that were not made this time. What is longer than a second and a half is read while it plays.
+// Otherwise the game would stop for a moment to unpack a whole line of speech when somebody opens his mouth. Many fires burn at once, so
+// they are unpacked and share it.
 var sounds = new JsonObject();
-foreach (string file in Directory.GetFiles(folder, "*.ogg").Order(StringComparer.Ordinal)) sounds["sound_" + Path.GetFileNameWithoutExtension(file)] = "sound/ogg/" + Path.GetFileName(file);
+foreach (string file in Directory.GetFiles(folder, "*.ogg").Order(StringComparer.Ordinal))
+{
+    string path = "sound/ogg/" + Path.GetFileName(file);
+    bool burns = Path.GetFileName(file).Split('_')[0] is "fire" or "torch" or "flame";
+    sounds["sound_" + Path.GetFileNameWithoutExtension(file)] = !burns && Seconds(File.ReadAllBytes(file)) > 1.5 ? new JsonObject { ["path"] = path, ["stream"] = true } : path;
+}
 File.WriteAllText(Path.Combine(here, "../recipes/sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 Console.WriteLine($"{sounds.Count} sounds, {new DirectoryInfo(folder).GetFiles("*.ogg").Sum(f => f.Length) / 1e6:F1} MB");
+
+// The last page of an Ogg file says how many samples came before its end.
+static double Seconds(byte[] ogg) => BitConverter.ToInt64(ogg, ogg.AsSpan().LastIndexOf("OggS"u8) + 6) / (double)Dsp.Rate;
 
 static string Here([CallerFilePath] string path = "") => path;

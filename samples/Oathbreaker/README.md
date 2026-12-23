@@ -13,12 +13,13 @@ A third-person sword fighting game of 10 to 20 minutes. Transylvania, 1476: a kn
 | V | LB and RB | Strike with the shield |
 | Space | A | Step aside, climb |
 | Shift | L3 | Run |
+| C or Ctrl | B | Walk softly. A strike from behind, or on a sleeper, kills. |
 | Q | R3 | Face a foe |
 | R | X | Drink from a flask |
 | F | Y | Use, rest, read |
 | Esc or Tab | Start | Pause |
 
-A brazier fills your health and flasks, and death brings you back to it. The settings change the sound, the subtitles and the detail of the picture.
+A brazier fills your health and flasks. After a death you go on from the last fire, the last new place or the last fight you won, and the blows on that stretch lose an eighth of their force each time. The settings change the sound, the subtitles and the detail of the picture.
 
 From the repository root, play in a native window.
 
