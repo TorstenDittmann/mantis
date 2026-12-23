@@ -13,12 +13,12 @@ sealed class Yard(string folder, bool draft, string[] look, string shots)
     /// and Bare tells which points were hidden by a neighbour and will only show once the piece has fallen.
     /// </summary>
     public void Cut(string name, (Field Field, Func<Vector3, int> Id) shape, Vector3 low, Vector3 high, float cell, float[] levels, float far = .8f, float edge = .016f,
-        Func<Solid, IEnumerable<(Solid, Matrix4x4)>>? around = null, Func<Vector3, Vector3, bool>? bare = null, Func<Vector3, Vector3, bool>? hidden = null, Func<Vector3, float>? mix = null)
+        Func<Solid, IEnumerable<(Solid, Matrix4x4)>>? around = null, Func<Vector3, Vector3, bool>? bare = null, Func<Vector3, Vector3, bool>? hidden = null, Func<Vector3, float>? mix = null, int whole = 0)
     {
         if (Looking && !look.Any(name.StartsWith)) return;
         _jobs.Add((name, () =>
         {
-            float c = draft ? cell * 1.8f : cell; var s = Solid.Mesh(name, shape.Field, low - new Vector3(c * 1.7f), high + new Vector3(c * 1.7f), c).Edges(shape.Field, edge).Mark(shape.Id, mix); if (hidden != null) s = s.Without(hidden);
+            float c = draft ? cell * 1.8f : cell; var s = Solid.Mesh(name, shape.Field, low - new Vector3(c * 1.7f), high + new Vector3(c * 1.7f), c).Edges(shape.Field, edge).Mark(shape.Id, mix); if (hidden != null) s = s.Without(hidden); if (whole > 0) s = s.Whole(whole);
             var thin = Reducer.Reduce(s, levels); var rough = Reducer.Reduce(thin[^1], [Math.Min(1500, thin[^1].Triangles)])[0];
             foreach (var t in thin)
             {
