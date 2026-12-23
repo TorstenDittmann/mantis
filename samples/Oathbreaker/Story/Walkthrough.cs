@@ -128,7 +128,9 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         float High(int c, int dx, int dz) { int x = c % wide + dx, z = c / wide + dz; return x < 0 || z < 0 || x >= wide || z >= deep ? 99 : height[x + wide * z]; } bool Fits(int c) { bool Low(int dx, int dz) => High(c, dx, dz) - height[c] < .405f; return (Low(1, 0) || Low(-1, 0)) && (Low(0, 1) || Low(0, -1)); }
         int start = Cell(from), end = Cell(to); var next = new int[height.Length]; Array.Fill(next, -1); var queue = new Queue<int>(); next[end] = end; queue.Enqueue(end);
         while (next[start] < 0 && queue.TryDequeue(out int c)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) { int x = c % wide + dx, z = c / wide + dz, k = x + wide * z; if (x < 0 || z < 0 || x >= wide || z >= deep || next[k] >= 0 || k != start && !Fits(k) || height[c] - height[k] >= .405f) continue; next[k] = c; queue.Enqueue(k); }
-        if (next[start] < 0) return null; int at = start; for (int i = 0; i < 2 && at != end; i++) at = next[at]; return at == end ? to : Middle(at) with { Y = from.Y };
+        if (next[start] < 0) return null; int at = start; for (int i = 0; i < 2 && at != end; i++) at = next[at]; if (at == end) return to;
+        // The body is wider than a cell, so beside a stone he keeps to the other side.
+        float Lean(int dx, int dz) => High(at, dx, dz) - height[at] < .405f ? 0 : .12f; return (Middle(at) + new Vector3(Lean(-1, 0) - Lean(1, 0), 0, Lean(0, 1) - Lean(0, -1))) with { Y = from.Y };
     }
     private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
