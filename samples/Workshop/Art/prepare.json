@@ -1,0 +1,13 @@
+{
+  "fonts": { "ui": "ui.ttf" },
+  "surfaces": {
+    "wall": { "source": "wall.glsl", "parameters": { "wall": [0, 0] }, "textures": { "brick": "color", "brickdata": "2d", "plaster": "color", "plasterdata": "2d" } },
+    "wood": { "source": "wood.glsl", "parameters": { "look": [0.6, 0.008, 1, 0] }, "textures": { "rough": "color", "roughdata": "2d", "planed": "color", "planeddata": "2d" } },
+    "floor": { "source": "wood.glsl", "defines": ["FLOOR"], "parameters": { "look": [0.45, 0.004, 1, 0] }, "textures": { "rough": "color", "roughdata": "2d", "planed": "color", "planeddata": "2d" } },
+    "bench": { "source": "wood.glsl", "defines": ["BENCH"], "parameters": { "look": [0.3, 0.003, 1, 0] }, "textures": { "rough": "color", "roughdata": "2d", "planed": "color", "planeddata": "2d" } },
+    "painted": { "source": "wood.glsl", "defines": ["PAINT"], "parameters": { "look": [0.5, 0, 1, 0], "coat": [0.1, 0.16, 0.13, 0.6] }, "textures": { "rough": "color", "roughdata": "2d", "planed": "color", "planeddata": "2d" } },
+    "metal": { "source": "metal.glsl", "parameters": { "chips": [0.3, 1, 0.5, 0], "under": [1, 1, 1, 0] }, "textures": { "rust": "color", "rustdata": "2d" } },
+    "ground": { "source": "ground.glsl", "textures": { "ground": "color", "grounddata": "2d", "soil": "color", "soildata": "2d" } }
+  },
+  "license": "Original surface functions by the Mantis authors, MIT. ui.ttf is under the SIL Open Font License, see ui-OFL.txt"
+}

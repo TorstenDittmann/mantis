@@ -30,8 +30,13 @@ internal static class Yard
                 Vector3 foot = new(x + m.Range(-.03f, .03f), Ground, z + m.Range(-.03f, .03f)), side = new Vector3(Cos(turn), 0, Sin(turn)) * m.Range(.005f, .009f);
                 var tint = Vector3.Lerp(new(.1f, .2f, .035f), new(.22f, .3f, .07f), Math.Clamp(tone + m.Range(-.2f, .2f), 0, 1));
                 var up = Vector3.Normalize(new Vector3(-Sin(turn) * .5f, 1, Cos(turn) * .5f));
-                m.Triangle(Stuff.Grass, new(foot - side, up, new(tint * .6f, 1), default), new(foot + side, up, new(tint * .6f, 1), default),
-                    new(foot + new Vector3(-Sin(turn) * lean, high, Cos(turn) * lean), up, new(tint, 1), default));
+                // A blade bends over in two pieces, dark at the foot and dry at the tip.
+                var ahead = new Vector3(-Sin(turn), 0, Cos(turn));
+                Vector3 knee = foot + ahead * lean * .35f + Vector3.UnitY * high * .62f, tip = foot + ahead * lean * 1.5f + Vector3.UnitY * high;
+                var end = Vector3.Lerp(tint, new(.36f, .33f, .13f), m.Range(0, .6f));
+                Vertex a = new(foot - side, up, new(tint * .4f, 1), default), b = new(foot + side, up, new(tint * .4f, 1), default), c = new(knee + side * .75f, up, new(tint, 1), default), d = new(knee - side * .75f, up, new(tint, 1), default);
+                m.Quad(Stuff.Grass, a, b, c, d);
+                m.Triangle(Stuff.Grass, d, c, new(tip, up, new(end, 1), default));
             }
         }
         m.Passes = RenderPass.Both;
@@ -39,8 +44,8 @@ internal static class Yard
             (new(YardWest - .35f, Ground - .1f, YardNorth - .35f), new(YardEast + .35f, 1.55f, YardNorth)),
             (new(YardWest, Ground - .1f, outer), new(West - Thick, 1.55f, outer + .3f)), (new(East + Thick, Ground - .1f, outer), new(YardEast, 1.55f, outer + .3f))])
         {
-            m.Masonry(Stuff.Brick, a, b, new(.62f, .52f, .42f));
-            m.Box(Stuff.Plaster, new(a.X - .05f, 1.55f, a.Z - .05f), new(b.X + .05f, 1.62f, b.Z + .05f), new(.55f, .5f, .43f), .01f);
+            m.Masonry(Stuff.Yard, a, b, new(.62f, .52f, .42f));
+            m.Box(Stuff.Yard, new(a.X - .05f, 1.55f, a.Z - .05f), new(b.X + .05f, 1.62f, b.Z + .05f), new(.55f, .5f, .43f), .01f);
         }
         Tree(m, new(-3.3f, Ground, -7.6f), 3.1f, 1.55f, 620);
         Tree(m, new(4.4f, Ground, -7.4f), 2.6f, 1.25f, 480);
@@ -111,7 +116,10 @@ internal static class Yard
         light = Vector3.Lerp(light, new(1.05f, 1, .93f), cloud);
         float around = Atan2(n.Z, n.X), rim = .1f + .06f * Fbm(around * 5 + 20, 1) + .035f * Noise(around * 34 + 90, 5) + .012f * Noise(around * 120 + 400, 9);
         float trees = Math.Clamp((rim - n.Y) * 160, 0, 1);
-        return Vector3.Lerp(light, new Vector3(.1f, .15f, .08f) + new Vector3(.05f, .07f, .08f) * Math.Clamp(1 - n.Y * 6, 0, 1), trees);
+        // Crowns catch the sun from the side and sink into the haze below.
+        float crown = Noise(around * 95 + 7, n.Y * 90) * .6f + Noise(around * 230, n.Y * 210) * .4f;
+        var wood = Vector3.Lerp(new Vector3(.05f, .075f, .045f), new(.19f, .21f, .11f), crown * crown * 1.4f);
+        return Vector3.Lerp(light, Vector3.Lerp(wood, new(.3f, .36f, .38f), .35f + .4f * Math.Clamp(1 - n.Y * 9, 0, 1)), trees);
     }
 
     /// <summary>What a surface in the yard has around it, with the walls and the grass.</summary>

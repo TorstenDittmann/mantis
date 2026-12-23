@@ -63,37 +63,45 @@ internal sealed class View
 
     public View(Thing[] things)
     {
+        string Scan(Thing thing) => thing.Name switch { "small-hammer" => "mallet", "oil-can" => "oilcan", var name => name };
+        Scenes.Prepare(Interior.Names.Concat(things.Where(t => t.Board < 0).Select(Scan)));
         var m = new Carpenter(5);
         Interior.Build(m);
+        // The live light needs the large shapes, not every chip in them, and only the ones around the room.
+        _light.Add(m.Plain());
         Yard.Build(m);
+        _light.Add(m.Plain());
         m.Submit(_still);
         Interior.Place(_still);
         _still.Add(Yard.Sky(Sun));
 
-        var scans = Scenes.Load("props");
+        foreach (var batch in _still)
+            if (batch.Id is "drawers" or "shelves" or "crate") _light.Add(batch);
         _moving = new (Mesh, DynamicInstances)[things.Length][];
         for (int i = 0; i < things.Length; i++)
         {
             var place = new DynamicInstances(1);
             if (things[i].Board >= 0)
             {
-                _moving[i] = [(Interior.Plank(m, things[i].Board), place)];
+                var (wood, nails, plain) = Interior.Plank(m, things[i].Board);
+                _moving[i] = [(wood, place), (nails, place)];
+                _light.Add(place.Bind(plain));
                 continue;
             }
-            string scan = things[i].Name switch { "small-hammer" => "mallet", "oil-can" => "oilcan", var name => name };
-            _moving[i] = [.. scans.Primitives.Where(p => p.MeshName == scan).Select(p => (p.Mesh, place))];
+            _moving[i] = [.. Scenes.Load(Scan(things[i])).Select(mesh => (mesh, place))];
         }
 
         // Dark green enamel outside and white inside. The rope ends at the ring on the cap.
         var green = Carpenter.Tone(0x24483c);
-        m.Turn(Stuff.Enamel, default, 40, green, false, (.176f, -.062f), (.172f, -.05f), (.14f, .0f), (.085f, .045f), (.05f, .062f), (.046f, .1f), (.03f, .112f), (.001f, .114f));
+        m.Turn(Stuff.Enamel, default, 40, green, false, (.176f, -.062f), (.1795f, -.0605f), (.1795f, -.0565f), (.174f, -.054f), (.172f, -.05f), (.158f, -.021f), (.14f, .0f), (.114f, .025f), (.085f, .045f), (.055f, .058f), (.0525f, .062f), (.0525f, .067f), (.047f, .069f), (.046f, .098f), (.049f, .1f), (.049f, .104f), (.03f, .112f), (.012f, .1145f), (.012f, .12f), (.001f, .121f));
         _shade = m.Single(Stuff.Enamel);
-        m.Turn(Stuff.Enamel, default, 40, new(.86f, .84f, .78f), false, (.01f, .05f), (.045f, .05f), (.083f, .036f), (.137f, -.006f), (.168f, -.053f), (.176f, -.062f));
-        var inner = m.Single(Stuff.Enamel);
+        _light.Add(_lamp.Bind(_shade), Carpenter.Tone(0x24483c));
+        m.Turn(Stuff.Glass, default, 40, new(.86f, .84f, .78f), false, (.01f, .05f), (.045f, .05f), (.083f, .036f), (.137f, -.006f), (.168f, -.053f), (.176f, -.062f));
+        var inner = m.Single(Stuff.Glass);
         _innerOff = inner;
         _inner = new(inner.Vertices, inner.Indices) { Material = new(new(0, 0, 0, 1), 0, .9f, new Vector3(1, .74f, .46f) * 1.6f) };
-        m.Turn(Stuff.Enamel, new(0, -.012f, 0), 16, new(.9f, .88f, .82f), false, (.004f, -.036f), (.02f, -.031f), (.032f, -.016f), (.034f, 0), (.028f, .018f), (.014f, .035f), (.012f, .055f));
-        _bulbOff = m.Single(Stuff.Enamel);
+        m.Turn(Stuff.Glass, new(0, -.012f, 0), 16, new(.9f, .88f, .82f), false, (.004f, -.036f), (.02f, -.031f), (.032f, -.016f), (.034f, 0), (.028f, .018f), (.014f, .035f), (.012f, .055f));
+        _bulbOff = m.Single(Stuff.Glass);
         _bulb = new(_bulbOff.Vertices, _bulbOff.Indices) { Material = new(new(0, 0, 0, 1), 0, .9f, new Vector3(1, .72f, .42f) * 14) };
         m.Beam(Stuff.Cord, default, Vector3.UnitY, .008f, .008f, new(.05f, .045f, .04f));
         _cord = m.Single(Stuff.Cord);
@@ -112,8 +120,8 @@ internal sealed class View
         }
         _drum = m.Single(Stuff.Brass);
 
-        m.Turn(Stuff.Enamel, default, 24, Vector3.One, false, (.02f, -.052f), (.043f, -.034f), (.055f, 0), (.043f, .034f), (.02f, .051f), (.003f, .055f));
-        var globe = m.Single(Stuff.Enamel);
+        m.Turn(Stuff.Glass, default, 24, Vector3.One, false, (.02f, -.052f), (.043f, -.034f), (.055f, 0), (.043f, .034f), (.02f, .051f), (.003f, .055f));
+        var globe = m.Single(Stuff.Glass);
         _still.Add(new(new(globe.Vertices, globe.Indices) { Material = new(new(0, 0, 0, 1), 0, .9f, new Vector3(1, .74f, .46f) * 1.5f) },
             [new(CreateTranslation(Interior.Sconce), Vector4.One)]) { Passes = RenderPass.Color, Id = "sconce" });
 
@@ -162,6 +170,9 @@ internal sealed class View
         [
             globe, LocalLight.Point(bulb, warm * 2.6f, 8, shadows: true) with { Scatter = .6f }
         ];
+
+        // Eyes adapt to what the hands hold. A weak light at the eye stands in for that, and reaches no wall.
+        _scene.LocalLights = [.. _scene.LocalLights, LocalLight.Point(eye + new Vector3(0, .12f, 0), new Vector3(1, .95f, .88f) * (.04f + 1.1f * now.Day), .8f)];
 
         var batches = _scene.Batches;
         batches.Clear();
