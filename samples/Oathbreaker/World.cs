@@ -26,6 +26,8 @@ internal sealed class World
     public World(Level? level = null) { Level = level ?? new(Yard.Chosen ? [new Yard()] : [new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
+    /// <summary>Ticks since the game started, as <see cref="Sight.Tick"/> counts them. Unlike <see cref="Tick"/> it goes on in a menu and when the world begins again, so whatever a picture shows for a while must start from it.</summary>
+    public int Time { get; set; }
     /// <summary>The player, and everyone who fights the player.</summary>
     public Fighter Hero { get; set; } = null!;
     public List<Fighter> Foes { get; } = [];
@@ -94,6 +96,8 @@ internal sealed class Level(Place[] places)
     /// <summary>Axis-aligned and always in the same order. A door or a broken pillar replaces its entry instead of removing it.</summary>
     public List<PhysicsBox> Solids { get; } = [];
     public List<WalkRamp> Ramps { get; } = [];
+    /// <summary>Stone overhead that only the camera feels, such as the underside of a vault. Bodies and blades never get there.</summary>
+    public List<PhysicsBox> Veils { get; } = [];
     /// <summary>The same facts as <see cref="World.Facts"/>, for <see cref="Place.Lay"/> after the knight returns.</summary>
     public HashSet<string> Facts { get; } = [];
     /// <summary>Holes in roofs, as boxes in the plane of the roof. Whoever breaks a roof adds one, and snow, moon and sun come in.</summary>
@@ -102,7 +106,7 @@ internal sealed class Level(Place[] places)
 
     public void Reset()
     {
-        Solids.Clear(); Ramps.Clear(); Holes.Clear();
+        Solids.Clear(); Ramps.Clear(); Veils.Clear(); Holes.Clear();
         foreach (var place in Places) { place.Reset(); place.Lay(this); }
     }
 
@@ -111,6 +115,9 @@ internal sealed class Level(Place[] places)
     {
         Solids.Add(PhysicsBox.FromBounds(new(west, bottom, north), new(east, top, south))); return Solids.Count - 1;
     }
+
+    /// <summary>Keep the camera out of the space between two corners.</summary>
+    public void Veil(float west, float east, float bottom, float top, float north, float south) => Veils.Add(PhysicsBox.FromBounds(new(west, bottom, north), new(east, top, south)));
 
     /// <summary>A slope along Z that leads from one height to another.</summary>
     public void Slope(float west, float east, float north, float south, float heightNorth, float heightSouth) =>

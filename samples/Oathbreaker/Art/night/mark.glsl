@@ -32,6 +32,34 @@ float markHeight(int kind, vec2 p, float seed) {
     return -.8 * smoothstep(.8, .45, r) * (.6 + .8 * noise2(p * 6. + seed * 20.)) + .4 * smoothstep(1., .85, r) * smoothstep(.65, .85, r);
 }
 
+// One stroke between two points, as thick as the pen at the middle and thin at its ends.
+float markStroke(vec2 q, vec2 a, vec2 b, float pen) {
+    vec2 w = b - a; float t = clamp(dot(q - a, w) / dot(w, w), 0., 1.); return smoothstep(pen, pen * .35, length(q - a - w * t) + pen * .55 * pow(abs(2. * t - 1.), 4.));
+}
+// Days in bundles of five, nine in a row. There are two hundred and fifteen.
+float markDays(vec2 p, float wide, float seed) {
+    vec2 g = (p * .5 + .5) * vec2(9., 5.), c = floor(g), q = (g - c - .5) * vec2(wide * 5. / 9., 1.); if (c.y > 3.5 && c.x > 6.5) return 0.;
+    float best = 0., h = hash21(c + seed * 90.);
+    for (int k = 0; k < 4; k++) {
+        float n = hash21(c * 3.1 + float(k) * 7.7 + seed * 40.), x = (float(k) - 1.5) * .16 + (n - .5) * .05, lean = (hash21(c + float(k) * 3.3) - .5) * .09;
+        best = max(best, markStroke(q, vec2(x - lean, -.33 - .08 * n), vec2(x + lean, .30 + .10 * h), .030 + .012 * n) * (.65 + .35 * n));
+    }
+    return max(best, markStroke(q, vec2(-.36, .22 + .1 * h), vec2(.36, -.20 - .1 * h), .034));
+}
+// The pen's height along a line: small loops, now and then a long letter.
+float markPen(float t, float w, float n, float row) {
+    float tall = pow(noise2(vec2(t * 2.3 + 7., row * 3. + n)), 4.) * 2.6;
+    return .115 * sin(t * w + 1.5 * sin(t * w * .31 + n * 20.)) * (.65 + .7 * noise2(vec2(t * 2.7, row * 5.))) + tall * .30 * sin(t * w * .5 + n * 9.);
+}
+// Lines that nobody can read from here. Every line is as long as it happens to be, and differs a little in its hand.
+float markWords(vec2 p, float wide, float seed, float lines, float pen, float least) {
+    float at = (p.y * .5 + .5) * lines, row = floor(at), v = fract(at) - .5, n = hash21(vec2(row + 2., seed * 70.)); if (row < 0. || row >= lines) return 0.;
+    float x = (p.x + 1.) * wide * lines * .5 - v * (.55 * n - .15), full = wide * lines, w = 13. + 7. * fract(n * 13.7);
+    if (x < .12 || x > full * mix(least, .97, fract(n * 7.3))) return 0.;
+    float gap = smoothstep(.10, .20, abs(fract(x * (.42 + .16 * fract(n * 3.1)) + n * 5.) - .5) * 2.4), y = markPen(x, w, n, row), slope = (markPen(x + .01, w, n, row) - y) / .01;
+    return gap * smoothstep(pen, pen * .3, abs(v - y) / sqrt(1. + slope * slope));
+}
+
 void surface(inout Surface s, SurfaceInput i) {
     vec3 at = cameraPosition() - i.view * sceneDistance(i.screen), up = i.normal, ahead = i.color.xyz, side = cross(up, ahead);
     vec3 fx = dFdx(at), fy = dFdy(at); float scale = 1. / max(i.color.w, 1e-3), wide = max(i.instance.w, .05);
@@ -63,6 +91,15 @@ void surface(inout Surface s, SurfaceInput i) {
         s.baseColor = mix(vec3(.012, .011, .011), vec3(.17, .165, .16), smoothstep(.45, .75, noise2(p * 22. + seed)) * .6); s.roughness = .95;
         float coal = smoothstep(.80, .90, noise2(p * 31. + seed * 90.)) * t * t * exp(-age * .45) * (.7 + .3 * sin(i.time * 5. + p.x * 20.));
         s.emissive = vec3(5., .95, .10) * coal; s.alpha = cover * t * .93;
+    } else if (kind > 5) {
+        float t, worn = noise2(p * vec2(wide, 1.) * 34. + seed * 50.);
+        if (kind == 6) t = markDays(p, wide, seed) * (.55 + .45 * worn);
+        else if (kind == 7) t = markWords(p, wide, seed, 3., .060, .70) * smoothstep(.16, .55, worn);
+        else if (kind == 8) t = markWords(p, wide, seed, 6., .055, .45);
+        else if (kind == 9) { t = markWords(p, wide, seed, 12., .062, .50); vec2 q = vec2(p.x * wide, p.y); t = max(t, markStroke(q, vec2(-.98 * wide, .940), vec2(.72 * wide, .895), .017)); }
+        else t = markWords(p, wide, seed, 3., .080, .75);
+        s.baseColor = kind == 7 ? vec3(.62, .60, .55) : kind == 6 ? vec3(.40, .39, .37) : kind == 10 ? vec3(.03) : vec3(.030, .016, .010);
+        s.roughness = kind == 8 || kind == 9 ? .6 : .95; s.alpha = cover * t * .92;
     } else {
         // A scar in stone: a pale chipped middle and cracks that run out of it.
         float r = length(p), turn = atan(p.x, p.y), chip = smoothstep(.34, .22, r * (1. + .7 * (noise2(p * 8. + seed * 30.) - .5)));

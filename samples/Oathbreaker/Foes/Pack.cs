@@ -87,7 +87,7 @@ internal sealed class Pack
         get
         {
             if (_map != null) return _map;
-            return _map = new(new(new(.34f, .92f, .34f), .36f), CollectionsMarshal.AsSpan(_world.Level.Solids), CollectionsMarshal.AsSpan(_world.Level.Ramps), 6);
+            return _map = new(new(new(.34f, .92f, .34f), .41f), CollectionsMarshal.AsSpan(_world.Level.Solids), CollectionsMarshal.AsSpan(_world.Level.Ramps), 6);
         }
     }
 

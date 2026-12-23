@@ -80,6 +80,8 @@ internal abstract class Mind : IMind
         if (Post.After is { } fact && !world.Facts.Contains(fact) && (Self.Kneels || Self.Health >= Self.HealthMost)) { Wait(); return Will; }
         Distance = Flat(Hero.Feet - self.Feet).Length() + Max(0, Abs(Hero.Feet.Y - self.Feet.Y) - 1.2f) * 2; if (Distance > 45 && !Knows) return Will;
         Pack = Pack.Of(world); Pack.Tick(); _head = (_head + 1) % _past.Length; _past[_head] = (Hero.Motion, Hero.At, Hero.Doing, Hero.Guarding, Distance);
+        // Whoever has greeted the knight knows of him.
+        if (Post.After != null && !_met) { _met = true; _notice = 1; _wary = 100; _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), Hero.Feet, World.Tick); }
         Sense(); self.Target = Knows ? Hero : null; if (Self.Motion != _motion || Self.At < _at) Changed(); (_motion, _at) = (Self.Motion, Self.At);
         _tree.Tick(this, world.Tick); return Will;
     }
@@ -108,13 +110,18 @@ internal abstract class Mind : IMind
             _notice += heard.Loudness * Post.Hears * .5f; if (heard.Loudness > .1f) { _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); _lostAt = World.Tick; }
         }
         if (Self.Doing is MantisProject.Doing.Reeling or MantisProject.Doing.Broken or MantisProject.Doing.Caught) { _notice = 1; _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); }
-        if (!Knows && _notice >= 1 && Allowed(hero.Feet)) { Knows = true; _notice = 1; Woke(); Pack.Call(Self.Feet, 13); }
+        _notice = Min(_notice, 1.5f); if (Post.Room == null) _wary = 0; else if (_seen && _notice >= 1) _wary = 100; else if (_wary > 0 && Flat(hero.Feet - Self.Feet).Length() > 9) _wary--;
+        // The keeper of a room does not forget somebody who waits before it.
+        if (_wary > 0) _notice = Max(_notice, 1);
+        if (!Knows && _notice >= 1 && Allowed(hero.Feet)) { Knows = true; _notice = 1; Woke(); if (Self.Doing != MantisProject.Doing.Caught) Pack.Call(Self.Feet, 13); }
         if (Knows && (_memory.Age(World.Tick) > Remembers || !Allowed(hero.Feet) && !Near(hero.Feet))) { Knows = false; _notice = .4f; _lostAt = World.Tick; Pack.Done(Self); _plan = null; }
     }
-    private bool _seen;
+    private bool _seen; private int _wary; private bool _met;
     protected bool Sees => _seen;
     protected virtual void Woke() { }
-    private bool Allowed(Vector3 at) => Post.Room is not { } room || at.X > room.Min.X && at.X < room.Max.X && at.Z > room.Min.Z && at.Z < room.Max.Z && at.Y > room.Min.Y - 1.5f && at.Y < room.Max.Y + 1.5f;
+    // Whoever stands right on the border is still in the room.
+    private const float Edge = .8f;
+    private bool Allowed(Vector3 at) => Post.Room is not { } room || at.X > room.Min.X - Edge && at.X < room.Max.X + Edge && at.Z > room.Min.Z - Edge && at.Z < room.Max.Z + Edge && at.Y > room.Min.Y - 1.5f && at.Y < room.Max.Y + 1.5f;
     private bool Near(Vector3 at) => Vector3.Distance(at, Self.Feet) < 4;
 
     // ------------------------------------------------------------------ walking
@@ -122,6 +129,9 @@ internal abstract class Mind : IMind
     protected static Vector3 Flat(Vector3 v) => v with { Y = 0 };
     protected Vector3 ToHero { get { var to = Flat(Hero.Feet - Self.Feet); return to.LengthSquared() > 1e-4f ? Vector3.Normalize(to) : Self.Heading; } }
     protected float Speed(Pace pace) => (pace == Pace.Sprint ? Self.Kind.Sprint : pace == Pace.Run ? Self.Kind.Run : Self.Kind.Walk) * Self.Kind.Scale;
+
+    /// <summary>Whether a straight walk leads to the knight. One who presses himself against a wall can still be reached.</summary>
+    protected bool Clear => Distance < 1.7f && _seen || Pack.Straight(Self.Feet, Hero.Feet);
 
     /// <summary>Walk to a place, around what stands in the way.</summary>
     protected void Go(Vector3 goal, Pace pace, bool faces = false, float share = 1)
@@ -152,9 +162,16 @@ internal abstract class Mind : IMind
     /// <summary>Stand at the post, or walk a round.</summary>
     protected virtual void Wait()
     {
-        if (Pack == null) return; bool rounds = Post.Round.Length > 0; var goal = rounds ? Post.Round[_leg % Post.Round.Length] : Post.At; float far = Flat(goal - Self.Feet).Length();
+        if (Pack == null) return; if (_wary > 0 && Hero.Alive) { Bar(); return; } bool rounds = Post.Round.Length > 0; var goal = rounds ? Post.Round[_leg % Post.Round.Length] : Post.At; float far = Flat(goal - Self.Feet).Length();
         if (far > .5f) { Go(goal, Pace.Walk, false, .7f); return; }
         if (rounds && World.Tick % 240 == Self.Id.Length * 7) _leg++; if (!rounds) Will = Will with { Face = Self.Feet + Turn.Heading(Post.Yaw) * 4 };
+    }
+
+    /// <summary>It sees the knight in a place to which it does not follow him: it comes to the end of its room and holds its guard there.</summary>
+    private void Bar()
+    {
+        var near = Hero.Feet - ToHero * 3.2f; near.Y = Self.Feet.Y; bool comes = Flat(Hero.Feet - Self.Feet).Length() > 3.7f && Pack.Straight(Self.Feet, near) && Allowed(Self.Feet + ToHero * .5f);
+        Self.Ready = true; Will = Will with { Move = comes ? new Vector2(ToHero.X, ToHero.Z) * .8f : default, Pace = Pace.Walk, Face = Hero.Middle, Guard = Self.Kind.CanGuard && Distance < 8 };
     }
 
     // ------------------------------------------------------------------ attacks
