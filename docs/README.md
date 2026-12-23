@@ -47,6 +47,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
+- [Motion matching](motion-matching.md) for natural starts, stops and turns
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
 - [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
