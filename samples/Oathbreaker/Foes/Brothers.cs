@@ -211,7 +211,7 @@ internal static class Brothers
     }
     public static readonly Kind Office = Swordsman.Kind with
     {
-        Mail = 1, StaminaBack = 38,
+        Mail = 1, Unstopped = false, StaminaBack = 38,
         Name = "toma", Scale = 1.02f, Health = 500, Might = .64f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, BrokenFor = 150, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
         Moves = Kind.Book(Late(Swordsman.Cut1, 6, 13, 17), Late(Swordsman.Cut2, 5, 8, 17), Late(Swordsman.Cut3, 11, 12, 27), Late(Swordsman.Heavy, 15, 9, 32) with { Charge = (24, 34) }, Late(Swordsman.Bash, 4, 9, 7), Late(Swordsman.Thrust, 8, 12, 21), Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "cut1", [(Act.Heavy, When.Stand)] = "heavy", [(Act.Bash, When.Stand)] = "bash", [(Act.SpecialA, When.Stand)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },

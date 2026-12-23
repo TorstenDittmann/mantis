@@ -67,6 +67,8 @@ internal sealed record Kind(string Name)
     public (Vector3 Left, Vector3 Right) CalmFeet { get; init; } = (new(.11f, .02f, 9), new(-.11f, -.03f, -12));
     /// <summary>How much of a load the body carries, from 0 to 1: standing it breathes deep and shifts from one leg to the other.</summary>
     public float Heavy { get; init; }
+    /// <summary>No guard and no stone throws his blade back. They only slow it down, and he finishes every blow.</summary>
+    public bool Unstopped { get; init; }
     /// <summary>Half the width of the track the feet run on.</summary>
     public float Track { get; init; } = .085f;
 
