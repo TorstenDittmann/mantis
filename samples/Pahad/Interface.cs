@@ -6,7 +6,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>Cards like cut paper, marigolds for the count, and short sentences where they matter.</summary>
-internal sealed class Interface
+internal sealed partial class Interface
 {
     private static readonly Vector4 Paper = new(.985f, .95f, .875f, .97f), Ink = new(.26f, .16f, .1f, 1), Quiet = new(.26f, .16f, .1f, .66f), Gold = new(.97f, .58f, .09f, 1),
         Deep = new(.8f, .33f, .06f, 1), Leaf = new(.36f, .5f, .2f, 1), Edge = new(.62f, .45f, .28f, .38f), White = new(1, .98f, .93f, 1), Red = new(.76f, .2f, .13f, 1);
@@ -58,7 +58,8 @@ internal sealed class Interface
         _tick = tick;
         _hud.Begin(aspect);
         var view = scene.ViewProjection;
-        switch (game.Phase)
+        if (game.Raid is { } raid) Dream(game, raid);
+        else switch (game.Phase)
         {
             case Phase.Title: Title(game); break;
             case Phase.Feast: Feast(game); break;

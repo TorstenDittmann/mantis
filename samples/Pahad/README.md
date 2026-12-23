@@ -19,7 +19,7 @@ A cosy village builder of about ten minutes, on a terraced hillside in Nepal. Pi
 | Right drag, wheel | Two fingers | Turn and zoom |
 | Z | The bent arrow | Take the last piece back |
 
-The village is kept on your own device.
+The village is kept on your own device. It sleeps well unless somebody types `fps`.
 
 From the repository root, play in a native window.
 
@@ -45,6 +45,7 @@ There is no model, picture or recording in the project. The only files from else
 | [Craft.cs](Craft.cs), [Models.cs](Models.cs) | Every model, built from boxes, posts and leaves |
 | [Brook.cs](Brook.cs) | The stream: a [river](../../docs/water.md#add-a-river) that rests in a pool on every terrace, the falls between them, foam and spray |
 | [View.cs](View.cs), [Interface.cs](Interface.cs), [Icons.cs](Icons.cs) | The picture, the cards and their little turning models |
+| [Dream.cs](Dream.cs), [Raid.cs](Raid.cs), [Rubble.cs](Rubble.cs), [DreamView.cs](DreamView.cs) | What happens after that word. Every model comes apart along the stones, beams and tiles it was built from, and the loose ones are [rigid bodies](../../docs/physics.md#rigid-bodies). |
 | [Sounds.cs](Sounds.cs) | The flute, the drums, the bells, the brook and the birds |
 | [Route.cs](Route.cs) | A whole year, played by steering a pointer. `mantis run --project samples/Pahad --verify --expect-complete` checks it without a screen. |
 

@@ -8,8 +8,9 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
-    const { buttons, current, escapePauses, freePointer, render } = settings(game);
-    const pointer = freePointer ? point() : null;
+    const { buttons, current, freePointer, render } = settings(game);
+    // The game says whether the pointer is free, and can change its mind while it runs.
+    let free = false, spot = null, pointer = null;
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
     const editor = document.createElement('input');
@@ -70,6 +71,25 @@ export function bindCommands(canvas, game, host) {
         else if (host.active()) canvas.focus({ preventScroll: true });
     }
 
+    // Let go of the pointer or take it. The key or click that made the game change its mind lets the page ask for it.
+    function syncPointer(next) {
+        if (next === free) return;
+        free = next;
+        if (free) spot ??= point();
+        pointer = free ? spot : null;
+        clear();
+        canvas.style.cursor = free ? 'default' : '';
+        if (!free && host.active()) lock();
+    }
+
+    function lock() {
+        if (locked() || requesting) return;
+        if (!canvas.requestPointerLock) return denied();
+        requesting = true;
+        try { canvas.requestPointerLock()?.catch(denied); }
+        catch { denied(); }
+    }
+
     function commitText() {
         if (editor.value && !editor.hidden) game.InputText('input', editor.value);
         editor.value = '';
@@ -114,6 +134,7 @@ export function bindCommands(canvas, game, host) {
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
         syncText();
+        syncPointer(game.FreePointer());
         return tick;
     }
 
@@ -122,7 +143,7 @@ export function bindCommands(canvas, game, host) {
         const code = e.code;
         if (code === 'Escape') {
             clear();
-            if (escapePauses && host.active()) pressed |= buttons.Pause;
+            if (game.EscapePauses() && host.active()) pressed |= buttons.Pause;
             else canvas.blur();
             return;
         }
@@ -130,6 +151,11 @@ export function bindCommands(canvas, game, host) {
         if (e.target.closest('button') && code === 'Space' || enter(code) && e.target !== canvas && e.target !== document.body) return;
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
+        // A game that hears letters also gets the ones that mean something to this page.
+        if (/^[a-z]$/i.test(e.key) && game.HearsLetters() && (host.active() || bound(code) && host.activate())) {
+            if (!e.repeat) game.InputText('input', e.key.toLowerCase());
+            if (!bound(code)) return e.preventDefault();
+        }
         if (bound(code)) {
             if (!e.repeat && host.activate()) {
                 keys.add(code);
@@ -169,7 +195,7 @@ export function bindCommands(canvas, game, host) {
         if (!locked()) {
             clear();
             // The browser takes Escape for itself while it holds the pointer, so losing the pointer means Escape.
-            if (escapePauses && host.active()) pressed |= buttons.Pause;
+            if (!free && game.EscapePauses() && host.active()) pressed |= buttons.Pause;
         }
         else if (!host.active()) document.exitPointerLock();
         hint.textContent = locked() ? 'Esc to release' : 'Click to look';
@@ -185,11 +211,7 @@ export function bindCommands(canvas, game, host) {
         e.preventDefault();
         if (current['Mouse' + e.button]) keys.add('Mouse' + e.button);
         merge();
-        if (pointer || locked() || requesting) return;
-        if (!canvas.requestPointerLock) return denied();
-        requesting = true;
-        try { canvas.requestPointerLock()?.catch(denied); }
-        catch { denied(); }
+        if (!pointer) lock();
     };
     window.addEventListener('mouseup', e => { if (keys.delete('Mouse' + e.button)) merge(); });
     window.addEventListener('mousemove', e => {
@@ -242,9 +264,8 @@ export function bindCommands(canvas, game, host) {
             lifted = true;
             hold();
         };
-        canvas.style.cursor = 'default';
         canvas.addEventListener('pointerdown', e => {
-            if (e.pointerType !== 'touch' || fingers.size > 1 || !host.activate()) return;
+            if (!free || e.pointerType !== 'touch' || fingers.size > 1 || !host.activate()) return;
             e.preventDefault();
             canvas.setPointerCapture(e.pointerId);
             fingers.set(e.pointerId, place(e.clientX, e.clientY));
@@ -253,6 +274,7 @@ export function bindCommands(canvas, game, host) {
             hold();
         });
         canvas.addEventListener('pointermove', e => {
+            if (!free) return;
             if (e.pointerType === 'touch') {
                 if (!fingers.has(e.pointerId)) return;
                 fingers.set(e.pointerId, place(e.clientX, e.clientY));
@@ -268,6 +290,7 @@ export function bindCommands(canvas, game, host) {
         canvas.addEventListener('pointerup', lift);
         canvas.addEventListener('pointercancel', lift);
         canvas.addEventListener('wheel', e => {
+            if (!free) return;
             e.preventDefault();
             wheel -= e.deltaY / (e.deltaMode === 0 ? 100 : 3);
         }, { passive: false });
@@ -303,11 +326,12 @@ export function bindCommands(canvas, game, host) {
         help.showModal();
     };
     help.onclose = () => { if (resume) host.pause(); };
+    syncPointer(freePointer);
     return { clear, poll, advance, syncText };
 }
 
 function settings(game) {
-    const { storage, defaults, choices, buttons, escapePauses, freePointer } = JSON.parse(game.CommandOptions());
+    const { storage, defaults, choices, buttons, freePointer } = JSON.parse(game.CommandOptions());
     const get = id => document.getElementById(id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
@@ -401,5 +425,5 @@ function settings(game) {
         apply(defaults);
         status('Could not read saved controls. Using project defaults.');
     }
-    return { current, buttons, escapePauses, freePointer, render };
+    return { current, buttons, freePointer, render };
 }

@@ -299,7 +299,6 @@ internal static partial class Program
             ["defaults"] = game.Bindings.ToJson(),
             ["buttons"] = buttons,
             ["choices"] = choices,
-            ["escapePauses"] = game.EscapePauses,
             ["freePointer"] = game.FreePointer
         }.ToJsonString();
     }
@@ -354,10 +353,19 @@ internal static partial class Program
     public static bool WantsTextInput() => _session.Game is CommandGame { WantsTextInput: true, IsComplete: false };
 
     [JSExport]
+    public static bool HearsLetters() => _session.Game is CommandGame { HearsLetters: true, IsComplete: false };
+
+    [JSExport]
+    public static bool FreePointer() => _session.Game is CommandGame { FreePointer: true };
+
+    [JSExport]
+    public static bool EscapePauses() => _session.Game is CommandGame { EscapePauses: true };
+
+    [JSExport]
     public static void InputText(string key, string value)
     {
         if (key == "clear") Text.Clear();
-        else if (WantsTextInput())
+        else if (WantsTextInput() || HearsLetters())
         {
             switch (key)
             {
@@ -415,8 +423,10 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
+            bool editing = WantsTextInput();
+            if (!editing && HearsLetters()) command = command with { Text = Text.Take() };
             if (!_session.StepCommand(command)) break;
-            if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
+            if (editing && command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
         return Stepped(_session.Game.Tick - before);

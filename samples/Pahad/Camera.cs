@@ -68,6 +68,15 @@ public sealed partial class ProjectGame
 
     internal CameraPose View(float blend)
     {
+        if (_raid != null) return _raid.Pose(blend);
+        var pose = Above(blend);
+        // Waking up is a flight back to where the dream began.
+        float up = Math.Clamp((Tick - 1 + blend - _wokeTick) / 40, 0, 1);
+        return up >= 1 ? pose : CameraPose.Lerp(_wokeFrom, pose with { Target = pose.Eye + Vector3.Normalize(pose.Target - pose.Eye) }, up * up * (3 - 2 * up));
+    }
+
+    private CameraPose Above(float blend)
+    {
         var (a, b) = (_lastLook, _look);
         return Pose(new(Vector2.Lerp(a.Focus, b.Focus, blend), float.Lerp(a.Height, b.Height, blend), float.Lerp(a.Yaw, b.Yaw, blend),
             float.Lerp(a.Pitch, b.Pitch, blend), float.Lerp(a.Distance, b.Distance, blend), float.Lerp(a.Vista, b.Vista, blend)), TickAt(blend));

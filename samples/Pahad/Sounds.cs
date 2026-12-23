@@ -12,6 +12,7 @@ public sealed partial class ProjectGame
     {
         get
         {
+            if (_raid?.Pose(1) is { } eyes) return new(eyes.Eye, Vector3.Normalize(Vector3.Cross(eyes.Target - eyes.Eye, Vector3.UnitY)));
             var pose = Pose(_look, Tick);
             var ahead = pose.Target - pose.Eye;
             // The ear is between the camera and the village, so near things sound near.
@@ -22,8 +23,27 @@ public sealed partial class ProjectGame
     public override SpatialSound? SpatialSoundFor(GameEvent item)
     {
         SpatialSound Quiet(SoundClip clip, float volume, float pitch = 1) => new(clip, Volume: volume, Group: AudioGroup.UI, Pitch: pitch);
+        if (_raid is { } raid && raid.Heard.TryGetValue(item.ObjectId, out var there))
+        {
+            float vary = .92f + .16f * (Tick * 7919 % 97 / 97f);
+            SpatialSound From(SoundClip clip, float volume, float near = 9, float pitch = 1) => new(clip, there, volume, ReferenceDistance: near, MaxDistance: 140, Pitch: pitch * vary);
+            switch (item.Kind)
+            {
+                case "launch": return Quiet(Clips.Launch, .55f, vary) with { Group = AudioGroup.Effects };
+                case "crack": return Quiet(Clips.Crack, .34f, vary) with { Group = AudioGroup.Effects };
+                case "blast": return From(Clips.Boom, 1, 16) with { Priority = 5 };
+                case "skyburst": return From(Clips.Boom, .7f, 16, 1.5f);
+                case "collapse": return From(Clips.Crumble, .95f, 13) with { Priority = 4 };
+                case "thud": return From(Clips.Stone, .5f, 6, .7f);
+                case "yelp": return From(Clips.Yelp, .5f, 8, .85f + .45f * (Tick * 31 % 17 / 17f));
+                case "step": return Quiet(Clips.Step, .16f, vary) with { Group = AudioGroup.Effects };
+                case "wade": return Quiet(Clips.Splash, .12f, 1.5f * vary) with { Group = AudioGroup.Effects };
+            }
+        }
         switch (item.Kind)
         {
+            case "dream": return Quiet(Clips.Bowl, .7f, .5f);
+            case "woke": return Quiet(Clips.Bowl, .6f, 1.5f);
             case "picked": return Quiet(Clips.Tock, .35f, 1.15f);
             case "dropped" or "hour": return Quiet(Clips.Tock, .3f, .85f);
             case "turned": return Quiet(Clips.Tock, .3f, 1.4f);
@@ -46,13 +66,14 @@ public sealed partial class ProjectGame
 
     public override void Loops(AudioLoops loops)
     {
-        bool feast = _phase == Phase.Feast && Since > 330;
+        bool feast = _raid == null && _phase == Phase.Feast && Since > 330;
         loops.Add("wind", new(Clips.Wind, Volume: .1f + .03f * Sin(Tick * .011f), Group: AudioGroup.Ambience));
         loops.Add("stream", new(Clips.Brook, Hill.On(new(Hill.StreamX(2), 2)), .32f, ReferenceDistance: 9, MaxDistance: 90, Group: AudioGroup.Ambience));
         loops.Add("fall", new(Clips.Brook, Hill.On(new(Hill.StreamX(-47), -47)), .6f, ReferenceDistance: 14, MaxDistance: 130, Group: AudioGroup.Ambience, Pitch: .62f));
         if (_hour is > 6 and < 17.6f) loops.Add("birds", new(Clips.Birds, Hill.On(Hill.Heart, 7), .3f, ReferenceDistance: 16, MaxDistance: 100, Group: AudioGroup.Ambience));
         else loops.Add("crickets", new(Clips.Crickets, Volume: .1f, Group: AudioGroup.Ambience));
-        if (feast) loops.Add("dance", new(Clips.Dance, Volume: .5f * Min(1, (Since - MarchStart) / 90f), Group: AudioGroup.Music));
+        if (_raid != null) loops.Add("dance", new(Clips.Dance, Volume: _raid.Paused ? .12f : .34f, Group: AudioGroup.Music));
+        else if (feast) loops.Add("dance", new(Clips.Dance, Volume: .5f * Min(1, (Since - MarchStart) / 90f), Group: AudioGroup.Music));
         else loops.Add("flute", new(Clips.Flute, Volume: .3f * (_phase == Phase.Feast ? Max(0, 1 - Since / 250f) : 1), Group: AudioGroup.Music));
     }
 
@@ -72,6 +93,18 @@ public sealed partial class ProjectGame
             Wind = Loop(7, 11, (t, noise) => .5f * noise.Low(260 + 110 * Sin(Tau * t / 7)) * (1 + .4f * Sin(Tau * t / 3.5f))),
             Brook = Loop(5, 12, (t, noise) => .12f * noise.High() + .34f * noise.Low(1000 + 360 * Sin(Tau * t * .6f) + 200 * Sin(Tau * t * 2.2f))),
             Crickets = Loop(3, 13, (t, _) => .35f * Sin(Tau * 4150 * t) * Pow(Max(0, Sin(Tau * 17 * t)), 2) * (Sin(Tau * t / 1.5f) > .1f ? 1 : 0)),
+            Launch = Make(.7f, 31, (t, noise) => .8f * noise.Low(900 + 5200 * t) * Exp(-t * 5) * Min(1, t * 90) + .8f * Sin(Tau * (150 * t - 90 * t * t)) * Exp(-t * 17)),
+            Crack = Make(.22f, 32, (t, noise) => 1.3f * noise.High() * Exp(-t * 60) + .9f * noise.Low(1900) * Exp(-t * 32) + .5f * Sin(Tau * 210 * t) * Exp(-t * 38)),
+            Boom = Make(2.6f, 33, (t, noise) => 1.5f * Sin(Tau * (34 * t + 60 * (1 - Exp(-t * 17)) / 17)) * Exp(-t * 3.1f) + 1.7f * noise.Low(2600 * Exp(-t * 7) + 90) * Exp(-t * 3.4f) + .8f * noise.High() * Exp(-t * 45) + .35f * noise.Low(160) * Exp(-t * 1.4f)),
+            Crumble = Make(2.8f, 34, (t, noise) => noise.Low(420 + 900 * Exp(-t * 2)) * Min(1, t * 6) * Exp(-t * 1.5f) * (.55f + .75f * Pow(Abs(Sin(t * 23 + 3 * Sin(t * 7))), 5)) + .5f * Sin(Tau * 47 * t) * Exp(-t * 2.4f)),
+            Yelp = Make(.42f, 35, (t, noise) =>
+            {
+                // A voice: a buzz that rises and falls, through an open mouth.
+                float phase = Tau * (430 * t + 520 * t * t - 900 * t * t * t), buzz = 0;
+                for (int k = 1; k < 12; k++) buzz += Sin(phase * k) / k * (Exp(-Pow((430 * k - 950) / 420, 2)) + .5f * Exp(-Pow((430 * k - 2500) / 600, 2)) + .12f);
+                return (buzz * 1.1f + .05f * noise.High()) * Min(1, t * 40) * Min(1, (.42f - t) * 9);
+            }),
+            Step = Make(.16f, 36, (t, noise) => noise.Low(900) * Exp(-t * 42) + .3f * noise.High() * Exp(-t * 90)),
             Birds = Chirps(),
             Flute = Song(),
             Dance = Drums();

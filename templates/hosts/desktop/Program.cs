@@ -156,7 +156,7 @@ try
         throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
-        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses, project.FreePointer) : null;
+        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses) { Free = project.FreePointer } : null;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
         ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0,
@@ -452,12 +452,15 @@ try
                     else if (key is "doubleclick" or "c" or "home" && input.Value != 0) game.ViewerOrbit = default;
                     continue;
                 }
+                // A game that hears letters also gets the ones that mean something to this window.
+                bool heard = controls != null && input.Text is [_] && game is CommandGame { HearsLetters: true, IsComplete: false };
+                if (heard) controls!.Type(input.Text!);
                 if (input.Value != 0 && key == "m")
                 {
                     sound?.ToggleMute();
                     continue;
                 }
-                if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
+                if (input.Value != 0 && (key == "p" && (!heard || follow) || key == (controls == null ? "r" : "backspace")))
                 {
                     sound?.Stop();
                     pending.Clear();
@@ -520,6 +523,11 @@ try
                 {
                     held = true;
                     break;
+                }
+                if (controls != null && game is CommandGame changed)
+                {
+                    if (controls.Free != changed.FreePointer) host.FreePointer = controls.Free = changed.FreePointer;
+                    controls.EscapePauses = changed.EscapePauses;
                 }
                 if (controls != null && editing != Editing())
                 {
@@ -839,16 +847,40 @@ internal sealed class LiveControls
     private readonly Dictionary<string, (string Action, PlayerButtons Button)> _controls;
     private readonly HashSet<string> _directions = [];
 
-    private readonly bool _free;
+    /// <summary>Follow the pointer's place instead of its motion.</summary>
+    public bool Free
+    {
+        get;
+        set
+        {
+            field = value;
+            _mouseX = _mouseY = _wheel = 0;
+        }
+    }
+    /// <summary>Whether Escape is the Pause button.</summary>
+    public bool EscapePauses
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (value) _controls["escape"] = ("Pause", PlayerButtons.Pause);
+            else
+            {
+                _controls.Remove("escape");
+                if (_down.Remove("escape")) ButtonsChanged();
+            }
+        }
+    }
     private double _wheel;
     private (double X, double Y)? _pointer;
 
-    public LiveControls(CommandBindings bindings, bool escapePauses = false, bool freePointer = false)
+    public LiveControls(CommandBindings bindings, bool escapePauses = false)
     {
-        _free = freePointer;
         _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
-        if (escapePauses) _controls["escape"] = ("Pause", PlayerButtons.Pause);
+        EscapePauses = escapePauses;
         // Enter confirms a menu, as Space does.
         _controls.TryAdd("return", ("Jump", PlayerButtons.Jump));
         _controls.TryAdd("kpenter", ("Jump", PlayerButtons.Jump));
@@ -874,6 +906,9 @@ internal sealed class LiveControls
         _held = _pressed = _released = 0;
         _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = _wheel = 0;
     }
+
+    /// <summary>A letter for a game that hears them while it is played.</summary>
+    public void Type(string letter) => _text.Append(letter);
 
     /// <summary>Where a free pointer is, in pixels from the top left. Outside the view there is none.</summary>
     public void Point((double X, double Y)? at, int width, int height) => _pointer =
@@ -904,7 +939,7 @@ internal sealed class LiveControls
             case "wheel":
                 _wheel = Math.Clamp(_wheel + value, -8, 8);
                 return true;
-            case "motion" when _free: return false;
+            case "motion" when Free: return false;
             case "motion":
                 _mouseX += value;
                 _mouseY += input.Y;
@@ -949,8 +984,8 @@ internal sealed class LiveControls
             Math.Clamp(Axis("Forward") - Axis("Backward") - _leftY, -1, 1),
             .002 * _mouseX + .05 * _rightX, -.002 * _mouseY - .05 * _rightY,
             Axis("LeanRight") - Axis("LeanLeft"),
-            _held, _pressed, _released);
-        if (_free)
+            _held, _pressed, _released) { Text = _text.Take() };
+        if (Free)
         {
             // At most one wheel step per tick, so a fast spin keeps its length.
             double step = Math.Clamp(_wheel, -1, 1);

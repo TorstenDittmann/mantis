@@ -19,9 +19,18 @@ public sealed partial class NativeHost
     private bool _dragging;
     /// <summary>
     /// Leave the pointer visible and free during player input and report wheel steps. Read its place from
-    /// <see cref="Window"/>. Set before the first poll.
+    /// <see cref="Window"/>. It can change while the window is open.
     /// </summary>
-    public bool FreePointer { get; set; }
+    public bool FreePointer
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            if (_playerInput && _focused && !_editing) _platformWindow!.RelativeMouse = !value;
+        }
+    }
     private long _lastClick = long.MinValue;
     private const double DoubleClickMs = 500;
 
@@ -120,8 +129,12 @@ public sealed partial class NativeHost
                     break;
                 case var _ when _editing: break;
                 case EventKind.KeyDown or EventKind.KeyUp when _focused && !e.Repeat:
-                    // Physical keys, so bindings keep their positions on every layout.
-                    yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0);
+                    // Physical keys, so bindings keep their positions on every layout. Text follows the printed letters.
+                    string printed = e.LayoutKey.ToString().ToLowerInvariant();
+                    yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0)
+                    {
+                        Text = type == EventKind.KeyDown && printed is [>= 'a' and <= 'z'] ? printed : null
+                    };
                     break;
                 case EventKind.MouseWheel when _focused && FreePointer && e.Y != 0:
                     yield return new("wheel", e.Y);

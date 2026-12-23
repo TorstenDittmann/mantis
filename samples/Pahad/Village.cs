@@ -274,11 +274,17 @@ internal sealed class Villager
     /// <summary>One while walking and zero at rest, with a smooth change.</summary>
     public float Pace, LastPace;
     public bool Dancing, Marching;
+    /// <summary>Height over the ground and the turn of a somersault, for somebody whom a blast has thrown.</summary>
+    public float Up, LastUp, Spin, LastSpin;
+    public Vector2 Thrown;
+    public float Rise;
+    /// <summary>Ticks of running that are left.</summary>
+    public int Scared;
     private Vector2[] _way = [];
     private Piece? _place;
     private int _next, _rest;
 
-    public void Remember() => (Last, LastFacing, LastStride, LastPace) = (At, Facing, Stride, Pace);
+    public void Remember() => (Last, LastFacing, LastStride, LastPace, LastUp, LastSpin) = (At, Facing, Stride, Pace, Up, Spin);
 
     /// <summary>In the procession: keep up with a place in the line.</summary>
     public void March(Vector2 to)
@@ -362,6 +368,47 @@ internal sealed class Villager
         }
         (_way, _next, _place) = (Roads.Between(from, goal), 0, goal);
         if (_way.Length == 0) _rest = 60;
+    }
+
+    /// <summary>Away from the noise, around whatever stands in the way.</summary>
+    public void Flee(Vector2 from, IReadOnlyList<Piece> pieces)
+    {
+        Remember();
+        (_way, _place, Dancing, Marching) = ([], Home, false, false);
+        if (Up > 0 || Rise > 0)
+        {
+            Rise -= .0055f;
+            Up = Max(0, Up + Rise);
+            Spin += .16f;
+            if (Up == 0) (Rise, Spin, LastSpin) = (0, 0, 0);
+            Keep(At + Thrown, pieces);
+            return;
+        }
+        Scared--;
+        var away = At - from;
+        float a = Atan2(away.X, away.Y) + .7f * Sin(Seed + Scared * .021f), speed = .07f + Seed % 6 * .006f;
+        var before = At;
+        Vector2 way = new(Sin(a), Cos(a));
+        Keep(At + way * speed, pieces);
+        // Whoever runs into something slides along it.
+        if (Vector2.Distance(before, At) < speed * .4f) Keep(At + new Vector2(way.Y, -way.X) * speed * (Seed % 2 * 2 - 1), pieces);
+        Turn(At - before);
+        Stride += speed * 4.8f;
+        Pace += (1 - Pace) * .2f;
+    }
+
+    private void Keep(Vector2 to, IReadOnlyList<Piece> pieces)
+    {
+        foreach (var p in pieces)
+        {
+            var gap = to - p.At;
+            float far = gap.Length(), reach = Rules.Reach(p.Kind) * .9f;
+            if (p.Kind is not Kind.Field && far < reach && far > .01f) to = p.At + gap / far * reach;
+        }
+        float middle = Hill.StreamX(to.Y);
+        bool bridge = Abs(to.Y - Hill.BridgeZ) < .8f;
+        if (!bridge && Abs(to.X - middle) < 2.2f) to.X = middle + CopySign(2.2f, At.X - middle);
+        if (Hill.Inside(Hill.Lands, to) > 1) At = to;
     }
 
     private void Turn(Vector2 way)

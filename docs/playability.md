@@ -26,6 +26,12 @@ A builder, a board game or a card game needs the pointer itself, not how far it 
 
 The numbers mean the same ray at every window size, so a recorded session picks the same things on every screen. Compute the ray from the camera of the tick, not from the drawn one, and place buttons around the middle of the view in the same units. [Pahad](../samples/Pahad/Camera.cs) does both and records its own replay by [steering a pointer](../samples/Pahad/Route.cs).
 
+`FreePointer` can change while the game runs. A map then frees the pointer and a walk takes it back, and the commands carry relative motion again. A browser only hands over the pointer after a key or a click, so tell the player to click if nothing turns. `EscapePauses` is followed in the same way.
+
+## Hear a word
+
+Override `CommandGame.HearsLetters` to return true and the hosts put typed letters into `PlayerCommand.Text`, one per tick and in lower case, while every control keeps working. Collect them in `OnCommand` for a cheat or a secret. The letters follow the player's keyboard layout, while the bindings follow the keys' positions. P then goes to the game instead of the host. [Pahad](../samples/Pahad/Dream.cs) waits for one word.
+
 ## Edit one line
 
 Override `CommandGame.WantsTextInput` to return true while an in-game field is active. Render the draft and edit it in `OnCommand`. Include the draft, editing flag, menu focus and any navigation latch in checkpoints if your game uses them. An example with `System.Text` and a draft stored as `List<Rune>` follows.

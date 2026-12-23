@@ -6,18 +6,18 @@
   },
   "surfaces": {
     "bush": "Prepared/f4e6f4ef4831712ab9b8cfc64b8a148afa625f1253fa589f8cc8bc0cc29ded24.surface",
-    "craft": "Prepared/a45bc4295dba708ed85419e8fbb6af397b6621e435676bd0450e5a5cc8514d96.surface",
+    "craft": "Prepared/4eee645c100691101b8c1212749e341306f1576f1bb89ca88dfe6643532acc5f.surface",
     "fall": "Prepared/736445e1f0a742b005bd0b42fad52150452f0a8101e62242f90cf448bf5cdcc6.surface",
     "far": "Prepared/84ab9255fb684c73f39bbd6a390de4a0cf208739303e75259cfca406f828f3b0.surface",
-    "flag": "Prepared/94ac85163d741b56ffd01fbeb2d830cb9782d8fc96176fbb8fbe0c2a9005de8c.surface",
+    "flag": "Prepared/702c9438894d8546ec55e742498a06f0f31988fb3887202551c865ad9607729d.surface",
     "foam": "Prepared/5fc4042b61825c7987e3cd981bc3c7a94eac27d6cd1deeb9062bcb6cb0f81e5e.surface",
     "grass": "Prepared/bc874042b9c0d358246986611816d0c7fae19412630dbbd3a5590c43abf92887.surface",
     "ground": "Prepared/b756d56b37c3f59a59285325c74b434772c9366b5008b3ebab1923fae96447c0.surface",
     "leaf": "Prepared/101d65299d56d6824f4b42f887ccc280aa8208c54c5d4735a1a27e33a1a0b2cd.surface",
     "mist": "Prepared/33d23b213bcc2f3cbf083c77ac31c5cb2560ed466541562d2aff841c32acab21.surface",
     "peaks": "Prepared/c21b548154230ef046e5970ae6a9d89b001a31a7711b4185b5593ed1cfd43503.surface",
-    "stones": "Prepared/11a1047524a113ae8e2cb7a131e80729fd22ed1412ded838af762cfc4fe30f39.surface",
-    "trunk": "Prepared/d3c72b20f1b9f1f556116030656db4ef6a2f682d01a1db08868e97ec1335abf5.surface"
+    "stones": "Prepared/0d4448f31fe143032e2fc6ae53caa0b5525137070113760ce6b75183b78ad823.surface",
+    "trunk": "Prepared/bc2f82391f200d26e83f5fc4e263bfc8ea941343b9138a4a93c8449da77a5a4b.surface"
   },
   "globals": {
     "mood": [

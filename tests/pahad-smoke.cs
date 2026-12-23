@@ -1,7 +1,9 @@
 // Play a year of Pahad on the CPU: the replay reaches the festival, every piece earns something, and a piece can be taken
-// back with everything it changed.
+// back with everything it changed. The word "fps" starts a dream that breaks buildings the same way every time and leaves
+// the village as it was.
 // Usage: dotnet run tests/pahad-smoke.cs [-- FOLDER]
-// With FOLDER, a web export of samples/Pahad, check the free pointer in a browser too: a mouse, the wheel, a finger and a pinch.
+// With FOLDER, a web export of samples/Pahad, check the free pointer in a browser too: a mouse, the wheel, a finger and a pinch,
+// and that the word lets the game take the pointer and give it back.
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Pahad/Game.csproj
 #:property PublishAot=false
@@ -53,7 +55,49 @@ return await Check.Run(async () =>
     var after = Kept(again);
     Check.That(JsonNode.DeepEquals(before, after), $"{before}\n{after}");
     Console.WriteLine($"{pieces} pieces, {marigolds} marigolds, {game.State["village"]!["finds"]} finds in {game.Tick} ticks.");
+
+    // Dream twice from the same village.
+    other.StepCommand(default);
+    var awake = Kept(again);
+    var first = Dream(again, other);
+    Check.That(JsonNode.DeepEquals(awake, Kept(again)), "the dream changed the village");
+    var third = new ProjectGame();
+    var last = new GameSession(third);
+    last.ConfigureCheckpoints(maxCount: 0);
+    while (third.Tick < 100) last.StepCommand(default);
+    awake = Kept(third);
+    var second = Dream(third, last);
+    Check.That(JsonNode.DeepEquals(awake, Kept(third)), "the dream changed an empty hill");
+    third = new();
+    last = new(third);
+    last.ConfigureCheckpoints(maxCount: 0);
+    while (third.Tick < 100) last.StepCommand(default);
+    Check.That(JsonNode.DeepEquals(second, Dream(third, last)), "two dreams differ");
+    Console.WriteLine($"Dreamt twice: {first["broken"]} and {second["broken"]} pieces broke loose.");
     if (args.Length > 0) await Pointer(Path.GetFullPath(args[0]));
+
+    // Shoot at whatever is ahead while turning slowly, take a breath, and wake up by typing or by a second Escape.
+    static JsonNode Dream(ProjectGame game, GameSession session)
+    {
+        Type(session);
+        Check.That(!game.FreePointer && game.EscapePauses, "the word does nothing");
+        for (int i = 0; i < 420; i++)
+            session.StepCommand(new(MoveY: i > 360 ? 1 : 0, LookX: .012 * Math.Cos(i * .05), Held: i % 120 > 90 ? PlayerButtons.Aim : PlayerButtons.Fire, Pressed: i % 70 == 0 ? PlayerButtons.Jump : 0));
+        var dream = game.State["dream"]!.DeepClone();
+        Check.That((int)dream["broken"]! > 40 && (int)dream["down"]! > 0, dream);
+        session.StepCommand(new(Pressed: PlayerButtons.Pause));
+        Check.That((bool)game.State["dream"]!["paused"]!, "Escape does not pause");
+        for (int i = 0; i < 20; i++) session.StepCommand(default);
+        if (game.Tick % 2 == 0) session.StepCommand(new(Pressed: PlayerButtons.Pause));
+        else Type(session);
+        Check.That(game.State["dream"] == null && game.FreePointer, "nobody woke up");
+        return dream;
+    }
+
+    static void Type(GameSession session)
+    {
+        foreach (char letter in "fps") session.StepCommand(new() { Text = new(letter) });
+    }
 
     static JsonNode Kept(ProjectGame game)
     {
@@ -123,6 +167,23 @@ static async Task Pointer(string export)
     for (int i = 0; i < 12; i++) await Input();
     Check.That(Number(await Input(), "lean") == 0, "the wheel does not stop");
 
+    // The word takes the pointer, and typed again it gives it back.
+    async Task<bool> Dreaming() => (await page.EvaluateAsync<string>("JSON.stringify(snapshot().state.dream ?? null)")) != "null";
+    async Task Word()
+    {
+        foreach (string letter in new[] { "f", "p", "s" }) await page.Keyboard.PressAsync(letter);
+        for (int i = 0; i < 5; i++) await Input();
+    }
+    await Word();
+    Check.That(await Dreaming(), "typing does not start the dream");
+    Check.That((await Input())["absoluteLook"] == null, "the pointer is still free");
+    await Word();
+    Check.That(!await Dreaming(), "typing does not end the dream");
+    Check.That(await page.EvaluateAsync<bool>("document.pointerLockElement === null"), "the page kept the pointer");
+    (px, py) = Place(.1, .1);
+    await page.Mouse.MoveAsync(px, py);
+    At(await Input(), .1, .1);
+
     // Two fingers that move apart.
     var touch = await context.NewCDPSessionAsync(page);
     Task Fingers(string type, params (double X, double Y)[] at) => touch.SendAsync("Input.dispatchTouchEvent", new()
@@ -143,5 +204,5 @@ static async Task Pointer(string export)
     finger = await Input();
     Check.That(finger["held"] == null && finger["absoluteLook"] == null, finger);
     Check.That(errors.Count == 0, string.Join('\n', errors));
-    Console.WriteLine("Passed the free pointer in a browser: mouse, wheel, finger and pinch.");
+    Console.WriteLine("Passed the free pointer in a browser: mouse, wheel, finger, pinch and the word that takes it.");
 }

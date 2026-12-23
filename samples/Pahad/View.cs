@@ -8,7 +8,7 @@ using static System.Numerics.Matrix4x4;
 namespace MantisProject;
 
 /// <summary>Draws the hill, the village on it and everybody who lives there.</summary>
-internal sealed class View
+internal sealed partial class View
 {
     internal const float Size = 2 * Hill.Half;
     private const int MapSize = 288;
@@ -38,7 +38,7 @@ internal sealed class View
     private readonly List<ParticleEmitter> _sparks = [];
     private readonly List<(Mesh Mesh, Instance Instance)> _loose = [];
     private readonly Interface _interface = new();
-    private (int Count, int Last, int Lands) _built = (-1, -1, -1);
+    private (int Count, int Last, int Lands, int Hurt) _built = (-1, -1, -1, -1);
     private Vector4 _spotShown;
 
     public View()
@@ -56,7 +56,7 @@ internal sealed class View
         _houses = [.. Enumerable.Range(0, 3).Select(i => Models.House(i).Mesh(_craft))];
         _models[Kind.House] = [_houses[0]];
         _models[Kind.Field] = [Models.Field().Mesh(_craft)];
-        _models[Kind.Tree] = [Models.Trunk(41, 5.4f, .3f, 5, true).Mesh(Trunk(5.4f)), Models.Crown(42, 5.4f, 2.7f, 6000, .13f, 0x64902f, 17).Mesh(Crown(5.4f))];
+        _models[Kind.Tree] = [Models.PipalTrunk().Mesh(Trunk(5.4f)), Models.PipalCrown().Mesh(Crown(5.4f))];
         _models[Kind.Tap] = [Models.Tap().Mesh(_craft)];
         _models[Kind.Stall] = [Models.Stall().Mesh(_craft)];
         _models[Kind.Shed] = [Models.Shed().Mesh(_craft)];
@@ -76,6 +76,10 @@ internal sealed class View
         _bridge = Models.Bridge().Mesh(_craft);
         _body = [.. new[] { Models.Body(), Models.Sash(), Models.Head(), Models.Topi(), Models.Limb(true), Models.Limb(false), Models.Basket() }.Select(c => c.Mesh(_craft))];
 
+        _coats = new()
+        {
+            [Coat.Craft] = _craft, [Coat.Flag] = _flag, [Coat.Trunk] = Trunk(5.4f), [Coat.Crown] = Crown(5.4f), [Coat.OldTrunk] = Trunk(8.6f), [Coat.OldCrown] = Crown(8.6f)
+        };
         Land(Surface("ground"), Surface("peaks"), Surface("far"));
         Heart(Trunk(8.6f), Crown(8.6f));
         Wild(Trunk(6), Crown(6));
@@ -165,12 +169,12 @@ internal sealed class View
     private void Heart(ShaderMaterial trunk, ShaderMaterial crown)
     {
         var at = Hill.On(Hill.Heart);
-        _land.Add(Still(Models.Chautari().Mesh(_craft), new Instance(CreateTranslation(at), Vector4.One)));
+        _marks.Add((1, Still(Models.Chautari().Mesh(_craft), new Instance(CreateTranslation(at), Vector4.One))));
         var raised = CreateTranslation(at + new Vector3(0, .8f, 0));
-        _land.Add(new(Models.Trunk(31, 8.6f, .62f, 8, true).Mesh(trunk), [new(raised, Vector4.One)]));
-        _land.Add(new(Models.Crown(32, 8.6f, 5.5f, 21000, .155f, 0x5b862c, 34).Mesh(crown), [new(raised, Vector4.One)]));
+        _marks.Add((0, new(Models.OldTrunk().Mesh(trunk), [new(raised, Vector4.One)])));
+        _marks.Add((0, new(Models.OldCrown().Mesh(crown), [new(raised, Vector4.One)])));
         var bend = Roads.Deck;
-        _land.Add(Still(_bridge, new Instance(CreateTranslation(bend), Vector4.One)));
+        _marks.Add((2, Still(_bridge, new Instance(CreateTranslation(bend), Vector4.One))));
         var strings = new Craft(33);
         Vector3 top = at + new Vector3(0, 6.4f, 0);
         foreach (var end in (ReadOnlySpan<Vector2>)[new(4.6f, 8.6f), new(-9.4f, 9.6f), new(-10, -.6f), new(4.4f, -1.4f)])
@@ -180,7 +184,7 @@ internal sealed class View
             strings.Post(foot - new Vector3(0, .3f, 0), 3.6f, .06f, 7, .045f);
             Models.Flags(strings, top + Vector3.Normalize(foot - top) * new Vector3(2.2f, 0, 2.2f), foot + new Vector3(0, 3.2f, 0), .7f, .3f);
         }
-        _land.Add(new(strings.Mesh(_flag), Here));
+        _marks.Add((0, new(strings.Mesh(_flag), Here)));
     }
 
     private void Wild(ShaderMaterial trunk, ShaderMaterial crown)
@@ -508,7 +512,7 @@ internal sealed class View
                     Brush(step, .3f, .4f, 2, .7f);
                     Brush(step, .4f, .3f, 3);
                 }
-            if (game.Tick - p.Tick < Popping) continue;
+            if (game.Tick - p.Tick < Popping || !Whole(game.Raid, p)) continue;
             foreach (var mesh in Model(p.Kind, p.Id)) Add(mesh, Stand(p), Vector4.One);
         }
         foreach (var p in game.Pieces)
@@ -613,7 +617,7 @@ internal sealed class View
         var haze = Vector3.Clamp(Tone(light * .82f / exposure), Vector3.Zero, Vector3.One);
         var scene = new Scene
         {
-            ViewProjection = camera.ViewProjection(aspect, .5f, 1900),
+            ViewProjection = camera.ViewProjection(aspect, game.Raid == null ? .5f : .07f, 1900),
             Lighting = new(Identity, new(camera.Eye, time), new(Vector3.UnitY, 1), default, new(haze, 0)),
             HazeAway = haze, HazeGlow = Vector3.Zero,
             SunShadows = new SunShadows { Distance = 130, Cascades = 3, Resolution = 2048, Softness = .06f, ContactLength = 0 },
@@ -637,7 +641,7 @@ internal sealed class View
         _globals["mood"] = new(night, time, Math.Clamp(open, 1, 3), exposure);
         _globals["vapor"] = new(light, 1);
 
-        var key = (game.Pieces.Count, game.Pieces.Count == 0 ? -1 : game.Pieces[^1].Id, game.Pieces.Count == 0 ? 0 : (int)Min(game.Tick - game.Pieces[^1].Tick, Popping + 60) / Popping);
+        var key = (game.Pieces.Count, game.Pieces.Count == 0 ? -1 : game.Pieces[^1].Id, game.Pieces.Count == 0 ? 0 : (int)Min(game.Tick - game.Pieces[^1].Tick, Popping + 60) / Popping, Hurt(game));
         if (key != _built)
         {
             _built = key;
@@ -646,11 +650,13 @@ internal sealed class View
         scene.Batches.AddRange(_land);
         foreach (var group in _near) group.AppendVisible(scene, camera.Eye);
         scene.Batches.AddRange(_village);
+        foreach (var (which, batch) in _marks) if (game.Raid is not { } raid || Whole(raid, null, which)) scene.Batches.Add(batch);
         Pieces(game, scene, tick, time);
         People(game, blend, time);
         Birds(time, night);
         Hand(game, tick, time);
         Lamps(game, scene, tick, night, time);
+        Dream(game, scene, camera, blend, tick, time, exposure);
         Flush(scene);
         Smoke(game, scene, time);
         Bursts(game, scene, tick, time);
@@ -669,6 +675,8 @@ internal sealed class View
         foreach (var p in game.Pieces)
         {
             float age = tick - p.Tick;
+            // Water runs out of a broken field, and what hung between two houses is gone.
+            if (Share(game.Raid, p) < .85f) continue;
             if (game.Tick - p.Tick < Popping)
             {
                 var (up, tall, wide) = Drop(age);
@@ -797,7 +805,9 @@ internal sealed class View
             float hop = Abs(Sin(stride)) * .035f * pace;
             bool dance = who.Dancing;
             if (dance) hop = Abs(Sin(stride)) * .13f;
-            var root = CreateScale(size) * CreateRotationY(turn) * CreateTranslation(at.X, Roads.Foot(at) + .57f * size + hop, at.Y);
+            float up = float.Lerp(who.LastUp, who.Up, blend), spin = float.Lerp(who.LastSpin, who.Spin, blend);
+            bool panic = who.Scared > 0 || up > 0;
+            var root = CreateScale(size) * CreateRotationX(spin) * CreateRotationY(turn) * CreateTranslation(at.X, Roads.Foot(at) + .57f * size + hop + up, at.Y);
             float breath = Sin(time * 1.7f + seed) * .01f;
             Vector4 shirt = new(Craft.Hex(Shirts[seed % Shirts.Length]), 1), legs = new(Craft.Hex(Trousers[seed / 3 % Trousers.Length]), 1), sash = new(Craft.Hex(Shirts[(seed + 3) % Shirts.Length]), 1);
             var body = CreateTranslation(0, .02f + breath, 0) * CreateRotationX(.05f * pace) * CreateRotationZ(dance ? .1f * Sin(stride) : .03f * Sin(stride) * pace) * root;
@@ -817,8 +827,8 @@ internal sealed class View
             {
                 float swing = Sin(stride) * s;
                 Loose(_body[4], CreateRotationX(swing * .55f * pace) * CreateTranslation(s * .085f, -.04f, 0) * root, legs);
-                float raise = dance ? 2.3f + .4f * Sin(stride * 2 + s) : 0;
-                Loose(_body[5], CreateRotationX(who.Marching ? -1.25f : -swing * .5f * pace * (dance ? .3f : 1)) * CreateRotationZ(s * (who.Marching ? -.35f : .12f + raise)) * CreateTranslation(s * .2f, .4f, 0) * body, seed % 2 == 0 ? shirt : legs);
+                float raise = panic ? 2.5f + .5f * Sin(time * 17 + s * 2 + seed) : dance ? 2.3f + .4f * Sin(stride * 2 + s) : 0;
+                Loose(_body[5], CreateRotationX(who.Marching ? -1.25f : -swing * .5f * pace * (dance || panic ? .3f : 1)) * CreateRotationZ(s * (who.Marching ? -.35f : .12f + raise)) * CreateTranslation(s * .2f, .4f, 0) * body, seed % 2 == 0 ? shirt : legs);
             }
         }
     }
@@ -881,7 +891,7 @@ internal sealed class View
         if (night > .05f)
             foreach (var p in game.Pieces)
             {
-                if (p.Kind is Kind.Field or Kind.Tree || lights.Count >= 26) continue;
+                if (p.Kind is Kind.Field or Kind.Tree || lights.Count >= 26 || Share(game.Raid, p) < .6f) continue;
                 var door = p.At + p.Out * (Rules.Reach(p.Kind) - .5f);
                 float flicker = .92f + .08f * Sin(time * 7 + p.Id * 3);
                 lights.Add(LocalLight.Point(new(door.X, p.Floor + 1.7f, door.Y), warm * night * flicker * (p.Kind is Kind.Pagoda or Kind.Stupa ? 1.5f : .8f), 7.5f));
@@ -933,7 +943,7 @@ internal sealed class View
             Fountains(game, scene, lights, since, time, feast);
         }
         else _sparks.Clear();
-        scene.LocalLights = [.. lights];
+        scene.LocalLights = [.. lights, .. DreamLights(game, time)];
     }
 
     private static readonly ParticleEffect Fountain = new()
@@ -974,7 +984,7 @@ internal sealed class View
         int count = 0;
         foreach (var p in game.Pieces)
         {
-            if (p.Kind is not (Kind.House or Kind.Stall) || count++ >= 7) continue;
+            if (p.Kind is not (Kind.House or Kind.Stall) || Share(game.Raid, p) < .8f || count++ >= 7) continue;
             var at = p.Kind == Kind.House ? new Vector3(p.At.X, p.Floor + 4.35f, p.At.Y) : new Vector3(p.At.X, p.Floor + 1.7f, p.At.Y);
             if (!_smoke.TryGetValue(p.Id, out var smoke) || smoke.Position != at || smoke.Time > time + .1f) _smoke[p.Id] = smoke = new(Hearth, (uint)p.Id + 11, at, Max(time, p.Tick / 60f + 2));
             smoke.Wind = new(.55f, 0, .15f);

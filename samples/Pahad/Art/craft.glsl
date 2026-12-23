@@ -12,6 +12,9 @@ void surface(inout Surface s, SurfaceInput i) {
     float roll = i.uv.y;
     vec3 p = i.position, n = abs(i.normal);
     vec2 flat2 = n.y > .7 ? p.xz : n.x > n.z ? p.zy : p.xy;
+    // What somebody carries close to the eye has no grain of its own, or it would swim through the world's.
+    bool carried = i.instance.a > 1.5;
+    if (carried) flat2 = vec2(roll * 31., roll * 17.);
     float grain = noise2(flat2 * 9. + roll * 40.), soft = noise2(flat2 * 1.6 + roll * 17.);
     float rough = .85, metal = 0., tint = 1.;
     vec3 glow = vec3(0.);
@@ -87,7 +90,7 @@ void surface(inout Surface s, SurfaceInput i) {
         s.baseColor *= .7 + .5 * grain;
         rough = .97;
     }
-    if (close > 0. && stuff != 12) {
+    if (close > 0. && stuff != 12 && !carried) {
         vec3 u = n.y > .7 ? vec3(1., 0., 0.) : n.x > n.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), v = n.y > .7 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
         s.normal = normalize(s.normal - (u * bump.x + v * bump.y) * close);
     }

@@ -48,19 +48,21 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
 
     public override string Title => "Pahad";
     public override bool SupportsViewSwitch => false;
-    public override bool FreePointer => true;
+    public override bool FreePointer => _raid == null;
+    public override bool HearsLetters => true;
+    public override bool EscapePauses => _raid != null;
     public override string ActionLabel => "Build";
     public GameProfile Profile { get; } = new("mantis-pahad", version: 1);
     /// <summary>A recorded run ends after the feast. Somebody who plays may build on.</summary>
-    public override bool IsComplete => !Profile.Enabled && _phase == Phase.Feast && Tick - _phaseTick >= 1650;
+    public override bool IsComplete => !Profile.Enabled && _raid == null && _phase == Phase.Feast && Tick - _phaseTick >= 1650;
     public override bool Succeeded => IsComplete;
 
-    internal IReadOnlyList<Piece> Pieces => _pieces;
-    internal IReadOnlyList<Villager> People => _people;
-    internal Phase Phase => _phase;
+    internal IReadOnlyList<Piece> Pieces => _raid?.Pieces ?? _pieces;
+    internal IReadOnlyList<Villager> People => _raid?.People ?? _people;
+    internal Phase Phase => _raid == null ? _phase : Phase.Free;
     internal int Since => Tick - _phaseTick;
-    internal int Lands => _lands;
-    internal int LandTick { get; private set; }
+    internal int Lands => _raid == null ? _lands : Hill.Lands;
+    internal int LandTick { get => _raid == null ? field : -9999; private set; }
     /// <summary>What can be picked now: three pieces, or all of them once the year is over.</summary>
     internal IReadOnlyList<Card> Hand => _hand;
     /// <summary>The tick of the last deal, and which slots it filled.</summary>
@@ -125,6 +127,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         (_phaseTick, LandTick, Said, _spot, Refusal) = (Tick, -9999, ("", -9999), null, null);
         _hour = _lastHour = 7.4f;
         (_over, _wasOver, _dragging, _finger, _pressed) = (false, false, false, false, false);
+        (_raid, _raids, _typed, _wokeTick) = (null, 0, "", -9999);
         ResetCamera();
         Restore();
     }
@@ -133,6 +136,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     {
         _lastHour = _hour;
         RememberCamera();
+        if (Dream(input)) return;
         (_wasOver, _over) = (_over, input.AbsoluteLook);
         if (_over) _pointer = new((float)input.LookX, (float)input.LookY);
         bool confirm = (input.Pressed & (PlayerButtons.Jump | PlayerButtons.Use)) != 0;
@@ -533,6 +537,12 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
         {
             ["kind"] = p.Kind.ToString().ToLowerInvariant(), ["x"] = Q(p.At.X), ["z"] = Q(p.At.Y), ["marigolds"] = p.Marigolds, ["watered"] = p.Ditch != null
         })]),
+        // Only while somebody dreams, so the village's own state stays as it was.
+        ["dream"] = _raid is not { } raid ? null : new JsonObject
+        {
+            ["down"] = raid.Down, ["buildings"] = raid.Buildings, ["shots"] = raid.Shots, ["paused"] = raid.Paused, ["broken"] = raid.Wrecks.Sum(w => w.Breakable - w.Standing),
+            ["at"] = new JsonArray(Q(raid.Feet.X), Q(raid.Feet.Y), Q(raid.Feet.Z)), ["facing"] = Q(raid.Yaw)
+        },
         ["walkers"] = new JsonArray([.. _people.Select(p => (JsonNode)new JsonArray(Q(p.At.X), Q(p.At.Y)))])
     };
 

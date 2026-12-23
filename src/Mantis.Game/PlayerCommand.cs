@@ -124,8 +124,15 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// <summary>Opt into single-line text input while editing. The live hosts suspend gameplay shortcuts.</summary>
     public virtual bool WantsTextInput => false;
     /// <summary>
+    /// Give typed letters to the game in <see cref="PlayerCommand.Text"/> while its controls keep working, for words that
+    /// mean something at any time. One letter arrives per tick, in lower case. P, which otherwise restarts the replay on
+    /// the desktop and pauses a page, then goes to the game too.
+    /// </summary>
+    public virtual bool HearsLetters => false;
+    /// <summary>
     /// Give Escape to the game as <see cref="PlayerButtons.Pause"/> instead of closing the desktop window, and pause when
     /// the browser releases the pointer. The game then needs its own way out: the window closes once it is complete.
+    /// The hosts follow it while the game runs.
     /// </summary>
     public virtual bool EscapePauses => false;
     /// <summary>
@@ -140,7 +147,8 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// mean the same ray at every window size. <see cref="PlayerCommand.AbsoluteLook"/> is false while no pointer is over
     /// the view. A finger is a pointer that holds <see cref="PlayerButtons.Fire"/>, two fingers hold
     /// <see cref="PlayerButtons.Aim"/> at the point between them, and the wheel or a pinch leans, positive to come closer.
-    /// The game draws no pointer of its own.
+    /// The game draws no pointer of its own. The hosts follow a change while the game runs, so a map can free the pointer
+    /// and a walk can take it back. A page may have to wait for a click before it holds the pointer.
     /// </summary>
     public virtual bool FreePointer => false;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>

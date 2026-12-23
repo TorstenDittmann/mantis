@@ -405,6 +405,11 @@ internal static class Models
         return c;
     }
 
+    public static Craft PipalTrunk() => Trunk(41, 5.4f, .3f, 5, true);
+    public static Craft PipalCrown() => Crown(42, 5.4f, 2.7f, 6000, .13f, 0x64902f, 17);
+    public static Craft OldTrunk() => Trunk(31, 8.6f, .62f, 8, true);
+    public static Craft OldCrown() => Crown(32, 8.6f, 5.5f, 21000, .155f, 0x5b862c, 34);
+
     /// <summary>The stone seat around the old tree, where the village meets.</summary>
     public static Craft Chautari()
     {
@@ -856,6 +861,105 @@ internal static class Models
         c.Face([new(.05f, .02f, .12f), new(.05f, .02f, -.1f), new(.62f, .02f, -.02f)], 1, Vector3.UnitY);
         return c;
     }
+    /// <summary>A festival rocket that flies toward -Z.</summary>
+    public static Craft Rocket()
+    {
+        var c = new Craft(1020);
+        using (c.Move(Matrix4x4.CreateRotationX(-PI / 2)))
+        {
+            c.With(Stuff.Cloth, 0xc8372d);
+            c.Turn([new(0, -.16f), new(.055f, -.16f), new(.055f, .1f)], 10);
+            c.With(Stuff.Cloth, 0xe9b23a);
+            c.Turn([new(.058f, -.02f), new(.058f, .03f)], 10);
+            c.With(Stuff.Cloth, 0x2f6fa8);
+            c.Turn([new(.066f, .1f), new(0, .24f)], 10);
+            c.With(Stuff.Wood, 0xb98a55);
+            c.Post(new(.06f, -.62f, 0), .6f, .009f, 5);
+        }
+        return c;
+    }
+
+    /// <summary>A bamboo tube for festival rockets, wrapped in cloth and hung with marigolds. It points to -Z.</summary>
+    public static Craft Launcher()
+    {
+        var c = new Craft(1021);
+        using (c.Move(Matrix4x4.CreateRotationX(-PI / 2)))
+        {
+            // Four joints of bamboo, dark inside.
+            for (int i = 0; i < 4; i++)
+            {
+                float y = -.34f + .23f * i;
+                c.With(Stuff.Wood, 0xa8a052, .08f);
+                c.Turn([new(.058f, y), new(.052f, y + .012f), new(.05f, y + .1f), new(.052f, y + .205f), new(.058f, y + .218f), new(.058f, y + .23f)], 22);
+            }
+            c.With(Stuff.Wood, 0x1c130c);
+            c.Turn([new(.058f, .58f), new(.044f, .582f), new(.044f, .4f), new(0, .4f)], 22);
+            c.With(Stuff.Wood, 0x241a10);
+            c.Turn([new(0, -.341f), new(.058f, -.34f)], 22);
+            foreach (var (y, high, rgb) in (ReadOnlySpan<(float, float, uint)>)[(-.2f, .07f, 0xc8372d), (.03f, .1f, 0xa82a2a), (.14f, .025f, 0xe9b23a), (.5f, .04f, 0xc8372d)])
+            {
+                c.With(Stuff.Cloth, rgb);
+                c.Turn([new(.052f, y), new(.06f, y + .006f), new(.06f, y + high), new(.052f, y + high + .006f)], 22);
+            }
+            // Marigolds around the mouth.
+            for (int i = 0; i < 15; i++)
+            {
+                float a = Tau * i / 15;
+                c.With(Stuff.Leaf, i % 3 == 0 ? 0xf6b51eu : 0xf07a12u, .12f);
+                c.Ball(new(Cos(a) * .064f, .47f + .006f * Sin(a * 5), Sin(a) * .064f), new(.017f, .015f, .017f), 7, 5);
+            }
+        }
+        // A grip, a sight and the fuse.
+        c.With(Stuff.Wood, 0x6b4527);
+        c.Box(new(0, -.13f, -.02f), new(.035f, .13f, .045f), .012f);
+        c.Box(new(0, .085f, -.3f), new(.012f, .04f, .012f), .003f);
+        c.With(Stuff.Gold, 0xd9a13a);
+        c.Ball(new(0, .112f, -.3f), new(.011f, .011f, .011f), 6, 5);
+        for (int i = 0; i < 9; i++)
+        {
+            c.With(Stuff.Leaf, 0xf28a14, .12f);
+            float t = i / 8f;
+            c.Ball(new(-.05f - .025f * Sin(PI * t), -.06f - .075f * Sin(PI * t), -.12f - .3f * t), new(.015f, .014f, .015f), 6, 4);
+        }
+        return c;
+    }
+
+    /// <summary>A hand on the launcher with the sleeve behind it.</summary>
+    public static Craft Hand(bool left)
+    {
+        var c = new Craft(left ? 1022 : 1023);
+        Vector3 palm = left ? new(-.02f, -.085f, -.3f) : new(.004f, -.15f, -.015f), elbow = left ? new(-.34f, -.34f, .1f) : new(.13f, -.36f, .3f);
+        c.With(Stuff.Skin, 0x9a6440);
+        c.Ball(palm, left ? new(.05f, .028f, .05f) : new(.032f, .045f, .042f), 9, 6);
+        for (int i = 0; i < 4; i++)
+        {
+            if (left)
+            {
+                float z = palm.Z - .036f + .024f * i;
+                c.Beam(new(.02f, -.09f, z), new(.074f, -.045f, z - .004f), .02f, .022f, .008f);
+                c.Beam(new(.074f, -.047f, z - .004f), new(.083f, .004f, z - .004f), .018f, .02f, .007f);
+            }
+            else
+            {
+                float y = -.105f - .024f * i;
+                c.Beam(new(.025f, y, -.035f), new(-.008f, y, -.058f), .021f, .021f, .008f);
+                c.Beam(new(-.006f, y, -.058f), new(-.03f, y, -.03f), .019f, .019f, .007f);
+            }
+        }
+        c.Beam(left ? new(-.05f, -.085f, -.32f) : new(-.02f, -.1f, -.01f), left ? new(-.075f, -.03f, -.335f) : new(-.028f, -.075f, -.05f), .023f, .023f, .009f);
+        // The arm, then a sleeve with a border.
+        var way = Vector3.Normalize(elbow - palm);
+        c.Beam(palm + way * .02f, palm + way * .15f, .046f, .042f, .018f);
+        void Sleeve(float from, float to, float width, uint rgb)
+        {
+            c.With(Stuff.Cloth, rgb);
+            c.Beam(palm + way * from, palm + way * to, width, width * .94f, width * .4f);
+        }
+        Sleeve(.1f, .128f, .085f, 0xe9b23a);
+        Sleeve(.12f, .62f, .092f, 0x2f6fa8);
+        return c;
+    }
+
     /// <summary>A clay lamp for the festival.</summary>
     public static Craft Diyo()
     {
