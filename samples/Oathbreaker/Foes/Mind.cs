@@ -84,6 +84,8 @@ internal abstract class Mind : IMind
         _tree.Tick(this, world.Tick); return Will;
     }
     protected virtual void Begin() { }
+    /// <summary>For how many ticks it looks for a knight whom it neither sees nor hears.</summary>
+    protected virtual int Remembers => 360;
 
     /// <summary>The knight as it was a moment ago.</summary>
     protected (Move? Motion, float At, Doing Doing, bool Guards, float Distance) Seen(int ago) => _past[(_head - Math.Min(ago, _past.Length - 1) + _past.Length) % _past.Length];
@@ -107,7 +109,7 @@ internal abstract class Mind : IMind
         }
         if (Self.Doing is MantisProject.Doing.Reeling or MantisProject.Doing.Broken or MantisProject.Doing.Caught) { _notice = 1; _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); }
         if (!Knows && _notice >= 1 && Allowed(hero.Feet)) { Knows = true; _notice = 1; Woke(); Pack.Call(Self.Feet, 13); }
-        if (Knows && (_memory.Age(World.Tick) > 360 || !Allowed(hero.Feet) && !Near(hero.Feet))) { Knows = false; _notice = .4f; _lostAt = World.Tick; Pack.Done(Self); _plan = null; }
+        if (Knows && (_memory.Age(World.Tick) > Remembers || !Allowed(hero.Feet) && !Near(hero.Feet))) { Knows = false; _notice = .4f; _lostAt = World.Tick; Pack.Done(Self); _plan = null; }
     }
     private bool _seen;
     protected bool Sees => _seen;
@@ -136,7 +138,7 @@ internal abstract class Mind : IMind
         if (Distance > far + 2.5f || Abs(Hero.Feet.Y - Self.Feet.Y) > 1.2f) { Go(Hero.Feet, Pace.Run, Distance < 8); return; }
         var move = dir * radial + across * (1 - .75f * Abs(radial)); foreach (var other in World.Foes) if (other != Self && other.Alive) { var off = Flat(Self.Feet - other.Feet); float gap = off.Length(); if (gap < 2.2f && gap > .01f) move += off / gap * (1 - gap / 2.2f) * .9f; }
         if (move.Length() > 1) move = Vector3.Normalize(move);
-        if (!Pack.Straight(Self.Feet, Self.Feet + move * .9f)) { if (World.Tick - _turned > 30) (Side, _turned) = (-Side, World.Tick); move = Pack.Straight(Self.Feet, Self.Feet + dir * radial * .6f) ? dir * radial : default; }
+        if (!Pack.Straight(Self.Feet, Self.Feet + move * .9f)) { if (World.Tick - _turned > 30) (Side, _turned) = (-Side, World.Tick); move = Pack.Straight(Self.Feet, Self.Feet + dir * radial * .6f) ? dir * radial : default; if (move == default && Distance > far) { Go(Hero.Feet, pace, true, share); return; } }
         Will = Will with { Move = new Vector2(move.X, move.Z) * share, Pace = pace, Face = Hero.Middle };
     }
     private int _turned;

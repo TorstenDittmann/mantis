@@ -209,7 +209,8 @@ internal sealed class Ruin
 
     // A few points on the outside of a carving stand for it when it falls.
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
-    private static Vector3[] Points(string name)
+    private static Vector3[] Points(string name) { lock (Hulls) return Hull(name); }
+    private static Vector3[] Hull(string name)
     {
         lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) || Fittings.Load("cloth").TryGetValue(name, out c) || Fittings.Load("feast").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
@@ -291,8 +292,8 @@ internal sealed class Ruin
     {
         foreach (var fighter in world.Fighters)
         {
-            if (!fighter.Alive || _hit.TryGetValue(fighter, out int last) && _time - last < 45) continue; var to = loose.At - fighter.Feet; float reach = .32f + .5f * Cbrt(loose.Bulk) * .6f; if (to.Y < 0 || to.Y > 2.1f || to.X * to.X + to.Z * to.Z > reach * reach) continue;
-            _hit[fighter] = _time; var way = (fighter.Feet - loose.At) with { Y = 0 } + velocity with { Y = 0 } * .3f; fighter.Crush(world, Vector3.Normalize(way + new Vector3(1e-4f, 0, 0)), Math.Clamp(9 + 11 * loose.Bulk * velocity.Length() / 8, 10, 38));
+            if (!fighter.Alive || _hit.TryGetValue(fighter, out int last) && _time - last < (fighter == world.Hero ? 80 : 45)) continue; var to = loose.At - fighter.Feet; float reach = .32f + .5f * Cbrt(loose.Bulk) * .6f; if (to.Y < 0 || to.Y > 2.1f || to.X * to.X + to.Z * to.Z > reach * reach) continue;
+            _hit[fighter] = _time; var way = (fighter.Feet - loose.At) with { Y = 0 } + velocity with { Y = 0 } * .3f; fighter.Crush(world, Vector3.Normalize(way + new Vector3(1e-4f, 0, 0)), fighter == world.Hero ? Math.Clamp(5 + 8 * loose.Bulk * velocity.Length() / 8, 6, 28) : Math.Clamp(9 + 11 * loose.Bulk * velocity.Length() / 8, 10, 38));
         }
     }
 
