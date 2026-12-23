@@ -4,7 +4,7 @@
 //   pale   rgb of the skin, roughness
 //   dead   rgb of what has died off and of the hollows, amount
 //   blood  rgb of the blood, its roughness
-//   look   strength of the pores, veins, soft light through the skin, 1 for horn and 9 for eyes
+//   look   strength of the pores, veins, soft light through the skin, 1 for horn and 9 for eyes. For eyes the first is how much more they glow.
 float hash31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise3(vec3 p) {
     vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -17,9 +17,11 @@ float cloud(vec3 p) { return .55 * noise3(p) + .29 * noise3(p * 2.03 + 7.1) + .1
 void ashes(inout Surface s, float gone, vec3 p) {
     if (gone <= 0.) return;
     float n = clamp((.62 * noise2(p.xy * 8. + p.z * 5.) + .28 * noise2(p.zy * 29. + p.x * 11.) + .10 * noise2(p.xz * 90. + p.y * 40.) - .16) / .68, 0., 1.);
-    float holes = clamp((gone - .3) / .7, 0., 1.) * 1.03, heat = gone * 1.3; if (n < holes) discard;
-    float black = 1. - smoothstep(heat - .30, heat, n), rim = exp((holes - n) * 22.) * step(.001, holes), vein = exp(-abs(n - heat * .72) * 70.);
-    s.baseColor *= 1. - .93 * black; s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black; s.emissive += vec3(7., 1.15, .07) * (rim + .45 * vein);
+    float holes = clamp((gone - .40) / .60, 0., 1.) * 1.03, heat = gone * 3.; if (n < holes) discard;
+    float black = 1. - smoothstep(heat - .32, heat, n), rim = exp((holes - n) * 26.) * step(.001, holes), front = exp(-abs(n - heat + .16) * 24.);
+    float grain = noise2(p.xy * 43. + p.z * 31.), crack = smoothstep(.075, .0, abs(grain - .5)) * black * smoothstep(1.1, .3, gone), flake = smoothstep(.52, .78, noise2(p.zy * 61. + p.x * 37.)) * smoothstep(.15, .7, gone);
+    s.baseColor = mix(s.baseColor, mix(vec3(.011, .010, .010), vec3(.17, .16, .155), flake), black); s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black;
+    s.emissive = s.emissive * (1. - black) + vec3(7., 1.15, .07) * (rim + .75 * front * step(heat, 1.5) + .30 * crack);
 }
 
 void surface(inout Surface s, SurfaceInput i) {
@@ -52,8 +54,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .95); s.occlusion = mix(1., open, .95);
     s.translucency = look.z * vec3(.55, .16, .10) * (1. - wet) * (1. - black);
 
-    // Eyes throw light back, as a wolf's do.
-    if (look.w > 8.) { float glint = pow(clamp(dot(n, i.view), 0., 1.), 26.); s.baseColor = pale.rgb; s.roughness = .12; s.translucency = vec3(0.); s.emissive = vec3(.80, .13, .025) * glint; s.normal = n; ashes(s, 1. - i.instance.w, p); return; }
+    // Eyes throw light back, as a wolf's do. What was painted holds how far the point looks forward.
+    if (look.w > 8.) {
+        float ahead = paint * 2. - 1., r = sqrt(max(0., 1. - ahead * ahead)) + (ahead < 0. ? 1. : 0.), glint = pow(clamp(dot(n, i.view), 0., 1.), 10.);
+        float pupil = 1. - smoothstep(.15, .21, r), iris = 1. - smoothstep(.50, .58, r), rays = .35 + .65 * noise3(p * 900.), vein = smoothstep(.62, .80, noise3(p * vec3(700., 260., 700.))) * smoothstep(.55, 1., r);
+        vec3 white = mix(vec3(.20, .15, .085), vec3(.13, .008, .005), clamp(vein + smoothstep(.75, 1.1, r) * .8, 0., 1.)); s.baseColor = mix(mix(white, pale.rgb * (4. + 8. * rays), iris), vec3(.002), pupil);
+        s.roughness = .05; s.translucency = vec3(0.); s.emissive = (1. + look.x) * vec3(1.25, .20, .035) * (iris * (.35 + .9 * rays) * (1. - pupil) * (.25 + glint) + .10 * glint * (1. - iris)); s.normal = n; ashes(s, 1. - i.instance.w, p); return;
+    }
 
     slope *= .62 * look.x * (1. - .72 * wet);
     vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
