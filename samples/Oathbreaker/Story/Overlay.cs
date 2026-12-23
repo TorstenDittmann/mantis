@@ -41,7 +41,8 @@ internal sealed class Overlay
             if (tale.Cutscene is { } scene_) Film(tale, scene_, tale.Player.At(blend));
             else
             {
-                Mark(scene, tale, blend); Bars(tale, 1 - gone); Foe(tale, 1 - gone); Place(tale); Prompts(tale); Written(tale);
+                // Nothing of it shows through the pause.
+                if (!tale.Paused) { Mark(scene, tale, blend); Bars(tale, 1 - gone); Foe(tale, 1 - gone); Place(tale); Prompts(tale); Written(tale); }
                 // The way in from black, after a return and at the start of a stage.
                 Fill(new(.004f, .005f, .008f), 1 - Rise(0, 50, tale.Age));
             }
