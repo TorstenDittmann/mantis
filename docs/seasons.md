@@ -1,6 +1,6 @@
 # Seasons
 
-[Wind](wind.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Impostors](impostors.md) · [Day and night](day-night.md) · [Weather](weather.md) · [Test](../tests/season-smoke.cs)
+[Wind](wind.md) · [Vertex functions](surface-shaders.md#move-vertices) · [Impostors](impostors.md) · [Day and night](day-night.md) · [Weather](weather.md) · [Ridgeway sample](../samples/Ridgeway) · [Test](../tests/season-smoke.cs)
 
 One `Season` tells every plant what time of the year it is. Leaves sprout bright green, darken, turn, fall one by one and sprout again. Each plant keeps its own date, so a wood does not change all at once. The season is a pure value, so the same tick always shows the same leaves, also after a seek.
 
@@ -19,7 +19,7 @@ scene.Season = Season.After(tick / TicksPerYear);  // Years since the first day 
 | `Season.OnDay(day, south)` | A day of the calendar year. 80 is the first day of spring in the north and of autumn in the south. |
 | `sky.Season(hours)` | The season of a [`DaySky`](day-night.md), from its day of the year and latitude |
 
-`Year` runs from 0 to 1. Summer begins at .25, autumn at .5 and winter at .75. `Spread` is the most that one plant is early or late, .02 by default, which is a week. A scene without a season shows summer. Leaves react like this:
+`Year` runs from 0 to 1. Summer begins at .25, autumn at .5 and winter at .75. `Spread` is the most that one plant is early or late, .02 by default, which is a week. A scene without a season shows summer. [Ridgeway](../samples/Ridgeway/Almanac.cs) derives season, sun and weather from one calendar. Leaves react like this:
 
 | Part of the year | Leaves |
 | --- | --- |

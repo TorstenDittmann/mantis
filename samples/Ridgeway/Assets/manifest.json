@@ -1,6 +1,28 @@
 {
   "surfaces": {
-    "ground": "Prepared/a73c56ad7cc4600299bb9e61978ac46c4ca71dca849a51df522221d3fd3a9c4c.surface",
-    "plant": "Prepared/d66a81eb57acd746210214b1d4658cd2925647bc33aec68ba69c7bfd14d19210.surface"
+    "ground": "Prepared/1d7b3f8ece28715a19408fe7e5f7615fdce1694837ee03ba790c3ce5659e7099.surface",
+    "land": "Prepared/c32387426d3485a8ca7626f1af39badc711368e8ccf772784a3f65b6dfac18fb.surface",
+    "plant": "Prepared/0dfd64393448481f01c0a66b5d945e01c71db3f4a2c2d962419ac03ce20e082c.surface",
+    "shed": "Prepared/6acfa610d4a8f81594a9316ad752852ed18279ede8c959e289bd47aa6d88dafe.surface"
+  },
+  "globals": {
+    "turf": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "woods": [
+      0.1,
+      0.18,
+      0.05,
+      0
+    ],
+    "sight": [
+      0,
+      0,
+      0,
+      0
+    ]
   }
 }
