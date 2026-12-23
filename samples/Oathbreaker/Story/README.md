@@ -8,6 +8,8 @@
 
 The tale also keeps the way by itself: after a scene, where a place begins for the first time (`way-<stage>`) and after a brother has fallen. He comes back where he last stood on firm ground with nobody near, with full health and the flasks he had, but at least two. Only a brazier fills everything.
 
+`Art/story/walk.cs` plays the whole game with a player's buttons and starts a second game at every place that is saved. The visual checks run it for both endings, so a change that leaves the way blocked or a saved game broken does not pass.
+
 | Fact | Set by | Means |
 | --- | --- | --- |
 | `castle`, `gate`, `ilie`, `doors`, `throne` | Story | That cutscene has been seen |

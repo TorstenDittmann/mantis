@@ -186,6 +186,11 @@ jobs:
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Oathbreaker
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Oathbreaker --verify
           dotnet run tests/smooth-motion-smoke.cs -- Oathbreaker
+      - name: Play Oathbreaker from its title to both endings with a player's buttons, and go on from every place that it saves
+        if: matrix.shard == 'motion'
+        run: |
+          dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- down-brisk
+          dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- up-brisk .95 3
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'motion'
         run: dotnet run tests/impacts-smoke.cs
