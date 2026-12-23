@@ -239,14 +239,16 @@ static class Strigoi
         }), ["head", "neck", "chest", "clavicle.L", "clavicle.R"], .085f, (p, n) => .15f + .5f * Smooth(1.55f, 1.2f, p.Y) * Cloud(p * 8, 3), p => p.Y > 1.70f ? V(p.X * .3f, p.Y, p.Z * .3f) : p);
         // What is left of it around the hips, tied with a rope.
         Vector3 Waist(float a, float push) => V((Half(.985f) + push) * Sin(a), 1.000f + .012f * Sin(a * 2 + 1), Middle(.985f) + ((Cos(a) > 0 ? Front(.985f) : Back(.985f)) + push) * Cos(a));
+        // The rope and the cloth that it holds move like the skin under it.
+        string[] tied = ["hips", "spine", "belly", "thigh.L", "thigh.R"]; Vector3 Skin(Vector3 p) { for (int i = 0; i < 2; i++) p -= skin.Out(p) * Math.Clamp(skin.At(p), 0, .03f); return p; }
         var wrap = new Loom(84, 40, (u, v) => { float a = u * Tau, r = .024f + .10f * v; var q = Waist(a, r); q.Y += .055f - .55f * v; return q; }, true, (u, v) => 1.0f + .22f * Smooth(.05f, .5f, v), (u, v) => v < .02f ? .02f : Abs(v - .10f) < .014f ? .55f : 0, .04f) { Room = .0045f, Grip = .30f }.Settle(skin, 240);
         kiln.Add("loincloth", "foes_linen", Sheet.Cut(N(112), N(44), wrap.Shape, .0024f, (u, v) =>
         {
             float a = u * Tau, front = Bell(IEEERemainder(a, Tau), .55f) + Bell(IEEERemainder(a - PI, Tau), .65f), low = Mix(.30f, 1.02f, Clamp01(front)); return (low - v) * .55f - Body.Torn(u * 1.1f, 3, .17f, .075f) * Smooth(.12f, .5f, v);
-        }, true), ["hips", "thigh.L", "thigh.R"], .11f, (p, n) => .15f + .4f * Smooth(.95f, .6f, p.Y) * Cloud(p * 9, 3));
-        kiln.Add("rope", "foes_rope", Rope(a => Waist(a, .0135f), .0065f, N(96), 1.35f), ["hips"]);
-        var knot = Waist(.5f, .020f); foreach (int e in (int[])[0, 1]) { int i = e; kiln.Add($"ropeend{i}", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 7).Select(j => new Vector4(knot + V(.010f * i + .012f * Sin(j * .8f + i), -.045f * j * (1 - .25f * i), .006f + .004f * Sin(j * 1.3f)), .0060f))], 7, N(5), (u, v) => .14f * Sin(u * Tau * 3 - v * 70)), ["hips", "thigh.L"], .08f); }
-        kiln.Add("knot", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 11).Select(j => { float t = j / 10f * Tau; return new Vector4(knot + V(.013f * Sin(t * 2), .012f * Cos(t), .006f + .008f * Sin(t)), .0070f); })], 7, N(3), (u, v) => .14f * Sin(u * Tau * 3 - v * 40)), ["hips"]);
+        }, true), tied, .09f, (p, n) => .15f + .4f * Smooth(.95f, .6f, p.Y) * Cloud(p * 9, 3), p => Vector3.Lerp(p, Skin(p), Smooth(.90f, .97f, p.Y)));
+        kiln.Add("rope", "foes_rope", Rope(a => Waist(a, .0135f), .0065f, N(96), 1.35f), tied, .035f, weighAt: Skin);
+        var knot = Waist(.5f, .020f); foreach (int e in (int[])[0, 1]) { int i = e; kiln.Add($"ropeend{i}", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 7).Select(j => new Vector4(knot + V(.010f * i + .012f * Sin(j * .8f + i), -.045f * j * (1 - .25f * i), .006f + .004f * Sin(j * 1.3f)), .0060f))], 7, N(5), (u, v) => .14f * Sin(u * Tau * 3 - v * 70)), tied, .035f, weighAt: _ => Skin(knot)); }
+        kiln.Add("knot", "foes_rope", Sheet.Rope([.. Enumerable.Range(0, 11).Select(j => { float t = j / 10f * Tau; return new Vector4(knot + V(.013f * Sin(t * 2), .012f * Cos(t), .006f + .008f * Sin(t)), .0070f); })], 7, N(3), (u, v) => .14f * Sin(u * Tau * 3 - v * 40)), tied, .035f, weighAt: _ => Skin(knot));
     }
 
     /// <summary>A twisted rope around a closed line, a little more than once.</summary>
