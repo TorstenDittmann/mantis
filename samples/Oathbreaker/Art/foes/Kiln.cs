@@ -87,7 +87,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
                     var (a, b, c, d) = p.Joint[i]; var w = p.Weight[i]; var m = lift[a] * w.X + lift[b] * w.Y + lift[c] * w.Z + lift[d] * w.W; m.M44 = 1; Matrix4x4.Invert(m, out var back);
                     at.Add(Vector3.Transform(p.Hide.At[i], back)); normal.Add(Vector3.Normalize(Vector3.TransformNormal(p.Hide.Normal[i], Matrix4x4.Transpose(m))));
                 } uv.AddRange(p.Hide.Uv.Length > 0 ? p.Hide.Uv : new Vector2[p.Hide.At.Length]);
-                foreach (var m in Masks(p, id, tree)) { mask.Add(Linear(m.X)); mask.Add(Linear(m.Y)); mask.Add(Linear(m.Z)); mask.Add((ushort)(id * 257)); }
+                foreach (var m in Masks(p, id, tree, Limb)) { mask.Add(Linear(m.X)); mask.Add(Linear(m.Y)); mask.Add(Linear(m.Z)); mask.Add((ushort)(id * 257)); }
                 for (int i = 0; i < p.Joint.Length; i++)
                 {
                     var (a, b, c, d) = p.Joint[i]; joint.AddRange([(byte)a, (byte)b, (byte)c, (byte)d]); var w = p.Weight[i] * 255; int y = (int)Round(w.Y), z = (int)Round(w.Z), v = (int)Round(w.W); weight.AddRange([(byte)Math.Clamp(255 - y - z - v, 0, 255), (byte)y, (byte)z, (byte)v]);
@@ -103,7 +103,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
     // The loader reads vertex colors as linear light and encodes them, so undo that here.
     static ushort Linear(float x) { x = Forms.Clamp01(x); return (ushort)Round(65535 * (x <= .04045f ? x / 12.92f : Pow((x + .055f) / 1.055f, 2.4f))); }
 
-    static Vector3[] Masks(Part part, int id, Tree tree)
+    static Vector3[] Masks(Part part, int id, Tree tree, Func<int, int> limb)
     {
         var hide = part.Hide; int n = hide.At.Length; var weld = new int[n]; var first = new Dictionary<(int, int, int), int>(); var spot = new List<Vector3>();
         for (int i = 0; i < n; i++) { var p = hide.At[i]; var key = ((int)Round(p.X * 2e4f), (int)Round(p.Y * 2e4f), (int)Round(p.Z * 2e4f)); if (!first.TryGetValue(key, out weld[i])) { first[key] = weld[i] = spot.Count; spot.Add(p); } }
@@ -125,8 +125,8 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
         Parallel.For(0, n, i =>
         {
             const int Rays = 72; const float Far = .17f; var up = hide.Normal[i]; var at = hide.At[i] + up * .0012f; var side = Vector3.Normalize(Abs(up.Y) < .9f ? Vector3.Cross(up, Vector3.UnitY) : Vector3.Cross(up, Vector3.UnitX)); var other = Vector3.Cross(up, side);
-            float open = 0, turn = weld[i] * 2.399963f % Tau; int own = part.Limb;
-            for (int r = 0; r < Rays; r++) { float u = (r + .5f) / Rays, s = Sqrt(u), angle = r * 2.399963f + turn; float hit = tree.Cast(at, side * (s * Cos(angle)) + other * (s * Sin(angle)) + up * Sqrt(1 - u), Far, own); open += hit >= Far ? 1 : .45f * hit / Far; }
+            float open = 0, turn = weld[i] * 2.399963f % Tau; int own = limb(part.Joint[i].Item1);
+            for (int r = 0; r < Rays; r++) { float u = (r + .5f) / Rays, s = Sqrt(u), angle = r * 2.399963f + turn; float hit = tree.Cast(at, side * (s * Cos(angle)) + other * (s * Sin(angle)) + up * Sqrt(1 - u), Far, own, out bool foreign); open += hit >= Far ? 1 : foreign ? .62f : .45f * hit / Far; }
             result[i] = new(open / Rays, Math.Clamp(.5f + bend[weld[i]] / 500, 0, 1), part.Paint[i]);
         });
         return result;
@@ -185,9 +185,9 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
             var size = high - low; int axis = size.X > size.Y && size.X > size.Z ? 0 : size.Y > size.Z ? 1 : 2; Array.Sort(_order, start, count, Comparer<int>.Create((a, b) => center[a][axis].CompareTo(center[b][axis])));
             int half = count / 2; Build(start, half, center); int right = Build(start + half, count - half, center); _nodes[node] = (min, max, start, 0, right); return node;
         }
-        public float Cast(Vector3 from, Vector3 ray, float far, int limb)
+        public float Cast(Vector3 from, Vector3 ray, float far, int limb, out bool other)
         {
-            Span<int> stack = stackalloc int[64]; int top = 0; stack[top++] = 0; var inverse = Vector3.One / new Vector3(Safe(ray.X), Safe(ray.Y), Safe(ray.Z)); var nodes = CollectionsMarshal.AsSpan(_nodes);
+            other = false; Span<int> stack = stackalloc int[64]; int top = 0; stack[top++] = 0; var inverse = Vector3.One / new Vector3(Safe(ray.X), Safe(ray.Y), Safe(ray.Z)); var nodes = CollectionsMarshal.AsSpan(_nodes);
             while (top > 0)
             {
                 int index = stack[--top]; ref readonly var node = ref nodes[index]; var a = (node.Min - from) * inverse; var b = (node.Max - from) * inverse; var low = Vector3.Min(a, b); var high = Vector3.Max(a, b);
@@ -197,7 +197,7 @@ sealed class Kiln(string name, (string Name, int Parent, Vector3 At)[] joints, M
                 {
                     int t = _order[i]; var p = _corner[3 * t]; var e = _corner[3 * t + 1] - p; var f = _corner[3 * t + 2] - p; var h = Vector3.Cross(ray, f); float d = Vector3.Dot(e, h); if (Abs(d) < 1e-14f) continue;
                     var s = from - p; float u = Vector3.Dot(s, h) / d; if (u < 0 || u > 1) continue; var q = Vector3.Cross(s, e); float v = Vector3.Dot(ray, q) / d; if (v < 0 || u + v > 1) continue;
-                    float hit = Vector3.Dot(f, q) / d; if (hit > 0 && hit < far && (_limb[t] == limb || hit < .022f)) far = hit;
+                    float hit = Vector3.Dot(f, q) / d; if (hit > 0 && hit < far && (_limb[t] == limb || hit < .022f)) { far = hit; other = _limb[t] != limb; }
                 }
             }
             return far;
