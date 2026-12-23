@@ -76,8 +76,8 @@ internal sealed class Chapel
     public static bool Sees(Vector3 eye) => eye.Y < -1.2f ? eye.Z < CryptStones.ShaftSouth + 14 && eye.X is > 3 and < 11 : eye.Z < 30 && (eye.Z > AnteNorth - 1 || eye.Z > HallNorth && Abs(eye.X) < HallHalf && eye.Y < HallTall);
     /// <summary>Whether one can see through the open northern door into the great hall.</summary>
     public bool Through(Vector3 eye) => _free && eye.Z < ChapelSouth && Abs(eye.X) < ChapelHalf && eye.Y > -.5f;
-    /// <summary>From the floor of the ward nothing of the chapel shows while its door is shut: the walls hide the side windows, and the front window lets no eye through.</summary>
-    public bool Hidden(Vector3 eye) => _south == 0 && _wasSouth == 0 && eye.Z > ChapelSouth + 1.5f && eye.Y is > -1.2f and < 6;
+    /// <summary>From the floor of the ward nothing of the chapel shows while its door is shut: the walls hide the side windows, and the front window lets no eye through. The same holds on the western wall and on the climb to it.</summary>
+    public bool Hidden(Vector3 eye) => _south == 0 && _wasSouth == 0 && eye.Z > ChapelSouth + 1.5f && eye.Y > -1.2f && eye.Y < (eye.X < -ChapelHalf ? 12.5f : 6);
     private static float Ease(float t) => t * t * (3 - 2 * t);
     private readonly bool[] _broken = new bool[ChapelStones.Pews.Length];
     public void Draw(Scene scene, World world, Wreck wreck, in Sight sight)

@@ -30,7 +30,6 @@ internal static class Curtain
         level.Box(West, West + .5f, Walk, Walk + 3.6f, TowerSouth, South); level.Box(West + .5f, -GateWide, Walk, Walk + 3.6f, South - .5f, South);
         level.Box(-WardHalf, -ChapelHalf - 1, 0, NorthTall, North, WardNorth); level.Box(ChapelHalf + 1, WardHalf, 0, NorthTall, North, WardNorth);
         for (int i = 0; i < Stages.Length; i++) level.Box(-WardHalf, -WardHalf + .85f, Ledges[i] - .3f, Ledges[i], Stages[i].North, Stages[i].South);
-        for (float z = BreachZ - 5; z < BreachZ + 5; z++) for (float x = 16.5f; x < WardHalf; x++) { float h = Heap(x + .5f, z + .5f); if (h > .12f) level.Box(x, x + 1, -.5f, h, z, z + 1); }
     }
 
     // How far below the walkway the course under its edge begins.
@@ -72,12 +71,7 @@ internal static class Curtain
             // The torn section shows the rubble that fills a wall.
             foreach (int e in (int[])[-1, 1]) for (int k = 0; k < 5; k++) { var dice = new Dice((int)(y * 20), e, k, 8); var size = new Vector3(dice.Range(.5f, .8f), dice.Range(.36f, .58f), dice.Range(.45f, .8f)); st.Block(new Vector3(WardHalf + .25f + k * .62f, y + .2f, mid + e * (wide + .28f + dice.Swing(.14f))), size, Quaternion.CreateFromYawPitchRoll(dice.Swing(.5f), dice.Swing(.22f), dice.Swing(.22f)), dice.Roll() & 0xffff, .05f, .03f, .9f, look: StoneLook.Rubble); }
         }
-        // What fell lies in a heap on both sides.
-        var fall = new Dice(2100); for (int k = 0; k < 150; k++)
-        {
-            float x = fall.Range(16.8f, 29.5f), z = BreachZ + fall.Swing(5), h = Heap(x, z); if (h < .06f && !fall.Chance(.25f)) continue; if (x > WardHalf + .3f && x < East && Abs(z - BreachZ) > 1.4f) continue; float big = fall.Range(.28f, .78f) * (h > .5f ? 1 : .8f); var size = new Vector3(big, big * fall.Range(.45f, .8f), big * fall.Range(.6f, 1.05f));
-            float ground = x > East ? h - 2.2f * Relief.Smooth(East, 30, x) : h; st.Block(new Vector3(x, ground + size.Y * fall.Range(-.15f, .22f), z), size, Quaternion.CreateFromYawPitchRoll(fall.Range(0, 6.2f), fall.Swing(.45f), fall.Swing(.45f)), 2200 + (uint)k, .04f, .022f, .7f, look: fall.Chance(.4f) ? StoneLook.Weathered : StoneLook.Rubble);
-        }
+        Breach.Build(st);
         Scaffold(st);
     }
 

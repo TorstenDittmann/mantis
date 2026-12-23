@@ -11,6 +11,7 @@ internal sealed partial class Outside : Place
     private Masonry? _stone, _door;
     private Keep? _keep;
     private Traces? _traces;
+    private Carvings? _carvings;
     private ResidentScene? _land, _far;
     private readonly Gatehouse _gate = new();
     private readonly BellTower _tower = new();
@@ -30,7 +31,7 @@ internal sealed partial class Outside : Place
         bool shut = !world.Facts.Contains("chapel-open"), chapel = shut && Enclosed(sight.Eye);
         _keep!.AppendTo(scene); _far!.AppendTo(scene); _stone!.AppendTo(scene, chapel); if (shut) _door!.AppendTo(scene); _tower.Draw(scene, sight, sight.Blend); _ravens.Draw(scene, sight); Sanctuary.Lights(sight); if (chapel) return;
         _land!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend);
-        _traces!.Draw(scene, sight.Eye);
+        _traces!.Draw(scene, sight.Eye); _carvings!.Draw(scene, sight.Eye);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
         foreach (var t in Ward.Torches) sight.Fires.Add(new(Flame.Torch, t + Kit.TorchFire(Vector3.UnitZ)));
         foreach (var b in Siege.Baskets) sight.Fires.Add(new(Flame.Brazier, b + new Vector3(0, Kit.BrazierFire, 0), .75f));
@@ -60,7 +61,7 @@ internal sealed partial class Outside : Place
         long laid = clock.ElapsedMilliseconds; stone.Finish(); door.Finish(); long finished = clock.ElapsedMilliseconds;
         Pass.Rocks(land); PassThings.Firs(land);
         var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
-        _far = new(); Distant(far, _far); _keep = new(); _traces = new(); (_stone, _door) = (stone, door); _land = land;
+        _far = new(); Distant(far, _far); _keep = new(); _traces = new(); _carvings = new(); (_stone, _door) = (stone, door); _land = land;
         if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles, {stone.Bytes / 1e6f:F0} MB; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
     }
 
