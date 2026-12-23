@@ -9,8 +9,8 @@ internal sealed class Inside : Place
 {
     public override void Lay(Level level)
     {
-        Crypt.Lay(level);
-        _chapel.Lay(level); _wreck.Lay(level);
+        Crypt.Lay(level); _coffins.Lay(level);
+        _chapel.Lay(level); _pews.Lay(level);
         // Stairs up to the hall.
         level.Box(-AnteHalf, AnteHalf, -1, 0, AnteNorth, ChapelNorth); level.Slope(-AnteHalf, AnteHalf, AnteNorth, ChapelNorth - 2, HallFloor, 0); foreach (int side in (int[])[-1, 1]) level.Box(side < 0 ? -AnteHalf : 2.5f, side < 0 ? -2.5f : AnteHalf, HallFloor, 9, HallSouth, HallSouth + 1.15f);
         level.Box(-AnteHalf - 1, -AnteHalf, 0, 9, AnteNorth, ChapelNorth); level.Box(AnteHalf, AnteHalf + 1, 0, 9, AnteNorth, ChapelNorth);
@@ -24,13 +24,16 @@ internal sealed class Inside : Place
         GreatHall.Lay(level); _ruin.Lay(level);
     }
 
-    private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new(); private readonly Chapel _chapel = new(); private readonly Wreck _wreck = new();
+    private readonly Ruin _ruin = new(); private readonly Crypt _crypt = new(); private readonly Chapel _chapel = new(); 
+    private readonly Wreck _pews = new(ChapelStones.Brittle, [], new(-ChapelHalf, -.2f, ChapelNorth), new(ChapelHalf, 3, ChapelSouth)), _coffins = new(CryptStones.Brittle, CryptStones.Kicked, new(VaultWest, CryptFloor - .2f, CryptNorth), new(CryptEast, CryptFloor + 3, StairNorth));
     /// <summary>The state of the great hall, for a mind that wants to know which pillars still stand.</summary>
     public Ruin Ruin => _ruin;
+    /// <summary>The pews of the chapel, and the coffins and skulls of the crypt.</summary>
+    public Wreck Pews => _pews; public Wreck Coffins => _coffins;
     public override void Reset() { _ruin.Reset(); _crypt.Reset(); _chapel.Reset(); }
-    public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); _chapel.Tick(world); _wreck.Tick(world); }
-    public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _wreck.Smash(world, at, direction) || _ruin.Smash(world, at, direction) || _ruin.Strike(world, at, direction, force);
-    public override bool Smash(World world, Vector3 at, Vector3 direction) => _wreck.Smash(world, at, direction) || _ruin.Smash(world, at, direction);
+    public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); _chapel.Tick(world); _pews.Tick(world); _coffins.Tick(world); }
+    public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _pews.Smash(world, at, direction) || _coffins.Smash(world, at, direction) || _ruin.Smash(world, at, direction) || _ruin.Strike(world, at, direction, force);
+    public override bool Smash(World world, Vector3 at, Vector3 direction) => _pews.Smash(world, at, direction) || _coffins.Smash(world, at, direction) || _ruin.Smash(world, at, direction);
 
     public override string? Offer(World world, Vector3 feet, float yaw) => _chapel.Offer(feet);
     public override void Use(World world, Vector3 feet, float yaw) => _chapel.Use(world, feet);
@@ -38,7 +41,7 @@ internal sealed class Inside : Place
     private GreatHall? _hall;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye)) _chapel.Draw(scene, world, _wreck, sight);
+        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, _coffins, sight); if (Chapel.Sees(sight.Eye)) _chapel.Draw(scene, world, _pews, sight);
         if (sight.Eye.Z < HallSouth + 8 || _chapel.Through(sight.Eye)) (_hall ??= new(_ruin)).Draw(scene, world, sight);
     }
 }

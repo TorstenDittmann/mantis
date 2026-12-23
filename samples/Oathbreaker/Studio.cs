@@ -17,7 +17,7 @@ namespace MantisProject;
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_COUNT=file               write what the scene submits, heaviest first, into a file when the picture is taken
 ///   OATH_SHOW=radu:wings@40       let somebody, by their id, perform a move at a tick, wherever they stand
-///   OATH_BREAK=3,14               break these pillars of the great hall in turn, one a second from tick 10. 10 to 15 are the tables, 20 to 28 the pews
+///   OATH_BREAK=3,14               break these pillars of the great hall in turn, one a second from tick 10. 10 to 15 are the tables, 20 to 28 the pews, 40 to 43 the coffins
 ///   OATH_FACTS=roof-open          what has already happened when the place is set up, separated by commas
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 ///   OATH_STILL=0                  draw as in play even with a stage or an eye: smoothed over time, with reflections of the last frame. For sequences
@@ -55,7 +55,7 @@ internal static class Studio
     /// <summary>Strike the pillars of OATH_BREAK twice each, from the nave outward, and the tables once.</summary>
     public static void Hammer(World world)
     {
-        for (int i = 0; i < Breaks.Length; i++) for (int blow = 0; blow < 2; blow++) if (world.Tick == 10 + i * 60 + blow * 30) { if (Breaks[i] >= 20) { if (blow == 0) world.Smash(ChapelStones.Pews[Breaks[i] - 20].At + new Vector3(.3f, .5f, 0), new(.3f, 0, -1)); continue; } if (Breaks[i] >= 10) { var (_, low, high) = HallStones.Wood.First(w => w.Of.Table == Breaks[i] - 10); world.Smash((low + high) / 2 + new Vector3(0, .4f, .5f), new((low + high).X, 0, 3)); continue; } var foot = HallStones.Foot(Breaks[i]); float way = MathF.Sign(foot.X); world.Strike(foot + new Vector3(-way * .7f, 1.4f, .1f), new(way, 0, .15f), 30); }
+        for (int i = 0; i < Breaks.Length; i++) for (int blow = 0; blow < 2; blow++) if (world.Tick == 10 + i * 60 + blow * 30) { if (Breaks[i] >= 20) { if (blow == 0) world.Smash((Breaks[i] >= 40 ? CryptStones.Coffins[Breaks[i] - 40].At : ChapelStones.Pews[Breaks[i] - 20].At) + new Vector3(.3f, .4f, 0), new(.3f, 0, -1)); continue; } if (Breaks[i] >= 10) { var (_, low, high) = HallStones.Wood.First(w => w.Of.Table == Breaks[i] - 10); world.Smash((low + high) / 2 + new Vector3(0, .4f, .5f), new((low + high).X, 0, 3)); continue; } var foot = HallStones.Foot(Breaks[i]); float way = MathF.Sign(foot.X); world.Strike(foot + new Vector3(-way * .7f, 1.4f, .1f), new(way, 0, .15f), 30); }
     }
 
     /// <summary>Say the cues of OATH_CUE, to look at an effect before anyone causes it.</summary>

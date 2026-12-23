@@ -88,10 +88,30 @@ static class Woodwork
             return Max(whole(p), own);
         }, id);
     }
+    // A coffin breaks at its corners: two ends, two boards on one side and three on the other, and a floor in two halves with the earth on it.
+    private static readonly (Vector3, Vector3)[] CoffinBoxes = [(new(-1.02f, .01f, -.27f), new(-.95f, .45f, .27f)), (new(.95f, .01f, -.22f), new(1.02f, .45f, .22f)), (new(-1.0f, .01f, .20f), new(-.42f, .45f, .38f)), (new(-.48f, .01f, .15f), new(1.0f, .45f, .38f)), (new(-1.0f, .01f, -.38f), new(-.42f, .45f, -.20f)), (new(-.48f, .01f, -.38f), new(.50f, .45f, -.20f)), (new(.10f, .01f, -.34f), new(1.0f, .45f, -.15f)), (new(-1.02f, 0, -.38f), new(.40f, .22f, .38f)), (new(-.15f, 0, -.38f), new(1.02f, .22f, .38f))];
+    static (Field, Func<Vector3, int>) Coffin(int part)
+    {
+        var (whole, id) = Fittings.Of(Crypt.Coffin, 21, .0016f);
+        return (p =>
+        {
+            float wide = p.X < -.45f ? .24f + (p.X + 1.0f) * .22f : .361f - (p.X + .45f) * .125f, inner = Max((Abs(p.Z) - wide) * .98f, Abs(p.X) - 1.0f) + .0262f, floor = Max(Min(inner, p.Y - .024f), p.Y - .19f), end = .9735f - Abs(p.X), side = Max(-floor, -end);
+            float along = .16f * Noise(new(3, p.Y * 21, p.Z * 6), 77) + .05f * Noise(new(4, p.Y * 57, p.Z * 57), 78), across = .16f * Noise(new(5, 0, p.Z * 19), 79) + .05f * Noise(new(6, p.Y * 50, p.Z * 57), 80);
+            float own = part switch { 0 => Max(Max(-floor, end), p.X), 1 => Max(Max(-floor, end), -p.X), 2 => Max(Max(side, -p.Z), p.X + .452f), 3 => Max(Max(side, -p.Z), -.448f - p.X), 4 => Max(Max(side, p.Z), p.X + .452f), 5 => Max(Max(side, p.Z), Max(-.448f - p.X, (p.X - .30f + along) * .35f)), 6 => Max(Max(side, p.Z), (.31f - p.X - along) * .35f), 7 => Max(floor, (p.X - .12f + across) * .35f), _ => Max(floor, (.13f - p.X - across) * .35f) };
+            return Max(whole(p), own);
+        }, id);
+    }
+    static (Field, Func<Vector3, int>) Lid(int half)
+    {
+        var (whole, id) = Fittings.Of(Crypt.CoffinLid, 22, .0016f);
+        return (p => { float teeth = .15f * Noise(new(7, 0, p.Z * 17), 81) + .05f * Noise(new(8, p.Y * 50, p.Z * 55), 82); return Max(whole(p), (half == 0 ? p.X - .09f + teeth : .10f - p.X - teeth) * .35f); }, id);
+    }
     public static void Break(Yard yard)
     {
         (Vector3 Low, Vector3 High)[] boxes = [(new(-1.36f, 0, -.36f), new(-1.15f, 1.26f, .46f)), (new(1.15f, 0, -.36f), new(1.36f, 1.26f, .46f)), (new(-1.2f, 0, -.32f), new(.45f, .56f, .26f)), (new(-.15f, 0, -.32f), new(1.2f, .56f, .26f)), (new(-1.2f, .46f, .03f), new(.05f, 1.06f, .40f)), (new(-.55f, .46f, .03f), new(1.2f, 1.06f, .40f)), (new(-1.2f, .10f, .22f), new(1.2f, .44f, .46f))];
         for (int k = 0; k < 2; k++) for (int part = 0; part < 7; part++) if (k == 0 || part != 1) yard.Cut($"pew{k}_{part}", Broken(k + 1, k == 1, part), boxes[part].Low, boxes[part].High, .0088f, part is > 1 and < 6 ? [7000, 2000, 450] : [3400, 1000, 260], far: .4f, edge: .008f);
+        for (int part = 0; part < 9; part++) { var (low, high) = CoffinBoxes[part]; yard.Cut($"coffin_{part}", Coffin(part), low, high, .0070f, part is 7 or 8 ? [6000, 1700, 420] : [3000, 900, 240], far: .3f, edge: .006f); }
+        for (int half = 0; half < 2; half++) yard.Cut($"lid_{half}", Lid(half), new(half == 0 ? -1.03f : -.12f, -.01f, -.39f), new(half == 0 ? .30f : 1.03f, .10f, .39f), .0070f, [4200, 1200, 300], far: .3f, edge: .006f);
         yard.Pack("wreck"); yard.Show();
     }
 

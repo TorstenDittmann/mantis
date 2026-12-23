@@ -163,7 +163,7 @@ internal sealed class Fighter
     public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Bulk()); Yaw = yaw; }
 
     /// <summary>Full health, stamina, stance and flasks, as after a rest at a brazier.</summary>
-    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (!Alive) Become(Doing.Free); Motion = null; _fall = null; }
+    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (Doing is not (Doing.Falling or Doing.Climbing)) { LetGo(); Become(Doing.Free); } Motion = null; _fall = null; }
 
     /// <summary>Begin a move now, whatever it costs and whatever the body was doing.</summary>
     public void Start(Move move) => Begin(move, 3);
@@ -441,7 +441,7 @@ internal sealed class Fighter
             if (up < 0 && level.Ground(feet, .5f, .02f, out var ground)) feet.Y = ground.Height;
             Motor = new(feet, Motor.HalfSize); Rise(level); return;
         }
-        Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .35f, acceleration: Doing == Doing.Falling ? 30 : Plunges ? 60 : 4000, gravity: 18);
+        Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .41f, acceleration: Doing == Doing.Falling ? 30 : Plunges ? 60 : 4000, gravity: 18);
         Rise(level);
         // What a wall took away does not come back when the wall ends.
         var kept = Motor.Velocity; if (rate > .9f && new Vector2(kept.X, kept.Z).LengthSquared() < go.LengthSquared() * .8f) _velocity = kept with { Y = 0 };

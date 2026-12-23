@@ -82,7 +82,7 @@ internal sealed class Prowl
             pitch = Math.Clamp(-Atan2(to.Y, Sqrt(to.X * to.X + to.Z * to.Z)), -1.1f, .7f);
         }
         _lookYaw = Turn.Damp(_lookYaw, yaw, .06f, 1 / 60f); _lookPitch = Turn.Damp(_lookPitch, pitch, .06f, 1 / 60f);
-        if ((_alert -= 1) <= 0) { uint h = (uint)HashCode.Combine(self.Id.Length, (int)(_seconds * 60)) * 2654435761u; _alert = 35 + h % 70; _tiltTo = Asleep ? 0 : ((h >> 8) % 100 / 50f - 1) * .34f; } _tilt = Turn.Damp(_tilt, _tiltTo, .035f, 1 / 60f);
+        if ((_alert -= 1) <= 0) { uint h = (uint)(self.Id.Length * 7919 + (int)(_seconds * 60)) * 2654435761u; h = (h ^ h >> 15) * 2246822519u; h ^= h >> 13; _alert = 35 + h % 70; _tiltTo = Asleep ? 0 : ((h >> 8) % 100 / 50f - 1) * .34f; } _tilt = Turn.Damp(_tilt, _tiltTo, .035f, 1 / 60f);
     }
     private float _tiltTo;
 

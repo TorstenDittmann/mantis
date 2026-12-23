@@ -111,13 +111,25 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         // In the hall he goes to the lord, wherever that one has gone.
         if (!tale.Choosing && world.Facts.Contains("radu-risen") && world.Foes.Find(f => f.Id == "radu") is { Alive: true } risen) goal = risen.Feet;
         var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
+        // Fallen stones lie in the straight line through the hall, so he looks for a way around them.
+        if (feet.Z < Layout.HallSouth && goal.Z < Layout.HallSouth && way.LengthSquared() > 0) { if (_tick % 20 == 0 || _stuck == 20) _around = Around(world.Level, feet, goal); if (_around is { } corner && (corner - feet) with { Y = 0 } is var aside && aside.Length() > .2f) way = Vector3.Normalize(aside); }
         // Turn the view along the way first, and walk relative to it as a player does.
         Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
         if (goal.Y - feet.Y > 1.5f && (_stuck > 20 || (goal - feet) is var up && new Vector2(up.X, up.Z).Length() < 3.2f)) want |= _tick % 14 < 4 ? PlayerButtons.Jump : 0;
         return want;
     }
     // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
-    private int _passes;
+    private int _passes; private Vector3? _around;
+    /// <summary>The next corner on the shortest walk through the great hall, over a map of the ground in half metres, or null if there is none.</summary>
+    private static Vector3? Around(Level level, Vector3 from, Vector3 to)
+    {
+        const int wide = 58, deep = 102; const float cell = .5f; Vector3 Middle(int c) => new((c % wide + .5f) * cell - 14.5f, 0, Layout.HallSouth - .5f - (c / wide + .5f) * cell); int Cell(Vector3 p) => Math.Clamp((int)((p.X + 14.5f) / cell), 0, wide - 1) + wide * Math.Clamp((int)((Layout.HallSouth - .5f - p.Z) / cell), 0, deep - 1);
+        var height = new float[wide * deep]; for (int c = 0; c < height.Length; c++) height[c] = level.Ground(Middle(c) with { Y = Layout.HallFloor }, 4, .2f, out var ground) ? ground.Height : 99;
+        float High(int c, int dx, int dz) { int x = c % wide + dx, z = c / wide + dz; return x < 0 || z < 0 || x >= wide || z >= deep ? 99 : height[x + wide * z]; } bool Fits(int c) { bool Low(int dx, int dz) => High(c, dx, dz) - height[c] < .405f; return (Low(1, 0) || Low(-1, 0)) && (Low(0, 1) || Low(0, -1)); }
+        int start = Cell(from), end = Cell(to); var next = new int[height.Length]; Array.Fill(next, -1); var queue = new Queue<int>(); next[end] = end; queue.Enqueue(end);
+        while (next[start] < 0 && queue.TryDequeue(out int c)) foreach (var (dx, dz) in ((int, int)[])[(1, 0), (-1, 0), (0, 1), (0, -1)]) { int x = c % wide + dx, z = c / wide + dz, k = x + wide * z; if (x < 0 || z < 0 || x >= wide || z >= deep || next[k] >= 0 || k != start && !Fits(k) || height[c] - height[k] >= .405f) continue; next[k] = c; queue.Enqueue(k); }
+        if (next[start] < 0) return null; int at = start; for (int i = 0; i < 2 && at != end; i++) at = next[at]; return at == end ? to : Middle(at) with { Y = from.Y };
+    }
     private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 

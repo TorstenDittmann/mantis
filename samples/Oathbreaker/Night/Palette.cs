@@ -6,8 +6,17 @@ namespace MantisProject;
 /// <summary>The recipes of the effects: how many sparks, how heavy the blood, how cold the breath.</summary>
 internal static class Palette
 {
-    private static readonly Mesh Chip = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .92f) };
+    private static readonly Mesh Chip = Flake();
     private static readonly Mesh Sliver = new([.. Geometry.Cube.Vertices.Select(v => v with { Position = v.Position * new Vector3(.12f - .08f * (v.Position.Z + .5f), .10f, 1) })], Geometry.Cube.Indices) { Material = Chip.Material };
+    /// <summary>A splinter of stone as large as a cube of one metre: a ball of twenty faces, pressed flat and pulled out of shape, with hard edges.</summary>
+    private static Mesh Flake()
+    {
+        const float g = 1.618034f; Vector3[] at = [new(-1, g, 0), new(1, g, 0), new(-1, -g, 0), new(1, -g, 0), new(0, -1, g), new(0, 1, g), new(0, -1, -g), new(0, 1, -g), new(g, 0, -1), new(g, 0, 1), new(-g, 0, -1), new(-g, 0, 1)];
+        int[] faces = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+        for (int i = 0; i < at.Length; i++) { float luck = MathF.Sin(i * 12.9898f + 4) * 43758.5453f; luck -= MathF.Floor(luck); at[i] = Vector3.Normalize(at[i]) * new Vector3(.62f, .30f, .46f) * (.62f + .62f * luck); }
+        var corners = new Vertex[faces.Length]; for (int f = 0; f < faces.Length; f += 3) { Vector3 a = at[faces[f]], b = at[faces[f + 1]], c = at[faces[f + 2]], n = Vector3.Normalize(Vector3.Cross(b - a, c - a)); if (Vector3.Dot(n, a + b + c) < 0) { (b, c, n) = (c, b, -n); } (corners[f], corners[f + 1], corners[f + 2]) = (new(a, n, Vector4.One, default), new(b, n, Vector4.One, default), new(c, n, Vector4.One, default)); }
+        return new(corners, [.. Enumerable.Range(0, faces.Length).Select(i => (uint)i)]) { Material = new PbrMaterial(Vector4.One, 0, .92f) };
+    }
     private static readonly Vector3 Stone = new(.27f, .26f, .26f), Oak = new(.17f, .12f, .08f);
     public static readonly Vector3 White = new(.70f, .75f, .84f);
     private static ParticleCollision? On(float? floor, float bounce = .45f, float grip = .3f) => floor is { } y ? ParticleCollision.Floor(y + .008f, bounce, grip) : null;

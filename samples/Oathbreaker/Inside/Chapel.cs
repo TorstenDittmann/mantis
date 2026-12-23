@@ -76,7 +76,7 @@ internal sealed class Chapel
     /// <summary>Whether one can see through the open northern door into the great hall.</summary>
     public bool Through(Vector3 eye) => _free && eye.Z < ChapelSouth && Abs(eye.X) < ChapelHalf && eye.Y > -.5f;
     private static float Ease(float t) => t * t * (3 - 2 * t);
-    private readonly bool[] _broken = new bool[ChapelStones.Benches.Length];
+    private readonly bool[] _broken = new bool[ChapelStones.Pews.Length];
     public void Draw(Scene scene, World world, Wreck wreck, in Sight sight)
     {
         if (_kit.Count == 0) Build();

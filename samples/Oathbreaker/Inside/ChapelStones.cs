@@ -23,6 +23,8 @@ internal static class ChapelStones
     ];
     /// <summary>The same pews as pieces of <see cref="All"/>.</summary>
     public static readonly Piece[] Benches = new Piece[Pews.Length];
+    /// <summary>The pews as things that break: two ends, the halves of the seat and of the back, and the rail to kneel on.</summary>
+    public static Wreck.Thing[] Brittle => [.. Pews.Select((p, i) => new Wreck.Thing(p.At, p.Turn, new(p.Burnt ? 1.0f : 1.3f, p.Over ? .6f : .95f, .36f), "timber", [.. Enumerable.Range(0, 7).Where(k => !p.Burnt || k != 1).Select(k => new Wreck.Part($"pew{(p.Burnt ? 1 : 0)}_{k}", Benches[i].Place, Benches[i].Tint))], p.Burnt ? [0] : [0, 1]))];
     /// <summary>The saint that stands on the ground, between two columns of the eastern arcade.</summary>
     public static readonly Vector3 Fallen = new(7.75f, 0, -20.75f);
 
