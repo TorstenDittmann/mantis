@@ -162,10 +162,10 @@ internal static class Swordsman
         Steps = [new(Foot.Right, 34, 45, -.15f, -.06f, -40)],
         Keys =
         [
-            new(5) { Hips = V(-.02f, .860f, -.02f), Pelvis = V(-20, -4, 0), Chest = V(-30, -10, 3), Head = V(0, 26, 0), Grip = V(-.30f, 1.74f, -.04f), Tip = V(-.30f, .52f, -.80f), Fist = V(.26f, 1.36f, .42f), Board = V(.5f, -.3f, .8f), ElbowR = .7f },
-            new(10) { Hips = V(0, .800f, -.03f), Pelvis = V(-16, -4, 0), Chest = V(-20, -16, 1), Head = V(0, 34, 0), Grip = V(-.14f, 1.86f, -.02f), Tip = V(.02f, .30f, -.95f), Fist = V(.34f, 1.30f, .36f), Board = V(.7f, -.3f, .6f), ElbowR = .85f, Still = true },
-            new(13) { Hips = V(.01f, .800f, .06f), Pelvis = V(-8, 8, 0), Chest = V(-8, 12, 0), Head = V(0, 22, 0), Grip = V(-.10f, 1.72f, .42f), Tip = V(-.02f, .88f, .46f), Fist = V(.36f, 1.16f, .22f), ElbowR = .5f },
-            new(15) { Hips = V(.01f, .700f, .10f), Pelvis = V(2, 18, 0), Chest = V(2, 34, 0), Head = V(0, 8, 0), Grip = V(-.06f, 1.18f, .66f), Tip = V(.01f, -.02f, 1), Fist = V(.40f, .98f, .04f), Board = V(.9f, 0, .1f) },
+            new(5) { Hips = V(-.02f, .860f, -.02f), Pelvis = V(-20, -4, 0), Chest = V(-30, -10, 3), Head = V(0, 26, 0), Fist = V(.26f, 1.36f, .42f), Board = V(.5f, -.3f, .8f), ElbowR = .7f, Hand = V(-.18f, .40f, .06f), Point = V(-.12f, .50f, -.86f) },
+            new(10) { Hips = V(0, .800f, -.03f), Pelvis = V(-16, -4, 0), Chest = V(-20, -16, 1), Head = V(0, 34, 0), Fist = V(.34f, 1.30f, .36f), Board = V(.7f, -.3f, .6f), ElbowR = .85f, Still = true, Hand = V(-.05f, .52f, .04f), Point = V(.02f, .10f, -1) },
+            new(13) { Hips = V(.01f, .800f, .06f), Pelvis = V(-8, 8, 0), Chest = V(-8, 12, 0), Head = V(0, 22, 0), Fist = V(.36f, 1.16f, .22f), ElbowR = .5f, Hand = V(.02f, .44f, .44f), Point = V(.00f, .98f, .20f) },
+            new(15) { Hips = V(.01f, .700f, .10f), Pelvis = V(2, 18, 0), Chest = V(2, 34, 0), Head = V(0, 8, 0), Fist = V(.40f, .98f, .04f), Board = V(.9f, 0, .1f), Hand = V(.08f, .10f, .64f), Point = V(.02f, .50f, .86f) },
             new(18) { Hips = V(.01f, .560f, .06f), Pelvis = V(4, 26, 0), Chest = V(6, 50, 0), Head = V(0, 6, 0), Grip = V(-.04f, .54f, .62f), Tip = V(.05f, -.52f, .85f), Fist = V(.44f, .90f, -.14f), Board = V(1, .1f, -.2f), ElbowR = .1f },
             new(24) { Hips = V(.01f, .545f, .05f), Chest = V(8, 52, 0), Head = V(0, 0, 0), Grip = V(-.03f, .50f, .58f), Tip = V(.08f, -.47f, .88f), Fist = V(.44f, .88f, -.14f), Still = true },
             new(33) { Hips = V(.01f, .600f, .04f), Pelvis = V(0, 22, 0), Chest = V(0, 44, 0), Head = V(0, 14, 0), Grip = V(-.08f, .62f, .54f), Tip = V(.10f, -.30f, .95f), Fist = V(.36f, .92f, .06f), Board = V(.9f, .1f, .3f) },
@@ -236,20 +236,21 @@ internal static class Swordsman
     /// <summary>The end of a foe who has no strength left: the rim of the shield under the chin, and then the sword down through the shoulder.</summary>
     public static readonly Move Finish = new("finish", 108)
     {
-        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (34, 45), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 30, 38, .17f, .42f, 8), new(Foot.Right, 82, 94, -.15f, -.22f, -40)],
-        Notes = [new(8, "swing", .7f, Rig.Shield), new(12, "bash", 1.2f, Rig.Shield), new(35, "swing", 1.5f, Rig.Sword)],
+        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (35, 50), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 31, 41, .17f, .42f, 8), new(Foot.Right, 82, 94, -.15f, -.22f, -40)],
+        Notes = [new(8, "swing", .7f, Rig.Shield), new(12, "bash", 1.2f, Rig.Shield), new(37, "swing", 1.6f, Rig.Sword)],
         Keys =
         [
             new(7) { Hips = V(-.04f, .800f, -.05f), Pelvis = V(-34, 8, 0), Chest = V(-50, 16, 4), Head = V(0, 4, 0), Grip = V(-.44f, 1.00f, -.06f), Tip = V(-.12f, .30f, .95f), Fist = V(.08f, 1.02f, .30f), Board = V(.05f, .55f, .85f) },
             new(12) { Hips = V(.01f, .900f, .10f), Pelvis = V(-2, 2, 0), Chest = V(14, -4, -2), Head = V(0, -6, 0), Grip = V(-.46f, 1.06f, -.14f), Tip = V(-.32f, .55f, .77f), Fist = V(.00f, 1.56f, .60f), Board = V(0, .30f, .95f), ElbowL = .4f },
             new(17) { Hips = V(.01f, .895f, .09f), Chest = V(12, -3, -2), Grip = V(-.48f, 1.14f, -.18f), Tip = V(-.45f, .70f, .55f), Fist = V(.02f, 1.55f, .56f), Board = V(.05f, .28f, .95f), Still = true },
-            new(28) { Hips = V(-.09f, .860f, -.12f), Pelvis = V(-50, 2, 0), Chest = V(-74, -4, 9), Head = V(0, 4, 0), Grip = V(-.42f, 1.62f, -.22f), Tip = V(-.30f, .46f, -.83f), Fist = V(.12f, 1.32f, .46f), Board = V(.20f, .10f, 1), ElbowR = .6f },
-            new(33) { Hips = V(-.09f, .850f, -.13f), Chest = V(-77, -5, 9), Grip = V(-.42f, 1.64f, -.25f), Tip = V(-.22f, .34f, -.91f), Still = true },
-            new(36) { Hips = V(-.02f, .870f, .04f), Pelvis = V(-24, 6, 0), Chest = V(-42, 6, 4), Grip = V(-.40f, 1.66f, .22f), Tip = V(-.62f, .60f, .50f), ElbowR = .4f },
-            new(38) { Hips = V(.01f, .850f, .12f), Pelvis = V(-4, 9, 0), Chest = V(-6, 16, 0), Grip = V(-.18f, 1.42f, .58f), Tip = V(-.16f, .10f, .98f), Fist = V(.24f, 1.12f, .20f) },
-            new(41) { Hips = V(.03f, .780f, .16f), Pelvis = V(14, 13, 0), Chest = V(26, 32, -4), Head = V(0, 10, 0), Grip = V(.16f, .94f, .50f), Tip = V(.62f, -.48f, .62f), Fist = V(.30f, 1.02f, -.02f), Board = V(.9f, .1f, .2f), ElbowR = .1f },
-            new(46) { Hips = V(.04f, .740f, .15f), Pelvis = V(22, 14, 0), Chest = V(50, 40, -7), Head = V(6, 22, 0), Grip = V(.32f, .78f, .20f), Tip = V(.80f, -.52f, -.30f), Fist = V(.30f, .98f, -.10f), Board = V(1, .1f, 0), ElbowR = 0 },
-            new(72) { Hips = V(.04f, .750f, .14f), Chest = V(49, 38, -7), Head = V(6, 26, 0), Grip = V(.32f, .78f, .20f), Tip = V(.82f, -.50f, -.28f), Fist = V(.30f, .98f, -.08f), Still = true },
+            new(26) { Hips = V(-.09f, .860f, -.12f), Pelvis = V(-50, 2, 0), Chest = V(-74, -4, 9), Head = V(0, 4, 0), Fist = V(.12f, 1.32f, .46f), Board = V(.20f, .10f, 1), ElbowR = .6f, Hand = V(-.28f, .20f, -.06f), Point = V(-.26f, .48f, -.84f) },
+            new(30.5f) { Hips = V(-.09f, .850f, -.13f), Chest = V(-77, -5, 9), Still = true, Hand = V(-.29f, .22f, -.10f), Point = V(-.20f, .34f, -.92f) },
+            new(34.5f) { Hips = V(-.06f, .860f, -.05f), Pelvis = V(-36, 4, 0), Chest = V(-62, 0, 7), Hand = V(-.27f, .27f, .14f), Point = V(-.34f, .60f, -.70f) },
+            new(38.5f) { Hips = V(-.02f, .870f, .04f), Pelvis = V(-24, 6, 0), Chest = V(-42, 6, 4), ElbowR = .4f, Hand = V(-.15f, .25f, .40f), Point = V(-.42f, .86f, .20f) },
+            new(41.5f) { Hips = V(.01f, .850f, .12f), Pelvis = V(-4, 9, 0), Chest = V(-6, 16, 0), Fist = V(.24f, 1.12f, .20f), Hand = V(.05f, .06f, .65f), Point = V(-.08f, .28f, .96f) },
+            new(45.5f) { Hips = V(.03f, .780f, .16f), Pelvis = V(14, 13, 0), Chest = V(26, 32, -4), Head = V(0, 10, 0), Fist = V(.30f, 1.02f, -.02f), Board = V(.9f, .1f, .2f), ElbowR = .1f, Hand = V(.28f, -.22f, .56f), Point = V(.58f, -.26f, .77f) },
+            new(51) { Hips = V(.04f, .740f, .15f), Pelvis = V(22, 14, 0), Chest = V(50, 40, -7), Head = V(6, 22, 0), Fist = V(.30f, .98f, -.10f), Board = V(1, .1f, 0), Hand = V(.35f, -.41f, .28f), Point = V(.88f, -.46f, .10f) },
+            new(72) { Hips = V(.04f, .750f, .14f), Chest = V(49, 38, -7), Head = V(6, 26, 0), Fist = V(.30f, .98f, -.08f), Still = true, Hand = V(.36f, -.44f, .22f), Point = V(.86f, -.44f, -.20f) },
             new(88) { Hips = V(.02f, .850f, .05f), Pelvis = V(0, 8, 0), Chest = V(12, 16, -2), Head = V(0, 10, 0), Grip = V(-.02f, .92f, .40f), Tip = V(.50f, -.30f, .81f), Fist = V(.24f, 1.08f, .16f), Board = V(.6f, 0, .8f) },
         ],
         Pair = null,
@@ -265,9 +266,9 @@ internal static class Swordsman
             new(11) { Hips = V(-.03f, .745f, -.05f), Chest = V(-10, 44, 6), Head = V(-4, 48, 4) },
             new(15) { Hips = V(0, .890f, -.12f), Pelvis = V(-6, -6, 0), Chest = V(-4, -22, 0), Head = V(4, -46, 0), Grip = V(-.52f, .94f, .16f), Tip = V(-.50f, -.40f, .76f), Edge = V(.3f, -.9f, 0), Fist = V(.46f, 1.02f, .18f), Board = V(.9f, -.1f, .4f) },
             new(24) { Hips = V(.02f, .830f, -.16f), Pelvis = V(-4, 4, 0), Chest = V(4, 2, -4), Head = V(6, -18, -4), Grip = V(-.50f, .78f, .14f), Tip = V(-.44f, -.80f, .40f), Fist = V(.40f, .84f, .20f), Board = V(.9f, -.2f, .3f) },
-            new(35) { Hips = V(.01f, .760f, -.14f), Pelvis = V(-6, 8, 0), Chest = V(-6, 14, 2), Head = V(-2, 2, 4), Grip = V(-.46f, .72f, .16f), Tip = V(-.36f, -.86f, .34f), Fist = V(.36f, .76f, .22f) },
-            new(39) { Hips = V(-.04f, .700f, -.16f), Pelvis = V(-14, 14, 6), Chest = V(-34, 26, 16), Head = V(-26, 24, 16), Grip = V(-.50f, .74f, .04f), Tip = V(-.50f, -.80f, .20f), Fist = V(.36f, .90f, .26f) },
-            new(46) { Hips = V(-.06f, .560f, -.16f), Pelvis = V(-20, 18, 8), Chest = V(-44, 40, 20), Head = V(-30, 40, 18), Grip = V(-.50f, .60f, .02f), Fist = V(.34f, .74f, .26f) },
+            new(38) { Hips = V(.01f, .760f, -.14f), Pelvis = V(-6, 8, 0), Chest = V(-6, 14, 2), Head = V(-2, 2, 4), Grip = V(-.46f, .72f, .16f), Tip = V(-.36f, -.86f, .34f), Fist = V(.36f, .76f, .22f) },
+            new(42) { Hips = V(-.04f, .700f, -.16f), Pelvis = V(-14, 14, 6), Chest = V(-34, 26, 16), Head = V(-26, 24, 16), Grip = V(-.50f, .74f, .04f), Tip = V(-.50f, -.80f, .20f), Fist = V(.36f, .90f, .26f) },
+            new(50) { Hips = V(-.06f, .560f, -.16f), Pelvis = V(-20, 18, 8), Chest = V(-44, 40, 20), Head = V(-30, 40, 18), Grip = V(-.50f, .60f, .02f), Fist = V(.34f, .74f, .26f) },
         ],
     };
 
@@ -298,8 +299,8 @@ internal static class Swordsman
         Notes = [new(5, "grab", .8f, Rig.Shield), new(18, "swing", .9f, Rig.Sword), new(46, "draw", 1, Rig.Sword)],
         Keys =
         [
-            new(11) { Hips = V(-.03f, .885f, -.02f), Pelvis = V(-30, 4, 0), Chest = V(-40, 4, 3), Head = V(0, 4, 0), Grip = V(-.46f, 1.02f, -.24f), Tip = V(.12f, .10f, 1), Edge = V(.75f, -.65f, 0), Fist = V(-.10f, 1.43f, .62f), Board = V(.35f, .10f, .93f), ElbowR = .35f, ElbowL = .7f },
-            new(17) { Hips = V(-.03f, .875f, -.04f), Pelvis = V(-33, 4, 0), Chest = V(-44, 2, 3), Grip = V(-.46f, 1.00f, -.27f), Tip = V(.12f, .12f, 1), Edge = V(.75f, -.65f, 0), Fist = V(-.13f, 1.42f, .52f), Board = V(.35f, .10f, .93f), ElbowR = .35f, ElbowL = .7f, Still = true },
+            new(11) { Hips = V(-.03f, .885f, -.02f), Pelvis = V(-30, 4, 0), Chest = V(-40, 4, 3), Head = V(0, 4, 0), Fist = V(-.10f, 1.43f, .62f), Board = V(.35f, .10f, .93f), ElbowR = .35f, ElbowL = .7f, Hand = V(-.24f, -.36f, .02f), Point = V(.58f, .14f, .80f) },
+            new(17) { Hips = V(-.03f, .875f, -.04f), Pelvis = V(-33, 4, 0), Chest = V(-44, 2, 3), Fist = V(-.13f, 1.42f, .52f), Board = V(.35f, .10f, .93f), ElbowR = .35f, ElbowL = .7f, Still = true, Hand = V(-.24f, -.36f, .00f), Point = V(.60f, .16f, .78f) },
             new(22) { Hips = V(.01f, .880f, .10f), Pelvis = V(-6, 6, 0), Chest = V(4, 8, 0), Head = V(0, 6, 0), Grip = V(-.14f, 1.10f, .26f), Tip = V(.05f, .16f, 1), Edge = V(.75f, -.65f, 0), Fist = V(-.10f, 1.40f, .44f), Board = V(.45f, .10f, .88f), ElbowL = .7f },
             new(34) { Hips = V(.01f, .895f, .10f), Pelvis = V(-4, 4, 0), Chest = V(8, 2, 0), Head = V(0, 6, 0), Grip = V(-.13f, 1.14f, .28f), Tip = V(.05f, .22f, 1), Edge = V(.75f, -.65f, 0), Fist = V(-.10f, 1.41f, .42f), ElbowL = .7f },
             new(43) { Hips = V(.01f, .880f, .06f), Chest = V(0, 6, 0), Grip = V(-.16f, 1.10f, .24f), Tip = V(.05f, .12f, 1), Edge = V(.75f, -.65f, 0), Fist = V(.08f, 1.30f, .40f), Board = V(.1f, .05f, 1), ElbowL = .4f, Still = true },
@@ -327,7 +328,7 @@ internal static class Swordsman
     public static readonly Kind Kind = new("knight")
     {
         Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Run = 2.0f, Sprint = 5.3f, Turning = 7.5f, Thrust = (10, 15), Stand = Weight.Stand, Calm = Weight.Calm, Dash = Weight.Dash, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
-        Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Rush.Weigh(1.35f, 1.25f, 1.4f) with { Steady = (6, 24) }, Bash.Weigh(1.35f, 1.2f, 1.3f), Thrust.Weigh(1.4f, 1.25f, 1.4f), Answer.Weigh(1.2f, 1.2f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
+        Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Blows.Rush, Blows.Bash, Thrust.Weigh(1.65f, 1.35f, 1.4f), Answer.Weigh(1.35f, 1.3f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 41, 90) { Loose = 44, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>
         {

@@ -303,6 +303,14 @@ internal static class Skeleton
         }
     }
 
+    /// <summary>Where the right shoulder is in a pose, before the collarbone moves it.</summary>
+    /// <param name="broad">See <see cref="Solve"/>.</param>
+    public static Vector3 ShoulderR(in Pose pose, float broad)
+    {
+        Quaternion pelvis = Turn.About(pose.Pelvis), chest = Turn.About(pose.Chest); static Vector3 Off(int bone) => Rig.Bind[bone].Translation;
+        return pose.Hips + Vector3.Transform(Off(Rig.Spine), pelvis) + Vector3.Transform(Off(Rig.Belly), Quaternion.Slerp(pelvis, chest, .30f)) + Vector3.Transform(Off(Rig.Chest), Quaternion.Slerp(pelvis, chest, .68f)) + Vector3.Transform(Off(Rig.ClavR) + Off(Rig.ArmR) - new Vector3(broad, 0, 0), chest);
+    }
+
     /// <summary>Put the plates between the limbs back in place after something else has moved the limbs, such as a fall.</summary>
     public static void Plates(Span<Bone> local)
     {
