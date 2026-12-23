@@ -8,7 +8,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 360, Height = 288;
-const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5;
+const int Dry = 0, Open = 1, Mapped = 2, Inside = 3, InsideRain = 4, Outside = 5, Asked = 7;
 // state, snow, wind in tenths, camera (0 near, 1 the whole village), open roof, wait
 List<int[]> frames = [];
 int Add(params int[] frame)
@@ -25,6 +25,8 @@ int open = Add(Inside, 0, 0, 0, 1, 1), openRain = Add(InsideRain, 0, 0, 0, 1, 1)
 // Play on without waiting, then look back.
 for (int i = 0; i < 6; i++) Add(Mapped, i % 2, 10 * i, 0, i / 2 % 2, 0);
 int again = Add(Mapped, 0, 60, 0, 1, 1), outside = Add(Outside, 0, 20, 0, 1, 1);
+// The ground again, colored by the functions that a project's surface can call: red for rain, green for snow.
+(int Frame, int Snow)[] asked = [(Add(Asked, 0, 0, 0, 1, 1), 0), (Add(Asked, 0, 60, 0, 1, 1), 0), (Add(Asked, 1, 15, 0, 1, 1), 1)];
 
 return await Check.Run(async () =>
 {
@@ -38,10 +40,11 @@ return await Check.Run(async () =>
         return;
     }
     var output = RenderProbe.OutDirectory(args, "rain-map-smoke.cs");
+    var surface = Convert.ToBase64String(Prepare(scratch.Path));
     var desktop = Verify(native, false, output,
-        RenderProbe.Lines(RenderProbe.Native(native, TimeSpan.FromMinutes(3), [$"{Width}", $"{Height}", .. frames.Select(f => string.Join(",", f))])));
+        RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromMinutes(3), surface, [$"{Width}", $"{Height}", .. frames.Select(f => string.Join(",", f))])));
     RenderProbe.Build(web, "rain-map", web: true);
-    var results = await RenderProbe.WebGpu(web, "rain-map", [("village", new { width = Width, height = Height, frames })]);
+    var results = await RenderProbe.WebGpu(web, "rain-map", [("village", new { width = Width, height = Height, frames, surface })]);
     var browser = Verify(web, true, output, [.. results["village"]!.AsArray().Select(n => n!)]);
     foreach (var plan in plans)
         Check.That(desktop[plan.Map].CountPixelsDifferingBy(browser[plan.Map], 24) < Width * Height / 200, (plan, "native and web differ"));
@@ -72,6 +75,21 @@ Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
         Console.WriteLine($"{platform}: {(plan.Snow == 1 ? "snow" : "rain")}, wind {plan.Wind / 10.0}, {(plan.Hole == 1 ? "open" : "closed")} roof: "
             + $"{covered} covered and {uncovered} open pixels agree with Weather.Cover");
     }
+    foreach (var (frame, snow) in asked)
+    {
+        var cover = (string)results[frame]["cover"]!;
+        int covered = 0, uncovered = 0;
+        for (int p = 0; p < cover.Length; p++)
+        {
+            if (cover[p] == '2') continue;
+            byte says = images[frame].Pixels[p * 3 + snow];
+            Check.That(cover[p] == '1' ? says >= 254 : says <= 1, (platform, frame, p % Width, p / Width, cover[p], says));
+            if (cover[p] == '1') covered++;
+            else uncovered++;
+        }
+        Check.That(covered > 5000 && uncovered > 20000, (platform, frame, covered, uncovered));
+        Console.WriteLine($"{platform}: {(snow == 1 ? "snowShelter" : "rainShelter")} agrees with Weather.Cover on {covered + uncovered} pixels");
+    }
     // The hole itself: the middle of the room is dry before and wet after.
     char Middle(int index) => ((string)results[index]["cover"]!)[Height / 2 * Width + Width / 2];
     Check.Equal(('1', '0'), (Middle(plans[0].Map), Middle(plans[1].Map)));
@@ -81,4 +99,18 @@ Rgb[] Verify(string folder, bool isWeb, string? output, JsonNode[] results)
     Check.That(images[again].SameAs(images[plans[3].Map]), (platform, "a frame differs after a seek"));
     Check.That(images[outside].CountPixelsDifferingBy(images[open], 8) > 1000, (platform, "empty picture"));
     return images;
+}
+
+byte[] Prepare(string root)
+{
+    var folder = Path.Combine(root, "project");
+    Directory.CreateDirectory(Path.Combine(folder, "Art"));
+    File.WriteAllText(Path.Combine(folder, "Art", "asked.glsl"),
+        "void unlit(inout Unlit u, SurfaceInput i) { u.color = vec3(rainShelter(i.position), snowShelter(i.position), 0.); }");
+    File.WriteAllText(Path.Combine(folder, "Game.csproj"), "<Project />");
+    File.WriteAllText(Path.Combine(folder, "Art", "prepare.json"),
+        """{ "surfaces": { "asked": { "source": "asked.glsl", "lighting": "unlit" } }, "license": "Test fixture" }""");
+    Check.Equal("prepared", (string?)Cli.Json("prepare", "--project", folder)["status"]);
+    var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(folder, "Assets", "manifest.json")))!;
+    return File.ReadAllBytes(Path.Combine(folder, "Assets", (string)manifest["surfaces"]!["asked"]!));
 }
