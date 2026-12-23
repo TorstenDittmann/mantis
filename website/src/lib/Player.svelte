@@ -2,7 +2,7 @@
   import media from "$lib/media.json";
   import { watchVisibility } from "./visibility";
   import type { Scene } from "./scenes";
-  let { scene }: { scene: Scene } = $props();
+  let { scene }: { scene: Exclude<Scene, { controls: unknown }> } = $props();
   const manual = $derived(scene.slug === "armor");
   const path = $derived(manual ? "armor" : "films/" + scene.name);
   const players: string[] = media.players;

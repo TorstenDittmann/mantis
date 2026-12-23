@@ -1,5 +1,5 @@
 // Build the site-local cinema players. Run from any directory.
-// Usage: dotnet run website/export.cs -- [--reuse] [--game] [--bridge] [--stream] [--stage directory]
+// Usage: dotnet run website/export.cs -- [--reuse] [--game] [--games] [--films] [--bridge] [--stream] [--stage directory]
 // --reuse patches existing exports without rebuilding the CLI or exporting again.
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -44,8 +44,26 @@ if (args.Contains("--stream") && !reuse)
 }
 if (!reuse)
     Run("build", "src/Mantis.Cli", "-c", "Release");
+// Oathbreaker and Spanbreaker build their own pages, without the engine's replay and debug controls.
+if (!reuse && !args.Contains("--bridge") && !args.Contains("--game") && !args.Contains("--films"))
+{
+    Run("run", "samples/Oathbreaker/Art/recipes.cs");
+    Run(cli, "prepare", "--project", "samples/Oathbreaker");
+    foreach (var name in new[] { "Oathbreaker", "Spanbreaker" })
+    {
+        var output = Path.GetFullPath(Path.Combine(publicFolder, "games", name));
+        if (Directory.Exists(output))
+        {
+            if (!File.Exists(Path.Combine(output, "main.js"))) throw new IOException($"Unexpected directory {output}");
+            Directory.Delete(output, true);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        Run("run", $"samples/{name}/Web/release.cs", "--", output);
+    }
+    if (args.Contains("--games")) return 0;
+}
 // The home page embeds this game, compiled ahead of time so its physics keep up.
-if (!reuse && !args.Contains("--bridge"))
+if (!reuse && !args.Contains("--bridge") && !args.Contains("--films"))
 {
     var game = Path.Combine(publicFolder, "game");
     Run(cli, "export", "web", "--project", "samples/Tumbledown", "--aot", "--out", game);
