@@ -183,6 +183,7 @@ internal static class PassThings
         const int shapes = 5; var spots = new List<Matrix4x4>[shapes]; for (int i = 0; i < shapes; i++) spots[i] = []; var dice = new Dice(404);
         void Plant(Vector3 at, float scale) => spots[dice.Pick(shapes)].Add(Matrix4x4.CreateScale(scale, scale * dice.Range(.9f, 1.15f), scale) * Matrix4x4.CreateRotationZ(dice.Swing(.05f)) * Matrix4x4.CreateRotationY(dice.Range(0, 6)) * Matrix4x4.CreateTranslation(at));
         for (float z = 88; z < 186; z += dice.Range(1.2f, 3.4f)) { var top = Pass.CrestAt(z, dice.Range(.42f, .95f)); Plant(top - new Vector3(0, .5f, 0), dice.Range(.7f, 1.35f)); }
+        foreach (var top in Pass.Tops) if (dice.Chance(.72f)) Plant(top - new Vector3(0, .5f, 0), dice.Range(.55f, .95f));
         for (int k = 0; k < 26; k++) Plant(new(dice.Range(-6, 9), RoadLow + dice.Range(.4f, 1.4f), dice.Range(173, 186)), dice.Range(.8f, 1.3f));
         ReadOnlySpan<float> stray = [0, .02f, .07f, float.PositiveInfinity]; var box = new BatchBounds(new(-2.6f, -.7f, -2.6f), new(2.6f, 11, 2.6f));
         for (int shape = 0; shape < shapes; shape++)

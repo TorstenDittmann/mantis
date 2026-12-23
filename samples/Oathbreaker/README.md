@@ -1,11 +1,58 @@
 # Oathbreaker
 
-A third-person sword fighting game in a vampire's castle, in the making. Read the [shared design](DESIGN.md) for the story, the look, the level and who builds what.
+![Radu throws his cloak open under the rose window of the great hall.](../../docs/oathbreaker.jpg)
 
-The knight's armour is forged from text: `Art/knight/armory.cs` writes [Sculta](../../docs/sculta.md) plates, compiles them, and measures edges, hollows and shadow for the shader that wears the steel.
+A third-person sword fighting game of 10 to 20 minutes. Transylvania, 1476: a knight swore to keep faith until death, and his lord found a way to never die. Walk up the pass in the snow, get into the castle over the walls or through the cellars, and end the oath in the great hall. Radu breaks the pillars you hide behind, and the vault comes down with them.
+
+| Keyboard and mouse | Gamepad | Action |
+| --- | --- | --- |
+| W A S D, mouse | Left and right stick | Walk and look |
+| Left button | RB | Strike |
+| Hold the left button | RT | Heavy blow, which breaks a guard |
+| Right button | LB | Guard. Raise it as the blow lands to parry. |
+| V | LB and RB | Strike with the shield |
+| Space | A | Step aside, climb |
+| Shift | L3 | Run |
+| Q | R3 | Face a foe |
+| R | X | Drink from a flask |
+| F | Y | Use, rest, read |
+| Esc or Tab | Start | Pause |
+
+A brazier fills your health and flasks, and death brings you back to it. The settings change the sound, the subtitles and the detail of the picture.
+
+From the repository root, play in a native window.
 
 ```sh
+dotnet build src/Mantis.Cli -c Release
 dotnet run samples/Oathbreaker/Art/recipes.cs
-mantis prepare --project samples/Oathbreaker
-mantis play --project samples/Oathbreaker
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Oathbreaker
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll play --project samples/Oathbreaker
 ```
+
+To play in a browser, build the release page and serve the folder. It needs the `wasm-tools` workload and a browser with WebGPU on a computer with a graphics card.
+
+```sh
+dotnet run samples/Oathbreaker/Web/release.cs -- artifacts/oathbreaker
+```
+
+## Inspect the run
+
+[Walkthrough.cs](Story/Walkthrough.cs) plays the game with a player's buttons. It has to look, walk, climb, fight and read its way through, and it can take either way:
+
+```sh
+dotnet run samples/Oathbreaker/Art/story/walk.cs -- down-brisk
+dotnet run samples/Oathbreaker/Art/story/looks.cs -- up-brisk
+```
+
+`looks.cs` draws the walk as well, and fails when a moment needs a shader that [`Looks` in Game.cs](../../docs/pipeline-cache.md#prepare-what-a-game-will-need) did not prepare behind the loading screen.
+
+## How it works
+
+The [shared design](DESIGN.md) has the story, the look, the level and the folders. All models are ours and made from text: the armour from [Sculta](../../docs/sculta.md) plates in `Art/knight` and `Art/foes`, the castle from generated masonry in `Outside` and `Inside`, the cloaks from [simulated cloth](../../docs/cloth.md).
+
+- [Kind.cs](Fight/Kind.cs) describes a fighter: every move tick by tick, what cancels into what, and where a blade reaches. The player and the foes follow the same rules.
+- [Clash.cs](Fight/Clash.cs) finds what a blade meets on its way between two ticks: a body, and which bone of it, or a wall.
+- [Ruin.cs](Inside/Ruin.cs) breaks the pillars and brings the vault down. Every piece of rubble is solid afterwards.
+- [Tale.cs](Story/Tale.cs) carries the story from stage to stage, with cutscenes, checkpoints and the save.
+- [Mood.cs](Night/Mood.cs) lights each room, and [Shade.cs](Night/Shade.cs) draws the shadow of the lord, which moves before he does.
+- [Soundscape.cs](Sound/Soundscape.cs) mixes the rooms, the score and the voices.

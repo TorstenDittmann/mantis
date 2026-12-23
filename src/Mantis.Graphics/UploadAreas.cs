@@ -412,7 +412,7 @@ public partial class GpuHost
             // This frame binds its images after the uploads, so it already draws the new levels.
             if (_images.TryGetValue(key, out var before)) ReleaseGPUTexture(_device, before.Handle);
             // Its preview may have been about to go with this same frame.
-            _newImages.RemoveAll(image => image.Item1.Equals(key));
+            _newImages.RemoveAll(image => image.Equals(key));
             _images[key] = new(item.Handle, levels, total, null, item.Revision, Streamed: true);
             _neededImages[key] = true;
             return true;

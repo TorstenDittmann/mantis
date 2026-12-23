@@ -71,7 +71,7 @@ internal static class Sanctuary
         Gable(st, new(-Side, Front), new(Side, Front), -.4f, Eaves + .4f, Ridge + .7f, way, 4600, gaps); var front = Kit.Line(new(-Side, Front), new(Side, Front)); Kit.Icicles(st, front, 1.8f, Side - 2.9f, _ => 5.35f, .13f, 4655, .6f, .55f); Kit.Icicles(st, front, Side + 2.9f, 2 * Side - 1.8f, _ => 5.35f, .13f, 4656, .6f, .55f); Kit.String(st, front, 0, Side - 2.9f, 5.35f, 4650); Kit.String(st, front, Side + 2.9f, 2 * Side, 5.35f, 4651); Kit.String(st, front, 0, 2 * Side, 14.4f, 4652, .2f, .32f);
         Window(st, new(0, 6.2f, Front)); foreach (int s in (int[])[-1, 1]) Kit.Bowl(st, Bowl(s), (uint)(4900 + s * 20), ground: Ward.Top);
         // Blind lancets on both sides of the window, where saints stood before the siege.
-        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 2; k++) { var at = new Vector3(s * (3.75f + k * 1.95f), 7.1f, Front); Statue(st, at + new Vector3(0, .1f, .22f), s * .25f, 4700 + (uint)(k + s + 1), k == 0 && s < 0 || k == 1 && s > 0); st.Block(at + new Vector3(0, -.12f, .22f), new(.95f, .42f, .72f), Quaternion.Identity, 4720 + (uint)(k * 3 + s + 1), .05f, .012f, .4f); for (int j = 0; j < 3; j++) st.Block(at + new Vector3(0, 2.55f + j * .22f, .22f - j * .02f), new(.96f - j * .26f, .22f, .74f - j * .2f), Quaternion.Identity, (uint)(4730 + k * 6 + (s > 0 ? 3 : 0) + j), .03f, .01f, .4f); far.Pinnacle(at + new Vector3(0, 3.15f, .16f), .20f, .1f, 1.5f, thorns: .1f); }
+        foreach (int s in (int[])[-1, 1]) for (int k = 0; k < 2; k++) { var at = new Vector3(s * (3.75f + k * 1.95f), 7.1f, Front); Statue(st, at + new Vector3(0, .1f, .22f), s * .25f, 4700 + (uint)(k + s + 1), k == 0 && s < 0 || k == 1 && s > 0); foreach (var (y, wide, deep) in (ReadOnlySpan<(float, float, float)>)[(.02f, .96f, .74f), (-.13f, .80f, .58f), (-.28f, .60f, .42f), (-.42f, .38f, .28f)]) st.Block(at + new Vector3(0, y, deep / 2 - .15f), new(wide, .145f, deep), Quaternion.Identity, 4720 + (uint)(k * 3 + s + 1) * 5 + (uint)(y * -10 + 1), .045f, .010f, .4f); for (int j = 0; j < 3; j++) st.Block(at + new Vector3(0, 2.55f + j * .22f, .22f - j * .02f), new(.96f - j * .26f, .22f, .74f - j * .2f), Quaternion.Identity, (uint)(4730 + k * 6 + (s > 0 ? 3 : 0) + j), .03f, .01f, .4f); far.Pinnacle(at + new Vector3(0, 3.15f, .16f), .20f, .1f, 1.5f, thorns: .1f); }
         foreach (int s in (int[])[-1, 1]) { Kit.Pier(st, new(s * 8.9f, -.3f, Front), Vector3.UnitZ, 1.5f, 1.35f, 16.2f, (uint)(4800 + s)); far.Pinnacle(new(s * 8.9f, 16.1f, Front + .1f), 1.15f, 2.6f, 6.2f, thorns: .3f); Kit.Corner(st, s * Side, Front, -s, -1, -.4f, Eaves, (uint)(4820 + s)); }
         st.Core(new(-Side + .13f, -.4f, Front - .87f), new(-2.6f, Eaves, Front - .16f)); st.Core(new(2.6f, -.4f, Front - .87f), new(Side - .13f, Eaves, Front - .16f)); st.Core(new(-2.6f, 5.7f, Front - .87f), new(2.6f, 6.0f, Front - .16f)); st.Core(new(-2.6f, 13.1f, Front - .87f), new(2.6f, Eaves, Front - .16f)); foreach (int s in (int[])[-1, 1]) st.Core(new(s < 0 ? -2.6f : 2.15f, 6, Front - .87f), new(s < 0 ? -2.15f : 2.6f, 13.1f, Front - .16f));
     }
@@ -106,7 +106,7 @@ internal static class Sanctuary
         }, StoneLook.Glass);
     }
 
-    // A saint in a long mantle. Two of the four lost their heads, and all of them their faces.
+    // A sworn knight in a long mantle and a hood, both hands on the sword that stands before him. Two of the four lost their heads, and all of them their faces.
     private static void Statue(Masonry st, Vector3 foot, float turn, uint seed, bool headless) => st.Work(foot + new Vector3(0, 1, 0), (shape, level) =>
     {
         int sides = level == 0 ? 40 : level == 1 ? 20 : 10, rings = level == 0 ? 34 : level == 1 ? 16 : 7, first = shape.Vertices.Count, start = shape.Indices.Count; var dice = new Dice((int)seed); float phase = dice.Range(0, 6); var spin = Quaternion.CreateFromYawPitchRoll(turn, 0, 0); float tall = headless ? 1.62f : 1.93f;
@@ -114,10 +114,19 @@ internal static class Sanctuary
         for (int k = 0; k <= rings; k++) for (int j = 0; j <= sides; j++)
         {
             float y = tall * k / rings, a = (j % sides) * Tau / sides, r = Wide(y), body = Relief.Smooth(1.5f, 1.2f, y), folds = body * (.030f + .018f * Relief.Smooth(1, .1f, y)) * Sin(a * 9 + phase + 1.6f * Sin(y * 2.3f + a)) * (.6f + .4f * Relief.Noise(new(Sin(a) * 2, y * 1.6f, Cos(a) * 2), 3)); if (headless && y > 1.55f) r *= 1 - .8f * Relief.Smooth(1.56f, 1.62f, y) * (.6f + .4f * Relief.Noise(new(Sin(a) * 3, 1, Cos(a) * 3), 4));
-            // Hands folded before the chest push the mantle out.
-            float hands = .085f * Exp(-Pow((y - 1.16f) / .10f, 2)) * Exp(-Pow(Turn.Wrap(a) / .55f, 2)); var p = new Vector3(Sin(a) * (r + folds + hands), y, Cos(a) * (r * .78f + folds + hands)); shape.Add(foot + Vector3.Transform(p, spin), Vector3.UnitY, new Skin(.7f + .3f * Math.Clamp(folds * 20 + .5f, 0, 1), Math.Clamp(.5f + folds * 7, 0, 1), .6f).Color);
+            // The hood stands around a face that somebody has struck off.
+            float before = Turn.Wrap(a); r += .040f * Relief.Smooth(1.57f, 1.66f, y) * Relief.Smooth(1.95f, 1.86f, y); r *= 1 - .62f * Exp(-Pow(before / .66f, 4)) * Exp(-Pow((y - 1.765f) / .105f, 4)); var p = new Vector3(Sin(a) * (r + folds), y, Cos(a) * (r * .78f + folds)); shape.Add(foot + Vector3.Transform(p, spin), Vector3.UnitY, new Skin(.7f + .3f * Math.Clamp(folds * 20 + .5f, 0, 1), Math.Clamp(.5f + folds * 7, 0, 1), .6f).Color);
         }
         for (int k = 0; k < rings; k++) for (int j = 0; j < sides; j++) { uint a = (uint)(first + k * (sides + 1) + j), b = a + 1, d = a + (uint)sides + 1, c = d + 1; shape.Quad(a, b, c, d); } shape.Soften(first, start);
+        if (level == 2) return; Vector3 P(float x, float y, float z) => foot + Vector3.Transform(new(x, y, z), spin); var ahead = Vector3.Transform(Vector3.UnitZ, spin); var pale = new Skin(1, .5f, .6f);
+        // Wide sleeves, the hands one over the other, and the sword with its point between the feet.
+        foreach (int s in (int[])[-1, 1])
+        {
+            Timber.Sweep(shape, level, seed + 20, .62f, t => { var a = P(s * .215f, 1.42f, .01f); var b = P(s * .325f, 1.10f, .09f); var c = P(s * .045f, 1.075f, .285f); return Vector3.Lerp(Vector3.Lerp(a, b, t), Vector3.Lerp(b, c, t), t); }, _ => Vector3.UnitY, t => new Vector2(.135f + .025f * t, .150f + .075f * t * t), 1, pale, .045f, .008f);
+            shape.Hew(new(.085f, .070f, .095f), p => P(s * .012f + p.X, 1.075f + s * .030f + p.Y, .300f + p.Z), pale, seed + 30 + (uint)s, level, .02f, .003f, .2f, .05f);
+        }
+        Timber.Beam(shape, level, P(0, .99f, .305f), P(0, .02f, .33f), .078f, .034f, seed + 40, ahead, round: .5f, skin: pale, rough: .003f); Timber.Beam(shape, level, P(-.165f, .985f, .305f), P(.165f, .985f, .305f), .040f, .044f, seed + 41, ahead, round: .4f, skin: pale, rough: .003f);
+        Timber.Round(shape, level, [P(0, .98f, .305f), P(0, 1.165f, .303f)], .020f, .020f, seed + 42, pale, .05f, .002f); shape.Hew(new(.072f, .062f, .050f), p => P(p.X, 1.185f + p.Y, .303f + p.Z), pale, seed + 43, level, .018f, .003f, .2f, .04f);
     });
 
     private static void BuildHall(Masonry st, Gothic far)

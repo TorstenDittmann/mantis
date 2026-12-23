@@ -102,6 +102,69 @@ public sealed class AssetFileTests : IDisposable
     // An assembly without embedded assets, as in an export.
     private static readonly Assembly Bare = typeof(FactAttribute).Assembly;
 
+    // A curved sheet of vertices, or a file whose accessors share a view and must stay as it is.
+    private static byte[] Sheet(int side, string views, string accessors)
+    {
+        using var body = new MemoryStream();
+        using var write = new BinaryWriter(body);
+        for (int i = 0; i < side * side; i++)
+        {
+            write.Write(i % side * .01f);
+            write.Write(MathF.Sqrt(i / side + 1));
+            write.Write(MathF.Sqrt(i % side + 2) * .5f);
+        }
+        for (int i = 0; i < side * side; i++) write.Write((byte)(i / 7));
+        while (body.Length % 4 != 0) write.Write((byte)0);
+        for (int i = 0; i < side * side; i++) write.Write((uint)i);
+        string json = $$"""{"asset":{"version":"2.0"},"meshes":[{"primitives":[{"attributes":{"POSITION":0,"COLOR_0":1},"indices":2}]}],"bufferViews":[{{views}}],"accessors":[{{accessors}}],"buffers":[{"byteLength":{{body.Length}}}]}""";
+        json = json.PadRight((json.Length + 3) / 4 * 4);
+        using var file = new MemoryStream();
+        using var glb = new BinaryWriter(file);
+        glb.Write(0x46546c67);
+        glb.Write(2);
+        glb.Write((int)(28 + json.Length + body.Length));
+        glb.Write(json.Length);
+        glb.Write(0x4e4f534a);
+        glb.Write(System.Text.Encoding.ASCII.GetBytes(json));
+        glb.Write((int)body.Length);
+        glb.Write(0x004e4942);
+        glb.Write(body.ToArray());
+        return file.ToArray();
+    }
+
+    [Fact]
+    public void ModelsAndEnvironmentsTravelInAnotherOrder()
+    {
+        const int side = 61, count = side * side, colors = (count + 3) / 4 * 4;
+        string views = $$"""{"buffer":0,"byteLength":{{count * 12}}},{"buffer":0,"byteOffset":{{count * 12}},"byteLength":{{count}}},{"buffer":0,"byteOffset":{{count * 12 + colors}},"byteLength":{{count * 4}}}""";
+        string Accessor(int view, int type, string shape) => $$"""{"bufferView":{{view}},"componentType":{{type}},"count":{{count}},"type":"{{shape}}"}""";
+        byte[] sheet = Sheet(side, views, string.Join(',', Accessor(0, 5126, "VEC3"), Accessor(1, 5121, "SCALAR"), Accessor(2, 5125, "SCALAR")));
+        byte[] shared = Sheet(side, views, string.Join(',', Accessor(0, 5126, "VEC3"), Accessor(1, 5121, "SCALAR"), Accessor(2, 5125, "SCALAR"), Accessor(0, 5126, "VEC3"), Accessor(1, 5121, "SCALAR"), Accessor(2, 5126, "SCALAR")));
+        var light = new byte[8 * 4096 + 6];
+        for (int i = 0; i + 1 < light.Length; i += 2) BitConverter.TryWriteBytes(light.AsSpan(i), (Half)MathF.Sin(i * .001f + i / 2 % 4));
+        Assert.Null(AssetPlanes.Split("shared.glb", shared));
+        Assert.Null(AssetPlanes.Split("broken.glb", sheet[..200]));
+        Assert.Null(AssetPlanes.Split("notes.txt", light));
+
+        string assets = Project("Assets"), output = Path.Combine(_dir.FullName, "out");
+        foreach (var (name, data) in new[] { ("sheet.glb", sheet), ("shared.glb", shared), ("night.mibl", light) })
+            File.WriteAllBytes(Path.Combine(assets, name), data);
+        var folder = new Folder(output, AssetFiles.Write(assets, output));
+        var entries = JsonNode.Parse(folder.Index)!["files"]!.AsArray().ToDictionary(f => (string)f!["path"]!, f => f!);
+        Assert.True((bool)entries["sheet.glb"]["planar"]!);
+        Assert.True((bool)entries["night.mibl"]["planar"]!);
+        Assert.Null(entries["shared.glb"]["planar"]);
+        Assert.True((int)entries["sheet.glb"]["bytes"]! < (int)entries["shared.glb"]["bytes"]! * .7);
+        AssetFiles.Mount(folder.Index, folder);
+        foreach (var (name, data) in new[] { ("sheet.glb", sheet), ("shared.glb", shared), ("night.mibl", light) })
+        {
+            using var stream = Assets.Open(Bare, name)!;
+            using var back = new MemoryStream();
+            stream.CopyTo(back);
+            Assert.Equal(data, back.ToArray());
+        }
+    }
+
     [Fact]
     public void FilesLoadLikeADirectoryAndGroupsArriveOnDemand()
     {

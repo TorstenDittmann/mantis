@@ -48,7 +48,7 @@ internal readonly record struct Mood
     // Blue snow light. The mist lies deep in the gorge like a sea and thins out before it reaches the road.
     private static readonly Mood Pass = new()
     {
-        Exposure = .45f, Moon = new(.33f, .40f, .55f), Fill = .72f, Company = new(.28f, .27f, .32f), Edge = new(5.4f, 6.6f, 9.0f), Fog = .030f, Floor = -44, Thin = .105f, Reach = 280, Air = new(.0125f, .0160f, .0240f), Shafts = .075f, Halos = 1, Red = 1, Cover = .50f,
+        Exposure = .45f, Moon = new(.33f, .40f, .55f), Fill = .72f, Company = new(.42f, .40f, .46f), Edge = new(5.4f, 6.6f, 9.0f), Fog = .030f, Floor = -44, Thin = .105f, Reach = 280, Air = new(.0125f, .0160f, .0240f), Shafts = .075f, Halos = 1, Red = 1, Cover = .50f,
         Snow = .34f, Wind = new(1.3f, .7f), Gusts = .5f, Warmth = -.03f, Contrast = 1.10f, Saturation = 1, Vignette = .42f,
     };
     private static readonly Mood Bridge = Pass with { Fog = .034f, Floor = -40, Snow = .5f, Wind = new(5.2f, 1.4f), Gusts = .9f, Red = 1.25f, Cover = .54f };
@@ -60,14 +60,16 @@ internal readonly record struct Mood
     };
     // Up in the wind.
     private static readonly Mood Walls = Ward with { Fog = .026f, Floor = -44, Thin = .09f, Reach = 280, Snow = .55f, Wind = new(8.5f, 2.6f), Gusts = 1, Cover = .60f, Red = 1.25f, Fill = .7f };
+    // Inside the bell tower, where only a little of the night comes through the windows.
+    private static readonly Mood Tower = Walls with { Exposure = 1.15f, Fill = 1.4f, Company = new(.34f, .32f, .33f), Edge = new(3.4f, 4.1f, 5.6f), Fog = .012f, Thin = .02f, Floor = Walk, Shafts = .5f, Wind = new(1.6f, .8f), Dust = .5f };
     // Candle and black water.
     private static readonly Mood Crypt = new()
     {
-        Exposure = 1.5f, Moon = new(.5f, .62f, .9f), Fill = .85f, Company = new(.15f, .13f, .12f), Edge = new(2.7f, 3.2f, 4.3f), Fog = .024f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0045f, .0060f, .0085f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f, Dust = .5f,
-        Warmth = .05f, Contrast = 1.12f, Saturation = 1.04f, Vignette = .55f,
+        Exposure = 1.5f, Moon = new(.5f, .62f, .9f), Fill = .85f, Company = new(.27f, .235f, .22f), Edge = new(2.7f, 3.2f, 4.3f), Fog = .024f, Floor = CryptFloor + .2f, Thin = 1.1f, Reach = 40, Air = new(.0055f, .0085f, .0135f), Shafts = .3f, Halos = .8f, Red = .6f, Cover = .5f, Dust = .5f,
+        Warmth = -.02f, Contrast = 1.12f, Saturation = .96f, Vignette = .5f,
     };
-    private static readonly Mood Chapel = Crypt with { Exposure = 1.2f, Fill = .7f, Dust = .9f, Moon = new(.30f, .38f, .57f), Fog = .027f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .85f, Vignette = .45f };
-    private static readonly Mood Hall = Chapel with { Exposure = 1.18f, Fill = .5f, Moon = new(.47f, .56f, .78f), Shafts = .48f, Company = new(.27f, .24f, .24f), Fog = .017f, Floor = HallFloor, Thin = .04f, Reach = 80, Air = new(.0070f, .0066f, .0092f), Red = 1.4f, Contrast = 1.1f };
+    private static readonly Mood Chapel = Crypt with { Warmth = .05f, Saturation = 1.04f, Exposure = 1.2f, Fill = .7f, Dust = .9f, Company = new(.36f, .32f, .32f), Moon = new(.34f, .42f, .63f), Fog = .027f, Floor = 0, Thin = .05f, Reach = 60, Air = new(.0060f, .0072f, .0115f), Shafts = .85f, Vignette = .45f };
+    private static readonly Mood Hall = Chapel with { Exposure = 1.18f, Fill = .5f, Moon = new(.47f, .56f, .78f), Shafts = .48f, Company = new(.42f, .37f, .37f), Fog = .017f, Floor = HallFloor, Thin = .04f, Reach = 80, Air = new(.0070f, .0066f, .0092f), Red = 1.4f, Contrast = 1.1f };
 
     // Boxes that each mood fills, and how far outside them it still counts.
     private static readonly (Mood Look, Vector3 Min, Vector3 Max, float Soft)[] Rooms =
@@ -89,6 +91,8 @@ internal readonly record struct Mood
             float k = Math.Max(0, 1 - away / room.Soft); if (k <= 0) continue;
             k *= k * k; sum = Sum(sum, room.Look, k); total += k;
         }
-        return total > 0 ? Sum(default, sum, 1 / total) : Rooms[nearest].Look;
+        var mood = total > 0 ? Sum(default, sum, 1 / total) : Rooms[nearest].Look;
+        float tower = 1 - Skies.Smooth(0, 1.6f, Vector3.Distance(eye, Vector3.Clamp(eye, new(TowerWest + 1, Walk - 1, TowerNorth + 1), new(TowerEast - 1, TowerTop - 2, TowerSouth - 1))));
+        return tower > 0 ? Sum(Sum(default, mood, 1 - tower), Tower, tower) : mood;
     }
 }
