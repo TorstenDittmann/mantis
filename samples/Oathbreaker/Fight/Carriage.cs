@@ -20,6 +20,8 @@ internal static class Carriage
         // Walking sideways, the hips turn a little toward the way and the chest stays on the foe.
         float open = across * .32f * moving * (1 - dash);
         float lean = (.035f * Min(speed, 2) + .035f * Max(0, speed - 2)) * ahead * moving * (1 - .8f * dash);
+        // Forty kilos roll from leg to leg.
+        float roll = 1 + kind.Heavy * (1 - run) * .75f; hips.X *= roll; tilt *= roll;
         pose.Hips += hips; pose.Pelvis += new Vector3(open - turn, lean * .6f, tilt - across * .05f * moving); pose.Chest += new Vector3(turn * .9f + open * .15f, lean, -tilt * .6f - across * .04f * moving);
         pose.Head += new Vector3(0, -lean * .3f, 0);
         // The arms swing against the legs, less when they are ready to fight.
@@ -33,6 +35,15 @@ internal static class Carriage
         float breath = Sin(seconds * 1.7f), still = 1 - moving, sway = Sin(seconds * .73f + 1);
         pose.Hips += new Vector3(.007f * sway, -.004f * breath, .004f * Sin(seconds * .51f)) * still;
         pose.Chest += new Vector3(.010f * sway, -.014f * breath, .008f * sway); pose.Grip += new Vector3(0, .006f * breath, 0) + new Vector3(.006f * Sin(seconds * .9f), .004f * sway, 0) * still; pose.Fist += new Vector3(0, .007f * breath, .003f * sway);
+        // At ease the weight goes over to the other leg every few seconds, the ribs work under the plates and he looks around.
+        if (kind.Heavy * still > 0)
+        {
+            float rest = kind.Heavy * still * (1 - guard), ease = rest * (.35f + .65f * calm), side = Sin(seconds * .47f + .6f); side *= 1.5f - .5f * side * side; float deep = Sin(seconds * 1.7f) + .25f * Sin(seconds * 3.4f - .8f);
+            var over = new Vector3(.021f * side, -.005f * (1 + side * side), .006f * Sin(seconds * .33f)) * ease; pose.Hips += over; pose.Pelvis += new Vector3(.03f * side, 0, -.045f * side) * ease;
+            pose.Chest += new Vector3(.025f * side, -.016f * deep * rest / Max(ease, .01f), .032f * side) * ease; pose.Head += new Vector3(.20f * Sin(seconds * .31f) * Sin(seconds * .83f + 2), .03f * Sin(seconds * .39f + 1), -.012f * side) * ease * calm;
+            pose.Grip += over * .7f + new Vector3(0, .007f * deep, .008f * Sin(seconds * .47f - .3f)) * rest; pose.Fist += over * .7f + new Vector3(0, .008f * deep, -.006f * Sin(seconds * .47f - .3f)) * rest;
+            pose.Blade = Quaternion.CreateFromYawPitchRoll(.05f * side * ease, .035f * Sin(seconds * .94f) * ease, 0) * pose.Blade;
+        }
         return pose;
     }
 

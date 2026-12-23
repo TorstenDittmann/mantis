@@ -20,7 +20,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     private readonly nint _window, _view, _delegate;
     private readonly HashSet<Key> _down = [];
     private nint _layer;
-    private bool _focused, _relative, _text, _cursorHidden;
+    private bool _focused, _relative, _text, _cursorHidden, _captureWaits;
 
     [LibraryImport("/usr/lib/libSystem.B.dylib")]
     private static partial int pthread_main_np();
@@ -170,13 +170,30 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     private void UpdateCursor()
     {
         bool capture = _relative && _focused;
+        // A press on the title bar or a border moves or sizes the window. The mouse is taken once it is let go.
+        _captureWaits = capture && !_cursorHidden && !CursorWellInside() && SendUInt(Class("NSEvent"), Sel("pressedMouseButtons")) != 0;
+        if (_captureWaits) capture = false;
         if (capture != _cursorHidden)
         {
+            // A captured cursor stands still, and AppKit gives its movement and clicks to whatever lies under it.
+            // So it must stand on the content, and away from the borders that a press would drag.
+            if (capture && !CursorWellInside())
+            {
+                var bounds = SendRect(_view, Sel("bounds"));
+                CGWarpMouseCursorPosition(ToDisplay(bounds.Size.Width / 2, bounds.Size.Height / 2));
+            }
             CGAssociateMouseAndMouseCursorPosition((byte)(capture ? 0 : 1));
             Send(Class("NSCursor"), Sel(capture ? "hide" : "unhide"));
             _cursorHidden = capture;
         }
         Send(_window, Sel("invalidateCursorRectsForView:"), _view);
+    }
+
+    private bool CursorWellInside()
+    {
+        const double Border = 12;
+        var bounds = SendRect(_view, Sel("bounds"));
+        return CursorPosition() is var (x, y) && x >= Border && y >= Border && x < bounds.Size.Width - Border && y < bounds.Size.Height - Border;
     }
 
     public override void SetTextInput(bool enabled)
@@ -208,6 +225,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             if (!Handle(e)) Send(_app, Sel("sendEvent:"), e);
         }
         Send(_app, Sel("updateWindows"));
+        if (_captureWaits) UpdateCursor();
     }
 
     // Return true when the event is consumed here and must not reach AppKit.
@@ -225,7 +243,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
                 Modifier(e);
                 return false;
             case 5 or 6 or 7 or 27: // moved and dragged
-                if (ours && _focused)
+                if ((ours || _cursorHidden) && _focused)
                 {
                     double dx = SendDouble(e, Sel("deltaX")), dy = SendDouble(e, Sel("deltaY"));
                     if (dx != 0 || dy != 0) EventQueue.Push(Event.Motion(dx, dy));
@@ -233,7 +251,7 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
                 }
                 return false;
             case 1 or 2 or 3 or 4 or 25 or 26: // left, right and other buttons
-                if (ours && InContent(e))
+                if (_cursorHidden || ours && InContent(e))
                 {
                     bool down = type is 1 or 3 or 25;
                     var button = type switch
