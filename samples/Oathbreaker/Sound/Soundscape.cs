@@ -10,7 +10,7 @@ namespace MantisProject;
 /// changes nothing in the world, so a run is the same with and without it.
 /// <para>Cues it knows, with strength from 0 to 1 and beyond, and who for the one who does it or takes it:</para>
 /// <list type="bullet">
-/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
+/// <item>swing (its air is led by the move itself, see Coil), clash (a guard holds), block, clang, thud and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
 /// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
 /// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, timber, dishes, tear, glass, flame, burn, ash, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
@@ -347,7 +347,7 @@ internal sealed class Soundscape
         bool hero = who is null or "hero", bare = Of(who, "strigoi"); var kind = Kind(who); float volume = (hero ? .62f : bare ? .35f : .5f) * (.45f + .55f * Min(1.2f, strength));
         Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : hero ? .93f : 1, .06f, dull: 3500);
         // The knight is a big man in full plate, and the ground knows it.
-        if (kind != Body.Flesh) Play("tread", at, volume * (hero ? 1.1f : .7f), 4, 26, kind == Body.Radu ? .9f : 1, .07f, dull: 3000);
+        if (kind != Body.Flesh && Vector3.Distance(at, _ear) < 14) Play("tread", at, volume * (hero ? 1.1f : .7f), 4, 26, kind == Body.Radu ? .9f : 1, .07f, dull: 3000);
         // Radu wears no plates but feathers of black steel, and they whisper.
         if (kind == Body.Radu) Play("feathers", at + Vector3.UnitY, .4f + .5f * volume, 4, 26, 1, .08f, dull: 4500); else if (kind != Body.Flesh) Play("harness", at, volume * .5f, 4, 24, 1, .08f, dull: 4000);
         if (hero) _stepTick = _clock;
