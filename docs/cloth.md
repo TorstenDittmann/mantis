@@ -118,7 +118,7 @@ One tick on one core of the Linux container used for development, a flag in a st
 
 Short runs vary, as the first row shows. 200 points are enough for a flag or a coat that is not in close-up. Drawing uploads the changed vertices each frame.
 
-A body with many limbs costs less than their number suggests: each point only asks the capsules that it can reach in the tick, which never changes the result. The cloaks in [Oathbreaker](../samples/Oathbreaker), with 17 limbs under them, take a third less time that way.
+A body with many limbs costs less than their number suggests: each point only asks the capsules that it can reach in the tick, which never changes the result. The cloaks in [Oathbreaker](../samples/Oathbreaker), with 17 limbs under them, take a third less time that way. The solver has become faster since the table was measured: a cloak of 1,073 points with 18 limbs now takes 1.2 ms instead of 1.9, with the same folds to the last bit.
 
 ## Verify
 
