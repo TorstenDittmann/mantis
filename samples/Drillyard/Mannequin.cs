@@ -104,9 +104,14 @@ internal static class Mannequin
         return new SkinnedModel(mesh, bones, joints, inverse, [.. weights], Clips(bones));
     }
 
-    // One rig-space body pose. Limbs are given as end targets and solved here.
-    private record struct Frame(Vector3 Hips, Quaternion Lean, Vector3 AnkleL, Vector3 AnkleR,
-        Vector3 Grip, Quaternion Rifle, Vector3 HandL, float Breath);
+    // One rig-space body pose. Limbs are given as end targets and solved here. A foot is flat and faces
+    // forward unless it has a turn to the left and a pitch, which points the toes down.
+    internal record struct Frame(Vector3 Hips, Quaternion Lean, Vector3 AnkleL, Vector3 AnkleR,
+        Vector3 Grip, Quaternion Rifle, Vector3 HandL, float Breath)
+    {
+        public Vector2 FootL { get; init; }
+        public Vector2 FootR { get; init; }
+    }
 
     private static MotionClip[] Clips(Bone[] bones)
     {
@@ -148,7 +153,7 @@ internal static class Mannequin
 
     private static float Smooth(float t) => t * t * (3 - 2 * t);
 
-    private static (Vector3 Grip, Quaternion Rifle, Vector3 Hand) Hold()
+    internal static (Vector3 Grip, Quaternion Rifle, Vector3 Hand) Hold()
     {
         // A low ready: angled across the body, muzzle slightly down.
         var rifle = Quaternion.CreateFromYawPitchRoll(.35f, .26f, 0);
@@ -246,7 +251,7 @@ internal static class Mannequin
         return new MotionClip(name, [.. tracks]);
     }
 
-    private static void Solve(Bone[] bones, Frame f, Bone[] local)
+    internal static void Solve(Bone[] bones, Frame f, Bone[] local)
     {
         var world = new Quaternion[bones.Length];
         var at = new Vector3[bones.Length];
@@ -268,16 +273,16 @@ internal static class Mannequin
         Set(Head, Quaternion.Slerp(Quaternion.Identity, f.Lean, .3f));
 
         var knee = Vector3.Transform(Vector3.UnitZ, world[Hips]);
-        Leg(ThighL, ShinL, FootL, f.AnkleL);
-        Leg(ThighR, ShinR, FootR, f.AnkleR);
-        void Leg(int thigh, int shin, int foot, Vector3 ankle)
+        Leg(ThighL, ShinL, FootL, f.AnkleL, f.FootL);
+        Leg(ThighR, ShinR, FootR, f.AnkleR, f.FootR);
+        void Leg(int thigh, int shin, int foot, Vector3 ankle, Vector2 sole)
         {
             Set(thigh, world[Hips]);
             var solved = TwoBonePose.Solve(at[thigh], ankle, knee, Thigh, Shin);
             var bend = Bend(at[thigh], solved, knee);
             Set(thigh, Aim(solved.Joint - at[thigh], bend));
             Set(shin, Aim(solved.End - solved.Joint, bend));
-            Set(foot, Quaternion.Identity);
+            Set(foot, Quaternion.CreateFromYawPitchRoll(sole.X, sole.Y, 0));
         }
 
         // Hands are given in the chest's frame. The right hand takes the rifle's orientation.

@@ -9,11 +9,12 @@ namespace MantisProject;
 
 /// <summary>
 /// A mannequin runs a drill on a training yard: walk, strafe, run, jump, crouch, reload and backpedal,
-/// always while turning. The animator advances in the fixed tick, so a seek restores the same pose.
+/// always while turning. Then three mannequins stop, turn back and change direction together, each animated in another
+/// way. Everything advances in the fixed tick, so a seek restores the same poses.
 /// </summary>
 public sealed class ProjectGame : Game, ICheckpointableGame
 {
-    public const int Length = 1380;
+    public const int DrillLength = 1380, Length = DrillLength + Trial.Length;
     private const float Dt = 1 / 60f, Accel = 5, Gravity = 9.81f, Launch = 3.3f;
 
     // Seconds from the start, the drill's local velocity (+X is the mannequin's left, +Z its front),
@@ -31,6 +32,9 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         (21.5f, "rest", default, 0, false),
     ];
     public const int JumpTick = 600, ReloadTick = 924;
+
+    /// <summary>What the matched runner of the trial searches, for the smoke test to measure.</summary>
+    public static MotionDatabase TrialMotions => Trial.Database;
 
     private static readonly SkinnedModel Rig = Build();
     private static readonly AnimatorGraph Graph = Drillbook(Rig);
@@ -53,6 +57,9 @@ public sealed class ProjectGame : Game, ICheckpointableGame
     private bool _grounded = true;
     private int _printCount;
     private string _segment = "idle";
+    private readonly Trial _trial = new();
+    private readonly (int Lane, Vector3 At)[] _steps = new (int, Vector3)[180];
+    private int _stepCount;
     private Yard? _yard;
 
     public override string Title => "Drillyard";
@@ -141,7 +148,8 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         _segment = Drill[0].Name;
         _left.Clear();
         _right.Clear();
-        _printCount = 0;
+        _printCount = _stepCount = 0;
+        _trial.Reset();
         Probe();
         Hold();
         Measure();
@@ -150,6 +158,17 @@ public sealed class ProjectGame : Game, ICheckpointableGame
 
     protected override void OnTick(GameInput input)
     {
+        if (Tick > DrillLength)
+        {
+            if (_trial.Update(Tick - DrillLength) is { } order) Emit(new("order", "trial", order));
+            for (int i = 0; i < 3 && Tick % 4 == 0; i++)
+            {
+                var r = _trial.Runners[i];
+                if (r.Left.InContact) _steps[_stepCount++ % _steps.Length] = (i, r.LeftFoot);
+                if (r.Right.InContact) _steps[_stepCount++ % _steps.Length] = (i, r.RightFoot);
+            }
+            return;
+        }
         (_before, _bones) = (_bones, _before);
         (_lastPosition, _lastYaw) = (_position, _yaw);
         var drill = Drill[Segment(Tick)];
@@ -261,8 +280,8 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         get
         {
             var weights = new JsonObject();
-            foreach (var (state, weight) in _animator.Active()) weights[state] = Q(weight);
-            return new()
+            foreach (var (name, weight) in _animator.Active()) weights[name] = Q(weight);
+            var state = new JsonObject
             {
                 ["runner"] = new JsonObject
                 {
@@ -274,6 +293,8 @@ public sealed class ProjectGame : Game, ICheckpointableGame
                 ["pose"] = new JsonObject { ["stepDegrees"] = Math.Round(_stepDegrees, 2), ["stepMeters"] = Q(_stepMeters) },
                 ["feet"] = new JsonObject { ["left"] = Foot(_leftFoot, _left), ["right"] = Foot(_rightFoot, _right) }
             };
+            if (Tick > DrillLength) state["trial"] = _trial.State;
+            return state;
         }
     }
 
@@ -310,6 +331,9 @@ public sealed class ProjectGame : Game, ICheckpointableGame
                 foreach (float f in new[] { _turns[i].X, _turns[i].Y, _turns[i].Z, _turns[i].W, _joints[i].X, _joints[i].Y, _joints[i].Z }) w.Write(f);
             w.Write(_printCount);
             foreach (var p in _prints) { w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }
+            w.Write(_stepCount);
+            foreach (var (lane, p) in _steps) { w.Write(lane); w.Write(p.X); w.Write(p.Y); w.Write(p.Z); }
+            _trial.Capture(w);
         }
         return stream.ToArray();
     }
@@ -340,6 +364,9 @@ public sealed class ProjectGame : Game, ICheckpointableGame
         }
         _printCount = r.ReadInt32();
         for (int i = 0; i < _prints.Length; i++) _prints[i] = new(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+        _stepCount = r.ReadInt32();
+        for (int i = 0; i < _steps.Length; i++) _steps[i] = (r.ReadInt32(), new(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()));
+        _trial.Restore(r);
         Probe();
         Hold();
     }
@@ -347,6 +374,8 @@ public sealed class ProjectGame : Game, ICheckpointableGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _yard ??= new(Rig);
+        if (Tick > DrillLength)
+            return _yard.DrawTrial(_trial, blend, aspect, (float)TickAt(blend) / 60, _steps.AsSpan(0, Math.Min(_stepCount, _steps.Length)));
         int count = Math.Min(_printCount, _prints.Length);
         var position = Vector3.Lerp(_lastPosition, _position, blend);
         return _yard.Draw(_before, _bones, blend, Place(position, float.Lerp(_lastYaw, _yaw, blend)), position,

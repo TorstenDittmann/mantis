@@ -13,6 +13,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Water](water.md): waves, tides, rivers and ripples that rigid bodies float on, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
 - Optional [TCP transport](transport.md) with mutual TLS for native clients and headless servers
@@ -47,6 +48,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Asset import](assets.md#format-limits) for glTF 2.0 (GLB), OBJ, MagicaVoxel (VOX) and PNG sprite atlases
 - [Nested prefabs](prefabs.md), named model parts, [Blender reimport](reimport.md) and [procedural modeling with Sculta](sculta.md)
 - [Skeletal animation](animation.md) on the CPU or GPU, with layered [state machines and blend spaces](animation.md#state-machines)
+- [Motion matching](motion-matching.md) for natural starts, stops and turns
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
 - [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
