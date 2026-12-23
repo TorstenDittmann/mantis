@@ -257,10 +257,35 @@ static class Steel
     {
         double seconds = .7, top = dice.Between(150, 185), floor = dice.Between(50, 58), phase = .9; var y = Dsp.New(seconds); var fall = Dsp.New(seconds);
         for (int i = 0; i < fall.Length; i++) { double t = (double)i / Dsp.Rate; phase += Tau * (floor + (top - floor) * Exp(-t / .028)) / Dsp.Rate; fall[i] = Sin(phase) * Exp(-t / (.07 + .05 * force)); }
-        y.Mix(fall.Drive(2.2).Level(1), 0, .62).Mix(Weight(dice, 330, 74, .04 + .03 * force, .5, .9), 0, .95);
+        y.Mix(fall.Drive(3).Level(1), 0, .46).Mix(Weight(dice, 330, 74, .04 + .03 * force, .5, .9), 0, .95);
         // The breath of the blow: a dull burst that opens and closes at once.
-        y.Mix(Dsp.Pink(.3, dice).Band(dice.Between(330, 430), .7).Shape(t => Min(1, t / .001) * Exp(-t / .026)).Level(1), 0, .85).Mix(Snap(dice, 500, 3600, .004), 0, .7);
+        y.Mix(Dsp.Pink(.3, dice).Band(dice.Between(330, 430), .7).Shape(t => Min(1, t / .001) * Exp(-t / .034)).Level(1), 0, 1.15).Mix(Dsp.Pink(.3, dice).Band(dice.Between(190, 240), .8).Shape(t => Min(1, t / .002) * Exp(-t / .05)).Level(1), 0, .9).Mix(Snap(dice, 500, 3600, .004), 0, .7);
         return y.Drive(1.7).Walls(dice, .08).Low(4200);
+    }
+
+    /// <summary>
+    /// The first instant of a hard blow. Something that should hold breaks in a dozen small jumps, all within a twentieth of a
+    /// second, so the ear takes them for one dry crack and knows how hard it was.
+    /// </summary>
+    public static double[] Crack(Dice dice)
+    {
+        double seconds = .32, at = .0006, gap = .0014; var y = Dsp.New(seconds); y.Mix(Snap(dice, 1300, 13000, .0017), 0, 1).Mix(Snap(dice, 380, 3400, .0065), 0, 1).Mix(Dsp.White(.06, dice).Band(dice.Between(1050, 1500), .8).Shape(t => Exp(-t / .009)).Level(1), 0, .8);
+        for (int i = 0, n = 16 + dice.Pick(6); i < n; i++)
+        {
+            double hz = 480 * Pow(4.6, dice.Unit()), power = Pow(.93, i) * dice.Between(.35, 1); at += gap * dice.Between(.5, 1.6); gap *= 1.12;
+            y.Mix(Dsp.Ring(Chatter(dice, .006, 1, .002, .00012), .06, [new(hz, .012, 1), new(hz * 1.7, .009, .8), new(hz * 2.9, .006, .6)]).Level(1), at, .55 * power).Mix(Snap(dice, 1500, 9000, .0009, .012), at, .5 * power);
+        }
+        return y.Mix(Weight(dice, 260, 120, .014, .12, .8), 0, .5).Drive(1.9).High(150).Walls(dice, .09, .005, .035, 7, 5200).Fade(.0001, .05);
+    }
+
+    /// <summary>What the place says to the heaviest blows: the stones take the push and give it back, low and late.</summary>
+    public static double[] Boom(Dice dice)
+    {
+        double seconds = 1.5, top = dice.Between(130, 150), floor = dice.Between(60, 68), phase = 0; var y = Dsp.New(seconds);
+        for (int i = 0; i < y.Length; i++) { double t = (double)i / Dsp.Rate; phase += Tau * (floor + (top - floor) * Exp(-t / .06)) / Dsp.Rate; y[i] = Sin(phase) * Exp(-t / .19) * Min(1, t / .004); }
+        var wave = Dsp.Drift(seconds, 17, dice); y.Drive(1.8).Level(1).Mix(Dsp.Pink(seconds, dice).Low(420).Low(620).High(90).Shape(t => Exp(-t / .24) * Min(1, t / .004)).Level(1), 0, 1.1);
+        for (int i = 0; i < y.Length; i++) y[i] *= 1 + .25 * wave[i];
+        return y.Drive(1.4).Walls(dice, .42, .021, .13, 14, 900).Fade(.002, .4);
     }
 
     /// <summary>Plate that gives way: it buckles in a few jumps, each with a new low note, while its edges grate over the mail below.</summary>
