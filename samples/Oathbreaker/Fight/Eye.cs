@@ -81,10 +81,13 @@ internal sealed class Eye
         float turn = Room(course, bearing, least, wide, 2.05f, blows), off = Turn.Wrap(course + turn - bearing);
         // Slow when the foe is near and swings around quickly, so that a dodge past him does not whip the picture round.
         float haste = .693f / float.Lerp(.15f, .10f, Turn.Smooth(1.2f, 4, apart)); _swing = Turn.Damp(_swing, Math.Clamp(off * haste, -3.4f, 3.4f), .035f, dt); bearing += _swing * dt; radius = Turn.Damp(radius, wide, .26f, dt); tall = Turn.Damp(tall, 2.05f - .30f * _near + .25f * (size - 1) + .08f * Math.Min(others, 3), .20f, dt);
-        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (Min(apart, 5) * float.Lerp(.62f, .34f, _low)); var see = middle - eye; float height = float.Lerp(float.Lerp(1.22f, .35f, _low), hero.Partner != null ? Max(.88f, foe.Middle.Y - .08f - _pivot.Y) : foe.Middle.Y - .08f - _pivot.Y, float.Lerp(.6f, .4f, _low)); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
+        // One who stands high above, as on the wall the knight fell from, must not draw the view away from him.
+        float his = Math.Clamp(foe.Middle.Y - .08f - _pivot.Y, .5f - .45f * apart, 1.2f + .35f * apart);
+        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (Min(apart, 5) * float.Lerp(.62f, .34f, _low)); var see = middle - eye; float height = float.Lerp(float.Lerp(1.22f, .35f, _low), hero.Partner != null ? Max(.88f, his) : his, float.Lerp(.6f, .4f, _low)); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
         Pitch = Turn.Damp(Pitch, Math.Clamp(Atan2(tall - height, new Vector2(see.X, see.Z).Length()), -.45f, .75f), .16f, dt); Yaw = Turn.Wrap(bearing + lean); _distance = radius * Cos(lean) / Cos(Pitch); _side = radius * Sin(-lean); _tall = tall - Sin(Pitch) * _distance;
+        _ahead = Turn.Damp(_ahead, Max(1.2f, new Vector2(see.X, see.Z).Length() / Cos(Pitch) - _distance), .10f, dt);
     }
-    private float _swing, _course, _low, _near; private int _hand = 1; private float _open;
+    private float _ahead = 2, _swing, _course, _low, _near; private int _hand = 1; private float _open;
     private static bool Strikes(Fighter one) => one.Doing == Doing.Moving && one.Motion is { Cuts.Length: > 0 } move && one.At < move.Cuts[^1].To;
 
     /// <summary>The heading that the stick's forward means: towards the foe with a lock, and else along the view.</summary>
@@ -135,15 +138,15 @@ internal sealed class Eye
 
     private void Place(Fighter hero)
     {
-        // Squeezed against a wall, it looks over the shoulder from higher up.
-        float tight = _tight = Turn.Damp(_tight, 1 - Turn.Smooth(1.1f, 2.5f, _reach), .16f, 1 / 60f);
+        // Squeezed against a wall, it looks over the shoulder from higher up. With no room at all it looks down over the helmet.
+        float tight = _tight = Turn.Damp(_tight, 1 - Turn.Smooth(1.1f, 2.5f, _reach), .16f, 1 / 60f), press = _press = Turn.Damp(_press, 1 - Turn.Smooth(.45f, 1.15f, _reach), .14f, 1 / 60f);
         float yaw = Yaw + _turn.Value.X; var right = new Vector3(-Cos(yaw), 0, Sin(yaw)); const float Skin = .20f;
-        float size = float.Lerp(1, hero.Kind.Scale, .8f), lift = .42f * tight * (1 - Turn.Smooth(.05f, .30f, _bend - _slope)); var pivot = _pivot + Vector3.UnitY * (1.54f * size); lift = Clamp(_walls(pivot, Vector3.UnitY, lift + .01f, Skin), lift); pivot.Y += lift;
+        float size = float.Lerp(1, hero.Kind.Scale, .8f), lift = .42f * tight * float.Lerp(1 - Turn.Smooth(.05f, .30f, _bend - _slope), 1, press) + .45f * press; var pivot = _pivot + Vector3.UnitY * (1.54f * size); lift = Clamp(_walls(pivot, Vector3.UnitY, lift + .01f, Skin), lift); pivot.Y += lift;
         // From the head to the shoulder, and from there straight to its place.
         (Vector3 Origin, Vector3 Forward, Vector3 Way, float Most, float Free) Back(float bend, float share, Vector3 on = default)
         {
             float side = (_side + Sign(_side) * .12f * tight) * share, shoulder = Math.Clamp(side, -.45f, .45f); var out_ = right * Sign(shoulder); var head = pivot + on; var origin = head + out_ * Clamp(_walls(head, out_, Abs(shoulder), Skin + .01f), Abs(shoulder));
-            float pitch = Math.Clamp(Pitch + _turn.Value.Y + .22f * tight * (1 - Turn.Smooth(.05f, .30f, bend - _slope)) - bend, -1.2f, 1.3f); var forward = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch);
+            float pitch = Math.Clamp(Pitch + _turn.Value.Y + .22f * tight * (1 - Turn.Smooth(.05f, .30f, bend - _slope)) + .15f * press - bend * (1 - press), -1.2f, 1.3f); var forward = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch);
             var way = _pivot + on + Vector3.UnitY * (_tall * size + lift) + right * side - forward * _distance - origin; float most = Max(.1f, way.Length()); way /= most; return (origin, forward, way, most, Clamp(_walls(origin, way, most, Skin), most));
         }
         // On stairs it looks along them. Under a low arch it goes down and behind the knight until it has room.
@@ -161,10 +164,28 @@ internal sealed class Eye
             float Below(float height) { var from = _pivot + Vector3.UnitY * height; var line = origin + way * most - from; float whole = line.Length(); return Clamp(_walls(from, line / whole, whole, .12f), whole) / whole * most; }
             ahead = Min(ahead, Max(1.3f, Below(-.9f))); free = Min(free, Max(.9f, Below(.8f)));
         }
-        _reach = _cut ? free : Min(free, Turn.Damp(_reach, ahead, ahead < _reach ? .14f : .32f, 1 / 60f)); _cut = false;
-        var eye = origin + way * _reach; var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
-        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight) { Roll = _turn.Value.Z * .6f };
+        _reach = _cut ? free : Min(free, Turn.Damp(_reach, ahead, ahead < _reach ? .14f : .32f, 1 / 60f));
+        var eye = origin + way * _reach;
+        // The edge of a pillar can move its place at once. When nothing stands in between it glides there. Turning the view is no such move.
+        var turned = Quaternion.CreateFromYawPitchRoll(yaw, Pitch, 0);
+        if (!_cut)
+        {
+            var was = Vector3.Transform(_stood, turned); var gap = eye - _pivot - was; float jump = gap.Length();
+            if (jump > .16f)
+            {
+                var line = _pivot + was + gap * ((.16f + .25f * (jump - .16f)) / jump) - pivot; float whole = line.Length(); if (whole > .05f && _walls(pivot, line / whole, whole, .04f) >= whole - .001f) eye = pivot + line;
+            }
+        }
+        _stood = Vector3.Transform(eye - _pivot, Quaternion.Conjugate(turned)); _cut = false;
+        var push = _push.Value; float length = push.Length(); if (length > 1e-4f) eye += push / length * Clamp(_walls(eye, push / length, length, .05f), length);
+        // With a lock it keeps looking at the same point between both, however far a wall has pushed it in.
+        if (_locked > .001f)
+        {
+            float pitch = Math.Clamp(Pitch + _turn.Value.Y, -1.2f, 1.3f); var line = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var focus = _pivot + Vector3.UnitY * (_tall * size) + right * _side + line * _ahead - Vector3.UnitY * (.20f * press);
+            forward = Vector3.Normalize(Vector3.Lerp(forward, Vector3.Normalize(focus - eye), _locked));
+        }
+        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight + .17f * press) { Roll = _turn.Value.Z * .6f };
     }
-    private float _tight, _bend, _slope, _beside = 1; private Vector3 _drift;
+    private float _tight, _press, _bend, _slope, _beside = 1; private Vector3 _drift, _stood;
     private static float Clamp(float free, float most) => Math.Clamp(free, 0, most);
 }

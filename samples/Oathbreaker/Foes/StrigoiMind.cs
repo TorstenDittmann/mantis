@@ -39,10 +39,12 @@ internal sealed class StrigoiMind(Post post, int seed) : Mind(post, seed)
 
     private bool Rises()
     {
-        Body.Asleep = false; Body.Upright = false; if (_wakes < 0) return false; int t = World.Tick - _wakes; if (t == 0) _shrieks = Luck.Next(3) > 0; if (t < 14) return true; if (t == 14 && _shrieks) { Will = Will with { Act = Act.Taunt, Face = Hero.Middle }; Pack.Call(Self.Feet, 18); return true; }
+        Body.Asleep = false; Body.Upright = false; if (_wakes < 0) return false; int t = World.Tick - _wakes; if (t == 0) { _close = Distance < 4.2f; _shrieks = !_close && Luck.Next(3) > 0; }
+        // Whoever stands over it when it wakes sees it leap away first.
+        if (_close && t >= 7) { (_wakes, _hops) = (-1, 1); return false; } if (t < 14) return true; if (t == 14 && _shrieks) { Will = Will with { Act = Act.Taunt, Face = Hero.Middle }; Pack.Call(Self.Feet, 18); return true; }
         if (_shrieks && t < 60) { Will = Will with { Face = Hero.Middle }; return true; } _wakes = -1; return false;
     }
-    private bool _shrieks;
+    private bool _shrieks, _close;
 
     // It prefers to come from where the knight does not look.
     private float Place() => 1 + (Vector3.Dot(Hero.Heading, -ToHero) < .2f ? 1.2f : 0) - .15f * Distance;
@@ -51,9 +53,12 @@ internal sealed class StrigoiMind(Post post, int seed) : Mind(post, seed)
 
     private bool Startled()
     {
+        // After a blow it does not wait for the next one.
+        if (Self.Doing == MantisProject.Doing.Reeling) _struck = true; else if (_struck && Self.Doing == MantisProject.Doing.Free) { _struck = false; if (_hops == 0 && Distance < 2.8f && Luck.Next(100) < 70) _hops = 1; }
         if (_hops > 0 && Self.Doing == MantisProject.Doing.Free) return true; if (World.Tick < _dodged || Self.Doing != MantisProject.Doing.Free || !Threatened(2.7f)) return false;
         _dodged = World.Tick + 50; return Luck.Next(100) < 45;
     }
+    private bool _struck;
     private BehaviorStatus Hop()
     {
         if (_hops > 0) _hops--; _dodged = World.Tick + 60; var away = -ToHero + new Vector3(ToHero.Z, 0, -ToHero.X) * (Side * (.3f + Luck.NextSingle())); away = Vector3.Normalize(away);

@@ -104,10 +104,12 @@ internal abstract class Mind : IMind
             if (_seen) { _memory.Observe(sight, hero.Feet, World.Tick); _notice += Distance < 3.5f ? .5f : .05f + .30f * (1 - Distance / (Post.Sees * 1.6f)); }
             else if (!Knows) _notice = Max(0, _notice - .008f);
         }
-        foreach (var noise in Pack.Noises)
+        foreach (var (noise, stirs) in Pack.Noises)
         {
-            if (Vector3.Distance(noise.Position, ear) > noise.Radius) continue; var heard = Perception.Listen(ear, noise, solids, .45f); if (!heard.Heard) continue;
-            _notice += heard.Loudness * Post.Hears * .5f; if (heard.Loudness > .1f) { _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); _lostAt = World.Tick; }
+            if (Vector3.Distance(noise.Position, ear) > noise.Radius) continue; bool fight = stirs > 1, wakes = Post.Hears < 1 && fight;
+            // A vault carries the sound of a fight around its pillars, but a floor keeps it in.
+            var heard = Perception.Listen(ear, noise, solids, fight && Abs(noise.Position.Y - ear.Y) > 3 ? .2f : wakes ? .85f : .45f); if (!heard.Heard) continue;
+            _notice += heard.Loudness * Post.Hears * .5f * (wakes ? stirs : 1); if (heard.Loudness > .1f) { _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); _lostAt = World.Tick; }
         }
         if (Self.Doing is MantisProject.Doing.Reeling or MantisProject.Doing.Broken or MantisProject.Doing.Caught) { _notice = 1; _memory.Observe(new(SightResult.Seen, Distance, 0, -1, default), hero.Feet, World.Tick); }
         _notice = Min(_notice, 1.5f); if (Post.Room == null) _wary = 0; else if (_seen && _notice >= 1) _wary = 100; else if (_wary > 0 && Flat(hero.Feet - Self.Feet).Length() > 9) _wary--;

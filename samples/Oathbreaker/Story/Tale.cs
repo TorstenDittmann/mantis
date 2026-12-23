@@ -409,7 +409,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             if (now == Lesson.Walk || now == Lesson.Look || now == Lesson.Run) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
-        if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(12)) Lesson = null;
+        if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(Lesson == Lesson.Stake ? 4 : 12)) Lesson = null;
         if (Lesson == null)
         {
             var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
@@ -433,7 +433,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson != was) LessonSince = Clock;
     }
 
-    private bool Sleeper(float near) => world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 2);
+    // Nobody thinks of a sleeper while somebody else is at him.
+    private bool Sleeper(float near) => !world.Foes.Any(f => f.Alive && f.Mind != null && !f.Unaware && Vector3.Distance(f.Feet, world.Hero.Feet) < 7) && world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 2);
 
     // ---------------------------------------------------------------- menus
 

@@ -86,15 +86,15 @@ internal static class Brothers
     /// <summary>The point from the hip, for anybody who drinks at the wrong moment.</summary>
     public static readonly Move Point = new("point", 78)
     {
-        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.05f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(25, .02f), new(33, 1.15f), new(42, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 44, 58, -.15f, -.10f, -34)],
+        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.25f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(25, .02f), new(33, 1.15f), new(42, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 44, 58, -.15f, -.10f, -34)],
         Keys =
         [
-            new(12) { Hips = V(-.05f, .84f, -.12f), Pelvis = V(-44, 5, 0), Chest = V(-62, 8, 4), Grip = V(-.36f, 1.06f, -.16f), Tip = V(.10f, .10f, .99f) },
-            new(23) { Hips = V(-.07f, .81f, -.17f), Pelvis = V(-50, 5, 0), Chest = V(-72, 8, 5), Grip = V(-.36f, 1.12f, -.28f), Tip = V(.12f, .04f, .99f), Still = true },
-            new(28) { Hips = V(-.02f, .82f, .04f), Pelvis = V(-26, 8, 0), Chest = V(-40, 12, 3), Grip = V(-.28f, 1.18f, .16f), Tip = V(.08f, .02f, 1) },
-            new(32) { Hips = V(.02f, .77f, .22f), Pelvis = V(0, 14, 0), Chest = V(14, 26, -2), Grip = V(-.06f, 1.24f, .76f), Tip = V(.02f, .00f, 1) },
-            new(40) { Hips = V(.02f, .77f, .21f), Chest = V(14, 27, -2), Grip = V(-.07f, 1.22f, .72f), Tip = V(.02f, -.02f, 1) },
-            new(60) { Hips = V(0, .84f, .06f), Chest = V(-20, 16, 0), Grip = V(-.22f, 1.08f, .30f), Tip = V(.06f, .30f, .95f) },
+            new(12) { Hips = V(-.05f, .84f, -.12f), Pelvis = V(-44, 5, 0), Chest = V(-62, 8, 4), Grip = V(-.36f, 1.06f, -.16f), Tip = V(.10f, .10f, .99f), Edge = V(.1f, -1, 0) },
+            new(23) { Hips = V(-.07f, .81f, -.17f), Pelvis = V(-50, 5, 0), Chest = V(-72, 8, 5), Grip = V(-.36f, 1.12f, -.28f), Tip = V(.12f, .04f, .99f), Edge = V(.2f, -1, 0), Still = true },
+            new(28) { Hips = V(-.02f, .82f, .04f), Pelvis = V(-26, 8, 0), Chest = V(-40, 12, 3), Grip = V(-.28f, 1.18f, .16f), Tip = V(.08f, .02f, 1), Edge = V(.7f, -.7f, 0) },
+            new(32) { Hips = V(.02f, .77f, .22f), Pelvis = V(0, 14, 0), Chest = V(14, 26, -2), Grip = V(-.08f, 1.20f, 1.00f), Tip = V(.02f, .00f, 1), Edge = V(.95f, .30f, 0) },
+            new(40) { Hips = V(.02f, .77f, .21f), Chest = V(14, 27, -2), Grip = V(-.09f, 1.17f, .95f), Tip = V(.02f, -.02f, 1), Edge = V(.95f, .30f, 0) },
+            new(60) { Hips = V(0, .84f, .06f), Chest = V(-20, 16, 0), Grip = V(-.22f, 1.08f, .30f), Tip = V(.06f, .30f, .95f), Edge = V(.4f, -.9f, 0) },
         ],
     };
 
@@ -131,7 +131,7 @@ internal static class Brothers
 
     public static readonly Kind Gate = new("ilie")
     {
-        Scale = 1.05f, Health = 540, Might = .60f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
+        Scale = 1.05f, Health = 540, Might = .52f, Stance = 105, StanceBack = 11, Weight = 2, Skin = Stuff.Steel, ParryFor = 8, GuardArc = 65, Walk = 1.35f, Run = 2.9f, Sprint = 4.6f, Turning = 6, Paired = true, Span = -.19f, Weapon = new(Rig.Sword, V(0, 0, .16f), V(0, 0, 1.18f), .035f),
         Stand = Plow, Calm = Planted, Guard = Hanging, Dash = Stances.Dash, CalmFeet = (V(.14f, .02f, 16), V(-.14f, .00f, -16)), Moves = Kind.Book(Wrath, Rising, Crown, Verdict, Point, Pommel, Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "wrath", [(Act.Heavy, When.Stand)] = "verdict", [(Act.Bash, When.Stand)] = "pommel", [(Act.SpecialA, When.Stand)] = "point", [(Act.SpecialB, When.Stand)] = "crown", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
@@ -189,7 +189,7 @@ internal static class Brothers
     private static readonly Pose Barred = new Key(0) { Hips = V(-.01f, .87f, -.05f), Pelvis = V(-22, 6, 0), Chest = V(-26, 13, 2), Head = V(-4, 6, 0), Grip = V(-.34f, 1.02f, .30f), Tip = V(.66f, .70f, .12f), Edge = V(0, 0, 1) }.On(Stances.Base);
     public static readonly Kind Tower = Gate with
     {
-        Name = "matei", Scale = 1.03f, Health = 500, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
+        Name = "matei", Scale = 1.03f, Health = 540, Might = .72f, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
         Calm = new Key(0) { Hips = V(0, .965f, -.01f), Pelvis = V(-6, 1, 0), Chest = V(-10, 5, 0), Head = V(0, 8, 0), Grip = V(-.30f, .86f, .24f), Tip = V(.10f, .99f, .06f), Edge = V(0, 0, 1) }.On(Stances.Base),
         Moves = Kind.Book(Fall, Pike, Pike2, Mow, Butt, Away, Salute with { Keys = [new(22) { Hips = V(0, .97f, 0), Pelvis = V(0, 0, 0), Chest = V(0, -3, 0), Head = V(0, 4, 0), Grip = V(-.18f, .98f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }, new(46) { Hips = V(0, .96f, 0), Chest = V(0, 8, 0), Head = V(0, 22, 0), Grip = V(-.18f, .96f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }] }),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "pike", [(Act.Heavy, When.Stand)] = "fall", [(Act.Bash, When.Stand)] = "butt", [(Act.SpecialB, When.Stand)] = "mow", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
@@ -211,7 +211,7 @@ internal static class Brothers
     }
     public static readonly Kind Office = Swordsman.Kind with
     {
-        Name = "toma", Scale = 1.02f, Health = 480, Might = .56f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
+        Name = "toma", Scale = 1.02f, Health = 540, Might = .70f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, BrokenFor = 150, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
         Moves = Kind.Book(Late(Swordsman.Cut1, 6, 13, 17), Late(Swordsman.Cut2, 5, 8, 17), Late(Swordsman.Cut3, 11, 12, 27), Late(Swordsman.Heavy, 15, 9, 32) with { Charge = (24, 34) }, Late(Swordsman.Bash, 4, 9, 7), Late(Swordsman.Thrust, 8, 12, 21), Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "cut1", [(Act.Heavy, When.Stand)] = "heavy", [(Act.Bash, When.Stand)] = "bash", [(Act.SpecialA, When.Stand)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
     };
