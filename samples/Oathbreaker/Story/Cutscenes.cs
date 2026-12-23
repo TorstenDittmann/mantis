@@ -55,8 +55,8 @@ internal static class Cutscenes
         var eye = eyes.FirstOrDefault(e => !Clash.Wall(world.Level, chest, chest, e + (e - chest) * .1f, out _, out _, out _), eyes[0]);
         return new("rest", 330, new TimelineCue(118, "rest") { Cosmetic = true })
         {
-            // His head stays in the picture while he goes down.
-            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest, 29))), TimelineShot.Live(250, 80)),
+            // His head stays in the picture while he goes down, and when he rises.
+            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(206, Lens(eye - ahead * .10f + Vector3.UnitY * .04f, chest, 30)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest + Vector3.UnitY * .52f, 35))), TimelineShot.Live(250, 80)),
             Focus = _ => (Vector3.Distance(eye, chest), .012f), Bars = false,
             Play = (hand, t) =>
             {
