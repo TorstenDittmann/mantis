@@ -36,7 +36,7 @@ try {
 // exported players still serves the stills and the feature clips.
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 const assets = "static/public/";
-const players = ["armor", "game"];
+const players = ["armor"];
 if (existsSync(assets + "films")) {
   for (const name of readdirSync(assets + "films"))
     players.push("films/" + name);

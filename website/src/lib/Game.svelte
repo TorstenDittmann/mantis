@@ -7,7 +7,6 @@
     image,
     alt,
     computer = false,
-    wide = false,
   }: {
     name: string;
     path: string;
@@ -15,8 +14,6 @@
     alt: string;
     /** The game has no touch controls. */
     computer?: boolean;
-    /** Fill the width of the page. */
-    wide?: boolean;
   } = $props();
   const players: string[] = media.players;
   const available = $derived(players.includes(path));
@@ -32,7 +29,7 @@
   });
 </script>
 
-<div class={["game", { wide, small: !computer }]}>
+<div class={["game", { touch: !computer }]}>
   <img src={image} width="1920" height="1080" loading="lazy" {alt} />
   {#if started}
     <iframe
@@ -42,7 +39,7 @@
       bind:this={frame}
       onload={() => frame?.focus()}
     ></iframe>
-  {:else if !available && wide}
+  {:else if !available}
     <p>This is a still image. The game is not available here.</p>
   {:else if available && ready && computer && !pointer}
     <p>{name} needs a computer with a keyboard and mouse or a gamepad.</p>
@@ -58,16 +55,10 @@
 <style>
   .game {
     position: relative;
-    aspect-ratio: 16/9;
-    overflow: hidden;
-    border-radius: 6px;
-    background: var(--panel);
-  }
-  .wide {
-    aspect-ratio: auto;
     height: min(56.25vw, 86svh);
     min-height: 320px;
-    border-radius: 0;
+    overflow: hidden;
+    background: var(--panel);
   }
   img,
   iframe {
@@ -98,7 +89,7 @@
     background: var(--ground);
   }
   @media (max-width: 640px) {
-    .small {
+    .touch {
       aspect-ratio: 4/5;
       height: auto;
     }

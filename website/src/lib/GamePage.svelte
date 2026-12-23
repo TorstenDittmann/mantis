@@ -10,7 +10,6 @@
   image={scene.poster}
   alt={scene.alt}
   computer={scene.computer}
-  wide
 />
 <div class="page about">
   <div>
