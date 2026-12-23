@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using Mantis.Graphics;
 using Mantis.Platform;
 using Xunit;
@@ -19,7 +20,14 @@ public class PlatformTests
         Assert.Equal(new DisplayMode(1920, 1080, 60), monitor.ClosestMode(1920, 1080, 59.94));
         Assert.Equal(new DisplayMode(1920, 1080, 144), monitor.ClosestMode(1920, 1080));
         Assert.Equal(new DisplayMode(1280, 720, 60), monitor.ClosestMode(1366, 768));
-        Assert.Equal("1920x1080@59.94Hz", new DisplayMode(1920, 1080, 59.94).ToString());
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            // The same text on a system that writes 59,94.
+            CultureInfo.CurrentCulture = new("") { NumberFormat = { NumberDecimalSeparator = "," } };
+            Assert.Equal("1920x1080@59.94Hz", new DisplayMode(1920, 1080, 59.94).ToString());
+        }
+        finally { CultureInfo.CurrentCulture = culture; }
     }
 
     [Fact]
