@@ -167,7 +167,7 @@ internal static class Skeleton
         }
         else
         {
-            bool free = packed.Shield > .5f; Board(turn, at, local, pose, last.Length > 0 && !free ? last[1..2] : default);
+            bool free = packed.Shield > .5f; Board(turn, at, local, pose, last.Length > 0 && !free ? last[1..2] : default, last.Length > 5 ? last[3..6] : default);
             if (packed.Shield > 0)
             {
                 // Between the arm that carries the board and the free one.
@@ -212,13 +212,15 @@ internal static class Skeleton
             Cops(turn, at, local, clavicle, straight);
         }
 
-        void Board(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, in Pose pose, Span<Vector3> last)
+        void Board(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, in Pose pose, Span<Vector3> last, Span<Vector3> kept)
         {
-            var (fist, board) = (pose.Fist, pose.Board); var before = last.Length > 0 ? last[0] : default; var play = Quaternion.Identity; float turned = 0, moved = 0, played = 0;
-            for (int pass = 0; ; pass++)
+            var before = last.Length > 0 ? last[0] : default; if (broad <= 0 || packed.Shield > 0) { if (kept.Length > 0) kept.Clear(); Strapped(turn, at, local, pose.Fist, pose.Board, Quaternion.Identity, pose.ElbowL, last); return; }
+            // It begins with what the last tick needed, so the arm does not twitch between two ways out.
+            const float Ease = .93f; Vector3 moved = default, turned = default, played = default; if (kept.Length > 0) (moved, turned, played) = (kept[0] * Ease, kept[1] * Ease, kept[2] * Ease);
+            for (int pass = 0; pass < 14; pass++)
             {
                 if (last.Length > 0) last[0] = before;
-                Strapped(turn, at, local, fist, board, play, pose.ElbowL, last); if (broad <= 0 || packed.Shield > 0 || pass == 14) return;
+                Strapped(turn, at, local, pose.Fist + moved, Spin.Turned(pose.Board, turned), Spin.Turned(Quaternion.Identity, played), pose.ElbowL, last);
                 // A man in wide armour holds his shield clear of it. The board turns away from the plates on its own arm, which go where the arm
                 // goes, and the arm gives way to those on his body.
                 var facing = turn[Rig.Shield]; float close = 0, deep = 0; Vector3 lever = default;
@@ -229,16 +231,20 @@ internal static class Skeleton
                     float into = l.Z + Sqrt(radius * radius - beside) + .004f - Heater.Back(x, y);
                     if (bone is not (Rig.CopL or Rig.LameL)) deep = Max(deep, into); else if (into > close) (close, lever) = (into, new(x, y, 0));
                 }
-                if (Max(close, deep) < .0015f) return;
-                if (deep > 0 && moved < .26f) { float by = Min(deep * .8f, .26f - moved); moved += by; fist += Vector3.Transform(new(0, 0, by), facing); }
+                if (Max(close, deep) < .0015f) break;
+                if (deep > 0) moved = Within(moved + Vector3.Transform(new(0, 0, deep * .8f), facing), default, .26f);
                 if (close > 0 && lever.LengthSquared() > 1e-4f)
                 {
                     // The straps give a little, and the forearm turns for the rest.
-                    float by = Min(.12f, close * .8f / lever.Length()), give = Min(by * .6f, .26f - played), rest = Min(by - give, .60f - turned); played += give; turned += rest;
-                    var axis = Vector3.Transform(Vector3.Normalize(new Vector3(lever.Y, -lever.X, 0)), facing);
-                    play = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, give) * play); board = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, rest) * board);
+                    float by = Min(.12f, close * .8f / lever.Length()); var axis = Vector3.Transform(Vector3.Normalize(new Vector3(lever.Y, -lever.X, 0)), facing);
+                    played = Within(played + axis * (by * .6f), default, .26f); turned = Within(turned + axis * (by * .4f), default, .60f);
                 }
             }
+            if (kept.Length == 0) return;
+            (kept[0], kept[1], kept[2]) = (Within(moved, kept[0], .060f), Within(turned, kept[1], .17f), Within(played, kept[2], .10f)); if (last.Length > 0) last[0] = before;
+            Strapped(turn, at, local, pose.Fist + kept[0], Spin.Turned(pose.Board, kept[1]), Spin.Turned(Quaternion.Identity, kept[2]), pose.ElbowL, last);
+
+            static Vector3 Within(Vector3 p, Vector3 middle, float most) { var way = p - middle; float far = way.Length(); return far <= most ? p : middle + way * (most / far); }
         }
 
         void Strapped(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, Vector3 fist, Quaternion board, Quaternion play, float lift, Span<Vector3> last)

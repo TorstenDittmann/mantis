@@ -41,7 +41,7 @@ internal sealed class Fighter
     private readonly Feet _soles;
     private readonly Bone[] _bones, _before;
     private readonly JointPose[] _world = new JointPose[Rig.Count], _worldBefore = new JointPose[Rig.Count];
-    private readonly Vector3[] _last = new Vector3[3];
+    private readonly Vector3[] _last = new Vector3[6];
     private Pose _shown, _shownBefore; private Bridge _bridge; private bool _bridging; private float _bridgeFor = 3;
     private Spring _hips = new(3.4f, .55f), _lean = new(2.9f, .45f), _arm = new(4.5f, .5f), _shield = new(5, .5f);
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
