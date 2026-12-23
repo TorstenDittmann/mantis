@@ -71,6 +71,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public bool Pad { get; private set; }
     /// <summary>Whether Radu kneels and the player has to choose.</summary>
     public bool Choosing { get; private set; }
+    /// <summary>He stands near enough to relieve him. Rubble may lie between them, so an arm's length would be too little.</summary>
+    public bool Beside { get; private set; }
     public bool Mercy { get; private set; }
     public int Deaths { get; private set; }
     /// <summary>The foe the player is locked on, for the mark on him.</summary>
@@ -294,8 +296,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (!radu.Alive && Once("radu-kneels")) Speak("kneel-1", "kneel-2", "kneel-3");
         Choosing = world.Facts.Contains("radu-kneels") && Line == null && _waiting.Count == 0;
         if (!Choosing) return;
-        bool near = Vector3.Distance(world.Hero.Feet, radu.Feet) < 3.4f;
-        if (near && (input.Pressed & PlayerButtons.Fire) != 0) { Mercy = true; Start(Cutscenes.Mercy); }
+        Beside = Vector3.Distance(world.Hero.Feet, radu.Feet) < 4.6f;
+        if (Beside && (input.Pressed & PlayerButtons.Fire) != 0) { Mercy = true; Start(Cutscenes.Mercy); }
         else if ((input.Pressed & PlayerButtons.Interact) != 0) { Mercy = false; Start(Cutscenes.Sun); }
     }
 

@@ -189,7 +189,7 @@ internal sealed class Overlay
         if (tale.Choosing)
         {
             float a = .78f + .22f * Sin(_t * 2.2f), y = H * .74f; Shade(W / 2, y + 6, 900, 130, .5f);
-            Prompt(W / 2 - 170, y, tale.Pad ? "RB" : "mouse-left", "Relieve him", a, 25); Prompt(W / 2 + 180, y, tale.Pad ? "Y" : "F", "Leave him to the morning", a, 25);
+            Prompt(W / 2 - 170, y, tale.Pad ? "RB" : "mouse-left", "Relieve him", tale.Beside ? a : .35f, 25); Prompt(W / 2 + 180, y, tale.Pad ? "Y" : "F", "Leave him to the morning", a, 25);
             return;
         }
         if (tale.Offer is { } offer) Prompt(W / 2, H * .72f, tale.Pad ? "Y" : "F", offer, 1);
