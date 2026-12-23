@@ -31,7 +31,7 @@ internal static class Crag
     public static void Sheet(Shape shape, int across, int up, Func<float, float, Vector3> stand, Func<float, float, float> deep, float large, int seed, bool closed = false, float sky = 1)
     {
         int first = shape.Vertices.Count, firstIndex = shape.Indices.Count, w = across + 1; var made = new Vertex[w * (up + 1)];
-        Parallel.For(0, up + 1, j =>
+        void Row(int j)
         {
             for (int i = 0; i <= across; i++)
             {
@@ -39,7 +39,9 @@ internal static class Crag
                 var (p, n, s) = Break(stand, deep, large, seed, closed, u, v);
                 made[j * w + i] = new(p, n, new Skin(Math.Clamp(.25f + 1.15f * s, .2f, 1), Math.Clamp(.5f + (s - .55f) * .9f, 0, 1), 0, sky).Color, default);
             }
-        });
+        }
+        // A boulder is not worth the trouble of sharing it out.
+        if (across * up > 1500) Parallel.For(0, up + 1, Row); else for (int j = 0; j <= up; j++) Row(j);
         shape.Vertices.AddRange(made);
         for (int j = 0; j < up; j++) for (int i = 0; i < across; i++)
         {

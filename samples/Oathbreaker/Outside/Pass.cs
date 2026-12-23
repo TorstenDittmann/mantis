@@ -71,7 +71,7 @@ internal static class Pass
         // Needles that stand in the mist give the gorge its depth.
         var far = new Shape(); var chance = new Dice(19);
         (float X, float Z, float Top, float Wide)[] needles = [(46, 96, -34, 13), (70, 52, -22, 15), (58, 8, -46, 12), (104, 20, -8, 20), (132, 96, 8, 26), (-58, 34, -14, 17), (-84, -22, 6, 24), (-52, -64, -30, 14), (180, -40, 22, 34), (-120, 60, 24, 34), (30, 128, -48, 9), (150, 170, 16, 36)];
-        foreach (var (x, z, top, wide) in needles) Crag.Needle(far, new(x, -125, z), new(x + chance.Swing(5), top, z + chance.Swing(5)), wide, wide * .07f, (int)(x * 7 + z), 1.8f);
+        foreach (var (x, z, top, wide) in needles) Crag.Needle(far, new(x, -125, z), new(x + chance.Swing(5), top, z + chance.Swing(5)), wide, wide * .07f, (int)(x * 7 + z), Math.Clamp(Vector2.Distance(new(x, z), new(0, Math.Clamp(z, 0, 170))) * .024f, 1.3f, 4));
         land.Add(new Batch(far.Finish(StoneLook.Rock.With("span", new Vector4(22, 6, 1, 0))), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
     }
 
@@ -80,7 +80,9 @@ internal static class Pass
     private static void Mount(Shape shape)
     {
         var run = new float[Outline.Length + 1]; for (int i = 0; i < Outline.Length; i++) run[i + 1] = run[i] + Vector2.Distance(Outline[i], Outline[(i + 1) % Outline.Length]); float all = run[^1], front = run[9];
-        Vector2 On(float t) { t = (t % all + all) % all; int i = 0; while (run[i + 1] < t && i < Outline.Length - 1) i++; return Vector2.Lerp(Outline[i], Outline[(i + 1) % Outline.Length], (t - run[i]) / (run[i + 1] - run[i])); }
+        // The outline in steps of a hand's breadth, because every point of the rock asks for it many times.
+        var ring = new Vector2[(int)(all / .12f)]; for (int k = 0, i = 0; k < ring.Length; k++) { float t = k * all / ring.Length; while (run[i + 1] < t) i++; ring[k] = Vector2.Lerp(Outline[i], Outline[(i + 1) % Outline.Length], (t - run[i]) / (run[i + 1] - run[i])); }
+        Vector2 On(float t) { t = (t / all % 1 + 1) % 1 * ring.Length; int k = (int)t; return Vector2.Lerp(ring[k % ring.Length], ring[(k + 1) % ring.Length], t - k); }
         // Deeper down the outline grows round. Pushed outward as it is, the rock would fold over itself in the corners beside the bridge.
         Vector2 Round(float t, float reach) { if (reach < .05f) return On(t); var sum = Vector2.Zero; float weight = 0; for (int k = -4; k <= 4; k++) { float w = 1 - k * k / 25f; sum += w * On(t + k * reach / 4); weight += w; } return sum / weight; }
         (Vector2 At, Vector2 Out) Rim(float t, float down)
