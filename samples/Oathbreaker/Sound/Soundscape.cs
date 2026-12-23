@@ -199,13 +199,17 @@ internal sealed class Soundscape
                 break;
             case "block": Play("shield", at, .6f + .4f * Min(1, s), 5, 70, priority: 3); if (s > .7f) Play("clash", at, .3f, 5, 60, priority: 1); break;
             case "clang": Play("clash", at, .8f, 5, 80, .86f, priority: 2); Play("rubble", at, .25f, 4, 30, 1.5f); break;
+            case "thud": Play("impact", at, Math.Clamp(.35f + .3f * s, 0, 1), 6, 60, .9f, priority: 3); Play("clash", at, .30f, 4, 60, .70f); Play("rubble", at, .22f, 4, 30, 1.35f); break;
             case "scrape": Play("draw", at, .30f + .3f * s, 4, 40, .8f, .12f); break;
             case "parry": Parry(at); _music.Hush(.5f); Throat(cue.By, "hurt", at, .5f, 5); break;
             // Without a fighter it is a pillar that breaks.
             case "break" when cue.Who == null: goto case "collapse";
             case "break": Play("break", at, 1, 6, 100, priority: 5); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
             case "hit":
-                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
+                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s) - .07f * Math.Clamp(s - 1, 0, 1), priority: 4);
+                // A blow with a whole body behind it is felt in the stomach.
+                if (s > .95f) Play("impact", at, Math.Clamp(.30f + .35f * s, 0, 1), 6, 60, 1.12f - .12f * Min(2.2f, s), priority: 4);
+                if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
                 if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
                 break;
             case "evade": Play("swing_shield", at, .35f, 4, 25, 1.15f); break;

@@ -413,6 +413,12 @@
       "path": "sound/ogg/ignite_3.ogg",
       "stream": true
     },
+    "sound_impact_0": "sound/ogg/impact_0.ogg",
+    "sound_impact_1": "sound/ogg/impact_1.ogg",
+    "sound_impact_2": "sound/ogg/impact_2.ogg",
+    "sound_impact_3": "sound/ogg/impact_3.ogg",
+    "sound_impact_4": "sound/ogg/impact_4.ogg",
+    "sound_impact_5": "sound/ogg/impact_5.ogg",
     "sound_inhale_0": "sound/ogg/inhale_0.ogg",
     "sound_inhale_1": "sound/ogg/inhale_1.ogg",
     "sound_inhale_2": "sound/ogg/inhale_2.ogg",

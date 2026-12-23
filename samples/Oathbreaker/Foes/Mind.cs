@@ -210,8 +210,8 @@ internal abstract class Mind : IMind
 
     /// <summary>The knight has begun a blow that would reach this far, and there was time to see it.</summary>
     protected bool Threatened(float reach) { var then = Seen(Reaction); return then.Motion is { Cuts.Length: > 0 } move && then.Motion == Hero.Motion && then.At < move.Cuts[^1].To && Distance < reach; }
-    /// <summary>The knight drinks, or has just missed.</summary>
-    protected bool Careless { get { var then = Seen(Reaction); return then.Motion is { } move && (move.Sip.At > 0 || move.Cuts.Length > 0 && then.At > move.Cuts[^1].To && move.Length - then.At > 14); } }
+    /// <summary>The knight drinks, or is still bound by a blow that is over.</summary>
+    protected bool Careless { get { var then = Seen(Reaction); return then.Motion is { } move && (move.Sip.At > 0 || move.Cuts.Length > 0 && then.At > move.Cuts[^1].To && then.At + Reaction < move.Free); } }
     /// <summary>The share of the last half second that the knight stood behind his shield.</summary>
     protected float Guarded { get { int n = 0; foreach (var p in _past) if (p.Guards) n++; return n / (float)_past.Length; } }
 }
