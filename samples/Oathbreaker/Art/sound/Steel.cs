@@ -187,6 +187,16 @@ static class Steel
         return y.Drive(1.5).Walls(dice, .06);
     }
 
+    /// <summary>Nothing but the weight behind a hard blow. It lies under the flesh or the mail.</summary>
+    public static double[] Impact(Dice dice)
+    {
+        // A drop into the deep, the crunch right at its head, and air pushed out of the way.
+        var y = Dsp.New(.6);
+        y.Mix(Weight(dice, 165, 41, .16, .5, .7), 0, 1); y.Mix(Weight(dice, 92, 34, .22, .55, .2), .006, .8);
+        y.Mix(Snap(dice, 180, 1900, .020, .09).Level(1), 0, .5); y.Mix(Dsp.Pink(.2, dice).Low(420).Shape(t => Exp(-t / .045)).Level(1), .008, .45);
+        return y.Level(1).Drive(1.7).Low(3200).Fade(.0005, .12);
+    }
+
     /// <summary>Steel on a body in armour: a plate that dents, mail that grates and the weight behind it.</summary>
     public static double[] Mail(Dice dice, double force)
     {

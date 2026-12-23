@@ -125,7 +125,11 @@ internal sealed class Eye
         var local = Vector3.Transform(cue.Direction, Turn.Yaw(-Yaw)); float s = Min(cue.Strength, 2);
         switch (cue.Name)
         {
-            case "hit": _push.Kick(cue.Direction * ((mine ? 1.1f : .45f) * s)); _turn.Kick(new Vector3(local.X * .25f, .18f, -local.X * .22f) * (s * (mine ? 1 : .55f))); break;
+            case "hit":
+                // What he deals goes deep: the harder the blow, the more the view drops with it.
+                float deep = by ? Max(0, Min(cue.Strength, 2.4f) - .8f) : 0;
+                _push.Kick(cue.Direction * ((mine ? 1.1f : .60f) * s) - Vector3.UnitY * (.55f * deep)); _turn.Kick(new Vector3(local.X * .25f, .18f, -local.X * .22f) * (s * (mine ? 1 : .62f)) + new Vector3(0, .16f * deep, 0)); break;
+            case "thud": if (mine) { _push.Kick(new(0, -.75f * s, 0)); _turn.Kick(new(0, .16f * s, 0)); } break;
             case "clash": _push.Kick(cue.Direction * ((mine ? .7f : .4f) * s)); _turn.Kick(new Vector3(local.X * .14f, .12f, -local.X * .12f) * s); break;
             case "parry": _push.Kick(-Turn.Heading(Yaw) * .9f); _turn.Kick(new(.10f, -.28f, .22f)); break;
             case "break": _push.Kick(new(0, -.8f, 0)); _turn.Kick(new(0, .35f, .2f)); break;

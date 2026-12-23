@@ -25,6 +25,7 @@ internal static class Spar
     /// <summary>A brother as a test needs one: strong, and slow enough to read.</summary>
     public static Kind Partner() => Swordsman.Kind with
     {
+        Mail = 1, ParryFor = 9,
         Name = "partner", Health = 230, Stance = 100, Flasks = 0, Run = 3.4f, StaminaBack = 30, StanceBack = 7,
         Moves = Swordsman.Kind.Moves.ToDictionary(m => m.Key, m => m.Value.Pair is { } pair ? m.Value with { Pair = pair with { Damage = 45 } } : m.Value.Cuts.Length == 0 ? m.Value : m.Value.Stretch(m.Key is "cut2" or "cut3" ? 1.45f : 1.9f))
     };

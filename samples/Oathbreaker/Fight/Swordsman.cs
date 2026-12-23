@@ -4,7 +4,8 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>
-/// The moves of a knight with a sword and a shield. The fallen brothers learned them in the same hall.
+/// The moves of a knight with a sword and a shield, as they were taught. The fallen brothers learned them in the same hall, and
+/// <see cref="Blows"/> has what he made of his own cuts.
 /// Every blow is drawn as where the hand and the tip are at a few ticks. The rest of the body leads into it from the ground:
 /// the foot lands, the hips turn, then the chest, then the hand.
 /// </summary>
@@ -174,7 +175,7 @@ internal static class Swordsman
     /// <summary>A low, quick step any way. For most of it no blade finds the body.</summary>
     public static readonly Move Dodge = new("dodge", 28)
     {
-        Cost = 17, Next = 15, Free = 18, Aim = 28, Turn = 8, Safe = (1, 14), Steered = true,
+        Cost = 17, Next = 15, Free = 18, Aim = 28, Turn = 8, Safe = (1, 16), Steered = true,
         Way = [new(4, .30f), new(9, 1.04f), new(15, 1.84f), new(23, 2.35f)], Steps = [new(Foot.Left, 0, 8, .15f, .22f, 6, .05f), new(Foot.Right, 3, 13, -.17f, -.24f, -40, .06f), new(Foot.Left, 11, 21, .15f, .20f, 6, .05f), new(Foot.Right, 17, 27, -.17f, -.24f, -40, .04f)], Notes = [new(1, "dodge")],
         Keys =
         [
@@ -324,8 +325,8 @@ internal static class Swordsman
 
     public static readonly Kind Kind = new("knight")
     {
-        Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108,
-        Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Answer, Plunge, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
+        Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
+        Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Rush.Weigh(1.35f, 1.25f, 1.4f) with { Steady = (6, 24) }, Bash.Weigh(1.35f, 1.2f, 1.3f), Thrust.Weigh(1.4f, 1.25f, 1.4f), Answer.Weigh(1.2f, 1.2f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>
         {

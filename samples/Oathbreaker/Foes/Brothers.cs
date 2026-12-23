@@ -189,7 +189,7 @@ internal static class Brothers
     private static readonly Pose Barred = new Key(0) { Hips = V(-.01f, .87f, -.05f), Pelvis = V(-22, 6, 0), Chest = V(-26, 13, 2), Head = V(-4, 6, 0), Grip = V(-.34f, 1.02f, .30f), Tip = V(.66f, .70f, .12f), Edge = V(0, 0, 1) }.On(Stances.Base);
     public static readonly Kind Tower = Gate with
     {
-        Name = "matei", Scale = 1.03f, Health = 540, Might = .72f, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
+        Name = "matei", Scale = 1.03f, Health = 540, Might = .67f, Stance = 96, Span = .55f, Weapon = Axe, Stand = Ported, Guard = Barred, Dash = Ported with { Chest = V(-.5f, .45f, 0) }, Walk = 1.5f, Run = 3.2f, Turning = 7, TwoEdged = false,
         Calm = new Key(0) { Hips = V(0, .965f, -.01f), Pelvis = V(-6, 1, 0), Chest = V(-10, 5, 0), Head = V(0, 8, 0), Grip = V(-.30f, .86f, .24f), Tip = V(.10f, .99f, .06f), Edge = V(0, 0, 1) }.On(Stances.Base),
         Moves = Kind.Book(Fall, Pike, Pike2, Mow, Butt, Away, Salute with { Keys = [new(22) { Hips = V(0, .97f, 0), Pelvis = V(0, 0, 0), Chest = V(0, -3, 0), Head = V(0, 4, 0), Grip = V(-.18f, .98f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }, new(46) { Hips = V(0, .96f, 0), Chest = V(0, 8, 0), Head = V(0, 22, 0), Grip = V(-.18f, .96f, .28f), Tip = V(.10f, 1, .02f), Edge = V(0, 0, 1), Still = true }] }),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "pike", [(Act.Heavy, When.Stand)] = "fall", [(Act.Bash, When.Stand)] = "butt", [(Act.SpecialB, When.Stand)] = "mow", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
@@ -211,6 +211,7 @@ internal static class Brothers
     }
     public static readonly Kind Office = Swordsman.Kind with
     {
+        Mail = 1, StaminaBack = 38,
         Name = "toma", Scale = 1.02f, Health = 540, Might = .70f, Stamina = 200, Stance = 100, StanceBack = 11, Weight = 2, Flasks = 0, ParryFor = 8, BrokenFor = 150, Walk = 1.5f, Run = 3.2f, Sprint = 5, Turning = 7,
         Moves = Kind.Book(Late(Swordsman.Cut1, 6, 13, 17), Late(Swordsman.Cut2, 5, 8, 17), Late(Swordsman.Cut3, 11, 12, 27), Late(Swordsman.Heavy, 15, 9, 32) with { Charge = (24, 34) }, Late(Swordsman.Bash, 4, 9, 7), Late(Swordsman.Thrust, 8, 12, 21), Away, Salute),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "cut1", [(Act.Heavy, When.Stand)] = "heavy", [(Act.Bash, When.Stand)] = "bash", [(Act.SpecialA, When.Stand)] = "thrust", [(Act.Dodge, When.Stand)] = "dodge", [(Act.Taunt, When.Stand)] = "salute" },
@@ -254,7 +255,7 @@ internal sealed class BrotherMind(Post post, int seed) : Mind(post, seed)
     {
         Self.Ready = true; if (_saluted) return false; if (Distance > 9) { Go(Hero.Feet, Pace.Walk, true); return true; } if (Self.Motion?.Name == "salute") { if (Distance < 2.2f || Hero.Motion is { Cuts.Length: > 0 } && Distance < 3) { _saluted = true; return false; } if (Self.At > Self.Motion.Length - 4) _saluted = true; return true; } Will = Will with { Act = Act.Taunt, Face = Hero.Middle }; return true;
     }
-    private BehaviorStatus Rest() { _patience = Grim ? Luck.Next(14, 60) : Luck.Next(34, 100); _nerve = 1; return BehaviorStatus.Success; }
+    private BehaviorStatus Rest() { _patience = Grim ? Luck.Next(24, 76) : Luck.Next(48, 124); _nerve = 1; return BehaviorStatus.Success; }
 
     private BehaviorStatus Answer()
     {
@@ -265,7 +266,7 @@ internal sealed class BrotherMind(Post post, int seed) : Mind(post, seed)
     private bool Covers()
     {
         if (_cover > 0) { _cover--; return true; } var then = Seen(Reaction); bool comes = Threatened(3.0f); if (!comes) { _judged = null; return false; } if (_judged == then.Motion && then.At > _judgedAt) { _judgedAt = then.At; return false; }
-        (_judged, _judgedAt) = (then.Motion, then.At); if (Self.Doing != MantisProject.Doing.Free || Luck.NextSingle() > .62f * _nerve) return false; _nerve *= .8f; _cover = 26 + Luck.Next(22); return true;
+        (_judged, _judgedAt) = (then.Motion, then.At); if (Self.Doing != MantisProject.Doing.Free || Luck.NextSingle() > .50f * _nerve) return false; _nerve *= .8f; _cover = 26 + Luck.Next(22); return true;
     }
     private Move? _judged; private float _judgedAt;
     private BehaviorStatus Hold() { bool back = Distance < 1.5f; Will = new(back ? new Vector2(-ToHero.X, -ToHero.Z) * .5f : default, Pace.Walk, Hero.Middle, Guard: true); if (_cover == 1) _patience = Math.Min(_patience, 8); return BehaviorStatus.Running; }

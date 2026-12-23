@@ -74,7 +74,7 @@ internal sealed class Fighter
     public float HealthMost => Kind.Health;
     /// <summary>The share of every blow that gets through to the body.</summary>
     public float Mail { get; set; } = 1;
-    private void Lose(float damage) => Health = Max(Health - damage * Mail, Min(Health, Floor));
+    private void Lose(float damage) => Health = Max(Health - damage * Mail * Kind.Mail, Min(Health, Floor));
     public float Stamina { get; private set; }
     public float StaminaMost => Kind.Stamina;
     /// <summary>The balance that is left. At nothing the body breaks open.</summary>
@@ -218,7 +218,8 @@ internal sealed class Fighter
         if (Doing == Doing.Broken && Since >= Kind.BrokenFor) { Stance = Kind.Stance; Free(6); }
         if (Doing == Doing.Reeling && _reel.Done) Free(4);
         // A guard may rise as soon as the body is its own again.
-        bool own = Doing == Doing.Free || Doing == Doing.Moving && Motion != null && At >= Motion.Free;
+        // So may one in a swing that has not come forward yet: whoever sees a blow coming can take his own back.
+        bool own = Doing == Doing.Free || Doing == Doing.Moving && Motion != null && (At >= Motion.Free || Regrets && At > 2);
         bool guard = will.Guard && own && Kind.CanGuard && grounded && !(will.Pace == Pace.Sprint && will.Move != default) && _windedFor == 0;
         if (guard)
         {
@@ -325,7 +326,8 @@ internal sealed class Fighter
         if (Doing == Doing.Moving && Motion is { } now)
         {
             bool dodge = _wanted == Act.Dodge;
-            if (At < now.Yield && !dodge && now.Name != Kind.Open(_wanted, When.Stand)?.Name && _wanted == Act.Heavy) next = Kind.Open(_wanted, Situation(will));
+            if (dodge && Regrets) next = Kind.Open(_wanted, When.Stand);
+            else if (At < now.Yield && !dodge && now.Name != Kind.Open(_wanted, When.Stand)?.Name && _wanted == Act.Heavy) next = Kind.Open(_wanted, Situation(will));
             else if (At < (dodge ? Math.Min(now.Free, now.Next) : now.Next)) return null;
             else
             {
@@ -340,6 +342,9 @@ internal sealed class Fighter
         if (next == null || next.Cost > 0 && Stamina <= 0) return null;
         return next;
     }
+
+    // The blade still goes back, so nothing has been given away.
+    private bool Regrets => Motion is { Cuts.Length: > 0 } move && At < move.Yield;
 
     private When Situation(in Intent will) => _guardUp > 0 || will.Guard ? When.Guard : will.Pace == Pace.Sprint && _soles.Speed > Kind.Run + .4f ? When.Sprint : When.Stand;
 
@@ -498,6 +503,11 @@ internal sealed class Fighter
         if (_owes > 0 && At > move.Cuts[^1].To + 1) { world.Say("hurt", Middle, Vector3.UnitY, _owes / 36, Id); Health -= _owes; _owes = 0; if (Health <= 0) { Fell(world, default, null); return default; } }
         // A blade that finds nobody strikes the stones.
         if (move.Falls > 0 && _struck.Count == 0 && was < move.Falls + 8 && At >= move.Falls + 8) { var sword = _world[Rig.Sword]; world.Say("clang", (sword.Position + Vector3.Transform(Kind.Weapon.To * Kind.Scale, sword.Rotation)) with { Y = Feet.Y + .02f }, Vector3.UnitY, 1, Id); }
+        if (move.Digs > 0 && was < move.Digs && At >= move.Digs)
+        {
+            var sword = _world[Rig.Sword]; var tip = sword.Position + Vector3.Transform(Kind.Weapon.To * Kind.Scale, sword.Rotation);
+            if (world.Level.Ground(tip with { Y = Feet.Y }, .5f, .5f, out var stone)) world.Say("thud", tip with { Y = stone.Height + .02f }, Vector3.UnitY, move.Cuts[^1].Damage * Power / 40, Id);
+        }
         for (int i = 0; i < move.Notes.Length; i++) { var note = move.Notes[i]; if (note.At > was && note.At <= At || note.At == 0 && was == 0 && rate > 0 && At > 0) world.Say(note.Cue, _world[note.Bone].Position, Heading, note.Strength, Id); }
         foreach (var cut in move.Cuts)
         {
@@ -639,7 +649,7 @@ internal sealed class Fighter
         {
             // Nobody is held in one place by quick blows forever.
             _shaken += 70; if (_shaken > 190) { _firm = 70; _shaken = 0; }
-            Throw(world, cut.Heft, push, touch.Way, by);
+            Throw(world, cut.Heft, push, touch.Way, by, far: Math.Clamp(cut.Flings / Sqrt(Max(.8f, Kind.Weight)), 1, 2));
         }
         else _shove += push * cut.Push * .35f / Kind.Weight;
         return Outcome.Hit;
@@ -664,11 +674,11 @@ internal sealed class Fighter
 
     private void Break(World world, Fighter by, Vector3 push) { world.Say("break", Middle, push, 1, Id, by.Id); Stance = 0; Throw(world, Heft.Heavy, push, push, by); Become(Doing.Broken); }
 
-    private void Throw(World world, Heft heft, Vector3 push, Vector3 way, Fighter by, bool open = false)
+    private void Throw(World world, Heft heft, Vector3 push, Vector3 way, Fighter by, bool open = false, float far = 1)
     {
         if (heft == Heft.Fell) { LetGo(); _climb = null; Motion = null; _guardUp = 0; Become(Doing.Down); Lay(push * 3.4f + Vector3.UnitY * 1.6f); world.Say("reel", Middle, push, 1.5f, Id, by.Id); return; }
         LetGo(); Bridged(1.6f); Motion = null; _climb = null; _guardUp = 0; _backward = 0; _up = null; var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); var cut = Vector3.Transform(way, Turn.Yaw(-Yaw));
-        _soles.Falter(_root, Yaw); _reel = new(heft, local, cut.X, open); Become(Doing.Reeling); world.Say("reel", Middle, push, (int)heft / 2f, Id, by.Id);
+        _soles.Falter(_root, Yaw); _reel = new(heft, local, cut.X, open, far); Become(Doing.Reeling); world.Say("reel", Middle, push, (int)heft / 2f, Id, by.Id);
     }
 
     private Vector3 Stagger(float rate)

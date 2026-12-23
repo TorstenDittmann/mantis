@@ -32,6 +32,7 @@ int[] oath = [86, 88, 89, 93, 91];
 book.Takes("parry", 5, (k, d) => Steel.Parry(d, oath[k]), -10.5, 5);
 book.Takes("break", 4, (k, d) => Steel.Break(d), -10.5);
 book.Takes("flesh", 8, (k, d) => Steel.Flesh(d, .6), -13.5);
+book.Takes("impact", 6, (k, d) => Steel.Impact(d), -13.5);
 book.Takes("mail", 8, (k, d) => Steel.Mail(d, .6), -13);
 book.Takes("fall", 5, (k, d) => Steel.Fall(d), -13);
 book.Takes("harness", 10, (k, d) => Steel.Harness(d, k / 9.0).Low(6500), -24);
