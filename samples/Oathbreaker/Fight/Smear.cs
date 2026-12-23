@@ -51,7 +51,9 @@ internal sealed class Smear
             }
             Vector3 At(Vector3 local) => at.Position + Vector3.Transform(local, at.Rotation);
         }
-        if (_sheets.Count > 0) scene.Batches.Add(new(_sheet ??= Sheet(), [.. _sheets]) { Passes = RenderPass.Transparent, Id = "smears" });
+        // One that nobody sees, so the loading screen finds the shader before the first blow.
+        if (_sheets.Count == 0) _sheets.Add(new(Matrix4x4.CreateScale(.001f) * Matrix4x4.CreateTranslation(0, -400, 0), default));
+        scene.Batches.Add(new(_sheet ??= Sheet(), [.. _sheets]) { Passes = RenderPass.Transparent, Id = "smears" });
     }
 
     private static (JointPose, float) Then(Past past, float ago) { int i = Math.Min((int)ago, Keep - 2); float share = Math.Clamp(ago - i, 0, 1); return (JointPose.Lerp(past.Ticks[i].At, past.Ticks[i + 1].At, share), float.Lerp(past.Ticks[i].Shine, past.Ticks[i + 1].Shine, share)); }

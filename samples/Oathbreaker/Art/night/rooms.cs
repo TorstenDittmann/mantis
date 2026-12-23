@@ -35,7 +35,7 @@ hall.Moon = (ToDawn, new(5.4f, 3.7f, 2.2f)); hall.Rose = (RoseWindow, 4.5f, 6); 
 
 // The chapel: colored windows over dark galleries, and candles at both ends.
 var chapel = new Room(new(-ChapelHalf, 0, ChapelNorth), new(ChapelHalf, ChapelTall, ChapelSouth)) { Ambient = new(.013f, .015f, .023f), Stone = new(.27f, .26f, .27f) };
-foreach (float z in (float[])[-15, -20.5f, -26, -31.5f, -37]) foreach (int side in (int[])[-1, 1]) { chapel.Windows.Add(new(new(side * ChapelHalf, 11, z), Vector3.UnitZ, 1.1f, 3.1f, Seed(z, side), 1.7f)); chapel.Posts.Add((new(side * 6.9f, z + 2.7f), .34f)); }
+foreach (float z in (float[])[-15.5f, -22.5f, -29.5f, -36.5f]) foreach (int side in (int[])[-1, 1]) { chapel.Windows.Add(new(new(side * ChapelHalf, 11.7f, z), Vector3.UnitZ, .85f, 2.1f, Seed(z, side), side > 0 ? 2.4f : .9f)); chapel.Posts.Add((new(side * 6.9f, z + 3.5f), .34f)); }
 foreach (int side in (int[])[-1, 1]) { chapel.Boxes.Add((new(side < 0 ? -ChapelHalf : ChapelHalf - GalleryDeep, Gallery - .5f, ChapelNorth), new(side < 0 ? GalleryDeep - ChapelHalf : ChapelHalf, Gallery + .9f, ChapelSouth))); for (int i = 0; i < 4; i++) chapel.Lamps.Add((new(side * (3.2f + .3f * i), 1.5f + .1f * (i % 2), ChapelNorth + 2), candle * 2.4f, .09f)); foreach (float z in (float[])[-18, -26, -34]) chapel.Lamps.Add((new(side * 5.8f, 1.2f, z), candle * 3, .14f)); }
 Save("chapel", chapel.Around());
 

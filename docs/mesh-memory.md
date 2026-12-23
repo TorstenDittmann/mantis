@@ -64,6 +64,17 @@ Meshes that wrap the same arrays share them, so dropping one drops all. Give a m
 
 The [geometry audit](geometry-audit.md) skips the index check of dropped meshes and reports them as `droppedCpuCopy`.
 
+## Let go of a rig
+
+`Assets` decodes every rig in the manifest once and keeps it. A game that builds its own `SkinnedModel` from a rig, with other shaders or a common skeleton, holds both. Skinned vertices take 48 bytes and their weights 32, so that adds up for detailed figures:
+
+```csharp
+var model = Dress(assets.Rig("knight"));
+assets.ReleaseRig("knight");
+```
+
+The garbage collector then frees whatever the new model does not share. Models and poses made before stay intact. The next `assets.Rig("knight")` reads the file again. Rigs that share one file go together.
+
 ## Stream an area
 
 `GpuHost.Preload` uploads everything with the next draw. `Stream` spreads it:
