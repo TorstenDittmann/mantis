@@ -99,6 +99,38 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         },
     };
 
+    // Where something shows for the first time, for how many ticks the game runs there, and what must happen to show it. Art/story/looks.cs finds what is missing.
+    private static readonly (string Place, int Ticks, string[] Cues)[] Firsts =
+    [
+        ("opening", 400, []), ("opening", 1500, []), ("pass", 20, ["land", "step", "hit", "clash", "parry"]), ("castle", 60, []), ("bridge", 20, ["burn"]), ("ward", 20, ["ash", "bat"]), ("walls", 20, []), ("tower", 20, ["bell"]), ("crypt", 20, ["land", "hit"]), ("chapel", 20, ["scrape", "fall"]),
+        ("hall", 20, ["break", "rubble", "land", "hit", "clash", "parry"]), ("throne", 500, []), ("throne", 900, []), ("dawn", 300, ["burn"]), ("mercy", 400, []), ("sun", 700, []),
+    ];
+
+    /// <summary>
+    /// Hosts prepare these while loading. The game itself walks ahead, because a second one would have to build the whole castle again, and then begins anew.
+    /// </summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        if (Tick != 0 || Studio.Stage != null) yield break;
+        _tale.Rehearses = true;
+        try
+        {
+            foreach (var (place, ticks, cues) in Firsts)
+            {
+                _tale.Go(place); LookNorth(); for (int t = 0; t < ticks; t++) StepCommand(default);
+                if (cues.Length > 0)
+                {
+                    var ahead = _world.Hero.Feet + Turn.Heading(_world.Hero.Yaw) * 1.5f; foreach (string cue in cues) _world.Say(cue, ahead + new Vector3(0, cue is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.UnitY, 1.5f, "hero");
+                    _night.Tick(_world); for (int t = 0; t < 4; t++) StepCommand(default);
+                }
+                yield return Draw(is3D, aspect, 0, 1);
+                // Whoever burns to ash is drawn in another pass.
+                foreach (var foe in _world.Foes) foe.Ash = .6f; yield return Draw(is3D, aspect, 0, 1);
+            }
+        }
+        finally { _tale.Rehearses = false; Reset(); }
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         if (Studio.Stage == "sheet") return Sheet.At((int)Tick, aspect);

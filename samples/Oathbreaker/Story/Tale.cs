@@ -82,12 +82,23 @@ internal sealed class Tale(World world, AudioMixer mixer)
     {
         (Clock, Deaths, _last, Page, Paused, Mercy, Pad) = (0, 0, default, null, false, false, false);
         world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
-        var stage = Stages.FirstOrDefault(s => s.Name == Studio.Stage); var scene = Cutscenes.All.FirstOrDefault(c => c.Name == Studio.Stage);
-        if (Yard.Chosen) { Begin(new("yard", new(0, 0, 3), MathF.PI, [.. Known("hall"), "throne"])); return; }
-        if (stage.Name != null) { Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name))); return; }
-        if (scene != null) { Begin(Before(scene)); Start(scene); return; }
+        if (Studio.Stage is { } chosen && Go(chosen)) return;
         Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);
     }
+
+    /// <summary>Begin in a place of <see cref="Stages"/> or with a cutscene. False when there is none of that name.</summary>
+    public bool Go(string name)
+    {
+        var stage = Stages.FirstOrDefault(s => s.Name == name); var scene = Cutscenes.All.FirstOrDefault(c => c.Name == name);
+        if (name == "yard") Begin(new("yard", new(0, 0, 3), MathF.PI, [.. Known("hall"), "throne"]));
+        else if (stage.Name != null) Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name)));
+        else if (scene != null) { Begin(Before(scene)); Start(scene); }
+        else return false;
+        return true;
+    }
+
+    /// <summary>Nothing that happens now is worth remembering, because nobody plays.</summary>
+    public bool Rehearses { get; set; }
 
     private static Rest Beginning() => new(Stages[0].Name, Stages[0].Feet, Stages[0].Yaw);
     // Whoever starts in the middle has done what leads there.
@@ -439,7 +450,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Save()
     {
-        if (!Profile.Enabled) return;
+        if (!Profile.Enabled || Rehearses) return;
         var data = new JsonObject { ["settings"] = world.Settings.Write() };
         if (_rest.Name != "pass" || _rest.Facts.Length > 0)
             data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["flasks"] = (double)_rest.Flasks, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };

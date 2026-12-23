@@ -82,7 +82,7 @@ internal sealed class Cloak
     /// </summary>
     private sealed class Sheet
     {
-        private readonly Mesh _mesh; private readonly Vertex[] _vertices; private readonly int[] _point; private readonly Vector3[] _share; private static readonly Instance[] Placed = [new(Matrix4x4.Identity, Vector4.One)];
+        private readonly Mesh _mesh; private Mesh? _ashen; private readonly Vertex[] _vertices; private readonly int[] _point; private readonly Vector3[] _share; private static readonly Instance[] Placed = [new(Matrix4x4.Identity, Vector4.One)];
 
         public Sheet(int fine, Func<int, int, int, (int Point, bool Split)> point, Mantis.Rendering.ShaderMaterial look, SurfaceMaps maps)
         {
@@ -118,7 +118,9 @@ internal sealed class Cloak
                 Vector3 at = default, across = default, down = default; for (int e = k + 16; k < e; k++) { var p = points[_point[k]]; var w = _share[k]; at += p * w.X; across += p * w.Y; down += p * w.Z; }
                 var n = Vector3.Cross(across, down); float length = n.Length(); _vertices[i] = _vertices[i] with { Position = at, Normal = length > 1e-9f ? n / length : Vector3.UnitY };
             }
-            _mesh.MarkVerticesChanged(); return new(_mesh, ash <= 0 ? Placed : [new(Matrix4x4.Identity, new(1, 1, 1, 1 - ash))]);
+            // Cloth that is full of holes shows itself in the pass after the world, and only blended cloth may.
+            var mesh = Bodies.Shown(ash) != RenderPass.Transparent ? _mesh : _ashen ??= new(_vertices, _mesh.Indices) { Material = _mesh.Material, Shading = _mesh.Shading, Maps = _mesh.Maps! with { Alpha = AlphaMode.Blend }, Uv1 = _mesh.Uv1 };
+            mesh.MarkVerticesChanged(); return new(mesh, ash <= 0 ? Placed : [new(Matrix4x4.Identity, new(1, 1, 1, 1 - ash))]);
         }
     }
 

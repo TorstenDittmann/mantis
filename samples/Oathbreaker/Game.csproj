@@ -10,9 +10,10 @@
   <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
   <ItemGroup>
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
-    <Compile Remove="Art/**" />
+    <Compile Remove="Art/**/*.cs;Web/**/*.cs" />
     <InternalsVisibleTo Include="bout" />
     <InternalsVisibleTo Include="walk" />
+    <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="arena" />
     <InternalsVisibleTo Include="fall" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
