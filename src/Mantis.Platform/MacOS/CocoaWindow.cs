@@ -106,24 +106,28 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     [UnmanagedCallersOnly]
     private static void DidBecomeKey(nint self, nint selector, nint notification)
     {
-        if (!Delegates.TryGetValue(self, out var window) || window._focused) return;
-        window._focused = true;
-        window.FocusMode(true);
-        window.UpdateCursor();
-        EventQueue.Push(Event.Of(EventKind.FocusGained));
+        if (Delegates.TryGetValue(self, out var window)) window.Focus(true);
     }
 
     [UnmanagedCallersOnly]
     private static void DidResignKey(nint self, nint selector, nint notification)
     {
-        if (!Delegates.TryGetValue(self, out var window) || !window._focused) return;
-        window._focused = false;
-        window.FocusMode(false);
-        window.EndComposition();
-        foreach (var key in window._down) EventQueue.Push(Event.KeyUp(key));
-        window._down.Clear();
-        window.UpdateCursor();
-        EventQueue.Push(Event.Of(EventKind.FocusLost));
+        if (Delegates.TryGetValue(self, out var window)) window.Focus(false);
+    }
+
+    private void Focus(bool focused)
+    {
+        if (_focused == focused) return;
+        _focused = focused;
+        FocusMode(focused);
+        if (!focused)
+        {
+            EndComposition();
+            foreach (var key in _down) EventQueue.Push(Event.KeyUp(key));
+            _down.Clear();
+        }
+        UpdateCursor();
+        EventQueue.Push(Event.Of(focused ? EventKind.FocusGained : EventKind.FocusLost));
     }
 
     public override (int Width, int Height) PixelSize
@@ -235,6 +239,14 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
     public override void Pump()
     {
         using var pool = new Pool();
+        Drain();
+        // The notifications can end on the wrong one, and then keys arrive while the mouse stays free. The window itself knows.
+        Focus(SendBool(_window, Sel("isKeyWindow")) != 0);
+        WatchCursor();
+    }
+
+    private void Drain()
+    {
         nint distantPast = Send(Class("NSDate"), Sel("distantPast"));
         while (true)
         {
@@ -243,7 +255,6 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
             if (!Handle(e)) Send(_app, Sel("sendEvent:"), e);
         }
         Send(_app, Sel("updateWindows"));
-        WatchCursor();
     }
 
     // Return true when the event is consumed here and must not reach AppKit.
@@ -375,6 +386,6 @@ internal sealed unsafe partial class CocoaWindow : WindowBackend
         Send(_window, Sel("release"));
         Send(_delegate, Sel("release"));
         if (_layer != 0) Send(_layer, Sel("release"));
-        Pump();
+        Drain();
     }
 }
