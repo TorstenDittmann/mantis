@@ -33,7 +33,7 @@ internal static class Fittings
         {
             if (Read.TryGetValue(name, out var known)) return known;
             using var file = Assets.Open(typeof(ProjectGame).Assembly, $"Kits/{name}.kit") ?? throw new InvalidDataException($"Assets/Kits/{name}.kit is missing. Run Art/recipes.cs.");
-            return Read[name] = Unpack(file, name is not ("fittings" or "leavings" or "woodwork" or "cloth" or "mural" or "feast"));
+            return Read[name] = Unpack(file, name is not ("fittings" or "leavings" or "woodwork" or "cloth" or "mural" or "feast" or "wreck"));
         }
     }
 

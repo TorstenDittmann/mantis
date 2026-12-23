@@ -4,6 +4,8 @@
 //   dye    rgb of the velvet, w how worn it is
 //   aged   x grime, y rubbed edges, z depth of the relief, w wear of the gilding
 float rnd(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// Where snow has come through the hole in the chapel's roof: x and z of its middle, and how far it reaches along both. ChapelSnow.cs says the same.
+const vec4 fallen = vec4(2.6, -24., 5.4, 5.2);
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz; float part = floor(i.color.w + .5), seed = part * 3.7 + i.instance.x * 17.3, open = clamp(i.uv.x, 0., 1.), bend = i.uv.y, burnt = i.instance.y, lit = i.instance.w;
     vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
@@ -44,6 +46,9 @@ void surface(inout Surface s, SurfaceInput i) {
         float lying = i.instance.z * smoothstep(.60, .95, n.y + .12 * (t.b - .5)) * (.35 + .65 * open); c = mix(c, vec3(.27, .255, .235), lying * .75); rough = mix(rough, .96, lying); metal *= 1. - lying * .8;
     }
     if (burnt > 0.) { float char_ = clamp(burnt * 1.6 - cloud * .8 + .25 * edge, 0., 1.); c = mix(c, vec3(.011, .010, .010) + .05 * edge, char_); rough = mix(rough, .88, char_); metal *= 1. - char_; depth += char_; }
+    // Snow on everything below the hole but on wax.
+    float snow = part >= 105. && part < 120. ? 0. : smoothstep(-.16, .20, 1. - length((i.position.xz - fallen.xy) / fallen.zw) + .8 * (cloud - .5) + .3 * (t.b - .5)) * smoothstep(.05, .62, n.y + .12 * (t.b - .5)) * step(-.3, i.position.y) * (i.position.y < 7.4 ? smoothstep(7.2, 6.7, abs(i.position.x)) : 1.);
+    c = mix(c, vec3(.68, .80, .96) * (.86 + .2 * t.b), snow * .95); rough = mix(rough, .80, snow); metal *= 1. - snow; glow *= 1. - snow; depth *= 1. - .5 * snow; open = mix(open, 1., .8 * snow);
     s.baseColor = c; s.emissive = glow; s.alpha = 1.; s.metallic = metal; s.roughness = clamp(rough, .14, .98); s.occlusion = mix(1., open, .9);
     vec3 slope = (a * (t.r * 2. - 1.) + b * (t.g * 2. - 1.)) * aged.z * depth, r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1); vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14); float steep = length(lift); lift *= min(1., .8 / max(steep, 1e-6)); s.normal = normalize(n - lift);
 }

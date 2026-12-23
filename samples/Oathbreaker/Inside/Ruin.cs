@@ -176,6 +176,8 @@ internal sealed class Ruin
         foreach (var f in world.Fighters)
         {
             if (f.Feet.Z > HallSouth || Abs(f.Feet.X) < 5 || f.Feet.Y > HallFloor + 1) continue;
+            // A roll kicks chairs and benches away, a body that is thrown takes the tables too.
+            var rolls = f.Rolls; if (rolls != default) { Kick(world, f.Feet + new Vector3(0, .45f, 0) + rolls * .25f, rolls, .32f, .8f); continue; }
             if (!(f.Doing is Doing.Down or Doing.Dead && f.Since < 60)) continue; var body = f.Joint(Rig.Chest).Position; var way = (body - f.Feet) with { Y = 0 };
             if (TableAt(body, .45f) is >= 0 and int table) Break(world, table, body, way * .8f, 1); else Kick(world, body, way, .35f, .8f);
         }
@@ -256,11 +258,11 @@ internal sealed class Ruin
     }
     private static Matrix4x4 Linear(Matrix4x4 m) { m.Translation = default; return m; }
     // Whatever burns goes out as it falls.
-    private void Free(Stone stone, Vector3 velocity, Vector3 spin) => Add(stone.Name, Linear(stone.Place), stone.Place.Translation, stone.Tint with { W = 0 }, Quaternion.Identity, velocity, spin, stone.Name.StartsWith("course") ? .985f : .90f);
-    private void Quarter(Stone stone, int which, Vector3 velocity, Vector3 spin) => Add($"quarter{which & 1}", Matrix4x4.CreateRotationY(which * PI / 2) * Linear(stone.Place), stone.Place.Translation, stone.Tint, Quaternion.Identity, velocity, spin, .93f);
+    private void Free(Stone stone, Vector3 velocity, Vector3 spin) => Add(stone.Name, Linear(stone.Place), stone.Place.Translation, stone.Tint with { Z = Max(stone.Tint.Z, .75f), W = 0 }, Quaternion.Identity, velocity, spin, stone.Name.StartsWith("course") ? .985f : .90f);
+    private void Quarter(Stone stone, int which, Vector3 velocity, Vector3 spin) => Add($"quarter{which & 1}", Matrix4x4.CreateRotationY(which * PI / 2) * Linear(stone.Place), stone.Place.Translation, stone.Tint with { Z = .75f }, Quaternion.Identity, velocity, spin, .93f);
     private void Chip(Vector3 at, Vector3 velocity, float size)
     {
-        var axis = Vector3.Normalize(Dice3() + new Vector3(0, .01f, 0)); Add($"shard{(int)(Dice() * 5.99f)}", Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromAxisAngle(axis, Dice() * 6), at, new(Dice(), .05f, .3f, 0), Quaternion.Identity, velocity, Dice3() * 5, .9f);
+        var axis = Vector3.Normalize(Dice3() + new Vector3(0, .01f, 0)); Add($"shard{(int)(Dice() * 5.99f)}", Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromAxisAngle(axis, Dice() * 6), at, new(Dice(), .05f, .75f, 0), Quaternion.Identity, velocity, Dice3() * 5, .9f);
     }
 
     /// <summary>A stone hits the ground harder than mortar can bear.</summary>

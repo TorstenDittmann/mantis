@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Carve the stones and furniture of the castle's inside, then pack them for the game.
-// Usage: dotnet run samples/Oathbreaker/Art/inside/quarry.cs -- hall|rubble|fittings|crypt|leavings|chapel|ante|woodwork|cloth|mural|feast [--draft] [--look NAME...] [--render DIR]
+// Usage: dotnet run samples/Oathbreaker/Art/inside/quarry.cs -- hall|rubble|fittings|crypt|leavings|chapel|ante|woodwork|cloth|mural|feast|wreck [--draft] [--look NAME...] [--render DIR]
 //   --draft cuts everything twice as coarse. --look only cuts the pieces whose names start so and draws them in clay.
 #:project ../../../../src/Mantis.Game/Mantis.Game.csproj
 #:package SkiaSharp@3.119.1
@@ -45,6 +45,7 @@ foreach (string job in args.TakeWhile(a => !a.StartsWith("--")))
         case "chapel": Chapel.Stones(yard); break;
         case "ante": Chapel.Stairs(yard); break;
         case "woodwork": Woodwork.Carve(yard); break;
+        case "wreck": Woodwork.Break(yard); break;
         case "cloth": Cloth.Hang(yard); break;
         case "feast": Feast.Make(yard); break;
         case "mural": Chapel.Plaster(yard); break;

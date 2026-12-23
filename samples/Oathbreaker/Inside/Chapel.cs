@@ -30,13 +30,12 @@ internal sealed class Chapel
         void Rail(int side, float from, float to) => level.Box(side * ChapelPlan.ArcadeX - .11f, side * ChapelPlan.ArcadeX + .11f, Gallery, Gallery + 1.0f, to, from); Rail(-1, s, -17.35f); Rail(-1, -20.6f, n); Rail(1, s, ChapelPlan.FallenSouth + .6f);
         level.Slope(ChapelPlan.SlideWest - .15f, ChapelPlan.SlideEast + .05f, ChapelPlan.SlideFoot, ChapelPlan.SlideTop, 0, Gallery);
         for (float z = ChapelPlan.SlideFoot + .9f; z < ChapelPlan.SlideTop - 7; z += .5f) { float up = (z - ChapelPlan.SlideFoot) / (ChapelPlan.SlideTop - ChapelPlan.SlideFoot) * Gallery - .36f; level.Box(ChapelPlan.SlideWest + .1f, ChapelPlan.SlideEast - .1f, Max(0, up - .5f), up, z, z + .5f); }
-        // Columns, the saint on the ground, the wall around the stairs, the loft, the brazier and the pews.
+        // Columns, the saint on the ground, the wall around the stairs, the loft and the brazier.
         foreach (var (side, z) in ChapelStones.Columns) { float x = side * ChapelPlan.ArcadeX; level.Box(x - .45f, x + .45f, 0, .21f, z - .45f, z + .45f); level.Box(x - .38f, x + .38f, 0, .5f, z - .38f, z + .38f); level.Box(x - .29f, x + .29f, .5f, Gallery - .5f, z - .29f, z + .29f); }
         var saint = ChapelStones.Fallen; level.Box(saint.X - .50f, saint.X + .50f, 0, .69f, saint.Z - .50f, saint.Z + .50f); level.Box(saint.X - .32f, saint.X + .32f, .69f, 2.9f, saint.Z - .32f, saint.Z + .32f);
         foreach (float x in (float[])[5.87f, 8.13f]) level.Box(x - .12f, x + .12f, 0, .92f, CryptNorth, CryptStones.ShaftSouth); level.Box(5.75f, 8.25f, 0, .92f, -27.98f, -27.76f);
         level.Box(-ChapelPlan.LoftHalf, ChapelPlan.LoftHalf, ChapelPlan.Loft - .4f, ChapelPlan.Loft + .95f, n, n + ChapelPlan.LoftDeep);
         foreach (var (name, at, _) in Braziers) if (name == "chapel") level.Box(at.X - .36f, at.X + .36f, 0, 1.05f, at.Z - .36f, at.Z + .36f); foreach (int side in (int[])[-1, 1]) level.Box(side * 2.75f - .10f, side * 2.75f + .10f, 0, 1.6f, -39.05f, -38.85f);
-        foreach (var (at, turn, burnt, over) in ChapelStones.Pews) Crypt.Turned(level, at, turn, burnt ? 1.0f : 1.3f, .36f, over ? .6f : .95f);
     }
     private static void Unlock(Level level, int door) => level.Solids[door] = Level.Nowhere;
 
@@ -62,8 +61,9 @@ internal sealed class Chapel
     private readonly Stonework _stones = new(), _stairs = new(); private readonly Dictionary<string, Carving> _kit = []; private readonly List<Batch> _glass = [];
     private void Build()
     {
-        foreach (string name in (string[])["hall", "rubble", "chapel", "ante", "crypt"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Chapel); foreach (string name in (string[])["fittings", "woodwork"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting); foreach (var (part, piece) in Fittings.Load("mural")) _kit[part] = piece.With(Finish.Murals[part[^1] - '0']);
+        foreach (string name in (string[])["hall", "rubble", "chapel", "ante", "crypt"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Chapel); foreach (string name in (string[])["fittings", "woodwork", "wreck"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting); foreach (var (part, piece) in Fittings.Load("mural")) _kit[part] = piece.With(Finish.Murals[part[^1] - '0']);
         foreach (var piece in ChapelStones.All) _stones.Set(piece.Cell, new(_kit[piece.Name], piece.Place, piece.Tint)); foreach (var piece in ChapelStones.Stairs) _stairs.Set(0, new(_kit[piece.Name], piece.Place, piece.Tint));
+        _glass.Add(ChapelSnow.Build());
         // Splinters of painted glass still hang in the windows.
         const float k = Small; var windows = new List<Instance>[] { [], [] }; foreach (int side in (int[])[-1, 1]) foreach (float z in ChapelPlan.Windows) if (side > 0 || z < -16) windows[ChapelStones.Broken(side, z)].Add(new(CreateScale(k) * CreateTranslation(0, ChapelPlan.WindowSpring - 12.06f * k, -.56f) * CreateRotationY(side < 0 ? PI / 2 : -PI / 2) * CreateTranslation(side * ChapelHalf, 0, z), Vector4.One));
         for (int i = 0; i < 2; i++) _glass.Add(new(Finish.Glass($"lancet{i + 2}", new(-1.5f, 4.9f), new(1.5f, 15.119f)), [.. windows[i]]) { Passes = RenderPass.Color });
@@ -79,9 +79,12 @@ internal sealed class Chapel
     /// <summary>From the floor of the ward nothing of the chapel shows while its door is shut: the walls hide the side windows, and the front window lets no eye through.</summary>
     public bool Hidden(Vector3 eye) => _south == 0 && _wasSouth == 0 && eye.Z > ChapelSouth + 1.5f && eye.Y is > -1.2f and < 6;
     private static float Ease(float t) => t * t * (3 - 2 * t);
-    public void Draw(Scene scene, World world, in Sight sight)
+    private readonly bool[] _broken = new bool[ChapelStones.Pews.Length];
+    public void Draw(Scene scene, World world, Wreck wreck, in Sight sight)
     {
-        if (_kit.Count == 0) Build(); _stones.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(ChapelStones.Flames); if (_north > 0 || sight.Eye.Z < ChapelNorth) { _stairs.AppendTo(scene); sight.Fires.AddRange(ChapelStones.StairFlames); }
+        if (_kit.Count == 0) Build();
+        for (int i = 0; i < _broken.Length; i++) if (_broken[i] != wreck.Gone[i]) { _broken[i] = !_broken[i]; var pew = ChapelStones.Benches[i]; var block = new Block(_kit[pew.Name], pew.Place, pew.Tint); if (_broken[i]) _stones.Take(pew.Cell, block); else _stones.Set(pew.Cell, block); }
+        wreck.Draw(scene, _kit, sight); _stones.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(ChapelStones.Flames); if (_north > 0 || sight.Eye.Z < ChapelNorth) { _stairs.AppendTo(scene); sight.Fires.AddRange(ChapelStones.StairFlames); }
         // The south door opens into the chapel, the north door away from it.
         float south = 1.75f * Ease(float.Lerp(_wasSouth, _south, sight.Blend)), north = 1.62f * Ease(float.Lerp(_wasNorth, _north, sight.Blend)); const float hinge = 1.488f; Matrix4x4 mirror = CreateScale(-1, 1, 1);
         Moving(scene, "leaf_south", CreateRotationY(south) * CreateRotationY(PI) * CreateTranslation(hinge, 0, ChapelSouth + .5f), CreateRotationY(south) * CreateRotationY(PI) * mirror * CreateTranslation(-hinge, 0, ChapelSouth + .5f), .18f);

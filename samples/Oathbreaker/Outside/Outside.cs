@@ -40,7 +40,8 @@ internal sealed partial class Outside : Place
     /// <summary>Deep in the crypt, and in the hall and on its stairs while its vault still holds, nothing of the outside can be seen.</summary>
     private static bool Hidden(World world, in Sight sight)
     {
-        var eye = sight.Eye; if (eye.Y < -1 && eye.Z < StairNorth - 5 && eye.Z > CryptNorth - 1) return true;
+        // At the foot of the crypt's stairs one sees the ward only when one looks back.
+        var eye = sight.Eye; if (eye.Y < -1 && eye.Z < StairNorth + (sight.Forward.Z < -.8f ? 4 : -5) && eye.Z > CryptNorth - 1) return true;
         if (world.Level.Holes.Count > 0 || eye.Z < HallNorth || eye.Y > HallTall) return false;
         // On the stairs one can still look back into the chapel, and up through its roof.
         return eye.Z < HallSouth - 2 ? Abs(eye.X) < HallHalf : eye.Z < ChapelNorth - 1 && Abs(eye.X) < AnteHalf && eye.Y > -.5f && sight.Forward.Z < -.8f;
