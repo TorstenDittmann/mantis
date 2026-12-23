@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
-// Make every sound and all the music of Oathbreaker from arithmetic: struck steel, moving air, breath, strings and pipes. Only the spoken
-// lines are recordings, and this puts them in their place.
+// Make every sound and all the music of Oathbreaker from arithmetic: struck steel, moving air, breath, strings and pipes. Only what is
+// spoken or cried is a recording, and this puts it in its place.
 // Usage: dotnet run -c Release samples/Oathbreaker/Art/sound/foundry.cs -- [NAME...]   Names are prefixes. Without any, everything is made.
 // Writes Art/sound/ogg/*.ogg with ffmpeg and lists them in Art/recipes/sound.json.
 #:property PublishAot=false
@@ -107,26 +107,16 @@ book.Takes("bat", 5, (k, d) => Air.Bat(d), -24, 3);
 book.Takes("flutter", 7, (k, d) => Air.Flutter(d), -20, 3);
 book.Takes("howl", 4, (k, d) => Voices.Howl(d, 1 + k % 3), -22, 3);
 book.Takes("raven", 4, (k, d) => Voices.Raven(d), -23, 3);
-book.Takes("moan", 9, (k, d) => Voices.Moan(d), -21);
-book.Takes("lunge", 7, (k, d) => Voices.Growl(d, d.Between(.6, .9), d.Between(104, 140), .92), -17);
-book.Takes("shriek", 7, (k, d) => Voices.Shriek(d, d.Between(.7, 1.2), d.Between(680, 1050)), -14);
-book.Takes("yelp", 6, (k, d) => Voices.Shriek(d, d.Between(.34, .5), d.Between(430, 620)), -16);
 book.Takes("hiss", 6, (k, d) => Voices.Hiss(d), -20);
 book.Takes("click", 5, (k, d) => Voices.Clicks(d), -24);
-book.Takes("sleeper", 4, (k, d) => Voices.Sleeper(d), -27, 3);
-book.Takes("gone", 5, (k, d) => Voices.Dying(d, d.Between(120, 190), 1.02, .6, .7), -17);
-book.Takes("effort", 9, (k, d) => Voices.Effort(d, 152, .3 + .08 * k, 1, .15).Behind(.25), -21);
-book.Takes("hurt", 7, (k, d) => Voices.Hurt(d, 156, .45 + .08 * k, 1, .2).Behind(.25), -18);
-book.Takes("dying", 5, (k, d) => Voices.Dying(d, 138, 1, .3, .2).Behind(.25), -18);
 book.Takes("inhale", 5, (k, d) => Voices.Pant(d, true, k / 4.0).Behind(.25), -26, 3);
 book.Takes("exhale", 5, (k, d) => Voices.Pant(d, false, k / 4.0).Behind(.25), -25, 3);
-book.Takes("brother_effort", 9, (k, d) => Voices.Effort(d, 124, .45 + .06 * k, .93, .3).Behind(.25), -18);
-book.Takes("brother_hurt", 6, (k, d) => Voices.Hurt(d, 128, .5 + .08 * k, .93, .3).Behind(.25), -17);
-book.Takes("brother_dying", 5, (k, d) => Voices.Dying(d, 118, .93, .6, .3).Behind(.25), -17);
-book.Takes("radu_effort", 8, (k, d) => Voices.Effort(d, 104, .45 + .06 * k, .9, .25).Walls(d, .1), -17);
-book.Takes("radu_hurt", 6, (k, d) => Voices.Hurt(d, 110, .55 + .08 * k, .9, .3).Walls(d, .1), -15);
-book.Takes("radu_roar", 4, (k, d) => Voices.Roar(d, 1.6 + .35 * k), -10.5, 5);
-book.Takes("radu_burning", 4, (k, d) => Voices.Roar(d, 2.4).Mix(Voices.Shriek(d, 2.2, 540), .05, .35), -11);
+// Grunts, pain, moans and roars come from the recordings in voices/cries.
+foreach (var (family, files) in Lines.Cries(Path.Combine(here, "voices/cries")))
+{
+    double loudness = family switch { "effort" => -21, "sleeper" => -27, "moan" => -21, "hurt" or "dying" or "brother_effort" => -18, "yelp" => -16, "radu_hurt" => -15, "shriek" => -14, "radu_burning" => -11, "radu_roar" => -10.5, _ => -17 };
+    book.Takes(family, files.Length, (k, d) => Lines.Cry(d, family, files[k]), loudness);
+}
 // ---------------------------------------------------------------- what is said, from the recordings in voices
 foreach (var (id, who) in Lines.Cast(Path.Combine(here, "voices/cast.json")))
 {

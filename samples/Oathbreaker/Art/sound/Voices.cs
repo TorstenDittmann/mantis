@@ -136,21 +136,6 @@ static class Voices
     }
     static Curve C(params (double, double)[] p) => new(p);
 
-    /// <summary>Behind a blow: the air is pressed out, and the folds only catch it for a moment. Power from 0, a breath, to 1, a shout.</summary>
-    public static double[] Effort(Dice dice, double hz, double power, double size, double rough)
-    {
-        double s = dice.Between(.22, .32) + .16 * power, top = hz * (1.2 + .5 * power) * dice.Between(.94, 1.08), wide = dice.Between(1080, 1500);
-        return Cry(dice, s, C((0, hz * .8), (.16, top), (.4, top * .86), (1, hz * .55)), C((0, 0), (.12, .10 + .45 * power), (.35, .25 * power), (.6, .04), (1, 0)), C((0, .2), (.1, 1.2), (.45, 1.6), (1, 0)), C((0, .5), (.2, .12 + .5 * rough), (.5, .5), (1, .8)), C((0, .15), (.15, .5 + .5 * power), (.6, .45), (1, .2)), wide, size, .1, .04).Mix(Steel.Snap(dice, 300, 1800, .012, .06), 0, .05);
-    }
-    public static double[] Hurt(Dice dice, double hz, double power, double size, double rough)
-    {
-        double s = dice.Between(.34, .5) + .25 * power, top = hz * dice.Between(1.5, 2.0), wide = dice.Between(1150, 1550);
-        return Cry(dice, s, C((0, hz), (.09, top), (.35, top * .78), (1, hz * .6)), C((0, .1), (.08, .8), (.3, .5), (.6, .15), (1, 0)), C((0, .5), (.1, 1.2), (.5, 1.7), (1, .2)), C((0, .5), (.12, .10 + .5 * rough), (.45, .4), (1, .8)), C((0, .3), (.12, .95), (.5, .6), (1, .25)), wide, size, .1, .045);
-    }
-    public static double[] Dying(Dice dice, double hz, double size, double rough, double wet)
-    {
-        double s = dice.Between(1.3, 1.9); return Cry(dice, s, C((0, hz * 1.5), (.15, hz * 1.3), (.6, hz * .8), (1, hz * .5)), C((0, .3), (.06, 1), (.4, .5), (.75, .22), (1, 0)), C((0, .6), (.4, .8), (.8, 1), (1, 0)), C((0, .5 * rough), (.5, .5 * rough + .1), (1, .9)), C((0, .4), (.08, .95), (.5, .7), (1, .25)), 1250, size, .5 * wet, .035);
-    }
     /// <summary>Somebody falls and there is no ground. The cry gets smaller, and the air takes over.</summary>
     public static double[] Plunge(Dice dice, double hz, double size)
     {
@@ -164,15 +149,7 @@ static class Voices
         double s = dice.Between(.42, .55) + .25 * (1 - force); return Cry(dice, s, C((0, 90)), C((0, 0), (.4, inward ? 0 : .05 * force), (1, 0)), C((0, 0), (inward ? .6 : .2, .8 + .5 * force), (1, 0)), C((0, .3)), C((0, inward ? .15 : .5), (1, inward ? .3 : .35)), inward ? 1700 : 1250);
     }
 
-    /// <summary>A thrall moans the way a sleeper does who is not allowed to wake.</summary>
-    public static double[] Moan(Dice dice) { double s = dice.Between(1.3, 2.3), hz = dice.Between(95, 135); return Cry(dice, s, C((0, hz * .9), (.3, hz * 1.15), (.7, hz), (1, hz * .75)), C((0, 0), (.25, .7), (.7, .5), (1, 0)), C((0, .3), (.5, .5), (1, .8)), C((0, .5), (1, .8)), C((0, .1), (.5, .55), (1, .2)), dice.Between(850, 1150), .97, .35, .03).Low(5000); }
-    /// <summary>A strigoi. The throat is too dry for a voice, so several things in it sound at once.</summary>
-    public static double[] Shriek(Dice dice, double seconds, double top)
-    {
-        var a = Cry(dice, seconds, C((0, top * .45), (.12, top), (.55, top * .86), (1, top * .4)), C((0, .2), (.08, 1), (.6, .8), (1, 0)), C((0, 1), (1, 1.3)), C((0, .7), (.4, .35), (1, 1)), C((0, .4), (.2, 1), (1, .5)), 1900, 1.18, .5, .05);
-        var b = Cry(dice, seconds, C((0, top * .31), (.2, top * .52), (1, top * .22)), C((0, .3), (.1, .8), (1, 0)), C((0, .5)), C((0, 1)), C((0, .5), (.2, .9), (1, .4)), 1500, 1.05, .6, .07);
-        return a.Level(1).Mix(b.Level(1), 0, .6).Drive(2.2).High(180).Low(9500);
-    }
+    /// <summary>A strigoi. The throat is too dry for a voice.</summary>
     public static double[] Hiss(Dice dice)
     {
         double s = dice.Between(.7, 1.2); var y = Cry(dice, s, C((0, 70)), C((0, 0)), C((0, .2), (.15, 1.4), (.6, 1), (1, 0)), C((0, 1)), C((0, .2), (.3, .5), (1, .3)), 1900, 1.05).Level(1); var air = Dsp.White(s, dice); var move = Dsp.Drift(s, 6, dice); var rattle = Dsp.Drift(s, 38, dice); var f = new Svf();
@@ -183,28 +160,26 @@ static class Voices
     public static double[] Growl(Dice dice, double seconds, double hz, double size) { var x = Cry(dice, seconds, C((0, hz), (.3, hz * 1.6), (1, hz * .7)), C((0, 0), (.15, 1), (.7, .8), (1, 0)), C((0, 1), (.5, 1.3), (1, 1)), C((0, .9), (.3, .55), (1, .95)), C((0, .15), (.3, .75), (1, .25)), 900, size, .35, .04); return x.Level(1).Drive(2.2).Low(5000); }
     /// <summary>Teeth: quick dry clicks, for those who crawl on ceilings.</summary>
     public static double[] Clicks(Dice dice) { var y = Dsp.New(.9); double at = 0, gap = .045; while (at < .7) { y.Mix(Dsp.Ring(Steel.Chatter(dice, .006, 1, .001, .00012), .05, [new(dice.Between(1100, 1500), .012, 1), new(dice.Between(2300, 2900), .009, .8), new(4300, .006, .4)]).Level(1), at, dice.Between(.4, 1) * (1 - at)); at += gap * dice.Between(.7, 1.4); gap *= dice.Between(.85, 1.12); } return y; }
-    /// <summary>One who sleeps in a stone box, and has not needed air for years.</summary>
-    public static double[] Sleeper(Dice dice) { double s = dice.Between(2.6, 3.6); return Cry(dice, s, C((0, 60)), C((0, 0), (.6, .10), (1, 0)), C((0, 0), (.3, .7), (.48, .05), (.7, .9), (1, 0)), C((0, 1)), C((0, .1), (.35, .3), (.5, .1), (.75, .5), (1, .2)), 1300, .98, .4).Low(3400); }
-
-    /// <summary>Radu loses his manners.</summary>
+    /// <summary>What is under Radu's voice when he loses his manners.</summary>
     public static double[] Roar(Dice dice, double seconds)
     {
         var y = Growl(dice, seconds, 62, .84).Mix(Cry(dice, seconds, C((0, 105), (.2, 190), (.6, 165), (1, 80)), C((0, .1), (.12, 1), (.7, .8), (1, 0)), C((0, .8), (1, 1)), C((0, .5), (.5, .4), (1, .9)), C((0, .3), (.2, 1), (1, .4)), 1150, .87, .3, .04).Level(1), 0, .9).Mix(Cry(dice, seconds, C((0, 52), (.2, 94), (1, 40)), C((0, .1), (.15, 1), (1, 0)), C((0, .3)), C((0, 1)), C((0, .3), (.2, .9), (1, .3)), 900, .8, .5).Level(1), .01, .7);
         return y.Level(1).Drive(1.8).Walls(dice, .2, .01, .1);
     }
 
-    /// <summary>A wolf, or three, across a valley.</summary>
+    /// <summary>A wolf, or three, across a valley. The mouth is a small round hole, and the voice climbs into the note and slides off its end.</summary>
     public static double[] Howl(Dice dice, int wolves)
     {
         var y = Dsp.New(7.5);
         for (int w = 0; w < wolves; w++)
         {
-            double s = dice.Between(3.2, 4.8), hz = dice.Between(330, 430) * (1 + .07 * w), at = w * dice.Between(.5, 1.3); int n = (int)(s * Dsp.Rate); var x = new double[n]; var drift = Dsp.Drift(s, 3, dice); double phase = 0; var bend = C((0, .62), (.10, 1), (.55, dice.Between(1.04, 1.12)), (.85, .95), (1, .6));
-            for (int i = 0; i < n; i++) { double u = (double)i / n, e = Pow(Sin(PI * Pow(u, .7)), .8); phase += Tau * hz * bend.At(u) * (1 + .006 * drift[i] + .004 * Sin(Tau * 5.4 * u * s)) / Dsp.Rate; x[i] = e * (Sin(phase) + .30 * Sin(2 * phase) + .13 * Sin(3 * phase) + .05 * Sin(4 * phase)); }
-            y.Mix(x.Mix(Dsp.Pink(s, dice).Band(hz * 1.3, 2).Shape(t => .25 * Sin(PI * t / s))), at, 1 - .25 * w);
+            double s = dice.Between(3.0, 4.6), hz = dice.Between(400, 500) * (1 + .09 * w), at = w * dice.Between(.5, 1.3), step = dice.Between(.30, .5);
+            // Up in one breath, over to a second note, and down at the end.
+            var x = Cry(dice, s, C((0, hz * .5), (.07, hz * .86), (.14, hz * 1.05), (step, hz * 1.02), (step + .05, hz * dice.Between(.86, .92)), (.82, hz * .82), (1, hz * .5)), C((0, 0), (.1, .8), (.6, .7), (1, 0)), C((0, .3), (.2, .9), (.7, 1.1), (1, .4)), C((0, .3), (.1, .08), (.7, .1), (1, .5)), C((0, .05), (.15, .45), (.6, .35), (1, .05)), 820, 1.05, 0, .02).Level(1);
+            y.Mix(x, at, 1 - .25 * w);
         }
         // What the valley makes of it.
-        var far = y.Low(1500); var echo = Dsp.New(7.5); foreach (var (d, g) in new[] { (.43, .4), (.71, .33), (1.13, .24), (1.7, .16) }) echo.Mix(((double[])far.Clone()).Low(900), d, g); return far.Mix(echo).Walls(dice, .5, .03, .3, 14, 1200).Fade(.05, 1);
+        var far = y.Low(3200); var echo = Dsp.New(7.5); foreach (var (d, g) in new[] { (.43, .3), (.71, .25), (1.13, .18), (1.7, .12) }) echo.Mix(((double[])far.Clone()).Low(1100), d, g); return far.Mix(echo).Walls(dice, .3, .03, .3, 14, 1800).Fade(.05, 1);
     }
 
     /// <summary>A raven has an opinion.</summary>

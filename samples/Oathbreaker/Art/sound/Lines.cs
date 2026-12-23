@@ -15,14 +15,64 @@ static class Lines
         using var cast = JsonDocument.Parse(File.ReadAllText(file)); return [.. cast.RootElement.GetProperty("lines").EnumerateArray().Select(l => (l.GetProperty("id").GetString()!, l.GetProperty("who").GetString()!)).Where(l => File.Exists(Path.Combine(Path.GetDirectoryName(file)!, l.Item1 + ".ogg")))];
     }
 
-    /// <summary>Read a recording as it is, or at another pitch and the same pace.</summary>
-    public static double[] Read(string file, double pitch = 1)
+    /// <summary>Read a recording as it is, or at another pitch and pace.</summary>
+    public static double[] Read(string file, double pitch = 1, double pace = 1)
     {
         var info = new ProcessStartInfo("ffmpeg") { RedirectStandardOutput = true, UseShellExecute = false };
-        string filter = FormattableString.Invariant($"aresample={Dsp.Rate}") + (pitch == 1 ? "" : FormattableString.Invariant($",asetrate={Dsp.Rate * pitch},aresample={Dsp.Rate},atempo={1 / pitch}"));
+        string filter = FormattableString.Invariant($"aresample={Dsp.Rate}") + (pitch == 1 && pace == 1 ? "" : FormattableString.Invariant($",asetrate={Dsp.Rate * pitch},aresample={Dsp.Rate},atempo={pace / pitch}"));
         foreach (string a in new[] { "-loglevel", "error", "-i", file, "-af", filter, "-ac", "1", "-f", "f32le", "-" }) info.ArgumentList.Add(a);
         using var process = Process.Start(info)!; using var bytes = new MemoryStream(); process.StandardOutput.BaseStream.CopyTo(bytes); process.WaitForExit();
         if (process.ExitCode != 0) throw new InvalidOperationException($"ffmpeg cannot read {file}."); return [.. MemoryMarshal.Cast<byte, float>(bytes.ToArray()).ToArray().Select(v => (double)v)];
+    }
+
+    /// <summary>What was cried and not said: grunts, pain, moans and roars. The files in voices/cries are named after the sound and a number.</summary>
+    public static (string Family, string[] Files)[] Cries(string folder) => [.. Directory.GetFiles(folder, "*.ogg").GroupBy(f => { string n = Path.GetFileNameWithoutExtension(f); return n[..n.LastIndexOf('_')]; }).OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => (g.Key, g.OrderBy(f => f.Length).ThenBy(f => f, StringComparer.Ordinal).ToArray()))];
+
+    /// <summary>
+    /// A cry, from the throat it belongs to. It begins at once, because it answers a blow. Everybody has more than one throat: the knight a chest,
+    /// his brothers what they drank, and the dead and Radu whatever is left of them, which is lower than any man.
+    /// </summary>
+    public static double[] Cry(Dice dice, string family, string file)
+    {
+        // Pitch, strength and the highest tone of every throat, how hard they press, and how far inside a helmet.
+        ((double Pitch, double Strength, double Top)[] Throats, double Drive, double Helmet, double Most) body = family switch
+        {
+            "effort" => ([(1, 1, 9000), (.5, .22, 260)], 0, .22, .62),
+            "hurt" => ([(1, 1, 9000), (.5, .22, 260)], 0, .22, .85),
+            "dying" => ([(1, 1, 9000), (.5, .26, 260)], 0, .22, 3),
+            "brother_effort" or "brother_hurt" => ([(.94, 1, 8000), (.5, .30, 700)], 0, .34, .8),
+            "brother_dying" => ([(.94, 1, 8000), (.5, .36, 700)], 0, .34, 3),
+            "radu_effort" or "radu_hurt" => ([(.92, 1, 9000), (.5, .50, 900)], 0, 0, 1),
+            "radu_roar" => ([(.80, 1, 7000), (.58, .9, 5000), (.40, .7, 1800)], 2.2, 0, 4),
+            "radu_burning" => ([(.95, 1, 9000), (.66, .7, 5000), (.45, .4, 1500)], 1.4, 0, 4),
+            "moan" or "gone" or "sleeper" => ([(.84, 1, 7000), (.56, .55, 2400)], 1.1, 0, 3),
+            "lunge" => ([(.88, 1, 8000), (.60, .65, 3500)], 1.6, 0, 1.1),
+            "yelp" => ([(1.05, 1, 9000), (.76, .5, 4000)], 1.2, 0, .8),
+            "shriek" => ([(1.14, 1, 11000), (1.52, .35, 12000), (.78, .4, 4000)], 1.7, 0, 1.6),
+            _ => ([(1, 1, 9000)], 0, 0, 6),
+        };
+        var (throats, drive, helmet, most) = body;
+        // A larger creature takes longer for the same cry.
+        double pace = family switch { "radu_roar" => .55, "radu_burning" => .85, "moan" or "gone" => .85, _ => 1 };
+        double[] whole = []; int from = 0, until = 0; double loud = 0;
+        foreach (var (pitch, strength, top) in throats)
+        {
+            var x = Read(file, pitch, pace).High(pitch < .55 ? 32 : 65).Low(top); if (whole.Length == 0) { whole = new double[x.Length]; loud = x.Loudest(.1); (from, until) = Within(x, most); }
+            double l = x.Loudest(.1); if (l > 0) whole.Mix(x, 0, strength * loud / l);
+        }
+        var y = whole[from..until].Fade(.003, Min(.16, .3 * (until - from) / Dsp.Rate)); if (drive > 0) y.Level(1).Drive(drive);
+        if (family is "radu_roar" or "radu_burning") y = Dsp.New((double)y.Length / Dsp.Rate + .5).Mix(y).Mix(Voices.Roar(dice, (double)y.Length / Dsp.Rate).Level(1), 0, .35);
+        return (family.StartsWith("radu", StringComparison.Ordinal) ? y.Walls(dice, .1) : y).Behind(helmet);
+    }
+
+    /// <summary>Where a cry begins, and where it is over: at the first pause after its loudest moment, or after so many seconds.</summary>
+    private static (int From, int Until) Within(double[] x, double most)
+    {
+        const int Step = Dsp.Rate / 200; var level = new double[x.Length / Step]; for (int i = 0; i < level.Length; i++) { double all = 0; for (int k = 0; k < Step; k++) { double v = x[i * Step + k]; all += v * v; } level[i] = Sqrt(all / Step); }
+        double top = level.Max(); int at = Array.IndexOf(level, top), from = 0; while (from < at && level[from] < .06 * top) from++;
+        // A long cry may take a breath. A short one ends with it.
+        int until = at, quiet = 0, pause = most > 1.5 ? 200 : 24; for (int i = at; i < level.Length; i++) if (level[i] > .04 * top) (until, quiet) = (i, 0); else if (++quiet > pause) break;
+        return (Max(0, from - 1) * Step, Min(x.Length, Min((until + 3) * Step, from * Step + (int)(most * Dsp.Rate))));
     }
 
     /// <summary>
