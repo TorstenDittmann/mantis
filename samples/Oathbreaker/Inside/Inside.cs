@@ -38,7 +38,7 @@ internal sealed class Inside : Place
     private GreatHall? _hall;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye)) _chapel.Draw(scene, world, sight);
+        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye) && !_chapel.Hidden(sight.Eye)) _chapel.Draw(scene, world, sight);
         if (sight.Eye.Z < HallSouth + 8 || _chapel.Through(sight.Eye)) (_hall ??= new(_ruin)).Draw(scene, world, sight);
     }
 }

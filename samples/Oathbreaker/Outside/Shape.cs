@@ -59,7 +59,11 @@ internal sealed class Shape
         for (int i = 0; i < all.Length; i++) all[i] = all[i] with { Normal = sum[i].LengthSquared() > 1e-16f ? Vector3.Normalize(sum[i]) : Vector3.UnitY };
     }
 
-    public Mesh Finish(ShaderMaterial shading) => new([.. Vertices], [.. Indices]) { Shading = shading };
+    /// <summary>The finished mesh. The renderer lets go of its corners once they are on the GPU, because nothing reads them again, and so does this shape.</summary>
+    public Mesh Finish(ShaderMaterial shading)
+    {
+        var mesh = new Mesh([.. Vertices], [.. Indices]) { Shading = shading }; mesh.DropCpuCopy(); return mesh;
+    }
 
     // ---------------------------------------------------------------- hewn blocks
 
@@ -103,7 +107,7 @@ internal sealed class Shape
                 float bump = Relief.Cloud(q, level == 0 ? 3 : 2, 3); p += push * rough * (bump - .35f + (edge > .6f ? -.7f * Max(0, Relief.Noise(q * 2.7f, 9)) : 0));
                 foreach (var blow in knocks)
                 {
-                    var n = new Vector3(blow.X, blow.Y, blow.Z); float over = Vector3.Dot(n, p) - blow.W - .012f * Relief.Noise(p * 23, noise);
+                    var n = new Vector3(blow.X, blow.Y, blow.Z); float over = Vector3.Dot(n, p) - blow.W; if (over <= -.012f) continue; over -= .012f * Relief.Noise(p * 23, noise);
                     if (over > 0) { p -= n * over; edge = over < .006f ? .8f : .47f; }
                 }
             }

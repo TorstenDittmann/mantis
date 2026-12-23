@@ -4,9 +4,11 @@
 
 The renderer compiles a pipeline the first time it draws with one: a lit program with the features a pass leaves out, a surface shader, bloom, fog. The first frame of each new effect used to stall while the driver compiled. The pipeline cache records every pipeline a game compiles on a device. The next run on the same device compiles them all while the host opens, before the first frame, and hands them out when the renderer asks.
 
-## Weather and local lights
+## Effects that come and go
 
-During play the renderer first looks for an exact program match. If rain clears or the last lamp leaves the view, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
+During play the renderer first looks for an exact program match. If rain clears, the last lamp leaves the view or a player turns reflections or contact shadows off, a program that already supports those effects can use its existing uniform checks to skip them. This avoids compiling a new family of programs on a dry or unlit frame. The texture layout and all other feature choices must match. Turning an effect on for the first time still compiles its programs, unless the game [prepared](#prepare-what-a-game-will-need) them.
+
+Reflections read the last frame, and a start or a camera cut has none. Those frames draw with the program of the frames that follow.
 
 Run `dotnet run tests/lighting-transitions.cs` to compare both orders and check the number of compiled programs.
 
@@ -54,7 +56,7 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 }
 ```
 
-To find the moments that need one, prepare the looks, then prepare the replay's frames in order and print each tick where the count rises. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders.
+To find the moments that need one, prepare the looks, then prepare the replay's frames in order and print each tick where the count rises. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
 ## Compiling in the browser
 

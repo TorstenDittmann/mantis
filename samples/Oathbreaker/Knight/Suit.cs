@@ -48,7 +48,7 @@ internal sealed class Suit
         var mail = under.CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f), Bodies.Solid).With("fabric", new Vector4(0, tarnish.Mail, 0, 0));
         var cloth = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", tarnish.Cloth);
         var leather = under.CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f), Bodies.Solid).With("fabric", new Vector4(2, 0, 0, 0)).With("tint", tarnish.Hide);
-        Model = Dress(rig); Lesser[Model] = (Dress(rig + "_mid"), Dress(rig + "_far"));
+        Model = Dress(rig); Lesser[Model] = (Dress(rig + "_mid"), Dress(rig + "_far")); foreach (string end in (string[])["", "_mid", "_far"]) assets.ReleaseRig(rig + end);
 
         SkinnedModel Dress(string file)
         {

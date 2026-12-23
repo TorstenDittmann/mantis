@@ -178,7 +178,8 @@ internal sealed class Overlay
     private void Place(Tale tale)
     {
         if (tale.Stage == "" || !Script.Stages.TryGetValue(tale.Stage, out var stage) || tale.Phase != Phase.Play || tale.Paused) return;
-        float age = tale.Clock - tale.StageSince - 30, alpha = Swell(age, 230, 50, 70) * (1 - tale.Gauges.FoeShown); if (alpha <= .004f) return;
+        // Never over the word that he has rested.
+        float age = tale.Clock - Math.Max(tale.StageSince, tale.RestedAt + 150) - 30, alpha = Swell(age, 230, 50, 70) * (1 - tale.Gauges.FoeShown); if (alpha <= .004f) return;
         float y = H * .16f, open = Rise(0, 90, age); Shade(W / 2, y + 26, 900, 190, .5f * alpha);
         Say(W / 2, y - 16, stage.Name, 42, Bone, alpha, .5f, Capitals, .13f); Hair(W / 2, y + 45, 40 + 210 * open, Brass, .9f * alpha, true); Say(W / 2, y + 55, tale.Task, 21, Ash, alpha * Rise(40, 90, age), .5f, Italic);
     }
@@ -216,7 +217,10 @@ internal sealed class Overlay
         if (tale.Line is not { } line || !tale.World.Settings.Subtitles || tale.Paused) return;
         float age = tale.Clock - tale.LineSince, alpha = Rise(0, 9, age) * (1 - Rise(line.Length - 14, line.Length, age)); if (alpha <= .004f) return;
         // In play between the gauges on the left and the edge, below the knight's feet. In a cutscene on the black bar, so that no word lies on a face.
-        float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most); float y = H - (tale.Cutscene != null ? 22 : 58) - words.Height;
+        float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most);
+        // Two lines of the same length read better than one line and a leftover word.
+        if (words.Height > 40) for (float less = most - 20; less > 200 && Lay(line.Text, 25, Plain, 0, TextAlign.Center, less) is var next && next.Height <= words.Height + 1; less -= 20) (words, most) = (next, less);
+        float y = H - (tale.Cutscene != null ? 22 : 58) - words.Height;
         Shade(W / 2, y + words.Height / 2 - 6, words.Width * 1.5f + 160, words.Height + 90, .5f * alpha); Say(W / 2, y - 25, line.Who, 17, Brass, .95f * alpha, .5f, Capitals, .08f); Say(W / 2, y, line.Text, 25, Bone, alpha, .5f, width: most);
     }
 
@@ -234,7 +238,8 @@ internal sealed class Overlay
         foreach (var card in scene.Cards.At(tick))
         {
             var (large, small, low) = card.Item; float a = card.Weight;
-            if (low) { var words = Lay(large, 29, Italic, 0, TextAlign.Center, 900); float y = H * .74f - words.Height / 2; Shade(W / 2, y + words.Height / 2, words.Width * 1.7f, words.Height * 2.6f, .55f * a); Say(W / 2, y, large, 29, Bone, a, .5f, Italic, 0, 900); }
+            // What the knight thinks stands on the black bar, like the words that are said.
+            if (low) { var words = Lay(large, 27, Italic, 0, TextAlign.Center, 900); float y = H - 15 - words.Height; Shade(W / 2, y + words.Height / 2, words.Width * 1.5f, words.Height + 60, .5f * a); Say(W / 2, y, large, 27, Bone, a, .5f, Italic, 0, 900); }
             else { float y = H * .43f, open = card.Seconds * 60; Shade(W / 2, y + 20, 1300, 260, .5f * a); Say(W / 2, y - 26, large, 47, Bone, a, .5f, Capitals, .10f); Hair(W / 2, y + 42, 60 + 240 * Rise(0, 120, open), Brass, a, true); if (small != null) Say(W / 2, y + 56, small, 24, Ash, a * Rise(40, 100, open), .5f, Italic); }
         }
         float hint = Swell(tale.Clock - tale.SkipShown, 100, 10, 40); if (tale.Skipping > 0) hint = 1; if (hint <= .004f) return;

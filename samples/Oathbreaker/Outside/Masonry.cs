@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -227,7 +228,7 @@ internal sealed class Masonry
     // ---------------------------------------------------------------- finish and draw
 
     // How far the middle and the farthest level stray from the finest in metres, and how near one must stand to need the finest at all.
-    private const float Middle = .007f, Rough = .036f, Close = 10;
+    private const float Middle = .007f, Rough = .036f; private static readonly float Close = OperatingSystem.IsBrowser() ? 4.5f : 9;
     /// <summary>Distance in metres from a point to the nearest place where the player can walk.</summary>
     public Func<Vector3, float>? Walked { get; init; }
     // There is much stone, and little wood and iron.
@@ -264,20 +265,23 @@ internal sealed class Masonry
         // Freely built parts, merged by cell and look. The two finer levels share a cell, and the farthest one is merged over eight of them.
         // Where nobody can stand close, the finest level is left out.
         var groups = _works.GroupBy(w => Key(w.At, w.Look, Span(w.Look))).ToArray(); var built = new Shape?[groups.Length][];
-        Parallel.For(0, groups.Length, g =>
+        void Grow(int g)
         {
-            var (x, y, z, look) = groups[g].Key; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<(int, int, int, int), (float, float)>();
+            var (x, y, z, look) = groups[g].Key; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<long, (float, float)>();
             bool[] close = [.. groups[g].Select(w => (Walked?.Invoke(w.At) ?? 0) < Close)]; built[g] = new Shape?[3];
             for (int level = Array.IndexOf(close, true) < 0 ? 1 : 0; level < 3; level++)
             {
                 var shape = new Shape(); int number = 0; foreach (var work in groups[g]) { int first = shape.Vertices.Count; work.Build(shape, close[number++] ? level : Math.Max(1, level)); Shade(shape, first, near, known); }
                 built[g][level] = shape;
             }
-        });
+        }
+        // A browser has one thread and little memory, so there every group grows just before it is finished.
+        bool thrifty = OperatingSystem.IsBrowser(); if (!thrifty) Parallel.For(0, groups.Length, Grow);
         Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; Dictionary<ShaderMaterial, Shape> late = new() { [StoneLook.Shaft] = new(), [StoneLook.Gloom] = new() };
         foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
         {
-            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) thin.Append(built[g][1]!, Matrix4x4.Identity); continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
+            if (thrifty) foreach (int g in wide) Grow(g);
+            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) { thin.Append(built[g][1]!, Matrix4x4.Identity); built[g] = []; } continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
             // What is too small to see from afar has nothing on the farthest level.
             var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
             foreach (int g in wide)
@@ -287,7 +291,8 @@ internal sealed class Masonry
                 _near.Add(new Batch(middle.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, fine != null ? Middle : 0), ResidentRange.Detail(around, 0, Rough)]);
                 Triangles += (fine ?? middle).Triangles;
             }
-            foreach (int g in wide) foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L;
+            // The meshes hold copies, so the lists can go before the next group needs memory.
+            foreach (int g in wide) { foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L; built[g] = []; }
             if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); if (look != StoneLook.Shade) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
             if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow, ShadowMotion = ShadowVertexMotion.Fixed });
         }
@@ -296,15 +301,15 @@ internal sealed class Masonry
         if (_core.Vertices.Count > 0) _solid.Add(new Batch(_core.Finish(_look), [new(Matrix4x4.Identity, Vector4.One)]));
         _works.Clear();
 
-        [MethodImpl(MethodImplOptions.AggressiveOptimization)] static void Shade(Shape shape, int first, Exposure? light, Dictionary<(int, int, int, int), (float, float)> known)
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)] static void Shade(Shape shape, int first, Exposure? light, Dictionary<long, (float, float)> known)
         {
-            if (light == null) return; var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(shape.Vertices)[first..]; if (all.Length == 0) return;
+            if (light == null) return; var all = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(shape.Vertices)[first..]; long last = -1; (float, float) lit = default;
             // Corners that lie close together share a measurement, on all levels of detail.
             foreach (ref var v in all)
             {
                 var n = v.Normal; int side = Abs(n.Y) > .7f ? n.Y > 0 ? 1 : 2 : Abs(n.X) > Abs(n.Z) ? n.X > 0 ? 3 : 4 : n.Z > 0 ? 5 : 6; var p = v.Position;
-                var key = ((int)Floor(p.X * 1.6f), (int)Floor(p.Y * 1.6f), (int)Floor(p.Z * 1.6f), side);
-                if (!known.TryGetValue(key, out var lit)) known[key] = lit = (light.Reach(p + n * .12f, n), light.Fall(p + n * .12f + new Vector3(0, .1f, 0)));
+                long key = ((((long)Floor(p.X * 1.6f) & 0xfffff) << 20 | (long)Floor(p.Y * 1.6f) & 0xfffff) << 20 | (long)Floor(p.Z * 1.6f) & 0xfffff) << 3 | (long)side;
+                if (key != last) { last = key; if (!known.TryGetValue(key, out lit)) known[key] = lit = (light.Reach(p + n * .12f, n), light.Fall(p + n * .12f + new Vector3(0, .1f, 0))); }
                 var c = v.Color; v = v with { Color = new(c.X * (.12f + .88f * lit.Item1), c.Y, c.Z, c.W * lit.Item2) };
             }
         }
@@ -340,24 +345,41 @@ internal sealed class Exposure
     /// <summary>Light from all sides that reaches a face, 0 to 1. The sky counts fully and the ground a third.</summary>
     [MethodImpl(MethodImplOptions.AggressiveOptimization)] public float Reach(Vector3 at, Vector3 normal)
     {
-        float got = 0, all = 0;
+        Span<float> room = stackalloc float[Room]; int count = Gather(room, at, normal); float got = 0, all = 0;
         for (int i = 0; i < Ways.Length; i++)
         {
-            float turned = Vector3.Dot(Ways[i], normal); if (turned <= .05f) continue; float w = turned * (Ways[i].Y > -.05f ? 1 : .35f); all += w; got += w * Relief.Smooth(0, Far, Nearest(at, Inverse[i], Far));
+            float turned = Vector3.Dot(Ways[i], normal); if (turned <= .05f) continue; float w = turned * (Ways[i].Y > -.05f ? 1 : .35f); all += w; got += w * Relief.Smooth(0, Far, Nearest(room, count, Inverse[i]));
         }
         return all > 0 ? Pow(got / all, .75f) : 0;
     }
 
     /// <summary>Whether snow falls here: 1 under the open sky, 0 under a roof, soft at the edge.</summary>
-    public float Fall(Vector3 at) { float open = 0; foreach (var way in UpInverse) if (Nearest(at, way, Far) >= Far) open += .2f; return open; }
+    public float Fall(Vector3 at) { Span<float> room = stackalloc float[Room]; int count = Gather(room, at, new(0, .9f, 0)); float open = 0; foreach (var way in UpInverse) if (Nearest(room, count, way) >= Far) open += .2f; return open; }
 
-    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private float Nearest(Vector3 at, Vector3 inverse, float best)
+    // The boxes that rays into the half space along the normal can hit, seen from the point, in groups of eight: low x, y, z and high x, y, z.
+    private int Room => (_boxes.Length + 7) / 8 * 48;
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private int Gather(Span<float> room, Vector3 at, Vector3 normal)
     {
+        int count = 0;
         foreach (ref readonly var box in _boxes.AsSpan())
         {
-            var a = (box.Low - at) * inverse; var b = (box.High - at) * inverse; var near = Vector3.Min(a, b); var far = Vector3.Max(a, b);
-            float enter = Max(near.X, Max(near.Y, near.Z)), leave = Min(far.X, Min(far.Y, far.Z)); if (enter <= leave && leave > 0 && enter < best) best = Max(0, enter);
+            Vector3 low = box.Low - at, high = box.High - at; if (Vector3.Dot(Vector3.Max(low * normal, high * normal), Vector3.One) < 0 || Vector3.Max(Vector3.Max(low, -high), default).LengthSquared() > Far * Far) continue;
+            int o = count / 8 * 48 + count % 8; (room[o], room[o + 8], room[o + 16], room[o + 24], room[o + 32], room[o + 40]) = (low.X, low.Y, low.Z, high.X, high.Y, high.Z); count++;
         }
-        return best;
+        // What is left of the last group is far behind every ray.
+        for (int k = count; k % 8 != 0; k++) { int o = k / 8 * 48 + k % 8; (room[o], room[o + 8], room[o + 16], room[o + 24], room[o + 32], room[o + 40]) = (1e9f, 1e9f, 1e9f, 1e9f, 1e9f, 1e9f); }
+        return count;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)] private static float Nearest(ReadOnlySpan<float> room, int count, Vector3 inverse)
+    {
+        var best = Vector256.Create(Far); Vector256<float> x = Vector256.Create(inverse.X), y = Vector256.Create(inverse.Y), z = Vector256.Create(inverse.Z);
+        for (int o = 0; o < (count + 7) / 8 * 48; o += 48)
+        {
+            var g = room.Slice(o, 48); Vector256<float> ax = Vector256.Create(g) * x, ay = Vector256.Create(g[8..]) * y, az = Vector256.Create(g[16..]) * z, bx = Vector256.Create(g[24..]) * x, by = Vector256.Create(g[32..]) * y, bz = Vector256.Create(g[40..]) * z;
+            var enter = Vector256.Max(Vector256.Max(Vector256.Min(ax, bx), Vector256.Min(ay, by)), Vector256.Min(az, bz)); var leave = Vector256.Min(Vector256.Min(Vector256.Max(ax, bx), Vector256.Max(ay, by)), Vector256.Max(az, bz));
+            best = Vector256.ConditionalSelect(Vector256.LessThanOrEqual(enter, leave) & Vector256.GreaterThan(leave, Vector256<float>.Zero), Vector256.Min(best, Vector256.Max(enter, Vector256<float>.Zero)), best);
+        }
+        var half = Vector128.Min(best.GetLower(), best.GetUpper()); return Min(Min(half[0], half[1]), Min(half[2], half[3]));
     }
 }

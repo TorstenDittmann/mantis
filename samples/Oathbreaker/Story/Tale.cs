@@ -114,6 +114,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         var (_, feet, yaw) = Stages.First(s => s.Name == stage); string[] facts = [.. Known(stage), .. scene.Name == "castle" ? (string[])["thrall-1-fell"] : []];
         // Where he walks into it.
         feet = scene.Name switch { "castle" => new(0, -10.9f, 127.8f), "gate" => new(0, 0, 38.6f), "ilie" => new(0, 0, 23.4f), "doors" => new(.6f, 0, -34), "throne" => new(0, HallFloor, -62), _ => feet };
+        if (scene.Name == "doors") facts = [.. facts, "toma-met", "toma-fell"];
         if (scene.Name is "dawn" or "mercy" or "sun") facts = [.. facts, "throne", "radu-stands", "radu-risen", "shadow-stands"];
         if (scene.Name is "mercy" or "sun") facts = [.. facts, "dawn", "radu-burns", "radu-kneels"];
         return new(stage, feet, yaw, facts);
@@ -215,6 +216,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// <summary>The lens of a cutscene, or null for a deep picture.</summary>
     public DepthOfField? Lens(float blend) => Cutscene?.Focus is { } focus && focus(_player.At(blend)) is { Aperture: > 0 } f ? new(f.Distance, f.Distance * .04f, f.Aperture) : null;
 
+    /// <summary>The lamps of a cutscene.</summary>
+    public LocalLight[] Lamps(float blend) => Cutscene?.Lamps?.Invoke(_player.At(blend)) ?? [];
+
     private void Start(Cutscene scene)
     {
         Cutscene = _shown = scene; _player.Play(scene.Timeline); _skip = 0; SkipShown = -999; (Line, Reading, Offer, Lesson) = (null, null, null, null); _waiting.Clear();
@@ -305,7 +309,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         bool danger = world.Foes.Any(f => f.Alive && f.Mind != null && Vector3.Distance(f.Feet, feet) < 7);
         foreach (var (name, at, yaw) in Braziers)
         {
-            if (Vector3.Distance(at, feet) > RestReach || danger) continue;
+            if (Vector3.Distance(at, feet) > RestReach || danger || hero.Doing != MantisProject.Doing.Free) continue;
             Offer = "Rest"; if (!use) return;
             RestHere(name); return;
         }
@@ -315,6 +319,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
             Offer = "Read"; if (use) { (Reading, ReadingSince) = (writing, Clock); world.Facts.Add("read-" + writing.Id); world.Say("page", writing.At); }
             return;
         }
+        // Nobody rings a bell with an axe over his head.
+        if (world.Foes.Any(f => f.Alive && f.Mind is Mind { Knows: true } && Vector3.Distance(f.Feet, feet) < 9)) return;
         foreach (var place in world.Level.Places)
         {
             if (place.Offer(world, feet, hero.Yaw) is not { } offer) continue;
@@ -381,6 +387,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson is { } now)
         {
             bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            // Walking and looking can wait when somebody comes with a scythe.
+            if (now == Lesson.Walk || now == Lesson.Look) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
         if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(12)) Lesson = null;
@@ -389,8 +397,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
             var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
             bool Wants(Lesson lesson) => !world.Facts.Contains("learnt-" + lesson.Id);
             bool duel = world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Stage == "ward";
-            if (Stage == "pass" && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
-            else if (Stage == "pass" && Wants(Lesson.Look)) Lesson = Lesson.Look;
+            if (Stage == "pass" && near > 9 && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
+            else if (Stage == "pass" && near > 9 && Wants(Lesson.Look)) Lesson = Lesson.Look;
             else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
             else if (hero.Feet.Y > 2.5f && Wants(Lesson.Plunge) && world.Foes.Any(f => f.Alive && hero.Feet.Y - f.Feet.Y is > 2.5f and < 9 && Vector2.Distance(new(f.Feet.X, f.Feet.Z), new(hero.Feet.X, hero.Feet.Z)) < 9)) Lesson = Lesson.Plunge;
             else if (Sleeper(9) && Wants(Lesson.Soft)) Lesson = Lesson.Soft;

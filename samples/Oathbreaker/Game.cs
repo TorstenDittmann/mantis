@@ -63,7 +63,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Moved) LookNorth();
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
-        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way)); Studio.Hammer(_world);
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
+        Studio.Prompt(_world); Studio.Hammer(_world); Studio.Perform(_world);
         if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
@@ -73,7 +74,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Watched ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
-        _tale.Direct(_camera); Studio.Prompt(_world); Studio.Perform(_world);
+        _tale.Direct(_camera);
         Announce();
     }
 
@@ -122,7 +123,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
                 if (cues.Length > 0)
                 {
                     var ahead = _world.Hero.Feet + Turn.Heading(_world.Hero.Yaw) * 1.5f; foreach (string cue in cues) _world.Say(cue, ahead + new Vector3(0, cue is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.UnitY, 1.5f, "hero");
-                    _night.Tick(_world); for (int t = 0; t < 4; t++) StepCommand(default);
+                    _night.Tick(_world); for (int t = 0; t < 2; t++) StepCommand(default);
                 }
                 yield return Draw(is3D, aspect, 0, 1);
                 // Whoever burns to ash is drawn in another pass.
@@ -153,7 +154,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
         _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); _smear.Draw(scene, _world, blend);
-        _night.Finish(scene, _world, sight);
+        _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         Studio.Count(scene);
         return scene;

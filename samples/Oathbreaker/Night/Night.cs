@@ -52,16 +52,18 @@ internal sealed class Night
     // Everything the player sees while walking north is lit from behind. Past the gate the moonlight therefore comes in higher and from
     // the side, and in the great hall straight down the middle through the rose window. The light sinks to nothing where it turns, which
     // happens in the gate's passage and on the dark stairs, so no shadow is seen to jump.
-    /// <summary>To the moon as the ward and the chapel see it, high in the north-east. It falls through the chapel's eastern windows.</summary>
-    public static readonly Vector3 ToSide = Vector3.Normalize(new(.70f, .56f, -.45f));
+    /// <summary>To the moon as the ward and the chapel see it, high in the north-east. It falls through the chapel's eastern windows onto the
+    /// floor of its nave.</summary>
+    public static readonly Vector3 ToSide = Vector3.Normalize(new(.57f, .70f, -.43f));
     /// <summary>To the moon as the great hall sees it, through the rose window. The hall's stone takes the color of the panes along this way.</summary>
     public static readonly Vector3 ToRose = Vector3.Normalize(new(.10f, .36f, -.93f));
-    private static (Vector3 To, float Open) Key(Vector3 eye)
+    // Once the hall's doors stand open it turns before them, so that whoever comes near sees the light from the rose window at the end of the stairs.
+    private static (Vector3 To, float Open) Key(Vector3 eye, World world)
     {
-        const float gate = (GateNorth + GateSouth) / 2, stairs = (AnteNorth + ChapelNorth) / 2;
+        const float gate = (GateNorth + GateSouth) / 2; bool wide = world.Facts.Contains("hall-open"); if (world.Staged?.Name == "doors") return (ToRose, 1); float stairs = wide ? ChapelNorth + 3.5f : (AnteNorth + ChapelNorth) / 2;
         bool low = eye.Y < GateTall + 1; float south = low ? gate : GateSouth + 8;
         var to = eye.Z > south ? ToMoon : eye.Z < stairs && MathF.Abs(eye.X) < HallHalf + 4 ? ToRose : ToSide;
-        float dip = MathF.Min(low && MathF.Abs(eye.X) < GateHalf + 1 ? MathF.Abs(eye.Z - gate) / 4.5f : 1, MathF.Abs(eye.X) < AnteHalf + 1 ? MathF.Abs(eye.Z - stairs) / 3.5f : 1);
+        float dip = MathF.Min(low && MathF.Abs(eye.X) < GateHalf + 1 ? MathF.Abs(eye.Z - gate) / 4.5f : 1, MathF.Abs(eye.X) < (wide ? HallHalf + 4 : AnteHalf + 1) && eye.Y > -1 ? MathF.Abs(eye.Z - stairs) / 3.5f : 1);
         return (to, Skies.Smooth(.05f, 1, dip));
     }
 
@@ -88,13 +90,15 @@ internal sealed class Night
     public void Finish(Scene scene, World world, in Sight sight)
     {
         var mood = Mood.At(sight.Eye); var holes = world.Level.Holes;
-        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
+        _shade.Draw(scene, sight.Eye, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
         _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs); _snow.Dust(scene, sight, mood.Dust);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
         Edges(sight, world, mood.Edge * (1 - Skies.Smooth(.1f, .5f, world.Dawn.Up)));
         if (sight.Eye.Z < HallSouth + 14) Blind.Draw(scene);
         if (sight.Eye.Z < HallSouth + 14) Vault(sight.Lights, 1 - Skies.Smooth(0, .4f, world.Dawn.Up));
+        Naveshine(sight, scene.SunLight * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
+        Belfry(sight, scene.SunLight);
         Snowlight(sight, scene.SunLight * (24 * (1 - Skies.Smooth(0, .3f, world.Dawn.Up))));
         scene.LocalLights = [.. sight.Lights];
         scene.SortTransparent(sight.Eye);
@@ -134,6 +138,22 @@ internal sealed class Night
         foreach (float z in (ReadOnlySpan<float>)[-60, -76]) lights.Add(LocalLight.Point(new(0, HallFloor + 9.2f, z), new(5.6f, 2.6f, 1.0f), 17) with { Scatter = 0, Specular = 0 });
     }
 
+    // The moonlight on the chapel's floor and western wall comes back to the piers, the galleries and the beams of the roof.
+    private static void Naveshine(in Sight sight, Vector3 light)
+    {
+        float near = 1 - Skies.Smooth(0, 5, Vector3.Distance(sight.Eye, Vector3.Clamp(sight.Eye, new(-ChapelHalf, 0, ChapelNorth), new(ChapelHalf, ChapelTall, ChapelSouth)))); if (near <= 0) return;
+        foreach (var (at, k) in (ReadOnlySpan<(Vector3, float)>)[(new(0, -4.5f, -20), 14), (new(0, -4.5f, -33), 14), (new(-15, 10.5f, -19), 13), (new(-15, 10.5f, -32), 13)]) sight.Lights.Add(LocalLight.Point(at, light * (near * k), 27) with { Scatter = 0, Specular = 0 });
+    }
+
+    // Moonlight falls past the bell, through the hole in its floor, onto the place where the ringer waits.
+    private static void Belfry(in Sight sight, Vector3 light)
+    {
+        const float x = (TowerWest + TowerEast) / 2, z = (TowerNorth + TowerSouth) / 2; float near = 1 - Skies.Smooth(1, 6, Vector3.Distance(sight.Eye, Vector3.Clamp(sight.Eye, new(TowerWest, Walk, TowerNorth), new(TowerEast, TowerTop, TowerSouth)))); if (near <= 0) return;
+        var from = new Vector3(x + .8f, TowerTop - 3, z - .6f); var way = Vector3.Normalize(new Vector3(x - .3f, Walk, z + .3f) - from);
+        sight.Lights.Add(LocalLight.Spot(from, light * (near * 420), 24, way, .09f, .17f, true) with { Scatter = 1.1f });
+        sight.Lights.Add(LocalLight.Point(new(x, Walk - 3.2f, z), light * (near * 9), 16) with { Scatter = 0, Specular = 0 });
+    }
+
     // The ward's snow throws the moonlight back up at the walls, brightest at their feet. Its lamps lie deep below the ground, so nobody comes near one, and
     // what faces upward gets nothing from them.
     private static void Snowlight(in Sight sight, Vector3 light)
@@ -152,7 +172,7 @@ internal sealed class Night
     /// <summary>Called first: the light, the air and the sky at the eye.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        var mood = Mood.At(sight.Eye); float time = sight.Seconds; var (toKey, open) = Key(sight.Eye);
+        var mood = Mood.At(sight.Eye); float time = sight.Seconds; var (toKey, open) = Key(sight.Eye, world);
         scene.ClearColor = new(.004f, .006f, .012f, 1);
         // The sun takes over from the moon while its light is still nothing, so no shadow jumps.
         float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend), day = Skies.Smooth(.06f, .7f, up);
