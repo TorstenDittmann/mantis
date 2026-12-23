@@ -40,6 +40,7 @@ internal static class HallStones
             Shaft(line, new(x, HallFloor, line == 0 ? HallSouth + .1f : line == lines.Length - 1 ? HallNorth - .1f : lines[line]));
         for (int b = 0; b < Bays.Length; b++) Ceiling(b);
         Walls(); Ground(); Furnish(); Drape(); for (int t = 0; t < 6; t++) Feast(t);
+        foreach (var tree in All.Where(s => s.Name == "tree")) { var foot = tree.Place.Translation; Wood.Add((tree, foot - new Vector3(.10f, 0, .10f), foot + new Vector3(.10f, 1.6f, .10f))); }
     }
 
     public static float Any(int a, int b = 0, int c = 0) { float s = Sin(a * 12.9898f + b * 78.233f + c * 37.719f) * 43758.5453f; return s - Floor(s); }
@@ -162,7 +163,7 @@ internal static class HallStones
         }
     }
 
-    /// <summary>What wood one bumps into until it breaks: the piece, and the corners of its box.</summary>
+    /// <summary>The furniture one bumps into until it breaks or falls over: the piece, and the corners of its box.</summary>
     public static readonly List<(Stone Of, Vector3 Low, Vector3 High)> Wood = [];
     /// <summary>
     /// A long table against the wall of an aisle, as the last feast left it. Everything on it is a piece of its own, so that it can fly. The tables stand in
