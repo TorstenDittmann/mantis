@@ -17,9 +17,11 @@ float cloud(vec3 p) { return .55 * noise3(p) + .29 * noise3(p * 2.03 + 7.1) + .1
 void ashes(inout Surface s, float gone, vec3 p) {
     if (gone <= 0.) return;
     float n = clamp((.62 * noise2(p.xy * 8. + p.z * 5.) + .28 * noise2(p.zy * 29. + p.x * 11.) + .10 * noise2(p.xz * 90. + p.y * 40.) - .16) / .68, 0., 1.);
-    float holes = clamp((gone - .3) / .7, 0., 1.) * 1.03, heat = gone * 1.3; if (n < holes) discard;
-    float black = 1. - smoothstep(heat - .30, heat, n), rim = exp((holes - n) * 22.) * step(.001, holes), vein = exp(-abs(n - heat * .72) * 70.);
-    s.baseColor *= 1. - .93 * black; s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black; s.emissive += vec3(7., 1.15, .07) * (rim + .45 * vein);
+    float holes = clamp((gone - .40) / .60, 0., 1.) * 1.03, heat = gone * 3.; if (n < holes) discard;
+    float black = 1. - smoothstep(heat - .32, heat, n), rim = exp((holes - n) * 26.) * step(.001, holes), front = exp(-abs(n - heat + .16) * 24.);
+    float grain = noise2(p.xy * 43. + p.z * 31.), crack = smoothstep(.075, .0, abs(grain - .5)) * black * smoothstep(1.1, .3, gone), flake = smoothstep(.52, .78, noise2(p.zy * 61. + p.x * 37.)) * smoothstep(.15, .7, gone);
+    s.baseColor = mix(s.baseColor, mix(vec3(.011, .010, .010), vec3(.17, .16, .155), flake), black); s.metallic *= 1. - black; s.roughness = mix(s.roughness, .95, black); s.translucency *= 1. - black;
+    s.emissive = s.emissive * (1. - black) + vec3(7., 1.15, .07) * (rim + .75 * front * step(heat, 1.5) + .30 * crack);
 }
 
 void surface(inout Surface s, SurfaceInput i) {

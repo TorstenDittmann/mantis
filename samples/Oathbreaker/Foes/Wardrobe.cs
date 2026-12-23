@@ -22,7 +22,7 @@ internal sealed class Wardrobe
         _looks["foes_flesh"] = flesh;
         _looks["foes_bone"] = flesh.With("pale", new Vector4(.42f, .34f, .20f, .28f)).With("dead", new Vector4(.028f, .020f, .014f, .9f)).With("look", new Vector4(.35f, 0, .5f, 1));
         _looks["foes_fang"] = flesh.With("pale", new Vector4(.52f, .43f, .27f, .24f)).With("dead", new Vector4(.120f, .058f, .024f, .40f)).With("look", new Vector4(.3f, 0, .6f, 1));
-        _looks["foes_eye"] = flesh.With("pale", new Vector4(.05f, .012f, .006f, .12f)).With("look", new Vector4(0, 0, 0, 9));
+        _looks["foes_eye"] = flesh.With("pale", new Vector4(.05f, .012f, .006f, .12f)).With("look", new Vector4(1.4f, 0, 0, 9));
         // Behind a visor there is no other light.
         _looks["foes_gaze"] = _looks["foes_eye"].With("look", new Vector4(3, 0, 0, 9));
         // Every cloth also comes as loose threads, for its torn edges and for wool that is still on the hide.
