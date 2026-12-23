@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.Intrinsics;
 using static Mantis.Core.RigidMath;
 
 namespace Mantis.Core;
@@ -97,15 +98,18 @@ internal static class RigidCollision
         return Hulls(a, b, margin, points, out normal);
     }
 
-    /// <summary>A lower bound on the distance between two parts, negative when they overlap.</summary>
-    public static float Separation(RigidPart a, RigidPart b)
+    /// <summary>A lower bound on the distance between two parts, negative when they overlap. A bound beyond
+    /// <paramref name="enough"/> returns at once, without a search for a better one.</summary>
+    public static float Separation(RigidPart a, RigidPart b, float enough)
     {
         if (a.Shape.Hull is null && b.Shape.Hull is null)
             return Length(b.Center - a.Center) - a.Shape.Radius - b.Shape.Radius;
-        if (a.Shape.Hull is null) return SphereHullDistance(a, b, float.PositiveInfinity, out _, out _);
-        if (b.Shape.Hull is null) return SphereHullDistance(b, a, float.PositiveInfinity, out _, out _);
-        float separation = MathF.Max(FaceQuery(a, b).Separation, FaceQuery(b, a).Separation);
-        return MathF.Max(separation, EdgeQuery(a, b).Separation);
+        if (a.Shape.Hull is null) return SphereHullDistance(a, b, enough, out _, out _);
+        if (b.Shape.Hull is null) return SphereHullDistance(b, a, enough, out _, out _);
+        float separation = FaceQuery(a, b, enough).Separation;
+        if (separation > enough) return separation;
+        separation = MathF.Max(separation, FaceQuery(b, a, enough).Separation);
+        return separation > enough ? separation : MathF.Max(separation, EdgeQuery(a, b, enough).Separation);
     }
 
     private static int Spheres(RigidPart a, RigidPart b, float margin, Span<ManifoldPoint> points, out Vector3 normal)
@@ -220,7 +224,7 @@ internal static class RigidCollision
     }
 
     // Any axis with a separation beyond the limit proves the hulls apart, so both queries return it at once.
-    private static (int Face, float Separation) FaceQuery(RigidPart reference, RigidPart other, float limit = float.PositiveInfinity)
+    private static (int Face, float Separation) FaceQuery(RigidPart reference, RigidPart other, float limit)
     {
         int best = 0;
         float most = float.NegativeInfinity;
@@ -237,8 +241,7 @@ internal static class RigidCollision
     }
 
     // Separating axes from edge pairs that form a face of the Minkowski difference (Gregorius, GDC 2013).
-    private static (int EdgeA, int EdgeB, float Separation, Vector3 Axis) EdgeQuery(RigidPart a, RigidPart b,
-        float limit = float.PositiveInfinity)
+    private static (int EdgeA, int EdgeB, float Separation, Vector3 Axis) EdgeQuery(RigidPart a, RigidPart b, float limit)
     {
         var hullA = a.Shape.Hull!;
         var hullB = b.Shape.Hull!;
@@ -246,11 +249,14 @@ internal static class RigidCollision
         float most = float.NegativeInfinity;
         Vector3 axis = default;
         var edgesB = hullB.Edges;
-        Span<GaussArc> arcs = edgesB.Length <= 64 ? stackalloc GaussArc[edgesB.Length] : new GaussArc[edgesB.Length];
-        for (int j = 0; j < arcs.Length; j++)
+        // Two edges can only touch when their arcs cross on the sphere of normals. Few pairs do, so four at a time are tested.
+        int lanes = (edgesB.Length + 3) / 4;
+        Span<GaussArcs> arcs = lanes <= 32 ? stackalloc GaussArcs[lanes] : new GaussArcs[lanes];
+        arcs.Clear();
+        for (int j = 0; j < edgesB.Length; j++)
         {
             Vector3 u = -b.Normals[edgesB[j].Left], v = -b.Normals[edgesB[j].Right];
-            arcs[j] = new() { U = u, V = v, VxU = Cross(v, u) };
+            arcs[j / 4].Set(j % 4, u, v, Cross(v, u));
         }
         for (int i = 0; i < hullA.Edges.Length; i++)
         {
@@ -259,35 +265,51 @@ internal static class RigidCollision
             var p1 = a.Vertices[ea.A];
             var e1 = a.Vertices[ea.B] - p1;
             var vxu = Cross(v1, u1);
-            for (int j = 0; j < arcs.Length; j++)
+            for (int lane = 0; lane < arcs.Length; lane++)
             {
-                ref readonly var arc = ref arcs[j];
-                float cba = Dot(arc.U, vxu), dba = Dot(arc.V, vxu);
-                if (!(cba * dba < 0)) continue;
-                var dxc = arc.VxU;
-                float adc = Dot(u1, dxc), bdc = Dot(v1, dxc);
-                if (!(adc * bdc < 0 && cba * bdc > 0)) continue;
-                var eb = edgesB[j];
-                var p2 = b.Vertices[eb.A];
-                var e2 = b.Vertices[eb.B] - p2;
-                var n = Cross(e1, e2);
-                float length = Length(n);
-                // Skip nearly parallel edges. A face query covers them.
-                if (length < 1e-3f * Length(e1) * Length(e2)) continue;
-                n = Scale(n, 1 / length);
-                if (Dot(n, p1 - a.Centroid) < 0) n = -n;
-                float s = Dot(n, p2 - p1);
-                if (s > most) (most, bestA, bestB, axis) = (s, i, j, n);
-                if (s > limit) return (bestA, bestB, most, axis);
+                for (uint crossing = arcs[lane].Crossing(u1, v1, vxu); crossing != 0; crossing &= crossing - 1)
+                {
+                    int j = lane * 4 + BitOperations.TrailingZeroCount(crossing);
+                    var eb = edgesB[j];
+                    var p2 = b.Vertices[eb.A];
+                    var e2 = b.Vertices[eb.B] - p2;
+                    var n = Cross(e1, e2);
+                    float length = Length(n);
+                    // Skip nearly parallel edges. A face query covers them.
+                    if (length < 1e-3f * Length(e1) * Length(e2)) continue;
+                    n = Scale(n, 1 / length);
+                    if (Dot(n, p1 - a.Centroid) < 0) n = -n;
+                    float s = Dot(n, p2 - p1);
+                    if (s > most) (most, bestA, bestB, axis) = (s, i, j, n);
+                    if (s > limit) return (bestA, bestB, most, axis);
+                }
             }
         }
         return (bestA, bestB, most, axis);
     }
 
-    // The normals beside one edge, negated, and their cross product.
-    private struct GaussArc
+    // The normals beside four edges, negated, and their cross products. Unused places hold zeros, which cross nothing.
+    private struct GaussArcs
     {
-        public Vector3 U, V, VxU;
+        private Vector128<float> _ux, _uy, _uz, _vx, _vy, _vz, _cx, _cy, _cz;
+
+        public void Set(int at, Vector3 u, Vector3 v, Vector3 cross)
+        {
+            (_ux, _uy, _uz) = (_ux.WithElement(at, u.X), _uy.WithElement(at, u.Y), _uz.WithElement(at, u.Z));
+            (_vx, _vy, _vz) = (_vx.WithElement(at, v.X), _vy.WithElement(at, v.Y), _vz.WithElement(at, v.Z));
+            (_cx, _cy, _cz) = (_cx.WithElement(at, cross.X), _cy.WithElement(at, cross.Y), _cz.WithElement(at, cross.Z));
+        }
+
+        // A bit for each of the four arcs that crosses the arc from u to v.
+        public readonly uint Crossing(Vector3 u, Vector3 v, Vector3 cross)
+        {
+            var cba = _ux * cross.X + _uy * cross.Y + _uz * cross.Z;
+            var dba = _vx * cross.X + _vy * cross.Y + _vz * cross.Z;
+            var adc = _cx * u.X + _cy * u.Y + _cz * u.Z;
+            var bdc = _cx * v.X + _cy * v.Y + _cz * v.Z;
+            return (Vector128.LessThan(cba * dba, Vector128<float>.Zero) & Vector128.LessThan(adc * bdc, Vector128<float>.Zero)
+                & Vector128.GreaterThan(cba * bdc, Vector128<float>.Zero)).ExtractMostSignificantBits();
+        }
     }
 
     public static (Vector3, Vector3) SegmentClosest(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
