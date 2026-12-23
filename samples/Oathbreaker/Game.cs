@@ -102,7 +102,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     // Where something shows for the first time, for how many ticks the game runs there, and what must happen to show it. Art/story/looks.cs finds what is missing.
     private static readonly (string Place, int Ticks, string[] Cues)[] Firsts =
     [
-        ("opening", 400, []), ("opening", 1500, []), ("pass", 20, ["land", "step", "hit", "clash", "parry"]), ("castle", 60, []), ("bridge", 20, ["burn"]), ("ward", 20, ["ash", "bat"]), ("walls", 20, []), ("tower", 20, ["bell"]), ("crypt", 20, ["land", "hit"]), ("chapel", 20, ["scrape", "fall"]),
+        ("opening", 400, []), ("opening", 1500, []), ("pass", 150, ["land", "step", "hit", "clash", "parry"]), ("castle", 60, []), ("bridge", 20, ["burn"]), ("ward", 20, ["ash", "bat"]), ("walls", 20, []), ("tower", 20, ["bell"]), ("crypt", 20, ["land", "hit"]), ("chapel", 20, ["scrape", "fall"]),
         ("hall", 20, ["break", "rubble", "land", "hit", "clash", "parry"]), ("throne", 500, []), ("throne", 900, []), ("dawn", 300, ["burn"]), ("mercy", 400, []), ("sun", 700, []),
     ];
 
