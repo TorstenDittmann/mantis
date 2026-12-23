@@ -43,7 +43,7 @@ internal sealed class Soundscape
     private readonly AudioBus _walls;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
-    private const float Clear = 20000; private float _deaf, _away, _veil;
+    private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick;
 
     /// <summary>The sounds that start in this tick.</summary>
     public IReadOnlyList<SpatialSound> Now => _now;
@@ -55,7 +55,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf) = (0, 0, null, false, 0); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -229,7 +229,10 @@ internal sealed class Soundscape
             case "roar": Play(kind == Body.Radu ? "radu_roar" : "lunge", at, 1, 10, 160, priority: 6); break;
             case "drink": Play("drink", at, .8f, 3, 25); break;
 
-            case "rubble": Play("rubble", at, .5f + .5f * Min(1, s), 5 + 5 * s, 60 + 60 * s, 1.15f - .3f * Min(1.5f, s), priority: 2); break;
+            case "rubble":
+                // A pillar comes down in dozens of stones. The first ones are heard one by one, the rest is one rumble that lets the fight through.
+                float busy = _stones * Pow(.978f, _clock - _stoneTick); (_stones, _stoneTick) = (busy + Min(1, s), _clock);
+                Play("rubble", at, (.5f + .5f * Min(1, s)) / (1 + .45f * busy), 5 + 5 * s, 60 + 60 * s, 1.15f - .3f * Min(1.5f, s), priority: busy > 3 ? -1 : 2); break;
             case "bones": Play("bones", at, Math.Clamp(.22f + .6f * s, 0, 1), 3 + 3 * s, 20 + 25 * s, 1.08f - .16f * Min(1, s), .08f); break;
             // The furniture of the hall: a table or a board, what stood on it, a banner.
             case "timber": Play("timber", at, Math.Clamp(.35f + .6f * s, 0, 1), 5 + 3 * s, 45 + 40 * s, 1.18f - .22f * Min(1.4f, s), priority: 3); break;
