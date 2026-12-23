@@ -15,7 +15,7 @@ internal static class Weight
     public static readonly Pose Stand = new Key(0)
     {
         Hips = new(-.018f, .898f, -.02f), Pelvis = new(-20, 3, 1), Chest = new(-25, 9, 0), Head = new(-1, 6, 0),
-        Grip = new(-.43f, .90f, .12f), Tip = new(-.06f, -.10f, .99f), Edge = new(.05f, -.98f, -.10f), Fist = new(.225f, 1.07f, .34f), Board = new(.42f, .10f, .90f), ElbowR = .18f, ElbowL = .15f,
+        Grip = new(-.450f, .865f, .175f), Tip = new(-.15f, -.25f, .957f), Edge = new(.03f, -.965f, -.25f), Fist = new(.225f, 1.07f, .34f), Board = new(.42f, .10f, .90f), ElbowR = .18f, ElbowL = .15f,
     }.On(Stances.Base);
 
     public static readonly (System.Numerics.Vector3 Left, System.Numerics.Vector3 Right) Feet = (new(.165f, .20f, 14), new(-.185f, -.20f, -44)), CalmFeet = (new(.185f, .085f, 20), new(-.175f, -.055f, -31));
