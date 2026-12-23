@@ -57,7 +57,7 @@ Patch("main.js",
     ("        completed = game.Completed();\n        if (completed ||", "        completed = game.Completed();\n        if (completed && live) return rewind(0, true, true);\n        if (completed ||"));
 File.AppendAllText(Path.Combine(site, "main.js"), """
 
-// Hide the pointer and the buttons while nobody moves the mouse, and give the keyboard back to the game after a click.
+// Hide the buttons while nobody moves the mouse, and give the keyboard back to the game after a click.
 function quiet() {
     let timer;
     const wake = () => {
@@ -84,6 +84,8 @@ Patch("commands.js",
     // Everybody tries the Enter key on a title.
     ("        const code = e.code;\n", "        const code = meant(e.code);\n"),
     ("if (keys.delete(e.code)) merge();", "if (keys.delete(meant(e.code))) merge();"),
+    // The menus draw their own pointer, which has to follow the mouse before the first click hands it to the game.
+    ("if (locked() || ((e.buttons & 3) && e.target === canvas)", "if (locked() || (host.active() && e.target === canvas)"),
     // No engine keys for pausing, stepping and restarting the simulation.
     ("""
         } else if (code === 'KeyP') {

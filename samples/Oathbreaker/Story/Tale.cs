@@ -469,7 +469,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             {
                 // A press on an amount sets it, and it follows the pointer until the button is let go. Other values turn toward the side that was pressed.
                 input = input with { Pressed = input.Pressed & ~PlayerButtons.Fire }; float off = across - Page.Value; bool was = _slides;
-                if (int.TryParse(at.Value, out int now)) { _slides = true; int want = Math.Clamp((int)MathF.Round((off + 72) / Page.Notch + .5f), 0, Settings.Steps); if ((was || Math.Abs(off) < 96) && want != now) { turns(want - now); Changed(); world.Say("menu-turn", world.Hero.Feet); } }
+                if (int.TryParse(at.Value, out int now)) { _slides = true; int want = Math.Clamp((int)MathF.Floor((off + 72) / Page.Notch + 1.5f), 0, Settings.Steps); if ((was || Math.Abs(off) < 96) && want != now) { turns(want - now); Changed(); world.Say("menu-turn", world.Hero.Feet); } }
                 else if (down) { turns(off < -12 && off > -96 ? -1 : 1); Changed(); world.Say("menu-turn", world.Hero.Feet); }
             }
         }
