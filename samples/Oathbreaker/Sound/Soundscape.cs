@@ -46,7 +46,7 @@ internal sealed class Soundscape
     private readonly AudioBus _walls, _blows, _winds; private float _talk;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
-    private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick;
+    private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick, _birds, _birdTick;
 
     /// <summary>The sounds that start in this tick.</summary>
     public IReadOnlyList<SpatialSound> Now => _now;
@@ -58,7 +58,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -256,6 +256,11 @@ internal sealed class Soundscape
             case "burn": (_burnTick, _burnAt) = (_clock, at); if (Chance(.04f, 2)) Play("radu_burning", at, .8f, 8, 90, priority: 4); break;
             case "howl": Play("howl", at + new Vector3(60, 40, -70), .9f, 50, 420, dull: 1400); break;
             case "bat": Play("bat", at, .8f, 4, 40); break;
+            // Birds fly up, often several at once. They do not all start on the same beat, and only one has something to say about it.
+            case "flutter":
+                int bird = _clock - _birdTick > 90 ? 0 : _birds + 1; (_birds, _birdTick) = (bird, _clock); var up = (cue.Direction.LengthSquared() > .01f ? Vector3.Normalize(cue.Direction) * 2 : default) + Vector3.UnitY;
+                Play("flutter", at + up, Math.Clamp(1.1f * s, 0, 1) / (1 + .2f * bird), 5, 55, 1, .09f, 1, bird == 0 ? 0 : 1 + 5 * bird % 23);
+                if (bird == 0 && Chance(.55f, 4)) Play("raven", at + 6 * up, .7f, 10, 130, 1, .08f, 1, 34); break;
             case "wind": Play("gust", _ear + new Vector3(3, 2, -5), 1, 8, 60, .85f); break;
             case "draw": Play("draw", at, .8f, 4, 50); break;
             case "chisel": Play("chisel", at, .9f, 5, 60, priority: 5); break;
@@ -335,7 +340,7 @@ internal sealed class Soundscape
         ("swing", .4f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", 1, "hero", 55), ("swing", 1.5f, "brother", 60), ("swing", .5f, "strigoi", 45), ("swing", 1.5f, "radu", 70),
         ("clash", .4f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", 1, "hero", 70), ("clash", 1, "hero", 80), ("block", .5f, "hero", 50), ("block", 1, "hero", 70),
         ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 140), ("break", 1, "brother", 110), ("hit", .5f, "thrall", 45), ("hit", 1, "thrall", 45), ("hit", .5f, "brother", 45), ("hit", 1, "hero", 70), ("bash", 1, "hero", 50),
-        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60), ("bones", .2f, "hero", 40), ("bones", .6f, "hero", 50), ("bones", 1, "hero", 70), ("ash", 1, "strigoi1", 220), ("timber", .4f, "", 110), ("timber", 1, "", 130), ("dishes", .6f, "", 130), ("tear", .4f, "", 80), ("tear", 1, "", 110),
+        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60), ("bones", .2f, "hero", 40), ("bones", .6f, "hero", 50), ("bones", 1, "hero", 70), ("ash", 1, "strigoi1", 220), ("timber", .4f, "", 110), ("timber", 1, "", 130), ("dishes", .6f, "", 130), ("flutter", .8f, "", 120), ("flutter", .8f, "", 6), ("flutter", .8f, "", 140), ("tear", .4f, "", 80), ("tear", 1, "", 110),
         ("fall", 1, "brother", 110), ("rubble", .5f, "", 120), ("rubble", 1.4f, "", 160),
     ];
     private void Demonstrate(World world)
