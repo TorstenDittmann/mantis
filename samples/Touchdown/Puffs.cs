@@ -110,7 +110,7 @@ public sealed class Puffs
         });
     }
 
-    public void Draw(Scene scene, float blend)
+    public void Draw(Scene scene, float blend, Vector3 eye)
     {
         bool any = false;
         for (int i = 0; i < _puffs.Length; i++)
@@ -143,8 +143,10 @@ public sealed class Puffs
         {
             for (int i = 0; i < _motes.Length; i++)
             {
-                ref var m = ref _motes[i]; float a = m.Phase - (1 - blend) * m.Rate / 60;
-                _moteAt[i] = _moteAt[i] with { Model = Matrix4x4.CreateScale(m.Size) * Matrix4x4.CreateFromYawPitchRoll(a, a * .73f + i, a * .41f + i * 2) * Matrix4x4.CreateTranslation(Vector3.Lerp(m.Was, m.At, blend)) };
+                ref var m = ref _motes[i]; float a = m.Phase - (1 - blend) * m.Rate / 60; var p = Vector3.Lerp(m.Was, m.At, blend);
+                // A scrap right at the lens would black out the whole picture for a frame.
+                float size = m.Size * Math.Clamp(Vector3.Distance(p, eye) / (m.Size * 5) - .4f, 0, 1);
+                _moteAt[i] = _moteAt[i] with { Model = Matrix4x4.CreateScale(size) * Matrix4x4.CreateFromYawPitchRoll(a, a * .73f + i, a * .41f + i * 2) * Matrix4x4.CreateTranslation(p) };
             }
             scene.Batches.Add(_moteAt.Bind(_mote) with { Data = _moteData });
         }

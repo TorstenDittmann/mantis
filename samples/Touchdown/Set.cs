@@ -34,6 +34,18 @@ public abstract class Set
         float t = (Tick - Before) / 60f;
         Act(t);
         Works.Pieces.Step(Storm, Tick - Before);
+        // Large pieces on their way into the lens get a nudge early on, so that they shoot past it.
+        if (t >= -1)
+        {
+            var (eye, aim, _) = Camera(t); var right = Vector3.Normalize(Vector3.Cross(aim - eye, Vector3.UnitY));
+            for (int i = 0; i < Pieces.Count; i++)
+            {
+                ref var p = ref Pieces.All[i]; if (p.State != Pieces.Mode.Free) continue; float wide = Max(p.Half.X, Max(p.Half.Y, p.Half.Z)); if (wide < .12f) continue;
+                var d = p.At - eye; float when = -Vector3.Dot(d, p.Speed) / Max(p.Speed.LengthSquared(), 1); if (when is <= .02f or > .7f) continue;
+                var pass = d + p.Speed * when; float miss = 1.1f + 3 * wide, gap = pass.Length(); if (gap >= miss) continue;
+                var side = right * (Vector3.Dot(pass, right) < 0 ? -1 : 1) + new Vector3(0, .35f, 0); p.Speed += Vector3.Normalize(side) * Min((miss - gap) / when, 9);
+            }
+        }
         foreach (var r in Ropes) r.Step(Storm, t);
         foreach (var (at, speed, size, look) in Pieces.Breaks) if (Dice.Next() < .5f) Puffs.Dust(at, speed, Clamp(size * 1.6f, .5f, 2.6f), (Stuff)look);
         Puffs.Step(Storm, t, Pieces.Ground);
@@ -94,7 +106,7 @@ public abstract class Set
         Works.Pose(blend, Tick);
         foreach (var r in Ropes) r.Pose(blend, Eye);
         foreach (var (body, copy, offset) in Carried) Props.Set(copy, offset * body.Pose(blend));
-        scene.Batches.AddRange(Ground); Works.Stock.Draw(scene); Props.Draw(scene); Puffs.Draw(scene, blend);
+        scene.Batches.AddRange(Ground); Works.Stock.Draw(scene); Props.Draw(scene); Puffs.Draw(scene, blend, Eye);
         foreach (var (batch, at) in _strikes) if (t > at && t < at + .5f && Flash(t, at) > .12f) scene.Batches.Add(batch);
         Extra(scene, t); _lights.Clear(); Lamps(t, _lights); scene.LocalLights = [.. _lights];
     }
