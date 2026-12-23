@@ -41,11 +41,13 @@ mantis play --project samples/Ridgeway
 | File | What it holds |
 | --- | --- |
 | [Game.cs](Game.cs) | The simulation: the hills, the courier, the cut and where plants grow |
-| [View.cs](View.cs) | The camera, the sky, the houses and the season dial |
-| [Plants.cs](Plants.cs) | The meshes of trees, flowers and grass, and distant trees as [impostors](../../docs/impostors.md) |
+| [View.cs](View.cs) | The camera, the sky, the old wall and the season dial |
+| [Postman.cs](Postman.cs), [Cottage.cs](Cottage.cs) | The courier with its bag, and the timbered cottages |
+| [Plants.cs](Plants.cs) | Trees from sprays of scanned leaves, flowers and grass, and distant trees as [impostors](../../docs/impostors.md) |
 | [Leaves.cs](Leaves.cs), [Precipitation.cs](Precipitation.cs) | Leaves and petals in the air, and flakes and rain |
 | [Country.cs](Country.cs) | The hills and mountains beyond the walkable ground |
+| [Scans.cs](Scans.cs) | The scanned materials, stones and people. [ASSETS.md](ASSETS.md) names their sources |
 | [Art/ground.glsl](Art/ground.glsl), [Art/land.glsl](Art/land.glsl) | The ground and the far hills, which turn with the grass and gather fallen leaves |
 | [Art/sway.glsl](Art/sway.glsl), [Art/shed.glsl](Art/shed.glsl) | Plants that bend in the [wind](../../docs/wind.md), and shadow casters that shed their leaves |
 
-After changing a function in `Art`, run `mantis prepare --project samples/Ridgeway`. After changing a tree, run `mantis bake --project samples/Ridgeway`.
+After changing a function in `Art`, run `mantis prepare --project samples/Ridgeway`. After changing a tree or its pictures, run `mantis bake --project samples/Ridgeway`.

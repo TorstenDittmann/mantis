@@ -18,15 +18,16 @@ internal sealed class Leaves(ProjectGame game, Terrain terrain)
 
     private readonly record struct Crown(Vector3 Root, float Scale, int Kind, Vector3 Tint);
 
-    private static readonly Mesh Leaf = new(
-        [new(new(-1, 0, 0), Vector3.UnitY, Vector4.One, default), new(new(0, .25f, 1.35f), Vector3.UnitY, Vector4.One, default),
-            new(new(1, 0, 0), Vector3.UnitY, Vector4.One, default), new(new(0, .25f, -1.35f), Vector3.UnitY, Vector4.One, default)],
-        [0, 1, 2, 0, 2, 3]) { Material = new PbrMaterial(Vector4.One, 0, .85f) { Translucency = new(.55f), TranslucencyDepth = .6f } };
+    // One leaf of each kind and a petal, cut out of the scanned pictures.
+    private readonly Mesh[] _shapes = [.. Enumerable.Range(0, 4).Select(row => new Mesh(
+        [Corner(-1, -1, row), Corner(1, -1, row), Corner(-1, 1, row), Corner(1, 1, row)], [0, 1, 2, 1, 3, 2])
+        { Material = new PbrMaterial(Vector4.One, 0, .8f) { Translucency = new(.55f), TranslucencyDepth = .6f }, Maps = Scans.Foliage, Uv1 = new Vector2[4] })];
+    private static Vertex Corner(int x, int z, int row) => new(new(x, .22f * x * x * z * z * (x * z), z), Vector3.UnitY, Vector4.One, new((3.5f + .48f * x) / 4, (row + .5f - .48f * z) / 4));
 
     private readonly TerrainScatter[] _woods = [.. Enumerable.Range(0, Plants.Kinds.Length).Select(game.Trees)];
     private readonly List<ScatterPoint> _points = [];
     private readonly List<Crown> _crowns = [];
-    private readonly List<Instance> _air = [];
+    private readonly List<Instance>[] _air = [[], [], [], []];
     private Vector2 _center = new(float.NaN);
 
     public void Append(Scene scene, Vector3 around, double tick)
@@ -37,7 +38,7 @@ internal sealed class Leaves(ProjectGame game, Terrain terrain)
         var center = new Vector2(Floor(around.X / Cell) + .5f, Floor(around.Z / Cell) + .5f) * Cell;
         if (center != _center) Gather(_center = center);
         var season = Almanac.Season(tick);
-        _air.Clear();
+        foreach (var kind in _air) kind.Clear();
         foreach (var crown in _crowns)
         {
             var kind = Plants.Kinds[crown.Kind];
@@ -53,7 +54,8 @@ internal sealed class Leaves(ProjectGame game, Terrain terrain)
                 Fall(crown, kind, i, order, age, tick, autumn);
             }
         }
-        if (_air.Count > 0) scene.Batches.Add(new(Leaf, [.. _air]) { Passes = RenderPass.Color, Id = "falling" });
+        for (int k = 0; k < _air.Length; k++)
+            if (_air[k].Count > 0) scene.Batches.Add(new(_shapes[k], [.. _air[k]]) { Passes = RenderPass.Color, Id = "falling" });
     }
 
     private void Fall(in Crown crown, Broadleaf kind, int i, float order, float age, double tick, bool leaf)
@@ -66,7 +68,7 @@ internal sealed class Leaves(ProjectGame game, Terrain terrain)
         Vector3 At(float t) => from + new Vector3(drift.X * t + .35f * Sin(t * 2.6f + a), -sink * t - .18f * Sin(t * 5.2f + 2 * a), drift.Y * t + .35f * Cos(t * 2.1f + b * 9));
         var at = At(age);
         if (!terrain.FindSurface(at.X, at.Z, out float ground, out _)) return;
-        float above = at.Y - ground - .05f, size = kind.LeafSize * (leaf ? .85f : .55f);
+        float above = at.Y - ground - .05f, size = leaf ? kind.LeafSize * .19f : .055f;
         var turn = CreateFromYawPitchRoll(a + age * 1.3f, .9f * Sin(age * 2.6f + a), 1.1f * Sin(age * 3.4f + b * 7));
         if (above < 0)
         {
@@ -78,8 +80,8 @@ internal sealed class Leaves(ProjectGame game, Terrain terrain)
             at.Y = ground + .05f;
             turn = CreateRotationY(a + landed * 1.3f);
         }
-        var color = leaf ? kind.Leaf * kind.Autumn * crown.Tint * (.8f + .4f * b) : new(.95f, .62f, .7f);
-        _air.Add(new(CreateScale(size) * turn * CreateTranslation(at), new(color, 1)));
+        var color = leaf ? kind.Leaf * kind.Autumn * crown.Tint * (.8f + .4f * b) / .42f : Vector3.One;
+        _air[leaf ? crown.Kind : 3].Add(new(CreateScale(size) * turn * CreateTranslation(at), new(color, 1)));
     }
 
     private void Gather(Vector2 center)

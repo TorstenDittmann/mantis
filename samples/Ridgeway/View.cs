@@ -17,19 +17,19 @@ internal sealed class View : IDisposable
     private const float Radius = 225;
     private const double Hour = 10.2;
     private static readonly DaySky Sky = new(new() { Latitude = 47, DayOfYear = 0, North = -.35f });
-    private static readonly Vector4 Coat = new(.62f, .16f, .07f, 1), Trousers = new(.07f, .08f, .13f, 1), Skin = new(.62f, .4f, .28f, 1),
-        Leather = new(.2f, .1f, .045f, 1), Wool = new(.75f, .6f, .2f, 1);
 
     // The ground of the view. It has the same hills and cut as that of the simulation, which stays small.
-    private readonly Terrain _terrain = new(ProjectGame.Height, capacity: 400);
+    private readonly Terrain _terrain = new(ProjectGame.Craggy, capacity: 400);
     private readonly TerrainGeometry _ground;
     private readonly TerrainFoliage _plants;
     private readonly Leaves _leaves;
     private readonly Batch _country;
     private readonly VoxelGeometry _wall;
     private readonly MaterialGlobals _globals;
-    private readonly Mesh _box = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
-    private readonly Mesh _gable = Gable();
+    private readonly Mesh _marker = Scans.Prop("stone5-1");
+    private readonly (Mesh[] Solid, Mesh Glass) _village = Cottage.Build(slate: false, 4), _depot = Cottage.Build(slate: true, 9);
+    private readonly Mesh[] _warm, _dark, _barrel;
+    private readonly Postman _postman = new();
     private readonly Hud _hud = new(640, 360);
     private VisualEmitter? _villageSmoke, _depotSmoke;
     private readonly Dictionary<Mesh, Mesh> _bricks = [];
@@ -39,17 +39,23 @@ internal sealed class View : IDisposable
     {
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
         _globals = assets.CreateGlobals();
+        _globals.SetTexture("pebbles", Scans.Ground("pebbles"));
+        _globals.SetTexture("litter", Scans.Ground("litter"));
         _plants = Plants.Create(game, _terrain, assets);
         _leaves = new(game, _terrain);
         _ground = new(_terrain)
         {
             Materials = game.Materials,
             Shading = assets.Surface("ground").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))
-                .With("sward", GroundTextures.Turf).With("stone", GroundTextures.Stone).With("earth", GroundTextures.Earth),
+                .With("sward", Scans.Ground("sward")).With("cliff", Scans.Ground("cliff")).With("earth", Scans.Ground("earth")),
         };
         _country = new(Country.Create(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f))), [new(Identity, Vector4.One)])
             { Passes = RenderPass.Color, Id = "country" };
-        _wall = new(game.Voxels, id => id == 1 ? new(.42f, .2f, .12f, 1) : new(.31f, .15f, .09f, 1));
+        _wall = new(game.Voxels, static _ => Vector4.One);
+        Mesh[] glass = [_village.Glass, _depot.Glass];
+        _warm = [.. glass.Select(g => new Mesh(g.Vertices, g.Indices) { Material = new PbrMaterial(new(.3f, .2f, .1f, 1), 0, .3f, new(1.5f, .72f, .22f)) })];
+        _dark = [.. glass.Select(g => new Mesh(g.Vertices, g.Indices) { Material = new PbrMaterial(new(.03f, .045f, .055f, 1), 0, .08f) })];
+        _barrel = [.. Enumerable.Range(0, 4).Select(i => Scans.Prop($"barrel{i}-0"))];
     }
 
     public void Dispose()
@@ -77,8 +83,8 @@ internal sealed class View : IDisposable
         var conditions = Almanac.Weather.Conditions((int)tick);
         var sky = Sky.At(Almanac.Day(tick) * 24 + Hour, new SkyWeather(Clouds: .1f + .75f * (1 - conditions.Sun), Haze: Mist(season.Year)));
 
-        var target = feet + new Vector3(11, 3.4f, -5.5f);
-        var eye = target + new Vector3(-31, 11.2f, 15.5f);
+        var target = feet + new Vector3(8.5f, 3, -4.2f);
+        var eye = target + new Vector3(-24, 8.8f, 12);
         // In the cut the camera swings around and looks along it, or the ridge would hide the courier.
         float cut = game.Stage == 0 ? 0 : Rise(-26, -8, feet.X) * (1 - Rise(32, 54, feet.X)) * (1 - Rise(10, 24, Abs(feet.Z)));
         (target.Z, eye.Z) = (float.Lerp(target.Z, feet.Z, cut), float.Lerp(eye.Z, .3f * feet.Z, cut));
@@ -116,29 +122,44 @@ internal sealed class View : IDisposable
 
         // People heat while it is cold.
         bool cold = conditions.Temperature < 8;
-        House(scene, game.Place(false), new(.4f, .1f, .06f, 1), cold);
-        House(scene, game.Place(true), new(.07f, .15f, .3f, 1), cold);
-        Courier(scene, game, feet, blend, conditions.Temperature < 6);
+        House(scene, game.Place(false), depot: false, cold);
+        House(scene, game.Place(true), depot: true, cold);
+        var (facing, walked) = game.Stride(blend);
+        _postman.Append(scene, feet, facing, walked, Math.Clamp(Vector3.Distance(game.Feet(1), game.Feet(0)) / .1f, 0, 1), seconds, game.Outbound);
         Route(scene, game, feet);
         Smoke(scene, game, seconds);
         Calendar(scene, aspect, tick);
         return scene;
     }
 
-    // Voxel meshes have no physical material, so give each its own copy that does.
+    // Voxel meshes have neither a physical material nor texture coordinates, so give each a copy with old bricks.
     private void Wall(Scene scene)
     {
+        const float Picture = 1.9f;
         int first = scene.Batches.Count;
         _wall.AppendVisible(scene);
         for (int i = first; i < scene.Batches.Count; i++)
         {
             var batch = scene.Batches[i];
             if (!_bricks.TryGetValue(batch.Mesh, out var bricks))
-                _bricks.Add(batch.Mesh, bricks = new(batch.Mesh.Vertices, batch.Mesh.Indices) { Material = new PbrMaterial(Vector4.One, 0, .9f) });
+            {
+                var place = batch.Instances[0].Model;
+                var vertices = Array.ConvertAll(batch.Mesh.Vertices, v =>
+                {
+                    var p = Vector3.Transform(v.Position, place) / Picture;
+                    // Damp climbs up from the ground.
+                    float damp = Math.Clamp((p.Y * Picture - 2.6f) / 1.6f, 0, 1);
+                    return v with { UV = Abs(v.Normal.X) > .5f ? new(p.Z, -p.Y) : Abs(v.Normal.Y) > .5f ? new(p.Z, p.X * 2) : new(p.X, -p.Y), Color = new(Vector3.Lerp(new(.55f, .56f, .48f), Vector3.One, damp), 1) };
+                });
+                _bricks.Add(batch.Mesh, bricks = new(vertices, batch.Mesh.Indices)
+                    { Material = new PbrMaterial(Vector4.One, 0, .9f), Maps = Scans.Solid("brick"), Uv1 = new Vector2[vertices.Length] });
+            }
             scene.Batches[i] = batch with { Mesh = bricks };
         }
     }
 
+    // How much of the ground lies under leaves.
+    private static float Fallen(float year) => year < .5f ? .6f * (1 - Rise(0, .07f, year)) : Rise(.6f, .72f, year);
     private static float Mist(float year) => Rise(.5f, .64f, year) * (1 - Rise(.72f, .8f, year)) * .55f;
     private static float Rise(float a, float b, float x) => (x = Math.Clamp((x - a) / (b - a), 0, 1)) * x * (3 - 2 * x);
 
@@ -149,12 +170,12 @@ internal sealed class View : IDisposable
         _globals["turf"] = new(middle.Tint(-1, Plants.Straw), snow);
         Vector3 leaves = default, bark = new(.075f, .06f, .05f);
         foreach (var kind in Plants.Kinds) leaves += kind.Leaf * middle.Tint(.5f, kind.Autumn) / Plants.Kinds.Length;
-        _globals["woods"] = new(Vector3.Lerp(bark, leaves * .8f, middle.Leaves), 0);
+        _globals["woods"] = new(Vector3.Lerp(bark, leaves * .8f, middle.Leaves), Fallen(season.Year));
     }
 
     private void Route(Scene scene, ProjectGame game, Vector3 feet)
     {
-        // The rest of the route as markers on the ground.
+        // Pale stones mark the rest of the route.
         if (game.Home || game.Courier.Path is not { } path) return;
         float next = Travelled(path, feet) + 1.5f, passed = 0;
         var markers = new List<Instance>();
@@ -166,11 +187,11 @@ internal sealed class View : IDisposable
             {
                 var p = Vector2.Lerp(a, b, (next - passed) / length);
                 if (game.Terrain.FindSurface(p.X, p.Y, out float height, out _))
-                    markers.Add(new(CreateScale(.2f, .1f, .2f) * CreateTranslation(p.X, height + .08f, p.Y), new(1, .72f, .3f, 1)));
+                    markers.Add(new(CreateScale(.13f) * CreateRotationY(next * 1.9f) * CreateTranslation(p.X, height + .01f, p.Y), new(4.2f, 3.3f, 1.9f, 1)));
             }
             passed += length;
         }
-        if (markers.Count > 0) scene.Batches.Add(new(_box, [.. markers]) { Passes = RenderPass.Color, Id = "route" });
+        if (markers.Count > 0) scene.Batches.Add(new(_marker, [.. markers]) { Passes = RenderPass.Color, Id = "route" });
     }
 
     // How far along its route the courier is.
@@ -189,70 +210,21 @@ internal sealed class View : IDisposable
         return at;
     }
 
-    private void Courier(Scene scene, ProjectGame game, Vector3 feet, float blend, bool scarf)
-    {
-        var (facing, walked) = game.Stride(blend);
-        // Larger than life, so that it can be seen from here.
-        var place = CreateScale(1.25f) * CreateRotationY(facing) * CreateTranslation(feet);
-        float swing = .75f * Sin(walked * 1.5f) * Math.Clamp(Vector3.Distance(game.Feet(1), game.Feet(0)) / .06f, 0, 1), bob = .04f * Abs(Cos(walked * 1.5f));
-        void Part(Vector3 center, Vector3 size, Vector4 color, float tilt = 0, float pivot = 0) => scene.Batches.Add(new(_box,
-            [new(CreateScale(size) * CreateTranslation(center - new Vector3(0, pivot, 0)) * CreateRotationX(tilt) * CreateTranslation(0, pivot + bob, 0) * place, color)]) { Id = "courier" });
-        foreach (int side in (ReadOnlySpan<int>)[-1, 1])
-        {
-            Part(new(.12f * side, .38f, 0), new(.17f, .76f, .2f), Trousers, swing * side, .75f);
-            Part(new(.31f * side, .98f, 0), new(.13f, .58f, .16f), Coat, -swing * side, 1.24f);
-        }
-        Part(new(0, .98f, 0), new(.46f, .66f, .28f), Coat);
-        Part(new(0, 1.47f, .01f), new(.26f, .28f, .26f), Skin);
-        Part(new(0, 1.64f, 0), new(.4f, .05f, .4f), Leather);
-        Part(new(0, 1.71f, 0), new(.27f, .12f, .27f), Leather);
-        if (scarf) Part(new(0, 1.32f, .01f), new(.34f, .11f, .34f), Wool);
-        // A full bag on the way out.
-        Part(new(.05f, .95f, -.27f), game.Outbound ? new(.46f, .5f, .28f) : new(.4f, .34f, .12f), Leather);
-    }
-
-    private void House(Scene scene, Vector3 at, Vector4 roof, bool cold)
+    private void House(Scene scene, Vector3 at, bool depot, bool cold)
     {
         // Beside the goal, so the courier can stand on it.
-        at += new Vector3(-1, 0, -5);
-        Vector4 plaster = new(.55f, .48f, .38f, 1), beam = new(.13f, .075f, .04f, 1), stone = new(.25f, .24f, .22f, 1);
-        Box(scene, at + new Vector3(0, .8f, 0), new(4.6f, 3.6f, 3.6f), plaster);
-        Box(scene, at + new Vector3(0, .1f, 0), new(4.75f, .9f, 3.75f), stone);
-        foreach (int x in (ReadOnlySpan<int>)[-1, 1])
-            foreach (int z in (ReadOnlySpan<int>)[-1, 1]) Box(scene, at + new Vector3(2.25f * x, .9f, 1.75f * z), new(.2f, 3.5f, .2f), beam);
-        scene.Batches.Add(new(_gable, [new(CreateScale(4.5f, 1.9f, 3.55f) * CreateTranslation(at + new Vector3(0, 2.6f, 0)), plaster)]) { Id = "gable" });
-        foreach (int side in (ReadOnlySpan<int>)[-1, 1])
-            scene.Batches.Add(new(_box, [new(CreateScale(5.4f, .16f, 2.85f) * CreateRotationX(side * .815f) * CreateTranslation(at + new Vector3(0, 3.55f, side * .98f)), roof)]) { Id = "roof" });
-        Box(scene, at + new Vector3(-1.35f, 4.25f, -.55f), new(.6f, 1.7f, .6f), stone);
-        Box(scene, at + new Vector3(.9f, 1.1f, 1.8f), new(.95f, 1.9f, .12f), beam);
-        foreach (var (p, size) in (ReadOnlySpan<(Vector3, Vector3)>)[(new(-.95f, 1.45f, 1.8f), new(.95f, .8f, .1f)), (new(-2.3f, 1.45f, 0), new(.1f, .8f, .95f)), (new(2.3f, 1.45f, 0), new(.1f, .8f, .95f))])
-        {
-            Box(scene, at + p, size + (size.X > size.Z ? new Vector3(.2f, .2f, -.02f) : new Vector3(-.02f, .2f, .2f)), beam);
-            scene.Batches.Add(new(cold ? Warm : Dark, [new(CreateScale(size) * CreateTranslation(at + p), Vector4.One)]) { Id = "window" });
-        }
-    }
-
-    private static readonly Mesh Warm = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.3f, .2f, .1f, 1), 0, .4f, new(1.6f, .75f, .22f)) };
-    private static readonly Mesh Dark = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.05f, .07f, .09f, 1), 0, .15f) };
-
-    // The wall below a roof: a prism one unit wide, high and deep on its base.
-    private static Mesh Gable()
-    {
-        var vertices = new List<Vertex>();
-        var indices = new List<uint>();
-        foreach (float x in (ReadOnlySpan<float>)[-.5f, .5f])
-        {
-            uint first = (uint)vertices.Count;
-            foreach (var p in (ReadOnlySpan<Vector3>)[new(x, 0, -.5f), new(x, 1, 0), new(x, 0, .5f)]) vertices.Add(new(p, new(2 * x, 0, 0), Vector4.One, default));
-            indices.AddRange(x > 0 ? [first, first + 1, first + 2] : [first, first + 2, first + 1]);
-        }
-        return new([.. vertices], [.. indices]) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
+        var place = CreateRotationY(depot ? .06f : -.04f) * CreateTranslation(at + new Vector3(-1, 0, -5));
+        foreach (var part in (depot ? _depot : _village).Solid) scene.Batches.Add(new(part, [new(place, Vector4.One)]) { Id = "house" });
+        scene.Batches.Add(new((cold ? _warm : _dark)[depot ? 1 : 0], [new(place, Vector4.One)]) { Id = "window" });
+        Instance[] barrels = [new(CreateScale(1.05f) * CreateRotationY(.4f) * CreateTranslation(1.75f, -.02f, 2.25f) * place, Vector4.One),
+            new(CreateRotationY(2.1f) * CreateRotationZ(.03f) * CreateTranslation(-1.95f, -.05f, 2.35f) * place, new(.85f, .8f, .75f, 1))];
+        foreach (var part in _barrel) scene.Batches.Add(new(part, barrels) { Id = "barrel" });
     }
 
     // The stoves burn in the last weeks of winter and again from autumn on.
     private void Smoke(Scene scene, ProjectGame game, float seconds)
     {
-        VisualEmitter Chimney(bool depot, uint seed) => new(EffectLibrary.Smoke(.5f, .55f), seed, game.Place(depot) + new Vector3(-2.35f, 5.2f, -5.55f), Almanac.TickOf(.6) / 60f);
+        VisualEmitter Chimney(bool depot, uint seed) => new(EffectLibrary.Smoke(.5f, .55f), seed, game.Place(depot) + new Vector3(-2.35f, 5.65f, -5.55f), Almanac.TickOf(.6) / 60f);
         _villageSmoke ??= Chimney(false, 5);
         _depotSmoke ??= Chimney(true, 6);
         var wind = scene.Wind!.Velocity * .5f;
@@ -272,15 +244,11 @@ internal sealed class View : IDisposable
         float year = Almanac.Season(tick).Year;
         ReadOnlySpan<Vector4> colors = [new(.62f, .85f, .4f, 1), new(.98f, .8f, .3f, 1), new(.93f, .45f, .16f, 1), new(.75f, .87f, .98f, 1)];
         int now = (int)(year * 4);
-        _hud.Panel(new(12, _hud.Height - 64, 140, 52), new(new(.03f, .04f, .05f, .5f)) { Radius = 26 });
+        _hud.Panel(new(12, _hud.Height - 64, 52, 52), new(new(.03f, .04f, .05f, .5f)) { Radius = 26 });
         for (int i = 0; i < 4; i++)
             _hud.Arc(center, 20, -PI / 2 + i * PI / 2 + .05f, PI / 2 - .1f, i == now ? 6 : 3, colors[i] with { W = i == now ? 1 : .55f });
         var (sin, cos) = SinCos(year * Tau);
         _hud.Line(center, center + new Vector2(sin, -cos) * 15, 2, Vector4.One, LineCap.Round);
-        _hud.Text(70, _hud.Height - 45, Almanac.Name(tick).ToUpperInvariant(), Vector4.One, 2);
         _hud.AppendTo(scene);
     }
-
-    private void Box(Scene scene, Vector3 center, Vector3 size, Vector4 color) =>
-        scene.Batches.Add(new(_box, [new Instance(CreateScale(size) * CreateTranslation(center), color)]));
 }

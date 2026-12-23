@@ -34,6 +34,23 @@ public sealed class ProjectGame : Game
 
     internal static float Height(float x, float z) => Road.Shape(x, z, River.Shape(x, z, Ridge(x, z)));
 
+    /// <summary>
+    /// The ground as it looks. Ledges and gullies break up the flanks of the ridge, where nobody walks, and everything else
+    /// is exactly the ground of the simulation.
+    /// </summary>
+    internal static float Craggy(float x, float z)
+    {
+        float height = Height(x, z), across = Math.Clamp(1 - MathF.Abs(x - 3 * Hills.Height(0, z) * .2f) / 11, 0, 1), end = Math.Clamp((42 - z) / 9, 0, 1);
+        float flank = Math.Clamp(MathF.Min(across, 1 - across) * 5 - .35f, 0, 1) * end;
+        if (flank == 0) return height;
+        // Layers of rock: steep faces between ledges that are not quite level.
+        float level = height + .9f * Crags.Height(x * .35f, z * .35f), step = level / 2.6f, part = step - MathF.Floor(step);
+        float ledge = (MathF.Floor(step) + MathF.Min(1, part * part * (3 - 2 * part) * 1.15f)) * 2.6f - level;
+        return height + flank * (.8f * ledge + 1.3f * Crags.Height(x, z));
+    }
+
+    private static readonly TerrainNoise Crags = new(9, 0, new TerrainLayer(7, 1, 3, Ridged: true));
+
     // The ridge ends at a pass in the north.
     private static float Ridge(float x, float z)
     {
@@ -97,6 +114,23 @@ public sealed class ProjectGame : Game
     /// <summary>Places where leaves lie in autumn, below the trees that shed them.</summary>
     public TerrainScatter Litter { get; } = new(6, .95f, (p, slope) => slope > .8f ? 0 :
         Math.Clamp(Wooded(p.X, p.Z) * 1.7f - .1f, 0, .92f) * Math.Clamp(1.4f - 4 * Stands.Height(p.X, p.Z), 0, 1)) { Jitter = 1, MinScale = .8f, MaxScale = 1.5f };
+
+    // Stones that broke off the ridge lie at its foot, and the river left others on its banks. They are there to look at, so
+    // they keep off the route.
+    private static float Rubble(Vector3 p, float slope)
+    {
+        float foot = MathF.Abs(p.X - 3 * Hills.Height(0, p.Z) * .2f), bank = River.Coverage(p.X, p.Z);
+        if (slope > .9f || p.Z < 14 && p.Z > -14 && p.X < 30 || Road.Coverage(p.X, p.Z) > 0 || Cut.Coverage(p.X, p.Z) > 0) return 0;
+        foreach (var place in (ReadOnlySpan<Vector2>)[Village, Depot])
+            if (Vector2.Distance(place, new(p.X, p.Z)) < 11) return 0;
+        // The way from the riverbed to the depot.
+        if (p.X > 14 && MathF.Abs(p.Z - 3) < 5) return 0;
+        return MathF.Max(Math.Clamp(1 - MathF.Abs(foot - 11.5f) / 4, 0, 1) * (p.Z < 40 ? 1 : 0), .55f * Math.Clamp(1 - MathF.Abs(bank - .3f) * 4, 0, 1)) + .012f;
+    }
+
+    private static int Sort(Vector3 p, int kinds) => Math.Min((int)(Pick(p) * kinds), kinds - 1);
+    public TerrainScatter Stones(int kind) => new(7, 1.6f, (p, slope) => Sort(p, 7) == kind ? .75f * Rubble(p, slope) : 0) { Jitter = 1, MinScale = .22f, MaxScale = .95f };
+    public TerrainScatter Boulders(int kind) => new(8, 5.5f, (p, slope) => Sort(p, 2) == kind ? .5f * Rubble(p, slope) - .01f : 0) { Jitter = 1, MinScale = 1.2f, MaxScale = 3.1f };
     private readonly List<ScatterPoint> _trees = [];
 
     // Append the trunks between two corners. The courier has to walk around them.
