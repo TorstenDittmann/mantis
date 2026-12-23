@@ -172,8 +172,13 @@ internal sealed partial class View
         }
         // Fire should be bright against the scene and still keep its color, also when the night opens the exposure.
         float glow = Math.Clamp(.42f / Max(exposure, .01f), .02f, .6f) * (1 - .93f * Math.Clamp(_globals["mood"].X, 0, 1));
+        // Set one of each off deep in the ground while the camera is still on its way, so the first real one does not wait for its shaders.
+        if (tick - raid.Began < 40)
+            foreach (var bang in Enum.GetValues<Bang>())
+                if (_seen.Add(ulong.MaxValue - (ulong)bang))
+                    _impacts.Record(new(ulong.MaxValue - (ulong)bang, raid.Began / 60f, new(0, -90, 0), Vector3.UnitY, Seed: 1), Effect(new(0, raid.Began, bang, new(0, -90, 0), Vector3.UnitY, 1), .1f));
         foreach (var b in raid.Bursts) if (_seen.Add(b.Id)) _impacts.Record(new(b.Id, b.Tick / 60f, b.At, b.Normal, Seed: (uint)b.Id), Effect(b, glow));
-        foreach (ulong old in _seen.Where(id => raid.Bursts.All(b => b.Id != id)).ToArray())
+        foreach (ulong old in _seen.Where(id => tick - raid.Began >= 40 && raid.Bursts.All(b => b.Id != id)).ToArray())
         {
             _impacts.Remove(old);
             _seen.Remove(old);

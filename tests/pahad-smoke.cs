@@ -177,6 +177,11 @@ static async Task Pointer(string export)
     await Word();
     Check.That(await Dreaming(), "typing does not start the dream");
     Check.That((await Input())["absoluteLook"] == null, "the pointer is still free");
+    await page.Mouse.DownAsync();
+    await page.Clock.RunForAsync(2500);
+    await page.Mouse.UpAsync();
+    var dream = JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(snapshot().state.dream)"))!;
+    Check.That((int)dream["shots"]! > 0 && (int)dream["broken"]! > 0, dream);
     await Word();
     Check.That(!await Dreaming(), "typing does not end the dream");
     Check.That(await page.EvaluateAsync<bool>("document.pointerLockElement === null"), "the page kept the pointer");
