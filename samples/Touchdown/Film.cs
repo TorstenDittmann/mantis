@@ -59,7 +59,7 @@ public sealed class Film
         set.Eye = eye; set.Draw(_scene, blend);
         _scene.SunShadows = new() { Cascades = 4, Distance = 170, Resolution = 2048, Softness = .22f, CasterReach = 90, ContactLength = .5f };
         _scene.AmbientOcclusion = new(1.1f, 1.7f); _scene.Reflections = new(1, 70, 0, .6f, .5f); _scene.Temporal = new(.9f); _scene.MotionBlur = new(.42f);
-        _scene.HdrExposure = .75f * Fade(seconds * 60); _scene.Bloom = new Bloom(1.4f, .22f);
+        _scene.HdrExposure = .75f; _scene.PostTint = new(Fade(seconds * 60)); _scene.Bloom = new Bloom(1.4f, .22f);
         _scene.Grading = new(-.03f, -.03f, 1.2f, .92f) { Lift = new(.004f, .007f, .008f) };
         return _scene;
     }
