@@ -117,6 +117,24 @@ public sealed class WaterGeometryTests
         Assert.True(wet > 200);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void TheMarginCarriesTheRiverMeshUnderTheBanks(float margin)
+    {
+        var river = new River(new TerrainPath([new(0, 5, 0), new(0, 4, 80)], 6, 6, 1), 2) { Margin = margin };
+        var scene = Look(new(0, 10, 40));
+        new WaterGeometry(new Water(rivers: river)).Append(scene);
+        var vertices = scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "river").SelectMany(b => b.Mesh.Vertices).ToArray();
+        Assert.Equal(river.HalfWidth + margin, vertices.Max(v => MathF.Abs(v.Position.X)), 1e-3f);
+        // The game's waterline stays where the bed puts it.
+        Assert.False(river.Sample(river.HalfWidth + .01f, 40, out _, out _, out _));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new River(river.Path, 2) { Margin = -1 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => new River(river.Path, 2) { Margin = float.NaN });
+        Assert.Equal(1, new River(river.Path, 2).Margin);
+    }
+
     [Fact]
     public void DrawingLeavesTheWaterAloneAndUpdatesOneRippleTexture()
     {

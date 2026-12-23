@@ -275,11 +275,7 @@ public partial class GpuHost
                 var batches = area.Batches.Where(static b => b.Instances.Length != 0 && b.Mesh.IndexCount != 0 && b.Mesh.Ui == null &&
                     b.Mesh.Skin == null && b.Mesh.VertexRevision == 0 && b.InstanceRevision == 0).ToArray();
                 if (CompactGeometry) foreach (var batch in batches) RequirePrecision(batch.Mesh);
-                var known = new HashSet<object>(_buffers.Keys);
-                foreach (var key in _images.Keys) known.Add(key);
-                foreach (var key in _idle.Keys) if (key.Source is { } idle) known.Add(idle);
-                foreach (var (store, _) in _pins) if (store.TryGetTarget(out var pinned)) known.Add(pinned);
-                area.Work = new AreaWork(Prepare(batches, lit, depth, _bakedLight, known), 4L * StreamBytesPerFrame);
+                area.Work = new AreaWork(Prepare(batches, lit, depth, _bakedLight, Known(batches)), 4L * StreamBytesPerFrame);
                 area.Work.Start();
             }
             foreach (var key in area.Work.Held)
@@ -290,6 +286,26 @@ public partial class GpuHost
                 }
             foreach (var (key, mips) in area.Work.Images)
                 if (!_neededImages.TryAdd((ImageKey)key, mips) && mips) _neededImages[(ImageKey)key] = true;
+        }
+    }
+
+    // What the GPU has of these batches already. A scene can hold tens of thousands of buffers, so ask only for theirs.
+    private HashSet<object> Known(Batch[] batches)
+    {
+        var known = new HashSet<object>();
+        foreach (var key in _images.Keys) known.Add(key);
+        foreach (var batch in batches)
+        {
+            var (vertices, indices) = (batch.Mesh.VertexStore, batch.Mesh.IndexStore);
+            Look(vertices);
+            Look(indices);
+            if (DepthVariants.TryGetValue(vertices, out var variants) && variants.TryGetValue(indices, out var welded)) Look(welded);
+        }
+        return known;
+
+        void Look(object key)
+        {
+            if (_buffers.ContainsKey(key) || _idle.ContainsKey(new(key)) || _pins.Count != 0 && _pinned.TryGetValue(key, out _)) known.Add(key);
         }
     }
 
