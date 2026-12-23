@@ -68,7 +68,7 @@ internal static class Gestures
         new(0) { Hips = V(0, .978f, .00f), Pelvis = V(0, 2, 0), Chest = V(-3, 12, 0), Head = V(2, 33, 3), Grip = V(-.05f, 1.02f, .36f), Tip = V(.02f, -1, .03f), Edge = V(.40f, 0, .92f), ElbowR = .75f, Fist = V(.30f, .93f, .16f), Board = V(.92f, .02f, .35f) },
         new(62) { Chest = V(-3, 7, 0), Head = V(0, -2, -2), Still = true }, new(120) { Grip = V(-.05f, 1.02f, .36f), Tip = V(.02f, -1, .03f), Edge = V(.40f, 0, .92f), ElbowR = .75f, Chest = V(-4, 8, 0), Still = true },
         new(150) { Hips = V(0, .940f, 0), Pelvis = V(-8, 4, 0), Chest = V(-16, 5, 2), Grip = V(-.20f, 1.24f, .36f), Tip = V(.42f, -.86f, .28f), Edge = V(.2f, -.2f, .96f), ElbowR = .7f },
-        new(178) { Hips = V(-.01f, .925f, -.01f), Pelvis = V(-18, 4, 0), Chest = V(-27, 8, 1), Grip = V(-.38f, 1.12f, .26f), Tip = V(-.30f, .10f, .95f), Fist = V(.18f, 1.12f, .36f), Board = V(.35f, .05f, .95f) },
+        new(178) { Hips = V(-.01f, .925f, -.01f), Pelvis = V(-18, 4, 0), Chest = V(-27, 8, 1), Grip = V(-.38f, 1.12f, .26f), Tip = V(-.30f, .10f, .95f), Edge = V(.95f, .10f, .30f), Fist = V(.18f, 1.12f, .36f), Board = V(.35f, .05f, .95f) },
         new(206) { Hips = V(-.015f, .915f, -.02f), Pelvis = V(-24, 4, 0), Chest = V(-30, 9, 1), Head = V(-3, 4, 0), Grip = V(-.36f, 1.06f, .20f), Tip = V(.18f, .62f, .76f), Edge = V(.1f, -.75f, .6f), Fist = V(.13f, 1.20f, .40f), Board = V(.22f, .06f, 1), Still = true })
     { Plants = true, Feet = [new(0, new(.17f, .03f, 16, 0), new(-.17f, .01f, -18, 0)), new(140, new(.17f, .03f, 16, 0), new(-.17f, .01f, -18, 0)), new(190, new(.13f, .20f, 6, 0), new(-.15f, -.22f, -42, 0))] };
 
