@@ -10,6 +10,7 @@ internal sealed partial class Outside : Place
 {
     private Masonry? _stone, _door;
     private Keep? _keep;
+    private Traces? _traces;
     private ResidentScene? _land;
     private readonly Gatehouse _gate = new();
     private readonly BellTower _tower = new();
@@ -26,6 +27,7 @@ internal sealed partial class Outside : Place
         if (Hidden(world, sight)) return;
         if (_land == null) Build();
         _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); if (!world.Facts.Contains("chapel-open")) _door!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
+        _traces!.Draw(scene, sight.Eye);
         foreach (var c in PassThings.Cairns) sight.Fires.Add(new(Flame.Blue, new(c.X, Pass.Road(c.Z) + .50f, c.Z), 1.15f));
         Sanctuary.Lights(sight);
         foreach (var t in Ward.Torches) sight.Fires.Add(new(Flame.Torch, t + Kit.TorchFire(Vector3.UnitZ)));
@@ -52,7 +54,7 @@ internal sealed partial class Outside : Place
         long laid = clock.ElapsedMilliseconds; stone.Finish(); door.Finish(); long finished = clock.ElapsedMilliseconds;
         Pass.Rocks(land); PassThings.Firs(land);
         var ground = new Shape(); Pass.Ground(ground); Crossing.Ground(ground); Gatehouse.Ground(ground); Ward.Ground(ground); Curtain.Ground(ground); BellTower.Ground(ground); land.Add(new Batch(ground.Finish(StoneLook.Ground), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
-        Distant(far, land); _keep = new(); (_stone, _door) = (stone, door); _land = land;
+        Distant(far, land); _keep = new(); _traces = new(); (_stone, _door) = (stone, door); _land = land;
         if (Environment.GetEnvironmentVariable("OATH_COUNT") != null) Console.Error.WriteLine($"outside: {stone.StoneCount} stones, {stone.Triangles:N0} triangles, {stone.Bytes / 1e6f:F0} MB; laid {laid} ms, finished {finished} ms, all {clock.ElapsedMilliseconds} ms");
     }
 
