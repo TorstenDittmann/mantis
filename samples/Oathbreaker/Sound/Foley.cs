@@ -17,8 +17,8 @@ internal static class Foley
         new("rest", 222, "hero", "harness", .40f), new("rest", 238, "hero", "inhale", .35f), new("rest", 262, "hero", "mail", .20f, .9f), new("rest", 280, "hero", "step", .55f, .9f), new("rest", 284, "hero", "harness", .30f, 1.05f),
         // Ilie has not moved for a long time. His head comes up first, and much later the sword out of the snow.
         new("ilie", 226, "ilie", "harness", .30f, .84f), new("ilie", 238, "ilie", "inhale", .45f, .80f), new("ilie", 268, "ilie", "harness", .20f, .9f),
-        new("ilie", 594, "ilie", "step_snow", .40f, 1.25f), new("ilie", 598, "ilie", "draw", .50f, .90f), new("ilie", 612, "ilie", "harness", .30f, .9f), new("ilie", 628, "ilie", "step_snow", .75f, .9f), new("ilie", 646, "ilie", "swing_light", .50f, .85f),
-        new("ilie", 656, "ilie", "step_snow", .80f, .86f), new("ilie", 660, "ilie", "mail", .30f, .85f), new("ilie", 676, "ilie", "harness", .35f, .88f),
+        new("ilie", 588, "ilie", "step_snow", .40f, 1.25f), new("ilie", 591, "ilie", "draw", .45f, .90f), new("ilie", 616, "ilie", "harness", .18f, .9f), new("ilie", 628, "ilie", "step_snow", .45f, .9f), new("ilie", 646, "ilie", "swing_light", .40f, .85f),
+        new("ilie", 656, "ilie", "step_snow", .50f, .86f), new("ilie", 660, "ilie", "mail", .20f, .85f), new("ilie", 676, "ilie", "harness", .35f, .88f),
         // The lord lifts his head, leans over his sword, and stands.
         new("throne", 822, "radu", "feathers", .45f, .95f), new("throne", 868, "radu", "feathers", .70f, .88f), new("throne", 876, "radu", "step", .60f, .74f), new("throne", 884, "radu", "step", .50f, .70f), new("throne", 892, "radu", "banner", .35f, .8f),
         new("throne", 926, "radu", "feathers", .75f, .84f), new("throne", 968, "radu", "feathers", .40f, .92f),

@@ -16,6 +16,9 @@ float crest(float turn, float seed, float base, float tall, float rough) {
     return base + tall * (a - .32) + rough * (b - .5) + rough * .22 * (c - .5);
 }
 
+// Height of a mountain's flank: sharp spurs with smaller ones on their sides.
+float spur(vec2 p) { return texture(vapour, p).g * .60 + texture(vapour, p * 2.3 + .31).g * .30 + texture(vapour, p * 5.9 + .73).g * .10; }
+
 void unlit(inout Unlit u, SurfaceInput i) {
     vec3 d = normalize(i.position - cameraPosition());
     float t = i.time, dawn = rise.w, h = max(d.y, 0.);
@@ -81,21 +84,23 @@ void unlit(inout Unlit u, SurfaceInput i) {
     }
 
     // Ridges, each nearer one darker, all of them standing in the mist that fills the valleys.
-    float turn = atan(d.x, -d.z), north6 = pow(max(north, 0.), 6.);
+    float turn = atan(d.x, -d.z), moonTurn = atan(m.x, -m.z), north6 = pow(max(north, 0.), 6.);
     for (int j = 0; j < 3; j++) {
         float f = float(j);
-        float top = crest(turn, .17 + .29 * f, .105 - .045 * f, .24 - .05 * f, .050 - .012 * f) * (.55 + .45 * smoothstep(.0, .7, abs(turn + .1)));
+        float top = crest(turn, .17 + .29 * f, .105 - .045 * f, .24 - .02 * f, .056 - .006 * f) * (.55 + .45 * smoothstep(.0, .7, abs(turn + .1)));
         float inside = smoothstep(-.6 * pixelSize, .6 * pixelSize, top - d.y);
         if (inside <= 0.) continue;
-        float down = max(top - d.y, 0.);
-        // Snow lies in the gullies that run down from the crest. The faces toward the moon hold a little of its light.
-        vec2 face_ = vec2(turn * (1.7 + .5 * f) + .37 * f, d.y * 1.6 - abs(turn) * .2);
-        float gully = texture(vapour, face_ + .06 * (texture(vapour, face_ * 2.7).ba - .5)).g, spur = texture(vapour, face_ * vec2(3.1, 1.3)).r;
-        float snow = smoothstep(.30, .85, gully * .65 + spur * .5) * smoothstep(.0, .012, down);
-        vec3 stone = mix(vec3(.0042, .0054, .0092), vec3(.0185, .0235, .0350), snow * (.55 + .45 * exp(-2. * away)));
+        float down = max(top - d.y, 0.), scale = 2.7 - .55 * f;
+        // Spurs hang from the crest and part on their way down. Snow keeps to their broad backs, bare rock shows where they break off.
+        vec2 face_ = vec2(turn * scale + .37 * f, (d.y - .7 * top) * scale * .50 + .23 * f), way = vec2(moonTurn > turn ? .012 : -.012, .008);
+        face_ += .040 * (texture(vapour, face_ * 1.7).ba - .5);
+        float lift = spur(face_), lit = clamp(.42 + 3.4 * (lift - spur(face_ + way)), 0., 1.);
+        float snow = smoothstep(.34, .62, .55 * lit + .45 * lift) * smoothstep(.0, .006, down + .004 * lift);
+        vec3 stone = mix(vec3(.0040, .0050, .0085), vec3(.0300, .0375, .0560) * (.30 + 1.0 * lit * lit) * (.75 + .9 * exp(-2. * away)), snow);
         vec3 haze = vec3(.0200, .0250, .0385) + blood * .07 * north6 + vec3(.020, .025, .036) * exp(-5. * away);
-        vec3 night = mix(stone, haze, clamp(.58 - .23 * f + 4.2 * down, 0., 1.));
-        vec3 day = mix(vec3(.055, .036, .036) + .05 * snow, vec3(.42, .20, .13), clamp(.6 - .2 * f + 4. * down, 0., 1.));
+        float pool = clamp(.40 - .15 * f + (8.5 - 2. * f) * down * smoothstep(.0, .04, down) - .30 * (lift - .4), 0., 1.);
+        vec3 night = mix(stone, haze, pool);
+        vec3 day = mix(vec3(.055, .036, .036) + vec3(.16, .095, .075) * snow * (.4 + lit), vec3(.42, .20, .13), pool);
         c = mix(c, mix(night, day, dawn), inside);
     }
     // Below the ridges lies mist.
