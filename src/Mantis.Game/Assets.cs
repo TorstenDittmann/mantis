@@ -66,7 +66,7 @@ public sealed record AssetInfo(string Kind, string Id, string? Source = null,
 public sealed partial class Assets
 {
     private static readonly ConditionalWeakTable<Assembly, Assets> Cache = new();
-    private readonly Dictionary<string, SkinnedModel> _rigs = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, RigFile> _rigs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MeshDetailSet> _details = new(StringComparer.Ordinal);
     private readonly Dictionary<string, StreamedMesh> _streamed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Mesh> _models = new(StringComparer.Ordinal);
@@ -94,7 +94,40 @@ public sealed partial class Assets
     /// <summary>The scene atlas. A group without its own atlas uses the core atlas.</summary>
     public Atlas Atlas { get => _atlas ?? Parent?.Atlas ?? Atlas.White; private set => _atlas = value; }
     public IReadOnlyList<AssetInfo> Metadata => _metadata;
-    public SkinnedModel Rig(string id) => Lookup(static a => a._rigs, "rig", id);
+    public SkinnedModel Rig(string id) => Lookup(static a => a._rigs, "rig", id).Model;
+
+    /// <summary>
+    /// Let go of a rig's meshes, weights and clips once the game has built its own models from them. Models the game
+    /// still holds stay intact. The next <see cref="Rig"/> call for this file reads it again. See docs/mesh-memory.md.
+    /// </summary>
+    public void ReleaseRig(string id) => Lookup(static a => a._rigs, "rig", id).Release();
+
+    /// <summary>One .glb in the rigs section, which several IDs can share.</summary>
+    private sealed class RigFile(string id, string path, Func<string, Stream?> open, SkinnedModel model)
+    {
+        private SkinnedModel? _model = model;
+
+        internal SkinnedModel Model
+        {
+            get
+            {
+                lock (this) return _model ??= Named(id, Decode(id, path, open, ReadRig));
+            }
+        }
+
+        internal void Release()
+        {
+            lock (this) _model = null;
+        }
+
+        internal static SkinnedModel Named(string id, SkinnedModel rig)
+        {
+            foreach (var part in rig.Parts)
+                part.Mesh.Describe(rig.Parts.Count == 1 ? new(id) : new(id, Part: part.Name));
+            return rig;
+        }
+    }
+
     public MeshDetailSet Details(string id) => Lookup(static a => a._details, "prepared mesh", id);
     /// <summary>A prepared mesh with <c>"stream": true</c>, whose finer levels load as the camera needs them. See docs/detail-streaming.md.</summary>
     public StreamedMesh Streamed(string id) => Lookup(static a => a._streamed, "streamed mesh", id);
@@ -319,7 +352,7 @@ public sealed partial class Assets
             decoded?.Invoke(atlasPath);
         }
 
-        var rigFiles = new Dictionary<string, SkinnedModel>(StringComparer.Ordinal);
+        var rigFiles = new Dictionary<string, RigFile>(StringComparer.Ordinal);
         var detailFiles = new Dictionary<string, MeshDetailSet>(StringComparer.Ordinal);
         int detailBudget = MeshDetailSet.MaxBytes;
         var streamedFiles = new Dictionary<string, StreamedMesh>(StringComparer.Ordinal);
@@ -504,14 +537,13 @@ public sealed partial class Assets
                         break;
                     case "rigs":
                         string file = PathFor(value, id, ".glb");
-                        if (!rigFiles.TryGetValue(file, out var rig))
+                        if (!rigFiles.TryGetValue(file, out var rigFile))
                         {
-                            rig = Decode(id, file, open, stream => ReadRig(stream, rigBudget));
-                            rigFiles.Add(file, rig);
+                            rigFile = new(id, file, open, Decode(id, file, open, stream => ReadRig(stream, rigBudget)));
+                            rigFiles.Add(file, rigFile);
                         }
-                        _rigs.Add(id, rig);
-                        foreach (var part in rig.Parts)
-                            part.Mesh.Describe(rig.Parts.Count == 1 ? new(id) : new(id, Part: part.Name));
+                        _rigs.Add(id, rigFile);
+                        var rig = RigFile.Named(id, rigFile.Model);
                         _metadata.Add(new("rig", id, file, Vertices: rig.VertexCount, Triangles: rig.TriangleCount)
                         {
                             Bones = rig.Bones.Count, Clips = rig.Clips.ToDictionary(c => c.Name, c => c.Duration),

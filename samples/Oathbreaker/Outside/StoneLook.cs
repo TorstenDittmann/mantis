@@ -48,6 +48,8 @@ internal static class StoneLook
         return new(size, size, data);
     }
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
+    /// <summary>Blood that lies on whatever stands behind it, see Art/night/mark.glsl.</summary>
+    public static readonly ShaderMaterial Mark = Store.Surface("night_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, DepthTest = false, Cull = MaterialCull.Front, Order = -11 });
     /// <summary>Leaded glass with candles behind it, see Art/outside/glass.glsl.</summary>
     public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
     public static readonly ShaderMaterial Ice = Store.Surface("outside_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f));

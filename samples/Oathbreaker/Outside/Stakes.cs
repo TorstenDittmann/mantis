@@ -141,7 +141,7 @@ internal static class Stakes
     }
 
     // A raven with its wings folded, thirty centimetres from the breast to the end of the tail.
-    private static void Raven(Action<ShaderMaterial, float, Action<Shape, int>> part, Vector3 feet, float turn, uint seed) => part(Feather, feet.Y, (all, level) =>
+    public static void Raven(Action<ShaderMaterial, float, Action<Shape, int>> part, Vector3 feet, float turn, uint seed) => part(Feather, feet.Y, (all, level) =>
     {
         var s = new Shape(); bool sleeps = seed / 180 % 2 == 0; float head = sleeps ? .235f : .275f; Vector3[] spine = [new(0, .055f, -.27f), new(0, .095f, -.13f), new(0, .145f, .0f), new(0, .195f, .075f), new(0, head, .115f), new(0, head - .008f, .165f), new(0, head - .030f, .215f)]; Vector2[] span = [new(.060f, .012f), new(.085f, .040f), new(.130f, .115f), new(.125f, .125f), new(.080f, .078f), new(.030f, .034f), new(.006f, .008f)];
         Vector3 Line(float t) { float x = t * (spine.Length - 1); int i = Math.Min((int)x, spine.Length - 2); return Vector3.Lerp(spine[i], spine[i + 1], x - i); } Vector2 Span(float t) { float x = t * (span.Length - 1); int i = Math.Min((int)x, span.Length - 2); return Vector2.Lerp(span[i], span[i + 1], Relief.Smooth(0, 1, x - i)); }

@@ -75,11 +75,17 @@ internal sealed class Shade
         if (jumped) { ghost.Now.CopyTo(ghost.Before, 0); (ghost.AtBefore, ghost.YawBefore) = (ghost.At, ghost.Yaw); }
     }
 
-    public void Draw(Scene scene, float blend)
+    /// <summary>Metres from the eye up to which the shadow is cast. The hall is shorter.</summary>
+    private const float Seen = 60;
+
+    public void Draw(Scene scene, Vector3 eye, float blend)
     {
         foreach (var g in _ghosts)
         {
-            var kind = g.Owner.Kind; if (g.Pose == null) g.Pose = (Bodies.Models.TryGetValue(kind.Name, out var made) ? made() : Dummy.Model(!kind.Paired)).CreatePose(SkinningMode.Gpu);
+            // Ash casts none.
+            if (Vector3.Distance(g.At, eye) > Seen || g.Owner.Ash > .3f) continue;
+            // An outline needs only the lightest body.
+            var kind = g.Owner.Kind; if (g.Pose == null) { var body = Bodies.Models.TryGetValue(kind.Name, out var made) ? made() : Dummy.Model(!kind.Paired); g.Pose = (Suit.Lesser.TryGetValue(body, out var less) ? less.Far : body).CreatePose(SkinningMode.Gpu); }
             g.Pose.Blend(g.Before, g.Now, blend);
             g.Pose.AddTo(scene, Rig.Placement(Vector3.Lerp(g.AtBefore, g.At, blend), g.YawBefore + Turn.Wrap(g.Yaw - g.YawBefore) * blend, kind.Scale), Vector4.One, RenderPass.Shadow);
         }
