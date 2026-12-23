@@ -47,12 +47,12 @@ internal sealed class Stagehand(World world)
     public Fighter Hero => World.Hero;
     public Fighter? Find(string id) => World.Foes.FirstOrDefault(f => f.Id == id);
 
-    /// <summary>Walk to a mark at a pace and turn to a point there. The gait is the body's own.</summary>
-    public void Walk(Fighter? who, Vector3 mark, Pace pace = Pace.Walk, Vector3? face = null)
+    /// <summary>Walk to a mark at a pace, or at a share of it, and turn to a point there. The gait is the body's own.</summary>
+    public void Walk(Fighter? who, Vector3 mark, Pace pace = Pace.Walk, Vector3? face = null, float share = 1)
     {
         if (who == null) return;
         var way = new Vector2(mark.X - who.Feet.X, mark.Z - who.Feet.Z); float left = way.Length();
-        World.Directions[who] = left < .08f ? new(Face: face) : new(way / left * Math.Min(1, left / .5f), pace, face);
+        World.Directions[who] = left < .08f ? new(Face: face) : new(way / left * Math.Min(share, left / .5f), pace, face);
     }
     public void Stand(Fighter? who, Vector3? face = null) { if (who != null) World.Directions[who] = new(Face: face); }
     public void Put(Fighter? who, Vector3 mark, float yaw) => who?.Place(mark, yaw);
