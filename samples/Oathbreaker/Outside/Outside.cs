@@ -45,8 +45,8 @@ internal sealed partial class Outside : Place
         return eye.Z < HallSouth - 2 ? Abs(eye.X) < HallHalf : eye.Z < ChapelNorth - 1 && Abs(eye.X) < AnteHalf && eye.Y > -.5f && sight.Forward.Z < -.8f;
     }
 
-    /// <summary>On the floor of the chapel, whose windows are so high that only the sky, the keep and the bell tower show in them.</summary>
-    private static bool Enclosed(Vector3 eye) => Abs(eye.X) < ChapelHalf && eye.Z < ChapelSouth + .5f && eye.Z > ChapelNorth && eye.Y is > -1 and < 4.5f;
+    /// <summary>On the floor of the chapel or on the stairs behind it. The windows are so high that only the sky, the keep and the bell tower show in them.</summary>
+    private static bool Enclosed(Vector3 eye) => Abs(eye.X) < (eye.Z > ChapelNorth ? ChapelHalf : AnteHalf) && eye.Z < ChapelSouth + .5f && eye.Z > AnteNorth && eye.Y is > -1 and < 4.5f;
 
     private void Build()
     {
