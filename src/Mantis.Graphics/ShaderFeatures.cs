@@ -150,11 +150,12 @@ public partial class GpuHost
             return dissolve ? throw new InvalidOperationException("This program cannot dissolve.") : pipeline;
         if (_specialized.TryGetValue((pipeline, variant), out var handle) || _richer.TryGetValue((pipeline, variant), out handle)) return handle;
 
-        // A dry interval, the last light leaving the view or a player who turns
-        // reflections off should not compile another copy of every material. Those
+        // A dry interval, the last light or water leaving the view or a player who
+        // turns reflections off should not compile another copy of every material. Those
         // branches already test the frame uniforms. Only reuse in the richer -> simpler
         // direction and keep the exact binding layout, including the sun's array dimension.
-        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections | UnusedFeatures.ContactShadows);
+        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections | UnusedFeatures.ContactShadows |
+            UnusedFeatures.Transmission);
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
             var richer = variant with { Unused = variant.Unused & ~subset };

@@ -167,10 +167,20 @@ public sealed class UiScreen
         Layout();
         if (Focused != null && (!Focused.Focusable || !Contains(Active, Focused))) SetFocus(null);
 
-        Pointer(input);
-        foreach (var (key, text) in input.Events)
-            if (text == null) Key(key);
+        // The keys go to what the pointer focused, so without button events of its own the pointer comes first.
+        bool buttons = false;
+        foreach (var e in input.Events) buttons |= e.Button != null;
+        if (!buttons) Pointer(input.Pointer, input.PointerDown, input.Wheel);
+        foreach (var (key, text, button, down) in input.Events)
+            if (button != null)
+            {
+                Pointer(button, down, 0);
+                // The next event sees what this one opened, closed or moved.
+                Layout();
+            }
+            else if (text == null) Key(key);
             else Focused?.OnText(text);
+        if (buttons) Pointer(input.Pointer, input.PointerDown, input.Wheel);
 
         Tweens.Advance(input.DeltaTime);
         TickFields(Active, input.DeltaTime);
@@ -184,12 +194,11 @@ public sealed class UiScreen
         for (int i = 0; i < element.Children.Count; i++) TickFields(element.Children[i], seconds);
     }
 
-    private void Pointer(UiInput input)
+    private void Pointer(Vector2? point, bool down, float wheel)
     {
-        var point = input.Pointer;
         bool moved = point != _pointer;
-        bool down = input.PointerDown && point != null;
-        if (point != null && (moved && _pointer != null || down != _wasDown || input.Wheel != 0)) Device = UiDevice.Pointer;
+        down &= point != null;
+        if (point != null && (moved && _pointer != null || down != _wasDown || wheel != 0)) Device = UiDevice.Pointer;
         _pointer = point;
         var hit = point is { } p ? HitTest(Active, p) : null;
         Hovered = Interactive(hit);
@@ -224,9 +233,9 @@ public sealed class UiScreen
         }
         _wasDown = down;
 
-        if (input.Wheel != 0 && hit != null)
+        if (wheel != 0 && hit != null)
             for (var e = hit; e != null; e = e.Parent)
-                if (e.OnWheel(input.Wheel)) break;
+                if (e.OnWheel(wheel)) break;
     }
 
     private static bool Light(UiElement layer) => layer is Dropdown.DropdownList || layer is Dialog { Dismissable: true };

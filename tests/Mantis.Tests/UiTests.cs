@@ -135,6 +135,52 @@ public class UiTests
     }
 
     [Fact]
+    public void ButtonEventsBetweenTwoUpdatesApplyInOrder()
+    {
+        var ok = new Button("OK");
+        var name = new TextField();
+        var quality = new Dropdown(["Low", "Medium", "High"]) { Id = "quality" };
+        var screen = new UiScreen(Theme, new Box(new Column(ok, name, quality) { Anchor = UiAnchor.Center, Width = 200 }));
+        screen.Update(new UiInput(), 400, 300);
+
+        // A whole click, two of them, and one that ends elsewhere.
+        var at = Center(ok);
+        var input = new UiInput().Button(true, at).Button(false, at);
+        screen.Update(input, 400, 300);
+        Assert.Equal(1, ok.Clicks);
+        input.Clear();
+        screen.Update(input, 400, 300);
+        Assert.Equal(1, ok.Clicks);
+        screen.Update(new UiInput().Button(true, at).Button(false, at).Button(true, at).Button(false, at), 400, 300);
+        Assert.Equal(3, ok.Clicks);
+        screen.Update(new UiInput().Button(true, at).Button(false, new(1, 299)), 400, 300);
+        Assert.Equal(3, ok.Clicks);
+
+        // A click that spans two updates still counts once, also when the release and a new press share the second.
+        screen.Update(new UiInput().Button(true, at), 400, 300);
+        Assert.Same(ok, screen.Pressed);
+        screen.Update(new UiInput().Button(false, at).Button(true, at), 400, 300);
+        Assert.Equal(4, ok.Clicks);
+        Assert.Same(ok, screen.Pressed);
+        screen.Update(new UiInput { Pointer = at }, 400, 300);
+        Assert.Equal(5, ok.Clicks);
+
+        // Text goes to the field that was clicked before it, and Enter to the button clicked after that.
+        screen.Update(new UiInput().Button(true, Center(name)).Button(false, Center(name)).Type("Ana")
+            .Button(true, at).Button(false, at).Press(UiKey.Accept), 400, 300);
+        Assert.Equal("Ana", name.Text);
+        Assert.Equal(7, ok.Clicks);
+
+        // The second click meets the list that the first one opened.
+        screen.Update(new UiInput().Button(true, Center(quality)).Button(false, Center(quality)), 400, 300);
+        var high = Center(screen.Find("quality.option2")!);
+        screen.Update(new UiInput().Button(true, new(1, 1)).Button(false, new(1, 1)), 400, 300);
+        Assert.False(quality.IsOpen);
+        screen.Update(new UiInput().Button(true, Center(quality)).Button(false, Center(quality)).Button(true, high).Button(false, high), 400, 300);
+        Assert.Equal(2, quality.Selected);
+    }
+
+    [Fact]
     public void PointerHoversPressesAndClicksAndSwitchesTheActiveDevice()
     {
         int clicked = 0;

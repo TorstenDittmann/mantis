@@ -55,6 +55,20 @@ public partial class GpuHost
             buffer.Form.Short ? GPUIndexElementSize.IndexElementSize16Bit : GPUIndexElementSize.IndexElementSize32Bit);
     }
 
+    // Plan the draw of a mesh in the other layout too, when it stands still in some frames and moves in others.
+    private void PlanOtherLayout(nint pass, Mesh mesh)
+    {
+        if (!_preparing || !CompactGeometry || !mesh.VertexStore.Morphs) return;
+        var store = mesh.VertexStore;
+        var current = _buffers[store].Form.Layout;
+        var other = current != GPUVertexLayout.Full || store.Precision == GeometryPrecision.Full ? GPUVertexLayout.Full
+            : store.Precision == GeometryPrecision.Data ? CompactVertices.LayoutsOf(store).Data : CompactVertices.LayoutsOf(store).Color;
+        if (other == current) return;
+        SetGPUVertexLayout(pass, other);
+        DrawGPUIndexedPrimitives(pass, (uint)mesh.IndexCount, 1, 0, 0, 0);
+        SetGPUVertexLayout(pass, current);
+    }
+
     // What the programs of a mesh need from its vertex data.
     private static void RequirePrecision(Mesh mesh)
     {

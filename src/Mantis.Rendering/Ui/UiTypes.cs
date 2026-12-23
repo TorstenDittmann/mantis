@@ -45,6 +45,9 @@ public enum UiKey { Up, Down, Left, Right, Next, Previous, Accept, Back, Backspa
 /// <summary>Which device drives the interface. Keys shows the focus ring; Pointer shows hover.</summary>
 public enum UiDevice { Pointer, Keys }
 
+// A key, or text, or the pointer button going down or up at a point.
+internal readonly record struct UiEvent(UiKey Key, string? Text = null, Vector2? Button = null, bool Down = false);
+
 /// <summary>
 /// One update's interface input in the HUD's logical units. Fill it from the host's devices, or from
 /// recorded values in a headless test, then pass it to <see cref="UiScreen.Update"/>.
@@ -53,12 +56,15 @@ public sealed class UiInput
 {
     private readonly List<UiKey> _keys = [];
     private readonly StringBuilder _text = new();
-    // Keys and text in the order they arrived, so "ab", Backspace, "c" leaves "ac".
-    private readonly List<(UiKey Key, string? Text)> _events = [];
+    // Keys, text and pointer buttons in the order they arrived, so "ab", Backspace, "c" leaves "ac".
+    private readonly List<UiEvent> _events = [];
 
     /// <summary>The pointer in logical units, or null when there is none, such as with only a controller.</summary>
     public Vector2? Pointer { get; set; }
-    /// <summary>The primary pointer button is held.</summary>
+    /// <summary>
+    /// The primary pointer button is held. Setting it only tells how the update ends. Report the button's events with
+    /// <see cref="Button"/>, or a click that starts and ends between two updates is lost.
+    /// </summary>
     public bool PointerDown { get; set; }
     /// <summary>Wheel movement in lines. Positive scrolls content up, as when the wheel turns away from the user.</summary>
     public float Wheel { get; set; }
@@ -68,12 +74,23 @@ public sealed class UiInput
     /// <summary>Committed text for the focused field.</summary>
     public string Text => _text.ToString();
 
-    internal IReadOnlyList<(UiKey Key, string? Text)> Events => _events;
+    internal IReadOnlyList<UiEvent> Events => _events;
 
     public UiInput Press(UiKey key)
     {
         _keys.Add(key);
-        _events.Add((key, null));
+        _events.Add(new(key));
+        return this;
+    }
+
+    /// <summary>
+    /// Add a press or release of the primary pointer button at a point in logical units. It sets <see cref="Pointer"/>
+    /// and <see cref="PointerDown"/> too, and applies in order with the keys and text.
+    /// </summary>
+    public UiInput Button(bool down, Vector2 at)
+    {
+        (Pointer, PointerDown) = (at, down);
+        _events.Add(new(default, null, at, down));
         return this;
     }
 
@@ -98,14 +115,14 @@ public sealed class UiInput
             default:
                 if (Rune.IsControl(rune)) break;
                 _text.Append(rune.ToString());
-                if (_events.Count > 0 && _events[^1].Text is { } last) _events[^1] = (default, last + rune.ToString());
-                else _events.Add((default, rune.ToString()));
+                if (_events.Count > 0 && _events[^1].Text is { } last) _events[^1] = new(default, last + rune.ToString());
+                else _events.Add(new(default, rune.ToString()));
                 break;
         }
         return this;
     }
 
-    /// <summary>Forget keys, text and wheel movement after an update. The pointer and its button stay.</summary>
+    /// <summary>Forget keys, text, button events and wheel movement after an update. The pointer and its button stay.</summary>
     public void Clear()
     {
         _keys.Clear();
