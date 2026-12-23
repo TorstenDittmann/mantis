@@ -355,18 +355,22 @@ internal sealed class Ruin
 
     // ---- nobody stays locked in
 
-    /// <summary>The cells from which one can walk to the door, stepping up no more than a body can and dropping as far as one likes.</summary>
-    private readonly bool[] _free = new bool[Wide * Deep]; private readonly Dictionary<Fighter, (Vector3 At, int Since)> _stays = [];
+    /// <summary>The corners between the cells from which one can walk to the door, stepping up no more than a body can and dropping as far as one likes. A body is a little wider than a cell, so on a corner it needs all four cells around it.</summary>
+    private readonly bool[] _free = new bool[(Wide + 1) * (Deep + 1)]; private readonly Dictionary<Fighter, (Vector3 At, int Since)> _stays = [];
     private const float Steps = .405f;
     private void Exits()
     {
-        Array.Clear(_free); var post = _posted ??= Posts(); var queue = new Queue<int>(); int door = At(Wide / 2, 3); _free[door] = true; queue.Enqueue(door);
-        while (queue.TryDequeue(out int c)) { int x = c % Wide, z = c / Wide; foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz; if (u < 0 || v < 0 || u >= Wide || v >= Deep) continue; int k = At(u, v); if (_free[k] || post[k] || _height[c] - _height[k] >= Steps || !Fits(k)) continue; _free[k] = true; queue.Enqueue(k); } }
+        Array.Clear(_free); _posted ??= Posts(); var queue = new Queue<int>(); int door = Wide / 2 + (Wide + 1) * 4; _free[door] = true; queue.Enqueue(door);
+        while (queue.TryDequeue(out int c)) { int x = c % (Wide + 1), z = c / (Wide + 1); foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz, k = u + (Wide + 1) * v; if (u < 1 || v < 1 || u >= Wide || v >= Deep || _free[k] || Stand(u, v) is var low && (low > 90 || Stand(x, z) - low >= Steps)) continue; _free[k] = true; queue.Enqueue(k); } }
     }
-    // A body is a little wider than a cell. It fits where at least one of two opposite neighbours leaves it room.
-    private bool Fits(int c)
+    // How high a body stands that is centred on a corner.
+    private float Stand(int x, int z) { float top = 0; for (int b = -1; b <= 0; b++) for (int a = -1; a <= 0; a++) { int c = At(x + a, z + b); top = Max(top, _posted![c] ? 99 : _height[c]); } return top; }
+    private bool Shut(Vector3 feet)
     {
-        int x = c % Wide, z = c / Wide; bool Low(int u, int v) => u >= 0 && v >= 0 && u < Wide && v < Deep && _height[At(u, v)] - _height[c] < Steps; return (Low(x - 1, z) || Low(x + 1, z)) && (Low(x, z - 1) || Low(x, z + 1));
+        float along = (feet.X + HallHalf) / Cell, down = (HallSouth - feet.Z) / Cell; bool any = false;
+        for (int z = (int)down; z <= (int)down + 1; z++) for (int x = (int)along; x <= (int)along + 1; x++) { if (x < 1 || z < 1 || x >= Wide || z >= Deep || Stand(x, z) - (feet.Y - HallFloor) >= Steps) continue; if (_free[x + (Wide + 1) * z]) return false; any = true; }
+        // Between a pillar's foot and the wall there is no corner to stand on, and nothing to take away either.
+        return any || !_posted![At(Math.Clamp((int)along, 0, Wide - 1), Math.Clamp((int)down, 0, Deep - 1))];
     }
     /// <summary>Stones that close somebody in give way after a moment.</summary>
     private void Release(World world)
@@ -376,7 +380,7 @@ internal sealed class Ruin
         {
             if (!f.Alive || f.Feet.Z > HallSouth - .5f || f.Feet.Z < HallNorth || Abs(f.Feet.X) > 14.4f) { _stays.Remove(f); continue; }
             if (!_stays.TryGetValue(f, out var stay) || Vector3.DistanceSquared(stay.At, f.Feet) > 1.2f) { _stays[f] = (f.Feet, _time); continue; }
-            int c = At((int)((f.Feet.X + HallHalf) / Cell), (int)((HallSouth - f.Feet.Z) / Cell)); if (_free[c] || _time - stay.Since < 90) continue; _stays[f] = (f.Feet, _time); Settle(world);
+            if (_time - stay.Since < 90 || !Shut(f.Feet)) continue; _stays[f] = (f.Feet, _time); Settle(world);
         }
     }
 
