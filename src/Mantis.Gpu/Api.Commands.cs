@@ -70,7 +70,7 @@ public static unsafe partial class Api
         foreach (var chunk in commands.Staging)
         {
             staged += chunk.Used;
-            W.UnmapUpload(chunk.Buffer, chunk.Memory, submit ? chunk.Used : 0);
+            if (chunk.Memory != 0) W.UnmapUpload(chunk.Buffer, chunk.Memory, submit ? chunk.Used : 0);
         }
         if (staged != 0) device.StagingChunk = FirstStagingChunk(staged);
         bool ok = true;
@@ -122,6 +122,13 @@ public static unsafe partial class Api
                 last.Used = offset + size;
                 return (last.Buffer, last.Memory, offset);
             }
+            // A browser fills chunks in WebAssembly memory, which never shrinks again. Hand over a full one right away
+            // instead of keeping all of them until the frame ends.
+            if (W.IsBrowser && last.Memory != 0)
+            {
+                W.UnmapUpload(last.Buffer, last.Memory, last.Used);
+                last.Memory = 0;
+            }
         }
         uint chunk = Math.Max(commands.Staging.Count == 0 ? commands.Device.StagingChunk : StagingChunk, checked(size + 255) & ~255u);
         var descriptor = N.BufferDescriptor.Init;
@@ -145,16 +152,28 @@ public static unsafe partial class Api
         return ((width + block - 1) / block * bytes, (height + block - 1) / block);
     }
 
-    public static void UploadToGPUTexture(nint copyPass, in GPUTextureTransferInfo source, in GPUTextureRegion destination, bool cycle)
+    public static void UploadToGPUTexture(nint copyPass, in GPUTextureTransferInfo source, in GPUTextureRegion destination, bool cycle) =>
+        UploadToGPUTexture(copyPass, Get<TransferBuffer>(source.TransferBuffer).Memory + source.Offset, source.PixelsPerRow, source.RowsPerLayer, destination);
+
+    /// <summary>Copy tightly packed texels into a texture without a transfer buffer.</summary>
+    public static void UploadToGPUTexture(nint copyPass, ReadOnlySpan<byte> source, in GPUTextureRegion destination)
+    {
+        var texture = Get<Texture>(destination.Texture);
+        var (rowBytes, rows) = Footprint(texture.Format, destination.W, destination.H);
+        if (source.Length < (long)rowBytes * rows * (texture.Volume ? Math.Max(1, destination.D) : 1))
+            throw new ArgumentException("Expected every texel of the region.", nameof(source));
+        fixed (byte* texels = source) UploadToGPUTexture(copyPass, texels, 0, 0, destination);
+    }
+
+    private static void UploadToGPUTexture(nint copyPass, byte* texels, uint pixelsPerRow, uint rowsPerLayer, in GPUTextureRegion destination)
     {
         var commands = Get<CopyPass>(copyPass).Commands;
-        var transfer = Get<TransferBuffer>(source.TransferBuffer);
         var texture = Get<Texture>(destination.Texture);
         if (texture.ArrayView != 0)
             throw new NotSupportedException("Populate depth array layers with render passes or texture copies.");
         var (rowBytes, rows) = Footprint(texture.Format, destination.W, destination.H);
         var (sourceRowBytes, sourceRows) = Footprint(texture.Format,
-            source.PixelsPerRow != 0 ? source.PixelsPerRow : destination.W, source.RowsPerLayer != 0 ? source.RowsPerLayer : destination.H);
+            pixelsPerRow != 0 ? pixelsPerRow : destination.W, rowsPerLayer != 0 ? rowsPerLayer : destination.H);
         uint aligned = (rowBytes + 255) & ~255u;
         // A 3D texture copies D slices, each rows high in the source and in the staging copy.
         uint slices = texture.Volume ? Math.Max(1, destination.D) : 1;
@@ -162,7 +181,7 @@ public static unsafe partial class Api
         var memory = (byte*)staged;
         for (uint slice = 0; slice < slices; slice++)
             for (uint row = 0; row < rows; row++)
-                System.Buffer.MemoryCopy(transfer.Memory + source.Offset + (slice * sourceRows + row) * sourceRowBytes,
+                System.Buffer.MemoryCopy(texels + (slice * sourceRows + row) * sourceRowBytes,
                     memory + offset + (slice * rows + row) * aligned, rowBytes, rowBytes);
         var from = new N.TexelCopyBufferInfo
         {
@@ -189,16 +208,22 @@ public static unsafe partial class Api
         W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
     }
 
-    public static void UploadToGPUBuffer(nint copyPass, in GPUTransferBufferLocation source, in GPUBufferRegion destination, bool cycle)
+    public static void UploadToGPUBuffer(nint copyPass, in GPUTransferBufferLocation source, in GPUBufferRegion destination, bool cycle) =>
+        new ReadOnlySpan<byte>(Get<TransferBuffer>(source.TransferBuffer).Memory + source.Offset, checked((int)destination.Size))
+            .CopyTo(StageGPUBuffer(copyPass, destination));
+
+    /// <summary>
+    /// Record a copy into a buffer without a transfer buffer. The caller fills the returned upload memory completely, and
+    /// before it records the next copy. The memory can be slow to read.
+    /// </summary>
+    public static Span<byte> StageGPUBuffer(nint copyPass, in GPUBufferRegion destination)
     {
         var commands = Get<CopyPass>(copyPass).Commands;
-        var transfer = Get<TransferBuffer>(source.TransferBuffer);
         var buffer = Get<Buffer>(destination.Buffer);
         uint size = (destination.Size + 3u) & ~3u;
         var (staging, staged, offset) = Stage(commands, size, 16);
-        var memory = (byte*)staged;
-        System.Buffer.MemoryCopy(transfer.Memory + source.Offset, memory + offset, destination.Size, destination.Size);
         W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, offset, buffer.Handle, destination.Offset, size);
+        return new((byte*)staged + offset, checked((int)destination.Size));
     }
 
     public static void CopyGPUBufferToBuffer(nint copyPass, in GPUBufferLocation source, in GPUBufferLocation destination,

@@ -16,7 +16,8 @@ internal sealed class Rooms
     public Rooms(AudioMixer mixer)
     {
         _air = new(mixer) { Blend = 2.4f, WallOcclusion = .92f, PortalLoss = .12f, Outdoors = Gorge };
-        _air.Bus.Effects.Insert(0, _echo);
+        // A reverb adds up what is too low to hear: every one of its echoes pushes the same way. So nothing below the lowest drum goes in.
+        _air.Bus.Effects.Insert(0, _echo); _air.Bus.Effects.Insert(0, new HighPassFilter { Cutoff = 28 });
         static Vector3 V(float x, float y, float z) => new(x, y, z);
         var gate = _air.AddRoom("gate", V(-GateHalf - 1, -5, GateNorth), V(GateHalf + 1, GateTall + 1, GateSouth), new(.62f, .45f, .2f));
         // The yard reaches up over the walkway, so that a duel below is heard from the wall.

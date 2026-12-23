@@ -39,7 +39,7 @@ internal static class Relics
         var cloth = assets.Surface("under").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("fabric", new Vector4(1, 0, 0, 0)).With("tint", new Vector4(.030f, .024f, .021f, .92f)); Lazy<ShaderMaterial> shield = new(() => Shield(assets));
         var wax = steel.With("sort", new Vector4(2, 0, 0, 0)).With("bare", new Vector4(.60f, .47f, .29f, .36f)).With("rust", new Vector4(1.9f, .62f, .13f, 1)).With("years", new Vector4(.25f, 0, 0, 0));
         var ice = wax.With("bare", new Vector4(.40f, .50f, .58f, .10f)).With("rust", new Vector4(0, 0, 0, 0)).With("years", new Vector4(.5f, 0, 0, 0));
-        var whole = Made[name] = Dress(name); MantisProject.Suit.Lesser[whole] = (Dress(name + "_mid"), Dress(name + "_far")); return whole;
+        var whole = Made[name] = Dress(name); MantisProject.Suit.Lesser[whole] = (Dress(name + "_mid"), Dress(name + "_far")); Wicks(name); foreach (string end in (string[])["", "_mid", "_far"]) assets.ReleaseRig(name + end); return whole;
 
         SkinnedModel Dress(string file)
         {

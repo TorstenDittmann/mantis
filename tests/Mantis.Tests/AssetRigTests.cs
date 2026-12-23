@@ -147,6 +147,27 @@ public class AssetRigTests
     }
 
     [Fact]
+    public void ReleasedRigIsReadAgain()
+    {
+        byte[] file = Model().ToArray();
+        int reads = 0;
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes("""{"rigs":{"arm":"robot.glb","alias":"robot.glb"}}"""));
+        var assets = Assets.Load(manifest, _ => { reads++; return new MemoryStream(file); });
+        var before = assets.Rig("arm");
+        var pose = before.CreatePose();
+        assets.ReleaseRig("alias");
+        Assert.Equal(1, reads);
+        var after = assets.Rig("arm");
+        Assert.Equal(2, reads);
+        Assert.NotSame(before, after);
+        Assert.Same(after, assets.Rig("alias"));
+        Assert.Equal(before.Parts[0].Mesh.Vertices, after.Parts[0].Mesh.Vertices);
+        Assert.Equal(before.Parts[0].Mesh.Source, after.Parts[0].Mesh.Source);
+        Assert.Equal(Vector3.UnitX, pose.Min);
+        Assert.Throws<InvalidDataException>(() => assets.ReleaseRig("leg"));
+    }
+
+    [Fact]
     public void ShapesLoadWithNamesDefaultsAndClips()
     {
         var assets = Import(Shapes);

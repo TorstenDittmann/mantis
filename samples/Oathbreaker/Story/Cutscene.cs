@@ -18,6 +18,8 @@ internal sealed class Cutscene(string name, int length, params TimelineCue[] cue
     public TimelineCurve<float> Black { get; init; } = TimelineCurve.Of(new TimelineKey<float>(0, 0));
     /// <summary>Where the focus of the lens lies in metres and how far it opens, or null for a deep picture.</summary>
     public Func<double, (float Distance, float Aperture)>? Focus { get; init; }
+    /// <summary>Lamps that only this scene has, as on a film set. They bring out what stands in the dark.</summary>
+    public Func<double, LocalLight[]>? Lamps { get; init; }
     /// <summary>Place everyone at a tick: marks, intents and poses.</summary>
     public Action<Stagehand, int>? Play { get; init; }
     /// <summary>What must be true when it is over, seen or skipped.</summary>
@@ -45,12 +47,12 @@ internal sealed class Stagehand(World world)
     public Fighter Hero => World.Hero;
     public Fighter? Find(string id) => World.Foes.FirstOrDefault(f => f.Id == id);
 
-    /// <summary>Walk to a mark at a pace and turn to a point there. The gait is the body's own.</summary>
-    public void Walk(Fighter? who, Vector3 mark, Pace pace = Pace.Walk, Vector3? face = null)
+    /// <summary>Walk to a mark at a pace, or at a share of it, and turn to a point there. The gait is the body's own.</summary>
+    public void Walk(Fighter? who, Vector3 mark, Pace pace = Pace.Walk, Vector3? face = null, float share = 1)
     {
         if (who == null) return;
         var way = new Vector2(mark.X - who.Feet.X, mark.Z - who.Feet.Z); float left = way.Length();
-        World.Directions[who] = left < .08f ? new(Face: face) : new(way / left * Math.Min(1, left / .5f), pace, face);
+        World.Directions[who] = left < .08f ? new(Face: face) : new(way / left * Math.Min(share, left / .5f), pace, face);
     }
     public void Stand(Fighter? who, Vector3? face = null) { if (who != null) World.Directions[who] = new(Face: face); }
     public void Put(Fighter? who, Vector3 mark, float yaw) => who?.Place(mark, yaw);
