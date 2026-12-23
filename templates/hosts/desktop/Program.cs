@@ -409,6 +409,15 @@ try
 
     void Play(NativeAudio? sound)
     {
+        bool filling = false;
+        // Asks once for each change. A window system that refuses keeps the window as it is.
+        void FillScreen()
+        {
+            if (mode != "play" || game is not CommandGame player || player.Fullscreen == filling || host.Window is not { } window) return;
+            filling = player.Fullscreen;
+            window.SetMode(filling ? Mantis.Platform.WindowMode.BorderlessFullscreen : Mantis.Platform.WindowMode.Windowed);
+        }
+        FillScreen();
         if (!PrepareLooks()) return;
         var effects = sound == null ? null : new AudioPlayer(sound);
         var pending = new Queue<GameInput>();
@@ -428,6 +437,7 @@ try
             crashes?.Frame(game.Tick);
             if (sound != null) crashes?.Check(sound);
             host.Trace.Enter(FramePhase.Events);
+            FillScreen();
             foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;

@@ -26,7 +26,7 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
     /// <summary>The pose at a tick of the gesture, laid over the body by a weight.</summary>
     public Acting At(Kind kind, float tick, float weight = 1)
     {
-        if (!_films.TryGetValue(kind, out var film)) _films[kind] = film = new(Move, kind.Calm, kind.TwoEdged);
+        if (!_films.TryGetValue(kind, out var film)) _films[kind] = film = new(Move, kind, kind.Calm);
         var pose = film.At(tick);
         if (Plants && Vector3.Transform(Vector3.UnitZ, pose.Blade) is { Y: < -.8f } tip)
         {

@@ -12,7 +12,7 @@ namespace MantisProject;
 internal sealed class Eye
 {
     private readonly CameraProbe _walls; private Vector3 _pivot; private float _distance = 3.4f, _reach = 3.4f, _field = .85f, _locked, _quiet, _tall = 1.52f, _side = .52f;
-    private Spring _push = new(5.5f, .42f), _turn = new(6.5f, .40f); private bool _cut = true;
+    private Spring _push = new(5.5f, .42f), _turn = new(6.5f, .40f), _punch = new(4.5f, .55f); private bool _cut = true;
 
     /// <summary>The direction the camera looks along, as a heading and a tilt down.</summary>
     public float Yaw { get; private set; }
@@ -27,7 +27,7 @@ internal sealed class Eye
     }
 
     /// <summary>Stand behind a body at once, as after a death or a cut.</summary>
-    public void Behind(Fighter hero) { (Yaw, Pitch) = (hero.Yaw, .17f); _pivot = hero.Feet; _brink = null; _cut = true; _push = new(5.5f, .42f); _turn = new(6.5f, .40f); Place(hero); }
+    public void Behind(Fighter hero) { (Yaw, Pitch) = (hero.Yaw, .17f); _pivot = hero.Feet; _brink = null; _cut = true; _push = new(5.5f, .42f); _turn = new(6.5f, .40f); _punch = new(4.5f, .55f); Place(hero); }
 
     /// <summary>Advance one tick after the world has moved.</summary>
     public void Tick(World world, Fighter? target, float lookX, float lookY)
@@ -55,7 +55,7 @@ internal sealed class Eye
         foreach (var cue in world.Cues) Feel(cue, hero);
         // How the ground rises ahead. A lock looks at the foe instead.
         var step = Turn.Heading(Yaw) * .6f; float rise = 0; if (hero.Doing != Doing.Falling && world.Level.Ground(hero.Feet + step, .6f, .6f, out var ahead) && world.Level.Ground(hero.Feet - step, .6f, .6f, out var behind_)) rise = Atan2(ahead.Height - behind_.Height, 1.2f);
-        _slope = Turn.Damp(_slope, (Abs(rise) > .12f ? .8f * rise : 0) * (1 - _locked), .30f, dt); _push.Tick(dt); _turn.Tick(dt); Place(hero);
+        _slope = Turn.Damp(_slope, (Abs(rise) > .12f ? .8f * rise : 0) * (1 - _locked), .30f, dt); _push.Tick(dt); _turn.Tick(dt); _punch.Tick(dt); Place(hero);
     }
 
     // Nobody falls with him. The camera steps to the brink and looks after him.
@@ -127,10 +127,10 @@ internal sealed class Eye
         {
             case "hit":
                 // What he deals goes deep: the harder the blow, the more the view drops with it.
-                float deep = by ? Max(0, Min(cue.Strength, 2.4f) - .8f) : 0;
-                _push.Kick(cue.Direction * ((mine ? 1.1f : .60f) * s) - Vector3.UnitY * (.55f * deep)); _turn.Kick(new Vector3(local.X * .25f, .18f, -local.X * .22f) * (s * (mine ? 1 : .62f)) + new Vector3(0, .16f * deep, 0)); break;
+                float deep = by ? Max(0, Min(cue.Strength, 2.5f) - .8f) : 0;
+                _push.Kick(cue.Direction * ((mine ? 1.3f : 1.5f) * s) - Vector3.UnitY * (1.3f * deep)); _turn.Kick(new Vector3(local.X * .40f, .34f, -local.X * .50f) * s + new Vector3(0, .50f * deep, 0)); if (by) _punch.Kick(new(-1.0f * s - .8f * deep, 0, 0)); break;
             case "thud": if (mine) { _push.Kick(new(0, -.75f * s, 0)); _turn.Kick(new(0, .16f * s, 0)); } break;
-            case "clash": _push.Kick(cue.Direction * ((mine ? .7f : .4f) * s)); _turn.Kick(new Vector3(local.X * .14f, .12f, -local.X * .12f) * s); break;
+            case "clash": _push.Kick(cue.Direction * (.9f * s)); _turn.Kick(new Vector3(local.X * .22f, .22f, -local.X * .30f) * s); if (by) _punch.Kick(new(-.6f * s, 0, 0)); break;
             case "parry": _push.Kick(-Turn.Heading(Yaw) * .9f); _turn.Kick(new(.10f, -.28f, .22f)); break;
             case "break": _push.Kick(new(0, -.8f, 0)); _turn.Kick(new(0, .35f, .2f)); break;
             case "clang": if (by || mine) _turn.Kick(new(0, .16f, .16f)); break;
@@ -190,7 +190,7 @@ internal sealed class Eye
             float pitch = Math.Clamp(Pitch + _turn.Value.Y, -1.2f, 1.3f); var line = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var focus = _pivot + Vector3.UnitY * (_tall * size) + right * _side + line * _ahead - Vector3.UnitY * (.20f * press);
             forward = Vector3.Normalize(Vector3.Lerp(forward, Vector3.Normalize(focus - eye), _locked));
         }
-        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight + .17f * press) { Roll = _turn.Value.Z * .6f };
+        Pose = new(eye, eye + forward * Max(1, _reach), _field + _punch.Value.X + .10f * tight + .17f * press) { Roll = _turn.Value.Z * .6f };
     }
     private float _tight, _press, _bend, _slope, _beside = 1; private Vector3 _drift, _stood;
     private static float Clamp(float free, float most) => Math.Clamp(free, 0, most);

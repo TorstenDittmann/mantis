@@ -87,6 +87,8 @@ internal sealed class Effects
                 bool rubs = cue.Name == "scrape"; if (!rubs) Flash(0, at, .5f, .10f, seed, 3.5f, now);
                 Blast(rubs ? Palette.Scrape(floor) : Palette.Clash(floor, .8f), at, Vector3.Normalize(way + Vector3.UnitY * .4f), seed, now); break;
             case "hit":
+                // What the knight strikes is torn open: more blood, and the air jumps back from the blow.
+                if (cue.By == world.Hero.Id && cue.By != null) { force = Min(4, force * 1.35f); Flash(1, at, .75f * force, .18f, seed, .32f, now); }
                 if (Find(world, cue.Who)?.Kind.Skin == Stuff.Steel) { Flash(0, at, .5f + .15f * force, .10f, seed, 4, now); Blast(Palette.Clash(floor, .7f * force), at, Vector3.Normalize(Vector3.UnitY * .6f - way), seed + 9, now); }
                 Bleed(world, at, way, force, seed, floor, now); if (cue.Who == world.Hero.Id) Hurt = Min(1, Hurt + .45f + .25f * force); break;
             // A guard or a balance that gives way, and masonry that does.
@@ -101,7 +103,7 @@ internal sealed class Effects
                 Blast(Palette.Dust(at.Y, 1.1f * force), at, way, seed, now); Blast(Palette.Clash(at.Y, .7f), at, way, seed + 3, now); Flash(0, at, .4f, .08f, seed, 2.5f, now);
                 Lay(new(5, at, Vector3.UnitY, Turned(seed), 1, .35f * force, .15f, Unit(seed), .7f, now)); break;
             // Whoever is thrown back drags the dust along.
-            case "reel" when force >= 1 && floor is { } under: Blast(snow ? Palette.Snow(under, .8f * force) : Palette.Dust(under, .9f * force), at with { Y = under + .05f }, Vector3.Normalize(way + Vector3.UnitY), seed, now); break;
+            case "reel" when force >= .7f && floor is { } under: Blast(snow ? Palette.Snow(under, .8f * force) : Palette.Dust(under, .9f * force), at with { Y = under + .05f }, Vector3.Normalize(way + Vector3.UnitY), seed, now); break;
             case "land" or "fall":
                 bool body = cue.Name == "fall"; if (floor is not { } g) break;
                 Blast(snow ? Palette.Snow(g, body ? 1.5f * force : force) : Palette.Dust(g, body ? 1.2f * force : .8f * force), at with { Y = g + .05f }, Vector3.UnitY, seed, now);
@@ -150,6 +152,7 @@ internal sealed class Effects
             if (force > .7f) Blast(Palette.Kick(g, force), at + new Vector3(0, .05f, 0), Vector3.Normalize(Vector3.UnitY - ahead * .6f), seed, now);
         }
         else if (left > 0) Lay(new(0, at, Vector3.UnitY, ahead, .42f, .30f, .10f, Unit(seed), .14f * left, now));
+        if (!snow && force > 1.2f) Blast(Palette.Dust(g, .55f), at + new Vector3(0, .04f, 0), Vector3.UnitY, seed, now);
     }
 
     // The living breathe white clouds in the cold. The dead do not.

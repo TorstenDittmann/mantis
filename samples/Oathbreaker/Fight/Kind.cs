@@ -96,7 +96,7 @@ internal sealed record Kind(string Name)
     public Film Film(Move move)
     {
         var films = Films.GetValue(this, _ => new(ReferenceEqualityComparer.Instance));
-        return films.GetOrAdd(move, static (m, kind) => new(m, kind.Stand, kind.TwoEdged), this);
+        return films.GetOrAdd(move, static (m, kind) => new(m, kind, kind.Stand), this);
     }
 
     public Move? Open(Act act, When when)
