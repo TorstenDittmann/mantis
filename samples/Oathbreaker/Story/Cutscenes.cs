@@ -16,17 +16,40 @@ internal static class Cutscenes
     private static CameraPose By(Vector3 feet, Vector3 eye, Vector3 target, float degrees) => Lens(feet + eye * Tall, feet + target * Tall, degrees);
 
     // The cuts of the opening. The knight tells it, so they follow his recordings, and the music in Art/sound/Score.cs follows them.
-    private const int Brow = 1160, Road = 1330, Look = 2070, Behind = 2420, Free = 2720;
+    private const int Lord = 700, Pass = 856, Feast = 1016, Siege = 1180, Moon = 1330, Cup = 1452, Keeper = 1535, Reader = 1612, House = 1690, Road = 1880, Look = 2070, Behind = 2420, Free = 2720;
+    // Where the knight waits, out of the picture, so that the air and the cloaks of a place are there when it is shown.
+    private static readonly (int From, Vector3 At)[] Wings =
+    [
+        (Lord, new(0, HallFloor, -70)), (Pass, Start), (Feast, new(0, HallFloor, -52)), (Siege, new(-19.5f, 0, 31.2f)), (Moon, Start), (Cup, new(0, HallFloor, -52)), (Keeper, new(-7, 0, 0)), (Reader, new(3.5f, 0, -38.6f)),
+        (House, new(11, CryptFloor, -17)), (Road, Start + new Vector3(0, 0, 2.6f)), (Look, Start),
+    ];
+    private static readonly Vector3 Goblet = new(-13.26f, HallFloor + .87f, -60.98f);
 
-    /// <summary>The oath, the word that was struck from it, and the road.</summary>
+    /// <summary>The oath, the word that was struck from it, what came of it, and the road.</summary>
     public static readonly Cutscene Opening = new("opening", Free + 80, new TimelineCue(24, "chisel") { Cosmetic = true }, new(66, "chisel") { Cosmetic = true }, new(108, "chisel") { Cosmetic = true }, new(Behind + 140, "howl") { Cosmetic = true })
     {
         Shots = new(
-            // Black, with the oath on it, then the brow of the helmet: the word that somebody struck out, and the last one.
-            Rail(0, Brow, By(Start, new(.58f, 1.74f, -1.28f), new(.08f, 1.665f, 0), 25), By(Start, new(.32f, 1.74f, -1.28f), new(.05f, 1.69f, 0), 20.5f), CameraEase.Linear),
-            Rail(Brow, Road, By(Start, new(-.24f, 1.73f, -1.28f), new(-.04f, 1.69f, 0), 21), By(Start, new(-.38f, 1.73f, -1.24f), new(-.05f, 1.69f, 0), 20.5f), CameraEase.Linear),
+            // Black, with the oath on it, then the brow of the helmet and the word that somebody struck out.
+            Rail(0, Lord, By(Start, new(.58f, 1.74f, -1.28f), new(.08f, 1.665f, 0), 25), By(Start, new(.32f, 1.74f, -1.28f), new(.05f, 1.69f, 0), 20.5f), CameraEase.Linear),
+            // The hands of the one it was sworn to. His face can wait.
+            Rail(Lord, Pass, Lens(Layout.Throne + new Vector3(-.75f, 1.02f, 1.75f), Layout.Throne + new Vector3(-.10f, .73f, .38f), 22), Lens(Layout.Throne + new Vector3(-.40f, 1.02f, 1.75f), Layout.Throne + new Vector3(.24f, .74f, .38f), 22), CameraEase.Linear),
+            // What he held: the road, seen from his walls.
+            Rail(Pass, Feast, Lens(new(3, 20.5f, 43), new(0, -13, 125), 38), Lens(new(1.8f, 19.4f, 45.5f), new(0, -13.4f, 128), 36), CameraEase.Linear),
+            // The table where everybody ate.
+            Rail(Feast, Siege, Lens(new(-12.2f, 3.20f, -57.7f), new(-13.6f, 2.85f, -61.4f), 30), Lens(new(-12.0f, 3.12f, -58.5f), new(-13.5f, 2.85f, -62.0f), 30), CameraEase.Linear),
+            // Who lies in the snow since the winter of the siege.
+            Rail(Siege, Moon, Lens(new(-20.8f, .62f, 29.1f), new(-18.3f, .95f, 24), 30), Lens(new(-20.45f, .55f, 28.35f), new(-18.15f, .98f, 23.6f), 30), CameraEase.Linear),
+            // The castle, on the stroke of the organ.
+            Rail(Moon, Cup, Lens(new(1, -8, 138), new(85, 40, -120), 34), Lens(new(1, -8, 138), new(88, 46, -120), 30), CameraEase.Linear),
+            // He drank.
+            Rail(Cup, Keeper, Lens(Goblet + new Vector3(.58f, .22f, .78f), Goblet + new Vector3(-.08f, .07f, 0), 27), Lens(Goblet + new Vector3(.48f, .19f, .66f), Goblet + new Vector3(-.08f, .06f, 0), 27), CameraEase.Linear),
+            // His knights drank after him: the one at the gate, and the one at the book.
+            Rail(Keeper, Reader, Lens(IlieMark + new Vector3(-1.25f, 1.25f, -2.0f), IlieMark + new Vector3(.12f, 1.48f, 0), 28), Lens(IlieMark + new Vector3(-1.05f, 1.27f, -2.0f), IlieMark + new Vector3(.12f, 1.50f, 0), 27), CameraEase.Linear),
+            Rail(Reader, House, Lens(new(1.4f, 1.3f, -36.3f), new(0, 1.42f, -34), 32), Lens(new(1.1f, 1.3f, -36.2f), new(0, 1.46f, -34), 31), CameraEase.Linear),
+            // Nobody dies there. They sleep between their own graves.
+            Rail(House, Road, Lens(new(7.6f, -5.2f, -19.1f), new(5.4f, -5.45f, -21), 34), Lens(new(7.1f, -5.25f, -19.5f), new(5.4f, -5.42f, -21), 33), CameraEase.Linear),
             // A man on a road, and what sits above it.
-            Rail(Road, Look, Lens(new(2.6f, RoadLow + .9f, 171.2f), new(3.4f, 7, -30), 41), Lens(new(2.3f, RoadLow + .9f, 169.6f), new(-4, 9, -30), 40)),
+            Rail(Road, Look, Lens(new(2.6f, RoadLow + .9f, 171.2f), new(3.4f, 7, -30), 41), Lens(new(2.5f, RoadLow + .9f, 170.8f), new(1.6f, 7.5f, -30), 41)),
             // He looks up.
             Rail(Look, Behind, By(Start, new(-.86f, 1.48f, -1.08f), new(.03f, 1.66f, 0), 25), By(Start, new(-.80f, 1.45f, -1.14f), new(.03f, 1.68f, 0), 24), CameraEase.Linear),
             // Low behind him, and the road is the player's.
@@ -36,17 +59,19 @@ internal static class Cutscenes
         Cards = new(Show(20, 665, Script.Oath, Script.OathMeans), Show(700, 474, Script.Opening[0], low: true), Show(1176, 500, Script.Opening[1], low: true),
             Show(1680, 390, Script.Opening[2], low: true), Show(2090, 360, Script.Opening[3], low: true)),
         // The oath is said in the dark. What it means brings the light.
-        Black = Dark((0, 1), (440, 1), (600, 0), (Road - 25, 0), (Road - 2, 1), (Road + 2, 1), (Road + 60, 0)),
-        // The last word of the oath lies on the side that the moon does not reach.
-        Lamps = t => t is >= Brow and < Road ? [LocalLight.Point(Start + new Vector3(-1.5f, 2.5f, -1.9f), new Vector3(3.0f, 3.9f, 5.6f), 6, true) with { Scatter = 0 }] : [],
-        Focus = t => t < Brow ? (1.22f * Tall, .012f) : t < Road ? (1.19f * Tall, .012f) : t is >= Look and < Behind ? (1.30f * Tall, .012f) : (40, 0),
+        Black = Dark((0, 1), (440, 1), (600, 0), (Lord - 26, 0), (Lord - 2, 1), (Lord + 2, 1), (Lord + 36, 0), (Moon - 26, 0), (Moon - 3, 1), (Moon, 1), (Moon + 10, 0), (Road - 24, 0), (Road - 2, 1), (Road + 2, 1), (Road + 50, 0)),
+        Focus = t => t < Lord ? (1.22f * Tall, .012f) : t < Pass ? (1.55f, .012f) : t is >= Feast and < Siege ? (2.9f, .010f) : t is >= Siege and < Moon ? (3.6f, .012f) : t is >= Cup and < Keeper ? (.72f, .012f) : t is >= Keeper and < Reader ? (2.3f, .010f)
+            : t is >= Reader and < House ? (2.6f, .008f) : t is >= House and < Road ? (2.8f, .010f) : t is >= Look and < Behind ? (1.30f * Tall, .012f) : (40, 0),
         Play = (hand, t) =>
         {
+            if (t == 0) hand.Put(hand.Hero, Start, MathF.PI); foreach (var (from, at) in Wings) if (t == from) hand.Put(hand.Hero, at, MathF.PI);
             // He comes up the road into the picture, slowly, and stops where he can see it all.
-            if (t is 0 or Look) hand.Put(hand.Hero, Start, MathF.PI); if (t == Road) hand.Put(hand.Hero, Start + new Vector3(0, 0, 2.6f), MathF.PI);
-            if (t is > Road + 15 and < Look) hand.Walk(hand.Hero, Start, face: Start - Vector3.UnitZ * 9, share: .62f); else hand.Stand(hand.Hero);
-            if (t < Road) hand.Do(hand.Hero, Gestures.Upright, t);
+            if (t is > Road + 5 and < Look) hand.Walk(hand.Hero, Start, face: Start - Vector3.UnitZ * 9, share: .8f); else hand.Stand(hand.Hero);
+            if (t < Lord) hand.Do(hand.Hero, Gestures.Upright, t);
             if (t >= Look) hand.Do(hand.Hero, Gestures.LookUp, t - Look - 30, 1 - Stagehand.Ease(Behind + 40, Behind + 280, t));
+            // They have kept these places since that winter, and the one in the crypt sleeps. His mind would see to that, but nobody thinks during a scene.
+            if (t == 0 && hand.Find("strigoi-2") is { } sleeper) (Prowl.Of(sleeper).Asleep, Prowl.Of(sleeper).Upright) = (true, false);
+            hand.Stand(hand.Find("radu")); hand.Do(hand.Find("radu"), Gestures.Throned, t); hand.Stand(hand.Find("ilie")); hand.Do(hand.Find("ilie"), Gestures.Watch, t);
         },
         End = hand => hand.Put(hand.Hero, Start, MathF.PI),
     };
