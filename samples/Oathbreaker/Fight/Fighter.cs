@@ -72,6 +72,9 @@ internal sealed class Fighter
 
     public float Health { get; set; }
     public float HealthMost => Kind.Health;
+    /// <summary>The share of every blow that gets through to the body.</summary>
+    public float Mail { get; set; } = 1;
+    private void Lose(float damage) => Health = Max(Health - damage * Mail, Min(Health, Floor));
     public float Stamina { get; private set; }
     public float StaminaMost => Kind.Stamina;
     /// <summary>The balance that is left. At nothing the body breaks open.</summary>
@@ -592,7 +595,7 @@ internal sealed class Fighter
     /// <summary>Something heavy falls on this one, such as a piece of the vault. No guard helps against it.</summary>
     public void Crush(World world, Vector3 way, float damage)
     {
-        if (!Alive || Doing == Doing.Caught) return; Health = Max(Health - damage, Min(Health, Floor)); _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
+        if (!Alive || Doing == Doing.Caught) return; Lose(damage); _calmFor = 0; world.Say("hit", Middle, way, Math.Clamp(damage / 16, .5f, 2.5f), Id); Stop(5, .1f);
         if (Health <= 0) { Fell(world, way * 2, null); return; }
         Stance -= damage / Max(1, Kind.Weight); if (Stance <= 0 && Doing != Doing.Broken) Break(world, this, way); else if (Kind.Weight < 3) Throw(world, Heft.Heavy, way, way, this);
     }
@@ -621,7 +624,7 @@ internal sealed class Fighter
             return Outcome.Blocked;
         }
         // Struck in the back or while open it hurts more.
-        float damage = cut.Damage * by.Kind.Might * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Health = Max(Health - damage, Min(Health, Floor)); bool steel = Kind.Skin == Stuff.Steel;
+        float damage = cut.Damage * by.Kind.Might * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Lose(damage); bool steel = Kind.Skin == Stuff.Steel;
         world.Say("hit", touch.At, touch.Way, Math.Clamp(damage / 20, .3f, 2.5f), Id, by.Id); Stop(cut.Stop, .12f);
         var side = Vector3.Transform(Vector3.Normalize(touch.Way + push * .5f), Turn.Yaw(-Yaw)); float weigh = Math.Clamp(cut.Damage * power / 16, .5f, 2) / Sqrt(Max(.6f, Kind.Weight));
         _hips.Kick(side with { Y = side.Y * .4f } * (1.5f * weigh)); _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * weigh); _arm.Kick(side * (steel ? .9f : 1.4f) * weigh); _shield.Kick(side * weigh);
@@ -735,7 +738,7 @@ internal sealed class Fighter
         }
         if (was < pair.Wound && At >= pair.Wound)
         {
-            Health = Max(Health - pair.Damage, Min(Health, Floor)); Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
+            Lose(pair.Damage); Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
         }
         if (Health <= 0 && At >= pair.Loose) { Part(); _dies = (Kind.Film(pair.Theirs), At); Fell(world, Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw)), by.Id); return; }
         if (At >= pair.Theirs.Length) { Part(); Free(8); }

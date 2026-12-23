@@ -82,7 +82,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Reset()
     {
-        (Clock, Deaths, _last, Page, Paused, Mercy, Pad) = (0, 0, default, null, false, false, false);
+        (Clock, Deaths, _falls, _last, Page, Paused, Mercy, Pad) = (0, 0, 0, default, null, false, false, false);
         world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
         if (Studio.Stage is { } chosen && Go(chosen)) return;
         Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);
@@ -126,7 +126,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Begin(Rest rest)
     {
-        world.Reset(_rest = rest); if (_hand.Find("radu") is { } radu) { radu.Kneels = true; if (world.Facts.Contains("radu-risen")) _hand.Put(radu, new(0, HallFloor, -88.4f), 0); }
+        world.Reset(_rest = rest); world.Hero.Mail = MathF.Pow(.88f, Math.Min(_falls, 5)); if (_hand.Find("radu") is { } radu) { radu.Kneels = true; if (world.Facts.Contains("radu-risen")) _hand.Put(radu, new(0, HallFloor, -88.4f), 0); }
         _player.Stop(); Cutscene = null; _waiting.Clear(); (_keep, _firm, _firmYaw) = (null, rest.Feet, rest.Yaw);
         (Line, Reading, Offer, Lesson, Choosing, _skip, _afterFight, Page, Moved) = (null, null, null, null, false, 0, 0, null, true);
         (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
@@ -140,7 +140,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// </summary>
     public PlayerCommand Read(PlayerCommand input)
     {
-        Clock++; Age++; Moved = false; world.Cues.Clear();
+        world.Time = ++Clock; Age++; Moved = false; world.Cues.Clear();
         double x = Math.Abs(input.MoveX), y = Math.Abs(input.MoveY);
         if (x + y > 0) Pad = x is not (0 or 1) && Math.Abs(x - Math.Sqrt(.5)) > .01 || y is not (0 or 1) && Math.Abs(y - Math.Sqrt(.5)) > .01;
         var pressed = input.Pressed; var last = _last; _last = input;
@@ -204,7 +204,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         // Two of them have waited for a long time, and do so until their scene begins.
         if (!world.Facts.Contains("ilie")) _hand.Do(_hand.Find("ilie"), Gestures.Watch, Clock); if (!world.Facts.Contains("throne")) _hand.Do(_hand.Find("radu"), Gestures.Throned, Clock);
         Talk(); Travel(); Fights(input); Things(input); Teach(input); Gauges.Tick(world); if (Cutscene == null && world.Hero.Alive) KeepTheWay();
-        if (!world.Hero.Alive) { Enter(Phase.Dead); Deaths++; Line = null; _waiting.Clear(); Reading = null; Offer = null; Lesson = null; world.Say("died", world.Hero.Feet); }
+        if (!world.Hero.Alive) { Enter(Phase.Dead); Deaths++; _falls++; Line = null; _waiting.Clear(); Reading = null; Offer = null; Lesson = null; world.Say("died", world.Hero.Feet); }
     }
 
     /// <summary>Put the shots of a cutscene or the title on top of the game's camera, which has ticked already.</summary>
@@ -317,6 +317,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         }
         foreach (var writing in Script.Writings)
         {
+            // What nobody has read yet gleams now and then, so that it is seen from the way past it.
+            if ((Clock + (writing.Id.Length * 41)) % 170 == 0 && !danger && !world.Facts.Contains("read-" + writing.Id) && Vector3.Distance(writing.At, feet) < 15) world.Say("gleam", writing.At + writing.Gleam);
             if (Vector3.Distance(writing.At, feet) > 1.7f || danger) continue;
             Offer = "Read"; if (use) { (Reading, ReadingSince) = (writing, Clock); world.Facts.Add("read-" + writing.Id); world.Say("page", writing.At); }
             return;
@@ -335,6 +337,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
     // where something hard is over. That is no rest: it heals nobody now, and a fire gives more.
     private const int Spare = 2;
     private string? _keep; private Vector3 _firm; private float _firmYaw;
+    // Whoever falls again and again on the same stretch is hurt a little less each time, down to half. Half of that help is gone with the next stretch.
+    private int _falls;
 
     private void KeepTheWay()
     {
@@ -348,7 +352,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private void Keep(string what, Vector3 feet, float yaw)
     {
-        _keep = null; _rest = new(what, feet, yaw, [.. world.Facts.Order(StringComparer.Ordinal)]) { Flasks = Math.Max(Spare, world.Hero.Flasks) }; KeptAt = Clock; Save();
+        _keep = null; _falls /= 2; _rest = new(what, feet, yaw, [.. world.Facts.Order(StringComparer.Ordinal)]) { Flasks = Math.Max(Spare, world.Hero.Flasks) }; KeptAt = Clock; Save();
     }
 
     private void RestHere(string name)
@@ -449,12 +453,12 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Back()
     {
-        if (Page == Page.Options || Page == Page.Controls) { bool settings = Page == Page.Options; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == (settings ? "Settings" : "Controls"))); Save(); }
+        if (Page == Page.Options || Page == Page.Controls || Page == Page.Anew) { string came = Page == Page.Anew ? "Begin" : Page.Name; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == came)); Save(); }
         else if (Page == Page.Title || Page == Page.End) { int leave = Rows.Length - 1; if (Focus == leave) Leave(); else Focus = leave; }
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }
     public void Show(Page page) { _under = Page; Open(page); }
-    public void NewGame() { Begin(Beginning()); Deaths = 0; Start(Cutscenes.Opening); }
+    public void NewGame() { _falls = 0; Begin(Beginning()); Deaths = 0; Start(Cutscenes.Opening); }
     public bool CanContinue => Profile.Current?.Data["rest"] is JsonObject;
     public void Continue()
     {

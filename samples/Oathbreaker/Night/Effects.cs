@@ -14,7 +14,7 @@ namespace MantisProject;
 /// <remarks>
 /// clash: steel on steel. parry: a clash that leaves a crescent of light. hit: blood; Who is the one it runs out of. break and rubble: dust and chips.
 /// land and fall: a body meets the ground. step: a boot print in snow. ash: a vampire burns up, Who. burn: daylight on skin. drink: blood drawn from At
-/// along Direction. bat: a swarm bursts out of At. roar and bell: the air shakes. gate and door: dust from the frame.
+/// along Direction. gleam: something can be read there. bat: a swarm bursts out of At. roar and bell: the air shakes. gate and door: dust from the frame.
 /// </remarks>
 internal sealed class Effects
 {
@@ -22,7 +22,7 @@ internal sealed class Effects
     // Boxes in metres: kind of mark, middle, up, ahead, width over length, length, depth, seed, opacity, start.
     // Added to the opacity of blood that fell on snow.
     private const float Soaked = 1;
-    private readonly record struct Mark(int Kind, Vector3 At, Vector3 Up, Vector3 Ahead, float Wide, float Long, float Depth, float Seed, float Opacity, float Start);
+    internal readonly record struct Mark(int Kind, Vector3 At, Vector3 Up, Vector3 Ahead, float Wide, float Long, float Depth, float Seed, float Opacity, float Start);
     private readonly record struct Glint(int Kind, Matrix4x4 Place, float Start, float Span, float Seed, float Strength);
     private readonly record struct Swarm(Vector3 At, float Start, int Count, uint Seed);
 
@@ -34,7 +34,7 @@ internal sealed class Effects
     private readonly Dictionary<string, int> _bloody = [];
     private readonly ParticleSet _air = new(32_768);
     private ImpactEffects _blasts = new(1);
-    private ulong _ids; private float _breath, _toil;
+    private ulong _ids; private float _breath, _toil; private int _last;
 
     /// <summary>How hard the player was just hit, from 0 to 1, and how bright the last parry still is. The film over the picture shows both.</summary>
     public float Hurt { get; private set; }
@@ -59,7 +59,9 @@ internal sealed class Effects
     /// <summary>Called after every tick. All that follows depends on the cues and the tick alone.</summary>
     public void Tick(World world)
     {
-        float now = world.Tick / 60f; _air.Advance(now); Hurt *= .915f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .90f;
+        // The snow and the stones are clean again when the world is laid out anew.
+        if (world.Tick <= _last) Reset(); _last = world.Tick;
+        float now = world.Time / 60f; _air.Advance(now); Hurt *= .915f; Shine *= .86f; Jolt = Jolt < .04f ? 0 : Jolt * .90f;
         for (int i = _running.Count - 1; i >= 0; i--) if (_running[i].End < now) { _blasts.Remove(_running[i].Id); _running.RemoveAt(i); }
         _glints.RemoveAll(g => now > g.Start + g.Span); _swarms.RemoveAll(s => now > s.Start + 5);
         foreach (var cue in CollectionsMarshal.AsSpan(world.Cues)) Follow(world, cue, now);
@@ -101,6 +103,8 @@ internal sealed class Effects
             case "ash":
                 Blast(Palette.Ash, at + new Vector3(0, .9f, 0), Vector3.UnitY, seed, now); Flash(1, at + Vector3.UnitY, 2.6f, .9f, seed, .55f, now);
                 if (floor is { } f) Lay(new(4, at with { Y = f }, Vector3.UnitY, Turned(seed), .8f, 2.3f, .35f, Unit(seed), 1, now + .5f)); break;
+            // Something here can be read.
+            case "gleam": Flash(3, at, .33f, 1.5f, seed, 1.2f, now); break;
             case "burn": Blast(Palette.Burn(force), at, Vector3.UnitY, seed, now); break;
             case "drink": Blast(Palette.Drink, at, way, seed, now); break;
             case "bat": _swarms.Add(new(at, now, (int)(34 * force), seed)); Blast(Palette.Smoke, at, Vector3.UnitY, seed, now); break;
@@ -158,7 +162,7 @@ internal sealed class Effects
         uint seed = Hash((uint)world.Tick * 53 + 11); float far = 3 + 12 * Unit(seed), turn = Unit(seed + 1) * Tau; var at = world.Hero.Feet + new Vector3(Sin(turn) * far, 0, Cos(turn) * far);
         var blow = wind.At(at + Vector3.UnitY); float speed = blow.Length(); if (speed < 1.2f || Unit(seed + 2) > speed / 7 || !world.Level.Ground(at, 1.5f, 4, out var ground)) return;
         at.Y = ground.Height; if (!InSnow(at)) return;
-        if (_air.Start(Palette.Veil with { Direction = Vector3.Normalize(blow + new Vector3(0, .06f * speed, 0)), Speed = new(speed * .7f, speed), StartColor = Palette.White, EndColor = Palette.White }, seed, at + new Vector3(0, .16f, 0), world.Tick / 60f) is { } veil) veil.Wind = blow;
+        if (_air.Start(Palette.Veil with { Direction = Vector3.Normalize(blow + new Vector3(0, .06f * speed, 0)), Speed = new(speed * .7f, speed), StartColor = Palette.White, EndColor = Palette.White }, seed, at + new Vector3(0, .16f, 0), world.Time / 60f) is { } veil) veil.Wind = blow;
     }
 
     private void Blast(ImpactEffect effect, Vector3 at, Vector3 normal, uint seed, float now)
@@ -185,9 +189,9 @@ internal sealed class Effects
     public void Ground(Scene scene, in Sight sight)
     {
         var eye = sight.Eye; float time = sight.Seconds; var places = new List<Instance>(); var data = new List<Vector4>(); Vector3 low = new(1e9f), high = new(-1e9f);
-        foreach (var m in _marks)
+        foreach (var m in _marks.Concat(Handwriting.Hands))
         {
-            if (time < m.Start || Vector3.DistanceSquared(m.At, eye) > 55 * 55) continue;
+            float far = m.Kind > 5 ? 20 : 55; if (time < m.Start || Vector3.DistanceSquared(m.At, eye) > far * far) continue;
             var side = Vector3.Normalize(Vector3.Cross(m.Up, m.Ahead)); var ahead = Vector3.Cross(side, m.Up); float wide = m.Long * m.Wide, deep = m.Depth * 2;
             places.Add(new(new(side.X * wide, side.Y * wide, side.Z * wide, 0, m.Up.X * deep, m.Up.Y * deep, m.Up.Z * deep, 0, ahead.X * m.Long, ahead.Y * m.Long, ahead.Z * m.Long, 0, m.At.X, m.At.Y, m.At.Z, 1),
                 new(m.Kind + Math.Clamp(m.Seed, .001f, .998f), m.Opacity, m.Start, m.Wide)));
@@ -215,9 +219,11 @@ internal sealed class Effects
     public void Air(Scene scene, in Sight sight, WindField wind)
     {
         float time = sight.Seconds; _air.Draw(scene);
-        _blasts.Wind = wind.At(sight.Eye) * .5f; _blasts.Advance(time); _blasts.Draw(scene); foreach (var light in _blasts.Lights()) sight.Lights.Add(light with { Scatter = .25f });
+        // Indoors the eye is used to the dark and sees everything up to twice as bright, but a flash must not blind it there.
+        float dim = MathF.Min(1, MathF.Pow(2.4f, .45f - (scene.HdrExposure ?? .45f)));
+        _blasts.Wind = wind.At(sight.Eye) * .5f; _blasts.Advance(time); _blasts.Draw(scene); foreach (var light in _blasts.Lights()) sight.Lights.Add(light with { Intensity = light.Intensity * dim, Scatter = .12f * dim });
         var glints = new List<Instance>();
-        foreach (var g in _glints) { float age = (time - g.Start) / g.Span; if (age is >= -.2f and < 1) glints.Add(new(g.Place, new(g.Kind, Max(age, 0), g.Seed, g.Strength))); }
+        foreach (var g in _glints) { float age = (time - g.Start) / g.Span; if (age is >= -.2f and < 1) glints.Add(new(g.Place, new(g.Kind, Max(age, 0), g.Seed, g.Strength * dim))); }
         if (glints.Count > 0) scene.Batches.Add(new(_glint, [.. glints]) { Passes = RenderPass.Transparent });
     }
 
