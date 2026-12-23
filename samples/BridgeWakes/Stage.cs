@@ -263,7 +263,8 @@ internal sealed partial class Stage
         var ball = new Model();
         ball.Oval(Alloy, Vector3.One, Vector3.Zero, new(1), 36);
         var shell = ball.Build(maps)[0];
-        squall = assets.Surface("squall").CreateMaterial(new(Vector4.One, 0, 1));
+        // A sky without depth lets the depth pass write motion too, which saves Spanbreaker drawing the world again.
+        squall = assets.Surface("squall").CreateMaterial(new(Vector4.One, 0, 1), new() { DepthWrite = false });
         sky = new(shell.Vertices, shell.Indices) { Shading = squall };
         spray = Spray(0, 0, 57);
         mist = Spray(1, Launch + Flight / .18f, 12);
