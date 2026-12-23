@@ -65,7 +65,7 @@ internal sealed record Kind(string Name)
     /// <summary>Where the feet stand in the fighting stance and at ease: left, forward and yaw in degrees.</summary>
     public (Vector3 Left, Vector3 Right) Feet { get; init; } = (new(.13f, .20f, 6), new(-.15f, -.22f, -42));
     public (Vector3 Left, Vector3 Right) CalmFeet { get; init; } = (new(.11f, .02f, 9), new(-.11f, -.03f, -12));
-    /// <summary>How much of a load the body carries, from 0 to 1: it rolls from leg to leg as it walks, and standing it breathes deep and shifts from one leg to the other.</summary>
+    /// <summary>How much of a load the body carries, from 0 to 1: standing it breathes deep and shifts from one leg to the other.</summary>
     public float Heavy { get; init; }
     /// <summary>Half the width of the track the feet run on.</summary>
     public float Track { get; init; } = .085f;
