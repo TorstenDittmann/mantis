@@ -210,7 +210,7 @@ internal static class Ward
     private static float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z));
     private static float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
     /// <summary>Height of the snow in the ward.</summary>
-    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; drift *= 1 - .85f * Stable.Dry(x, z); return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 16 ? Curtain.Heap(x, z) * .92f : 0); }
+    public static float Top(float x, float z) { float wall = Wall(x, z), drift = .34f * Pow(Relief.Smooth(1.5f, -.1f, wall), 2) * (.6f + .5f * Relief.Noise(new(x * .4f, 0, z * .4f), 21)); if (Abs(x) < 3.4f && z > 28) drift = 0; drift *= 1 - .85f * Stable.Dry(x, z); return .006f + .014f * Relief.Cloud(new(x * 1.3f, 1, z * 1.3f), 2, 5) + drift + Mound(x, z) + (x > 15 ? Breach.Snow(x, z) : 0); }
 
     public static void Ground(Shape s)
     {
@@ -231,6 +231,6 @@ internal static class Ward
         }
         Kit.Floor(s, west, WardHalf + .05f, WardNorth - .05f, south, cell, Top, Skin, (x, z) => x < east && z > north || Cut(x, z), true); Kit.Floor(s, west, east, north, south, cell / 2, Fine, Skin, Cut, true);
         // The rubble goes on through the breach and down outside.
-        Kit.Floor(s, WardHalf, WardHalf + 9, Curtain.BreachZ - 6, Curtain.BreachZ + 6, .3f, (x, z) => Curtain.Heap(x, z) * .92f - 2.4f * Relief.Smooth(25, 29, x) - .2f, (x, z) => new(.8f, .8f, 0, 1), (x, z) => x < 25.1f && Abs(z - Curtain.BreachZ) > 1.6f);
+        Kit.Floor(s, WardHalf, WardHalf + 9, Curtain.BreachZ - 6, Curtain.BreachZ + 6, .3f, (x, z) => Breach.Snow(x, z) - 2.4f * Relief.Smooth(25, 29, x) - .2f, (x, z) => new(.8f, .8f, 0, 1), (x, z) => x < 25.1f && Abs(z - Curtain.BreachZ) > 1.6f);
     }
 }
