@@ -106,4 +106,54 @@ static class Ground
         var dust = Dsp.Pink(seconds, dice).Low(2600).High(300).Shape(t => Pow(Sin(PI * Pow(t / seconds, .4)), 1.5)); y.Mix(dust.Level(1), 0, .13);
         return y.Drive(1.5).Walls(dice, .2, .01, .11, 12, 2600).Fade(.001, .3);
     }
+
+    /// <summary>Old bones that a boot goes through: hollow, dry and light, each with its own length, and a few that roll on over the stone.</summary>
+    public static double[] Bones(Dice dice)
+    {
+        double seconds = 1.1, at = .004; var y = Dsp.New(seconds); int count = 5 + dice.Pick(5);
+        for (int k = 0; k < count; k++)
+        {
+            // A long bone is a tube: it rings like a bar and sounds like a flute that has been stopped. It rocks on its two ends until it lies.
+            double hz = 470 * Pow(3.4, dice.Unit()), power = Pow(.80, k) * dice.Between(.5, 1), gap = dice.Between(.035, .075); double[] bar = [1, 2.76, 5.40]; var bone = new List<Mode> { new(hz * .62, .020, .7) };
+            for (int m = 0; m < bar.Length; m++) bone.Add(new(hz * bar[m] * dice.Around(1.03), .024 / (1 + .9 * m), 1 / (1 + .8 * m))); int rocks = 1 + dice.Pick(4); double t = at;
+            for (int r = 0; r < rocks && t < seconds - .1; r++) { y.Mix(Dsp.Ring(Steel.Chatter(dice, .012, 1, .01, .00016), .09, bone).Level(1), t, power * Pow(.62, r)); y.Mix(Steel.Snap(dice, 1800, 8000, .0012, .012), t, .3 * power * Pow(.62, r)); t += gap * Pow(.80, r); }
+            at += dice.Between(.012, .075) * (1 + .22 * k);
+        }
+        y.Mix(Steel.Weight(dice, 150, 90, .02, .12, .6), 0, .22).Mix(Grains(dice, .5, 700, 1500, 8000, .0012, t => Exp(-t / .16)).Level(1), .01, .16);
+        return y.High(240).Drive(1.15).Walls(dice, .14, .008, .06, 9, 4200).Fade(.0005, .2);
+    }
+
+    /// <summary>Old oak gives way: it groans for a moment, cracks along its grain, and boards fall on stone.</summary>
+    public static double[] Timber(Dice dice)
+    {
+        double seconds = 2.2, crack = dice.Between(.10, .18); var y = Dsp.New(seconds);
+        List<Mode> Board(double low) { var plank = new List<Mode>(); foreach (var (r, g) in new[] { (1.0, 1.0), (1.63, .9), (2.6, .8), (3.7, .6), (5.4, .45), (8.1, .3), (12, .2) }) plank.Add(new(low * r * dice.Between(.95, 1.05), .26 / (1 + low * r / 520) + .022, g * dice.Around(1.4))); return plank; }
+        y.Mix(Creak(dice, .34, 190, 520).Level(1), 0, .42);
+        // The grain tears in steps, fast at first. Every step is a snap with the whole board behind it.
+        double at = crack, gap = .007; for (int k = 0; k < 26 + dice.Pick(10); k++) { double p = Pow(.92, k) * dice.Between(.3, 1); y.Mix(Steel.Snap(dice, 1100, 10000, .0012 + .001 * dice.Unit(), .02), at, .8 * p).Mix(Dsp.Ring(Steel.Chatter(dice, .01, 1, .01, .0002), .25, Board(dice.Between(300, 760))).Level(1), at, .6 * p); at += gap * dice.Between(.5, 1.8); gap *= 1.16; }
+        y.Mix(Steel.Weight(dice, 140, 60, .04, .25, .3), crack, .3);
+        // Then the pieces come down, turn over and lie.
+        for (int k = 0; k < 5 + dice.Pick(3); k++) { double t = crack + .22 + 1.0 * Pow(dice.Unit(), 1.2), p = dice.Between(.3, .8) * (1 - .3 * t); var board = Board(dice.Between(180, 460)); y.Mix(Dsp.Ring(Steel.Chatter(dice, .3, 2 + dice.Pick(4), dice.Between(.05, .11), .0004), .5, board).Level(1), t, p).Mix(Steel.Snap(dice, 1200, 6000, .002, .02), t, .2 * p); }
+        y.Mix(Grains(dice, .8, 200, 1800, 8000, .002, t => Exp(-t / .25)).Level(1), crack + .03, .14);
+        return y.High(70).Drive(1.3).Walls(dice, .12, .008, .06, 9, 3800).Fade(.001, .3);
+    }
+
+    /// <summary>A laid table goes over: pewter plates that ring and spin down, clay that breaks, and spoons.</summary>
+    public static double[] Dishes(Dice dice)
+    {
+        double seconds = 2.4; var y = Dsp.New(seconds);
+        for (int k = 0; k < 4 + dice.Pick(3); k++)
+        {
+            // Pewter is soft: it clanks and hardly sings. A plate on its rim rolls round faster and faster until it lies flat.
+            double at = .01 + .6 * Pow(dice.Unit(), 1.4), p = dice.Between(.4, 1), low = dice.Between(360, 780); var plate = Steel.Plate(dice, low, .24, 30); y.Mix(Dsp.Ring(Steel.Chatter(dice, .02, 3, .006, .00016), .4, plate).Level(1), at, .7 * p);
+            if (dice.Unit() < .6) { var spin = Dsp.New(1.3); double t = .10, gap = dice.Between(.085, .12), g = .5; while (gap > .012 && t < 1.25) { spin.Push(t, .0002, g * dice.Between(.8, 1.2)); t += gap; gap *= .90; g *= .955; } y.Mix(Dsp.Ring(spin, 1.5, plate).Level(1), at, .38 * p); }
+        }
+        for (int k = 0; k < 3 + dice.Pick(3); k++)
+        {
+            // Clay is one dull knock and then many small bright ones.
+            double at = .03 + .7 * dice.Unit(), p = dice.Between(.4, .9), hz = dice.Between(480, 980); y.Mix(Dsp.Ring(Steel.Chatter(dice, .01, 1, .01, .0003), .15, [new(hz, .045, 1), new(hz * 1.9, .032, .8), new(hz * 3.3, .02, .5)]).Level(1), at, .7 * p).Mix(Steel.Snap(dice, 1500, 9000, .002, .02), at, .5 * p);
+            for (int j = 0; j < 7; j++) { double shard = dice.Between(1100, 3600); y.Mix(Dsp.Ring(Steel.Chatter(dice, .03, 1 + dice.Pick(3), .012, .00008), .12, [new(shard, .035, 1), new(shard * 1.7, .022, .6), new(shard * 2.6, .014, .4)]).Level(1), at + .02 + .35 * Pow(dice.Unit(), 1.6), .22 * p * dice.Between(.3, 1)); }
+        }
+        return y.Mix(Steel.Weight(dice, 150, 70, .04, .3, .8), 0, .3).Drive(1.25).Walls(dice, .16, .01, .09, 10, 4200).Fade(.0005, .3);
+    }
 }
