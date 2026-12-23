@@ -32,8 +32,7 @@ public sealed partial class NavMesh
         public readonly float At = at, Lo = lo, Hi = hi;
         public readonly int Side = side;
         public readonly bool Climbs = climbs;
-        public int CornerVersion = -1;
-        public bool LoCorner, HiCorner;
+        public bool CornersKnown, LoCorner, HiCorner;
     }
 
     // Split every walking height inside the tile into rectangles where the grown solids leave room to stand.
@@ -151,8 +150,8 @@ public sealed partial class NavMesh
     // Cover the floors minus the blocked areas with rectangles whose edges are edges of the input.
     private static void Fill(List<Rect> floors, List<Rect> blocked, Action<Rect> add)
     {
-        var xs = Edges(floors, blocked, r => r.X0, r => r.X1);
-        var zs = Edges(floors, blocked, r => r.Z0, r => r.Z1);
+        var xs = Edges(floors, blocked, false);
+        var zs = Edges(floors, blocked, true);
         int w = xs.Length - 1, d = zs.Length - 1;
         if (w < 1 || d < 1) return;
         var free = new bool[w * d];
@@ -176,8 +175,18 @@ public sealed partial class NavMesh
                 free.AsSpan(z * w + x0, x1 - x0).Fill(value);
         }
 
-        static float[] Edges(List<Rect> a, List<Rect> b, Func<Rect, float> low, Func<Rect, float> high) =>
-            [.. a.Concat(b).SelectMany(r => new[] { low(r), high(r) }).Distinct().Order()];
+        static float[] Edges(List<Rect> floors, List<Rect> blocked, bool alongZ)
+        {
+            var edges = new float[2 * (floors.Count + blocked.Count)];
+            int count = 0;
+            foreach (var r in floors) (edges[count++], edges[count++]) = alongZ ? (r.Z0, r.Z1) : (r.X0, r.X1);
+            foreach (var r in blocked) (edges[count++], edges[count++]) = alongZ ? (r.Z0, r.Z1) : (r.X0, r.X1);
+            Array.Sort(edges);
+            count = 0;
+            foreach (float edge in edges)
+                if (count == 0 || edge != edges[count - 1]) edges[count++] = edge;
+            return edges[..count];
+        }
     }
 
     private void Connect((int X, int Z) key, Tile tile)
@@ -262,7 +271,10 @@ public sealed partial class NavMesh
                 float middle = (from + to) / 2;
                 if (b.Ramp || Rise(middle) <= Tolerance) return true;
                 var (x, z) = alongZ ? (at + side * StepMargin, middle) : (middle, at + side * StepMargin);
-                return Array.Exists(near, c => c.Contains(x, z) && MathF.Abs(c.Height(x, z) - b.Height(x, z)) <= Tolerance);
+                // A lambda here would put every pair of neighbours on the heap.
+                foreach (var c in near)
+                    if (c.Contains(x, z) && MathF.Abs(c.Height(x, z) - b.Height(x, z)) <= Tolerance) return true;
+                return false;
             }
 
             // Whether a third height touches the end of a step or of the way onto a ramp. The motor takes one step at

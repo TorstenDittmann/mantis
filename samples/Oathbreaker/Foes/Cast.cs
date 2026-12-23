@@ -31,5 +31,10 @@ internal static class Cast
     private static void Thrall(World world, string id, Kind kind, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, kind) { Mind = new ThrallMind(new(at, yaw), seed) });
     private static void Brother(World world, string id, Kind kind, Vector3 at, float yaw, int seed, (Vector3, Vector3) room) => world.Foes.Add(new(id, at, yaw, kind) { Mind = new BrotherMind(new(at, yaw) { After = id + "-met", Sees = 17, Room = room }, seed) });
     private static void Sleeper(World world, string id, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .8f }, seed) });
-    private static void Hanger(World world, string id, Vector3 at, float yaw, int seed) => world.Foes.Add(new(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .7f, Hangs = -Vector3.UnitY, Sees = 9, View = 100 }, seed) });
+    private static void Hanger(World world, string id, Vector3 at, float yaw, int seed)
+    {
+        var it = new Fighter(id, at, yaw, Strigoi.Kind) { Mind = new StrigoiMind(new(at, yaw) { Hears = .7f, Hangs = -Vector3.UnitY, Sees = 9, View = 100 }, seed) };
+        // It holds on from the start. While a scene plays nobody thinks, and it would fall.
+        Prowl.Of(it).Cling(it, at, -Vector3.UnitY, Turn.Heading(yaw)); world.Foes.Add(it);
+    }
 }

@@ -7,9 +7,9 @@ static class Sheet
     /// <summary>
     /// A sheet with a thickness. u runs across and v along it, both from 0 to 1. Cloth is cut where keep falls below zero,
     /// so torn hems have real edges and real shadows. Where it is not lined it has no side toward the body, which nobody sees
-    /// (u runs from the front to the left and v down).
+    /// (u runs from the front to the left and v down). Fray collects loose threads of that length along every cut below that share of the sheet.
     /// </summary>
-    public static Hide Cut(int columns, int rows, Func<float, float, Vector3> shape, float thick, Func<float, float, float>? keep = null, bool closed = false, Func<float, float>? rowAt = null, Func<float, float, bool>? lined = null)
+    public static Hide Cut(int columns, int rows, Func<float, float, Vector3> shape, float thick, Func<float, float, float>? keep = null, bool closed = false, Func<float, float>? rowAt = null, Func<float, float, bool>? lined = null, float loose = 0, List<Hide>? fray = null, float below = .33f)
     {
         const float E = .002f; Vector3 At(float u, float v) => shape(closed ? u - Floor(u) : Math.Clamp(u, 0, 1), Math.Clamp(v, 0, 1));
         // Metres across and along, so that a weave keeps its size.
@@ -35,11 +35,25 @@ static class Sheet
         foreach (var (a, b) in edges.Values)
         {
             if (same[a] == same[b]) continue; var along = at[b] - at[a]; if (along.LengthSquared() < 1e-14f) continue; var o = Vector3.Normalize(Vector3.Cross(along, normal[a] + normal[b])); int s = P.Count;
+            if (fray != null && uv[a].Y > below) fray.Add(Threads(at[a], at[b], normal[a], normal[b], o, loose, i: fray.Count));
             // The rim swells a little, like a hem or a turned edge.
             foreach (int v in (int[])[a, b]) { P.Add(at[v] + normal[v] * (thick / 2)); N.Add(Vector3.Normalize(o + normal[v] * .8f)); P.Add(at[v] + o * (thick * .35f)); N.Add(o); P.Add(at[v] - normal[v] * (thick / 2)); N.Add(Vector3.Normalize(o - normal[v] * .8f)); for (int k = 0; k < 3; k++) T.Add(new(uv[v].X * wide, uv[v].Y * tall)); }
             I.AddRange([s, s + 1, s + 3, s + 1, s + 4, s + 3, s + 1, s + 2, s + 4, s + 2, s + 5, s + 4]);
         }
         return Compact(new() { At = [.. P], Normal = [.. N], Uv = [.. T], Index = [.. I] });
+    }
+
+    // Threads that hang out of a cut, as a card whose second coordinate runs from 0 at the cloth to 1 at the tips.
+    static Hide Threads(Vector3 a, Vector3 b, Vector3 na, Vector3 nb, Vector3 outward, float length, int i)
+    {
+        float l = length * (.55f + .9f * Forms.Hash(i, 3, 1)), x = i * .173f % 7, wide = Vector3.Distance(a, b) * 1.15f; Vector3 Way(Vector3 n, int k) { var d = outward * .75f - Vector3.UnitY * .8f + n * (.5f * (Forms.Hash(i + k, 5, 2) - .35f)); return Vector3.Normalize(d) * l; }
+        Vector3 wa = Way(na, 0), wb = Way(nb, 1); return Card([a - wa * .15f, b - wb * .15f, a + wa * .5f + na * (l * .06f), b + wb * .5f + nb * (l * .06f), a + wa * .95f, b + wb * .95f], [na, nb, na, nb, na, nb], x, wide);
+    }
+    /// <summary>A strip of points in pairs, seen from both sides, for fibres. Across it is in metres and along it runs from 0 to 1.</summary>
+    public static Hide Card(Vector3[] pairs, Vector3[] normals, float from, float wide)
+    {
+        int rows = pairs.Length / 2; var index = new List<int>(); for (int j = 0; j + 1 < rows; j++) { int a = j * 2; index.AddRange([a, a + 1, a + 3, a, a + 3, a + 2, a, a + 3, a + 1, a, a + 2, a + 3]); }
+        return new() { At = pairs, Normal = normals, Uv = [.. pairs.Select((_, i) => new Vector2(from + i % 2 * wide, i / 2 / (rows - 1f)))], Index = [.. index] };
     }
 
     static void Trim(List<Vector2> uv, List<int> tri, Func<float, float, float> keep)
