@@ -129,6 +129,13 @@ return await Check.Run(() =>
         Check.Equal("360:reversed 720:reversed", Timeline(frames));
     }
     {
+        // The light walks behind the bather before the camera draws back to the cheapest level of detail.
+        var (_, frames) = Replay("Onsen", 1500);
+        Check.Equal("450:light 1110:camera", Timeline(frames, "objectId"));
+        Check.That((double)State(frames, 300)["light"]!["behind"]! == 0 && (double)State(frames, 900)["light"]!["behind"]! == 1, "Onsen light");
+        Check.That((int)State(frames, 900)["camera"]!["detail"]! == 0 && (int)State(frames, 1500)["camera"]!["detail"]! == 2, "Onsen detail");
+    }
+    {
         var (_, frames) = Replay("Meridian", 960);
         // The second walk repeats the camera path under the sunset light.
         Check.That(Same(State(frames, 0), State(frames, 960)) && (string?)State(frames, 240)["sun"] == "noon", "Meridian loop");
@@ -380,7 +387,7 @@ return await Check.Run(() =>
         Check.That(!Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

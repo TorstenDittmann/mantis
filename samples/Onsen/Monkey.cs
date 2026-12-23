@@ -50,7 +50,7 @@ internal sealed class Monkey
         [
             Build(face, ears, 26, 1, 0),
             Build(Wrap(Skull, Vector3.Zero, .02f, .125f, 150, 110, FaceColor), Ears(14), 11, .4f, 4),
-            Build(Wrap(Skull, Vector3.Zero, .02f, .125f, 76, 56, FaceColor), Ears(7), 5, .12f, 2)
+            Build(Wrap(Skull, Vector3.Zero, .02f, .125f, 76, 56, FaceColor), Ears(7), 6, .3f, 2)
         ];
         Eye = Ball(EyeSize, 40, d =>
         {

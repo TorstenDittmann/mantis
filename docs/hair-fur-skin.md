@@ -35,7 +35,7 @@ var look = new PbrMaterial(new(.23f, .12f, .06f, 1), 0, .3f) { Hair = new HairSh
 var strands = HairStrands.Scatter(scalp, 20_000, density: v => v.Color.W)
     .Select(root => new HairStrand(Comb(root), Width: .0004f) { Root = new(.6f) }).ToArray();
 Mesh near = HairStrands.Build(strands, look);
-Mesh far = HairStrands.Build(strands, look, keep: .1f, segments: 2);
+Mesh far = HairStrands.Build(strands, look, keep: .3f, segments: 2);
 ```
 
 `Comb` is yours: it returns the points of one hair from root to tip.
@@ -71,10 +71,18 @@ Hair costs triangles, and fur costs pixels, because each shell covers the ones b
 
 - `keep` builds fewer strands and makes them wider, so the hair stays as dense. Every share contains the smaller ones, so nothing jumps to another place.
 - `segments` straightens strands. Two are enough for a head that is 100 pixels high.
-- 24 to 32 shells for a portrait, about 10 across a room and 4 or 5 beyond.
+- 24 to 32 shells for a portrait, about 10 across a table and 6 beyond.
 - Four shells are enough to cast the shadow of a coat. Draw them in a batch with `RenderPass.Shadow` and the coat itself with `RenderPass.Color`.
 
-@@COST@@
+In [Onsen](../samples/Onsen), five monkeys seen from 3.6 m or more at 1280 × 720 took these times. The times come from Mesa's software driver on a shared cloud machine, so compare them with each other only:
+
+| Level of detail | Shells, strands | Triangles in view | Opaque pass | Frame |
+| --- | --- | ---: | ---: | ---: |
+| 0, for a portrait | 26, all | 13.2 million | 1853 ms | 5754 ms |
+| 1, from 1.15 m | 11, 40 % | 4.4 million | 738 ms | 2380 ms |
+| 2, from 2.6 m | 6, 30 % with two segments | 2.3 million | 446 ms | 1709 ms |
+
+Most of the cost is geometry. In the portrait, the light of skin and hair itself added 6 % to the opaque pass and 3 % to the frame, compared with the same meshes as hard surfaces.
 
 Materials without `Scatter` and `Hair` cost what they did before. The renderer compiles the light of skin and hair only into the programs that draw them.
 

@@ -6,8 +6,10 @@
 - [Onsen](../../samples/Onsen) is a moving portrait in front light, in backlight and from afar.
 - Only programs that draw skin or hair contain their code. The lit template changed, so all samples with surface functions were prepared again. Other projects with surface functions need one `mantis prepare`.
 
-@@COST@@
+Five monkeys from afar took 5754 ms a frame at the portrait's level of detail and 1709 ms at the one for that distance. In the portrait, the light of skin and hair added 3 % to the frame. Both are from Mesa's software driver, so only the ratios count.
 
-Verified on Linux x64 with llvmpipe and Chromium's SwiftShader: `HairTests`, `PbrMaterialTests` and `dotnet run tests/hair-skin-smoke.cs`, which compares both models with a scalar reference on both hosts.
+Also fixed: spot lights with an outer angle above 45 degrees drew shadow stripes on empty floors, because the bias stopped growing with the cone. `local-lights-smoke` covers it.
+
+Verified on Linux x64 with llvmpipe and Chromium's SwiftShader: `HairTests`, `PbrMaterialTests` and `dotnet run tests/hair-skin-smoke.cs`, which compares both models with a scalar reference on both hosts. The smoke tests for materials, surfaces, shadows, impostors, weather, water, fog, reflections and baked light pass.
 
 Not done: scattering across the screen, hair that simulates or collides by itself, and physical hardware.
