@@ -188,6 +188,13 @@ internal static class Radu
     // ------------------------------------------------------------------ the morning
 
     private static Move Swift(Move move, float by, float damage, Heft heft = Heft.Heavy) { var m = move.Stretch(by); return m with { Cuts = [.. m.Cuts.Select(c => c with { Damage = damage, Heft = heft })] }; }
+    // The free arm stays before his face, however deep he bends.
+    private static Move Dazzled(Move move)
+    {
+        static Vector3 Face(Vector3 hips, float pelvis, float chest) { pelvis *= PI / 180; chest *= PI / 180; return hips + V(0, .15f * Cos(pelvis) + .55f * Cos(chest), .15f * Sin(pelvis) + .55f * Sin(chest)); }
+        var usual = Face(V(-.01f, .880f, -.05f), 12, 24);
+        return move with { Keys = [.. move.Keys.Select(k => k.Fist != null || k.Hips is not { } hips ? k : k with { Fist = V(.05f, 1.62f, .34f) + (Face(hips, k.Pelvis?.Y ?? 12, k.Chest?.Y ?? 24) - usual) with { X = 0 } })] };
+    }
     // A longer breath at the top of a blow.
     private static Move Wait(Move move, float at, int more)
     {
@@ -232,7 +239,7 @@ internal static class Radu
     public static readonly Kind Burning = Duel with
     {
         Weight = 2, Walk = 1.8f, Run = 4.2f, Sprint = 6, Turning = 9, StanceBack = 6, Stand = Blind, Guard = Blind, CanGuard = false, Dash = Sweeps, Feet = (V(.15f, .20f, 6), V(-.16f, -.22f, -44)), Track = .085f,
-        Moves = Kind.Book(Flare, Flare2, Flare3, Flare4, Plunge, Point, Later, Wings, Veil),
+        Moves = Kind.Book([.. new[] { Flare, Flare2, Flare3, Flare4, Plunge, Point, Later, Wings }.Select(Dazzled), Veil]),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "flare", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "plunge", [(Act.SpecialB, When.Stand)] = "flare3", [(Act.SpecialC, When.Stand)] = "wings", [(Act.Dodge, When.Stand)] = "veil" },
     };
 }
