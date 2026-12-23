@@ -125,6 +125,12 @@ sealed class Solid
         T[] Pick<T>(T[] all) { if (all.Length == 0) return all; var some = new T[n]; for (int i = 0; i < map.Length; i++) if (map[i] >= 0) some[map[i]] = all[i]; return some; }
         (At, Out, Edge, Open, Id, Mix) = (Pick(At), Pick(Out), Pick(Edge), Pick(Open), Pick(Id), Pick(Mix)); Index = [.. Index.Select(i => map[i])]; return this;
     }
+    /// <summary>The same sheet with a second side behind it.</summary>
+    public Solid Doubled(float thick) => new()
+    {
+        Name = Name, At = [.. At.Select((p, i) => p + Out[i] * thick / 2), .. At.Select((p, i) => p - Out[i] * thick / 2)], Out = [.. Out, .. Out.Select(o => -o)], Edge = [.. Edge, .. Edge], Id = [.. Id, .. Id], Mix = [.. Mix, .. Mix], Error = Error,
+        Index = [.. Index, .. Enumerable.Range(0, Index.Length).Select(i => At.Length + Index[i % 3 == 0 ? i : i % 3 == 1 ? i + 1 : i - 1])],
+    };
     public Solid Copy(string name) => new() { Name = name, At = [.. At], Out = [.. Out], Index = [.. Index], Edge = [.. Edge], Open = [.. Open], Id = [.. Id], Mix = [.. Mix], Error = Error };
 
     /// <summary>How much of the open sky each point sees within reach, with the stones around it in the way.</summary>

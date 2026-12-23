@@ -135,5 +135,42 @@
         ]
       }
     }
+  },
+  "environments": {
+    "night_open": {
+      "source": "night/skies/night.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_dawn": {
+      "source": "night/skies/dawn.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_hall": {
+      "source": "night/skies/hall.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_hall_dawn": {
+      "source": "night/skies/hall_dawn.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_chapel": {
+      "source": "night/skies/chapel.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_crypt": {
+      "source": "night/skies/crypt.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_gate": {
+      "source": "night/skies/gate.hdr",
+      "size": 64,
+      "samples": 768
+    }
   }
 }

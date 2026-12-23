@@ -5,7 +5,8 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-/// <summary>Falling snow around the eye. The flakes keep their places in the world, fly with the wind and stay out from under roofs.</summary>
+/// <summary>Falling snow around the eye. The flakes keep their places in the world, fly with the wind and stay out from under roofs. Under the roofs the same
+/// flakes are motes of dust that hang in the air and show where light falls through it.</summary>
 internal sealed class Snowfall
 {
     private const int Flakes = 5200, Across = 128, Down = 384;
@@ -66,5 +67,12 @@ internal sealed class Snowfall
         Vector3 near = new(12, 8, 12), far = new(44, 20, 44); var eye = sight.Eye;
         scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, [new(Matrix4x4.CreateScale(near), new(1, 0, 0, 0)), new(Matrix4x4.CreateScale(far), new(1.9f, 0, 0, 0))])
             { Passes = RenderPass.Transparent, Bounds = new(eye - far, eye + far), Id = "snow" });
+    }
+
+    public void Dust(Scene scene, in Sight sight, float amount)
+    {
+        if (amount <= .01f) return;
+        var look = _look.With("carry", new Vector4(sight.Seconds * .035f, sight.Seconds * .012f, sight.Seconds * .021f, .02f)).With("gust", new Vector4(.03f, 1, .02f, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, 0));
+        var size = new Vector3(13, 8, 13); scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, [new(Matrix4x4.CreateScale(size), new(.42f, 0, 0, 0))]) { Passes = RenderPass.Transparent, Bounds = new(sight.Eye - size, sight.Eye + size), Id = "dust" });
     }
 }

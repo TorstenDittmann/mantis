@@ -16,7 +16,8 @@ internal sealed class GreatHall(Ruin ruin)
 
     private static Dictionary<string, Carving> Carvings()
     {
-        var all = Fittings.Load("hall").Concat(Fittings.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (var (name, piece) in Fittings.Load("fittings")) all[name] = piece.With(Finish.Fitting); return all;
+        var all = Fittings.Load("hall").Concat(Fittings.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (var (name, piece) in Fittings.Load("fittings")) all[name] = piece.With(Finish.Fitting);
+        foreach (var (name, piece) in Fittings.Load("cloth")) all[name] = piece.With(name == "pole" ? Finish.Fitting : name.StartsWith("runner") ? Finish.Carpet : Finish.Banner); return all;
     }
     private static List<Batch> Panes()
     {
@@ -59,14 +60,15 @@ internal sealed class GreatHall(Ruin ruin)
 
     public void Draw(Scene scene, World world, in Sight sight)
     {
+        // The light through the rose window turns with the sun, and with it the picture on the floor.
+        float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend); (scene.Globals ??= Finish.Shared())["beam"] = new(up < .06f ? Night.ToRose : Daybreak.ToSun(up), up);
         Follow(); _stones.AppendTo(scene); _rubble.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(_fires); float blend = sight.Blend;
         foreach (var group in ruin.Pieces.Where(l => !l.Rests).GroupBy(l => l.Name)) { var levels = _kit[group.Key].Levels; scene.Batches.Add(new(levels[Math.Min(1, levels.Length - 1)], [.. group.Select(l => new Instance(l.Place(blend), l.Tint))])); }
-        // Boards over the vault keep the sky out until a bay falls.
-        scene.Batches.Add(new(Boards, [.. Rim, .. Lids.Where(l => l.Pillar < 0 || !ruin.Open(l.Pillar)).Select(l => l.Board)]));
+        // Boards over the vault keep the sky out until a bay falls. After that the rafters and the gables show over it.
+        if (world.Level.Holes.Count == 0) scene.Batches.Add(new(Boards, [.. Rim, .. Lids]));
     }
     private static Instance Board(float west, float east, float bottom, float top, float north, float south) => new(CreateScale(east - west, top - bottom, south - north) * CreateTranslation((west + east) / 2, (bottom + top) / 2, (north + south) / 2), Vector4.One);
     private static readonly Instance[] Rim = [Board(-15.9f, -15.7f, 19.4f, 22.3f, HallNorth, HallSouth), Board(15.7f, 15.9f, 19.4f, 22.3f, HallNorth, HallSouth), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallNorth - .9f, HallNorth - .7f), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallSouth + .7f, HallSouth + .9f)];
-    private static readonly (int Pillar, Instance Board)[] Lids = [(-1, Board(-15.8f, 15.8f, 22.24f, 22.36f, HallSouth - 4, HallSouth + .8f)), (-1, Board(-15.8f, 15.8f, 22.24f, 22.36f, HallNorth - .8f, HallNorth + 8)),
-        .. Enumerable.Range(0, 10).Select(p => { var foot = HallStones.Foot(p); return (p, Board(foot.X < 0 ? -15.8f : 0, foot.X < 0 ? 0 : 15.8f, 22.24f, 22.36f, foot.Z - 4, foot.Z + 4)); })];
+    private static readonly Instance[] Lids = [Board(-15.8f, 15.8f, 22.24f, 22.36f, HallNorth - .8f, HallSouth + .8f)];
     private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
 }

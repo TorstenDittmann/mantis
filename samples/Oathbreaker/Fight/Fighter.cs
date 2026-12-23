@@ -88,6 +88,8 @@ internal sealed class Fighter
     public Climb? Climb => _climb;
     /// <summary>The ticks since <see cref="Doing"/> last changed.</summary>
     public int Since { get; private set; }
+    /// <summary>How far the body has burnt to ash: 0 for whole, black and glowing up to a third, then full of holes, and at 1 nothing is left.</summary>
+    public float Ash { get; set; }
     /// <summary>What it performs, and how far it is. <see cref="Kind.Film"/> gives the pose for any tick, also one that is still to come.</summary>
     public Move? Motion { get; private set; }
     public float At { get; private set; }
@@ -728,7 +730,7 @@ internal sealed class Fighter
         }
         if (was < pair.Wound && At >= pair.Wound)
         {
-            Health -= pair.Damage; Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
+            Health = Max(Health - pair.Damage, Min(Health, Floor)); Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
         }
         if (Health <= 0 && At >= pair.Loose) { _partner = null; by._partner = null; _dies = (Kind.Film(pair.Theirs), At); Fell(world, Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw)), by.Id); return; }
         if (At >= pair.Theirs.Length) { _partner = null; _pair = null; Free(8); }
