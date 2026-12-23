@@ -75,8 +75,8 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         else if (tale.Cutscene != null) want = brisk && tale.Player.Tick > 30 ? PlayerButtons.Jump : 0;
         else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn, ref lean);
         _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet; if (_stuck == 120) _passes = _tick + 180;
-        // A fight may also leave him behind a wall. Then he begins again at the nearest point.
-        if (_stuck == 240) _next = -1;
+        // A fight may also leave him behind a wall. Then he begins again at the nearest point, and first gets away from whoever he sees past the corner.
+        if (_stuck == 240) { _next = -1; _blind = _tick + 90; }
         var command = new PlayerCommand(Math.Round(move.X, 2), Math.Round(move.Y, 2), Math.Round(turn, 3), 0, lean, want, want & ~_held, _held & ~want); _held = want; return command;
     }
 
@@ -149,8 +149,8 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         return _corner = Pack.Of(game.World).Map.FindPath(feet, goal)?.Points.FirstOrDefault(p => Vector3.Distance(p, feet) > .4f, goal) ?? goal;
     }
     // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
-    private int _passes;
-    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
+    private int _passes, _blind;
+    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return _tick >= _blind && foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 
     private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }

@@ -52,11 +52,15 @@ internal sealed class Gesture(string name, int length, params Key[] keys)
 internal static class Gestures
 {
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
-    private static readonly Stance Easy = new(0, new(.11f, .02f, 9, 0), new(-.11f, -.03f, -12, 0));
+    // Where the knight's feet stand when nothing hurries him, so that a gesture takes them up without a slide.
+    private static readonly Stance Easy = new(0, new(Weight.CalmFeet.Left, 0), new(Weight.CalmFeet.Right, 0));
+
+    /// <summary>Straight as at the oath, with the brow level. For pictures so near that the ease of his stance would carry the letters away.</summary>
+    public static readonly Gesture Upright = new("upright", 600, new Key(0) { Hips = V(0, .955f, 0), Pelvis = V(-4, 1, 0), Chest = V(-6, 4, 0), Head = V(0, 3, 0) });
 
     /// <summary>The head is bowed, and then it rises to what stands above the road.</summary>
     public static readonly Gesture LookUp = new("look-up", 150,
-        new(0) { Head = V(4, 24, 2), Chest = V(-6, 9, 0) }, new(34) { Head = V(4, 25, 2), Chest = V(-6, 9, 0), Still = true }, new(78) { Head = V(-3, -13, -1), Chest = V(-5, -2, 0) }, new(96) { Head = V(-4, -15, -1), Chest = V(-5, -3, 0), Still = true });
+        new(0) { Hips = V(0, .955f, 0), Pelvis = V(-4, 1, 0), Head = V(4, 24, 2), Chest = V(-6, 9, 0) }, new(34) { Head = V(4, 25, 2), Chest = V(-6, 9, 0), Still = true }, new(78) { Head = V(-3, -13, -1), Chest = V(-5, -2, 0) }, new(96) { Head = V(-4, -15, -1), Chest = V(-5, -3, 0), Still = true });
 
     /// <summary>On watch: both feet planted, the sword upright in the snow before him, and the head sunk on the chest.</summary>
     public static readonly Gesture Watch = new("watch", 600,
@@ -85,8 +89,8 @@ internal static class Gestures
         new(0) { Hips = V(-.02f, .505f, -.09f), Pelvis = V(-6, 8, 0), Chest = V(-6, 15, 0), Head = V(0, 31, 2), Grip = V(-.08f, .95f, .43f), Tip = V(0, -1, .04f), Edge = V(.72f, 0, .70f), ElbowR = .40f, Fist = V(.19f, .69f, .40f), Board = V(.85f, .10f, .5f) },
         new(14) { Hips = V(.00f, .53f, .00f), Chest = V(-6, 24, 0), Head = V(0, 6, 0), Grip = V(-.08f, .95f, .43f), Tip = V(0, -1, .03f), Edge = V(.72f, 0, .70f), ElbowR = .40f },
         new(44) { Hips = V(.01f, .86f, .06f), Pelvis = V(-5, 9, 0), Chest = V(-8, 13, 0), Head = V(0, 3, 0), Grip = V(-.29f, .82f, .32f), Tip = V(.38f, -.55f, .74f), Edge = V(.2f, -.7f, .5f), ElbowR = .3f },
-        new(76) { Hips = V(0, .955f, 0), Pelvis = V(-4, 1, 0), Chest = V(-6, 4, 0), Head = V(0, 3, 0), Grip = V(-.31f, .80f, .10f), Tip = V(-.10f, -.52f, .85f), Edge = V(0, -.85f, -.5f), Fist = V(.27f, .98f, .24f), Board = V(.80f, .05f, .6f), Still = true })
-    { Plants = true, Feet = [new(0, new(.12f, .33f, 6, 0), new(-.12f, -.42f, -8, 1.12f)), new(24, new(.12f, .33f, 6, 0), new(-.12f, -.36f, -8, .7f)), new(72, new(.11f, .05f, 9, 0), new(-.11f, .0f, -12, 0))] };
+        new(76) { Hips = V(-.008f, .974f, 0), Pelvis = V(-4, 0, 1), Chest = V(-5, 2, -.5f), Head = V(1, 4, 0), Grip = V(-.350f, .785f, .070f), Tip = V(-.05f, -.66f, .75f), Edge = V(0, -.75f, -.66f), ElbowR = -.24f, Fist = V(.315f, .905f, .17f), Board = V(.90f, .02f, .42f), BoardUp = V(0, .93f, -.36f), Still = true })
+    { Plants = true, Feet = [new(0, new(.12f, .33f, 6, 0), new(-.12f, -.42f, -8, 1.12f)), new(24, new(.12f, .33f, 6, 0), new(-.12f, -.36f, -8, .7f)), Easy with { At = 72 }] };
 
     /// <summary>Enthroned: both hands on the pommel of the sword that stands between his knees.</summary>
     public static readonly Gesture Throned = new("throned", 600,
@@ -120,9 +124,9 @@ internal static class Gestures
         new(186) { Hips = V(.02f, .845f, .09f), Pelvis = V(6, 14, 0), Chest = V(10, 32, 0), Head = V(0, 22, 0), Grip = V(-.02f, .98f, .56f), Tip = V(.10f, -.50f, .86f), Fist = V(.30f, 1.00f, .10f) },
         new(210) { Hips = V(.02f, .855f, .07f), Chest = V(12, 34, 0), Head = V(2, 26, 0), Grip = V(-.02f, .92f, .50f), Tip = V(.12f, -.62f, .76f), Still = true },
         new(290) { Hips = V(0, .950f, .02f), Pelvis = V(-4, 4, 0), Chest = V(-5, 12, 0), Head = V(0, 26, 0), Grip = V(-.29f, .83f, .16f), Tip = V(-.06f, -.76f, .64f), Edge = V(0, -.6f, -.8f), Fist = V(.27f, .96f, .22f), Still = true })
-    { Feet = [Easy, new(104, Easy.Left, Easy.Right), new(136, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(176, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(188, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(236, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(286, new(.11f, .14f, 9, 0), new(-.12f, .08f, -12, 0))] };
+    { Feet = [Easy, new(104, Easy.Left, Easy.Right), new(136, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(176, new(.13f, .12f, 6, 0), new(-.16f, -.20f, -38, 0)), new(188, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(236, new(.13f, .34f, 6, 0), new(-.16f, -.20f, -38, .25f)), new(286, new(.12f, .14f, 11, 0), new(-.12f, .07f, -15, 0))] };
 
-    public static readonly Gesture[] All = [LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend, Unfold, Relieve];
+    public static readonly Gesture[] All = [Upright, LookUp, Watch, Wake, Kneel, Rise, Throned, Ascend, Unfold, Relieve];
 
     /// <summary>The gestures side by side: OATH_STAGE=sheet with OATH_MOVE=story/kneel.</summary>
     public static SheetRow? Row(string name) => All.FirstOrDefault(g => g.Name == name) is { } gesture ? new(gesture.Move.Length, (self, t) => self.Acting = gesture.At(self.Kind, t)) : null;

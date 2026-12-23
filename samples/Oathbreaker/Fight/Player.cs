@@ -11,8 +11,11 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Player
 {
-    /// <summary>Held for this many ticks, the light button becomes a heavy blow. The first ticks of both look the same.</summary>
-    public const int HoldFor = 9;
+    /// <summary>
+    /// Held for this many ticks, the light button asks for a heavy blow. That is longer than a click, however hard someone
+    /// hammers the button, and still before the blade of a light blow comes forward.
+    /// </summary>
+    public const int HoldFor = 11;
 
     /// <summary>
     /// Mouse left strikes and held strikes hard, E strikes hard at once, mouse right guards, space dodges or climbs, shift
@@ -40,7 +43,12 @@ internal sealed class Player
 
         var (pressed, held) = (input.Pressed, input.Held); bool Down(PlayerButtons b) => (pressed & b) != 0; bool Held(PlayerButtons b) => (held & b) != 0;
         bool heavy = input.Lean > .5, strikes = Held(PlayerButtons.Fire); var act = Act.None; _held = strikes || heavy ? _held + 1 : 0;
-        if (Down(PlayerButtons.Fire)) act = Act.Light; else if (strikes && _held == HoldFor || heavy && _held == 1) act = Act.Heavy;
+        // A press belongs to one blow. The one that began this blow can still make it a heavy one, and any other waits its turn.
+        // Who keeps the button down after a light blow gets the heavy one next.
+        bool swings = hero.Doing == Doing.Moving, mine = swings && _held >= hero.Since + 2, grows = false;
+        if (Down(PlayerButtons.Fire)) act = Act.Light; else if (heavy && _held == 1) act = Act.Heavy;
+        else if (strikes && _held == HoldFor) { grows = mine; if (!mine) act = Act.Heavy; }
+        else if (strikes && _held > HoldFor && mine && hero.Motion is { Cuts.Length: > 0, Charge.Most: 0 } done && hero.At >= done.Next) act = Act.Heavy;
         if (Down(PlayerButtons.Jump)) act = Act.Dodge; else if (Down(PlayerButtons.Reload)) act = Act.Heal; else if (Down(PlayerButtons.Vault)) act = Act.Bash;
         _sprintHeld = Held(PlayerButtons.Sprint); var pace = _sprintHeld && move != default ? Pace.Sprint : move.Length() < .55f || Held(PlayerButtons.Crouch) ? Pace.Walk : Pace.Run;
 
@@ -49,7 +57,7 @@ internal sealed class Player
         else if (Lock != null) hero.Target = Lock;
         bool faces = Lock != null || hero.Target is { Alive: true } near && Vector3.Distance(near.Feet, hero.Feet) < 4.5f && (hero.Doing == Doing.Moving && hero.Motion is { Cuts.Length: > 0 } || Held(PlayerButtons.Aim));
         if (Held(PlayerButtons.Crouch) && pace == Pace.Walk) move *= .40f;
-        return new(pace == Pace.Walk && move != default ? move / Max(.55f, move.Length()) * Min(1, move.Length() / .55f) : move, pace, faces ? hero.Target?.Middle : null, act, Held(PlayerButtons.Aim), strikes || heavy, Held(PlayerButtons.Jump));
+        return new(pace == Pace.Walk && move != default ? move / Max(.55f, move.Length()) * Min(1, move.Length() / .55f) : move, pace, faces ? hero.Target?.Middle : null, act, Held(PlayerButtons.Aim), (strikes || heavy) && (mine || !swings), Held(PlayerButtons.Jump), grows);
     }
 
     private void LockOn(World world, Fighter hero, in PlayerCommand input, Vector3 view, Vector3 right)
