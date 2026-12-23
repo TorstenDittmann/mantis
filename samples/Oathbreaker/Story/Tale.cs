@@ -140,7 +140,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// </summary>
     public PlayerCommand Read(PlayerCommand input)
     {
-        Clock++; Age++; Moved = false; world.Cues.Clear();
+        world.Time = ++Clock; Age++; Moved = false; world.Cues.Clear();
         double x = Math.Abs(input.MoveX), y = Math.Abs(input.MoveY);
         if (x + y > 0) Pad = x is not (0 or 1) && Math.Abs(x - Math.Sqrt(.5)) > .01 || y is not (0 or 1) && Math.Abs(y - Math.Sqrt(.5)) > .01;
         var pressed = input.Pressed; var last = _last; _last = input;
@@ -317,6 +317,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         }
         foreach (var writing in Script.Writings)
         {
+            // What nobody has read yet gleams now and then, so that it is seen from the way past it.
+            if ((Clock + (writing.Id.Length * 41)) % 170 == 0 && !danger && !world.Facts.Contains("read-" + writing.Id) && Vector3.Distance(writing.At, feet) < 15) world.Say("gleam", writing.At + writing.Gleam);
             if (Vector3.Distance(writing.At, feet) > 1.7f || danger) continue;
             Offer = "Read"; if (use) { (Reading, ReadingSince) = (writing, Clock); world.Facts.Add("read-" + writing.Id); world.Say("page", writing.At); }
             return;
@@ -449,7 +451,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Back()
     {
-        if (Page == Page.Options || Page == Page.Controls) { bool settings = Page == Page.Options; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == (settings ? "Settings" : "Controls"))); Save(); }
+        if (Page == Page.Options || Page == Page.Controls || Page == Page.Anew) { string came = Page == Page.Anew ? "Begin" : Page.Name; Open(_under ?? Page.Pause); Focus = Math.Max(0, Array.FindIndex(Rows, r => r.Text == came)); Save(); }
         else if (Page == Page.Title || Page == Page.End) { int leave = Rows.Length - 1; if (Focus == leave) Leave(); else Focus = leave; }
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }

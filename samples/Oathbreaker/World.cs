@@ -26,6 +26,8 @@ internal sealed class World
     public World(Level? level = null) { Level = level ?? new(Yard.Chosen ? [new Yard()] : [new Outside(), new Inside()]); }
     public Level Level { get; }
     public int Tick { get; private set; }
+    /// <summary>Ticks since the game started, as <see cref="Sight.Tick"/> counts them. Unlike <see cref="Tick"/> it goes on in a menu and when the world begins again, so whatever a picture shows for a while must start from it.</summary>
+    public int Time { get; set; }
     /// <summary>The player, and everyone who fights the player.</summary>
     public Fighter Hero { get; set; } = null!;
     public List<Fighter> Foes { get; } = [];
