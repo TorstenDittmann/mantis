@@ -28,6 +28,7 @@ internal sealed class Soundscape
     private Vector3 _ear; private Fighter? _hero; private Showing _show;
     // The sound has a clock of its own, because the world stands still behind menus and begins again after death.
     private int _clock, _parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick; private bool _breathesIn, _smashed;
+    private readonly List<(string Id, int At, float Volume, Vector3 From)> _says = [];
     private Vector3 _burnAt; private float _stride, _fight; private string? _duel;
 
     public Soundscape(AudioMixer mixer)
@@ -61,7 +62,7 @@ internal sealed class Soundscape
 
     public void Reset(World world)
     {
-        _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
+        _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _says.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
     private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick, _punch, _hangs) = (0, 0, null, false, 0, 0, 0, 0, 0); _later.Clear(); _coils.Clear(); _airs.Clear(); }
@@ -73,6 +74,7 @@ internal sealed class Soundscape
         _rooms.RoofOpen = world.Facts.Contains("roof-open") ? 1 : 0; _rooms.Update(world, ear);
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
+        Talk();
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
         Unveil(world); Follow(world); Coil(world); Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
@@ -93,7 +95,7 @@ internal sealed class Soundscape
 
     public void Loops(World world, AudioLoops loops)
     {
-        if (!Dry) _music.Loops(_clock, loops); _ambience.Loops(_clock, loops);
+        Voices(loops); if (!Dry) _music.Loops(_clock, loops); _ambience.Loops(_clock, loops);
         if (_clock - _burnTick < 24 && Takes.Get("sear") is { } sear && loops.Count < AudioLoops.Limit) loops.Add("sear", _rooms.Place(new(sear, _burnAt, .8f, 3, 40), _ear));
     }
 
@@ -307,7 +309,7 @@ internal sealed class Soundscape
             case "draw": Play("draw", at, .8f, 4, 50); break;
             case "chisel": Play("chisel", at, .9f, 5, 60, priority: 5); break;
 
-            case "voice": Speak(world, cue); break;
+            case "voice": Speak(cue); break;
             case "rest": Stroke("rest"); Play("ignite", at, .5f, 4, 40, .8f); break;
             case "page": Touch("page", .7f); Stroke("page", .8f); break;
             case "died": Stroke("died", 1); _music.Rest(_clock, 4 * 60); break;
@@ -343,18 +345,40 @@ internal sealed class Soundscape
         if (Takes.Get("parry", _parries % Math.Max(1, Takes.Count("parry"))) is { } clip) _now.Add(_rooms.Place(new(clip, at, 1, 7, 140) { Priority = 8 }, _ear));
     }
 
-    // A line of the tale. Until the knight stands before him Radu speaks from every wall at once, a little after himself.
-    private void Speak(World world, in Cue cue)
+    // A line of the tale. It plays as a loop that is never allowed to come round, because then a pause holds it and a skipped scene ends it.
+    private void Speak(in Cue cue)
     {
-        if (cue.Who is not { } id || Takes.Get("say_" + id.Replace("-", "")) is not { } clip) return;
-        _spokenUntil = _clock + (int)(clip.Frames * 60L / clip.Rate) + 12; string word = id[..id.IndexOf('-')]; bool brother = word is "ilie" or "matei" or "toma" && id != "ilie-5", knight = id is "ilie-5" or "mercy-1";
-        if (Logs) Console.Error.WriteLine(FormattableString.Invariant($"cue {_clock} voice {(double)clip.Frames / clip.Rate:F2} {id}"));
+        if (cue.Who is not { } id || Said(id) is not { } clip) return;
+        _says.RemoveAll(s => s.Id == id); _says.Add((id, 0, 1, cue.At + Vector3.UnitY * 1.7f)); if (Logs) Console.Error.WriteLine(FormattableString.Invariant($"cue {_clock} voice {Script.Lines[id].Spoken / 60f:F2} {id}"));
+    }
+    private static SoundClip? Said(string id, string how = "say_") => Takes.Get(how + id.Replace("-", ""));
+    private void Talk()
+    {
+        if (_show.Paused) { if (_says.Count > 0) _spokenUntil++; return; }
+        for (int i = _says.Count - 1; i >= 0; i--)
+        {
+            var now = _says[i]; var line = Script.Lines[now.Id]; int left = line.Spoken - ++now.At; if (left > 0) _spokenUntil = _clock + left + 12;
+            // The last word may ring on, but a line that was cut short is over.
+            if (left > 0 ? _show.Line != now.Id : line.Told && _show.Scene == null) now.Volume -= .1f;
+            if (now.Volume <= 0 || left < (line.Told ? -190 : 0)) _says.RemoveAt(i); else _says[i] = now;
+        }
+    }
+    private void Voices(AudioLoops loops)
+    {
+        if (!_show.Paused) foreach (var (id, at, volume, from) in _says) if (Said(id) is { } clip) Voice(loops, clip, Script.Lines[id], at, volume, from);
+    }
+    private void Voice(AudioLoops loops, SoundClip clip, Line line, int at, float volume, Vector3 from)
+    {
+        string id = line.Id; void Add(string key, SpatialSound sound) => loops.Add($"{key}-{id}", (sound.Position == null || sound.Bus != null ? sound : _rooms.Place(sound, _ear)) with { StartOffset = at / 60f });
+        string who = line.Who, word = id[..id.IndexOf('-')]; bool near = word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun";
+        // The knight tells the beginning and the end. That is nowhere in the castle, only close to the ear.
+        if (line.Told) { Add("say", new(clip, null, .95f * volume, Group: AudioGroup.Dialogue)); return; }
         // A voice across the yard is heard from where it stands, and a little closer than it is, as in a film.
-        if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .60f, 12, 80, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .88f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
-        if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .45f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .80f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
-        // Close and dry for the words, and from the stone for the rest.
-        _now.Add(new(clip, null, .85f, Group: AudioGroup.Dialogue) { Priority = 12 });
-        for (int side = -1; side <= 1; side += 2) _later.Add((_clock + (side < 0 ? 3 : 5), new(clip, _ear + new Vector3(side * 5, 2, side), .27f, 5, 40, AudioGroup.Dialogue, side < 0 ? .985f : 1.01f) { Priority = 11, Bus = _walls.Name }));
+        if (who != Script.Radu || near) { Add("say", new(clip, null, .80f * volume, Group: AudioGroup.Dialogue)); Add("there", new(clip, from, .50f * volume, 13, 100, AudioGroup.Dialogue)); }
+        // Until the knight stands before him Radu speaks from every wall at once: close for the words, and without a voice from the stone.
+        else Add("say", new(clip, null, .85f * volume, Group: AudioGroup.Dialogue));
+        if (who == Script.Radu && Said(id, "wall_") is { } stone)
+            for (int side = -1; side <= 1; side += 2) if (side < 0 || !near) Add(side < 0 ? "left" : "right", new(stone, near ? null : _ear + new Vector3(side * 5, 2, side), (near ? .16f : .40f) * volume, 5, 40, AudioGroup.Dialogue, side < 0 ? 1 : .985f) { Bus = _walls.Name });
     }
 
     private void Step(Vector3 at, float strength, string? who)

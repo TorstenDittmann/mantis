@@ -677,144 +677,68 @@
       "path": "sound/ogg/rubble_4.ogg",
       "stream": true
     },
-    "sound_say_bell1_0": {
-      "path": "sound/ogg/say_bell1_0.ogg",
+    "sound_say_bridge1": {
+      "path": "sound/ogg/say_bridge1.ogg",
       "stream": true
     },
-    "sound_say_bridge1_0": {
-      "path": "sound/ogg/say_bridge1_0.ogg",
+    "sound_say_castle1": {
+      "path": "sound/ogg/say_castle1.ogg",
       "stream": true
     },
-    "sound_say_castle1_0": {
-      "path": "sound/ogg/say_castle1_0.ogg",
+    "sound_say_castle2": {
+      "path": "sound/ogg/say_castle2.ogg",
       "stream": true
     },
-    "sound_say_castle2_0": {
-      "path": "sound/ogg/say_castle2_0.ogg",
+    "sound_say_gate1": {
+      "path": "sound/ogg/say_gate1.ogg",
       "stream": true
     },
-    "sound_say_crypt1_0": {
-      "path": "sound/ogg/say_crypt1_0.ogg",
+    "sound_say_ilie1": {
+      "path": "sound/ogg/say_ilie1.ogg",
       "stream": true
     },
-    "sound_say_crypt2_0": {
-      "path": "sound/ogg/say_crypt2_0.ogg",
+    "sound_say_ilie2": {
+      "path": "sound/ogg/say_ilie2.ogg",
       "stream": true
     },
-    "sound_say_dawn1_0": "sound/ogg/say_dawn1_0.ogg",
-    "sound_say_dawn2_0": {
-      "path": "sound/ogg/say_dawn2_0.ogg",
+    "sound_say_ilie3": {
+      "path": "sound/ogg/say_ilie3.ogg",
       "stream": true
     },
-    "sound_say_doors1_0": "sound/ogg/say_doors1_0.ogg",
-    "sound_say_duel1_0": {
-      "path": "sound/ogg/say_duel1_0.ogg",
+    "sound_say_ilie4": {
+      "path": "sound/ogg/say_ilie4.ogg",
       "stream": true
     },
-    "sound_say_duel2_0": "sound/ogg/say_duel2_0.ogg",
-    "sound_say_gate1_0": {
-      "path": "sound/ogg/say_gate1_0.ogg",
+    "sound_say_ilieparry": {
+      "path": "sound/ogg/say_ilieparry.ogg",
       "stream": true
     },
-    "sound_say_hall1_0": {
-      "path": "sound/ogg/say_hall1_0.ogg",
+    "sound_say_openinghouse": {
+      "path": "sound/ogg/say_openinghouse.ogg",
       "stream": true
     },
-    "sound_say_hall2_0": {
-      "path": "sound/ogg/say_hall2_0.ogg",
+    "sound_say_openingmeans": {
+      "path": "sound/ogg/say_openingmeans.ogg",
       "stream": true
     },
-    "sound_say_hall3_0": {
-      "path": "sound/ogg/say_hall3_0.ogg",
+    "sound_say_openingoath": {
+      "path": "sound/ogg/say_openingoath.ogg",
       "stream": true
     },
-    "sound_say_hall4_0": {
-      "path": "sound/ogg/say_hall4_0.ogg",
+    "sound_say_openingsiege": {
+      "path": "sound/ogg/say_openingsiege.ogg",
       "stream": true
     },
-    "sound_say_ilie1_0": {
-      "path": "sound/ogg/say_ilie1_0.ogg",
+    "sound_say_openingsworn": {
+      "path": "sound/ogg/say_openingsworn.ogg",
       "stream": true
     },
-    "sound_say_ilie2_0": {
-      "path": "sound/ogg/say_ilie2_0.ogg",
+    "sound_say_openingword": {
+      "path": "sound/ogg/say_openingword.ogg",
       "stream": true
     },
-    "sound_say_ilie3_0": {
-      "path": "sound/ogg/say_ilie3_0.ogg",
-      "stream": true
-    },
-    "sound_say_ilie4_0": {
-      "path": "sound/ogg/say_ilie4_0.ogg",
-      "stream": true
-    },
-    "sound_say_ilie5_0": {
-      "path": "sound/ogg/say_ilie5_0.ogg",
-      "stream": true
-    },
-    "sound_say_ilie6_0": {
-      "path": "sound/ogg/say_ilie6_0.ogg",
-      "stream": true
-    },
-    "sound_say_ilieparry_0": {
-      "path": "sound/ogg/say_ilieparry_0.ogg",
-      "stream": true
-    },
-    "sound_say_kneel1_0": {
-      "path": "sound/ogg/say_kneel1_0.ogg",
-      "stream": true
-    },
-    "sound_say_kneel2_0": {
-      "path": "sound/ogg/say_kneel2_0.ogg",
-      "stream": true
-    },
-    "sound_say_kneel3_0": "sound/ogg/say_kneel3_0.ogg",
-    "sound_say_matei1_0": {
-      "path": "sound/ogg/say_matei1_0.ogg",
-      "stream": true
-    },
-    "sound_say_matei2_0": {
-      "path": "sound/ogg/say_matei2_0.ogg",
-      "stream": true
-    },
-    "sound_say_mercy1_0": {
-      "path": "sound/ogg/say_mercy1_0.ogg",
-      "stream": true
-    },
-    "sound_say_pillars1_0": {
-      "path": "sound/ogg/say_pillars1_0.ogg",
-      "stream": true
-    },
-    "sound_say_pillars2_0": {
-      "path": "sound/ogg/say_pillars2_0.ogg",
-      "stream": true
-    },
-    "sound_say_road1_0": {
-      "path": "sound/ogg/say_road1_0.ogg",
-      "stream": true
-    },
-    "sound_say_sun1_0": {
-      "path": "sound/ogg/say_sun1_0.ogg",
-      "stream": true
-    },
-    "sound_say_sun2_0": {
-      "path": "sound/ogg/say_sun2_0.ogg",
-      "stream": true
-    },
-    "sound_say_toma1_0": {
-      "path": "sound/ogg/say_toma1_0.ogg",
-      "stream": true
-    },
-    "sound_say_toma2_0": {
-      "path": "sound/ogg/say_toma2_0.ogg",
-      "stream": true
-    },
-    "sound_say_walls1_0": {
-      "path": "sound/ogg/say_walls1_0.ogg",
-      "stream": true
-    },
-    "sound_say_ward1_0": {
-      "path": "sound/ogg/say_ward1_0.ogg",
+    "sound_say_road1": {
+      "path": "sound/ogg/say_road1.ogg",
       "stream": true
     },
     "sound_scene_castle": {
@@ -1063,6 +987,26 @@
     "sound_veil_2": "sound/ogg/veil_2.ogg",
     "sound_veil_3": "sound/ogg/veil_3.ogg",
     "sound_veil_4": "sound/ogg/veil_4.ogg",
+    "sound_wall_bridge1": {
+      "path": "sound/ogg/wall_bridge1.ogg",
+      "stream": true
+    },
+    "sound_wall_castle1": {
+      "path": "sound/ogg/wall_castle1.ogg",
+      "stream": true
+    },
+    "sound_wall_castle2": {
+      "path": "sound/ogg/wall_castle2.ogg",
+      "stream": true
+    },
+    "sound_wall_gate1": {
+      "path": "sound/ogg/wall_gate1.ogg",
+      "stream": true
+    },
+    "sound_wall_road1": {
+      "path": "sound/ogg/wall_road1.ogg",
+      "stream": true
+    },
     "sound_wings_0": {
       "path": "sound/ogg/wings_0.ogg",
       "stream": true

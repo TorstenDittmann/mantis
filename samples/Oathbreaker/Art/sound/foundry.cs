@@ -1,5 +1,6 @@
 #!/usr/bin/env dotnet
-// Make every sound and all the music of Oathbreaker from arithmetic: struck steel, moving air, voices, strings and pipes.
+// Make every sound and all the music of Oathbreaker from arithmetic: struck steel, moving air, breath, strings and pipes. Only the spoken
+// lines are recordings, and this puts them in their place.
 // Usage: dotnet run -c Release samples/Oathbreaker/Art/sound/foundry.cs -- [NAME...]   Names are prefixes. Without any, everything is made.
 // Writes Art/sound/ogg/*.ogg with ffmpeg and lists them in Art/recipes/sound.json.
 #:property PublishAot=false
@@ -126,7 +127,14 @@ book.Takes("radu_effort", 8, (k, d) => Voices.Effort(d, 104, .45 + .06 * k, .9, 
 book.Takes("radu_hurt", 6, (k, d) => Voices.Hurt(d, 110, .55 + .08 * k, .9, .3).Walls(d, .1), -15);
 book.Takes("radu_roar", 4, (k, d) => Voices.Roar(d, 1.6 + .35 * k), -10.5, 5);
 book.Takes("radu_burning", 4, (k, d) => Voices.Roar(d, 2.4).Mix(Voices.Shriek(d, 2.2, 540), .05, .35), -11);
-foreach (var line in Lines.All) book.Takes("say_" + line.Id.Replace("-", ""), 1, (k, d) => Lines.Speak(d, line.Who, line.Seconds, line.Sounds), line.Who == "radu" ? -19 : -18, 5);
+// ---------------------------------------------------------------- what is said, from the recordings in voices
+foreach (var (id, who) in Lines.Cast(Path.Combine(here, "voices/cast.json")))
+{
+    string name = id.Replace("-", ""), file = Path.Combine(here, "voices", id + ".ogg");
+    // The knight tells the beginning and the end over the picture. Everything else is said in the castle.
+    if (id.StartsWith("opening") || id.StartsWith("end")) { book.Said("say_" + name, d => Lines.Tell(file), -18, 3); continue; }
+    book.Said("say_" + name, d => Lines.Speak(who, file), -18, 4); if (who == "radu") book.Said("wall_" + name, d => Lines.Whisper(d, file), -22, 1, 24000);
+}
 
 // ---------------------------------------------------------------- the music
 Score.Write(book);

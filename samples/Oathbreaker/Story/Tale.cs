@@ -167,6 +167,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         {
             case Phase.Title: return default;
             case Phase.Dead:
+                // The lord of the house has something to say about it.
+                if (Age == 50) Voice(Script.Lines[$"death-{1 + (_falls - 1) % 3}"]);
                 if (Age > DeathTicks || Age > 70 && (pressed & Yes) != 0) Again();
                 return default;
             case Phase.Credits:
@@ -517,7 +519,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         try { Profile.Save(data); } catch (IOException) { }
     }
 
-    public const int CreditsTicks = 60 * 34;
+    public const int CreditsTicks = 60 * 36;
 }
 
 /// <summary>One thing to learn: what the prompt says and the buttons that show it has been understood.</summary>
