@@ -133,7 +133,7 @@ foreach (var (id, who) in Lines.Cast(Path.Combine(here, "voices/cast.json")))
     string name = id.Replace("-", ""), file = Path.Combine(here, "voices", id + ".ogg");
     // The knight tells the beginning and the end over the picture. Everything else is said in the castle.
     if (id.StartsWith("opening") || id.StartsWith("end")) { book.Said("say_" + name, d => Lines.Tell(file), -18, 3); continue; }
-    book.Said("say_" + name, d => Lines.Speak(who, file), -18, 4); if (who == "radu") book.Said("wall_" + name, d => Lines.Whisper(d, file), -22, 1, 24000);
+    book.Said("say_" + name, d => Lines.Speak(who, file), -18, 3); if (who == "radu") book.Said("wall_" + name, d => Lines.Whisper(d, file), -22, 0, 24000);
 }
 
 // ---------------------------------------------------------------- the music

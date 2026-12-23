@@ -55,28 +55,28 @@
    "who": "knight",
    "how": "epic, slow, ominous, growing darker",
    "says": "In the winter of the siege, he found a way to hold it forever. He drank... His knights drank after him.",
-   "seed": 1
+   "seed": 2
   },
   {
    "id": "opening-house",
    "who": "knight",
    "how": "slow, bleak, quiet dread",
    "says": "There is no death in that house now... So the oath cannot end.",
-   "seed": 1
+   "seed": 3
   },
   {
    "id": "opening-word",
    "who": "knight",
    "how": "grave, slow, resolute, dramatic pause between the sentences",
    "says": "I struck out the first word... I have come to keep the last.",
-   "seed": 1
+   "seed": 4
   },
   {
    "id": "castle-1",
    "who": "radu",
    "how": "quiet, intimate, pleased, slow",
    "says": "I know that step.",
-   "seed": 1
+   "seed": 2
   },
   {
    "id": "castle-2",
@@ -132,218 +132,252 @@
    "who": "ilie",
    "how": "out of breath, approving, gruff",
    "says": "You kept your wrist loose. Good.",
-   "seed": 1
+   "seed": 4
   },
   {
    "id": "ilie-4",
    "who": "ilie",
    "how": "dying, faint, hopeful",
    "says": "Is the watch over?",
-   "seed": 1
+   "seed": 4
   },
   {
    "id": "ilie-5",
    "who": "knight",
    "how": "gentle, low, sorrowful, slow",
-   "says": "It is over, Eelee-eh. Stand down."
+   "says": "It is over, Eelee-eh. Stand down.",
+   "seed": 3
   },
   {
    "id": "ilie-6",
    "who": "ilie",
    "how": "dying, relieved, very tired, fading",
-   "says": "Then someone else... can hold the door."
+   "says": "Then someone else... can hold the door.",
+   "seed": 1
   },
   {
    "id": "ward-1",
    "who": "radu",
    "how": "soft, sorrowful, reproachful, slow",
-   "says": "He asked for you every evening. I told him... you were only late."
+   "says": "He asked for you every evening. I told him... you were only late.",
+   "seed": 2
   },
   {
    "id": "walls-1",
    "who": "radu",
    "how": "remembering, distant, haunted, slow",
-   "says": "They came up that wall once, forty in a night. I remember their faces... better than my own."
+   "says": "They came up that wall once, forty in a night. I remember their faces... better than my own.",
+   "seed": 2
   },
   {
    "id": "matei-1",
    "who": "matei",
    "how": "wry, tired, friendly, slow",
-   "says": "You have come at no hour at all, brother... We ran out of them."
+   "says": "You have come at no hour at all, brother... We ran out of them.",
+   "seed": 2
   },
   {
    "id": "matei-2",
    "who": "matei",
    "how": "dying, gentle, wistful, slow",
-   "says": "Ring it for me. Once... I never could hear it from inside."
+   "says": "Ring it for me. Once... I never could hear it from inside.",
+   "seed": 2
   },
   {
    "id": "bell-1",
    "who": "radu",
    "how": "moved, surprised, nostalgic, slow",
-   "says": "The bell... I had forgotten it was so low."
+   "says": "The bell... I had forgotten it was so low.",
+   "seed": 2
   },
   {
    "id": "crypt-1",
    "who": "radu",
    "how": "hushed, tender, whispering, slow",
-   "says": "Softly, there. They have not slept so well... since the wells froze."
+   "says": "Softly, there. They have not slept so well... since the wells froze.",
+   "seed": 2
   },
   {
    "id": "crypt-2",
    "who": "radu",
    "how": "gentle scolding, quiet, slow",
-   "says": "You woke them. Now you must be the one... to put them back."
+   "says": "You woke them. Now you must be the one... to put them back.",
+   "seed": 1
   },
   {
    "id": "toma-1",
    "who": "toma",
    "how": "serene, gentle, lonely, slow",
-   "says": "We still say the office here. Nobody answers... We are very patient men."
+   "says": "We still say the office here. Nobody answers... We are very patient men.",
+   "seed": 2
   },
   {
    "id": "toma-2",
    "who": "toma",
    "how": "dying, at peace, faint wonder, slow",
-   "says": "Amen... How short it is, after all."
+   "says": "Amen... How short it is, after all.",
+   "seed": 1
   },
   {
    "id": "doors-1",
    "who": "radu",
    "how": "calm command, quiet, slow",
-   "says": "Let him in."
+   "says": "Let him in.",
+   "seed": 1
   },
   {
    "id": "hall-1",
    "who": "radu",
    "how": "proud, regal, slow, building",
-   "says": "I held this pass against forty thousand men."
+   "says": "I held this pass against forty thousand men.",
+   "seed": 3
   },
   {
    "id": "hall-2",
    "who": "radu",
    "how": "proud and bitter, rising intensity, slow",
-   "says": "I held it against hunger... I held it against God, who wanted it back."
+   "says": "I held it against hunger... I held it against God, who wanted it back.",
+   "seed": 2
   },
   {
    "id": "hall-3",
    "who": "radu",
    "how": "wounded pride, accusing, intense, slow",
-   "says": "Everything I swore, I kept... You swore it beside me."
+   "says": "Everything I swore, I kept... You swore it beside me.",
+   "seed": 2
   },
   {
    "id": "hall-4",
    "who": "radu",
    "how": "dark invitation, resolute, slow",
-   "says": "Come, then... Keep your last word."
+   "says": "Come, then... Keep your last word.",
+   "seed": 2
   },
   {
    "id": "hall-answer",
    "who": "knight",
    "how": "low, resolute, sorrowful, slow",
-   "says": "I came to end it, my lord."
+   "says": "I came to end it, my lord.",
+   "seed": 1
   },
   {
    "id": "duel-1",
    "who": "radu",
    "how": "amused, teaching, cold, slow",
-   "says": "Your guard. You drop it... when you are sorry."
+   "says": "Your guard. You drop it... when you are sorry.",
+   "seed": 3
   },
   {
    "id": "duel-2",
    "who": "radu",
    "how": "cold command",
-   "says": "Again."
+   "says": "Again.",
+   "seed": 4
   },
   {
    "id": "pillars-1",
    "who": "radu",
    "how": "contemptuous, breathing hard, angry",
-   "says": "You hide... behind my house."
+   "says": "You hide... behind my house.",
+   "seed": 2
   },
   {
    "id": "pillars-2",
    "who": "radu",
    "how": "cold fury, quiet, slow",
-   "says": "Very well... It is only a house."
+   "says": "Very well... It is only a house.",
+   "seed": 1
   },
   {
    "id": "dawn-1",
    "who": "radu",
    "how": "astonished, breathless, quiet, frightened wonder",
-   "says": "What... is that?"
+   "says": "What... is that?",
+   "seed": 1
   },
   {
    "id": "dawn-2",
    "who": "radu",
    "how": "overwhelmed, tender awe, near tears, slow",
-   "says": "I had forgotten... it was gold."
+   "says": "I had forgotten... it was gold.",
+   "seed": 2
   },
   {
    "id": "kneel-1",
    "who": "radu",
    "how": "broken, exhausted, confessing, slow",
-   "says": "I swore too, you know... To hold this place until relieved."
+   "says": "I swore too, you know... To hold this place until relieved.",
+   "seed": 1
   },
   {
    "id": "kneel-2",
    "who": "radu",
    "how": "desolate, very quiet, slow",
-   "says": "No one ever came... to relieve me."
+   "says": "No one ever came... to relieve me.",
+   "seed": 2
   },
   {
    "id": "kneel-3",
    "who": "radu",
    "how": "begging, broken, exhausted",
-   "says": "Relieve me."
+   "says": "Relieve me.",
+   "seed": 3
   },
   {
    "id": "mercy-1",
    "who": "knight",
    "how": "gentle, low, solemn, slow",
-   "says": "My lord... You are relieved."
+   "says": "My lord... You are relieved.",
+   "seed": 2
   },
   {
    "id": "sun-1",
    "who": "radu",
    "how": "soft, grateful, tired, slow",
-   "says": "Then stay a little... Watch with me."
+   "says": "Then stay a little... Watch with me.",
+   "seed": 2
   },
   {
    "id": "sun-2",
    "who": "radu",
    "how": "peaceful, quiet wonder, fading, slow",
-   "says": "Look... It lies down behind me, like anyone's."
+   "says": "Look... It lies down behind me, like anyone's.",
+   "seed": 2
   },
   {
    "id": "end-mercy",
    "who": "knight",
    "how": "epic, slow, solemn, at peace",
-   "says": "Until death... That was the word, and I have kept it."
+   "says": "Until death... That was the word, and I have kept it.",
+   "seed": 1
   },
   {
    "id": "end-sun",
    "who": "knight",
    "how": "slow, quiet, at peace, moved",
-   "says": "I have kept faith."
+   "says": "I have kept faith.",
+   "seed": 4
   },
   {
    "id": "death-1",
    "who": "radu",
    "how": "soft, amused, whispering",
-   "says": "Not yet."
+   "says": "Not yet.",
+   "seed": 3
   },
   {
    "id": "death-2",
    "who": "radu",
    "how": "tender, hushed, patient, slow",
-   "says": "Lie still a moment... Then come up again."
+   "says": "Lie still a moment... Then come up again.",
+   "seed": 1
   },
   {
    "id": "death-3",
    "who": "radu",
    "how": "gentle, sorrowful, sinister, slow",
-   "says": "You see how it is... The oath holds."
+   "says": "You see how it is... The oath holds.",
+   "seed": 2
   }
  ]
 }
