@@ -15,13 +15,14 @@ dotnet run -c Release foundry.cs -- parry bed_ # only what begins with these nam
 | `Dsp.cs` | Noise, filters, struck bodies, a hall, loudness after ITU-R BS.1770, the Ogg files |
 | `Steel.cs`, `Ground.cs` | Blades, shields, mail, plate, flesh, boots on snow, stone, wood and water |
 | `Air.cs` | Wind, rooms, river, fire, bell, gate, doors, falling pillars, small things in hands |
-| `Voices.cs` | A throat with five resonances: breath, grunts, thralls, strigoi and wolves |
-| `Lines.cs`, `voices/` | What is said. The recordings in `voices` are the one thing here that is not arithmetic, and `Lines.cs` puts them in their place |
+| `Voices.cs` | A throat with five resonances: breath, whispers, hisses, ravens and wolves |
+| `Lines.cs`, `voices/` | What is said, and every grunt, moan and roar. The recordings in `voices` are the one thing here that is not arithmetic, and `Lines.cs` puts them in their place |
 | `Orchestra.cs`, `Score.cs` | Bowed strings, choir, cimbalom, organ, brass, drums and bells, and the music written as text |
 
 The voices come from [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), an open speech model under the Apache 2.0 licence. `voices/cast.json` describes each
 voice in words and gives every line its direction, so no voice is a copy of anybody's, and `voices/record.py` records them. A new line in the script needs an
-entry there under the same id and a recording next to it. Without them it stays silent and only the subtitle shows.
+entry there under the same id and a recording next to it. Without them it stays silent and only the subtitle shows. What is cried in a fight lies in
+`voices/cries`, named after the sound and a number. Put another file next to them and it plays too.
 
 A line on screen lasts as long as its recording, but the scenes in `Story/Cutscenes.cs` and their music in `Score.cs` are cut by hand. Run
 `OATH_SOUND=log` to see when each line starts and how long it is.
