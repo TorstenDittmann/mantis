@@ -26,7 +26,7 @@ static class Lines
         ("toma-1", "toma", 6.0, "W IY S T IH1 L S EY1 DH AX AO1 F IH S HH IY1 R . N OW1 B AA D IY AE1 N S ER Z . W IY AA R V EH1 R IY P EY1 SH AX N T M EH1 N"),
         ("toma-2", "toma", 3.7, "AA M EH1 N . HH AW SH AO1 R T IH T IH1 Z , AE F T ER AO1 L"),
         ("doors-1", "radu", 1.9, "L EH1 T HH IH M IH1 N"),
-        ("hall-1", "radu", 4.1, "AY HH EH1 L D DH IH S P AE1 S , AX G EH N S T F AO1 R T IY TH AW1 Z AX N D M EH1 N"),
+        ("hall-1", "radu", 4.1, "AY HH EH1 L D DH IH S P AE1 S , AX G EH N S T F AO1 R T IY TH AW1 Z AX N D ' M EH1 N"),
         ("hall-2", "radu", 6.0, "AY HH EH1 L D IH T AX G EH N S T ' HH AH1 NG G ER . AY HH EH1 L D IH T AX G EH N S T G AA1 D , HH UW W AO1 N T AX D IH T B AE1 K"),
         ("hall-3", "radu", 4.8, "EH1 V R IY TH IH NG AY S W AO1 R , AY K EH1 P T . Y UW1 S W AO1 R IH T B IY S AY1 D M IY"),
         ("hall-4", "radu", 3.5, "K AH1 M , DH EH1 N . K IY1 P Y AO R L AE1 S T W ER1 D"),
