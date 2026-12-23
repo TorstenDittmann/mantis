@@ -35,6 +35,6 @@ internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
     public static readonly (string Does, string Keys, string PadKeys)[] Buttons =
     [
         ("Walk", "W A S D", "LS"), ("Look", "mouse", "RS"), ("Strike", "mouse-left", "RB"), ("Heavy blow", "mouse-left hold", "RT"), ("Guard, or parry in time", "mouse-right", "LB"),
-        ("Strike with the shield", "V", "LB RB"), ("Step aside, climb", "Space", "A"), ("Run", "Shift", "L3"), ("Face a foe", "Q", "R3"), ("Drink", "R", "X"), ("Use, rest, read", "F", "Y"), ("Pause", "Esc Tab", "Start"),
+        ("Strike with the shield", "V", "LB RB"), ("Step aside, climb", "Space", "A"), ("Run", "Shift", "L3"), ("Walk softly", "C", "B"), ("Face a foe", "Q", "R3"), ("Drink", "R", "X"), ("Use, rest, read", "F", "Y"), ("Pause", "Esc Tab", "Start"),
     ];
 }

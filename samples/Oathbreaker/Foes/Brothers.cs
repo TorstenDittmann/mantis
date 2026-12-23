@@ -273,7 +273,7 @@ internal sealed class BrotherMind(Post post, int seed) : Mind(post, seed)
     private BehaviorStatus Close()
     {
         if (Pick(Distance) is { } plan && Vector3.Dot(ToHero, Self.Heading) > .82f) { Strike(plan); Follow(); return BehaviorStatus.Running; }
-        if (Distance < 6 && Abs(Hero.Feet.Y - Self.Feet.Y) < .5f && Pack.Straight(Self.Feet, Hero.Feet)) Will = new(new Vector2(ToHero.X, ToHero.Z), Distance > 3.4f || Grim ? Pace.Run : Pace.Walk, Hero.Middle); else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
+        if (Distance < 6 && Abs(Hero.Feet.Y - Self.Feet.Y) < .5f && Clear) Will = new(new Vector2(ToHero.X, ToHero.Z), Distance > 3.4f || Grim ? Pace.Run : Pace.Walk, Hero.Middle); else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
     }
     private BehaviorStatus Measures()
     {

@@ -105,14 +105,14 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     private int _shut; private static readonly Plan Over = new("over the rubble", [Act.SpecialA], 0, 99);
     private bool Shut()
     {
-        if (Self.Kind == Radu.Duel || !Free || Distance < 3.2f) { _shut = 0; return false; }
+        if (Self.Kind == Radu.Duel || Distance < 1.7f || Clear) { _shut = 0; return false; } if (!Free) return false;
         if (World.Tick % 15 == 0) _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; return _shut > 2;
     }
     private BehaviorStatus Fly() { _shut = 0; _next = (Self.Kind == Radu.Fury ? Over : Over with { Acts = [Act.SpecialC] }, World.Tick + Lead); Self.Omen = (Radu.Wings, World.Tick + Lead); return Await(); }
 
     private BehaviorStatus Closer()
     {
-        if (Pack.Straight(Self.Feet, Hero.Feet)) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
+        if (Clear) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
     }
 
     private BehaviorStatus Carry()
