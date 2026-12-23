@@ -7,6 +7,7 @@ Second half of [SHOW-07](https://github.com/TorstenDittmann/mantis/issues/317), 
 - Clips are sampled once into a texture of joint matrices, and a vertex function skins the crowd. Ten bodies with three levels of detail are at most 40 draws, shadows included.
 - `SkinPart.Influences` is new. It gives a vertex function the joints and weights. The [animation guide](../animation.md#skin-a-crowd-in-one-draw) has the steps.
 - `NavCrowd` finds neighbors in a grid. It sorted everyone by X before, which is slow when a crowd fills one street. Every position stays the same, bit for bit.
+- The first browser check failed: one of 1,000 people waited at a different time after 450 ticks. `float.Lerp` rounds once where the processor has fused multiply-add and twice in WebAssembly. The sample now writes `a + (b - a) * t`, and the [project guide](../projects.md) warns about it.
 - No lit shader, renderer or host template changed.
 
 **Verification**
@@ -19,6 +20,6 @@ dotnet run tools/route_check.cs -- record tools/routes/metropolis.json --cli "$c
 dotnet run tools/roadmap.cs -- --check
 ```
 
-The smoke test finishes the film in all three densities and the trip by hand, and compares states with Chromium WebAssembly. The readme has the [comparison of densities](../../samples/Metropolis/README.md#density).
+The smoke test finishes the film in all three densities and the trip by hand, and compares states with Chromium WebAssembly up to tick 900. With fused multiply-add turned off (`DOTNET_EnableFMA=0 DOTNET_EnableAVX2=0`), all three films still have the same state on every tick. The readme has the [comparison of densities](../../samples/Metropolis/README.md#density).
 
-**Remaining.** Nothing was timed on real hardware. In software, most of a frame in rush hour is the shadow of the crowd. A browser needs an ahead-of-time compiled export for the busy town: 11 ms per tick on a shared 4-core machine.
+**Remaining.** Nothing was timed on real hardware. In software, shadows take 1.3 of 2.9 seconds per frame in rush hour. A browser needs an ahead-of-time compiled export for the busy town: 11 ms per tick on a shared 4-core machine.

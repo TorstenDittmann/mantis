@@ -38,21 +38,22 @@ The seed picks how full the town is, and R changes it while you play.
 | 1 | Quiet | 150 | 26 |
 | 2 | Rush hour | 3,000 | 254 |
 
-Higher seeds repeat the three with other people and cars. 
+Higher seeds repeat the three with other people and cars.
 
 The three towns at the moment the scramble turns green (tick 2,751 to 2,760, 960 × 540, Standard quality). The machine has 4 shared cores and draws in software with Lavapipe, so the times only compare the towns with each other.
 
 | | Quiet | Busy | Rush hour |
 | --- | ---: | ---: | ---: |
-| Triangles in all passes | 2.6 million | 6.0 million | 13.7 million |
-| Of these in the picture itself | 0.15 million | 1.0 million | 2.8 million |
-| Draws in all passes | 859 | 977 | 989 |
-| Upload per frame | 36 KB | 80 KB | 159 KB |
-| Moving everyone, per tick | 0.4 ms | 3.5 ms | 11.3 ms |
-| Building the scene | 0.7 ms | 1.6 ms | 1.3 ms |
-| Frame, median and worst | 0.8 s, 1.0 s | 1.5 s, 1.6 s | 3.5 s, 4.0 s |
+| Triangles in all passes | 2.6 million | 5.6 million | 13.2 million |
+| Of these in the picture itself | 0.15 million | 0.8 million | 2.7 million |
+| Draws in all passes | 859 | 980 | 989 |
+| Upload per frame | 36 KB | 77 KB | 155 KB |
+| Moving everyone, per tick | 0.4 ms | 3.2 ms | 11.4 ms |
+| Building the scene | 0.6 ms | 1.5 ms | 1.1 ms |
+| Shadows | 0.3 s | 0.5 s | 1.3 s |
+| Frame, median and worst | 0.7 s, 0.7 s | 1.2 s, 1.3 s | 2.9 s, 3.0 s |
 
-People add triangles and time on the CPU but hardly any draws. In rush hour most of the frame goes into the shadows of the crowd. Repeat a column with `mantis benchmark --project samples/Metropolis --seed 2 --tick 2750 --frames 10 --quality standard --width 960 --height 540`.
+People add triangles and time on the CPU but hardly any draws. Shadows are the largest part of every frame. Repeat a column with `mantis benchmark --project samples/Metropolis --seed 2 --tick 2750 --frames 10 --quality standard --width 960 --height 540`.
 
 ## How it works
 

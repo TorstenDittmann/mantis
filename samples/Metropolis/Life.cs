@@ -131,7 +131,7 @@ public sealed class Life
         float roll = _random.NextSingle(), t = _random.NextSingle(), u = _random.NextSingle();
         const float kerb = Town.Street / 2 + 1.2f, wall = Town.Street / 2 + Town.Pavement - .5f, walk = Town.KerbHeight;
         if (roll < .3f) return new((t * 2 - 1) * (Town.ArcadeHalf - .7f), walk, wall + u * (Town.Block - 2));
-        float along = kerb + (Town.Block - 2.4f) * (roll < .75f ? u * u : u), across = float.Lerp(kerb, wall, t);
+        float along = kerb + (Town.Block - 2.4f) * (roll < .75f ? u * u : u), across = Between(kerb, wall, t);
         int sx = _random.Next(2) * 2 - 1, sz = _random.Next(2) * 2 - 1;
         // The four corners of the scramble and the pavements that lead there.
         if (roll < .75f) return _random.Next(3) == 0 && sz < 0 ? new(sx * across, walk, sz * along) : new(sx * along, walk, sz * across);
@@ -140,12 +140,17 @@ public sealed class Life
         float d = across - Town.Street / 2;
         return _random.Next(4) switch
         {
-            0 => new(float.Lerp(x0 + 2, x1 - 2, u), walk, z0 + d),
-            1 => new(float.Lerp(x0 + 2, x1 - 2, u), walk, z1 - d),
-            2 => new(x0 + d, walk, float.Lerp(z0 + 2, z1 - 2, u)),
-            _ => new(x1 - d, walk, float.Lerp(z0 + 2, z1 - 2, u)),
+            0 => new(Between(x0 + 2, x1 - 2, u), walk, z0 + d),
+            1 => new(Between(x0 + 2, x1 - 2, u), walk, z1 - d),
+            2 => new(x0 + d, walk, Between(z0 + 2, z1 - 2, u)),
+            _ => new(x1 - d, walk, Between(z0 + 2, z1 - 2, u)),
         };
     }
+
+    // float.Lerp rounds once on processors that can multiply and add in one step, and twice in WebAssembly.
+    // One goal that differs in the last bit sends the whole crowd another way, so this always rounds the same.
+    public static float Between(float a, float b, float t) => a + (b - a) * t;
+    public static Vector3 Between(Vector3 a, Vector3 b, float t) => a + (b - a) * t;
 
     public void Step(int tick, Vector3 player, Vector3 velocity, bool onFoot)
     {

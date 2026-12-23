@@ -57,16 +57,16 @@ public sealed class Film
             {
                 // Down between the lanterns into the crowd.
                 float t = Smoother(_since / 9.5f);
-                eye = Vector3.Lerp(new(-2.6f, 8.6f, 74), at + new Vector3(-1, 2.3f, 3.7f), t);
-                aim = Vector3.Lerp(new(1.2f, 4.2f, 34), at + new Vector3(.3f, 1.1f, -6), t);
-                lens = float.Lerp(.98f, .84f, t);
+                eye = Life.Between(new Vector3(-2.6f, 8.6f, 74), at + new Vector3(-1, 2.3f, 3.7f), t);
+                aim = Life.Between(new Vector3(1.2f, 4.2f, 34), at + new Vector3(.3f, 1.1f, -6), t);
+                lens = Life.Between(.98f, .84f, t);
                 break;
             }
             case "scramble":
             {
                 float t = _since / 16;
-                eye = Vector3.Lerp(new(11, 8.8f, 11), new(10.2f, 8.1f, 9.8f), Ease(t));
-                aim = Vector3.Lerp(new(-6, .4f, -4), new(-7, 1.2f, -1), Ease(t));
+                eye = Life.Between(new Vector3(11, 8.8f, 11), new(10.2f, 8.1f, 9.8f), Ease(t));
+                aim = Life.Between(new Vector3(-6, .4f, -4), new(-7, 1.2f, -1), Ease(t));
                 lens = .9f;
                 break;
             }
@@ -98,9 +98,9 @@ public sealed class Film
             {
                 float t = Smoother(_since / 10);
                 var from = Town.Lookout;
-                eye = Vector3.Lerp(from + new Vector3(5.2f, 1.7f, 4.6f), from + new Vector3(6.6f, 3.1f, 7.6f), t);
-                aim = Vector3.Lerp(from + new Vector3(-3.4f, 1.5f, -3), from + new Vector3(-20, 5.8f, -15), t);
-                lens = float.Lerp(.8f, .92f, t);
+                eye = Life.Between(from + new Vector3(5.2f, 1.7f, 4.6f), from + new Vector3(6.6f, 3.1f, 7.6f), t);
+                aim = Life.Between(from + new Vector3(-3.4f, 1.5f, -3), from + new Vector3(-20, 5.8f, -15), t);
+                lens = Life.Between(.8f, .92f, t);
                 break;
             }
             default:
@@ -124,8 +124,8 @@ public sealed class Film
         }
         // Follow with a little weight, but keep up at speed.
         var moved = rider.Velocity / 60;
-        _eye = Vector3.Lerp(eye, _eye + moved, keep);
-        _aim = Vector3.Lerp(aim, _aim + moved, keep);
+        _eye = Life.Between(eye, _eye + moved, keep);
+        _aim = Life.Between(aim, _aim + moved, keep);
         _lens += (lens - _lens) * .05f;
     }
 
