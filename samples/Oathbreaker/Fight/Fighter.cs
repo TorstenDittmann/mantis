@@ -657,13 +657,20 @@ internal sealed class Fighter
         if (Doing is not Doing.Broken) Stance -= stance;
         if (Stance <= 0 && Doing != Doing.Broken) { Break(world, by, push); return Outcome.Hit; }
         bool steady = _firm > 0 || Doing == Doing.Moving && Motion is { } own && At >= own.Steady.From && At < own.Steady.To; float force = (int)cut.Heft * (power > 1.6f ? 1.5f : 1);
-        if (Doing != Doing.Broken && cut.Heft != Heft.Graze && force >= (steady ? Max(2, Kind.Weight + 1) : Kind.Weight))
+        // Big ones too give ground when a blow finds them between two of their own.
+        bool open = Kind.Weight >= 2 && (Doing != Doing.Moving || Motion is not { Cuts.Length: > 0 } mine || At < mine.Cuts[0].From - 14 || At > mine.Cuts[^1].To);
+        if (Doing != Doing.Broken && cut.Heft != Heft.Graze && force >= (steady ? Max(2, Kind.Weight + 1) : open ? Kind.Weight - 1 : Kind.Weight))
         {
             // Nobody is held in one place by quick blows forever.
-            _shaken += 70; if (_shaken > 190) { _firm = 70; _shaken = 0; }
+            _shaken += Kind.Weight >= 2 ? 100 : 70; if (_shaken > 190) { _firm = 70; _shaken = 0; }
             Throw(world, cut.Heft, push, touch.Way, by, far: Math.Clamp(cut.Flings / Sqrt(Max(.8f, Kind.Weight)), 1, 2.6f));
         }
-        else _shove += push * cut.Push * cut.Flings * .42f / Kind.Weight;
+        else
+        {
+            // He goes on with what he does, but it is seen that he was struck.
+            _shove += push * cut.Push * cut.Flings * .42f / Kind.Weight; float jolt = .9f * Max(0, cut.Flings - 1);
+            _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * jolt); _hips.Kick(side with { Y = 0 } * jolt);
+        }
         return Outcome.Hit;
     }
     private Vector3 _shove;
