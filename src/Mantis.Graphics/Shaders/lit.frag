@@ -29,6 +29,10 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     vec4 pixelToNdc;
     // Light that passes through a thin surface relative to its base color, then how deep it reaches into a crown.
     vec4 drawThin;
+    // Share of each color that travels under skin, and how far. Then hair: the light it passes on from behind,
+    // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
+    vec4 drawScatter;
+    vec4 drawFiber;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
     vec4 impostorShape;
@@ -45,6 +49,8 @@ vec4 mapRegion;
 
 #ifndef WGPU
 #define drawThin vec4(0.)
+#define drawScatter vec4(0.)
+#define drawFiber vec4(0.)
 #endif
 
 #ifdef MAPPED
@@ -273,6 +279,8 @@ struct Surface {
     float occlusion;
     vec3 emissive;
     vec3 translucency;
+    vec3 scatter;
+    vec3 strand;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -307,6 +315,25 @@ FEATURE(7, NO_PROBES)
 FEATURE(8, NO_TRANSMISSION)
 FEATURE(9, NO_DEBUG_VIEWS)
 FEATURE(10, NO_BAKED_LIGHT)
+// These two follow the material instead of the pass.
+FEATURE(11, NO_SCATTER)
+FEATURE(12, NO_FIBER)
+
+// Skin and hair let light in, so whatever stands a short way in front of them dims the light instead of blocking it.
+// The distance after which about a third is left, in world units, or 0 for a surface that light does not enter.
+float lightDepth = 0.;
+bool entersSurface() {
+    if (NO_SCATTER) {
+        if (NO_FIBER) return false;
+    }
+    return lightDepth > 0.;
+}
+// Moves the point that shadows are tested at, clear of the surface's own curve.
+vec3 shadowOffset = vec3(0.);
+// What passes an occluder that stands this far in front of the point.
+float pastOccluder(float gap) {
+    return gap <= 0. ? 1. : exp(-gap / max(lightDepth, 1e-6));
+}
 
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -324,6 +351,11 @@ float noise2(vec2 p) {
                mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
 }
 
+// How far the receiver at depth z lies behind the stored depth of the sun map, whose range spans some world units.
+float sunTap(float z, vec2 uv, float range) {
+    float d = texture(shadowMap, uv).r;
+    return entersSurface() ? pastOccluder((z - d) * range) : step(z, d);
+}
 float visibility(vec3 p) {
     vec2 edge = min(p.xy, 1.-p.xy);
     float fade = smoothstep(.0,.065,min(edge.x,edge.y));
@@ -331,10 +363,14 @@ float visibility(vec3 p) {
     vec2 d = .78 / vec2(textureSize(shadowMap,0));
     // Four rotated depth tests and a central tap. The vertex offset follows the normal.
     float z = p.z - .00024;
-    float v = step(z, texture(shadowMap,p.xy).r);
+    float range = 0.;
+#ifdef WGPU
+    range = 1. / max(length(vec3(drawLightProjection[0].z, drawLightProjection[1].z, drawLightProjection[2].z)), 1e-6);
+#endif
+    float v = sunTap(z, p.xy, range);
     vec2 a = d*vec2(.53,1.23), b = d*vec2(1.23,-.53);
-    v += step(z,texture(shadowMap,p.xy+a).r) + step(z,texture(shadowMap,p.xy-a).r);
-    v += step(z,texture(shadowMap,p.xy+b).r) + step(z,texture(shadowMap,p.xy-b).r);
+    v += sunTap(z, p.xy + a, range) + sunTap(z, p.xy - a, range);
+    v += sunTap(z, p.xy + b, range) + sunTap(z, p.xy - b, range);
     return mix(1.,v*.2,fade);
 }
 
@@ -373,11 +409,13 @@ float cascadeVisibility(int i, vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
     // Each comparison is independent. Constant indices keep the Poisson
     // disk out of dynamically indexed private storage on the GPU.
     float v = 0.;
+    bool lightEnters = entersSurface();
 #define SUN_TAP(K) { \
     vec2 offset = poisson[K] * radius; \
     vec2 q = clamp(uv + offset, lo, hi); \
     float plane = z + clamp(dot(slope, offset), -limit, limit); \
-    v += step(plane, textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r); \
+    float d = textureLod(shadowMap, vec2((float(i) + q.x) / count, q.y), 0.).r; \
+    v += lightEnters ? pastOccluder((plane - d) * cascadeDepths[i]) : step(plane, d); \
 }
     SUN_TAP(0) SUN_TAP(1) SUN_TAP(2) SUN_TAP(3)
     SUN_TAP(4) SUN_TAP(5) SUN_TAP(6) SUN_TAP(7)
@@ -513,12 +551,18 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
         shadowCoord.xy = shadowCoord.xy * vec2(.5, -.5) + .5;
 #endif
 #ifdef WGPU
+        // The vertex offset in shadowCoord can be wider than a face or a lock of hair, so start from the point itself.
+        if (entersSurface())
+            return visibility((drawLightProjection * vec4(world + shadowOffset, 1.)).xyz * vec3(.5, -.5, 1.) + vec3(.5, .5, 0.)) * clouds;
         if (through > 0.) return visibility(shadowCoord + (drawLightProjection * vec4(l * through, 0.)).xyz * vec3(.5, -.5, 1.)) * clouds;
 #endif
         return visibility(shadowCoord) * clouds;
     }
     // Bias toward the sun on either side of a thin double-sided surface.
     vec3 b = dot(n, l) < 0. ? -n : n;
+    // Occluders dim light by their distance here, which contact shadows do not know.
+    bool lightEnters = entersSurface();
+    if (lightEnters) return cascadedVisibility(world + shadowOffset, l, dpdx, dpdy) * clouds;
     if (through > 0.) return cascadedVisibility(world + l * through, b, dpdx, dpdy) * clouds;
 #ifdef IMPOSTOR
     // The camera depth holds the card instead of the leaves, so it says nothing about contact.
@@ -761,18 +805,20 @@ mat4 localShadowMatrix(int tile) {
 
 // The setting holds the slot plus one and, as its fraction, how much of the shadow has faded away. Slot n starts
 // in row n % rows and column n / rows, so a slot below the row count begins a row. See LocalShadowSlots.
-float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float shadowSpread) {
     vec2 size = vec2(textureSize(localShadowMap, 0));
     vec2 tile = vec2(size.x / 6.);
     int slot = int(setting) - 1, rows = int(size.y / tile.y + .5);
     // Bias in world units proportional to a projected texel. A constant depth
     // offset can detach shadows far from the light under perspective projection.
     float footprint = 2. * distanceToLight / tile.x;
-    if (spot) footprint *= min(1., sqrt(max(0., 1. - outerCos * outerCos)) / max(.001, outerCos));
+    footprint *= shadowSpread;
     vec3 normal = unitOr(surfaceNormal, vec3(0., 1., 0.));
     float nl = dot(normal, l);
     if (nl < 0.) normal = -normal;
-    vec3 receiver = world + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
+    // A floor that faces the lamp can still be tilted against the map. The coarse texels of a wide cone show that.
+    float towardLight = shadowSpread > 1. ? .5 : .125;
+    vec3 receiver = world + shadowOffset + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + towardLight * l);
     int face = spot ? 0 : pointFace(receiver - position);
     ivec2 cell = ivec2(slot / rows + face, slot % rows);
     vec4 clip = localShadowMatrix(6 * cell.y + cell.x) * vec4(receiver, 1.);
@@ -792,10 +838,26 @@ float localVisibility(float setting, bool spot, vec3 position, vec3 l, float dis
     vec2 hi = (origin + clamp(first + 1., vec2(.5), tile - .5)) / size;
     vec2 f = fract(texel);
     float z = p.z - .0000005;
-    float a = step(z, textureLod(localShadowMap, lo, 0.).r);
-    float b = step(z, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r);
-    float c = step(z, textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r);
-    float d = step(z, textureLod(localShadowMap, hi, 0.).r);
+    vec4 storedDepth = vec4(textureLod(localShadowMap, lo, 0.).r, textureLod(localShadowMap, vec2(hi.x, lo.y), 0.).r,
+        textureLod(localShadowMap, vec2(lo.x, hi.y), 0.).r, textureLod(localShadowMap, hi, 0.).r);
+    bool lightEnters = entersSurface();
+    float a, b, c, d;
+    if (lightEnters) {
+        // Depth is near * far / range - far over w in a perspective map, so w follows from any stored depth.
+        mat4 m = localShadowMatrix(6 * cell.y + cell.x);
+        vec3 alongZ = vec3(m[0].z, m[1].z, m[2].z), alongW = vec3(m[0].w, m[1].w, m[2].w);
+        float slope = dot(alongZ, alongW) / dot(alongW, alongW), start = m[3].z - slope * m[3].w;
+        vec4 gap = clip.w - start / min(storedDepth - slope, vec4(-1e-9));
+        a = pastOccluder(gap.x);
+        b = pastOccluder(gap.y);
+        c = pastOccluder(gap.z);
+        d = pastOccluder(gap.w);
+    } else {
+        a = step(z, storedDepth.x);
+        b = step(z, storedDepth.y);
+        c = step(z, storedDepth.z);
+        d = step(z, storedDepth.w);
+    }
     return mix(mix(mix(a, b, f.x), mix(c, d, f.x), f.y), 1., fract(setting));
 }
 
@@ -886,6 +948,17 @@ vec3 mappedNormal(vec3 n, vec3 sampleRGB) {
     return unitOr(tangent * local.x + bitangent * sign(handedness) * local.y + n * local.z, n);
 }
 
+// The direction of increasing V in the world.
+vec3 strandAxis(vec3 dpdx, vec3 dpdy) {
+#ifdef MAPPED
+    vec2 uvX = dFdx(coord.xy), uvY = dFdy(coord.xy);
+#else
+    vec2 uvX = dFdx(coord), uvY = dFdy(coord);
+#endif
+    float det = uvX.x * uvY.y - uvX.y * uvY.x;
+    return unitOr((dpdy * uvX.x - dpdx * uvY.x) * (det < 0. ? -1. : 1.), vec3(0., 1., 0.));
+}
+
 // Metallic-roughness BRDF from the glTF Sample Viewer model. Perceptual roughness
 // maps to GGX alpha. The height-correlated Smith term already includes 1/(4 NoL NoV).
 // Highlight scales the specular lobe alone. The sun uses one, a local light its own scale.
@@ -906,6 +979,58 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec
     vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
     vec3 metal = mix(base, vec3(1.), schlick) * specular;
     return pi * nl * mix(dielectric, metal, metallic);
+}
+
+// Light on skin. A share of each color comes back out some way from where it entered, so it wraps around the edge of
+// the lit side and follows the smooth shape below the pores. Returns no more than arrives. The rest is directBrdf's.
+vec3 skinLight(vec3 base, float roughness, float highlight, vec3 scatter, vec3 n, vec3 smoothNormal, vec3 v, vec3 l) {
+    vec3 h = unitOr(v + l, n);
+    vec3 facing = mix(vec3(dot(n, l)), vec3(dot(smoothNormal, l)), min(2. * scatter, vec3(1.)));
+    vec3 wrapLight = clamp((facing + scatter) / (1. + scatter), 0., 1.);
+    vec3 wrapDiffuse = pow(max(wrapLight, vec3(1e-5)), 1. + scatter) * (2. + scatter) / (2. + 2. * scatter);
+    float fresnel = .04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.);
+    return base * (1. - fresnel) * wrapDiffuse + directBrdf(vec3(0.), 0., roughness, highlight, n, v, l);
+}
+
+// Shadows on skin turn red at the edge, because red light travels furthest below it.
+vec3 skinShadow(float shadow, vec3 scatter) {
+    float mostScatter = max(scatter.r, max(scatter.g, scatter.b));
+    return pow(vec3(max(shadow, 1e-5)), clamp(mostScatter / max(scatter, vec3(1e-3)), 1., 3.));
+}
+
+// Light on a strand of hair, after Marschner et al. 2003 with the fits of Karis 2016. Three paths leave a strand: the
+// white highlight of its surface, light straight through, which glows when the source stands behind, and a colored
+// second highlight from the far wall. Scales lean toward the root and pull the two highlights apart. The last term is
+// light that many strands have passed on. Radiance for a source of irradiance pi, like directBrdf.
+float strandLobe(float width, float offset) {
+    return .3989423 / width * exp(-.5 * offset * offset / (width * width));
+}
+vec3 strandLight(vec3 base, float roughness, float highlight, vec3 t, vec3 v, vec3 l, float shadow) {
+    float sinL = clamp(dot(t, l), -1., 1.), sinV = clamp(dot(t, v), -1., 1.);
+    float cosD = cos(.5 * abs(asin(sinV) - asin(sinL)));
+    vec3 lAcross = l - sinL * t, vAcross = v - sinV * t;
+    float cosPhi = dot(lAcross, vAcross) * inversesqrt(dot(lAcross, lAcross) * dot(vAcross, vAcross) + 1e-6);
+    float cosHalf = sqrt(clamp(.5 + .5 * cosPhi, 0., 1.));
+    float width = max(roughness * roughness, .03), scaleLean = drawFiber.y, sinSum = sinL + sinV;
+    float grazeWeight = pow(1. - sqrt(clamp(.5 + .5 * dot(v, l), 0., 1.)), 5.);
+    vec3 hairPigment = clamp(base, vec3(.001), vec3(1.));
+
+    vec3 light = vec3(highlight * strandLobe(width, sinSum + 2. * scaleLean) * .25 * cosHalf * (.0465 + .9535 * grazeWeight));
+    float bentIndex = 1.19 / cosD + .36 * cosD;
+    float h = (1. + (.6 - .8 * cosPhi) / bentIndex) * cosHalf;
+    float passIn = 1. - (.0465 + .9535 * pow(1. - cosD * sqrt(clamp(1. - h * h, 0., 1.)), 5.));
+    vec3 passOnce = pow(hairPigment, vec3(.5 * sqrt(clamp(1. - h * h / (bentIndex * bentIndex), 0., 1.)) / cosD));
+    light += drawFiber.x * strandLobe(.5 * width, sinSum - scaleLean) * exp(-3.65 * cosPhi - 3.98) * passIn * passIn * passOnce;
+    float edge = 1. - (.0465 + .9535 * pow(1. - .5 * cosD, 5.));
+    light += highlight * strandLobe(2. * width, sinSum - 4. * scaleLean) * exp(17. * cosPhi - 16.78) * edge * edge * (1. - edge)
+        * pow(hairPigment, vec3(.8 / cosD));
+
+    // Light among the strands lost more of the paler color the deeper it went.
+    vec3 facing = unitOr(vAcross, v);
+    float wrapLight = clamp((dot(facing, l) + 1.) * .25, 0., 1.);
+    float pigmentLuma = max(dot(hairPigment, vec3(.2126, .7152, .0722)), .001);
+    light += sqrt(hairPigment) * wrapLight / 3.1415927 * pow(hairPigment / pigmentLuma, vec3(1. - shadow));
+    return 3.1415927 * max(light, vec3(0.));
 }
 
 // The HDR atlas has six face columns and eight rows. In tile units, [0,1]
@@ -1371,10 +1496,17 @@ vec4 physicalColor() {
 #ifdef IMPOSTOR
     orm = bakedMaterial.rgb;
 #endif
+    // Strands run along V, or stand up along the normal of a fur shell.
+    vec3 strand = vec3(0.);
+    bool isStrand = drawFiber.w > .5;
+    if (NO_FIBER) isStrand = false;
+    if (isStrand) strand = drawFiber.w > 1.5 ? unitOr(surfaceNormal, vec3(0., 1., 0.)) : strandAxis(dpdx, dpdy);
+    vec3 scatter = drawScatter.rgb;
 #ifdef CUSTOM
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
-        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb);
+        clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
+        drawScatter.rgb, strand);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1390,6 +1522,8 @@ vec4 physicalColor() {
     float roughness = clamp(s.roughness, .045, 1.);
     float ao = clamp(s.occlusion, 0., 1.);
     vec3 thin = clamp(s.translucency, 0., 1.);
+    scatter = clamp(s.scatter, 0., 1.);
+    strand = unitOr(s.strand, vec3(0., 1., 0.));
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
@@ -1414,6 +1548,25 @@ vec4 physicalColor() {
 #else
     vec3 shadedBase = base.rgb;
 #endif
+    scatter *= (1. - metallic) * (1. - snowCover);
+    bool isSoft = drawScatter.w > 0. && any(greaterThan(scatter, vec3(0.)));
+    if (NO_SCATTER) isSoft = false;
+    vec3 smoothNormal = unitOr(surfaceNormal, n);
+#ifdef MAPPED
+    if (backFace()) smoothNormal = -smoothNormal;
+#endif
+    if (snowCover > .5) isStrand = false;
+    if (isSoft) {
+        lightDepth = drawScatter.w;
+        shadowOffset = smoothNormal * drawScatter.w;
+    }
+    if (isStrand) {
+        isSoft = false;
+        lightDepth = drawFiber.z;
+        shadowOffset = vec3(0.);
+        // The slope of one strand says nothing about its neighbors in the shadow map.
+        dpdx = dpdy = vec3(0.);
+    }
     // A thin surface also lights its far side. The two sides never return more light than arrived.
     thin *= (1. - metallic) * (1. - snowCover);
     bool translucent = any(greaterThan(thin, vec3(0.)));
@@ -1421,15 +1574,20 @@ vec4 physicalColor() {
     vec3 farBase = shadedBase * thin;
     vec3 v = unitOr(camera.xyz - world, n);
     vec3 l = unitOr(sun.xyz, vec3(0.));
+    // Strands reflect around themselves, so their own side toward the eye stands for their surface.
+    if (isStrand) n = drawFiber.w > 1.5 ? unitOr(strand + .5 * v, strand) : unitOr(v - strand * dot(v, strand), n);
     // Use the final material/weather normal for the BRDF gate, and the
     // original geometric normal for the receiver bias. Keep full visibility
     // in the shadows debug view and uniform flow for implicit single-map LOD.
     float shadow = 1.;
     vec3 direct = vec3(0.);
-    if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || translucent || debugView() == DEBUG_SHADOWS) {
+    if (NO_CASCADES || cascadeView.w < .5 || dot(n, l) > 0. || translucent || isSoft || isStrand || debugView() == DEBUG_SHADOWS) {
         shadow = sunVisibility(unitOr(surfaceNormal, n), dpdx, dpdy, depthSlope, translucent && dot(n, l) < 0. ? drawThin.w : 0.);
         if (shadow > 0.) {
-            direct = directBrdf(shadedBase, metallic, roughness, 1., n, v, l);
+            if (isStrand) direct = strandLight(shadedBase, roughness, 1., strand, v, l, shadow);
+            else if (isSoft) direct = skinLight(shadedBase, roughness, 1., scatter, n, smoothNormal, v, l)
+                * (skinShadow(shadow, scatter) / shadow);
+            else direct = directBrdf(shadedBase, metallic, roughness, 1., n, v, l);
             if (translucent) direct += farBase * (.96 * max(-dot(n, l), 0.));
             direct *= skyLight[0].rgb * shadow;
         }
@@ -1464,26 +1622,38 @@ vec4 physicalColor() {
         float d2 = dot(delta, delta), r2 = source.w * source.w;
         if (d2 <= 1e-20 || d2 >= r2) continue;
         vec3 toward = delta * inversesqrt(d2);
-        if (dot(n, toward) <= 0. && !translucent) continue;
+        if (dot(n, toward) <= 0. && !translucent && !isSoft && !isStrand) continue;
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .0001);
         bool spot = intensity.w > .5;
         vec4 cone = lightTexel(offset + 2);
         vec4 settings = lightTexel(offset + 3);
+        float shadowSpread = 1.;
         if (spot) {
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
+            // The shadow map spans the cone, so its texels grow with the tangent. Past 45 degrees the depth along the
+            // axis is much less than the distance near the edge.
+            shadowSpread = sqrt(max(0., 1. - cone.w * cone.w)) / max(.001, cone.w);
+            if (shadowSpread > 1.) shadowSpread = max(1., shadowSpread * angle);
         }
-        if (settings.y > .5) attenuation *= localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), cone.w);
+        float seen = 1.;
+        if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
+        attenuation *= seen;
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
-        vec3 reflected = directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward);
+        vec3 reflected;
+        if (isStrand) reflected = strandLight(shadedBase, roughness, settings.w, strand, v, toward, seen);
+        else if (isSoft) reflected = skinLight(shadedBase, roughness, settings.w, scatter, n, smoothNormal, v, toward)
+            * (skinShadow(seen, scatter) / max(seen, 1e-5));
+        else reflected = directBrdf(shadedBase, metallic, roughness, settings.w, n, v, toward);
         if (translucent) reflected += farBase * (.96 * max(-dot(n, toward), 0.));
         direct += reflected * intensity.rgb * (attenuation / 3.141592653589793);
     }
     vec3 reflection;
-    vec3 ambient = indirectLight(shadedBase, metallic, roughness, ao, n, v, reflection);
+    // Many strands at all angles average what one would mirror.
+    vec3 ambient = indirectLight(shadedBase, metallic, isStrand ? max(roughness, .8) : roughness, ao, n, v, reflection);
     if (translucent) {
         // The diffuse light that arrives on the far side.
         vec3 mirrored;

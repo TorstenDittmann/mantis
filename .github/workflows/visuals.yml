@@ -144,6 +144,9 @@ jobs:
       - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/detail-streaming-smoke.cs
+      - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/scan-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -156,6 +159,9 @@ jobs:
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         if: matrix.shard == 'materials'
         run: dotnet run tests/surface-smoke.cs
+      - name: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-skin-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/vertex-smoke.cs

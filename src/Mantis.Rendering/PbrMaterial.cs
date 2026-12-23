@@ -26,6 +26,22 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
     /// </summary>
     public float TranslucencyDepth { get; init; }
 
+    /// <summary>
+    /// The share of red, green and blue light that travels below the surface before it leaves again, from 0 to 1. Human
+    /// skin is near (.5, .2, .1). Light then wraps around the edge of the lit side, shadows end in a warm rim and red
+    /// light ignores the finest bumps. Zero is a hard surface. Set <see cref="ScatterDepth"/> too.
+    /// </summary>
+    public Vector3 Scatter { get; init; }
+
+    /// <summary>World units that <see cref="Scatter"/> reaches below the surface: about .006 for a face in metres.</summary>
+    public float ScatterDepth { get; init; }
+
+    /// <summary>Shade the mesh as hair or fur instead of a solid surface. BaseColor is the color of a strand.</summary>
+    public HairShading? Hair { get; init; }
+
+    internal Vector4 ScatterUniform => new(Scatter, ScatterDepth);
+    internal Vector4 HairUniform => Hair is { } h ? new(h.Backlight, h.Lean, h.Depth, h.Upright ? 2 : 1) : default;
+
     public PbrUniforms Uniforms => new(BaseColor, new(Emissive, NormalScale),
         new(Metallic, Roughness, OcclusionStrength, Region.HasValue ? 1 : 0), Region.GetValueOrDefault());
 
@@ -52,6 +68,19 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
         if (!Unit(Translucency.X) || !Unit(Translucency.Y) || !Unit(Translucency.Z))
             throw new ArgumentOutOfRangeException(nameof(Translucency), "Expected finite linear RGB in [0, 1].");
         if (!PositiveOrZero(TranslucencyDepth)) throw new ArgumentOutOfRangeException(nameof(TranslucencyDepth));
+        if (!Unit(Scatter.X) || !Unit(Scatter.Y) || !Unit(Scatter.Z))
+            throw new ArgumentOutOfRangeException(nameof(Scatter), "Expected finite linear RGB in [0, 1].");
+        if (!PositiveOrZero(ScatterDepth) || Scatter != default && ScatterDepth == 0)
+            throw new ArgumentOutOfRangeException(nameof(ScatterDepth), "Expected a positive distance in world units for Scatter.");
+        if (Hair is { } hair)
+        {
+            if (!(hair.Depth > 0 && float.IsFinite(hair.Depth)))
+                throw new ArgumentOutOfRangeException(nameof(Hair), "Expected hair with a positive depth in world units.");
+            if (!PositiveOrZero(hair.Backlight) || !(MathF.Abs(hair.Lean) <= .3f))
+                throw new ArgumentOutOfRangeException(nameof(Hair), "Expected a backlight of at least 0 and a lean in [-.3, .3].");
+            if (Scatter != default || Metallic != 0)
+                throw new ArgumentException("Hair takes neither Scatter nor Metallic.", nameof(Hair));
+        }
         if (!PositiveOrZero(Emissive.X) || !PositiveOrZero(Emissive.Y) || !PositiveOrZero(Emissive.Z))
             throw new ArgumentOutOfRangeException(nameof(Emissive));
         if (Region is not Vector4 rect) return;
@@ -70,6 +99,21 @@ public readonly record struct PbrMaterial(Vector4 BaseColor, float Metallic, flo
             throw new ArgumentOutOfRangeException(nameof(Region),
                 "Expected four equal, texel-aligned maps within the scene atlas.");
     }
+}
+
+/// <summary>
+/// How a mesh of strands or a fur shell takes light. PbrMaterial.Roughness sets the width of the highlights: .2 is sleek
+/// and .5 dull. Build the mesh with <see cref="HairStrands"/> or <see cref="FurShells"/>. See docs/hair-fur-skin.md.
+/// </summary>
+/// <param name="Depth">World units of hair that let about a third of the light through: .02 to .05 for a head in metres.</param>
+/// <param name="Backlight">Strength of the glow when a light stands behind the hair. 1 is measured hair.</param>
+/// <param name="Lean">Tilt of the scales in radians. It pulls the white and the colored highlight apart.</param>
+/// <param name="Upright">Strands stand along the normal, as in a fur shell, instead of along V.</param>
+public readonly record struct HairShading(float Depth = .03f, float Backlight = 1, float Lean = .035f, bool Upright = false)
+{
+    /// <summary>Measured human hair.</summary>
+    // Without this constructor new() would leave every value at zero.
+    public HairShading() : this(.03f) { }
 }
 
 /// <summary>Five vec4 values in the shared SDL std140 and WebGL draw layout.</summary>
