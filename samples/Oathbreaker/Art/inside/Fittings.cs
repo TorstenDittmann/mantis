@@ -22,13 +22,13 @@ static class Fittings
     static float Twist(Vector3 p, float half, float low, float high, float turns) { var q = Turn(new(p.X, p.Z), p.Y * turns); return Extrude(Box(q, new(half, half), half * .35f), p.Y, low, high, .003f) * .85f; }
 
     /// <summary>A candle that has burned for a while: guttered sides, a dished top and a black wick.</summary>
-    static void Candle(Pile pile, Vector3 p, Vector3 foot, float tall, float r, int k)
+    internal static void Candle(Pile pile, Vector3 p, Vector3 foot, float tall, float r, int k)
     {
         var q = p - foot; float l = new Vector2(q.X, q.Z).Length(); if (l > r + .1f || q.Y < -.06f || q.Y > tall + .1f) { pile.Add(Max(l - r - .02f, Max(-q.Y - .02f, q.Y - tall - .02f)), Part.Wax + k % 8); return; }
         float a = Atan2(q.Z, q.X), drip = Noise(new(a * 2.4f + k * 7, q.Y * 5.5f, k)) + .5f * Noise(new(a * 5.1f, q.Y * 9, k + 5)), body = l - r - .0055f * drip - .008f * Smooth(.04f, 0, q.Y) - .004f * Bell(q.Y - tall + .008f, .012f), dish = Max(-(q.Y - tall + .006f - l * l * 9), -9);
         pile.Melt(Meet(body, Max(-dish, -q.Y - .02f), .006f), Part.Wax + k % 8, .008f); pile.Add(Max(l - .0022f, Max(tall - .01f - q.Y, q.Y - tall - .008f)), Part.Iron);
     }
-    static void Cup(Pile pile, Vector3 p, Vector3 foot, float r)
+    internal static void Cup(Pile pile, Vector3 p, Vector3 foot, float r)
     {
         var q = p - foot; float l = new Vector2(q.X, q.Z).Length(); if (l > r + .15f || Abs(q.Y) > .2f) { pile.Add(Max(l - r, Abs(q.Y) - .08f), Part.Iron); return; }
         pile.Melt(Max(Abs(Length(l, q.Y - r * .9f) - r) - .0035f, q.Y - .004f), Part.Iron + 1, .004f); pile.Melt(Length(l - r - .001f, q.Y) - .0048f, Part.Iron + 1, .004f); pile.Melt(Sphere(q, new(0, -.030f, 0), .015f), Part.Iron, .008f);

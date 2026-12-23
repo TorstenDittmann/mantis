@@ -29,7 +29,8 @@ internal sealed class Inside : Place
     public Ruin Ruin => _ruin;
     public override void Reset() { _ruin.Reset(); _crypt.Reset(); _chapel.Reset(); }
     public override void Tick(World world) { _ruin.Tick(world); _crypt.Tick(world); _chapel.Tick(world); }
-    public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Strike(world, at, direction, force);
+    public override bool Strike(World world, Vector3 at, Vector3 direction, float force) => _ruin.Smash(world, at, direction) || _ruin.Strike(world, at, direction, force);
+    public override bool Smash(World world, Vector3 at, Vector3 direction) => _ruin.Smash(world, at, direction);
 
     public override string? Offer(World world, Vector3 feet, float yaw) => _chapel.Offer(feet);
     public override void Use(World world, Vector3 feet, float yaw) => _chapel.Use(world, feet);
@@ -37,7 +38,7 @@ internal sealed class Inside : Place
     private GreatHall? _hall;
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye)) _chapel.Draw(scene, world, sight);
+        if (Crypt.Sees(sight.Eye)) _crypt.Draw(scene, world, sight); if (Chapel.Sees(sight.Eye) && !_chapel.Hidden(sight.Eye)) _chapel.Draw(scene, world, sight);
         if (sight.Eye.Z < HallSouth + 8 || _chapel.Through(sight.Eye)) (_hall ??= new(_ruin)).Draw(scene, world, sight);
     }
 }

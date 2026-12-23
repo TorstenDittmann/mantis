@@ -41,6 +41,9 @@ book.Takes("step_stone", 9, (k, d) => Ground.Stone(d, .8), -21);
 book.Takes("step_wood", 8, (k, d) => Ground.Wood(d, .8), -20);
 book.Takes("step_water", 6, (k, d) => Ground.Water(d, .8), -20);
 book.Takes("step_dirt", 7, (k, d) => Ground.Dirt(d, .8), -22);
+book.Takes("timber", 6, (k, d) => Ground.Timber(d), -13.5);
+book.Takes("dishes", 6, (k, d) => Ground.Dishes(d), -15.5);
+book.Takes("bones", 8, (k, d) => Ground.Bones(d), -19);
 book.Takes("rubble", 5, (k, d) => Ground.Rubble(d, d.Between(1.6, 2.4), .8, 18), -14);
 
 
@@ -90,6 +93,8 @@ book.Takes("veil", 5, (k, d) => Air.Veil(d), -21);
 book.Takes("wings", 3, (k, d) => Air.Wings(d), -16);
 book.Takes("cloak", 4, (k, d) => Air.Cloak(d), -17);
 book.Takes("feathers", 9, (k, d) => Air.Feathers(d), -24);
+book.Takes("ash", 5, (k, d) => Air.Ash(d), -18);
+book.Takes("tear", 5, (k, d) => Air.Tear(d), -18);
 book.Takes("bat", 5, (k, d) => Air.Bat(d), -24, 3);
 book.Takes("howl", 4, (k, d) => Voices.Howl(d, 1 + k % 3), -22, 3);
 book.Takes("raven", 4, (k, d) => Voices.Raven(d), -23, 3);

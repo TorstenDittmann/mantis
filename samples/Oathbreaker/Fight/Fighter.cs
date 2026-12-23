@@ -161,7 +161,7 @@ internal sealed class Fighter
     public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Bulk()); Yaw = yaw; }
 
     /// <summary>Full health, stamina, stance and flasks, as after a rest at a brazier.</summary>
-    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (!Alive) Become(Doing.Free); Motion = null; _fall = null; }
+    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (!Alive || Doing == Doing.Moving) Become(Doing.Free); Motion = null; _fall = null; }
 
     /// <summary>Begin a move now, whatever it costs and whatever the body was doing.</summary>
     public void Start(Move move) => Begin(move, 3);
@@ -546,6 +546,7 @@ internal sealed class Fighter
         Vector3 from = now.Position + Vector3.Transform(edge.From * Kind.Scale, now.Rotation), to = now.Position + Vector3.Transform(edge.To * Kind.Scale, now.Rotation);
         if (!Clash.Wall(world.Level, Middle, from, to, out float share, out var at, out var normal)) return;
         if ((cut.Traits & Traits.Breaks) != 0 && world.Strike(at, Vector3.Normalize(to - from), cut.Damage)) return;
+        if (cut.Heft >= Heft.Heavy && world.Smash(at, Vector3.Transform(Vector3.UnitZ, Turn.Yaw(Yaw)))) return;
         if (share < .5f && cut.Heft < Heft.Heavy && edge.Stuff == Stuff.Steel) { world.Say("clang", at, normal, .8f, Id); Stop(3, 0); _backward = 6; }
         else if (_scrape == 0) { world.Say("scrape", at, normal, 1 - share * .6f, Id); _scrape = 3; }
     }
