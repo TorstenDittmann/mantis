@@ -41,7 +41,7 @@ internal sealed class Fighter
     private readonly Feet _soles;
     private readonly Bone[] _bones, _before;
     private readonly JointPose[] _world = new JointPose[Rig.Count], _worldBefore = new JointPose[Rig.Count];
-    private readonly Vector3[] _last = new Vector3[6];
+    private readonly Vector3[] _last = new Vector3[7];
     private Pose _shown, _shownBefore; private Bridge _bridge; private bool _bridging; private float _bridgeFor = 3;
     private Spring _hips = new(3.4f, .55f), _lean = new(2.9f, .45f), _arm = new(4.5f, .5f), _shield = new(5, .5f);
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
@@ -422,7 +422,7 @@ internal sealed class Fighter
         if (facing.LengthSquared() > .01f) TurnTo(Atan2(facing.X, facing.Y), Kind.Turning);
         if (Doomed) return _velocity * .955f;
         if (Doing == Doing.Falling) return _velocity + new Vector3(will.Move.X, 0, will.Move.Y) * .04f;
-        float speed = sprint ? Kind.Sprint : will.Pace == Pace.Walk ? Kind.Walk : Kind.Run;
+        float speed = sprint ? Kind.Sprint : will.Pace == Pace.Walk ? Kind.Walk : Kind.Stroll > 0 ? float.Lerp(Kind.Run, Kind.Stroll, _calm) : Kind.Run;
         var want = new Vector3(will.Move.X, 0, will.Move.Y);
         if (want != default)
         {
@@ -770,7 +770,7 @@ internal sealed class Fighter
     private void Finish(World world, in Intent will, float rate, bool carried)
     {
         float seconds = rate / 60; bool ready = Ready || Target is { Alive: true } foe && Vector3.Distance(foe.Feet, Feet) < 9 || Doing != Doing.Free || _guardUp > 0;
-        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Dashes ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
+        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Dashes ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .032f : .075f, 1 / 60f);
         var moved = (Feet - Before) * 60; bool busy = Doing == Doing.Moving && Motion is not { Walks: > 0 } || Doing is Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
         if (_climb is { Walks: false } up) for (int i = 0; i < 2; i++) { var (at, yaw, heel) = up.Foot(i); _soles.Put(i, at, yaw, heel); }
         else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null || Plunges), _calm, rate);

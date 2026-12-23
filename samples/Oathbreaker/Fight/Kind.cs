@@ -40,6 +40,8 @@ internal sealed record Kind(string Name)
     public bool Undead { get; init; }
     public float Walk { get; init; } = 1.7f;
     public float Run { get; init; } = 4.1f;
+    /// <summary>What it slows down to when nobody is near. Zero for one that does not.</summary>
+    public float Stroll { get; init; }
     public float Sprint { get; init; } = 6.3f;
     /// <summary>From this speed on the body sprints: it leans forward, and a blow comes out of the run.</summary>
     public float Dashes => MathF.Max(Run + .4f, Sprint * .70f);

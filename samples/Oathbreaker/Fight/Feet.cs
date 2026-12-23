@@ -44,7 +44,7 @@ internal sealed class Feet(Kind kind)
     public Vector3 Going => _velocity;
 
     // A body with a load on it takes a longer step for the same speed, so its feet fall more slowly.
-    public static float StepLength(float v, float heavy = 0) => heavy * .09f * Turn.Smooth(.7f, 1.9f, v) * (1 - Turn.Smooth(2.8f, 4.6f, v)) + Length(v);
+    public static float StepLength(float v, float heavy = 0) => heavy * .14f * Turn.Smooth(.5f, 1.7f, v) + Length(v);
     private static float Length(float v) => v < 1.7f ? float.Lerp(.42f, .70f, v / 1.7f) : v < 4.2f ? float.Lerp(.70f, 1.22f, (v - 1.7f) / 2.5f) : float.Lerp(1.22f, 1.62f, Min(1, (v - 4.2f) / 2.4f));
     /// <summary>The share of the cycle that a foot stands. Under a half both feet leave the ground between two steps.</summary>
     public static float Duty(float v, float heavy) => Duty(v - .5f * heavy);
@@ -207,6 +207,8 @@ internal sealed class Feet(Kind kind)
         if (!f.Up) return;
         // What is left of the step is spread over the ticks that are left, so a step may be hurried or slowed down on its way.
         float s = kind.Scale; f.Flown += rate; f.Done += (1 - f.Done) * Min(1, rate / Max(.01f, f.Left)); f.Left -= rate; if (f.Left < .01f) f.Done = 1; float u = f.Done, e = Ease(u);
+        // It comes down on its way back under the body and does not wait ahead for the ground.
+        if (f.Why == Why.Gait) e -= .42f * u * u * (1 - u);
         var to = Ground(world.Level, f.To, root.Y); var at = Vector3.Lerp(f.From, to, e);
         // In a run the foot swings through under the body. From place to place alone it would hang back first and then wait ahead.
         // It leaves the ground slowly, so that the knee turns round without a snap.

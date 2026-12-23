@@ -17,7 +17,8 @@ internal static class Carriage
         float dip = float.Lerp(.06f, duty / 2, run), rise = float.Lerp(.017f, .042f, run) * moving;
         var hips = new Vector3(float.Lerp(.022f, .012f, run) * Cos(phase - middle) * moving, -rise * Cos(2 * phase - 2 * Tau * dip) - moving * float.Lerp(.006f, .035f, run), .03f * run * ahead * moving);
         // With a load on it the body sinks into every step just after the foot has come down.
-        float since = 2 * feet.Phase % 1, blow = load * Pow(Sin(PI * Min(1, since / .42f)), 2); hips.Y = hips.Y * (1 - .5f * load) - .026f * load - .010f * blow;
+        // The longer the step, the farther apart the feet and the lower the hips between them.
+        float since = 2 * feet.Phase % 1, blow = load * Pow(Sin(PI * Min(1, since / .55f)), 2), step = Feet.StepLength(speed, kind.Heavy), arc = .036f * step * step * load; hips.Y = hips.Y * (1 - load) - arc * (1 + Cos(2 * phase - 2 * Tau * .015f)) - .016f * load - .006f * blow;
         float turn = float.Lerp(.11f + .035f * load, .20f, run) * Cos(phase) * ahead * moving, tilt = float.Lerp(.05f, .06f, run) * Cos(phase - middle) * moving;
         // Walking sideways, the hips turn a little toward the way and the chest stays on the foe.
         float open = across * .32f * moving * (1 - dash);
