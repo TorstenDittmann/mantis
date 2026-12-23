@@ -35,8 +35,7 @@ internal sealed class Soundscape
         _rooms = new(mixer); _ambience = new(_rooms);
         // A fire is unpacked whole, which takes longer than a tick has. So that happens before the first one.
         foreach (string fire in (string[])["torch", "fire", "flame"]) for (int i = 0; i < Takes.Count(fire); i++) if (Takes.Get(fire, i) is { Streamed: false } clip) clip.Preload();
-        // The mix stays well below its ceiling, or a hard blow would have nowhere to go: the limiter would push it back into the rest.
-        mixer.MasterVolume = .6f; mixer.VoiceLimit = 96; foreach (var last in mixer.Master.Effects.OfType<Limiter>()) last.Release = .05f;
+        _mixer = mixer; mixer.VoiceLimit = 96; foreach (var last in mixer.Master.Effects.OfType<Limiter>()) last.Release = .05f;
         // Blows that land together share the room instead of clipping.
         mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 3, Attack = .004f, Release = .12f, Knee = 8 });
         (_blows, _winds) = (mixer.Bus(AudioGroup.Effects), mixer.Bus(AudioGroup.Ambience));
@@ -49,7 +48,7 @@ internal sealed class Soundscape
         _strokes = mixer.AddBus("strokes", mixer.Bus(AudioGroup.Music));
         _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(_stone);
     }
-    private readonly AudioBus _walls, _blows, _winds, _strokes, _slams; private float _talk, _punch; private int _hangs;
+    private readonly AudioMixer _mixer; private readonly AudioBus _walls, _blows, _winds, _strokes, _slams; private float _talk, _punch; private int _hangs;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear }, _dull = new() { Cutoff = Clear };
     private readonly Compressor _clear = new() { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 }; private readonly Reverb _stone = new() { RoomSize = .88f, Damping = .45f, Wet = .34f };
@@ -86,6 +85,8 @@ internal sealed class Soundscape
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = _dull.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
         // What nobody can hear at the moment costs nothing. In a browser all of this runs beside the game.
         _ears.Enabled = _dull.Enabled = _ears.Cutoff < Clear; _air.Enabled = _air.Cutoff < Clear; _score.Enabled = _score.Cutoff < Clear; _clear.Enabled = _stone.Enabled = _clock < _spokenUntil + 6 * 60;
+        // In a fight the mix stays well below its ceiling, or a hard blow would have nowhere to go: the limiter would push it back into the rest.
+        _mixer.MasterVolume = .80f - .20f * _fight;
         // While somebody speaks, steel and wind step back a little too. In a fight steel does so only half as far, because blows have to be felt.
         bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - (.5f - .2f * _fight) * _talk; _slams.Volume = 1 - .2f * _talk; _winds.Volume = (1 - .65f * _talk) * (1 - .7f * _punch); _strokes.Volume = (1 - .6f * _talk) * (1 - .5f * _punch); if (_clock > _hangs) _punch *= .88f;
     }
