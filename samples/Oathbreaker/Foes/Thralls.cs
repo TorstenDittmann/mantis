@@ -207,7 +207,7 @@ internal sealed class ThrallMind(Post post, int seed) : Mind(post, seed)
     private BehaviorStatus Close()
     {
         if (Pick(Distance) is { } plan && Vector3.Dot(ToHero, Self.Heading) > .8f) { Strike(plan); Follow(); return BehaviorStatus.Running; }
-        float want = Self.Kind == Thralls.Fork ? 2.3f : 1.5f; if (Distance < want - .5f) Circle(want, want + .4f, Pace.Walk); else if (Distance < 4 && Abs(Hero.Feet.Y - Self.Feet.Y) < .5f && Pack.Straight(Self.Feet, Hero.Feet)) Will = new(new Vector2(ToHero.X, ToHero.Z), Pace.Run, Hero.Middle); else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
+        float want = Self.Kind == Thralls.Fork ? 2.3f : 1.5f; if (Distance < want - .5f) Circle(want, want + .4f, Pace.Walk); else if (Distance < 4 && Abs(Hero.Feet.Y - Self.Feet.Y) < .5f && Clear) Will = new(new Vector2(ToHero.X, ToHero.Z), Pace.Run, Hero.Middle); else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
     }
     private BehaviorStatus Threaten()
     {

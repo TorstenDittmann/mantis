@@ -100,7 +100,7 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     }
     private BehaviorStatus Closer()
     {
-        if (Pack.Straight(Self.Feet, Hero.Feet)) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
+        if (Clear) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
     }
 
     private BehaviorStatus Carry()

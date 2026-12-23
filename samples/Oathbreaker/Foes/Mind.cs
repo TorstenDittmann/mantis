@@ -117,7 +117,9 @@ internal abstract class Mind : IMind
     private bool _seen; private int _wary; private bool _met;
     protected bool Sees => _seen;
     protected virtual void Woke() { }
-    private bool Allowed(Vector3 at) => Post.Room is not { } room || at.X > room.Min.X && at.X < room.Max.X && at.Z > room.Min.Z && at.Z < room.Max.Z && at.Y > room.Min.Y - 1.5f && at.Y < room.Max.Y + 1.5f;
+    // Whoever stands right on the border is still in the room.
+    private const float Edge = .8f;
+    private bool Allowed(Vector3 at) => Post.Room is not { } room || at.X > room.Min.X - Edge && at.X < room.Max.X + Edge && at.Z > room.Min.Z - Edge && at.Z < room.Max.Z + Edge && at.Y > room.Min.Y - 1.5f && at.Y < room.Max.Y + 1.5f;
     private bool Near(Vector3 at) => Vector3.Distance(at, Self.Feet) < 4;
 
     // ------------------------------------------------------------------ walking
@@ -125,6 +127,9 @@ internal abstract class Mind : IMind
     protected static Vector3 Flat(Vector3 v) => v with { Y = 0 };
     protected Vector3 ToHero { get { var to = Flat(Hero.Feet - Self.Feet); return to.LengthSquared() > 1e-4f ? Vector3.Normalize(to) : Self.Heading; } }
     protected float Speed(Pace pace) => (pace == Pace.Sprint ? Self.Kind.Sprint : pace == Pace.Run ? Self.Kind.Run : Self.Kind.Walk) * Self.Kind.Scale;
+
+    /// <summary>Whether a straight walk leads to the knight. One who presses himself against a wall can still be reached.</summary>
+    protected bool Clear => Distance < 1.7f && _seen || Pack.Straight(Self.Feet, Hero.Feet);
 
     /// <summary>Walk to a place, around what stands in the way.</summary>
     protected void Go(Vector3 goal, Pace pace, bool faces = false, float share = 1)

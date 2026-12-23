@@ -389,7 +389,8 @@ internal sealed class Fighter
     }
 
     private void Free(float halfLife) { Bridged(halfLife); Motion = null; At = 0; Become(Doing.Free); }
-    private void Become(Doing next) { Doing = next; Since = 0; if (next != Doing.Dead) _dies = null; }
+    // A leap that ends does not go on lifting.
+    private void Become(Doing next) { Doing = next; Since = 0; if (next != Doing.Dead) _dies = null; if (next != Doing.Moving) _up = null; }
     private void Bridged(float halfLife) { _bridging = true; _bridgeFor = halfLife; }
     private Vector3 Bulk() => new Vector3(.30f, .92f, .30f) * Kind.Scale;
 
