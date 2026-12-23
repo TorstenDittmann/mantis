@@ -81,6 +81,10 @@
     "sound_bones_5": "sound/ogg/bones_5.ogg",
     "sound_bones_6": "sound/ogg/bones_6.ogg",
     "sound_bones_7": "sound/ogg/bones_7.ogg",
+    "sound_boom_0": "sound/ogg/boom_0.ogg",
+    "sound_boom_1": "sound/ogg/boom_1.ogg",
+    "sound_boom_2": "sound/ogg/boom_2.ogg",
+    "sound_boom_3": "sound/ogg/boom_3.ogg",
     "sound_break_0": "sound/ogg/break_0.ogg",
     "sound_break_1": "sound/ogg/break_1.ogg",
     "sound_break_2": "sound/ogg/break_2.ogg",
@@ -164,6 +168,14 @@
       "path": "sound/ogg/collapse_3.ogg",
       "stream": true
     },
+    "sound_crack_0": "sound/ogg/crack_0.ogg",
+    "sound_crack_1": "sound/ogg/crack_1.ogg",
+    "sound_crack_2": "sound/ogg/crack_2.ogg",
+    "sound_crack_3": "sound/ogg/crack_3.ogg",
+    "sound_crack_4": "sound/ogg/crack_4.ogg",
+    "sound_crack_5": "sound/ogg/crack_5.ogg",
+    "sound_crack_6": "sound/ogg/crack_6.ogg",
+    "sound_crack_7": "sound/ogg/crack_7.ogg",
     "sound_creak_0": {
       "path": "sound/ogg/creak_0.ogg",
       "stream": true
