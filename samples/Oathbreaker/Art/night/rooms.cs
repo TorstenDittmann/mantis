@@ -89,7 +89,9 @@ void Save(string name, Func<Vector3, Vector3> light)
         using var picture = File.Create(Path.Combine(args[look + 1], name + ".ppm")); picture.Write(Encoding.ASCII.GetBytes($"P6 {Width} {Height} 255\n"));
         foreach (var c in pixels) foreach (float v in (float[])[c.X, c.Y, c.Z]) picture.WriteByte((byte)(255 * Pow(Min(1, v * 3 / (1 + v * 2)), 1 / 2.2f)));
     }
-    Console.WriteLine($"{name}: {new FileInfo(Path.Combine(folder, name + ".hdr")).Length / 1024} KiB, brightest {pixels.Max(p => p.Y):0.0}");
+    // What a matt surface gets that faces each way. Two pictures with the same numbers light a stone alike, whatever polished steel sees in them.
+    string All(Vector3 way) { double sum = 0; for (int y = 0; y < Height; y++) for (int x = 0; x < Width; x++) { float turn = ((x + .5f) / Width - .5f) * Tau, up = (.5f - (y + .5f) / Height) * PI; sum += pixels[y * Width + x].Y * Max(0, Vector3.Dot(way, new(Cos(turn) * Cos(up), Sin(up), Sin(turn) * Cos(up)))) * Cos(up); } return $"{sum * Tau * PI / (Width * Height):0.000}"; }
+    Console.WriteLine($"{name}: {new FileInfo(Path.Combine(folder, name + ".hdr")).Length / 1024} KiB, brightest {pixels.Max(p => p.Y):0.0}, light on top {All(Vector3.UnitY)}, below {All(-Vector3.UnitY)}, north {All(-Vector3.UnitZ)}, south {All(Vector3.UnitZ)}, east {All(Vector3.UnitX)}, west {All(-Vector3.UnitX)}");
 }
 static int Seed(float z, int side) => (int)(-z * 4) + 50 * (side + 3);
 static string Here([CallerFilePath] string path = "") => path;
@@ -177,23 +179,35 @@ internal static class Skies
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     private static float Soft(Vector3 d, Vector3 to, float wide) { float away = Vector3.Distance(d, to) / wide; return Exp(-away * away); }
 
+    // Value noise in space, and four layers of it, from 0 to 1.
+    private static float Lump(Vector3 p)
+    {
+        Vector3 c = new(Floor(p.X), Floor(p.Y), Floor(p.Z)), f = p - c; f = f * f * (new Vector3(3) - 2 * f); float sum = 0;
+        for (int k = 0; k < 8; k++) { Vector3 o = new(k & 1, k >> 1 & 1, k >> 2), w = Vector3.One - o + (2 * o - Vector3.One) * f, q = c + o; float n = Sin(q.X * 127.1f + q.Y * 311.7f + q.Z * 74.7f) * 43758.547f; sum += w.X * w.Y * w.Z * (n - Floor(n)); }
+        return sum;
+    }
+    private static float Rough(Vector3 p) => .52f * Lump(p) + .26f * Lump(p * 2.1f + new Vector3(17)) + .14f * Lump(p * 4.3f + new Vector3(5)) + .08f * Lump(p * 8.9f + new Vector3(41));
+
     /// <summary>
     /// The light the open night throws on things. It is painted for the bodies rather than copied from the sky: the moon stands
     /// in front of the player all game long, so a broad cold light on the clouds behind the player keeps faces and armour readable.
+    /// Steel shows the rest: torn clouds, dark rock with snow on its ledges, the icy cliff in the west and drifts on the ground.
     /// </summary>
     public static Vector3 Night(Vector3 d)
     {
-        float h = d.Y, north = .5f - .5f * d.Z / Max(.0001f, Sqrt(d.X * d.X + d.Z * d.Z));
+        var level = Vector3.Normalize(new(d.X, 0, d.Z + 1e-5f)); float h = d.Y, north = .5f - .5f * level.Z, west = Smooth(.25f, .85f, -level.X);
         var air = Vector3.Lerp(new(.030f, .040f, .066f), new(.012f, .017f, .034f), Smooth(0, .8f, h));
         // Clouds in the south that face the moon, high and wide, with a colder patch on the west for shape.
-        air += new Vector3(.110f, .140f, .205f) * (Soft(d, new(.35f, .55f, .76f), .62f) + .55f * Soft(d, new(-.85f, .35f, .30f), .38f));
-        air += new Vector3(.10f, .13f, .19f) * Soft(d, ToMoon, .45f) + new Vector3(.9f, .9f, .85f) * Soft(d, ToMoon, .10f);
-        air += new Vector3(.20f, .014f, .010f) * (Exp(-13 * Abs(h - .05f)) * Smooth(.5f, .98f, north));
-        // The snowy slopes of the valley lie in full moonlight and lift every wall that the player walks toward.
-        air += new Vector3(.120f, .148f, .205f) * Soft(d, new(.10f, .12f, .98f), .85f);
-        // Snow below gives a little of it back.
-        var ground = new Vector3(.034f, .042f, .062f);
-        return Vector3.Lerp(ground, air, Smooth(-.06f, .05f, h));
+        var clouds = new Vector3(.110f, .140f, .205f) * (Soft(d, new(.35f, .55f, .76f), .62f) + .55f * Soft(d, new(-.85f, .35f, .30f), .38f)) + new Vector3(.10f, .13f, .19f) * Soft(d, ToMoon, .45f) + new Vector3(.070f, .086f, .120f) * Soft(d, new(.10f, .12f, .98f), .85f);
+        air += clouds * (.26f + 2.15f * Smooth(.36f, .66f, Rough(new(d.X * 2.6f, h * 8, d.Z * 2.6f)))) + new Vector3(.9f, .9f, .85f) * Soft(d, ToMoon, .10f);
+        air += new Vector3(.13f, .012f, .010f) * (Exp(-7 * Abs(h - .10f)) * Smooth(.45f, .98f, north));
+        // The slopes of the valley. Those in the south lie in full moonlight and lift every wall that the player walks toward.
+        float ridge = .05f + .13f * Rough(level * 2.7f) + west * (.30f + .28f * Rough(level * 5 + new Vector3(9))), lies = Smooth(.44f, .58f, Rough(new(d.X * 5 + 3, h * 13, d.Z * 5))), hangs = west * Smooth(.50f, .66f, Rough(new(level.X * 14, h * 2.2f, level.Z * 14)));
+        var hill = Vector3.Lerp(new(.007f, .009f, .015f), new Vector3(.040f, .050f, .072f) + new Vector3(.34f, .42f, .57f) * Soft(d, new(.10f, .12f, .98f), .95f), Max(lies, hangs));
+        air = Vector3.Lerp(hill, air, Smooth(ridge - .014f, ridge + .014f, h));
+        // Snow below gives a little of it back, less from under one's own feet.
+        var ground = new Vector3(.050f, .062f, .091f) * ((.50f + 1.35f * Smooth(-.75f, -.03f, h)) * (.45f + 1.05f * Smooth(.34f, .62f, Rough(new Vector3(d.X, 0, d.Z) * (1.3f / (.16f + Max(0, -h)))))));
+        return Vector3.Lerp(ground, air, Smooth(-.02f, .015f, h));
     }
 
     /// <summary>First light from the north-east, warm and wide.</summary>
