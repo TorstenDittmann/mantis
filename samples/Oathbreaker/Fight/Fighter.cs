@@ -598,7 +598,7 @@ internal sealed class Fighter
                 if (outcome == Outcome.Parried) { Thrown(world, other); return; }
                 if (outcome == Outcome.Blocked) { if (cut.Heft < Heft.Heavy && !Kind.Unstopped) { Stop(cut.Stop, 0); _backward = 6; } else Stop(cut.Stop, .15f); }
                 // The last blow hangs a little longer, and longest on one who had a name.
-                else if (other.Alive) Stop(cut.Stop, .10f);
+                else if (other.Alive) { Stop(cut.Stop, .08f); _arm.Kick(new(0, .5f, -.9f)); }
                 else { int hangs = cut.Stop + (other.Kneels || other.Kind.Health > 150 ? 12 : 4); Stop(hangs, .08f); other.Stop(hangs, .08f); }
             }
             if ((cut.Traits & Traits.Ghost) == 0) Walls(world, cut, edge, now);
@@ -644,7 +644,7 @@ internal sealed class Fighter
         if (covered && (cut.Traits & Traits.NoBlock) == 0)
         {
             var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / 22, .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * by.Kind.Might * power * .85f; _rest = 40;
-            var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); _shield.Kick(local * 2.2f + new Vector3(0, .3f, 0)); _hips.Kick(local * 1.1f); _lean.Kick(new(0, -.9f, 0)); _shove += push * cut.Push * .8f;
+            var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); _shield.Kick(local * 2.2f + new Vector3(0, .3f, 0)); _hips.Kick(local * 1.1f); _lean.Kick(new(0, -.9f * cut.Flings, 0)); _shove += push * cut.Push * cut.Flings * .8f; _jar = local * (.012f * cut.Flings);
             _answers = 32; if (Stamina <= 0) { _answers = 0; Stance -= stance; _windedFor = 80; if (Stance <= 0) Break(world, by, push); else Throw(world, Heft.Heavy, push, touch.Way, by); }
             return Outcome.Blocked;
         }
@@ -652,8 +652,8 @@ internal sealed class Fighter
         float damage = cut.Damage * by.Kind.Might * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Lose(damage); bool steel = Kind.Skin == Stuff.Steel;
         world.Say("hit", touch.At, touch.Way, Math.Clamp(damage / 20, .3f, 2.5f), Id, by.Id); Stop(cut.Stop, .12f);
         var side = Vector3.Transform(Vector3.Normalize(touch.Way + push * .5f), Turn.Yaw(-Yaw)); float weigh = Math.Clamp(cut.Damage * power / 16, .5f, 2) / Sqrt(Max(.6f, Kind.Weight));
-        _hips.Kick(side with { Y = side.Y * .4f } * (1.5f * weigh)); _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * weigh); _arm.Kick(side * (steel ? .9f : 1.4f) * weigh); _shield.Kick(side * weigh);
-        if (Health <= 0) { _hitAt = touch.At; Fell(world, push * (2 + cut.Push * 2) + touch.Way, by.Id); return Outcome.Hit; }
+        _hips.Kick(side with { Y = side.Y * .4f } * (1.5f * weigh)); _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * weigh); _arm.Kick(side * (steel ? .9f : 1.4f) * weigh); _shield.Kick(side * weigh); _jar = side with { Y = 0 } * Min(.032f, .016f * weigh * cut.Flings);
+        if (Health <= 0) { _hitAt = touch.At; Fell(world, push * Min(7.5f, 2 + cut.Push * (cut.Flings > 1 ? 1.2f * cut.Flings : 2)) + touch.Way, by.Id); return Outcome.Hit; }
         if (Doing is not Doing.Broken) Stance -= stance;
         if (Stance <= 0 && Doing != Doing.Broken) { Break(world, by, push); return Outcome.Hit; }
         bool steady = _firm > 0 || Doing == Doing.Moving && Motion is { } own && At >= own.Steady.From && At < own.Steady.To; float force = (int)cut.Heft * (power > 1.6f ? 1.5f : 1);
@@ -661,12 +661,14 @@ internal sealed class Fighter
         {
             // Nobody is held in one place by quick blows forever.
             _shaken += 70; if (_shaken > 190) { _firm = 70; _shaken = 0; }
-            Throw(world, cut.Heft, push, touch.Way, by, far: Math.Clamp(cut.Flings / Sqrt(Max(.8f, Kind.Weight)), 1, 2));
+            Throw(world, cut.Heft, push, touch.Way, by, far: Math.Clamp(cut.Flings / Sqrt(Max(.8f, Kind.Weight)), 1, 2.6f));
         }
         else _shove += push * cut.Push * cut.Flings * .42f / Kind.Weight;
         return Outcome.Hit;
     }
     private Vector3 _shove;
+    // How far a struck body shivers to and fro while the blow hangs in it.
+    private Vector3 _jar;
     /// <summary>A blow has just been caught on the shield or slipped by a hair, and the next one now answers it at once.</summary>
     public bool Answers => _answers > 0; private int _answers;
 
@@ -690,7 +692,7 @@ internal sealed class Fighter
     {
         if (heft == Heft.Fell) { LetGo(); _climb = null; Motion = null; _guardUp = 0; Become(Doing.Down); Lay(push * 3.4f + Vector3.UnitY * 1.6f); world.Say("reel", Middle, push, 1.5f, Id, by.Id); return; }
         LetGo(); Bridged(1.6f); Motion = null; _climb = null; _guardUp = 0; _backward = 0; _up = null; var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); var cut = Vector3.Transform(way, Turn.Yaw(-Yaw));
-        _soles.Falter(_root, Yaw); _reel = new(heft, local, cut.X, open, far); Become(Doing.Reeling); world.Say("reel", Middle, push, (int)heft / 2f, Id, by.Id);
+        _soles.Falter(_root, Yaw); _reel = new(heft, local, cut.X, open, far); Become(Doing.Reeling); world.Say("reel", Middle, push, (int)heft / 2f * Sqrt(far), Id, by.Id);
     }
 
     private Vector3 Stagger(float rate)
@@ -798,6 +800,7 @@ internal sealed class Fighter
         _bridge.Tick(rate); pose = _bridge.On(pose);
         _hips.Tick(seconds); _lean.Tick(seconds); _arm.Tick(seconds); _shield.Tick(seconds);
         pose = pose.Lean(_hips.Value, _lean.Value, .8f); pose.Grip += _arm.Value * .5f; pose.Fist += _shield.Value * .5f;
+        if (_stopFor == 0) _jar = default; else pose.Hips += _jar * ((_stopFor & 2) == 0 ? -1 : 1);
         // Strike higher or lower at a foe on a stair.
         float height = Doing == Doing.Moving && !Plunges && Target is { } aimed && Vector3.Distance(aimed.Feet, Feet) < 4 ? Math.Clamp(aimed.Middle.Y - (Feet.Y + 1.33f * Kind.Scale), -.45f, .45f) : 0;
         _aimHeight = Turn.Damp(_aimHeight, height, .06f, seconds); pose.Grip.Y += _aimHeight * .7f; pose.Chest.Y -= _aimHeight * .35f;

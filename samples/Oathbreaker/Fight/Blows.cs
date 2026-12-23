@@ -15,7 +15,7 @@ internal static class Blows
     public static readonly Move Cut1 = new("cut1", 94)
     {
         Cost = 15, Next = 51, Free = 57, Aim = 30, Turn = 8, Reach = 1.44f, Yield = 21, Steady = (16, 39), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
-        Cuts = [new(28, 36, 30, 22) { Stop = 9, Push = 1, Flings = 1.35f }], Way = [new(10, -.05f), new(18, -.04f), new(32, .64f), new(44, .86f)],
+        Cuts = [new(28, 36, 30, 22) { Stop = 11, Push = 1, Flings = 2 }], Way = [new(10, -.05f), new(18, -.04f), new(32, .64f), new(44, .86f)],
         Steps = [new(Foot.Left, 17, 30, .15f, .40f, 5, .09f), new(Foot.Right, 44, 60, -.16f, -.24f, -40)],
         Keys =
         [
@@ -37,7 +37,7 @@ internal static class Blows
     public static readonly Move Cut2 = new("cut2", 94)
     {
         Cost = 15, Next = 51, Free = 57, Aim = 26, Turn = 8, Reach = 1.44f, Yield = 18, Steady = (14, 36), Then = [(Act.Light, "cut3"), (Act.Heavy, "heavy")],
-        Cuts = [new(25, 33, 31, 22) { Stop = 9, Push = 1, Flings = 1.35f }], Way = [new(8, 0), new(15, .02f), new(29, .68f), new(41, .88f)],
+        Cuts = [new(25, 33, 31, 22) { Stop = 11, Push = 1, Flings = 2 }], Way = [new(8, 0), new(15, .02f), new(29, .68f), new(41, .88f)],
         Steps = [new(Foot.Right, 13, 27, -.14f, .34f, -14, .09f), new(Foot.Left, 44, 60, .14f, .20f, 6)],
         Keys =
         [
@@ -58,7 +58,7 @@ internal static class Blows
     public static readonly Move Cut3 = new("cut3", 122)
     {
         Cost = 20, Next = 69, Free = 74, Aim = 33, Turn = 7, Reach = 1.46f, Steady = (18, 45), Yield = 25, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [new(32, 41, 50, 42) { Stop = 14, Push = 1.7f, Flings = 1.7f, Heft = Heft.Heavy }], Way = [new(10, .02f), new(21, .05f), new(37, .86f), new(48, 1)], Digs = 42,
+        Cuts = [new(32, 41, 50, 42) { Stop = 17, Push = 1.7f, Flings = 2.1f, Heft = Heft.Heavy }], Way = [new(10, .02f), new(21, .05f), new(37, .86f), new(48, 1)], Digs = 42,
         Steps = [new(Foot.Left, 20, 34, .15f, .42f, 5, .15f), new(Foot.Right, 52, 68, -.16f, -.24f, -40)],
         Keys =
         [
@@ -80,7 +80,7 @@ internal static class Blows
     public static readonly Move Heavy = new("heavy", 138)
     {
         Cost = 28, Next = 84, Free = 88, Aim = 43, Turn = 6, Reach = 1.46f, Charge = (28, 42), Steady = (18, 55), Yield = 30, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
-        Cuts = [new(41, 51, 62, 62) { Stop = 17, Push = 2.4f, Flings = 2, Heft = Heft.Heavy }], Way = [new(16, -.12f), new(28, -.15f), new(46, .96f), new(59, 1.16f)],
+        Cuts = [new(41, 51, 62, 62) { Stop = 20, Push = 2.4f, Flings = 2.6f, Heft = Heft.Heavy }], Way = [new(16, -.12f), new(28, -.15f), new(46, .96f), new(59, 1.16f)],
         Steps = [new(Foot.Right, 5, 17, -.20f, -.34f, -62), new(Foot.Left, 29, 43, .16f, .46f, 6, .13f), new(Foot.Right, 60, 78, -.16f, -.24f, -40)],
         Keys =
         [
@@ -103,7 +103,7 @@ internal static class Blows
     public static readonly Move Rush = new("rush", 80)
     {
         Cost = 20, Next = 50, Free = 55, Aim = 22, Turn = 7, Reach = 1.46f, Steady = (8, 34), Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
-        Cuts = [new(22, 32, 42, 34) { Stop = 12, Push = 1.7f, Flings = 1.6f, Heft = Heft.Heavy }], Way = [new(9, .74f), new(27, 2.05f), new(41, 2.42f)],
+        Cuts = [new(22, 32, 42, 34) { Stop = 15, Push = 1.7f, Flings = 2.1f, Heft = Heft.Heavy }], Way = [new(9, .74f), new(27, 2.05f), new(41, 2.42f)],
         Steps = [new(Foot.Right, 0, 11, -.13f, .36f, -24), new(Foot.Left, 12, 24, .15f, .44f, 8, .1f), new(Foot.Right, 38, 54, -.16f, -.24f, -40)],
         Keys =
         [
@@ -124,7 +124,7 @@ internal static class Blows
     public static readonly Move Bash = new("bash", 60)
     {
         Cost = 16, Next = 33, Free = 37, Aim = 14, Turn = 9, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [Swordsman.Bash.Cuts[0] with { From = 14, To = 20, Damage = 9, Stance = 40, Stop = 9, Push = 1.7f, Flings = 1.4f }], Way = [new(6, -.03f), new(17, .66f), new(27, .82f)],
+        Cuts = [Swordsman.Bash.Cuts[0] with { From = 14, To = 20, Damage = 9, Stance = 40, Stop = 11, Push = 1.7f, Flings = 1.8f }], Way = [new(6, -.03f), new(17, .66f), new(27, .82f)],
         Steps = [new(Foot.Left, 4, 15, .12f, .40f, 4, .1f), new(Foot.Right, 28, 42, -.16f, -.24f, -40)],
         Keys =
         [
