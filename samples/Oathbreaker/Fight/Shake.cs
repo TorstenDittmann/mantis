@@ -22,10 +22,11 @@ internal static class Shake
         return cue.Name switch
         {
             "hit" when mine => Make(.55f * s, .30f * s, 130 + 70 * s),
-            "hit" when by => Make(.42f * s, .42f, 70 + 50 * s),
+            "hit" when by => Make(.30f + .40f * s, .50f, 90 + 90 * s),
             "thud" when mine => Make(.45f * s, .30f, 90 + 40 * s),
             "clash" when mine => Make(.36f * s, .60f, 80 + 40 * s),
-            "clash" when by => Make(.20f, .62f, 80),
+            "clash" when by => Make(.22f + .20f * s, .70f, 90 + 40 * s),
+            "step" when mine && s > 1.2f => Make(.35f, 0, 90),
             "parry" when mine => Make(.45f, 1, 150),
             "parry" when by => Make(.85f, .85f, 230),
             "break" when mine => Make(1, .6f, 380),

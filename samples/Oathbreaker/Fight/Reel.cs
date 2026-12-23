@@ -11,7 +11,7 @@ namespace MantisProject;
 internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far = 1)
 {
     public float At;
-    public readonly int Length => heft switch { Heft.Fell => 62, Heft.Heavy => open ? 50 : 42, _ => 23 };
+    public readonly int Length => heft switch { Heft.Fell => 62, Heft.Heavy => open ? 50 : 42 + (int)(6 * (far - 1)), _ => 23 + (int)(12 * (far - 1)) };
     public readonly bool Heavy => heft >= Heft.Heavy;
     public readonly bool Done => At >= Length;
     private readonly float Far => far * heft switch { Heft.Fell => 1.9f, Heft.Heavy => open ? .75f : 1.05f, _ => .42f };
@@ -21,7 +21,7 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
     /// <summary>The stumble: first the foot on the side the body falls to, then the other one after it.</summary>
     public readonly Step[] Steps()
     {
-        Foot first = push.X > .55f ? Foot.Left : Foot.Right, second = first == Foot.Left ? Foot.Right : Foot.Left; float lead = heft >= Heft.Heavy ? .20f : .12f; var ahead = push * lead;
+        Foot first = push.X > .55f ? Foot.Left : Foot.Right, second = first == Foot.Left ? Foot.Right : Foot.Left; float lead = (heft >= Heft.Heavy ? .20f : .12f) * Sqrt(far); var ahead = push * lead;
         Step One(Foot foot, float lift, float land, float share) => new(foot, lift, land, (foot == Foot.Left ? .15f : -.17f) + ahead.X * share, (foot == Foot.Left ? .15f : -.22f) + ahead.Z * share, foot == Foot.Left ? 8 : -42, .05f);
         return heft >= Heft.Heavy
             ? [One(first, 0, 8, 1.3f), One(second, 8, 16, 1), One(first, 17, 26, .5f), One(second, 27, 36, 0)]
@@ -30,8 +30,8 @@ internal struct Reel(Heft heft, Vector3 push, float side, bool open, float far =
 
     public readonly Pose On(in Pose stand, float t)
     {
-        float hard = heft switch { Heft.Fell => 1.35f, Heft.Heavy => 1, _ => .55f } * Min(1.35f, Sqrt(Max(1, far))), u = t / Length;
-        float hit = Turn.Smooth(t / 4) * (1 - Turn.Smooth(.18f, .95f, u)), late = Turn.Smooth(t / 9) * (1 - Turn.Smooth(.35f, 1, u)), sway = Sin(Math.Clamp(u, 0, 1) * Tau * 1.1f) * (1 - u);
+        float hard = heft switch { Heft.Fell => 1.35f, Heft.Heavy => 1, _ => .55f * Sqrt(Min(2.4f, Max(1, far))) } * Min(1.55f, Sqrt(Max(1, far))), u = t / Length;
+        float hit = Turn.Smooth(t / 4) * (1 - Turn.Smooth(.30f, 1, u)), late = Turn.Smooth(t / 9) * (1 - Turn.Smooth(.35f, 1, u)), sway = Sin(Math.Clamp(u, 0, 1) * Tau * 1.1f) * (1 - u);
         var lean = new Vector3(Math.Clamp(side, -1, 1) * .55f * hit, push.Z * .48f * hit + .22f * late * hard, -push.X * .42f * hit + .10f * sway) * hard;
         var pose = stand.Lean(push * (.09f * hard * hit) - Vector3.UnitY * (.055f * hard * late), lean, .75f);
         pose.Head += new Vector3(lean.X * .3f, push.Z * .30f * hit * hard + .25f * late * hard, 0);

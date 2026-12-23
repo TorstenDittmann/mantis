@@ -222,7 +222,8 @@ internal sealed class Feet(Kind kind)
         f.Heel = heel - (.12f + .09f * kind.Heavy + .16f * Math.Clamp(Speed / 5, 0, 1)) * Turn.Smooth(.62f, .92f, u) * (f.Why == Why.Gait ? 1 : .5f);
         if (u < 1) return;
         f.Up = false; f.At = to; f.Yaw = f.ToYaw;
-        world.Say("step", f.At, Turn.Heading(f.Yaw), Math.Clamp(.25f + Speed / 7 + (f.Why == Why.Gait ? .18f * kind.Heavy : 0), .25f, 1.1f), self.Id);
+        // The step into a great blow is a stamp.
+        world.Say("step", f.At, Turn.Heading(f.Yaw), Math.Clamp(.25f + Speed / 7 + (f.Why == Why.Gait ? .18f * kind.Heavy : f.Why == Why.Move && f.High >= .09f ? .9f * kind.Heavy : 0), .25f, f.Why == Why.Gait ? 1.1f : 1.3f), self.Id);
     }
     private static float Ease(float u) => float.Lerp(u * u * (3 - 2 * u), u * u * u * (u * (6 * u - 15) + 10), .4f);
 
