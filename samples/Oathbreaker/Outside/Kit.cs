@@ -132,7 +132,14 @@ internal static class Kit
                 for (int k = 0; k < rows; k++) for (int j = 0; j < count; j++)
                 {
                     var dice = new Dice((int)seed, level, number, k, j); float v0 = k / (float)rows, v1 = Min(1, (k + 1.15f) / rows), w = (to - from) / count, u0 = from + (j + (k & 1) * .5f) * w; if (lost(u0 + w / 2, v0) || dice.Chance(.02f)) continue; float lift = level == 0 ? dice.Range(.022f, .045f) : .035f, slip = level == 0 && dice.Chance(.05f) ? dice.Range(.02f, .07f) : 0, g = w * .02f; v0 -= slip / high;
-                    Vector3 p0 = On(u0 + g, v0, lift), p1 = On(u0 + w - g, v0, lift + (level == 0 ? dice.Swing(.008f) : 0)), p2 = On(u0 + w - g, v1, 0), p3 = On(u0 + g, v1, 0); var c = new Skin(1, .5f, dice.Next()).Color; s.Face(p0, p1, p2, p3, c); if (level == 0) s.Face(p0 - n * .02f, p1 - n * .02f, p1, p0, new Skin(.5f, .8f, .5f).Color);
+                    Vector3 p0 = On(u0 + g, v0, lift), p1 = On(u0 + w - g, v0, lift + (level == 0 ? dice.Swing(.008f) : 0)), p2 = On(u0 + w - g, v1, 0), p3 = On(u0 + g, v1, 0);
+                    // Around a gap the slates are cracked and hang from one nail.
+                    float m = u0 + w / 2, row = 1f / rows; if (level < 2 && (lost(m - w, v0) || lost(m + w, v0) || lost(m, v0 - row) || lost(m, v0 + row)))
+                    {
+                        if (dice.Chance(.2f)) continue; float hang = dice.Swing(.30f), wide = w * length * .48f, tall = (v1 - v0) * high; var (sin, cos) = SinCos(hang); Vector3 Turned(float x, float y, float up) => On(m + (x * cos - y * sin) / length, v1 + (x * sin + y * cos) / high, up);
+                        (p0, p1, p2, p3) = (Turned(-wide * dice.Range(.35f, 1), -tall * dice.Range(.45f, 1.1f), lift + .015f), Turned(wide * dice.Range(.35f, 1), -tall * dice.Range(.45f, 1.1f), lift + .015f), Turned(wide, 0, .012f), Turned(-wide, 0, .012f));
+                    }
+                    var c = new Skin(1, .5f, dice.Next()).Color; s.Face(p0, p1, p2, p3, c); if (level == 0) s.Face(p0 - n * .02f, p1 - n * .02f, p1, p0, new Skin(.5f, .8f, .5f).Color);
                     if (level < 2) s.Face(p1 - n * .02f, p0 - n * .02f, p3 - n * .02f, p2 - n * .02f, new Skin(.15f, .5f, .5f, 0).Color);
                 }
             }, StoneLook.Slate);
@@ -142,6 +149,13 @@ internal static class Kit
                 {
                     var dice = new Dice((int)seed, number, j, 5); float u = from + (to - from) * (j + .5f) / count; bool open = lost(u, .5f) || lost(u, .8f); if (open && dice.Chance(.18f)) continue; float end = open && dice.Chance(.45f) ? dice.Range(.35f, .85f) : .99f;
                     Timber.Beam(s, level, On(u, -.01f, -.14f), On(u + (open ? dice.Swing(.004f) : 0), end, -.14f), .13f, .18f, seed + (uint)(number * 20 + j), n, sag: open ? dice.Range(0, .12f) : 0, rough: .014f, jagB: end < .9f ? .3f : 0);
+                }
+                // The laths that carried the slates reach into the gaps and break off there.
+                if (level < 2) for (int k = 1; k < (int)(high / slate / .9f); k++) for (int j = 0; j < count; j++)
+                {
+                    var dice = new Dice((int)seed, number, k, j, 7); float v = k / (high / slate / .9f), u0 = from + (to - from) * j / count, u1 = from + (to - from) * (j + 1) / count; bool one = lost(u0, v), two = lost(u1, v); if (one && two && dice.Chance(.62f)) continue;
+                    if (one && !two) u0 = float.Lerp(u0, u1, dice.Range(-.3f, .8f)); else if (two && !one) u1 = float.Lerp(u1, u0, dice.Range(-.3f, .8f)); float sag = one || two ? dice.Swing(.05f) / high : 0; const float t = .022f; var c = new Skin(.6f, .5f, dice.Next()).Color;
+                    Vector3 a0 = On(u0, v, -.006f), a1 = On(u1, v + sag, -.006f), b0 = On(u0, v + .045f / high, -.006f), b1 = On(u1, v + sag + .045f / high, -.006f); s.Face(b0 - n * t, b1 - n * t, a1 - n * t, a0 - n * t, c); s.Face(a0 - n * t, a1 - n * t, a1, a0, c); s.Face(b1 - n * t, b0 - n * t, b0, b1, c); if (one || two) s.Face(a0, a1, b1, b0, c);
                 }
                 foreach (float v in (float[])[.33f, .67f]) if (!lost((from + to) / 2, v) || new Dice((int)seed, number, 9).Chance(.4f)) Timber.Beam(s, level, On(from, v, -.30f), On(to, v, -.30f), .14f, .15f, seed + (uint)(number * 20 + 500), n);
             }, StoneLook.Charred);

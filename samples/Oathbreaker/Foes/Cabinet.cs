@@ -15,14 +15,14 @@ internal sealed class Cabinet
     private readonly Scene _scene = new() { HdrExposure = .1f };
     private readonly EnvironmentMap _room = Armoury.Room();
     private readonly SkinPose _pose; private readonly float _tall; private readonly int _still;
-    private readonly World? _stage; private readonly Cloak? _cloak; private int _played;
+    private readonly World? _stage; private readonly bool _dies; private readonly Cloak? _cloak; private int _played;
 
     public Cabinet(string stage)
     {
-        var words = stage.Split(':'); if (words.Length > 2 && Sheet.Kinds.TryGetValue(words[1], out var kinds) && (kinds().Moves.GetValueOrDefault(words[2]) != null || words[2] == "guard"))
+        var words = stage.Split(':'); if (words.Length > 2 && Sheet.Kinds.TryGetValue(words[1], out var kinds) && (kinds().Moves.GetValueOrDefault(words[2]) != null || words[2] is "guard" or "death"))
         {
-            var kind = kinds(); var level = new Level([new Ground()]); level.Reset(); _stage = new(level); _stage.Hero = new("hero", default, 0, kind) { Ready = true }; if (Bodies.Cuts.TryGetValue(kind.Name, out var cut)) _cloak = new(cut);
-            for (int i = 0; i < 60; i++) Play(); if (kind.Moves.GetValueOrDefault(words[2]) is { } move) _stage.Hero.Start(move);
+            var kind = kinds(); var level = new Level([new Ground()]); level.Reset(); _stage = new(level); _stage.Hero = new("hero", new(0, 0, -5), 0, kind) { Ready = true }; if (Bodies.Cuts.TryGetValue(kind.Name, out var cut)) _cloak = new(cut);
+            _dies = words[2] == "death"; for (int i = 0; i < 60; i++) Play(); if (kind.Moves.GetValueOrDefault(words[2]) is { } move) _stage.Hero.Start(move);
         }
         if (_stage != null) { words[1] = _stage.Hero.Kind.Name; words[2] = "-"; }
         string who = words.Length > 1 ? words[1] : "strigoi", how = words.Length > 2 ? words[2] : "-"; var wardrobe = Wardrobe.Shared; string size = who.EndsWith("_mid") || who.EndsWith("_far") ? who[^4..] : ""; who = who[..^size.Length];
@@ -33,7 +33,7 @@ internal sealed class Cabinet
             new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(-8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(.1f, 12, 16) * Matrix4x4.CreateTranslation(8, 0, 0), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, -8), Vector4.One), new(Matrix4x4.CreateScale(16, 12, .1f) * Matrix4x4.CreateTranslation(0, 0, 8), Vector4.One)]); _still = _scene.Batches.Count; if (_stage == null) _pose.AddTo(_scene, Matrix4x4.Identity, Vector4.One);
     }
     private sealed class Ground : Place { public override void Lay(Level level) => level.Box(-500, 500, -1, 0, -500, 500); public override void Draw(Scene scene, World world, in Sight sight) { } }
-    private void Play() { _stage!.Hero.Step(_stage, default); _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, ++_played / 60.0)); }
+    private void Play() { if (_dies && _played == 70) _stage!.Hero.Crush(_stage, Vector3.Normalize(new(.25f, 0, -1)), 9999); _stage!.Hero.Step(_stage, default); _played++; _cloak?.Tick(_stage.Hero, Mantis.Core.WindField.Steady(new(.4f, .3f), .5f, _played / 60.0)); }
 
     public Scene Draw(float tick, float aspect)
     {

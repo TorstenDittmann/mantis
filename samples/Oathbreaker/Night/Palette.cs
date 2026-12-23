@@ -7,7 +7,8 @@ namespace MantisProject;
 internal static class Palette
 {
     private static readonly Mesh Chip = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .92f) };
-    private static readonly Vector3 Stone = new(.27f, .26f, .26f);
+    private static readonly Mesh Sliver = new([.. Geometry.Cube.Vertices.Select(v => v with { Position = v.Position * new Vector3(.12f - .08f * (v.Position.Z + .5f), .10f, 1) })], Geometry.Cube.Indices) { Material = Chip.Material };
+    private static readonly Vector3 Stone = new(.27f, .26f, .26f), Oak = new(.17f, .12f, .08f);
     public static readonly Vector3 White = new(.70f, .75f, .84f);
     private static ParticleCollision? On(float? floor, float bounce = .45f, float grip = .3f) => floor is { } y ? ParticleCollision.Floor(y + .008f, bounce, grip) : null;
 
@@ -69,6 +70,17 @@ internal static class Palette
             new(new() { Capacity = 70, Bursts = [new(0, 70)], Lifetime = new(.5f, 1.5f), Spread = 1.2f, Speed = new(1.5f, 5.5f), Drag = .5f, Size = new(.008f, .03f), Opacity = new(1, 1, 1, 0), StartColor = Stone, EndColor = Stone, Look = ParticleLook.Lit, Collision = On(floor, .25f, .5f) }),
         ],
         Debris = new(Chip) { Count = (int)(14 + 14 * force), Size = new(.02f, .09f * MathF.Sqrt(force)), Speed = new(1.6f, 4.5f + force), Spread = 1, Floor = floor, Lifetime = new(3.5f, 6), Colors = [new(.20f, .195f, .19f, 1), new(.32f, .31f, .30f, 1)] },
+    };
+
+    /// <summary>Old oak that splinters: a breath of dust, crumbs, and slivers that spin away.</summary>
+    public static ImpactEffect Splinter(float? floor, float force) => new()
+    {
+        Particles =
+        [
+            new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.9f, 2.4f), Shape = ParticleShape.Sphere, ShapeSize = new(.35f * force), Spread = 1.3f, Speed = new(.4f, 1.9f), Gravity = new(0, -.08f, 0), Drag = 2, Size = new(.25f, .5f), SizeCurve = new(.45f, 1.3f, 1.9f, 2.3f), Opacity = new(.12f, .26f, .12f, 0), StartColor = Oak * 1.4f, EndColor = Oak * 1.6f, Look = ParticleLook.Lit }),
+            new(new() { Capacity = 60, Bursts = [new(0, 60)], Lifetime = new(.5f, 1.4f), Spread = 1.2f, Speed = new(1.2f, 4.5f), Drag = .8f, Size = new(.006f, .018f), Opacity = new(1, 1, 1, 0), StartColor = Oak, EndColor = Oak, Look = ParticleLook.Lit, Collision = On(floor, .2f, .5f) }),
+        ],
+        Debris = new(Sliver) { Count = (int)(12 + 16 * force), Size = new(.05f, .24f), Speed = new(1.2f, 4.2f), Spread = 1, Floor = floor, Lifetime = new(4, 7), Colors = [new(.10f, .062f, .036f, 1), new(.26f, .17f, .10f, 1)] },
     };
 
     /// <summary>What a boot or a body raises from old stone.</summary>

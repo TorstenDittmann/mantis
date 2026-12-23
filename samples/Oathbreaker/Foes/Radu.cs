@@ -216,7 +216,7 @@ internal static class Radu
     /// <summary>The first of the three: he duels.</summary>
     public static readonly Kind Duel = new("radu")
     {
-        Scale = 1.183f, Health = 880, Might = .58f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
+        Scale = 1.183f, Health = 780, Might = .38f, Stance = 160, StanceBack = 13, Weight = 2, Skin = Stuff.Steel, ParryFor = 10, GuardArc = 75, BrokenFor = 130, Walk = 1.35f, Run = 3.3f, Sprint = 5.2f, Turning = 7, Weapon = Sabre, TwoEdged = false,
         Stand = Court, Calm = Idle, Guard = Parry, Dash = Sweeps, Feet = (V(.10f, .24f, 2), V(-.13f, -.24f, -52)), CalmFeet = (V(.10f, .02f, 12), V(-.10f, -.03f, -16)), Track = .07f,
         Moves = Kind.Book(Lesson, Answer, Point, Later, Glide, Leaf, Leaf2, Rebuke, Veil, Bow),
         Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "lesson", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "glide", [(Act.SpecialB, When.Stand)] = "leaf", [(Act.Bash, When.Stand)] = "rebuke", [(Act.Dodge, When.Stand)] = "veil", [(Act.Taunt, When.Stand)] = "bow" },
@@ -232,7 +232,7 @@ internal static class Radu
     public static readonly Kind Burning = Duel with
     {
         Weight = 2, Walk = 1.8f, Run = 4.2f, Sprint = 6, Turning = 9, StanceBack = 6, Stand = Blind, Guard = Blind, CanGuard = false, Dash = Sweeps, Feet = (V(.15f, .20f, 6), V(-.16f, -.22f, -44)), Track = .085f,
-        Moves = Kind.Book(Flare, Flare2, Flare3, Flare4, Plunge, Point, Later, Veil),
-        Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "flare", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "plunge", [(Act.SpecialB, When.Stand)] = "flare3", [(Act.Dodge, When.Stand)] = "veil" },
+        Moves = Kind.Book(Flare, Flare2, Flare3, Flare4, Plunge, Point, Later, Wings, Veil),
+        Openers = new Dictionary<(Act, When), string> { [(Act.Light, When.Stand)] = "flare", [(Act.Heavy, When.Stand)] = "late", [(Act.SpecialA, When.Stand)] = "plunge", [(Act.SpecialB, When.Stand)] = "flare3", [(Act.SpecialC, When.Stand)] = "wings", [(Act.Dodge, When.Stand)] = "veil" },
     };
 }
