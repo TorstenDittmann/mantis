@@ -1,0 +1,64 @@
+# The Metropolis
+
+[Traffic guide](../../docs/traffic.md) · [Checks](../../tests/metropolis-smoke.cs) · [Assets](ASSETS.md)
+
+[![A crowd crosses a scramble crossing in low evening sun](../../docs/metropolis.jpg)](../../docs/metropolis.jpg)
+
+An evening trip through a city. Walk down a crowded shopping street and over the scramble crossing. Take the scooter at the kerb, ride between the lanes to the waterfront, up the ramp and out onto the bridge. There is a place to stop with a view of the far shore as its lights come on.
+
+If you touch nothing, the trip plays like a film of two minutes and seven seconds. Any key takes over, and after 20 seconds without input the rider goes on alone.
+
+| Control | On foot | On the scooter |
+| --- | --- | --- |
+| W A S D or left stick | Walk | Throttle, brake and steer |
+| Mouse or right stick | Look | Look |
+| Shift | Run | |
+| E, at the scooter | Get on | |
+| R | Next density of the town | Next density of the town |
+
+An orange arrow shows where the way goes on while you play.
+
+## Run and inspect
+
+Build the CLI with `dotnet build src/Mantis.Cli -c Release`. Here `mantis` means the installed command or `dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll`.
+
+```sh
+mantis play --project samples/Metropolis
+mantis run --project samples/Metropolis --verify --expect-complete --save metropolis.json
+mantis inspect --project samples/Metropolis metropolis.json town --tick 2700
+```
+
+## Density
+
+The seed picks how full the town is, and R changes it while you play.
+
+| Seed | Town | People | Vehicles |
+| ---: | --- | ---: | ---: |
+| 0 | Busy | 1,000 | 140 |
+| 1 | Quiet | 150 | 26 |
+| 2 | Rush hour | 3,000 | 254 |
+
+Higher seeds repeat the three with other people and cars. 
+
+The three towns at the moment the scramble turns green (tick 2,751 to 2,760, 960 × 540, Standard quality). The machine has 4 shared cores and draws in software with Lavapipe, so the times only compare the towns with each other.
+
+| | Quiet | Busy | Rush hour |
+| --- | ---: | ---: | ---: |
+| Triangles in all passes | 2.6 million | 6.0 million | 13.7 million |
+| Of these in the picture itself | 0.15 million | 1.0 million | 2.8 million |
+| Draws in all passes | 859 | 977 | 989 |
+| Upload per frame | 36 KB | 80 KB | 159 KB |
+| Moving everyone, per tick | 0.4 ms | 3.5 ms | 11.3 ms |
+| Building the scene | 0.7 ms | 1.6 ms | 1.3 ms |
+| Frame, median and worst | 0.8 s, 1.0 s | 1.5 s, 1.6 s | 3.5 s, 4.0 s |
+
+People add triangles and time on the CPU but hardly any draws. In rush hour most of the frame goes into the shadows of the crowd. Repeat a column with `mantis benchmark --project samples/Metropolis --seed 2 --tick 2750 --frames 10 --quality standard --width 960 --height 540`.
+
+## How it works
+
+- [Town.cs](Town.cs) lays out the streets, lanes, signals and crossings, and where people can walk. [Life.cs](Life.cs) moves everyone with `StreetCrowd`, `NavCrowd` and `Traffic` from the [traffic guide](../../docs/traffic.md). [Rider.cs](Rider.cs) is the player, and also the driver of the film.
+- [Models.cs](Models.cs) samples every clip of a body once into a picture of joint matrices. The [vertex function](Art/people-move.glsl) reads two rows of it and blends them, so all people of one body and level of detail are one instanced draw. It also dyes the clothes and hides bags and phones by seed.
+- Each vehicle type is one draw for its bodies and one for its wheels. The [surface function](Art/cars.glsl) lights brake lamps, turn signals and headlights from the instance.
+- [View.cs](View.cs) puts streets, houses and furniture on the graphics card once as [resident pages](../../docs/visibility.md#resident-scenes). It leaves out people and cars that are neither in the picture nor cast a shadow into it.
+- [Skyline.cs](Skyline.cs) builds the far shore and paints its lights into the picture that the [water](Art/bay.glsl) reflects.
+- [Film.cs](Film.cs) holds the shots, [Sounds.cs](Sounds.cs) makes every sound from noise and tones, and [Ground.cs](Ground.cs) builds roads, kerbs, markings and the bridge.

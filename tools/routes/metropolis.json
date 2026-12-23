@@ -1,0 +1,21 @@
+{
+  "format": "mantis.route/1",
+  "name": "metropolis",
+  "project": "../../samples/Metropolis",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "seed": 0,
+  "passes": ["shadows", "direct"],
+  "segments": [
+    { "name": "street", "tick": 600, "until": 660, "stride": 30 },
+    { "name": "scramble", "tick": 2760, "until": 2820, "stride": 30 },
+    { "name": "crossing", "tick": 3080, "until": 3140, "stride": 30 },
+    { "name": "avenue", "tick": 4400, "until": 4460, "stride": 30 },
+    { "name": "ramp", "tick": 5400, "until": 5460, "stride": 30 },
+    { "name": "view", "tick": 7440, "until": 7500, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

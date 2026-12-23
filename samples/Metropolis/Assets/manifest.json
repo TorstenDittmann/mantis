@@ -1,0 +1,26 @@
+{
+  "surfaces": {
+    "bay": "Prepared/30fae235dd9187c56e13078f4c0f7676b4419d7d9367cc1f820667eb56d8fe3b.surface",
+    "cars": "Prepared/1db32cdeb237808dc711dee5a7ec9b135f58b0cdcfc79fb408cfb050c638ca5c.surface",
+    "city": "Prepared/9680ec1e3e863e632f93b4fd41bd31b2cd6bb9148aba62580782d8ad3e2f22a3.surface",
+    "ground": "Prepared/2ad69c7d73d58ae7350d0843ebb6a4ab812618df94aa2b4604b5e4ef42947e78.surface",
+    "people": "Prepared/bc1edeeb8831d3afe4713b91f8f0672e7c36808edf0d80c2342fa7a624019989.surface",
+    "tower": "Prepared/5087107035be89ffd03c06edcfb5d582d526152d93b0003d8df9308b45757a1a.surface"
+  },
+  "globals": {
+    "dusk": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "damp": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "skyline": "color",
+    "bones": "2d"
+  }
+}

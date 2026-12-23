@@ -157,6 +157,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
+[The Metropolis](../samples/Metropolis) is the reference for a [crowd in a few draws](animation.md#skin-a-crowd-in-one-draw). A trip leads from a shopping street over a scramble crossing and through the traffic to a view of the skyline, with 150, 1,000 or 3,000 people.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.

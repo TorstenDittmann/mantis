@@ -50,6 +50,11 @@ public sealed class SkinPart
     public Mesh Mesh { get; }
     /// <summary>Bone index of each palette entry.</summary>
     public IReadOnlyList<int> Palette { get; }
+    /// <summary>
+    /// The joints that move each vertex, as indices into <see cref="Palette"/>, with weights that sum to one. A surface's
+    /// vertex function can skin a whole crowd from them and a texture of joint matrices.
+    /// </summary>
+    public IReadOnlyList<SkinWeights> Influences { get; }
     /// <summary>Names of the shapes this part can blend, in the order they were given.</summary>
     public IReadOnlyList<string> Morphs { get; }
 
@@ -118,6 +123,7 @@ public sealed class SkinPart
             Include(w.C, Weights[i].Weights.Z);
             Include(w.D, Weights[i].Weights.W);
         }
+        Influences = Array.AsReadOnly(Weights);
         Shapes = morphs.Length == 0 ? null : new MorphSet(mesh, Weights, morphs);
         Morphs = Array.AsReadOnly(Shapes?.Names ?? []);
     }

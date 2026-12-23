@@ -74,6 +74,17 @@ Create the pose with `rig.CreatePose(SkinningMode.Gpu)`, or set `pose.Mode` late
 - Picking, geometry audits and `GpuSkin.Deformed()` use a CPU copy computed only on request. Temporal antialiasing keeps the previous deformed buffer for motion vectors.
 - The CPU mode is the reference. Use it when a game reads deformed vertices every frame.
 
+### Skin a crowd in one draw
+
+A pose per person means a draw per person. For hundreds or thousands of people in clips that nobody has to control, skin them in a surface's [vertex function](surface-shaders.md#move-vertices) instead. `SkinPart.Influences` gives the joints and weights of each vertex, as indices into `SkinPart.Palette`.
+
+1. Sample each clip at a fixed rate. Write the matrix of every palette joint, inverse bind times `BoneWorld`, into one row of a texture per frame. Texture channels have 8 bits, so spread each number over two of them.
+2. Put joints and weights into the vertex colors.
+3. Give each instance its row in `Instance.Color`. A second row and a share blend two clips, for someone who stops walking.
+4. Read the rows with `texelFetch` in the vertex function. Bind the texture as a project global if the material needs [surface maps](surface-shaders.md#read-surface-maps), for example the alpha of hair.
+
+[The Metropolis](../samples/Metropolis) draws 3,000 people of ten bodies and three levels of detail this way. [Models.cs](../samples/Metropolis/Models.cs) writes the texture and [people-move.glsl](../samples/Metropolis/Art/people-move.glsl) reads it. Shadows, occlusion and motion vectors follow, because every pass runs the vertex function.
+
 ## State machines
 
 An `AnimatorGraph` describes parameters and layered state machines for one rig. Build it once and call `CreateAnimator()` for each character. [Drillyard](../samples/Drillyard) drives a jointed mannequin through walking, strafing, running, jumping, crouching, reloading and backpedaling, all while turning.
