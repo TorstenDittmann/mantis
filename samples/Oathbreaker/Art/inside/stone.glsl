@@ -1,6 +1,7 @@
 // Cut stone. The vertex color carries the point in the stone's own bed in metres and the stone's number, UV how open the
 // point lies and how sharp the edge is there, both measured by quarry.cs. Each instance adds
-//   i.instance  x seed, y soot, z dust or frost on what faces up, below zero how much feet have polished a floor down its middle, w wet up to one, and above one how far it has cracked
+//   i.instance  x seed, y soot, z dust or frost on what faces up, below zero how much feet have polished a floor down its middle, w wet up to one, and above one how far it has cracked,
+//              plus ten for every sixteenth of it that fades, while it falls through the player's view
 //   tone   rgb of clean stone, roughness
 //   worn    x grime in the hollows, y rubbed edges, z depth of the relief, w how much stones differ
 //   shaft direction to the light that falls through the chapel's windows, w how much of the glass's color it carries
@@ -18,7 +19,8 @@ const vec4 fallen = vec4(2.6, -24., 5.4, 5.2);
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz + i.instance.x * vec3(3.17, 1.73, 2.39); float stone = floor(i.color.w + .5), seed = stone * 7.3 + i.instance.x * 13.7;
     float open = clamp(i.uv.x, 0., 1.), bend = i.uv.y; bool mortar = stone < .5;
-    vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    vec3 n = normalize(i.normal); bool behind = dot(n, i.view) < 0.; if (behind) n = -n;
+    float gone = floor(i.instance.w * .1) * .0625, state = i.instance.w - 160. * gone;
 
     // The same step on the screen, seen on the stone's bed and in the world.
     vec3 wx = dFdx(i.position), wy = dFdy(i.position), bx = dFdx(p), by = dFdy(p);
@@ -44,7 +46,7 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, c * vec3(.20, .17, .15), grime); rough = mix(rough, .92, grime);
     c = mix(c, tone.rgb * 1.42, worn.y * rubbed * (1. - .7 * grime)); rough -= .12 * rubbed * worn.y;
     c *= 1. - .80 * clamp(i.instance.y * (.55 + .9 * cloud), 0., 1.);
-    float burst = clamp(i.instance.w - 1., 0., 1.), wet = i.instance.w > 1. ? 0. : i.instance.w;
+    float burst = clamp(state - 1., 0., 1.), wet = state > 1. ? 0. : state;
     if (burst > 0.) {
         // Cracks run where slow noise passes through its middle, wide in the center and as fine as a hair at their ends.
         float v = dot(texture(relief, p.zy * .31 + .2).rgb * blend.x + texture(relief, p.xz * .31 + .6).rgb * blend.y + texture(relief, p.xy * .31 + .1).rgb * blend.z, vec3(0., 0., 1.)) - .5, w = cloud - .5;
@@ -74,7 +76,7 @@ void surface(inout Surface s, SurfaceInput i) {
         vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 4.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 4.6);
         float w = shaft.w * colored(g, to); c *= mix(vec3(1.), stained(g.rgb), w * step(0., dot(n, to))); rough = mix(rough, .85, w);
     }
-    s.baseColor = c; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .98); s.occlusion = mix(1., open, .95) * (.78 + .22 * smoothstep(.15, .5, g.b));
+    s.baseColor = c; s.alpha = gone <= 0. ? 1. : behind ? 0. : 1. - gone; s.metallic = 0.; s.roughness = clamp(rough, .16, .98); s.occlusion = mix(1., open, .95) * (.78 + .22 * smoothstep(.15, .5, g.b));
     slope *= worn.z; vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
     vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * sign(det) / max(abs(det), 1e-14);
     float steep = length(lift); lift *= min(1., .9 / max(steep, 1e-6)); s.normal = normalize(n - lift);
