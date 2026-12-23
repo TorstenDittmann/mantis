@@ -13,6 +13,8 @@ namespace MantisProject;
 internal sealed record Stone(int Index, int Cell, string Name, Matrix4x4 Place, Vector4 Tint, int Hangs, float Late)
 {
     public bool Furniture => Name is "throne" or "tree" or "crown" or "chain" or "brazier" || Name.StartsWith("hill");
+    /// <summary>The table this belongs to or lies on, or -1.</summary>
+    public int Table { get; init; } = -1;
 }
 
 /// <summary>The list of everything the hall is built of. The rules and the picture read the same one.</summary>
@@ -37,7 +39,7 @@ internal static class HallStones
         for (int line = 0; line < lines.Length; line++) foreach (float x in (float[])[-15.12f, -PillarX, PillarX, 15.12f])
             Shaft(line, new(x, HallFloor, line == 0 ? HallSouth + .1f : line == lines.Length - 1 ? HallNorth - .1f : lines[line]));
         for (int b = 0; b < Bays.Length; b++) Ceiling(b);
-        Walls(); Ground(); Furnish(); Drape();
+        Walls(); Ground(); Furnish(); Drape(); for (int t = 0; t < 6; t++) Feast(t);
     }
 
     public static float Any(int a, int b = 0, int c = 0) { float s = Sin(a * 12.9898f + b * 78.233f + c * 37.719f) * 43758.5453f; return s - Floor(s); }
@@ -158,6 +160,35 @@ internal static class HallStones
             var foot = Foot(p); float side = Sign(foot.X), y = HallFloor + 8.75f; int hangs = 1 << p; var turn = side > 0 ? Identity : CreateRotationY(PI);
             Put(p / 2, "pole", turn * CreateTranslation(side * (PillarX - 1.78f), y, foot.Z), hangs: hangs, late: .30f); Add(p / 2, $"banner{(p * 2 + p / 4) % 3}", turn * CreateTranslation(side * (PillarX - 1.78f), y, foot.Z), new(Any(p, 5), 0, .5f, .25f * Any(p, 6)), hangs, .34f);
         }
+    }
+
+    /// <summary>What wood one bumps into until it breaks: the piece, and the corners of its box.</summary>
+    public static readonly List<(Stone Of, Vector3 Low, Vector3 High)> Wood = [];
+    /// <summary>
+    /// A long table against the wall of an aisle, as the last feast left it. Everything on it is a piece of its own, so that it can fly. The tables stand in
+    /// the middle of the bays and need the pillars on both sides of them.
+    /// </summary>
+    private static void Feast(int t)
+    {
+        int side = t < 3 ? -1 : 1, row = t % 3, cell = 1 + row; float z = -60 - 8 * row, top = HallFloor + .800f; int hangs = 1 << Pillar(side * PillarX, z + 4) | 1 << Pillar(side * PillarX, z - 4);
+        // Along the table, across it toward the middle of the hall, and up.
+        Vector3 At(float along, float across, float up) => new(side * (13.48f - across), up, z + along); float Luck(int k) => Any(t, k, 7);
+        Stone Lay(string name, float along, float across, float turn, float up = 0, float lit = 0) { var s = Add(cell, name, CreateRotationY(turn) * CreateTranslation(At(along, across, top + up)), new(Luck(name.Length + (int)(along * 20)), 0, .55f, lit), 0) with { Table = t }; return All[^1] = s; }
+        var table = All[Add(cell, "table", CreateRotationY(PI / 2 * side) * CreateTranslation(At(0, 0, HallFloor)), new(Luck(0), 0, .6f, 0), hangs, 1.80f).Index] with { Table = t }; All[^1] = table; Vector3 middle = At(0, 0, HallFloor); Wood.Add((table, middle + new Vector3(-.47f, 0, -1.70f), middle + new Vector3(.47f, .80f, 1.70f)));
+        float cloth = (Luck(1) - .5f) * .8f; if (t != 2) Lay("cover", cloth, 0, PI / 2 * side, -.80f); float On(float along) => t != 2 && Abs(along - cloth) < .58f ? .008f : .001f;
+        // Places for eight. Some of the guests got up in a hurry.
+        for (int k = 0; k < 8; k++)
+        {
+            float along = (k / 2 - 1.5f) * .78f + (Luck(k + 10) - .5f) * .12f, across = (k & 1) == 0 ? .27f : -.27f; if (Luck(k + 20) > .20f) Lay("plate", along, across, Luck(k + 30) * 6, On(along));
+            if (Luck(k + 40) > .3f) { bool fell = Luck(k + 50) < .3f; float a = along + .19f, c = across * .82f; if (!fell) Lay("goblet", a, c, Luck(k + 60) * 6, On(a)); else { var s = Lay("goblet", a, c, 0); All[^1] = s with { Place = CreateRotationZ(PI / 2 - .05f) * CreateRotationY(Luck(k + 60) * 6) * CreateTranslation(At(a, c, top + On(a) + .042f)) }; } }
+        }
+        Lay("platter", (t & 1) == 0 ? .36f : -.40f, .02f, PI / 2 + (Luck(3) - .5f) * .5f, On(.36f)); Lay("jug", (t & 1) == 0 ? -.52f : .55f, -.05f, Luck(4) * 6, On(-.5f)); if (t is 1 or 4) Lay("jug", 1.25f, .06f, Luck(5) * 6, On(1.25f));
+        foreach (var (along, lit) in ((float, bool)[])[(-1.02f, t is 0 or 2 or 4), (1.02f, t == 3)]) { var holder = Lay("holder", along, .0f, PI / 2 + Luck(6) - .5f, On(along), lit ? 1 : 0); if (lit) foreach (var fire in MantisProject.Candlelight.Of("holder", holder.Place)) Flames.Add((holder, fire)); }
+        // Chairs: one still stands at the table, one has gone over backward. Two tables have a bench instead.
+        Stone Seat(string name, Matrix4x4 place, Vector3 low, Vector3 high, float late) { var s = Add(cell, name, place, new(Luck(name.Length + 9), 0, .5f, 0), hangs, late); Wood.Add((s, low + HallFloor * Vector3.UnitY, high + HallFloor * Vector3.UnitY)); return s; }
+        if (t is 1 or 5) { var at = At(-.35f, .92f, 0); Seat("bench", CreateRotationY(PI / 2 * side + .06f) * CreateTranslation(at with { Y = HallFloor }), at + new Vector3(-.16f, 0, -.95f), at + new Vector3(.16f, .465f, .95f), 1.95f); }
+        else { var at = At(-.72f, .94f, 0); Seat("chair", CreateRotationY(side * PI / 2 + (Luck(8) - .5f) * .5f) * CreateTranslation(at with { Y = HallFloor }), at + new Vector3(-.29f, 0, -.29f), at + new Vector3(.29f, .74f, .29f), 1.95f); }
+        if (t is not (1 or 3)) { var at = At(.95f, 1.18f, 0); float turn = side * PI / 2 + (Luck(9) - .5f) * .3f; Seat("chair", CreateRotationX(-PI / 2) * CreateRotationY(turn) * CreateTranslation(at with { Y = HallFloor + .262f }), at + new Vector3(side > 0 ? -1.30f : -.02f, 0, -.30f), at + new Vector3(side > 0 ? .02f : 1.30f, .50f, .30f), 2.05f); }
     }
 
     /// <summary>Set something that burns, and remember its flames.</summary>

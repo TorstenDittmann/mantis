@@ -54,11 +54,22 @@ static class Weave
         d = Min(d, Max(Abs(q.X - q.Y * .35f) + q.Y * .32f - .0075f, -q.Y)); float v = p.X / turn * 2, at = Round(v - .5f) + .5f; var r = new Vector2(p.X - at * turn / 2, p.Y - swing * Sin(at * PI)); r.Y *= 1; return Min(d, Rose(r + new Vector2(0, 0), .023f));
     }
 
+    // The outline of the raven from the knight's shield, Knight/Heraldry.cs: the left half of its body with the other one mirrored, and the head.
+    static readonly Vector2[][] Bird =
+    [
+        [new(0, .30f), new(.035f, .30f), new(.060f, .36f), new(.070f, .45f), new(.055f, .56f), new(.035f, .63f), new(.075f, .76f), new(.050f, .77f), new(.030f, .70f), new(.028f, .80f), new(0, .83f)],
+        [new(.045f, .33f), new(.13f, .26f), new(.20f, .16f), new(.255f, .10f), new(.27f, .13f), new(.285f, .22f), new(.36f, .17f), new(.345f, .27f), new(.375f, .31f), new(.325f, .36f), new(.34f, .43f), new(.285f, .43f), new(.28f, .51f), new(.225f, .475f), new(.205f, .56f), new(.165f, .49f), new(.13f, .56f), new(.105f, .47f), new(.06f, .47f)],
+        [new(.040f, .58f), new(.075f, .61f), new(.120f, .66f), new(.165f, .655f), new(.135f, .685f), new(.155f, .72f), new(.115f, .70f), new(.100f, .74f), new(.090f, .69f), new(.045f, .64f)],
+    ];
+    static readonly Vector2[] Head = [new(-.030f, .32f), new(-.032f, .25f), new(-.015f, .205f), new(.015f, .190f), new(.045f, .200f), new(.062f, .218f), new(.125f, .240f), new(.120f, .250f), new(.066f, .252f), new(.110f, .275f), new(.060f, .270f), new(.036f, .32f)];
+    /// <summary>The raven on a field one wide, whose Y runs down. Negative inside.</summary>
+    static float Raven(Vector2 p) { float d = Polygon(p with { X = p.X - .5f }, Head); var m = p with { X = Abs(p.X - .5f) }; foreach (var part in Bird) d = Min(d, Polygon(m, part)); return d; }
+
     /// <summary>
-    /// The sign of the house: a dragon that bites its own tail, for an oath without an end, and the sword that broke on it.
+    /// The sign of the house: its raven, inside a dragon that bites its own tail, for an oath without an end.
     /// The ring's middle is the origin and its radius one.
     /// </summary>
-    static (float Body, float Scale, float Wing, float Rib, float Sword, float Hilt, float Drop) Sign(Vector2 p)
+    static (float Body, float Scale, float Wing, float Rib, float Raven, float Cut, float Drop) Sign(Vector2 p)
     {
         float r = p.Length(), turn = Atan2(-p.X, p.Y) / Tau; if (turn < 0) turn += 1; // From the head at the top, around by the left.
         float t = turn, thick = float.Lerp(.115f, .035f, Smooth(.45f, .97f, t)) * (.72f + .28f * Smooth(.02f, .20f, t)), body = Abs(r - 1) - thick; body = Max(body, (t - .955f) * 6);
@@ -74,11 +85,10 @@ static class Weave
         var h = p - new Vector2(.10f, 1.02f); h = Turn(h, -.18f); float skull = Length(h.X * .60f + .02f, h.Y - .02f) - .150f, snout = Max(Max(h.X - .46f, -h.X), Abs(h.Y + .02f + .05f * h.X) - .115f + .11f * h.X); float jaw = Max(Max(h.X - .40f, -h.X), Abs(h.Y + .150f + .18f * h.X) - .045f + .05f * h.X); float head = Min(Min(skull, snout), jaw);
         head = Min(head, Segment(h, new(-.05f, .10f), new(-.38f, .30f)) - .035f - .05f * (h.X + .38f) * .3f); head = Min(head, Segment(h, new(-.12f, .02f), new(-.34f, .10f)) - .022f); head = Max(head, -(Length(h.X - .08f, (h.Y - .055f) * 1.5f) - .026f)); body = Min(body, head);
         float scale = Max(Abs(r - 1) - thick * .72f, Abs(((t * 58) % 1 + 1) % 1 - .5f) * .108f - .012f); scale = Min(scale, 9); if (t < .06f) scale = 9;
-        // The sword points down and has broken where the ring is empty.
-        float x = p.X, y = p.Y; float blade = Max(Abs(x) - .070f + .012f * Smooth(.6f, -1.6f, y), Max(y - .62f, -1.75f - y)); blade = Max(blade, Abs(x) * .9f - (y + 1.78f) * .30f); float zig = y + .13f - .10f * Abs(((x * 9) % 1 + 1) % 1 - .5f) * 2 + .5f * x; blade = Max(blade, .055f - Abs(zig)); var below = zig < 0 ? new Vector2(.055f, 0) : default; if (zig < 0) blade = Max(Max(Abs(x + .055f) - .064f, Max(y - .62f, -1.75f - y)), Max(Abs(x + .055f) * .9f - (y + 1.78f) * .30f, .055f - Abs(zig)));
-        float hilt = Min(Max(Abs(y - .64f + .10f * x * x) - .035f, Abs(x) - .36f), Min(Max(Abs(x) - .034f, Abs(y - .80f) - .16f), new Vector2(x, y - .99f).Length() - .062f)); hilt = Min(hilt, Min(new Vector2(x - .36f, y - .63f).Length(), new Vector2(x + .36f, y - .63f).Length()) - .052f);
+        // Inside the ring sits the raven of the house, with cuts between its feathers.
+        float raven = Raven(new(p.X / 1.98f + .5f, .505f - p.Y / 1.98f)) * 1.98f, cut = 9, mx = Abs(p.X); for (int i = 0; i < 4; i++) cut = Min(cut, Segment(new(mx, p.Y), new(.187f + .051f * i, .242f - .019f * i), new(.28f + .107f * i, -.057f + .107f * i)) - .011f); cut = Min(cut, Segment(new(mx, p.Y), new(.084f, .167f), new(.047f, -.225f)) - .009f); cut = Min(cut, Length(p.X - .070f, p.Y - .554f) - .019f);
         float drop = 9; for (int k = 0; k < 3; k++) { var q = p - new Vector2((k - 1) * .20f, -2.02f - (k == 1 ? .16f : 0)); drop = Min(drop, Min(q.Length() - .055f, Max(Abs(q.X) * 1.5f + (q.Y - .15f) * .5f, -q.Y))); }
-        return (body, scale, wing, bone, blade, hilt, drop);
+        return (body, scale, wing, bone, raven, cut, drop);
     }
 
     // ---- cloths
@@ -89,7 +99,7 @@ static class Weave
         // A black hem with a bramble, between cords of gold.
         t.Lay(edge - .155f, Black); t.Lay(Abs(edge - .155f) - .007f, Gold, 1); t.Lay(Abs(edge - .038f) - .005f, Gold, 1); t.Lay(Bramble(new(p.Y, edge - .097f), .52f, .026f), Dull, 1);
         // The sign stands in the upper third, a crowned rose below it, and bars toward the foot.
-        var (body, scale, wing, bone, sword, hilt, drop) = Sign((p - new Vector2(0, -1.42f)) / .30f); const float k = .30f; t.Lay(wing * k - .010f, Black); t.Lay(wing * k, Dull * .55f, .5f); t.Lay(bone * k - .005f, Black); t.Lay(bone * k, Gold, 1); t.Lay(body * k - .012f, Black); t.Lay(body * k, Gold, 1); t.Lay(scale * k, new(.12f, .055f, .016f), .4f); t.Lay(sword * k - .010f, Black); t.Lay(sword * k, Pale, .55f); t.Lay(hilt * k - .008f, Black); t.Lay(hilt * k, Gold, 1); t.Lay(drop * k, Pale, .3f);
+        var (body, scale, wing, bone, raven, cut, drop) = Sign((p - new Vector2(0, -1.42f)) / .30f); const float k = .30f; t.Lay(wing * k - .010f, Black); t.Lay(wing * k, Dull * .55f, .5f); t.Lay(bone * k - .005f, Black); t.Lay(bone * k, Gold, 1); t.Lay(body * k - .012f, Black); t.Lay(body * k, Gold, 1); t.Lay(scale * k, new(.12f, .055f, .016f), .4f); t.Lay(raven * k - .010f, Black); t.Lay(raven * k, Pale, .55f); t.Lay(Max(cut, raven) * k, Black); t.Lay(drop * k, Pale, .3f);
         for (int i = 0; i < 3; i++) { var q = p - new Vector2(0, -2.78f - .52f * i); float r = .115f - .016f * i; t.Lay(Rose(q, r) - .010f, Black); t.Lay(Rose(q, r), i == 0 ? Gold : Dull, 1); t.Lay(q.Length() - r * .26f, Deep); }
         if (edge > .16f) { float y = p.Y + 4.36f; t.Lay(Abs(Abs(y) - .055f) - .006f, Gold, 1); t.Lay(Max(Abs(y) - .045f, -9), Black); t.Lay(Bramble(new(p.X, y), .26f, .018f), Dull, 1); }
         return t;
