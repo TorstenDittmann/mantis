@@ -62,6 +62,34 @@ static class Fittings
         pile.Melt(Ellipsoid(p - new Vector3(0, 1.88f, 0), new(.085f, .05f, .085f)), Part.Iron + 2, .012f); var o = p - new Vector3(0, 1.97f, 0); pile.Melt(Length(Length(o.X, o.Y) - .045f, o.Z) - .010f, Part.Iron, .008f);
     }
 
+    /// <summary>The same crown after a fall of seven metres: the band has buckled, the rods lie folded over the spokes, and of most candles only a stump is left.</summary>
+    public static void Buckled(Vector3 p, Pile pile)
+    {
+        // Undo the bend first: one side is pushed in, and the band rises and falls like the rim of a hat somebody sat on.
+        float a = Atan2(p.Z, p.X), r = new Vector2(p.X, p.Z).Length(); float Near(float at) { float d = a - at; d -= Tau * Round(d / Tau); return Bell(d, .42f); } float Any(int k, int seed) { float e = Sin(k * 127.1f + seed * 311.7f) * 43758.547f; return e - Floor(e); }
+        float bent = r + Smooth(.3f, 1.1f, r) * (.20f * Near(.9f) - .05f * Near(2.4f) + .07f * Near(-2.1f)), up = Smooth(.2f, 1.2f, r) * (.05f + .045f * Cos(2 * a + .8f) + .10f * Near(.9f)); var q = r > 1e-4f ? new Vector3(p.X * bent / r, p.Y - up, p.Z * bent / r) : p;
+        float band = Box(new Vector2(bent - 1.25f, q.Y), new(.007f, .055f), .003f), k = a / Tau * 48, u = (k - Round(k)) * Tau / 48 * 1.25f, hole = Min(Circle(new(u, q.Y - .012f), default, .026f), Box(new Vector2(u, q.Y + .012f), new(.026f, .024f))); band = Max(band, -hole); pile.Add(band, Part.Iron);
+        foreach (float y in (float[])[-.055f, .055f]) pile.Melt(Length(bent - 1.25f, q.Y - y) - .0105f, Part.Iron + 1, .004f);
+        var f = Fold(new(q.X, q.Z), 12, out int i); var c = new Vector3(f.X - 1.25f, q.Y, f.Y); var (foot, tall) = Wicks.Crown[(i + 12) % 12]; pile.Melt(Box(c - new Vector3(0, .005f, 0), new(.020f, .075f, .026f), .004f), Part.Iron + 2, .006f); pile.Melt(Sphere(c, new(0, -.088f, 0), .017f), Part.Gold, .006f);
+        // The cups lean outward now.
+        var l = c - new Vector3(0, foot.Y, 0); float lean = .25f + .5f * Any(i, 8); l = new(l.X * Cos(lean) - l.Y * Sin(lean), l.X * Sin(lean) + l.Y * Cos(lean), l.Z); Cup(pile, l, default, .046f); Candle(pile, l, default, Any(i, 4) < .3f ? tall * .8f : .022f + .02f * Any(i, 5), .0185f, i);
+        var g = Fold(new(q.X, q.Z), 24, out int n, Tau / 48); if (Any(n, 6) < .75f) { var h = new Vector3(g.X - 1.25f, q.Y - .055f, g.Y); pile.Melt(Max(Abs(h.X) - .0045f, Max(Abs(h.Z) - .030f * Sin(PI * Pow(Math.Clamp(h.Y / .10f, 0, 1), .75f)), -h.Y)) * .7f, Part.Iron, .004f); }
+        var s = Fold(new(q.X, q.Z), 4, out int w, PI / 12); var t = new Vector3(s.X, q.Y + .05f * Bell(s.X - .6f, .35f), s.Y); pile.Melt(Capsule(t, new(.10f, 0, 0), new(1.24f, 0, 0), .0085f, .0085f), Part.Iron, .006f); pile.Melt(Torus(q, .11f, .012f), Part.Iron, .006f);
+        // The four rods still hold the ring of the chain, which has come down beside the hub.
+        var top = new Vector3(.34f, .055f, -.22f); for (int j = 0; j < 4; j++) { float at = PI / 12 + j * PI / 2; var from = new Vector3(1.245f * Cos(at), .045f, 1.245f * Sin(at)); var half = (from + top) / 2; var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, top - from)); float room = (top - from).Length(), slack = Sqrt(Max(0, 2.1f - room)) * .34f; half += side * slack * (j % 2 * 2 - 1) * .8f + new Vector3(0, .05f + .10f * slack, 0); pile.Melt(Bow(q, from, half, top, .008f, .008f, 14), Part.Iron, .008f); }
+        pile.Melt(Ellipsoid(q - top, new(.085f, .05f, .085f)), Part.Iron + 2, .012f); var o = q - top - new Vector3(.12f, .0f, 0); pile.Melt(Length(Length(o.X, o.Z) - .045f, o.Y) - .010f, Part.Iron, .008f);
+    }
+    /// <summary>The same length of chain on the ground.</summary>
+    public static void Links(Vector3 p, Pile pile)
+    {
+        Vector3 Way(float t) => new((.085f + .045f * Sin(t * 1.7f + 1)) * Cos(t), .013f + .011f * (1 + Sin(t * 2.3f)), (.105f + .03f * Sin(t * 1.3f)) * Sin(t));
+        float t = 0; for (int i = 0; i < 20; i++)
+        {
+            var at = Way(t); for (float gone = 0; gone < .036f; t += .02f) gone += Vector3.Distance(Way(t), Way(t + .02f)); var next = Way(t); var along = Vector3.Normalize(next - at); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, along)); var over = Vector3.Cross(along, side); float roll = (i % 2 * 2 - 1) * .7f;
+            var q = p - (at + next) / 2; if (q.LengthSquared() > .01f && pile.D < .05f) continue; var flat = side * Cos(roll) + over * Sin(roll); var thick = Vector3.Cross(along, flat); float y = Max(Abs(Vector3.Dot(q, along)) - .019f, 0), x = Vector3.Dot(q, flat); pile.Add(Length(Length(x, y) - .0145f, Vector3.Dot(q, thick)) - .0052f, Part.Iron + (i & 3));
+        }
+    }
+
     /// <summary>Half a metre of chain: ten links, each turned against its neighbours.</summary>
     public static void Chain(Vector3 p, Pile pile)
     {
@@ -132,6 +160,7 @@ static class Fittings
         float[] fine = [9000, 2600, 700]; void Cut(string name, (Field, Func<Vector3, int>) of, Vector3 low, Vector3 high, float cell, float[] levels, float far = .3f) => yard.Cut(name, of, low, high, cell, levels, far: far, edge: .006f);
         Cut("tree", Of(Tree), new(-.56f, 0, -.40f), new(.56f, 1.9f, .40f), .0050f, [16000, 4500, 1000]); Cut("crown", Of(Crown), new(-1.36f, -.12f, -1.36f), new(1.36f, 2.05f, 1.36f), .0062f, [24000, 6000, 1300]);
         Cut("chain", Of(Chain), new(-.03f, 0, -.03f), new(.03f, .5f, .03f), .0032f, [2400, 700, 160]); Cut("brazier", Of(Brazier), new(-.48f, 0, -.48f), new(.48f, 1.18f, .48f), .0056f, [15000, 4000, 900]);
+        yard.Cut("buckled", Of(Buckled), new(-1.46f, -.14f, -1.46f), new(1.46f, .46f, 1.46f), .0062f, [20000, 5000], far: .3f, edge: .006f, whole: 400); Cut("links", Of(Links), new(-.17f, -.03f, -.17f), new(.17f, .09f, .17f), .0036f, [3600, 900, 200]);
         for (int i = 0; i < 3; i++) { float r = i == 1 ? .58f : i == 0 ? .44f : .34f; Cut($"hill{i}", Hill(i), new(-r, 0, -r), new(r, .56f, r), .0042f, i == 1 ? [15000, 4000, 900] : fine); }
         Cut("throne", Of(Throne, 3, .0012f), new(-1.26f, 0, -.80f), new(1.26f, 4.0f, .68f), .0080f, [34000, 9000, 2000], .5f);
         yard.Pack("fittings"); yard.Show();

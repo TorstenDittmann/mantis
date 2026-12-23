@@ -190,7 +190,7 @@ internal sealed class Night
         // Clouds pass before the moon.
         float veil = Noise(time * .055f) * .65f + Noise(time * .13f + 40) * .35f; if (up <= 0) mood = mood with { Moon = mood.Moon * (1.06f - .42f * Skies.Smooth(.48f, .80f, veil)) };
         scene.HdrExposure = mood.Exposure;
-        scene.SunLight = mood.Moon * open;
+        scene.SunLight = mood.Moon * open; (scene.Globals ??= MantisProject.Finish.Shared())["panelight"] = new(open, 0, 0, 0);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
         // The moon stands low and the castle tall, so casters reach far.
         // What the picture may cost is the player's choice. The light and what one can see through it stay the same.

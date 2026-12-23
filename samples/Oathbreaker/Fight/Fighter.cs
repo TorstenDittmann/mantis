@@ -456,7 +456,9 @@ internal sealed class Fighter
             if (up < 0 && level.Ground(feet, .5f, .02f, out var ground)) feet.Y = ground.Height;
             Motor = new(feet, Motor.HalfSize); Rise(level); return;
         }
-        Motor.Traverse(new(go.X * rate, go.Z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .35f, acceleration: Doing == Doing.Falling ? 30 : Plunges ? 60 : 4000, gravity: 18);
+        float haste = Doing == Doing.Falling ? 30 : Plunges ? 60 : 4000; PhysicsContact Walk(float x, float z) => Motor.Traverse(new(x * rate, z * rate), CollectionsMarshal.AsSpan(level.Solids), [], CollectionsMarshal.AsSpan(level.Ramps), stepHeight: .41f, acceleration: haste, gravity: 18);
+        // A wall at the shoulder would keep him from climbing a step in front of him, so he then tries the longer half of his way alone.
+        var from = Feet; if (Walk(go.X, go.Z).Blocked && Motor.Grounded && haste > 60 && Min(Abs(go.X), Abs(go.Z)) > .001f && (Feet - from).Length() < go.Length() * rate / 60 * .2f) { if (Abs(go.X) > Abs(go.Z)) Walk(go.X, 0); else Walk(0, go.Z); }
         Rise(level);
         // What a wall took away does not come back when the wall ends.
         var kept = Motor.Velocity; if (rate > .9f && new Vector2(kept.X, kept.Z).LengthSquared() < go.LengthSquared() * .8f) _velocity = kept with { Y = 0 };

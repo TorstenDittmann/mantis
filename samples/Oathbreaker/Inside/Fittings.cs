@@ -95,7 +95,7 @@ internal static class Finish
     public static readonly ShaderMaterial Limestone = Stone().With("shaft", new Vector4(Night.ToRose, .9f));
 
     /// <summary>The same limestone in the chapel, where the moon comes through what is left of the eastern windows.</summary>
-    public static readonly ShaderMaterial Chapel = Make("inside_stone", "stone").With("rose", Pane("lancet3")).With("lancet", Pane("lancet2")).With("shaft", new Vector4(Night.ToSide, .85f));
+    public static readonly ShaderMaterial Chapel = Make("inside_stone", "stone").With("rose", Pane("lancet3")).With("lancet", Pane("lancet2")).With("shaft", new Vector4(Night.ToSide, .35f));
 
     /// <summary>The older stone of the crypt: greener, dirtier, and wet from the ground up.</summary>
     public static readonly ShaderMaterial Cellar = Stone().With("tone", new Vector4(.335f, .325f, .285f, .86f)).With("worn", new Vector4(.95f, .30f, 1.15f, .62f)).With("dust", new Vector4(.095f, .105f, .070f, Layout.CryptFloor + 1.5f));
