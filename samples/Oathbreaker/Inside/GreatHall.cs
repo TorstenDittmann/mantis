@@ -64,18 +64,19 @@ internal sealed class GreatHall(Ruin ruin)
         float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend); (scene.Globals ??= Finish.Shared())["beam"] = new(up < .06f ? Night.ToRose : Daybreak.ToSun(up), up);
         Follow(); _stones.AppendTo(scene); _rubble.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(_fires); float blend = sight.Blend;
         foreach (var group in ruin.Pieces.Where(l => !l.Rests).GroupBy(l => l.Name)) { var levels = _kit[group.Key].Levels; scene.Batches.Add(new(levels[Math.Min(1, levels.Length - 1)], [.. group.Select(l => new Instance(l.Place(blend), l.Tint))])); }
-        scene.Batches.Add(new(Boards, Behind));
+        scene.Batches.Add(new(Boards, Behind)); scene.Batches.Add(Collars); scene.Batches.Add(RoseCollar);
         // Boards over the vault keep the sky out until a bay falls. After that the rafters and the gables show over it.
         if (world.Level.Holes.Count == 0) scene.Batches.Add(new(Boards, [.. Rim, .. Lids]));
     }
     private static Instance Board(float west, float east, float bottom, float top, float north, float south) => new(CreateScale(east - west, top - bottom, south - north) * CreateTranslation((west + east) / 2, (bottom + top) / 2, (north + south) / 2), Vector4.One);
+    private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
     private static readonly Instance[] Rim = [Board(-15.9f, -15.7f, 19.4f, 22.3f, HallNorth, HallSouth), Board(15.7f, 15.9f, 19.4f, 22.3f, HallNorth, HallSouth), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallNorth - .9f, HallNorth - .7f), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallSouth + .7f, HallSouth + .9f)];
     private static readonly Instance[] Lids = [Board(-15.8f, 15.8f, 22.24f, 22.36f, HallNorth - .8f, HallSouth + .8f)];
     // Behind the stones of the walls is nothing but the night, and it would shine through their joints. These boards leave out the windows and the door.
     private static readonly Instance[] Behind = [.. Closed()];
     private static IEnumerable<Instance> Closed()
     {
-        const float cell = .25f; static bool Light(float from, float half, float y) => Math.Abs(from) < half + .20f && y is > 6.7f and < 17.2f;
+        const float cell = .25f; static bool Light(float from, float half, float y) => y > 6.8f && Math.Abs(from) < half + .16f && new Vector2(Math.Abs(from) + 3.5f - half, Math.Max(y - 14.06f, 0)).Length() < 3.66f;
         bool North(float x, float y) => new Vector2(x, y - RoseWindow.Y).Length() < RoseRadius + .30f || Light(Math.Abs(x) - 11.5f, 1.45f, y); bool South(float x, float y) => Light(Math.Abs(x) - 11.5f, 1.45f, y) || Math.Abs(x) < 3.2f && y < 9.5f;
         bool Side(float z, float y) => HallStones.Bays.Any(b => Light(z - (b.South + b.North) / 2, 1.45f * (b.South - b.North) / 8, y));
         IEnumerable<(float From, float To, float Low)> Runs(float first, float last, Func<float, float, bool> open)
@@ -88,5 +89,20 @@ internal sealed class GreatHall(Ruin ruin)
         foreach (var (a, b, y) in Runs(-15.75f, 15.75f, North)) yield return Board(a, b, y, y + cell, HallNorth - .92f, HallNorth - .86f); foreach (var (a, b, y) in Runs(-15.75f, 15.75f, South)) yield return Board(a, b, y, y + cell, HallSouth + .86f, HallSouth + .92f);
         foreach (var (a, b, y) in Runs(HallNorth - .75f, HallSouth + .75f, Side)) foreach (int s in (int[])[-1, 1]) yield return Board(s < 0 ? -HallHalf - .92f : HallHalf + .86f, s < 0 ? -HallHalf - .86f : HallHalf + .92f, y, y + cell, a, b);
     }
-    private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
+    // The frames of the windows stand in the wall with a joint all around. A collar behind the frame closes it.
+    private static readonly Batch Collars = new(Collar([new(-1.45f, 5), new(-1.45f, 12.06f), .. Enumerable.Range(1, 9).Select(i => Arc(i / 9f) * new Vector2(-1, 1)), .. Enumerable.Range(1, 8).Select(i => Arc(1 - i / 9f)), new(1.45f, 12.06f), new(1.45f, 5)]), [.. HallStones.Windows.Select(w => new Instance(w, Vector4.One))]);
+    private static readonly Batch RoseCollar = new(Collar([.. Enumerable.Range(0, 48).Select(i => new Vector2(MathF.Sin(i * MathF.Tau / 48), MathF.Cos(i * MathF.Tau / 48)) * (RoseRadius + .02f))]), [new(CreateTranslation(RoseWindow - new Vector3(0, 0, .63f)), Vector4.One)]);
+    private static Vector2 Arc(float t) { float turn = t * MathF.Acos((3.5f - 1.45f) / 3.5f); return new(1.45f - 3.5f + 3.5f * MathF.Cos(turn), 12.06f + 3.5f * MathF.Sin(turn)); }
+    /// <summary>A flat dark ring around an outline that runs clockwise, a hand behind the glass.</summary>
+    private static Mesh Collar(Vector2[] line)
+    {
+        var points = new List<Vertex>(); var faces = new List<uint>();
+        for (int i = 0; i < line.Length; i++)
+        {
+            Vector2 back = Vector2.Normalize(line[i] - line[(i + line.Length - 1) % line.Length]), on = Vector2.Normalize(line[(i + 1) % line.Length] - line[i]), side = new Vector2(-back.Y - on.Y, back.X + on.X); side *= 2 / MathF.Max(side.LengthSquared(), 1);
+            foreach (float far in (float[])[-.03f, .34f]) points.Add(new(new(line[i] + side * far, -.06f), Vector3.UnitZ, Vector4.One, default));
+            uint a = (uint)i * 2, b = (uint)((i + 1) % line.Length) * 2; faces.AddRange([a, b, a + 1, b, b + 1, a + 1, a, a + 1, b, b, a + 1, b + 1]);
+        }
+        return new([.. points], [.. faces]) { Material = Boards.Material };
+    }
 }

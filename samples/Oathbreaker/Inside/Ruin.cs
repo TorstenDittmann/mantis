@@ -216,8 +216,8 @@ internal sealed class Ruin
         Vector3[] made = [.. picks.Order().Select(i => from[i].Position)];
         // A cup or a jug rolls on eight sides.
         if (name is "goblet" or "jug") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); float r = high.Z; made = [.. Enumerable.Range(0, 16).Select(k => new Vector3(r * Cos((k / 2 + .5f) * PI / 4), (k & 1) == 0 ? low.Y : high.Y, r * Sin((k / 2 + .5f) * PI / 4)))]; }
-        // Cloth and poles are too thin for that. The box around them is enough.
-        if (name.StartsWith("banner") || name.StartsWith("heap") || name.StartsWith("plank") || name is "pole" or "plate" or "bench" or "platter" or "holder") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
+        // Cloth and poles are too thin for that. The box around them is enough, and a heap of cloth sinks a little into what it lies on.
+        if (name.StartsWith("banner") || name.StartsWith("heap") || name.StartsWith("plank") || name is "pole" or "plate" or "bench" or "platter" or "holder") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); if (name.StartsWith("heap")) (low, high) = (Vector3.Lerp(low, high, .16f), Vector3.Lerp(high, low, .16f)); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
     }
 
     private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)
