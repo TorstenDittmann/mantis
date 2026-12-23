@@ -14,7 +14,7 @@ var wanted = args.Where(a => !a.StartsWith('-') && !int.TryParse(a, out _)).ToAr
 foreach (string name in wanted)
     foreach (float skill in args.FirstOrDefault(a => a.StartsWith("--skill=")) is { } only ? (float[])[float.Parse(only[8..])] : trace ? [.6f] : [.25f, .5f, .75f, .95f])
     {
-        int won = 0, ticks = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); var hurts = new SortedDictionary<string, float>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
+        int won = 0, ticks = 0, dark = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); var hurts = new SortedDictionary<string, float>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
         int first = args.FirstOrDefault(a => a.StartsWith("--round=")) is { } one ? int.Parse(one[8..]) : 0;
         Parallel.For(first, first + rounds, new ParallelOptions { MaxDegreeOfParallelism = trace ? 1 : 3 }, round =>
         {
@@ -37,9 +37,9 @@ foreach (string name in wanted)
             }
             void Count(string move, int a, int b, int c) { var old = mine.GetValueOrDefault(move); mine[move] = (old.Item1 + a, old.Item2 + b, old.Item3 + c); }
             void Tell(string text) => Console.WriteLine($"{t / 60f,6:0.0}s {text}");
-            lock (gate) { if (world.Hero.Alive && t < 60 * 180) { won++; left += world.Hero.Health; } else if (world.Hero.Alive) { stuck++; Console.WriteLine($"    round {round} has no end: hero {world.Hero.Feet:0.0} {world.Hero.Doing} {world.Hero.Health:0} with {world.Hero.Flasks} flasks, {string.Join(", ", world.Foes.Select(f => $"{f.Id} {f.Feet:0.0} {f.Doing} {f.Health:0}"))}, {string.Join(' ', world.Facts)}"); } ticks += t; foreach (var (k, v) in mine) { var old = blows.GetValueOrDefault(k); blows[k] = (old.Begun + v.Item1, old.Hit + v.Item2, old.Stopped + v.Item3); } }
+            lock (gate) { if (world.Hero.Alive && t < 60 * 180) { won++; left += world.Hero.Health; if (name == "hall" && !world.Facts.Contains("radu-burns")) dark++; } else if (world.Hero.Alive) { stuck++; Console.WriteLine($"    round {round} has no end: hero {world.Hero.Feet:0.0} {world.Hero.Doing} {world.Hero.Health:0} with {world.Hero.Flasks} flasks, {string.Join(", ", world.Foes.Select(f => $"{f.Id} {f.Feet:0.0} {f.Doing} {f.Health:0}"))}, {string.Join(' ', world.Facts)}"); } ticks += t; foreach (var (k, v) in mine) { var old = blows.GetValueOrDefault(k); blows[k] = (old.Begun + v.Item1, old.Hit + v.Item2, old.Stopped + v.Item3); } }
         });
-        worst = clock.ElapsedMilliseconds; Console.WriteLine($"{name,-8} skill {skill:0.00}  won {100f * won / rounds,4:0}%  {ticks / 60f / rounds,5:0.0} s  health left {(won > 0 ? left / won : 0),3:0}  {(stuck > 0 ? $"{stuck} without an end  " : "")}{1000f * worst * 3 / Math.Max(1, ticks),4:0} us a tick");
+        worst = clock.ElapsedMilliseconds; Console.WriteLine($"{name,-8} skill {skill:0.00}  won {100f * won / rounds,4:0}%  {ticks / 60f / rounds,5:0.0} s  health left {(won > 0 ? left / won : 0),3:0}  {(stuck > 0 ? $"{stuck} without an end  " : "")}{(dark > 0 ? $"{dark} won before the morning  " : "")}{1000f * worst * 3 / Math.Max(1, ticks),4:0} us a tick");
         if (skill is .5f or .6f || args.Any(a => a.StartsWith("--skill="))) Console.WriteLine("           " + string.Join("  ", blows.Select(b => $"{b.Key} {b.Value.Begun / (float)rounds:0.0}x {100f * b.Value.Hit / Math.Max(1, b.Value.Begun):0}%/{100f * b.Value.Stopped / Math.Max(1, b.Value.Begun):0}%")));
         if (blows.Count > 0 && (skill is .5f or .6f || args.Any(a => a.StartsWith("--skill=")))) Console.WriteLine("           health lost to " + string.Join("  ", hurts.OrderByDescending(h => h.Value).Select(h => $"{h.Key} {h.Value / rounds:0}")));
     }

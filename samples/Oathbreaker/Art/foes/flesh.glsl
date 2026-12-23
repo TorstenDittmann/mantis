@@ -4,7 +4,7 @@
 //   pale   rgb of the skin, roughness
 //   dead   rgb of what has died off and of the hollows, amount
 //   blood  rgb of the blood, its roughness
-//   look   strength of the pores, veins, soft light through the skin, 1 for horn and 9 for eyes
+//   look   strength of the pores, veins, soft light through the skin, 1 for horn and 9 for eyes. For eyes the first is how much more they glow.
 float hash31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise3(vec3 p) {
     vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -52,8 +52,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .95); s.occlusion = mix(1., open, .95);
     s.translucency = look.z * vec3(.55, .16, .10) * (1. - wet) * (1. - black);
 
-    // Eyes throw light back, as a wolf's do.
-    if (look.w > 8.) { float glint = pow(clamp(dot(n, i.view), 0., 1.), 26.); s.baseColor = pale.rgb; s.roughness = .12; s.translucency = vec3(0.); s.emissive = vec3(.80, .13, .025) * glint; s.normal = n; ashes(s, 1. - i.instance.w, p); return; }
+    // Eyes throw light back, as a wolf's do. What was painted holds how far the point looks forward.
+    if (look.w > 8.) {
+        float ahead = paint * 2. - 1., r = sqrt(max(0., 1. - ahead * ahead)) + (ahead < 0. ? 1. : 0.), glint = pow(clamp(dot(n, i.view), 0., 1.), 10.);
+        float pupil = 1. - smoothstep(.15, .21, r), iris = 1. - smoothstep(.50, .58, r), rays = .35 + .65 * noise3(p * 900.), vein = smoothstep(.62, .80, noise3(p * vec3(700., 260., 700.))) * smoothstep(.55, 1., r);
+        vec3 white = mix(vec3(.20, .15, .085), vec3(.13, .008, .005), clamp(vein + smoothstep(.75, 1.1, r) * .8, 0., 1.)); s.baseColor = mix(mix(white, pale.rgb * (4. + 8. * rays), iris), vec3(.002), pupil);
+        s.roughness = .05; s.translucency = vec3(0.); s.emissive = (1. + look.x) * vec3(1.25, .20, .035) * (iris * (.35 + .9 * rays) * (1. - pupil) * (.25 + glint) + .10 * glint * (1. - iris)); s.normal = n; ashes(s, 1. - i.instance.w, p); return;
+    }
 
     slope *= .62 * look.x * (1. - .72 * wet);
     vec3 r1 = cross(wy, n), r2 = cross(n, wx); float det = dot(wx, r1);
