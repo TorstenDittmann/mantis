@@ -217,7 +217,7 @@ public static unsafe partial class Api
         var buffer = Get<Buffer>(destination.Buffer);
         uint size = (destination.Size + 3u) & ~3u;
         var (staging, staged, offset) = Stage(commands, size, 16);
-        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, offset, buffer.Handle, destination.Offset, size);
+        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, staging, offset, buffer.Handle, buffer.Offset + destination.Offset, size);
         // A chunk used before still holds its old bytes, and the copy covers whole words.
         new Span<byte>((byte*)staged + offset + destination.Size, (int)(size - destination.Size)).Clear();
         return new((byte*)staged + offset, checked((int)destination.Size));
@@ -227,8 +227,9 @@ public static unsafe partial class Api
         uint size, bool cycle)
     {
         var commands = Get<CopyPass>(copyPass).Commands;
-        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, Get<Buffer>(source.Buffer).Handle, source.Offset,
-            Get<Buffer>(destination.Buffer).Handle, destination.Offset, (size + 3u) & ~3u);
+        var (from, to) = (Get<Buffer>(source.Buffer), Get<Buffer>(destination.Buffer));
+        W.CommandEncoderCopyBufferToBuffer(commands.Encoder, from.Handle, from.Offset + source.Offset,
+            to.Handle, to.Offset + destination.Offset, (size + 3u) & ~3u);
     }
 
     public static void CopyGPUTextureToTexture(nint copyPass, in GPUTextureLocation source, in GPUTextureLocation destination,
@@ -482,7 +483,7 @@ public static unsafe partial class Api
         if (pass.Pipeline == pipeline) return;
         pass.Pipeline = pipeline;
         pass.Variant = null;
-        pass.TexturesDirty = true;
+        pass.TexturesDirty = pass.BuffersDirty = true;
         pass.VertexVersion = pass.FragmentVersion = -1;
     }
 
@@ -507,28 +508,20 @@ public static unsafe partial class Api
         var pass = Get<RenderPass>(renderPass);
         for (int i = 0; i < numBindings; i++)
         {
-            uint slot = firstSlot + (uint)i;
-            if (slot < pass.VertexBuffers.Length)
-            {
-                ref var bound = ref pass.VertexBuffers[slot];
-                if (bound == (bindings[i].Buffer, bindings[i].Offset)) continue;
-                bound = (bindings[i].Buffer, bindings[i].Offset);
-            }
-            var buffer = Get<Buffer>(bindings[i].Buffer);
-            W.RenderPassEncoderSetVertexBuffer(pass.Handle, slot, buffer.Handle, bindings[i].Offset,
-                buffer.Size - bindings[i].Offset);
+            ref var wanted = ref pass.VertexBuffers[firstSlot + i];
+            if (wanted.Handle == bindings[i].Buffer && wanted.Offset == bindings[i].Offset) continue;
+            wanted = (bindings[i].Buffer, Get<Buffer>(bindings[i].Buffer), bindings[i].Offset);
+            pass.BuffersDirty = true;
         }
     }
 
     public static void BindGPUIndexBuffer(nint renderPass, in GPUBufferBinding binding, GPUIndexElementSize indexElementSize)
     {
         var pass = Get<RenderPass>(renderPass);
-        if (pass.IndexBuffer == (binding.Buffer, binding.Offset, indexElementSize)) return;
-        pass.IndexBuffer = (binding.Buffer, binding.Offset, indexElementSize);
-        var buffer = Get<Buffer>(binding.Buffer);
-        W.RenderPassEncoderSetIndexBuffer(pass.Handle, buffer.Handle,
-            indexElementSize == GPUIndexElementSize.IndexElementSize32Bit ? N.IndexFormat.Uint32 : N.IndexFormat.Uint16,
-            binding.Offset, buffer.Size - binding.Offset);
+        ref var wanted = ref pass.IndexBuffer;
+        if (wanted.Handle == binding.Buffer && wanted.Offset == binding.Offset && wanted.Size == indexElementSize) return;
+        wanted = (binding.Buffer, Get<Buffer>(binding.Buffer), binding.Offset, indexElementSize);
+        pass.BuffersDirty = true;
     }
 
     public static void SetGPUViewport(nint renderPass, in GPUViewport viewport)
@@ -541,7 +534,8 @@ public static unsafe partial class Api
     {
         var pass = Get<RenderPass>(renderPass);
         if (!Flush(pass)) return;
-        W.RenderPassEncoderDraw(pass.Handle, numVertices, numInstances, firstVertex, firstInstance);
+        FlushBuffers(pass, direct: true);
+        W.RenderPassEncoderDraw(pass.Handle, numVertices, numInstances, firstVertex + (uint)pass.BaseVertex, firstInstance + pass.BaseInstance);
     }
 
     public static void DrawGPUIndexedPrimitives(nint renderPass, uint numIndices, uint numInstances, uint firstIndex,
@@ -549,7 +543,9 @@ public static unsafe partial class Api
     {
         var pass = Get<RenderPass>(renderPass);
         if (!Flush(pass)) return;
-        W.RenderPassEncoderDrawIndexed(pass.Handle, numIndices, numInstances, firstIndex, vertexOffset, firstInstance);
+        FlushBuffers(pass, direct: true);
+        W.RenderPassEncoderDrawIndexed(pass.Handle, numIndices, numInstances, firstIndex + pass.BaseIndex, vertexOffset + pass.BaseVertex,
+            firstInstance + pass.BaseInstance);
     }
 
     /// <summary>Draw with five 32-bit indexed arguments written by a preceding compute pass.</summary>
@@ -559,6 +555,7 @@ public static unsafe partial class Api
         var buffer = Get<Buffer>(arguments);
         if ((offset & 3) != 0 || (ulong)offset + 20 > buffer.Size) throw new ArgumentOutOfRangeException(nameof(offset));
         if (!Flush(pass)) return;
+        FlushBuffers(pass, direct: false);
         W.RenderPassEncoderDrawIndexedIndirect(pass.Handle, buffer.Handle, offset);
     }
 

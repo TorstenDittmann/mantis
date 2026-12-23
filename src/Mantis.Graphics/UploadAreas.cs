@@ -339,7 +339,7 @@ public partial class GpuHost
         }
         // It was on the GPU when the area was prepared, and has gone since.
         if (item.Encoded == null && key is GeometryStore store) EncodeItem(item, store);
-        if (item.Handle == 0) item.Handle = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)item.Bytes, Usage = UsageOf(key) }));
+        if (item.Handle == 0) item.Handle = CreateBuffer(key, item.Bytes, item.Revision, item.Form is GeometryForm shape ? shape : default);
         // Buffer copies cover whole words.
         int bytes = Math.Min(item.Bytes - item.Sent, left & ~3);
         if (bytes == 0 && item.Bytes != item.Sent) return false;

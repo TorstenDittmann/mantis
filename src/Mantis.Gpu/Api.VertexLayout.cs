@@ -43,6 +43,7 @@ public static unsafe partial class Api
         if (pass.Layout == layout) return;
         pass.Layout = layout;
         pass.Variant = null;
+        pass.BuffersDirty = true;
     }
 
     // The vertex stage never samples depth arrays, so their bits of its signature hold the layout.

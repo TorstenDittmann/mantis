@@ -360,6 +360,7 @@ public static unsafe partial class Api
         owner.Submitter?.Dispose();
         ReleaseTiming(owner);
         if (!W.IsBrowser) ReleaseStaging(owner);
+        ReleaseShared(owner);
         FlushGPUPipelineCache(device);
         CloseCache(owner);
         foreach (var source in owner.CompactModules.Values) source.Release();
