@@ -347,6 +347,9 @@ public static class RenderGraph
                 if (material.Translucency != default && batch.Mesh.Shading is { Shader.ReadsTranslucency: false } opaque)
                     throw new ArgumentException($"Surface '{opaque.Shader.Name}' was prepared before surface shaders could read " +
                         "PbrMaterial.Translucency. Run mantis prepare with the current SDK.");
+                if ((material.Scatter != default || material.Hair != null) && batch.Mesh.Shading is { Shader.ReadsHairAndSkin: false } hard)
+                    throw new ArgumentException($"Surface '{hard.Shader.Name}' was prepared before surface shaders could read " +
+                        "PbrMaterial.Scatter and Hair. Run mantis prepare with the current SDK.");
             }
             batch.Lightmap?.Validate(batch);
             if (batch.Mesh.Impostor != null && (batch.Passes & ~RenderPass.Color) != 0)

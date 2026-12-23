@@ -24,7 +24,10 @@ internal enum UnusedFeatures
     Probes = 1 << 7,
     Transmission = 1 << 8,
     DebugViews = 1 << 9,
-    BakedLight = 1 << 10
+    BakedLight = 1 << 10,
+    // These two depend on the material of a draw instead of the pass.
+    Scatter = 1 << 11,
+    Fiber = 1 << 12
 }
 
 public partial class GpuHost
@@ -112,7 +115,7 @@ public partial class GpuHost
         const int weather = clouds + 8, reflections = weather + WeatherBuffer.Floats + 64;
         // Cascade splits, texels, depths, view and settings follow the matrices.
         const int view = cascades + 16 * SunShadows.MaxCascades + 32 + 12, settings = view + 4;
-        var unused = UnusedFeatures.None;
+        var unused = UnusedFeatures.Scatter | UnusedFeatures.Fiber;
         if (data[0] <= .5f) unused |= UnusedFeatures.LocalLights;
         if (data[11] <= .5f) unused |= UnusedFeatures.Transmission;
         if (data[view + 3] < .5f) unused |= UnusedFeatures.Cascades | UnusedFeatures.ContactShadows;
@@ -134,6 +137,10 @@ public partial class GpuHost
         return unused;
     }
 
+    // Skin and hair need code that no other draw should pay for, so their batches use copies that keep it.
+    private static UnusedFeatures MaterialFeatures(PbrMaterial? material) => material is not { } m ? UnusedFeatures.None
+        : m.Hair != null ? UnusedFeatures.Fiber : m.Scatter != default ? UnusedFeatures.Scatter : UnusedFeatures.None;
+
     // Remember how to rebuild a program with another feature set or sun texture layout.
     private void RegisterSpecializable(nint pipeline, Func<ShaderVariant, nint> create) =>
         _specializable[pipeline] = create;
@@ -141,9 +148,11 @@ public partial class GpuHost
     // The program to bind for this pass. Programs that cannot be specialized come back unchanged.
     // Lightmapped batches bring two more vertex attributes, so they need their own vertex stage.
     // Depth and motion programs only have a copy for instances that dissolve.
-    private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false)
+    private nint Specialized(nint pipeline, bool lightmap = false, bool dissolve = false, bool depth = false,
+        UnusedFeatures keep = UnusedFeatures.None)
     {
         var variant = (depth ? default : _variant) with { Lightmap = lightmap, Dissolve = dissolve };
+        variant = variant with { Unused = variant.Unused & ~keep };
         if (variant == default) return pipeline;
         if (!_specializable.TryGetValue(pipeline, out var create))
             // Without its copy both levels would fill every pixel.

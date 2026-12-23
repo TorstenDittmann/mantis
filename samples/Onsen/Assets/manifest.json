@@ -1,0 +1,15 @@
+{
+  "surfaces": {
+    "hair": "Prepared/6928279b333b0735ec5858f686c6f3e4dd9c40b93418d444024316bce80301c3.surface",
+    "skin": "Prepared/85a23506dd10eb2b432ddd4f6b4183017fb438003fe8b1f8fe94e09bdf9fcc6e.surface",
+    "water": "Prepared/5086ef57758c8219d05b0fd635896d224750e190b29bde8c85a456f2a271fb9a.surface"
+  },
+  "globals": {
+    "sway": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

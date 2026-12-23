@@ -511,7 +511,7 @@ public partial class GpuHost : IDisposable
         public Vector4 Material;
         public PbrUniforms Pbr;
         public Vector4 PixelToNdc;
-        public Vector4 Thin;
+        public Vector4 Thin, Scatter, Fiber;
         public ImpostorUniforms Impostor;
     }
 
@@ -766,8 +766,11 @@ public partial class GpuHost : IDisposable
             if (mesh.Ui != null) wanted = UiPipeline;
             // A lightmap belongs to one bake. Its batch reads the probes of any other.
             bool lightmapped = lit && !shadow && batch.Lightmap is { } applied && applied.Source == scene.BakedLight;
-            nint general = lightmapped && wanted == pipeline ? _litPipeline : wanted;
-            wanted = Specialized(general, lightmapped, depth: shadow);
+            var ownLight = lit && !shadow ? MaterialFeatures(mesh.Material) : UnusedFeatures.None;
+            // The caller's program for plain meshes is already a copy made for this frame.
+            nint general = (lightmapped || ownLight != 0) && wanted == pipeline
+                ? required == RenderPass.Transparent ? _litAlphaPipeline : _litPipeline : wanted;
+            wanted = Specialized(general, lightmapped, depth: shadow, keep: ownLight);
             if (wanted != bound)
             {
                 BindGPUGraphicsPipeline(pass, wanted);
@@ -815,6 +818,8 @@ public partial class GpuHost : IDisposable
                 uniforms.Pbr = maps != null ? maps.Uniforms(mesh.Material!.Value, lit && mesh.Shading != null)
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
+                uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
+                uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
                 // Unlit functions ignore the metallic, roughness and occlusion factors. The first two carry
@@ -860,7 +865,7 @@ public partial class GpuHost : IDisposable
                 {
                     // The caller's program for plain meshes is already a copy made for this frame.
                     if (lit && !shadow && general == pipeline) general = _litPipeline;
-                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow));
+                    BindGPUGraphicsPipeline(pass, bound = Specialized(general, lightmapped, dissolve: true, depth: shadow, keep: ownLight));
                     bindings[1].Offset += indirect.FadeOffset * 80;
                     // The compacted attribute is always in the last buffer.
                     if (indirect.HasData && buffers > (maps != null ? 3 : 2)) bindings[(int)buffers - 1].Offset += indirect.FadeOffset * 16;
