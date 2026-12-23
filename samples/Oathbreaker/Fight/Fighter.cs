@@ -41,7 +41,7 @@ internal sealed class Fighter
     private readonly Feet _soles;
     private readonly Bone[] _bones, _before;
     private readonly JointPose[] _world = new JointPose[Rig.Count], _worldBefore = new JointPose[Rig.Count];
-    private readonly Vector3[] _last = new Vector3[6];
+    private readonly Vector3[] _last = new Vector3[7];
     private Pose _shown, _shownBefore; private Bridge _bridge; private bool _bridging; private float _bridgeFor = 3;
     private Spring _hips = new(3.4f, .55f), _lean = new(2.9f, .45f), _arm = new(4.5f, .5f), _shield = new(5, .5f);
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
@@ -428,7 +428,7 @@ internal sealed class Fighter
         if (facing.LengthSquared() > .01f) TurnTo(Atan2(facing.X, facing.Y), Kind.Turning);
         if (Doomed) return _velocity * .955f;
         if (Doing == Doing.Falling) return _velocity + new Vector3(will.Move.X, 0, will.Move.Y) * .04f;
-        float speed = sprint ? Kind.Sprint : will.Pace == Pace.Walk ? Kind.Walk : Kind.Run;
+        float speed = sprint ? Kind.Sprint : will.Pace == Pace.Walk ? Kind.Walk : Kind.Stroll > 0 ? float.Lerp(Kind.Run, Kind.Stroll, _calm) : Kind.Run;
         var want = new Vector3(will.Move.X, 0, will.Move.Y);
         if (want != default)
         {
@@ -518,12 +518,12 @@ internal sealed class Fighter
         if (move.Digs > 0 && was < move.Digs && At >= move.Digs)
         {
             var sword = _world[Rig.Sword]; var tip = sword.Position + Vector3.Transform(Kind.Weapon.To * Kind.Scale, sword.Rotation);
-            if (world.Level.Ground(tip with { Y = Feet.Y }, .5f, .5f, out var stone)) world.Say("thud", tip with { Y = stone.Height + .02f }, Vector3.UnitY, move.Cuts[^1].Damage * Power / 40, Id);
+            if (world.Level.Ground(tip with { Y = Feet.Y }, .5f, .5f, out var stone)) world.Say("thud", tip with { Y = stone.Height + .02f }, Vector3.UnitY, move.Cuts[^1].Damage * Power / (world.Hero == this ? 56 : 40), Id);
         }
         for (int i = 0; i < move.Notes.Length; i++) { var note = move.Notes[i]; if (note.At > was && note.At <= At || note.At == 0 && was == 0 && rate > 0 && At > 0) world.Say(note.Cue, _world[note.Bone].Position, Heading, note.Strength, Id); }
         foreach (var cut in move.Cuts)
         {
-            int swing = cut.From - 2; if (was < swing && At >= swing && (cut.With == null || cut.With.Stuff == Stuff.Claw)) world.Say("swing", _world[Rig.Sword].Position, Heading, cut.Damage / 20, Id);
+            int swing = cut.From - 2; if (was < swing && At >= swing && (cut.With == null || cut.With.Stuff == Stuff.Claw)) world.Say("swing", _world[Rig.Sword].Position, Heading, cut.Damage / (world.Hero == this ? 28 : 20), Id);
         }
         if (At < move.Aim && will.Face is { } point) TurnTo(Atan2(point.X - Feet.X, point.Z - Feet.Z), move.Turn);
         else if (At < move.Aim && will.Move.LengthSquared() > .1f && will.Face == null)
@@ -643,14 +643,14 @@ internal sealed class Fighter
         }
         if (covered && (cut.Traits & Traits.NoBlock) == 0)
         {
-            var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / 22, .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * by.Kind.Might * power * .85f; _rest = 40;
+            var at = Meeting(touch); world.Say("clash", at, touch.Way, Math.Clamp(cut.Damage * power / (by == world.Hero ? 30 : 22), .3f, 2), Id, by.Id); Stop(cut.Stop, 0); Stamina -= cut.Damage * by.Kind.Might * power * .85f; _rest = 40;
             var local = Vector3.Transform(push, Turn.Yaw(-Yaw)); _shield.Kick(local * 2.2f + new Vector3(0, .3f, 0)); _hips.Kick(local * 1.1f); _lean.Kick(new(0, -.9f * cut.Flings, 0)); _shove += push * cut.Push * cut.Flings * .8f; _jar = local * (.012f * cut.Flings);
             _answers = 32; if (Stamina <= 0) { _answers = 0; Stance -= stance; _windedFor = 80; if (Stance <= 0) Break(world, by, push); else Throw(world, Heft.Heavy, push, touch.Way, by); }
             return Outcome.Blocked;
         }
         // Struck in the back or while open it hurts more.
         float damage = cut.Damage * by.Kind.Might * power * (Doing == Doing.Broken ? 1.5f : off > 125 ? 1.25f : 1); Lose(damage); bool steel = Kind.Skin == Stuff.Steel;
-        world.Say("hit", touch.At, touch.Way, Math.Clamp(damage / 20, .3f, 2.5f), Id, by.Id); Stop(cut.Stop, .12f);
+        world.Say("hit", touch.At, touch.Way, Math.Clamp(damage / (by == world.Hero ? 28 : 20), .3f, 2.5f), Id, by.Id); Stop(cut.Stop, .12f);
         var side = Vector3.Transform(Vector3.Normalize(touch.Way + push * .5f), Turn.Yaw(-Yaw)); float weigh = Math.Clamp(cut.Damage * power / 16, .5f, 2) / Sqrt(Max(.6f, Kind.Weight));
         _hips.Kick(side with { Y = side.Y * .4f } * (1.5f * weigh)); _lean.Kick(new Vector3(side.X * 4.2f, side.Z * 4.0f, -side.X * 2.6f) * weigh); _arm.Kick(side * (steel ? .9f : 1.4f) * weigh); _shield.Kick(side * weigh); _jar = side with { Y = 0 } * Min(.032f, .016f * weigh * cut.Flings);
         if (Health <= 0) { _hitAt = touch.At; Fell(world, push * Min(7.5f, 2 + cut.Push * (cut.Flings > 1 ? 1.2f * cut.Flings : 2)) + touch.Way, by.Id); return Outcome.Hit; }
@@ -778,7 +778,7 @@ internal sealed class Fighter
     private void Finish(World world, in Intent will, float rate, bool carried)
     {
         float seconds = rate / 60; bool ready = Ready || Target is { Alive: true } foe && Vector3.Distance(foe.Feet, Feet) < 9 || Doing != Doing.Free || _guardUp > 0;
-        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Dashes ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
+        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Dashes ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .032f : .075f, 1 / 60f);
         var moved = (Feet - Before) * 60; bool busy = Doing == Doing.Moving && Motion is not { Walks: > 0 } || Doing is Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
         if (_climb is { Walks: false } up) for (int i = 0; i < 2; i++) { var (at, yaw, heel) = up.Foot(i); _soles.Put(i, at, yaw, heel); }
         else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null || Plunges), _calm, rate);

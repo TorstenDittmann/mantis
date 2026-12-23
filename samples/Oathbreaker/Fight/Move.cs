@@ -1,5 +1,4 @@
 using System.Numerics;
-using Mantis.Rendering;
 using static System.MathF;
 
 namespace MantisProject;
@@ -23,8 +22,7 @@ internal sealed record Key(float At)
     public Vector3? Tip { get; init; }
     /// <summary>
     /// The sword arm the way the body feels it: where the grip is from the right shoulder, and where the blade points, both in the
-    /// frame of the chest. The arm then goes along with every turn of the trunk, and the wrist turns the edge the way it is
-    /// comfortable until the blade cuts. As soon as one key of a move names them, the arm feels its way like this through all its keys.
+    /// frame of the chest. The arm then goes along with every turn of the trunk. As soon as one key of a move names them, the arm feels its way like this through all its keys.
     /// </summary>
     public Vector3? Hand { get; init; }
     public Vector3? Point { get; init; }
@@ -277,7 +275,7 @@ internal sealed class Film
         }
     }
 
-    // The arm as the chest carries it. The edge lies in one plane with the forearm, which is how a fist holds a grip.
+    // The arm as the chest carries it.
     private void Bodily(Key[] keys, Kind kind, Pose rest)
     {
         int n = _poses.Length; var back = Quaternion.Conjugate(Turn.About(rest.Chest)); var last = n - 1;
@@ -290,23 +288,6 @@ internal sealed class Film
         foreach (var (at, tip, still) in tips) { roll = Quaternion.Normalize(Turn.Arc(Vector3.Transform(Vector3.UnitZ, roll), tip) * roll); points.Add((at, roll, still)); }
         var hand = new Track([.. hands]); var point = new Spin([.. points]);
         for (int t = 0; t < n; t++) { ref var p = ref _poses[t]; var chest = Turn.About(p.Chest); p.Grip = Skeleton.ShoulderR(p, kind.Broad) + Vector3.Transform(hand.At(t), chest); p.Blade = Quaternion.Normalize(chest * point.At(t)); }
-        var bones = new Bone[Rig.Count]; Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at_ = stackalloc Vector3[Rig.Count]; var angle = new float[n]; var sure = new float[n]; static Sole Stands(Vector3 foot) => new(new(foot.X, 0, foot.Y), foot.Z * PI / 180, 0); Sole left = Stands(kind.Feet.Left), right = Stands(kind.Feet.Right);
-        for (int pass = 0; pass < 3; pass++)
-        {
-            for (int t = 0; t < n; t++)
-            {
-                Skeleton.Solve(_poses[t], left, right, false, bones, broad: kind.Broad);
-                for (int b = 0; b < Rig.Count; b++) { int parent = Rig.Bind[b].Parent; (turn[b], at_[b]) = parent < 0 ? (bones[b].Rotation, bones[b].Translation) : (Quaternion.Normalize(turn[parent] * bones[b].Rotation), at_[parent] + Vector3.Transform(bones[b].Translation, turn[parent])); }
-                var fore = Vector3.Transform(Vector3.Normalize(at_[Rig.HandR] - at_[Rig.ForeR]), Quaternion.Conjugate(_poses[t].Blade));
-                angle[t] = Atan2(fore.X, -fore.Y); sure[t] = .02f + fore.X * fore.X + fore.Y * fore.Y;
-                if (t > 0) angle[t] = angle[t - 1] + Turn.Wrap(angle[t] - angle[t - 1]);
-            }
-            for (int t = 0; t < n; t++)
-            {
-                float sum = 0, total = 0; for (int k = -5; k <= 5; k++) if (t + k >= 0 && t + k < n) { float w = (6 - Abs(k)) * sure[t + k]; sum += angle[t + k] * w; total += w; }
-                _poses[t].Blade = Quaternion.Normalize(_poses[t].Blade * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, sum / total));
-            }
-        }
     }
 
     // While it cuts, the edge follows the path of the blade exactly.
