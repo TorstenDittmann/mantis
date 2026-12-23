@@ -90,7 +90,7 @@ internal sealed class Night
     public void Finish(Scene scene, World world, in Sight sight)
     {
         var mood = Mood.At(sight.Eye); var holes = world.Level.Holes;
-        _shade.Draw(scene, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
+        _shade.Draw(scene, sight.Eye, sight.Blend); if (world.Hero.Feet.Z < HallSouth) _shade.Beam(sight.Lights, 2.4f * (1 - Skies.Smooth(0, .3f, world.Dawn.Up)));
         _effects.Bats(scene, sight); _effects.Ground(scene, sight); _mist.Draw(scene, world, sight, 1);
         _snow.Draw(scene, sight, _wind.At(sight.Eye), holes.Count > 0 && sight.Eye.Z < HallSouth ? .7f : mood.Snow, holes, Roofs); _snow.Dust(scene, sight, mood.Dust);
         _fires.Draw(scene, sight, _wind); _effects.Air(scene, sight, _wind); Accompany(sight, world, mood.Company);
