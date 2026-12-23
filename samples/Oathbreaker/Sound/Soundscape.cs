@@ -35,20 +35,22 @@ internal sealed class Soundscape
         _rooms = new(mixer); _ambience = new(_rooms);
         // A fire is unpacked whole, which takes longer than a tick has. So that happens before the first one.
         foreach (string fire in (string[])["torch", "fire", "flame"]) for (int i = 0; i < Takes.Count(fire); i++) if (Takes.Get(fire, i) is { Streamed: false } clip) clip.Preload();
-        mixer.MasterVolume = .9f; mixer.VoiceLimit = 96;
+        _mixer = mixer; mixer.VoiceLimit = 96; foreach (var last in mixer.Master.Effects.OfType<Limiter>()) last.Release = .05f;
         // Blows that land together share the room instead of clipping.
         mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 3, Attack = .004f, Release = .12f, Knee = 8 });
         (_blows, _winds) = (mixer.Bus(AudioGroup.Effects), mixer.Bus(AudioGroup.Ambience));
         mixer.Bus(AudioGroup.Effects).Effects.Add(_ears); mixer.Bus(AudioGroup.Ambience).Effects.Add(_air); mixer.Bus(AudioGroup.Music).Effects.Add(_score);
         // Words come first. Their soft ends are lifted over the wind and the strings.
         mixer.Bus(AudioGroup.Dialogue).Effects.Add(_clear);
+        // The heart of a hard blow goes past the compressor above. That one makes room for many blows, and would make each of them soft.
+        _slams = mixer.AddBus("slams"); _slams.Effects.Add(_dull);
         // Radu has no mouth in a wall. What he says there comes out of the stone itself.
         _strokes = mixer.AddBus("strokes", mixer.Bus(AudioGroup.Music));
         _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(_stone);
     }
-    private readonly AudioBus _walls, _blows, _winds, _strokes; private float _talk;
+    private readonly AudioMixer _mixer; private readonly AudioBus _walls, _blows, _winds, _strokes, _slams; private float _talk, _punch; private int _hangs;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
-    private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
+    private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear }, _dull = new() { Cutoff = Clear };
     private readonly Compressor _clear = new() { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 }; private readonly Reverb _stone = new() { RoomSize = .88f, Damping = .45f, Wet = .34f };
     private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick, _birds, _birdTick;
 
@@ -62,7 +64,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); _coils.Clear(); _airs.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick, _punch, _hangs) = (0, 0, null, false, 0, 0, 0, 0, 0); _later.Clear(); _coils.Clear(); _airs.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -80,11 +82,13 @@ internal sealed class Soundscape
     private void Muffle(Fighter hero)
     {
         bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
-        _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
+        _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = _dull.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
         // What nobody can hear at the moment costs nothing. In a browser all of this runs beside the game.
-        _ears.Enabled = _ears.Cutoff < Clear; _air.Enabled = _air.Cutoff < Clear; _score.Enabled = _score.Cutoff < Clear; _clear.Enabled = _stone.Enabled = _clock < _spokenUntil + 6 * 60;
+        _ears.Enabled = _dull.Enabled = _ears.Cutoff < Clear; _air.Enabled = _air.Cutoff < Clear; _score.Enabled = _score.Cutoff < Clear; _clear.Enabled = _stone.Enabled = _clock < _spokenUntil + 6 * 60;
+        // In a fight the mix stays well below its ceiling, or a hard blow would have nowhere to go: the limiter would push it back into the rest.
+        _mixer.MasterVolume = .80f - .20f * _fight;
         // While somebody speaks, steel and wind step back a little too. In a fight steel does so only half as far, because blows have to be felt.
-        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - (.5f - .2f * _fight) * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
+        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - (.5f - .2f * _fight) * _talk; _slams.Volume = 1 - .2f * _talk; _winds.Volume = (1 - .65f * _talk) * (1 - .7f * _punch); _strokes.Volume = (1 - .6f * _talk) * (1 - .5f * _punch); if (_clock > _hangs) _punch *= .88f;
     }
 
     public void Loops(World world, AudioLoops loops)
@@ -177,11 +181,11 @@ internal sealed class Soundscape
     // ---------------------------------------------------------------- playing
 
     /// <summary>Play the next take of a family at a place. Reach is the distance up to which it keeps its full strength.</summary>
-    private void Play(string family, Vector3 at, float volume = 1, float reach = 4, float far = 60, float pitch = 1, float vary = .05f, int priority = 0, int delay = 0, float dull = 5000, AudioGroup group = AudioGroup.Effects, float skip = 0)
+    private void Play(string family, Vector3 at, float volume = 1, float reach = 4, float far = 60, float pitch = 1, float vary = .05f, int priority = 0, int delay = 0, float dull = 5000, AudioGroup group = AudioGroup.Effects, float skip = 0, AudioBus? bus = null)
     {
         // Beyond its reach a sound is silent, but it would still cost a voice.
         if (volume <= .001f || Vector3.Distance(at, _ear) > far + 2 || _takes.Next(family) is not var (clip, chance)) return;
-        var sound = new SpatialSound(clip, at, Min(1, volume), reach, far, group, pitch * Pow(1 + vary, 2 * chance - 1)) { Priority = priority, DistanceLowPass = dull, StartOffset = skip };
+        var sound = new SpatialSound(clip, at, Min(1, volume), reach, far, group, pitch * Pow(1 + vary, 2 * chance - 1)) { Priority = priority, DistanceLowPass = dull, StartOffset = skip, Bus = bus?.Name };
         if (delay > 0) _later.Add((_clock + delay, sound)); else _now.Add(_rooms.Place(sound, _ear));
     }
     private void Touch(string family, float volume, float pitch = 1) { if (_takes.Next(family) is var (clip, chance)) _now.Add(new(clip, null, volume, Group: AudioGroup.UI, Pitch: pitch * (.98f + .04f * chance)) { Priority = 15 }); }
@@ -220,19 +224,19 @@ internal sealed class Soundscape
                 if (shield) Play("shield", at, .6f + .4f * Min(1, s), 5, 70, steel ? 1 : 1.12f, priority: 3);
                 if (steel && (!shield || s > .8f)) Play(s > .95f ? "clash_heavy" : "clash", at, shield ? .35f : .55f + .4f * Min(1, s), 5, 90, priority: 3);
                 if (s > .9f) Throat(cue.Who, "effort", at, .5f, 3);
-                Slam(at, .7f * s, false); break;
+                Slam(world, at, .7f * s, false, cue.By, false); break;
             case "block": Play("shield", at, .6f + .4f * Min(1, s), 5, 70, priority: 3); if (s > .7f) Play("clash", at, .3f, 5, 60, priority: 1); break;
             case "clang": Play("clash", at, .8f, 5, 80, .86f, priority: 2); Play("rubble", at, .25f, 4, 30, 1.5f); break;
-            case "thud": Play("thud", at, Math.Clamp(.35f + .3f * s, 0, 1), 6, 60, .9f, priority: 3); Play("clash", at, .30f, 4, 60, .70f); Play("rubble", at, .22f, 4, 30, 1.35f); break;
+            case "thud": Play("thud", at, Math.Clamp(.45f + .4f * s, 0, 1), 6, 60, .9f, priority: 3, bus: _slams); Play("boom", at, .6f, 8, 90, .94f, priority: 3); Play("clash", at, .30f, 4, 60, .70f); Play("rubble", at, .22f, 4, 30, 1.35f); break;
             case "scrape": Play("draw", at, .30f + .3f * s, 4, 40, .8f, .12f); break;
-            case "parry": Parry(at); _music.Hush(.5f); Throat(cue.By, "hurt", at, .5f, 5); break;
+            case "parry": Parry(at); Play("crack", at, .55f, 6, 70, 1.12f, priority: 5, bus: _slams); (_punch, _hangs) = (Max(_punch, .8f), _clock + 9); _music.Hush(.4f); Throat(cue.By, "hurt", at, .5f, 5); break;
             // Without a fighter it is a pillar that breaks.
             case "break" when cue.Who == null: goto case "collapse";
-            case "break": Play("break", at, 1, 6, 100, priority: 5); Slam(at, 1.4f, false); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
+            case "break": Play("break", at, 1, 6, 100, priority: 5); Slam(world, at, 1.7f, false, cue.By, false); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
             case "hit":
-                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s) - .07f * Math.Clamp(s - 1, 0, 1), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
+                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s) - .3f * Math.Clamp(s - 1, 0, 1), 5, 45, 1.05f - .12f * Min(1, s) - .07f * Math.Clamp(s - 1, 0, 1), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
                 // A blow with a whole body behind it is felt in the stomach.
-                Slam(at, s, kind != Body.Flesh); if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
+                Slam(world, at, s, kind != Body.Flesh, cue.By); if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
                 break;
             case "evade": Play("swing_shield", at, .35f, 4, 25, 1.15f); break;
             case "raise": Play("harness", at, .4f, 4, 22, 1.05f); break;
@@ -315,11 +319,21 @@ internal sealed class Soundscape
         }
     }
 
-    // The body behind a blow. A light cut has none, and the hardest ones push even the music aside for a moment.
-    private void Slam(Vector3 at, float force, bool plate)
+    // The body behind a blow. What makes it hard is the first instant, a dry crack over a deep thud, and that everything else
+    // falls away while both bodies hang on the blade. When it comes free the armour gives way once more, and a great blow comes back from the walls.
+    private void Slam(World world, Vector3 at, float force, bool plate, string? by, bool lands = true)
     {
-        if (force < .7f) return; float weight = Min(1, (force - .7f) / 1.5f);
-        Play("thud", at, .5f + .5f * weight, 6, 75, 1.12f - .16f * weight, .05f, 5); if (plate) Play("dent", at, .3f + .45f * weight, 5, 55, 1.1f - .14f * weight, .06f, 3); if (force > 1.6f) _music.Hush(.55f);
+        if (force < .6f) return; float weight = Min(1, (force - .6f) / 1.3f); int hangs = Hang(world, by);
+        Play("thud", at, .6f + .4f * weight, 6, 75, 1.1f - .16f * weight, .05f, 6, bus: _slams); Play("crack", at, .42f + .5f * weight, 6, 70, 1.12f - .22f * weight, .06f, 6, bus: _slams);
+        if (plate) Play("dent", at, .35f + .45f * weight, 5, 55, 1.1f - .16f * weight, .06f, 3);
+        if (lands) { Play(plate ? "mail" : "flesh", at, .3f + .3f * weight, 5, 45, .84f - .08f * weight, .06f, 2, hangs); if (plate) Play("harness", at, .4f + .3f * weight, 5, 35, .85f, delay: hangs + 2); }
+        if (weight > .7f) Play("boom", at, .55f + .45f * Min(1, (force - 1.5f) / .8f), 8, 110, 1.04f - .06f * Min(2.5f, force), .04f, 5, 1, bus: _slams);
+        (_punch, _hangs) = (Max(_punch, .35f + .65f * weight), _clock + hangs); _music.Hush(1 - .6f * weight);
+    }
+    // For how many ticks both bodies hang on the blow of this fighter.
+    private static int Hang(World world, string? by)
+    {
+        int hangs = 6; foreach (var who in world.Fighters) if (who.Id == by && who.Motion is { } move) foreach (var cut in move.Cuts) if (cut.From <= who.At + 1) hangs = cut.Stop; return hangs;
     }
 
     // Parries in a row play the first notes of the oath. Wait too long and the oath begins again.
@@ -347,6 +361,8 @@ internal sealed class Soundscape
     {
         bool hero = who is null or "hero", bare = Of(who, "strigoi"); var kind = Kind(who); float volume = (hero ? .62f : bare ? .35f : .5f) * (.45f + .55f * Min(1.2f, strength));
         Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : hero ? .93f : 1, .06f, dull: 3500);
+        // A slow step has two parts, first the heel and then the sole.
+        if (hero && strength < .85f) Play("step_" + Rooms.Under(at), at, volume * .45f, 4, 28, 1.12f, .07f, dull: 3000, delay: 6);
         // The knight is a big man in full plate, and the ground knows it.
         if (kind != Body.Flesh && Vector3.Distance(at, _ear) < 14) Play("tread", at, volume * (hero ? 1.1f : .7f), 4, 26, kind == Body.Radu ? .9f : 1, .07f, dull: 3000);
         // Radu wears no plates but feathers of black steel, and they whisper.
