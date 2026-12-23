@@ -11,19 +11,22 @@ internal static class Carriage
     {
         var pose = Pose.Lerp(kind.Stand, kind.Calm, calm); float speed = feet.Speed, moving = Turn.Smooth(feet.Moving);
         pose = Pose.Lerp(pose, kind.Dash, dash * moving);
-        float phase = Tau * feet.Phase, duty = Feet.Duty(speed), run = Turn.Smooth(1.9f, 3.6f, speed), middle = PI * duty;
+        float phase = Tau * feet.Phase, duty = Feet.Duty(speed, kind.Heavy), run = Turn.Smooth(1.9f + .5f * kind.Heavy, 3.6f + .5f * kind.Heavy, speed), load = kind.Heavy * moving * (1 - run) * Min(1, speed / 1.6f), middle = PI * duty;
         var going = feet.Going; float ahead = speed > .1f ? Math.Clamp(going.Z / Max(speed, .5f), -1, 1) : 0, across = speed > .1f ? Math.Clamp(going.X / Max(speed, .5f), -1, 1) : 0;
         // Highest over a standing leg in a walk, highest between two steps in a run.
         float dip = float.Lerp(.06f, duty / 2, run), rise = float.Lerp(.017f, .042f, run) * moving;
         var hips = new Vector3(float.Lerp(.022f, .012f, run) * Cos(phase - middle) * moving, -rise * Cos(2 * phase - 2 * Tau * dip) - moving * float.Lerp(.006f, .035f, run), .03f * run * ahead * moving);
-        float turn = float.Lerp(.11f, .20f, run) * Cos(phase) * ahead * moving, tilt = float.Lerp(.05f, .06f, run) * Cos(phase - middle) * moving;
+        // With a load on it the body sinks into every step just after the foot has come down.
+        // The longer the step, the farther apart the feet and the lower the hips between them.
+        float since = 2 * feet.Phase % 1, blow = load * Pow(Sin(PI * Min(1, since / .55f)), 2), step = Feet.StepLength(speed, kind.Heavy), arc = .036f * step * step * load; hips.Y = hips.Y * (1 - load) - arc * (1 + Cos(2 * phase - 2 * Tau * .015f)) - .016f * load - .006f * blow;
+        float turn = float.Lerp(.11f + .035f * load, .20f, run) * Cos(phase) * ahead * moving, tilt = float.Lerp(.05f, .06f, run) * Cos(phase - middle) * moving;
         // Walking sideways, the hips turn a little toward the way and the chest stays on the foe.
         float open = across * .32f * moving * (1 - dash);
         float lean = (.035f * Min(speed, 2) + .035f * Max(0, speed - 2)) * ahead * moving * (1 - .8f * dash);
-        pose.Hips += hips; pose.Pelvis += new Vector3(open - turn, lean * .6f, tilt - across * .05f * moving); pose.Chest += new Vector3(turn * .9f + open * .15f, lean, -tilt * .6f - across * .04f * moving);
+        pose.Hips += hips; pose.Pelvis += new Vector3(open - turn, lean * .6f, tilt - across * .05f * moving); pose.Chest += new Vector3(turn * (.9f + .35f * load) + open * .15f, lean + (.03f + .035f * blow) * load * ahead, -tilt * .6f - across * .04f * moving);
         pose.Head += new Vector3(0, -lean * .3f, 0);
         // The arms swing against the legs, less when they are ready to fight.
-        float loose = Max(calm, dash), swing = float.Lerp(float.Lerp(.03f, .07f, run), float.Lerp(.085f, .17f, run), loose) * moving * ahead, bounce = .4f * hips.Y, fore = swing * Cos(phase + .25f);
+        float loose = Max(calm, dash), swing = float.Lerp(float.Lerp(.03f, .07f, run), float.Lerp(.085f + .045f * load, .17f - .07f * kind.Heavy, run), loose) * moving * ahead, bounce = .4f * hips.Y - .010f * blow, fore = swing * Cos(phase + .25f);
         // A walking arm hangs long and swings from the shoulder, a running one bends.
         float lift = float.Lerp(fore * fore * .9f, Abs(fore) * .28f, run);
         pose.Grip += new Vector3(.12f * Max(0, fore), bounce + lift, fore); pose.Fist += new Vector3(.02f * run - .20f * Max(0, -fore), bounce + lift * .7f, -fore * .70f);

@@ -18,6 +18,11 @@ public sealed record ClothSettings
     public float Drag { get; init; } = 1;
     /// <summary>Share of its speed that it loses in a second.</summary>
     public float Damping { get; init; } = .4f;
+    /// <summary>
+    /// How fast it stops swinging against what holds it, in shares per second. 0 swings freely, and about 4 hangs like
+    /// thick wool. Unlike <see cref="Damping"/>, it does not hold the cloth back when its wearer runs.
+    /// </summary>
+    public float Settling { get; init; }
     /// <summary>Grip on colliders. 0 slides.</summary>
     public float Friction { get; init; } = .4f;
     /// <summary>The distance it keeps from colliders, in world units.</summary>
@@ -34,7 +39,7 @@ public sealed record ClothSettings
     internal void Validate()
     {
         foreach (var (value, low, high, name) in new[] { (Weight, .001f, 1000f, nameof(Weight)), (Stiffness, 0, 1, nameof(Stiffness)), (Drag, 0, 10, nameof(Drag)),
-            (Damping, 0, 1, nameof(Damping)), (Friction, 0, 10, nameof(Friction)), (Room, 0, 10, nameof(Room)), (Gravity, -1000, 1000, nameof(Gravity)),
+            (Damping, 0, 1, nameof(Damping)), (Settling, 0, 60, nameof(Settling)), (Friction, 0, 10, nameof(Friction)), (Room, 0, 10, nameof(Room)), (Gravity, -1000, 1000, nameof(Gravity)),
             (Steps, 1, 16, nameof(Steps)), (FadeTicks, 1, 600, nameof(FadeTicks)), (JumpDistance, .001f, 1e6f, nameof(JumpDistance)) })
             if (!(value >= low && value <= high)) throw new ArgumentOutOfRangeException(name, $"Expected a value from {low} to {high}.");
     }
@@ -302,6 +307,13 @@ public sealed class Cloth
     private void CarryAcrossJump(ReadOnlySpan<Vector3> targets)
     {
         if (!_held) return;
+        var move = Carried(targets);
+        if (RigidMath.Length(move) > _settings.JumpDistance) Carry(Matrix4x4.CreateTranslation(move), Quaternion.Identity);
+    }
+
+    // How far the attached points move in this tick, on average.
+    private Vector3 Carried(ReadOnlySpan<Vector3> targets)
+    {
         var sum = Vector3.Zero;
         int count = 0;
         for (int i = 0; i < targets.Length; i++)
@@ -310,8 +322,7 @@ public sealed class Cloth
             sum += targets[i] - _target[i];
             count++;
         }
-        var move = RigidMath.Scale(sum, 1f / count);
-        if (RigidMath.Length(move) > _settings.JumpDistance) Carry(Matrix4x4.CreateTranslation(move), Quaternion.Identity);
+        return RigidMath.Scale(sum, 1f / count);
     }
 
     private void Solve(ReadOnlySpan<Vector3> targets, WindField? wind, ReadOnlySpan<ClothCollider> colliders)
@@ -336,7 +347,8 @@ public sealed class Cloth
             _stray[i] = room + RigidMath.Length(_speed[i]) / 40;
             Look(i, _at[i], colliders, room);
         }
-        float catches = .6f * _settings.Drag * h / _settings.Weight;
+        float catches = .6f * _settings.Drag * h / _settings.Weight, settles = _held ? _settings.Settling * h : 0;
+        var carried = settles > 0 ? RigidMath.Scale(Carried(targets), 60) : default;
 
         for (int step = 1; step <= steps; step++)
         {
@@ -355,6 +367,7 @@ public sealed class Cloth
                 }
                 var speed = _speed[i];
                 speed.Y -= _settings.Gravity * h;
+                if (settles > 0) speed += RigidMath.Scale(carried - speed, settles);
                 // Air pushes on the face of the cloth and drags a little along it. Solving it implicitly keeps light
                 // cloth stable in a storm.
                 var past = _air[i] - speed;

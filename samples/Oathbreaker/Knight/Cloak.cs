@@ -35,7 +35,14 @@ internal sealed record Drape(float Top, float Fall, float Pins, float Hem, float
     /// <summary>Moves that throw it open like wings: when it begins to open, when it is wide and when he lets it fall.</summary>
     public (string Move, int From, int Wide, int Until)[] Wings { get; init; } = [];
 
-    public static readonly Drape Knight = new(1.500f, 1.10f, .236f, .70f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f)) { Raven = 1, Deep = .180f, Girth = 1.24f };
+    /// <summary>How heavy it is and how it moves.</summary>
+    public ClothSettings Stuff { get; init; } = new() { Weight = 1.1f, Stiffness = .16f, Drag = .30f, Damping = .92f, Gravity = 15, Friction = .25f, Room = .022f, Steps = 8, FadeTicks = 9 };
+
+    public static readonly Drape Knight = new(1.500f, 1.10f, .236f, .70f, .75f, 11, new(.115f, .0085f, .0092f, .92f), new(.30f, .19f, .07f, .55f))
+    {
+        // Thick wool, wet from the snow. It hangs from his shoulders and drags behind him.
+        Raven = 1, Deep = .180f, Girth = 1.24f, Stuff = new() { Weight = 2.6f, Stiffness = .30f, Drag = .30f, Damping = .92f, Settling = 4.5f, Gravity = 21, Friction = .30f, Room = .022f, Steps = 8, FadeTicks = 9 },
+    };
     /// <summary>The lord's: black velvet as long as he is tall, lined with crimson silk, cut to open into wings.</summary>
     public static readonly Drape Lord = new(1.485f, 1.36f, .190f, 1.25f, .22f, 5, new(.0065f, .0060f, .0085f, .78f), new(.38f, .20f, .05f, .8f))
     {
@@ -76,7 +83,7 @@ internal sealed class Cloak
             Woven[cut] = cloth = (Assets.Load(typeof(ProjectGame).Assembly).Surface("wool").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), Bodies.Solid).With("ells", new Vector4(cut.Pins, cut.Hem, cut.Fall, cut.Sheer)).With("lining", cut.Lining), Loom.Weave(cut, tears, cut.Hem > 1 ? 1536 : 1024));
         Sheet Drawn(int fine) => new(fine, (i, j, side) => split.TryGetValue(i, out int high) && j > high ? (Point(i, j, side), true) : (Point(i, j, 0), false), cloth.Look, cloth.Maps); _close = Drawn(3); _plain = Drawn(1);
         float Slack(Vector3 p) { float down = (cut.Top - p.Y) / cut.Fall; return down < .035f ? 0 : down < .075f ? .008f : .86f * (cut.Top - p.Y); }
-        _cloth = new(_design, Slack, new() { Weight = 1.1f, Stiffness = .16f, Drag = .30f, Damping = .92f, Gravity = 15, Friction = .25f, Room = .022f, Steps = 8, FadeTicks = 9 });
+        _cloth = new(_design, Slack, cut.Stuff);
     }
 
     /// <summary>

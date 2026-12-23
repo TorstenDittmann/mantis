@@ -86,7 +86,7 @@ internal static class Swordsman
         ],
     };
 
-    /// <summary>Out of a sprint: the blade comes from behind and rises through the foe.</summary>
+    /// <summary>Out of a sprint: the blade goes back on the way and rises through the foe.</summary>
     public static readonly Move Rush = new("rush", 50)
     {
         Cost = 18, Next = 30, Free = 33, Aim = 12, Turn = 8, Reach = 1.45f, Then = [(Act.Light, "cut2"), (Act.Heavy, "heavy")],
@@ -94,7 +94,8 @@ internal static class Swordsman
         Steps = [new(Foot.Right, 0, 7, -.12f, .34f, -20), new(Foot.Left, 7, 15, .14f, .40f, 8), new(Foot.Right, 21, 32, -.15f, -.22f, -40)],
         Keys =
         [
-            new(0) { Hips = V(-.02f, .880f, .02f), Pelvis = V(-14, 12, 0), Chest = V(-26, 22, 0), Grip = V(-.40f, .94f, -.10f), Tip = V(-.36f, -.20f, -.91f), Fist = V(.15f, 1.14f, .40f) },
+            new(0) { Hips = V(-.02f, .895f, .03f), Pelvis = V(-9, 15, 0), Chest = V(-16, 28, 0), Grip = V(-.36f, 1.02f, .28f), Tip = V(-.02f, .30f, .95f), Fist = V(.15f, 1.17f, .45f) },
+            new(3.5f) { Hips = V(-.04f, .870f, 0), Pelvis = V(-26, 11, 0), Chest = V(-42, 21, 3), Grip = V(-.47f, 1.06f, .12f), Tip = V(-.88f, .22f, .30f), Fist = V(.12f, 1.21f, .46f), ElbowR = .1f },
             new(7) { Hips = V(-.05f, .850f, -.02f), Pelvis = V(-40, 9, 0), Chest = V(-62, 17, 6), Grip = V(-.50f, 1.02f, -.10f), Tip = V(-.62f, -.14f, -.77f), Fist = V(.10f, 1.24f, .46f), ElbowR = .2f },
             new(12) { Hips = V(0, .845f, .08f), Pelvis = V(-10, 9, 0), Chest = V(-32, 13, 3), Grip = V(-.40f, 1.04f, .34f), Tip = V(-.90f, -.08f, .42f), Fist = V(.20f, 1.14f, .30f) },
             new(14) { Pelvis = V(8, 7, 0), Chest = V(2, 10, 0), Grip = V(-.08f, 1.17f, .60f), Tip = V(-.12f, .06f, 1) },
@@ -104,7 +105,7 @@ internal static class Swordsman
         ],
     };
 
-    private static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .06f), new(0, .26f, .06f), .19f);
+    private static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .09f), new(0, .26f, .09f), .19f);
 
     /// <summary>The shield itself, thrown forward out of a guard. It hurts little and takes the balance.</summary>
     public static readonly Move Bash = new("bash", 32)
@@ -325,8 +326,8 @@ internal static class Swordsman
 
     public static readonly Kind Kind = new("knight")
     {
-        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Stand = Weight.Stand, Calm = Weight.Calm, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
-        Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Rush.Weigh(1.35f, 1.25f, 1.4f) with { Steady = (6, 24) }, Bash.Weigh(1.35f, 1.2f, 1.3f), Thrust.Weigh(1.4f, 1.25f, 1.4f), Answer.Weigh(1.2f, 1.2f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
+        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Run = 1.8f, Stroll = 1.5f, Sprint = 4.8f, Turning = 5.5f, Thrust = (10, 15), Stand = Weight.Stand, Calm = Weight.Calm, Dash = Weight.Dash, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .82f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
+        Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Rush.Weigh(1.35f, 1.25f, 1.4f) with { Steady = (6, 24) }, Bash.Weigh(1.35f, 1.2f, 1.3f), Thrust.Weigh(1.4f, 1.25f, 1.4f), Answer.Weigh(1.2f, 1.2f, 1.3f), Plunge.Weigh(1, 1.15f, 1.15f), Dodge.Stretch(1.18f), Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>
         {

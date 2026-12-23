@@ -1,3 +1,4 @@
+using MantisProject;
 using static System.Math;
 using static Shaping;
 
@@ -49,7 +50,7 @@ static class Arms
     {
         var at = (X: .195, Y: 1.075, Z: -.010); P On(double x, double y, double z) => V(at.X + x, at.Y + y, at.Z + z);
         const double Half = .262, High = .285, Low = -.405;
-        static double Bow(double x, double y) => .092 - x * x / 1.15 - (y - .02) * (y - .02) / 5.2;
+        static double Bow(double x, double y) => Heater.Deep - x * x / 1.15 - (y - .02) * (y - .02) / 5.2;
         static double Width(double y) { double t = Clamp((.085 - y) / (.085 - Low), 0, 1); return Half * Pow(Max(.0003, 1 - Pow(t, 2.05)), .72); }
         // Wood, then a lining of felt and hide behind it.
         smith.Plate("shield_board", 49, [.. Rows.Even(56).Select(v => 1 - Pow(1 - v, 1.25))], (u, v) =>
@@ -100,7 +101,7 @@ static class Arms
         }, .0024, closed: true);
         smith.Plate("leather_pad", 25, Rows.Even(20), (u, v) =>
         {
-            double x = -.115 + .245 * u, y = -.066 + .132 * v, soft = Pow(Sin(PI * Clamp(u, .02, .98)) * Sin(PI * Clamp(v, .02, .98)), .35); return On(x, y, Bow(x, y) - .0066 - .0130 * soft);
+            double x = -.115 + .245 * u, y = -.066 + .132 * v, soft = Pow(Sin(PI * Clamp(u, .02, .98)) * Sin(PI * Clamp(v, .02, .98)), .35); return On(x, y, Bow(x, y) - .0066 - .0400 * soft);
         }, .0022);
         foreach (string part in (string[])["shield_board", "steel_nails", "leather_strap0", "leather_strap1", "leather_hold", "leather_pad"]) smith.Bind(part, "shield");
     }

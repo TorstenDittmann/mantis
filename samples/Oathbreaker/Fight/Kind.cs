@@ -40,7 +40,13 @@ internal sealed record Kind(string Name)
     public bool Undead { get; init; }
     public float Walk { get; init; } = 1.7f;
     public float Run { get; init; } = 4.1f;
+    /// <summary>What it slows down to when nobody is near. Zero for one that does not.</summary>
+    public float Stroll { get; init; }
     public float Sprint { get; init; } = 6.3f;
+    /// <summary>From this speed on the body sprints: it leans forward, and a blow comes out of the run.</summary>
+    public float Dashes => MathF.Max(Run + .4f, Sprint * .70f);
+    /// <summary>How fast it gains and loses speed, in metres a second for every second.</summary>
+    public (float Up, float Down) Thrust { get; init; } = (22, 26);
     /// <summary>Degrees a tick.</summary>
     public float Turning { get; init; } = 9;
     public int Flasks { get; init; }
@@ -65,7 +71,7 @@ internal sealed record Kind(string Name)
     /// <summary>Where the feet stand in the fighting stance and at ease: left, forward and yaw in degrees.</summary>
     public (Vector3 Left, Vector3 Right) Feet { get; init; } = (new(.13f, .20f, 6), new(-.15f, -.22f, -42));
     public (Vector3 Left, Vector3 Right) CalmFeet { get; init; } = (new(.11f, .02f, 9), new(-.11f, -.03f, -12));
-    /// <summary>How much of a load the body carries, from 0 to 1: standing it breathes deep and shifts from one leg to the other.</summary>
+    /// <summary>How much of a load the body carries, from 0 to 1: standing it breathes deep and shifts from one leg to the other, and walking it takes long, slow steps that it sinks into.</summary>
     public float Heavy { get; init; }
     /// <summary>No guard and no stone throws his blade back. They only slow it down, and he finishes every blow.</summary>
     public bool Unstopped { get; init; }

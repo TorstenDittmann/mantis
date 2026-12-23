@@ -48,10 +48,10 @@ internal sealed class Eye
             Yaw = Turn.Wrap(Yaw + lookX); Pitch = Math.Clamp(Pitch + lookY, -.95f, 1.2f); bool walks = hero.Soles.Speed > 1 && hero.Doing == Doing.Free; _swing = 0; _course = Yaw;
             // Left alone, it drifts behind the one who walks.
             if (walks && _quiet > .9f) { float off = Turn.Wrap(hero.Yaw - Yaw); if (Abs(off) < 2.4f) Yaw = Turn.Wrap(Yaw + Sin(off) * .75f * dt * Math.Clamp((_quiet - .9f) * 1.5f, 0, 1)); Pitch = Turn.Damp(Pitch, .16f, 1.6f, dt); }
-            bool runs = hero.Soles.Speed > hero.Kind.Run + .6f; float aside = Aside(world, hero, runs ? .40f : .52f, out bool fights); _distance = Turn.Damp(_distance, runs ? 3.75f : 3.35f, .35f, dt); _tall = Turn.Damp(_tall, fights ? 1.72f : 1.54f, .3f, dt); _side = Turn.Damp(_side, aside, fights ? .22f : .40f, dt);
+            bool runs = hero.Soles.Speed > hero.Kind.Dashes + .15f; float aside = Aside(world, hero, runs ? .40f : .52f, out bool fights); _distance = Turn.Damp(_distance, runs ? 3.75f : 3.35f, .35f, dt); _tall = Turn.Damp(_tall, fights ? 1.72f : 1.54f, .3f, dt); _side = Turn.Damp(_side, aside, fights ? .22f : .40f, dt);
         }
         if (hero.Doomed) { Watch(hero); return; }
-        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Run + .6f ? .93f : .85f - .10f * _near, float.Lerp(.25f, .10f, _near), dt);
+        _field = Turn.Damp(_field, hero.Soles.Speed > hero.Kind.Dashes + .15f ? .93f : .85f - .10f * _near, float.Lerp(.25f, .10f, _near), dt);
         foreach (var cue in world.Cues) Feel(cue, hero);
         // How the ground rises ahead. A lock looks at the foe instead.
         var step = Turn.Heading(Yaw) * .6f; float rise = 0; if (hero.Doing != Doing.Falling && world.Level.Ground(hero.Feet + step, .6f, .6f, out var ahead) && world.Level.Ground(hero.Feet - step, .6f, .6f, out var behind_)) rise = Atan2(ahead.Height - behind_.Height, 1.2f);
@@ -134,6 +134,8 @@ internal sealed class Eye
             case "parry": _push.Kick(-Turn.Heading(Yaw) * .9f); _turn.Kick(new(.10f, -.28f, .22f)); break;
             case "break": _push.Kick(new(0, -.8f, 0)); _turn.Kick(new(0, .35f, .2f)); break;
             case "clang": if (by || mine) _turn.Kick(new(0, .16f, .16f)); break;
+            // Forty kilos of steel come down with every step.
+            case "step": if (mine && hero.Kind.Heavy > 0) { _push.Kick(new(0, -.17f * s * hero.Kind.Heavy, 0)); _turn.Kick(new(0, .022f * s * hero.Kind.Heavy, 0)); } break;
             case "land": if (mine) { _push.Kick(new(0, -1.1f * s, 0)); _turn.Kick(new(0, .20f * s, 0)); } break;
             case "rubble": _push.Kick(new(0, -.9f * s, 0)); _turn.Kick(new(.1f, .3f * s, .15f * s)); break;
             case "timber": _push.Kick(new(0, -.5f * s, 0)); _turn.Kick(new(.08f, .14f * s, .10f * s)); break;

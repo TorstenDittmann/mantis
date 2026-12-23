@@ -58,6 +58,7 @@ Vertices that share a place share a point, so seams hold. A coat of one layer ne
 | `Stiffness` | 0.1 | From 0 for silk to 1 for leather |
 | `Drag` | 1 | How much wind it catches. A camouflage net catches about 0.3. |
 | `Damping` | 0.4 | Share of its speed that it loses in a second |
+| `Settling` | 0 | How fast it stops swinging against what holds it, in shares per second. About 4 hangs like thick wool, and it still follows a running body. |
 | `Friction` | 0.4 | Grip on colliders |
 | `Room` | 0.02 | Distance it keeps from colliders. Raise it when a body shows between the points. |
 | `Gravity` | 9.81 | Downward acceleration |
