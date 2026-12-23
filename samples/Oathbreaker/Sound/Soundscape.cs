@@ -33,20 +33,23 @@ internal sealed class Soundscape
     public Soundscape(AudioMixer mixer)
     {
         _rooms = new(mixer); _ambience = new(_rooms);
+        // A fire is unpacked whole, which takes longer than a tick has. So that happens before the first one.
+        foreach (string fire in (string[])["torch", "fire", "flame"]) for (int i = 0; i < Takes.Count(fire); i++) if (Takes.Get(fire, i) is { Streamed: false } clip) clip.Preload();
         mixer.MasterVolume = .9f; mixer.VoiceLimit = 96;
         // Blows that land together share the room instead of clipping.
         mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 3, Attack = .004f, Release = .12f, Knee = 8 });
         (_blows, _winds) = (mixer.Bus(AudioGroup.Effects), mixer.Bus(AudioGroup.Ambience));
         mixer.Bus(AudioGroup.Effects).Effects.Add(_ears); mixer.Bus(AudioGroup.Ambience).Effects.Add(_air); mixer.Bus(AudioGroup.Music).Effects.Add(_score);
         // Words come first. Their soft ends are lifted over the wind and the strings.
-        mixer.Bus(AudioGroup.Dialogue).Effects.Add(new Compressor { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 });
+        mixer.Bus(AudioGroup.Dialogue).Effects.Add(_clear);
         // Radu has no mouth in a wall. What he says there comes out of the stone itself.
         _strokes = mixer.AddBus("strokes", mixer.Bus(AudioGroup.Music));
-        _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(new Reverb { RoomSize = .88f, Damping = .45f, Wet = .34f });
+        _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(_stone);
     }
     private readonly AudioBus _walls, _blows, _winds, _strokes; private float _talk;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
+    private readonly Compressor _clear = new() { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 }; private readonly Reverb _stone = new() { RoomSize = .88f, Damping = .45f, Wet = .34f };
     private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick, _birds, _birdTick;
 
     /// <summary>The sounds that start in this tick.</summary>
@@ -78,6 +81,8 @@ internal sealed class Soundscape
     {
         bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
+        // What nobody can hear at the moment costs nothing. In a browser all of this runs beside the game.
+        _ears.Enabled = _ears.Cutoff < Clear; _air.Enabled = _air.Cutoff < Clear; _score.Enabled = _score.Cutoff < Clear; _clear.Enabled = _stone.Enabled = _clock < _spokenUntil + 6 * 60;
         // While somebody speaks, steel and wind step back a little too.
         bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .5f * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
     }
