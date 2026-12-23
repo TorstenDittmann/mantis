@@ -85,11 +85,12 @@ The home page uses stills and short clips of the samples, drawn by the native re
 | `fire`, `Fire.mp4` | [Tinderbox](../samples/Tinderbox) | Seed 0, ticks 344 to 500, stride 2 | cinematic, 960 × 600 |
 | `water`, `Water.mp4` | [Tidewater](../samples/Tidewater) | Seed 0, ticks 2260 to 2420, stride 2 | standard, 960 × 600 |
 | `physics`, `Vehicle.mp4` | [Overland](../samples/Overland) | Seed 0, ticks 1010 to 1170, stride 2 | standard, 960 × 600 |
+| `destruction` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=hall`, `OATH_BREAK=2,4`, `OATH_EYE=3,3.4,-52:-5,7,-70:54`, tick 210 | cinematic, 1280 × 800 |
 | `oathbreaker`, `oathbreaker-side` | [Oathbreaker](../samples/Oathbreaker) | `OATH_STAGE=throne`, tick 1310, without the black bars and the subtitle | cinematic, 2560 × 1440 |
 | `spanbreaker` | [Spanbreaker](../samples/Spanbreaker) | Seed 0, tick 9160 | cinematic, 1920 × 1080 |
 | `views`, `views-small` | [Courtyard](../samples/Courtyard) | Seed 0, tick 1700. From left to right `square-daylight`, then captures with `--pass depth`, `albedo` and `normals` | standard, 2560 × 1440 |
 
-`destruction`, `voxels` and `sprites` are crops of `tumbledown.jpg`, `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
+`voxels` and `sprites` are crops of `outpost.jpg` and `starfall.png` in [docs](../docs). `animation`, `cloth` and `materials` are the first frames of their clips. The clips are 800 pixels wide.
 
 ## Credits
 
