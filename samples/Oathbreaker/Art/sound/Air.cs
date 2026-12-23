@@ -323,4 +323,17 @@ static class Air
         y.Mix(Dsp.Pink(1.4, dice).Band(520, .5).Shape(t => Dsp.Ease(t / .16) * Exp(-Max(0, t - .16) / .30)).Level(1), burn - .12, .6).Mix(Ground.Grains(dice, 1.2, 2600, 2600, 9000, .0009, t => Exp(-Pow((t - .3) / .22, 2)), 3).Level(1), burn, .22);
         return y.Mix(Steel.Weight(dice, 70, 38, .12, .7, .4), .02, .35).Low(9500).Drive(1.15).Walls(dice, .12, .01, .08, 9, 3000).Fade(.01, .5);
     }
+
+    /// <summary>Heavy old cloth is torn from top to bottom: thread by thread, faster and faster, and then it hangs loose.</summary>
+    public static double[] Tear(Dice dice)
+    {
+        double rip = dice.Between(.38, .62), seconds = rip + .7; var y = Dsp.New(seconds); double at = .01; double Pull(double t) { double u = t / rip; return Pow(Clamp(u, 0, 1), .35) * (.55 + .45 * u); }
+        // A rip is a row of small pops. Their rate is the pitch that rises.
+        var threads = Dsp.New(rip + .02); while (at < rip) { double u = at / rip; threads.Push(at, dice.Between(.00005, .00016), dice.Between(.3, 1) * Pull(at)); at += dice.Between(.4, 1.6) / (170 + 620 * u * u); }
+        y.Mix(Dsp.Ring(threads, rip + .1, [new(760, .007, .8), new(1500, .005, 1), new(2600, .004, .9), new(4200, .003, .7), new(6900, .002, .4)]).Level(1), 0, .8);
+        var rub = Dsp.White(rip + .05, dice).Band(2300, .6); var rough = Dsp.Drift(rip + .05, 70, dice); for (int i = 0; i < rub.Length; i++) { double t = (double)i / Dsp.Rate; rub[i] *= Pull(t) * (.35 + .65 * Abs(rough[i])) * (t < rip ? 1 : 0); } y.Mix(rub.Level(1), 0, .5);
+        y.Mix(Dsp.Pink(rip + .1, dice).Band(280, .7).Shape(t => Pull(t) * (t < rip ? 1 : Exp(-(t - rip) / .02))).Level(1), 0, .35);
+        for (int k = 0; k < 3; k++) y.Mix(Dsp.Pink(.16, dice).Band(dice.Between(210, 420), .8).Shape(t => Pow(Clamp(t / .04, 0, 1), 2) * Exp(-Max(0, t - .04) / .022)).Level(1), rip + .02 + k * dice.Between(.11, .17), .5 * Pow(.6, k));
+        return y.High(100).Low(8500).Drive(1.2).Walls(dice, .1, .01, .07, 8, 3200).Fade(.002, .2);
+    }
 }
