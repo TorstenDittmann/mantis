@@ -75,6 +75,8 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         else if (tale.Cutscene != null) want = brisk && tale.Player.Tick > 30 ? PlayerButtons.Jump : 0;
         else if (tale.Phase == Phase.Play) want = Play(tale, ref move, ref turn, ref lean);
         _stuck = Vector3.Distance(_was, game.World.Hero.Feet) > .6f || tale.Cutscene != null || tale.Phase != Phase.Play ? 0 : _stuck + 1; if (_stuck == 0) _was = game.World.Hero.Feet; if (_stuck == 120) _passes = _tick + 180;
+        // A fight may also leave him behind a wall. Then he begins again at the nearest point.
+        if (_stuck == 240) _next = -1;
         var command = new PlayerCommand(Math.Round(move.X, 2), Math.Round(move.Y, 2), Math.Round(turn, 3), 0, lean, want, want & ~_held, _held & ~want); _held = want; return command;
     }
 
@@ -89,12 +91,13 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     {
         var world = game.World; var hero = world.Hero; var feet = hero.Feet; float yaw = game.StickYaw;
         if (_next < 0) _next = Enumerable.Range(0, _way.Length).MinBy(i => Vector3.Distance(_way[i], feet) + 9 * Abs(_way[i].Y - feet.Y));
-        while (_next < _way.Length - 1 && Passed(feet)) _next++;
+        // A fight may drag him over a point and away again, so only the way he walks himself counts.
+        var near = world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)); while (near == null && _next < _way.Length - 1 && Passed(feet)) _next++;
         // Fallen off a climb: begin again below.
         while (_next > 0 && hero.Doing == Doing.Free && _way[_next].Y - feet.Y > Climb.Tallest && _way[_next - 1].Y > feet.Y + 1) _next--;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
         if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 4.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
-        else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
+        else if (near is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.
             var was = hero.Target; var will = _bot.Think(hero, world); hero.Target = was; move = Stick(new(will.Move.X, 0, will.Move.Y), yaw); if (will.Pace == Pace.Walk) move *= .5f;
