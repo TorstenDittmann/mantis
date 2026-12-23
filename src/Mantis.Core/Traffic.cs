@@ -326,7 +326,7 @@ public sealed class Traffic
         foreach (var turn in Map.Lanes) if (turn.To == lane) entries.Add(turn.Id);
         return _entries[lane] = [.. entries];
     }
-    
+
     // The fastest speed from which hard braking still stops behind something that brakes equally hard.
     private static float Safe(float gap, float lead) => MathF.Sqrt(lead * lead + 2 * HardBraking * MathF.Max(0, gap));
 
