@@ -360,7 +360,8 @@ public sealed partial class Assets
         var sceneBudget = new SceneBudget();
         var rigBudget = new SceneBudget();
         var sceneFiles = new Dictionary<string, ModelScene>(StringComparer.Ordinal);
-        var sceneTextures = new Dictionary<string, (string Path, PreparedTexture Texture)[]>(StringComparer.Ordinal);
+        var sceneTextures = new Dictionary<string, TextureInfo[]>(StringComparer.Ordinal);
+        var scanFiles = new Dictionary<string, Scan>(StringComparer.Ordinal);
         var environmentFiles = new Dictionary<string, EnvironmentMap>(StringComparer.Ordinal);
         var surfaceFiles = new Dictionary<string, SurfaceShader>(StringComparer.Ordinal);
         var screenFiles = new Dictionary<string, ScreenShader>(StringComparer.Ordinal);
@@ -371,13 +372,18 @@ public sealed partial class Assets
         {
             if (section.Name == "atlas")
                 continue;
+            if (section.Name == "credits")
+            {
+                if (Group == AssetGroups.Core) ReadCredits(section.Value);
+                continue;
+            }
             if (section.Name == "globals")
             {
                 // Globals are shared by every group and live with the core assets.
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -406,13 +412,13 @@ public sealed partial class Assets
                             // Prepared textures sit beside the GLB and are shared by every scene that names them.
                             string folder = scenePath[..(scenePath.LastIndexOf('/') + 1)];
                             sceneBudget.Open = name => open(folder + name);
+                            sceneBudget.Part = name => (at, bytes) => _source.ReadPart(folder + name, at, bytes);
                             sceneBudget.Used.Clear();
                             model = Decode(id, scenePath, open, stream => ReadScene(stream, sceneBudget));
                             sceneFiles.Add(scenePath, model);
-                            foreach (string imageName in sceneBudget.Used)
-                                _sceneImages.TryAdd(folder + imageName, sceneBudget.Textures[imageName]);
-                            sceneTextures.Add(scenePath, sceneBudget.Used.Select(name => (folder + name,
-                                sceneBudget.Textures[name].Prepared!)).ToArray());
+                            foreach (var used in sceneBudget.Used)
+                                _sceneImages.TryAdd(folder + used.Name, sceneBudget.Textures[used].Image);
+                            sceneTextures.Add(scenePath, Infos(folder, sceneBudget));
                         }
                         _scenes.Add(id, model);
                         foreach (var part in model.Primitives)
@@ -430,8 +436,10 @@ public sealed partial class Assets
                                 .Select(p => p.MaterialName).Take(128).ToArray(),
                             Diagnostics = model.Diagnostics,
                             Textures = sceneTextures[scenePath].Length == 0 ? null : sceneTextures[scenePath]
-                                .Select(t => TextureInfo.From(t.Path, t.Texture)).ToArray()
                         });
+                        break;
+                    case "scans":
+                        AddScan(id, value, open, sceneBudget, scanFiles);
                         break;
                     case "environments":
                         string mapPath = PathFor(value, id, ".mibl");

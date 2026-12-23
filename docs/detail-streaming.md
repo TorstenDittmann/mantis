@@ -1,6 +1,6 @@
 # Detail that loads as the camera moves
 
-[Documentation](README.md) · [Mesh memory](mesh-memory.md) · [Visibility and detail levels](visibility.md) · [Mesh detail](mesh-details.md)
+[Documentation](README.md) · [Mesh memory](mesh-memory.md) · [Visibility and detail levels](visibility.md) · [Mesh detail](mesh-details.md) · [Photo scans](scans.md)
 
 A large world holds more fine meshes and sharp textures than fit in memory. A `DetailStream` keeps them in their files, loads what the camera is about to need on worker threads, and stays within one budget for graphics memory and one for processor memory. Meanwhile the next coarser mesh or a blurred texture draws. It works the same on the desktop and in the browser.
 
@@ -55,7 +55,7 @@ var maps = new SurfaceMaps(new TextureMap(bark, Anisotropy: 8));
 
 A [prepared texture](preparation.md#prepare-large-textures) already holds its smaller levels. Those up to `preview` texels stay in memory. `span` is how many world units the whole image covers at an instance scale of one, such as the distance between two repeats. It decides how many levels a distance needs. When meshes with different UVs share an image, give the largest span. Material textures, the textures of [surface shaders](surface-shaders.md) and [global textures](surface-shaders.md#share-global-values) all stream. Global textures count as right in front of the camera.
 
-Levels arrive together: the image is sent again with all levels it needs, and then replaces the smaller one. Both are in memory for a moment. Textures inside a glTF scene still load whole.
+Levels arrive together: the image is sent again with all levels it needs, and then replaces the smaller one. Both are in memory for a moment. Textures inside a glTF scene stream with [`"stream": true`](gltf.md#load-texture-levels-as-needed) on the scene, and those of [photo scans](scans.md) always do.
 
 Web exports with separate files, the default, already fetch the sharper levels of a texture in the background, one texture per frame and only in the encoding the device samples. There `StreamedImage` leaves the work to them and `span` has no effect. See [web exports](assets.md#web-exports).
 

@@ -172,7 +172,8 @@ public partial class GpuHost
                 detail.Need(urgency, distance);
                 detail.Weld |= Welds(mesh);
                 detail.KeepOrder |= !Reorders(mesh, batch.Passes, lit);
-                if (mesh.Maps != null && mesh.Uv1 is { } uv && !detail.Uvs.Contains(uv)) detail.Uvs.Add(uv);
+                // A longer array serves several meshes and stays with the ordinary uploads.
+                if (mesh.Maps != null && mesh.Uv1 is { } uv && uv.Length == stored.VertexCount && !detail.Uvs.Contains(uv)) detail.Uvs.Add(uv);
                 if (CompactGeometry) RequirePrecision(mesh);
             }
             if (!images || urgency == DetailUrgency.None) continue;
@@ -311,7 +312,8 @@ public partial class GpuHost
     }
 
     // Let go of data that is kept for a return. What the view wants is safe on the GPU, so it goes first, and then the
-    // longest unused. What still has to go to the GPU stays.
+    // longest unused. What still has to go to the GPU stays, but not an image with fewer levels than needed now: it would
+    // hold the memory that its sharper self waits for.
     private bool TrimDetails(long limit)
     {
         long total = DetailCpu();
@@ -320,7 +322,8 @@ public partial class GpuHost
             StoredDetail? leaves = null;
             foreach (var detail in _details.Values)
             {
-                if (detail.Packed == null || detail.Packed == detail.NextPayload || detail.Wanted && !Satisfied(detail, now: false)) continue;
+                if (detail.Packed == null || detail.Packed == detail.NextPayload) continue;
+                if (detail.Wanted && !Satisfied(detail, now: false) && detail.Packed.Levels >= detail.Levels) continue;
                 if (leaves == null || detail.Wanted && !leaves.Wanted || detail.Wanted == leaves.Wanted && detail.Used < leaves.Used) leaves = detail;
             }
             if (leaves == null) return false;

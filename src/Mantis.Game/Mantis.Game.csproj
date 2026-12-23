@@ -2,6 +2,7 @@
   <ItemGroup>
     <ProjectReference Include="../Mantis.Core/Mantis.Core.csproj" />
     <ProjectReference Include="../Mantis.Rendering/Mantis.Rendering.csproj" />
+    <InternalsVisibleTo Include="mantis" />
     <InternalsVisibleTo Include="Mantis.Tests" />
   </ItemGroup>
 </Project>
