@@ -324,7 +324,7 @@ internal static class Swordsman
 
     public static readonly Kind Kind = new("knight")
     {
-        Scale = 1.05f, Broad = .055f, Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108,
+        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Health = 100, Stamina = 100, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108,
         Moves = MantisProject.Kind.Book(Cut1, Cut2, Cut3, Heavy, Rush, Bash, Thrust, Answer, Plunge, Dodge, Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 38, 90) { Loose = 41, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>
