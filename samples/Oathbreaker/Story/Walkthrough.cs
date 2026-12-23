@@ -90,7 +90,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         // Fallen off a climb: begin again below.
         while (_next > 0 && hero.Doing == Doing.Free && _way[_next].Y - feet.Y > Climb.Tallest && _way[_next - 1].Y > feet.Y + 1) _next--;
         var goal = _way[_next]; PlayerButtons want = 0; bool runs = false;
-        if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 2.4f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
+        if (tale.Choosing) { if (!down) return _tick % 30 < 5 ? PlayerButtons.Interact : 0; if (world.Foes.Find(f => f.Id == "radu") is { } lord) { goal = lord.Feet; if (Vector3.Distance(goal, feet) < 3.2f) return _tick % 30 < 5 ? PlayerButtons.Fire : 0; } }
         else if (world.Foes.Where(Heeds).MinBy(f => Vector3.Distance(f.Feet, feet)) is { } foe)
         {
             // The fight's own bot decides, and its will is pressed on the player's buttons. It may not touch the game itself.

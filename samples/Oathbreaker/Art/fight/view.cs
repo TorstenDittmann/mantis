@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Fight whole fights without a picture and count how often the knight stands between the camera and the foe, and how calm the camera is.
-// Usage: dotnet run samples/Oathbreaker/Art/fight/view.cs -- [ROUNDS] [FIGHT...] [--free] [--trace]   Fights: ilie matei toma thralls strigoi
+// Usage: dotnet run samples/Oathbreaker/Art/fight/view.cs -- [ROUNDS] [FIGHT...] [--free] [--trace]   Fights: ilie matei toma thralls strigoi radu
 // --free fights without a lock, while the player turns the view towards the foe. --walk down-brisk plays the whole game instead.
 #:project ../../Game.csproj
 #:property PublishAot=false
@@ -33,6 +33,7 @@ foreach (string name in wanted)
         {
             case "ilie": Add(name, Brothers.Gate, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "matei": Add(name, Brothers.Tower, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break; case "toma": Add(name, Brothers.Office, new(0, 0, -3), (p, s) => new BrotherMind(p, s)); break;
             case "thralls": Add("thrall-1", Thralls.Hook, new(0, 0, -3), (p, s) => new ThrallMind(p, s)); Add("thrall-2", Thralls.Fork, new(2, 0, -4), (p, s) => new ThrallMind(p, s)); Add("thrall-3", Thralls.Torch, new(-2, 0, -4), (p, s) => new ThrallMind(p, s)); break;
+            case "radu": Add(name, Radu.Duel, new(0, 0, -3), (p, s) => new RaduMind(p, s)); break;
             default: Add("strigoi-1", Strigoi.Kind, new(0, 0, -4), (p, s) => new StrigoiMind(p, s)); break;
         }
         var bot = new Bot(.6f, (uint)round * 7 + 5); var eye = new Eye(world); tally.Cut(); Fighter? held = null;
