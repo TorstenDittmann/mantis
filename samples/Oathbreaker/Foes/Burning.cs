@@ -5,7 +5,7 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>What burns on the vampires themselves: the candles on Toma's helmet and shoulders, and the torch of a thrall.</summary>
-internal static class Pyre
+internal static class Burning
 {
     // The middle of the burning rags, seen from the hand.
     private static readonly Vector3 Pitch = new(0, 0, .50f);
