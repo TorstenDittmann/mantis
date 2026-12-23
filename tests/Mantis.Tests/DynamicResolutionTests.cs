@@ -68,6 +68,20 @@ public sealed class DynamicResolutionTests
         Assert.Equal(.5f, controller.Settings.MinScale);
     }
 
+    [Theory]
+    [InlineData(12, true)]
+    [InlineData(2, false)]
+    public void LateFramesUnderDisplaySyncLowerTheScaleBeforeTheyAreHalf(int late, bool drops)
+    {
+        var controller = new DynamicResolution(new ResolutionSettings(Refresh, .5f, 1));
+        // Spread out, so that no run of late frames ends a measurement early.
+        for (int i = 0; i < DynamicResolution.SettleFrames + 2 * DynamicResolution.WindowFrames; i++)
+            controller.Frame(i * late / DynamicResolution.WindowFrames != (i + 1) * late / DynamicResolution.WindowFrames
+                ? 2 * Refresh : Refresh);
+        Assert.Equal(drops, controller.Drops > 0);
+        if (!drops) Assert.Equal(1f, controller.Scale);
+    }
+
     [Fact]
     public void AMissedProbeWaitsLongerBeforeTheNext()
     {

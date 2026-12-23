@@ -25,7 +25,7 @@ internal sealed class Rooms
         var stair = _air.AddRoom("stair", V(StairWest - 1, CryptFloor - 1, StairNorth), V(StairEast + 1, -1.1f, StairSouth), new(.7f, .4f, .24f));
         var crypt = _air.AddRoom("crypt", V(CryptWest, CryptFloor - 1, CryptNorth), V(CryptEast, CryptCeiling + .1f, StairNorth), new(.83f, .3f, .27f));
         var vault = _air.AddRoom("vault", V(VaultWest, CryptFloor - 1, CryptNorth), V(CryptWest, CryptCeiling + .1f, VaultSouth), new(.86f, .25f, .3f));
-        var chapel = _air.AddRoom("chapel", V(-ChapelHalf, -.6f, ChapelNorth), V(ChapelHalf, ChapelTall, ChapelSouth), new(.9f, .3f, .3f));
+        var chapel = _air.AddRoom("chapel", V(-ChapelHalf, CryptCeiling + .1f, ChapelNorth), V(ChapelHalf, ChapelTall, ChapelSouth), new(.9f, .3f, .3f));
         var ante = _air.AddRoom("ante", V(-AnteHalf, -.6f, AnteNorth), V(AnteHalf, 12, ChapelNorth), new(.74f, .4f, .22f));
         var hall = _air.AddRoom("hall", V(-HallHalf, 0, HallNorth), V(HallHalf, HallTall + 4, HallSouth), new(.965f, .24f, .34f));
         _air.AddPortal("gate-south", V(0, 1, GateSouth), gate); _air.AddPortal("gate-north", V(0, 1, GateNorth), gate, ward);

@@ -64,50 +64,6 @@ internal static class Skies
         return new Atlas(size, size, pixels);
     }
 
-    /// <summary>
-    /// The light the open night throws on things. It is painted for the bodies rather than copied from the sky: the moon stands
-    /// in front of the player all game long, so a broad cold light on the clouds behind the player keeps faces and armour readable.
-    /// </summary>
-    public static Vector3 Night(Vector3 d)
-    {
-        float h = d.Y, north = .5f - .5f * d.Z / Max(.0001f, Sqrt(d.X * d.X + d.Z * d.Z));
-        var air = Vector3.Lerp(new(.030f, .040f, .066f), new(.012f, .017f, .034f), Smooth(0, .8f, h));
-        // Clouds in the south that face the moon, high and wide, with a colder patch on the west for shape.
-        air += new Vector3(.110f, .140f, .205f) * (Soft(d, new(.35f, .55f, .76f), .62f) + .55f * Soft(d, new(-.85f, .35f, .30f), .38f));
-        air += new Vector3(.10f, .13f, .19f) * Soft(d, Layout.ToMoon, .45f) + new Vector3(.9f, .9f, .85f) * Soft(d, Layout.ToMoon, .10f);
-        air += new Vector3(.20f, .014f, .010f) * (Exp(-13 * Abs(h - .05f)) * Smooth(.5f, .98f, north));
-        // Snow below gives a little of it back.
-        var ground = new Vector3(.034f, .042f, .062f);
-        return Vector3.Lerp(ground, air, Smooth(-.06f, .05f, h));
-    }
-
-    /// <summary>First light from the north-east, warm and wide.</summary>
-    public static Vector3 Dawn(Vector3 d)
-    {
-        var level = Vector3.Normalize(new(d.X, 0, d.Z)); float east = Max(0, Vector3.Dot(level, Vector3.Normalize(new(Layout.ToDawn.X, 0, Layout.ToDawn.Z))));
-        var air = Vector3.Lerp(new(1.1f, .42f, .16f), new(.16f, .19f, .28f), Smooth(0, .5f, d.Y)) * (.3f + .7f * Pow(east, 2)) + new Vector3(3, 1.6f, .7f) * Soft(d, Layout.ToDawn, .22f);
-        return Vector3.Lerp(new(.12f, .085f, .07f), air, Smooth(-.06f, .05f, d.Y));
-    }
-
-    /// <summary>A stone room: nearly black, with the warmth of low flames around, cold windows in the given directions and a dark vault.</summary>
-    public static Func<Vector3, Vector3> Room(Vector3 low, Vector3 high, params (Vector3 To, float Wide, Vector3 Light)[] windows) => d =>
-    {
-        var light = Vector3.Lerp(low, high, Smooth(-.35f, .7f, d.Y)) * (d.Y < 0 ? .75f : 1);
-        foreach (var (to, wide, glow) in windows) light += glow * Soft(d, Vector3.Normalize(to), wide);
-        return light;
-    };
-
-    public static EnvironmentMap Bake(Func<Vector3, Vector3> light)
-    {
-        const int width = 96, height = 48; var pixels = new Vector3[width * height];
-        for (int y = 0; y < height; y++) for (int x = 0; x < width; x++)
-        {
-            float turn = ((x + .5f) / width - .5f) * Tau, up = (.5f - (y + .5f) / height) * PI;
-            pixels[y * width + x] = Vector3.Max(Vector3.Zero, light(new(Cos(turn) * Cos(up), Sin(up), Sin(turn) * Cos(up))));
-        }
-        return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 64);
-    }
-
     /// <summary>The light between two maps. Filtering is linear, so this is the map of the light between.</summary>
     public static EnvironmentMap Between(EnvironmentMap a, EnvironmentMap b, float t)
     {
@@ -115,7 +71,6 @@ internal static class Skies
         return map;
     }
 
-    private static float Soft(Vector3 d, Vector3 to, float wide) { float away = Vector3.Distance(d, to) / wide; return Exp(-away * away); }
     public static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
     private static byte Pack(float x) => (byte)Math.Clamp((int)Round(x * 255), 0, 255);
 }

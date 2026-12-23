@@ -21,7 +21,7 @@ float heightAt(vec2 u, vec3 p, float a) {
 
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
-    float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, a = seedOf(max(i.color.z, 0.) + i.instance.x), sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
+    float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, a = seedOf(floor((max(i.color.z, 0.) + i.instance.x) * 4093. + .5) / 4093.), sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
     vec2 u = i.uv + vec2(a * 13., a * 3.); vec3 px = dFdx(p), py = dFdy(p); vec2 ux = dFdx(i.uv), uy = dFdy(i.uv);
     float away = distance(p, cameraPosition()), keep = smoothstep(14., 5., away);
     float h = heightAt(u, p, a), hx = heightAt(u + ux, p + px, a) - h, hy = heightAt(u + uy, p + py, a) - h, worn = clamp((edge - .55) * 3., 0., 1.);
