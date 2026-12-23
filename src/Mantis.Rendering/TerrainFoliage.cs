@@ -11,9 +11,9 @@ namespace Mantis.Rendering;
 public sealed record FoliageLevel(float Error, params Mesh[] Meshes);
 
 /// <summary>One kind of plant: where it grows, how it looks and how far it is drawn.</summary>
-/// <param name="Scatter">Its places. Gameplay can read the same ones.</param>
+/// <param name="Scatter">Its places: a <see cref="TerrainScatter"/> or <see cref="PlacedPlants"/>. Gameplay can read the same ones.</param>
 /// <param name="Levels">One to four detail levels in order of growing error. Y points up and the root is at the origin.</param>
-public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] Levels)
+public sealed record FoliageLayer(ScatterSource Scatter, params FoliageLevel[] Levels)
 {
     /// <summary>Distance from the eye at which the last plants disappear.</summary>
     public float Reach { get; init; } = 100;
@@ -49,12 +49,12 @@ public sealed record FoliageLayer(TerrainScatter Scatter, params FoliageLevel[] 
     public Mesh? SwayingShadow { get; init; }
     /// <summary>Sun cascades, nearest first, that <see cref="SwayingShadow"/> covers.</summary>
     public int SwayCascades { get; init; } = 1;
-    /// <summary>Linear RGB for each plant, or null for white. Surface shaders read it as i.instance.rgb.</summary>
+    /// <summary>Linear RGB for each plant, or null for <see cref="ScatterPoint.Tint"/>. Surface shaders read it as i.instance.rgb.</summary>
     public Func<ScatterPoint, Vector3>? Tint { get; init; }
 }
 
 /// <summary>
-/// Draws plants on the resident tiles of a <see cref="Terrain"/>. Plants near the eye are placed once and stay on the
+/// Draws plants on the resident tiles of a <see cref="Terrain"/>, or on heights of their own. Plants near the eye are placed once and stay on the
 /// GPU, which picks the visible ones and their detail level each frame. Tiles follow loading, eviction and edits.
 /// </summary>
 public sealed class TerrainFoliage : IDisposable
@@ -137,6 +137,31 @@ public sealed class TerrainFoliage : IDisposable
     private readonly List<Want> _missing = [], _order = [];
     private readonly List<TerrainTile> _remove = [];
     private bool _disposed;
+    // For plants on a height function: where its tiles were last loaded for, how far, and how many did not come yet.
+    private readonly bool _own;
+    private Vector2 _center = new(float.NaN);
+    private float _radius;
+    private int _unloaded;
+
+    /// <summary>
+    /// Plant on a height function without a terrain, for ground that something else draws or whose tiles are too large
+    /// for the plants. Tiles around the eye come and go by themselves.
+    /// </summary>
+    /// <param name="height">World height at a world XZ position. Runs on the calling thread. Call <see cref="Invalidate(Vector2, Vector2)"/> where it changes.</param>
+    /// <param name="tileSize">
+    /// Width of the squares that are planted at once, a multiple of 1/2. The height is read at 33 places along each side.
+    /// An eighth to a quarter of the reach is a good start.
+    /// </param>
+    public TerrainFoliage(Func<float, float, float> height, float tileSize, params ReadOnlySpan<FoliageLayer> layers)
+        : this(Hidden(height, tileSize), layers) => _own = true;
+
+    private static Terrain Hidden(Func<float, float, float> height, float tileSize)
+    {
+        ArgumentNullException.ThrowIfNull(height);
+        if (!(tileSize is > 0 and <= 32768) || tileSize * 2 != MathF.Floor(tileSize * 2))
+            throw new ArgumentOutOfRangeException(nameof(tileSize), "Expected a multiple of 1/2 up to 32,768.");
+        return new(height, tileSize / TerrainTile.Size, capacity: 16384);
+    }
 
     public TerrainFoliage(Terrain terrain, params ReadOnlySpan<FoliageLayer> layers)
     {
@@ -207,6 +232,30 @@ public sealed class TerrainFoliage : IDisposable
         }
     }
 
+    /// <summary>
+    /// Place the plants in a rectangle again with the next <see cref="Append"/>, from one corner to the other. Call it
+    /// where a density or the height function answers differently now. Edits of a <see cref="Terrain"/> need no call.
+    /// </summary>
+    public void Invalidate(Vector2 from, Vector2 to)
+    {
+        if (!(from.X <= to.X && from.Y <= to.Y && float.IsFinite((to - from).LengthSquared()))) throw new ArgumentException("Expected ordered finite corners.");
+        int Cell(double at) => (int)Math.Clamp(Math.Floor(at / _terrain.CellSize), -_terrain.Limit, _terrain.Limit);
+        int x0 = Cell(from.X), z0 = Cell(from.Y), x1 = Cell(to.X) + 1, z1 = Cell(to.Y) + 1;
+        if (_own) _terrain.Reload(x0, z0, x1, z1);
+        else Invalidate(new TerrainArea(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
+    }
+
+    // Load the tiles of a height function around the eye, up to a number per call.
+    private void Follow(Vector2 eye, float ahead, int loads)
+    {
+        float step = _terrain.TileSize / 4, radius = _kinds.Max(static k => k.Layer.Reach) + ahead + _terrain.TileSize / 2 + step;
+        if (_unloaded == 0 && radius == _radius && Vector2.Distance(eye, _center) <= step) return;
+        // Tiles that are still missing must not make it follow every small movement.
+        if (!(Vector2.Distance(eye, _center) <= step)) _center = eye;
+        _radius = radius;
+        _unloaded = _terrain.Stream(_center, radius, loads);
+    }
+
     public void Dispose()
     {
         _disposed = true;
@@ -255,6 +304,7 @@ public sealed class TerrainFoliage : IDisposable
         bool wait = details is { Wait: true }, workers = details != null && !wait;
         float ahead = details?.Ahead ?? 0;
         if (wait) maxTiles = int.MaxValue;
+        if (_own && _kinds.Length > 0) Follow(new(eye.X, eye.Z), ahead, workers ? details!.Loads : maxTiles);
         _missing.Clear();
         for (int k = 0; k < _kinds.Length; k++)
         {
@@ -303,7 +353,8 @@ public sealed class TerrainFoliage : IDisposable
             Fit();
         }
         if (workers) Start(details!.Loads);
-        Waiting = _missing.Count(static want => !want.Later);
+        // A tile without heights is not in the list yet.
+        Waiting = _missing.Count(static want => !want.Later) + _unloaded * _kinds.Length;
         foreach (var kind in _kinds)
         {
             if (kind.Layer.Shadow != null)
@@ -448,7 +499,7 @@ public sealed class TerrainFoliage : IDisposable
             int x = Math.Clamp((int)((point.Position.X - tile.X * size) / half), 0, quarters - 1);
             int z = Math.Clamp((int)((point.Position.Z - tile.Z * size) / half), 0, quarters - 1);
             int tier = Math.Min((int)(point.Rank * tiers), tiers - 1);
-            var tint = layer.Tint?.Invoke(point) ?? Vector3.One;
+            var tint = layer.Tint?.Invoke(point) ?? point.Tint;
             float vanish = layer.Reach * (layer.Dense + (1 - layer.Dense) * point.Rank);
             buckets[(z * quarters + x) * tiers + tier].Add((new(Transform(point, layer.Tilt), new(tint, fades ? vanish : 1)), vanish));
         }
@@ -474,19 +525,19 @@ public sealed class TerrainFoliage : IDisposable
                         // A box replaces the test of single plants, so only plants that leave their mesh bounds take one.
                         plan.Color.Add((new Batch(part, part.Impostor != null ? cards : chunk)
                         {
-                            Passes = RenderPass.Color, StaticTransforms = true, Bounds = layer.Sway > 0 ? box : null,
+                            Passes = RenderPass.Color, StaticTransforms = true, FreeValue = true, Bounds = layer.Sway > 0 ? box : null,
                         }, level, reaches));
                         plan.Bytes += chunk.Length * 84L;
                     }
                 }
                 if (layer.Shadow is not { } shadow) continue;
                 int near = layer.SwayingShadow == null ? 0 : (1 << layer.SwayCascades) - 1;
-                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
+                plan.Casters.Add(new Batch(shadow, chunk) { Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, ShadowCascades = Batch.AllCascades & ~near, ShadowMotion = layer.ShadowMotion });
                 plan.Bytes += chunk.Length * 80L;
                 if (layer.SwayingShadow is not { } swaying) continue;
                 plan.Casters.Add(new Batch(swaying, chunk)
                 {
-                    Passes = RenderPass.Shadow, StaticTransforms = true, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
+                    Passes = RenderPass.Shadow, StaticTransforms = true, FreeValue = true, ShadowCascades = near, Bounds = layer.Sway > 0 ? box : null,
                 });
                 plan.Bytes += chunk.Length * 80L;
             }
@@ -501,8 +552,8 @@ public sealed class TerrainFoliage : IDisposable
         var x = new Vector3(cos, 0, -sin);
         x = Vector3.Normalize(x - up * Vector3.Dot(x, up));
         var z = Vector3.Cross(x, up);
-        var (a, b, c, p) = (x * point.Scale, up * point.Scale, z * point.Scale, point.Position);
-        return new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, p.X, p.Y, p.Z, 1);
+        var (a, b, c, p) = (x * point.Scale, up * (point.Scale * point.Stretch), z * point.Scale, point.Position);
+        return new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, p.X, p.Y, p.Z, point.Value);
     }
 
     private static BatchBounds Bounds(Instance[] instances, BatchBounds mesh, float pad)

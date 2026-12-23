@@ -184,7 +184,7 @@ Add it to the surface in `Art/prepare.json`. The vertex function reads the same 
 | --- | --- |
 | `local`, `localNormal` | Vertex position and normal in model space |
 | `origin` | The instance's translation, `transform[3].xyz` |
-| `transform` | The instance's `mat4` model transform. `length(i.transform[1].xyz)` is its scale along local Y. |
+| `transform` | The instance's `mat4` model transform. `length(i.transform[1].xyz)` is its scale along local Y. For plants of a [`TerrainFoliage`](terrain.md#scatter-plants), `transform[3].w` is the plant's `Value`, otherwise 1. |
 | `uv`, `color` | Vertex texture coordinates and color |
 | `instance` | `Instance.Color` of this draw, as in the surface function |
 | `time` | `Lighting.EyeTime.W`, the same seconds the surface function reads |

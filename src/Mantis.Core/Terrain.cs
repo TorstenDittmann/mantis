@@ -259,6 +259,17 @@ public sealed partial class Terrain
         return h;
     }
 
+    /// <summary>Read the height function again where it changed, in cells. Only for terrain that nobody else sees.</summary>
+    internal void Reload(int x0, int z0, int x1, int z1)
+    {
+        foreach (var (tile, data) in _tiles)
+        {
+            int x = tile.X * TerrainTile.Size, z = tile.Z * TerrainTile.Size;
+            if (x1 >= x - 1 && z1 >= z - 1 && x0 <= x + TerrainTile.Size + 1 && z0 <= z + TerrainTile.Size + 1) Fill(tile, data);
+        }
+        Changed?.Invoke(new(x0 - 1, z0 - 1, x1 + 1, z1 + 1, Edit: true));
+    }
+
     private void Fill(TerrainTile tile, Data data)
     {
         int x0 = tile.X * TerrainTile.Size - 1, z0 = tile.Z * TerrainTile.Size - 1, i = 0;

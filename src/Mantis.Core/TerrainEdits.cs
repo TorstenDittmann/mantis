@@ -18,6 +18,21 @@ public sealed partial class Terrain
     public bool Set(int x, int z, float height) => Write([(x, z, height)]) != 0;
 
     /// <summary>
+    /// Set many lattice samples as one edit, for example a crater of the game's own shape. It is much faster than one
+    /// call each, because navigation, plants and drawing hear of it once. The last one counts where a sample appears
+    /// twice. A height that is not allowed changes nothing at all. Returns the number of changed samples.
+    /// </summary>
+    public int Set(ReadOnlySpan<(int X, int Z, float Height)> samples)
+    {
+        var changes = new List<(int X, int Z, float Height)>(samples.Length);
+        var places = new Dictionary<(int, int), int>(samples.Length);
+        foreach (var sample in samples)
+            if (places.TryAdd((sample.X, sample.Z), changes.Count)) changes.Add(sample);
+            else changes[places[(sample.X, sample.Z)]] = sample;
+        return Write(changes);
+    }
+
+    /// <summary>
     /// Raise or lower a round patch. The change is the full amount at the center and fades smoothly to nothing at
     /// the radius. Returns the number of changed samples.
     /// </summary>

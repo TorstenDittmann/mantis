@@ -218,11 +218,13 @@ public sealed class TerrainGeometry : IDisposable
         long key = step;
         Span<int> sides = stackalloc int[4];
         bool moved = step % Steps != 0;
+        float above = 0;
         for (int side = 0; side < 4; side++)
         {
             var neighbor = new TerrainTile(tile.X + (side == 0 ? -1 : side == 1 ? 1 : 0), tile.Z + (side == 2 ? -1 : side == 3 ? 1 : 0));
             // Both tiles of an edge take the same step there.
             int other = sides[side] = _terrain.Contains(neighbor) ? Math.Max(step, Step(neighbor, projection)) : step;
+            if (other / Steps > level) above = MathF.Max(above, Get(neighbor).Errors[other / Steps]);
             key = key * (Levels * Steps) + other;
             shape = shape * Levels + other / Steps;
             moved |= other % Steps != 0;
@@ -237,7 +239,7 @@ public sealed class TerrainGeometry : IDisposable
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
         entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin))];
-        drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true };
+        drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
         drawn.Key = key;
         return drawn.Batch;
     }

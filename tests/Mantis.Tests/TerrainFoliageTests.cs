@@ -70,8 +70,11 @@ public class TerrainFoliageTests
             if (cells.TryGetValue((x + 1, z), out var next))
                 Assert.True(Vector2.Distance(new(p.Position.X, p.Position.Z), new(next.Position.X, next.Position.Z)) >= .999f);
         // Recorded on Linux x64. The other platforms in CI must produce the same bits.
-        Assert.Equal("35261AE69B1A1BAF", Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(some))))[..16]);
+        Assert.Equal("35261AE69B1A1BAF", Convert.ToHexString(SHA256.HashData(MemoryMarshal.AsBytes(Numbers(some).AsSpan())))[..16]);
         Assert.NotEqual(some[0], CollectFirst(new TerrainScatter(2, 2)));
+
+        static float[] Numbers(List<ScatterPoint> points) => [.. points.SelectMany(p => new[]
+            { p.Position.X, p.Position.Y, p.Position.Z, p.Normal.X, p.Normal.Y, p.Normal.Z, p.Turn, p.Scale, p.Rank })];
 
         ScatterPoint CollectFirst(TerrainScatter scatter)
         {
@@ -335,5 +338,154 @@ public class TerrainFoliageTests
         foliage.MaxInstanceBytes = 0;
         foliage.Append(View(0));
         Assert.Equal(0, foliage.Plants);
+    }
+
+    private static PlacedPlant[] Bushes(int count)
+    {
+        var random = new Random(5);
+        return [.. Enumerable.Range(0, count).Select(i => new PlacedPlant(random.NextSingle() * 160 - 80, random.NextSingle() * 160 - 80)
+        {
+            Turn = random.NextSingle(), Scale = .5f + random.NextSingle(), Stretch = .5f + random.NextSingle(),
+            Tint = new(random.NextSingle(), 1, 0), Value = i % 7 - 3, Height = i % 5 == 0 ? 20 : null
+        })];
+    }
+
+    [Fact]
+    public void PlacedPlantsStandWhereTheMapPutsThem()
+    {
+        var terrain = Load();
+        var bushes = Bushes(500);
+        // Two at one place, right on the border of two tiles.
+        bushes[1] = bushes[2] = new(32, 0) { Value = 9 };
+        var placed = new PlacedPlants(bushes);
+        var points = new List<ScatterPoint>();
+        foreach (var tile in terrain.Tiles) placed.Collect(terrain, tile, points);
+        Assert.Equal((500, 500), (placed.Count, points.Count));
+        var expected = bushes.Select(b => (b.X, b.Height ?? terrain.Height(b.X, b.Z), b.Z, b.Turn, b.Scale, b.Stretch, b.Tint, b.Value)).ToHashSet();
+        Assert.Equal(expected, points.Select(p => (p.Position.X, p.Position.Y, p.Position.Z, p.Turn, p.Scale, p.Stretch, p.Tint, p.Value)).ToHashSet());
+        Assert.InRange(points.Average(p => p.Rank), .45, .55);
+        List<ScatterPoint> whole = [], copy = [], one = [];
+        placed.Collect(terrain, new Vector2(-1e6f), new Vector2(1e6f), whole);
+        Assert.Equal(points.ToHashSet(), whole.ToHashSet());
+        placed.Collect(terrain.Samples(new(-1, 0)).ToArray(), new(-1, 0), 1, copy);
+        placed.Collect(terrain, new TerrainTile(-1, 0), one);
+        Assert.Equal(one, copy);
+        foreach (var wrong in new PlacedPlant[] { new(float.NaN, 0), new(1e9f, 0), new(0, 0) { Scale = 0 }, new(0, 0) { Stretch = -1 }, new(0, 0) { Rank = 2 },
+            new(0, 0) { Height = float.PositiveInfinity }, new(0, 0) { Value = float.NaN } })
+            Assert.Throws<ArgumentException>(() => new PlacedPlants([wrong]));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PlacedPlantsAreDrawnWithTheirOwnShapeAndValue(bool background)
+    {
+        var terrain = Load();
+        var bushes = Bushes(400);
+        using var foliage = new TerrainFoliage(terrain, new FoliageLayer(new PlacedPlants(bushes), Levels) { Reach = 200, Shadow = Coarse, ShadowReach = 200 }) { Background = background };
+        var details = background ? new DetailStream { Wait = true } : null;
+        var scene = View(0);
+        scene.Details = details;
+        foliage.Append(scene);
+        var byPlace = bushes.ToDictionary(b => (b.X, b.Z));
+        foreach (var pass in new[] { RenderPass.Color, RenderPass.Shadow })
+        {
+            var drawn = scene.Batches.Where(b => b.Passes == pass && (pass == RenderPass.Shadow || b.Mesh == Fine)).SelectMany(b => b.Instances).ToArray();
+            Assert.Equal(400, drawn.Length);
+            foreach (var plant in drawn)
+            {
+                var (m, b) = (plant.Model, byPlace[(plant.Model.M41, plant.Model.M43)]);
+                Assert.Equal(b.Value, m.M44);
+                Assert.Equal(b.Scale, new Vector3(m.M11, m.M12, m.M13).Length(), 4);
+                Assert.Equal(b.Scale * b.Stretch, new Vector3(m.M21, m.M22, m.M23).Length(), 4);
+                Assert.Equal(b.Tint, plant.Color.AsVector3());
+            }
+        }
+        // The free number leaves the audit and picking alone.
+        scene.ViewProjection = Matrix4x4.CreateLookAt(new(0, 60, 60), default, Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 400);
+        var ordinary = new Scene { Lighting = scene.Lighting, ViewProjection = scene.ViewProjection };
+        var plain = scene.Batches.Where(b => b.Passes == RenderPass.Color && b.Mesh == Fine).SelectMany(b => b.Instances)
+            .Select(i => { var m = i.Model; m.M44 = 1; return i with { Model = m }; }).ToArray();
+        ordinary.Batches.Add(new(Fine, plain));
+        Assert.DoesNotContain(GeometryAudit.Inspect(scene, 128, 128).Issues, i => i.Code == "invalidTransform");
+        scene.LodPixelError = 0;
+        int hits = 0;
+        for (int y = 4; y < 128; y += 9)
+            for (int x = 4; x < 128; x += 9)
+            {
+                var a = ScenePicker.Pick(scene, 128, 128, x, y);
+                var b = ScenePicker.Pick(ordinary, 128, 128, x, y);
+                Assert.Equal(b.Point?.Position, a.Point?.Position);
+                if (a.Hit != null) hits++;
+            }
+        Assert.True(hits > 3);
+        // Dug-up ground takes the plants with it, except those with a height of their own.
+        terrain.Deform(default, 60, -8);
+        foliage.Append(scene = View(0));
+        Assert.All(scene.Batches.Where(b => b.Mesh == Fine).SelectMany(b => b.Instances), i =>
+            Assert.Equal(byPlace[(i.Model.M41, i.Model.M43)].Height ?? terrain.Height(i.Model.M41, i.Model.M43), i.Model.M42));
+    }
+
+    [Fact]
+    public void AdjustChangesPlantsForGameplayAndDrawing()
+    {
+        var terrain = Load();
+        var plain = new TerrainScatter(3, 4);
+        var changed = new TerrainScatter(3, 4) { Adjust = p => p with { Position = default, Stretch = 2, Scale = 1 + p.Turn, Value = p.Rank, Tint = new(0, p.Turn, 0) } };
+        var before = Collect(plain, terrain, terrain.Tiles);
+        var after = Collect(changed, terrain, terrain.Tiles);
+        Assert.Equal(before.Select(p => p with { Stretch = 2, Scale = 1 + p.Turn, Value = p.Rank, Tint = new(0, p.Turn, 0) }), after);
+        Assert.Throws<InvalidDataException>(() => Collect(new TerrainScatter(3, 4) { Adjust = p => p with { Stretch = 0 } }, terrain, [default]));
+    }
+
+    [Theory]
+    [InlineData(8, false)]
+    [InlineData(8, true)]
+    [InlineData(16.5f, false)]
+    public void PlantsOnAHeightFunctionMatchThoseOnATerrain(float size, bool background)
+    {
+        float dug = 0;
+        float Height(float x, float z) => Hills.Height(x, z) - (x * x + z * z < 100 ? dug : 0);
+        var terrain = new Terrain(Hills.Height, size / 32, 4096);
+        terrain.Stream(default, 180);
+        FoliageLayer[] layers = [new(new TerrainScatter(3, 2, (_, slope) => slope < 1 ? .8f : 0), Levels) { Reach = 40 }, new(new PlacedPlants(Bushes(300)), Levels) { Reach = 60 }];
+        using var alone = new TerrainFoliage(Height, size, layers) { Background = background };
+        using var direct = new TerrainFoliage(terrain, layers);
+        var details = background ? new DetailStream { Wait = true, Ahead = 5 } : null;
+        foreach (float x in new[] { 0f, 1.5f, 30, 90, 0 })
+        {
+            Scene scene = View(x), expected = View(x);
+            scene.Details = details;
+            alone.Append(scene);
+            direct.Append(expected);
+            Assert.Equal(0, alone.Waiting);
+            Assert.Equal(Near(expected), Near(scene));
+            HashSet<Vector3> Near(Scene s) => [.. Places(s, RenderPass.Color).Where(p => Vector3.Distance(p, new(x, 5, 0)) < 40)];
+        }
+        // A crater takes its plants along at once, whatever the budget.
+        dug = 3;
+        alone.Invalidate(new Vector2(-10), new Vector2(10));
+        var after = View(0);
+        after.Details = details;
+        alone.Append(after, 0);
+        Assert.All(Places(after, RenderPass.Color).Where(p => p.X * p.X + p.Z * p.Z < 80 && p.Y != 20), p => Assert.InRange(p.Y, Hills.Height(p.X, p.Z) - 3.2f, Hills.Height(p.X, p.Z) - 2.8f));
+        Assert.Contains(Places(after, RenderPass.Color), p => p.X * p.X + p.Z * p.Z < 80);
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainFoliage(Height, 8.3f, layers));
+        Assert.Throws<ArgumentException>(() => alone.Invalidate(Vector2.One, Vector2.Zero));
+    }
+
+    [Fact]
+    public void AHeightFunctionIsReadALittleAtATime()
+    {
+        int reads = 0;
+        using var foliage = new TerrainFoliage((x, z) => { reads++; return 0; }, 8, new FoliageLayer(new TerrainScatter(3, 2), Levels) { Reach = 40 });
+        foliage.Append(View(0), 1);
+        Assert.Equal((35 * 35, 16), (reads, foliage.Plants));
+        Assert.True(foliage.Waiting > 50);
+        for (int i = 0; i < 400 && foliage.Waiting > 0; i++) foliage.Append(View(0), 1);
+        Assert.Equal(0, foliage.Waiting);
+        reads = 0;
+        foliage.Append(View(.5f), 1);
+        Assert.Equal(0, reads);
     }
 }

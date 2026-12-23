@@ -160,6 +160,8 @@ public static class GeometryAudit
             {
                 ref readonly var instance = ref instances[i];
                 var model = instance.Model;
+                // Plants keep a number of the game's in the last place.
+                if (batch.Resident != null) model.M44 = 1;
                 if (!Finite(instance.Color))
                     Issue("invalidTint", i, "Instance tint contains a non-finite component.",
                         "Replace non-finite color values before submission.");
@@ -192,7 +194,9 @@ public static class GeometryAudit
             long visible = 0, tiny = 0;
             for (int i = 0; cameraValid && i < instances.Length; i++)
             {
-                var transform = instances[i].Model * view;
+                var model = instances[i].Model;
+                if (batch.Resident != null) model.M44 = 1;
+                var transform = model * view;
                 for (int j = 0; j + 2 < indices.Length; j += 3)
                 {
                     uint a = indices[j], b = indices[j + 1], c = indices[j + 2];

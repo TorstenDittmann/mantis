@@ -15,6 +15,8 @@ public sealed class River
     private readonly Dictionary<(int, int), int[]> _cells = [];
     private readonly Vector3[] _rocks;
     private readonly double _meanSlope;
+    // How much of the bed's width the water fills.
+    private readonly float _full;
 
     /// <param name="path">The riverbed. It needs a depth and should never rise from the first point to the last.</param>
     /// <param name="speed">Speed in the middle where the river has its mean slope, in world units per second.</param>
@@ -23,11 +25,12 @@ public sealed class River
     public River(TerrainPath path, float speed, float freeboard = .3f, ReadOnlySpan<Vector3> rocks = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        if (!(path.Depth > 0) || !(path.Width > 0)) throw new ArgumentException("A riverbed needs a depth and a width.", nameof(path));
+        if (!(path.Depth > 0) || !(path.Narrowest > 0)) throw new ArgumentException("A riverbed needs a depth, and a width everywhere.", nameof(path));
         if (!(speed >= 0) || !float.IsFinite(speed)) throw new ArgumentOutOfRangeException(nameof(speed));
         if (!(freeboard >= 0) || !(freeboard < path.Depth)) throw new ArgumentOutOfRangeException(nameof(freeboard), "Expected less than the depth of the bed.");
         (Path, Speed, Freeboard) = (path, speed, freeboard);
-        HalfWidth = path.Width / 2 * MathF.Sqrt(1 - freeboard / path.Depth);
+        _full = MathF.Sqrt(1 - freeboard / path.Depth);
+        HalfWidth = path.Width / 2 * _full;
         _meanSlope = Math.Max(0, (double)path.Points[0].Y - path.Points[^1].Y) / path.Length;
         _rocks = rocks.ToArray();
         var cells = new Dictionary<(int, int), List<int>>();
@@ -49,8 +52,10 @@ public sealed class River
     public TerrainPath Path { get; }
     public float Speed { get; }
     public float Freeboard { get; }
-    /// <summary>Distance from the middle to the waterline.</summary>
+    /// <summary>Distance from the middle to the waterline, where the river is widest.</summary>
     public float HalfWidth { get; }
+    /// <summary>The same at a place of <see cref="Path"/>, for a bed that changes its width.</summary>
+    public float HalfWidthAt(in TerrainPathPoint place) => place.Width / 2 * _full;
     public IReadOnlyList<Vector3> Rocks => _rocks;
     /// <summary>
     /// How far the drawn surface reaches under the banks on each side. The ground there hides it. Use 0 for water
@@ -74,10 +79,12 @@ public sealed class River
     internal bool Sample(float x, float z, float margin, out float height, out Vector2 current, out float rough)
     {
         (height, current, rough) = (0, default, 0);
-        if (!Path.Find(x, z, out var at) || MathF.Abs(at.Side) > HalfWidth + margin) return false;
+        if (!Path.Find(x, z, out var at)) return false;
+        float half = HalfWidthAt(at);
+        if (MathF.Abs(at.Side) > half + margin) return false;
         height = at.Height - Freeboard;
         double steep = _meanSlope > 0 ? Math.Sqrt(Math.Max(at.Slope, 0) / _meanSlope) : 1;
-        double across = Math.Min(Math.Abs((double)at.Side) / HalfWidth, 1);
+        double across = Math.Min(Math.Abs((double)at.Side) / half, 1);
         double speed = Speed * Math.Clamp(steep, .35, 2.2) * (1 - .85 * across * across);
         double vx = at.Direction.X * speed, vz = at.Direction.Y * speed;
         double white = Math.Clamp((at.Slope - .05) / .14, 0, 1);

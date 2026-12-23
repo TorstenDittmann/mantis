@@ -111,11 +111,18 @@ _rain.Update(scene, wait: blend == 1);   // attaches itself to scene.Weather
 - **Slant.** Rain and snow fall at different speeds, so each has its own heights. `SteadyWind` tilts them, and `WeatherTimeline.Render` sets it to the mean wind. A new slant redraws the whole map, so gusts move only the drops. The slant snaps to steps of 1/32 and ends at 6 units sideways per unit down.
 - **What shelters.** Every opaque batch that casts sun shadows, at its finest level of detail. Foliage, cutouts, skinned meshes, vertex functions and `DynamicInstances` do not. Set `Casters` to choose other batches, such as a glass roof. Add casters whether or not the camera sees them, as for sun shadows.
 - **What redraws.** Squares of 32 by 32 heights: those that come into range as the eye moves, and those above or below a batch or [resident block](visibility.md) that was added, removed or replaced. A roof in [`ResidentGroups`](visibility.md#breakable-parts) needs nothing else. Append its scenes before the update.
+- **Terrain.** Its shadow grids can lie above the real ground by `TerrainGeometry.ShadowError`. The map lowers them by that much, so open ground stays wet however coarse they are. Ground can then leak rain where it shelters something by less than that.
 - **When it shows.** A change draws on a worker and shows a few frames later. The browser spends about 2 ms of each frame on it instead. The first update and a jump of half a map draw at once.
 - **Same tick, same picture.** Pass `wait: true` wherever the picture must depend on the tick alone, which covers captures, seeks and paused frames. The heights depend on the eye's cell, the slant and the casters, and not on how the eye got there.
 - **Size.** The default is 1,024 heights per side, 0.125 units apart, which reaches 64 units from the eye. `new RainMap(2048, .1f)` reaches farther and finer. Everything outside the map is open, except under a box.
 
 `Weather.Cover(point, normal)` gives the answer of the shaders for a surface. `Cover(point)` assumes a floor. For a rule in a tick or on a server, keep a second map that does not follow the camera. `rules.Update(weather, center, casters)` draws it at once from a list of batches. Then read `(weather with { Map = rules }).Cover(point)`.
+
+`Land` returns where the drop that passes a point lands, for splashes, puddles or sounds:
+
+```csharp
+if (_rain.Land(Precipitation.Rain, eye + offset, out var splash)) AddSplash(splash);
+```
 
 A game that already knows its heights can answer instead of the scene. The function gets the path of a drop and returns the height of the highest surface on it. Report changes with `Invalidate`.
 

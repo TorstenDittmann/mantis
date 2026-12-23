@@ -291,19 +291,20 @@ public sealed class WaterGeometry
     private void Build(River river)
     {
         var path = river.Path;
-        float half = river.HalfWidth + river.Margin;
-        int columns = Math.Clamp((int)MathF.Ceiling(2 * half / .6f), 4, 64), chunks = Math.Max(1, (int)MathF.Round(path.Length / ChunkLength));
-        var rows = new List<(Vector2 Center, Vector2 Direction, float Height, float Slope, float Along)>();
+        int columns = Math.Clamp((int)MathF.Ceiling(2 * (river.HalfWidth + river.Margin) / .6f), 4, 64), chunks = Math.Max(1, (int)MathF.Round(path.Length / ChunkLength));
+        var rows = new List<(Vector2 Center, Vector2 Direction, float Height, float Slope, float Along, float Half)>();
         for (int i = 0; i + 1 < path.Points.Count; i++)
         {
             TerrainPathPoint a = path.At(i), b = path.At(i + 1);
+            float start = river.HalfWidthAt(a), end = river.HalfWidthAt(b);
             int steps = Math.Max(1, (int)MathF.Ceiling((b.Along - a.Along) / .8f));
             for (int k = 0; k < steps + (i + 2 == path.Points.Count ? 1 : 0); k++)
             {
                 float t = (float)k / steps;
                 var p = Vector3.Lerp(path.Points[i], path.Points[i + 1], t);
                 rows.Add((new(p.X, p.Z), Vector2.Normalize(Vector2.Lerp(a.Direction, b.Direction, t)), p.Y - river.Freeboard,
-                    float.Lerp(a.Slope, b.Slope, t), float.Lerp(a.Along, b.Along, t)));
+                    float.Lerp(a.Slope, b.Slope, t), float.Lerp(a.Along, b.Along, t),
+                    (start == end ? start : float.Lerp(start, end, t)) + river.Margin));
             }
         }
         for (int chunk = 0, first = 0; chunk < chunks && first < rows.Count - 1; chunk++)
@@ -316,7 +317,7 @@ public sealed class WaterGeometry
             int v = 0, n = 0;
             for (int row = first; row <= last; row++)
             {
-                var (center, direction, height, slope, _) = rows[row];
+                var (center, direction, height, slope, _, half) = rows[row];
                 var normal = Vector3.Normalize(new(direction.X * slope, 1, direction.Y * slope));
                 for (int column = 0; column <= columns; column++, v++)
                 {

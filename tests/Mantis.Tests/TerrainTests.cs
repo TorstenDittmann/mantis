@@ -503,4 +503,33 @@ public class TerrainGeometryTests
             return terrain.Tiles.Count(t => geometry.Get(t, default).Mesh.Vertices != old[t]);
         }
     }
+
+    [Fact]
+    public void ManySamplesAreOneEdit()
+    {
+        Terrain one = new(Hills.Height), many = new(Hills.Height);
+        foreach (var terrain in new[] { one, many }) terrain.Stream(default, 40);
+        var changes = new List<(int X, int Z, float Height)>();
+        for (int z = -9; z <= 9; z++)
+            for (int x = -9; x <= 9; x++)
+                if (x * x + z * z < 81) changes.Add((x, z, one.Sample(x, z) - 2));
+        changes.Add((3, 3, 7)); // Again, and the last one counts.
+        int events = 0;
+        many.Changed += _ => events++;
+        foreach (var (x, z, height) in changes) one.Set(x, z, height);
+        Assert.Equal(changes.Count - 1, many.Set(changes.ToArray()));
+        Assert.Equal((1, 7f), (events, many.Sample(3, 3)));
+        Assert.Equal(changes.Count - 1, many.EditCount);
+        Assert.Equal(one.CaptureEdits(), many.CaptureEdits());
+        foreach (var tile in one.Tiles) Assert.Equal(one.Samples(tile), many.Samples(tile));
+        // Nothing to do, and nothing done when one of them is wrong.
+        Assert.Equal(0, many.Set(changes.ToArray()));
+        Assert.Equal(0, many.Set([]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => many.Set([(0, 0, 1), (1, 0, float.NaN)]));
+        var full = new Terrain(Hills.Height, editCapacity: 1);
+        Assert.Throws<InvalidOperationException>(() => full.Set([(0, 0, 50), (1, 0, 50)]));
+        Assert.Equal(1, full.Set([(0, 0, 40), (0, 0, 50)]));
+        Assert.Equal((1, 1), (events, full.EditCount));
+        Assert.Equal(one.CaptureEdits(), many.CaptureEdits());
+    }
 }

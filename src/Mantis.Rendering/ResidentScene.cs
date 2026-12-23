@@ -184,7 +184,7 @@ public sealed class ResidentScene
         foreach (ref readonly var item in instances.AsSpan())
         {
             var m = item.Model;
-            if (m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || m.M44 != 1 ||
+            if (m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || !(batch.FreeValue ? float.IsFinite(m.M44) : m.M44 == 1) ||
                 !float.IsFinite(m.M11) || !float.IsFinite(m.M12) || !float.IsFinite(m.M13) ||
                 !float.IsFinite(m.M21) || !float.IsFinite(m.M22) || !float.IsFinite(m.M23) ||
                 !float.IsFinite(m.M31) || !float.IsFinite(m.M32) || !float.IsFinite(m.M33) ||

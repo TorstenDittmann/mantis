@@ -376,6 +376,10 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public int ShadowCascades { get; init; } = AllCascades;
     /// <summary>Every sun cascade.</summary>
     public const int AllCascades = (1 << SunShadows.MaxCascades) - 1;
+    /// <summary>The last number of each transform is free for the vertex function. Everything else takes it as 1.</summary>
+    internal bool FreeValue { get; init; }
+    /// <summary>How far this mesh may lie above the ground that it stands for. The rain map lowers it by as much.</summary>
+    internal float HeightError { get; init; }
     /// <summary>Zero for immutable arrays. Dynamic arrays share their revision across all batches.</summary>
     public ulong InstanceRevision => DynamicInstances.RevisionOf(Instances);
     /// <summary>
