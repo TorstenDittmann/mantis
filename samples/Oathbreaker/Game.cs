@@ -154,7 +154,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
+        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
         _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn);
         Studio.Count(scene);

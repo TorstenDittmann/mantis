@@ -81,7 +81,9 @@ internal sealed class Eye
         float turn = Room(course, bearing, least, wide, 2.05f, blows), off = Turn.Wrap(course + turn - bearing);
         // Slow when the foe is near and swings around quickly, so that a dodge past him does not whip the picture round.
         float haste = .693f / float.Lerp(.15f, .10f, Turn.Smooth(1.2f, 4, apart)); _swing = Turn.Damp(_swing, Math.Clamp(off * haste, -3.4f, 3.4f), .035f, dt); bearing += _swing * dt; radius = Turn.Damp(radius, wide, .26f, dt); tall = Turn.Damp(tall, 2.05f - .30f * _near + .25f * (size - 1) + .08f * Math.Min(others, 3), .20f, dt);
-        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (Min(apart, 5) * float.Lerp(.62f, .34f, _low)); var see = middle - eye; float height = float.Lerp(float.Lerp(1.22f, .35f, _low), hero.Partner != null ? Max(.88f, foe.Middle.Y - .08f - _pivot.Y) : foe.Middle.Y - .08f - _pivot.Y, float.Lerp(.6f, .4f, _low)); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
+        // One who stands high above, as on the wall the knight fell from, must not draw the view away from him.
+        float his = Math.Clamp(foe.Middle.Y - .08f - _pivot.Y, .5f - .45f * apart, 1.2f + .35f * apart);
+        var eye = -Turn.Heading(bearing) * radius; var middle = Turn.Heading(course) * (Min(apart, 5) * float.Lerp(.62f, .34f, _low)); var see = middle - eye; float height = float.Lerp(float.Lerp(1.22f, .35f, _low), hero.Partner != null ? Max(.88f, his) : his, float.Lerp(.6f, .4f, _low)); lean = Turn.Damp(lean, Turn.Wrap(Atan2(see.X, see.Z) - bearing), .10f, dt);
         Pitch = Turn.Damp(Pitch, Math.Clamp(Atan2(tall - height, new Vector2(see.X, see.Z).Length()), -.45f, .75f), .16f, dt); Yaw = Turn.Wrap(bearing + lean); _distance = radius * Cos(lean) / Cos(Pitch); _side = radius * Sin(-lean); _tall = tall - Sin(Pitch) * _distance;
         _ahead = Turn.Damp(_ahead, Max(1.2f, new Vector2(see.X, see.Z).Length() / Cos(Pitch) - _distance), .10f, dt);
     }

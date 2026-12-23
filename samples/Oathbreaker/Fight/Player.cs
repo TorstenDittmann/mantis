@@ -58,7 +58,7 @@ internal sealed class Player
         if (Lock == null) return;
         // Let go of the dead, the far and those long behind a wall. The next one near takes the place of a dead one.
         if (!Lock.Alive) { (_fallen, _mourns) = (Lock, 70); Lock = Nearest(world, hero, view, 8, -.2f); return; }
-        _unseen = Sees(world, hero, Lock) ? 0 : _unseen + 1; if (_unseen > 150 || Vector3.Distance(Lock.Feet, hero.Feet) > 22) { Lock = null; return; }
+        _unseen = Sees(world, hero, Lock) ? 0 : _unseen + 1; if (_unseen > (Abs(Lock.Feet.Y - hero.Feet.Y) > 3 ? 20 : 150) || Vector3.Distance(Lock.Feet, hero.Feet) > 22) { Lock = null; return; }
         // A flick of the camera goes to the next foe on that side.
         if (Math.Abs(input.LookX) < .055 || _flick > 0) return;
         float side = Sign((float)input.LookX), best = float.PositiveInfinity; Fighter? next = null; var to = Vector3.Normalize(Lock.Feet - hero.Feet);
