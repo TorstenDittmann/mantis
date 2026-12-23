@@ -17,7 +17,7 @@ if (args.Contains("--walk"))
     {
         game.StepCommand(walker.Next()); var hero = game.World.Hero; if (game.Tale.Phase != Phase.Play || game.Tale.Cutscene != null || !hero.Alive) continue;
         if (game.World.Foes.Where(f => f.Alive && f.Mind != null && Vector3.Distance(f.Feet, hero.Feet) < 6 && Player.Sees(game.World, hero, f)).MinBy(f => Vector3.Distance(f.Feet, hero.Feet)) is not { } foe) continue;
-        if (!by.TryGetValue(foe.Id, out var tally)) by[foe.Id] = tally = new() { From = tick }; tally.To = tick; tally.Look(game.World.Level, game.View, hero, foe, $"{tick}");
+        if (!by.TryGetValue(foe.Id, out var tally)) by[foe.Id] = tally = new() { From = tick, Trace = trace }; tally.To = tick; tally.Look(game.World.Level, game.View, hero, foe, $"{tick}");
     }
     foreach (var (id, tally) in by) Console.WriteLine($"{id,-10} {tally.From}-{tally.To} {tally}"); Console.WriteLine($"{tick} ticks, {(game.IsComplete ? "complete" : "not finished")}"); return;
 }
@@ -57,11 +57,11 @@ sealed class Tally
     {
         float apart = new Vector2(foe.Feet.X - hero.Feet.X, foe.Feet.Z - hero.Feet.Z).Length(); int band = apart < 1.5f ? 0 : apart < 2.5f ? 1 : apart < 4 ? 2 : 3; var eye = pose.Eye;
         var sight = Vector3.Normalize(pose.Target - eye);
-        if (_was is { } was && _way is { } way && Vector3.Distance(was, eye) < 1) { float spin = MathF.Acos(Math.Clamp(Vector3.Dot(sight, way), -1, 1)) * 60; _spins.Add(spin); _jolt = MathF.Max(_jolt, MathF.Abs(spin - _turned)); _turned = spin; } (_was, _way) = (eye, sight);
+        if (_was is { } was && _way is { } way && Vector3.Distance(was, eye) < 1) { float spin = MathF.Acos(Math.Clamp(Vector3.Dot(sight, way), -1, 1)) * 60; _spins.Add(spin); _jolt = MathF.Max(_jolt, MathF.Abs(spin - _turned)); if (Trace && MathF.Abs(spin - _turned) > 5) Console.WriteLine($"   {when} jolt {_turned:0.0} to {spin:0.0} hero {hero.Doing} {hero.Motion?.Name} {hero.Feet:0.0} foe {foe.Id} {foe.Doing} {foe.Motion?.Name} apart {apart:0.0} eye {was:0.00} to {eye:0.00}"); _turned = spin; } (_was, _way) = (eye, sight);
         bool head = Hidden(eye, foe.Joint(Rig.Head).Position + Vector3.UnitY * .08f, hero), chest = Hidden(eye, foe.Joint(Rig.Chest).Position, hero), hand = Hidden(eye, foe.Joint(Rig.HandR).Position, hero);
         _ticks[band]++; if (head) _hidden[band, 0]++; if (chest) _hidden[band, 1]++; if (hand) _hidden[band, 2]++; if (head && chest || chest && hand || head && hand) _hidden[band, 3]++;
         // Both should be well inside the picture.
-        if (!Inside(pose, foe.Middle, .92f) || !Inside(pose, hero.Middle, .96f)) _out++; if (Vector3.Distance(eye, hero.Joint(Rig.Head).Position) < 1.3f) _crowded++;
+        if (!Inside(pose, foe.Middle, .92f) || !Inside(pose, hero.Middle, .96f)) { _out++; if (Trace && _out % 20 == 1) Console.WriteLine($"   {when} off picture: {(Inside(pose, foe.Middle, .92f) ? "" : "foe ")}{(Inside(pose, hero.Middle, .96f) ? "" : "knight ")}{(hero.Target == foe ? "locked " : "")}apart {apart:0.0} hero {hero.Doing} {hero.Motion?.Name} {hero.Feet:0.0} foe {foe.Id} {foe.Doing} {foe.Motion?.Name} {foe.Feet:0.0} eye {eye:0.0} reach {Vector3.Distance(eye, hero.Joint(Rig.Head).Position):0.0}"); } if (Vector3.Distance(eye, hero.Joint(Rig.Head).Position) < 1.3f) _crowded++;
         // Stone, wood or a pew between the camera and one of the two.
         bool Behind(Vector3 at) => Clash.Wall(level, eye, eye, at, out _, out _, out _); bool walled = Behind(foe.Joint(Rig.Head).Position) && Behind(foe.Joint(Rig.Chest).Position), lost = Behind(hero.Joint(Rig.Chest).Position); if (walled) _walled++; if (lost) _lost++;
         if (Trace && (walled || lost)) Console.WriteLine($"   {when} behind something: {(walled ? "foe " : "")}{(lost ? "knight " : "")}apart {apart:0.0} hero {hero.Feet:0.0} foe {foe.Id} {foe.Feet:0.0} eye {eye:0.0}");

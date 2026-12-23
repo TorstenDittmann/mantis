@@ -146,10 +146,10 @@ internal sealed class Eye
             var way = _pivot + on + Vector3.UnitY * (_tall * size + lift) + right * side - forward * _distance - origin; float most = Max(.1f, way.Length()); way /= most; return (origin, forward, way, most, Clamp(_walls(origin, way, most, Skin), most));
         }
         // On stairs it looks along them. Under a low arch it goes down and behind the knight until it has room.
-        float low = _slope, beside = 1; var soon = _cut || _locked > .5f ? default : _drift * .4f; float Room(float bend, float share) { var now = Back(bend, share); return soon == default ? now.Free : Min(now.Free, Back(bend, share, soon).Free); }
-        float best = Room(low, 1); if (best < 2.6f)
+        float low = _slope, beside = 1; var soon = _cut ? default : _drift * (.4f - .2f * _locked); float Room(float bend, float share) { var now = Back(bend, share); return soon == default ? now.Free : Min(now.Free, Back(bend, share, soon).Free); }
+        float best = Room(low, 1); if (best < float.Lerp(2.6f, 1.9f, _locked))
         {
-            best += .3f; for (int s = 0; s < (_locked < .5f ? 4 : 1); s++) for (int k = 0; k <= 4; k++) { float share = s switch { 0 => 1, 1 => .4f, 2 => -.3f, _ => -1 }, bend = _slope + .11f * k, score = Room(bend, share) - .16f * k - .12f * s; if (score > best) (best, low, beside) = (score, bend, share); }
+            best += .3f; for (int s = 0; s < 4; s++) for (int k = 0; k <= 4; k++) { float share = s switch { 0 => 1, 1 => .4f, 2 => -.3f, _ => -1 }, bend = _slope + .11f * k, score = Room(bend, share) - .16f * k - (.12f + .18f * _locked) * s; if (score > best) (best, low, beside) = (score, bend, share); }
         }
         _bend = _cut ? low : Turn.Damp(_bend, low, .20f, 1 / 60f); _beside = _cut ? beside : Turn.Damp(_beside, beside, .20f, 1 / 60f); var (origin, forward, way, most, free) = Back(_bend, _beside);
         // Feel for walls beside the way back and come in gently before one of them blocks the view.

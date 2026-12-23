@@ -715,10 +715,13 @@ internal sealed class Fighter
 
     private void LetGo() { if (_partner is not { } other) return; _partner = null; _pair = null; if (other._partner == this) other.LetGo(); if (other.Doing == Doing.Caught) other.Free(5); }
 
+    // Neither remembers the other after it, or the camera would stay with a foe who is long dead.
+    private void Part() { if (_partner is { } other && other._partner == this) (other._partner, other._pair) = (null, null); (_partner, _pair) = (null, null); }
+
     // The one who holds decides where both stand.
     private void Held(World world)
     {
-        if (_partner is not { } by || _pair is not { } pair || by.Motion != pair.Mine) { _partner = null; _pair = null; Free(5); return; }
+        if (_partner is not { } by || _pair is not { } pair || by.Motion != pair.Mine) { Part(); Free(5); return; }
         float was = At; At = by.At; float close = Turn.Smooth(Since / 13f); var mark = pair.Lies ? Feet : by.Feet + by.Heading * pair.Distance * (Kind.Scale + by.Kind.Scale) / 2; float yaw = pair.Lies ? Yaw : pair.Behind ? by.Yaw : by.Yaw + PI;
         var center = Feet + Vector3.UnitY * Motor.HalfSize.Y; var velocity = (Vector3.Lerp(Feet, mark, close) - Feet) with { Y = 0 } * 60; Physics3D.Move(ref center, ref velocity, Motor.HalfSize, CollectionsMarshal.AsSpan(world.Level.Solids));
         Motor = new(center - Vector3.UnitY * Motor.HalfSize.Y, Motor.HalfSize); if (world.Level.Ground(Feet, .5f, .3f, out var floor)) Motor = new(Feet with { Y = floor.Height }, Motor.HalfSize); Yaw = Turn.Wrap(Yaw + Turn.Wrap(yaw - Yaw) * Max(.22f, close)); _velocity = default; var film = Kind.Film(pair.Theirs);
@@ -732,8 +735,8 @@ internal sealed class Fighter
         {
             Health = Max(Health - pair.Damage, Min(Health, Floor)); Stance = Kind.Stance; world.Say("hit", Middle, Vector3.Normalize(Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw))), 2.5f, Id, by.Id); int hangs = Health > 0 ? 9 : 14; by.Stop(hangs, .05f); Stop(hangs, .05f);
         }
-        if (Health <= 0 && At >= pair.Loose) { _partner = null; by._partner = null; _dies = (Kind.Film(pair.Theirs), At); Fell(world, Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw)), by.Id); return; }
-        if (At >= pair.Theirs.Length) { _partner = null; _pair = null; Free(8); }
+        if (Health <= 0 && At >= pair.Loose) { Part(); _dies = (Kind.Film(pair.Theirs), At); Fell(world, Vector3.Transform(pair.Throws, Turn.Yaw(by.Yaw)), by.Id); return; }
+        if (At >= pair.Theirs.Length) { Part(); Free(8); }
     }
 
     // ------------------------------------------------------------------ the pose
