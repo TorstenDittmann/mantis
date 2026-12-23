@@ -210,7 +210,8 @@ internal sealed class Fighter
     private void Decide(World world, in Intent will)
     {
         bool grounded = Motor.Grounded || Since < 6 && Doing != Doing.Falling;
-        if (Doing == Doing.Free && !grounded && Motor.Velocity.Y < -1.5f) { Bridged(6); Become(Doing.Falling); _guardUp = 0; }
+        // A step down is no fall.
+        if (Doing == Doing.Free && !grounded && Motor.Velocity.Y < -1.5f && !world.Level.Ground(Feet, 0, .5f, out _)) { Bridged(6); Become(Doing.Falling); _guardUp = 0; }
         _fallSpeed = Motor.Velocity.Y;
         if (Doing == Doing.Falling && _fallSpeed < -6 && !Doomed && !world.Level.Ground(Feet, 0, 40, out _)) { Doomed = true; world.Say("plunge", Middle, -Vector3.UnitY, 1, Id); }
         if (Doomed && _fallSpeed < -24) { Die(world); return; }
@@ -440,10 +441,12 @@ internal sealed class Fighter
         foreach (var other in world.Fighters)
         {
             if (other == this || !other.Alive || other == _partner) continue;
-            var apart = (Feet - other.Feet) with { Y = 0 }; float least = .36f * (Kind.Scale + other.Kind.Scale), far = apart.Length(); if (far >= least + 1 || Abs(Feet.Y - other.Feet.Y) > 1.7f) continue;
+            var apart = (Feet - other.Feet) with { Y = 0 }; float least = .45f * (Kind.Scale + other.Kind.Scale), far = apart.Length(); if (far >= least + 1 || Abs(Feet.Y - other.Feet.Y) > 1.7f) continue;
             // Whoever rushes at somebody slows down just before him and does not stop dead against him.
             var out_ = far > .01f ? apart / far : -Heading; float into = -Vector3.Dot(go, out_), most = Max(0, far - least) * 13 / Max(rate, .01f); if (into > most) own = go += out_ * (into - most); if (far < least) away += out_ * Min(2.4f, (least - far) * 9);
         }
+        // The rocks have closed the road behind him. He turns before he stands against them, or the camera would have no room.
+        if (world.Hero == this) { float most = Max(0, (Layout.RoadTurn - Feet.Z) * 60); own.Z = Min(own.Z, most); go.Z = Min(go.Z, most); away.Z = Min(away.Z, most); }
         var level = world.Level; _velocity = own; go += away;
         // The push of a blow slides out as soon as the blow lets go.
         if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }

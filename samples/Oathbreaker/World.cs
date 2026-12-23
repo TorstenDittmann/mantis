@@ -39,6 +39,8 @@ internal sealed class World
     public Daybreak Dawn { get; } = new();
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
+    /// <summary>What happened in the tick before while or after the others thought, such as blows that landed, clashes and parries. They hear it one tick late.</summary>
+    public List<Cue> Echoes { get; } = [];
     /// <summary>Story facts, such as "portcullis-fell" or "chapel-open". See Story/README.md. A place that a fact changes lays itself out by it.</summary>
     public HashSet<string> Facts => Level.Facts;
     /// <summary>What plays instead of the game, or null. Minds rest meanwhile, and everyone follows <see cref="Directions"/>.</summary>
@@ -53,7 +55,7 @@ internal sealed class World
     /// <summary>Begin again at a place, with the facts that were true there.</summary>
     public void Reset(Rest from)
     {
-        Tick = 0; Staged = null; Cues.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
+        Tick = 0; Staged = null; Cues.Clear(); Echoes.Clear(); Facts.Clear(); Foes.Clear(); Directions.Clear();
         Facts.UnionWith(from.Facts); Facts.UnionWith(Studio.Facts); Level.Reset(); Dawn.Reset();
         Hero = new Fighter("hero", from.Feet, from.Yaw); Hero.Flasks = Math.Min(Hero.Flasks, from.Flasks);
         if (!Yard.Chosen) Cast.Place(this); Spar.Place(this);
@@ -71,8 +73,9 @@ internal sealed class World
             if (foe is not { Doing: Doing.Dead, Kind.Undead: true, Ash: < 1 } || foe.Since < Embers) continue;
             if (foe.Since == Embers) Say("ash", foe.Middle with { Y = foe.Feet.Y }, Vector3.UnitY, 1, foe.Id); foe.Ash = MathF.Min(1, (foe.Since - Embers) / 150f);
         }
+        int said = Cues.Count;
         foreach (var foe in Foes) foe.Step(this, !foe.Alive ? default : Staged == null ? foe.Mind?.Think(foe, this) ?? default : Directions.GetValueOrDefault(foe));
-        Clash.Resolve(this); Dawn.Tick(this);
+        Clash.Resolve(this); Dawn.Tick(this); Echoes.Clear(); Echoes.AddRange(Cues.Skip(said));
     }
 
     public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? by = null) => Cues.Add(new(name, at, direction, strength, who, by));
