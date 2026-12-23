@@ -218,6 +218,7 @@ public sealed class TerrainGeometry : IDisposable
         var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
         var vertices = entry.Vertices[level] ??= Vertices(tile, 1 << level);
         var mesh = new Mesh(moved ? Move(vertices, step, sides) : vertices, indices) { Material = Material, Shading = Shade(tile, entry) };
+        mesh.VertexStore.Morphs = true;
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.

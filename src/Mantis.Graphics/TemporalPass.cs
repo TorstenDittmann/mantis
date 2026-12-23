@@ -516,6 +516,7 @@ public partial class GpuHost
                     }
                     continue;
                 }
+                PlanOtherLayout(pass, mesh);
                 int drawn = 0;
                 for (int run = 0; run < runs; run++)
                 {
