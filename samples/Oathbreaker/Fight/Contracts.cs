@@ -12,9 +12,10 @@ internal enum When : byte { Stand, Sprint, Guard, Dodge, Air }
 /// <param name="Move">World-space direction on XZ. Its length is the share of the pace's full speed.</param>
 /// <param name="Face">A point to turn to, or null to face the way of the walk.</param>
 /// <param name="Guard">Hold the shield or the blade up. The first ticks of a guard parry.</param>
-/// <param name="Hold">The attack button is still down, which charges a heavy blow.</param>
+/// <param name="Hold">The attack button that began this blow is still down, which charges a heavy blow.</param>
 /// <param name="Climb">Reach for a ledge while moving into a wall.</param>
-internal readonly record struct Intent(Vector2 Move = default, Pace Pace = Pace.Walk, Vector3? Face = null, Act Act = Act.None, bool Guard = false, bool Hold = false, bool Climb = false);
+/// <param name="Grows">The button was held long enough that the light blow it began is to become a heavy one.</param>
+internal readonly record struct Intent(Vector2 Move = default, Pace Pace = Pace.Walk, Vector3? Face = null, Act Act = Act.None, bool Guard = false, bool Hold = false, bool Climb = false, bool Grows = false);
 
 internal enum Pace : byte { Walk, Run, Sprint }
 

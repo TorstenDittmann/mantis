@@ -149,7 +149,7 @@ internal sealed record Move(string Name, int Length)
     public (int At, float Share) Sip { get; init; }
     /// <summary>The legs are free to walk meanwhile, this fast in metres a second.</summary>
     public float Walks { get; init; }
-    /// <summary>The first ticks in which it may still turn into another act: a heavy blow out of a light one, a dodge or a guard.</summary>
+    /// <summary>The first ticks in which it may still be taken back for a dodge or a guard, or grow into a heavy blow while the same press goes on.</summary>
     public int Yield { get; init; }
 
     /// <summary>The same blow by a heavier hand. It takes longer to wind up and to recover, and the cut itself stays as fast. Force goes into the damage, the stance and how long the blow hangs.</summary>
