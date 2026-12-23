@@ -59,11 +59,13 @@ internal static class Relief
     [MethodImpl(MethodImplOptions.AggressiveOptimization)] public static float Facets(Vector3 p, int seed = 0, float tilt = 1)
     {
         int x = (int)Floor(p.X), y = (int)Floor(p.Y), z = (int)Floor(p.Z); float best = -9;
-        for (int c = -1; c <= 1; c++) for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++)
+        for (int cell = 0; cell < 27; cell++)
         {
-            int i = x + a, j = y + b, k = z + c;
-            float dx = p.X - i - .1f - .8f * Hash(i, j, k, seed), dy = p.Y - j - .1f - .8f * Hash(i, j, k, seed + 1), dz = p.Z - k - .1f - .8f * Hash(i, j, k, seed + 2);
-            float h = .55f * Hash(i, j, k, seed + 3) + tilt * ((Hash(i, j, k, seed + 4) - .5f) * dx + (Hash(i, j, k, seed + 5) - .5f) * dy + (Hash(i, j, k, seed + 6) - .5f) * dz) - .62f * (dx * dx + dy * dy + dz * dz);
+            // The middle cell comes first. It mostly wins, and then a cell that is too far away to stand higher is not looked at any closer.
+            int at = (cell + 13) % 27, i = x + at % 3 - 1, j = y + at / 3 % 3 - 1, k = z + at / 9 - 1;
+            float dx = p.X - i - .1f - .8f * Hash(i, j, k, seed), dy = p.Y - j - .1f - .8f * Hash(i, j, k, seed + 1), dz = p.Z - k - .1f - .8f * Hash(i, j, k, seed + 2), far = .62f * (dx * dx + dy * dy + dz * dz);
+            if (.5501f + .5001f * Abs(tilt) * (Abs(dx) + Abs(dy) + Abs(dz)) - far <= best) continue;
+            float h = .55f * Hash(i, j, k, seed + 3) + tilt * ((Hash(i, j, k, seed + 4) - .5f) * dx + (Hash(i, j, k, seed + 5) - .5f) * dy + (Hash(i, j, k, seed + 6) - .5f) * dz) - far;
             if (h > best) best = h;
         }
         return best * 1.5f + .2f;

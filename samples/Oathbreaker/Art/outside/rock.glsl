@@ -5,9 +5,9 @@
 //   coat   snow, moss, ice, dirt
 //   span   metres that the large tile covers, metres that the small one covers, strength of the relief
 void surface(inout Surface s, SurfaceInput i) {
-    vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    vec3 p = i.position, n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n; vec3 slope = n;
     // Rock breaks in flat faces. Lean the smooth normal toward the true one, so that every ridge stays sharp.
-    vec3 flat_ = cross(dFdx(p), dFdy(p)); float size = dot(flat_, flat_); if (size > 1e-18) { flat_ /= sqrt(size); if (dot(flat_, i.view) < 0.) flat_ = -flat_; n = normalize(mix(n, flat_, .72)); }
+    vec3 flat_ = cross(dFdx(p), dFdy(p)); float size = dot(flat_, flat_); if (size > 1e-18) { flat_ /= sqrt(size); if (dot(flat_, i.view) < 0.) flat_ = -flat_; n = normalize(mix(n, flat_, .34)); }
     float open = clamp(i.color.x * i.instance.y, 0., 1.), edge = i.color.y, sky = i.color.w * i.instance.w, wet = 1. - i.instance.z;
     float away = distance(p, cameraPosition()), close = smoothstep(26., 9., away);
     vec3 w = abs(n); w = w * w * w; w /= w.x + w.y + w.z; w = max(w - .10, 0.); w /= w.x + w.y + w.z;
@@ -21,7 +21,7 @@ void surface(inout Surface s, SurfaceInput i) {
         big += w.y * g; mid += w.y * h; fine += w.y * f; sb += w.y * vec3(g.x * 2. - 1., 0., g.y * 2. - 1.); sm += w.y * vec3(h.x * 2. - 1., 0., h.y * 2. - 1.); sf += w.y * vec3(f.x * 2. - 1., 0., f.y * 2. - 1.); }
     if (w.z > 0.) { vec4 g = textureGrad(cliff, q.xy, qx.xy, qy.xy), h = textureGrad(cliff, r.zy, rx.zy, ry.zy), f = textureGrad(ashlar, e.xy, ex.xy, ey.xy);
         big += w.z * g; mid += w.z * h; fine += w.z * f; sb += w.z * vec3(g.xy * 2. - 1., 0.); sm += w.z * vec3(h.xy * 2. - 1., 0.); sf += w.z * vec3(f.xy * 2. - 1., 0.); }
-    vec3 m = normalize(n - span.z * (.95 * sb + .75 * sm + .45 * close * sf));
+    vec3 m = normalize(n - span.z * (1.05 * sb + .95 * sm + .50 * close * sf));
     float high = clamp(.5 * big.b + .35 * mid.b + .15 * mix(.5, fine.b, close), 0., 1.), tint = mix(mid.a, big.a, .6);
 
     float bed = noise2(vec2(p.y * .62 + 1.3 * noise2(p.xz * .07), p.x * .021 + p.z * .017)) * .65 + noise2(vec2(p.y * 2.3 + big.a, 3.)) * .35;
@@ -39,12 +39,14 @@ void surface(inout Surface s, SurfaceInput i) {
     float moss = coat.y * smoothstep(.62, .95, .5 * (1. - high) + .5 * tint + .3 * m.y); color = mix(color, vec3(.026, .036, .014) * (.5 + high), moss);
 
     // Snow holds on every shelf. It fills the hollows first and leaves the brows bare.
-    float facing = m.y * .55 + n.y * .45, drift = .34 * (noise2(p.xz * .43 + p.y * .2) - .5) + .30 * (.5 - high) + .10 * (noise2(p.xz * 2.7) - .5);
-    float snow = sky * coat.x * smoothstep(.40, .60, facing + drift);
+    // It lies on the smooth slope and not on the single faces, or every face would be a tile. The wind has frayed its edge.
+    vec3 lie = normalize(slope - .34 * sb - .20 * sm); vec2 blown = p.xz + .8 * vec2(noise2(p.xz * .7 + p.y * .5), noise2(p.zx * .7 + 5.));
+    float facing = lie.y * .8 + n.y * .2, drift = .40 * (noise2(blown * .37 + p.y * .23) - .5) + .26 * (noise2(blown * 1.3 + p.y) - .5) + .34 * (.5 - high) + close * (.16 * (noise2(blown * 6.1) - .5) + .12 * (.5 - fine.b));
+    float snow = sky * coat.x * smoothstep(.42, .60, facing + drift);
     float dust = sky * coat.x * .55 * smoothstep(.12, .5, m.y + .5 * (tint - .5)) * smoothstep(.62, .35, high);
     float white = clamp(max(snow, dust), 0., 1.);
     color = mix(color, vec3(.72, .77, .84), white); rough = mix(rough, .82, white);
-    m = normalize(mix(m, n - .16 * sb - .05 * sf * close, .8 * snow));
+    m = normalize(mix(m, mix(n, slope, .75) - .16 * sb - .05 * sf * close, .85 * snow));
 
     s.baseColor = color; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .14, 1.); s.normal = m;
     s.occlusion = open * mix(.45 + .85 * high, 1., .8 * snow);
