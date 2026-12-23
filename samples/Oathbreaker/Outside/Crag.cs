@@ -69,6 +69,20 @@ internal static class Crag
         }, (u, v) => wide * .55f * (.25f + .75f * (1 - v)) * Relief.Smooth(1, .9f, v) + .1f, Max(3, wide * .62f), seed, closed: true);
     }
 
+    /// <summary>A pillar that the weather left standing: steep faces that step back in ledges, a crooked axis and a blunt top. Returns places near the top for what grows there.</summary>
+    public static Vector3[] Spire(Shape shape, Vector3 foot, Vector3 peak, float wide, int seed, float cell)
+    {
+        float tall = Vector3.Distance(foot, peak); int across = Math.Clamp((int)(Tau * wide * .7f / cell), 26, 150), up = Math.Clamp((int)(tall / cell), 24, 120); var dice = new Dice(seed, 6); float steps = dice.Range(6.5f, 9), turn = dice.Range(0, PI), flat = dice.Range(.62f, .85f); var shift = new Vector3(dice.Range(0, 90), dice.Range(0, 90), dice.Range(0, 90));
+        Vector3 Stand(float u, float v)
+        {
+            float a = u * Tau, h = 1 - Pow(1 - v, 1.25f); var way = new Vector3(Sin(a), 0, Cos(a)); float climb = h * steps + .55f * Relief.Noise(way * .9f + shift, seed), step = Floor(climb), back = (step + Relief.Smooth(.66f, 1, climb - step)) / steps, fall = Pow(Math.Clamp(1 - .35f * h - .65f * back, 0, 1), 1.15f), y = h * tall + wide * .34f * Relief.Smooth(.72f, .97f, v) * (Relief.Noise(way * 1.3f + shift, seed + 6) + .5f * Relief.Noise(way * 3.1f + shift, seed + 7));
+            float r = wide * (.075f + .925f * fall) * (1 + .34f * Relief.Noise(way * 1.15f + shift + new Vector3(0, y / wide * .35f, 0), seed + 1) + .15f * Relief.Noise(way * 2.9f + shift + new Vector3(0, y / wide * .8f, 0), seed + 2)); if (v > .97f) r *= Max(.02f, 1 - Pow((v - .97f) / .03f, 1.5f));
+            var m = Vector3.Lerp(foot, peak, h) + wide * .20f * new Vector3(Relief.Noise(new(h * 2.6f, 1, 0), seed + 3), 0, Relief.Noise(new(h * 2.6f, 5, 0), seed + 4)); float x = way.X * r, z = way.Z * r * flat; return m + new Vector3(x * Cos(turn) + z * Sin(turn), 0, z * Cos(turn) - x * Sin(turn));
+        }
+        float Deep(float u, float v) => wide * (.15f + .27f * (1 - v)) * Relief.Smooth(1.01f, .95f, v) + .15f; float large = Max(2.4f, wide * .40f); Sheet(shape, across, up, Stand, Deep, large, seed, closed: true);
+        return [.. Enumerable.Range(0, 4).Select(k => Break(Stand, Deep, large, seed, true, (k * .29f + .1f) % 1, k == 0 ? .985f : dice.Range(.90f, .965f)).At)];
+    }
+
     /// <summary>A loose rock, half sunk where it lies.</summary>
     public static void Boulder(Shape shape, Vector3 at, Vector3 size, int seed, int level)
     {

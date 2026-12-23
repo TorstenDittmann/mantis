@@ -51,6 +51,9 @@ internal static class Pass
     }
     private static float[]? _face;
 
+    /// <summary>Places on top of the pillars in the gorge, where a few firs hold on.</summary>
+    public static readonly List<Vector3> Tops = [];
+
     public static void Rocks(ResidentScene land)
     {
         var parts = new Action<Shape>[]
@@ -71,8 +74,11 @@ internal static class Pass
         // Needles that stand in the mist give the gorge its depth.
         var far = new Shape(); var chance = new Dice(19);
         (float X, float Z, float Top, float Wide)[] needles = [(46, 96, -34, 13), (70, 52, -22, 15), (58, 8, -46, 12), (104, 20, -8, 20), (132, 96, 8, 26), (-58, 34, -14, 17), (-84, -22, 6, 24), (-52, -64, -30, 14), (180, -40, 22, 34), (-120, 60, 24, 34), (30, 128, -48, 9), (150, 170, 16, 36)];
-        foreach (var (x, z, top, wide) in needles) Crag.Needle(far, new(x, -125, z), new(x + chance.Swing(5), top, z + chance.Swing(5)), wide, wide * .07f, (int)(x * 7 + z), Math.Clamp(Vector2.Distance(new(x, z), new(0, Math.Clamp(z, 0, 170))) * .024f, 1.3f, 4));
-        land.Add(new Batch(far.Finish(StoneLook.Rock.With("span", new Vector4(22, 6, 1, 0))), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
+        Tops.Clear(); foreach (var (x, z, top, wide) in needles)
+        {
+            float away = Vector2.Distance(new(x, z), new(0, Math.Clamp(z, 0, 170))); var places = Crag.Spire(far, new(x, -125, z), new(x + chance.Swing(5), top, z + chance.Swing(5)), wide, (int)(x * 7 + z), Math.Clamp(away * .019f, 1.1f, 4)); if (away < 135) Tops.AddRange(places);
+        }
+        land.Add(new Batch(far.Finish(StoneLook.Rock.With("span", new Vector4(17, 4.6f, 1, 0))), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Color });
     }
 
     // The rock under the castle: a table with sheer sides that follows the walls.
