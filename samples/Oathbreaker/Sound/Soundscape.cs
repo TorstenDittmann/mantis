@@ -179,7 +179,8 @@ internal sealed class Soundscape
     /// <summary>Play the next take of a family at a place. Reach is the distance up to which it keeps its full strength.</summary>
     private void Play(string family, Vector3 at, float volume = 1, float reach = 4, float far = 60, float pitch = 1, float vary = .05f, int priority = 0, int delay = 0, float dull = 5000, AudioGroup group = AudioGroup.Effects, float skip = 0)
     {
-        if (volume <= .001f || _takes.Next(family) is not var (clip, chance)) return;
+        // Beyond its reach a sound is silent, but it would still cost a voice.
+        if (volume <= .001f || Vector3.Distance(at, _ear) > far + 2 || _takes.Next(family) is not var (clip, chance)) return;
         var sound = new SpatialSound(clip, at, Min(1, volume), reach, far, group, pitch * Pow(1 + vary, 2 * chance - 1)) { Priority = priority, DistanceLowPass = dull, StartOffset = skip };
         if (delay > 0) _later.Add((_clock + delay, sound)); else _now.Add(_rooms.Place(sound, _ear));
     }
