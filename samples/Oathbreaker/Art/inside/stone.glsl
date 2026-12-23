@@ -13,6 +13,8 @@ vec3 stained(vec3 g) { return pow((g + .03) / (max(g.r, max(g.g, g.b)) + .03), v
 // How much of a pane's color lies here: none from the lead and the stone around it, and none while that light is out or comes another way.
 float colored(vec4 g, vec3 to) { return g.a * smoothstep(.04, .14, max(g.r, max(g.g, g.b))) * panelight.x * step(.9995, dot(normalize(sun.xyz), to)); }
 float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+// Where snow has come through the hole in the chapel's roof: x and z of its middle, and how far it reaches along both. ChapelSnow.cs says the same.
+const vec4 fallen = vec4(2.6, -24., 5.4, 5.2);
 void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.color.xyz + i.instance.x * vec3(3.17, 1.73, 2.39); float stone = floor(i.color.w + .5), seed = stone * 7.3 + i.instance.x * 13.7;
     float open = clamp(i.uv.x, 0., 1.), bend = i.uv.y; bool mortar = stone < .5;
@@ -56,6 +58,10 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = mix(rough, .28 + .16 * f.b + .10 * g.b, trodden); slope *= 1. - .62 * trodden; c *= 1. + .10 * trodden;
     // Dust lies on ledges, thin at their edges.
     float lying = max(i.instance.z, 0.) * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
+
+    // Snow fills the joints first and leaves the worn middle of a slab for last. The gallery keeps it off what stands below.
+    float snow = smoothstep(-.10, .45, 1. - length((i.position.xz - fallen.xy) / fallen.zw) + 1.1 * (cloud - .5) + .5 * (f.b - .5) + (mortar ? .22 : .10 * (.5 - open))) * smoothstep(.50, .82, n.y + .2 * (f.b - .5)) * step(-.3, i.position.y) * (i.position.y < 7.4 ? smoothstep(7.2, 6.7, abs(i.position.x)) : 1.);
+    c = mix(c, vec3(.62, .67, .74) * (.80 + .3 * f.b), snow * .85); rough = mix(rough, .80, snow); slope *= 1. - .5 * snow;
 
     // Where the light has come through the rose, it brings the color of the panes along, blurred by the width of the moon over thirty metres.
     if (shaft.w > 0. && shaft.x > .5) {

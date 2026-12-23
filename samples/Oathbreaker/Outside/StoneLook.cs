@@ -52,6 +52,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Leather = Banner.With("tone", new Vector4(.035f, .026f, .021f, .62f)).With("other", new Vector4(.10f, .085f, .07f, .8f)).With("coat", new Vector4(1, 0, .5f, .7f));
     /// <summary>Blood that lies on whatever stands behind it, see Art/night/mark.glsl.</summary>
     public static readonly ShaderMaterial Mark = Store.Surface("night_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, DepthTest = false, Cull = MaterialCull.Front, Order = -11 });
+    /// <summary>Words that are cut into whatever stands behind them, see Art/outside/carving.glsl.</summary>
+    public static readonly ShaderMaterial Words = Store.Surface("outside_carving").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, DepthTest = false, Cull = MaterialCull.Front, Order = -11 }).With("words", new TextureMap(Carvings.Bake(Store.Font("story_capitals")), WrapS: 33071, WrapT: 33071, Anisotropy: 8));
     /// <summary>Leaded glass with candles behind it, see Art/outside/glass.glsl.</summary>
     public static readonly ShaderMaterial Glass = Store.Surface("outside_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, .2f));
     public static readonly ShaderMaterial Ice = Store.Surface("outside_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .1f));
@@ -67,9 +69,11 @@ internal static class StoneLook
     /// <summary>Field stones and rough blocks, darker and with more moss than the castle's ashlar.</summary>
     public static readonly ShaderMaterial Rubble = Weathered.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f)).With("coat", new Vector4(1, .9f, .8f, 1));
     public static readonly ShaderMaterial Slate = Weathered.With("tone", new Vector4(.062f, .066f, .078f, .66f)).With("other", new Vector4(.085f, .078f, .08f, .9f)).With("coat", new Vector4(1.15f, .5f, .9f, .6f));
+    /// <summary>Earth that a spade has cut.</summary>
+    public static readonly ShaderMaterial Earth = Rock.With("tone", new Vector4(.060f, .046f, .035f, .95f)).With("other", new Vector4(.095f, .078f, .058f, .8f)).With("coat", new Vector4(1, .15f, .5f, .8f)).With("span", new Vector4(3.2f, .9f, 1, 0));
     public static readonly ShaderMaterial Coal = Rock.With("tone", new Vector4(.018f, .016f, .015f, .8f)).With("other", new Vector4(.05f, .045f, .04f, .7f)).With("coat", Vector4.Zero);
-    /// <summary>Bell bronze that has gone green.</summary>
-    public static readonly ShaderMaterial Bronze = Iron.With("tone", new Vector4(.21f, .145f, .07f, .42f)).With("other", new Vector4(.055f, .10f, .078f, .95f));
+    /// <summary>Bell bronze that has gone green, with the words that stand around it, and the same for the bell that fell.</summary>
+    public static readonly ShaderMaterial Bronze = Store.Surface("outside_bronze").CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f)).With("legend", new TextureMap(Lettering.Bell(Store.Font("story_capitals")), WrapT: 33071, Anisotropy: 8)), Cracked = Bronze.With("girdle", new Vector4(.03f, .30f, .0032f, 1));
     /// <summary>Ground under snow. The vertex color says how deep it lies and whether setts are below.</summary>
     public static readonly ShaderMaterial Ground = Store.Surface("outside_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("ashlar", Ashlar).With("cliff", Cliff);
 }

@@ -57,7 +57,7 @@ internal sealed class Masonry
     /// <summary>Size of the freely built parts in memory.</summary>
     public long Bytes { get; private set; }
 
-    public Masonry(ShaderMaterial look, float cell = 7) => (_look, _cell) = (look, cell);
+    public Masonry(ShaderMaterial look, float cell = 10) => (_look, _cell) = (look, cell);
 
     // ---------------------------------------------------------------- courses
 

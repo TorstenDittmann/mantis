@@ -96,6 +96,8 @@ internal sealed class Fighter
     /// <summary>What it performs, and how far it is. <see cref="Kind.Film"/> gives the pose for any tick, also one that is still to come.</summary>
     public Move? Motion { get; private set; }
     public float At { get; private set; }
+    /// <summary>The way in which a dodge is going, or zero. Brittle wood gives way to it.</summary>
+    public Vector3 Rolls => Doing == Doing.Moving && Motion is { Steered: true } dodge && At >= 1 && At <= dodge.Safe.To ? Turn.Heading(_bound) : default;
     public bool Guarding => _guardUp > 0;
     /// <summary>A guard raised this recently parries.</summary>
     public bool Parrying => _guardUp > 0 && _guardUp <= (_guardDown < 24 ? Kind.ParryFor / 3 : Kind.ParryFor);
@@ -164,7 +166,7 @@ internal sealed class Fighter
     public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Bulk()); Yaw = yaw; }
 
     /// <summary>Full health, stamina, stance and flasks, as after a rest at a brazier.</summary>
-    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (!Alive || Doing == Doing.Moving) Become(Doing.Free); Motion = null; _fall = null; }
+    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (Doing is not (Doing.Falling or Doing.Climbing)) { LetGo(); Become(Doing.Free); } Motion = null; _fall = null; }
 
     /// <summary>Begin a move now, whatever it costs and whatever the body was doing.</summary>
     public void Start(Move move) => Begin(move, 3);

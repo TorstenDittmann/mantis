@@ -28,6 +28,34 @@ internal static class CryptStones
     ];
     /// <summary>Coffins of oak on the ground: the place, the turn, and where the lid has gone.</summary>
     public static readonly (Vector3 At, float Turn)[] Coffins = [(new(18.95f, CryptFloor, -17.3f), PI / 2 + .06f), (new(3.05f, CryptFloor, -21.6f), PI / 2 - .10f), (new(-8.05f, CryptFloor, -30.6f), -PI / 2 + .04f), (new(-5.0f, CryptFloor, -32.9f), .9f)];
+    /// <summary>The coffins and their lids as pieces of <see cref="All"/>.</summary>
+    public static readonly (Piece Box, Piece Lid)[] Boxes = new (Piece, Piece)[Coffins.Length];
+    /// <summary>The coffins as things that break: two ends, five boards, the two halves of the floor and of the lid.</summary>
+    public static Wreck.Thing[] Brittle => [.. Coffins.Select((c, i) => new Wreck.Thing(c.At, c.Turn, new(1.0f, .44f, .32f), "timber", [.. Enumerable.Range(0, 9).Select(k => new Wreck.Part($"coffin_{k}", Boxes[i].Box.Place, Boxes[i].Box.Tint)), .. Enumerable.Range(0, 2).Select(k => new Wreck.Part($"lid_{k}", Boxes[i].Lid.Place, Boxes[i].Lid.Tint))], 0, 1))];
+    /// <summary>Skulls and long bones that lie loose, around the bones on the ground, before the heaps and in the coffins.</summary>
+    public static Wreck.Part[] Kicked
+    {
+        get
+        {
+            var all = new List<Wreck.Part>(); void Add(string name, Matrix4x4 place, float dust = .3f) => all.Add(new(name, place, new(Any(place.M41, place.M43), 0, dust, 0)));
+            void Around(float x, float z, float reach, int count, int seed)
+            {
+                for (int k = 0; k < count; k++)
+                {
+                    float luck = Any(seed, k), turn = 2 * PI * (k + luck) / count, far = reach * (.85f + .5f * Any(k, seed, 1)), rolled = Any(k, seed, 2); string name = k % 3 == 2 ? "long_bone" : k % 3 == 1 ? "skull" : "skull_jaw";
+                    Add(name, (name == "long_bone" ? Identity : name == "skull" && rolled < .5f ? CreateTranslation(0, -.10f, 0) * CreateRotationZ(rolled < .25f ? 1.4f : -1.4f) * CreateTranslation(0, .088f, 0) : CreateRotationX(-.10f)) * CreateRotationY(luck * 19) * CreateTranslation(x + far * Cos(turn), CryptFloor, z + far * Sin(turn)));
+                }
+            }
+            for (int i = 0; i < Loose.Length; i++) Around(Loose[i].At.X, Loose[i].At.Z, Loose[i].Reach, 5, i + 1);
+            Around(9.35f, -19.4f, .3f, 1, 21); Around(14.6f, -27.3f, .3f, 1, 22); Around(-3.0f, -27.4f, .3f, 1, 23); Around(3.6f, -34.1f, .7f, 5, 24); Around(-7.4f, -34.6f, .7f, 4, 25); Around(18.5f, -34.6f, .6f, 4, 26); Around(3.3f, -14.6f, .6f, 4, 27);
+            for (int i = 0; i < Coffins.Length; i++)
+            {
+                var place = CreateRotationY(Coffins[i].Turn) * CreateTranslation(Coffins[i].At); Add("skull_jaw", CreateRotationX(-1.2f) * CreateRotationY(-PI / 2) * CreateTranslation(-.76f, .19f, .01f) * place, .7f);
+                foreach (var (x, z, turn) in ((float, float, float)[])[(.30f, .09f, .05f), (.28f, -.10f, -.07f), (.70f, .07f, -.04f), (.68f, -.07f, .06f), (-.28f, .19f, .12f)]) Add("long_bone", CreateRotationY(turn) * CreateTranslation(x, .125f, z) * place, .7f);
+            }
+            return [.. all];
+        }
+    }
     /// <summary>Bones on the ground that crack when somebody treads on them, and how far they reach.</summary>
     public static readonly (Vector3 At, float Reach, string Name)[] Loose =
     [
@@ -158,9 +186,10 @@ internal static class CryptStones
         }
         for (int i = 0; i < Coffins.Length; i++)
         {
-            var (at, turn) = Coffins[i]; var place = CreateRotationY(turn) * CreateTranslation(at); Thing(Part.Rooms, "coffin", place, .35f, 0, .1f);
+            var (at, turn) = Coffins[i]; var place = CreateRotationY(turn) * CreateTranslation(at); int first = All.Count; Thing(Part.Rooms, "coffin", place, .35f, 0, .1f);
             // One lid leans on its coffin, the next lies beside it.
             Thing(Part.Rooms, "coffin_lid", i % 2 == 0 ? CreateTranslation(0, 0, -.37f) * CreateRotationX(-1.05f) * CreateRotationY(.05f) * CreateTranslation(.12f, .02f, .62f) * place : CreateRotationY(.35f) * CreateTranslation(.25f, .012f, .85f) * place, .4f, 0, .1f);
+            Boxes[i] = (All[first], All[first + 1]);
         }
         foreach (var (at, _, name) in Loose) Thing(Part.Rooms, name, CreateRotationY(Any(at.X, at.Z) * 6) * CreateTranslation(at), .2f);
         foreach (var (x, z, size) in ((float, float, float)[])[(2.75f, -34.9f, 1), (4.5f, -35.3f, .8f), (2.7f, -31.4f, .75f), (-8.2f, -35.3f, 1), (19.3f, -35.3f, .95f), (12.8f, -8.75f, .7f), (19.35f, -20.6f, .7f), (-2.8f, -35.35f, .7f), (2.7f, -13.9f, .7f)]) Thing(Part.Rooms, "heap", CreateScale(size) * CreateRotationY(Any(x, z) * 6) * CreateTranslation(x, CryptFloor - .02f, z), .5f);
@@ -169,7 +198,6 @@ internal static class CryptStones
         {
             var (west, east, north, south) = Room(x, z); float high = CryptPlan.Ceiling(x - (west + east) / 2, z - (north + south) / 2, (east - west) / 2, (south - north) / 2); Thing(Part.Rooms, $"roots{which}", CreateRotationY(Any(x, z) * 6) * CreateTranslation(x, CryptFloor + high + .03f, z), .1f);
         }
-        foreach (var (x, y, z) in ((float, float, float)[])[(9.35f, 0, -19.4f), (14.6f, 0, -27.3f), (-3.0f, 0, -27.4f)]) Thing(Part.Rooms, "skull_jaw", CreateRotationY(Any(x, z) * 6) * CreateTranslation(x, CryptFloor + y - .01f, z), .4f);
     }
     /// <summary>The bay around a point.</summary>
     public static (float West, float East, float North, float South) Room(float x, float z)
@@ -184,7 +212,7 @@ internal static class CryptStones
         // From the stairs to the shaft.
         Hill(0, 13.35f, 0, -9.05f); Hill(2, 17.95f, 0, -8.75f); Hill(1, 8.55f, 0, -19.05f); Hill(2, 9.4f, 0, -20.35f); Hill(0, 5.25f, 0, -23.35f); Hill(2, 8.75f, 0, -23.55f);
         // Beside the dead, where somebody still comes to pray.
-        Hill(2, 3.55f, 0, -29.3f); Hill(1, 3.7f, 0, -33.9f); Hill(2, 1.45f, 0, -28.7f); Hill(0, -8.45f, 0, -23.6f); Hill(2, 18.42f, 1.03f, -12.2f); Hill(2, 13.2f, 0, -14.55f); Hill(0, 2.6f, 0, -14.6f); Hill(1, 14.75f, 0, -28.75f); Hill(0, 11.2f, 0, -35.35f); Hill(2, -3.0f, 0, -35.3f); Hill(2, 19.35f, 0, -28.9f); Hill(2, -.9f, 0, -20.6f);
+        Hill(2, 3.55f, 0, -29.3f); Hill(1, 3.7f, 0, -33.9f); Hill(2, 1.45f, 0, -28.7f); Hill(0, -8.45f, 0, -23.6f); Hill(2, 18.42f, 1.03f, -12.2f); Hill(2, 13.2f, 0, -14.55f); Hill(0, 2.6f, 0, -14.6f); Hill(1, 14.75f, 0, -28.75f); Hill(0, 11.2f, 0, -35.35f); Hill(2, -3.0f, 0, -35.3f); Hill(2, 19.35f, 0, -28.9f); Hill(1, 18.6f, 0, -18.55f); Hill(2, -.9f, 0, -20.6f);
         Light(Part.Rooms, "tree", CreateRotationY(.5f) * CreateTranslation(18.9f, CryptFloor, -26.6f)); Light(Part.Rooms, "tree", CreateRotationY(1.2f) * CreateTranslation(-8.3f, CryptFloor, -34.2f));
         foreach (var (name, at, _) in Braziers) if (name == "crypt") Light(Part.Rooms, "brazier", CreateTranslation(at));
     }

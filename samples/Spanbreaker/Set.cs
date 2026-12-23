@@ -132,7 +132,7 @@ internal sealed partial class Stage
         var sun = Unit(V(.51f, .66f, -.74f));
         Vector3 hero = bike.World(V(.72f, .51f, 0));
         float speed = me.Down > 0 ? me.Speed * .4f : me.Speed;
-        scene.Temporal = temporal ? new TemporalAntialiasing(.86f) { JitterScale = 0 } : null;
+        scene.Temporal = temporal ? new TemporalAntialiasing(.86f) { JitterScale = 0, ShareDepth = true } : null;
         scene.MotionBlur = fast ? null : new MotionBlur(.2f);
         scene.Lighting = new(CreateTranslation(-hero) * Lighting.DirectionalShadow(Vector3.Zero, sun, 14), new(cam.Eye, seconds),
             new(sun, .546f), default, new(.067f, .11f, .184f, .0021f));
@@ -145,7 +145,7 @@ internal sealed partial class Stage
         scene.Atmosphere = new Atmosphere
         {
             Density = .0071f, Steps = fast ? 4 : 8, Distance = 98, Albedo = V(.61f, .67f, .89f), Ambient = V(.033f, .069f, .146f),
-            Anisotropy = .37f, LocalLights = .64f, SunIntensity = .4f, Falloff = .039f
+            Anisotropy = .37f, LocalLights = .64f, SunIntensity = .4f, Falloff = .039f, HalfResolution = true
         };
         scene.Reflections = fast ? null : new ScreenReflections(.43f, 11, 9);
         dome[0] = new(CreateScale(810) * CreateTranslation(cam.Eye), Vector4.One);
@@ -209,7 +209,8 @@ internal sealed partial class Stage
         lights[12] = LocalLight.Point(bike.World(V(-.9f, .3f, 0)), Vector3.Lerp(V(3.21f, .69f, 3.62f), V(9, 34, 46), glow), 3.4f + 3 * glow);
         lights[13] = LocalLight.Point(bike.World(V(1.081f, .754f, .069f)), V(.019f, .167f, .282f), .75f);
         lights.CopyTo(raceLights, 0);
-        scene.LocalLights = raceLights;
+        // Fog tests each lamp once per pixel while there are at most 64, so leave out the ones that are off.
+        scene.LocalLights = Array.FindAll(raceLights, l => l.Intensity != Vector3.Zero);
 
         foreach (var emitter in raceEffects ??= [cable, ripping, grinding, shear, ruptureDust, dustFall, skid, hammer, shockDust, concussion, hiss])
         {
