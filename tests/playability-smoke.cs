@@ -174,7 +174,7 @@ static async Task Web(string url, JsonNode frame)
     await page.Keyboard.DownAsync("ArrowUp");
     Check.Equal(0, (int)(await Advance())["focus"]!);
     await page.Keyboard.UpAsync("ArrowUp");
-    Check.That(!(bool)(await Key("Space"))["paused"]!);
+    Check.That(!(bool)(await Key("Enter"))["paused"]!);
     Check.That((double)(await Advance())["elapsed"]! > (double)paused["elapsed"]!);
     await Key("p");
     var tick = await page.EvaluateAsync<int>("snapshot().tick");

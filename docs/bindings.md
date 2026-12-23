@@ -49,7 +49,7 @@ Codes are case-sensitive. Keyboard positions use the browser's physical key name
 | Forward / backward | `KeyW`, `ArrowUp` / `KeyS`, `ArrowDown` | Left stick |
 | Left / right | `KeyA`, `ArrowLeft` / `KeyD`, `ArrowRight` | Left stick |
 | Lean left / right | `KeyQ` / `KeyE` | `PadLeftShoulder` / `PadRightShoulder` |
-| Jump | `Space` | `PadSouth` |
+| Jump | `Space`, and `Enter` in every layout | `PadSouth` |
 | Sprint | `ShiftLeft`, `ShiftRight` | `PadLeftStick` |
 | Crouch | `KeyC`, `ControlLeft`, `ControlRight` | `PadEast` |
 | Prone | `KeyZ` | `PadRightStick` |
@@ -59,7 +59,7 @@ Codes are case-sensitive. Keyboard positions use the browser's physical key name
 | Inventory | `Tab` while the canvas has focus | `PadBack` |
 | In-game pause command | `Pause` | `PadStart` |
 
-The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused letter positions and `PadDPadLeft` and `PadDPadRight`. M and P stay reserved for sound and playback. Escape, Backspace, browser view and step shortcuts, mouse motion and stick axes stay fixed.
+The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused letter positions and `PadDPadLeft` and `PadDPadRight`. M and P stay reserved for sound and playback. Escape, Enter, Backspace, browser view and step shortcuts, mouse motion and stick axes stay fixed.
 
 ## Replay checks
 

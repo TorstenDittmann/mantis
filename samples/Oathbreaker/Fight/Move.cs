@@ -263,7 +263,8 @@ internal sealed class Film
             float near = Move.Cuts.Where(c => c.With == null).Select(c => t < c.From ? c.From - t : t > c.To ? t - c.To : 0f).DefaultIfEmpty(99).Min();
             var blade = _poses[t].Blade; var local = Vector3.Transform((Point(t + 1) - Point(t - 1)) / 2, Quaternion.Conjugate(blade));
             float speed = Sqrt(local.X * local.X + local.Y * local.Y);
-            weight[t] = (1 - Turn.Smooth(1, 6, near)) * Turn.Smooth(.03f, .07f, speed);
+            // A thrust drifts a little to the side as well, but there the point leads and the hand stays as it is.
+            weight[t] = (1 - Turn.Smooth(1, 6, near)) * Turn.Smooth(.03f, .07f, speed) * Turn.Smooth(.45f, .80f, speed / Max(1e-4f, local.Length()));
             // Rolling by a positive angle about Z takes the edge, which is -Y, toward +X.
             float angle = speed > 1e-4f ? Atan2(local.X, -local.Y) : 0;
             if (twoEdged && Abs(angle) > PI / 2) angle -= PI * Sign(angle);

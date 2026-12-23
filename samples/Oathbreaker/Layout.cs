@@ -9,7 +9,7 @@ namespace MantisProject;
 internal static class Layout
 {
     // The pass: a road up the gorge, cliff on the left and a drop on the right.
-    public const float RoadStart = 168, RoadLow = -16, RoadHigh = -4, RoadFoot = 160, RoadTop = 84, RoadHalf = 3.6f;
+    public const float RoadStart = 168, RoadTurn = 165.7f, RoadLow = -16, RoadHigh = -4, RoadFoot = 160, RoadTop = 84, RoadHalf = 3.6f;
     // The bridge over the gorge. The middle has fallen and one beam still lies across.
     public const float BridgeSouth = 84, BridgeNorth = 50, BridgeHeight = -4, BridgeHalf = 2.6f, GapSouth = 69, GapNorth = 65.5f, BeamHalf = .55f, GorgeFloor = -120;
     // The gatehouse and its passage. The portcullis falls behind the player.

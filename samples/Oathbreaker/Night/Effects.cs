@@ -77,10 +77,10 @@ internal sealed class Effects
         switch (cue.Name)
         {
             case "clash":
-                Flash(0, at, .62f + .22f * force, .13f, seed, 5.5f * force, now); Flash(1, at, .9f * force, .16f, seed, .5f * force, now);
+                Flash(0, at, .62f + .22f * force, .13f, seed, 5.5f * force, now); Flash(1, at, .9f * force, .16f, seed, .3f * force, now);
                 Blast(Palette.Clash(floor, force), at, Vector3.Normalize(Vector3.UnitY * .55f - way), seed, now); break;
             case "parry":
-                Flash(0, at, 1.4f, .20f, seed, 8, now); Flash(1, at, 2, .30f, seed, .5f, now); Crescent(at, way, seed, now); Shine = 1;
+                Flash(0, at, 1.4f, .20f, seed, 8, now); Flash(1, at, 2, .26f, seed, .3f, now); Crescent(at, way, seed, now); Shine = 1;
                 Blast(Palette.Parry(floor), at, Vector3.Normalize(Vector3.UnitY * .8f - way), seed, now); break;
             case "clang" or "scrape":
                 // A blade on a wall. The direction is the way the wall faces.
@@ -90,7 +90,7 @@ internal sealed class Effects
                 if (Find(world, cue.Who)?.Kind.Skin == Stuff.Steel) { Flash(0, at, .5f + .15f * force, .10f, seed, 4, now); Blast(Palette.Clash(floor, .7f * force), at, Vector3.Normalize(Vector3.UnitY * .6f - way), seed + 9, now); }
                 Bleed(world, at, way, force, seed, floor, now); if (cue.Who == world.Hero.Id) Hurt = Min(1, Hurt + .45f + .25f * force); break;
             // A guard or a balance that gives way, and masonry that does.
-            case "break" when cue.Who != null: Flash(1, at, 1.6f, .22f, seed, .8f, now); Blast(Palette.Shake(1.7f), at, way, seed, now); break;
+            case "break" when cue.Who != null: Flash(1, at, 1.6f, .20f, seed, .35f, now); Blast(Palette.Shake(1.7f), at, way, seed, now); break;
             case "break" or "rubble":
                 Blast(Palette.Break(floor, force), at, cue.Direction.LengthSquared() > 1e-6f ? Vector3.Normalize(way + Vector3.UnitY * .5f) : Vector3.UnitY, seed, now);
                 if (floor is { } b && at.Y - b < 1.2f) Lay(new(5, at with { Y = b }, Vector3.UnitY, Turned(seed), 1, .9f * force, .3f, Unit(seed), .8f, now)); break;
@@ -180,7 +180,7 @@ internal sealed class Effects
         var front = way.Y > .9f ? Vector3.UnitZ : Flat(way); float lean = .55f + .5f * Unit(seed); var side = Vector3.Cross(Vector3.UnitY, front);
         var up = Vector3.Normalize(Vector3.UnitY * Cos(lean) + side * Sin(lean)); side = Vector3.Cross(up, front); const float size = 1.15f;
         var middle = at + front * .10f - up * (size * .52f);
-        _glints.Add(new(2, new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X, front.Y, front.Z, 0, middle.X, middle.Y, middle.Z, 1), now, .62f, Unit(seed), 6));
+        _glints.Add(new(2, new Matrix4x4(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, front.X, front.Y, front.Z, 0, middle.X, middle.Y, middle.Z, 1), now, .38f, Unit(seed), 5));
     }
 
     private void Lay(in Mark mark) { if (_marks.Count >= MostMarks) _marks.Dequeue(); _marks.Enqueue(mark); }
