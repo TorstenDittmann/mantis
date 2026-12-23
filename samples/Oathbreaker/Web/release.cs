@@ -81,6 +81,9 @@ async function unpacked(url, cache) {
 
 """);
 Patch("commands.js",
+    // Everybody tries the Enter key on a title.
+    ("        const code = e.code;\n", "        const code = meant(e.code);\n"),
+    ("if (keys.delete(e.code)) merge();", "if (keys.delete(meant(e.code))) merge();"),
     // No engine keys for pausing, stepping and restarting the simulation.
     ("""
         } else if (code === 'KeyP') {
@@ -92,6 +95,7 @@ Patch("commands.js",
         else return;
 """, "\n        } else return;\n"));
 
+File.AppendAllText(Path.Combine(site, "commands.js"), "\nconst meant = code => code === 'Enter' || code === 'NumpadEnter' ? 'Space' : code;\n");
 Console.WriteLine($"{site}: {Directory.GetFiles(site, "*", SearchOption.AllDirectories).Sum(f => new FileInfo(f).Length) / 1e6:0} MB");
 
 // Models are measured much finer than anybody can see, and those last digits do not pack. Write the assets again with an eighth of a millimetre
