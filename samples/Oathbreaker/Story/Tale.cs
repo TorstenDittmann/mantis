@@ -337,9 +337,10 @@ internal sealed class Tale(World world, AudioMixer mixer)
         var was = Lesson;
         if (Lesson is { } now)
         {
-            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || (now == Lesson.Soft || now == Lesson.Stake) && !Sleeper(12) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
+        if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(12)) Lesson = null;
         if (Lesson == null)
         {
             var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
@@ -362,7 +363,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson != was) LessonSince = Clock;
     }
 
-    private bool Sleeper(float near) => world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near);
+    private bool Sleeper(float near) => world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 2);
 
     // ---------------------------------------------------------------- menus
 

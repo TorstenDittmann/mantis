@@ -99,7 +99,12 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
             bool again = _tick - _pressed > 4; if (again && will.Act != Act.None) { _pressed = _tick; switch (will.Act) { case Act.Light: want |= PlayerButtons.Fire; break; case Act.Heavy: lean = 1; break; case Act.Dodge: want |= PlayerButtons.Jump; break; case Act.Bash: want |= PlayerButtons.Vault; break; case Act.Heal: want |= PlayerButtons.Reload; break; } }
             return want;
         }
-        var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f) return want; way = Vector3.Normalize(way);
+        var way = goal - feet; way.Y = 0; runs = way.Length() > 6; if (way.Length() < .1f)
+        {
+            // Right below a ledge it goes on the way it came, up against the wall.
+            if (goal.Y - feet.Y < 1.5f || _next == 0) return want; way = (goal - _way[_next - 1]) with { Y = 0 };
+        }
+        way = Vector3.Normalize(way);
         // Turn the view along the way first, and walk relative to it as a player does.
         Face(way, yaw, ref turn); move = Stick(way, yaw); if (runs && hero.Stamina > 30) want |= PlayerButtons.Sprint;
         if (goal.Y - feet.Y > 1.5f && (_stuck > 20 || (goal - feet) is var up && new Vector2(up.X, up.Z).Length() < 3.2f)) want |= _tick % 14 < 4 ? PlayerButtons.Jump : 0;
