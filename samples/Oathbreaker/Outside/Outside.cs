@@ -24,7 +24,7 @@ internal sealed partial class Outside : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (scene.LodPixelError == 0) scene.LodPixelError = 1;
-        if (Hidden(world, sight.Eye)) return;
+        if (Hidden(world, sight)) return;
         if (_land == null) Build();
         _keep!.AppendTo(scene); _land!.AppendTo(scene); _stone!.AppendTo(scene); if (!world.Facts.Contains("chapel-open")) _door!.AppendTo(scene); _gate.Draw(scene, sight, sight.Blend); _tower.Draw(scene, sight, sight.Blend);
         _traces!.Draw(scene, sight.Eye);
@@ -35,8 +35,14 @@ internal sealed partial class Outside : Place
         foreach (var c in Ward.Candles) sight.Fires.Add(new(Flame.Candle, c + new Vector3(0, Kit.Wick(c), 0)));
     }
 
-    /// <summary>Deep in the crypt, and in the hall while its vault still holds, nothing of the outside can be seen.</summary>
-    private static bool Hidden(World world, Vector3 eye) => eye.Y < -1 && eye.Z < StairNorth - 5 && eye.Z > CryptNorth - 1 || eye.Z < HallSouth - 2 && eye.Z > HallNorth && Abs(eye.X) < HallHalf && eye.Y < HallTall && world.Level.Holes.Count == 0;
+    /// <summary>Deep in the crypt, and in the hall and on its stairs while its vault still holds, nothing of the outside can be seen.</summary>
+    private static bool Hidden(World world, in Sight sight)
+    {
+        var eye = sight.Eye; if (eye.Y < -1 && eye.Z < StairNorth - 5 && eye.Z > CryptNorth - 1) return true;
+        if (world.Level.Holes.Count > 0 || eye.Z < HallNorth || eye.Y > HallTall) return false;
+        // On the stairs one can still look back into the chapel, and up through its roof.
+        return eye.Z < HallSouth - 2 ? Abs(eye.X) < HallHalf : eye.Z < ChapelNorth - 1 && Abs(eye.X) < AnteHalf && eye.Y > -.5f && sight.Forward.Z < -.8f;
+    }
 
     private void Build()
     {

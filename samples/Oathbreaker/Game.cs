@@ -31,6 +31,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly List<Fire> _fires = [];
     // One scene for the whole game, so that the hosts keep shadow maps between frames.
     private readonly Scene _scene = new();
+    private readonly DetailStream _details = new() { GpuBytes = 192L << 20, CpuBytes = 24L << 20, Ahead = 15 }; private Vector3 _drawnFrom;
     private readonly Player _player = new();
     private readonly Bodies _bodies = new();
     private readonly Smear _smear = new();
@@ -62,7 +63,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (_tale.Moved) LookNorth();
         if (_tale.Still) { Announce(); return; }
         _tale.Perform();
-        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way));
+        _world.Advance(_tale.Will ?? Spar.Play(_world) ?? _player.Read(_world, input, _eye.Way)); Studio.Hammer(_world);
         if (!Unseen && (long)Tick >= Studio.Seen) _bodies.Tick(_world, Night.Air(_world.Hero.Feet, _world.Tick)); _smear.Tick(_world); _night.Tick(_world);
         _tale.Marked = _player.Lock; _tale.Follow(input);
         if (_tale.Moved) LookNorth();
@@ -72,7 +73,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             if (_tale.Covered) _eye.Behind(_world.Hero); else _eye.Tick(_world, _player.Watched ?? (Spar.Playing ? _world.Hero.Target : null), (float)-input.LookX, (float)-input.LookY);
             _camera.Tick(new(_world.Hero.Feet)); _camera.Show(_eye.Pose);
         }
-        _tale.Direct(_camera); Studio.Prompt(_world); Studio.Hammer(_world); Studio.Perform(_world);
+        _tale.Direct(_camera); Studio.Prompt(_world); Studio.Perform(_world);
         Announce();
     }
 
@@ -147,6 +148,8 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
         if (Studio.Eye != null) scene.ViewProjection = pose.ViewProjection(aspect, .05f, 900);
+        // Fine detail loads as the camera moves. A cut to another place waits for it, so that nothing pops up there.
+        _details.Wait = drawn == 1 || Vector3.DistanceSquared(pose.Eye, _drawnFrom) > 9; _drawnFrom = pose.Eye; scene.Details = _details;
         _night.Light(scene, _world, sight);
         scene.DepthOfField = Studio.Eye == null ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
