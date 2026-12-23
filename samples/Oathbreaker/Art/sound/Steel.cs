@@ -187,16 +187,6 @@ static class Steel
         return y.Drive(1.5).Walls(dice, .06);
     }
 
-    /// <summary>Nothing but the weight behind a hard blow. It lies under the flesh or the mail.</summary>
-    public static double[] Impact(Dice dice)
-    {
-        // A drop into the deep, the crunch right at its head, and air pushed out of the way.
-        var y = Dsp.New(.6);
-        y.Mix(Weight(dice, 165, 41, .16, .5, .7), 0, 1); y.Mix(Weight(dice, 92, 34, .22, .55, .2), .006, .8);
-        y.Mix(Snap(dice, 180, 1900, .020, .09).Level(1), 0, .5); y.Mix(Dsp.Pink(.2, dice).Low(420).Shape(t => Exp(-t / .045)).Level(1), .008, .45);
-        return y.Level(1).Drive(1.7).Low(3200).Fade(.0005, .12);
-    }
-
     /// <summary>Steel on a body in armour: a plate that dents, mail that grates and the weight behind it.</summary>
     public static double[] Mail(Dice dice, double force)
     {
@@ -256,4 +246,49 @@ static class Steel
         y.Mix(Dsp.Ring(Chatter(dice, .2, 9, .05, .00008), 1, Blade(dice, .92, .1, .5)).Level(1), .34, .24);
         return y.Drive(1.4).Walls(dice, .14);
     }
+
+    // ---------------------------------------------------------------- the weight of a heavy blow
+
+    /// <summary>
+    /// What lies under a blow that a big man puts his whole body into: the air is beaten out of a chest, and the floor takes the rest.
+    /// Its lowest note falls as it dies, and enough of it lies above 100 Hz that a small speaker has something to play.
+    /// </summary>
+    public static double[] Thud(Dice dice, double force)
+    {
+        double seconds = .7, top = dice.Between(150, 185), floor = dice.Between(50, 58), phase = .9; var y = Dsp.New(seconds); var fall = Dsp.New(seconds);
+        for (int i = 0; i < fall.Length; i++) { double t = (double)i / Dsp.Rate; phase += Tau * (floor + (top - floor) * Exp(-t / .028)) / Dsp.Rate; fall[i] = Sin(phase) * Exp(-t / (.07 + .05 * force)); }
+        y.Mix(fall.Drive(2.2).Level(1), 0, .62).Mix(Weight(dice, 330, 74, .04 + .03 * force, .5, .9), 0, .95);
+        // The breath of the blow: a dull burst that opens and closes at once.
+        y.Mix(Dsp.Pink(.3, dice).Band(dice.Between(330, 430), .7).Shape(t => Min(1, t / .001) * Exp(-t / .026)).Level(1), 0, .85).Mix(Snap(dice, 500, 3600, .004), 0, .7);
+        return y.Drive(1.7).Walls(dice, .08).Low(4200);
+    }
+
+    /// <summary>Plate that gives way: it buckles in a few jumps, each with a new low note, while its edges grate over the mail below.</summary>
+    public static double[] Dent(Dice dice)
+    {
+        double seconds = .9, lowest = 170 * dice.Between(.85, 1.2), at = 0, gap = dice.Between(.012, .02); var y = Dsp.New(seconds); int jumps = 3 + dice.Pick(3);
+        for (int i = 0; i < jumps; i++)
+        {
+            // A dent makes the sheet stiffer around it, so each jump sounds higher and shorter than the last.
+            y.Mix(Dsp.Ring(Chatter(dice, .02, 2, .003, .00018), .5, Plate(dice, lowest * Pow(1.32, i) * dice.Between(.94, 1.06), .15 / (1 + .35 * i), 60)).Level(1), at, .9 * Pow(.68, i) * dice.Between(.8, 1.2)); at += gap; gap *= dice.Between(1.1, 1.8);
+        }
+        var grate = Dsp.New(.26); double g = 0; while (g < .22) { grate.Push(g, dice.Between(.00008, .0003), dice.Gauss() * Pow(1 - g / .23, 1.6)); g += dice.Between(.0006, .0042); }
+        y.Mix(Dsp.Ring(grate, .4, Plate(dice, 620, .05, 40)).Level(1), .008, .5).Mix(Rings(dice, .26, 280, t => Exp(-t / .08)).Level(1), .01, .24).Mix(Snap(dice, 600, 5200, .003), 0, .5);
+        return y.Drive(1.7).Walls(dice, .1).Low(8500);
+    }
+
+    /// <summary>A big man in plate winds himself up: straps and leather tighten, faster and higher until he lets go, and the plates ride up on each other.</summary>
+    public static double[] Strain(Dice dice, double seconds)
+    {
+        var y = Dsp.New(seconds + .1); var creak = Dsp.New(seconds); double at = .01, gap = dice.Between(.011, .015), wander = 1;
+        while (at < seconds - .02) { double u = at / seconds; wander = Math.Clamp(wander * dice.Between(.93, 1.075), .7, 1.4); creak.Push(at, .0005, (.25 + .75 * dice.Unit()) * Pow(Sin(PI * Pow(u, 1.4)), 1.1)); at += gap * wander * (1 - .55 * u); }
+        double body = dice.Between(.85, 1.2); y.Mix(Dsp.Ring(creak, seconds + .1, [new(290 * body, .03, .8), new(520 * body, .024, 1), new(940 * body, .018, .8), new(1650 * body, .012, .5), new(2700 * body, .008, .25)]).Level(1), 0, .95);
+        y.Mix(Rings(dice, seconds, 190, t => Pow(Sin(PI * Min(1, t / seconds)), 1.5)).Level(1), 0, .20);
+        for (int i = 0, n = 2 + dice.Pick(3); i < n; i++) y.Mix(Dsp.Ring(Chatter(dice, .014, 2, .004, .00016), .24, Plate(dice, 430 * Pow(2.6, dice.Unit()), .09, 50)).Level(1), seconds * dice.Between(.15, .85), dice.Between(.07, .2));
+        // The sleeve and the coat of mail move with him.
+        y.Mix(Gust(dice, seconds, 160, 700, .7).Level(1), 0, .2); return y.High(130).Low(7500).Fade(.01, .06);
+    }
+
+    /// <summary>The weight of a big man on one foot. It lies under the sound of the ground he steps on.</summary>
+    public static double[] Tread(Dice dice) => Dsp.New(.34).Mix(Weight(dice, 150, 52, .035, .3, .5), 0, 1).Mix(Dsp.Pink(.1, dice).Band(210, .8).Shape(t => Min(1, t / .004) * Exp(-t / .02)).Level(1), .004, .4).Drive(1.3).Low(900).Fade(.001, .05);
 }

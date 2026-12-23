@@ -10,7 +10,7 @@ namespace MantisProject;
 /// changes nothing in the world, so a run is the same with and without it.
 /// <para>Cues it knows, with strength from 0 to 1 and beyond, and who for the one who does it or takes it:</para>
 /// <list type="bullet">
-/// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
+/// <item>swing (its air is led by the move itself, see Coil), clash (a guard holds), block, clang, thud and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
 /// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
 /// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, timber, dishes, tear, glass, flame, burn, ash, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
@@ -62,7 +62,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); _coils.Clear(); _airs.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -72,7 +72,7 @@ internal sealed class Soundscape
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
-        Unveil(world); Follow(world); Score(world); Muffle(world.Hero);
+        Unveil(world); Follow(world); Coil(world); Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
         if (Audition) Demonstrate(world); if (Logs) Tell(world);
     }
@@ -83,8 +83,8 @@ internal sealed class Soundscape
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
         // What nobody can hear at the moment costs nothing. In a browser all of this runs beside the game.
         _ears.Enabled = _ears.Cutoff < Clear; _air.Enabled = _air.Cutoff < Clear; _score.Enabled = _score.Cutoff < Clear; _clear.Enabled = _stone.Enabled = _clock < _spokenUntil + 6 * 60;
-        // While somebody speaks, steel and wind step back a little too.
-        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .5f * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
+        // While somebody speaks, steel and wind step back a little too. In a fight steel does so only half as far, because blows have to be felt.
+        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - (.5f - .2f * _fight) * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
     }
 
     public void Loops(World world, AudioLoops loops)
@@ -102,6 +102,29 @@ internal sealed class Soundscape
             if (touch.At == _show.At && touch.Scene == scene && (touch.Who == "hero" ? world.Hero : world.Foes.Find(f => f.Id == touch.Who)) is { } who)
                 Play(touch.Family == "step" ? "step_" + Rooms.Under(who.Feet) : touch.Family, touch.Family.StartsWith("step", StringComparison.Ordinal) ? who.Feet : who.Middle, touch.Volume, touch.Family == "cloak" ? 12 : 5, touch.Family == "cloak" ? 160 : 60, touch.Pitch, .04f, 4);
     }
+
+    // A blade is loudest where it is fastest, and that is where it lands. So its rush of air begins before the cut does,
+    // the slower the blow the longer. A man in plate is heard even before that: his straps tighten while he swings back.
+    private void Coil(World world)
+    {
+        foreach (var who in world.Fighters)
+        {
+            var (move, was) = _coils.GetValueOrDefault(who.Id); if (who.Motion is not { Cuts.Length: > 0 } now) { if (move != null) _coils.Remove(who.Id); continue; }
+            if (!ReferenceEquals(move, now) || who.At < was) was = 0; _coils[who.Id] = (now, who.At); var kind = Kind(who.Id); int free = 1;
+            foreach (var cut in now.Cuts)
+            {
+                float force = cut.Damage / 20; int first = free, lands = cut.From + 2; free = cut.To + 1; if (cut.With != null) continue;
+                int pull = Math.Max(1, cut.From - 27); if (kind != Body.Flesh && first == 1 && cut.From >= 13 && was < pull && who.At >= pull) Play("strain", who.Middle, (who.Id == "hero" ? .5f : .38f) + .25f * Min(1.6f, force), 3.5f, 24, 1.12f - .1f * Min(2, force), .05f, 1, dull: 4000);
+                // While he holds a blow back, or falls toward it, its air has to wait too.
+                int waits = now.Charge.Most > 0 ? now.Charge.At : now.Falls; if (waits > 0 && waits < cut.From) first = waits + 1; int room = lands - first;
+                var (air, takes) = room < 7 || force < .8f ? ("swing_light", 7) : kind == Body.Radu || force > (who.Id == "hero" ? 1.7f : 1.3f) ? ("swing_great", 17) : force > .95f ? ("swing_long", 16) : ("swing_heavy", 12);
+                // Where there is too little time, it begins in the middle of its rise.
+                float from = lands - Min(takes, Math.Max(room, 1)); bool wood = kind == Body.Flesh; if (was >= from || who.At < from) continue;
+                Play(air, who.Joint(Rig.Sword).Position, (wood ? .4f : .5f) + .4f * Min(1, force), 4, 40, wood ? .82f : 1, .05f, who.Id == "hero" ? 2 : 1, skip: (takes - (lands - from)) / 60); _airs[who.Id] = _clock;
+            }
+        }
+    }
+    private readonly Dictionary<string, (Move? Move, float At)> _coils = []; private readonly Dictionary<string, int> _airs = [];
 
     // He opens his cloak when he stops being polite.
     private void Unveil(World world)
@@ -154,10 +177,11 @@ internal sealed class Soundscape
     // ---------------------------------------------------------------- playing
 
     /// <summary>Play the next take of a family at a place. Reach is the distance up to which it keeps its full strength.</summary>
-    private void Play(string family, Vector3 at, float volume = 1, float reach = 4, float far = 60, float pitch = 1, float vary = .05f, int priority = 0, int delay = 0, float dull = 5000, AudioGroup group = AudioGroup.Effects)
+    private void Play(string family, Vector3 at, float volume = 1, float reach = 4, float far = 60, float pitch = 1, float vary = .05f, int priority = 0, int delay = 0, float dull = 5000, AudioGroup group = AudioGroup.Effects, float skip = 0)
     {
-        if (volume <= .001f || _takes.Next(family) is not var (clip, chance)) return;
-        var sound = new SpatialSound(clip, at, Min(1, volume), reach, far, group, pitch * Pow(1 + vary, 2 * chance - 1)) { Priority = priority, DistanceLowPass = dull };
+        // Beyond its reach a sound is silent, but it would still cost a voice.
+        if (volume <= .001f || Vector3.Distance(at, _ear) > far + 2 || _takes.Next(family) is not var (clip, chance)) return;
+        var sound = new SpatialSound(clip, at, Min(1, volume), reach, far, group, pitch * Pow(1 + vary, 2 * chance - 1)) { Priority = priority, DistanceLowPass = dull, StartOffset = skip };
         if (delay > 0) _later.Add((_clock + delay, sound)); else _now.Add(_rooms.Place(sound, _ear));
     }
     private void Touch(string family, float volume, float pitch = 1) { if (_takes.Next(family) is var (clip, chance)) _now.Add(new(clip, null, volume, Group: AudioGroup.UI, Pitch: pitch * (.98f + .04f * chance)) { Priority = 15 }); }
@@ -185,7 +209,7 @@ internal sealed class Soundscape
         {
             case "swing":
                 bool claw = Of(cue.Who, "strigoi"), wood = Of(cue.Who, "thrall");
-                Play(claw ? "swing_claw" : s > 1.3f || kind == Body.Radu ? "swing_great" : s > .95f ? "swing_heavy" : "swing_light", at, (wood ? .4f : .5f) + .4f * Min(1, s), 4, 40, wood ? .82f : 1, .07f, rank);
+                if (cue.Who == null || _clock - _airs.GetValueOrDefault(cue.Who, -99) > 24) Play(claw ? "swing_claw" : s > 1.3f || kind == Body.Radu ? "swing_great" : s > .95f ? "swing_heavy" : "swing_light", at, (wood ? .4f : .5f) + .4f * Min(1, s), 4, 40, wood ? .82f : 1, .07f, rank);
                 if (!claw && kind != Body.Flesh) Play("harness", at, .30f, 4, 25);
                 if (s > 1.1f || Chance(hero ? .3f : .5f)) Throat(cue.Who, "effort", at, .30f + .35f * Min(1.2f, s));
                 break;
@@ -196,21 +220,19 @@ internal sealed class Soundscape
                 if (shield) Play("shield", at, .6f + .4f * Min(1, s), 5, 70, steel ? 1 : 1.12f, priority: 3);
                 if (steel && (!shield || s > .8f)) Play(s > .95f ? "clash_heavy" : "clash", at, shield ? .35f : .55f + .4f * Min(1, s), 5, 90, priority: 3);
                 if (s > .9f) Throat(cue.Who, "effort", at, .5f, 3);
-                break;
+                Slam(at, .7f * s, false); break;
             case "block": Play("shield", at, .6f + .4f * Min(1, s), 5, 70, priority: 3); if (s > .7f) Play("clash", at, .3f, 5, 60, priority: 1); break;
             case "clang": Play("clash", at, .8f, 5, 80, .86f, priority: 2); Play("rubble", at, .25f, 4, 30, 1.5f); break;
-            case "thud": Play("impact", at, Math.Clamp(.35f + .3f * s, 0, 1), 6, 60, .9f, priority: 3); Play("clash", at, .30f, 4, 60, .70f); Play("rubble", at, .22f, 4, 30, 1.35f); break;
+            case "thud": Play("thud", at, Math.Clamp(.35f + .3f * s, 0, 1), 6, 60, .9f, priority: 3); Play("clash", at, .30f, 4, 60, .70f); Play("rubble", at, .22f, 4, 30, 1.35f); break;
             case "scrape": Play("draw", at, .30f + .3f * s, 4, 40, .8f, .12f); break;
             case "parry": Parry(at); _music.Hush(.5f); Throat(cue.By, "hurt", at, .5f, 5); break;
             // Without a fighter it is a pillar that breaks.
             case "break" when cue.Who == null: goto case "collapse";
-            case "break": Play("break", at, 1, 6, 100, priority: 5); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
+            case "break": Play("break", at, 1, 6, 100, priority: 5); Slam(at, 1.4f, false); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
             case "hit":
-                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s) - .07f * Math.Clamp(s - 1, 0, 1), priority: 4);
+                Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s) - .07f * Math.Clamp(s - 1, 0, 1), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
                 // A blow with a whole body behind it is felt in the stomach.
-                if (s > .95f) Play("impact", at, Math.Clamp(.30f + .35f * s, 0, 1), 6, 60, 1.12f - .12f * Min(2.2f, s), priority: 4);
-                if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
-                if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
+                Slam(at, s, kind != Body.Flesh); if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
                 break;
             case "evade": Play("swing_shield", at, .35f, 4, 25, 1.15f); break;
             case "raise": Play("harness", at, .4f, 4, 22, 1.05f); break;
@@ -293,6 +315,13 @@ internal sealed class Soundscape
         }
     }
 
+    // The body behind a blow. A light cut has none, and the hardest ones push even the music aside for a moment.
+    private void Slam(Vector3 at, float force, bool plate)
+    {
+        if (force < .7f) return; float weight = Min(1, (force - .7f) / 1.5f);
+        Play("thud", at, .5f + .5f * weight, 6, 75, 1.12f - .16f * weight, .05f, 5); if (plate) Play("dent", at, .3f + .45f * weight, 5, 55, 1.1f - .14f * weight, .06f, 3); if (force > 1.6f) _music.Hush(.55f);
+    }
+
     // Parries in a row play the first notes of the oath. Wait too long and the oath begins again.
     private void Parry(Vector3 at)
     {
@@ -317,7 +346,9 @@ internal sealed class Soundscape
     private void Step(Vector3 at, float strength, string? who)
     {
         bool hero = who is null or "hero", bare = Of(who, "strigoi"); var kind = Kind(who); float volume = (hero ? .62f : bare ? .35f : .5f) * (.45f + .55f * Min(1.2f, strength));
-        Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : 1, .06f, dull: 3500);
+        Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : hero ? .93f : 1, .06f, dull: 3500);
+        // The knight is a big man in full plate, and the ground knows it.
+        if (kind != Body.Flesh && Vector3.Distance(at, _ear) < 14) Play("tread", at, volume * (hero ? 1.1f : .7f), 4, 26, kind == Body.Radu ? .9f : 1, .07f, dull: 3000);
         // Radu wears no plates but feathers of black steel, and they whisper.
         if (kind == Body.Radu) Play("feathers", at + Vector3.UnitY, .4f + .5f * volume, 4, 26, 1, .08f, dull: 4500); else if (kind != Body.Flesh) Play("harness", at, volume * .5f, 4, 24, 1, .08f, dull: 4000);
         if (hero) _stepTick = _clock;
