@@ -631,7 +631,7 @@ internal sealed class View
                 Clouds = new CloudLayer { Coverage = .31f, Base = 150, Thickness = 40, FeatureSize = 70, Wind = new(3.2f, 1.2f), Density = .05f, Shadow = .62f * (1 - night) }
             },
         };
-        sky.Apply(scene, .12f - .32f * night);
+        sky.Apply(scene, .12f + .5f * Smooth((hour - 15) / 2) * (1 - night) - .32f * night);
         float open = game.Lands - 1 + Smooth((tick - game.LandTick) / 170);
         if (game.LandTick < 0) open = game.Lands;
         _globals["mood"] = new(night, time, Math.Clamp(open, 1, 3), exposure);
