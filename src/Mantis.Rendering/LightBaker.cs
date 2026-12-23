@@ -281,20 +281,28 @@ public static class LightBaker
 
     internal readonly record struct ProbeGrid(Vector3 Min, Vector3 Spacing, (int X, int Y, int Z) Count, float Reach)
     {
+        public long Probes => (long)Count.X * Count.Y * Count.Z;
         public Vector3 Position(int index) => Min + Spacing * new Vector3(index % Count.X, index / Count.X % Count.Y, index / (Count.X * Count.Y));
     }
 
     private static ProbeGrid Grid(LightBake bake)
     {
         if (bake.ProbeVolume is not { } box) return default;
+        var grid = Grid(box, bake.ProbeSpacing);
+        if (grid.Probes > MaxProbes)
+            throw new ArgumentException($"Light bake '{bake.Id}': the probe volume needs {grid.Probes} probes, more than {MaxProbes}. Raise ProbeSpacing or shrink ProbeVolume.");
+        return grid;
+    }
+
+    /// <summary>Probes over a box, no further apart than a spacing. The caller limits their number.</summary>
+    internal static ProbeGrid Grid(BatchBounds box, float distance)
+    {
         var size = box.Max - box.Min;
         int x = Count(size.X), y = Count(size.Y), z = Count(size.Z);
-        if ((long)x * y * z > MaxProbes)
-            throw new ArgumentException($"Light bake '{bake.Id}': the probe volume needs {(long)x * y * z} probes, more than {MaxProbes}. Raise ProbeSpacing or shrink ProbeVolume.");
         var spacing = new Vector3(x > 1 ? size.X / (x - 1) : 1, y > 1 ? size.Y / (y - 1) : 1, z > 1 ? size.Z / (z - 1) : 1);
         return new(box.Min, spacing, (x, y, z), 1.5f * spacing.Length());
 
-        int Count(float extent) => (int)Math.Min(MaxProbes, MathF.Ceiling(extent / bake.ProbeSpacing - .001f)) + 1;
+        int Count(float extent) => (int)Math.Min(MaxProbes, MathF.Ceiling(extent / distance - .001f)) + 1;
     }
 
     private static float RadicalInverse(uint i)

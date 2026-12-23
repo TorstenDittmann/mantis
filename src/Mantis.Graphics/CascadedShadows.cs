@@ -93,6 +93,7 @@ public partial class GpuHost
         var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
+        else if (_liveLight != null && _environmentMap != null) BakedLight.Write(baked, _environmentMap, _liveLight.Grid, _liveLight.Size.Width);
         _skyLight.CopyTo(_fragmentData, tail);
         _weather.Heights.CopyTo(_fragmentData, tail + SkyLightFloats);
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());

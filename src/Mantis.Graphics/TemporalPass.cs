@@ -43,7 +43,7 @@ public partial class GpuHost
     public Vector2 TemporalJitter => _temporalActive ? _temporal.Jitter : Vector2.Zero;
 
     /// <summary>
-    /// Start a new temporal history and jump automatic exposure to its metered value on the next
+    /// Start a new temporal history and jump automatic exposure to its metered value and live light to its settled one on the next
     /// frame, for example after a replay seek. Camera cuts use <see cref="Scene.CameraShot"/>
     /// instead. Resizes reset the history automatically.
     /// </summary>
@@ -52,6 +52,7 @@ public partial class GpuHost
         _temporal.Invalidate();
         _reflections.Invalidate();
         _exposureHistory.Invalidate();
+        _livePlan.Reset();
     }
 
     /// <summary>

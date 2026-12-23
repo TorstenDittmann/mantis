@@ -288,6 +288,9 @@ jobs:
       - name: Walk from sunlight into a room with baked light and check bounce color, leaks, seams and a repaint
         if: matrix.shard == 'weather'
         run: dotnet run tests/baked-light-smoke.cs
+      - name: Trace light probes on the GPU by day and by night and match a bake on Vulkan and WebGPU
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/live-light-smoke.cs
       - name: Compare independent samplers, UV channels, alpha coverage and image retirement
         if: matrix.shard == 'materials'
         run: dotnet run tests/mapped-smoke.cs

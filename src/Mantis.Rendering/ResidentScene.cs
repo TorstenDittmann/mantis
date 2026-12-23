@@ -445,6 +445,8 @@ internal sealed class ResidentPage(ResidentScene owner, Batch packed, ResidentBl
     internal readonly bool Occluder = occluder;
     // The distances at which the instances disappear, four to an entry, or null.
     internal readonly Vector4[]? Reaches = reaches;
+    // False for the coarser levels of a mesh with several.
+    internal readonly bool Finest = Array.TrueForAll(blocks, static b => b.From == 0);
     internal readonly bool Blends = Array.Exists(blocks, static b => b.Blend);
     internal readonly bool UsesDistance = reaches != null || Array.Exists(blocks, static b => b.Metric == RangeMetric.Distance &&
         (b.From != 0 || b.Until < float.MaxValue));

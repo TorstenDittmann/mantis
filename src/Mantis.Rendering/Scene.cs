@@ -454,6 +454,12 @@ public sealed class Scene
     /// tints it here. <see cref="DaySky.Frame.BakedTint"/> gives the value for a time of day.
     /// </summary>
     public Vector3 BakedLightTint { get; set; } = Vector3.One;
+    /// <summary>
+    /// Optional indirect light that follows the scene as it changes, in place of <see cref="BakedLight"/>. Requires
+    /// Lighting. PBR surfaces read its probes in place of the diffuse light of Environment. Keep one object and assign
+    /// it every frame. See docs/live-light.md.
+    /// </summary>
+    public LiveLight? LiveLight { get; set; }
     /// <summary>Up to 1024 local sources for PBR materials. Any of them may ask for a shadow. Assign before selecting visible clusters.</summary>
     public LocalLight[] LocalLights { get; set; } = [];
     /// <summary>

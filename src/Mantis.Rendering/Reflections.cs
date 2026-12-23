@@ -195,9 +195,9 @@ public sealed class EnvironmentAtlas
     public Half[] Pixels { get; }
     public int Width { get; }
     public int Height { get; }
-    /// <summary>Size of one environment tile when <see cref="Scene.BakedLight"/> shares the image, otherwise zero.</summary>
+    /// <summary>Size of one environment tile when <see cref="Scene.BakedLight"/> or <see cref="Scene.LiveLight"/> shares the image, otherwise zero.</summary>
     internal int Pitch { get; }
-    /// <summary>Where the baked light starts.</summary>
+    /// <summary>Where the baked or live light starts.</summary>
     internal (int X, int Y) Baked { get; }
     /// <summary>One for the scene environment plus one per probe.</summary>
     public int Layers { get; }
@@ -384,46 +384,57 @@ public sealed class ReflectionBuffer
 
     private EnvironmentAtlas? _atlas;
     private EnvironmentMap? _atlasEnvironment;
-    private BakedLight? _atlasBaked;
+    // The baked light, or the size of the room that live light fills on the GPU.
+    private object? _atlasBlock;
     private readonly List<EnvironmentMap> _atlasProbes = [];
 
     /// <summary>
-    /// The scene environment stacked with its probe maps and any baked light, or null without either. The
+    /// The scene environment stacked with its probe maps and any baked light or room for live light, or null without them. The
     /// same object is returned while the maps are unchanged, so hosts upload it once.
     /// </summary>
     public EnvironmentAtlas? Atlas(Scene scene)
     {
         ArgumentNullException.ThrowIfNull(scene);
         var map = scene.Environment?.Map;
-        var baked = scene.BakedLight;
+        var live = scene.Lighting.HasValue ? scene.LiveLight : null;
+        bool shared = live != null || scene.BakedLight != null;
+        bool kept = live != null ? _atlasBlock is (int w, int h) && (w, h) == live.Size : ReferenceEquals(scene.BakedLight, _atlasBlock);
         if (map == null)
         {
-            if (baked != null && _atlas != null && _atlasEnvironment == null && ReferenceEquals(baked, _atlasBaked)) return _atlas;
-            _atlas = baked == null ? null : new EnvironmentAtlas(baked.Pixels, baked.Width, baked.Height, 0);
-            _atlasBaked = baked;
+            if (shared && kept && _atlas != null && _atlasEnvironment == null) return _atlas;
+            _atlas = null;
+            if (shared)
+            {
+                var (block, width, height) = Block();
+                _atlas = new EnvironmentAtlas(block, width, height, 0);
+            }
+            _atlasBlock = live != null ? live.Size : scene.BakedLight;
             _atlasEnvironment = null;
             _atlasProbes.Clear();
             return _atlas;
         }
         var probes = scene.ReflectionProbes;
-        bool same = _atlas != null && ReferenceEquals(map, _atlasEnvironment) && ReferenceEquals(baked, _atlasBaked) && probes.Count == _atlasProbes.Count;
+        bool same = _atlas != null && ReferenceEquals(map, _atlasEnvironment) && kept && probes.Count == _atlasProbes.Count;
         for (int i = 0; same && i < probes.Count; i++) same = ReferenceEquals(probes[i].Map, _atlasProbes[i]);
         if (same) return _atlas;
         _atlasEnvironment = map;
-        _atlasBaked = baked;
+        _atlasBlock = live != null ? live.Size : scene.BakedLight;
         _atlasProbes.Clear();
         foreach (var probe in probes) _atlasProbes.Add(probe.Map);
-        if (baked != null) return _atlas = Share(map, probes, baked);
+        if (shared) return _atlas = Share(map, probes, Block());
         if (probes.Count == 0)
             return _atlas = new EnvironmentAtlas(map.Pixels, map.Width, map.Height, 1);
         var pixels = new Half[map.Pixels.Length * (probes.Count + 1)];
         map.Pixels.CopyTo(pixels, 0);
         for (int i = 0; i < probes.Count; i++) probes[i].Map.Pixels.CopyTo(pixels, map.Pixels.Length * (i + 1));
         return _atlas = new EnvironmentAtlas(pixels, map.Width, map.Height * (probes.Count + 1), probes.Count + 1);
+
+        (Half[] Pixels, int Width, int Height) Block() => live is { Size: var (w, h) }
+            ? (new Half[w * h * 4], w, h) : (scene.BakedLight!.Pixels, scene.BakedLight.Width, scene.BakedLight.Height);
     }
 
-    // Lit programs have no free texture slot, so baked light moves in beside or below the environment.
-    private static EnvironmentAtlas Share(EnvironmentMap map, List<ReflectionProbe> probes, BakedLight baked)
+    // Lit programs have no free texture slot, so baked or live light moves in beside or below the environment.
+    private static EnvironmentAtlas Share(EnvironmentMap map, List<ReflectionProbe> probes, (Half[] Pixels, int Width, int Height) baked)
     {
         int layers = probes.Count + 1, tall = map.Height * layers;
         long beside = (long)(map.Width + baked.Width) * Math.Max(tall, baked.Height), below = (long)Math.Max(map.Width, baked.Width) * (tall + baked.Height);
@@ -432,8 +443,8 @@ public sealed class ReflectionBuffer
         int width = right ? map.Width + baked.Width : Math.Max(map.Width, baked.Width);
         int height = right ? Math.Max(tall, baked.Height) : tall + baked.Height;
         if (width > limit || height > limit)
-            throw new ArgumentException($"The environment, reflection probes and baked light need a {width}x{height} image, more than {limit}. " +
-                "Lower TexelsPerMeter or the environment size.");
+            throw new ArgumentException($"The environment, reflection probes and baked or live light need a {width}x{height} image, more than {limit}. " +
+                "Lower TexelsPerMeter, raise the live light's spacing or lower the environment size.");
         var pixels = new Half[width * height * 4];
         Copy(map.Pixels, map.Width, 0, 0);
         for (int i = 0; i < probes.Count; i++) Copy(probes[i].Map.Pixels, map.Width, 0, map.Height * (i + 1));
