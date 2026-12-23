@@ -56,6 +56,7 @@ internal sealed class Player
         if (Lock == null && (act is Act.Light or Act.Heavy or Act.Bash || Held(PlayerButtons.Aim) || hero.Target is not { Alive: true })) hero.Target = Aimed(world, hero, move != default ? new(move.X, 0, move.Y) : hero.Heading);
         else if (Lock != null) hero.Target = Lock;
         bool faces = Lock != null || hero.Target is { Alive: true } near && Vector3.Distance(near.Feet, hero.Feet) < 4.5f && (hero.Doing == Doing.Moving && hero.Motion is { Cuts.Length: > 0 } || Held(PlayerButtons.Aim));
+        if (Held(PlayerButtons.Crouch) && pace == Pace.Walk) move *= .40f;
         return new(pace == Pace.Walk && move != default ? move / Max(.55f, move.Length()) * Min(1, move.Length() / .55f) : move, pace, faces ? hero.Target?.Middle : null, act, Held(PlayerButtons.Aim), (strikes || heavy) && (mine || !swings), Held(PlayerButtons.Jump), grows);
     }
 

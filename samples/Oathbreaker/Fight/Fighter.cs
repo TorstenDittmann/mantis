@@ -41,7 +41,7 @@ internal sealed class Fighter
     private readonly Feet _soles;
     private readonly Bone[] _bones, _before;
     private readonly JointPose[] _world = new JointPose[Rig.Count], _worldBefore = new JointPose[Rig.Count];
-    private readonly Vector3[] _last = new Vector3[3];
+    private readonly Vector3[] _last = new Vector3[6];
     private Pose _shown, _shownBefore; private Bridge _bridge; private bool _bridging; private float _bridgeFor = 3;
     private Spring _hips = new(3.4f, .55f), _lean = new(2.9f, .45f), _arm = new(4.5f, .5f), _shield = new(5, .5f);
     private Vector3 _root, _velocity; private float _calm = 1, _dash, _guardWeight, _seconds, _aimHeight;
@@ -353,7 +353,7 @@ internal sealed class Fighter
     private bool _covers;
     private bool Regrets => Motion is { Cuts.Length: > 0 } move && At < move.Yield;
 
-    private When Situation(in Intent will) => _guardUp > 0 || will.Guard ? When.Guard : will.Pace == Pace.Sprint && _soles.Speed > Kind.Run + .4f ? When.Sprint : When.Stand;
+    private When Situation(in Intent will) => _guardUp > 0 || will.Guard ? When.Guard : will.Pace == Pace.Sprint && _soles.Speed > Kind.Dashes ? When.Sprint : When.Stand;
 
     // Whoever would die of it is cut down. A lord who is to kneel is only run through.
     private Pair Finishes(Fighter victim) { var pair = Kind.Moves["riposte"].Pair!; return victim.Health <= pair.Damage && !victim.Kneels && Kind.Moves.TryGetValue("finish", out var last) ? last.Pair! : pair; }
@@ -436,8 +436,9 @@ internal sealed class Fighter
             float along = Vector3.Dot(Vector3.Normalize(want), Heading); speed *= sprint ? Math.Clamp(.4f + along * .6f, .35f, 1) : along > .5f ? 1 : float.Lerp(.72f, 1, Math.Clamp((along + 1) / 1.5f, 0, 1));
             if (_guardUp > 0) speed *= .55f;
         }
-        if (sprint) { Stamina -= .16f; _rest = Math.Max(_rest, 20); if (Stamina <= 0) _windedFor = 70; }
-        want *= speed * Kind.Scale; var change = want - _velocity; float most = (want == default ? 26 : 22) * Kind.Scale / 60; if (sprint && _soles.Speed > Kind.Run * .9f) most *= .55f;
+        // With no foe near, he has breath enough to run as far as he likes.
+        if (sprint && _calm < .5f) { Stamina -= .16f; _rest = Math.Max(_rest, 20); if (Stamina <= 0) _windedFor = 70; }
+        want *= speed * Kind.Scale; var change = want - _velocity; float most = (want == default ? Kind.Thrust.Down : Kind.Thrust.Up) * Kind.Scale / 60; if (sprint && _soles.Speed > Min(3.7f, Kind.Run * 1.5f)) most *= .55f;
         return change.Length() > most ? _velocity + Vector3.Normalize(change) * most : want;
     }
 
@@ -463,7 +464,7 @@ internal sealed class Fighter
         var level = world.Level; _velocity = own; go += away;
         // The push of a blow slides out as soon as the blow lets go.
         if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }
-        if (_up == null && (Doing == Doing.Moving || world.Hero == this && (Doing is Doing.Reeling or Doing.Broken || Doing == Doing.Free && _soles.Speed < Kind.Run + .4f && Target is { Alive: true } foe && Vector3.DistanceSquared(foe.Feet, Feet) < 30))) { go = Brink(level, go); if (go == default) _velocity = default; }
+        if (_up == null && (Doing == Doing.Moving || world.Hero == this && (Doing is Doing.Reeling or Doing.Broken || Doing == Doing.Free && _soles.Speed < Kind.Dashes && Target is { Alive: true } foe && Vector3.DistanceSquared(foe.Feet, Feet) < 30))) { go = Brink(level, go); if (go == default) _velocity = default; }
         if (_up is { } up)
         {
             // A leap follows its own height and not gravity.
@@ -673,7 +674,7 @@ internal sealed class Fighter
     private Vector3 Meeting(in Touch touch)
     {
         if (Kind.Paired) { var sword = _world[Rig.Sword]; return Vector3.Lerp(touch.At, sword.Position + Vector3.Transform(new(0, 0, .5f * Kind.Scale), sword.Rotation), .6f); }
-        var board = _world[Rig.Shield]; return Vector3.Lerp(touch.At, board.Position + Vector3.Transform(new(0, .05f, .06f * Kind.Scale), board.Rotation), .75f);
+        var board = _world[Rig.Shield]; return Vector3.Lerp(touch.At, board.Position + Vector3.Transform(new(0, .05f, .09f * Kind.Scale), board.Rotation), .75f);
     }
 
     /// <summary>The blade is beaten aside by a parry.</summary>
@@ -775,7 +776,7 @@ internal sealed class Fighter
     private void Finish(World world, in Intent will, float rate, bool carried)
     {
         float seconds = rate / 60; bool ready = Ready || Target is { Alive: true } foe && Vector3.Distance(foe.Feet, Feet) < 9 || Doing != Doing.Free || _guardUp > 0;
-        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Run + .5f ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
+        _calm = Turn.Damp(_calm, ready ? 0 : 1, ready ? .05f : .28f, seconds); _dash = Turn.Damp(_dash, _soles.Speed > Kind.Dashes ? 1 : 0, .09f, seconds); _guardWeight = Turn.Damp(_guardWeight, _guardUp > 0 ? 1 : 0, _guardUp > 0 ? .020f : .055f, 1 / 60f);
         var moved = (Feet - Before) * 60; bool busy = Doing == Doing.Moving && Motion is not { Walks: > 0 } || Doing is Doing.Reeling or Doing.Broken or Doing.Caught or Doing.Kneeling or Doing.Dead or Doing.Down;
         if (_climb is { Walks: false } up) for (int i = 0; i < 2; i++) { var (at, yaw, heel) = up.Foot(i); _soles.Put(i, at, yaw, heel); }
         else _soles.Step(world, this, _root, Yaw, moved, busy, !Motor.Grounded && (Doing == Doing.Falling || _up != null || Plunges), _calm, rate);

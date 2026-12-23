@@ -242,6 +242,34 @@ public sealed class ClothTests
     }
 
     [Fact]
+    public void ThickClothStopsSwingingAndStillKeepsUpWithItsWearer()
+    {
+        static float Hem(Cloth cloth) => Enumerable.Range(160, 16).Average(i => cloth.At(i).Z);
+        static float Top(Vector3 p) => p.Y == 0 ? 0 : float.PositiveInfinity;
+        (float Swing, float Trail) Walk(float settling)
+        {
+            var cloth = new Cloth(Sheet, Top, new() { Settling = settling });
+            float z = 0;
+            Vector3[] At() => Place(Sheet, Matrix4x4.CreateTranslation(0, 3, z));
+            for (int tick = 0; tick < 240; tick++) { z += 3 / 60f; cloth.Step(At()); }
+            float trail = z - Hem(cloth), swing = 0;
+            // The wearer stops at once. Two seconds later the cloth should hang still.
+            for (int tick = 0; tick < 240; tick++)
+            {
+                cloth.Step(At());
+                if (tick >= 120) swing = MathF.Max(swing, MathF.Abs(Hem(cloth) - z));
+            }
+            return (swing, trail);
+        }
+        var (free, streams) = Walk(0);
+        var (thick, trail) = Walk(4);
+        Assert.InRange(thick, 0, .05f);
+        Assert.True(thick < free / 3, $"{thick} against {free}");
+        // The air alone holds it back, and settling does not add to that.
+        Assert.InRange(trail, -.05f, streams + .05f);
+    }
+
+    [Fact]
     public void LeavingOutFarCollidersNeverChangesTheResult()
     {
         // The solver leaves out far limbs among the first 64 colliders and always asks the ones after them.
