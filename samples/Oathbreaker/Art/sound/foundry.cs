@@ -35,6 +35,11 @@ book.Takes("flesh", 8, (k, d) => Steel.Flesh(d, .6), -13.5);
 book.Takes("mail", 8, (k, d) => Steel.Mail(d, .6), -13);
 book.Takes("fall", 5, (k, d) => Steel.Fall(d), -13);
 book.Takes("harness", 10, (k, d) => Steel.Harness(d, k / 9.0).Low(6500), -24);
+book.Takes("thud", 7, (k, d) => Steel.Thud(d, .3 + .1 * k), -11.5, 3);
+book.Takes("dent", 7, (k, d) => Steel.Dent(d), -14, 3);
+book.Takes("strain", 8, (k, d) => Steel.Strain(d, d.Between(.34, .56)), -25, 3);
+book.Takes("tread", 7, (k, d) => Steel.Tread(d), -20, 3);
+book.Takes("swing_long", 7, (k, d) => Steel.Swing(d, d.Between(.44, .56), d.Between(31, 37), 1.25, .0060, d.Between(.56, .66), 2.6), -15);
 // ---------------------------------------------------------------- the ground
 book.Takes("step_snow", 9, (k, d) => Ground.Snow(d, .8), -22);
 book.Takes("step_stone", 9, (k, d) => Ground.Stone(d, .8), -21);

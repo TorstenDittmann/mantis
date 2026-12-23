@@ -62,7 +62,7 @@ internal sealed class Soundscape
         _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
-    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
+    private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick, _birdTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); _coils.Clear(); }
 
     /// <summary>Call once a tick, after the world and the camera moved. The ear is where the camera stands.</summary>
     public void Tick(World world, Vector3 ear, in Showing show = default)
@@ -72,7 +72,7 @@ internal sealed class Soundscape
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Tick <= _clock) { _now.Add(_rooms.Place(_later[i].Sound, ear)); _later.RemoveAt(i); }
         foreach (var cue in world.Cues) Hear(world, cue);
         if (!show.Paused && show.Phase == Phase.Play) { Walk(world); Live(world); }
-        Unveil(world); Follow(world); Score(world); Muffle(world.Hero);
+        Unveil(world); Follow(world); Coil(world); Score(world); Muffle(world.Hero);
         _ambience.Tick(_clock, world, ear, _fight, show, (family, at, volume, reach, far, pitch, dull) => { if (at is { } there) Play(family, there, volume, reach, far, pitch, 0, dull: dull, group: AudioGroup.Ambience); });
         if (Audition) Demonstrate(world); if (Logs) Tell(world);
     }
@@ -102,6 +102,23 @@ internal sealed class Soundscape
             if (touch.At == _show.At && touch.Scene == scene && (touch.Who == "hero" ? world.Hero : world.Foes.Find(f => f.Id == touch.Who)) is { } who)
                 Play(touch.Family == "step" ? "step_" + Rooms.Under(who.Feet) : touch.Family, touch.Family.StartsWith("step", StringComparison.Ordinal) ? who.Feet : who.Middle, touch.Volume, touch.Family == "cloak" ? 12 : 5, touch.Family == "cloak" ? 160 : 60, touch.Pitch, .04f, 4);
     }
+
+    // A man in plate is heard before he strikes: his straps tighten while he swings back, until the blade goes.
+    private void Coil(World world)
+    {
+        foreach (var who in world.Fighters)
+        {
+            var kind = Kind(who.Id); if (kind == Body.Flesh) continue;
+            var (move, was) = _coils.GetValueOrDefault(who.Id); if (move != who.Motion) was = 0; if (who.Motion == null && move == null) continue; _coils[who.Id] = (who.Motion, who.At); if (who.Motion == null) continue;
+            foreach (var cut in who.Motion.Cuts)
+            {
+                // The longest one takes half a second. A quick cut out of another one leaves no time for it.
+                int from = Math.Max(1, cut.From - 27); if (cut.From < 13 || was >= from || who.At < from) continue;
+                bool hero = who.Id == "hero"; float force = Min(1.4f, cut.Damage / 20); Play("strain", who.Middle, (hero ? .5f : .38f) + .3f * force, 3.5f, 24, 1.12f - .14f * force, .05f, 1, dull: 4000); break;
+            }
+        }
+    }
+    private readonly Dictionary<string, (Move? Move, float At)> _coils = [];
 
     // He opens his cloak when he stops being polite.
     private void Unveil(World world)
@@ -196,17 +213,17 @@ internal sealed class Soundscape
                 if (shield) Play("shield", at, .6f + .4f * Min(1, s), 5, 70, steel ? 1 : 1.12f, priority: 3);
                 if (steel && (!shield || s > .8f)) Play(s > .95f ? "clash_heavy" : "clash", at, shield ? .35f : .55f + .4f * Min(1, s), 5, 90, priority: 3);
                 if (s > .9f) Throat(cue.Who, "effort", at, .5f, 3);
-                break;
+                Slam(at, .7f * s, false); break;
             case "block": Play("shield", at, .6f + .4f * Min(1, s), 5, 70, priority: 3); if (s > .7f) Play("clash", at, .3f, 5, 60, priority: 1); break;
             case "clang": Play("clash", at, .8f, 5, 80, .86f, priority: 2); Play("rubble", at, .25f, 4, 30, 1.5f); break;
             case "scrape": Play("draw", at, .30f + .3f * s, 4, 40, .8f, .12f); break;
             case "parry": Parry(at); _music.Hush(.5f); Throat(cue.By, "hurt", at, .5f, 5); break;
             // Without a fighter it is a pillar that breaks.
             case "break" when cue.Who == null: goto case "collapse";
-            case "break": Play("break", at, 1, 6, 100, priority: 5); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
+            case "break": Play("break", at, 1, 6, 100, priority: 5); Slam(at, 1.4f, false); _music.Hush(.4f); Throat(cue.Who, "hurt", at, .8f, 6); break;
             case "hit":
                 Play(kind == Body.Flesh ? "flesh" : "mail", at, .65f + .35f * Min(1, s), 5, 45, 1.05f - .12f * Min(1, s), priority: 4); if (kind != Body.Flesh) Play("flesh", at, .4f * Min(1.5f, s), 4, 25, priority: 2);
-                if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
+                Slam(at, s, kind != Body.Flesh); if (s > .7f || Chance(.6f, 1)) Throat(cue.Who, "hurt", at, .45f + .3f * Min(1.2f, s), 2);
                 break;
             case "evade": Play("swing_shield", at, .35f, 4, 25, 1.15f); break;
             case "raise": Play("harness", at, .4f, 4, 22, 1.05f); break;
@@ -289,6 +306,13 @@ internal sealed class Soundscape
         }
     }
 
+    // The body behind a blow. A light cut has none, and the hardest ones push even the music aside for a moment.
+    private void Slam(Vector3 at, float force, bool plate)
+    {
+        float weight = Math.Clamp((force - .4f) / .9f, 0, 1); if (weight <= 0) return;
+        Play("thud", at, .3f + .65f * weight, 6, 75, 1.12f - .16f * weight, .05f, 5); if (plate) Play("dent", at, .2f + .5f * weight, 5, 55, 1.1f - .14f * weight, .06f, 3); if (force > 1.1f) _music.Hush(.55f);
+    }
+
     // Parries in a row play the first notes of the oath. Wait too long and the oath begins again.
     private void Parry(Vector3 at)
     {
@@ -313,7 +337,9 @@ internal sealed class Soundscape
     private void Step(Vector3 at, float strength, string? who)
     {
         bool hero = who is null or "hero", bare = Of(who, "strigoi"); var kind = Kind(who); float volume = (hero ? .62f : bare ? .35f : .5f) * (.45f + .55f * Min(1.2f, strength));
-        Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : 1, .06f, dull: 3500);
+        Play("step_" + Rooms.Under(at), at, volume, 4, 28, kind == Body.Radu ? .84f : bare ? 1.35f : kind == Body.Flesh ? 1.12f : hero ? .93f : 1, .06f, dull: 3500);
+        // The knight is a big man in full plate, and the ground knows it.
+        if (kind != Body.Flesh) Play("tread", at, volume * (hero ? 1.1f : .7f), 4, 26, kind == Body.Radu ? .9f : 1, .07f, dull: 3000);
         // Radu wears no plates but feathers of black steel, and they whisper.
         if (kind == Body.Radu) Play("feathers", at + Vector3.UnitY, .4f + .5f * volume, 4, 26, 1, .08f, dull: 4500); else if (kind != Body.Flesh) Play("harness", at, volume * .5f, 4, 24, 1, .08f, dull: 4000);
         if (hero) _stepTick = _clock;
