@@ -39,6 +39,16 @@ The CLI writes self-contained files under `Assets/Prepared/<sha256>.glb`. Each s
 
 The .NET path handles 8-bit RGB, RGBA and indexed PNGs directly. Palette entries without a `tRNS` value stay opaque. Packing still converts JPEGs to PNG. For JPEG, grayscale, packed 1/2/4-bit indexed, interlaced or other supported PNG inputs, install Pillow for the Python 3 interpreter on PATH. Verify with `python3 -I -c "from PIL import Image"` or `python -I` on Windows. Only offline preparation calls that interpreter. It converts to static RGBA8. Animated images and 16-bit RGB PNGs with a transparency key require re-export as static RGBA. The latter can lose alpha if two 16-bit colors become identical at 8 bits.
 
+### Load texture levels as needed
+
+With a [`textures`](preparation.md#prepare-large-textures) section, a scene can leave the sharper levels of its textures in the file until the camera needs them:
+
+```json
+{ "textures": {}, "scenes": { "entrance": { "source": "external/courtyard.gltf", "stream": true } } }
+```
+
+`prepare` measures how large each texture appears on the surface, so nothing else needs a setting. Set [`Scene.Details`](detail-streaming.md) on every frame. Without it the textures stay blurred. Geometry still loads whole. For dense geometry, import the file as a [scan](scans.md).
+
 ## Move a named node
 
 Use a [lit scene](materials.md#start-with-constant-factors). Mantis keeps glTF's right-handed, Y-up space and metre scale. System.Numerics uses row vectors, so the world matrix is local times parent. This example uses the doorway's authored hinge offset.

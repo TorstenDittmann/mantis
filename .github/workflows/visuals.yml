@@ -72,6 +72,11 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
+      - name: Install Pillow for the JPEG textures of the photo scan
+        if: matrix.shard == 'geometry'
+        run: |
+          sudo apt-get install -y python3-pil
+          python3 -I -c "import PIL"
       - run: dotnet build -c Release
       - name: Check rendered frames, wall edits and live keyboard play
         if: matrix.shard == 'input'
@@ -144,6 +149,9 @@ jobs:
       - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/detail-streaming-smoke.cs
+      - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/scan-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs

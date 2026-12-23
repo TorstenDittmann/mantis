@@ -65,7 +65,10 @@ public sealed class Mesh
     public UiTexture? Ui { get; init; }
     /// <summary>Optional independent samplers for a lit material. Requires Uv1, even when all maps use UV0.</summary>
     public SurfaceMaps? Maps { get; init; }
-    /// <summary>Immutable secondary coordinates, indexed like Vertices. Share the array across draws.</summary>
+    /// <summary>
+    /// Immutable secondary coordinates, indexed like Vertices. Share the array across draws. It can be longer than the
+    /// vertices, so meshes whose maps all use UV0 can share one array of zeros.
+    /// </summary>
     public Vector2[]? Uv1 { get; init; }
     /// <summary>
     /// Set on the meshes of a pose in <see cref="SkinningMode.Gpu"/>. Vertices then hold the shared bind
