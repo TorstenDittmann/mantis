@@ -99,14 +99,18 @@ public sealed class BakedLight
     public const int Floats = 16;
 
     /// <summary>Four vectors for lit.frag, with the place of <see cref="Pixels"/> in the shared atlas.</summary>
-    internal void Write(Span<float> data, EnvironmentAtlas atlas)
+    internal void Write(Span<float> data, EnvironmentAtlas atlas) => Write(data, atlas, Grid, Width, LightmapHeight, ProbeRow, TableRow);
+
+    /// <summary>The same block for any probes in this layout.</summary>
+    internal static void Write(Span<float> data, EnvironmentAtlas atlas, in LightBaker.ProbeGrid grid, int width,
+        int lightmapHeight = 0, int probeRow = 0, int tableRow = 0)
     {
         var v = MemoryMarshal.Cast<float, Vector4>(data);
         var (x, y) = atlas.Baked;
-        v[0] = new(x, y, Width, LightmapHeight);
-        v[1] = new(Grid.Min, ProbeRow);
-        v[2] = new(Grid.Spacing, TableRow);
-        v[3] = new(Grid.Count.X, Grid.Count.Y, Grid.Count.Z, atlas.Pitch);
+        v[0] = new(x, y, width, lightmapHeight);
+        v[1] = new(grid.Min, probeRow);
+        v[2] = new(grid.Spacing, tableRow);
+        v[3] = new(grid.Count.X, grid.Count.Y, grid.Count.Z, atlas.Pitch);
     }
 
     /// <summary>

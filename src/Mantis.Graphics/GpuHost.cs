@@ -299,6 +299,7 @@ public partial class GpuHost : IDisposable
             long before = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
             StretchTemporal(commands);
             Upload(commands, scene, plan);
+            UpdateLiveLight(commands, scene);
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
             ClearNewViewImages(commands);
@@ -979,6 +980,7 @@ public partial class GpuHost : IDisposable
             ReleaseUploads(closing: true);
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
+            ReleaseLiveLight(pipelines: true);
             ReleaseResidents();
             ReleaseLighting();
             ReleaseTarget(_postColor);

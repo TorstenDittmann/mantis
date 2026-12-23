@@ -550,6 +550,7 @@ public partial class GpuHost
         ReleaseEnvironment();
         ReleaseRetired();
         ReleaseSkins(pipeline: false);
+        ReleaseLiveLight(pipelines: false);
         ResetAreas(closing);
         foreach (var (key, buffer) in _buffers)
             if (closing || !Pin(key, buffer)) ReleaseGPUBuffer(_device, buffer.Handle);

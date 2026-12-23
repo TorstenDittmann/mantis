@@ -2,6 +2,8 @@
 
 [Environment lighting](environment-lighting.md) · [Local lights](local-lights.md) · [Reflections](reflections.md) · [Materials](materials.md)
 
+For rooms that change, see [live indirect light](live-light.md).
+
 Sunlight that enters a room bounces off the floor and the walls and picks up their color. Mantis traces that light once on the CPU and stores it. Static surfaces read it from lightmaps. Characters, doors and props read it from a grid of probes. The sun, shadows and local lights stay dynamic, so only the bounce is stored.
 
 ## Describe the light

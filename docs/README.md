@@ -27,6 +27,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
 - [Image-based lighting](environment-lighting.md), [reflection probes](reflections.md), screen-space reflections and ambient occlusion
+- [Live indirect light](live-light.md) from probes that the GPU traces while the game runs
 - [Baked indirect light](baked-light.md) with lightmaps for static surfaces and probes for moving objects
 - [Day and night](day-night.md): a physical sky, sun, moon, stars and exposure from the hour and the weather
 - [Fog](atmosphere.md), clouds, light shafts and [weather](weather.md) including rain, puddles, snow and lightning

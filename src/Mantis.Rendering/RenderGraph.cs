@@ -158,6 +158,11 @@ public static class RenderGraph
             throw new ArgumentOutOfRangeException(nameof(scene.SunLight), "Expected finite nonnegative sunlight.");
         if (!Light(scene.BakedLightTint))
             throw new ArgumentOutOfRangeException(nameof(scene.BakedLightTint), "Expected a finite nonnegative tint.");
+        if (scene.LiveLight != null)
+        {
+            if (!scene.Lighting.HasValue) throw new ArgumentException("Live light requires Scene.Lighting.");
+            if (scene.BakedLight != null) throw new ArgumentException("A scene draws with either Scene.LiveLight or Scene.BakedLight.");
+        }
         bool tinted = scene.SunLight != Vector3.One || scene.BakedLight != null && scene.BakedLightTint != Vector3.One;
         if (!Light(scene.HazeAway))
             throw new ArgumentOutOfRangeException(nameof(scene.HazeAway), "Expected a finite nonnegative haze color.");
@@ -346,10 +351,10 @@ public static class RenderGraph
             batch.Lightmap?.Validate(batch);
             if (batch.Mesh.Impostor != null && (batch.Passes & ~RenderPass.Color) != 0)
                 throw new ArgumentException("An impostor's card draws only in RenderPass.Color. Cast its shadow with Impostor.Shadow.");
-            if (scene.BakedLight != null && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
+            if ((scene.BakedLight != null || scene.LiveLight != null) && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !lit.ReadsBakedLight)
                 throw new ArgumentException($"Surface '{lit.Name}' was prepared before surface shaders could read " +
-                    "Scene.BakedLight. Run mantis prepare with the current SDK.");
+                    "Scene.BakedLight and Scene.LiveLight. Run mantis prepare with the current SDK.");
             if (tinted && batch.Mesh.Shading is { Shader: { Unlit: false } colored } && scene.Lighting.HasValue
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +

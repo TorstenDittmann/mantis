@@ -232,6 +232,26 @@ public static unsafe partial class Api
             to.Handle, to.Offset + destination.Offset, (size + 3u) & ~3u);
     }
 
+    /// <summary>Copy tight rows from the start of a buffer. Their length must be a multiple of 256 bytes.</summary>
+    public static void CopyGPUBufferToTexture(nint copyPass, nint source, in GPUTextureRegion destination)
+    {
+        var commands = Get<CopyPass>(copyPass).Commands;
+        var (buffer, texture) = (Get<Buffer>(source), Get<Texture>(destination.Texture));
+        var (rowBytes, rows) = Footprint(texture.Format, destination.W, destination.H);
+        if (rowBytes % 256 != 0) throw new ArgumentException("Expected rows of a multiple of 256 bytes.", nameof(destination));
+        var from = new N.TexelCopyBufferInfo
+        {
+            Buffer = Whole(buffer), Layout = new N.TexelCopyBufferLayout { Offset = 0, BytesPerRow = rowBytes, RowsPerImage = rows }
+        };
+        var to = new N.TexelCopyTextureInfo
+        {
+            Texture = texture.Handle, MipLevel = destination.MipLevel,
+            Origin = new N.Origin3D { X = destination.X, Y = destination.Y, Z = destination.Layer }, Aspect = N.TextureAspect.All
+        };
+        var size = new N.Extent3D { Width = destination.W, Height = destination.H, DepthOrArrayLayers = 1 };
+        W.CommandEncoderCopyBufferToTexture(commands.Encoder, &from, &to, &size);
+    }
+
     public static void CopyGPUTextureToTexture(nint copyPass, in GPUTextureLocation source, in GPUTextureLocation destination,
         uint w, uint h, uint d, bool cycle)
     {
