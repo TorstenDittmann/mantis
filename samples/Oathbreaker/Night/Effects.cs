@@ -215,9 +215,11 @@ internal sealed class Effects
     public void Air(Scene scene, in Sight sight, WindField wind)
     {
         float time = sight.Seconds; _air.Draw(scene);
-        _blasts.Wind = wind.At(sight.Eye) * .5f; _blasts.Advance(time); _blasts.Draw(scene); foreach (var light in _blasts.Lights()) sight.Lights.Add(light with { Scatter = .25f });
+        // Indoors the eye is used to the dark and sees everything up to twice as bright, but a flash must not blind it there.
+        float dim = MathF.Min(1, MathF.Pow(2.4f, .45f - (scene.HdrExposure ?? .45f)));
+        _blasts.Wind = wind.At(sight.Eye) * .5f; _blasts.Advance(time); _blasts.Draw(scene); foreach (var light in _blasts.Lights()) sight.Lights.Add(light with { Intensity = light.Intensity * dim, Scatter = .12f * dim });
         var glints = new List<Instance>();
-        foreach (var g in _glints) { float age = (time - g.Start) / g.Span; if (age is >= -.2f and < 1) glints.Add(new(g.Place, new(g.Kind, Max(age, 0), g.Seed, g.Strength))); }
+        foreach (var g in _glints) { float age = (time - g.Start) / g.Span; if (age is >= -.2f and < 1) glints.Add(new(g.Place, new(g.Kind, Max(age, 0), g.Seed, g.Strength * dim))); }
         if (glints.Count > 0) scene.Batches.Add(new(_glint, [.. glints]) { Passes = RenderPass.Transparent });
     }
 

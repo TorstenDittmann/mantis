@@ -151,7 +151,7 @@ internal sealed class Night
         const float x = (TowerWest + TowerEast) / 2, z = (TowerNorth + TowerSouth) / 2; float near = 1 - Skies.Smooth(1, 6, Vector3.Distance(sight.Eye, Vector3.Clamp(sight.Eye, new(TowerWest, Walk, TowerNorth), new(TowerEast, TowerTop, TowerSouth)))); if (near <= 0) return;
         var from = new Vector3(x + .8f, TowerTop - 3, z - .6f); var way = Vector3.Normalize(new Vector3(x - .3f, Walk, z + .3f) - from);
         sight.Lights.Add(LocalLight.Spot(from, light * (near * 420), 24, way, .09f, .17f, true) with { Scatter = 1.1f });
-        sight.Lights.Add(LocalLight.Point(new(x, Walk - 3.2f, z), light * (near * 9), 16) with { Scatter = 0, Specular = 0 });
+        sight.Lights.Add(LocalLight.Point(new(x, Walk - 3.2f, z), light * (near * 15), 18) with { Scatter = 0, Specular = 0 });
     }
 
     // The ward's snow throws the moonlight back up at the walls, brightest at their feet. Its lamps lie deep below the ground, so nobody comes near one, and
