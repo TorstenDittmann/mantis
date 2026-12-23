@@ -20,12 +20,13 @@ internal sealed class Pack
     private readonly World _world; private int _tick = -1; private readonly PhysicsBox[] _solids;
     private NavMesh? _map; private NavCrowd? _crowd; private readonly Dictionary<Fighter, int> _walkers = []; private readonly Dictionary<Fighter, (Vector3 Goal, int Since)> _goals = [];
     private readonly List<(Fighter Who, int Since)> _turns = []; private readonly Dictionary<Fighter, (float Score, int Waits, int Asked)> _asks = []; private int _rest;
-    private readonly List<Noise> _noises = [], _told = [];
+    private readonly List<(Noise Sound, float Stirs)> _noises = [], _told = [];
     private readonly Random _luck = new(1476);
 
     private Pack(World world) { _world = world; _solids = [.. world.Level.Solids]; }
 
-    public IReadOnlyList<Noise> Noises => _noises;
+    /// <summary>What can be heard in this tick, and how much more than a step it stirs somebody who sleeps.</summary>
+    public IReadOnlyList<(Noise Sound, float Stirs)> Noises => _noises;
     /// <summary>How many may strike at the same time.</summary>
     public int Most { get; set; } = 2;
 
@@ -38,15 +39,15 @@ internal sealed class Pack
     // ------------------------------------------------------------------ noises
 
     /// <summary>A call that the others hear, such as a shriek.</summary>
-    public void Call(Vector3 at, float radius) => _told.Add(new(at, radius, _tick));
+    public void Call(Vector3 at, float radius) => _told.Add((new(at, radius, _tick), 4));
 
     private void Listen()
     {
         _noises.Clear(); _noises.AddRange(_told); _told.Clear(); var hero = _world.Hero;
-        foreach (var cue in _world.Cues)
+        foreach (var cue in _world.Echoes.Concat(_world.Cues))
         {
             float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "bones" => 3 + 11 * cue.Strength, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
-            if (far > 0 && (cue.Who == hero.Id || cue.By == hero.Id || cue.Who == null)) _noises.Add(new(cue.At, far, _tick));
+            if (far > 0 && (cue.Who == hero.Id || cue.By == hero.Id || cue.Who == null)) _noises.Add((new(cue.At, far, _tick), cue.Name is "clash" or "parry" or "clang" or "hit" or "swing" ? 2.4f : 1));
         }
     }
 
