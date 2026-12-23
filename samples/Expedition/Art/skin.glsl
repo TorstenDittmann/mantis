@@ -16,10 +16,10 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 color = texture(portrait, p).rgb;
     // Freckles stay, but the light of a photograph does not.
     float gray = dot(color, vec3(.33));
-    color = mix(color, vec3(.47, .27, .19) * (.35 + .65 * gray / .30), .35);
+    color = mix(color, vec3(.46, .29, .215) * (.45 + .55 * gray / .30), .5);
     float open = i.color.r, cold = i.color.g;
     float lips = smoothstep(.36, .52, (color.r - color.g) / max(color.r, .01) - .18);
-    color = mix(color, color * vec3(1.02, .66, .62), cold * .40 * (.7 + .6 * noise2(i.uv * 60.)));
+    color = mix(color, color * vec3(1.02, .66, .62), cold * .26 * (.7 + .6 * noise2(i.uv * 60.)));
     color *= look.rgb * mix(.72, 1., open);
     const float e = .00016;
     float h = pores(i.uv);

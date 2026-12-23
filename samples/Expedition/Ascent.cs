@@ -145,7 +145,6 @@ internal sealed class Ascent
         return t;
     }
 
-    public string Debug() => string.Join(" ", Enumerable.Range(0, 4).Select(i => $"{Stretch(i, default):0.00}@{Limbs[i].At.Y - _ground - Place.Y:0.0},{Limbs[i].At.Z - Out:0.0}")) + $" L{Lean:0.00}"; // DEBUG
     public int Holding => Limbs.Count(l => l.T >= 1);
 
     private static float Ease(float a, float b, float x)

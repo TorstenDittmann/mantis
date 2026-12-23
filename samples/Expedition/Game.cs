@@ -32,6 +32,8 @@ public sealed class ProjectGame : CommandGame
     private static readonly CameraRig Climbing = Follow with { PivotOffset = new(0, 1.25f, .1f), Distance = 3.0f, Shoulder = new(.2f, .1f), FieldOfView = .95f, FollowHalfLife = .12f };
     private static readonly CameraRig Raising = Follow with { PivotOffset = new(-.3f, 1.75f, 0), Distance = 4.4f, Shoulder = new(.4f, 0) };
 
+    private static readonly CameraRig Ending = Follow with { PivotOffset = new(-.4f, 2.1f, 0), Distance = 6.2f, Shoulder = new(.6f, 0), FollowHalfLife = .3f };
+
     private readonly record struct Bookmark(string Name, Vector3 Eye, Vector3 Aim, float FieldOfView);
 
     private static Vector3 On(float x, float z, float up) => new(x, Peak.Height(x, z) + up, z);
@@ -55,7 +57,7 @@ public sealed class ProjectGame : CommandGame
     private readonly Terrain _terrain = new(Peak.Height, cellSize: .5f, capacity: 256, maxSlope: 1.2f);
     private readonly Animator _animator = Climber.Graph.CreateAnimator();
     private readonly BodyIk _ik = new(Climber.Model, "pelvis", ["spine_01", "spine_02", "spine_03"],
-        [new("left foot", "thigh_l", "calf_l", "foot_l", Vector3.UnitZ), new("right foot", "thigh_r", "calf_r", "foot_r", Vector3.UnitZ)]) { MaxHipShift = .2f };
+        [Leg("left foot", "l"), Leg("right foot", "r")]) { MaxHipShift = .2f };
     private readonly BodyIk _grip = new(Climber.Model, "pelvis", ["spine_01", "spine_02", "spine_03"], Limbs) { MaxHipShift = .16f, MaxSpineTurn = .3f };
     private readonly FootPlanter _feet;
     private readonly Dress _dress = new();
@@ -66,7 +68,8 @@ public sealed class ProjectGame : CommandGame
     private float[] _shapesBefore = new float[Climber.Model.Morphs.Count], _shapes = new float[Climber.Model.Morphs.Count];
     private Matrix4x4 _placeBefore, _place;
     private readonly CameraDirector _camera;
-    private readonly List<PhysicsBox> _solids = [];
+    // What stops her, and the part of it that stops the camera. The pole and the cairn are too thin for that.
+    private readonly List<PhysicsBox> _solids = [], _stones = [];
     private readonly List<ScatterPoint> _found = [];
     private CharacterMotor _motor = new(default, Body);
     private Ascent? _ascent;
@@ -77,16 +80,19 @@ public sealed class ProjectGame : CommandGame
     private Vector3 _haulFrom;
     private float _hauled, _haulHeading;
     private int _mantle, _haulTick, _fade, _fadeLength, _bookmark, _cuts, _flagTick, _takeover, _takeovers, _sceneTick, _climbs;
-    private bool _fixed, _sceneDone, _released, _topped;
+    private bool _fixed, _sceneDone, _released, _topped, _spent;
     private Ring _from, _shown;
     private CameraPose _last;
     // The worst of the visit, for the checks.
-    private float _worstHold, _worstGap, _worstStep, _worstTurn, _worstDrift;
+    private float _worstHold, _worstGap, _worstStep, _worstTurn, _worstSlip;
+    private readonly int[] _planted = new int[2];
+    private readonly Vector3[] _sole = new Vector3[2];
+    private int _plants;
 
     public ProjectGame()
     {
         _feet = new(_ik, ["left foot", "right foot"]);
-        _camera = new(Follow, default, 0, 0, CameraProbes.Combine(CameraProbes.Boxes(_solids), CameraProbes.Rays(
+        _camera = new(Follow, default, 0, 0, CameraProbes.Combine(CameraProbes.Boxes(_stones), CameraProbes.Rays(
             (Vector3 origin, Vector3 direction, float distance, out float hit, out Vector3 normal) =>
             {
                 // On the cliff only the ground below counts, and Clear keeps the camera above that.
@@ -97,6 +103,18 @@ public sealed class ProjectGame : CommandGame
                 return found;
             })));
         Audio[AudioGroup.Ambience] = .8f;
+    }
+
+    /// <summary>A leg that touches the ground with the middle of its sole.</summary>
+    private static IkLimb Leg(string name, string side)
+    {
+        var ankle = Dress.World(CollectionsMarshal.AsSpan([.. Climber.Model.Bones]), Climber.Model.FindBone("foot_" + side));
+        Matrix4x4.Invert(ankle, out var local);
+        return new(name, "thigh_" + side, "calf_" + side, "foot_" + side, Vector3.UnitZ)
+        {
+            Contact = Vector3.Transform(new(ankle.Translation.X, 0, ankle.Translation.Z + .05f), local),
+            Normal = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitY, local)), Forward = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitZ, local))
+        };
     }
 
     private static IkLimb[] MakeLimbs()
@@ -142,7 +160,8 @@ public sealed class ProjectGame : CommandGame
         _ascent = null;
         _mode = Mode.Walk;
         _pitch = _stride = _walked = _progress = _breath = _effort = _focus = _focusBefore = _calm = _hauled = _hauledBefore = 0;
-        _worstHold = _worstGap = _worstStep = _worstTurn = _worstDrift = 0;
+        _worstHold = _worstGap = _worstStep = _worstTurn = _worstSlip = 0;
+        _plants = _planted[0] = _planted[1] = 0;
         _yaw = -.25f;
         _heading = -.3f;
         _hour = Hours(0);
@@ -151,13 +170,13 @@ public sealed class ProjectGame : CommandGame
         _mantle = _haulTick = _fade = _cuts = _flagTick = _takeovers = _climbs = 0;
         _takeover = _sceneTick = -1;
         _bookmark = -1;
-        _fixed = _sceneDone = _released = _topped = false;
+        _fixed = _sceneDone = _released = _topped = _spent = false;
         Surround();
         Pose(default);
         _bones.CopyTo(_bonesBefore, 0);
         _shapes.CopyTo(_shapesBefore, 0);
         _placeBefore = _place;
-        _dress.Reset(_bones, _place);
+        _dress.Reset(_bones, _place, Weather.Wind(0), this);
         _camera.Look(-_yaw, 0);
         _camera.Cut(Follow, new(_motor.Feet));
         _last = _camera.Pose;
@@ -170,6 +189,9 @@ public sealed class ProjectGame : CommandGame
         _pitch = Math.Clamp(command.AbsoluteLook ? (float)command.LookY : _pitch + (float)command.LookY, -1.1f, .8f);
         var stick = new Vector2((float)command.MoveX, (float)command.MoveY);
         if (stick.LengthSquared() > 1) stick = Vector2.Normalize(stick);
+        // The stick that raised the flag has to come back before it moves her again.
+        _spent &= stick.Length() > .2f;
+        if (_spent) stick = default;
         var before = _motor.Feet;
         Surround();
         (_bonesBefore, _bones) = (_bones, _bonesBefore);
@@ -189,7 +211,7 @@ public sealed class ProjectGame : CommandGame
         Live(feet, pace);
         _animator.Update(Dt);
         Pose(feet);
-        _dress.Step(_bones, _place, Weather.Wind(Tick) with { Velocity = Weather.Wind(Tick).Velocity * Gale() }, _mode == Mode.Climb ? Wall.Body(_place.Translation.X, _place.Translation.Y - Peak.Rock + .5f) - .03f : null, this);
+        _dress.Step(_bones, _place, Weather.Wind(Tick) with { Velocity = Weather.Wind(Tick).Velocity * Gale() }, _mode == Mode.Climb ? Wall.Body(_place.Translation.X, _place.Translation.Y - Peak.Rock + .5f) - .14f : null, this);
         Film(command, feet);
         if (_flagTick > 0 && Tick == _flagTick + Rest) Emit(new("complete", "summit"));
     }
@@ -324,7 +346,7 @@ public sealed class ProjectGame : CommandGame
             return v;
         }
         if (p.X > 9 && v.X > 0 || p.X < -7 && v.X < 0) v.X = 0;
-        if (p.Z < -31 && v.Y < 0 || p.Z > Peak.Edge(p.X) - .3f && v.Y > 0) v.Y = 0;
+        if (p.Z < -31 && v.Y < 0 || p.Z > Peak.Edge(p.X) - .45f && v.Y > 0) v.Y = 0;
         return v;
     }
 
@@ -355,7 +377,7 @@ public sealed class ProjectGame : CommandGame
             float x = a.Place.X;
             _lipL = new(x - .24f, Lip(x - .24f, out float zl) + .015f, 0) { Z = zl - .04f };
             _lipR = new(x + .24f, Lip(x + .24f, out float zr) + .015f, 0) { Z = zr - .04f };
-            float to = Min(Peak.Edge(x) - .3f, Min(zl, zr) - .3f);
+            float to = Min(Peak.Edge(x) - .5f, Min(zl, zr) - .3f);
             _mantleTo = new(x, Peak.Height(x, to), to);
             _animator.SetBool("mantling", true);
             _animator.SetBool("climbing", false);
@@ -433,7 +455,8 @@ public sealed class ProjectGame : CommandGame
             _animator.SetBool("hauling", false);
             _animator.SetFloat("vz", 0);
             Blend(26);
-            if (_flagTick == 0) _camera.Blend(Follow, .8f);
+            _spent = true;
+            _camera.Blend(_flagTick == 0 ? Follow : Ending, _flagTick == 0 ? .8f : 4);
             Emit(new("released", "halyard"));
         }
         return feet;
@@ -457,6 +480,8 @@ public sealed class ProjectGame : CommandGame
                 float x = (i + .5f) * .5f, front = Abs(x) < 4.9f ? Wall.Body(x, Peak.Foot - Peak.Rock + .6f) + .08f : 1.7f;
                 _solids.Add(new(new(x, Peak.Foot + 1.5f, front - 2), new(.25f, 3, 2)));
             }
+        _stones.Clear();
+        _stones.AddRange(_solids);
         if (_topped)
         {
             _solids.Add(new(new(Peak.Cairn.X, Peak.Height(Peak.Cairn.X, Peak.Cairn.Y) + .5f, Peak.Cairn.Y), new(.5f, .6f, .5f)));
@@ -512,8 +537,20 @@ public sealed class ProjectGame : CommandGame
             _animated.CopyTo(_bones, 0);
             _ik.Solve(_bones.AsSpan(), _place, _feet.Goals);
             if (_fade == 0 && _mode == Mode.Walk && Tick > 30)
-                foreach (var c in _feet.Contacts)
-                    if (c is { Planted: true, Supported: true }) (_worstGap, _worstDrift) = (Max(_worstGap, Abs(c.Gap)), Max(_worstDrift, c.Drift));
+                for (int i = 0; i < 2; i++)
+                {
+                    // Measured on the solved legs, from the tick after a foot has come down.
+                    var at_ = _ik.Contacts[i].Position;
+                    var ground = _feet.Contacts[i];
+                    _planted[i] = ground is { Planted: true, Supported: true } ? _planted[i] + 1 : 0;
+                    if (_planted[i] > 12)
+                    {
+                        _worstSlip = Max(_worstSlip, Vector2.Distance(new(at_.X, at_.Z), new(_sole[i].X, _sole[i].Z)));
+                        _worstGap = Max(_worstGap, Abs(at_.Y - ground.Ground.Height));
+                        _plants++;
+                    }
+                    _sole[i] = at_;
+                }
             if (_mode == Mode.Haul)
             {
                 float on = Ease(14, 40, _haulTick), s = _hauled / Stroke, f = s - (int)s;
@@ -767,7 +804,7 @@ public sealed class ProjectGame : CommandGame
                     ["mode"] = _scene.Playing ? "scene" : _mode.ToString().ToLowerInvariant(), ["x"] = Q(at.X), ["y"] = Q(at.Y), ["z"] = Q(at.Z), ["heading"] = Q(_heading),
                     ["walked"] = Q(_walked), ["holding"] = _mode == Mode.Climb ? _ascent!.Holding : 0, ["moves"] = _ascent?.Moves ?? 0, ["climbs"] = _climbs, ["topped"] = _topped, ["effort"] = Q(_effort),
                 },
-                ["contact"] = new JsonObject { ["hold"] = Q(_worstHold), ["now"] = _mode == Mode.Climb ? string.Join(" ", _grip.Contacts.ToArray().Select(c => Q(c.Error))) + " s " + _ascent!.Debug() : "", ["gap"] = Q(_worstGap), ["drift"] = Q(_worstDrift) },
+                ["contact"] = new JsonObject { ["hold"] = Q(_worstHold), ["gap"] = Q(_worstGap), ["slip"] = Q(_worstSlip), ["planted"] = _plants },
                 ["cloth"] = _dress.State(),
                 ["face"] = new JsonObject
                 {
@@ -792,13 +829,7 @@ public sealed class ProjectGame : CommandGame
         Matrix4x4.Decompose(_placeBefore, out _, out var from, out var a);
         Matrix4x4.Decompose(_place, out _, out var to, out var b);
         var place = Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(from, to, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(a, b, blend));
-        var eyeDebug = _camera.PoseAt(blend); // DEBUG
-        if (Environment.GetEnvironmentVariable("EX_EYE") is { Length: > 0 } eyeText) // DEBUG
-        { // DEBUG
-            var n = eyeText.Split(',').Select(t => float.Parse(t, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); // DEBUG
-            eyeDebug = n.Length == 7 ? new(new(n[0], n[1], n[2]), new(n[3], n[4], n[5]), n[6]) : new Ring(PI - _heading + n[0], n[1], n[2], new(0, n[3], 0), n[4]).At(_head); // DEBUG
-        } // DEBUG
-        return (_view ??= new(this)).Draw(this, eyeDebug, _camera.Shot, aspect, TickAt(blend), blend, new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), _head));
+        return (_view ??= new(this)).Draw(this, _camera.PoseAt(blend), _camera.Shot, aspect, TickAt(blend), blend, new(_bonesBefore, _bones, _shapesBefore, _shapes, place, float.Lerp(_focusBefore, _focus, blend), _head));
     }
 }
 

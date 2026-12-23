@@ -1,10 +1,45 @@
 """Pack the rocks that rocks.py reduced with their pictures, and write the pictures of the ground. Needs Pillow and NumPy.
+  python3 mountain.py fetch SOURCES                 download the CC0 scans and fabrics from Poly Haven
   python3 mountain.py SOURCES SHAPES OUTPUT_FOLDER
 """
 import glob, io, json, os, struct, sys
 import numpy as np
 from PIL import Image, ImageFilter
 
+MODELS = {'mountainside': '2k', 'namaqualand_boulder_02': '1k', 'boulder_01': '1k'}
+PICTURES = dict.fromkeys(['rocks_ground_02', 'gray_rocks', 'rocks_ground_05', 'snow_02', 'caban', 'brown_leather'], '2k') \
+    | dict.fromkeys(['knitted_fleece', 'hessian_230', 'wool_boucle', 'poly_wool_herringbone'], '1k')
+
+
+def fetch(folder):
+    import urllib.request
+    def get(url): return urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'asset-fetch/1.0'}), timeout=600).read()
+    def save(path, url):
+        path = f'{folder}/{path}'
+        if os.path.exists(path): return
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        data = get(url)
+        with open(path, 'wb') as f: f.write(data)
+        print(path)
+    for name, size in MODELS.items():
+        files = json.loads(get(f'https://api.polyhaven.com/files/{name}'))
+        scene = files['gltf'][size]['gltf']
+        save(f'{name}/{name}.gltf', scene['url'])
+        for path, item in scene['include'].items(): save(f'{name}/{path}', item['url'])
+        # The cliff fills the picture, so its color and slopes are finer.
+        if name == 'mountainside':
+            for path, item in files['gltf']['4k']['gltf']['include'].items():
+                if 'diff' in path or 'nor_gl' in path: save(f'{name}4/{os.path.basename(path)}', item['url'])
+    for name, size in PICTURES.items():
+        files = json.loads(get(f'https://api.polyhaven.com/files/{name}'))
+        for kind in ('Diffuse', 'nor_gl', 'Rough', 'Displacement'):
+            form = 'png' if kind == 'Displacement' else 'jpg'
+            save(f'{name}/{kind}.{form}', files[kind][size][form]['url'])
+
+
+if sys.argv[1] == 'fetch':
+    fetch(sys.argv[2])
+    sys.exit()
 SOURCES, SHAPES, OUT = sys.argv[1:]
 
 

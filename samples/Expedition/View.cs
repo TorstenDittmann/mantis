@@ -69,11 +69,11 @@ internal sealed class View
         foreach (var (x, z, wide, high, turn) in ((float, float, float, float, float)[])
             [(-5.7f, 2.0f, 2.9f, 2.4f, .6f), (6.0f, 2.2f, 3.2f, 2.0f, 2.3f), (-12.5f, 6, 5, 3.4f, 4), (12.5f, 8, 5.4f, 3.6f, 1), (-10, 17, 4, 2.4f, 5.2f), (10.5f, 25, 4.6f, 3, 3.1f),
              (-11.5f, 36, 5, 3.2f, .3f), (11.5f, 43, 4.4f, 2.6f, 2), (-10.5f, -8, 3.8f, 2.6f, 1.7f), (-11.5f, -20, 4.4f, 3, 4.4f), (12.5f, -17, 4.4f, 3, .9f), (5.8f, -34, 4, 2.4f, 2.8f),
-             (-5.5f, -34.5f, 4, 2.2f, 5.7f), (13.5f, -6, 4, 2.4f, 3.6f), (-14, 27, 5, 3.6f, 1.4f), (14.5f, 34, 5, 3.8f, 5.1f)])
+             (-5.5f, -34.5f, 4, 2.2f, 5.7f), (13.5f, -6, 4, 2.4f, 3.6f), (5.9f, -3.5f, 3.2f, 2.6f, 4.2f), (8.8f, -4.4f, 4, 3, .7f), (-14, 27, 5, 3.6f, 1.4f), (14.5f, 34, 5, 3.8f, 5.1f)])
             crags.Add(new(CreateScale(wide / size.X, high / size.Y, wide * .8f / size.Z) * CreateRotationZ(.16f * Sin(turn * 3)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .18f * high, z), Vector4.One));
         foreach (var (x, z, wide, high, turn) in ((float, float, float, float, float)[])
             [(-3.5f, 2.9f, 1.5f, .8f, .4f), (4.2f, 3.2f, 1.7f, .7f, 2.1f), (-7.5f, 11, 2.2f, 1.2f, 3.3f), (7.6f, 16, 2.4f, 1.1f, 5), (-8.2f, 28, 2.6f, 1.3f, 1.2f), (6.9f, 35, 2, 1.1f, 4.1f), (-6.6f, 46, 2, 1, 2.9f), (7.4f, 5, 2.2f, 1.2f, 1.1f),
-             (-5.5f, -5, 1.6f, .8f, .8f), (8, -8.5f, 2.2f, 1, 3.9f), (-6.9f, -14, 2.4f, 1, 2.2f), (7.9f, -24, 2.2f, 1, 5.5f), (-2.6f, -30, 1.8f, .8f, .2f)])
+             (5.0f, -2.6f, 1.6f, 1.2f, 2.6f), (-5.5f, -5, 1.6f, .8f, .8f), (8, -8.5f, 2.2f, 1, 3.9f), (-6.9f, -14, 2.4f, 1, 2.2f), (7.9f, -24, 2.2f, 1, 5.5f), (-2.6f, -30, 1.8f, .8f, .2f)])
             slabs.Add(new(CreateScale(wide / flat.X, high / flat.Y, wide * .7f / flat.Z) * CreateRotationX(.2f * Sin(turn * 5)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .12f * high, z), Vector4.One));
         _still.Add(new(crag, [.. crags]) { Id = "crags" });
         _still.Add(new(slab, [.. slabs]) { Id = "slabs" });
@@ -155,7 +155,7 @@ internal sealed class View
         }
 
         bool close = camera.FieldOfView < .5f;
-        _scene.SunShadows = new SunShadows { Cascades = 4, Distance = close ? 60 : 110, Resolution = 2048, Softness = .03f, CasterReach = 90 };
+        _scene.SunShadows = new SunShadows { Cascades = 4, Distance = close ? 60 : 110, Resolution = 2048, Softness = .03f, CasterReach = 90, ContactLength = 0 };
         _scene.AmbientOcclusion = new(close ? .25f : .7f, 1.1f, 8) { HalfResolution = !close };
         _scene.Atmosphere = new() { Density = .035f, Height = Peak.Clouds + 1, Falloff = .16f, Anisotropy = .68f, Distance = 260, SunIntensity = 1.2f, HalfResolution = true };
         var wind = ProjectGame.Weather.Wind(tick);
@@ -165,7 +165,11 @@ internal sealed class View
         _scene.DepthOfField = climber.Focus > .01f ? new(Max(.3f, away - .06f), .07f * away, .013f * climber.Focus) : null;
         // The eye closes a little between the snow and the sun.
         sky.Apply(_scene, .15f - .75f * Math.Clamp((game.Hour - 6.35f) / .4f, 0, 1));
+        int first = _scene.Batches.Count;
         _ground.AppendVisible(_scene, (int)(1080 * aspect), 1080);
+        // The sun is so low that the ground would shade its own facets. Only what stands on it casts a shadow.
+        for (int i = _scene.Batches.Count - 1; i >= first; i--)
+            if (_scene.Batches[i].Passes == RenderPass.Shadow) _scene.Batches.RemoveAt(i);
         _stones.Append(_scene);
         foreach (var (near, middle, place) in _walls)
             _scene.Batches.Add(new(Vector3.Distance(camera.Eye, new(0, Math.Clamp(camera.Eye.Y, Peak.Rock, Peak.Crest), 0)) < 13 ? near : middle, [new(place, Vector4.One)]) { Id = "wall" });

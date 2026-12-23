@@ -28,17 +28,15 @@ internal sealed class Dress
             Targets = new Vector3[Cut.Design.Points.Length];
         }
 
-        /// <summary>The longest edge against its length at rest.</summary>
+        /// <summary>The share of edges that are half as long again as they were cut.</summary>
         public void Measure()
         {
             ReadOnlySpan<int> t = Cut.Design.Triangles;
             var p = Cut.Design.Points;
-            Stretch = 0;
+            int torn = 0;
             for (int i = 0; i < t.Length; i += 3)
-            {
-                float rest = Vector3.Distance(p[t[i]], p[t[i + 1]]);
-                if (rest > .008f) Stretch = Max(Stretch, Vector3.Distance(Cloth.At(t[i]), Cloth.At(t[i + 1])) / rest);
-            }
+                if (Vector3.DistanceSquared(Cloth.At(t[i]), Cloth.At(t[i + 1])) > 2.25f * Vector3.DistanceSquared(p[t[i]], p[t[i + 1]])) torn++;
+            Stretch = torn * 3f / t.Length;
         }
     }
 
@@ -89,11 +87,13 @@ internal sealed class Dress
             _flagTargets[i] = ProjectGame.Pole + new Vector3(-(points[i].X - left) - .035f, flag + points[i].Y - top, -.12f * (points[i].X - left));
     }
 
-    public void Reset(Bone[] bones, in Matrix4x4 place)
+    public void Reset(Bone[] bones, in Matrix4x4 place, WindField wind, ProjectGame game)
     {
         Place(bones, place, ProjectGame.FlagLow);
         foreach (var piece in Pieces) piece.Cloth.Reset(piece.Targets);
         Flag.Reset(_flagTargets);
+        // Hang for a second before the visit begins.
+        for (int i = 0; i < 60; i++) Step(bones, place, wind, null, game);
         _stretch = 0;
     }
 
@@ -105,8 +105,8 @@ internal sealed class Dress
         Vector3 At(int bone, float x = 0, float y = 0, float z = 0) => Vector3.Transform(World(bones, bone).Translation, root) + Vector3.TransformNormal(new(x, y, z), root);
         Vector3 hipL = At(ThighL), hipR = At(ThighR), kneeL = At(CalfL), kneeR = At(CalfR), ankleL = At(FootL), ankleR = At(FootR), belly = At(Spine), chest = At(Climber.Chest), neck = At(Climber.Neck);
         int n = 0;
-        _body[n++] = ClothCollider.Capsule(hipL, kneeL, .092f, .066f);
-        _body[n++] = ClothCollider.Capsule(hipR, kneeR, .092f, .066f);
+        _body[n++] = ClothCollider.Capsule(Vector3.Lerp(hipL, kneeL, .16f), kneeL, .084f, .064f);
+        _body[n++] = ClothCollider.Capsule(Vector3.Lerp(hipR, kneeR, .16f), kneeR, .084f, .064f);
         _body[n++] = ClothCollider.Capsule(kneeL, ankleL, .070f, .062f);
         _body[n++] = ClothCollider.Capsule(kneeR, ankleR, .070f, .062f);
         _body[n++] = ClothCollider.Capsule((hipL + hipR) / 2 + new Vector3(0, -.02f, 0), belly, .115f, .105f);
@@ -142,6 +142,6 @@ internal sealed class Dress
         float sway = 0;
         foreach (var piece in Pieces)
             for (int i = 0; i < piece.Targets.Length; i++) sway = Max(sway, Vector3.Distance(piece.Cloth.At(i), piece.Targets[i]));
-        return new() { ["stretch"] = Math.Round(_stretch, 3), ["each"] = string.Join(" ", Pieces.Select(p => $"{p.Stretch:0.0}")), ["sway"] = Math.Round(sway, 3), ["flag"] = Math.Round(Flag.At(Flag.Design.Points.Length - 1).Y, 3) };
+        return new() { ["stretch"] = Math.Round(_stretch, 4), ["sway"] = Math.Round(sway, 3), ["flag"] = Math.Round(Flag.At(Flag.Design.Points.Length - 1).Y, 3) };
     }
 }

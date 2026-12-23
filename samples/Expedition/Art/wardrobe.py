@@ -1,7 +1,7 @@
 """Write the pictures of the climber to Assets/look: cloth and leather that repeat, and the skin of her head. Needs Pillow and NumPy.
   python3 wardrobe.py MPFB_DATA SOURCES OUTPUT_FOLDER
 
-SOURCES holds one folder per Poly Haven fabric with its 2k Diffuse, nor_gl, Displacement and Rough pictures. A relief picture holds
+SOURCES holds one folder per Poly Haven fabric with its Diffuse, nor_gl, Displacement and Rough pictures. A relief picture holds
 the slope to the right and up in red and green, and the height in blue.
 """
 import glob, os, sys

@@ -66,15 +66,15 @@ internal static class Peak
         float dome = 1.9f * Smooth(-3, -22, z), rim = Smooth(edge - 2.2f, edge - 4.5f, z);
         float above = Crest + dome + (swell * .45f + bumps * .8f + crags * .16f) * rim;
         above -= .055f * Pow(Max(0, ax - 9), 2) + .035f * Pow(Max(0, -33 - z), 2);
-        // Inside the shell of the scan the ground stays below its rock, except on top, where snow covers both.
-        if (ax < 4.9f && z < edge + .3f && Wall.Above(x, z) is { } top)
-            return Rock + top > Crest - .5f ? MathF.Max(above, Rock + top + .02f) : MathF.Max(below, Rock + top - .4f);
-        return z < edge ? above : z > edge + .45f ? below : float.Lerp(above, below, (z - edge) / .45f);
+        // The snow hangs over the edge and rounds off until it goes under the rock.
+        float over = Max(0, z - edge + .7f) / 1.2f;
+        above -= 1.6f * over * over;
+        return z < edge + .35f ? above : z > edge + .8f ? below : float.Lerp(above, below, (z - edge - .35f) / .45f);
     }
 
     public static readonly TerrainMaterials Ground = new(
         new TerrainMaterial("scree"),
-        new TerrainMaterial("stones", Mask: (x, z) => Math.Clamp(.12f + Drifts.Height(x + 60, z) * 1.5f, 0, 1) * Smooth(.3f, 1.5f, Aside(x, z))),
+        new TerrainMaterial("stones", Mask: (x, z) => Math.Clamp(-.15f + Drifts.Height(x + 60, z) * 1.1f, 0, .55f) * Smooth(.3f, 1.5f, Aside(x, z))),
         new TerrainMaterial("bedrock", Slope: TerrainBand.Above(1.0f, .5f)),
         new TerrainMaterial("snow", Slope: TerrainBand.Below(1.0f, .4f), Mask: Snow));
 

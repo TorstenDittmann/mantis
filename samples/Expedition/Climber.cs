@@ -150,8 +150,14 @@ internal static class Climber
     public static Mesh Hair(Assets assets, float keep)
     {
         var scalp = Model.Parts[Part("scalp")].Mesh;
-        var roots = HairStrands.Scatter(scalp, 7600, 5);
+        var roots = HairStrands.Scatter(scalp, 9000, 5);
         var strands = new List<HairStrand>();
+        // The lowest edge of the hat around the head. Hair above it stays below the wool.
+        const int Sides = 48;
+        var brim = new float[Sides];
+        Array.Fill(brim, float.MaxValue);
+        foreach (var v in Model.Parts[Part("hat")].Mesh.Vertices) brim[Side(v.Position)] = Min(brim[Side(v.Position)], v.Position.Y);
+        static int Side(Vector3 p) => (int)((Atan2(p.X, p.Z) / Tau + .5f) * Sides) % Sides;
         Vector3 skull = new(0, 1.712f, .018f), size = new(.083f, .118f, .103f);
         foreach (var root in roots)
         {
@@ -175,18 +181,21 @@ internal static class Climber
                 way = Vector3.Normalize(way * .55f + new Vector3(0, -.62f, 0) + side * .3f + curl * .35f);
                 at += way * (length / (Joints - 1));
                 // Stay outside the head and the neck, in locks of different depth.
+                bool hidden = at.Y > brim[Side(at)] - .004f;
+                float shell = hidden ? .90f : 1.0f + .035f * r + .02f * clump;
                 var out_ = (at - skull) / (size * (1.0f + .035f * r + .02f * clump));
                 float d = out_.Length();
-                if (d < 1) at = skull + out_ / d * size * (1.0f + .035f * r + .02f * clump);
+                if (d < 1) at = skull + out_ / d * size * shell;
+                else if (hidden && d > shell) at = skull + out_ / d * size * shell;
                 var neck = new Vector2(at.X, at.Z + .005f);
                 float around = neck.Length(), clear = .064f + .012f * r;
                 if (at.Y < 1.64f && around < clear) (at.X, at.Z) = (neck.X / around * clear, neck.Y / around * clear - .005f);
                 points[j] = at;
             }
-            strands.Add(new(points, .00026f + .0001f * r) { Root = new(r, r, r), Tip = new(r, r, r) });
+            strands.Add(new(points, .00055f + .0002f * r) { Root = new(r, r, r), Tip = new(r, r, r) });
         }
-        var shading = assets.Surface("hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .34f) { Hair = new(Depth: .03f, Backlight: .45f) })
-            .With("tone", new Vector4(.040f, .021f, .011f, .36f));
+        var shading = assets.Surface("hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new(Depth: .02f, Backlight: .12f) })
+            .With("tone", new Vector4(.020f, .010f, .0055f, .5f));
         var mesh = HairStrands.Build(strands, shading.Factors, keep, keep < .5f ? 4 : 0);
         return new(mesh.Vertices, mesh.Indices) { Shading = shading };
     }
