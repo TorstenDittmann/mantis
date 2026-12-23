@@ -287,7 +287,8 @@ internal sealed class Masonry
                 _near.Add(new Batch(middle.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, fine != null ? Middle : 0), ResidentRange.Detail(around, 0, Rough)]);
                 Triangles += (fine ?? middle).Triangles;
             }
-            foreach (int g in wide) foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L;
+            // The meshes hold copies, so the lists can go before the next group needs memory.
+            foreach (int g in wide) { foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L; built[g] = []; }
             if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); if (look != StoneLook.Shade) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
             if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow, ShadowMotion = ShadowVertexMotion.Fixed });
         }

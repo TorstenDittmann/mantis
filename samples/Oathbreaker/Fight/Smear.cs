@@ -17,6 +17,8 @@ internal sealed class Smear
     private readonly Dictionary<Fighter, Past> _past = []; private readonly List<Instance> _sheets = []; private Mesh? _sheet;
 
     public void Reset() => _past.Clear();
+    /// <summary>Whether there is anything to see now.</summary>
+    public bool Shines => _past.Values.Any(p => p.Ticks[0].Shine > .1f);
 
     /// <summary>Remember where every blade is. Called after everybody moved.</summary>
     public void Tick(World world)

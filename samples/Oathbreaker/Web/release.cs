@@ -47,6 +47,8 @@ Patch("main.js",
     ("    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });\n", ""),
     ("    $('header').hidden = $('footer').hidden = false;\n", "    canvas.focus({ preventScroll: true });\n    quiet();\n"),
     ("title + '. Click to look, Escape to release. Open Controls for bindings.'", "title"),
+    // The castle is laid stone by stone while the curtain hangs.
+    ("        progress('Preparing');\n", "        progress('Building the castle');\n"),
     // After the last page comes the title again.
     ("        completed = game.Completed();\n        if (completed ||", "        completed = game.Completed();\n        if (completed && live) return rewind(0, true, true);\n        if (completed ||"));
 File.AppendAllText(Path.Combine(site, "main.js"), """
