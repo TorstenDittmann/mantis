@@ -55,8 +55,8 @@ internal static class Cutscenes
         var eye = eyes.FirstOrDefault(e => !Clash.Wall(world.Level, chest, chest, e + (e - chest) * .1f, out _, out _, out _), eyes[0]);
         return new("rest", 330, new TimelineCue(118, "rest") { Cosmetic = true })
         {
-            // His head stays in the picture while he goes down.
-            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest, 29))), TimelineShot.Live(250, 80)),
+            // His head stays in the picture while he goes down, and when he rises.
+            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(206, Lens(eye - ahead * .10f + Vector3.UnitY * .04f, chest, 30)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest + Vector3.UnitY * .52f, 35))), TimelineShot.Live(250, 80)),
             Focus = _ => (Vector3.Distance(eye, chest), .012f), Bars = false,
             Play = (hand, t) =>
             {
@@ -141,7 +141,7 @@ internal static class Cutscenes
     {
         Shots = new(
             Rail(0, 330, Lens(new(2.9f, HallFloor + .55f, -56.5f), new(-1.2f, HallFloor + 6.4f, -97), 36), Lens(new(2.3f, HallFloor + .55f, -60.5f), new(-.8f, HallFloor + 5.2f, -97), 34)),
-            Still(330, Layout.Throne + new Vector3(-2.2f, 1.7f, 5.2f), Layout.Throne + new Vector3(0, 1.55f, 0), 24),
+            Still(330, Layout.Throne + new Vector3(-2.2f, 1.75f, 5.2f), Layout.Throne + new Vector3(.08f, 1.33f, 0), 25),
             // The wall behind the throne. Nobody stands there.
             Rail(560, 760, Lens(new(5.5f, HallFloor + 2, -86), new(-5.4f, HallFloor + 5, -99.5f), 34), Lens(new(5.5f, HallFloor + 2, -86), new(-5.4f, HallFloor + 7.5f, -99.5f), 34)),
             Rail(760, 1000, Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 1.3f, 0), 34), Lens(Layout.Throne + new Vector3(.9f, .5f, 4.4f), Layout.Throne + new Vector3(0, 2.1f, 0), 34)),
