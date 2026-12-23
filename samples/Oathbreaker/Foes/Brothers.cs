@@ -86,15 +86,15 @@ internal static class Brothers
     /// <summary>The point from the hip, for anybody who drinks at the wrong moment.</summary>
     public static readonly Move Point = new("point", 78)
     {
-        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.05f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(25, .02f), new(33, 1.15f), new(42, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 44, 58, -.15f, -.10f, -34)],
+        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.25f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(25, .02f), new(33, 1.15f), new(42, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 44, 58, -.15f, -.10f, -34)],
         Keys =
         [
-            new(12) { Hips = V(-.05f, .84f, -.12f), Pelvis = V(-44, 5, 0), Chest = V(-62, 8, 4), Grip = V(-.36f, 1.06f, -.16f), Tip = V(.10f, .10f, .99f) },
-            new(23) { Hips = V(-.07f, .81f, -.17f), Pelvis = V(-50, 5, 0), Chest = V(-72, 8, 5), Grip = V(-.36f, 1.12f, -.28f), Tip = V(.12f, .04f, .99f), Still = true },
-            new(28) { Hips = V(-.02f, .82f, .04f), Pelvis = V(-26, 8, 0), Chest = V(-40, 12, 3), Grip = V(-.28f, 1.18f, .16f), Tip = V(.08f, .02f, 1) },
-            new(32) { Hips = V(.02f, .77f, .22f), Pelvis = V(0, 14, 0), Chest = V(14, 26, -2), Grip = V(-.06f, 1.24f, .76f), Tip = V(.02f, .00f, 1) },
-            new(40) { Hips = V(.02f, .77f, .21f), Chest = V(14, 27, -2), Grip = V(-.07f, 1.22f, .72f), Tip = V(.02f, -.02f, 1) },
-            new(60) { Hips = V(0, .84f, .06f), Chest = V(-20, 16, 0), Grip = V(-.22f, 1.08f, .30f), Tip = V(.06f, .30f, .95f) },
+            new(12) { Hips = V(-.05f, .84f, -.12f), Pelvis = V(-44, 5, 0), Chest = V(-62, 8, 4), Grip = V(-.36f, 1.06f, -.16f), Tip = V(.10f, .10f, .99f), Edge = V(.1f, -1, 0) },
+            new(23) { Hips = V(-.07f, .81f, -.17f), Pelvis = V(-50, 5, 0), Chest = V(-72, 8, 5), Grip = V(-.36f, 1.12f, -.28f), Tip = V(.12f, .04f, .99f), Edge = V(.2f, -1, 0), Still = true },
+            new(28) { Hips = V(-.02f, .82f, .04f), Pelvis = V(-26, 8, 0), Chest = V(-40, 12, 3), Grip = V(-.28f, 1.18f, .16f), Tip = V(.08f, .02f, 1), Edge = V(.7f, -.7f, 0) },
+            new(32) { Hips = V(.02f, .77f, .22f), Pelvis = V(0, 14, 0), Chest = V(14, 26, -2), Grip = V(-.08f, 1.20f, 1.00f), Tip = V(.02f, .00f, 1), Edge = V(.95f, .30f, 0) },
+            new(40) { Hips = V(.02f, .77f, .21f), Chest = V(14, 27, -2), Grip = V(-.09f, 1.17f, .95f), Tip = V(.02f, -.02f, 1), Edge = V(.95f, .30f, 0) },
+            new(60) { Hips = V(0, .84f, .06f), Chest = V(-20, 16, 0), Grip = V(-.22f, 1.08f, .30f), Tip = V(.06f, .30f, .95f), Edge = V(.4f, -.9f, 0) },
         ],
     };
 
