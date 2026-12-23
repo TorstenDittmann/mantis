@@ -546,6 +546,9 @@ public sealed partial class ProjectGame : CommandGame
             scout.Step(default);
             if (tick is 0 or 8 or 56 or 62 or 80 or 99) yield return scout.Draw(is3D, aspect, 0, 1);
         }
+        // Near the surface the water also draws the view from below.
+        scout._camera.Eye.Y = 1;
+        yield return scout.Draw(is3D, aspect, 0, 1);
     }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);

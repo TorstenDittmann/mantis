@@ -54,10 +54,10 @@ internal sealed class Panel
             y += 12.5f;
         }
         Row("UNDER", $"{game.Submerged * 100:0}%");
-        Row("HEEL", $"{trim.Heel:0}");
-        Row("PITCH", $"{trim.Pitch:0}");
+        Row("HEEL", $"{Round(trim.Heel) + 0f:0}");
+        Row("PITCH", $"{Round(trim.Pitch) + 0f:0}");
         Row("DRAFT", $"{Max(trim.Draft, 0):0.0} M");
-        Row("WAVE", $"{trim.Wave:0.0} M");
+        Row("WAVE", $"{Round(trim.Wave, 1) + 0f:0.0} M");
 
         // The outline turned by the slope of its axis, and the surface along that axis at the same scale.
         void Section(HudRect area, Vector2[] outline, float slope, Vector3 axis, float size)

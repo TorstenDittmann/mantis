@@ -59,4 +59,4 @@ A hull that takes too many knocks, or a boat that stays upside down, repeats the
 ## Known limits
 
 - The simulation takes 3 ms per tick on average on a cloud machine, and up to 48 ms while a blast breaks the pier.
-- Frame times on real graphics hardware are not measured yet.
+- On an M3 Pro in a 1280 × 720 window, 41 seconds of play averaged 12.2 ms per frame, and 95% of the frames took less than 24.6 ms. Automatic quality lowered the resolution six times in that run and ended at full size.
