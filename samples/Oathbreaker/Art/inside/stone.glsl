@@ -57,15 +57,15 @@ void surface(inout Surface s, SurfaceInput i) {
     // Dust lies on ledges, thin at their edges.
     float lying = max(i.instance.z, 0.) * smoothstep(.55, .92, n.y + .16 * (f.b - .5)) * smoothstep(.72, .50, bend); c = mix(c, dust.rgb * (.8 + .3 * f.b), lying); rough = mix(rough, .95, lying); slope *= 1. - .6 * lying;
 
-    // Where the light has come through the rose, it brings the color of the panes along.
+    // Where the light has come through the rose, it brings the color of the panes along, blurred by the width of the moon over thirty metres.
     if (shaft.w > 0. && shaft.x > .5) {
         // The chapel: narrow windows in its eastern wall, seven metres apart, with splinters of glass in them.
         vec3 to = normalize(shaft.xyz); vec2 hit = i.position.zy + to.zy * ((9.56 - i.position.x) / to.x); float bay = floor((hit.x + 40.) / 7.), x = hit.x + 36.5 - 7. * bay; vec2 side = vec2(x * .604167 + .5, (15.119 - 12.06 - (hit.y - 12.2) * 1.8125) / 10.219);
-        vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 1.) : textureLod(lancet, side, 1.);
+        vec4 g = vec4(0.); if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = bay == 1. || bay == 2. ? textureLod(rose, side, 4.) : textureLod(lancet, side, 4.);
         float w = shaft.w * colored(g, to); c *= mix(vec3(1.), stained(g.rgb), w * step(0., dot(n, to))); rough = mix(rough, .85, w);
     } else if (shaft.w > 0.) {
         vec3 to = normalize(beam.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z); vec2 pane = (hit - vec2(0., 14.)) / 9.2, side = vec2((abs(hit.x) - 11.5) / 3. + .5, (17.119 - hit.y) / 10.219);
-        vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 1.);
+        vec4 g = vec4(0.); if (dot(pane, pane) < .245) { g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 4.); g.a *= smoothstep(.245, .225, dot(pane, pane)); } else if (all(greaterThan(side, vec2(0.))) && all(lessThan(side, vec2(1.)))) g = textureLod(lancet, side, 4.6);
         float w = shaft.w * colored(g, to); c *= mix(vec3(1.), stained(g.rgb), w * step(0., dot(n, to))); rough = mix(rough, .85, w);
     }
     s.baseColor = c; s.alpha = 1.; s.metallic = 0.; s.roughness = clamp(rough, .16, .98); s.occlusion = mix(1., open, .95) * (.78 + .22 * smoothstep(.15, .5, g.b));
