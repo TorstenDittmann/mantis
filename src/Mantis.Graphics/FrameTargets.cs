@@ -27,7 +27,6 @@ public partial class GpuHost
     public int LocalLightCount => _localLights.Lights;
     /// <summary>Light records and cluster lists copied this frame. Not part of <see cref="UploadedBytes"/>.</summary>
     public int LocalLightBytes { get; private set; }
-    private int TileSize => ShadowSize / 8;
     /// <summary>Point lights use six shadow faces, spotlights one, disabled sources none.</summary>
     public int LocalShadowFaces => _localLights.ShadowFaces;
 

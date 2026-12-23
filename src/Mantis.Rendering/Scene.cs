@@ -464,6 +464,11 @@ public sealed class Scene
     /// unshadowed. The shadow atlas grows with a budget above the default 24. See docs/local-lights.md#budget-shadows.
     /// </summary>
     public int LocalShadowBudget { get; set; } = LocalLightBuffer.MinRows * LocalLightBuffer.Columns;
+    /// <summary>
+    /// Edge of one local shadow projection in pixels: 128, 256 or 512. Zero follows the render quality, 128 for review
+    /// and 256 above. Twice the edge takes four times the memory. See docs/local-lights.md#budget-shadows.
+    /// </summary>
+    public int LocalShadowSize { get; set; }
 
     private readonly ShadowCascade[] _fitted = new ShadowCascade[SunShadows.MaxCascades];
     private (Matrix4x4 Camera, Vector3 Eye, Vector3 Sun, SunShadows Settings) _fitKey;

@@ -42,7 +42,7 @@ public partial class GpuHost
     private readonly List<(Vector3 Position, float Range)> _shadowLights = [];
     private readonly List<int> _localRedraws = [];
     private List<TileCaster> _localScratch = [];
-    private int _localRows;
+    private int _localRows, _tileSize;
 
     /// <summary>Local shadow projections drawn in the last draw. The others kept their depth from an earlier one.</summary>
     public int LocalShadowRedraws => _localRedraws.Count;
@@ -53,7 +53,7 @@ public partial class GpuHost
     /// </summary>
     public bool CacheLocalShadows { get; set; } = true;
 
-    private long LocalAtlasBytes => _localAtlas != 0 ? 4L * TileSize * TileSize * LocalLightBuffer.Columns * _localRows : 0;
+    private long LocalAtlasBytes => _localAtlas != 0 ? 4L * _tileSize * _tileSize * LocalLightBuffer.Columns * _localRows : 0;
 
     private void ReleaseLocalAtlas()
     {
@@ -67,12 +67,13 @@ public partial class GpuHost
     private void PrepareLocalShadows(Scene scene)
     {
         _localRedraws.Clear();
-        if (LocalShadowFaces == 0 || _localRows != _localLights.ShadowRows) ReleaseLocalAtlas();
+        int size = scene.LocalShadowSize != 0 ? scene.LocalShadowSize : ShadowSize / 8;
+        if (LocalShadowFaces == 0 || _localRows != _localLights.ShadowRows || _tileSize != size) ReleaseLocalAtlas();
         if (LocalShadowFaces == 0) return;
         if (_localAtlas == 0)
         {
-            _localRows = _localLights.ShadowRows;
-            _localAtlas = Target(TileSize * LocalLightBuffer.Columns, TileSize * _localRows,
+            (_localRows, _tileSize) = (_localLights.ShadowRows, size);
+            _localAtlas = Target(_tileSize * LocalLightBuffer.Columns, _tileSize * _localRows,
                 Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
         }
         foreach (var tile in _localTiles)
@@ -270,9 +271,9 @@ public partial class GpuHost
             {
                 SetGPUViewport(pass, new GPUViewport
                 {
-                    X = tile % LocalLightBuffer.Columns * TileSize,
-                    Y = tile / LocalLightBuffer.Columns * TileSize,
-                    W = TileSize, H = TileSize, MinDepth = 0, MaxDepth = 1
+                    X = tile % LocalLightBuffer.Columns * _tileSize,
+                    Y = tile / LocalLightBuffer.Columns * _tileSize,
+                    W = _tileSize, H = _tileSize, MinDepth = 0, MaxDepth = 1
                 });
                 // As for the cascades, a later frame may reset single tiles.
                 if (!all || _preparing)

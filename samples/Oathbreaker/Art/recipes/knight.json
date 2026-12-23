@@ -1,0 +1,106 @@
+{
+  "surfaces": {
+    "plate": {
+      "source": "knight/plate.glsl",
+      "parameters": {
+        "bare": [
+          0.44,
+          0.445,
+          0.46,
+          0.25
+        ],
+        "patina": [
+          0.06,
+          0.055,
+          0.052,
+          0.95
+        ],
+        "wear": [
+          1,
+          0.8,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "grain": "2d"
+      }
+    },
+    "band": {
+      "source": "knight/band.glsl",
+      "parameters": {
+        "bare": [
+          0.62,
+          0.4,
+          0.17,
+          0.3
+        ],
+        "tall": [
+          0.0105,
+          0.0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "oath": "2d",
+        "grain": "2d"
+      }
+    },
+    "wall": "knight/wall.glsl",
+    "under": {
+      "source": "knight/under.glsl",
+      "parameters": {
+        "fabric": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "tint": [
+          0.06,
+          0.04,
+          0.03,
+          0.8
+        ]
+      }
+    },
+    "shield": {
+      "source": "knight/shield.glsl",
+      "parameters": {
+        "frame": [
+          0.195,
+          1.39,
+          0.56,
+          0.74
+        ]
+      },
+      "textures": {
+        "paint": "2d",
+        "relief": "2d"
+      }
+    },
+    "wool": {
+      "source": "knight/wool.glsl",
+      "parameters": {
+        "ells": [
+          0.185,
+          0.6,
+          1.1,
+          0
+        ],
+        "lining": [
+          0.07,
+          0.0055,
+          0.006,
+          0.9
+        ]
+      }
+    }
+  },
+  "rigs": {
+    "knight": "knight/knight.glb",
+    "knight_mid": "knight/knight_mid.glb",
+    "knight_far": "knight/knight_far.glb"
+  }
+}

@@ -37,8 +37,10 @@ public partial class GpuHost
 
     private readonly Dictionary<nint, Func<ShaderVariant, nint>> _specializable = [];
     private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _specialized = [];
+    // Programs that stand in for a simpler one that was never built.
+    private readonly Dictionary<(nint Pipeline, ShaderVariant Variant), nint> _richer = [];
     private ShaderVariant _variant;
-    private bool _anyLocalLights;
+    private bool _anyLocalLights, _awaitsHistory;
 
     /// <summary>Specialized surface and fog programs compiled alongside the general ones and still held.</summary>
     public int SpecializedPipelines => _specialized.Count;
@@ -123,7 +125,8 @@ public partial class GpuHost
             unused |= UnusedFeatures.Weather;
         if ((int)data[reflections + 8] <= 0) unused |= UnusedFeatures.Probes;
         if (data[reflections + 12] < .5f) unused |= UnusedFeatures.ScreenOcclusion;
-        if (data[reflections + 13] < .5f) unused |= UnusedFeatures.ScreenReflections;
+        // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
+        if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
@@ -145,17 +148,19 @@ public partial class GpuHost
         if (!_specializable.TryGetValue(pipeline, out var create))
             // Without its copy both levels would fill every pixel.
             return dissolve ? throw new InvalidOperationException("This program cannot dissolve.") : pipeline;
-        if (_specialized.TryGetValue((pipeline, variant), out var handle)) return handle;
+        if (_specialized.TryGetValue((pipeline, variant), out var handle) || _richer.TryGetValue((pipeline, variant), out handle)) return handle;
 
-        // A dry interval or the last light leaving the view should not compile
-        // another copy of every material. Those branches already test the
-        // frame uniforms. Only reuse in the richer -> simpler direction and
-        // keep the exact binding layout, including the sun's array dimension.
-        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights);
+        // A dry interval, the last light leaving the view or a player who turns
+        // reflections off should not compile another copy of every material. Those
+        // branches already test the frame uniforms. Only reuse in the richer -> simpler
+        // direction and keep the exact binding layout, including the sun's array dimension.
+        var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections | UnusedFeatures.ContactShadows);
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
             var richer = variant with { Unused = variant.Unused & ~subset };
-            if (_specialized.TryGetValue((pipeline, richer), out handle)) return handle;
+            if (!_specialized.TryGetValue((pipeline, richer), out handle)) continue;
+            _richer.Add((pipeline, variant), handle);
+            return handle;
         }
         _specialized.Add((pipeline, variant), handle = create(variant));
         return handle;
@@ -165,11 +170,14 @@ public partial class GpuHost
     private void DestroyPipeline(nint pipeline)
     {
         if (_specializable.Remove(pipeline))
+        {
             foreach (var key in _specialized.Keys.Where(k => k.Pipeline == pipeline).ToList())
             {
                 ReleaseGPUGraphicsPipeline(_device, _specialized[key]);
                 _specialized.Remove(key);
             }
+            foreach (var key in _richer.Keys.Where(k => k.Pipeline == pipeline).ToList()) _richer.Remove(key);
+        }
         ReleaseGPUGraphicsPipeline(_device, pipeline);
     }
 }

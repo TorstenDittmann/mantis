@@ -51,7 +51,7 @@ public partial class GpuHost
     private readonly Dictionary<SamplerKey, nint> _samplers = [];
     private readonly Dictionary<ImageKey, bool> _neededImages = [];
     private readonly HashSet<SamplerKey> _neededSamplers = [];
-    private readonly List<(ImageKey Key, int Offset)> _newImages = [];
+    private readonly List<ImageKey> _newImages = [];
     private nint _mappedPipeline, _mappedAlphaPipeline, _cutoutPipeline;
 
     /// <summary>Estimated live material textures including mip levels. Excludes the scene and environment atlases.</summary>
@@ -129,9 +129,8 @@ public partial class GpuHost
                     }));
                     if (resident.Handle != 0) ReleaseGPUTexture(_device, resident.Handle);
                     _images[key] = resident = new(handle, chain.Levels, chain.Data.Length, chain);
-                    size = checked((size + 15) & ~15);
-                    _newImages.Add((key, size));
-                    size = checked(size + chain.Data.Length);
+                    _newImages.Add(key);
+                    _direct = checked(_direct + chain.Data.Length);
                 }
                 else if (cachedImage) UploadCacheHits++;
                 MaterialBytes += resident.Bytes;
@@ -153,9 +152,8 @@ public partial class GpuHost
                     bytes += 4L * Math.Max(1, image.Width >> level) * Math.Max(1, image.Height >> level);
                 if (texture.Handle != 0) ReleaseGPUTexture(_device, texture.Handle);
                 _images[key] = texture = new(handle, levels, bytes, null, image.Revision);
-                size = checked((size + 15) & ~15);
-                _newImages.Add((key, size));
-                size = checked(size + image.Pixels.Length);
+                _newImages.Add(key);
+                _direct = checked(_direct + image.Pixels.Length);
             }
             else
             {

@@ -85,8 +85,9 @@ public partial class GpuHost
         _atmosphere.Clouds.CopyTo(_fragmentData.AsSpan(LocalLightBuffer.Floats + CascadeBuffer.Floats));
         _weather.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8);
         bool main = view == null && _reflectionHistory != 0;
-        _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color,
-            main && pass is RenderPass.Color or RenderPass.Transparent);
+        bool traces = main && pass is RenderPass.Color or RenderPass.Transparent;
+        _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color, traces);
+        _awaitsHistory = traces && _reflections is { Requested: true, Tracing: false };
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
         int tail = _fragmentData.Length - WeatherBuffer.HeightFloats - SkyLightFloats;
         var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);

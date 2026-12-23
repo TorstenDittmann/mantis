@@ -156,7 +156,7 @@ try
         throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
-        ? new LiveControls(LocalBindings.Load(project, bind, swap)) : null;
+        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses) : null;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
         ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
@@ -420,15 +420,18 @@ try
         var shown = TimeSpan.Zero;
         bool Editing() => !follow && game is CommandGame { WantsTextInput: true, IsComplete: false };
         bool editing = Editing();
+        // The player leaves such a game through its own menu, which completes it.
+        bool Pauses() => game is CommandGame { EscapePauses: true, IsComplete: false };
         while (true)
         {
+            if (!follow && from == null && game is CommandGame { EscapePauses: true, IsComplete: true }) return;
             crashes?.Frame(game.Tick);
             if (sound != null) crashes?.Check(sound);
             host.Trace.Enter(FramePhase.Events);
             foreach (var input in host.PollInputs(controls != null, editing))
             {
                 string key = input.Name;
-                if (input.Value != 0 && key is "escape" or "quit") return;
+                if (key == "quit" || key == "escape" && input.Value != 0 && (follow || controls == null || !Pauses())) return;
                 if (game.Cinematic)
                 {
                     // Viewers may turn and zoom a film's camera. Nothing reaches the simulation.
@@ -824,10 +827,11 @@ internal sealed class LiveControls
     private readonly Dictionary<string, (string Action, PlayerButtons Button)> _controls;
     private readonly HashSet<string> _directions = [];
 
-    public LiveControls(CommandBindings bindings)
+    public LiveControls(CommandBindings bindings, bool escapePauses = false)
     {
         _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
+        if (escapePauses) _controls["escape"] = ("Pause", PlayerButtons.Pause);
     }
 
     // Platform key names (SDL scancode names) and browser physical key names describe the same positions.

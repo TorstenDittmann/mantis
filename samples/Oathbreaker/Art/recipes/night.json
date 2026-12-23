@@ -1,0 +1,176 @@
+{
+  "surfaces": {
+    "night_sky": {
+      "source": "night/sky.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "moon": [
+          0,
+          0.3,
+          -0.95,
+          0.08
+        ],
+        "rise": [
+          0,
+          0.24,
+          -0.97,
+          0
+        ],
+        "tide": [
+          1,
+          0.5,
+          1,
+          1
+        ]
+      },
+      "textures": {
+        "vapour": "2d",
+        "lunar": "2d"
+      }
+    },
+    "night_flame": {
+      "source": "night/flame.glsl",
+      "vertex": "night/flame.vert.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "glow": [
+          1
+        ]
+      }
+    },
+    "night_glint": {
+      "source": "night/glint.glsl",
+      "vertex": "night/glint.vert.glsl",
+      "lighting": "unlit"
+    },
+    "night_mark": {
+      "source": "night/mark.glsl",
+      "vertex": "night/mark.vert.glsl"
+    },
+    "night_bat": {
+      "source": "night/bat.glsl",
+      "vertex": "night/bat.vert.glsl"
+    },
+    "night_snow": {
+      "source": "night/snow.glsl",
+      "vertex": "night/snow.vert.glsl",
+      "parameters": {
+        "carry": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "gust": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "gaze": [
+          0,
+          0,
+          -1
+        ],
+        "plot": [
+          -48,
+          -112,
+          96,
+          288
+        ]
+      },
+      "textures": {
+        "roofs": "2d"
+      }
+    },
+    "night_mist": {
+      "source": "night/mist.glsl",
+      "lighting": "unlit",
+      "parameters": {
+        "bed": [
+          0,
+          1,
+          1,
+          0.4
+        ],
+        "plot": [
+          0,
+          0,
+          10,
+          10
+        ],
+        "tone": [
+          0.01,
+          0.01,
+          0.02,
+          0.4
+        ],
+        "hero": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "screens": {
+    "night_film": {
+      "source": "night/film.glsl",
+      "parameters": {
+        "look": [
+          0.03,
+          0.4
+        ],
+        "hurt": [
+          0,
+          0,
+          0
+        ],
+        "fade": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "environments": {
+    "night_open": {
+      "source": "night/skies/night.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_dawn": {
+      "source": "night/skies/dawn.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_hall": {
+      "source": "night/skies/hall.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_hall_dawn": {
+      "source": "night/skies/hall_dawn.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_chapel": {
+      "source": "night/skies/chapel.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_crypt": {
+      "source": "night/skies/crypt.hdr",
+      "size": 64,
+      "samples": 768
+    },
+    "night_gate": {
+      "source": "night/skies/gate.hdr",
+      "size": 64,
+      "samples": 768
+    }
+  }
+}
