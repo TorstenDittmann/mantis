@@ -1,0 +1,14 @@
+{
+  "scans": {
+    "boulder": { "source": "namaqualand_boulder_02_2k.gltf", "lod": [0.25, 0.06], "collision": true }
+  },
+  "licenses": {
+    "namaqualand_boulder_02_2k.gltf": {
+      "title": "Namaqualand Boulder 02",
+      "author": "Greg Zaal and Rico Cilliers",
+      "license": "CC0-1.0",
+      "source": "https://polyhaven.com/a/namaqualand_boulder_02",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/"
+    }
+  }
+}

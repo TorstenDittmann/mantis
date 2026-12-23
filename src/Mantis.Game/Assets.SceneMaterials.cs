@@ -8,6 +8,8 @@ public sealed partial class Assets
 {
     /// <summary>glTF MIME type of a prepared Mantis texture referenced beside a GLB.</summary>
     public const string PreparedMime = "image/vnd.mantis.texture";
+    // Written beside a prepared image that loads its levels as the camera needs them. See StoredLevels.Span.
+    internal const string SpanProperty = "mantisSpan";
 
     private sealed partial class Glb
     {
@@ -90,7 +92,11 @@ public sealed partial class Assets
                 string? mime = image.TryGetProperty("mimeType", out var tag) ? tag.GetString() : null;
                 if (mime == PreparedMime && image.TryGetProperty("uri", out var uri) && !image.TryGetProperty("bufferView", out _))
                 {
-                    try { return ReadPreparedImage(uri.GetString() ?? "", budget); }
+                    float span = 0;
+                    if (image.TryGetProperty("extras", out var extras) && extras.ValueKind == JsonValueKind.Object
+                        && extras.TryGetProperty(SpanProperty, out var units) && !(units.TryGetSingle(out span) && span > 0 && float.IsFinite(span)))
+                        throw new InvalidDataException($"Invalid {SpanProperty} on glTF image {i}.");
+                    try { return ReadPreparedImage(uri.GetString() ?? "", span, budget); }
                     catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException)
                     {
                         throw new InvalidDataException($"glTF image {i} (prepared texture). {e.Message}");
