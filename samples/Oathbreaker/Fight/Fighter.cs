@@ -481,6 +481,7 @@ internal sealed class Fighter
         Vector3 from = now.Position + Vector3.Transform(edge.From * Kind.Scale, now.Rotation), to = now.Position + Vector3.Transform(edge.To * Kind.Scale, now.Rotation);
         if (!Clash.Wall(world.Level, Middle, from, to, out float share, out var at, out var normal)) return;
         if ((cut.Traits & Traits.Breaks) != 0 && world.Strike(at, Vector3.Normalize(to - from), cut.Damage)) return;
+        if (cut.Heft >= Heft.Heavy && world.Smash(at, Vector3.Transform(Vector3.UnitZ, Turn.Yaw(Yaw)))) return;
         if (share < .5f && cut.Heft < Heft.Heavy && edge.Stuff == Stuff.Steel) { world.Say("clang", at, normal, .8f, Id); Stop(3, 0); _backward = 6; }
         else if (_scrape == 0) { world.Say("scrape", at, normal, 1 - share * .6f, Id); _scrape = 3; }
     }

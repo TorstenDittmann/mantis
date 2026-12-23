@@ -60,6 +60,7 @@ internal sealed class Ruin
             var foot = HallStones.Foot(p); void Post(float x, float deep, float bottom, float top) => level.Box(foot.X - x, foot.X + x, HallFloor + bottom, HallFloor + top, foot.Z - deep, foot.Z + deep);
             Post(.99f, .42f, 0, .42f); Post(.42f, .99f, 0, .42f); Post(.72f, .72f, 0, .42f); Post(.90f, .30f, .42f, 1.06f); Post(.30f, .90f, .42f, 1.06f); _posts[p] = level.Solids.Count; Post(.66f, .66f, .42f, HallPlan.Spring);
         }
+        for (int i = 0; i < _wood.Length; i++) { _wood[i] = level.Solids.Count; var (_, low, high) = HallStones.Wood[i]; level.Solids.Add(PhysicsBox.FromBounds(low, high)); }
         _firstPatch = level.Solids.Count; for (int i = 0; i < Patches; i++) level.Solids.Add(Level.Nowhere);
         if (level.Facts.Contains("roof-open")) Lie(_peace ??= Baked()); else _peace = null;
     }
@@ -68,7 +69,7 @@ internal sealed class Ruin
     /// <summary>Everything is as it was left, without a sound.</summary>
     private void Lie(Peace peace)
     {
-        for (int i = 0; i < Patches; i++) _level.Solids[_firstPatch + i] = _laid[i] = peace.Patches[i]; foreach (int g in peace.Gone) Gone.Add(HallStones.All[g]);
+        for (int i = 0; i < Patches; i++) _level.Solids[_firstPatch + i] = _laid[i] = peace.Patches[i]; foreach (int g in peace.Gone) { Gone.Add(HallStones.All[g]); Leave(HallStones.All[g]); }
         for (int p = 0; p < 10; p++) if ((_hurt[p] = peace.Hurt[p]) == 2) { _fell[p] = -999; Stump(p); Uncover(p); }
         foreach (var (name, shape, tint, points, at, turn, bulk) in peace.Pieces) Pieces.Add(new Loose { Name = name, Shape = shape, Tint = tint, Body = -1, Points = points, Was = at, At = at, Turned = turn, Turn = turn, Bulk = bulk, Rests = true, Landed = true, Fixed = true });
     }
@@ -116,6 +117,51 @@ internal sealed class Ruin
         return false;
     }
 
+    /// <summary>A heavy blow lands. True if there was a table or a chair to break.</summary>
+    public bool Smash(World world, Vector3 at, Vector3 way)
+    {
+        if (at.Y < HallFloor || at.Y > HallFloor + 1.4f || at.Z > HallSouth || Abs(at.X) < 9) return false; way.Y = 0; way = way.LengthSquared() > 1e-4f ? Vector3.Normalize(way) : Vector3.UnitZ;
+        if (TableAt(at, .15f) is >= 0 and int table) { Break(world, table, at, way * 2.2f, 1); return true; }
+        foreach (var (of, low, high) in HallStones.Wood) if (of.Name != "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < .15f && !Gone.Contains(of)) { Gone.Add(of); Leave(of); Physics(); Free(of, way * 3.4f + new Vector3(0, 1.6f, 0), Vector3.Cross(Vector3.UnitY, way) * 3 + Dice3()); _calm = 0; world.Say("rubble", at, -way, .5f); return true; }
+        return false;
+    }
+    /// <summary>The table that stands at a point, or -1.</summary>
+    private int TableAt(Vector3 at, float near)
+    {
+        if (at.Y > HallFloor + 1.4f) return -1; foreach (var (of, low, high) in HallStones.Wood) if (of.Name == "table" && Vector3.Distance(at, Vector3.Clamp(at, low, high)) < near && !Gone.Contains(of)) return of.Table; return -1;
+    }
+    /// <summary>A table goes to pieces, and everything on it flies.</summary>
+    private void Break(World world, int table, Vector3 at, Vector3 way, float force)
+    {
+        Physics(); _calm = 0; world.Say("rubble", at, Vector3.UnitY, .55f * force); world.Say("drop", at, Vector3.UnitY, 1);
+        foreach (var stone in HallStones.All)
+        {
+            if (stone.Table != table || Gone.Contains(stone)) continue; Gone.Add(stone); var from = stone.Place.Translation;
+            if (stone.Name == "table")
+            {
+                Leave(stone); float far = at.Z - from.Z; for (int i = 0; i < 6; i++)
+                {
+                    // Every board breaks where the blow has met it, and both halves fold down toward that place.
+                    int end = i % 2 * 2 - 1; float board = (i / 2 - 1) * .30f; var place = from + new Vector3(board, .775f, end * .84f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, end > 0 ? PI / 2 : -PI / 2); float near = Math.Clamp(1 - Abs(far - end * .84f) * .5f, .2f, 1);
+                    Add($"plank{(i * 5 + table) % 3 & 1}", Matrix4x4.Identity, place, stone.Tint, turn, way * (.5f + .7f * Dice()) + new Vector3(0, (.5f + 1.6f * Dice()) * near * force, 0) + Dice3() * .5f, new Vector3(end * (1.4f + Dice()), Dice() - .5f, Dice() * 2 - 1) * force, .92f);
+                }
+                foreach (int end in (int[])[-1, 1]) Add("trestle", Matrix4x4.CreateRotationY(PI / 2), from + new Vector3(0, .01f, end * 1.18f), stone.Tint, Quaternion.Identity, way * (.5f + .4f * Dice()) + Dice3() * .3f, new Vector3(end * (1 + Dice()), 0, (Dice() - .5f) * 2), .92f); continue;
+            }
+            if (stone.Name == "cover") { Add($"heap{table & 1}", Matrix4x4.CreateScale(.62f, 1, .62f) * Matrix4x4.CreateRotationY(Dice() * 6), from + new Vector3(0, .82f, 0), stone.Tint, Quaternion.Identity, way * .8f + new Vector3(0, .6f, 0), Dice3() * .5f, .9f); continue; }
+            float reach = Math.Clamp(1.25f - .5f * Vector3.Distance(at, from), .25f, 1) * force; Free(stone, way * (.5f + .8f * Dice()) * reach + new Vector3(0, 1.1f + 2.4f * Dice(), 0) * reach + Dice3() * 1.1f * reach, Dice3() * 7 * reach);
+        }
+    }
+    /// <summary>What stood here is no longer in the way.</summary>
+    private void Leave(Stone stone)
+    {
+        for (int i = 0; i < _wood.Length; i++) if (HallStones.Wood[i].Of == stone) { _level.Solids[_wood[i]] = Level.Nowhere; if (_physics != null) _physics.SetEnabled(_props[i], false); }
+    }
+    /// <summary>Whoever is thrown onto a table goes through it.</summary>
+    private void Topple(World world)
+    {
+        foreach (var f in world.Fighters) if (f.Doing is Doing.Down or Doing.Dead && f.Since < 60 && f.Feet.Z < HallSouth && Abs(f.Feet.X) > 11) { var body = f.Joint(Rig.Chest).Position; if (TableAt(body, .45f) is >= 0 and int table) Break(world, table, body, (body - f.Feet) with { Y = 0 } * .8f, 1); }
+    }
+
     private void Topple(World world, int pillar, Vector3 at, Vector3 way)
     {
         var physics = Physics(); _fell[pillar] = _time; _level.Solids[_posts[pillar]] = Box(HallStones.Foot(pillar), .50f, .42f, HallPlan.Base); physics.SetEnabled(_pillars[pillar], false); world.Say("break", at, way, 2);
@@ -135,7 +181,7 @@ internal sealed class Ruin
 
     // ------------------------------------------------------------------ bodies
 
-    private readonly int[] _pillars = new int[10];
+    private readonly int[] _pillars = new int[10], _wood = new int[HallStones.Wood.Count], _props = new int[HallStones.Wood.Count];
     private RigidWorld Physics()
     {
         if (_physics != null) return _physics; var w = _physics = new RigidWorld { SleepVelocity = .16f, SleepSeconds = .25f, Substeps = 2, LinearDamping = .15f, AngularDamping = .9f, RollingResistance = .12f };
@@ -143,6 +189,7 @@ internal sealed class Ruin
         Still(-17, 17, HallFloor - 2, HallFloor, HallNorth - 2, HallSouth + 2); Still(-6, 6, HallFloor, HallFloor + .4f, HallNorth, DaisSouth); Still(-5, 5, HallFloor + .4f, HallFloor + .8f, HallNorth, DaisSouth - 1); Still(-4, 4, HallFloor + .8f, DaisHeight, HallNorth, DaisSouth - 2);
         foreach (int s in (int[])[-1, 1]) { Still(s < 0 ? -17 : 15, s < 0 ? -15 : 17, 0, 30, HallNorth - 2, HallSouth + 2); Still(s < 0 ? -15 : 14.58f, s < 0 ? -14.58f : 15, HallFloor, HallFloor + .5f, HallNorth, HallSouth); } Still(-17, 17, 0, 30, HallNorth - 2, HallNorth); Still(-17, 17, 0, 30, HallSouth, HallSouth + 2);
         for (int p = 0; p < 10; p++) { var f = HallStones.Foot(p); Still(f.X - .92f, f.X + .92f, HallFloor, HallFloor + .4f, f.Z - .92f, f.Z + .92f); Still(f.X - .74f, f.X + .74f, HallFloor + .4f, HallFloor + HallPlan.Base, f.Z - .74f, f.Z + .74f); _pillars[p] = Still(f.X - .66f, f.X + .66f, HallFloor + HallPlan.Base, HallFloor + HallPlan.Spring, f.Z - .66f, f.Z + .66f); }
+        for (int i = 0; i < _wood.Length; i++) { var (of, low, high) = HallStones.Wood[i]; _props[i] = Still(low.X, high.X, low.Y, high.Y, low.Z, high.Z); if (Gone.Contains(of)) w.SetEnabled(_props[i], false); }
         // Rubble from before lies in the way of what still falls.
         for (int p = 0; p < 10; p++) if (_hurt[p] == 2) w.SetEnabled(_pillars[p], false); foreach (var loose in Pieces) if (loose.Body < 0) loose.Body = w.Add(RigidMotion.Static, [RigidShape.Convex(ConvexHull.FromPoints(loose.Points), density: 2.2f)], loose.At, loose.Turn, .75f, .04f);
         return w;
@@ -154,7 +201,7 @@ internal sealed class Ruin
     private static void Rehearse()
     {
         var level = new Level([]); var world = new World(level) { Hero = new Fighter("nobody", new(0, 0, -20), 0) }; var ruin = new Ruin { _rehearses = true }; ruin.Reset(); ruin.Lay(level);
-        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim", "heap0", "heap1"]).Distinct()) Points(name);
+        foreach (string name in HallStones.All.Select(s => s.Name).Concat(["quarter0", "quarter1", "shard0", "shard1", "shard2", "shard3", "shard4", "shard5", "bit_heavy", "bit_broad", "bit_slim", "heap0", "heap1", "plank0", "plank1", "trestle"]).Distinct()) Points(name);
         for (int t = 0; t < 700; t++) { if (t is 5 or 40 or 305 or 340) ruin.Blow(world, t < 300 ? 3 : 2); ruin.Tick(world); }
         GC.Collect(2, GCCollectionMode.Forced, blocking: false);
     }
@@ -164,11 +211,13 @@ internal sealed class Ruin
     private static readonly Dictionary<string, Vector3[]> Hulls = [];
     private static Vector3[] Points(string name)
     {
-        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) || Fittings.Load("cloth").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
+        lock (Hulls) if (Hulls.TryGetValue(name, out var known)) return known; var kit = Fittings.Load("hall").TryGetValue(name, out var c) || Fittings.Load("rubble").TryGetValue(name, out c) || Fittings.Load("cloth").TryGetValue(name, out c) || Fittings.Load("feast").TryGetValue(name, out c) ? c : Fittings.Load("fittings")[name]; var from = kit!.Levels[^1].Vertices; var picks = new HashSet<int>();
         for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { if (Abs(x) + Abs(y) + Abs(z) is 0 or 2) continue; var way = new Vector3(x, y, z); int best = 0; float far = float.MinValue; for (int i = 0; i < from.Length; i++) { float d = Vector3.Dot(from[i].Position, way); if (d > far) (far, best) = (d, i); } picks.Add(best); }
         Vector3[] made = [.. picks.Order().Select(i => from[i].Position)];
+        // A cup or a jug rolls on eight sides.
+        if (name is "goblet" or "jug") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); float r = high.Z; made = [.. Enumerable.Range(0, 16).Select(k => new Vector3(r * Cos((k / 2 + .5f) * PI / 4), (k & 1) == 0 ? low.Y : high.Y, r * Sin((k / 2 + .5f) * PI / 4)))]; }
         // Cloth and poles are too thin for that. The box around them is enough.
-        if (name.StartsWith("banner") || name.StartsWith("heap") || name == "pole") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
+        if (name.StartsWith("banner") || name.StartsWith("heap") || name.StartsWith("plank") || name is "pole" or "plate" or "bench" or "platter" or "holder") { Vector3 low = made.Aggregate(Vector3.Min), high = made.Aggregate(Vector3.Max); made = [.. Enumerable.Range(0, 8).Select(k => new Vector3((k & 1) == 0 ? low.X : high.X, (k & 2) == 0 ? low.Y : high.Y, (k & 4) == 0 ? low.Z : high.Z))]; } lock (Hulls) return Hulls[name] = made;
     }
 
     private Loose Add(string name, Matrix4x4 shape, Vector3 origin, Vector4 tint, Quaternion turn, Vector3 velocity, Vector3 spin, float shrink = .94f)
@@ -214,15 +263,16 @@ internal sealed class Ruin
 
     public void Tick(World world)
     {
-        _time++; if (_physics == null) return;
-        int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; Gone.Add(stone); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
+        _time++; Topple(world); if (_physics == null) return;
+        int next = 0; while (next < _waiting.Count && _waiting[next].Due <= _time) { var stone = _waiting[next++].Stone; if (Gone.Contains(stone)) continue; if (stone.Name == "table") { Break(world, stone.Table, stone.Place.Translation + new Vector3(0, .9f, 0), Dice3() * .4f, 1); continue; } Gone.Add(stone); Leave(stone); Free(stone, Dice3() * new Vector3(.35f, .1f, .35f), Dice3() * .35f); } if (next > 0) { _waiting.RemoveRange(0, next); _calm = 0; if (_time % 7 == 0) world.Say("rubble", Pieces[^1].At, -Vector3.UnitY, .8f); }
         for (int p = 0; p < 10; p++) if (_hurt[p] == 2 && _time - _fell[p] == 76) Uncover(p);
         if (_calm > 240 && _waiting.Count == 0) return;
         _physics.Step(); bool stirs = false; _loud = Math.Max(0, _loud - 1);
         for (int i = 0; i < Pieces.Count; i++)
         {
             var loose = Pieces[i]; if (loose.Fixed) { (loose.Was, loose.Turned) = (loose.At, loose.Turn); continue; } var body = _physics[loose.Body]; (loose.Was, loose.Turned) = (loose.At, loose.Turn); (loose.At, loose.Turn) = (body.Position, body.Orientation); loose.Rests = body.Sleeping; if (body.Sleeping) continue; stirs = true;
-            float speed = body.Velocity.Length(); if (speed > 3.2f && body.Velocity.Y < -1) Crush(world, loose, body.Velocity);
+            float speed = body.Velocity.Length(); if (speed > 3.2f && body.Velocity.Y < -1 && loose.Bulk > .015f) Crush(world, loose, body.Velocity);
+            if (speed > 3 && loose.Bulk > .015f && Abs(loose.At.X) > 12 && TableAt(loose.At, .30f) is >= 0 and int table) Break(world, table, loose.At, body.Velocity * .1f, .9f);
             // Contacts tell how hard it landed: the speed it had a moment ago is gone.
             if (!loose.Landed && loose.Last - speed > 2.6f && _time - loose.Born > 4)
             {

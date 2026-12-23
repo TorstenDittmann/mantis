@@ -16,7 +16,7 @@ internal sealed class GreatHall(Ruin ruin)
 
     private static Dictionary<string, Carving> Carvings()
     {
-        var all = Fittings.Load("hall").Concat(Fittings.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (var (name, piece) in Fittings.Load("fittings")) all[name] = piece.With(Finish.Fitting);
+        var all = Fittings.Load("hall").Concat(Fittings.Load("rubble")).ToDictionary(k => k.Key, k => k.Value.With(Finish.Limestone)); foreach (string kit in (string[])["fittings", "feast"]) foreach (var (name, piece) in Fittings.Load(kit)) all[name] = piece.With(Finish.Fitting);
         foreach (var (name, piece) in Fittings.Load("cloth")) all[name] = piece.With(name == "pole" ? Finish.Fitting : name.StartsWith("runner") ? Finish.Carpet : Finish.Banner); return all;
     }
     private static List<Batch> Panes()
@@ -64,11 +64,29 @@ internal sealed class GreatHall(Ruin ruin)
         float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend); (scene.Globals ??= Finish.Shared())["beam"] = new(up < .06f ? Night.ToRose : Daybreak.ToSun(up), up);
         Follow(); _stones.AppendTo(scene); _rubble.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(_fires); float blend = sight.Blend;
         foreach (var group in ruin.Pieces.Where(l => !l.Rests).GroupBy(l => l.Name)) { var levels = _kit[group.Key].Levels; scene.Batches.Add(new(levels[Math.Min(1, levels.Length - 1)], [.. group.Select(l => new Instance(l.Place(blend), l.Tint))])); }
+        scene.Batches.Add(new(Boards, Behind));
         // Boards over the vault keep the sky out until a bay falls. After that the rafters and the gables show over it.
         if (world.Level.Holes.Count == 0) scene.Batches.Add(new(Boards, [.. Rim, .. Lids]));
     }
     private static Instance Board(float west, float east, float bottom, float top, float north, float south) => new(CreateScale(east - west, top - bottom, south - north) * CreateTranslation((west + east) / 2, (bottom + top) / 2, (north + south) / 2), Vector4.One);
     private static readonly Instance[] Rim = [Board(-15.9f, -15.7f, 19.4f, 22.3f, HallNorth, HallSouth), Board(15.7f, 15.9f, 19.4f, 22.3f, HallNorth, HallSouth), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallNorth - .9f, HallNorth - .7f), Board(-15.9f, 15.9f, 19.4f, 22.3f, HallSouth + .7f, HallSouth + .9f)];
     private static readonly Instance[] Lids = [Board(-15.8f, 15.8f, 22.24f, 22.36f, HallNorth - .8f, HallSouth + .8f)];
+    // Behind the stones of the walls is nothing but the night, and it would shine through their joints. These boards leave out the windows and the door.
+    private static readonly Instance[] Behind = [.. Closed()];
+    private static IEnumerable<Instance> Closed()
+    {
+        const float cell = .25f; static bool Light(float from, float half, float y) => Math.Abs(from) < half + .20f && y is > 6.7f and < 17.2f;
+        bool North(float x, float y) => new Vector2(x, y - RoseWindow.Y).Length() < RoseRadius + .30f || Light(Math.Abs(x) - 11.5f, 1.45f, y); bool South(float x, float y) => Light(Math.Abs(x) - 11.5f, 1.45f, y) || Math.Abs(x) < 3.2f && y < 9.5f;
+        bool Side(float z, float y) => HallStones.Bays.Any(b => Light(z - (b.South + b.North) / 2, 1.45f * (b.South - b.North) / 8, y));
+        IEnumerable<(float From, float To, float Low)> Runs(float first, float last, Func<float, float, bool> open)
+        {
+            for (float y = HallFloor - .5f; y < 22; y += cell)
+            {
+                float from = float.NaN; for (float x = first; x <= last; x += cell) { bool shut = x < last && !open(x + cell / 2, y + cell / 2); if (shut && float.IsNaN(from)) from = x; if (shut || float.IsNaN(from)) continue; yield return (from, x, y); from = float.NaN; }
+            }
+        }
+        foreach (var (a, b, y) in Runs(-15.75f, 15.75f, North)) yield return Board(a, b, y, y + cell, HallNorth - .92f, HallNorth - .86f); foreach (var (a, b, y) in Runs(-15.75f, 15.75f, South)) yield return Board(a, b, y, y + cell, HallSouth + .86f, HallSouth + .92f);
+        foreach (var (a, b, y) in Runs(HallNorth - .75f, HallSouth + .75f, Side)) foreach (int s in (int[])[-1, 1]) yield return Board(s < 0 ? -HallHalf - .92f : HallHalf + .86f, s < 0 ? -HallHalf - .86f : HallHalf + .92f, y, y + cell, a, b);
+    }
     private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
 }

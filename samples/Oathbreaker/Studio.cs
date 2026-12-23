@@ -16,7 +16,7 @@ namespace MantisProject;
 ///   OATH_STAGE=yard               a plain court to practise fighting and climbing in, see <see cref="Yard"/>
 ///   OATH_CUE=clash,parry          say these cues in turn, one a second from tick 20, at chest height a step before the player
 ///   OATH_COUNT=file               write what the scene submits, heaviest first, into a file when the picture is taken
-///   OATH_BREAK=3,4                break these pillars of the great hall in turn, one a second from tick 10
+///   OATH_BREAK=3,14               break these pillars of the great hall in turn, one a second from tick 10. 10 to 15 are the tables
 ///   OATH_FACTS=roof-open          what has already happened when the place is set up, separated by commas
 ///   OATH_DAWN=0.6                 the morning, from 0 to 1, without the story that leads to it
 /// </summary>
@@ -33,10 +33,10 @@ internal static class Studio
     private static readonly string[] Cues = Environment.GetEnvironmentVariable("OATH_CUE")?.Split(',') ?? [];
 
     private static readonly int[] Breaks = [.. Environment.GetEnvironmentVariable("OATH_BREAK")?.Split(',').Select(int.Parse) ?? []];
-    /// <summary>Strike the pillars of OATH_BREAK twice each, from the nave outward.</summary>
+    /// <summary>Strike the pillars of OATH_BREAK twice each, from the nave outward, and the tables once.</summary>
     public static void Hammer(World world)
     {
-        for (int i = 0; i < Breaks.Length; i++) for (int blow = 0; blow < 2; blow++) if (world.Tick == 10 + i * 60 + blow * 30) { var foot = HallStones.Foot(Breaks[i]); float way = MathF.Sign(foot.X); world.Strike(foot + new Vector3(-way * .7f, 1.4f, .1f), new(way, 0, .15f), 30); }
+        for (int i = 0; i < Breaks.Length; i++) for (int blow = 0; blow < 2; blow++) if (world.Tick == 10 + i * 60 + blow * 30) { if (Breaks[i] >= 10) { var (_, low, high) = HallStones.Wood.First(w => w.Of.Table == Breaks[i] - 10); world.Smash((low + high) / 2 + new Vector3(0, .4f, .5f), new((low + high).X, 0, 3)); continue; } var foot = HallStones.Foot(Breaks[i]); float way = MathF.Sign(foot.X); world.Strike(foot + new Vector3(-way * .7f, 1.4f, .1f), new(way, 0, .15f), 30); }
     }
 
     /// <summary>Say the cues of OATH_CUE, to look at an effect before anyone causes it.</summary>
