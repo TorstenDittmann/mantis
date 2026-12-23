@@ -79,8 +79,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float top = clamp(m.y, -1., 1.);
     if (years.y > 0.) {
         // Rime grows on every edge and lies on whatever looks at the sky.
-        float sky = .62 * n.y + .38 * top, ice = years.y * smoothstep(.66, .88, .50 * sky + .36 * broad + .36 * mid + .34 * convex * (mail ? 0. : 1.) + .12 * open - .12 * (mail ? 1. - up : 0.)), needle = noise3(q * vec3(560., 210., 560.));
-        color = mix(color, mix(vec3(.30, .36, .43), vec3(.66, .72, .78), ice * (.4 + .8 * needle)), ice); metal *= 1. - ice; rough = mix(rough, .52 + .35 * needle, ice);
+        float sky = .62 * n.y + .38 * top, ice = years.y * smoothstep(.70, .94, .50 * sky + .36 * broad + .36 * mid + .34 * convex * (mail ? 0. : 1.) + .12 * open - .12 * (mail ? 1. - up : 0.)), needle = noise3(q * vec3(560., 210., 560.));
+        color = mix(color, mix(vec3(.24, .29, .35), vec3(.50, .56, .62), ice * (.4 + .8 * needle)), ice); metal *= 1. - ice; rough = mix(rough, .52 + .35 * needle, ice);
         // A thin breath of frost over the rest.
         float breath = years.y * .34 * smoothstep(.35, .8, mid + .25 * run); color = mix(color, vec3(.34, .39, .45), breath * (1. - ice)); rough = mix(rough, .66, breath);
         slope += ice * calm * .85 * (vec3(noise3(q * 420.), noise3(q * 420. + 11.), noise3(q * 420. + 23.)) - .5);

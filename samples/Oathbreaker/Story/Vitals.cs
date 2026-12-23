@@ -15,13 +15,15 @@ internal readonly record struct Vitals(float Health, float HealthMost, float Sta
 internal sealed class Gauges
 {
     public float Health, HealthLost, Stamina, Stance, Shown, FoeHealth, FoeLost, FoeStance, FoeShown;
+    /// <summary>How near a fight is, from 0 to 1. What is written across the middle gives way to it.</summary>
+    public float Threat;
     public Fighter? Foe { get; private set; }
     private int _calm, _lostHold, _foeHold, _foeCalm;
     private float _last, _foeLast;
 
     public void Reset(Fighter hero)
     {
-        var v = Vitals.Of(hero); Health = HealthLost = _last = v.Health / v.HealthMost; Stamina = 1; (Stance, Shown, FoeShown) = (0, 0, 0); (Foe, _calm) = (null, 999);
+        var v = Vitals.Of(hero); Health = HealthLost = _last = v.Health / v.HealthMost; Stamina = 1; (Stance, Shown, FoeShown, Threat) = (0, 0, 0, 0); (Foe, _calm) = (null, 999);
     }
 
     public void Tick(World world)
@@ -31,6 +33,7 @@ internal sealed class Gauges
         _last = health; Health += (health - Health) * .35f; Stamina += (stamina - Stamina) * .4f; Stance += (Math.Clamp(v.Stance / v.StanceMost, 0, 1) - Stance) * .3f;
         if (_lostHold > 0) _lostHold--; else HealthLost += (Health - HealthLost) * .09f; HealthLost = Math.Max(HealthLost, Health);
         var foe = Watch(world); bool near = foe != null || world.Foes.Any(f => f.Alive && f.Mind != null && System.Numerics.Vector3.Distance(f.Feet, world.Hero.Feet) < 12);
+        Threat += ((world.Foes.Any(f => f.Alive && f.Mind is Mind { Knows: true } && System.Numerics.Vector3.Distance(f.Feet, world.Hero.Feet) < 6.5f) ? 1 : 0) - Threat) * .08f;
         _calm = near || stamina < .98f || health < .98f || Stance > .02f ? 0 : _calm + 1; Shown += ((_calm < 150 ? 1 : 0) - Shown) * .07f;
         if (foe != null && foe != Foe) { Foe = foe; var n = Vitals.Of(foe); FoeHealth = FoeLost = _foeLast = n.Health / n.HealthMost; FoeStance = 0; }
         if (foe != null) _foeCalm = 0; else _foeCalm++;

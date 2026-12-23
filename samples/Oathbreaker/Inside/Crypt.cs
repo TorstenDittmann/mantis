@@ -46,7 +46,6 @@ internal sealed class Crypt
             }
         }
         foreach (var (at, turn, lid) in CryptStones.Chests) Turned(level, at, turn, 1.06f, .43f, lid switch { "knight" => 1.08f, "open" => .74f, _ => .96f });
-        foreach (var (at, turn) in CryptStones.Coffins) Turned(level, at, turn, 1.0f, .32f, .44f);
         foreach (var piece in CryptStones.All) if (piece.Name is "heap" && piece.Place.M42 < floor && piece.Place.M11 * piece.Place.M11 + piece.Place.M13 * piece.Place.M13 > .3f) { float size = Sqrt(piece.Place.M11 * piece.Place.M11 + piece.Place.M13 * piece.Place.M13); level.Box(piece.Place.M41 - .42f * size, piece.Place.M41 + .42f * size, floor, floor + .30f * size, piece.Place.M43 - .34f * size, piece.Place.M43 + .34f * size); }
         foreach (var (name, at, _) in Braziers) if (name == "crypt") level.Box(at.X - .36f, at.X + .36f, floor, floor + 1.05f, at.Z - .36f, at.Z + .36f);
     }
@@ -75,11 +74,12 @@ internal sealed class Crypt
 
     // ---- picture
     private readonly Stonework[] _parts = [new(), new(), new()]; private Fire[][] _fires = [];
+    private readonly Dictionary<string, Carving> _kit = []; private readonly bool[] _broken = new bool[CryptStones.Coffins.Length];
     public Crypt() => Reset();
     private void Build()
     {
-        var kit = Fittings.Load("crypt").ToDictionary(k => k.Key, k => k.Value.With(Finish.Cellar)); foreach (string name in (string[])["fittings", "leavings"]) foreach (var (part, piece) in Fittings.Load(name)) kit[part] = piece.With(Finish.Fitting);
-        foreach (var piece in CryptStones.All) _parts[(int)piece.Part].Set(piece.Cell, new(kit[piece.Name], piece.Place, piece.Tint)); _fires = [.. Enumerable.Range(0, 3).Select(p => CryptStones.Flames.Where(f => (int)f.Part == p).Select(f => f.Fire).ToArray())];
+        foreach (var (part, piece) in Fittings.Load("crypt")) _kit[part] = piece.With(Finish.Cellar); foreach (string name in (string[])["fittings", "leavings", "wreck"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting);
+        foreach (var piece in CryptStones.All) _parts[(int)piece.Part].Set(piece.Cell, new(_kit[piece.Name], piece.Place, piece.Tint)); _fires = [.. Enumerable.Range(0, 3).Select(p => CryptStones.Flames.Where(f => (int)f.Part == p).Select(f => f.Fire).ToArray())];
     }
     private static readonly Mesh Lid = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };
     private static Instance Board(float west, float east, float bottom, float top, float north, float south) => new(Matrix4x4.CreateScale(east - west, top - bottom, south - north) * Matrix4x4.CreateTranslation((west + east) / 2, (bottom + top) / 2, (north + south) / 2), Vector4.One);
@@ -93,15 +93,20 @@ internal sealed class Crypt
         Board(StairEast + .12f, StairEast + .5f, Under, Over, StairNorth + .7f, StairNorth + 1.6f), Board(StairWest - .5f, StairWest - .12f, Under, Over, StairNorth + .7f, StairNorth + 1.6f),
     ];
 
+    // From most of the crypt the stairs to the chapel end in the dark. The chapel is drawn only for an eye that can look up through them.
+    private static readonly Instance[] Hatch = [Board(CryptStones.ShaftWest - .5f, CryptStones.ShaftEast + .5f, .02f, .10f, CryptNorth - .5f, CryptStones.ShaftSouth + .5f)];
+
     /// <summary>Whether the eye can look into the crypt: from inside, down the stairs from the ward, or down the shaft from the chapel.</summary>
     public static bool Sees(Vector3 eye) => Rooms(eye) || Stairs(eye) || Shaft(eye);
     private static bool Rooms(Vector3 eye) => eye.Z < StairSouth + 1 && eye.Z > CryptNorth - 1 && eye.Y < -.5f || Stairs(eye) && eye.X is > StairWest - 1.5f and < StairEast + 1.5f && eye.Z < StairSouth + 6 || Shaft(eye) && eye.X is > 4 and < 9 && eye.Z < CryptStones.ShaftSouth + 3;
     private static bool Stairs(Vector3 eye) => eye.Z > StairNorth - .5f ? Vector2.Distance(new(eye.X, eye.Z), new(15.5f, 0)) < 26 : eye.Y < -.5f && eye.Z > CryptNorth - 1 && eye.X > CryptWest - 1;
-    private static bool Shaft(Vector3 eye) => eye.Z < CryptStones.ShaftSouth + 14 && eye.Z > ChapelNorth - 1 && Abs(eye.X) < ChapelHalf + 1 || eye.Y < -.5f && eye.Z < -13;
+    private static bool Shaft(Vector3 eye) => eye.Z < CryptStones.ShaftSouth + 14 && eye.Z > ChapelNorth - 1 && Abs(eye.X) < ChapelHalf + 1 || eye.Y < -.5f && eye.Z < -3;
 
-    public void Draw(Scene scene, World world, in Sight sight)
+    public void Draw(Scene scene, World world, Wreck wreck, in Sight sight)
     {
-        if (_fires.Length == 0) Build(); var eye = sight.Eye; bool rooms = Rooms(eye); if (Stairs(eye)) Add(0, scene, sight); if (Shaft(eye)) Add(2, scene, sight); if (!rooms) return; Add(1, scene, sight); scene.Batches.Add(new(Lid, Earth));
+        if (_fires.Length == 0) Build(); var eye = sight.Eye; bool rooms = Rooms(eye); if (Stairs(eye)) Add(0, scene, sight); if (Shaft(eye)) Add(2, scene, sight); if (!rooms) return;
+        for (int i = 0; i < _broken.Length; i++) if (_broken[i] != wreck.Gone[i]) { _broken[i] = !_broken[i]; foreach (var piece in (CryptStones.Piece[])[CryptStones.Boxes[i].Box, CryptStones.Boxes[i].Lid]) { var block = new Block(_kit[piece.Name], piece.Place, piece.Tint); if (_broken[i]) _parts[1].Take(piece.Cell, block); else _parts[1].Set(piece.Cell, block); } }
+        wreck.Draw(scene, _kit, sight, CryptStones.Sunk); Add(1, scene, sight); scene.Batches.Add(new(Lid, Earth)); if (!Chapel.Sees(eye)) scene.Batches.Add(new(Lid, Hatch));
         // The surface function counts seconds as the picture does.
         float late = sight.Seconds - (_time - 1 + sight.Blend) / 60f; var globals = scene.Globals ??= Finish.Shared(); for (int i = 0; i < _rings.Length; i++) globals[$"tread{i}"] = _rings[i] with { Z = _rings[i].Z + late };
         scene.Batches.Add(Water);

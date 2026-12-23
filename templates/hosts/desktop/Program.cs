@@ -832,6 +832,9 @@ internal sealed class LiveControls
         _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
         if (escapePauses) _controls["escape"] = ("Pause", PlayerButtons.Pause);
+        // Enter confirms a menu, as Space does.
+        _controls.TryAdd("return", ("Jump", PlayerButtons.Jump));
+        _controls.TryAdd("kpenter", ("Jump", PlayerButtons.Jump));
     }
 
     // Platform key names (SDL scancode names) and browser physical key names describe the same positions.

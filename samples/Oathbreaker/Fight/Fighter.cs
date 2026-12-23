@@ -96,6 +96,8 @@ internal sealed class Fighter
     /// <summary>What it performs, and how far it is. <see cref="Kind.Film"/> gives the pose for any tick, also one that is still to come.</summary>
     public Move? Motion { get; private set; }
     public float At { get; private set; }
+    /// <summary>The way in which a dodge is going, or zero. Brittle wood gives way to it.</summary>
+    public Vector3 Rolls => Doing == Doing.Moving && Motion is { Steered: true } dodge && At >= 1 && At <= dodge.Safe.To ? Turn.Heading(_bound) : default;
     public bool Guarding => _guardUp > 0;
     /// <summary>A guard raised this recently parries.</summary>
     public bool Parrying => _guardUp > 0 && _guardUp <= (_guardDown < 24 ? Kind.ParryFor / 3 : Kind.ParryFor);
@@ -131,7 +133,7 @@ internal sealed class Fighter
             if (s.Lift > tick) continue; at = Math.Clamp((tick - s.Lift) / (s.Land - s.Lift), 0, 1); var after = film.Travel(s.Land) - gone; var land = new Sole(new Vector3(s.Left, 0, s.Forward) + after with { Y = 0 }, s.Yaw * PI / 180, 0);
             var sole = Sole.Lerp(soles[(int)s.Foot], land, Turn.Smooth(at)); soles[(int)s.Foot] = sole with { At = sole.At + Vector3.UnitY * (s.Height * Sin(PI * at)) };
         }
-        Skeleton.Solve(film.At(tick), soles[0], soles[1], Kind.Paired, bones, Kind.Arms, Kind.Legs, span: Kind.Span);
+        Skeleton.Solve(film.At(tick), soles[0], soles[1], Kind.Paired, bones, Kind.Arms, Kind.Legs, span: Kind.Span, broad: Kind.Broad);
         return Rig.Placement(_root + Vector3.Transform(gone * Kind.Scale, Turn.Yaw(Yaw)), Yaw, Kind.Scale);
     }
 
@@ -164,7 +166,7 @@ internal sealed class Fighter
     public void Carry(Vector3 feet, float yaw) { _velocity = (feet - Feet) * 60; Motor = new(feet, Bulk()); Yaw = yaw; }
 
     /// <summary>Full health, stamina, stance and flasks, as after a rest at a brazier.</summary>
-    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (!Alive || Doing == Doing.Moving) Become(Doing.Free); Motion = null; _fall = null; }
+    public void Restore() { (Health, Stamina, Stance, Flasks) = (Kind.Health, Kind.Stamina, Kind.Stance, Kind.Flasks); if (Doing is not (Doing.Falling or Doing.Climbing)) { LetGo(); Become(Doing.Free); } Motion = null; _fall = null; }
 
     /// <summary>Begin a move now, whatever it costs and whatever the body was doing.</summary>
     public void Start(Move move) => Begin(move, 3);
@@ -450,6 +452,8 @@ internal sealed class Fighter
             // Whoever rushes at somebody slows down just before him and does not stop dead against him.
             var out_ = far > .01f ? apart / far : -Heading; float into = -Vector3.Dot(go, out_), most = Max(0, far - least) * 13 / Max(rate, .01f); if (into > most) own = go += out_ * (into - most); if (far < least) away += out_ * Min(2.4f, (least - far) * 9);
         }
+        // The rocks have closed the road behind him. He turns before he stands against them, or the camera would have no room.
+        if (world.Hero == this) { float most = Max(0, (Layout.RoadTurn - Feet.Z) * 60); own.Z = Min(own.Z, most); go.Z = Min(go.Z, most); away.Z = Min(away.Z, most); }
         var level = world.Level; _velocity = own; go += away;
         // The push of a blow slides out as soon as the blow lets go.
         if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }
@@ -841,7 +845,7 @@ internal sealed class Fighter
         Sole left = _soles.Sole(0, _root, Yaw), right = _soles.Sole(1, _root, Yaw);
         if (Acting is { } acting) { if (acting.Left is { } l) left = MantisProject.Sole.Lerp(left, l, acting.Weight); if (acting.Right is { } r) right = MantisProject.Sole.Lerp(right, r, acting.Weight); }
         if (Doing == Doing.Kneeling) { right.Heel = Max(right.Heel, 1.1f * Turn.Smooth(Since / 26f)); }
-        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _last, Hands, Kind.Span);
+        Skeleton.Solve(_shown, left, right, Kind.Paired, _bones, Kind.Arms, Kind.Legs, _last, Hands, Kind.Span, Kind.Broad);
         if (world != null) Kind.Shape?.Invoke(this, world, _bones);
         Rig.Resolve(_bones, _root, Yaw, Kind.Scale, _world);
     }

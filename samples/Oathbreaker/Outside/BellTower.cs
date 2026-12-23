@@ -12,7 +12,7 @@ internal sealed class BellTower
     private const float Sill = 16.3f, Jamb = 4.1f, Rise = 1.35f, LightHalf = .66f, LightAt = 1.45f;
     // One beside the door shows the way from the ward and from the walkway, one inside shows the way to the roof bridge.
     private static readonly (Vector3 At, Vector3 Out)[] Torches = [(new(-21.72f, Walk + 2.2f, TowerSouth), Vector3.UnitZ), (new(TowerEast - Thick, Walk + 2.3f, RoofBridgeZ + 1.7f), -Vector3.UnitX)];
-    private static readonly Vector3 Hearth = new(-27.4f, Walk, -13.6f), Rope = new(MidX + .98f, 0, MidZ + .1f), Fallen = new(-25.2f, Walk, -18.45f);
+    private static readonly Vector3 Hearth = new(-27.4f, Walk, -13.6f), Rope = new(MidX + .98f, 0, MidZ + .1f), Fallen = new(-25.2f, Walk, -18.45f); private const float Lean = .13f;
     private float _angle, _speed, _before; private Mesh? _bell, _yoke, _clapper, _rope;
 
     public void Reset() => _angle = _speed = _before = 0;
@@ -46,23 +46,39 @@ internal sealed class BellTower
     public void Draw(Scene scene, in Sight sight, float blend)
     {
         var axle = new Vector3(MidX, Axle, MidZ); if (Vector3.DistanceSquared(sight.Eye, axle) > 160 * 160) return;
-        if (_bell == null) { Shape bell = new(), yoke = new(), clapper = new(), rope = new(); Cast(bell, .92f, 1.62f, 48, new(0, -.42f - 1.62f, 0)); Yoke(yoke); Timber.Round(clapper, 0, [new(0, 0, 0), new(0, -1.35f, 0)], .025f, .03f, 5); Crag.Boulder(clapper, new(0, -1.42f, 0), new(.17f, .20f, .17f), 6, 1); Timber.Round(rope, 0, [new(0, 0, 0), new(.01f, -3.6f, .02f), new(0, -9.1f, 0)], .017f, .017f, 8, cell: .5f); for (int k = 0; k < 9; k++) Timber.Ring(rope, 0, new(0, -9.1f - k * .035f, 0), Vector3.UnitY, .018f, .034f, .034f, 9, round: 1); _bell = bell.Finish(StoneLook.Bronze); _yoke = yoke.Finish(StoneLook.Wood); _clapper = clapper.Finish(StoneLook.Iron); _rope = rope.Finish(StoneLook.Rope); }
+        if (_bell == null) { Shape bell = new(), yoke = new(), clapper = new(), rope = new(); Cast(bell, .92f, 1.62f, 96, new(0, -.42f - 1.62f, 0)); Yoke(yoke); Timber.Round(clapper, 0, [new(0, 0, 0), new(0, -1.35f, 0)], .025f, .03f, 5); Crag.Boulder(clapper, new(0, -1.42f, 0), new(.17f, .20f, .17f), 6, 1); Timber.Round(rope, 0, [new(0, 0, 0), new(.01f, -3.6f, .02f), new(0, -9.1f, 0)], .017f, .017f, 8, cell: .5f); for (int k = 0; k < 9; k++) Timber.Ring(rope, 0, new(0, -9.1f - k * .035f, 0), Vector3.UnitY, .018f, .034f, .034f, 9, round: 1); _bell = bell.Finish(StoneLook.Bronze); _yoke = yoke.Finish(StoneLook.Wood); _clapper = clapper.Finish(StoneLook.Iron); _rope = rope.Finish(StoneLook.Rope); }
         float a = float.Lerp(_before, _angle, blend); var turn = Matrix4x4.CreateRotationX(a) * Matrix4x4.CreateTranslation(axle); void Add(Mesh mesh, Matrix4x4 at) => scene.Batches.Add(new(mesh, [new(at, new(0, .85f, 1, .1f))]));
         Add(_bell!, turn); Add(_yoke!, turn); Add(_clapper!, Matrix4x4.CreateRotationX(a * 1.25f) * Matrix4x4.CreateTranslation(axle - Vector3.Transform(new Vector3(0, .55f, 0), Matrix4x4.CreateRotationX(a)))); Add(_rope!, Matrix4x4.CreateTranslation(Rope.X, Axle - 1.1f - .95f * Sin(a), Rope.Z + 1.02f));
         sight.Fires.Add(new(Flame.Brazier, Hearth + new Vector3(0, Kit.BrazierFire, 0), .70f, Light: 1.9f)); foreach (var (at, outward) in Torches) sight.Fires.Add(new(Flame.Torch, at + Kit.TorchFire(outward)));
     }
 
-    /// <summary>A bell with its mouth at the origin's height, thick at the lip and girdled with raised lines.</summary>
+    // From the lip to the crown: how far from the axis, how high, how sharp, how green. Three pairs of raised lines divide it, and the words stand between the lowest two.
+    private static readonly (float R, float Y, float Edge, float Green)[] Profile = Turned(
+        [(.855f, .030f, .5f, .3f), (.925f, .004f, .7f, .2f), (.975f, 0, .85f, .1f), (1, .018f, .9f, .1f), (.996f, .045f, .75f, .2f), (.965f, .085f, .5f, .4f), (.925f, .130f, .5f, .5f), (.893f, .172f, .45f, .6f), (.842f, .235f, .5f, .5f), (.795f, .300f, .45f, .6f), (.745f, .390f, .5f, .4f), (.704f, .480f, .5f, .4f), (.672f, .570f, .5f, .5f), (.652f, .640f, .45f, .6f), (.638f, .700f, .5f, .5f), (.626f, .760f, .45f, .7f), (.612f, .815f, .55f, .8f), (.585f, .862f, .6f, 1), (.530f, .905f, .6f, 1), (.440f, .935f, .5f, 1), (.250f, .955f, .5f, 1), (.100f, .962f, .5f, 1)],
+        [(.172f, .013f, .007f), (.192f, .006f, .004f), (.300f, .013f, .007f), (.280f, .006f, .004f), (.632f, .010f, .006f), (.650f, .013f, .008f), (.668f, .010f, .006f), (.758f, .012f, .007f), (.776f, .006f, .004f)]);
+
+    private static (float R, float Y, float Edge, float Green)[] Turned((float R, float Y, float Edge, float Green)[] line, (float Y, float Out, float Half)[] rings)
+    {
+        (float R, float Y, float Edge, float Green) At(float y) { int k = 1; while (k < line.Length - 1 && line[k].Y < y) k++; var (a, b) = (line[k - 1], line[k]); float t = Math.Clamp((y - a.Y) / (b.Y - a.Y), 0, 1); return (float.Lerp(a.R, b.R, t), y, float.Lerp(a.Edge, b.Edge, t), float.Lerp(a.Green, b.Green, t)); }
+        var all = line.Where(p => p.Y < .1f || rings.All(r => Abs(r.Y - p.Y) > r.Half * 1.3f)).ToList();
+        foreach (var (y, bulge, half) in rings) foreach (var (up, over, edge, green) in (ReadOnlySpan<(float, float, float, float)>)[(-1.15f, 0, .40f, 1), (-.95f, .10f, .5f, .9f), (-.62f, .78f, .7f, .4f), (0, 1, .85f, .2f), (.62f, .78f, .8f, .5f), (.95f, .10f, .5f, .9f), (1.15f, 0, .42f, .9f)]) { var p = At(y + up * half); all.Add((p.R + over * bulge, p.Y, edge, Max(green, p.Green))); }
+        return [.. all.Take(6), .. all.Skip(6).OrderBy(p => p.Y)];
+    }
+
+    /// <summary>A bell with its mouth at the origin's height, thick at the lip. <see cref="Lettering.Bell"/> goes around it, with its beginning toward +Z.</summary>
     private static void Cast(Shape s, float r, float tall, int sides, Vector3 at)
     {
-        ReadOnlySpan<(float R, float Y, float Edge)> line = [(.86f, .02f, .7f), (.98f, 0, .85f), (1, .035f, .8f), (.955f, .09f, .5f), (.90f, .15f, .5f), (.905f, .165f, .8f), (.885f, .185f, .5f), (.80f, .30f, .5f), (.715f, .46f, .5f), (.665f, .60f, .5f), (.66f, .615f, .8f), (.645f, .63f, .5f), (.63f, .72f, .5f), (.632f, .74f, .8f), (.612f, .76f, .5f), (.598f, .82f, .6f), (.55f, .885f, .6f), (.44f, .93f, .5f), (.25f, .955f, .5f), (.10f, .962f, .5f)];
+        var line = sides > 30 ? Profile : [.. Profile.Where((p, k) => k < 6 || k % 3 == 0 || k > Profile.Length - 4)];
         for (int face = 0; face < 2; face++)
         {
-            int first = s.Vertices.Count, start = s.Indices.Count, n = line.Length; for (int k = 0; k < n; k++) for (int j = 0; j <= sides; j++) { float t = j * Tau / sides, q = line[k].R * r * (face == 0 ? 1 : .92f) - (face == 0 ? 0 : .012f), y = line[k].Y * tall - (face == 1 ? .03f * line[k].Y * tall : 0); s.Add(at + new Vector3(Sin(t) * q, y, Cos(t) * q), Vector3.UnitY, new Skin(face == 0 ? 1 : .35f, face == 0 ? line[k].Edge : .5f, .2f, face == 0 ? 1 : 0).Color, new(t * r, y)); }
-            for (int k = 0; k + 1 < n; k++) for (int j = 0; j < sides; j++) { uint a = (uint)(first + k * (sides + 1) + j), b = a + 1, d = a + (uint)sides + 1, c = d + 1; if (face == 0) s.Quad(a, b, c, d); else s.Quad(b, a, d, c); }
+            bool outside = face == 0; int first = s.Vertices.Count, start = s.Indices.Count, n = line.Length;
+            for (int k = 0; k < n; k++) for (int j = 0; j <= sides; j++) { float t = j * Tau / sides, q = line[k].R * r * (outside ? 1 : .92f) - (outside ? 0 : .012f), y = line[k].Y * tall - (outside ? 0 : .03f * line[k].Y * tall); s.Add(at + new Vector3(Sin(t) * q, y, Cos(t) * q), Vector3.UnitY, new Vector4(outside ? 1 : .35f, outside ? line[k].Edge : .5f, line[k].Green, 0), new(j / (float)sides, line[k].Y + (outside ? 0 : 10))); }
+            for (int k = 0; k + 1 < n; k++) for (int j = 0; j < sides; j++) { uint a = (uint)(first + k * (sides + 1) + j), b = a + 1, d = a + (uint)sides + 1, c = d + 1; if (outside) s.Quad(a, b, c, d); else s.Quad(b, a, d, c); }
             s.Soften(first, start); for (int k = 0; k < n; k++) { int a = first + k * (sides + 1), b = a + sides; var m = Vector3.Normalize(s.Vertices[a].Normal + s.Vertices[b].Normal); s.Vertices[a] = s.Vertices[a] with { Normal = m }; s.Vertices[b] = s.Vertices[b] with { Normal = m }; }
         }
-        for (int k = 0; k < 3; k++) { float t = k * PI / 3; var o = new Vector3(Sin(t), 0, Cos(t)) * .13f * r; var top = at + new Vector3(0, tall * .955f, 0); Timber.Round(s, 0, [top - o, top - o + new Vector3(0, .16f * r, 0), top + new Vector3(0, .26f * r, 0), top + o + new Vector3(0, .16f * r, 0), top + o], .035f * r, .035f * r, 4, new Skin(1, .5f, .2f), .06f, 0); }
+        // Three loops at the crown, by which it hung.
+        int loops = s.Vertices.Count; for (int k = 0; k < 3; k++) { float t = k * PI / 3; var o = new Vector3(Sin(t), 0, Cos(t)); var top = at + new Vector3(0, tall * .945f, 0); var bow = new Vector3[sides > 30 ? 17 : 7]; for (int j = 0; j < bow.Length; j++) { float a = PI * j / (bow.Length - 1); bow[j] = top + (o * Cos(a) * .15f + new Vector3(0, .30f * Pow(Max(0, Sin(a)), .7f), 0)) * r; } Timber.Round(s, sides > 30 ? 0 : 2, bow, .038f * r, .038f * r, 4, new Skin(1, .6f, .8f, 0), .06f, 0); }
+        for (int k = loops; k < s.Vertices.Count; k++) s.Vertices[k] = s.Vertices[k] with { UV = s.Vertices[k].UV + new Vector2(0, 10) };
     }
 
     private static void Yoke(Shape s)
@@ -110,8 +126,9 @@ internal sealed class BellTower
             // A ladder against the west wall. Three rungs are gone.
             foreach (int e in (int[])[-1, 1]) Timber.Round(s, level, [new(TowerWest + 1.55f, Walk, -17.6f + e * .26f), new(TowerWest + 1.0f, BellFloor + .5f, -17.6f + e * .24f)], .038f, .032f, (uint)(3830 + e), new Skin(1, .5f, 0, 0)); for (int k = 0; k < 22; k++) { if (k is 5 or 6 or 13) continue; float t = (k + 1) / 23f; Timber.Round(s, level, [new(TowerWest + 1.55f - .55f * t, Walk + 7.4f * t, -17.92f), new(TowerWest + 1.55f - .55f * t, Walk + 7.4f * t, -17.28f)], .019f, .019f, (uint)(3840 + k), new Skin(1, .5f, 0, 0)); }
         }, StoneLook.Wood);
-        // An older bell came down through that floor and cracked.
-        st.Work(Fallen + new Vector3(0, .4f, 0), (s, level) => { var bell = new Shape(); Cast(bell, .47f, .80f, level == 0 ? 40 : level == 1 ? 20 : 10, default); s.Append(bell, Matrix4x4.CreateRotationX(1.32f) * Matrix4x4.CreateRotationY(-.35f) * Matrix4x4.CreateTranslation(Fallen + new Vector3(.1f, .45f, -.34f))); }, StoneLook.Bronze);
+        // An older bell came down through that floor and cracked. It still stands on its lip, propped up by what fell with it, and shows its words to whoever comes in.
+        st.Work(Fallen + new Vector3(0, .4f, 0), (s, level) => { var bell = new Shape(); Cast(bell, .47f, .80f, level == 0 ? 80 : level == 1 ? 32 : 12, default); s.Append(bell, Matrix4x4.CreateRotationY(.22f) * Matrix4x4.CreateRotationX(-Lean) * Matrix4x4.CreateRotationZ(.05f) * Matrix4x4.CreateTranslation(Fallen + new Vector3(0, .46f * Sin(Lean) + .012f, 0))); }, StoneLook.Cracked);
+        st.Block(Fallen + new Vector3(.16f, .035f, .37f), new(.26f, .12f, .20f), Quaternion.CreateFromYawPitchRoll(.5f, -.08f, .04f), 3879, .02f, .01f, .8f, 0, StoneLook.Sheltered);
         var dice = new Dice(3870); for (int k = 0; k < 9; k++) { var size = new Vector3(dice.Range(.1f, .3f), dice.Range(.07f, .16f), dice.Range(.1f, .24f)); st.Block(new Vector3(Fallen.X + dice.Swing(1.1f), Walk + size.Y * .4f, Fallen.Z + dice.Swing(.45f)), size, Quaternion.CreateFromYawPitchRoll(dice.Range(0, 6), dice.Swing(.2f), dice.Swing(.2f)), 3880 + (uint)k, .02f, .01f, .8f, 0, StoneLook.Sheltered); }
     }
 

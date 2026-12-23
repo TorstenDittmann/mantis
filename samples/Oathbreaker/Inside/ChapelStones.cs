@@ -21,6 +21,10 @@ internal static class ChapelStones
         (new(-3.55f, 0, -14.9f), .04f, false, false), (new(-3.70f, 0, -16.6f), -.10f, true, false), (new(3.45f, 0, -15.0f), -.05f, true, false), (new(3.75f, 0, -16.9f), .16f, false, false), (new(-3.30f, 0, -19.4f), .42f, true, false),
         (new(4.15f, 0, -19.3f), -.38f, false, true), (new(4.60f, 0, -22.0f), 1.25f, true, false), (new(-3.95f, 0, -22.6f), PI + .30f, true, true), (new(4.9f, 0, -25.4f), 1.02f, true, false),
     ];
+    /// <summary>The same pews as pieces of <see cref="All"/>.</summary>
+    public static readonly Piece[] Benches = new Piece[Pews.Length];
+    /// <summary>The pews as things that break: two ends, the halves of the seat and of the back, and the rail to kneel on.</summary>
+    public static Wreck.Thing[] Brittle => [.. Pews.Select((p, i) => new Wreck.Thing(p.At, p.Turn, new(p.Burnt ? 1.0f : 1.3f, p.Over ? .6f : .95f, .36f), "timber", [.. Enumerable.Range(0, 7).Where(k => !p.Burnt || k != 1).Select(k => new Wreck.Part($"pew{(p.Burnt ? 1 : 0)}_{k}", Benches[i].Place, Benches[i].Tint))], p.Burnt ? [0] : [0, 1]))];
     /// <summary>The saint that stands on the ground, between two columns of the eastern arcade.</summary>
     public static readonly Vector3 Fallen = new(7.75f, 0, -20.75f);
 
@@ -138,6 +142,7 @@ internal static class ChapelStones
     private static void Furniture()
     {
         foreach (var (at, turn, burnt, over) in Pews) Thing(burnt ? "pew1" : "pew0", (over ? CreateRotationX(PI / 2 - .06f) * CreateTranslation(0, .43f, 0) : Identity) * CreateRotationY(turn) * CreateTranslation(at), burnt ? .62f : .30f, .55f);
+        for (int i = 0; i < Benches.Length; i++) Benches[i] = All[All.Count - Benches.Length + i];
         Thing("loft", CreateTranslation(0, ChapelPlan.Loft, ChapelNorth), .10f, .4f); Thing("organ", CreateScale(1.06f, 1, 1) * CreateTranslation(0, ChapelPlan.Loft, ChapelNorth + .06f), .06f, .35f);
         // The saint that the story reads from.
         Stone("base", CreateScale(.58f, .62f, .58f) * CreateTranslation(Fallen)); Stone("saint2", CreateScale(1.14f) * CreateRotationY(-PI / 2 - .12f) * CreateTranslation(Fallen + new Vector3(0, .69f, 0)), 0, .4f);

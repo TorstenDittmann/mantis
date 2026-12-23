@@ -29,6 +29,7 @@ for (; tick < most && !game.IsComplete && !walker.Lost; tick++)
 }
 if (file != null) File.WriteAllText(file, pressed.Append(']').ToString());
 Tell($"{(game.IsComplete ? "COMPLETE" : walker.Lost ? "LOST, going to " + walker.Goal : "OUT OF TIME")} deaths {game.Tale.Deaths}, facing {string.Join(", ", game.World.Foes.Where(f => f.Alive).Select(f => $"{f.Id} in the {Tale.Where(f.Feet)}"))}. It took {clock.Elapsed.TotalSeconds:0} s.");
+foreach (string line in game.Tale.Told) Tell("  told " + line);
 return game.IsComplete ? 0 : 1;
 
 // What is wrong when a new game goes on from what is saved, or null.
@@ -38,7 +39,7 @@ string? Again(Rest kept)
     var other = new ProjectGame { Unseen = true }; other.Profile.OpenFiles(saves); other.Reset(); if (!other.Tale.CanContinue) return "nothing is saved";
     for (int t = 1; t <= 90; t++) other.StepCommand(new(Held: t is >= 70 and < 76 ? PlayerButtons.Jump : 0, Pressed: t == 70 ? PlayerButtons.Jump : 0, Released: t == 76 ? PlayerButtons.Jump : 0));
     var hero = other.World.Hero; string lost = string.Join(", ", kept.Facts.Where(f => !other.World.Facts.Contains(f)));
-    return other.Tale.Phase != Phase.Play ? $"the game is in {other.Tale.Phase}" : lost != "" ? "it forgot " + lost : !hero.Alive || System.Numerics.Vector3.Distance(hero.Feet, kept.Feet) > 1 ? $"the knight is at {hero.Feet}" : null;
+    return other.Tale.Phase != Phase.Play ? $"the game is in {other.Tale.Phase}" : lost != "" ? "it forgot " + lost : !hero.Alive || System.Numerics.Vector3.Distance(hero.Feet, kept.Feet) > 1 ? $"the knight is at {hero.Feet}" : other.Tale.Deaths != game.Tale.Deaths || Math.Abs(other.Tale.Spent - game.Tale.Spent) > 60 ? "it forgot how the night went so far" : null;
 }
 
 void Tell(string what) { var at = game.World.Hero.Feet; Console.WriteLine($"{tick / 3600}:{tick / 60 % 60:00}.{tick % 60:00} [{at.X:0.0} {at.Y:0.0} {at.Z:0.0}] {what}"); }

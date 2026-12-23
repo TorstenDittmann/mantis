@@ -6,7 +6,7 @@ The [Harbor watch fixture](../tests/playability-fixture.cs) is a small command g
 
 Leave the simulation clock running. When `PlayerButtons.Pause` appears in `Pressed`, toggle a game-owned pause flag. Route subsequent ticks to the menu instead of advancing the world. Use [Menu](ui.md#navigate-a-menu) to skip disabled items, wrap and confirm. Latch movement until the stick or key returns to neutral. Confirm on an edge so catch-up ticks cannot restart a level twice.
 
-For the default [bindings](bindings.md), the fixture uses Pause, arrows and Space on the keyboard, or Start, the left stick and the south button on a controller. The menu's Restart action resets the world clock. The host's Backspace shortcut restarts the whole live session. Browser playback pause stops the simulation clock entirely.
+For the default [bindings](bindings.md), the fixture uses Pause, arrows and Space or Enter on the keyboard, or Start, the left stick and the south button on a controller. The menu's Restart action resets the world clock. The host's Backspace shortcut restarts the whole live session. Browser playback pause stops the simulation clock entirely.
 
 Escape closes a desktop window by default. Override `CommandGame.EscapePauses` to return true and the desktop host sends Escape to the game as `PlayerButtons.Pause`, and the browser does the same when the player releases the pointer. Such a game needs its own way out: offer an entry that makes `IsComplete` true, and the window closes. [Oathbreaker](../samples/Oathbreaker/Story/Menus.cs) does this from its title.
 

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Mantis.Core;
 
@@ -53,7 +54,8 @@ public sealed class Cloth
 
     private readonly ClothSettings _settings;
     private readonly float[] _slack;
-    private readonly ClothDesign.Link[] _links;
+    // One pass over all links from the attached points outward, then one back over those that are no folds.
+    private readonly Pull[] _pulls;
     // For each free point the nearest attached one along the cloth, or -1, and the most it can be away from it.
     private readonly int[] _anchor;
     private readonly float[] _reach;
@@ -71,6 +73,7 @@ public sealed class Cloth
     // Which of the first 64 colliders a point can meet in this tick while it stays within a distance of where it was asked.
     private readonly ulong[] _near;
     private readonly Vector3[] _asked;
+    private readonly Vector128<float>[] _solving;
     private readonly float[] _stray;
     private float[] _shift = [];
 
@@ -130,9 +133,15 @@ public sealed class Cloth
             }
         }
         // Solving from the attached points outward passes their pull on within one step.
-        _links = [.. design.Links.Where(l => _slack[l.A] > 0 || _slack[l.B] > 0)
+        ClothDesign.Link[] outward = [.. design.Links.Where(l => _slack[l.A] > 0 || _slack[l.B] > 0)
             .OrderBy(l => MathF.Min(_reach[l.A], _reach[l.B])).ThenBy(l => l.A).ThenBy(l => l.B)];
+        _pulls = [.. outward.Concat(outward.Where(l => !l.Fold).Reverse()).Select(l => new Pull(l.A, l.B, l.Length,
+            (l.Fold ? _settings.Stiffness : 1) * (_slack[l.A] > 0 && _slack[l.B] > 0 ? .5f : 1), _slack[l.A] > 0, _slack[l.B] > 0))];
+        _solving = new Vector128<float>[count];
     }
+
+    // A link as the solver needs it. Each free end takes a share of what the link is off its length.
+    private readonly record struct Pull(int A, int B, float Length, float Share, bool MovesA, bool MovesB);
 
     public ClothDesign Design { get; }
 
@@ -358,28 +367,27 @@ public sealed class Cloth
                 _at[i] += RigidMath.Scale(speed, h);
             }
 
-            // Out and back, so that both ends of a pull even out.
-            for (int l = 0; l < 2 * _links.Length; l++)
+            // Out and back, so that both ends of a pull even out. Half of a cloth's time goes here.
+            for (int i = 0; i < _at.Length; i++) _solving[i] = _at[i].AsVector128();
+            ref var points = ref MemoryMarshal.GetArrayDataReference(_solving);
+            foreach (ref readonly var pull in _pulls.AsSpan())
             {
-                ref readonly var link = ref _links[l < _links.Length ? l : 2 * _links.Length - 1 - l];
-                if (link.Fold && l >= _links.Length) continue;
-                bool a = _slack[link.A] > 0, b = _slack[link.B] > 0;
-                var between = _at[link.B] - _at[link.A];
-                float length = RigidMath.Length(between);
+                ref var a = ref Unsafe.Add(ref points, pull.A);
+                ref var b = ref Unsafe.Add(ref points, pull.B);
+                var between = b - a;
+                var square = between * between;
+                float length = MathF.Sqrt(square.ToScalar() + square.GetElement(1) + square.GetElement(2));
                 if (!(length > 1e-9f)) continue;
-                float off = (length - link.Length) / length;
-                if (link.Fold) off *= _settings.Stiffness;
-                if (a && b) off *= .5f;
-                var pull = RigidMath.Scale(between, off);
-                if (a) _at[link.A] += pull;
-                if (b) _at[link.B] -= pull;
+                var move = between * ((length - pull.Length) / length * pull.Share);
+                if (pull.MovesA) a += move;
+                if (pull.MovesB) b -= move;
             }
 
             for (int i = 0; i < _at.Length; i++)
             {
                 float slack = _slack[i];
                 if (slack == 0) continue;
-                var p = _at[i];
+                var p = _solving[i].AsVector3();
                 // Cloth cannot be farther from where it is attached than its own length.
                 if (_anchor[i] >= 0) p = Within(p, _goal[_anchor[i]], 1.01f * _reach[i]);
                 if (float.IsFinite(slack)) p = Within(p, _goal[i], slack);
@@ -413,8 +421,8 @@ public sealed class Cloth
             for (int i = 0; i < _at.Length; i++)
             {
                 var speed = RigidMath.Scale(_at[i] - _start[i], keep / h);
-                float fast = RigidMath.Length(speed);
-                _speed[i] = fast > MaxSpeed ? RigidMath.Scale(speed, MaxSpeed / fast) : speed;
+                float fast = RigidMath.Dot(speed, speed);
+                _speed[i] = fast > MaxSpeed * MaxSpeed ? RigidMath.Scale(speed, MaxSpeed / MathF.Sqrt(fast)) : speed;
             }
         }
     }
