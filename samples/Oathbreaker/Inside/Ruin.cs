@@ -348,14 +348,14 @@ internal sealed class Ruin
 
     /// <summary>
     /// Turn what lies still into ground: a map of half metres that rises in steps low enough to walk, merged into boxes. Then make sure that
-    /// everyone alive can reach the open floor. Where stones close somebody in, the smallest way through them crumbles.
+    /// everyone alive, and the lord on his knees, can be reached from the open floor. Where stones close somebody in, the smallest way through them crumbles.
     /// </summary>
     private void Settle(World world)
     {
         Array.Clear(_height); foreach (var loose in Pieces) if (loose.Fixed || _physics![loose.Body].Velocity.LengthSquared() < .12f) Spread(loose, (c, top) => _height[c] = Max(_height[c], top));
         for (int c = 0; c < _height.Length; c++) { float over = _height[c] - Base[c]; _height[c] = over < .13f ? 0 : Rise * Round(over / Rise); }
         // Nobody stands inside a stone.
-        Array.Clear(_kept); foreach (var f in world.Fighters) if (f.Alive) Clear(f.Feet, .62f, f.Feet.Y - HallFloor);
+        Array.Clear(_kept); foreach (var f in world.Fighters) if (Counts(f)) Clear(f.Feet, .62f, f.Feet.Y - HallFloor);
         OpenWays(world);
         for (int i = Pieces.Count - 1; i >= 0; i--) { var loose = Pieces[i]; bool crumble = false; if (loose.Fixed || _physics![loose.Body].Velocity.LengthSquared() < .12f) Spread(loose, (c, top) => crumble |= _kept[c] && top > Base[c] + _height[c] + .30f); if (crumble) { Drop(i); if (_loud == 0) { world.Say("rubble", loose.At, Vector3.UnitY, .3f); _loud = 2; } } }
         // Neighbours of one height become one box.
@@ -376,11 +376,17 @@ internal sealed class Ruin
 
     /// <summary>The corners between the cells from which one can walk to the door, stepping up no more than a body can and dropping as far as one likes. A body is a little wider than a cell, so on a corner it needs all four cells around it.</summary>
     private readonly bool[] _free = new bool[(Wide + 1) * (Deep + 1)]; private readonly Dictionary<Fighter, (Vector3 At, int Since)> _stays = [];
+    /// <summary>The corners one can walk to from the door.</summary>
+    private readonly bool[] _open = new bool[(Wide + 1) * (Deep + 1)];
     private const float Steps = .405f;
     private void Exits()
     {
-        Array.Clear(_free); _posted ??= Posts(); var queue = new Queue<int>(); int door = Wide / 2 + (Wide + 1) * 4; _free[door] = true; queue.Enqueue(door);
-        while (queue.TryDequeue(out int c)) { int x = c % (Wide + 1), z = c / (Wide + 1); foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz, k = u + (Wide + 1) * v; if (u < 1 || v < 1 || u >= Wide || v >= Deep || _free[k] || Stand(u, v) is var low && (low > 90 || Stand(x, z) - low >= Steps)) continue; _free[k] = true; queue.Enqueue(k); } }
+        _posted ??= Posts(); Flood(_free, false); Flood(_open, true);
+    }
+    private void Flood(bool[] seen, bool there)
+    {
+        Array.Clear(seen); var queue = new Queue<int>(); int door = Wide / 2 + (Wide + 1) * 4; seen[door] = true; queue.Enqueue(door);
+        while (queue.TryDequeue(out int c)) { int x = c % (Wide + 1), z = c / (Wide + 1); foreach (var (dx, dz) in Ways) { int u = x + dx, v = z + dz, k = u + (Wide + 1) * v; if (u < 1 || v < 1 || u >= Wide || v >= Deep || seen[k] || Stand(u, v) is var next && (next > 90 || (there ? next - Stand(x, z) : Stand(x, z) - next) >= Steps)) continue; seen[k] = true; queue.Enqueue(k); } }
     }
     // How high a body stands that is centred on a corner.
     private float Stand(int x, int z) { float top = 0; for (int b = -1; b <= 0; b++) for (int a = -1; a <= 0; a++) { int c = At(x + a, z + b); top = Max(top, _posted![c] ? 99 : _height[c]); } return top; }
@@ -391,15 +397,23 @@ internal sealed class Ruin
         // Between a pillar's foot and the wall there is no corner to stand on, and nothing to take away either.
         return any || !_posted![At(Math.Clamp((int)along, 0, Wide - 1), Math.Clamp((int)down, 0, Deep - 1))];
     }
+    // Whoever kneels waits for the one who beat him, and that one has to come close enough to speak or to strike.
+    private static bool Counts(Fighter f) => f.Doing != Doing.Dead;
+    private bool Far(Vector3 feet)
+    {
+        int along = (int)Round((feet.X + HallHalf) / Cell), down = (int)Round((HallSouth - feet.Z) / Cell);
+        for (int z = Math.Max(1, down - 5); z <= Math.Min(Deep - 1, down + 5); z++) for (int x = Math.Max(1, along - 5); x <= Math.Min(Wide - 1, along + 5); x++) if (_open[x + (Wide + 1) * z]) return false;
+        return true;
+    }
     /// <summary>Stones that close somebody in give way after a moment.</summary>
     private void Release(World world)
     {
         if (Pieces.Count == 0 || _time % 15 != 0) return;
         foreach (var f in world.Fighters)
         {
-            if (!f.Alive || f.Feet.Z > HallSouth - .5f || f.Feet.Z < HallNorth || Abs(f.Feet.X) > 14.4f) { _stays.Remove(f); continue; }
+            if (!Counts(f) || f.Feet.Z > HallSouth - .5f || f.Feet.Z < HallNorth || Abs(f.Feet.X) > 14.4f) { _stays.Remove(f); continue; }
             if (!_stays.TryGetValue(f, out var stay) || Vector3.DistanceSquared(stay.At, f.Feet) > 1.2f) { _stays[f] = (f.Feet, _time); continue; }
-            if (_time - stay.Since < 90 || !Shut(f.Feet)) continue; _stays[f] = (f.Feet, _time); Settle(world);
+            if (_time - stay.Since < 90 || !(f.Alive ? Shut(f.Feet) : Far(f.Feet))) continue; _stays[f] = (f.Feet, _time); Settle(world);
         }
     }
 
@@ -445,7 +459,7 @@ internal sealed class Ruin
                 int c = At(Math.Clamp((int)((point.X + HallHalf) / Cell), 1, Wide - 2), Math.Clamp((int)((HallSouth - point.Z) / Cell), 0, Deep - 1)); if (cost[c] == float.MaxValue) return; bool blocked = false; for (int k = c; from[k] >= 0; k = from[k]) blocked |= !flat[k] || Abs(Level(k) - Level(from[k])) >= Steps; if (!blocked) return; closed = true;
                 for (int k = c; from[k] >= 0; k = from[k]) if (!flat[k] || Abs(Level(k) - Level(from[k])) >= Steps) { int x = k % Wide, z = k / Wide; for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { int u = x + a, v = z + b; if (u < 0 || v < 0 || u >= Wide || v >= Deep) continue; int n = At(u, v); if (_height[n] > Rise) _height[n] = Rise; _kept[n] = true; } }
             }
-            foreach (var f in world.Fighters) if (f.Alive && f.Feet.Z < HallSouth && f.Feet.Z > HallNorth) Reach(f.Feet); Reach(new(0, 0, -93)); foreach (float z in (float[])[-60, -76, -92]) foreach (int side in (int[])[-1, 1]) Reach(new(side * 11.5f, 0, z)); if (!closed) return;
+            foreach (var f in world.Fighters) if (Counts(f) && f.Feet.Z < HallSouth && f.Feet.Z > HallNorth) Reach(f.Feet); Reach(new(0, 0, -93)); foreach (float z in (float[])[-60, -76, -92]) foreach (int side in (int[])[-1, 1]) Reach(new(side * 11.5f, 0, z)); if (!closed) return;
         }
     }
     private static bool[]? _posted;
