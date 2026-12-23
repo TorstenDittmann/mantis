@@ -85,14 +85,20 @@ internal static class Cutscenes
         Shots = new(
             // Over the knight's shoulder: a shape in the snow that could be a grave.
             Rail(0, 200, Lens(WardMark + new Vector3(.75f, 1.75f, 2.4f), IlieMark + new Vector3(0, 1.0f, 0), 30), Lens(WardMark + new Vector3(.62f, 1.72f, 1.9f), IlieMark + new Vector3(0, 1.0f, 0), 28)),
-            Still(200, IlieMark + new Vector3(-1.5f, 1.15f, 2.6f), IlieMark + new Vector3(.1f, 1.45f, 0), 27),
+            Still(200, IlieMark + new Vector3(-1.5f, 1.15f, 2.6f), IlieMark + new Vector3(.1f, 1.53f, 0), 27),
             // The brow, where the word was.
             Rail(370, 560, Lens(WardMark + new Vector3(.36f, 1.765f, -.62f), WardMark + new Vector3(.035f, 1.712f, 0), 14), Lens(WardMark + new Vector3(.32f, 1.765f, -.60f), WardMark + new Vector3(.040f, 1.716f, 0), 11.5f), CameraEase.Linear),
-            // Both of them, far apart, under the chapel.
-            Rail(560, 830, Lens(new(17.5f, 1.1f, 16.5f), new(0, 2.5f, 14.4f), 35), Lens(new(16.3f, 1.1f, 16.2f), new(0, 2.4f, 14.4f), 35)),
+            // From the snow up along the sword, while he takes it out.
+            Rail(560, 712, Lens(IlieMark + new Vector3(.95f, .32f, 1.9f), IlieMark + new Vector3(-.10f, 1.33f, 0), 42), Lens(IlieMark + new Vector3(.80f, .42f, 1.75f), IlieMark + new Vector3(-.08f, 1.47f, 0), 41), CameraEase.Linear),
+            // Over his shoulder: one man in the gate, and the way back is shut.
+            Rail(712, 830, Lens(IlieMark + new Vector3(.95f, 1.62f, -2.5f), WardMark + new Vector3(-.35f, 1.35f, 0), 27), Lens(IlieMark + new Vector3(1.05f, 1.66f, -2.9f), WardMark + new Vector3(-.35f, 1.40f, 0), 27), CameraEase.Linear),
             TimelineShot.Live(829)),
         Speech = Say((90, "ilie-1"), (380, "ilie-2"), (600, "ilie-3")),
-        Focus = t => t is >= 200 and < 370 ? (3.0f, .010f) : t is >= 370 and < 560 ? (.64f, .006f) : (40, 0),
+        Focus = t => t is >= 200 and < 370 ? (3.0f, .010f) : t is >= 370 and < 560 ? (.64f, .006f) : t is >= 560 and < 712 ? (2.1f, .008f) : (40, 0),
+        // The moon stands behind him, so a cold rim and the warmth of the torches draw him out of the dark.
+        Lamps = t => t is >= 200 and < 370 || t >= 560 ? [
+            LocalLight.Point(IlieMark + new Vector3(1.7f, 2.9f, -1.9f), new Vector3(5.2f, 7.4f, 12) * (t < 370 ? 1.6f : .85f), 7, true) with { Scatter = 0 },
+            LocalLight.Point(IlieMark + new Vector3(-2.4f, 1.5f, 1.2f), new Vector3(7.5f, 3.3f, 1.1f) * .8f, 6, true) with { Scatter = 0 }] : [],
         Play = (hand, t) =>
         {
             var ilie = hand.Find("ilie"); if (t == 0) hand.Put(hand.Hero, WardMark + new Vector3(0, 0, 2.6f), MathF.PI); if (t < 360) hand.Walk(hand.Hero, WardMark, face: IlieMark); else hand.Stand(hand.Hero, IlieMark); if (t == 0) hand.Put(ilie, IlieMark, 0); hand.Stand(ilie);

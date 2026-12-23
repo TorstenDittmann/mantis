@@ -204,6 +204,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     /// <summary>The lens of a cutscene, or null for a deep picture.</summary>
     public DepthOfField? Lens(float blend) => Cutscene?.Focus is { } focus && focus(_player.At(blend)) is { Aperture: > 0 } f ? new(f.Distance, f.Distance * .04f, f.Aperture) : null;
 
+    /// <summary>The lamps of a cutscene.</summary>
+    public LocalLight[] Lamps(float blend) => Cutscene?.Lamps?.Invoke(_player.At(blend)) ?? [];
+
     private void Start(Cutscene scene)
     {
         Cutscene = _shown = scene; _player.Play(scene.Timeline); _skip = 0; SkipShown = -999; (Line, Reading, Offer, Lesson) = (null, null, null, null); _waiting.Clear();
@@ -367,6 +370,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson is { } now)
         {
             bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
+            // Walking and looking can wait when somebody comes with a scythe.
+            if (now == Lesson.Walk || now == Lesson.Look) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
         if (Lesson == null)
@@ -374,8 +379,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
             var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
             bool Wants(Lesson lesson) => !world.Facts.Contains("learnt-" + lesson.Id);
             bool duel = world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Stage == "ward";
-            if (Stage == "pass" && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
-            else if (Stage == "pass" && Wants(Lesson.Look)) Lesson = Lesson.Look;
+            if (Stage == "pass" && near > 9 && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
+            else if (Stage == "pass" && near > 9 && Wants(Lesson.Look)) Lesson = Lesson.Look;
             else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
             else if (near < 6 && Wants(Lesson.Strike)) Lesson = Lesson.Strike;
             else if (near < 6 && Wants(Lesson.Dodge)) Lesson = Lesson.Dodge;

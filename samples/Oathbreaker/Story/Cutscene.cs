@@ -18,6 +18,8 @@ internal sealed class Cutscene(string name, int length, params TimelineCue[] cue
     public TimelineCurve<float> Black { get; init; } = TimelineCurve.Of(new TimelineKey<float>(0, 0));
     /// <summary>Where the focus of the lens lies in metres and how far it opens, or null for a deep picture.</summary>
     public Func<double, (float Distance, float Aperture)>? Focus { get; init; }
+    /// <summary>Lamps that only this scene has, as on a film set. They bring out what stands in the dark.</summary>
+    public Func<double, LocalLight[]>? Lamps { get; init; }
     /// <summary>Place everyone at a tick: marks, intents and poses.</summary>
     public Action<Stagehand, int>? Play { get; init; }
     /// <summary>What must be true when it is over, seen or skipped.</summary>

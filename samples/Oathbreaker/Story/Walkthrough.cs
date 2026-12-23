@@ -9,12 +9,15 @@ namespace MantisProject;
 /// <summary>
 /// Plays the whole game with a player's buttons, from the title to an ending. Set OATH_RUN to walk it:
 /// <c>down</c> goes through the crypt and relieves Radu, <c>up</c> goes over the walls and leaves him to the sun. Add
-/// <c>-brisk</c> to skip the cutscenes. Without it the recording is a short one that starts the game and walks a little.
+/// <c>-brisk</c> to skip the cutscenes. A file that Art/story/walk.cs wrote plays at once. Without it the recording is a short one that starts the game and walks a little.
 /// </summary>
 internal static class Walkthrough
 {
-    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Studio.Run is { } way ? Record(way.StartsWith("down"), way.EndsWith("-brisk")) : Studio.Keys is { } keys ? Pressed(keys) : Short());
+    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Studio.Run is { } way ? way.EndsWith(".json") ? Load(way) : Record(way.StartsWith("down"), way.EndsWith("-brisk")) : Studio.Keys is { } keys ? Pressed(keys) : Short());
     public static Replay<PlayerCommand> Replay => Run.Value;
+
+    private static Replay<PlayerCommand> Load(string file) =>
+        new([.. System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(i => new ScheduledInput<PlayerCommand>((int)i!["tick"]!, PlayerCommand.Parse(i["input"])))]);
 
     // Begin, hold the skip button through the opening and walk up the road.
     private static Replay<PlayerCommand> Short()
