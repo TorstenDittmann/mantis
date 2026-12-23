@@ -70,7 +70,7 @@ internal static class Thralls
     /// <summary>Drawn back to the hip and driven forward with the whole weight.</summary>
     public static readonly Move Jab = new("jab", 66)
     {
-        Next = 48, Free = 54, Aim = 25, Turn = 7, Reach = 1.95f, Then = [(Act.Light, "jab2")], Notes = [new(8, "groan", .6f, Rig.Head)], Cuts = [new(28, 32, 14, 14) { Stop = 5, Push = .9f }], Way = [new(18, -.10f), new(25, -.06f), new(32, .56f), new(42, .62f)],
+        Next = 48, Free = 54, Aim = 25, Turn = 7, Reach = 1.95f, Then = [(Act.Light, "jab2")], Notes = [new(8, "groan", .6f, Rig.Head)], Cuts = [new(28, 32, 14, 14) { Stop = 5, Push = .9f }], Way = [new(18, -.10f), new(23, -.07f), new(33, .54f), new(44, .62f)],
         Steps = [new(Foot.Right, 4, 14, -.16f, -.34f, -46), new(Foot.Left, 24, 31, .12f, .44f, 4), new(Foot.Right, 40, 52, -.15f, -.20f, -40)],
         Keys =
         [

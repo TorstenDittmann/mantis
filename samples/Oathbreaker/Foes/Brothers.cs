@@ -86,7 +86,7 @@ internal static class Brothers
     /// <summary>The point from the hip, for anybody who drinks at the wrong moment.</summary>
     public static readonly Move Point = new("point", 78)
     {
-        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.25f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(25, .02f), new(33, 1.15f), new(42, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 44, 58, -.15f, -.10f, -34)],
+        Next = 62, Free = 64, Aim = 27, Turn = 8, Reach = 2.25f, Cuts = [new(29, 34, 22, 20) { Stop = 6, Push = .8f }], Way = [new(18, -.08f), new(24, .02f), new(35, 1.14f), new(46, 1.25f)], Steps = [new(Foot.Right, 4, 14, -.17f, -.30f, -50), new(Foot.Left, 23, 32, .13f, .50f, 3), new(Foot.Right, 26, 40, -.17f, -.40f, -50, .03f), new(Foot.Right, 50, 62, -.15f, -.10f, -34)],
         Keys =
         [
             new(12) { Hips = V(-.05f, .84f, -.12f), Pelvis = V(-44, 5, 0), Chest = V(-62, 8, 4), Grip = V(-.36f, 1.06f, -.16f), Tip = V(.10f, .10f, .99f), Edge = V(.1f, -1, 0) },
@@ -156,8 +156,8 @@ internal static class Brothers
         ],
     };
     /// <summary>A thrust with the spike, from farther than a sword reaches.</summary>
-    public static readonly Move Pike = Thralls.Jab with { Name = "pike", Length = 62, Next = 38, Free = 48, Turn = 8, Reach = 2.35f, Notes = [], Then = [(Act.Light, "pike2"), (Act.Heavy, "mow")], Cuts = [new(28, 32, 18, 16) { Stop = 5, Push = .8f }], Way = [new(18, -.08f), new(25, -.02f), new(32, .74f), new(42, .80f)] };
-    public static readonly Move Pike2 = (Pike with { Name = "pike2", Then = [(Act.Heavy, "mow")], Way = [new(13, 0), new(22, .14f), new(31, .70f), new(44, .86f)] }).Stretch(.72f);
+    public static readonly Move Pike = Thralls.Jab with { Name = "pike", Length = 62, Next = 38, Free = 48, Turn = 8, Reach = 2.35f, Notes = [], Then = [(Act.Light, "pike2"), (Act.Heavy, "mow")], Cuts = [new(28, 32, 18, 16) { Stop = 5, Push = .8f }], Way = [new(18, -.08f), new(23, -.03f), new(33, .72f), new(44, .80f)], Steps = [new(Foot.Right, 4, 14, -.16f, -.34f, -46), new(Foot.Left, 24, 31, .12f, .44f, 4), new(Foot.Right, 26, 38, -.16f, -.36f, -46, .03f), new(Foot.Right, 46, 58, -.15f, -.20f, -40)] };
+    public static readonly Move Pike2 = (Pike with { Name = "pike2", Then = [(Act.Heavy, "mow")], Way = [new(12, 0), new(20, .13f), new(33, .72f), new(45, .86f)] }).Stretch(.72f);
     /// <summary>A wide mowing at the height of the knees and the waist. It asks for a step in, not for a step back.</summary>
     public static readonly Move Mow = new("mow", 100)
     {
@@ -203,10 +203,12 @@ internal static class Brothers
     private static Move Late(Move move, float at, int wait, float damage)
     {
         float T(float t) => t >= at ? t + wait : t; int I(int t) => (int)T(t);
+        // He stands still in that pause: a foot that would be in the air just then leaves the ground after it.
+        Way last = move.Way.LastOrDefault(w => w.At <= at), next = move.Way.FirstOrDefault(w => w.At > at); var here = next.At > at ? last with { At = at, Forward = float.Lerp(last.Forward, next.Forward, (at - last.At) / (next.At - last.At)) } : last;
         return move with
         {
             Cost = 0, Length = move.Length + wait + 8, Next = I(move.Next) + 6, Free = I(move.Free) + 12, Aim = I(move.Aim), Steady = (I(move.Steady.From), I(move.Steady.To)), Keys = [.. move.Keys.SelectMany(k => k.At < at ? [k] : k.At == at ? (Key[])[k with { Still = true }, k with { At = at + wait, Still = true }] : [k with { At = T(k.At) }])],
-            Way = [.. move.Way.Select(w => w with { At = T(w.At) })], Steps = [.. move.Steps.Select(s => s with { Lift = T(s.Lift), Land = T(s.Land) })], Cuts = [.. move.Cuts.Select(c => c with { From = I(c.From), To = I(c.To), Damage = damage })],
+            Way = [.. move.Way.Where(w => w.At < at), here, here with { At = at + wait }, .. move.Way.Where(w => w.At > at).Select(w => w with { At = w.At + wait })], Steps = [.. move.Steps.Select(s => s.Land > at ? s with { Lift = s.Lift + wait, Land = s.Land + wait } : s)], Cuts = [.. move.Cuts.Select(c => c with { From = I(c.From), To = I(c.To), Damage = damage })],
         };
     }
     public static readonly Kind Office = Swordsman.Kind with
