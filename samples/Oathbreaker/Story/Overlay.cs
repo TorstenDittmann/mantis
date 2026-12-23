@@ -46,8 +46,8 @@ internal sealed class Overlay
                 // The way in from black, after a return and at the start of a stage.
                 Fill(new(.004f, .005f, .008f), 1 - Rise(0, 50, tale.Age));
             }
-            Speech(tale);
             if (gone > 0) Dead(tale, gone);
+            Speech(tale);
             if (tale.Paused) Pause(tale);
         }
         _hud.AppendTo(scene);
@@ -215,7 +215,7 @@ internal sealed class Overlay
 
     private void Speech(Tale tale)
     {
-        if (tale.Line is not { } line || !tale.World.Settings.Subtitles || tale.Paused) return;
+        if (tale.Line is not { Shown: false } line || !tale.World.Settings.Subtitles || tale.Paused) return;
         float age = tale.Clock - tale.LineSince, alpha = Rise(0, 9, age) * (1 - Rise(line.Length - 14, line.Length, age)); if (alpha <= .004f) return;
         // In play between the gauges on the left and the edge, below the knight's feet. In a cutscene on the black bar, so that no word lies on a face.
         float most = tale.Cutscene != null ? 820 : 600; var words = Lay(line.Text, 25, Plain, 0, TextAlign.Center, most);
