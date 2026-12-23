@@ -1,22 +1,22 @@
 namespace MantisProject;
 
 /// <summary>
-/// How a big man in forty kilos of steel stands when nothing hurries him: feet wide and turned out, one leg carrying him, arms that hang clear of the
-/// plates, the sword low beside him and the shield at his thigh. He fights from there too, with his guard down until he needs it.
+/// How a big man in forty kilos of steel stands when nothing hurries him: upright on straight legs with his feet under his shoulders, the sword arm
+/// hanging with the point toward the ground and the shield at his side. When somebody comes at him he takes a step back into a low, loose guard.
 /// </summary>
 internal static class Weight
 {
     public static readonly Pose Calm = new Key(0)
     {
-        Hips = new(-.022f, .928f, .005f), Pelvis = new(-7, 1, 2.5f), Chest = new(-3, 7, -1.5f), Head = new(3, 5, 0),
-        Grip = new(-.415f, .835f, .10f), Tip = new(-.34f, -.40f, .85f), Edge = new(-.10f, -.88f, -.46f), Fist = new(.375f, .90f, .13f), Board = new(.86f, .10f, .50f), ElbowR = .20f, ElbowL = .24f,
+        Hips = new(-.008f, .974f, 0), Pelvis = new(-4, 0, 1), Chest = new(-5, 2, -.5f), Head = new(1, 4, 0),
+        Grip = new(-.350f, .785f, .070f), Tip = new(-.05f, -.66f, .75f), Edge = new(0, -.75f, -.66f), ElbowR = -.24f, Fist = new(.315f, .905f, .17f), Board = new(.90f, .02f, .42f), BoardUp = new(0, .93f, -.36f),
     }.On(Stances.Base);
 
     public static readonly Pose Stand = new Key(0)
     {
-        Hips = new(-.018f, .898f, -.02f), Pelvis = new(-20, 3, 1), Chest = new(-25, 9, 0), Head = new(-1, 6, 0),
-        Grip = new(-.450f, .865f, .175f), Tip = new(-.15f, -.25f, .957f), Edge = new(.03f, -.965f, -.25f), Fist = new(.225f, 1.07f, .34f), Board = new(.42f, .10f, .90f), ElbowR = .18f, ElbowL = .15f,
+        Hips = new(-.010f, .958f, -.010f), Pelvis = new(-14, 1, 0), Chest = new(-18, 4, 0), Head = new(-1, 4, 0),
+        Grip = new(-.365f, .845f, .195f), Tip = new(.10f, -.20f, .97f), Edge = new(.04f, -.97f, -.20f), ElbowR = -.24f, Fist = new(.21f, 1.08f, .35f), Board = new(.42f, .03f, .91f),
     }.On(Stances.Base);
 
-    public static readonly (System.Numerics.Vector3 Left, System.Numerics.Vector3 Right) Feet = (new(.165f, .20f, 14), new(-.185f, -.20f, -44)), CalmFeet = (new(.185f, .085f, 20), new(-.175f, -.055f, -31));
+    public static readonly (System.Numerics.Vector3 Left, System.Numerics.Vector3 Right) Feet = (new(.118f, .150f, 6), new(-.125f, -.150f, -30)), CalmFeet = (new(.118f, .040f, 11), new(-.118f, -.030f, -15));
 }
