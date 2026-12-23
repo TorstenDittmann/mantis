@@ -20,19 +20,21 @@ internal static class Cutscenes
     {
         Shots = new(
             // Black, with the oath on it, then the brow of the helmet: the word that somebody struck out, and the last one.
-            Rail(0, 590, By(Start, new(.24f, 1.765f, -.57f), new(.045f, 1.7175f, 0), 11.5f), By(Start, new(.13f, 1.755f, -.61f), new(.020f, 1.7175f, 0), 10), CameraEase.Linear),
-            Rail(590, 760, By(Start, new(-.10f, 1.75f, -.61f), new(-.012f, 1.7175f, 0), 11), By(Start, new(-.17f, 1.75f, -.60f), new(-.026f, 1.7175f, 0), 10.4f), CameraEase.Linear),
+            Rail(0, 590, By(Start, new(.58f, 1.74f, -1.28f), new(.08f, 1.665f, 0), 25), By(Start, new(.32f, 1.74f, -1.28f), new(.05f, 1.69f, 0), 20.5f), CameraEase.Linear),
+            Rail(590, 760, By(Start, new(-.24f, 1.73f, -1.28f), new(-.04f, 1.69f, 0), 21), By(Start, new(-.38f, 1.73f, -1.24f), new(-.05f, 1.69f, 0), 20.5f), CameraEase.Linear),
             // A man on a road, and what sits above it.
             Rail(760, 1300, Lens(new(2.6f, RoadLow + .9f, 171.2f), new(3.4f, 7, -30), 41), Lens(new(2.3f, RoadLow + .9f, 169.6f), new(-4, 9, -30), 40)),
             // He looks up.
-            Rail(1300, 1560, By(Start, new(-.78f, 1.50f, -.98f), new(.03f, 1.69f, 0), 22), By(Start, new(-.72f, 1.47f, -1.04f), new(.03f, 1.71f, 0), 21), CameraEase.Linear),
+            Rail(1300, 1560, By(Start, new(-.86f, 1.48f, -1.08f), new(.03f, 1.66f, 0), 25), By(Start, new(-.80f, 1.45f, -1.14f), new(.03f, 1.68f, 0), 24), CameraEase.Linear),
             // Low behind him, and the road is the player's.
             Rail(1560, 1900, By(Start, new(-.9f, .42f, 3.4f), new(.9f, 2.6f, -6), 46), By(Start, new(-.4f, 1.0f, 3.5f), new(.5f, 2.2f, -6), 48)),
             TimelineShot.Live(1900, 80)),
         Cards = new(Show(40, 230, Script.Oath, Script.OathMeans), Show(320, 260, Script.Opening[0], low: true), Show(600, 290, Script.Opening[1], low: true),
             Show(950, 250, Script.Opening[2], low: true), Show(1330, 220, Script.Opening[3], low: true)),
         Black = Dark((0, 1), (270, 1), (390, 0), (735, 0), (758, 1), (762, 1), (820, 0)),
-        Focus = t => t < 590 ? (.575f * Tall, .006f) : t < 760 ? (.595f * Tall, .006f) : t is >= 1300 and < 1560 ? (1.18f * Tall, .012f) : (40, 0),
+        // The last word of the oath lies on the side that the moon does not reach.
+        Lamps = t => t is >= 590 and < 760 ? [LocalLight.Point(Start + new Vector3(-1.5f, 2.5f, -1.9f), new Vector3(3.0f, 3.9f, 5.6f), 6, true) with { Scatter = 0 }] : [],
+        Focus = t => t < 590 ? (1.22f * Tall, .012f) : t < 760 ? (1.19f * Tall, .012f) : t is >= 1300 and < 1560 ? (1.30f * Tall, .012f) : (40, 0),
         Play = (hand, t) =>
         {
             // He comes up the road into the picture, slowly, and stops where he can see it all.
@@ -58,6 +60,8 @@ internal static class Cutscenes
             Focus = _ => (Vector3.Distance(eye, chest), .012f), Bars = false,
             Play = (hand, t) =>
             {
+                // From the far side of the fire he would never get there. The cut hides that he begins the last step before it.
+                if (t == 0 && Vector3.Distance(hand.Hero.Feet, mark) > .9f) hand.Put(hand.Hero, mark - ahead * .75f, yaw);
                 if (t < 60) hand.Walk(hand.Hero, mark, face: fire); else hand.Stand(hand.Hero, fire);
                 if (t < 210) hand.Do(hand.Hero, Gestures.Kneel, t - 34, Stagehand.Ease(20, 40, t)); else hand.Do(hand.Hero, Gestures.Rise, t - 210, 1 - Stagehand.Ease(290, 326, t));
             },
@@ -97,14 +101,14 @@ internal static class Cutscenes
             Rail(0, 200, Lens(WardMark + new Vector3(.86f, 1.90f, 2.8f), IlieMark + new Vector3(0, 1.0f, 0), 30), Lens(WardMark + new Vector3(.74f, 1.88f, 2.35f), IlieMark + new Vector3(0, 1.0f, 0), 28)),
             Still(200, IlieMark + new Vector3(-1.5f, 1.15f, 2.6f), IlieMark + new Vector3(.1f, 1.53f, 0), 27),
             // The brow, where the word was.
-            Rail(370, 560, By(WardMark, new(.36f, 1.765f, -.62f), new(.035f, 1.712f, 0), 14), By(WardMark, new(.32f, 1.765f, -.60f), new(.040f, 1.716f, 0), 11.5f), CameraEase.Linear),
+            Rail(370, 560, By(WardMark, new(.62f, 1.75f, -1.16f), new(.06f, 1.67f, 0), 24), By(WardMark, new(.54f, 1.75f, -1.14f), new(.05f, 1.69f, 0), 21), CameraEase.Linear),
             // From the snow up along the sword, while he takes it out.
             Rail(560, 712, Lens(IlieMark + new Vector3(.95f, .32f, 1.9f), IlieMark + new Vector3(-.10f, 1.33f, 0), 42), Lens(IlieMark + new Vector3(.80f, .42f, 1.75f), IlieMark + new Vector3(-.08f, 1.47f, 0), 41), CameraEase.Linear),
             // Over his shoulder: one man in the gate, and the way back is shut.
             Rail(712, 830, Lens(IlieMark + new Vector3(.95f, 1.62f, -2.5f), WardMark + new Vector3(-.35f, 1.35f, 0), 27), Lens(IlieMark + new Vector3(1.05f, 1.66f, -2.9f), WardMark + new Vector3(-.35f, 1.40f, 0), 27), CameraEase.Linear),
             TimelineShot.Live(829)),
         Speech = Say((90, "ilie-1"), (380, "ilie-2"), (600, "ilie-3")),
-        Focus = t => t is >= 200 and < 370 ? (3.0f, .010f) : t is >= 370 and < 560 ? (.64f * Tall, .006f) : t is >= 560 and < 712 ? (2.1f, .008f) : (40, 0),
+        Focus = t => t is >= 200 and < 370 ? (3.0f, .010f) : t is >= 370 and < 560 ? (1.16f * Tall, .012f) : t is >= 560 and < 712 ? (2.1f, .008f) : (40, 0),
         // The moon stands behind him, so a cold rim and the warmth of the torches draw him out of the dark.
         Lamps = t => t is >= 200 and < 370 || t >= 560 ? [
             LocalLight.Point(IlieMark + new Vector3(1.7f, 2.9f, -1.9f), new Vector3(5.2f, 7.4f, 12) * (t < 370 ? 1.6f : .85f), 7, true) with { Scatter = 0 },
