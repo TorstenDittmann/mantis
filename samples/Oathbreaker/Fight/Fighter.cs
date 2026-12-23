@@ -444,6 +444,8 @@ internal sealed class Fighter
             // Whoever rushes at somebody slows down just before him and does not stop dead against him.
             var out_ = far > .01f ? apart / far : -Heading; float into = -Vector3.Dot(go, out_), most = Max(0, far - least) * 13 / Max(rate, .01f); if (into > most) own = go += out_ * (into - most); if (far < least) away += out_ * Min(2.4f, (least - far) * 9);
         }
+        // The rocks have closed the road behind him. He turns before he stands against them, or the camera would have no room.
+        if (world.Hero == this) { float most = Max(0, (Layout.RoadTurn - Feet.Z) * 60); own.Z = Min(own.Z, most); go.Z = Min(go.Z, most); away.Z = Min(away.Z, most); }
         var level = world.Level; _velocity = own; go += away;
         // The push of a blow slides out as soon as the blow lets go.
         if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }

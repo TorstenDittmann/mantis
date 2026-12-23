@@ -75,6 +75,10 @@ internal sealed class Tale(World world, AudioMixer mixer)
     public bool Beside { get; private set; }
     public bool Mercy { get; private set; }
     public int Deaths { get; private set; }
+    /// <summary>Ticks of this one night, without the menus. It goes on where a kept game goes on.</summary>
+    public int Spent { get; private set; }
+    /// <summary>What the last page tells about the night that is over.</summary>
+    public string[] Told { get; private set; } = [];
     /// <summary>The foe the player is locked on, for the mark on him.</summary>
     public Fighter? Marked { get; set; }
     public Gauges Gauges { get; } = new();
@@ -82,7 +86,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     public void Reset()
     {
-        (Clock, Deaths, _falls, _last, Page, Paused, Mercy, Pad) = (0, 0, 0, default, null, false, false, false);
+        (Clock, Deaths, Spent, _falls, _last, Page, Paused, Mercy, Pad) = (0, 0, 0, 0, default, null, false, false, false);
         world.Settings.Read(Profile.Current?.Data["settings"] as JsonObject); Mix();
         if (Studio.Stage is { } chosen && Go(chosen)) return;
         Begin(Beginning()); Enter(Phase.Title); Open(Page.Title);
@@ -132,6 +136,13 @@ internal sealed class Tale(World world, AudioMixer mixer)
         (Stage, StageSince) = (Where(world.Hero.Feet), Clock); Task = Doing(); Enter(Phase.Play); Gauges.Reset(world.Hero);
     }
 
+    // What has been said to him, taught to him and read by him stays so after a fall. The foes stand again.
+    private void Again()
+    {
+        string[] known = [.. world.Facts.Where(f => f.StartsWith("said-") || f.StartsWith("learnt-") || f.StartsWith("read-"))];
+        Begin(_rest); world.Facts.UnionWith(known);
+    }
+
     // ---------------------------------------------------------------- one tick
 
     /// <summary>
@@ -145,11 +156,12 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (x + y > 0) Pad = x is not (0 or 1) && Math.Abs(x - Math.Sqrt(.5)) > .01 || y is not (0 or 1) && Math.Abs(y - Math.Sqrt(.5)) > .01;
         var pressed = input.Pressed; var last = _last; _last = input;
         if (Page != null) { Menu(input, last); return default; }
+        if (Phase == Phase.Play) Spent++;
         switch (Phase)
         {
             case Phase.Title: return default;
             case Phase.Dead:
-                if (Age > DeathTicks || Age > 70 && (pressed & Yes) != 0) { var rest = _rest; Begin(rest); }
+                if (Age > DeathTicks || Age > 70 && (pressed & Yes) != 0) Again();
                 return default;
             case Phase.Credits:
                 if (Age > 90 && (pressed & (Yes | No | Hold)) != 0 || Age > CreditsTicks) { Begin(Beginning()); Enter(Phase.Title); Open(Page.End); }
@@ -197,7 +209,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             if (scene.Name == "rest") RestedAt = Clock; else { world.Facts.Add(scene.Name); _keep = scene.Name; }
             // Radu is so near after this one that the place has to be given.
             if (scene.Name == "dawn") Keep("dawn", world.Hero.Feet, world.Hero.Yaw);
-            if (scene.Name is "mercy" or "sun") { Enter(Phase.Credits); return; }
+            if (scene.Name is "mercy" or "sun") { Told = Script.Told(world.Facts, Spent, Deaths); Enter(Phase.Credits); return; }
             if (scene.Name == "opening") (Stage, StageSince, _keep) = ("", Clock, null);
         }
         if (Phase != Phase.Play) return;
@@ -394,7 +406,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         {
             bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
             // Walking and looking can wait when somebody comes with a scythe.
-            if (now == Lesson.Walk || now == Lesson.Look) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
+            if (now == Lesson.Walk || now == Lesson.Look || now == Lesson.Run) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
             if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
         }
         if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(12)) Lesson = null;
@@ -405,6 +417,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
             bool duel = world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Stage == "ward";
             if (Stage == "pass" && near > 9 && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
             else if (Stage == "pass" && near > 9 && Wants(Lesson.Look)) Lesson = Lesson.Look;
+            else if (Stage == "pass" && near > 12 && Wants(Lesson.Run)) Lesson = Lesson.Run;
             else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
             else if (hero.Feet.Y > 2.5f && Wants(Lesson.Plunge) && world.Foes.Any(f => f.Alive && hero.Feet.Y - f.Feet.Y is > 2.5f and < 9 && Vector2.Distance(new(f.Feet.X, f.Feet.Z), new(hero.Feet.X, hero.Feet.Z)) < 9)) Lesson = Lesson.Plunge;
             else if (Sleeper(9) && Wants(Lesson.Soft)) Lesson = Lesson.Soft;
@@ -458,15 +471,16 @@ internal sealed class Tale(World world, AudioMixer mixer)
         else if (Page == Page.Pause) { Page = null; Paused = false; world.Say("menu-close", world.Hero.Feet); }
     }
     public void Show(Page page) { _under = Page; Open(page); }
-    public void NewGame() { _falls = 0; Begin(Beginning()); Deaths = 0; Start(Cutscenes.Opening); }
+    public void NewGame() { _falls = 0; Begin(Beginning()); (Deaths, Spent) = (0, 0); Start(Cutscenes.Opening); }
     public bool CanContinue => Profile.Current?.Data["rest"] is JsonObject;
     public void Continue()
     {
         if (Profile.Current?.Data["rest"] is not JsonObject r) { NewGame(); return; }
         float N(string key) => (float)(double)r[key]!;
+        (Deaths, Spent) = r.ContainsKey("spent") ? ((int)N("deaths"), (int)N("spent")) : (0, 0);
         Begin(new((string)r["name"]!, new(N("x"), N("y"), N("z")), N("yaw"), [.. r["facts"]!.AsArray().Select(f => (string)f!)]) { Flasks = r.ContainsKey("flasks") ? (int)N("flasks") : Rest.All });
     }
-    public void Return() { Paused = false; Begin(_rest); }
+    public void Return() { Paused = false; Again(); }
     public void ToTitle() { Paused = false; Begin(Beginning()); Enter(Phase.Title); Open(Page.Title); }
     public void Leave() { Page = null; Enter(Phase.Over); }
 
@@ -475,7 +489,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (!Profile.Enabled || Rehearses) return;
         var data = new JsonObject { ["settings"] = world.Settings.Write() };
         if (_rest.Name != "pass" || _rest.Facts.Length > 0)
-            data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["flasks"] = (double)_rest.Flasks, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };
+            data["rest"] = new JsonObject { ["name"] = _rest.Name, ["x"] = (double)_rest.Feet.X, ["y"] = (double)_rest.Feet.Y, ["z"] = (double)_rest.Feet.Z, ["yaw"] = (double)_rest.Yaw, ["flasks"] = (double)_rest.Flasks, ["deaths"] = (double)Deaths, ["spent"] = (double)Spent, ["facts"] = new JsonArray([.. _rest.Facts.Select(f => JsonValue.Create(f))]) };
         else if (Profile.Current?.Data["rest"] is { } old) data["rest"] = old.DeepClone();
         try { Profile.Save(data); } catch (IOException) { }
     }
@@ -487,7 +501,7 @@ internal sealed class Tale(World world, AudioMixer mixer)
 internal sealed record Lesson(string Id, string Text, string Keys, string PadKeys, PlayerButtons Buttons)
 {
     public static readonly Lesson
-        Walk = new("walk", "Walk", "W A S D", "LS", 0), Look = new("look", "Look", "mouse", "RS", 0),
+        Walk = new("walk", "Walk", "W A S D", "LS", 0), Look = new("look", "Look", "mouse", "RS", 0), Run = new("run", "Run", "Shift", "L3", PlayerButtons.Sprint),
         Strike = new("strike", "Strike", "mouse-left", "RB", PlayerButtons.Fire), Dodge = new("dodge", "Step aside", "Space", "A", PlayerButtons.Jump),
         Lock = new("lock", "Face him", "Q", "R3", 0), Guard = new("guard", "Hold to guard", "mouse-right", "LB", PlayerButtons.Aim),
         Parry = new("parry", "Guard as the blow lands to turn it", "mouse-right", "LB", PlayerButtons.Aim), Heavy = new("heavy", "Hold for a heavy blow. It breaks a guard", "mouse-left", "RT", PlayerButtons.Fire),

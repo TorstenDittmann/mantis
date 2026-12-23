@@ -116,6 +116,22 @@ internal static class Script
 
     public const string Died = "The oath holds", EndMercy = "Vsque ad mortem", EndMercyMeans = "Until death", EndSun = "Fidem servavi", EndSunMeans = "I have kept faith";
 
+    private static readonly string[] Numbers = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+    private static string Number(int n) => n < Numbers.Length ? Numbers[n] : $"{n}";
+
+    /// <summary>What the last page tells about a night: how it went, and what there still is to find in another one.</summary>
+    public static string[] Told(IReadOnlySet<string> facts, int ticks, int deaths)
+    {
+        int minutes = Math.Max(1, (int)Math.Round(ticks / 3600f)), read = Writings.Count(w => facts.Contains("read-" + w.Id));
+        return
+        [
+            $"The watch took you {Number(minutes)} minute{(minutes == 1 ? "" : "s")}, and you fell {deaths switch { 0 => "not once", 1 => "once", 2 => "twice", _ => Number(deaths) + " times" }}.",
+            facts.Contains("said-crypt") ? "You came by the crypt. The west wall leads there too, and Matei keeps it." : "You came over the west wall. The crypt leads there too, for those who do not mind the dark.",
+            facts.Contains("mercy") ? "He fell by your hand. The morning would have come for him as well." : "You gave him the morning. He had asked for your hand.",
+            read == Writings.Length ? "You read every word that was left here." : $"You read {Number(read)} of the {Number(Writings.Length)} things that were left in writing.",
+        ];
+    }
+
     public static readonly (string Role, string Names)[] Credits =
     [
         ("Oathbreaker", "A game made with Mantis"), ("Directed by", "Torsten Dittmann"), ("Built by", "Claude, in eight hands at once"),
