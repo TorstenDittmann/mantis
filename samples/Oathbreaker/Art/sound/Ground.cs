@@ -106,4 +106,20 @@ static class Ground
         var dust = Dsp.Pink(seconds, dice).Low(2600).High(300).Shape(t => Pow(Sin(PI * Pow(t / seconds, .4)), 1.5)); y.Mix(dust.Level(1), 0, .13);
         return y.Drive(1.5).Walls(dice, .2, .01, .11, 12, 2600).Fade(.001, .3);
     }
+
+    /// <summary>Old bones that a boot goes through: hollow, dry and light, each with its own length, and a few that roll on over the stone.</summary>
+    public static double[] Bones(Dice dice)
+    {
+        double seconds = 1.1, at = .004; var y = Dsp.New(seconds); int count = 5 + dice.Pick(5);
+        for (int k = 0; k < count; k++)
+        {
+            // A long bone is a tube: it rings like a bar and sounds like a flute that has been stopped. It rocks on its two ends until it lies.
+            double hz = 470 * Pow(3.4, dice.Unit()), power = Pow(.80, k) * dice.Between(.5, 1), gap = dice.Between(.035, .075); double[] bar = [1, 2.76, 5.40]; var bone = new List<Mode> { new(hz * .62, .020, .7) };
+            for (int m = 0; m < bar.Length; m++) bone.Add(new(hz * bar[m] * dice.Around(1.03), .024 / (1 + .9 * m), 1 / (1 + .8 * m))); int rocks = 1 + dice.Pick(4); double t = at;
+            for (int r = 0; r < rocks && t < seconds - .1; r++) { y.Mix(Dsp.Ring(Steel.Chatter(dice, .012, 1, .01, .00016), .09, bone).Level(1), t, power * Pow(.62, r)); y.Mix(Steel.Snap(dice, 1800, 8000, .0012, .012), t, .3 * power * Pow(.62, r)); t += gap * Pow(.80, r); }
+            at += dice.Between(.012, .075) * (1 + .22 * k);
+        }
+        y.Mix(Steel.Weight(dice, 150, 90, .02, .12, .6), 0, .22).Mix(Grains(dice, .5, 700, 1500, 8000, .0012, t => Exp(-t / .16)).Level(1), .01, .16);
+        return y.High(240).Drive(1.15).Walls(dice, .14, .008, .06, 9, 4200).Fade(.0005, .2);
+    }
 }

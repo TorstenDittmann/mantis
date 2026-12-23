@@ -311,4 +311,16 @@ static class Air
         double whole = seconds + 1.5; var y = Dsp.New(whole); var a = Dsp.White(whole, dice); var move = Dsp.Drift(whole, 19, dice); var f = new Svf(); for (int i = 0; i < y.Length; i++) { f.Run(a[i], 6800 * Pow(2, .35 * move[i]), .6); y[i] = .30 * f.Bp * (.6 + .5 * Abs(move[i])); }
         y.Mix(Ground.Grains(dice, whole - .1, 2600, 2500, 14000, .0009, _ => .8, 3), 0, .8).Mix(Dsp.Pink(whole, dice).Band(900, .7), 0, .35); return Weave(y, 1.5);
     }
+
+    /// <summary>A body burns to ash from inside: it takes a breath, embers run through it, and what is left sinks down like snow.</summary>
+    public static double[] Ash(Dice dice)
+    {
+        double seconds = 3.6, burn = dice.Between(1.9, 2.3); var y = Dsp.New(seconds); var air = Dsp.Pink(seconds, dice); var flutter = Dsp.Drift(seconds, 13, dice); var f = new Svf(); double Glow(double t) => Dsp.Ease(t / .35) * (t < burn ? 1 - .35 * t / burn : .65 * Exp(-(t - burn) / .28));
+        for (int i = 0; i < y.Length; i++) { double t = (double)i / Dsp.Rate; f.Run(air[i], 260 + 1500 * Dsp.Ease(t / burn), .8); y[i] = 1.5 * f.Lp * Glow(t) * (1 + .35 * flutter[i]); }
+        y.Level(1).Scale(.55).Mix(Ground.Grains(dice, seconds - .3, 1500, 1800, 12000, .0011, t => Min(1, .9 * Glow(t)), 3).Level(1), .05, .55);
+        double at = .15; while (at < burn + .3) { double hz = 1100 * Pow(5, dice.Unit()), power = Pow(dice.Unit(), 3) + .08; var force = Dsp.New(.01); force.Push(0, dice.Between(.00004, .00016), 1); y.Mix(Dsp.Ring(force, .04, [new(hz, .009, 1), new(hz * 1.7, .006, .6), new(hz * .45, .012, .5)]).Level(1), at, .55 * power); at += -Log(dice.Unit() + 1e-9) / 20; }
+        // Then it lets go, and the ash comes down.
+        y.Mix(Dsp.Pink(1.4, dice).Band(520, .5).Shape(t => Dsp.Ease(t / .16) * Exp(-Max(0, t - .16) / .30)).Level(1), burn - .12, .6).Mix(Ground.Grains(dice, 1.2, 2600, 2600, 9000, .0009, t => Exp(-Pow((t - .3) / .22, 2)), 3).Level(1), burn, .22);
+        return y.Mix(Steel.Weight(dice, 70, 38, .12, .7, .4), .02, .35).Low(9500).Drive(1.15).Walls(dice, .12, .01, .08, 9, 3000).Fade(.01, .5);
+    }
 }

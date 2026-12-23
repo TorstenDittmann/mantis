@@ -12,7 +12,7 @@ namespace MantisProject;
 /// <list type="bullet">
 /// <item>swing, clash (a guard holds), block, clang and scrape (steel on stone), parry, break, hit, bash, evade, raise, salute, reel, hurt, seize, bite, drain</item>
 /// <item>step, jump, grab, heave, letgo, plunge, leap, land, slide, kneel, death, fall, drop, breath, groan, hiss, shriek, roar, wake, drink, heal, whoosh, veil, wings</item>
-/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, glass, flame, burn, howl, bat, wind, draw, chisel</item>
+/// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, glass, flame, burn, ash, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
 /// Set OATH_SOUND=audition to hear every cue one after another, or OATH_SOUND=log to read what the music does.
@@ -87,6 +87,8 @@ internal sealed class Soundscape
     // He opens his cloak when he stops being polite.
     private void Unveil(World world)
     {
+        // In the cutscene before the fight the whole bird of his shield opens behind his crown.
+        if (_show is { Scene: "throne", At: 1056 } && world.Foes.Find(f => f.Id == "radu") is { } lord) { Play("cloak", lord.Middle, 1, 12, 160, .84f, 0, 6); Play("feathers", lord.Middle, .8f, 8, 90, .9f, delay: 12); }
         float was = _veil; _veil = world.Foes.Find(f => f.Id == "radu") is { Motion.Name: "unveil" } radu ? radu.At : 0; if (was < 42 && _veil >= 42) { Play("cloak", world.Foes.Find(f => f.Id == "radu")!.Middle, 1, 10, 140, .9f, priority: 6); _music.Hush(.5f); }
     }
 
@@ -228,6 +230,8 @@ internal sealed class Soundscape
             case "drink": Play("drink", at, .8f, 3, 25); break;
 
             case "rubble": Play("rubble", at, .5f + .5f * Min(1, s), 5 + 5 * s, 60 + 60 * s, 1.15f - .3f * Min(1.5f, s), priority: 2); break;
+            case "bones": Play("bones", at, Math.Clamp(.22f + .6f * s, 0, 1), 3 + 3 * s, 20 + 25 * s, 1.08f - .16f * Min(1, s), .08f); break;
+            case "ash": Play("ash", at, .85f, 5, 50, _show.Scene != null ? .84f : 1, priority: 4); break;
             case "collapse": Play("collapse", at, 1, 14, 200, 1.05f - .15f * Min(1.5f, s), priority: 7); Play("rubble", at, .8f, 10, 120, .85f, delay: 20); _music.Hush(.5f); break;
             case "glass": Play("glass", at, .9f, 8, 120, priority: 5); break;
             case "bell":
@@ -318,7 +322,7 @@ internal sealed class Soundscape
         ("swing", .4f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", .5f, "hero", 40), ("swing", 1, "hero", 55), ("swing", 1.5f, "brother", 60), ("swing", .5f, "strigoi", 45), ("swing", 1.5f, "radu", 70),
         ("clash", .4f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", .5f, "hero", 45), ("clash", 1, "hero", 70), ("clash", 1, "hero", 80), ("block", .5f, "hero", 50), ("block", 1, "hero", 70),
         ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 80), ("parry", 1, "hero", 140), ("break", 1, "brother", 110), ("hit", .5f, "thrall", 45), ("hit", 1, "thrall", 45), ("hit", .5f, "brother", 45), ("hit", 1, "hero", 70), ("bash", 1, "hero", 50),
-        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60),
+        ("step", .5f, "hero", 30), ("step", .5f, "hero", 30), ("step", 1, "hero", 24), ("step", 1, "hero", 24), ("land", 1, "hero", 60), ("jump", 1, "hero", 40), ("grab", 1, "hero", 40), ("grab", .3f, "hero", 30), ("grab", .3f, "hero", 30), ("heave", 1, "hero", 60), ("letgo", .6f, "hero", 40), ("hurt", 1, "hero", 70), ("plunge", 1, "hero", 150), ("heal", 1, "hero", 60), ("bones", .2f, "hero", 40), ("bones", .6f, "hero", 50), ("bones", 1, "hero", 70), ("ash", 1, "strigoi1", 220),
         ("fall", 1, "brother", 110), ("rubble", .5f, "", 120), ("rubble", 1.4f, "", 160),
     ];
     private void Demonstrate(World world)
