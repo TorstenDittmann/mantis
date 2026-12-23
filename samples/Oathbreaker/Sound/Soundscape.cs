@@ -36,11 +36,14 @@ internal sealed class Soundscape
         mixer.MasterVolume = .9f; mixer.VoiceLimit = 96;
         // Blows that land together share the room instead of clipping.
         mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -11, Ratio = 3, Attack = .004f, Release = .12f, Knee = 8 });
+        (_blows, _winds) = (mixer.Bus(AudioGroup.Effects), mixer.Bus(AudioGroup.Ambience));
         mixer.Bus(AudioGroup.Effects).Effects.Add(_ears); mixer.Bus(AudioGroup.Ambience).Effects.Add(_air); mixer.Bus(AudioGroup.Music).Effects.Add(_score);
+        // Words come first. Their soft ends are lifted over the wind and the strings.
+        mixer.Bus(AudioGroup.Dialogue).Effects.Add(new Compressor { Threshold = -30, Ratio = 2.6f, Attack = .006f, Release = .16f, Knee = 10, Makeup = 7 });
         // Radu has no mouth in a wall. What he says there comes out of the stone itself.
         _walls = mixer.AddBus("whisper", mixer.Bus(AudioGroup.Dialogue)); _walls.Effects.Add(new Reverb { RoomSize = .88f, Damping = .45f, Wet = .34f });
     }
-    private readonly AudioBus _walls;
+    private readonly AudioBus _walls, _blows, _winds; private float _talk;
     // How the knight hears: dull when he is nearly gone, and from under the earth when he is. A menu lies over everything.
     private readonly LowPassFilter _ears = new() { Cutoff = Clear }, _air = new() { Cutoff = Clear }, _score = new() { Cutoff = Clear };
     private const float Clear = 20000; private float _deaf, _away, _veil, _stones; private int _stoneTick;
@@ -52,7 +55,7 @@ internal sealed class Soundscape
 
     public void Reset(World world)
     {
-        _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; Forget();
+        _takes.Reset(); _rooms.Reset(); _music.Reset(); _ambience.Reset(); _now.Clear(); _later.Clear(); _hero = null; _clock = 0; _talk = 0; Forget();
     }
     // The knight stands somewhere else, with nothing behind him.
     private void Forget() { (_parries, _parryTick, _stepTick, _blowTick, _spokenUntil, _breathTick, _heartTick, _burnTick, _alarmTick) = (0, -9999, -9999, -9999, -9999, -9999, -9999, -9999, -9999); (_stride, _fight, _duel, _smashed, _deaf, _stones, _stoneTick) = (0, 0, null, false, 0, 0, 0); _later.Clear(); }
@@ -74,6 +77,8 @@ internal sealed class Soundscape
     {
         bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
+        // While somebody speaks, steel and wind step back a little too.
+        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .38f * _talk; _winds.Volume = 1 - .5f * _talk;
     }
 
     public void Loops(World world, AudioLoops loops)
@@ -279,7 +284,8 @@ internal sealed class Soundscape
     {
         if (cue.Who is not { } id || Takes.Get("say_" + id.Replace("-", "")) is not { } clip) return;
         _spokenUntil = _clock + (int)(clip.Frames * 60L / clip.Rate) + 12; string word = id[..id.IndexOf('-')]; bool brother = word is "ilie" or "matei" or "toma" && id != "ilie-5", knight = id is "ilie-5" or "mercy-1";
-        if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, 1, 7, 60, AudioGroup.Dialogue) { Priority = 12 }, _ear)); return; }
+        // A voice across the yard is heard from where it stands, and a little closer than it is, as in a film.
+        if (brother || knight) { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .8f, 12, 80, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .75f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
         if (word is "hall" or "duel" or "pillars" or "dawn" or "kneel" or "sun") { _now.Add(_rooms.Place(new(clip, cue.At + Vector3.UnitY * 1.7f, .7f, 14, 120, AudioGroup.Dialogue) { Priority = 12 }, _ear)); _now.Add(new(clip, null, .60f, Group: AudioGroup.Dialogue) { Priority = 12 }); return; }
         // Close and dry for the words, and from the stone for the rest.
         _now.Add(new(clip, null, .72f, Group: AudioGroup.Dialogue) { Priority = 12 });
