@@ -156,6 +156,9 @@ jobs:
       - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
         if: matrix.shard == 'materials'
         run: dotnet run tests/surface-smoke.cs
+      - name: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-skin-smoke.cs
       - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/vertex-smoke.cs
