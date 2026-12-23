@@ -223,6 +223,7 @@ internal static class Brothers
 /// </summary>
 internal sealed class BrotherMind(Post post, int seed) : Mind(post, seed)
 {
+    protected override int Remembers => 60 * 20;
     private static readonly Plan[] Greatsword =
     [
         new("wrath", [Act.Light], 0, 2.7f, 1), new("wrath and rising", [Act.Light, Act.Light], 0, 2.7f, 1.2f), new("wrath, rising, crown", [Act.Light, Act.Light, Act.Light], 0, 2.7f, .4f, 200) { If = m => ((BrotherMind)m).Grim },

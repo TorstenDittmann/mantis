@@ -12,6 +12,8 @@ internal static class Wicks
     public static readonly (Vector3 Foot, float Tall)[] Tree = [.. Enumerable.Range(-3, 7).Select(i => (new Vector3(i * .155f, 1.56f - .012f * i * i * 1.6f, 0), .09f + .15f * Any(i, 1)))];
     /// <summary>A ring of twelve that hangs from the vault. The origin is the middle of the ring.</summary>
     public static readonly (Vector3 Foot, float Tall)[] Crown = [.. Enumerable.Range(0, 12).Select(i => (new Vector3(1.25f * Cos(i * Tau / 12), .085f, 1.25f * Sin(i * Tau / 12)), .08f + .13f * Any(i, 2)))];
+    /// <summary>A holder of three that stands on a table.</summary>
+    public static readonly (Vector3 Foot, float Tall)[] Table = [(new(-.130f, .350f, 0), .11f), (new(0, .425f, 0), .15f), (new(.130f, .350f, 0), .07f)];
     /// <summary>Hills of wax on the ground, where candles have burned on top of older candles for years.</summary>
     public static readonly (Vector3 Foot, float Tall, float Thick)[][] Hills = [Hill(9, .24f, 3), Hill(15, .36f, 4), Hill(6, .15f, 5)];
     private static (Vector3, float, float)[] Hill(int count, float reach, int seed) =>

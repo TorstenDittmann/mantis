@@ -129,6 +129,7 @@ internal sealed class Eye
             case "clang": if (by || mine) _turn.Kick(new(0, .16f, .16f)); break;
             case "land": if (mine) { _push.Kick(new(0, -1.1f * s, 0)); _turn.Kick(new(0, .20f * s, 0)); } break;
             case "rubble": _push.Kick(new(0, -.9f * s, 0)); _turn.Kick(new(.1f, .3f * s, .15f * s)); break;
+            case "timber": _push.Kick(new(0, -.5f * s, 0)); _turn.Kick(new(.08f, .14f * s, .10f * s)); break;
         }
     }
 

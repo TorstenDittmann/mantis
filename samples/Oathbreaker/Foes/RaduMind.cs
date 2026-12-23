@@ -47,12 +47,15 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         Sequence("omen", Condition("has decided", m => ((RaduMind)m)._next != null), Action("lets his shadow go first", m => ((RaduMind)m).Await())),
         Sequence("cover", Condition("sees a blow coming", m => ((RaduMind)m).Covers()), Action("covers", m => ((RaduMind)m).Hold())),
         Sequence("ruin", Condition("wants a pillar", m => ((RaduMind)m)._pillar >= 0), Action("goes behind it", m => ((RaduMind)m).Approach())),
+        Sequence("crossing", Condition("finds no way", m => ((RaduMind)m).Shut()), Action("flies", m => ((RaduMind)m).Fly())),
         Sequence("answer", Condition("sees a mistake", m => ((RaduMind)m).Careless && m.Distance < 6.5f), Action("decides at once", m => ((RaduMind)m).Decide())),
         Sequence("attack soon", Condition("is ready", m => --((RaduMind)m)._patience <= 0), Action("decides", m => ((RaduMind)m).Decide())),
         Action("measures", m => ((RaduMind)m).Measures()));
 
     protected override void Begin() { _patience = 80; Self.Floor = Self.HealthMost * Keeps; }
 
+    // It is his own hall. Nobody hides from him there.
+    protected override int Remembers => int.MaxValue;
     private bool Free => Self.Doing == MantisProject.Doing.Free;
 
     private bool Bows()
@@ -98,6 +101,15 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
         if (_pillar >= 0) { var foot = HallStones.Foot(_pillar); var off = Flat(Self.Feet - foot); Will = Will with { Face = foot + Vector3.UnitY * 1.5f, Move = off.Length() > Stands + .12f ? -new Vector2(off.X, off.Z) / off.Length() * .5f : default, Pace = Pace.Walk }; return BehaviorStatus.Running; }
         float want = Math.Clamp(Distance, plan.Near + .4f, Max(plan.Near + .5f, plan.Far - .5f)); if (Distance > want + .1f) return Closer(); Circle(want - .3f, want + .4f, Pace.Walk, .6f); return BehaviorStatus.Running;
     }
+    // Rubble lies between the two, or the knight stands on a stone that nobody can walk up to. Then he flies.
+    private int _shut; private static readonly Plan Over = new("over the rubble", [Act.SpecialA], 0, 99);
+    private bool Shut()
+    {
+        if (Self.Kind == Radu.Duel || !Free || Distance < 3.2f) { _shut = 0; return false; }
+        if (World.Tick % 15 == 0) _shut = Pack.Reaches(Self.Feet, Hero.Feet) ? 0 : _shut + 1; return _shut > 2;
+    }
+    private BehaviorStatus Fly() { _shut = 0; _next = (Self.Kind == Radu.Fury ? Over : Over with { Acts = [Act.SpecialC] }, World.Tick + Lead); Self.Omen = (Radu.Wings, World.Tick + Lead); return Await(); }
+
     private BehaviorStatus Closer()
     {
         if (Clear) Will = Will with { Move = new Vector2(ToHero.X, ToHero.Z), Pace = Pace.Run, Face = Hero.Middle }; else Go(Hero.Feet, Pace.Run, true); return BehaviorStatus.Running;
@@ -123,12 +135,20 @@ internal sealed class RaduMind(Post post, int seed) : Mind(post, seed)
     private bool Chooses()
     {
         _hall ??= World.Level.Places.OfType<Inside>().FirstOrDefault()?.Ruin; if (_hall == null || _hall.Fallen >= Ruin.Enough) return false; bool done = Self.Health <= Self.Floor + 1; if (_turnabout && !done || Luck.NextSingle() > (done ? .85f : .7f)) { _turnabout = false; return false; }
-        float best = 1e9f; for (int p = 0; p < 10; p++)
+        // Fallen stones may lie before the nearest one, so he looks at a few.
+        for (int look = 0, no = 0; look < 3; look++)
         {
-            if (_hall.State(p) == 2 || World.Tick < _barred[p]) continue; var foot = HallStones.Foot(p); var spot = Behind(p); if (Abs(spot.X) > HallHalf - .9f || spot.Z < HallNorth + 1) continue;
-            float far = Vector3.Distance(spot, Self.Feet) + 1.5f * Max(0, Vector3.Distance(foot, Hero.Feet) - 3.5f); if (far < best) (best, _pillar) = (far, p);
+            Nearest(no); if (_pillar < 0 || Pack.Reaches(Self.Feet, Behind(_pillar))) break; no |= 1 << _pillar; _pillar = -1;
         }
         _walks = 0; _turnabout = _pillar >= 0; return _turnabout;
+    }
+    private void Nearest(int except)
+    {
+        float best = 1e9f; for (int p = 0; p < 10; p++)
+        {
+            if (_hall!.State(p) == 2 || World.Tick < _barred[p] || (except & 1 << p) != 0) continue; var foot = HallStones.Foot(p); var spot = Behind(p); if (Abs(spot.X) > HallHalf - .9f || spot.Z < HallNorth + 1) continue;
+            float far = Vector3.Distance(spot, Self.Feet) + 1.5f * Max(0, Vector3.Distance(foot, Hero.Feet) - 3.5f); if (far < best) (best, _pillar) = (far, p);
+        }
     }
     private BehaviorStatus Approach()
     {

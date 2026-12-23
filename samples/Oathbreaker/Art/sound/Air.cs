@@ -189,7 +189,8 @@ static class Air
     public static double[] Door(Dice dice, double swing)
     {
         var y = Dsp.New(swing + 2.2); y.Mix(Steel.Weight(dice, 150, 60, .05, .3, .9), 0, .5).Mix(Dsp.Ring(Steel.Chatter(dice, .05, 4, .012, .0004), .4, [new(140, .12, 1), new(233, .1, .8), new(390, .07, .7), new(610, .05, .5)]).Level(1), 0, .35);
-        y.Mix(Hinge(dice, swing * .95, 260).Level(1), .1, 1.5).Mix(Hinge(dice, swing * .7, 420).Level(1), .1 + swing * .22, .8);
+        // The oak groans slowly, so that every slip is heard. The iron answers it, higher and shorter.
+        y.Mix(Ground.Creak(dice, swing * .9, 60, 240).Level(1), .1, 1.6).Mix(Hinge(dice, swing * .55, 90).Level(1), .1 + swing * .08, .6).Mix(Hinge(dice, swing * .4, 210).Level(1), .1 + swing * .5, .6);
         var groan = Dsp.Pink(swing, dice).Band(100, 3); for (int i = 0; i < groan.Length; i++) groan[i] *= Sin(PI * i / groan.Length); y.Mix(groan.Level(1), .1, .2);
         y.Mix(Steel.Weight(dice, 105, 34, .2, 1.2, 1), swing, .9).Mix(Dsp.Ring(Steel.Chatter(dice, .05, 3, .03, .0008), .9, [new(62, .5, 1), new(97, .4, .9), new(151, .3, .7), new(214, .2, .5), new(330, .14, .4)]).Level(1), swing, .6);
         return y.Drive(1.2).Walls(dice, .25, .012, .16, 16);
@@ -294,12 +295,18 @@ static class Air
         return y;
     }
 
-    /// <summary>Paper that is older than anyone who reads it.</summary>
+    /// <summary>A stiff old page is lifted, bends over with a rush of air and falls flat.</summary>
     public static double[] Paper(Dice dice)
     {
-        double seconds = dice.Between(.6, .8), turn = seconds * .62; double Busy(double t) => .8 * Exp(-Pow((t - .10) / .05, 2)) + .25 + 1.1 * Exp(-Pow((t - turn) / .07, 2)); double Hold(double t) => Pow(Sin(PI * Min(1, t / seconds)), .5);
-        var y = Ground.Grains(dice, seconds, 5200, 1600, 12000, .0011, t => Min(1, Busy(t) * Hold(t)), 3).Level(1); var rub = Dsp.White(seconds, dice).Band(3600, .5); var rough = Dsp.Drift(seconds, 55, dice); for (int i = 0; i < rub.Length; i++) { double t = (double)i / Dsp.Rate; rub[i] *= Busy(t) * Hold(t) * (.45 + .55 * Abs(rough[i])); }
-        return y.Mix(rub.Level(1), 0, .55).Mix(Dsp.Pink(seconds, dice).Band(420, .8).Shape(t => Exp(-Pow((t - turn) / .05, 2))).Level(1), 0, .3).High(250).Low(9500).Fade(.01, .1);
+        double turn = dice.Between(.34, .46), seconds = turn + .34; var y = Dsp.New(seconds); double Rush(double t) => Pow(Clamp(t / turn, 0, 1), 1.7) * (t < turn ? 1 : Exp(-(t - turn) / .035));
+        // The sheet rubs the air and itself. It crackles where it bends, and the bend runs over it.
+        var rub = Dsp.White(seconds, dice); var rough = Dsp.Drift(seconds, 38, dice); var f = new Svf(); var swish = Dsp.New(seconds);
+        for (int i = 0; i < swish.Length; i++) { double t = (double)i / Dsp.Rate; f.Run(rub[i], 1100 + 2600 * Rush(t), .7); swish[i] = f.Bp * Rush(t) * (.35 + .65 * Abs(rough[i])); }
+        y.Mix(swish.Level(1), 0, .7);
+        double at = dice.Between(0, .02); while (at < turn + .05) { double hz = 1300 * Pow(3.4, dice.Unit()), p = Pow(dice.Unit(), 2) * (.35 + .65 * Rush(at)); y.Mix(Dsp.White(.02, dice).Band(hz, 1.4).Shape(t => Exp(-t / .0022)).Level(1), at, .55 * p); at += -Log(dice.Unit() + 1e-9) / 60; }
+        // Then it lies down on the others.
+        y.Mix(Dsp.Pink(.12, dice).Band(330, .7).Shape(t => Dsp.Ease(t / .006) * Exp(-t / .018)).Level(1), turn, .75).Mix(Dsp.White(.08, dice).Band(1900, .5).Shape(t => Exp(-t / .012)).Level(1), turn, .5);
+        return y.High(160).Low(8500).Fade(.004, .1);
     }
 
     /// <summary>A heart, heard from inside.</summary>
@@ -310,5 +317,30 @@ static class Air
     {
         double whole = seconds + 1.5; var y = Dsp.New(whole); var a = Dsp.White(whole, dice); var move = Dsp.Drift(whole, 19, dice); var f = new Svf(); for (int i = 0; i < y.Length; i++) { f.Run(a[i], 6800 * Pow(2, .35 * move[i]), .6); y[i] = .30 * f.Bp * (.6 + .5 * Abs(move[i])); }
         y.Mix(Ground.Grains(dice, whole - .1, 2600, 2500, 14000, .0009, _ => .8, 3), 0, .8).Mix(Dsp.Pink(whole, dice).Band(900, .7), 0, .35); return Weave(y, 1.5);
+    }
+
+    /// <summary>A body burns to ash from inside: it takes a breath, embers run through it, and what is left sinks down like snow.</summary>
+    public static double[] Ash(Dice dice)
+    {
+        double seconds = 3.6, burn = dice.Between(1.9, 2.3); var y = Dsp.New(seconds); var air = Dsp.Pink(seconds, dice); var flutter = Dsp.Drift(seconds, 13, dice); var f = new Svf(); double Glow(double t) => Dsp.Ease(t / .35) * (t < burn ? 1 - .35 * t / burn : .65 * Exp(-(t - burn) / .28));
+        for (int i = 0; i < y.Length; i++) { double t = (double)i / Dsp.Rate; f.Run(air[i], 260 + 1500 * Dsp.Ease(t / burn), .8); y[i] = 1.5 * f.Lp * Glow(t) * (1 + .35 * flutter[i]); }
+        y.Level(1).Scale(.55).Mix(Ground.Grains(dice, seconds - .3, 1500, 1800, 12000, .0011, t => Min(1, .9 * Glow(t)), 3).Level(1), .05, .55);
+        double at = .15; while (at < burn + .3) { double hz = 1100 * Pow(5, dice.Unit()), power = Pow(dice.Unit(), 3) + .08; var force = Dsp.New(.01); force.Push(0, dice.Between(.00004, .00016), 1); y.Mix(Dsp.Ring(force, .04, [new(hz, .009, 1), new(hz * 1.7, .006, .6), new(hz * .45, .012, .5)]).Level(1), at, .55 * power); at += -Log(dice.Unit() + 1e-9) / 20; }
+        // Then it lets go, and the ash comes down.
+        y.Mix(Dsp.Pink(1.4, dice).Band(520, .5).Shape(t => Dsp.Ease(t / .16) * Exp(-Max(0, t - .16) / .30)).Level(1), burn - .12, .6).Mix(Ground.Grains(dice, 1.2, 2600, 2600, 9000, .0009, t => Exp(-Pow((t - .3) / .22, 2)), 3).Level(1), burn, .22);
+        return y.Mix(Steel.Weight(dice, 70, 38, .12, .7, .4), .02, .35).Low(9500).Drive(1.15).Walls(dice, .12, .01, .08, 9, 3000).Fade(.01, .5);
+    }
+
+    /// <summary>Heavy old cloth is torn from top to bottom: thread by thread, faster and faster, and then it hangs loose.</summary>
+    public static double[] Tear(Dice dice)
+    {
+        double rip = dice.Between(.38, .62), seconds = rip + .7; var y = Dsp.New(seconds); double at = .01; double Pull(double t) { double u = t / rip; return Pow(Clamp(u, 0, 1), .35) * (.55 + .45 * u); }
+        // A rip is a row of small pops. Their rate is the pitch that rises.
+        var threads = Dsp.New(rip + .02); while (at < rip) { double u = at / rip; threads.Push(at, dice.Between(.00005, .00016), dice.Between(.3, 1) * Pull(at)); at += dice.Between(.4, 1.6) / (170 + 620 * u * u); }
+        y.Mix(Dsp.Ring(threads, rip + .1, [new(760, .007, .8), new(1500, .005, 1), new(2600, .004, .9), new(4200, .003, .7), new(6900, .002, .4)]).Level(1), 0, .8);
+        var rub = Dsp.White(rip + .05, dice).Band(2300, .6); var rough = Dsp.Drift(rip + .05, 70, dice); for (int i = 0; i < rub.Length; i++) { double t = (double)i / Dsp.Rate; rub[i] *= Pull(t) * (.35 + .65 * Abs(rough[i])) * (t < rip ? 1 : 0); } y.Mix(rub.Level(1), 0, .5);
+        y.Mix(Dsp.Pink(rip + .1, dice).Band(280, .7).Shape(t => Pull(t) * (t < rip ? 1 : Exp(-(t - rip) / .02))).Level(1), 0, .35);
+        for (int k = 0; k < 3; k++) y.Mix(Dsp.Pink(.16, dice).Band(dice.Between(210, 420), .8).Shape(t => Pow(Clamp(t / .04, 0, 1), 2) * Exp(-Max(0, t - .04) / .022)).Level(1), rip + .02 + k * dice.Between(.11, .17), .5 * Pow(.6, k));
+        return y.High(100).Low(8500).Drive(1.2).Walls(dice, .1, .01, .07, 8, 3200).Fade(.002, .2);
     }
 }

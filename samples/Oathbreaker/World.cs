@@ -80,6 +80,11 @@ internal sealed class World
     {
         bool broke = false; foreach (var place in Level.Places) broke |= place.Strike(this, at, direction, force); return broke;
     }
+    /// <summary>Any heavy blow. It breaks furniture and leaves the castle alone.</summary>
+    public bool Smash(Vector3 at, Vector3 direction)
+    {
+        bool broke = false; foreach (var place in Level.Places) broke |= place.Smash(this, at, direction); return broke;
+    }
 }
 
 /// <summary>What bodies stand on and bump into.</summary>
@@ -135,6 +140,8 @@ internal abstract class Place
     public virtual void Tick(World world) { }
     /// <summary>A blow landed. Break what it hits, change the solids and return true if something gave way.</summary>
     public virtual bool Strike(World world, Vector3 at, Vector3 direction, float force) => false;
+    /// <summary>The same for a heavy blow that is not terrible enough for stone, only for tables and chairs.</summary>
+    public virtual bool Smash(World world, Vector3 at, Vector3 direction) => false;
     /// <summary>What the interact button would do here, such as "Lift the bar", or null.</summary>
     public virtual string? Offer(World world, Vector3 feet, float yaw) => null;
     public virtual void Use(World world, Vector3 feet, float yaw) { }
