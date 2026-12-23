@@ -73,11 +73,22 @@ internal sealed class Ravens
             }
             else if (bird.Alarm-- == 0)
             {
-                var away = bird.Seat - hero; away = Vector3.Normalize(new Vector3(away.X, 0, away.Z) + new Vector3(.01f, 0, 0)); (bird.Up, bird.Since, bird.At, bird.Speed) = (true, 0, bird.Seat + new Vector3(0, .15f, 0), away * 1.2f + new Vector3(0, 3.6f, 0));
-                bird.Turn = Atan2(away.X, away.Z) + (Relief.Hash(bird.Number, 9, 0, 72) - .5f) * 1.1f; bird.Effort = 1; bird.Phase = PI / 2; bird.Now = Fly(bird); bird.Was = bird.Now; world.Say("flutter", bird.At, away, .8f); continue;
+                var away = bird.Seat - hero; away = Vector3.Normalize(new Vector3(away.X, 0, away.Z) + new Vector3(.01f, 0, 0));
+                bird.Turn = Free(world.Level, bird.Seat, Atan2(away.X, away.Z) + (Relief.Hash(bird.Number, 9, 0, 72) - .5f) * 1.1f); (bird.Up, bird.Since, bird.At, bird.Speed) = (true, 0, bird.Seat + new Vector3(0, .15f, 0), new(Sin(bird.Turn) * 1.6f, 3.4f, Cos(bird.Turn) * 1.6f)); bird.Effort = 1; bird.Phase = PI / 2; bird.Now = Fly(bird); bird.Was = bird.Now; world.Say("flutter", bird.At, away, .8f); continue;
             }
             bird.Now = Sit(bird);
         }
+    }
+
+    // The way nearest to the wanted one that does not lead into a wall.
+    private static float Free(Level level, Vector3 seat, float turn)
+    {
+        for (int k = 0; k < 9; k++)
+        {
+            float a = turn + (k + 1) / 2 * (k % 2 == 0 ? .7f : -.7f); bool free = true; foreach (var solid in level.Solids) for (int j = 1; j < 4 && free; j++) { var d = Vector3.Abs(seat + new Vector3(Sin(a) * j, .3f + .8f * j, Cos(a) * j) - solid.Center) - solid.HalfSize; free = d.X > .2f || d.Y > .2f || d.Z > .2f; }
+            if (free) return a;
+        }
+        return turn;
     }
 
     // ---------------------------------------------------------------- how they move
@@ -130,7 +141,8 @@ internal sealed class Ravens
             var z = Vector3.Normalize(p.Ahead); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, z)); var y = Vector3.Cross(z, x); (x, y) = (x * Cos(p.Bank) + y * Sin(p.Bank), y * Cos(p.Bank) - x * Sin(p.Bank));
             // Far away they are a little larger, or they would flicker between the pixels.
             float k = Large * (1 + .7f * Relief.Smooth(35, 200, away)); x *= k; y *= k; z *= k; var one = new Instance(new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, p.At.X, p.At.Y, p.At.Z, 1), new(p.Arm, p.Hand, p.Fold, 1));
-            (bird.Up ? _soaring : _seated).Add(one); if (away < 30) (bird.Up ? _low : _near).Add(one);
+            (bird.Up ? _soaring : _seated).Add(one); // A bird that moves makes every lamp near it draw its shadows anew, so only the ones close by have one.
+            if (away < (bird.Up ? 22 : 12)) (bird.Up ? _low : _near).Add(one);
         }
         void Add(Mesh mesh, List<Instance> all, RenderPass pass) { if (all.Count > 0) scene.Batches.Add(new(mesh, [.. all]) { Passes = pass }); }
         Add(_sitting, _seated, RenderPass.Color); Add(_flying!, _soaring, RenderPass.Color); Add(_sitting, _near, RenderPass.Shadow); Add(_flying!, _low, RenderPass.Shadow);
