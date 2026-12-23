@@ -6,8 +6,14 @@ namespace MantisProject;
 /// <summary>Something said. The id names it for the voices, and the text is its subtitle.</summary>
 internal sealed record Line(string Id, string Who, string Text)
 {
-    /// <summary>Ticks on screen: time to read it twice, slowly.</summary>
-    public int Length { get; } = 70 + 4 * Text.Length;
+    /// <summary>The knight tells it over the picture, and it rings on for a while. Everything else is said in the castle.</summary>
+    public bool Told { get; } = Id.StartsWith("opening") || Id.StartsWith("end");
+    /// <summary>Ticks that the voice needs, or none without a recording. Each of them ends in a second of silence.</summary>
+    public int Spoken { get; } = Math.Max(0, Takes.Ticks("say_" + Id.Replace("-", "")) - (Id.StartsWith("opening") || Id.StartsWith("end") ? 60 + 192 : 60));
+    /// <summary>Ticks on screen: time to read it twice, slowly, and never less than it takes to say it.</summary>
+    public int Length => Math.Max(70 + 4 * Text.Length, Spoken + 20);
+    /// <summary>A card already shows these words, so they need no subtitle.</summary>
+    public bool Shown { get; init; }
 }
 
 /// <summary>Something written on a stone, a wall or a letter.</summary>
@@ -41,6 +47,9 @@ internal static class Script
 
     public static readonly Dictionary<string, Line> Lines = new Line[]
     {
+        // The knight tells how it began. These words stand on cards.
+        new("opening-oath", Knight, Oath) { Shown = true }, new("opening-means", Knight, OathMeans) { Shown = true }, new("opening-sworn", Knight, Opening[0]) { Shown = true },
+        new("opening-siege", Knight, Opening[1]) { Shown = true }, new("opening-house", Knight, Opening[2]) { Shown = true }, new("opening-word", Knight, Opening[3]) { Shown = true },
         // The castle shows itself, and the house speaks.
         new("castle-1", Radu, "I know that step."),
         new("castle-2", Radu, "Come up. The table is laid. It has been laid since you left."),
@@ -71,6 +80,7 @@ internal static class Script
         new("hall-1", Radu, "I held this pass against forty thousand men."),
         new("hall-2", Radu, "I held it against hunger. I held it against God, who wanted it back."),
         new("hall-3", Radu, "Everything I swore, I kept. You swore it beside me."),
+        new("hall-answer", Knight, "I came to end it, my lord."),
         new("hall-4", Radu, "Come, then. Keep your last word."),
         new("duel-1", Radu, "Your guard. You drop it when you are sorry."),
         new("duel-2", Radu, "Again."),
@@ -85,6 +95,13 @@ internal static class Script
         new("mercy-1", Knight, "My lord. You are relieved."),
         new("sun-1", Radu, "Then stay a little. Watch with me."),
         new("sun-2", Radu, "Look. It lies down behind me, like anyone's."),
+        // The one who began it ends it.
+        new("end-mercy", Knight, "Until death. That was the word, and I have kept it."),
+        new("end-sun", Knight, EndSunMeans) { Shown = true },
+        // Radu, when the knight falls.
+        new("death-1", Radu, "Not yet."),
+        new("death-2", Radu, "Lie still a moment. Then come up again."),
+        new("death-3", Radu, "You see how it is. The oath holds."),
     }.ToDictionary(l => l.Id);
 
     /// <summary>What is written on things. The places must have something to write on at these points.</summary>
@@ -135,7 +152,7 @@ internal static class Script
     public static readonly (string Role, string Names)[] Credits =
     [
         ("Oathbreaker", "A game made with Mantis"), ("Directed by", "Torsten Dittmann"), ("Built by", "Claude, in eight hands at once"),
-        ("Armour, stone and bone", "Written as text and forged in Sculta"), ("Every sound and every note", "Made from nothing, for this castle"),
+        ("Armour, stone and bone", "Written as text and forged in Sculta"), ("Every sound and every note", "Made from nothing, for this castle"), ("The voices", "Nobody's. Described in words and spoken by VoxCPM2"),
         ("Set in", "The Fell Types, revived by Igino Marini"), ("For", "Everyone who was only late"),
     ];
 }
