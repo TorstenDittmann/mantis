@@ -295,6 +295,23 @@ static class Air
         return y;
     }
 
+    /// <summary>A raven takes off: claws let go, stiff feathers beat hard, and every beat is farther away than the last.</summary>
+    public static double[] Flutter(Dice dice)
+    {
+        var y = Dsp.New(2.1); int beats = 8 + dice.Pick(3); double at = .05, gap = dice.Between(.118, .140);
+        y.Mix(Ground.Grains(dice, .07, 700, 2200, 8000, .0011, t => Exp(-t / .03)).Level(1), 0, .20);
+        for (int k = 0; k < beats; k++)
+        {
+            // Down: the air is pressed through the feathers and they hum a little. Up: they fold and only hiss.
+            double u = (double)k / beats, far = Pow(1 - .82 * u, 1.3) * dice.Between(.85, 1.1), dull = 1 - .55 * u, push = dice.Between(.026, .040), hz = dice.Between(620, 900) * dull;
+            y.Mix(Dsp.Pink(.16, dice).Band(hz, .8).Shape(t => Pow(Min(1, t / push), 1.8) * Exp(-Max(0, t - push) / .024)).Level(1), at, far);
+            y.Mix(Dsp.White(.12, dice).Band(2700 * dull, .5).Shape(t => Pow(Min(1, t / push), 3) * Exp(-Max(0, t - push) / .013)).Level(1), at, .46 * far * dull).Mix(Steel.Weight(dice, 190, 95, .02, .06, .4), at + .7 * push, .26 * far);
+            y.Mix(Dsp.White(.10, dice).Band(3900 * dull, .8).Shape(t => Pow(Sin(PI * Min(1, t / .055)), 2)).Level(1), at + .5 * gap, .16 * far * dull);
+            at += gap * (1 + .045 * k) * dice.Between(.92, 1.08);
+        }
+        return y.High(130).Low(9000).Drive(1.1).Fade(.002, .25);
+    }
+
     /// <summary>A stiff old page is lifted, bends over with a rush of air and falls flat.</summary>
     public static double[] Paper(Dice dice)
     {
