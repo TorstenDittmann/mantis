@@ -83,12 +83,15 @@ internal sealed class GreatHall(Ruin ruin)
             }
             if (whole.Count > 0) scene.Batches.Add(new(mesh, [.. whole]));
         }
+        if (_faded.Count == 0) scene.Batches.Add(_unseen ??= new(_kit["crumbs0_floor"].Levels[^1], [new(CreateScale(.01f) * CreateTranslation(0, HallFloor - 400, -80), new(0, 0, 0, 10))]) { Passes = RenderPass.Transparent });
         foreach (var (_, batch) in _faded.OrderByDescending(f => f.Far)) scene.Batches.Add(batch); _faded.Clear();
         scene.Batches.Add(new(Boards, Behind)); scene.Batches.Add(Collars); scene.Batches.Add(RoseCollar);
         // Boards over the vault keep the sky out until a bay falls. After that the rafters and the gables show over it.
         if (world.Level.Holes.Count == 0) scene.Batches.Add(new(Boards, [.. Rim, .. Lids]));
     }
     private readonly List<(float Far, Batch Batch)> _faded = [];
+    // A stone that one can see through has its own shader. One that nobody sees, deep under the hall, lets hosts prepare it while loading and not when a pillar falls.
+    private Batch? _unseen;
     // A stone that falls between the camera and a fight fades, or for a moment the player would not see what strikes at him. In sixteenths.
     private static int InTheWay(Ruin.Loose loose, World world, in Sight sight)
     {
