@@ -14,7 +14,7 @@ namespace Mantis.Probe;
 
 // A straight beach with the sea at positive X, a river that runs into it between rocks, a floating crate, a boat under
 // power and a stone that falls into the water at tick 60. Frame fields: view, tick, tide in hundredths and options.
-// Option 1 leaves out the water.
+// Option 1 leaves out the water. View 6 has a river of its own that widens from 3 to 12 units.
 internal static partial class Program
 {
     private const float Shore = -20;
@@ -26,9 +26,13 @@ internal static partial class Program
     private static readonly TerrainPath Path = new([new(-60, 4, Shore), new(-34, 2.2f, Shore), new(-24, .6f, Shore), new(20, -2.4f, Shore)], 8, 5, 1.4f);
     private static readonly WaterBed Bed = new(new(-64, -64), 128, Ground, 257);
     private static readonly DaySky Sky = new(new DaySkySettings { Latitude = 30 });
-    private static readonly Batch Land = Mesh();
+    private static readonly Batch Land = Mesh(Ground);
+    private static readonly TerrainPath Widening = new([new(-30, 2, 0), new(-12, 1.6f, 0), new(12, 1, 0), new(30, .6f, 0)], [3, 3, 12, 12], 4, 1.2f);
+    private static readonly River Wide = new(Widening, 1.5f);
 
     private static float Ground(float x, float z) => Path.Shape(x, z, x < 0 ? MathF.Min(-.12f * x, 3.4f) : MathF.Max(-.16f * x, -4.5f));
+
+    private static float Meadow(float x, float z) => Widening.Shape(x, z, 1.6f - x / 40);
 
     private sealed class World
     {
@@ -62,7 +66,7 @@ internal static partial class Program
         }
     }
 
-    private static Batch Mesh()
+    private static Batch Mesh(Func<float, float, float> ground)
     {
         const int side = 257;
         var vertices = new Vertex[side * side];
@@ -71,8 +75,8 @@ internal static partial class Program
             for (int x = 0; x < side; x++, v++)
             {
                 float px = -64 + x * .5f, pz = -64 + z * .5f;
-                var normal = Vector3.Normalize(new(Ground(px - .5f, pz) - Ground(px + .5f, pz), 1, Ground(px, pz - .5f) - Ground(px, pz + .5f)));
-                vertices[v] = new(new(px, Ground(px, pz), pz), normal, Vector4.One, default);
+                var normal = Vector3.Normalize(new(ground(px - .5f, pz) - ground(px + .5f, pz), 1, ground(px, pz - .5f) - ground(px, pz + .5f)));
+                vertices[v] = new(new(px, ground(px, pz), pz), normal, Vector4.One, default);
                 if (x == side - 1 || z == side - 1) continue;
                 uint a = (uint)v, b = a + 1, c = a + side, d = c + 1;
                 foreach (uint index in (ReadOnlySpan<uint>)[a, c, b, b, c, d]) indices[i++] = index;
@@ -112,10 +116,29 @@ internal static partial class Program
             Matrix4x4.CreateFromQuaternion(world.Bodies[id].Orientation) * Matrix4x4.CreateTranslation(world.Bodies[id].Position), Vector4.One);
     }
 
+    private static Scene Meander(int width, int height, int ticks, bool wet)
+    {
+        var water = new Water(rivers: Wide);
+        for (int i = 0; i < ticks; i++) water.Step();
+        var eye = new Vector3(0, 27, 1);
+        var scene = new Scene
+        {
+            ViewProjection = new CameraPose(eye, new(0, 1, 0), .95f).ViewProjection((float)width / height, .05f, 600),
+            Lighting = new(Matrix4x4.Identity, new(eye, ticks / 60f), new(0, 1, 0, 1), default, new(.7f, .77f, .85f, .002f)),
+            SunShadows = new SunShadows { Distance = 60 },
+        };
+        Sky.At(11).Apply(scene);
+        scene.Batches.Add(Mesh(Meadow));
+        if (wet) new WaterGeometry(water).Append(scene);
+        scene.SortTransparent(eye);
+        return scene;
+    }
+
     private static float Surface(World world, float x, float z, float blend) => world.Water.Sample(x, z, out var s) ? s.Height : 0;
 
     private static Scene Frame(int width, int height, int[] f)
     {
+        if (f[0] == 6) return Meander(width, height, f[1], (f[3] & 1) == 0);
         var world = new World(f[2] / 100f);
         for (int i = 0; i < f[1]; i++) world.Step();
         return Build(world, (float)width / height, f[0], 1, (f[3] & 1) == 0);

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using Xunit;
 
@@ -66,6 +67,69 @@ public class RainMapTests
         Assert.Equal(0, weather.Cover(new(3, 3.05f, -2)));
         Assert.Equal(1, new Weather { Rain = 1, Shelters = [new(new(20, 3, 20), new(24, 4, 24))], Map = weather.Map }
             .Cover(new(22, 0, 22)));
+    }
+
+    [Theory]
+    [InlineData(3, .02f, 0)]
+    [InlineData(3, .3f, 0)]
+    [InlineData(3, .5f, 0)]
+    [InlineData(3, .5f, 4)]
+    [InlineData(10, .5f, 4)]
+    public void CoarseTerrainShadowsDoNotShelterTheGround(float amplitude, float error, float wind)
+    {
+        var hills = new TerrainNoise(7, 0, new TerrainLayer(40, amplitude, 4));
+        var terrain = new Terrain(hills.Height, .5f, 1024);
+        terrain.Stream(default, 40);
+        using var ground = new TerrainGeometry(terrain) { ShadowError = error };
+        var scene = new Scene
+        {
+            ViewProjection = Matrix4x4.CreateOrthographic(200, 200, -200, 200), Weather = new Weather { Rain = 1, Wind = new(wind, 0) },
+            Lighting = new Lighting(Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateOrthographic(200, 200, -200, 200), default, new(0, 1, 0, 1), default, default)
+        };
+        ground.AppendVisible(scene, 256, 256);
+        Assert.Contains(scene.Batches, b => b.Passes == RenderPass.Shadow);
+        // The coarse grids are really coarse.
+        Assert.Equal(error > .1f, scene.Batches.Any(b => b.Passes == RenderPass.Shadow && b.Mesh.IndexCount < 32 * 32 * 6));
+        var map = new RainMap(512, .125f);
+        map.Update(scene, wait: true);
+        for (float x = -25; x < 25; x += .37f)
+            for (float z = -25; z < 25; z += .37f)
+            {
+                Assert.True(terrain.FindSurface(x, z, out float height, out var normal));
+                Assert.Equal(0, map.Cover(Precipitation.Rain, new(x, height, z), normal));
+            }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4.5f)]
+    public void DropsLandWhereCoverBegins(float wind)
+    {
+        var map = new RainMap(512);
+        Assert.False(map.Land(Precipitation.Rain, default, out _));
+        var weather = Cover(map, Wet with { Wind = new(wind, 0) }, Ground, Box(new(3, 3, -2), new(6, .2f, 4), .6f));
+        float slant = RainMap.Snap(new Vector2(wind, 0) / Weather.RainSpeed).X;
+        int roof = 0;
+        for (float x = -12; x < 14; x += .23f)
+            for (float z = -13; z < 13; z += .23f)
+            {
+                var from = new Vector3(x, 8, z);
+                Assert.True(map.Land(Precipitation.Rain, from, out var at));
+                // It moved along the drop's path, and lies on the ground or on the roof.
+                Assert.Equal(x + slant * (8 - at.Y), at.X, 3);
+                Assert.Equal(z, at.Z, 3);
+                Assert.True(MathF.Abs(at.Y) < .001f || at.Y is > 2.89f and < 3.101f);
+                // Cover blends four heights, and at least a quarter comes from the one that the drop hit.
+                Assert.InRange(map.Cover(Precipitation.Rain, at + new Vector3(0, .01f, 0), default), 0, .7501f);
+                if (at.Y < 1) continue;
+                roof++;
+                // A point below the roof on the same path finds the same place.
+                Assert.True(map.Land(Precipitation.Rain, new(x + slant * 7, 1, z), out var above));
+                Assert.Equal(at.Y, above.Y, 3);
+            }
+        Assert.InRange(roof, 300, 700);
+        Assert.False(map.Land(Precipitation.Rain, new(200, 1, 0), out _));
+        Assert.False(map.Land(Precipitation.Snow, new(0, 1, 0), out _));
     }
 
     [Fact]

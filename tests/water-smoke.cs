@@ -14,7 +14,7 @@ const int Width = 320, Height = 200;
     ("low", [0, 90, -60, 0]), ("high", [0, 90, 60, 0]), ("dry", [0, 90, -60, 1]),
     ("window", [1, 90, 20, 0]), ("waterline", [2, 90, 20, 0]), ("rapids", [3, 90, 20, 0]), ("rapids-later", [3, 105, 20, 0]),
     ("floating", [4, 140, 20, 0]), ("floating-dry", [4, 140, 20, 1]), ("under", [5, 140, 20, 0]), ("under-dry", [5, 140, 20, 1]),
-    ("low-again", [0, 90, -60, 0])
+    ("low-again", [0, 90, -60, 0]), ("widening", [6, 90, 0, 0]), ("widening-dry", [6, 90, 0, 1])
 ];
 
 return await Check.Run(async () =>
@@ -67,11 +67,26 @@ static void Verify(string host, Dictionary<string, Rgb> shots)
     // Red light fades first under water.
     var (wet, dry) = (Mean(shots["under"], 0, 0, Width, Height), Mean(shots["under-dry"], 0, 0, Width, Height));
     Check.That(wet[0] / wet[2] < .6 * dry[0] / dry[2], (host, "absorption", string.Join(" ", wet), string.Join(" ", dry)));
+    // The river fills its bed from bank to bank while that widens from 3 to 12 units. Clear water at the edge can look dry
+    // for a few pixels, but a mesh of one width would miss the bank by 27.
+    var (narrow, wide, gap) = (0.0, 0.0, 0);
+    for (int x = 0; x < Width; x++)
+    {
+        var rows = Enumerable.Range(0, Height).Where(y => Apart(shots["widening"].Pixel(x, y), shots["widening-dry"].Pixel(x, y)) > 4).ToArray();
+        Check.That(rows.Length > 0, (host, "no water in the widening river", x));
+        gap = Math.Max(gap, rows.Zip(rows.Skip(1), (a, b) => b - a - 1).Max());
+        if (x < 40) narrow += (rows[^1] - rows[0] + 1) / 40.0;
+        if (x >= Width - 40) wide += (rows[^1] - rows[0] + 1) / 40.0;
+    }
+    Console.WriteLine($"{host}: the widening river is {narrow:0} pixels wide at one end and {wide:0} at the other, with gaps of up to {gap}");
+    Check.That(wide / narrow is > 3.4 and < 4.6 && gap <= 8, (host, "widening", narrow, wide, gap));
     Check.That(shots["floating"].CountChanged(shots["floating-dry"], 12) > Width * Height / 4, (host, "no water around the crate"));
     Console.WriteLine($"{host}: waterline at column {low} at low and {high} at high tide, blue against green {middle:0.00} in the window and {rim:0.00} around it");
 
     static double Blue(double[] c) => c[2] / Math.Max(c[1], 1);
 }
+
+static int Apart((byte R, byte G, byte B) a, (byte R, byte G, byte B) b) => Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
 
 static int Edge(Rgb image)
 {

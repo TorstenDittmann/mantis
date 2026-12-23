@@ -38,6 +38,8 @@ The drawn surface reaches one unit under the bank on each side, where the ground
 var river = new River(path, speed: 2.6f) { Margin = 2.5f };
 ```
 
+A path can [change its width](terrain.md#cut-roads-and-riverbeds) from a brook to a wide river, and the water follows. `HalfWidth` is then the widest place, and `HalfWidthAt` answers for a point that `Path.Find` returned. The speed in the middle still follows only the slope.
+
 ## Read it in gameplay
 
 ```csharp
@@ -127,4 +129,4 @@ dotnet run tests/water-smoke.cs
 dotnet run tools/particle-shaders.cs -- --check
 ```
 
-The [water test](../tests/water-smoke.cs) draws a beach at low and high tide, a river, the waterline and the view under water on the desktop and in the browser. It follows a floating crate, a moving boat and a splash without graphics, at 30, 60 and 144 frames per second and in WebAssembly, and requires identical digests. The GLSL is in [src/Mantis.Rendering/Waters](../src/Mantis.Rendering/Waters). `waves.glsl` has to match [WaterWaves.cs](../src/Mantis.Core/WaterWaves.cs).
+The [water test](../tests/water-smoke.cs) draws a beach at low and high tide, a river, one that widens from 3 to 12 units, the waterline and the view under water on the desktop and in the browser. It follows a floating crate, a moving boat and a splash without graphics, at 30, 60 and 144 frames per second and in WebAssembly, and requires identical digests. The GLSL is in [src/Mantis.Rendering/Waters](../src/Mantis.Rendering/Waters). `waves.glsl` has to match [WaterWaves.cs](../src/Mantis.Core/WaterWaves.cs).

@@ -329,6 +329,7 @@ public static class ScenePicker
                 }
                 var item = batch.Instances[instance];
                 var model = item.Model;
+                if (batch.Resident != null) model.M44 = 1;
                 if (!Finite(model)) continue;
                 bool mirrored = Determinant3(model) < 0;
                 var clipTransform = model * view;

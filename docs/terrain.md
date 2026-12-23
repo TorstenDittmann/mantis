@@ -32,7 +32,7 @@ byte[] save = terrain.CaptureEdits();
 terrain.RestoreEdits(save);
 ```
 
-Edits belong to samples and not to tiles, so they survive eviction and may cross tiles. `editCapacity` bounds them. A save holds 16 bytes per changed sample. A save from another seed is rejected, because it records the original heights, and changes nothing.
+Edits belong to samples and not to tiles, so they survive eviction and may cross tiles. `editCapacity` bounds them. To write a shape of the game's own, pass all its samples to `terrain.Set` at once. Plants, navigation and drawing then hear of one edit. A crater of 305 samples took 0.1 ms that way and 2.2 ms with a call for each. A save holds 16 bytes per changed sample. A save from another seed is rejected, because it records the original heights, and changes nothing.
 
 ## Cut roads and riverbeds
 
@@ -44,6 +44,14 @@ var terrain = new Terrain((x, z) => road.Shape(x, z, river.Shape(x, z, hills.Hei
 ```
 
 A `TerrainPath` is a line with a bed, and shoulders that blend into the ground. `Follow` draws a smooth curve through the points and averages the ground's height along it. With `downhill` it never rises. `depth` hollows the bed out. The constructor takes exact points instead. `Find` returns the closest point of the line with its direction and slope. A [river](water.md#add-a-river) fills the bed.
+
+For a bed that changes its width, pass one width per point instead of `width`:
+
+```csharp
+var brook = TerrainPath.Follow(hills.Height, [new(0, 0), new(40, 12), new(90, 8)], [3, 5, 12], shoulder: 4, depth: 1.2f, downhill: true);
+```
+
+`Width` and `Reach` are then the widest ones, and `Find` returns the width at a place. The depth in the middle stays the same.
 
 `Shape` makes the path part of the generated ground, which costs no edits. `terrain.Carve(path)` cuts it while the game runs and uses one edit slot per changed sample. Both use world coordinates, so tile borders do not show in height, collision or color. `Coverage` returns how much a point belongs to the path. Keep the radius of bends larger than `Reach`, or the inside of the bend gets a step.
 
@@ -87,6 +95,12 @@ pines.Collect(terrain, from, to, trees);      // For collision, navigation or ga
 
 A `TerrainScatter` offers one place per cell of a world grid. The density function decides with a chance from 0 to 1 whether something stands there. Return 0 on roads, water and building sites. The result depends only on the seed, the density and the ground. A tile finds the same plants whenever it loads, and drawing and gameplay agree.
 
+`Adjust` changes the size, turn, `Stretch`, `Tint` or `Value` of a place that is used. `Stretch` makes a plant taller without making it wider. `Value` is a free number that a vertex function reads as `i.transform[3].w`, for example how strongly a plant sways. A function can hand it on to the surface in `v.color`.
+
+```csharp
+var reeds = new TerrainScatter(4, .8f, shore) { Adjust = p => p with { Stretch = 1 + .5f * moisture.Height(p.Position.X, p.Position.Z), Value = .3f } };
+```
+
 `TerrainFoliage` draws them:
 
 ```csharp
@@ -110,6 +124,28 @@ Tiles within a layer's `Reach` are placed once and stay on the GPU, in a [reside
 Plants also dissolve from one level into the next. Both levels draw for a while, each in its part of a fine pattern, so together they fill every pixel once. The finer level stays up to a fifth beyond its error, so the picture never gets coarser than `Scene.LodPixelError` allows. [Temporal anti-aliasing](temporal-antialiasing.md) averages the pattern into a smooth fade. Without it the pattern stands still and can be seen up close. Set `Blend = false` on a layer to switch at once, which halves its GPU lists. Prefer levels that are close in cost when the fine one is expensive, because it draws longer.
 
 With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w` the distance at which it disappears. [Ridgeway's vertex function](../samples/Ridgeway/Art/sway.glsl) uses it to shrink plants before they go. [Impostors](impostors.md) shrink only in layers that do not blend. Set `Sway` to the largest distance that the function moves a vertex away from the resting plant.
+
+### Place plants from a map
+
+`PlacedPlants` stands wherever a `TerrainScatter` does, with places that a map or an editor gives:
+
+```csharp
+var orchard = new PlacedPlants([new(12, 40) { Turn = .25f, Scale = 1.1f }, new(17, 40) { Stretch = 1.2f, Tint = new(.9f, 1, .8f) }]);
+var foliage = new TerrainFoliage(terrain, new FoliageLayer(orchard, new FoliageLevel(0, appleTree)) { Reach = 200 });
+```
+
+A plant stands on the ground and follows it when it is dug up, unless it has a `Height` of its own. Its `Rank` says how early it disappears with the distance.
+
+### Plant ground that is not a Terrain
+
+`TerrainFoliage` also takes a height function, for ground that is a mesh or whose tiles are too large for the plants:
+
+```csharp
+var foliage = new TerrainFoliage(map.Height, tileSize: 16, layers);
+foliage.Invalidate(new(4, -3), new(12, 5));     // The height or a density changed in this rectangle.
+```
+
+Tiles around the eye come and go by themselves, up to `maxTiles` with each `Append`, and `Waiting` counts those that are missing. `tileSize` is a multiple of 1/2, and the height is read at 33 places along each side, so plants between them stand on a straight line. Choose about an eighth to a quarter of the reach.
 
 ### Place plants on workers
 
@@ -185,7 +221,7 @@ ground.Pin(tile);   // Pin(tile, false) lets it coarsen again.
 
 An edge still follows a coarser neighbor, so pin both tiles where something crosses it.
 
-Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
+Shadows come from separate grids with a height error of at most `ShadowError`, 2 cm by default. They do not depend on the camera, so shadows hold still and the sun's maps are drawn again only when they move. On rough ground this is the full grid, about 2,000 triangles per tile. [Rain maps](weather.md#shelter-from-the-scene) draw the same grids and allow for their error. Raise `ShadowError` where the ground's shadows cost too much. Because the camera draws other grids than the sun, the ground is missing from the camera depth when only contact shadows ask for it. Ambient occlusion, fog and screen reflections still see it.
 
 ## Cost
 
@@ -219,6 +255,7 @@ Noise is most of the cost of a tile. Weights for four materials add 0.3 ms per t
 
 ## Limits
 
+- Detail levels are chosen by height alone, so far ground blurs vertex colors that change from one sample to the next. Put colors that must stay sharp in `Materials` or in a picture that the surface function reads by position.
 - A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
 - `PhysicsBody` debris and `Physics3D.MoveWithPlatforms` do not collide with terrain. Use [rigid bodies](physics.md#stand-on-terrain).
 - Rigid bodies need contacts accurate to millimetres, so keep them within about 10,000 units of the origin.

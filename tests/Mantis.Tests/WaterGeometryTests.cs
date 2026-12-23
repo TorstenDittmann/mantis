@@ -136,6 +136,40 @@ public sealed class WaterGeometryTests
     }
 
     [Fact]
+    public void ARiverFollowsTheWidthOfItsBed()
+    {
+        var path = new TerrainPath([new(0, 9, 0), new(0, 8, 40), new(0, 7, 80)], [3, 12, 5], 4, 1.2f);
+        var river = new River(path, 2);
+        var water = new Water(rivers: river);
+        float full = MathF.Sqrt(1 - .3f / 1.2f);
+        Assert.Equal(6 * full, river.HalfWidth, 4);
+        foreach (var (z, width) in new[] { (10f, 5.25f), (20, 7.5f), (40, 12), (60, 8.5f), (75, 5.875f) })
+        {
+            float half = width / 2 * full;
+            Assert.True(path.Find(0, z, out var place));
+            Assert.Equal(half, river.HalfWidthAt(place), 3);
+            Assert.True(water.Sample(0, z, out var middle));
+            Assert.Equal(.9f, middle.Depth, 3);
+            Assert.True(water.Sample(half - .01f, z, out var edge));
+            Assert.InRange(edge.Depth, 0, .02f);
+            Assert.InRange(edge.Current.Length(), 0, middle.Current.Length() * .2f);
+            Assert.False(water.Sample(half + .01f, z, out _));
+            // The bank stands above the water there.
+            Assert.True(path.Shape(half + .02f, z, 20) >= middle.Height);
+        }
+        var scene = Look(new(0, 20, 40));
+        new WaterGeometry(water).Append(scene);
+        var rows = scene.Batches.Where(b => b.Mesh.Shading!.Shader.Name == "river").SelectMany(b => b.Mesh.Vertices).GroupBy(v => v.Position.Z).ToArray();
+        Assert.True(rows.Length > 50);
+        foreach (var row in rows)
+        {
+            Assert.True(path.Find(0, row.Key, out var place));
+            Assert.Equal(river.HalfWidthAt(place) + 1, row.Max(v => v.Position.X), .01f);
+        }
+        Assert.Throws<ArgumentException>(() => new River(new TerrainPath([new(0, 2, 0), new(0, 1, 9)], [0, 3], 1, 1), 1));
+    }
+
+    [Fact]
     public void DrawingLeavesTheWaterAloneAndUpdatesOneRippleTexture()
     {
         var world = new RigidWorld();

@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Mantis.Core;
 using Mantis.Rendering;
 #if WEB
 using System.Runtime.InteropServices.JavaScript;
@@ -13,9 +14,9 @@ using Mantis.Native;
 namespace Mantis.Probe;
 
 // Moved has the surface function and a vertex function. Read has one that reads textures.
-// Still has only the same surface function.
+// Placed has one that takes the strength from the free value of a placed plant. Still has only the same surface function.
 // Wind holds the default "wind" parameter: strength, frequency and two unused components.
-internal sealed record Fixture(string Moved, string Read, string Still, string Sky, float[] Wind, float Lift, float[] Times);
+internal sealed record Fixture(string Moved, string Read, string Placed, string Still, string Sky, float[] Wind, float Lift, float[] Times);
 
 [JsonSerializable(typeof(Fixture))]
 internal partial class FixtureJson : JsonSerializerContext { }
@@ -28,8 +29,9 @@ internal static partial class Program
     // contact shadows read the camera depth prepass, and temporal anti-aliasing draws motion vectors,
     // so the gpu and cpu frames agree only if the vertex function runs in every pass. "read" bends them
     // with a vertex function that looks the same numbers up in the surface's and the globals' textures.
-    // "compact" draws "gpu" from packed vertices.
-    private static SurfaceShader? _moved, _read, _still, _sky;
+    // "compact" draws "gpu" from packed vertices. "placed" puts the same blades on a height function with PlacedPlants.
+    private static SurfaceShader? _moved, _read, _placed, _still, _sky;
+    private static TerrainFoliage? _foliage;
     private static MaterialGlobals? _globals;
     private static readonly Dictionary<int, Vertex[]> _bent = [];
     private static readonly Dictionary<int, Mesh> _meshes = [];
@@ -46,14 +48,24 @@ internal static partial class Program
         return [V(-.12f, 0), V(.12f, 0), V(.1f, .4f), V(-.1f, .4f), V(.06f, .75f), V(-.06f, .75f), V(0, 1)];
     }
 
+    private static float Scale(int x, int z) => .9f + .15f * ((x * 3 + z) % 4);
+    private static float Stretch(int z) => 1 + .1f * (z % 3);
+
+    private static PlacedPlant[] Plants() => [.. from z in Enumerable.Range(0, 5) from x in Enumerable.Range(0, 7)
+        select new PlacedPlant(x * .55f - 1.65f, -z * .6f)
+        {
+            Turn = (.4f * x - .3f * z) / MathF.Tau + 1, Scale = Scale(x, z), Stretch = Stretch(z),
+            Tint = new(.6f + .1f * (x % 3), 1, .8f + .05f * z), Value = .6f + .1f * (x % 3)
+        }];
+
     private static Instance[] Blades()
     {
         var list = new List<Instance>();
         for (int z = 0; z < 5; z++)
         for (int x = 0; x < 7; x++)
         {
-            float scale = .9f + .15f * ((x * 3 + z) % 4);
-            var model = Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(.4f * x - .3f * z)
+            float scale = Scale(x, z);
+            var model = Matrix4x4.CreateScale(scale, scale * Stretch(z), scale) * Matrix4x4.CreateRotationY(.4f * x - .3f * z)
                 * Matrix4x4.CreateTranslation(x * .55f - 1.65f, 0, -z * .6f);
             list.Add(new(model, new(.6f + .1f * (x % 3), 1, .8f + .05f * z, 1)));
         }
@@ -75,6 +87,7 @@ internal static partial class Program
         var fixture = JsonSerializer.Deserialize(input, FixtureJson.Default.Fixture)!;
         _moved ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Moved)));
         _read ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Read)));
+        _placed ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Placed)));
         _still ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Still)));
         _sky ??= SurfaceShader.Load(new MemoryStream(Convert.FromBase64String(fixture.Sky)));
         var wind = new Vector4(fixture.Wind[0], fixture.Wind[1], fixture.Wind[2], fixture.Wind[3]);
@@ -121,6 +134,22 @@ internal static partial class Program
             var material = _read.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift)
                 .With("gust", new TextureMap(gust, 0, 33071, 33071, 9728, 9728));
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
+            return scene;
+        }
+        if (mode == "placed")
+        {
+            if (_foliage == null)
+            {
+                var mesh = new Mesh(Blade, BladeIndices) { Shading = _placed.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift) };
+                // The ground lies elsewhere until the plants have to be placed again.
+                float ground = 5;
+                _foliage = new((_, _) => ground, 16, new FoliageLayer(new PlacedPlants(Plants()), new FoliageLevel(0, mesh))
+                    { Reach = 40, Dense = 1, Blend = false, Sway = .5f, Shadow = mesh });
+                _foliage.Append(new Scene { Lighting = scene.Lighting });
+                ground = 0;
+                _foliage.Invalidate(new(-4, -6), new(4, 2));
+            }
+            _foliage.Append(scene);
             return scene;
         }
         var still = _still.CreateMaterial(factors);

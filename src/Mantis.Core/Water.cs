@@ -120,7 +120,7 @@ public sealed class Water
                 sample = sample with { Current = sample.Current + new Vector3(current.X * share, 0, current.Y * share) };
                 continue;
             }
-            float slope = MathF.Max(at.Slope, 0), across = MathF.Abs(at.Side) / (river.Path.Width / 2);
+            float slope = MathF.Max(at.Slope, 0), across = MathF.Abs(at.Side) / (at.Width / 2);
             // The surface falls with the path, and the water follows it down.
             var normal = RigidMath.Normalize(new Vector3(at.Direction.X * slope, 1, at.Direction.Y * slope));
             float along = current.X * at.Direction.X + current.Y * at.Direction.Y;

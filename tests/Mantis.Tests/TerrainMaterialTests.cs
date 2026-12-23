@@ -102,6 +102,47 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void APathCanChangeItsWidth()
+    {
+        Vector3[] line = [new(0, 5, 0), new(40, 4, 0), new(80, 3, 0)];
+        var path = new TerrainPath(line, [2, 10, 4], shoulder: 3, depth: 1);
+        Assert.Equal((10, 8), (path.Width, path.Reach));
+        foreach (var (x, width) in new[] { (0f, 2f), (20, 6), (40, 10), (60, 7), (80, 4) })
+        {
+            Assert.True(path.Find(x, 0, out var middle));
+            Assert.Equal(width, middle.Width, 4);
+            // Beside it the ground does not change, and the bed ends at half the width.
+            float reach = width / 2 + 3;
+            Assert.False(path.Find(x, reach + .01f, out _));
+            Assert.True(path.Find(x, reach - .01f, out _));
+            Assert.Equal(9, path.Shape(x, -reach - .01f, 9));
+            Assert.Equal(1, path.Coverage(x, width / 2));
+            Assert.InRange(path.Coverage(x, reach - .01f), 0, .001f);
+            Assert.Equal(middle.Height - 1, path.Shape(x, 0, 9), 4);
+            Assert.Equal(middle.Height, path.Shape(x, width / 2, 9), 4);
+        }
+        Assert.Equal(10, path.At(1).Width);
+        // No step anywhere.
+        for (float x = 0; x < 80; x += .1f)
+            for (float z = -9; z < 9; z += .1f)
+                Assert.InRange(MathF.Abs(path.Shape(x, z, 9) - path.Shape(x + .1f, z + .1f, 9)), 0, .5f);
+        // Equal widths are the ordinary path, bit for bit.
+        TerrainPath one = new(line, 6, 3, 1), same = new(line, [6, 6, 6], 3, 1);
+        for (float x = -5; x < 85; x += .7f)
+            for (float z = -7; z < 7; z += .3f)
+                Assert.Equal((one.Shape(x, z, 9), one.Coverage(x, z), one.Find(x, z, out var a), a), (same.Shape(x, z, 9), same.Coverage(x, z), same.Find(x, z, out var b), b));
+        Vector2[] points = [new(0, 0), new(30, 10), new(80, 0)];
+        TerrainPath wide = TerrainPath.Follow((_, _) => 0, points, [2, 8, 3], 3), narrow = TerrainPath.Follow((_, _) => 0, points, 2, 3);
+        Assert.Equal(narrow.Points, wide.Points);
+        Assert.True(wide.Find(30, 10, out var bend));
+        Assert.Equal(8, bend.Width, 3);
+        Assert.Throws<ArgumentException>(() => new TerrainPath(line, [2, 3], 3));
+        Assert.Throws<ArgumentException>(() => TerrainPath.Follow((_, _) => 0, points, [2], 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainPath(line, [2, -1, 3], 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new TerrainPath(line, [2, float.NaN, 3], 3));
+    }
+
+    [Fact]
     public void MaterialsCoverEachOtherInOrder()
     {
         var materials = new TerrainMaterials(new("grass"), new("snow", Height: TerrainBand.Above(10, 4)),

@@ -251,17 +251,41 @@ public sealed class RainMap
         return near * (1 - z) + far * z;
     }
 
+    /// <summary>
+    /// Where the drop or flake that passes a point lands: the highest surface on its path. It lies above the point when
+    /// that is sheltered. False outside the map, where nothing is below, and before the first update with this kind of
+    /// weather. The answer is as fine as <see cref="Spacing"/> and knows nothing of <see cref="Weather.Shelters"/>.
+    /// Terrain can answer too low by the error of its shadow grid.
+    /// </summary>
+    public bool Land(Precipitation kind, Vector3 from, out Vector3 point)
+    {
+        point = default;
+        var layer = Layers[(int)kind];
+        if (!layer.Valid) return false;
+        var line = new RainLine(new(from.X + layer.Slant.X * from.Y, from.Z + layer.Slant.Y * from.Y), layer.Slant);
+        float x = MathF.Floor(line.Ground.X / Spacing), z = MathF.Floor(line.Ground.Y / Spacing);
+        float lx = x - layer.X, lz = z - layer.Z;
+        if (!(lx >= 0 && lz >= 0 && lx < Texels && lz < Texels)) return false;
+        int mask = Texels - 1;
+        float height = layer.Heights[((int)z & mask) * Texels + ((int)x & mask)];
+        if (height <= Nothing) return false;
+        point = line.At(height);
+        return true;
+    }
+
     /// <summary>One batch as it was submitted. Its blocks are measured by the first job that needs them.</summary>
     internal sealed class Page(in Batch batch)
     {
         public readonly Mesh Mesh = batch.Mesh;
         public readonly Instance[] Instances = batch.Instances;
         public readonly ulong Revision = batch.Mesh.VertexRevision;
+        /// <summary>Coarse ground lies above the drawn one in places and would shelter it, so it counts as this much lower.</summary>
+        public readonly float Lower = batch.HeightError;
         private readonly Batch _batch = batch;
         private Block[]? _blocks;
 
         public bool Same(in Batch other) => ReferenceEquals(Mesh.VertexStore, other.Mesh.VertexStore) &&
-            ReferenceEquals(Mesh.IndexStore, other.Mesh.IndexStore) && Revision == other.Mesh.VertexRevision &&
+            ReferenceEquals(Mesh.IndexStore, other.Mesh.IndexStore) && Revision == other.Mesh.VertexRevision && Lower == other.HeightError &&
             (ReferenceEquals(Instances, other.Instances) || _batch.Resident == null && other.Resident == null &&
                 Instances.Length == other.Instances.Length &&
                 MemoryMarshal.AsBytes(Instances.AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(other.Instances.AsSpan())));
@@ -271,13 +295,14 @@ public sealed class RainMap
         private Block[] Measure()
         {
             var id = Meshes.GetValue(Mesh.VertexStore, static _ => new Identity()).Value * 0x9E3779B97F4A7C15ul
-                ^ Meshes.GetValue(Mesh.IndexStore, static _ => new Identity()).Value * 0xC2B2AE3D27D4EB4Ful ^ Revision;
+                ^ Meshes.GetValue(Mesh.IndexStore, static _ => new Identity()).Value * 0xC2B2AE3D27D4EB4Ful ^ Revision ^ (ulong)BitConverter.SingleToUInt32Bits(Lower) << 32;
+            var lower = new Vector3(0, Lower, 0);
             var blocks = new List<Block>();
             if (_batch.Resident is { } resident)
                 foreach (ref readonly var block in resident.Blocks.AsSpan(0, resident.BlockCount))
                 {
                     // Levels of detail share a page. Rain falls on the finest one.
-                    if (Finest(resident, block)) blocks.Add(new(this, block.First, block.Count, block.Min, block.Max,
+                    if (Finest(resident, block)) blocks.Add(new(this, block.First, block.Count, block.Min - lower, block.Max - lower,
                         Hash(id, Instances.AsSpan(block.First, block.Count))));
                 }
             else
@@ -286,7 +311,7 @@ public sealed class RainMap
                 for (int i = 0; i < bounds.Count; i++)
                 {
                     int first = i * InstanceBlocks.Size, count = Math.Min(InstanceBlocks.Size, Instances.Length - first);
-                    blocks.Add(new(this, first, count, bounds.Min(i), bounds.Max(i), Hash(id, Instances.AsSpan(first, count))));
+                    blocks.Add(new(this, first, count, bounds.Min(i) - lower, bounds.Max(i) - lower, Hash(id, Instances.AsSpan(first, count))));
                 }
             }
             return [.. blocks];
@@ -528,14 +553,14 @@ public sealed class RainMap
             if (_corners.Length < vertices.Length) _corners = new (float, float, float)[vertices.Length];
             var (center, radius) = InstanceBlocks.LocalBounds(mesh);
             var slant = work.Target.Slant;
-            float scale = 1 / _spacing;
+            float scale = 1 / _spacing, lower = block.Page.Lower;
             foreach (ref readonly var instance in block.Page.Instances.AsSpan(block.First, block.Count))
             {
                 var m = instance.Model;
                 if (block.Count > 1)
                 {
                     var c = new Vector3(center.X * m.M11 + center.Y * m.M21 + center.Z * m.M31 + m.M41,
-                        center.X * m.M12 + center.Y * m.M22 + center.Z * m.M32 + m.M42,
+                        center.X * m.M12 + center.Y * m.M22 + center.Z * m.M32 + m.M42 - lower,
                         center.X * m.M13 + center.Y * m.M23 + center.Z * m.M33 + m.M43);
                     var r = new Vector3(
                         radius.X * MathF.Abs(m.M11) + radius.Y * MathF.Abs(m.M21) + radius.Z * MathF.Abs(m.M31),
@@ -548,7 +573,7 @@ public sealed class RainMap
                 {
                     var p = vertices[i].Position;
                     float x = p.X * m.M11 + p.Y * m.M21 + p.Z * m.M31 + m.M41;
-                    float y = p.X * m.M12 + p.Y * m.M22 + p.Z * m.M32 + m.M42;
+                    float y = p.X * m.M12 + p.Y * m.M22 + p.Z * m.M32 + m.M42 - lower;
                     float z = p.X * m.M13 + p.Y * m.M23 + p.Z * m.M33 + m.M43;
                     _corners[i] = ((x + slant.X * y) * scale, (z + slant.Y * y) * scale, y);
                 }
