@@ -11,13 +11,15 @@ internal sealed class Settings
     /// <summary>0 is plain, 1 fine and 2 cinematic. The night piece spends its budget by it.</summary>
     public int Detail = 2;
     public bool Invert, Subtitles = true, Shake = true;
+    /// <summary>Fill the screen. A browser does that by itself.</summary>
+    public bool Full;
 
     /// <summary>Half to twice the normal turning speed, evenly spread over the steps.</summary>
     public double LookSpeed => Math.Pow(2, (Look - 5) / 4d);
 
     public JsonObject Write() => new()
     {
-        ["sound"] = Sound, ["music"] = Music, ["voices"] = Voices, ["look"] = Look, ["detail"] = Detail, ["invert"] = Invert, ["subtitles"] = Subtitles, ["shake"] = Shake
+        ["sound"] = Sound, ["music"] = Music, ["voices"] = Voices, ["look"] = Look, ["detail"] = Detail, ["invert"] = Invert, ["subtitles"] = Subtitles, ["shake"] = Shake, ["full"] = Full
     };
 
     public void Read(JsonObject? data)
@@ -26,6 +28,6 @@ internal sealed class Settings
         int Number(string key, int now, int most) => data[key] is JsonValue v && v.TryGetValue(out int n) ? Math.Clamp(n, 0, most) : now;
         bool Flag(string key, bool now) => data[key] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
         (Sound, Music, Voices, Look, Detail) = (Number("sound", Sound, Steps), Number("music", Music, Steps), Number("voices", Voices, Steps), Number("look", Look, Steps), Number("detail", Detail, 2));
-        (Invert, Subtitles, Shake) = (Flag("invert", Invert), Flag("subtitles", Subtitles), Flag("shake", Shake));
+        (Invert, Subtitles, Shake, Full) = (Flag("invert", Invert), Flag("subtitles", Subtitles), Flag("shake", Shake), Flag("full", Full));
     }
 }

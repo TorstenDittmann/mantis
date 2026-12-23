@@ -22,7 +22,7 @@ internal sealed record Page(string Name, Func<Tale, Row[]> Rows)
         [
             Amount("Sound", s.Sound, v => s.Sound = v), Amount("Music", s.Music, v => s.Music = v), Amount("Voices", s.Voices, v => s.Voices = v),
             Switch("Subtitles", s.Subtitles, v => s.Subtitles = v), Amount("Look speed", s.Look, v => s.Look = v), Switch("Look upside down", s.Invert, v => s.Invert = v),
-            Switch("Camera shake", s.Shake, v => s.Shake = v), new("Detail", Value: details[s.Detail], Turn: d => s.Detail = Math.Clamp(s.Detail + d, 0, 2)), new("Back", tale.Back),
+            Switch("Camera shake", s.Shake, v => s.Shake = v), .. (Row[])(OperatingSystem.IsBrowser() ? [] : [Switch("Full screen", s.Full, v => s.Full = v)]), new("Detail", Value: details[s.Detail], Turn: d => s.Detail = Math.Clamp(s.Detail + d, 0, 2)), new("Back", tale.Back),
         ];
     });
 

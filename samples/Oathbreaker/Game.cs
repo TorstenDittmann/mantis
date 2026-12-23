@@ -16,6 +16,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override string Title => "Oathbreaker";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
+    public override bool Fullscreen => World.Settings.Full;
     public override CommandBindings Bindings => Player.Bindings;
     public override bool IsComplete => _tale.Phase == Phase.Over && _tale.Age > 150;
     public override Replay<PlayerCommand> CommandReplay => Walkthrough.Replay;

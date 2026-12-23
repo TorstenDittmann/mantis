@@ -128,6 +128,11 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// the browser releases the pointer. The game then needs its own way out: the window closes once it is complete.
     /// </summary>
     public virtual bool EscapePauses => false;
+    /// <summary>
+    /// Whether the player wants the game to fill the screen, for example from a settings menu. The desktop host follows
+    /// it between frames. A browser fills the screen only through its own page.
+    /// </summary>
+    public virtual bool Fullscreen => false;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>
