@@ -60,6 +60,8 @@ internal readonly record struct Mood
     };
     // Up in the wind.
     private static readonly Mood Walls = Ward with { Fog = .026f, Floor = -44, Thin = .09f, Reach = 280, Snow = .55f, Wind = new(8.5f, 2.6f), Gusts = 1, Cover = .60f, Red = 1.25f, Fill = .7f };
+    // Inside the bell tower, where only a little of the night comes through the windows.
+    private static readonly Mood Tower = Walls with { Exposure = 1.15f, Fill = 1.4f, Company = new(.34f, .32f, .33f), Edge = new(3.4f, 4.1f, 5.6f), Fog = .012f, Thin = .02f, Floor = Walk, Shafts = .5f, Wind = new(1.6f, .8f), Dust = .5f };
     // Candle and black water.
     private static readonly Mood Crypt = new()
     {
@@ -89,6 +91,8 @@ internal readonly record struct Mood
             float k = Math.Max(0, 1 - away / room.Soft); if (k <= 0) continue;
             k *= k * k; sum = Sum(sum, room.Look, k); total += k;
         }
-        return total > 0 ? Sum(default, sum, 1 / total) : Rooms[nearest].Look;
+        var mood = total > 0 ? Sum(default, sum, 1 / total) : Rooms[nearest].Look;
+        float tower = 1 - Skies.Smooth(0, 1.6f, Vector3.Distance(eye, Vector3.Clamp(eye, new(TowerWest + 1, Walk - 1, TowerNorth + 1), new(TowerEast - 1, TowerTop - 2, TowerSouth - 1))));
+        return tower > 0 ? Sum(Sum(default, mood, 1 - tower), Tower, tower) : mood;
     }
 }
