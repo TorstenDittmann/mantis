@@ -86,7 +86,7 @@ internal static class Cutscenes
     };
 
     /// <summary>A brother at his post asks for the word that is no longer there.</summary>
-    public static readonly Cutscene Ilie = new("ilie", 830, new(700, "ilie-met"), new(560, "draw") { Cosmetic = true })
+    public static readonly Cutscene Ilie = new("ilie", 830, new TimelineCue(700, "ilie-met"))
     {
         Shots = new(
             // Over the knight's shoulder: a shape in the snow that could be a grave.

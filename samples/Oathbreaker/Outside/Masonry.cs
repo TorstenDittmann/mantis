@@ -46,10 +46,12 @@ internal sealed class Masonry
     private readonly record struct Setting(int Kind, Matrix4x4 Place, Vector3 At, Vector3 Normal, float Number, float Wet, float Sky, ShaderMaterial Look);
     private readonly Dictionary<(int, int, int, ShaderMaterial), Cell> _cells = [];
     private readonly List<Setting> _settings = [];
-    private readonly List<(ShaderMaterial Look, Vector3 At, Action<Shape, int> Build)> _works = [];
-    private readonly Shape _core = new(); private readonly ShaderMaterial _look; private readonly ResidentScene _near = new(), _solid = new() { Occluder = true };
+    private readonly List<(ShaderMaterial Look, Vector3 At, Action<Shape, int> Build, int Part)> _works = [];
+    private readonly Shape _core = new(); private readonly ShaderMaterial _look; private readonly ResidentScene _near = new(), _solid = new() { Occluder = true }; private readonly ResidentScene[] _parts = [new(), new()];
     private readonly float _cell;
     public Exposure? Light { get; set; }
+    /// <summary>Whether the freely built parts that follow can be seen from the floor of the chapel.</summary>
+    public bool Seen { get; set; }
     public int StoneCount => _settings.Count;
     public int Triangles { get; private set; }
     /// <summary>Size of the freely built parts in memory.</summary>
@@ -169,7 +171,7 @@ internal sealed class Masonry
     // ---------------------------------------------------------------- blocks and freely built parts
 
     /// <summary>Anything that is not a wall: the builder runs once for each level of detail, 0 is the finest.</summary>
-    public void Work(Vector3 at, Action<Shape, int> build, ShaderMaterial? look = null) => _works.Add((look ?? _look, at, build));
+    public void Work(Vector3 at, Action<Shape, int> build, ShaderMaterial? look = null) => _works.Add((look ?? _look, at, build, Seen ? 1 : 0));
 
     /// <summary>One hewn block that stands on its own, turned by <paramref name="turn"/>.</summary>
     public void Block(Vector3 centre, Vector3 size, Quaternion turn, uint seed, float bevel = .02f, float rough = .008f, float chips = .3f, float sky = 1, ShaderMaterial? look = null, float open = 1)
@@ -264,10 +266,10 @@ internal sealed class Masonry
             }
         // Freely built parts, merged by cell and look. The two finer levels share a cell, and the farthest one is merged over eight of them.
         // Where nobody can stand close, the finest level is left out.
-        var groups = _works.GroupBy(w => Key(w.At, w.Look, Span(w.Look))).ToArray(); var built = new Shape?[groups.Length][];
+        var groups = _works.GroupBy(w => (Cell: Key(w.At, w.Look, Span(w.Look)), w.Part)).ToArray(); var built = new Shape?[groups.Length][];
         void Grow(int g)
         {
-            var (x, y, z, look) = groups[g].Key; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<long, (float, float)>();
+            var (x, y, z, look) = groups[g].Key.Cell; float span = Span(look); var corner = new Vector3(x, y, z) * span; var near = light?.Near(corner - new Vector3(2), corner + new Vector3(span + 2)); var known = new Dictionary<long, (float, float)>();
             bool[] close = [.. groups[g].Select(w => (Walked?.Invoke(w.At) ?? 0) < Close)]; built[g] = new Shape?[3];
             for (int level = Array.IndexOf(close, true) < 0 ? 1 : 0; level < 3; level++)
             {
@@ -278,23 +280,25 @@ internal sealed class Masonry
         // A browser has one thread and little memory, so there every group grows just before it is finished.
         bool thrifty = OperatingSystem.IsBrowser(); if (!thrifty) Parallel.For(0, groups.Length, Grow);
         Instance[] one = [new(Matrix4x4.Identity, Vector4.One)]; Dictionary<ShaderMaterial, Shape> late = new() { [StoneLook.Shaft] = new(), [StoneLook.Gloom] = new() };
-        foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var (x, y, z, look) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look); }))
+        foreach (var wide in Enumerable.Range(0, groups.Length).GroupBy(g => { var ((x, y, z, look), part) = groups[g].Key; return (x >> 1, y >> 1, z >> 1, look, part); }))
         {
             if (thrifty) foreach (int g in wide) Grow(g);
-            var look = wide.Key.look; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) { thin.Append(built[g][1]!, Matrix4x4.Identity); built[g] = []; } continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
+            var look = wide.Key.look; var parts = _parts[wide.Key.part]; if (late.TryGetValue(look, out var thin)) { foreach (int g in wide) { thin.Append(built[g][1]!, Matrix4x4.Identity); built[g] = []; } continue; } var far = new Shape(); foreach (int g in wide) far.Append(built[g][2]!, Matrix4x4.Identity);
             // What is too small to see from afar has nothing on the farthest level.
             var around = Box(far); foreach (int g in wide) for (int level = 0; level < 2; level++) if (built[g][level] is { Vertices.Count: > 0 } s) { var b = Box(s); around = new(Vector3.Min(around.Min, b.Min), Vector3.Max(around.Max, b.Max)); }
             foreach (int g in wide)
             {
                 var (fine, middle) = (built[g][0], built[g][1]!); if (middle.Vertices.Count == 0) continue; var box = Box(fine is { Vertices.Count: > 0 } ? fine : middle);
-                if (fine != null) _near.Add(new Batch(fine.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, 0, Middle)]);
-                _near.Add(new Batch(middle.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, fine != null ? Middle : 0), ResidentRange.Detail(around, 0, Rough)]);
+                // A small part has only its finest level, because every level is one more draw.
+                if (fine is { Triangles: > 0 and < 2000 }) { parts.Add(new Batch(fine.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, 0, Rough)]); Triangles += fine.Triangles; continue; }
+                if (fine != null) parts.Add(new Batch(fine.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, 0, Middle)]);
+                parts.Add(new Batch(middle.Finish(look), one) { Passes = RenderPass.Color }, [ResidentRange.Detail(box, fine != null ? Middle : 0), ResidentRange.Detail(around, 0, Rough)]);
                 Triangles += (fine ?? middle).Triangles;
             }
             // The meshes hold copies, so the lists can go before the next group needs memory.
             foreach (int g in wide) { foreach (var s in built[g]) Bytes += s == null ? 0 : s.Vertices.Count * 48L + s.Indices.Count * 4L; built[g] = []; }
-            if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); if (look != StoneLook.Shade) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
-            if (look != StoneLook.Kettle) _near.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow, ShadowMotion = ShadowVertexMotion.Fixed });
+            if (far.Vertices.Count == 0) continue; var mesh = far.Finish(look); if (look != StoneLook.Shade) parts.Add(new Batch(mesh, one) { Passes = RenderPass.Color }, [ResidentRange.Detail(around, Rough)]);
+            if (look != StoneLook.Kettle) parts.Add(new Batch(mesh, one) { Passes = RenderPass.Shadow, ShadowMotion = ShadowVertexMotion.Fixed });
         }
         // Arrows are too thin for shadow maps, and the short rays that shade contacts would step right over them. So they are drawn after everything else.
         _late = [.. late.Where(p => p.Value.Vertices.Count > 0).OrderBy(p => p.Key == StoneLook.Shaft).Select(p => new Batch(p.Value.Finish(p.Key), one) { Passes = RenderPass.Transparent })];
@@ -320,7 +324,12 @@ internal sealed class Masonry
         Vector3 low = new(1e9f), high = new(-1e9f); foreach (var v in shape.Vertices) { low = Vector3.Min(low, v.Position); high = Vector3.Max(high, v.Position); } return new(low, high);
     }
 
-    public void AppendTo(Scene scene) { _solid.AppendTo(scene); _near.AppendTo(scene); scene.Batches.AddRange(_late); }
+    /// <summary>Draws the building, or only what can be seen from the floor of the chapel.</summary>
+    public void AppendTo(Scene scene, bool chapel = false)
+    {
+        _solid.AppendTo(scene); _near.AppendTo(scene); _parts[1].AppendTo(scene); if (chapel) return;
+        _parts[0].AppendTo(scene); scene.Batches.AddRange(_late);
+    }
     private Batch[] _late = [];
 }
 

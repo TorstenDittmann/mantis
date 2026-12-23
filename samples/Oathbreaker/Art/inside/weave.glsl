@@ -20,7 +20,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float rough = mix(tone.a, .40, gold), light = 1.;
     if (shaft.w > 0.) {
         vec3 to = normalize(beam.xyz); vec2 hit = i.position.xy + to.xy * ((-100.6 - i.position.z) / to.z), pane = (hit - vec2(0., 14.)) / 9.2;
-        if (dot(pane, pane) < .245) { vec4 g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); c *= mix(vec3(1.), stained(g.rgb) * 1.6, shaft.w * g.a * smoothstep(.245, .225, dot(pane, pane)) * step(0., dot(n, to))); }
+        if (dot(pane, pane) < .245) { vec4 g = textureLod(rose, vec2(.5 + pane.x, .5 - pane.y), 1.); c *= mix(vec3(1.), stained(g.rgb) * 1.6, shaft.w * g.a * panelight.x * step(.9995, dot(normalize(sun.xyz), to)) * smoothstep(.245, .225, dot(pane, pane)) * step(0., dot(n, to))); }
     }
     c *= 1. + .7 * gold;
     s.baseColor = c; s.alpha = 1.; s.metallic = gold * .4; s.roughness = clamp(rough + .1 * dirt, .3, .98); s.occlusion = mix(1., open, .9);
