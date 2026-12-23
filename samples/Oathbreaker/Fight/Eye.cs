@@ -181,10 +181,10 @@ internal sealed class Eye
         // With a lock it keeps looking at the same point between both, however far a wall has pushed it in.
         if (_locked > .001f)
         {
-            float pitch = Math.Clamp(Pitch + _turn.Value.Y, -1.2f, 1.3f); var line = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var focus = _pivot + Vector3.UnitY * (_tall * size) + right * _side + line * _ahead;
+            float pitch = Math.Clamp(Pitch + _turn.Value.Y, -1.2f, 1.3f); var line = Turn.Heading(yaw) * Cos(pitch) - Vector3.UnitY * Sin(pitch); var focus = _pivot + Vector3.UnitY * (_tall * size) + right * _side + line * _ahead - Vector3.UnitY * (.20f * press);
             forward = Vector3.Normalize(Vector3.Lerp(forward, Vector3.Normalize(focus - eye), _locked));
         }
-        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight) { Roll = _turn.Value.Z * .6f };
+        Pose = new(eye, eye + forward * Max(1, _reach), _field + .10f * tight + .17f * press) { Roll = _turn.Value.Z * .6f };
     }
     private float _tight, _press, _bend, _slope, _beside = 1; private Vector3 _drift, _stood;
     private static float Clamp(float free, float most) => Math.Clamp(free, 0, most);
