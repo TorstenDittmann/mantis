@@ -27,6 +27,7 @@ public sealed class TerrainGeometry : IDisposable
         public readonly Drawn Color = new(), Shadow = new();
         public Instance[]? Instances;
         public ShaderMaterial? Shading;
+        public bool Pinned;
     }
 
     // What a tile last drew, and the grids of itself and its neighbors that it was made for.
@@ -116,6 +117,18 @@ public sealed class TerrainGeometry : IDisposable
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = .02f;
 
+    private readonly HashSet<TerrainTile> _pinned = [];
+
+    /// <summary>
+    /// Draw a tile with its full grid at any distance, until it is unpinned. Use it under <see cref="DecalSet">decals</see>
+    /// and thin meshes laid on the ground, which a coarser grid would cover or leave in the air. An edge still follows a
+    /// coarser neighbor, so pin both tiles where something crosses it. A pinned tile may leave the terrain and come back.
+    /// </summary>
+    public void Pin(TerrainTile tile, bool pinned = true)
+    {
+        if ((pinned ? _pinned.Add(tile) : _pinned.Remove(tile)) && _tiles.TryGetValue(tile, out var entry)) entry.Pinned = pinned;
+    }
+
     public int CachedTiles => _tiles.Count;
 
     /// <summary>Drop all cached meshes and weights, for example after changing what the color function or a mask returns.</summary>
@@ -181,6 +194,7 @@ public sealed class TerrainGeometry : IDisposable
     private int Step(TerrainTile tile, in LodProjection? projection)
     {
         var entry = Get(tile);
+        if (entry.Pinned) return 0;
         float allowed = projection?.AllowedError(new(entry.Min, entry.Max)) ?? ShadowError;
         int level = Levels - 1;
         while (level > 0 && entry.Errors[level] > allowed) level--;
@@ -336,7 +350,7 @@ public sealed class TerrainGeometry : IDisposable
         if (_tiles.TryGetValue(tile, out var entry)) return entry;
         var (low, high) = _terrain.Range(tile);
         float size = _terrain.TileSize, x = (float)((double)tile.X * size), z = (float)((double)tile.Z * size);
-        entry = new() { Min = new(x, low, z), Max = new(x + size, high, z + size) };
+        entry = new() { Pinned = _pinned.Contains(tile), Min = new(x, low, z), Max = new(x + size, high, z + size) };
         Measure(_terrain.Samples(tile), entry.Errors);
         _tiles.Add(tile, entry);
         return entry;
