@@ -123,7 +123,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
                 if (cues.Length > 0)
                 {
                     var ahead = _world.Hero.Feet + Turn.Heading(_world.Hero.Yaw) * 1.5f; foreach (string cue in cues) _world.Say(cue, ahead + new Vector3(0, cue is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.UnitY, 1.5f, "hero");
-                    _night.Tick(_world); for (int t = 0; t < 4; t++) StepCommand(default);
+                    _night.Tick(_world); for (int t = 0; t < 2; t++) StepCommand(default);
                 }
                 yield return Draw(is3D, aspect, 0, 1);
                 // Whoever burns to ash is drawn in another pass.
