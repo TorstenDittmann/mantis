@@ -15,7 +15,7 @@ internal sealed class Overlay
 
     private readonly Hud _hud = new(1280, 720);
     private readonly Typeface _text, _italic, _capitals;
-    private readonly UiTexture _name = Letters.Bake(), _edge = Letters.Edge(), _shade = Letters.Shade();
+    private readonly UiTexture _name = Letters.Bake(), _edge = Letters.Edge(), _shade = Letters.Shade(), _wing = Wing.Bake();
     private readonly Dictionary<(string, float, int, float, TextAlign, float), TextLayout> _layouts = [];
     private const int Plain = 0, Italic = 1, Capitals = 2;
     private float _t;
@@ -271,17 +271,11 @@ internal sealed class Overlay
         }
     }
 
-    /// <summary>A small dagger that points up and to the left. Its tip is the point.</summary>
     private void Pointer(Tale tale, float alpha)
     {
         if (!tale.Points || tale.Page is not { } page || alpha <= 0) return;
-        bool title = tale.Phase == Phase.Title; var at = tale.Pointer + new Vector2(0, page.Place(title, H).Y - page.Place(title, 720).Y); const float turn = .46f, big = 1.4f;
-        Vector2 On(float along, float across) => at + big * along * new Vector2(Sin(turn), Cos(turn)) + big * across * new Vector2(Cos(turn), -Sin(turn));
-        void Piece(Vector3 color, float a, params ReadOnlySpan<Vector2> outline) => _hud.Polygon(outline, new(color, a * alpha));
-        // A dark edge first, so that it reads on snow as well as on stone.
-        Vector3 dark = new(.004f, .005f, .009f); Piece(dark, .8f, On(-2.6f, 0), On(9, 4.9f), On(22.5f, 4.6f), On(22.5f, -4.6f), On(9, -4.9f)); Piece(dark, .8f, On(20.6f, 9), On(26.6f, 9), On(26.6f, -9), On(20.6f, -9)); Piece(dark, .8f, On(25, 3.6f), On(39.5f, 3.6f), On(39.5f, -3.6f), On(25, -3.6f));
-        Piece(new(.86f, .87f, .90f), 1, On(0, 0), On(9, 3.1f), On(22, 2.9f), On(22, 0)); Piece(new(.40f, .43f, .50f), 1, On(0, 0), On(22, 0), On(22, -2.9f), On(9, -3.1f));
-        Piece(Brass, 1, On(22, 7.4f), On(25.2f, 7.4f), On(25.2f, -7.4f), On(22, -7.4f)); Piece(new(.16f, .055f, .040f), 1, On(25.2f, 2), On(35, 2.2f), On(35, -2.2f), On(25.2f, -2)); Piece(Brass, 1, On(34, 0), On(36.6f, 3), On(39, 0), On(36.6f, -3));
+        bool title = tale.Phase == Phase.Title; var at = tale.Pointer + new Vector2(0, page.Place(title, H).Y - page.Place(title, 720).Y); const float size = 58;
+        _hud.Image(new(at.X - Wing.Tip.X * size, at.Y - Wing.Tip.Y * size, size, size), _wing, tint: new(1, 1, 1, alpha));
     }
 
     private void Buttons(Tale tale, float x, float y, float alpha)
