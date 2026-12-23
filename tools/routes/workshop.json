@@ -1,0 +1,21 @@
+{
+  "format": "mantis.route/1",
+  "name": "workshop",
+  "project": "../../samples/Workshop",
+  "quality": "standard",
+  "width": 1920,
+  "height": 1080,
+  "seed": 0,
+  "passes": ["shadows", "direct", "indirect"],
+  "segments": [
+    { "name": "closed", "tick": 60, "until": 120, "stride": 30 },
+    { "name": "swing", "tick": 400, "until": 460, "stride": 30 },
+    { "name": "boards", "tick": 1180, "until": 1240, "stride": 30 },
+    { "name": "open", "tick": 1540, "until": 1600, "stride": 30 },
+    { "name": "yard", "tick": 1780, "until": 1840, "stride": 30 },
+    { "name": "again", "tick": 2560, "until": 2620, "stride": 30 }
+  ],
+  "tolerance": [2, 2, 2, 0],
+  "failedPixels": 0,
+  "timing": { "ratio": 0.25, "minMs": 1.0 }
+}

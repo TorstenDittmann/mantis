@@ -178,6 +178,8 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 
 [The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
 
+[The Workshop](../samples/Workshop) is the scene for SHOW-04. One recorded visit swings the lamp, moves the tools, knocks four boards out of the wall and puts everything back. Its [test](../tests/workshop-smoke.cs) checks that bounced light and echo follow the wall and return when it closes. Times on real hardware and a review are open.
+
 #### Evidence for each showcase
 
 - Check in a scene recipe, asset credits, build instructions, seed, input recording, camera bookmarks, time and weather settings. Specify the quality tier, enabled features, fallback behavior and any history warmup needed for a seek.
