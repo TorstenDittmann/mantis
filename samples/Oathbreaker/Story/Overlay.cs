@@ -180,7 +180,7 @@ internal sealed class Overlay
     {
         if (tale.Stage == "" || !Script.Stages.TryGetValue(tale.Stage, out var stage) || tale.Phase != Phase.Play || tale.Paused) return;
         // Never over the word that he has rested.
-        float age = tale.Clock - Math.Max(tale.StageSince, tale.RestedAt + 150) - 30, alpha = Swell(age, 230, 50, 70) * (1 - tale.Gauges.FoeShown); if (alpha <= .004f) return;
+        float age = tale.Clock - Math.Max(tale.StageSince, tale.RestedAt + 150) - 30, alpha = Swell(age, 230, 50, 70) * (1 - Max(tale.Gauges.FoeShown, tale.Gauges.Threat)); if (alpha <= .004f) return;
         float y = H * .16f, open = Rise(0, 90, age); Shade(W / 2, y + 26, 900, 190, .5f * alpha);
         Say(W / 2, y - 16, stage.Name, 42, Bone, alpha, .5f, Capitals, .13f); Hair(W / 2, y + 45, 40 + 210 * open, Brass, .9f * alpha, true); Say(W / 2, y + 55, tale.Task, 21, Ash, alpha * Rise(40, 90, age), .5f, Italic);
     }
