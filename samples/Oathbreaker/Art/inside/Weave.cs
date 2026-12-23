@@ -46,9 +46,9 @@ static class Weave
     }
     static float Length(float x, float y) => Sqrt(x * x + y * y);
     /// <summary>A rose of the castle: five petals around a heart.</summary>
-    static float Rose(Vector2 p, float r) { float a = Atan2(p.X, p.Y), l = p.Length(), petal = Abs(((a / Tau * 5) % 1 + 1) % 1 - .5f) * 2; float outer = l - r * (.82f + .20f * Sqrt(Max(0, 1 - petal * petal))); return Max(outer, -(Abs(l - r * .46f) - r * .045f)); }
+    public static float Rose(Vector2 p, float r) { float a = Atan2(p.X, p.Y), l = p.Length(), petal = Abs(((a / Tau * 5) % 1 + 1) % 1 - .5f) * 2; float outer = l - r * (.82f + .20f * Sqrt(Max(0, 1 - petal * petal))); return Max(outer, -(Abs(l - r * .46f) - r * .045f)); }
     /// <summary>A bramble that winds along X, one turn in a length of <paramref name="turn"/>.</summary>
-    static float Bramble(Vector2 p, float turn, float swing)
+    public static float Bramble(Vector2 p, float turn, float swing)
     {
         float k = p.X / turn * Tau, y = swing * Sin(k), slope = Cos(k) * swing / turn * Tau, d = Abs(p.Y - y) / Sqrt(1 + slope * slope) - .0042f; float u = p.X / turn * 6, own = Round(u); int side = ((int)own & 1) * 2 - 1; float x0 = own * turn / 6, k0 = x0 / turn * Tau; var q = new Vector2(p.X - x0, (p.Y - swing * Sin(k0)) * side);
         d = Min(d, Max(Abs(q.X - q.Y * .35f) + q.Y * .32f - .0075f, -q.Y)); float v = p.X / turn * 2, at = Round(v - .5f) + .5f; var r = new Vector2(p.X - at * turn / 2, p.Y - swing * Sin(at * PI)); r.Y *= 1; return Min(d, Rose(r + new Vector2(0, 0), .023f));

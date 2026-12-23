@@ -1,8 +1,8 @@
 #!/usr/bin/env dotnet
 // Draw the small-scale relief of the inside's materials: tiles of slopes in red and green and of height in blue.
 // `mantis prepare` compresses them for the GPU. Every pixel is computed here, nothing is photographed.
-// Usage: dotnet run samples/Oathbreaker/Art/inside/maps.cs [-- --out DIR [--cloth]]
-//   --out also writes the pictures to a folder. --cloth only draws the banner and the carpet there.
+// Usage: dotnet run samples/Oathbreaker/Art/inside/maps.cs [-- --out DIR [--only NAME...]]
+//   --out also writes the pictures to a folder. --only draws just the named pictures there.
 #:package SkiaSharp@3.119.1
 #:package SkiaSharp.NativeAssets.Linux.NoDependencies@3.119.1
 #:property PublishAot=false
@@ -11,6 +11,8 @@
 #:include Tracery.cs
 #:include Glass.cs
 #:include Weave.cs
+#:include Mural.cs
+#:include ../../Inside/ChapelPlan.cs
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -25,7 +27,7 @@ var sets = new (string Name, float Tile, Func<float[]> Height)[]
 {
     ("stone", 1.0f, Stone), ("oak", 1.0f, Oak), ("cloth", .25f, Cloth), ("iron", .5f, Iron), ("plaster", 1.6f, Plaster),
 };
-var images = new byte[sets.Length][]; if (!args.Contains("--cloth")) Parallel.For(0, sets.Length, i => images[i] = Encode(sets[i].Height(), sets[i].Tile, sets[i].Name));
+var images = new byte[sets.Length][]; if (!args.Contains("--only")) Parallel.For(0, sets.Length, i => images[i] = Encode(sets[i].Height(), sets[i].Tile, sets[i].Name));
 var windows = new (string Name, int Wide, int Tall, Func<byte[]> Paint)[]
 {
     ("lancet0", 512, 1744, () => Glass.Paint(512, 1744, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 1)), ("lancet1", 512, 1744, () => Glass.Paint(512, 1744, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 2)),
@@ -35,8 +37,10 @@ var windows = new (string Name, int Wide, int Tall, Func<byte[]> Paint)[]
     ("lancet4", 384, 1308, () => Glass.Paint(384, 1308, new(-1.5f, 4.9f), new(1.5f, 15.119f), Tracery.Lancet, false, 6, .50f, new(-.08f, 11.60f, 1.03f, 1.90f))),
     // Cloth: gold thread is where alpha says so.
     ("banner", 640, 2560, Weave.Banner), ("runner", 1024, 1576, Weave.Runner),
+    // The wall paintings on the stairs.
+    ("bargain", 2048, 2002, Mural.Bargain), ("procession", 2048, 2002, Mural.Procession),
 };
-if (args.Contains("--cloth")) { foreach (var w in windows) if (w.Name is "banner" or "runner") Painted(w.Paint(), w.Wide, w.Tall, w.Name); return; }
+if (args.Contains("--only")) { foreach (var w in windows) if (args.SkipWhile(a => a != "--only").Contains(w.Name)) Painted(w.Paint(), w.Wide, w.Tall, w.Name); return; }
 images = [.. images, .. windows.Select(w => Painted(w.Paint(), w.Wide, w.Tall, w.Name))];
 Write(Path.Combine(here, "maps.glb"), [.. sets.Select(s => s.Name), .. windows.Select(w => w.Name)], images, sets.Length); Console.WriteLine($"maps.glb: {images.Sum(i => i.Length) / 1024} KB");
 

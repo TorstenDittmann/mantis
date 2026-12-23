@@ -4,7 +4,7 @@ using static MantisProject.Layout;
 
 namespace MantisProject;
 
-/// <summary>The crypt, the chapel, the stairs and the great hall. So far only plain solids.</summary>
+/// <summary>The crypt, the chapel, the stairs and the great hall.</summary>
 internal sealed class Inside : Place
 {
     public override void Lay(Level level)

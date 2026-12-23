@@ -11,7 +11,7 @@ static class Cloth
     static float Length(float x, float y) => Sqrt(x * x + y * y);
 
     /// <summary>A sheet stands where the first function says, for metres across and along, and is there wherever the second one is negative.</summary>
-    record Sheet(float West, float East, float From, float To, Func<float, float, Vector3> At, Func<float, float, float> Lost);
+    internal record Sheet(float West, float East, float From, float To, Func<float, float, Vector3> At, Func<float, float, float> Lost);
 
     /// <summary>A banner 1.3 metres wide and 5.2 long, with a forked end that has frayed.</summary>
     static Sheet Banner(int seed)
@@ -71,7 +71,8 @@ static class Cloth
         }, Lost);
     }
 
-    static Solid Cut(string name, Sheet c, float cell)
+    /// <summary>The triangles of a sheet, cut off along the line where it ends.</summary>
+    internal static Solid Cut(string name, Sheet c, float cell)
     {
         int nu = (int)Ceiling((c.East - c.West) / cell), nv = (int)Ceiling((c.To - c.From) / cell), w = nu + 1; float du = (c.East - c.West) / nu, dv = (c.To - c.From) / nv; var lost = new float[w * (nv + 1)]; Parallel.For(0, nv + 1, j => { for (int i = 0; i <= nu; i++) lost[j * w + i] = c.Lost(c.West + i * du, c.From + j * dv); });
         var at = new List<Vector2>(); var index = new List<int>(); var own = new Dictionary<int, int>(); var between = new Dictionary<(int, int), int>(); Vector2 Of(int k) => new(c.West + k % w * du, c.From + k / w * dv);

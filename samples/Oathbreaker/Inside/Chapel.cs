@@ -62,7 +62,7 @@ internal sealed class Chapel
     private readonly Stonework _stones = new(), _stairs = new(); private readonly Dictionary<string, Carving> _kit = []; private readonly List<Batch> _glass = [];
     private void Build()
     {
-        foreach (string name in (string[])["hall", "rubble", "chapel", "ante", "crypt"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Chapel); foreach (string name in (string[])["fittings", "woodwork"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting);
+        foreach (string name in (string[])["hall", "rubble", "chapel", "ante", "crypt"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Chapel); foreach (string name in (string[])["fittings", "woodwork"]) foreach (var (part, piece) in Fittings.Load(name)) _kit[part] = piece.With(Finish.Fitting); foreach (var (part, piece) in Fittings.Load("mural")) _kit[part] = piece.With(Finish.Murals[part[^1] - '0']);
         foreach (var piece in ChapelStones.All) _stones.Set(piece.Cell, new(_kit[piece.Name], piece.Place, piece.Tint)); foreach (var piece in ChapelStones.Stairs) _stairs.Set(0, new(_kit[piece.Name], piece.Place, piece.Tint));
         // Splinters of painted glass still hang in the windows.
         const float k = Small; var windows = new List<Instance>[] { [], [] }; foreach (int side in (int[])[-1, 1]) foreach (float z in ChapelPlan.Windows) if (side > 0 || z < -16) windows[ChapelStones.Broken(side, z)].Add(new(CreateScale(k) * CreateTranslation(0, ChapelPlan.WindowSpring - 12.06f * k, -.56f) * CreateRotationY(side < 0 ? PI / 2 : -PI / 2) * CreateTranslation(side * ChapelHalf, 0, z), Vector4.One));

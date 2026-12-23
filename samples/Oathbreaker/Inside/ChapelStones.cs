@@ -29,7 +29,7 @@ internal static class ChapelStones
     /// <summary>Set a stone. Soot lies thicker the higher it stands.</summary>
     private static void Stone(string name, Matrix4x4 place, float soot = 0, float dust = .35f, float wet = 0) => (_stairs ? Stairs : All).Add(new(Cell(place.M41, place.M43), name, place, new(Any(place.M41, place.M42, place.M43), soot + .30f * Math.Clamp((place.M42 - 3) / 12, 0, 1), dust, wet)));
     private static void Thing(string name, Matrix4x4 place, float burnt = 0, float dust = .4f, float lit = 0) => (_stairs ? Stairs : All).Add(new(Cell(place.M41, place.M43), name, place, new(Any(place.M43, place.M41, place.M42), burnt, dust, lit)));
-    private static void Light(string name, Matrix4x4 place, float bright = 1.5f) { Thing(name, place, 0, .1f, 1); foreach (var fire in Burning.Of(name, place)) (_stairs ? StairFlames : Flames).Add(fire with { Light = fire.Light * bright }); }
+    private static void Light(string name, Matrix4x4 place, float bright = 1.5f) { Thing(name, place, 0, .1f, 1); foreach (var fire in Candlelight.Of(name, place)) (_stairs ? StairFlames : Flames).Add(fire with { Light = fire.Light * bright }); }
     /// <summary>A piece that runs along a wall: side -1 is the western wall, looking east, 1 the eastern.</summary>
     private static Matrix4x4 Beside(int side, float x, float y, float z) => CreateRotationY(side < 0 ? PI / 2 : -PI / 2) * CreateTranslation(side * x, y, z);
     private static readonly Matrix4x4 Mirror = CreateScale(-1, 1, 1);
@@ -166,11 +166,12 @@ internal static class ChapelStones
         foreach (int side in (int[])[-1, 1])
         {
             Stone("ante_wall", CreateScale(-side, 1, 1) * Beside(side, AnteHalf, 0, (south + HallSouth) / 2), .1f);
+            Stone(side < 0 ? "mural0" : "mural1", CreateScale(-side, 1, 1) * Beside(side, AnteHalf, 0, (south + HallSouth) / 2), 0, 0);
             var half = CreateScale(side, 1, 1); Stone("ante_door", half * CreateRotationY(PI) * CreateTranslation(0, 0, south), .1f); Stone("ante_gate", CreateScale(side, 1.06f, 1) * CreateTranslation(0, 1.58f, north), .1f);
             foreach (float z in (float[])[south - .42f, north + .42f]) { Shaft(new(side * 4.66f, z < -44 ? 1.55f : 0, z), .34f, .38f, z < -44 ? 6 : 8, z < -44 ? 4.0f : 5.55f, .1f); Stone("crypt_band_short", CreateScale(side * 5 / 3f, 1.25f, 1) * CreateTranslation(0, 3.1f, z), .3f, 0); }
             foreach (int way in (int[])[-1, 1]) { Stone("crypt_vault_short", CreateScale(side * 5 / 3f, 1.25f, way * 1.02f) * CreateTranslation(0, 3.1f, (south + north) / 2), .3f, 0); Stone("crypt_band_short", CreateScale(way * 1.02f, 1.25f, 1) * CreateRotationY(PI / 2) * CreateTranslation(side * 4.95f, 3.1f, (south + north) / 2), .3f, 0); }
         }
-        float middle = (south + north) / 2; Light("crown", CreateRotationY(.2f) * CreateTranslation(0, 5.5f, middle), 1.2f); for (float y = 7.47f; y < 8.7f; y += .5f) Thing("chain", CreateTranslation(0, y, middle), 0, .2f, 1);
+        float middle = (south + north) / 2; Light("crown", CreateRotationY(.2f) * CreateTranslation(0, 5.5f, middle), 1.9f); for (float y = 7.47f; y < 8.7f; y += .5f) Thing("chain", CreateTranslation(0, y, middle), 0, .2f, 1);
         foreach (int side in (int[])[-1, 1]) foreach (var (which, step) in ((int, int)[])[(1, 1), (2, 5), (0, 9)]) Light($"hill{(which + (side > 0 ? 1 : 0)) % 3}", CreateRotationY(step * side) * CreateTranslation(side * 4.45f, (step + .5f) * CryptPlan.Riser, steps - .26f - step * .5f), .8f);
     }
 }

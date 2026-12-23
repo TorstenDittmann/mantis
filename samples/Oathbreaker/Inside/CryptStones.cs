@@ -39,7 +39,7 @@ internal static class CryptStones
     // Seed, soot, dust, water. Low stones have drunk more of it.
     private static void Stone(Part part, string name, Matrix4x4 place, float soot = .12f, float dust = .5f, float wet = .15f) => All.Add(new(part, Cell(place.M41, place.M43), name, place, new(Any(place.M41, place.M42, place.M43), soot, dust, wet)));
     private static void Thing(Part part, string name, Matrix4x4 place, float dust = .5f, float lit = 0, float burnt = 0) => All.Add(new(part, Cell(place.M41, place.M43), name, place, new(Any(place.M43, place.M41, place.M42), burnt, dust, lit)));
-    private static void Light(Part part, string name, Matrix4x4 place) { Thing(part, name, place, .1f, 1); foreach (var fire in Burning.Of(name, place)) Flames.Add((part, fire with { Light = fire.Light * 1.7f })); }
+    private static void Light(Part part, string name, Matrix4x4 place) { Thing(part, name, place, .1f, 1); foreach (var fire in Candlelight.Of(name, place)) Flames.Add((part, fire with { Light = fire.Light * 1.7f })); }
 
     static CryptStones() { Vaults(); Walls(); Ground(); Steps(); Graves(); Lights(); }
 

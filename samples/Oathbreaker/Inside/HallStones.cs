@@ -138,13 +138,13 @@ internal static class HallStones
         Put(5, "throne", CreateTranslation(Throne + new Vector3(0, 0, -.35f)), .15f);
         foreach (int side in (int[])[-1, 1])
         {
-            Burning(5, "brazier", new(side * 3.1f, DaisHeight, -96.2f), 0);
-            foreach (float z in Trees) Burning(0, "tree", new(side * 6.35f, HallFloor, z), side * PI / 2 + .3f * side, 1 << Pillar(side * PillarX, z > -60 ? -56 : z > -80 ? -72 : -88), .55f);
-            foreach (var (x, z, which) in ((float, float, int)[])[(2.55f, -92.55f, 1), (4.75f, -91.55f, 0), (3.4f, -93.4f, 2), (5.4f, -94.3f, 0), (14.62f, -60.6f, 2), (14.6f, -75.2f, 0)]) Burning(5, $"hill{which}", new(side * x, x > 14 ? HallFloor + .5f : z < -93 ? x < 4 ? HallFloor + .8f : HallFloor + .4f : z < -92 ? HallFloor + (x < 3 ? .4f : 0) : HallFloor, z), Any(which, (int)z) * 6);
+            Candlelight(5, "brazier", new(side * 3.1f, DaisHeight, -96.2f), 0);
+            foreach (float z in Trees) Candlelight(0, "tree", new(side * 6.35f, HallFloor, z), side * PI / 2 + .3f * side, 1 << Pillar(side * PillarX, z > -60 ? -56 : z > -80 ? -72 : -88), .55f);
+            foreach (var (x, z, which) in ((float, float, int)[])[(2.55f, -92.55f, 1), (4.75f, -91.55f, 0), (3.4f, -93.4f, 2), (5.4f, -94.3f, 0), (14.62f, -60.6f, 2), (14.6f, -75.2f, 0)]) Candlelight(5, $"hill{which}", new(side * x, x > 14 ? HallFloor + .5f : z < -93 ? x < 4 ? HallFloor + .8f : HallFloor + .4f : z < -92 ? HallFloor + (x < 3 ? .4f : 0) : HallFloor, z), Any(which, (int)z) * 6);
         }
         foreach (float z in (float[])[-60, -76])
         {
-            int hangs = 0; foreach (int side in (int[])[-1, 1]) foreach (int way in (int[])[-1, 1]) hangs |= 1 << Pillar(side * PillarX, z + 4 * way); var ring = new Vector3(0, HallFloor + 7.4f, z); Burning(1, "crown", ring, .2f, hangs, .95f);
+            int hangs = 0; foreach (int side in (int[])[-1, 1]) foreach (int way in (int[])[-1, 1]) hangs |= 1 << Pillar(side * PillarX, z + 4 * way); var ring = new Vector3(0, HallFloor + 7.4f, z); Candlelight(1, "crown", ring, .2f, hangs, .95f);
             float top = HallFloor + HallPlan.Spring + HallPlan.Nave.Diagonal.Rise - .7f; for (float y = ring.Y + 1.99f; y < top; y += .5f) Put(1, "chain", CreateTranslation(0, y, z), hangs: hangs, late: .95f);
         }
     }
@@ -161,8 +161,8 @@ internal static class HallStones
     }
 
     /// <summary>Set something that burns, and remember its flames.</summary>
-    private static void Burning(int cell, string name, Vector3 at, float turn, int hangs = 0, float late = 0)
+    private static void Candlelight(int cell, string name, Vector3 at, float turn, int hangs = 0, float late = 0)
     {
-        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late); foreach (var fire in MantisProject.Burning.Of(name, place)) Flames.Add((of, fire));
+        var place = CreateRotationY(turn) * CreateTranslation(at); var of = Put(cell, name, place, hangs: hangs, late: late); foreach (var fire in MantisProject.Candlelight.Of(name, place)) Flames.Add((of, fire));
     }
 }
