@@ -1,0 +1,134 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "a91b521d8b2cf801aadc570759427891c03dfa04d407a8d6c523cb9796c47c42",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original shader functions by the project authors, MIT",
+  "dependencies": {
+    "air.glsl": {
+      "sha256": "83512ba02c7c68e61a50e7effff2ea5ce55e84e13b73d7439461be7ee598c459",
+      "bytes": 7062,
+      "license": null
+    },
+    "arc.glsl": {
+      "sha256": "7690a15e816f2d639e59cbfa21cd4b611034fec80c699de93ca0eb0c4a1d444f",
+      "bytes": 340,
+      "license": null
+    },
+    "bead.glsl": {
+      "sha256": "de533009ed081da1c61cf13883bc0bae9e93b245fcf1709f1a2784995f6aaeb2",
+      "bytes": 235,
+      "license": null
+    },
+    "bend.glsl": {
+      "sha256": "da73b62dfaed0ff9b4f592341e5bfd374b62d5c4ff5f8709f825e3f8bbe602a8",
+      "bytes": 1282,
+      "license": null
+    },
+    "card.glsl": {
+      "sha256": "5359a80f2532cbe536ea5164466f92c6d98798ab213974ed106cdbcc6e1e9ffe",
+      "bytes": 337,
+      "license": null
+    },
+    "drops.glsl": {
+      "sha256": "6c1c928969b472b66788a894d7471c6d2b6f3fedd50303f26b3c229d90587657",
+      "bytes": 772,
+      "license": null
+    },
+    "lamp.glsl": {
+      "sha256": "4d8389c11c1038d3698ecbb0e6f4a924d99ce56544a523389227c69269f36c44",
+      "bytes": 250,
+      "license": null
+    },
+    "land.glsl": {
+      "sha256": "2e4c58d1dc011cc7ba241a7986084bfef682a67a494e444f3319f6629f4db18f",
+      "bytes": 4258,
+      "license": null
+    },
+    "leaf.glsl": {
+      "sha256": "3b99ac8dea02ff0260bc414b70f2a75cb068eb9cf10eb4bd3065c4df178527e4",
+      "bytes": 347,
+      "license": null
+    },
+    "pane.glsl": {
+      "sha256": "ed88c35ba0ab2676ac330f56c9d0f6cdb13bf1a485555df8365f074c33d03d46",
+      "bytes": 2700,
+      "license": null
+    },
+    "prop.glsl": {
+      "sha256": "e8e81ee460c37977634bc5eb49ca3f3a398458986856ea9fff74bc0ed7933adb",
+      "bytes": 1167,
+      "license": null
+    },
+    "puff.glsl": {
+      "sha256": "cf72bdb4062f2096aee0f156732dadbd5c656a5a6bcfe83e44ea49a8c4443483",
+      "bytes": 1139,
+      "license": null
+    },
+    "rain.glsl": {
+      "sha256": "e5cf7294237510b24bb697f810f648051cd70ebd1f91b19d64729f2483816d5f",
+      "bytes": 267,
+      "license": null
+    },
+    "reach.glsl": {
+      "sha256": "723e8f3b8baf501668ee0bfc53d73df8d865cb29558c2ed128887c4dc8fac26b",
+      "bytes": 433,
+      "license": null
+    },
+    "scrap.glsl": {
+      "sha256": "279c1ebd6c8d31f13ee31f54590d54159e3f6d4086e35fcc4ac3f09af7f1ca37",
+      "bytes": 317,
+      "license": null
+    },
+    "sign.glsl": {
+      "sha256": "d0261f312c1b7af184e49b1d04cab20b2033d7613ff3d089065f6d0e91719f0c",
+      "bytes": 803,
+      "license": null
+    },
+    "sized.glsl": {
+      "sha256": "b445ea712490ca9f85c9873132f21eadc373ea042bbc83e7ae406de7f9a38abb",
+      "bytes": 321,
+      "license": null
+    },
+    "sky.glsl": {
+      "sha256": "cfb1604a19ba6186317349145d0433516e2463993e82e5e64431ce283430dd60",
+      "bytes": 2451,
+      "license": null
+    },
+    "solid.glsl": {
+      "sha256": "1e291610b02365da77e70d15d4d8b20b97675c36a3af9c86ffb91a53493cede0",
+      "bytes": 3827,
+      "license": null
+    },
+    "spark.glsl": {
+      "sha256": "44161d633cc5ff1da2edcb9d78b23591c153b440e2918cb0d7a7c0ddcab2bea4",
+      "bytes": 357,
+      "license": null
+    },
+    "streak.glsl": {
+      "sha256": "a07869eab45f721936570a2443464a22d1cc56a368151337ee68c2d8a78ec55a",
+      "bytes": 424,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/04f1103eb2b4f03e01e418127352d9e9400d46e342da985a07a645cc941cf836.surface": "7a1fcf722de40d3ee05dbdf1ebffc4d252f704131d1c65aca3dd5ec7c46c6618",
+    "Prepared/18899c28f37d1ce1b4ebf93d34056199715e2481d93d0a8493e2a57c27a887b9.surface": "c6d8d4bf630d2d9dc9262551bd21671b42bfa5c0c009ef0a44331c2c7d284c4c",
+    "Prepared/1b8223cbc31497e9fcc376a42535c51bf8175b6ee4e2f95a8a9f355ff0aa18f6.surface": "f016ca9f9f55ccf049ac2856838adede167f7d978762e1c5f8f0b8ffd171fa85",
+    "Prepared/2a61dfd61492bec1100095fe748faaaad009a9c821fcfe715e3519f5fd91e8f1.surface": "a4c77f9d52b8e62659b7f28edc83207432d187ec5d9ebf4e03062dd7edbd118c",
+    "Prepared/2f58caf8a4ac8c0b0cab271d038e3498e055be3235903298dc26a5e995a3f1f2.surface": "98f7aa8665f4b34321f11d2d00618e192be87e9e73dfcdda0fcce043be316090",
+    "Prepared/685c23ebb97c2ef0b88c789fcffb411069203997beba161cf6ad2ddc09d53a37.surface": "4c24418be33a6a19229aa4b74b63c844dd7b69b3bec6a68041d2ff790fca7125",
+    "Prepared/70a677a2037fa8611f44f722fe62d3d7b625d60dc737f389d68bd39b6c764be8.surface": "71c62e7915972bba3d6fdb0e5fcce17398b1a32e810dc2ea07cd97f4401d879f",
+    "Prepared/784474d291707ca0e56f1d68862e5d6856cfb7495ad4dc14b65327a7ef5194df.surface": "27ab3e7cd01ed1536773eaa17e7ec9b0810b98c55dc87be0aa876672f0e3d510",
+    "Prepared/78887335c7d5204f3a5e16ff0b38da1defc81d5e904bbaf1b8c84a29a086745a.surface": "11b76c11b9b2ab6b15382a020f6cc37859b8c6d231e1f33515634f8c640cb12e",
+    "Prepared/986be31e63756d4ed7d74f288e3087ce95e78d44f3fc09af2a4b8439ea9699a7.surface": "1fe54360783d4299c829cc010c1b90246191f774d57f7494d8706a6aff208adf",
+    "Prepared/b87283790f47980aed993e3b51ad7d3ab9ddf448b6366a37626a6fdc4da87b1b.surface": "13a117a710ca469de8fa554c438f07f8890c754dbe99c8c4035e6fa15f95469d",
+    "Prepared/ca7684344d725cfdd5935935610f273c95d0a6d9dc881b72ee9da012b1052c09.surface": "1493f5dcfebda1a0a15e126f999aa4c2bfa1f3ab87251255e209358808048d6f",
+    "Prepared/dd5410208c6086be22ffe2177df84dadd70838b8dc4221cb360cc03a2c60e9e9.surface": "b7058248ce259b6f91b045c7b5bd5b1b0b3ca69cb06c27f9b3961389714724d0",
+    "Prepared/e6b83c11120a2cc2d2a8efe60e9ee8b1ac2730cdcd168cd3067fa649f2439779.surface": "8a8e165661c297903133211b79df973f5b63b38146cd8f3f32d0559657b662d9",
+    "Prepared/f9d42488cb0a5696e42583efcedc5c17f15fc54cf6a0826a92f8c89028682b6f.surface": "f440484dd3d18c7fdfd7d3d76068a2561dbaadc6cd9d0752f3cc33d66cc23876",
+    "manifest.json": "296004dbee52584369ebce32173a85765e5a078bbac21aeb247df048364e353c"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}

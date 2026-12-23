@@ -1,0 +1,82 @@
+{
+  "surfaces": {
+    "air": "Prepared/e6b83c11120a2cc2d2a8efe60e9ee8b1ac2730cdcd168cd3067fa649f2439779.surface",
+    "arc": "Prepared/dd5410208c6086be22ffe2177df84dadd70838b8dc4221cb360cc03a2c60e9e9.surface",
+    "bead": "Prepared/f9d42488cb0a5696e42583efcedc5c17f15fc54cf6a0826a92f8c89028682b6f.surface",
+    "lamp": "Prepared/70a677a2037fa8611f44f722fe62d3d7b625d60dc737f389d68bd39b6c764be8.surface",
+    "land": "Prepared/685c23ebb97c2ef0b88c789fcffb411069203997beba161cf6ad2ddc09d53a37.surface",
+    "leaf": "Prepared/986be31e63756d4ed7d74f288e3087ce95e78d44f3fc09af2a4b8439ea9699a7.surface",
+    "pane": "Prepared/78887335c7d5204f3a5e16ff0b38da1defc81d5e904bbaf1b8c84a29a086745a.surface",
+    "prop": "Prepared/b87283790f47980aed993e3b51ad7d3ab9ddf448b6366a37626a6fdc4da87b1b.surface",
+    "puff": "Prepared/784474d291707ca0e56f1d68862e5d6856cfb7495ad4dc14b65327a7ef5194df.surface",
+    "rain": "Prepared/04f1103eb2b4f03e01e418127352d9e9400d46e342da985a07a645cc941cf836.surface",
+    "scrap": "Prepared/1b8223cbc31497e9fcc376a42535c51bf8175b6ee4e2f95a8a9f355ff0aa18f6.surface",
+    "sign": "Prepared/ca7684344d725cfdd5935935610f273c95d0a6d9dc881b72ee9da012b1052c09.surface",
+    "sky": "Prepared/2a61dfd61492bec1100095fe748faaaad009a9c821fcfe715e3519f5fd91e8f1.surface",
+    "solid": "Prepared/2f58caf8a4ac8c0b0cab271d038e3498e055be3235903298dc26a5e995a3f1f2.surface",
+    "spark": "Prepared/18899c28f37d1ce1b4ebf93d34056199715e2481d93d0a8493e2a57c27a887b9.surface"
+  },
+  "globals": {
+    "vortex": [
+      0,
+      -700,
+      60,
+      -40
+    ],
+    "storm": [
+      110,
+      260,
+      78,
+      520
+    ],
+    "windclock": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dust": [
+      62,
+      1,
+      0,
+      0
+    ],
+    "sunward": [
+      -0.7,
+      0.35,
+      -0.6,
+      1
+    ],
+    "suncolor": [
+      0.52,
+      0.5,
+      0.46,
+      0
+    ],
+    "hazecolor": [
+      0.3,
+      0.345,
+      0.37,
+      0.00035
+    ],
+    "dustcolor": [
+      0.34,
+      0.25,
+      0.18,
+      0
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "soaked": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "grunge": "2d"
+  }
+}

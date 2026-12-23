@@ -1,0 +1,66 @@
+namespace MantisProject;
+
+/// <summary>Shot three. The core crosses the corner: it takes the shops apart and picks the truck up.</summary>
+public sealed class Pickup : Set
+{
+    readonly Pieces.Body _truck;
+    const float Road = 5.6f;
+    public Pickup() : base(37, 24)
+    {
+        Pieces.Grade = 2.3f; Storm.Start = new(30.14f, 0, -6.6f); Storm.Travel = new(-8.61f, 0, 1.57f); Storm.Core = 30.54f; Storm.Speed = 93.1f; Storm.DustHeight = 24; Storm.DustAmount = .55f; Storm.Lean = new(40, -60); Storm.Clock = 20.06f;
+        Weather = new() { Sun = Vector3.Normalize(new(.65f, .5f, .4f)), Level = .72f, SunColor = new(.55f, .46f, .36f), Haze = new(.35f, .325f, .28f, .0042f), Rain = .5f, Puddles = .85f };
+        Pieces.Ground = static (x, z) => z < -Road ? .16f : .05f;
+        // The street runs along x here. The shops stand behind it.
+        Land(-120, -Road, 120, Road + 3, .9f, Asphalt(1), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .4f, z * .4f, 3) > .66f ? .4f : 0, 0, 1, Smooth(3.4f, 5.4f, Abs(z))), (x, z) => new(z, x));
+        Land(-120, -60, 120, -Road - .16f, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => new(0, 0, 0, .3f)); Land(-120, Road + 3, 120, 60, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => default);
+        for (float x = -60; x < 60; x += 2.4f) Works.Block(new(x + 1.2f, .06f, -Road - .08f), new(2.392f, .25f, .17f), Quaternion.Identity, Stuff.Concrete, Works.Never, -1, new(1.05f, 1.05f, 1.05f, 1));
+        (float W, int F, Stuff B, Vector3 Trim, Vector4 Sign, Vector3 Cloth, bool Awning, float Hold)[] shops =
+        [
+            (9, 2, Stuff.Buff, new(.28f, .34f, .30f), Sheet.Barber, new(.1f, .2f, .3f), true, .62f), (10, 2, Stuff.Brick, new(.75f, .72f, .62f), Sheet.Mercantile, new(.32f, .05f, .04f), true, .60f),
+            (9.5f, 1, Stuff.PaintedBrick, new(.24f, .44f, .42f), Sheet.Bakery, new(.45f, .3f, .1f), true, .56f), (9, 2, Stuff.Brick, new(.24f, .20f, .17f), Sheet.Hardware, new(.12f, .24f, .14f), false, .72f), (11, 3, Stuff.Buff, new(.7f, .68f, .6f), Sheet.Music, new(.1f, .1f, .3f), false, 1.0f)
+        ];
+        // Fronts look toward +z, so they run along +x.
+        float at = -29; foreach (var s in shops) { Works.Shop(new(at, .16f, -9.6f), Vector3.UnitX, s.W, 12, s.F, s.B, s.Trim, s.Sign, s.Cloth, s.Hold, 0, s.Awning); at += s.W + .05f; }
+        for (int i = 0; i < 4; i++) Works.House(new(-40 + i * 21, .1f, -44), 0, 12, 8.5f, 1 + i % 2, Stuff.Siding, new(.8f, .85f, .85f), new(.6f, .58f, .56f), .7f, false);
+        Vector3[]? last = null; for (int i = 0; i < 4; i++) { var ties = UtilityPole(new(-46 + i * 30, .16f, -6.5f), Vector3.UnitX, 9.5f); if (last != null) Wires(last, ties); last = ties; }
+        _truck = Car("pickup-truck.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.40f, .014f, .010f), 1900, 2.46f); _truck.Drag = .36f; Car("family-sedan.1", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("suv.1", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.05f, .07f, .1f), 2300, .3f);
+        Props.Add("fire-hydrant.0", Turned(new(-4.6f, .16f, -6.5f), 0), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(3.6f, .16f, -6.6f), 0), Vector3.One, .5f); Props.Add("street-lamp.0", Turned(new(6.5f, .16f, -6.2f), -PI / 2), Vector3.One, .4f);
+        for (int i = 0; i < 420; i++)
+        {
+            var p = new Vector3(Dice.In(-24, 20), .1f, Dice.In(-9, 7)); p.Y = Pieces.Ground(p.X, p.Z) + .05f; var turn = Quaternion.CreateFromYawPitchRoll(Dice.In(0, 6), 0, 0);
+            int k = i % 4 == 0 || i % 9 > 3 ? Works.Rock(p, Dice.In(.05f, .2f), Stuff.Brick) : i % 4 == 1 ? Works.Block(p, new(Dice.In(.3f, 1), .03f, Dice.In(.2f, .6f)), turn, Stuff.Plywood, 1) : Works.Beam(p, p + Vector3.Transform(Vector3.UnitX, turn) * Dice.In(.5f, 2.4f), .09f, .04f, Stuff.Lumber, 1); Pieces.All[k].State = Pieces.Mode.Rest;
+        }
+        Puffs.Fill(new(0, 7, -3), new(24, 8, 20), 2600); Puffs.Rain(700);
+        Ready();
+    }
+
+    Pieces.Body Car(string name, Vector3 at, float yaw, Vector3 paint, float mass, float lift)
+    {
+        var size = Props.Size(name); var half = (size.Max - size.Min) * .5f; at.Y = .05f + half.Y; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
+        var body = new Pieces.Body { At = at, Was = at, Turn = turn, Turned = turn, Half = half * new Vector3(.92f, 1, .96f), Mass = mass, Lift = lift, Free = false };
+        Pieces.Bodies.Add(body); var offset = Matrix4x4.CreateTranslation(0, -half.Y, 0); Carried.Add((body, Props.Add(name, offset * body.Pose(1), paint, .8f, name.StartsWith("pickup") ? "lit" : "", name.StartsWith("pickup") ? 9 : 0), offset)); return body;
+    }
+
+    protected override void Act(float t)
+    {
+        // Until the cut the tyres hold. After it the wind decides.
+        foreach (var b in Pieces.Bodies) if (t > (b == _truck ? 1.46f : .8f)) b.Free = true;
+        if (_truck.Hit > 6) for (int i = 0; i < 34; i++) { float a = Dice.In(0, 6.28f); var d = new Vector3(Cos(a), 0, Sin(a)); if (i % 2 == 0) Puffs.Add(_truck.At with { Y = .4f } + d * 1.6f, d * Dice.In(4, 9) + new Vector3(0, 1, 0), .6f, 2.6f, 1.6f, new(.36f, .31f, .25f), .5f); else Puffs.Spray(_truck.At with { Y = .2f } + d * 1.4f, d * Dice.In(3, 8) + new Vector3(0, Dice.In(2, 6), 0), .25f, 14); }
+        if (_truck.Hit > 2.5f) { Puffs.Sparks(_truck.At - new Vector3(0, .7f, 0), _truck.Speed * .5f, 8, 60, .9f); for (int i = 0; i < 5; i++) Puffs.Add(_truck.At + Dice.Ball(), _truck.Speed * .4f + Dice.Ball() * 2, .7f, 2.4f, 1.5f, new(.36f, .30f, .23f), .5f); }
+        if (t > .2f && Tick % 3 == 0) Puffs.Add(new(Dice.In(-22, 8), Dice.In(.3f, 2), Dice.In(-9, 0)), new(4, 2, 0), 1.6f, 4.5f, 2.2f, new(.37f, .29f, .21f), .34f);
+        if (t is > .9f and < 1.5f && Tick % 5 == 0) Puffs.Sparks(new(14, 8.6f, -6.5f), new(3, 1, 1), 9, 26, 1.3f);
+        Bolt = new(200, -500, 0, Flash(t, 3.1f) * .5f); Power = 0;
+    }
+
+    protected override void Lamps(float t, List<LocalLight> lights)
+    {
+        for (int s = -1; s <= 1; s += 2) { var p = _truck.At + Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), _truck.Turn); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 80, 36, Vector3.Transform(new(0, -.06f, 1), _truck.Turn), .10f, .42f)); }
+    }
+
+    public override (Vector3, Vector3, float) Camera(float t)
+    {
+        // Hand-held, follows the truck with a delay.
+        float k = Smooth(0, 5.5f, t); var look = Vector3.Lerp(new(-1.2f, 2.0f, -5), _truck.At, .72f * Smooth(1.2f, 2.4f, t)); look.Y = Min(look.Y, 6.5f) + .3f; look.X = Clamp(look.X, -6, 7);
+        return (Vector3.Lerp(new(-4.4f, 1.2f, 7.4f), new(-6.8f, 1.5f, 11), k), look, 56);
+    }
+}

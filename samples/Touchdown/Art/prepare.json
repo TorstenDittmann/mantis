@@ -1,0 +1,226 @@
+{
+  "globals": {
+    "vortex": [
+      0,
+      -700,
+      60,
+      -40
+    ],
+    "storm": [
+      110,
+      260,
+      78,
+      520
+    ],
+    "windclock": [
+      0,
+      0
+    ],
+    "dust": [
+      62,
+      1
+    ],
+    "sunward": [
+      -0.7,
+      0.35,
+      -0.6,
+      1
+    ],
+    "suncolor": [
+      0.52,
+      0.5,
+      0.46
+    ],
+    "hazecolor": [
+      0.3,
+      0.345,
+      0.37,
+      0.00035
+    ],
+    "dustcolor": [
+      0.34,
+      0.25,
+      0.18
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "soaked": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "grunge": "2d"
+  },
+  "surfaces": {
+    "sky": {
+      "source": "sky.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "photograph": "color"
+      }
+    },
+    "air": {
+      "source": "air.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "gas": "3d"
+      }
+    },
+    "solid": {
+      "source": "solid.glsl",
+      "vertex": "sized.glsl",
+      "parameters": {
+        "skina": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "skinb": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "traits": [
+          1,
+          0,
+          1,
+          0
+        ],
+        "wear": [
+          1,
+          0,
+          1,
+          0
+        ]
+      },
+      "textures": {
+        "fronts": "color",
+        "frontn": "2d",
+        "backs": "color",
+        "backn": "2d"
+      }
+    },
+    "land": {
+      "source": "land.glsl",
+      "parameters": {
+        "skina": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "skinb": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "sort": [
+          1,
+          0.5,
+          1,
+          0
+        ]
+      },
+      "textures": {
+        "fronts": "color",
+        "frontn": "2d",
+        "backs": "color",
+        "backn": "2d"
+      }
+    },
+    "pane": {
+      "source": "pane.glsl",
+      "vertex": "sized.glsl",
+      "parameters": {
+        "room": [
+          4,
+          3,
+          5,
+          1
+        ]
+      },
+      "textures": {
+        "goods": "color"
+      }
+    },
+    "sign": {
+      "source": "sign.glsl",
+      "vertex": "sized.glsl",
+      "parameters": {
+        "sort": [
+          0
+        ]
+      },
+      "textures": {
+        "letters": "color",
+        "tubes": "color"
+      }
+    },
+    "lamp": {
+      "source": "lamp.glsl"
+    },
+    "prop": {
+      "source": "prop.glsl",
+      "parameters": {
+        "sort": [
+          0,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "leaf": {
+      "source": "leaf.glsl",
+      "vertex": "bend.glsl",
+      "parameters": {
+        "sway": [
+          8,
+          0.0001,
+          0.9,
+          0.08
+        ]
+      }
+    },
+    "puff": {
+      "source": "puff.glsl",
+      "vertex": "card.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "gas": "3d"
+      }
+    },
+    "spark": {
+      "source": "spark.glsl",
+      "vertex": "streak.glsl",
+      "lighting": "unlit"
+    },
+    "scrap": {
+      "source": "scrap.glsl"
+    },
+    "rain": {
+      "source": "rain.glsl",
+      "vertex": "drops.glsl",
+      "lighting": "unlit"
+    },
+    "arc": {
+      "source": "arc.glsl",
+      "vertex": "reach.glsl",
+      "lighting": "unlit"
+    },
+    "bead": {
+      "source": "bead.glsl",
+      "vertex": "streak.glsl",
+      "lighting": "unlit"
+    }
+  },
+  "license": "Original shader functions by the project authors, MIT"
+}
