@@ -110,6 +110,8 @@ static class Dsp
         return x;
     }
     public static double Peak(this double[] x) { double p = 0; foreach (double v in x) p = Max(p, Abs(v)); return p; }
+    /// <summary>Take away what is too low to hear, where there is any. It moves nothing but the speaker, and a reverb piles it up until the limiter has no room left.</summary>
+    public static double[] Steady(this double[] x) { double all = 0, deep = 0; foreach (double v in x) all += v * v; foreach (double v in ((double[])x.Clone()).Low(18).Low(18)) deep += v * v; return deep < .01 * all ? x : x.High(24); }
     public static double[] Level(this double[] x, double peak) { double p = x.Peak(); return p > 0 ? x.Scale(peak / p) : x; }
     /// <summary>The loudest stretch of the given length, as a root mean square.</summary>
     public static double Loudest(this double[] x, double seconds)
@@ -283,7 +285,7 @@ sealed class Book(string folder, string[] only)
     /// <summary>Several takes of a mono sound. Each is brought to the same loudness, and no peak passes -1 dB.</summary>
     public void Takes(string name, int count, Func<int, Dice, double[]> make, double loudness = -16, double quality = 4, int rate = 48000)
     {
-        if (Wants(name)) for (int k = 0; k < count; k++) { int take = k; _work.Add(($"{name}_{take}", () => Save($"{name}_{take}", [Trim(make(take, new(Dice.Seed($"{name}/{take}"))))], loudness, .08, quality, rate))); }
+        if (Wants(name)) for (int k = 0; k < count; k++) { int take = k; _work.Add(($"{name}_{take}", () => Save($"{name}_{take}", [Trim(make(take, new(Dice.Seed($"{name}/{take}"))).Steady())], loudness, .08, quality, rate))); }
     }
     /// <summary>One stereo sound, such as a bed or a stem. Level is the gain, or null to bring it to the loudness.</summary>
     public void Wide(string name, Func<Dice, Stereo> make, double? loudness = -20, double quality = 4, int rate = 48000)
