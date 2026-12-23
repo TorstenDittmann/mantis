@@ -65,4 +65,4 @@ Rules that keep the pieces apart:
 - Everything is namespace `MantisProject` and `internal`, with short doc comments in plain English and single-file C# tools.
 - Something happened? Call `world.Say("clash", at, direction, strength, who)`. Sound, effects, rumble and camera listen.
 - `Studio.cs` explains the variables that start the game in any place, such as `OATH_STAGE=hall`.
-- After a change, `mantis run --project samples/Oathbreaker --verify` and both ways of `Art/story/walk.cs` must pass, and `Art/story/looks.cs` must find no shader that comes late.
+- After a change, `mantis run --project samples/Oathbreaker --verify` and both ways of `Art/story/walk.cs` must pass, `Art/story/looks.cs` must find no shader that comes late, and `Art/starts.cs` must find no type that fails when it starts first. A browser starts types in another order than a PC.

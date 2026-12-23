@@ -331,7 +331,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
         bool danger = world.Foes.Any(f => f.Alive && f.Mind != null && Vector3.Distance(f.Feet, feet) < 7);
         foreach (var (name, at, yaw) in Braziers)
         {
-            if (Vector3.Distance(at, feet) > RestReach || danger || hero.Doing != MantisProject.Doing.Free) continue;
+            // Not again while the word that he has rested is still there.
+            if (Vector3.Distance(at, feet) > RestReach || danger || hero.Doing != MantisProject.Doing.Free || Clock - RestedAt < 180) continue;
             Offer = "Rest"; if (!use) return;
             RestHere(name); return;
         }

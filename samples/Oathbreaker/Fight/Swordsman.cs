@@ -105,13 +105,11 @@ internal static class Swordsman
         ],
     };
 
-    private static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .09f), new(0, .26f, .09f), .19f);
-
     /// <summary>The shield itself, thrown forward out of a guard. It hurts little and takes the balance.</summary>
     public static readonly Move Bash = new("bash", 32)
     {
         Cost = 15, Next = 17, Free = 20, Aim = 8, Turn = 12, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [new(8, 12, 6, 30) { With = ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .05f), new(9, .60f), new(16, .74f)],
+        Cuts = [new(8, 12, 6, 30) { With = Blows.ShieldFace, Stop = 5, Push = 1.1f, Traits = Traits.NoParry }], Way = [new(2, .05f), new(9, .60f), new(16, .74f)],
         Steps = [new(Foot.Left, 0, 8, .11f, .34f, 4), new(Foot.Right, 6, 17, -.15f, -.22f, -40)],
         Keys =
         [
@@ -236,7 +234,7 @@ internal static class Swordsman
     /// <summary>The end of a foe who has no strength left: the rim of the shield under the chin, and then the sword down through the shoulder.</summary>
     public static readonly Move Finish = new("finish", 108)
     {
-        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (35, 50), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 31, 41, .17f, .42f, 8), new(Foot.Right, 82, 94, -.15f, -.22f, -40)],
+        Aim = 0, Safe = (0, 98), Next = 96, Free = 96, Trail = (35, 50), Steps = [new(Foot.Left, 2, 11, .14f, .36f, 8), new(Foot.Right, 17, 27, -.20f, -.32f, -58), new(Foot.Left, 31, 41, .17f, .42f, 8), new(Foot.Right, 80, 92, -.15f, -.22f, -40), new(Foot.Left, 93, 105, .15f, .17f, 8, .05f)],
         Notes = [new(8, "swing", .7f, Rig.Shield), new(12, "bash", 1.2f, Rig.Shield), new(37, "swing", 1.6f, Rig.Sword)],
         Keys =
         [
@@ -328,7 +326,7 @@ internal static class Swordsman
 
     public static readonly Kind Kind = new("knight")
     {
-        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Run = 1.8f, Stroll = 1.5f, Sprint = 4.8f, Turning = 5.5f, Thrust = (10, 15), Stand = Weight.Stand, Calm = Weight.Calm, Dash = Weight.Dash, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .70f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
+        Scale = 1.05f, Broad = .055f, Bulk = new(.30f, .92f, .30f), Heavy = 1, Unstopped = true, Walk = 1.5f, Run = 1.8f, Stroll = 1.5f, Sprint = 4.8f, Turning = 5.5f, Thrust = (10, 15), Stand = Weight.Stand, Calm = Weight.Calm, Dash = Weight.Dash, Feet = Weight.Feet, CalmFeet = Weight.CalmFeet, Health = 100, Mail = .70f, Stamina = 100, StaminaBack = 42, Stance = 70, Weight = 1, Skin = Stuff.Steel, Flasks = 4, BrokenFor = 108, ParryFor = 11,
         Moves = MantisProject.Kind.Book(Blows.Cut1, Blows.Cut2, Blows.Cut3, Blows.Heavy, Blows.Rush, Blows.Bash, Blows.Thrust, Blows.Answer, Plunge.Weigh(1, 1.15f, 1.15f), Dodge.Stretch(1.18f), Drink, Riposte with { Pair = new(Riposte, Run_Through, 1.02f, 31, 90) { Loose = 70 } }, Finish with { Pair = new(Finish, Cut_Down, 1.16f, 41, 90) { Loose = 44, Throws = new(1.9f, -.4f, 1.3f) } },
             Stake with { Pair = new(Stake, Strigoi.Staked, .70f, 27, 200) { Loose = 58, Lies = true, Throws = new(0, 0, .2f) } }, Ambush with { Pair = new(Ambush, Taken, .72f, 21, 90) { Loose = 47, Behind = true, Throws = new(.2f, 0, 1.6f) } }),
         Openers = new Dictionary<(Act, When), string>

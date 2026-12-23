@@ -53,7 +53,7 @@ internal static class Radu
     /// <summary>The third time he does not cut.</summary>
     public static readonly Move Point = new("point", 84)
     {
-        Next = 62, Free = 64, Aim = 27, Turn = 7, Reach = 2.05f, Cuts = [new(28, 33, 20, 18) { Stop = 6, Push = .9f }], Way = [new(18, .02f), new(24, .10f), new(32, 1.30f), new(42, 1.42f)], Steps = [new(Foot.Right, 8, 18, -.15f, -.26f, -52), new(Foot.Left, 22, 31, .10f, .62f, 2), new(Foot.Right, 46, 60, -.14f, -.14f, -44)],
+        Next = 62, Free = 64, Aim = 27, Turn = 7, Reach = 2.05f, Cuts = [new(28, 33, 20, 18) { Stop = 6, Push = .9f }], Way = [new(18, .02f), new(23, .10f), new(34, 1.29f), new(46, 1.42f)], Steps = [new(Foot.Right, 8, 18, -.15f, -.26f, -52), new(Foot.Left, 22, 31, .10f, .62f, 2), new(Foot.Right, 26, 41, -.15f, -.36f, -50, .03f), new(Foot.Right, 50, 63, -.14f, -.14f, -44)],
         Keys =
         [
             new(0) { Hips = V(-.04f, .910f, .07f), Chest = V(-56, 2, 5), Grip = V(-.53f, 1.26f, .06f), Tip = V(-.80f, .34f, -.46f) },
@@ -71,8 +71,8 @@ internal static class Radu
     /// <summary>He slides over the floor as if it were ice, low, and the sabre comes up from below.</summary>
     public static readonly Move Glide = new("glide", 104)
     {
-        Next = 74, Free = 78, Aim = 34, Turn = 6, Reach = 1.55f, Then = [(Act.Light, "answer")], Steady = (22, 52), Notes = [new(30, "whoosh", 1, Rig.Chest)], Cuts = [new(43, 50, 22, 26) { Heft = Heft.Heavy, Stop = 6, Push = 1.1f }], Way = [new(26, -.05f), new(32, .20f), new(46, 3.0f), new(58, 3.3f)],
-        Steps = [new(Foot.Right, 6, 18, -.17f, -.34f, -54), new(Foot.Left, 29, 45, .13f, .46f, 4, .03f), new(Foot.Right, 50, 64, -.14f, .02f, -40)],
+        Next = 74, Free = 78, Aim = 34, Turn = 6, Reach = 1.55f, Then = [(Act.Light, "answer")], Steady = (22, 52), Notes = [new(30, "whoosh", 1, Rig.Chest)], Cuts = [new(43, 50, 22, 26) { Heft = Heft.Heavy, Stop = 6, Push = 1.1f }], Way = [new(26, -.05f), new(31, .20f), new(48, 2.95f), new(62, 3.3f)],
+        Steps = [new(Foot.Right, 6, 18, -.17f, -.34f, -54), new(Foot.Left, 29, 45, .13f, .46f, 4, .03f), new(Foot.Right, 31, 48, -.17f, -.36f, -52, .03f), new(Foot.Right, 56, 70, -.14f, .02f, -40)],
         Keys =
         [
             new(14) { Hips = V(-.04f, .840f, -.08f), Pelvis = V(-40, 9, 0), Chest = V(-64, 18, 4), Grip = V(-.44f, .98f, -.20f), Tip = V(-.34f, -.10f, -.93f) },
