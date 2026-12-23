@@ -10,6 +10,8 @@ namespace MantisProject;
 internal static class Blows
 {
     private static Vector3 V(float x, float y, float z) => new(x, y, z);
+    // These moves use nothing of Swordsman, which uses them: a browser starts the two types in the other order.
+    public static readonly Edge ShieldFace = new(Rig.Shield, new(0, -.20f, .09f), new(0, .26f, .09f), .19f);
 
     /// <summary>From the right shoulder down across the body.</summary>
     public static readonly Move Cut1 = new("cut1", 94)
@@ -125,7 +127,7 @@ internal static class Blows
     public static readonly Move Bash = new("bash", 60)
     {
         Cost = 16, Next = 33, Free = 37, Aim = 14, Turn = 9, Reach = .95f, Then = [(Act.Light, "cut1"), (Act.Heavy, "heavy")],
-        Cuts = [Swordsman.Bash.Cuts[0] with { From = 14, To = 20, Damage = 13, Stance = 52, Stop = 11, Push = 1.7f, Flings = 1.8f }], Way = [new(6, -.03f), new(17, .66f), new(27, .82f)],
+        Cuts = [new(14, 20, 13, 52) { With = ShieldFace, Stop = 11, Push = 1.7f, Flings = 1.8f, Traits = Traits.NoParry }], Way = [new(6, -.03f), new(17, .66f), new(27, .82f)],
         Steps = [new(Foot.Left, 4, 15, .12f, .40f, 4, .1f), new(Foot.Right, 28, 42, -.16f, -.24f, -40)],
         Keys =
         [
