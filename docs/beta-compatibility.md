@@ -1,6 +1,6 @@
 # Developer beta compatibility
 
-The 0.4.0-beta.11 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
+The 0.4.0-beta.12 testing scope is a C# game outside the engine checkout, a local stdio MCP server, headless simulation, and browser review. Both hosts now render through WebGPU. The platform notes below were recorded for beta.4 and have not all been rechecked on WebGPU. Use a stable .NET 11 SDK. The CLI is a framework-dependent .NET tool. A runtime by itself cannot build games.
 
 ## From beta.6
 
@@ -29,6 +29,17 @@ Games compile without changes. Rebuild with the updated SDK and run `mantis prep
 
 [Detail streaming](detail-streaming.md) and placing plants on worker threads are off until a game asks for them.
 
+## From beta.11
+
+Rebuild with the updated SDK. Games compile without changes. Run `mantis prepare` once for every game with prepared shaders, with the target you used before, or its export stops with a "stale" error. Four defaults change how a game behaves:
+
+- Enter now works as Jump in command games, as Space does, so it confirms menus.
+- Dynamic resolution counts late frames that it used to miss, so it can lower the scale sooner.
+- Rain reaches open ground that coarse terrain shadows used to keep dry.
+- Small meshes share larger GPU buffers. A game that streams small meshes for a long time can hold more memory than they need. `sharedChunkBytes` in the frame profile shows how much.
+
+[Live bounce light](live-light.md), [seasons](seasons.md), the [timeline](timeline.md) and [faces](faces.md) are off until a game uses them.
+
 ## Platform scope
 
 | Target | Beta scope | Evidence and remaining limits |
@@ -54,7 +65,7 @@ Stop running players and MCP servers. Keep the previous package. Back up the pro
 
 ```sh
 ./tools/mantis run --project Tidepool --seed 17 --verify --expect-complete --save previous.json
-dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.11 --allow-downgrade
+dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --version 0.4.0-beta.12 --allow-downgrade
 ./tools/mantis --version
 ./tools/mantis doctor --project Tidepool --json
 # Run ./tools/mantis prepare --project Tidepool here if the game has Art/prepare.json.
@@ -63,7 +74,7 @@ dotnet tool update Mantis.Cli.Local --tool-path ./tools --source ./packages --ve
 ./tools/mantis compare previous.json candidate.json
 ```
 
-NuGet sorts beta.11 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
+NuGet sorts beta.12 before dev.20 at the same numeric version. The explicit downgrade flag applies to this pinned transition. A new install in a fresh tools directory also works. Restart MCP after switching versions. Repeating check repairs incomplete generated SDK files after an interrupted build.
 
 ## Roll back without overwriting the candidate
 
