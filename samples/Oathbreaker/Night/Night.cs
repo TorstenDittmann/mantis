@@ -217,7 +217,7 @@ internal sealed class Night
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.5f, plain ? 6 : full ? 0 : 10) { HalfResolution = true };
         // Wet stone, polished tiles and black water mirror flames and windows.
         scene.Reflections = plain ? null : new ScreenReflections(.9f, 20, full ? 32 : 18, .4f, .62f) { VarySteps = true };
-        float smear = MathF.Max(.6f * _effects.Jolt, world.Staged != null ? .4f : 0); scene.MotionBlur = plain || Still || smear <= 0 ? null : new MotionBlur(smear);
+        float smear = MathF.Max(.42f * _effects.Jolt, world.Staged != null ? .4f : 0); scene.MotionBlur = plain || Still || smear <= 0 ? null : new MotionBlur(smear);
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
         scene.Grading = new ColorGrading(mood.Warmth, 0, mood.Contrast, mood.Saturation) { Lift = new(.002f, .004f, .010f) };
         scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
