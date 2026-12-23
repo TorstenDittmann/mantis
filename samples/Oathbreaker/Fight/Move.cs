@@ -20,6 +20,12 @@ internal sealed record Key(float At)
     public Vector3? Grip { get; init; }
     /// <summary>Where the blade points. Keep two keys less than 120 degrees apart, or the short way round is taken.</summary>
     public Vector3? Tip { get; init; }
+    /// <summary>
+    /// The sword arm the way the body feels it: where the grip is from the right shoulder, and where the blade points, both in the
+    /// frame of the chest. The arm then goes along with every turn of the trunk. As soon as one key of a move names them, the arm feels its way like this through all its keys.
+    /// </summary>
+    public Vector3? Hand { get; init; }
+    public Vector3? Point { get; init; }
     /// <summary>Where the edge points. Leave it out and the edge leads the way the tip moves.</summary>
     public Vector3? Edge { get; init; }
     /// <summary>The left fist, and the way its shield faces.</summary>
@@ -201,7 +207,7 @@ internal sealed class Film
     /// <summary>No key moves the head, so it is free to look at the foe.</summary>
     public bool Looks { get; }
 
-    public Film(Move move, in Pose rest, bool twoEdged)
+    public Film(Move move, Kind kind, Pose rest)
     {
         Move = move; int n = move.Length + 1; _poses = new Pose[n];
         var keys = move.Keys.OrderBy(k => k.At).ToArray();
@@ -218,7 +224,8 @@ internal sealed class Film
                 Hips = hips.At(t), Pelvis = pelvis.At(t), Chest = chest.At(t), Head = head.At(t), Grip = grip.At(t), Blade = blade.At(t),
                 Fist = fist.At(t), Board = board.At(t), ElbowR = elbows.At(t).X, ElbowL = elbows.At(t).Y
             };
-        Lead(twoEdged);
+        if (keys.Any(k => k.Hand != null || k.Point != null)) Bodily(keys, kind, rest);
+        Lead(kind.TwoEdged);
 
         Track Vectors(Func<Key, Vector3?> read, Vector3 rest) => new([.. Ends(keys.Where(k => read(k) != null).Select(k => (k.At, read(k)!.Value, k.Still)), rest)]);
         Spin Turns(IEnumerable<(float, Quaternion, bool)> given, Quaternion rest) => new([.. Ends(given, rest)]);
@@ -266,6 +273,21 @@ internal sealed class Film
             var way = Vector3.Normalize(b.Tip!.Value) - Vector3.Normalize(a.Tip!.Value); float speed = way.Length() / Max(1, b.At - a.At);
             return way * speed;
         }
+    }
+
+    // The arm as the chest carries it.
+    private void Bodily(Key[] keys, Kind kind, Pose rest)
+    {
+        int n = _poses.Length; var back = Quaternion.Conjugate(Turn.About(rest.Chest)); var last = n - 1;
+        Vector3 Own(Vector3 way) => Vector3.Transform(way, back); Vector3 hang = Own(rest.Grip - Skeleton.ShoulderR(rest, kind.Broad)), ahead = Own(Vector3.Transform(Vector3.UnitZ, rest.Blade));
+        Vector3 In(float at, Vector3 way) => Vector3.Transform(way, Quaternion.Conjugate(Turn.About(At(at).Chest)));
+        List<(float, Vector3, bool)> hands = [.. keys.Where(k => k.Hand != null || k.Grip != null).Select(k => (k.At, k.Hand ?? In(k.At, k.Grip!.Value - Skeleton.ShoulderR(At(k.At), kind.Broad)), k.Still))]; List<(float, Quaternion, bool)> points = []; var roll = Pose.Edge(ahead, -Vector3.UnitY);
+        var tips = keys.Where(k => k.Point != null || k.Tip != null).Select(k => (k.At, Vector3.Normalize(k.Point ?? In(k.At, k.Tip!.Value)), k.Still)).ToList(); if (tips.Count == 0 || tips[0].At > 0) tips.Insert(0, (0, ahead, false)); if (tips[^1].At < last) tips.Add((last, ahead, true));
+        if (hands.Count == 0 || hands[0].Item1 > 0) hands.Insert(0, (0, hang, false)); if (hands[^1].Item1 < last) hands.Add((last, hang, true));
+        // From key to key the blade takes the short way round and does not turn about itself.
+        foreach (var (at, tip, still) in tips) { roll = Quaternion.Normalize(Turn.Arc(Vector3.Transform(Vector3.UnitZ, roll), tip) * roll); points.Add((at, roll, still)); }
+        var hand = new Track([.. hands]); var point = new Spin([.. points]);
+        for (int t = 0; t < n; t++) { ref var p = ref _poses[t]; var chest = Turn.About(p.Chest); p.Grip = Skeleton.ShoulderR(p, kind.Broad) + Vector3.Transform(hand.At(t), chest); p.Blade = Quaternion.Normalize(chest * point.At(t)); }
     }
 
     // While it cuts, the edge follows the path of the blade exactly.

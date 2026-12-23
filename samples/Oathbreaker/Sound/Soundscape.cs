@@ -117,7 +117,7 @@ internal sealed class Soundscape
             if (!ReferenceEquals(move, now) || who.At < was) was = 0; _coils[who.Id] = (now, who.At); var kind = Kind(who.Id); int free = 1;
             foreach (var cut in now.Cuts)
             {
-                float force = cut.Damage / 20; int first = free, lands = cut.From + 2; free = cut.To + 1; if (cut.With != null) continue;
+                float force = cut.Damage / (who == world.Hero ? 28 : 20); int first = free, lands = cut.From + 2; free = cut.To + 1; if (cut.With != null) continue;
                 int pull = Math.Max(1, cut.From - 27); if (kind != Body.Flesh && first == 1 && cut.From >= 13 && was < pull && who.At >= pull) Play("strain", who.Middle, (who.Id == "hero" ? .5f : .38f) + .25f * Min(1.6f, force), 3.5f, 24, 1.12f - .1f * Min(2, force), .05f, 1, dull: 4000);
                 // While he holds a blow back, or falls toward it, its air has to wait too.
                 int waits = now.Charge.Most > 0 ? now.Charge.At : now.Falls; if (waits > 0 && waits < cut.From) first = waits + 1; int room = lands - first;
