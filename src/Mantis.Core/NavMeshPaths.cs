@@ -229,11 +229,12 @@ public sealed partial class NavMesh
     // both by walking around the point and by probing near it, where edges can differ by a rounding error.
     private bool Corner(Link link, bool high)
     {
-        if (link.CornerVersion != _version)
+        // A change of the ground makes new links in its tile and in those around it, which is as far as a corner looks.
+        if (!link.CornersKnown)
         {
             link.LoCorner = Test(link, false);
             link.HiCorner = Test(link, true);
-            link.CornerVersion = _version;
+            link.CornersKnown = true;
         }
         return high ? link.HiCorner : link.LoCorner;
 

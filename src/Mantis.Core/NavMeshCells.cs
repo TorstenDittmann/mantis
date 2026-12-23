@@ -32,8 +32,7 @@ public sealed partial class NavMesh
         public readonly float At = at, Lo = lo, Hi = hi;
         public readonly int Side = side;
         public readonly bool Climbs = climbs;
-        public int CornerVersion = -1;
-        public bool LoCorner, HiCorner;
+        public bool CornersKnown, LoCorner, HiCorner;
     }
 
     // Split every walking height inside the tile into rectangles where the grown solids leave room to stand.
