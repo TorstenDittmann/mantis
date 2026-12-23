@@ -16,6 +16,10 @@ public static unsafe partial class Api
         public readonly Stack<UniformChunkBuffer> UniformPool = [];
         public Submitter? Submitter;
         public uint StagingChunk = SmallStagingChunk;
+        // Upload chunks that are mapped and ready, and those that could not be mapped again. Lock the pool to use either.
+        public readonly List<StagingChunkBuffer> StagingPool = [], StagingFailed = [];
+        public long StagingBytes;
+        public int StagingMapping;
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
         public long MaxStorageBinding = 128 << 20;
@@ -206,7 +210,7 @@ public static unsafe partial class Api
         public bool WindowFrame;
         public Device Device = null!;
         public nint Encoder;
-        public readonly List<(nint Buffer, nint Memory, uint Capacity, uint Used)> Staging = [];
+        public readonly List<StagingChunkBuffer> Staging = [];
         public readonly UniformStage VertexUniforms = new(), FragmentUniforms = new();
         public UniformChunkBuffer? Uniforms;
         public int UniformUsed;
@@ -235,6 +239,8 @@ public static unsafe partial class Api
         // What the encoder already has bound. Draws of one mesh share its buffers.
         public readonly (nint Buffer, uint Offset)[] VertexBuffers = new (nint, uint)[8];
         public (nint Buffer, uint Offset, GPUIndexElementSize Size) IndexBuffer;
+        // The bind groups in place, with their dynamic offsets. A stage has at most four uniform slots.
+        public readonly (nint Group, uint A, uint B, uint C, uint D)[] BoundGroups = new (nint, uint, uint, uint, uint)[4];
     }
 
     private sealed class CopyPass

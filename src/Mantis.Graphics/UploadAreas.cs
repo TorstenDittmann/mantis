@@ -283,7 +283,7 @@ public partial class GpuHost
                 area.Work.Start();
             }
             foreach (var key in area.Work.Held)
-                if (_visible.Add(key) && _buffers.TryGetValue(key, out var held))
+                if (FirstUse(key, out bool there, out var held) && there)
                 {
                     GeometryBytes += held.Bytes;
                     if (key is GeometryStore { Dropped: not null, Resident: true } store) _dropping.Add(store);
@@ -329,9 +329,11 @@ public partial class GpuHost
     private bool SendBuffer(AreaItem item, ref int size, ref int left)
     {
         object key = item.Source!;
-        if (_visible.Contains(key) || _buffers.ContainsKey(key) || item.Sent == 0 && Restore(key, item.Revision, out _))
+        bool there = _visible.Contains(key) || _buffers.ContainsKey(key);
+        GeometryUpload held = default;
+        if (there || item.Sent == 0 && Restore(key, item.Revision, out held))
         {
-            if (_visible.Add(key)) GeometryBytes += _buffers[key].Bytes;
+            if (!there || FirstUse(key, out _, out held)) GeometryBytes += held.Bytes;
             if (item.Handle != 0) ReleaseGPUBuffer(_device, item.Handle);
             return true;
         }
@@ -347,8 +349,7 @@ public partial class GpuHost
         left -= bytes;
         item.Sent += bytes;
         if (item.Sent != item.Bytes) return false;
-        _buffers.Add(key, new(item.Handle, item.Revision, item.Bytes, item.Form is GeometryForm form ? form : default));
-        _visible.Add(key);
+        _buffers.Add(key, new(item.Handle, item.Revision, item.Bytes, item.Form is GeometryForm form ? form : default) { Used = _uploads });
         GeometryBytes += item.Bytes;
         return true;
     }

@@ -32,7 +32,11 @@ public partial class GpuHost
     }
 
     private List<Batch>? _preload;
-    private readonly record struct GeometryUpload(nint Handle, ulong Revision, int Bytes, GeometryForm Form = default);
+    private record struct GeometryUpload(nint Handle, ulong Revision, int Bytes, GeometryForm Form = default)
+    {
+        /// <summary>The last upload that used the buffer. See <see cref="FirstUse"/>.</summary>
+        public ulong Used;
+    }
 
     // An idle upload holds its source weakly. A game that hands over a new array every frame, as an interface does,
     // would otherwise fill the whole budget with buffers that nothing can draw again. SweepUploads releases those.
