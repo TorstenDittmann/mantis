@@ -45,7 +45,7 @@ internal sealed class Pack
         _noises.Clear(); _noises.AddRange(_told); _told.Clear(); var hero = _world.Hero;
         foreach (var cue in _world.Cues)
         {
-            float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
+            float far = cue.Name switch { "step" => 1 + 11 * Max(0, cue.Strength - .35f), "land" => 5 + 5 * cue.Strength, "swing" => 6, "clash" or "parry" or "clang" => 16, "hit" => 11, "bell" => 90, "gate" => 40, "door" => 12, "bones" => 3 + 11 * cue.Strength, "rubble" => 25, "drink" or "heal" => 4, _ => 0 };
             if (far > 0 && (cue.Who == hero.Id || cue.By == hero.Id || cue.Who == null)) _noises.Add(new(cue.At, far, _tick));
         }
     }
@@ -103,16 +103,22 @@ internal sealed class Pack
     /// <summary>Whether a straight walk leads there.</summary>
     public bool Straight(Vector3 from, Vector3 to) => Map.Walkable(from, to);
 
+    private readonly HashSet<PhysicsBox> _before = [], _after = []; private readonly SortedDictionary<(int, int), (Vector3 Min, Vector3 Max)> _soiled = [];
+    private void Soil(PhysicsBox box)
+    {
+        if (box.Center.Y < -500) return; var cell = ((int)Floor(box.Center.X / 5), (int)Floor(box.Center.Z / 5)); _soiled[cell] = _soiled.TryGetValue(cell, out var b) ? (Vector3.Min(b.Min, box.Min), Vector3.Max(b.Max, box.Max)) : (box.Min, box.Max);
+    }
+
     private void Walk()
     {
-        var solids = _world.Level.Solids;
-        for (int i = 0; i < _solids.Length && i < solids.Count; i++)
-            if (_solids[i] != solids[i])
-            {
-                // A pillar fell or a door opened.
-                Vector3 min = Vector3.Min(_solids[i].Min, solids[i].Min), max = Vector3.Max(_solids[i].Max, solids[i].Max); if (solids[i].Center.Y < -500) (min, max) = (_solids[i].Min, _solids[i].Max); else if (_solids[i].Center.Y < -500) (min, max) = (solids[i].Min, solids[i].Max);
-                _solids[i] = solids[i]; _map!.Update(PhysicsBox.FromBounds(min, max), CollectionsMarshal.AsSpan(solids), CollectionsMarshal.AsSpan(_world.Level.Ramps));
-            }
+        var solids = _world.Level.Solids; _before.Clear(); _after.Clear();
+        for (int i = 0; i < _solids.Length && i < solids.Count; i++) if (_solids[i] != solids[i]) { _before.Add(_solids[i]); _after.Add(solids[i]); _solids[i] = solids[i]; }
+        if (_after.Count > 0)
+        {
+            // A pillar fell or a door opened. Rubble settles as many small boxes, most of them where they were, so only the ground that really changed is drawn again, a few metres at a time.
+            foreach (var box in _before) if (!_after.Contains(box)) Soil(box); foreach (var box in _after) if (!_before.Contains(box)) Soil(box);
+        }
+        for (int n = 0; n < 2 && _soiled.Count > 0; n++) { var (cell, bounds) = _soiled.First(); _soiled.Remove(cell); _map!.Update(PhysicsBox.FromBounds(bounds.Min, bounds.Max), CollectionsMarshal.AsSpan(solids), CollectionsMarshal.AsSpan(_world.Level.Ramps)); }
         _gone.Clear(); foreach (var (who, id) in _walkers) if (who.Alive) _crowd!.Place(id, who.Feet); else { _crowd!.Remove(id); _gone.Add(who); }
         foreach (var who in _gone) { _walkers.Remove(who); _goals.Remove(who); }
         _crowd!.Step();

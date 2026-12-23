@@ -94,11 +94,19 @@ internal sealed class Bodies
 {
     private readonly Dictionary<Fighter, (SkinPose Whole, SkinPose Mid, SkinPose Far)[]> _poses = [];
     /// <summary>Models by the name of the kind. A kind without one shows the jointed figure.</summary>
-    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = Brothers.Suit, ["toma"] = Brothers.Suit, ["matei"] = Brothers.Suit, ["radu"] = () => Suit.Of("radu", Suit.Tarnish.Raven).Model };
+    public static readonly Dictionary<string, Func<SkinnedModel>> Models = new() { ["knight"] = () => Suit.Of("knight").Model, ["strigoi"] = () => Wardrobe.Shared.Body("strigoi", Frame.Strigoi), ["ilie"] = () => Relics.Suit("ilie"), ["matei"] = () => Relics.Suit("matei"), ["toma"] = () => Relics.Suit("toma"), ["radu"] = () => Suit.Of("radu", Suit.Tarnish.Raven).Model,
+        ["thrall-hook"] = () => Wardrobe.Shared.Body("thrall-hook", Frame.Plain), ["thrall-fork"] = () => Wardrobe.Shared.Body("thrall-fork", Frame.Plain), ["thrall-torch"] = () => Wardrobe.Shared.Body("thrall-torch", Frame.Plain) };
+    /// <summary>
+    /// What every surface of a body is made with. A body that burns has holes, and only the pass after the world can cut them. There it still has
+    /// to hide what lies behind it.
+    /// </summary>
+    public static readonly MaterialState Solid = new() { DepthWrite = true };
+    /// <summary>The pass in which a body or its cloak shows itself.</summary>
+    public static RenderPass Shown(float ash) => ash > .3f ? RenderPass.Transparent : RenderPass.Color;
     /// <summary>The kinds whose model holds no weapon yet. They get a plain sword and shield.</summary>
     public static readonly HashSet<string> Unarmed = [];
     /// <summary>Cloaks by the name of the kind.</summary>
-    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["radu"] = Drape.Lord };
+    public static readonly Dictionary<string, Drape> Cuts = new() { ["knight"] = Drape.Knight, ["radu"] = Drape.Lord, ["matei"] = Relics.Shroud, ["toma"] = Relics.Vestment };
     private readonly Dictionary<Fighter, Cloak> _cloaks = [];
 
     /// <summary>Everybody's cloak hangs still again.</summary>
@@ -107,16 +115,22 @@ internal sealed class Bodies
     /// <summary>Let the cloaks swing after everybody moved.</summary>
     public void Tick(World world, Mantis.Core.WindField wind)
     {
+        _swinging.Clear();
         foreach (var fighter in world.Fighters)
         {
-            if (!Cuts.TryGetValue(fighter.Kind.Name, out var cut)) continue;
+            if (!Cuts.TryGetValue(fighter.Kind.Name, out var cut)) continue; float far = Vector3.Distance(fighter.Feet, world.Hero.Feet);
+            // Nobody sees the cloak of somebody in another part of the castle. It hangs anew when the knight comes near.
+            if (far > Seen) { _cloaks.Remove(fighter); continue; }
             if (!_cloaks.TryGetValue(fighter, out var cloak)) _cloaks[fighter] = cloak = new(cut);
-            cloak.Tick(fighter, wind);
+            if (far > Swings) cloak.Tick(fighter, wind, false); else _swinging.Add((cloak, fighter));
         }
+        // Every cloak minds only its own, so they can swing at the same time.
+        if (_swinging.Count == 1) _swinging[0].Item1.Tick(_swinging[0].Item2, wind); else Parallel.ForEach(_swinging, c => c.Item1.Tick(c.Item2, wind));
     }
+    private readonly List<(Cloak, Fighter)> _swinging = []; private const float Swings = 24;
 
     /// <summary>Everything that is drawn for a kind, posed by the same bones.</summary>
-    public static SkinPose[] Of(Kind kind, SkinningMode mode) => [.. Parts(kind).Select(m => m.CreatePose(mode))];
+    public static SkinPose[] Of(Kind kind, SkinningMode mode, bool fine = true) => [.. Parts(kind).Select(m => (!fine && Suit.Lesser.TryGetValue(m, out var less) ? less.Mid : m).CreatePose(mode))];
 
     private static SkinnedModel[] Parts(Kind kind)
     {
@@ -133,7 +147,7 @@ internal sealed class Bodies
         if (_poses.Count > 0 && !_poses.ContainsKey(world.Hero)) _poses.Clear();
         foreach (var fighter in world.Fighters)
         {
-            var place = fighter.PlacementAt(blend); float far = eye is { } from ? Vector3.Distance(place.Translation, from) : 0; if (far > Seen) continue;
+            var place = fighter.PlacementAt(blend); float far = eye is { } from ? Vector3.Distance(place.Translation, from) : 0; if (far > Seen || fighter.Ash >= 1) continue;
             if (!_poses.TryGetValue(fighter, out var poses))
                 _poses[fighter] = poses = [.. Parts(fighter.Kind).Select(m =>
                 {
@@ -144,11 +158,12 @@ internal sealed class Bodies
             bool shades = far < Shaded && !Shade.Leads(fighter);
             foreach (var (whole, mid, last) in poses)
             {
-                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, Vector4.One, passes); }
+                void Show(SkinPose pose, RenderPass passes) { pose.Blend(fighter.BonesBefore, fighter.Bones, blend); pose.AddTo(scene, place, new(1, 1, 1, 1 - fighter.Ash), passes); }
                 var chosen = far < Near ? whole : far < Middle ? mid : last;
-                if (chosen == last) Show(last, shades ? RenderPass.Both : RenderPass.Color); else { Show(chosen, RenderPass.Color); if (shades) Show(last, RenderPass.Shadow); }
+                var seen = Shown(fighter.Ash);
+                if (chosen == last && shades && seen == RenderPass.Color) Show(last, RenderPass.Both); else { Show(chosen, seen); if (shades && seen == RenderPass.Color) Show(last, RenderPass.Shadow); }
             }
-            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend);
+            if (_cloaks.TryGetValue(fighter, out var cloak)) cloak.Draw(scene, blend, far < Near, fighter.Ash);
             Flask.Draw(scene, fighter, blend);
         }
     }

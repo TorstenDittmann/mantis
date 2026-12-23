@@ -209,6 +209,14 @@ static class Steel
 
     // ---------------------------------------------------------------- armour that walks
 
+    /// <summary>A gauntlet takes hold of an edge of stone: leather slaps, plates follow, and a little of the edge crumbles.</summary>
+    public static double[] Grab(Dice dice)
+    {
+        var y = Dsp.New(.6); y.Mix(Weight(dice, 190, 95, .016, .09, .9), 0, .8).Mix(Dsp.Pink(.09, dice).Band(dice.Between(650, 950), .7).Shape(t => Exp(-t / .013)).Level(1), 0, .8);
+        for (int i = 0; i < 4; i++) y.Mix(Dsp.Ring(Chatter(dice, .012, 1 + dice.Pick(3), .004, .0001), .16, Plate(dice, 900 * Pow(2.6, dice.Unit()), .07, 40)).Level(1), .004 + .05 * dice.Unit(), dice.Between(.10, .30));
+        y.Mix(Ground.Grains(dice, .34, 260, 1100, 6500, .0022, t => Exp(-t / .10)).Level(1), .02, dice.Between(.12, .3)); return y.High(90).Low(9000).Fade(.0005, .08);
+    }
+
     /// <summary>The harness on one step: greaves, tassets and mail that settle one after another, and leather.</summary>
     public static double[] Harness(Dice dice, double hurry)
     {

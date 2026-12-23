@@ -8,6 +8,9 @@ namespace Mantis.Gpu;
 
 public static unsafe partial class Api
 {
+    // Software renderers filter with anisotropy a hundred times slower. This caps it for pictures taken on such a machine.
+    private static readonly int MostAnisotropy = int.TryParse(Environment.GetEnvironmentVariable("MANTIS_ANISOTROPY"), out int most) ? Math.Clamp(most, 1, 16) : 16;
+
     private static N.TextureFormat ToNative(GPUTextureFormat format) => format switch
     {
         GPUTextureFormat.R8G8B8A8Unorm => N.TextureFormat.RGBA8Unorm,
@@ -193,7 +196,7 @@ public static unsafe partial class Api
         // Anisotropy requires linear filtering throughout.
         bool linear = info.MinFilter == GPUFilter.Linear && info.MagFilter == GPUFilter.Linear &&
                       info.MipmapMode == GPUSamplerMipmapMode.Linear;
-        descriptor.MaxAnisotropy = (ushort)(info.EnableAnisotropy && linear ? Math.Clamp(info.MaxAnisotropy, 1, 16) : 1);
+        descriptor.MaxAnisotropy = (ushort)(info.EnableAnisotropy && linear ? Math.Clamp(info.MaxAnisotropy, 1, MostAnisotropy) : 1);
         nint handle = W.DeviceCreateSampler(owner.Handle, &descriptor);
         if (handle == 0) { Fail("wgpuDeviceCreateSampler failed."); return 0; }
         return Handle(new Sampler

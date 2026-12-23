@@ -16,6 +16,8 @@ internal sealed record Kind(string Name)
     public float Arms { get; init; } = 1;
     public float Legs { get; init; } = 1;
     public float Health { get; init; } = 100;
+    /// <summary>How much of the damage that its moves name it really does. A long duel needs a foe who does not end it in four blows. Half of it counts for the stance.</summary>
+    public float Might { get; init; } = 1;
     public float Stamina { get; init; } = 100;
     /// <summary>How much balance it has. Blows and parries take it, rest gives it back, and at nothing the body breaks open.</summary>
     public float Stance { get; init; } = 60;
@@ -28,6 +30,8 @@ internal sealed record Kind(string Name)
     public float Weight { get; init; } = 1;
     /// <summary>What the body is made of, for sound, sparks or blood, and for how a blade passes through it.</summary>
     public Stuff Skin { get; init; } = Stuff.Flesh;
+    /// <summary>Its body does not stay. It burns to ash when it has died.</summary>
+    public bool Undead { get; init; }
     public float Walk { get; init; } = 1.7f;
     public float Run { get; init; } = 4.1f;
     public float Sprint { get; init; } = 6.3f;

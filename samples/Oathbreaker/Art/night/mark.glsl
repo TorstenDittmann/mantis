@@ -1,4 +1,4 @@
-// Marks that lie on whatever solid the box holds: blood, boot prints in snow, ash and scars. Each pixel looks up the world behind it.
+// Marks that lie on whatever solid the box holds: blood, boot prints, ash and scars. Each pixel looks up the world behind it.
 // i.instance: kind plus seed, opacity, start in seconds, width by length. i.data: the center and the depth.
 float markCell(vec2 p, float seed, float thick) {
     // Drops of their own around the splash, fewer and smaller farther out.
@@ -49,12 +49,12 @@ void surface(inout Surface s, SurfaceInput i) {
         s.normal = normalize(up - (side * g.x + ahead * g.y) * 1.1);
         s.alpha = cover * smoothstep(.04, .30, t) * .96;
     } else if (kind <= 3) {
+        // A print presses down what is there, snow or wet stone, so it only shades the picture behind it.
         float t = markHeight(kind, p, seed), e = .06;
         vec2 g = vec2(markHeight(kind, p + vec2(e, 0.), seed), markHeight(kind, p + vec2(0., e), seed)) - t;
-        s.baseColor = vec3(.60, .65, .74) * (1. + .45 * min(t, 0.)) * (.93 + .14 * noise2(at.xz * 90.));
-        s.roughness = .85; s.occlusion = clamp(1. + .55 * t, .3, 1.);
-        s.normal = normalize(up - (side * g.x / wide + ahead * g.y) * 1.6);
-        s.alpha = cover * smoothstep(.03, .22, abs(t)) * .92;
+        float relief = clamp(-1.7 * dot(side * g.x / wide + ahead * g.y, sun.xyz), -.35, .30);
+        s.baseColor = vec3(0.); s.roughness = 1.; s.occlusion = 0.; s.alpha = cover * smoothstep(.03, .22, abs(t));
+        s.emissive = sceneColor(i.screen) * vec3(.94, .97, 1.) * clamp(1. + .46 * min(t, 0.) + .10 * max(t, 0.) + relief, .3, 1.35);
     } else if (kind == 4) {
         // Ash where a vampire burned away, with a few coals that still glow.
         float r = length(p), cloud = noise2(p * 3.5 + seed * 40.) * .6 + noise2(p * 11. + seed * 7.) * .4, t = smoothstep(.95, .25, r + (cloud - .5) * .9);
