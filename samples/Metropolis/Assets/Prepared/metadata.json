@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "107a3ec88c5c10d863e761bb9c04e45d12cbd55cf5fdf0e9033d15b44864a0fc",
+  "fingerprint": "e80abd2391668234e8b8610a1e2368a54f9ea9a580c0f3c075582cc343ee2d5d",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions for The Metropolis, MIT",
@@ -16,8 +16,8 @@
       "license": null
     },
     "city.glsl": {
-      "sha256": "0fce32b7531f5c33dacf0707de7085645bb80d6413c839ccfe7140a9ea52bb36",
-      "bytes": 1868,
+      "sha256": "8501baac9b2b0ee29a2a63f2cdd48c475525ef8a3f20ed9fb643e59c95b109d7",
+      "bytes": 2014,
       "license": null
     },
     "ground.glsl": {
@@ -42,13 +42,13 @@
     }
   },
   "files": {
-    "Prepared/1db32cdeb237808dc711dee5a7ec9b135f58b0cdcfc79fb408cfb050c638ca5c.surface": "48535e6ac2ae9a046b1381d4bb9ad0b542729b960cbdce0179f173f3c0615e7e",
-    "Prepared/2ad69c7d73d58ae7350d0843ebb6a4ab812618df94aa2b4604b5e4ef42947e78.surface": "93b2b42d7a1c4bfdc455c8ed5d5230bc4bce3f6da6a0bdccb7f40d8b16cf4d56",
-    "Prepared/30fae235dd9187c56e13078f4c0f7676b4419d7d9367cc1f820667eb56d8fe3b.surface": "8f6f7492433f15c78c612f2c53ddd41dfac5581503eb728a139c331d4eb9f0de",
-    "Prepared/5087107035be89ffd03c06edcfb5d582d526152d93b0003d8df9308b45757a1a.surface": "8ec04c5f077bfea4ccf51ed98c0bb6d07b8b0af90e31b88a637dc4f77297e49c",
-    "Prepared/9680ec1e3e863e632f93b4fd41bd31b2cd6bb9148aba62580782d8ad3e2f22a3.surface": "a5d845546922b29377d0732aa9c6615c7928217f392371ac8fccaa366643ea28",
-    "Prepared/bc1edeeb8831d3afe4713b91f8f0672e7c36808edf0d80c2342fa7a624019989.surface": "4621ecb8113058b06553f064dde69057ea5071e8ca3fb0350c49b3e08334d709",
-    "manifest.json": "f680543da7bee7b6b1e8511de70d57f8e88e957c5064e79ce521e39ed5c32ac8"
+    "Prepared/18ec24e07235acb0e5cfa2e8a56f398fbc5cd539c708dba57f70df9d41c7927c.surface": "2872fa81910657ab016961ddec39145a6bc20c5f69331ed38237dcffb26d66c8",
+    "Prepared/1d2583b7c5bb47cceab902494384e9ab6c7539693b92a875a55d07a2418dd3ad.surface": "82954ffa23a8adcfde4616a864d327423500ce6c2b7050f1679ecd73d22092ee",
+    "Prepared/571a7bb3cf9c961b6db0643b0e155693f9a7eb9de57d210ba22bce5c9d3ffb8e.surface": "cd3a3b617f67ddfcf52ea24e7fbac2e5666209909af61b93e28963b2fb10c6ce",
+    "Prepared/ad2679080d9050d98ea8fd7fb1ae6c283dfeab8ea8f227828785150f92943529.surface": "97989962306d10074061e642cac1dc7c385f87b1bd9e86c4410a45dad22cf6f5",
+    "Prepared/c638e55330e7253e335a83ba564e2adb4b28acd6145e84fdf0705b2450423da8.surface": "02ab923b62d140446c562f0f15abbc7697ae05f41178e1fd71b023391bb42804",
+    "Prepared/cb8b6876dcbe5ce2009bbea5d1be62f42336a154fe4d3680b80f8a2c00d5f698.surface": "86efdea562555e4c34b8d0cdca14f6446fb371713cce83bf8a9ea27639a1b9d8",
+    "manifest.json": "5d176be650be04c3ff6387b2c961dd8d31dc9f0b801a451ee53b39ff3dee7907"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"
