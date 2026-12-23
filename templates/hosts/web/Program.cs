@@ -299,7 +299,8 @@ internal static partial class Program
             ["defaults"] = game.Bindings.ToJson(),
             ["buttons"] = buttons,
             ["choices"] = choices,
-            ["escapePauses"] = game.EscapePauses
+            ["escapePauses"] = game.EscapePauses,
+            ["freePointer"] = game.FreePointer
         }.ToJsonString();
     }
 
@@ -384,6 +385,12 @@ internal static partial class Program
         return Stepped(_session.Game.Tick - before);
     }
 
+    private static (double X, double Y)? _pointer;
+
+    /// <summary>Where the free pointer of the next commands is, in halves of the view's height from its middle.</summary>
+    [JSExport]
+    public static void MovePointer(double x, double y, bool over) => _pointer = over ? (x, y) : null;
+
     [JSExport]
     public static int AdvanceCommands(int ticks, double x, double y, double lean,
         double mouseX, double mouseY, double stickX, double stickY, int held, int pressed, int released)
@@ -398,6 +405,13 @@ internal static partial class Program
             LookX = mouseX + stickX, LookY = mouseY + stickY,
             Pressed = (PlayerButtons)pressed, Released = (PlayerButtons)released
         };
+        if (_session.Game is CommandGame { FreePointer: true })
+        {
+            continuous = continuous with { LookX = _pointer?.X ?? 0, LookY = _pointer?.Y ?? 0, AbsoluteLook = _pointer != null };
+            first = continuous with { Lean = lean, Pressed = first.Pressed, Released = first.Released };
+            // The page sends one wheel step per call. Catch-up ticks must not repeat it.
+            continuous = continuous with { Lean = 0 };
+        }
         for (int i = 0; i < ticks; i++)
         {
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;

@@ -8,7 +8,8 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
-    const { buttons, current, escapePauses, render } = settings(game);
+    const { buttons, current, escapePauses, freePointer, render } = settings(game);
+    const pointer = freePointer ? point() : null;
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
     const editor = document.createElement('input');
@@ -49,6 +50,7 @@ export function bindCommands(canvas, game, host) {
         drag = null;
         padDown.clear();
         mouseX = mouseY = x = y = yaw = pitch = 0;
+        pointer?.leave();
         merge();
         pressed = 0;
         if (reset) released = 0;
@@ -104,10 +106,11 @@ export function bindCommands(canvas, game, host) {
 
     const key = action => Number(down.has(action));
     function advance(ticks) {
+        const zoom = pointer?.send() ?? 0;
         const tick = game.AdvanceCommands(ticks,
             clamp(x + key('Right') - key('Left')),
             clamp(y + key('Forward') - key('Backward')),
-            key('LeanRight') - key('LeanLeft'),
+            clamp(key('LeanRight') - key('LeanLeft') + zoom),
             mouseX, mouseY, yaw, pitch, held, pressed, released);
         pressed = released = mouseX = mouseY = 0;
         syncText();
@@ -182,7 +185,7 @@ export function bindCommands(canvas, game, host) {
         e.preventDefault();
         if (current['Mouse' + e.button]) keys.add('Mouse' + e.button);
         merge();
-        if (locked() || requesting) return;
+        if (pointer || locked() || requesting) return;
         if (!canvas.requestPointerLock) return denied();
         requesting = true;
         try { canvas.requestPointerLock()?.catch(denied); }
@@ -190,13 +193,14 @@ export function bindCommands(canvas, game, host) {
     };
     window.addEventListener('mouseup', e => { if (keys.delete('Mouse' + e.button)) merge(); });
     window.addEventListener('mousemove', e => {
+        if (pointer) return;
         if (locked() || ((e.buttons & 3) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
             look(e.movementX, e.movementY);
     });
 
     // Touch look is independent of the held movement pad and action buttons.
     canvas.onpointerdown = e => {
-        if (e.pointerType !== 'touch' || drag || !host.activate()) return;
+        if (pointer || e.pointerType !== 'touch' || drag || !host.activate()) return;
         if (!editor.hidden) return editor.focus({ preventScroll: true });
         e.preventDefault();
         drag = e;
@@ -208,6 +212,78 @@ export function bindCommands(canvas, game, host) {
         drag = e;
     };
     canvas.onlostpointercapture = e => { if (drag?.pointerId === e.pointerId) drag = null; };
+
+    // A free pointer: the place of the mouse or a finger in halves of the view's height from its middle.
+    function point() {
+        const fingers = new Map();
+        let at = null, wheel = 0, spread = 0, lifted = false;
+        const place = (px, py) => {
+            const box = canvas.getBoundingClientRect();
+            return [(2 * (px - box.left) - box.width) / box.height, 1 - 2 * (py - box.top) / box.height];
+        };
+        const middle = () => {
+            const all = [...fingers.values()].slice(0, 2);
+            return all.reduce((sum, p) => [sum[0] + p[0] / all.length, sum[1] + p[1] / all.length], [0, 0]);
+        };
+        const width = () => {
+            const [a, b] = [...fingers.values()];
+            return Math.hypot(a[0] - b[0], a[1] - b[1]);
+        };
+        const hold = () => {
+            if (fingers.size) touches.set('pointer', fingers.size > 1 ? 'Aim' : 'Fire');
+            else touches.delete('pointer');
+            if (fingers.size > 1) spread = width();
+            merge();
+        };
+        const lift = e => {
+            if (!fingers.delete(e.pointerId)) return;
+            // After a pinch, the finger that stays does not start a new press.
+            fingers.clear();
+            lifted = true;
+            hold();
+        };
+        canvas.style.cursor = 'default';
+        canvas.addEventListener('pointerdown', e => {
+            if (e.pointerType !== 'touch' || fingers.size > 1 || !host.activate()) return;
+            e.preventDefault();
+            canvas.setPointerCapture(e.pointerId);
+            fingers.set(e.pointerId, place(e.clientX, e.clientY));
+            at = middle();
+            lifted = false;
+            hold();
+        });
+        canvas.addEventListener('pointermove', e => {
+            if (e.pointerType === 'touch') {
+                if (!fingers.has(e.pointerId)) return;
+                fingers.set(e.pointerId, place(e.clientX, e.clientY));
+                at = middle();
+                if (fingers.size > 1) {
+                    const now = width();
+                    wheel += 12 * Math.log(now / Math.max(spread, .01));
+                    spread = now;
+                }
+            } else at = place(e.clientX, e.clientY);
+        });
+        canvas.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch' && !e.buttons) at = null; });
+        canvas.addEventListener('pointerup', lift);
+        canvas.addEventListener('pointercancel', lift);
+        canvas.addEventListener('wheel', e => {
+            e.preventDefault();
+            wheel -= e.deltaY / (e.deltaMode === 0 ? 100 : 3);
+        }, { passive: false });
+        return {
+            // One step per call at most, so a fast spin keeps its length.
+            send() {
+                const step = clamp(wheel);
+                wheel = Math.max(-8, Math.min(8, wheel - step));
+                game.MovePointer(at?.[0] ?? 0, at?.[1] ?? 0, !!at);
+                // The tick that sees a finger lift still learns where that was. After it, nothing points.
+                if (lifted) { at = null; lifted = false; }
+                return step;
+            },
+            leave() { fingers.clear(); }
+        };
+    }
     for (const button of document.querySelectorAll('.touch button')) {
         button.onpointerdown = e => {
             if (!editor.hidden || !host.activate()) return;
@@ -231,7 +307,7 @@ export function bindCommands(canvas, game, host) {
 }
 
 function settings(game) {
-    const { storage, defaults, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
+    const { storage, defaults, choices, buttons, escapePauses, freePointer } = JSON.parse(game.CommandOptions());
     const get = id => document.getElementById(id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
@@ -325,5 +401,5 @@ function settings(game) {
         apply(defaults);
         status('Could not read saved controls. Using project defaults.');
     }
-    return { current, buttons, escapePauses, render };
+    return { current, buttons, escapePauses, freePointer, render };
 }

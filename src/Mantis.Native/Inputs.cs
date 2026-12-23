@@ -17,6 +17,11 @@ public sealed partial class NativeHost
     private uint _padId;
     // Pointer gestures for viewers: a held left button drags, the wheel zooms, a double-click resets.
     private bool _dragging;
+    /// <summary>
+    /// Leave the pointer visible and free during player input and report wheel steps. Read its place from
+    /// <see cref="Window"/>. Set before the first poll.
+    /// </summary>
+    public bool FreePointer { get; set; }
     private long _lastClick = long.MinValue;
     private const double DoubleClickMs = 500;
 
@@ -31,7 +36,7 @@ public sealed partial class NativeHost
         {
             if (_platformWindow == null) throw new InvalidOperationException("Player input requires a window.");
             _playerInput = true;
-            _platformWindow.RelativeMouse = !editing;
+            _platformWindow.RelativeMouse = !editing && !FreePointer;
             _gamepads = Gamepads.Init();
             if (_gamepads) ConnectPad();
         }
@@ -41,7 +46,7 @@ public sealed partial class NativeHost
         {
             _platformWindow!.TextInput = editing;
             _editing = editing;
-            if (_focused) _platformWindow.RelativeMouse = !editing;
+            if (_focused) _platformWindow.RelativeMouse = !editing && !FreePointer;
         }
 
         bool resize = false;
@@ -89,7 +94,7 @@ public sealed partial class NativeHost
                     yield return new("blur");
                     break;
                 case EventKind.FocusGained:
-                    if (!_focused && !_editing) _platformWindow!.RelativeMouse = true;
+                    if (!_focused && !_editing) _platformWindow!.RelativeMouse = !FreePointer;
                     _focused = true;
                     break;
                 case EventKind.PadAdded when _gamepads && !_padOpen:
@@ -117,6 +122,9 @@ public sealed partial class NativeHost
                 case EventKind.KeyDown or EventKind.KeyUp when _focused && !e.Repeat:
                     // Physical keys, so bindings keep their positions on every layout.
                     yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0);
+                    break;
+                case EventKind.MouseWheel when _focused && FreePointer && e.Y != 0:
+                    yield return new("wheel", e.Y);
                     break;
                 case EventKind.MouseMotion when _focused:
                     yield return new("motion", e.X, e.Y);

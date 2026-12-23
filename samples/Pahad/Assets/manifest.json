@@ -1,0 +1,39 @@
+{
+  "fonts": {
+    "bold": "Prepared/f88dcbe3da83d1aacd6aaacc1a2ae170633a38f384d1121997251ebf5db30c3a.woff2",
+    "latin": "Prepared/db2c12a39ee66ff61252e06f895761c7c15aa39bf4e3c4998c1c7eb94ef815db.woff2",
+    "nepali": "Prepared/06d0e04357f96a7e7647eed316ac752b8b1948a5fad93cbc89e4282b98ad37c9.woff2"
+  },
+  "surfaces": {
+    "craft": "Prepared/33c9d3e151abf04eb7918477e9ab9c52b8f056952051994d20a50876038a5c1a.surface",
+    "flag": "Prepared/2f72717cf29eb804b49357181db481aa2316e22898252d1098c032ffed3da49f.surface",
+    "grass": "Prepared/40bf63817e4577114f819323bc4c406490e81a945122503576dba91922da31b9.surface",
+    "ground": "Prepared/e11e6364a881c64f532ddce7c499b009da294cf25e23d5d679d4decf471f6b55.surface",
+    "leaf": "Prepared/8614917863d4130908d36146e309d79cae8be1561d2eadb8ed49e765957174bc.surface",
+    "mist": "Prepared/9e884efa6a9bafcae3ef514d58edb692d306a7407a6ba0644243afffb0a7c438.surface",
+    "peaks": "Prepared/89559794d119f2d94c989fa27b21de88b46f9a971779c0d66ca2ad6c783463f3.surface",
+    "trunk": "Prepared/69b7fe0bdf858ec5f386c3673bbbfeddecd9d14dbf0e5b30b72853423dc3c28f.surface"
+  },
+  "globals": {
+    "mood": [
+      0,
+      1,
+      0,
+      0
+    ],
+    "vapor": [
+      0.8,
+      0.85,
+      0.9,
+      1
+    ],
+    "mark": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "lay": "2d",
+    "veil": "2d"
+  }
+}

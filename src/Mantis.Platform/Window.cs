@@ -122,6 +122,9 @@ public sealed class Window : IDisposable
     /// <summary>The ratio of pixels to the desktop's nominal 96 DPI units, such as 1.5 at 144 DPI.</summary>
     public float DisplayScale => Disposed ? 1 : Backend.DisplayScale;
 
+    /// <summary>Pixels per window unit, for example 2 on a Retina display. Multiply <see cref="CursorPosition"/> by it for pixels.</summary>
+    public float PixelDensity => Driver is "cocoa" or "wayland" ? DisplayScale : 1;
+
     public bool HasFocus => !Disposed && Backend.HasFocus;
 
     /// <summary>The native handles for a GPU surface. On macOS the first call attaches a CAMetalLayer.</summary>

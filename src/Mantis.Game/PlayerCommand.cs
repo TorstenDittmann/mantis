@@ -133,6 +133,16 @@ public abstract class CommandGame(int eventCapacity = 32) : Game(eventCapacity)
     /// it between frames. A browser fills the screen only through its own page.
     /// </summary>
     public virtual bool Fullscreen => false;
+    /// <summary>
+    /// Leave the pointer free for a game that is played by pointing, such as a builder or a board game. Commands then carry
+    /// where the pointer is, not how far it moved: <see cref="PlayerCommand.LookX"/> to the right and
+    /// <see cref="PlayerCommand.LookY"/> up from the middle of the view, both in halves of its height, so the same numbers
+    /// mean the same ray at every window size. <see cref="PlayerCommand.AbsoluteLook"/> is false while no pointer is over
+    /// the view. A finger is a pointer that holds <see cref="PlayerButtons.Fire"/>, two fingers hold
+    /// <see cref="PlayerButtons.Aim"/> at the point between them, and the wheel or a pinch leans, positive to come closer.
+    /// The game draws no pointer of its own.
+    /// </summary>
+    public virtual bool FreePointer => false;
     /// <summary>Project defaults for live controls. Replay inputs are already logical commands.</summary>
     public virtual CommandBindings Bindings => CommandBindings.Default;
     /// <summary>Stable ID for per-player binding preferences. Override when games share a title.</summary>

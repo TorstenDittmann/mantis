@@ -156,10 +156,11 @@ try
         throw new UsageException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
 
     var controls = commands && game is CommandGame project
-        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses) : null;
+        ? new LiveControls(LocalBindings.Load(project, bind, swap), project.EscapePauses, project.FreePointer) : null;
     using var host = new NativeHost(width, height, mode != "play" && !windowed, game.Title, quality)
     {
-        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0
+        ProfileFrames = mode == "benchmark" && !windowed, Debug = debug, KeepPixels = pixelX >= 0,
+        FreePointer = game is CommandGame { FreePointer: true }
     };
     crashes?.Attach(host);
     host.Trace.Detailed = tracePath != null;
@@ -495,6 +496,7 @@ try
                         break;
                 }
             }
+            if (host.FreePointer) controls?.Point(host.Window is { CursorPosition: { } p, PixelDensity: var d } ? (p.X * d, p.Y * d) : null, host.Width, host.Height);
             var now = timer.Elapsed;
             int steps = clock.Advance(now - previous);
             previous = now;
@@ -837,8 +839,13 @@ internal sealed class LiveControls
     private readonly Dictionary<string, (string Action, PlayerButtons Button)> _controls;
     private readonly HashSet<string> _directions = [];
 
-    public LiveControls(CommandBindings bindings, bool escapePauses = false)
+    private readonly bool _free;
+    private double _wheel;
+    private (double X, double Y)? _pointer;
+
+    public LiveControls(CommandBindings bindings, bool escapePauses = false, bool freePointer = false)
     {
+        _free = freePointer;
         _controls = bindings.Map.ToDictionary(entry => KeyName(entry.Key), entry =>
             (entry.Value, Enum.TryParse<PlayerButtons>(entry.Value, out var button) ? button : PlayerButtons.None));
         if (escapePauses) _controls["escape"] = ("Pause", PlayerButtons.Pause);
@@ -865,8 +872,12 @@ internal sealed class LiveControls
         _text.Clear();
         _directions.Clear();
         _held = _pressed = _released = 0;
-        _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = 0;
+        _mouseX = _mouseY = _leftX = _leftY = _rightX = _rightY = _wheel = 0;
     }
+
+    /// <summary>Where a free pointer is, in pixels from the top left. Outside the view there is none.</summary>
+    public void Point((double X, double Y)? at, int width, int height) => _pointer =
+        at is { } p && p.X >= 0 && p.Y >= 0 && p.X < width && p.Y < height ? ((2 * p.X - width) / height, 1 - 2 * p.Y / height) : null;
 
     // Only intentional input takes over a replay. Releases, focus changes,
     // device removal and stick drift inside the dead zone don't interrupt it.
@@ -890,6 +901,10 @@ internal sealed class LiveControls
                 _leftX = _leftY = _rightX = _rightY = 0;
                 ButtonsChanged();
                 return false;
+            case "wheel":
+                _wheel = Math.Clamp(_wheel + value, -8, 8);
+                return true;
+            case "motion" when _free: return false;
             case "motion":
                 _mouseX += value;
                 _mouseY += input.Y;
@@ -935,6 +950,16 @@ internal sealed class LiveControls
             .002 * _mouseX + .05 * _rightX, -.002 * _mouseY - .05 * _rightY,
             Axis("LeanRight") - Axis("LeanLeft"),
             _held, _pressed, _released);
+        if (_free)
+        {
+            // At most one wheel step per tick, so a fast spin keeps its length.
+            double step = Math.Clamp(_wheel, -1, 1);
+            _wheel -= step;
+            command = command with
+            {
+                LookX = _pointer?.X ?? 0, LookY = _pointer?.Y ?? 0, AbsoluteLook = _pointer != null, Lean = Math.Clamp(command.Lean + step, -1, 1)
+            };
+        }
         // Continuous input survives all catch-up ticks. Motion and edges don't.
         _mouseX = _mouseY = 0;
         _pressed = _released = 0;
