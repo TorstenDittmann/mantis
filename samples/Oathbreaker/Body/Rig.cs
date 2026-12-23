@@ -54,6 +54,16 @@ internal static class Rig
     public static Matrix4x4 Placement(Vector3 feet, float yaw, float scale) => Matrix4x4.CreateScale(scale) * Matrix4x4.CreateRotationY(yaw) * Matrix4x4.CreateTranslation(feet);
 }
 
+/// <summary>The shape of the knight's shield, around the middle of the forearm behind it.</summary>
+internal static class Heater
+{
+    public const float Deep = .131f;
+    /// <summary>The back of the board at a place on it.</summary>
+    public static float Back(float x, float y) => Deep - .0115f - x * x / 1.15f - (y - .02f) * (y - .02f) / 5.2f;
+    /// <summary>Half its width at a height.</summary>
+    public static float Half(float y) { float t = Math.Clamp((.085f - y) / .49f, 0, 1); return .262f * Pow(Max(.0003f, 1 - Pow(t, 2.05f)), .72f); }
+}
+
 /// <summary>Where one foot stands: the point under the ankle, its heading, and how far the heel is raised over the ball.</summary>
 internal record struct Sole(Vector3 At, float Yaw, float Heel)
 {

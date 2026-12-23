@@ -41,7 +41,7 @@ internal sealed class Sheet
         if (name is "start" or "guard" or "turn") settle = 0;
         for (int i = 0; i < settle; i++) self.Step(world, will);
         if (name == "stop") { for (int i = 0; i < 80; i++) self.Step(world, new(new(0, 1), Pace.Run)); }
-        if (move != null) self.Start(move); if (name is "walk" or "run" or "sprint" or "strafe" or "back") length = (int)(2 * Feet.StepLength(self.Soles.Speed) / self.Soles.Speed * 60);
+        if (move != null) self.Start(move); if (name is "walk" or "run" or "sprint" or "strafe" or "back") length = (int)(2 * Feet.StepLength(self.Soles.Speed, kind.Heavy) / self.Soles.Speed * 60);
         if (name is "reel" or "crush" or "broken") length = name == "reel" ? 26 : name == "crush" ? 50 : 170;
         var blow = name switch { "death" => -Vector3.UnitZ * 2, "launch" => new(-.6f, .6f, -4.2f), "deathside" => new(2.4f, 0, -.4f), "deathback" => new(0, 0, 2.4f), "crumple" => new(0, 0, -.3f), "fell" => -Vector3.UnitZ, "fellfront" => Vector3.UnitZ, _ => default(Vector3) }; bool falls = blow != default; if (falls) length = name.StartsWith("fell") ? 170 : 90;
         var span = Environment.GetEnvironmentVariable("OATH_SPAN")?.Split(',').Select(int.Parse).ToArray(); int from = span?[0] ?? 0, to = span?[1] ?? length, count = int.TryParse(Environment.GetEnvironmentVariable("OATH_POSES"), out int n) ? n : 10;

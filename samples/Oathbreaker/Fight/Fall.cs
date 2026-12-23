@@ -111,7 +111,7 @@ internal sealed class Fall
             parts.Add(RagdollPart.Limb($"arm.{side}", at[arm], at[arm + 1] + V(0, .02f, 0), .056f * s, .058f * s) with { Swing = 1.5f, Twist = .9f, Along = -Vector3.UnitY, Cone = new(.75f * x, -.40f, .55f) });
             // The hand and the shield belong to the forearm.
             var fore = RagdollPart.Limb($"forearm.{side}", at[arm + 1], at[arm + 2] + V(0, -.10f, 0), .042f * s, .044f * s) with { Axis = Vector3.UnitX, Lower = -2.3f, Upper = 0 };
-            if (x > 0 && !kind.Paired) fore = fore with { Shapes = [.. fore.Shapes, RigidShape.Box(V(.24f, .30f, .016f), at[Rig.Shield] + V(0, -.02f, .085f), density: .6f)] };
+            if (x > 0 && !kind.Paired) fore = fore with { Shapes = [.. fore.Shapes, RigidShape.Box(V(.24f, .30f, .016f), at[Rig.Shield] + V(0, -.02f, .115f), density: .6f)] };
             parts.Add(fore);
         }
         // A model needs a mesh. This one is never drawn.

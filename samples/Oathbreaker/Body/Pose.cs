@@ -60,7 +60,7 @@ internal record struct Pose
 internal readonly record struct Packed(float Sword, float Shield, Quaternion Palm)
 {
     /// <summary>The grip of the sword at the hip, in the frame of the hips, and the shield on the back, in the frame of the chest.</summary>
-    public static readonly Vector3 Hip = new(.232f, .035f, .122f), Back = new(0, -.03f, -.190f);
+    public static readonly Vector3 Hip = new(.232f, .035f, .122f), Back = new(0, -.03f, -.163f);
     public static readonly Quaternion HipTurn = Turn.FrameZY(new(.07f, -.75f, -.66f), new(0, .66f, -.75f)), BackTurn = Turn.FrameZY(-Vector3.UnitZ, new(.10f, 1, 0));
     /// <summary>The hand that reaches across to the hip.</summary>
     public static readonly Quaternion HipHand = Turn.FrameZY(new(.07f, -.75f, -.66f), new(-.75f, .35f, .35f));
@@ -71,6 +71,16 @@ internal static class Skeleton
 {
     // How far a trailing foot rolls up over its ball before the hips have to follow.
     private const float Raised = .92f;
+    // The armour that stands where the shield swings: a bone, a place in its frame and a radius. The shield arm itself lies in the straps.
+    private static readonly (int Bone, Vector3 At, float Radius)[] Plated =
+    [
+        (Rig.CopL, new(0, 0, -.01f), .150f), (Rig.LameL, new(.002f, -.06f, -.008f), .130f), (Rig.LameL, new(.008f, -.13f, -.008f), .122f), (Rig.LameL, new(.010f, -.19f, -.004f), .108f),
+        (Rig.Chest, new(.070f, .04f, .006f), .200f), (Rig.Chest, new(-.070f, .04f, .006f), .200f), (Rig.Chest, new(.055f, -.12f, .008f), .190f), (Rig.Belly, new(.030f, -.06f, .010f), .185f), (Rig.Hips, new(.060f, -.02f, 0), .205f),
+        (Rig.TassetL, new(.030f, -.08f, .060f), .128f), (Rig.TassetL, new(.030f, -.17f, .060f), .128f), (Rig.ThighL, new(.022f, -.18f, -.004f), .140f), (Rig.ThighL, new(.018f, -.32f, 0), .118f), (Rig.KneeL, new(.020f, .01f, .030f), .108f),
+        (Rig.Head, new(0, .02f, .020f), .158f), (Rig.Head, new(0, .11f, .010f), .150f), (Rig.Neck, new(0, .01f, .010f), .135f),
+    ];
+    // How far the heel stands behind the ankle.
+    private const float Back = .055f;
 
     /// <param name="paired">The left hand holds the end of the grip instead of a shield.</param>
     /// <param name="arms">The length of the arms against the bind pose.</param>
@@ -110,7 +120,9 @@ internal static class Skeleton
             var hip = at[thigh]; var facing = Turn.Yaw(sole.Yaw); var ball = sole.At + Vector3.Transform(new(0, .02f, Rig.Ball), facing);
             float Longest = (thighLong + shinLong) * .994f;
             // A leg that cannot reach raises its heel and rolls over the ball of the foot, as a trailing leg does.
-            Vector3 AnkleAt(float heel) => ball + Vector3.Transform(new(0, Rig.Ankle - .02f, -Rig.Ball), facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel));
+            // With its toes up it stands on the heel, which reaches a little farther ahead.
+            Vector3 AnkleAt(float heel) => heel < 0 ? sole.At + Vector3.Transform(new(0, .01f, -Back), facing) + Vector3.Transform(new(0, Rig.Ankle - .01f, Back), facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel))
+                : ball + Vector3.Transform(new(0, Rig.Ankle - .02f, -Rig.Ball), facing * Quaternion.CreateFromAxisAngle(Vector3.UnitX, heel));
             float heel = sole.Heel;
             if (Vector3.Distance(hip, AnkleAt(heel)) > Longest)
             {
@@ -202,11 +214,40 @@ internal static class Skeleton
 
         void Board(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, in Pose pose, Span<Vector3> last)
         {
-            var chest = turn[Rig.Chest]; var board = pose.Board;
-            var rest = Shoulder(turn, at, local, Rig.ClavL, pose.Fist, 1);
+            var (fist, board) = (pose.Fist, pose.Board); var before = last.Length > 0 ? last[0] : default; var play = Quaternion.Identity; float turned = 0, moved = 0, played = 0;
+            for (int pass = 0; ; pass++)
+            {
+                if (last.Length > 0) last[0] = before;
+                Strapped(turn, at, local, fist, board, play, pose.ElbowL, last); if (broad <= 0 || packed.Shield > 0 || pass == 14) return;
+                // A man in wide armour holds his shield clear of it. The board turns away from the plates on its own arm, which go where the arm
+                // goes, and the arm gives way to those on his body.
+                var facing = turn[Rig.Shield]; float close = 0, deep = 0; Vector3 lever = default;
+                foreach (var (bone, place, radius) in Plated)
+                {
+                    var l = Vector3.Transform(at[bone] + Vector3.Transform(place, turn[bone]) - at[Rig.Shield], Quaternion.Conjugate(facing));
+                    float y = Math.Clamp(l.Y, -.40f, .285f), wide = Heater.Half(y), x = Math.Clamp(l.X, -wide, wide), beside = (l.X - x) * (l.X - x) + (l.Y - y) * (l.Y - y); if (beside >= radius * radius) continue;
+                    float into = l.Z + Sqrt(radius * radius - beside) + .004f - Heater.Back(x, y);
+                    if (bone is not (Rig.CopL or Rig.LameL)) deep = Max(deep, into); else if (into > close) (close, lever) = (into, new(x, y, 0));
+                }
+                if (Max(close, deep) < .0015f) return;
+                if (deep > 0 && moved < .26f) { float by = Min(deep * .8f, .26f - moved); moved += by; fist += Vector3.Transform(new(0, 0, by), facing); }
+                if (close > 0 && lever.LengthSquared() > 1e-4f)
+                {
+                    // The straps give a little, and the forearm turns for the rest.
+                    float by = Min(.12f, close * .8f / lever.Length()), give = Min(by * .6f, .26f - played), rest = Min(by - give, .60f - turned); played += give; turned += rest;
+                    var axis = Vector3.Transform(Vector3.Normalize(new Vector3(lever.Y, -lever.X, 0)), facing);
+                    play = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, give) * play); board = Quaternion.Normalize(Quaternion.CreateFromAxisAngle(axis, rest) * board);
+                }
+            }
+        }
+
+        void Strapped(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, Vector3 fist, Quaternion board, Quaternion play, float lift, Span<Vector3> last)
+        {
+            var chest = turn[Rig.Chest];
+            var rest = Shoulder(turn, at, local, Rig.ClavL, fist, 1);
             // The forearm lies across the back of the board, so the board decides where the elbow goes.
-            var across = Vector3.Transform(Vector3.Normalize(new Vector3(1, -.30f + .6f * pose.ElbowL, -.12f)), board);
-            var wrist = pose.Fist + across * Rig.Palm; var elbow = wrist + across * forearm;
+            var across = Vector3.Transform(Vector3.Normalize(new Vector3(1, -.30f + .6f * lift, -.12f)), board);
+            var wrist = fist + across * Rig.Palm; var elbow = wrist + across * forearm;
             var natural = Vector3.Transform(new Vector3(.55f, -.75f, -.35f), chest);
             var pole = Vector3.Normalize(elbow - (rest + wrist) / 2) + natural * .25f;
             var bent = Steady(rest, wrist, TwoBonePose.Solve(rest, wrist, pole, upperArm, forearm), pole, last); var bend = -Bend(rest, bent, pole);
@@ -217,7 +258,7 @@ internal static class Skeleton
             var x = Vector3.Normalize(outward - up * Vector3.Dot(outward, up)); var fore = Turn.FrameYZ(up, Vector3.Cross(x, up));
             Set(turn, at, local, Rig.ForeL, fore); Set(turn, at, local, Rig.HandL, fore);
             // The board keeps its own upright edge as far as the straps allow.
-            Set(turn, at, local, Rig.Shield, Turn.FrameZY(x, Quaternion.Slerp(board, Turn.FrameZY(x, Vector3.Cross(x, up)), .5f) is var hung ? Vector3.Transform(Vector3.UnitY, hung) : up));
+            Set(turn, at, local, Rig.Shield, Quaternion.Normalize(play * Turn.FrameZY(x, Quaternion.Slerp(board, Turn.FrameZY(x, Vector3.Cross(x, up)), .5f) is var hung ? Vector3.Transform(Vector3.UnitY, hung) : up)));
             Cops(turn, at, local, Rig.ClavL, straight);
         }
 
