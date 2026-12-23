@@ -15,7 +15,7 @@ namespace MantisProject;
 /// <item>bell, gate (it lets go below strength 1), door or hall-open, rubble, collapse or a break without a fighter, bones, timber, dishes, tear, glass, flame, burn, ash, howl, bat, wind, draw, chisel</item>
 /// <item>voice (who is the line), rest, page, died, menu-open, menu-close, menu-move, menu-turn, menu-choose</item>
 /// </list>
-/// Set OATH_SOUND=audition to hear every cue one after another, or OATH_SOUND=log to read what the music does.
+/// Set OATH_SOUND=audition to hear every cue one after another, OATH_SOUND=log to read what the music does, or OATH_SOUND=dry to leave the music out.
 /// </summary>
 internal sealed class Soundscape
 {
@@ -78,7 +78,7 @@ internal sealed class Soundscape
 
     public void Loops(World world, AudioLoops loops)
     {
-        _music.Loops(_clock, loops); _ambience.Loops(_clock, loops);
+        if (!Dry) _music.Loops(_clock, loops); _ambience.Loops(_clock, loops);
         if (_clock - _burnTick < 24 && Takes.Get("sear") is { } sear && loops.Count < AudioLoops.Limit) loops.Add("sear", _rooms.Place(new(sear, _burnAt, .8f, 3, 40), _ear));
     }
 
@@ -132,7 +132,7 @@ internal sealed class Soundscape
             "crypt" or "vault" or "stair" => "crypt", "chapel" => "chapel", _ => null,
         };
     }
-    private void Stroke(string name, float level = .9f) { if (Takes.Get("stroke_" + name) is { } clip) _now.Add(new(clip, null, level * Music.Level, Group: AudioGroup.Music) { Priority = 20 }); }
+    private void Stroke(string name, float level = .9f) { if (!Dry && Takes.Get("stroke_" + name) is { } clip) _now.Add(new(clip, null, level * Music.Level, Group: AudioGroup.Music) { Priority = 20 }); }
 
     // ---------------------------------------------------------------- playing
 
@@ -313,7 +313,7 @@ internal sealed class Soundscape
 
     // ---------------------------------------------------------------- listening to it all
 
-    private static readonly bool Audition = Environment.GetEnvironmentVariable("OATH_SOUND") is "audition", Logs = Environment.GetEnvironmentVariable("OATH_SOUND") is "log";
+    private static readonly bool Audition = Environment.GetEnvironmentVariable("OATH_SOUND") is "audition", Dry = Environment.GetEnvironmentVariable("OATH_SOUND") is "dry", Logs = Environment.GetEnvironmentVariable("OATH_SOUND") is "log";
     private string _told = "";
     // One line for every change: the time, what plays, how hot the fight is and where the ear is.
     private void Tell(World world)

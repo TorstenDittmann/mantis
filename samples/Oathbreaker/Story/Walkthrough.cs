@@ -9,12 +9,15 @@ namespace MantisProject;
 /// <summary>
 /// Plays the whole game with a player's buttons, from the title to an ending. Set OATH_RUN to walk it:
 /// <c>down</c> goes through the crypt and relieves Radu, <c>up</c> goes over the walls and leaves him to the sun. Add
-/// <c>-brisk</c> to skip the cutscenes. Without it the recording is a short one that starts the game and walks a little.
+/// <c>-brisk</c> to skip the cutscenes. A file that Art/story/walk.cs wrote plays at once. Without it the recording is a short one that starts the game and walks a little.
 /// </summary>
 internal static class Walkthrough
 {
-    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Studio.Run is { } way ? Record(way.StartsWith("down"), way.EndsWith("-brisk")) : Studio.Keys is { } keys ? Pressed(keys) : Short());
+    private static readonly Lazy<Replay<PlayerCommand>> Run = new(() => Studio.Run is { } way ? way.EndsWith(".json") ? Load(way) : Record(way.StartsWith("down"), way.EndsWith("-brisk")) : Studio.Keys is { } keys ? Pressed(keys) : Short());
     public static Replay<PlayerCommand> Replay => Run.Value;
+
+    private static Replay<PlayerCommand> Load(string file) =>
+        new([.. System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file))!.AsArray().Select(i => new ScheduledInput<PlayerCommand>((int)i!["tick"]!, PlayerCommand.Parse(i["input"])))]);
 
     // Begin, hold the skip button through the opening and walk up the road.
     private static Replay<PlayerCommand> Short()
@@ -55,7 +58,7 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
     // Where to walk, in order. The way starts over from the nearest reachable point after a death.
     private static readonly Vector3[] Road = [new(.4f, RoadLow, 150), new(.2f, RoadHigh, 86), new(-1.2f, BridgeHeight, 72), new(-1.2f, BridgeHeight, 62), new(0, BridgeHeight, 50), new(0, 0, 36), new(0, 0, 21)];
     private static readonly Vector3[] Down = [new(9, 0, 8), new(15.5f, 0, 6), new(15.5f, CryptFloor, -9.5f), new(11, CryptFloor, -18), new(7, CryptFloor, -22.6f), new(7, 0, -37.6f), new(0, 0, -38.4f)];
-    private static readonly Vector3[] Up = [new(-20.6f, 0, 7.4f), new(-21.6f, Ledges[0], 7.4f), new(-21.6f, Ledges[1], 4.4f), new(-23.4f, Walk, 4.4f), new(-23.4f, Walk, -11), new(-23.4f, Walk, -13.4f), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-5, 0, -18), new(0, 0, -38.4f)];
+    private static readonly Vector3[] Up = [new(-20.6f, 0, 7.4f), new(-21.6f, Ledges[0], 7.4f), new(-21.6f, Ledges[1], 4.4f), new(-23.4f, Walk, 4.4f), new(-23.4f, Walk, -11), new(-23.4f, Walk, -13.4f), new(-25, Walk, -16), new(-12, Walk, -16), new(-8, Gallery, -16), new(-8, Gallery, -18.4f), new(-6, 7.6f, -18.2f), new(-6, .1f, -29.2f), new(0, 0, -38.4f)];
     private static readonly Vector3[] Hall = [new(-3.4f, 0, -36.9f), new(0, 0, -38.6f), new(0, 0, -42), new(0, HallFloor, -50), new(0, HallFloor, -64), new(0, HallFloor, -84)];
 
     private readonly Vector3[] _way = [.. Road, .. down ? Down : Up, .. Hall];
