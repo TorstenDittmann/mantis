@@ -7,7 +7,7 @@ using Mantis.TestSupport;
 
 // Odd dimensions put the world origin exactly at the middle pixel center.
 const int Width = 193, Height = 129;
-const int Red = 1, Green = 2, Blue = 4, All = 7;
+const int Red = 1, Green = 2, Blue = 4, All = 7, Wide = 8;
 // Enabled mask, shadow mask, position of the moving block (0 removes it), LocalLight.Specular in percent.
 (int Enabled, int Shadows, int Caster, int Highlight)[] frames =
 [
@@ -16,6 +16,8 @@ const int Red = 1, Green = 2, Blue = 4, All = 7;
     (All, Red, Blue, 100), (Blue, All, Blue, 100), (Green, Green, Green, 100),
     (0, All, 0, 100), (Red, Red, Red, 100), (All, 0, Red, 100), (0, 0, 0, 100),
     (All, 0, 0, 0), (All, 0, 0, 600),
+    // A lamp whose cone opens 78 degrees to each side, without and with shadows. Nothing stands on the floor.
+    (Wide, 0, 0, 100), (Wide, Wide, 0, 100),
 ];
 // Each source has its own channel. The three shadow probes lie on rays through
 // the block centers on the -Y and +Z point-light faces and the spotlight axis.
@@ -100,13 +102,14 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
 {
     var name = native ? "sdl" : "web";
     var live = false;
+    Rgb? unshaded = null;
     int releases = 0, worst = 0, parity = 0;
     Check.Equal(frames.Length, results.Length);
     for (var i = 0; i < frames.Length; i++)
     {
         var ((enabled, shadows, caster, highlight), result) = (frames[i], results[i]);
         var active = enabled & shadows;
-        var faces = new[] { (Red, 6), (Green, 6), (Blue, 1) }.Where(p => (active & p.Item1) != 0).Sum(p => p.Item2);
+        var faces = new[] { (Red, 6), (Green, 6), (Blue, 1), (Wide, 1) }.Where(p => (active & p.Item1) != 0).Sum(p => p.Item2);
         if (live && faces == 0)
             releases++;
         live = faces > 0;
@@ -122,7 +125,16 @@ void Verify(string nativeDir, JsonNode[] results, string? output, bool native)
         };
         Check.That(JsonNode.DeepEquals(result, expected), (name, i, frames[i], result.ToJsonString(), expected.ToJsonString()));
         Check.That(image.Width == Width && image.Height == Height, (name, i));
-        foreach (var point in probes)
+        if (enabled == Wide)
+        {
+            // A flat floor cannot shade itself, so shadows change nothing.
+            if (shadows == Wide)
+                Check.That(image.CountPixelsDifferingBy(unshaded!, 2) == 0, (name, "wide lamp shades a flat floor", image.CountPixelsDifferingBy(unshaded!, 2)));
+            else
+                Check.That(image.Pixel(Width / 2, Height / 2).R > 100, (name, "wide lamp", image.Pixel(Width / 2, Height / 2)));
+            unshaded = image;
+        }
+        else foreach (var point in probes)
         {
             var (r, g, b) = image.Pixel(Width / 2 + (int)Math.Round(16 * point.X), Height / 2 + (int)Math.Round(16 * point.Z));
             var target = Reference(point, enabled, shadows, caster, highlight);

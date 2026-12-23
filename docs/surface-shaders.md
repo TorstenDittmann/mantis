@@ -29,6 +29,8 @@ void surface(inout Surface s, SurfaceInput i) {
 | `float occlusion` | Ambient occlusion with `OcclusionStrength` applied | Clamped to [0, 1]. Scales ambient and environment light. |
 | `vec3 emissive` | Emission factor × packed or surface emissive map | Negative values become zero. |
 | `vec3 translucency` | [`Translucency`](materials.md#let-light-through-leaves-and-cloth) of the factors | Clamped to [0, 1]. Set zero for bark next to leaves. |
+| `vec3 scatter` | [`Scatter`](hair-fur-skin.md#skin) of the factors | Clamped to [0, 1]. Works only if the factors have a nonzero `Scatter`. |
+| `vec3 strand` | Direction of the hair in the world with [`Hair`](hair-fur-skin.md#surface-functions) in the factors, otherwise zero | Normalized. Works only if the factors have `Hair`. |
 
 | `SurfaceInput i` field | Meaning |
 | --- | --- |

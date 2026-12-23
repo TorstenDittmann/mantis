@@ -830,18 +830,20 @@ mat4 localShadowMatrix(int tile) {
 
 // The setting holds the slot plus one and, as its fraction, how much of the shadow has faded away. Slot n starts
 // in row n % rows and column n / rows, so a slot below the row count begins a row. See LocalShadowSlots.
-float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float outerCos) {
+float localVisibility(float setting, bool spot, vec3 position, vec3 l, float distanceToLight, float shadowSpread) {
     vec2 size = vec2(textureSize(localShadowMap, 0));
     vec2 tile = vec2(size.x / 6.);
     int slot = int(setting) - 1, rows = int(size.y / tile.y + .5);
     // Bias in world units proportional to a projected texel. A constant depth
     // offset can detach shadows far from the light under perspective projection.
     float footprint = 2. * distanceToLight / tile.x;
-    if (spot) footprint *= min(1., sqrt(max(0., 1. - outerCos * outerCos)) / max(.001, outerCos));
+    footprint *= shadowSpread;
     vec3 normal = unitOr(surfaceNormal, vec3(0., 1., 0.));
     float nl = dot(normal, l);
     if (nl < 0.) normal = -normal;
-    vec3 receiver = world + shadowOffset + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + .125 * l);
+    // A floor that faces the lamp can still be tilted against the map. The coarse texels of a wide cone show that.
+    float towardLight = shadowSpread > 1. ? .5 : .125;
+    vec3 receiver = world + shadowOffset + footprint * (normal * sqrt(max(0., 1. - nl * nl)) + towardLight * l);
     int face = spot ? 0 : pointFace(receiver - position);
     ivec2 cell = ivec2(slot / rows + face, slot % rows);
     vec4 clip = localShadowMatrix(6 * cell.y + cell.x) * vec4(receiver, 1.);
@@ -1652,13 +1654,18 @@ vec4 physicalColor() {
         bool spot = intensity.w > .5;
         vec4 cone = lightTexel(offset + 2);
         vec4 settings = lightTexel(offset + 3);
+        float shadowSpread = 1.;
         if (spot) {
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
+            // The shadow map spans the cone, so its texels grow with the tangent. Past 45 degrees the depth along the
+            // axis is much less than the distance near the edge.
+            shadowSpread = sqrt(max(0., 1. - cone.w * cone.w)) / max(.001, cone.w);
+            if (shadowSpread > 1.) shadowSpread = max(1., shadowSpread * angle);
         }
         float seen = 1.;
-        if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), cone.w);
+        if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
         attenuation *= seen;
         // directBrdf includes the sun's pi radiance. Local intensity is in linear units.
         vec3 reflected;
