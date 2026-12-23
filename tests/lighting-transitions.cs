@@ -1,6 +1,7 @@
 // dotnet run tests/lighting-transitions.cs
 // A backlit surface still receives local lights, weather and ambient lighting.
 // Disabling transient effects must not compile a new program for each subset.
+// Neither must a start, a camera cut or turning reflections and contact shadows off.
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Numerics;
@@ -53,3 +54,34 @@ foreach (int mask in new[] { 0, 1, 2, 3, 2, 0 })
         throw new Exception($"Compiled an unnecessary variant for {mask}");
 }
 Console.WriteLine($"All lighting subsets matched within 1/255. Specialized pipeline count stayed at {initial}.");
+
+// Reflections read the last frame. A start and a cut have none, but they draw with the program of the frames that do.
+Scene Shot(int shot, bool rich)
+{
+    var next = new Scene
+    {
+        ViewProjection = scene.ViewProjection, Lighting = scene.Lighting, ClearColor = scene.ClearColor, HdrExposure = 1, CameraShot = shot,
+        SunShadows = new() { Cascades = 2, Distance = 12, Resolution = 512, ContactLength = rich ? .3f : 0 },
+        Reflections = rich ? new ScreenReflections(1, 10) : null
+    };
+    next.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]));
+    return next;
+}
+var plain = new byte[2][];
+for (int rich = 0; rich < 2; rich++)
+    using (var cold = new NativeHost(128, 128, true, "Mirror", "standard")) plain[rich] = cold.Read(Shot(0, rich == 1)).ToArray();
+using var mirror = new NativeHost(128, 128, true, "Mirror reuse", "standard");
+int begun = 0;
+foreach (var (shot, rich, what) in new[] { (0, true, "the first frame"), (0, true, "the next frame"), (1, true, "a cut"), (1, false, "no reflections"), (1, true, "reflections again") })
+{
+    var pixels = mirror.Read(Shot(shot, rich)).ToArray();
+    // A frame without history looks like one of a host that has just opened.
+    if (what is "the first frame" or "a cut" or "no reflections")
+        for (int i = 0; i < pixels.Length; i++)
+            if (Math.Abs(pixels[i] - plain[rich ? 1 : 0][i]) > 1)
+                throw new Exception($"Mirror mismatch for {what} at byte {i}");
+    if (begun == 0) begun = mirror.SpecializedPipelines;
+    if (mirror.SpecializedPipelines != begun)
+        throw new Exception($"Compiled an unnecessary variant for {what}");
+}
+Console.WriteLine($"Starts, cuts and turned off reflections kept {begun} specialized pipelines.");

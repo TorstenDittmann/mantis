@@ -192,7 +192,9 @@ internal sealed class Effects
                 new(m.Kind + Math.Clamp(m.Seed, .001f, .998f), m.Opacity, m.Start, m.Wide)));
             data.Add(new(m.At, m.Depth)); low = Vector3.Min(low, m.At - new Vector3(m.Long + .5f)); high = Vector3.Max(high, m.At + new Vector3(m.Long + .5f));
         }
-        if (places.Count > 0) scene.Batches.Add(new(_mark, [.. places]) { Passes = RenderPass.Transparent, Data = [.. data], Bounds = new(low, high), Id = "marks" });
+        // Boot prints read the picture behind them, and every lit shader has another version for frames that can be read. One mark that nobody sees keeps it to that one.
+        if (places.Count == 0) { var under = eye - new Vector3(0, 400, 0); places.Add(new(Matrix4x4.CreateScale(.01f) * Matrix4x4.CreateTranslation(under), default)); data.Add(new(under, .01f)); (low, high) = (under - Vector3.One, under + Vector3.One); }
+        scene.Batches.Add(new(_mark, [.. places]) { Passes = RenderPass.Transparent, Data = [.. data], Bounds = new(low, high), Id = "marks" });
     }
 
     /// <summary>Bats, and the bats that circle the towers.</summary>
