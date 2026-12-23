@@ -19,9 +19,10 @@ internal static class Blows
         Steps = [new(Foot.Left, 9, 17, .14f, .38f, 5), new(Foot.Right, 25, 38, -.16f, -.24f, -40)],
         Keys =
         [
-            new(5) { Hips = V(-.055f, .870f, -.07f), Pelvis = V(-40, 2, 0), Chest = V(-48, 4, 5), Grip = V(-.44f, 1.30f, -.02f), Tip = V(-.32f, .78f, -.54f), Fist = V(.14f, 1.22f, .42f), ElbowR = .3f },
-            new(11) { Hips = V(-.090f, .868f, -.115f), Pelvis = V(-50, 1, 0), Chest = V(-76, -3, 9), Grip = V(-.44f, 1.58f, -.22f), Tip = V(-.20f, .46f, -.86f), Fist = V(.09f, 1.30f, .46f), ElbowR = .5f, Still = true },
-            new(14) { Hips = V(-.060f, .885f, -.05f), Pelvis = V(-40, 3, 0), Chest = V(-72, -1, 8), Grip = V(-.46f, 1.62f, -.14f), Tip = V(-.24f, .30f, -.92f), Fist = V(.12f, 1.26f, .43f), ElbowR = .5f },
+            new(4) { Hips = V(-.045f, .872f, -.05f), Pelvis = V(-34, 2, 0), Chest = V(-40, 6, 3), Grip = V(-.45f, 1.10f, .07f), Tip = V(-.26f, .62f, .74f), Fist = V(.17f, 1.16f, .39f), ElbowR = .25f },
+            new(8) { Hips = V(-.078f, .869f, -.10f), Pelvis = V(-46, 1, 0), Chest = V(-64, 0, 7), Grip = V(-.45f, 1.42f, -.11f), Tip = V(-.34f, .86f, -.38f), Fist = V(.11f, 1.27f, .45f), ElbowR = .4f },
+            new(12) { Hips = V(-.090f, .868f, -.115f), Pelvis = V(-50, 1, 0), Chest = V(-76, -3, 9), Grip = V(-.44f, 1.58f, -.22f), Tip = V(-.20f, .46f, -.86f), Fist = V(.09f, 1.30f, .46f), ElbowR = .5f, Still = true },
+            new(14.5f) { Hips = V(-.060f, .885f, -.05f), Pelvis = V(-40, 3, 0), Chest = V(-72, -1, 8), Grip = V(-.46f, 1.62f, -.14f), Tip = V(-.24f, .30f, -.92f), Fist = V(.12f, 1.26f, .43f), ElbowR = .5f },
             new(17) { Hips = V(-.005f, .885f, .08f), Pelvis = V(-12, 7, 0), Chest = V(-36, 9, 4), Grip = V(-.39f, 1.50f, .28f), Tip = V(-.74f, .54f, .40f), Fist = V(.18f, 1.16f, .32f), ElbowR = .3f },
             new(19) { Pelvis = V(4, 9, 0), Chest = V(-2, 18, 0), Grip = V(-.12f, 1.28f, .60f), Tip = V(-.08f, .04f, 1) },
             new(21) { Hips = V(.030f, .840f, .15f), Pelvis = V(14, 10, 0), Chest = V(26, 23, -4), Grip = V(.16f, 1.02f, .50f), Tip = V(.78f, -.36f, .52f), Fist = V(.26f, 1.06f, .12f) },
@@ -80,8 +81,9 @@ internal static class Blows
         Steps = [new(Foot.Right, 3, 12, -.20f, -.34f, -62), new(Foot.Left, 21.5f, 30.5f, .16f, .46f, 6, .11f), new(Foot.Right, 41, 57, -.16f, -.24f, -40)],
         Keys =
         [
-            new(6) { Hips = V(-.050f, .870f, -.06f), Pelvis = V(-42, 3, 0), Chest = V(-52, 6, 5), Grip = V(-.46f, 1.26f, -.02f), Tip = V(-.36f, .70f, -.62f), Fist = V(.13f, 1.24f, .44f), ElbowR = .35f },
-            new(14) { Hips = V(-.105f, .835f, -.17f), Pelvis = V(-56, 2, 0), Chest = V(-84, -4, 10), Grip = V(-.44f, 1.54f, -.28f), Tip = V(-.18f, .30f, -.94f), Fist = V(.08f, 1.32f, .48f), ElbowR = .6f },
+            new(5) { Hips = V(-.045f, .870f, -.05f), Pelvis = V(-36, 3, 0), Chest = V(-44, 7, 3), Grip = V(-.46f, 1.08f, .07f), Tip = V(-.26f, .58f, .77f), Fist = V(.16f, 1.17f, .40f), ElbowR = .3f },
+            new(10) { Hips = V(-.080f, .850f, -.12f), Pelvis = V(-49, 3, 0), Chest = V(-68, 1, 7), Grip = V(-.46f, 1.40f, -.13f), Tip = V(-.34f, .84f, -.42f), Fist = V(.10f, 1.28f, .46f), ElbowR = .45f },
+            new(15) { Hips = V(-.105f, .835f, -.17f), Pelvis = V(-56, 2, 0), Chest = V(-84, -4, 10), Grip = V(-.44f, 1.54f, -.28f), Tip = V(-.18f, .30f, -.94f), Fist = V(.08f, 1.32f, .48f), ElbowR = .6f },
             new(21) { Hips = V(-.115f, .800f, -.20f), Pelvis = V(-60, 3, 0), Chest = V(-90, -6, 12), Grip = V(-.41f, 1.56f, -.34f), Tip = V(-.02f, .06f, -1), Fist = V(.07f, 1.32f, .50f), ElbowR = .65f, Still = true },
             new(26) { Hips = V(-.070f, .870f, -.05f), Pelvis = V(-42, 4, 0), Chest = V(-76, -1, 8), Grip = V(-.46f, 1.66f, -.16f), Tip = V(-.24f, .32f, -.92f), Fist = V(.14f, 1.25f, .42f), ElbowR = .6f },
             new(29) { Hips = V(-.010f, .895f, .08f), Pelvis = V(-20, 7, 0), Chest = V(-46, 6, 5), Grip = V(-.42f, 1.68f, .20f), Tip = V(-.62f, .76f, .16f), Fist = V(.21f, 1.16f, .30f), ElbowR = .5f },

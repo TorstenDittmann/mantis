@@ -457,7 +457,7 @@ internal sealed class Fighter
         var level = world.Level; _velocity = own; go += away;
         // The push of a blow slides out as soon as the blow lets go.
         if (_shove.LengthSquared() > 1e-5f) { var slide = _shove * (.16f * 60); _shove *= 1 - .16f * rate; go += world.Hero == this ? Brink(level, slide) : slide; }
-        if (_up == null && (Doing == Doing.Moving || world.Hero == this && Doing is Doing.Reeling or Doing.Broken)) { go = Brink(level, go); if (go == default) _velocity = default; }
+        if (_up == null && (Doing == Doing.Moving || world.Hero == this && (Doing is Doing.Reeling or Doing.Broken || Doing == Doing.Free && _soles.Speed < Kind.Run + .4f && Target is { Alive: true } foe && Vector3.DistanceSquared(foe.Feet, Feet) < 30))) { go = Brink(level, go); if (go == default) _velocity = default; }
         if (_up is { } up)
         {
             // A leap follows its own height and not gravity.
@@ -478,11 +478,12 @@ internal sealed class Fighter
     // Stairs are planes without thickness, and whoever comes below one would fall through.
     private void Rise(Level level) { if (!Motor.Grounded && level.Ground(Feet, .5f, 0, out var ground) && ground.Height > Feet.Y + .0005f) Motor = new(Feet with { Y = ground.Height }, Motor.HalfSize); }
 
-    // A blow, a dodge or a shove of the player ends at the brink of a deep drop. Only a step of one's own leads over it.
+    // A blow, a dodge or a shove of the player ends at the brink of a deep drop, and nobody backs over a deadly one with his eyes on a foe.
+    // Otherwise a step of one's own leads over it.
     private Vector3 Brink(Level level, Vector3 go)
     {
         if (!Motor.Grounded || go.LengthSquared() < .01f) return go;
-        float deep = Motion is { Steered: true } ? 4.2f : 1.3f; bool Holds(Vector3 way) => level.Ground(Feet + way / 60 + Vector3.Normalize(way) * .16f, .5f, deep, out _);
+        float deep = Doing == Doing.Free || Motion is { Steered: true } ? 4.2f : 1.3f; bool Holds(Vector3 way) => level.Ground(Feet + way / 60 + Vector3.Normalize(way) * .16f, .5f, deep, out _);
         if (Holds(go)) return go;
         // Along the edge it goes on.
         Vector3 x = go with { Z = 0 }, z = go with { X = 0 }; bool a = Abs(go.X) > .01f && Holds(x), b = Abs(go.Z) > .01f && Holds(z);

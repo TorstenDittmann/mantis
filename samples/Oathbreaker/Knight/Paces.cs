@@ -9,7 +9,7 @@ namespace MantisProject;
 /// <summary>
 /// OATH_STAGE=paces: one fighter on an empty floor under the armoury's lamps, who stands, walks, runs, turns, rolls and strikes, for judging
 /// everything that hangs on a body and moves with it. OATH_WHO names a kind of <see cref="Sheet.Kinds"/>, OATH_SIDE turns the camera by degrees and
-/// OATH_NEAR is its distance and OATH_HEIGHT the height it looks at. OATH_MOVE names the move that starts at tick 330 instead of the usual blows. OATH_FAR=20 shows him as he is drawn from 20 metres.
+/// OATH_NEAR is its distance and OATH_HEIGHT the height it looks at. OATH_MOVE names the move that starts at tick 330 instead of the usual blows. OATH_CALM=1 shows him at ease. OATH_FAR=20 shows him as he is drawn from 20 metres.
 /// </summary>
 internal sealed class Paces
 {
@@ -24,7 +24,7 @@ internal sealed class Paces
     public Paces()
     {
         _kind = Sheet.Kinds[Environment.GetEnvironmentVariable("OATH_WHO") ?? "knight"]();
-        var level = new Level([new Floor()]); level.Reset(); _world = new(level); _world.Hero = new("hero", default, 0, _kind) { Ready = true };
+        var level = new Level([new Floor()]); level.Reset(); _world = new(level); _world.Hero = new("hero", default, 0, _kind) { Ready = Environment.GetEnvironmentVariable("OATH_CALM") != "1" };
         _bodies.Tick(_world, Wind(0));
     }
 
