@@ -379,5 +379,583 @@
    "says": "You see how it is... The oath holds.",
    "seed": 2
   }
+ ],
+ "cries": [
+  {
+   "id": "effort_0",
+   "who": "knight",
+   "how": "short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 1
+  },
+  {
+   "id": "effort_1",
+   "who": "knight",
+   "how": "short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 2
+  },
+  {
+   "id": "effort_2",
+   "how": "A big strong man with a very deep voice, short strained grunt of effort, swinging a heavy sword",
+   "says": "Hrrgh!",
+   "seed": 2
+  },
+  {
+   "id": "effort_3",
+   "who": "knight",
+   "how": "short strained grunt of effort, swinging a heavy sword",
+   "says": "Hrrgh!",
+   "seed": 2
+  },
+  {
+   "id": "effort_4",
+   "who": "knight",
+   "how": "short strained grunt of effort, lifting something very heavy",
+   "says": "Hrrgh!",
+   "seed": 2
+  },
+  {
+   "id": "effort_5",
+   "who": "knight",
+   "how": "short forceful breath, striking a blow",
+   "says": "Huh!",
+   "seed": 1
+  },
+  {
+   "id": "effort_6",
+   "who": "knight",
+   "how": "short forceful grunt, striking a blow",
+   "says": "Huh!",
+   "seed": 1
+  },
+  {
+   "id": "effort_7",
+   "who": "knight",
+   "how": "short tight grunt through clenched teeth",
+   "says": "Hngh!",
+   "seed": 2
+  },
+  {
+   "id": "hurt_0",
+   "who": "knight",
+   "how": "groan of pain through clenched teeth",
+   "says": "Nnngh!",
+   "seed": 2
+  },
+  {
+   "id": "hurt_1",
+   "who": "knight",
+   "how": "short cry of pain, struck by a sword",
+   "says": "Aagh!",
+   "seed": 1
+  },
+  {
+   "id": "hurt_2",
+   "who": "knight",
+   "how": "sharp cry of pain",
+   "says": "Aah!",
+   "seed": 1
+  },
+  {
+   "id": "hurt_3",
+   "how": "A big strong man with a very deep voice, short groan of pain, hit in the stomach",
+   "says": "Argh!",
+   "seed": 2
+  },
+  {
+   "id": "hurt_4",
+   "who": "knight",
+   "how": "short cry of pain, struck by a sword",
+   "says": "Aagh!",
+   "seed": 2
+  },
+  {
+   "id": "hurt_5",
+   "who": "knight",
+   "how": "short grunt of pain, the wind knocked out of him",
+   "says": "Ugh!",
+   "seed": 1
+  },
+  {
+   "id": "hurt_6",
+   "how": "A big strong man with a very deep voice, short grunt, hit in the chest",
+   "says": "Oof!",
+   "seed": 1
+  },
+  {
+   "id": "dying_0",
+   "who": "knight",
+   "how": "long scream of agony, dying",
+   "says": "Aaaah!",
+   "seed": 2
+  },
+  {
+   "id": "dying_1",
+   "how": "A big strong man with a very deep voice, long scream of agony, dying",
+   "says": "Aaaah!",
+   "seed": 2
+  },
+  {
+   "id": "dying_2",
+   "how": "A big strong man with a very deep voice, dying, long groan of agony, last breath",
+   "says": "Aaargh... hhh...",
+   "seed": 1
+  },
+  {
+   "id": "dying_3",
+   "who": "knight",
+   "how": "dying, long groan of agony, last breath",
+   "says": "Aaargh... hhh...",
+   "seed": 2
+  },
+  {
+   "id": "dying_4",
+   "how": "A big strong man with a very deep voice, dying, long groan of agony, last breath",
+   "says": "Aaargh... hhh...",
+   "seed": 2
+  },
+  {
+   "id": "brother_effort_0",
+   "who": "ilie",
+   "how": "short strained grunt of effort, lifting something very heavy",
+   "says": "Hrrgh!",
+   "seed": 2
+  },
+  {
+   "id": "brother_effort_1",
+   "how": "A stern old soldier with a rough gravelly voice, short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 2
+  },
+  {
+   "id": "brother_effort_2",
+   "who": "ilie",
+   "how": "short strained grunt of effort, swinging a heavy sword",
+   "says": "Hrrgh!",
+   "seed": 3
+  },
+  {
+   "id": "brother_effort_3",
+   "who": "ilie",
+   "how": "short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 3
+  },
+  {
+   "id": "brother_effort_4",
+   "who": "ilie",
+   "how": "short battle cry, forceful exhale",
+   "says": "Hyah!",
+   "seed": 1
+  },
+  {
+   "id": "brother_effort_5",
+   "who": "ilie",
+   "how": "short strained grunt, lifting something very heavy",
+   "says": "Nngh!",
+   "seed": 3
+  },
+  {
+   "id": "brother_effort_6",
+   "how": "A stern old soldier with a rough gravelly voice, short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 1
+  },
+  {
+   "id": "brother_effort_7",
+   "who": "ilie",
+   "how": "short sharp shout, striking",
+   "says": "Hah!",
+   "seed": 3
+  },
+  {
+   "id": "brother_hurt_0",
+   "how": "A stern old soldier with a rough gravelly voice, short groan of pain, hit in the stomach",
+   "says": "Argh!",
+   "seed": 1
+  },
+  {
+   "id": "brother_hurt_1",
+   "who": "ilie",
+   "how": "short groan of pain, hit in the stomach",
+   "says": "Argh!",
+   "seed": 3
+  },
+  {
+   "id": "brother_hurt_2",
+   "who": "ilie",
+   "how": "short cry of pain, hit in the stomach",
+   "says": "Argh!",
+   "seed": 2
+  },
+  {
+   "id": "brother_hurt_3",
+   "who": "ilie",
+   "how": "short cry of pain, struck by a sword",
+   "says": "Aagh!",
+   "seed": 3
+  },
+  {
+   "id": "brother_hurt_4",
+   "who": "ilie",
+   "how": "short grunt of pain, the wind knocked out of him",
+   "says": "Ugh!",
+   "seed": 2
+  },
+  {
+   "id": "brother_hurt_5",
+   "how": "A stern old soldier with a rough gravelly voice, groan of pain through clenched teeth",
+   "says": "Nnngh!",
+   "seed": 1
+  },
+  {
+   "id": "brother_hurt_6",
+   "how": "A stern old soldier with a rough gravelly voice, short grunt, hit in the chest",
+   "says": "Oof!",
+   "seed": 1
+  },
+  {
+   "id": "brother_dying_0",
+   "how": "A stern old soldier with a rough gravelly voice, long scream of agony, dying",
+   "says": "Aaaah!",
+   "seed": 2
+  },
+  {
+   "id": "brother_dying_1",
+   "who": "ilie",
+   "how": "long scream of agony, dying",
+   "says": "Aaaah!",
+   "seed": 3
+  },
+  {
+   "id": "brother_dying_2",
+   "how": "A stern old soldier with a rough gravelly voice, long scream of agony, dying",
+   "says": "Aaaah!",
+   "seed": 1
+  },
+  {
+   "id": "brother_dying_3",
+   "how": "A stern old soldier with a rough gravelly voice, dying, long groan of agony, last breath",
+   "says": "Aaargh... hhh...",
+   "seed": 2
+  },
+  {
+   "id": "radu_effort_0",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 2
+  },
+  {
+   "id": "radu_effort_1",
+   "who": "radu",
+   "how": "short strained grunt of effort, swinging a heavy sword",
+   "says": "Hrrgh!",
+   "seed": 3
+  },
+  {
+   "id": "radu_effort_2",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short angry grunt, a heavy blow",
+   "says": "Rrragh!",
+   "seed": 1
+  },
+  {
+   "id": "radu_effort_3",
+   "who": "radu",
+   "how": "short strained grunt of effort, lifting something very heavy",
+   "says": "Hrrgh!",
+   "seed": 2
+  },
+  {
+   "id": "radu_effort_4",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short strained grunt, lifting something very heavy",
+   "says": "Nngh!",
+   "seed": 1
+  },
+  {
+   "id": "radu_effort_5",
+   "who": "radu",
+   "how": "short strained grunt, lifting something very heavy",
+   "says": "Nngh!",
+   "seed": 3
+  },
+  {
+   "id": "radu_hurt_0",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short groan of pain, hit in the stomach",
+   "says": "Argh!",
+   "seed": 1
+  },
+  {
+   "id": "radu_hurt_1",
+   "who": "radu",
+   "how": "sharp cry of pain",
+   "says": "Aah!",
+   "seed": 2
+  },
+  {
+   "id": "radu_hurt_2",
+   "how": "An old nobleman with a deep, hollow, sinister voice, groan of pain through clenched teeth",
+   "says": "Nnngh!",
+   "seed": 2
+  },
+  {
+   "id": "radu_hurt_3",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short grunt, hit in the chest",
+   "says": "Oof!",
+   "seed": 1
+  },
+  {
+   "id": "radu_hurt_4",
+   "how": "An old nobleman with a deep, hollow, sinister voice, short cry of pain, struck by a sword",
+   "says": "Aagh!",
+   "seed": 2
+  },
+  {
+   "id": "radu_roar_0",
+   "who": "radu",
+   "how": "enraged scream, a monster roaring",
+   "says": "Raaaaaagh!",
+   "seed": 2
+  },
+  {
+   "id": "radu_roar_1",
+   "how": "A huge monster with a very deep guttural voice, long terrible howl of rage",
+   "says": "Aaaaaaaah!",
+   "seed": 2
+  },
+  {
+   "id": "radu_roar_2",
+   "how": "A huge monster with a very deep guttural voice, long terrible howl of rage",
+   "says": "Aaaaaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "radu_roar_3",
+   "how": "A huge monster with a very deep guttural voice, long furious monstrous roar",
+   "says": "Rrraaaaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "radu_burning_0",
+   "how": "An old man with a deep hollow voice, screaming in unbearable pain, burning",
+   "says": "Aaaargh! Aaaah!",
+   "seed": 2
+  },
+  {
+   "id": "radu_burning_1",
+   "how": "An old man with a deep hollow voice, screaming in agony, burning alive",
+   "says": "Aaaaaaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "radu_burning_2",
+   "how": "An old man with a deep hollow voice, screaming in agony, burning alive",
+   "says": "Aaaaaaaaah!",
+   "seed": 2
+  },
+  {
+   "id": "radu_burning_3",
+   "how": "An old man with a deep hollow voice, long scream of agony and despair",
+   "says": "Nooo! Aaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "moan_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, long low moan",
+   "says": "Uuuuuhhhh...",
+   "seed": 1
+  },
+  {
+   "id": "moan_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, breathy rattling groan",
+   "says": "Hhhhuuuuhh...",
+   "seed": 2
+  },
+  {
+   "id": "moan_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, long low moan",
+   "says": "Uuuuuhhhh...",
+   "seed": 2
+  },
+  {
+   "id": "moan_3",
+   "how": "A rotting corpse, hoarse guttural undead creature, low tired moan, mouth closed",
+   "says": "Mmmmhhhh...",
+   "seed": 2
+  },
+  {
+   "id": "moan_4",
+   "how": "A rotting corpse, hoarse guttural undead creature, long low moan",
+   "says": "Uuuuuhhhh...",
+   "seed": 3
+  },
+  {
+   "id": "moan_5",
+   "how": "A rotting corpse, hoarse guttural undead creature, slow hollow moan of a zombie",
+   "says": "Ooooohhhh...",
+   "seed": 3
+  },
+  {
+   "id": "lunge_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, sudden savage snarl, attacking",
+   "says": "Rrraaagh!",
+   "seed": 2
+  },
+  {
+   "id": "lunge_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, angry growl, lunging",
+   "says": "Grrraaah!",
+   "seed": 2
+  },
+  {
+   "id": "lunge_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse hissing snarl",
+   "says": "Kkhhaaah!",
+   "seed": 2
+  },
+  {
+   "id": "lunge_3",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse aggressive roar",
+   "says": "Hraaagh!",
+   "seed": 3
+  },
+  {
+   "id": "lunge_4",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse aggressive roar",
+   "says": "Hraaagh!",
+   "seed": 2
+  },
+  {
+   "id": "lunge_5",
+   "how": "A rotting corpse, hoarse guttural undead creature, sudden savage snarl, attacking",
+   "says": "Rrraaagh!",
+   "seed": 1
+  },
+  {
+   "id": "yelp_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, short choking gasp",
+   "says": "Kkhh!",
+   "seed": 2
+  },
+  {
+   "id": "yelp_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, short hoarse cry of pain",
+   "says": "Aargh!",
+   "seed": 3
+  },
+  {
+   "id": "yelp_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, short guttural grunt, struck",
+   "says": "Urgh!",
+   "seed": 3
+  },
+  {
+   "id": "yelp_3",
+   "how": "A rotting corpse, hoarse guttural undead creature, short hoarse cry of pain",
+   "says": "Aargh!",
+   "seed": 2
+  },
+  {
+   "id": "yelp_4",
+   "how": "A rotting corpse, hoarse guttural undead creature, short rasping cry, struck",
+   "says": "Gaah!",
+   "seed": 2
+  },
+  {
+   "id": "yelp_5",
+   "how": "A rotting corpse, hoarse guttural undead creature, short hoarse cry of pain",
+   "says": "Aargh!",
+   "seed": 1
+  },
+  {
+   "id": "gone_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, long rattling death groan",
+   "says": "Aaaarghh... hhh...",
+   "seed": 3
+  },
+  {
+   "id": "gone_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, long rattling death groan",
+   "says": "Aaaarghh... hhh...",
+   "seed": 2
+  },
+  {
+   "id": "gone_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, dying, choking, last breath",
+   "says": "Uuuuhh... kkhh...",
+   "seed": 1
+  },
+  {
+   "id": "gone_3",
+   "how": "A rotting corpse, hoarse guttural undead creature, long rattling death groan",
+   "says": "Aaaarghh... hhh...",
+   "seed": 1
+  },
+  {
+   "id": "gone_4",
+   "how": "A rotting corpse, hoarse guttural undead creature, dying, a long fading sigh",
+   "says": "Aaaahh... hhhaaa...",
+   "seed": 2
+  },
+  {
+   "id": "shriek_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse screaming hiss",
+   "says": "Haaaaaaah!",
+   "seed": 2
+  },
+  {
+   "id": "shriek_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, high furious scream",
+   "says": "Kyaaaaaah!",
+   "seed": 2
+  },
+  {
+   "id": "shriek_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, piercing scream",
+   "says": "Aaaaaaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "shriek_3",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse screaming hiss",
+   "says": "Haaaaaaah!",
+   "seed": 1
+  },
+  {
+   "id": "shriek_4",
+   "how": "A rotting corpse, hoarse guttural undead creature, high furious scream",
+   "says": "Kyaaaaaah!",
+   "seed": 3
+  },
+  {
+   "id": "shriek_5",
+   "how": "A rotting corpse, hoarse guttural undead creature, hoarse screaming hiss",
+   "says": "Haaaaaaah!",
+   "seed": 3
+  },
+  {
+   "id": "shriek_6",
+   "how": "A rotting corpse, hoarse guttural undead creature, piercing scream",
+   "says": "Aaaaaaaaah!",
+   "seed": 2
+  },
+  {
+   "id": "sleeper_0",
+   "how": "A rotting corpse, hoarse guttural undead creature, sleeping, murmuring, uneasy",
+   "says": "Mmmhh... hhhh...",
+   "seed": 2
+  },
+  {
+   "id": "sleeper_1",
+   "how": "A rotting corpse, hoarse guttural undead creature, slow rattling breathing in sleep",
+   "says": "Hhhhh... hhhhh...",
+   "seed": 1
+  },
+  {
+   "id": "sleeper_2",
+   "how": "A rotting corpse, hoarse guttural undead creature, sleeping, murmuring, uneasy",
+   "says": "Mmmhh... hhhh...",
+   "seed": 1
+  }
  ]
 }
