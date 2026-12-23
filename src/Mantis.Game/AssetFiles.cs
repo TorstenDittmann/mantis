@@ -57,8 +57,13 @@ public static class AssetFiles
             if (!AssetPack.ValidPath(path)) throw new InvalidDataException($"Invalid asset path '{path}'.");
             byte[] data = File.ReadAllBytes(Path.Combine(root, path));
             var detail = Streams(path) ? Split(ref data) : null;
-            var (file, bytes, gzip) = Store(data);
-            entries[i] = new(path, groups.GroupOf(path), file, data.Length, bytes, gzip, detail);
+            // Models and environments pack better in another order. The game puts them back when it opens them.
+            byte[] packed = Compress(data);
+            bool planar = false;
+            if (AssetPlanes.Split(path, data) is { } planes && Compress(planes) is var smaller && smaller.Length < packed.Length * .95)
+                (data, packed, planar) = (planes, smaller, true);
+            var (file, bytes, gzip) = Store(data, packed);
+            entries[i] = new(path, groups.GroupOf(path), file, data.Length, bytes, gzip, detail, planar);
         });
 
         using var text = new MemoryStream();
@@ -73,6 +78,7 @@ public static class AssetFiles
                 json.WriteString("path", entry.Path);
                 if (entry.Group != AssetGroups.Core) json.WriteString("group", entry.Group);
                 WriteFile(entry.File, entry.Size, entry.Bytes, entry.Gzip);
+                if (entry.Planar) json.WriteBoolean("planar", true);
                 if (entry.Detail is { } detail)
                 {
                     json.WriteStartObject("detail");
@@ -190,7 +196,7 @@ public static class AssetFiles
                 f.TryGetProperty("detail", out var d) ? new(d.GetProperty("width").GetInt32(), d.GetProperty("height").GetInt32(),
                     [.. d.GetProperty("encodings").EnumerateArray().Select(e => new AssetFileEncoding(
                         (TextureFormat)e.GetProperty("format").GetInt32(), e.GetProperty("file").GetString()!,
-                        e.GetProperty("size").GetInt32(), e.GetProperty("bytes").GetInt32(), Gzip(e), Flag(e, "planar")))]) : null))];
+                        e.GetProperty("size").GetInt32(), e.GetProperty("bytes").GetInt32(), Gzip(e), Flag(e, "planar")))]) : null, Flag(f, "planar")))];
         }
         catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
         {
@@ -233,7 +239,7 @@ public sealed class TextureDetail
         _detail.Encodings.First(e => e.Format == format).Planar ? AssetFiles.Interleave(content, split: false) : content;
 }
 
-internal sealed record AssetFileEntry(string Path, string Group, string File, int Size, int Bytes, bool Gzip, AssetFileDetail? Detail);
+internal sealed record AssetFileEntry(string Path, string Group, string File, int Size, int Bytes, bool Gzip, AssetFileDetail? Detail, bool Planar = false);
 internal sealed record AssetFileDetail(int Width, int Height, AssetFileEncoding[] Encodings);
 internal sealed record AssetFileEncoding(TextureFormat Format, string File, int Size, int Bytes, bool Gzip, bool Planar);
 
@@ -259,7 +265,7 @@ internal sealed class AssetSite(AssetFileEntry[] files, IAssetDownloads download
     public override bool Remote => true;
     public override Stream? Open(string path) =>
         _files.TryGetValue(path, out var entry) && downloads.Read(entry.File) is { } bytes
-            ? new AssetStream(bytes, entry.Detail is { } detail ? image => Add(new(path, image, detail)) : null) : null;
+            ? new AssetStream(entry.Planar ? AssetPlanes.Join(path, bytes) : bytes, entry.Detail is { } detail ? image => Add(new(path, image, detail)) : null) : null;
     public override double Weight(string path) => _files.TryGetValue(path, out var entry) ? entry.Size : 0;
     public override Task FetchAsync(string group, Action<double> progress, CancellationToken token) =>
         downloads.FetchAsync(group, progress, token);

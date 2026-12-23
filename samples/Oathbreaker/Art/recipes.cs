@@ -37,7 +37,7 @@ static byte[] Apart(byte[] kit)
         to.Write(from.ReadString()); byte levels = from.ReadByte(); to.Write(levels);
         for (; levels > 0; levels--)
         {
-            to.Write(from.ReadSingle()); int n = from.ReadInt32(), indices = from.ReadInt32(); var box = from.ReadBytes(24); var numbers = from.ReadBytes(14 * n); var body = new MemoryStream(); using var pack = new BinaryWriter(body); pack.Write(numbers);
+            to.Write(from.ReadSingle()); int n = from.ReadInt32(), indices = from.ReadInt32(); var box = from.ReadBytes(24); var numbers = from.ReadBytes(14 * n); Settle(numbers, n, box); var body = new MemoryStream(); using var pack = new BinaryWriter(body); pack.Write(numbers);
             var stone = new byte[n]; byte last = 0; for (int i = 0; i < n; i++) stone[i] = last += numbers[12 * n + i]; var index = new int[indices]; for (int i = 0, seen = 0; i < indices; i++) { int back = from.Read7BitEncodedInt(); pack.Write7BitEncodedInt(back); index[i] = seen - back; if (back == 0) seen++; }
             // Where two stones meet, each gets corners of its own.
             var extra = new HashSet<(int, int)>(); for (int t = 0; t < indices; t += 3) { int own = Math.Min(stone[index[t]], Math.Min(stone[index[t + 1]], stone[index[t + 2]])); for (int k = t; k < t + 3; k++) if (stone[index[k]] != own) extra.Add((index[k], own)); }
@@ -46,6 +46,22 @@ static byte[] Apart(byte[] kit)
         }
     }
     return file.ToArray();
+}
+
+// A quarry measures with 65536 steps along each side of a piece, which is finer than anybody sees and packs badly. A quarter of a millimetre is enough
+// for places, and a tenth of a degree for normals.
+static void Settle(byte[] numbers, int n, byte[] box)
+{
+    for (int run = 0; run < 5; run++)
+    {
+        int step = 64; if (run < 3) { float size = BitConverter.ToSingle(box, 12 + 4 * run); while (step > 1 && step * size / 65535 > .00025f) step >>= 1; }
+        var bytes = numbers.AsSpan(2 * n * run, 2 * n);
+        for (int i = 0, last = 0, put = 0; i < n; i++)
+        {
+            int z = bytes[i] | bytes[n + i] << 8; last = last + (z >> 1 ^ -(z & 1)) & 0xffff;
+            int near = Math.Min((last + step / 2) / step * step, 65535 / step * step), d = (short)(near - put); put = near; d = (d << 1 ^ d >> 31) & 0xffff; bytes[i] = (byte)d; bytes[n + i] = (byte)(d >> 8);
+        }
+    }
 }
 
 static string Here([CallerFilePath] string path = "") => path;

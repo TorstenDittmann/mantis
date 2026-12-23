@@ -132,7 +132,7 @@ Groups decode in parallel on desktop, which is why loading all four is faster th
 `mantis export web` writes each asset as its own file in the site's `assets/` folder, so the page can start before everything has arrived. It needs no setup in new projects.
 
 - **Names.** A file is named by the hash of its content, and the page checks that hash. A second visit takes unchanged files from the browser's cache, also after a new release at the same address. `index.html` names the index that maps asset paths to files.
-- **Compression.** The export compresses a file with gzip when that saves at least 5%, because many hosts do not compress model and texture files themselves. The host only has to serve `.bin` and `.json` files.
+- **Compression.** The export compresses a file with gzip when that saves at least 5%, because many hosts do not compress model and texture files themselves. Models and environments travel with their numbers in another order, which packs 15 to 40% smaller. The game puts them back without loss. The host only has to serve `.bin` and `.json` files.
 - **Textures.** A prepared texture (`.mtex`) larger than 256 texels starts as a preview of 256 texels or less. The scene starts with previews, and the page then loads the sharper levels in the background, one texture per frame. It loads only the encoding that the player's GPU samples, such as BC on a desktop and ASTC on a phone. If one fails to load, its preview stays.
 - **Groups.** The core group loads before the game starts, beside the runtime. The files of [a group](#ship-assets-in-packs) load when the game calls `LoadGroup`.
 
