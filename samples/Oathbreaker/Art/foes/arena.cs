@@ -1,7 +1,7 @@
 #!/usr/bin/env dotnet
 // Let a knight of adjustable skill fight the vampires hundreds of times without drawing anything, and report who wins and how.
 // Usage: dotnet run -c Release samples/Oathbreaker/Art/foes/arena.cs -- [ROUNDS] [FIGHT...]   Fights: ilie matei toma thralls thrall strigoi crypt radu (on plain ground) hall (radu in his house)
-// With --player the Fight piece's own bot plays the knight, which reads later and is greedier. With --trace it tells one fight of each kind blow by blow, and --skill=.8 tries only that one.
+// With --player the Fight piece's own bot plays the knight, which reads later and is greedier. With --trace it tells one fight of each kind blow by blow, --skill=.8 tries only that one, and --round=7 begins with that round.
 #:project ../../Game.csproj
 #:property PublishAot=false
 #:property NoWarn=CS0162;CS0649
@@ -14,10 +14,11 @@ var wanted = args.Where(a => !a.StartsWith('-') && !int.TryParse(a, out _)).ToAr
 foreach (string name in wanted)
     foreach (float skill in args.FirstOrDefault(a => a.StartsWith("--skill=")) is { } only ? (float[])[float.Parse(only[8..])] : trace ? [.6f] : [.25f, .5f, .75f, .95f])
     {
-        int won = 0, ticks = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
-        Parallel.For(0, rounds, new ParallelOptions { MaxDegreeOfParallelism = trace ? 1 : 3 }, round =>
+        int won = 0, ticks = 0; float left = 0; var blows = new SortedDictionary<string, (int Begun, int Hit, int Stopped)>(StringComparer.Ordinal); var hurts = new SortedDictionary<string, float>(StringComparer.Ordinal); object gate = new(); int stuck = 0; var clock = Stopwatch.StartNew(); long worst = 0;
+        int first = args.FirstOrDefault(a => a.StartsWith("--round=")) is { } one ? int.Parse(one[8..]) : 0;
+        Parallel.For(first, first + rounds, new ParallelOptions { MaxDegreeOfParallelism = trace ? 1 : 3 }, round =>
         {
-            var world = Stage(name, round); var bot = new Fencer(skill, round * 7 + 5); var player = args.Contains("--player") ? new Bot(skill, (uint)round * 7 + 5) : null; var mine = new Dictionary<string, (int, int, int)>(); int t = 0; var last = new Dictionary<Fighter, (Move?, float)>();
+            var world = Stage(name, round); var bot = new Fencer(skill, round * 7 + 5); var player = args.Contains("--player") ? new Bot(skill, (uint)round * 7 + 5) : null; var mine = new Dictionary<string, (int, int, int)>(); int t = 0; float health = world.Hero.Health; var last = new Dictionary<Fighter, (Move?, float)>();
             for (; t < 60 * 180 && world.Hero.Alive && world.Foes.Any(f => f.Alive); t++)
             {
                 long began = Stopwatch.GetTimestamp(); world.Advance(player?.Think(world.Hero, world) ?? bot.Think(world)); double spent = Stopwatch.GetElapsedTime(began).TotalMilliseconds; if (trace && t > 100 && spent > 12) Tell($"    slow: {spent:0} ms");
@@ -30,14 +31,17 @@ foreach (string name in wanted)
                     if (cue.Name is "hit" or "clash" or "parry" && cue.Who == "hero" && world.Foes.FirstOrDefault(f => f.Id == cue.By) is { Motion: { } move }) Count(move.Name, 0, cue.Name == "hit" ? 1 : 0, cue.Name == "hit" ? 0 : 1);
                     if (trace && cue.Name is "hit" or "clash" or "parry" or "evade" or "break" or "seize" or "death" or "kneel" or "clang" or "shriek" && trace) Tell($"    {cue.Name} {cue.Who} by {cue.By} {cue.Strength:0.0}  hero {world.Hero.Health:0} foe {string.Join(' ', world.Foes.Select(f => $"{f.Health:0}/{f.Stance:0}"))}");
                 }
+                if (world.Hero.Health < health) { string by = world.Cues.Where(c => c.Name == "hit" && c.Who == "hero").Select(c => world.Foes.FirstOrDefault(f => f.Id == c.By) is { } f ? f.Motion?.Name ?? f.Id : "stones").FirstOrDefault() ?? "else"; lock (gate) { hurts[by] = hurts.GetValueOrDefault(by) + health - world.Hero.Health; if (!world.Hero.Alive) { string end = "died in " + (world.Facts.Contains("radu-burns") ? "the morning" : world.Facts.Contains("radu-smashes") ? "the storm" : "the duel"); hurts[end] = hurts.GetValueOrDefault(end) + rounds; } } } health = world.Hero.Health;
+                if (trace && t % 120 == 0) { var foe = world.Foes[0]; var map = Pack.Of(world).Map; var path = map.FindPath(foe.Feet, world.Hero.Feet); Tell($"    {foe.Id} {foe.Feet:0.00} {foe.Doing} {foe.Motor.Velocity.Length():0.0}, hero {world.Hero.Feet:0.00} {world.Hero.Doing}, way {(path == null ? "none" : $"{path.Points.Count} points {path.Length:0.0} m {(path.Complete ? "whole" : "part")} first {path.Points.ElementAtOrDefault(1):0.00}")}, straight {map.Walkable(foe.Feet, world.Hero.Feet)}, near {map.Nearest(foe.Feet, .5f, out _)} {map.Nearest(world.Hero.Feet, .5f, out _)}"); }
                 if (!float.IsFinite(world.Hero.Feet.X) || world.Foes.Any(f => !float.IsFinite(f.Feet.X) || f.Feet.Y < -40)) { Interlocked.Increment(ref stuck); break; }
             }
             void Count(string move, int a, int b, int c) { var old = mine.GetValueOrDefault(move); mine[move] = (old.Item1 + a, old.Item2 + b, old.Item3 + c); }
             void Tell(string text) => Console.WriteLine($"{t / 60f,6:0.0}s {text}");
-            lock (gate) { if (world.Hero.Alive && t < 60 * 180) { won++; left += world.Hero.Health; } else if (world.Hero.Alive) stuck++; ticks += t; foreach (var (k, v) in mine) { var old = blows.GetValueOrDefault(k); blows[k] = (old.Begun + v.Item1, old.Hit + v.Item2, old.Stopped + v.Item3); } }
+            lock (gate) { if (world.Hero.Alive && t < 60 * 180) { won++; left += world.Hero.Health; } else if (world.Hero.Alive) { stuck++; Console.WriteLine($"    round {round} has no end: hero {world.Hero.Feet:0.0} {world.Hero.Doing} {world.Hero.Health:0} with {world.Hero.Flasks} flasks, {string.Join(", ", world.Foes.Select(f => $"{f.Id} {f.Feet:0.0} {f.Doing} {f.Health:0}"))}, {string.Join(' ', world.Facts)}"); } ticks += t; foreach (var (k, v) in mine) { var old = blows.GetValueOrDefault(k); blows[k] = (old.Begun + v.Item1, old.Hit + v.Item2, old.Stopped + v.Item3); } }
         });
         worst = clock.ElapsedMilliseconds; Console.WriteLine($"{name,-8} skill {skill:0.00}  won {100f * won / rounds,4:0}%  {ticks / 60f / rounds,5:0.0} s  health left {(won > 0 ? left / won : 0),3:0}  {(stuck > 0 ? $"{stuck} without an end  " : "")}{1000f * worst * 3 / Math.Max(1, ticks),4:0} us a tick");
         if (skill is .5f or .6f || args.Any(a => a.StartsWith("--skill="))) Console.WriteLine("           " + string.Join("  ", blows.Select(b => $"{b.Key} {b.Value.Begun / (float)rounds:0.0}x {100f * b.Value.Hit / Math.Max(1, b.Value.Begun):0}%/{100f * b.Value.Stopped / Math.Max(1, b.Value.Begun):0}%")));
+        if (blows.Count > 0 && (skill is .5f or .6f || args.Any(a => a.StartsWith("--skill=")))) Console.WriteLine("           health lost to " + string.Join("  ", hurts.OrderByDescending(h => h.Value).Select(h => $"{h.Key} {h.Value / rounds:0}")));
     }
 
 World Stage(string name, int seed)
