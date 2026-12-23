@@ -13,7 +13,7 @@ public sealed class Props(Look look)
     (Part[] Parts, Vector3 Min, Vector3 Max) File(string name)
     {
         lock (Files) if (Files.TryGetValue(name, out var done)) return done;
-        using var stream = typeof(Props).Assembly.GetManifestResourceStream("Assets/models/" + name + ".glb") ?? throw new FileNotFoundException(name);
+        using var stream = Assets.Open(typeof(Props).Assembly, "models/" + name + ".glb") ?? throw new FileNotFoundException(name);
         var scene = Assets.ReadScene(stream);
         var groups = new Dictionary<string, (List<Vertex> V, List<uint> I, List<Vector2> U, Mesh First)>();
         Vector3 min = new(1e9f), max = new(-1e9f);

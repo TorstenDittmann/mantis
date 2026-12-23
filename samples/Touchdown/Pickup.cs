@@ -52,15 +52,18 @@ public sealed class Pickup : Set
         Bolt = new(200, -500, 0, Flash(t, 3.1f) * .5f); Power = 0;
     }
 
+    Matrix4x4 Drawn(float t) => _truck.Pose(Clamp(t * 60 + Before - Tick + 1, 0, 1));
+
     protected override void Lamps(float t, List<LocalLight> lights)
     {
-        for (int s = -1; s <= 1; s += 2) { var p = _truck.At + Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), _truck.Turn); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 80, 36, Vector3.Transform(new(0, -.06f, 1), _truck.Turn), .10f, .42f)); }
+        for (int s = -1; s <= 1; s += 2) { var p = Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), Drawn(t)); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 80, 36, Vector3.TransformNormal(new(0, -.06f, 1), Drawn(t)), .10f, .42f)); }
     }
 
     public override (Vector3, Vector3, float) Camera(float t)
     {
-        // Hand-held, follows the truck with a delay.
-        float k = Smooth(0, 5.5f, t); var look = Vector3.Lerp(new(-1.2f, 2.0f, -5), _truck.At, .72f * Smooth(1.2f, 2.4f, t)); look.Y = Min(look.Y, 6.5f) + .3f; look.X = Clamp(look.X, -6, 7);
+        // Hand-held, follows the truck between ticks as it is drawn.
+        var truck = Vector3.Transform(Vector3.Zero, Drawn(t));
+        float k = Smooth(0, 5.5f, t); var look = Vector3.Lerp(new(-1.2f, 2.0f, -5), truck, .72f * Smooth(1.2f, 2.4f, t)); look.Y = Min(look.Y, 6.5f) + .3f; look.X = Clamp(look.X, -6, 7);
         return (Vector3.Lerp(new(-4.4f, 1.2f, 7.4f), new(-6.8f, 1.5f, 11), k), look, 56);
     }
 }

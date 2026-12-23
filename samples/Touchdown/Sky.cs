@@ -33,7 +33,7 @@ public sealed class Sky
 
     public static Atlas Picture(string name)
     {
-        using var file = typeof(Sky).Assembly.GetManifestResourceStream("Assets/" + name) ?? throw new FileNotFoundException(name);
+        using var file = Assets.Open(typeof(Sky).Assembly, name) ?? throw new FileNotFoundException(name);
         return name.EndsWith(".png") ? Assets.ReadPng(file) : Assets.ReadJpeg(file);
     }
 
