@@ -45,8 +45,13 @@ public sealed class ProjectGame : Game
         ["puddles"] = Marks.Puddles.Count(s => s.Tick <= Phase)
     };
 
-    // The storeroom lamp reaches the cellar only while the panel is gone, so there is one bake for each state of the wall.
-    public override IEnumerable<LightBake> LightBakes() => (_cellar ??= new()).Bakes();
+    /// <summary>
+    /// The film traces its bounced light live. Set this and run mantis bake to compare it with light that a CPU traced
+    /// ahead for each state of the wall.
+    /// </summary>
+    internal static readonly bool Baked = false;
+
+    public override IEnumerable<LightBake> LightBakes() => Baked ? (_cellar ??= new()).Bakes() : [];
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_cellar ??= new()).Draw(Phase, (float)(TickAt(blend) % Length), aspect);
 }
@@ -90,7 +95,10 @@ internal sealed class Cellar
     private readonly Scene _scene = new() { HdrExposure = -1.1f };
     private readonly List<Batch> _room = [];
     private readonly Batch _panel, _floor, _pillar, _west, _east;
-    private readonly (BakedLight? Light, Batch[] Batches) _standing, _breached;
+    private static readonly BatchBounds Inside = new(new(-6.2f, .2f, -3.4f), new(6.2f, 3, 5));
+    // The probes trace whatever the scene draws, so the storeroom lamp lights the cellar as soon as the panel breaks.
+    private readonly LiveLight _light = new(Inside, 1.4f);
+    private readonly BakedLight? _standing, _breached;
     private readonly ImpactEffects _impacts = new();
     private static readonly LocalLight[] Lamps =
     [
@@ -125,18 +133,11 @@ internal sealed class Cellar
 
         _scene.LocalLights = Lamps;
         var assets = Assets.Load(typeof(ProjectGame).Assembly);
-        _standing = Lit("standing", [.. _room, _panel]);
-        _breached = Lit("breached", _room);
+        if (ProjectGame.Baked) (_standing, _breached) = (assets.BakedLight("standing"), assets.BakedLight("breached"));
         // The strikes and the breach are recorded once. ImpactEffects rebuilds them for whichever tick is drawn.
         foreach (var chip in Marks.Impacts)
             _impacts.Record(new((ulong)chip.Tick, chip.Tick / 60f, chip.Position, Vector3.UnitZ, Seed: (uint)chip.Tick), Looks.Strike);
         _impacts.Record(new(ProjectGame.Breach, ProjectGame.Breach / 60f, new(0, 1.3f, -3.8f), Vector3.UnitZ, Seed: 7), Looks.Collapse);
-
-        (BakedLight?, Batch[]) Lit(string id, List<Batch> batches)
-        {
-            var light = assets.BakedLight(id);
-            return (light, light?.Apply(batches) ?? [.. batches]);
-        }
 
         Batch Box(string id, PbrMaterial material, Vector3 center, Vector3 size) =>
             new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = material },
@@ -145,11 +146,10 @@ internal sealed class Cellar
 
     public IEnumerable<LightBake> Bakes() => [Bake("standing", [.. _room, _panel]), Bake("breached", _room)];
 
-    // Marks and debris are drawn over the walls and read the probes.
     private static LightBake Bake(string id, List<Batch> batches) => new LightBake(id)
     {
-        Sun = Sun, LocalLights = Lamps, ProbeVolume = new(new(-6.2f, .2f, -3.4f), new(6.2f, 3, 5)), ProbeSpacing = 1.4f
-    }.Add(batches);
+        Sun = Sun, LocalLights = Lamps, ProbeVolume = Inside, ProbeSpacing = 1.4f, Bounces = 16
+    }.Add(batches, lightmap: false);
 
     /// <summary>Place every mark due by <paramref name="tick"/>. Drawing an earlier tick replays the schedule.</summary>
     private void Advance(int tick)
@@ -206,10 +206,13 @@ internal sealed class Cellar
         float seconds = time / 60f;
         _scene.Lighting = new(Lighting.DirectionalShadow(new(0, 1, -2), Sun, 18), new(camera.Eye, seconds),
             new(Sun, 1.1f), default, new(0, 0, 0, 0));
-        (_scene.BakedLight, var walls) = ProjectGame.PanelStanding(tick) ? _standing : _breached;
+        bool standing = ProjectGame.PanelStanding(tick);
+        if (ProjectGame.Baked) _scene.BakedLight = standing ? _standing : _breached;
+        else _scene.LiveLight = _light;
         var batches = _scene.Batches;
         batches.Clear();
-        batches.AddRange(walls);
+        batches.AddRange(_room);
+        if (standing) batches.Add(_panel);
         _scene.SortTransparent(camera.Eye);
         // Older marks draw first. Grime lies under footprints, footprints under puddles.
         _grime.Submit(_scene, time);

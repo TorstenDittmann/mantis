@@ -84,6 +84,9 @@ internal static partial class Program
         return EnvironmentMap.Bake(width, height, radiance, size: 16, samples: 64);
     }
 
+    // A thirteenth number asks for the probes themselves.
+    private static DebugView ViewOf(int numbers) => numbers > 12 ? DebugView.Probes : DebugView.None;
+
     // Eye, target, place, light, tick, aspect, lamp and crate. Light is 0 for none, 1 for baked and 2 for live. The lamp
     // scales the lights. A crate at zero is absent.
     private static Scene Shot(float[] v)
@@ -116,7 +119,11 @@ internal static partial class Program
     public static void Load(byte[] file, int place) => Bakes[place] = BakedLight.Load(new MemoryStream(file));
 
     [JSExport]
-    public static void Render(double[] shot) => Renderer.Render(Shot([.. shot.Select(v => (float)v)]));
+    public static void Render(double[] shot)
+    {
+        Renderer.Debug = ViewOf(shot.Length);
+        Renderer.Render(Shot([.. shot.Select(v => (float)v)]));
+    }
 
     [JSExport]
     public static void Reset() => Renderer.Host.ResetHistory();
@@ -147,6 +154,7 @@ internal static partial class Program
             else
             {
                 var clock = Stopwatch.StartNew();
+                host.Debug = ViewOf(shot.Length);
                 host.Draw(Shot(shot), $"{i - 2}.png");
                 Console.WriteLine(JsonSerializer.Serialize(new
                 {

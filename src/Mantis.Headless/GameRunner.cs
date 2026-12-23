@@ -45,6 +45,7 @@ public static class GameRunner
                 var postEffects = new Dictionary<string, object?>();
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
+                var liveLight = new Dictionary<string, object?>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
@@ -102,6 +103,7 @@ public static class GameRunner
                         } : null,
                         motionBlur = scene.MotionBlur is { } blur ? new { shutter = blur.Shutter } : null
                     };
+                    liveLight[view] = scene.LiveLight is { } live ? LiveStatus(live, scene) : null;
                     environment[view] = scene.Environment is { } env ? new
                     {
                         size = env.Map.Size, width = env.Map.Width, height = env.Map.Height,
@@ -121,10 +123,15 @@ public static class GameRunner
                     if (!JsonNode.DeepEquals(initial, session.Snapshot()))
                         throw new InvalidDataException("Draw changed the simulation at tick 0.");
                 }
+                static object LiveStatus(LiveLight light, Scene scene)
+                {
+                    var (objects, triangles) = light.Measure(scene);
+                    return new { probes = light.Probes, spacing = light.Spacing, reach = light.Reach, objects, triangles };
+                }
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game),
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game),
                     assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }

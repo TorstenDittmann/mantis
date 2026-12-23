@@ -15,12 +15,13 @@ double[] room = [.6, 1.9, 2.1, 3.9, 1.1, -.5], back = [4.7, 1.2, 1.9, 0, 1.5, -1
 [
     ("room-day-none", room, false, "none", 0), ("room-day-baked", room, false, "baked", 0), ("room-day-live", room, false, "live", 0),
     ("back-day-baked", back, false, "baked", 1), ("back-day-live", back, false, "live", 1),
+    ("back-day-probes-baked", back, false, "baked", 1), ("back-day-probes-live", back, false, "live", 1),
     ("yard-day-baked", yard, false, "baked", 1), ("yard-day-live", yard, false, "live", 1),
     ("room-night-baked", room, true, "baked", 1), ("room-night-live", room, true, "live", 1), ("back-night-baked", back, true, "baked", 1),
     ("back-night-live", back, true, "live", 2), null, ("room-day-live", room, false, "live", 5000)
 ];
 double[] Request((string Name, double[] Camera, bool Night, string Light, int Tick)? shot) => shot is { } s
-    ? [.. s.Camera, s.Night ? 1 : 0, s.Light switch { "live" => 2, "baked" => 1, _ => 0 }, s.Tick, (double)Width / Height, 1, 0] : [];
+    ? [.. s.Camera, s.Night ? 1 : 0, s.Light switch { "live" => 2, "baked" => 1, _ => 0 }, s.Tick, (double)Width / Height, 1, 0, .. s.Name.Contains("probes") ? [1.0] : Array.Empty<double>()] : [];
 
 return await Check.Run(async () =>
 {
@@ -77,6 +78,14 @@ Dictionary<string, Rgb> Verify(string host, JsonNode?[] results, string folder, 
         Console.WriteLine(FormattableString.Invariant($"{host} {name}: brightness {mean:+0.00;-0.00} of 255 against the bake, 99% of pixels within {high}"));
         // The bake follows every bounce. Live light reads the later ones from its probes, which loses a little.
         Check.That(mean is > -3 and < 1 && high <= 12, (host, name, mean, high));
+    }
+    // The probe view gives each cell the light of one probe, so flat walls show few colors. One probe is inside the block.
+    foreach (var name in new[] { "back-day-probes-baked", "back-day-probes-live" })
+    {
+        var pixels = views[name].Pixels.Chunk(3).ToArray();
+        int colors = pixels.Select(p => (p[0], p[1], p[2])).Distinct().Count(), inside = pixels.Count(p => p is [255, 0, 255]);
+        Console.WriteLine($"{host} {name}: {colors} colors, {inside} pixels at a probe inside the block");
+        Check.That(colors < 400 && inside > 100, (host, name, colors, inside));
     }
     // The comparison means something only where the light matters.
     Check.That(Difference(views["room-day-none"], views["room-day-baked"]).High > 40, host);

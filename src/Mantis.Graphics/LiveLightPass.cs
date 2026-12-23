@@ -42,7 +42,7 @@ public partial class GpuHost
     private struct LiveBuffer { public nint Handle; public int Bytes; }
 
     // Matches livelight.comp.wgsl: the values of a probe, then the binding order.
-    private const int LiveValues = 121, LiveLampBytes = LocalLight.Limit * 64, LiveRoundOffset = 96;
+    private const int LiveValues = 121, LiveRays = 64, LiveLampBytes = LocalLight.Limit * 64, LiveRoundOffset = 96;
     private const int LiveFrameSlot = 0, LiveSky = 1, LiveNodes = 2, LiveTriangles = 3, LiveObjects = 4, LiveSums = 5, LiveState = 6, LiveTexels = 7;
     private readonly LiveBuffer[] _live = new LiveBuffer[8];
     private readonly nint[] _liveKernels = new nint[3];

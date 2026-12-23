@@ -223,4 +223,19 @@ public sealed class LiveLightTests
         Assert.Equal(first.Entries.ToArray(), second.Entries.ToArray());
         Assert.Equal(first.Steps, second.Steps);
     }
+
+    [Fact]
+    public void MeasuresWhatItTracesWithoutAGpu()
+    {
+        var scene = new Scene();
+        Instance At(float x) => new(Matrix4x4.CreateTranslation(x, 0, 0), Vector4.One);
+        scene.Batches.Add(new(Geometry.Cube, [At(0), At(3), At(500)]));
+        var light = new LiveLight(Room);
+        Assert.Equal((2, 12), light.Measure(scene));
+        light.Add(new Batch(Geometry.Cube, [At(1)]));
+        Assert.Equal((1, 12), light.Measure(scene));
+        light.Clear();
+        scene.Batches.Add(new(Geometry.Cube, [.. Enumerable.Repeat(At(0), LightScene.ObjectLimit)]));
+        Assert.ThrowsAny<Exception>(() => light.Measure(scene));
+    }
 }

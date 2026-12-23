@@ -827,7 +827,7 @@ float localVisibility(float setting, bool spot, vec3 position, vec3 l, float dis
 // Debug captures replace the shaded color with one channel. Values match Mantis.Rendering.DebugView.
 // Mapped programs carry the view and draw index above the material flags. See docs/render-debug.md.
 const int DEBUG_ALBEDO = 1, DEBUG_NORMALS = 2, DEBUG_ROUGHNESS = 3, DEBUG_DEPTH = 4, DEBUG_IDS = 5,
-    DEBUG_DIRECT = 6, DEBUG_INDIRECT = 7, DEBUG_REFLECTIONS = 8, DEBUG_SHADOWS = 9;
+    DEBUG_DIRECT = 6, DEBUG_INDIRECT = 7, DEBUG_REFLECTIONS = 8, DEBUG_SHADOWS = 9, DEBUG_PROBES = 12;
 int debugView() {
     if (NO_DEBUG_VIEWS) return 0;
 #ifdef MAPPED
@@ -843,6 +843,24 @@ int debugDraw() {
 #else
     return int(surfaceMode.z);
 #endif
+}
+
+vec4 bakedTexel(int x, int y);
+
+// The light of the nearest probe alone, as it falls on a white surface. Magenta marks a probe inside a wall.
+vec3 nearestProbe(vec3 n) {
+    ivec3 count = ivec3(bakedLight[3].xyz);
+    if (NO_BAKED_LIGHT || bakedLight[0].z < .5 || count.x < 1) return vec3(0.);
+    vec3 cell = (world - bakedLight[1].xyz) / bakedLight[2].xyz, last = vec3(count - 1);
+    vec3 beyond = max(-cell, cell - last);
+    if (max(beyond.x, max(beyond.y, beyond.z)) >= 1.) return vec3(0.);
+    ivec3 at = ivec3(clamp(floor(cell + .5), vec3(0.), last));
+    int columns = int(bakedLight[0].z) / 8, index = (at.z * count.y + at.y) * count.x + at.x;
+    int x = index % columns * 8, y = int(bakedLight[1].w) + index / columns * 9;
+    if (bakedTexel(x + 3, y).x < .5) return vec3(1., 0., 1.);
+    vec4 across = vec4(1., n);
+    vec3 light = vec3(dot(bakedTexel(x, y), across), dot(bakedTexel(x + 1, y), across), dot(bakedTexel(x + 2, y), across));
+    return linearToSrgb(max(light, vec3(0.)) * skyLight[1].rgb * sun.w);
 }
 
 // Each channel is written to an RGBA8 target, so the stored bytes are exact. Lighting terms are
@@ -862,6 +880,7 @@ vec4 debugPixel(int view, vec3 base, vec3 n, float roughness, vec3 direct, vec3 
     else if (view == DEBUG_INDIRECT) c = linearToSrgb(indirect);
     else if (view == DEBUG_REFLECTIONS) c = linearToSrgb(reflection);
     else if (view == DEBUG_SHADOWS) c = vec3(shadow);
+    else if (view == DEBUG_PROBES) c = nearestProbe(n);
     else return vec4(vec3(4. / 255.), 0.);
     return vec4(c, 1.);
 }
@@ -1568,7 +1587,7 @@ void main() {
     if (kind == 7.) {
         // The sky has no surface to inspect. It still names its draw and counts as overdraw.
         pixel = view == 0 ? vec4(grade(sky(ray,light),ndc),1.)
-            : view == DEBUG_IDS || view > DEBUG_SHADOWS ? debugPixel(view, vec3(0.), vec3(0.), 1., vec3(0.), vec3(0.), vec3(0.), 1.)
+            : view == DEBUG_IDS || view > DEBUG_SHADOWS && view != DEBUG_PROBES ? debugPixel(view, vec3(0.), vec3(0.), 1., vec3(0.), vec3(0.), vec3(0.), 1.)
             : vec4(0., 0., 0., 1.);
         return;
     }

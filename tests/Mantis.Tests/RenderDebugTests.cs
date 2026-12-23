@@ -10,7 +10,7 @@ public sealed class RenderDebugTests
     public void PassNamesFollowTheViewsAndRejectUnknownNames()
     {
         Assert.Equal(["albedo", "normals", "roughness", "depth", "ids", "direct", "indirect", "reflections", "shadows",
-            "motion", "overdraw"], RenderDebug.Passes);
+            "motion", "overdraw", "probes"], RenderDebug.Passes);
         for (int i = 0; i < RenderDebug.Passes.Count; i++)
         {
             var view = (DebugView)(i + 1);

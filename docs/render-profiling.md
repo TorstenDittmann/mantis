@@ -86,6 +86,7 @@ Compare the following fields in the native last frame and the browser’s `windo
 | `pinnedBytes`, `streamedBytes` | Buffers of meshes out of the scene that [gave up their CPU copy](mesh-memory.md#drop-the-cpu-copy) without a reload function, not part of `geometryBytes`. Bytes that [streamed areas](mesh-memory.md#stream-an-area) uploaded with this frame, part of `uploadedBytes`. |
 | `motionInDepthPass` | True when the [camera depth pass](temporal-antialiasing.md#share-camera-depth) also writes motion. Count the work under depth. The logical motion stage then submits zero draws. |
 | `skinnedParts`, `skinnedVertices`, `skinsCulled`, `skinBytes` | [GPU skins](animation.md#skin-on-the-gpu) deformed this frame and their vertices, changed skins that no pass could see and were left for later, and the resident deformed vertex buffers, including the previous frame's copy for motion vectors. Bind vertices and weights count in `geometryBytes`. |
+| `liveLight` | Probes of [live indirect light](live-light.md#what-it-costs), updated ones and their rays this frame, probes that still improve, traced objects and triangles, and buffer bytes. Absent without live light. |
 | `textures.environmentBytes` | The live [environment atlas](environment-lighting.md) in RGBA16F bytes. Zero when no map is bound. |
 | `textures.atlasBytes` | The live RGBA8 scene atlas. |
 | `textures.materialBytes` | [Independent material textures](surface-maps.md), including resident mip levels. Color and data bindings use separate storage. |

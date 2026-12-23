@@ -22,7 +22,7 @@ public static class RouteCheck
     public const string RecordFormat = "mantis.route-record/1";
     public const string ComparisonFormat = "mantis.route-comparison/1";
     private static readonly string[] Presets = ["review", "standard", "cinematic"];
-    private static readonly string[] Channels = ["albedo", "normals", "roughness", "depth", "ids", "direct", "indirect", "reflections", "shadows", "overdraw"];
+    private static readonly string[] Channels = ["albedo", "normals", "roughness", "depth", "ids", "direct", "indirect", "reflections", "shadows", "overdraw", "probes"];
     // Benchmark pass keys that predate the render plan's stage names.
     private static readonly Dictionary<string, string> StageOfPass = new() { ["color"] = "opaque", ["overlay"] = "hud" };
     private static readonly JsonSerializerOptions Indented = new() { WriteIndented = true };
