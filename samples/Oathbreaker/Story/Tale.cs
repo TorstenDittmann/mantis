@@ -105,6 +105,11 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (name == "yard") Begin(new("yard", new(0, 0, 3), MathF.PI, [.. Known("hall"), "throne"]));
         else if (stage.Name != null) Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name)));
         else if (scene != null) { Begin(Before(scene)); Start(scene); }
+        else if (name.StartsWith("rest:", StringComparison.Ordinal) && Braziers.FirstOrDefault(b => b.Name == name[5..]) is { Name: not null } fire)
+        {
+            string near = fire.Name == "gate" ? "ward" : fire.Name; string[] done = near switch { "ward" => ["ilie", "ilie-met", "ilie-fell"], "tower" => ["matei-met", "matei-fell"], "chapel" => ["toma-met", "toma-fell"], _ => [] };
+            Begin(new(near, fire.At - Turn.Heading(fire.Yaw) * 1.5f, fire.Yaw, [.. Known(near), .. done])); Start(Cutscenes.Resting(world, fire.Name, fire.At, fire.Yaw));
+        }
         else return false;
         return true;
     }
@@ -260,9 +265,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     private void Travel()
     {
         var feet = world.Hero.Feet; string here = Where(feet);
-        if (here != Stage)
+        // Nobody has reached a place by falling past it.
+        if (here != Stage && world.Hero.Doing != MantisProject.Doing.Falling)
         {
-            // The chapel opens as a place when somebody stands on its floor or its gallery, not on the stair.
             (Stage, StageSince) = (here, Clock); Task = Doing();
             if (here is not ("pass" or "ward") && Once("way-" + here)) _keep = here;
             if (here == "walls" && Once("said-walls")) Speak("walls-1");
@@ -446,8 +451,8 @@ internal sealed class Tale(World world, AudioMixer mixer)
 
     private bool Bleeds() => !world.Facts.Contains("learnt-drink") && Vitals.Of(world.Hero) is { Flasks: > 0 } vitals && vitals.Health < vitals.HealthMost * .45f;
 
-    // Nobody thinks of a sleeper while somebody else is at him.
-    private bool Sleeper(float near) => !world.Foes.Any(f => f.Alive && f.Mind != null && !f.Unaware && Vector3.Distance(f.Feet, world.Hero.Feet) < 7) && world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 2);
+    // Nobody thinks of a sleeper while somebody else is at him, or of one that hangs below the floor he stands on.
+    private bool Sleeper(float near) => !world.Foes.Any(f => f.Alive && f.Mind != null && !f.Unaware && Vector3.Distance(f.Feet, world.Hero.Feet) < 7) && world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 1);
 
     // ---------------------------------------------------------------- menus
 

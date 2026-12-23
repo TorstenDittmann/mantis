@@ -148,9 +148,9 @@ internal sealed class Walker(ProjectGame game, bool down, bool brisk, float skil
         if (_tick - _looked < 15 && Vector3.Distance(_corner, feet) > .4f) return _corner; _looked = _tick;
         return _corner = Pack.Of(game.World).Map.FindPath(feet, goal)?.Points.FirstOrDefault(p => Vector3.Distance(p, feet) > .4f, goal) ?? goal;
     }
-    // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here.
+    // Foes behind a wall or on another floor do not matter yet, and neither does one whom he cannot get to from here. On the narrow bridge from the tower he looks at his feet.
     private int _passes, _blind;
-    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return _tick >= _blind && foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
+    private bool Heeds(Fighter foe) { var hero = game.World.Hero; return _tick >= _blind && !(hero.Feet.Y > Walk - 1 && hero.Feet.X is > TowerEast + .5f and < -ChapelHalf) && foe.Alive && foe.Mind != null && Abs(foe.Feet.Y - hero.Feet.Y) < 2 && Vector3.Distance(foe.Feet, hero.Feet) < (_tick < _passes ? 3 : 9) && Player.Sees(game.World, hero, foe); }
     private Bot? _fights; private Bot _bot => _fights ??= new(skill, (uint)seed) { Heeds = Heeds }; private Act _wish; private int _wished; private bool _leant;
 
     private static Vector2 Stick(Vector3 way, float yaw) { var view = Turn.Heading(yaw); return new(Vector3.Dot(way, new(-view.Z, 0, view.X)), Vector3.Dot(way, view)); }

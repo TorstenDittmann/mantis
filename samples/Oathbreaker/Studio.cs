@@ -7,6 +7,7 @@ namespace MantisProject;
 /// <summary>
 /// Switches for people who build the game. They change nothing unless they are set.
 ///   OATH_STAGE=hall               start in a place named in <see cref="Layout.Stages"/>, a cutscene of Story/Cutscenes.cs, or "armoury" for the knight's equipment
+///   OATH_STAGE=rest:chapel        kneel at a fire of <see cref="Layout.Braziers"/>
 ///   OATH_EYE=x,y,z:x,y,z:degrees  take the picture from a point toward another one
 ///   OATH_RUN=down                 play the whole game by itself, down through the crypt or up over the walls, see Story/Walkthrough.cs
 ///   OATH_KEYS=70:down,80:jump     press buttons at these ticks: names of PlayerButtons, or up, down, left and right for the stick. "80-200:up" holds one

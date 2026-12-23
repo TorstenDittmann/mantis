@@ -40,7 +40,7 @@ internal static class Layout
     public static readonly (string Name, Vector3 At, float Yaw)[] Braziers =
     [
         ("gate", new(1.45f, 0, 33.6f), 0), ("tower", new(-27.4f, Walk, -13.6f), -MathF.PI / 2),
-        ("crypt", new(-7.6f, CryptFloor, -21.6f), -MathF.PI / 2), ("chapel", new(-4.2f, 0, -38.2f), 0),
+        ("crypt", new(-7.6f, CryptFloor, -21.6f), -MathF.PI / 2), ("chapel", new(-4.2f, 0, -38.2f), MathF.PI),
     ];
 
     /// <summary>Where the light comes from. The moon hangs low behind the castle, and the sun rises beside it at the end.</summary>

@@ -82,11 +82,13 @@ internal static class Cutscenes
         var ahead = Turn.Heading(yaw); var mark = fire - ahead * 1.5f; var side = new Vector3(ahead.Z, 0, -ahead.X);
         // Across the fire, or beside it when it stands in a corner, on the side that has room for a camera.
         var chest = mark + Vector3.UnitY * .98f; var eyes = new Vector2[] { new(.75f, 1.15f), new(.75f, -1.15f), new(-.1f, 1.35f), new(-.1f, -1.35f), new(-.6f, 1.6f), new(-.6f, -1.6f) }.Select(e => fire + ahead * e.X + side * e.Y + Vector3.UnitY * .92f).ToArray();
-        var eye = eyes.FirstOrDefault(e => !Clash.Wall(world.Level, chest, chest, e + (e - chest) * .1f, out _, out _, out _), eyes[0]);
+        // Of those, one with some depth behind him, because a wall beside a fire is nothing but bright, and rather where the shield does not hide the sword.
+        float Depth(Vector3 e) { var away = Vector3.Normalize(new(chest.X - e.X, 0, chest.Z - e.Z)) * 9; return Clash.Wall(world.Level, chest, chest, chest + away, out float share, out _, out _) ? share * 9 : 9; }
+        var free = eyes.Where(e => !Clash.Wall(world.Level, chest, chest, e + (e - chest) * .1f, out _, out _, out _)).DefaultIfEmpty(eyes[0]).ToArray(); var eye = free.MaxBy(e => MathF.Min(Depth(e), 6) - (Vector3.Dot(e - fire, side) > 0 ? 3.2f : 0));
         return new("rest", 330, new TimelineCue(118, "rest") { Cosmetic = true })
         {
             // His head stays in the picture while he goes down, and when he rises.
-            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(206, Lens(eye - ahead * .10f + Vector3.UnitY * .04f, chest, 30)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest + Vector3.UnitY * .52f, 35))), TimelineShot.Live(250, 80)),
+            Shots = new(TimelineShot.Move(0, new(0, Lens(eye, chest + Vector3.UnitY * .58f, 40)), new(44, Lens(eye, chest + Vector3.UnitY * .46f, 36)), new(112, Lens(eye - ahead * .04f, chest, 32)), new(206, Lens(eye - ahead * .10f + Vector3.UnitY * .04f, chest, 30)), new(250, Lens(eye - ahead * .12f + Vector3.UnitY * .05f, chest + Vector3.UnitY * .52f, 35))), TimelineShot.Live(286)),
             Focus = _ => (Vector3.Distance(eye, chest), .012f), Bars = false,
             Play = (hand, t) =>
             {
