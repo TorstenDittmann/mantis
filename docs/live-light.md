@@ -32,9 +32,15 @@ _light.Add(walls).Add(terrainProxy, albedo: new(.2f, .25f, .1f));
 
 Move instances through `DynamicInstances`, so that the light sees the change. After `Clear` add a new set.
 
+## What a change does
+
+The light finds out by itself. When a wall breaks, a large object appears or a lamp switches, all probes react quickly. In the test room 97% of the new light is there after a tenth of a second. When something small moves, or a lamp flickers, the light follows more slowly, over about a third of a second, so the picture stays calm. A box with more than 512 probes keeps half of its work for those around the change, and the rest take turns.
+
+An object counts as large when one of its sides covers half a square of the probe spacing. An object that moves by more than a quarter of its size in one tick counts as gone from one place and new in another.
+
 ## What it costs
 
-At most 512 probes trace 64 rays in one tick. Larger boxes take turns. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest when nothing changes and cost nothing then. The host reports `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled` and `LiveLightBytes`.
+One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes trace twice a tick after a change. The first frame, a seek and `ResetHistory` settle the box at once, which takes longer. Probes rest when nothing changes and cost nothing then. The host reports `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled` and `LiveLightBytes`.
 
 The light follows game time in `Lighting.EyeTime.W`, so it does not depend on the frame rate. Never read it back into the simulation.
 

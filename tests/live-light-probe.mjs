@@ -7,8 +7,8 @@ export async function run({ width, height, bakes, shots }) {
     const canvas = document.querySelector('canvas');
     canvas.width = width;
     canvas.height = height;
-    bakes.forEach((file, night) =>
-        Mantis.Probe.Program.Load(Uint8Array.from(atob(file), c => c.charCodeAt(0)), night === 1));
+    bakes.forEach((file, place) =>
+        Mantis.Probe.Program.Load(Uint8Array.from(atob(file), c => c.charCodeAt(0)), place));
 
     const renderer = await createRenderer(canvas, runtime, { quality: 'review', capture: true });
     const game = renderer.instrument({ Draw: shot => Mantis.Probe.Program.Render(shot) });

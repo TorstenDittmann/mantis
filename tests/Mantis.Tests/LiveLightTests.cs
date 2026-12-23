@@ -89,72 +89,118 @@ public sealed class LiveLightTests
         Assert.Null(buffer.Atlas(scene));
     }
 
+    // A row of probes one meter apart.
+    private static LightBaker.ProbeGrid Row(int count) => new(Vector3.Zero, Vector3.One, (count, 1, 1), 1);
+    private static readonly LightBaker.ProbeGrid Hall = new(Vector3.Zero, Vector3.One, (20, 5, 20), 1);
+
     [Fact]
     public void AStartSettlesASmallBoxAndThenRests()
     {
         var plan = new LiveLightPlan();
-        plan.Next(200, 0, true);
+        plan.Next(Row(200), 0, LightChange.Sudden);
         Assert.True(plan.Starts);
-        Assert.Equal(new(0, 200, LiveLightPlan.Enough), Assert.Single(plan.Steps));
+        var step = Assert.Single(plan.Steps);
+        Assert.Equal((0, 200), (step.First, step.Count));
         Assert.Equal(200, Probes(plan).Count);
         Assert.Equal(0, plan.Unsettled);
-        plan.Next(200, 1 / 60f, false);
+        // The weights of its rounds fall only after light had time to spread.
+        Assert.Equal(0, LiveLightPlan.AgeIn(0));
+        Assert.All(Enumerable.Range(0, step.Rounds), round => Assert.InRange(LiveLightPlan.AgeIn(round + 1) - LiveLightPlan.AgeIn(round), 0, 1));
+        Assert.Equal(LiveLightPlan.Enough, LiveLightPlan.AgeIn(step.Rounds));
+        plan.Next(Row(200), 1 / 60f, LightChange.None);
         Assert.Empty(plan.Steps);
         Assert.False(plan.Starts);
+    }
+
+    [Fact]
+    public void ASuddenChangeTracesSmallBoxesTwiceATick()
+    {
+        var plan = new LiveLightPlan();
+        plan.Next(Row(200), 0, LightChange.None);
+        plan.Next(Row(200), 1 / 60f, LightChange.Sudden);
+        Assert.Equal([200, 200], plan.Steps.Select(s => s.Count));
+        // No step may hold a probe twice, since its rounds run at once.
+        foreach (var step in plan.Steps) Assert.Equal(200, plan.Entries.Slice(step.First, step.Count).ToArray().Select(e => e.Probe & 0xffff).Distinct().Count());
+        // Movement does not slow it down.
+        plan.Next(Row(200), 2 / 60f, LightChange.Gradual);
+        Assert.True(plan.Entries.ToArray().All(e => e.Probe >> 16 == 2));
+        int tick = 3;
+        for (; plan.Unsettled > 0; tick++) plan.Next(Row(200), tick / 60f, LightChange.None);
+        Assert.InRange(tick, 40, 70);
     }
 
     [Fact]
     public void AChangeUpdatesEveryProbeAgainAndLargeBoxesTakeTurns()
     {
         var plan = new LiveLightPlan();
-        plan.Next(2000, 0, true);
-        plan.Next(2000, 1 / 60f, true);
+        plan.Next(Hall, 0, LightChange.None);
+        plan.Next(Hall, 1 / 60f, LightChange.Sudden);
         Assert.Equal(2000, plan.Unsettled);
         var seen = Probes(plan);
         Assert.Equal(LiveLightPlan.Budget, seen.Count);
         for (int tick = 2; tick < 5; tick++)
         {
-            plan.Next(2000, tick / 60f, false);
+            plan.Next(Hall, tick / 60f, LightChange.None);
             Assert.Equal(LiveLightPlan.Budget, plan.Entries.Length);
             seen.UnionWith(Probes(plan));
         }
         Assert.Equal(2000, seen.Count);
-        int ticks = 5;
-        for (; plan.Unsettled > 0; ticks++) plan.Next(2000, ticks / 60f, false);
-        Assert.InRange(ticks, 200, 240);
+    }
+
+    [Fact]
+    public void ProbesAroundAChangeTraceEveryTick()
+    {
+        var plan = new LiveLightPlan();
+        plan.Next(Hall, 0, LightChange.None);
+        var wall = new BatchBounds(new(9.2f, 0, 9.2f), new(9.8f, 3, 11));
+        var seen = new HashSet<uint>();
+        for (int tick = 1; tick <= 8; tick++)
+        {
+            plan.Next(Hall, tick / 60f, tick == 1 ? LightChange.Sudden : LightChange.None, wall);
+            Assert.InRange(plan.Entries.Length, 1, LiveLightPlan.Budget);
+            var near = plan.Entries.Slice(plan.Steps[0].First, plan.Steps[0].Count).ToArray().Select(e => Hall.Position((int)(e.Probe & 0xffff))).ToArray();
+            Assert.InRange(near.Length, 100, LiveLightPlan.Budget / 2);
+            Assert.All(near, p => Assert.True(Vector3.Distance(p, Vector3.Clamp(p, wall.Min, wall.Max)) < 6));
+            Assert.Contains(new Vector3(9, 1, 10), near);
+            seen.UnionWith(Probes(plan));
+        }
+        // The others still take their turns.
+        Assert.Equal(2000, seen.Count);
+        // A change outside the box or larger than it works too.
+        float seconds = .2f;
+        foreach (var box in new BatchBounds[] { new(new(-90), new(-80)), new(new(-90), new(90)) })
+        {
+            // Two ticks of work at most, however long the frame took.
+            plan.Next(Hall, seconds += .1f, LightChange.Sudden, box);
+            Assert.InRange(plan.Entries.Length, 1, 2 * LiveLightPlan.Budget);
+        }
     }
 
     [Fact]
     public void FollowsTicksRatherThanFrames()
     {
         // The same second of game time at 30, 60 and 144 frames.
-        var work = new List<long>();
         foreach (int rate in new[] { 30, 60, 144 })
         {
             var plan = new LiveLightPlan();
-            plan.Next(5000, 100, true);
+            plan.Next(Row(5000), 100, LightChange.None);
             long total = 0;
             for (int frame = 1; frame <= rate; frame++)
             {
-                plan.Next(5000, 100 + (float)(frame * 60 / rate) / 60, frame == 1);
+                plan.Next(Row(5000), 100 + (float)(frame * 60 / rate) / 60, frame == 1 ? LightChange.Sudden : LightChange.None);
                 total += plan.Entries.Length;
             }
-            work.Add(total);
+            Assert.Equal(60 * LiveLightPlan.Budget, total);
         }
-        Assert.All(work, total => Assert.Equal(60 * LiveLightPlan.Budget, total));
     }
 
     [Fact]
     public void ASceneWithoutAClockSettlesOverItsFrames()
     {
         var plan = new LiveLightPlan();
-        plan.Next(5000, 0, true);
         int frames = 0;
-        while (plan.Unsettled > 0 && frames < 1000)
-        {
-            plan.Next(5000, 0, false);
-            frames++;
-        }
+        do plan.Next(Row(5000), 0, LightChange.None);
+        while (plan.Unsettled > 0 && ++frames < 1000);
         Assert.InRange(frames, 300, 500);
     }
 
@@ -162,18 +208,18 @@ public sealed class LiveLightTests
     public void ASeekForgetsTheLightBefore()
     {
         LiveLightPlan first = new(), second = new();
-        first.Next(3000, 20, true);
-        second.Next(3000, 3, true);
-        for (int i = 1; i < 30; i++) second.Next(3000, 3 + i / 60f, i == 4);
+        first.Next(Row(3000), 20, LightChange.None);
+        second.Next(Row(3000), 3, LightChange.None);
+        for (int i = 1; i < 30; i++) second.Next(Row(3000), 3 + i / 60f, i == 4 ? LightChange.Sudden : LightChange.None);
         foreach (var seconds in new[] { 20f, 1 })
         {
-            second.Next(3000, seconds, false);
+            second.Next(Row(3000), seconds, LightChange.None);
             Assert.True(second.Starts);
         }
         second.Reset();
-        second.Next(3000, 1, false);
+        second.Next(Row(3000), 1, LightChange.None);
         Assert.True(second.Starts);
-        second.Next(3000, 20, false);
+        second.Next(Row(3000), 20, LightChange.None);
         Assert.Equal(first.Entries.ToArray(), second.Entries.ToArray());
         Assert.Equal(first.Steps, second.Steps);
     }

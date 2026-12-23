@@ -24,7 +24,7 @@ public partial class GpuHost
         public Vector3 SunLight;
         public int Placed;
         public Vector4 Sky;
-        public uint Round, Fresh, Pad0, Pad1;
+        public uint Round, Fresh, Older, Pad0;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -87,8 +87,13 @@ public partial class GpuHost
 
         var (width, height) = light.Size;
         var reach = new Vector3(light.Reach);
-        bool changed = _liveScene.Update(light.Entries(scene, _liveEntries), scene.Texture, light.Box.Min - reach, light.Box.Max + reach);
-        changed |= LiveLights(light, scene);
+        // Something smaller than a cell between probes hardly shows in them.
+        _liveScene.Notable = .5f * light.Spacing * light.Spacing;
+        _liveScene.Update(light.Entries(scene, _liveEntries), scene.Texture, light.Box.Min - reach, light.Box.Max + reach);
+        var change = LiveLights(light, scene);
+        // Another sun or lamp reaches everything it shines on, so only geometry has a place.
+        BatchBounds? where = change < _liveScene.Change ? _liveScene.Changed : null;
+        if (_liveScene.Change > change) change = _liveScene.Change;
         if (_liveGrid != light.Grid) _livePlan.Reset();
         _liveGrid = light.Grid;
 
@@ -96,7 +101,7 @@ public partial class GpuHost
         int probes = light.Probes;
         bool grown = Fit(LiveSums, probes * LiveValues * 4) | Fit(LiveState, probes * LiveValues * 4) | Fit(LiveTexels, width * height * 8);
         if (grown) _livePlan.Reset();
-        _livePlan.Next(probes, scene.Lighting!.Value.EyeTime.W, changed);
+        _livePlan.Next(light.Grid, scene.Lighting!.Value.EyeTime.W, change, where);
 
         var copy = Require(BeginGPUCopyPass(commands));
         try
@@ -120,7 +125,7 @@ public partial class GpuHost
                     if (round == 0)
                         Stage(copy, LiveFrameSlot, Unsafe.SizeOf<LiveFrame>() + LiveLampBytes,
                             MemoryMarshal.AsBytes(_livePlan.Entries.Slice(step.First, step.Count)));
-                    ReadOnlySpan<uint> turn = [(uint)round, _livePlan.Starts && round == 0 ? 1u : 0];
+                    ReadOnlySpan<uint> turn = [(uint)round, _livePlan.Starts && round == 0 ? 1u : 0, _livePlan.Starts ? (uint)LiveLightPlan.AgeIn(round) : 0];
                     Stage(copy, LiveFrameSlot, LiveRoundOffset, MemoryMarshal.AsBytes(turn));
                 }
                 finally { EndGPUCopyPass(copy); }
@@ -158,8 +163,8 @@ public partial class GpuHost
         finally { EndGPUComputePass(pass); }
     }
 
-    // Fill the header and the lamps. True when the light that enters the scene changed.
-    private bool LiveLights(LiveLight light, Scene scene)
+    // Fill the header and the lamps, and tell how the light that enters the scene changed.
+    private LightChange LiveLights(LiveLight light, Scene scene)
     {
         var grid = light.Grid;
         var sun = scene.Lighting!.Value.SunExposure;
@@ -185,14 +190,35 @@ public partial class GpuHost
         {
             Low = grid.Min, Reach = grid.Reach, Spacing = grid.Spacing, Columns = light.Size.Width / LightBaker.ProbeWidth,
             CountX = grid.Count.X, CountY = grid.Count.Y, CountZ = grid.Count.Z, Lamps = count, Sun = direction == Vector3.Zero ? default : Vector3.Normalize(direction),
-            SunLight = scene.SunLight, Objects = _liveScene.ObjectCount, Placed = 2 * _liveScene.ObjectNodes.Length,
+            SunLight = direction == Vector3.Zero ? default : scene.SunLight,
+            Objects = _liveScene.ObjectCount, Placed = 2 * _liveScene.ObjectNodes.Length,
             Sky = scene.Environment is { } sky ? new(cos, sin, sky.Intensity, sky.Map.Size) : default
         };
-        bool changed = !MemoryMarshal.AsBytes(new ReadOnlySpan<LiveFrame>(in frame)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<LiveFrame>(in _liveFrame)))
-            || !MemoryMarshal.AsBytes(_liveLamps.AsSpan(0, count)).SequenceEqual(MemoryMarshal.AsBytes(_liveLampsBefore.AsSpan(0, count)))
-            || scene.Environment?.Map != _liveSkyMap;
+        ref readonly var before = ref _liveFrame;
+        float share = scene.Environment?.Map != _liveSkyMap ? 1 : 0;
+        // How much of a light is new. A sun that turns by half a radian shines on other walls.
+        share = MathF.Max(share, MathF.Max(Part(before.SunLight, frame.SunLight), 2 * Vector3.Distance(before.Sun, frame.Sun)
+            * (frame.SunLight == Vector3.Zero ? 0 : 1)));
+        share = MathF.Max(share, MathF.Max(Part(new(before.Sky.Z), new(frame.Sky.Z)), 2 * MathF.Abs(before.Sky.X - frame.Sky.X) + 2 * MathF.Abs(before.Sky.Y - frame.Sky.Y)));
+        if (before.Lamps != count) share = 1;
+        for (int i = 0; i < count && share < 1; i++)
+        {
+            ref readonly var a = ref _liveLampsBefore[i];
+            ref readonly var b = ref _liveLamps[i];
+            share = MathF.Max(share, MathF.Max(Part(a.Intensity, b.Intensity), 2 * Vector3.Distance(a.Position, b.Position) / b.Range));
+            share = MathF.Max(share, MathF.Max(MathF.Abs(a.Range - b.Range) / b.Range, 2 * Vector3.Distance(a.Axis, b.Axis)
+                + MathF.Abs(a.Inner - b.Inner) + MathF.Abs(a.Outer - b.Outer) + MathF.Abs(a.Spot - b.Spot)));
+        }
         _liveFrame = frame;
-        return changed;
+        return share >= .5f ? LightChange.Sudden : share > 0 ? LightChange.Gradual : LightChange.None;
+
+        static float Part(Vector3 a, Vector3 b)
+        {
+            var most = Vector3.Max(a, b);
+            float largest = MathF.Max(most.X, MathF.Max(most.Y, most.Z));
+            var difference = Vector3.Abs(a - b);
+            return largest > 0 ? MathF.Max(difference.X, MathF.Max(difference.Y, difference.Z)) / largest : 0;
+        }
     }
 
     private void UploadLiveScene(nint copy, EnvironmentMap? map)

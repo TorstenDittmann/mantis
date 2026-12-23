@@ -48,6 +48,7 @@ internal sealed class LightScene
         public long Used;
     }
 
+    private readonly record struct Outline(Vector3 Low, Vector3 High, Vector3 Tint, int Root);
     private readonly record struct Key(Mesh Mesh, Vector3? Albedo);
     private readonly record struct Seen(Mesh Mesh, Instance[] Instances, ulong Revision, Vector3? Albedo);
 
@@ -57,6 +58,11 @@ internal sealed class LightScene
     private (Vector3 Min, Vector3 Max, Atlas? Texture) _region;
     private Placed[] _unsorted = [];
     private Vector3[] _low = [], _high = [];
+    // The objects before the last update, to tell a wall that broke from a crate that rolls.
+    private Outline[] _outlines = [], _before = [];
+    private int _outlined;
+    private readonly Dictionary<Outline, int> _unmatched = [];
+    private readonly List<Outline> _gone = [], _new = [];
     private long _update;
 
     /// <summary>The trees of all meshes. Children and triangles count from the start of the shared arrays.</summary>
@@ -74,6 +80,16 @@ internal sealed class LightScene
     public int Revision { get; private set; }
 
     /// <summary>
+    /// What the last update did. A change is sudden when something at least as large as <see cref="Notable"/> came, left
+    /// or jumped.
+    /// </summary>
+    public LightChange Change { get; private set; }
+    /// <summary>The box around what changed.</summary>
+    public BatchBounds Changed { get; private set; }
+    /// <summary>The area in square meters from which one object can change the light of a room.</summary>
+    public float Notable { get; set; } = .5f;
+
+    /// <summary>
     /// Take the objects that touch a box. Returns false when nothing changed since the last call. The caller marks
     /// moving instances through <see cref="DynamicInstances"/>. Other arrays are immutable.
     /// </summary>
@@ -84,6 +100,7 @@ internal sealed class LightScene
         foreach (ref readonly var entry in entries)
             if (Blocks(entry.Batch))
                 _now.Add(new(entry.Batch.Mesh, entry.Batch.Instances, entry.Batch.InstanceRevision, entry.Albedo));
+        Change = LightChange.None;
         if (Revision > 0 && _region == (min, max, texture) && CollectionsMarshal.AsSpan(_now).SequenceEqual(CollectionsMarshal.AsSpan(_seen))) return false;
         if (!ReferenceEquals(_region.Texture, texture)) Clear();
         _region = (min, max, texture);
@@ -95,10 +112,61 @@ internal sealed class LightScene
         if (Objects.Length < count) Objects = new Placed[_unsorted.Length];
         for (int i = 0; i < count; i++) Objects[i] = _unsorted[_tree.Order[i]];
         ObjectCount = count;
+        Compare(count);
         _seen.Clear();
         _seen.AddRange(_now);
         Revision++;
         return true;
+    }
+
+    private void Compare(int count)
+    {
+        (_outlines, _before) = (_before, _outlines);
+        int before = _outlined;
+        _outlined = count;
+        if (_outlines.Length < count) _outlines = new Outline[_unsorted.Length];
+        for (int i = 0; i < count; i++) _outlines[i] = new(_low[i], _high[i], _unsorted[i].Tint, _unsorted[i].Root);
+        _unmatched.Clear();
+        _gone.Clear();
+        _new.Clear();
+        // Most objects keep their place in the list. Match the others wherever they went.
+        for (int i = 0; i < before; i++)
+            if (i >= count || _before[i] != _outlines[i]) CollectionsMarshal.GetValueRefOrAddDefault(_unmatched, _before[i], out _)++;
+        for (int i = 0; i < count; i++)
+        {
+            if (i < before && _before[i] == _outlines[i]) continue;
+            if (_unmatched.TryGetValue(_outlines[i], out int left) && left > 0) _unmatched[_outlines[i]] = left - 1;
+            else _new.Add(_outlines[i]);
+        }
+        foreach (var (outline, left) in _unmatched)
+            for (int i = 0; i < left; i++) _gone.Add(outline);
+        if (_gone.Count + _new.Count == 0) return;
+        Change = LightChange.Gradual;
+        Vector3 low = new(float.PositiveInfinity), high = new(float.NegativeInfinity);
+        foreach (var list in (ReadOnlySpan<List<Outline>>)[_gone, _new])
+            foreach (var outline in list) (low, high) = (Vector3.Min(low, outline.Low), Vector3.Max(high, outline.High));
+        Changed = new(low, high);
+        foreach (var outline in _gone)
+            if (Large(outline) && !Near(outline, _new)) { Change = LightChange.Sudden; return; }
+        foreach (var outline in _new)
+            if (Large(outline) && !Near(outline, _gone)) { Change = LightChange.Sudden; return; }
+
+        bool Large(in Outline o)
+        {
+            var e = o.High - o.Low;
+            return MathF.Max(e.X * e.Y, MathF.Max(e.Y * e.Z, e.Z * e.X)) >= Notable;
+        }
+
+        // Whether it only moved or turned a little.
+        static bool Near(in Outline o, List<Outline> others)
+        {
+            var size = o.High - o.Low;
+            float reach = .25f * MathF.Max(size.X, MathF.Max(size.Y, size.Z));
+            foreach (ref readonly var other in CollectionsMarshal.AsSpan(others))
+                if (other.Root == o.Root && other.Tint == o.Tint && Vector3.Distance(other.Low, o.Low) <= reach && Vector3.Distance(other.High, o.High) <= reach)
+                    return true;
+            return false;
+        }
     }
 
     // List the objects in the box and the meshes they need.

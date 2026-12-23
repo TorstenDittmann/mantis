@@ -92,20 +92,30 @@ public sealed class LiveLight
     }
 }
 
+/// <summary>What happened to the scene that a light traces since the last tick.</summary>
+internal enum LightChange { None, Gradual, Sudden }
+
 /// <summary>
 /// Decides which probes trace in a frame. It depends only on game time and on what changed, so equal ticks give equal
 /// light at any frame rate.
 /// </summary>
 internal sealed class LiveLightPlan
 {
-    /// <summary>Probes that trace in one tick.</summary>
+    /// <summary>Probe updates in one tick.</summary>
     public const int Budget = 512;
-    /// <summary>A probe that traced this often since the last change rests.</summary>
-    public const int Enough = 64;
-    /// <summary>How often a probe counts as traced after a change. Few enough that new light soon outweighs the old.</summary>
-    private const int Recall = 8;
+    /// <summary>A probe of this age rests.</summary>
+    public const int Enough = 48;
+    // The age of a probe sets the weight of its next round, 2 / (age + 2). After a change probes stay at a lower age for
+    // some rounds, because light needs rounds to bounce on and a mean over all of them would hold on to the first ones.
+    // Then they grow older, and the noise falls. A wall that breaks calls for speed. Something that moves all the time
+    // calls for a calm picture.
+    private const int SuddenAge = 2, SuddenRounds = 24, GradualAge = 12, GradualRounds = 48;
+    // Boxes of more probes than one tick can trace keep a part of the budget for those around a change.
+    private const int NearBudget = Budget / 2;
+    // Small boxes react faster than one round per tick, within the budget.
+    private const int RoundsPerTick = 2;
     // A start fills the whole box in one frame. Large boxes get fewer rounds and improve over the next ticks.
-    private const int StartWork = 1 << 17, FewestRounds = 8;
+    private const int StartWork = 1 << 17, FewestRounds = 8, MostRounds = SuddenRounds + Enough - SuddenAge;
     private const double Rate = 60;
     // Frames of one tick at any display rate. After more of them the clock stands still, and the light follows frames.
     private const int Still = 16;
@@ -113,12 +123,14 @@ internal sealed class LiveLightPlan
     /// <summary>One traced probe: its number and age, and how often it traced since the start.</summary>
     public readonly record struct Entry(uint Probe, uint Traced);
 
-    /// <summary>Consecutive rounds that trace the same entries, each one time older.</summary>
+    /// <summary>Consecutive rounds that trace the same entries. Only a start has more than one.</summary>
     public readonly record struct Step(int First, int Count, int Rounds);
 
-    private byte[] _age = [];
+    // Left counts the rounds until the age grows.
+    private byte[] _age = [], _left = [];
     private uint[] _traced = [];
     private Entry[] _entries = [];
+    private readonly List<int> _near = [];
     private int _next, _count, _repeats;
     private long _tick;
     private float _seconds;
@@ -131,10 +143,15 @@ internal sealed class LiveLightPlan
     /// <summary>Probes that still improve.</summary>
     public int Unsettled { get; private set; }
 
+    /// <summary>The age of a probe in a round of a start.</summary>
+    public static int AgeIn(int round) => round < SuddenRounds ? Math.Min(round, SuddenAge) : SuddenAge + round - SuddenRounds;
+
     public void Reset() => _started = false;
 
-    public void Next(int probes, float seconds, bool changed)
+    /// <param name="where">The part of the world that changed. Without it the change is everywhere.</param>
+    public void Next(in LightBaker.ProbeGrid grid, float seconds, LightChange change, BatchBounds? where = null)
     {
+        int probes = (int)grid.Probes;
         Steps.Clear();
         _count = 0;
         Starts = false;
@@ -142,19 +159,28 @@ internal sealed class LiveLightPlan
         // A seek or a pause of the program starts again, so the light does not depend on what came before.
         if (!_started || probes != _age.Length || tick < _tick || tick > _tick + Rate / 2)
         {
-            if (_age.Length != probes) (_age, _traced, _entries) = (new byte[probes], new uint[probes], new Entry[2 * Math.Max(probes, Budget)]);
-            int rounds = Math.Clamp(StartWork / probes, FewestRounds, Enough);
+            if (_age.Length != probes)
+                (_age, _left, _traced, _entries) = (new byte[probes], new byte[probes], new uint[probes], new Entry[2 * Math.Max(probes, Budget)]);
+            int rounds = Math.Clamp(StartWork / probes, FewestRounds, MostRounds);
             for (int p = 0; p < probes; p++) _entries[p] = new((uint)p, 0);
-            Array.Fill(_age, (byte)rounds);
+            Array.Fill(_age, (byte)AgeIn(rounds));
+            Array.Fill(_left, (byte)Math.Max(0, SuddenRounds - rounds));
             Array.Fill(_traced, (uint)rounds);
+            _near.Clear();
             _count = probes;
             Steps.Add(new(0, probes, rounds));
             (Starts, _started, _next, _tick, _seconds, _repeats) = (true, true, 0, tick, seconds, 0);
             Count();
             return;
         }
-        if (changed)
-            foreach (ref byte age in _age.AsSpan()) age = Math.Min(age, (byte)Recall);
+        if (change != LightChange.None)
+        {
+            var (age, rounds) = change == LightChange.Sudden ? (SuddenAge, SuddenRounds) : (GradualAge, GradualRounds);
+            for (int p = 0; p < probes; p++)
+                // Movement after a sudden change must not end its fast rounds.
+                if (_age[p] >= age) (_age[p], _left[p]) = ((byte)age, (byte)rounds);
+            if (probes > Budget && where is { } box) Surround(grid, box);
+        }
         _repeats = seconds == _seconds ? _repeats + 1 : 0;
         long steps = _repeats > Still ? 1 : Math.Min(tick - _tick, 2);
         (_tick, _seconds) = (tick, seconds);
@@ -162,17 +188,57 @@ internal sealed class LiveLightPlan
         Count();
     }
 
+    // The probes in and around a box, as many cells to each side as the budget allows.
+    private void Surround(in LightBaker.ProbeGrid grid, BatchBounds box)
+    {
+        var last = new Vector3(grid.Count.X - 1, grid.Count.Y - 1, grid.Count.Z - 1);
+        Vector3 low = (box.Min - grid.Min) / grid.Spacing, high = (box.Max - grid.Min) / grid.Spacing;
+        Vector3 from = default, to = default;
+        int found = 0;
+        for (int around = 1; ; around++)
+        {
+            Vector3 a = Vector3.Clamp(Each(low, MathF.Floor) - new Vector3(around - 1), Vector3.Zero, last);
+            Vector3 b = Vector3.Clamp(Each(high, MathF.Ceiling) + new Vector3(around - 1), Vector3.Zero, last);
+            var n = b - a + Vector3.One;
+            int count = (int)(n.X * n.Y * n.Z);
+            // A change that covers more than the budget gets as much of it as fits.
+            if (found > 0 && (count > NearBudget || count == found && around > last.X + last.Y + last.Z)) break;
+            (from, to, found) = (a, b, count);
+            if (count > NearBudget) break;
+        }
+        _near.Clear();
+        for (int z = (int)from.Z; z <= to.Z; z++)
+            for (int y = (int)from.Y; y <= to.Y; y++)
+                for (int x = (int)from.X; x <= to.X && _near.Count < NearBudget; x++) _near.Add((z * grid.Count.Y + y) * grid.Count.X + x);
+
+        static Vector3 Each(Vector3 v, Func<float, float> round) => new(round(v.X), round(v.Y), round(v.Z));
+    }
+
     private void Take()
     {
-        int first = _count, probes = _age.Length, budget = Math.Min(Budget, probes);
-        for (int i = 0; i < probes && _count - first < budget; i++)
+        int end = _count + Budget, start = _count;
+        foreach (int p in _near)
+            if (_left[p] > 0) Trace(p);
+        if (_count > start) Steps.Add(new(start, _count - start, 1));
+        for (int round = 0; round < RoundsPerTick && _count < end; round++)
         {
-            int p = _next;
-            _next = _next + 1 == probes ? 0 : _next + 1;
-            if (_age[p] >= Enough) continue;
-            _entries[_count++] = new((uint)p | (uint)_age[p]++ << 16, _traced[p]++);
+            int first = _count;
+            for (int i = 0; i < _age.Length && _count < end; i++)
+            {
+                int p = _next;
+                _next = _next + 1 == _age.Length ? 0 : _next + 1;
+                if (_age[p] >= Enough || round > 0 && _left[p] == 0) continue;
+                Trace(p);
+            }
+            if (_count > first) Steps.Add(new(first, _count - first, 1));
         }
-        if (_count > first) Steps.Add(new(first, _count - first, 1));
+
+        void Trace(int p)
+        {
+            _entries[_count++] = new((uint)p | (uint)_age[p] << 16, _traced[p]++);
+            if (_left[p] > 0) _left[p]--;
+            else _age[p]++;
+        }
     }
 
     private void Count()

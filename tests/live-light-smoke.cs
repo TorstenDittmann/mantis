@@ -20,7 +20,7 @@ double[] room = [.6, 1.9, 2.1, 3.9, 1.1, -.5], back = [4.7, 1.2, 1.9, 0, 1.5, -1
     ("back-night-live", back, true, "live", 2), null, ("room-day-live", room, false, "live", 5000)
 ];
 double[] Request((string Name, double[] Camera, bool Night, string Light, int Tick)? shot) => shot is { } s
-    ? [.. s.Camera, s.Night ? 1 : 0, s.Light switch { "live" => 2, "baked" => 1, _ => 0 }, s.Tick, (double)Width / Height] : [];
+    ? [.. s.Camera, s.Night ? 1 : 0, s.Light switch { "live" => 2, "baked" => 1, _ => 0 }, s.Tick, (double)Width / Height, 1, 0] : [];
 
 return await Check.Run(async () =>
 {
@@ -39,7 +39,8 @@ return await Check.Run(async () =>
     var request = new
     {
         width = Width, height = Height, shots = requests,
-        bakes = new[] { "day", "night" }.Select(n => Convert.ToBase64String(File.ReadAllBytes(Path.Combine(native, n + ".mlight")))).ToArray()
+        bakes = new[] { "day", "night", "standing", "breached" }
+            .Select(n => Convert.ToBase64String(File.ReadAllBytes(Path.Combine(native, n + ".mlight")))).ToArray()
     };
     var results = (await RenderProbe.WebGpu(browser, "live-light", [("room", request)]))["room"]!.AsArray().ToArray();
     var second = Verify("browser", results, browser, output, web: true);
@@ -65,7 +66,7 @@ Dictionary<string, Rgb> Verify(string host, JsonNode?[] results, string folder, 
         var updates = (int)results[i]!["updates"]!;
         // Other light, another box or a reset settle in one frame. A light that rests costs nothing.
         var starts = shot.Light == "live" && (i == 0 || shots[i - 1] is not { } before || before.Light != "live");
-        Check.Equal(starts ? Probes * 64 : 0, updates);
+        Check.Equal(starts ? Probes * 70 : 0, updates);
         if (views.TryGetValue(shot.Name, out var earlier)) Check.That(earlier.SameAs(image), (host, shot.Name, "changed after a reset"));
         views[shot.Name] = image;
     }
