@@ -79,7 +79,7 @@ internal sealed class Soundscape
         bool plays = _show.Phase == Phase.Play && _show.Scene == null; float aim = !plays ? 0 : !hero.Alive ? 1 : .45f * Math.Clamp((.28f - hero.Health / hero.HealthMost) / .28f, 0, 1), menu = _show.Paused ? .85f : 0;
         _deaf += (aim - _deaf) * .06f; _away += (menu - _away) * .15f; float Low(float shut) => shut < .01f ? Clear : Clear * Pow(.03f, Min(1, shut)); _ears.Cutoff = _air.Cutoff = Low(Max(_deaf, _away)); _score.Cutoff = Low(_away);
         // While somebody speaks, steel and wind step back a little too.
-        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .38f * _talk; _winds.Volume = 1 - .5f * _talk; _strokes.Volume = 1 - .6f * _talk;
+        bool talks = _clock < _spokenUntil; _talk += ((talks ? 1 : 0) - _talk) * (talks ? .14f : .04f); _blows.Volume = 1 - .5f * _talk; _winds.Volume = 1 - .65f * _talk; _strokes.Volume = 1 - .6f * _talk;
     }
 
     public void Loops(World world, AudioLoops loops)
