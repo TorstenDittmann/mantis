@@ -105,6 +105,11 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (name == "yard") Begin(new("yard", new(0, 0, 3), MathF.PI, [.. Known("hall"), "throne"]));
         else if (stage.Name != null) Begin(new(stage.Name, stage.Feet, stage.Yaw, Known(stage.Name)));
         else if (scene != null) { Begin(Before(scene)); Start(scene); }
+        else if (name.StartsWith("rest:", StringComparison.Ordinal) && Braziers.FirstOrDefault(b => b.Name == name[5..]) is { Name: not null } fire)
+        {
+            string near = fire.Name == "gate" ? "ward" : fire.Name; string[] done = near switch { "ward" => ["ilie", "ilie-met", "ilie-fell"], "tower" => ["matei-met", "matei-fell"], "chapel" => ["toma-met", "toma-fell"], _ => [] };
+            Begin(new(near, fire.At - Turn.Heading(fire.Yaw) * 1.5f, fire.Yaw, [.. Known(near), .. done])); Start(Cutscenes.Resting(world, fire.Name, fire.At, fire.Yaw));
+        }
         else return false;
         return true;
     }
@@ -260,9 +265,9 @@ internal sealed class Tale(World world, AudioMixer mixer)
     private void Travel()
     {
         var feet = world.Hero.Feet; string here = Where(feet);
-        if (here != Stage)
+        // Nobody has reached a place by falling past it.
+        if (here != Stage && world.Hero.Doing != MantisProject.Doing.Falling)
         {
-            // The chapel opens as a place when somebody stands on its floor or its gallery, not on the stair.
             (Stage, StageSince) = (here, Clock); Task = Doing();
             if (here is not ("pass" or "ward") && Once("way-" + here)) _keep = here;
             if (here == "walls" && Once("said-walls")) Speak("walls-1");
@@ -414,20 +419,22 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson is { } now)
         {
             bool learnt = (input.Pressed & now.Buttons) != 0 && Clock - LessonSince > 20 || now == Lesson.Lock && input.Lean < -.5 || now == Lesson.Answer && world.Hero.Motion?.Name == "answer" || now == Lesson.Stake && world.Hero.Motion?.Name == "stake" || now == Lesson.Soft && Sleeper(2.4f) || now == Lesson.Plunge && (world.Hero.Plunges || world.Hero.Feet.Y < 2.5f) || now == Lesson.Look && Math.Abs(input.LookX) + Math.Abs(input.LookY) > .02 && Clock - LessonSince > 90 || now == Lesson.Walk && Math.Abs(input.MoveX) + Math.Abs(input.MoveY) > .3 && Clock - LessonSince > 60;
-            // Walking and looking can wait when somebody comes with a scythe.
-            if (now == Lesson.Walk || now == Lesson.Look || now == Lesson.Run) if (world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
-            if (learnt || Clock - LessonSince > 720) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
+            // Walking and looking can wait when somebody comes with a scythe, and what stood there for a while need not come back.
+            bool waits = now == Lesson.Walk || now == Lesson.Look || now == Lesson.Run; if (waits && world.Foes.Any(f => f.Alive && Vector3.Distance(f.Feet, world.Hero.Feet) < 9)) Lesson = null;
+            if (learnt || Clock - LessonSince > (waits && Lesson == null ? 240 : 720)) { world.Facts.Add("learnt-" + now.Id); Lesson = null; }
+            // Whoever bleeds to death needs to hear of the flask before anything else.
+            if (Lesson != Lesson.Drink && Bleeds()) Lesson = null;
         }
         if ((Lesson == Lesson.Soft || Lesson == Lesson.Stake) && !Sleeper(Lesson == Lesson.Stake ? 4 : 12)) Lesson = null;
         if (Lesson == null)
         {
-            var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min(); var vitals = Vitals.Of(hero);
+            var hero = world.Hero; float near = world.Foes.Where(f => f.Alive).Select(f => Vector3.Distance(f.Feet, hero.Feet)).DefaultIfEmpty(99).Min();
             bool Wants(Lesson lesson) => !world.Facts.Contains("learnt-" + lesson.Id);
             bool duel = world.Facts.Contains("ilie") && !world.Facts.Contains("ilie-fell") && Stage == "ward";
-            if (Stage == "pass" && near > 9 && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
+            if (Bleeds()) Lesson = Lesson.Drink;
+            else if (Stage == "pass" && near > 9 && Wants(Lesson.Walk)) Lesson = Lesson.Walk;
             else if (Stage == "pass" && near > 9 && Wants(Lesson.Look)) Lesson = Lesson.Look;
             else if (Stage == "pass" && near > 12 && Wants(Lesson.Run)) Lesson = Lesson.Run;
-            else if (vitals.Health < vitals.HealthMost * .45f && vitals.Flasks > 0 && Wants(Lesson.Drink)) Lesson = Lesson.Drink;
             else if (hero.Feet.Y > 2.5f && Wants(Lesson.Plunge) && world.Foes.Any(f => f.Alive && hero.Feet.Y - f.Feet.Y is > 2.5f and < 9 && Vector2.Distance(new(f.Feet.X, f.Feet.Z), new(hero.Feet.X, hero.Feet.Z)) < 9)) Lesson = Lesson.Plunge;
             else if (Sleeper(9) && Wants(Lesson.Soft)) Lesson = Lesson.Soft;
             else if (Sleeper(2.4f) && Wants(Lesson.Stake)) Lesson = Lesson.Stake;
@@ -442,8 +449,10 @@ internal sealed class Tale(World world, AudioMixer mixer)
         if (Lesson != was) LessonSince = Clock;
     }
 
-    // Nobody thinks of a sleeper while somebody else is at him.
-    private bool Sleeper(float near) => !world.Foes.Any(f => f.Alive && f.Mind != null && !f.Unaware && Vector3.Distance(f.Feet, world.Hero.Feet) < 7) && world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 2);
+    private bool Bleeds() => !world.Facts.Contains("learnt-drink") && Vitals.Of(world.Hero) is { Flasks: > 0 } vitals && vitals.Health < vitals.HealthMost * .45f;
+
+    // Nobody thinks of a sleeper while somebody else is at him, or of one that hangs below the floor he stands on.
+    private bool Sleeper(float near) => !world.Foes.Any(f => f.Alive && f.Mind != null && !f.Unaware && Vector3.Distance(f.Feet, world.Hero.Feet) < 7) && world.Foes.Any(f => f.Asleep && Vector3.Distance(f.Feet, world.Hero.Feet) < near && Math.Abs(f.Feet.Y - world.Hero.Feet.Y) < 1);
 
     // ---------------------------------------------------------------- menus
 
