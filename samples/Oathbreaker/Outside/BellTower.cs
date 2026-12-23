@@ -65,7 +65,7 @@ internal sealed class BellTower
         return [.. all.Take(6), .. all.Skip(6).OrderBy(p => p.Y)];
     }
 
-    /// <summary>A bell with its mouth at the origin's height, thick at the lip. <see cref="Legend"/> goes around it, with its beginning toward +Z.</summary>
+    /// <summary>A bell with its mouth at the origin's height, thick at the lip. <see cref="Lettering.Bell"/> goes around it, with its beginning toward +Z.</summary>
     private static void Cast(Shape s, float r, float tall, int sides, Vector3 at)
     {
         var line = sides > 30 ? Profile : [.. Profile.Where((p, k) => k < 6 || k % 3 == 0 || k > Profile.Length - 4)];

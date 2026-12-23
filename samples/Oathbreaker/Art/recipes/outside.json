@@ -57,6 +57,10 @@
       "source": "outside/raven.glsl", "vertex": "outside/raven.vert.glsl",
       "parameters": {"plume": [0.010, 0.010, 0.013, 0.44], "lustre": [0.020, 0.026, 0.055, 0.3]}
     },
+    "outside_carving": {
+      "source": "outside/carving.glsl", "vertex": "night/mark.vert.glsl",
+      "textures": {"words": "2d"}
+    },
     "outside_bronze": {
       "source": "outside/bronze.glsl",
       "parameters": {"bare": [0.50, 0.33, 0.16, 0.36], "green": [0.085, 0.165, 0.130, 1], "girdle": [0.03, 0.30, 0.004, 0]},

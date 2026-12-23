@@ -15,7 +15,9 @@ internal static class Ward
         (-14.9f, 21.2f, .04f, Mark.Slab), (-12.6f, 21.6f, -.06f, Mark.Cross), (-10.4f, 21.3f, .10f, Mark.Stake), (-19.6f, 21.5f, -.05f, Mark.Cross), (-17.3f, 21.3f, .03f, Mark.Open),
         (-19.4f, 25.6f, .08f, Mark.Sword), (-17.1f, 25.4f, -.04f, Mark.Cross), (-14.8f, 25.8f, .02f, Mark.Cross), (-12.5f, 25.3f, -.09f, Mark.Stake), (-19.0f, 29.3f, .05f, Mark.Cross), (-16.6f, 29.2f, -.03f, Mark.Slab), (-14.4f, 29.5f, .12f, Mark.Stake),
     ];
-    private const float MoundTall = .30f; private static readonly Vector3 Gallows = new(13.2f, 0, 25.6f), Ram = new(8.6f, 0, 27.6f); private const float RamTurn = .52f;
+    /// <summary>The middle of the words on the cooper's gravestone, and of the grave that is still open.</summary>
+    public static readonly Vector3 Headstone = new Vector3(-14.9f, 0, 21.2f) + new Vector3(.044f, .47f, 1.048f), OpenGrave = new(-17.3f, 0, 21.3f);
+    private const float MoundTall = .26f; private static readonly Vector3 Gallows = new(13.2f, 0, 25.6f), Ram = new(8.6f, 0, 27.6f); private const float RamTurn = .52f;
     private static Vector3 Lit(float x, float z) => new(x, Top(x, z) - .012f, z);
     // Somebody still lights candles: on the wall of the stairs, on the ledges that lead up to the wall, and on one of the graves.
     public static readonly Vector3[] Candles =
@@ -36,7 +38,7 @@ internal static class Ward
         // The rail around the stairs to the crypt.
         level.Box(StairWest - .5f, StairWest, 0, .95f, StairNorth - .45f, StairSouth); level.Box(StairEast, StairEast + .5f, 0, .95f, StairNorth - .45f, StairSouth); level.Box(StairWest, StairEast, 0, .95f, StairNorth - .45f, StairNorth);
         foreach (int s in (int[])[-1, 1]) level.Box(15.5f + s * 1.78f - .28f, 15.5f + s * 1.78f + .28f, 0, 3, StairSouth - .35f, StairSouth + .2f);
-        foreach (var (x, z, _, mark) in Graves) { if (mark == Mark.Open) { level.Box(x - .72f, x + .72f, 0, .24f, z - 1.18f, z + 1.18f); level.Box(x + .8f, x + 1.4f, 0, .45f, z - 1, z + 1); continue; } level.Box(x - .22f, x + .22f, 0, .9f, z + .98f, z + 1.2f); }
+        foreach (var (x, z, _, mark) in Graves) { if (mark == Mark.Open) { level.Box(x - .72f, x + .72f, 0, .24f, z - 1.18f, z + 1.18f); level.Box(x + .85f, x + 1.4f, 0, .36f, z - .7f, z + .7f); continue; } level.Box(x - .22f, x + .22f, 0, .9f, z + .98f, z + 1.2f); }
         foreach (int s in (int[])[-1, 1]) level.Box(Gallows.X + s * 2.1f - .16f, Gallows.X + s * 2.1f + .16f, 0, 4, Gallows.Z - .16f, Gallows.Z + .16f);
         // The ram lies askew, so three boxes follow it.
         for (int k = -2; k <= 2; k++) { var m = Ram + new Vector3(Sin(RamTurn), 0, Cos(RamTurn)) * k * 1.0f; level.Box(m.X - .95f, m.X + .95f, 0, 1.5f, m.Z - .6f, m.Z + .6f); }
@@ -103,10 +105,29 @@ internal static class Ward
                 case Mark.Open:
                     // Four boards hold its edges, and the spade still stands in the earth beside it.
                     Wood((s, level) => { foreach (int e in (int[])[-1, 1]) { Timber.Beam(s, level, new(e * .66f, .11f, -1.16f), new(e * .66f, .13f, 1.16f), .07f, .24f, s0 + (uint)(e + 1)); Timber.Beam(s, level, new(-.62f, .11f, e * 1.12f), new(.62f, .12f, e * 1.12f), .24f, .07f, s0 + (uint)(e + 5), Vector3.UnitZ); } Timber.Round(s, level, [new(1.02f, .30f, .3f), new(1.18f, 1.42f, .38f)], .019f, .017f, s0 + 9); Timber.Beam(s, level, new(1.10f, 1.43f, .36f), new(1.27f, 1.41f, .40f), .03f, .035f, s0 + 10, round: .8f); });
-                    st.Core(s => { var c = new Skin(.08f, .5f, -1, 0).Color; Vector3 P(float a, float y, float b) => Vector3.Transform(new Vector3(a, y, b), place); s.Face(P(.62f, -1, 1.08f), P(-.62f, -1, 1.08f), P(-.62f, .1f, 1.08f), P(.62f, .1f, 1.08f), c); s.Face(P(-.62f, -1, -1.08f), P(.62f, -1, -1.08f), P(.62f, .1f, -1.08f), P(-.62f, .1f, -1.08f), c); s.Face(P(-.62f, -1, 1.08f), P(-.62f, -1, -1.08f), P(-.62f, .1f, -1.08f), P(-.62f, .1f, 1.08f), c); s.Face(P(.62f, -1, -1.08f), P(.62f, -1, 1.08f), P(.62f, .1f, 1.08f), P(.62f, .1f, -1.08f), c); s.Face(P(-.62f, -1, 1.08f), P(.62f, -1, 1.08f), P(.62f, -1, -1.08f), P(-.62f, -1, -1.08f), c); });
+                    st.Work(at - new Vector3(0, .6f, 0), (all, level) => { var s = new Shape(); Pit(s, level); all.Append(s, place); }, StoneLook.Earth);
                     break;
             }
         }
+    }
+
+    // How a grave looks from above: crumbled at its rim, straight where the spade went down, with a little snow on the bottom.
+    private static void Pit(Shape s, int level)
+    {
+        ReadOnlySpan<(float In, float Y)> line = [(-.03f, .035f), (.03f, .050f), (.09f, .030f), (.13f, -.05f), (.145f, -.20f), (.150f, -.45f), (.155f, -.70f), (.165f, -.95f), (.170f, -1.20f), (.185f, -1.40f), (.25f, -1.50f), (.42f, -1.52f), (.60f, -1.50f)];
+        int around = level == 0 ? 120 : level == 1 ? 60 : 28, n = line.Length, first = s.Vertices.Count, start = s.Indices.Count; const float wide = .64f, tall = 1.12f, loop = 4 * (wide + tall);
+        for (int k = 0; k < n; k++) for (int j = 0; j <= around; j++)
+        {
+            float way = loop * (j % around) / around, hx = wide - line[k].In, hz = Max(.05f, tall - line[k].In * (k > 10 ? 1.4f : 1)); Vector2 p;
+            if (way < 2 * wide) p = new(-wide + way, -tall); else if (way < 2 * wide + 2 * tall) p = new(wide, -tall + way - 2 * wide); else if (way < 4 * wide + 2 * tall) p = new(wide - (way - 2 * wide - 2 * tall), tall); else p = new(-wide, tall - (way - 4 * wide - 2 * tall));
+            // The corners are round, and every cut of the spade left a shallow hollow.
+            var o = new Vector2(p.X / wide, p.Y / tall); float corner = Abs(o.X * o.Y); p = new(o.X * hx * (1 - .07f * corner * corner), o.Y * hz * (1 - .05f * corner * corner)); float deep = Relief.Smooth(0, -.12f, line[k].Y) * Relief.Smooth(-1.5f, -1.38f, line[k].Y);
+            var at = new Vector3(p.X, line[k].Y, p.Y); float hollow = .020f * deep * Abs(Sin(way * PI / .19f)) + .030f * (Relief.Cloud(new(at.X * 3.1f, at.Y * 2.3f, at.Z * 3.1f), 3, 57) - .5f); var inward = -Vector3.Normalize(new Vector3(o.X * Abs(o.X) * Abs(o.X), 0, o.Y * Abs(o.Y) * Abs(o.Y)) + new Vector3(1e-5f)); at -= inward * hollow; if (k > 9 || k < 3) at.Y += .030f * (Relief.Cloud(new(at.X * 5, 3, at.Z * 5), 2, 58) - .5f);
+            float light = float.Lerp(.16f, 1, Relief.Smooth(-1.5f, .02f, line[k].Y)); s.Add(at, Vector3.UnitY, new Skin(light, .5f, 0, k < 3 ? 1 : k > 9 ? .62f : .15f).Color);
+        }
+        uint middle = s.Add(new(0, -1.47f, 0), Vector3.UnitY, new Skin(.2f, .5f, 0, .7f).Color); uint A(int k, int j) => (uint)(first + k * (around + 1) + j);
+        for (int k = 0; k + 1 < n; k++) for (int j = 0; j < around; j++) s.Quad(A(k, j), A(k + 1, j), A(k + 1, j + 1), A(k, j + 1)); for (int j = 0; j < around; j++) s.Triangle(A(n - 1, j), middle, A(n - 1, j + 1));
+        s.Soften(first, start);
     }
 
     // A plain arming sword that stands in the ground, rusted through the winter.
@@ -184,7 +205,7 @@ internal static class Ward
 
     private static float Mound(float x, float z)
     {
-        float high = 0; foreach (var (gx, gz, turn, mark) in Graves) { if (mark == Mark.Open) { float e = Pow((x - gx - 1.1f) / .62f, 2) + Pow((z - gz) / 1.2f, 2); high = Max(high, .5f * Max(0, 1 - e)); continue; } float a = x - gx, b = z - gz, u = a * Cos(turn) - b * Sin(turn), v = a * Sin(turn) + b * Cos(turn), d = Pow(Abs(u) / .62f, 2.6f) + Pow(Abs(v) / 1.12f, 2.6f); high = Max(high, MoundTall * Relief.Smooth(1, .15f, d)); } return high;
+        float high = 0; foreach (var (gx, gz, turn, mark) in Graves) { if (mark == Mark.Open) { float e = Max(0, 1 - Pow((x - gx - 1.12f) / .74f, 2) - Pow((z - gz) / 1.35f, 2)); high = Max(high, .41f * e * e); continue; } float a = x - gx, b = z - gz, u = a * Cos(turn) - b * Sin(turn), v = a * Sin(turn) + b * Cos(turn), d = Pow(Abs(u) / .66f, 2.4f) + Pow(Abs(v) / 1.16f, 2.4f); high = Max(high, MoundTall * Relief.Smooth(1, 0, d)); } return high;
     }
     private static float Wall(float x, float z) => Min(Min(x + WardHalf, WardHalf - x), Min(z - WardNorth + (Abs(x) < 10 ? -1 : 0), WardSouth - z));
     private static float Hole(float x, float z) => Max(Abs(x - 15.5f) - 1.5f, Max(StairNorth - z, z - StairSouth));
@@ -200,7 +221,15 @@ internal static class Ward
             float deep = .62f - .34f * trod + .34f * Relief.Cloud(new(x * .33f, 4, z * .33f), 3, 6) + .4f * Relief.Smooth(1.6f, .2f, wall) + .25f * Relief.Smooth(0, .2f, mound) + .12f * graves - .62f * Stable.Dry(x, z); return new(.55f + .45f * Relief.Smooth(0, 1.8f, wall), Math.Clamp(deep, 0, 1), 1 - Math.Clamp(graves + 4 * mound, 0, 1), 1);
         }
         bool Cut(float x, float z) => Hole(x, z) < .1f || Sqrt(Pow(x - Well.X, 2) + Pow(z - Well.Z, 2)) < .9f || Abs(x + 17.3f) < .60f && Abs(z - 21.3f) < 1.05f;
-        Kit.Floor(s, -WardHalf - .05f, WardHalf + .05f, WardNorth - .05f, WardSouth + .05f, .2f, Top, Skin, Cut, true);
+        // Around the graves the sheet is twice as fine. Where the two meet, the fine one keeps to the coarse one's edges.
+        const float west = -WardHalf - .05f, south = WardSouth + .05f, cell = (2 * WardHalf + .1f) / 220, east = west + 66 * cell, north = south - 66 * cell;
+        float Fine(float x, float z)
+        {
+            if (Abs(x - east) < .01f) { float t = (south - z) / cell, k = Floor(t + .01f); return float.Lerp(Top(x, south - k * cell), Top(x, south - (k + 1) * cell), Math.Clamp(t - k, 0, 1)); }
+            if (Abs(z - north) < .01f) { float t = (x - west) / cell, k = Floor(t + .01f); return float.Lerp(Top(west + k * cell, z), Top(west + (k + 1) * cell, z), Math.Clamp(t - k, 0, 1)); }
+            return Top(x, z);
+        }
+        Kit.Floor(s, west, WardHalf + .05f, WardNorth - .05f, south, cell, Top, Skin, (x, z) => x < east && z > north || Cut(x, z), true); Kit.Floor(s, west, east, north, south, cell / 2, Fine, Skin, Cut, true);
         // The rubble goes on through the breach and down outside.
         Kit.Floor(s, WardHalf, WardHalf + 9, Curtain.BreachZ - 6, Curtain.BreachZ + 6, .3f, (x, z) => Curtain.Heap(x, z) * .92f - 2.4f * Relief.Smooth(25, 29, x) - .2f, (x, z) => new(.8f, .8f, 0, 1), (x, z) => x < 25.1f && Abs(z - Curtain.BreachZ) > 1.6f);
     }
