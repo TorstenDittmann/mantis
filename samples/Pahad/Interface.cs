@@ -216,7 +216,7 @@ internal sealed class Interface
         // A narrow card is one that is turning over.
         float squeeze = box.Width / box.Height;
         if (size > 1) _hud.Image(new(box.X + (box.Width - size * squeeze) / 2, box.Y + 1.5f + (box.Height - name - 6.6f - size) / 2, size * squeeze, size), _pictures[card.Kind].At(turn), tint: new(1, 1, 1, shown));
-        if (pop > .6f && squeeze > .9f) Center(box.X + box.Width / 2, box.Y + box.Height - name - 4.2f, Rules.Name(card.Kind), _strong with { Size = name, Color = Fade(Ink, shown) }, box.Width + 20);
+        if (pop > .6f && squeeze > .9f) Center(box.X + box.Width / 2, box.Y + box.Height - name - 4.2f, Rules.Name(card.Kind), _strong with { Size = name * .9f, Color = Fade(Ink, shown) }, box.Width + 20);
     }
 
     /// <summary>The back of a card, at any angle and as narrow as a turning card needs.</summary>

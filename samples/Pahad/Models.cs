@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using static System.MathF;
 
 namespace MantisProject;
@@ -338,7 +339,7 @@ internal static class Models
     {
         var c = new Craft(seed);
         c.With(Stuff.Wood, 0x7b5c40);
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < (sacred ? 9 : 0); i++)
         {
             // Roots that run into the trunk.
             float a = Tau * i / 9 + c.Wobble(.2f);
@@ -347,13 +348,13 @@ internal static class Models
             c.Beam(P(far, -.2f), P(1.25f, rise * .34f), girth * .34f, girth * .3f, girth * .1f);
             c.Beam(P(1.3f, rise * .3f), P(.62f, rise), girth * .46f, girth * .4f, girth * .14f);
         }
-        c.Turn([new(girth * 1.3f, -.2f), new(girth * .98f, height * .1f), new(girth * .8f, height * .26f), new(girth * .72f, height * .42f), new(girth * .84f, height * .56f), new(girth * .35f, height * .74f)], 14);
+        c.Turn([new(girth * 1.3f, -.2f), new(girth * .98f, height * .1f), new(girth * .8f, height * .26f), new(girth * .72f, height * .42f), new(girth * .84f, height * .56f), new(girth * .35f, height * .74f)], sacred ? 14 : 8);
         for (int i = 0; i < limbs; i++)
         {
             float a = Tau * i / limbs + c.Wobble(.25f), reach = height * c.Next(.3f, .45f), y = height * c.Next(.42f, .6f);
             Vector3 from = new(Cos(a) * girth * .4f, y, Sin(a) * girth * .4f), mid = new(Cos(a) * reach * .55f, y + height * .16f, Sin(a) * reach * .55f), end = new(Cos(a + .15f) * reach, y + height * c.Next(.24f, .36f), Sin(a + .15f) * reach);
-            c.Beam(from, mid, girth * .42f, girth * .42f, girth * .12f);
-            c.Beam(mid, end, girth * .26f, girth * .26f, girth * .08f);
+            c.Beam(from, mid, girth * .42f, girth * .42f, sacred ? girth * .12f : 0);
+            c.Beam(mid, end, girth * .26f, girth * .26f, sacred ? girth * .08f : 0);
         }
         if (sacred)
         {
@@ -368,28 +369,37 @@ internal static class Models
         return c;
     }
 
-    public static Craft Crown(int seed, float height, float spread, int leaves, float size, uint rgb, int lumps, uint? bloom = null)
+    public static Craft Crown(int seed, float height, float spread, int leaves, float size, uint rgb, int lumps, uint? bloom = null, float low = 0)
     {
         var c = new Craft(seed);
         var centers = new (Vector3 At, float Radius)[lumps];
         for (int i = 0; i < lumps; i++)
         {
             float a = i * 2.4f + c.Wobble(.2f), r = spread * Sqrt((i + .3f) / lumps) * .72f;
-            centers[i] = (new(Cos(a) * r, height * (.86f - .2f * r / spread) + c.Wobble(height * .06f), Sin(a) * r), spread * c.Next(.34f, .46f));
+            centers[i] = (new(Cos(a) * r, height * (.88f - .24f * r / spread - low * .5f * (i % 3) / 2 * (r / spread)) + c.Wobble(height * .07f), Sin(a) * r), spread * c.Next(.24f, .36f));
         }
-        var core = new Vector3(0, height * .7f, 0);
+        var core = new Vector3(0, height * .68f, 0);
         for (int i = 0; i < leaves; i++)
         {
             var (at, radius) = centers[i % lumps];
             Vector3 way;
             do way = new(c.Wobble(1), c.Wobble(1), c.Wobble(1)); while (way.LengthSquared() is > 1 or < .01f);
             way = Vector3.Normalize(way);
-            float deep = 1 - .5f * c.Next() * c.Next();
-            var p = at + way * new Vector3(1, .72f, 1) * radius * deep;
-            float light = Math.Clamp((p.Y - core.Y) / (height * .4f) * .5f + .5f, 0, 1) * deep;
-            c.Open = Math.Clamp(.42f + .6f * light, 0, 1);
+            // Each limb carries its own cushion of leaves, flat below, with dark gaps between the cushions.
+            if (way.Y < 0) way.Y *= .45f;
+            float deep = 1 - .55f * c.Next() * c.Next();
+            var p = at + way * new Vector3(1, .86f, 1) * radius * deep;
+            float covered = 1;
+            foreach (var (other, size2) in centers)
+            {
+                float inside = 1 - Vector3.Distance(p, other) / size2;
+                if (other != at && inside > 0) covered -= .75f * inside;
+            }
+            if (covered < .5f && c.Next() < .7f) continue;
+            float light = (.5f + .5f * way.Y) * .6f + .4f * Math.Clamp((p.Y - core.Y) / (height * .3f) + .3f, 0, 1);
+            c.Open = Math.Clamp((.2f + .85f * light) * deep * covered, .08f, 1);
             c.With(Stuff.Leaf, bloom is { } flower && c.Next() < .42f ? flower : rgb, .2f);
-            c.Leaf(p, Vector3.Lerp(at, core, .35f), size * c.Next(.7f, 1.2f));
+            c.Leaf(p, Vector3.Lerp(at, core, .25f), size * c.Next(.7f, 1.25f));
         }
         c.Open = 1;
         return c;
@@ -867,6 +877,124 @@ internal static class Models
         }
         return c;
     }
+    /// <summary>A low bush of leaves that starts at the ground, or a fern with fronds that bow outward.</summary>
+    public static Craft Bush(int seed, bool fern, uint rgb, uint? bloom = null)
+    {
+        var c = new Craft(seed);
+        if (fern)
+        {
+            for (int f = 0; f < 11; f++)
+            {
+                float a = Tau * f / 11 + c.Wobble(.25f), length = c.Next(.55f, .85f);
+                for (int k = 1; k < 8; k++)
+                    foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+                    {
+                        float t = k / 8f, r = length * t, half = .17f * (1.05f - t) * (t < .2f ? .6f : 1);
+                        Vector3 way = new(Cos(a), 0, Sin(a)), side = new(-way.Z, 0, way.X), at = way * r + new Vector3(0, .62f * Sin(t * 2.3f) * length, 0);
+                        c.Open = .3f + .7f * t;
+                        c.With(Stuff.Leaf, rgb, .15f);
+                        c.Face([at - way * .035f, at + side * s * half + way * .05f, at + way * .06f], c.Next(), Vector3.Normalize(Vector3.UnitY + way * .4f + side * s * .2f));
+                    }
+            }
+            return c;
+        }
+        for (int i = 0; i < 120; i++)
+        {
+            float a = c.Next(0, Tau), up = c.Next(), r = Sqrt(1 - up * up) * c.Next(.75f, 1);
+            float lump = 1 + .22f * Sin(a * 3 + seed) + .12f * Sin(a * 5 + up * 4);
+            Vector3 at = new Vector3(Cos(a) * r, up * .85f + .03f, Sin(a) * r) * (.62f * lump);
+            c.Open = Math.Clamp(.2f + .85f * up, 0, 1);
+            c.With(Stuff.Leaf, bloom is { } flower && c.Next() < .24f ? flower : rgb, .2f);
+            c.Leaf(at, new(0, .05f, 0), .15f * c.Next(.7f, 1.3f));
+        }
+        return c;
+    }
+
+    /// <summary>A tree seen from far away, one unit high: a few ragged skirts, or a few lumps.</summary>
+    public static Craft Faraway(int seed, bool pine)
+    {
+        var c = new Craft(seed);
+        c.With(Stuff.Leaf, pine ? 0x3a6231u : 0x5a7f2e);
+        const int sides = 5;
+        void Skirt(Vector3 middle, float radius, float height, float open, float round)
+        {
+            var ring = new Vector3[sides];
+            for (int i = 0; i < sides; i++) ring[i] = middle + new Vector3(Cos(Tau * i / sides), 0, Sin(Tau * i / sides)) * radius * c.Next(.75f, 1.2f) + new Vector3(0, c.Wobble(.05f), 0);
+            var top = middle + new Vector3(0, height, 0);
+            for (int i = 0; i < sides; i++)
+            {
+                Vector3 a = ring[i], b = ring[(i + 1) % sides], half = Vector3.Lerp(a, top, .5f) + (a - middle) * round, next = Vector3.Lerp(b, top, .5f) + (b - middle) * round;
+                var n = (a + b) / 2 - middle + new Vector3(0, radius * .7f, 0);
+                c.Open = open;
+                if (round == 0)
+                {
+                    c.Face([a, top, b], c.Next(), n);
+                    continue;
+                }
+                c.Face([a, half, next, b], c.Next(), n);
+                c.Open = Min(1, open * 1.5f);
+                c.Face([half, top, next], c.Next(), n + new Vector3(0, radius, 0));
+            }
+        }
+        if (pine) for (int i = 0; i < 3; i++) Skirt(new(0, .08f + .28f * i, 0), .48f - .13f * i, .4f, .5f + .14f * i, 0);
+        else for (int i = 0; i < 2; i++) Skirt(new(c.Wobble(.3f), .2f + .24f * i, c.Wobble(.3f)), .64f - .1f * i, .48f, .5f + .2f * i, .38f);
+        return c;
+    }
+
+    /// <summary>A boulder that water and frost have rounded.</summary>
+    public static Craft Boulder(int seed)
+    {
+        var c = new Craft(seed);
+        c.With(Stuff.Stone, 0x8b8276);
+        var bumps = new TerrainNoise((uint)seed, 0, new(1.3f, .3f, 2), new TerrainLayer(.55f, .1f, 2));
+        float gold = (1 + Sqrt(5)) / 2;
+        Vector3[] p = [new(-1, gold, 0), new(1, gold, 0), new(-1, -gold, 0), new(1, -gold, 0), new(0, -1, gold), new(0, 1, gold), new(0, -1, -gold), new(0, 1, -gold), new(gold, 0, -1), new(gold, 0, 1), new(-gold, 0, -1), new(-gold, 0, 1)];
+        int[] f = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+        Vector3 Out(Vector3 v)
+        {
+            v = Vector3.Normalize(v);
+            return v * (1 + bumps.Height(v.X * 1.7f + v.Y, v.Z * 1.7f - v.Y * .8f));
+        }
+        for (int i = 0; i < f.Length; i += 3)
+        {
+            Vector3 a = Vector3.Normalize(p[f[i]]), b = Vector3.Normalize(p[f[i + 1]]), d = Vector3.Normalize(p[f[i + 2]]), ab = a + b, bd = b + d, da = d + a;
+            foreach (var (x, y, z) in (ReadOnlySpan<(Vector3, Vector3, Vector3)>)[(a, ab, da), (ab, b, bd), (da, bd, d), (ab, bd, da)])
+            {
+                Vector3 u = Out(x), v = Out(y), w = Out(z);
+                // Edges stay a little visible, as on broken rock.
+                var flat = Vector3.Normalize(Vector3.Cross(v - u, w - u));
+                c.Open = Math.Clamp(.75f + .35f * flat.Y, .45f, 1);
+                c.Face([u, v, w], .37f, Vector3.Normalize(flat + .5f * Vector3.Normalize(u + v + w)));
+            }
+        }
+        return c;
+    }
+
+    /// <summary>A stone for a wall, one meter in each direction, with a rough face toward +Z. Nobody sees its back.</summary>
+    public static Craft Cobble(int seed, bool whole)
+    {
+        var c = new Craft(seed);
+        c.With(Stuff.Stone, 0x958a79);
+        float J(float size) => c.Wobble(size);
+        Vector3[] rim = [new(-.5f + J(.05f), -.5f + J(.07f), .3f), new(.5f + J(.05f), -.5f + J(.07f), .3f), new(.5f + J(.05f), .5f + J(.07f), .3f), new(-.5f + J(.05f), .5f + J(.07f), .3f)];
+        var face = rim.Select(r => new Vector3(r.X * .8f + J(.05f), r.Y * .72f + J(.06f), .5f + J(.1f))).ToArray();
+        var back = rim.Select(r => r with { Z = -.5f }).ToArray();
+        float roll = c.Next();
+        c.Face([face[0], face[1], face[2]], roll);
+        c.Face([face[0], face[2], face[3]], roll);
+        for (int i = 0; i < 4; i++)
+        {
+            if (!whole && i != 2) continue;
+            int k = (i + 1) % 4;
+            c.Open = i == 0 ? .5f : i == 2 ? 1 : .7f;
+            c.Face([rim[i], rim[k], face[k], face[i]], roll);
+            c.Open *= .45f;
+            if (i == 2) c.Face([back[i], back[k], rim[k], rim[i]], roll);
+        }
+        c.Open = 1;
+        return c;
+    }
+
     public static Craft Slab(int seed)
     {
         var c = new Craft(seed);

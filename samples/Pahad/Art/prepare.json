@@ -9,6 +9,11 @@
     "flag": { "source": "craft.glsl", "vertex": "flutter.glsl" },
     "grass": { "source": "grass.glsl", "vertex": "blade.glsl" },
     "mist": { "source": "mist.glsl", "vertex": "roll.glsl", "lighting": "unlit", "parameters": { "sheet": [0, 1, 0, 0] } },
+    "far": { "source": "leaf.glsl" },
+    "bush": { "source": "leaf.glsl", "vertex": "bush.glsl" },
+    "stones": { "source": "craft.glsl", "vertex": "yield.glsl" },
+    "fall": { "source": "fall.glsl" },
+    "foam": { "source": "foam.glsl" },
     "peaks": { "source": "peaks.glsl" }
   },
   "license": "Original surface functions by the Mantis authors, MIT. Fonts under the SIL OFL 1.1.",

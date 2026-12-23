@@ -62,7 +62,7 @@ public sealed partial class ProjectGame
         if (look.Vista <= 0) return new(eye, target, Lens);
         // The wide view shows the hill below the mountains and drifts slowly.
         float t = look.Vista * look.Vista * (3 - 2 * look.Vista), sway = (float)Math.Sin(tick * .0016) * 4;
-        Vector3 far = new(-27 + sway, 21.5f, 47), goal = new(2.5f + sway * .3f, 13.8f, -12);
+        Vector3 far = new(-25 + sway, 19, 52), goal = new(1.5f + sway * .3f, 16.2f, -12);
         return new(Vector3.Lerp(eye, far, t), Vector3.Lerp(target, goal, t), Lens);
     }
 

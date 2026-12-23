@@ -5,14 +5,19 @@
     "nepali": "Prepared/06d0e04357f96a7e7647eed316ac752b8b1948a5fad93cbc89e4282b98ad37c9.woff2"
   },
   "surfaces": {
-    "craft": "Prepared/33c9d3e151abf04eb7918477e9ab9c52b8f056952051994d20a50876038a5c1a.surface",
-    "flag": "Prepared/2f72717cf29eb804b49357181db481aa2316e22898252d1098c032ffed3da49f.surface",
-    "grass": "Prepared/40bf63817e4577114f819323bc4c406490e81a945122503576dba91922da31b9.surface",
-    "ground": "Prepared/e11e6364a881c64f532ddce7c499b009da294cf25e23d5d679d4decf471f6b55.surface",
-    "leaf": "Prepared/8614917863d4130908d36146e309d79cae8be1561d2eadb8ed49e765957174bc.surface",
-    "mist": "Prepared/9e884efa6a9bafcae3ef514d58edb692d306a7407a6ba0644243afffb0a7c438.surface",
-    "peaks": "Prepared/89559794d119f2d94c989fa27b21de88b46f9a971779c0d66ca2ad6c783463f3.surface",
-    "trunk": "Prepared/69b7fe0bdf858ec5f386c3673bbbfeddecd9d14dbf0e5b30b72853423dc3c28f.surface"
+    "bush": "Prepared/f4e6f4ef4831712ab9b8cfc64b8a148afa625f1253fa589f8cc8bc0cc29ded24.surface",
+    "craft": "Prepared/a45bc4295dba708ed85419e8fbb6af397b6621e435676bd0450e5a5cc8514d96.surface",
+    "fall": "Prepared/736445e1f0a742b005bd0b42fad52150452f0a8101e62242f90cf448bf5cdcc6.surface",
+    "far": "Prepared/84ab9255fb684c73f39bbd6a390de4a0cf208739303e75259cfca406f828f3b0.surface",
+    "flag": "Prepared/94ac85163d741b56ffd01fbeb2d830cb9782d8fc96176fbb8fbe0c2a9005de8c.surface",
+    "foam": "Prepared/5fc4042b61825c7987e3cd981bc3c7a94eac27d6cd1deeb9062bcb6cb0f81e5e.surface",
+    "grass": "Prepared/bc874042b9c0d358246986611816d0c7fae19412630dbbd3a5590c43abf92887.surface",
+    "ground": "Prepared/b756d56b37c3f59a59285325c74b434772c9366b5008b3ebab1923fae96447c0.surface",
+    "leaf": "Prepared/101d65299d56d6824f4b42f887ccc280aa8208c54c5d4735a1a27e33a1a0b2cd.surface",
+    "mist": "Prepared/33d23b213bcc2f3cbf083c77ac31c5cb2560ed466541562d2aff841c32acab21.surface",
+    "peaks": "Prepared/c21b548154230ef046e5970ae6a9d89b001a31a7711b4185b5593ed1cfd43503.surface",
+    "stones": "Prepared/11a1047524a113ae8e2cb7a131e80729fd22ed1412ded838af762cfc4fe30f39.surface",
+    "trunk": "Prepared/d3c72b20f1b9f1f556116030656db4ef6a2f682d01a1db08868e97ec1335abf5.surface"
   },
   "globals": {
     "mood": [

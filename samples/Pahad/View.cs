@@ -19,10 +19,11 @@ internal sealed class View
     private readonly Atlas _lay = new(MapSize, MapSize, new byte[MapSize * MapSize * 4]);
     private readonly byte[] _wild = new byte[MapSize * MapSize * 4];
     private readonly List<Batch> _land = [], _mist = [];
+    private readonly List<LodGroup> _near = [];
     private readonly Dictionary<Kind, Mesh[]> _models = [];
     private readonly Mesh _water, _rice, _riceDry, _stair, _diyo, _bird, _bridge, _stupaFlags;
     private readonly Mesh[] _slabs, _houses, _body;
-    private readonly WaterGeometry _stream = new(new Water(null, null, null, Hill.Stream)) { Rivers = new(new(.34f, .1f, .12f), new(.03f, .075f, .07f), .05f, 1, .7f) };
+    private readonly Brook _brook;
     private readonly ShaderMaterial _craft, _flag;
     private readonly List<Batch> _village = [];
     private readonly Dictionary<int, Mesh> _ditches = [];
@@ -46,7 +47,6 @@ internal sealed class View
         _globals = assets.CreateGlobals();
         var matte = new PbrMaterial(Vector4.One, 0, .9f);
         ShaderMaterial Surface(string name, MaterialState? state = null) => assets.Surface(name).CreateMaterial(matte, state ?? new());
-        var closed = new MaterialState { Cull = MaterialCull.Back };
         _craft = Surface("craft");
         _flag = Surface("flag");
         var leaf = Surface("leaf");
@@ -56,7 +56,7 @@ internal sealed class View
         _houses = [.. Enumerable.Range(0, 3).Select(i => Models.House(i).Mesh(_craft))];
         _models[Kind.House] = [_houses[0]];
         _models[Kind.Field] = [Models.Field().Mesh(_craft)];
-        _models[Kind.Tree] = [Models.Trunk(41, 5.4f, .3f, 5, true).Mesh(Trunk(5.4f)), Models.Crown(42, 5.4f, 2.6f, 1500, .24f, 0x5d8a2c, 9).Mesh(Crown(5.4f))];
+        _models[Kind.Tree] = [Models.Trunk(41, 5.4f, .3f, 5, true).Mesh(Trunk(5.4f)), Models.Crown(42, 5.4f, 2.7f, 6000, .13f, 0x64902f, 17).Mesh(Crown(5.4f))];
         _models[Kind.Tap] = [Models.Tap().Mesh(_craft)];
         _models[Kind.Stall] = [Models.Stall().Mesh(_craft)];
         _models[Kind.Shed] = [Models.Shed().Mesh(_craft)];
@@ -76,9 +76,12 @@ internal sealed class View
         _bridge = Models.Bridge().Mesh(_craft);
         _body = [.. new[] { Models.Body(), Models.Sash(), Models.Head(), Models.Topi(), Models.Limb(true), Models.Limb(false), Models.Basket() }.Select(c => c.Mesh(_craft))];
 
-        Land(Surface("ground", closed), Surface("peaks", closed));
+        Land(Surface("ground"), Surface("peaks"), Surface("far"));
         Heart(Trunk(8.6f), Crown(8.6f));
         Wild(Trunk(6), Crown(6));
+        Under(assets.Surface("bush").CreateMaterial(matte));
+        Terraces(Surface("stones"));
+        _brook = new(assets.Surface("fall"), assets.Surface("foam"));
         Grass(Surface("grass"));
         Mist(assets.Surface("mist"));
         Paint();
@@ -89,7 +92,7 @@ internal sealed class View
     private static Batch Still(Mesh mesh, params Instance[] at) => new(mesh, at) { StaticTransforms = true };
     private static readonly Instance[] Here = [new(Identity, Vector4.One)];
 
-    private void Land(ShaderMaterial ground, ShaderMaterial far)
+    private void Land(ShaderMaterial ground, ShaderMaterial far, ShaderMaterial leaves)
     {
         const int blocks = 8, cells = 36;
         const float cell = Size / (blocks * cells);
@@ -106,13 +109,16 @@ internal sealed class View
                 _land.Add(Still(new Mesh(vertices, Weave(cells, cells)) { Shading = ground }, Here));
             }
         // Foothills and mountains stand around the north in rings that grow with distance.
-        const int turns = 420, rings = 90;
-        var ridges = new TerrainNoise(5, 0, new(420, 1, 3), new(150, .32f, 3), new TerrainLayer(52, .1f, 3));
+        const int turns = 480, rings = 130;
+        var ridges = new TerrainNoise(5, 0, new(420, 1, 3), new TerrainLayer(150, .28f, 3));
+        // Crests that branch into smaller ones, as ice and water cut them.
+        var crests = new TerrainNoise(12, 0, new(230, .62f, 4, true), new TerrainLayer(70, .2f, 4, true));
         float High(float x, float z)
         {
             float r = Sqrt(x * x + z * z), a = Atan2(x, -z);
             float north = Smooth(1.25f - Abs(a) / 1.7f), n = 1 - Abs(ridges.Height(x, z)) * 1.15f;
-            float hills = 74 * Smooth((r - 95) / 190) * north * Max(.25f, n), snow = 235 * Smooth((r - 420) / 460) * north * Pow(Max(n, .1f), 1.25f);
+            float hills = 74 * Smooth((r - 95) / 190) * north * Max(.25f, n), snow = Smooth((r - 400) / 480) * north * (92 * Pow(Max(n, .1f), 1.3f) + 128 * Max(.2f, n + .2f) * crests.Height(x, z) - 30);
+            hills += 26 * Smooth((r - 130) / 160) * north * (crests.Height(x * 1.7f, z * 1.7f) - .3f);
             float low = 22 * north - 34;
             return low + hills + snow - 30 * Smooth((r - 950) / 200);
         }
@@ -120,14 +126,28 @@ internal sealed class View
         for (int j = 0; j <= rings; j++)
             for (int i = 0; i <= turns; i++)
             {
-                float a = Tau * i / turns, r = 70 * Pow(16.5f, j / (float)rings), x = Sin(a) * r, z = -Cos(a) * r, d = r * .02f;
+                float a = Tau * i / turns, r = 70 * Pow(16.5f, j / (float)rings), x = Sin(a) * r, z = -Cos(a) * r, d = r * .006f;
                 var n = Vector3.Normalize(new(High(x - d, z) - High(x + d, z), 2 * d, High(x, z - d) - High(x, z + d)));
                 peaks[j * (turns + 1) + i] = new(new(x, High(x, z), z), n, Vector4.One, default);
             }
+        // A forest stands on the foothills, simple because nobody comes near.
+        var random = new Random(88);
+        List<Instance> pines = [], oaks = [];
+        for (int i = 0; i < 16000 && pines.Count + oaks.Count < 7500; i++)
+        {
+            float a = -1.9f + 3.8f * random.NextSingle(), r = 84 + 230 * Pow(random.NextSingle(), 1.4f), x = Sin(a) * r, z = -Cos(a) * r, y = High(x, z);
+            if (y is < -16 or > 78 || Max(Abs(x), Abs(z)) < 76 || ridges.Height(x * 5 + 90, z * 5) > .42f) continue;
+            float size = (3.2f + 3.4f * random.NextSingle()) * (1 - Max(0, y - 40) / 90), tone = .6f + .6f * random.NextSingle();
+            var list = random.NextSingle() < .35f + y / 60 ? pines : oaks;
+            list.Add(new(CreateScale(size * .55f, size, size * .55f) * CreateRotationY(random.NextSingle() * 6) * CreateTranslation(x, y - .4f, z), new(tone * 1.05f, tone, tone * .85f, 1)));
+        }
+        Mesh pine = Models.Faraway(81, true).Mesh(leaves), oak = Models.Faraway(82, false).Mesh(leaves);
+        foreach (var (mesh, list) in (ReadOnlySpan<(Mesh, List<Instance>)>)[(pine, pines), (oak, oaks)])
+            foreach (var part in list.GroupBy(t => (int)Floor(Atan2(t.Model.M41, -t.Model.M43) * 2.5f))) _land.Add(Still(mesh, [.. part]) with { Passes = RenderPass.Color });
         _land.Add(Still(new Mesh(peaks, [.. Weave(turns, rings).Chunk(3).SelectMany(t => new[] { t[0], t[2], t[1] })]) { Shading = far }, Here) with { Passes = RenderPass.Color });
     }
 
-    private static uint[] Weave(int wide, int deep)
+    internal static uint[] Weave(int wide, int deep)
     {
         var indices = new uint[wide * deep * 6];
         for (int z = 0, at = 0; z < deep; z++)
@@ -148,7 +168,7 @@ internal sealed class View
         _land.Add(Still(Models.Chautari().Mesh(_craft), new Instance(CreateTranslation(at), Vector4.One)));
         var raised = CreateTranslation(at + new Vector3(0, .8f, 0));
         _land.Add(new(Models.Trunk(31, 8.6f, .62f, 8, true).Mesh(trunk), [new(raised, Vector4.One)]));
-        _land.Add(new(Models.Crown(32, 8.6f, 5.2f, 5200, .3f, 0x527f2a, 16).Mesh(crown), [new(raised, Vector4.One)]));
+        _land.Add(new(Models.Crown(32, 8.6f, 5.5f, 21000, .155f, 0x5b862c, 34).Mesh(crown), [new(raised, Vector4.One)]));
         var bend = Roads.Deck;
         _land.Add(Still(_bridge, new Instance(CreateTranslation(bend), Vector4.One)));
         var strings = new Craft(33);
@@ -167,13 +187,13 @@ internal sealed class View
     {
         var random = new Random(7);
         List<Instance>[] trunks = [[], []], crowns = [[], []];
-        List<Instance> rocks = [];
+        List<Instance>[] rocks = [[], [], [], []];
         List<Vector2> taken = [];
-        for (int i = 0; i < 9000 && taken.Count < 430; i++)
+        for (int i = 0; i < 9000 && taken.Count < 520; i++)
         {
             Vector2 at = new((random.NextSingle() * 2 - 1) * 71, (random.NextSingle() * 2 - 1) * 71);
             float inside = Hill.Inside(Hill.Lands, at);
-            if (inside > -1.5f || Hill.ToStream(at.X, at.Y) < 3 || Hill.Normal(at.X, at.Y).Y < .72f || taken.Any(t => Vector2.DistanceSquared(t, at) < 7.5f)) continue;
+            if (inside > -1.5f || Hill.ToStream(at.X, at.Y) < 3 || Hill.Normal(at.X, at.Y).Y < .72f || taken.Any(t => Vector2.DistanceSquared(t, at) < 6.5f)) continue;
             taken.Add(at);
             float size = .75f + .65f * random.NextSingle(), tone = random.NextSingle();
             int kind = random.NextSingle() < .55f ? 0 : 1;
@@ -181,44 +201,160 @@ internal sealed class View
             trunks[kind].Add(new(place, Vector4.One));
             crowns[kind].Add(new(place, new(Vector3.Lerp(new(.72f, .82f, .8f), new(1.25f, 1.08f, .7f), tone), 1)));
         }
-        for (int i = 0; i < 170; i++)
+        void Boulder(Vector3 at, float size)
         {
-            // Boulders line the stream.
-            float z = -60 + 118 * random.NextSingle(), side = random.Next(2) * 2 - 1, off = 1.5f + 1.4f * random.NextSingle() * random.NextSingle();
-            Vector2 at = new(Hill.StreamX(z) + side * off, z);
-            if (Abs(z - Hill.BridgeZ) < 1.6f) continue;
-            float size = .22f + .5f * random.NextSingle() * random.NextSingle();
-            rocks.Add(new(CreateScale(size, size * .8f, size) * CreateRotationY(random.NextSingle() * 6) * CreateTranslation(Hill.On(at, -.02f)), new(.8f + .3f * random.NextSingle(), .85f, .85f, 1)));
+            float tone = .7f + .5f * random.NextSingle();
+            var shape = new Vector3(.85f + .4f * random.NextSingle(), .62f + .3f * random.NextSingle(), .85f + .4f * random.NextSingle()) * size;
+            rocks[random.Next(4)].Add(new(CreateScale(shape) * CreateRotationY(random.NextSingle() * 6) * CreateTranslation(at), new(tone, tone * (.96f + .06f * random.NextSingle()), tone * .95f, 1)));
         }
-        Mesh[] stems = [Models.Trunk(51, 6, .24f, 3, false).Mesh(trunk), Models.Trunk(52, 6, .16f, 0, false).Mesh(trunk)];
-        Mesh[] tops = [Models.Crown(53, 6, 2.3f, 300, .5f, 0x587f2f, 7).Mesh(crown), Pine().Mesh(crown)];
+        // Boulders line the stream, pebbles lie between them, and big ones hold the lip of every fall.
+        for (int i = 0; i < 900; i++)
+        {
+            float z = -60 + 118 * random.NextSingle(), side = random.Next(2) * 2 - 1, roll = random.NextSingle();
+            bool large = i % 4 == 0;
+            float off = large ? 1.75f + .8f * roll : 1.45f + 1.5f * roll, size = large ? .3f + .42f * random.NextSingle() * random.NextSingle() : .07f + .14f * random.NextSingle();
+            Vector2 at = new(Hill.StreamX(z) + side * off, z);
+            if (Abs(z - Hill.BridgeZ) < 1.5f && Abs(off) < 3.4f) size *= .4f;
+            Boulder(Hill.On(at, size * .1f), size);
+        }
+        foreach (var fall in Hill.Falls)
+            foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+                for (int k = 0; k < (fall.Drop > 4 ? 22 : 7); k++)
+                {
+                    float down = random.NextSingle(), ahead = -.2f + (fall.Drop > 4 ? 3.2f : 1.5f) * down, off = 1.35f + .55f * random.NextSingle();
+                    var at = new Vector2(fall.Lip.X, fall.Lip.Z) + fall.Way * ahead + new Vector2(-fall.Way.Y, fall.Way.X) * s * off;
+                    float size = .3f + .34f * random.NextSingle();
+                    Boulder(Hill.On(at, -.05f), size);
+                }
+        foreach (var stone in Hill.Stones)
+        {
+            Hill.Stream.Sample(stone.X, stone.Y, out float level, out _, out _);
+            Boulder(new(stone.X, level - stone.Z * .12f, stone.Y), stone.Z * 1.25f);
+        }
+        Mesh[] stems = [Models.Trunk(51, 5.4f, .24f, 4, false).Mesh(trunk), Models.Trunk(52, 6, .16f, 0, false).Mesh(trunk)];
+        // Trees far from the camera have fewer and larger leaves, and so have those that only cast a shadow.
+        Mesh Oak(int leaves, float size) => Models.Crown(53, 6.2f, 2.7f, leaves, size, 0x587f2f, 17, null, 1.1f).Mesh(crown);
+        Mesh[] tops = [Oak(1500, .26f), Pine(9, .29f).Mesh(crown)], thin = [Oak(760, .35f), Pine(4, .5f).Mesh(crown)], shade = [Oak(170, .72f), Pine(2, .7f).Mesh(crown)];
         for (int kind = 0; kind < 2; kind++)
         {
+            static (int, int) Cell(Instance t) => ((int)Floor(t.Model.M41 / 13), (int)Floor(t.Model.M43 / 13));
             _land.Add(new(stems[kind], [.. trunks[kind]]));
-            _land.Add(new(tops[kind], [.. crowns[kind]]));
+            _land.Add(new(shade[kind], [.. crowns[kind]]) { Passes = RenderPass.Shadow });
+            foreach (var cell in crowns[kind].GroupBy(Cell)) _near.Add(new(new(tops[kind], [.. cell]) { Passes = RenderPass.Color }, thin[kind], 44));
         }
-        _land.Add(Still(Models.Rock(61).Mesh(_craft), [.. rocks.Where((_, i) => i % 2 == 0)]));
-        _land.Add(Still(Models.Rock(62).Mesh(_craft), [.. rocks.Where((_, i) => i % 2 == 1)]));
+        for (int i = 0; i < 4; i++) _land.Add(Still(Models.Boulder(61 + i).Mesh(_craft), [.. rocks[i]]));
     }
 
-    private static Craft Pine()
+    /// <summary>Dry walls that hold the terraces, laid stone by stone in uneven courses along every bank.</summary>
+    private void Terraces(ShaderMaterial shading)
+    {
+        var random = new Random(77);
+        var shapes = Enumerable.Range(0, 4).Select(i => Models.Cobble(300 + i, true).Mesh(shading)).ToArray();
+        var plain = Enumerable.Range(0, 4).Select(i => Models.Cobble(300 + i, false).Mesh(shading)).ToArray();
+        Dictionary<(int, int, int), List<Instance>> cells = [];
+        for (int terrace = -4; terrace < 11; terrace++)
+        {
+            const float course = .25f;
+            for (int row = 0; row < 17; row++)
+                for (float x = -62 + random.NextSingle() * .4f; x < 62;)
+                {
+                    float wide = .26f + .34f * random.NextSingle() * (row == 0 ? 1.3f : 1);
+                    if (Hill.Bank(terrace, x) is not { } bank || Hill.Inside(Hill.Lands, bank.At) < -7 || Hill.ToStream(x, bank.At.Y) < 2.5f)
+                    {
+                        x += .5f;
+                        continue;
+                    }
+                    float y = bank.Low + .02f + course * (row + .5f);
+                    // Follow the bank up to this course.
+                    float low = bank.At.Y + 1.05f, high = bank.At.Y - 1.05f;
+                    if (y > bank.High - .03f)
+                    {
+                        x += wide;
+                        continue;
+                    }
+                    for (int i = 0; i < 9; i++)
+                    {
+                        float middle = (low + high) / 2;
+                        if (Hill.Height(x, middle) < y) low = middle;
+                        else high = middle;
+                    }
+                    Vector2 at = new(x, high);
+                    var n = Hill.Normal(at.X, at.Y);
+                    var face = Vector2.Normalize(new(n.X, n.Z));
+                    x += wide * Max(Abs(face.Y), .35f);
+                    if (random.NextSingle() < .035f || face.Y < .1f || n.Y > .83f) continue;
+                    float tone = .5f + .5f * random.NextSingle(), warm = random.NextSingle() * 1.6f - .6f;
+                    var place = CreateScale(wide * 1.03f, course * (.94f + .2f * random.NextSingle()), .34f) * CreateRotationX(-.2f - .5f * Max(0, n.Y - .6f) + .08f * (random.NextSingle() - .5f)) * CreateRotationY(Atan2(face.X, face.Y) + .12f * (random.NextSingle() - .5f))
+                        * CreateTranslation(at.X + face.X * (.02f + .05f * random.NextSingle()), y, at.Y + face.Y * (.02f + .05f * random.NextSingle()));
+                    var key = ((int)Floor(at.X / 15), (int)Floor(at.Y / 15), random.Next(shapes.Length));
+                    if (!cells.TryGetValue(key, out var list)) cells[key] = list = [];
+                    list.Add(new(place, new(tone * (1 + .1f * warm), tone, tone * (1.06f - .13f * warm), 1)));
+                }
+        }
+        foreach (var (key, list) in cells) _near.Add(new(Still(shapes[key.Item3], [.. list]) with { Passes = RenderPass.Color }, plain[key.Item3], 44));
+    }
+
+    /// <summary>Bushes and ferns under the trees, along the stream and at the foot of the walls.</summary>
+    private void Under(ShaderMaterial shading)
+    {
+        var random = new Random(15);
+        Mesh[] kinds = [Models.Bush(71, false, 0x4d7a2c).Mesh(shading), Models.Bush(72, true, 0x5d8f33).Mesh(shading), Models.Bush(73, false, 0x557f31, 0xc8472f).Mesh(shading)];
+        Dictionary<(int, int, int), List<Instance>> cells = [];
+        void Put(Vector2 at, int kind, float size)
+        {
+            var key = ((int)Floor(at.X / 24), (int)Floor(at.Y / 24), kind);
+            if (!cells.TryGetValue(key, out var list)) cells[key] = list = [];
+            float tone = .75f + .5f * random.NextSingle();
+            list.Add(new(CreateScale(size, size * (.8f + .4f * random.NextSingle()), size) * CreateRotationY(random.NextSingle() * 6) * CreateTranslation(Hill.On(at, -.04f)), new(tone * 1.05f, tone, tone * .85f, 1)));
+        }
+        for (int i = 0; i < 2600; i++)
+        {
+            Vector2 at = new((random.NextSingle() * 2 - 1) * 70, (random.NextSingle() * 2 - 1) * 70);
+            if (Hill.Inside(Hill.Lands, at) > -1 || Hill.ToStream(at.X, at.Y) < 2.6f || Hill.Normal(at.X, at.Y).Y < .6f) continue;
+            Put(at, random.Next(5) switch { 0 or 1 => 1, 2 => 2, _ => 0 }, .8f + 1.1f * random.NextSingle());
+        }
+        // Things grow where the scythe does not reach.
+        for (int terrace = -4; terrace < 11; terrace++)
+            for (float x = -50; x < 50; x += .5f + 2.6f * random.NextSingle() * random.NextSingle())
+                if (Hill.Bank(terrace, x) is { } bank && Hill.Inside(Hill.Lands, bank.At) > -6 && Hill.ToStream(x, bank.At.Y) > 2.8f && Noise(x * .16f + terrace * 3) > .1f)
+                    Put(bank.At + new Vector2(0, random.Next(4) == 0 ? -1.25f : 1.05f), random.Next(9) switch { < 6 => 1, 6 => 2, _ => 0 }, .45f + .5f * random.NextSingle());
+        for (float z = -44; z < 46; z += .55f + 1.6f * random.NextSingle())
+        {
+            float side = random.Next(2) * 2 - 1;
+            if (Abs(z - Hill.BridgeZ) > 2) Put(new(Hill.StreamX(z) + side * (2.5f + .8f * random.NextSingle()), z), 1, .5f + .5f * random.NextSingle());
+        }
+        foreach (var (key, list) in cells) _near.Add(new(new(kinds[key.Item3], [.. list]) { Passes = RenderPass.Color }));
+        static float Noise(float x) => Sin(x * 1.7f) * .6f + Sin(x * 4.1f + 2) * .4f;
+    }
+
+    private static Craft Pine(int needles, float size)
     {
         var c = new Craft(54);
-        for (int row = 0; row < 11; row++)
-            for (int i = 0; i < 17 - row; i++)
+        // Whorls of boughs that hang at the tips.
+        for (int row = 0; row < 13; row++)
+        {
+            float t = row / 13f, reach = 1.8f * Pow(1 - t, .8f) + .14f, y = 1.3f + 5.3f * t;
+            int boughs = 9 - row / 3;
+            for (int b = 0; b < boughs; b++)
             {
-                float t = row / 11f, r = 1.75f * (1 - t) + .15f, a = i * Tau / (17 - row) + c.Wobble(.2f), y = 1.5f + 5 * t + c.Wobble(.12f);
-                c.Open = .5f + .5f * t;
-                c.With(Stuff.Leaf, 0x3c6432, .22f);
-                c.Leaf(new(Cos(a) * r * c.Next(.65f, 1), y, Sin(a) * r * c.Next(.65f, 1)), new(0, y - .5f, 0), .62f * (1 - .45f * t));
+                float a = b * Tau / boughs + row * .7f + c.Wobble(.2f), length = reach * c.Next(.78f, 1.08f);
+                for (int k = 0; k < needles; k++)
+                {
+                    float out_ = (k + .6f) / needles, r = length * out_, side = c.Wobble(.26f) * (1.1f - out_) * length;
+                    Vector3 at = new(Cos(a) * r - Sin(a) * side, y + .1f - .42f * out_ * out_ * reach + c.Wobble(.05f), Sin(a) * r + Cos(a) * side);
+                    c.Open = Math.Clamp(.16f + .8f * out_ * (.75f + .4f * t), 0, 1);
+                    c.With(Stuff.Leaf, 0x3f6a35, .2f);
+                    c.Leaf(at, new(0, y - .7f, 0), size * (1 - .35f * t));
+                }
             }
+        }
         return c;
     }
 
     private void Grass(ShaderMaterial shading)
     {
         var random = new Random(9);
-        Mesh Tuft(bool flower)
+        Mesh Tuft(bool flower, bool simple)
         {
             List<Vertex> vertices = [];
             List<uint> indices = [];
@@ -229,12 +365,21 @@ internal sealed class View
                 uint first = (uint)vertices.Count;
                 var n = Vector3.Normalize(new Vector3(0, 1, 0) + way * .5f);
                 void Put(Vector3 p, float tip) => vertices.Add(new(p, n, new(1, 1, 1, tip), default));
+                if (simple)
+                {
+                    Put(foot - side * 1.6f, 0);
+                    Put(foot + side * 1.6f, 0);
+                    Put(foot + way * lean + new Vector3(0, high, 0), 1);
+                    indices.AddRange([first, first + 1, first + 2]);
+                    goto Bloom;
+                }
                 Put(foot - side, 0);
                 Put(foot + side, 0);
                 Put(foot + way * lean * .4f + side * .8f + new Vector3(0, high * .6f, 0), .6f);
                 Put(foot + way * lean * .4f - side * .8f + new Vector3(0, high * .6f, 0), .6f);
                 Put(foot + way * lean + new Vector3(0, high, 0), 1);
                 indices.AddRange([first, first + 1, first + 2, first, first + 2, first + 3, first + 3, first + 2, first + 4]);
+            Bloom:
                 if (!flower || i % 2 != 0) continue;
                 first = (uint)vertices.Count;
                 var head = foot + way * lean + new Vector3(0, high + .02f, 0);
@@ -245,21 +390,22 @@ internal sealed class View
             return new([.. vertices], [.. indices]) { Shading = shading };
         }
         Dictionary<(int, int, int), List<Instance>> cells = [];
-        Mesh[] kinds = [Tuft(false), Tuft(false), Tuft(true)];
-        for (int i = 0, made = 0; i < 90000 && made < 15000; i++)
+        Mesh[] kinds = [Tuft(false, false), Tuft(false, false), Tuft(true, false)], plain = [Tuft(false, true), Tuft(false, true), Tuft(true, true)];
+        for (int i = 0, made = 0; i < 200000 && made < 34000; i++)
         {
             Vector2 at = new((random.NextSingle() * 2 - 1) * 46, (random.NextSingle() * 2 - 1) * 46);
-            if (Hill.Inside(Hill.Lands, at) < -5 || Hill.ToStream(at.X, at.Y) < 2.6f || Hill.Normal(at.X, at.Y).Y < .8f || Vector2.Distance(at, Hill.Heart) < 4) continue;
+            if (Hill.Inside(Hill.Lands, at) < -5 || Hill.ToStream(at.X, at.Y) < 2.6f || Hill.Normal(at.X, at.Y).Y < .7f || Vector2.Distance(at, Hill.Heart) < 4) continue;
             made++;
             // Flowers grow in patches.
             bool bloom = Sin(at.X * .7f) + Sin(at.Y * .6f + at.X * .2f) > 1.05f && random.Next(3) == 0;
-            float size = .75f + .8f * random.NextSingle();
-            var key = ((int)Floor(at.X / 16), (int)Floor(at.Y / 16), bloom ? 2 : random.Next(2));
+            // It stands higher along the edges of the terraces, where nobody mows.
+            float edge = Smooth((.985f - Hill.Normal(at.X, at.Y).Y) / .1f), size = .62f + .6f * random.NextSingle() + .4f * edge;
+            var key = ((int)Floor(at.X / 13), (int)Floor(at.Y / 13), bloom ? 2 : random.Next(2));
             if (!cells.TryGetValue(key, out var list)) cells[key] = list = [];
             float tone = .85f + .3f * random.NextSingle();
             list.Add(new(CreateScale(size) * CreateRotationY(random.NextSingle() * 6) * CreateTranslation(Hill.On(at, -.02f)), new(tone, tone, tone * .95f, 78)));
         }
-        foreach (var (key, list) in cells) _land.Add(new(kinds[key.Item3], [.. list]) { Passes = RenderPass.Color });
+        foreach (var (key, list) in cells) _near.Add(new(new(kinds[key.Item3], [.. list]) { Passes = RenderPass.Color }, plain[key.Item3], 24));
     }
 
     private void Mist(SurfaceShader shader)
@@ -275,8 +421,9 @@ internal sealed class View
                 {
                     float px = (2f * x / cells - 1) * reach, pz = (2f * z / cells - 1) * reach, ground = 0;
                     // The sheet lies over the terraces without following each step.
-                    for (int k = 0; k < 9; k++) ground += Hill.Height(px + (k % 3 - 1) * 2.2f, pz + (k / 3 - 1) * 2.2f) / 9;
-                    vertices[z * (cells + 1) + x] = new(new(px, Max(ground, -9) + above, pz), Vector3.UnitY, Vector4.One, default);
+                    for (int k = 0; k < 9; k++) ground += Hill.Height(px + (k % 3 - 1) * 2.6f, pz + (k / 3 - 1) * 2.6f) / 9;
+                    float rim = Smooth((ground + 8) / 9) * Smooth((100 - Max(Abs(px), Abs(pz))) / 26);
+                    vertices[z * (cells + 1) + x] = new(new(px, Max(ground, -9) + above, pz), Vector3.UnitY, new(1, 1, 1, rim), default);
                 }
             var look = shader.CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Mix, Order = layer, Fog = false })
                 .With("sheet", new Vector4(layer, above, 0, .74f - .08f * layer));
@@ -458,25 +605,33 @@ internal sealed class View
     {
         var camera = game.View(blend);
         float time = (float)seconds, hour = game.Hour(blend), tick = game.Tick - 1 + blend;
-        var sky = Sky.At(299 * 0 + hour, new SkyWeather(.08f, .25f));
+        var sky = Sky.At(299 * 0 + hour, new SkyWeather(.08f, .2f));
         float night = Smooth((hour < 12 ? 6.9f - hour : hour - 17.15f) / 1.1f);
         var light = sky.Ambient * 1.05f + sky.SunLight * Max(.12f, sky.LightDirection.Y) * .55f;
         light *= Vector3.Lerp(new(.98f, 1, 1.05f), new(.16f, .2f, .32f), night);
-        float exposure = Pow(2, .95f * night - .12f - sky.Exposure);
+        float exposure = Pow(2, .95f * night - .02f - sky.Exposure);
         var haze = Vector3.Clamp(Tone(light * .82f / exposure), Vector3.Zero, Vector3.One);
         var scene = new Scene
         {
             ViewProjection = camera.ViewProjection(aspect, .5f, 1900),
-            Lighting = new(Identity, new(camera.Eye, time), new(Vector3.UnitY, 1), default, new(haze, .00085f)),
+            Lighting = new(Identity, new(camera.Eye, time), new(Vector3.UnitY, 1), default, new(haze, 0)),
             HazeAway = haze, HazeGlow = Vector3.Zero,
             SunShadows = new SunShadows { Distance = 130, Cascades = 3, Resolution = 2048, Softness = .06f, ContactLength = 0 },
             Wind = WindField.Steady(new(2.6f, .9f), .85f, seconds, seed: 3, gustSize: 13),
             Globals = _globals,
             Bloom = new Bloom(1.1f, .5f, .7f),
-            AmbientOcclusion = new AmbientOcclusion(1.1f, 1.1f),
-            Grading = new ColorGrading(.1f, 0, 1.06f, 1.1f),
+            AmbientOcclusion = new AmbientOcclusion(1.2f, 1.25f, 6) { HalfResolution = true },
+            Temporal = new(.9f) { ShareDepth = true },
+            Lens = new Lens(1, 0, .16f),
+            Grading = new ColorGrading(.1f - .3f * night, 0, 1.1f, 1.08f) { Lift = new(0, .002f, .008f), Gain = new(1.02f, 1, .97f) },
+            Atmosphere = new Atmosphere
+            {
+                Density = .0021f + .0012f * night, Height = 4, Falloff = .045f, Anisotropy = .6f, Distance = 190, HalfResolution = true, SunIntensity = 1.5f * (1 - .6f * night),
+                Ambient = light * (.3f + .5f * night), LocalLights = .5f,
+                Clouds = new CloudLayer { Coverage = .31f, Base = 150, Thickness = 40, FeatureSize = 70, Wind = new(3.2f, 1.2f), Density = .05f, Shadow = .62f * (1 - night) }
+            },
         };
-        sky.Apply(scene, .12f - .95f * night);
+        sky.Apply(scene, .12f - .32f * night);
         float open = game.Lands - 1 + Smooth((tick - game.LandTick) / 170);
         if (game.LandTick < 0) open = game.Lands;
         _globals["mood"] = new(night, time, Math.Clamp(open, 1, 3), exposure);
@@ -489,6 +644,7 @@ internal sealed class View
             Rebuild(game);
         }
         scene.Batches.AddRange(_land);
+        foreach (var group in _near) group.AppendVisible(scene, camera.Eye);
         scene.Batches.AddRange(_village);
         Pieces(game, scene, tick, time);
         People(game, blend, time);
@@ -498,7 +654,7 @@ internal sealed class View
         Flush(scene);
         Smoke(game, scene, time);
         Bursts(game, scene, tick, time);
-        _stream.Append(scene, blend);
+        _brook.Draw(scene, camera.Eye, blend, time);
         scene.Batches.AddRange(_mist);
         scene.SortTransparent(camera.Eye);
         _interface.Draw(scene, game, aspect, tick, camera);
@@ -721,7 +877,7 @@ internal sealed class View
     private void Lamps(ProjectGame game, Scene scene, float tick, float night, float time)
     {
         List<LocalLight> lights = [];
-        var warm = new Vector3(1, .5f, .17f);
+        var warm = new Vector3(1, .52f, .2f) * .62f;
         if (night > .05f)
             foreach (var p in game.Pieces)
             {
@@ -803,7 +959,7 @@ internal sealed class View
         {
             spark.Advance(time);
             spark.Draw(scene);
-            lights.Add(LocalLight.Point(spark.Position + new Vector3(0, 1.8f, 0), new Vector3(1, .66f, .3f) * (1.9f + .5f * Sin(time * 23 + spark.Seed)), 9));
+            lights.Add(LocalLight.Point(spark.Position + new Vector3(0, 1.8f, 0), new Vector3(1, .68f, .36f) * (1 + .3f * Sin(time * 23 + spark.Seed)), 9));
         }
     }
 

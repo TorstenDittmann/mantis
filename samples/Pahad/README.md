@@ -43,6 +43,7 @@ There is no model, picture or recording in the project. The only files from else
 | [Hill.cs](Hill.cs), [Village.cs](Village.cs), [Finds.cs](Finds.cs) | The hill, the rules, the footpaths and the people, without any drawing |
 | [Game.cs](Game.cs), [Camera.cs](Camera.cs) | One tick of play, from a [free pointer](../../docs/playability.md#play-by-pointing) |
 | [Craft.cs](Craft.cs), [Models.cs](Models.cs) | Every model, built from boxes, posts and leaves |
+| [Brook.cs](Brook.cs) | The stream: a [river](../../docs/water.md#add-a-river) that rests in a pool on every terrace, the falls between them, foam and spray |
 | [View.cs](View.cs), [Interface.cs](Interface.cs), [Icons.cs](Icons.cs) | The picture, the cards and their little turning models |
 | [Sounds.cs](Sounds.cs) | The flute, the drums, the bells, the brook and the birds |
 | [Route.cs](Route.cs) | A whole year, played by steering a pointer. `mantis run --project samples/Pahad --verify --expect-complete` checks it without a screen. |

@@ -100,6 +100,10 @@ public sealed partial class ProjectGame
                 {
                     Vector2 at = new(x, z);
                     if (Rules.Refuse(kind, at, _lands, _pieces) != null) continue;
+                    // Leave some room for a hand that is not exact.
+                    bool tight = false;
+                    for (int i = 0; i < 4 && !tight; i++) tight = Rules.Refuse(kind, at + new Vector2(i < 2 ? i * .5f - .25f : 0, i < 2 ? 0 : i * .5f - 1.25f), _lands, _pieces) != null;
+                    if (tight) continue;
                     // The pointer has to reach it, past the cards and the hill in front.
                     var pointer = Aimed(at);
                     if (pointer.Y is < -.44f or > .82f || Abs(pointer.X) > 1.4f) continue;
