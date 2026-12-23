@@ -70,7 +70,8 @@ internal static class Pass
             Mount, Stakes.Rock,
         };
         var built = parts.AsParallel().AsOrdered().Select(p => { var s = new Shape(); p(s); return s; }).ToArray();
-        foreach (var s in built) land.Add(new Batch(s.Finish(StoneLook.Rock), [new(Matrix4x4.Identity, Vector4.One)]));
+        // The cliff beside the road throws its shadow where one walks. The rock that drops into the gorge has nothing below it to darken.
+        for (int k = 0; k < built.Length; k++) land.Add(new Batch(built[k].Finish(StoneLook.Rock), [new(Matrix4x4.Identity, Vector4.One)]) { Passes = k is 0 or 1 or 2 or 5 ? RenderPass.Both : RenderPass.Color });
         // Needles that stand in the mist give the gorge its depth.
         var far = new Shape(); var chance = new Dice(19);
         (float X, float Z, float Top, float Wide)[] needles = [(46, 96, -34, 13), (70, 52, -22, 15), (58, 8, -46, 12), (104, 20, -8, 20), (132, 96, 8, 26), (-58, 34, -14, 17), (-84, -22, 6, 24), (-52, -64, -30, 14), (180, -40, 22, 34), (-120, 60, 24, 34), (30, 128, -48, 9), (150, 170, 16, 36)];
