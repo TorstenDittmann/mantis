@@ -3,7 +3,7 @@
 //   bare   rgb of what is left of the metal, roughness
 //   rust   rgb of the deep rust, amount
 //   years    soot, rime, candle wax, bright edges
-//   sort   0 plate, 1 riveted mail, 2 a lump of wax or ice, whose UV holds how near a flame is; how far down the wax reaches
+//   sort   0 plate, 1 riveted mail, 2 a lump of wax or ice, whose UV holds how near a flame is; how far down the wax reaches; embers that still glow under the soot
 float hash31(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float noise3(vec3 p) {
     vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
@@ -91,6 +91,11 @@ void surface(inout Surface s, SurfaceInput i) {
         float rim = 1. - smoothstep(.05, .34, w); vec3 tallow = mix(vec3(.60, .47, .29), vec3(.34, .25, .15), smoothstep(.35, .75, .6 * mid + .4 * broad)) * (.80 + .20 * smoothstep(.0, .3, w)); tallow = mix(tallow, tallow * vec3(.34, .31, .29), years.x * .7 * smoothstep(.42, .75, broad + .25 * closed));
         color = mix(color, tallow, lies); metal *= 1. - lies; rough = mix(rough, .36 + .22 * mid, lies); slope = mix(slope, -lean * 7.5 * rim, lies);
         s.emissive = tallow * lies * .0;
+    }
+    if (sort.z > 0.) {
+        // The fire never went out. It creeps in cracks where the plates overlap, and breathes as he moves.
+        float crack = 1. - abs(cloud(q * 27.) - .5) * 13., bed = clamp(.95 * closed + .55 * hollow + .75 * (broad - .42) - .45 * rub, 0., 1.), heat = sort.z * smoothstep(.16, .56, bed) * smoothstep(.0, .9, crack + .55 * (fine - .5)), breath = .55 + .75 * noise3(i.position * 4.5);
+        color = mix(color, vec3(.012), smoothstep(.0, .5, heat)); metal *= 1. - heat; s.emissive = mix(vec3(1.5, .11, .008), vec3(5.2, 1.15, .14), heat * heat) * heat * breath;
     }
     s.baseColor = color; s.alpha = 1.; s.metallic = clamp(metal, 0., 1.); s.roughness = clamp(rough, .16, .96); s.occlusion = mix(1., open, .92) * (mail ? mix(.3, 1., up) : 1.);
     vec3 lift = (r1 * dot(slope, bx) + r2 * dot(slope, by)) * grip; lift *= min(1., .95 / max(length(lift), 1e-6));
