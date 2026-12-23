@@ -398,6 +398,41 @@ public class TerrainGeometryTests
     }
 
     [Fact]
+    public void PinnedTilesKeepTheirFullGrid()
+    {
+        var terrain = new Terrain(Hills.Height);
+        terrain.Stream(default, 100);
+        using var geometry = new TerrainGeometry(terrain);
+        var far = LodProjection.Create(Matrix4x4.CreateLookAt(new(16, 30, -20000), new(16, 30, 0), Vector3.UnitY) *
+            Matrix4x4.CreatePerspectiveFieldOfView(1, 16 / 9f, .1f, 100000), 1920, 1080, 1);
+        TerrainTile tile = new(0, 0), next = new(1, 0);
+        Assert.Equal(TerrainGeometry.Levels - 1, geometry.Level(tile, far));
+        var coarse = geometry.Get(tile, far);
+        geometry.Pin(tile);
+        geometry.Pin(next);
+        Assert.Equal(0, geometry.Level(tile, far));
+        Assert.True(geometry.Level(new(0, 1), far) > 0);
+
+        // Inside the tile and on the edge between two pinned ones, the picture is the ground itself.
+        var collider = MeshCollider.Build(geometry.Get(tile, far).Mesh);
+        for (float z = 1.5f; z < 31; z += 1.7f)
+            foreach (float x in (ReadOnlySpan<float>)[1.3f, 17.6f, 31.99f])
+            {
+                Assert.True(collider.Raycast(new(x, 200, z), -Vector3.UnitY, 400, out var hit));
+                Assert.Equal(terrain.Height(x, z), hit.Position.Y, .001f);
+            }
+
+        // The pin outlives the cached mesh and the tile itself.
+        geometry.Clear();
+        terrain.Unload(tile);
+        terrain.Load(tile);
+        Assert.Equal(0, geometry.Level(tile, far));
+        geometry.Pin(tile, false);
+        geometry.Pin(next, false);
+        Assert.Equal(coarse.Mesh.Vertices, geometry.Get(tile, far).Mesh.Vertices);
+    }
+
+    [Fact]
     public void ShadowsDoNotDependOnTheCamera()
     {
         var terrain = new Terrain(Hills.Height);

@@ -73,10 +73,35 @@ internal sealed class GreatHall(Ruin ruin)
         // The light through the rose window turns with the sun, and with it the picture on the floor.
         float up = float.Lerp(world.Dawn.Before, world.Dawn.Up, sight.Blend); (scene.Globals ??= Finish.Shared())["beam"] = new(up < .06f ? Night.ToRose : Daybreak.ToSun(up), up);
         Follow(); _stones.AppendTo(scene); _rubble.AppendTo(scene); scene.Batches.AddRange(_glass); sight.Fires.AddRange(_fires); float blend = sight.Blend;
-        foreach (var group in ruin.Pieces.Where(l => !l.Rests).GroupBy(l => l.Name)) { var levels = _kit[group.Key].Levels; scene.Batches.Add(new(levels[Math.Min(1, levels.Length - 1)], [.. group.Select(l => new Instance(l.Place(blend), l.Tint))])); }
+        foreach (var group in ruin.Pieces.Where(l => !l.Rests).GroupBy(l => l.Name))
+        {
+            var levels = _kit[group.Key].Levels; var mesh = levels[Math.Min(1, levels.Length - 1)]; var whole = new List<Instance>();
+            foreach (var loose in group)
+            {
+                int gone = mesh.Shading == Finish.Limestone ? InTheWay(loose, world, sight) : 0; if (gone == 0) { whole.Add(new(loose.Place(blend), loose.Tint)); continue; }
+                Instance[] one = [new(loose.Place(blend), loose.Tint with { W = loose.Tint.W + 10 * gone })]; scene.Batches.Add(new(mesh, one) { Passes = RenderPass.Shadow }); _faded.Add((Vector3.DistanceSquared(loose.At, sight.Eye), new(mesh, one) { Passes = RenderPass.Transparent }));
+            }
+            if (whole.Count > 0) scene.Batches.Add(new(mesh, [.. whole]));
+        }
+        if (_faded.Count == 0) scene.Batches.Add(_unseen ??= new(_kit["crumbs0_floor"].Levels[^1], [new(CreateScale(.01f) * CreateTranslation(0, HallFloor - 400, -80), new(0, 0, 0, 10))]) { Passes = RenderPass.Transparent });
+        foreach (var (_, batch) in _faded.OrderByDescending(f => f.Far)) scene.Batches.Add(batch); _faded.Clear();
         scene.Batches.Add(new(Boards, Behind)); scene.Batches.Add(Collars); scene.Batches.Add(RoseCollar);
         // Boards over the vault keep the sky out until a bay falls. After that the rafters and the gables show over it.
         if (world.Level.Holes.Count == 0) scene.Batches.Add(new(Boards, [.. Rim, .. Lids]));
+    }
+    private readonly List<(float Far, Batch Batch)> _faded = [];
+    // A stone that one can see through has its own shader. One that nobody sees, deep under the hall, lets hosts prepare it while loading and not when a pillar falls.
+    private Batch? _unseen;
+    // A stone that falls between the camera and a fight fades, or for a moment the player would not see what strikes at him. In sixteenths.
+    private static int InTheWay(Ruin.Loose loose, World world, in Sight sight)
+    {
+        if (world.Staged != null || !world.Hero.Alive || Vector3.DistanceSquared(loose.At, sight.Eye) > 100) return 0; float near = 1; var hero = world.Hero.PlacementAt(sight.Blend).Translation;
+        foreach (var fighter in world.Fighters)
+        {
+            if (fighter != world.Hero && (!fighter.Alive || fighter.Mind == null || Vector3.DistanceSquared(fighter.Feet, hero) > 36)) continue; var feet = fighter.PlacementAt(sight.Blend).Translation;
+            foreach (float up in (ReadOnlySpan<float>)[.5f, 1.55f]) near = Min(near, loose.From(sight.Eye, feet + Vector3.UnitY * up, sight.Blend));
+        }
+        return (int)Round(14 * (1 - Turn.Smooth(.10f, .75f, near)));
     }
     private static Instance Board(float west, float east, float bottom, float top, float north, float south) => new(CreateScale(east - west, top - bottom, south - north) * CreateTranslation((west + east) / 2, (bottom + top) / 2, (north + south) / 2), Vector4.One);
     private static readonly Mesh Boards = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.02f, .017f, .015f, 1), 0, .95f) };

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GamePage from "$lib/GamePage.svelte";
   import Header from "$lib/Header.svelte";
   import Player from "$lib/Player.svelte";
   import Premiere from "$lib/Premiere.svelte";
@@ -13,7 +14,11 @@
   <Header />
   <main>
     {#key data.scene.slug}
-      <Player scene={data.scene} />
+      {#if "controls" in data.scene}
+        <GamePage scene={data.scene} />
+      {:else}
+        <Player scene={data.scene} />
+      {/if}
     {/key}
     <nav class="page" aria-label="Scenes">
       <a href="showcase.html">All scenes</a>

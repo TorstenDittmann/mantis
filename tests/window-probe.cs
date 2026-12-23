@@ -109,7 +109,11 @@ return await Check.Run(() =>
     Check.Equal((320, 200), window.PixelSize);
     Check.Equal(target.Current, Monitors.List().First(m => m.Id == target.Id).Current);
 
-    if (OperatingSystem.IsMacOS()) LeaveSpaces(window, target);
+    if (OperatingSystem.IsMacOS())
+    {
+        LeaveSpaces(window, target);
+        HoldMouse(window);
+    }
 
     // Rumble reaches a pad and stops when its duration ends.
     Gamepads.Init();
@@ -155,6 +159,42 @@ static void LeaveSpaces(Window window, Mantis.Platform.Monitor target)
             Check.Equal((320, 200), window.PixelSize);
             Console.WriteLine($"Left a fullscreen Space for {mode}{(settled ? "" : " during its animation")}");
         }
+}
+
+// A game holds the mouse only while its window has the focus. The window has to agree with macOS about that after a
+// notification too many and after the green button, and the mouse has to come back when something moves it.
+static void HoldMouse(Window window)
+{
+    nint handle = Cocoa.Window();
+    window.RelativeMouse = true;
+    Wait(window, () => window.HasFocus);
+    Cocoa.Resign(handle);
+    Settle(window);
+    Check.Equal(Cocoa.IsKey(handle), window.HasFocus);
+    foreach (string place in new[] { "a window", "a fullscreen Space", "a window again" })
+    {
+        if (place != "a window")
+        {
+            bool enters = place == "a fullscreen Space";
+            Cocoa.ToggleFullScreen(handle);
+            Wait(window, () => Cocoa.InFullScreenSpace(handle) == enters);
+            for (int i = 0; i < 20; i++) Settle(window);
+        }
+        Check.Equal(Cocoa.IsKey(handle), window.HasFocus);
+        if (!window.HasFocus || Environment.GetEnvironmentVariable("MANTIS_PROBE_POINTER") == "0")
+        {
+            Console.WriteLine($"macOS gives {place} no focus here, so the mouse was not tried");
+            continue;
+        }
+        var held = window.CursorPosition;
+        Check.That(held != null, $"the mouse is outside {place}");
+        Cocoa.MoveMouse(200, 200);
+        Settle(window);
+        Check.That(window.CursorPosition is { } p && Math.Abs(p.X - held!.Value.X) + Math.Abs(p.Y - held.Value.Y) <= 4, (place, held, window.CursorPosition));
+        Console.WriteLine($"Held the mouse at {held} in {place}");
+    }
+    window.RelativeMouse = false;
+    Settle(window);
 }
 
 // WebGPU presents to the window in each mode, follows its size and honors a frame-rate cap.
@@ -270,6 +310,8 @@ static class Cocoa
     [DllImport(Lib)] private static extern nint sel_registerName(string name);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector);
     [DllImport(Lib, EntryPoint = "objc_msgSend")] private static extern nint Send(nint receiver, nint selector, nint a);
+    [DllImport("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")] private static extern int CGWarpMouseCursorPosition(Point to);
+    private struct Point { public double X, Y; }
 
     /// <summary>The process's first NSWindow.</summary>
     public static nint Window()
@@ -279,5 +321,10 @@ static class Cocoa
     }
 
     public static void ToggleFullScreen(nint window) => Send(window, sel_registerName("toggleFullScreen:"), 0);
+    public static bool IsKey(nint window) => (Send(window, sel_registerName("isKeyWindow")) & 0xff) != 0;
+    /// <summary>Tell the window's delegate that the focus is gone while the window keeps it.</summary>
+    public static void Resign(nint window) => Send(Send(window, sel_registerName("delegate")), sel_registerName("windowDidResignKey:"), 0);
+    /// <summary>Move the mouse on the primary screen behind the window's back.</summary>
+    public static void MoveMouse(double x, double y) => CGWarpMouseCursorPosition(new() { X = x, Y = y });
     public static bool InFullScreenSpace(nint window) => (Send(window, sel_registerName("styleMask")) & 1 << 14) != 0;
 }

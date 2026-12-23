@@ -23,6 +23,15 @@ internal sealed class Ruin
     {
         public required string Name; public required Matrix4x4 Shape; public required Vector4 Tint; public required int Body; public required Vector3[] Points; public Vector3 Was, At; public Quaternion Turned, Turn;
         public bool Rests, Landed; public int Born, Slow; public bool Fixed; public float Bulk, Last;
+        private Vector3 _middle, _half;
+        /// <summary>How far it is from a line, by the box around it. Below zero the line goes through it.</summary>
+        public float From(Vector3 a, Vector3 b, float blend)
+        {
+            if (_half == default) { Vector3 low = new(1e9f), high = new(-1e9f); foreach (var p in Points) { low = Vector3.Min(low, p); high = Vector3.Max(high, p); } (_middle, _half) = ((low + high) / 2, (high - low) * .45f); }
+            var back = Quaternion.Conjugate(Quaternion.Slerp(Turned, Turn, blend)); var at = Vector3.Lerp(Was, At, blend); a = Vector3.Transform(a - at, back) - _middle; b = Vector3.Transform(b - at, back) - _middle; float least = 1e9f; const int Parts = 12;
+            for (int i = 0; i <= Parts; i++) { var out_ = Vector3.Abs(Vector3.Lerp(a, b, (float)i / Parts)) - _half; least = Min(least, Vector3.Max(out_, default).Length() + Min(0, Max(out_.X, Max(out_.Y, out_.Z)))); }
+            return least;
+        }
         public Matrix4x4 Place(float blend) => Shape * Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Turned, Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(Was, At, blend));
     }
 

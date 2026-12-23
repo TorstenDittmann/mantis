@@ -62,6 +62,24 @@
     </p>
   </section>
 
+  <section class="film oath">
+    <img
+      src="images/oathbreaker-side.webp"
+      loading="lazy"
+      alt="Radu spreads his cloak like red wings under a stained glass rose window"
+    />
+    <div class="page">
+      <h2>Oathbreaker</h2>
+      <p>
+        A sword fighting game in a vampire's castle. Its armor, castle, movement
+        and music are all made by code.
+      </p>
+      <div class="actions">
+        <a class="button light" href="oathbreaker.html">Play Oathbreaker</a>
+      </div>
+    </div>
+  </section>
+
   <section class="agents">
     <div class="page part">
       <h2>Your coding agent sees more than the picture</h2>
@@ -90,7 +108,12 @@
         >Drag to aim, hold Fire for power and let go to shoot.</span
       >
     </p>
-    <div class="game"><Game /></div>
+    <div class="game"><Game
+        name="Tumbledown"
+        path="game"
+        image="images/tumbledown.webp"
+        alt="A stone viaduct collapses beside a small chapel in a forested quarry"
+      /></div>
   </section>
 
   <section class="film">
@@ -101,9 +124,13 @@
     />
     <div class="page">
       <h2>The Bridge Wakes</h2>
-      <p>A 75-second film, drawn live in your browser.</p>
+      <p>
+        A 75-second film, drawn live in your browser. Spanbreaker is a race over
+        the same bridge.
+      </p>
       <div class="actions">
         <a class="button light" href="bridge-wakes.html">Watch the film</a>
+        <a class="button clear" href="spanbreaker.html">Race the bridge</a>
         <a class="button clear" href="showcase.html">See all scenes</a>
       </div>
     </div>
@@ -223,11 +250,21 @@
     padding-bottom: clamp(36px, 5vw, 64px);
   }
   .film p {
+    max-width: 34em;
     margin-top: 8px;
     font-size: 19px;
   }
   .film .actions {
     margin-top: 22px;
+  }
+  .oath {
+    background: #0b1016;
+  }
+  .oath img {
+    object-position: 75% 100%;
+  }
+  .oath p {
+    max-width: 19em;
   }
   .install {
     display: grid;
@@ -249,6 +286,13 @@
     }
   }
   @media (max-aspect-ratio: 1/1) {
+    /* The words stand below Radu instead of over him. */
+    .oath img {
+      height: 74%;
+    }
+    .oath::after {
+      background: linear-gradient(transparent, #0b1016 56%);
+    }
     .hero {
       align-items: end;
       height: min(100svh, 1100px);
