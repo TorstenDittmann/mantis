@@ -176,7 +176,7 @@ for o in BACKED:
             # Cold air reddens the nose, the cheeks and the ears.
             cold = 1 - ease(.012, .034, (v.co - NOSE - Vector((0, .008, .004))).length)
             for side in (1, -1): cold = max(cold, .75 * (1 - ease(.012, .036, (v.co - NOSE - Vector((side * .041, .030, .006))).length)))
-            cold = max(cold, .8 * ease(.066, .078, abs(x)) * ease(NOSE.z - .05, NOSE.z - .02, z))
+            cold = max(cold, .25 * ease(.066, .078, abs(x)) * ease(NOSE.z - .05, NOSE.z - .02, z))
             green, blue = cold, 0
         else:
             # Mud reaches up from the ground, and knees, elbows and cuffs touch the rock.
@@ -188,7 +188,8 @@ for o in BACKED:
             blue = max(bump[v.index], sum(bump[k] for k in near[v.index]) / max(1, len(near[v.index])))
             blue = min(1, blue * 2.2)
         # Small parts have a plain picture, which the light on them multiplies.
-        if o.name in ('brows', 'lashes', 'teeth'): green = blue = open_ = 1 if o.name != 'teeth' else .25 + .75 * open_
+        if o.name in ('brows', 'lashes'): green = blue = open_ = 1
+        if o.name in ('teeth', 'brass'): green = blue = open_ = .25 + .75 * open_
         values[v.index].color = (open_, green, blue, 1)
 
 # ---- Skeletons as plain matrices

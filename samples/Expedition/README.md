@@ -67,7 +67,7 @@ mantis sequence --project samples/Expedition --tick 4172 --until 4180 --quality 
   --width 1920 --height 1080 --out artifacts/face
 ```
 
-The [route test](../../tests/expedition-smoke.cs) requires that planted feet slip less than 5 mm, that hands and boots are within 1 cm of their holds, that the camera never moves more than 14 cm in a tick on the route and never cuts, and that a player who takes over at seven moments of the close-up walks at once. It then compares four pictures with Chromium.
+The [route test](../../tests/expedition-smoke.cs) requires that planted feet slip less than 5 mm, that hands and boots are within 1 cm of their holds, that the camera never moves more than 14 cm in a tick on the route and never cuts, and that a player who takes over at seven moments of the close-up walks at once. It then compares the ridge and the close-up with Chromium.
 
 ## Files
 
