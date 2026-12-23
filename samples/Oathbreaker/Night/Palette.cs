@@ -17,7 +17,7 @@ internal static class Palette
         var corners = new Vertex[faces.Length]; for (int f = 0; f < faces.Length; f += 3) { Vector3 a = at[faces[f]], b = at[faces[f + 1]], c = at[faces[f + 2]], n = Vector3.Normalize(Vector3.Cross(b - a, c - a)); if (Vector3.Dot(n, a + b + c) < 0) { (b, c, n) = (c, b, -n); } (corners[f], corners[f + 1], corners[f + 2]) = (new(a, n, Vector4.One, default), new(b, n, Vector4.One, default), new(c, n, Vector4.One, default)); }
         return new(corners, [.. Enumerable.Range(0, faces.Length).Select(i => (uint)i)]) { Material = new PbrMaterial(Vector4.One, 0, .92f) };
     }
-    private static readonly Vector3 Stone = new(.27f, .26f, .26f), Lime = new(.41f, .45f, .49f), Oak = new(.17f, .12f, .08f);
+    private static readonly Vector3 Stone = new(.27f, .26f, .26f), Lime = new(.41f, .45f, .49f), Grit = new(.31f, .28f, .25f), Oak = new(.17f, .12f, .08f);
     public static readonly Vector3 White = new(.70f, .75f, .84f);
     private static ParticleCollision? On(float? floor, float bounce = .45f, float grip = .3f) => floor is { } y ? ParticleCollision.Floor(y + .008f, bounce, grip) : null;
 
@@ -70,16 +70,34 @@ internal static class Palette
         Ribbons = new() { Count = (int)(26 + 20 * MathF.Min(force, 3)), Spread = .85f, Speed = new(.8f, 4.6f + 1.4f * force), Lifetime = new(.25f, .85f), Drag = .5f, Length = .011f, Width = .019f, HeadColor = new(.15f, .007f, .006f), TailColor = new(.09f, .004f, .004f), Look = ImpactLook.Smoke, Opacity = .97f },
     };
 
-    /// <summary>Masonry that gives way. The lime between the stones goes up as a pale cloud.</summary>
-    public static ImpactEffect Break(float? floor, float force) => new()
+    /// <summary>Masonry that gives way. The lime between the stones goes up as a pale cloud, <paramref name="thick"/> or thinner.</summary>
+    public static ImpactEffect Break(float? floor, float force, float thick = 1) => new()
     {
         Particles =
         [
-            new(new() { Capacity = 26, Bursts = [new(0, 18), new(.10f, 8)], Lifetime = new(1.4f, 3.6f), Shape = ParticleShape.Sphere, ShapeSize = new(.28f * force), Spread = 1.3f, Speed = new(.5f * force, 2.6f * force), Gravity = new(0, -.1f, 0), Drag = 1.8f, Size = new(.4f * force, .85f * force), SizeCurve = new(.45f, 1.3f, 1.9f, 2.4f), Opacity = new(.2f, .5f, .24f, 0), StartColor = Lime, EndColor = Lime * 1.15f, Look = ParticleLook.Puff, Erosion = .8f, Billows = 2.2f, Translucency = .55f, Collision = floor is { } y ? new ParticleCollision(Vector3.UnitY, y, 0, .2f) : null }, Lift: .15f),
+            new(new() { Capacity = 26, Bursts = [new(0, 18), new(.10f, 8)], Lifetime = new(1.1f, 2.6f), Shape = ParticleShape.Sphere, ShapeSize = new(.28f * force), Spread = 1.3f, Speed = new(.5f * force, 2.6f * force), Gravity = new(0, -.1f, 0), Drag = 1.8f, Size = new(.4f * force, .85f * force), SizeCurve = new(.45f, 1.3f, 1.9f, 2.4f), Opacity = new(.18f * thick, .42f * thick, .18f * thick, 0), StartColor = Lime, EndColor = Lime * 1.1f, Look = ParticleLook.Puff, Erosion = .8f, Billows = 2.2f, Translucency = .45f, Collision = floor is { } y ? new ParticleCollision(Vector3.UnitY, y, 0, .2f) : null }, Lift: .15f),
             new(new() { Capacity = 70, Bursts = [new(0, 70)], Lifetime = new(.5f, 1.5f), Spread = 1.2f, Speed = new(1.5f, 5.5f), Drag = .5f, Size = new(.008f, .03f), Opacity = new(1, 1, 1, 0), StartColor = Stone, EndColor = Stone, Look = ParticleLook.Lit, Collision = On(floor, .25f, .5f) }),
         ],
         Debris = new(Chip) { Count = (int)(14 + 14 * force), Size = new(.02f, .09f * MathF.Sqrt(force)), Speed = new(1.6f, 4.5f + force), Spread = 1, Floor = floor, Lifetime = new(3.5f, 6), Colors = [new(.20f, .195f, .19f, 1), new(.32f, .31f, .30f, 1)] },
     };
+
+    /// <summary>
+    /// A blow or a stone that lands on masonry. The dust runs along the floor, no higher than a knee, so that the next blow can be seen coming.
+    /// <paramref name="thick"/> thins it out where a lot comes down at once.
+    /// </summary>
+    public static ImpactEffect Rubble(float? floor, float force, float thick)
+    {
+        float wide = MathF.Sqrt(force);
+        return new()
+        {
+            Particles =
+            [
+                new(new() { Capacity = 18, Bursts = [new(0, 18)], Lifetime = new(.6f, 1.35f), Shape = ParticleShape.Disc, ShapeSize = new(.5f * wide), Spread = 1.52f, Speed = new(1.4f * wide, 4.2f * wide), Gravity = new(0, -.5f, 0), Drag = 3.4f, Size = new(.34f * wide, .62f * wide), SizeCurve = new(.5f, 1.2f, 1.6f, 1.8f), Opacity = new(.20f * thick, .46f * thick, .20f * thick, 0), StartColor = Grit, EndColor = Grit * 1.1f, Look = ParticleLook.Puff, Erosion = .85f, Billows = 2.2f, Translucency = .35f, Collision = floor is { } y ? new ParticleCollision(Vector3.UnitY, y, 0, .1f) : null }, Lift: .06f),
+                new(new() { Capacity = 46, Bursts = [new(0, (int)(14 + 32 * thick))], Lifetime = new(.5f, 1.3f), Spread = 1.2f, Speed = new(1.5f, 5), Drag = .5f, Size = new(.008f, .03f), Opacity = new(1, 1, 1, 0), StartColor = Stone, EndColor = Stone, Look = ParticleLook.Lit, Collision = On(floor, .25f, .5f) }),
+            ],
+            Debris = new(Chip) { Count = (int)((8 + 14 * force) * thick) + 3, Size = new(.02f, .09f * wide), Speed = new(1.6f, 4.5f + force), Spread = 1, Floor = floor, Lifetime = new(3.5f, 6), Colors = [new(.20f, .195f, .19f, 1), new(.32f, .31f, .30f, 1)] },
+        };
+    }
 
     /// <summary>Old oak that splinters: a breath of dust, crumbs, and slivers that spin away.</summary>
     public static ImpactEffect Splinter(float? floor, float force) => new()
