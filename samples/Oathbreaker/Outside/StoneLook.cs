@@ -68,8 +68,8 @@ internal static class StoneLook
     public static readonly ShaderMaterial Rubble = Weathered.With("tone", new Vector4(.145f, .145f, .145f, .9f)).With("other", new Vector4(.19f, .175f, .15f, .8f)).With("coat", new Vector4(1, .9f, .8f, 1));
     public static readonly ShaderMaterial Slate = Weathered.With("tone", new Vector4(.062f, .066f, .078f, .66f)).With("other", new Vector4(.085f, .078f, .08f, .9f)).With("coat", new Vector4(1.15f, .5f, .9f, .6f));
     public static readonly ShaderMaterial Coal = Rock.With("tone", new Vector4(.018f, .016f, .015f, .8f)).With("other", new Vector4(.05f, .045f, .04f, .7f)).With("coat", Vector4.Zero);
-    /// <summary>Bell bronze that has gone green.</summary>
-    public static readonly ShaderMaterial Bronze = Iron.With("tone", new Vector4(.21f, .145f, .07f, .42f)).With("other", new Vector4(.055f, .10f, .078f, .95f));
+    /// <summary>Bell bronze that has gone green, with the words that stand around it, and the same for the bell that fell.</summary>
+    public static readonly ShaderMaterial Bronze = Store.Surface("outside_bronze").CreateMaterial(new PbrMaterial(Vector4.One, 1, .4f)).With("legend", new TextureMap(Legend.Bake(Store.Font("story_capitals")), WrapT: 33071, Anisotropy: 8)), Cracked = Bronze.With("girdle", new Vector4(.03f, .30f, .0032f, 1));
     /// <summary>Ground under snow. The vertex color says how deep it lies and whether setts are below.</summary>
     public static readonly ShaderMaterial Ground = Store.Surface("outside_snow").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f)).With("ashlar", Ashlar).With("cliff", Cliff);
 }
