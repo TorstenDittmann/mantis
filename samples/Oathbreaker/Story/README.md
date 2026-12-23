@@ -26,10 +26,18 @@ The tale also keeps the way by itself: after a scene, where a place begins for t
 | `radu-kneels` | Story, when Radu's health is gone | He kneels and waits for the choice. He must not fall over. |
 | `radu-freed`, `freed` | Story, in `mercy` and `sun` | He turns to ash. The game is over. |
 
+## Writings
+
+`Script.Writings` holds what the knight can read, where he stands for it and where it gleams until he has. `Handwriting` puts it into the world: two papers on nails, and marks in ink, chalk and scratches that Night's shader lays over whatever stone is there. The tally on the west wall counts two hundred and fifteen days, and the roll has twelve lines with the last one struck out.
+
 ## Cutscenes
 
 `World.Staged` names the cutscene on screen with its tick and length, or is null. Minds rest, and every fighter gets an ordinary `Intent` from `World.Directions`, with an optional `Acting` pose on top. Set `OATH_STAGE` to a name in `Cutscenes.All`, such as `throne`, to start in one: `look.sh out.png throne@600`.
 
+## Two clocks
+
+`World.Tick` starts over whenever the world is laid out again. `World.Time` goes on from the start of the game, in menus too, and is what a picture counts by. Use the first for rules and the second for whatever is drawn for a while, such as sparks. Starting at a place with `OATH_STAGE` makes both the same, so also try such things from the title.
+
 ## Cues of the tale
 
-`voice` (`Who` is the line's id in `Script.Lines` and `Strength` its seconds), `rest`, `page`, `died`, `chisel`, `menu-open`, `menu-close`, `menu-move`, `menu-turn`, `menu-choose`.
+`gleam` (something unread is near), `voice` (`Who` is the line's id in `Script.Lines` and `Strength` its seconds), `rest`, `page`, `died`, `chisel`, `menu-open`, `menu-close`, `menu-move`, `menu-turn`, `menu-choose`.
