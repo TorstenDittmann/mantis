@@ -1,0 +1,42 @@
+// The skin of the giant beasts: face, lips, mouth, eyes, horn. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it.
+//   instance: x blood on the head, y how much the eyes glow, z how wet it is, w a number of its own
+float creases(vec2 p) {
+    float a = noise2(p * vec2(1., 2.4)), b = noise2(p.yx * vec2(1.6, 2.9) + 7.3);
+    return .55 * abs(a - .5) + .45 * abs(b - .5);
+}
+void surface(inout Surface s, SurfaceInput i) {
+    float kind = floor(i.color.z + .5); vec2 p = i.uv * 260.; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
+    vec3 c; float rough = .55, height = 0., open = clamp(i.color.y, 0., 1.); s.scatter = vec3(.42, .16, .10);
+    if (kind > 4.5) {
+        // Tongue
+        c = mix(vec3(.16, .035, .035), vec3(.36, .10, .095), i.color.y * smoothstep(0., .5, i.color.x)); rough = .27; height = .0006 * noise2(p * 3.);
+    } else if (kind > 3.5) {
+        // Gums and the wet side of the lips, with veins
+        float vein = abs(noise2(p * vec2(.10, .16)) - .5) + .5 * abs(noise2(p * .33 + 5.) - .5);
+        c = mix(vec3(.23, .055, .060), vec3(.42, .150, .140), noise2(p * .09)); c = mix(vec3(.15, .025, .050), c, smoothstep(.02, .13, vein)); c *= mix(.18, 1., open); rough = .22; height = .0007 * noise2(p * .7) + .0003 * noise2(p * 2.1);
+    } else if (kind > 2.5) {
+        // Teeth: brown at the gums, cracked and yellow above
+        float up = i.color.x, crack = smoothstep(.06, .0, abs(noise2(vec2(i.uv.x * 900., i.uv.y * 60.)) - .5)); c = mix(vec3(.17, .095, .040), vec3(.60, .50, .33), smoothstep(.02, .55, up + .25 * noise2(i.uv * 300.) - .12)); c = mix(c, c * vec3(.62, .50, .38), crack * .55 + .35 * i.color.y); rough = .28; s.scatter = vec3(.25, .18, .10);
+    } else if (kind > 1.5) {
+        // Eyes: a gold ring that is nearly all one sees, dark around it
+        vec2 e = i.color.xy * 2. - 1.; float r = length(e); if (i.color.w < 0.) r = 1.; float a = atan(e.y, e.x);
+        vec3 iris = mix(vec3(.62, .33, .045), vec3(.30, .095, .012), smoothstep(.20, .52, r)) * (.55 + .75 * noise2(vec2(a * 11., r * 7.)));
+        c = mix(iris, vec3(.115, .070, .045), smoothstep(.50, .58, r)); c = mix(c, vec3(.010, .007, .005), smoothstep(.42, .50, r) * (1. - smoothstep(.55, .66, r)) * .85); float pupil = 1. - smoothstep(.17, .21, r); c = mix(c, vec3(.002), pupil); rough = .05; s.scatter = vec3(0.);
+        // Like all that hunt by night its eyes throw light back.
+        s.emissive += vec3(1., .52, .13) * i.instance.y * (.55 * (1. - smoothstep(.40, .54, r)) + .9 * pupil);
+    } else if (kind > .5) {
+        // Horn
+        c = mix(vec3(.030, .022, .018), vec3(.095, .070, .050), i.color.x) * (.7 + .6 * noise2(vec2(i.uv.x * 700., i.uv.y * 40.))); rough = .38; s.scatter = vec3(0.);
+    } else {
+        // Skin: charcoal, and over it the red of old lacquer that has gone dull at its edges
+        float red = clamp(i.color.x, 0., 1.), cloud = .6 * noise2(p * .05) + .4 * noise2(p * .16 + 3.7), under = clamp(i.color.w, 0., 1.);
+        vec3 dark = mix(vec3(.052, .040, .037), vec3(.105, .080, .070), cloud), warm = mix(vec3(.30, .045, .028), vec3(.44, .095, .055), cloud);
+        c = mix(dark, warm, smoothstep(.18, .75, red + .30 * (cloud - .5))); float spots = smoothstep(.68, .80, noise2(p * .38 + 11.)); c = mix(c, c * .55, spots * .6);
+        c *= mix(vec3(.30, .20, .20), vec3(1.), smoothstep(0., .75, open)); c = mix(c, vec3(.022, .019, .018), under);
+        height = .0011 * creases(p * .22) + .00055 * creases(p * .8) + .00022 * noise2(p * 2.6); rough = mix(.46, .62, cloud) + .1 * under; rough = mix(rough, .30, i.instance.z * .7);
+    }
+    float blood = i.instance.x * smoothstep(.62 - .35 * i.instance.x, .72 - .30 * i.instance.x, noise2(p * .07 + 21.)); if (kind < .5 || kind > 2.5) { c = mix(c, vec3(.13, .006, .004), blood * .9); rough = mix(rough, .25, blood); }
+    // The slope of a height over the surface, from its change between pixels. What is smaller than a pixel only makes the skin duller.
+    vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = (dFdx(height) * r1 + dFdy(height) * r2) * sign(area); float near = 1. - smoothstep(.0008, .0035, length(dx) + length(dy));
+    s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.metallic = 0.; s.occlusion = mix(.25, 1., open);
+}
