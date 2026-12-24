@@ -1,10 +1,11 @@
 // Dressed blocks for the places of the histories, laid from the world itself, so any box will do. The vertex color tints, its alpha is 1 for blocks and less for a piece
 // by itself: .3 painted with ochre, .2 with verdigris, 0 almost bare.
-//   alive  x how much of the paint has come back, y how wet the floor is, z the level that the silt reaches, w how much snow lies
+//   alive  x how much of the paint has come back, or less than nothing for what is not there and only black, y how wet the floor is, z the level that the silt reaches, w how much snow lies
 //   crude  x 1 where nobody finished the work: raw faces, and the red lines of the carver; y 1 for the bed of a sea before anybody built on it
 //+ stonework.glsl
 float drifts(vec2 p) { p = mat2(.86, .51, -.51, .86) * p; p += .9 * vec2(noise2(p * .31), noise2(p * .27 + 9.)); vec2 q = mat2(.54, .84, -.84, .54) * p; return noise2(p * vec2(.35, .9)) * .55 + noise2(q * vec2(1.1, 2.1)) * .25 + noise2(p * vec2(2.9, 4.7) + 3.) * .13 + noise2(q * 11.) * .07; }
 void surface(inout Surface s, SurfaceInput i) {
+    if (alive.x < 0.) { s.baseColor = vec3(0.); s.roughness = 1.; s.specular = 0.; return; }
     vec3 n = normalize(i.normal), q = i.position, m = abs(n); float flat2 = step(max(m.x, m.z), m.y), loose = 1. - step(.5, i.color.a); vec2 p = loose > .5 ? i.uv : flat2 > .5 ? q.xz : m.x > m.z ? vec2(q.z, q.y) : vec2(q.x, q.y);
     float close = 1. - smoothstep(4., 16., distance(cameraPosition(), q)); vec2 size = flat2 > .5 ? vec2(2.4, 2.4) : vec2(2.7, .9144 * 1.5); vec2 g = p / size; float row = floor(g.y); g.x += .5 * mod(row, 2.) + .23 * hash21(vec2(row, 3.)) * (1. - flat2); vec2 cell = floor(g), f = fract(g);
     vec2 to = min(f, 1. - f) * size, side = sign(f - .5); to += .010 * (noise2(p * 9.) - .5); float j = min(to.x, to.y), wide = .012 + .010 * hash21(cell), joint = smoothstep(wide * 2.6, wide * .4, j) * (1. - loose), bevel = smoothstep(.075, .015, j) * (1. - loose), bed = crude.y; joint *= 1. - bed; bevel *= 1. - bed; cell *= 1. - bed;
@@ -19,8 +20,8 @@ void surface(inout Surface s, SurfaceInput i) {
     if (bed > 0.) {
         // The bed of the sea as they carved water: long rows of waves that part and meet again, with ochre left in the cuts.
         vec2 c = p + 2.2 * vec2(noise2(p * .10 + 3.), noise2(p * .10 + 17.)) + .35 * vec2(noise2(p * .6), noise2(p * .6 + 9.)); // Rock that stands up lies in layers instead.
-        if (flat2 < .5) c = vec2(c.x * .5, c.y * .62 + .5 * noise2(p * vec2(.18, .05))); float row2 = c.y * 1.15 + .55 * sin(c.x * .55 + 2.5 * noise2(p * .07)), w1 = fract(row2), rise = smoothstep(0., .80, w1) * smoothstep(1., .86, w1), cut2 = smoothstep(.90, .98, w1) + smoothstep(.05, 0., w1);
-        w.slope.y += (w1 < .82 ? -.42 : 1.5) * smoothstep(0., .06, w1); w.tone *= (.62 + .6 * rise) * (1. - .45 * clamp(cut2, 0., 1.)); w.sheen = max(w.sheen, .7 * smoothstep(.55, .85, rise)); painted(w, mix(GREEN, OCHRE, step(.62, noise2(p * .16 + 30.))), alive.x * clamp(cut2 + .25, 0., 1.) * .75, p, .7);
+        if (flat2 < .5) c = vec2(c.x * .5, c.y * .62 + .5 * noise2(p * vec2(.18, .05))); float row2 = c.y * 1.15 + .55 * sin(c.x * .55 + 2.5 * noise2(p * .07)), w1 = fract(row2), seen = 1. - smoothstep(.22, .7, fwidth(row2)), rise = smoothstep(0., .80, w1) * smoothstep(1., .86, w1), cut2 = smoothstep(.90, .98, w1) + smoothstep(.05, 0., w1);
+        cut2 = mix(.18, cut2, seen); rise = mix(.5, rise, seen); w.slope.y += (w1 < .82 ? -.42 : 1.5) * smoothstep(0., .06, w1) * seen; w.tone *= (.62 + .6 * rise) * (1. - .45 * clamp(cut2, 0., 1.)); w.sheen = max(w.sheen, .7 * smoothstep(.55, .85, rise)); painted(w, mix(GREEN, OCHRE, step(.62, noise2(p * .16 + 30.))), alive.x * clamp(cut2 + .25, 0., 1.) * .75, p, .7);
         float shell = noise2(p * 3.1 + 70.); w.tone = mix(w.tone, BONE * .8, smoothstep(.80, .84, shell) * .6);
     }
     if (crude.x > 0.) {

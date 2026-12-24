@@ -297,7 +297,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         }
         else
         {
-            var whole = Matrix4x4.CreateTranslation(O); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "coming-bed")); scene.Batches.Add(Living.Bed(_cliffs ??= Cliffs(), [new(whole, Vector4.One)], "coming-cliffs") with { Passes = RenderPass.Both }); var at = O + Vector3.Lerp(_before, _at, blend); var size = Vector3.Lerp(_was, _size, blend);
+            var whole = Matrix4x4.CreateTranslation(O); scene.Batches.Add(Living.Vault(sight.Eye, 1, true)); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "coming-bed")); scene.Batches.Add(Living.Bed(_cliffs ??= Cliffs(), [new(whole, Vector4.One)], "coming-cliffs") with { Passes = RenderPass.Both }); var at = O + Vector3.Lerp(_before, _at, blend); var size = Vector3.Lerp(_was, _size, blend);
             // Light falls through the water from one side.
             sight.Lights.Add(LocalLight.Spot(O + new Vector3(-34, 44, 14), new Vector3(.66f, 1, .84f) * 2.4f, 170, Vector3.Normalize(new(34, -44, -36)), .55f, .85f, shadows: true) with { Falloff = 0, Scatter = .25f }); sight.Lights.Add(LocalLight.Point(O + new Vector3(22, 6, 2), new Vector3(1, .62f, .30f) * 60, 40)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, 12, -62), new Vector3(.30f, .75f, .62f) * 160, 50));
             if (Stage == 3 && since > Quake + 30)
