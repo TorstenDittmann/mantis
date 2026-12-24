@@ -88,6 +88,41 @@ A source with no parameters can use the short form `"crt": "crt.glsl"`. Paramete
 
 `mantis prepare` compiles the function with glslang and naga, exactly like a [surface function](surface-shaders.md#prepare-on-a-machine-with-the-compilers). It writes `Assets/Prepared/<hash>.screen` and reports `screensCompiled`. An unchanged recipe reuses the prepared file without either compiler. A compile error names the source line, for example `Art/crt.glsl:12: 'levels' : undeclared identifier`.
 
+## Declare textures
+
+A screen function can sample up to four textures of its own, such as dirt on the lens, a painted vignette, a color lookup table or the picture of another camera. List them under `textures`:
+
+```json
+{
+  "screens": {
+    "visor": {
+      "source": "visor.glsl",
+      "parameters": { "strength": [0.8] },
+      "textures": { "scratches": "2d", "lut": "3d", "rear": "color" }
+    }
+  },
+  "license": "Original screen function by the project authors"
+}
+```
+
+```glsl
+void screen(inout vec3 color, ScreenInput i) {
+    color = texture(lut, clamp(color, 0., 1.) * 15. / 16. + .5 / 16.).rgb;   // a 16 x 16 x 16 table
+    color += texture(scratches, i.uv).r * strength.x * .2;
+}
+```
+
+The kinds are those of [surface textures](surface-shaders.md#bind-textures): `2d` samples stored values, `color` decodes sRGB to linear light, and `3d` samples a `VolumeTexture`. Your function works on display colors, so `2d` suits most pictures. Bind the textures to the effect once:
+
+```csharp
+var visor = assets.Screen("visor").CreateEffect()
+    .With("scratches", new TextureMap(scratches))
+    .With("lut", new VolumeTexture(16, 16, 16, table) { Wrap = 33071 })
+    .With("rear", new TextureMap(rearView.Image));
+```
+
+An unbound texture samples white. The image of a [`RenderTexture`](camera-views.md) works in a `color` slot, and the effect alone keeps that view drawing. A view's own effect cannot sample the texture it draws into.
+
 ## Apply an effect
 
 Load the function once and create an effect. Effects are immutable. `With` returns a new effect, so derive one when a setting changes and keep it, rather than creating one every frame. Assign the effect to a lens with `Screen` and pass the time with `Time`.
@@ -135,4 +170,4 @@ During `Draw`, `Game.Output` holds the pixel size of the window, canvas or captu
 
 ## Verify
 
-The [pixel regression](../tests/screen-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [camera view fixture](../tests/screen-fixture.cs) on WebGPU over software Vulkan and in Chromium's WebGPU. It compares a view effect and a main effect with a CPU reference pixel by pixel, and counts the bands of a 40-row lens on a 96-pixel canvas. Run it from the repository root after a Release build with `dotnet run tests/screen-smoke.cs -- --out artifacts/screen-review`. [Unit tests](../tests/Mantis.Tests/ScreenShaderTests.cs) cover effects, the prepared file, `Lens.Rows` and the source checks.
+The [pixel regression](../tests/screen-smoke.cs) prepares a test function, checks diagnostics and tool-free reuse, then renders the [camera view fixture](../tests/screen-fixture.cs) on WebGPU over software Vulkan and in Chromium's WebGPU. It compares a view effect, a main effect and an effect with four textures with a CPU reference pixel by pixel, and counts the bands of a 40-row lens on a 96-pixel canvas. Run it from the repository root after a Release build with `dotnet run tests/screen-smoke.cs -- --out artifacts/screen-review`. [Unit tests](../tests/Mantis.Tests/ScreenShaderTests.cs) cover effects, the prepared file, `Lens.Rows` and the source checks.

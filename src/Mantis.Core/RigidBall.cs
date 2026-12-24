@@ -59,7 +59,7 @@ public sealed partial class RigidWorld
         if (!float.IsFinite(dampingRatio) || dampingRatio < 0) throw new ArgumentOutOfRangeException(nameof(dampingRatio));
         if (!float.IsFinite(maxTorque) || maxTorque < 0) throw new ArgumentOutOfRangeException(nameof(maxTorque));
         rotation = RigidMath.Normalize(rotation);
-        if (maxTorque == 0 && j.DriveTorque == 0 ||
+        if (maxTorque == 0 && j.DriveTorque == 0 || !j.Motor &&
             (rotation, hertz, dampingRatio, maxTorque) == (j.DriveRotation, j.DriveHertz, j.DriveDamping, j.DriveTorque)) return;
         if (j.Kind == RigidJointKind.Hinge)
         {
@@ -73,6 +73,7 @@ public sealed partial class RigidWorld
         j.DriveHertz = hertz;
         j.DriveDamping = dampingRatio;
         j.DriveTorque = maxTorque;
+        j.Motor = false;
         if (maxTorque == 0) j.DriveImpulse = default;
         Wake(ref Get(j.A));
         Wake(ref Get(j.B));
@@ -132,6 +133,14 @@ public sealed partial class RigidWorld
         return a.WorldInverseInertia.Transform(turn + Cross(ra, hold)) + b.WorldInverseInertia.Transform(turn + Cross(rb, hold));
     }
 
+    // Angular impulse per unit of relative spin, with the anchors held together.
+    private static Mat3 HeldMass(in Body a, in Body b, Vector3 ra, Vector3 rb, in Mat3 pointMass)
+    {
+        Vector3 x = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitX), y = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitY),
+            z = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitZ);
+        return new Mat3(x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z).Inverse();
+    }
+
     private void SolveBall(ref JointData j, ref Body a, ref Body b, Vector3 ra, Vector3 rb, Vector3 d, float h, float inverseH,
         bool useBias, Softness soft)
     {
@@ -139,9 +148,7 @@ public sealed partial class RigidWorld
         var pointMass = PointMass(a, b, ra, rb).Inverse();
         if (j.DriveTorque > 0 || j.Friction > 0)
         {
-            Vector3 x = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitX), y = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitY),
-                z = SpinFor(a, b, ra, rb, pointMass, Vector3.UnitZ);
-            var mass = new Mat3(x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z).Inverse();
+            var mass = HeldMass(a, b, ra, rb, pointMass);
             if (j.DriveTorque > 0)
             {
                 var drive = Softness.Make(j.DriveHertz, j.DriveDamping, h);

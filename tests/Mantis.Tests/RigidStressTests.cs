@@ -20,6 +20,7 @@ public class RigidStressTests
     [InlineData("hills",    .1f,         1200,      -1,       7655352784293231928UL)]
     [InlineData("trail",    .3f,         1500,      -1,       1021656810902388164UL)]
     [InlineData("water",    .15f,        -1,        -1,       14892620623903782071UL)]
+    [InlineData("traps",    .16f,        1500,      -1,       9740803061442780972UL)]
     public void SceneStaysStableAndReproducible(string name, float penetration, int settleBy, float drift, ulong digest)
     {
         var run = RigidStress.Create(name);
@@ -50,5 +51,27 @@ public class RigidStressTests
         Assert.InRange(report.MaxJointAngle, 0, angle);
         Assert.InRange(report.JointErrorAtEnd, 0, atEnd);
         Assert.Equal((1, recovered), (report.Breaks, report.Recovered));
+    }
+
+    // PHYS-06. Every trigger event, ray, cast and overlap of the trap room, from the start and from a save.
+    [Fact]
+    public void AnswersAreReproducible()
+    {
+        static ulong Rest(RigidStress run)
+        {
+            ulong all = 14695981039346656037;
+            while (!run.IsComplete)
+            {
+                run.Step();
+                all = (all ^ run.Answers) * 1099511628211;
+            }
+            return all;
+        }
+        Assert.Equal(12531854736136843326UL, Rest(RigidStress.Create("traps")));
+        var first = RigidStress.Create("traps");
+        for (int i = 0; i < 400; i++) first.Step();
+        var again = RigidStress.Resume("traps", 400, first.World.Save());
+        Assert.Equal(Rest(first), Rest(again));
+        Assert.Equal(first.World.Digest(), again.World.Digest());
     }
 }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
 using Xunit;
@@ -424,7 +425,7 @@ public sealed class TimelineTests
         return new(samples);
     }
 
-    private static (float First, int Playing)[] Listen(TimelineSounds sounds, TimelinePlayer player, int ticks, Action<int>? act = null)
+    private static (float First, int Playing)[] Listen(TimelineSounds sounds, TimelinePlayer player, int ticks, Action<int>? act = null, GameClock? clock = null)
     {
         var mixer = new SoundMixer(SoundClip.SampleRate);
         var audio = new AudioPlayer(mixer);
@@ -437,7 +438,9 @@ public sealed class TimelineTests
         for (int i = 0; i < ticks; i++)
         {
             act?.Invoke(i);
-            player.Advance();
+            clock?.Advance();
+            if (clock is null) player.Advance();
+            else player.Advance(clock);
             loops.Clear();
             sounds.AddTo(loops, player);
             audio.Advance(settings, new(Vector3.Zero, Vector3.UnitX), [], loops);
@@ -475,6 +478,98 @@ public sealed class TimelineTests
         Assert.Equal(Expected(24), heard[44].First, 2);
         // The skip at timeline tick 30 lands on 40.
         Assert.Equal(Expected(44), heard[54].First, 2);
+    }
+
+    [Fact]
+    public void ASlowedTimelineDeliversEveryCueOnceAndItsPictureNeverJumps()
+    {
+        foreach (float speed in new[] { .15f, .3f, .7f, 1, 2.5f })
+        {
+            var clock = new GameClock { Speed = speed };
+            var player = new TimelinePlayer();
+            // The shared clock is somewhere between two ticks when the cutscene starts.
+            for (int i = 0; i < 5; i++) clock.Advance();
+            player.Play(Story);
+            var log = new List<string>();
+            double last = 0;
+            int ticks = 0, ends = 0;
+            while (player.Playing)
+            {
+                clock.Advance();
+                if (ticks == 40) clock.HitStop(4);
+                player.Advance(clock);
+                foreach (var cue in player.Cues) log.Add($"{cue.Name}:{cue.Target}");
+                if (player.Ended) ends++;
+                foreach (float blend in new[] { 0, .5f, 1 })
+                {
+                    double now = player.At(blend);
+                    Assert.InRange(now - last, -1e-9, Math.Max(1, speed) + 1e-6);
+                    Assert.InRange(player.Tick - now, 0, Math.Max(2, speed + 1));
+                    last = now;
+                }
+                ticks++;
+            }
+            Assert.Equal(["start:", "step:", "door:east", "door:west", "step:", "light:", "done:"], log);
+            Assert.Equal(1, ends);
+            Assert.InRange(ticks, 100 / speed - 2, 100 / speed + 8);
+        }
+    }
+
+    [Fact]
+    public void ASlowedCameraMovesBetweenTicksAndCutsClean()
+    {
+        var shots = new TimelineShots(TimelineShot.Move(0, new(0, A), new(50, B)), TimelineShot.Move(50, new(50, A with { Eye = new(50, 0, 0) }), new(100, A with { Eye = new(60, 0, 0) })));
+        var clock = new GameClock { Speed = .3f };
+        var player = new TimelinePlayer();
+        var camera = new CameraDirector(CameraRig.Orbit(4), new(Vector3.Zero));
+        player.Play(Story);
+        int moved = 0, cuts = 0;
+        for (int i = 0; i < 320; i++)
+        {
+            clock.Advance();
+            player.Advance(clock);
+            int shot = camera.Shot;
+            camera.Tick(new(Vector3.Zero));
+            var before = camera.PreviousPose.Eye;
+            player.Direct(camera, shots);
+            if (camera.Shot != shot) { cuts++; continue; }
+            if (i is > 5 and < 300)
+            {
+                float step = Vector3.Distance(before, camera.Pose.Eye);
+                Assert.InRange(step, 0, 1);
+                if (step > 0) moved++;
+            }
+        }
+        // It moves in nearly every tick, not once per whole tick of the timeline.
+        Assert.True(moved > 270, $"{moved}");
+        // The start and the second shot.
+        Assert.Equal(2, cuts);
+    }
+
+    [Fact]
+    public void DialogueStaysInStepInSlowMotionAndAfterAStop()
+    {
+        var sounds = new TimelineSounds("line", new TimelineClip<SpatialSound>(new(Ramp(1)), 10, 80));
+        var clock = new GameClock();
+        var player = new TimelinePlayer();
+        player.Play(Story);
+        var moments = new double[150];
+        var heard = Listen(sounds, player, 150, i =>
+        {
+            if (i > 0) moments[i - 1] = player.At(1) + clock.Rate * 390 / 400;
+            if (i == 30) clock.SlowMotion(.4f, 60);
+            if (i == 60) clock.HitStop(10);
+        }, clock);
+        // A new pitch ramps in over the mixer's next block, so the voice may be off by about one tick.
+        int checkedTicks = 0;
+        for (int i = 13; i < 148; i++)
+        {
+            if (moments[i] > 66 || i is >= 59 and < 73) continue;
+            Assert.Equal((moments[i] - 10) / 60, heard[i].First, .02);
+            checkedTicks++;
+        }
+        Assert.True(checkedTicks > 70);
+        Assert.Equal(0, heard[66].Playing);
     }
 
     [Fact]

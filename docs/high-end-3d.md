@@ -113,9 +113,9 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
+[Water](water.md) covers ENV-03, WATER-01 and WATER-02. The [flood test](../tests/flood-smoke.cs) pours a lake through a dam, sinks a boat through a hole and sends in a swimmer, with the same result at every frame rate. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
-Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
+Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288) · [`WATER-02`](https://github.com/TorstenDittmann/mantis/issues/541)
 
 #### Reusable effects
 
@@ -156,6 +156,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 [Shortcut](../samples/Shortcut) is the reference for [navigation meshes and crowds](navigation.md). Porters change their route when a wall breaks and again when a gate closes.
 
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
+
+[Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
 ### Playable 3D showcases
 

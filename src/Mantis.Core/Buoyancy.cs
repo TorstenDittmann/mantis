@@ -19,6 +19,7 @@ public sealed class Buoyancy
     private readonly RigidWorld _world;
     private readonly HashSet<int> _ignored = [];
     private readonly List<WaterSplash> _splashes = [];
+    private readonly List<FloodedHull> _hulls = [];
 
     public Buoyancy(RigidWorld world, Water water)
     {
@@ -51,6 +52,79 @@ public sealed class Buoyancy
         else _ignored.Remove(id);
     }
 
+    /// <summary>
+    /// Give a body a hollow inside that water can enter. The body still displaces the volume of its shapes, so its
+    /// density has to stand for the whole hull with the air in it. Water that comes in adds its weight where it lies.
+    /// </summary>
+    /// <param name="body">A dynamic body, such as a boat.</param>
+    /// <param name="compartments">Convex spaces inside the body, in its own frame. Bulkheads lie between them.</param>
+    /// <param name="openings">Where water passes: the rim of an open boat, hatches and holes. Add more with <see cref="FloodedHull.Open"/>.</param>
+    public FloodedHull AddHull(int body, ReadOnlySpan<ConvexHull> compartments, ReadOnlySpan<HullOpening> openings = default)
+    {
+        if (_world[body].Motion != RigidMotion.Dynamic) throw new ArgumentException("Only a dynamic body can take on water.", nameof(body));
+        foreach (var other in _hulls)
+            if (other.Body == body) throw new ArgumentException("The body has a hull already.", nameof(body));
+        var hull = new FloodedHull(body, compartments, openings);
+        _hulls.Add(hull);
+        return hull;
+    }
+
+    /// <summary>Hulls that can flood, in the order they were added.</summary>
+    public IReadOnlyList<FloodedHull> Hulls => _hulls;
+
+    /// <summary>Forget a hull before you remove its body. The water in it is gone.</summary>
+    public bool RemoveHull(FloodedHull hull)
+    {
+        if (!_hulls.Remove(hull)) return false;
+        if (_world.Contains(hull.Body)) _world.Unload(hull.Body);
+        return true;
+    }
+
+    private const uint Magic = 0x3148464D; // "MFH1"
+
+    /// <summary>
+    /// Save the water in every hull and its openings. Restore it after the <see cref="RigidWorld"/>, into hulls that were
+    /// added the same way.
+    /// </summary>
+    public byte[] Save()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream))
+        {
+            writer.Write(Magic);
+            writer.Write(_hulls.Count);
+            foreach (var hull in _hulls) hull.Write(writer);
+        }
+        return stream.ToArray();
+    }
+
+    /// <summary>Continue from a save. Damaged data throws and changes nothing.</summary>
+    public void Restore(ReadOnlySpan<byte> save)
+    {
+        using var reader = new BinaryReader(new MemoryStream(save.ToArray()));
+        try
+        {
+            if (reader.ReadUInt32() != Magic) throw new InvalidDataException("This is not a save of flooded hulls.");
+            if (reader.ReadInt32() != _hulls.Count) throw new InvalidDataException("The save belongs to other hulls.");
+            var changes = new Action[_hulls.Count];
+            for (int i = 0; i < changes.Length; i++) changes[i] = _hulls[i].Read(reader);
+            foreach (var change in changes) change();
+        }
+        catch (EndOfStreamException e)
+        {
+            throw new InvalidDataException("The save of flooded hulls is damaged.", e);
+        }
+        foreach (var hull in _hulls) _world.Load(hull, Density);
+    }
+
+    /// <summary>FNV-1a over the water in the hulls and their openings.</summary>
+    public ulong Digest()
+    {
+        ulong hash = 14695981039346656037;
+        foreach (byte b in Save()) hash = (hash ^ b) * 1099511628211;
+        return hash;
+    }
+
     /// <summary>The share of a body's volume below the surface, from 0 to 1.</summary>
     public float Submerged(int id) => _world.Submerged(id, this);
 
@@ -59,6 +133,7 @@ public sealed class Buoyancy
     {
         _splashes.Clear();
         Water.Ripples?.BeginBodies();
+        foreach (var hull in _hulls) _world.Flood(hull, this);
         _world.Float(this, _ignored, _splashes);
     }
 }
@@ -75,7 +150,7 @@ public sealed partial class RigidWorld
         float wet = 0, all = 0;
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
         {
-            var part = _parts[i];
+            var part = _parts[i].Solid;
             all += VolumeOf(part);
             if (Surface(part, buoyancy.Water, out var normal, out float offset, out _)) wet += Below(part, normal, offset, out _);
         }
@@ -91,6 +166,12 @@ public sealed partial class RigidWorld
         {
             ref var b = ref bodies[id];
             if (b.Removed || b.Disabled || b.Motion == RigidMotion.Static || b.Terrain is not null || ignored.Count > 0 && ignored.Contains(id)) continue;
+            foreach (var fall in water.FallList)
+                for (int i = b.FirstPart; b.Motion == RigidMotion.Dynamic && i < b.FirstPart + b.PartCount; i++)
+                {
+                    var push = fall.Push(_parts[i].Min, _parts[i].Max, b.Velocity, buoyancy.Density, b.InverseMass, out var struck);
+                    if (push != Vector3.Zero) AddForce(id, ref b, push, Cross(struck - b.Center, push));
+                }
             // Work on a copy of the motion. Each face slows it a little, so drag can never reverse it.
             Vector3 velocity = b.Velocity, spin = b.AngularVelocity, force = default, torque = default;
             var inertia = b.Motion == RigidMotion.Dynamic ? WorldInverseInertia(b) : Mat3.Zero;
@@ -99,7 +180,7 @@ public sealed partial class RigidWorld
             bool entered = false, touched = false;
             for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
             {
-                var part = _parts[i];
+                var part = _parts[i].Solid;
                 float whole = VolumeOf(part);
                 all += whole;
                 if (part.Min.Y > highest || !Surface(part, water, out var normal, out float offset, out var sample)) continue;
@@ -137,7 +218,7 @@ public sealed partial class RigidWorld
             float share = wet / all;
             spin = Scale(spin, 1 / (1 + SpinDrag * buoyancy.Drag * share * Physics3D.TickSeconds));
             // Turn the lost motion back into a force that the sub-steps apply.
-            force += Scale(velocity - b.Velocity, b.Mass / Physics3D.TickSeconds);
+            force += Scale(velocity - b.Velocity, (b.Mass + b.Load) / Physics3D.TickSeconds);
             var lost = spin - b.AngularVelocity;
             var turning = Mat3.FromQuaternion(b.Rotation);
             torque += Scale(b.InverseInertia.Inverse().Rotated(turning).Transform(lost), 1 / Physics3D.TickSeconds);

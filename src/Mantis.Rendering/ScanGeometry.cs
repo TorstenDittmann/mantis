@@ -42,8 +42,8 @@ public sealed class ScanGeometry
     /// <summary>Largest file.</summary>
     public const int MaxBytes = 512 * 1024 * 1024;
 
-    private ScanGeometry(ScanPart[] parts, float step, MeshCollider? collider, byte[] materials, BatchBounds bounds) =>
-        (Parts, Step, Collider, Materials, Bounds) = (parts, step, collider, materials, bounds);
+    private ScanGeometry(ScanPart[] parts, float step, MeshCollider? collider, byte[] materials, BatchBounds bounds, ClusterGeometry[] clusters) =>
+        (Parts, Step, Collider, Materials, Bounds, Clusters) = (parts, step, collider, materials, bounds, clusters);
 
     public IReadOnlyList<ScanPart> Parts { get; }
     /// <summary>Distance in model units between two positions of the grid. A vertex moved by at most .87 of it.</summary>
@@ -53,6 +53,8 @@ public sealed class ScanGeometry
     /// <summary>The material tables of the source as glTF JSON.</summary>
     public ReadOnlyMemory<byte> Materials { get; }
     public BatchBounds Bounds { get; }
+    /// <summary>The same surface as clusters, one entry for each material, or empty when the recipe did not ask for them.</summary>
+    public IReadOnlyList<ClusterGeometry> Clusters { get; }
 
     /// <summary>One vertex before it is written: grid steps, an octahedral normal, a position in the UV range and RGBA8.</summary>
     internal readonly record struct Point(int X, int Y, int Z, uint Normal, uint Uv, uint Color);
@@ -75,7 +77,8 @@ public sealed class ScanGeometry
         return Vector3.Normalize(new(x, y, z));
     }
 
-    internal static byte[] Encode(IReadOnlyList<Part> parts, float step, Vector2 uvMin, Vector2 uvSize, MeshCollider? collider, byte[] materials)
+    internal static byte[] Encode(IReadOnlyList<Part> parts, float step, Vector2 uvMin, Vector2 uvSize, MeshCollider? collider, byte[] materials,
+        byte[]? clusters = null)
     {
         var chunks = parts.Select(p => new byte[p.Levels.Length][]).ToArray();
         Parallel.For(0, parts.Count, i =>
@@ -90,7 +93,7 @@ public sealed class ScanGeometry
         long kept = at;
         for (int i = 0; i < parts.Count; i++)
             for (int l = 0; l < chunks[i].Length - 1; l++) (offsets[i][l], at) = (at, at + chunks[i][l].Length);
-        if (at > MaxBytes) throw new InvalidDataException("A prepared scan exceeds 512 MiB.");
+        if (at + (clusters?.Length ?? 0) > MaxBytes) throw new InvalidDataException("A prepared scan exceeds 512 MiB.");
 
         using var output = new MemoryStream((int)at);
         using var writer = new BinaryWriter(output, Encoding.UTF8, leaveOpen: true);
@@ -107,7 +110,8 @@ public sealed class ScanGeometry
         writer.Write(uvMin.Y);
         writer.Write(uvSize.X);
         writer.Write(uvSize.Y);
-        writer.Write(0); // Reserved.
+        // Clusters follow everything else, so a file without them is the same as before.
+        writer.Write(clusters?.Length ?? 0);
         for (int i = 0; i < parts.Count; i++)
         {
             Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
@@ -130,6 +134,7 @@ public sealed class ScanGeometry
         foreach (var part in chunks) output.Write(part[^1]);
         foreach (var part in chunks)
             foreach (var chunk in part.AsSpan(0, part.Length - 1)) output.Write(chunk);
+        output.Write(clusters);
         return output.ToArray();
     }
 
@@ -151,10 +156,10 @@ public sealed class ScanGeometry
             long length = reader.ReadInt64(), kept = reader.ReadInt64();
             float step = reader.ReadSingle();
             Vector2 uvMin = new(reader.ReadSingle(), reader.ReadSingle()), uvSize = new(reader.ReadSingle(), reader.ReadSingle());
-            reader.ReadInt32();
+            int clusterBytes = reader.ReadInt32();
             if (count is < 1 or > MaxParts || table < 0 || materialBytes is < 2 or > 8 << 20 || triangles is < 0 or > MeshReducer.MaxTriangles ||
-                length > MaxBytes || kept > length || kept < HeaderSize || !(step > 0 && float.IsFinite(step)) ||
-                !float.IsFinite(uvMin.X + uvMin.Y + uvSize.X + uvSize.Y) || stream.CanSeek && stream.Length < length)
+                length > MaxBytes || clusterBytes < 0 || length + clusterBytes > MaxBytes || kept > length || kept < HeaderSize || !(step > 0 && float.IsFinite(step)) ||
+                !float.IsFinite(uvMin.X + uvMin.Y + uvSize.X + uvSize.Y) || stream.CanSeek && stream.Length < length + clusterBytes)
                 throw new InvalidDataException("Invalid scan header.");
 
             var heads = new (int Material, BatchBounds Box, int[] At, ScanLevel[] Levels)[count];
@@ -229,7 +234,8 @@ public sealed class ScanGeometry
                 (min, max) = (Vector3.Min(min, box.Min), Vector3.Max(max, box.Max));
             }
             if (position != kept) throw new InvalidDataException("Invalid scan length.");
-            return new(parts, step, collider, materials, new(min, max));
+            var clusters = clusterBytes == 0 ? [] : ClusterGeometry.Read(read, length, length + clusterBytes, step, uvMin, uvSize, name ?? "scan");
+            return new(parts, step, collider, materials, new(min, max), clusters);
         }
         catch (EndOfStreamException) { throw new InvalidDataException("Truncated scan."); }
     }
@@ -237,7 +243,7 @@ public sealed class ScanGeometry
     // Differences between neighbours, with the bytes of each kind together, which deflate packs well.
     private const int VertexWords = 6;
 
-    private static byte[] Pack(Level level)
+    internal static byte[] Pack(Level level)
     {
         int vertices = level.Points.Length, corners = level.Indices.Length;
         var raw = new byte[(vertices * VertexWords + corners) * 4];
@@ -280,7 +286,7 @@ public sealed class ScanGeometry
         }
     }
 
-    private static (Vertex[], uint[]) Unpack(byte[] packed, int vertices, int triangles, float step, Vector2 uvMin, Vector2 uvSize)
+    internal static (Vertex[], uint[]) Unpack(byte[] packed, int vertices, int triangles, float step, Vector2 uvMin, Vector2 uvSize)
     {
         int corners = triangles * 3;
         var raw = new byte[(vertices * VertexWords + corners) * 4];

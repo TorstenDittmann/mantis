@@ -1,5 +1,6 @@
 using System.Numerics;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Mantis.Game;
 using Mantis.Rendering;
 
@@ -16,7 +17,11 @@ internal sealed partial class AssetPrep
     /// <summary>What a prepared scan consists of. Levels hold the triangles of the whole scan and the largest error, in model units.</summary>
     internal sealed record ScanLevelCost(int Triangles, float Error);
     internal sealed record ScanCost(string License, int Parts, int Vertices, ScanLevelCost[] Levels, float Step, int CollisionTriangles,
-        float CollisionError, long Bytes);
+        float CollisionError, long Bytes)
+    {
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public ClusterBuilder.Cost? Clusters { get; init; }
+    }
 
     private readonly Dictionary<string, PackedScene> _scanFiles = new(StringComparer.Ordinal);
 
@@ -68,12 +73,13 @@ internal sealed partial class AssetPrep
             string path = "scans." + entry.Name;
             int triangles = DefaultPart;
             float[] lod = [.25f, .06f];
-            bool collision = false;
+            bool collision = false, clusters = false;
             if (value.ValueKind == JsonValueKind.Object)
             {
                 foreach (var key in value.EnumerateObject())
-                    if (key.Name is not ("source" or "triangles" or "lod" or "collision")) throw Error($"Unknown setting '{path}.{key.Name}'.");
+                    if (key.Name is not ("source" or "triangles" or "lod" or "collision" or "clusters")) throw Error($"Unknown setting '{path}.{key.Name}'.");
                 collision = Flag(value, path, "collision");
+                clusters = Flag(value, path, "clusters");
                 if (value.TryGetProperty("triangles", out var count) && (count.ValueKind != JsonValueKind.Number || !count.TryGetInt32(out triangles) || triangles is < 256 or > 262144))
                     throw Error($"Expected 256 to 262144 triangles per part in '{path}.triangles'.");
                 if (value.TryGetProperty("lod", out var list))
@@ -87,7 +93,7 @@ internal sealed partial class AssetPrep
                 if (!value.TryGetProperty("source", out value)) throw Error($"Missing '{path}.source'.");
             }
             files.Add(entry.Name, Value(path, value));
-            settings.Add(entry.Name, new(triangles, lod, collision));
+            settings.Add(entry.Name, new(triangles, lod, collision) { Clusters = clusters });
         }
         return files;
     }
@@ -181,7 +187,7 @@ internal sealed partial class AssetPrep
                 Textures = prepared.Count > 0 ? [.. prepared] : null,
                 Scan = new(credit.License, built.Parts, built.SourceVertices,
                     [.. built.LevelTriangles.Zip(built.LevelErrors, static (t, e) => new ScanLevelCost(t, e))], built.Step,
-                    built.CollisionTriangles, built.CollisionError, built.Bytes.Length)
+                    built.CollisionTriangles, built.CollisionError, built.Bytes.Length) { Clusters = built.Clusters }
             });
             packed.Add(path);
         }
