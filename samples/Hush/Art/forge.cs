@@ -1,12 +1,14 @@
 // Pack the scanned furniture and surfaces of Hush. All sources are CC0, see ASSETS.md.
-// Usage, from the repository root. Needs ffmpeg.
+// Usage, from the repository root.
 //   dotnet run samples/Hush/Art/forge.cs -- SOURCES samples/Hush/Art
-// Missing sources are downloaded from Poly Haven into SOURCES first.
+// needs ffmpeg. Missing sources are downloaded from Poly Haven into SOURCES first.
 //   dotnet run samples/Hush/Art/forge.cs -- samples/Hush/Art
-// packs the surfaces of an existing Art folder for `mantis prepare`, which is all a checkout needs.
+// packs the surfaces of an existing Art folder for `mantis prepare`, which is all a checkout needs. It runs without ffmpeg.
 #:project ../../../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false
+using System.Buffers.Binary;
 using System.Diagnostics;
+using System.IO.Compression;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -121,7 +123,7 @@ static void Pack(string output)
         Atlas Read(string kind) => Glb.Read(Path.Combine(output, "surfaces", $"{names[k]}-{kind}.jpg"));
         var (color, normal, data) = (Read("color"), Read("normal"), Read("data"));
         for (int i = 0; i < color.Pixels.Length; i += 4) (color.Pixels[i + 3], normal.Pixels[i + 3]) = (Math.Max((byte)1, data.Pixels[i]), Math.Max((byte)1, data.Pixels[i + 1]));
-        pictures[k] = (Glb.Png(color, color.Width), Glb.Png(normal, normal.Width));
+        pictures[k] = (Glb.Png(color), Glb.Png(normal));
     });
     var walls = new Glb();
     for (int k = 0; k < names.Length; k++) walls.Swatch(names[k], walls.Material(names[k], pictures[k].Color, null, pictures[k].Data, false));
@@ -198,6 +200,53 @@ sealed class Glb
 
     public static byte[] Jpeg(Atlas image, int size, int quality = 4, string format = "yuvj420p") => Encode(image, size, $"-c:v mjpeg -q:v {quality} -pix_fmt {format} -f image2pipe");
     public static byte[] Png(Atlas image, int size) => Encode(image, size, "-c:v png -pix_fmt rgba -f image2pipe");
+
+    // Lossless and at its own size, without ffmpeg. Each row holds its difference from the row above.
+    public static byte[] Png(Atlas image)
+    {
+        using var output = new MemoryStream();
+        output.Write([137, 80, 78, 71, 13, 10, 26, 10]);
+        byte[] header = [0, 0, 0, 0, 0, 0, 0, 0, 8, 6, 0, 0, 0];
+        BinaryPrimitives.WriteInt32BigEndian(header, image.Width);
+        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), image.Height);
+        Chunk("IHDR"u8, header);
+        using var packed = new MemoryStream();
+        using (var z = new ZLibStream(packed, CompressionLevel.Fastest, leaveOpen: true))
+        {
+            int stride = image.Width * 4;
+            var row = new byte[stride + 1];
+            row[0] = 2;
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < stride; x++) row[x + 1] = (byte)(image.Pixels[y * stride + x] - (y == 0 ? 0 : image.Pixels[(y - 1) * stride + x]));
+                z.Write(row);
+            }
+        }
+        Chunk("IDAT"u8, packed.ToArray());
+        Chunk("IEND"u8, []);
+        return output.ToArray();
+
+        void Chunk(ReadOnlySpan<byte> type, ReadOnlySpan<byte> data)
+        {
+            Span<byte> word = stackalloc byte[4];
+            BinaryPrimitives.WriteInt32BigEndian(word, data.Length);
+            output.Write(word);
+            output.Write(type);
+            output.Write(data);
+            uint crc = uint.MaxValue;
+            foreach (byte b in type) crc = Crc[(byte)(crc ^ b)] ^ (crc >> 8);
+            foreach (byte b in data) crc = Crc[(byte)(crc ^ b)] ^ (crc >> 8);
+            BinaryPrimitives.WriteUInt32BigEndian(word, ~crc);
+            output.Write(word);
+        }
+    }
+
+    private static readonly uint[] Crc = [.. Enumerable.Range(0, 256).Select(i =>
+    {
+        uint value = (uint)i;
+        for (int n = 0; n < 8; n++) value = (value >> 1) ^ ((value & 1) == 0 ? 0 : 0xedb88320u);
+        return value;
+    })];
 
     private static byte[] Encode(Atlas image, int size, string how)
     {

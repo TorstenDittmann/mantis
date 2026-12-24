@@ -51,6 +51,9 @@ public sealed class ResidentScene
     /// vertex outside that instance's transformed mesh bounds. Explicit Batch.Bounds still wins.</summary>
     public bool RefineVertexBounds { get; init; }
 
+    /// <summary>Instances that share a page. Only a single registration may hold more. Fewer make an edit cheaper, more save draws.</summary>
+    internal int PageLimit { get; init; } = PageCapacity;
+
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
         bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
         int Layers);
@@ -63,7 +66,7 @@ public sealed class ResidentScene
         public readonly SortedDictionary<long, Cell> Cells = [];
         public int Count, Blocks;
         public Batch? Packed;
-        public bool Fits(Cell cell) => Count + cell.Batch.Instances.Length <= PageCapacity && Blocks + cell.Blocks <= MaxBlocks;
+        public bool Fits(Cell cell, int limit) => Count + cell.Batch.Instances.Length <= limit && Blocks + cell.Blocks <= MaxBlocks;
     }
     private readonly Dictionary<Key, List<Page>> _pages = [];
     private readonly Dictionary<long, Page> _locations = [];
@@ -130,6 +133,14 @@ public sealed class ResidentScene
     {
         if (!_locations.ContainsKey(handle)) throw new ArgumentOutOfRangeException(nameof(handle));
         Insert(handle, batch, from, until, distanceBox);
+    }
+
+    internal void Clear()
+    {
+        Settle();
+        _pages.Clear();
+        _locations.Clear();
+        _order = null;
     }
 
     public bool Remove(int handle)
@@ -231,7 +242,7 @@ public sealed class ResidentScene
         }
         Take(handle);
         if (!_pages.TryGetValue(key, out var pages)) _pages[key] = pages = [];
-        var page = pages.Find(p => p.Fits(cell));
+        var page = pages.Find(p => p.Fits(cell, PageLimit));
         if (page == null) pages.Add(page = new Page(key));
         page.Cells.Add(handle, cell);
         _order = null;
