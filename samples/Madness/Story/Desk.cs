@@ -210,7 +210,7 @@ internal sealed class Desk
     // The stub lies on the page with its barrel. The page is no table: the pencil finds the two places that carry it. The paper shader knows the same angle.
     private static Matrix4x4 Lies(in Tip on)
     {
-        float u = on.At.X / Sheet.Wide, x = u * Wide, z = (on.At.Y / Sheet.Tall - .5f) * Tall, part = Math.Clamp((Abs(u) - .5f) / .25f, 0, 1), turn = 1.62f - .95f * part * part * (3 - 2 * part), side = Sin(turn);
+        float u = on.At.X / Sheet.Wide, x = u * Wide, z = (on.At.Y / Sheet.Tall - .5f) * Tall, part = Math.Clamp((Abs(u) - .5f) / .3f, 0, 1), turn = 1.62f - 1.47f * part * part * (3 - 2 * part), side = Sin(turn);
         float High(float t) => Rise(Math.Clamp(Abs(x + side * t) / Wide, 0, 1)); float edge = side > 0 ? Math.Min(.066f, (Wide - x) / side) : .066f, from = .018f, a = High(from), slope = (High(edge) - a) / Math.Max(.01f, edge - from), over = 0;
         for (float t = from; t < edge; t += .004f) over = Math.Max(over, High(t) - a - slope * (t - from));
         return Matrix4x4.CreateRotationX(-Atan(slope)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, a - slope * from + over + .0002f, z);
