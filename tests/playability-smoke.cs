@@ -1,5 +1,6 @@
 // Drive one menu, line editor and restart through real SDL and browser players.
 // Usage: dotnet run tests/playability-smoke.cs
+// CI input: Verify menus, text input, controller disconnect and display scaling
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

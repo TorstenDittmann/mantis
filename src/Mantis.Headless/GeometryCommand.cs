@@ -84,11 +84,19 @@ internal static class GeometryCommand
     {
         var frame = new FrameRequest(args, game, "audit", (1280, 720));
         var audit = GeometryAudit.Inspect(frame.Scene, frame.Width, frame.Height);
-        output.WriteLine(JsonSerializer.Serialize(new
+        var panes = frame.Scene.Panes.Select(p =>
+        {
+            var (_, _, width, height) = p.Area.Pixels(frame.Width, frame.Height);
+            return GeometryAudit.Inspect(p.Scene, width, height);
+        }).ToArray();
+        var report = JsonSerializer.SerializeToNode(new
         {
             scenario = game.Title, build = game.Build, runId = frame.RunId, seed = game.Seed, tick = frame.Tick,
             view = frame.View, yaw = frame.Yaw, width = frame.Width, height = frame.Height, audit
-        }, JsonSerializerOptions.Web));
-        return audit.Errors != 0 || audit.Incomplete ? 1 : 0;
+        }, JsonSerializerOptions.Web)!;
+        // One report for each player of a split screen. The first one is of the frame's own draws.
+        if (panes.Length != 0) report["panes"] = JsonSerializer.SerializeToNode(panes, JsonSerializerOptions.Web);
+        output.WriteLine(report.ToJsonString(JsonSerializerOptions.Web));
+        return panes.Append(audit).Any(a => a.Errors != 0 || a.Incomplete) ? 1 : 0;
     }
 }

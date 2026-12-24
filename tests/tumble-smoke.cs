@@ -2,6 +2,7 @@
 // recovers to a place where its collider fits, and that the shown pose never jumps. With --web, replay the course in
 // WebAssembly too and compare every tick's rigid-body digest. The web run needs the wasm-tools workload and a browser.
 // Usage: dotnet run tests/tumble-smoke.cs [-- --web]
+// CI headless: Fall down stairs, interrupt the recovery and check who touches the world
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Tumble/Game.csproj
 #:property PublishAot=false

@@ -29,7 +29,7 @@ public static partial class Program
         public readonly ClusterStream Stream = new() { Ahead = .25f };
         public readonly bool Clusters, Waits;
         public readonly DetailStream Details = new() { Wait = true, GpuBytes = 1L << 30, CpuBytes = 1L << 30 };
-        private readonly ResidentScene _parts = new();
+        private readonly ResidentScene _parts = new(), _warm = new();
         private readonly ClusterScene _clusters = new();
         private readonly Batch[] _floor = [];
         private readonly LocalLight[] _lights = [];
@@ -67,6 +67,17 @@ public static partial class Program
             var passes = _lit ? RenderPass.Both : RenderPass.Color;
             if (Clusters) scan.AddTo(_clusters, places, passes);
             else scan.AddTo(_parts, places, passes);
+            scan.AddTo(_warm, places, RenderPass.Color);
+        }
+
+        // Sharper textures stay once they are there, and can move a few pixels when the camera is back. This loads them
+        // before the first picture, close up and without clusters, so that only the surface can change afterwards.
+        public Scene Warm(float aspect)
+        {
+            At(Steps / 2, aspect);
+            Scene.Batches.Clear();
+            _warm.AppendTo(Scene);
+            return Scene;
         }
 
         public Scene At(int step, float aspect)
@@ -138,6 +149,7 @@ public static partial class Program
         {
             Setup(Renderer.Host, mode, indirect: false);
             _view = new(mode);
+            Renderer.Render(_view.Warm(1.5f));
         }
         return Walk(Renderer.Host, _ => Renderer.Render(_view.At(_step, 1.5f))) ?? "";
     }
@@ -153,6 +165,7 @@ public static partial class Program
         using var host = new NativeHost(480, 320, true, "Clusters", "review");
         Setup(host, args[0], indirect: false);
         _view = new(args[0]);
+        host.Draw(_view.Warm(1.5f));
         for (int shot = 0; shot < Rests.Length;)
         {
             string file = $"{args[0]}-{shot}.png";
@@ -168,6 +181,8 @@ public static partial class Program
         using var host = new NativeHost(width, height, true, "Clusters", "review") { ProfileFrames = true };
         Setup(host, mode, indirect: !mode.EndsWith("source", StringComparison.Ordinal));
         _view = new(mode);
+        // Both load in the background here, as in a game.
+        _view.Details.Wait = false;
         host.Prepare(_view.At(0, (float)width / height));
         host.BuildPrepared(wait: true);
         var text = new System.Text.StringBuilder($"{mode}:\n");
@@ -184,6 +199,7 @@ public static partial class Program
         void Leg(string name, int[] steps)
         {
             var times = new List<double>();
+            var waits = new List<double>();
             int missing = 0;
             long sent = 0, most = 0;
             double select = 0;
@@ -193,6 +209,7 @@ public static partial class Program
                 host.Draw(_view.At(step, (float)width / height));
                 double took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 times.Add(took);
+                waits.Add(host.LastTimings.WaitMs);
                 var stats = _view.Stream.Stats;
                 sent += host.UploadedBytes;
                 most = Math.Max(most, stats.Active ? stats.Triangles : host.Triangles);
@@ -201,7 +218,8 @@ public static partial class Program
                 if (took < 16) Thread.Sleep(16 - (int)took);
             }
             times.Sort();
-            text.Append($"  {name,-10} median {times[times.Count / 2],6:0.0} ms, 95% {times[(int)(times.Count * .95)],6:0.0} ms, worst {times[^1],6:0.0} ms, up to {most,9:N0} triangles, {missing,2}/{steps.Length} frames still loading, choice up to {select:0.00} ms\n");
+            waits.Sort();
+            text.Append($"  {name,-10} median {times[times.Count / 2],6:0.0} ms, 95% {times[(int)(times.Count * .95)],6:0.0} ms, worst {times[^1],6:0.0} ms, wait for the GPU {waits[waits.Count / 2],6:0.0} ms, up to {most,9:N0} triangles, {missing,2}/{steps.Length} frames still loading, choice up to {select:0.00} ms\n");
         }
     }
 #endif

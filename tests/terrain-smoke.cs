@@ -1,5 +1,6 @@
 // Look for cracks between terrain tiles and detail levels, and check edits and eviction, on the desktop and in the browser.
 // Usage: dotnet run tests/terrain-smoke.cs -- [--out NEW_DIRECTORY]
+// CI geometry: Look for cracks between terrain tiles and detail levels on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

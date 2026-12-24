@@ -1,8 +1,12 @@
 # Dialogue, subtitles and translations
 
-[Cinematic timeline](timeline.md) · [Fonts and text](fonts.md) · [Faces](faces.md) · [Player profiles](saves.md) · [Tests](../tests/Mantis.Tests/DialogueTests.cs)
+[Cinematic timeline](timeline.md) · [Fonts and text](fonts.md) · [Faces](faces.md) · [Player profiles](saves.md) · [Nightcap sample](../samples/Nightcap) · [Tests](../tests/Mantis.Tests/DialogueTests.cs)
 
 A conversation is a file of lines, choices, conditions and events. It names its texts by key, and each language has a table with the words. The game plays the conversation on the fixed tick, so a replay makes the same choices and ends in the same state, whatever language the player reads.
+
+[![The same innkeeper talks in English, German and Japanese, and a lantern shines in the window at the end](nightcap.jpg)](../samples/Nightcap)
+
+[Nightcap](../samples/Nightcap) is a talk with an innkeeper in three languages, with everything on this page.
 
 ## Talk to someone
 
