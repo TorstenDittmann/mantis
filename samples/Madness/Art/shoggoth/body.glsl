@@ -1,5 +1,5 @@
 // The shoggoth's hull. A mesh says only where on the body a vertex is: x and y a direction around it, z how far along. Its instance says what that piece of the
-// body is: colour = (bend right, bend up, width at its start, width at its end), data = (kind, length, flow, size of its bubbles). Kinds: 0 front, 1 body, 2 arm, 3 tip of an arm.
+// body is: colour = (bend right, bend up, width at its start, width at its end), for the front the first two say which side swings ahead, data = (kind, length, flow, size of its bubbles); for an arm flow is how much of it lies before this piece. Kinds: 0 front, 1 body, 2 arm, 3 tip of an arm.
 //+ foam.glsl
 float swell3(vec3 p) {
     vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float r = 0.;
@@ -10,7 +10,9 @@ float swell3(vec3 p) {
 vec3 hull(vec2 way, float a, VertexInput i) {
     float kind = i.data.x, flow = i.data.z; vec4 c = i.instance;
     if (kind > 1.5) {
-        float wide = kind > 2.5 ? c.z * sqrt(max(1. - a * a, 0.)) : mix(c.z, c.w, a); wide *= .86 + .28 * swell3(vec3(way * 1.3, a * i.data.y / max(c.z, .05) * .6 + i.data.w * 9.) + flow);
+        // Muscle: cords that wind around it, and swellings that run through it to the tip. They go on from piece to piece, so flow says how much of the arm lies before this one.
+        float on = flow + a * i.data.y, wide = mix(c.z, c.w, a) * (kind > 2.5 ? sqrt(max(1. - pow(a, 9.), 0.)) : 1.), turn = atan(way.y, way.x);
+        wide *= (1. + .05 * sin(turn * 3. + on * 5.) + .16 * pow(.5 + .5 * sin(on * 9. - i.time * 7.), 3.)) * (.88 + .24 * swell3(vec3(way * 1.3, on * 3.)));
         return vec3(way * wide, a * i.data.y);
     }
     // A tunnel is a square with round corners. The body fills it.
@@ -24,10 +26,12 @@ vec3 hull(vec2 way, float a, VertexInput i) {
     z -= look.z * (1.1 + .5 * swell3(vec3(rim * s * 1.7, i.time * 3.))) * (1. - s * s) * step(a, 1.);
     float edge = smoothstep(.45, .95, s) * (1. - smoothstep(1., 1.6, a)), low = .5 - .5 * way.y;
     z += (heave - .45) * 1.7 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 2.2 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
+    // In a bend the outer side has further to go. It is thrown ahead and piles up on the rock, and the inner side hangs on the corner.
+    float lean = dot(rim / bulk.xy * s, c.xy); z += (lean > 0. ? 1.9 * lean : 1.0 * lean) * (1. - max(a - 1., 0.));
     float loose = swell3(vec3(way * 1.4 + 3., i.time * .3 + flow * .4)); return vec3(flat2 * (1. - (.005 + .15 * loose * smoothstep(.98, .5, a)) * s), z);
 }
 vec3 bend(vec3 p, VertexInput i) {
-    vec2 k = i.instance.xy; float curve = length(k); if (curve < 1e-4) return p;
+    vec2 k = i.instance.xy; float curve = length(k); if (curve < 1e-4 || i.data.x < .5) return p;
     vec2 to = k / curve; float turn = curve * p.z, side = dot(p.xy, to); vec2 rest = p.xy - to * side; float r = 1. / curve - side;
     return vec3(rest + to * (1. / curve - r * cos(turn)), r * sin(turn));
 }
@@ -38,7 +42,7 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 n = cross(round, along) * (front ? -1. : 1.);
     if (front && a < .02 || tip && a > .985) n = vec3(0., 0., 1.);
     mat3 m = mat3(i.transform); p = i.origin + m * p; n = normalize(m * n);
-    vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = softness * i.data.w, flesh = tissue(p, focus, fore, i.data.z, slip.xyz) * .10 * i.data.w;
+    vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = softness * i.data.w, flesh = (tissue(p, focus, fore, i.data.z, slip.xyz) * .10 + (i.data.x > 1.5 ? sinew : 0.)) * i.data.w;
     Foam f = foam(p, n, 0., flesh, focus, i.data.z, fore, i.data.w, slip.xyz, i.time, true); float high = soft * log(f.sum) * (front ? 1. : 1.);
     if (front) high *= 1. - smoothstep(1.7, 2., a) * .3;
     p += n * high;

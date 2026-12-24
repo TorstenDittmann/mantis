@@ -53,9 +53,10 @@ internal sealed class ShoggothFlesh
 
     public void Begin() { _body.Clear(); _bodyData.Clear(); _arms.Clear(); _armData.Clear(); _any = false; }
     /// <summary>The front, with its rim at a point in the middle of the tunnel.</summary>
-    public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1) { var frame = Frame(at, way); _front = new(frame, Bent(frame, default, .96f, 1)); _frontData = new(0, deep, Flow, scale); _any = true; }
+    public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1, Vector3 swing = default) { var frame = Frame(at, way); _front = new(frame, Bent(frame, swing, .96f, 1)); _frontData = new(0, deep, Flow, scale); _any = true; }
     public void Add(in Piece p, float scale = 1) { var frame = Frame(p.At, p.Way); _body.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _bodyData.Add(new(1, p.Length, Flow, scale)); }
-    public void Limb(in Piece p, bool tip, float scale) { var frame = Frame(p.At, p.Way); _arms.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, Flow, scale)); }
+    /// <param name="before">How much of the arm lies before this piece, in metres.</param>
+    public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Frame(p.At, p.Way); _arms.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
 
     /// <summary>An arc that begins at a point in a direction and ends at another point. Pieces that follow each other this way have no kinks.</summary>
     public static Piece Arc(Vector3 from, Vector3 way, Vector3 to, float wide, float end, out Vector3 leaves)
@@ -63,6 +64,67 @@ internal sealed class ShoggothFlesh
         way = Vector3.Normalize(way); var chord = to - from; float far = chord.Length(); if (far < 1e-3f) { leaves = way; return new(from, way, default, 1e-3f, wide, end); }
         float ahead = Vector3.Dot(chord, way); var side = chord - way * ahead; float off = side.Length(); if (off < 1e-3f * far) { leaves = way; return new(from, way, default, far, wide, end); }
         float curve = 2 * off / (far * far), turn = 2 * MathF.Atan2(off, ahead); side /= off; leaves = way * MathF.Cos(turn) + side * MathF.Sin(turn); return new(from, way, side * curve, turn / curve, wide, end);
+    }
+
+    /// <summary>
+    /// All of it on a line through its tunnel. It gathers itself and throws itself forward, over and over, it swings its outer side round a bend, and it pulls
+    /// itself along with arms that it throws ahead onto the rock and swallows again when it gets there.
+    /// </summary>
+    /// <param name="line">A point on the floor of the tunnel, some metres ahead of its nose, or behind it below zero.</param>
+    /// <param name="went">How far it has come, in metres. The arms know from this where they hold on.</param>
+    /// <param name="free">How far ahead there is room for arms.</param>
+    public (Vector3 Rim, Vector3 Way) Pose(Func<float, Vector3> line, float went, float speed, float seconds, float body, float free)
+    {
+        // The rim of the front lies a little behind its nose.
+        var up = new Vector3(0, Shape.Y, 0); var rim = line(-1.3f); var way = Vector3.Normalize(rim - line(-2.6f)); var on = line(2.2f) - line(-.4f); on = on.LengthSquared() > .01f ? Vector3.Normalize(on) : way; var turn = on - way * Vector3.Dot(on, way); float sharp = MathF.Min(1, turn.Length() * 1.5f);
+        float beat = seconds * (1.1f + .12f * speed), stroke = beat - MathF.Floor(beat), throw_ = stroke < .3f ? stroke / .3f : 1 - (stroke - .3f) / .7f; throw_ *= throw_ * (3 - 2 * throw_);
+        Head(rim + up + way * (throw_ - .5f) * MathF.Min(.9f, .15f + speed * .16f), way, 1.3f + .5f * throw_, 1, turn.LengthSquared() > 1e-5f ? -Vector3.Normalize(turn) * sharp : default);
+        int pieces = Math.Max(1, (int)(body / 2.4f)); var at = rim - way * 1.3f;
+        for (int i = 0; i < pieces; i++) { var to = line(-2.6f - (i + 1) * 2.4f); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - line(-2.6f - (i - 1) * 2.4f))) * 1.2f); Add(Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
+        const float every = 1.15f, far = 4.7f; float calm = 1 - Pain.X; if (calm < .05f) return (rim + up, way);
+        for (int k = (int)MathF.Ceiling((went - .4f) / every); k * every < went + far; k++)
+        {
+            float d = k * every - went, room = Math.Clamp((free - d) * 1.5f, 0, 1); if (room <= 0) continue;
+            // Shot out, held, and swallowed. Every one goes to another side of the tunnel.
+            float share = Math.Clamp((far - d) / 1.1f, 0, 1); share = 1 - (1 - share) * (1 - share); share *= calm * room; if (share < .04f) continue;
+            float angle = k * 2.399f + .5f * MathF.Sin(k * 7.7f); var ahead = line(d + .3f) - line(d - .3f); ahead = ahead.LengthSquared() > 1e-4f ? Vector3.Normalize(ahead) : way; var side = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); var over = Vector3.Cross(side, ahead);
+            var (s, c) = MathF.SinCos(angle); float n = Shape.Z, wide = MathF.Pow(MathF.Pow(MathF.Abs(c), n) + MathF.Pow(MathF.Abs(s), n), -1 / n); var outward = side * c + over * s; var hold = line(d) + up + outward * wide * (Shape.X - .10f);
+            var side0 = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var root = rim + up + way * .1f + (side0 * c + Vector3.Cross(side0, way) * s) * wide * Shape.X * .60f; var tip = Vector3.Lerp(root, hold, share); if ((tip - root).Length() < .5f) continue;
+            float thick = .19f + .09f * MathF.Abs(MathF.Sin(k * 3.1f)); var middle = Vector3.Lerp(root, tip, .5f) - outward * ((.30f + .25f * MathF.Sin(k * 4.3f)) * share) + side * (.35f * MathF.Sin(k * 5.9f) + .12f * MathF.Sin(seconds * 5 + k * 2) * (1.2f - share)); var upper = Arc(root, way - outward * .25f, middle, thick * 1.7f, thick * .85f, out var leaves); Limb(upper, false, .16f); var lower = Arc(middle, leaves, tip, thick * .85f, thick * .42f, out leaves); Limb(lower, true, .16f, upper.Length); float all = upper.Length + lower.Length;
+            // It splays on the rock and holds on with fingers.
+            float grip = Math.Clamp((share - .85f) / .15f, 0, 1); if (grip <= 0) continue; var along = Vector3.Normalize(Vector3.Cross(outward, ahead));
+            for (int f = 0; f < 5; f++) { var (fs, fc) = MathF.SinCos((f - 2) * .62f + .3f * MathF.Sin(k * 5.3f + f * 2.9f)); var to = ahead * fc + along * fs; float reach = (.75f + .60f * MathF.Abs(MathF.Sin(k * 1.7f + f * 4.1f))) * grip; Limb(Arc(tip - leaves * .16f, leaves + to * .5f, tip + to * reach + outward * .07f, thick * .24f, thick * .05f, out _), true, .045f, all + f * 7); }
+        }
+        return (rim + up, way);
+    }
+
+    /// <summary>
+    /// An arm that bars a tunnel. First fingers come out of a crack and take hold round it, then it lashes across. One that is long enough grips the other wall, a
+    /// short one gropes for whoever is there.
+    /// </summary>
+    /// <param name="age">Ticks since it noticed somebody, see <see cref="Reach"/>.</param>
+    public LocalLight Across(Vector3 hole, Vector3 end, string kind, float age, float seconds, Vector3 eye)
+    {
+        float share = Reach.Out(age), warn = MathF.Min(1, age / Reach.Warn), since = MathF.Max(0, age - Reach.Warn) / 60, leave = 1 - Math.Clamp((age - Reach.Warn - Reach.Lash - Reach.Stay) / Reach.Leave, 0, 1); var across = end - hole; float whole = across.Length(); across /= whole; var side = Vector3.Normalize(Vector3.Cross(across, Vector3.UnitY));
+        Look = new(.3f, 1.2f); Begin(); float open = warn * (2 - warn) * leave;
+        for (int f = 0; f < 7; f++)
+        {
+            // They feel their way out one after the other.
+            float mine = Math.Clamp(open * 1.6f - f * .085f, 0, 1); if (mine < .05f) continue; var (s, c) = MathF.SinCos(f * .898f + .3f * MathF.Sin(f * 7.3f) + .06f * MathF.Sin(seconds * 3 + f)); var out_ = Vector3.UnitY * c + side * s; float far = (.42f + .40f * MathF.Abs(MathF.Sin(f * 3.7f))) * mine;
+            var knuckle = hole + out_ * (.17f + .30f * far) + across * (.06f + .16f * mine); var bone = Arc(hole - across * .12f + out_ * .15f, across + out_ * .1f, knuckle, .060f, .042f, out var on); Limb(bone, false, .035f, f * 5); Limb(Arc(knuckle, on, hole + out_ * (.17f + far) + across * (.03f + .10f * (1 - mine)), .042f, .012f, out _), true, .035f, f * 5 + bone.Length);
+        }
+        float length = MathF.Max(.5f * warn * warn - .2f, whole * share); if (length > .1f)
+        {
+            // It swings after the blow and comes to rest under tension.
+            float swing = MathF.Sin(since * 26) * MathF.Exp(-since * 4) * .30f * share, sag = kind == "high" ? .05f : .10f; var middle = hole + across * length * .5f + new Vector3(0, swing + sag * share * MathF.Sin(seconds * 1.7f), 0) + side * swing * .6f; var tip = hole + across * length; bool grips = kind is "low" or "high";
+            var upper = Arc(hole - across * .3f, across + new Vector3(0, .25f * share, 0) + side * .10f, middle, .20f, .135f, out var way); Limb(upper, false, .16f); var lower = Arc(middle, way, tip, .135f, .062f, out way); Limb(lower, true, .16f, upper.Length); var to = Vector3.Normalize(eye - tip);
+            for (int f = 0; f < 5; f++)
+            {
+                float a = f * 1.2566f + .5f, bend = .8f * MathF.Sin(seconds * 3.1f + f * 1.9f); var (s, c) = MathF.SinCos(a); var out_ = Vector3.UnitY * c + side * s; float far = (.52f + .36f * MathF.Abs(MathF.Sin(f * 4.1f))) * MathF.Min(1, share * 1.2f + .2f * warn);
+                var at = grips && share > .9f ? tip + out_ * far + across * .10f : tip + way * far * .8f + out_ * (.14f + .07f * bend) + to * .22f * MathF.Max(0, MathF.Sin(seconds * 2.3f + f)); Limb(Arc(tip - way * .10f, way + out_ * .5f, at, .046f, .010f, out _), true, .035f, 9 + f * 7);
+            }
+        }
+        return LocalLight.Point(hole + across * .45f + side * .3f, new Vector3(.27f, .7f, .24f) * (.6f + 1.4f * warn) * leave, 6) with { Specular = .4f };
     }
 
     /// <summary>The green light that its eyes throw on the walls.</summary>
@@ -98,6 +160,23 @@ internal static class ShoggothShow
             var from = new Vector3(-1.2f, 1, -.8f); way = new(-.2f, .5f, -1); foreach (var next in new Vector3[] { new(-1.7f, 1.7f, -2.2f), new(-1, 2.2f, -3.3f), new(-.2f, 1.6f, -4) }) { bool tip = next.X > -.5f; flesh.Limb(ShoggothFlesh.Arc(from, way, next, tip ? .2f : next.X < -1.5f ? .42f : .3f, next.X < -1.5f ? .3f : .2f, out way), tip, .45f); from = next; }
             flesh.Draw(scene);
         }, 6);
+        Show.Add("corner", (scene, tick) =>
+        {
+            float seconds = tick / 60, s = 6 + seconds * 4; var eye = new Vector3(-4.6f, 1.66f, 4.9f); var to = new Vector3(6, 2.1f, 6.4f); scene.ViewProjection = (Studio.Eye ?? new CameraPose(eye, to, 1.15f)).ViewProjection(16 / 9f, .05f, 300);
+            scene.Lighting = new(Lighting.DirectionalShadow(eye, Vector3.UnitY, 60), new(eye, seconds), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(Dark); scene.ClearColor = new(0, 0, 0, 1); scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.Batches.Clear(); scene.Atmosphere = new Atmosphere { Density = .02f, Distance = 60, Ambient = new(.0004f), SunIntensity = 0 };
+            s_bend ??= Tube(Bend); flesh.Begin(); flesh.Flow = seconds * .8f; flesh.Gaze = new(eye, 1); var line = (float d) => s + d < 0 ? Bend.At(0) - Bend.Way(0) * -(s + d) : Bend.At(s + d); var (at, way) = flesh.Pose(line, s, 4, seconds, 9, 30); flesh.Draw(scene);
+            scene.Batches.Add(new(new Mesh(s_bend.Vertices, s_bend.Indices) { Shading = Burrows.Rock.With("trail", new Vector4(at, 1)) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "tube" });
+            scene.LocalLights = [LocalLight.Spot(eye + new Vector3(0, -.2f, -.2f), new Vector3(1, .86f, .66f) * 1500, 45, Vector3.Normalize(to - eye), .2f, .6f) with { Scatter = .05f }, .. flesh.Glows(at, way)];
+        }, 6);
+        // One of the arms that bar a tunnel, from the warning to the grip.
+        Show.Add("reach", (scene, tick) =>
+        {
+            float age = tick % 120; var eye = new Vector3(0, 1.66f, 0); var to = new Vector3(0, 1.2f, 4); scene.ViewProjection = (Studio.Eye ?? new CameraPose(eye, to, 1.15f)).ViewProjection(16 / 9f, .05f, 300);
+            scene.Lighting = new(Lighting.DirectionalShadow(eye, Vector3.UnitY, 60), new(eye, tick / 60), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Environment = new EnvironmentLighting(Dark); scene.ClearColor = new(0, 0, 0, 1); scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.Batches.Clear(); scene.Atmosphere = new Atmosphere { Density = .02f, Distance = 60, Ambient = new(.0004f), SunIntensity = 0 };
+            s_hall ??= Tube(new(new(0, 0, -6), new(0, 0, 8), new(1, 0, 20), new(5, 0, 32))); scene.Batches.Add(new(new Mesh(s_hall.Vertices, s_hall.Indices) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "tube" }); flesh.Pain = default; flesh.Gaze = new(eye, 1); flesh.Flow = tick / 60;
+            string kind = tick < 120 ? "low" : tick < 240 ? "high" : "left"; float high = kind == "low" ? .24f : kind == "high" ? 1.42f : 1.05f; var light = flesh.Across(new(-2.25f, high, 3.4f), new(kind == "left" ? .15f : 2.15f, high, 3.4f), kind, age, tick / 60, eye); flesh.Draw(scene);
+            scene.LocalLights = [LocalLight.Spot(eye + new Vector3(-.2f, -.2f, 0), new Vector3(1, .86f, .66f) * 560, 45, Vector3.Normalize(to - eye), .2f, .6f) with { Scatter = .05f }, light];
+        }, 6);
         // As the player meets it: down a burrow, by the light of a torch and its own.
         Show.Add("burrow", (scene, tick) =>
         {
@@ -108,6 +187,16 @@ internal static class ShoggothShow
             flesh.Begin(); flesh.Flow = tick / 60 * .9f; flesh.Gaze = new(eye, 1); var at = new Vector3(0, 2.3f, far + 1.5f); flesh.Head(at, -Vector3.UnitZ); flesh.Add(ShoggothFlesh.Arc(at + Vector3.UnitZ * 1.4f, Vector3.UnitZ, at + Vector3.UnitZ * 7, 1, 1, out _)); flesh.Draw(scene);
             scene.LocalLights = [LocalLight.Spot(eye + new Vector3(-.2f, -.2f, 0), new Vector3(1, .86f, .66f) * 560, 45, Vector3.Normalize(new Vector3(0, 2.2f, far) - eye), .16f, .5f) with { Scatter = .15f }, .. flesh.Glows(at, -Vector3.UnitZ)];
         }, 6);
+    }
+    // How it takes a corner, seen by somebody who should have run.
+    private static readonly Path Bend = new(new(9, 0, 30), new(8, 0, 20), new(8.4f, 0, 12), new(6, 0, 6.5f), new(0, 0, 4.6f), new(-6, 0, 4.4f), new(-14, 0, 4));
+    private static Mesh? s_bend, s_hall;
+    /// <summary>A tunnel along a path, seen from the inside.</summary>
+    private static Mesh Tube(Path path)
+    {
+        const int round = 48; int rows = (int)(path.Length / .3f); var points = new List<Vertex>(); var order = new List<uint>();
+        for (int i = 0; i <= rows; i++) for (int j = 0; j <= round; j++) { float s = path.Length * i / rows; var (y, x) = MathF.SinCos(j * MathF.Tau / round); float k = MathF.Pow(MathF.Pow(MathF.Abs(x), 5) + MathF.Pow(MathF.Abs(y), 5), -.2f) * 2.32f; var side = path.Right(s); var p = path.At(s) + new Vector3(0, 2.3f + y * k, 0) + side * x * k; var n = -Vector3.Normalize(side * MathF.Pow(MathF.Abs(x), 4) * MathF.Sign(x) + new Vector3(0, MathF.Pow(MathF.Abs(y), 4) * MathF.Sign(y), 0)); points.Add(new(p, n, Vector4.One, new(s, j * .3f))); if (i < rows && j < round) { uint a = (uint)(i * (round + 1) + j), b = a + round + 1; order.AddRange([a, a + 1, b, a + 1, b + 1, b]); } }
+        return new([.. points], [.. order]);
     }
     private static Instance Wall(Vector3 at, Vector3 size) => new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(at), Vector4.One);
     private static readonly EnvironmentMap Dark = EnvironmentMap.Bake(16, 8, [.. Enumerable.Repeat(new Vector3(.004f, .0045f, .005f), 128)]);
