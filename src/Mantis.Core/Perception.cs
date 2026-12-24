@@ -63,7 +63,7 @@ public static partial class Perception
             throw new ArgumentException("Expected a finite eye, target and non-zero forward direction.");
         var offset = target - eye;
         float distance = offset.Length();
-        float angle = distance == 0 ? 0 : MathF.Acos(Math.Clamp(Vector3.Dot(offset / distance, Vector3.Normalize(forward)), -1, 1));
+        float angle = distance == 0 ? 0 : RigidMath.Atan2(RigidMath.Length(RigidMath.Cross(offset, forward)), RigidMath.Dot(offset, forward));
         if (distance > cone.Range) return new(SightResult.OutOfRange, distance, angle, -1, default);
         if (angle > cone.HalfAngle) return new(SightResult.OutsideView, distance, angle, -1, default);
         if (Raycast(eye, target, occluders, out int index, out float fraction))
