@@ -243,10 +243,12 @@ public sealed class WebRoomTests
     [Fact]
     public async Task ASlotServesOneConnectionAndFreesUpWhenItLeaves()
     {
-        await using var table = new Table();
-        using var first = table.Join(0);
+        // Nobody may time out here. The slot then frees up only because the first player leaves, however busy the machine is.
+        var patient = Policy with { HandshakeMs = 60000, FrameMs = 60000 };
+        await using var table = new Table(policy: patient);
+        using var first = table.Join(0, policy: patient);
         await Until(() => first.Step(default), "first");
-        using var second = table.Join(0);
+        using var second = table.Join(0, policy: patient);
         await Until(() => { first.Step(default); second.Step(default); return table.Room.Stats.BusySlot > 1; }, "busy");
         Assert.Equal(RoomStatus.Connecting, second.Status);
         Assert.Contains("already in use", second.Problem);
