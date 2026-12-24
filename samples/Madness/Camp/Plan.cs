@@ -51,6 +51,8 @@ internal sealed record WallPlan(string Name, Vector3[] Path)
     /// <summary>The corral is open to the south, where a sledge closes it. The walls for the tents and the planes stand to the north of them.</summary>
     public static readonly WallPlan Dogs = new("dogs", [.. Enumerable.Range(0, 15).Select(i => Ring(-155 + i * 310 / 14f))]), Tents = new("tents", [new(-20, 0, -25), new(-13, 0, -26), new(-6, 0, -24), new(1, 0, -23), new(7.5f, 0, -21.5f)]), Planes = new("planes", [new(-22, 0, 37), new(-16, 0, 34), new(-6, 0, 33.4f), new(4, 0, 33.4f), new(14, 0, 34), new(20, 0, 37)]);
     public static readonly WallPlan[] All = [Dogs, Tents, Planes];
+    /// <summary>Where the blocks for a wall are cut.</summary>
+    public static Vector3 Quarry(string wall) => wall switch { "dogs" => new(29, 0, 2), "tents" => new(-2, 0, -29), _ => new(6, 0, 28) };
     public Vector3 Middle => Path[Path.Length / 2];
     /// <summary>How many courses stand by what has happened.</summary>
     public int Courses(HashSet<string> facts) { for (int n = Most; n > 0; n--) if (facts.Contains($"walls.{Name}.{n}")) return n; return facts.Contains("night.walls") ? 3 : facts.Contains("night.hauled") || facts.Contains("night.cut") ? 1 : 0; }

@@ -31,7 +31,7 @@ internal sealed class Pages
 
     private static void Make(Sheet sheet, string what, int chapter)
     {
-        switch (what) { case "text": Text(sheet, chapter, false); break; case "words": Text(sheet, chapter, true); break; case "draw": Draw(sheet, chapter); break; case "title": Name(sheet); break; case "plain" or "torn": Head(sheet, false); break; }
+        switch (what) { case "text": Text(sheet, chapter, false); break; case "words": Text(sheet, chapter, true); break; case "draw": Draw(sheet, chapter); break; case "title": Name(sheet); break; case "last": Last(sheet, chapter == 1); break; case "plates": Plates(sheet, chapter); break; case "plain" or "torn": Head(sheet, false); break; }
     }
 
     /// <summary>Lines to choose from.</summary>
@@ -64,6 +64,27 @@ internal sealed class Pages
         y += 40; foreach (string part in parts) y = sheet.Write(part, young ? Quick : Hand, left, y, size, wide, line: young ? 1.08f : 1.5f, slope: -.004f) + 24;
         sheet.Write("go on", Hand, left, 1655, 50, wide, strong: .95f, pace: Sheet.Late, align: TextAlign.Right); sheet.Line([new(985, 1742), new(1040, 1738), new(1110, 1741)], 4, pace: Sheet.Late);
     }
+
+    /// <summary>What stands below the photographs, or where they should be.</summary>
+    private static void Plates(Sheet sheet, int mask)
+    {
+        Head(sheet, true); if (mask == 0) { sheet.Write("None of the plates came out.", Hand, 110, 860, 54, 980, strong: .9f, pace: 0, align: TextAlign.Center, slope: -.006f); return; }
+        for (int i = 0; i < Album.Plates.Length; i++) if ((mask & 1 << i) != 0) { var (at, _) = Album.Spot(i); sheet.Write(Album.Plates[i].Note, Hand, at.X * Sheet.Wide - 420, at.Y * Sheet.Tall + 240, 40, 840, strong: .9f, pace: 0, align: TextAlign.Center, slope: -.005f); }
+    }
+
+    /// <summary>The last page: he lends this book to the next man who sails there.</summary>
+    private static string[] Farewell(bool honest) =>
+    [
+        "Mrs. Gedney has written. She asks if he was cold.", honest ? "I told the papers what it was. They were very kind about it." : "I told the papers that it was the wind. I told it well.",
+        "Starkweather sails on Thursday. He has better drills than ours. He has asked me for this book.", "He shall have it. Let him read it on the way out, while he can still turn the ship.",
+    ];
+    private static void Last(Sheet sheet, bool honest)
+    {
+        Head(sheet, false); float y = sheet.Write("Arkham, in the autumn", Hand, 110, 190, 44, 980, strong: .8f, align: TextAlign.Right, slope: -.004f) + 90;
+        foreach (string part in Farewell(honest)) { sheet.Wait(.9f); y = sheet.Write(part, Hand, 110, y, 60, 980, pace: .034f, line: 1.5f, slope: -.004f) + 54; }
+    }
+    /// <summary>How long the hand needs for the last page, in ticks.</summary>
+    public static int Last(bool honest) => (int)(60 * (5 + Farewell(honest).Sum(p => .9f + p.Length * .034f)));
 
     /// <summary>How long the hand needs for the page before a chapter, in ticks.</summary>
     public static int Long(int number) => (int)(60 * (3.2f + (number == 5 ? Torn : 0) + Book.Open(number).Caption.Length * .021f + Book.Open(number).Title.Length * .05f + Script.Page(number).Text.Length * .021f));

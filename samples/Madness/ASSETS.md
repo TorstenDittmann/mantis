@@ -24,14 +24,12 @@ Everything is made by us: the shapes and the inside of the ice in `Ice/`, the sh
 
 ## People
 
-The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their clothes, hair, tools, sculpted faces and work at the table are our own, and their cloth comes from [the foundry](Art/foundry/README.md). These sources lie underneath, all CC0.
+The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their clothes, hair, tools, skins, eyes, every movement, and the folds of every face are our own, and their cloth comes from [the foundry](Art/foundry/README.md). These sources lie underneath, all CC0.
 
 | Source | In the game |
 | --- | --- |
-| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) and [Skins 1](https://static.makehumancommunity.org/assets/assetpacks/skins01.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body, skeleton, eyeballs, teeth, brows, lashes, and the skins of all men but Lake |
+| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body, skeleton, teeth, lashes, and the shape of the eyeballs |
 | [Face units](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) | how a face moves |
-| [Pants 1](https://static.makehumancommunity.org/assets/assetpacks/pants01.html): Toigo's wool pants | trousers |
-| [Universal Animation Library 1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | the base of walking, running, talking and falling |
 
 ## Story
 
@@ -39,4 +37,4 @@ The notebook, its typefaces and the things on the table are listed in [Story/ASS
 
 ## Hands
 
-Sleeves, mittens, bare hands, the torch and the paraffin lamp are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). There are no scans and no photographs.
+Sleeves, mittens, bare hands, the torch, the paraffin lamp and the ice axe are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). The hickory and steel of the axe and the strands of the hemp rope are formulas in `Art/hands/wood.glsl`, `metal.glsl` and `rope.glsl`. There are no scans and no photographs.

@@ -136,6 +136,10 @@ internal static class Sounds
 
         // Ice, stone and dynamite.
         On("blast", new Sound("blast", 1, 16, 500) { Until = 220, Priority = 20 }, new Sound("blast_far", 1, 160, 9000) { From = 45, Priority = 14, Through = true }, new Sound("rubble", .7f, 10, 150) { After = .7f }); On("crack", new Sound("crack", 1, 14, 700) { Priority = 15 });
+        // Sixty metres of ice go into the sea.
+        On("calve", new Sound("blast_far", 1, 260, 9000) { Pitch = .55f, Priority = 16, Through = true }, new Sound("rubble", 1, 220, 5000) { Pitch = .6f, After = .2f, Priority = 16, Through = true }, new Sound("ice_far", 1, 260, 5000) { Pitch = .6f, After = 1.4f, Priority = 14, Through = true });
+        // Ice under one's feet: it groans from below before anything is to be seen, then it splits.
+        On("strain", new Sound("ice_far", 1, 7, 160) { Pitch = .72f, Priority = 12, Through = true }, new Sound("load_creaks", .35f, 3, 40) { Pitch = .6f, After = .15f }); On("split", new Sound("chip", .8f, 5, 60) { Pitch = .6f, Priority = 12 }, new Sound("ice_far", .8f, 7, 160) { Pitch = 1.25f, Priority = 12, Through = true });
         On("collapse", new Sound("collapse", 1, 14, 600) { Priority = 18 }); On("gate", new Sound("stone_door", .9f, 7, 160) { Priority = 12 }); On("keystone", new Sound("rubble", 1, 8, 160)); On("cling", new Sound("rubble", .5f, 5, 60)); On("avalanche", new Sound("snow_falls", 1, 20, 900)); On("ice-off", new Sound("hit_ice", .7f) { Close = true });
 
         // Planes.

@@ -44,7 +44,6 @@ for side, c in centers.items():
 bpy.ops.object.mode_set(mode='OBJECT')
 bones = {b.name: b for b in rig.data.bones}
 joint = {n: b.head_local.copy() for n, b in bones.items()}
-trousers = HumanService.add_mhclo_asset(glob.glob(f'{DATA}/clothes/toigo_wool_pants/*.mhclo')[0], body, asset_type='Clothes', subdiv_levels=0, material_type='GAMEENGINE')
 if body.data.shape_keys:
     k = body.shape_key_add(name='all', from_mix=True)
     mixed = [p.co.copy() for p in k.data]

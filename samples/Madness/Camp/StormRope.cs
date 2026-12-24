@@ -33,7 +33,7 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     {
         Turn(world, command); _tick++; var hero = world.Hero; var (at, ahead) = On(Along); var right = new Vector3(-ahead.Z, 0, ahead.X); float dt = World.Dt;
         // One gust every ten seconds, and it is heard before it is there.
-        int beat = (_tick + 200) % 620; if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
+        int beat = (_tick + 200) % 620; if (beat == 330) Gale.Strike(world, hero.Eye, 170 / 60f, 1.9f, toward: right - Scale(ahead, .8f)); if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
         _braced = Holds && (command.Held & PlayerButtons.Interact) != 0; float x = (float)command.MoveX, y = (float)command.MoveY; var (s, c) = SinCos(hero.Yaw); var wish = new Vector3(s * y + c * x, 0, -c * y + s * x); float forth = Dot(wish, ahead), beside = Dot(wish, right);
         if (Holds)
         {
@@ -101,6 +101,10 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         var maker = new Maker(); float from = MathF.Max(0, Along - 3), to = MathF.Min(Whole, Along + 9), sway = .06f + .1f * Gust, time = sight.Seconds; var last = Point(from); for (float at = from + .2f; at <= to; at += .2f) { var next = Point(at); maker.Beam(Finish.Rope, last, next, .022f, .022f, Maker.Tone(0xb8a070)); last = next; }
         foreach (var (finish, mesh) in maker.Done(true)) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = $"rope-{finish}" });
         world.Hero.Limbs.Draw(scene, world, sight);
+        // A lantern at the belt is all the warmth there is. The wind throws it about, and in a gust the flame sinks.
+        var ahead = Vector3.Normalize(sight.Forward with { Y = 0 }); var right = new Vector3(-ahead.Z, 0, ahead.X); float throws = .10f + .30f * Gust, flame = (1 + .07f * MathF.Sin(time * 11) + .06f * MathF.Sin(time * 27)) * (1 - .45f * MathF.Min(1, Gust));
+        var ring = sight.Eye - new Vector3(0, .62f, 0) + ahead * (.40f + .02f * MathF.Sin(time * 3.1f)) + right * (.27f + .03f * MathF.Sin(time * 2.3f)); Lantern.Draw(scene, ring, flame, (float)world.Hero.Yaw, new(throws * MathF.Sin(time * 4.1f), throws * MathF.Sin(time * 5.3f + 1)), .5f);
+        sight.Lights.Add(LocalLight.Point(Lantern.Mantle(ring) + ahead * .12f, new Vector3(1, .60f, .27f) * (7 * flame), 7, shadows: false));
         Vector3 Point(float along) => Line(world, along, time);
     }
 }

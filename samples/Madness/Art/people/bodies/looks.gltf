@@ -181,60 +181,6 @@
      },
      "indices": 3,
      "material": 17
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 18
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 19
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 20
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 21
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 22
-    },
-    {
-     "attributes": {
-      "POSITION": 0,
-      "NORMAL": 1,
-      "TEXCOORD_0": 2
-     },
-     "indices": 3,
-     "material": 23
     }
    ]
   }
@@ -252,179 +198,68 @@
    }
   },
   {
-   "name": "skin_broad",
+   "name": "face_broad",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
      "index": 2
-    }
-   }
-  },
-  {
-   "name": "skin_danforth",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
+    },
+    "metallicRoughnessTexture": {
      "index": 3
     }
    }
   },
   {
-   "name": "skin_dark",
+   "name": "face_danforth",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
      "index": 4
-    }
-   }
-  },
-  {
-   "name": "skin_dyer",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
+    },
+    "metallicRoughnessTexture": {
      "index": 5
     }
    }
   },
   {
-   "name": "skin_gedney",
+   "name": "face_dark",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
      "index": 6
-    }
-   }
-  },
-  {
-   "name": "skin_lake",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
+    },
+    "metallicRoughnessTexture": {
      "index": 7
     }
    }
   },
   {
-   "name": "skin_lean",
+   "name": "face_dyer",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
      "index": 8
-    }
-   }
-  },
-  {
-   "name": "skin_old",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
+    },
+    "metallicRoughnessTexture": {
      "index": 9
     }
    }
   },
   {
-   "name": "skin_pabodie",
+   "name": "face_gedney",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
      "index": 10
-    }
-   }
-  },
-  {
-   "name": "eyes_brown",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
+    },
+    "metallicRoughnessTexture": {
      "index": 11
     }
    }
   },
   {
-   "name": "eyes_blue",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 12
-    }
-   }
-  },
-  {
-   "name": "eyes_grey",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 13
-    }
-   }
-  },
-  {
-   "name": "eyes_green",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 14
-    }
-   }
-  },
-  {
-   "name": "teeth",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 15
-    }
-   }
-  },
-  {
-   "name": "lashes",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 16
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
-   "name": "brows_eyebrow002",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 17
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
-   "name": "brows_eyebrow004",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 18
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
-   "name": "brows_eyebrow006",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 19
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
-   "name": "brows_eyebrow008",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 20
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
-   "name": "brows_eyebrow010",
-   "pbrMetallicRoughness": {
-    "baseColorTexture": {
-     "index": 21
-    }
-   },
-   "alphaMode": "BLEND"
-  },
-  {
    "name": "face_lake",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
-     "index": 22
+     "index": 12
     },
     "metallicRoughnessTexture": {
-     "index": 23
+     "index": 13
     }
    }
   },
@@ -432,9 +267,74 @@
    "name": "face_lakearms",
    "pbrMetallicRoughness": {
     "baseColorTexture": {
-     "index": 24
+     "index": 14
     },
     "metallicRoughnessTexture": {
+     "index": 15
+    }
+   }
+  },
+  {
+   "name": "face_lean",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 16
+    },
+    "metallicRoughnessTexture": {
+     "index": 17
+    }
+   }
+  },
+  {
+   "name": "face_old",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 18
+    },
+    "metallicRoughnessTexture": {
+     "index": 19
+    }
+   }
+  },
+  {
+   "name": "face_pabodie",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 20
+    },
+    "metallicRoughnessTexture": {
+     "index": 21
+    }
+   }
+  },
+  {
+   "name": "eyes_blue",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 22
+    }
+   }
+  },
+  {
+   "name": "eyes_brown",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 23
+    }
+   }
+  },
+  {
+   "name": "eyes_green",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 24
+    }
+   }
+  },
+  {
+   "name": "eyes_grey",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
      "index": 25
     }
    }
@@ -446,6 +346,23 @@
      "index": 26
     }
    }
+  },
+  {
+   "name": "teeth",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 27
+    }
+   }
+  },
+  {
+   "name": "lashes",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 28
+    }
+   },
+   "alphaMode": "BLEND"
   }
  ],
  "textures": [
@@ -556,6 +473,14 @@
   {
    "source": 26,
    "sampler": 0
+  },
+  {
+   "source": 27,
+   "sampler": 0
+  },
+  {
+   "source": 28,
+   "sampler": 0
   }
  ],
  "images": [
@@ -566,64 +491,34 @@
    "uri": "reliefs.jpg"
   },
   {
-   "uri": "skin_broad.jpg"
+   "uri": "face_broad.jpg"
   },
   {
-   "uri": "skin_danforth.jpg"
+   "uri": "relief_broad.jpg"
   },
   {
-   "uri": "skin_dark.jpg"
+   "uri": "face_danforth.jpg"
   },
   {
-   "uri": "skin_dyer.jpg"
+   "uri": "relief_danforth.jpg"
   },
   {
-   "uri": "skin_gedney.jpg"
+   "uri": "face_dark.jpg"
   },
   {
-   "uri": "skin_lake.jpg"
+   "uri": "relief_dark.jpg"
   },
   {
-   "uri": "skin_lean.jpg"
+   "uri": "face_dyer.jpg"
   },
   {
-   "uri": "skin_old.jpg"
+   "uri": "relief_dyer.jpg"
   },
   {
-   "uri": "skin_pabodie.jpg"
+   "uri": "face_gedney.jpg"
   },
   {
-   "uri": "eyes_brown.jpg"
-  },
-  {
-   "uri": "eyes_blue.jpg"
-  },
-  {
-   "uri": "eyes_grey.jpg"
-  },
-  {
-   "uri": "eyes_green.jpg"
-  },
-  {
-   "uri": "teeth.jpg"
-  },
-  {
-   "uri": "lashes.png"
-  },
-  {
-   "uri": "brows_eyebrow002.png"
-  },
-  {
-   "uri": "brows_eyebrow004.png"
-  },
-  {
-   "uri": "brows_eyebrow006.png"
-  },
-  {
-   "uri": "brows_eyebrow008.png"
-  },
-  {
-   "uri": "brows_eyebrow010.png"
+   "uri": "relief_gedney.jpg"
   },
   {
    "uri": "face_lake.jpg"
@@ -638,7 +533,43 @@
    "uri": "relief_lakearms.jpg"
   },
   {
+   "uri": "face_lean.jpg"
+  },
+  {
+   "uri": "relief_lean.jpg"
+  },
+  {
+   "uri": "face_old.jpg"
+  },
+  {
+   "uri": "relief_old.jpg"
+  },
+  {
+   "uri": "face_pabodie.jpg"
+  },
+  {
+   "uri": "relief_pabodie.jpg"
+  },
+  {
+   "uri": "eyes_blue.jpg"
+  },
+  {
+   "uri": "eyes_brown.jpg"
+  },
+  {
+   "uri": "eyes_green.jpg"
+  },
+  {
+   "uri": "eyes_grey.jpg"
+  },
+  {
    "uri": "eyes_lake.jpg"
+  },
+  {
+   "uri": "teeth.jpg"
+  },
+  {
+   "uri": "lashes.png"
   }
  ],
  "samplers": [

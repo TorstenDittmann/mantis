@@ -30,9 +30,14 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
     public override void Tick(World world)
     {
         base.Tick(world); var eye = world.Hero.Eye; float far = Length(eye - Head); Vector3? watch = Watch ?? (far < 7 ? eye : null);
-        _motion.Tick(new(Feet, Yaw, Doing, Since, watch, Dead, far < 4 ? Fond : 0), at => world.Level.Floor(at, .5f, 1));
+        // Nobody told it anything: it sits, lies down, sniffs, listens, and turns a little to where it likes to look. Only the picture knows, the rules see it stand.
+        bool free = Doing == null && !Foe && !Dead && Speed < .05f && Arrived && Whom == null; _still = free ? _still + 1 : 0; if (_still > 50 && far > 3.4f) { int turn = (world.Tick + _seed * 97) / (430 + _seed % 5 * 60); if (turn != _turned) (_turned, _mood, _began) = (turn, Moods[(turn * 7 + _seed) % Moods.Length], 0); _began++; } else (_mood, _turned) = (null, -1);
+        float lean = _still > 50 ? ((_seed * 13 + Math.Max(0, _turned) * 5) % 11 - 5) * .11f : 0; _lean += (lean - _lean) * .03f;
+        _motion.Tick(new(Feet, Yaw + _lean, _mood ?? Doing, _mood != null ? _began : Since, watch, Dead, far < 4 ? Fond : 0), at => world.Level.Floor(at, .5f, 1));
     }
     public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Jolt(hit.Way); _blood = Math.Min(1, _blood + .5f); return felt; }
+
+    private static readonly string?[] Moods = [null, "sit", "lie", null, "sniff", "sit", "listen", "lie", null, "sit"]; private string? _mood; private int _still, _turned = -1, _began; private float _lean;
 
     // ---- How it looks
 

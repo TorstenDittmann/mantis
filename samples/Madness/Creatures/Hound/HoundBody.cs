@@ -93,25 +93,29 @@ internal static class HoundBody
         body.Clay(chops, chin, (p, n) => { return new(p.Z < -.56f && n.Y > .45f ? -1 : 0, 0, 0, 1); });
         for (int s = 0; s < 2; s++)
         {
-            int side = s; Vector3 S(Vector3 v) => Side(v, side); Ball(S(EyeAt), .0150f, Skull, 2); Ball(S(new(.0065f, .762f, -.738f)), .0135f, Skull, 1);
+            int side = s; Vector3 S(Vector3 v) => Side(v, side); Ball(S(EyeAt), .0132f, Skull, 2);
+            // One nose with two holes in it.
+            if (side == 0) body.Sheet(24, 16, true, (u, v) => { var (s2, c2) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); float x = c2 * b, y = s2 * b; return new Vector3(x * .0185f * (1 + .22f * y), .7625f + y * .0135f, -.7375f + a * .0125f - .0025f * (1 - x * x)); }, (_, _) => new(Skull, 1), (u, v, p) => new(p.X / .0185f * .5f + .5f, (p.Y - .7625f) / .0135f * .5f + .5f, 1, 2), new(.03f, .03f), true);
+            // The lower lid does not move.
+            var low = Quaternion.CreateFromAxisAngle(Vector3.UnitX, -.50f); body.Sheet(12, 6, false, (u, v) => { var (sin, cos) = SinCos(PI * (u * 1.10f - .05f)); var (up, flat) = SinCos(v * PI * .5f); return S(EyeAt) + Vector3.Transform(new Vector3(cos * flat * (side == 0 ? 1 : -1), -up, -sin * flat), low) * .0146f; }, (_, _) => new(Skull, 1), (u, v, p) => new(Coat(S(EyeAt) with { Y = EyeAt.Y + .012f }).X, side == 0 ? 1 : 0, 0, Grain.Smooth(.2f, .5f, v)), new(.03f, .02f), side == 0);
             // A lid is the upper half of a shell around the eye. It turns down to shut it.
-            body.Sheet(12, 6, false, (u, v) => { var (sin, cos) = SinCos(PI * (u * 1.10f - .05f)); var (up, flat) = SinCos(v * PI * .5f); return S(EyeAt) + new Vector3(cos * flat * (side == 0 ? 1 : -1), up, -sin * flat) * .0166f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(Coat(S(EyeAt) with { Y = EyeAt.Y + .012f }).X, side == 0 ? 1 : 0, 0, Grain.Smooth(.1f, .35f, v)), new(.03f, .02f), side == 1);
+            body.Sheet(12, 6, false, (u, v) => { var (sin, cos) = SinCos(PI * (u * 1.10f - .05f)); var (up, flat) = SinCos(v * PI * .5f); return S(EyeAt) + new Vector3(cos * flat * (side == 0 ? 1 : -1), up, -sin * flat) * .0149f; }, (_, _) => new(Lid + side, 1), (u, v, p) => new(Coat(S(EyeAt) with { Y = EyeAt.Y + .012f }).X, side == 0 ? 1 : 0, 0, Grain.Smooth(.1f, .35f, v)), new(.03f, .02f), side == 1);
             // The ear: a cupped leaf with a back and an inside.
             for (int f = 0; f < 2; f++) { int face = f; body.Sheet(10, 10, false, (u, v) => Leaf(side, u, v, face), (_, _) => new(Ear + side, 1), (u, v, p) => new(face == 0 ? 1 : .25f, face == 0 ? side == 0 ? 1 : .5f : .1f, 0, face == 0 ? 1 : .55f), new(.05f, .09f), (side == 0) == (face == 0)); }
-            for (int t = 0; t < 5; t++) { float z = -.722f + t * .018f, x = .019f + t * .0022f, big = t == 1 ? .016f : .006f; Tooth(S(new(x, .737f, z)), -big, Skull); Tooth(S(new(x - .003f, .716f, z + .006f)), big * .85f, Jaw); }
+            for (int t = 0; t < 5; t++) { float z = -.722f + t * .018f, x = .019f + t * .0022f, big = t == 1 ? .016f : .006f; Tooth(S(new(x - .004f, .737f, z)), -big, Skull); Tooth(S(new(x - .0095f, .714f, z + .010f)), big * .8f, Jaw); }
         }
         body.Sheet(10, 10, true, (u, v) => { var (s, c) = SinCos(u * Tau); float w = Sin(Math.Min(1, v * 1.02f + .04f) * PI * .93f); return new(c * .0135f * (.35f + .65f * w), .7265f + s * .0035f * w + .004f * Sin(v * PI), -.56f - v * .135f); }, (_, _) => new(Jaw, 1), (_, _, _) => new(0, 0, 3, 1.3f), new(.03f, .13f), true);
         var tufts = new List<(Vector3[], float, Vector4, ElderFlesh.Hold)>(hairs);
-        void Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false)
+        void Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false, bool face = false)
         {
             foreach (var (p, n, dice) in Sculpt.Scatter(on, count))
             {
-                if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.722f || p.Z < -.56f && p.Y < .742f && Abs(n.Y) > .35f) continue; if (Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)) < .0175f) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
-                var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Fur(p, n) * (.75f + .5f * (dice * 13 % 1)), lift = p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
-                var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (length < .022f ? .62f : 1), new(c.X, c.Y, dice, 0), hold));
+                if (face && (p.Z > -.49f || p.Y < .68f || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.722f || p.Z < -.56f && p.Y < .742f && Abs(n.Y) > .35f) continue; if (Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)) < (face ? .0178f : .0185f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
+                var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Fur(p, n) * (.75f + .5f * (dice * 13 % 1)), lift = face ? .46f : p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
+                var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
             }
         }
-        Grow(clay, hide, hairs); Grow(clay, hide, hairs * 2, true); Grow(chops, chin, hairs / 16);
+        Grow(clay, hide, hairs); Grow(clay, hide, hairs * 2, true); Grow(chops, chin, hairs / 16); if (hairs > 20000) Grow(clay, hide, hairs * 9, true, true);
         for (int s = 0; s < 2; s++) for (int i = 0; i < hairs / 14; i++)
         {
             float u = (i * .7548777f) % 1, v = (i * .5698403f) % 1, dice = (i * .381966f + v * 7) % 1; int inside = i % 3 == 0 ? 1 : 0; var p = Leaf(s, u, v * .97f, inside); var up = Vector3.Normalize(Leaf(s, u * .8f + .1f, Math.Min(1, v + .12f), inside) - Leaf(s, u, v, inside) + new Vector3(0, .004f, 0));
