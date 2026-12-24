@@ -32,6 +32,37 @@ public sealed class BodyIkTests
             [new(0, 0, 0, 0, Vector4.UnitX)], [clip]);
     }
 
+    [Fact]
+    public void ARigNeedsNoMesh()
+    {
+        var skinned = Rig();
+        var bare = new SkinnedModel([.. skinned.Bones], [.. skinned.Clips]);
+        Assert.Empty(bare.Parts);
+        Assert.Equal(0, bare.VertexCount);
+        Assert.Throws<InvalidOperationException>(() => bare.Mesh);
+        Assert.Throws<ArgumentException>(() => new SkinnedModel([]));
+        Assert.Throws<ArgumentException>(() => new SkinnedModel([], [.. skinned.Bones], []));
+
+        IkGoal[] goals = [new(LeftFoot, new(.15f, .3f, .2f)), new(RightHand, new(-.3f, 1.2f, .4f))];
+        SkinPose[] poses = [skinned.CreatePose(), bare.CreatePose(), bare.CreatePose(SkinningMode.Gpu)];
+        foreach (var pose in poses)
+        {
+            Solver(pose.Model).Solve(pose.Model.Bones.ToArray(), pose, Matrix4x4.Identity, goals);
+            pose.Sample("idle", 0);
+            Solver(pose.Model).Solve(pose.Model.Bones.ToArray(), pose, Matrix4x4.Identity, goals);
+        }
+        for (int i = 0; i < bare.Bones.Count; i++)
+        {
+            Assert.Equal(poses[0].BoneWorld(i), poses[1].BoneWorld(i));
+            Assert.Equal(poses[0].BoneWorld(i), poses[2].BoneWorld(i));
+        }
+        Assert.Equal(Enumerable.Range(0, bare.Bones.Count).Min(i => poses[1].BoneWorld(i).M42), poses[1].Min.Y);
+        var scene = new Scene();
+        poses[1].AddTo(scene, Matrix4x4.Identity, Vector4.One);
+        Assert.Empty(scene.Batches);
+        Assert.Throws<InvalidOperationException>(() => poses[1].Mesh);
+    }
+
     private static BodyIk Solver(SkinnedModel rig, float unit = 1, bool zUp = false)
     {
         var turn = zUp ? Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2) : Quaternion.Identity;

@@ -132,6 +132,8 @@ internal static partial class Program
                     }
                 break;
             case "rim": Field(new Puff(new(0, 1.35f, 0), 2, new(.5f, .05f, .05f), 1, time / 6)); break;
+            case "wide": Field(new Puff(new(0, 1.35f, 0), 3, new(.5f, .05f, .05f), 1, .4f, Height: 1)); break;
+            case "tall": Field(new Puff(new(0, 1.35f, 0), .8f, new(.5f, .05f, .05f), 1, .4f, Height: 2.4f)); break;
             case "haze": Loose(Haze, 1, new(-1.6f, 0, 0)); Loose(Haze, 2, new(1.6f, 0, 0)); break;
             case "blast": Blast(Explosion, new Vector3(0, 0, 0)); break;
             case "sparks": Blast(Sparks, new(-1.5f, .6f, 0), new(1.5f, .6f, 0)); break;

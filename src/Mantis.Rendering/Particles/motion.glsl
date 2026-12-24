@@ -7,8 +7,8 @@
 //   2: constant acceleration (gravity plus drag times wind), age at the first contact
 //   3: velocity after the contact, end color packed as three squared bytes
 // i.instance: start color and size.
-// drift: drag per second, opacity exponent (negative in a PuffField, whose puffs never bounce and keep their cover
-// in column 3), stretch seconds and lighting (0 glows, 1 is lit). Puffs and haze
+// drift: drag per second, opacity exponent (negative in a PuffField, whose puffs never bounce and keep their cover,
+// width and height in column 3, and in i.instance.w how thick they are as seen from the eye), stretch seconds and lighting (0 glows, 1 is lit). Puffs and haze
 // (puff.glsl, haze.glsl) read noise cells across a puff in place of the lighting.
 // ground: unit normal and offset of the collision plane, zero without a collision.
 // grow, wane: size and opacity multipliers at ages 0, 1/3, 2/3 and 1 of the lifetime.
@@ -97,8 +97,16 @@ void vertex(inout Vertex v, VertexInput i) {
     size *= shrink;
     stretch *= shrink;
     opacity *= smoothstep(.3, 1., range / max(size, 1e-6));
-#endif
+    float wide = size, tall = size + stretch;
+    if (drift.y < 0. && s[3].y != s[3].z) {
+        // Wider or higher than a ball, around a vertical axis. The more it is seen from above, the rounder it looks.
+        wide = s[3].y * shrink;
+        tall = length(vec2(s[3].z * length(forward.xz), s[3].y * forward.y)) * shrink;
+    }
+    v.position = p + right * (i.local.x * wide) + up * (i.local.y * tall);
+#else
     v.position = p + right * (i.local.x * size) + up * (i.local.y * (size + stretch));
+#endif
     // A rounded normal, so lit particles shade like small puffs.
     v.normal = normalize(right * i.local.x + up * i.local.y - forward * .6);
     v.color = vec4(color * opacity, opacity);

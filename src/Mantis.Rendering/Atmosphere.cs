@@ -227,6 +227,8 @@ public sealed class AtmosphereBuffer
     /// every ray, see <see cref="PhaseOf"/>.
     /// </summary>
     public const int PassOffset = Floats - 1;
+    /// <summary>Offset of the channels of <see cref="ResolveEffect.AtDistance"/>, zero to blend the effect before the fog.</summary>
+    public const int SmokeOffset = SunOffset + 3;
     public float[] Data { get; } = new float[Floats];
     private readonly FogVolumeSlots _volumes = new();
     /// <summary>True when the last update found Scene.Atmosphere.</summary>
@@ -253,7 +255,7 @@ public sealed class AtmosphereBuffer
         Write(48, new Vector4(fog.SunIntensity, fog.LocalLights, fog.Steps, 0));
         _volumes.Update(scene, fog);
         Write(52, new Vector4(fog.Ambient, _volumes.Count));
-        Write(SunOffset, new Vector4(scene.SunLight, 0));
+        Write(SunOffset, new Vector4(scene.SunLight, scene.Resolve?.DistanceLayer ?? 0));
         if (fog.Clouds is { Coverage: > 0, Density: > 0 } c) UpdateClouds(scene, c, sun, fog.Height);
         for (int i = 0; i < _volumes.Count; i++)
         {
