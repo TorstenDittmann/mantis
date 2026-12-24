@@ -56,6 +56,7 @@ public sealed partial class ProjectGame
                 return Scene;
             }
             _land.Draw(_canvas, game);
+            Homestead.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)

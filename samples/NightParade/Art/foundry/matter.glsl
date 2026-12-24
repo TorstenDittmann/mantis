@@ -55,9 +55,11 @@ void surface(inout Surface s, SurfaceInput i) {
     // Moss begins in hollows of what looks up and stays damp, and grows into cushions.
     float moss = 0.;
     if (state.z > 0.) {
-        float lump = cloud(at.xz * 5.7 + at.y * 4.1 + 9.), tuft = noise2(at.xz * 260. + at.y * 190.) * .6 + noise2(at.xz * 90. + at.y * 70.) * .4;
-        moss = smoothstep(1.02 - .62 * state.z, 1.12 - .62 * state.z, lump * .75 + .38 * (1. - hollow) + .28 * (n.y * .5 + .5) + .10 * tuft + .10 * (1. - open));
-        color = mix(color, mix(vec3(.020, .032, .008), vec3(.105, .135, .030), tuft * (.5 + .7 * lump)), moss * .94); rough = mix(rough, .95, moss); metal *= 1. - moss; s.specular = 1. - .7 * moss;
+        float lump = cloud(at.xz * 3.7 + at.y * 2.9 + 9.), fine = cloud(at.xz * 17. + at.y * 13.), tuft = noise2(at.xz * 260. + at.y * 190.) * .6 + noise2(at.xz * 90. + at.y * 70.) * .4;
+        float damp = clamp(state.z * (.30 + 1.25 * cloud(at.xz * .55 + at.y * .4 + 31.)) * (1.7 - 1.05 * open), 0., 1.), top = n.y * .5 + .5;
+        float where_ = .52 * lump + .30 * fine + .30 * (1. - hollow) + .22 * top + .12 * tuft; moss = smoothstep(1.06 - .72 * damp, 1.34 - .72 * damp, where_);
+        vec3 green = mix(vec3(.030, .036, .010), mix(vec3(.105, .115, .030), vec3(.135, .120, .045), fine), tuft * (.45 + .8 * lump));
+        color = mix(color, green, moss * .92); rough = mix(rough, .95, moss); metal *= 1. - moss; s.specular = 1. - .7 * moss;
         bend = mix(bend, vec3(tuft - .5, 0., noise2(at.zx * 230. + at.y * 210.) - .5) * 1.1, moss * .8);
     }
 
