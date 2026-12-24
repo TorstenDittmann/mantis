@@ -26,6 +26,12 @@ void surface(inout Surface s, SurfaceInput i) {
         if (i.color.w < .5) c = vec3(.1, .02, .02);
         rough = .045;
     }
-    else if (t > .5) { float grain = noise2(i.uv * 620.); c = vec3(.014, .012, .012) * (.6 + .8 * grain); rough = .28 + .2 * grain; }
+    else if (t > .5) {
+        // Leather of small round pebbles with a wet film in the grooves.
+        vec2 a = i.uv * 620., f = fract(a) - .5, o = floor(a); float near = 1.; vec2 way = vec2(0.);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 k = vec2(x, y); vec2 d = k + .7 * (vec2(noise2((o + k) * 17.3), noise2((o + k) * 23.9 + 7.)) - .5) - f; float l = length(d); if (l < near) { near = l; way = d; } }
+        c = mix(vec3(.020, .017, .017), vec3(.006, .005, .005), smoothstep(.25, .6, near)); rough = mix(.42, .30, smoothstep(.3, .6, near));
+        n = normalize(n + vec3(-way.x, -way.y, 0.) * .55 * smoothstep(.1, .5, near));
+    }
     s.baseColor = c; s.roughness = rough; s.metallic = 0.; s.normal = n; s.occlusion = 1.;
 }

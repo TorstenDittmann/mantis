@@ -10,7 +10,7 @@ using Bone = Mantis.Rendering.Bone;
 internal static class DogLook
 {
     private static readonly Assets Store = Assets.Load(typeof(DogLook).Assembly);
-    private static ShaderMaterial Skin => field ??= Store.Surface("hounds_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f) { Scatter = new(.35f, .12f, .08f), ScatterDepth = .004f }, new MaterialState { Blend = MaterialBlend.Opaque });
+    public static ShaderMaterial Skin => field ??= Store.Surface("hounds_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .7f) { Scatter = new(.35f, .12f, .08f), ScatterDepth = .004f }, new MaterialState { Blend = MaterialBlend.Opaque });
     private static ShaderMaterial Fur => field ??= Store.Surface("hounds_fur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f) { Hair = new HairShading(Depth: .016f, Backlight: .7f, Upright: true) });
     private static ShaderMaterial Hair => field ??= Store.Surface("hounds_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .45f) { Hair = new HairShading(Depth: .016f, Backlight: .8f) });
 
@@ -18,7 +18,7 @@ internal static class DogLook
     /// <summary>0 for a dog one can touch, 1 across a clearing, 2 far off.</summary>
     public static SkinnedModel Model(int level) => Models[level] ??= DogBody.Build(Skin, Fur, Hair, level switch
     {
-        0 => new(.0120f, .0030f, .0056f, 14, 19000, .0008f),
+        0 => new(.0120f, .0030f, .0044f, 13, 19000, .0008f),
         1 => new(.0170f, .0060f, .0110f, 7, 5000, .0017f),
         _ => new(.0260f, .0120f, .0200f, 3, 700, .0060f)
     });
@@ -38,6 +38,7 @@ internal sealed class DogSight(DogMotion motion)
         if (level < 0) level = DogLook.Level(Vector3.Distance(at + new Vector3(0, .4f, 0), eye));
         var pose = _poses[level] ??= DogLook.Model(level).CreatePose(SkinningMode.Gpu); pose.Blend(motion.Before, motion.Bones, blend); int first = scene.Batches.Count;
         pose.AddTo(scene, Matrix4x4.CreateRotationY(-(from.Turn + turn * blend)) * Matrix4x4.CreateTranslation(at), new(0, Wet, Blood, motion.Bristle));
-        for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
+        // The skin alone casts the shadow. Hairs are thinner than a texel of the map and only leave specks.
+        for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id, Passes = scene.Batches[i].Mesh.Shading != DogLook.Skin ? scene.Batches[i].Passes & ~RenderPass.Shadow : scene.Batches[i].Passes };
     }
 }

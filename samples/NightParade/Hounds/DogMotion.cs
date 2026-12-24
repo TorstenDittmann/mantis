@@ -39,9 +39,9 @@ internal struct DogPose
         var p = Stand; float beat = t * (1 + own * .1f) + own * 3;
         switch (act)
         {
-            case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .17f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
-            case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .05f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
-            case "sleep": p.Heart = -.312f; p.Fore = .10f; p.ForeFlat = 1; p.Hind = .08f; p.HindFlat = 1; p.Curl = .6f; p.Neck = -.10f; p.Nose = -.20f; p.Shut = 1; p.Ears = .3f; p.Tail = .3f; p.Wag = 0; break;
+            case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .32f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
+            case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
+            case "sleep": p.Heart = -.308f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .19f; p.HindFlat = 1; p.Apart = .03f; p.Curl = .22f; p.Neck = -.16f; p.Nose = -.10f; p.Tilt = .22f; p.Look = .25f; p.Shut = 1; p.Ears = .35f; p.Tail = .85f; p.Wag = 0; break;
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":
                 p.Heart = -.045f; p.Rise = -.26f; p.Loin = .02f; p.Neck = -.74f + .05f * Sin(beat * 2.3f); p.Nose = -.92f + .07f * Sin(beat * 13) * Smooth(-.2f, .5f, Sin(beat * 2.1f));
@@ -267,10 +267,12 @@ internal sealed class DogMotion(int seed = 0)
             float reach = Math.Clamp(-(paw.Z - j[3].Z), -.3f, .3f); if (fore) from += new Vector3(0, .02f * Abs(reach), -reach * .22f); else from.Z -= reach * .08f;
             float held = fore && s == 1 ? p.Lift : 0; if (held > 0) { paw = Vector3.Lerp(paw, from + Way(yaw, 0) * .075f + new Vector3(0, -.175f, 0), held); air = Max(air, held * .9f); }
             // Wrist and hock fold in the air, stretch behind when they push off, and lie down with a dog that rests.
-            var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f - reach * .55f * (1 - air) + push * -.6f + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
+            var bone = Side(j[2] - j[3], s); float push = Max(0, -reach) * (1 - air), fold = fore ? air * (step < .55f || held > 0 ? 1.15f : .5f) - reach * .55f * (1 - air) + flat * 1.50f : -air * .30f + reach * 1.5f * (1 - air) + flat * 1.25f; fold = fore ? -fold : fold; if (fore) fold = held > 0 || air > 0 || flat > 0 ? fold : reach * .5f;
             var x = Right(yaw); var tip = Quaternion.CreateFromAxisAngle(x, fore ? Math.Clamp(fold, -1.7f, .5f) * -1 * (flat > .3f ? 1 : -1) : fold); var wrist = paw + Vector3.Transform(Vector3.Transform(bone, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)), tip);
             if (flat < .5f) wrist.Y = Max(wrist.Y, ground + .05f);
-            var pole = fore ? -Way(yaw, 0) + new Vector3(outward * .20f, -.15f, 0) : Way(yaw, .15f) + Right(yaw) * outward * (.15f + .55f * flat); float upper = Vector3.Distance(j[0], j[1]), lower = Vector3.Distance(j[1], j[2]); var knee = Knee(from, wrist, upper, lower, pole);
+            var pole = fore ? -Way(yaw, 0) + new Vector3(outward * .20f, -.15f, 0) : Way(yaw, .15f + .55f * flat) + Right(yaw) * outward * (.15f + .30f * flat); float upper = Vector3.Distance(j[0], j[1]), lower = Vector3.Distance(j[1], j[2]); var knee = Knee(from, wrist, upper, lower, pole);
+            // A knee never rises to the hip of a dog that stands on it. The shin gives a little instead.
+            if (!fore && flat < .3f) { var d = knee - from; float low = -.075f, y = d.Y; float over = y - low; if (over > -.03f) { y = low - .03f + .03f * (1 - Exp(-(over + .03f) / .03f)); var level = new Vector2(d.X, d.Z); level *= Sqrt(Max(0, upper * upper - y * y)) / Max(.001f, level.Length()); knee = Vector3.Lerp(knee, from + new Vector3(level.X, y, level.Y), 1 - flat / .3f); } }
             if (flat > .3f) knee.Y = Max(knee.Y, ground + .035f);
             int b = Leg + l * 4; Set(b, Frame(from, knee, x), 1, Vector3.Distance(from, knee) / upper); Set(b + 1, Frame(knee, wrist, x), 1, Vector3.Distance(knee, wrist) / lower); Set(b + 2, Frame(wrist, paw, x), 1, Vector3.Distance(wrist, paw) / Vector3.Distance(j[2], j[3]));
             var toes = Vector3.Transform(j[4] - j[3], Quaternion.CreateFromAxisAngle(Vector3.UnitX, -air * (fore ? 1.0f : .8f) - push * .5f)); toes = Vector3.Transform(toes, Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw)); Set(b + 3, Frame(paw, paw + toes, x));

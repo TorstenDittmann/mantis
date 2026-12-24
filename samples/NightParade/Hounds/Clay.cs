@@ -76,8 +76,10 @@ internal sealed class Clay
     public Vector3 Onto(Vector3 p) { for (int k = 0; k < 6; k++) p -= Normal(p) * Distance(p); return p; }
 
     /// <summary>The bones that hold a point of the skin, and the way its hair lies there.</summary>
-    public (Hold Hold, Vector3 Flow) At(Vector3 p, float spread = .018f)
+    public (Hold Hold, Vector3 Flow) At(Vector3 p)
     {
+        // Over the thighs and the shoulders lies loose skin that many bones pull at.
+        float spread = float.Lerp(.018f, .036f, Grain.Smooth(.30f, .39f, p.Y) * Max(Grain.Smooth(.04f, .14f, p.Z), .5f * Grain.Smooth(-.10f, -.18f, p.Z) * Grain.Smooth(.45f, .40f, p.Y)));
         Span<(int Bone, float Much)> best = stackalloc (int, float)[4]; best.Clear();
         float near = 1e9f; var flow = Vector3.Zero;
         foreach (var l in _lumps) if (!l.Cut) near = Min(near, Far(l, p));
@@ -85,6 +87,8 @@ internal sealed class Clay
         {
             if (l.Cut) continue;
             float much = Exp(-(Far(l, p) - near) / spread);
+            // The top of the thigh is flesh of the rump: it follows the leg only a little, or the knee would lift a crest on the flank.
+            if (l.Bone is DogBody.Leg + 8 or DogBody.Leg + 12) much *= float.Lerp(.12f, 1, Grain.Smooth(.40f, .29f, p.Y));
             if (much < .02f) continue;
             flow += l.Flow * much;
             int at = -1;
@@ -163,10 +167,10 @@ internal sealed class Flesh
     }
 
     public void Add(Vertex v, in Hold hold) { _vertices.Add(v); _weights.Add(Weigh(hold)); }
-    public void Clay(Clay clay, Hide hide, Func<Vector3, Vector3, Vector4> paint)
+    public void Clay(Clay clay, Hide hide, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector2>? uv = null)
     {
         uint first = (uint)_vertices.Count;
-        for (int i = 0; i < hide.At.Length; i++) { var p = hide.At[i]; Add(new(p, hide.Normal[i], paint(p, hide.Normal[i]), new(p.Z, p.Y)), clay.At(p).Hold); }
+        for (int i = 0; i < hide.At.Length; i++) { var p = hide.At[i]; Add(new(p, hide.Normal[i], paint(p, hide.Normal[i]), uv?.Invoke(p) ?? new(p.Z, p.Y)), clay.At(p).Hold); }
         foreach (uint i in hide.Faces) _indices.Add(first + i);
     }
 
