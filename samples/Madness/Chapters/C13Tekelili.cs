@@ -111,12 +111,13 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         Penguin? close = null; var hand = w.Level.Add(new("push", flock.Home, "Push it away", x => { if (close is not { } bird) return; var way = Exact.Direction(x.Hero.Yaw, 0); bird.Go(2.8f, bird.Feet + way * 4, P + new Vector3(way.X > 0 ? 5.5f : -5.5f, 0, way.Z > 0 ? 8 : -9)); x.Say("squawk", bird.Head, way, 1, bird.Id); }) { Again = true, Reach = 1.6f });
         me._each = x =>
         {
-            close = null; float near = 1e9f; foreach (var bird in flock.Birds) if (!bird.Dead && bird.Arrived && Exact.Length(bird.Feet - x.Hero.Feet) is var far && far < near) (close, near) = (bird, far); if (close != null) hand.At = close.Feet + new Vector3(0, .9f, 0);
+            // He does what the player does with his light.
+            Danforth(x).Lit = x.Hero.Lit; close = null; float near = 1e9f; foreach (var bird in flock.Birds) if (!bird.Dead && bird.Arrived && Exact.Length(bird.Feet - x.Hero.Feet) is var far && far < near) (close, near) = (bird, far); if (close != null) hand.At = close.Feet + new Vector3(0, .9f, 0);
             // They stop while it is among them, and make room for it.
             if (moves && !flock.Hushed) gone = MathF.Min(1, gone + World.Dt / 22); var home = Exact.Lerp(P + new Vector3(3, 0, -3), P + new Vector3(.8f, 0, 7.5f), gone); if (x.Find<Shoggoth>("it") is { } it && home - it.Feet is var off && Exact.Length(off with { Y = 0 }) is var gap && gap is < 4 and > .1f) home += Exact.Scale(off with { Y = 0 }, (4 - gap) / gap);
             flock.Home = new(Math.Clamp(home.X, P.X - 5, P.X + 5), P.Y, Math.Clamp(home.Z, P.Z - 8, P.Z + 8.5f)); return true;
         };
-        var it = It(w, Home.At(Home.Length - 24), North).Rest(); it.Lantern = 1; w.Say("piping", it.Feet, default, 1, "it"); w.Aim("Put out the light. Hide among the birds", P + new Vector3(2.6f, 0, -2.6f), way: [P + new Vector3(4.6f, 0, -6)]); yield return w.After(1.5f); it.Go(3.4f, Chase.Along(Home, Home.Near(it.Feet).S, Home.Length, 2));
+        var it = It(w, Home.At(Home.Length - 24), North).Rest(); it.Lantern = .055f; w.Say("piping", it.Feet, default, 1, "it"); w.Aim("Put out the light. Hide among the birds", P + new Vector3(2.6f, 0, -2.6f), way: [P + new Vector3(4.6f, 0, -6)]); yield return w.After(1.5f); it.Go(3.4f, Chase.Along(Home, Home.Near(it.Feet).S, Home.Length, 2));
         // It goes past them and stays before the way out. Then it looks elsewhere, and the birds begin to move.
         yield return () => it.Arrived; chase.Prowls = it; yield return () => chase.Looked > Chase.Barred || Out.Near(w.Hero.Feet).S > 6 && Out.Near(w.Hero.Feet).Off < 3;
         moves = true; w.Aim("The way out is not polished. Go with the birds", Out.At(6), way: [P + new Vector3(2.5f, 0, 2), P + new Vector3(1, 0, 8)]);
@@ -125,7 +126,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Roof(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f, Dark = 0 }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
+        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = Danforth(w).Lit = true; me._each = null; w.Blow(w.Air with { Mist = .35f, Dark = 0 }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
         for (int i = 0; i < 3 && chase.Shut < 0; i++)
         {
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
