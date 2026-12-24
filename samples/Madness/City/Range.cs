@@ -18,7 +18,7 @@ internal static class Range
     /// <summary>The city stands on a plateau 20,000 feet above the sea.</summary>
     public const float Plateau = 20000 * Foot - Sea;
     /// <summary>Where the plane lands on the far side: a smooth snowfield above the city.</summary>
-    public static readonly Vector3 Landing = new(3000, Plateau + 62, -28700);
+    public static readonly Vector3 Landing = new(3000, Plateau + 62, -25200);
     /// <summary>The peaks rise more than 34,000 feet above the sea.</summary>
     public const float Peaks = 34000 * Foot - Sea;
     /// <summary>Snow does not cling to the rock above 21,000 feet.</summary>
@@ -51,21 +51,21 @@ internal static class Range
     }
 
     /// <summary>How far a place is from the middle of the old river, in metres, and how far it lies up the stream. The river ran out of the plateau into the mountains, about a mile to the left of the pass.</summary>
-    public static float River(float x, float z) { float along = -28000 - z; return MathF.Abs(x - (780 + 420 * (Noise(along / 1900, 3.5f) - .5f) * Smooth(0, 1500, along) + 2600 * (Noise(along / 8200, 9.5f) - .5f) * Smooth(1000, 7000, along))); }
+    public static float River(float x, float z) { float along = -24500 - z; return MathF.Abs(x - (780 + 420 * (Noise(along / 1900, 3.5f) - .5f) * Smooth(0, 1500, along) + 2600 * (Noise(along / 8200, 9.5f) - .5f) * Smooth(1000, 7000, along))); }
 
     /// <summary>The ice of the plateau between the buildings: long swells, the bed of the river, and land that rises again toward the far mountains.</summary>
     private static float Ice(float x, float z)
     {
-        float far = Smooth(-29900, -32500, z); if (far <= 0 && z > -28000) return 0;
-        float swell = 46 * (Noise(x / 2300, z / 2300) - .5f) + 16 * (Noise(x / 700 + 5, z / 700) - .5f), bed = 1 - Smooth(90, 260, River(x, z)); return far * swell - 13 * bed * Smooth(-28000, -28900, z) + 260 * Smooth(-60000, -90000, z);
+        float far = Smooth(-26400, -29000, z); if (far <= 0 && z > -24500) return 0;
+        float swell = 120 * (Noise(x / 2600, z / 2600) - .5f) + 16 * (Noise(x / 700 + 5, z / 700) - .5f), bed = 1 - Smooth(90, 260, River(x, z)); return far * swell - 13 * bed * Smooth(-24500, -25400, z) + 5 * (Noise(x / 210 + 3, z / 90) - .5f) * Smooth(-24500, -25000, z) + 260 * Smooth(-60000, -90000, z);
     }
 
     /// <summary>Height of the land over the camp.</summary>
     public static float Height(float x, float z)
     {
-        float height = Worn(x, z); if (z < -27800) height += Ice(x, z);
+        float height = Worn(x, z); if (z < -24300) height += Ice(x, z);
         // What the grid is too coarse for: gullies and ribs in the steep rock.
-        if (z < -4500 && z > -28500)
+        if (z < -4500 && z > -26500)
         {
             float slope = MathF.Min(1, (MathF.Abs(Worn(x + 30, z) - height) + MathF.Abs(Worn(x, z + 30) - height)) / 45) - .25f;
             if (slope > 0) { float rib = 0, much = 1, size = 1 / 150f; for (int i = 0; i < 4; i++) { float n = 2 * Noise(x * size + 31 * i, z * size - 17 * i) - 1; rib += much * (.5f - MathF.Abs(n)); size *= 2.1f; much *= .5f; } height += slope * 34 * rib; }

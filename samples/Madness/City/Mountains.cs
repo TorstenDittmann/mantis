@@ -65,7 +65,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         }
     }
 
-    private void Prepare() => _look ??= Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Stone.Map("cliff")).With("cdsnow", Stone.Map("snow"));
+    private void Prepare() => _look ??= Rock(origin);
+    /// <summary>The rock and snow of the range for a chapter with this origin. The uv of a mesh say how open a place is and how far it stands out.</summary>
+    public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Stone.Map("cliff")).With("cdsnow", Stone.Map("snow"));
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
     public override IEnumerable<float> Load(World world)
