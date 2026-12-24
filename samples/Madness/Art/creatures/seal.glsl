@@ -15,7 +15,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (kind == 4.) { s.baseColor = vec3(.42, .38, .30); s.roughness = .4; s.normal = n; return; }
     if (kind == 2.) { s.baseColor = vec3(.030, .026, .022); s.roughness = .3; s.normal = n; return; }
     // Hair lies backward, an inch long, in locks that are wet at the root. Along z it changes slowly, across the body quickly.
-    vec2 flat_ = vec2(p.z, atan(p.x, p.y - .22) * .34); if (kind == 1.) flat_ = vec2(p.y * 2., p.z * .4 + p.x); float strand = noise2(vec2(p.z * 26. + 3. * noise2(flat_ * 30.), flat_.y * 620.)), lock = noise2(vec2(p.z * 13., flat_.y * 95. + 2. * noise2(flat_ * 11.))), broad = noise2(flat_ * 3.4 + own * 30.), fine = noise2(flat_ * 210.);
+    vec2 flat_ = vec2(p.z, atan(p.x, p.y - mix(.22, .085, smoothstep(.35, 1.12, p.z))) * .34); if (kind == 1.) flat_ = vec2(p.y * 2., p.z * .4 + p.x); float strand = noise2(vec2(p.z * 26. + 3. * noise2(flat_ * 30.), flat_.y * 620.)), lock = noise2(vec2(p.z * 13., flat_.y * 95. + 2. * noise2(flat_ * 11.))), broad = noise2(flat_ * 3.4 + own * 30.), fine = noise2(flat_ * 210.);
     float belly = smoothstep(.30, .10, p.y + .07 * (noise2(flat_ * 9. + own * 7.) - .5)) * smoothstep(-1.30, -1.15, p.z), face = smoothstep(-1.02, -1.16, p.z);
     vec3 dark = mix(vec3(.060, .058, .058), vec3(.115, .105, .095), broad), light = mix(vec3(.30, .275, .235), vec3(.44, .41, .35), broad); vec3 back = mix(dark, light * .62, spots(flat_ + own * 5., .042, .42) * (1. - .7 * face)); vec3 under = mix(light, dark * 1.3, spots(flat_ * 1.1 + own * 9., .055, .42) * .85); vec3 c = mix(back, under, belly);
     // Around the mouth it is pale, above the eyes there are two pale crescents, and the edge of the lids is black.
