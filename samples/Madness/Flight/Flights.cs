@@ -92,7 +92,7 @@ internal static class Flights
     /// </summary>
     public static IEnumerable<Func<bool>> City(World w)
     {
-        w.Play("city", 1); w.Blow(w.Air with { Wind = new(4, 0), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high); Vector3[] way = [gap + new Vector3(0, 200, -1200), Over(-900, 3000, 520), Over(-1300, -900, 75), Over(-1000, -3600, 70)];
+        w.Play("city", 1); w.Blow(w.Air with { Wind = new(4, 0), Gusts = .2f }, 6); w.Rest(); var gap = Lip; var land = Snowfield; var fly = w.Role as Fly; Vector3 Over(float x, float z, float high) => Above(w, land.X + x, land.Z + z, high); Vector3[] way = [gap + new Vector3(0, 160, -1200), gap + new Vector3(100, -20, -1900), Over(-900, 3000, 520), Over(-1300, -900, 75), Over(-1000, -3600, 70)];
         if (fly == null) w.Be(fly = new Fly(way, Pace) { Sea = Sea7, Ceiling = Top, Fuel = .4f, Endurance = 2600, Stays = true }, cut: true); else fly.Send(w, way);
         while (!fly.Past(.12f)()) { fly.Plane.Soft = MathF.Max(0, fly.Plane.Soft - .06f); yield return w.After(.25f); } fly.Plane.Soft = 0; fly.Loose = [];
         fly.Sights = [(Above(w, land.X - 1500, land.Z - 1500, 40), 130, "the ramparts"), (Above(w, land.X - 950, land.Z - 2700, 60), 150, "the round tower"), (Above(w, land.X - 1500, land.Z - 3900, 20), 170, "the dry river")];
