@@ -134,6 +134,10 @@ Each report represents one browser draw. `simulationMs` accumulates simulation a
 
 The browser runs the desktop's C# renderer, so a report has the same fields as the native `lastFrame`, without `sceneMs`. The browser host does not request timestamp queries yet: `gpuStatus` is `unavailable` and `gpuMs` is null. Omit `profile=1` for regular play.
 
+## Windows on a sleeping display
+
+Without display sync, a window whose screen is in standby can wait 475 to 870 ms for its next image, as measured on Windows with an RTX 5050 laptop. The [frame trace](frame-traces.md) counts that as `acquire`. Nothing is wrong with the game, but the averages of the run are useless. Keep the screen awake while you measure, or measure offscreen with `mantis benchmark`.
+
 ## Vertex reuse
 
 The GPU keeps the results of recently shaded vertices and reuses them when the next triangle shares a vertex. Meshes from exporters and generators often list triangles in an order that defeats this, so the same vertex is shaded two or three times. The desktop and browser hosts therefore upload the index buffer of each lit 3D mesh with at least 64 triangles in vertex cache order. They use Tom Forsyth's linear-speed algorithm. Every triangle keeps its corners and winding, and the mesh's own `Indices` array does not change.

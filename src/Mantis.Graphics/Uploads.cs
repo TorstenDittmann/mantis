@@ -113,8 +113,10 @@ public partial class GpuHost
             (plan.Has(FrameStage.Depth) || plan.Has(FrameStage.Shadow) || _motionActive || scene.LocalLights.Length > 0);
         // Meshes can share vertices, so learn what all of them need before the first one is queued.
         if (CompactGeometry) foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches)) RequirePrecision(batch.Mesh);
-        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        for (int index = 0; index < batches.Length; index++)
         {
+            ref readonly var batch = ref batches[index];
             var (mesh, instances) = batch;
             if (instances.Length == 0 || mesh.IndexCount == 0)
                 continue;
@@ -124,7 +126,7 @@ public partial class GpuHost
             if (batch.Resident is { } page && GpuDriven && CullInstances)
             {
                 int start = _residentFrame.Count;
-                PrepareResidents(scene, batch, page);
+                PrepareResidents(scene, batch, page, _sunReach[index]);
                 if (start != _residentFrame.Count) Queue(page.Blocks);
                 for (int i = start; i < _residentFrame.Count; i++)
                 {

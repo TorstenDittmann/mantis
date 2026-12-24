@@ -301,6 +301,7 @@ public partial class GpuHost : IDisposable
         for (int i = 0; i < _cascades.Count; i++)
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
                 scene.SunShadows!.LodTexelError);
+        ReachCascades(scene);
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
@@ -788,10 +789,14 @@ public partial class GpuHost : IDisposable
         // Surface and unlit functions read the camera depth and the opaque copy only in the main
         // transparent pass, where both hold the finished opaque world.
         _surfaceInputs = new Vector4(softPass && _sceneDepth != 0 ? 1 : 0, softPass && _sampleRefraction ? 1 : 0, 0, 0);
-        int index = -1;
-        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        // A cascade looks only at the batches that can reach it, and the other passes leave out pure shadow casters.
+        var chosen = cascade >= 0 ? _cascadeCasters[cascade] : required != RenderPass.Shadow || camera ? _shownBatches : null;
+        int listed = chosen?.Count ?? batches.Length;
+        for (int at = 0; at < listed; at++)
         {
-            index++;
+            int index = chosen == null ? at : chosen[at];
+            ref readonly var batch = ref batches[index];
             if (camera && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
             if (fogDepth ? (batch.Passes & RenderPass.Color) == 0
                 : (batch.Passes & required) == 0 || camera && (batch.Passes & RenderPass.Color) == 0) continue;
@@ -825,11 +830,9 @@ public partial class GpuHost : IDisposable
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
                 continue;
-            // A sun cascade draws only the batches that cast into it.
-            if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
             // So does a local light with a caster mask.
             if (localTile >= 0 && (batch.Layers & castLayers) == 0) continue;
-            if (shadow && !camera && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
+            if (shadow && !camera && cascade < 0 && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
             {
                 CulledInstances += instances.Length;
                 continue;

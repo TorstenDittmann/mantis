@@ -90,7 +90,7 @@ public partial class GpuHost
         ResidentVisible = ShadowVisible = null;
     }
 
-    private void PrepareResidents(Scene scene, in Batch batch, ResidentPage page)
+    private void PrepareResidents(Scene scene, in Batch batch, ResidentPage page, int cascades)
     {
         if ((batch.Passes & RenderPass.Color) != 0)
         {
@@ -102,7 +102,7 @@ public partial class GpuHost
         if (_cascades.Count == 0)
             PrepareResident(scene, batch, page, 0, light.LightViewProjection);
         for (int i = 0; i < _cascades.Count; i++)
-            if ((batch.ShadowCascades & (1 << i)) != 0)
+            if ((cascades & (1 << i)) != 0)
                 PrepareResident(scene, batch, page, i, _cascades.Matrix(i));
         foreach (int tile in _localRedraws)
             PrepareResident(scene, batch, page, SunShadows.MaxCascades + tile, _localLights.Matrix(tile));
