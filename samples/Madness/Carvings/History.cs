@@ -43,8 +43,8 @@ internal abstract class History(Vector3 origin) : Role
     protected virtual Vector3 Disturb(World world, Vector3 from, Vector3 way) => from + Scale(way, 30);
     protected abstract PlayerCommand Think(World world);
 
-    public override void Begin(World world) { world.Hero.Lit = false; Enter(world, Studio.History?.Split(':') is [_, var at] ? int.Parse(at) : 0); }
-    protected void Enter(World world, int stage) { (Stage, Since, Life, Charge, Down, _knock, _drift, _swoop, _hurt) = (stage, 0, 1, 5, -1, default, default, 0, 0); if (stage >= Stages) { Over = true; return; } Set(world, stage); }
+    public override void Begin(World world) { world.Hero.Lit = false; Enter(world, Studio.History?.Split(':') is [_, var at] && int.TryParse(at, out int stage) ? stage : 0); }
+    protected void Enter(World world, int stage) { if (stage >= Stages) { Over = true; return; } (Stage, Since, Life, Charge, Down, _knock, _drift, _swoop, _hurt) = (stage, 0, 1, 5, -1, default, default, 0, 0); Set(world, stage); }
     protected void Next(World world) { world.Say("history", world.Hero.Eye, strength: (Stage + 1f) / Stages, what: GetType().Name.ToLowerInvariant()); Enter(world, Stage + 1); }
     protected void Stand(World world, Vector3 at, double yaw) { world.Hero.Place(world, O + at, yaw); _eye = Tall; world.Hero.Eye = world.Hero.Feet + new Vector3(0, Tall, 0); }
 
@@ -148,9 +148,17 @@ internal abstract class History(Vector3 origin) : Role
 }
 
 /// <summary>The places of the four histories. They lie far below the halls, where nobody sees them.</summary>
-internal sealed class Memory : Place
+/// <param name="walls">The large walls in the halls that tell a history: which one, the lower left corner, and the yaw of whoever looks at it.</param>
+internal sealed class Memory(params (string History, Vector3 Low, float Yaw)[] walls) : Place
 {
     public static readonly Vector3 Rebellion = new(1200, -200, 0), Coming = new(2400, -200, 0), Wars = new(3600, -200, 0), Cold = new(4800, -200, 0);
+    private Batch[]? _walls;
     public override void Lay(World world, Level level) => MantisProject.Rebellion.Lay(level, Rebellion);
-    public override void Tick(World world) { if (Studio.History is { } which && world.Tick == 2 && world.Role is Walk) world.Be(new Remember(which.Split(':')[0])); }
+    public override void Tick(World world)
+    {
+        // MAD_HISTORY=coming:2 begins at a stage, and MAD_HISTORY=coming:wall stands before the wall and goes in through it.
+        if (Studio.History is not { } which || world.Tick != 2 || world.Role is not Walk) return;
+        string name = which.Split(':')[0]; if (which.EndsWith(":wall") && walls.FirstOrDefault(w => w.History == name) is { History: not null } wall) { var (s, c) = SinCos(wall.Yaw); var middle = wall.Low + new Vector3(c * 2.74f, 1.4f, s * 2.74f); world.Hero.Place(world, middle + new Vector3(-s * 2.5f, -1.4f, c * 2.5f), wall.Yaw + .12); world.Be(new Remember(name, middle)); return; }
+        world.Be(new Remember(name)); }
+    public override void Draw(Scene scene, World world, in Sight sight) { _walls ??= [.. walls.SelectMany(w => Relief.Wall(w.History, w.Low, w.Yaw))]; foreach (var wall in _walls) scene.Batches.Add(wall); }
 }

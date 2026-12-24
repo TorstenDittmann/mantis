@@ -4,6 +4,7 @@
 //   course  first row, metres to shift by, how many rows follow each other, how deep a cut may be compared to two inches
 //   finish  1 with the photographed stone, metres of its repeat, how much paint is left, how much is imitation
 // The sheet has eight rows of 8 x 1 courses. Its first picture holds slopes, its second height, openness and paint.
+// Globals: stirs is a place where the carving wakes and how much, swing moves the torches for the shadows alone, and carries the time.
 const float COURSE = .9144, DEEP = .055;
 
 // Where a point of the wall lies on the sheet.
@@ -34,10 +35,11 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), side = normalize(cross(vec3(0., 1., 0.), n)), up = cross(n, side);
     mat3 wall = mat3(side, up, n);
     vec2 uv = i.uv, sheet = vec2(1. / (8. * COURSE), -1. / (8. * COURSE)), gx = dFdx(uv) * sheet, gy = dFdy(uv) * sheet;
-    vec3 eye = i.view * wall; float far = distance(cameraPosition(), i.position), deep = DEEP * course.w;
+    vec3 eye = i.view * wall; float far = distance(cameraPosition(), i.position), woken = stirs.w * (1. - smoothstep(.3, 1.9, distance(stirs.xyz, i.position))), deep = DEEP * course.w * (1. + 1.4 * woken);
     float jitter = hash21(gl_FragCoord.xy);
 
     // Down the ray in steps, more of them the flatter it comes, then two cuts between the last two.
+    uv += woken * .030 * vec2(sin(i.uv.y * 8. + swing.w * 2.1) + .5 * sin(i.uv.x * 5. - swing.w * 1.3), .7 * sin(i.uv.x * 6.5 + swing.w * 1.7));
     vec2 p = uv; float h = 1.;
     if (far < 26.) {
         vec2 way = -eye.xy / max(eye.z, .10) * deep; float count = floor(mix(44., 14., clamp(eye.z, 0., 1.)) * (far < 9. ? 1. : .5)), last = 0., before = 0.;
@@ -68,7 +70,9 @@ void surface(inout Surface s, SurfaceInput i) {
     float open = data.g; tone *= mix(.42, 1.06, open); tone = mix(tone, tone * vec3(1.16, 1.13, 1.08) + .012, smoothstep(.25, .8, bump.y) * .55);
 
     vec3 point = i.position - i.view * 0. + side * (p.x - uv.x) + up * (p.y - uv.y) - n * deep * (1. - h);
-    vec2 a = reach(lampone, point, p, h, wall, s.normal, gx, gy, jitter, deep), b = reach(lamptwo, point, p, h, wall, s.normal, gx, gy, jitter, deep);
+    vec2 a = reach(vec4(lampone.xyz + swing.xyz * woken, lampone.w), point, p, h, wall, s.normal, gx, gy, jitter, deep), b = reach(vec4(lamptwo.xyz + swing.xyz * woken, lamptwo.w), point, p, h, wall, s.normal, gx, gy, jitter, deep);
+    // Old paint comes back into the stone.
+    if (woken > 0.) { float hue = noise2(uv * 2.2 + 5.); vec3 paint = mix(vec3(.62, .20, .10), mix(vec3(.13, .34, .30), vec3(.66, .46, .14), smoothstep(.5, .7, hue)), smoothstep(.3, .5, hue)); tone = mix(tone, paint * (.35 + dot(tone, vec3(1.4))), woken * .75 * smoothstep(.12, .5, data.r)); }
     float all = a.x + b.x; if (all > 0.) { float lit = (a.y + b.y + all * .015) / all; tone *= lit; s.specular *= lit; }
 
     s.baseColor = tone; s.roughness = mix(.92, .74, smoothstep(.55, .95, data.r) * open); s.occlusion = open; s.specular *= .6;

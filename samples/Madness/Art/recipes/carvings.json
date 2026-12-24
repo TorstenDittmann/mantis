@@ -23,6 +23,18 @@
       0,
       0,
       0
+    ],
+    "stirs": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "swing": [
+      0,
+      0,
+      0,
+      0
     ]
   },
   "surfaces": {
@@ -57,5 +69,51 @@
     "copies": [
       "carving_copy"
     ]
+  },
+  "screens": {
+    "carving_passage": {
+      "source": "carvings/passage.glsl",
+      "parameters": {
+        "ahead": [
+          0,
+          0,
+          -1,
+          0
+        ],
+        "aside": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "above": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "plane": [
+          0,
+          0,
+          1,
+          -1
+        ],
+        "spot": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "finish": [
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      "textures": {
+        "past": "color"
+      }
+    }
   }
 }

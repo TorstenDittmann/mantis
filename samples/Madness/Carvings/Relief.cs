@@ -30,13 +30,23 @@ internal static class Relief
     /// <summary>Forget the pictures, when their group has been unloaded.</summary>
     public static void Forget() => Made.Clear();
 
+    /// <summary>Where a carving wakes, and how much from 0 to 1. There its figures move and the old paint comes back.</summary>
+    public static Vector4 Stirs { get; set; }
+    /// <summary>How far the shadows think the torch is from where it really is, and the time in seconds.</summary>
+    public static Vector4 Swing { get; set; }
+    /// <summary>A large wall that tells one history, three courses high, with its lower left corner at <paramref name="low"/>. <paramref name="yaw"/> is the way you look at it.</summary>
+    public static IEnumerable<Batch> Wall(string history, Vector3 low, float yaw, float metres = 6 * Course)
+    {
+        for (int i = 0; i < 3; i++) if (Band("story", i * 2 + (history == "wars" ? 1 : 0), metres, history) is { } band) yield return new(Panel(metres, Course, band), [new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(low + new Vector3(0, i * Course, 0)), Vector4.One)]) { Id = "relief" };
+    }
+
     private static MaterialGlobals? _globals;
     /// <summary>Tell the reliefs where the torches are, so that figures throw shadows inside the cut. Call it when all lamps are in the scene.</summary>
     public static void Light(Scene scene, Vector3 eye)
     {
-        if (!Stock.Core.Metadata.Any(a => a.Id == "carving_band") && !Stock.Core.Groups.Contains("carvings")) return; _globals ??= Stock.Core.CreateGlobals(); var one = default(Vector4); var two = default(Vector4); float best = 0, next = 0;
+        if (!Stock.Core.Metadata.Any(a => a.Id == "carving_band") && !Stock.Core.Groups.Contains("carvings")) return; var all = scene.Globals ?? (_globals ??= Stock.Core.CreateGlobals()); var one = default(Vector4); var two = default(Vector4); float best = 0, next = 0;
         foreach (var lamp in scene.LocalLights) { float power = MathF.Max(lamp.Intensity.X, MathF.Max(lamp.Intensity.Y, lamp.Intensity.Z)), weight = power / (4 + Vector3.DistanceSquared(lamp.Position, eye)); var put = new Vector4(lamp.Position, power); if (weight > best) (two, next, one, best) = (one, best, put, weight); else if (weight > next) (two, next) = (put, weight); }
-        _globals["lampone"] = one; _globals["lamptwo"] = two; scene.Globals = _globals;
+        all["lampone"] = one; all["lamptwo"] = two; all["stirs"] = Stirs; all["swing"] = Swing; scene.Globals = all;
     }
 
     /// <summary>A flat piece of wall for a course, standing at the origin and looking along +Z, for turntables and tests.</summary>
