@@ -186,6 +186,26 @@ public sealed class BreakablesTests
     }
 
     [Fact]
+    public void RingsShowMoreOfTheColorAndMapsNeedNoSecondCoordinates()
+    {
+        var (behind, _) = Fracture.Cut(ConvexHull.Ellipsoid(Vector3.One), default, Vector3.UnitZ)!.Value;
+        var maps = new SurfaceMaps(new TextureMap(Atlas.White));
+        // Only the rind is green, which one ring would blend over the whole face.
+        var look = Flesh with { Color = p => p.Length() > .95f ? new(0, 1, 0, 1) : new(1, 0, 0, 1), Maps = maps };
+        Mesh plain = CutGeometry.Mesh(Ball(), behind.Hull, look).Inside!, ringed = CutGeometry.Mesh(Ball(), behind.Hull, look with { Rings = 10 }).Inside!;
+        Assert.Single(plain.Vertices, v => v.Color.X > 0);
+        Assert.Equal(9 * (plain.Vertices.Length - 1) + 1, ringed.Vertices.Count(v => v.Color.X > 0));
+        Assert.Equal(19 * plain.Indices.Length, ringed.Indices.Length);
+        Assert.All(ringed.Vertices, v => Assert.Equal(Vector3.UnitZ, v.Normal));
+        Assert.Same(maps, ringed.Maps);
+        Assert.Equal(ringed.Vertices.Length, ringed.Uv1!.Length);
+        Assert.Null(CutGeometry.Mesh(Ball(), behind.Hull, Flesh).Inside!.Uv1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Flesh with { Rings = 0 });
+        // Without a color there is nothing more to show.
+        Assert.Equal(plain.Indices.Length, CutGeometry.Mesh(Ball(), behind.Hull, Flesh with { Rings = 10 }).Inside!.Indices.Length);
+    }
+
+    [Fact]
     public void AStaticPillarKeepsItsFootAndDropsTheRest()
     {
         var solids = new Breakables(World());
