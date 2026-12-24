@@ -46,7 +46,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float warm = slab ? 0. : i.color.g, cold = slab ? 0. : i.color.b; film = max(film, smoothstep(.34, .44, wet) * warm) * (1. - cold);
     float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
     color = mix(color, color * .55 + mix(vec3(.5), shine, .45) * vec3(.030, .040, .034), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
-    vec3 glow = vec3(.10, .42, .13) * film * warm * (.05 + .03 * sin(i.time * .9 + p.x + p.z)) * (.4 + .8 * lumps(p * 3.1 + 50.));
+    float ooze = lumps(p * 2.3 + vec3(0., i.time * .06, 0.)), lace = smoothstep(.13, .0, abs(ooze - .5)) * smoothstep(.25, .75, lumps(p * 5.7 + ooze * 4.));
+    vec3 glow = mix(vec3(.16, .30, .13), vec3(.24, .46, .20), lace) * film * warm * (.8 + .4 * sin(i.time * .9 + p.x + p.z)) * (.010 + .16 * lace);
     if (cold > .01) {
         // Hoarfrost, in ferns that end in a ragged line.
         float near2 = 1. - smoothstep(3., 9., distance(p, cameraPosition())), fern = lumps(p * 2.1 + 3.) * .5 + lumps(p * 7.3) * .3 + mix(.5, lumps(p * 29.), near2) * .2, ice = smoothstep(.0, .14 + .2 * (1. - near2), cold * 1.05 - fern * .95);

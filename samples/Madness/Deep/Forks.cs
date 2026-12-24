@@ -61,6 +61,10 @@ internal sealed class Forks
     public void Draw(Scene scene, in Sight sight)
     {
         var eye = sight.Eye; if (Burrows.Forks.Min(f => Vector3.DistanceSquared(f, eye)) > 45 * 45) return; if (_frost is { } frost) scene.Batches.Add(frost); if (_slime is { } slime) scene.Batches.Add(slime);
+        // The slime of a wrong mouth gives light from behind the next bend, so that they stand before it as shapes.
+        foreach (var path in Burrows.Wrong) if (Vector3.DistanceSquared(path.At(0), eye) < 30 * 30) sight.Lights.Add(LocalLight.Point(path.At(15.5f) + new Vector3(0, 2.4f, 0), new Vector3(.50f, .80f, .40f) * (34 + 6 * MathF.Sin(sight.Seconds * .9f)), 20) with { Scatter = .22f });
+        // The frost keeps a little light of its own, so that the mouth is there before the torch finds it.
+        foreach (float from in Homes) if (Vector3.DistanceSquared(Burrows.Home.At(from), eye) < 30 * 30) sight.Lights.Add(LocalLight.Point(Burrows.Home.At(from + 6.6f) + new Vector3(0, 2.4f, 0), new Vector3(.54f, .68f, .82f) * 4.5f, 8) with { Scatter = 0 });
         // Splinters of ice that the draught carries out of the way home. In the beam they are streaks.
         var flakes = new List<Instance>();
         foreach (float from in Homes)
