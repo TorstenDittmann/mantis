@@ -17,7 +17,7 @@ internal sealed class Dog(ProjectGame game)
     /// <summary>What it stares at, and what the hunter should look at.</summary>
     public Vector3 Eye;
     public float Gait, Low;
-    private float _speed, _side = 1;
+    private float _speed, _pace, _side = 1;
     private bool _waits;
     private int _still, _scent;
     /// <summary>Its body, as it is drawn. Nothing in the rules reads it.</summary>
@@ -52,13 +52,14 @@ internal sealed class Dog(ProjectGame game)
         var hunter = game.Hunter;
         var foe = game.Rival;
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
+        _pace = Mix(_pace, Far(hunter.Feet, hunter.FeetBefore) * 60, .06f);
         _still = _speed < .2f ? _still + 1 : 0;
         switch (Mood)
         {
             case Dogs.Away: return;
             case Dogs.Heel:
-                goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.3f) + Scale(hunter.Ahead, .9f);
-                want = Far(goal, Feet) is > .8f and var f ? MathF.Min(7, 1.5f + f * 1.6f) : 0;
+                goal = hunter.Feet + Scale(Right(hunter.Ahead), 1.25f) + Scale(hunter.Ahead, 1.5f + MathF.Min(1.6f, _pace * .4f));
+                want = Far(goal, Feet) is > .8f and var f ? MathF.Min(8.6f, 1.5f + f * 1.6f) : 0;
                 if (want == 0) Eye = game.Hunter.Feet + Scale(hunter.Ahead, 9);
                 break;
             case Dogs.Lead:
@@ -67,18 +68,19 @@ internal sealed class Dog(ProjectGame game)
                 var (next, lost) = game.Trail.Scent(Feet, hunter.Feet);
                 if (lost) { Go(Dogs.Lost); game.Cue("whine", Feet); break; }
                 if (next is not { } sign) { Go(Dogs.Heel); break; }
-                float ahead = Far(Feet, hunter.Feet);
+                // How far it leads along the way. Who runs past it gets overtaken again, and never leads it.
+                float ahead = Far(Feet, hunter.Feet), lead = game.Trail.Lead(Feet, hunter.Feet);
                 goal = game.Trail.Toward(Feet, sign);
                 // Too far ahead it stops, looks back, and after a while it comes to fetch you.
-                _waits = ahead > (_waits ? 9 : 13);
+                _waits = lead > (_waits ? 7 : 12) && ahead > 7;
                 float left = Far(Feet, sign);
-                if (_waits) { Eye = hunter.Feet; want = 0; if (_still > 200 && ahead > 11) { goal = hunter.Feet; want = 4; _waits = _still < 320; } }
+                if (_waits) { Eye = hunter.Feet; want = 0; if (_still > 200 && ahead > 10) { goal = hunter.Feet; want = 4; _waits = _still < 320; } }
                 else
                 {
                     // It sweeps from side to side over the trail, and stops for a breath where the scent is strong.
-                    if (left > 4) goal += Scale(Right(Unit(Flat(goal - Feet))), SinCos(Ticks * .055).Sin * 1.5f);
-                    if (_scent > 0) _scent--; else if (ahead > 5 && left > 5 && Ticks % 190 == 120) _scent = 38;
-                    Eye = goal; want = _scent > 0 ? .25f : ahead > 9 ? 1.9f : ahead > 5.5f ? 3 : 5.4f;
+                    if (left > 4 && lead > 3) goal += Scale(Right(Unit(Flat(goal - Feet))), SinCos(Ticks * .055).Sin * 1.5f);
+                    if (_scent > 0) _scent--; else if (lead > 6 && left > 5 && Ticks % 190 == 120) _scent = 38;
+                    Eye = goal; want = lead < 3.5f ? MathF.Min(8.6f, _pace + 3.4f) : _scent > 0 ? .25f : lead > 9 ? MathF.Max(1.7f, _pace * .8f) : MathF.Max(2.8f, _pace + .5f);
                 }
                 if (Ticks % 50 == 20 && want > 0) game.Cue("sniff", Feet, .5f);
                 if (Far(Feet, sign) < 1.4f) { Go(Dogs.Point); Eye = sign; game.Cue("bark", Feet, .9f); }
@@ -93,7 +95,7 @@ internal sealed class Dog(ProjectGame game)
                 goal = Feet + Scale(Right(Ahead), 2); want = Ticks % 120 < 60 ? 1.1f : 0;
                 if (Ticks % 200 == 100) game.Cue("whine", Feet, .7f);
                 if (!game.Trail.Scent(Feet, hunter.Feet).Lost) Go(Dogs.Lead);
-                else if (Far(Feet, hunter.Feet) > 12) { goal = hunter.Feet; want = 5; }
+                else if (Far(Feet, hunter.Feet) > 12) { goal = hunter.Feet; want = 8; }
                 break;
             case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
             case Dogs.Sit: Eye = hunter.Feet; break;
