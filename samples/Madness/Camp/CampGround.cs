@@ -257,8 +257,8 @@ internal sealed class CampGround : Place
     }
     private Mesh Block(int seed)
     {
-        // A box whose faces are not flat and whose edges have crumbled.
-        var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .012f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .009f * MathF.Sin(p.Z * 17 + p.X * 13 + seed) + .008f * MathF.Sin(p.Y * 23 + seed * 5 + p.X * 7), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, corner > .01f ? 1 : 0), v.UV); }).ToArray();
+        // The saw leaves flat faces. Only the edges have crumbled, and the picture lies elsewhere on every kind.
+        var (corners, order) = Rounded(new(.365f, WallPlan.Course / 2, WallPlan.Thick / 2), .035f); var points = corners.Select(v => { var p = v.Position; float dent = .004f * MathF.Sin(p.X * 9 + seed * 2 + p.Y * 4) + .003f * MathF.Sin(p.Z * 17 + p.X * 13 + seed), corner = MathF.Max(0, MathF.Abs(p.X) / .365f + MathF.Abs(p.Y) / .19f + MathF.Abs(p.Z) / .23f - 2.35f) * .06f * (.5f + Maker.Hash((int)(p.X * 9) + seed, (int)(p.Z * 9))); return new Vertex(p + v.Normal * dent - Vector3.Normalize(p) * corner, v.Normal, new(1, 1, 1, MathF.Max(MathF.Abs(v.Normal.X), MathF.Max(MathF.Abs(v.Normal.Y), MathF.Abs(v.Normal.Z))) < .97f || corner > .02f ? 1 : 0), v.UV + new Vector2(seed * 1.37f + v.Normal.X * .61f, seed * .83f + v.Normal.Z * .47f)); }).ToArray();
         return new(points, order) { Shading = CampLook.Of(Finish.Snow, _after) };
     }
     // A box with round edges from 288 triangles, because a camp has hundreds of them. Its points lie close together only where it bends.
