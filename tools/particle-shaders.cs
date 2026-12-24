@@ -79,6 +79,9 @@ var programs = new (string Folder, string Name, JsonObject Surface, string Licen
     ("Waters", "sea", Water("waves.glsl+medium.glsl+water.glsl", "waves.glsl+heave.glsl"), WaterLicense),
     ("Waters", "river", Water("waves.glsl+medium.glsl+water.glsl", "waves.glsl+heave.glsl", "RIVER"), WaterLicense),
     ("Waters", "below", Below(), WaterLicense),
+    ("Waters", "veil", Water("waves.glsl+medium.glsl+veil.glsl", "waves.glsl+drape.glsl"), WaterLicense),
+    ("Waters", "boil", Water("waves.glsl+boil.glsl", "waves.glsl+heave.glsl", "BOIL"), WaterLicense),
+    ("Waters", "lid", new JsonObject { ["source"] = "lid.glsl", ["lighting"] = "unlit" }, WaterLicense),
 };
 
 int status = 0;

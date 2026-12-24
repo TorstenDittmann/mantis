@@ -296,6 +296,9 @@ jobs:
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
+      - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/flood-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
