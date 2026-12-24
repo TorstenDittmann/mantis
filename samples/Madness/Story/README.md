@@ -76,3 +76,7 @@ Outside of play everything happens on a real notebook on a table. `Notebook` hol
 In play the book is not on the table. `Desk.Hold` holds it up in the scene itself, so the place lights it, its wind pulls at the leaves and its cold makes the hands shake. The world stands still meanwhile and only the weather goes on (`World.Idle`). With a burning torch, the torch hangs from a buttonhole and lights the page.
 
 What is written there comes from `Lines/Jottings.cs`: one short entry for each beat, `"chapter:beat"`, in the hand of whoever holds the book. A new one is written while the player looks.
+
+## Papers to find
+
+`Papers.cs` holds loose sheets that somebody left lying: Lake's list, the dog book, Atwood's page. A chapter lays them out with `new Papers((Paper.List, where, turn, "night.hauled"))` among its places. Each lies on whatever is below its spot. Whoever takes it holds it before the eyes in the light, wind and snow of the place, says one line, and the fact `read.list` is known. Keep a sheet shorter than what one reads in half a minute, and let its last line be the one that hurts. `MAD_READ=list@60` opens one.
