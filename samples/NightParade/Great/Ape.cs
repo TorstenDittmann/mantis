@@ -107,6 +107,8 @@ internal sealed class Ape : Foe
         Go(mood); Pose(1);
         Array.Copy(Body, Before, Bones);
         Motion.Cut(); Motion.Tick(this, Hunter.Eyes);
+        // After a rest its wounds are old ones.
+        if (Motion.Cuts.Count == 0) for (int i = 0; i < Bones; i++) if (Hurt[i] > 4) { Motion.Open((Part)i, Body[i].A + Scale(Ahead, Body[i].Radius * .8f), Hurt[i] * .6f); Motion.Cuts[^1].Age = 900; }
     }
 
     public void Go(Mood mood, int until = 0)
@@ -439,7 +441,7 @@ internal sealed class Ape : Foe
         else if (Open) d *= 1.3f;
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
-        Flinch(part, at, d);
+        Flinch(part, at, d); if (how != "stone") Motion.Open(part, at, d);
         Health = MathF.Max(Floor, Health - d);
         _game.Cue("flesh", at, MathF.Min(1.3f, .6f + d / 20));
         if (!lame && Lame) _game.Once("Its leg gives. It will not leap any more.");
@@ -532,16 +534,20 @@ internal sealed class Ape : Foe
         // Twist draws the right shoulder back, sway moves the weight to the right.
         float crouch = .30f, lean = .68f, chin = .2f, twist = .16f * step * walk, sway = .07f * step * walk;
         Vector3 right = new(.66f, .44f + breath + .10f * MathF.Max(0, step) * walk, .60f - .20f * step * walk), left = new(-.66f, .44f + breath + .10f * MathF.Max(0, -step) * walk, .60f + .20f * step * walk);
-        float quick = .16f, torso = 0;
+        float quick = .16f, torso = 0, nose = 0;
         switch (Mood)
         {
             case Mood.Prowl:
                 float stroll = Wave(_age, 60); (crouch, lean, chin, twist, sway) = (.95f, 1.05f, .3f, .22f * stroll, .06f * stroll); (right, left) = (new(.5f, .08f + .16f * MathF.Max(0, stroll), .8f - .2f * stroll), new(-.5f, .08f + .16f * MathF.Max(0, -stroll), .8f + .2f * stroll));
-                if (Far(Feet, Valley.Litter) < 2.3f)
+                if (_game.Chapter == Chapter.Litter && Far(Feet, Valley.Litter) < 2.6f)
                 {
-                    // One fist on the frame, the nose at the slats: three short breaths in, and then it holds still and looks.
-                    int smell = _age % 150; float sniff = smell < 66 ? Wave(smell, 22) : 0; (crouch, lean, chin, twist, sway) = (1.32f, .98f, .22f + .16f * sniff, smell > 90 ? -.22f : .12f, smell > 90 ? -.09f : .05f);
-                    (right, left) = (new(.48f, 1.30f, 1.22f), new(-.52f, .06f, .66f)); quick = .11f;
+                    // One fist on the frame and the nose at the slats: three short breaths in, and then it listens.
+                    int smell = _game.SmellTicks % 116; float sniff = smell > 50 ? Wave(smell, 22) : 0; (crouch, lean, chin, twist, sway) = (1.05f, .98f, .25f + .16f * sniff, .10f, .03f);
+                    (right, left) = (new(.46f, 1.20f, 1.62f), new(-.52f, .06f, .70f)); quick = .11f;
+                    if (_game.Smell == ProjectGame.Nose.Tries) { float knock = _game.SmellTicks % 58; right.Z = knock is > 30 and < 40 ? 1.35f : knock < 48 ? 1.68f : 1.6f; quick = knock is > 38 and < 44 ? .5f : .14f; }
+                    if (_game.Smell == ProjectGame.Nose.Breaks) { right = _game.SmellTicks < 10 ? new(.10f, 1.02f, 1.66f) : new(.62f, .95f, 1.28f); quick = _game.SmellTicks < 10 ? .5f : .2f; }
+                    if (_game.Smell == ProjectGame.Nose.Looks) { right = new(.55f, 1.38f, 1.62f); (chin, twist, sway) = (.32f, 0, 0); }
+                    nose = _game.Smell == ProjectGame.Nose.Looks ? 1 : _game.Smell == ProjectGame.Nose.Breaks ? Easing.Smooth((_game.SmellTicks - 26) / 54f) : 0;
                 }
                 break;
             case Mood.Rest: (crouch, lean, chin) = (1.35f, .75f, -.4f); (right, left) = (new(.3f, .5f, .6f), new(-.45f, .1f, .6f)); break;
@@ -640,6 +646,12 @@ internal sealed class Ape : Foe
         var up = Unit(Scale(Ahead, _lean.At) + Scale(side, _sway.At * .8f) + new Vector3(0, 1.05f - MathF.Abs(_lean.At) * .45f, 0));
         var chest = hips + Scale(up, .78f + breath);
         var skull = chest + Scale(Unit(Scale(Ahead, .75f) + Scale(across - side, .12f) + new Vector3(0, .55f + _chin.At * .6f, 0)), .5f);
+        if (nose > 0)
+        {
+            // Its eyes come down to the height of yours and into the gap.
+            var stop = _game.Hunter.Feet + Scale(_game.Through, 1.00f + .02f * breath) + new Vector3(0, 1.00f + breath * .3f, 0); var go = Scale(stop - skull, nose); float most = .62f; if (Length(go) > most) go = Scale(Unit(go), most);
+            hips += Scale(go, .8f); chest += go; skull += go;
+        }
         Body[(int)Part.Belly] = new(hips, Mix(hips, chest, .5f), .36f);
         Body[(int)Part.Chest] = new(chest, chest - Scale(up, .2f), .46f);
         Body[(int)Part.Head] = new(skull, skull + Scale(Unit(Scale(Ahead, .8f) + new Vector3(0, _chin.At * .5f - .15f, 0)), .16f), .25f);

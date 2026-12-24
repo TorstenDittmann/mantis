@@ -1,10 +1,10 @@
 {
   "surfaces": {
     "great_skin": {
-      "source": "great/skin.glsl"
+      "source": "great/skin.generated.glsl"
     },
     "great_hair": {
-      "source": "great/hair.glsl"
+      "source": "great/hair.generated.glsl"
     }
   }
 }

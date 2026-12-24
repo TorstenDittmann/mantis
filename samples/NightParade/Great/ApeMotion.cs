@@ -19,6 +19,24 @@ internal sealed class ApeMotion
     private const float HeadSize = 1.15f;
     private float _jaw = .05f, _lid = .5f; private int _blink = 90, _age; private readonly float[] _curl = [.5f, .5f]; private readonly Vector3[] _palm = [Vector3.UnitY, Vector3.UnitY], _lock = new Vector3[ManeChains * 2], _speed = new Vector3[ManeChains * 2]; private Vector2 _gaze; private Vector3 _belly, _bellySpeed; private bool _placed;
 
+    /// <summary>A cut that stays: where it is on its bone, how wide, and how old.</summary>
+    public sealed class Gash(int bone, Vector3 at, float wide)
+    {
+        public int Bone => bone; public float Wide = wide; public int Age; public Vector3 Place => at;
+        /// <summary>Its place in the world. The last number holds how wide it is, below one, and how far the blood has run, from 0 to 40.</summary>
+        public Vector4 Now(Joint[] bones, Vector3 middle) { var b = bones[bone]; return new(middle + b.Translation + Vector3.Transform(at, b.Rotation), Math.Clamp(Wide, .02f, .30f) + MathF.Floor(40 * (1 - Exp(-Age / 260f)))); }
+    }
+    public readonly List<Gash> Cuts = [];
+    private static int On(Part part) => part switch { Part.Head => Skull, Part.Chest => Chest, Part.Belly => Loin, Part.ArmL => Arm, Part.ForeL => Fore, Part.ArmR => Arm + 1, Part.ForeR => Fore + 1, Part.ThighL => Thigh, Part.ShinL => Shin, Part.ThighR => Thigh + 1, _ => Shin + 1 };
+
+    public void Open(Part part, Vector3 at, float force)
+    {
+        int bone = On(part); var local = Vector3.Transform(at - Now[bone].Translation, Quaternion.Conjugate(Now[bone].Rotation)); float wide = .035f + force * .0042f;
+        // A second cut in the same place makes the first one worse.
+        if (Cuts.Find(c => c.Bone == bone && Vector3.Distance(c.Place, local) < .09f) is { } old) { old.Wide = Min(.17f, old.Wide + wide * .5f); old.Age /= 2; return; }
+        Cuts.Add(new(bone, local, wide)); if (Cuts.Count > 14) Cuts.Remove(Cuts.MinBy(c => c.Wide)!);
+    }
+
     /// <summary>Begin anew after a jump to another place, so that no hair flies across the forest.</summary>
     public void Cut() => _placed = false;
 
@@ -35,7 +53,7 @@ internal sealed class ApeMotion
 
     public void Tick(Ape ape, Vector3 watch)
     {
-        Now.CopyTo(Was, 0); Face.CopyTo(FaceWas, 0); _age++;
+        Now.CopyTo(Was, 0); Face.CopyTo(FaceWas, 0); _age++; foreach (var c in Cuts) c.Age++;
         var body = ape.Body; Bone B(Part p) => body[(int)p];
         var ahead = ape.Ahead; var right = Exact.Right(ahead); Vector3 hips = B(Part.Belly).A, top = B(Part.Chest).A, up = Unit(top - hips, Vector3.UnitY), middle = Vector3.Lerp(hips, top, .5f);
         var across = Unit(B(Part.ArmR).A - B(Part.ArmL).A, right); var seat = Unit(B(Part.ThighR).A - B(Part.ThighL).A, right); var waist = Unit(across + seat, right);

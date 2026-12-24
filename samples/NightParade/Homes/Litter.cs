@@ -21,7 +21,12 @@ internal static class Litter
                 Vector3 On(float x, float y) => at + Vector3.Transform(new Vector3(x, y, .62f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn));
                 canvas.Box(new(.09f, 1.5f, .09f), On(.62f, .8f), c, turn);
                 // Slats with gaps to look and to stab through.
-                for (int i = -3; i <= 3; i++) canvas.Box(new(.055f, 1.25f, .025f), On(i * .165f, .78f), c, turn);
+                for (int i = -3; i <= 3; i++) if (i == 1 && side == game.Gap && game.Smell >= ProjectGame.Nose.Breaks)
+                    {
+                        // The bar that it broke: a stump above and one below, bent inward.
+                        canvas.Box(new(.055f, .30f, .025f), On(i * .165f, .30f), c, turn, .10f); canvas.Box(new(.050f, .20f, .025f), On(i * .165f, 1.33f), c, turn, -.12f);
+                    }
+                    else canvas.Box(new(.055f, 1.25f, .025f), On(i * .165f, .78f), c, turn);
                 canvas.Box(new(1.3f, .07f, .05f), On(0, .18f), c, turn); canvas.Box(new(1.3f, .07f, .05f), On(0, 1.42f), c, turn);
             }
             canvas.Box(new(1.55f, .08f, 1.55f), at + new Vector3(0, 1.55f, 0), c); canvas.Box(new(1.3f, .06f, 1.3f), at + new Vector3(0, .1f, 0), c); canvas.Box(new(.11f, .11f, 5), at + new Vector3(0, 1.68f, 0), c);
