@@ -12,7 +12,7 @@ static class Speech
     private readonly record struct Way(Place Place, double Loud);
     private static readonly Dictionary<string, Way> Ways = new()
     {
-        ["c04.page"] = new(Place.Page, -21), ["c04.knife"] = new(Place.Tent, -21), ["c04.brain"] = new(Place.Tent, -23), ["c04.alive"] = new(Place.Tent, -22), ["c04.flinch"] = new(Place.Tent, -20), ["c04.quiet"] = new(Place.Tent, -21), ["c04.fewer"] = new(Place.Open, -22),
+        ["c04.page"] = new(Place.Page, -21), ["c04.knife"] = new(Place.Tent, -21), ["c04.brain"] = new(Place.Tent, -23), ["c04.alive"] = new(Place.Tent, -22), ["c04.head"] = new(Place.Tent, -21), ["c04.wing"] = new(Place.Tent, -21), ["c04.under"] = new(Place.Tent, -22), ["c04.flinch"] = new(Place.Tent, -20), ["c04.quiet"] = new(Place.Tent, -21), ["c04.fewer"] = new(Place.Open, -22),
         ["c04.wind"] = new(Place.Open, -16), ["c04.barking"] = new(Place.Storm, -16), ["c04.rope"] = new(Place.Storm, -16), ["c04.empty"] = new(Place.Open, -22), ["c04.they"] = new(Place.Open, -22), ["c04.they.2"] = new(Place.Open, -13), ["c04.lake"] = new(Place.Open, -20), ["c04.last"] = new(Place.Open, -24), ["c04.dogs.3"] = new(Place.Open, -17),
     };
 
@@ -24,6 +24,14 @@ static class Speech
             string path = Path.Combine(takes, $"{id}.{take}.wav"); if (!File.Exists(path)) continue; string scene = id; while (!Ways.ContainsKey(scene) && scene.Count(c => c == '.') > 1) scene = scene[..scene.LastIndexOf('.')];
             var way = Ways.GetValueOrDefault(scene, new(Place.Open, -20)); book.Said($"say_{id}", d => Put(Trim(Tapes.File(path)), way.Place, d), way.Loud, 5, 32000);
         }
+    }
+
+    /// <summary>What comes out of a throat without words: every good take of a cry plays, so they are families like all other sounds.</summary>
+    public static void Cries(Book book, string here)
+    {
+        string list = Path.Combine(here, "voices", "cries.json"), takes = Path.Combine(Tapes.Folder, "..", "voice"); if (!File.Exists(list)) return;
+        foreach (var (family, files) in JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(list))!) if (files.All(f => File.Exists(Path.Combine(takes, f + ".wav"))))
+            book.Takes(family, files.Length, (k, d) => { var x = Trim(Tapes.File(Path.Combine(takes, files[k] + ".wav"))); return Put(x[..Min(x.Length, 2 * Dsp.Rate)].Fade(.004, .1), Place.Open, d).L; }, family.EndsWith("gasps") ? -23 : -17);
     }
 
     private static Stereo Put(double[] x, Place place, Dice dice)

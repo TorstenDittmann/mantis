@@ -32,9 +32,12 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     private static readonly Vector3[][] Loose = [[], [new(0, 5, -32), new(0, 5, -45)], [new(-8, 7, -66), new(8, 7, -78)], [new(-9, 8, -100), new(9, 8, -118), new(9, 8, -100), new(-9, 8, -118)], []];
     private static readonly Vector3 WheelWest = new(-12.8f, 1.3f, -76.6f), WheelEast = new(12.8f, 1.3f, -67.4f);
 
+    private static readonly (float X, float Z)[] Piers = [(-17, -98), (-17, -109), (-17, -120), (17, -98), (17, -109), (17, -120), (-9, -126), (0, -126), (9, -126)];
+    private static readonly List<(Vector3 Low, Vector3 High)> _blocks = []; private static (Vertex[], uint[])? _built;
+
     public static void Lay(Level level, Vector3 o)
     {
-        void B(float x0, float y0, float z0, float x1, float y1, float z1) => level.Stub(o + new Vector3(x0, y0, z0), o + new Vector3(x1, y1, z1));
+        _blocks.Clear(); _built = null; void B(float x0, float y0, float z0, float x1, float y1, float z1) { var (low, high) = (new Vector3(x0, y0, z0), new Vector3(x1, y1, z1)); level.Box(o + low, o + high); _blocks.Add((low, high)); }
         // A wall along Z or X with a doorway 5.2 wide and 5 high.
         void WallX(float z0, float z1, float west, float east, float high, bool door) { if (!door) { B(west, 0, z0, east, high, z1); return; } B(west, 0, z0, -2.6f, high, z1); B(2.6f, 0, z0, east, high, z1); B(-2.6f, 5, z0, 2.6f, high, z1); }
         void WallZ(float x0, float x1, float north, float south, float high, float door) { if (door == 0) { B(x0, 0, north, x1, high, south); return; } B(x0, 0, north, x1, high, door - 2.6f); B(x0, 0, door + 2.6f, x1, high, south); B(x0, 5, door - 2.6f, x1, high, door + 2.6f); }
@@ -48,6 +51,8 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
         B(-17.6f, -.6f, -104.4f, 17.6f, 0, -92); B(-17.6f, -.6f, -126.6f, 17.6f, 0, -113.6f); B(-17.6f, -.6f, -113.6f, -4.6f, 0, -104.4f); B(4.6f, -.6f, -113.6f, 17.6f, 0, -104.4f); B(-5, 0, -104.6f, 5, .9f, -104.2f); B(-5, 0, -113.8f, 5, .9f, -113.4f); B(-5, 0, -113.4f, -4.6f, .9f, -104.6f); B(4.6f, 0, -113.4f, 5, .9f, -104.6f);
         // A floor of the well, so that nobody falls for ever, and pillars to put between oneself and them.
         B(-5, -12, -114, 5, -11.4f, -104); foreach (float x in (float[])[-5.4f, 5.4f]) foreach (float z in (float[])[-65, -79]) B(x - .7f, 0, z - .7f, x + .7f, 8, z + .7f);
+        // Half pillars in the last hall carry the ribs of its roof.
+        foreach (var (x, z) in Piers) if (MathF.Abs(x) > 16) B(MathF.Min(x, x - MathF.Sign(x) * .55f), 0, z - .55f, MathF.Max(x, x - MathF.Sign(x) * .55f), 9, z + .55f); else B(x - .55f, 0, z, x + .55f, 9, z + .55f);
         level.Zones.Add(new("rebellion", o + new Vector3(-40, -14, -130), o + new Vector3(40, 12, 4), "sea") { Shelter = 1 });
     }
 
@@ -64,7 +69,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     private sealed class Friend(string id, Vector3 at, float yaw) { public string Id = id; public Vector3 At = at; public float Yaw = yaw; public bool Dead; public int Held; }
 
     private readonly List<Mass> _masses = []; private readonly List<Friend> _friends = []; private readonly Dictionary<string, int> _shut = []; private readonly bool[] _fallen = new bool[4]; private readonly List<(Vector3 At, int Since)> _rubble = [];
-    private bool _split, _turned, _out; private int _done, _tame; private float _west, _east; private int _kin = 3;
+    private bool _split, _turned, _out; private int _done, _tame; private float _west, _east, _raise, _raised, _still, _age, _aged; private int _kin = 3;
     protected override int Stages => 5;
     /// <summary>How many of the player's own kind live through it.</summary>
     public int Spared => _kin;
@@ -74,7 +79,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _masses.Clear(); _friends.Clear(); _rubble.Clear(); Array.Clear(_fallen); (_split, _turned, _out, _done, _tame, _west, _east) = (false, false, false, 0, 0, 0, 0); foreach (string door in Doors.Keys) if (_shut.Remove(door, out int body)) world.Level.Rigid.Remove(body);
+        _masses.Clear(); _friends.Clear(); _rubble.Clear(); Array.Clear(_fallen); (_split, _turned, _out, _done, _tame, _west, _east, _raise, _raised, _still) = (false, false, false, 0, 0, 0, 0, 0, 0, 0); foreach (string door in Doors.Keys) if (_shut.Remove(door, out int body)) world.Level.Rigid.Remove(body);
         switch (stage)
         {
             // Your servant is lifting stones for an overseer. Then it stops.
@@ -93,7 +98,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     protected override void Play(World world)
     {
-        var hero = world.Hero.Feet - O; Voices(world, hero);
+        _aged = _age; _age += 1 - _still; var hero = world.Hero.Feet - O; Voices(world, hero);
         foreach (var friend in _friends) Help(world, friend);
         for (int i = _masses.Count - 1; i >= 0; i--) { Live(world, _masses[i], hero); if (_masses[i].Mood == Mood.Gone) _masses.RemoveAt(i); }
         switch (Stage)
@@ -181,11 +186,20 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
     }
     private void Away(World world, Mass mass) { world.Say("banish", O + mass.At, default, 1, "shoggoth"); mass.Be(Mood.Gone); }
 
+    // It comes to whoever speaks to it, and opens its eyes. Speak on, and it raises the stone of the city, and lets it sink when you stop. When the stone is
+    // up, everybody stands still, the colors leave, and it is the carving on the wall.
     private void Tame(World world, Vector3 hero)
     {
-        var mass = _masses[0]; var way = hero - mass.At; way.Y = 0; float far = Length(way); Face(mass, way, .05f); if (Calls) _tame++; else if (_tame > 0 && far > 5) _tame--;
-        if (Calls && far > mass.Size + 1.6f) Shift(mass, Scale(Round(mass, way), 2.3f * World.Dt / far)); if (Calls && Clock % 16 == 0 && mass.Eyes.Count < 9) Open(world, mass, (Chance(mass) - .5f) * 1.8f, .2f + Chance(mass) * .7f, .22f + Chance(mass) * .2f, 600);
-        if (far < mass.Size + 1.8f && Calls && ++_done == 150) world.Say("obey", O + mass.At, default, 1, "shoggoth"); if (_done > 260) Next(world);
+        var mass = _masses[0]; var way = hero - mass.At; way.Y = 0; float far = Length(way); _raised = _raise; Face(mass, way, _raise > .1f ? .012f : .05f); if (Calls) _tame++; else if (_tame > 0 && far > 5) _tame--;
+        if (_raise >= 1) { _still = MathF.Min(1, _still + 1 / 150f); if (_still >= 1 && ++_done > 1070) Next(world); return; }
+        if (Calls && _raise == 0 && far > mass.Size + 4.1f) Shift(mass, Scale(Round(mass, way), 2.3f * World.Dt / far)); if (Calls && Clock % 16 == 0 && mass.Eyes.Count < 9) Open(world, mass, (Chance(mass) - .5f) * 1.8f, .2f + Chance(mass) * .7f, .22f + Chance(mass) * .2f, 600);
+        if (Calls && far < mass.Size + 4.9f && _done < 100 && ++_done == 100) { world.Say("obey", O + mass.At, default, 1, "shoggoth"); world.Aim("Have it raise the stone"); }
+        if (_done >= 100) { _raise = Math.Clamp(_raise + (Calls ? 1 / 260f : -1 / 340f), 0, 1); if (_raise >= 1) { _done = 1000; world.Say("raised", O + Stone(mass, 1).At, Vector3.UnitY, 1, "shoggoth"); } }
+    }
+    /// <summary>Where it holds the stone: before its feet, or high over itself. Also the way that the stone looks.</summary>
+    private static (Vector3 At, Vector3 Way) Stone(Mass mass, float raised)
+    {
+        float up = raised * raised * (3 - 2 * raised); var (s, c) = SinCos(mass.Yaw); var ahead = new Vector3(s, 0, -c); return (mass.At + Scale(ahead, mass.Size + .95f - 1.35f * up + .5f * SinCos(up * Math.PI).Sin) + new Vector3(0, .72f + (mass.Size * 1.5f + .55f) * up, 0), Vector3.Normalize(ahead + new Vector3(0, .62f - .80f * up, 0)));
     }
 
     private (Vector3 At, bool Friend) Prey(Mass mass, Vector3 hero)
@@ -218,7 +232,7 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
             for (int i = 0; i < mass.Eyes.Count; i++) if (mass.Eyes[i].Open && Meets(eye, way, mass.Of(mass.Eyes[i]), mass.Eyes[i].Size + .12f) is >= 0 and var e && e < far + mass.Size * .5f) (far, body, which, stone) = (MathF.Min(e, far), mass, i, -1);
         }
         var at = from + Scale(way, far); if (stone >= 0) { Fall(world, stone); return at; } if (body == null) { world.Say("impact", at, -way, .5f, "hero", "stone"); return at; }
-        var back = way with { Y = 0 }; back = Scale(back, 1 / MathF.Max(.05f, Length(back))); if (body.Mood == Mood.Tame) { _tame = 0; body.Eyes.Clear(); Shift(body, Scale(back, 2)); world.Say("whimper", at, back, 1, "shoggoth"); return at; }
+        var back = way with { Y = 0 }; back = Scale(back, 1 / MathF.Max(.05f, Length(back))); if (body.Mood == Mood.Tame) { if (_raise >= 1) return at; _tame = 0; _raise = 0; _done = 0; body.Eyes.Clear(); Shift(body, Scale(back, 2)); world.Say("whimper", at, back, 1, "shoggoth"); return at; }
         if (body.Mood == Mood.Lure) { body.Be(Mood.Lash); body.Lash = Scale(back, -1); body.Called = 200; body.Chain = 0; world.Say("burst", at, back, 1, "shoggoth", "likeness"); world.Aim("Drive it behind the east gate"); return at; }
         if (which < 0) { body.Push += Scale(back, .8f); world.Say("swallow", at, back, .5f, "shoggoth"); return at; }
         // Eye after eye without a pause hurts it more and more.
@@ -234,14 +248,14 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
-        if (Stage == 4) return [("aim", "Speak to it")]; if (Stage == 2 && _friends.Any(f => f.Held > 10 && !f.Dead)) return [("aim", "Call it to you")]; return [];
+        if (Stage == 4) return _raise > .15f ? [] : [("aim", "Speak to it")]; if (Stage == 2 && _friends.Any(f => f.Held > 10 && !f.Dead)) return [("aim", "Call it to you")]; return [];
     }
 
     // ---- The one who plays by itself
 
     protected override PlayerCommand Think(World world)
     {
-        var hero = world.Hero.Feet - O; var eye = world.Hero.Eye; if (Stage == 4) return Steer(world, O + _masses[0].At + new Vector3(0, 2, 0), default) with { Held = PlayerButtons.Aim };
+        var hero = world.Hero.Feet - O; var eye = world.Hero.Eye; if (Stage == 4) return Steer(world, O + Exact.Lerp(_masses[0].At + new Vector3(0, 2, 0), Stone(_masses[0], _raise).At, _raise * .7f), default) with { Held = PlayerButtons.Aim };
         Mass? mass = null; float near = 99; foreach (var m in _masses) if (m.Mood != Mood.Work) { float d = Length(m.At - hero); if (d < near) (mass, near) = (m, d); }
         if (mass == null) { var way = Stage switch { 0 => new Vector3(0, 0, hero.Z > -16 && MathF.Abs(hero.X) > 1 ? -15.5f : -21), 1 => new(0, 0, -61), 2 => hero.Z > -84 && MathF.Abs(hero.X) > 1 ? new(0, 0, -84) : new(0, 0, -95), _ => hero } - hero; return Steer(world, eye + (Length(way) > .3f ? way : world.Hero.Forward), way); }
         var exit = Stage switch { 0 => new Vector3(-14, 0, -9), 1 => new(0, 0, -62), 2 => _shut.ContainsKey("west") || _turned ? new(18, 0, -72) : new(-18, 0, -72), _ => Pit }; bool inside = Stage == 0 && mass.At.X < -7 || Stage == 2 && MathF.Abs(mass.At.X) > 12;
@@ -261,30 +275,117 @@ internal sealed class Rebellion(Vector3 origin) : History(origin)
 
     public override string Where(World world) => $"{base.Where(world)}  {string.Join("  ", _masses.Select(m => $"{m.Mood} {m.At:0.0} called {m.Called} eyes {m.Eyes.Count}"))}";
 
-    // ---- The picture, plain
+    // ---- The picture
+
+    private readonly Dictionary<string, Living.Figure> _figures = []; private readonly Living.Flesh _flesh = new(); private readonly Dictionary<Mass, int> _numbers = [];
+    private Living.Figure Figure(string id) { if (!_figures.TryGetValue(id, out var figure)) _figures[id] = figure = new(_figures.Count + 3); return figure; }
+
+    // These come first, for what follows is made of them.
+    private static readonly Vector4 Bare = new(1.7f, 1.62f, 1.42f, 0), Ochre = new(3.2f, 3.0f, 2.6f, .3f), Green = new(2.2f, 2.2f, 2.0f, .2f);
+    private static readonly (Vertex[], uint[]) Slab = new Living.Shape().Plate(Living.Shape.Box(new(-1.75f, -.62f), new(1.75f, .62f)), default, -.20f, .16f, .05f, Bare).Plate(Living.Shape.Box(new(-1.62f, -.50f), new(1.62f, .50f)), default, .1f, .19f, .02f, Bare).Plate(Living.Shape.Star(default, .46f, .20f), default, .19f, .30f, .45f, Ochre).Turned(Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateTranslation(0, 0, -.04f), s => s.Plate(Living.Shape.Box(new(-1.75f, -.62f), new(1.75f, .62f)), default, 0, .16f, .05f, Bare))
+        .Turned(Matrix4x4.Identity, s => { foreach (var (x, y) in ((float, float)[])[(-1.30f, .28f), (-1.05f, .28f), (-1.30f, 0), (-1.05f, -.28f), (-.80f, 0), (1.05f, .28f), (1.30f, .28f), (.80f, 0), (1.05f, 0), (1.30f, -.28f)]) s.Plate([.. Enumerable.Range(0, 12).Select(i => new Vector2(x, y) + .075f * new Vector2(MathF.Cos(i * MathF.Tau / 12), MathF.Sin(i * MathF.Tau / 12)))], new(x, y), .19f, .235f, .5f, Ochre); }).Done();
+    // The weapon: a star with five points in a ring, in the fingers of an arm that branches as theirs do. The middle of the star is at zero, and +Z looks back at the eye.
+    private static readonly (Vertex[], uint[]) Weapon = new Living.Shape().Plate(Living.Shape.Star(default, .125f, .042f), default, -.012f, .014f, .5f, Ochre).Turned(Matrix4x4.Identity, s =>
+    {
+        s.Rod([.. Enumerable.Range(0, 31).Select(i => .088f * new Vector3(MathF.Cos(i * MathF.Tau / 30), MathF.Sin(i * MathF.Tau / 30), 0))], [.. Enumerable.Repeat(.0085f, 31)], 8, Bare);
+        Vector3 wrist = new(.15f, -.27f, .10f), elbow = new(.40f, -.62f, .34f); s.Rod([.. Enumerable.Range(0, 41).Select(i => Bend(elbow, new(.34f, -.36f, .30f), wrist, i / 40f))], [.. Enumerable.Range(0, 41).Select(i => (.062f - .026f * i / 40f) * (i % 4 == 0 ? .86f : 1))], 14, Green);
+        for (int k = 0; k < 5; k++) { float a = -.9f + k * .62f - MathF.PI / 2; var grip = .088f * new Vector3(MathF.Cos(a), MathF.Sin(a), 0); var tip = grip * .62f + new Vector3(0, 0, .03f); s.Rod([.. Enumerable.Range(0, 25).Select(i => i / 24f).Select(t => t < .75f ? Bend(wrist, wrist * .5f + grip * 1.1f + new Vector3((k - 2) * .035f, -.02f, -.05f), grip * 1.12f + new Vector3(0, 0, -.012f), t / .75f) : Bend(grip * 1.12f + new Vector3(0, 0, -.012f), grip * 1.25f + new Vector3(0, 0, .035f), tip, (t - .75f) / .25f))], [.. Enumerable.Range(0, 25).Select(i => (.018f - .0135f * i / 24f) * (i % 3 == 0 ? .84f : 1))], 9, Green); }
+    }).Done();
+    private static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => a * ((1 - t) * (1 - t)) + b * (2 * t * (1 - t)) + c * (t * t);
+    // A lamp: a cup of stone on the wall with a light in it, and the ribs of the roof with the star that they carry over the well.
+    private static readonly (Vertex[], uint[]) Cup = new Living.Shape().Rod([new(0, -.42f, 0), new(0, -.34f, 0), new(0, -.20f, 0), new(0, -.02f, 0), new(0, .06f, 0), new(0, .07f, 0), new(0, -.05f, 0)], [.03f, .09f, .11f, .24f, .30f, .26f, .20f], 20, Bare).Done();
+    private static readonly (Vertex[], uint[]) Roof = new Living.Shape().Turned(Matrix4x4.Identity, s =>
+    {
+        var middle = new Vector3(Pit.X, 8.35f, Pit.Z); foreach (var (x, z) in Piers) { var foot = new Vector3(x - (MathF.Abs(x) > 16 ? MathF.Sign(x) * .3f : 0), 6.2f, z + (MathF.Abs(x) > 16 ? 0 : .3f)); var way = Vector3.Normalize((middle - foot) with { Y = 0 }); var end = middle - way * 4.4f; s.Rod([.. Enumerable.Range(0, 25).Select(i => Bend(foot, new(foot.X + way.X * 1.2f, 8.55f, foot.Z + way.Z * 1.2f), end, i / 24f))], [.. Enumerable.Repeat(.34f, 25)], 10, Bare); }
+        s.Rod([.. Enumerable.Range(0, 49).Select(i => middle + 4.4f * new Vector3(MathF.Cos(i * MathF.Tau / 48), 0, MathF.Sin(i * MathF.Tau / 48)))], [.. Enumerable.Repeat(.42f, 49)], 10, Green); s.Turned(Matrix4x4.CreateRotationX(MathF.PI / 2) * Matrix4x4.CreateTranslation(Pit with { Y = 9 }), star => star.Plate(Living.Shape.Star(default, 4.1f, 1.75f), default, 0, .55f, .28f, Ochre));
+    }).Done();
+    private static readonly Mesh Water = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.010f, .030f, .030f, 1), 0, .06f) };
+
+    // Every wall of a hall carries two courses that tell of the rebellion, between two of ornament.
+    private static Batch[]? _bands;
+    private static Batch[] Bands(Vector3 o)
+    {
+        var all = new List<Batch>(); int seed = 0;
+        void Run(float ax, float az, float bx, float bz)
+        {
+            float metres = MathF.Sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az)), yaw = MathF.Atan2(bz - az, bx - ax); var (s, c) = MathF.SinCos(yaw); seed += 2;
+            for (int i = 0; i < 4; i++) if (Relief.Band(i is 0 or 3 ? "ornament" : "story", seed + i * 2, metres, i is 0 or 3 ? null : "rebellion") is { } band) all.Add(new(Relief.Panel(metres, Relief.Course, band), [new(Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(o + new Vector3(ax - s * .012f, .62f + i * Relief.Course, az + c * .012f)), Vector4.One)]) { Id = "relief", Passes = RenderPass.Color });
+        }
+        void Hall(float x, float north, float south, bool doorNorth, bool doorSouth, float west, float east)
+        {
+            if (doorNorth) { Run(-x, north, -2.6f, north); Run(2.6f, north, x, north); } else Run(-x, north, x, north); if (doorSouth) { Run(x, south, 2.6f, south); Run(-2.6f, south, -x, south); } else Run(x, south, -x, south);
+            if (east != 0) { Run(x, north, x, east - 2.6f); Run(x, east + 2.6f, x, south); } else Run(x, north, x, south); if (west != 0) { Run(-x, south, -x, west + 2.6f); Run(-x, west - 2.6f, -x, north); } else Run(-x, south, -x, north);
+        }
+        Hall(9, -18, 0, true, false, -9, 0); Run(2.6f, -57.4f, 2.6f, -18.6f); Run(-2.6f, -18.6f, -2.6f, -57.4f); Hall(14, -86, -58, true, true, -72, -72); Hall(17, -126, -92, false, true, 0, 0); return [.. all];
+    }
+    // Where the lamps hang, and which way their wall looks.
+    private static readonly (Vector3 At, Vector3 Out)[] Lamps = [(new(9, 4.9f, -3), -Vector3.UnitX), (new(-9, 4.9f, -15), Vector3.UnitX), (new(2.6f, 4.0f, -26), -Vector3.UnitX), (new(-2.6f, 4.0f, -39), Vector3.UnitX), (new(2.6f, 4.0f, -52), -Vector3.UnitX), (new(-14, 5.0f, -62), Vector3.UnitX), (new(14, 5.0f, -82), -Vector3.UnitX), (new(14, 5.0f, -61), -Vector3.UnitX), (new(-14, 5.0f, -83), Vector3.UnitX), (new(-17, 5.2f, -103.5f), Vector3.UnitX), (new(17, 5.2f, -114.5f), -Vector3.UnitX), (new(17, 5.2f, -103.5f), -Vector3.UnitX), (new(-17, 5.2f, -114.5f), Vector3.UnitX), (new(-4.5f, 5.2f, -126), Vector3.UnitZ), (new(4.5f, 5.2f, -126), Vector3.UnitZ), (new(-10.5f, 5.2f, -92), -Vector3.UnitZ), (new(10.5f, 5.2f, -92), -Vector3.UnitZ)];
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var flesh = new List<Instance>(); var eyes = new List<Instance>(); var red = new List<Instance>(); var kin = new List<Instance>(); var stones = new List<Instance>(); var beams = new List<Instance>(); float time = Clock - 1 + sight.Blend;
+        var red = new List<Instance>(); var stones = new List<Instance>(); var beams = new List<Instance>(); var sparks = new List<Instance>(); var cups = new List<Instance>(); var glows = new List<Instance>(); float blend = sight.Blend, time = Clock - 1 + blend, live = (_aged + (_age - _aged) * blend) / 60, alive = 1 - _still, raised = _raised + (_raise - _raised) * blend; var hero = world.Hero; int age = (int)_age;
+        var whole = Matrix4x4.CreateTranslation(O); _built ??= Living.Blocks(_blocks); scene.Batches.Add(Living.Thing(_built.Value, [new(whole, Vector4.One)], alive, "rebellion-hall")); foreach (var band in _bands ??= Bands(O)) scene.Batches.Add(band);
+        // The carved wall nearest to the player is awake too.
+        Relief.Stirs = new(Nearest(hero.Eye - O) + O, .75f * alive); Relief.Swing = new(MathF.Sin(live * .9f) * .5f, MathF.Sin(live * .63f + 1) * .3f, 0, live);
         foreach (var mass in _masses)
         {
-            var at = O + Vector3.Lerp(mass.Before, mass.At, sight.Blend); var skin = new Vector4(.045f, .06f, .05f, 1);
-            for (int i = 0; i < 46; i++) { float a = i * 2.399963f, up = (i + .5f) / 46, wide = MathF.Sqrt(1 - up * up * .85f), beat = .5f + .5f * MathF.Sin(time * .05f + i * 1.9f), size = mass.Size * (.55f + .28f * beat); flesh.Add(new(Set(at + new Vector3(MathF.Cos(a + time * .004f) * wide * mass.Size * .72f, up * mass.Tall * .86f, MathF.Sin(a + time * .004f) * wide * mass.Size * .72f), new(size)), skin)); }
-            foreach (var eye in mass.Eyes) { float open = Math.Clamp(eye.Age / 16f, 0, 1) * Math.Clamp((eye.Lasts + 10 - eye.Age) / 10f, 0, 1); eyes.Add(new(Set(at + (mass.Of(eye) - mass.At), new(eye.Size * 2 * open)), new(.55f, 1, .35f, 1))); }
-            if (mass.Mood == Mood.Lure) Kin(kin, red, O + Likeness(mass), 1.57f, time, points: 6); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, mass.Tall + .6f, 0), new Vector3(.25f, .6f, .3f) * 14, 11));
+            if (!_numbers.TryGetValue(mass, out int number)) _numbers[mass] = number = _numbers.Count + 1; var at = O + Vector3.Lerp(mass.Before, mass.At, blend); var (s, c) = MathF.SinCos(mass.Yaw); Vector3 ahead = new(s, 0, -c), side = new(c, 0, s), up = Vector3.UnitY; float w = mass.Size; bool rears = mass.Mood is Mood.Rear or Mood.Lash;
+            _flesh.Add(at, mass.Yaw, w * .92f, mass.Tall, .42f, rears ? .35f : .1f, live * (rears ? 2.2f : 1), number);
+            foreach (var eye in mass.Eyes) { float open = Math.Clamp(eye.Age / 16f, 0, 1) * Math.Clamp((eye.Lasts + 10 - eye.Age) / 10f, 0, 1), up2 = MathF.Min(eye.High, .92f), shut = MathF.Sqrt(1 - up2 * up2); var (es, ec) = MathF.SinCos(mass.Yaw + eye.Side); var way = new Vector3(es, 0, -ec); var spot = at + (mass.Of(eye) - mass.At) - way * w * .9f * (1 - MathF.Max(.62f, shut)); _flesh.Eye(spot, Vector3.Normalize(Vector3.Lerp(way, Vector3.Normalize(hero.Eye - spot), .6f)), eye.Size * (.55f + .45f * open), open, 1, eye.Side * 9 + number, alive); }
+            if (mass.Mood == Mood.Tame)
+            {
+                var (hold, look) = Stone(mass, raised); hold += O + at - O - mass.At; var x = Vector3.Normalize(Vector3.Cross(up, look)); var y = Vector3.Cross(look, x); var turn = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, look.X, look.Y, look.Z, 0, hold.X, hold.Y, hold.Z, 1); scene.Batches.Add(Living.Thing(Slab, [new(turn, Vector4.One)], alive, "rebellion-stone") with { Passes = RenderPass.Color });
+                foreach (int k in (int[])[-1, 1])
+                {
+                    var end = hold + x * k * 1.62f; var root = at + x * k * w * .62f + up * mass.Tall * .42f - ahead * .1f; _flesh.Reach(root, root + x * k * (1.1f + .5f * raised) + up * .4f, end + x * k * (.95f - .1f * raised) - up * .2f - ahead * .1f, end - look * .30f - y * .05f, .50f, .17f, live, number + 10 + k); _flesh.Reach(end + x * k * .35f - look * .25f - y * .5f, end + x * k * .55f + look * .35f - y * .2f, end + look * .75f + y * .1f, end - x * k * .42f + look * .22f + y * .12f, .20f, .10f, live, number + 20 + k);
+                }
+                // From below one more pushes, and the others only wave.
+                var under = hold - y * .55f; _flesh.Reach(at + up * mass.Tall * .7f + ahead * .3f, at + up * (mass.Tall + .2f) + ahead * .9f, under - up * .5f + ahead * .3f, under + ahead * .05f, .42f, .22f, live, number + 30);
+                foreach (int k in (int[])[-1, 1]) { float wave = MathF.Sin(live * .8f + k); var root = at + x * k * w * .8f + up * .5f; _flesh.Reach(root, root + x * k * 1.2f + up * .2f, root + x * k * 1.7f + up * (1.2f + .3f * wave), root + x * k * (1.2f + .25f * wave) + up * (1.9f + .2f * wave) + ahead * .4f, .30f, .06f, live, number + 40 + k); }
+            }
+            else if (rears) for (int k = -1; k <= 1; k++) { float reach = mass.Mood == Mood.Lash ? 1 : Math.Clamp(mass.Since / 62f, 0, 1); var root = at + side * k * w * .55f + up * mass.Tall * .6f; _flesh.Reach(root, root + up * 1.6f * reach + side * k * .8f, root + up * (2.2f - 1.4f * (mass.Mood == Mood.Lash ? 1 : 0)) * reach + ahead * 1.4f * reach + side * k, root + ahead * (1.2f + (mass.Mood == Mood.Lash ? 1.6f : .2f)) * reach + up * (1.4f - (mass.Mood == Mood.Lash ? 1.6f : 0)) * reach, .42f, .10f, live * 2, number + 10 + k); }
+            if (mass.Mood == Mood.Work && Stage == 0 && mass.Since < 120) { float down = Math.Clamp((mass.Since - 60) / 60f, 0, 1); stones.Add(new(Matrix4x4.CreateScale(1.5f, .8f, 1) * Matrix4x4.CreateRotationY(-mass.Yaw) * Matrix4x4.CreateTranslation(at + ahead * (w + .4f) + up * (2.2f - 1.8f * down)), Vector4.One)); foreach (int k in (int[])[-1, 1]) _flesh.Reach(at + side * k * w * .6f + up * mass.Tall * .5f, at + side * k * w * 1.3f + up * mass.Tall * .7f, at + side * k * 1.5f + ahead * (w + .4f) + up * 2.6f, at + side * k * .72f + ahead * (w + .4f) + up * (2.2f - 1.8f * down), .4f, .16f, live, number + 10 + k); }
+            // What it takes for an Old One: a stem, arms that are too thick, and a star with one point too many.
+            if (mass.Mood == Mood.Lure) { var foot = O + Likeness(mass); _flesh.Add(foot, 0, .42f, 2.0f, .5f, 0, live, number + 50); for (int k = 0; k < 6; k++) { var (es, ec) = MathF.SinCos(k * MathF.Tau / 6 + .3f); var way = new Vector3(es, 0, ec); var crown = foot + up * 1.95f; _flesh.Reach(crown, crown + way * .2f + up * .1f, crown + way * .4f + up * .12f, crown + way * .55f + up * (.02f + .05f * MathF.Sin(live * 3 + k)), .15f, .08f, live, number + 60 + k); if (k < 5) { var arm = foot + up * 1.1f + way * .25f; _flesh.Reach(arm, arm + way * .5f + up * .3f, arm + way * .8f - up * .2f, arm + way * .9f + up * (.3f + .2f * MathF.Sin(live * 2 + k * 1.7f)), .17f, .06f, live, number + 70 + k); } } }
+            sight.Lights.Add(LocalLight.Point(at + new Vector3(0, mass.Tall * .6f, 0) + ahead * (w + 1.2f), new Vector3(.80f, .55f, .22f) * .7f * mass.Eyes.Count(e => e.Open) * alive * (mass.Mood == Mood.Tame ? 0 : 1), 7) with { Specular = .2f });
         }
-        foreach (var friend in _friends) Kin(kin, red, O + friend.At, friend.Yaw, time, !friend.Dead, lies: friend.Dead);
-        for (int i = 0; i < Loose[Stage].Length; i++) if (!_fallen[i]) { stones.Add(new(Set(O + Loose[Stage][i], new(1.7f, 1.1f, 1.7f), .3f), new(.42f, .40f, .34f, 1))); sight.Lights.Add(LocalLight.Point(O + Loose[Stage][i] - new Vector3(0, 1.2f, 0), new Vector3(.9f, .7f, .4f) * 7, 7)); }
-        foreach (var (at, since) in _rubble) for (int k = 0; k < 7; k++) { float a = k * 2.4f, drop = MathF.Min(1, (time - since) / 14); stones.Add(new(Set(O + at + new Vector3(MathF.Cos(a) * k * .28f, .4f + 5 * (1 - drop * drop), MathF.Sin(a) * k * .28f), new(1.2f - k * .08f), a), new(.36f, .35f, .32f, 1))); }
-        foreach (string door in _shut.Keys) { var (low, high) = Doors[door]; stones.Add(new(Set(O + (low + high) / 2, high - low), new(.20f, .23f, .22f, 1))); }
-        if (Stage == 2) foreach (var (wheel, turned) in ((Vector3, float)[])[(WheelWest, _west), (WheelEast, _east)]) for (int k = 0; k < 5; k++) { var (s, c) = SinCos(turned * 6 + k * Math.Tau / 5); stones.Add(new(Rod(O + wheel + new Vector3(wheel.X > 0 ? .9f : -.9f, 0, 0), O + wheel + new Vector3(wheel.X > 0 ? .9f : -.9f, s * .9f, c * .9f), .16f), new(.5f, .46f, .36f, 1))); }
-        foreach (var (from, to, at) in Rays) { float age = (time - at) / 24; if (age is < 0 or > 1 || Vector3.DistanceSquared(from, to) < .04f) continue; beams.Add(new(Rod(from, to, .07f * (1 - age)), Vector4.One)); sight.Lights.Add(LocalLight.Point(to, new Vector3(.5f, .9f, 1) * 40 * (1 - age), 9)); }
-        // The weapon: five points that light up one after another.
-        var hero = world.Hero; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); float kick = Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0; var hand = sight.Eye + sight.Forward * (.95f - kick * .15f) + right * .34f - top * .36f; stones.Add(new(Rod(sight.Eye + right * .55f - top * .75f, hand, .07f), new(.30f, .36f, .33f, 1)));
-        for (int i = 0; i < 5; i++) { var (s, c) = SinCos(i * Math.Tau / 5 + time * .01); var tip = hand + right * (s * .11f) + top * (c * .11f); stones.Add(new(Rod(hand, tip, .025f), new(.3f, .36f, .33f, 1))); if (Charge > i + .99f) beams.Add(new(Set(tip, new(.035f)), Vector4.One)); }
-        // Light from things that live on the walls.
-        foreach (var lamp in (Vector3[])[new(6, 6, -3), new(-6, 6, -15), new(0, 4.5f, -26), new(0, 4.5f, -52), new(-10, 6.6f, -62), new(10, 6.6f, -82), new(11, 6.6f, -61), new(-11, 6.6f, -83), new(-13, 7, -96), new(13, 7, -122), new(13, 7, -97), new(-13, 7, -121)]) if ((lamp.Z - (hero.Feet - O).Z) is > -45 and < 25) { eyes.Add(new(Set(O + lamp, new(.3f)), new(.4f, .8f, .9f, 1))); sight.Lights.Add(LocalLight.Point(O + lamp, new Vector3(.35f, .72f, .8f) * 34, 20)); }
-        void Add(Mesh mesh, List<Instance> parts, string id) { if (parts.Count > 0) scene.Batches.Add(new(mesh, [.. parts]) { Id = id }); }
-        Add(Ball, flesh, "rebellion-flesh"); Add(Glow, eyes, "rebellion-eyes"); Add(Ball, red, "rebellion-red"); Add(Block, kin, "rebellion-kin"); Add(Block, stones, "rebellion-stones"); Add(Beam, beams, "rebellion-beams");
+        _flesh.Draw(scene, alive, "rebellion-mass");
+        foreach (var friend in _friends) { var figure = Figure(friend.Id); figure.Headless = friend.Dead; figure.Move(age, O + friend.At, friend.Yaw, friend.Dead ? "headless" : friend.Held > 10 ? "recoil" : Stage == 0 ? "pipe" : "examine", O + (friend.Id == "west" ? WheelWest : friend.Id == "east" ? WheelEast : friend.At + new Vector3(-1, 1.5f, -1)), hero.Eye); figure.Draw(scene, sight.Eye, blend, alive, "rebellion-kin"); }
+        // Those who live see how it obeys.
+        if (Stage == 4) for (int i = 0; i < Math.Max(2, _kin); i++) { var spot = ((Vector3[])[new(-7.4f, 0, -104.2f), new(8.2f, 0, -106.5f), new(-9.6f, 0, -112.5f)])[i]; var mass = _masses[0]; var (ms, mc) = MathF.SinCos(mass.Yaw); float near = Math.Clamp((_raise - .05f) * 1.6f, 0, 1); near *= near * (3 - 2 * near); var beside = mass.At + new Vector3(mc, 0, ms) * (i == 0 ? 4.3f : i == 1 ? -4.4f : 6.4f) + new Vector3(ms, 0, -mc) * (i == 0 ? .8f : .2f); var out_ = beside - Pit; if (MathF.Max(MathF.Abs(out_.X), MathF.Abs(out_.Z)) < 6.4f) beside = MathF.Abs(out_.X) > MathF.Abs(out_.Z) ? beside with { X = Pit.X + MathF.Sign(out_.X) * 6.4f } : beside with { Z = Pit.Z + MathF.Sign(out_.Z) * 6.4f }; spot = Vector3.Lerp(spot, new(Math.Clamp(beside.X, -15.5f, 15.5f), 0, Math.Clamp(beside.Z, -124.5f, -93.5f)), near); var figure = Figure($"witness{i}"); figure.Move(age, O + spot, i * 1.9f, _raise > .3f ? "pipe" : "listen", null, O + _masses[0].At + new Vector3(0, 3, 0)); figure.Draw(scene, sight.Eye, _still >= 1 ? 1 : blend, alive, "rebellion-kin"); }
+        for (int i = 0; i < Loose[Stage].Length; i++) if (!_fallen[i]) { stones.Add(new(Set(O + Loose[Stage][i], new(1.7f, 1.1f, 1.7f), .3f), Vector4.One)); sight.Lights.Add(LocalLight.Point(O + Loose[Stage][i] - new Vector3(0, 1.2f, 0), new Vector3(.9f, .7f, .4f) * 7, 7)); }
+        foreach (var (at, since) in _rubble) for (int k = 0; k < 7; k++) { float a = k * 2.4f, drop = MathF.Min(1, (time - since) / 14); stones.Add(new(Set(O + at + new Vector3(MathF.Cos(a) * k * .28f, .4f + 5 * (1 - drop * drop), MathF.Sin(a) * k * .28f), new(1.2f - k * .08f), a), Vector4.One)); }
+        foreach (string door in _shut.Keys) { var (low, high) = Doors[door]; stones.Add(new(Set(O + (low + high) / 2, high - low), Vector4.One)); }
+        if (Stage == 2) foreach (var (wheel, turned) in ((Vector3, float)[])[(WheelWest, _west), (WheelEast, _east)]) for (int k = 0; k < 5; k++) { var (s, c) = SinCos(turned * 6 + k * Math.Tau / 5); stones.Add(new(Rod(O + wheel + new Vector3(wheel.X > 0 ? .9f : -.9f, 0, 0), O + wheel + new Vector3(wheel.X > 0 ? .9f : -.9f, s * .9f, c * .9f), .16f), Vector4.One)); }
+        foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is < 0 or > 1 || Vector3.DistanceSquared(from, to) < .04f) continue; beams.Add(new(Rod(from, to, .07f * (1 - gone)), Vector4.One)); sight.Lights.Add(LocalLight.Point(to, new Vector3(.5f, .9f, 1) * 40 * (1 - gone), 9)); }
+        // The weapon lies in one of the five arms.
+        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); float kick = Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, sway = MathF.Sin(time * .03f) * .006f, lower = Calls || _still > 0 ? .10f : 0; var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + sway + lower);
+        var held = Matrix4x4.CreateRotationZ(time * .004f * 0 - .18f) * Matrix4x4.CreateRotationY(-.38f) * new Matrix4x4(right.X, right.Y, right.Z, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, hand.X, hand.Y, hand.Z, 1); scene.Batches.Add(Living.Thing(Weapon, [new(held, Vector4.One)], alive, "rebellion-weapon") with { Passes = RenderPass.Color }); for (int i = 0; i < 5; i++) if (Charge > i + .99f) { var (s, c) = SinCos(i * Math.Tau / 5); sparks.Add(new(Set(Vector3.Transform(new Vector3(-s * .118f, c * .118f, .012f), held), new(.017f)), Vector4.One)); }
+        // Warm lamps on the walls, so that everything throws a shadow aside as a torch would make it. The nearest one that shines on what the player sees has a shadow.
+        var here = hero.Feet - O; int shadows = 0; var front = here + Vector3.Normalize(sight.Forward with { Y = 0 }) * 7; foreach (var (at, out_) in Lamps.OrderBy(l => Vector3.DistanceSquared(l.At, front)))
+        {
+            if (Vector3.Distance(at, here) > 34) continue; var bowl = at + out_ * .32f; cups.Add(new(Matrix4x4.CreateTranslation(O + bowl), Vector4.One)); glows.Add(new(Set(O + bowl + new Vector3(0, .02f, 0), new(.36f, .16f, .36f)), Vector4.One)); bool near = shadows < (Stage == 4 ? 1 : 2); shadows++; float flicker = .94f + .06f * MathF.Sin(live * 7 + at.Z) * MathF.Sin(live * 11.3f + at.X);
+            sight.Lights.Add(LocalLight.Point(O + bowl + new Vector3(0, .35f, 0) + out_ * .25f, new Vector3(1, .70f, .40f) * (near ? 62 : 40) * flicker, 26, near) with { Scatter = .5f });
+        }
+        // The light that a carver would choose: low, from the left behind the player, so that the raised stone and its shadow stand against the wall.
+        if (Stage == 4) { var mass = _masses[0]; var (s, c) = MathF.SinCos(mass.Yaw); var from = mass.At + new Vector3(s, 0, -c) * 8.5f + new Vector3(c, 0, s) * 7.5f + new Vector3(0, 4.4f, 0); from.X = Math.Clamp(from.X, -15.5f, 15.5f); from.Z = Math.Clamp(from.Z, -124.5f, -93.5f); var to = Stone(mass, raised).At - new Vector3(0, .8f, 0); sight.Lights.Add(LocalLight.Spot(O + from, new Vector3(1, .74f, .46f) * 520, 42, Vector3.Normalize(to - from), .20f, .56f, shadows: true) with { Scatter = .35f, Near = .6f }); }
+        // In a fight it goes with the player, as the torch does in the hall: from the left, so that what comes is never flat and never dark.
+        else { var from = sight.Eye - right * 1.5f + Vector3.UnitY * .9f; if (world.Level.Rigid.CastRay(sight.Eye, from, out var wall)) from = Vector3.Lerp(sight.Eye, wall.Point, .7f); sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .76f, .50f) * 34, 34, Vector3.Normalize(sight.Forward + right * .10f - Vector3.UnitY * .06f), .30f, .78f, shadows: true) with { Falloff = 1, Scatter = .1f, Near = .5f }); }
+        if (Stage >= 3)
+        {
+            scene.Batches.Add(Living.Thing(Roof, [new(whole, Vector4.One)], alive, "rebellion-roof")); scene.Batches.Add(new(Water, [new(Set(O + Pit - new Vector3(0, 1.4f, 0), new(9.2f, .02f, 9.2f)), Vector4.One)]) { Id = "rebellion-water" });
+            // The sea shines up through the well.
+            sight.Lights.Add(LocalLight.Point(O + Pit - new Vector3(0, .7f, 0), new Vector3(.16f, .62f, .60f) * 46 * (.25f + .75f * alive), 18)); sight.Lights.Add(LocalLight.Spot(O + Pit + new Vector3(0, 8.3f, 0), new Vector3(.45f, .75f, .72f) * 90 * alive, 16, -Vector3.UnitY, .30f, .62f) with { Scatter = 1.4f });
+        }
+        void Add(Mesh mesh, List<Instance> parts, string id) { if (parts.Count > 0) scene.Batches.Add(new(mesh, [.. parts]) { Id = id, Passes = RenderPass.Color }); }
+        if (stones.Count > 0) scene.Batches.Add(Living.Thing(Brick, [.. stones], alive, "rebellion-stones")); if (cups.Count > 0) scene.Batches.Add(Living.Thing(Cup, [.. cups], alive, "rebellion-cups") with { Passes = RenderPass.Color }); Add(Ember, glows, "rebellion-lamps"); Add(Beam, beams, "rebellion-beams"); Add(Spark, sparks, "rebellion-sparks");
+    }
+    private static readonly (Vertex[], uint[]) Brick = Living.Blocks([(new(-.5f), new(.5f))]);
+    private static readonly Mesh Spark = new(Ball.Vertices, Ball.Indices) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(.5f, 1.6f, 1.7f)) };
+    private static readonly Mesh Ember = new(Ball.Vertices, Ball.Indices) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(5.5f, 3.2f, 1.3f)) };
+    // The nearest place on the walls of the halls, at the height of the pictures.
+    private static Vector3 Nearest(Vector3 eye)
+    {
+        var (x, north, south) = eye.Z > -18.3f ? (9f, -18f, 0f) : eye.Z > -58 ? (2.6f, -57f, -19f) : eye.Z > -86.3f ? (14f, -86f, -58f) : (17f, -126f, -92f); float high = 2.0f, toX = x - MathF.Abs(eye.X), toZ = MathF.Min(eye.Z - north, south - eye.Z); if (toX < toZ) return new(MathF.Sign(eye.X) * x, high, eye.Z); return new(eye.X, high, eye.Z - north < south - eye.Z ? north : south);
     }
 }
