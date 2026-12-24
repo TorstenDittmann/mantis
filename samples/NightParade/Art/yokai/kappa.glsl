@@ -17,6 +17,7 @@ vec3 plates(vec3 q) {
 // Mud that has dried: plates with gaps between them. 1 in the gap.
 float cells(vec2 p) { vec2 c = floor(p); float a = 9., b = 9.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = c + vec2(i, j); vec2 h = fract(sin(vec2(dot(o, vec2(127.1, 311.7)), dot(o, vec2(269.5, 183.3)))) * 4375.5); float d = length(o + .1 + .8 * h - p); if (d < a) { b = a; a = d; } else b = min(b, d); } return 1. - smoothstep(.02, .13, b - a); }
 float clay(vec3 p, vec3 w, float often) { p *= often; p += .35 * noise2(p.xy * 2. + p.z); return w.x > max(w.y, w.z) ? cells(p.zy) : w.y > w.z ? cells(p.xz) : cells(p.xy); }
+float mud(vec3 p, vec3 w) { vec3 q = p + .006 * vec3(noise2(p.yz * 60.), noise2(p.zx * 60.), noise2(p.xy * 60.)); return max(clay(q, w, 48.) * smoothstep(.25, .5, noise2(p.xy * 31. + p.z * 23.)), .7 * clay(q + .3, w, 125.)); }
 void surface(inout Surface s, SurfaceInput i) {
     s.alpha = 1.; s.metallic = 0.; vec3 p = i.color.xyz; float kind = i.color.w, open = clamp(i.uv.x, 0., 1.), thin = clamp(i.uv.y, 0., 1.), life = i.instance.y, wet = clamp(i.instance.x, 0., 1.);
     vec3 n = normalize(i.normal); bool back = dot(n, i.view) < 0.; if (back) n = -n;
@@ -48,7 +49,10 @@ void surface(inout Surface s, SurfaceInput i) {
         }
         // The dish is bare bone inside, stained by all the water it has held.
         float dish = length(p.xz - vec2(0., -.082)), bone = smoothstep(.0905, .084, dish + .004 * (fine - .5)) * smoothstep(.93, .945, p.y); if (bone > 0.) { vec3 b = mix(vec3(.46, .40, .27), vec3(.105, .105, .055), smoothstep(.077, .040, dish) * .8 + .3 * blot); c = mix(c, b * (.75 + .4 * high), bone); slope = mix(slope, slope * .4, bone); rough = mix(rough, .40, bone); }
-        c *= mix(.30, 1., smoothstep(.0, .55, open)) * (.62 + .62 * high); through = vec3(.35, .18, .05) * thin * .5;
+        // Dark bars across arms and legs, as on a frog, with a pale line along their edges. Where it squats and leans, the skin is worn to grey horn.
+        float limb = max(smoothstep(.16, .20, abs(p.x)), smoothstep(.37, .32, p.y)); if (limb > 0.) { float along = p.y < .42 && abs(p.x) < .30 ? length(p - vec3(sign(p.x) * .10, .39, .04)) : length(p - vec3(sign(p.x) * .148, .695, -.03)); float bar = sin(along * 74. + 3.2 * broad + 1.6 * blot); c = mix(c, dark * .9, smoothstep(.15, .60, bar) * .80 * limb * (1. - .6 * hand)); c = mix(c, vec3(.205, .185, .085), smoothstep(.22, .0, abs(bar - .02)) * .42 * limb * smoothstep(.35, .7, fine)); float worn = max(smoothstep(.052, .020, length(p - vec3(sign(p.x) * .315, .515, .060))), max(smoothstep(.055, .020, length(p - vec3(sign(p.x) * .208, .285, -.150))), smoothstep(.045, .015, length(p - vec3(sign(p.x) * .172, .030, .068))))); c = mix(c, vec3(.150, .135, .100) * (.6 + .7 * high), worn * .75); rough = mix(rough, .75, worn * .6); }
+        slope *= 1. + .55 * limb; c = mix(c, vec3(.17, .16, .075), smoothstep(.66, .86, t1.a) * .35);
+        c *= mix(.30, 1., smoothstep(.0, .55, open)) * (.62 + .62 * high); through = vec3(.60, .24, .07) * thin * mix(.4, 1.1, clamp(hand + foot, 0., 1.));
     } else if (kind < 2.5) {
         // The shell: horn in rings, a ring for each year, with green slime in the seams.
         vec3 q = p - vec3(0., .585, .060); float ca = cos(.20), sa = sin(.20); q = vec3(q.x, ca * q.y - sa * q.z, sa * q.y + ca * q.z); vec3 pl = plates(q); float ring = sin((pl.y + .0022 * (blot - .5)) * 1150.) * .5 + .5, seam = 1. - smoothstep(.0015, .0060, pl.x), old = smoothstep(.45, .75, broad);
@@ -66,7 +70,10 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // It is never dry: water fills the pores and runs together in the folds. Without its water it turns to chalk and cracks.
     float film = wet * clamp(.30 + .9 * smoothstep(.62, .35, high) + .6 * (1. - open) + .8 * smoothstep(.50, .68, broad), 0., 1.); rough = mix(rough, .20, film * .75); c *= 1. - .30 * film; slope *= 1. - .45 * film;
-    float dry = clamp(1. - life, 0., 1.) * step(kind, 1.7); if (dry > 0.) { float crack = max(clay(p, w, 55.), .6 * clay(p + .3, w, 140.)); c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.35, 1.25, 1.0) + .05, dry * .75); c *= 1. - .6 * crack * dry; rough = mix(rough, .85, dry); }
+    float dry = clamp(1. - life, 0., 1.) * step(kind, 1.7); if (dry > 0.) {
+        // Dried mud: scales that curl at their edges. One sees them by their height, hardly by their colour, and not everywhere.
+        float patchy = smoothstep(.30, .62, broad * .6 + .4 * blot), crack = mud(p, w); const float e = .0009; vec3 rise = vec3(mud(p + vec3(e, 0., 0.), w), mud(p + vec3(0., e, 0.), w), mud(p + vec3(0., 0., e), w)) - crack; slope = slope * .7 - rise * 1.15 * patchy * dry * smoothstep(.0030, .0009, length(px) + length(py));
+        c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.35, 1.25, 1.0) + .035 + .03 * fine, dry * .72); c *= 1. - (.10 + .22 * patchy) * crack * dry; rough = mix(rough, .85, dry); }
     // The slopes of the skin, turned from the body as it was built to the body as it stands.
     vec3 dx = dFdx(i.position), dy = dFdy(i.position); float hx = dot(slope, px), hy = dot(slope, py); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), size = length(px) + length(py), melt = smoothstep(.0008, .0060, size);
     if (abs(det) > 1e-14) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * (1. - .7 * melt)); rough = sqrt(rough * rough + .10 * melt * dot(slope, slope));

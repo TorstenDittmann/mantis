@@ -58,7 +58,7 @@ internal sealed class KappaMotion
         var want = KappaPose.Of(act, since / 60f); float go = Math.Clamp(_speed / .5f, 0, 1) * (1 - want.Swim), fast = Math.Clamp((_speed - 1.4f) / 1.8f, 0, 1);
         // Walking: the knees out, the weight from side to side, arms that swing low. Running it goes nearly on all fours.
         want.Lean += go * (.10f + .34f * fast); want.Sink += go * (.020f + .045f * fast); float side = (_foot[1] - _foot[0]) is var gap && _step[0] > 0 ? 1 : _step[1] > 0 ? -1 : 0; want.Sway += go * side * .035f * (1 - .5f * fast); want.Tilt += go * side * .06f;
-        if (act is "stand" or "stalk" or "peek") { float swing = Math.Clamp(Dot(_foot[1] - _foot[0], ahead) / .30f, -1, 1) * go; want.RightAhead -= .11f * swing; want.LeftAhead += .11f * swing; want.Twist += .16f * swing; want.RightUp -= .10f * fast * go; want.LeftUp -= .10f * fast * go; want.RightAhead += .10f * fast; want.LeftAhead += .10f * fast; }
+        if (act is "stand" or "stalk" or "peek" or "mind") { float swing = Math.Clamp(Dot(_foot[1] - _foot[0], ahead) / .30f, -1, 1) * go; want.RightAhead -= .11f * swing; want.LeftAhead += .11f * swing; want.Twist += .16f * swing; want.RightUp -= .10f * fast * go; want.LeftUp -= .10f * fast * go; want.RightAhead += .10f * fast; want.LeftAhead += .10f * fast; }
         _now = jumped ? want : KappaPose.Mix(_now, want, KappaPose.Pace(act)); var p = _now; _started = true; float time = _tick / 60f, breath = SinCos(time * 2.2 * Math.Max(.4f, p.Breath)).Sin * Math.Min(1, p.Breath), tremble = p.Shake * SinCos(time * 57).Sin;
 
         var up = Vector3.UnitY; var right = Right(ahead); Vector3 L(float x, float y, float z) => feet + Scale(right, x) + Scale(up, y) + Scale(ahead, z);

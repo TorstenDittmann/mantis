@@ -123,7 +123,7 @@ internal sealed class Kappa : Foe
 
     private (string Act, int Since) Pose() => Mood switch
     {
-        KappaMood.Lurk => ("lurk", Ticks), KappaMood.Rise => (Ticks is > 100 and < 210 ? "nod" : "stand", Ticks < 210 ? Ticks - 100 : Ticks), KappaMood.Stalk => ("stalk", Ticks), KappaMood.Sumo => ("sumo", Ticks), KappaMood.Push => ("push", Ticks), KappaMood.Swipe => ("swipe", Ticks), KappaMood.Reach => ("reach", Ticks),
+        KappaMood.Lurk => ("lurk", Ticks), KappaMood.Rise => (Ticks is > 100 and < 210 ? "nod" : Ticks is > 330 and < 560 ? "mind" : Ticks is > 640 and < 800 ? "scratch" : "stand", Ticks is > 100 and < 210 ? Ticks - 100 : Ticks is > 330 and < 560 ? Ticks - 330 : Ticks > 640 ? Ticks - 640 : Ticks), KappaMood.Stalk => (Far(Feet, _w.Hunter.Feet) > 6 ? "mind" : "stalk", Ticks), KappaMood.Sumo => ("sumo", Ticks), KappaMood.Push => ("push", Ticks), KappaMood.Swipe => ("swipe", Ticks), KappaMood.Reach => ("reach", Ticks),
         KappaMood.Drag => ("reach", 44), KappaMood.Leap => ("leap", Ticks), KappaMood.Bow => ("bow", Ticks), KappaMood.Nod => ("nod", Ticks), KappaMood.Dry => ("dry", Ticks), KappaMood.Crawl => (_spell > 24 ? "shell" : "dry", Ticks), KappaMood.Fetch => ("stalk", Ticks), KappaMood.Dip => ("dip", Ticks), KappaMood.Hurt or KappaMood.Bitten => ("hurt", Math.Min(Ticks, Mood == KappaMood.Bitten ? 14 : 60)),
         KappaMood.Stumble => ("dry", Ticks), KappaMood.Flood => (Ticks > 40 ? "sumo" : "stalk", Ticks > 40 ? Ticks - 40 : Ticks), KappaMood.Kneel => (Ticks > 200 ? "plead" : "dry", Ticks), _ => ("dead", Ticks)
     };
@@ -131,7 +131,7 @@ internal sealed class Kappa : Foe
     private void Stand()
     {
         // In the deep it hangs in the water, and only the eyes and the dish are above it.
-        float water = MillPond.Level + Risen, ground = Ground.Floor(Feet); float y = Mood == KappaMood.Lurk ? Math.Max(ground, water - .60f) : Mood is KappaMood.Rise or KappaMood.Drag or KappaMood.Flood ? Math.Max(ground, water - .40f) : Math.Max(ground, water - .55f);
+        float water = MillPond.Level + Risen, ground = Ground.Floor(Feet); float y = Mood == KappaMood.Lurk ? Math.Max(ground, water - .535f) : Mood is KappaMood.Rise or KappaMood.Drag or KappaMood.Flood ? Math.Max(ground, water - .40f) : Math.Max(ground, water - .55f);
         if (Mood == KappaMood.Leap && Ticks is > 25 and < 53) { float t = (Ticks - 25) / 28f; y += 4 * t * (1 - t) * .75f; }
         Feet.Y = Ticks == 0 && Age == 0 ? y : Mix(Feet.Y, y, Mood == KappaMood.Leap ? .8f : .12f); var (act, since) = Pose(); float low = Feet.Y;
         Motion.Tick(Feet, Ahead, act, since, Mood is KappaMood.Dead or KappaMood.Bow or KappaMood.Dip ? null : Eyes ?? _w.Hunter.Eyes, p => Math.Max(Ground.Height(p.X, p.Z), low - .12f));

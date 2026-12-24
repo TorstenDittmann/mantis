@@ -13,7 +13,7 @@ internal static class KappaShow
     };
     public static void Add()
     {
-        foreach (string act in (string[])["stand", "stalk", "lurk", "sumo", "reach", "push", "swipe", "leap", "bow", "nod", "dip", "dry", "plead", "hurt", "shell", "swim", "eat", "peek", "dead"])
+        foreach (string act in (string[])["stand", "mind", "scratch", "stalk", "lurk", "sumo", "reach", "push", "swipe", "leap", "bow", "nod", "dip", "dry", "plead", "hurt", "shell", "swim", "eat", "peek", "dead"])
         {
             KappaMotion? motion = null; KappaShape? shape = null; int tick = 0;
             Show.Add(act == "stand" ? "kappa" : "kappa-" + act, canvas =>

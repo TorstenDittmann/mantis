@@ -67,6 +67,10 @@ internal struct KappaPose
             // Like a frog: down, long, and down again.
             case "leap": { float down = Hill(0, .30f, .38f, .46f, t), air = Hill(.40f, .50f, .82f, .92f, t), land = Hill(.86f, .93f, .98f, 1.35f, t); p.Sink = .19f * down - .05f * air + .20f * land; p.Lean = .45f * down + .85f * air + .55f * land; p.Hands(.22f, .20f + .30f * air, .20f + .26f * air, .8f - .9f * air); p.Spread = 1; p.Curl = .1f; p.Swim = .75f * air; p.Apart = .06f; p.Jaw = .3f * air; p.Level = 1 - .5f * air; break; }
             // The bow. It must. It knows. The hands come too late.
+            // Its habits. It feels for the rim of the dish with both hands, tips a finger into the water, and listens whether it still stands still.
+            case "mind": { float k = t % 5.2f, on = Hill(.2f, .9f, 3.0f, 3.7f, k), dab = Hill(1.3f, 1.5f, 1.55f, 1.8f, k) + Hill(2.1f, 2.3f, 2.35f, 2.6f, k); p.Sink = .03f; p.Hands(.24f - .065f * on, .34f + .475f * on, .16f - .13f * on, .75f - 2.0f * on); p.RightUp += .045f * dab; p.RightOut -= .05f * dab; p.LeftUp -= .02f * on; p.Curl = .3f - .15f * on; p.Elbows = 1.2f; p.Shut = .45f * on; p.Look = .22f * Hill(3.6f, 4.0f, 4.6f, 5.1f, k); p.Lean = .10f - .06f * on; break; }
+            // One hand under the edge of the shell, where it always itches.
+            case "scratch": { float k = t % 4.6f, on = Hill(.1f, .6f, 2.9f, 3.5f, k), rub = on * S(k * 15); p.Sink = .05f + .02f * on; p.Tilt = .16f * on; p.Twist = .30f * on; p.Slide = -.22f * on; p.LeftOut = .24f - .055f * on; p.LeftUp = .36f + .06f * on + .025f * rub; p.LeftAhead = .15f + .015f * on; p.LeftHand = .8f - .5f * on; p.Curl = .3f + .25f * on; p.Shut = .55f * on; p.Jaw = .05f * on + .03f * rub * on; p.Sway = -.03f * on; p.Elbows = 1.3f; break; }
             // It has learned: it only nods, and keeps an eye on you.
             case "nod": { float down = Hill(.35f, .9f, 1.1f, 1.8f, t); p.Level = 1 - .9f * down; p.Nod = .34f * down; p.Lean = .10f + .32f * down; p.Hands(.17f, .33f, .10f, 1.25f); p.Apart = -.02f; p.Elbows = .5f; break; }
             // It drinks with the top of its head: down on all fours, until the dish goes under.

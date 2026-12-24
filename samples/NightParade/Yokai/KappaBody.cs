@@ -122,17 +122,20 @@ internal static class KappaBody
         for (int s = 0; s < 2; s++)
         {
             int side = s; Vector3 T(Vector3 v) => Side(v, side);
-            foreach (var (joint, reach, size) in ((Vector3, float, float)[])[(ArmAt[1], .055f, .0030f), (ArmAt[2], .040f, .0018f), (LegAt[1], .070f, .0040f), (LegAt[2], .055f, .0028f), (LegAt[0], .100f, .0045f), (ArmAt[0], .075f, .0040f)])
+            foreach (var (joint, reach, size) in ((Vector3, float, float)[])[(ArmAt[1], .070f, .0062f), (ArmAt[2], .048f, .0034f), (LegAt[1], .085f, .0055f), (LegAt[2], .065f, .0050f), (LegAt[0], .110f, .0070f), (ArmAt[0], .085f, .0060f)])
                 c.Press(p => Fold(p * new Vector3(.8f, 1.5f, .9f), 58, size) * Smooth(reach, reach * .4f, Vector3.Distance(p, T(joint))), T(joint), reach);
             // Tendons on the back of the hand, warts on shoulders, arms and thighs.
-            c.Press(p => Warts(p, 38, .0052f), T(new(.22f, .60f, 0)), .22f).Press(p => Warts(p, 38, .0050f), T(new(.15f, .28f, 0)), .22f);
+            c.Press(p => Warts(p, 40, .0078f, .20f), T(new(.22f, .60f, 0)), .22f).Press(p => Warts(p, 38, .0085f, .20f), T(new(.15f, .28f, 0)), .22f);
+            // Sinews: at the wrist and the heel they stand out like strings, on forearm and shin the muscle lies between them.
+            void Sinews(Vector3 a, Vector3 b, Vector3 out_, float from, float to, float high) { var way = Vector3.Normalize(b - a); float l = Vector3.Distance(a, b); var x = Vector3.Normalize(Vector3.Cross(way, out_)); var z = Vector3.Cross(x, way); c.Press(p => { var q = p - a; float t = Vector3.Dot(q, way) / l, on = Smooth(from, from + .2f, t) * Smooth(to, to - .12f, t); if (on <= 0) return 0; float turn = Atan2(Vector3.Dot(q, x), Vector3.Dot(q, z)) + .25f * Sin(t * 7); return on * high * (1.5f * Ridge(turn, .20f) + Ridge(turn - .85f, .17f) + Ridge(turn + .80f, .17f) + .8f * Ridge(Abs(turn) - 2.2f, .2f) - .45f); }, Vector3.Lerp(a, b, (from + to) / 2), l * (to - from) * .6f + .03f); }
+            Sinews(T(ArmAt[1]), T(ArmAt[2]), -Vector3.UnitZ, .30f, 1.12f, .0030f); Sinews(T(LegAt[1]), T(LegAt[2]), Vector3.UnitZ, .35f, 1.10f, .0042f); Sinews(T(LegAt[0]), T(LegAt[1]), Vector3.UnitY, .20f, .95f, .0042f); Sinews(T(ArmAt[0]), T(ArmAt[1]), Vector3.UnitX, .15f, .85f, .0030f);
         }
         c.Press(p => Warts(p, 46, .0034f) * Smooth(.90f, .93f, p.Y + .25f * (p.Z + .15f)) * Smooth(.982f, .965f, p.Y) * Smooth(.036f, .050f, Vector3.Distance(Right(p), EyeAt)), new(0, .93f, -.09f), .15f);
         return c;
     }
     private static float Fold(Vector3 p, float often, float deep) => deep * (Noise.Folds(p * often) - .75f);
     /// <summary>Warts of all sizes, thick where the noise says so. They sit on the back and the outside.</summary>
-    private static float Warts(Vector3 p, float often, float high)
+    private static float Warts(Vector3 p, float often, float high, float more = 0)
     {
         var q = p * often; var cell = new Vector3(Floor(q.X), Floor(q.Y), Floor(q.Z)); float best = 0;
         for (int i = 0; i < 27; i++)
@@ -140,7 +143,7 @@ internal static class KappaBody
             var o = cell + new Vector3(i % 3 - 1, i / 3 % 3 - 1, i / 9 - 1); int a = (int)(o.X * 7 + o.Z * 131), b = (int)(o.Y * 13 + o.Z * 17); float size = Noise.Dice(a, b, 3); if (size < .62f) continue;
             var at = o + new Vector3(Noise.Dice(a, b, 4), Noise.Dice(a, b, 5), Noise.Dice(a, b, 6)) * .7f + new Vector3(.15f); float r = Vector3.Distance(q, at) / (.18f + .42f * (size - .62f) / .38f); if (r < 1) best = Max(best, (1 - r * r) * (1 - r * r) * (.35f + 1.6f * (size - .62f)));
         }
-        return best * high * Smooth(.36f, .56f, Noise.At(p * 9 + new Vector3(4))) * Smooth(-.085f, -.02f, p.Z + .35f * Math.Max(0, Abs(p.X) - .13f) + (p.Y > .88f ? .12f : 0));
+        return best * high * Smooth(.36f - more, .56f - more * .5f, Noise.At(p * 9 + new Vector3(4))) * Smooth(-.085f - more * .4f, -.02f, p.Z + .35f * Math.Max(0, Abs(p.X) - .13f) + (p.Y > .88f ? .12f : 0));
     }
     private static Vector3 Bump(Vector3 a, Vector3 b) => Vector3.Normalize(Vector3.Cross(Across, b - a));
     /// <summary>A toe of the right foot: root, joint, tip.</summary>

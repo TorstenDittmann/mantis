@@ -25,13 +25,13 @@ internal static class KappaLook
     private static ShaderMaterial Clear => field ??= Files.Surface("yokai_stream").CreateMaterial(new PbrMaterial(Vector4.One, 0, .04f), new MaterialState { Blend = MaterialBlend.Mix });
     /// <summary>Wet ground, one metre from side to side.</summary>
     public static Mesh Patch => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X * 2 - 1, 0, q.Y * 2 - 1), Vector3.UnitY, Vector4.One, q))], [0, 2, 1, 0, 3, 2]) { Shading = Clear };
-    public const int Rings = 28; public const float Gap = .02f;
+    public const int Rings = 72; public const float Gap = .02f;
     /// <summary>Falling water: a hose of rings that each follow a bone. And a single drop.</summary>
     public static SkinnedModel Stream => field ??= Hose();
     public static Mesh Bead => field ??= Turned(10, 8, (u, v) => { var (a, b) = SinCos(u * Tau); var (h, w) = SinCos((v - .5f) * PI); return new(b * w, h, a * w); }, p => p);
     private static SkinnedModel Hose()
     {
-        var flesh = new Flesh(); flesh.Sheet(14, (Rings - 1) * 3, (u, v) => { var (a, b) = SinCos(u * Tau); return new(b, v * (Rings - 1) * Gap, a); }, (_, v) => { float t = v * (Rings - 1); int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (_, _, _) => Vector4.One, (u, v) => new(u, v), true);
+        var flesh = new Flesh(); flesh.Sheet(14, (Rings - 1) * 2, (u, v) => { var (a, b) = SinCos(u * Tau); return new(b, v * (Rings - 1) * Gap, a); }, (_, v) => { float t = v * (Rings - 1); int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (_, _, _) => Vector4.One, (u, v) => new(u, v), true);
         (Vector3 At, Quaternion Turn)[] bind = [.. Enumerable.Range(0, Rings).Select(i => (new Vector3(0, i * Gap, 0), Quaternion.Identity))];
         return new([flesh.Part("water", Clear, bind)], [.. bind.Select((b, i) => new Mantis.Rendering.Bone($"w{i}", -1, b.At, b.Turn, Vector3.One))], []);
     }
@@ -72,7 +72,7 @@ internal static class KappaLook
             {
                 float t = k / (float)(points - 1); way = Vector3.Normalize(way * (k < 3 ? .75f : .55f) + new Vector3(c * (curl + .35f * Sin(t * 5 + one * 9)), -.80f, s * (curl + .35f * Sin(t * 5 + one * 9))) * (k < 2 ? .8f : 1)); p += way * step;
                 // The strings of a lock run together toward the tip.
-                var side = new Vector3(c, 0, s); float off = Vector3.Dot(p - pull, side); p -= side * off * (.34f + .46f * t) * (Dice(7) > .10f ? 1 : .12f);
+                var side = new Vector3(c, 0, s); float off = Vector3.Dot(p - pull, side); p -= side * off * (.36f + .60f * t) * (Dice(7) > .10f ? 1 : .12f);
                 for (int g = 0; g < 2; g++) { float d = Scalp(p) - .0025f - Dice(8) * .007f; if (d < 0) { const float e = .002f; var n = new Vector3(Scalp(p + new Vector3(e, 0, 0)) - Scalp(p - new Vector3(e, 0, 0)), Scalp(p + new Vector3(0, e, 0)) - Scalp(p - new Vector3(0, e, 0)), Scalp(p + new Vector3(0, 0, e)) - Scalp(p - new Vector3(0, 0, e))); if (n.LengthSquared() > 1e-12f) p -= Vector3.Normalize(n) * d; } }
                 line[k] = p;
             }
@@ -106,7 +106,7 @@ internal static class ToadSkin
     private static float High(float u, float v)
     {
         float a = u + .010f * (Wave(u, v, 9, 1) - .5f), b = v + .010f * (Wave(u, v, 9, 2) - .5f); var (grain, _) = Domes(a, b, 61, 3, .12f); var (small, _) = Domes(a, b, 36, 4, .25f); var (wart, pore) = Domes(a, b, 13, 5, .60f);
-        float wrinkle = Math.Min(1, Abs(2 * Wave(a, b, 15, 6) - 1) * 3), fine = Wave(u, v, 210, 7); return Math.Clamp(.12f + .17f * grain + .20f * small + .34f * wart - .22f * pore + .13f * wrinkle + .05f * (fine - .5f) + .10f * Wave(u, v, 5, 8), 0, 1);
+        float wrinkle = Math.Min(1, Abs(2 * Wave(a, b, 15, 6) - 1) * 3), fine = Wave(u, v, 210, 7); return Math.Clamp(.12f + .17f * grain + .20f * small + .46f * wart - .26f * pore + .13f * wrinkle + .05f * (fine - .5f) + .10f * Wave(u, v, 5, 8), 0, 1);
     }
     private static (float Dome, float Pore) Domes(float u, float v, int n, int seed, float least)
     {

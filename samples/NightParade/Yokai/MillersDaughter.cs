@@ -2,7 +2,6 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using Mantis.Core;
 using Mantis.Game;
-using Mantis.Rendering;
 using static Mantis.Game.PlayerButtons;
 using static MantisProject.Exact;
 
@@ -163,14 +162,8 @@ internal sealed class MillersDaughter : Hunt
 
     // ---------------------------------------------------------------- the picture
 
-    private static readonly PbrMaterial Deep = new(new(.012f, .018f, .014f, 1), 0, .05f), Straw = new(new(.42f, .33f, .17f, 1), 0, .9f);
-    private static Mesh? _water;
     /// <summary>The pond is always there, with or without a contract. The view asks for it.</summary>
-    public static void DrawPond(ProjectGame w, Canvas canvas)
-    {
-        if (!canvas.Sees(MillPond.Middle, 26, 260)) return; _water ??= Solid.Cylinder(1, .1f, 64).With(Deep); float up = Of(w).Kappa?.Risen ?? 0, wide = MillPond.Wide + 2 + up * 38;
-        canvas.Scene.Batches.Add(new(_water, [new(Matrix4x4.CreateScale(wide, 1, wide) * Matrix4x4.CreateTranslation(MillPond.Middle + new Vector3(0, up - .05f, 0)), Vector4.One)]));
-    }
+    public static void DrawPond(ProjectGame w, Canvas canvas) { if (canvas.Sees(MillPond.Middle, 26, 260)) PondPicture.Of(w).Draw(canvas, w, Of(w).Kappa); }
 
     public override void Draw(ProjectGame w, Canvas canvas)
     {

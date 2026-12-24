@@ -47,16 +47,16 @@ internal sealed class KappaShape
 
     // What runs over the rim: drops that fall one behind the other, drawn as one string while they are close.
     private readonly List<Drop> _drops = []; private uint _dice = 1;
-    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int String, Age; public bool Lies; }
-    private int _string; private readonly List<(Vector3 At, float Wet)> _patches = [];
+    private sealed class Drop { public Vector3 At, Was, Go, Side; public float Size; public int String, Age, Bead; public bool Lies; }
+    private int _string, _bead; private readonly List<(Vector3 At, float Wet)> _patches = [];
     private float Any() { _dice = _dice * 1664525 + 1013904223; return (_dice >> 8) / 16777216f; }
     /// <param name="floor">How high the ground is.</param>
     public void Pour(in KappaJoints before, in KappaJoints now, Func<Vector3, float> floor)
     {
-        foreach (var d in _drops) { d.Was = d.At; d.Age++; if (d.Lies) continue; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y < h + .004f) { d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Age = 0; if (d.String >= 0) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); } if (d.Size > .004f) for (int i = 0; i < 2; i++) _splash.Add(new() { At = d.At, Was = d.At, Go = new(Any() * 1.4f - .7f, .5f + Any() * .9f, Any() * 1.4f - .7f), Size = .0018f + Any() * .0022f, String = -1 }); } }
+        foreach (var d in _drops) { d.Was = d.At; d.Age++; if (d.Lies) continue; d.Go -= new Vector3(0, 9.81f / 60, 0); d.At += d.Go / 60; float h = floor(d.At); if (d.At.Y < h + .004f) { d.At = d.At with { Y = h + .003f }; d.Lies = true; d.Age = 0; if (d.String >= 0) { if (_patches.Count == 0 || Vector3.Distance(_patches[^1].At, d.At) > .16f) { if (_patches.Count > 11) _patches.RemoveAt(0); _patches.Add((d.At, 0)); } _patches[^1] = (_patches[^1].At, Math.Min(1, _patches[^1].Wet + d.Size * 1.1f)); } if (d.Size > .004f) for (int i = 0; i < 5; i++) { float turn = Any() * Tau, fast = .35f + .75f * Any(); _splash.Add(new() { At = d.At, Was = d.At, Go = new(Sin(turn) * fast, .6f + Any() * 1.5f, Cos(turn) * fast), Size = .0014f + Any() * Any() * .0045f, String = -1 }); } } }
         _drops.AddRange(_splash); _splash.Clear(); _drops.RemoveAll(d => d.Lies && d.Age > (d.String < 0 ? 1 : 3)); if (now.Spill <= .0004f) { _string++; return; }
         var pace = now.Lip - before.Lip; var out_ = now.Lip - now.Skull; out_.Y = 0; if (out_.LengthSquared() > 1e-6f) out_ = Vector3.Normalize(out_); float size = .003f + .0165f * Sqrt(Math.Min(1, now.Spill / .02f));
-        for (int i = 0; i < 2; i++) { var go = pace * 24 + out_ * (.10f + .30f * size / .0165f) + new Vector3(Any() - .5f, 0, Any() - .5f) * .012f; _drops.Add(new() { At = now.Lip + go * (i * .5f / 60), Was = now.Lip - pace * (1 - i * .5f), Go = go, Side = new(-out_.Z, 0, out_.X), Size = size, String = _string }); }
+        for (int i = 1; i >= 0; i--) { var go = pace * 24 + out_ * (.10f + .30f * size / .0165f) + new Vector3(Any() - .5f, 0, Any() - .5f) * .004f; _drops.Add(new() { At = now.Lip + go * (i * .5f / 60), Was = now.Lip - pace * (1 - i * .5f), Go = go - new Vector3(0, i * .5f * 9.81f / 60, 0), Side = new(-out_.Z, 0, out_.X), Size = size, String = _string, Bead = _bead++ }); }
         if (Any() < .5f) _drops.Add(new() { At = now.Lip, Was = now.Lip, Go = pace * 20 + out_ * .3f + new Vector3(Any() - .5f, Any() * .5f, Any() - .5f) * .7f, Size = .002f + .003f * Any(), String = -1 });
     }
     private readonly List<Drop> _splash = [];
@@ -68,7 +68,8 @@ internal sealed class KappaShape
         int used = 0; foreach (var string_ in _drops.Where(d => d.String >= 0).GroupBy(d => d.String))
         {
             var line = string_.ToArray(); if (line.Length < 3) continue; if (_streams.Count == used) _streams.Add(KappaLook.Stream.CreatePose(SkinningMode.Gpu)); int n = KappaLook.Rings; var at = new Vector3[n]; var turn = new Quaternion[n]; var wide = new Vector2[n];
-            for (int i = 0; i < n; i++) { float t = i / (n - 1f) * (line.Length - 1), age = blend; int k = Math.Min((int)t, line.Length - 2); var (p, q) = (line[k], line[k + 1]); t -= k; at[i] = Vector3.Lerp(At(p), At(q), t); float fast = Vector3.Lerp(p.Go, q.Go, t).Length(), g = float.Lerp(p.Size, q.Size, t) / Sqrt(1 + .55f * fast) * Math.Min(1, Math.Min(i, n - 1 - i) / 2f + .05f); age += float.Lerp(p.Age, q.Age, t); float broad = 1 + 2.2f * Exp(-age * .20f); wide[i] = new(g * broad, g / broad); }
+            for (int i = 0; i < n; i++) { float t = i / (n - 1f) * (line.Length - 1), age = blend; int k = Math.Min((int)t, line.Length - 2); var (p, q) = (line[k], line[k + 1]); t -= k; at[i] = Vector3.Lerp(At(p), At(q), t); float fast = Vector3.Lerp(p.Go, q.Go, t).Length(), g = float.Lerp(p.Size, q.Size, t) / Sqrt(1 + .55f * fast) * Math.Min(1, Math.Min(i, n - 1 - i) / 2f + .05f); age += float.Lerp(p.Age, q.Age, t); // Falling water cannot stay a rod. It swells and narrows, and in the end it is a row of drops.
+                float beat = Sin((p.Bead + t) * .52f) * .75f + .25f * Sin((p.Bead + t) * .23f + 2), torn = Math.Clamp(age * .062f - .25f, 0, 1.35f); g *= Math.Max(.03f, 1 + torn * (beat > 0 ? .75f * beat : 1.0f * beat)); float broad = 1 + 2.2f * Exp(-age * .20f); wide[i] = new(g * broad, g / broad); }
             for (int i = 0; i < n; i++) { var y = at[Math.Min(n - 1, i + 1)] - at[Math.Max(0, i - 1)]; y = y.LengthSquared() < 1e-10f ? -Vector3.UnitY : Vector3.Normalize(y); turn[i] = Frame(default, y, line[Math.Min(line.Length - 1, i * line.Length / n)].Side).Turn; _rings[i] = new($"w{i}", -1, at[i], turn[i], new(wide[i].X, Math.Max(.05f, Vector3.Distance(at[i], at[Math.Min(n - 1, i + 1)]) / KappaLook.Gap), wide[i].Y)); }
             _streams[used].SetLocal(_rings); _streams[used].AddTo(scene, Matrix4x4.Identity, new(.34f, 0, 0, 0)); if (++used == 4) break;
         }
