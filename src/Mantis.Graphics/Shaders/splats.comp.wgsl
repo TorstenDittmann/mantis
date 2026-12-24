@@ -62,7 +62,7 @@ fn keysOf(@builtin(workgroup_id) group: vec3u, @builtin(local_invocation_index) 
         let v = frame.viewProjection;
         let w = vec3f(v[0].w, v[1].w, v[2].w);
         let aside = vec2f(length(vec3f(v[0].x, v[1].x, v[2].x)), length(vec3f(v[0].y, v[1].y, v[2].y))) + length(w);
-        if (clip.z > 0.0 && clip.z <= clip.w && all(abs(clip.xy) <= vec2f(clip.w) + reach * aside)) {
+        if (clip.z >= 0.0 && clip.z < clip.w && all(abs(clip.xy) <= vec2f(clip.w) + reach * aside)) {
             // The far ones first.
             let octaves = frame.far - log2(max(distance(center.xyz, frame.eye), 1e-30));
             key = u32(clamp(octaves * frame.steps, 0.0, 65534.0));
@@ -129,7 +129,7 @@ fn encoded(c: vec3f) -> vec3f {
 @compute @workgroup_size(256)
 fn project(@builtin(global_invocation_id) id: vec3u) {
     let value = sorted[id.x];
-    // Behind the far plane, so it draws nothing.
+    // Outside the depths from 0 to 1, so it draws nothing.
     var ellipse = array<f32, 10>(0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     if (value != none) {
         let pick = chosen[value / 256u];

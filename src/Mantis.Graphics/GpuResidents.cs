@@ -35,9 +35,11 @@ public partial class GpuHost
 
     // -1 is the main camera. Sun maps use 0..3 and local tiles start at 4.
     private const int MainView = -1;
-    private sealed class ResidentTarget(Batch batch, int view)
+    private sealed class ResidentTarget(Batch batch, int view, Instance[] instances)
     {
         public readonly Batch Batch = batch;
+        // With the data that a vertex function reads. See DataInstances.
+        public readonly Instance[] Instances = instances;
         public readonly int View = view;
         // The one attribute that culling compacts with the instances: project data or lightmap charts.
         public Vector4[]? Data => View == MainView ? Batch.Data ?? Batch.Lightmap?.Charts : null;
@@ -114,10 +116,14 @@ public partial class GpuHost
             ShadowScratchBytes += bytes;
         }
         var key = (page, view);
-        if (!_residentTargets.TryGetValue(key, out var target))
+        var instances = scene.Lighting.HasValue ? DataInstances.Of(batch) : batch.Instances;
+        if (!_residentTargets.TryGetValue(key, out var target) || target.Instances != instances)
         {
-            target = new ResidentTarget(batch, view) { Blends = view == MainView && page.Blends && CanDissolve(batch.Mesh) };
-            _residentTargets.Add(key, target);
+            if (target is { Active: true }) throw new ArgumentException("Append each resident scene once per frame.");
+            if (target != null) ReleaseResident(target);
+            // Data in the transforms leaves no room for the part of the pattern, so such a page switches at once.
+            bool blends = view == MainView && page.Blends && CanDissolve(batch.Mesh) && !DataInstances.Reads(batch);
+            _residentTargets[key] = target = new ResidentTarget(batch, view, instances) { Blends = blends };
         }
         if (target.Active) throw new ArgumentException("Append each resident scene once per frame.");
         var camera = scene.Lighting.GetValueOrDefault().EyeTime;

@@ -257,12 +257,12 @@ public static class PostEffectData
 
     /// <summary>
     /// The coefficients that give the reciprocal of a pixel's view depth from its normalized device
-    /// coordinates (Y up) and window depth: depth = 1 / dot(row, (x, y, z, 1)). An orthographic
+    /// coordinates (Y up) and the depth the host stored, 1 at the near plane and 0 at the far one: depth = 1 / dot(row, (x, y, z, 1)). An orthographic
     /// camera puts every surface at depth one. A singular matrix gives zero, which reads as infinitely far.
     /// </summary>
     public static Vector4 DepthRow(Matrix4x4 viewProjection)
     {
-        if (!Matrix4x4.Invert(viewProjection, out var inverse)) return Vector4.Zero;
+        if (!ReversedDepth.Inverse(viewProjection, out var inverse)) return Vector4.Zero;
         return new(inverse.M14, inverse.M24, inverse.M34, inverse.M44);
     }
 

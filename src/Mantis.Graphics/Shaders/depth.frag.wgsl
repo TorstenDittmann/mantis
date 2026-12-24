@@ -4,7 +4,10 @@
 // A single-sample pass stores the depth at the pixel center. None of the four standard sample
 // positions lies there, but they are symmetric about it: samples 0 and 3, and 1 and 2, sit at
 // opposite offsets. Inside one triangle depth is linear in screen space, so both pairs average to
-// the center depth. When the pairs disagree, the pixel straddles an edge and keeps its nearest sample.
+// the center depth. Where two triangles of a hill meet at a slight angle, the pairs differ by a little of the depth that
+// the pixel spans, and the mean is still right: the nearest sample can lie metres in front of the center there, and
+// contact shadows would take it for something that stands on the hill. When the pairs disagree by more, the pixel
+// straddles an edge and keeps its nearest sample, the largest value.
 @group(2) @binding(0)
 var worldDepth: texture_multisampled_2d<f32>;
 
@@ -19,14 +22,16 @@ fn main(@builtin(position) pixel: vec4<f32>) -> @builtin(frag_depth) f32 {
         let d3 = textureLoad(worldDepth, at, 3).x;
         let a = first + d3;
         let b = d1 + d2;
-        if (abs(a - b) <= 1e-6) {
+        let nearest = max(max(first, d1), max(d2, d3));
+        let farthest = min(min(first, d1), min(d2, d3));
+        if (abs(a - b) <= 0.25 * (nearest - farthest) + 1e-5 * (a + b)) {
             return 0.25 * (a + b);
         }
-        return min(min(first, d1), min(d2, d3));
+        return nearest;
     }
     var nearest = first;
     for (var i = 1; i < count; i++) {
-        nearest = min(nearest, textureLoad(worldDepth, at, i).x);
+        nearest = max(nearest, textureLoad(worldDepth, at, i).x);
     }
     return nearest;
 }

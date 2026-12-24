@@ -253,8 +253,8 @@ public sealed class ReflectionBuffer
         ArgumentNullException.ThrowIfNull(scene);
         Array.Clear(Data);
         Array.Clear(_occlusion);
-        _current = scene.ViewProjection;
-        if (!Matrix4x4.Invert(_current, out _currentInverse)) _currentInverse = Matrix4x4.Identity;
+        _current = ReversedDepth.Of(scene.ViewProjection);
+        if (!ReversedDepth.Inverse(scene.ViewProjection, out _currentInverse)) _currentInverse = Matrix4x4.Identity;
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan(0, 64));
         matrices[0] = _current;
         matrices[1] = _currentInverse;

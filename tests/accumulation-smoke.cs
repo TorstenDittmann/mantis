@@ -130,7 +130,7 @@ static (byte[] Resolve, byte[] Surface) Prepare(string root)
     var resolve = Path.Combine(folder, "Assets", (string)manifest["resolves"]!["falls"]!);
     Check.That(Path.GetExtension(resolve) == ".resolve", manifest.ToJsonString());
     var data = JsonNode.Parse(File.ReadAllText(resolve))!;
-    Check.That((string?)data["format"] == "mantis.resolve/1"
+    Check.That((string?)data["format"] == "mantis.resolve/2"
         && data["parameters"]!.AsArray().Select(p => (string)p!["name"]!).SequenceEqual(["gain"]), data["parameters"]!.ToJsonString());
     var surface = Path.Combine(folder, "Assets", (string)manifest["surfaces"]!["mover"]!);
     Check.That(JsonNode.Parse(File.ReadAllText(surface))!["vertex"]!.AsObject().ContainsKey("accumulate"),

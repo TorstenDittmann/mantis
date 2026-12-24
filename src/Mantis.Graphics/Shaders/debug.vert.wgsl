@@ -30,7 +30,7 @@ var<uniform> camera: Camera;
 fn inside(p: vec4<f32>, plane: i32) -> f32 {
     let wide = 1.25 * p.w;
     switch plane {
-        case 0: { return p.z; }
+        case 0: { return p.w - p.z; }
         case 1: { return wide - p.x; }
         case 2: { return wide + p.x; }
         case 3: { return wide - p.y; }
@@ -52,7 +52,7 @@ fn main(@builtin(vertex_index) index: u32, @location(0) a: vec4<f32>, @location(
     out.extra = extra;
     var head = camera.viewProjection * vec4<f32>(a.xyz, 1.0);
     if (a.w < 0.0) {
-        if (head.z < 0.0 || head.w <= 0.0) { return out; }
+        if (head.z > head.w || head.w <= 0.0) { return out; }
         let left = floor(pixels(head) + 0.5) + b.xy;
         let at = left + corner * extra.xy;
         out.shape = vec4<f32>(a.w, b.w, camera.viewport.xy);
