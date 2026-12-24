@@ -11,7 +11,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Bore(Path path, float from, float to, params (float From, string Kind)[] bands)
 {
-    private const float Half = Burrows.Half, Round = 1.25f, Side = 2 * (Half - Round), Turn = MathF.PI / 2 * Round, Around = 4 * (Side + Turn);
+    internal const float Half = Burrows.Half, Round = 1.25f, Side = 2 * (Half - Round), Turn = MathF.PI / 2 * Round, Around = 4 * (Side + Turn);
     /// <summary>The way around is stretched a little to this length, so that the pictures meet at the roof.</summary>
     private const float Whole = 16;
     private readonly List<(Batch Batch, Vector3 Low, Vector3 High)> _parts = [];
