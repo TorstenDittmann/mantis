@@ -394,9 +394,16 @@ return await Check.Run(() =>
         Check.Equal("742:struck 790:exploded 1067:exploded 1344:exploded 2100:home", string.Join(" ",
             Timeline(frames).Split(' ').Where(e => e.EndsWith("struck") || e.EndsWith("exploded") || e.EndsWith("home"))));
     }
+    {
+        // The crate holds the gate open, a laser and a blade strike once each, and the block shades the way past the other laser.
+        var (_, frames) = Replay("Gauntlet", 1313);
+        Check.Equal("128:opened 271:reached 420:hurt 495:recovered 885:reached 953:hurt 1028:recovered 1313:escaped", Timeline(frames));
+        Check.Equal("laser blade", string.Join(" ", Events(frames).Where(e => (string?)e["kind"] == "hurt").Select(e => (string)e["reason"]!)));
+        Check.That((double)State(frames, 600)["lasers"]!["steadyEnd"]! > 3.3 && (double)State(frames, 780)["lasers"]!["steadyEnd"]! < -2.8, "shadow");
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Gauntlet" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -408,7 +415,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Gauntlet and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
