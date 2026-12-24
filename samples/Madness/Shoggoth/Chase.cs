@@ -72,20 +72,28 @@ internal sealed class Chase : Place
 
     /// <summary>The one that looks for the two in the cave, or null.</summary>
     public Shoggoth? Prowls { get; set; }
+    /// <summary>The birds that hide whoever stands among them.</summary>
+    public Flock? Herd { get; set; }
     private Vector3 _aim; private int _sure, _bait, _long, _corner; private static readonly Vector3 P = BlindBirds.Polished;
-    private static readonly Vector3[] Corners = [P + new Vector3(3, 0, -4), P + new Vector3(-4, 0, -6), P + new Vector3(-3, 0, 3), P + new Vector3(4, 0, 5), P + new Vector3(0, 0, -1)];
+    private static readonly Vector3[] Corners = [P + new Vector3(-3.4f, 0, 3), P + new Vector3(-4, 0, -6), P + new Vector3(3, 0, -4), P + new Vector3(4, 0, 5)];
+    // First it goes past the birds and lies down before the way out, as if it knew.
+    private static readonly Vector3[] First = [P + new Vector3(-1.4f, 0, -4.6f), P + new Vector3(-3.2f, 0, .5f), P + new Vector3(.4f, 0, 6.8f)];
+    private int _rest;
+    /// <summary>How many places it has looked at. After <see cref="Barred"/> it leaves the way out.</summary>
+    public int Looked => _corner;
+    public const int Barred = 3;
     /// <summary>How sure it is of the player, from 0 to 1.</summary>
     public float Sure => Math.Clamp(_sure / 90f, 0, 1);
     private void Prowl(World world, Shoggoth it)
     {
         var hero = world.Hero; float far = Length(hero.Feet - it.Feet); _long++; if (_bait > 0) _bait--;
         // It hears steps, sees light, and feels warmth that is close. A louder noise somewhere else draws it away.
-        for (int i = 0; i < world.Cues.Count; i++) { var cue = world.Cues[i]; float loud = cue.Name switch { "squawk" => 14, "blast" => 60, "impact" => cue.What == "fire" ? 40 : 16, "shot" => 30, _ => 0 }; if (loud > Length(cue.At - it.Feet) && (cue.Name != "shot" || _bait == 0)) { _aim = Middle(cue.At); _bait = cue.Name == "impact" ? 420 : 200; if (cue.Name != "shot") _sure = 0; } }
-        bool feels = far < 2.9f || hero.Noise > far || hero.Lit && _bait == 0 && far < 16 && world.Level.Sees(it.Feet + new Vector3(0, 2, 0), hero.Eye); if (_bait > 0 && far > 3) feels = false; _sure = Math.Clamp(_sure + (feels ? 3 : -1), 0, 150);
+        for (int i = 0; i < world.Cues.Count; i++) { var cue = world.Cues[i]; float loud = cue.Name switch { "squawk" => cue.Strength > .7f ? 14 : 0, "blast" => 60, "impact" => cue.What == "fire" ? 40 : 16, "shot" => 30, _ => 0 }; if (loud > Length(cue.At - it.Feet) && (cue.Name != "shot" || _bait == 0)) { _aim = Middle(cue.At); _bait = cue.Name == "impact" ? 420 : 200; if (cue.Name != "shot") _sure = 0; } }
+        float hides = Herd?.Cover ?? 0; bool feels = far < 2.9f - 1.4f * hides || hero.Noise * (1 - .6f * hides) > far || hero.Lit && _bait == 0 && far < 16 && world.Level.Sees(it.Feet + new Vector3(0, 2, 0), hero.Eye); if (_bait > 0 && far > 3 - 1.4f * hides) feels = false; _sure = Math.Clamp(_sure + (feels ? 3 : -1), 0, 150);
         // The mist does not last.
         if (_long > 60 * 55) _sure = 150; if (_sure > 60) { _aim = hero.Feet; _bait = 0; }
-        else if (_bait == 0 && it.Arrived) { _corner++; _aim = Corners[_corner % Corners.Length]; }
-        it.Act(_sure > 60 ? "hunt" : "search"); it.Go(_sure > 60 ? 3.1f : _bait > 0 ? 3.6f : 1.5f, _aim); if (_sure > 60 && far < 2.4f) { Prowls = null; Take(world, it); }
+        else if (_bait == 0 && it.Arrived && ++_rest > (_corner == Barred ? 320 : _corner > Barred ? 100 : 0)) { _rest = 0; _aim = _corner < First.Length ? First[_corner] : Corners[(_corner - First.Length) % Corners.Length]; _corner++; }
+        it.Act(_sure > 60 ? "hunt" : "search"); it.Go(_sure > 60 ? 3.1f : _bait > 0 ? 3.6f : _corner <= Barred ? 2.8f : 1.5f, _aim); if (_sure > 60 && far < 2.4f) { Prowls = null; Take(world, it); }
     }
 
     // ---- The picture: signs at the forks, stones that fall
@@ -110,7 +118,7 @@ internal sealed class Chase : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // In the cave its light lies on the roof first, long before the thing itself is there.
-        if (world.Find<Shoggoth>("it") is { Lantern: > 0 } it) { float near = Math.Clamp(1.25f - Length(it.Feet - P) / 34, .12f, 1), beat = .8f + .2f * MathF.Sin(sight.Seconds * 1.1f); var to = it.Feet - P; float far = MathF.Max(1, Length(to)); foreach (float share in (float[])[.75f, .1f, -.6f]) sight.Lights.Add(LocalLight.Point(P + Scale(to, share * 8 / far) with { Y = 0 } + new Vector3(0, 4.9f, 0), new Vector3(.34f, .72f, .32f) * (it.Lantern * near * near * beat * (90 + 60 * share)), 15) with { Specular = .25f, Scatter = .2f }); }
+        if (world.Find<Shoggoth>("it") is { Lantern: > 0 } it) { float near = Math.Clamp(1.25f - Length(it.Feet - P) / 34, .12f, 1), beat = .8f + .2f * MathF.Sin(sight.Seconds * 1.1f); var to = it.Feet - P; float far = MathF.Max(1, Length(to)); foreach (float share in (float[])[.75f, .1f, -.6f]) sight.Lights.Add(LocalLight.Point(P + Scale(to, share * 8 / far) with { Y = 0 } + new Vector3(0, 4.9f, 0), new Vector3(.34f, .72f, .32f) * (it.Lantern * near * near * beat * (90 + 60 * share)), 15) with { Specular = .25f, Scatter = 0 }); }
         _signs ??= [.. Burrows.Forks.SelectMany(f => { float s = Burrows.Home.Near(f).S + 5.6f; return new[] { Sign(Burrows.Home, s, 1, 5), Sign(Burrows.Home, s, -1, 5) }; }), .. Burrows.Wrong.SelectMany((path, i) => new[] { Sign(path, 5.6f, 1, i == 1 ? 6 : 4), Sign(path, 5.6f, -1, i == 1 ? 6 : 4) })];
         // A torch that comes from the side draws every edge of what is cut into them.
         if (world.Hero.Lit) foreach (var sign in _signs) { var at = sign.Model.Translation; var to = at - sight.Eye; float far = to.Length(); if (far > 17 || Vector3.Dot(to, sight.Forward) < 0) continue; Vector3 x = Vector3.Normalize(new(sign.Model.M11, sign.Model.M12, sign.Model.M13)), face = new(sign.Model.M31, sign.Model.M32, sign.Model.M33); if (Vector3.Dot(face, to) > 0) continue; sight.Lights.Add(LocalLight.Point(at + x * (Vector3.Dot(x, to) > 0 ? -1.25f : 1.25f) + face * .42f + new Vector3(0, .9f, 0), new Vector3(1, .82f, .60f) * (1.5f * Math.Clamp((17 - far) / 4, 0, 1)), 3.2f) with { Scatter = 0, Specular = .4f }); }
