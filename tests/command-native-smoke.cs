@@ -95,7 +95,8 @@ return await Check.Run(() =>
     return Task.CompletedTask;
 });
 
-static bool Close(JsonNode? value, double expected) => value is not null && Math.Abs((double)value - expected) <= 1e-9 * Math.Max(1, Math.Abs(expected));
+// Sticks pass through a float.
+static bool Close(JsonNode? value, double expected) => value is not null && Math.Abs((double)value - expected) <= 1e-7 * Math.Max(1, Math.Abs(expected));
 static HashSet<string> Set(JsonNode? list) => list is JsonArray a ? [.. a.Select(n => (string)n!)] : [];
 static bool Has(JsonNode row, string key) => row.AsObject().ContainsKey(key);
 

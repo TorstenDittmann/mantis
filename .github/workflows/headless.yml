@@ -127,6 +127,14 @@ jobs:
           enableCrossOsArchive: true
       - name: Install Pillow for the CLI's JPEG conversion
         run: python3 -m pip install Pillow
+      # Without a Vulkan driver, Chrome on these machines destroys the graphics device of a page again and again.
+      - name: Install software rendering for the browser review
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+          driver=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -f "$driver"
+          echo "VK_DRIVER_FILES=$driver" >> "$GITHUB_ENV"
       - name: Test tag checks and simulate GitHub publication
         run: dotnet run tests/release.cs
       - name: Compare two isolated packages of this revision

@@ -91,9 +91,9 @@ public class PlatformTests
             limiter.Wait();
             frames.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
         }
-        // The middle one, because a busy computer can hold up any of them.
+        // The middle one, because a busy computer can hold up any of them. The next ones are then shorter, to catch up.
         frames.Sort();
-        Assert.InRange(frames[20], 7, 12);
+        Assert.InRange(frames[20], 4, 12);
     }
 
     [Fact]

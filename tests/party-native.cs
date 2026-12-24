@@ -11,7 +11,8 @@ public sealed partial class ProjectGame
 
     partial void Drawn()
     {
-        if (Environment.GetEnvironmentVariable("MANTIS_PROBE") != "party") return;
+        // The loading screen draws the game too, before anyone plays, and drops what arrives until then.
+        if (Environment.GetEnvironmentVariable("MANTIS_PROBE") != "party" || !Gamepads.Initialized) return;
         switch (_phase++)
         {
             case 0:
