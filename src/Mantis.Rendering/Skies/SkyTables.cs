@@ -77,9 +77,13 @@ internal sealed class SkyTables(Vector3 ground, int size)
         return MathF.Exp(log);
     }
 
+    /// <summary>Tables that <see cref="Prepare"/> did not finish in time.</summary>
+    public int Waited { get; private set; }
+
     private Node Get((int, int) key)
     {
         if (_nodes.TryGetValue(key, out var node)) return node;
+        Waited++;
         var work = _work != null && _ahead == key ? _work : Build(key).GetEnumerator();
         while (work.MoveNext())
             if (work.Current is { } done) node = done;
@@ -95,21 +99,37 @@ internal sealed class SkyTables(Vector3 ground, int size)
         if (_order.Count > Kept) _nodes.Remove(_order.Dequeue());
     }
 
-    /// <summary>Do a small part of the tables that a light moving up or down needs next.</summary>
-    public void Prepare(float elevation, bool rising, float haze)
+    /// <summary>
+    /// Choose the tables that a light moving up or down needs next, and then those for the next amount of haze, so that
+    /// neither a sunrise nor a coming rain front builds one within a frame.
+    /// </summary>
+    /// <param name="thicker">Change of the haze since the last sky.</param>
+    public void Prepare(float elevation, bool rising, float haze, float thicker)
     {
         if (_work != null) return;
-        var (height, _) = Between(Position(elevation), Highest);
+        var (height, up) = Between(Position(elevation), Highest);
         var (thin, more) = Haze(haze);
-        height += rising ? 2 : -1;
-        if (height is < 0 or > Highest) return;
-        for (int h = 0; h <= (more > 0 ? 1 : 0); h++)
+        int next = height + (rising ? 2 : -1), thick = thin + (more > 0 ? 1 : 0);
+        // A light far below the horizon needs no tables until it comes near.
+        if (elevation <= Darkest - 2) return;
+        for (int h = thin; h <= thick; h++)
+            if (Start(next, h)) return;
+        // The current heights first, then the next one.
+        for (int i = up > 0 ? 0 : 1; i < 3; i++)
         {
-            var key = (height, thin + h);
-            if (_nodes.ContainsKey(key)) continue;
-            (_ahead, _work) = (key, Build(key).GetEnumerator());
-            return;
+            int h = i == 0 ? height + 1 : i == 1 ? height : next;
+            if (thicker >= 0 && Start(h, thick + 1)) return;
+            // At rest on a level, the haze may go either way.
+            if ((thicker < 0 || more is 0 or 1) && (Start(h, thin) || Start(h, thin - 1))) return;
         }
+    }
+
+    private bool Start(int height, int haze)
+    {
+        if (height is < 0 or > Highest || haze < 0 || haze >= Hazes.Length || _nodes.ContainsKey((height, haze))) return false;
+        _ahead = (height, haze);
+        _work = Build(_ahead).GetEnumerator();
+        return true;
     }
 
     /// <summary>Continue the tables that <see cref="Prepare"/> chose.</summary>

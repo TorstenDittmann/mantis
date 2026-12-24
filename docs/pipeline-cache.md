@@ -37,6 +37,7 @@ One pipeline can keep a driver busy for seconds, so no frame waits for one to fi
 If a scene draws with a pipeline that is still being built, that frame waits for it. Show the scene once the count is 0.
 
 - Prepare a scene as the game would draw it: the same effects, materials, lights and quality. Batches behind the camera and lamps out of view count too, and so do moving shadow casters and camera cuts. A batch without instances and a material that is not in the scene do not.
+- The order of the looks does not matter. A plain title before a game with reflections, lamps or rain adds no lit programs of its own, because the richer ones draw it too. This holds until the first `BuildPrepared`.
 - Water and glass that see through to the world behind them change the lit programs of the whole frame when they appear. Prepare one scene that holds them. It then also covers views without them.
 - With `CompactGeometry`, a terrain grid that moves between two levels has other pipelines than one that stands still. Preparing a `Terrain` in either state covers both.
 - HDR and multisampling change the lit programs. If the game can turn `HdrExposure` or `Temporal` on and off, prepare a scene for each.
