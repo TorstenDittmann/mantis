@@ -6,6 +6,14 @@ vec3 hash33(vec3 p) {
 }
 // The grid stands askew to every wall, so that no rows show.
 const mat3 askew = mat3(.8138, .4698, -.3420, -.5438, .8232, -.1632, .2049, .3188, .9254);
+const float softness = .05;
+// The flesh between the bubbles: strands that the flow draws out from the middle of the front. Metres above the hull.
+float tissue(vec3 p, vec3 focus, float front, float flow, vec3 stick) {
+    vec3 to = p - focus; float r = length(to) + .01, along = log2(r) - flow, high = 0.; const vec3 k = vec3(.79, .41, .45), l = vec3(-.38, .87, -.31);
+    if (front > .01) { vec2 a = vec2(dot(to, k), dot(to, l)) / r; float u = 1. - abs(2. * noise2(a * 7. + along * vec2(.9, .5)) - 1.), v = 1. - abs(2. * noise2(a * 17. + along * vec2(1.9, 1.3) + 9.) - 1.); high += front * (u * u * .65 + v * v * .35); }
+    if (front < .99) { vec3 q = p - stick; vec2 b = vec2(dot(q, k), dot(q, l)); float u = 1. - abs(2. * noise2(b * vec2(2.3, 1.6)) - 1.), v = 1. - abs(2. * noise2(b * vec2(6.1, 4.7) + 5.) - 1.); high += (1. - front) * (u * u * .6 + v * v * .4); }
+    return high;
+}
 struct Foam { float sum; vec3 way; float best; vec3 centre; float radius; vec3 id; float age; };
 // One layer of bubbles around q. The hull point is q - n * high. Heights in the vertex function, distances in the fragment.
 void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, float seed, float full, float soft, float time, bool heights) {
@@ -20,7 +28,7 @@ void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, fl
         r *= 1. - smoothstep(.02, .62, up / size);
         if (r < .01) continue;
         // It never leaves the skin, or it would stand on a stalk.
-        float drop = max(up - .55 * r, 0.); c -= n * drop; up -= drop;
+        float drop = max(up - mix(.05, .5, h.z * h.z) * r, 0.); c -= n * drop; up -= drop;
         vec3 d = q - c; float value;
         if (heights) { float flat2 = max(dot(d, d) - (up - high) * (up - high), 0.) / (r * r); value = up + r * (sqrt(max(1. - flat2, 0.)) - 2.5 * max(flat2 - 1., 0.)); }
         else value = r - length(d);
@@ -28,8 +36,8 @@ void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, fl
         if (!heights) { f.way += normalize(d) * w; if (value > f.best) { f.best = value; f.centre = c; f.radius = r; f.id = h; f.age = beat; } }
     }
 }
-Foam foam(vec3 q, vec3 n, float high, vec3 focus, float flow, float front, float scale, vec3 stick, float time, bool heights) {
-    float soft = .035 * scale; Foam f = Foam(heights ? 1. : exp(clamp(-high / soft, -30., 30.)), vec3(0.), -1e3, vec3(0.), 0., vec3(0.), 0.); f.way = n * f.sum;
+Foam foam(vec3 q, vec3 n, float high, float base, vec3 focus, float flow, float front, float scale, vec3 stick, float time, bool heights) {
+    float soft = softness * scale; Foam f = Foam(exp(clamp((base - (heights ? 0. : high)) / soft, -30., 30.)), vec3(0.), -1e3, vec3(0.), 0., vec3(0.), 0.); f.way = n * f.sum;
     if (front < .99) { float w = 1. - front; layer(f, q, n, high, stick, .74 * scale, 3., w, soft, time, heights); layer(f, q, n, high, stick, .31 * scale, 17., w, soft, time, heights); }
     if (front > .01) {
         float turn = floor(flow), part = flow - turn;

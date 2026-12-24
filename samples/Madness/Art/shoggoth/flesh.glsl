@@ -3,34 +3,41 @@
 float speck(vec3 p) { vec3 c = floor(p), f = fract(p) - .5; vec3 h = hash33(mod(c, 289.)); return smoothstep(.34, .10, length(f - (h - .5) * .5)) * step(.45, h.x); }
 // Light that a thin film sends back, by its thickness in half waves.
 vec3 film(float t) { return .5 + .5 * cos(6.2832 * (t * vec3(1., 1.22, 1.48) + vec3(0., .02, .08))); }
+// Thin lines that branch, 1 in their middle.
+float vessels(vec2 p, float wide) { vec2 w = p + (vec2(noise2(p * 1.7), noise2(p * 1.7 + 19.)) - .5) * 1.1; return smoothstep(wide, wide * .2, abs(noise2(w) - .5)) * smoothstep(.25, .6, noise2(p * .6 + 5.)); }
 void surface(inout Surface s, SurfaceInput i) {
-    float front = i.data.x < .5 ? 1. - smoothstep(.95, 1.7, i.uv.x) : 0., high = i.color.w; vec3 q = i.position, n = normalize(i.normal);
-    Foam f = foam(q, n, high, i.color.xyz, i.data.z, front, i.data.w, slip.xyz, i.time, false);
-    vec3 skin = normalize(f.way), view = i.view; float facing = max(dot(skin, view), 0.), rim = 1. - facing;
-    // Folds between the bubbles are dark. The top of a bubble is bare to the light.
-    float inside = clamp(f.best / max(.035 * i.data.w, .01) * .5 + .75, 0., 1.), top = clamp(dot(skin, n) * .5 + .5, 0., 1.), open = mix(.12, 1., top * top) * mix(.35, 1., inside);
-    // Small blisters and slime over everything.
-    vec3 fine = q * 34. / i.data.w; vec3 h = hash33(floor(fine)); vec3 wet = vec3(noise2(q.xy * 21. + q.z * 9.), noise2(q.yz * 23. - q.x * 7.), noise2(q.zx * 22. + i.time * .6)) - .5;
-    vec3 pore = vec3(noise2(q.xy * 71. - q.z * 33.), noise2(q.yz * 67. + q.x * 29.), noise2(q.zx * 73.)) - .5; vec3 bump = normalize(skin + wet * .26 + pore * .13);
+    float front = i.data.x < .5 ? 1. - smoothstep(.95, 1.7, i.uv.x) : 0., high = i.color.w, size1 = i.data.w; vec3 q = i.position, n = normalize(i.normal), hull = q - n * high;
+    const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
+    Foam f = foam(q, n, high, flesh * thick, i.color.xyz, i.data.z, front, i.data.w, slip.xyz, i.time, false);
+    vec3 pull = vec3(tissue(hull + vec3(e, 0., 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., e, 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., 0., e), i.color.xyz, front, i.data.z, slip.xyz)) - flesh; pull *= thick / e;
+    // How much of a bubble this is, and how much the flesh between them.
+    float inside = smoothstep(-softness * 1.3, softness * .3, f.best / size1);
+    vec3 skin = normalize(normalize(f.way) - (pull - n * dot(pull, n)) * (1. - inside) * 1.3), view = i.view; float facing = max(dot(skin, view), 0.), rim = 1. - facing, top = clamp(dot(skin, n) * .5 + .5, 0., 1.), open = mix(.35, 1., max(top * top * inside, .8 * flesh * (1. - inside)));
+    // Pores, small blisters and slime over everything.
+    vec3 wet = vec3(noise2(q.xy * 21. + q.z * 9.), noise2(q.yz * 23. - q.x * 7.), noise2(q.zx * 22. + i.time * .6)) - .5, pore = vec3(noise2(q.xy * 71. - q.z * 33.), noise2(q.yz * 67. + q.x * 29.), noise2(q.zx * 73.)) - .5;
+    float crease = 1. - inside; vec3 bump = normalize(skin + wet * mix(.10, .42, crease) + pore * mix(.05, .26, crease));
     vec3 dir = f.radius > 0. ? normalize(q - f.centre) : n; float r = max(f.radius, .001);
     // Into the bubble: the ray bends at the skin, passes what swims inside and meets the far side.
     vec3 into = refract(-view, bump, 1. / 1.35); float through = 2. * r * max(-dot(into, dir), 0.); vec3 far = q + into * through;
-    float murk = exp(-through * 9. / i.data.w), grain = speck(far * 30. / i.data.w) * .6 + speck((q + into * through * .45) * 41. / i.data.w + 7.);
+    float murk = exp(-through * 9. / size1), grain = speck(far * 30. / size1) * .6 + speck((q + into * through * .45) * 41. / size1 + 7.);
     float pulse = .5 + .5 * sin(i.time * 1.3 + f.id.x * 30. + dot(f.centre, vec3(.8, .5, .7)) * 2.);
     vec3 green = mix(vec3(.10, .55, .16), vec3(.42, .62, .10), f.id.y);
-    vec3 glow = green * (murk * .05 + grain * .05 * (.3 + .7 * pulse) + rim * rim * .016) * inside * look.y;
-    // What burns inside it shows between the bubbles.
-    glow += green * .045 * look.y * (1. - top) * (.4 + .6 * pulse) * (1. - .7 * inside);
+    // Some of the bubbles are pustules of greenish light. It hangs in their middle like the yolk in an egg.
+    float lit = step(.72, fract(f.id.z * 3.3)) * step(look.x, f.id.y) * smoothstep(.2, .6, f.age); vec3 heart = f.centre - q; float yolk = r * .62, near = dot(heart, into), aside = max(dot(heart, heart) - near * near, 0.) / (yolk * yolk);
+    vec3 glow = green * inside * look.y * (murk * .03 + grain * .03 * (.3 + .7 * pulse) + lit * (.55 * exp(-aside * 2.2) + .05) * (.35 + .65 * pulse) * (.6 + .8 * noise2(far.xy * 23. / size1 + far.z * 17.)));
+    // It shines through the thin places of the flesh around them.
+    glow += green * look.y * crease * (.004 + .035 * lit * smoothstep(-.35, .0, f.best / size1)) * (1. - .6 * flesh);
     // Waves of light run over it from the middle outward. They give the black its shape from far away.
-    float wave = noise2(q.xy * .55 + vec2(0., i.time * .5)) * .6 + noise2(q.zy * .9 - i.time * .35) * .4; wave = smoothstep(.42, .75, wave);
-    glow += green * look.y * (.010 + .075 * wave * wave) * (.35 + .65 * inside) * (.4 + .6 * facing);
-    vec3 tint = film(.55 + rim * 1.5 + noise2(q.xy * 2.1 + q.z) * .9 + f.id.z * .8);
-    // Black that is wet: a dark body under a film of slime, in which every lamp breaks into colours.
-    vec3 jelly = mix(vec3(.105, .125, .090), vec3(.235, .185, .125), noise2(q.xz * 3.1 + q.y * 2.3));
-    s.baseColor = mix(jelly, tint * vec3(.30, .34, .36), .22 + .6 * rim); s.metallic = .12 + .45 * rim; s.roughness = mix(.16, .42, noise2(q.xz * 6. + q.y * 5.)); s.specular = 1.;
-    s.occlusion = open; s.baseColor *= mix(.35, 1., open); s.normal = bump;
+    float wave = noise2(q.xy * .55 + vec2(0., i.time * .5)) * .6 + noise2(q.zy * .9 - i.time * .35) * .4; wave = smoothstep(.42, .75, wave); glow += green * look.y * (.004 + .030 * wave * wave) * (.35 + .65 * inside) * (.3 + .7 * rim);
+    // Black, like oil on water: the body swallows the light, and only the wet skin breaks it into colours.
+    vec3 tint = film(.55 + rim * 1.3 + noise2(q.xy * 2.1 + q.z) * 1.1 + f.id.z * .5 * inside), jelly = mix(vec3(.060, .072, .052), vec3(.165, .105, .080), noise2(q.xz * 3.1 + q.y * 2.3)) * mix(1., 1.6 + 2.2 * flesh, crease);
+    s.metallic = mix(.30, .06, crease); s.baseColor = mix(jelly, mix(vec3(.42), tint, .38) * vec3(.36, .42, .40), mix(.30, .08, crease) + .30 * rim); s.roughness = mix(mix(.20, .38, noise2(q.xz * 6. + q.y * 5.)), .30, crease); s.specular = 1.;
+    // Vessels under the skin of the bigger bubbles.
+    vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 9. + f.id.xy * 20., .055), .6 * vessels(on2 * 21. + f.id.yz * 20., .06)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.));
+    s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .75); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
+    s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
     // An eye. It opens, looks for you, and is gone.
-    float eye = step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
+    float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
     if (eye * wake > .01) {
         vec3 to = normalize(gaze.xyz - f.centre), stray = (hash33(floor(vec3(i.time * (.7 + f.id.x) + f.id.z * 9., f.id.xy * 60.))) - .5); to = normalize(to + stray * (1. - gaze.w) * 1.6 + stray * .10);
         // The lids are part of the skin and draw back.
@@ -39,12 +46,15 @@ void surface(inout Surface s, SurfaceInput i) {
         float br = r * .80; vec3 o = q - f.centre; float b = dot(o, into), c = dot(o, o) - br * br, d = b * b - c; vec3 e = d > 0. ? normalize(o + into * (-b - sqrt(d))) : dir;
         float a = acos(clamp(dot(e, to), -1., 1.)); vec3 u = normalize(cross(to, vec3(.12, 1., .07))), w = cross(u, to); vec2 on = vec2(dot(e, u), dot(e, w)); float angle = atan(on.y, on.x);
         float wide = mix(.34, .74, fract(f.id.x * 5.3)), kind = fract(f.id.z * 7.), size = mix(.10, .30, fract(f.id.z * 3.7)) * (1. - .35 * gaze.w), pupil = kind < .45 ? length(on) : kind < .8 ? length(on * vec2(2.6, .8)) : length(on) * (1. - .35 * cos(angle * 5.));
-        float fibre = noise2(vec2(angle * 9.5, a * 5. + f.id.x * 9.)) * .6 + noise2(vec2(angle * 25., a * 14.)) * .4, iris = 1. - smoothstep(wide - .06, wide, a);
-        vec3 ball = mix(vec3(.030, .042, .020), vec3(.10, .035, .02), smoothstep(.62, .8, noise2(vec2(angle * 6., a * 7.)))) * (1.2 - .5 * a);
-        vec3 warm = mix(vec3(.75, .85, .28), vec3(.62, .30, .06), step(.72, fract(f.id.y * 9.1 + f.id.x * 3.))); vec3 bright = mix(green * .7, warm, smoothstep(wide, size, a)) * (.12 + 1.1 * fibre * fibre) * mix(.35, 1.2, fract(f.id.x * 11.)) * smoothstep(wide + .02, wide - .16, a);
-        float hole = smoothstep(size - .015, size + .03, pupil); vec3 light = bright * hole * iris;
-        glow = mix(glow, light * .55 * look.y * wake + ball * .02, bare); s.baseColor = mix(s.baseColor, mix(ball, bright * .3 * hole, iris), bare); s.metallic = mix(s.metallic, 0., bare); s.roughness = mix(s.roughness, .05, bare); s.normal = mix(s.normal, dir, bare); s.occlusion = mix(s.occlusion, 1., bare * .7);
-        float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 4. + ball * .6) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
+        // Behind the clear front lies the iris: fibres that run to the pupil, a ruff around it, and a dark edge.
+        float in01 = clamp((a - size) / max(wide - size, .01), 0., 1.), fibre = noise2(vec2(angle * 14.3, a * 2.5 + f.id.x * 9.)) * .5 + noise2(vec2(angle * 38., a * 6.)) * .5, iris = 1. - smoothstep(wide - .035, wide + .02, a), hole = smoothstep(size - .012, size + .02, pupil);
+        vec3 deep = mix(vec3(.10, .16, .035), vec3(.20, .055, .015), step(.72, fract(f.id.y * 9.1 + f.id.x * 3.))), ruff = mix(vec3(.62, .60, .16), vec3(.78, .36, .06), step(.72, fract(f.id.y * 9.1 + f.id.x * 3.)));
+        vec3 bright = mix(ruff, deep, smoothstep(.12, .55, in01 + (fibre - .5) * .45)) * (.35 + 1.3 * fibre * fibre) * mix(1., .10, smoothstep(.62, 1., in01)) * mix(.5, 1.2, fract(f.id.x * 11.));
+        vec3 light = bright * hole * iris;
+        // Yellowed white, with blood in it, in the shadow of the lids.
+        vec2 white2 = on * 3.; float blood = max(vessels(white2 * 1.6 + f.id.xy * 30., .05), .7 * vessels(white2 * 4.1 + f.id.yz * 30., .06)) * smoothstep(wide, wide + .5, a); vec3 ball = mix(vec3(.30, .28, .17), vec3(.16, .15, .07), noise2(white2 * 1.3 + 40.)) * mix(1., .45, smoothstep(wide + .2, 1.4, a)); ball = mix(ball, vec3(.26, .02, .015), blood * .85);
+        float shade = mix(.22, 1., smoothstep(0., .30, lid - off)); glow = mix(glow, light * .07 * look.y * wake * shade, bare); s.baseColor = mix(s.baseColor, mix(ball, light * .9 + .004, iris) * shade, bare); s.metallic = mix(s.metallic, 0., bare); s.roughness = mix(s.roughness, .06, bare); s.normal = mix(s.normal, normalize(dir + (e - dir) * .2), bare); s.occlusion = mix(s.occlusion, 1., bare * .8);
+        float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 1.6 + ball * .05) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
         // A bright, wet edge where the lid ends.
         glow += green * .05 * look.y * smoothstep(.09, 0., abs(off - lid)) * wake;
     }

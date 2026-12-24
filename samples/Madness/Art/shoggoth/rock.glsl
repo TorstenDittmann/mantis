@@ -32,7 +32,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
     float wet = lumps(p * 1.1 + 80.) + .25 * (lumps(p * 5.) - .5) + .10 * abs(n.y), film = smoothstep(.50, .62, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.30, .42, wet));
     float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
-    color = mix(color, color * .5 + shine * vec3(.050, .062, .055), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
+    color = mix(color, color * .55 + mix(vec3(.5), shine, .45) * vec3(.030, .040, .034), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
     vec3 glow = vec3(0.);
     if (slab) {
         // The line is cut into the slab and filled with something pale.
