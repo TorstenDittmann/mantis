@@ -154,7 +154,7 @@ public static class PlaytestPictures
                 string severity = still.Solid >= Patches || moving.Solid >= Patches && moving.Share > .3 * change ? PlaytestFault.Fault
                     : moving.Solid >= Patches ? PlaytestFault.Warning : Math.Max(still.Share, moving.Share) >= Lines ? PlaytestFault.Note : "";
                 if (severity.Length == 0) continue;
-                bool stands = still.Solid >= moving.Solid;
+                bool stands = severity == PlaytestFault.Note ? still.Share >= moving.Share : still.Solid >= moving.Solid;
                 var worst = stands ? still : moving;
                 if (severity != PlaytestFault.Note) moment.Marks.Add((worst.X, worst.Y, worst.Width, worst.Height));
                 var under = ScenePicker.Pick(game.Draw(true, (float)width / height, 0), width, height, worst.X + worst.Width / 2, worst.Y + worst.Height / 2);
