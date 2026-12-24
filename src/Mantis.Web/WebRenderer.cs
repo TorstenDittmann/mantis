@@ -56,6 +56,9 @@ internal sealed partial class WebRenderer : IDisposable
             ProfileFrames = _profiling
         };
         host.Trace.Detailed = _tracing;
+        // A page can turn these on before its first frame. A game changes them on the host later.
+        if (PageHdr()) host.HdrOutput = new();
+        host.SmoothEdges = PageSmoothEdges();
         try
         {
             // Film playback's defaults apply over the host's, and the page's budget and scale parameters over those,
@@ -83,6 +86,12 @@ internal sealed partial class WebRenderer : IDisposable
 
     [JSImport("resolution", "renderer")]
     private static partial string? PageResolution();
+
+    [JSImport("hdr", "renderer")]
+    private static partial bool PageHdr();
+
+    [JSImport("smoothEdges", "renderer")]
+    private static partial bool PageSmoothEdges();
 
     [JSImport("filmResolution", "renderer")]
     private static partial string? FilmResolution();
@@ -151,7 +160,7 @@ internal sealed partial class WebRenderer : IDisposable
 
     /// <summary>Hand the drawn frame to the page, which copies it into a readable buffer.</summary>
     [JSImport("frame", "renderer")]
-    private static partial void Frame(nint texture, int width, int height);
+    private static partial void Frame(nint texture, int width, int height, bool hdr);
 
     public void Render(Scene scene)
     {
@@ -164,7 +173,7 @@ internal sealed partial class WebRenderer : IDisposable
         else if (CanvasWidth() > 0 && CanvasHeight() > 0) host.Resize(CanvasWidth(), CanvasHeight());
         var camera = scene.ViewProjection;
         host.Draw(scene);
-        if (!host.Windowed) Frame(Mantis.Gpu.Api.GetGPUTextureNative(host.OutputTexture), host.Width, host.Height);
+        if (!host.Windowed) Frame(Mantis.Gpu.Api.GetGPUTextureNative(host.OutputTexture), host.Width, host.Height, host.HdrOutputStatus == "active");
         if (_profiling) Profile(WithCamera(host.ProfileJson(), camera));
     }
 

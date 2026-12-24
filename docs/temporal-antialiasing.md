@@ -2,7 +2,7 @@
 
 [Render graph](render-graph.md) · [Color pipeline](hdr.md) · [Testing](testing.md)
 
-Temporal anti-aliasing (TAA) smooths edges that multisampling cannot reach: railings and wires thinner than a pixel, masked foliage and shader-made detail. Each frame moves the camera by a different sub-pixel offset. A motion pass records where every pixel was in the previous frame, and the resolve blends the new frame with that reprojected history.
+Temporal anti-aliasing (TAA) smooths edges that multisampling cannot reach: railings and wires thinner than a pixel, masked foliage and shader-made detail. Each frame moves the camera by a different sub-pixel offset. A motion pass records where every pixel was in the previous frame, and the resolve blends the new frame with that reprojected history. For players who prefer no history at all, there is [simple edge smoothing](edge-smoothing.md).
 
 ## Turn it on
 

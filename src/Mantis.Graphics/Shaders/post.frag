@@ -10,7 +10,8 @@ layout(location = 1) in vec2 texCoord;
 layout(location = 2) flat in vec4 lens;
 // Automatic exposure in stops at texel (0, 0). Read only when glow.y is 1.
 layout(set = 2, binding = 2) uniform sampler2D exposureMap;
-// Bloom intensity, then 1 to read the automatic exposure.
+// Bloom intensity, 1 to read the automatic exposure, then how many times brighter than white the output can get.
+// That last value is 1 for a standard display.
 layout(location = 3) flat in vec4 glow;
 // Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
 // WGSL varyings cannot be arrays.
@@ -21,6 +22,7 @@ layout(location = 7) flat in vec4 grade3;
 #define grade vec4[4](grade0, grade1, grade2, grade3)
 #define glowAmount glow.x
 #define autoExposure glow.y
+#define headroom glow.z
 layout(location = 0) out vec4 pixel;
 
 #ifdef CUSTOM
@@ -55,8 +57,9 @@ float bayer4(vec2 p) {
     return (float(b) + .5) / 16.;
 }
 
+// The transfer goes on above one on an HDR screen, where one stays the white of the interface.
 vec3 linearToSrgb(vec3 c) {
-    c = clamp(c, 0., 1.);
+    c = clamp(c, 0., max(headroom, 1.));
     return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, 12.92 * c, lessThanEqual(c, vec3(.0031308)));
 }
 
@@ -75,6 +78,17 @@ vec3 mantisBloom(vec2 uv) {
     return texture(bloomColor, uv).rgb;
 }
 
+// The fitted ACES curve. With headroom it stays the same up to an exposed value of a half, then leaves it at the same slope
+// and approaches the headroom instead of one.
+vec3 toneMap(vec3 x) {
+    vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
+    if (headroom <= 1.) return mapped;
+    const float knee = .6163069, slope = .6510820;
+    float room = headroom - knee;
+    vec3 t = max(x - .5, vec3(0.)) * slope / room;
+    return max(mapped, mix(mapped, knee + room * t / (1. + t), greaterThan(x, vec3(.5))));
+}
+
 // Exposure multiplier, bloom, white balance, contrast and saturation, fitted ACES curve, lift,
 // gain and gamma, linear tint, then one display transfer. uv locates the pixel for bloom, counted
 // from the top left. See docs/post-effects.md#color-grading.
@@ -91,10 +105,11 @@ vec3 mantisGrade(vec3 original, vec2 uv) {
             float l = dot(x, vec3(.2126, .7152, .0722));
             x = max(vec3(l) + (x - vec3(l)) * grade[1].w, vec3(0.));
         }
-        vec3 mapped = clamp(x * (2.51 * x + .03) / (x * (2.43 * x + .59) + .14), 0., 1.);
+        vec3 mapped = toneMap(x);
         if (graded) {
-            mapped = clamp(mapped * grade[3].rgb + grade[1].rgb * (1. - mapped), 0., 1.);
-            mapped = pow(mapped, 1. / grade[2].rgb);
+            // Lift fades out at white and gamma keeps it, so both leave brighter values to gain.
+            mapped = clamp(mapped * grade[3].rgb + grade[1].rgb * max(1. - mapped, 0.), 0., max(headroom, 1.));
+            mapped = mix(pow(mapped, 1. / grade[2].rgb), mapped, greaterThan(mapped, vec3(1.)));
         }
         return linearToSrgb(mapped * colorScale.rgb);
     }

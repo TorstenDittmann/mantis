@@ -17,6 +17,10 @@ public interface IGpuWindow : IDisposable
     (uint Width, uint Height) Pixels();
     /// <summary>The refresh rate of the display the window is on, in Hz, or null when unknown.</summary>
     double? RefreshRate => null;
+    /// <summary>The screen the window is on, or null when only the surface can tell whether it shows HDR.</summary>
+    HdrScreen? HdrScreen => null;
+    /// <summary>Called when the surface changes between eight bits and RGBA16F in linear light, before its next image.</summary>
+    void ShowHdr(bool hdr) { }
 }
 
 /// <summary>Draws scenes with WebGPU on the calling thread. Use one host at a time.</summary>
@@ -132,7 +136,10 @@ public partial class GpuHost : IDisposable
 
     protected bool Disposed => _disposed;
 
-    /// <summary>The RGBA8 texture the last frame was drawn into, as a Mantis.Gpu texture handle.</summary>
+    /// <summary>
+    /// The texture the last frame was drawn into, as a Mantis.Gpu texture handle: RGBA8, or RGBA16F while
+    /// <see cref="HdrOutputStatus"/> is active.
+    /// </summary>
     public nint OutputTexture => Output;
 
     /// <summary>True when the host presents to a window or canvas.</summary>
@@ -196,6 +203,7 @@ public partial class GpuHost : IDisposable
         _drawStart = Stopwatch.GetTimestamp();
         ClearCounts();
         _trace.Enter(FramePhase.Prepare, _drawStart);
+        ApplyHdrOutput();
         if (_window != null && _presents.Lost && !ExplicitCapture(pngPath) && !ProbeDrawable())
         {
             LastTimings = default;
@@ -322,6 +330,7 @@ public partial class GpuHost : IDisposable
         PrepareLiveReflections(scene);
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
+        PreparePicture(plan, scene);
         _worldDepthReady = false;
         _firstPerson = HasFirstPerson(scene);
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
@@ -331,7 +340,7 @@ public partial class GpuHost : IDisposable
         if (_preparing) download = false;
         else if (!download) Pixels = null;
         if (download && _download == 0)
-            _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
+            _download = Transfer(checked(Width * Height * OutputPixelBytes), GPUTransferBufferUsage.Download);
         bool upscaled = false, canvas = false;
 
         if (_parent != null) (_gpuTimingTried, _gpuTiming) = (_parent._gpuTimingTried, _parent._gpuTiming);
@@ -449,15 +458,16 @@ public partial class GpuHost : IDisposable
                         if (graded) _activeEffects.Add("grading");
                         Span<float> grade = stackalloc float[PostEffectData.GradeFloats];
                         PostEffectData.FillGrade(grade, graded ? scene.Grading : null);
-                        DrawPost(commands, world, upscaled ? Output : _color, _postPipeline, new(
+                        DrawPost(commands, world, upscaled ? _picture = Output : _picture, _postPipeline, new(
                             new(scene.PostTint ?? Vector3.One, exposure), (scene.Lens ?? new()).Uniforms,
-                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, 0, 0))
+                            new(glow != 0 ? scene.Bloom!.Value.Intensity : 0, ExposureMap != 0 ? 1 : 0, _headroom, 0))
                             {
                                 Balance = new(grade[0], grade[1], grade[2], grade[3]),
                                 Lift = new(grade[4], grade[5], grade[6], grade[7]),
                                 Gamma = new(grade[8], grade[9], grade[10], grade[11]),
                                 Gain = new(grade[12], grade[13], grade[14], grade[15])
                             }, glow, scene.Lens, exposure: ExposureMap);
+                        if (!upscaled) SmoothPicture(commands);
                         post = Elapsed(begin);
                         break;
                     }
@@ -691,7 +701,7 @@ public partial class GpuHost : IDisposable
             {
                 RenderPass.Shadow => _shadowPipeline,
                 RenderPass.Transparent => lit ? _litAlphaPipeline : _alphaPipeline,
-                _ => lit ? _litPipeline : _pipeline
+                _ => lit ? _litPipeline : overlay ? OverlayPipeline : _pipeline
             });
             BindGPUGraphicsPipeline(pass, pipeline);
             if (!shadow)
@@ -1061,6 +1071,11 @@ public partial class GpuHost : IDisposable
         }
         else Check(WaitAndAcquireGPUSwapchainTexture(commands, _surface, out screen, out width, out height));
         if (screen == 0) return false;
+        if (_outputFormat != Rgba)
+        {
+            PresentHdr(commands, screen, width, height);
+            return true;
+        }
         BlitGPUTexture(commands, new GPUBlitInfo
         {
             Source = new() { Texture = Output, W = (uint)Width, H = (uint)Height },
@@ -1076,6 +1091,16 @@ public partial class GpuHost : IDisposable
         nint pixels = Require(MapGPUTransferBuffer(_device, _download, false));
         try
         {
+            HdrPixels = null;
+            if (_outputFormat == FloatColor)
+            {
+                var halves = new ReadOnlySpan<Half>((void*)pixels, checked(Width * Height * 4));
+                if (KeepPixels) HdrPixels = halves.ToArray();
+                byte[] standard = Clip(halves);
+                if (KeepPixels) Pixels = standard;
+                if (path != null) Png.Save(path, Width, Height, standard);
+                return;
+            }
             if (KeepPixels) Pixels = CopyDownload(pixels);
             if (path is null) return;
             Png.Save(path, Width, Height, new ReadOnlySpan<byte>((void*)pixels, checked(Width * Height * 4)));
@@ -1132,6 +1157,7 @@ public partial class GpuHost : IDisposable
             ReleaseSplats(pipelines: true);
             ReleaseDebugShapes(pipeline: true);
             ReleaseCanvas(pipelines: true);
+            ReleasePicture(pipelines: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);

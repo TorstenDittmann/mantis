@@ -118,6 +118,9 @@ public partial class GpuHost
             json.WriteString("worldFormat", WorldFormat);
             json.WriteString("hdrStatus", HdrStatus);
             if (HdrReason is null) json.WriteNull("hdrReason"); else json.WriteString("hdrReason", HdrReason);
+            json.WriteString("hdrOutput", HdrOutputStatus);
+            if (HdrOutputReason is null) json.WriteNull("hdrOutputReason"); else json.WriteString("hdrOutputReason", HdrOutputReason);
+            json.WriteNumber("hdrHeadroom", HdrHeadroom);
             json.WriteNumber("bloomLevels", BloomLevels);
             json.WriteString("temporalStatus", TemporalStatus);
             json.WriteNumber("temporalResets", TemporalResets);

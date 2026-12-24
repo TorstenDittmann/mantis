@@ -41,7 +41,7 @@ public partial class GpuHost
             _shapeDepth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             _shapeDepthSize = (RenderWidth, RenderHeight);
         }
-        if (_shapePipeline == 0) _shapePipeline = Pooled(new("debug"), BuildShapePipeline);
+        if (_shapePipeline == 0) _shapePipeline = Pooled(new("debug", Format: _outputFormat), BuildShapePipeline);
         return true;
     }
 
@@ -95,7 +95,7 @@ public partial class GpuHost
             GPUVertexAttribute[] attributes = [Attribute(0, 0, 0), Attribute(1, 0, 16), Attribute(2, 0, 32), Attribute(3, 0, 48)];
             ReadOnlySpan<GPUColorTargetDescription> targets = [new()
             {
-                Format = Rgba,
+                Format = _outputFormat,
                 BlendState = new()
                 {
                     EnableBlend = true,

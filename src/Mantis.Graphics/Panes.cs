@@ -42,6 +42,8 @@ public partial class GpuHost
             (Width, Height) = (width, height);
             (RenderWidth, RenderHeight) = ResolutionSettings.Size(width, height, _resolution.Scale);
             RenderScale = _resolution.Scale;
+            _outputFormat = parent._outputFormat;
+            SmoothEdges = parent.SmoothEdges;
             _color = Target(RenderWidth, RenderHeight, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
             _depth = Target(RenderWidth, RenderHeight, Depth, GPUTextureUsageFlags.DepthStencilTarget | GPUTextureUsageFlags.Sampler);
             ResizeOutput();
@@ -115,6 +117,9 @@ public partial class GpuHost
         CacheLocalShadows = parent.CacheLocalShadows;
         FuseMotion = parent.FuseMotion;
         TemporalUpscaling = parent.TemporalUpscaling;
+        SmoothEdges = parent.SmoothEdges;
+        _headroom = parent._headroom;
+        SetOutputFormat(parent._outputFormat);
         Clusters = parent.Clusters;
         UploadCacheLimit = parent.UploadCacheLimit / panes;
         StreamBytesPerFrame = Math.Max(64 * 1024, parent.StreamBytesPerFrame / panes);
