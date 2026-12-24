@@ -900,10 +900,42 @@ float densest(vec3 eye, vec3 ray, float near, float far) {
     return sum;
 }
 
+// Four weights of a cubic B-spline.
+vec4 spline(float f) {
+    float g = 1. - f, f2 = f * f, g2 = g * g;
+    return vec4(g2 * g, 4. - 3. * f2 * (2. - f), 4. - 3. * g2 * (2. - g), f2 * f) / 6.;
+}
+
+// The same from 4 x 4 marched pixels. The noise repeats after about as many, so its pattern disappears where the steps are
+// long. False where too little of them ends at the distance of the pixel.
+bool blendWide(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out vec4 fog) {
+    ivec2 last = (size - 1) >> 1, first = ((texel - 1) >> 1) - 1;
+    vec2 f = .75 - .5 * vec2(texel & 1);
+    vec4 across = spline(f.x), down = spline(f.y), sum = vec4(0.);
+    float ends[16], total = 0., mean = 0., near = limit, far = limit;
+    for (int i = 0; i < 16; i++) {
+        ends[i] = marchedRay(clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), size).w;
+        near = min(near, ends[i]);
+        far = max(far, ends[i]);
+        mean += across[i & 3] * down[i >> 2] * ends[i];
+    }
+    float density = densest(eye, ray, near, far);
+    bool whole = (far - near) * density < .25 && abs(mean - limit) * density < .02;
+    for (int i = 0; i < 16; i++) {
+        float weight = across[i & 3] * down[i >> 2];
+        if (!whole && abs(ends[i] - limit) * density > .02) continue;
+        sum += weight * texelFetch(marched, clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), 0);
+        total += weight;
+    }
+    fog = sum / max(total, 1e-5);
+    return total > .15;
+}
+
 // The fog of a pixel from the marched pixels around it. Pixels that end at another distance count only when
 // little fog lies between the two ends. False when none is left, as on a leaf thinner than two pixels.
 bool blendMarched(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out vec4 fog) {
     const float tolerance = .02;
+    if (AMBIENT.w <= 0. && blendWide(texel, size, eye, ray, limit, fog)) return true;
     ivec2 last = (size - 1) >> 1, first = (texel - 1) >> 1;
     // Rays pass between four pixels, so every pixel lies a quarter of the way from its nearest ray to the next.
     vec2 f = .75 - .5 * vec2(texel & 1);

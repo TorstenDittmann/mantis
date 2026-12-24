@@ -93,7 +93,7 @@ internal sealed class Heaven
         double hour = Math.Floor(sight.Hour * 120.0) / 120;
         var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? .25f * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
-        scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = .3f, CasterReach = 160, SplitBlend = .84f };
+        scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
         scene.Weather = air.Rain + air.Snow + air.Wet + air.White + air.Flash <= 0 ? null : new Weather
         {
             Rain = air.Rain, Snow = air.Snow, Wetness = air.Wet, Puddles = air.Wet * air.Wet * .8f, SnowCover = air.White, Wind = air.Wind * 1.4f, SteadyWind = air.Wind * 1.4f, Lightning = air.Flash, DropColor = new(sky.Moonlit ? 2.2f : 1.2f)
@@ -129,6 +129,6 @@ internal sealed class Heaven
             float seen = .35f + .65f * Easing.Smooth((Vector3.Dot(to / MathF.Max(far, .01f), ahead) + .3f) / .8f), fade = 1 - far / lamp.Range;
             light += Vector3.Dot(lamp.Intensity, new(.3f, .6f, .1f)) * seen * fade * fade / (1 + .12f * far * far);
         }
-        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(2.6f, .85f * MathF.Log2(1 + 9 * light));
+        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(3, 1.05f * MathF.Log2(1 + 9 * light));
     }
 }

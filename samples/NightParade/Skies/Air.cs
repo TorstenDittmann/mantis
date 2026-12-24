@@ -29,7 +29,7 @@ internal sealed class Air
     }
 
     private readonly Drift _drift = new(); private readonly RainMap _shelter = new();
-    private Spell _spell = Spell.Clear;
+    private Spell _spell = Spell.Clear; private bool _fresh = true;
 
     /// <summary>The weather of each season, and how it changes in the course of the day.</summary>
     private static Spell Over(ProjectGame w, Vector3 at)
@@ -60,7 +60,9 @@ internal sealed class Air
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
         _spell = Over(w, canvas.Eye);
-        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = Show.Stage != null || Show.Eye != null, Wakes = [.. wakes] });
+        Made.Value.Light(canvas.Scene, new(canvas.Eye, canvas.Front, canvas.Time, w.Hour, w.Season) { Spell = _spell, Still = _fresh, Wakes = [.. wakes] });
+        // The first picture has none before it to be averaged with, so it takes more steps through the mist. That holds for every captured picture.
+        _fresh = false;
     }
 
     /// <summary>Called when everything else is in the picture and all lamps are lit.</summary>
