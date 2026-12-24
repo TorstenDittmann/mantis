@@ -88,6 +88,7 @@ public sealed partial class RigidWorld
                 }
                 float margin = SpeculativeDistance + Reach(b, seconds);
                 if (!_patch.Read(terrain, part.Min, part.Max, margin) || part.Min.Y - margin > _patch.Highest) continue;
+                if (b.Tread > 0 && terrain.Loose is not null) _patch.Flatten(b.Center, Rotate(b.Rotation, Vector3.UnitX), b.Tread / 2);
                 pairs++;
                 _touching.Clear();
                 int first = _manifoldCount;
@@ -101,6 +102,7 @@ public sealed partial class RigidWorld
                         if (point.Separation < -.1f) deep++;
                     }
                     AddManifold(key, ground, part.Body, normal, found, part.Round);
+                    if (terrain.Loose is { } loose) _manifolds[_manifoldCount - 1].Friction *= loose.GripAt(found[0].Position);
                 }
                 ContinueGround(first, key);
             }

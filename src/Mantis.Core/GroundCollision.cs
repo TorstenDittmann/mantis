@@ -37,6 +37,44 @@ internal sealed class GroundPatch
         return true;
     }
 
+    /// <summary>
+    /// Continue the ground under a tread to both sides, so the wheel stands on what is below the tread and not on the walls of its rut.
+    /// </summary>
+    public void Flatten(Vector3 hub, Vector3 axle, float half)
+    {
+        float level = MathF.Sqrt(axle.X * axle.X + axle.Z * axle.Z);
+        if (level < .5f) return;
+        (float ax, float az) = (axle.X / level, axle.Z / level);
+        // Stay between samples that the tread presses down.
+        half = MathF.Max(0, half - _cell);
+        var from = _heights.AsSpan(0, _w * _d);
+        if (_flat.Length < from.Length) _flat = new float[_heights.Length];
+        Highest = float.NegativeInfinity;
+        for (int z = 0; z < _d; z++)
+            for (int x = 0; x < _w; x++)
+            {
+                float side = ((_x0 + x) * _cell - hub.X) * ax + ((_z0 + z) * _cell - hub.Z) * az;
+                float over = side > half ? side - half : side < -half ? side + half : 0;
+                float u = x - over * ax / _cell, v = z - over * az / _cell;
+                // The tire bends around what is shorter than its contact patch.
+                float height = .5f * At(from, u, v) + .25f * (At(from, u + az, v - ax) + At(from, u - az, v + ax));
+                _flat[z * _w + x] = height;
+                if (_x0 + x >= X0 && _x0 + x <= X1 && _z0 + z >= Z0 && _z0 + z <= Z1) Highest = MathF.Max(Highest, height);
+            }
+        (_heights, _flat) = (_flat, _heights);
+    }
+
+    // The height between four samples.
+    private float At(ReadOnlySpan<float> from, float u, float v)
+    {
+        (u, v) = (Math.Clamp(u, 0, _w - 1.001f), Math.Clamp(v, 0, _d - 1.001f));
+        int i = (int)u, j = (int)v, k = j * _w + i;
+        (u, v) = (u - i, v - j);
+        return (from[k] * (1 - u) + from[k + 1] * u) * (1 - v) + (from[k + _w] * (1 - u) + from[k + _w + 1] * u) * v;
+    }
+
+    private float[] _flat = [];
+
     // One quad beyond the limit stands for everything outside it, so far positions cannot overflow.
     private int Quad(float at, int limit) => (int)Math.Floor(Math.Clamp((double)at / _cell, -limit - 1d, limit + 1d));
 

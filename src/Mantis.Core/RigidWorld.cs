@@ -1052,6 +1052,8 @@ public sealed partial class RigidWorld
         public bool Trigger, Meshed;
         // Terrain is a body without parts. The hash tells a sleeping body when the ground under it changed.
         public Terrain? Terrain;
+        // The width of a wheel's tread, or zero for a sphere.
+        public float Tread;
         public SculptedGround? Sculpted;
         public ulong Ground;
         public readonly bool IsGround => Terrain is not null || Sculpted is not null;

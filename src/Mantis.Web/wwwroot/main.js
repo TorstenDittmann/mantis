@@ -571,7 +571,7 @@ async function prepareLooks(game, resize) {
     let total = 0, left;
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
         total = left;
-        progress('Preparing');
+        progress($('#loaded').dataset.preparing ?? 'Preparing');
         await pause(0);
     }
     if (total === 0) return;

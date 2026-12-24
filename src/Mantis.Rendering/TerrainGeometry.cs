@@ -187,14 +187,19 @@ public sealed class TerrainGeometry : IDisposable
     /// Append the tiles that the camera or the sun sees. Set the scene's camera, lighting, live reflections and pixel error first, and
     /// pass the render size in pixels. Returns the number of triangles for the camera.
     /// </summary>
-    public int AppendVisible(Scene scene, int width, int height)
+    public int AppendVisible(Scene scene, int width, int height) => AppendVisible(scene, width, height, null);
+
+    // Leave out the tiles that something else draws in this frame.
+    internal int AppendVisible(Scene scene, int width, int height, HashSet<TerrainTile>? without)
     {
+        _replaced = without;
         ArgumentNullException.ThrowIfNull(scene);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var projection = LodProjection.Create(scene.ViewProjection, width, height, scene.LodPixelError);
         int triangles = 0;
         foreach (var tile in _terrain.Tiles)
         {
+            if (without?.Contains(tile) == true) continue;
             var entry = Get(tile);
             if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max))
             {
@@ -215,11 +220,21 @@ public sealed class TerrainGeometry : IDisposable
         return Step(tile, projection) / Steps;
     }
 
+    private HashSet<TerrainTile>? _replaced;
+
+    // What stands in for a tile meets the full grid of the tiles around it.
+    private bool BesideReplaced(TerrainTile tile)
+    {
+        if (_replaced is not { Count: > 0 } replaced) return false;
+        return replaced.Contains(tile) || replaced.Contains(new(tile.X - 1, tile.Z)) || replaced.Contains(new(tile.X + 1, tile.Z))
+            || replaced.Contains(new(tile.X, tile.Z - 1)) || replaced.Contains(new(tile.X, tile.Z + 1));
+    }
+
     // The grid in steps: how far the vertices have moved towards the next one is the rest. Null stands for the shadows.
     private int Step(TerrainTile tile, in LodProjection? projection)
     {
         var entry = Get(tile);
-        if (entry.Pinned) return 0;
+        if (entry.Pinned || BesideReplaced(tile)) return 0;
         float allowed = projection?.AllowedError(new(entry.Min, entry.Max)) ?? ShadowError;
         int level = Levels - 1;
         while (level > 0 && entry.Errors[level] > allowed) level--;
@@ -268,6 +283,18 @@ public sealed class TerrainGeometry : IDisposable
         drawn.Key = key;
         return drawn.Batch;
     }
+
+    /// <summary>What a mesh that stands in for a part of a tile needs to look like it. Its vertices are relative to the tile's corner.</summary>
+    internal (ShaderMaterial? Shading, Instance[] Instances) Look(TerrainTile tile)
+    {
+        var entry = Get(tile);
+        var origin = new Vector3((float)((double)tile.X * _terrain.TileSize), 0, (float)((double)tile.Z * _terrain.TileSize));
+        entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
+        return (Shade(tile, entry), entry.Instances);
+    }
+
+    internal Vector4 ColorAt(Vector3 position, Vector3 normal) => _color(position, normal);
+    internal Terrain Terrain => _terrain;
 
     // Move the vertices that the next grid does not have onto its surface. On an edge they slide along it to the vertex
     // where Index joins them once the edge changes its grid, and both tiles do the same there.
