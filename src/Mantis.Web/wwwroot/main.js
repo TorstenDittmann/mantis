@@ -467,6 +467,29 @@ function setupAudio(runtime, game, external = false) {
     return { stop, hold: () => { if (open) game.AudioHold(); } };
 }
 
+// Gamepad input does not count as activity, so the screen would dim in the middle of a game. The browser lets go of the
+// lock when the page is hidden, and may refuse one, as on a low battery.
+function screenKeeper() {
+    let wanted = false, lock = null, asking = false;
+    async function sync() {
+        if (asking || !navigator.wakeLock) return;
+        asking = true;
+        try {
+            while (wanted && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen');
+            if (!wanted && lock) {
+                await lock.release();
+                lock = null;
+            }
+        } catch { /* The game plays on without it. */ } finally { asking = false; }
+    }
+    document.addEventListener('visibilitychange', sync);
+    return on => {
+        if (on === wanted) return;
+        wanted = on;
+        sync();
+    };
+}
+
 // The loading notice shows downloaded megabytes against a known total, and shimmers while the total is unknown.
 // Tenths of a megabyte until the scale reaches 10 MB, then whole megabytes.
 const megabytes = (bytes, scale = bytes) => (bytes / 1048576).toFixed(scale < 10485760 ? 1 : 0);
@@ -748,7 +771,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
+    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null, keepScreen = screenKeeper();
     let end = Math.max(last, anchor);
     let is3D = resume ? !resume.flat : params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
@@ -796,6 +819,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         $('#depth').setAttribute('aria-pressed', is3D);
         $('.camera').hidden = $('#orbit-hint').hidden = !is3D || !!commands;
         $('#check').textContent = trace && !live ? '✓ Matches trace' : '';
+        keepScreen(playing);
         const text = playing ? 'Pause' : 'Play';
         $('#play').title = text;
         $('#play').setAttribute('aria-label', text);

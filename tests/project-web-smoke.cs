@@ -67,6 +67,13 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
                 })
             }
         }
+        // How many screen locks the page holds.
+        window.locks = 0
+        Object.defineProperty(Navigator.prototype, 'wakeLock', { value: { async request(kind) {
+            if (kind !== 'screen') throw new TypeError(kind)
+            locks++
+            return { released: false, async release() { this.released = true; locks-- } }
+        } } })
         // Sounds the shared mixer started, and the loudest sample of each block posted to the AudioWorklet.
         window.started = () => window.mantisAudio?.()?.clipsStarted ?? 0
         window.peaks = []
@@ -90,6 +97,12 @@ static async Task CheckPages(string project, JsonNode site, JsonNode report, str
     var tick = int.Parse((await page.Locator("#tick").TextContentAsync())!.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]);
     await page.WaitForFunctionAsync("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) > t", tick);
     await True("started() === 0");
+    // The screen stays on while the game plays and may dim while it is paused.
+    await True("locks === 1");
+    await page.Keyboard.PressAsync("p");
+    await page.WaitForFunctionAsync("locks === 0");
+    await page.Keyboard.PressAsync("p");
+    await page.WaitForFunctionAsync("locks === 1");
     await page.Locator("#mute").ClickAsync();
     await Expect(page.Locator("#mute")).ToHaveAttributeAsync("aria-pressed", "false");
 

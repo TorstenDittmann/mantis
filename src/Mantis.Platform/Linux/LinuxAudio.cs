@@ -29,14 +29,14 @@ internal sealed unsafe partial class PulseOutput : ThreadedOutput
     [LibraryImport(Lib)] private static partial int pa_simple_write(nint stream, void* data, nuint bytes, int* error);
     [LibraryImport(Lib)] private static partial void pa_simple_free(nint stream);
 
-    private PulseOutput(nint stream, int sampleRate, int channels, AudioMixer mixer)
-        : base(sampleRate, channels, mixer, "Mantis PulseAudio")
+    private PulseOutput(nint stream, int sampleRate, int channels, AudioMixer mixer, Action lost)
+        : base(sampleRate, channels, mixer, "Mantis PulseAudio", lost: lost)
     {
         _stream = stream;
         Start();
     }
 
-    public static PulseOutput? Create(int sampleRate, int channels, AudioMixer mixer)
+    public static PulseOutput? Create(int sampleRate, int channels, AudioMixer mixer, Action lost)
     {
         const int PlaybackDirection = 1, Float32LE = 5;
         uint block = (uint)(AudioDevice.BlockFrames * channels * sizeof(float));
@@ -50,7 +50,7 @@ internal sealed unsafe partial class PulseOutput : ThreadedOutput
         int error;
         string name = Path.GetFileNameWithoutExtension(Environment.ProcessPath) is { Length: > 0 } process ? process : "Mantis";
         nint stream = pa_simple_new(0, name, PlaybackDirection, 0, "Game audio", &spec, 0, &attributes, &error);
-        return stream == 0 ? null : new PulseOutput(stream, sampleRate, channels, mixer);
+        return stream == 0 ? null : new PulseOutput(stream, sampleRate, channels, mixer, lost);
     }
 
     protected override bool Write(float[] block)
@@ -84,14 +84,14 @@ internal sealed unsafe partial class AlsaOutput : ThreadedOutput
     [LibraryImport(Lib)] private static partial int snd_pcm_recover(nint pcm, int error, int silent);
     [LibraryImport(Lib)] private static partial int snd_pcm_close(nint pcm);
 
-    private AlsaOutput(nint pcm, int sampleRate, int channels, AudioMixer mixer)
-        : base(sampleRate, channels, mixer, "Mantis ALSA")
+    private AlsaOutput(nint pcm, int sampleRate, int channels, AudioMixer mixer, Action lost)
+        : base(sampleRate, channels, mixer, "Mantis ALSA", lost: lost)
     {
         _pcm = pcm;
         Start();
     }
 
-    public static AlsaOutput? Create(int sampleRate, int channels, AudioMixer mixer)
+    public static AlsaOutput? Create(int sampleRate, int channels, AudioMixer mixer, Action lost)
     {
         const int Playback = 0, FloatLE = 14, InterleavedAccess = 3;
         if (snd_pcm_open(out nint pcm, "default", Playback, 0) < 0) return null;
@@ -101,7 +101,7 @@ internal sealed unsafe partial class AlsaOutput : ThreadedOutput
             snd_pcm_close(pcm);
             return null;
         }
-        return new AlsaOutput(pcm, sampleRate, channels, mixer);
+        return new AlsaOutput(pcm, sampleRate, channels, mixer, lost);
     }
 
     protected override bool Write(float[] block)
