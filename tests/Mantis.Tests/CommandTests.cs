@@ -39,6 +39,26 @@ public class CommandTests
         ], events);
     }
 
+    [Theory]
+    [InlineData("new", "--help")]
+    [InlineData("run", "-h")]
+    [InlineData("prepare", "--target", "web", "--help")]
+    public void AnyCommandShowsHelp(params string[] args)
+    {
+        var result = Invoke(args);
+        Assert.Equal(0, result.Code);
+        Assert.Equal(Invoke("--help").Output, result.Output);
+    }
+
+    [Fact]
+    public void AnOptionIsNotTheFolderOfANewProject()
+    {
+        var result = Invoke("new", "--titel");
+        Assert.Equal(2, result.Code);
+        Assert.Contains("--titel", result.Error);
+        Assert.False(Directory.Exists("--titel"));
+    }
+
     [Fact]
     public void DelayedGateRejectsTheOriginalCrossingAndOneExtraActionFinishes()
     {

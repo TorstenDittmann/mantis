@@ -12,19 +12,18 @@ namespace Mantis.Cli;
 /// </summary>
 internal sealed class ShaderKind
 {
-    private readonly Lazy<string> _template, _native;
+    private readonly Lazy<string> _template;
     private readonly Lazy<IReadOnlySet<string>> _reserved;
 
     private ShaderKind(string name, string resource, string array, string signature, Regex function)
     {
-        _native = new(() => ReadResource(resource.Replace(".frag", ".wgpu.frag", StringComparison.Ordinal), name));
         Name = name;
         Array = array;
         Signature = signature;
         Function = function;
         _template = new(() => ReadResource(resource, name));
         // Identifiers the template declares. A parameter macro with one of these names
-        // would silently rewrite engine code that follows in the WebGL program.
+        // would silently rewrite engine code that follows.
         _reserved = new(() => new HashSet<string>(ShaderTools.Identifiers(_template.Value), StringComparer.Ordinal));
     }
 
@@ -53,12 +52,11 @@ internal sealed class ShaderKind
     internal string Array { get; }
     internal string Signature { get; }
     internal Regex Function { get; }
-    internal string Template => _template.Value;
     /// <summary>The template with samplers split into the texture and sampler pairs WGSL needs.</summary>
-    internal string NativeTemplate => _native.Value;
+    internal string Template => _template.Value;
     /// <summary>Digest of the engine templates. A template change recompiles every function of this kind.</summary>
     internal string TemplateDigest => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(
-        "wgsl\n" + _template.Value + "\n" + _native.Value)));
+        "wgsl\n" + _template.Value)));
     internal IReadOnlySet<string> ReservedNames => _reserved.Value;
 }
 
@@ -131,7 +129,7 @@ internal static partial class WindFunctions
 
 /// <summary>
 /// Optional offline compilers for project surface, screen and resolve functions. glslangValidator checks
-/// the native and WebGL forms and emits SPIR-V. naga translates the module to WGSL for WebGPU.
+/// the source and emits SPIR-V. naga translates it to the WGSL that the browser and the desktop run.
 /// Only the prepared file crosses into the game.
 /// </summary>
 internal sealed partial class ShaderTools
@@ -215,8 +213,8 @@ internal sealed partial class ShaderTools
     }
 
     /// <summary>
-    /// Compile a surface function's WGSL form and validate its WebGL form, once for factor and
-    /// packed materials and once for meshes with SurfaceMaps.
+    /// Compile a surface function to WGSL, once for factor and packed materials and once for
+    /// meshes with SurfaceMaps.
     /// </summary>
     internal (string Wgsl, string? MappedWgsl) Compile(string body, string path, CancellationToken token, bool unlit = false,
         bool mapped = true)
@@ -234,10 +232,7 @@ internal sealed partial class ShaderTools
         finally { folder.Delete(true); }
     }
 
-    /// <summary>
-    /// Compile a vertex function into each engine vertex program that can draw a shaded mesh.
-    /// Only the WebGPU form exists: the browser and the desktop run the same WGSL.
-    /// </summary>
+    /// <summary>Compile a vertex function into each engine vertex program that can draw a shaded mesh.</summary>
     internal SurfaceVertex CompileVertex(string body, string path, CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory("mantis-vertex-");
@@ -250,7 +245,7 @@ internal sealed partial class ShaderTools
                 var (label, template, defines) = VertexTemplates.Programs[i];
                 string text = template();
                 int line = text.IndexOf('\n') + 1;
-                string source = text[..line] + "#define WGPU\n#define VERTEX\n" + defines + text[line..] + "\n" + body;
+                string source = text[..line] + "#define VERTEX\n" + defines + text[line..] + "\n" + body;
                 programs[i] = Translate(folder.FullName, source, "vert", $"vertex function ({label})", path, token);
             }
             return new SurfaceVertex(body, programs[0], programs[1], programs[2], programs[3], programs[4], programs[5],
@@ -267,7 +262,7 @@ internal sealed partial class ShaderTools
         File.Delete(Path.Combine(folder, "shader.spv"));
         File.Delete(Path.Combine(folder, "shader.wgsl"));
         Check(path, target, Run(_glslang, ["-V", input, "-o", "shader.spv"], folder, token, 60));
-        // SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
+        // The templates already use WebGPU's clip space, so keep naga from flipping Y.
         var (code, output, errors) = Run(_naga, ["--keep-coordinate-space", "shader.spv", "shader.wgsl"], folder, token, 60);
         if (code != 0) throw new InvalidDataException($"naga could not translate Art/{path} to WGSL for the {target}. {Trim(errors + output)}");
         var wgsl = new FileInfo(Path.Combine(folder, "shader.wgsl"));
@@ -276,7 +271,7 @@ internal sealed partial class ShaderTools
         return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
     }
 
-    /// <summary>Compile the WGSL form of a function of another kind and validate its WebGL form.</summary>
+    /// <summary>Compile a function of another kind to WGSL.</summary>
     internal string Compile(string body, string path, ShaderKind kind, CancellationToken token)
     {
         var folder = Directory.CreateTempSubdirectory($"mantis-{kind.Name}-");
@@ -287,29 +282,10 @@ internal sealed partial class ShaderTools
     private string Variant(string folder, ShaderKind kind, string defines, string label,
         string body, string path, CancellationToken token)
     {
-        {
-            string template = kind.Template, split = kind.NativeTemplate;
-            int line = split.IndexOf('\n') + 1;
-            string native = split[..line] + "#define WGPU\n" + defines + "#define CUSTOM\n" + split[line..] + "\n" + body;
-            string web = "#version 300 es\n#define WEB\n" + defines + "#define CUSTOM\n" + template[(template.IndexOf('\n') + 1)..] +
-                "\n" + body;
-            File.WriteAllText(Path.Combine(folder, "native.frag"), native);
-            File.WriteAllText(Path.Combine(folder, "web.frag"), web);
-            File.Delete(Path.Combine(folder, "surface.spv"));
-            File.Delete(Path.Combine(folder, "surface.wgsl"));
-
-            Check("WebGPU" + label, Run(_glslang, ["-V", "native.frag", "-o", "surface.spv"], folder, token, 60));
-            Check("WebGL 2" + label, Run(_glslang, ["web.frag"], folder, token, 60));
-            // SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
-            var (code, output, errors) = Run(_naga, ["--keep-coordinate-space", "surface.spv", "surface.wgsl"], folder, token, 60);
-            if (code != 0) throw new InvalidDataException($"naga could not translate Art/{path} to WGSL{label}. {Trim(errors + output)}");
-            var wgsl = new FileInfo(Path.Combine(folder, "surface.wgsl"));
-            if (!wgsl.Exists || wgsl.Length > 2 * 1024 * 1024)
-                throw new InvalidDataException($"Expected compiled {kind.Name} output of at most 2 MiB for Art/{path}.");
-            return File.ReadAllText(wgsl.FullName).TrimEnd() + "\n";
-        }
-
-        void Check(string target, (int Code, string Output, string Errors) result) => ShaderTools.Check(path, target, result);
+        string template = kind.Template;
+        int line = template.IndexOf('\n') + 1;
+        return Translate(folder, template[..line] + defines + "#define CUSTOM\n" + template[line..] + "\n" + body,
+            "frag", $"{kind.Name} function{label}", path, token);
     }
 
     private static void Check(string path, string target, (int Code, string Output, string Errors) result)

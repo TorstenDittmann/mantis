@@ -34,6 +34,13 @@ public static class InputControls
     public static IReadOnlyList<string> Relative { get; } = Array.AsReadOnly(["MouseX", "MouseY", "WheelX", "WheelY"]);
     public static IReadOnlyList<string> Sticks { get; } = Array.AsReadOnly(["PadLeftX", "PadLeftY", "PadRightX", "PadRightY"]);
 
+    /// <summary>Stick values below this magnitude read as zero, unless a game sets another <see cref="ActionInput.StickDeadZone"/>.</summary>
+    public const float DefaultStickDeadZone = .18f;
+
+    /// <summary>A stick value from -1 to 1 without its dead zone, rescaled to start at zero.</summary>
+    public static float WithoutDeadZone(float value, float deadZone = DefaultStickDeadZone) =>
+        MathF.CopySign(Math.Clamp((MathF.Abs(value) - deadZone) / (1 - deadZone), 0, 1), value);
+
     public static bool IsPad(string control) => control.StartsWith("Pad", StringComparison.Ordinal);
     public static bool IsRelative(string control) => Relative.Contains(control);
 
@@ -228,7 +235,7 @@ public sealed class ActionInput
     private readonly List<ActionTrigger> _triggers = [];
 
     /// <summary>Stick values below this magnitude read as zero, and the rest are rescaled to start at zero.</summary>
-    public float StickDeadZone { get; set; } = .18f;
+    public float StickDeadZone { get; set; } = InputControls.DefaultStickDeadZone;
     /// <summary>Absolute controls such as triggers count as a pressed button at or above this value.</summary>
     public float ButtonThreshold { get; set; } = .5f;
 
@@ -276,7 +283,7 @@ public sealed class ActionInput
     {
         if (!float.IsFinite(value)) throw new ArgumentException("Control values must be finite.");
         if (InputControls.IsRelative(control)) throw new ArgumentException($"'{control}' is relative. Use Add.");
-        if (InputControls.Sticks.Contains(control)) value = DeadZone(value);
+        if (InputControls.Sticks.Contains(control)) value = InputControls.WithoutDeadZone(value, StickDeadZone);
         _values[control] = value;
         if (!_byControl.TryGetValue(control, out var bindings)) return false;
         Update(bindings, control);
@@ -316,9 +323,6 @@ public sealed class ActionInput
         foreach (var control in _values.Keys.Where(InputControls.IsPad).ToArray())
             if (_values[control] != 0) Set(control, 0);
     }
-
-    private float DeadZone(float value) =>
-        MathF.CopySign(Math.Clamp((MathF.Abs(value) - StickDeadZone) / (1 - StickDeadZone), 0, 1), value);
 
     private bool Down(int action)
     {

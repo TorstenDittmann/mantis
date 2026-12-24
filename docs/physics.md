@@ -289,7 +289,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 
 ### Stress scenes
 
-`RigidStress.Create(name)` builds one of twelve repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
+The tests hold [twelve repeatable scenes](../tests/Support/RigidStress.cs). `RigidStress.Create(name)` builds one and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
 
 | Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |

@@ -103,15 +103,22 @@ internal sealed class AssetWatch
     private string Scan() => string.Join('\n', Files("Art").Concat(Files("Assets"))
         .Select(f => $"{Path.GetRelativePath(_project, f.FullName)}|{f.Length}|{f.LastWriteTimeUtc.Ticks}"));
 
+    // Unchanged files keep the digest of the last pass.
+    private Dictionary<(string Path, long Length, long Time), string> _digests = [];
+
     private string Digest()
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         string root = Path.Combine(_project, "Assets");
+        var digests = new Dictionary<(string, long, long), string>();
         foreach (var file in Files("Assets"))
         {
             hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Path.GetRelativePath(root, file.FullName) + "\0"));
-            hash.AppendData(SHA256.HashData(File.ReadAllBytes(file.FullName)));
+            var key = (file.FullName, file.Length, file.LastWriteTimeUtc.Ticks);
+            string content = digests[key] = _digests.TryGetValue(key, out var known) ? known : AssetPrep.DigestFile(file.FullName);
+            hash.AppendData(System.Text.Encoding.ASCII.GetBytes(content));
         }
+        _digests = digests;
         return Convert.ToHexString(hash.GetHashAndReset());
     }
 
@@ -123,7 +130,10 @@ internal sealed class AssetWatch
         {
             string target = Path.Combine(stage, Path.GetRelativePath(source, file.FullName));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            file.CopyTo(target);
+            // Other files in Assets may be edited in place, which would reach a snapshot that is only a link.
+            if (Path.GetRelativePath(source, file.FullName).StartsWith("Prepared" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                AssetPrep.LinkOrCopy(file.FullName, target);
+            else file.CopyTo(target);
         }
         Directory.Move(stage, destination);
     }

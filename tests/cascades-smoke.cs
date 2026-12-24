@@ -2,7 +2,7 @@
 // transitions, contact shadows, local shadow budgets, per-cascade counts, shimmer under motion and
 // cached static casters, which must match drawing every caster every frame, and casters limited to some cascades.
 // Usage: dotnet run tests/cascades-smoke.cs -- [--out NEW_DIRECTORY]
-// CI weather: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
+// CI weather: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

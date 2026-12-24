@@ -85,22 +85,31 @@ internal sealed class OggPackets
 
     public long Granule(int page) => BinaryPrimitives.ReadInt64LittleEndian(_data.AsSpan(page + 6));
 
-    /// <summary>The granule position of the stream's last page: its length in samples. Reads only page headers.</summary>
-    public long LastGranule() => Walk(false);
+    /// <summary>
+    /// The granule position of the stream's last page, which is its length in samples, and how many packets it has.
+    /// Reads only page headers.
+    /// </summary>
+    public long LastGranule(out int packets) => Walk(false, out packets);
 
     /// <summary>Check every page's CRC and return the granule position of the stream's last page.</summary>
-    public long Verify() => Walk(true);
+    public long Verify() => Walk(true, out _);
 
-    private long Walk(bool check)
+    private long Walk(bool check, out int packets)
     {
+        packets = 0;
         long last = -1;
         int offset = 0;
         while (IsPage(offset))
         {
             int segments = _data[offset + 26], header = 27 + segments;
             if (offset + header > _data.Length) throw new InvalidDataException("Truncated Ogg page.");
-            int size = 0;
-            for (int i = 0; i < segments; i++) size += _data[offset + 27 + i];
+            int size = 0, ends = 0;
+            for (int i = 0; i < segments; i++)
+            {
+                byte part = _data[offset + 27 + i];
+                size += part;
+                if (part < 255) ends++;
+            }
             if (offset + header + size > _data.Length) throw new InvalidDataException("Truncated Ogg page.");
             uint stored = BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset + 22)), crc = 0;
             for (int i = 0; check && i < header + size; i++)
@@ -110,6 +119,7 @@ internal sealed class OggPackets
             }
             if (check && crc != stored) throw new InvalidDataException($"Ogg page at byte {offset} failed its checksum.");
             uint serial = BinaryPrimitives.ReadUInt32LittleEndian(_data.AsSpan(offset + 14));
+            if (serial == Serial) packets += ends;
             if (serial == Serial && Granule(offset) >= 0) last = Granule(offset);
             else if (serial != Serial && (_data[offset + 5] & 2) != 0 && offset > 0) break;
             offset += header + size;

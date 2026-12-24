@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Mantis.Core/Mantis.Core.csproj" />
+    <Compile Include="../../tests/Support/RigidStress.cs" Link="RigidStress.cs" />
   </ItemGroup>
 </Project>
