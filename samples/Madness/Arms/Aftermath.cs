@@ -24,6 +24,13 @@ internal sealed class Aftermath
         _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now);
     }
 
+    /// <summary>All that a shot can leave, at one place, so that its shaders are there before the first shot. See Game.Looks.</summary>
+    public static void Every(Scene scene, Vector3 at, float now)
+    {
+        var all = new ImpactEffects(1); ulong id = 0; foreach (var effect in (ImpactEffect[])[Fire(1), Powder(1), Chips(at.Y), Bleed(true, 1, at.Y)]) all.Record(new(++id, now - .02f, at, Vector3.UnitY, Seed: (uint)id), effect);
+        all.Advance(now); all.Draw(scene); var here = Matrix4x4.CreateTranslation(at); scene.Batches.Add(new(Mark, [new(here, Vector4.One)]) { Id = "arms-holes", Passes = RenderPass.Transparent }); foreach (var stuff in Armory.Everything()) scene.Batches.Add(new(new Mesh(Chip.Vertices, Chip.Indices) { Shading = stuff }, [new(here, new(0, 0, 0, 1))]) { Id = "arms-stuff" });
+    }
+
     private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
 
     private void Note(World world, in Cue cue, float time)
@@ -97,7 +104,7 @@ internal sealed class Aftermath
             new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.08f, .28f), Spread = .32f, Speed = new(5 * size, 24 * size), Drag = 3, Size = new(.006f, .013f), Opacity = new(1, 1, .7f, 0), StartColor = new(16, 9, 3.5f), EndColor = new(6, 1.4f, .2f), Stretch = .02f }),
             new(Gas((int)(18 * size), .13f * size, 5, new(.62f, .63f, .66f), 1.9f, 8 * size, .20f, .42f) with { Gravity = new(0, .35f, 0) }),
         ],
-        Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true), Distortion = size > .9f ? new() { Duration = .10f, Radius = .5f, Width = .4f, Strength = .035f, Lift = .1f } : null
+        Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true)
     };
 
     /// <summary>A jet of snow, a cloud that the wind takes and lumps that fall back.</summary>

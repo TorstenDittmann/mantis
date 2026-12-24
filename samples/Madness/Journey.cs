@@ -48,7 +48,11 @@ internal sealed class Journey
             var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : parts[0] == "yard" ? Book.Open(Book.Yard) : parts[0] == "gym" ? Book.Open(Book.Gym) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
         }
-        else { Recall(); world.Enter(Book.Open(1), Book.Open(1).Beats[0], true); _menus.Title(false); }
+        else
+        {
+            // The chapter that comes next waits behind the title.
+            Recall(); var next = Book.Open(_kept?.Chapter ?? 1); world.Enter(next, next.Beats[0], true); _menus.Title(false);
+        }
     }
 
     /// <summary>The facts that somebody has who played up to here.</summary>
@@ -68,6 +72,13 @@ internal sealed class Journey
     }
     /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
     public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }
+
+    /// <summary>Begin every beat of this chapter in turn, so that the hosts can see what it needs. Reset the game afterwards.</summary>
+    public IEnumerable<Beat> Rehearse()
+    {
+        var chapter = Chapter; _stage = "rehearsal";
+        foreach (var beat in chapter.Beats) { world.Facts.Clear(); world.Facts.UnionWith(Known(chapter, beat.Name)); world.Talk.Forget(); world.Enter(chapter, beat, true, same: true); Go(Phase.Play); yield return beat; }
+    }
 
     // ---- What is kept
 

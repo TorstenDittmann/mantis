@@ -59,7 +59,7 @@ internal sealed class Heaven
         var chill = Vector3.Lerp(Vector3.One, new(.80f, .95f, 1.14f), dark); sky = sky with { Sun = sky.Sun * chill, Zenith = sky.Zenith * chill, Horizon = sky.Horizon * chill };
         scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; scene.ClearColor = new(sky.Horizon * day, 1);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toSun, 60), new(sight.Eye, sight.Seconds), new(toSun, 1), default, default);
-        scene.SunShadows = new SunShadows { Cascades = detail == 0 ? 3 : 4, Distance = detail == 0 ? 80 : 160, Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = 220, SplitBlend = .85f, ReuseTiles = true };
+        scene.SunShadows = new SunShadows { Cascades = detail == 0 ? 3 : 4, Distance = detail == 0 ? 80 : 160, Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = 220, SplitBlend = .85f, ReuseTiles = true, LayeredDepth = false };
         scene.Environment = new EnvironmentLighting(Around(air), -MathF.Atan2(toSun.Z, toSun.X), MathF.Max(.004f, day));
 
         float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;

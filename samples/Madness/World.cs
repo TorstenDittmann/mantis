@@ -104,12 +104,13 @@ internal sealed class World
     // ---- Coming and going
 
     /// <summary>Enter a chapter at one of its beats. What earlier beats left behind must already be among the <see cref="Facts"/>.</summary>
-    public void Enter(Chapter chapter, Beat beat, bool now)
+    /// <param name="same">Go into the places that are there already, for a look at them. Whoever plays gets new ones.</param>
+    public void Enter(Chapter chapter, Beat beat, bool now, bool same = false)
     {
         Again = Lost != null && Beat.Name == beat.Name ? Again + 1 : 0;
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
-        Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
+        Hero.Empty(); Level = new(same ? Level.Places : chapter.Places()); Level.Lay(this, now);
         Blow(Hours.At(chapter, beat.Name), 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
     }
