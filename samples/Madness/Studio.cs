@@ -13,6 +13,7 @@ namespace MantisProject;
 ///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
+///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
 ///   MAD_GREY=1                    draw only the stand-ins and the solids
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
@@ -27,6 +28,7 @@ internal static class Studio
     public static readonly CameraPose? Eye = Pose(Read("EYE"));
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
     private static readonly string? Tally = Read("COUNT");
+    public static readonly string? History = Read("HISTORY");
     public static readonly string? Weather = Read("AIR");
 
     private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
