@@ -95,6 +95,9 @@ internal sealed class SeaLook(Sea sea)
 /// <summary>A whaleboat with everything in it.</summary>
 internal static class BoatLook
 {
+    /// <summary>The steering oar in the world. It turns around the stern, its blade lies along +X, and its loom reaches 2 metres into the boat along -X.</summary>
+    public static Matrix4x4 Sweep(float steer, Matrix4x4 pose) => Matrix4x4.CreateRotationZ(-.21f) * Matrix4x4.CreateRotationY(-MathF.PI / 2 + steer * .24f) * Matrix4x4.CreateTranslation(.10f, 1.0f, Whaleboat.Long / 2 - .02f) * pose;
+
     private static readonly List<Mesh> Parts = []; private static Mesh? _oar, _stump, _sweep;
     public static void Load()
     {
@@ -120,7 +123,7 @@ internal static class BoatLook
         // An oar points along +X from its rowlock. Its flat blade stands upright.
         var oar_ = new Shape(); oar_.Tube([new(-.95f, 0, 0), new(-.75f, 0, 0), new(0, 0, 0), new(2.0f, 0, 0)], t => t < .1f ? .019f : .029f - .006f * t, 8); Blade(oar_, 1.95f, .75f, .085f); oar_.Tube(new(-.12f, 0, 0), new(.12f, 0, 0), .034f, 8); _oar = oar_.Build(Looks.Spar);
         var stump = new Shape(); stump.Tube([new(-.95f, 0, 0), new(0, 0, 0), new(.7f, 0, 0), new(.95f, .01f, 0)], t => t < .1f ? .019f : t > .9f ? .008f : .028f, 7); _stump = stump.Build(Looks.Spar);
-        var sweep = new Shape(); sweep.Tube([new(-1.5f, 0, 0), new(0, 0, 0), new(2.8f, 0, 0)], t => .024f + .010f * MathF.Sin(t * 3), 8); Blade(sweep, 2.7f, 1.1f, .10f); _sweep = sweep.Build(Looks.Spar);
+        var sweep = new Shape(); sweep.Tube([new(-2.05f, 0, 0), new(-1f, 0, 0), new(0, 0, 0), new(2.8f, 0, 0)], t => .024f + .010f * MathF.Sin(t * 3), 8); Blade(sweep, 2.7f, 1.1f, .10f); _sweep = sweep.Build(Looks.Spar);
         static void Blade(Shape s, float from, float length, float wide) { for (int f = -1; f <= 1; f += 2) s.Sheet((u, v) => { float t = f > 0 ? u : 1 - u, w = wide * MathF.Pow(MathF.Sin(Math.Clamp(t * .75f + .06f, 0, 1) * MathF.PI * .62f), .8f), y = (v * 2 - 1) * w; return new(from + t * length, y, f * (.013f * (1 - .6f * t)) * (1 - .7f * MathF.Pow(MathF.Abs(v * 2 - 1), 3))); }, 10, 6, (u, v) => new(v * wide * 2, u * length)); }
     }
 
@@ -138,6 +141,6 @@ internal static class BoatLook
         var pose = boat.Pose(sight.Blend); foreach (var part in Parts) scene.Batches.Add(new(part, [new(pose, Vector4.One)]) { Id = "whaleboat" });
         List<Instance> whole = [], broken = []; for (int i = 0; i < 4; i++) if (boat.Men[i]) (boat.Oars[i] ? whole : broken).Add(new(Oar(boat, i, sight.Blend), Vector4.One)); if (whole.Count > 0) scene.Batches.Add(new(_oar!, [.. whole]) { Id = "oars" }); if (broken.Count > 0) scene.Batches.Add(new(_stump!, [.. broken]) { Id = "stumps" });
         // The steering oar over the stern.
-        var sweep = Matrix4x4.CreateRotationZ(-.20f) * Matrix4x4.CreateRotationY(-MathF.PI / 2 + boat.Steer * .42f) * Matrix4x4.CreateTranslation(.10f, 1.0f, Whaleboat.Long / 2 - .02f) * pose; scene.Batches.Add(new(_sweep!, [new(sweep, Vector4.One)]) { Id = "steering-oar" });
+        var sweep = Sweep(boat.Swings(sight.Blend), pose); scene.Batches.Add(new(_sweep!, [new(sweep, Vector4.One)]) { Id = "steering-oar" });
     }
 }

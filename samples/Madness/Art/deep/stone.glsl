@@ -1,6 +1,7 @@
 // Dressed stone, floors and living rock of the halls below the ice. UV is in metres. The vertex colour is the tone of the stone, and its alpha is how
 // much light reaches the point: low in a joint, 1 on the open face.
 //   look    frost on edges and high places, damp that runs down, dust that lies, ice that covers the ground
+//   gain    how much brighter the two pictures become
 //   grain   metres of one repeat, relief, how much of the second picture lies on level places, how smooth something has polished it
 // The directions on the surface in which the picture runs right and down, from the change between two pixels.
 mat3 frame(vec3 n, vec3 p, vec2 uv) {
@@ -17,9 +18,10 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 p = i.position, n = normalize(i.normal);
     vec2 uv = i.uv / grain.x;
     float away = distance(p, cameraPosition()), near = 1. - smoothstep(2.5, 7., away), light = i.color.a;
-    vec3 a = texture(stone, uv).rgb, d = texture(stonedata, uv).rgb;
-    vec3 a2 = texture(stone, uv * 4.3 + .37).rgb, d2 = texture(stonedata, uv * 4.3 + .37).rgb;
-    // The photograph is of warmer stone than this.
+    // The foundry keeps the height beside the colour. Its stones are as dark as real ones, and the tone of a wall comes from its vertices, so they are lifted.
+    vec4 aa = texture(stone, uv), aa2 = texture(stone, uv * 4.3 + .37);
+    vec3 a = aa.rgb * gain.x, a2 = aa2.rgb * gain.x, d = vec3(texture(stonedata, uv).xy, aa.a), d2 = texture(stonedata, uv * 4.3 + .37).rgb;
+    // Stone that has never seen the sun is greyer than this.
     a = mix(a, vec3(dot(a, vec3(.3, .55, .15))), .75);
     vec3 tone = i.color.rgb * i.instance.rgb;
     vec3 color = tone * a * mix(vec3(1.), .35 + a2 * 2.1, .55 * near);
@@ -32,9 +34,10 @@ void surface(inout Surface s, SurfaceInput i) {
     color *= mix(.3, 1., smoothstep(.15, .85, light + .2 * (high - .5)));
 
     // What lies on level places: grit that gathers in low spots and along the walls.
-    vec2 g = p.xz / 1.7;
+    vec2 g = p.xz / 2.;
     float level = smoothstep(.55, .85, n.y), wide = cloud(p.xz * .55 + 3.);
-    vec3 b = texture(over, g).rgb, e = texture(overdata, g).rgb;
+    vec4 bb = texture(over, g);
+    vec3 b = bb.rgb * gain.y, e = vec3(texture(overdata, g).xy, bb.a);
     float lies = level * clamp(smoothstep(.62 - .5 * grain.z, .82 - .5 * grain.z, wide + .3 * (e.z - .5) + .35 * (1. - light)), 0., 1.) * step(.001, grain.z);
     color = mix(color, vec3(.30, .30, .29) * b * 1.15, lies);
     rough = mix(rough, .95, lies);

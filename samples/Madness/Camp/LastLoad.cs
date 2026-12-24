@@ -73,7 +73,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
             bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { if (++_tie % 24 == 0) world.Say("rope", Load, Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load, Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
             if (!can && pressed && _voice == 0) { _voice = 80; Frighten(world, hero.Eye, Shout, false); world.Say("shout", hero.Eye, hero.Forward, 1, "hero"); hero.Noise = 20; }
         }
-        if ((command.Pressed & PlayerButtons.Fire) != 0 && Flares > 0 && _burns < 60 * 10) { Flares--; _burns = 60 * 14; var to = _at + Scale(hero.Forward with { Y = 0 }, 11); _flare = world.Level.Floor(to, 4, 10); world.Say("shot", hero.Eye, hero.Forward, 1, "hero", "flare"); world.Say("land-flare", _flare); }
+        if ((command.Pressed & PlayerButtons.Fire) != 0 && Flares > 0 && _burns < 60 * 10) { Flares--; _threw = 0; _burns = 60 * 14; var to = _at + Scale(hero.Forward with { Y = 0 }, 11); _flare = world.Level.Floor(to, 4, 10); world.Say("shot", hero.Eye, hero.Forward, 1, "hero", "flare"); world.Say("land-flare", _flare); }
         if (_burns > 0 && _burns % 20 == 0) Frighten(world, _flare, 12, true);
 
         _before = _at; var step = Scale(Ahead, Speed * dt); var next = world.Level.Floor(_at + step, 3, 8);
@@ -83,9 +83,23 @@ internal sealed class LastLoad(Vector3[] way) : Role
         Pack(world); Team(world); if (world.Find<OldOne>("load") is { } old) old.Put(Load + Scale(Ahead, -.2f) - new Vector3(0, .06f, 0), _heading);
 
         // Whoever rides behind it sways with it.
-        _ride += (_at.Y - _ride) * .2f; hero.Feet = _at with { Y = _ride } - Scale(Ahead, 1.9f); hero.Eye = hero.Feet + new Vector3(0, 1.72f, 0) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Lean * .3f); hero.Roll = Lean * .22f; hero.Speed = Speed;
+        _ride += (_at.Y - _ride) * .2f; hero.Feet = _at with { Y = _ride } - Scale(Ahead, 2.42f); hero.Eye = hero.Feet + new Vector3(0, 1.62f, 0) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Lean * .3f); hero.Roll = Lean * .22f; hero.Speed = Speed;
+        Hands(world, holds);
         if (Lash <= 0) { world.Lose("the load"); return; }
         if (_next >= way.Length) { if (Lash > .7f) world.Know("night.whole"); if (Flares > 0) world.Know($"night.flares.{Flares}"); foreach (var s in _strays) if (!s.Gone) s.Dog.Go(6, world.Level.On(_at.X + 60, _at.Z - 40)); foreach (var man in _men) man.Act(null); hero.Roll = 0; world.Be(new Walk()); }
+    }
+    // Two hands on the bar: arms that push, brake, give way in a turn, lift the sledge and lash the load.
+    private int _threw = 99; private float _strain;
+    private void Hands(World world, bool holds)
+    {
+        var limbs = world.Hero.Limbs; var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(_at with { Y = _ride }); var side = Vector3.TransformNormal(Vector3.UnitX, pose); var up = Vector3.TransformNormal(Vector3.UnitY, pose); _strain += ((holds ? 1 : 0) - _strain) * .1f; if (_threw < 99) _threw++;
+        if (_down > 0) { float pull = _strain * (.05f + .02f * SinCos(world.Tick * .5).Sin); foreach (int s in (ReadOnlySpan<int>)[-1, 1]) limbs.GripWorld(world, s < 0, world.Hero.Eye + Scale(Ahead, .46f - .12f * _strain) + new Vector3(0, -.44f + pull * 2, 0) + Scale(side with { Y = 0 }, s * .17f), side * -s, Vector3.UnitY * .5f - Ahead, "stick", 1.4f); return; }
+        if (_tie > 6) { float turn = _tie * .16f; foreach (int s in (ReadOnlySpan<int>)[-1, 1]) limbs.Reach(s < 0, new(s * (.10f + .05f * SinCos(turn + s).Cos), -.20f + .05f * SinCos(turn + s).Sin, -.44f - .04f * SinCos(turn * .5f).Sin), new(-s * .6f, .15f, -1), new(s * .5f, .9f, 0), "pinch", 1.6f); return; }
+        foreach (int s in (ReadOnlySpan<int>)[-1, 1])
+        {
+            if (s > 0 && _threw < 34) { float t = _threw / 34f; limbs.Reach(false, new(.24f, t < .4f ? .06f : -.10f, t < .4f ? -.16f : -.60f), new(-.05f, t < .4f ? 1 : -.1f, t < .4f ? .1f : -1), new(.3f, .5f, 1), t < .4f ? "stick" : "open", 2.6f); continue; }
+            limbs.GripWorld(world, s < 0, Vector3.Transform(new(s * .30f, 1.22f, 1.80f), pose), side * -s, up * .8f - Ahead * .45f, "bar", 2);
+        }
     }
     /// <summary>Where it lies.</summary>
     public Vector3 Load => _at + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Shift * .16f) + new Vector3(0, .5f, 0);
@@ -145,13 +159,13 @@ internal sealed class LastLoad(Vector3[] way) : Role
     {
         if (_sledge == null)
         {
-            var m = new Maker(); var wood = Maker.Tone(0x9a7a52); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { m.Beam(Finish.Timber, new(x, .08f, 1.9f), new(x, .08f, -1.7f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .08f, -1.7f), new(x, .5f, -2.3f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .42f, 1.7f), new(x, .42f, -1.9f), .06f, .06f, wood).Beam(Finish.Timber, new(x * .9f, .1f, 1.7f), new(x * .8f, 1.05f, 1.95f), .05f, .05f, wood); for (int i = 0; i < 5; i++) m.Beam(Finish.Timber, new(x, .08f, 1.5f - i * .75f), new(x, .42f, 1.5f - i * .75f), .05f, .05f, wood); }
-            for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.48f, 1.05f, 1.95f), new(.48f, 1.05f, 1.95f), .05f, .05f, wood);
+            var m = new Maker(); var wood = Maker.Tone(0x9a7a52); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { m.Beam(Finish.Timber, new(x, .08f, 1.9f), new(x, .08f, -1.7f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .08f, -1.7f), new(x, .5f, -2.3f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .42f, 1.7f), new(x, .42f, -1.9f), .06f, .06f, wood).Beam(Finish.Timber, new(x * .9f, .1f, 1.7f), new(x * .8f, 1.22f, 1.80f), .05f, .05f, wood); for (int i = 0; i < 5; i++) m.Beam(Finish.Timber, new(x, .08f, 1.5f - i * .75f), new(x, .42f, 1.5f - i * .75f), .05f, .05f, wood); }
+            for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.50f, 1.22f, 1.80f), new(.50f, 1.22f, 1.80f), .032f, .032f, wood);
             _sledge = m.Done(false);
         }
         var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
         foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateScale(1, .8f, 1) * Matrix4x4.CreateTranslation(ice - new Vector3(0, .4f, 0)), new(.6f, .75f, .85f, 1))]) { Id = "haul-ice" });
-        if (_burns > 0) sight.Lights.Add(LocalLight.Point(_flare + new Vector3(0, .5f, 0), new Vector3(1, .2f, .08f) * 60, 22, shadows: true));
+        world.Hero.Limbs.Draw(scene, world, sight); if (_burns > 0) sight.Lights.Add(LocalLight.Point(_flare + new Vector3(0, .5f, 0), new Vector3(1, .2f, .08f) * 60, 22, shadows: true));
     }
     private static readonly Mesh Hump = new(Solid.Sphere(1, 20, 12).Mesh.Vertices, Solid.Sphere(1, 20, 12).Mesh.Indices) { Material = new PbrMaterial(Vector4.One, 0, .35f) };
 }

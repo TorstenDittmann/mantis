@@ -179,7 +179,7 @@ internal sealed class Burrows : Place
     private static readonly Instance[] One = [new(Matrix4x4.Identity, Vector4.One)];
     private readonly List<(Batch Batch, Vector3 Middle)> _parts = [];
     /// <summary>The way down in full detail, by Deep: before and behind the hole that leads around.</summary>
-    private readonly Bore[] _bores = [new(Down, 3.2f, 38), new(Down, 47, 104)];
+    private readonly Bore[] _bores = [new(Down, 3.2f, 38), new(Down, 47, 104, (54, "master"), (62, "mock"))];
     /// <summary>Rock that the burrows are cut from. Instances with 1 in the first value of their data are slabs with a sign.</summary>
     internal static ShaderMaterial Rock => s_rock ??= Stock.Of("shoggoth").Surface("burrow_rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back });
     private static ShaderMaterial? s_rock;

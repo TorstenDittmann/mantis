@@ -151,6 +151,6 @@ internal sealed class Cavern : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => DeepFinish.Stone(new(0, .6f, .3f, 0), 0, 0, "rock")); _look.AppendVisible(scene, 1920, 1080);
+        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => DeepFinish.Stone(new(0, .6f, .3f, 0), 0, 0, "slate")); _look.AppendVisible(scene, 1920, 1080);
     }
 }

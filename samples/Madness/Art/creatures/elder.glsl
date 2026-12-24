@@ -48,6 +48,15 @@ void surface(inout Surface s, SurfaceInput i) {
         float across = min(worn, 1. - worn), v1 = folds2(vec2(uv.x * 26. + 2. * noise2(uv * 9.), uv.y * 4.)), v2 = folds2(uv * vec2(44., 26.) + 9.); float vein = max(1. - smoothstep(.0, .16, v1), .6 * (1. - smoothstep(0., .14, v2))); vein = max(vein, 1. - smoothstep(0., .07, across));
         c = mix(c, vec3(.030, .020, .018), vein * .55); high += .25 * vein; through = vec3(.42, .22, .12) * (1. - .8 * vein) * (.5 + .5 * d2.r); deep = .75;
     }
+    if (t > 1.5 && t < 2.5) {
+        // The star: ochre and olive in patches, raw at the edge, with a net of veins that starts in the middle of each point and gets finer outward.
+        float side = abs(fract(uv.x / .9 * 5. + .5) - .5) * 2., out_ = clamp(uv.y / .45 / .54, 0., 2.); vec2 net = vec2(uv.x * (30. - 10. * min(out_, 1.)), uv.y * 15.) + 1.1 * vec2(noise2(uv * 23.), noise2(uv * 23. + 7.));
+        float thick = 1. - smoothstep(.0, .17, folds2(net)), hair = 1. - smoothstep(.0, .20, folds2(net * 2.9 + 4.)), stem = exp(-pow((side + .10 * (noise2(uv * 31.) - .5)) / (.050 * (1.25 - .5 * min(out_, 1.))), 2.)) * smoothstep(.15, .4, out_); float vein = clamp(max(max(stem, thick * .85), hair * .45 * smoothstep(.3, .9, out_)), 0., 1.) * (1. - worn);
+        c = mix(c, c * vec3(.58, .72, .55), smoothstep(.42, .66, cloud2(uv * 13. + 2.)) * .8); c = mix(c, c * vec3(1.25, .74, .48), smoothstep(.45, .7, cloud2(uv * 8. + 17.)) * .75); c = mix(c, vec3(.17, .055, .036) * (.6 + .7 * high), smoothstep(.45, 1., thin) * .55);
+        c = mix(c, vec3(.075, .022, .030), vein * .62); high += .3 * vein; rough -= .08 * vein; through = vec3(.62, .20, .07) * (1. - .85 * vein) * (.55 + .6 * d2.r); deep = .75;
+        // Small warts stand on it, each with a pale head.
+        vec2 cell = floor(uv * 150.), at = fract(uv * 150.) - .5 - .5 * (vec2(hash21(cell), hash21(cell + 9.)) - .5); float wart = (1. - smoothstep(.10, .26, length(at))) * step(.62, hash21(cell + 31.)) * (1. - thin); c += wart * vec3(.10, .085, .050);
+    }
     // Slime gathers in the depth and runs down from there in streaks. It is darker, and it shines.
     float wet = clamp(i.instance.y, 0., 1.), film = 0.; if (wet > 0.) { film = clamp(wet * (.25 + 1.3 * smoothstep(.62, .42, d1.r) + .9 * smoothstep(.45, .70, cloud2(q * vec2(17., 2.6) + 3.)) + .8 * hollow - .3), 0., 1.); rough = mix(rough, .20, film); c *= 1. - .38 * film; }
     // ---- The slopes of the leather, along the directions in which the texture grows
