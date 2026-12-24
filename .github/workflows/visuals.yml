@@ -377,6 +377,9 @@ jobs:
       - name: Build every shape in WebAssembly and roll a ball down a swept gutter
         if: matrix.shard == 'motion'
         run: dotnet run tests/solids-smoke.cs
+      - name: Generate hundreds of dungeons, towns and tile layouts in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/levels-smoke.cs
       - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/game-feel-web-smoke.cs
