@@ -1,0 +1,22 @@
+{
+  "make": {
+    "folk/oyuki_head.glb": "folk/folk.cs",
+    "folk/oyuki_head_mid.glb": "folk/folk.cs",
+    "folk/oyuki_head_far.glb": "folk/folk.cs",
+    "folk/oyuki_hair.glb": "folk/folk.cs",
+    "folk/oyuki_face_color.png": "folk/folk.cs",
+    "folk/oyuki_face_facts.png": "folk/folk.cs"
+  },
+  "rigs": {
+    "folk_oyuki_head": "folk/oyuki_head.glb",
+    "folk_oyuki_head_mid": "folk/oyuki_head_mid.glb",
+    "folk_oyuki_head_far": "folk/oyuki_head_far.glb",
+    "folk_oyuki_hair": "folk/oyuki_hair.glb"
+  },
+  "scenes": { "folk_looks": "folk/looks.gltf" },
+  "surfaces": {
+    "folk_face": { "source": "folk/face.glsl", "parameters": { "look": [1, 1, 1, 1], "scalp": [0.05, 0.04, 0.035, 0.8] }, "textures": { "portrait": "color", "facts": "2d" } },
+    "folk_eyes": { "source": "folk/eyes.glsl", "parameters": { "tone": [0.05, 0.022, 0.009, 0.5] } },
+    "folk_hair": { "source": "folk/hair.glsl", "parameters": { "tone": [0.022, 0.017, 0.014, 0.42], "grey": [0.30, 0.29, 0.275, 0.36] } }
+  }
+}
