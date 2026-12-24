@@ -11,13 +11,13 @@ namespace MantisProject;
 /// </summary>
 internal sealed class Carved
 {
-    private readonly Dictionary<string, float> _level = [], _goal = []; private float _open, _want, _pace, _low, _pitch = 1; private int _tick, _next, _stage, _sinks, _still; private Vector3 _was, _gate; private uint _dice = 9; private bool _on;
+    private readonly Dictionary<string, float> _level = [], _goal = []; private float _open, _want, _pace, _low, _pitch = 1; private int _tick, _next, _since, _stage, _sinks, _still; private Vector3 _was, _gate; private uint _dice = 9; private bool _on;
     /// <summary>Single sounds that the carving makes in this tick.</summary>
     public List<(Sound Sound, Vector3 At)> Now { get; } = [];
     /// <summary>How far the player is in the wall, from 0 to 1. The sounds of the hall give way to it.</summary>
     public float Open => _open;
 
-    public void Reset() { Now.Clear(); _level.Clear(); _goal.Clear(); (_open, _want, _pace, _tick, _next, _stage, _sinks, _still, _dice, _on) = (0, 0, 0, 0, 0, -1, 0, 0, 9, false); }
+    public void Reset() { Now.Clear(); _level.Clear(); _goal.Clear(); (_open, _want, _pace, _tick, _next, _since, _stage, _sinks, _still, _dice, _on) = (0, 0, 0, 0, 0, 0, -1, 0, 0, 9, false); }
     private float Chance() { _dice ^= _dice << 13; _dice ^= _dice >> 17; _dice ^= _dice << 5; return (_dice & 0xffff) / 65535f; }
 
     public void Tick(World world, Vector3 ear)
@@ -25,8 +25,8 @@ internal sealed class Carved
         Now.Clear(); foreach (string key in _level.Keys) _goal[key] = 0; float step = Vector3.Distance(ear, _was) * 60; _was = ear; _tick++;
         if (world.Role is Remember { Game: { } game } role)
         {
-            // Whoever begins in the middle of a history, without a wall, is in it at once.
-            if (!_on) { (_on, _stage, _next, _want) = (true, -1, _tick + 90, 1); } foreach (var cue in world.Cues) if (cue.Name == "remember") _want = 0; else if (cue.Name == "stir") _want = .3f; else if (cue.Name == "wall-opens") _want = 1; else if (cue.Name == "wall-closes") _want = 0; else if (cue.Name is "gate" && role.Which == "wars") (_sinks, _gate, _still) = (12, cue.At, 1); else if (cue.Name is "afraid" or "shut") _still = 1;
+            // A wall stirs after a second. Whoever begins in the middle of a history, without a wall, is in it.
+            if (!_on) { (_on, _stage, _next, _want, _since) = (true, -1, _tick + 90, 0, 0); } if (++_since == 100 && _want == 0) _want = 1; foreach (var cue in world.Cues) if (cue.Name == "stir") _want = .3f; else if (cue.Name == "wall-opens") _want = 1; else if (cue.Name == "wall-closes") _want = 0; else if (cue.Name is "gate" && role.Which == "wars") (_sinks, _gate, _still) = (12, cue.At, 1); else if (cue.Name is "afraid" or "shut") _still = 1;
             if (world.Role != null && game.Stage != _stage) { (_stage, _still, _low) = (game.Stage, 0, ear.Y); } _open += (_want - _open) * (_want > _open ? .02f : .035f); _pace += (Math.Clamp(step > 120 ? 0 : step / 9, 0, 1) - _pace) * .08f; float high = Math.Clamp(1 - (ear.Y - _low) / 120, 0, 1); _low = MathF.Min(_low, ear.Y);
             float stone = role.Which switch { "cold" => .12f, "rebellion" => .22f, "coming" when game.Stage == 0 => .1f, _ => .3f }; Go("wall_stone", stone + (role.Which == "cold" ? .2f : .45f) * _pace); _pitch = .82f + .3f * _pace;
             switch (role.Which)
