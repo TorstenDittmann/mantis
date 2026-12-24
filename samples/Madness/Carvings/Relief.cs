@@ -23,8 +23,8 @@ internal static class Relief
     public static ShaderMaterial? Band(string kind, int seed, float metres, string? history = null)
     {
         var assets = Stock.Of("carvings"); if (!assets.Metadata.Any(a => a.Id == "carving_band")) return null; if (Made.TryGetValue((kind, seed, history), out var ready)) return ready;
-        var (sheet, first, rows) = kind switch { "ornament" => ("ornament", 0, 6), "dots" => ("ornament", 6, 2), _ => ("story", 0, 8) }; int start = kind == "ornament" ? (seed & 0xffff) * 5 % 6 : 0; if (kind == "ornament") (first, rows) = (start, 1);
-        var maps = assets.Scene("carving_sheets").Primitives.First(p => p.MaterialName == sheet).Mesh.Maps!; float shift = kind == "story" ? (seed & 0xffff) * 8 % 64 : (seed & 0xffff) * 2.618f % 8;
+        var (sheet, first, rows) = kind switch { "ornament" => ("ornament", 0, 6), "dots" => ("ornament", 6, 2), "copy" => ("copy", seed % 2 == 0 ? 0 : 4, 4), _ => history switch { "coming" => ("early", 0, 6), "rebellion" => ("early", 6, 2), "wars" => ("late", 0, 4), "cold" => ("late", 4, 4), _ => (seed % 2 == 0 ? "early" : "late", 0, 8) } }; int start = kind == "ornament" ? (seed & 0xffff) * 5 % 6 : 0; if (kind == "ornament") (first, rows) = (start, 1);
+        var maps = (sheet == "copy" ? Stock.Of("copies") : assets).Scene($"carving_{sheet}").Primitives[0].Mesh.Maps!; float shift = kind is "story" or "copy" ? (seed & 0xffff) / 2 * 24 % 64 : (seed & 0xffff) * 2.618f % 8;
         return Made[(kind, seed, history)] = assets.Surface("carving_band").CreateMaterial(new PbrMaterial(Vector4.One, 0, .86f)).With("course", new Vector4(first, shift, rows, kind == "ornament" ? .8f : 1)).With("cutface", maps.Normal! with { Anisotropy = 8 }).With("cutdeep", maps.MetallicRoughness! with { Anisotropy = 8 });
     }
     /// <summary>Forget the pictures, when their group has been unloaded.</summary>
@@ -50,7 +50,7 @@ internal static class Relief
     internal static void Shows() => Show.Add("carvings", (scene, tick) =>
     {
         // Six courses of a wall, and a torch that walks along them.
-        _wall ??= [.. Enumerable.Range(0, 5).Select(i => Panel(Row, Course, Band(i % 2 == 0 ? "ornament" : i == 3 ? "story" : "dots", i == 3 ? 0 : i * 3 + 1, Row)!))];
+        _wall ??= [.. Enumerable.Range(0, 5).Select(i => Panel(Row, Course, Band(i % 2 == 0 ? "ornament" : i == 3 ? Studio.History is "copy" ? "copy" : "story" : "dots", i == 3 ? 0 : i * 3 + 1, Row, i == 3 ? Studio.History : null)!))];
         scene.Batches.Clear(); for (int i = 0; i < _wall.Length; i++) scene.Add(_wall[i], [new(Matrix4x4.CreateTranslation(0, (i - 1) * Course, 0), new(.50f, .49f, .45f, 1))]);
         float x = tick / 60; var eye = new Vector3(x, 1.45f, 1.9f); scene.ViewProjection = new CameraPose(eye, eye + new Vector3(.45f, .05f, -1), 1.15f).ViewProjection(16f / 9, .02f, 100); scene.Lighting = new(default, new(eye, tick / 60), new(0, 1, 0, 1), default, default); scene.SunLight = default; scene.SunShadows = null; scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.HdrExposure = 1; scene.ClearColor = new(0, 0, 0, 1); scene.Environment = new EnvironmentLighting(Night); scene.AmbientOcclusion = null;
         scene.LocalLights = [LocalLight.Spot(eye + new Vector3(-.55f, .35f, -.9f), new Vector3(1, .86f, .66f) * 11, 30, Vector3.Normalize(new(.8f, -.12f, -.62f)), .35f, 1.0f)]; Light(scene, eye);
