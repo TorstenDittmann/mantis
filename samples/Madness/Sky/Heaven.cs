@@ -25,7 +25,14 @@ internal sealed class Heaven
     /// <summary>After everything is drawn: lamps, snow in the air, lens and colour.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        if (world.Hero.Lit) { var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); sight.Lights.Add(LocalLight.Spot(sight.Eye + right * .22f - Vector3.UnitY * .18f, new Vector3(1, .86f, .66f) * 60, 45, sight.Forward, .16f, .52f, shadows: true)); }
+        // The torch shines from the hand that holds it. A tired battery makes it yellow and weak, and then it flickers.
+        if (world.Hero.Lit)
+        {
+            var (at, way) = world.Hero.Limbs.Beam(world, sight); float full = Math.Clamp(world.Needs.Battery * 4, 0, 1), flicker = full < .5f && MathF.Sin(sight.Seconds * 31) + MathF.Sin(sight.Seconds * 47.3f) > .6f + 2 * full ? .35f : 1; way = Vector3.Normalize(Vector3.Lerp(way, sight.Forward, .75f));
+            sight.Lights.Add(LocalLight.Spot(at, Vector3.Lerp(new(1, .58f, .26f), new(1, .86f, .66f), full) * (60 * (.22f + .78f * full) * flicker), 45, way, .16f, .52f, shadows: true));
+            // Around the beam lies a weak ring from the rim of the mirror, and what the beam hits throws a little light back on the hands.
+            var warm = new Vector3(1, .80f, .56f) * (full * .8f + .2f) * flicker; float far = 45; var eye = world.Hero.Eye; if (world.Level.Rigid.CastRay(eye, eye + sight.Forward * 45, out var hit)) far = 45 * hit.Fraction; sight.Lights.Add(LocalLight.Spot(at, warm * 2.6f, 16, way, .50f, 1.02f)); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .62f + new Vector3(0, .22f, 0), warm * (.035f + .42f / (1 + .35f * far * far)), 1.6f));
+        }
         scene.LocalLights = [.. sight.Lights]; scene.Bloom = new Bloom(1.1f, .3f, .7f, .5f); scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.2f) { HalfResolution = true };
     }
 }

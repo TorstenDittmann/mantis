@@ -34,9 +34,28 @@ internal abstract class Task(Vector3 at, string text) : Role
     {
         // The head turns to the work by itself at first, so that nobody has to search for it.
         Turn(world, command, middle: (float)_face, reach: Reach + (Age < 30 ? 2.1f : 0)); if (Age++ < 30) { var hero = world.Hero; double off = _face - hero.Yaw; off -= Math.Round(off / Math.Tau) * Math.Tau; hero.Yaw += off * .16; hero.Pitch += (_level - hero.Pitch) * .16; if (Age == 30) _face = hero.Yaw + off * .84; }
-        Work(world, command); if (Share >= 1) { world.Say("done", At, default, 1, "hero", Name); Then?.Invoke(world); if (world.Role == this) world.Be(new Walk()); }
+        if (_left == 0) Work(world, command); Arms(world, world.Hero.Limbs); Lean(world); if (Share >= 1 && _left++ == 0) { world.Say("done", At, default, 1, "hero", Name); Then?.Invoke(world); }
+        if (_left > 14 && world.Role == this) world.Be(new Walk());
     }
+    // The head comes close enough for the arms, and goes back at the end.
+    private int _left; private float _near;
+    private void Lean(World world)
+    {
+        _near += ((_left > 0 ? 0 : 1) - _near) * (_left > 0 ? .24f : .10f); var way = At - _from; float far = Length(way), go = Math.Clamp(far - Near, 0, Bows); if (go > 0) world.Hero.Eye = _from + Scale(way, go * _near / far);
+    }
+    /// <summary>How close the eyes come to the work, in metres.</summary>
+    protected virtual float Near => 9;
+    /// <summary>How far the head goes for that at most.</summary>
+    protected virtual float Bows => .75f;
     protected abstract void Work(World world, in PlayerCommand command);
+    /// <summary>Where the arms are at this work, after every tick of it.</summary>
+    protected virtual void Arms(World world, Limbs limbs) { }
+    /// <summary>The arms. Every task adds what they hold.</summary>
+    public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
+    /// <summary>A place in the space of the eyes, in the world.</summary>
+    protected static Vector3 From(Vector3 eye, Vector3 ahead, Vector3 at) { var right = Vector3.Normalize(Vector3.Cross(ahead, Vector3.UnitY)); return eye + right * at.X + Vector3.Cross(right, ahead) * at.Y - ahead * at.Z; }
+    protected static void Bar(Scene scene, Mesh mesh, Vector3 a, Vector3 b, float radius) => scene.Batches.Add(new(mesh, [Toys.Piece(a, b, radius)]) { FirstPerson = true, Id = "work" });
+    protected static readonly Mesh Wood = Solid.Cylinder(1, 1, 12).With(new PbrMaterial(new(.34f, .22f, .12f, 1), 0, .7f)), Iron = Solid.Cylinder(1, 1, 12).With(new PbrMaterial(new(.4f, .41f, .42f, 1), 1, .4f));
     protected void Flaw(World world, string cue, Vector3 at) { Flaws++; world.Say(cue, at, Vector3.UnitY, 1, "hero", Name); world.Hero.Feel.Push(new(0, -.03f, .03f), new(-.05f, .05f, .05f)); }
     /// <summary>How far the eyes are off a point, in radians.</summary>
     protected static float Off(World world, Vector3 at) { var way = at - world.Hero.Eye; float far = MathF.Max(.05f, Length(way)); return Length(Scale(way, 1 / far) - world.Hero.Forward); }
@@ -64,8 +83,16 @@ internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill
         if (off < .20f) Share += World.Dt / seconds * (1.15f - off * 2); if (world.Tick % 4 == 0) world.Say("drill", At, Vector3.UnitY, .5f + .5f * Heat, "hero", off < .2f ? "bites" : "slips"); hero.Noise = MathF.Max(hero.Noise, 40); if (world.Tick % 6 == 0) hero.Feel.Push(new(0, .003f, .003f), new(.004f, 0, .004f));
         if (Heat >= 1 || off > .42f) { Jammed = 80; Flaw(world, "jam", At); }
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { float j = Runs ? MathF.Sin(sight.Tick * 2.4f) * .008f : 0; var aim = world.Hero.Eye + world.Hero.Forward * Vector3.Distance(world.Hero.Eye, At); Box(scene, aim + new Vector3(0, .36f + j, 0), new(.10f, .26f, .10f), Vector3.Lerp(new(.25f, .26f, .27f), new(.9f, .22f, .04f), Heat * Heat), new(0, 0, 1), true); scene.Batches.Add(new(Rod, [Toys.Piece(aim - new Vector3(0, .05f, 0), aim + new Vector3(0, .26f, 0), .014f)]) { FirstPerson = true, Id = "work" }); }
-    private static readonly Mesh Rod = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.4f, .41f, .42f, 1), 1, .4f));
+    // The bit stands on the hole, and both hands lie on the bar at its other end.
+    private float Shudder(float tick) => Runs ? MathF.Sin(tick * 2.4f) * .006f : 0;
+    private static readonly Vector3 Top = new(0, -.26f, -.50f);
+    protected override void Arms(World world, Limbs limbs) { float down = Runs ? .035f : 0; foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Grip(left, Top + new Vector3(.125f * m, Shudder(world.Tick) - down, 0), new(-m, 0, 0), new(0, .75f, .65f), quick: 3); } }
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        base.Draw(scene, world, sight); var hero = world.Hero; float far = Vector3.Distance(hero.Eye, At); var tip = sight.Eye + sight.Forward * far; var sway = hero.Sway(sight); var top = Vector3.Transform(Top + new Vector3(0, Shudder(sight.Tick) - (Runs ? .035f : 0), 0), sway); var side = Vector3.Normalize(Vector3.TransformNormal(Vector3.UnitX, sway)); var way = Vector3.Normalize(tip - top);
+        Bar(scene, Wood, top - side * .20f, top + side * .20f, .016f); Bar(scene, Hot, top + way * .02f, top + way * .24f, .055f); Bar(scene, Iron, top + way * .24f, top + way * .30f, .030f); Bar(scene, Iron, top + way * .30f, tip, .012f); if (Heat > .1f) Bar(scene, Glow, tip - way * .16f, tip, .0125f * Heat);
+    }
+    private static readonly Mesh Hot = Solid.Cylinder(1, 1, 16).With(new PbrMaterial(new(.20f, .22f, .21f, 1), .6f, .5f)), Glow = Solid.Cylinder(1, 1, 12).With(new PbrMaterial(new(.6f, .1f, .02f, 1), 0, .6f, new Vector3(4, .7f, .1f)));
     public override IEnumerable<(string, string)> Prompts(World world) => [("fire", Jammed > 0 ? "It jams. Let go" : Heat > .75f ? "Too hot, ease off" : "Press the drill down")];
     public override PlayerCommand Guide(World world) { if (Heat > .8f) _rests = true; else if (Heat < .1f) _rests = false; return Walk.Toward(world, At) with { Held = _rests ? 0 : PlayerButtons.Fire }; }
 }
@@ -78,7 +105,8 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
     public int[,] Ice { get; } = new int[rows, columns];
     /// <summary>From 0 to 1, how far the axe is drawn back.</summary>
     public float Drawn { get; private set; }
-    private int _wait, _all; private readonly Vector3 _out = Scale(facing, 1 / Length(facing));
+    protected override float Near => .92f;
+    private int _wait, _all; private float _back, _wasBack; private readonly Vector3 _out = Scale(facing, 1 / Length(facing));
     public override void Begin(World world) { base.Begin(world); for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) _all += Ice[r, c] = 1 + (r * 7 + c * 5 + (r == rows / 2 ? 1 : 0)) % 3; }
     public Vector3 Cell(int row, int column) { var (right, up) = Frame(_out); return At + Scale(right, ((column + .5f) / columns - .5f) * wide) + Scale(up, ((row + .5f) / rows - .5f) * tall); }
     public (int Row, int Column) Aim(World world) { (int, int) best = (-1, -1); float near = .30f; for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) { float off = Off(world, Cell(r, c)); if (off < near) (near, best) = (off, (r, c)); } return best; }
@@ -91,9 +119,14 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) if (Ice[r, c] > 0) { float thick = Ice[r, c] * .07f; Box(scene, Cell(r, c) + _out * (thick / 2), new(wide / columns * .97f, tall / rows * .97f, thick), Vector3.Lerp(new(.75f, .86f, .92f), new(.28f, .52f, .68f), (Ice[r, c] - 1) / 2f), _out); }
-        var (row, column) = Aim(world); if (row < 0) return; var tip = Cell(row, column) + _out * (.10f + Drawn * .32f); scene.Batches.Add(new(Pick, [Toys.Piece(tip, tip + _out * .2f + new Vector3(0, -.28f, 0), .012f)]) { FirstPerson = true, Id = "work" });
+        base.Draw(scene, world, sight); var (tip, end) = Pick(world, float.Lerp(_wasBack, _back, sight.Blend)); var way = Vector3.Normalize(tip - end); var over = Vector3.Normalize(Vector3.Cross(way, Vector3.Cross(Vector3.UnitY, way))); Bar(scene, Wood, end, tip - over * .02f, .013f); Bar(scene, Iron, tip - over * .12f, tip + over * .10f, .011f);
     }
-    private static readonly Mesh Pick = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.34f, .22f, .12f, 1), 0, .7f));
+    // The head of the axe before the ice, and the end of its shaft, which the right hand holds.
+    private (Vector3 Tip, Vector3 End) Pick(World world, float back) { var hero = world.Hero; var (row, column) = Aim(world); var at = row < 0 ? hero.Eye + hero.Forward * Vector3.Distance(hero.Eye, At) : Cell(row, column) + _out * (Ice[row, column] * .07f); var hand = From(hero.Eye, hero.Forward, new(.20f + .05f * back, -.24f + .20f * back, -.44f + .14f * back)); var way = Vector3.Normalize(at + new Vector3(0, .5f * back, 0) - hand); float far = MathF.Max(.1f, Vector3.Distance(at, hand) - .46f) * (1 - back); return (hand + way * (far + .46f), hand + way * far); }
+    protected override void Arms(World world, Limbs limbs)
+    {
+        _wasBack = _back; _back += (Drawn - _back) * (Drawn > _back ? .5f : .42f); var (tip, end) = Pick(world, _back); var way = Vector3.Normalize(tip - end); var (right, _) = Frame(_out); limbs.GripWorld(world, false, end + way * .05f, way, right + _out * .3f, quick: 5); limbs.Reach(true, new(-.22f, -.24f, -.52f), new(.1f, .75f, -.65f), new(-.15f, .5f, .85f), "flat");
+    }
     public override IEnumerable<(string, string)> Prompts(World world) { var (r, c) = Aim(world); yield return ("fire", r >= 0 && Ice[r, c] == 1 ? "Thin here, tap it" : "Hold and let go to strike"); }
     public override PlayerCommand Guide(World world)
     {
@@ -115,15 +148,18 @@ internal sealed class Steady(Func<Vector3> on, float seconds = 14, string text =
     private int _lost; private bool _braces;
     protected override void Work(World world, in PlayerCommand command)
     {
-        At = on(); var hero = world.Hero; bool braces = Held(command, PlayerButtons.Aim) && world.Needs.Breath > .02f; if (braces) world.Needs.Breath = MathF.Max(0, world.Needs.Breath - World.Dt * .30f); Tired = Math.Clamp(Tired + World.Dt * (braces ? -.22f : .075f), 0, 1);
+        _last = command; At = on(); var hero = world.Hero; bool braces = Held(command, PlayerButtons.Aim) && world.Needs.Breath > .02f; if (braces) world.Needs.Breath = MathF.Max(0, world.Needs.Breath - World.Dt * .30f); Tired = Math.Clamp(Tired + World.Dt * (braces ? -.22f : .075f), 0, 1);
         float t = world.Tick / 60f, drift = (braces ? .0012f : .003f + .011f * Tired) + .01f * hero.Shake; hero.Yaw += SeededNoise.Gradient(t * .9f, 31) * drift; hero.Pitch += SeededNoise.Gradient(t * .8f, 32) * drift - .0016f * Tired * (braces ? 0 : 1);
         Good = Off(world, At) < .13f; if (Good) { Share += World.Dt / seconds; _lost = 0; } else if (++_lost == 75) { _lost = -120; Flaw(world, "dark", At); } if (world.Tick % 30 == 0) world.Say("lamp", hero.Eye, default, Tired, "hero", Good ? "still" : "sways");
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var (s, c) = SinCos(world.Hero.Yaw); var hand = sight.Eye + sight.Forward * .55f + new Vector3(c, 0, s) * .24f - new Vector3(0, .20f, 0); Box(scene, hand, new(.09f, .16f, .09f), new(.9f, .62f, .25f), new(0, 0, 1), true);
-        sight.Lights.Add(LocalLight.Spot(hand, new Vector3(1, .72f, .4f) * 26, 9, sight.Forward, .16f, .42f)); sight.Lights.Add(LocalLight.Point(hand, new Vector3(1, .72f, .4f) * 2.2f, 5));
+        base.Draw(scene, world, sight); var hand = Vector3.Transform(new(-.02f, -.02f, 0), world.Hero.Limbs.Hand(world, false, sight)); var lamp = hand - new Vector3(0, .17f, 0); Bar(scene, Iron, hand - new Vector3(0, .005f, 0), hand - new Vector3(0, .09f, 0), .003f); Bar(scene, Iron, hand - new Vector3(0, .085f, 0), hand - new Vector3(0, .115f, 0), .036f); Bar(scene, Iron, hand - new Vector3(0, .225f, 0), hand - new Vector3(0, .255f, 0), .045f); Bar(scene, Flame, lamp - new Vector3(0, .055f, 0), lamp + new Vector3(0, .055f, 0), .032f);
+        sight.Lights.Add(LocalLight.Spot(lamp + sight.Forward * .06f, new Vector3(1, .72f, .4f) * 26, 9, sight.Forward, .16f, .42f)); sight.Lights.Add(LocalLight.Point(lamp + sight.Forward * .16f - new Vector3(0, .10f, 0), new Vector3(1, .72f, .4f) * .5f, 5));
     }
+    private static readonly Mesh Flame = Solid.Cylinder(1, 1, 16).With(new PbrMaterial(new(.9f, .62f, .25f, 1), 0, .5f, new Vector3(5, 2.6f, .8f)));
+    protected override void Arms(World world, Limbs limbs) { limbs.Grip(false, new(.21f, -.075f - .05f * Tired, -.50f), new(-1, 0, -.15f), new(.1f, .85f, .5f)); if (_braces || Held(_last, PlayerButtons.Aim)) limbs.Reach(true, new(.10f, -.20f - .05f * Tired, -.38f), new(.9f, .35f, -.3f), new(0, .1f, 1), "wrap"); }
+    private PlayerCommand _last;
     public override IEnumerable<(string, string)> Prompts(World world) => [("aim", Tired > .5f ? "Brace your arm" : "Brace")];
     public override PlayerCommand Guide(World world) { if (Tired > .7f && world.Needs.Breath > .5f) _braces = true; else if (Tired < .1f || world.Needs.Breath < .1f) _braces = false; return Walk.Toward(world, on()) with { Held = _braces ? PlayerButtons.Aim : 0 }; }
 }
@@ -137,6 +173,8 @@ internal sealed class Stack(Vector3 at, Vector3 facing, int blocks = 6, int colu
     public static readonly Vector3 Size = new(.56f, .34f, .30f);
     public int Set => _set.Count;
     protected override float Reach => 1.9f;
+    protected override float Near => .95f;
+    protected override float Bows => 1.05f;
     public Vector3 Slot(int i) { var (right, _) = Frame(_out); int row = i / columns; return _foot + Scale(right, (i % columns - (columns - 1) / 2f + (row % 2) * .5f) * Size.X) + new Vector3(0, (row + .5f) * Size.Y, 0); }
     public Vector3 Heap { get { var (right, _) = Frame(_out); return _foot + Scale(right, columns / 2f * Size.X + .75f) + Scale(_out, .55f) + new Vector3(0, .2f, 0); } }
     protected override void Work(World world, in PlayerCommand command)
@@ -149,7 +187,13 @@ internal sealed class Stack(Vector3 at, Vector3 facing, int blocks = 6, int colu
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         foreach (var (at, turn) in _set) Box(scene, at, Size * .985f, new(.86f, .89f, .93f), Vector3.Transform(_out, Quaternion.CreateFromAxisAngle(Vector3.UnitY, turn))); Box(scene, Heap, Size, new(.84f, .87f, .91f), _out); Box(scene, Heap + new Vector3(.08f, -Size.Y * .8f, .1f), Size, new(.8f, .84f, .89f), _out);
-        if (_has) Box(scene, sight.Eye + sight.Forward * .72f - new Vector3(0, .28f, 0), Size * .8f, new(.86f, .89f, .93f), -sight.Forward with { Y = 0 }, true);
+        base.Draw(scene, world, sight); if (_has) scene.Batches.Add(new(Cube, [new(Matrix4x4.CreateScale(Size * .9f) * Matrix4x4.CreateTranslation(Load) * world.Hero.Sway(sight), new(.86f, .89f, .93f, 1))]) { Id = "work", FirstPerson = true });
+    }
+    private static readonly Vector3 Load = new(0, -.36f, -.66f);
+    protected override void Arms(World world, Limbs limbs)
+    {
+        if (_has) foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Reach(left, Load + new Vector3(m * (Size.X * .45f + .006f), .05f, .09f), new(-.05f * m, -.2f, -1), new(m, .15f, .05f), "flat", 2); }
+        else if (_pats > 0 || _wait > 0 && _set.Count > 0) { var on = _set[^1].At + new Vector3(0, Size.Y / 2 + .02f, 0); float up = _wait > 5 ? 0 : .10f; foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Hold(world, left, on + Frame(_out).Right * (.13f * m) + _out * .05f + new Vector3(0, up, 0), -_out + Frame(_out).Right * (-.2f * m), new(0, 1, 0), "flat", 3); } }
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [("interact", _pats > 0 ? "Pat it tight" : _has ? "Set it down" : "Lift a block")];
     public override PlayerCommand Guide(World world) { var to = _pats > 0 ? _set[^1].At : _has ? Slot(_set.Count) : Heap; return Walk.Toward(world, to) with { Pressed = Off(world, to) < .06f && Age % 6 == 0 ? PlayerButtons.Interact : 0 }; }
@@ -179,7 +223,14 @@ internal sealed class Haul(Vector3 at, int pulls = 12, float weight = 1, string 
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var (s, c) = SinCos(world.Hero.Yaw); var side = new Vector3(c, 0, s); var near = sight.Eye + sight.Forward * (.42f + .22f * (1 - Pull)) - new Vector3(0, .26f, 0); Toys.Rope(scene, At, near, sight.Eye - new Vector3(0, .75f, 0) - sight.Forward * .1f + side * .12f);
+        base.Draw(scene, world, sight); var sway = world.Hero.Sway(sight); var (_, way) = Line(world); Toys.Rope(scene, At, Vector3.Transform(Knee, sway) + Vector3.TransformNormal(way, sway) * .42f, Vector3.Transform(Knee, sway), Vector3.Transform(Knee + new Vector3(.10f, -.5f, .12f), sway));
+    }
+    // The rope comes from the load past the front of the chest and falls to the floor.
+    private static readonly Vector3 Knee = new(.01f, -.30f, -.24f);
+    private (Vector3 At, Vector3 Way) Line(World world) => (Knee, Vector3.Normalize(Limbs.Local(world, At - world.Hero.Eye) - Knee));
+    protected override void Arms(World world, Limbs limbs)
+    {
+        var (knee, way) = Line(world); float t = Pull * Pull * (3 - 2 * Pull); for (int hand = 0; hand < 2; hand++) { bool pulls = hand != Hand; float m = hand == 0 ? -1 : 1, along = pulls ? .42f - .30f * t : .12f + .30f * t; limbs.Grip(hand == 0, knee + way * along + (pulls ? default : new Vector3(.05f * m, .05f, 0) * MathF.Sin(t * MathF.PI)), way, new(m, .55f, .1f), pulls || t is < .1f or > .9f ? "shaft" : "loose", 4); }
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [Hand == 1 ? ("fire", "Pull with the right") : ("aim", "Pull with the left"), ("interact", "Brace")];
     public override PlayerCommand Guide(World world) => Walk.Toward(world, At) with { Held = world.Needs.Breath < .2f ? PlayerButtons.Interact : 0, Pressed = Age > 30 && _since > 28 && world.Needs.Breath > .2f ? Hand == 1 ? PlayerButtons.Fire : PlayerButtons.Aim : 0 };
@@ -189,6 +240,7 @@ internal sealed class Haul(Vector3 at, int pulls = 12, float weight = 1, string 
 internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandage the wound") : Task(at, text)
 {
     public float Angle { get; private set; }
+    protected override float Near => .52f;
     /// <summary>Where the hand is on its way around, in radians off the middle.</summary>
     public Vector2 Hand { get; private set; } = new(.10f, 0);
     private float _speed; private double _pilot; private int _slips;
@@ -202,7 +254,12 @@ internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandag
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var (s, c) = SinCos(world.Hero.Yaw); var right = new Vector3(c, 0, s); var up = Vector3.Cross(right, sight.Forward); float far = Vector3.Distance(sight.Eye, At); var hand = At + (right * Hand.X + up * Hand.Y) * far; scene.Batches.Add(new(Roll, [Toys.Piece(At - right * .05f * (1 + 3 * Share), At + right * .05f * (1 + 3 * Share), .052f), Toys.Piece(hand - right * .035f, hand + right * .035f, .03f)]) { FirstPerson = true, Id = "work" });
+        base.Draw(scene, world, sight); var (s, c) = SinCos(world.Hero.Yaw); var right = new Vector3(c, 0, s); var up = Vector3.Cross(right, sight.Forward); float far = Vector3.Distance(sight.Eye, At); var hand = At + (right * Hand.X + up * Hand.Y) * far; scene.Batches.Add(new(Roll, [Toys.Piece(At - right * .05f * (1 + 3 * Share), At + right * .05f * (1 + 3 * Share), .052f), Toys.Piece(hand - right * .035f, hand + right * .035f, .03f)]) { FirstPerson = true, Id = "work" });
+    }
+    protected override void Arms(World world, Limbs limbs)
+    {
+        var hero = world.Hero; var ahead = hero.Forward; var (s, c) = SinCos(hero.Yaw); var right = new Vector3(c, 0, s); var up = Vector3.Cross(right, ahead); float far = Vector3.Distance(hero.Eye, At); var hand = At + (right * Hand.X + up * Hand.Y) * far; limbs.Hold(world, false, hand + right * .045f - ahead * .025f, ahead * .7f - right * .75f + up * .1f, right * .55f + up * .3f - ahead * .7f, "pinch", 5);
+        limbs.Hold(world, true, At - right * .15f - ahead * .045f, ahead * .35f + right * .45f + up * .6f, -ahead, "wrap", 2);
     }
     private static readonly Mesh Roll = Solid.Cylinder(1, 1, 16).With(new PbrMaterial(new(.72f, .68f, .58f, 1), 0, .9f));
     public override IEnumerable<(string, string)> Prompts(World world) => [("fire", "Hold and wind it round")];
@@ -218,6 +275,7 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
 {
     /// <summary>From 0 to 1.</summary>
     public float Dial { get; private set; } = .5f;
+    protected override float Near => .58f;
     /// <summary>How clear the voice is, from 0 to 1. Sound plays noise for the rest.</summary>
     public float Signal { get; private set; }
     private readonly bool[] _heard = new bool[24]; private float _held;
@@ -228,7 +286,8 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
         else { float off = MathF.Abs(Dial - place - .02f * SeededNoise.Gradient(t * .35f, 42)); Signal = MathF.Max(ghost * .5f, MathF.Max(0, 1 - off / .06f)); _held = Signal > .55f ? _held + World.Dt : MathF.Max(0, _held - World.Dt * .5f); Share = MathF.Min(1, _held / seconds); }
         if (world.Tick % 10 == 0) world.Say("static", At, default, 1 - Signal, "hero", "radio");
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, _) = Frame(way); Box(scene, At + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
+    protected override void Arms(World world, Limbs limbs) { var way = At - world.Hero.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); float turn = (Dial - .5f) * 2.4f; var top = up * MathF.Cos(turn) + right * MathF.Sin(turn); limbs.Hold(world, false, At + way * .085f + right * .06f - up * .09f, -way * .75f - right * .35f + top * .25f, top + way * .5f, "pinch", 3); }
+    public override void Draw(Scene scene, World world, in Sight sight) { base.Draw(scene, world, sight); var way = At - sight.Eye; way.Y = 0; way = -Vector3.Normalize(way); var (right, up) = Frame(way); Bar(scene, Wood, At + right * .02f - up * .07f, At + right * .02f - up * .07f + way * .05f, .022f); Box(scene, At + way * .02f, new(.26f, .05f, .01f), new(.85f, .72f, .42f), way); Box(scene, At + way * .03f + right * ((Dial - .5f) * .25f), new(.004f, .05f, .006f), new(.7f, .06f, .03f), way); }
     public override IEnumerable<(string, string)> Prompts(World world) => [("move", "Turn the dial")];
     public override PlayerCommand Guide(World world) => new(MoveX: station is { } place ? Math.Clamp((place - Dial) * 30, -1, 1) : _heard[0] ? 1 : -1);
 }
@@ -252,7 +311,12 @@ internal sealed class Examine(Vector3 at, Action<Scene, Matrix4x4> draw, Vector3
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float t = MathF.Min(1, (Age + sight.Blend) / 24), b = _back == 0 ? 0 : MathF.Min(1, (_back + sight.Blend) / 22); t = MathF.Min(t, 1 - b); t = t * t * (3 - 2 * t); var view = world.Hero.Sway(sight); var near = Vector3.Transform(new Vector3(0, -.03f, -.24f - size), view); draw(scene, Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(_was, Way, sight.Blend)) * (view with { M41 = 0, M42 = 0, M43 = 0 }) * Matrix4x4.CreateTranslation(Vector3.Lerp(At, near, t)));
+        base.Draw(scene, world, sight); float t = MathF.Min(1, (Age + sight.Blend) / 24), b = _back == 0 ? 0 : MathF.Min(1, (_back + sight.Blend) / 22); t = MathF.Min(t, 1 - b); t = t * t * (3 - 2 * t); var view = world.Hero.Sway(sight); var near = Vector3.Transform(new Vector3(0, -.03f, -.24f - size), view); draw(scene, Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(_was, Way, sight.Blend)) * (view with { M41 = 0, M42 = 0, M43 = 0 }) * Matrix4x4.CreateTranslation(Vector3.Lerp(At, near, t)));
+    }
+    protected override void Arms(World world, Limbs limbs)
+    {
+        // The fingers follow a turn a little and take a new hold.
+        float roll = Math.Clamp(_spin.X * 6, -.35f, .35f), nod = Math.Clamp(_spin.Y * 6, -.35f, .35f); foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Reach(left, new(m * (size * .48f + .015f), -.05f - size * .22f + nod * .06f * m, -.24f - size + .02f + roll * .07f * m), new(-.35f * m, .45f + nod * .4f, -.85f), new(.85f * m, -.40f, .25f), "cup", _back > 0 ? 1 : 1.8f); }
     }
     public override IEnumerable<(string, string)> Prompts(World world) => [("look", "Turn it"), ("interact", "Put it back")];
     public override PlayerCommand Guide(World world)

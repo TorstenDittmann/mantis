@@ -42,6 +42,8 @@ internal sealed class Limbs
     /// <summary>The same for a place and directions in the world. The hand stays there while the head moves.</summary>
     public void Hold(World world, bool left, Vector3 at, Vector3 fingers, Vector3 back, string pose, float quick = 1.6f)
     {
+        // No arm is longer than an arm.
+        var from = Local(world, at - world.Hero.Eye); var shoulder = new Vector3(left ? -.195f : .195f, -.235f, .10f); float far = Vector3.Distance(from, shoulder); if (far > .78f) { var to = shoulder + (from - shoulder) * (.78f / far); at += (world.Hero.Eye - at) * (1 - to.Length() / from.Length()); }
         Reach(left, Local(world, at - world.Hero.Eye), Local(world, fingers), Local(world, back), pose, quick); var side = left ? Left : Right; side.Spot = at; side.SpotTurn = Grasp.Facing(fingers, back); if (!side.Fixed && side.Firm <= 0) (side.WasSpot, side.WasSpotTurn) = (side.Spot, side.SpotTurn); side.Fixed = true;
     }
     /// <summary>Close a hand around something long, such as a rope or the shaft of an axe.</summary>

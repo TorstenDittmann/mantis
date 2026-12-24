@@ -57,7 +57,7 @@ static class Arm
     static Free Ring(float radius, float z, float flat) => new(V(0, 0, z), radius + .02f, p => { float r = Sqrt(p.X * p.X + p.Y * p.Y / (flat * flat)) - radius, d = p.Z - z; return Sqrt(r * r * .02f + d * d); });
     static Clay Knit()
     {
-        var c = new Clay(); c.Add(new Tube([new(V(0, 0, -.42f), .034f), new(V(0, 0, -.48f), .0355f), new(V(0, .001f, -.515f), .0322f), new(V(0, .001f, -.548f), .0318f)], 5, Vector3.UnitY, .84f), 0); c.Cut(new Slab(V(0, 0, -.640f), V(.2f, .2f, .094f), .001f), .004f); c.Cut(new Tube([new(W + V(0, 0, .006f), .0275f), new(W + V(0, 0, -.05f), .0295f)], 1, Vector3.UnitY, .84f), .002f);
+        var c = new Clay(); c.Add(new Tube([new(V(0, 0, -.42f), .034f), new(V(0, 0, -.48f), .0365f), new(V(0, .001f, -.515f), .0350f), new(V(0, .001f, -.548f), .0350f)], 5, Vector3.UnitY, .84f), 0); c.Cut(new Slab(V(0, 0, -.640f), V(.2f, .2f, .094f), .001f), .004f); c.Cut(new Tube([new(W + V(0, 0, .006f), .0300f), new(W + V(0, 0, -.05f), .0325f)], 1, Vector3.UnitY, .84f), .002f);
         c.Skin(.004f, p => (Cloud(V(p.X * 9, p.Y * 9, p.Z * 40), 2) - .5f) * .005f); return c;
     }
 
@@ -91,7 +91,7 @@ static class Arm
 
     static Clay Bare()
     {
-        var c = new Clay(); c.Add(new Tube([new(V(0, -.001f, -.455f), .0315f), new(V(0, 0, -.50f), .0290f), new(W + V(0, 0, .012f), .0268f), new(W + V(.001f, 0, -.016f), .0290f)], 6, Vector3.UnitY, .72f), 0); c.Ball(W + V(.021f, .009f, .012f), .0085f, .012f);
+        var c = new Clay(); c.Add(new Tube([new(V(0, -.001f, -.455f), .0270f), new(V(0, 0, -.50f), .0262f), new(W + V(0, 0, .012f), .0268f), new(W + V(.001f, 0, -.016f), .0290f)], 6, Vector3.UnitY, .72f), 0); c.Ball(W + V(.021f, .009f, .012f), .0085f, .012f);
         c.Add(new Slab(W + V(.0035f, -.0025f, -.050f), V(.0385f, .0125f, .045f), .0120f), .016f);
         for (int f = 1; f < 5; f++) { var k = W + Fingers[f].At; var root = W + V(Fingers[f].At.X * .55f, .002f, -.012f); c.Cone(root, k, .0105f, Fingers[f].Thick * 1.05f, .012f); }
         c.Muscle(W + V(-.013f, -.010f, -.004f), Finger(0)[1] + V(.004f, -.002f, .008f), .0185f, .012f, ends: .55f, peak: .45f); c.Muscle(W + V(.026f, -.009f, -.006f), W + V(.0325f, -.009f, -.074f), .0145f, .012f, ends: .5f); c.Muscle(W + V(-.024f, -.012f, -.082f), W + V(.030f, -.012f, -.074f), .0085f, .010f, ends: .7f);
