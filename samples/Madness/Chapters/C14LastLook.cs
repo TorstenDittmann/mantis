@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The city, the pass, the camp. 26 January 1931")
 {
     public override Air Air => new() { SunHeight = 6, SunWay = 280, Wind = new(9, 4), Gusts = .5f, Drift = .3f, Cloud = .2f, Cold = -36 };
-    public override string[] Packs => ["deep", "c08"];
+    public override string[] Packs => [.. DeepFinish.Packs, "c08"];
 
     private static readonly Vector3 Rim = new(0, 0, 0), Plane = new(-14, 5, 250), Gap = new(0, 900, 5200);
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
