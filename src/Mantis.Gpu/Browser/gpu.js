@@ -274,8 +274,10 @@ const retire = id => {
 // compiles in the background gets a Pending entry in the handle table instead, and createRenderPipelineAsync replaces
 // it once compiled. A draw with a pending pipeline is left out and marks its frame as held: the host does not present
 // that frame, and the page draws again after compiled() resolves. Shader modules parse on the same thread, so they
-// are created just before their pipeline, a few at a time.
-const COMPILE_LIMIT = Math.max(2, Math.min(4, (globalThis.navigator?.hardwareConcurrency ?? 4) - 2));
+// are created just before their pipeline, a few at a time: half of the processor's threads, but at most eight. On a
+// laptop with 16 threads eight at once finished a sixth sooner than four, and sixteen no sooner than eight.
+const THREADS = globalThis.navigator?.hardwareConcurrency ?? 4;
+const COMPILE_LIMIT = Math.max(2, Math.min(4, THREADS - 2), Math.min(8, THREADS >> 1));
 class Pending { failed = false; }
 class ShaderSource {
     constructor(code, label) { this.code = code; this.label = label; }

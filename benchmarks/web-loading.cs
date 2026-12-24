@@ -75,7 +75,9 @@ foreach (string site in args[2..])
         for (int visit = 1; visit <= visits; visit++)
         {
             var start = new ProcessStartInfo(chrome);
-            foreach (string a in new[] { $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", "--window-size=1280,760", $"--app=http://localhost:{port}/index.html" })
+            foreach (string a in new[] { $"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check",
+                // Edge signs a new profile in with the Windows account and starts to sync it.
+                "--disable-sync", "--disable-features=msImplicitSignin", "--window-size=1280,760", $"--app=http://localhost:{port}/index.html" })
                 start.ArgumentList.Add(a);
             string trace = Path.Combine(profile, $"trace-{visit}.json");
             if (tracing)
