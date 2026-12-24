@@ -37,4 +37,4 @@ The notebook, its typefaces and the things on the table are listed in [Story/ASS
 
 ## Hands
 
-Sleeves, mittens, bare hands, the torch and the paraffin lamp are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). There are no scans and no photographs.
+Sleeves, mittens, bare hands, the torch, the paraffin lamp and the ice axe are sculpted by [Art/hands/sculpt.cs](Art/hands/sculpt.cs). Leather, twill, wool and skin are grown by [Art/hands/skins.cs](Art/hands/skins.cs). The hickory and steel of the axe and the strands of the hemp rope are formulas in `Art/hands/wood.glsl`, `metal.glsl` and `rope.glsl`. There are no scans and no photographs.

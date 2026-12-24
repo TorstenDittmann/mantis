@@ -232,7 +232,11 @@ internal sealed class Body
     }
 
     /// <summary>Where his rig stands in the world.</summary>
-    public Matrix4x4 Place(Vector3 feet, float yaw) => Matrix4x4.CreateScale(Outfit.Of(Id).Tall) * Matrix4x4.CreateRotationY(PI - yaw) * Matrix4x4.CreateTranslation(feet);
+    public Matrix4x4 Place(Vector3 feet, float yaw, Vector3 lean = default)
+    {
+        var place = Matrix4x4.CreateScale(Outfit.Of(Id).Tall) * Matrix4x4.CreateRotationY(PI - yaw); float far = lean.Length();
+        return (far < .001f ? place : place * Matrix4x4.CreateFromAxisAngle(Vector3.Cross(Vector3.UnitY, lean / far), far)) * Matrix4x4.CreateTranslation(feet);
+    }
     /// <summary>A hand after <see cref="Solve"/>, in the space of the rig: what he holds goes there. Its +X is where a barrel points, +Y is up from the fist.</summary>
     public Matrix4x4 Hand(bool right = true) => _world[right ? HandR : HandL];
     public Matrix4x4 Crown => _world[Head];

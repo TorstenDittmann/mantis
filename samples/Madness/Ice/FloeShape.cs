@@ -15,6 +15,8 @@ internal static class FloeShape
     /// <summary>Noise in several sizes, from 0 to 1.</summary>
     internal static float Murk(Vector2 p, int octaves, uint seed, float gain = .5f, int period = 0) => Math.Clamp(.5f + .75f * SeededNoise.Fractal(p, octaves, seed, gain, period), 0, 1);
     internal static float Murk(Vector3 p, int octaves, uint seed) => Math.Clamp(.5f + .75f * SeededNoise.Fractal(p, octaves, seed), 0, 1);
+    /// <summary>What a floe adds to its own X and Z for its pictures, so that no two look the same.</summary>
+    public static Vector2 Shift(uint seed) => new Vector2(seed % 977, seed % 613) * 1.37f;
     private static readonly float[] Levels = [.62f, .28f, .08f];
 
     /// <summary>A floe near the horizon: snow with an edge, and nothing below the water.</summary>
@@ -33,7 +35,7 @@ internal static class FloeShape
     /// <param name="flat">For ice that somebody walks on: what is drawn stays close to what carries.</param>
     public static void Add(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false)
     {
-        var line = Outline(rim, Levels[fine]); int count = line.Length; float top = thick / 2, sea = top - thick * Dry, foot = -top; var far = new Vector2(seed % 977, seed % 613) * 1.37f; var middle = Vector2.Zero; foreach (var p in line) middle += p / count; float along = 0;
+        var line = Outline(rim, Levels[fine]); int count = line.Length; float top = thick / 2, sea = top - thick * Dry, foot = -top; var far = Shift(seed); var middle = Vector2.Zero; foreach (var p in line) middle += p / count; float along = 0;
         float N(Vector2 p, float size, uint salt) => SeededNoise.Value(p / size + far, salt); float relief = flat ? .35f : 1, crisp = fine == 2 ? 1 : fine == 1 ? .55f : .1f;
         // Where blocks were pushed up. Snow lies against them in the lee.
         var heaps = new List<(Vector2 At, float Wide, float High)>(); float radius = rim.Max(p => p.Length()); int many = flat || radius < 4 ? 0 : (int)(SeededNoise.At((int)(seed % 9973), 1, 0, 501) * 4.4f);
