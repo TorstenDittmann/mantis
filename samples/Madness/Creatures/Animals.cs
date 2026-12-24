@@ -35,5 +35,3 @@ internal sealed class Penguin(string id, Vector3 feet, float yaw = 0, bool blind
         float high = size * (.94f + .11f * _own), wide = size * (blind ? .92f + .16f * (_own * 7 % 1) : 1.12f); pose.AddTo(scene, Matrix4x4.CreateScale(wide, high, wide) * Matrix4x4.CreateRotationY(-(from.Turn + turn * sight.Blend)) * Matrix4x4.CreateTranslation(at), new(blind ? 0 : 1, _blood, Wet, _own)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id };
     }
 }
-
-internal sealed class Seal(string id, Vector3 feet, float yaw = 0) : Being(id, feet, yaw) { public override float Tall => .7f; protected override (float, Vector3) Grey => (1.6f, new(.20f, .19f, .18f)); }
