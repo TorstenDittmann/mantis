@@ -35,6 +35,8 @@ internal static class Ground
 
     private static int Down(float x) => (int)MathF.Floor(x);
 
+    /// <summary>The height at a whole metre.</summary>
+    public static float Corner(float x, float z) => Corner((int)x, (int)z);
     private static float Corner(int x, int z)
     {
         var key = (x >> 5, z >> 5);

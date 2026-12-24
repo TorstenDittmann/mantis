@@ -15,6 +15,8 @@ internal enum Verdict { None, Killed, Bound, Settled }
 public sealed partial class ProjectGame : MenuGame
 {
     public override string Title => "Night Parade";
+    /// <summary>Flat pictures of things that stand far away. `mantis bake` makes them ahead of time, and without it the game does when it starts.</summary>
+    public override IEnumerable<ImpostorBake> ImpostorBakes() => Woods.Impostors(Assets.Load(typeof(ProjectGame).Assembly));
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
@@ -240,9 +242,9 @@ public sealed partial class ProjectGame : MenuGame
         bool near = Since is > 330 and < 500 || Since is > 640 and < 810 || Since > 960;
         var side = Sniff(stop);
         var now = Unit(Flat(Ape.Feet));
-        float far = Length(Flat(Ape.Feet)), want = near ? 1.8f : 2.5f;
+        float far = Length(Flat(Ape.Feet)), want = near ? 2.05f : 2.7f;
         var way = Exact.Turn(now, side, .016f);
-        far = far > 2.6f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
+        far = far > 2.8f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
         var old = Ape.Feet;
         Ape.Feet = Ground.On(Scale(way, far));
         Ape.Tick();

@@ -61,7 +61,7 @@ internal static class ApeFace
             float x = u * 2 - 1, wide = Abs(x), a = x * LipWide; var (top, low) = LipRows(wide); low += .0035f * (Grain.At(new(x * 5, 3, 1)) - .5f) * 2; float thick = .0165f * (1 - .55f * wide * wide * wide);
             // The way down the lip, from a little above its root to the edge, and whether this is the wet side.
             float s = v < LipEdge ? v / LipEdge : v < LipTurn ? 1 : 1 - (v - LipTurn) / (1 - LipTurn), turn = Math.Clamp((v - LipEdge) / (LipTurn - LipEdge), 0, 1); s = s * 1.12f - .12f;
-            var (outer, inner) = Side(s); float sink = .0110f * Smooth(.10f, -.10f, s) + .0070f * Smooth(.90f, 1, wide); outer.X -= sink;
+            var (outer, inner) = Side(s); float sink = .0110f * Smooth(.10f, -.10f, s) + .0070f * Smooth(.90f, 1, wide); outer.X -= sink; float fold = Smooth(.12f, .45f, s) * (1 - wide * wide); outer.X += fold * (.0016f * Cos(x * 34 + 3.2f * Grain.At(new(x * 6, s * 3, 5))) * Smooth(.03f, .16f, wide) - .0042f * Hill(x, .055f) * Smooth(1.05f, .6f, s) + .0022f * Hill(wide - .115f, .06f) + .0030f * (Grain.At(new(x * 11, s * 4, 9)) - .5f));
             // The edge is round and a little swollen.
             var q = Vector2.Lerp(outer, inner, .5f - .5f * Cos(turn * PI)); if (turn is > 0 and < 1) { var over = Side(1.0f).Outer - Side(.93f).Outer; q += Vector2.Normalize(over) * Sin(turn * PI) * thick * .55f; }
             var p = Round(a * (shape == "pout" ? 1 - .22f * Smooth(0, 1, s) : 1), q.X, q.Y); return p + (shape is "out" or "over" ? default : Move(shape, p));
@@ -93,7 +93,7 @@ internal static class ApeFace
 
         Vector3[] Net(string shape) => Flesh.Net(LipColumns, LipRow, false, (u, v) => Head + At(shape, u, v));
         var still = Net("rest"); var normal = Flesh.Normals(LipColumns, LipRow, false, still, false);
-        flesh.Sheet(LipColumns, LipRow, false, (u, v) => Head + At("rest", u, v), (u, v) => new(Skull, 1), (u, v) => new(.55f + .35f * Smooth(1, .2f, Abs(u * 2 - 1)), v < LipEdge ? 1 : .9f, v < LipEdge + .03f ? Skin : Wet, 0), new(.27f, .17f));
+        flesh.Sheet(LipColumns, LipRow, false, (u, v) => Head + At("rest", u, v), (u, v) => new(Skull, 1), (u, v) => new(.55f + .35f * Smooth(1, .2f, Abs(u * 2 - 1)), v < LipEdge ? 1 : .9f, Skin, -Smooth(LipEdge - .045f, LipEdge + .05f, v)), new(.27f, .17f));
         int count = flesh.Vertices.Count, wide_ = (LipColumns + 1) * (LipRow + 1);
         return [.. Shapes.Select(s =>
         {
@@ -162,6 +162,13 @@ internal static class ApeFace
     }
 
     /// <summary>Where the bare face ends and hair begins: 0 bare, 1 all hair.</summary>
+    /// <summary>How thick the down stands: 1 at the edge of the coat and 0 where the skin is bare and red.</summary>
+    public static float Down(Vector3 p)
+    {
+        float x = Abs(p.X), n = .5f * (At(p * 22) - .5f); float brow = Smooth(.066f, .128f, p.Y + .16f * x + n * .05f), cheek = Smooth(.080f, .132f, x + .22f * Max(0, p.Z + .12f) + n * .03f) * Smooth(.075f, .03f, p.Y - .4f * (x - .1f)), chin = Smooth(-.205f, -.262f, p.Y + n * .05f), eye = Smooth(.030f, .052f, new Vector2(x - .064f, p.Y - .013f).Length());
+        return Math.Clamp(Max(brow, Max(cheek, chin)) * eye * (1 - .75f * Smooth(.45f, .9f, Red(p))), 0, 1);
+    }
+
     public static float Hairy(Vector3 p)
     {
         float x = Abs(p.X), n = .16f * (At(p * 26) - .5f); if (p.Z > .02f) return 1;

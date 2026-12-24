@@ -18,6 +18,7 @@ internal static class ApeShow
 
     public static void Show()
     {
+        MantisProject.Show.Add("ape-count", _ => { Console.Error.WriteLine(ApeLook.Count()); throw new OperationCanceledException("counted"); });
         MantisProject.Show.Add("ape", canvas => Strip(canvas, (Mood.Stalk, null, 0, [60]), 0, new(0, 0, 1)));
         // As the hunter sees it, with the lantern in the left hand.
         foreach (var (name, move) in Moves) { var m = move; MantisProject.Show.Add("ape-lamp-" + name, canvas => { Lantern(canvas); Strip(canvas, m with { At = [m.At[int.TryParse(Environment.GetEnvironmentVariable("NIGHT_MOMENT"), out int n) ? n : 3]] }, 0, new(0, 0, 1)); }); }
