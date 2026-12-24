@@ -35,14 +35,14 @@ void surface(inout Surface s, SurfaceInput i) {
         color *= 1. - .55 * line(seam, .0015, f); color = mix(color, color * 1.25, rivet); bump.y += rivet * .4;
     } else if (kind == 1) {
         // Sheet: tone 0 bare, about .5 worn cast metal, 2 dark green paint that is scratched to the metal.
-        float scratch = smoothstep(.60, .72, cloud(vec2(uv.x * 4., uv.y * 60.)) + .55 * worn - .25); color = bare * (.85 + .25 * lump); rough = .30 + .3 * fine; metal = 1.;
+        float scratch = smoothstep(.70, .76, cloud(uv * vec2(70., 23.)) * .7 + .3 * noise2(uv * vec2(240., 15.)) + .42 * worn - .10); color = bare * (.85 + .25 * lump); rough = .30 + .3 * fine; metal = 1.;
         if (tone > 1.5) { float paint = 1. - scratch; color = mix(color, vec3(.055, .075, .065) * (.8 + .5 * lump), paint); rough = mix(rough, .48, paint); metal = 1. - paint; } else color *= 1. - .3 * tone;
         vec2 cell = vec2(abs(fract(uv.x / .5) - .5) * .5, (fract(uv.y / .04) - .5) * .04); float rivet = smoothstep(.0055, .003, length(vec2(cell.x - .008, cell.y))) * clamp(1. - f / .004, 0., 1.); if (tone < .3) { color *= 1. - .3 * line(cell.x, .001, f); color *= 1. + .2 * rivet; bump.y += rivet * .3; }
     } else if (kind == 2) { color = mix(vec3(.10, .10, .105), vec3(.42, .41, .40), clamp(worn * .7 * smoothstep(.35, .75, fine + worn * .4), 0., 1.)) * (.7 + .5 * lump); rough = .42 + .3 * fine; metal = .9; }
     else if (kind == 3) { color = mix(vec3(.30, .20, .09), vec3(.78, .55, .25), clamp(worn + .8 * lump - .3, 0., 1.)); rough = .28 + .35 * fine; metal = 1.; }
     else if (kind == 4) {
         // Leather that has been sat on for years: dark in its creases, pale and shiny where hands and coats rub.
-        float crease = cloud(uv * vec2(14., 19.) + 3. * lump), grain = noise2(uv * 420.) * clamp(1. - f / .003, 0., 1.); color = mix(vec3(.105, .045, .020), vec3(.30, .155, .075), clamp(crease * 1.1 - .2 + worn * .5, 0., 1.)) * (1. - .7 * tone); rough = mix(.62, .33, clamp(worn + lump - .4, 0., 1.)); bump.xy += (vec2(grain, noise2(uv * 420. + 9.)) - .5) * .35; bump.x += (crease - .5) * .5; color *= .75 + .5 * smoothstep(.2, .45, crease);
+        float crease = cloud(uv * vec2(14., 19.) + 3. * lump), grain = noise2(uv * 420.) * clamp(1. - f / .003, 0., 1.); color = mix(vec3(.050, .024, .013), vec3(.185, .092, .046), clamp(crease * 1.1 - .2 + worn * .5, 0., 1.)) * (1. - .7 * tone); rough = mix(.62, .33, clamp(worn + lump - .4, 0., 1.)); bump.xy += (vec2(grain, noise2(uv * 420. + 9.)) - .5) * .35; bump.x += (crease - .5) * .5; color *= .75 + .5 * smoothstep(.2, .45, crease);
     } else if (kind == 5) { float ring = cloud(vec2(uv.x * 38. + 2. * lump, uv.y * 2.2)); color = mix(vec3(.13, .062, .026), vec3(.42, .25, .115), ring) * (1. - .45 * tone); color = mix(color, vec3(.44, .36, .27), worn * smoothstep(.45, .8, fine + .3 * lump) * .7); rough = mix(.35, .8, worn); bump.x += (ring - .5) * .3; }
     else if (kind == 6) {
         // Black crackle enamel, or with a tone the olive of cabin walls. Metal shows on every edge.

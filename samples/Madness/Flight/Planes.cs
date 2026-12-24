@@ -46,11 +46,13 @@ internal static class Planes
 
     /// <summary>Draw one at a transform.</summary>
     /// <param name="turns">How often each propeller has turned, or null for a plane that stands.</param>
-    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null)
+    /// <param name="rates">Turns a second. A fast one is a shimmer instead of blades.</param>
+    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true)
     {
         var (body, glass) = Build(look); scene.Batches.Add(new(body, [new(at, Vector4.One)]) { Id = "plane" });
-        var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
-        scene.Batches.Add(new(blades, [.. spin]) { Id = "propellers" }); scene.Batches.Add(new(glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
+        var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); var blur = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) if (rates?[i] > 5) blur.Add(new(Matrix4x4.CreateRotationZ((float)(turns![i] * .13 * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, new(Math.Clamp((rates[i] - 4) / 8, 0, 1), rates[i], 0, 1))); else spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
+        if (spin.Count > 0) scene.Batches.Add(new(blades, [.. spin]) { Id = "propellers" });
+        if (blur.Count > 0) scene.Batches.Add(new(Part("blur", s => s.Sheet(Metal.Smooth, [0, .5f, 1], Smith.Steps(0, 1, 40), (r, a) => new(MathF.Sin(a * MathF.Tau) * r * 1.47f, MathF.Cos(a * MathF.Tau) * r * 1.47f, 0), (r, a) => new Vector2(MathF.Sin(a * MathF.Tau), MathF.Cos(a * MathF.Tau)) * r, _ => Vector3.UnitZ), Stock.Core.Surface("flight_blur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None })), [.. blur]) { Passes = RenderPass.Transparent, Id = "blur" }); if (panes) scene.Batches.Add(new(glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
     }
 
     /// <summary>A transform for a plane that stands on snow at a point between its skis, its nose to a side.</summary>

@@ -44,6 +44,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public Vector3 At => Plane?.At ?? _route[0];
     /// <summary>Snow in the air that shows what it does.</summary>
     public Plumes Plumes { get; } = new();
+    public Cockpit Cockpit { get; } = new();
     public bool Landed { get; private set; }
     public Func<bool> Past(float share) => () => Share >= share || _over;
     /// <summary>Stop an engine: 0 in the nose, 1 left, 2 right. It can be started again unless its health is gone.</summary>
@@ -113,7 +114,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     {
         var plane = Plane; var ground = world.Level.Ground; Air.Tick(world); (_wasAt, _wasTurn) = (plane.At, plane.Turn);
         if (Yours) Hold(world, command); else Lead(world);
-        plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); Follow(); Weather(world);
+        plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); Cockpit.Tick(world, this); Follow(); Weather(world);
         // The head turns in the cabin, and the cabin turns in the world.
         _yaw = Math.Clamp(command.AbsoluteLook ? command.LookX - plane.Heading : _yaw + command.LookX, -2.6, 2.6); _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY, -1.2, 1.2); See(world);
         while (_done < Along.Length && Share >= Along[_done].Share) Along[_done++].Do(world, this);
@@ -177,7 +178,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     // ---- The eyes
 
-    /// <summary>Where the head of the one who looks is, from the middle of the plane's weight. The pilot sits left.</summary>
+    /// <summary>Where the head of the one who looks is, from the middle of the plane's weight. The pilot sits left, a guest right.</summary>
     public static readonly Vector3 Seat = new(-.56f, .62f, -4.15f);
     private double _yaw, _pitch; private Vector3 _head; private CameraPose _pose;
 
@@ -188,7 +189,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         var push = new Vector3(Math.Clamp(-plane.Load.X, -1, 1) * .05f, Math.Clamp(1 - plane.Load.Y, -1.4f, 1.4f) * .035f, Math.Clamp(-plane.Load.Z, -1, 1) * .05f); _head += (push - _head) * .12f;
         float shake = plane.Shudder * .008f + (plane.Grounded ? MathF.Min(1, plane.Speed / 30) * .005f : 0) + plane.Give * .0006f, t = world.Tick; var jitter = new Vector3(Aloft.Noise(t * .37f, 3, 0), Aloft.Noise(t * .41f, 9, 0), 0) * shake;
         var cabin = Exact.Mul(plane.Turn, Exact.Turn(Vector3.UnitZ, plane.Roll * .22)); var ahead = Exact.Rotate(Exact.Direction(_yaw, _pitch), cabin); var (s, c) = Exact.SinCos(_yaw); var right = Exact.Rotate(new Vector3(c, 0, s), cabin);
-        hero.Eye = plane.At + Exact.Rotate(Seat + _head + jitter, plane.Turn); hero.Feet = plane.At; hero.Speed = 0; float flat = MathF.Max(1e-4f, MathF.Sqrt(ahead.X * ahead.X + ahead.Z * ahead.Z)); hero.Yaw = Aloft.Arc(ahead.X, -ahead.Z); hero.Pitch = Aloft.Arc(ahead.Y, flat);
+        hero.Eye = plane.At + Exact.Rotate(Seat with { X = Pilot ? Seat.X : -Seat.X } + _head + jitter, plane.Turn); hero.Feet = plane.At; hero.Speed = 0; float flat = MathF.Max(1e-4f, MathF.Sqrt(ahead.X * ahead.X + ahead.Z * ahead.Z)); hero.Yaw = Aloft.Arc(ahead.X, -ahead.Z); hero.Pitch = Aloft.Arc(ahead.Y, flat);
         var level = new Vector3(-ahead.Z / flat, 0, ahead.X / flat); var up = new Vector3(level.Y * ahead.Z - level.Z * ahead.Y, level.Z * ahead.X - level.X * ahead.Z, level.X * ahead.Y - level.Y * ahead.X); hero.Roll = (float)Aloft.Arc(-Exact.Dot(right, up), Exact.Dot(right, level));
         _pose = new(hero.Eye, hero.Eye + ahead, 1.15f, hero.Roll);
     }
@@ -196,7 +197,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     /// <summary>The plane between the last two ticks.</summary>
     public Matrix4x4 Frame(float blend) => Matrix4x4.CreateFromQuaternion(Exact.Lerp(_wasTurn, Plane.Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(_wasAt, Plane.At, blend));
-    public override void Draw(Scene scene, World world, in Sight sight) { Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; Planes.Draw(scene, Frame(sight.Blend), PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)]); }
+    public override void Draw(Scene scene, World world, in Sight sight) { Plumes.Draw(scene, sight, world, MathF.Max(world.Air.Snow, Icing * 20)); float back = (1 - sight.Blend) * World.Dt; var at = Frame(sight.Blend); Planes.Draw(scene, at, PlaneLook.Flown, [.. Plane.Engines.Select(e => e.Turns - e.Rate * back)], [.. Plane.Engines.Select(e => e.Rate)], false); Cockpit.Draw(scene, world, this, at, sight); }
 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
