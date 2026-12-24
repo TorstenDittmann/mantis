@@ -52,6 +52,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Shake, hit stop, slow motion](game-feel.md), easing, springs, seeded random numbers and noise
 
+- [Split screen](split-screen.md) for two to four players, each with their own controller, bindings, view and interface
+
 - [Multiple cameras](camera-views.md), render textures, picture-in-picture views and lens effects
 
 - [Cascaded sun shadows](sun-shadows.md), contact shadows and shadow maps for [point lights and spotlights](local-lights.md)
