@@ -49,7 +49,7 @@ static class Tongue
                     // One breath for a word. The notes slide into each other as if the pipe were soft, and the last of a sentence sinks a little.
                     double unitNow = seconds / longs.Sum(); double At(double t) { double begin = 0, from = first; for (int i = 0; i < notes.Length; i++) { double l = longs[i] * unitNow; if (t < begin + l || i == notes.Length - 1) return N + way.Up + from + (notes[i] - from) * Dsp.Ease((t - begin) / Min(.09, l * .5)) - fall * Dsp.Ease((t - seconds * .7) / (seconds * .3)) + .10 * Min(1, (t - begin) * 3) * Sin(Tau * 4.6 * t); begin += l; from = notes[i]; } return N; }
                     double Push(double t) { double begin = 0, g = .7; foreach (double l0 in longs) { double l = l0 * unitNow; if (t >= begin) g = .62 + .38 * Exp(-(t - begin) * 3.2) * Dsp.Ease((t - begin) / .03); begin += l; } return g * Dsp.Ease(t / .035) * Dsp.Ease((seconds - t) / Min(.16, seconds * .3)); }
-                    y.Mix(Beasts.Reeds(d, seconds, At, way.Breath, way.Up < 0 ? .75 : .45, .09, 3).Shape(Push), at, loud); before = notes[^1]; at += seconds + (small ? .02 : .06) * way.Pace;
+                    y.Mix(Beasts.Reeds(d, seconds, At, .4 * way.Breath, way.Up < 0 ? .75 : .45, .09, 3).Shape(Push), at, loud); before = notes[^1]; at += seconds + (small ? .02 : .06) * way.Pace;
                 }
                 at += .42 * way.Pace;
             }
