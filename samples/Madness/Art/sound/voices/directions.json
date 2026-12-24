@@ -1,542 +1,140 @@
 {
- "c04.page": {
-  "how": "low, tired, talking to himself while he writes, a dry smile in it, no performance",
-  "says": "January twenty-fourth. Two in the morning... broad daylight. ... Fourteen of them. Six are broken, eight haven't a scratch. Lake calls them the Elder Ones. For a joke. The dogs won't pull them... so nine of us will. ... Juno sat down in the snow, and looked at the sledge, and then at me. As if I had done something. ... Wind getting up."
- },
- "c04.dogs": {
-  "how": "outdoors, coaxing a dog, warm, patient, slightly out of breath from the cold",
-  "says": "Juno! Come on, girl... Pull."
- },
- "c04.dogs.2": {
-  "how": "low, flat, out of breath, does not want to say it",
-  "says": "None of them will. It's the smell."
- },
- "c04.dogs.3": {
-  "how": "loud over wind, cheerful, clapping his hands, no doubt at all",
-  "says": "Then we pull!"
- },
- "c04.heavy": {
-  "how": "panting hard, hauling a weight, words between breaths, half a joke",
-  "says": "Forty million years dead... You'd think... they'd dry out."
- },
- "c04.moved": {
-  "how": "stopping suddenly, low, casual on purpose",
-  "says": "Did you lash that arm down?"
- },
- "c04.moved.2": {
-  "how": "plain, sure of himself, short",
-  "says": "Yes."
- },
- "c04.moved.3": {
-  "how": "quiet, after thinking about it, dead serious",
-  "says": "Do it again."
- },
- "c04.knife": {
-  "how": "low, close, absorbed in his work, does not look up",
-  "says": "Nearer with the lamp."
- },
- "c04.knife.2": {
-  "how": "low, close, marvelling, working with a blade while he talks",
-  "says": "Tough as leather... After all that time."
- },
- "c04.knife.3": {
-  "how": "quiet, practical, standing beside him",
-  "says": "You'll want the saw."
- },
- "c04.knife.4": {
-  "how": "dry, preoccupied, not a joke to him",
-  "says": "I've broken the saw."
- },
- "c04.brain": {
-  "how": "almost a whisper, awe, very close, slow",
-  "says": "Five lobes... Nerves, everywhere."
- },
- "c04.brain.2": {
-  "how": "almost a whisper, slowly understanding something",
-  "says": "This was no simple animal."
- },
- "c04.brain.3": {
-  "how": "quiet, uneasy, a young man who would rather not know",
-  "says": "What was it, then?"
- },
- "c04.brain.4": {
-  "how": "he does not answer the question, low, controlled, a breath first",
-  "says": "Steady with the lamp."
- },
- "c04.alive": {
-  "how": "low, careful, trying to sound ordinary",
-  "says": "It's dripping, Professor."
- },
- "c04.alive.2": {
-  "how": "quick, busy, explaining it away",
-  "says": "It's the stove. It's thawing."
- },
- "c04.alive.3": {
-  "how": "very quiet, fingertips on something he does not like",
-  "says": "Should it be this soft?"
- },
- "c04.alive.4": {
-  "how": "one word, very low, a long breath before it, for the first time unsure",
-  "says": "No."
- },
- "c04.flinch": {
-  "how": "breath caught, a gasp first, then low and fast",
-  "says": "It pulled back."
- },
- "c04.flinch.2": {
-  "how": "calm on the surface, too quick",
-  "says": "Tendons. The cold lets go of them."
- },
- "c04.flinch.3": {
-  "how": "very quiet, not believing him",
-  "says": "From the knife?"
- },
- "c04.wind": {
-  "how": "shouting orders into a strong wind, firm, not panicking",
-  "says": "That's coming straight off the mountains! I want walls!"
- },
- "c04.wind.2": {
-  "how": "shouting into a strong wind, precise, counting it off",
-  "says": "Dogs first! Then the planes!"
- },
- "c04.looking": {
-  "how": "out of breath from lifting snow blocks, low, puzzled",
-  "says": "Why are they all... looking the same way?"
- },
- "c04.looking.2": {
-  "how": "one word, low and sharp, wants him to stop talking",
-  "says": "Don't."
- },
- "c04.quiet": {
-  "how": "low, inside a tent at night so as not to wake a sleeper, tired, fond",
-  "says": "Lake's asleep. First time in three days."
- },
- "c04.quiet.2": {
-  "how": "barely voiced, holding his breath",
-  "says": "Listen."
- },
- "c04.quiet.3": {
-  "how": "quiet, wants to believe it",
-  "says": "That's the wind."
- },
- "c04.quiet.4": {
-  "how": "low, close, very slow",
-  "says": "No... The dogs."
- },
- "c04.fewer": {
-  "how": "whispered, counting",
-  "says": "How many can you hear?"
- },
- "c04.fewer.2": {
-  "how": "whispered, a dry throat, one word",
-  "says": "Fewer."
- },
- "c04.barking": {
-  "how": "shouting from outside at the top of his lungs, terrified, voice cracking",
-  "says": "Something's in with the dogs!"
- },
- "c04.empty": {
-  "how": "whispering, no voice, breath shaking",
-  "says": "The tent cloth's flat..."
- },
- "c04.empty.2": {
-  "how": "whispering, slower and slower as he understands",
-  "says": "There were eight of them... under there."
- },
- "c04.they": {
-  "how": "hardly any breath, a whisper that breaks",
-  "says": "They're standing up."
- },
- "c04.they.2": {
-  "how": "screaming at the top of his lungs, raw, voice tearing, terrified",
-  "says": "LAKE! They're standing UP!"
- },
- "c04.rope": {
-  "how": "shouting from far away against a storm, stretched, desperate",
-  "says": "Gedney! Keep hold of the rope!"
- },
- "c04.lake": {
-  "how": "outdoors, softly astonished, like a child in front of something beautiful, no fear",
-  "says": "Oh... Look at you."
- },
- "c04.lake.2": {
-  "how": "gentle, soothing a frightened animal, slowly backing away, breaks off in the middle",
-  "says": "It's all right... It's all right. I only wanted to"
- },
- "c04.last": {
-  "how": "barely audible, dying, no breath left, tender",
-  "says": "Good girl... Stay."
- },
- "c13.page": {
-  "how": "low, dry, an old man confessing something, slow, long pauses, no drama",
-  "says": "Eight had got up from the snow at Lake's camp. ... Two men had accounted for four of them... and I have told nobody until now. ... I had been listening for the others all evening. I want it written down what I was afraid of... one hour before I knew better."
- },
- "c13.four": {
-  "how": "low, slow, he sees it bit by bit in torchlight",
-  "says": "There they are... The other four."
- },
- "c13.four.2": {
-  "how": "low, flat, reciting what he already knows",
-  "says": "Like on the wall... No heads."
- },
- "c13.four.3": {
-  "how": "a long breath out first, grief, very quiet",
-  "says": "They only wanted to go home."
- },
- "c13.four.4": {
-  "how": "quiet, firm, close to the other man's ear, with respect",
-  "says": "Whatever they were, Danforth... they were men."
- },
- "c13.slime": {
-  "how": "whispering, his fingers have just touched something",
-  "says": "It's still wet."
- },
- "c13.slime.2": {
-  "how": "starts as a whisper and rises into panic, voice climbing until it cracks",
-  "says": "It's written something... It's written something on the wall!"
- },
- "c13.slime.3": {
-  "how": "sharp whisper, one word, holding him by the arm",
-  "says": "Quietly."
- },
- "c13.voice.2": {
-  "how": "loud whisper, wild hope, breathless",
-  "says": "One's alive! One of them's alive!"
- },
- "c13.voice.3": {
-  "how": "low, dead calm, one word, he has understood",
-  "says": "Run."
- },
- "c13.hurt": {
-  "how": "running hard, gasping, hopeful, words torn apart by breath",
-  "says": "It's slow! It must... be hurt!"
- },
- "c13.hurt.2": {
-  "how": "running hard, gasping, no hope",
-  "says": "Then why... are the birds screaming?"
- },
- "c13.birds": {
-  "how": "hissing through his teeth, urgent, as loud as a whisper can be",
-  "says": "Into the birds! Light down!"
- },
- "c13.roof": {
-  "how": "shouting over a roar, hoarse, at the end of his strength",
-  "says": "The roof! Bring it down!"
- },
- "c13.torches": {
-  "how": "shouting over a roar, hoarse, an order",
-  "says": "Both torches! In its eyes!"
- },
- "c13.look": {
-  "how": "no voice left, a dry breath, almost calm, breaks off",
-  "says": "That's not"
- },
- "c13.look.2": {
-  "how": "shouting, voice cracking with fear, commanding",
-  "says": "Don't look at it! Run!"
- },
- "c13.subway": {
-  "how": "light, sing-song, like a conductor calling out stations, smiling, gone mad, running",
-  "says": "South Station Under... Washington Under..."
- },
- "c13.subway.2": {
-  "how": "light, sing-song, like a conductor calling out stations, a little faster, short of breath",
-  "says": "Park Street Under... Kendall..."
- },
- "c13.subway.3": {
-  "how": "light, sing-song, breaking into something between a laugh and a sob",
-  "says": "Central... Harvard..."
- },
- "c07.page": {
-  "how": "low, dry, an old man remembering, reluctant, slow",
-  "says": "Danforth would not stay in that camp... and I could not. ... With nothing aboard but fuel, one aeroplane might just get over. The lowest pass lay at more than twenty-three thousand feet. We told the others that we wanted samples of the rock. ... We thought we had seen the worst."
- },
- "c07.start": {
-  "how": "raised voice over engines, brisk, a pilot's pride, thin air",
-  "says": "Nineteen thousand! She climbs like an elevator!"
- },
- "c07.start.2": {
-  "how": "raised voice over engines, a thin short laugh, short of breath",
-  "says": "Nothing left to throw out but us!"
- },
- "c07.cubes": {
-  "how": "raised voice over engines, measured, hiding what he thinks",
-  "says": "Those cubes. On the slope."
- },
- "c07.cubes.2": {
-  "how": "raised voice over engines, dry, needling him",
-  "says": "You're the geologist."
- },
- "c07.cubes.3": {
-  "how": "a pause, then one word, flat, no comfort in it",
-  "says": "Yes."
- },
- "c07.windows": {
-  "how": "raised voice over engines, stubborn, short",
-  "says": "It's wind and rock."
- },
- "c07.windows.2": {
-  "how": "raised voice over engines, high, disbelieving",
-  "says": "With windows?"
- },
- "c07.caves": {
-  "how": "listening hard, low, over engines",
-  "says": "Hear that? ... In the caves?"
- },
- "c07.caves.2": {
-  "how": "slow, dreamy, afraid, following a tune with his voice",
-  "says": "Up and down... That's Gedney's tune."
- },
- "c07.caves.3": {
-  "how": "sharp, low, an order that covers his own fear",
-  "says": "Fly the plane."
- },
- "c07.take": {
-  "how": "shouting over engines and storm, straining with his whole body",
-  "says": "Downdraft! Help me hold her!"
- },
- "c07.rudder": {
-  "how": "shouting over engines and storm, alarmed, quick",
-  "says": "Rudder's gone soft! Use the engines!"
- },
- "c07.weight": {
-  "how": "shouting over engines and storm, desperate",
-  "says": "We're too heavy! Throw it out!"
- },
- "c07.weight.2": {
-  "how": "shouting back, out of breath",
-  "says": "Throw what out?"
- },
- "c07.weight.3": {
-  "how": "shouting, voice cracking",
-  "says": "Anything! The food!"
- },
- "c07.piping": {
-  "how": "raised voice, through his teeth, close to his ear",
-  "says": "Don't listen to it. Nose up. Nose up."
- },
- "c07.city": {
-  "how": "barely a voice, all breath, slow",
-  "says": "Oh... God."
- },
- "c07.city2": {
-  "how": "after a long silence, quiet, empty",
-  "says": "\"Of what,\" I said."
- },
- "c07.city2.2": {
-  "how": "quiet, wondering, slow, like a child",
-  "says": "It goes on... for ever."
- },
- "c07.river": {
-  "how": "quiet, a professor again because it is easier, slow",
-  "says": "There was a river here. Through the middle."
- },
- "c07.river.2": {
-  "how": "quiet, distant",
-  "says": "Where did it go?"
- },
- "c07.river.3": {
-  "how": "very low, one word, a pause before it",
-  "says": "Down."
- },
- "c01.page": {
-  "how": "low, dry, tired, an old man who does not want to speak and must, slow",
-  "says": "I am forced into speech, because men of science have refused to follow my advice without knowing why. ... In nineteen-thirty I led the Miskatonic University Expedition to the Antarctic. Twenty men, fifty-five dogs, five aeroplanes, and a new kind of drill. We wanted rock from deep down. ... That was all we wanted."
- },
- "c01.deck": {
-  "how": "outdoors, over wind, proud and dry, pointing at something large",
-  "says": "There. Erebus. Twelve thousand feet."
- },
- "c01.deck.2": {
-  "how": "outdoors, reciting a poem, happy, eyes shining",
-  "says": "\"The lavas that restlessly roll...\""
- },
- "c01.deck.3": {
-  "how": "dry, sideways to a friend, deadpan",
-  "says": "Is he always like this?"
- },
- "c01.deck.4": {
-  "how": "dry, fond, short",
-  "says": "He reads."
- },
- "c01.erebus": {
-  "how": "outdoors, brisk, in charge, good mood",
-  "says": "Boats away, while it's calm."
- },
- "c01.bump": {
-  "how": "outdoors, rowing, casual but alert",
-  "says": "Something bumped us."
- },
- "c01.bump.2": {
-  "how": "short, busy, one word",
-  "says": "Ice."
- },
- "c01.bump.3": {
-  "how": "outdoors, low, looking down into the water",
-  "says": "Ice doesn't come back."
- },
- "c01.orcas": {
-  "how": "bellowing across open water, a big voice, alarmed",
-  "says": "Killer whales! Off the edge!"
- },
- "c01.floe": {
-  "how": "A young American man in his twenties with a low chest voice, shouting a hard short warning across the wind, not high, not screaming",
-  "says": "She's splitting! Jump!"
- },
- "c01.calving": {
-  "how": "roaring across open water at the top of his voice, hoarse",
-  "says": "The cliff's coming down! Row!"
- },
- "c01.wave": {
-  "how": "soaked, out of breath, breaking into laughter",
-  "says": "Does it always do that?"
- },
- "c01.wave.2": {
-  "how": "out of breath, dry, relieved",
-  "says": "I've never been here before either."
- },
- "c01.landing": {
-  "how": "outdoors, amused, a big warm voice",
-  "says": "Mind the penguins. They've never met a professor."
- },
- "c01.landing.2": {
-  "how": "A young American man, grinning, dry and unhurried, he lets the joke wait",
-  "says": "They think you're one of them, sir."
- },
- "c01.juno": {
-  "how": "outdoors, fond, low, scratching a dog behind the ears",
-  "says": "That's Juno. She picks who she works for."
- },
- "c01.juno.3": {
-  "how": "pleased, soft",
-  "says": "See? She comes to that."
- },
- "c01.juno.4": {
-  "how": "casual at first, then not casual",
-  "says": "Where did you get that tune?"
- },
- "c01.juno.5": {
-  "how": "easy, innocent, a shrug in it",
-  "says": "Off the wind, sir. At Cape Adare. You heard it too."
- },
- "c01.juno.6": {
-  "how": "one word, a little too quick, closing the subject",
-  "says": "No."
- },
- "c01.load": {
-  "how": "outdoors, anxious, gruff",
-  "says": "That's my drill. Carry it like your mother."
- },
- "c01.barrier": {
-  "how": "outdoors, calling, steady",
-  "says": "Up the ramp. Keep them moving."
- },
- "c01.edge": {
-  "how": "bellowing from a distance, a warning",
-  "says": "Stay off the edge! It isn't holding on to anything!"
- },
- "c01.top": {
-  "how": "quiet, overwhelmed, wind around him",
-  "says": "There's nothing there."
- },
- "c01.top.2": {
-  "how": "satisfied, big, like a man who has been given a present",
-  "says": "Five million square miles of it."
- },
- "c01.top.3": {
-  "how": "quiet, wondering",
-  "says": "Nobody's ever stood here and looked at it."
- },
- "c01.top.4": {
-  "how": "cheerful, thoughtless",
-  "says": "Nobody we know of."
- },
- "c01.mast": {
-  "how": "outdoors, out of breath, working",
-  "says": "Last guy rope, sir."
- },
- "c01.mast.2": {
-  "how": "listening first, then delighted, a grin",
-  "says": "Arkham hears us... So does Boston!"
- },
- "c01.mast.3": {
-  "how": "outdoors, hearty, ambitious",
-  "says": "Then let's find them something worth hearing."
- },
- "c01.pull": {
-  "how": "outdoors, steady, in charge, giving a rhythm",
-  "says": "Give way... together. I have the steering oar."
- },
- "c01.gate": {
-  "how": "a sailor at his oar, calm, practical, low",
-  "says": "Tight one, sir. Say the word, and we'll ship oars."
- },
- "c01.song": {
-  "how": "a very old sailor, low, amused, half singing",
-  "says": "She breathes, the ice... Wait till she opens her mouth."
- },
- "c01.seals": {
-  "how": "puzzled, stops rowing, low",
-  "says": "What's got into the seals?"
- },
- "c01.overboard": {
-  "how": "bellowing across open water, alarmed",
-  "says": "Man in the water! Dyer, you're closer!"
- },
- "c01.bite": {
-  "how": "shouting in panic, fighting something with his whole weight",
-  "says": "It's got the oars! The hook, sir! The hook!"
- },
- "c01.saved": {
-  "how": "soaked, gasping, relieved",
-  "says": "Got him... He's breathing."
- },
- "c01.taken": {
-  "how": "very quiet, stunned, staring at the water",
-  "says": "He was there... He was right there."
- },
- "c01.gone": {
-  "how": "low, bewildered, out of breath",
-  "says": "They've gone... Why would they go?"
- },
- "c01.deep": {
-  "how": "a very old sailor, low, slow, for the first time afraid",
-  "says": "Thirty years I've hunted whales... That was no whale."
- },
- "c01.home": {
-  "how": "shouting, hoarse, driving them on",
-  "says": "The beach! Pull! All of you!"
- },
- "c01.shelf": {
-  "how": "bellowing, alarmed",
-  "says": "The ice is going! Our loads are on it!"
- },
- "c01.shelf.2": {
-  "how": "A young American man in his twenties with a low chest voice, calling out over ten metres of water, eager and out of breath, not high",
-  "says": "Throw them, sir! I'll catch!"
- },
- "c01.kept": {
-  "how": "An older gruff man with a low dry voice, quietly amused, almost to himself, low pitch",
-  "says": "I've seen porters do worse."
- },
- "c01.sunk": {
-  "how": "after a silence, making the best of it",
-  "says": "Well... We'll learn to do without."
- },
- "c01.gully": {
-  "how": "shouting to dogs and men at once, urgent",
-  "says": "It's coming down behind us! Hup! Hup!"
- },
- "c04.head": {
-  "how": "absorbed, quick, very low deep man's voice, already bent over his work, close",
-  "says": "Now the head. Hold it over the head."
- },
- "c04.wing": {
-  "how": "slow, very low deep man's voice, close, the quiet delight of a finder",
-  "says": "There, in the furrow. Something is folded in there."
- },
- "c04.under": {
-  "how": "very low deep man's voice, almost to himself, a little out of breath, close",
-  "says": "Get down. I want to see what it's lying on."
- }
+ "c04.page": { "how": "low, tired, talking to himself while he writes, a dry smile in it, no performance", "says": "January twenty-fourth. Two in the morning... broad daylight. ... Fourteen of them. Six are broken, eight haven't a scratch. Lake calls them the Elder Ones. For a joke. The dogs won't pull them... so nine of us will. ... Juno sat down in the snow, and looked at the sledge, and then at me. As if I had done something. ... Wind getting up." },
+ "c04.dogs": { "how": "outdoors, coaxing a dog, warm, patient, slightly out of breath from the cold", "says": "Juno! Come on, girl... Pull." },
+ "c04.dogs.2": { "how": "low, flat, out of breath, does not want to say it", "says": "None of them will. It's the smell." },
+ "c04.dogs.3": { "how": "loud over wind, cheerful, clapping his hands, no doubt at all", "says": "Then we pull!" },
+ "c04.heavy": { "how": "panting hard, hauling a weight, words between breaths, half a joke", "says": "Forty million years dead... You'd think... they'd dry out." },
+ "c04.moved": { "how": "stopping suddenly, low, casual on purpose", "says": "Did you lash that arm down?" },
+ "c04.moved.2": { "how": "plain, sure of himself, short", "says": "Yes." },
+ "c04.moved.3": { "how": "quiet, after thinking about it, dead serious", "says": "Do it again." },
+ "c04.knife": { "how": "low, close, absorbed in his work, does not look up", "says": "Nearer with the lamp." },
+ "c04.knife.2": { "how": "low, close, marvelling, working with a blade while he talks", "says": "Tough as leather... After all that time." },
+ "c04.knife.3": { "how": "quiet, practical, standing beside him", "says": "You'll want the saw." },
+ "c04.knife.4": { "how": "dry, preoccupied, not a joke to him", "says": "I've broken the saw." },
+ "c04.brain": { "how": "almost a whisper, awe, very close, slow", "says": "Five lobes... Nerves, everywhere." },
+ "c04.brain.2": { "how": "almost a whisper, slowly understanding something", "says": "This was no simple animal." },
+ "c04.brain.3": { "how": "quiet, uneasy, a young man who would rather not know", "says": "What was it, then?" },
+ "c04.brain.4": { "how": "he does not answer the question, low, controlled, a breath first", "says": "Steady with the lamp." },
+ "c04.alive": { "how": "low, careful, trying to sound ordinary", "says": "It's dripping, Professor." },
+ "c04.alive.2": { "how": "quick, busy, explaining it away", "says": "It's the stove. It's thawing." },
+ "c04.alive.3": { "how": "very quiet, fingertips on something he does not like", "says": "Should it be this soft?" },
+ "c04.alive.4": { "how": "one word, very low, a long breath before it, for the first time unsure", "says": "No." },
+ "c04.flinch": { "how": "breath caught, a gasp first, then low and fast", "says": "It pulled back." },
+ "c04.flinch.2": { "how": "calm on the surface, too quick", "says": "Tendons. The cold lets go of them." },
+ "c04.flinch.3": { "how": "very quiet, not believing him", "says": "From the knife?" },
+ "c04.wind": { "how": "shouting orders into a strong wind, firm, not panicking", "says": "That's coming straight off the mountains! I want walls!" },
+ "c04.wind.2": { "how": "shouting into a strong wind, precise, counting it off", "says": "Dogs first! Then the planes!" },
+ "c04.looking": { "how": "out of breath from lifting snow blocks, low, puzzled", "says": "Why are they all... looking the same way?" },
+ "c04.looking.2": { "how": "one word, low and sharp, wants him to stop talking", "says": "Don't." },
+ "c04.quiet": { "how": "low, inside a tent at night so as not to wake a sleeper, tired, fond", "says": "Lake's asleep. First time in three days." },
+ "c04.quiet.2": { "how": "barely voiced, holding his breath", "says": "Listen." },
+ "c04.quiet.3": { "how": "quiet, wants to believe it", "says": "That's the wind." },
+ "c04.quiet.4": { "how": "low, close, very slow", "says": "No... The dogs." },
+ "c04.fewer": { "how": "whispered, counting", "says": "How many can you hear?" },
+ "c04.fewer.2": { "how": "whispered, a dry throat, one word", "says": "Fewer." },
+ "c04.barking": { "how": "shouting from outside at the top of his lungs, terrified, voice cracking", "says": "Something's in with the dogs!" },
+ "c04.empty": { "how": "whispering, no voice, breath shaking", "says": "The tent cloth's flat..." },
+ "c04.empty.2": { "how": "whispering, slower and slower as he understands", "says": "There were eight of them... under there." },
+ "c04.they": { "how": "hardly any breath, a whisper that breaks", "says": "They're standing up." },
+ "c04.they.2": { "how": "screaming at the top of his lungs, raw, voice tearing, terrified", "says": "LAKE! They're standing UP!" },
+ "c04.list": { "how": "low, to himself, puzzled, then cold. A young American man, chest voice", "says": "I folded those wings myself." },
+  "c04.dogbook": { "how": "quietly, thinking aloud, a pause between the two. A young American man, chest voice", "says": "Looking out. ... Not in." },
+  "c04.windpage": { "how": "barely aloud, certain and afraid. A young American man, chest voice", "says": "That's not the caves." },
+  "c04.rope": { "how": "shouting from far away against a storm, stretched, desperate", "says": "Gedney! Keep hold of the rope!" },
+ "c04.lake": { "how": "outdoors, softly astonished, like a child in front of something beautiful, no fear", "says": "Oh... Look at you." },
+ "c04.lake.2": { "how": "gentle, soothing a frightened animal, slowly backing away, breaks off in the middle", "says": "It's all right... It's all right. I only wanted to" },
+ "c04.last": { "how": "barely audible, dying, no breath left, tender", "says": "Good girl... Stay." },
+ "c13.page": { "how": "low, dry, an old man confessing something, slow, long pauses, no drama", "says": "Eight had got up from the snow at Lake's camp. ... Two men had accounted for four of them... and I have told nobody until now. ... I had been listening for the others all evening. I want it written down what I was afraid of... one hour before I knew better." },
+ "c13.four": { "how": "low, slow, he sees it bit by bit in torchlight", "says": "There they are... The other four." },
+ "c13.four.2": { "how": "low, flat, reciting what he already knows", "says": "Like on the wall... No heads." },
+ "c13.four.3": { "how": "a long breath out first, grief, very quiet", "says": "They only wanted to go home." },
+ "c13.four.4": { "how": "quiet, firm, close to the other man's ear, with respect", "says": "Whatever they were, Danforth... they were men." },
+ "c13.slime": { "how": "whispering, his fingers have just touched something", "says": "It's still wet." },
+ "c13.slime.2": { "how": "starts as a whisper and rises into panic, voice climbing until it cracks", "says": "It's written something... It's written something on the wall!" },
+ "c13.slime.3": { "how": "sharp whisper, one word, holding him by the arm", "says": "Quietly." },
+ "c13.voice.2": { "how": "loud whisper, wild hope, breathless", "says": "One's alive! One of them's alive!" },
+ "c13.voice.3": { "how": "low, dead calm, one word, he has understood", "says": "Run." },
+ "c13.hurt": { "how": "running hard, gasping, hopeful, words torn apart by breath", "says": "It's slow! It must... be hurt!" },
+ "c13.hurt.2": { "how": "running hard, gasping, no hope", "says": "Then why... are the birds screaming?" },
+ "c13.birds": { "how": "hissing through his teeth, urgent, as loud as a whisper can be", "says": "Into the birds! Light down!" },
+ "c13.roof": { "how": "shouting over a roar, hoarse, at the end of his strength", "says": "The roof! Bring it down!" },
+ "c13.torches": { "how": "shouting over a roar, hoarse, an order", "says": "Both torches! In its eyes!" },
+ "c13.look": { "how": "no voice left, a dry breath, almost calm, breaks off", "says": "That's not" },
+ "c13.look.2": { "how": "shouting, voice cracking with fear, commanding", "says": "Don't look at it! Run!" },
+ "c13.subway": { "how": "light, sing-song, like a conductor calling out stations, smiling, gone mad, running", "says": "South Station Under... Washington Under..." },
+ "c13.subway.2": { "how": "light, sing-song, like a conductor calling out stations, a little faster, short of breath", "says": "Park Street Under... Kendall..." },
+ "c13.subway.3": { "how": "light, sing-song, breaking into something between a laugh and a sob", "says": "Central... Harvard..." },
+ "c07.page": { "how": "low, dry, an old man remembering, reluctant, slow", "says": "Danforth would not stay in that camp... and I could not. ... With nothing aboard but fuel, one aeroplane might just get over. The lowest pass lay at more than twenty-three thousand feet. We told the others that we wanted samples of the rock. ... We thought we had seen the worst." },
+ "c07.start": { "how": "raised voice over engines, brisk, a pilot's pride, thin air", "says": "Nineteen thousand! She climbs like an elevator!" },
+ "c07.start.2": { "how": "raised voice over engines, a thin short laugh, short of breath", "says": "Nothing left to throw out but us!" },
+ "c07.cubes": { "how": "raised voice over engines, measured, hiding what he thinks", "says": "Those cubes. On the slope." },
+ "c07.cubes.2": { "how": "raised voice over engines, dry, needling him", "says": "You're the geologist." },
+ "c07.cubes.3": { "how": "a pause, then one word, flat, no comfort in it", "says": "Yes." },
+ "c07.windows": { "how": "raised voice over engines, stubborn, short", "says": "It's wind and rock." },
+ "c07.windows.2": { "how": "raised voice over engines, high, disbelieving", "says": "With windows?" },
+ "c07.caves": { "how": "listening hard, low, over engines", "says": "Hear that? ... In the caves?" },
+ "c07.caves.2": { "how": "slow, dreamy, afraid, following a tune with his voice", "says": "Up and down... That's Gedney's tune." },
+ "c07.caves.3": { "how": "sharp, low, an order that covers his own fear", "says": "Fly the plane." },
+ "c07.take": { "how": "shouting over engines and storm, straining with his whole body", "says": "Downdraft! Help me hold her!" },
+ "c07.rudder": { "how": "shouting over engines and storm, alarmed, quick", "says": "Rudder's gone soft! Use the engines!" },
+ "c07.weight": { "how": "shouting over engines and storm, desperate", "says": "We're too heavy! Throw it out!" },
+ "c07.weight.2": { "how": "shouting back, out of breath", "says": "Throw what out?" },
+ "c07.weight.3": { "how": "shouting, voice cracking", "says": "Anything! The food!" },
+ "c07.piping": { "how": "raised voice, through his teeth, close to his ear", "says": "Don't listen to it. Nose up. Nose up." },
+ "c07.city": { "how": "barely a voice, all breath, slow", "says": "Oh... God." },
+ "c07.city2": { "how": "after a long silence, quiet, empty", "says": "\"Of what,\" I said." },
+ "c07.city2.2": { "how": "quiet, wondering, slow, like a child", "says": "It goes on... for ever." },
+ "c07.river": { "how": "quiet, a professor again because it is easier, slow", "says": "There was a river here. Through the middle." },
+ "c07.river.2": { "how": "quiet, distant", "says": "Where did it go?" },
+ "c07.river.3": { "how": "very low, one word, a pause before it", "says": "Down." },
+ "c01.page": { "how": "low, dry, tired, an old man who does not want to speak and must, slow", "says": "I am forced into speech, because men of science have refused to follow my advice without knowing why. ... In nineteen-thirty I led the Miskatonic University Expedition to the Antarctic. Twenty men, fifty-five dogs, five aeroplanes, and a new kind of drill. We wanted rock from deep down. ... That was all we wanted." },
+ "c01.deck": { "how": "outdoors, over wind, proud and dry, pointing at something large", "says": "There. Erebus. Twelve thousand feet." },
+ "c01.deck.2": { "how": "outdoors, reciting a poem, happy, eyes shining", "says": "\"The lavas that restlessly roll...\"" },
+ "c01.deck.3": { "how": "dry, sideways to a friend, deadpan", "says": "Is he always like this?" },
+ "c01.deck.4": { "how": "dry, fond, short", "says": "He reads." },
+ "c01.erebus": { "how": "outdoors, brisk, in charge, good mood", "says": "Boats away, while it's calm." },
+ "c01.bump": { "how": "outdoors, rowing, casual but alert", "says": "Something bumped us." },
+ "c01.bump.2": { "how": "short, busy, one word", "says": "Ice." },
+ "c01.bump.3": { "how": "outdoors, low, looking down into the water", "says": "Ice doesn't come back." },
+ "c01.orcas": { "how": "bellowing across open water, a big voice, alarmed", "says": "Killer whales! Off the edge!" },
+ "c01.floe": { "how": "A young American man in his twenties with a low chest voice, shouting a hard short warning across the wind, not high, not screaming", "says": "She's splitting! Jump!" },
+ "c01.calving": { "how": "roaring across open water at the top of his voice, hoarse", "says": "The cliff's coming down! Row!" },
+ "c01.wave": { "how": "soaked, out of breath, breaking into laughter", "says": "Does it always do that?" },
+ "c01.wave.2": { "how": "out of breath, dry, relieved", "says": "I've never been here before either." },
+ "c01.landing": { "how": "outdoors, amused, a big warm voice", "says": "Mind the penguins. They've never met a professor." },
+ "c01.landing.2": { "how": "A young American man, grinning, dry and unhurried, he lets the joke wait", "says": "They think you're one of them, sir." },
+ "c01.juno": { "how": "outdoors, fond, low, scratching a dog behind the ears", "says": "That's Juno. She picks who she works for." },
+ "c01.juno.3": { "how": "pleased, soft", "says": "See? She comes to that." },
+ "c01.juno.4": { "how": "casual at first, then not casual", "says": "Where did you get that tune?" },
+ "c01.juno.5": { "how": "easy, innocent, a shrug in it", "says": "Off the wind, sir. At Cape Adare. You heard it too." },
+ "c01.juno.6": { "how": "one word, a little too quick, closing the subject", "says": "No." },
+ "c01.load": { "how": "outdoors, anxious, gruff", "says": "That's my drill. Carry it like your mother." },
+ "c01.barrier": { "how": "outdoors, calling, steady", "says": "Up the ramp. Keep them moving." },
+ "c01.edge": { "how": "bellowing from a distance, a warning", "says": "Stay off the edge! It isn't holding on to anything!" },
+ "c01.top": { "how": "quiet, overwhelmed, wind around him", "says": "There's nothing there." },
+ "c01.top.2": { "how": "satisfied, big, like a man who has been given a present", "says": "Five million square miles of it." },
+ "c01.top.3": { "how": "quiet, wondering", "says": "Nobody's ever stood here and looked at it." },
+ "c01.top.4": { "how": "cheerful, thoughtless", "says": "Nobody we know of." },
+ "c01.mast": { "how": "outdoors, out of breath, working", "says": "Last guy rope, sir." },
+ "c01.mast.2": { "how": "listening first, then delighted, a grin", "says": "Arkham hears us... So does Boston!" },
+ "c01.mast.3": { "how": "outdoors, hearty, ambitious", "says": "Then let's find them something worth hearing." },
+ "c01.pull": { "how": "outdoors, steady, in charge, giving a rhythm", "says": "Give way... together. I have the steering oar." },
+ "c01.gate": { "how": "a sailor at his oar, calm, practical, low", "says": "Tight one, sir. Say the word, and we'll ship oars." },
+ "c01.song": { "how": "a very old sailor, low, amused, half singing", "says": "She breathes, the ice... Wait till she opens her mouth." },
+ "c01.seals": { "how": "puzzled, stops rowing, low", "says": "What's got into the seals?" },
+ "c01.overboard": { "how": "bellowing across open water, alarmed", "says": "Man in the water! Dyer, you're closer!" },
+ "c01.bite": { "how": "shouting in panic, fighting something with his whole weight", "says": "It's got the oars! The hook, sir! The hook!" },
+ "c01.saved": { "how": "soaked, gasping, relieved", "says": "Got him... He's breathing." },
+ "c01.taken": { "how": "very quiet, stunned, staring at the water", "says": "He was there... He was right there." },
+ "c01.gone": { "how": "low, bewildered, out of breath", "says": "They've gone... Why would they go?" },
+ "c01.deep": { "how": "a very old sailor, low, slow, for the first time afraid", "says": "Thirty years I've hunted whales... That was no whale." },
+ "c01.home": { "how": "shouting, hoarse, driving them on", "says": "The beach! Pull! All of you!" },
+ "c01.shelf": { "how": "bellowing, alarmed", "says": "The ice is going! Our loads are on it!" },
+ "c01.shelf.2": { "how": "A young American man in his twenties with a low chest voice, calling out over ten metres of water, eager and out of breath, not high", "says": "Throw them, sir! I'll catch!" },
+ "c01.kept": { "how": "An older gruff man with a low dry voice, quietly amused, almost to himself, low pitch", "says": "I've seen porters do worse." },
+ "c01.sunk": { "how": "after a silence, making the best of it", "says": "Well... We'll learn to do without." },
+ "c01.gully": { "how": "shouting to dogs and men at once, urgent", "says": "It's coming down behind us! Hup! Hup!" },
+ "c04.head": { "how": "absorbed, quick, very low deep man's voice, already bent over his work, close", "says": "Now the head. Hold it over the head." },
+ "c04.wing": { "how": "slow, very low deep man's voice, close, the quiet delight of a finder", "says": "There, in the furrow. Something is folded in there." },
+ "c04.under": { "how": "very low deep man's voice, almost to himself, a little out of breath, close", "says": "Get down. I want to see what it's lying on." }
 }

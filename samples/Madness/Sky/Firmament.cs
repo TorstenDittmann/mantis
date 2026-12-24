@@ -26,10 +26,10 @@ internal readonly record struct Firmament(Vector3 Sun, Vector3 Zenith, Vector3 H
         float way = 1 / (up + .15f * Pow(height + 3.9f, -1.25f)); var sun = 3.3f * Exp3(new Vector3(-.050f, -.092f, -.190f) * Min(way, 16));
         // Clouds and snow in the air take the sun away long before they are thick.
         float open = (1 - Smooth(.30f, .92f, air.Cloud)) * (1 - Smooth(.25f, .8f, air.Snow)), day = Smooth(-2, 26, height), low = 1 - Smooth(3, 17, height);
-        var zenith = Vector3.Lerp(new(.062f, .098f, .205f), new(.115f, .215f, .46f), day); var horizon = Vector3.Lerp(new(.40f, .37f, .42f), new(.50f, .62f, .80f), Smooth(2, 20, height));
+        var zenith = Vector3.Lerp(new(.070f, .104f, .172f), new(.125f, .220f, .400f), day); var horizon = Vector3.Lerp(new(.40f, .385f, .395f), new(.53f, .62f, .74f), Smooth(2, 20, height));
         var glow = Vector3.Lerp(new(1.15f, .62f, .26f), new(1.0f, .80f, .55f), Smooth(3, 16, height)) * (.55f + .45f * low);
         // Under a closed cover everything is one grey, brightest overhead.
-        float closed = 1 - open; var grey = new Vector3(.40f, .435f, .48f) * (.45f + .55f * day);
+        float closed = 1 - open; var grey = new Vector3(.425f, .44f, .458f) * (.45f + .55f * day);
         return new(sun * open, Vector3.Lerp(zenith, grey * 1.12f, closed), Vector3.Lerp(horizon, grey * .92f, closed), glow * open, open, height);
     }
 

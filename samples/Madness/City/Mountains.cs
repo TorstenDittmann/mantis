@@ -12,8 +12,11 @@ namespace MantisProject;
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 /// <param name="walked">The ground that the chapter draws by itself, as least X, least Z, most X and most Z in coordinates of the chapter.</param>
 /// <param name="wide">Let the mountains cast shadows on each other over kilometres. For flights: everything close by gets softer shadows.</param>
-internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false) : Place
+/// <param name="camp">The land around the walked part is as flat as the part itself and rises slowly from it, for the snowfield of the camp.</param>
+internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false, bool camp = false) : Place
 {
+    /// <summary>The point of the range below which Lake's camp stands: a snowfield some six kilometres before the first peaks, so that one has to look up at them.</summary>
+    public static readonly Vector3 Camp = new(-600, Range.Height(-600, -9300), -9300);
     // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
     private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
     private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
@@ -23,6 +26,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private float High(float x, float z)
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
+        if (camp) { var (dx, dz) = (MathF.Max(0, MathF.Max(w.X - x, x - w.Z)), MathF.Max(0, MathF.Max(w.Y - z, z - w.W))); high *= Range.Smooth(0, 1500, MathF.Sqrt(dx * dx + dz * dz)); }
         float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - 12 * Range.Smooth(4, 30, inside);
     }
 
