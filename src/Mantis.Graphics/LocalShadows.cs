@@ -42,6 +42,7 @@ public partial class GpuHost
     private readonly List<(Vector3 Position, float Range)> _shadowLights = [];
     private readonly List<int> _localRedraws = [];
     private List<TileCaster> _localScratch = [];
+    private readonly int[] _tileCastLayers = new int[LocalLight.ShadowFaceLimit];
     private int _localRows, _tileSize;
 
     /// <summary>Local shadow projections drawn in the last draw. The others kept their depth from an earlier one.</summary>
@@ -92,6 +93,7 @@ public partial class GpuHost
             int index = _localLights.Tiles[i];
             var tile = _localTiles[index] ??= new();
             tile.Idle = 0;
+            _tileCastLayers[index] = scene.LocalLights[_localLights.TileLight(i)].ShadowLayers;
             if (!CacheLocalShadows)
             {
                 tile.Kept = tile.Holds = false;
@@ -105,7 +107,8 @@ public partial class GpuHost
                 ref readonly var source = ref scene.LocalLights[light];
                 _localReach.Clear();
                 foreach (ref readonly var caster in CollectionsMarshal.AsSpan(_localCasters))
-                    if (Reaches(source.Position, source.Range, caster.Bounds)) _localReach.Add(caster);
+                    if ((scene.Batches[caster.Batch].Layers & source.ShadowLayers) != 0 && Reaches(source.Position, source.Range, caster.Bounds))
+                        _localReach.Add(caster);
             }
             var projection = _localLights.Matrix(index);
             bool same = tile.Kept && tile.Projection == projection;
@@ -283,7 +286,8 @@ public partial class GpuHost
                 }
                 // A previous face may have ended with a mapped cutout.
                 BindGPUGraphicsPipeline(pass, _shadowPipeline);
-                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile);
+                DrawBatches(commands, pass, scene, RenderPass.Shadow, _shadowPipeline, _localLights.Matrix(tile), localTile: tile,
+                    castLayers: _tileCastLayers[tile]);
             }
         }
         finally { EndGPURenderPass(pass); }

@@ -377,6 +377,12 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     /// ones, whose texels are wider. Local light shadows ignore it. See docs/sun-shadows.md.
     /// </summary>
     public int ShadowCascades { get; init; } = AllCascades;
+    /// <summary>
+    /// The layers this batch belongs to, one bit each. A <see cref="LocalLight"/> lights the batch when they share a
+    /// layer, and the batch casts into the light's shadow when it shares one with <see cref="LocalLight.ShadowLayers"/>.
+    /// Layer 1, the default, also holds the fog and bounced light. The sun ignores layers. See docs/local-lights.md.
+    /// </summary>
+    public int Layers { get; init; } = 1;
     /// <summary>Every sun cascade.</summary>
     public const int AllCascades = (1 << SunShadows.MaxCascades) - 1;
     /// <summary>The last number of each transform is free for the vertex function. Everything else takes it as 1.</summary>
