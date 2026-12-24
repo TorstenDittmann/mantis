@@ -134,6 +134,8 @@ internal sealed class Arms
         Aim(aims && !Loading && Act is not (Act.Draw or Act.Lit or Act.Throw) && weapon.Holds > 0 && !weapon.Thrown);
         if (Act == Act.Lit) { Burn(world, weapon, held); return; }
         if (weapon.Holds == 0) { Axe(world, weapon, pressed, held, aims); return; }
+        // The bolt comes back, and the empty case flies over the right shoulder.
+        if (Act == Act.Fire && weapon.Id == "rifle" && Since == (int)(Long * .54f)) { var (s, c) = SinCos(hero.Yaw); world.Say("case", hero.Eye + new Vector3(c * .10f + s * .22f, -.10f, s * .10f - c * .22f), new(c * 1.9f - s * .5f, 1.7f, s * 1.9f + c * .5f), 1, "hero", weapon.Id); }
         if (Long > 0 && Since >= Long) Turn(world, weapon, pressed);
         // Whoever is in a hurry closes the weapon with what is in it.
         if (Act == Act.Insert && pressed && Rounds.In > 0) { Begin(Act.Close, Math.Max(8, Ticks(weapon.Close))); world.Say("close", hero.Eye, who: "hero", what: weapon.Id); return; }
@@ -176,7 +178,7 @@ internal sealed class Arms
 
     private void Fire(World world, Weapon weapon)
     {
-        var hero = world.Hero; var dice = world.Fray.Dice; Begin(Act.Fire, Ticks(weapon.Between)); _struck = false; _rounds[weapon.Id] = Rounds with { In = Rounds.In - 1 }; Spent++; hero.Noise = 60; Tally = Tally with { Fired = Tally.Fired + 1 };
+        var hero = world.Hero; var dice = world.Fray.Dice; Begin(Act.Fire, Ticks(weapon.Between)); _struck = false; _rounds[weapon.Id] = Rounds with { In = Rounds.In - 1 }; if (weapon.Id != "rifle") Spent++; hero.Noise = 60; Tally = Tally with { Fired = Tally.Fired + 1 };
         // Whoever takes the time to aim, stands still and is not out of breath hits what he looks at.
         float calm = MathF.Min(1, _steady / 28f), stray = weapon.Stray * (1 - .82f * Aimed) * (1.25f - .75f * calm) + .006f * MathF.Min(1, hero.Speed / 2) + (1 - world.Needs.Breath) * .012f + (1 - world.Needs.Warmth) * .008f;
         var off = dice.InCircle() * stray; var way = Direction(hero.Yaw + off.X, hero.Pitch + off.Y); var (s, c) = SinCos(hero.Yaw); var hand = hero.Eye + new Vector3(c * .1f, -.1f, s * .1f) * (1 - Aimed) + Scale(way, .35f);

@@ -23,7 +23,7 @@ vec2 flakes(vec2 cm, float snow, float clock) {
     return all;
 }
 void surface(inout Surface s, SurfaceInput i) {
-    vec2 uv = i.uv, cm = uv * vec2(12.5, 18.75); float seed = leaf.x;
+    vec2 uv = i.uv, cm = uv * vec2(12.5, 18.75); float kind = floor(leaf.x / 1000.), seed = mod(leaf.x, 1000.); // 0 is a page of the book. Loose sheets: 1 squared, 2 ruled, 3 plain
     vec4 ink = texture(marks, uv); float snow = floor(leaf.y) * .1, wet = fract(leaf.y); vec4 lay = vec4(lies.xyz, sqrt(max(0., 1. - dot(lies.xyz, lies.xyz))));
     // Paper: fibres, a warm middle, brown edges, a few spots of age.
     float tooth = noise2(cm * 62.) * .6 + noise2(cm * 145. + 3.) * .4, grain = fibres(cm * 9. + seed);
@@ -40,7 +40,10 @@ void surface(inout Surface s, SurfaceInput i) {
     paper *= 1. - .07 * texture(marks, vec2(1. - uv.x, uv.y), 1.5).r * min(written.x, 1.);
     // Squares of half a centimetre, printed pale blue.
     vec2 g = abs(fract(cm * 2. + .5) - .5), w = fwidth(cm * 2.); vec2 l = 1. - smoothstep(w * .5 + .012, w * 1.5 + .014, g); float grid = max(l.x, l.y) * (.55 + .45 * noise2(cm * 3.)) * smoothstep(.45, .6, edge.x) * smoothstep(1.1, 1.2, uv.y * 18.75) * smoothstep(.45, .6, edge.y);
+    if (kind > 1.5) { float row = abs(fract(cm.y / .82 + .32) - .5) * .82; grid = kind > 2.5 ? 0. : (1. - smoothstep(w.y * .25 + .008, w.y * .75 + .010, row)) * smoothstep(1.3, 1.4, cm.y) + (1. - smoothstep(w.x * .25 + .008, w.x * .75 + .010, abs(cm.x - 1.05))) * .8; }
     paper = mix(paper, paper * vec3(.74, .83, .90), grid * .55);
+    // Loose sheets have been folded in four and carried in a pocket.
+    float crease = 0.; if (kind > .5) { vec2 f = abs(uv - .5) * vec2(12.5, 18.75) + .05 * noise2(cm * 5.); crease = max(exp(-f.x * 16.), exp(-f.y * 16.)); paper *= 1. - .30 * crease * (.4 + .8 * noise2(cm * 13.)); }
     // Water that dried: a pale field with a dark line around it.
     if (wet > 0.) { float b = blot(cm / 12.5, vec2(fract(seed * .37) * .9, .25 + fract(seed * .71) * 1.1), .22 + .16 * fract(seed * .53)); paper *= 1. - wet * (.16 * smoothstep(.10, .0, abs(b - 1.)) * vec3(.6, .8, 1.) + .07 * step(b, 1.) * vec3(.5, .8, 1.)); }
     // What is written so far.
@@ -55,7 +58,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The pencil lies on the page. No shadow map is fine enough for the dark line where it touches, and for the soft shadow beside it.
     if (written.w > 0.)
     {
-        float u = written.z, turn = 1.62 - .95 * smoothstep(.5, .75, u); vec2 way = vec2(sin(turn), cos(turn)), d = cm - vec2(u, written.w) * vec2(12.5, 18.75);
+        float u = written.z, turn = 1.62 - 1.47 * smoothstep(.5, .8, u); vec2 way = vec2(sin(turn), cos(turn)), d = cm - vec2(u, written.w) * vec2(12.5, 18.75);
         float t = dot(d, way), off = abs(d.x * way.y - d.y * way.x), wide = clamp((t - .1) / 1.7, 0., 1.) * .37; paper *= 1. - .62 * smoothstep(.3, 1.5, t) * smoothstep(7.25, 6.95, t) * exp(-max(off - wide, 0.) * 9.);
         d -= vec2(-.05, .24); t = dot(d, way); off = abs(d.x * way.y - d.y * way.x); paper *= 1. - .50 * smoothstep(-.05, .5, t) * smoothstep(7.4, 6.9, t) * smoothstep(wide + .22, wide - .10, off);
     }

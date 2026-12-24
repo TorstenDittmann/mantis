@@ -39,7 +39,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), side = normalize(cross(vec3(0., 1., 0.), n)), up = cross(n, side);
     mat3 wall = mat3(side, up, n);
     vec2 uv = i.uv, sheet = vec2(1. / (sheetsize.x + 2. * sheetsize.z), -1. / (sheetsize.y * (1. + 2. * sheetsize.w))) / COURSE, gx = dFdx(uv) * sheet, gy = dFdy(uv) * sheet;
-    vec3 eye = i.view * wall; float far = distance(cameraPosition(), i.position), woken = stirs.w * (1. - smoothstep(.3, 1.9, distance(stirs.xyz, i.position))), deep = DEEP * course.w * (1. + 1.4 * woken);
+    vec3 eye = i.view * wall; float far = distance(cameraPosition(), i.position), woken = stirs.w * (1. - smoothstep(.3, 1.9, distance(stirs.xyz, i.position))), deep = DEEP * course.w * (1. + 1.4 * woken) * mix(1., 1.03 * mix(.45, 1., smoothstep(.12, .75, eye.z)), step(.0001, sheetsize.z));
     float jitter = hash21(gl_FragCoord.xy);
 
     // Down the ray in steps, more of them the flatter it comes, then two cuts between the last two.
@@ -63,11 +63,11 @@ void surface(inout Surface s, SurfaceInput i) {
         // and hands or worse have passed over them since; water ran down from the rim and left lime; in the cuts there is still a little of the paint.
         vec2 bent = p + .10 * vec2(noise2(p * 2.3 + 3.), noise2(p * 2.3 + 9.)); float cloud = noise2(bent * vec2(1.6, 4.)) * .6 + noise2(bent * vec2(5., 13.)) * .4, speck = noise2(p * 240.), up = smoothstep(.25, .9, data.r);
         tone *= mix(vec3(.20, .245, .25), vec3(.44, .42, .35), cloud) * (.86 + .28 * speck * close);
-        float vein = abs(noise2(bent * 3.7 + 20.) + .35 * noise2(bent * 11. + 4.) - .68); tone = mix(tone, s.baseColor * vec3(1.15, 1.10, .98), .55 * smoothstep(.030, .004, vein));
+        float vein = abs(noise2(bent * 3.7 + 20.) + .35 * noise2(bent * 11. + 4.) - .68); tone = mix(tone, s.baseColor * vec3(1.15, 1.10, .98), .40 * smoothstep(.012, .002, vein) * smoothstep(.45, .65, noise2(p * 1.3 + 60.)));
         vec2 shell = p * 31., home = floor(shell), off = fract(shell) - .5 - .5 * (vec2(hash21(home), hash21(home + 3.)) - .5); float curl = length(off * vec2(1., 1.7)); tone = mix(tone, s.baseColor * 1.15, step(.93, hash21(home + 11.)) * smoothstep(.20, .16, curl) * (.35 + .4 * smoothstep(.03, .0, abs(curl - .10))));
         sheen = up * (.55 + .45 * noise2(p * 6. + 30.)); tone *= mix(.72, 1.18, up); float rust = smoothstep(.52, .80, noise2(p * 1.1 + 40.) * .7 + noise2(p * 9. + 2.) * .3); tone = mix(tone, tone * vec3(1.35, .92, .58), rust * .8);
        
-        float run = noise2(vec2(p.x * 21., p.y * .9 + 4.)) * noise2(vec2(p.x * 5. + 9., 2.)); run = smoothstep(.34, .62, run + .16 * p.y / COURSE); tone = mix(tone, vec3(.52, .50, .44) * (.8 + .4 * speck), run * .62 * (1. - .5 * up)); sheen *= 1. - run;
+        float run = noise2(vec2((p.x + .012 * noise2(p * 9.)) * 74., p.y * .7 + 4.)) * .75 * smoothstep(.45, .75, noise2(vec2(p.x * 4. + 9., 2.))); run = smoothstep(.36, .60, run + .20 * p.y / COURSE - .06); tone = mix(tone, vec3(.52, .50, .44) * (.8 + .4 * speck), run * .26 * (.6 + .4 * noise2(p * 14.)) * (1. - .5 * up)); sheen *= 1. - run;
         float hue = noise2(uv * 1.5 + 5.), keep = data.b * (1. - run); tone = mix(tone, mix(vec3(.17, .030, .018), mix(vec3(.026, .080, .072), vec3(.25, .14, .030), smoothstep(.54, .56, hue)), smoothstep(.39, .41, hue)) * (.5 + speck), keep * .8); sheen *= 1. - keep * .8;
         grit = vec2(noise2(p * 240. + vec2(.8, 0.)) - speck, noise2(p * 240. + vec2(0., .8)) - speck) * .16 * close * (1. - .8 * sheen);
     } else if (finish.x > .5) {
