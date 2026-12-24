@@ -23,8 +23,10 @@ internal sealed class ShoggothFlesh
     public Vector2 Pain { get; set; }
     /// <summary>Added to where the skin sticks. Zero sticks to the walls. Out in the open it moves with the body.</summary>
     public Vector3 Slip { get; set; }
-    /// <summary>1 for flesh that is seen in daylight: it hides what is behind it. 0 leaves it dim, as the shoggoth is in its tunnels.</summary>
-    public float Solid { get; init; }
+    /// <summary>Its three big eyes: how far each is open, how brightly it throws a beam back, and how far the flesh has drawn away from it. Without it they blink as they like.</summary>
+    public (float Open, float Shine, float Bare)[]? Eyes3 { get; set; }
+    /// <summary>Where the big eyes are on their way about the front. As a rule that is <see cref="Flow"/>.</summary>
+    public float? Phase { get; set; }
     /// <summary>How far the front has rolled on, in doublings of its bubbles.</summary>
     public float Flow { get; set; }
 
@@ -55,7 +57,7 @@ internal sealed class ShoggothFlesh
 
     public void Begin() { _body.Clear(); _bodyData.Clear(); _arms.Clear(); _armData.Clear(); _prints.Clear(); _crumbs.Clear(); _any = false; }
     /// <summary>The front, with its rim at a point in the middle of the tunnel.</summary>
-    public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1, Vector3 swing = default) { var frame = Frame(at, way); _front = new(frame, Bent(frame, swing, .96f, 1)); _frontData = new(0, deep, Flow, scale); _any = true; }
+    public void Head(Vector3 at, Vector3 way, float deep = 1.5f, float scale = 1, Vector3 swing = default) { var frame = Frame(at, way); _front = new(frame, Bent(frame, swing, .96f, Phase ?? Flow)); _frontData = new(0, deep, Flow, scale); _any = true; }
     public void Add(in Piece p, float scale = 1) { var frame = Frame(p.At, p.Way); _body.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _bodyData.Add(new(1, p.Length, Flow, scale)); }
     /// <param name="before">How much of the arm lies before this piece, in metres.</param>
     public void Limb(in Piece p, bool tip, float scale, float before = 0) { var frame = Frame(p.At, p.Way); _arms.Add(new(frame, Bent(frame, p.Bend, p.From, p.To))); _armData.Add(new(tip ? 3 : 2, p.Length, before, scale)); }
@@ -196,17 +198,21 @@ internal sealed class ShoggothFlesh
     }
 
     // Three big eyes, which look for the player. The numbers are those of stare() in body.glsl, where the skin makes room for them.
-    private static readonly Vector3[] Big = [new(-.52f, .62f, .44f), new(.78f, .20f, .33f), new(-.02f, -.66f, .27f)];
+    private static readonly Vector3[] Big = [new(-.52f, .62f, .52f), new(.78f, .20f, .42f), new(-.02f, -.66f, .36f)];
+    private static float Bits(float share) => MathF.Round(Math.Clamp(share, 0, 1) * 127);
+    private static Vector2 Place(int k, float phase) => new(Big[k].X + .20f * Exact.SinCos(phase * .51 + k * 2).Sin, Big[k].Y + .15f * Exact.SinCos(phase * .37 + k * 4).Sin);
+    /// <summary>For the rules: where one of the big eyes is, in metres to its right and up from the middle of its front. The dome spreads what lies near its middle.</summary>
+    public static Vector2 Spot(int k, float phase) => Place(k, phase) * 1.45f;
     private void Stares()
     {
         var m = _front.Model; float deep = _frontData.Y, flow = Flow;
         for (int k = 0; k < Big.Length; k++)
         {
-            float x = Big[k].X + .13f * MathF.Sin(flow * .51f + k * 2), y = Big[k].Y + .10f * MathF.Sin(flow * .37f + k * 4), s = MathF.Pow(MathF.Pow(MathF.Abs(x) / Shape.X, Shape.Z) + MathF.Pow(MathF.Abs(y) / Shape.Y, Shape.Z), 1 / Shape.Z), wide = Big[k].Z;
+            var on = Place(k, Phase ?? flow); float x = on.X, y = on.Y, s = MathF.Pow(MathF.Pow(MathF.Abs(x) / Shape.X, Shape.Z) + MathF.Pow(MathF.Abs(y) / Shape.Y, Shape.Z), 1 / Shape.Z), wide = Big[k].Z;
             float lean = x / Shape.X * _front.Color.X + y / Shape.Y * _front.Color.Y, z = deep * MathF.Sqrt(1 - s * s) - Pain.X * 1.35f * (1 - s * s) + (lean > 0 ? 1.3f * lean + 2.6f * lean * lean : lean), flat = (s + (1 - MathF.Pow(1 - s, 2.2f) - s) * .55f) / s;
             // Now and then one of them blinks.
-            float blink = flow * .23f + k * .37f; blink -= MathF.Floor(blink); float open = Math.Clamp(MathF.Abs(blink - .5f) * 22 - .3f, 0, 1) * (1 - .2f * Pain.X);
-            var at = Vector3.Transform(new Vector3(x * flat, y * flat, z + .10f + wide * .42f), m); Eye(at, new(m.M31, m.M32, m.M33), wide, open);
+            float blink = flow * .23f + k * .37f; blink -= MathF.Floor(blink); float open = Math.Clamp(MathF.Abs(blink - .5f) * 22 - .3f, 0, 1) * (1 - .2f * Pain.X), shine = 0; if (Eyes3 is { } three) { (open, shine, float bare) = three[k]; z -= .40f * bare; }
+            var at = Vector3.Transform(new Vector3(x * flat, y * flat, z + .10f + wide * .42f), m); Eye(at, new(m.M31, m.M32, m.M33), wide, shine > 0 ? 1 + shine : open);
         }
     }
 
@@ -214,7 +220,7 @@ internal sealed class ShoggothFlesh
     {
         if (_any) Stares();
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
-        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, Solid));
+        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, Eyes3 is { } three ? Bits(three[0].Bare) + 128 * Bits(three[1].Bare) + 16384 * Bits(three[2].Bare) : 0));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }
         if (_any) Put(Front, [_front], [_frontData], "-front"); Put(Body, [.. _body], [.. _bodyData], "-body"); Put(Arm, [.. _arms], [.. _armData], "-arms");
         if (_prints.Count > 0) scene.Batches.Add(new(new Mesh(Splat.Vertices, Splat.Indices) { Shading = Burrows.Rock }, [.. _prints]) { Data = Wet[.._prints.Count], Passes = RenderPass.Color, Id = id + "-prints" });
