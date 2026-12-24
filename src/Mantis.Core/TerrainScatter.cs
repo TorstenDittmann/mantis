@@ -15,12 +15,20 @@ public readonly record struct ScatterPoint(Vector3 Position, Vector3 Normal, flo
 {
     /// <summary>Height as a multiple of <see cref="Scale"/>, which then gives the width.</summary>
     public float Stretch { get; init; } = 1;
+    /// <summary>Size from front to back, along its Z axis, as a multiple of <see cref="Scale"/>, which then gives the width along X.</summary>
+    public float Depth { get; init; } = 1;
+    /// <summary>
+    /// How it stands, for a plant that leans its own way. Takes the place of <see cref="Turn"/> and of the lean with the
+    /// ground. Null keeps both.
+    /// </summary>
+    public Quaternion? Rotation { get; init; }
     /// <summary>Linear RGB.</summary>
     public Vector3 Tint { get; init; } = Vector3.One;
     /// <summary>A free number for the game. A vertex function reads it from drawn plants as i.transform[3].w.</summary>
     public float Value { get; init; } = 1;
 
     internal bool Valid => Scale > 0 && float.IsFinite(Scale) && Stretch > 0 && float.IsFinite(Scale * Stretch) &&
+        Depth > 0 && float.IsFinite(Scale * Depth) && (Rotation is not { } r || r.LengthSquared() is > 1e-6f and < float.PositiveInfinity) &&
         float.IsFinite(Turn) && Rank is >= 0 and <= 1 && float.IsFinite(Value) && float.IsFinite(Tint.X + Tint.Y + Tint.Z);
 }
 
@@ -145,7 +153,7 @@ public sealed class TerrainScatter : ScatterSource
     } = 1;
 
     /// <summary>
-    /// Change the scale, stretch, turn, tint, value or rank of each place that is used. Gameplay and drawing get the
+    /// Change the scale, stretch, depth, turn, rotation, tint, value or rank of each place that is used. Gameplay and drawing get the
     /// same result. Like the density it must always answer alike, and it cannot move the place.
     /// </summary>
     public Func<ScatterPoint, ScatterPoint>? Adjust { get; init; }

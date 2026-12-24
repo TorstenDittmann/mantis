@@ -87,7 +87,7 @@ internal sealed partial class AssetPrep
         return prior;
 
         InvalidDataException Conflict(string reason) => manifestRoot != null ? Interrupted(reason) :
-            new($"{reason}. Refusing to replace assets. Back up and move Assets/manifest.json and Assets/Prepared before preparing again.");
+            new($"{reason}. Refusing to replace assets. Run prepare --rebuild if a merge or another tool left this and only prepare writes there. Otherwise back up and move Assets/manifest.json and Assets/Prepared before preparing again.");
     }
 
     // Only this exact name identifies a transaction. A GUID scratch directory never
