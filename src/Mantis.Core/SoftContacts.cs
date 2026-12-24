@@ -80,7 +80,7 @@ public sealed partial class SoftWorld
             again = false;
             foreach (var b in _bodies)
             {
-                if (b.Out || b.Sleeping || b.Rested >= _world.SleepSeconds) continue;
+                if (b.Out || b.Sleeping || b.Rested > 0) continue;
                 b.Bound();
                 var room = new Vector3(Fastest(b) * seconds + RigidWorld.SpeculativeDistance);
                 foreach (var other in _bodies)

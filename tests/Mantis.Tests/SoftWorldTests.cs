@@ -177,6 +177,16 @@ public sealed class SoftWorldTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ALoosePileComesToRest()
+    {
+        var (world, soft) = Floor();
+        for (int i = 0; i < 12; i++) soft.Add(i % 2 == 0 ? Ball : Block, new(i % 2 * 1.05f, .6f + i / 4 * 1.1f, i / 2 % 2 * 1.05f), Quaternion.CreateFromYawPitchRoll(i, .5f * i, 0));
+        Step(world, soft, 1200);
+        Assert.Equal(12, soft.Stats.Sleeping);
+        for (int i = 0; i < 12; i++) Assert.InRange(Share(soft, i), .98f, 1.01f);
+    }
+
+    [Fact]
     public void ABodySqueezesThroughAGapHalfItsSize()
     {
         var world = new RigidWorld(Vector3.Zero);

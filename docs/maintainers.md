@@ -81,6 +81,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Behavior trees or perception | [AI guide](ai.md), `BehaviorTests`, `SoundRoomsTests` and the Watchpost block of `dotnet run tests/examples-smoke.cs` |
 | Breakable structures | [Structure guide](structures.md), `StructureTests`, `RigidChangeTests`, the Keystone block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/keystone-smoke.cs` |
 | Cutting and breaking solids | [Cutting guide](cutting.md), `BreakablesTests`, `StructureTests` and `dotnet run tests/cutting-smoke.cs` for the same bits in the browser |
+| Soft bodies | [Soft body guide](soft-bodies.md), `SoftWorldTests`, `SoftMeshTests` and `dotnet run tests/soft-bodies-smoke.cs` for the same bits in the browser. Use `RigidMath` in the solver, never fused or reciprocal instructions, whose results differ between processors. |
 | Vehicles | [Vehicle guide](physics.md#drive-a-vehicle), `VehicleTests`, the Overland block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/overland-smoke.cs` |
 | The Bridge Wakes or Spanbreaker | `dotnet run tests/bridge-wakes.cs` and `dotnet run tests/spanbreaker-smoke.cs`. The race compiles the film's source. |
 | Navigation meshes or crowds | [Navigation guide](navigation.md), `NavMeshTests`, `NavLinkTests`, the Shortcut block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/physics-web-smoke.cs` |
