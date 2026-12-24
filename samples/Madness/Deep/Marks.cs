@@ -14,8 +14,6 @@ internal sealed class Marks
     /// <summary>Where each of them is, in metres along the way round.</summary>
     public const float Arch = 31, Slab = 47, Ice = 64, Bones = 80, Shaft = 99, Dead = 120, Gate = 146;
     private const float Round = .11f;
-    // A tone that means: old and pale, darker toward the floor.
-    private static readonly Vector4 s_old = new(1, 1, 1, 2);
     private static Path Way => Burrows.Round;
 
     // ---- What is cut out of the rock
@@ -53,13 +51,13 @@ internal sealed class Marks
 
     // The gate stands whole: five sides, of which the lowest lies in the floor.
     private static Block[] Beams() => [Put(Gate, 1.74f, 1.21f, 0, (.85f, 2.63f), .62f, 3.4f, 1.1f, 1.1f), Put(Gate, -1.74f, 1.21f, .02f, (-.85f, 2.63f), .62f, 3.4f, 1.1f, 1.1f), Put(Gate, 1.12f, 3.54f, .03f, (-2.23f, 1.62f), .62f, 3.0f, 1.06f, 1.3f), Put(Gate, -1.12f, 3.54f, 0, (2.23f, 1.62f), .62f, 3.0f, 1.1f, 1.1f)];
-    private const int Pairs = 7; private static float Rib(int i) => Bones - 2.5f + i * .82f;
+    private const int Pairs = 6; private static float Rib(int i) => Bones - 2.6f + i * 1.04f;
 
     public static void Lay(Level level)
     {
         foreach (var b in (Block[])[.. Blocks, .. Beams()]) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
         foreach (float along in s_columns) level.Solid([RigidShape.Box(new(.30f, 2.3f, .30f))], Out(Ice + along, 2.12f, 2.3f), null, Stuff.Ice);
-        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) if (!Gone(i, k)) level.Solid([RigidShape.Box(new(.13f, 1.1f, .13f))], Out(Rib(i), k * 1.93f, 1.7f), null, Stuff.Stone);
+        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) if (!Gone(i, k)) level.Solid([RigidShape.Box(new(.21f, 1.2f, .21f))], Out(Rib(i), k * 2.10f, 1.75f), null, Stuff.Stone);
     }
     private static bool Gone(int i, int side) => i == 4 && side < 0 || i == 1 && side > 0;
     private static readonly float[] s_columns = [-1.15f, -.5f, .2f, 1.05f];
@@ -76,11 +74,10 @@ internal sealed class Marks
         foreach (float along in s_columns) Icicle(points, order, Out(Ice + along, 1.98f, 4.75f), 4.85f, .30f, .34f, random);
         for (int i = 0; i < 70; i++) { float x = 2.25f - 2.6f * random.Next() * random.Next(), z = (random.Next() - .5f) * 4.4f, y = x > 1.1f ? 4.72f - (x - 1.1f) * (x - 1.1f) * .75f : 4.74f; Icicle(points, order, Out(Ice + z, x, y + .04f), .1f + (x > 1.5f ? 2.6f : .9f) * (.3f + .7f * random.Next()), .05f + .09f * random.Next(), 0, random); }
         _ice = new(new Mesh([.. points], [.. order]) { Shading = Matter.Round("clearice", new Wear(.2f, 0, .35f), .5f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ice" };
-        // Pale things in a dark tunnel: the gate and the bones.
-        points = []; order = []; foreach (var b in Beams()) Hew(points, order, b, seed++, s_old);
-        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Bone(points, order, Rib(i), k, Gone(i, k) ? .95f + i * .06f : 3.0f, i);
-        for (int i = 0; i < 15; i++) { float s = Bones - 3 + i * .43f; Hew(points, order, Put(s, .02f * (i % 3 - 1), 4.26f, 0, (0, 1), .40f, .36f, .32f, .3f), seed++, s_old); Hew(points, order, Put(s, 0, 4.02f, .04f, (.1f * (i % 2), 1), .13f, .34f, .20f, .2f), seed++, s_old); }
-        _bones = new(new Mesh([.. points], [.. order]) { Shading = DeepFinish.Stone(new(.1f, .35f, .1f, 0), .1f, .35f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-pale" };
+        // The gate and the ribs are the same stone as the tunnel, and only their edges are pale.
+        points = []; order = []; foreach (var b in Beams()) Hew(points, order, b, seed++);
+        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Grow(points, order, Rib(i), k, Gone(i, k), i); Spine(points, order);
+        _bones = new(new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ribs" };
     }
 
     // A block with worn edges. Its sides are cut finer near the edges, and pieces are missing.
@@ -94,7 +91,7 @@ internal sealed class Marks
             {
                 c[axis] = k * half[axis]; c[u] = x; c[v] = y; Vector3 corner = new(c[0], c[1], c[2]), inner = new(Inside(c[0], half[0]), Inside(c[1], half[1]), Inside(c[2], half[2])), n = Vector3.Normalize(corner - inner);
                 float edge = Math.Clamp((corner - inner).Length() / round - 1, 0, 1), gone = SeededNoise.Fractal(corner * 2.1f + new Vector3(seed * 7.3f), 3, 733); corner = inner + n * (round + .02f * gone - edge * .10f * MathF.Max(0, gone + .1f)); if (b.Raw > 0) { float lost = MathF.Max(0, .30f + SeededNoise.Fractal(corner * new Vector3(1.1f, .8f, .9f) + new Vector3(seed * 3.1f), 3, 734)) * 7, whole = MathF.Floor(lost), part = Math.Clamp((lost - whole) * 6, 0, 1); corner -= n * (b.Raw * .024f * (whole + part)); }
-                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone is { } of ? of.W > 1 ? Old(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, Way.At(Way.Near(b.At).S).Y) : of : new(b.Raw >= 1 ? .74f : .66f, 0, 0, 1), new(x, y)));
+                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone ?? new(b.Raw >= 1 ? .74f : .66f, 0, 0, 1 - .8f * edge), new(x, y)));
             }
             // Where beds have split off, the light must see the steps.
             if (b.Raw > 0) for (int j = 0; j < vs.Length; j++) for (int i = 0; i < us.Length; i++)
@@ -106,18 +103,40 @@ internal sealed class Marks
         float Inside(float x, float half) => Math.Clamp(x, round - half, half - round);
         float[] Cuts(float half, float fine) { int n = Math.Max(2, (int)(half * 2 / fine)); float flat = half - round; return [-half, -half + round * .3f, -half + round * .65f, .. Enumerable.Range(0, n + 1).Select(i => -flat + 2 * flat * i / n), half - round * .65f, half - round * .3f, half]; }
     }
-    // Pale things have lain here for ages: dark at the foot, with stains that ran down.
-    private static Vector4 Old(Vector3 p, float floor) { float up = Math.Clamp((p.Y - floor) / 2.4f, 0, 1), stain = Math.Clamp(.55f + SeededNoise.Fractal(p * new Vector3(2.6f, .5f, 2.6f), 3, 881) * .9f, 0, 1), light = (.16f + .34f * up) * (.45f + .75f * stain); return new(light * .94f, light * .97f, light * .94f, 1); }
-    // A rib: from the spine under the roof along the wall and down to the floor, thick at its root.
-    private static void Bone(List<Vertex> points, List<uint> order, float s, int side, float end, int seed)
+    // A ridge that has been left standing on the wall. Seen across: how far along the way, how far out of the wall, and how worn. It is broad at its root.
+    private const int Across = 17;
+    private static (float Along, float Out, float Worn) Ridge(int c) { float u = c / (Across - 1f) * 2 - 1, a = MathF.Abs(u); return (MathF.Sign(u) * (.13f * MathF.Pow(a, .8f) + .34f * MathF.Pow(a, 5)), MathF.Pow(1 - a * a, 1.35f) * (1 - .12f * MathF.Exp(-a * a * 40)), MathF.Exp(-a * a * 9)); }
+    // A rib from the floor up the wall to the middle of the roof. One that has broken ends in a stump at both sides.
+    private static void Grow(List<Vertex> points, List<uint> order, float s, int side, bool broken, int seed)
     {
-        const int Turns = 12, Rows = 44; uint first = (uint)points.Count; var right = Way.Right(s) * side; var along = Way.Way(s); var foot = Way.At(s);
-        for (int r = 0; r <= Rows; r++) for (int a = 0; a <= Turns; a++)
+        const int Rows = 90; const float Low = 1.35f, Top = Bore.Around / 2;
+        Sweep(points, order, Rows, t =>
         {
-            float t = r / (float)Rows, angle = .05f + (end - .05f) * t; var (sin, cos) = MathF.SinCos(angle); float thick = (.17f - .07f * t + .05f * MathF.Exp(-t * 14)) * (t > .985f ? .5f : 1) * (1 + .20f * SeededNoise.Fractal(new Vector2(t * 6, seed * 3.7f + side), 2, 77)); var (u, v) = MathF.SinCos(a % Turns * MathF.Tau / Turns);
-            var middle = foot + right * (angle < 1.571f ? sin * 1.98f : 1.98f - (1 - sin) * .30f) + new Vector3(0, 2.14f + cos * 2.12f, 0) + along * ((.30f + .22f * MathF.Sin(seed * 2.4f + side)) * t * t); var way = Vector3.Normalize(right * sin + new Vector3(0, cos, 0)); var n = Vector3.Normalize(way * u + along * v); points.Add(new(middle + way * (u * thick * .8f) + along * (v * thick * 1.25f), n, Old(middle, foot.Y), new(a * .09f, t * 5)));
+            float w = Low + (Top - Low) * t, lean = (.22f + .16f * MathF.Sin(seed * 2.4f + side)) * (1 - t) * (1 - t); var (at, into) = Bore.Outline(side * w); float along = s - lean + .05f * SeededNoise.Fractal(new Vector2(t * 5, seed * 7.1f + side), 2, 71);
+            float size = .46f * (.86f + .3f * SeededNoise.Fractal(new Vector2(t * 4, seed * 5.3f + side), 3, 72)) * Math.Clamp(t * 9, 0, 1); if (broken) size *= Math.Clamp(MathF.Abs(t - .60f) * 14 - 1.7f + .5f * SeededNoise.Fractal(new Vector2(seed, t * 30), 2, 73), .02f, 1);
+            var right = Way.Right(along); return (Way.At(along) + right * at.X + new Vector3(0, at.Y, 0), right * into.X + new Vector3(0, into.Y, 0), Way.Way(along), size, .8f + .5f * (1 - t));
+        });
+    }
+    // What holds the ribs together: a ridge along the middle of the roof, thicker where they meet it.
+    private static void Spine(List<Vertex> points, List<uint> order)
+    {
+        const int Rows = 150; float from = Rib(0) - 1.1f, to = Rib(Pairs - 1) + 1.1f;
+        Sweep(points, order, Rows, t =>
+        {
+            float s = from + (to - from) * t, knot = 0; for (int i = 0; i < Pairs; i++) { float d = s - Rib(i); knot = MathF.Max(knot, MathF.Exp(-d * d * 14)); }
+            return (Way.At(s) + new Vector3(0, 2 * Burrows.Half, 0), -Vector3.UnitY, Way.Right(s), (.30f + .26f * knot) * Math.Clamp(MathF.Min(t, 1 - t) * 9, 0, 1), 1);
+        });
+    }
+    private static void Sweep(List<Vertex> points, List<uint> order, int rows, Func<float, (Vector3 At, Vector3 In, Vector3 Along, float Size, float Broad)> cut)
+    {
+        int first = points.Count; var worn = new float[(rows + 1) * Across];
+        for (int r = 0; r <= rows; r++) { var (at, into, along, size, broad) = cut(r / (float)rows); for (int c = 0; c < Across; c++) { var (x, y, edge) = Ridge(c); worn[r * Across + c] = edge * Math.Clamp(size * 3, 0, 1); points.Add(new(at + along * (x * broad) + into * (y * size - .05f), into, Vector4.One, default)); } }
+        for (int r = 0; r <= rows; r++) for (int c = 0; c < Across; c++)
+        {
+            Vector3 On(int y, int x) => points[first + Math.Clamp(y, 0, rows) * Across + Math.Clamp(x, 0, Across - 1)].Position; int k = first + r * Across + c; var into = points[k].Normal; var n = Vector3.Cross(On(r, c + 1) - On(r, c - 1), On(r + 1, c) - On(r - 1, c)); n = n.LengthSquared() > 1e-12f ? Vector3.Normalize(n) : into; if (Vector3.Dot(n, into) < 0) n = -n;
+            points[k] = points[k] with { Normal = n, Color = new(.86f, 0, 0, 1 - .8f * worn[r * Across + c]) };
         }
-        for (int r = 0; r < Rows; r++) for (int a = 0; a < Turns; a++) { uint i = first + (uint)(r * (Turns + 1) + a), j = i + Turns + 1; order.AddRange(side > 0 ? [i, i + 1, j + 1, i, j + 1, j] : [i, j + 1, i + 1, i, j, j + 1]); }
+        for (int r = 0; r < rows; r++) for (int c = 0; c + 1 < Across; c++) { uint a = (uint)(first + r * Across + c), b = a + Across; var p = points[(int)a].Position; bool flip = Vector3.Dot(Vector3.Cross(points[(int)a + 1].Position - p, points[(int)b].Position - p), points[(int)a].Normal) < 0; order.AddRange(flip ? [a, b, a + 1, a + 1, b, b + 1] : [a, a + 1, b, a + 1, b + 1, b]); }
     }
     private static void Icicle(List<Vertex> points, List<uint> order, Vector3 top, float size, float thick, float foot, Mason random)
     {
@@ -134,7 +153,7 @@ internal sealed class Marks
     {
         var eye = sight.Eye; var (s, off) = Way.Near(eye); if (off > 12) return; if (_stones is { } stones) scene.Batches.Add(new(new Mesh(stones.Mesh.Vertices, stones.Mesh.Indices) { Shading = rock }, stones.Instances) { Id = "marks" });
         if (MathF.Abs(s - Ice) < 35) { if (_ice is { } ice) scene.Batches.Add(ice); sight.Lights.Add(LocalLight.Point(Out(Ice, 1.75f, 2.2f), new Vector3(.45f, .70f, .85f) * 9, 8) with { Scatter = 0, Specular = .15f }); }
-        if (_bones is { } pale && (MathF.Abs(s - Bones) < 45 || MathF.Abs(s - Gate) < 45)) scene.Batches.Add(pale);
+        if (_bones is { } pale && (MathF.Abs(s - Bones) < 45 || MathF.Abs(s - Gate) < 45)) scene.Batches.Add(new(new Mesh(pale.Mesh.Vertices, pale.Mesh.Indices) { Shading = rock }, pale.Instances) { Id = "marks-ribs" });
         if (MathF.Abs(s - Shaft) > 35) return;
         // Snow comes down the shaft, from far above, and turns in the draught.
         sight.Lights.Add(LocalLight.Point(s_shaft + new Vector3(0, -1.6f, 0), new Vector3(.52f, .68f, .84f) * 34, 11) with { Scatter = .25f }); var flakes = new List<Instance>();

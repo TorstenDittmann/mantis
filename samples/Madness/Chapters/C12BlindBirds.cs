@@ -5,7 +5,7 @@ namespace MantisProject;
 /// <summary>Chapter 12, by Deep, with Creatures and Shoggoth. Warm air, birds without eyes, a floor that something has polished.</summary>
 internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below the city. 26 January 1931")
 {
-    public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .15f };
+    public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 2, Mist = .4f };
     public override string[] Packs => [.. DeepFinish.Packs, .. Finds.Packs, "copies", "c12"];
 
     // A round vault a hundred feet wide and fifty high, a tunnel fifteen feet each way, and the polished cave of 75 by 50 feet.

@@ -67,17 +67,20 @@ internal sealed class StoneSky(Vector3 middle, float wide, float high)
     {
         if (_star == null || _line == null || Vector3.DistanceSquared(sight.Eye, middle) > 34 * 34) { _then = -1; return; }
         float step = _then < 0 ? 0 : Math.Clamp(sight.Seconds - _then, 0, .1f); _then = sight.Seconds; float time = sight.Seconds; var beam = world.Hero.Limbs.Beam(world, sight); bool on = world.Hero.Lit;
-        Glow(_stars, _held, _now); Glow(_lines, _heldLines, _nowLines);
+        float all = Glow(_stars, _held, _now); Glow(_lines, _heldLines, _nowLines);
+        // What they give back falls on the floor. The more of the sky somebody has woken, the more of the room there is to see.
+        sight.Lights.Add(LocalLight.Point(middle + new Vector3(0, high * .16f, 0), new Vector3(.52f, .68f, .88f) * (34 + MathF.Min(150, all * .9f)), 30) with { Scatter = 0, Specular = 0 });
         scene.Batches.Add(new(_star, _now) { Id = "stars", Passes = RenderPass.Color }); scene.Batches.Add(new(_line, _nowLines) { Id = "star-lines", Passes = RenderPass.Color });
-        void Glow(List<Star> stars, float[] held, Instance[] now)
+        float Glow(List<Star> stars, float[] held, Instance[] now)
         {
-            for (int i = 0; i < stars.Count; i++)
+            float sum = 0; for (int i = 0; i < stars.Count; i++)
             {
                 var star = stars[i]; float want = 0; if (on) { var to = star.At - beam.At; want = Smooth((Vector3.Dot(Vector3.Normalize(to), beam.Way) - .80f) / .17f); }
                 // It fills within half a second and takes ten to fade.
                 held[i] = want > held[i] ? MathF.Min(want, held[i] + step * 2.2f) : MathF.Max(want, held[i] - step * (.03f + .22f * held[i])); float twinkle = 1 + .12f * MathF.Sin(time * (1.1f + i % 7 * .3f) + i * 2.4f);
-                now[i] = new(star.Turn, new(star.Tone, star.Most * (.09f + 7 * held[i]) * twinkle));
+                now[i] = new(star.Turn, new(star.Tone, star.Most * (.09f + 7 * held[i]) * twinkle)); sum += held[i];
             }
+            return sum;
         }
         static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     }
