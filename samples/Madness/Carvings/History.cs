@@ -25,6 +25,8 @@ internal abstract class History(Vector3 origin) : Role
     protected bool Calls { get; private set; }
     /// <summary>Whether this history gives the player the disturbance.</summary>
     protected virtual bool Armed => true;
+    /// <summary>Whether the weapon fills again now.</summary>
+    protected virtual bool Fills => true;
     protected const float Tall = 2.25f;
     private int _wait, _rest, _swoop, _cool, _hurt, _stride; private Vector3 _dash, _knock, _drift; private float _eye = Tall, _lean;
     /// <summary>Where the last shots went, for the picture.</summary>
@@ -79,12 +81,20 @@ internal abstract class History(Vector3 origin) : Role
         _drift = Exact.Lerp(_drift, Scale(way, pace), hold); var go = _drift + Scale(_dash, _swoop > 0 ? pace * 2 * (_swoop / 24f) : 0) + _knock; _knock = Scale(_knock, .93f); var at = keep(hero.Eye - O + Scale(go, World.Dt)) + O; hero.Speed = Length(at - hero.Eye) / World.Dt; hero.Grounded = false; hero.Eye = at; hero.Feet = at - new Vector3(0, Tall, 0);
         _lean += (x * .10f - _lean) * .07f; hero.Roll = _lean; if (hero.Speed > 1 && ++_stride % 50 == 0) world.Say("glide", hero.Feet, Vector3.UnitY, .5f, "hero");
     }
+    /// <summary>Glide over ground that has no solids. <paramref name="keep"/> holds the feet on it, measured from the origin.</summary>
+    protected void Glide(World world, in PlayerCommand command, float pace, Func<Vector3, Vector3> keep)
+    {
+        var hero = world.Hero; var (s, c) = SinCos(hero.Yaw); float x = (float)command.MoveX, y = (float)command.MoveY, long_ = MathF.Max(1, MathF.Sqrt(x * x + y * y)); x /= long_; y /= long_; var way = new Vector3(s * y + c * x, 0, -c * y + s * x); if (_cool > 0) _cool--; if (_swoop > 0) _swoop--;
+        if ((command.Pressed & (PlayerButtons.Jump | PlayerButtons.Sprint)) != 0 && _cool == 0 && !Calls) { _dash = Length(way) > .2f ? Scale(way, 1 / Length(way)) : new(s, 0, -c); (_swoop, _cool) = (20, 80); world.Say("swoop", hero.Feet, _dash, 1, "hero"); }
+        _drift = Exact.Lerp(_drift, Scale(way, pace), .16f); var go = _drift + Scale(_dash, _swoop > 0 ? pace * 1.8f * (_swoop / 20f) : 0) + _knock; _knock = Scale(_knock, .9f); var was = hero.Feet; hero.Feet = keep(hero.Feet - O + Scale(go, World.Dt)) + O; hero.Speed = Length(hero.Feet - was) / World.Dt; hero.Grounded = true;
+        _lean += (x * .025f - _lean) * .12f; hero.Roll = _lean; _eye += (Tall - (_swoop > 0 ? .4f : 0) - _eye) * .15f; hero.Eye = hero.Feet + new Vector3(0, _eye + SinCos(Clock * .045).Sin * .035f, 0); if (hero.Speed > 1 && ++_stride % 34 == 0) world.Say("glide", hero.Feet, Vector3.UnitY, .5f, "hero");
+    }
     /// <summary>Put the player into open water or air, where there is no floor.</summary>
     protected void Hang(World world, Vector3 eye, double yaw, double pitch = 0) { var hero = world.Hero; hero.Place(world, O + eye, yaw); hero.Pitch = pitch; hero.Eye = O + eye; hero.Feet = hero.Eye - new Vector3(0, Tall, 0); }
     private void Weapon(World world, in PlayerCommand command)
     {
         Calls = (command.Held & PlayerButtons.Aim) != 0; if (Calls && Clock % 45 == 0) world.Say("call", world.Hero.Eye, world.Hero.Forward, 1, "hero"); if (!Armed) return;
-        if (_wait > 0) _wait--; else Charge = MathF.Min(5, Charge + World.Dt * 1.5f); if ((command.Pressed & PlayerButtons.Fire) == 0 || _wait > 12) return;
+        if (_wait > 0) _wait--; else if (Fills) Charge = MathF.Min(5, Charge + World.Dt * 1.5f); if ((command.Pressed & PlayerButtons.Fire) == 0 || _wait > 12) return;
         if (Charge < 1) { world.Say("empty", world.Hero.Eye, who: "hero", what: "disturber"); return; }
         Charge -= 1; _wait = 28; var from = world.Hero.Eye; world.Say("disturb", from, world.Hero.Forward, 1, "hero"); Rays.Add((from + Scale(world.Hero.Forward, .8f) - new Vector3(0, .3f, 0), Disturb(world, from, world.Hero.Forward), Clock));
     }
@@ -99,6 +109,12 @@ internal abstract class History(Vector3 origin) : Role
     {
         var command = Walk.Toward(world, look); way.Y = 0; float far = Length(way); if (far < .15f) return command; way = Scale(way, pace / far); var (s, c) = SinCos(world.Hero.Yaw); return command with { MoveY = Math.Round(way.X * s - way.Z * c, 3), MoveX = Math.Round(way.X * c + way.Z * s, 3) };
     }
+    /// <summary>The same in water and air. One goes where the eyes look there, so what is above or below costs a stroke with the eyes elsewhere.</summary>
+    protected PlayerCommand Fly(World world, Vector3 look, Vector3 way)
+    {
+        float far = Length(way); if (far < .4f) return Walk.Toward(world, O + look); var ahead = world.Hero.Forward; var (s, c) = SinCos(world.Hero.Yaw); var right = new Vector3(c, 0, s); way = Scale(way, 1 / far); if (MathF.Abs(way.Y) > .45f) return Walk.Toward(world, world.Hero.Eye + Scale(way, 10)) with { MoveY = Dot(way, ahead) > .9f ? 1 : .2 };
+        return Walk.Toward(world, O + look) with { MoveY = Math.Round(Dot(way, ahead with { Y = 0 }), 3), MoveX = Math.Round(Dot(way, right), 3) };
+    }
     /// <summary>How far along a ray a ball is hit, or a negative number.</summary>
     protected static float Meets(Vector3 from, Vector3 way, Vector3 at, float radius) { var to = at - from; float along = Dot(to, way), miss = Dot(to, to) - along * along; return along < 0 || miss > radius * radius ? -1 : MathF.Max(0, along - MathF.Sqrt(radius * radius - miss)); }
 
@@ -107,6 +123,7 @@ internal abstract class History(Vector3 origin) : Role
     protected static readonly Mesh Ball = Sphere(14, 9);
     protected static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .75f) };
     protected static readonly Mesh Glow = new(Ball.Vertices, Ball.Indices) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(1.6f, 2.6f, 1.2f)) };
+    protected static readonly Mesh Ghost = new(Ball.Vertices, Ball.Indices) { Material = new PbrMaterial(Vector4.One, 0, .3f, new(.10f, .05f, .16f)) };
     protected static readonly Mesh Beam = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(1.2f, 2.2f, 2.6f)) };
     private static Mesh Sphere(int around, int up)
     {

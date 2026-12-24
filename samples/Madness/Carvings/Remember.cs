@@ -18,7 +18,7 @@ internal sealed class Remember(string history, float seconds = 20) : Role
     public override void Begin(World world)
     {
         var hero = world.Hero; (_feet, _yaw, _lit, _air) = (hero.Feet, hero.Yaw, hero.Lit, world.Air); world.Say("remember", hero.Eye, what: history);
-        _game = history switch { "coming" => new Coming(Memory.Coming), "rebellion" => new Rebellion(Memory.Rebellion), _ => null }; if (_game == null) return;
+        _game = history switch { "coming" => new Coming(Memory.Coming), "rebellion" => new Rebellion(Memory.Rebellion), "wars" => new Wars(Memory.Wars), "cold" => new Cold(Memory.Cold), _ => null }; if (_game == null) return;
         _others.AddRange(world.Beings); world.Beings.Clear(); world.Blow(new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Mist = .12f, Cold = 2 }, 0); _game.Begin(world);
     }
     public override void Tick(World world, in PlayerCommand command)

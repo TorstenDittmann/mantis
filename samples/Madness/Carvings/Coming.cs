@@ -251,12 +251,6 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         var free = _at + new Vector3(_size.X / 2 + 4, 0, 0); var look = Fly(world, free, Length(go) > 2 ? go : default); return look with { Held = _sends == null && Hits(hero, world.Hero.Forward) < 0 && world.Hero.Forward.Y < -.05f ? PlayerButtons.Aim : 0 };
     }
     private PlayerCommand Sing(World world, Vector3 hero) { if (_sends == true) return default; var stand = new Vector3(_at.X, 5, MathF.Min(5, _at.Z + 11)); var go = stand - hero; return Fly(world, _at + new Vector3(0, 2, 0), Length(go) > 2 ? go : default) with { Held = Hits(hero, world.Hero.Forward) >= 0 || _sends == false ? PlayerButtons.Aim : 0 }; }
-    // Swimming goes where the eyes look, so what is above or below costs a stroke with the eyes elsewhere.
-    private PlayerCommand Fly(World world, Vector3 look, Vector3 way)
-    {
-        float far = Length(way); if (far < .4f) return MantisProject.Walk.Toward(world, O + look); var ahead = world.Hero.Forward; var (s, c) = SinCos(world.Hero.Yaw); var right = new Vector3(c, 0, s); way = Scale(way, 1 / far); if (MathF.Abs(way.Y) > .45f) return MantisProject.Walk.Toward(world, world.Hero.Eye + Scale(way, 10)) with { MoveY = Dot(way, ahead) > .9f ? 1 : .2 };
-        return MantisProject.Walk.Toward(world, O + look) with { MoveY = Math.Round(Dot(way, ahead with { Y = 0 }), 3), MoveX = Math.Round(Dot(way, right), 3) };
-    }
 
     // ---- The picture, plain
 
