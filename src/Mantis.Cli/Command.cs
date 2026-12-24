@@ -16,6 +16,7 @@ public static class Command
           mantis --version
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--template duck-rescue|first-person|third-person|platformer|top-down|driving] [--title NAME]
+          mantis docs [GUIDE[#SECTION] | search WORDS] [--all] [--json]
           mantis prepare --project DIR [--target universal|web|desktop] [--check | --rebuild]
           mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
@@ -55,6 +56,7 @@ public static class Command
         Only build projects you trust. Trace commands work without project source.
 
         Runs replay the game's own inputs, or with --replay a JSON array of {"tick":30,"input":"use"} entries.
+        docs               List, search and read the guides and examples of this version, without a network.
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --join             Enter an online room with the invitation its server printed.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
@@ -132,6 +134,7 @@ public static class Command
                 output.WriteLine(Help);
                 return 0;
             }
+            if (args is ["docs", .. var docs]) return Guides.Execute(docs, output);
             if (GameProject.Dispatch(ref args, output, error, discover, token) is int code) return code;
             switch (args)
             {
