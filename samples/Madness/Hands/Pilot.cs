@@ -18,11 +18,12 @@ internal sealed partial class Walk
         double turn = yaw - world.Hero.Yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; return new(LookX: Math.Round(Math.Clamp(turn * .2, -.09, .09), 4), LookY: Math.Round(Math.Clamp((pitch - world.Hero.Pitch) * .2, -.06, .06), 4));
     }
 
-    private Goal? _goal; private int _passed, _stuck; private Vector3 _was;
+    private Goal? _goal; private Vector3[] _way = []; private int _passed, _stuck; private Vector3 _was;
     public override PlayerCommand Guide(World world)
     {
         var hero = world.Hero; if (world.Arms.Guide(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default; var toys = world.Level.Toys;
-        if (goal != _goal) (_goal, _passed, _stuck) = (goal, 0, 0); var way = goal.Way ?? []; while (_passed < way.Length && hero.Flat(way[_passed]) < 1.2f) _passed++;
+        if (goal != _goal || _stuck > 240) { (_goal, _passed, _stuck) = (goal, 0, 0); _way = goal.Way ?? Paths.Find(world.Level, hero.Feet, end, goal.Handle != null ? 1.5f : .4f, goal.Handle != null); }
+        var way = _way; while (_passed < way.Length && hero.Flat(way[_passed]) < (_passed + 1 < way.Length ? .45f : .7f)) _passed++;
         bool last = _passed >= way.Length; var at = last ? end : way[_passed]; var handle = goal.Handle is { } id ? world.Level.Handle(id) : null; if (last && handle != null) at = handle.At;
         // Something to throw at: fetch the nearest loose thing, and throw from where it carries.
         Thing? fetch = goal.Handle != null ? toys.Thing(goal.Handle) : null; if (fetch != null && last) at = fetch.At;
@@ -40,11 +41,11 @@ internal sealed partial class Walk
         float stop = handle != null ? handle.Reach * .75f : .4f; var way3 = at - hero.Eye; bool there = last && (fetch != null ? Length(way3) < 1.9f : handle != null ? Length(way3) < stop : hero.Flat(at) < stop);
         var command = Toward(world, there ? at : new(at.X, hero.Eye.Y + (handle != null && hero.Flat(at) < 4 ? at.Y - hero.Eye.Y : 0), at.Z));
         if (there) return handle == null && fetch == null ? command : command with { Held = PlayerButtons.Interact, Pressed = (fetch != null ? Loose == fetch : Aimed == handle) && world.Tick % 20 == 0 ? PlayerButtons.Interact : 0, MoveY = handle != null && Aimed != handle && world.Tick % 90 > 60 ? hero.Flat(at) < .7f ? -.7 : .5 : 0 };
-        _stuck = Length(hero.Feet - _was) > .5f ? 0 : _stuck + 1; if (_stuck == 0) _was = hero.Feet; bool leap = _stuck > 40;
+        _stuck = hero.Flat(_was) > .5f ? 0 : _stuck + 1; if (_stuck == 0) _was = hero.Feet; bool leap = _stuck > 40;
         // Bend down where only a lower body fits, and get up behind it.
         var step = Direction(hero.Yaw, 0); PlayerButtons bow = 0; bool upright = Hero.Fits(world, Posture.Stand, hero.Feet + Scale(step, .5f), .5f);
         if (world.Tick % 8 == 0 && hero.Grounded && !hero.Slides) { if (!hero.Crouched && !toys.Narrow(hero.Feet) && !toys.Narrow(hero.Feet + Scale(step, .9f)) && !upright && Hero.Fits(world, Posture.Crawl, hero.Feet + Scale(step, .5f), .3f)) bow = PlayerButtons.Crouch; else if (hero.Crouched && upright && Hero.Fits(world, Posture.Stand, hero.Feet) && Hero.Fits(world, Posture.Stand, hero.Feet + Scale(step, 1), .5f)) bow = PlayerButtons.Crouch; }
-        if (hero.Crouched) leap &= _stuck > 90; var held = hero.Flat(at) > 12 && !hero.Crouched && world.Needs.Breath > (hero.Speed > 3 ? .1f : .5f) ? PlayerButtons.Sprint : leap ? PlayerButtons.Jump : 0;
+        if (hero.Crouched) leap &= _stuck > 90; var held = hero.Flat(at) > 12 && !hero.Crouched && world.Needs.Breath > (hero.Speed > 3 ? .1f : .5f) ? PlayerButtons.Sprint : leap && _stuck % 60 < 20 ? PlayerButtons.Jump : 0;
         if (Aimed == null && toys.Rail(hero.Feet + new Vector3(0, 1, 0), 1.1f) != null && Length(new(world.Air.Wind.X, 0, world.Air.Wind.Y)) > 13) held |= PlayerButtons.Interact;
         return command with { MoveY = Math.Abs(command.LookX) > .08 ? .3 : 1, MoveX = leap ? _stuck / 90 % 2 == 0 ? .7 : -.7 : 0, Held = held, Pressed = bow | (leap && _stuck % 40 == 0 ? PlayerButtons.Jump : 0) };
     }
