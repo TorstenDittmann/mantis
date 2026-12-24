@@ -44,7 +44,8 @@ internal sealed class KappaMotion
     private readonly Vector3[] _foot = new Vector3[2], _from = new Vector3[2]; private readonly int[] _step = new int[2]; private readonly int[] _long = [1, 1];
 
     /// <summary>A blow goes through the water in the dish.</summary>
-    public void Jolt(Vector3 by) => _wave += Flat(by);
+    public void Jolt(Vector3 by) { _wave += Flat(by); _owed = Math.Min(.6f, _owed + Math.Max(0, Length(Flat(by)) - .05f) * 2.4f); }
+    private float _owed;
     /// <summary>A foot came down in this tick: 0 left, 1 right, or -1.</summary>
     public int Trod { get; private set; }
 
@@ -71,9 +72,11 @@ internal sealed class KappaMotion
         if (jumped) _head = hold - feet; else { var on = hold - feet; float off = Dot(_head - on, up), over = Dot(_head - on, right); _head = on + Scale(up, off * (1 - follow * .5f - .06f)) + Scale(right, over * (1 - follow * .5f - .06f)); } var skull = feet + _head; var neck = skull - nape; float l = Length(neck); if (l > .185f) skull = nape + Scale(neck, .185f / l); else if (l < .06f) skull = nape + Scale(Unit(neck), .06f);
         var (kr, ku, ka) = Turned(right, up, ahead, nod, yaw, p.Cock + p.Tilt * .4f * (1 - p.Level)); if (tremble != 0) skull += Scale(kr, tremble * .0022f);
         // ---- The water wants to lie flat, and is late for everything
-        var pace = jumped ? default : skull - _skull; var jerk = jumped ? default : pace - _drift; _drift = pace; _skull = skull; if (jumped) _pushed = _wave = default; _wave += Scale(Flat(jerk), -9.5f) - Scale(_pushed, .042f); _wave = Scale(_wave, .955f); _pushed += _wave; float high = Length(_pushed); if (high > .5f) _pushed = Scale(_pushed, .5f / high); var level = Unit(up + _pushed); float tall = Dot(up, ku), low = MathF.Sqrt(Math.Max(0, 1 - tall * tall)), tip = low + Math.Max(0, high - .22f) * 2.2f, room = tall <= 0 ? 0 : (1 - .080f * tip / MathF.Sqrt(.0064f * tip * tip + .0013f * tall * tall)) / .88f, spill = 0;
+        var pace = jumped ? default : skull - _skull; var jerk = jumped ? default : pace - _drift; _drift = pace; _skull = skull; if (jumped) _pushed = _wave = default; _wave += Scale(Flat(jerk), -9.5f) - Scale(_pushed, .042f); _wave = Scale(_wave, .955f); _pushed += _wave; float high = Length(_pushed); if (high > .5f) _pushed = Scale(_pushed, .5f / high); var level = Unit(up + _pushed); float tall = Dot(up, ku), low = MathF.Sqrt(Math.Max(0, 1 - tall * tall)), tip = low, room = tall <= 0 ? 0 : (1 - .080f * tip / MathF.Sqrt(.0064f * tip * tip + .0013f * tall * tall)) / .88f, spill = 0;
         // More than the dish can hold at this angle runs over the lower side of the rim. This is all the kappa fears.
-        if (Full > room) { spill = Math.Min((Full - room) * .10f + .001f, Math.Min(Full, .021f)); Full -= spill; } Slosh = Math.Clamp(1 - (room - Full) / .6f, 0, 1); var down = up - Scale(ku, tall); var lip = skull + Scale(ku, .150f) + Scale(Unit(low > .02f ? Scale(down, -1) : _pushed), .083f);
+        if (Full > room) { spill = Math.Min((Full - room) * .10f + .001f, Math.Min(Full, .021f)); Full -= spill; }
+        // Its own steps never spill a drop, it has practised for centuries. What a blow has set in motion runs over by and by.
+        if (_owed > 0) { float more = Math.Min(Math.Min(_owed, Full), .018f); _owed = Full <= 0 ? 0 : Math.Max(0, _owed - .018f); spill += more; Full -= more; } Slosh = Math.Clamp(1 - (room - Full) / .6f, 0, 1); var down = up - Scale(ku, tall); var lip = skull + Scale(ku, .150f) + Scale(Unit(low > .02f ? Scale(down, -1) : _pushed), .083f);
 
         // ---- Arms that are one arm: what one side gains the other one loses
         KappaJoints.Limb Arm(int s)
