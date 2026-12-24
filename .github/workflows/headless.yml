@@ -25,16 +25,45 @@ permissions:
 # DOTNET_ROOT a runner image may set, so mise never writes into a system directory.
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+  # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
+  SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run. Runs on main and tagged
-# releases are never cancelled. The literal prefix keeps the
-# two workflows apart when release.yml calls both in one run.
+# A newer commit on the same PR cancels the older run. Main runs one commit at a time: a run that
+# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
-  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      linux: ${{ steps.plan.outputs.linux }}
+      sdk-rebuild: ${{ steps.plan.outputs.sdk-rebuild }}
+      compatibility: ${{ steps.plan.outputs.compatibility }}
+      iteration: ${{ steps.plan.outputs.iteration }}
+      desktop: ${{ steps.plan.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - name: Choose the jobs
+        id: plan
+        run: dotnet run tests/ci.cs -- --plan $SINCE
+      - name: Validate roadmap documents and handoffs
+        run: |
+          dotnet run tools/roadmap.cs -- --check
+          dotnet run tests/roadmap-smoke.cs
+
   linux:
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -48,31 +77,36 @@ jobs:
           path: ~/.nuget/packages/mantis.wgpu-native
           key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
           enableCrossOsArchive: true
-      - name: Validate roadmap documents and handoffs
-        run: |
-          dotnet run tools/roadmap.cs -- --check
-          dotnet run tests/roadmap-smoke.cs
       - name: Check Blender reference tracking and safe reimport without Blender
         run: python3 -B tests/reimport-smoke.py
+      # The steps after the build do not need each other, so all of them run and one run shows every failure.
       - run: dotnet build -c Release
+        id: build
       - run: dotnet test -c Release --no-build
       - name: Verify the local tool without a display
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           dotnet pack src/Mantis.Cli -c Release --no-build -o artifacts/packages
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
-          dotnet tool run mantis run locked-gate --verify --expect-complete
+          dotnet tool run mantis run --project samples/LockedGate --verify --expect-complete
       # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the headless checks
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run tests/ci.cs -- headless
       - name: Check managed allocations over a full warm Threshold loop
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Measure rigid-body contact quality and cost
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 
   sdk-rebuild:
+    needs: plan
+    if: needs.plan.outputs.sdk-rebuild == 'true'
     outputs:
       kit-id: ${{ steps.upload.outputs.artifact-id }}
       kit-sha256: ${{ steps.kit.outputs.sha256 }}
@@ -139,6 +173,8 @@ jobs:
           if-no-files-found: warn
 
   compatibility:
+    needs: plan
+    if: needs.plan.outputs.compatibility == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -173,6 +209,8 @@ jobs:
   # commit and measures both on this one runner, interleaved, so the comparison does not depend on
   # which shared machine the job lands on. Every run also checks the agreed absolute ceilings.
   iteration:
+    needs: plan
+    if: needs.plan.outputs.iteration == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -232,6 +270,8 @@ jobs:
           retention-days: 90
 
   desktop:
+    needs: plan
+    if: needs.plan.outputs.desktop == 'true'
     strategy:
       fail-fast: false
       matrix:

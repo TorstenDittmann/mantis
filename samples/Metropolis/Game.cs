@@ -80,7 +80,7 @@ public sealed class ProjectGame : CommandGame
         Hour += Math.Clamp(18.24 + .5 * Rider.Progress - Hour, 0, .00038);
         _film.Step(this, _yaw, _pitch);
 
-        if ((int)(Rider.Now.Stride / .62f) != (int)(before / .62f)) Emit(new("step", "rider", $"{_steps++ % 2}"));
+        if ((int)(Rider.Now.Stride / .62f) != (int)(before / .62f)) Emit(new("step", "rider", $"{_steps++ % 6}"));
         int into = Life.Traffic.Tick % Town.ScrambleCycle;
         if (into < 9 * 60 && into % 75 == 20) Emit(new("call", "scramble", $"{into / 75 % 2}"));
         if (Rider.Mounted && _mountedAt == 0)
@@ -147,10 +147,10 @@ public sealed class ProjectGame : CommandGame
 
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind switch
     {
-        "step" => At(item.Reason == "0" ? Sounds.Step : Sounds.OtherStep, Rider.Now.Position, .35f),
-        "mounted" => At(Sounds.Key, Rider.Now.Position + Vector3.UnitY, .5f),
-        "arrived" => At(Sounds.Bell, _film.Pose.Eye, .3f, 6, 60),
-        "call" => At(item.Reason == "0" ? Sounds.Cuckoo : Sounds.Chirp, new(item.Reason == "0" ? 8 : -8, 2.4f, item.Reason == "0" ? 8 : -8), .3f, 5, 60),
+        "step" => At(Sounds.Steps[item.Reason![0] - '0'], Rider.Now.Position, .5f),
+        "mounted" => At(Sounds.Start, Rider.Now.Position + Vector3.UnitY, .5f),
+        "arrived" => At(Sounds.Horn, new(-160, 4, _film.Pose.Eye.Z + 60), .3f, 160, 900, group: AudioGroup.Ambience),
+        "call" => At(item.Reason == "0" ? Sounds.Cuckoo : Sounds.Chirp, new(item.Reason == "0" ? 8 : -8, 2.4f, item.Reason == "0" ? 8 : -8), .5f, 5, 60),
         _ => null
     };
 
@@ -159,14 +159,21 @@ public sealed class ProjectGame : CommandGame
         var eye = _film.Pose.Eye;
         // How much town there is around: the most at the scramble, none on the bridge.
         float town = Math.Clamp(1 - (Town.Quay + 30 - eye.Z) / 90, 0, 1), middle = 1 / (1 + new Vector2(eye.X, eye.Z - 10).LengthSquared() / 2500), full = MathF.Sqrt(Life.People.Length / 1000f);
-        loops.Add("crowd", At(Sounds.Crowd, eye + new Vector3(0, -1, -2), Math.Clamp(.75f * town * middle * full, 0, 1), 6, 80, group: AudioGroup.Ambience));
-        loops.Add("traffic", At(Sounds.Traffic, new(eye.X, 2, MathF.Min(eye.Z - 3, 0)), .55f * (.4f + .6f * town), 14, 160, group: AudioGroup.Ambience));
-        if (town < 1) loops.Add("sea", At(Sounds.Sea, new(eye.X - 12, 0, eye.Z), .6f * (1 - town), 12, 90, group: AudioGroup.Ambience));
+        void Bed(string name, SoundClip clip, float volume)
+        {
+            if (volume > .01f) loops.Add(name, new(clip, Volume: MathF.Min(1, volume), Group: AudioGroup.Ambience));
+        }
+        float people = town * middle * full;
+        Bed("street", Sounds.Street, .85f * people);
+        Bed("voices", Sounds.Voices, .95f * people);
+        Bed("crossing", Sounds.Crossing, .7f * town * middle);
+        Bed("avenue", Sounds.Avenue, .3f + .5f * town * (1 - .5f * middle));
+        Bed("pier", Sounds.Pier, .8f * (1 - town));
         if (!Rider.Mounted) return;
         float speed = MathF.Abs(Rider.Now.Speed);
         // An automatic clutch: the engine speeds up first, then stays at its best revolutions.
-        loops.Add("engine", At(Sounds.Engine, Rider.Now.Position + Vector3.UnitY * .5f, Rider.Done ? .12f : .4f, 2.5f, 60, .62f + .75f * MathF.Min(1, speed / 5) + .012f * speed));
-        if (speed > 4) loops.Add("wind", At(Sounds.Wind, eye, Math.Clamp((speed - 4) / 22, 0, .5f), 2, 20, group: AudioGroup.Ambience));
+        loops.Add("engine", At(Sounds.Scooter, Rider.Now.Position + Vector3.UnitY * .5f, Rider.Done ? .25f : .9f, 4, 80, .5f + .5f * MathF.Min(1, speed / 5) + .01f * speed));
+        if (speed > 4) Bed("wind", Sounds.Wind, Math.Clamp((speed - 4) / 22, 0, .6f));
     }
 
     /// <summary>The street, the avenue at dusk and the bridge at night use everything there is to load.</summary>

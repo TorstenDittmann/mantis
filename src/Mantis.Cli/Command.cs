@@ -2,8 +2,6 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
-using Mantis.Core;
-using Mantis.LockedGate;
 
 namespace Mantis.Cli;
 
@@ -35,35 +33,28 @@ public static class Command
           mantis capture --project DIR --out FILE.png [--tick N] [--quality PRESET] [--pass NAME] [--x X --y Y]
                          [--draw all|colliders,contacts,joints,navmesh,routes,sight,sounds,lights,shapes]
           mantis step --from TRACE --tick N [--by M]
-          mantis run [locked-gate] [--until TICK] [--delay TICKS] [--replay FILE]
-                     [--stop EVENT] [--save PATH] [--verify] [--expect-complete] [--json | --trace]
           mantis compare BEFORE AFTER
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
                       [--player N] [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
                       [--trace FILE.json] [--draw VIEWS] [--join INVITATION]
-          mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
                           [--audio FILE.wav] [--draw VIEWS]
-          mantis capture [locked-gate|breach] --out FILE.png [--tick N] [--view 2d|3d] [--from TRACE]
-          mantis benchmark [--actors 100|1000] [--full] [--baseline FILE]
-          mantis benchmark locked-gate|breach|tiles [--frames N] [--scale 1..8] [--view 2d|3d]
           mantis review BEFORE.json AFTER.json --out DIR [--tick N] [--view 2d|3d] [--web DIR]
                         [--before-pick FILE --after-pick FILE] [--project DIR]
-          mantis export web --out DIR [--aot|--no-aot] [--assets files|embedded|packs]
+          mantis export web --project DIR --out DIR [--aot|--no-aot] [--assets files|embedded|packs]
           mantis export desktop --project DIR --out DIR [--target all|RID,...] [--archive] [--assets embedded|packs]
           mantis live --project DIR [--port N]
           mantis live --project DIR --out DIR [--update FILE] [--note TEXT]
-          mantis mcp [--project DIR]
+          mantis mcp --project DIR
 
-        Use --project DIR with play, capture, benchmark and export web for custom games.
-        The CLI recognizes Game.csproj in the current directory. MCP requires explicit opt-in.
+        Without --project, the CLI uses the Game.csproj of the current directory. MCP requires explicit opt-in.
         A game-owned host, a folder with one executable project on Mantis.Native, takes prepare, finishes,
         check (its assets, without building or running it), play --watch (its own arguments, --watch replaced
         by --reload SIGNAL) and export desktop.
         Only build projects you trust. Trace commands work without project source.
 
-        Replay the built-in inputs or a JSON array of {"tick":30,"input":"use"} entries.
+        Runs replay the game's own inputs, or with --replay a JSON array of {"tick":30,"input":"use"} entries.
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --join             Enter an online room with the invitation its server printed.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
@@ -75,7 +66,6 @@ public static class Command
                            Single-file --save and --trace support up to tick 36000.
         --windowed         Benchmark the replay in real time in a window instead of one frame per tick offscreen.
         --trace FILE       Write where the time of the frames around the slowest ones went.
-        --delay            Ticks between using the key and moving through the gate.
         --stop             Stop after the first matching event, e.g. gate-opened.
         --before-png FILE  Include a native capture of the earlier run in a review.
         --after-png FILE   Include a native capture of the newer run in a review.
@@ -107,7 +97,6 @@ public static class Command
     internal static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        Converters = { new EnumNameConverter<GateInput>(), new EnumNameConverter<GatePhase>(), new EnumNameConverter<KeyStatus>() },
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
@@ -143,33 +132,19 @@ public static class Command
                 case [] or ["--help"] or ["-h"] or ["help"] or ["run", "--help"]:
                     output.WriteLine(Help);
                     return 0;
-                case ["run", .. var options]:
-                    return Run(options, output, error);
-                case ["mcp"]:
-                    return AgentServer.Serve(Console.In, output, error);
                 case ["step", .. var step]:
-                    int from = Array.IndexOf(step, "--from");
-                    return Step.Execute(step, output, from >= 0 && from + 1 < step.Length && ProjectTrace.IsProject(step[from + 1]));
+                    return Step.Execute(step, output);
                 case ["review", .. var review]:
-                    if (review.Length >= 2 && ProjectTrace.IsProject(review[0]))
-                        return ReviewPage.ExecuteProject(review, output);
                     return ReviewPage.Execute(review, output);
-                case ["benchmark", .. var bench] when bench.Length == 0 || bench[0].StartsWith("--", StringComparison.Ordinal):
-                    return Mantis.Benchmarks.TileBenchmark.Execute(bench, output, error);
-                case ["capture" or "play" or "benchmark" or "export", ..]:
-                    return Hosts.Execute(args, output, error);
                 case ["inspect", var file, var id, "--tick", var tick]:
-                    if (ProjectTrace.IsProject(file))
-                        return ProjectTrace.Read(file).Inspect(id, Number(tick, 0, Mantis.Game.TraceArchive.MaxTick, "--tick"), output);
-                    return Inspector.Inspect(ReadRun(file), id, Number(tick, 0, Headless.MaxTick, "--tick"), output);
+                    return ProjectTrace.Read(file).Inspect(id, Number(tick, 0, Mantis.Game.TraceArchive.MaxTick, "--tick"), output);
                 case ["compare", var before, var after]:
-                    if (ProjectTrace.IsProject(before))
-                    {
-                        var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
-                        output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
-                        return change == null ? 0 : 1;
-                    }
-                    return Compare(ReadRun(before).Frames!, ReadRun(after).Frames!, output);
+                    var change = ProjectTrace.Difference(ProjectTrace.Read(before), ProjectTrace.Read(after));
+                    output.WriteLine(JsonSerializer.Serialize(new { equal = change == null, difference = change }));
+                    return change == null ? 0 : 1;
+                case ["run" or "play" or "capture" or "benchmark" or "sequence" or "export" or "mcp" or "check" or "audit" or "pick" or "bookmark" or "bake" or "live", ..]:
+                    throw new ArgumentException($"No game to {args[0]}. Add --project DIR or start in a folder with a Game.csproj. " +
+                        "Create one with 'mantis new DIR', or try samples/LockedGate in the engine's repository.");
                 default:
                     throw new ArgumentException("Invalid command or arguments. See --help.");
             }
@@ -181,144 +156,7 @@ public static class Command
         }
     }
 
-    private static int Run(string[] args, TextWriter output, TextWriter error)
-    {
-        int delay = GateGame.DefaultDelay;
-        int? until = null;
-        string? path = null, save = null, stop = null;
-        bool json = false, trace = false, verify = false, expectComplete = false;
-        var seen = new HashSet<string>();
-        for (int i = args.FirstOrDefault() == Headless.Scenario ? 1 : 0; i < args.Length; i++)
-        {
-            string option = args[i];
-            if (!seen.Add(option))
-                throw new ArgumentException($"Repeated option '{option}'.");
-
-            switch (option)
-            {
-                case "--stop": stop = Next(); break;
-                case "--save": save = Next(); break;
-                case "--json": json = true; break;
-                case "--trace": trace = true; break;
-                case "--verify": verify = true; break;
-                case "--expect-complete": expectComplete = true; break;
-                case "--until": until = Number(Next(), 0, Headless.MaxTick, option); break;
-                case "--delay": delay = Number(Next(), 1, 1_000_000, option); break;
-                case "--replay": path = Next(); break;
-                default: throw new ArgumentException($"Unknown option or scenario '{option}'. See --help.");
-            }
-
-            string Next() => ++i < args.Length && !args[i].StartsWith("--", StringComparison.Ordinal)
-                ? args[i] : throw new ArgumentException($"Missing value for {option}.");
-        }
-
-        if (json && trace)
-            throw new ArgumentException("Choose either --json or --trace.");
-
-        var replay = ReadReplay(path);
-        int end = until ?? replay.LastTick;
-        var result = Headless.Run(replay, delay, end, trace || verify || save is not null, stop);
-        if (verify)
-        {
-            var repeat = Headless.Run(replay, delay, end, record: true, stop);
-            if (Comparison.FirstDifference(result.Frames!, repeat.Frames!) is { } difference)
-            {
-                output.WriteLine(JsonSerializer.Serialize(new { verified = false, difference }, Json));
-                return 1;
-            }
-        }
-
-        result = result with { Verified = verify };
-        if (save is not null)
-        {
-            using var stream = new FileStream(save, FileMode.CreateNew, FileAccess.Write);
-            JsonSerializer.Serialize(stream, result, Json);
-        }
-
-        if (json || trace)
-            output.WriteLine(JsonSerializer.Serialize(result with { Frames = trace ? result.Frames : null }, Json));
-        else
-            Print(result, verify, output);
-
-        if (stop is not null && !result.RecentEvents.Any(e => e.Tick == result.Tick && e.Event.Kind == stop))
-        {
-            error.WriteLine($"mantis: event '{stop}' did not occur by tick {result.Tick}.");
-            return 1;
-        }
-
-        if (expectComplete && !result.State.Completed)
-        {
-            error.WriteLine($"mantis: expected completion by tick {end}, player at ({result.State.X}, {result.State.Y}).");
-            return 1;
-        }
-        return 0;
-    }
-
     private static int Number(string value, int min, int max, string option) =>
         int.TryParse(value, out int n) && n >= min && n <= max
             ? n : throw new ArgumentException($"{option} expects an integer from {min} to {max}.");
-
-    internal static Replay<GateInput> ReadReplay(string? path)
-    {
-        if (path is null) return GateSession.Reference;
-        using var stream = File.OpenRead(path);
-        var inputs = JsonSerializer.Deserialize<ScheduledInput<GateInput>[]>(stream, Json)
-            ?? throw new JsonException("Expected a JSON array of inputs.");
-        var replay = new Replay<GateInput>(inputs);
-        if (replay.LastTick > Headless.MaxTick)
-            throw new ArgumentException($"Replay exceeds {Headless.MaxTick} ticks.");
-        return replay;
-    }
-
-    internal static RunResult ReadRun(string path)
-    {
-        using var stream = File.OpenRead(path);
-        var run = JsonSerializer.Deserialize<RunResult>(stream, Json);
-        if (run is not
-            {
-                Scenario: Headless.Scenario, TicksPerSecond: GateGame.TicksPerSecond,
-                Tick: >= 0 and <= Headless.MaxTick, Delay: >= 1 and <= 1_000_000, Frames: { Length: > 0 } frames
-            }
-            || frames.Length - 1 != run.Tick || frames[^1].State != run.State)
-            throw new JsonException($"Expected a complete locked-gate --trace in '{path}'.");
-
-        for (int i = 0; i < frames.Length; i++)
-            if (frames[i].Tick != i)
-                throw new JsonException($"Missing or out-of-order tick {i} in '{path}'.");
-        return run;
-    }
-
-    private static int Compare(Frame[] before, Frame[] after, TextWriter output)
-    {
-        var difference = Comparison.FirstDifference(before, after);
-        output.WriteLine(JsonSerializer.Serialize(new { equal = difference is null, difference }, Json));
-        return difference is null ? 0 : 1;
-    }
-
-    private static void Print(RunResult run, bool verified, TextWriter output)
-    {
-        var state = run.State;
-        output.WriteLine($"Mantis · {run.Scenario} · tick {run.Tick} · {(state.Completed ? "complete" : "in progress")}");
-        for (int y = 0; y < GateMap.Height; y++)
-        {
-            for (int x = 0; x < GateMap.Width; x++)
-            {
-                char tile = GateMap.TileAt(x, y) switch
-                {
-                    'P' => '.',
-                    'G' when state.Gate == GatePhase.Open => '.',
-                    'K' when state.Key != KeyStatus.OnFloor => '.',
-                    var cell => cell
-                };
-                output.Write((state.X, state.Y) == (x, y) ? 'P' : tile);
-            }
-            output.WriteLine();
-        }
-        string schedule = state.OpensAt is int opensAt ? $" (open from tick {opensAt})" : "";
-        output.WriteLine($"Player ({state.X}, {state.Y}) · key {state.Key} · gate {state.Gate}{schedule}");
-        foreach (var (tick, item) in run.RecentEvents)
-            output.WriteLine($"{tick,5}  {item.Kind,-16} {item.ObjectId}{(item.Reason is null ? "" : $" ({item.Reason})")}");
-        if (verified)
-            output.WriteLine($"Verified ticks 0–{run.Tick} against a second run.");
-    }
 }

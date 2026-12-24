@@ -339,5 +339,8 @@ public sealed class ProjectGame : Game
 
     private View? _view;
     public override IEnumerable<ImpostorBake> ImpostorBakes() => [Plants.FarPine, .. Plants.Kinds.Where(k => !k.Blooms).Select(Plants.Far)];
+    /// <summary>Hosts prepare the first snow and the first rain while loading. Their shaders are half of the game's.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect) => new[] { 140, 1370 }.Select(tick => (_view ??= new(this)).Draw(this, 1, aspect, tick));
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect, TickAt(blend));
 }

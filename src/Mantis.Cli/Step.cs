@@ -5,7 +5,7 @@ namespace Mantis.Cli;
 /// <summary>Read an interval (fromTick, tick] without re-running the game.</summary>
 internal static class Step
 {
-    public static int Execute(string[] args, TextWriter output, bool project = false)
+    public static int Execute(string[] args, TextWriter output)
     {
         const string usage = "Expected step --from TRACE --tick N [--by M].";
         var options = new Dictionary<string, string>();
@@ -28,47 +28,24 @@ internal static class Step
             return fromTick + Math.Min(by, last - fromTick);
         }
 
-        if (project)
+        var run = ProjectTrace.Read(path);
+        int tick = Destination(run.Tick);
+        var frame = run.Frame(tick);
+        var events = Enumerable.Range(fromTick + 1, tick - fromTick)
+            .SelectMany(t => run.Frame(t)["events"]!.AsArray().Select(item => new { tick = t, @event = item }));
+        output.WriteLine(JsonSerializer.Serialize(new
         {
-            var run = ProjectTrace.Read(path);
-            int tick = Destination(run.Tick);
-            var frame = run.Frame(tick);
-            var events = Enumerable.Range(fromTick + 1, tick - fromTick)
-                .SelectMany(t => run.Frame(t)["events"]!.AsArray().Select(item => new { tick = t, @event = item }));
-            output.WriteLine(JsonSerializer.Serialize(new
-            {
-                run.RunId,
-                run.Scenario,
-                run.Build,
-                run.Seed,
-                fromTick,
-                tick,
-                input = frame["input"],
-                state = frame["state"],
-                completed = frame["completed"],
-                events
-            }, Command.Json));
-        }
-        else
-        {
-            var run = Command.ReadRun(path);
-            int tick = Destination(run.Tick);
-            var frames = run.Frames!;
-            var state = frames[tick].State;
-            var events = Enumerable.Range(fromTick + 1, tick - fromTick)
-                .SelectMany(t => frames[t].Events.Select(item => new TimedEvent(t, item)));
-            output.WriteLine(JsonSerializer.Serialize(new
-            {
-                run.RunId,
-                run.Scenario,
-                run.Build,
-                fromTick,
-                tick,
-                state,
-                state.Completed,
-                events
-            }, Command.Json));
-        }
+            run.RunId,
+            run.Scenario,
+            run.Build,
+            run.Seed,
+            fromTick,
+            tick,
+            input = frame["input"],
+            state = frame["state"],
+            completed = frame["completed"],
+            events
+        }, Command.Json));
         return 0;
     }
 }

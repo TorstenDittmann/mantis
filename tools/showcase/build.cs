@@ -22,9 +22,9 @@ for (var i = 0; i < args.Length; i++)
             return 2;
     }
 }
-var games = new List<(string Slug, string? Project)> { ("breakwater", "Breakwater"), ("starfall", "Starfall") };
+var games = new List<(string Slug, string Project)> { ("breakwater", "Breakwater"), ("starfall", "Starfall") };
 if (gate)
-    games.Add(("locked-gate", null));
+    games.Add(("locked-gate", "LockedGate"));
 
 if (Path.Exists(output))
     return Fail($"Choose a new --out directory. {output} already exists.");
@@ -46,10 +46,8 @@ try
 {
     foreach (var (slug, project) in games)
     {
-        Console.WriteLine($"Exporting {project ?? "The Locked Gate"}…");
-        List<string> command = [cli, "export", "web", "--out", Path.Combine(site, slug)];
-        if (project is not null)
-            command.AddRange(["--project", Path.Combine(root, "samples", project)]);
+        Console.WriteLine($"Exporting {project}…");
+        string[] command = [cli, "export", "web", "--out", Path.Combine(site, slug), "--project", Path.Combine(root, "samples", project)];
         var start = new ProcessStartInfo("dotnet", command) { WorkingDirectory = root, RedirectStandardOutput = true };
         foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" })
             start.Environment.Remove(name);
