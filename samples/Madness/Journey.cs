@@ -146,9 +146,9 @@ internal sealed class Journey
     public const float Shuts = 11, Ends = Shuts + 12;
     private void End(bool yes)
     {
-        // A press lets the hand finish. Nothing can be pressed after that.
-        if (Age < _writes) { if (yes && Age > Least) { Notes.Finish(); _writes = Age; } return; } int gone = Age - _writes;
-        if (gone == (int)(Shuts * 60) + 78) world.Say("shut", world.Hero.Eye, who: "page"); if (gone == (int)(Shuts * 60) + 252) world.Say("lamp-out", world.Hero.Eye, who: "page"); if (gone == (int)(Shuts * 60) + 400) world.Say("drill-far", world.Hero.Eye, who: "page");
+        // A press lets the hand finish. Nothing can be pressed after that. A clap comes a moment after its cue, and so does the breath that puts out the lamp.
+        if (Age < _writes) { if (yes && Age > Least) { Notes.Finish(); _writes = Age; } else if (Age > 60 && Age % 84 == 0) Say("write"); return; } int gone = Age - _writes, shut = gone - (int)(Shuts * 60);
+        if (gone == 150) Say("frost"); if (shut == 72) Say("shut"); if (shut == 228) Say("lamp-out"); if (shut == 432) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
     }
 
     /// <summary>What presses the buttons when the game plays by itself.</summary>
