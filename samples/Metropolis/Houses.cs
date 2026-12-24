@@ -594,7 +594,7 @@ internal static class Houses
             for (int i = 0; i < n; i++)
             {
                 float t = (float)i / n;
-                k.Box("cloth", x0 + .15f, head - .02f - .5f * t, 1.15f * t, x1 - .15f, head + .02f - .5f * t, 1.15f * (t + 1f / n) + .01f, cloth, "b");
+                k.Box("cloth", x0 + .15f, head - .04f - .5f * (t + 1f / n), 1.15f * t, x1 - .15f, head + .02f - .5f * t, 1.15f * (t + 1f / n) + .01f, cloth, "b");
             }
             if (k.Fine) for (float x = x0 + .15f; x < x1 - .2f; x += .3f) k.Box("cloth", x, head - .72f, 1.13f, Min(x + .29f, x1 - .15f), head - .42f, 1.15f, (int)(x * 3.334f) % 2 == 0 ? cloth : new(.8f, .76f, .68f, 1), "");
         }
