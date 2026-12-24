@@ -67,7 +67,7 @@ Three textures hold sRGB color and coverage, the normal, depth and thinness, and
 
 The defaults take 9 MB for a wide tree and half of that for one twice as high as it is wide.
 
-A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines.
+A bake runs on the CPU, so it cannot run a [surface function](surface-shaders.md). It starts from the factors, the vertex color, the base color map with its cutout and the occlusion map. Repeat in `Shade` what the function adds, except the instance color. [Ridgeway](../samples/Ridgeway/Plants.cs) does this for its pines and broadleaf trees.
 
 ## What it saves
 
