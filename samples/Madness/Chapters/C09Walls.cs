@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Inside the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -18, Mist = .05f };
-    public override string[] Packs => ["deep", "c09"];
+    public override string[] Packs => ["deep", "carvings", "c09"];
 
     // Rooms ten metres square and six high in a row to the north, a ramp down, and the school: 200 feet square and 60 high.
     private const float Wide = 9.2f, High = 6.1f; private static readonly string[] Histories = ["coming", "rebellion", "wars", "cold"];
@@ -40,7 +40,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {
         w.Play("wonder", .3f + i * .15f); w.Speak(Lines09.Before[i]); var wall = Wall(i); var stand = wall + (i < 3 ? new Vector3(i % 2 == 0 ? -2.4f : 2.4f, 0, 0) : new(0, 0, 3)); w.Aim(i < 3 ? "Go on, and leave paper behind you" : "Go down into the great hall", stand with { Y = Middle(i).Y }, way: i < 3 ? [Middle(i) + new Vector3(0, 0, 3)] : [Middle(3) + new Vector3(0, 0, 20)]);
-        yield return w.Near(stand with { Y = Middle(i).Y }, 2); w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return w.Done("carving"); w.Be(new Remember(Histories[i])); yield return w.Walking(); w.Speak(Lines09.After[i]); yield return w.Hush();
+        yield return w.Near(stand with { Y = Middle(i).Y }, 2); w.Level.Add(new("carving", wall, "Hold the light to the carving") { Hold = .8f, Grip = "touch", Reach = 4.2f }); w.Aim("Hold the light to the carving", handle: "carving"); yield return w.Done("carving"); w.Be(new Remember(Histories[i], wall)); yield return w.Walking(); w.Speak(Lines09.After[i]); yield return w.Hush();
         if (i < 2) { var next = Middle(i + 1) + new Vector3(0, 0, 5.4f); w.Aim("Go on, and leave paper behind you", next, way: [Middle(i) + new Vector3(0, 0, -3)]); yield return w.Near(next, 1.4f); }
         if (i == 2) { var down = new Vector3(0, -9, -80); w.Aim("Follow the ramp down", down, way: [Middle(2) + new Vector3(0, 0, -3), new(0, 0, -42)]); yield return w.Near(down, 2); }
     }

@@ -20,8 +20,5 @@ internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern
         var set = w.Level.On(0, -2.4f) + new Vector3(0, 1.3f, 0); w.Aim("Try to reach Lake", set); yield return w.Near(set, 2.4f); w.Speak(Lines05.Call); w.Be(new Job("Turn the dial", set, 14, "static")); yield return w.Walking(); w.Speak(Lines05.Nothing, Lines05.Go); yield return w.Hush();
         var plane = w.Level.On(27, -2); w.Aim("Go to the plane", plane, way: [w.Level.On(0, 8), w.Level.On(24, 8)]); yield return w.Near(plane, 3);
     }
-    private static IEnumerable<Func<bool>> Northwest(World w)
-    {
-        w.Play("awe", .5f); w.Be(new Fly([w.Level.On(30, 0) + new Vector3(0, 2, 0), new(30, 60, -900), new(-400, 1400, -5000), new(-900, 2200, -11000), new(-300, 1900, -17000), new(0, 1500, -20000)], 150), cut: true); w.Blow(w.Air with { Wind = new(18, 8), Gusts = .9f, Cloud = .7f }, 30); w.Aim("Fly northwest", new(0, 1500, -20000)); w.Speak(Lines05.Flight, Lines05.Mirage, Lines05.Mirage2); yield return w.Walking();
-    }
+    private static IEnumerable<Func<bool>> Northwest(World w) => Flights.Gales(w);
 }
