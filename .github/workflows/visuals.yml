@@ -353,6 +353,9 @@ jobs:
       - name: Repeat fast moving contacts in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/physics-web-smoke.cs
+      - name: Build every shape in WebAssembly and roll a ball down a swept gutter
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/solids-smoke.cs
       - name: Replay every rigid-body stress scene in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/rigid-stress-web-smoke.cs
