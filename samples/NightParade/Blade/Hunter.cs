@@ -256,7 +256,7 @@ internal sealed class Hunter(ProjectGame game)
             : _broken > 0 || Act == Act.Reel ? (Strokes.Reel, .42f)
             : Act == Act.Held ? Ticks < 7 && _stabs > 0 ? (Strokes.Stab, .62f) : (Strokes.Held, .5f)
             : Act == Act.Down ? (Strokes.Down, .2f)
-            : Seated ? (Strokes.Seated, .3f)
+            : Seated ? game.MayStab ? (Strokes.Seated, .3f) : (Strokes.Lap, .2f)
             : up ? (Strokes.Ready, .34f) : (Strokes.Low, .2f);
         (Sword, _speed) = Strokes.Swing(Sword, _speed, to, quick);
     }

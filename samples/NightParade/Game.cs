@@ -15,6 +15,8 @@ internal enum Verdict { None, Killed, Bound, Settled }
 public sealed partial class ProjectGame : MenuGame
 {
     public override string Title => "Night Parade";
+    /// <summary>Flat pictures of things that stand far away. `mantis bake` makes them ahead of time, and without it the game does when it starts.</summary>
+    public override IEnumerable<ImpostorBake> ImpostorBakes() => Woods.Impostors(Assets.Load(typeof(ProjectGame).Assembly));
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
@@ -121,7 +123,7 @@ public sealed partial class ProjectGame : MenuGame
         {
             Hunter.Place(Valley.Litter, new(0, 0, -1)); Hunter.Seated = true;
             Ape.Place(new(-3, 0, -17), new(0, 0, 1), Mood.Prowl);
-            _sprung = false;
+            _sprung = false; Settle();
             return;
         }
         for (int i = 0; i < Ape.Hurt.Length; i++) Ape.Hurt[i] = (float)(double)from["hurt"]![i]!;
@@ -173,7 +175,7 @@ public sealed partial class ProjectGame : MenuGame
         if (Chapter == Chapter.Page) { Leave(input); Listen(); return; }
         Choose();
 
-        Hunter.Tick(Reading ? default : input);
+        Hunter.Tick(Reading ? default : Still(input));
         if (!Reading && _down == 0) Hands(input);
         if (Chapter == Chapter.Litter) Prowl(); else for (int i = 0; i < Foes.Count; i++) Foes[i].Tick();
         for (int i = 0; i < Foes.Count; i++) Foes[i].Touch();
@@ -227,37 +229,6 @@ public sealed partial class ProjectGame : MenuGame
     }
 
     // ---------------------------------------------------------------- the litter
-
-    internal Vector3 Sniff(int n)
-    {
-        // Not from where you expect it, and never the same three sides in the next hunt.
-        int turn = (int)(SeededNoise.Hash(Hunt, Falls, 5) % 2) == 0 ? 1 : -1;
-        var (s, c) = SinCos(n switch { 0 => -.75 * turn, 1 => 1.15 * turn, _ => -.1 });
-        return new(s, 0, -c);
-    }
-
-    private void Prowl()
-    {
-        if (Deep >= 0) { Pierced(); return; }
-        // It comes out of the wood, noses round the litter and stops three times. Then it has had enough.
-        int stop = Since < 520 ? 0 : Since < 830 ? 1 : 2;
-        bool near = Since is > 330 and < 500 || Since is > 640 and < 810 || Since > 960;
-        var side = Sniff(stop);
-        var now = Unit(Flat(Ape.Feet));
-        float far = Length(Flat(Ape.Feet)), want = near ? 2.05f : 2.7f;
-        var way = Exact.Turn(now, side, .016f);
-        far = far > 2.8f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
-        var old = Ape.Feet;
-        Ape.Feet = Ground.On(Scale(way, far));
-        Ape.Tick();
-        Ape.Ahead = Scale(way, -1);
-        if (Far(old, Ape.Feet) > .012f && Since % 24 == 0) Cue("tread", Ape.Feet, .8f);
-        if (near && Since % 48 == 0) Cue("breath", Ape.Head, 1);
-        if (Since == 300) Tell("It is looking for the bride. Stab when you can see it. [fire]", 300);
-        // A blade through the slats that finds nothing tells it enough.
-        if (Hunter.Act == Act.Recover && Hunter.Ticks == 2 && !Stabbed) { Cue("roar", Ape.Head); Tear(false); }
-        else if (Since > 1200) { Hunter.Health -= 15; Cue("roar", Ape.Head, 1.2f); Tear(false); Tell("You waited too long."); }
-    }
 
     /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
     internal const int Screams = 16, Comes = 30, Tears = 52;
