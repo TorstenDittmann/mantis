@@ -12,6 +12,8 @@
 - The water that hits the ship is new as well. The bow throws sheets that drift with the wind and hit the windows, the wipers clear them, and waves stand over the rail, break onto the deck and drain.
 - Scripts build all models from CC0 scans and all sounds from CC0 recordings. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
 
+- [Web/release.cs](../../samples/Storm/Web/release.cs) builds a page for players, with a start screen and without the replay and debug controls. It is [live](https://insightful-wave-f9f9.yeet.page).
+
 ```sh
 dotnet run -c Release tests/storm-smoke.cs
 ```

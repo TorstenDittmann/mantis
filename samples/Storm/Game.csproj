@@ -9,6 +9,7 @@
   </PropertyGroup>
   <Import Project="Mantis.local.props" Condition="'$(MantisRoot)' == '' and Exists('Mantis.local.props')" />
   <ItemGroup>
+    <Compile Remove="Web/**/*.cs" />
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>

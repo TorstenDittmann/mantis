@@ -4,6 +4,8 @@
 
 [![Lightning strikes ahead of a container ship at night, seen from the bridge](../../docs/storm.jpg)](View.cs)
 
+[Play it in the browser](https://insightful-wave-f9f9.yeet.page), which needs WebGPU.
+
 You are the captain of the container ship Petrel. An island is running out of water and medicine, and a hurricane lies in between. Sail into it at night and bring 376 containers across, in first person, in about seven minutes. How many arrive is your score.
 
 Keep the bow in the waves. When they catch the ship from the side, she rolls, the lashings wear out and whole stacks go over the side. On the way you meet:
@@ -33,7 +35,7 @@ mantis export web --project samples/Storm --out artifacts/storm
 dotnet run -c Release tests/storm-smoke.cs -- --headless
 ```
 
-`run`, `inspect` and the headless test need no GPU, window or sound device.
+`run`, `inspect` and the headless test need no GPU, window or sound device. `dotnet run samples/Storm/Web/release.cs -- artifacts/storm` builds the page that players get, with a start screen and without the replay and debug controls.
 
 | Action | Key |
 | --- | --- |
