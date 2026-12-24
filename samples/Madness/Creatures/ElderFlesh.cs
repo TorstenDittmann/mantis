@@ -89,6 +89,12 @@ internal sealed class ElderFlesh
         }
     }
 
+    /// <summary>A skin that <see cref="Sculpt"/> made.</summary>
+    public void Clay(Sculpt clay, (Vector3[] At, Vector3[] Normal, uint[] Faces) skin, Func<Vector3, Vector3, Vector4> paint)
+    {
+        uint first = (uint)_vertices.Count; for (int i = 0; i < skin.At.Length; i++) { var p = skin.At[i]; _vertices.Add(new(p, skin.Normal[i], paint(p, skin.Normal[i]), new(p.Z, p.Y))); _weights.Add(Weigh(clay.At(p).Hold)); } foreach (uint i in skin.Faces) _indices.Add(first + i);
+    }
+
     /// <param name="bind">Where each bone is in the bind pose.</param>
     public SkinPart Part(string name, ShaderMaterial look, Func<int, Matrix4x4> bind)
     {
