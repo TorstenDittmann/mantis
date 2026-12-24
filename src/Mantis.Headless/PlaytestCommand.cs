@@ -44,6 +44,14 @@ internal static class PlaytestCommand
         if (last < 1) faults.Add(new("noReplay", PlaytestFault.Fault, null, "The game has no recorded inputs, so there is nothing to play.",
             "Return the inputs of a complete run from Replay or CommandReplay. See docs/replay.md."));
 
+        // Every host that a player sees runs this before the first tick, so what it prepares is no hitch during play.
+        try
+        {
+            game.Output = new(1280, 720);
+            foreach (float _ in game.Loading()) { }
+        }
+        catch (Exception e) { faults.Add(PlaytestFault.Loading(e)); }
+
         var ticks = new double[last + 1];
         var calls = new double[last + 1];
         var sound = new PlaytestSound(game);
@@ -95,7 +103,7 @@ internal static class PlaytestCommand
 
         double[] sorted = [.. ticks.Skip(1).Take(reached).Order()];
         Slow("slowTicks", "Ticks", "the simulation", ticks, "Profile with mantis benchmark --headless. Spread the work over several ticks, or search less often.");
-        Slow("slowSoundCalls", "SoundFor, SpatialSoundFor or Loops", "naming sounds", calls, "Load every clip once, before play, and keep it in a field. The first use of a clip that is loaded or built late stops the game for a moment.");
+        Slow("slowSoundCalls", "SoundFor, SpatialSoundFor or Loops", "naming sounds", calls, "Load every clip once and keep it in a field, and decode it with Preload in Loading. The first use of a clip that is not ready stops the game for a moment. See docs/audio.md.");
         void Slow(string code, string what, string where, double[] ms, string fix)
         {
             int[] over = [.. Enumerable.Range(1, reached).Where(t => ms[t] > TickBudgetMs / 2).OrderByDescending(t => ms[t])];

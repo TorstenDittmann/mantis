@@ -136,7 +136,9 @@ internal sealed partial class GameProject
 
     private static void Take(JsonObject part, List<JsonNode> faults)
     {
-        foreach (var fault in part["faults"]!.AsArray()) faults.Add(fault!.DeepClone());
+        foreach (var fault in part["faults"]!.AsArray())
+            // Two hosts can meet the same error in Loading.
+            if ((string?)fault!["code"] != "loadingCrash" || !faults.Exists(f => (string?)f["message"] == (string?)fault["message"])) faults.Add(fault.DeepClone());
     }
 
     private static JsonObject Without(JsonObject report, params string[] names)
