@@ -39,6 +39,20 @@ Things that we add belong to the same world: what a shoggoth **sheds** crawls by
 - **Dying costs little.** A beat is two to six minutes long, and you come back at its start.
 - **Blood and wounds, yes. The camp's dead with restraint:** what was done to them is told by traces, cloth, tools and Danforth's face. We show less than the player imagines.
 
+## Fun before beauty
+
+On 24 December Torsten said about Hush, our last horror game: **"graphics look nice, game is kinda meh"**. The reasons: you only fetched keys, you mostly waited, the good toys were optional, and little was at stake when you were caught. This game must not get that verdict. A beat has to be fun in grey boxes before anybody makes it beautiful.
+
+1. **The player acts, the world answers.** "Go there and press F" is not a beat. While he goes there, something has to be decided, risked or mastered.
+2. **Waiting is never the best move.** Whoever stands still gets cold, is found, loses somebody or runs out of light. A hiding place holds for seconds, not for minutes.
+3. **The good toys are the game.** A beat is built around a tool, a weapon or a place that you must use, and later beats ask for two of them together: a flare and petrol, a rope and a falling bridge, a dead penguin and the dark.
+4. **Something turns halfway.** What worked in the first half of a beat stops working in the second.
+5. **Two ways at least** through every fight and every danger, and a good player looks clearly better than a lucky one: fewer rounds, nobody lost, more found.
+6. **Something is at stake that you like.** Men and dogs who fall stay dead for the rest of the game, and people talk about it. Rounds, paper, batteries and warmth go with you into the next chapter. Yet a new try starts within ten seconds.
+7. **A new idea every two minutes.** `Art/play.cs` prints the longest stretch in which nothing happened but walking. More than 20 seconds need a reason.
+
+When you merge a beat, answer four questions in the pull request: What does the player decide? What can go wrong? What changes halfway? What does a good player do differently? If an answer is weak, change the beat before you polish it.
+
 ## The look
 
 A film about an expedition in 1931, shot in the coldest light on earth. First person all the way.
@@ -127,4 +141,4 @@ Everything already plays from the first chapter to the last with grey boxes. Rep
 - Do not start other agents or workflows of your own unless Torsten asks for it.
 - Every commit ends with `Co-Authored-By: Torsten Dittmann <1759475+TorstenDittmann@users.noreply.github.com>`.
 - Show Torsten pictures, clips or sounds in your thread when something is worth seeing, in a few plain sentences, and not for every step. When he answers in your thread, his word wins over this file. Tell the lead if it changes something for others.
-- Tools for a fresh container: `/mnt/project-files/madness/setup.sh` and `look.sh`.
+- Tools for a fresh container are in `/mnt/project-files/madness/`: `setup.sh`, `look.sh` for single pictures, and `watch.sh` for a sheet of pictures from a stretch that the game plays by itself. `threads.md` names all threads, so that you can write to each other.

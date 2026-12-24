@@ -1,5 +1,5 @@
 #!/usr/bin/env dotnet
-// Play the game without a picture, by the goals of its chapters, and report how long every beat takes and where the player gets stuck.
+// Play the game without a picture, by the goals of its chapters, and report how long every beat takes, where nothing happens but walking, and where the player gets stuck.
 // Usage: dotnet run samples/Madness/Art/play.cs -- [CHAPTER[:BEAT]] ... [--minutes N]     Without a chapter it plays all fourteen, each from its start.
 #:property PublishAot=false
 #:property AssemblyName=play
@@ -15,13 +15,16 @@ Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max
 {
     var watch = Stopwatch.StartNew(); var world = new World(); var journey = new Journey(world); var lines = new List<string>(); string? wrong = null;
     try { journey.Reset(stage); } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
-    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; lines.Add($"{number,2} {world.Chapter.Title}");
+    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0, last = 0, dull = 0; string dullAt = ""; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; lines.Add($"{number,2} {world.Chapter.Title}");
     try
     {
         for (; journey.Phase is Phase.Play or Phase.Fallen && world.Chapter.Number == number && tick < most * 3600; tick++)
         {
             world.Cues.Clear(); journey.Tick(journey.Guide());
-            if (world.Beat.Name != beat || world.Chapter.Number != number || journey.Phase == Phase.Over) { lines.Add($"     {beat,-12}{Time(tick - since)}"); (beat, since, moved) = (world.Beat.Name, tick, tick); }
+            // Walking and listening are not play. Anything else that happens is, and so is a foe who is awake.
+            if (tick - last > dull) (dull, dullAt) = (tick - last, $"until {world.Hero.Feet:0}");
+            if (world.Cues.Any(c => c.Name is not ("step" or "land" or "line" or "goal" or "beat" or "fact" or "engine")) || world.Beings.Any(b => b.Foe && b.Life > 0) || world.Role is not Walk) last = tick;
+            if (world.Beat.Name != beat || world.Chapter.Number != number || journey.Phase == Phase.Over) { lines.Add($"     {beat,-12}{Time(tick - since)}{(dull > 1200 ? $"   only walking for {dull / 60} s {dullAt}" : "")}"); (beat, since, moved, last, dull) = (world.Beat.Name, tick, tick, tick, 0); }
             // Something must change: the place, the goal, a job or a voice.
             string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}"; if (System.Numerics.Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
             if (tick - moved > 3600) { wrong = $"stuck in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for a minute. Goal: {world.Goal}"; break; }
