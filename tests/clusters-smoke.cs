@@ -78,7 +78,9 @@ static void Compare(bool web, string folder, string? output, Dictionary<string, 
         Check.That(shadows < .5, (platform, i, "background loads end at other shadows"));
         Check.That((int)runs["wait"][i]["triangles"]! < (int)runs["source"][i]["triangles"]! * .6, (platform, i, "clusters save too little"));
     }
-    Check.That(images["wait"][0].SameAs(images["wait"][^1]), (platform, "the way back ends at another picture"));
+    var (there, back) = (images["wait"][0], images["wait"][^1]);
+    Console.WriteLine($"{platform}: the way back changes {there.CountPixelsDifferingBy(back, 0)} pixels by up to {there.MaxChannelDifference(back)}");
+    Check.That(there.SameAs(back), (platform, "the way back ends at another picture"));
     Check.That((long)runs["wait"][2]["used"]! > 4 * (long)runs["wait"][0]["used"]!, (platform, "nothing loaded for the close-up"));
     Check.That((long)runs["tight"][2]["missing"]! > 0, (platform, "the tight budget holds everything"));
     Check.That((long)runs["tight"][2]["used"]! > (long)runs["tight"][2]["budget"]! / 2, (platform, "the tight budget stays empty"));
