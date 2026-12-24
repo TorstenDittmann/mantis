@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The map that Dyer draws of the way through the dead city. Nobody prepared it: it holds the walls that this player could see from where he walked, and
-/// the way he took. Only the way is kept, as one fact such as "way.9:0,0,0;-12,0,30" in half metres, and the walls are looked for again when somebody opens the page.
+/// the way he took. Only the way is kept, as one fact such as "way.9:0/0/0;-12/0/30" in half metres, and the walls are looked for again when somebody opens the page.
 /// So it is as good as the player was thorough, and it knows nothing about a door that he never went through.
 /// </summary>
 internal sealed class Survey
@@ -44,9 +44,9 @@ internal sealed class Survey
         var feet = world.Hero.Feet; if (!world.Hero.Grounded || _way.Count >= Most || _way.Count > 0 && Vector3.Distance(_way[^1], feet) < Step) return;
         // Whoever goes back and forth in a room does not draw it again each time.
         foreach (var at in _way) if (Vector3.Distance(at, feet) < Step * .7f) return;
-        var point = new Vector3(Round(feet.X * 2), Round(feet.Y * 2), Round(feet.Z * 2)); _way.Add(point / 2); if (_fact != null) world.Facts.Remove(_fact); _fact = (_fact == null ? start : _fact + ";") + FormattableString.Invariant($"{point.X:0},{point.Y:0},{point.Z:0}"); world.Facts.Add(_fact);
+        var point = new Vector3(Round(feet.X * 2), Round(feet.Y * 2), Round(feet.Z * 2)); _way.Add(point / 2); if (_fact != null) world.Facts.Remove(_fact); _fact = (_fact == null ? start : _fact + ";") + FormattableString.Invariant($"{point.X:0}/{point.Y:0}/{point.Z:0}"); world.Facts.Add(_fact);
     }
-    private static IEnumerable<Vector3> Read(string fact) => fact[(fact.IndexOf(':') + 1)..].Split(';').Select(p => p.Split(',')).Where(p => p.Length == 3).Select(p => new Vector3(int.Parse(p[0]), int.Parse(p[1]), int.Parse(p[2])) / 2);
+    private static IEnumerable<Vector3> Read(string fact) => fact[(fact.IndexOf(':') + 1)..].Split(';').Select(p => p.Split('/')).Where(p => p.Length == 3).Select(p => new Vector3(int.Parse(p[0]), int.Parse(p[1]), int.Parse(p[2])) / 2);
 
     /// <summary>There is something to show.</summary>
     public bool Any(World world) => Drawn(world.Chapter.Number) && world.Role is Walk && world.Chapter.Number == _chapter && _way.Count > 3;
