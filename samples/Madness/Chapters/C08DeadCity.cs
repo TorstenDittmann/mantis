@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 8, by City. Down from the plane, past the star-shaped rampart, half a mile over the ice between the roofs, and in through an archway.</summary>
 internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond the mountains, 20,000 feet up. 26 January 1931")
 {
-    public override string Page => "We landed at half past twelve on a smooth, hard snowfield. Before us the towers stood out of the ice as far as the eye could follow, and nothing had walked there since before there were men.";
     public override Air Air => new() { SunHeight = 17, SunWay = 20, Wind = new(5, 3), Gusts = .4f, Drift = .2f, Cloud = .05f, Cold = -32 };
 
     // The origin is where the plane stands. The rampart is 180 metres on, the first roofs 640 and 30 metres lower, the archway in an alley at 900.

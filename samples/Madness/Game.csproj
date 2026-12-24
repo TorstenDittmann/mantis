@@ -16,6 +16,7 @@
     <InternalsVisibleTo Include="duel" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="voices" />
+    <InternalsVisibleTo Include="script" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>
 </Project>
