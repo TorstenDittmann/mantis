@@ -1,6 +1,6 @@
 using Mantis.Game;
 
-namespace MantisProject;
+namespace MantisProject.Sounds;
 
 /// <summary>
 /// The recordings, by family. "clash" stands for clash_0, clash_1 and so on. A family hands out its takes in a shuffled

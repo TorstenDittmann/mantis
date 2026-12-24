@@ -1,7 +1,7 @@
 using System.Numerics;
 using static MantisProject.Exact;
 
-namespace MantisProject;
+namespace MantisProject.Hounds;
 
 internal enum Dogs { Away, Heel, Lead, Point, Lost, Warn, Fight, Spring, Hang, Hurt, Sit }
 
@@ -20,17 +20,17 @@ internal sealed class Dog(ProjectGame game)
     private float _speed, _side = 1;
 
     public bool Barking => Mood == Dogs.Fight && Ticks % 150 < 70;
-    public bool Ready => Mood == Dogs.Fight && Rest == 0 && game.Ape.Mood is not (MantisProject.Mood.Perch or MantisProject.Mood.Climb or MantisProject.Mood.Flee or MantisProject.Mood.Gone);
+    public bool Ready => Mood == Dogs.Fight && Rest == 0 && game.Rival is { Reachable: true };
 
     public void Go(Dogs mood) { if (mood != Mood) (Mood, Ticks) = (mood, 0); }
-    public void Place(Vector3 at, Dogs mood) { Feet = Before = Land.On(at); (Mood, Ticks) = (mood, 0); }
+    public void Place(Vector3 at, Dogs mood) { Feet = Before = Ground.On(at); (Mood, Ticks) = (mood, 0); }
 
     /// <summary>Your whistle: find it, or hold it.</summary>
     public void Call()
     {
         game.Cue("whistle", game.Hunter.Eyes, .8f);
         if (Mood == Dogs.Hurt) { game.Tell("Not now. It licks its paw."); return; }
-        if (game.Ape.Here && Mood == Dogs.Fight)
+        if (game.Rival != null && Mood == Dogs.Fight)
         {
             if (Ready) Go(Dogs.Spring); else if (Rest > 0) game.Cue("whine", Feet, .5f);
             return;
@@ -45,7 +45,7 @@ internal sealed class Dog(ProjectGame game)
         Ticks++;
         if (Rest > 0) Rest--;
         var hunter = game.Hunter;
-        var ape = game.Ape;
+        var foe = game.Rival;
         float want = 0; Vector3 goal = Feet; Low = Mix(Low, 0, .1f);
         switch (Mood)
         {
@@ -83,33 +83,35 @@ internal sealed class Dog(ProjectGame game)
             case Dogs.Warn: if (Ticks % 80 == 5) game.Cue("growl", Feet); break;
             case Dogs.Sit: Eye = hunter.Feet; break;
             case Dogs.Fight:
-                if (!ape.Here) { Go(Dogs.Heel); break; }
-                Eye = ape.Feet;
-                var off = Unit(Flat(Feet - ape.Feet));
-                goal = ape.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Eye = foe.Feet;
+                var off = Unit(Flat(Feet - foe.Feet));
+                goal = foe.Feet + Scale(off, 3.6f) + Scale(Right(off), 2 * _side);
                 want = 4.2f;
                 if (Ticks % 210 == 0) _side = -_side;
                 if (Ticks % 150 is 8 or 34 or 60) game.Cue("bark", Feet, 1);
                 break;
             case Dogs.Spring:
-                Eye = ape.Feet; goal = ape.Feet; want = 10.5f;
-                if (Far(Feet, ape.Feet) < 1.25f)
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Eye = foe.Feet; goal = foe.Feet; want = 10.5f;
+                if (Far(Feet, foe.Feet) < 1.25f)
                 {
-                    if (ape.Bite()) { Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Tell("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
+                    if (foe.Bite()) { Go(Dogs.Hang); game.Cue("snarl", Feet, 1.2f); game.Tell("The dog has it by the leg.", 80); } else Go(Dogs.Fight);
                 }
                 else if (Ticks > 150) Go(Dogs.Fight);
                 break;
             case Dogs.Hang:
-                Feet = Land.On(ape.Feet - Scale(ape.Ahead, .55f) + Scale(Right(ape.Ahead), .5f)); Eye = ape.Feet;
+                if (foe == null) { Go(Dogs.Heel); break; }
+                Feet = Ground.On(foe.Feet - Scale(foe.Ahead, .55f) + Scale(Right(foe.Ahead), .5f)); Eye = foe.Feet;
                 if (Ticks % 28 == 0) game.Cue("snarl", Feet, .8f);
-                if (Ticks % 40 == 20) ape.Hurt[(int)Part.ShinR] += .6f;
-                if (ape.Mood != MantisProject.Mood.Harried) Shaken();
+                if (Ticks % 40 == 20) foe.Gnaw();
+                if (!foe.Bitten) Shaken();
                 break;
             case Dogs.Hurt:
-                goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && !ape.Here ? 2.2f : 0;
-                if (ape.Here && Far(Feet, ape.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - ape.Feet)), 3); want = 3; }
+                goal = hunter.Feet; want = Far(Feet, hunter.Feet) > 4 && foe == null ? 2.2f : 0;
+                if (foe != null && Far(Feet, foe.Feet) < 7) { goal = Feet + Scale(Unit(Flat(Feet - foe.Feet)), 3); want = 3; }
                 if (Ticks % 160 == 90) game.Cue("whine", Feet, .6f);
-                if (Ticks > 420) Go(ape.Here ? Dogs.Fight : Dogs.Heel);
+                if (Ticks > 420) Go(foe != null ? Dogs.Fight : Dogs.Heel);
                 break;
         }
         _speed = Mix(_speed, want, .15f);
@@ -117,7 +119,7 @@ internal sealed class Dog(ProjectGame game)
         if (Length(way) > .15f && _speed > .1f)
         {
             Ahead = Turn(Ahead, Unit(way), .16f);
-            Feet = Land.Walk(Feet, Scale(Ahead, MathF.Min(_speed / 60, Length(way))), .3f);
+            Feet = Ground.Walk(Feet, Scale(Ahead, MathF.Min(_speed / 60, Length(way))), .3f);
             Gait += Far(Feet, Before);
         }
         else if (Far(Eye, Feet) > .3f) Ahead = Turn(Ahead, Unit(Flat(Eye - Feet)), .1f);
@@ -127,7 +129,7 @@ internal sealed class Dog(ProjectGame game)
     public void Shaken()
     {
         if (Mood != Dogs.Hang) return;
-        Feet = Land.Walk(Feet, Scale(Unit(Flat(Feet - game.Ape.Feet)), 1.6f), .3f);
+        Feet = Ground.Walk(Feet, Scale(Unit(Flat(Feet - (game.Rival?.Feet ?? Feet + Ahead))), 1.6f), .3f);
         Rest = game.Nature.FearsDog ? 420 : 660;
         Go(Dogs.Fight);
         game.Cue("yelp", Feet, .8f);
