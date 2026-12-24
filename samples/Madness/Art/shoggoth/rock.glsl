@@ -71,5 +71,8 @@ void surface(inout Surface s, SurfaceInput i) {
         for (int k = 0; k < 5; k++) if (float(k) < count) { float a = float(k) * 6.2832 / count + seed * 9.; vec2 c = vec2(sin(a), cos(a)) * .25, d = (in2 - c) * unit; float r = .021 + .009 * hash21(cell + float(k) * 7.), run = d.y < 0. ? max(length(d) - r, 0.) : length(d) - r; mark = max(mark, smoothstep(.006, -.004, length(d) - r)); float long2 = .16 * hash21(cell * 1.7 + float(k)); mark = max(mark, smoothstep(.0045, .001, abs(d.x + .003 * sin(p.y * 40.))) * step(-long2, d.y) * step(d.y, 0.)); }
         mark *= near * step(.12, seed); color = mix(color, vec3(.012, .020, .012) + shine * .06, mark); rough = mix(rough, .05, mark); s.metallic = mix(s.metallic, .5, mark); glow += vec3(.10, .42, .13) * mark * (.10 + .08 * sin(i.time * 1.7 + seed * 20.));
     }
+    // Edges that water has worn show the pale inside of the stone.
+    if (!slab && i.color.a < .99) { float worn2 = (1. - i.color.a) * (.55 + .7 * lumps(p * 6.3 + 21.)); color = mix(color, vec3(.21, .245, .205) * (.7 + .6 * grain), clamp(worn2, 0., 1.) * .85); rough = mix(rough, .42, worn2); }
+    s.alpha = 1.;
     s.emissive = glow; s.baseColor = color; s.roughness = clamp(rough, .05, 1.); s.specular = 1.; s.normal = normalize(n - (slope - n * dot(slope, n)) * mix(.95, .55, polish)); s.occlusion = mix(clamp(.45 + h * 1.6, .3, 1.), 1., polish);
 }

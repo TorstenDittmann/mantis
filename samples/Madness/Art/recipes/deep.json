@@ -89,6 +89,9 @@
         "worn": "2d",
         "fine": "2d"
       }
+    },
+    "deep_star": {
+      "source": "deep/star.glsl"
     }
   },
   "packs": {
