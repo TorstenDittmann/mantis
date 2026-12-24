@@ -10,11 +10,11 @@ static class Mane
 {
     public const int Points = 12;
     // Where hair begins, in millimetres of height for each angle around the head, from the brow to the nape.
-    static readonly Func<float, float> Edge = Curve((0, 66), (12, 65), (24, 62), (36, 54), (47, 41), (56, 27), (63, 12), (69, -6), (74, -12), (80, 8), (90, 22), (100, 12), (110, -12), (122, -40), (140, -62), (180, -72));
+    static readonly Func<float, float> Edge = Curve((0, 60), (12, 59.5f), (24, 57), (36, 50), (47, 41), (56, 27), (63, 12), (69, -6), (74, -12), (80, 8), (90, 22), (100, 12), (110, -12), (122, -40), (140, -62), (180, -72));
     /// <summary>How thickly hair grows at a place, from 0 to 1.</summary>
     public static float Thick(Vector3 p)
     {
-        float a = Abs(Atan2(p.X, p.Z - Head.Axis)) * 180 / PI, over = p.Y * 1000 - Edge(a); float ragged = 9 * (Noise(p * 190) - .5f) + 5 * (Noise(p * 520) - .5f); return Smooth(-3, 11, over + ragged) * (Abs(p.X) < .083f ? 1 : 0);
+        float a = Abs(Atan2(p.X, p.Z - Head.Axis(p.Y))) * 180 / PI, over = p.Y * 1000 - Edge(a); float ragged = 9 * (Noise(p * 190) - .5f) + 5 * (Noise(p * 520) - .5f); return Smooth(-3, 11, over + ragged) * (Abs(p.X) < .083f ? 1 : 0);
     }
     readonly record struct Strand(Vector3[] Line, float Tint, float Wide);
 

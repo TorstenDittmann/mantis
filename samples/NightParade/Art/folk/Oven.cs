@@ -10,7 +10,7 @@ static class Oven
     const float Top = 116, Low = -206;
     // The front of the head gets more of the picture than the back.
     static float Bend(float t) => 1.4f * t - .4f * t * t; static float Unbend(float b) => (1.4f - Sqrt(1.96f - 1.6f * b)) / .8f;
-    public static Vector2 Uv(Vector3 p) { float t = Atan2(p.X, p.Z - Head.Axis) / PI; return new(.5f + .5f * Math.Sign(t) * Bend(Abs(t)), (Top - p.Y * 1000) / (Top - Low)); }
+    public static Vector2 Uv(Vector3 p) { float t = Atan2(p.X, p.Z - Head.Axis(p.Y)) / PI; return new(.5f + .5f * Math.Sign(t) * Bend(Abs(t)), (Top - p.Y * 1000) / (Top - Low)); }
 
     /// <summary>Distance that remembers which clay matters where.</summary>
     public static Func<Vector3, float> Quick(Clay clay, float room = .01f)
@@ -25,7 +25,7 @@ static class Oven
         var at = h.At.ToList(); var normal = h.Normal.ToList(); var uv = h.At.Select(Uv).ToList(); var index = (int[])h.Index.Clone(); var twin = new Dictionary<int, int>();
         for (int t = 0; t < index.Length; t += 3)
         {
-            float lo = Min(uv[index[t]].X, Min(uv[index[t + 1]].X, uv[index[t + 2]].X)), hi = Max(uv[index[t]].X, Max(uv[index[t + 1]].X, uv[index[t + 2]].X)); if (hi - lo < .5f || at[index[t]].Z > Head.Axis) continue;
+            float lo = Min(uv[index[t]].X, Min(uv[index[t + 1]].X, uv[index[t + 2]].X)), hi = Max(uv[index[t]].X, Max(uv[index[t + 1]].X, uv[index[t + 2]].X)); if (hi - lo < .5f || at[index[t]].Z > Head.Axis(at[index[t]].Y)) continue;
             for (int k = 0; k < 3; k++) { int i = index[t + k]; if (uv[i].X > .5f) continue; if (!twin.TryGetValue(i, out int j)) { twin[i] = j = at.Count; at.Add(at[i]); normal.Add(normal[i]); uv.Add(uv[i] + Vector2.UnitX); } index[t + k] = j; }
         }
         return new() { At = [.. at], Normal = [.. normal], Uv = [.. uv], Index = index };
@@ -41,7 +41,7 @@ static class Oven
         {
             var part = new Part(name, h); Parallel.For(0, h.At.Length, i =>
             {
-                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) : 0, 0, 1);
+                var p = h.At[i]; float open = name == "skin" ? Open(p, h.Normal[i]) : 1; part.Paint[i] = new(open, name == "skin" ? Mane.Thick(p) * Mix(1, Smooth(.0008f, .0065f, Abs(p.X)) * .8f + .2f, Smooth(.045f, .060f, p.Y) * Smooth(-.13f, -.10f, p.Z)) : 0, 0, 1);
                 // The neck bends over its length and stands on the chest.
                 float w = Smooth(-165, -85, p.Y * 1000 - .25f * (p.Z * 1000 + 70)), c = Smooth(-165, -205, p.Y * 1000); part.Joint[i] = (bone, neck, chest, 0); part.Weight[i] = new(w, (1 - w) * (1 - c), (1 - w) * c, 0);
             });
@@ -72,7 +72,7 @@ static class Oven
     public static void Pictures(string folder, string name, Clay clay, int w, int h)
     {
         var clock = Stopwatch.StartNew(); var d = Quick(clay); var skin = new Skin(clay, d); var at = new Vector3[w * h]; var high = new float[w * h]; var color = new byte[w * h * 3]; var facts = new byte[w * h * 3];
-        Parallel.For(0, h, y => { float last = .125f; for (int x = 0; x < w; x++) { float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
+        Parallel.For(0, h, y => { float last = .125f; for (int x = 0; x < w; x++) { float u = (x + .5f) / w * 2 - 1, a = Math.Sign(u) * Unbend(Abs(u)) * 180, m = Top - (y + .5f) / h * (Top - Low); var p = Head.Around(d, a, m, Min(.125f, last + .02f)); last = new Vector2(p.X, p.Z - Head.Axis(p.Y)).Length(); at[y * w + x] = p; high[y * w + x] = skin.Height(p); } });
         Console.WriteLine($"  relief {clock.Elapsed.TotalSeconds:0.0} s");
         Parallel.For(0, h, y =>
         {

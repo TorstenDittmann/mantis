@@ -17,20 +17,20 @@ static class Head
     static readonly float[] Points =
     [
         // The middle, without the nose.
-        0,111,-86, 0,107,-54, 0,95,-27, 0,75,-7, 0,55,3, 0,38,7, 0,22,8, 0,6,4.5f, 0,-12,4, 0,-30,7, 0,-46,10.5f, 0,-57,12, 0,-66,10.5f, 0,-75,10, 0,-84,6, 0,-95,8.5f, 0,-103,4, 0,-108,-8, 0,-107,-28, 0,-108,-46, 0,-126,-57, 0,-160,-57, 0,-200,-50,
-        0,8,-164, 0,50,-159, 0,85,-136, 0,103,-112, 0,-25,-153, 0,-60,-135, 0,-100,-126, 0,-160,-128, 0,-200,-138,
-        24,106,-86, 42,97,-88, 57,82,-90, 24,98,-55, 42,88,-60, 26,97,-116, 44,85,-118,
-        24,76,-11, 44,75,-27, 60,72,-58, 66,68,-95, 57,70,-131, 30,72,-148,
+        0,104,-88, 0,100,-56, 0,89,-28, 0,71,-8, 0,53,2, 0,38,7, 0,22,7.4f, 0,6,2.4f, 0,-12,2.6f, 0,-30,6, 0,-46,10, 0,-57,12, 0,-66,10.5f, 0,-75,10, 0,-84,6, 0,-95,8.5f, 0,-103,4, 0,-108,-8, 0,-107,-28, 0,-108,-46, 0,-126,-61, 0,-160,-77, 0,-200,-88,
+        0,8,-164, 0,50,-158, 0,81,-136, 0,98,-112, 0,-25,-153, 0,-60,-136, 0,-100,-128, 0,-160,-143, 0,-200,-160,
+        24,99.5f,-88, 42,91.5f,-88, 57,78,-90, 24,92,-56, 42,83,-60, 26,92,-116, 44,81,-118,
+        24,72,-11, 44,71,-27, 60,69,-58, 66,68,-95, 57,70,-131, 30,72,-148,
         21,50,2, 40,49,-8, 55,47,-28, 66,46,-62, 71,45,-97, 64,45,-136, 34,46,-156,
         19,27,7, 33,25,4, 46,22,-6, 55,22,-23, 63,23,-52, 70,22,-95, 63,22,-137, 33,22,-160,
-        8,4,2.6f, 9.5f,-8,4.4f, 11,-19,6.2f, 14,-33,7.5f, 15,3,-3, 30,10,1, 45,4,-11, 53,3,-19, 61,-1,-37, 65,-5,-58, 67,-5,-82, 68,0,-108, 60,0,-137, 32,0,-157,
+        8,4,1.2f, 9.5f,-8,3.2f, 11,-19,5, 14,-33,6.6f, 15,3,-3, 30,10,1, 45,4,-11, 53,3,-19, 61,-1,-37, 65,-5,-58, 67,-5,-82, 68,0,-108, 60,0,-137, 32,0,-157,
         18.5f,-14,0, 32,-17,-.5f, 46,-17,-9,
         16.5f,-26,5, 28,-30,5.5f, 43,-29,-2, 56,-26,-17, 63.5f,-22,-40, 66,-18,-62,
         14,-44,8, 25,-47,6, 38,-49,-3, 49,-49,-18, 57,-46,-41, 60,-44,-68,
         14,-60,9.5f, 24,-65,4, 35,-68,-6, 45,-68,-21, 52,-66,-44, 54,-62,-68,
         13,-86,4, 25,-86,-3, 35,-86,-15, 43,-84,-33, 49,-78,-58,
         12,-100,2.5f, 22,-99,-7, 31,-96,-20, 40,-91,-38, 48,-81,-64,
-        15,-108,-20, 28,-103,-38, 37,-99,-58, 22,-116,-56, 25,-135,-62, 25,-165,-62, 30,-200,-56, 40,-108,-76, 43,-130,-90, 42,-165,-92, 47,-200,-96, 29,-125,-121, 29,-165,-123, 36,-200,-134,
+        15,-108,-20, 28,-103,-38, 37,-99,-58, 19,-116,-59, 19,-135,-69, 19,-165,-83, 23,-200,-92, 38,-108,-78, 34,-130,-92, 33,-165,-109, 37,-200,-124, 24,-125,-124, 23,-165,-138, 28,-200,-155,
         62,-30,-106, 55,-55,-108, 48,-82,-100, 31,-60,-130, 48,-30,-136
     ];
 
@@ -46,7 +46,7 @@ static class Head
         {
             static float Egg(Vector3 p, Vector3 r) { float a = (p / r).Length(), b = (p / (r * r)).Length(); return b < 1e-9f ? -.05f : a * (a - 1) / b; }
             var q = p with { X = Abs(p.X) }; float d = Egg(p - Mm(0, 24, -80), Mm(73, 89, 89)); d = Melt(d, Egg(p - Mm(0, -48, -44), Mm(60, 62, 57)), .03f);
-            var o = p - Mm(0, -110, -94); return Melt(d, new Vector2(o.X / 1.16f, o.Z).Length() - .039f + .4f * Pow(Max(0, p.Y + .06f), 2) / .1f, .03f);
+            var o = p - new Vector3(0, -.110f, Axis(p.Y) - .012f); return Melt(d, new Vector2(o.X / 1.05f, o.Z).Length() - .032f + .4f * Pow(Max(0, p.Y + .06f), 2) / .1f, .03f);
         }
         var points = new List<Vector3>(); for (int i = 0; i < Points.Length; i += 3) points.Add(Mm(Points[i], Points[i + 1], Points[i + 2]));
         var through = new Through(Rough, points); clay.Add(new Free(Mm(0, -45, -80), .21f, p => Max(through.At(p) * .8f, -.2f - p.Y)), 0);
@@ -58,11 +58,11 @@ static class Head
     /// <summary>Where a ray from the front meets what is sculpted so far, or from her side when the third number is given.</summary>
     public static Vector3 Front(Clay c, float x, float y) { var p = Mm(x, y, 45); for (int i = 0; i < 90; i++) { float d = c.At(p); if (d < 1e-5f) break; p.Z -= Clamp(d * .7f); } return p; static float Clamp(float d) => Math.Clamp(d, 2e-5f, .01f); }
     /// <summary>The upright line in the middle of the head, around which its skin is unrolled.</summary>
-    public const float Axis = -.078f;
+    public static float Axis(float y) { float low = Max(0, -.100f - y); return -.078f - .46f * low * low / (low + .012f); }
     /// <summary>The outermost skin in a direction around the axis, in degrees from the front to her left, at a height in millimetres.</summary>
     public static Vector3 Around(Func<Vector3, float> clay, float degrees, float y, float from = .125f)
     {
-        float a = degrees * PI / 180; var way = new Vector3(Sin(a), 0, Cos(a)); var axis = new Vector3(0, y / 1000, Axis); float r = from; for (int i = 0; i < 160 && r > .002f; i++) { float d = clay(axis + way * r); if (d < 8e-6f) break; r -= Math.Clamp(d * .75f, 1e-5f, .008f); } return axis + way * r;
+        float a = degrees * PI / 180; var way = new Vector3(Sin(a), 0, Cos(a)); var axis = new Vector3(0, y / 1000, Axis(y / 1000)); float r = from; for (int i = 0; i < 160 && r > .002f; i++) { float d = clay(axis + way * r); if (d < 8e-6f) break; r -= Math.Clamp(d * .75f, 1e-5f, .008f); } return axis + way * r;
     }
 
     /// <summary>
@@ -91,20 +91,20 @@ static class Head
 
     static void Nose(Clay c)
     {
-        c.Add(new Tube([K(0, 10, -1.5f, 5.2f), K(0, 0, 0, 4.9f), K(0, -12, 3.6f, 5), K(0, -24, 8, 5.7f), K(0, -33, 11.8f, 6.6f)], 12), .014f);
-        c.Add(E(0, -36.8f, 14, 8, 7, 8), .009f);
+        c.Add(new Tube([K(0, 10, -3.2f, 4.8f), K(0, 0, -2.4f, 4.4f), K(0, -12, 1, 4.5f), K(0, -24, 5.2f, 4.9f), K(0, -34, 8.6f, 5.2f)], 12), .014f);
+        c.Add(E(0, -37.6f, 11, 6, 5.4f, 6), .010f);
         Both(s =>
         {
-            c.Add(E(s * 3.9f, -37, 15.2f, 4.8f, 4.8f, 5.4f), .006f);
+            c.Add(E(s * 3, -38, 11.4f, 4, 4, 4.4f), .006f);
             // The wing is a lip of flesh that curls around the hole.
-            c.Add(new Tube([K(s * 7, -36, 13, 3.8f), K(s * 12, -36.4f, 9.5f, 4), K(s * 14.2f, -40, 6.4f, 3.9f), K(s * 12, -43.6f, 6.2f, 2.9f), K(s * 8.5f, -44.6f, 8, 2)], 4), .0055f);
+            c.Add(new Tube([K(s * 5.6f, -37.4f, 10, 3.1f), K(s * 10.4f, -38, 7, 3.3f), K(s * 12.8f, -41.2f, 4.6f, 3.3f), K(s * 11, -44.8f, 5, 2.5f), K(s * 7.8f, -46, 6.6f, 1.7f)], 4), .0060f);
         });
-        c.Add(new Tube([K(0, -41, 17, 2.7f), K(0, -44.4f, 12, 2.6f), K(0, -46.5f, 8, 3.6f)], 3), .0045f);
+        c.Add(new Tube([K(0, -42, 12.8f, 2.4f), K(0, -45.4f, 9.4f, 2.3f), K(0, -47.8f, 6.8f, 3.2f)], 3), .0045f);
         Both(s =>
         {
             // It sets itself off from the cheek.
-            Fold(c, .9f, 2.2f, 0, Vector3.UnitY, [Front(c, s * 11.5f, -31), Front(c, s * 16, -34.5f), Front(c, s * 18.2f, -40), Front(c, s * 16.5f, -45)]);
-            c.Cut(new Tube([K(s * 6.6f, -46.4f, 11, 2.3f), K(s * 7, -42, 11, 2.8f), K(s * 5.5f, -35, 7, 3)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .8f), .0024f);
+            Fold(c, .9f, 2.2f, 0, Vector3.UnitY, [Front(c, s * 10, -32), Front(c, s * 14.4f, -35.5f), Front(c, s * 16.8f, -41), Front(c, s * 15.2f, -46)]);
+            c.Cut(new Tube([K(s * 6, -48, 8, 1.9f), K(s * 6.2f, -43.6f, 8, 2.3f), K(s * 5, -37, 4.4f, 2.5f)], 3, Vector3.Normalize(new(1, 0, s * .5f)), .8f), .0024f);
         });
     }
 
@@ -148,11 +148,11 @@ static class Head
         Both(s =>
         {
             // An ear is made flat, looking to the side, and then set on the head: x runs to the back, y up, z away from the head.
-            var turn = Matrix4x4.CreateRotationZ(-.17f) * Matrix4x4.CreateRotationY(PI / 2 - .42f) * Matrix4x4.CreateTranslation(Mm(68.5f, -14, -93)); var ear = new Clay();
+            var turn = Matrix4x4.CreateRotationZ(-.17f) * Matrix4x4.CreateRotationY(PI / 2 - .42f) * Matrix4x4.CreateTranslation(Mm(68, -12, -93)); var ear = new Clay();
             Vector4 P(float x, float y, float z, float r) => K(-x, y, z, r);
-            ear.Add(E(-9, 0, 2, 13.5f, 26, 3.2f), .003f); ear.Add(E(-4, -25, 2, 7.5f, 9.5f, 3), .006f);
+            ear.Add(E(-9, 0, 2, 13.5f, 26, 3.2f), .003f); ear.Add(E(-6, -21.5f, 2, 6.2f, 6.2f, 2.8f), .006f);
             ear.Cut(E(-7, -1, 7, 11, 21, 4.6f), .004f);
-            ear.Add(new Tube([P(0, 1, 3.5f, 1.6f), P(-2, 9, 5, 2), P(0, 20, 5.5f, 2.3f), P(8, 27.5f, 6, 2.5f), P(17, 24, 7, 2.6f), P(22, 13, 7.8f, 2.5f), P(22, 0, 7.4f, 2.3f), P(18, -12, 6, 2.1f), P(12, -21, 4.5f, 2.2f), P(7, -29, 3.5f, 3)], 5), .0022f);
+            ear.Add(new Tube([P(0, 1, 3.5f, 1.6f), P(-2, 9, 5, 2), P(0, 20, 5.5f, 2.3f), P(8, 27.5f, 6, 2.5f), P(17, 24, 7, 2.6f), P(22, 13, 7.8f, 2.5f), P(22, 0, 7.4f, 2.3f), P(18, -12, 6, 2.1f), P(12, -19, 4.5f, 2.1f), P(8, -24, 3.6f, 2.4f)], 5), .0022f);
             ear.Add(new Tube([P(9, 17, 3.5f, 1.7f), P(14, 9, 5, 2.2f), P(15.5f, -1, 5.6f, 2.2f), P(12, -11, 5.2f, 2.2f), P(7.5f, -14, 5, 1.9f)], 5), .003f); ear.Add(new Tube([P(14, 10, 5, 2), P(16, 17, 4.5f, 1.4f)]), .003f);
             ear.Cut(E(-7.5f, -3.5f, 5, 5.6f, 9, 7.5f), .0025f); ear.Add(new Tube([P(-1.5f, 2.5f, 4, 1.2f), P(5, 1.5f, 2, 1.4f), P(10, 3, 1.5f, 1.2f)], 3), .002f);
             ear.Add(E(.6f, -5.5f, 5.2f, 2.6f, 4.2f, 2.6f), .003f);
@@ -172,18 +172,18 @@ static class Head
             Fold(c, .75f, 1.6f, .8f, Vector3.UnitY, [F(17, -7), F(23, -12.5f), F(31, -14.5f), F(39, -12.5f), F(45, -8)], .4f); Fold(c, .35f, .8f, .3f, Vector3.UnitY, [F(19, -6.5f), F(26, -9.3f), F(34, -10), F(42, -7)], .4f);
             Fold(c, .8f, 3, .4f, new(-s, 1, 0), [F(18, -17), F(25, -22), F(34, -28), F(42, -37)], .4f);
             // From the nose to the corner of the mouth, and from there to the chin.
-            Fold(c, .95f, 4.8f, 1.7f, outward, [F(16.5f, -29), F(21, -37), F(25.5f, -47), F(29, -58), F(31.5f, -68), F(32, -78)], .42f, .6f);
+            Fold(c, 1.15f, 5.4f, 1.9f, outward, [F(16.5f, -29), F(21, -37), F(25.5f, -47), F(29, -58), F(31.5f, -68), F(32, -78)], .42f, .6f);
             Fold(c, .7f, 3.0f, 1.0f, outward, [F(24.5f, -68), F(27, -74), F(28.5f, -81), F(28.5f, -90)], .4f);
-            Fold(c, .5f, 1.4f, .4f, outward, [F(37, -52), F(40.5f, -62), F(40, -74), F(37, -84)], .5f);
+            Fold(c, .35f, 2.4f, .8f, outward, [F(37, -52), F(40.5f, -62), F(40, -74), F(37, -84)], .5f);
         });
         // Skin that has lost its hold: two cords from the chin to the collarbones, and the long muscle from the ear to the notch below the throat.
         Both(s =>
         {
             Vector3 A(float a, float y) => Around(q => c.At(q), s * a, y); var way = new Vector3(s, 0, 0);
             Fold(c, -1.7f, 3.4f, 0, way, [A(12, -112), A(15, -130), A(18, -150), A(20, -172), A(24, -194)], .45f, .6f); Fold(c, -.9f, 2.6f, 0, way, [A(30, -118), A(33, -138), A(35, -160), A(36, -180)], .5f, .8f);
-            Fold(c, -2.6f, 6.5f, 0, way, [A(104, -84), A(84, -112), A(60, -142), A(38, -172), A(18, -198)], .55f, .5f);
+            Fold(c, -2.6f, 6.5f, 0, way, [A(104, -84), A(86, -112), A(64, -142), A(42, -172), A(20, -198)], .55f, .5f);
         });
-        c.Raise(new Egg(Mm(0, -141, -54), Mm(3, 5, 2)), .0022f, .012f); c.Raise(new Egg(Mm(0, -196, -50), Mm(3, 3, 3)), -.0045f, .014f);
+        c.Raise(new Egg(Mm(0, -141, -66), Mm(3, 5, 2)), .0022f, .012f); c.Raise(new Egg(Mm(0, -196, -86), Mm(3, 3, 3)), -.0045f, .014f);
         Fold(c, .8f, 3.2f, 0, Vector3.UnitY, [Front(c, -13, -84.5f), Front(c, 0, -82), Front(c, 13, -84.5f)]);
     }
 }

@@ -33,15 +33,15 @@ sealed class Skin
             // Thin lines below the eye.
             for (int k = 0; k < 6; k++) { float y = -7.5f - k * 1.9f, a0 = 10 + R(0, 4), a1 = 33 + R(-3, 4), dip = 2.4f + k * .25f; Add(.10f * R(.7f, 1.3f), .36f, .3f, Vector3.UnitY, Way(7, t => (s * Mix(a0, a1, t), y - dip * Sin(PI * t) + 2.6f * t + .25f * Sin(t * 14 + k))), R(.3f, .7f)); }
             // Long curves on the cheek, from sun and smiling.
-            for (int k = 0; k < 6; k++) { float a0 = 27 + k * 4.4f + R(-1, 1), top = -33 - k * 1.6f + R(-3, 3), l = 27 + R(-7, 9); Add(.17f * R(.6f, 1.2f), R(.45f, .75f), .4f, new(s, 0, 0), Way(7, t => (s * (a0 + 5 * Sin(PI * (.15f + t * .8f)) + .35f * Sin(t * 11 + k)), top - l * t)), R(.35f, .6f)); }
+            for (int k = 0; k < 6; k++) { float a0 = 27 + k * 4.4f + R(-1, 1), top = -33 - k * 1.6f + R(-3, 3), l = 27 + R(-7, 9); Add(.085f * R(.5f, 1.4f), R(.45f, 1.3f), .4f, new(s, 0, 0), Way(7, t => (s * (a0 + 5 * Sin(PI * (.15f + t * .8f)) + .35f * Sin(t * 11 + k)), top - l * t)), R(.35f, .6f)); }
             // In front of the ear, and along the jaw.
-            for (int k = 0; k < 3; k++) { float a0 = 73 + k * 3.2f; Add(.2f, .55f, .3f, new(s, 0, 0), Way(5, t => (s * (a0 - 2 * Sin(PI * t)), 2 - 9 * k - 34 * t))); }
+            for (int k = 0; k < 3; k++) { float a0 = 73 + k * 3.2f; Add(.11f, .8f, .3f, new(s, 0, 0), Way(5, t => (s * (a0 - 2 * Sin(PI * t)), 2 - 9 * k - 34 * t))); }
         });
         // Small upright lines around the lips.
         for (int k = 0; k < 15; k++) { float x = -17.5f + 2.5f * k + R(-.6f, .6f), l = R(4, 8), y0 = -60.2f - .018f * x * x + R(-.5f, 0); Vector3[] q = [.. Enumerable.Range(0, 4).Select(i => Head.Front(clay, x * (1 + .05f * i) + R(-.2f, .2f), y0 + l * i / 3f))]; if (Abs(x) > 3) _lines.Add(Head.Line(.17f * R(.6f, 1.2f), R(.34f, .5f), .2f, Vector3.UnitX, q, .3f)); }
         for (int k = 0; k < 11; k++) { float x = -16 + 3.2f * k + R(-.8f, .8f), l = R(3, 6), y0 = -74.6f + .012f * x * x; Vector3[] q = [.. Enumerable.Range(0, 4).Select(i => Head.Front(clay, x * (1 + .04f * i), y0 - l * i / 3f))]; _lines.Add(Head.Line(.12f * R(.6f, 1.2f), .42f, .2f, Vector3.UnitX, q, .3f)); }
         // Rings around the neck.
-        foreach (var (y, d, w) in new[] { (-121f, .30f, 1.3f), (-133, .16f, .8f), (-143, .36f, 1.5f), (-157, .18f, .9f), (-171, .30f, 1.4f) })
+        foreach (var (y, d, w) in new[] { (-121f, .17f, 1.6f), (-133, .09f, .8f), (-143, .20f, 1.9f), (-157, .10f, .9f), (-171, .16f, 1.7f) })
         {
             float v = R(0, 6), a = -70 + R(-15, 25), b = 70 + R(-25, 15); Add(d, w, .12f, Vector3.UnitY, Way(11, t => (Mix(a, b, t), y + 7 * Sin(PI * t) - 5 + 2.2f * Sin(t * 8 + v))), R(.3f, .7f), .7f);
             for (int k = 0; k < 4; k++) { float m = R(-65, 65), l = R(7, 16), h = y + R(-7, 7); Add(.13f, .6f, .1f, Vector3.UnitY, Way(5, t => (m + l * (t * 2 - 1), h + 2 * Sin(t * 3 + v)))); }
@@ -85,9 +85,11 @@ sealed class Skin
     public (Vector3 Color, float Rough) Look(Vector3 p, float height)
     {
         var m = p * 1000; var r = Of(m); float patch = Cloud(m * .045f + new Vector3(3), 4) - .5f, spot = Cloud(m * .16f + new Vector3(11), 3) - .5f, fine = Noise(m * 1.3f) - .5f;
-        var c = new Vector3(.500f, .312f, .205f) * (1 + .46f * patch + .26f * spot + .12f * fine);
+        var c = new Vector3(.540f, .345f, .235f) * (1 + .46f * patch + .26f * spot + .12f * fine);
         // Blood under thin skin, and a sun that she saw again only lately: pale, with old spots.
         c = Vector3.Lerp(c, new(.500f, .205f, .135f), Clamp01(.62f * r.Cheek * (.75f + 2.2f * spot) + .50f * r.Nose * Smooth(-18, -34, m.Y) + .12f * Smooth(-86, -96, m.Y) * r.Front));
+        // Ears are thin, and the blood in them shows.
+        c = Vector3.Lerp(c, new(.56f, .185f, .125f), .55f * Smooth(66, 71, Abs(m.X)) * Smooth(-48, -30, m.Y) * Smooth(24, 8, m.Y));
         c = Vector3.Lerp(c, new(.545f, .365f, .240f), .4f * Smooth(28, 45, m.Y)); c = Vector3.Lerp(c, new(.440f, .245f, .150f), .35f * Smooth(-100, -125, m.Y));
         c = Vector3.Lerp(c, new(.335f, .170f, .125f), .45f * r.Lid + .33f * r.Eye * (1 - r.Lid) * Smooth(0, -9, m.Y));
         float dark = 0; for (int k = 0; k < 2; k++) { var f = Cells(m * (k == 0 ? .085f : .21f) + new Vector3(5 + k * 13)); float edge = f.Near + .5f * (Noise(m * .5f) - .5f) + .25f * fine; dark = Max(dark, Smooth(.36f, .16f, edge) * Smooth(k == 0 ? .74f : .80f, k == 0 ? .92f : .95f, f.Id) * (k == 0 ? .55f : .42f)); }
