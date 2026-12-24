@@ -42,7 +42,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[53];
+    vec4 fogData[68];
 };
 layout(location=0) out vec4 pixel;
 
@@ -71,6 +71,12 @@ layout(location=0) out vec4 pixel;
 #define CLOUD_SHAPE fogData[49]
 #define CLOUD_FIELD fogData[50]
 #define CLOUD_FLASH fogData[52]
+// Mist on the ground: the corner of its map, points per unit and first column, then rise, softness, density and billows,
+// then travel, billows per unit and churn. Each wake has two vectors, see AtmosphereBuffer.MistOffset.
+#define MIST_FIELD fogData[53]
+#define MIST_SHAPE fogData[54]
+#define MIST_MOTION fogData[55]
+#define MIST_WAKE(w, field) fogData[56 + 2 * (w) + (field)]
 layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
 layout(constant_id=13) const bool NO_SMOKE_SHADOWS = false;
 const float pi = 3.141592653589793;
@@ -442,6 +448,63 @@ float volumeDensity(int v, vec3 p, float time) {
     return density;
 }
 
+float hash31(vec3 p) {
+    p = fract(p * vec3(.1031, .1030, .0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+float noise3(vec3 p) {
+    vec3 q = floor(p), f = fract(p);
+    f = f*f*(3.-2.*f);
+    vec4 low = vec4(hash31(q), hash31(q + vec3(1,0,0)), hash31(q + vec3(0,1,0)), hash31(q + vec3(1,1,0)));
+    vec4 high = vec4(hash31(q + vec3(0,0,1)), hash31(q + vec3(1,0,1)), hash31(q + vec3(0,1,1)), hash31(q + vec3(1,1,1)));
+    vec4 c = mix(low, high, f.z);
+    return mix(mix(c.x, c.y, f.x), mix(c.z, c.w, f.x), f.y);
+}
+
+// Height of the mist's surface and its amount. Two neighbors along x share a texel. GroundMist.At must agree.
+vec2 mistPoint(ivec2 at) {
+    vec4 pair = texelFetch(localLightData, ivec2(int(MIST_FIELD.w) + (at.x >> 1), at.y), 0);
+    return (at.x & 1) == 0 ? pair.xy : pair.zw;
+}
+vec2 mistAt(vec2 p) {
+    vec2 at = (p - MIST_FIELD.xy) * MIST_FIELD.z;
+    float last = MIST_WAKE(0, 1).z - 1.;
+    if (any(lessThan(at, vec2(0.))) || any(greaterThanEqual(at, vec2(last)))) return vec2(0.);
+    ivec2 q = ivec2(at);
+    vec2 f = at - vec2(q);
+    return mix(mix(mistPoint(q), mistPoint(q + ivec2(1, 0)), f.x), mix(mistPoint(q + ivec2(0, 1)), mistPoint(q + ivec2(1, 1)), f.x), f.y);
+}
+
+// Extinction of the mist at a point. Billows lift and lower its surface and tear holes into it. Bodies push it aside.
+float mistDensity(vec3 p) {
+    if (MIST_SHAPE.z <= 0.) return 0.;
+    vec2 here = mistAt(p.xz);
+    float soft = MIST_SHAPE.y, uneven = MIST_SHAPE.w, below = here.x + MIST_SHAPE.x - p.y;
+    if (here.y <= 0. || below <= -uneven * soft) return 0.;
+    float density = MIST_SHAPE.z * here.y;
+    if (uneven > 0.) {
+        // The billows lie flat, as cold air does.
+        vec3 w = vec3(p.x, 2.2 * p.y, p.z) * MIST_MOTION.z - vec3(MIST_MOTION.x, MIST_MOTION.w, MIST_MOTION.y);
+        float broad = noise3(w), fine = noise3(w * 2.7 + vec3(3.1 + broad, .6 * MIST_MOTION.w, 7.7));
+        float billow = .65 * broad + .35 * fine;
+        below += uneven * soft * (2.4 * billow - 1.4);
+        density *= mix(1., smoothstep(.22, .72, billow) * 1.5, uneven);
+    }
+    density *= smoothstep(0., soft, below);
+    int wakes = int(MIST_WAKE(0, 1).w);
+    for (int i = 0; i < 6; i++) {
+        if (i >= wakes) break;
+        vec4 way = MIST_WAKE(i, 0), size = MIST_WAKE(i, 1);
+        vec2 along = way.zw - way.xy, from = p.xz - way.xy;
+        float t = clamp(dot(from, along) / max(dot(along, along), 1e-6), 0., 1.);
+        // It closes again behind the body.
+        float off = length(from - along * t) / size.x;
+        density *= 1. - size.y * (1. - .8 * t) * (1. - smoothstep(.35, 1., off));
+    }
+    return density;
+}
+
 // The part of a view ray inside one box, up to a limit. The end lies before the start for a miss.
 vec2 boxPart(int v, vec3 eye, vec3 ray, float limit) {
     vec3 size = VOLUME(v, 4).xyz;
@@ -680,6 +743,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 bool open = t < cover.x || t > cover.y;
                 if (rainHaze > 0.) fog += open ? rainHaze : rainHaze * (1. - airCover(p, 0));
                 if (snowHaze > 0.) fog += open ? snowHaze : snowHaze * (1. - airCover(p, 1));
+                fog += mistDensity(p);
                 float eighth = clamp(8. * t / limit, 0., 7.999);
                 int part = int(eighth);
                 float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
@@ -708,9 +772,9 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, int steps, float offset, ive
     float sunPhase = pi * (dot(l, l) > 0. ? FOG_LIGHT.x : 0.) * phase(g, dot(ray, l));
     bool sunlit = sunPhase > 0. && any(greaterThan(SUN_LIGHT, vec3(0.)));
     float rainHaze = .012 * WEATHER_OPEN.w, snowHaze = .03 * WEATHER_WIND.z;
-    bool lamps = FOG_LIGHT.y > 0. && localLights[0].x > .5, halos = lamps && FOG_COLOR.w + rainHaze + snowHaze > 0.;
+    bool lamps = FOG_LIGHT.y > 0. && localLights[0].x > .5, halos = lamps && FOG_COLOR.w + rainHaze + snowHaze + MIST_SHAPE.z > 0.;
     vec2 cover = rainHaze + snowHaze > 0. ? coverSpan(eye, ray, limit) : vec2(limit, 0.);
-    if (!sunlit && volumes == 0 && cover.y <= cover.x) {
+    if (!sunlit && volumes == 0 && MIST_SHAPE.z <= 0. && cover.y <= cover.x) {
         // Sky light in even fog needs no steps.
         float haze = rainHaze + snowHaze;
         transmittance = exp(-fogDepth(eye, ray, limit) - haze * limit);
@@ -747,6 +811,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, int steps, float offset, ive
         bool open = t < cover.x || t > cover.y;
         if (rainHaze > 0.) fog += open ? rainHaze : rainHaze * (1. - airCover(p, 0));
         if (snowHaze > 0.) fog += open ? snowHaze : snowHaze * (1. - airCover(p, 1));
+        fog += mistDensity(p);
         float extinction = fog;
         vec3 smoke = vec3(0.);
         for (int v = 0; v < 8; v++) {
@@ -810,6 +875,12 @@ bool sameBoxes(vec3 eye, vec3 ray, float limit, vec4 other) {
 float densest(vec3 eye, vec3 ray, float near, float far) {
     float low = min(eye.y + ray.y * near, eye.y + ray.y * far);
     float sum = FOG_COLOR.w * exp(-FOG_SHAPE.y * max(low - FOG_SHAPE.x, 0.)) + .012 * WEATHER_OPEN.w + .03 * WEATHER_WIND.z;
+    if (MIST_SHAPE.z > 0.)
+        for (int k = 0; k < 3; k++) {
+            vec3 p = eye + ray * mix(near, far, .5 * float(k));
+            vec2 here = mistAt(p.xz);
+            if (here.y > 0. && p.y < here.x + MIST_SHAPE.x + MIST_SHAPE.w * MIST_SHAPE.y) { sum += MIST_SHAPE.z; break; }
+        }
     int volumes = int(AMBIENT.w);
     for (int v = 0; v < 8; v++) {
         if (v >= volumes) break;
