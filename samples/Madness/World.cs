@@ -60,6 +60,8 @@ internal sealed class World
     /// <summary>The body and the eyes of whoever the player is right now.</summary>
     public Hero Hero { get; } = new();
     /// <summary>What the player is doing: walking, flying, remembering. It reads the buttons and moves the camera.</summary>
+    /// <summary>The hero's steps in the snow, for whoever follows them. By Sky.</summary>
+    public Trail Trail { get; } = new();
     public Role Role { get; private set; } = new Look();
     /// <summary>True for the tick in which the picture jumps somewhere else.</summary>
     public bool Cut { get; set; }
@@ -92,7 +94,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
+        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Trail.Reset(); Score = ("", 0);
         Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -121,7 +123,7 @@ internal sealed class World
         Role.Tick(this, command); Level.Step();
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
-        Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+        Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
     }
 
     // ---- What chapters and places call
