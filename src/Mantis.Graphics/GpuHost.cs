@@ -305,7 +305,7 @@ public partial class GpuHost : IDisposable
         _wantLayers = _cascades.Count != 0 && scene.SunShadows is { CacheStatic: true, ReuseTiles: true, LayeredDepth: true };
         MovingSunDepth = false;
         PrepareFrame(plan, scene, scene.HdrExposure.HasValue);
-        MotionInDepthPass = plan.Has(FrameStage.Depth) && CanShareMotion(scene);
+        MotionInDepthPass = CanShareMotion(scene, plan.Has(FrameStage.Depth));
         PrepareTemporal();
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);

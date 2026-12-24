@@ -109,4 +109,24 @@ public sealed class ShaderFeatureTests
         // Surfaces that were prepared for an early engine fill the slot.
         Assert.Throws<InvalidOperationException>(() => GpuHost.DissolveVertex(Embedded("legacy.vert")));
     }
+
+    // Both stages of a card read one block, and the depth program skips what the color program reads before its numbers.
+    [Theory]
+    [InlineData("impostor")]
+    [InlineData("impostordepth")]
+    [InlineData("impostormotion")]
+    public void StagesOfACardFindItsNumbersInTheSamePlace(string program)
+    {
+        int vertex = VectorsBefore("impostorCenter", Embedded(program + ".vert"));
+        Assert.True(vertex > 8);
+        Assert.Equal(vertex, VectorsBefore("impostorCenter", Embedded(program + ".frag")));
+
+        static int VectorsBefore(string field, string code)
+        {
+            var block = Regex.Match(code, @"struct \w+ \{([^}]*?)\b" + field + ":");
+            Assert.True(block.Success);
+            return Regex.Matches(block.Groups[1].Value, @": (mat4x4<f32>|vec4<f32>|array<vec4<f32>, (\d+)>),")
+                .Sum(m => m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : m.Groups[1].Value[0] == 'm' ? 4 : 1);
+        }
+    }
 }

@@ -7,7 +7,7 @@
 // agree, apart from the order of overlapping particles of one emitter, which a seek can change. The effects must change
 // the frame wherever they run, and the stats of both modes must be equal, with at most one decal.
 // Usage: dotnet run tests/impacts-smoke.cs -- [--out NEW_DIRECTORY]
-// CI motion: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
+// CI physics: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

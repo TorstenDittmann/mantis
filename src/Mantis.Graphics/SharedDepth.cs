@@ -20,28 +20,49 @@ public partial class GpuHost
     public bool MotionInDepthPass { get; private set; }
 
     /// <summary>
+    /// Why the last frame drew the whole world a second time for motion vectors although the host or the scene asked for
+    /// <see cref="FuseMotion"/>, with the batch that is to blame. Null when nothing stood in the way.
+    /// </summary>
+    public string? SeparateMotion => _motionBlocker is { } b ? b.Batch < 0 ? b.Reason : $"Batch {b.Batch} ({b.Name}) {b.Reason}" : null;
+    private (int Batch, string? Name, string Reason)? _motionBlocker;
+
+    /// <summary>
     /// Allow a single-sample full camera prepass to write motion vectors, avoiding a second
-    /// geometry pass. MSAA, depth-writing skies, material culling and legacy vertex programs fall back.
+    /// geometry pass. MSAA, depth-writing skies, solid draws without a depth test and legacy vertex programs fall back,
+    /// and <see cref="SeparateMotion"/> says which one did.
     /// A scene can ask for it with <see cref="TemporalAntialiasing.ShareDepth"/>.
     /// </summary>
     public bool FuseMotion { get; set; }
 
-    private bool CanShareMotion(Scene scene)
+    private bool CanShareMotion(Scene scene, bool prepass)
     {
-        if (!(FuseMotion || scene.Temporal is { ShareDepth: true }) || !_motionActive || _multisampleDepth != 0 ||
-            !scene.Lighting.HasValue || !RenderGraph.DepthCoversOpaque(scene)) return false;
-        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
-        {
-            if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
-                batch.Mesh.IndexCount == 0) continue;
-            // Both the camera prepass and the standalone motion pass skip these
-            // draws. A colour-only sky must not force a second pass over the world.
-            if (batch.Mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
-            if (batch.Mesh.Surface == Surface.Sky || batch.Mesh.Ui != null || batch.Mesh.Shading is
-                { State.DepthTest: false } or { State.Cull: not MaterialCull.None } or
-                { Shader.Vertex.SupportsMotionDepth: false }) return false;
-        }
-        return true;
+        _motionBlocker = null;
+        if (!(FuseMotion || scene.Temporal is { ShareDepth: true }) || !_motionActive) return false;
+        string? reason = _multisampleDepth != 0 ? "Multisampling needs a depth of its own."
+            : !scene.Lighting.HasValue ? "The scene has no Lighting."
+            : !prepass || !RenderGraph.DepthCoversOpaque(scene) ? "Nothing in the scene needs a full depth pass before the opaque one."
+            : null;
+        int index = -1;
+        if (reason == null)
+            foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
+            {
+                index++;
+                if ((batch.Passes & RenderPass.Color) == 0 || batch.Instances.Length == 0 ||
+                    batch.Mesh.IndexCount == 0) continue;
+                // Both the camera prepass and the standalone motion pass skip these
+                // draws. A colour-only sky must not force a second pass over the world.
+                if (batch.Mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
+                reason = batch.Mesh.Surface == Surface.Sky ? "is a sky that writes depth."
+                    : batch.Mesh.Ui != null ? "is an interface mesh."
+                    : batch.Mesh.Shading is { State.DepthTest: false } ? "has no depth test."
+                    : batch.Mesh.Shading is { Shader.Vertex.SupportsMotionDepth: false } ? "has a vertex function from an older Mantis. Prepare it again."
+                    : null;
+                if (reason == null) continue;
+                _motionBlocker = (index, batch.Id ?? batch.Mesh.Shading?.Shader.Name ?? batch.Mesh.Surface.ToString(), reason);
+                return false;
+            }
+        if (reason != null) _motionBlocker = (-1, null, reason);
+        return reason == null;
     }
 
     private nint WorldDepth => _multisampleDepth != 0 ? _multisampleDepth : _depth;

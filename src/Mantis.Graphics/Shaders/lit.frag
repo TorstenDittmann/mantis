@@ -151,8 +151,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches WeatherBuffer.Snow: first texel, spacing and texels per side of the tracks in snow, then the snow renewed
     // so far, their first column in localLightData, the thickness of a full cover and whether there are tracks.
     vec4 snowTracks[2];
-    // Matches LiveReflection.Write: the number of live reflections, then for each its center and blend, its extents
-    // and intensity, and its first texel in the environment atlas and face size.
+    // Matches LiveReflection.Write: the number of live reflections and the frame of temporal anti-aliasing from 1, or 0
+    // without it, then for each its center and blend, its extents and intensity, and its first texel in the environment
+    // atlas and face size.
     vec4 liveProbes[13];
 };
 #ifdef IMPOSTOR
@@ -1404,6 +1405,14 @@ vec4 liveReflection(vec3 n, vec3 r, float roughness) {
     vec4 liveSum = vec4(0.);
     if (NO_LIVE_REFLECTIONS) return liveSum;
     int count = int(liveProbes[0].x);
+    // The texels of a probe are much larger than pixels. Rays that differ by about a texel from frame to frame let
+    // temporal anti-aliasing smooth the edges in the picture.
+    vec3 shake = vec3(0.);
+    if (liveProbes[0].y > .5) {
+        float early = fract(52.9829189 * fract(dot(gl_FragCoord.xy + 5.588238 * liveProbes[0].y, vec2(.06711056, .00583715))));
+        shake = fract(early + vec3(0., .754877666, .569840291) * liveProbes[0].y) * 2. - 1.;
+    }
+    vec3 mirrored = r;
     for (int i = 0; i < 4; i++) {
         if (i >= count || liveSum.a >= 1.) break;
         vec4 shape = liveProbes[1 + 3 * i], size = liveProbes[2 + 3 * i], area = liveProbes[3 + 3 * i];
@@ -1413,26 +1422,31 @@ vec4 liveReflection(vec3 n, vec3 r, float roughness) {
         float w = min(shape.w > 0. ? min(margin / shape.w, 1.) : 1., 1. - liveSum.a);
         vec3 from = world - shape.xyz;
         vec3 start = from + n * (.02 + .01 * length(from));
-        // Seen from the probe, the ray runs along an arc from its start to its direction. Even steps on the arc cannot
-        // miss anything wider than one of them, however far away it is.
+        r = mirrored + shake * 1.5 / area.z;
+        r = normalize(r + n * max(min(dot(mirrored, n), .002) - dot(r, n), 0.));
+        // Seen from the probe, the ray runs along an arc from its start to its direction. Steps are at most 1/14 along
+        // that arc, however far away things are, and shorter where the ray comes close to what the probe sees. Otherwise
+        // a ray could enter a car just below its roof and be past it at the next step.
         float away = length(start);
         vec3 side = start / away, across = r - dot(r, side) * side;
         float rayBend = length(across), rayArc = atan(rayBend, dot(r, side));
         across /= max(rayBend, 1e-4);
-        int steps = int(clamp(ceil(rayArc * 14.), 2., 40.));
         // The start can be hidden from the probe. Wait until the ray comes out from behind what hides it.
         bool open = away * liveTexel(area, side, 0).a < 1.04, rayHidden = !open;
         float last = 0., hit = -1., texel = 3. / area.z;
         // Where the ray went behind something, how far behind it, and how far that is from the probe.
         float edge = 0., gap = 1e30, edgeFar = 0., rayRun = 0.;
         vec3 at = r;
-        for (int k = 1; k <= 40; k++) {
-            if (k > steps) break;
-            float angle = rayArc * float(k) / float(steps);
+        float angle = 0., stride = .0125;
+        for (int k = 0; k < 56; k++) {
+            if (last >= rayArc) break;
+            angle = min(last + max(stride, (rayArc - last) / float(56 - k)), rayArc);
             vec3 d = cos(angle) * side + sin(angle) * across;
             // How far the ray is from the probe here, over how far the probe sees.
             float rayFar = away * rayBend / max(sin(rayArc - angle), 1e-5);
-            if (rayFar * liveTexel(area, d, 0).a <= 1.02) {
+            float reach = rayFar * liveTexel(area, d, 0).a;
+            stride = reach > 1.02 ? .036 : clamp(.36 * (1. - reach), .0125, .0714);
+            if (reach <= 1.02) {
                 open = true;
                 rayHidden = false;
                 at = d;
@@ -1446,12 +1460,21 @@ vec4 liveReflection(vec3 n, vec3 r, float roughness) {
                 float beyond = liveTexel(area, cos(hi + texel) * side + sin(hi + texel) * across, 0).a;
                 rayRun = away * sin(hi) / max(sin(rayArc - hi), 1e-5);
                 at = cos(hi - texel) * side + sin(hi - texel) * across;
-                if (liveTexel(area, at, 0).a > .85 * beyond) {
+                float before = liveTexel(area, at, 0).a;
+                bool jump = before <= .85 * beyond;
+                if (!jump && before < .97 * beyond) {
+                    // A face in front of a car close behind it is a small jump. On a surface seen at an angle, the distance
+                    // changes as much on both sides.
+                    float further = liveTexel(area, cos(hi + 2. * texel) * side + sin(hi + 2. * texel) * across, 0).a;
+                    float earlier = liveTexel(area, cos(hi - 2. * texel) * side + sin(hi - 2. * texel) * across, 0).a;
+                    jump = beyond - before > 3. * max(abs(further - beyond), abs(before - earlier));
+                }
+                if (!jump) {
                     at = cos(hi) * side + sin(hi) * across;
                     hit = rayRun;
                     break;
                 }
-                // With a jump in distance the ray goes behind an edge.
+                // With a jump the ray goes behind an edge.
                 open = false;
                 edge = hi;
                 edgeFar = 1. / max(beyond, 1e-4);
@@ -1466,9 +1489,9 @@ vec4 liveReflection(vec3 n, vec3 r, float roughness) {
             }
             last = angle;
         }
-        // Nothing sharp is known about a ray that the probe never saw. Otherwise the same cone covers more of the
-        // picture for something near the probe and far from the surface.
-        float coneWidth = rayHidden ? max(roughness, .5) : roughness;
+        // Nothing sharp is known about a ray that the probe never saw, or that ends behind something. Otherwise the
+        // same cone covers more of the picture for something near the probe and far from the surface.
+        float coneWidth = rayHidden || !open && hit < 0. ? max(roughness, .5) : roughness;
         if (hit >= 0.) coneWidth = min(roughness * sqrt(min(hit * liveTexel(area, at, 0).a, 4.)), 1.);
         float level = 5. * coneWidth;
         vec3 light = mix(liveTexel(area, at, int(floor(level))).rgb, liveTexel(area, at, int(ceil(level))).rgb, fract(level));

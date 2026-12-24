@@ -5,7 +5,7 @@ layout(set=1, binding=0, std140) uniform Card {
 #ifdef MOTION
     vec4 motionData[18];
 #else
-    vec4 cameraData[20];
+    vec4 cameraData[23];
 #endif
     vec4 impostorCenter;
     vec4 impostorShape;

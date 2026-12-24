@@ -103,8 +103,9 @@ return await Check.Run(async () =>
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
         // The moved surface needs programs for color, motion, the sun's depth and the camera's, which is reversed; the still
         // one only its color program.
+        // The box that culls its back faces brings a color, a depth and a motion program.
         // One extra colour pipeline for the sky, with no depth or motion variants.
-        Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" or "read" or "compact" or "placed" or "data" or "resident" ? 5 : 2), (mode, status.ToJsonString()));
+        Check.That((int)status["surfacePipelines"]! == (mode == "shared" ? 8 : mode is "gpu" or "read" or "compact" or "placed" or "data" or "resident" ? 5 : 2), (mode, status.ToJsonString()));
     }
     for (var i = 0; i < times.Length; i++)
         Agree([.. modes.Select(mode => File.ReadAllBytes(Path.Combine(native, $"{mode}-{i}.png")))], $"desktop {i}", output);

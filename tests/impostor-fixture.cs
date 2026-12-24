@@ -164,9 +164,16 @@ public static partial class Program
     // Trees so close that their crowns grow into each other, red and blue by turns, without shadows.
     private static readonly Instance[] Row = [.. Enumerable.Range(0, 9).Select(i => new Instance(
         Matrix4x4.CreateRotationY(1.7f * i) * Matrix4x4.CreateTranslation(1.3f * (i - 4), 0, .5f * (i % 3 - 1)), i % 2 == 0 ? new(3, .1f, .1f, 1) : new(.1f, .1f, 6, 1)))];
-    private static Scene Hedge(string mode)
+    private static Scene Hedge(string mode, bool fog = false)
     {
         var scene = Look("empty", 0, 0);
+        // The fog ends where the camera depth says, which cards draw with a program of their own.
+        // Occlusion needs that depth before the color pass, whose own depth would do for the fog.
+        if (fog)
+        {
+            scene.Atmosphere = new() { Density = .035f, Falloff = 0, SunIntensity = 0, Ambient = new(.5f) };
+            scene.AmbientOcclusion = new(.05f, .1f);
+        }
         var eye = new Vector3(9, 4, 21);
         scene.ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 3.5f, 0), Vector3.UnitY) * Matrix4x4.CreatePerspectiveFieldOfView(.4f, (float)Width / Height, .5f, 120);
         scene.Lighting = scene.Lighting!.Value with { EyeTime = new(eye, 0) };
@@ -192,9 +199,9 @@ public static partial class Program
         return scene;
     }
 
-    /// <summary>Six views with six steps in the last, then the sheets and the hedge.</summary>
-    private const int Shots = 14;
-    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12) : Hedge(mode);
+    /// <summary>Six views with six steps in the last, then the sheets, the hedge and the hedge in fog.</summary>
+    private const int Shots = 15;
+    private static Scene Frame(string mode, int i) => i < 5 ? Look(mode, i, 0) : i < 11 ? Look(mode, 5, i - 5) : i < 13 ? Sheets(i == 12) : Hedge(mode, i == 14);
 #if WEB
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }

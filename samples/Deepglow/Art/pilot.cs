@@ -14,7 +14,7 @@ Pilot.Record(60 * 60 * 8, g =>
 {
     end = g;
     double now = clock.Elapsed.TotalMilliseconds;
-    if (!g.Loading) worst = Math.Max(worst, now - last);
+    if (!g.StillLoading) worst = Math.Max(worst, now - last);
     last = now;
     foreach (var m in g.Marks.Where(m => m.Id > seen && m.Kind is "shatter" or "blast" or "heart" or "placed").ToArray()) if (m.Id > seen) Console.WriteLine($"{g.Tick,6} {m.Kind} {m.Hue} at {m.At:F1}, player {g.Feet:F1}");
     if (g.Marks.Count > 0) seen = g.Marks[^1].Id;
