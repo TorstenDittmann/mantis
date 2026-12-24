@@ -26,8 +26,15 @@ internal sealed class Burning
                 case "star": Put(Core, new(.07f), Vector4.One); sight.Lights.Add(LocalLight.Point(at, Red * (30 * beat), 22)); break;
                 case "flare":
                     float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .12f, 0), Red * (26 * beat * left), 18) with { Shadows = it.Lies }); break;
+                case "lamp": case "bottle": if (it.Kind == "lamp") Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
                 case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
             }
+        }
+        // Fires throw a light that never stands still.
+        foreach (var fire in world.Fray.Flames)
+        {
+            float age = (world.Tick - fire.Since) / 60f, left = (fire.Until - world.Tick) / 60f, how = MathF.Min(1, age * 4) * Math.Clamp(left / 2, 0, 1), a = s + fire.Id * 3.7f, beat = .82f + .12f * MathF.Sin(a * 13) + .10f * MathF.Sin(a * 21.7f) * MathF.Sin(a * 5.3f); if (how <= 0) continue;
+            sight.Lights.Add(LocalLight.Point(fire.At + new Vector3(.12f * MathF.Sin(a * 9), .75f + .08f * MathF.Sin(a * 15), .12f * MathF.Sin(a * 11 + 1)), new Vector3(1, .44f, .13f) * (26 * how * beat * MathF.Min(1.5f, fire.Wide)), 17) with { Shadows = true });
         }
     }
     /// <summary>A ball half a metre in radius, so that it scales like the cube.</summary>

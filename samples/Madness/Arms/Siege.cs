@@ -4,7 +4,8 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>A light that they want out: where it hangs, how wide its tent is, and what happens when it goes out.</summary>
-internal sealed record Beacon(string Name, Vector3 At, float Round, Action<World> Out) { public bool Lit { get; set; } = true; public int Tried { get; set; } }
+internal sealed record Beacon(string Name, Vector3 At, float Round, Action<World> Out, Action<World> On) { public bool Lit { get; set; } = true; /// <summary>Its lamp was thrown, so nobody can light it again.</summary>
+    public bool Spent { get; set; } public int Tried { get; set; } }
 
 /// <summary>
 /// A fight without waves. They work together: one attacks, one runs through the light close to the player, one goes round to a lamp and puts it out.
@@ -20,8 +21,8 @@ internal sealed class Siege(List<Being> kin, List<Beacon> lamps)
     /// <summary>Every tick. True when the last lamp is out, or the player lies in the snow.</summary>
     public bool Tick(World world)
     {
-        _tick++; var hero = world.Hero; var fray = world.Fray; var dice = fray.Dice; int alight = Alight; if (alight == 0) { foreach (var one in kin) if (!one.Dead && one.Foe) one.Fight.Wait(true); return ++_gone > 150 || world.Needs.Life <= 0; }
-        if (world.Needs.Life <= 0) return true;
+        _tick++; var hero = world.Hero; var fray = world.Fray; var dice = fray.Dice; int alight = Alight; if (alight == 0 && world.Arms.Count(Weapon.Lamp) == 0 && !fray.Missiles.Exists(m => m.Kind == "lamp") && !fray.Flames.Exists(f => world.Tick < f.Until)) { foreach (var one in kin) if (!one.Dead && one.Foe) one.Fight.Wait(true); return ++_gone > 150 || world.Needs.Life <= 0; }
+        if (world.Needs.Life <= 0) return true; if (_tick == 1) Reach(world);
         var alive = kin.FindAll(k => !k.Dead && k.Foe && !k.Fight.Beaten); if (_tick == 1) foreach (var one in alive) one.Fight.Wait(true);
         if (Free(_busy)) _busy = null; if (Free(_runs) || _runs is { Fight.Sent: false }) _runs = null; if (Free(_steals) || _steals is { Fight.Sent: false }) _steals = null;
         // Somebody always keeps him busy. The next one lets him breathe first.
@@ -40,6 +41,17 @@ internal sealed class Siege(List<Being> kin, List<Beacon> lamps)
         if (!_told && _tick > 60 * 14 && fray.Stars == 0 && world.Arms.Count(Weapon.Flare) > 0) { _told = true; world.Aim("Fire a flare into the sky"); } else if (_told && fray.Stars > 0) { _told = false; world.Aim("Keep the lamps burning"); }
         if (_tick > Longest * 60 && _tick % 540 == 0) foreach (var lamp in lamps) if (lamp.Lit) { Douse(world, lamp); break; }
         return false;
+    }
+    private int _matches = 4;
+    // Lamps are light, and when the rounds are gone they are the last thing to fight with. Whoever lights one stands with his back to them.
+    private void Reach(World world)
+    {
+        foreach (var lamp in lamps)
+        {
+            var at = lamp.At + new Vector3(0, 1.55f, 0);
+            world.Level.Add(new Handle($"light-{lamp.Name}", at, "Light the lamp again", w => { _matches--; lamp.Lit = true; w.Fray.Glows.Add(lamp.At); lamp.On(w); w.Say("light", at, who: "lamp"); }) { Hold = 5, Reach = 3, Grip = "strike", Fine = true, Again = true, When = _ => !lamp.Lit && !lamp.Spent && _matches > 0 && Alight > 0 });
+            world.Level.Add(new Handle($"take-{lamp.Name}", at, "Take the lamp to throw", w => { lamp.Spent = true; lamp.Lit = false; w.Fray.Glows.RemoveAll(g => Length((g - lamp.At) with { Y = 0 }) < 1); lamp.Out(w); w.Arms.Give(Weapon.Lamp, 1); w.Arms.Take(Weapon.Lamp); w.Say("take", at, who: "hero", what: "lamp"); }) { Hold = .5f, Reach = 3, Grip = "take", When = w => lamp.Lit && w.Arms.Count(Weapon.Rifle) == 0 && w.Arms.Count(Weapon.Flare) == 0 });
+        }
     }
     private static bool Free(Being? who) => who == null || who.Dead || !who.Foe || who.Fight.Beaten;
     private Being? Pick(List<Being> alive, Vector3 near, bool any) { Being? best = null; float far = float.MaxValue; foreach (var one in alive) { if (one == _busy || one == _runs || one == _steals || !any && !one.Fight.Idle && !one.Fight.Sent) continue; float to = Length((one.Feet - near) with { Y = 0 }); if (to < far) (far, best) = (to, one); } return best; }
