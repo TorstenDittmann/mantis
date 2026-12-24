@@ -708,6 +708,15 @@ internal sealed unsafe class X11Window : WindowBackend
         (_lastX, _lastY) = (x, y);
     }
 
+    // The request goes over the window's own connection. A second connection on another thread would open and close
+    // next to this one, and libXext does not guard the state its connections share.
+    public override void HoldDisplay(bool hold)
+    {
+        try { XScreenSaverSuspend(_display, hold ? 1 : 0); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return; }
+        XFlush(_display);
+    }
+
     public override void Dispose()
     {
         RestoreMode();

@@ -52,24 +52,18 @@ internal static unsafe partial class DisplaySleep
         return () => _ = IOPMAssertionRelease(made);
     }
 
-    // Desktops listen on the session bus. A bare X server has its own timer. Both forget the request when the
-    // connection that made it closes. The bus may answer slowly, so this never runs on the game's thread.
+    // Desktops listen on the session bus and forget the request when the connection that made it closes. The bus may
+    // answer slowly, so this never runs on the game's thread. X11Window asks a bare X server, which has its own timer.
     private static Action Linux()
     {
         var held = Task.Run(() =>
         {
-            nint bus = 0, display = 0;
-            try { bus = InhibitOnBus(); }
-            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
-            try { display = SuspendOnX(); }
-            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
-            return (bus, display);
+            try { return InhibitOnBus(); }
+            catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { return 0; }
         });
         return () => held.ContinueWith(done =>
         {
-            var (bus, display) = done.Result;
-            if (bus != 0) CloseBus(bus);
-            if (display != 0) _ = Mantis.Platform.Linux.Xlib.XCloseDisplay(display);
+            if (done.Result != 0) CloseBus(done.Result);
         }, TaskScheduler.Default);
     }
 
@@ -105,31 +99,11 @@ internal static unsafe partial class DisplaySleep
         dbus_connection_unref(connection);
     }
 
-    private static nint SuspendOnX()
-    {
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DISPLAY"))) return 0;
-        nint display = Mantis.Platform.Linux.Xlib.XOpenDisplay(0);
-        if (display == 0) return 0;
-        try
-        {
-            XScreenSaverSuspend(display, 1);
-            _ = Mantis.Platform.Linux.Xlib.XSync(display, 0);
-            return display;
-        }
-        catch
-        {
-            _ = Mantis.Platform.Linux.Xlib.XCloseDisplay(display);
-            throw;
-        }
-    }
-
     [LibraryImport("kernel32.dll")] private static partial uint SetThreadExecutionState(uint state);
 
     private const string IOKit = "/System/Library/Frameworks/IOKit.framework/IOKit";
     [LibraryImport(IOKit)] private static partial int IOPMAssertionCreateWithName(nint kind, uint level, nint name, uint* assertion);
     [LibraryImport(IOKit)] private static partial int IOPMAssertionRelease(uint assertion);
-
-    [LibraryImport("libXss.so.1")] private static partial void XScreenSaverSuspend(nint display, int suspend);
 
     private const string DBus = "libdbus-1.so.3";
     [LibraryImport(DBus)] private static partial int dbus_threads_init_default();

@@ -23,7 +23,15 @@ internal static class WebHandshake
             int read = count == buffer.Length ? 0 : await stream.ReadAsync(buffer.AsMemory(count), token).ConfigureAwait(false);
             if (read == 0)
             {
-                if (count == buffer.Length) await RefuseAsync(stream, "431 Request Header Fields Too Large", token).ConfigureAwait(false);
+                if (count == buffer.Length)
+                {
+                    await RefuseAsync(stream, "431 Request Header Fields Too Large", token).ConfigureAwait(false);
+                    // Closing with unread bytes resets the connection, and Windows then drops the answer at the client.
+                    using var rest = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    rest.CancelAfter(250);
+                    try { await stream.ReadAsync(buffer, rest.Token).ConfigureAwait(false); }
+                    catch (OperationCanceledException) when (!token.IsCancellationRequested) { }
+                }
                 return Result.Malformed;
             }
             count += read;

@@ -22,7 +22,7 @@ export async function start(canvas, draw) {
     await new Promise(done => { button.onclick = done; });
     resized.disconnect();
     document.body.classList.remove('waiting');
-    if (matchMedia('(pointer: fine)').matches && document.body.classList.contains('commands'))
+    if (canvas.dataset.pointer !== 'free' && matchMedia('(pointer: fine)').matches && document.body.classList.contains('commands'))
         canvas.requestPointerLock?.()?.catch(() => {});
 }
 
