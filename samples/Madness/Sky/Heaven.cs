@@ -3,7 +3,7 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-/// <summary>Light, air, weather and the finish of the picture. It follows <see cref="World.Air"/>, and <see cref="Script"/> says how each chapter looks.</summary>
+/// <summary>Light, air, weather and the finish of the picture. It follows <see cref="World.Air"/>, and <see cref="Palette"/> says how each chapter looks.</summary>
 internal sealed class Heaven
 {
     /// <summary>The picture is one frame taken for review, so nothing may rely on the frames before it.</summary>
@@ -44,7 +44,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; var script = Script.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
+        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.

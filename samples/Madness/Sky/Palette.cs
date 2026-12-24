@@ -7,9 +7,9 @@ namespace MantisProject;
 /// <param name="Stops">Brighter or darker than a correct exposure.</param>
 /// <param name="Edge">How much the corners darken.</param>
 /// <param name="Frost">Ice at the rim of the goggles while the air is cold, from 0 to 1.</param>
-internal readonly record struct Script(float Stops, float Warm, float Tint, float Contrast, float Colour, Vector3 Lift, Vector3 Gain, float Edge, float Frost)
+internal readonly record struct Palette(float Stops, float Warm, float Tint, float Contrast, float Colour, Vector3 Lift, Vector3 Gain, float Edge, float Frost)
 {
-    private static readonly Script[] Chapters =
+    private static readonly Palette[] Chapters =
     [
         new(.05f, .06f, 0, 1.06f, 1.10f, new(.004f, .008f, .016f), new(1.03f, 1.00f, .96f), .22f, .10f),     //  1 gold on blue ice
         new(-.05f, .00f, 0, 1.12f, 1.02f, new(.002f, .005f, .010f), new(1.01f, 1.00f, 1.00f), .20f, .25f),    //  2 white noon, black holes
@@ -26,6 +26,6 @@ internal readonly record struct Script(float Stops, float Warm, float Tint, floa
         new(.00f, .02f, -.10f, 1.16f, 1.05f, new(.000f, .005f, .003f), new(1.00f, 1.02f, .95f), .50f, 0),    // 13 torch, green slime
         new(-.10f, .02f, .12f, 1.08f, 1.12f, new(.006f, .001f, .014f), new(1.04f, .96f, 1.04f), .34f, .35f), // 14 violet, the last red
     ];
-    public static Script Of(int chapter) => Chapters[Math.Clamp(chapter, 1, Chapters.Length) - 1];
+    public static Palette Of(int chapter) => Chapters[Math.Clamp(chapter, 1, Chapters.Length) - 1];
     public ColorGrading Grade => new(Warm, Tint, Contrast, Colour) { Lift = Lift, Gain = Gain };
 }

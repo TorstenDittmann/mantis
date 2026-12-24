@@ -14,7 +14,7 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 
 ## The colour script
 
-`Sky/Script.cs` holds a row for each chapter: exposure, warmth, tint, contrast, colour, corners and frost.
+`Sky/Palette.cs` holds a row for each chapter: exposure, warmth, tint, contrast, colour, corners and frost.
 
 | Chapters | Look |
 | --- | --- |
