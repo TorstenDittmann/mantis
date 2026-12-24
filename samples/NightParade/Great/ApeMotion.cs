@@ -17,7 +17,7 @@ internal sealed class ApeMotion
     /// <summary>How bright the eyes throw light back.</summary>
     public float Glow { get; private set; }
     private const float HeadSize = 1.15f;
-    private float _jaw = .05f, _lid = .5f; private int _blink = 90, _age; private readonly float[] _curl = [.5f, .5f]; private readonly Vector3[] _palm = [Vector3.UnitY, Vector3.UnitY], _lock = new Vector3[ManeChains * 2], _speed = new Vector3[ManeChains * 2]; private Vector2 _gaze; private bool _placed;
+    private float _jaw = .05f, _lid = .5f; private int _blink = 90, _age; private readonly float[] _curl = [.5f, .5f]; private readonly Vector3[] _palm = [Vector3.UnitY, Vector3.UnitY], _lock = new Vector3[ManeChains * 2], _speed = new Vector3[ManeChains * 2]; private Vector2 _gaze; private Vector3 _belly, _bellySpeed; private bool _placed;
 
     /// <summary>Begin anew after a jump to another place, so that no hair flies across the forest.</summary>
     public void Cut() => _placed = false;
@@ -39,7 +39,10 @@ internal sealed class ApeMotion
         var body = ape.Body; Bone B(Part p) => body[(int)p];
         var ahead = ape.Ahead; var right = Exact.Right(ahead); Vector3 hips = B(Part.Belly).A, top = B(Part.Chest).A, up = Unit(top - hips, Vector3.UnitY), middle = Vector3.Lerp(hips, top, .5f);
         var across = Unit(B(Part.ArmR).A - B(Part.ArmL).A, right); var seat = Unit(B(Part.ThighR).A - B(Part.ThighL).A, right); var waist = Unit(across + seat, right);
-        Set(Pelvis, Frame(hips, middle, seat)); Set(Loin, Frame(middle, top, waist)); Set(Chest, Frame(top, top + up, across));
+        Set(Pelvis, Frame(hips, middle, seat)); 
+        // The belly is heavy. It comes after the bones and swings on when they stop.
+        if (!_placed) { _belly = middle; _bellySpeed = default; } _bellySpeed += (middle - _belly) * .16f - _bellySpeed * .20f; _belly += _bellySpeed; var sag = _belly - middle; float most = .085f; if (sag.Length() > most) sag *= most / sag.Length(); var soft = Vector3.Transform(sag, Quaternion.Identity) * .75f;
+        var loin = Frame(middle + soft, top, waist); float press = Math.Clamp(-soft.Y * 2.2f, -.10f, .14f); Set(Loin, loin); Now[Loin] = Now[Loin] with { Scale = new(1 + press * .7f, 1 - press * .4f, 1 + press) }; Set(Chest, Frame(top, top + up, across));
 
         // ---- Head and gaze
         var skull = B(Part.Head).A; var front = Unit(B(Part.Head).B - skull, ahead); var sideways = Unit(Vector3.Cross(front, Vector3.UnitY), right); sideways = Unit(sideways + across * .25f, right); var z = -front; sideways = Unit(sideways - z * Vector3.Dot(sideways, z), right); var y = Vector3.Cross(z, sideways);
@@ -72,11 +75,11 @@ internal sealed class ApeMotion
             int t = Thumb + s * 2; Ride(t, Hand + s, Spin(Vector3.UnitX, c * .55f * sign)); Ride(t + 1, t, Spin(Vector3.UnitX, c * .75f * sign));
 
             // ---- Legs
-            Bone h = B(s == 0 ? Part.ThighL : Part.ThighR), n = B(s == 0 ? Part.ShinL : Part.ShinR); var ankle = n.B + new Vector3(0, .027f, 0); Set(Thigh + s, Frame(h.A, h.B, right)); Set(Shin + s, Frame(n.A, ankle, right));
-            float ground = Ground.Height(ankle.X, ankle.Z), high = Math.Clamp(ankle.Y - ground - .127f, 0, .8f), tip = Min(.75f, high * 2.2f); var toe = Unit(ahead + right * sign * .16f, ahead); var hang = new Vector3(0, -tip, 0);
+            Bone h = B(s == 0 ? Part.ThighL : Part.ThighR), n = B(s == 0 ? Part.ShinL : Part.ShinR); var ankle = n.B + new Vector3(0, .045f, 0); Set(Thigh + s, Frame(h.A, h.B, right)); Set(Shin + s, Frame(n.A, ankle, right));
+            float ground = Ground.Height(ankle.X, ankle.Z), high = Math.Clamp(ankle.Y - ground - .145f, 0, .8f), tip = Min(.85f, high * 4.2f); var toe = Unit(ahead + right * sign * .38f, ahead); var hang = new Vector3(0, -tip, 0);
             // Flat on the ground, and hanging down from the ankle in the air. It follows the slope.
             float slope = high > .1f ? 0 : (Ground.Height(ankle.X + toe.X * .25f, ankle.Z + toe.Z * .25f) - ground) / .25f; toe = Unit(toe + hang + new Vector3(0, Math.Clamp(slope, -.7f, .7f), 0), ahead); var fz = -toe; var fx = Unit(Vector3.Cross(Vector3.UnitY, fz), right); var fy = Vector3.Cross(fz, fx);
-            Set(Foot + s, (ankle, Quaternion.CreateFromRotationMatrix(new(fx.X, fx.Y, fx.Z, 0, fy.X, fy.Y, fy.Z, 0, fz.X, fz.Y, fz.Z, 0, 0, 0, 0, 1)))); Ride(Toes + s, Foot + s, Spin(Vector3.UnitX, tip * .5f));
+            Set(Foot + s, (ankle, Quaternion.CreateFromRotationMatrix(new(fx.X, fx.Y, fx.Z, 0, fy.X, fy.Y, fy.Z, 0, fz.X, fz.Y, fz.Z, 0, 0, 0, 0, 1))), 1.14f); Ride(Toes + s, Foot + s, Spin(Vector3.UnitX, high < .16f ? tip * .9f : -tip * .4f), 1.14f);
         }
         Hair(up, top, ahead, body);
         if (!_placed) { _placed = true; Now.CopyTo(Was, 0); Face.CopyTo(FaceWas, 0); }
