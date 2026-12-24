@@ -12,6 +12,12 @@ The owner, Torsten, asked for:
 
 > atmosphere is also very important
 
+> i have a feeling we are progressing a bit too fast, keep in mind:
+> * AAA models/textures/animations without assets
+> * AAA sounds
+> * immersive atmosphere
+> * good gameplay
+
 He also said earlier, about other games: no cinematic, it must be gameplay; models "top top notch"; mechanics "on aaa quality"; "only ever use cc0 assets or build them yourself"; sounds that are only computed are "really really really bad", so start from real recordings.
 
 ## The story, and what we add
@@ -40,6 +46,40 @@ Things that we add belong to the same world: what a shoggoth **sheds** crawls by
 - **The shoggoth cannot be killed.** You hold it off, mislead it, burn what it sheds, bring the roof down on it, and run.
 - **Dying costs little.** A beat is two to six minutes long, and you come back at its start.
 - **Blood and wounds, yes. The camp's dead with restraint:** what was done to them is told by traces, cloth, tools and Danforth's face. We show less than the player imagines.
+
+## Slowly, and one thing at a time
+
+Torsten feels that we are going too fast. He is right: fourteen threads make a lot of things that are good for a first version, and none that is finished. From now on depth comes before width.
+
+**Four slices come first.** Each is a few minutes of the finished game, with nothing grey, nothing silent and nothing borrowed. All other chapters stay as they are until Torsten has seen these four and likes them.
+
+| Slice | Leads | With |
+| --- | --- | --- |
+| **The last night,** chapter 4 from the lamp in the tent to the end | Camp | Arms, Creatures, People, Hands, Sky, Story, Sound |
+| **Tekeli-li,** chapter 13 from the four bodies to the look back | Shoggoth | Deep, Carvings, Hands, Sound |
+| **The gap,** chapter 7 from the last climb to the first sight of the city | Flight | City, Sky, People, Sound |
+| **The floes,** chapter 1 from the boat to the beach | Ice | Creatures, Hands, Sky, Story, Sound |
+
+**One showpiece at a time.** Each thread takes the thing in its slice that the player sees, hears or does most, and finishes that before it touches the next:
+
+| Piece | First showpiece | Then |
+| --- | --- | --- |
+| Hands | the mittens and sleeves that hold the lamp and the rifle, with every movement of them | the rope, the oars |
+| Arms | the seal rifle and one duel with one Old One | the flare pistol, the hold-out |
+| Creatures | the Old One: body, skin, and how it gets up from the table | Juno and the dogs, the orca |
+| People | Lake at the table, from the waist up, talking and working | Gedney, one more man, Danforth in the cabin |
+| Camp | the inside of the dissecting tent by lamplight | the tents outside in the storm |
+| Sky | snow under a boot and the storm of that night | the air of the gap, light on the sea |
+| Shoggoth | five metres of its front in the torch, moving | the way it takes a corner, the arms |
+| Deep | ten metres of the polished tunnel, close enough to touch | the fork, the vault |
+| Carvings | one band of the old art, and beside it the bad copy | the end of the rebellion as a carving that moves |
+| Flight | the cabin with its glass, and how the wheel feels in a gust | the plane from outside |
+| City | the first sight of the city, from exactly one place in the gap | the walls of the gap |
+| Ice | ten metres of sea with a floe that you could step on | the boat, the barrier |
+| Sound | the last night, complete: storm, cloth, dogs, silence, the first step of something else | the tunnel, the gap, the floes |
+| Story | the lines of the four slices with their voices, and the notebook in the hand | the title |
+
+**Three rounds at least for each showpiece.** A round is: put a picture, a sheet of pictures of the movement or a sound file into `/mnt/project-files/madness/pictures/PIECE/`, look at it beside what the best studios ship, write down the three worst things, repair them. The lead looks through that folder and says when a showpiece is finished. Nobody starts the next one before that, and nobody widens a chapter meanwhile. Being done early is not a goal.
 
 ## Fun before beauty
 
@@ -101,7 +141,9 @@ A film about an expedition in 1931, shot in the coldest light on earth. First pe
 Torsten compares this with games that cost 60 dollars. So do we.
 
 - **Judge pictures and play, not code.** After each step take pictures from the player's eyes with `look.sh`, compare them with what a big studio ships, write down the three worst things, and fix them. Repeat until you would put it on the box. Play your beats with `Art/play.cs` and by hand as `MAD_KEYS` or the desktop allow, and ask what is dull.
-- **Models and pictures:** CC0 photo scans and materials, for example from Poly Haven and ambientCG, for ice, snow, rock, cloth, wood, metal and furniture. Everything the story invented is ours: Sculta for hard surfaces, generated geometry for the rest. No models from other sources, no Meshy, no licence other than CC0 except the typeface. List every source in `ASSETS.md`.
+- **Everything that is seen is made by us:** models, textures and animations, without assets from elsewhere, also not CC0 scans, models or motion files. That is Torsten's word of 24 December and replaces every older line about scans. What is already in the game from Poly Haven or ambientCG stays only until your own is better, showpieces first. Sculta makes hard surfaces, code makes everything else. The lead builds the shared textures in `Art/foundry/`: snow, ice, stones, wood, canvas, wool, fur, leather, metals, paper, skin. Ask there for a surface instead of making a second one.
+- **Animation is made by us too:** poses and timing by hand in code, joined with springs, feet that find the ground and hands that hold what they hold. It needs weight, anticipation and settling. Look at it as a sheet of pictures, eight a second.
+- **Sounds** still start from CC0 recordings or are generated, as he said before. List every source in `ASSETS.md`.
 - **Shape before surface, surface before effects.** A silhouette that reads at 30 metres, then forms, then detail that holds up at arm's length, because in first person everything is looked at from arm's length.
 - **Budget for a middling gaming PC at 1440p and 60 frames:** 3 million triangles and 900 draws in view, 40 lamps of which 6 cast shadows, 2 GB of pictures in graphics memory, and 150 MB of files a chapter on disk. Browsers get lighter files from the same sources. A software renderer cannot measure frame rates, so count with `MAD_COUNT`.
 - **Play is a rule machine.** Everything in ticks is deterministic: no clock, no unseeded randomness, no reading from drawing, no work that depends on whether something has loaded. Geometry that steers bodies uses `Exact`. Solids match what is drawn to 5 cm wherever a body can touch.

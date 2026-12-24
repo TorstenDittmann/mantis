@@ -21,13 +21,13 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Top, 0, Camp, "south.done"),
     ];
 
-    public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea, _cargo = new Cargo(_sea), _fall = new Collapse()];
+    public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea, _cargo = new Cargo(_sea), _fall = new Collapse(), new Menagerie("dog")];
 
     public override void Set(World world)
     {
         world.Bring(new Person("pabodie", new(6, 3.2f, 259), .5f)); world.Bring(new Person("lake", world.Level.On(-6, -52))); world.Bring(new Person("gedney", world.Level.On(5, -60), 2)); world.Bring(new Person("danforth", world.Level.On(-3, -440)));
         for (int i = 0; i < 6; i++) world.Bring(new Person($"sailor-{i}", new(2 + i, 3.2f, 260)));
-        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f)));
+        for (int i = 0; i < 12; i++) world.Bring(new Penguin($"penguin-{i}", world.Level.On(-14 + i * 5 % 31, -50 - i * 7 % 19), i)); for (int i = 0; i < 7; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(6 + i % 2, -68 - i * 1.1f))); for (int i = 0; i < 3; i++) world.Bring(new Seal($"seal-{i}", world.Level.On(-22 - i * 4, -47), i));
     }
 
     public override void Tick(World world)
