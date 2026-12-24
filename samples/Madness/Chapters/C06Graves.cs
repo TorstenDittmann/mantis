@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 6, by Camp. What happened here? Dyer walks through what is left, counts the dead, and decides what the world may know.</summary>
 internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 25 January 1931")
 {
-    public override string Page => "I have said that we found them dead, all eleven, and that the wind had done it. I left things out. I shall now say what we saw.";
     public override Air Air => new() { SunHeight = 10, SunWay = 70, Wind = new(8, 2), Gusts = .4f, Drift = .5f, Cloud = .5f, Cold = -27 };
     public override string[] Packs => ["c03"];
 
@@ -26,7 +25,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
     private static IEnumerable<Func<bool>> Arrival(World w) { w.Play("grief", .4f); w.Speak(Lines06.Arrival); var tents = w.Level.On(-6, -4); w.Aim("Look for the others", tents); yield return w.Near(tents, 5); w.Speak(Lines06.Dead); yield return w.Hush(); }
     private static IEnumerable<Func<bool>> Look(World w)
     {
-        foreach (var (name, at, text) in Traces) w.Level.Add(new(name, w.Level.On(at.X, at.Z) + new Vector3(0, at.Y, 0), text, x => { x.Know($"graves.{name}"); x.Speak(Lines06.Of(name)); }) { Hold = .8f, Grip = "touch" });
+        foreach (var (name, at, text) in Traces) w.Level.Add(new(name, w.Level.On(at.X, at.Z) + new Vector3(0, at.Y, 0), text, x => { x.Know($"graves.{name}"); x.Speak(Lines06.At(name)); }) { Hold = .8f, Grip = "touch" });
         foreach (var (name, _, _) in Traces) { w.Aim("Find out what happened here", handle: name); yield return w.Done(name); } yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Mounds(World w)

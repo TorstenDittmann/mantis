@@ -3,6 +3,8 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Every piece adds its things to the turntable in a module initializer. -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
     <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../..</MantisRoot>
     <!-- Exports with asset packs ship Assets/ beside the executable. The constant rebuilds the game when switching. -->
     <DefineConstants Condition="'$(MantisAssetPacks)' == 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
@@ -15,6 +17,7 @@
     <InternalsVisibleTo Include="play" />
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="voices" />
+    <InternalsVisibleTo Include="script" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
   </ItemGroup>
 </Project>

@@ -11,12 +11,6 @@
     "carving_ornament": "carvings/ornament.glb",
     "carving_copy": "carvings/copy.glb"
   },
-  "textures": {
-    "formats": [
-      "bc"
-    ],
-    "anisotropy": 8
-  },
   "globals": {
     "lampone": [
       0,

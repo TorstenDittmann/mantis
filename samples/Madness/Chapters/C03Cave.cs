@@ -3,9 +3,8 @@ using System.Numerics;
 namespace MantisProject;
 
 /// <summary>Chapter 3, by Camp. Gedney flies west with Lake, is forced down below mountains that no map has, and falls into a cave of bones.</summary>
-internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15′ South, 113° 10′ East. 23 January 1931")
+internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 113° 10' East. 23 January 1931")
 {
-    public override string Page => "The start was made January 22nd at four in the morning. Two hours later came the first wireless message, and by evening Lake was past all advice. It was young Gedney who found the cave. I have often tried to think what he saw.";
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 12, SunWay = 100, Wind = new(9, 3), Gusts = .5f, Drift = .4f, Cloud = .35f, Cold = -26 };
 
@@ -44,18 +43,5 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15′ South,
     {
         w.Hero.Lit = true; w.Blow(w.Air with { Deep = 1, Wind = default }, 0); w.Level.Add(new("star", new(-176, Under + .3f, -280), "Lift the green stone") { Hold = 1.5f, Grip = "take" }); w.Aim("Go deeper into the hollow", handle: "star"); yield return w.Done("star"); w.Speak(Lines03.Star);
         for (int i = 0; i < 5; i++) w.Bring(new OldOne($"old-{i}", new(-146 - i * 2.4f, Under, -292 - i % 2 * 3), i).Act("frozen")); var barrel = new Vector3(-150, Under + 1, -288); w.Play("wrong", .8f); w.Aim("Something lies behind the pillars", barrel); yield return w.Near(barrel, 3); w.Be(new Job("Free it from the ice", barrel, 9, "chip")); yield return w.Walking(); w.Speak(Lines03.Fourteen); w.Rest(); yield return w.Hush();
-    }
-}
-
-/// <summary>Lake's camp below the mountains: ground, tents, planes, dogs' corral. Chapters 3, 4, 6, 11 and 14 share it, and it changes by the facts. By Camp.</summary>
-internal sealed class CampGround : Place
-{
-    public static readonly Vector3 Table = new(-14, 0, -20), Corral = new(34, 0, 14), Tents = new(-8, 0, -14), Planes = new(10, 0, 44), Wireless = new(-20, 0, -6);
-    public override void Lay(World world, Level level)
-    {
-        level.Land(Range.Height, new(-80, -120), 520, 2, (_, _) => Stuff.Packed); bool wrecked = world.Facts.Contains("night.over");
-        for (int i = 0; i < 4; i++) { var at = level.On(-14 + i * 7, -14 - i % 2 * 6); level.Stub(at - new Vector3(2, .3f, 1.6f), at + new Vector3(2, wrecked ? .3f : 2.2f, 1.6f), Stuff.Cloth, i * .2f); }
-        for (int i = 0; i < 4; i++) { var at = level.On(-10 + i * 18, 48); level.Stub(at + new Vector3(-1, 0, -6), at + new Vector3(1, 2.8f, 7), Stuff.Metal); level.Stub(at + new Vector3(-9, 2.6f, -2.5f), at + new Vector3(9, 2.8f, .5f), Stuff.Metal); }
-        if (world.Facts.Contains("night.walls")) for (int i = 0; i < 9; i++) if (i != 4) { var at = level.On(34 + 7 * MathF.Cos(i * .7f), 14 + 7 * MathF.Sin(i * .7f)); level.Stub(at - new Vector3(2, .4f, .4f), at + new Vector3(2, wrecked ? .8f : 1.7f, .4f), Stuff.Snow, -i * .7f + 1.57f); }
     }
 }
