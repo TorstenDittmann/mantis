@@ -108,7 +108,7 @@ internal sealed class Fighter(Being me, Style style)
             case Mood.Shield:
                 Me.Look(way, .1); var side = new Vector3(-way.Z, 0, way.X); Walk(world, Scale(way + Scale(side, _side * .5f), 1 / MathF.Max(.1f, far)), Style.Walk * 1.35f);
                 // Behind its arms it comes closer, step by step. Fire, a shot at the foot or patience until it strikes gets past them.
-                if (Dazzled > 0 || !fray.Aimed(Me.Head, .95f) && _since > 40) { Be(Mood.Stalk); _calm = 25; } else if (far < 4 && fray.Ask(this)) Choose(world, far, up); break;
+                if (Dazzled > 0 || !fray.Aimed(Me.Head, .95f) && _since > 40 || _since > 300) { _shielded = world.Tick + 420; Be(Mood.Stalk); _calm = 25; } else if (far < 4 && fray.Ask(this)) Choose(world, far, up); break;
             case Mood.Close: Close(world, way, far, up); break;
             case Mood.Blow: Strike(world, prey, at, way, far); break;
             case Mood.Stagger: Walk(world, default, 0); if (_since >= _stagger) { if (Enough) { _lost = 0; Be(Mood.Flee); world.Say("flees", Me.Head, default, 1, Me.Id); } else { Be(Mood.Stalk); _calm = 40; } } break;
@@ -128,7 +128,7 @@ internal sealed class Fighter(Being me, Style style)
     private void Stalk(World world, Vector3 at, Vector3 way, float far)
     {
         var fray = world.Fray; bool mine = _calm <= 0 && Dazzled <= 0 && _brave <= world.Tick && fray.Ask(this); if (mine) { _turnBegan = world.Tick; _marked = false; Pick(world, far); Be(Mood.Close); if (!fray.Faces(Me.Feet)) Warn(world); return; }
-        if (Style.Clever && Knows("bullet") >= 3 && fray.Aimed(Me.Head, .992f) && far < 25 && Dazzled <= 0) { Be(Mood.Shield); world.Say("shield", Me.Head, way, 1, Me.Id); return; }
+        if (Style.Clever && world.Tick > _shielded && Knows("bullet") >= 3 && fray.Aimed(Me.Head, .992f) && far < 25 && Dazzled <= 0) { Be(Mood.Shield); world.Say("shield", Me.Head, way, 1, Me.Id); return; }
         if (Style.Climbs && _climbed == 0 && _since > 90 && _want == null && Roof(world, at) is { } roof) { _perch = roof; Be(Mood.Climb); return; }
         // Just beyond what one can see, around to where the player does not look.
         float ring = Math.Clamp(fray.View * 1.08f, Style.Apart * .7f, Style.Apart * 1.7f); double yaw = world.Hero.Yaw, mineAt = Math.Atan2(-way.X, way.Z), turn = mineAt - yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; if (Math.Abs(turn) > .4) _side = turn > 0 ? 1 : -1;
@@ -302,7 +302,7 @@ internal sealed class Fighter(Being me, Style style)
         }
         if (Dazzled > 0) pace *= .5f; if (Me.Harms.GetValueOrDefault("foot") > 1) pace *= .75f; var before = body.Feet; body.Move(new(new(way.X * pace + _pushed.X, way.Z * pace + _pushed.Y))); var moved = body.Feet - before; moved.Y = 0; _blocked = pace > 1 && Length(moved) < pace * World.Dt * .35f ? _blocked + 1 : Math.Max(0, _blocked - 2); Me.Step(body.Feet, Length(moved) / World.Dt); if (Me.Speed > .4f && _mood is Mood.Stalk or Mood.Flee or Mood.Close) Me.Look(moved, .1);
     }
-    private Vector3[] _route = []; private int _passed, _blocked, _asked, _tries; private Vector3 _goal;
+    private Vector3[] _route = []; private int _shielded, _passed, _blocked, _asked, _tries; private Vector3 _goal;
     private static readonly RigidFilter Still = new() { Dynamic = false };
 
     // ---- What a hit does to the fight

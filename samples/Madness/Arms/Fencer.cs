@@ -33,7 +33,7 @@ internal static class Fencer
             var next = arms.Now is { Thrown: false } && arms.Rounds.In < arms.Now.Holds && arms.Rounds.Spare > 0 && !arms.Loading ? PlayerButtons.Reload : arms.Now is { } n && (n.Holds == 0 || n.Thrown || n.Holds > 0 && arms.Rounds is (0, 0)) && Best(arms, null) != n && tick % 30 == 0 ? PlayerButtons.Vault : 0;
             Being? heard = null; float close = 60; foreach (var being in world.Beings) if (being.Foe && !being.Dead && hero.Flat(being.Feet) is var d && d < close) (heard, close) = (being, d); var look = heard != null && tick / 100 % 2 == 0 ? Walk.Toward(world, heard.Feet + new Vector3(0, 1.5f, 0)) : default; return new(Pressed: next, LookX: look.LookX * .5, LookY: look.LookY * .5);
         }
-        var fight = foe.Fight; float near = hero.Flat(foe.Feet); var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
+        var fight = foe.Fight; float near = hero.Flat(foe.Feet); var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; if (fight.Shields && skill > .3f && near < 22) aim = foe.Feet + new Vector3(0, .22f, 0); aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
         var command = Walk.Toward(world, aim); PlayerButtons held = 0, pressed = 0; double x = 0, y = 0; var best = Best(arms, foe);
         // A blow that he sees coming he dodges, or takes on the shaft. A beginner sees one of three.
         bool runs = fight.Move is "rush" or "leap" or "drop", late = runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = fight.Phase is "windup" or "strike" && (fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
@@ -47,7 +47,7 @@ internal static class Fencer
         else
         {
             if (!sees && near > 1.5f) held |= PlayerButtons.Aim; if (near < 4.5f && x == 0) { y = -1; x = tick / 120 % 2 == 0 ? .5 : -.5; }
-            if (arms.Rounds.In == 0 && !arms.Loading && arms.Rounds.Spare > 0) pressed |= PlayerButtons.Reload; else if (on && arms.Act == Act.Ready && (arms.Aimed >= 1 && tick % (int)(6 + 26 * (1 - skill)) == 0 || near < 3) && !(fight.Shields && weapon.Kind == "bullet" && skill > .5f)) pressed |= PlayerButtons.Fire;
+            if (arms.Rounds.In == 0 && !arms.Loading && arms.Rounds.Spare > 0) pressed |= PlayerButtons.Reload; else if (on && arms.Act == Act.Ready && (arms.Aimed >= 1 && tick % (int)(6 + 26 * (1 - skill)) == 0 || near < 3)) pressed |= PlayerButtons.Fire;
             // Whoever comes close while the weapon is open gets what is in it.
             if (arms.Act == Act.Insert && near < 6 && arms.Rounds.In > 1) pressed |= PlayerButtons.Fire;
         }
