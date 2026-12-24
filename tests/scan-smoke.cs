@@ -2,7 +2,7 @@
 // Then export the sample, find its credits in the export and compare the close-up in the browser with the desktop.
 // Usage: dotnet run tests/scan-smoke.cs -- [--native | --web | --export] [--out NEW_DIRECTORY]
 // Its JPEG textures need Python 3 with Pillow.
-// Add --measure instead for memory, uploads, the time with standbys and frame times, or --measure-cliff for the same
+// Add --measure [WIDTH HEIGHT] instead for memory, uploads, the time with standbys and frame times, or --measure-cliff for the same
 // with a cliff of 1.5 million triangles. That one downloads about 80 MB from Poly Haven and checks it.
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -16,7 +16,7 @@ string[] modes = ["source", "wait", "stream", "tight", "kept", "scene"];
 return await Check.Run(async () =>
 {
     using var scratch = new RenderProbe.Scratch("mantis-scan-");
-    if (args is ["--measure" or "--measure-cliff"])
+    if (args is ["--measure" or "--measure-cliff", ..])
     {
         string art = Path.Combine(scratch.Path, "source"), file = "namaqualand_boulder_02_2k.gltf";
         if (args[0] == "--measure") CopyFolder(Path.Combine(Repo.Root, "samples", "Kopje", "Art"), art);
@@ -26,7 +26,7 @@ return await Check.Run(async () =>
         Console.WriteLine($"Prepared in {timer.Elapsed.TotalSeconds:0} s.");
         string probe = Path.Combine(scratch.Path, "native");
         RenderProbe.Build(probe, "scan", web: false, game: true, assets);
-        foreach (var mode in new[] { "stream", "tight" }) Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(4), "measure", mode));
+        foreach (var mode in new[] { "stream", "tight" }) Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(4), ["measure", mode, .. args[1..]]));
         return;
     }
     bool nativeOnly = args.Contains("--native"), webOnly = args.Contains("--web"), exportOnly = args.Contains("--export");
@@ -180,7 +180,7 @@ static async Task<string> Cliff(string folder)
         ($"textures/{Name}_arm_4k.jpg", $"jpg/4k/{Name}/{Name}_arm_4k.jpg", "2a6169bb167eea300c8e2bb1771fec47")
     ];
     Directory.CreateDirectory(Path.Combine(folder, "textures"));
-    using var client = new HttpClient();
+    using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
     client.DefaultRequestHeaders.UserAgent.ParseAdd("scan-smoke/1.0");
     foreach (var (file, path, md5) in files)
     {

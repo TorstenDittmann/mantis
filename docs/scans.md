@@ -104,4 +104,4 @@ Mantis cannot check whether a license allows your use. Read its terms.
 
 Frames that load are no slower than the same frames afterwards. The software renderer shares the four cores with the loads, which makes the times with a standby long. The cliff's largest error is the worst of all its 94 parts, and each part switches by its own.
 
-A graphics card has not been measured.
+On an RTX 5050 laptop at 1620 × 1080 the boulder showed a standby for at most 121 ms with room for everything and 1.15 s with the tight budget, and no frame after the start took longer than 14 ms. The [hardware record](hardware/windows-webgpu-2026-12-24.md#detail-streaming) has the rest. The cliff has not been measured on a graphics card.

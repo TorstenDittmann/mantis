@@ -51,6 +51,9 @@ return await Check.Run(async () =>
     File.WriteAllText(Path.Combine(assets, "manifest.json"), manifest.ToJsonString());
     File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
 
+    Directory.CreateDirectory(Path.Combine(assets, "fonts"));
+    File.WriteAllText(Path.Combine(assets, "fonts", "OFL.txt"), "The font's license");
+
     var separate = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "separate"), "--no-aot"))!;
     Check.Equal("files", (string?)separate["assets"]);
     var packed = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "packed"), "--no-aot", "--assets", "packs"))!;
@@ -58,6 +61,8 @@ return await Check.Run(async () =>
     Check.That(File.Exists(Path.Combine(project, "packed", "assets", "core.mpak")) && File.Exists(Path.Combine(project, "packed", "assets", "town.mpak")), packed);
     var embedded = JsonNode.Parse(Invoke("export", "web", "--project", project, "--out", Path.Combine(project, "embedded"), "--no-aot", "--assets", "embedded"))!;
     Check.Equal("embedded", (string?)embedded["assets"]);
+    foreach (string site in new[] { "separate", "packed", "embedded" })
+        Check.Equal("The font's license", File.ReadAllText(Path.Combine(project, site, "licenses", "Assets", "fonts", "OFL.txt")));
     Check.That(!Directory.Exists(Path.Combine(project, "embedded", "assets")), "an embedded export wrote packs");
     // The packed game assembly must not carry the assets, and the embedded one must.
     long Size(string site) => Directory.GetFiles(Path.Combine(project, site, "_framework"), "Game*.wasm").Sum(f => new FileInfo(f).Length);
