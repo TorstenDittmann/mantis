@@ -377,9 +377,18 @@ jobs:
       - name: Build every shape in WebAssembly and roll a ball down a swept gutter
         if: matrix.shard == 'motion'
         run: dotnet run tests/solids-smoke.cs
+      - name: Generate hundreds of dungeons, towns and tile layouts in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/levels-smoke.cs
       - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/game-feel-web-smoke.cs
+      - name: Compare a 2D canvas at many window sizes and Tiled's own picture across Vulkan and WebGPU
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/canvas-smoke.cs
+      - name: Repeat 2D physics, sprite clips and imported levels in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/flat-web-smoke.cs
       - name: Repeat rewinds and replays in WebAssembly and rewind a live game in the browser
         if: matrix.shard == 'motion'
         run: dotnet run tests/rewind-web-smoke.cs
