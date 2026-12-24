@@ -4,7 +4,7 @@ There are no models and no textures yet. Every shape is a grey box, cylinder or 
 
 ## Sound
 
-[Art/sound.cs](Art/sound.cs) cuts, pitches and levels every take in `Assets/Sounds`. The recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
+[Art/sound/cut.cs](Art/sound/cut.cs) cuts, pitches and levels every take in `Art/sound/ogg`. The recordings come from the sound effects library of the USC School of Cinematic Arts, restored by Craig Smith and marked [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) on the pages of the Internet Archive, read on December 24, 2026.
 
 | Takes | Recording | Collection |
 | --- | --- | --- |
@@ -24,4 +24,4 @@ Blades, wood, stone, paper and blows are takes of [Oathbreaker](../Oathbreaker/S
 
 ## Typefaces
 
-IM Fell under the [SIL Open Font License 1.1](Assets/fell-OFL.txt), the typeface of Oathbreaker, and Noto Sans under [its own copy of that license](Assets/ui-OFL.txt), as in Boules.
+IM Fell under the [SIL Open Font License 1.1](Art/tale/fell-OFL.txt), the typeface of Oathbreaker, and Noto Sans under [its own copy of that license](Art/tale/ui-OFL.txt), as in Boules.

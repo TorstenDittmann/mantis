@@ -5,6 +5,8 @@
 A first-person game about a yokai hunter on an island in the Japan of old monster books. It begins in a bridal litter, as bait for a giant ape: fight it, track it through a forest with your dog, work out what it is, and decide how it ends. Behind its den the island lies open, with four regions that each keep one season. What is not finished yet is grey.
 
 ```sh
+dotnet run samples/NightParade/Art/recipes.cs
+mantis prepare --project samples/NightParade
 mantis play --project samples/NightParade
 ```
 
@@ -20,6 +22,8 @@ mantis play --project samples/NightParade
 | Throw a paper charm, lay a rope | F, G | Down, left |
 
 ## Where things are
+
+Each part has a recipe for its models, surfaces and sounds in `Art/recipes`. `Art/recipes.cs` joins them, and what `mantis prepare` makes from them stays out of Git.
 
 Each folder is one part of the game with a namespace of its own: `Core` the frame, `Blade` your body and the fight, `Hounds` the dog and the trail, `Great` the large yokai, `Island` the land, `Skies` light and weather, `Homes` buildings, `Folk` people, `Tale` words and menus, `Sounds` everything one hears.
 
