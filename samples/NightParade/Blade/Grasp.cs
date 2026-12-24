@@ -13,7 +13,7 @@ internal static class Grasp
 {
     private static readonly float[] Thick = [.0104f, .0090f, .0092f, .0087f, .0077f];
 
-    /// <summary>The curl of a hand, see <see cref="Fist"/>.</summary>
+    /// <summary>The curl of a hand, see <see cref="Curls"/>.</summary>
     /// <param name="at">A point on the axis of the grip, in the space of the hand bone: the wrist is the origin, -Z the fingers, +Y the back, -X the thumb.</param>
     /// <param name="along">The axis.</param>
     /// <param name="wide">Toward its long half width.</param>
@@ -30,7 +30,7 @@ internal static class Grasp
             // The later joints stay straight while this one turns, and it stops as soon as its own bone touches.
             for (float a = f == 0 && k == 0 ? -.45f : 0; ; a += .01f)
             {
-                curl[slot] = a; Fist.Fill(bones, curl); float least = 9; for (int i = k == 0 ? 2 : 1; i <= 6; i++) least = MathF.Min(least, Room(Joint(b, next * (i / 6f)))); if (least <= r || a >= most) break;
+                curl[slot] = a; Curls.Fill(bones, curl); float least = 9; for (int i = k == 0 ? 2 : 1; i <= 6; i++) least = MathF.Min(least, Room(Joint(b, next * (i / 6f)))); if (least <= r || a >= most) break;
             }
         }
         return curl;

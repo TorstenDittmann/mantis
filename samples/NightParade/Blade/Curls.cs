@@ -6,7 +6,7 @@ namespace MantisProject.Blade;
 using Bone = Mantis.Rendering.Bone;
 
 /// <summary>What fingers can do. A pose is how far each joint bends in radians, and how far the fingers spread. The hand comes from Madness.</summary>
-internal static class Fist
+internal static class Curls
 {
     // Thumb: around the palm, toward it, and its two joints. Then three joints for each finger, and how far they spread.
     public const int Size = 17;

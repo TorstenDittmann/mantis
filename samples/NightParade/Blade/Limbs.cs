@@ -17,7 +17,7 @@ internal sealed class Limbs
     private static readonly Matrix4x4 Mirror = Matrix4x4.CreateScale(-1, 1, 1);
 
     /// <summary>One arm, kept as if it were a right one. The left one is drawn in a mirror.</summary>
-    private sealed class Side { public SkinPose? Pose; public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Fist.Size]; }
+    private sealed class Side { public SkinPose? Pose; public readonly Bone[] Bones = [.. Kit.Rest]; public readonly float[] Curl = new float[Curls.Size]; }
     private readonly Side _right = new(), _left = new();
 
     /// <summary>How much blood is on the blade and on the arms, how wet they are, and how bright a charm on the steel glows.</summary>
@@ -54,7 +54,7 @@ internal sealed class Limbs
     {
         Vector3 x = -new Vector3(sword.M11, sword.M12, sword.M13), y = new(sword.M21, sword.M22, sword.M23), z = new(sword.M31, sword.M32, sword.M33), o = sword.Translation + y * down; if (left) (x, y, z, o) = (-Flip(x), Flip(y), Flip(z), Flip(o));
         var g = left ? Lower : Higher; var back = x * g.Back.X + z * g.Back.Z; var fingers = x * g.Fingers.X + y * g.Fingers.Y + z * g.Fingers.Z; var turn = Facing(fingers, back); var at = o + back * g.Off - fingers * g.Reach;
-        for (int i = 0; i < Fist.Size; i++) side.Curl[i] = g.Curl[i] + (i is > 0 and < 16 ? .05f * Wring : 0);
+        for (int i = 0; i < Curls.Size; i++) side.Curl[i] = g.Curl[i] + (i is > 0 and < 16 ? .05f * Wring : 0);
         var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
@@ -68,7 +68,7 @@ internal sealed class Limbs
             var (rs, rc) = MathF.SinCos(roll); var (ss, sc) = MathF.SinCos(slant); Back = new(rc, 0, -rs); Fingers = new(rs * sc, ss, rc * sc); (Off, Reach) = (off, reach);
             // The same axes, seen from the hand.
             var side = Vector3.Cross(Back, Fingers); Vector3 Seen(Vector3 v) => new(Vector3.Dot(v, side), Vector3.Dot(v, Back), -Vector3.Dot(v, Fingers));
-            float t = Math.Clamp((down + .205f) / .245f, 0, 1), waist = 1 - .085f * MathF.Sin(MathF.PI * t); Curl = Grasp.Close(Palm - Seen(Back * off - Fingers * reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new Vector2(.0116f, .0174f) * waist + new Vector2(.0016f), Fist.Of("right"));
+            float t = Math.Clamp((down + .205f) / .245f, 0, 1), waist = 1 - .085f * MathF.Sin(MathF.PI * t); Curl = Grasp.Close(Palm - Seen(Back * off - Fingers * reach), Seen(Vector3.UnitY), Seen(Vector3.UnitZ), new Vector2(.0116f, .0174f) * waist + new Vector2(.0016f), Curls.Of("right"));
         }
     }
     private static readonly Hold Higher = new(.50f, .62f, .0155f, .012f, 0), Lower = new(.60f, .66f, .0155f, .012f, Below);
@@ -93,7 +93,7 @@ internal sealed class Limbs
         var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau;
         fore *= Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .30f); var twist = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .45f);
         bones[0] = bones[0] with { Translation = shoulder, Rotation = upper }; bones[1] = bones[1] with { Rotation = Quaternion.Conjugate(upper) * fore }; bones[2] = bones[2] with { Rotation = twist }; bones[3] = bones[3] with { Rotation = Quaternion.Conjugate(fore * twist) * turn };
-        Fist.Fill(bones, side.Curl);
+        Curls.Fill(bones, side.Curl);
     }
     private static Quaternion Between(Vector3 a, Vector3 b) { var c = Vector3.Cross(a, b); return Quaternion.Normalize(new(c, 1 + Vector3.Dot(a, b))); }
 
@@ -104,5 +104,5 @@ internal sealed class Limbs
     }
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>
-    public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Fist.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }
+    public void Alone(Scene scene, bool left, string fist, in Matrix4x4 at) { var side = left ? _left : _right; Curls.Of(fist).CopyTo(side.Curl, 0); Bend(side, new(0, 0, -.40f), Facing(new(0, .1f, -1), Vector3.UnitY), new(0, .05f, .13f)); Add(scene, side, left ? Mirror * at : at, left, false); }
 }
