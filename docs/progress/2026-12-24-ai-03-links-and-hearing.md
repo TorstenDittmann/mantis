@@ -1,0 +1,14 @@
+**AI-03 · Jumps, climbs and drops on routes, and hearing around corners ([#539](https://github.com/TorstenDittmann/mantis/issues/539)).**
+
+- **Links.** A `NavMesh` with `NavMoves` finds jumps, climbs and drops between its surfaces, and `AddLink` adds one by hand. A link exists only while a `CharacterMotor` can take it: the mesh drives a real motor over the local solids to test it. The path search treats an open link as one more way on, so routes stay the cheapest. A change to the solids tests the links around it again, so a link goes away with its ledge.
+- **Agents.** `NavCrowd` takes turns on links and moves agents along the tested way. Others make room for an agent that is about to take a link, so a pursuer does not push its runner off the start of a jump. `NavCrowd.Follow` drives a `CharacterMotor` instead, with its own jumps, holds and mantles, and returns the hand contacts. `RootMotion.Share` lets the travel of a clip pace a jump.
+- **Bodies.** `RigidObstacles` puts sleeping bodies of a `RigidWorld` on the mesh.
+- **Hearing.** `Perception.Listen` takes `SoundRooms` and finds the loudest way through any number of doors, or through the walls. `Hearing.Apparent` is the last opening on that way. `AudioEnvironment.Sound` offers the rooms of the mixer to the AI.
+
+See the [navigation guide](../navigation.md#jump-climb-and-drop) and the [AI guide](../ai.md#hear-around-corners).
+
+Verification: `dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~NavLinkTests|FullyQualifiedName~RigidObstacleTests|FullyQualifiedName~SoundRoomsTests'` passed. The tests cover a link that breaks with its ledge, a chase over gaps that replays to the same state and a noise that is quieter behind a closed door. `dotnet run tests/physics-web-smoke.cs` runs a chase over all three kinds of link, a ledge that breaks and a crate that falls into the route, and matches every tick in Chromium WebAssembly. A longer run compared 762 routes with an exhaustive search over the links and found no difference. Another sent motors over 24,123 routes with links in random levels. 28 did not arrive, some because they fell short of the same jump each time. After the last change to the crowd, 4,022 more routes left 7 motors behind.
+
+Open: agents do not remember a link that failed them, so such a jump can repeat. Diagonal jumps have to be added by hand. Links ignore moving platforms. No sample shows the links yet. Costs were measured in .NET on a shared Linux machine and not in WebAssembly or on other hardware.
+
+A test method with one very long loop crashed the .NET 11.0.101 runtime in about half of its runs, always in that method. The crash did not occur with `DOTNET_TieredPGO=0` or with the loop body in methods of its own, which is how the test is written now. It points to a fault in the compiler's on-stack replacement and not in the engine.
