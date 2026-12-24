@@ -152,8 +152,13 @@ static async Task LoseDevice(IPage page, byte[] expected)
     }
     Check.Equal(files, await page.EvaluateAsync<int>("window.mantisAssets.files"));
     Check.Equal(0, await page.Locator("#notice.error").CountAsync());
-    // A page that loses every device soon after opening it gives up and says what to do.
-    await page.EvaluateAsync("window.mantisRenderer.loseDevice()");
+    // A page that loses three devices within a minute gives up and says what to do. A slow computer may take longer than
+    // that for the pictures above, so lose more of them here, without a picture in between.
+    for (int times = 3; times <= 5 && await page.Locator("#notice.error").CountAsync() == 0; times++)
+    {
+        await page.EvaluateAsync("window.mantisRenderer.loseDevice()");
+        await page.WaitForFunctionAsync("n => window.mantisRenderer.restores >= n || document.querySelector('#notice.error') !== null", times);
+    }
     await page.WaitForSelectorAsync("#notice.error");
     Check.That((await page.Locator("#notice").InnerTextAsync()).Contains("Reload the page"), await page.Locator("#notice").InnerTextAsync());
 }
