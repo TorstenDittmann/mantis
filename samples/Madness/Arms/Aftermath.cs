@@ -21,7 +21,7 @@ internal sealed class Aftermath
         if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); }
         float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
         foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
-        _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now);
+        Feed(world, start, _seen); _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now);
     }
 
     /// <summary>All that a shot can leave, at one place, so that its shaders are there before the first shot. See Game.Looks.</summary>
@@ -106,6 +106,30 @@ internal sealed class Aftermath
         ],
         Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true)
     };
+
+    /// <summary>A tenth of a second of burning paraffin: tongues that lean with the wind, now and then black smoke and sparks. Many of them side by side are a fire.</summary>
+    private static ImpactEffect Tongue(float size, bool smokes) => new()
+    {
+        Particles =
+        [
+            new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.30f, .78f), Spread = .35f, Speed = new(.5f, 2.3f), Drag = 1.6f, Gravity = new(0, 1.2f, 0), Size = new(.14f * size, .34f * size), SizeCurve = new(1.1f, 1.25f, .8f, .25f), Opacity = new(.9f, .85f, .5f, 0), StartColor = new(.12f), EndColor = new(.05f), Look = ParticleLook.Puff, Heat = new(1, .85f, .5f, .1f), HeatColor = new(22, 10, 3.2f), Erosion = .8f, Billows = 1.9f, SoftDistance = .15f }),
+            new(new() { Capacity = 4, Bursts = [new(0, 4)], Lifetime = new(.12f, .34f), Spread = 1.2f, Speed = new(.1f, .6f), Drag = 2, Gravity = default, Size = new(.16f * size, .30f * size), Opacity = new(.6f, .5f, .2f, 0), StartColor = new(5, 2.4f, .8f), EndColor = new(3, .7f, .1f), SoftDistance = .2f }),
+            .. smokes ? (ImpactParticles[])[new(new() { Capacity = 2, Bursts = [new(0, 2)], Lifetime = new(1.4f, 2.8f), Spread = .3f, Speed = new(1.6f, 2.8f), Drag = .7f, Gravity = new(0, .8f, 0), Size = new(.22f * size, .42f * size), SizeCurve = new(.5f, 1.6f, 2.6f, 3.6f), Opacity = new(0, .30f, .16f, 0), StartColor = new(.035f, .033f, .032f), EndColor = new(.06f), Look = ParticleLook.Puff, Erosion = 1, Billows = 1.6f, Translucency = .3f, SoftDistance = .3f }), new(new() { Capacity = 5, Bursts = [new(0, 5)], Lifetime = new(.5f, 1.5f), Spread = .6f, Speed = new(1.5f, 4.5f), Drag = .9f, Gravity = new(0, 1.2f, 0), Size = new(.006f, .013f), Opacity = new(1, 1, .6f, 0), StartColor = new(18, 8, 2.4f), EndColor = new(6, 1.2f, .2f), Stretch = .02f })] : [],
+        ]
+    };
+    // Every fire gives off a few tongues ten times a second, at places that depend on nothing but the fire and the time.
+    private void Feed(World world, float start, int seen)
+    {
+        foreach (var fire in world.Fray.Flames)
+        {
+            int from = Math.Max(fire.Since, Math.Max(seen + 1 - (world.Time - world.Tick), world.Tick - 170)), end = Math.Min(world.Tick, fire.Until - 20);
+            for (int t = from + (5 - from % 5) % 5; t <= end; t += 5)
+            {
+                ulong n = (ulong)(fire.Id * 9973 + t); float a = Hash(n) * MathF.Tau, r = MathF.Sqrt(Hash(n * 3 + 1)) * fire.Wide * .9f * MathF.Min(1, .3f + (t - fire.Since) / 25f); var at = world.Level.Floor(fire.At + new Vector3(MathF.Cos(a) * r, 0, MathF.Sin(a) * r), .6f, 2);
+                Set(start - (world.Tick - t) / 60f, at + new Vector3(0, .06f, 0), Vector3.UnitY, Tongue(1.35f - .6f * r / fire.Wide, t % 15 == 0));
+            }
+        }
+    }
 
     /// <summary>A jet of snow, a cloud that the wind takes and lumps that fall back.</summary>
     private static ImpactEffect Powder(float size) => new()
