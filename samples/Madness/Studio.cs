@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -13,7 +14,10 @@ namespace MantisProject;
 ///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
+///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
 ///   MAD_GREY=1                    draw only the stand-ins and the solids
+///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
+///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
 internal static class Studio
@@ -26,7 +30,9 @@ internal static class Studio
     public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
     public static readonly CameraPose? Eye = Pose(Read("EYE"));
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
+    public static readonly string[]? Page = Read("PAGE")?.Split(',');
     private static readonly string? Tally = Read("COUNT");
+    public static readonly string? History = Read("HISTORY");
     public static readonly string? Weather = Read("AIR");
 
     private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
@@ -50,6 +56,17 @@ internal static class Studio
             };
         }
         return air;
+    }
+
+    private static readonly (string Name, int At)[] Keys = Read("PRESS")?.Split(',').Select(k => (k.Split('@')[0], int.Parse(k.Split('@')[1]))).ToArray() ?? [];
+    /// <summary>Nobody plays but MAD_PRESS.</summary>
+    public static bool Hands => Keys.Length > 0;
+    /// <summary>The buttons of MAD_PRESS.</summary>
+    public static PlayerCommand Press(PlayerCommand command, int tick)
+    {
+        foreach (var (name, at) in Keys) if (tick >= at && tick < at + 4) command = name switch { "up" => command with { MoveY = 1 }, "down" => command with { MoveY = -1 }, "left" => command with { MoveX = -1 }, "right" => command with { MoveX = 1 }, _ => Button(command, Enum.Parse<PlayerButtons>(name, true), tick == at) };
+        return command;
+        static PlayerCommand Button(PlayerCommand c, PlayerButtons b, bool first) => c with { Held = c.Held | b, Pressed = first ? c.Pressed | b : c.Pressed };
     }
 
     /// <summary>Say the cues of MAD_CUE, to see and hear an effect before anyone causes it.</summary>
@@ -88,8 +105,8 @@ internal static class Show
         float size = thing.Size, turn = tick / 600 * MathF.Tau + .5f; var middle = new Vector3(0, size * .42f, 0); var eye = middle + new Vector3(MathF.Sin(turn), .22f, -MathF.Cos(turn)) * size * 1.75f; var key = Vector3.Normalize(new Vector3(.5f, .75f, -.6f));
         var scene = new Scene
         {
-            ViewProjection = new CameraPose(eye, middle, .72f).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
-            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = 1, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
+            ViewProjection = (Studio.Eye ?? new CameraPose(eye, middle, .72f)).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(Studio.Eye?.Eye ?? eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
+            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = -.7f, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
         };
         scene.Add(Floor, [new Instance(Matrix4x4.CreateScale(size * 12, .1f, size * 12) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One)]); thing.Draw(scene, tick); return scene;
     }

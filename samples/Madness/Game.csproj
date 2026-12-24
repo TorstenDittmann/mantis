@@ -1,8 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <!-- Every piece adds its things to the turntable from a module initializer. -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Every piece adds its things to the turntable in a module initializer. -->
+    <NoWarn>$(NoWarn);CA2255</NoWarn>
     <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../..</MantisRoot>
     <!-- Exports with asset packs ship Assets/ beside the executable. The constant rebuilds the game when switching. -->
     <DefineConstants Condition="'$(MantisAssetPacks)' == 'true'">$(DefineConstants);MANTIS_ASSET_PACKS</DefineConstants>
@@ -18,6 +22,10 @@
     <!-- The heights of the mountains, which the rules read too. Art/city/range.cs makes them. -->
     <EmbeddedResource Include="City/range.bin" LogicalName="city/range.bin" WithCulture="false" />
     <InternalsVisibleTo Include="script" />
+    <InternalsVisibleTo Include="sketch" />
+    <InternalsVisibleTo Include="saves" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
+    <!-- The drawings of the notebook. Art/story/sketch.cs makes them. -->
+    <EmbeddedResource Include="Art/story/sketches/*.sketch" LogicalName="sketch/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>

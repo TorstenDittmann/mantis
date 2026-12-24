@@ -1,0 +1,29 @@
+{
+  "scenes": {
+    "creatures_skins": "creatures/skins.gltf"
+  },
+  "surfaces": {
+    "creatures_elder": {
+      "source": "creatures/elder.glsl",
+      "parameters": {
+        "frost": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "hide": "2d",
+        "hidedata": "2d"
+      }
+    },
+    "creatures_cilia": {
+      "source": "creatures/cilia.glsl"
+    }
+  },
+  "licenses": {
+    "creatures/hide-normal.jpg": "CC0, ambientCG Leather030",
+    "creatures/hide-data.jpg": "CC0, ambientCG Leather030"
+  }
+}

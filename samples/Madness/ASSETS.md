@@ -61,3 +61,13 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 | [worn_rock_natural_01](https://polyhaven.com/a/worn_rock_natural_01) | lime |
 | [marble_cliff_01](https://polyhaven.com/a/marble_cliff_01) | flow |
 | [rocks_ground_05](https://polyhaven.com/a/rocks_ground_05) | rubble |
+
+## Creatures
+
+| File | Source | License |
+| --- | --- | --- |
+| `Art/creatures/hide-*.jpg` | [Leather030](https://ambientcg.com/a/Leather030), ambientCG | CC0 |
+
+## Story
+
+The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).

@@ -1,0 +1,43 @@
+// The shoggoth's hull. A mesh says only where on the body a vertex is: x and y a direction around it, z how far along. Its instance says what that piece of the
+// body is: colour = (bend right, bend up, width at its start, width at its end), data = (kind, length, flow, size of its bubbles). Kinds: 0 front, 1 body, 2 arm, 3 tip of an arm.
+//+ foam.glsl
+float swell3(vec3 p) {
+    vec3 c = floor(p), f = fract(p); f = f * f * (3. - 2. * f); float r = 0.;
+    for (int i = 0; i < 8; i++) { vec3 o = vec3(i & 1, (i >> 1) & 1, i >> 2), w = mix(1. - f, f, o); r += hash33(mod(c + o, 289.)).x * w.x * w.y * w.z; }
+    return r;
+}
+// Metres right, up and ahead of the start of the piece, before it is bent.
+vec3 hull(vec2 way, float a, VertexInput i) {
+    float kind = i.data.x, flow = i.data.z; vec4 c = i.instance;
+    if (kind > 1.5) {
+        float wide = kind > 2.5 ? c.z * sqrt(max(1. - a * a, 0.)) : mix(c.z, c.w, a); wide *= .86 + .28 * swell3(vec3(way * 1.3, a * i.data.y / max(c.z, .05) * .6 + i.data.w * 9.) + flow);
+        return vec3(way * wide, a * i.data.y);
+    }
+    // A tunnel is a square with round corners. The body fills it.
+    float n = bulk.z, k = pow(pow(abs(way.x), n) + pow(abs(way.y), n), -1. / n); vec2 rim = way * k * bulk.xy;
+    if (kind > .5) { float wide = mix(c.z, c.w, a), z = a * i.data.y; vec3 at = i.origin + vec3(rim * .5, z); return vec3(rim * (wide - .10 * swell3((i.origin + mat3(i.transform) * vec3(rim, z)) * .9 - slip.xyz * .9)), z); }
+    // The front: a dome that heaves, and tongues that run ahead of it along the walls.
+    float deep = i.data.y, s = sin(min(a, 1.) * 1.5708), z = a < 1. ? deep * cos(a * 1.5708) : -(a - 1.) * 1.6; vec2 flat2 = rim * s * mix(1., c.z, max(a - 1., 0.));
+    float grow = exp2(fract(flow)); vec3 p = vec3(rim * s, 0.) / grow; float e = smoothstep(0., 1., fract(flow));
+    float heave = mix(swell3(p * 1.1 + floor(flow) * 5.3), swell3(p * 2.2 + floor(flow) * 5.3 + 5.3), e), slow = swell3(vec3(rim * s * .55, i.time * .35 + i.data.w * 7.));
+    float edge = smoothstep(.45, .95, s) * (1. - smoothstep(1., 1.6, a)), low = .5 - .5 * way.y;
+    z += (heave - .45) * 1.1 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 1.5 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
+    return vec3(flat2 * (1. - .05 * heave * s), z);
+}
+vec3 bend(vec3 p, VertexInput i) {
+    vec2 k = i.instance.xy; float curve = length(k); if (curve < 1e-4) return p;
+    vec2 to = k / curve; float turn = curve * p.z, side = dot(p.xy, to); vec2 rest = p.xy - to * side; float r = 1. / curve - side;
+    return vec3(rest + to * (1. / curve - r * cos(turn)), r * sin(turn));
+}
+void vertex(inout Vertex v, VertexInput i) {
+    vec2 way = i.local.xy; float a = i.local.z, e = .012; bool tip = i.data.x > 2.5, front = i.data.x < .5;
+    vec3 p = bend(hull(way, a, i), i); vec2 side = vec2(-way.y, way.x);
+    vec3 round = bend(hull(normalize(way + side * e), a, i), i) - p; float step = a > e * 1.5 ? -e : e; vec3 along = (bend(hull(way, a + step, i), i) - p) / step;
+    vec3 n = cross(round, along) * (front ? -1. : 1.);
+    if (front && a < .02 || tip && a > .985) n = vec3(0., 0., 1.);
+    mat3 m = mat3(i.transform); p = i.origin + m * p; n = normalize(m * n);
+    vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = .035 * i.data.w;
+    Foam f = foam(p, n, 0., focus, i.data.z, fore, i.data.w, slip.xyz, i.time, true); float high = soft * log(f.sum) * (front ? 1. : 1.);
+    if (front) high *= 1. - smoothstep(1.7, 2., a) * .3;
+    v.position = p + n * high; v.normal = n; v.color = vec4(focus, high);
+}
