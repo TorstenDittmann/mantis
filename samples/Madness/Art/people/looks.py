@@ -1,8 +1,8 @@
-"""Make the pictures of the men: one sheet with all fabrics, and their skins, eyes, teeth, brows and lashes, named by looks.gltf.
+"""Make the pictures of the men: one sheet with all fabrics, and their faces, eyes, teeth and lashes, named by looks.gltf.
 
   blender -b --python looks.py -- PACKS FOUNDRY OUTPUT
 
-FOUNDRY is the folder where Art/foundry/foundry.cs leaves its pictures: gabardine, blanket, knit, leather and brass. heads.py has written OUTPUT/skin_NAME.jpg before.
+FOUNDRY is the folder where Art/foundry/foundry.cs leaves its pictures: gabardine, blanket, knit, leather and brass. sculpt.py has written the faces and eyes into OUTPUT before.
 The sheet has eight cells of 1024 pixels in the order of FABRIC in man.py. Each holds its picture twice across and twice down, so that coarser levels
 never see the neighbour. A second sheet holds the slope to the right and up in red and green, and the height in blue.
 """
@@ -86,16 +86,10 @@ for k, name in enumerate(('weaves.jpg', 'reliefs.jpg')):
         # Rows count from the top in the game, and from the bottom here.
         x, y = i % 4 * 1024, (1 - i // 4) * 1024; sheet[y:y + 1024, x:x + 1024] = np.tile(cell[k], (2, 2, 1))
     save(name, sheet, 88)
-for name in ('brown', 'blue', 'grey', 'green'):
-    a = load(f'{DATA}/eyes/materials/{name}_eye.png', (1024, 1024))[..., :3]; grey = a.mean(-1, keepdims=True)
-    save(f'eyes_{name}.jpg', grey + (a - grey) * .72, 90)
 save('teeth.jpg', load(f'{DATA}/teeth/teeth_base/teeth.png', (512, 512))[..., :3])
-kept = []
-for name, path in [('lashes', 'eyelashes/eyelashes01')] + [(f'brows_{b}', f'eyebrows/{b}') for b in ('eyebrow002', 'eyebrow004', 'eyebrow006', 'eyebrow008', 'eyebrow010')]:
-    save(f'{name}.png', load(glob.glob(f'{DATA}/{path}/*.png')[0], (512, 512))); kept.append(name)
+save('lashes.png', load(glob.glob(f'{DATA}/eyelashes/eyelashes01/*.png')[0], (512, 512)))
 
 # ---- Name them for `mantis prepare`: one tiny triangle for each material, because a scene keeps only what it draws.
-skins = sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/skin_*.jpg'))
 materials, images, textures = [], [], []
 
 
@@ -112,12 +106,11 @@ def material(name, colour, data=None, blend=False):
 
 
 material('weaves', 'weaves.jpg', 'reliefs.jpg')
-for s in skins: material(f'skin_{s}', f'skin_{s}.jpg')
 # Sculpted faces of our own, from sculpt.py.
 for s in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/face_*.jpg')): material(f'face_{s}', f'face_{s}.jpg', f'relief_{s}.jpg')
 for e in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/eyes_*.jpg')): material(f'eyes_{e}', f'eyes_{e}.jpg')
 material('teeth', 'teeth.jpg')
-for b in kept: material(b, f'{b}.png', blend=True)
+material('lashes', 'lashes.png', blend=True)
 import base64
 data = np.array([0, 0, 0, .001, 0, 0, 0, .001, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], np.float32).tobytes() + np.array([0, 1, 2], np.uint16).tobytes()
 json.dump(dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(mesh=0, name='looks')],
