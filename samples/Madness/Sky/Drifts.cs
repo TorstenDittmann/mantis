@@ -16,6 +16,15 @@ internal sealed class Drifts
     private sealed class Tile { public readonly float[] Stands = new float[Side * Side]; public float[]? Lies, Wanted; public Mesh? Mesh; public bool Any, Stale = true; public Vector3 Low, High; }
     private readonly Dictionary<(int, int), Tile> _tiles = []; private readonly List<(int, int)> _near = []; private Level? _level; private Vector2 _way; private int _turn, _seen; private (int, int) _middle = (int.MinValue, 0);
 
+    /// <summary>Goes up whenever snow piles up or blows away somewhere.</summary>
+    public int Changes { get; private set; }
+    /// <summary>How high it is piled up at a point, in metres.</summary>
+    public float At(float x, float z)
+    {
+        x /= Cell; z /= Cell; int i = (int)MathF.Floor(x), j = (int)MathF.Floor(z), a = (int)MathF.Floor(i / (float)Side), b = (int)MathF.Floor(j / (float)Side); if (!_tiles.TryGetValue((a, b), out var tile) || tile.Lies is not { } lies) return 0;
+        i -= a * Side; j -= b * Side; float u = x - MathF.Floor(x), v = z - MathF.Floor(z); int k = j * (Side + 1) + i; return (lies[k] * (1 - u) + lies[k + 1] * u) * (1 - v) + (lies[k + Side + 1] * (1 - u) + lies[k + Side + 2] * u) * v;
+    }
+
     /// <param name="reach">How many tiles of 8.4 metres to every side.</param>
     public void Draw(Scene scene, World world, Vector3 eye, int reach, bool now)
     {
@@ -37,8 +46,8 @@ internal sealed class Drifts
         foreach (var key in _near)
         {
             if (Math.Abs(key.Item1 - here.Item1) > reach || Math.Abs(key.Item2 - here.Item2) > reach || !_tiles.TryGetValue(key, out var tile)) continue;
-            if (works > 0 && tile.Stale && Around(key) is { } around) { works--; Pile(world.Level, key, around, tile); Shape(land, world.Level, key, tile, 0); }
-            else if (works > 0 && tile.Wanted != null && tile.Lies != tile.Wanted) { works--; Shape(land, world.Level, key, tile, .004f); }
+            if (works > 0 && tile.Stale && Around(key) is { } around) { works--; Pile(world.Level, key, around, tile); Shape(land, world.Level, key, tile, 0); Changes++; }
+            else if (works > 0 && tile.Wanted != null && tile.Lies != tile.Wanted) { works--; Shape(land, world.Level, key, tile, .004f); Changes++; }
             if (tile is { Any: true, Mesh: { } mesh }) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Bounds = new(tile.Low, tile.High), Id = "drift" });
         }
     }
