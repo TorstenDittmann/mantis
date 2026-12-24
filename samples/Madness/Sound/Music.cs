@@ -37,6 +37,6 @@ internal sealed class Music
     public void Loops(AudioLoops loops)
     {
         foreach (var (name, layers) in _layers) for (int i = 0; i < 3; i++) if (layers[i].Level > .004f && loops.Count < AudioLoops.Limit - 1 && Takes.Get($"music_{name}", i) is { } clip)
-            loops.Add($"music-{name}-{i}", new(clip, Volume: Loud * layers[i].Level, Group: AudioGroup.Music) { StartOffset = (_tick - layers[i].Since) / 60f % clip.Duration, Priority = 11 });
+            loops.Add($"music-{name}-{i}", new(clip, Volume: (name == "fight" ? .5f : Loud) * layers[i].Level, Group: AudioGroup.Music) { StartOffset = (_tick - layers[i].Since) / 60f % clip.Duration, Priority = 11 });
     }
 }

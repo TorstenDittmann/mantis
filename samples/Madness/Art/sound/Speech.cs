@@ -26,6 +26,14 @@ static class Speech
         }
     }
 
+    /// <summary>What comes out of a throat without words: every good take of a cry plays, so they are families like all other sounds.</summary>
+    public static void Cries(Book book, string here)
+    {
+        string list = Path.Combine(here, "voices", "cries.json"), takes = Path.Combine(Tapes.Folder, "..", "voice"); if (!File.Exists(list)) return;
+        foreach (var (family, files) in JsonSerializer.Deserialize<Dictionary<string, string[]>>(File.ReadAllText(list))!) if (files.All(f => File.Exists(Path.Combine(takes, f + ".wav"))))
+            book.Takes(family, files.Length, (k, d) => { var x = Trim(Tapes.File(Path.Combine(takes, files[k] + ".wav"))); return Put(x[..Min(x.Length, 2 * Dsp.Rate)].Fade(.004, .1), Place.Open, d).L; }, family.EndsWith("gasps") ? -23 : -17);
+    }
+
     private static Stereo Put(double[] x, Place place, Dice dice)
     {
         // The warmth of a close microphone, a little less of what hisses, and a hand that holds the loud words.
