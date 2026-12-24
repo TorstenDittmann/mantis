@@ -134,6 +134,6 @@ internal sealed class Heaven
             float seen = .35f + .65f * Easing.Smooth((Vector3.Dot(to / MathF.Max(far, .01f), ahead) + .3f) / .8f), fade = 1 - far / lamp.Range;
             light += Vector3.Dot(lamp.Intensity, new(.3f, .6f, .1f)) * seen * fade * fade / (1 + .12f * far * far);
         }
-        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(2.5f, 1.15f * MathF.Log2(1 + 9 * light));
+        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(1.5f, .75f * MathF.Log2(1 + 9 * light));
     }
 }
