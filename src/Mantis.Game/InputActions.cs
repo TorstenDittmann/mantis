@@ -140,7 +140,7 @@ public sealed class ActionMap
             var entry = new JsonObject { ["control"] = b.Control, ["action"] = b.Action };
             if (b.Payload != 0) entry["payload"] = b.Payload;
             if (b.Scale != 1) entry["scale"] = b.Scale;
-            list.Add(entry);
+            list.Add((JsonNode)entry);
         }
         return new JsonObject { ["bindings"] = list }.ToJsonString();
     }
