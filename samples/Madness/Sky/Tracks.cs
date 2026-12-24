@@ -6,8 +6,9 @@ using static System.MathF;
 namespace MantisProject;
 
 /// <summary>What was pressed into the snow. A line from A to B on X and Z, in metres.</summary>
+/// <param name="Born">How much snow had blown over the land when it was made, or below 0 for a print that stays, such as an old one frozen hard.</param>
 /// <param name="Shape">Boot (heel to toe), Paw, Star (an Old One's foot), Runner, Body, or Blood.</param>
-internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float Depth, Press.Kind Shape, float Own = 0)
+internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float Depth, Press.Kind Shape, float Own = 0, float Born = -1)
 {
     public enum Kind { Boot, Paw, Star, Runner, Body, Blood }
 }
@@ -27,7 +28,7 @@ internal sealed class Tracks
     public TextureMap Map => field ??= new(Picture);
     public Tracks() => Array.Fill(_shown, (int.MinValue, 0));
 
-    public void Clear() { _presses.Clear(); _walkers.Clear(); Array.Fill(_shown, (int.MinValue, 0)); }
+    public void Clear() { _presses.Clear(); _walkers.Clear(); _blown = 0; Array.Fill(_shown, (int.MinValue, 0)); }
 
     public void Add(in Press press)
     {
@@ -38,20 +39,32 @@ internal sealed class Tracks
         }
     }
 
+    // How much snow has blown over the land since the chapter began. Prints go with it, one square after another.
+    private float _blown; private int _turn; private readonly List<(int, int)> _living = [];
+    private void Add(in Press press, bool fades) => Add(fades ? press with { Born = _blown } : press);
+    private void Fade()
+    {
+        if (_turn >= _living.Count) { _turn = 0; _living.Clear(); _living.AddRange(_presses.Keys); if (_living.Count == 0) return; }
+        for (int k = 0; k < 2 && _turn < _living.Count; k++)
+        {
+            var key = _living[_turn++]; if (!_presses.TryGetValue(key, out var list) || !list.Exists(p => p.Born >= 0)) continue; list.RemoveAll(p => p.Born >= 0 && _blown - p.Born >= 1); _changed.Add(key);
+        }
+    }
+
     /// <summary>Follow everybody who walked in this tick, and what the cues tell.</summary>
     public void Tick(World world)
     {
-        if (world.Level.Ground == null) return;
+        if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
         if (world.Role is Walk or Elder && world.Hero.Grounded) Walked("hero", world.Hero.Feet, world.Hero.Yaw, world.Role is Elder ? 3 : 0, world);
         foreach (var being in world.Beings) if (!being.Dead) Walked(being.Id, being.Feet, being.Yaw, being switch { Dog => 1, Penguin => 2, OldOne => 3, Seal => 4, Shed or Shoggoth => 4, _ => 0 }, world);
         foreach (var cue in world.Cues)
         {
             var at = new Vector2(cue.At.X, cue.At.Z); float own = world.Tick * .137f % 1; if (!Lies(world, cue.At, 2.6f)) continue;
-            if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, Press.Kind.Blood, own)); }
-            else if (cue.Name is "land") Add(new(at, at + new Vector2(.05f, 0), .32f, .5f, Press.Kind.Body, own));
-            else if (cue.Name is "blast") Add(new(at, at + new Vector2(.05f, 0), 1.6f, 1, Press.Kind.Body, own));
-            else if (cue.Name is "impact" && cue.What is "snow" or "packed") Add(new(at, at + new Vector2(.02f, 0), .07f, .8f, Press.Kind.Body, own));
-            if (cue.Name == "dies" && cue.Who is { } id && world.Find<Being>(id) is { } fallen) { var along = new Vector2(Sin(fallen.Yaw), -Cos(fallen.Yaw)) * fallen.Tall * .5f; Add(new(at - along, at + along, fallen.Girth * 1.1f + .1f, .7f, Press.Kind.Body, own)); }
+            if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, Press.Kind.Blood, own), true); }
+            else if (cue.Name is "land") Add(new(at, at + new Vector2(.05f, 0), .32f, .5f, Press.Kind.Body, own), true);
+            else if (cue.Name is "blast") Add(new(at, at + new Vector2(.05f, 0), 1.6f, 1, Press.Kind.Body, own), true);
+            else if (cue.Name is "impact" && cue.What is "snow" or "packed") Add(new(at, at + new Vector2(.02f, 0), .07f, .8f, Press.Kind.Body, own), true);
+            if (cue.Name == "dies" && cue.Who is { } id && world.Find<Being>(id) is { } fallen) { var along = new Vector2(Sin(fallen.Yaw), -Cos(fallen.Yaw)) * fallen.Tall * .5f; Add(new(at - along, at + along, fallen.Girth * 1.1f + .1f, .7f, Press.Kind.Body, own), true); }
         }
     }
     private static bool Lies(World world, Vector3 at, float near) => Abs(at.Y - world.Level.Ground!.Height(at.X, at.Z)) < near;
@@ -67,11 +80,11 @@ internal sealed class Tracks
                 way /= far; var side = new Vector2(-way.Y, way.X) * (w.Left ? -1 : 1); var at = new Vector2(feet.X, feet.Z); float own = (feet.X * 7.13f + feet.Z * 3.77f) % 1; var toe = new Vector2(Sin((float)yaw), -Cos((float)yaw)); toe = Vector2.Normalize(toe + side * .12f);
                 switch (kind)
                 {
-                    case 0: at += side * .105f; Add(new(at - toe * .15f, at + toe * .15f, .055f, .62f + .2f * Abs(own), Press.Kind.Boot, own)); break;
-                    case 1: Add(new(at + side * .08f + way * .12f, at + side * .08f + way * .17f, .035f, .45f, Press.Kind.Paw, own)); Add(new(at - side * .07f - way * .2f, at - side * .07f - way * .15f, .035f, .45f, Press.Kind.Paw, own)); break;
-                    case 2: at += side * .05f; Add(new(at, at + way * .06f, .03f, .25f, Press.Kind.Paw, own)); break;
-                    case 3: at += side * .28f; Add(new(at, at + toe * .1f, .27f, .95f, Press.Kind.Star, own)); break;
-                    case 4: Add(new(at - way * step, at, .32f, .5f, Press.Kind.Body, own)); break;
+                    case 0: at += side * .105f; Add(new(at - toe * .15f, at + toe * .15f, .055f, .62f + .2f * Abs(own), Press.Kind.Boot, own), true); break;
+                    case 1: Add(new(at + side * .08f + way * .12f, at + side * .08f + way * .17f, .035f, .45f, Press.Kind.Paw, own), true); Add(new(at - side * .07f - way * .2f, at - side * .07f - way * .15f, .035f, .45f, Press.Kind.Paw, own), true); break;
+                    case 2: at += side * .05f; Add(new(at, at + way * .06f, .03f, .25f, Press.Kind.Paw, own), true); break;
+                    case 3: at += side * .28f; Add(new(at, at + toe * .1f, .27f, .95f, Press.Kind.Star, own), true); break;
+                    case 4: Add(new(at - way * step, at, .32f, .5f, Press.Kind.Body, own), true); break;
                 }
             }
         }
@@ -85,16 +98,17 @@ internal sealed class Tracks
         for (int z = cz - Side / 2; z < cz + Side / 2; z++) for (int x = cx - Side / 2; x < cx + Side / 2; x++)
         {
             int slot = (z & Side - 1) * Side + (x & Side - 1); bool same = _shown[slot] == (x, z); if (same && !_changed.Contains((x, z))) continue;
-            _shown[slot] = (x, z); bool any = _presses.TryGetValue((x, z), out var list); if (!any && !_marked[slot]) continue; Paint(x, z, slot, any ? CollectionsMarshal.AsSpan(list) : default); _marked[slot] = any;
+            _shown[slot] = (x, z); bool any = _presses.TryGetValue((x, z), out var list); if (!any && !_marked[slot]) continue; Paint(x, z, slot, any ? CollectionsMarshal.AsSpan(list) : default, _blown); _marked[slot] = any;
         }
         _changed.Clear();
     }
 
-    private void Paint(int x, int z, int slot, ReadOnlySpan<Press> presses)
+    private void Paint(int x, int z, int slot, ReadOnlySpan<Press> presses, float blown)
     {
         int left = slot % Side * Square, top = slot / Side * Square; Span<float> deep = stackalloc float[Square * Square], rim = stackalloc float[Square * Square], blood = stackalloc float[Square * Square]; deep.Clear(); rim.Clear(); blood.Clear();
-        foreach (ref readonly var p in presses)
+        foreach (ref readonly var made in presses)
         {
+            var p = made.Born < 0 ? made : made with { Depth = made.Depth * Math.Clamp(1 - (blown - made.Born), 0, 1) }; if (p.Depth <= .01f) continue;
             var way = p.B - p.A; float length = way.Length(), wide = p.Width, reach = wide * 1.6f + .05f; way = length > 1e-5f ? way / length : new(0, 1); var side = new Vector2(-way.Y, way.X); var low = (Vector2.Min(p.A, p.B) - new Vector2(reach)) / Texel - new Vector2(x, z) * Square; var high = (Vector2.Max(p.A, p.B) + new Vector2(reach)) / Texel - new Vector2(x, z) * Square;
             for (int j = Math.Max(0, (int)low.Y); j <= Math.Min(Square - 1, (int)high.Y); j++) for (int i = Math.Max(0, (int)low.X); i <= Math.Min(Square - 1, (int)high.X); i++)
             {

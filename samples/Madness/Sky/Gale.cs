@@ -26,6 +26,8 @@ internal static class Gale
         float snow = air.Snow * air.Snow, drift = air.Drift * air.Drift; gust = Math.Clamp(gust, .2f, 1.8f);
         return (1 - air.Deep) * (.00002f + .36f * snow * snow * (.35f + .65f * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
     }
+    /// <summary>How much of a footprint in the open the wind and new snow fill in a second: minutes on a calm day, half a minute in strong drift, ten seconds in a storm.</summary>
+    public static float Fill(in Air air) => (1 - air.Deep) * (.002f + .030f * air.Drift * air.Drift + .080f * air.Snow * air.Snow);
     /// <summary>Metres at which a dark figure disappears in the air. A torch or a flare carries about twice as far.</summary>
     public static float Sight(World world, Vector3 at) => Math.Clamp(2.6f / Thick(world.Air, Gust(world, at)), 2, 20000);
     /// <summary>Whether one can make out a figure from here: nothing solid lies between, and the air lets it through.</summary>
