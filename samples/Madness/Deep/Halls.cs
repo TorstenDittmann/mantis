@@ -247,7 +247,7 @@ internal sealed class Halls : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        Bounce(world, sight); Rubble.Draw(scene, () => DeepFinish.Stone(new(.25f, .2f, .8f, 0), .15f));
+        Bounce(world, sight); Rubble.Draw(scene, () => DeepFinish.Stone(new(.1f, .5f, .5f, 0), .05f, 0, "slate"));
         foreach (var (_, batch) in _drawn) scene.Batches.Add(batch); foreach (var panel in Panels.Values) if (!panel.Hidden && panel.Batch is { } batch) scene.Batches.Add(batch);
     }
 }
