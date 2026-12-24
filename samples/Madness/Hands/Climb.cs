@@ -72,7 +72,7 @@ internal sealed class Climb(IceWall wall) : Role
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        world.Hero.Limbs.Draw(scene, world, sight); if (_top <= 30) for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, sight.Blend); scene.Batches.Add(new(Wood, [Toys.Piece(head + Wall.Out * .02f, grip, .013f)]) { FirstPerson = true, Id = "axe" }); scene.Batches.Add(new(Iron, [Toys.Piece(head - Wall.Out * .05f - Wall.Up * .01f, head + Wall.Out * .14f + Wall.Up * .02f, .012f)]) { FirstPerson = true, Id = "axe" }); }
+        world.Hero.Limbs.Draw(scene, world, sight); if (_top <= 30) for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, sight.Blend); var up = Vector3.Normalize(head - grip); IceAxe.Draw(scene, IceAxe.Pose(head + Wall.Out * .13f - up * .40f, up, -Wall.Out), .3f); }
     }
     // Where an axe is: its head and the end of its shaft.
     private (Vector3 Head, Vector3 Grip) Shaft(int i, float blend)
@@ -82,9 +82,8 @@ internal sealed class Climb(IceWall wall) : Role
     }
     private void Hands(World world)
     {
-        for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, 0); var way = Vector3.Normalize(head - grip); world.Hero.Limbs.GripWorld(world, i == 0, grip + way * .07f, way, Wall.Side * (i == 0 ? -1 : 1) + Wall.Out * .35f, quick: Axes[i].Swing > 0 ? 6 : 3); }
+        for (int i = 0; i < 2; i++) { var (head, grip) = Shaft(i, 0); var way = Vector3.Normalize(head - grip); world.Hero.Limbs.GripWorld(world, i == 0, head + Wall.Out * .13f - way * .40f, way, Wall.Side * (i == 0 ? -1 : 1) + Wall.Out * .35f, quick: Axes[i].Swing > 0 ? 6 : 3); }
     }
-    private static readonly Mesh Wood = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.34f, .22f, .12f, 1), 0, .7f)), Iron = Solid.Cylinder(1, 1, 8).With(new PbrMaterial(new(.4f, .41f, .42f, 1), 1, .45f));
     public override IEnumerable<(string, string)> Prompts(World world) => [("aim", "Left axe"), ("fire", "Right axe")];
 
     // Metres to the upper edge from every spot of a grid, over good ice, with gaps that an arm can bridge.
