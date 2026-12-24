@@ -1,5 +1,5 @@
 // A shoggoth as the best carvers saw it: a heap of discs and folds that heaves. The mesh says only where on it a vertex is.
-//   data  x 0 for the heap, 1 for an arm; y the time of its own; z its number; w how large its discs are
+//   data  x 0 for the heap, 1 for an arm, and .25 more for the smooth body inside it that throws its shadow; y the time of its own; z its number; w how large its discs are
 //   heap  colour = how wide, how high, how far its skirt runs, how much it leans; the transform turns it
 //   arm   colour = width at the root and at the tip. Its transform holds a curve: the origin is the first point, the columns are the ways to the other three.
 //+ ../shoggoth/foam.glsl
@@ -19,5 +19,5 @@ vec3 hull(vec2 way, float a, VertexInput i) { return i.data.x > .5 ? arm(way, a,
 void vertex(inout Vertex v, VertexInput i) {
     vec2 way = i.local.xy; float a = i.local.z, e = .015; vec3 p = hull(way, a, i), round = hull(normalize(way + vec2(-way.y, way.x) * e), a, i) - p; float step = a > .5 ? -e : e; vec3 along = (hull(way, a + step, i) - p) / step;
     vec3 n = cross(round, along); if (dot(n, n) < 1e-14) n = i.data.x > .5 ? along : vec3(0., 1., 0.); n = normalize(n); if (i.data.x < .5 && a < .02) n = vec3(0., 1., 0.);
-    vec3 stick = i.origin; p += i.origin; Foam f = foam(p, n, 0., (i.data.x > .5 ? .13 : .03) * i.data.w, stick, 0., 0., i.data.w, stick, i.data.y, true); float high = softness * i.data.w * log(f.sum); p += n * high; v.position = p; v.normal = n; v.color = vec4(stick, high);
+    vec3 stick = i.origin; p += i.origin; if (fract(i.data.x) > .1) { v.position = p; v.normal = n; return; } Foam f = foam(p, n, 0., (i.data.x > .5 ? .13 : .03) * i.data.w, stick, 0., 0., i.data.w, stick, i.data.y, true); float high = softness * i.data.w * log(f.sum); p += n * high; v.position = p; v.normal = n; v.color = vec4(stick, high);
 }

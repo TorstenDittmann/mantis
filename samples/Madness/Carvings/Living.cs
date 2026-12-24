@@ -68,8 +68,8 @@ internal static class Living
         public void Draw(Scene scene, float alive, string id)
         {
             var skin = Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
-                // Its shadow is a little thinner than it is, or the blisters would throw stripes on themselves.
-                scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts.Select(p => p with { Color = p.Color * new Vector4(.95f, part == "-heap" ? .96f : .8f, 1, 1) })]) { Data = [.. data.Select(d => d with { W = d.W * .9f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
+                // The smooth body inside it throws its shadow, or the blisters would throw stripes on themselves.
+                scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data.Select(d => d with { X = d.X + .25f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
             }
             Put(Heap, _heaps, _heapData, "-heap"); Put(Arm, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
         }
