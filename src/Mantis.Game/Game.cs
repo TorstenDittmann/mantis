@@ -62,6 +62,12 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// state, never change it here, and vary Volume and Pitch across ticks to fade or bend a loop.
     /// </summary>
     public virtual void Loops(AudioLoops loops) { }
+    private TimeControl? _time;
+    /// <summary>
+    /// What time does in live play: whether it runs, goes back, replays or stands still. It only changes in a game that
+    /// implements <see cref="IRewindableGame"/>. Read it in Draw, never in ticks.
+    /// </summary>
+    public TimeControl TimeControl => _time ??= new();
     public abstract Replay<GameInput> Replay { get; }
     /// <summary>
     /// Pixel size of the window, canvas or capture the next Draw fills. Hosts set it before each

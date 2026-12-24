@@ -74,6 +74,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 ## Replay, testing and debugging
 
 - [Deterministic replay](replay.md) with seeded runs, [recorded inputs](commands.md), [checkpoints](checkpoints.md) and live takeover
+- [Rewind, instant replays, ghosts and photo mode](rewind.md) in live play, within a memory budget
 - [Headless tests](testing.md) with state assertions, replay verification and an option to stop on a named event
 - [Recording comparisons](replay.md#find-the-first-difference) that report the first changed tick, object, field and values
 - [A live browser page](live.md) that swaps in code and asset edits while the scene runs, for watching agents work

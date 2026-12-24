@@ -161,6 +161,11 @@ public sealed class AudioMixer
         set => _pace = value is >= 0 and <= 8 ? value : throw new ArgumentOutOfRangeException(nameof(value), "Speed must be between 0 and 8.");
     }
 
+    // The speed of a slow instant replay, on top of the game's own.
+    internal float Replaying = 1;
+
+    internal static bool KeepsSpeed(SpatialSound sound) => sound.KeepSpeed || sound.Group is AudioGroup.Music or AudioGroup.UI;
+
     /// <summary>Units per second, for Doppler. Defaults to 343, metres per second in air.</summary>
     public float SpeedOfSound
     {
@@ -234,8 +239,8 @@ public sealed class AudioMixer
     {
         var (left, right) = Gains(sound, listener);
         float pitch = Pitch(sound), cutoff = Check(sound.LowPass, 0, float.MaxValue, "Low-pass cutoff");
-        if (_pace != 1 && !sound.KeepSpeed && sound.Group is not (AudioGroup.Music or AudioGroup.UI))
-            pitch = Math.Clamp(pitch * _pace, SpatialSound.MinPitch, SpatialSound.MaxPitch);
+        float pace = _pace * Replaying;
+        if (pace != 1 && !KeepsSpeed(sound)) pitch = Math.Clamp(pitch * pace, SpatialSound.MinPitch, SpatialSound.MaxPitch);
         float occlusion = Check(sound.Occlusion, 0, 1, "Occlusion");
         float doppler = Check(sound.Doppler, 0, 10, "Doppler");
         Check(sound.DistanceLowPass, 0, float.MaxValue, "Distance low-pass");
@@ -311,7 +316,7 @@ public sealed class AudioMixer
 /// stopped, and fades a voice out on Stop. Every command derives from game state and events, so
 /// the same replay sends the same commands in the same order.
 /// </summary>
-public sealed class AudioPlayer
+public sealed partial class AudioPlayer
 {
     /// <summary>The default one-shot voice limit. Games change it with <see cref="AudioMixer.VoiceLimit"/>.</summary>
     public const int VoiceLimit = 64;
