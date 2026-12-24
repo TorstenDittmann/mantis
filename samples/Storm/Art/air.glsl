@@ -26,7 +26,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
         if (root > 0. && abs(a) > 1e-7) {
             root = sqrt(root);
             float r0 = (-b - root) / a, r1 = (-b + root) / a, t0 = min(r0, r1), t1 = max(r0, r1);
-            if (a > 0.) { t0 = t1; t1 = 1400.; }
+            // Along the axis the ray stays inside: from its way in on, or, against the light, up to the lamp.
+            if (a > 0. && dw > 0.) { t0 = t1; t1 = 1400.; }
+            else if (a > 0.) { t1 = t0; t0 = 0.; }
             t0 = max(t0, 0.); t1 = min(t1, min(end, 1400.));
             if (t1 > t0 && ew + dw * (t0 + t1) * .5 > 0.) {
                 const int STEPS = 12;

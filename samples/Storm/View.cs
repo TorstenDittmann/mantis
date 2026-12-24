@@ -321,15 +321,15 @@ internal sealed class View
         if (power > 0)
         {
             // The lamps swing, and the shadows with them.
-            void Hanging(Vector3 hook, Vector3 down, float light, bool shadows)
+            void Hanging(Vector3 hook, Vector3 down, float light)
             {
                 var bulb = Vector3.Transform(hook + down * .53f, at);
                 var way = Vector3.TransformNormal(down, at);
-                lamps.Add(LocalLight.Spot(bulb, new Vector3(1, .60f, .27f) * (light * power), 9, way, .55f, 1.22f, shadows));
+                lamps.Add(LocalLight.Spot(bulb, new Vector3(1, .60f, .27f) * (light * power), 9, way, .55f, 1.22f, shadows: true));
                 lamps.Add(LocalLight.Point(bulb, new Vector3(1, .60f, .27f) * (.10f * light * power), 3.5f));
             }
-            Hanging(Bridge.Lamp, Bridge.Down(game.Before.Unrest.Lamp, now.Unrest.Lamp, blend), .85f, true);
-            Hanging(Bridge.Table, Bridge.Down(game.Before.Unrest.Table, now.Unrest.Table, blend), 2.0f, true);
+            Hanging(Bridge.Lamp, Bridge.Down(game.Before.Unrest.Lamp, now.Unrest.Lamp, blend), .85f);
+            Hanging(Bridge.Table, Bridge.Down(game.Before.Unrest.Table, now.Unrest.Table, blend), 2);
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, -1), new Vector3(.15f, 1, .5f) * .14f, 3));
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, 1), new Vector3(.3f, .7f, 1) * .14f, 3));
         }
