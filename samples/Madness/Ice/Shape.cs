@@ -1,0 +1,111 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>Puts a mesh together out of boards, spars, ropes and bent sheets. Texture coordinates are metres, the grain of wood runs along V.</summary>
+internal sealed class Shape
+{
+    private readonly List<Vertex> _points = []; private readonly List<uint> _corners = [];
+    /// <summary>Colour and shade (in W) of what is added next.</summary>
+    public Vector4 Tone { get; set; } = Vector4.One;
+    /// <summary>Everything that is added next is moved by this first.</summary>
+    public Matrix4x4 Frame { get; set; } = Matrix4x4.Identity;
+    public int Triangles => _corners.Count / 3;
+
+    public uint Point(Vector3 at, Vector3 normal, Vector2 uv, Vector4? tone = null) { _points.Add(new(Vector3.Transform(at, Frame), Vector3.Normalize(Vector3.TransformNormal(normal, Frame)), tone ?? Tone, uv)); return (uint)_points.Count - 1; }
+    /// <summary>Counter-clockwise seen from outside.</summary>
+    public void Face(uint a, uint b, uint c) { _corners.Add(a); _corners.Add(b); _corners.Add(c); }
+
+    /// <summary>A flat piece with four corners, counter-clockwise seen from outside. V runs from the first corner to the last.</summary>
+    public void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector2 shift = default)
+    {
+        var n = Vector3.Normalize(Vector3.Cross(c - a, d - b)); float wide = Vector3.Distance(a, b), high = Vector3.Distance(a, d); uint i = Point(a, n, shift), j = Point(b, n, shift + new Vector2(wide, 0)), k = Point(c, n, shift + new Vector2(wide, high)), l = Point(d, n, shift + new Vector2(0, high)); Face(i, j, k); Face(i, k, l);
+    }
+
+    /// <summary>A board or a block. Its longest side takes the grain.</summary>
+    public void Box(Vector3 middle, Vector3 size, Quaternion? turn = null, uint seed = 0)
+    {
+        var q = turn ?? Quaternion.Identity; var h = size / 2; var shift = new Vector2(SeededRandom(seed, 0), SeededRandom(seed, 1)) * 7;
+        Vector3 At(float x, float y, float z) => middle + Vector3.Transform(new(x * h.X, y * h.Y, z * h.Z), q); bool x = size.X >= size.Y && size.X >= size.Z, y = !x && size.Y >= size.Z;
+        // For each face: the corner to begin at, so that V follows the grain.
+        Side(At(1, -1, 1), At(1, -1, -1), At(1, 1, -1), At(1, 1, 1), y); Side(At(-1, -1, -1), At(-1, -1, 1), At(-1, 1, 1), At(-1, 1, -1), y); Side(At(-1, -1, 1), At(1, -1, 1), At(1, 1, 1), At(-1, 1, 1), !x); Side(At(1, -1, -1), At(-1, -1, -1), At(-1, 1, -1), At(1, 1, -1), !x); Side(At(-1, 1, 1), At(1, 1, 1), At(1, 1, -1), At(-1, 1, -1), !x); Side(At(-1, -1, -1), At(1, -1, -1), At(1, -1, 1), At(-1, -1, 1), !x);
+        void Side(Vector3 a, Vector3 b, Vector3 c, Vector3 d, bool along) { if (along) Quad(a, b, c, d, shift); else Quad(b, c, d, a, shift); }
+    }
+    private static float SeededRandom(uint seed, int i) => Mantis.Core.SeededNoise.At((int)seed, i, 3, 71);
+
+    /// <summary>A spar, a pipe or a rope along points. The radius may change from one end (0) to the other (1).</summary>
+    public void Tube(ReadOnlySpan<Vector3> path, Func<float, float> radius, int sides = 8, bool caps = true, float lay = 0)
+    {
+        var way = Vector3.Normalize(path[^1] - path[0]); var side = Vector3.Normalize(Vector3.Cross(way, MathF.Abs(way.Y) > .8f ? Vector3.UnitX : Vector3.UnitY)); float along = 0; uint first = (uint)_points.Count;
+        for (int i = 0; i < path.Length; i++)
+        {
+            var ahead = Vector3.Normalize(path[Math.Min(path.Length - 1, i + 1)] - path[Math.Max(0, i - 1)]); side = Vector3.Normalize(side - ahead * Vector3.Dot(side, ahead)); var up = Vector3.Cross(ahead, side); if (i > 0) along += Vector3.Distance(path[i], path[i - 1]); float r = radius(i / (float)(path.Length - 1));
+            for (int k = 0; k <= sides; k++) { float a = k * MathF.Tau / sides; var out_ = side * MathF.Cos(a) + up * MathF.Sin(a); Point(path[i] + out_ * r, out_, new(k * MathF.Tau / sides * MathF.Max(r, .02f) + along * lay, along)); }
+        }
+        uint row = (uint)sides + 1; for (uint i = 0; i < path.Length - 1; i++) for (uint k = 0; k < sides; k++) { uint a = first + i * row + k; Face(a, a + 1, a + row + 1); Face(a, a + row + 1, a + row); }
+        if (!caps) return; Cap(path[0], Vector3.Normalize(path[0] - path[1]), first, false); Cap(path[^1], Vector3.Normalize(path[^1] - path[^2]), first + (uint)(path.Length - 1) * row, true);
+        void Cap(Vector3 at, Vector3 n, uint ring, bool last) { uint m = Point(at, n, default); for (uint k = 0; k < sides; k++) { var a = _points[(int)(ring + k)]; var b = _points[(int)(ring + k + 1)]; uint p = (uint)_points.Count, q = p + 1; _points.Add(a with { Normal = _points[(int)m].Normal }); _points.Add(b with { Normal = _points[(int)m].Normal }); if (last) Face(m, p, q); else Face(m, q, p); } }
+    }
+    public void Tube(Vector3 from, Vector3 to, float radius, int sides = 8, bool caps = true, float lay = 0) => Tube([from, to], _ => radius, sides, caps, lay);
+    /// <summary>A rope that hangs between two points.</summary>
+    public void Rope(Vector3 from, Vector3 to, float radius, float sag = 0, int parts = 8, int sides = 5) { var path = new Vector3[parts + 1]; for (int i = 0; i <= parts; i++) { float t = i / (float)parts; path[i] = Vector3.Lerp(from, to, t) - new Vector3(0, sag * 4 * t * (1 - t), 0); } Tube(path, _ => radius, sides, false); }
+
+    /// <summary>A bent sheet: points from two numbers between 0 and 1. The outside is where U to the right and V upwards turn counter-clockwise.</summary>
+    public void Sheet(Func<float, float, Vector3> at, int across, int up, Func<float, float, Vector2>? uv = null, Func<float, float, Vector4>? tone = null)
+    {
+        uint first = (uint)_points.Count; const float e = .002f; var lengths = new float[across + 1, up + 1, 2];
+        for (int j = 0; j <= up; j++) for (int i = 0; i <= across; i++)
+        {
+            float u = i / (float)across, v = j / (float)up; var p = at(u, v); var du = at(MathF.Min(1, u + e), v) - at(MathF.Max(0, u - e), v); var dv = at(u, MathF.Min(1, v + e)) - at(u, MathF.Max(0, v - e)); var n = Vector3.Cross(du, dv); if (n.LengthSquared() < 1e-14f) n = Vector3.Cross(at(MathF.Min(1, u + .05f), Math.Clamp(v, .05f, .95f)) - at(MathF.Max(0, u - .05f), Math.Clamp(v, .05f, .95f)), at(Math.Clamp(u, .05f, .95f), MathF.Min(1, v + .05f)) - at(Math.Clamp(u, .05f, .95f), MathF.Max(0, v - .05f))); if (n.LengthSquared() < 1e-14f) n = Vector3.UnitY;
+            if (uv == null) { lengths[i, j, 0] = i == 0 ? 0 : lengths[i - 1, j, 0] + Vector3.Distance(p, at((i - 1) / (float)across, v)); lengths[i, j, 1] = j == 0 ? 0 : lengths[i, j - 1, 1] + Vector3.Distance(p, at(u, (j - 1) / (float)up)); }
+            Point(p, n, uv?.Invoke(u, v) ?? new(lengths[i, j, 0], lengths[i, j, 1]), tone?.Invoke(u, v));
+        }
+        uint row = (uint)across + 1; for (uint j = 0; j < up; j++) for (uint i = 0; i < across; i++) { uint a = first + j * row + i; Face(a, a + 1, a + row + 1); Face(a, a + row + 1, a + row); }
+    }
+
+    /// <summary>A round lump, such as a sack or a stone.</summary>
+    public void Lump(Vector3 middle, Vector3 half, uint seed, float rough = .15f, int around = 12, int up = 8, float square = 0)
+        => Sheet((u, v) => { float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(-MathF.Cos(a) * MathF.Cos(b), MathF.Sin(b), MathF.Sin(a) * MathF.Cos(b)); if (square > 0) { float m = MathF.Max(MathF.Abs(d.X), MathF.Max(MathF.Abs(d.Y), MathF.Abs(d.Z))); d = Vector3.Lerp(d, d / m, square); } return middle + d * half * (1 + rough * 2 * (Mantis.Core.SeededNoise.Fractal(d * 1.6f + new Vector3(seed * 3.1f), 3, seed) - .5f)); }, around, up);
+
+    public Mesh Build(ShaderMaterial look) => new([.. _points], [.. _corners]) { Shading = look };
+    public void Clear() { _points.Clear(); _corners.Clear(); }
+}
+
+/// <summary>The materials of Ice: wood, canvas, metal, rope, snow and old ice. See Art/ice/prop.glsl, ice.glsl and land.glsl.</summary>
+internal static class Looks
+{
+    private static Mantis.Game.Assets? _from; private static readonly Dictionary<string, TextureMap> Pictures = [];
+    private static readonly Dictionary<string, ShaderMaterial> Made = [];
+    private static TextureMap Picture(string name)
+    {
+        var assets = Stock.Of("c01"); if (_from != assets) { _from = assets; Pictures.Clear(); Made.Clear(); foreach (var p in assets.Scene("ice_looks").Primitives) Pictures[p.MeshName] = new((p.Mesh.Maps!.BaseColor ?? p.Mesh.Maps.MetallicRoughness)!.Image, Anisotropy: 8); }
+        return Pictures[name];
+    }
+    private static ShaderMaterial Of(string name, Func<ShaderMaterial> make) { Picture("snow"); return Made.TryGetValue(name, out var old) ? old : Made[name] = make(); }
+
+    /// <param name="picture">"plank", "cloth", "metal", "rock".</param>
+    /// <param name="bright">How bright the photograph is on average, in linear light.</param>
+    private static ShaderMaterial Prop(string picture, float bright, float tile, Vector3 colour, float metal, float smooth, float rough, float relief, float own, float snow = 0, float wet = 0, Vector3 through = default) =>
+        Stock.Of("c01").Surface("ice_prop").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Translucency = through }).With("pic", Picture(picture)).With("tint", new Vector4(colour, metal)).With("look", new Vector4(smooth, rough, relief, own)).With("coat", new Vector4(snow, wet, bright, tile));
+
+    /// <summary>Deal that has seen years of salt water.</summary>
+    public static ShaderMaterial Wood => Of("wood", () => Prop("plank", .055f, 1.1f, new(.19f, .145f, .10f), 0, .5f, .88f, .006f, .7f, .5f));
+    /// <summary>The same wood on boats: spray keeps the lower part dark.</summary>
+    public static ShaderMaterial Boat => Of("boat", () => Prop("plank", .055f, 1.1f, new(.17f, .115f, .07f), 0, .42f, .8f, .005f, .7f, .15f, 1));
+    public static ShaderMaterial Paint => Of("paint", () => Prop("plank", .055f, 1.1f, new(.62f, .62f, .58f), 0, .35f, .62f, .003f, .15f, .2f, 1));
+    /// <summary>The hull of the Arkham: black paint over oak, worn by ice.</summary>
+    public static ShaderMaterial Hull => Of("hull", () => Prop("plank", .055f, 1.9f, new(.040f, .036f, .034f), 0, .35f, .75f, .012f, .5f, .2f, 1));
+    public static ShaderMaterial Spar => Of("spar", () => Prop("plank", .055f, 1.6f, new(.22f, .145f, .08f), 0, .4f, .75f, .003f, .5f, .35f));
+    public static ShaderMaterial Canvas => Of("canvas", () => Prop("cloth", .22f, .16f, new(.50f, .455f, .36f), 0, .85f, .97f, .0012f, .3f, .35f, 0, new(.25f, .21f, .15f)));
+    public static ShaderMaterial Tarpaulin => Of("tarpaulin", () => Prop("cloth", .22f, .16f, new(.16f, .165f, .11f), 0, .6f, .85f, .0012f, .3f, .4f));
+    public static ShaderMaterial Rope => Of("rope", () => Prop("cloth", .22f, .05f, new(.36f, .28f, .18f), 0, .85f, .95f, .002f, .3f, .1f));
+    public static ShaderMaterial Tar => Of("tar", () => Prop("cloth", .22f, .05f, new(.055f, .045f, .035f), 0, .7f, .9f, .002f, .3f, .1f));
+    public static ShaderMaterial Iron => Of("iron", () => Prop("metal", .28f, .9f, new(.17f, .165f, .16f), .8f, .35f, .75f, .003f, .5f, .3f));
+    public static ShaderMaterial Funnel => Of("funnel", () => Prop("metal", .28f, 2.4f, new(.11f, .075f, .05f), 0, .5f, .85f, .003f, .5f, .15f));
+
+    public static ShaderMaterial Ice => Of("ice", () => Stock.Of("c01").Surface("ice_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("grain", Picture("snow")).With("ice", Picture("clear")));
+    /// <summary>The barrier: larger patterns, and layers that can be counted from the ship.</summary>
+    public static ShaderMaterial Cliff => Of("cliff", () => Ice.With("years", new Vector4(.55f, .42f, 5, 31)).With("deep", new Vector4(.06f, .33f, .50f, 1)));
+    public static ShaderMaterial Land => Of("land", () => Stock.Of("c01").Surface("ice_land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("grain", Picture("snow")).With("rock", Picture("rock")));
+}

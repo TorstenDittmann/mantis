@@ -18,12 +18,24 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         new("coming", new(0, 0, -1.6f), 0, w => Room(w, 0), "walls.coming"), new("rebellion", Middle(1) + new Vector3(0, 0, 5.4f), 0, w => Room(w, 1), "walls.rebellion"), new("wars", Middle(2) + new Vector3(0, 0, 5.4f), 0, w => Room(w, 2), "walls.wars"),
         new("school", Middle(3) + new Vector3(0, 0, 26), 0, w => Room(w, 3), "walls.cold"), new("map", new(0, -9, -124), 0, Map, "walls.map"),
     ];
-    public override Place[] Places() => [new Rough((world, level) =>
+    public override Place[] Places()
     {
-        for (int i = 0; i < 3; i++) { var m = Middle(i); level.Room(m + new Vector3(-Wide / 2, 0, -4.4f), m + new Vector3(Wide / 2, High, 4.4f), Stuff.Stone, 2.6f, 2.6f, 3.7f); level.Tunnel(m + new Vector3(0, 0, 9.2f), m + new Vector3(0, 0, 4.9f), 2.6f, 3.7f, Stuff.Stone, Stuff.Stone); level.Zones.Add(new($"room-{i}", m - new Vector3(6, 1, 7), m + new Vector3(6, 7, 7), "hall") { Shelter = 1 }); }
-        level.Tunnel(new(0, 0, -41), new(0, -9, -75), 3, 3.7f, Stuff.Stone, Stuff.Stone); level.Room(new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), Stuff.Stone, 0, 3, 3.8f); level.Zones.Add(new("school", new(-31, -10, -137), new(31, 10, -75), "vault") { Shelter = 1 });
-        for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
-    }), new Memory()];
+        var halls = new Halls(); var mood = new RoomMood(); var last = halls.Passage("entry", new(0, 0, 1.4f), new(0, 0, -2.7f), 2.6f, 4.1f, mood with { Frost = .5f, Grit = .6f }, 1);
+        for (int i = 0; i < 3; i++)
+        {
+            var m = Middle(i); if (i > 0) { var way = halls.Passage($"way-{i}", m + new Vector3(0, 0, 8.7f), m + new Vector3(0, 0, 5.3f), 2.6f, 4.1f, mood, 10 + i); halls.Door(last, way, m + new Vector3(0, 0, 9.2f)); last = way; }
+            var room = halls.Box($"room-{i}", m - new Vector3(Wide / 2, 0, 4.4f), m + new Vector3(Wide / 2, High, 4.4f), mood with { History = Histories[i], Ice = i == 1 ? .5f : 0 }, 20 + i); halls.Door(last, room, m + new Vector3(0, 0, 4.9f)); halls.History(room, Wall(i), Histories[i]); last = room;
+        }
+        var ramp = halls.Passage("ramp", new(0, 0, -41.3f), new(0, -9, -74.6f), 3, 4.1f, mood with { Dust = .4f }, 30); halls.Door(last, ramp, new(0, 0, -40.8f));
+        var school = halls.Box("school", new(-30.5f, -9, -136.5f), new(30.5f, 9.3f, -75.5f), mood with { History = "cold", Frost = .1f }, 40, 2.4f); halls.Door(ramp, school, new(0, -9, -75)); halls.History(school, new(0, -9, -136.5f), "cold", 10.97f, 5.49f);
+        // The roof has come down in a corner of every room, and small stuff lies along the walls.
+        for (int i = 0; i < 3; i++) { var m = Middle(i); float x = i % 2 == 0 ? -1 : 1; halls.Rubble.Heap(m + new Vector3(x * 3.4f, 0, -3.2f), 1.9f, 1.1f, 42, .9f, 5 + i).Scatter(m + new Vector3(-4.5f, 0, 4.2f), m + new Vector3(-4.5f, 0, -4.2f), -2.4f, 60, .22f, 9 + i).Scatter(m + new Vector3(4.5f, 0, -4.2f), m + new Vector3(4.5f, 0, 4.2f), -2.4f, 60, .22f, 19 + i); }
+        return [halls, new Rough((world, level) =>
+        {
+            foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
+            for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
+        }), new Memory()];
+    }
     public override void Set(World world) { world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)
     {

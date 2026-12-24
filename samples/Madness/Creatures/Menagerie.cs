@@ -12,6 +12,7 @@ internal sealed class Menagerie(params string[] kinds) : Place
         foreach (string kind in kinds) switch (kind)
         {
             case "oldone": _ = ElderLook.Far; yield return .5f; _ = ElderLook.Near; yield return 1; break;
+            case "dog": _ = HoundLook.Far; yield return .3f; _ = HoundLook.Middle; yield return .6f; _ = HoundLook.Near; yield return 1; break;
             default: throw new ArgumentException($"No creature is called '{kind}'.");
         }
     }

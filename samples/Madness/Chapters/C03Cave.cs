@@ -21,11 +21,11 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         // The hollow is seven or eight feet high and goes on in all directions. A shaft leads down into it.
         float top = level.Ground!.Height(Hole.X, Hole.Z); level.Zones.Add(new("cave", new(-200, Under - 1, -330), new(-120, Under + 3, -238), "cave") { Shelter = 1, Warmer = 8 });
         level.Room(new(-190, Under, -300), new(-130, Under + 2.4f, -244), Stuff.Rock, roof: false); for (int i = 0; i < 14; i++) { float x = -186 + i * 17 % 52, z = -294 + i * 23 % 44; level.Stub(new(x, Under, z), new(x + 1.4f, Under + 2.4f, z + 1.2f), Stuff.Rock, i); }
-    })];
+    }), new Menagerie("dog")];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-157, -236), 2)); world.Bring(new Person("moulton", world.Level.On(-156, -243))); world.Bring(new Person("atwood", world.Level.On(-150, -238))); foreach (var (name, i) in ((string[])["carroll", "orrendorf", "fowler", "mills"]).Select((n, i) => (n, i))) world.Bring(new Person(name, world.Level.On(-6 + i * 4, -14 - i * 2), i));
-        for (int i = 0; i < 6; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(20 + i * 2, 12)));
+        for (int i = 0; i < 6; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(20 + i * 2, 12)));
     }
     private static IEnumerable<Func<bool>> West(World w) { w.Play("awe", .6f); w.Speak(Lines03.Range, Lines03.Peaks, Lines03.Down); w.Be(new Fly([new(0, 900, 6000), new(300, 1100, 3400), new(-200, 700, 1200), new(-40, 12, 200), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false), cut: true); yield return w.Walking(); }
     private static IEnumerable<Func<bool>> Boring(World w)
