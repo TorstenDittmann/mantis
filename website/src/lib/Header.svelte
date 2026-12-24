@@ -6,9 +6,9 @@
   <div class="page">
     <a class="logo" href="./"><img src="mark.svg" alt="" />Mantis</a>
     <nav aria-label="Main">
-      <a href="./#features">Features</a>
+      <a href="features.html">Features</a>
       <a href="showcase.html">Showcase</a>
-      <a href="https://github.com/TorstenDittmann/mantis/tree/main/docs">Docs</a
+      <a href="guides.html">Guides</a
       >
       <a href="https://github.com/TorstenDittmann/mantis">GitHub</a>
     </nav>

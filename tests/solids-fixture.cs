@@ -25,6 +25,8 @@ public sealed class ProjectGame : Game
         () => Solid.Extrude(Outline.Rectangle(3, 2, .3f).WithHole(Outline.Circle(.3f).Moved(-.8f, 0)).WithHole(Outline.Rectangle(.5f, .8f).Moved(.6f, .1f)), .2f),
         () => Solid.Tube(Bend, .3f, .05f), () => Solid.Tube(Loop, .2f), () => Solid.Tube(Bend, .2f, width: t => 1 - .8f * t),
         () => Solid.Tube(Curve.Helix(1, 2, 3), .1f, sides: 10), () => Solid.Sweep(Outline.Rectangle(.3f, .5f, .1f), Curve.Circle(2), twist: 2),
+        () => Solid.Sculpted(Sculpture.Cylinder(.5f, 1.2f, .1f).Join(Sculpture.Capsule(new(0, -.4f, 0), new(1, -.6f, .3f), .18f), .3f).Rough(.05f, .4f)
+            .Carve(Sculpture.Sphere(.35f).Move(new(0, .7f, 0)), .1f), 32),
         () => Solid.Text("Boil 8%&@g\nMantis", Letters.Value, 1, .2f, centered: true),
         () => Gutter.Value
     ];

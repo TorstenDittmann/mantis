@@ -102,6 +102,66 @@ public class TerrainMaterialTests
     }
 
     [Fact]
+    public void FlatEndsStopThePathStraightAcross()
+    {
+        var round = new TerrainPath([new(0, 5, 0), new(40, 5, 0)], width: 4, shoulder: 3);
+        TerrainPath flat = round.WithFlatEnds(), cut = round.WithFlatEnds(0, 6);
+        // Only places past an end differ.
+        for (float x = 0; x <= 40; x += .7f)
+            for (float z = -6; z < 6; z += .3f)
+                foreach (var path in new[] { flat, cut })
+                    Assert.Equal((round.Shape(x, z, 9), round.Coverage(x, z), round.Find(x, z, out var a), a), (path.Shape(x, z, 9), path.Coverage(x, z), path.Find(x, z, out var b), b));
+        Assert.True(round.Find(42.4f, 3.2f, out var past));
+        Assert.Equal((4, 2.4, 40), (Math.Round(past.Side, 4), Math.Round(past.Past, 4), past.Along));
+        Assert.True(round.Find(-3, 0, out past));
+        Assert.Equal(-3, past.Past);
+        // The whole width of the bed ends at once, and blends into the ground behind it.
+        Assert.True(flat.Find(41, 4, out past));
+        Assert.Equal((4f, 1f), (past.Side, past.Past));
+        foreach (float z in new[] { -2f, 0, 2 })
+        {
+            Assert.Equal(1, flat.Coverage(40, z));
+            Assert.Equal(.5f, flat.Coverage(41.5f, z), 5);
+            Assert.Equal(7, flat.Shape(-1.5f, z, 9), 5);
+            Assert.False(flat.Find(43.01f, z, out _));
+            Assert.Equal(0, cut.Coverage(-.001f, z));
+            Assert.Equal(1, cut.Coverage(0, z));
+            Assert.Equal(.5f, cut.Coverage(43, z), 5);
+        }
+        // A corner of the end can lie farther away than the reach of the path.
+        var far = round.WithFlatEnds(50, 50);
+        Assert.InRange(far.Coverage(85, 4.5f), .0001f, .1f);
+        Assert.InRange(far.Coverage(-45, -4.5f), .0001f, .1f);
+        // No step at a flat end that blends.
+        for (float x = 38; x < 45; x += .05f)
+            for (float z = -6; z < 6; z += .1f) Assert.InRange(MathF.Abs(flat.Coverage(x, z) - flat.Coverage(x + .05f, z)), 0, .03f);
+        // A path that comes back past its own end is not cut off there.
+        var hook = new TerrainPath([new(0, 5, 0), new(40, 5, 0), new(40, 5, 20), new(-20, 5, 20), new(-20, 5, 0), new(-3, 5, 0)], 4, 3);
+        Assert.Equal(1, hook.WithFlatEnds(0, 0).Coverage(0, 0));
+        Assert.Equal(0, hook.WithFlatEnds(0, 0).Coverage(-1.5f, 0));
+        Assert.Equal(1, hook.Coverage(-1.5f, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => round.WithFlatEnds(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => round.WithFlatEnds(0, float.PositiveInfinity));
+        // A river stops with its bed.
+        var bed = new TerrainPath([new(0, 5, 0), new(40, 4, 0)], 6, 3, depth: 1).WithFlatEnds();
+        Assert.True(new River(bed, 1).Sample(39.9f, 1, out _, out _, out _));
+        Assert.False(new River(bed, 1).Sample(40.1f, 1, out _, out _, out _));
+    }
+
+    [Fact]
+    public void TilesAlongAPathHoldEveryPlaceThatItChanges()
+    {
+        var terrain = new Terrain(Hills.Height);
+        var road = new TerrainPath([new(-70, 0, 3), new(60, 0, 41)], 4, 3).WithFlatEnds();
+        var tiles = terrain.TilesAlong(road);
+        Assert.Equal(tiles.Count, tiles.Distinct().Count());
+        Assert.InRange(tiles.Count, 5, 14);
+        for (float x = -90; x < 90; x += .5f)
+            for (float z = -40; z < 80; z += .5f)
+                if (road.Coverage(x, z) > 0) Assert.Contains(new TerrainTile((int)MathF.Floor(x / 32), (int)MathF.Floor(z / 32)), tiles);
+    }
+
+    [Fact]
     public void APathCanChangeItsWidth()
     {
         Vector3[] line = [new(0, 5, 0), new(40, 4, 0), new(80, 3, 0)];
@@ -234,6 +294,29 @@ public class TerrainMaterialTests
         terrain.Set(48, 16, 30);
         Assert.Same(fine, Image(default));
         Assert.NotSame(right, Image(new(1, 0)));
+
+        // One tile can have more weights. Its edge takes those of a neighbor with fewer, and their middle between them.
+        right = Image(new(1, 0));
+        geometry.SetWeightDetail(default, 8);
+        var finest = Image(default);
+        Assert.Equal(257, finest.Width);
+        Assert.Equal(65, Image(new(1, 0)).Width);
+        for (int z = 0; z < 256; z++)
+            for (int k = 0; k < 4; k++)
+            {
+                int low = z / 4;
+                float expected = float.Lerp(right.Pixels[low * 65 * 4 + k], right.Pixels[(low + 1) * 65 * 4 + k], z % 4 / 4f);
+                Assert.InRange(finest.Pixels[(z * 257 + 256) * 4 + k] - expected, -1.01f, 1.01f);
+            }
+        for (int z = 1; z < 256; z += 7)
+            for (int x = 1; x < 256; x += 5)
+                Assert.InRange(finest.Pixels[(z * 257 + x) * 4 + 1] - materials.At(terrain, x / 8f, z / 8f).Y * 255, -.51f, .51f);
+        var own = geometry.Get(default, default).Instances[0].Color;
+        Assert.Equal(256.5f / 257, 32 * own.X + own.Z, .0001f);
+        geometry.SetWeightDetail(default, null);
+        Assert.Equal(fine.Pixels, Image(default).Pixels);
+        Assert.Throws<ArgumentOutOfRangeException>(() => geometry.SetWeightDetail(default, 17));
+
         geometry.WeightDetail = 1;
         Assert.Equal(33, Image(default).Width);
 

@@ -11,7 +11,7 @@ namespace Mantis.Rendering;
 /// Spheres, capsules, cylinders, cones, tori and turned shapes wrap a texture around once, with V = 0 at the top. All other
 /// shapes measure texture coordinates in world units.
 /// </remarks>
-public sealed class Solid
+public sealed partial class Solid
 {
     private const int MostLevels = 4;
     private readonly Lazy<MeshLevel> _finest;

@@ -39,6 +39,13 @@ internal sealed class SolidMesh
         if (p != q && q != r && r != p) _indices.AddRange([a, b, c]);
     }
 
+    /// <summary>Triangles with corners of their own.</summary>
+    public void Triangles(IEnumerable<Vertex> vertices, IEnumerable<uint> indices)
+    {
+        _vertices.AddRange(vertices);
+        _indices.AddRange(indices);
+    }
+
     /// <summary>A sheet of quads. Columns run to the right and rows downward, as seen from outside.</summary>
     public void Grid(int columns, int rows, Func<int, int, (Double3 At, Double3 Normal, Vector2D Uv)> vertex)
     {
