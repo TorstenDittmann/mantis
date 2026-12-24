@@ -146,35 +146,12 @@ internal sealed class Market
         [new(.2f, .1f, .09f, 1), new(.08f, .12f, .2f, 1), new(.16f, .13f, .09f, 1), new(.09f, .15f, .1f, 1), new(.21f, .19f, .16f, 1)];
     private readonly DynamicInstances _coats = new(Crowd.Count), _heads = new(Crowd.Count), _dark = new(Crowd.Count * 4);
 
-    private static Mesh Lathe(PbrMaterial material, params (float Radius, float Height)[] profile)
-    {
-        const int sides = 16;
-        List<Vertex> vertices = [];
-        List<uint> indices = [];
-        for (int i = 1; i < profile.Length; i++)
-        {
-            var (a, b) = (profile[i - 1], profile[i]);
-            for (int j = 0; j <= sides; j++)
-            {
-                var outward = new Vector3(Sin(j * Tau / sides), 0, Cos(j * Tau / sides));
-                var normal = Vector3.Normalize(outward * (b.Height - a.Height) + Vector3.UnitY * (a.Radius - b.Radius));
-                uint k = (uint)vertices.Count;
-                vertices.Add(new(outward * a.Radius + Vector3.UnitY * a.Height, normal, Vector4.One, default));
-                vertices.Add(new(outward * b.Radius + Vector3.UnitY * b.Height, normal, Vector4.One, default));
-                if (j == 0) continue;
-                if (a.Radius > 0) indices.AddRange([k - 2, k, k + 1]);
-                if (b.Radius > 0) indices.AddRange([k - 2, k + 1, k - 1]);
-            }
-        }
-        return new(vertices.ToArray(), indices.ToArray()) { Material = material };
-    }
-
     private void Visitors()
     {
         // The coat is wider than deep. Shoulders at 1.42 m, a chin at 1.46 m.
-        var coat = Lathe(new(Vector4.One, 0, .9f), (0, .34f), (.27f, .34f), (.2f, .95f), (.235f, 1.3f), (.17f, 1.42f), (.06f, 1.47f), (.055f, 1.52f));
-        var head = Lathe(new(new(.42f, .27f, .19f, 1), 0, .6f), (0, 1.46f), (.07f, 1.48f), (.1f, 1.57f), (.095f, 1.66f), (0, 1.72f));
-        var hat = Lathe(new(new(.05f, .045f, .045f, 1), 0, .85f), (0, 0), (1, 0), (1, .08f), (.62f, .1f), (.56f, 1), (0, 1.04f));
+        var coat = Solid.Turned([new(0, .34f), new(.27f, .34f), new(.2f, .95f), new(.235f, 1.3f), new(.17f, 1.42f), new(.06f, 1.47f), new(.055f, 1.52f)], 16, 0).With(new(Vector4.One, 0, .9f));
+        var head = Solid.Turned([new(0, 1.46f), new(.07f, 1.48f), new(.1f, 1.57f), new(.095f, 1.66f), new(0, 1.72f)], 16, 0).With(new(new(.42f, .27f, .19f, 1), 0, .6f));
+        var hat = Solid.Turned([new(0, 0), new(1, 0), new(1, .08f), new(.62f, .1f), new(.56f, 1), new(0, 1.04f)], 16, 0).With(new(new(.05f, .045f, .045f, 1), 0, .85f));
         _scene.Batches.Add(_coats.Bind(coat, RenderPass.Both));
         _scene.Batches.Add(_heads.Bind(head, RenderPass.Color));
         _scene.Batches.Add(_dark.Bind(hat, RenderPass.Color));
