@@ -81,7 +81,7 @@ return await Check.Run(async () =>
         {
             var first = Start();
             while (first.Now.IntroLeft > 0) first.StepCommand(first.Tick == skip && skip > 0 ? new(Pressed: PlayerButtons.Jump) : default);
-            Check.That(first.Tick <= (skip > 0 ? 95 : 300), first.Tick);
+            Check.That(first.Tick <= (skip > 0 ? 95 : 300) && first.Now.FreeAt == first.Now.Clock, first.Tick);
             var stood = first.Now.Walker.Feet;
             for (int i = 0; i < 60; i++) first.StepCommand(new(MoveY: 1));
             Check.That(Vector3.Distance(stood, first.Now.Walker.Feet) > 1, (skip, stood, first.Now.Walker.Feet));

@@ -27,7 +27,8 @@ public sealed class Pilot
         var reach = game.Within;
         if (reach == ProjectGame.Reach.Fire) return Work(walker, Route.Fires[game.Burning] + new Vector3(0, .5f, 0));
         if (reach == ProjectGame.Reach.Door) return Work(walker, new(42, 1.2f, 3));
-        if (reach != ProjectGame.Reach.Nothing) return ++_wait % 20 == 1 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default;
+        // The case is within reach from the first moment. The demo steps up to it so that one sees what it takes.
+        if (reach != ProjectGame.Reach.Nothing && !(reach == ProjectGame.Reach.Case && Route.Far(walker.Feet, Route.Case) >= 1.9f)) return ++_wait % 20 == 1 ? new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact) : default;
         if (Way(now, feet) is { } to) return Go(walker, to, true);
         // Watch the basket come down.
         if (now.CalmAt > 0) return new(LookX: Turn(walker, .20f), LookY: Tilt(walker, 1.15f - 1.15f * Sea.Smooth(Rescue.Arrives + 40, Rescue.Down, now.Clock - now.CalmAt)));

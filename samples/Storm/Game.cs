@@ -98,7 +98,11 @@ public sealed partial class ProjectGame : CommandGame
         Before = Now;
         Now.Clock++;
         while (Marks.Count > 0 && Now.Clock - Marks[0].Clock > 600) Marks.RemoveAt(0);
-        if (Now.IntroLeft > 0) Now.IntroLeft = (command.Pressed & (PlayerButtons.Interact | PlayerButtons.Jump | PlayerButtons.Fire)) != 0 && Now.IntroLeft > 30 ? 30 : Now.IntroLeft - 1;
+        if (Now.IntroLeft > 0)
+        {
+            Now.IntroLeft = (command.Pressed & (PlayerButtons.Interact | PlayerButtons.Jump | PlayerButtons.Fire)) != 0 && Now.IntroLeft > 30 ? 30 : Now.IntroLeft - 1;
+            Now.FreeAt = Now.Clock;
+        }
         if (Now.Stage == Stage.Home && Now.Clock > Now.HomeAt + Rescue.Island + 120 && command.Pressed.HasFlag(PlayerButtons.Reload))
         {
             Sail();
@@ -155,7 +159,7 @@ public sealed partial class ProjectGame : CommandGame
             var feet = now.Walker.Feet;
             return now.Stage switch
             {
-                Stage.Bridge when !now.Carrying => Route.Far(feet, Route.Case) < 1.9f ? Reach.Case : Reach.Nothing,
+                Stage.Bridge when !now.Carrying => Route.Far(feet, Route.Case) < 2.8f ? Reach.Case : Reach.Nothing,
                 Stage.Bridge => Route.Far(feet with { Z = MathF.Abs(feet.Z) }, Route.WingDoor) < 1.7f ? Reach.GoOut : Reach.Nothing,
                 Stage.Fire when !now.Armed => Route.Far(feet, Route.Bottle) < 1.6f ? Reach.Bottle : Reach.Nothing,
                 Stage.Fire => Burning >= 0 ? Reach.Fire : now.Fires[2].Heat <= 0 && Route.Far(feet, Route.Hut) < 1.5f ? Reach.GoBelow : Reach.Nothing,

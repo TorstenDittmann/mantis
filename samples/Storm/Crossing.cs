@@ -39,6 +39,8 @@ public struct Crossing
 {
     public const int Intro = 300, Full = 200;
     public int Clock, StageAt, IntroLeft;
+    /// <summary>Clock when the first pictures were over and the captain could walk. A key ends them early.</summary>
+    public int FreeAt;
     public Stage Stage;
     public Ship Ship;
     public Walker Walker;

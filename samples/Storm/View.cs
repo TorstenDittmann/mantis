@@ -423,7 +423,7 @@ internal sealed class View
         Vector3 L(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), at);
         float power = now.Power ? grid : 0;
         void Red(float x, float z, float light, float range) => lamps.Add(LocalLight.Point(L(x, 30.7f, z), new Vector3(1, .12f, .05f) * light, range));
-        float red = power > 0 ? .55f * power : .45f * (.6f + .4f * Sin(t * 5));
+        float red = power > 0 ? 1.1f * power : .45f * (.6f + .4f * Sin(t * 5));
         Red(-64.4f, -3.6f, red, 6);
         Red(-64.4f, 3.6f, red, 6);
         Red(-68.3f, 0, red, 7);
@@ -437,8 +437,10 @@ internal sealed class View
                 lamps.Add(LocalLight.Spot(bulb, new Vector3(1, .60f, .27f) * (light * power), 9, way, .55f, 1.22f, shadows: true));
                 lamps.Add(LocalLight.Point(bulb, new Vector3(1, .60f, .27f) * (.10f * light * power), 3.5f));
             }
-            Hanging(Bridge.Lamp, Bridge.Down(game.Before.Unrest.Lamp, now.Unrest.Lamp, blend), .85f);
+            Hanging(Bridge.Lamp, Bridge.Down(game.Before.Unrest.Lamp, now.Unrest.Lamp, blend), 1.5f);
             Hanging(Bridge.Table, Bridge.Down(game.Before.Unrest.Table, now.Unrest.Table, blend), 2);
+            // Small lamps along the wall show the floor and the way out.
+            foreach (float z in new[] { -9.5f, 2.5f, 9.5f }) lamps.Add(LocalLight.Point(L(-67.6f, 30.2f, z), new Vector3(1, .66f, .36f) * (2.2f * power), 9));
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, -1), new Vector3(.15f, 1, .5f) * .14f, 3));
             lamps.Add(LocalLight.Point(L(-63.4f, 29.5f, 1), new Vector3(.3f, .7f, 1) * .14f, 3));
         }

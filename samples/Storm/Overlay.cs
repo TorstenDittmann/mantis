@@ -67,7 +67,7 @@ internal sealed class Overlay
         if (now.Cut > 0) dark = Math.Clamp(Min((60 - now.Cut) / 24f, now.Cut / 24f), 0, 1);
         if (now.Cut > 24 && now.Cut < 34) dark = 1;
         if (intro) dark = Max(dark, Max(1 - clock / 45, 1 - now.IntroLeft / 12f));
-        else if (now.Clock < Crossing.Intro + 40 && now.Stage == Stage.Bridge) dark = Max(dark, 1 - (now.Clock - Crossing.Intro) / 20f);
+        else if (now.Stage == Stage.Bridge) dark = Max(dark, 1 - (clock - now.FreeAt) / 20);
         // Black between the ship and the island.
         if (home) dark = Max(dark, Math.Clamp(1.3f - Abs(clock - now.HomeAt - Rescue.Island) / 24, 0, 1));
         if (lost) dark = Math.Clamp((clock - now.StageAt - 40) / 70, 0, .93f);
@@ -147,7 +147,7 @@ internal sealed class Overlay
     private void Goal(in Crossing now, bool warned, float clock, float w, float h)
     {
         const float Left = 40, Top = 34, Wide = 330;
-        float since = (clock - Crossing.Intro) / 60;
+        float since = (clock - now.FreeAt) / 60;
         _hud.Panel(new(Left - 14, Top - 10, Wide + 28, now.Carrying ? 104 : 74), new(new(0, .01f, .015f, .48f), Radius: 8));
         Say(Left, Top - 2, now.Stage == Stage.Bow && now.CalmAt > 0 ? "GIVE THE MEDICINE TO THE HELICOPTER" : "BRING THE MEDICINE TO THE BOW", 17, White, 0, true);
         // The way, with every place on it.
@@ -250,7 +250,7 @@ internal sealed class Overlay
             case ProjectGame.Reach.Fire: Key("E", "HOLD TO PUT OUT THE FIRE", Red, y, 1 - now.Fires[game.Burning].Heat); return;
         }
         // The controls, once, and what the containers do.
-        float since = (clock - Crossing.Intro) / 60;
+        float since = (clock - now.FreeAt) / 60;
         if (game.Piloted) return;
         if (now.Stage == Stage.Bridge && since > .4f) Hints(w / 2, h * .66f, In(since, .4f, 999), ("W A S D", "WALK"), ("MOUSE", "LOOK"), ("E", "USE"));
         else if (now.Stage == Stage.Cold && now.Walker.Feet.X < -46) Hints(w / 2, h * .66f, 1, ("SHIFT", "RUN"), ("SPACE", "HOLD ON"));
@@ -301,7 +301,7 @@ internal sealed class Overlay
             Say(x, y + 166 + 27 * i, name, 17, Soft with { W = b }, 0, true);
             Say(x + 210, y + 163 + 27 * i, value, 21, White with { W = b });
         }
-        int took = now.HomeAt - Crossing.Intro;
+        int took = now.HomeAt - now.FreeAt;
         Row(0, "TIME TO THE BOW", $"{took / 3600}:{took / 60 % 60:00}");
         Row(1, "FALLS", now.Falls == 0 ? "none" : $"{now.Falls}");
         if (!game.Piloted) Say(x, y + 240, "R   PLAY AGAIN", 18, Amber with { W = b }, 0, true);
