@@ -1,5 +1,6 @@
 // Prepare a project surface function, then compare desktop and browser pixels with a scalar reference.
 // Usage: dotnet run tests/surface-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

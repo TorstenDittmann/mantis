@@ -1,6 +1,7 @@
 // Break walls in a street of resident groups: prepared in the background, at once, and while the update waits. Every
 // frame must match a street built that way from nothing, sun shadows included. Run with dotnet run tests/groups-smoke.cs.
 // Add --measure to time a break on the thread that draws instead.
+// CI geometry: Break walls in the background and compare every frame with a street built that way on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

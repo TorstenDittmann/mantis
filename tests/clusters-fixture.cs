@@ -181,6 +181,8 @@ public static partial class Program
         using var host = new NativeHost(width, height, true, "Clusters", "review") { ProfileFrames = true };
         Setup(host, mode, indirect: !mode.EndsWith("source", StringComparison.Ordinal));
         _view = new(mode);
+        // Both load in the background here, as in a game.
+        _view.Details.Wait = false;
         host.Prepare(_view.At(0, (float)width / height));
         host.BuildPrepared(wait: true);
         var text = new System.Text.StringBuilder($"{mode}:\n");
@@ -197,6 +199,7 @@ public static partial class Program
         void Leg(string name, int[] steps)
         {
             var times = new List<double>();
+            var waits = new List<double>();
             int missing = 0;
             long sent = 0, most = 0;
             double select = 0;
@@ -206,6 +209,7 @@ public static partial class Program
                 host.Draw(_view.At(step, (float)width / height));
                 double took = System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
                 times.Add(took);
+                waits.Add(host.LastTimings.WaitMs);
                 var stats = _view.Stream.Stats;
                 sent += host.UploadedBytes;
                 most = Math.Max(most, stats.Active ? stats.Triangles : host.Triangles);
@@ -214,7 +218,8 @@ public static partial class Program
                 if (took < 16) Thread.Sleep(16 - (int)took);
             }
             times.Sort();
-            text.Append($"  {name,-10} median {times[times.Count / 2],6:0.0} ms, 95% {times[(int)(times.Count * .95)],6:0.0} ms, worst {times[^1],6:0.0} ms, up to {most,9:N0} triangles, {missing,2}/{steps.Length} frames still loading, choice up to {select:0.00} ms\n");
+            waits.Sort();
+            text.Append($"  {name,-10} median {times[times.Count / 2],6:0.0} ms, 95% {times[(int)(times.Count * .95)],6:0.0} ms, worst {times[^1],6:0.0} ms, wait for the GPU {waits[waits.Count / 2],6:0.0} ms, up to {most,9:N0} triangles, {missing,2}/{steps.Length} frames still loading, choice up to {select:0.00} ms\n");
         }
     }
 #endif

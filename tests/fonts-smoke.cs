@@ -6,6 +6,7 @@
 // pixel by pixel within the small differences of two GPU rasterizers. A second frame draws a settings
 // screen of interface widgets with an open dropdown and the focus ring; the hosts must agree on it too.
 // Usage: dotnet run tests/fonts-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

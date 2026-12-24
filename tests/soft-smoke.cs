@@ -1,5 +1,6 @@
 // Check soft transparent edges against the camera depth on SDL and WebGL.
 // Usage: dotnet run tests/soft-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

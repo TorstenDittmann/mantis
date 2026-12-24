@@ -2,7 +2,9 @@
 
 [Checkpoints](checkpoints.md) · [Commands](commands.md) · [Camera rigs](cameras.md) · [Shake and slow motion](game-feel.md) · [Tests](../tests/Mantis.Tests/RewindTests.cs)
 
-A running game can go back a few seconds and play on from there, show its last seconds again from another camera, stand still while the player flies a camera around, and race against a recorded run. Rewinds work in both hosts and in headless code, because the `GameSession` does them.
+[![A stunt car leaps through rings of fire between two rocks](switchback.jpg)](../samples/Switchback)
+
+A running game can go back a few seconds and play on from there, show its last seconds again from another camera, stand still while the player flies a camera around, and race against a recorded run. Rewinds work in both hosts and in headless code, because the `GameSession` does them. The stunt race [Switchback](../samples/Switchback) uses all of it.
 
 ```csharp
 public sealed class ProjectGame : CommandGame, IRewindableGame

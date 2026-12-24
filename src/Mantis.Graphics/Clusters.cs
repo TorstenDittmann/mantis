@@ -184,7 +184,7 @@ public partial class GpuHost
         foreach (var surface in _clusterSurfaces.Values.Where(s => s.Frame != _clusterFrame).ToArray()) Forget(surface);
 
         float error = _lod.ErrorPerW;
-        long limit = Math.Min(stream.GpuBytes, GPUStorageBinding(_device)) / ClusterStride;
+        long limit = Math.Min(stream.GpuBytes / _sharers, GPUStorageBinding(_device)) / ClusterStride;
         var found = (camera, error, stream.Ahead, limit, batches);
         bool moved = found != _clusterFound;
         if (!moved && _clusterSettled && !stream.Wait) return;
@@ -487,7 +487,7 @@ public partial class GpuHost
 
     private void DispatchClusters(nint commands)
     {
-        if (_clusterKernel == 0) _clusterKernel = Require(CreateGPUComputePipeline(_device, ShaderText("clusters.comp"), "gather", 2, 1));
+        if (_clusterKernel == 0) _clusterKernel = Kernel(ShaderText("clusters.comp"), "gather", 2, 1);
         var pass = Require(BeginGPUComputePass(commands, ComputeTimingSlot));
         try
         {
