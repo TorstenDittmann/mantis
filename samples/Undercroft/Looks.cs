@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Rendering;
 using static System.MathF;
 
@@ -75,7 +76,7 @@ internal static class Looks
     private static float Edge(float distance, float width) => Math.Clamp(1 - distance / width, 0, 1);
 
     // A soft blob with a ragged edge.
-    private static float Mottled(float u, float v, int seed, float grain)
+    private static float Mottled(float u, float v, uint seed, float grain)
     {
         float wobble = Noise(u * 4, v * 4, seed) - .5f;
         float edge = Edge(Radius(u, v) + .12f * wobble, .48f);
@@ -116,21 +117,7 @@ internal static class Looks
     private static float Clamp01(float x) => Math.Clamp(x, 0, 1);
     private static float Smooth(float x) => x * x * (3 - 2 * x);
 
-    // Value noise from an integer hash, smooth between lattice points.
-    private static float Noise(float x, float y, int seed)
-    {
-        int xi = (int)Floor(x), yi = (int)Floor(y);
-        float fx = Smooth(x - xi), fy = Smooth(y - yi);
-        float a = Hash(xi, yi, seed), b = Hash(xi + 1, yi, seed), c = Hash(xi, yi + 1, seed), d = Hash(xi + 1, yi + 1, seed);
-        return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
-    }
-
-    private static float Hash(int x, int y, int seed)
-    {
-        uint h = (uint)(x * 374761393 + y * 668265263 + seed * 144665);
-        h = (h ^ (h >> 13)) * 1274126177;
-        return (h ^ (h >> 16)) / (float)uint.MaxValue;
-    }
+    private static float Noise(float x, float y, uint seed) => SeededNoise.Value(new Vector2(x, y), seed);
 
     private static readonly Mesh Rubble = new(Geometry.Cube.Vertices, Geometry.Cube.Indices)
     {

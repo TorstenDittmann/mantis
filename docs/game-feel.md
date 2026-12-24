@@ -1,8 +1,12 @@
 # Shake, hit stop, slow motion, easing and random numbers
 
-[Camera rigs](cameras.md) · [Cinematic timeline](timeline.md) · [Audio](audio.md) · [Checkpoints](checkpoints.md) · [Tests](../tests/Mantis.Tests/GameFeelTests.cs)
+[Camera rigs](cameras.md) · [Cinematic timeline](timeline.md) · [Audio](audio.md) · [Checkpoints](checkpoints.md) · [Haymaker sample](../samples/Haymaker) · [Tests](../tests/Mantis.Tests/GameFeelTests.cs)
 
 These are small tools for weight and variety: a shaken camera, a clock that slows down or stops, curves, springs, random numbers and noise. All of them run on the fixed tick and give the same bits on the desktop and in the browser, so a replay repeats them.
+
+[![A mannequin cuts a roll of straw by firelight, and the top flies off in slow motion](haymaker.jpg)](../samples/Haymaker)
+
+[Haymaker](../samples/Haymaker) cuts one roll of straw twice, plain and then with everything on this page.
 
 ```csharp
 using Mantis.Core;
