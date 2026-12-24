@@ -40,7 +40,7 @@ public partial class GpuHost
         ref nint handle = ref variants[(int)cull];
         if (handle == 0)
             handle = required == RenderPass.Shadow
-                ? CreatePipeline("cutout", 1, depthOnly: true,
+                ? CreatePipeline("cutout", 1, depthOnly: true, camera: camera,
                     samples: camera ? LitSampleCount : GPUSampleCount.SampleCount1, cull: cull)
                 : CreatePipeline("mapped", MappedSamplers, samples: LitSampleCount,
                     transparent: required == RenderPass.Transparent, cull: cull);

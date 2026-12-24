@@ -197,7 +197,7 @@ public partial class GpuHost
     // function or a changed cutout input can change the silhouette.
     private readonly record struct StaticCaster(GeometryStore Vertices, GeometryStore Indices, Instance[] Instances,
         SurfaceMaps? Maps, Vector2[]? Uv1, PbrMaterial? Material, bool Shaded, int Cascades,
-        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images, int Season)
+        ShaderMaterial? VertexProgram, Vector3? Eye, BatchBounds? Bounds, ulong Images, int Season, Vector4[]? Data, ulong DataRevision)
     {
         // Array identity distributes the keys. Equality still checks every cutout and depth input.
         public override int GetHashCode() => HashCode.Combine(Vertices, Indices, Instances, Cascades);
@@ -311,10 +311,11 @@ public partial class GpuHost
                 bool mapped = mesh.Maps != null;
                 var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
                 bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
+                var data = DataInstances.Reads(batch) ? batch.Data : null;
                 var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
                     mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
                     vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
-                    CasterSeason(scene, vertex));
+                    CasterSeason(scene, vertex), data, data == null ? 0 : InstanceData.RevisionOf(data));
                 var entry = EntryOf(key, ref next);
                 _nextCasters.Add(entry);
                 if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(entry))

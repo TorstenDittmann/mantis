@@ -49,7 +49,8 @@
     <Unzip Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip')"
            SourceFiles="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip"
            DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" Include="lib/%(_WgpuWanted.File);LICENSE*" />
-    <Copy Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/lib/%(_WgpuWanted.File)')"
+    <!-- Only once: another build may read the file at the same time. -->
+    <Copy Condition="Exists('$(WgpuCache)%(_WgpuWanted.Identity)/lib/%(_WgpuWanted.File)') and !Exists('$(WgpuCache)%(_WgpuWanted.Identity)/%(_WgpuWanted.File)')"
           SourceFiles="$(WgpuCache)%(_WgpuWanted.Identity)/lib/%(_WgpuWanted.File)"
           DestinationFolder="$(WgpuCache)%(_WgpuWanted.Identity)/" />
     <Delete Files="$(WgpuCache)%(_WgpuWanted.Identity)/wgpu.zip" />

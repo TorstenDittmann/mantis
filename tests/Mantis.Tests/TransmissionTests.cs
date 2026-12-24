@@ -97,13 +97,13 @@ public sealed class TransmissionTests
         var buffer = new CascadeBuffer();
         buffer.Update(scene);
         Assert.Equal(0, buffer.Count);
-        Assert.Equal(camera, buffer.Matrix(5));
-        Matrix4x4.Invert(camera, out var inverse);
+        Assert.Equal(ReversedDepth.Of(camera), buffer.Matrix(5));
+        ReversedDepth.Inverse(camera, out var inverse);
         Assert.Equal(inverse, buffer.Matrix(4));
         var view = new CameraPose(new(3, 2, 1), Vector3.Zero, 1.2f).ViewProjection(1, .1f, 10);
         var copy = new float[CascadeBuffer.Floats];
         buffer.CopyForView(copy, new(0, 1, 4), new(3, 2, 1), view);
-        Assert.Equal(view, MemoryMarshal.Cast<float, Matrix4x4>(copy.AsSpan())[5]);
+        Assert.Equal(ReversedDepth.Of(view), MemoryMarshal.Cast<float, Matrix4x4>(copy.AsSpan())[5]);
         buffer.Update(new Scene { ViewProjection = camera });
         Assert.All(buffer.Data, value => Assert.Equal(0, value));
 

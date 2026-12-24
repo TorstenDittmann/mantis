@@ -321,6 +321,7 @@ public partial class GpuHost : IDisposable
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
         _worldDepthReady = false;
+        _firstPerson = HasFirstPerson(scene);
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
         bool shapes = PrepareDebugShapes(scene);
@@ -663,7 +664,7 @@ public partial class GpuHost : IDisposable
         {
             Texture = shadow ? _shadowMap : view != null ? multisample ? view.MultisampleDepth : view.Depth
                 : multisample ? _multisampleDepth : overlay ? OutputDepth : _depth,
-            ClearDepth = 1,
+            ClearDepth = shadow ? 1 : 0,
             // The main opaque pass continues on this frame's prepass depth.
             LoadOp = transparent || _worldDepthReady && required == RenderPass.Color && view == null
                 ? GPULoadOp.Load : GPULoadOp.Clear,
@@ -736,7 +737,7 @@ public partial class GpuHost : IDisposable
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
         {
-            Camera = active?.ViewProjection ?? scene.ViewProjection,
+            Camera = ReversedDepth.Of(active?.ViewProjection ?? scene.ViewProjection),
             Lighting = active?.LightingFor(scene.Lighting.GetValueOrDefault()) ?? scene.Lighting.GetValueOrDefault(),
             PixelToNdc = new(2f / (active?.Target.Width ?? RenderWidth), -2f / (active?.Target.Height ?? RenderHeight), -1, 1)
         };
@@ -744,17 +745,17 @@ public partial class GpuHost : IDisposable
         bool overlay = required == RenderPass.Overlay;
         bool lit = !overlay && scene.Lighting.HasValue;
         if (light is { } projection)
-            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = projection };
+            uniforms.Lighting = uniforms.Lighting with { LightViewProjection = camera ? ReversedDepth.Of(projection) : projection };
         // Each pass keeps only the instance blocks inside the volume it rasterizes. Clipping drops
         // everything outside it anyway, so the image does not change.
         // Planning looks at the whole scene, since the camera may turn to any of it.
         bool cull = CullInstances && !overlay && !_preparing;
         var volume = shadow && !camera ? uniforms.Lighting.LightViewProjection
-            : camera ? scene.ViewProjection : uniforms.Camera;
+            : active?.ViewProjection ?? scene.ViewProjection;
         int residentView = !shadow || camera ? MainView :
             localTile >= 0 ? SunShadows.MaxCascades + localTile : Math.Max(0, cascade);
         uniforms.Material.Y = _worldFormat == FloatColor ? 1 : 0;
-        if (!lit) Push(commands, overlay ? Matrix4x4.Identity : uniforms.Camera);
+        if (!lit) Push(commands, overlay ? ReversedDepth.Of(Matrix4x4.Identity) : uniforms.Camera);
         Surface? previous = null;
         PbrMaterial? previousMaterial = null;
         ShaderMaterial? previousShading = null;
@@ -762,6 +763,7 @@ public partial class GpuHost : IDisposable
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null, boundVertexTextures = null;
+        bool firstPerson = false, previousData = false;
         Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
@@ -811,7 +813,7 @@ public partial class GpuHost : IDisposable
                 // Return to the scene atlas for the basic overlay program.
                 ReadOnlySpan<GPUTextureSamplerBinding> atlas = [new() { Texture = _atlas, Sampler = _sampler }];
                 BindGPUFragmentSamplers(pass, 0, atlas, 1);
-                Push(commands, Matrix4x4.Identity);
+                Push(commands, ReversedDepth.Of(Matrix4x4.Identity));
                 boundUi = null;
             }
             if (casters != Casters.All && _batchCached[index] != (casters == Casters.Static))
@@ -854,6 +856,12 @@ public partial class GpuHost : IDisposable
                 continue;
             }
             bool moved = shading?.Shader.Vertex != null;
+            // The draw takes its data from the transforms.
+            if (moved) instances = DataInstances.Of(batch);
+            bool data = instances != batch.Instances;
+            // Every pass on the main camera's depth agrees on the range. Lights and other cameras have none.
+            bool near = _firstPerson && batch.FirstPerson && active == null && !overlay && (!shadow || camera);
+            if (active == null && (!shadow || camera)) SetDepthRange(pass, near, ref firstPerson);
             var faces = shading != null && !(shadow && !camera) ? MaterialFaces(batch, state) : GPUCullMode.None;
             bool own = shading != null && (!shadow || moved || camera && OwnPrepass(shading.Shader, state, faces));
             nint wanted = own
@@ -908,8 +916,9 @@ public partial class GpuHost : IDisposable
             }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
-                previousSoft != soft || previousLayers != batch.Layers))
+                previousSoft != soft || previousLayers != batch.Layers || previousData != data || uniforms.Layers.Y != (near ? 1 : 0)))
             {
+                _surfaceInputs.Z = data ? 1 : 0;
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
                     : shading != null ? mesh.Surface == Surface.Sky ? SurfaceShader.SkyShaderId : SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
@@ -918,7 +927,7 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
-                uniforms.Layers = new(batch.Layers, 0, 0, 0);
+                uniforms.Layers = new(batch.Layers, near ? 1 : 0, 0, 0);
                 uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
@@ -941,6 +950,7 @@ public partial class GpuHost : IDisposable
                 previousShading = shading;
                 previousSoft = soft;
                 previousLayers = batch.Layers;
+                previousData = data;
             }
             bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };

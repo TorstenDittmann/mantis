@@ -25,6 +25,7 @@ internal enum UnusedFeatures
     Transmission = 1 << 8,
     DebugViews = 1 << 9,
     BakedLight = 1 << 10,
+    SmokeShadows = 1 << 13,
     // These two depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
     Fiber = 1 << 12
@@ -130,6 +131,8 @@ public partial class GpuHost
         // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
         if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        // The setting decides, not the number of puffs, so a first puff needs no other program.
+        if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
@@ -176,7 +179,7 @@ public partial class GpuHost
 
     // Features that every program with their code tests at run time, so it also draws without them.
     private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
-        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission;
+        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows;
 
     // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
     // game behind it, each surface would compile twice. Drop the planned programs that a later one can stand in for.

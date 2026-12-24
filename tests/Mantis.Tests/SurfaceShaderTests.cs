@@ -43,6 +43,48 @@ public sealed class SurfaceShaderTests
     }
 
     [Fact]
+    public void VertexFunctionsThatReadDataDrawACopyOfTheInstances()
+    {
+        const string plain = "@vertex fn main() -> @builtin(position) vec4f { return vec4f(0.0); }";
+        const string reads = "// mantisData\n" + plain;
+        Mesh Moved(string code)
+        {
+            var vertex = new SurfaceVertex("g", code, code, code, code, code, code, code);
+            var shader = new SurfaceShader("moved", [], [], Wgsl, "void surface(inout Surface s, SurfaceInput i) {}", vertex: vertex);
+            return new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = shader.CreateMaterial(Copper) };
+        }
+        Instance[] placed = [new(Matrix4x4.CreateTranslation(1, 2, 3), Vector4.One), new(Matrix4x4.Identity, Vector4.Zero)];
+        Vector4[] data = [new(1, 2, 3, 4), new(5, 6, 7, 8)];
+        // Only a function that reads the data needs the copy.
+        Assert.Same(placed, DataInstances.Of(new Batch(Moved(plain), placed) { Data = data }));
+        Assert.Same(placed, DataInstances.Of(new Batch(Moved(reads), placed)));
+
+        var batch = new Batch(Moved(reads), placed) { Data = data };
+        var copy = DataInstances.Of(batch, out ulong first);
+        var model = copy[0].Model;
+        Assert.Equal(new Vector4(1, 2, 3, 4), new Vector4(model.M14, model.M24, model.M34, model.M44));
+        Assert.Equal((new Vector3(1, 2, 3), Vector4.Zero), (model.Translation, copy[1].Color));
+        Assert.Equal(1, placed[0].Model.M44);
+        // The same arrays keep the copy, and a change of the data shows in its revision.
+        Assert.Same(copy, DataInstances.Of(batch, out ulong same));
+        Assert.Equal(first, same);
+        data[1].X = 9;
+        InstanceData.MarkChanged(data);
+        Assert.Same(copy, DataInstances.Of(batch, out ulong changed));
+        Assert.True(changed > first);
+        Assert.Equal(9, copy[1].Model.M14);
+        // So does a move. Another array of data has a copy of its own.
+        var moving = new DynamicInstances(placed);
+        var bound = moving.Bind(batch.Mesh) with { Data = data };
+        copy = DataInstances.Of(bound, out first);
+        moving[0] = new(Matrix4x4.CreateTranslation(4, 0, 0), Vector4.One);
+        Assert.Same(copy, DataInstances.Of(bound, out changed));
+        Assert.True(changed > first);
+        Assert.Equal((4f, 4f), (copy[0].Model.M41, copy[0].Model.M44));
+        Assert.NotSame(copy, DataInstances.Of(bound with { Data = [default, default] }));
+    }
+
+    [Fact]
     public void MeshesWrappingOneArrayKeepTheirOwnInstances()
     {
         var shader = Shader("patina");
