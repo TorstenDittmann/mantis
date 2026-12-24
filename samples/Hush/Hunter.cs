@@ -9,7 +9,7 @@ namespace MantisProject;
 internal enum Mood { Rest, Prelude, Roam, Seek, Search, Alert, Chase, Seize, Kill, Reel, Pinned, Batter, Climb, Hang, Drop, Flee }
 
 /// <summary>
-/// The thing in the house. It has no eyes: it feels light on skin, over any distance with nothing in between, and it
+/// The thing in the house. It is blind: it feels light on skin, over any distance with nothing in between, and it
 /// hears every sound along the open doors. It knows nothing that it did not sense, except that the house is small.
 /// </summary>
 internal sealed class Hunter(ProjectGame game)

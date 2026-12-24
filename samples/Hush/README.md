@@ -1,8 +1,8 @@
 # Hush
 
-![A gaunt, eyeless creature spreads its arms between the sofas of a red drawing room at night.](../../docs/hush.jpg)
+![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night.](../../docs/hush.jpg)
 
-A first-person stealth game of about ten minutes. The front door of an old house falls shut behind you. It has three locks, and the three keys lie somewhere in the dark. Something else lives in the house. It has no eyes, but it feels light on your skin and hears every step.
+A first-person stealth game of about ten minutes. The front door of an old house falls shut behind you. It has three locks, and the three keys lie somewhere in the dark. Something else lives in the house. It is blind, but it feels light on your skin and hears every step.
 
 | Keyboard and mouse | Action |
 | --- | --- |
