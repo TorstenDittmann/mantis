@@ -54,7 +54,7 @@ public struct Round
 public static class Rules
 {
     /// <summary>Shared by the players and the server. Change the build ID with every change to the rules or the codec.</summary>
-    public static readonly TransportPolicy Terms = new(Guid.Parse("b0b1e5a0-5380-4c6e-9a55-000000000001"),
+    public static readonly TransportPolicy Terms = new(Guid.Parse("b0b1e5a0-5380-4c6e-9a55-000000000002"),
         MaxStateBytes: RoundCodec.Size, FrameMs: 5000);
 
     public const float Radius = .037f, JackRadius = .015f, HalfWidth = 1.5f, Far = 9.6f, Near = -.4f, Height = .85f;
@@ -62,6 +62,8 @@ public static class Rules
     public const int FullCharge = 75, Limit = 60 * 180;
     private const float Tick = 1f / 60, Gravity = 9.81f, Rolling = 1.15f;
     private const int Steps = 5;
+    /// <summary>Ticks without input after which a charging hand lets go.</summary>
+    public const int Patience = 60;
 
     public static Round Start(int seed, int players)
     {
@@ -126,12 +128,15 @@ public static class Rules
         bool held = (input.Held & swing) != 0;
         if (hand.Charge == 0)
         {
-            if (held || (input.Pressed & swing) != 0) hand.Charge = 1;
-            return;
+            if (!held && (input.Pressed & swing) == 0) return;
+            hand.Charge = 1;
+            // A quick tap goes down and up in one command.
+            if (held || (input.Released & swing) == 0) return;
         }
-        // A command that got lost looks like open hands. Only a release, or many ticks without the button, throws.
+        // A late command looks like open hands, but its release still arrives. Without one, only a player who has
+        // been away for a while lets go. A shorter wait would throw early on every lost packet.
         hand.Loose = held ? 0 : hand.Loose + 1;
-        if ((input.Released & swing) == 0 && hand.Loose < 12)
+        if ((input.Released & swing) == 0 && hand.Loose < Patience)
         {
             if (held) hand.Charge++;
             return;
@@ -309,7 +314,7 @@ public sealed class RoundCodec : IStateCodec<Round>
             (hand.Turn, hand.Lift) = (Next(payload, 1), Next(payload, 1));
             hand.Charge = BinaryPrimitives.ReadInt32LittleEndian(payload[at..]);
             (hand.Loose, hand.Left) = (payload[at + 4], payload[at + 5]);
-            valid &= hand.Charge is >= 0 and <= Rules.Limit && hand.Loose <= 12 && hand.Left <= Round.Each && payload[at + 6] == 0;
+            valid &= hand.Charge is >= 0 and <= Rules.Limit && hand.Loose < Rules.Patience && hand.Left <= Round.Each && payload[at + 6] == 0;
             at += 7;
         }
         return valid;

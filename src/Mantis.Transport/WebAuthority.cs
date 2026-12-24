@@ -65,7 +65,7 @@ public sealed class WebAuthority<T> : IAsyncDisposable where T : struct
         foreach (string origin in _origins)
             if (!Uri.TryCreate(origin, UriKind.Absolute, out var page) || page.GetLeftPart(UriPartial.Authority) != origin)
                 throw new ArgumentException($"Expected an origin such as https://play.example instead of '{origin}'.", nameof(origins));
-        _room = new(initial, slots, step, window);
+        _room = new(initial, slots, step, window, carryLate: true);
         _sessions = new Session?[slots];
         _requests = new TokenBucket[slots];
         for (int i = 0; i < slots; i++) _requests[i] = new(policy.RequestsPerSecond);
