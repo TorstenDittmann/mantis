@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -59,6 +60,8 @@ internal sealed class World
     /// <summary>The body and the eyes of whoever the player is right now.</summary>
     public Hero Hero { get; } = new();
     /// <summary>What the player is doing: walking, flying, remembering. It reads the buttons and moves the camera.</summary>
+    /// <summary>The hero's steps in the snow, for whoever follows them. By Sky.</summary>
+    public Trail Trail { get; } = new();
     public Role Role { get; private set; } = new Look();
     /// <summary>True for the tick in which the picture jumps somewhere else.</summary>
     public bool Cut { get; set; }
@@ -91,7 +94,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
+        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Trail.Reset(); Score = ("", 0);
         Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -120,7 +123,7 @@ internal sealed class World
         Role.Tick(this, command); Level.Step();
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
-        Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+        Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
     }
 
     // ---- What chapters and places call
@@ -199,4 +202,15 @@ internal sealed class Settings
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
     public bool Upside { get; set; }
+    /// <summary>From 0 to 1. Half is the picture as it was made.</summary>
+    public float Bright { get; set; } = .5f;
+    /// <summary>How hard the fights are: 0 mild, 1 hard, 2 merciless.</summary>
+    public int Hard { get; set; } = 1;
+
+    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard };
+    public void Read(JsonObject? from)
+    {
+        float Part(string name, float now, float most = 1) => from?[name] is JsonValue v && v.TryGetValue(out float n) && float.IsFinite(n) ? Math.Clamp(n, 0, most) : now; bool Is(string name, bool now) => from?[name] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
+        (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
+    }
 }
