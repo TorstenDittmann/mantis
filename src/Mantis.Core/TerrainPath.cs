@@ -15,7 +15,8 @@ public sealed class TerrainPath
     private readonly record struct Segment(double X, double Y, double Z, double Dx, double Dy, double Dz, double Inverse);
 
     private readonly Segment[] _segments;
-    private readonly Dictionary<(int X, int Z), int[]> _cells = [];
+    // By Key. An ahead-of-time web build interprets dictionaries with tuples as keys.
+    private readonly Dictionary<long, int[]> _cells = [];
     private readonly double _cell;
     // Null when the path is as wide everywhere.
     private readonly float[]? _widths;
@@ -77,7 +78,7 @@ public sealed class TerrainPath
                     list.Add(i);
                 }
         }
-        foreach (var (key, list) in cells) _cells.Add(key, [.. list]);
+        foreach (var (key, list) in cells) _cells.Add(Key(key.Item1, key.Item2), [.. list]);
 
         // A point turns halfway between its segments, so direction and slope change smoothly along the path.
         _frames = new (double, double, double, double)[points.Length];
@@ -136,6 +137,7 @@ public sealed class TerrainPath
     public float Reach => Width / 2 + Shoulder;
 
     private int Cell(double value) => (int)Math.Floor(value / _cell);
+    internal static long Key(int x, int z) => (long)x << 32 | (uint)z;
 
     /// <summary>
     /// A path that lies on the ground. Draws a smooth curve through the points, samples the ground along it and
@@ -216,7 +218,7 @@ public sealed class TerrainPath
     private bool Nearest(double x, double z, out double distance, out double height, out double width, out int index, out double at)
     {
         (distance, height, width, index, at) = (double.PositiveInfinity, 0, Width, 0, 0);
-        if (!_cells.TryGetValue((Cell(x), Cell(z)), out var near)) return false;
+        if (!_cells.TryGetValue(Key(Cell(x), Cell(z)), out var near)) return false;
         double best = (double)Reach * Reach;
         bool found = false;
         foreach (int i in near)
@@ -261,10 +263,13 @@ public sealed class TerrainPath
     // Every lattice point that the path may change, once.
     internal IEnumerable<(int X, int Z)> Lattice(double size)
     {
-        foreach (var (cx, cz) in _cells.Keys)
+        foreach (long key in _cells.Keys)
+        {
+            var (cx, cz) = ((int)(key >> 32), (int)key);
             for (int z = (int)Math.Floor(cz * _cell / size); z * size < (cz + 1) * _cell; z++)
                 for (int x = (int)Math.Floor(cx * _cell / size); x * size < (cx + 1) * _cell; x++)
                     if (Cell(x * size) == cx && Cell(z * size) == cz) yield return (x, z);
+        }
     }
 }
 

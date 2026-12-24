@@ -120,8 +120,12 @@ public sealed partial class Assets
             else
                 for (int x = 0; x < width; x++)
                 {
-                    row.AsSpan(3 * x, 3).CopyTo(rgba.AsSpan(offset + 4 * x));
-                    rgba[offset + 4 * x + 3] = 255;
+                    var from = row.AsSpan(3 * x, 3);
+                    var to = rgba.AsSpan(offset + 4 * x, 4);
+                    to[3] = 255;
+                    to[2] = from[2];
+                    to[1] = from[1];
+                    to[0] = from[0];
                 }
             (row, previous) = (previous, row);
         }
