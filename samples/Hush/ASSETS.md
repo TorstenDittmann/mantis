@@ -100,10 +100,25 @@ Scans from Poly Haven, all CC0. The surface functions in `Art/` lay them on wall
 | [rust_coarse_01](https://polyhaven.com/a/rust_coarse_01) | rust |
 | [forest_ground_04](https://polyhaven.com/a/forest_ground_04) | soil |
 
+## The men
+
+All eight are the traveller of [The Courtyard](../Courtyard/ASSETS.md), who is CC0 throughout. [Figure.cs](Men/Figure.cs) gives them bellies, noses, jaws and dyed clothes, and builds their beards, coat skirts and hats.
+
+| Part | Source | Author |
+| --- | --- | --- |
+| Body, skeleton, skin, eyes, hair, jacket and trousers | [MakeHuman system assets](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) | MakeHuman team |
+| Ankle boots | [Shoes 01](https://static.makehumancommunity.org/assets/assetpacks/shoes01.html) | MRT (toigo) |
+| Cap | [Hats 01](https://static.makehumancommunity.org/assets/assetpacks/hats01.html) | jujube |
+| 21 clips | Universal Animation Library [1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html), the free versions | Quaternius |
+
+[clips.cs](Art/clips.cs) moves the clips to the skeleton of the figure and writes `Art/men/man.glb`. Its header tells how to run it.
+
+The voices were made for this game with the open speech model [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) under the Apache License 2.0. [cast.py](Art/voices/cast.py) describes each voice in words and holds every line, so no recording and no real person was copied. [record.py](Art/voices/record.py) speaks them and [cut.cs](Art/voices/cut.cs) trims and levels them.
+
 ## Made in this repository
 
-- The hunter comes from the foes of [Oathbreaker](../Oathbreaker/README.md), made with [Sculta](../../docs/sculta.md) from text. Its skeleton and its movement in `Creature/` belong to Hush.
-- The house, the doors, the stairs, the curtains, the keys, the garden and the sky are built by code when the game starts.
+- The creature comes from the foes of [Oathbreaker](../Oathbreaker/README.md), made with [Sculta](../../docs/sculta.md) from text. Its skeleton and its movement in `Creature/` belong to Hush.
+- The house, the doors, the stairs, the curtains, the garden and the sky are built by code when the game starts.
 - The files in `Art/sound` are sounds and music of Oathbreaker. [Its foundry](../Oathbreaker/Art/sound/foundry.cs) shows how each was made. The cries and growls were generated for Oathbreaker with the open speech model [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) from the written descriptions in its `voices/cast.json`, so they copy no recording and no real person. Latches, bolts, the lock, the clock, the rain and the thunder are synthesized when the game starts, in [Sounds.cs](Sounds.cs).
 
 ## Typeface

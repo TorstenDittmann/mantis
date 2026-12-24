@@ -192,7 +192,7 @@ public sealed partial class ProjectGame : MenuGame
         string text = blow switch
         {
             "hook" => "One arm goes back. Raise your guard just before it lands. [guard]", "slam" => "Both arms: no blade stops that. Step to the side. [step]", "leap" => "It leaps. Step aside when it comes down. [step]",
-            "grab" => "Open arms. Thrust into them [thrust] or get away.", "throw" => "A stone. Your guard, at the right moment, sends it back. [guard]", _ => ""
+            "grab" => "Open arms. Thrust into them [thrust] or get away.", "throw" => "A stone. Your guard, at the right moment, sends it back. [guard]", _ => Yokai.KappaShow.Teach(blow)
         };
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
@@ -242,9 +242,9 @@ public sealed partial class ProjectGame : MenuGame
         bool near = Since is > 330 and < 500 || Since is > 640 and < 810 || Since > 960;
         var side = Sniff(stop);
         var now = Unit(Flat(Ape.Feet));
-        float far = Length(Flat(Ape.Feet)), want = near ? 1.8f : 2.5f;
+        float far = Length(Flat(Ape.Feet)), want = near ? 2.05f : 2.7f;
         var way = Exact.Turn(now, side, .016f);
-        far = far > 2.6f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
+        far = far > 2.8f ? far - (Since > 90 ? .058f : 0) : Mix(far, want, .06f);
         var old = Ape.Feet;
         Ape.Feet = Ground.On(Scale(way, far));
         Ape.Tick();
@@ -282,6 +282,7 @@ public sealed partial class ProjectGame : MenuGame
         bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
         if (Has(Vault)) Dog.Call();
         if (Chapter == Chapter.Judge) { Decide(input); return; }
+        if (Running?.Hands(this, input) == true) return;
         if (Has(Interact))
         {
             if (Near is { } sign) Read(sign);

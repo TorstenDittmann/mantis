@@ -14,14 +14,24 @@ float fields(vec2 p) {
 }
 // The fine relief of each kind, in metres.
 float relief(float kind, vec2 p) {
-    if (kind > 4.5) return .0006 * noise2(p * 3.);
+    if (kind > 5.5) return 0.; if (kind > 4.5) return .0006 * noise2(p * 3.);
     if (kind > 3.5) return .0007 * noise2(p * .7) + .0003 * noise2(p * 2.1);
     return kind > .5 ? 0. : .0010 * creases(p * .22) + .0006 * creases(p * .8) + .00020 * fields(p * vec2(1.9, 2.7) + 1.6 * noise2(p * .5)) + .00016 * noise2(p * 3.1);
 }
 void surface(inout Surface s, SurfaceInput i) {
     float kind = floor(i.color.z + .5); vec2 p = i.uv * 260.; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
-    vec3 c; float rough = .55, open = clamp(i.color.y, 0., 1.); s.scatter = vec3(.42, .16, .10);
-    if (kind > 4.5) {
+    vec3 c; s.metallic = 0.; float rough = .55, open = clamp(i.color.y, 0., 1.); s.scatter = vec3(.42, .16, .10);
+    if (kind > 7.5) {
+        // Black lacquer with a wave of gold, worn off at the edge
+        float wave = i.color.w - .42 - .16 * sin(i.color.x * 22.) * (1. - i.color.w), gold = (1. - smoothstep(.02, .05, abs(wave))) * step(.0, i.color.w - .05) * smoothstep(.30, .42, noise2(p * .9)); float worn = smoothstep(.62, .75, noise2(p * .7 + 4.));
+        c = mix(vec3(.012, .009, .008), vec3(.10, .035, .018), worn * .7); c = mix(c, vec3(.62, .40, .12), gold); s.metallic = gold; rough = mix(.16, .30, gold + worn); s.scatter = vec3(0.); open = 1.;
+    } else if (kind > 6.5) {
+        // A maple leaf, dry at its tips, with a vein in each lobe
+        vec3 a1 = mix(vec3(.42, .045, .012), vec3(.50, .16, .020), smoothstep(.45, .75, i.color.x)); c = mix(a1, vec3(.13, .060, .025), smoothstep(.45, 1., i.color.w + .5 * noise2(p * .8) - .25)); rough = .62; s.scatter = vec3(.35, .10, .02);
+    } else if (kind > 5.5) {
+        // Silk cord, twisted from two strands, dirty and paled
+        float twist = .5 + .5 * sin((i.uv.x * 220. + i.uv.y * 900.) ); c = mix(vec3(.36, .020, .018), vec3(.20, .055, .038), i.color.x * noise2(p * .6 + 2.)) * mix(.42, 1.1, twist); rough = .48; s.scatter = vec3(0.);
+    } else if (kind > 4.5) {
         // Tongue
         c = mix(vec3(.16, .035, .035), vec3(.36, .10, .095), i.color.y * smoothstep(0., .5, i.color.x)); rough = .27;
     } else if (kind > 3.5) {
@@ -51,8 +61,8 @@ void surface(inout Surface s, SurfaceInput i) {
         float wet = smoothstep(.15, .85, -i.color.w + .25 * (noise2(p * .5) - .5)); c = mix(c, mix(vec3(.10, .018, .022), vec3(.24, .070, .066), cloud) * mix(.15, 1., open), wet);
         rough = mix(.50, .68, cloud) + .1 * under; rough = mix(mix(rough, .30, i.instance.z * .7), .24, wet);
     }
-    float blood = i.instance.x * smoothstep(.62 - .35 * i.instance.x, .72 - .30 * i.instance.x, noise2(p * .07 + 21.)); if (kind < .5 || kind > 2.5) { c = mix(c, vec3(.13, .006, .004), blood * .9); rough = mix(rough, .25, blood); }
+    float blood = i.instance.x * smoothstep(.62 - .35 * i.instance.x, .72 - .30 * i.instance.x, noise2(p * .07 + 21.)); if (kind < .5 || kind > 2.5 && kind < 5.5) { c = mix(c, vec3(.13, .006, .004), blood * .9); rough = mix(rough, .25, blood); }
     // The slope of a height over the surface, from its change between pixels. What is smaller than a pixel only makes the skin duller.
     float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0008, .0035, length(dx) + length(dy));
-    s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.metallic = 0.; s.occlusion = mix(.25, 1., open);
+    s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.25, 1., open);
 }
