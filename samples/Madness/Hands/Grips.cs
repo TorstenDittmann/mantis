@@ -40,6 +40,12 @@ internal sealed partial class Walk
     private static void Grasps(World world, bool left, Vector3 at, Handle? handle, float time)
     {
         var hero = world.Hero; float m = left ? -1 : 1; var way = Limbs.Local(world, at - hero.Eye); var from = new Vector3(.19f * m, -.22f, .06f); var arm = way - from; float far = arm.Length(); if (far > .60f) way = from + arm * (.60f / far); way += new Vector3(.02f * m, 0, .03f); float t = time * 5;
+        // A man is taken by the arm, a hand's width above his wrist, and pulled.
+        if (handle?.Grip == "pull" && Friend(world, handle.At) is { } friend)
+        {
+            Vector3? near = null; foreach (bool right in (ReadOnlySpan<bool>)[true, false]) if (friend.Hand(1, right) is { } hand && (near is not { } was || Vector3.Distance(hand.Translation, hero.Eye) < Vector3.Distance(was, hero.Eye))) near = hand.Translation;
+            if (near is { } wrist) { var up = Vector3.Normalize(friend.Feet + new Vector3(0, 1.38f, 0) - wrist); var back = hero.Eye - wrist with { Y = hero.Eye.Y - .4f }; var pull = Vector3.Normalize(back) * (.10f * MathF.Max(0, MathF.Sin(t))); hero.Limbs.GripWorld(world, left, wrist + up * .15f + pull, up, back + Vector3.UnitY * .4f, "bottle", 2.2f); return; }
+        }
         switch (handle?.Grip)
         {
             case "pull" or "open": way.Z += .06f * MathF.Max(0, MathF.Sin(t)); hero.Limbs.Reach(left, way, new(-.75f * m, .1f, -.65f), new(.35f * m, .55f, -.75f), "shaft", 1.5f); break;
@@ -50,6 +56,8 @@ internal sealed partial class Walk
             default: way += new Vector3(MathF.Sin(t) * .008f, MathF.Cos(t * .7f) * .008f, 0); hero.Limbs.Reach(left, way, new(-.25f * m, .15f, -1), new(.45f * m, .85f, .1f), handle?.Fine == true ? "pinch" : "palm", 1.5f); break;
         }
     }
+
+    private static Person? Friend(World world, Vector3 at) { foreach (var being in world.Beings) if (being is Person { Dead: false } man && Vector3.Distance(man.Feet with { Y = at.Y }, at) < .9f && MathF.Abs(man.Feet.Y - at.Y) < 2.2f) return man; return null; }
 
     private static Vector3 Load(Sort sort) => new(0, -.24f - sort.Half.Y * .6f, -.47f - sort.Half.Z);
     public override void Draw(Scene scene, World world, in Sight sight)
