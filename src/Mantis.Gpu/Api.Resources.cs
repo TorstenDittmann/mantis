@@ -143,9 +143,27 @@ public static unsafe partial class Api
     {
         if (texture == 0) return;
         var owned = Get<Texture>(texture);
+        if (--owned.Holders > 0) return;
         ReleaseTexture(owned);
         Free(texture);
     }
+
+    /// <summary>Hold a texture once more. It then takes one more release to let it go.</summary>
+    public static nint HoldGPUTexture(nint texture)
+    {
+        Get<Texture>(texture).Holders++;
+        return texture;
+    }
+
+    /// <summary>Hold a buffer once more. It then takes one more release to let it go.</summary>
+    public static nint HoldGPUBuffer(nint buffer)
+    {
+        Get<Buffer>(buffer).Holders++;
+        return buffer;
+    }
+
+    /// <summary>Whether one release lets the buffer go.</summary>
+    public static bool IsGPUBufferHeldOnce(nint buffer) => Get<Buffer>(buffer).Holders == 1;
 
     private static void DropGroups(Bindable item)
     {
@@ -236,6 +254,7 @@ public static unsafe partial class Api
     {
         if (buffer == 0) return;
         var released = Get<Buffer>(buffer);
+        if (--released.Holders > 0) return;
         if (released.Shared != null) ReturnShared(Get<Device>(device), released);
         else W.BufferRelease(released.Handle);
         Free(buffer);

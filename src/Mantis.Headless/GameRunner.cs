@@ -49,10 +49,14 @@ public static class GameRunner
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
-                    if (scene.Texture.Pixels.LongLength != 4L * scene.Texture.Width * scene.Texture.Height
-                        || scene.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
-                            || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
-                        throw new InvalidDataException("Invalid scene texture or mesh indices.");
+                    scene.CheckPanes();
+                    foreach (var part in scene.Panes.Select(p => p.Scene).Prepend(scene))
+                        if (part.Texture.Pixels.LongLength != 4L * part.Texture.Width * part.Texture.Height
+                            || part.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
+                                || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
+                            throw new InvalidDataException("Invalid scene texture or mesh indices.");
+                    // The report describes one view: the first player's in a split screen.
+                    scene = scene.Shown.First();
                     var view = depth ? "3d" : "2d";
                     renderGraph[view] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
                     {

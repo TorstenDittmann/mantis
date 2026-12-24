@@ -249,11 +249,12 @@ try
         var assets = Assets.Load(game.GetType().Assembly);
         var files = assets.Metadata.Where(a => a.Source != null).GroupBy(a => a.Id)
             .ToDictionary(g => g.Key, g => "Assets/" + g.First().Source, StringComparer.Ordinal);
-        JsonObject Entry(int index)
+        // Each pane of a split screen numbers its own draws.
+        JsonObject Entry(Scene scene, int index)
         {
-            var o = ScenePicker.DescribeDraw(drawn, index);
+            var o = ScenePicker.DescribeDraw(scene, index);
             var (r, g, b) = RenderDebug.DrawColor(index);
-            return new JsonObject
+            var entry = new JsonObject
             {
                 ["draw"] = index, ["color"] = $"#{r:x2}{g:x2}{b:x2}", ["objectId"] = o.ObjectId, ["stage"] = o.Stage,
                 ["source"] = o.Source is { } source ? new JsonObject
@@ -263,11 +264,14 @@ try
                 } : null,
                 ["material"] = o.Material.Name, ["kind"] = o.Material.Kind
             };
+            int pane = drawn.Panes.FindIndex(p => p.Scene == scene);
+            if (pane >= 0) entry["pane"] = pane + 1;
+            return entry;
         }
         bool ids = debug == DebugView.ObjectIds;
-        var draws = ids ? Json.List(Enumerable.Range(0, drawn.Batches.Count)
-            .Where(i => drawn.Batches[i].Instances.Length > 0 && drawn.Batches[i].Mesh.Indices.Length > 0)
-            .Select(Entry)) : null;
+        var draws = ids ? Json.List(drawn.Shown.SelectMany(scene => Enumerable.Range(0, scene.Batches.Count)
+            .Where(i => scene.Batches[i].Instances.Length > 0 && scene.Batches[i].Mesh.Indices.Length > 0)
+            .Select(i => Entry(scene, i)))) : null;
         JsonObject? pixel = null;
         if (pixelX >= 0)
         {
@@ -282,12 +286,18 @@ try
                 host.Debug = debug;
             }
             int index = RenderDebug.DrawOf(names[0], names[1], names[2]);
+            var under = drawn;
+            foreach (var (scene, area) in drawn.Panes)
+            {
+                var (left, top, columns, rows) = area.Pixels(width, height);
+                if (pixelX >= left && pixelY >= top && pixelX < left + columns && pixelY < top + rows) under = scene;
+            }
             pixel = new JsonObject
             {
                 ["x"] = pixelX, ["y"] = pixelY, ["rgba"] = Json.List(value.Select(v => (int)v)),
                 ["distance"] = debug == DebugView.Depth && value[0] > 0
                     ? MathF.Round(RenderDebug.Distance(value[0]), 3) : (float?)null,
-                ["hit"] = index >= 0 && index < drawn.Batches.Count ? Entry(index) : null
+                ["hit"] = index >= 0 && index < under.Batches.Count ? Entry(under, index) : null
             };
         }
         return new JsonObject

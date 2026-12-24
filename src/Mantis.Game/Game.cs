@@ -107,16 +107,19 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
         if (DebugDraw is not { } draw)
         {
             var plain = Draw(is3D, aspect, yaw, blend);
+            foreach (var pane in plain.Panes) pane.Scene.DebugDraw = null;
             plain.DebugDraw = null;
             return plain;
         }
         draw.BeginFrame();
         var scene = Draw(is3D, aspect, yaw, blend);
-        draw.Lights(scene);
+        // The panes of a split screen show the same world, so the shapes of one belong in all.
+        draw.Lights(scene.Shown.First());
         DebugFinder.Sounds(this, draw);
         DrawDebug(draw);
         draw.EndFrame();
-        scene.DebugDraw = draw;
+        scene.DebugDraw = null;
+        foreach (var shown in scene.Shown) shown.DebugDraw = draw;
         return scene;
     }
 
