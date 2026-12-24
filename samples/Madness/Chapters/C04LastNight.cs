@@ -11,27 +11,40 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
 
     public override Beat[] Beats { get; } =
     [
-        new("haul", new(-150, 0, -228), 2.6f, Haul, "night.hauled"),
-        new("table", new(-12, 0, -8), 0, Knife, "night.cut"),
-        new("walls", new(26, 0, 0), 2, Build, "night.walls"),
+        new("haul", new(-150, 0, -228), 2.6f, Drag, "night.hauled"),
+        new("table", new(-13, 0, -13), 0, Knife, "night.cut"),
+        new("walls", new(20, 0, -2), 2, Build, "night.walls"),
+        new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
     public override Place[] Places() => [new CampGround()];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
-        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) world.Bring(new Dog($"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (world.Facts.Contains("night.hauled")) for (int i = 0; i < 8; i++) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
+        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog($"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(-152, -226), 2.6f)); else for (int i = 0; i < 8; i++) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
     }
-    private static IEnumerable<Func<bool>> Haul(World w) { var end = w.Level.On(-22, -20); w.Speak(Lines04.Dogs); w.Be(new Sledge(end, 6)); w.Aim("Bring the last three specimens to the camp", end); yield return w.Walking(); }
+    private static IEnumerable<Func<bool>> Drag(World w)
+    {
+        for (int i = 0; i < 3; i++) w.Bring(new OldOne($"load-{i}", w.Hero.Feet).Act("frozen")); w.Speak(Lines04.Dogs); var way = Plan.Poles.Reverse().Append(new Vector3(-22, 0, -20)).Select(p => w.Level.On(p.X, p.Z)).ToArray();
+        w.Aim("Bring the last three to the camp, and let no dog near them", way[^1]); w.Be(new Haul(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
+    }
     private static IEnumerable<Func<bool>> Knife(World w)
     {
-        var table = w.Level.On(CampGround.Table.X, CampGround.Table.Z) + new Vector3(0, 1, 0); w.Bring(new OldOne("cut", table with { Y = table.Y - 1 }, 1.5f).Act("cut")); w.Aim("Hold the lamp for Lake", table); yield return w.Near(table, 2.8f); w.Play("wrong", .7f); w.Speak(Lines04.Knife, Lines04.Brain, Lines04.Alive); w.Be(new Job("Hold the lamp still", table, 14, "cut")); yield return w.Walking(); yield return w.Hush();
+        var table = w.Level.On(Plan.Lab.X, Plan.Lab.Z) + new Vector3(0, .95f, 0); var body = (OldOne)w.Bring(new OldOne("cut", table, 0).Act("cut")); var stand = w.Level.On(Plan.Lab.X + 1.1f, Plan.Lab.Z + .35f); w.Aim("Hold the lamp for Lake", stand); yield return w.Near(stand, .8f); w.Play("wrong", .7f); w.Speak(Lines04.Knife); var lamp = new Lamp(body); w.Be(lamp);
+        yield return () => lamp.Share > .35f; w.Speak(Lines04.Brain); yield return () => lamp.Share > .72f; w.Play("wrong", 1); w.Speak(Lines04.Alive); yield return w.Walking(); if (lamp.Seen >= 2) w.Know("night.seen"); yield return w.Hush();
     }
     private static IEnumerable<Func<bool>> Build(World w)
     {
-        w.Blow(w.Air with { Wind = new(16, 9), Gusts = .8f, Drift = .8f, Snow = .3f, Cloud = .8f }, 60); w.Speak(Lines04.Wind);
-        for (int i = 0; i < 3; i++) { var at = w.Level.On(34 + 5.6f * MathF.Cos(3 + i * 1.1f), 14 + 5.6f * MathF.Sin(3 + i * 1.1f)); w.Aim("Build a wall of snow around the dogs", at); yield return w.Near(at, 2.4f); w.Be(new Job("Stack blocks of snow", at, 6, "snow")); yield return w.Walking(); }
+        w.Blow(w.Air with { Wind = new(16, 9), Gusts = .8f, Drift = .8f, Snow = .2f, Cloud = .8f }, 20); w.Speak(Lines04.Wind); var works = new Works(w); yield return works.Tick; works.End();
     }
+    private static IEnumerable<Func<bool>> Line(World w)
+    {
+        w.Blow(White, 6); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(29.5f, 0, 6.5f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new Rope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
+        // The ring is broken from the inside. Only Juno is left, and she knows where they went.
+        w.Rest(); w.Say("silence", w.Hero.Feet); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
+    }
+    private static Air White => new() { SunHeight = 4, SunWay = 140, Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .95f, Cloud = 1, Mist = .5f, Cold = -34 };
     private static IEnumerable<Func<bool>> Storm(World w)
     {
         w.Blow(w.Air with { Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .9f, Cloud = 1, SunHeight = 4 }, 20); w.Play("dread", .9f); w.Speak(Lines04.Quiet); yield return w.After(6); w.Say("howl", w.Level.On(34, 14), default, 2); w.Speak(Lines04.Barking); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3); var corral = w.Level.On(30, 9); w.Aim("See to the dogs", corral); yield return w.Near(corral, 4);

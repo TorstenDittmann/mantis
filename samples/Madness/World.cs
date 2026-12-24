@@ -137,7 +137,7 @@ internal sealed class World
     public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(this, line); }
 
     public void Play(string theme, float press = .5f) => Score = (theme, press);
-    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); Say("goal", Hero.Feet); }
+    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); if (!same) Say("goal", Hero.Feet); }
     public void Rest() => Goal = null;
     public void Know(string fact) { if (Facts.Add(fact)) Say("fact", Hero.Feet, what: fact); }
 

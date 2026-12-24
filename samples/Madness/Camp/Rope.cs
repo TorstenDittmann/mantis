@@ -1,0 +1,88 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Along a rope through a storm in which nobody sees his own hand. In a gust both hands belong on the rope, or it is gone and has to be found again.
+/// Then somebody else is on the same rope, and comes nearer, hand over hand.
+/// </summary>
+/// <param name="way">Where the rope runs, from the tent to the end.</param>
+internal sealed class Rope(Vector3[] way, OldOne? other = null) : Role
+{
+    private const float High = 1.05f;
+    /// <summary>Metres along the rope, and beside it to the right.</summary>
+    public float Along { get; private set; }
+    public float Aside { get; private set; }
+    public bool Holds { get; private set; } = true;
+    /// <summary>A gust is on its way or here: from 0 to 1.</summary>
+    public float Gust { get; private set; }
+    /// <summary>Where the other one is on the rope, or null.</summary>
+    public float? Other { get; private set; }
+    public bool Met { get; private set; }
+    public float Whole { get; private set; }
+    private int _tick, _silent, _lost, _still; private float _pace, _drift, _was; private bool _braced, _hurt; private Vector3 _eye;
+
+    private (Vector3 At, Vector3 Ahead) On(float along) { for (int i = 0; ; i++) { var step = way[i + 1] - way[i]; step.Y = 0; float far = Length(step); if (along <= far || i + 2 >= way.Length) { var ahead = Scale(step, 1 / far); return (way[i] + Scale(ahead, along), ahead); } along -= far; } }
+    public override void Begin(World world) { Whole = 0; for (int i = 0; i + 1 < way.Length; i++) { var s = way[i + 1] - way[i]; s.Y = 0; Whole += Length(s); } var (_, ahead) = On(0); world.Hero.Yaw = Math.Atan2(ahead.X, -ahead.Z); _eye = world.Hero.Eye; }
+
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        Turn(world, command); _tick++; var hero = world.Hero; var (at, ahead) = On(Along); var right = new Vector3(-ahead.Z, 0, ahead.X); float dt = World.Dt;
+        // One gust every ten seconds, and it is heard before it is there.
+        int beat = (_tick + 200) % 620; if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
+        _braced = Holds && (command.Held & PlayerButtons.Interact) != 0; float x = (float)command.MoveX, y = (float)command.MoveY; var (s, c) = SinCos(hero.Yaw); var wish = new Vector3(s * y + c * x, 0, -c * y + s * x); float forth = Dot(wish, ahead), beside = Dot(wish, right);
+        if (Holds)
+        {
+            Aside += -Aside * .1f; float want = _braced ? 0 : forth * ((command.Held & PlayerButtons.Sprint) != 0 ? 2.5f : 1.6f) * (1 - .6f * Gust); _pace += (want - _pace) * .12f; Along = Math.Clamp(Along + _pace * dt, 0, Whole); if (MathF.Abs(_pace) > .3f && _tick % 34 == 0) world.Say("rope", at + new Vector3(0, High, 0), ahead, .5f, "hero", "rope");
+            if (Gust >= 1 && !_braced && beat > 520) { Holds = false; _drift = 3.4f; world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
+        }
+        else
+        {
+            _lost++; _drift *= .93f; float speed = 1.3f * (1 - .5f * Gust); Aside += (beside * speed + _drift) * dt; Along = Math.Clamp(Along + forth * speed * dt, 0, Whole); _still = Dot(wish, wish) < .02f ? _still + 1 : 0; if (Gust >= 1 && _still < 20) Aside += .5f * dt; _pace = Length(wish) * speed;
+            if (MathF.Abs(Aside) < .35f && _lost > 50 && (Other is not { } o || MathF.Abs(o - Along) > 2)) { Holds = true; world.Say("grip", hero.Eye, who: "hero", what: "rope"); } if (MathF.Abs(Aside) > 13) { world.Lose("the storm"); return; } if (_lost % 60 == 0 && MathF.Abs(Aside) > 1) world.Needs.Warmth = MathF.Max(.1f, world.Needs.Warmth - .035f);
+        }
+        if (_pace > .4f && _tick % 40 == 0) world.Say("step", hero.Feet, Vector3.UnitY, .6f, "hero", "snow");
+        Dogs(world); Come(world);
+        (at, _) = On(Along); hero.Feet = world.Level.Floor(at + Scale(right, Aside + .45f), 3, 8); var eye = hero.Feet + new Vector3(0, _braced ? 1.35f : 1.62f, 0); _eye += (eye - _eye) * .2f; hero.Eye = _eye; hero.Speed = _pace; hero.Roll = Gust * .05f * SinCos(_tick * .13).Sin;
+        if (Along > Whole - .6f && Holds) { hero.Roll = 0; world.Be(new Walk()); }
+    }
+
+    // One dog after another is silent.
+    private void Dogs(World world)
+    {
+        int now = (int)(Along / Whole * 9.5f); var there = way[^1] + new Vector3(0, .6f, 0); if (now > _silent) { _silent = now; world.Say(now % 3 == 0 ? "yelp" : "hush", there, default, 1, $"dog-{now}"); if (now == 4) world.Speak(Lines04.Fewer); }
+        int left = Math.Max(0, 8 - _silent); if (left > 0 && _tick % (26 + 90 / left) == 0) world.Say(_tick % 3 == 0 ? "howl" : "bark", there, default, .4f + .07f * left, $"dog-{_silent + _tick % left}");
+    }
+
+    private void Come(World world)
+    {
+        if (other == null || _hurt) return;
+        if (Other == null && !Met && Along > Whole * .46f) { Other = MathF.Min(Whole, Along + 13); world.Say("thrum", world.Hero.Eye, who: other.Id, what: "rope"); }
+        if (Other is not { } o) return; float far = MathF.Abs(o - Along), beside = MathF.Abs(Aside); bool seen = far < 1.7f && beside < 1.25f, heard = far < 3 && _pace > .5f && beside < 3; _was = o;
+        o -= (far < 4 && !Holds && _still > 30 ? .75f : 1.05f) * World.Dt * (_tick % 70 < 45 ? 1.4f : .1f); if (_tick % 70 == 0) world.Say("thrum", On(MathF.Max(0, o)).At + new Vector3(0, High, 0), who: other.Id, what: "rope", strength: Math.Clamp(1.3f - far / 13, .2f, 1));
+        var (at, ahead) = On(MathF.Max(0, o)); other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.45f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 5; Along = MathF.Max(0, Along - 2); }
+        Other = o; if (o < Along - 7 || o <= 0 || _hurt) { Other = null; Met = true; other.Act("frozen"); other.Put(world.Level.On(-60, -60), 0); if (!_hurt) world.Know("night.passed"); }
+    }
+
+    public override IEnumerable<(string, string)> Prompts(World world)
+    {
+        if (Holds && Gust > .1f) yield return ("interact", "Both hands on the rope"); else if (!Holds && _lost > 60) yield return ("move", "Find the rope"); else if (_tick < 300) yield return ("move", "Follow the rope");
+    }
+    public override PlayerCommand Guide(World world)
+    {
+        var (at, ahead) = On(Along); var look = Walk.Toward(world, world.Hero.Eye + Scale(ahead, 5)); if (Math.Abs(look.LookX) > .05) return look; bool near = Other is { } o && o - Along is < 5 and > -3;
+        if (near) return look with { MoveX = Holds ? 1 : Aside < 2.4f && Other - Along > 3.2f ? 1 : 0 }; if (!Holds) return look with { MoveX = Aside > 0 ? -1 : 1 }; return look with { MoveY = 1, Held = Gust > .3f ? PlayerButtons.Interact : 0 };
+    }
+
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        // Only a few metres of it are seen.
+        var maker = new Maker(); float from = MathF.Max(0, Along - 3), to = MathF.Min(Whole, Along + 9), sway = .06f + .1f * Gust, time = sight.Seconds; var last = Point(from); for (float at = from + .6f; at <= to; at += .6f) { var next = Point(at); maker.Beam(Finish.Rope, last, next, .022f, .022f, Maker.Tone(0xb8a070)); last = next; }
+        foreach (var (finish, mesh) in maker.Done(true)) scene.Batches.Add(new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = $"rope-{finish}" });
+        Vector3 Point(float along) { var (at, _) = On(along); float shake = Other is { } o ? .05f * MathF.Max(0, 1 - MathF.Abs(o - along) / 8) * MathF.Sin(time * 31 + along * 3) : 0; return world.Level.On(at.X, at.Z) + new Vector3(0, High + sway * MathF.Sin(along * .8f + time * 5) + shake, 0); }
+    }
+}

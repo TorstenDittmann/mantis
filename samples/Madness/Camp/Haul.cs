@@ -1,0 +1,157 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Stand at the back of a loaded sledge that men pull, because the dogs refuse to. It has weight: it swings out in turns, throws its load when it goes
+/// over ice too fast, and the dogs that got loose want to tear at what lies on it.
+/// </summary>
+/// <param name="way">Points to pass. The last one is the end.</param>
+internal sealed class Haul(Vector3[] way) : Role
+{
+    public const float Shout = 9;
+    /// <summary>One loose dog, and how often it has been frightened.</summary>
+    internal sealed class Stray(Dog dog) { public Dog Dog { get; } = dog; public int Flees, Bold; public bool Hangs, Gone; public float Side; }
+
+    /// <summary>How well the load is lashed down, from 1 to 0. At 0 it lies in the snow.</summary>
+    public float Lash { get; private set; } = 1;
+    /// <summary>How far the sledge leans, in radians to the right, and how far the load has moved to one side.</summary>
+    public float Lean { get; private set; }
+    public float Shift { get; private set; }
+    public float Speed { get; private set; }
+    public int Flares { get; private set; } = 3;
+    public IReadOnlyList<Stray> Strays => _strays;
+    /// <summary>The share of the way that lies behind, from 0 to 1.</summary>
+    public float Share => _whole <= 0 ? 0 : Math.Clamp(1 - Left() / _whole, 0, 1);
+    /// <summary>The load moved by itself.</summary>
+    public bool Moved { get; private set; }
+
+    private readonly List<Stray> _strays = []; private readonly List<Vector3> _ice = []; private Vector3 _at, _before; private float _heading, _was, _swing, _whole, _ride; private int _next, _wave, _voice, _tie, _down, _sat, _stuck, _pace; private Vector3 _flare; private int _burns; private Being[] _men = [];
+    private static readonly float[] Waves = [.16f, .36f, .60f, .80f];
+
+    private float Left() { float sum = 0; var from = _at; for (int i = _next; i < way.Length; i++) { sum += Flat(way[i] - from); from = way[i]; } return sum; }
+    private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+    private Vector3 Ahead => Direction(_heading, 0);
+
+    public override void Begin(World world)
+    {
+        _at = _before = world.Level.Floor(world.Hero.Feet); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = _heading; world.Hero.Yaw = _heading; _whole = Left(); _ride = _at.Y;
+        // Hard ridges of ice lie across the straight way, a little to one side each time.
+        var from = _at; int n = 0; foreach (var to in way) { var step = to - from; float far = Flat(step); var side = new Vector3(-step.Z / far, 0, step.X / far); if (n > 0 && n < way.Length - 1) foreach (float t in (ReadOnlySpan<float>)[.3f, .8f]) { float off = ((n * 7 + (t > .5f ? 3 : 0)) % 5 - 2) * .75f; var at = world.Level.Floor(from + Scale(step, t) + Scale(side, off), 4, 8); _ice.Add(at); } from = to; n++; }
+        foreach (var at in _ice) world.Level.Solid([RigidShape.Sphere(1.0f)], at - new Vector3(0, .55f, 0), null, Stuff.Ice);
+        _men = [.. new[] { "lake", "atwood", "moulton", "carroll" }.Select(world.Find<Person>).Where(m => m != null).Select(m => m!.Act("haul"))]; Team(world);
+    }
+
+    private void Team(World world)
+    {
+        for (int i = 0; i < _men.Length; i++) { var at = _at + Scale(Ahead, 5.2f + i / 2 * 1.9f) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), i % 2 == 0 ? -.6f : .6f); _men[i].Put(world.Level.Floor(at, 3, 8), _heading); }
+        if (world.Find<Dog>("juno") is { } juno) { var at = _at + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), -3.4f) + Scale(Ahead, 1.5f); juno.Follow(() => at, .5f, 6.5f); }
+    }
+
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        var hero = world.Hero; Turn(world, command); if (_voice > 0) _voice--; if (_burns > 0) _burns--; float dt = World.Dt; bool holds = (command.Held & PlayerButtons.Interact) != 0, pressed = (command.Pressed & PlayerButtons.Interact) != 0;
+        if (!Moved && Share > .5f) { Moved = true; Shift = -1; _swing -= .9f; Lash -= .12f; world.Say("creak", Load(1), default, 1, "load"); world.Speak(Lines04.Moved); }
+
+        // It lies on its side: lift it, while the dogs come closer.
+        if (_down > 0)
+        {
+            Speed = 0; Lean += (MathF.Sign(Lean) * 1.25f - Lean) * .12f; if (holds) { _down--; if (_down % 30 == 0) world.Say("heave", _at, Vector3.UnitY, 1, "hero", "wood"); } if (_down == 0) { (Lean, _swing) = (0, 0); world.Say("land", _at, Vector3.UnitY, 1, "sledge", "snow"); }
+        }
+        else
+        {
+            // The men pull as long as somebody pushes. Heels in the snow brake it, and a heavy load answers late.
+            float push = (float)command.MoveY, want = push > .1f ? 2.6f + 3.0f * push : push < -.1f ? 0 : 2.3f, hold = push < -.1f ? 3.4f : want > Speed ? .75f : .5f; int hangs = _strays.Count(s => s.Hangs); want *= 1 - .16f * hangs; Speed += Math.Clamp(want - Speed, -hold * dt, hold * dt);
+            float turn = ((float)command.MoveX * .72f + Shift * .16f) * MathF.Min(1, Speed / 1.6f) + (hangs > 0 ? .1f * MathF.Sign(_strays.First(s => s.Hangs).Side) : 0); _was += (turn - _was) * .06f; if (_was is > 2 or < -2) _was = 0; _heading += _was * dt; hero.Yaw += _was * dt;
+            // Out of a turn it leans, and beyond half a radian it goes over.
+            float lean = -_was * Speed * .13f + Shift * .13f; _swing += ((lean - Lean) * 22 - _swing * 4.2f) * dt; Lean += _swing * dt; if (MathF.Abs(Lean) > .52f) { _down = 150; Lash -= .3f; world.Say("slam", _at, Vector3.UnitY, 1, "sledge", "snow"); world.Say("tumble", _at, Vector3.UnitY, 1, "sledge", "wood"); }
+            // Tie it down again: that needs both hands and a sledge that stands.
+            bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { if (++_tie % 24 == 0) world.Say("rope", Load(1), Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load(1), Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
+            if (!can && pressed && _voice == 0) { _voice = 80; Frighten(world, hero.Eye, Shout, false); world.Say("shout", hero.Eye, hero.Forward, 1, "hero"); hero.Noise = 20; }
+        }
+        if ((command.Pressed & PlayerButtons.Fire) != 0 && Flares > 0 && _burns < 60 * 10) { Flares--; _burns = 60 * 14; var to = _at + Scale(hero.Forward with { Y = 0 }, 11); _flare = world.Level.Floor(to, 4, 10); world.Say("shot", hero.Eye, hero.Forward, 1, "hero", "flare"); world.Say("land-flare", _flare); }
+        if (_burns > 0 && _burns % 20 == 0) Frighten(world, _flare, 12, true);
+
+        _before = _at; var step = Scale(Ahead, Speed * dt); var next = world.Level.Floor(_at + step, 3, 8);
+        foreach (var ice in _ice) { var off = next + Scale(Ahead, 1.4f) - ice; if (Flat(off) < 1.05f && Speed > 1.6f && _stuck == 0) { float side = off.X * -Ahead.Z + off.Z * Ahead.X; _stuck = 50; _swing += (side > 0 ? 1 : -1) * (.5f + Speed * .32f); Lash -= .025f * Speed; Speed *= .45f; world.Say("slam", ice, Vector3.UnitY, .6f, "sledge", "ice"); } }
+        if (_stuck > 0) _stuck--; _at = next; if (Speed > .4f && ++_pace % 22 == 0) world.Say("slide", _at, Ahead, Speed / 5, "sledge", "snow");
+        while (_next < way.Length && (Flat(way[_next] - _at) < (_next + 1 < way.Length ? 5 : 4) || _next + 1 < way.Length && Flat(way[_next + 1] - _at) < Flat(way[_next + 1] - way[_next]))) _next++;
+        Pack(world); Team(world); for (int i = 0; i < 3; i++) if (world.Find<OldOne>($"load-{i}") is { } old) old.Put(Load(i), _heading);
+
+        // Whoever rides behind it sways with it.
+        _ride += (_at.Y - _ride) * .2f; hero.Feet = _at with { Y = _ride } - Scale(Ahead, 1.9f); hero.Eye = hero.Feet + new Vector3(0, 1.72f, 0) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Lean * .3f); hero.Roll = Lean * .22f; hero.Speed = Speed;
+        if (Lash <= 0) { world.Lose("the load"); return; }
+        if (_next >= way.Length) { if (Lash > .7f) world.Know("night.whole"); if (Flares > 0) world.Know($"night.flares.{Flares}"); foreach (var s in _strays) if (!s.Gone) s.Dog.Go(6, world.Level.On(_at.X + 60, _at.Z - 40)); foreach (var man in _men) man.Act(null); hero.Roll = 0; world.Be(new Walk()); }
+    }
+    /// <summary>Where the three of them lie.</summary>
+    public Vector3 Load(int i) => _at + Scale(Ahead, .2f + (i - 1) * .1f) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), (i - 1) * .55f) + new Vector3(0, .5f, 0);
+
+    // ---- The dogs
+
+    private Stray? Near(World world, float reach) { foreach (var s in _strays) if (!s.Gone && s.Flees == 0 && Flat(s.Dog.Feet - _at) < reach) return s; return null; }
+
+    // A voice works on a dog twice. Fire always works.
+    private void Frighten(World world, Vector3 from, float reach, bool fire)
+    {
+        foreach (var s in _strays)
+        {
+            var to = s.Dog.Feet - from; to.Y = 0; float far = Length(to); if (s.Gone || s.Flees > 0 || far > reach || !fire && Dot(to, world.Hero.Forward) < .45f * far) continue; if (!fire && s.Bold >= 2) { world.Say("growl", s.Dog.Head, who: s.Dog.Id); continue; }
+            s.Hangs = false; s.Bold++; s.Flees = fire ? 60 * 9 : 60 * 5; world.Say("yelp", s.Dog.Head, who: s.Dog.Id);
+        }
+    }
+
+    private void Pack(World world)
+    {
+        if (_wave < Waves.Length && Share > Waves[_wave])
+        {
+            for (int i = 0; i < Math.Min(3, _wave + 1); i++) { float side = (i + _wave) % 2 == 0 ? 1 : -1; var at = _at + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), side * (20 + 3 * i)) + Scale(Ahead, 9 - 7 * i); var dog = new Dog($"stray-{_strays.Count}", world.Level.Floor(at, 4, 10), _heading); world.Bring(dog); _strays.Add(new(dog) { Side = side }); world.Say("bark", dog.Head, who: dog.Id); }
+            _wave++;
+        }
+        foreach (var s in _strays)
+        {
+            if (s.Gone) continue; var beside = _at + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), s.Side * .95f) + Scale(Ahead, .7f - 1.1f * (s.Dog.Id[^1] % 3));
+            if (s.Flees > 0) { s.Flees--; var away = s.Dog.Feet - _at; away.Y = 0; float far = Length(away); if (far < 24) s.Dog.Go(6.5f, world.Level.Floor(s.Dog.Feet + Scale(away, 3 / MathF.Max(.1f, far)), 3, 8)); if (s.Bold >= 4) { s.Gone = true; s.Dog.Act(null); } continue; }
+            float left = Flat(beside - s.Dog.Feet); if (s.Hangs) { s.Dog.Put(world.Level.Floor(beside, 2, 4), _heading - s.Side * 1.4f); Lash -= .035f * World.Dt; _swing += s.Side * .28f * World.Dt; if (world.Tick % 40 == 0) world.Say("tug", s.Dog.Head, default, 1, s.Dog.Id); continue; }
+            if (left < 1) { s.Hangs = true; s.Dog.Act("bite"); world.Say("growl", s.Dog.Head, who: s.Dog.Id); } else { s.Dog.Go(6.4f, world.Level.Floor(beside, 3, 8)); s.Dog.Act("run"); if ((world.Tick + s.Dog.Id[^1] * 31) % 110 == 0) world.Say("bark", s.Dog.Head, who: s.Dog.Id); }
+        }
+    }
+
+    public override IEnumerable<(string, string)> Prompts(World world)
+    {
+        if (_down > 0) { yield return ("interact", "Lift the sledge"); yield break; } if (_sat++ < 0) yield break;
+        if (Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null) yield return ("interact", "Lash the load down"); else if (Near(world, 14) != null) yield return ("interact", "Shout"); if (Near(world, 14) != null && Flares > 0) yield return ("fire", "Flare"); if (world.Tick < 600) yield return ("move", "Push, steer and brake");
+    }
+
+    // ---- The one who plays by itself
+
+    public override PlayerCommand Guide(World world)
+    {
+        if (_down > 0) return new(Held: PlayerButtons.Interact); if (_next >= way.Length) return default; var dog = _strays.Where(s => !s.Gone && s.Flees == 0).OrderBy(s => Flat(s.Dog.Feet - world.Hero.Feet)).FirstOrDefault(); float near = dog == null ? 99 : Flat(dog.Dog.Feet - world.Hero.Feet);
+        if (Shift != 0 && near > 14) return new(MoveY: -1, Held: Speed < .35f ? PlayerButtons.Interact : 0);
+        // Around the ice, and slower in turns.
+        var goal = way[_next]; foreach (var ice in _ice) { var off = ice - _at; float along = Dot(off, Ahead), side = off.X * -Ahead.Z + off.Z * Ahead.X; if (along is > 0 and < 9 && MathF.Abs(side) < 1.9f) goal = ice + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), side > 0 ? -2.6f : 2.6f); }
+        double turn = Math.Atan2(goal.X - _at.X, -(goal.Z - _at.Z)) - _heading; turn -= Math.Round(turn / Math.Tau) * Math.Tau; double steer = Math.Round(Math.Clamp(turn * 1.6, -1, 1), 3); var eyes = Walk.Toward(world, near < 14 ? dog!.Dog.Feet : _at + Scale(Ahead, 8));
+        bool sees = Math.Abs(eyes.LookX) < .03; return eyes with { MoveX = steer, MoveY = Math.Abs(turn) > .5 ? 0 : .8, Pressed = near < Shout && sees && dog!.Bold < 2 && _voice == 0 ? PlayerButtons.Interact : near < 8 && dog!.Bold >= 2 && Flares > 0 && _burns == 0 ? PlayerButtons.Fire : 0 };
+    }
+
+    // ---- The look
+
+    private static (Finish, Mesh Mesh)[]? _sledge;
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (_sledge == null)
+        {
+            var m = new Maker(); var wood = Maker.Tone(0x9a7a52); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { m.Beam(Finish.Timber, new(x, .08f, 1.9f), new(x, .08f, -1.7f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .08f, -1.7f), new(x, .5f, -2.3f), .07f, .05f, wood).Beam(Finish.Timber, new(x, .42f, 1.7f), new(x, .42f, -1.9f), .06f, .06f, wood).Beam(Finish.Timber, new(x * .9f, .1f, 1.7f), new(x * .8f, 1.05f, 1.95f), .05f, .05f, wood); for (int i = 0; i < 5; i++) m.Beam(Finish.Timber, new(x, .08f, 1.5f - i * .75f), new(x, .42f, 1.5f - i * .75f), .05f, .05f, wood); }
+            for (int i = 0; i < 12; i++) m.Beam(Finish.Timber, new(-.62f, .46f, 1.65f - i * .3f), new(.62f, .46f, 1.65f - i * .3f), .11f, .03f, wood); m.Beam(Finish.Timber, new(-.48f, 1.05f, 1.95f), new(.48f, 1.05f, 1.95f), .05f, .05f, wood);
+            _sledge = m.Done(false);
+        }
+        var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
+        foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateScale(1, .8f, 1) * Matrix4x4.CreateTranslation(ice - new Vector3(0, .4f, 0)), new(.6f, .75f, .85f, 1))]) { Id = "haul-ice" });
+        if (_burns > 0) sight.Lights.Add(LocalLight.Point(_flare + new Vector3(0, .5f, 0), new Vector3(1, .2f, .08f) * 60, 22, shadows: true));
+    }
+    private static readonly Mesh Hump = new(Solid.Sphere(1, 20, 12).Mesh.Vertices, Solid.Sphere(1, 20, 12).Mesh.Indices) { Material = new PbrMaterial(Vector4.One, 0, .35f) };
+}
