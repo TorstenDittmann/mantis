@@ -14,15 +14,17 @@ string? look = Value("--look"); bool half = args.Contains("--half"); int[] only 
 string? Value(string name) => Array.IndexOf(args, name) is >= 0 and var i ? args[i + 1] : null; string here = Path.GetDirectoryName(Here())!;
 var slabs = new Slab[only.Length]; Parallel.For(0, only.Length, i => { var slab = new Slab(half ? 256 : 512); Story.Rows[only[i]](slab, new Dice(only[i] * 977 + 5)); slab.Finish(only[i]); slabs[i] = slab; });
 if (look != null) { Look(slabs, look); return; }
-// Eight rows are a sheet of 4096 x 4096. One picture holds the slope, the other the height, how open it is, and what is left of the paint.
+// Eight rows are a sheet of 4096 x 4096. One picture holds the slope, the other, of half the size, the height, how open it is, and what is left of the paint.
 int sheets = Story.Rows.Length / 8;
 for (int k = 0; k < sheets; k++)
 {
     var eight = slabs[(k * 8)..(k * 8 + 8)]; int w = eight[0].W, t = eight[0].T; var slope = new byte[w * t * 8 * 4]; var data = new byte[slope.Length]; float deep = .055f * t;
     Parallel.For(0, t * 8, y => { var s = eight[y / t]; int v = y % t; for (int x = 0; x < w; x++) { int o = (y * w + x) * 4; var n = Vector3.Normalize(new Vector3((s.At(x - 1, v) - s.At(x + 1, v)) * deep / 2, (s.At(x, v + 1) - s.At(x, v - 1)) * deep / 2, 1)); slope[o] = (byte)(n.X * 127.5f + 127.5f); slope[o + 1] = (byte)(n.Y * 127.5f + 127.5f); slope[o + 2] = (byte)(n.Z * 127.5f + 127.5f); slope[o + 3] = 255; data[o] = (byte)(s.At(x, v) * 255); data[o + 1] = (byte)(s.Open(x, v) * 255); data[o + 2] = 0; data[o + 3] = 255; } });
-    var glb = new Glb(); glb.Sheet(Story.Sheets[k], Png.Write(w, t * 8, slope), Png.Write(w, t * 8, data)); glb.Save(Path.Combine(here, Story.Sheets[k] + ".glb"));
+    var glb = new Glb(); glb.Sheet(Story.Sheets[k], Png.Write(w, t * 8, slope), Png.Write(w / 2, t * 4, Halve(data, w, t * 8))); glb.Save(Path.Combine(here, Story.Sheets[k] + ".glb"));
 }
 Console.WriteLine($"{sheets} sheets of {Story.Rows.Length} rows");
+
+static byte[] Halve(byte[] from, int w, int h) { var to = new byte[from.Length / 4]; for (int y = 0; y < h / 2; y++) for (int x = 0; x < w / 2; x++) for (int c = 0; c < 4; c++) { int o = (y * w + x) * 8 + c; to[(y * w / 2 + x) * 4 + c] = (byte)((from[o] + from[o + 4] + from[o + w * 4] + from[o + w * 4 + 4] + 2) / 4); } return to; }
 
 // Light from the left, low, as a torch held against the wall.
 static void Look(Slab[] slabs, string path)
