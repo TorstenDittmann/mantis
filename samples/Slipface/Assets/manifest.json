@@ -3,14 +3,14 @@
     "ui": "Prepared/262bd143292ce479ee0cd09a42b47ab173fca8e9c6eb5ed0b5c8a845bc371d17.ttf"
   },
   "surfaces": {
-    "flake": "Prepared/cf208449af96df576be6afe96502b60d215bfbf182a909ab8909491e139aaeb5.surface",
-    "ground": "Prepared/39355d600d363ff24810c06e3d32d7b527d2fdf65dba3e9da25774a5b7474fee.surface",
-    "land": "Prepared/f1ceff7f77271803f8723822b900dbaab42534bae40ac421b664cf440f8be7d1.surface",
-    "puff": "Prepared/9f9f4f4b2e7c5318c86196f87426e5b08d5471c97bcc7f18085a04d8083f7233.surface",
-    "scarf": "Prepared/a45edfd0d6ef952888a8ab3e28274104530c299bb63ad1cba5a113a7e9c6ae73.surface",
-    "stone": "Prepared/5f380262d008a155424e7dde92c3186f88598f968b5cff64a3ed65010a528d52.surface",
-    "stuff": "Prepared/3ca337f3f8945975203eadd6422436109b1d7c43075fad62586bc8840933acbe.surface",
-    "tread": "Prepared/12956ee12b9d0d16148c967fab3197b41ef8182eb3f318c7e625d433e301c43d.surface"
+    "flake": "Prepared/d83031b2c1f16872fc4ccc74cbc196aaa0204a4d1c93f9f119bf44c847ea2a26.surface",
+    "ground": "Prepared/5c1b2817673c1f66bef786de0ba3481e5b20291e40479974f3e2b5e532175bfa.surface",
+    "land": "Prepared/7d3ea0ec72401c377bbfb641dc463eb831fff777c34462d3ea9964dcff4e5f5e.surface",
+    "puff": "Prepared/8a3dc789da14a330d40ab52f80db28b4203c2d3ac44097a0af18bde95b345e42.surface",
+    "scarf": "Prepared/4e19e1641abde637e4f06374354041fe4d095b9f5bd4de30092453ebe96a49ef.surface",
+    "stone": "Prepared/26358a2a1a6e32df31d9d524cb2763a0b32ef355970878416a8c7616ffc90eab.surface",
+    "stuff": "Prepared/e25c2ae2b49c09b4e83011f754b432246abb0d4ec8084f1d8aff3d97f9241502.surface",
+    "tread": "Prepared/d1284aea84df5919b569416d73c250a8d94c284af19d2c2335ed5658cf8e4334.surface"
   },
   "globals": {
     "sunward": [
