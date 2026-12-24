@@ -6,7 +6,7 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>What the hands reach for: handles, loose things, and what they throw.</summary>
-internal sealed partial class Walk
+internal partial class Walk
 {
     private int _hold, _strip; private Handle? _held; private bool _asked;
 

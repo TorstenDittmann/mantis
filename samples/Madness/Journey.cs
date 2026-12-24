@@ -110,7 +110,7 @@ internal sealed class Journey
         {
             case Phase.Title: Notes.Tick(command, world); break;
             case Phase.Page:
-                Notes.Tick(command, world); if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (world.Level.Ready) world.Hero.Place(world, world.Beat.Feet, world.Beat.Yaw); if (!yes) break; }
+                Notes.Tick(command, world); if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (world.Level.Ready) world.Arrive(); if (!yes) break; }
                 if (!Notes.Whole && Notes.Written > Pages.Long(Chapter.Number)) Notes.Finish(); if (!yes || Age < Least) break;
                 // The first press lets the hand finish, the next one goes on.
                 if (!Notes.Whole) Notes.Finish(); else if (world.Level.Ready) { Go(Phase.Play); Arrived = true; Hints.Reset(); }
