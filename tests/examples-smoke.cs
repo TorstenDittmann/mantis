@@ -400,6 +400,17 @@ return await Check.Run(() =>
             Timeline(frames).Split(' ').Where(e => e.EndsWith("struck") || e.EndsWith("exploded") || e.EndsWith("home"))));
     }
     {
+        // The crate holds the gate open, a laser and a blade strike once each, and the block shades the way past the other laser.
+        var (_, frames) = Replay("Gauntlet", 1313);
+        Check.Equal("128:opened 271:reached 420:hurt 495:recovered 885:reached 953:hurt 1028:recovered 1313:escaped", Timeline(frames));
+        Check.Equal("laser blade", string.Join(" ", Events(frames).Where(e => (string?)e["kind"] == "hurt").Select(e => (string)e["reason"]!)));
+        Check.That((double)State(frames, 600)["lasers"]!["steadyEnd"]! > 3.3 && (double)State(frames, 780)["lasers"]!["steadyEnd"]! < -2.8, "shadow");
+        var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", "Gauntlet"), "--no-build", "--tick", 60],
+            Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
+        var report = JsonNode.Parse(frame.Output)!["audit"]!;
+        Check.That(frame.Code == 0 && !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (frame.Error, report["issues"]));
+    }
+    {
         // One cut, plain and then with every effect. Slow motion makes the straw's fall longer, never the way to the cut.
         var (_, frames) = Replay("Haymaker", 620);
         Check.Equal("70:whoosh 77:cut 118:land 340:whoosh 347:cut 347:boom 466:land", Timeline(frames));
