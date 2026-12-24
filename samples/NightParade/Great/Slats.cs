@@ -45,7 +45,7 @@ public sealed partial class ProjectGame
         {
             case Nose.Comes:
                 var (s, c) = SinCos(-1.0 * turn); way = Turn(now, new(s, 0, -c), .016f);
-                if (Since == 300) Tell("It is looking for the bride. Hold still.", 260);
+                if (Since == 300) Tell("Hold still.", 200);
                 if (far < 2.45f && SmellTicks > 330) On(Nose.Tries);
                 break;
             case Nose.Tries:
@@ -71,7 +71,7 @@ public sealed partial class ProjectGame
                 // The second only counts while you look back. It has time.
                 bool seen = Dot(Unit(Ape.Head - Hunter.Eyes), Hunter.Sight) > .80f;
                 if (seen || SmellTicks > 240) Stared++;
-                if (Stared == Stare) Tell("Now. [fire]", 200);
+                if (Stared == Stare) Tell("[fire] Now", 200);
                 if (Stared > Stare && (Stared - Stare) % 74 == 20) Cue("sniff", Ape.Head, 1.2f);
                 break;
         }
@@ -81,14 +81,14 @@ public sealed partial class ProjectGame
         if (BreathsFrom >= 0 && SinceBreath == 0) Cue("breath", Ape.Head, Smell >= Nose.Breaks ? 1.4f : 1);
         // A blade through the slats that finds nothing tells it enough.
         if (Hunter.Act == Act.Recover && Hunter.Ticks == 2 && !Stabbed) { Cue("roar", Ape.Head); Tear(false); }
-        else if (Stared > Stare + 420) { Hunter.Health -= 15; Cue("roar", Ape.Head, 1.2f); Tear(false); Tell("You waited too long."); }
+        else if (Stared > Stare + 420) { Hunter.Health -= 15; Cue("roar", Ape.Head, 1.2f); Tear(false); }
     }
 
     /// <summary>In the litter the sword stays down until it looks at you.</summary>
     private PlayerCommand Still(PlayerCommand input)
     {
         if (Chapter != Chapter.Litter || MayStab) return input;
-        if ((input.Pressed & PlayerButtons.Fire) != 0 && Since > 300) Tell("Not yet. It has not found you.", 90);
+        if ((input.Pressed & PlayerButtons.Fire) != 0 && Since > 300) Tell("Not yet.", 90);
         return input with { Pressed = input.Pressed & ~PlayerButtons.Fire, Held = input.Held & ~PlayerButtons.Fire };
     }
 }
