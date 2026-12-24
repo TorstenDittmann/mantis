@@ -213,23 +213,21 @@ internal sealed partial class AssetPrep
         return text.ToString();
     }
 
-    // Declarations of a function's own textures from a slot on, 10 for a surface and 3 for a screen: split texture and
-    // sampler pairs for WebGPU, combined samplers for the WebGL form.
+    // Declarations of a function's own textures from a slot on, 10 for a surface and 3 for a screen, as the texture
+    // and sampler pairs that WGSL needs.
     private static string TextureDeclarations(SurfaceTexture[]? textures, int first)
     {
         if (textures == null) return "";
-        var native = new StringBuilder("#ifdef WGPU\n");
-        var web = new StringBuilder("#else\n");
+        var text = new StringBuilder();
         for (int i = 0; i < textures.Length; i++)
         {
             int slot = first + i;
             string type = textures[i].Kind == "3d" ? "3D" : "2D", name = textures[i].Name;
-            native.Append($"layout(set=2, binding={2 * slot}) uniform texture{type} mantisTexture{i}; ")
+            text.Append($"layout(set=2, binding={2 * slot}) uniform texture{type} mantisTexture{i}; ")
                 .Append($"layout(set=2, binding={2 * slot + 1}) uniform sampler mantisSampler{i};\n")
                 .Append($"#define {name} sampler{type}(mantisTexture{i}, mantisSampler{i})\n");
-            web.Append($"uniform highp sampler{type} {name};\n");
         }
-        return native.Append(web).Append("#endif\n").ToString();
+        return text.ToString();
     }
 
     // Declarations of the 2D textures a vertex function names, in the slots GpuHost.BindVertexTextures fills: the

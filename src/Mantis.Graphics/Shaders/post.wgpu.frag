@@ -1,23 +1,5 @@
 #version 450
-// Grade the world into the screen or a view texture. WebGL builds this program from the same
-// source. A project screen function follows the template when CUSTOM is defined.
-#ifdef WEB
-precision highp float;
-precision highp int;
-uniform highp sampler2D sceneColor;
-uniform vec4 postTint;
-uniform vec4 postLens;
-uniform highp sampler2D bloomColor;
-uniform highp sampler2D exposureMap;
-// Bloom intensity, then 1 to read the automatic exposure from exposureMap.
-uniform vec4 postGlow;
-uniform vec4 postGrade[4];
-#define colorScale postTint
-#define lens postLens
-#define glowAmount postGlow.x
-#define autoExposure postGlow.y
-#define grade postGrade
-#else
+// Grade the world into the screen or a view texture. A project screen function follows the template when CUSTOM is defined.
 layout(set=2, binding=0) uniform texture2D sceneColorTexture; layout(set=2, binding=1) uniform sampler sceneColorSampler;
 #define sceneColor sampler2D(sceneColorTexture, sceneColorSampler)
 // Half-resolution glow in exposed linear light. Read only when the bloom intensity is positive.
@@ -34,29 +16,19 @@ layout(set=2, binding=4) uniform texture2D exposureMapTexture; layout(set=2, bin
 // Bloom intensity, then 1 to read the automatic exposure.
 layout(location = 3) flat in vec4 glow;
 // Color grading: white balance and contrast, lift and saturation, gamma and an active flag, gain.
-#ifdef WGPU
 // WGSL varyings cannot be arrays.
 layout(location = 4) flat in vec4 grade0;
 layout(location = 5) flat in vec4 grade1;
 layout(location = 6) flat in vec4 grade2;
 layout(location = 7) flat in vec4 grade3;
 #define grade vec4[4](grade0, grade1, grade2, grade3)
-#else
-layout(location = 4) flat in vec4 grade[4];
-#endif
 #define glowAmount glow.x
 #define autoExposure glow.y
-#endif
 layout(location = 0) out vec4 pixel;
 
 #ifdef CUSTOM
 // Parameters come from the ScreenEffect. screenFrame holds Lens.Time.
-#ifdef WEB
-uniform vec4 screenParameters[8];
-uniform vec4 screenFrame;
-#else
 layout(set = 3, binding = 0, std140) uniform ScreenParameters { vec4 screenParameters[8]; vec4 screenFrame; };
-#endif
 struct ScreenInput {
     vec2 uv;
     vec2 pixel;
@@ -98,19 +70,11 @@ vec3 srgbToLinear(vec3 c) {
 
 // Read the world at a pixel counted from the top left.
 vec4 mantisTexel(ivec2 p) {
-#ifdef WEB
-    // WebGL framebuffers start at the bottom row.
-    return texelFetch(sceneColor, ivec2(p.x, textureSize(sceneColor, 0).y - 1 - p.y), 0);
-#else
     return texelFetch(sceneColor, p, 0);
-#endif
 }
 
 // Glow at uv, counted from the top left.
 vec3 mantisBloom(vec2 uv) {
-#ifdef WEB
-    uv.y = 1. - uv.y;
-#endif
     return texture(bloomColor, uv).rgb;
 }
 
@@ -150,13 +114,7 @@ vec3 screenColor(vec2 uv) {
 void main() {
     // Source and target share a size. Count pixels from the top left on every backend.
     ivec2 size = textureSize(sceneColor, 0);
-#ifdef WEB
-    // A view texture stores its top row first, like an uploaded image. The canvas starts at the bottom.
-    ivec2 frag = ivec2(gl_FragCoord.xy);
-    ivec2 position = ivec2(frag.x, lens.w > 0. ? frag.y : size.y - 1 - frag.y);
-#else
     ivec2 position = min(ivec2(texCoord * vec2(size)), size - 1);
-#endif
     float blockSize = lens.x < 0. ? max(float(size.y) / -lens.x, 1.) : max(lens.x, 1.);
     // Pixel centers never land on a block edge, so a fractional block size has no rounding ties.
     vec2 block = floor((vec2(position) + .5) / blockSize);

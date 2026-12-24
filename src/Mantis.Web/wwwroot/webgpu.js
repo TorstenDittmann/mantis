@@ -1,5 +1,6 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
-import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState } from './gpu.js';
+import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState,
+    deviceLost, deviceGeneration, restored, currentDevice } from './gpu.js';
 
 const unavailable = 'WebGPU is unavailable. Use a browser with WebGPU enabled.';
 
@@ -42,6 +43,8 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         quality: () => quality === 'auto' && cinematic && !software ? 'cinematic' : quality,
         // Capturing pages draw offscreen and read every frame back, as headless browsers cannot read a WebGPU canvas.
         capture: () => capture,
+        lost: deviceLost,
+        generation: deviceGeneration,
         // Dynamic resolution as 'budget|scale', such as '16.7|0.5-1'. The page's halves apply over the film's
         // defaults, and an empty half keeps the one below, so a budget alone keeps the film's range.
         resolution: () => resolution,
@@ -76,7 +79,17 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
     // Firefox notices finished work only when the next submission polls the device, or on a 100 ms timer, so a
     // page that waits for the last frame before submitting again drops to 10 frames per second.
     const inFlight = new Set();
-    let frames = 0;
+    let frames = 0, redraw = null;
+    // Each device is lost at most once, so this waits for one after the other.
+    const watch = () => currentDevice().lost.then(restored).then(() => {
+        const replaced = currentDevice() !== watched;
+        watched = currentDevice();
+        shown = latest = null;
+        redraw?.();
+        if (replaced) watch();
+    });
+    let watched = device;
+    watch();
     return {
         adapter: adapter || 'WebGPU',
         /** True while the device still works on any frame passed to drawn(). */
@@ -91,20 +104,32 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
             frames++;
             // Rejects when the page unloads or the device is lost; either way the frame is no longer pending.
             const done = () => inFlight.delete(work);
-            const work = device.queue.onSubmittedWorkDone().then(done, done);
+            const work = currentDevice().queue.onSubmittedWorkDone().then(done, done);
             inFlight.add(work);
         },
-        /** True after a frame was held back until the pipelines it needs have compiled. */
+        /**
+         * True after a frame was held back until the pipelines it needs have compiled, and while a lost device is
+         * being replaced. Pages keep their last picture then.
+         */
         get compiling() {
+            if (deviceLost()) return true;
             const { started, finished, held } = compileState();
             return held && finished < started;
         },
-        /** True when the last frame was not shown because it needed a pipeline that was still compiling. */
-        get held() { return compileState().held; },
+        /** True when the last frame was not shown because it needed a pipeline that was still compiling or a new device. */
+        get held() { return deviceLost() || compileState().held; },
+        /** How often the page opened another device after a lost one. */
+        get restores() { return deviceGeneration(); },
+        /** Hear about each lost device once another one is open, so a still picture can draw again. */
+        restored: action => { redraw = action; },
+        /** Lose the device on purpose, as a restarting graphics driver does, to test a page. */
+        loseDevice: () => currentDevice().destroy(),
         /** Call draw until it shows a complete frame. progress gets the pipelines compiled and requested so far. */
         settle: async (draw, progress) => {
             for (;;) {
+                await restored();
                 draw();
+                if (deviceLost()) continue;
                 if (!compileState().held) return;
                 let waiting = true;
                 const ready = compiled().then(() => { waiting = false; });

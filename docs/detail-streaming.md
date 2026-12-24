@@ -73,7 +73,7 @@ Levels that [blend](visibility.md) stay a fifth beyond the end of their range. T
 
 Neither budget covers standbys and previews, nor the instance lists.
 
-A detail that cannot load throws once from `Draw`, with its name, and keeps its standby from then on.
+A detail that cannot load keeps its standby, and the game goes on. Mantis prints a line with its name, sets `DetailStream.Error`, and tries again after 2 and 10 seconds and then every minute. `DetailStream.Stats.Failed` counts the failures. A frame with `Wait` throws from `Draw` instead, once for each detail, because its picture would be wrong.
 
 ## Replays, captures and gameplay
 

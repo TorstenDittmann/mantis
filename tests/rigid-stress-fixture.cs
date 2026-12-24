@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
+using Mantis.TestSupport;
 
 namespace MantisProject;
 

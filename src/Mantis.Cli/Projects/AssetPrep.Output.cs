@@ -5,9 +5,47 @@ namespace Mantis.Cli;
 
 internal sealed partial class AssetPrep
 {
+    // Content this run already hashed, by name, size, time and digest. Publishing checks the same files several times
+    // while it moves them, and an edit in between changes their time. A new process, such as a recovery, reads them all.
+    private readonly HashSet<(string Name, long Length, long Time, string Hash)> _verified = [];
+
+    private bool Matches(string file, string name, string hash)
+    {
+        var info = new FileInfo(file);
+        var key = (name, info.Length, info.LastWriteTimeUtc.Ticks, hash);
+        if (_verified.Contains(key)) return true;
+        if (DigestFile(file) != hash) return false;
+        _verified.Add(key);
+        return true;
+    }
+
+    internal static string DigestFile(string file)
+    {
+        using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 17, FileOptions.SequentialScan);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
+    /// <summary>
+    /// Give a prepared file a second name, without a copy where the disk can. Prepared files are replaced, never written in place.
+    /// Returns whether it was a link.
+    /// </summary>
+    internal static bool LinkOrCopy(string source, string target)
+    {
+        try
+        {
+            File.CreateHardLink(target, source);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            File.Copy(source, target);
+            return false;
+        }
+    }
+
     // Never infer ownership from filenames alone. Verify the receipt and all managed content
     // before replacing anything. Unrelated files beside the manifest remain untouched.
-    private static Metadata? Previous(string assets, string? manifestRoot = null)
+    private Metadata? Previous(string assets, string? manifestRoot = null)
     {
         string prepared = SafePath(assets, "Prepared");
         string manifest = SafePath(manifestRoot ?? assets, Manifest);
@@ -43,8 +81,7 @@ internal sealed partial class AssetPrep
         {
             string file = relative == Manifest ? manifest : SafePath(assets, relative);
             if (!File.Exists(file)) throw Conflict($"Missing '{relative}'");
-            using var stream = File.OpenRead(file);
-            if (Convert.ToHexStringLower(SHA256.HashData(stream)) != prior.Files[relative])
+            if (!Matches(file, relative, prior.Files[relative]))
                 throw Conflict($"Edited 'Assets/{relative}'");
         }
         return prior;
@@ -68,7 +105,7 @@ internal sealed partial class AssetPrep
         return new(null, File.Exists(path) ? Digest(ReadSmall(path, 64)) : null);
     }
 
-    private static Metadata? Verify(Pair expected, string directory, string manifests)
+    private Metadata? Verify(Pair expected, string directory, string manifests)
     {
         var found = Previous(directory, manifests);
         if (Identity(directory, manifests, found) != expected)
@@ -81,7 +118,7 @@ internal sealed partial class AssetPrep
 
     private string Scratch() => SafePath(project, ".mantis-prepare-" + Guid.NewGuid().ToString("N"));
 
-    private void Publish(Metadata? prior)
+    private void Publish(Metadata? prior, Dictionary<string, string> hashes)
     {
         string stage = Scratch(), pending = SafePath(project, Pending);
         string fresh = Path.Combine(stage, "after");
@@ -95,8 +132,12 @@ internal sealed partial class AssetPrep
         foreach (var (name, data) in _outputs)
         {
             string file = SafePath(fresh, name);
-            if (prior != null && prior.Files.TryGetValue(name, out var hash) && hash == Digest(data))
-                File.Copy(SafePath(_assets, name), file);
+            if (prior != null && prior.Files.TryGetValue(name, out var hash) && hash == hashes.GetValueOrDefault(name))
+            {
+                // A copy keeps the time of its source, so the check below would trust it without reading it.
+                if (!LinkOrCopy(SafePath(_assets, name), file) && DigestFile(file) != hash)
+                    throw new IOException($"Copying 'Assets/{name}' failed. Retry prepare.");
+            }
             else
             {
                 using var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write);

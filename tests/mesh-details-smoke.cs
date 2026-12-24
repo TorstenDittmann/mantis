@@ -1,7 +1,7 @@
-// Prepare and replay a turned urn, optionally comparing its SDL and WebGL silhouettes.
+// Prepare and replay a turned urn, optionally comparing its the desktop and the browser silhouettes.
 // Usage: dotnet run tests/mesh-details-smoke.cs -- [--native] [--web] [--out DIRECTORY]
 //   --native  compare six SDL frames
-//   --web     compare one WebGL export in Chromium
+//   --web     compare one browser export in Chromium
 //   --out     retain audit reports and PNGs
 // CI scenes -- --native --web: Compare prepared mesh silhouettes and ray hits at two camera ranges
 #:project Support/Mantis.TestSupport.csproj
