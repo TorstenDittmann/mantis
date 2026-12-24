@@ -44,7 +44,7 @@ public sealed partial class Works
                 int w = zs < xs ? (o.Z > 0 ? 0 : 2) + (o.X * (o.Z > 0 ? 1 : -1) > 0 ? 1 : 0) : o.X > 0 ? 4 : 5; s = wall[k, w];
             }
             // Shingles strip one by one in a few places. The rest of the skin stays on its panel.
-            float h = Dice.Next(); p.Strength *= look == Stuff.Roof ? (h < .22f ? .95f : 2.6f) : look is Stuff.Siding or Stuff.Clapboard ? (h < .08f ? 1 : 2.4f) : look is Stuff.Glass ? 1 : 2.6f;
+            float h = Dice.Next(); p.Strength *= look == Stuff.Roof ? (h < .22f ? .95f : 2.6f) : look is Stuff.Siding or Stuff.Clapboard ? (h < .08f ? 1 : 2.4f) : look is Stuff.Glass or Stuff.Clear ? 1 : 2.6f;
             if (whole != null) { p.Panel = (int)s!.Kind << 8 | s.Id - whole.Id + 60; Pieces.Join(whole, i); } else Pieces.Join(s!, i);
         }
         if (whole != null) foreach (var s in Pieces.Sections) if (s.Building == id && s != whole) s.Under.Clear();
@@ -70,7 +70,7 @@ public sealed partial class Works
         {
             ref var p = ref Pieces.All[i]; if (p.Strength > 1e8f || p.Inside) continue; var r = p.At - at; float u = Vector3.Dot(r, x), v = r.Y, back = -Vector3.Dot(r, n); var look = (Stuff)p.Look;
             bool brick = look is Stuff.Brick or Stuff.Buff or Stuff.PaintedBrick, inside = u > .3f && u < width - .3f && back > .3f && back < depth - .3f; Section? s = null;
-            if (v < ground - .15f && back < .85f && back > -.2f && look is Stuff.Trim or Stuff.Sign or Stuff.Shop && v < ground - .15f && back < .85f) s = fronts[u < width * .5f ? 0 : 1];
+            if (v < ground - .15f && back < .85f && back > -.2f && look is Stuff.Trim or Stuff.Sign or Stuff.Shop or Stuff.Clear && v < ground - .15f && back < .85f) s = fronts[u < width * .5f ? 0 : 1];
             else if (inside && !brick) { if (look is Stuff.Lumber or Stuff.Dark or Stuff.Floor) s = v > top - 1.5f ? roof[Math.Clamp((int)(u / width * wide), 0, wide - 1)] : decks[Math.Clamp((int)Round((v - ground) / storey), 0, floors - 1)]; }
             else if (back < .5f)
             {
@@ -79,7 +79,7 @@ public sealed partial class Works
             }
             else { int side = back > depth - .5f ? 2 : u > width * .5f ? 1 : 3; float along = side == 2 ? u / width : back / depth; int parts = side == 2 ? 2 : deep; s = Wall(side, v > cap ? 9 : v < ground ? 0 : 1 + (int)((v - ground) / storey), Math.Clamp((int)(along * parts), 0, parts - 1)); }
             if (s == null) continue;
-            if (look is not (Stuff.Glass or Stuff.Shop)) p.Strength *= brick ? 4 : 2.4f; Pieces.Join(s, i);
+            if (look is not (Stuff.Glass or Stuff.Shop or Stuff.Clear)) p.Strength *= brick ? 4 : 2.4f; Pieces.Join(s, i);
         }
         foreach (var (key, s) in all)
         {

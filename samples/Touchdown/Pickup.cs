@@ -30,7 +30,7 @@ public sealed class Pickup : Set
         void Backed(float x, float z, float w, int row) { int floors = 2 + Dice.Pick(row > 0 ? 3 : 2); Far.Block(new(x, .1f, z), row == 1 ? PI : 0, w, 13, floors, bricks[Dice.Pick(3)], trims[Dice.Pick(4)]); }
         Far.Church(new(-34, 0, -96), .3f); Far.Tower(new(38, 0, -120)); for (int i = 0; i < 40; i++) Tree("sugar-maple.2", new(Dice.In(-130, 130), 0, -30 - Dice.Pick(4) * 30 + Dice.In(-2, 2)), Dice.In(.6f, .95f), new Vector3(.52f, .62f, .42f));
         Vector3[]? last = null; for (int i = 0; i < 4; i++) { var ties = UtilityPole(new(-46 + i * 30, .16f, -6.5f), Vector3.UnitX, 9.5f); if (last != null) Wires(last, ties); last = ties; }
-        _truck = Car("pickup-truck.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.27f, .020f, .014f), 1900, 1.2063622f); _truck.Drag = .36f; Car("family-sedan.1", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("suv.0", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.20f, .24f, .26f), 2300, .3f);
+        _truck = Car("pickup-1985.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.27f, .020f, .014f), 1900, 1.2063622f); _truck.Drag = .36f; Car("sedan-1980.0", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("offroad-1967.0", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.20f, .24f, .26f), 2300, .3f);
         Props.Add("fire-hydrant.0", Turned(new(-4.6f, .16f, -6.5f), 0), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(3.6f, .16f, -6.6f), 0), Vector3.One, .5f); Props.Add("street-lamp.0", Turned(new(6.5f, .16f, -6.2f), -PI / 2), Vector3.One, .4f);
         for (int i = 0; i < 420; i++)
         {

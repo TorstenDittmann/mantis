@@ -1,6 +1,6 @@
 # Touchdown assets
 
-Every imported model, texture and panorama is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so the sample can be redistributed without conditions. The credits are a courtesy. The code makes all the buildings, the box cars, the water tower, the grain elevator, the signs and the clouds of dust.
+The vehicles are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and need the credit [below](#models) wherever the sample or a film of it is shared. Every other imported model, texture and panorama is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), where the credits are a courtesy. The code makes all the buildings, the box cars, the water tower, the grain elevator, the signs and the clouds of dust.
 
 ## Scanned materials
 
@@ -21,7 +21,22 @@ From [Poly Haven](https://polyhaven.com/license). `sky.jpg` is the upper half of
 
 ## Models
 
-From [tevy](https://tevy.dev), at the level of detail in the file name, with textures converted from KTX2 to JPEG and PNG: armchair, back-bar-shelves, bathroom-vanity, bathtub, bentwood-cafe-chair, bookshelf, checkout-counter, classic-coupe, coffee-table, corn-row, delivery-van, diesel-locomotive, double-bed, dumpster, estate-car, family-minivan, family-sedan, fire-hydrant, floor-lamp, four-seat-restaurant-table, grain-silos, grass-clump, grocery-shelf-run, guardrail-section, hatchback, hay-barn, hazel-shrub, kitchen-base-unit-sink, kitchen-table, mailbox, marble-bistro-table, meadow-grass-patch, pickup-truck, plane-tree, rail-tank-wagon, rail-track-straight, railway-crossing, refrigerator, sofa, street-lamp, sugar-maple, suv, tavern-bar-counter, toilet, tv-stand, wardrobe, wood-stove, wooden-bed and wooden-chair. Each has a page at `https://tevy.dev/models/NAME`.
+From [tevy](https://tevy.dev), at the level of detail in the file name, with textures converted from KTX2 to JPEG and PNG: armchair, back-bar-shelves, bathroom-vanity, bathtub, bentwood-cafe-chair, bookshelf, checkout-counter, coffee-table, corn-row, diesel-locomotive, double-bed, dumpster, fire-hydrant, floor-lamp, four-seat-restaurant-table, grain-silos, grass-clump, grocery-shelf-run, guardrail-section, hay-barn, hazel-shrub, kitchen-base-unit-sink, kitchen-table, mailbox, marble-bistro-table, meadow-grass-patch, plane-tree, rail-tank-wagon, rail-track-straight, railway-crossing, refrigerator, sofa, street-lamp, sugar-maple, tavern-bar-counter, toilet, tv-stand, wardrobe, wood-stove, wooden-bed and wooden-chair. Each has a page at `https://tevy.dev/models/NAME`.
+
+The vehicles are by [Daniel Zhabotinsky](https://sketchfab.com/DanielZhabotinsky), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), from the [Objaverse](https://huggingface.co/datasets/allenai/objaverse) copies. Changes: turned and scaled to metres, smaller textures, plain glass, lamps split from their lenses, and simplified meshes in the files that end in `.2`. The game paints and dirties them.
+
+| File | Model |
+| --- | --- |
+| box-truck-1995 | [LCT 3000 '95](https://sketchfab.com/3d-models/90-light-commercial-truck-low-poly-model-663a0953c038434a918cb85725c88ffa) |
+| coupe-1971 | [Phoenix 455 '71](https://sketchfab.com/3d-models/american-muscle-71-low-poly-model-955edc733c6d44fabc0ad7c246a15896) |
+| offroad-1967 | [Bokaroo '67](https://sketchfab.com/3d-models/60s-classic-american-suv-low-poly-model-22015d1863d6455aa31cfd738b972c50) |
+| pickup-1985 | [Lightbody Lifted '85](https://sketchfab.com/3d-models/lightbody-pickup-85-low-poly-model-67beae18c3d24be68f9c8f0ec382d8e3) |
+| pickup-1989 | [Conquer '89 Pickup](https://sketchfab.com/3d-models/generic-90s-light-pickup-low-poly-model-6c48c94be8974dc7a5932f697c0ba68f) |
+| police-1980 | [Fairheaven LT '80 Cop Cruiser](https://sketchfab.com/3d-models/80s-generic-police-car-low-poly-model-61766c1e6e1e4b2b803c174f33433a74) |
+| sedan-1980 | [Fairheaven LT '80](https://sketchfab.com/3d-models/80s-generic-midsize-sedan-low-poly-model-e2678da920cc4be68dbc193727919ffb) |
+| sedan-1988 | [Riverside '88](https://sketchfab.com/3d-models/88-american-sedan-low-poly-model-8509a7f82665442592627940b7a1cfab) |
+| van-1992 | [Shvan '92](https://sketchfab.com/3d-models/old-chevy-van-low-poly-model-09d718c9cf72401b8534d265a06a803f) |
+| wagon-1984 | [Fairheaven SW '84](https://sketchfab.com/3d-models/80s-generic-usa-station-wagon-low-poly-model-aa0becb6e854422596cac6b21bf79787) |
 
 ## Sounds
 

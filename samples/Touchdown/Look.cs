@@ -3,7 +3,7 @@ namespace MantisProject;
 /// <summary>What a piece is made of: the scans on its front and on its other sides, and how the weather has treated it.</summary>
 public enum Stuff
 {
-    Brick, Buff, PaintedBrick, Siding, Clapboard, Roof, Lumber, Trim, Drywall, Plywood, Concrete, Corrugated, Tank, Steel, Car, Glass, Shop, Floor, Dark, Timber, Sign, Board, Neon, Lamp, Thing
+    Brick, Buff, PaintedBrick, Siding, Clapboard, Roof, Lumber, Trim, Drywall, Plywood, Concrete, Corrugated, Tank, Steel, Car, Glass, Shop, Floor, Dark, Timber, Sign, Board, Neon, Lamp, Thing, Clear
 }
 
 /// <summary>Materials, and one instance buffer for every mesh and material that the pieces of a set use.</summary>
@@ -53,6 +53,7 @@ public sealed class Look
             Stuff.Dark => Make("concrete", new(.16f, .16f, .17f), 2, "concrete", new(.16f, .16f, .17f), 2, new(.7f, 0, .3f, 0), new(.4f, .2f, .3f, 0)),
             Stuff.Glass => Pane(new(3.2f, 2.8f, 4, .25f)),
             Stuff.Shop => Pane(new(4.2f, 3.4f, 6, 1)),
+            Stuff.Clear => _assets.Surface("clear").CreateMaterial(new PbrMaterial(new(.012f, .015f, .017f, 1), 0, .08f)),
             Stuff.Sign => Signs(0),
             Stuff.Neon => Signs(1),
             Stuff.Lamp => _assets.Surface("lamp").CreateMaterial(new PbrMaterial(new(.05f, .05f, .05f, 1), 0, .3f)),
@@ -72,14 +73,15 @@ public sealed class Look
 /// <summary>The meshes of a set with their instances. A slot is one placed piece.</summary>
 public sealed class Stock(Look look)
 {
-    sealed class Kind { public required Mesh Mesh; public readonly List<Instance> First = []; public readonly List<Vector4> Data = []; public DynamicInstances? Live; public Vector4[]? Fixed; }
+    sealed class Kind { public required Mesh Mesh; public RenderPass Passes = RenderPass.Both; public readonly List<Instance> First = []; public readonly List<Vector4> Data = []; public DynamicInstances? Live; public Vector4[]? Fixed; }
     readonly List<Kind> _heaps = [];
     readonly Dictionary<(object, Stuff), int> _index = [];
 
     public int Heap((Vertex[] V, uint[] I) form, Stuff stuff)
     {
         if (_index.TryGetValue((form.V, stuff), out int at)) return at;
-        _heaps.Add(new() { Mesh = new(form.V, form.I) { Shading = look.Of(stuff) } });
+        var mesh = new Mesh(form.V, form.I) { Shading = look.Of(stuff) }; if (stuff == Stuff.Clear) mesh = new(form.V, form.I) { Shading = mesh.Shading, Maps = new SurfaceMaps(Alpha: AlphaMode.Blend, DoubleSided: true), Uv1 = new Vector2[form.V.Length] };
+        _heaps.Add(new() { Mesh = mesh, Passes = stuff == Stuff.Clear ? RenderPass.Transparent : RenderPass.Both });
         return _index[(form.V, stuff)] = _heaps.Count - 1;
     }
 
@@ -97,6 +99,6 @@ public sealed class Stock(Look look)
     public void Freeze() { foreach (var h in _heaps) if (h.First.Count > 0) { h.Live = new(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(h.First)); h.Fixed = [.. h.Data]; } }
     /// <summary>Move a piece. A sheet of metal also has a bend, which its colour carries as a negative alpha.</summary>
     public void Set(int heap, int slot, in Matrix4x4 model, float curl = 0) { var live = _heaps[heap].Live!; var old = live[slot]; live[slot] = curl > 0 ? new(model, old.Color with { W = -curl }) : old with { Model = model }; }
-    public void Draw(Scene scene) { foreach (var h in _heaps) if (h.Live != null) scene.Batches.Add(h.Live.Bind(h.Mesh) with { Data = h.Fixed }); }
+    public void Draw(Scene scene) { foreach (var h in _heaps) if (h.Live != null) scene.Batches.Add(h.Live.Bind(h.Mesh, h.Passes) with { Data = h.Fixed }); }
     public int Heaps => _heaps.Count;
 }

@@ -3,6 +3,8 @@ namespace MantisProject;
 /// <summary>What stands inside the buildings: inner walls, an upper floor and furniture that the wind takes once the shell is open.</summary>
 public sealed partial class Works
 {
+    /// <summary>Where the lamps of the shops hang.</summary>
+    public readonly List<Vector3> Rooms = [];
     readonly Dictionary<int, (int Heap, int Slot)[]> _more = [];
     readonly Dictionary<string, (Mesh[] Parts, Vector3 Size)> _goods = [];
 
@@ -86,12 +88,18 @@ int Put(string name, float x, float z, float yaw, float mass) => Thing(name, P(x
     }
 
     /// <summary>The sales floor of a shop. u runs along the front, v goes back from it.</summary>
-    void Stocked(Vector3 at, Vector3 x, Vector3 n, float width, float depth, int floors, int trade, int shell)
+    void Stocked(Vector3 at, Vector3 x, Vector3 n, float width, float depth, int floors, int trade, int shell, float light)
     {
         var q = Axes(x, Vector3.UnitY); Vector3 P(float u, float back, float y = .09f) => at + x * u - n * back + Vector3.UnitY * y; Quaternion Face(float yaw) => q * Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); const float left = PI / 2, right = -PI / 2;
         void Put(string name, float u, float back, float yaw, float mass) => Thing(name, P(u, back), Face(yaw), mass);
         void Table(float u, float back) { Put("marble-bistro-table", u, back, 0, 18); Put("bentwood-cafe-chair", u - .62f, back + .1f, left, 5); Put("bentwood-cafe-chair", u + .62f, back - .1f, right, 5); }
-        int first = Pieces.Count; Skin(P(width - .3f, depth * .68f, .1f), -x * (width - .6f), Vector3.UnitY * 3.5f, .09f, Stuff.Drywall, Papers[Dice.Pick(Papers.Length)], 1500, 260, (u, v) => !(v < 2.1f && Abs(u - width * .7f) < .55f), 1.3f, 3, 2); for (int i = first; i < Pieces.Count; i++) Pieces.All[i].Inside = true;
+        int first = Pieces.Count; Skin(P(.3f, depth * .68f, .1f), x * (width - .6f), Vector3.UnitY * 3.5f, .09f, Stuff.Drywall, Papers[Dice.Pick(Papers.Length)], 1500, 260, (u, v) => !(v < 2.1f && Abs(u - width * .7f) < .55f), 1.3f, 3, 2); for (int i = first; i < Pieces.Count; i++) Pieces.All[i].Inside = true;
+        // Plaster on the side walls, a ceiling, and lamps where there is power.
+        int plaster = Pieces.Count; var paper = Papers[Dice.Pick(Papers.Length)]; float room = depth * .68f - .2f;
+        Skin(P(.27f, .2f, .1f), -n * (room - .2f), Vector3.UnitY * 3.4f, .03f, Stuff.Drywall, paper, 1500, 260, null, 2.2f, 2, 1); Skin(P(width - .27f, room, .1f), n * (room - .2f), Vector3.UnitY * 3.4f, .03f, Stuff.Drywall, paper, 1500, 260, null, 2.2f, 2, 1);
+        Skin(P(width - .27f, .2f, 3.5f), -x * (width - .54f), -n * (room - .2f), .03f, Stuff.Drywall, new(.95f, .95f, .92f, 1), 1500, 200, null, 2.2f, 2, 1, (_, _) => first); for (int i = plaster; i < Pieces.Count; i++) Pieces.All[i].Inside = true;
+        if (light > 0) for (float u = width * .25f; u < width; u += width * .25f) for (float back = 1.6f; back < room; back += 2.6f) Lamp(P(u, back, 3.42f), q, new(.16f, .05f, 1.1f), new(1, .86f, .66f), -5);
+        if (light > 0) Rooms.Add(P(width * .5f, .5f, 3.2f));
         switch (trade % 4)
         {
             case 0:

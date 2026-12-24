@@ -231,6 +231,9 @@
       "textures": {
         "gas": "3d"
       }
+    },
+    "clear": {
+      "source": "clear.glsl"
     }
   },
   "license": "Original shader functions by the project authors, MIT"

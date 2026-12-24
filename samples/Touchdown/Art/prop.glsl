@@ -17,7 +17,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // Spray from the road sits low and behind the wheels, and dust settles on what faces up. Rain has washed runs into it.
     float low = exp(-max(i.position.y - .15, 0.) * 2.1);
     float run = smoothstep(.35, .75, texture(grunge, vec2((q.x + q.z) * 5., q.y * .5)).g);
-    float dirt = sort.x == 2. ? i.instance.a * .5 * a.r : i.instance.a * (low * (.45 + .9 * a.r) + .42 * smoothstep(.3, .8, a.r) * mix(1., .45, run * upright) + .35 * smoothstep(.45, .85, b.b) + .25 * level * b.r);
+    float dirt = sort.x == 2. ? i.instance.a * .5 * a.r : i.instance.a * (low * (.45 + .9 * a.r) + .20 * smoothstep(.3, .8, a.r) * mix(1., .45, run * upright) + .16 * smoothstep(.45, .85, b.b) + .14 * level * b.r);
     dirt = clamp(dirt, 0., 1.);
     base = mix(base, vec3(.120, .098, .073) * (.6 + .7 * b.r), dirt * (glass ? .55 : .8));
     rough = mix(rough, .88, dirt * (glass ? .5 : 1.));

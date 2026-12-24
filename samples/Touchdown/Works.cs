@@ -122,7 +122,7 @@ public sealed partial class Works
     public int Lamp(Vector3 at, Quaternion turn, Vector3 size, Vector3 color, float glow) => Place(Smooth, Stuff.Lamp, at, turn, size, size, 1, Never, -1, new(color, glow), default);
 
     /// <summary>A window with frame and glass in an opening whose middle and size are given on the wall.</summary>
-    public void Window(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 trim, Vector4 light, Stuff glass = Stuff.Glass, int support = -1)
+    public void Window(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 trim, Vector4 light, Stuff glass = Stuff.Clear, int support = -1)
     {
         var turn = Axes(x, y); var n = Vector3.Cross(Vector3.Normalize(x), Vector3.Normalize(y));
         int frame = Place(Frame, Stuff.Trim, at, turn, new(w, h, .11f), new(w, h, .1f), 18 * w * h, strength * 1.5f, support, trim, new(0, 0, at.Y, Dice.Next()));
@@ -320,10 +320,10 @@ public sealed partial class Works
             for (int i = 0; i < panes; i++)
             {
                 float u = a + w * (i + .5f) / panes, h = glassTop - .62f;
-                Glass(P(u, .62f + h * .5f, .16f), x, Y, w / panes - .07f, h, 1350 * hold, new(light * 1.5f, 1, .15f, 1), Stuff.Shop, -1);
+                Glass(P(u, .62f + h * .5f, .16f), x, Y, w / panes - .07f, h, 1350 * hold, new(light * 1.5f, 1, .15f, 2), Stuff.Clear, -1);
             }
         }
-        Glass(P(mid, 1.35f, .75f), x, Y, door - .2f, 2.1f, 1800 * hold, new(light * 1.2f, 1, .15f, 1), Stuff.Shop, -1);
+        Glass(P(mid, 1.35f, .75f), x, Y, door - .2f, 2.1f, 1800 * hold, new(light * 1.2f, 1, .15f, 2), Stuff.Clear, -1);
         for (int s = -1; s <= 1; s += 2) { Beam(P(mid + s * door * .46f, .1f, .74f), P(mid + s * door * .46f, 2.5f, .74f), .09f, .06f, Stuff.Trim, 3000 * hold, -1, x, trim, false); Block(P(mid + s * (door * .5f + .06f), 1.5f, .45f), new(.06f, 2.9f, .6f), q, Stuff.Trim, 3300 * hold, -1, trim); }
         Beam(P(mid - door * .5f, 2.48f, .74f), P(mid + door * .5f, 2.48f, .74f), .1f, .07f, Stuff.Trim, 3000 * hold, -1, Y, trim, false);
         Block(P(width * .5f, glassTop + .04f, .13f), new(front, .1f, .16f), q, Stuff.Trim, 3000 * hold, -1, trim);
@@ -341,7 +341,7 @@ public sealed partial class Works
                 Block(P(u + w / stripes * .5f, glassTop + .1f, -.05f) + down * 1.5f - Y * .11f, new(w / stripes, .24f, .01f), q, Stuff.Trim, 900 * hold, k, c, 90);
             }
         }
-        Stocked(at, x, n, width, depth, floors, trade, first);
+        Stocked(at, x, n, width, depth, floors, trade, first, light);
         int id = Building; Building = 0; BraceShop(first, id, at, x, n, width, depth, floors, top, hold); return id;
     }
 

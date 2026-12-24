@@ -90,6 +90,8 @@ public sealed class Props(Look look)
                     else if (!glass) factors = factors with { Roughness = Max(factors.Roughness, .34f) };
                     if (lens && glow > 0) factors = factors with { Emissive = new Vector3(1, .92f, .78f) * glow };
                     else if (m.Contains("lamp_red") && glow > 0) factors = factors with { Emissive = new Vector3(1, .03f, .02f) * glow * .16f };
+                    // The lamp's own picture shows where it shines.
+                    if (glow > 0 && factors.Emissive != Vector3.Zero && maps?.BaseColor != null) { maps = maps with { Emissive = maps.BaseColor }; factors = factors with { Emissive = factors.Emissive * 5 }; }
                     shading = look.Named("prop", factors).With("sort", new Vector4(painted ? 1 : glass ? 3 : 0, 1, 0, 0));
                 }
                 _heaps.Add((part with { Passes = glass && clear && !leafy ? RenderPass.Transparent : part.Passes, Mesh = new(source.Vertices, source.Indices) { Shading = shading, Maps = maps ?? new SurfaceMaps(), Uv1 = source.Uv1 } }, [], [])); list.Add(_heaps.Count - 1);

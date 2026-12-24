@@ -76,7 +76,7 @@ public sealed partial class Pieces
         s.Down = true; var parts = s.Parts.Where(i => All[i].State == Mode.Held).ToList(); if (parts.Count == 0) return;
         var b = Buildings[s.Building]; b.Broken += parts.Count; Buildings[s.Building] = b;
         // The panes go first.
-        foreach (int i in parts) if ((Stuff)All[i].Look is Stuff.Glass or Stuff.Shop) Break(i, storm, t);
+        foreach (int i in parts) if ((Stuff)All[i].Look is Stuff.Glass or Stuff.Shop or Stuff.Clear) Break(i, storm, t);
         parts.RemoveAll(i => All[i].State != Mode.Held); if (parts.Count == 0) return;
         var (middle, half, mass) = Extent(parts, s.Rest);
         var body = new Body { At = middle, Was = middle, Turn = s.Rest, Turned = s.Rest, Half = half, Mass = mass, Kind = s.Kind, Free = drop || s.Kind == Frame.Whole, Seed = s.Id }; Temper(body); Bodies.Add(body);

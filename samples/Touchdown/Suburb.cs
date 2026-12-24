@@ -37,7 +37,7 @@ public sealed class Suburb : Set
             int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Dice.In(.9f, 1.25f), fine, i % 6 == 2);
             var ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var side = Vector3.Cross(Vector3.UnitY, ahead); var drive = new Vector3(x, 0, z) + side * (l * .5f + 2.2f) + ahead * (d * .5f - 1);
             float reach = 11; if (Abs(ahead.Z) > .5f) Land(drive.X - 1.6f, Min(drive.Z, drive.Z + ahead.Z * reach), drive.X + 1.6f, Max(drive.Z, drive.Z + ahead.Z * reach), 1.5f, walk, (_, _) => .085f, (_, _) => new(.35f, 0, 0, .2f));
-            string[] cars = ["suv.1", "classic-coupe.1", "family-minivan.2", "pickup-truck.0", "hatchback.1", "estate-car.1"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(6)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
+            string[] cars = ["offroad-1967.2", "coupe-1971.2", "van-1992.2", "pickup-1989.2", "sedan-1988.2", "wagon-1984.2"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(6)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
             // Foundation shrubs, and a path to the porch.
             for (int k = 0; k < (fine ? 5 : 2); k++) Tree("hazel-shrub.0", new Vector3(x, .05f, z) + side * Dice.In(-l * .5f, l * .5f) + ahead * (d * .5f + Dice.In(.7f, 1.2f)), Dice.In(.35f, .7f), new Vector3(.6f, .72f, .45f));
         }
@@ -59,7 +59,7 @@ public sealed class Suburb : Set
         Far.Church(new(96, 0, -232), .2f); Far.Tower(new(176, 0, -330)); Far.Elevator(new(300, 0, -560), .3f); Free = static (_, _) => true; Centre(new(210, 0, -400), 12, 190); Woods(-900, 900, -790, 260, 420);
         Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(R - W - 2.9f, .05f, 34 - i * 32.4f), -Vector3.UnitZ); if (last != null) Wires(last, ties, 14); last = ties; }
         Works.Pole(Spark - new Vector3(-.2f, 1.1f, .3f), Spark - new Vector3(-.2f, .15f, .3f), .5f, Stuff.Tank, Works.Never, -1, new(.55f, .58f, .58f, 1));
-        Car("suv.1", new(R + 1.9f, .05f, -24), PI); Car("family-sedan.1", new(R + 1.9f, .05f, -36), PI); Car("pickup-truck.0", new(R - 1.7f, .05f, -2), 0); Car("family-sedan.1", new(-22, .05f, 11.8f), PI / 2);
+        Car("wagon-1984.2", new(R + 1.9f, .05f, -24), PI); Car("sedan-1988.2", new(R + 1.9f, .05f, -36), PI); Car("pickup-1989.2", new(R - 1.7f, .05f, -2), 0); Car("sedan-1988.2", new(-22, .05f, 11.8f), PI / 2);
         // Picket fences between the gardens.
         for (int i = 0; i < 5; i++) for (float z = -13; z > -26; z -= .22f) { float x = -5.6f - i * 21; if (i < 2 || Dice.Next() < .5f) Works.Beam(new(x, .05f, z), new(x, 1.15f, z), .09f, .02f, Stuff.Trim, 1500, -1, Vector3.UnitZ, null, false); }
         Puffs.Fill(new(0, 22, -40), new(80, 24, 80), 2600); Puffs.Rain(900);

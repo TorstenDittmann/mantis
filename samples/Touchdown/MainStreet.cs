@@ -46,10 +46,10 @@ public sealed class MainStreet : Set
             (8.5f, 1, Stuff.PaintedBrick, new(.24f, .42f, .40f), Sheet.Bakery, new(.45f, .3f, .1f), true),
             (9, 2, Stuff.Brick, new(.8f, .8f, .78f), Sheet.Bank, new(.1f, .1f, .3f), false),
         ];
-        float zl = 13; foreach (var s in left.Take(3)) { Works.Shop(new(-Walk, .14f, zl), -Vector3.UnitZ, s.W, 13, s.F, s.B, s.Trim, s.Sign, s.Cloth, 1.35f, 1, s.Awning, s.F + (int)s.W); zl -= s.W + .05f; }
-        zl = -38; foreach (var s in left.Skip(3).Concat(left).Take(6)) { Works.Shop(new(-Walk, .14f, zl), -Vector3.UnitZ, s.W, 12, s.F, s.B, s.Trim * .9f, s.Sign, s.Cloth, 1.2f, 1, s.Awning, s.F + (int)s.W); zl -= s.W + .05f; }
-        float zr = 12; foreach (var s in right.Take(4)) { Works.Shop(new(Walk, .14f, zr - s.W), Vector3.UnitZ, s.W, 13, s.F, s.B, s.Trim, s.Sign, s.Cloth, 1.35f, 1, s.Awning, s.F + (int)s.W); zr -= s.W + .05f; }
-        zr = -38; foreach (var s in right.Reverse().Concat(right).Take(6)) { Works.Shop(new(Walk, .14f, zr - s.W), Vector3.UnitZ, s.W, 12, s.F, s.B, s.Trim * 1.1f, s.Sign, s.Cloth, 1.2f, 1, s.Awning, s.F + (int)s.W); zr -= s.W + .05f; }
+        float zl = 13; int kind = 0; foreach (var s in left.Take(3)) { Works.Shop(new(-Walk, .14f, zl), -Vector3.UnitZ, s.W, 13, s.F, s.B, s.Trim, s.Sign, s.Cloth, 1.35f, 1, s.Awning, "032"[kind++] - '0'); zl -= s.W + .05f; }
+        zl = -38; kind = 0; foreach (var s in left.Skip(3).Concat(left).Take(6)) { Works.Shop(new(-Walk, .14f, zl), -Vector3.UnitZ, s.W, 12, s.F, s.B, s.Trim * .9f, s.Sign, s.Cloth, 1.2f, 1, s.Awning, "303232"[kind++] - '0'); zl -= s.W + .05f; }
+        float zr = 12; kind = 0; foreach (var s in right.Take(4)) { Works.Shop(new(Walk, .14f, zr - s.W), Vector3.UnitZ, s.W, 13, s.F, s.B, s.Trim, s.Sign, s.Cloth, 1.35f, 1, s.Awning, "0313"[kind++] - '0'); zr -= s.W + .05f; }
+        zr = -38; kind = 0; foreach (var s in right.Reverse().Concat(right).Take(6)) { Works.Shop(new(Walk, .14f, zr - s.W), Vector3.UnitZ, s.W, 12, s.F, s.B, s.Trim * 1.1f, s.Sign, s.Cloth, 1.2f, 1, s.Awning, "313003"[kind++] - '0'); zr -= s.W + .05f; }
 
         // Neon, hung out over the pavement on brackets so that it reads along the street.
         Neon(new(Walk - 1.3f, 5.6f, -5.6f), 1.35f, 5.4f, Sheet.Hotel, 3100); Neon(new(-Walk + 1.55f, 4.55f, -8.2f), 2.6f, 1.33f, Sheet.Diner, 2300);
@@ -68,11 +68,11 @@ public sealed class MainStreet : Set
             foreach (int k in (int[])[8, 15]) Signal(rope, k);
         }
         // Parked and left: headlamps still on.
-        Props.Add("pickup-truck.0", Turned(new(-2.05f, .06f, -9.5f), .02f), new(.27f, .020f, .014f), .75f, "hero", 9);
+        Props.Add("pickup-1985.0", Turned(new(-2.05f, .06f, -9.5f), .02f), new(.27f, .020f, .014f), .75f, "hero", 9);
         _pickup = new() { At = new(0, -90, 0), Free = false };
-        Props.Add("suv.0", Turned(new(4.35f, .02f, -4.5f), PI), new(.30f, .32f, .31f), .9f); Props.Add("family-sedan.1", Turned(new(-4.45f, .02f, -19.5f), .03f), new(.42f, .43f, .43f), .8f);
-        Props.Add("family-minivan.2", Turned(new(4.4f, .02f, -17.5f), PI - .04f), new(.20f, .23f, .20f), .8f); Props.Add("delivery-van.1", Turned(new(-4.4f, .02f, -48), .05f), new(.72f, .72f, .70f), .9f);
-        Props.Add("estate-car.1", Turned(new(2.0f, .06f, -58), PI + .5f), new(.30f, .29f, .27f), .7f, "lit", 9); Props.Add("classic-coupe.1", Turned(new(4.5f, .02f, -66), PI), new(.06f, .10f, .08f), .8f);
+        Props.Add("wagon-1984.0", Turned(new(4.35f, .02f, -4.5f), PI), new(.055f, .10f, .105f), .9f); Props.Add("sedan-1980.0", Turned(new(-4.45f, .02f, -19.5f), .03f), new(.42f, .43f, .43f), .8f);
+        Props.Add("van-1992.0", Turned(new(4.4f, .02f, -17.5f), PI - .04f), new(.20f, .23f, .20f), .8f); Props.Add("box-truck-1995.2", Turned(new(-4.4f, .02f, -48), .05f), new(.72f, .72f, .70f), .9f);
+        Props.Add("police-1980.2", Turned(new(2.0f, .06f, -58), PI + .5f), new(.30f, .29f, .27f), .7f, "lit", 9); Props.Add("coupe-1971.2", Turned(new(4.5f, .02f, -66), PI), new(.06f, .10f, .08f), .8f);
         // Street furniture.
         Props.Add("fire-hydrant.0", Turned(new(-6.35f, .14f, -1.5f), 1.4f), Vector3.One, .5f); Props.Add("mailbox.0", Turned(new(6.7f, .14f, 2.6f), -PI / 2), Vector3.One, .5f);
         Props.Add("dumpster.1", Turned(new(12, .02f, -31), .3f), Vector3.One, .8f);
@@ -167,7 +167,7 @@ public sealed class MainStreet : Set
     {
         void Glow(Vector3 at, Vector3 c, float range) { if (Power > .02f) lights.Add(LocalLight.Point(at, c * Power, range)); }
         Glow(new(Walk - 2.6f, 5.4f, -5.2f), new Vector3(1, .30f, .08f) * 9, 13); Glow(new(-Walk + 3, 4.4f, -7.4f), new Vector3(1, .13f, .08f) * 9, 12); Glow(new(Walk - 3.2f, 4.2f, -19.4f), new Vector3(.12f, 1, .45f) * 7, 11);
-        for (int i = 0; i < 5; i++) for (int s = -1; s <= 1; s += 2) Glow(new(s * (Walk - 1), 1.8f, 7 - i * 9.5f), new Vector3(1, .74f, .46f) * 3.2f, 7);
+        if (Power > .02f) foreach (var at in Works.Rooms.Where(r => r.Z < 4).OrderByDescending(r => r.Z).Take(12)) lights.Add(LocalLight.Spot(at, new Vector3(1, .80f, .58f) * 190 * Power, 14, Vector3.Normalize(new(MathF.Sign(at.X), -.22f, 0)), 1.0f, 1.5f));
         float burst = t < Blast - .6f ? 0 : t < Blast ? 6 * Max(0, Sin(t * 130)) : 170 * Exp(-(t - Blast) * 7) + 12 * Exp(-(t - Blast) * 1.4f) * (.6f + .4f * Sin(t * 77));
         if (burst > .2f) lights.Add(LocalLight.Point(Transformer + new Vector3(-.5f, .4f, .6f), new Vector3(.75f, .88f, 1) * burst * 2, 60, true));
         for (int s = -1; s <= 1; s += 2) lights.Add(LocalLight.Spot(new(-2.05f + s * .72f, .95f, -6.9f), new Vector3(1, .92f, .78f) * 11, 42, new(s * .02f, -.03f, 1), .02f, .5f));

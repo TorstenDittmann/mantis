@@ -54,7 +54,7 @@ What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups
 
 [Works.cs](Works.cs) builds houses and shops from plates that are cracked in advance. [Kit.cs](Kit.cs) cuts each plate into ragged shards that fit together, so a wall shows no seam until it breaks. [Look.cs](Look.cs) and [solid.glsl](Art/solid.glsl) lay scanned materials over whole walls and add streaks, bare edges and rain.
 
-[Rooms.cs](Rooms.cs) puts inner walls, floors and furniture into the houses and goods into the shops. Each thing is a loose piece that stands on the floor under it. The rooms shelter it until the walls or the roof have gone. A shop front is a section of its own that carries the wall above, so it goes down with the building.
+[Rooms.cs](Rooms.cs) puts inner walls, floors and furniture into the houses and goods into the shops. Each thing is a loose piece that stands on the floor under it. The rooms shelter it until the walls or the roof have gone. Window glass is clear, so the rooms and their lamps show from the street. A shop front is a section of its own that carries the wall above, so it goes down with the building.
 
 [Flood.cs](Flood.cs) is the water of the tower. It solves the shallow-water equations on a grid of 40-centimetre cells, three times per tick: the heap collapses, a wave runs ahead of it, grass brakes it and kerbs and houses steer it. The water pushes the parked cars. Sheets of water that the burst and the front of the wave throw up fly on their own and fall back in. [flood.glsl](Art/flood.glsl) draws the surface with mud and foam that travel with the current.
 
