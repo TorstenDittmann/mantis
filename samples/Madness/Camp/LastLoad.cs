@@ -11,7 +11,7 @@ namespace MantisProject;
 /// over ice too fast, and the dogs that got loose want to tear at what lies on it.
 /// </summary>
 /// <param name="way">Points to pass. The last one is the end.</param>
-internal sealed class Haul(Vector3[] way) : Role
+internal sealed class LastLoad(Vector3[] way) : Role
 {
     public const float Shout = 9;
     /// <summary>One loose dog, and how often it has been frightened.</summary>
