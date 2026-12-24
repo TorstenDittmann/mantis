@@ -1,5 +1,6 @@
 using System.Numerics;
 using Mantis.Core;
+using System.Runtime.CompilerServices;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -13,7 +14,7 @@ internal enum PlaneLook { Whole, Light, Flown, WreckLeft, WreckNose, Buried }
 /// </summary>
 internal static class Planes
 {
-    // Grey boxes from corner to corner, until the metal is there.
+    // What it is to bump into: boxes from corner to corner.
     private static readonly (Vector3 Low, Vector3 High, float Shade)[] Hull =
     [
         (new(-1.1f, -1.05f, -2.9f), new(1.1f, -.95f, 3.6f), .30f), (new(-1.1f, 1.0f, -3.2f), new(1.1f, 1.1f, 3.6f), .36f), // Floor and roof.
@@ -27,16 +28,29 @@ internal static class Planes
         (new(-2.45f, -2.35f, -2.8f), new(-1.75f, -2.25f, .7f), .3f), (new(1.75f, -2.35f, -2.8f), new(2.45f, -2.25f, .7f), .3f), (new(-2.15f, -2.25f, -1.2f), new(-2.05f, 1.1f, -1.0f), .2f), (new(2.05f, -2.25f, -1.2f), new(2.15f, 1.1f, -1.0f), .2f), (new(-.1f, -1.25f, 7.2f), new(.1f, 0, 8.0f), .2f), // Skis.
     ];
     /// <summary>The middle of each propeller: nose, left, right.</summary>
-    public static readonly Vector3[] Propellers = [new(0, 0, -7.62f), new(-4.2f, 0, -4.12f), new(4.2f, 0, -4.12f)];
-    private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, .4f, .5f) };
+    public static readonly Vector3[] Propellers = [new(0, -.25f, -7.36f), new(-4.2f, 0, -4.12f), new(4.2f, 0, -4.12f)];
+    private static readonly Dictionary<PlaneLook, (Mesh Body, Mesh Glass)> Built = []; private static readonly Dictionary<string, Mesh> Parts = [];
+    /// <summary>The surface function of everything but the glass.</summary>
+    /// <param name="cold">Rime, snow on top, how far the wind has polished it, light of the dials.</param>
+    public static ShaderMaterial Skin(Vector4 cold, Vector4 weather) => Stock.Core.Surface("flight_skin").CreateMaterial(new PbrMaterial(Vector4.One, 1, 1), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.None }).With("cold", cold).With("storm", weather);
+    public static ShaderMaterial Glass(Vector4 frost) => Stock.Core.Surface("flight_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { TranslucencyDepth = .1f }, new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None }).With("frost", frost);
+    private static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
+
+    private static (Mesh Body, Mesh Glass) Build(PlaneLook look)
+    {
+        if (Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose, wreck = !left || !nose;
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); Airframe.Fittings(smith, Stock.Core.Font("story_text")); Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; }
+        return Built[look] = (smith.Done(Skin(look switch { PlaneLook.Flown => new(.12f, 0, .1f, 0), PlaneLook.Buried => new(.9f, 1, .2f, 0), _ when wreck => new(.35f, .8f, 1, 0), _ => new(.35f, .35f, .15f, 0) }, new(.3f, .954f, wreck ? .2f : .45f, 0))), Airframe.Glass(Glass(new(look == PlaneLook.Flown ? .3f : .8f, 0, 1, 0)), wreck));
+    }
 
     /// <summary>Draw one at a transform.</summary>
     /// <param name="turns">How often each propeller has turned, or null for a plane that stands.</param>
     public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null)
     {
-        var parts = new List<Instance>(); foreach (var (low, high, shade) in Hull) { if (look == PlaneLook.WreckLeft && high.X < -1.7f || look == PlaneLook.WreckNose && high.Z < -5.4f) continue; parts.Add(new(Matrix4x4.CreateScale(high - low) * Matrix4x4.CreateTranslation((low + high) / 2) * at, new(shade, shade * 1.02f, shade * 1.06f, 1))); }
-        for (int i = 0; i < 3; i++) if (look != PlaneLook.WreckNose || i > 0) for (int b = 0; b < 2; b++) parts.Add(new(Matrix4x4.CreateScale(2.9f, .22f, .05f) * Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, new(.12f, .10f, .08f, 1)));
-        scene.Batches.Add(new(Block, [.. parts]) { Id = "plane" });
+        var (body, glass) = Build(look); scene.Batches.Add(new(body, [new(at, Vector4.One)]) { Id = "plane" });
+        var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
+        scene.Batches.Add(new(blades, [.. spin]) { Id = "propellers" }); scene.Batches.Add(new(glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
     }
 
     /// <summary>A transform for a plane that stands on snow at a point between its skis, its nose to a side.</summary>
@@ -48,5 +62,12 @@ internal static class Planes
     {
         var turn = Exact.Mul(Exact.Turn(Vector3.UnitY, -yaw), Exact.Turn(Vector3.UnitX, Plane.Standing)); var middle = snow + new Vector3(0, 2.35f, 0);
         foreach (var (low, high, _) in Hull) { if (look == PlaneLook.WreckLeft && high.X < -1.7f || look == PlaneLook.WreckNose && high.Z < -5.4f) continue; var half = Exact.Scale(high - low, .5f); level.Solid([RigidShape.Box(half)], middle + Exact.Rotate(Exact.Scale(low + high, .5f), turn), turn, Stuff.Metal); }
+    }
+
+    [ModuleInitializer]
+    internal static void Shows()
+    {
+        foreach (var look in Enum.GetValues<PlaneLook>()) Show.Add("plane-" + look.ToString().ToLowerInvariant(), (scene, _) => Draw(scene, Standing(default, 0), look), 9);
+        Show.Add("engine", (scene, _) => scene.Batches.Add(new(Part("engine", s => Airframe.Engine(s, true), Skin(new(.1f, 0, .1f, 0), new(.3f, .954f, .4f, 0))), [new(Matrix4x4.CreateTranslation(0, .8f, 0), Vector4.One)])), 1.6f);
     }
 }

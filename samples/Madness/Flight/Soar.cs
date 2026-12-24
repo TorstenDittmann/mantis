@@ -7,7 +7,7 @@ namespace MantisProject;
 
 /// <summary>
 /// Flight along a route by itself, for a body without a plane: the old thing that remembers its way home. The player only looks around.
-/// Real wings for it are ready in <see cref="Wing"/> and <see cref="Aloft"/>. The role ends in <see cref="Walk"/> at the last point.
+/// Real wings for it are ready in <see cref="Airfoil"/> and <see cref="Aloft"/>. The role ends in <see cref="Walk"/> at the last point.
 /// </summary>
 /// <param name="route">Where it goes, in metres.</param>
 /// <param name="speed">In metres per second.</param>

@@ -24,14 +24,14 @@ internal sealed class Engine
 /// A plane with three engines on skis, as a body in the air. The stick asks for a bank and a pull, and the wings give what speed and air allow: too slow
 /// and they stall, too high and nothing is left to climb with. It has weight, so it answers late.
 /// </summary>
-internal sealed class Plane(Wing wing, Aloft air)
+internal sealed class Plane(Airfoil wing, Aloft air)
 {
     /// <summary>Where the skis and the tail touch, seen from the middle of its weight.</summary>
     public static readonly Vector3[] Feet = [new(-2.1f, -2.35f, -1.1f), new(2.1f, -2.35f, -1.1f), new(0, -1.25f, 7.6f)];
     /// <summary>How far its nose points up while it stands.</summary>
     public const float Standing = .1255f;
 
-    public Wing Wing { get; } = wing; public Aloft Air { get; } = air;
+    public Airfoil Wing { get; } = wing; public Aloft Air { get; } = air;
     public Vector3 At { get; set; } public Vector3 Velocity { get; set; } public Quaternion Turn { get; set; } = Quaternion.Identity;
     /// <summary>Turning about right, up and back, in radians per second, as the plane sees it.</summary>
     public Vector3 Spin { get; set; }
@@ -71,7 +71,7 @@ internal sealed class Plane(Wing wing, Aloft air)
     /// <summary>Put it somewhere, in flight or on its skis.</summary>
     public void Place(Vector3 at, double heading, float speed, float climb, Terrain? ground)
     {
-        At = at; bool stands = speed < 1; Turn = Exact.Mul(Exact.Turn(Vector3.UnitY, -heading), Exact.Turn(Vector3.UnitX, stands ? Standing : climb + Wing.Level)); var way = Exact.Direction(heading, climb); Velocity = Exact.Scale(way, speed); Spin = default; Speed = speed; Thick = Air.Thick(at.Y);
+        At = at; bool stands = speed < 1; Turn = Exact.Mul(Exact.Turn(Vector3.UnitY, -heading), Exact.Turn(Vector3.UnitX, stands ? Standing : climb + Airfoil.Level)); var way = Exact.Direction(heading, climb); Velocity = Exact.Scale(way, speed); Spin = default; Speed = speed; Thick = Air.Thick(at.Y);
         if (ground != null && stands) At = At with { Y = ground.Height(at.X, at.Z) + 2.2f }; Look(); foreach (var e in Engines) e.Rate = e.Runs ? 12 : 0;
     }
 
@@ -82,12 +82,12 @@ internal sealed class Plane(Wing wing, Aloft air)
 
     public void Tick(Terrain? ground, bool safe = false)
     {
-        const float dt = World.Dt, G = Wing.Gravity; Thick = Air.Thick(At.Y); Wind = Air.Wind(ground, At); if (Grounded && Exact.Length(Velocity) < 3) Wind = Exact.Scale(Wind, .3f);
+        const float dt = World.Dt, G = Airfoil.Gravity; Thick = Air.Thick(At.Y); Wind = Air.Wind(ground, At); if (Grounded && Exact.Length(Velocity) < 3) Wind = Exact.Scale(Wind, .3f);
         var up = Exact.Rotate(Vector3.UnitY, Turn); var right = Exact.Rotate(Vector3.UnitX, Turn); var ahead = Ahead; var wind = Velocity - Wind; Speed = MathF.Max(0, Exact.Dot(wind, ahead)); float press = MathF.Min(2.2f, Wing.Press(Speed, Thick)), grip = MathF.Sqrt(press);
         Run(dt);
 
         // ---- Forces, in metres per second squared
-        var force = Wing.Pull(Velocity, Wind, Turn, Thick, out float angle, ice: Ice); Angle = angle; float edge = Wing.Stall * (1 - .3f * Ice); Stalled = Speed > 6 && angle > edge && !Grounded; float shudder = Grounded ? 0 : Math.Clamp((angle - edge * .72f) / (edge * .3f), 0, 1); Shudder += (shudder - Shudder) * .15f;
+        var force = Wing.Pull(Velocity, Wind, Turn, Thick, out float angle, ice: Ice); Angle = angle; float edge = Airfoil.Stall * (1 - .3f * Ice); Stalled = Speed > 6 && angle > edge && !Grounded; float shudder = Grounded ? 0 : Math.Clamp((angle - edge * .72f) / (edge * .3f), 0, 1); Shudder += (shudder - Shudder) * .15f;
         // Full power climbs well at the height of the camp and only just holds the plane at its ceiling.
         float rest = Math.Clamp((Ceiling - Air.Above(At.Y)) / 4200, -.5f, 1.1f), full = G * (1 / Wing.Glide + .17f * rest); force += Exact.Scale(ahead, full * Give * MathF.Min(1.9f, 1.95f - .95f * Speed / Wing.Cruise));
         // Idle propellers are three brakes.
@@ -97,7 +97,7 @@ internal sealed class Plane(Wing wing, Aloft air)
         var spin = Spin; float bankNow = MathF.Sqrt(MathF.Max(0, 1 - right.Y * right.Y)), climb = Speed > 5 ? Math.Clamp(wind.Y / MathF.Max(5, Exact.Length(wind)), -.9f, .9f) : 0;
         // Hands off, it keeps its way. A pull asks for up to nearly two weights.
         float hold = MathF.Sqrt(1 - climb * climb) / MathF.Max(.42f, MathF.Abs(up.Y)), want = (up.Y < 0 ? .3f : hold) + (Pull > 0 ? Pull * 1.0f : Pull * .9f), most = float.Lerp(.140f, edge * 1.12f, Math.Clamp(Pull, 0, 1));
-        float aim = Math.Clamp(Wing.Angle(want / MathF.Max(.12f, press)), -.16f, most), path = Speed > 8 ? (Exact.Dot(force, up) - G * up.Y) / Speed : 0, torn = Stalled ? .35f : 1;
+        float aim = Math.Clamp(Airfoil.Angle(want / MathF.Max(.12f, press)), -.16f, most), path = Speed > 8 ? (Exact.Dot(force, up) - G * up.Y) / Speed : 0, torn = Stalled ? .35f : 1;
         spin.X += ((press * 14 * (aim - angle)) * Obeys + 4.2f * grip * (path - spin.X) - (Stalled ? 1.1f : 0)) * dt;
         float bank = (float)Aloft.Arc(-right.Y, bankNow), over = Bank * .98f - (up.Y < 0 ? MathF.CopySign(1.4f, bank) : bank), roll = Math.Clamp(over * 1.5f, -.75f, .75f) * MathF.Min(1.1f, grip) * torn * Obeys * (1 - .72f * Soft);
         spin.Z += (2.6f * MathF.Min(1.2f, grip) + .2f) * (-roll - spin.Z) * dt;

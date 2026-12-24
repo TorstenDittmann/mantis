@@ -77,7 +77,7 @@ internal sealed class Aloft(float sea)
 /// <summary>What air does to a wing, for everything that flies. Lift is counted in weights, so that size and mass never appear.</summary>
 /// <param name="Cruise">Metres per second at which the wing carries its weight comfortably, in air as thick as <see cref="Home"/>.</param>
 /// <param name="Glide">How many metres it glides for one that it sinks, at best.</param>
-internal readonly record struct Wing(float Cruise, float Glide = 10)
+internal readonly record struct Airfoil(float Cruise, float Glide = 10)
 {
     public const float Gravity = 9.81f, Home = .62f, Flat = .05f, Level = .044f;
     /// <summary>The angle in radians between wing and air at which the flow tears off.</summary>
