@@ -1,5 +1,6 @@
 // Exercise profile persistence through real exported WASM and SDL project hosts.
 // Usage: dotnet run tests/profile-smoke.cs -- [--desktop | --web]
+// CI input: Verify profile reload, backup recovery and replay isolation
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;

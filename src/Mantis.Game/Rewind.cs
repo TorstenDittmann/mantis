@@ -12,6 +12,7 @@ public sealed partial class GameSession
     private readonly List<Checkpoint> _between = [];
     // The input of each kept tick, at the tick modulo the length.
     private PlayerCommand[] _keptCommands = [];
+    private PartyCommand[] _keptParty = [];
     private GameInput[] _keptInputs = [];
     private long _rewindBytes;
     // Where play stopped for a replay.
@@ -55,13 +56,13 @@ public sealed partial class GameSession
     private bool CanTurnTime => _rewind != null && Game is IRewindableGame;
 
     // The answer of Step when the game took over the tick, or null to play it.
-    private bool? Direct(PlayerCommand command, GameInput input)
+    private bool? Direct(PlayerCommand command, GameInput input, PartyCommand party = default)
     {
         if (Game is not IRewindableGame game) return null;
         var time = Game.TimeControl;
         if (_rewind == null) StartRewind(game);
         if (_live != null && time.To >= _live.Timeline.Tick) EndReplay(game);
-        (time.Command, time.Input) = (command, input);
+        (time.Command, time.Input, time.Party) = (command, input, party);
         time.Clear();
         time.Directing = true;
         try { game.Direct(time); }
@@ -119,10 +120,11 @@ public sealed partial class GameSession
         settings.Validate();
         _rewind = settings;
         int count = settings.Ticks + settings.Interval;
-        long bytes = (long)count * (_commands != null ? Unsafe.SizeOf<PlayerCommand>() : Unsafe.SizeOf<GameInput>());
+        long bytes = (long)count * (_party != null ? Unsafe.SizeOf<PartyCommand>() : _commands != null ? Unsafe.SizeOf<PlayerCommand>() : Unsafe.SizeOf<GameInput>());
         if (bytes <= settings.MaxBytes)
         {
-            if (_commands != null) _keptCommands = new PlayerCommand[count];
+            if (_party != null) _keptParty = new PartyCommand[count];
+            else if (_commands != null) _keptCommands = new PlayerCommand[count];
             else _keptInputs = new GameInput[count];
             _rewindBytes = bytes;
             Keep(game);
@@ -136,6 +138,7 @@ public sealed partial class GameSession
         _kept.Clear();
         _between.Clear();
         _keptCommands = [];
+        _keptParty = [];
         _keptInputs = [];
         _live = null;
         _back = false;
@@ -146,7 +149,8 @@ public sealed partial class GameSession
     {
         if (_rewind is not { } settings || Game is not IRewindableGame game) return;
         int tick = Game.Tick;
-        if (_keptCommands.Length > 0) _keptCommands[tick % _keptCommands.Length] = LastCommand;
+        if (_keptParty.Length > 0) _keptParty[tick % _keptParty.Length] = LastParty;
+        else if (_keptCommands.Length > 0) _keptCommands[tick % _keptCommands.Length] = LastCommand;
         else if (_keptInputs.Length > 0) _keptInputs[tick % _keptInputs.Length] = LastInput;
         else return;
         if (tick % settings.Interval == 0) Keep(game);
@@ -192,8 +196,13 @@ public sealed partial class GameSession
     private bool RunAgain()
     {
         int tick = Game.Tick + 1;
-        return _commands != null ? Run(_keptCommands[tick % _keptCommands.Length], GameInput.None)
-            : Run(default, _keptInputs[tick % _keptInputs.Length]);
+        if (_party != null)
+        {
+            var party = _keptParty[tick % _keptParty.Length];
+            return Run(party.One, GameInput.None, party);
+        }
+        return _commands != null ? Run(_keptCommands[tick % _keptCommands.Length], GameInput.None, default)
+            : Run(default, _keptInputs[tick % _keptInputs.Length], default);
     }
 
     private void GoBack(IRewindableGame game, float speed)

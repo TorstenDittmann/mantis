@@ -8,10 +8,13 @@ namespace Mantis.Rendering;
 /// <param name="Haze">Extra haze in [0, 1] on top of clear air. It whitens the sky and reddens a low sun.</param>
 public readonly record struct SkyWeather(float Clouds = 0, float Haze = 0)
 {
+    /// <summary>Thunderstorm strength in [0, 1]. It makes the clouds of a <see cref="CloudLayer"/> taller and denser.</summary>
+    public float Storm { get; init; }
+
     /// <summary>The sky over a <see cref="WeatherTimeline"/> at one tick: clouds hide the sun its conditions take away.</summary>
     public static SkyWeather From(WeatherConditions c) => new(
         Math.Clamp(MathF.Max(1 - c.Sun, MathF.Max(c.Storm, MathF.Max(c.Rain, c.Snow))), 0, 1),
-        Math.Clamp(.3f * c.Rain + .5f * c.Snow, 0, 1));
+        Math.Clamp(.3f * c.Rain + .5f * c.Snow, 0, 1)) { Storm = Math.Clamp(c.Storm, 0, 1) };
 }
 
 /// <summary>Where on Earth and when a <see cref="DaySky"/> starts, and how bright its lights are.</summary>
@@ -140,6 +143,7 @@ public sealed class DaySky
         if (!(hours is >= 0 and <= 1e7)) throw new ArgumentOutOfRangeException(nameof(hours), "Expected hours in [0, 1e7].");
         if (!(weather.Clouds is >= 0 and <= 1) || !(weather.Haze is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(weather), "Expected clouds and haze in [0, 1].");
+        if (!(weather.Storm is >= 0 and <= 1)) throw new ArgumentOutOfRangeException(nameof(weather), "Expected a storm in [0, 1].");
         var (sun, moon, stars, lit) = Bodies(hours);
         float haze = MathF.Round(weather.Haze * 32) / 32;
         if (_air == null || _airHaze != haze) (_air, _airHaze) = (new AirModel(haze, Settings.Ground), haze);
@@ -148,17 +152,18 @@ public sealed class DaySky
         // A half moon sends far less than half the light of a full one.
         var moonGlow = Solve(ref _moon, moon, Settings.MoonColor, Settings.MoonIntensity, lit * lit);
         Ahead(hours, new(Elevation(sun), Elevation(moon)), haze);
-        var light = Balance(sunGlow, moonGlow, weather.Clouds);
+        var light = Balance(sunGlow, moonGlow, weather.Clouds, weather.Storm);
         var axis = light.Moonlit ? moon : sun;
 
         float key = Brightness(light.Covered * MathF.Max(axis.Y, .1f) + light.Sky);
-        float exposure = Math.Clamp(-MathF.Log2(MathF.Max(key, 1e-6f)) * Settings.Adaptation, -2, Settings.MaxExposure);
+        // The eye does not make up for all of the gloom under a storm.
+        float exposure = Math.Clamp(-MathF.Log2(MathF.Max(key, 1e-6f)) * Settings.Adaptation - .8f * weather.Storm, -2, Settings.MaxExposure);
         return new Frame(this, sunGlow, moonGlow)
         {
             Hours = hours, Weather = weather, SunDirection = sun, MoonDirection = moon, LightDirection = axis,
             Moonlit = light.Moonlit, MoonPhase = lit, ClearLight = light.Direct, SunLight = light.Covered, SkyLight = light.Sky,
             GroundLight = light.Ground, Overcast = light.Overcast, Cover = light.Cover, Exposure = exposure,
-            Environment = Reflect(sunGlow, moonGlow, lit, weather.Clouds, Brightness(light.Sky)),
+            Environment = Reflect(sunGlow, moonGlow, lit, weather, Brightness(light.Sky)),
             StarTurn = stars, StarLight = .03f * Settings.Stars * WeatherShelter.SmoothStep(4, 14, -Elevation(sun)),
             SunDisc = Vector3.Min(_air.Through(AirModel.Eye, MathF.Max(sun.Y, Lowest)), Vector3.One)
         };
@@ -170,7 +175,7 @@ public sealed class DaySky
     private static float Elevation(Vector3 axis) => MathF.Asin(Math.Clamp(axis.Y, -1, 1)) / Degree;
 
     // Share the light between the direct beam, the sky, the clouds and the ground.
-    private Light Balance(in Glow sun, in Glow moon, float clouds)
+    private Light Balance(in Glow sun, in Glow moon, float clouds, float storm)
     {
         // One directional light serves both bodies. The sun's light ends as its disc sets, and the moon's fades in after.
         bool moonlit = AirModel.Visible(AirModel.Eye, sun.Axis.Y) <= 0;
@@ -184,7 +189,8 @@ public sealed class DaySky
         var above = direct * height + clear;
         // Clouds pass about a third of the light that reaches them, almost without color. Their underside is three
         // times brighter overhead than at the horizon, which gives level ground 7/9 of the light of an even one.
-        var overcast = Vector3.Lerp(above, new(Brightness(above)), .8f) * (.35f * 9 / 7);
+        // The towers of a storm pass less than half as much.
+        var overcast = Vector3.Lerp(above, new(Brightness(above)), .8f) * (.35f * 9 / 7 * (1 - .6f * storm));
         float cover = WeatherShelter.SmoothStep(0, 1, clouds);
         var covered = direct * (1 - .98f * cover);
         var sky = Vector3.Lerp(clear, overcast * (7f / 9), cover);
@@ -289,20 +295,20 @@ public sealed class DaySky
     // The map holds the sky of the stored tables with the sun's azimuth at +X and a brightness of one. Everything in
     // it follows from the key, so the way a game reached a time does not show. Turn and scale it to the exact light.
     // Light adds up, so blend maps that were filtered before instead of filtering each new sky.
-    private EnvironmentLighting Reflect(in Glow sun, in Glow moon, float lit, float clouds, float level)
+    private EnvironmentLighting Reflect(in Glow sun, in Glow moon, float lit, SkyWeather weather, float level)
     {
         float azimuth = MathF.Atan2(sun.Axis.Z, sun.Axis.X), grid = Degree * MathF.Max(2 * Settings.Step, .5f);
         int turns = (int)MathF.Round(MathF.Tau / grid);
         int apart = (int)MathF.Round((MathF.Atan2(moon.Axis.Z, moon.Axis.X) - azimuth) / grid);
         apart = (apart % turns + turns) % turns;
-        var key = (sun.Table, moon.Table, apart, MathF.Round(lit * 128), MathF.Round(clouds * 64));
+        var key = (sun.Table, moon.Table, apart, MathF.Round(lit * 128), MathF.Round(weather.Clouds * 64), MathF.Round(weather.Storm * 64));
         if (!key.Equals(_environmentKey))
         {
             float phase = key.Item4 / 128;
             phase *= phase;
             var here = Stored(sun.Table, 0, Vector3.One, Settings.SunIntensity, 1);
             var there = Stored(moon.Table, apart * grid, Settings.MoonColor, Settings.MoonIntensity, phase);
-            var light = Balance(here, there, key.Item5 / 64);
+            var light = Balance(here, there, key.Item5 / 64, key.Item6 / 64);
             float unit = 1 / Brightness(light.Sky);
             var map = new Vector3[_tables.Shapes.Length];
             float open = 1 - light.Cover;
@@ -504,7 +510,7 @@ public sealed class DaySky
                 if (clouds != null)
                 {
                     // The layer draws and shades broken clouds itself. The even gray closes in behind it as they merge.
-                    clouds = clouds with { Coverage = Weather.Clouds };
+                    clouds = clouds.Under(Weather);
                     cover = WeatherShelter.SmoothStep(.6f, 1, Weather.Clouds);
                     scene.SunLight = ClearLight;
                 }

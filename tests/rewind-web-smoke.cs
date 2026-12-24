@@ -1,6 +1,7 @@
 // PLAY-16. Run a script with rewinds and replays on the CPU, then in WebAssembly, and rewind a live game in the browser's
 // own host. Both runtimes must agree on every bit, and going back must return to the state that the browser had before.
 // Usage: dotnet run tests/rewind-web-smoke.cs
+// CI motion: Repeat rewinds and replays in WebAssembly and rewind a live game in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;
@@ -61,7 +62,7 @@ return await Check.Run(async () =>
             const step = (held = 0, pressed = 0, x = 0) => game.AdvanceCommands(1, x, 0, 0, 0, 0, 0, 0, held, pressed, 0)
             const world = () => JSON.stringify(JSON.parse(game.Snapshot()).state.world)
             const wave = tick => Math.sin(tick) > 0 ? 1 : -1
-            game.ConfigureLive(0)
+            game.ConfigureLive(0, '')
             game.AudioOpen(48000, true)
             game.AudioEnable(true)
             const seen = [world()], fail = text => { throw Error(text) }

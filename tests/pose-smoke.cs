@@ -1,5 +1,6 @@
 // Check retained model transforms, immutable copies and GPU residency on SDL and the web.
 // Usage: dotnet run tests/pose-smoke.cs -- [--out NEW_DIRECTORY]
+// CI motion: Compare live pose revisions and shared instance uploads
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

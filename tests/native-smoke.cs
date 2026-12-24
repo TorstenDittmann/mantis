@@ -1,5 +1,6 @@
 // Exercise SDL_GPU with Lavapipe, first without a display and then in private Xvfb.
 // Usage: dotnet run tests/native-smoke.cs
+// CI input: Check rendered frames, wall edits and live keyboard play
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;

@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
+[Collection(nameof(AllocationTests))]
 public sealed class LightSceneTests
 {
     private static readonly Vector3 Low = new(-50), High = new(50);
@@ -211,9 +212,10 @@ public sealed class LightSceneTests
         var entries = Entries(crates.Bind(Paint(Geometry.Cube, Vector3.One)));
         scene.Update(entries, Atlas.White, Low, High);
         Step(1);
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 2; i < 20; i++) Step(i);
-        Assert.Equal(before, GC.GetAllocatedBytesForCurrentThread());
+        Assert.Equal(0, AllocationTests.Fewest(() =>
+        {
+            for (int i = 2; i < 20; i++) Step(i);
+        }));
 
         void Step(int i)
         {

@@ -91,6 +91,9 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
             if (Inside(strip, local, radius)) { Hold(id, agent, strip, local, radius); return; }
             _on[id] = -1;
         }
+        // Where two crossings meet at a corner, the line that is closer counts.
+        float closest = float.PositiveInfinity;
+        bool waits = false;
         foreach (int crossing in near)
         {
             var strip = Traffic.Map.Crossings[crossing];
@@ -102,20 +105,28 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
             {
                 if (!Inside(strip, local, radius)) continue;
                 _on[id] = crossing;
+                Crowd.ClearFence(id);
                 Hold(id, agent, strip, local, radius);
                 return;
             }
             float along = agent.Wanted.X * strip.Axis.X + agent.Wanted.Z * strip.Axis.Y;
             bool forward = local.X < strip.Length / 2;
             float before = forward ? -local.X : local.X - strip.Length;
-            if (before > 1.5f || (forward ? along : -along) <= .05f * speed) continue;
+            // Someone who walks past the end of a crossing must not cut the corner onto it either.
+            bool wants = (forward ? along : -along) > .05f * speed;
+            if (before > (wants ? 1.5f : .6f)) continue;
             // Someone at walking speed needs this long to be off the road.
             if (Traffic.CanCross(crossing, (strip.Length + MathF.Max(0, before)) / MathF.Max(speed, .1f))) continue;
-            Fence(id, strip, forward ? -Kerb : strip.Length + Kerb, forward);
+            if (before < closest)
+            {
+                closest = before;
+                Fence(id, strip, forward ? -Kerb : strip.Length + Kerb, forward);
+            }
+            if (!wants) continue;
             if (before < .8f) Traffic.RequestCrossing(crossing);
-            Waiting++;
-            return;
+            waits = true;
         }
+        if (waits) Waiting++;
     }
 
     private static bool Inside(RoadCrossing strip, Vector2 local, float radius) =>

@@ -82,7 +82,9 @@ public partial class GpuHost
     {
         (view?.Lights ?? _localLights).Data.CopyTo(_fragmentData, 0);
         (view?.Cascades ?? _cascades.Data).CopyTo(_fragmentData, LocalLightBuffer.Floats);
-        _atmosphere.Clouds.CopyTo(_fragmentData.AsSpan(LocalLightBuffer.Floats + CascadeBuffer.Floats));
+        int clouds = LocalLightBuffer.Floats + CascadeBuffer.Floats;
+        _atmosphere.CloudShadow.CopyTo(_fragmentData, clouds);
+        _fragmentData[clouds + 5] = CloudColumn;
         _weather.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8);
         bool main = view == null && _reflectionHistory != 0;
         bool traces = main && pass is RenderPass.Color or RenderPass.Transparent;

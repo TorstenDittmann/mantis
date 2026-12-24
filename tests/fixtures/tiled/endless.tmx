@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.8" tiledversion="1.8.2" orientation="orthogonal" renderorder="right-down" width="16" height="10" tilewidth="8" tileheight="8" infinite="1" backgroundcolor="#1a1b2c" nextlayerid="20" nextobjectid="40">
+ <properties>
+  <property name="music" value="cave"/>
+  <property name="note">two
+lines</property>
+ </properties>
+ <tileset firstgid="1" source="ground.tsx"/>
+ <tileset firstgid="25" source="things.tsx"/>
+ <imagelayer id="1" name="sky" opacity="0.5" offsetx="5" offsety="3">
+  <image source="sky.png" width="64" height="48"/>
+ </imagelayer>
+ <group id="2" name="world" opacity="0.75" tintcolor="#ffe0c0" offsetx="3" offsety="2">
+  <layer id="3" name="flips" width="16" height="10" tintcolor="#80ff80" offsetx="-1" offsety="1">
+   <properties>
+    <property name="deep" type="bool" value="true"/>
+   </properties>
+   <data encoding="base64" compression="zlib">
+    <chunk x="-16" y="0" width="16" height="16">
+   eJxjYBgFo2BgAPNAO2AUMAAACIwABA==
+  </chunk>
+    <chunk x="0" y="0" width="16" height="16">
+   eJxjYKAciECwAhA7AHECEDcA8QIgPgDED6hgBUVAEoIdgLgBiA8MtHtGwSgYLAAA34QGBQ==
+  </chunk>
+   </data>
+  </layer>
+ </group>
+ <layer id="4" name="ground" width="16" height="10">
+  <data encoding="base64" compression="zlib">
+   <chunk x="-16" y="0" width="16" height="16">
+   eJxjYBgFo2BgAPNAO2AUMAAACIwABA==
+  </chunk>
+   <chunk x="0" y="0" width="16" height="16">
+   eJxjYBgcQJiBYcFAuwEZCKFhYoAg7ZzDIEmmPlEgZgdifiDmxSIPEhPEgWH6BKCYD4hlGBgaYHrZoeL8OLAAFowuPwoGFgAANNgDrw==
+  </chunk>
+  </data>
+ </layer>
+ <layer id="5" name="hidden" width="16" height="10" visible="0" parallaxx="0.5" parallaxy="0.75">
+  <data encoding="base64" compression="zlib">
+   <chunk x="-16" y="0" width="16" height="16">
+   eJxjYBgFo2BgAPNAO2AUMAAACIwABA==
+  </chunk>
+   <chunk x="0" y="0" width="16" height="16">
+   eJxjYBgcQJiBYcFAuwEZCKFhYoAg7ZzDIEmmPlEgZgdifiDmxSIPEhPEgWH6BKCYD4hlGBgaYHrZoeL8OLAAFowuPwoGFgAANNgDrw==
+  </chunk>
+  </data>
+ </layer>
+ <objectgroup id="6" name="things">
+  <object id="1" name="start" type="spawn" x="20" y="60">
+   <point/>
+  </object>
+  <object id="2" name="door" type="exit" x="100" y="40" width="10" height="16" rotation="30">
+   <properties>
+    <property name="open" type="bool" value="false"/>
+    <property name="speed" type="float" value="1.5"/>
+    <property name="to" value="cave2"/>
+   </properties>
+  </object>
+  <object id="3" name="patrol" x="10" y="20">
+   <polyline points="0,0 30,0 30,12.5"/>
+  </object>
+  <object id="4" name="zone" x="40" y="50">
+   <polygon points="0,0 10,0 5,8"/>
+  </object>
+  <object id="5" name="pool" x="60" y="50" width="12" height="6">
+   <ellipse/>
+  </object>
+  <object id="7" template="crate.tx" x="50" y="72" rotation="90">
+   <properties>
+    <property name="loot" value="gem"/>
+   </properties>
+  </object>
+ </objectgroup>
+ <objectgroup id="7" name="props">
+  <object id="6" name="torch" gid="25" x="30" y="70" width="12" height="20"/>
+  <object id="8" name="big" gid="2147483676" x="90" y="60" width="32" height="18"/>
+ </objectgroup>
+</map>

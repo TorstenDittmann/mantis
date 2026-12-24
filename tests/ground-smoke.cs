@@ -1,6 +1,7 @@
 // Compare drawn terrain materials with the shares that gameplay reads, across tile corners, detail levels, a carved
 // ditch and eviction, on the desktop and in the browser.
 // Usage: dotnet run tests/ground-smoke.cs -- [--out NEW_DIRECTORY]
+// CI geometry: Compare drawn terrain materials with the shares that gameplay reads on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -8,7 +8,10 @@ public static class TraceData
 {
     public const string Format = "mantis.game/1";
     public const string CommandFormat = "mantis.game/2";
-    public static string FormatFor(Game game) => game is CommandGame ? CommandFormat : Format;
+    /// <summary>Commands and seats of several players at one screen.</summary>
+    public const string PartyFormat = "mantis.game/3";
+    private const string Known = $"{Format}, {CommandFormat} or {PartyFormat}";
+    public static string FormatFor(Game game) => game is PartyGame ? PartyFormat : game is CommandGame ? CommandFormat : Format;
     public const int MaxTick = 36_000;
     private static readonly string[] Names = ["none", "north", "east", "south", "west", "use"];
 
@@ -39,7 +42,7 @@ public static class TraceData
         ValidateHeader(data);
         if (data["frames"] is not JsonArray frames || frames.Count is < 1 or > MaxTick + 1
             || Required<int>(data["tick"], "tick") != frames.Count - 1)
-            throw new InvalidDataException($"Expected a complete {Format} or {CommandFormat} recording.");
+            throw new InvalidDataException($"Expected a complete {Known} recording.");
 
         for (int tick = 0; tick < frames.Count; tick++)
             ValidateFrame(data, frames[tick], tick);
@@ -49,8 +52,8 @@ public static class TraceData
     internal static void ValidateHeader(JsonObject data)
     {
         string format = Required<string>(data["format"], "format");
-        if (format is not (Format or CommandFormat))
-            throw new InvalidDataException($"Unsupported trace format '{format}'. Expected {Format} or {CommandFormat}.");
+        if (format is not (Format or CommandFormat or PartyFormat))
+            throw new InvalidDataException($"Unsupported trace format '{format}'. Expected {Known}.");
         int rate = Required<int>(data["ticksPerSecond"], "ticksPerSecond");
         if (rate != Game.TicksPerSecond)
             throw new InvalidDataException($"Unsupported trace tick rate {rate}. Expected {Game.TicksPerSecond}.");
@@ -63,13 +66,14 @@ public static class TraceData
 
     internal static void ValidateFrame(JsonObject data, JsonNode? node, int tick)
     {
-        bool commands = data["format"]!.GetValue<string>() == CommandFormat;
+        string format = data["format"]!.GetValue<string>();
         int last = data["tick"]!.GetValue<int>();
         if (node is not JsonObject frame || Required<int>(frame["tick"], "tick") != tick
             || frame["state"] is not JsonObject objects || objects.Any(p => string.IsNullOrWhiteSpace(p.Key) || p.Value is not JsonObject)
             || frame["events"] is not JsonArray events || (Required<bool>(frame["completed"], "completed") && tick < last)
-            || (commands ? PlayerCommand.Parse(frame["input"]) != default : Input(frame["input"]) != GameInput.None) && tick == 0)
+            || !Idle(format, frame["input"]) && tick == 0)
             throw new InvalidDataException($"Invalid recording at tick {tick}.");
+        if (format == PartyFormat) PartySeats.Parse(frame["seats"]);
         foreach (var item in events)
         {
             if (item is not JsonObject entry || entry["reason"] is not null && !entry["reason"]!.AsValueOfString())
@@ -81,6 +85,14 @@ public static class TraceData
             || !JsonNode.DeepEquals(data["completed"], frame["completed"])))
             throw new InvalidDataException("Recording summary differs from the last frame.");
     }
+
+    // Parses the input either way, so a damaged one is reported.
+    private static bool Idle(string format, JsonNode? input) => format switch
+    {
+        PartyFormat => PartyCommand.Parse(input) == default,
+        CommandFormat => PlayerCommand.Parse(input) == default,
+        _ => Input(input) == GameInput.None
+    };
 
     private static bool AsValueOfString(this JsonNode node) => node is JsonValue value && value.TryGetValue<string>(out _);
 }

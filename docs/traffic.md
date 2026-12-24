@@ -1,6 +1,6 @@
 # Street traffic and crowds
 
-[Engine overview](../README.md) · [Crosstown sample](../samples/Crosstown) · [Tests](../tests/Mantis.Tests/TrafficTests.cs) · [Navigation meshes and crowds](navigation.md)
+[Engine overview](../README.md) · [Crosstown sample](../samples/Crosstown) · [The Metropolis](../samples/Metropolis) · [Tests](../tests/Mantis.Tests/TrafficTests.cs) · [Navigation meshes and crowds](navigation.md)
 
 `Traffic` drives vehicles along the lanes of a `RoadMap`. They keep their distance, obey signals, take turns at junctions and stop for people. `StreetCrowd` walks a `NavCrowd` through the same streets, so people wait at the kerb and cross when it is safe. All of it runs inside `OnTick` and is deterministic, so a replay reproduces every car and every step.
 
@@ -92,6 +92,8 @@ Mean time of one `StreetCrowd.Step` in .NET on a shared cloud Linux x64 machine 
 People are the expensive part. 420 cars without people took 0.13 ms. The first ticks cost more, because everyone plans a path. `PlansPerTick` spreads that out. With the default `LookInterval` of 1, 3,000 people took 8.1 ms.
 
 In headless Chromium on the same machine, a tick of Crosstown with 84 cars and 190 people took 3.3 ms with an ahead-of-time compiled build, including a snapshot of the state that the check reads. Nothing was timed on a phone or a laptop.
+
+[The Metropolis](../samples/Metropolis#density) has most of its people in one shopping street and around one crossing. `NavCrowd` looks for neighbors in a grid, so such a crowd costs less than half as much as before: 7.0 instead of 16.1 ms per tick for 3,000 people, with the same steps.
 
 ## Limits
 

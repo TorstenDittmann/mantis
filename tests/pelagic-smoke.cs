@@ -1,5 +1,6 @@
 // Check Pelagic's animated mesh against a recording on both persistent GPU hosts.
 // Usage: dotnet run tests/pelagic-smoke.cs
+// CI motion: Compare skeletal animation across Vulkan and WebGL
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

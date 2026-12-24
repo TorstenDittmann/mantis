@@ -10,7 +10,7 @@ public partial class GpuHost
     /// The RGBA32F data that lit and fog programs fetch by index. Light records and cluster lists fill the first 256
     /// columns. The rain and then the snow heights of a <see cref="RainMap"/> follow, four to a texel, because
     /// mapped materials with their own textures have no sampler slot left for another image. The smoke maps of
-    /// <see cref="SmokeShadowBuffer"/> come last.
+    /// <see cref="SmokeShadowBuffer"/> and the map of cloud shadows come last.
     /// </summary>
     private sealed class LightTexture
     {
@@ -36,6 +36,8 @@ public partial class GpuHost
     // The first column of the smoke maps in the light texture.
     private int SmokeColumn => LocalLightBuffer.TextureWidth + (_weather.Map?.Texels ?? 0) / 2;
 
+    private int CloudColumn => SmokeColumn + (_localLights.Smoke.Active ? SmokeShadowBuffer.Columns : 0);
+
     // Copy this frame's light records and cluster lists. Camera views keep their own copy, since the clusters
     // follow each camera.
     private int UploadLights(nint commands, LocalLightBuffer lights, LightTexture target)
@@ -44,9 +46,11 @@ public partial class GpuHost
         int rows = lights.TextureRows;
         var map = _weather.Map;
         var smoke = _localLights.Smoke;
-        if (rows == 0 && map == null && !smoke.Active) return 0;
-        int width = SmokeColumn + (smoke.Active ? SmokeShadowBuffer.Columns : 0);
-        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), smoke.Active ? SmokeShadowBuffer.MaxRows : 0);
+        const int side = AtmosphereBuffer.CloudMapSide;
+        bool clouds = _cloudMap != 0;
+        if (rows == 0 && map == null && !smoke.Active && !clouds) return 0;
+        int width = CloudColumn + (clouds ? side : 0);
+        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, clouds ? side : 0));
         if (width != target.Width || height > target.Rows)
         {
             ReleaseLightData(target);
@@ -65,6 +69,9 @@ public partial class GpuHost
             if (end > first)
                 CopyLightData(pass, target, MemoryMarshal.AsBytes(smoke.Texels[(first * SmokeShadowBuffer.Columns)..(end * SmokeShadowBuffer.Columns)]),
                     SmokeColumn, first, SmokeShadowBuffer.Columns, end - first);
+            if (clouds)
+                CopyGPUTextureToTexture(pass, new GPUTextureLocation { Texture = _cloudMap },
+                    new GPUTextureLocation { Texture = target.Texture, X = (uint)CloudColumn }, side, side, 1, false);
         }
         finally { EndGPUCopyPass(pass); }
         return rows * rowBytes;

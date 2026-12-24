@@ -430,6 +430,28 @@ public class NavMeshTests
 
     // ---- Crowds.
 
+    [Theory]
+    [InlineData(24)]
+    [InlineData(260)]
+    public void PeopleFarAwayDoNotChangeHowAGroupMoves(int others)
+    {
+        // Neighbors are found on a grid that spans everyone, so its cells shift and grow with the others.
+        static Vector3[] Walk(int others)
+        {
+            var crowd = new NavCrowd(new NavMesh(Body, [Floor(300)])) { PlansPerTick = 1000 };
+            for (int i = 0; i < 40; i++)
+            {
+                float angle = i * 2.4f, away = 1.5f + .22f * i;
+                Vector3 start = new(MathF.Cos(angle) * away, 0, MathF.Sin(angle) * away);
+                crowd.SetGoal(crowd.Add(start, 1.2f + .01f * i, .3f), -start);
+            }
+            for (int i = 0; i < others; i++) crowd.Add(new(60 + i % 20 * 11.3f, 0, -250 + i / 20 * 37.7f), 1, .3f);
+            for (int tick = 0; tick < 400; tick++) crowd.Step();
+            return [.. Enumerable.Range(0, 40).Select(i => crowd[i].Position)];
+        }
+        Assert.Equal(Walk(0), Walk(others));
+    }
+
     private static float Closest(NavCrowd crowd, int count)
     {
         float closest = float.PositiveInfinity;
