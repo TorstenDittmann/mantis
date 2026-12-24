@@ -67,6 +67,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Scene _scene = new();
     private readonly List<LocalLight> _lights = [];
     private readonly Heaven _heaven = new();
+    private readonly Weaponry _weaponry = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Scene _table = new();
     // The chapter whose places are built, and the rest of the work.
     private Level? _built; private IEnumerator<float>? _work;
@@ -101,7 +102,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (ready && _world.Level.Ready)
         {
             _world.Level.Draw(scene); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey) _weaponry.Draw(scene, _world, sight); }
         }
         _heaven.Finish(scene, _world, sight);
         float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Over => 1, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
