@@ -106,7 +106,7 @@ internal sealed partial class AssetPrep
             prior?.Format == format && Unchanged(path) && prior.Sources.Contains(path)
                 && prior.Sources.All(Unchanged) && old!.Files.TryGetValue(prior.Output, out var digest)
                 && prior.Output == $"Prepared/{digest}{extension}" && (prior.Textures ?? []).All(t =>
-                    old.Files.ContainsKey(t) && old.Textures?.ContainsKey(t) == true);
+                    old.Files.ContainsKey(t) && old.Textures?.GetValueOrDefault(t) is { } cost && !Uneven(cost));
 
         bool Unchanged(string name)
         {

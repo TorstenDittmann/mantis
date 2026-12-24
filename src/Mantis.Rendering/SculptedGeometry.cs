@@ -104,7 +104,7 @@ public sealed class SculptedGeometry : IDisposable
     private void Invalidate(GroundChunk chunk) => _chunks.Remove(chunk);
 
     /// <summary>
-    /// Append the chunks that the camera or the sun sees. Set the scene's camera, lighting and pixel error first, and pass the
+    /// Append the chunks that the camera or the sun sees. Set the scene's camera, lighting, live reflections and pixel error first, and pass the
     /// render size in pixels. Returns the number of triangles for the camera.
     /// </summary>
     public int AppendVisible(Scene scene, int width, int height)
@@ -117,7 +117,7 @@ public sealed class SculptedGeometry : IDisposable
         {
             var entry = Get(chunk);
             if (entry.Empty) continue;
-            if (Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) && Build(chunk, entry, entry.Color, projection) is { } batch)
+            if ((Geometry.Visible(entry.Min, entry.Max, scene.ViewProjection) || scene.Reflects(entry.Min, entry.Max)) && Build(chunk, entry, entry.Color, projection) is { } batch)
             {
                 scene.Batches.Add(batch with { Passes = RenderPass.Color });
                 triangles += batch.Mesh.IndexCount / 3;

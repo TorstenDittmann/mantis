@@ -33,6 +33,17 @@ internal sealed partial class Stage
 
     public Stage() : this(Assets.Load(typeof(ProjectGame).Assembly)) { }
 
+    private readonly List<Rig> waiting = [];
+
+    /// <summary>Builds what the constructor leaves for later, a little at a time. Yields how much is done, from 0 to 1.</summary>
+    public IEnumerable<float> Steps()
+    {
+        // The city takes about as long as everything else.
+        for (int part = 1; skyline.Build(); part++) yield return Min(.5f, .025f * part);
+        for (int i = 0; i < waiting.Count; i++)
+            if (waiting[i].Build()) yield return .5f + .5f * (i + 1) / waiting.Count;
+    }
+
     internal Stage(Assets assets)
     {
         traffic = new(assets);
@@ -74,6 +85,13 @@ internal sealed partial class Stage
             };
         }
         Rig Part(string name, Model model, int count = 1) => new(name, model.Build(maps, Dress), count);
+        // Most of the set waits for Steps, or for the first picture that shows it.
+        Rig Shape(string name, Func<Model> model, int count = 1)
+        {
+            var rig = new Rig(name, () => model().Build(maps, Dress), count);
+            waiting.Add(rig);
+            return rig;
+        }
         var parts = assets.Scene("superbike").Primitives;
         maps.Add("brushed", parts.Single(p => p.MeshName == "brushed").Mesh.Maps!);
         wheels = Bike(parts, "rear", Wheel(false), Dress);
@@ -83,20 +101,20 @@ internal sealed partial class Stage
         (heat, plume) = Exhaust(assets);
         leathers = new(assets, assets.Scene("suit").Primitives.Single().Mesh);
         rider = new("rider", [leathers.Mesh, .. GlovesAndBoots().Build(maps)]);
-        spine = Part("spine", Jacket());
+        spine = Shape("spine", Jacket);
         helmet = new("helmet", [Visor(assets, assets.Scene("helmet").Primitives.Single().Mesh), .. HelmetTrim().Build(maps)]);
-        upperArm = Part("upperArm", Armor());
-        forearm = Part("forearm", Bracers());
-        road = Part("bridge", Deck(), 155);
-        landing=Part("landing",Deck(strip:0));
+        upperArm = Shape("upperArm", Armor);
+        forearm = Shape("forearm", Bracers);
+        road = Shape("bridge", () => Deck(), 155);
+        landing=Shape("landing", () => Deck(strip:0));
         landing.Put(CreateTranslation(Gap,0,0));
-        shoulders=[Part("farEdge",Deck(strip:-1)),Part("nearEdge",Deck(strip:1))];
+        shoulders=[Shape("farEdge", () => Deck(strip:-1)),Shape("nearEdge", () => Deck(strip:1))];
         roadside=ScatterLitter(Part);
-        lift = Part("ramp", Deck(true), 12);
+        lift = Shape("ramp", () => Deck(true), 12);
         fractures=Fracture(Part);
-        tears=Part("rebar",Ruin(),2);
-        brace=Part("brace",TwistedSteel());
-        anchor=Part("socket",ParapetMount());
+        tears=Shape("rebar", Ruin,2);
+        brace=Shape("brace", TwistedSteel);
+        anchor=Shape("socket", ParapetMount);
         var ram=new Model();
         ram.Tube(Chitin,Oxide,Vector3.Zero,.56f*X,.288f,12);
         ram.Tube(Chitin,Copper,.51f*X,.56f*X,.317f,12);
@@ -109,7 +127,7 @@ internal sealed partial class Stage
         var cladding = assets.Scene("skyline").Primitives.Single().Mesh.Maps!;
         var surfaces = assets.Surface("panels").CreateMaterial(new(Vector4.One,.21f,.46f));
         var interiors = assets.Surface("rooms").CreateMaterial(new(Vector4.One,.2f,.4f));
-        var buildings = City().Build(maps, (finish, mesh) =>
+        Mesh Furnish(Finish finish, Mesh mesh)
         {
             if (finish==Rooms)
                 return new Mesh(mesh.Vertices,mesh.Indices)
@@ -130,8 +148,8 @@ internal sealed partial class Stage
             if (finish is not (Facade or Stone or Asphalt or Finish.Sign) || mesh.Material is not { } material) return mesh;
             string shader = finish switch { Finish.Sign => "sign", Facade => "windows", Stone => "stone", _ => "boulevard" };
             return new Mesh(mesh.Vertices, mesh.Indices) { Shading = assets.Surface(shader).CreateMaterial(material) };
-        });
-        skyline = new(buildings);
+        }
+        skyline = new(City(city => city.Meshes(maps, Furnish)));
         var column = new Model();
         column.Panel(Gas,Vector3.One,Y*.5f,X,Y);
         var backlight = assets.Surface("vapor").CreateMaterial(new(Vector4.One,0,1));
@@ -140,58 +158,58 @@ internal sealed partial class Stage
             Shading = backlight, Maps = new SurfaceMaps(Alpha:AlphaMode.Blend) { DoubleSided = true },
             Uv1 = m.Vertices.Select(v=>v.UV).ToArray()
         }), 48*2*3);
-        frontSpan=Part("frontSpan",GripSpan(false),2);
-        rearSpan=Part("rearSpan",GripSpan(true),2);
-        columns=Part("bridgeSupports",Truss(),4);
-        bearings=Part("bridgeBearings",Bearing(),2);
+        frontSpan=Shape("frontSpan", () => GripSpan(false),2);
+        rearSpan=Shape("rearSpan", () => GripSpan(true),2);
+        columns=Shape("bridgeSupports", Truss,4);
+        bearings=Shape("bridgeBearings", Bearing,2);
         for(int j=0;j<2;j++)
         {
             int k=Sides[j];
             columns.Put(Span(V(13,-25,k*8.3f),V(13,-4,k*8.3f),3.3f,3.2f),2*j);
             columns.Put(Span(V(36,-25,k*8.3f),V(36,-5,k*8.3f),3.7f,3.32f),2*j+1);
         }
-        hinge = Part("pivots", Bearing(), 6);
-        truss = Part("pylons", Truss(), 6);
-        blade = Part("blades", Scythe(), 2);
-        mask = Part("head", Mask());
-        jaws = Part("mandibles",Mandible(),2);
+        hinge = Shape("pivots", Bearing, 6);
+        truss = Shape("pylons", Truss, 6);
+        blade = Shape("blades", Scythe, 2);
+        mask = Shape("head", Mask);
+        jaws = Shape("mandibles", Mandible,2);
         var rod=new Model();
         rod.Tube(Steel,Edge,Vector3.Zero,X,.19f,16);
         rod.Tube(Chitin,Blacksteel,.91f*X,X,.33f,12);
         rods=Part("sliding",rod,8);
-        core=Part("thorax",Breastplate());
-        pronotum=Part("prothorax",Pronotum());
-        comb=Part("femora",FemurComb(),2);
-        tarsi=Part("forefeet",ForeTarsus(),2);
-        booms=Part("hangers",Bracket(),2);
+        core=Shape("thorax", Breastplate);
+        pronotum=Shape("prothorax", Pronotum);
+        comb=Shape("femora", FemurComb,2);
+        tarsi=Shape("forefeet", ForeTarsus,2);
+        booms=Shape("hangers", Bracket,2);
         var cord=new Model();
         cord.Beam(Chitin,Dark,Vector3.Zero,X,1,1);
         leads=Part("lanyard",cord,36);
-        drum=Part("drum",DrumMesh());
-        deflector=Part("deflector",Deflector());
-        edges=Part("cuttingEdge",HotEdge(),2);
-        ledges=[Part("forestep",PierStep(true)),Part("hindstep",PierStep(false))];
-        outriggers=Part("tracks",ShoulderTrack(),2);
-        bracing=Part("lattice",Bracing(),Plates.Length/2);
-        fascia=Part("breakaway",Fascia(),Plates.Length);
-        teeth=Part("treads",Teeth(),Plates.Length);
-        flinders=Part("shrapnel",Shred(),16*(3+Contacts.Length));
-        torn=Part("cap",BoltPlate(),2);
-        carriage=Part("fastener",BoltPlate(),2);
+        drum=Shape("drum", DrumMesh);
+        deflector=Shape("deflector", Deflector);
+        edges=Shape("cuttingEdge", HotEdge,2);
+        ledges=[Shape("forestep", () => PierStep(true)),Shape("hindstep", () => PierStep(false))];
+        outriggers=Shape("tracks", ShoulderTrack,2);
+        bracing=Shape("lattice", Bracing,Plates.Length/2);
+        fascia=Shape("breakaway", Fascia,Plates.Length);
+        teeth=Shape("treads", Teeth,Plates.Length);
+        flinders=Shape("shrapnel", Shred,16*(3+Contacts.Length));
+        torn=Shape("cap", BoltPlate,2);
+        carriage=Shape("fastener", BoltPlate,2);
         pursuit=Footprints();
         var stay=new Model();
         stay.Tube(Alloy,Iron,Vector3.Zero,X,.022f,10);
         stay.Tube(Steel,Edge,Vector3.Zero,X*.46f,.031f,10);
         stays=Part("outriggers",stay,4);
-        bays=Part("launcher",Bay(),2);
-        carapace=Part("carapace",Cuirass(),8);
-        gearbox=Part("gearbox",Drive(),8);
-        turbine=Part("dynamo",Dynamo(),4);
-        runners=Part("runner",Rod(),4);
-        plumbing=Part("manifold",Rails(),4);
-        plungers=Part("crosshead",Shuttle(),16);
-        fins=Part("splits",Skirt(),16);
-        filaments=Part("arc",Wire(),48);
+        bays=Shape("launcher", Bay,2);
+        carapace=Shape("carapace", Cuirass,8);
+        gearbox=Shape("gearbox", Drive,8);
+        turbine=Shape("dynamo", Dynamo,4);
+        runners=Shape("runner", Rod,4);
+        plumbing=Shape("manifold", Rails,4);
+        plungers=Shape("crosshead", Shuttle,16);
+        fins=Shape("splits", Skirt,16);
+        filaments=Shape("arc", Wire,48);
         soot=PlumeMesh(assets);
         var trace=new Model();
         trace.Beam(Ice,Vector3.One,Vector3.Zero,X,1,1);
@@ -205,19 +223,19 @@ internal sealed partial class Stage
             Shading=flame,Maps=new SurfaceMaps(Alpha:AlphaMode.Blend),
             Uv1=m.Vertices.Select(v=>v.UV).ToArray()
         }),7*rockets.Length);
-        guards=Part("guards",GuardPlate(),20);
-        spineRings=Part("segments",Segment(),13);
-        haunch=Part("coxae",Link(false),4);
-        shins=Part("tibiae",Link(true),4);
-        talons=Part("talons",Heel(),4);
-        heelLocks=Part("heelLocks",HeelLock(),4);
-        feet=Part("knees",Bearing(),8);
-        wings=Part("elytra",WingCase(),2);
-        exhaustFlaps=Part("intakes",Vent(),12);
-        eyes=Part("beacons",Eye());
-        whiskers=Part("antennae",Whip(),44);
-        fan=Part("impeller",Impeller());
-        tongue=Part("jaw",Chin());
+        guards=Shape("guards", GuardPlate,20);
+        spineRings=Shape("segments", Segment,13);
+        haunch=Shape("coxae", () => Link(false),4);
+        shins=Shape("tibiae", () => Link(true),4);
+        talons=Shape("talons", Heel,4);
+        heelLocks=Shape("heelLocks", HeelLock,4);
+        feet=Shape("knees", Bearing,8);
+        wings=Shape("elytra", WingCase,2);
+        exhaustFlaps=Shape("intakes", Vent,12);
+        eyes=Shape("beacons", Eye);
+        whiskers=Shape("antennae", Whip,44);
+        fan=Shape("impeller", Impeller);
+        tongue=Shape("jaw", Chin);
         var firebox=new Model();
         firebox.Tube(Compound,V(1,.294f,.037f),X*.22f,X*.43f,1.04f,32);
         throatLight=Part("throat",firebox);

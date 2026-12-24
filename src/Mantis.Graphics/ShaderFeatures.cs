@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using Mantis.Rendering;
@@ -26,6 +27,7 @@ internal enum UnusedFeatures
     DebugViews = 1 << 9,
     BakedLight = 1 << 10,
     SmokeShadows = 1 << 13,
+    LiveReflections = 1 << 14,
     // These two depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
     Fiber = 1 << 12
@@ -131,12 +133,22 @@ public partial class GpuHost
         // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
         if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        if (data[^LiveReflection.Floats] < .5f) unused |= UnusedFeatures.LiveReflections;
         // The setting decides, not the number of puffs, so a first puff needs no other program.
         if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
         return unused;
+    }
+
+    // What the same pass of the main camera leaves out, from a copy of its uniforms.
+    private UnusedFeatures MainUnused(RenderPass pass)
+    {
+        int bit = _liveBit;
+        _liveBit = 0;
+        try { return Unused(MemoryMarshal.Cast<byte, float>(FragmentUniforms(null, pass))); }
+        finally { _liveBit = bit; }
     }
 
     // Skin and hair need code that no other draw should pay for, so their batches use copies that keep it.
@@ -179,7 +191,7 @@ public partial class GpuHost
 
     // Features that every program with their code tests at run time, so it also draws without them.
     private const UnusedFeatures Tested = UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections
-        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows;
+        | UnusedFeatures.ContactShadows | UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows | UnusedFeatures.LiveReflections;
 
     // Specialized only finds a richer program that came first. When a loading screen prepares a plain title before the
     // game behind it, each surface would compile twice. Drop the planned programs that a later one can stand in for.

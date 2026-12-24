@@ -111,7 +111,7 @@ public sealed class LodGroup
         var cameraPass = _full.Passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate);
         bool visible = cameraPass != RenderPass.None && Geometry.Visible(Min, Max, scene.ViewProjection);
         bool occluded = visible && walls != null && walls.Occludes(scene, eye, Min, Max);
-        if (!visible || occluded) cameraPass = RenderPass.None;
+        if ((!visible || occluded) && !(cameraPass != RenderPass.None && scene.Reflects(Min, Max))) cameraPass = RenderPass.None;
         bool shadow = (_full.Passes & RenderPass.Shadow) != 0 &&
             _full.Mesh.Surface is not (Surface.Water or Surface.Smoke) &&
             scene.VisibleToLight(Min, Max);

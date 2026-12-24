@@ -109,13 +109,13 @@ Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LA
 
 #### Atmosphere and weather
 
-Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286) · [`SKY-03`](https://github.com/TorstenDittmann/mantis/issues/544)
+Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286) · [`SKY-03`](https://github.com/TorstenDittmann/mantis/issues/544) · [`SKY-04`](https://github.com/TorstenDittmann/mantis/issues/545)
 
 [Day and night](day-night.md) covers ENV-02. Its [yard test](../tests/daynight-smoke.cs) seeks between dawn, noon, dusk and night and compares sky, light, exposure and shadow direction with the CPU model.
 
 [Clouds](atmosphere.md#clouds) with depth cover SKY-03. They follow the day, the wind and the storms of the weather timeline, and their shadows match them. The [cloud test](../tests/clouds-smoke.cs) checks noon, sunset and a storm on the desktop and in the browser.
 
-[Lightning bolts](weather.md#lightning-bolts) and [splashes and drips](weather.md#splashes-and-drips) cover the first part of [`SKY-04`](https://github.com/TorstenDittmann/mantis/issues/545). Tracks in snow are open.
+[Lightning bolts](weather.md#lightning-bolts), [splashes and drips](weather.md#splashes-and-drips) and [tracks in snow](weather.md#tracks-in-snow) cover SKY-04. All three follow from recorded events, so a seek shows the same storm. The [storm test](../tests/storm-effects-smoke.cs) and the [track test](../tests/snow-tracks-smoke.cs) check them on the desktop and in the browser.
 
 #### Water
 

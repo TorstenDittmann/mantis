@@ -12,6 +12,13 @@ public sealed partial class ProjectGame : Game
     public override Replay<GameInput> Replay { get; } = new([new(End, GameInput.None)]);
     private Stage? stage;
     private Ride bike;
+    public override IEnumerable<float> Loading()
+    {
+        // The set asks for the same files again.
+        Assets.Load(typeof(ProjectGame).Assembly);
+        yield return 0;
+        foreach (float done in (stage ??= new()).Steps()) yield return done;
+    }
     private float nearest;
     protected override void OnReset()
     {

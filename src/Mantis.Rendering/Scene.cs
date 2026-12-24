@@ -544,6 +544,23 @@ public sealed class Scene
         return _fitted.AsSpan(0, count);
     }
 
+    // Whether live reflections in use show a box that the camera may not see. Hosts still leave it out of the camera's
+    // draws, so geometry that culls itself can keep it in the draw list.
+    internal bool Reflects(Vector3 min, Vector3 max)
+    {
+        foreach (var probe in LiveReflections)
+            if (probe.Shows(min, max) && InUse(probe)) return true;
+        return false;
+
+        bool InUse(LiveReflection probe)
+        {
+            if (probe.Reaches(ViewProjection)) return true;
+            foreach (var view in Views)
+                if (probe.Reaches(view.ViewProjection)) return true;
+            return false;
+        }
+    }
+
     internal bool VisibleToLight(Vector3 min, Vector3 max)
     {
         if (Lighting is not Lighting sun) return false;
@@ -647,6 +664,17 @@ public sealed class Scene
     /// precedence where they overlap.
     /// </summary>
     public List<ReflectionProbe> ReflectionProbes { get; } = [];
+    /// <summary>
+    /// Up to <see cref="LiveReflection.Limit"/> probes that show the scene as it is now, moving things included. PBR
+    /// surfaces in their boxes reflect them in place of ReflectionProbes and Environment, and Reflections lie over
+    /// them. Requires Environment. Earlier ones take precedence where they overlap.
+    /// </summary>
+    public List<LiveReflection> LiveReflections { get; } = [];
+    /// <summary>
+    /// The most faces of LiveReflections that one frame draws, six by default. One of them renews scenery and the others
+    /// follow what moves. A new probe and the frame after a seek draw all six faces at once.
+    /// </summary>
+    public int LiveReflectionBudget { get; set; } = 6;
     /// <summary>
     /// Change this number on a camera cut, such as a new shot in a cinematic. Temporal
     /// anti-aliasing then starts a new history instead of blending with the previous view.

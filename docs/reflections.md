@@ -2,7 +2,7 @@
 
 [Render graph](render-graph.md) · [Environment lighting](environment-lighting.md) · [Temporal anti-aliasing](temporal-antialiasing.md) · [Testing](testing.md)
 
-Three features ground lit PBR surfaces in their surroundings. Screen-space ambient occlusion (SSAO) darkens indirect light where surfaces meet. Reflection probes give rooms and streets their own environment maps. Screen-space reflections (SSR) mirror what the camera already sees on wet stone, polished floors and windows, and fall back to the probes and the scene environment where the screen has no answer.
+Four features ground lit PBR surfaces in their surroundings. Screen-space ambient occlusion (SSAO) darkens indirect light where surfaces meet. Reflection probes give rooms and streets their own environment maps. Live reflections are probes that the game draws while it runs, so floors and puddles also show moving things that the camera does not see. Screen-space reflections (SSR) mirror what the camera already sees on wet stone, polished floors and windows, and fall back to the live reflections, the probes and the scene environment where the screen has no answer.
 
 ## Turn them on
 
@@ -16,6 +16,7 @@ var scene = new Scene
 };
 scene.ReflectionProbes.Add(new ReflectionProbe(Assets.Load<EnvironmentMap>("hall"),
     Center: new Vector3(0, 2, 0), Extents: new Vector3(6, 2, 8), Blend: 1.5f));
+scene.LiveReflections.Add(crossing);                 // One object, kept by the game
 ```
 
 Each feature is independent and requires `Scene.Lighting`. They affect batches drawn with [PBR materials](materials.md). Unlit and `Lambert` batches are unchanged.
@@ -23,6 +24,54 @@ Each feature is independent and requires `Scene.Lighting`. They affect batches d
 - `AmbientOcclusion(Radius, Intensity, Samples)` searches `Radius` meters around each pixel. `Intensity` runs from zero to `AmbientOcclusion.MaxIntensity` (4). One darkens a fully enclosed corner to black. `Samples` is up to 16 points per pixel. Zero picks 8, 12 or 16 for review, standard and cinematic quality. Set `HalfResolution` to trace one of each 2 x 2 pixels and spread it to neighbors at the same distance, for slightly softer contacts. Only the indirect light (environment, sky and haze terms) is darkened, so sunlight and local lights keep their own [shadows](sun-shadows.md).
 - `ScreenReflections(Intensity, MaxDistance, Steps, Thickness, MaxRoughness)` weights traced reflections over the fallback with `Intensity` (0 to 1) and traces rays up to `MaxDistance` meters. `Steps` is up to 64 depth tests per ray. Zero picks 16, 32 or 48 by quality. `Thickness` is how deep a surface in the depth buffer is assumed to be, so a ray more than that far behind it passes. With `VarySteps` the steps shift by pixel and frame, so temporal anti-aliasing can average fewer of them, but thin objects speckle while the view moves fast. Traced reflections fade out toward `MaxRoughness` (default 0.6). Rougher surfaces use the probes and environment only.
 - `ReflectionProbe(Map, Center, Extents, Blend, Intensity)` is a box of half-size `Extents` around `Center` with a prepared [environment map](environment-lighting.md) captured at `Center`. Up to `ReflectionProbe.Limit` (4) probes are allowed, every map must match the size of `Scene.Environment`, and probes require `Scene.Environment`.
+- `LiveReflection(center, extents, blend, size)` is a box like a probe's, with a picture that the host draws from `center`. See [live reflections](#live-reflections).
+
+## Live reflections
+
+```csharp
+// Once: a crossing with a puddle, seen from head height above it.
+private readonly LiveReflection _crossing = new(new(0, 1.6f, 0), new(12, 6, 12), blend: 2);
+
+// Every frame.
+scene.LiveReflections.Add(_crossing);    // Before StaticGeometry.AppendVisible and the like
+```
+
+A live reflection draws the scene from its center into the six faces of a cube. Lit PBR surfaces inside its box reflect that cube in place of the prepared probes and `Scene.Environment`. A car that drives past a puddle stays in the puddle after it has left the picture. Screen reflections still lie over it where they find something. Without them, live reflections work on their own.
+
+Keep one `LiveReflection` object for each place and add it again every frame. The host keeps the pictures of an object it knows. A new object starts from nothing and draws all six faces in its first frame.
+
+- `center` is where it looks from. Choose an open place at about the height of what should be reflected, close to the reflecting floor. What the center cannot see is missing from the reflection.
+- `extents` is half the size of the box in which surfaces reflect it, and `blend` the width of the transition inside the box. The picture itself also shows what lies outside the box.
+- `size` is 32, 64, 128 (default) or 256 pixels along each edge of a face. One pixel of a 128 face covers about 0.7 degrees, or 6 cm at a distance of 5 m.
+- `Intensity` multiplies its light.
+- `Layers` chooses which batches it shows. Leave out what surrounds the center, such as a closed car, by giving that batch another `Batch.Layers` bit.
+
+A scene accepts up to `LiveReflection.Limit` (4). Earlier ones take precedence where they overlap. They require `Scene.Lighting` and `Scene.Environment`.
+
+### Budget and age
+
+`Scene.LiveReflectionBudget` is the most faces that one frame draws, six by default.
+
+Each face keeps a picture of what stands still, and draws what moves over a copy of it. A batch stands still when it has the same mesh, instances, passes and layers as in the frame before. [Skinned](animation.md) meshes, dynamic instances and changing vertices always count as moving. Every frame, one turn of the budget draws the scenery of the face whose scenery is oldest. The other turns go to faces with changes, longest wait first.
+
+- With `budget` turns and `faces` faces in which something moves, a reflection of it is at most `faces / (budget - 1)` frames old, rounded up. With one probe and the default budget it is always current. With a budget of 3, it is at most three frames old.
+- When something still is removed or starts to move, its faces count as changed in the same frame.
+- Other changes to scenery, such as light that changes or a [surface shader](surface-shaders.md) that moves vertices, arrive with the scenery turn: within 6 frames with one probe, and 24 with four.
+- A probe whose box no camera sees waits and costs nothing. It catches up when its box comes into view.
+
+After `ResetHistory()`, which the templates call after a replay seek, the next frame draws every face, whatever the budget. A seek then shows the picture that playing shows, as long as the budget kept the reflections current. With 4x MSAA a few pixels at edges can differ, because a kept picture holds one color for each pixel.
+
+### How it finds the reflection
+
+A plain cube map places everything at one distance. Live reflections also keep distances. The lit shader follows the mirror ray through them, so a car is reflected where it stands and touches the ground at its wheels. The probe sees only one side of a thing. The shader assumes that things are about as deep as they are wide, up to a meter, and shows the visible side for the hidden one. Reflections in rough surfaces read blurred pictures, and are sharper close to the thing they show.
+
+### Cost
+
+Scenes without live reflections run the same programs as before and draw nothing for them.
+
+A frame draws its faces like small [camera views](camera-views.md), with draws only for batches that a face sees. Each frame that draws a face also blurs that probe once in a compute pass. Lit pixels inside a box take up to 40 steps through the distances and read the pictures twice. Outside the boxes a pixel pays only a comparison.
+
+One probe takes 3.3 MB at size 128 without MSAA and HDR, plus 1.4 MB in the environment image. `NativeHost.LiveReflectionBytes` and the profile's `liveReflections.bytes` report the first number. `LiveReflectionFaces` and `LiveReflectionAge` report the faces of the last frame and the age of the oldest one. The browser profile has them as `liveReflections` with `probes`, `faces`, `scenery`, `age` and `bytes`.
 
 ## How it is drawn
 
@@ -30,13 +79,14 @@ The render graph adds an `Occlusion` stage (ID 10). Both features need the camer
 
 1. **Occlusion.** After `Depth`, a full-screen pass rebuilds each pixel's position and normal from the camera depth. It tests a fixed hemisphere of points, rotated by a 4 × 4 pattern, against the depth buffer and fades occluders that are farther than the radius. A second pass averages each 4 × 4 block with depth-aware weights, which removes the pattern. The `AmbientOcclusion` resource is read only by the opaque pass. Glass, camera views and the transparent pass keep their own ambient term.
 2. **Probes.** Probe maps are stacked below the scene environment in one atlas, eight rows per map, uploaded once per set of maps. Each lit pixel weighs the probes in list order: a probe's weight is one inside its box by at least `Blend` meters, falls linearly to zero at its faces and takes only what earlier probes left. The remainder goes to `Scene.Environment`. Reflection rays are box-projected, so the map is read where the ray leaves the box, not along the ray from the capture point. Diffuse irradiance uses the same weights.
-3. **Screen reflections.** The opaque and transparent lit shaders march the mirror direction through the camera depth prepass in quadratically growing steps, then refine the hit with six bisection steps. The hit is shaded from the previous frame's world color, reprojected with the previous camera, and blurred for rough surfaces. Confidence falls near the screen edge, with ray length, with roughness and for rays that point toward the camera. The rest comes from the probe and environment result.
+3. **Screen reflections.** The opaque and transparent lit shaders march the mirror direction through the camera depth prepass in quadratically growing steps, then refine the hit with six bisection steps. The hit is shaded from the previous frame's world color, reprojected with the previous camera, and blurred for rough surfaces. Confidence falls near the screen edge, with ray length, with roughness and for rays that point toward the camera. The rest comes from the live reflection, probe and environment result.
+4. **Live reflections.** The `Views` stage draws the chosen faces after the shadow maps, with the scene's own programs. A full-screen pass turns each face into linear light and inverse distance. A compute program writes the sharp picture and five blurred ones, one for each step of 0.2 in roughness, and a copy places them in the environment atlas.
 
 The previous frame's world color is copied at the start of post-processing, before tone mapping, so reflections stay in the world's HDR range. The camera depth prepass alternates between two images, so each frame also has the previous depth.
 
 ### Fallback
 
-A ray falls back to the probes and then the environment when it:
+A ray falls back to the live reflections, then the probes and then the environment when it:
 
 - leaves the screen or reaches `MaxDistance` without a hit,
 - passes behind geometry by more than `Thickness`,
@@ -58,6 +108,7 @@ Occlusion tests 8–16 depth samples per pixel and blurs 16 more. `HalfResolutio
 
 ```sh
 dotnet run tests/reflections-smoke.cs
+dotnet run tests/live-reflections-smoke.cs
 ```
 
 The [reflection test](../tests/reflections-smoke.cs) draws a [fixture](../tests/reflections-fixture.cs) on the desktop and in the browser at review and cinematic quality: a red lamp post on a mirror or wet stone floor in front of a wall with a glass pane, a gray block for contact occlusion, and a metal panel where a warm and a cool probe meet. It checks:
@@ -70,12 +121,24 @@ The [reflection test](../tests/reflections-smoke.cs) draws a [fixture](../tests/
 - A probe transition: nine positions across the blend band must match the linear blend of the two probes within 0.02.
 - HDR history, and a six-frame pan across wet stone with TAA, AO, SSR and probes together. The desktop and browser must agree on every shot within 12/255 at the 99th percentile.
 
-[`ReflectionTests`](../tests/Mantis.Tests/ReflectionTests.cs) cover plans, validation, probe weights, box projection, the atlas, history resets and the uniform layout.
+The [live reflection test](../tests/live-reflections-smoke.cs) draws a red car and a green person that pass a polished floor and a puddle, on the desktop and in the browser, with and without MSAA. It checks:
+
+- That both reflections cover the place of the mirrored world, with the pair in the picture, after the camera has turned away from it, with HDR and with screen reflections.
+- That a frame after `ResetHistory()` matches the frame that playing drew.
+- That no reflection is older than the bound above with a budget of 3, and that it catches up when the pair stops.
+- That a removed car, person or post leaves the reflection in the same frame.
+- That frames without a live reflection have none of its work in the profile.
+
+[`LiveReflectionTests`](../tests/Mantis.Tests/LiveReflectionTests.cs) cover its plan, validation, cameras and room in the atlas. [`ReflectionTests`](../tests/Mantis.Tests/ReflectionTests.cs) cover plans, validation, probe weights, box projection, the atlas, history resets and the uniform layout.
 
 ## Limitations
 
-- Probes use prepared maps. There is no runtime capture yet, so a probe does not see moving objects.
-- Reflections show the previous frame, so a fast object reflects one frame late.
+- A `ReflectionProbe` uses a prepared map and does not see moving objects. Use a `LiveReflection` for those.
+- A live reflection shows what the draw list holds. A game that leaves out what is behind the camera also leaves it out of the reflection. [`StaticGeometry`, `LodGroup`](visibility.md), voxels and terrain tiles keep what a live reflection in view shows, if it is in the scene before their `AppendVisible`. [Terrain foliage](terrain.md) does not.
+- Live reflections leave out fog, clouds and light shafts, first-person batches and the interface. Reflecting surfaces inside them show the probes and the environment.
+- Things that the center of a live reflection cannot see are missing from it, such as the back of a parked car. Place the center where it sees what matters.
+- With [split screen](split-screen.md), each pane draws its own live reflections.
+- Screen reflections show the previous frame, so a fast object reflects one frame late.
 - SSR sees only what the camera depth prepass sees: the back of an object, anything offscreen and anything behind the glass is the fallback.
 - Only lit PBR surfaces reflect and receive occlusion. Camera views draw without either.
 - Metal shaders are generated with SPIRV-Cross and have not been run on Apple hardware.

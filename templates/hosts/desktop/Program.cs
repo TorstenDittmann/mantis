@@ -337,6 +337,8 @@ try
             return true;
         }
         game.Output = new(host.Width, host.Height);
+        foreach (float done in game.Loading())
+            if (!Bar(Math.Clamp(done, 0, 1))) return false;
         int looks = 0;
         foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {

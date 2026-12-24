@@ -1,4 +1,5 @@
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -79,7 +80,7 @@ public sealed class GameProfile
     {
         ArgumentNullException.ThrowIfNull(data);
         if (_commit is not { } commit) return false;
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(data);
+        byte[] bytes = Encoding.UTF8.GetBytes(data.ToJsonString());
         _unread = bytes;
         if (OperatingSystem.IsBrowser())
         {

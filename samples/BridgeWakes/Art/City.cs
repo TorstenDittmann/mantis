@@ -74,25 +74,34 @@ internal sealed partial class Stage
 
     // One shared road-space transform. Cull before submission so the
     // velocity pass also skips geometry outside the camera. Pad for jitter.
-    private sealed class Skyline
+    private sealed class Skyline(IEnumerable<Mesh?> city)
     {
-        private readonly DynamicInstances placement = new(1);
-        private readonly (Mesh Mesh, Vector3 Min, Vector3 Max)[] blocks;
+        private readonly DynamicInstances placement = new(1), still = new(1) { [0] = new(Matrix4x4.Identity,Vector4.One) };
+        private readonly List<(Mesh Mesh, Vector3 Min, Vector3 Max)> blocks = [];
+        private IEnumerator<Mesh?>? work = city.GetEnumerator();
 
-        public Skyline(Mesh[] buildings)
+        /// <summary>Build the next part of the city. False once it stands.</summary>
+        public bool Build()
         {
-            placement[0] = new(Matrix4x4.Identity,Vector4.One);
-            blocks = buildings.Select(m =>
+            if (work == null) return false;
+            if (!work.MoveNext())
             {
-                var bounds = InstanceBlocks.Of(placement.Bind(m,RenderPass.Color));
-                return (m,bounds.Min(0)-new Vector3(3),bounds.Max(0)+new Vector3(3));
-            }).ToArray();
+                work = null;
+                return false;
+            }
+            if (work.Current is { } mesh)
+            {
+                var bounds = InstanceBlocks.Of(still.Bind(mesh,RenderPass.Color));
+                blocks.Add((mesh,bounds.Min(0)-new Vector3(3),bounds.Max(0)+new Vector3(3)));
+            }
+            return true;
         }
 
         public void Place(float origin) => placement[0]=new(CreateTranslation(-origin,0,0),Vector4.One);
 
         public void Draw(Scene scene)
         {
+            while (Build()) { }
             var projection = placement[0].Model * scene.ViewProjection;
             foreach (var (mesh,min,max) in blocks)
                 if (Geometry.Visible(min,max,projection))
@@ -100,12 +109,15 @@ internal sealed partial class Stage
         }
     }
 
-    private static Model City()
+    /// <summary>Yields nothing while it raises the buildings, and then the city's meshes.</summary>
+    private static IEnumerable<Mesh?> City(Func<Model, IEnumerable<Mesh>> furnish)
     {
         var m = new Model(districts: true);
         var rng = new Random(2867);
         LowerCity(m);
+        yield return null;
         UpperCity(m);
+        yield return null;
         foreach (int s in Sides)
         {
             for (int i=-39;i<18;i++)
@@ -159,13 +171,17 @@ internal sealed partial class Stage
                         Block(m,rng,V(u,y,z*s),width,h,depth,s,style,zone,row);
                     }
                 }
+                if (i%8==0) yield return null;
             }
             Hills(m,s);
+            yield return null;
         }
         Transit(m);
+        yield return null;
         foreach(var line in Stations) Viaduct(m,line);
         Landmarks(m);
-        return m;
+        yield return null;
+        foreach (var mesh in furnish(m)) yield return mesh;
     }
 
     // Most residential roofs are 25–50 m above the expressway, while the street

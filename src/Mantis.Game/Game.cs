@@ -132,6 +132,14 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     }
 
     /// <summary>
+    /// Builds what the first picture needs, one step at a time, and yields how much is done from 0 to 1. Hosts run it
+    /// while the game loads and keep their window and loading bar alive between the steps, so aim for less than 50 ms
+    /// each. Tools and captures skip it, so <see cref="Draw(bool, float, float)"/> still has to build whatever is missing.
+    /// Leave the simulation alone here. See docs/pipeline-cache.md.
+    /// </summary>
+    public virtual IEnumerable<float> Loading() => [];
+
+    /// <summary>
     /// The looks play can change to: a scene for each new place, effect or character. Hosts build their shaders and
     /// upload their meshes and images while the game loads, so the first appearance of something does not stall play.
     /// They take one scene at a time, so each may reuse the last one's objects. Tools and captures skip this. Leave the

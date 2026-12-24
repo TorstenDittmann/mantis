@@ -215,18 +215,25 @@ public sealed partial class SculptedGround
         bool edited = HasEdits(chunk);
         float clear = CellSize / Steps;
         if (!edited && (low > clear || high < -clear)) return new() { Solid = high < 0 };
-        var shape = Shape.Focus(center, radius);
+        var near = Shape.Focus(center, radius);
         var data = new Data { Distances = new short[Samples], Materials = new byte[Samples] };
-        int i = 0, solid = 0;
-        for (int z = -1; z <= Size + 1; z++)
-            for (int y = -1; y <= Size + 1; y++)
-                for (int x = -1; x <= Size + 1; x++, i++)
-                {
-                    var (distance, material) = edited && Edited(x0 + x, y0 + y, z0 + z) is { } edit ? edit : Source(shape, x0 + x, y0 + y, z0 + z);
-                    data.Distances[i] = distance;
-                    data.Materials[i] = material;
-                    if (distance < 0) solid++;
-                }
+        int solid = 0;
+        // Fewer parts of the shape reach each eighth of the chunk.
+        for (int part = 0; part < 8; part++)
+        {
+            int ax = (part & 1) == 0 ? -1 : 8, ay = (part & 2) == 0 ? -1 : 8, az = (part & 4) == 0 ? -1 : 8;
+            int bx = ax < 0 ? 8 : Size + 2, by = ay < 0 ? 8 : Size + 2, bz = az < 0 ? 8 : Size + 2;
+            var shape = near.Focus(new((x0 + .5f * (ax + bx - 1)) * CellSize, (y0 + .5f * (ay + by - 1)) * CellSize, (z0 + .5f * (az + bz - 1)) * CellSize), 7.9f * CellSize);
+            for (int z = az; z < bz; z++)
+                for (int y = ay; y < by; y++)
+                    for (int x = ax, i = Offset(ax, y, z); x < bx; x++, i++)
+                    {
+                        var (distance, material) = edited && Edited(x0 + x, y0 + y, z0 + z) is { } edit ? edit : Source(shape, x0 + x, y0 + y, z0 + z);
+                        data.Distances[i] = distance;
+                        data.Materials[i] = material;
+                        if (distance < 0) solid++;
+                    }
+        }
         return solid is 0 or Samples ? new() { Solid = solid > 0 } : data;
     }
 
