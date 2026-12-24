@@ -1,5 +1,6 @@
 // Times the ray tracing prototype (NEXT-02) against the rasterized path and writes one table.
-// Usage: dotnet run tools/ray-query/measure.cs -- LIBRARY OUT [--frames 240] [--width 1920] [--height 1080] [--rounds 2] [--only TEXT]
+// Usage: dotnet run tools/ray-query/measure.cs -- LIBRARY OUT [--frames 240] [--width 1920] [--height 1080] [--rounds 2] [--only TEXT] [--probe]
+// --probe draws only a few tiny frames with each path.
 // LIBRARY is the patched wgpu-native. Build src/Mantis.Cli in Release first, and run it from the root of the repository.
 using System.Diagnostics;
 using System.Globalization;
@@ -21,6 +22,19 @@ Directory.CreateDirectory(output);
     // The blast opens the vault at 420, and live light follows.
     ("Undercroft", ["--tick", "400"], ["", "bounce", "shadows", "bounce,shadows"])
 ];
+// A shader that never ends can freeze the whole computer, so the traced paths first draw a few tiny frames. The first
+// run that takes too long ends the series, because a second one next to a stuck GPU is what brings the desktop down.
+string probe = Path.Combine(output, "probe.csv");
+foreach (string variant in (string[])["", "shadows", "bounce", "reflections"])
+{
+    // The wet ground of the second seed reflects.
+    string[] place = variant switch { "bounce" => ["Undercroft", "420", "0"], "reflections" => ["Courtyard", "1852", "2"], _ => ["Courtyard", "100", "0"] };
+    var (code, _, errors) = Run(["benchmark", "--project", "samples/" + place[0], "--seed", place[2], "--quality", "standard", "--frames", "4", "--width", "320", "--height", "180", "--tick", place[1]], variant, probe, 60);
+    Console.WriteLine($"probe {(variant == "" ? "today" : variant)}: exit {code} {errors[..Math.Min(errors.Length, 600)]}");
+    if (code != 0) return 1;
+}
+if (args.Contains("--probe")) return 0;
+
 var results = new Dictionary<(string, string), List<Row>>();
 for (int round = 0; round < rounds; round++)
     foreach (var (name, extra, variants) in scenes)
@@ -32,23 +46,13 @@ for (int round = 0; round < rounds; round++)
             string label = $"{name}-{(variant == "" ? "today" : variant.Replace(',', '+'))}-{round}";
             string log = Path.Combine(output, label + ".csv");
             File.Delete(log);
-            var start = new ProcessStartInfo("dotnet") { RedirectStandardError = true, RedirectStandardOutput = true };
-            foreach (string a in (string[])["src/Mantis.Cli/bin/Release/net11.0/mantis.dll", "benchmark", "--project", "samples/" + name.Replace("Rain", ""),
-                "--quality", "standard", "--frames", frames, "--width", width, "--height", height, .. extra]) start.ArgumentList.Add(a);
-            start.Environment["MANTIS_WGPU"] = library;
-            start.Environment["MANTIS_RAYS"] = variant;
-            start.Environment["MANTIS_RAYS_LOG"] = log;
-            start.Environment["MANTIS_RENDER_SCALE"] = "1";
-            start.Environment["MANTIS_PIPELINE_CACHE"] = "0";
-            using var process = Process.Start(start)!;
-            var text = process.StandardOutput.ReadToEndAsync();
-            var errors = process.StandardError.ReadToEndAsync();
-            process.WaitForExit();
-            File.WriteAllText(Path.Combine(output, label + ".json"), text.Result);
-            if (process.ExitCode != 0 || !File.Exists(log))
+            var (code, text, errors) = Run(["benchmark", "--project", "samples/" + name.Replace("Rain", ""),
+                "--quality", "standard", "--frames", frames, "--width", width, "--height", height, .. extra], variant, log, 300);
+            File.WriteAllText(Path.Combine(output, label + ".json"), text);
+            if (code != 0 || !File.Exists(log))
             {
-                Console.WriteLine($"FAILED {label}: exit {process.ExitCode} {errors.Result[..Math.Min(errors.Result.Length, 600)]}");
-                continue;
+                Console.WriteLine($"FAILED {label}: exit {code} {errors[..Math.Min(errors.Length, 600)]}. The series ends here.");
+                return 1;
             }
             // The measured frames come last. The first few of them still compile programs.
             var rows = File.ReadAllLines(log).Skip(1).Select(Row.Parse).TakeLast(int.Parse(frames, CultureInfo.InvariantCulture) - 20).ToList();
@@ -66,6 +70,23 @@ foreach (var ((name, variant), rows) in results)
 File.WriteAllText(Path.Combine(output, "table.md"), table.ToString());
 Console.WriteLine(table);
 return 0;
+
+(int Code, string Text, string Errors) Run(string[] arguments, string rays, string log, int seconds)
+{
+    var start = new ProcessStartInfo("dotnet") { RedirectStandardError = true, RedirectStandardOutput = true };
+    foreach (string a in (string[])["src/Mantis.Cli/bin/Release/net11.0/mantis.dll", .. arguments]) start.ArgumentList.Add(a);
+    start.Environment["MANTIS_WGPU"] = library;
+    start.Environment["MANTIS_RAYS"] = rays;
+    start.Environment["MANTIS_RAYS_LOG"] = log;
+    start.Environment["MANTIS_RENDER_SCALE"] = "1";
+    start.Environment["MANTIS_PIPELINE_CACHE"] = "0";
+    using var process = Process.Start(start)!;
+    var text = process.StandardOutput.ReadToEndAsync();
+    var errors = process.StandardError.ReadToEndAsync();
+    if (process.WaitForExit(seconds * 1000)) return (process.ExitCode, text.Result, errors.Result);
+    process.Kill(entireProcessTree: true);
+    return (-1, "", $"stopped after {seconds} s. Start nothing else that traces until this process is gone");
+}
 
 static double Median(List<Row> rows, Func<Row, double> value) => At(rows, value, .5);
 static double At(List<Row> rows, Func<Row, double> value, double share)

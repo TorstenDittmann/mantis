@@ -97,7 +97,7 @@ public partial class GpuHost
                 var query: ray_query;
                 rayQueryInitialize(&query, rtScene, RayDesc(select(RAY_FLAG_FORCE_OPAQUE, RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_TERMINATE_ON_FIRST_HIT, quick),
                     0xffu, 1e-5, limit, origin, direction));
-                while (rayQueryProceed(&query)) {}
+                rayQueryProceed(&query);
                 let found = rayQueryGetCommittedIntersection(&query);
                 if (found.kind != RAY_QUERY_INTERSECTION_NONE) {
                     hit = Hit(found.t, found.instance_custom_data + found.primitive_index, found.instance_index);

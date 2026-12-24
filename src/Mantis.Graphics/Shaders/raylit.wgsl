@@ -42,7 +42,7 @@ fn rtReflectionRay(n: vec3f, v: vec3f, roughness: f32, turn: f32) -> vec4f {
     if (!(dot(r, r) > 0.5 && dot(r, r) < 2.0) || !(dot(start, start) < 1e12)) { return vec4f(0.0); }
     var query: ray_query;
     rayQueryInitialize(&query, rtScene, RayDesc(RAY_FLAG_FORCE_OPAQUE, 0xffu, 1e-4, 1000.0, start, r));
-    while (rayQueryProceed(&query)) {}
+    rayQueryProceed(&query);
     let hit = rayQueryGetCommittedIntersection(&query);
     // The environment and its probes stand for the sky.
     if (hit.kind == RAY_QUERY_INTERSECTION_NONE) { return vec4f(0.0); }
@@ -79,7 +79,7 @@ fn rtReflectionRay(n: vec3f, v: vec3f, roughness: f32, turn: f32) -> vec4f {
     let facing = dot(m, rtFrame.sun.xyz);
     if (facing > 0.0) {
         rayQueryInitialize(&query, rtScene, RayDesc(RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_TERMINATE_ON_FIRST_HIT, 0xffu, 1e-4, 1000.0, q, rtFrame.sun.xyz));
-        while (rayQueryProceed(&query)) {}
+        rayQueryProceed(&query);
         if (rayQueryGetCommittedIntersection(&query).kind == RAY_QUERY_INTERSECTION_NONE) { light = rtFrame.light.xyz * facing; }
     }
     // Ambient light as the surface itself would take it: the environment, then the probes around the hit.

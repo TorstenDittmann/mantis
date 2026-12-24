@@ -73,7 +73,7 @@ fn trace(@builtin(global_invocation_id) id: vec3u) {
     var query: ray_query;
     rayQueryInitialize(&query, rtScene, RayDesc(RAY_FLAG_FORCE_OPAQUE | RAY_FLAG_TERMINATE_ON_FIRST_HIT, 0xffu, 1e-4, 1000.0,
         c + side * max(0.004, 0.001 * away), direction));
-    while (rayQueryProceed(&query)) {}
+    rayQueryProceed(&query);
     if (rayQueryGetCommittedIntersection(&query).kind == RAY_QUERY_INTERSECTION_NONE) { seen += 1.0; }
     }
     textureStore(result, p, vec4f(seen / f32(RAYS), fold(n), z));

@@ -23,6 +23,13 @@ MANTIS_WGPU=path/to/libwgpu_native.dylib MANTIS_RAYS=shadows,reflections mantis 
 
 `MANTIS_RAYS_LOG=FILE` writes one line of timings for each frame. Without `MANTIS_RAYS`, frames take the shipped path.
 
+
+## One call to `rayQueryProceed`
+
+Never write `while (rayQueryProceed(&query)) {}`. For Metal, naga 29.0.3 traces the whole ray in `rayQueryInitialize` and
+lets `rayQueryProceed` return a flag that nothing clears, so the loop never ends. A first test on a Mac hung in the
+graphics driver and the computer restarted. Every ray here treats geometry as opaque, so one call finishes the traversal.
+
 ## Limits
 
 - Browsers have no ray queries.
