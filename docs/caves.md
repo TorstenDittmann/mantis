@@ -1,6 +1,6 @@
 # Caves and ground to sculpt
 
-[Engine overview](../README.md) · [Terrain](terrain.md) · [Voxels](voxels.md) · [Rigid bodies](physics.md#dig-under-rigid-bodies) · [Tests](../tests/Mantis.Tests/SculptedGroundTests.cs)
+[Engine overview](../README.md) · [Terrain](terrain.md) · [Voxels](voxels.md) · [Rigid bodies](physics.md#dig-under-rigid-bodies) · [Tests](../tests/Mantis.Tests/SculptedGroundTests.cs) · [Deepglow, a mining game](../samples/Deepglow)
 
 `SculptedGround` is smooth ground with tunnels, overhangs and floating islands. It streams around the player, can be dug, filled and smoothed anywhere, and keeps its changes. A `Sculpture` describes its shape, and the same sculptures make [single objects](#model-an-object) such as rocks and stumps. Both live in `Mantis.Core` and need no GPU. `SculptedGeometry` in `Mantis.Rendering` draws the ground.
 
@@ -69,6 +69,10 @@ ground.RestoreEdits(save);
 Any sculpture with an end is a brush, up to 128 cells wide. Edits work with or without loaded chunks and survive eviction. `editCapacity` limits how many chunks can hold some. A brush that would exceed it throws and changes nothing.
 
 A save holds three bytes per changed sample and 532 per chunk with edits. A save of other ground throws an `InvalidDataException` and changes nothing.
+
+[![A pick in front of glowing mushrooms, green crystals and warm veins in a cave](deepglow.jpg)](../samples/Deepglow)
+
+[Deepglow](../samples/Deepglow) is a mining game built on this. It paints each cut, limits what a pick can break and lets the player put rock down again.
 
 `Distance`, `IsSolid`, `Outward` and `MaterialAt` answer for every place. `Raycast` meets only loaded chunks.
 

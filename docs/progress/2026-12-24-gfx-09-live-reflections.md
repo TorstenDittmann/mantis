@@ -7,6 +7,7 @@
 - `StaticGeometry`, `LodGroup`, voxels and terrain keep what a live reflection in view shows, although the camera does not see it. Put the probe in the scene before their `AppendVisible`.
 - Scenes without a live reflection use the same programs as before and draw nothing for it. Turning one on or off after `Prepare` builds no program.
 - Lit surface shaders that an earlier version prepared still work, except in a scene with a live reflection. The error names `mantis prepare`.
+- The 16 samples with prepared surfaces are prepared again. The names in the lit template that this adds are not plain lowercase words, so parameters of games such as `bend` stay free.
 
 ```sh
 dotnet test tests/Mantis.Tests --filter "LiveReflectionTests|ReflectionTests"
