@@ -1,8 +1,8 @@
 """Make the pictures of the men: one sheet with all fabrics, and their skins, eyes, teeth, brows and lashes, named by looks.gltf.
 
-  blender -b --python looks.py -- PACKS EXPEDITION_LOOK OUTPUT
+  blender -b --python looks.py -- PACKS FOUNDRY OUTPUT
 
-EXPEDITION_LOOK is samples/Expedition/Assets/look, whose fabrics come from Poly Haven (CC0). heads.py has written OUTPUT/skin_NAME.jpg before.
+FOUNDRY is the folder where Art/foundry/foundry.cs leaves its pictures: gabardine, blanket, knit, leather and brass. heads.py has written OUTPUT/skin_NAME.jpg before.
 The sheet has eight cells of 1024 pixels in the order of FABRIC in man.py. Each holds its picture twice across and twice down, so that coarser levels
 never see the neighbour. A second sheet holds the slope to the right and up in red and green, and the height in blue.
 """
@@ -47,7 +47,12 @@ def light(a):
 
 
 def fabric(name):
-    return load(f'{LOOK}/{name}.jpg', (N, N))[..., :3], load(f'{LOOK}/{name}-relief.jpg', (N, N))[..., :3]
+    """One surface of the foundry: its light and dark, and its slopes with the height."""
+    c = load(newest(f'{name}-*-color.png'), (N, N)); d = load(newest(f'{name}-*-facts.png'), (N, N)); tone = c[..., :3] ** 2.2
+    high = c[..., 3]; return np.clip(tone / tone.mean((0, 1)) * .32, 0, 1) ** (1 / 2.2), np.dstack([d[..., 0], d[..., 1], np.clip((high - high.mean()) / (high.std() * 5) + .5, 0, 1)])
+
+
+def newest(what): return max(glob.glob(f'{LOOK}/{what}'), key=os.path.getmtime)
 
 
 def pelt(count, long, curl):
@@ -74,7 +79,7 @@ def dull(size, k):
 
 leather = fabric('leather')
 hide = dull((2, 6, 18, 40), .004)
-cells = [fabric('canvas'), fabric('twill'), fabric('knit'), leather, (hide[0] * .6 + leather[0] * .4, hide[1] * .5 + leather[1] * .5), pelt(15000, 46, .012), dull((1, 3, 30), .0012), dull((60,), 0)]
+cells = [fabric('gabardine'), fabric('blanket'), fabric('knit'), leather, (hide[0] * .6 + leather[0] * .4, hide[1] * .5 + leather[1] * .5), pelt(15000, 46, .012), fabric('brass'), dull((60,), 0)]
 for k, name in enumerate(('weaves.jpg', 'reliefs.jpg')):
     sheet = np.zeros((2048, 4096, 3))
     for i, cell in enumerate(cells):

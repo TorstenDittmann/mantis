@@ -13,8 +13,8 @@ vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
 void surface(inout Surface s, SurfaceInput i) {
     int kind = int(clamp(i.color.a * 8., 0., 7.));
     // Repeats a metre, relief, roughness, loose fibre
-    vec4 make = kind == 0 ? vec4(4.6, .75, .86, .25) : kind == 1 ? vec4(7., .8, .9, .5) : kind == 2 ? vec4(9., 1.1, .95, 1.1) : kind == 3 ? vec4(3.2, .9, .52, 0.)
-        : kind == 4 ? vec4(3., .8, .78, .35) : kind == 5 ? vec4(6., 1.2, .92, 1.3) : kind == 6 ? vec4(5., .3, .38, 0.) : vec4(1., 0., .06, 0.);
+    vec4 make = kind == 0 ? vec4(14.3, .8, .86, .25) : kind == 1 ? vec4(4.5, .9, .92, .6) : kind == 2 ? vec4(5., 1., .95, 1.1) : kind == 3 ? vec4(5.5, .9, .52, 0.)
+        : kind == 4 ? vec4(3., .8, .78, .35) : kind == 5 ? vec4(6., 1.2, .92, 1.3) : kind == 6 ? vec4(6.2, .4, .38, 0.) : vec4(1., 0., .06, 0.);
     vec2 p = i.uv * make.x, cell = vec2(float(kind - kind / 4 * 4), float(kind / 4)), dx = dFdx(p) * vec2(.125, .25), dy = dFdy(p) * vec2(.125, .25);
     vec2 at = (cell + .25 + fract(p) * .5) * vec2(.25, .5);
     vec3 thread = textureGrad(weaves, at, dx, dy).rgb / .32, form = textureGrad(reliefs, at, dx, dy).rgb;

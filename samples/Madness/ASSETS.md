@@ -90,6 +90,17 @@ The brig, the boats, the floes, the barrier and Mount Erebus are built in code. 
 | [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) | iron, funnel, drums |
 | [gray_rocks](https://polyhaven.com/a/gray_rocks) | the beach |
 
+## People
+
+The men are made by the scripts in [Art/people](Art/people) and stored in `Art/people/bodies`. Their clothes, hair, tools, sculpted faces and work at the table are our own, and their cloth comes from [the foundry](Art/foundry/README.md). These sources lie underneath, all CC0.
+
+| Source | In the game |
+| --- | --- |
+| [MakeHuman base mesh and its shapes](https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html) and [Skins 1](https://static.makehumancommunity.org/assets/assetpacks/skins01.html), through [MPFB](https://extensions.blender.org/add-ons/mpfb/) | the bare body, skeleton, eyeballs, teeth, brows, lashes, and the skins of all men but Lake |
+| [Face units](https://static.makehumancommunity.org/assets/assetpacks/faceunits01.html) | how a face moves |
+| [Pants 1](https://static.makehumancommunity.org/assets/assetpacks/pants01.html): Toigo's wool pants | trousers |
+| [Universal Animation Library 1](https://quaternius.com/packs/universalanimationlibrary.html) and [2](https://quaternius.com/packs/universalanimationlibrary2.html) | the base of walking, running, talking and falling |
+
 ## Story
 
 The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).

@@ -143,6 +143,8 @@ internal sealed partial class Person
     {
         if (Kick > 0) Kick--; if (--_look <= 0 || _foe is { Dead: true } or { Foe: false }) { _look = 15; var was = _foe; _foe = Pick(world); if (was is { Dead: true }) Call(world, "killed"); if (_foe != null && was == null) Call(world, MathF.Abs(Side(world, _foe)) < .5f ? "foe" : Side(world, _foe) > 0 ? "right" : "left"); }
         if (_foe is { } near) Nerve = MathF.Max(0, Nerve - (Apart(near.Feet) < 6 ? .0006f : .0001f));
+        // Some acts hold him where he is: he is out of his mind, or a chapter needs him there.
+        if (Doing is "frozen" or "shine" or "cover" or "sit" or "lie" or "row" or "overboard" or "dissect" || Doing?.StartsWith("lake-") == true) return false;
         if (Ally is { } ally)
         {
             // What a chapter told him goes first as long as nothing is close.
