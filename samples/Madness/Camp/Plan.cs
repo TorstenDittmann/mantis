@@ -14,7 +14,8 @@ internal static class Plan
     public static readonly Vector3[] Bunks = [new(-27, 0, 3), new(-20, 0, 9), new(-11, 0, 13), new(-2, 0, 14)];
     /// <summary>The eight that are whole lie here under a tarpaulin, and the broken ones beside them.</summary>
     public static Vector3 Specimen(int i) => new(-26 - i % 4 * 2.2f, 0, -26 - i / 4 * 3);
-    public static Vector3 Plane(int i) => new(-10 + i * 18, 0, 48);
+    /// <summary>Two and two behind their wall, with their noses to the north. A wing is 27 metres.</summary>
+    public static Vector3 Plane(int i) => new(-15 + i % 2 * 29 + i / 2 * 14, 0, 47 + i / 2 * 22);
     /// <summary>The way to the boring is marked with poles.</summary>
     public static readonly Vector3[] Poles = [.. Enumerable.Range(1, 11).Select(i => new Vector3(-24 - i * 11.6f, 0, -22 - i * 18.4f))];
     /// <summary>The way of the last sledge in chapter 4: around the broken ice, from the south, so that whoever pulls has the mountains before him all the way.</summary>

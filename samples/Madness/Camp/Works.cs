@@ -95,5 +95,5 @@ internal sealed class Works
     private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
 
     /// <summary>Remember how high they stand.</summary>
-    public void End() { if (Counted >= 3) _world.Know("night.counted"); foreach (var site in _sites) { _world.Know($"walls.{site.Plan.Name}.{_camp.Courses(site.Plan.Name)}"); } _world.Level.Handles.RemoveAll(h => h.Id.StartsWith("cut-") || h.Id.StartsWith("set-") || h.Id == "tarpaulin"); foreach (var man in _men) man.Act(null); }
+    public void End() { if (Counted >= 3 && _change == Changes.Length) _world.Know("night.counted"); foreach (var site in _sites) { _world.Know($"walls.{site.Plan.Name}.{_camp.Courses(site.Plan.Name)}"); } _world.Level.Handles.RemoveAll(h => h.Id.StartsWith("cut-") || h.Id.StartsWith("set-") || h.Id == "tarpaulin"); foreach (var man in _men) man.Act(null); }
 }
