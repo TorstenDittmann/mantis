@@ -3,13 +3,21 @@ using Mantis.Game;
 
 namespace MantisProject;
 
-internal enum Phase { Title, Page, Play, Fallen, Over }
+internal enum Phase { Title, Page, Play, Fallen, Book, Over }
 
 /// <summary>The way through the whole book: title, the page before each chapter, play, falling and coming back, and the save.</summary>
-internal sealed class Journey(World world)
+internal sealed class Journey
 {
+    private readonly World world;
+    public Journey(World world) { this.world = world; _menus = new(world, this, Notes, Pages); }
+    /// <summary>The notebook, and what is written in it. Outside of play everything happens there.</summary>
+    public Notebook Notes { get; } = new();
+    /// <summary>What lies over the picture in play, and since when.</summary>
+    public Hints Hints { get; } = new();
+    public Pages Pages { get; } = new();
+    private readonly Menus _menus;
     /// <summary>How long a page stays at least, and how long the picture is dark after a fall.</summary>
-    private const int Least = 90, Dark = 110;
+    private const int Least = 40, Dark = 110;
     public GameProfile Profile { get; } = new("madness", 1);
     public Phase Phase { get; private set; }
     /// <summary>Ticks in this phase.</summary>
@@ -25,13 +33,13 @@ internal sealed class Journey(World world)
     /// <param name="stage">A chapter and maybe a beat to begin in, as for MAD_STAGE.</param>
     public void Reset(string? stage = null)
     {
-        (Phase, Age, Falls, Arrived) = (Phase.Title, 0, 0, false); world.Facts.Clear(); world.Talk.Forget(); world.Settings.Detail = 1;
+        (Phase, Age, Falls, Arrived, Closed, _reached) = (Phase.Title, 0, 0, false, false, 1); _starts.Clear(); world.Facts.Clear(); world.Talk.Forget(); Notes.Reset(); Hints.Reset(); world.Settings.Detail = 1;
         _stage = stage ??= Studio.Stage; if (stage != null)
         {
-            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
+            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : parts[0] == "yard" ? Book.Open(Book.Yard) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
         }
-        else world.Enter(Book.Open(1), Book.Open(1).Beats[0], true);
+        else { Recall(); world.Enter(Book.Open(1), Book.Open(1).Beats[0], true); _menus.Title(false); }
     }
 
     /// <summary>The facts that somebody has who played up to here.</summary>
@@ -39,48 +47,81 @@ internal sealed class Journey(World world)
         Book.All.Take(chapter.Number - 1).SelectMany(c => c.Beats).Concat(chapter.Beats.TakeWhile(b => b.Name != (beat ?? chapter.Beats[0].Name))).SelectMany(b => b.Leaves);
 
     private void Go(Phase phase) => (Phase, Age) = (phase, 0);
-    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); Keep(); }
+    private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); if (beat == chapter.Beats[0]) _starts[chapter.Number] = known; _reached = Math.Max(_reached, chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
+    /// <summary>Open the page before the chapter.</summary>
+    private void Turn() { Notes.Open($"draw:{Chapter.Number}", $"text:{Chapter.Number}", 1, write: true); Notes.Leave = null; Go(Phase.Page); }
 
     /// <summary>Start from the first chapter, or from the save.</summary>
     public void Start(bool saved)
     {
-        world.Talk.Forget();
-        if (saved && Profile.Current?.Data is { } data) { var chapter = Book.Open((int)data["chapter"]!); Begin(chapter, chapter.Find((string)data["beat"]!), data["facts"]!.AsArray().Select(f => (string)f!), false); }
-        else Begin(Book.Open(1), Book.Open(1).Beats[0], [], false);
-        Go(Phase.Page);
+        world.Talk.Forget(); if (saved && _kept is var (number, name, facts)) { var chapter = Book.Open(number); Begin(chapter, chapter.Find(name), facts, false); }
+        else { _starts.Clear(); Begin(Book.Open(1), Book.Open(1).Beats[0], [], false); } Turn();
     }
-    public bool Saved => Profile.Current?.Data["chapter"] is JsonValue;
+    /// <summary>Begin a chapter again that was reached before, with what had happened until then.</summary>
+    public void Return(int number) { var chapter = Book.Open(number); world.Talk.Forget(); Begin(chapter, chapter.Beats[0], _starts.TryGetValue(number, out var facts) ? facts : [.. Known(chapter, null)], false); Turn(); }
 
-    private void Keep()
+    // ---- What is kept
+
+    private (int Chapter, string Beat, string[] Facts)? _kept; private readonly Dictionary<int, string[]> _starts = []; private int _reached = 1;
+    public bool Saved => _kept != null;
+    /// <summary>The last chapter that was ever begun.</summary>
+    public int Reached => _reached;
+
+    private static JsonArray Words(IEnumerable<string> facts) => new([.. facts.Order(StringComparer.Ordinal).Select(f => JsonValue.Create(f))]);
+    private static string[] Words(JsonNode? node) => node is JsonArray list ? [.. list.Select(f => (string)f!)] : [];
+    /// <summary>Write the save: where the player is, how every chapter began, and the settings.</summary>
+    public void Keep()
     {
-        _facts = [.. world.Facts]; _beat = world.Beat.Name; if (!Profile.Enabled || _stage != null) return;
-        Profile.SaveInBackground(new() { ["chapter"] = Chapter.Number, ["beat"] = _beat, ["facts"] = new JsonArray([.. _facts.Order(StringComparer.Ordinal).Select(f => JsonValue.Create(f))]) });
+        if (Phase != Phase.Title && _stage == null) _kept = (Chapter.Number, _beat, _facts); if (!Profile.Enabled || _stage != null) return;
+        var data = new JsonObject { ["reached"] = _reached, ["falls"] = Falls, ["settings"] = world.Settings.Write(), ["starts"] = new JsonObject(_starts.OrderBy(s => s.Key).Select(s => KeyValuePair.Create(s.Key.ToString(), (JsonNode?)Words(s.Value)))) };
+        if (_kept is var (chapter, beat, facts)) { data["chapter"] = chapter; data["beat"] = beat; data["facts"] = Words(facts); } Profile.SaveInBackground(data);
     }
+    // Read the save. A beat that no longer exists begins its chapter again.
+    private void Recall()
+    {
+        _kept = null; if (Profile.Current?.Data is not { } data) return; world.Settings.Read(data["settings"] as JsonObject); _reached = Math.Clamp((int?)data["reached"] ?? 1, 1, Book.Count); Falls = (int?)data["falls"] ?? 0;
+        if (data["starts"] is JsonObject starts) foreach (var (key, list) in starts) if (int.TryParse(key, out int n)) _starts[n] = Words(list);
+        if ((int?)data["chapter"] is { } number && number >= 1 && number <= Book.Count) { var chapter = Book.Open(number); string beat = (string?)data["beat"] ?? ""; bool there = chapter.Beats.Any(b => b.Name == beat); _kept = (number, there ? beat : chapter.Beats[0].Name, there || !_starts.TryGetValue(number, out var first) ? Words(data["facts"]) : first); _reached = Math.Max(_reached, number); }
+    }
+
+    // ---- The way through
+
+    /// <summary>The player closed the book for good.</summary>
+    public bool Closed { get; private set; }
+    public void Close() => Closed = true;
+    public void GoOn() { Go(Phase.Play); Hints.Remind(); }
+    public void ToTitle() { Keep(); Go(Phase.Title); _menus.Title(true); }
+    /// <summary>Back to where the beat began.</summary>
+    public void Again() => Go(Phase.Fallen);
 
     public void Tick(PlayerCommand command)
     {
         Age++; Arrived = false; bool yes = (command.Pressed & Yes) != 0;
         switch (Phase)
         {
-            case Phase.Title: if (yes && Age > 30) Start(Saved); break;
+            case Phase.Title: Notes.Tick(command, world); break;
             case Phase.Page:
-                if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (world.Level.Ready) world.Hero.Place(world, world.Beat.Feet, world.Beat.Yaw); }
-                else if (yes && Age > Least) { Go(Phase.Play); Arrived = true; }
+                Notes.Tick(command, world); if (world.Level.Later.Count > 0) { world.Level.Later.Dequeue()(); if (world.Level.Ready) world.Hero.Place(world, world.Beat.Feet, world.Beat.Yaw); if (!yes) break; }
+                if (!Notes.Whole && Notes.Written > Pages.Long(Chapter.Number)) Notes.Finish(); if (!yes || Age < Least) break;
+                // The first press lets the hand finish, the next one goes on.
+                if (!Notes.Whole) Notes.Finish(); else if (world.Level.Ready) { Go(Phase.Play); Arrived = true; Hints.Reset(); }
                 break;
             case Phase.Play:
-                world.Advance(command);
+                if ((command.Pressed & (PlayerButtons.Pause | PlayerButtons.Inventory)) != 0) { Go(Phase.Book); _menus.Pause(); world.Say("page", world.Hero.Eye, who: "book"); break; }
+                Notes.Watch(command); world.Advance(command); Hints.Tick(world);
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
                 else if (world.Over) Next();
-                else if (world.Beat.Name != _beat) Keep();
+                else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
                 break;
-            case Phase.Fallen: if (Age == Dark / 2) { var again = Book.Open(Chapter.Number); world.Talk.Return(); Begin(again, again.Find(_beat), _facts, true); Arrived = true; } else if (Age >= Dark) Go(Phase.Play); break;
+            case Phase.Book: Notes.Tick(command, world); break;
+            case Phase.Fallen: if (Age == Dark / 2) { var again = Book.Open(Chapter.Number); world.Talk.Return(); Begin(again, again.Find(_beat), _facts, true); Arrived = true; Hints.Reset(); } else if (Age >= Dark) Go(Phase.Play); break;
         }
     }
 
     private void Next()
     {
-        if (Chapter.Number == Book.Count) { Go(Phase.Over); return; }
-        var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Go(Phase.Page);
+        if (Chapter.Number >= Book.Count) { Go(Phase.Over); return; }
+        var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Turn();
     }
 
     /// <summary>What presses the buttons when the game plays by itself.</summary>
@@ -88,6 +129,7 @@ internal sealed class Journey(World world)
     {
         Phase.Play => world.Role.Guide(world),
         Phase.Title or Phase.Page when Age % 20 == 0 => new(Held: PlayerButtons.Interact, Pressed: PlayerButtons.Interact),
+        Phase.Book when Age % 20 == 0 => new(Held: PlayerButtons.Pause, Pressed: PlayerButtons.Pause),
         _ => default,
     };
 }

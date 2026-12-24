@@ -1,45 +1,141 @@
 using System.Numerics;
 using Mantis.Rendering;
+using static System.MathF;
 
 namespace MantisProject;
 
-/// <summary>Words over the picture: title, pages, subtitles, the goal and what the hands can do. A plain first version. Story makes it the notebook of an expedition.</summary>
+/// <summary>
+/// Words over the picture while somebody plays. What a man says stands there in plain letters. A wireless message is typed on a slip, the goal is a
+/// line on a torn leaf, and what Dyer writes later is in his hand. Cold, wounds and the dark come in from the edges. All of it goes again.
+/// </summary>
 internal sealed class Overlay
 {
-    private static readonly Vector4 Bone = new(.93f, .90f, .83f, 1), Dim = new(.70f, .68f, .62f, 1), Ink = new(.03f, .035f, .04f, 1);
-    private readonly Hud _hud = new();
-    private readonly Typeface _text = new(Stock.Core.Font("story_text")), _italic = new(Stock.Core.Font("story_italic"));
-    private readonly Dictionary<(string, float, bool, float), TextLayout> _words = [];
+    private static readonly Vector4 Bone = new(.95f, .92f, .85f, 1), Pale = new(.80f, .77f, .69f, 1), Lead = new(.10f, .095f, .10f, 1), Black = new(.012f, .013f, .016f, 1);
+    private readonly Hud _hud = new(); private readonly Dictionary<(string, float, int, float), TextLayout> _words = [];
+    private readonly UiTexture _slip = Slip(), _shade = Shade(), _wound = Edge(new(.16f, .004f, .004f), .52f, 1.12f, 0), _frost = Frost(), _dark = Edge(new(.0f, .002f, .006f), .60f, 1.35f, 0), _round = Round();
 
-    private TextLayout Set(string text, float size, bool italic, float wide)
+    /// <summary>Who speaks, as it stands before what they say.</summary>
+    public static string Name(string who) => who switch { "book" or "diary" => "", "elder" => "", "whistle" => "", "radio" => "", _ => string.Join(' ', who.Replace("radio-", "").Split('-').Select(w => w.Length == 0 ? w : w == "mctighe" ? "McTighe" : char.ToUpperInvariant(w[0]) + w[1..])) };
+
+    private TextLayout Set(string text, float size, Typeface face, float wide, TextAlign align = TextAlign.Left)
     {
-        if (_words.TryGetValue((text, size, italic, wide), out var ready)) return ready; if (_words.Count > 200) _words.Clear();
-        return _words[(text, size, italic, wide)] = TextLayout.Create(text, new(italic ? _italic : _text, size) { Color = Vector4.One, Align = wide < _hud.Width * .5f && wide > 0 ? TextAlign.Left : TextAlign.Center }, wide);
+        text = text.Replace('\'', '\u2019'); var key = (text, size, face == Pages.Hand ? 1 : face == Pages.Typed ? 2 : face == Pages.Slant ? 3 : face == Pages.Quick ? 4 : 0, wide); if (_words.TryGetValue(key, out var ready)) return ready; if (_words.Count > 200) _words.Clear();
+        return _words[key] = TextLayout.Create(text, new(face, size) { Color = Vector4.One, Align = align, LineHeight = 1.22f }, wide);
     }
-    private float Write(string text, float x, float y, float size, Vector4 colour, bool italic = false, float wide = 0, bool middle = true)
+    // Light letters on any picture: a soft shade around them, not a box.
+    private void Bright(TextLayout words, float x, float y, Vector4 colour, int letters = int.MaxValue)
     {
-        if (colour.W < .004f || text.Length == 0) return y; var words = Set(text, size, italic, wide > 0 ? wide : _hud.Width - 16); if (middle) x -= words.Width / 2;
-        _hud.Text(words, x + size * .05f, y + size * .06f, new(0, 0, 0, colour.W * .75f)); _hud.Text(words, x, y, colour); return y + words.Height;
+        var under = new Vector4(0, 0, 0, colour.W * .42f); foreach (var (dx, dy) in ((float, float)[])[(-.22f, 0), (.22f, 0), (0, -.22f), (0, .30f), (.3f, .42f)]) _hud.Text(words, x + dx, y + dy, under, letters); _hud.Text(words, x, y, colour, letters);
     }
 
-    public void Draw(Scene scene, float aspect, World world, Journey journey, float dark)
+    /// <summary>Only a veil over the picture.</summary>
+    public void Dim(Scene scene, float aspect, float dark) { _hud.Begin(aspect); if (dark > .004f) _hud.Fill(new(0, 0, _hud.Width, _hud.Height), Black with { W = dark }); _hud.AppendTo(scene); }
+
+    public void Draw(Scene scene, float aspect, World world, Journey journey, float dark, float blend)
     {
-        _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height;
-        if (dark > .004f) _hud.Fill(new(0, 0, w, h), Ink with { W = dark });
-        switch (journey.Phase)
+        _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h); var needs = world.Needs;
+        if (world.Role is Walk && journey.Phase == Phase.Play)
         {
-            case Phase.Title: Write("At the Mountains of Madness", w / 2, h * .34f, 13, Bone); Write("press any key", w / 2, h * .62f, 5, Dim, true); break;
-            case Phase.Page:
-                float y = Write($"{journey.Chapter.Number}", w / 2, h * .22f, 7, Dim); y = Write(journey.Chapter.Title, w / 2, y + 2, 12, Bone); y = Write(journey.Chapter.Caption, w / 2, y + 2, 5, Dim, true); Write(Script.Page(journey.Chapter.Number).Text, w / 2, y + 8, 5, Bone, false, w * .55f); if (journey.Age > 90) Write("go on", w / 2, h * .88f, 5, Dim, true); break;
-            case Phase.Over: Write("The end", w / 2, h * .42f, 13, Bone); break;
-            case Phase.Play:
-                if (world.Goal is { } goal) Write(goal.Text, 5, 5, 4.4f, Bone with { W = .85f }, true, w * .4f, false);
-                if (world.Talk.Now is { } line && world.Settings.Subtitles) Write(line.Text, w / 2, h - 18, 5, Bone, line.Who == "book", w * .6f);
-                float low = h * .60f; foreach (var (key, text) in world.Role.Prompts(world)) low = Write($"{(key == "interact" ? "F" : key)}   {text}", w / 2, low, 4.6f, Bone) + 1;
-                if (world.Role is Walk && world.Arms.Now is { } arm) Write(arm.Holds > 0 ? $"{arm.Name}  {world.Arms.Rounds.In} / {world.Arms.Rounds.Spare}" : arm.Name, w - 5 - 40, h - 12, 4.4f, Bone, false, 40, false); if (world.Needs.Life < .99f) _hud.Fill(new(0, 0, w, h), new(.35f, .01f, .01f, .5f * (1 - Math.Clamp(world.Needs.Life, 0, 1))));
-                if (world.Role is Walk) _hud.Fill(new(w / 2 - .25f, h / 2 - .25f, .5f, .5f), Bone with { W = .5f });
-                break;
+            float cold = Math.Clamp((.62f - needs.Warmth) / .55f, 0, 1), hurt = 1 - Math.Clamp(needs.Life, 0, 1), tired = Math.Clamp((.30f - needs.Breath) / .3f, 0, 1);
+            if (cold > .01f) { float grow = 1.45f - .45f * cold; _hud.Image(new(w * (1 - grow) / 2, h * (1 - grow) / 2, w * grow, h * grow), _frost, tint: new(1, 1, 1, Min(1, cold * 1.5f))); } if (tired > .01f) _hud.Image(all, _dark, tint: new(1, 1, 1, tired * .7f));
+            if (hurt > .01f) { float beat = .82f + .18f * Pow(Abs(Sin((world.Tick + blend) / 60 * 3.6f)), 6); _hud.Image(all, _wound, tint: new(1, 1, 1, Min(1, hurt * 1.35f) * beat)); }
         }
+        if (dark > .004f) _hud.Fill(all, Black with { W = dark });
+        if (journey.Phase == Phase.Over) { var end = Set("The end", 14, Pages.Hand, w); Bright(end, (w - end.Width) / 2, h * .42f, Bone); }
+        if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
         _hud.AppendTo(scene);
     }
+
+    private void Play(World world, Journey journey, float w, float h, float blend)
+    {
+        // The goal: a leaf torn from the book, held up for a moment.
+        float shown = journey.Hints.Goal(blend); if (world.Goal is { } goal && shown > .01f)
+        {
+            float t = 1 - shown, slide = t * t * 9; var words = Set(goal.Text, 6.6f, Pages.Hand, 98); float wide = words.Width + 20, tall = words.Height + 11; var on = new Vector4(1, 1, 1, shown);
+            Leaf(new(7 - slide, 7, wide, tall), on); _hud.Text(words, 17 - slide, 12.6f, Lead with { W = shown * .92f }, (int)(journey.Hints.Written(blend) * 34));
+        }
+        if (world.Talk.Now is { } line && world.Settings.Subtitles) Said(line, (world.Talk.Since - 1 + blend) / 60, w, h);
+        // What the hands can do: the key in a ring, as somebody would draw it.
+        float low = h * .60f; foreach (var (key, text) in world.Role.Prompts(world))
+        {
+            var name = Set(Key(key, journey.Notes.Pad), 5, Pages.Typed, 80); var does = Set(text, 6.4f, Pages.Print, 150); float ring = Max(9.5f, name.Width + 6), whole = ring + 4 + does.Width, x = (w - whole) / 2;
+            _hud.Image(new(x - 14, low - 5, whole + 28, 19), _shade, tint: new(1, 1, 1, .55f)); _hud.Panel(new(x, low, ring, 9.5f), new(new(0, 0, 0, .28f), Bone with { W = .85f }, .42f, 4.75f)); Bright(name, x + (ring - name.Width) / 2, low + 1.75f, Bone); Bright(does, x + ring + 4, low + .7f, Bone); low += 13;
+        }
+        // Rounds, one by one, for as long as they matter.
+        float arm = journey.Hints.Arm(blend); if (world.Role is Walk && world.Arms.Now is { } held && arm > .01f)
+        {
+            var (inside, spare) = world.Arms.Rounds; float x = w - 9, y = h - 21; if (held.Holds > 0) { for (int i = 0; i < held.Holds; i++) _hud.Image(new(x - 3.6f * (i + 1), y, 3.2f, 12), _round, tint: i < inside ? new(1, 1, 1, arm) : new(.25f, .25f, .27f, arm * .55f)); var more = Set($"{spare}", 5.4f, Pages.Hand, 40); Bright(more, x - 3.6f * held.Holds - 5 - more.Width, y + 4, Pale with { W = arm }); }
+        }
+        if (world.Role is Walk) { float aim = .30f; _hud.Panel(new(w / 2 - aim, h / 2 - aim, 2 * aim, 2 * aim), new(Bone with { W = .55f }, new(0, 0, 0, .25f), .14f, aim)); }
+    }
+
+    private void Said(Line line, float since, float w, float h)
+    {
+        float left = line.Seconds - since, on = Math.Clamp(since * 9, 0, 1) * Math.Clamp(left * 6 + .35f, 0, 1); if (on < .01f || line.Text.Length == 0) return;
+        if (line.Who.StartsWith("radio"))
+        {
+            // The operator types what he hears, letter by letter.
+            var words = Set(line.Text, 5.3f, Pages.Typed, 150); var from = Set($"RECEIVED FROM  {Name(line.Who).ToUpperInvariant()}", 3.1f, Pages.Typed, 150); float wide = Max(words.Width, 86) + 26, tall = words.Height + 21, x = (w - wide) / 2, y = h - tall - 7 + (1 - Math.Clamp(since * 4, 0, 1)) * 8; int letters = (int)(since * Max(26, line.Text.Length / Max(.5f, line.Seconds * .72f)));
+            Leaf(new(x, y, wide, tall), new(.96f, .93f, .84f, on)); _hud.Text(from, x + 13, y + 6.2f, new(.38f, .10f, .07f, on * .85f)); _hud.Fill(new(x + 12, y + 11.2f, wide - 24, .28f), new(.38f, .10f, .07f, on * .55f)); _hud.Text(words, x + 13, y + 13.6f, Lead with { W = on * .95f }, letters); return;
+        }
+        if (line.Who is "book" or "diary")
+        {
+            var words = Set(line.Text, 7.4f, line.Who == "book" ? Pages.Hand : Pages.Quick, w * .66f, TextAlign.Center); float y = h - 11 - words.Height, x = (w - w * .66f) / 2; _hud.Image(new((w - words.Width) / 2 - 30, y - 8, words.Width + 60, words.Height + 18), _shade, tint: new(1, 1, 1, on * .8f)); Bright(words, x, y, Bone with { W = on }, (int)(since * 36)); return;
+        }
+        if (line.Who is "elder")
+        {
+            // A thought that nobody speaks.
+            var words = Set(line.Text, 7.6f, Pages.Slant, w * .6f, TextAlign.Center); float y = h - 13 - words.Height, slow = Math.Clamp(since * 1.6f, 0, 1) * Math.Clamp(left * 1.6f + .2f, 0, 1); _hud.Image(new((w - words.Width) / 2 - 30, y - 8, words.Width + 60, words.Height + 18), _shade, tint: new(1, 1, 1, slow * .6f)); Bright(words, w * .2f, y, new(.74f, .95f, .88f, slow)); return;
+        }
+        string who = Name(line.Who); var says = Set(line.Text, 6.9f, Pages.Print, w * .58f); var name = Set(who, 5.4f, Pages.Slant, 80); float all = says.Width + (who.Length > 0 ? name.Width + 4.5f : 0), at = (w - all) / 2, top = h - 12 - says.Height;
+        _hud.Image(new(at - 26, top - 7, all + 52, says.Height + 15), _shade, tint: new(1, 1, 1, on * .55f)); if (who.Length > 0) { Bright(name, at, top + 1.35f, Pale with { W = on * .85f }); at += name.Width + 4.5f; } Bright(says, at, top, Bone with { W = on });
+    }
+
+    /// <summary>What a button is called on the device in use.</summary>
+    public static string Key(string action, bool pad) => (action, pad) switch
+    {
+        ("interact", false) => "F", ("interact", true) => "Y", ("move", false) => "W A S D", ("move", true) => "left stick", ("look", false) => "mouse", ("look", true) => "right stick", ("fire", false) => "left button", ("fire", true) => "RT", ("aim", false) => "right button", ("aim", true) => "LT",
+        ("jump", false) => "Space", ("jump", true) => "A", ("sprint", false) => "Shift", ("sprint", true) => "L3", ("crouch", false) => "C", ("crouch", true) => "B", ("reload", false) => "R", ("reload", true) => "X", ("use", false) => "V", ("use", true) => "up", ("prone", false) => "X", ("prone", true) => "down", _ => action,
+    };
+
+    // A torn leaf of any size: its corners stay as they are and the middle stretches.
+    private void Leaf(HudRect at, Vector4 tint)
+    {
+        const float corner = 9, texel = 64; float[] xs = [at.X - 3, at.X - 3 + corner, at.X + at.Width + 3 - corner, at.X + at.Width + 3], ys = [at.Y - 3, at.Y - 3 + corner, at.Y + at.Height + 3 - corner, at.Y + at.Height + 3], us = [0, texel, _slip.Width - texel, _slip.Width], vs = [0, texel, _slip.Height - texel, _slip.Height];
+        for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) _hud.Image(new(xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]), _slip, new HudRect(us[i], vs[j], us[i + 1] - us[i], vs[j + 1] - vs[j]), tint);
+    }
+
+    // ---- Pictures that are made once
+
+    private static UiTexture Make(int wide, int tall, Func<int, int, Vector4> colour) { var p = new byte[wide * tall * 4]; Parallel.For(0, tall, y => { for (int x = 0; x < wide; x++) { var c = Vector4.Clamp(colour(x, y), Vector4.Zero, Vector4.One) * 255; int i = (y * wide + x) * 4; (p[i], p[i + 1], p[i + 2], p[i + 3]) = ((byte)c.X, (byte)c.Y, (byte)c.Z, (byte)c.W); } }); return new(wide, tall, UiTextureFormat.Rgba, p); }
+    private static float N(float x, float y) => Sheet.Noise(x, y);
+    private static UiTexture Slip() => Make(1024, 512, (x, y) =>
+    {
+        float In(float sx, float sy) { float tear = 24 + 5 * N(x * .018f, y * .018f) + 4 * N(x * .09f, y * .09f + 5) + 2.5f * N(x * .4f, y * .4f); return Min(Min(sx, 1024 - sx), Min(sy, 512 - sy)) - tear; }
+        float edge = In(x, y), alpha = Math.Clamp(edge / 1.6f, 0, 1), under = Math.Clamp((In(x - 5, y - 8) + 15) / 22, 0, 1) * .42f; float grain = N(x * .5f, y * .09f) * .5f + N(x * .13f, y * .6f) * .5f, age = N(x * .008f, y * .01f), fold = Math.Clamp(1 - Abs(x - 512 - 6 * N(y * .02f, 1)) / 3, 0, 1); var paper = Vector3.Lerp(new(.80f, .74f, .61f), new(.91f, .86f, .75f), grain * .4f + age * .6f);
+        paper *= .80f + .20f * Math.Clamp(edge / 16, 0, 1) - .10f * fold; paper = Vector3.Lerp(paper, new(.96f, .94f, .88f), Math.Clamp(1 - edge / 3.5f, 0, 1) * .7f); float whole = alpha + under * (1 - alpha); return whole < .003f ? default : new(paper * alpha / whole, whole);
+    });
+    private static UiTexture Shade() => Make(128, 64, (x, y) => { float u = Abs(x / 63.5f - 1), v = Abs(y / 31.5f - 1), a = 1 - Math.Clamp((u - .45f) / .55f, 0, 1), b = 1 - Math.Clamp((v - .15f) / .85f, 0, 1); a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b); return new(0, 0, 0, a * b * .62f); });
+    private static UiTexture Edge(Vector3 tone, float from, float to, float seed) => Make(320, 180, (x, y) => { float u = (x + .5f) / 160 - 1, v = (y + .5f) / 90 - 1, r = Sqrt(u * u * .8f + v * v * .9f) + (N(x * .035f, y * .035f + seed) - .5f) * .22f, a = Math.Clamp((r - from) / (to - from), 0, 1); return new(tone, a * a * (3 - 2 * a)); });
+    private static UiTexture Frost()
+    {
+        // Needles of ice that grow inward from the rim and send out branches at sixty degrees.
+        const int w = 960, h = 540; var ice = new float[w * h]; var random = new Random(11);
+        void Grow(Vector2 at, float way, float length, float thick, int level)
+        {
+            for (float s = 0; s < length; s += 1.2f)
+            {
+                way += (random.NextSingle() - .5f) * .05f; at += new Vector2(Cos(way), Sin(way)) * 1.2f; float wide = thick * (1 - s / length) + .5f; int r = (int)wide + 1;
+                for (int j = -r; j <= r; j++) for (int i = -r; i <= r; i++) { int x = (int)at.X + i, y = (int)at.Y + j; if ((uint)x < w && (uint)y < h) { float c = Math.Clamp(wide + .4f - Sqrt(i * i + j * j), 0, 1) * (level == 0 ? .95f : level == 1 ? .75f : .5f); ref float p = ref ice[y * w + x]; p = Max(p, c); } }
+                if (level < 3 && random.NextSingle() < .13f) Grow(at, way + (random.Next(2) == 0 ? 1 : -1) * PI / 3, (length - s) * (.22f + .30f * random.NextSingle()), thick * .62f, level + 1);
+            }
+        }
+        for (int k = 0; k < 260; k++) { float t = random.NextSingle() * 2 * (w + h); var (at, way) = t < w ? (new Vector2(t, 0), PI / 2) : t < 2 * w ? (new(t - w, h), -PI / 2) : t < 2 * w + h ? (new(0, t - 2 * w), 0f) : (new Vector2(w, t - 2 * w - h), PI); float corner = Abs(at.X / w - .5f) + Abs(at.Y / h - .5f); Grow(at, way + (random.NextSingle() - .5f) * 1.5f, 40 + 150 * random.NextSingle() * corner, 1.7f, 0); }
+        return Make(w, h, (x, y) => { float rim = Min(Min(x, w - x) * 1.1f, Min(y, h - y)) / h, haze = Math.Clamp(1 - rim / (.10f + .12f * N(x * .02f, y * .02f)), 0, 1); haze *= haze * (.55f + .35f * N(x * .3f, y * .3f)); return new(.86f, .93f, 1, Math.Clamp(ice[y * w + x] * .62f + haze * .75f, 0, .93f)); });
+    }
+    private static UiTexture Round() => Make(32, 120, (x, y) =>
+    {
+        // A cartridge: a copper nose, a brass case with a neck, a rim.
+        float half = y < 34 ? 6.5f * Sqrt(Math.Clamp(1 - (34 - y) * (34 - y) / 1160f, 0, 1)) : y < 42 ? 6.6f : y < 50 ? 6.6f + (y - 42) * .55f : y < 110 ? 11 : y < 113 ? 9 : 11.5f; float u = (x - 15.5f) / Max(half, .1f), a = Math.Clamp(half + .5f - Abs(x - 15.5f), 0, 1); if (y > 118) a = 0; float light = .30f + .75f * Exp(-(u + .35f) * (u + .35f) * 7) + .18f * Exp(-(u - .7f) * (u - .7f) * 18); var tone = y < 40 ? new Vector3(.78f, .42f, .26f) : new(.86f, .66f, .30f); return new(tone * light, a);
+    });
 }

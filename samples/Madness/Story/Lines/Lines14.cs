@@ -25,5 +25,10 @@ internal static class Lines14
         End = Of("c14.end", ("book", "I know what curiosity is. It took me down that tunnel when I had every reason to turn back."), ("book", "Let it sleep."), ("book", "If anything down there still calls, do not answer.")),
         /// <summary>After the credits: the same flight, from the other seat. What he sees is the end of the game.</summary>
         Seat = Of("c14.seat", ("danforth", "[calm] He's flying very well."), ("danforth", "He told me not to look back."), ("danforth", "[after a long while] It isn't the caves."), ("danforth", "It isn't them at all."), ("danforth", "[as one recognizes somebody] Oh.")),
-        Seen = Of("c14.seen", ("danforth", "[whispering] The black pit. The carven rim."), ("danforth", "[whispering] The windowless solids. The wings. The eyes in darkness."), ("danforth", "[whispering] The original. The eternal. The undying."));
+        Seen = Of("c14.seen", ("danforth", "[whispering] The black pit. The carven rim."), ("danforth", "[whispering] The windowless solids. The wings. The eyes in darkness."), ("danforth", "[whispering] The original. The eternal. The undying.")),
+        Tower = Of("c14.tower", ("dyer", "Eyes on the snow. Only the snow."), ("danforth", "[tonelessly] Only the snow."));
+    /// <summary>On the way to the plane Danforth stands still and looks at the violet mountains.</summary>
+    public static readonly Line[] Stops = [Of("c14.stops", ("danforth", "[far away] They're higher than ours. Look.")), Of("c14.stops2", ("danforth", "[far away] Even they were afraid of those.")), Of("c14.stops3", ("danforth", "[softly] Something is lit up, back there."))];
+    /// <summary>Dyer pulls him on.</summary>
+    public static readonly Line[] Drag = [Of("c14.drag", ("dyer", "[hard] No. Walk.")), Of("c14.drag2", ("dyer", "[panting] Danforth! The plane! Look at the plane!")), Of("c14.drag3", ("dyer", "[shouting] It's behind us, boy! Run!"))];
 }
