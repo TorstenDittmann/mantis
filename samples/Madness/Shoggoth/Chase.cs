@@ -41,7 +41,7 @@ internal sealed class Chase : Place
     /// <summary>Put an arm across a path: "low" to jump over, "high" to slide under, "left" and "right" for the half that it bars.</summary>
     public static void Bar(World world, Path path, float s, string kind)
     {
-        var (at, right) = (path.At(s), path.Right(s)); float high = kind switch { "low" => .24f, "high" => 1.42f, _ => 1.05f }, side = kind == "right" ? 1 : kind == "left" ? -1 : ((int)s & 1) * 2 - 1;
+        var (at, right) = (path.At(s), path.Right(s)); float high = kind switch { "low" => .36f, "high" => 1.42f, _ => 1.05f }, side = kind == "right" ? 1 : kind == "left" ? -1 : ((int)s & 1) * 2 - 1;
         world.Bring(new Reach($"arm-{path.Length:0}-{s:0}", at + Scale(right, side * 2.25f) + new Vector3(0, high, 0), at + Scale(right, kind is "low" or "high" ? -side * 2.15f : side * .15f) + new Vector3(0, high, 0), kind));
     }
 
@@ -90,7 +90,7 @@ internal sealed class Chase : Place
 
     // ---- The picture: signs at the forks, stones that fall
 
-    private static readonly Mesh Slab = Slate(), Boulder = Lump();
+    private static readonly Mesh Slab = Slate(); private static readonly Mesh Boulder = Lump();
     /// <summary>A slab a metre and a half high, whose edges are broken off. UV is in metres from its middle, and green in the vertex colour marks its face.</summary>
     private static Mesh Slate()
     {
@@ -103,12 +103,14 @@ internal sealed class Chase : Place
     private Instance[]? _signs;
     private static Mesh Lump()
     {
-        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
+        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Color = new(1, 0, 0, 1), Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
     }
     private static Instance Sign(Path path, float s, float side, int points) { var (at, right, way) = (path.At(s), path.Right(s), path.Way(s)); var face = Vector3.Normalize(-way * .55f - right * side); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var p = at + right * side * 1.95f + new Vector3(0, 1.75f, 0) + face * .10f; return new(new(x.X, x.Y, x.Z, 0, 0, 1, 0, 0, face.X, face.Y, face.Z, 0, p.X, p.Y, p.Z, 1), new(points, s % 7 + side, 0, 1)); }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        // In the cave its light lies on the roof first, long before the thing itself is there.
+        if (world.Find<Shoggoth>("it") is { Lantern: > 0 } it) { float near = Math.Clamp(1.25f - Length(it.Feet - P) / 34, .12f, 1), beat = .8f + .2f * MathF.Sin(sight.Seconds * 1.1f); var to = it.Feet - P; float far = MathF.Max(1, Length(to)); foreach (float share in (float[])[.75f, .1f, -.6f]) sight.Lights.Add(LocalLight.Point(P + Scale(to, share * 8 / far) with { Y = 0 } + new Vector3(0, 4.9f, 0), new Vector3(.34f, .72f, .32f) * (it.Lantern * near * near * beat * (90 + 60 * share)), 15) with { Specular = .25f, Scatter = .2f }); }
         _signs ??= [.. Burrows.Forks.SelectMany(f => { float s = Burrows.Home.Near(f).S + 5.6f; return new[] { Sign(Burrows.Home, s, 1, 5), Sign(Burrows.Home, s, -1, 5) }; }), .. Burrows.Wrong.SelectMany((path, i) => new[] { Sign(path, 5.6f, 1, i == 1 ? 6 : 4), Sign(path, 5.6f, -1, i == 1 ? 6 : 4) })];
         scene.Batches.Add(new(new Mesh(Slab.Vertices, Slab.Indices) { Shading = Burrows.Rock }, _signs) { Data = [.. _signs.Select(_ => new Vector4(1, 0, 0, 0))], Id = "sign" });
         for (int i = 0; i < 3; i++) if (Fell[i] >= 0)
@@ -137,7 +139,7 @@ internal sealed class Taken(Shoggoth it) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         var to = Vector3.Normalize(it.Feet + new Vector3(0, 2.3f, 0) - sight.Eye); float flare = Math.Clamp(_age / 30f, 0, 1) * (1 - Math.Clamp((_age - Looks) / 22f, 0, 1)); var side = Vector3.Normalize(Vector3.Cross(to, Vector3.UnitY));
-        sight.Lights.Add(LocalLight.Point(sight.Eye + side * .8f + new Vector3(0, .7f, 0), new Vector3(.75f, .9f, .5f) * 34 * flare, 9) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(sight.Eye - side * 1.1f - new Vector3(0, .3f, 0), new Vector3(.25f, .8f, .25f) * 16 * flare, 9) with { Scatter = 0 });
+        sight.Lights.Add(LocalLight.Point(sight.Eye + side * .8f + new Vector3(0, .7f, 0), new Vector3(.75f, .9f, .5f) * 34 * flare, 9) with { Scatter = 0 }); sight.Lights.Add(LocalLight.Point(sight.Eye - side * 1.1f - new Vector3(0, .3f, 0), new Vector3(.3f, .66f, .3f) * 11 * flare, 9) with { Scatter = 0 });
     }
 }
 
