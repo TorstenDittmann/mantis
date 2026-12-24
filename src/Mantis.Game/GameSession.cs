@@ -58,6 +58,17 @@ public sealed partial class GameSession
         Game.Reset();
     }
 
+    /// <summary>
+    /// What a host prepares while the game loads: the current picture, then the game's <see cref="Game.Looks"/>. Showing
+    /// one complete frame does not prepare the picture. The frames after it have a history and moving shadows and draw
+    /// with other shaders.
+    /// </summary>
+    public IEnumerable<Mantis.Rendering.Scene> Opening(bool is3D, float aspect)
+    {
+        yield return Game.DrawFrame(is3D, aspect, 0);
+        foreach (var look in Game.Looks(is3D, aspect)) yield return look;
+    }
+
     partial void RestoreCheckpoint(int tick, ref bool restored);
     partial void RememberCheckpoint();
     partial void RestartHistory();

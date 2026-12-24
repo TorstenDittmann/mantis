@@ -33,9 +33,8 @@ struct ResolveInput {
 void resolve(inout vec4 color, ResolveInput i);
 #endif
 
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -95,7 +94,7 @@ vec4 layerAt(vec2 uv) {
     return textureLod(accumulationLayer, uv, 0.);
 }
 
-// Camera depth value in [0, 1] at uv. 1 is the sky.
+// Camera depth value at uv, from 1 at the near plane to 0 for the sky.
 float mantisDepth(vec2 uv) {
     ivec2 size = mantisSize();
     ivec2 p = clamp(ivec2(floor(uv * vec2(size))), ivec2(0), size - 1);
@@ -127,10 +126,10 @@ void main() {
     i.layer = layerTexel(position);
     i.eye = resolveEye.xyz;
     float depth = texelFetch(sceneDepth, mantisRow(position), 0).r;
-    i.sky = depth >= SKY_DEPTH;
+    i.sky = depth <= SKY_DEPTH;
     vec3 path = mantisPoint(i.uv, depth) - i.eye;
     float dist = length(path);
-    i.ray = dist > 1e-6 ? path / dist : normalize(mantisPoint(i.uv, 1.) - mantisPoint(i.uv, 0.));
+    i.ray = dist > 1e-6 ? path / dist : normalize(mantisPoint(i.uv, .5) - mantisPoint(i.uv, 1.));
     i.depth = dist < 1e30 ? dist : 1e30;
     i.sun = resolveSun.xyz;
     i.time = resolveEye.w;

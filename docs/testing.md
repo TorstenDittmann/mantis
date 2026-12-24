@@ -11,7 +11,7 @@ dotnet build -c Release
 dotnet test -c Release --no-build
 ```
 
-The unit suite compares the locked-gate replay against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GateTrace](../samples/Mantis.LockedGate/GateTrace.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
+The unit suite compares the replay of [the Locked Gate](../samples/LockedGate) against an independent expected state at every tick. It exercises presentation clocks at 24, 30, 60, 90, 144 and 240 Hz, delayed opening, takeover, reset, invalid recordings, trace validation, MCP, immutable reviews and local geometry updates. The desktop and browser share the verification code in [GameSession](../src/Mantis.Game/GameSession.cs). It checks every recorded input, resulting state and ordered event before seeking. Comparisons can still inspect two historical recordings even when the current game no longer reproduces one.
 
 ### Additional headless checks
 
@@ -69,7 +69,7 @@ dotnet run tests/command-native-smoke.cs
 
 Software renderers are slow at anisotropic filtering. A room full of stone with several filtered maps can take minutes per picture. Set `MANTIS_ANISOTROPY=1` to cap the filter for pictures that only judge light and shape. Values from 1 to 16 are valid, and pictures taken with different values differ.
 
-The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded during a wall breach.
+The native check reads back both views, checks the key and gate regions and verifies a repeat capture and its receipt. It also plays the room using keyboard events in a private virtual display and measures the bytes uploaded when the wall in [Breach](../samples/Breach) falls.
 
 To check browser review, provide a Chrome or Chromium executable via `CHROMIUM_PATH`, or let the first run download Playwright's Chromium. On a Linux system with several graphics adapters, explicitly choose Lavapipe as shown in [the graphics guide](../src/Mantis.Native/README.md). The browser tests start Chromium with software WebGPU (SwiftShader) and a Vulkan compositor through the [test support library](../tests/Support). Headless Chromium loses the WebGPU device on a configured canvas without that compositor. Software rendering presents slowly, so tests that need many frames or exact pixels open pages with `capture=1`: the page draws offscreen and `await window.mantisRenderer.png()` returns the last frame.
 
@@ -128,7 +128,7 @@ The [frame graph fixture](../tests/framegraph-fixture.cs) compares pixels, draw 
 
 The Pelagic test verifies a 1,440-tick loop and compares three poses rendered in software Vulkan and in the browser. It checks a rewind and a cold capture to detect stale vertices. Use the [animation guide](animation.md) to reproduce individual poses.
 
-The first script runs the real MCP process. It creates a pair of traces, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGPU to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. The generated report lives in `artifacts/agent/reviews/locked-gate`. The smoke test updates the stable index and keeps prior pinned pages. A missing renderer or browser fails the check.
+The first script runs the real MCP process on a copy of the Locked Gate. It records a trace, doubles the delay of the gate in the source and records another, checks a pinned report with no web build, takes native captures and exports the playable room. A temporary loopback server serves the agent artifacts from a subpath. Chromium uses software WebGPU to inspect tick 165, change camera, take over, reach the exit, play the standalone build and restart. A missing renderer or browser fails the check.
 
 The second script launches an MCP server bound to a generated game, exports it, checks both browser cameras, tests sound and takes over a verified replay in Chromium with the browser offline after loading. It corrupts a previous idle tick to confirm the browser rejects incorrect replay data.
 
@@ -145,8 +145,8 @@ Use [the iteration benchmark](iteration.md) to measure project creation, the fir
 ### Simulation
 
 ```sh
-mantis benchmark --actors 100
-mantis benchmark --actors 1000
+dotnet run -c Release --project benchmarks/Mantis.Benchmarks -- --actors 100
+dotnet run -c Release --project benchmarks/Mantis.Benchmarks -- --actors 1000
 ```
 
 The benchmark seeds 10,000 solid tiles across 16 × 16 chunks and moves point actors against the grid. Actors wrap at world edges and ignore each other. A separate 3,600-tick pass checks the ordered collision counts and final positions and headings against known hashes. Quick mode warms up for 0.1 seconds and measures three 0.1-second runs. It is useful for checking that the benchmark works. Shared machines can easily show more than 5% run-to-run variance.
@@ -154,8 +154,8 @@ The benchmark seeds 10,000 solid tiles across 16 × 16 chunks and moves point ac
 Use a dedicated runner with fixed affinity, power settings and runtime for performance decisions. On Linux, replace CPU 0 in these examples with an available core. Each full run warms up for ten seconds and measures five one-minute trials.
 
 ```sh
-taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll benchmark --full > baseline.json
-taskset -c 0 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll benchmark --full --baseline baseline.json > candidate.json
+taskset -c 0 dotnet benchmarks/Mantis.Benchmarks/bin/Release/net11.0/Mantis.Benchmarks.dll --full > baseline.json
+taskset -c 0 dotnet benchmarks/Mantis.Benchmarks/bin/Release/net11.0/Mantis.Benchmarks.dll --full --baseline baseline.json > candidate.json
 ```
 
 Use the same actor count and timing mode in both commands. Baselines require compatible runner details, runtime, configuration and correctness data. A drop in median ticks per second above 5%, or a result below 6,000 ticks per second with 100 actors, exits 1 when comparing. Invalid or incompatible baselines exit 2. Rerun both revisions on the same runner before drawing conclusions. The histogram uses 10 ns bins capped at 1 ms. Allocation counts cover the simulation thread in the timed loop.
@@ -163,12 +163,11 @@ Use the same actor count and timing mode in both commands. Baselines require com
 ### Rendering
 
 ```sh
-mantis benchmark locked-gate --view 2d --frames 240
-mantis benchmark tiles --actors 100 --view 3d --width 1920 --height 1080 --frames 600
-mantis benchmark breach --scale 4 --frames 120
+mantis benchmark --project samples/LockedGate --view 2d --frames 240
+mantis benchmark --project samples/Breach --frames 120
 ```
 
-Repeat the tiles measurement with `--actors 1000` and each camera. The desktop benchmark renders offscreen, waits for device completion and reports the first frame separately, then warms another five frames before sampling. The result includes p95 and p99 frame times, draw calls, uploaded bytes, peak working set, driver and build. The scene time includes simulation and draw-list preparation. The breach occurs midway through the measured frames, with a fixed camera for checking the isolated upload.
+The desktop benchmark renders offscreen, waits for device completion and reports the first frame separately, then warms another five frames before sampling. The result includes p95 and p99 frame times, draw calls, uploaded bytes, peak working set, driver and build. The scene time includes simulation and draw-list preparation. The wall of Breach falls at tick 60 with a fixed camera, so `totalUploadBytes` is the cost of that one edit. Set `Scale` in [its source](../samples/Breach/Game.cs) to measure a larger forest.
 
 A shared Linux VM running Lavapipe produced the following sample observations at 800 × 450 over 12 frames per scale. They demonstrate how the visible set and size of the edit change as the scene grows. Absolute timings include software rendering and VM scheduling.
 

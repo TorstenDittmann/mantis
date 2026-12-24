@@ -1,7 +1,7 @@
 // PHYS-06. Cross the trap corridor on the CPU and again in the web export. Every tick must have the same state,
 // including a checksum over the whole physics world.
 // Usage: dotnet run tests/gauntlet-smoke.cs [-- --out DIR]
-// CI motion: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
+// CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

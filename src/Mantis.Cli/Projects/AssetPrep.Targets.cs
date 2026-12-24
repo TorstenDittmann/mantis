@@ -7,19 +7,21 @@ internal sealed partial class AssetPrep
 {
     private static readonly string ToolVersion = Command.PackageVersion;
 
-    private static (bool Check, string Target) Options(string[] options)
+    private static (bool Check, bool Rebuild, string Target) Options(string[] options)
     {
-        bool check = false;
+        bool check = false, rebuild = false;
         string? target = null;
         for (int i = 0; i < options.Length; i++)
         {
             if (!check && options[i] == "--check") check = true;
+            else if (!rebuild && options[i] == "--rebuild") rebuild = true;
             else if (target == null && options[i] == "--target" && i + 1 < options.Length &&
                      options[i + 1] is "universal" or "web" or "desktop")
                 target = options[++i];
-            else throw new ArgumentException("Expected prepare --project DIR [--target universal|web|desktop] [--check].");
+            else throw new ArgumentException("Expected prepare --project DIR [--target universal|web|desktop] [--check | --rebuild].");
         }
-        return (check, target ?? "universal");
+        if (check && rebuild) throw new ArgumentException("--rebuild writes files, so it does not go with --check.");
+        return (check, rebuild, target ?? "universal");
     }
 
     private static JsonElement SelectTarget(JsonElement recipe, string target, out HashSet<string> inactive)
@@ -54,7 +56,7 @@ internal sealed partial class AssetPrep
                     continue;
                 }
                 if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "particles" or "fonts" or "sheets" or "maps" or
-                    "scenes" or "scans" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
+                    "scenes" or "scans" or "splats" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
                     throw Error($"Invalid target setting 'targets.{variant.Name}.{section.Name}'.");
                 if (effective.ContainsKey(section.Name) && effective[section.Name] is not JsonObject)
                     throw Error($"Expected an object in '{section.Name}'.");
@@ -63,7 +65,7 @@ internal sealed partial class AssetPrep
                 {
                     // Each value replaces one complete entry, including environment filter settings.
                     var value = entry.Value;
-                    if ((section.Name is "environments" or "meshes" or "scenes" or "scans") && value.ValueKind == JsonValueKind.Object &&
+                    if ((section.Name is "environments" or "meshes" or "scenes" or "scans" or "splats") && value.ValueKind == JsonValueKind.Object &&
                         !value.TryGetProperty("source", out value))
                         throw Error($"Missing source in targets.{variant.Name}.{section.Name}.{entry.Name}.");
                     // Credits can be an object, which ReadLicenses checks.
@@ -116,6 +118,7 @@ internal sealed partial class AssetPrep
     {
         var prep = new AssetPrep(root);
         prep.Recover(check: true);
+        prep.Reconcile(check: true, rebuild: false);
         bool recipe = File.Exists(SafePath(root, RecipePath));
         string run = target == null ? "prepare" : $"prepare --target {target}";
         string before = target == null ? "" : " before exporting";

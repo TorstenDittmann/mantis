@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using Mantis.Rendering;
 
@@ -446,11 +447,13 @@ public sealed partial class Assets
         private static readonly float[] Basis = [.. Enumerable.Range(0, 64).Select(i =>
             (float)((i < 8 ? Math.Sqrt(.125) : .5) * Math.Cos((2 * (i % 8) + 1) * (i / 8) * Math.PI / 16)))];
 
-        // The inverse cosine transform as two products of 8 x 8 matrices, eight values at a time.
+        // The inverse cosine transform as two products of 8 x 8 matrices, eight values at a time in two halves. A browser has
+        // no wider vectors and would emulate them.
         private static void Transform(ReadOnlySpan<short> block, float[] quant, byte[] samples, int offset, int stride)
         {
-            Span<Vector256<float>> half = stackalloc Vector256<float>[8];
-            half.Clear();
+            Span<Vector128<float>> low = stackalloc Vector128<float>[8], high = stackalloc Vector128<float>[8];
+            low.Clear();
+            high.Clear();
             var used = Vector128<short>.Zero;
             for (int v = 0; v < 8; v++)
             {
@@ -458,20 +461,36 @@ public sealed partial class Assets
                 // Most high frequencies are zero.
                 if (row == Vector128<short>.Zero) continue;
                 used |= row;
-                var scaled = Vector256.ConvertToSingle(Vector256.Create(Vector128.WidenLower(row), Vector128.WidenUpper(row)))
-                    * Vector256.Create(quant.AsSpan(v * 8, 8));
-                for (int y = 0; y < 8; y++) half[y] += scaled * Basis[v * 8 + y];
+                var left = Vector128.ConvertToSingle(Vector128.WidenLower(row)) * Vector128.Create<float>(quant.AsSpan(v * 8, 4));
+                var right = Vector128.ConvertToSingle(Vector128.WidenUpper(row)) * Vector128.Create<float>(quant.AsSpan(v * 8 + 4, 4));
+                for (int y = 0; y < 8; y++)
+                {
+                    float weight = Basis[v * 8 + y];
+                    low[y] += left * weight;
+                    high[y] += right * weight;
+                }
             }
             int columns = 8;
             while (columns > 1 && used[columns - 1] == 0) columns--;
             for (int y = 0; y < 8; y++)
             {
-                var sum = Vector256.Create(128.5f);
-                for (int u = 0; u < columns; u++) sum += Vector256.Create(Basis.AsSpan(u * 8, 8)) * half[y][u];
-                var whole = Vector256.ConvertToInt32(Vector256.Min(Vector256.Max(sum, Vector256<float>.Zero), Vector256.Create(255f)));
-                var words = Vector128.Narrow(whole.GetLower(), whole.GetUpper()).AsUInt16();
+                var frequencies = MemoryMarshal.Cast<Vector128<float>, float>(low.Slice(y, 1));
+                var left = Vector128.Create(128.5f);
+                var right = left;
+                for (int u = 0; u < columns; u++)
+                {
+                    if (u == 4) frequencies = MemoryMarshal.Cast<Vector128<float>, float>(high.Slice(y, 1));
+                    float amount = frequencies[u & 3];
+                    left += Vector128.Create<float>(Basis.AsSpan(u * 8, 4)) * amount;
+                    right += Vector128.Create<float>(Basis.AsSpan(u * 8 + 4, 4)) * amount;
+                }
+                var words = Vector128.Narrow(Whole(left), Whole(right)).AsUInt16();
                 BinaryPrimitives.WriteUInt64LittleEndian(samples.AsSpan(offset + y * stride), Vector128.Narrow(words, words).AsUInt64()[0]);
             }
+
+            // In range, so the conversion of the machine is exact.
+            static Vector128<int> Whole(Vector128<float> sum) =>
+                Vector128.ConvertToInt32Native(Vector128.Min(Vector128.Max(sum, Vector128<float>.Zero), Vector128.Create(255f)));
         }
 
         private static byte[] Pixels(Component[] components, int width, int height, int maxH, int maxV, bool rgb)

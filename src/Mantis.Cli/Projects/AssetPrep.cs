@@ -37,6 +37,8 @@ internal sealed partial class AssetPrep(string project)
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, PackedScene>? Scans { get; init; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<string, PackedScene>? Splats { get; init; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public Dictionary<string, TextureCost>? Textures { get; init; }
         public string? ToolVersion { get; init; }
         public string? Target { get; init; }
@@ -50,7 +52,7 @@ internal sealed partial class AssetPrep(string project)
 
     public static int Execute(string path, string[] options, TextWriter output, CancellationToken token = default)
     {
-        var (check, target) = Options(options);
+        var (check, rebuild, target) = Options(options);
         string root = Path.GetFullPath(path);
         // A Game project or a game-owned host (docs/game-loop.md). Preparation never builds or runs either.
         if (!File.Exists(Path.Combine(root, "Game.csproj")) && OwnedHost.Find(root) == null)
@@ -59,6 +61,7 @@ internal sealed partial class AssetPrep(string project)
         using var lease = check ? null : ProjectLease.Acquire(root, token);
         var prep = new AssetPrep(root);
         prep.Recover(check);
+        prep.Reconcile(check, rebuild);
         return prep.Build(check, target, output, token);
     }
 
@@ -70,6 +73,7 @@ internal sealed partial class AssetPrep(string project)
     {
         var prep = new AssetPrep(Path.GetFullPath(root));
         prep.Recover(check: false);
+        prep.Reconcile(check: false, rebuild: false);
         string target = prep.Previous(prep._assets)?.Target ?? "universal";
         prep.Build(false, target, TextWriter.Null, token);
     }
@@ -78,11 +82,11 @@ internal sealed partial class AssetPrep(string project)
     {
         string recipe = SafePath(project, RecipePath);
         if (!File.Exists(recipe))
-            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, scan, environment, surface, screen, resolve, particle, font, sound, sheet, map, text, dialogue, caption or material IDs first.");
+            throw new InvalidDataException($"Create {RecipePath} with sprite, mesh, rig, prefab, scene, scan, splat, environment, surface, screen, resolve, particle, font, sound, sheet, map, text, dialogue, caption or material IDs first.");
         using var doc = ReadRecipe(recipe);
         var spec = SelectTarget(doc.RootElement, target, out var inactive);
         foreach (var entry in spec.EnumerateObject())
-            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "sheets" or "maps" or "texts" or "dialogues" or "captions" or "textures" or "padding" or "license" or "licenses"))
+            if (entry.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "environments" or "scenes" or "scans" or "splats" or "surfaces" or "globals" or "screens" or "resolves" or "particles" or "fonts" or "sounds" or "sheets" or "maps" or "texts" or "dialogues" or "captions" or "textures" or "padding" or "license" or "licenses"))
                 throw Error($"Unknown setting '{entry.Name}'.");
 
         int padding = 1;
@@ -104,6 +108,7 @@ internal sealed partial class AssetPrep(string project)
         var sounds = ReadSounds(spec, out var playback);
         var scenes = ReadScenes(spec, out var streamedScenes);
         var scans = ReadScans(spec, out var scanSettings);
+        var splats = ReadSplats(spec, out var splatSettings);
         var environments = ReadEnvironments(spec);
         var surfaces = ReadSurfaces(spec);
         var globals = ReadGlobals(spec, surfaces);
@@ -113,7 +118,7 @@ internal sealed partial class AssetPrep(string project)
         var textures = ReadTextures(spec, target);
         string? license = spec.TryGetProperty("license", out var text) ? Value("license", text) : null;
         int count = sprites.Count + materials.Count + meshes.Count + rigs.Count + prefabs.Count + environments.Count + scenes.Count
-            + surfaces.Count + screens.Count + resolves.Count + particles.Count + fonts.Count + sounds.Count + scans.Count
+            + surfaces.Count + screens.Count + resolves.Count + particles.Count + fonts.Count + sounds.Count + scans.Count + splats.Count
             + texts.Count + dialogues.Count + captions.Count + sheets.Count + maps.Count;
         if (count is < 1 or > 4096) throw Error("Declare 1 to 4096 assets.");
         Paths(sprites, ".png");
@@ -130,13 +135,14 @@ internal sealed partial class AssetPrep(string project)
         Paths(captions, ".vtt", ".srt");
         Paths(scenes, ".glb", ".gltf", ".sculta");
         Paths(scans, ".glb", ".gltf");
+        Paths(splats, ".ply", ".glb", ".gltf");
         var old = previous ?? Previous(_assets);
         var compatible = old?.ToolVersion == ToolVersion ? old : null;
         var packed = new List<string>();
         var sceneFiles = ReadSources(sprites.Values.Concat(meshes.Values).Concat(rigs.Values).Concat(prefabs.Values).Concat(particles.Values).Concat(fonts.Values).Concat(sounds.Values)
             .Concat(texts.Values).Concat(dialogues.Values).Concat(captions.Values).Concat(sheets.Values)
             .Concat(environments.Values.Select(e => e.Source)).Concat(surfaces.Values.Select(s => s.Source))
-            .Concat(surfaces.Values.Where(s => s.Vertex != null).Select(s => s.Vertex!)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, maps, scenes, streamedScenes, scans, scanSettings, textures, target, compatible, packed, token);
+            .Concat(surfaces.Values.Where(s => s.Vertex != null).Select(s => s.Vertex!)).Concat(screens.Values.Select(s => s.Source)).Concat(resolves.Values.Select(s => s.Source)), licenses, inactive, maps, scenes, streamedScenes, scans, scanSettings, splats, splatSettings, textures, target, compatible, packed, token);
 
         string key = Digest(Encode(new { Format, target, ToolVersion, padding, sprites, materials, meshes, rigs, license, dependencies = _dependencies }));
         // Include the ID mapping and filter settings even when source bytes stay the same.
@@ -172,6 +178,8 @@ internal sealed partial class AssetPrep(string project)
             key = Digest(Encode(new { key, scenes, sceneFiles }));
         if (scans.Count != 0)
             key = Digest(Encode(new { key, scans, scanFiles = _scanFiles }));
+        if (splats.Count != 0)
+            key = Digest(Encode(new { key, splats, splatFiles = _splatFiles }));
         bool cached = key == compatible?.Fingerprint && target == compatible.Target;
         bool reuse = sprites.Count > 0 && textureKey == compatible?.TextureKey;
         Sheet? sheet = old?.Atlas;
@@ -213,6 +221,12 @@ internal sealed partial class AssetPrep(string project)
                 manifest.Add("scans", _scanFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Output));
             }
 
+            if (splats.Count > 0)
+            {
+                foreach (var (id, cloud) in _splatFiles) KeepScene(splats[id], cloud);
+                manifest.Add("splats", _splatFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Output));
+            }
+
             if (environments.Count > 0)
                 manifest.Add("environments", BakeEnvironments(environments, compatible, bakes, token));
             if (surfaces.Count > 0)
@@ -245,7 +259,7 @@ internal sealed partial class AssetPrep(string project)
             _outputs[Report] = Encode(new Metadata(Format, key, textureKey, sheet, license, _dependencies, files)
                             {
                 Target = target, ToolVersion = ToolVersion, Scenes = scenes.Count > 0 ? sceneFiles : null,
-                Scans = scans.Count > 0 ? _scanFiles : null,
+                Scans = scans.Count > 0 ? _scanFiles : null, Splats = splats.Count > 0 ? _splatFiles : null,
                 Textures = _textureCosts.Count > 0
                     ? _textureCosts.OrderBy(c => c.Key, StringComparer.Ordinal).ToDictionary(c => c.Key, c => c.Value) : null
             });
@@ -265,6 +279,7 @@ internal sealed partial class AssetPrep(string project)
             sprites = sprites.Count, materials = materials.Count, meshes = meshes.Count, meshesBaked, rigs = rigs.Count, prefabs = prefabs.Count, particles = particles.Count, fonts = fonts.Count, sounds = sounds.Count, sheets = sheets.Count, maps = maps.Count,
             scenes = scenes.Count, scenesPacked = packed,
             scans = scans.Count == 0 ? null : _scanFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Scan),
+            splats = splats.Count == 0 ? null : _splatFiles.ToDictionary(kv => kv.Key, kv => kv.Value.Splats),
             scultaVersion = sculta ? Sculta.RequiredVersion : null, scultaCompiled = _scultaCompiled,
             environments = environments.Count, environmentsBaked = bakes,
             dialogues = dialogues.Count, captions = captions.Count, texts = texts.Count == 0 ? null : Texts(),
@@ -288,7 +303,7 @@ internal sealed partial class AssetPrep(string project)
         void KeepScene(string source, PackedScene scene)
         {
             if (!_outputs.ContainsKey(scene.Output))
-                _outputs[scene.Output] = ReadSmall(SafePath(_assets, scene.Output), scene.Scan == null ? 128 * MiB : ScanGeometry.MaxBytes);
+                _outputs[scene.Output] = ReadSmall(SafePath(_assets, scene.Output), scene.Splats != null ? SplatCloud.MaxFile : scene.Scan == null ? 128 * MiB : ScanGeometry.MaxBytes);
             _sources.TryAdd(scene.Output, source);
             foreach (string texture in scene.Textures ?? [])
             {

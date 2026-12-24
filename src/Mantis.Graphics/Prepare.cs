@@ -18,6 +18,7 @@ public partial class GpuHost
     /// Batches outside the camera and lights out of view count too, but a batch without instances does not.
     /// It also uploads the scene's geometry and images, which the next <see cref="Draw"/> releases if it does not use
     /// them, and restarts temporal histories. The counters of the last draw describe the prepared scene until then.
+    /// The count can fall, because a program that tests for reflections, lamps or rain also draws an earlier scene without.
     /// </summary>
     public int Prepare(Scene scene)
     {
@@ -42,6 +43,7 @@ public partial class GpuHost
         {
             EndDetails(scene);
             EndClusters(scene);
+            MergePlannedPrograms();
             PlanGPUPipelines(_device, false);
             _preparing = _planMovers = false;
             // The planned frames drew nothing, so no later frame may reuse what they would have left behind.

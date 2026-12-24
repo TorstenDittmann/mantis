@@ -57,7 +57,7 @@ public partial class GpuHost
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return _spareBytes + pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
-                + AccumulationBytes + OutputBytes + AtmosphereBytes
+                + AccumulationBytes + SplatTargetBytes + OutputBytes + AtmosphereBytes
                 + LocalAtlasBytes + _panes.Sum(static pane => pane.TargetBytes);
         }
     }
@@ -137,6 +137,7 @@ public partial class GpuHost
         ReleaseSurfaces();
         ReleaseAtmosphere();
         ReleasePrepass();
+        ReleaseSplatBlend();
         ReleaseMultisample();
     }
 

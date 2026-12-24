@@ -102,7 +102,7 @@ float impostorAt(out vec3 color, out vec3 normal, out vec4 material, out vec3 po
     gl_FragDepth = cardEye.w > 8. ? gl_FragCoord.z : clamp(cardEye.w + (gl_FragCoord.z - cardEye.w) / (1. - cardLift), 0., 1.);
 #ifdef IMPOSTOR
     // The camera depth holds the same point. Rounding in another program must not hide it.
-    gl_FragDepth = max(gl_FragDepth - 2.4e-7, 0.);
+    gl_FragDepth = min(gl_FragDepth * 1.000001, 1.);
 #endif
     return sum.alpha;
 }

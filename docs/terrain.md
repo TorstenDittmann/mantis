@@ -53,6 +53,15 @@ var brook = TerrainPath.Follow(hills.Height, [new(0, 0), new(40, 12), new(90, 8)
 
 `Width` and `Reach` are then the widest ones, and `Find` returns the width at a place. The depth in the middle stays the same.
 
+A path ends in a half circle. For a road that stops straight across, use `WithFlatEnds`:
+
+```csharp
+var lane = TerrainPath.Follow(hills.Height, [new(-34, 0), new(14, 52)], width: 2.6f, shoulder: 2).WithFlatEnds();
+var ramp = lane.WithFlatEnds(start: 0, end: 5);   // Starts at once, where a bridge goes on. Ends over 5 units.
+```
+
+The bed then stops at the first and last point and blends into the ground over the shoulder behind them. `Shape`, `Coverage`, `Carve` and `Find` follow. For both kinds of ends, `Find` returns in `Past` how far a place lies behind the last point, or before the first one as a negative number. It is 0 beside the path.
+
 `Shape` makes the path part of the generated ground, which costs no edits. `terrain.Carve(path)` cuts it while the game runs and uses one edit slot per changed sample. Both use world coordinates, so tile borders do not show in height, collision or color. `Coverage` returns how much a point belongs to the path. Keep the radius of bends larger than `Reach`, or the inside of the bend gets a step.
 
 ## Blend ground materials
@@ -81,7 +90,15 @@ void surface(inout Surface s, SurfaceInput i) {
 }
 ```
 
-Every tile gets its own small weight texture with two texels per quad (`WeightDetail`). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge, also in the smaller images that distant ground reads. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides, bends the light by the height of the detail and mixes two texture sizes to hide repetition from afar.
+Every tile gets its own small weight texture with two texels per quad (`WeightDetail`, up to 4). The weights come from the full grid, so they stay the same at every detail level, and neighboring tiles hold the same values on their shared edge, also in the smaller images that distant ground reads. A tile's weights are computed again after an edit. Call `Clear` when a mask changes without one. Three textures remain for the ground itself, and two more can be [globals](surface-shaders.md#share-global-values). [Ridgeway's function](../samples/Ridgeway/Art/ground.glsl) blends by detail height, projects rock from the sides, bends the light by the height of the detail and mixes two texture sizes to hide repetition from afar.
+
+Where two texels are too few, for example for wheel ruts on a coarse grid, give only those tiles more:
+
+```csharp
+foreach (var tile in terrain.TilesAlong(road)) ground.SetWeightDetail(tile, 8);
+```
+
+`SetWeightDetail` takes 1 to 16. On the edge to a neighbor with fewer weights, a tile takes the neighbor's. No seam shows if one number is a multiple of the other. A tile with 2 weights per quad takes 23 KB, with 8 it takes 350 KB and with 16 1.4 MB, and the time to compute them grows alike.
 
 ## Scatter plants
 
@@ -95,7 +112,7 @@ pines.Collect(terrain, from, to, trees);      // For collision, navigation or ga
 
 A `TerrainScatter` offers one place per cell of a world grid. The density function decides with a chance from 0 to 1 whether something stands there. Return 0 on roads, water and building sites. The result depends only on the seed, the density and the ground. A tile finds the same plants whenever it loads, and drawing and gameplay agree.
 
-`Adjust` changes the size, turn, `Stretch`, `Tint` or `Value` of a place that is used. `Stretch` makes a plant taller without making it wider. `Value` is a free number that a vertex function reads as `i.transform[3].w`, for example how strongly a plant sways. A function can hand it on to the surface in `v.color`.
+`Adjust` changes the size, turn, `Stretch`, `Depth`, `Rotation`, `Tint` or `Value` of a place that is used. `Stretch` makes a plant taller without making it wider, and `Depth` thicker from front to back. `Value` is a free number that a vertex function reads as `i.transform[3].w`, for example how strongly a plant sways. A function can hand it on to the surface in `v.color`.
 
 ```csharp
 var reeds = new TerrainScatter(4, .8f, shore) { Adjust = p => p with { Stretch = 1 + .5f * moisture.Height(p.Position.X, p.Position.Z), Value = .3f } };
@@ -132,6 +149,12 @@ With a surface shader, `i.instance.rgb` is the plant's `Tint` and `i.instance.w`
 ```csharp
 var orchard = new PlacedPlants([new(12, 40) { Turn = .25f, Scale = 1.1f }, new(17, 40) { Stretch = 1.2f, Tint = new(.9f, 1, .8f) }]);
 var foliage = new TerrainFoliage(terrain, new FoliageLayer(orchard, new FoliageLevel(0, appleTree)) { Reach = 200 });
+```
+
+`Scale` is the width, `Stretch` the height and `Depth` the size from front to back, both as multiples of it. A layer's `Tilt` leans all its plants with the ground. A plant with a `Rotation` stands as that says instead, and its `Turn` does not count:
+
+```csharp
+new PlacedPlant(21, 38) { Scale = 1.4f, Stretch = .8f, Depth = .5f, Rotation = Quaternion.CreateFromYawPitchRoll(.6f, .1f, 0) }
 ```
 
 A plant stands on the ground and follows it when it is dug up, unless it has a `Height` of its own. Its `Rank` says how early it disappears with the distance.
@@ -173,12 +196,14 @@ To use the plants of a tile on a thread of your own, copy `Terrain.Samples` and 
 
 | | Draws | Color triangles | Shadow triangles | Transforms | GPU lists |
 | --- | --- | --- | --- | --- | --- |
-| All plants in plain batches | 104 | 196,719 | 187,433 | 3.0 MB | none |
-| `TerrainFoliage`, one level, same picture | 105 | 150,109 | 163,768 | 3.3 MB | 6.1 MB |
-| With levels, thinning and simple shadows | 110 | 21,043 | 108,681 | 3.1 MB | 2.9 MB |
-| The same, selected on the CPU | 552 | 27,822 | 108,681 | 3.1 MB | none |
+| All plants in plain batches | 112 | 208,047 | 222,760 | 3.0 MB | none |
+| `TerrainFoliage`, one level, same picture | 111 | 150,109 | 163,768 | 3.3 MB | 9.3 MB |
+| With levels, thinning and simple shadows | 98 | 21,043 | 108,681 | 3.1 MB | 6.0 MB |
+| The same, selected on the CPU | 549 | 27,822 | 108,681 | 3.1 MB | none |
 
 The first two rows give identical pixels, as do the last two. The last two switch levels at once, because the CPU does not blend them. Blending doubles the GPU lists, as in the second row. While the camera holds still, nothing is uploaded and no shadow is drawn. The CPU keeps the transforms twice. Each level stores its own copy of them, so prefer two levels for dense grass.
+
+Plants of a layer share a draw for each level and mesh, up to 4,096 of them, wherever they stand. Sparse layers such as flowers and weeds therefore cost one draw per level and mesh. In a test with four such layers around 62 m and trees up to 190 m, 66,113 plants took 39 batches. Shadows stay in groups of neighboring tiles, so that a far tile does not make the sun's nearest map draw again.
 
 ## Walk and climb
 
@@ -256,11 +281,11 @@ Noise is most of the cost of a tile. Weights for four materials add 0.3 ms per t
 ## Limits
 
 - Detail levels are chosen by height alone, so far ground blurs vertex colors that change from one sample to the next. Put colors that must stay sharp in `Materials` or in a picture that the surface function reads by position.
-- A heightmap has one height per position. Use [voxels](voxels.md) or meshes for caves and overhangs.
+- A heightmap has one height per position. Use [sculpted ground](caves.md) for caves and overhangs.
 - `PhysicsBody` debris and `Physics3D.MoveWithPlatforms` do not collide with terrain. Use [rigid bodies](physics.md#stand-on-terrain).
 - Rigid bodies need contacts accurate to millimetres, so keep them within about 10,000 units of the origin.
 - Heights are limited to ±8,192 units and positions to ±131,072 units.
-- Plants switch levels at once in secondary views, when the CPU selects them, and with surfaces prepared by an early engine version.
+- Plants switch levels at once in secondary views and when the CPU selects them.
 - Shadows of plants do not blend. Give a layer one `Shadow` mesh, so that they have no levels.
 
 ## Verify a change

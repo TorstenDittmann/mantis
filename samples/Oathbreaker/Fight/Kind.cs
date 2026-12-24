@@ -17,6 +17,8 @@ internal sealed record Kind(string Name)
     public float Legs { get; init; } = 1;
     /// <summary>How much farther each shoulder stands from the neck than on the shared skeleton, in metres at scale 1.</summary>
     public float Broad { get; init; }
+    /// <summary>It wears a breastplate over the shared anatomy, and arms that hold one weapon together go around it.</summary>
+    public bool Plated { get; init; }
     /// <summary>Half the size of the box that walls and ceilings stop, in metres.</summary>
     public Vector3 Bulk { get => field == default ? new Vector3(.30f, .92f, .30f) * Scale : field; init; }
     public float Health { get; init; } = 100;

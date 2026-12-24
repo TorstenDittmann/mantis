@@ -2,7 +2,7 @@
 
 [Engine overview](../README.md) · [Watchpost sample](../samples/Watchpost) · [Tests](../tests/Mantis.Tests/BehaviorTests.cs) · [Hearing tests](../tests/Mantis.Tests/SoundRoomsTests.cs)
 
-`Mantis.Core` gives game AI three deterministic pieces: a behavior tree that picks an action every tick, sight and hearing checks against the same `PhysicsBox` geometry used for collisions or the rooms of the level, and a decision trace that records the rule and observations behind each change of action. All three run inside `OnTick` and only read their arguments, so a replay reproduces every decision and `mantis inspect` can explain one without rerunning the game.
+`Mantis.Core` gives game AI three deterministic pieces: a behavior tree that picks an action every tick, sight and hearing checks against the same `PhysicsBox` geometry used for collisions or the rooms of the level, and a decision trace that records the rule and observations behind each change of action. All three run inside `OnTick` and only read their arguments, so a [replay reproduces every decision](projects.md#keep-ticks-the-same-on-every-machine) and `mantis inspect` can explain one without rerunning the game.
 
 ![A guard hears a can, chases the intruder, loses sight at the east wall and resumes its patrol](watchpost.jpg)
 

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net.WebSockets;
 using System.Threading.Channels;
 using Mantis.Game;
@@ -12,9 +13,11 @@ namespace Mantis.Transport;
 public sealed class RoomClient<T> : IDisposable where T : struct
 {
     // The newest unread state is enough, because each one is complete. Nothing piles up while a page sleeps.
-    private sealed class Link(NetworkSnapshot<T> welcome)
+    private sealed class Link(NetworkSnapshot<T> welcome, long asked)
     {
         public readonly NetworkSnapshot<T> Welcome = welcome;
+        /// <summary>When this client said hello.</summary>
+        public readonly long Asked = asked;
         public readonly Channel<NetworkCommand> Outgoing = Channel.CreateBounded<NetworkCommand>(
             new BoundedChannelOptions(NetworkLimits.MaxWindow) { SingleReader = true, SingleWriter = true });
         public NetworkSnapshot<T>? Latest;
@@ -100,12 +103,13 @@ public sealed class RoomClient<T> : IDisposable where T : struct
             _carried = default;
             return false;
         }
-        if (link != _joined)
+        bool joining = link != _joined;
+        if (joining)
         {
             _joined = link;
             _prediction = new(link.Welcome, _step, _guess);
             Confirmed = link.Welcome.State;
-            _extra = _skip = 0;
+            _skip = 0;
             Moved();
             _carried = default;
             Joins++;
@@ -118,6 +122,14 @@ public sealed class RoomClient<T> : IDisposable where T : struct
             // The authority overtook this client, which moves its clock.
             if (prediction.Tick != before) Moved();
             Pace(seen, margin);
+        }
+        if (joining)
+        {
+            // The room ticked on while the welcome traveled, and it will again until this command arrives. Together that is
+            // the time since the hello. Without this start every input of the first round trip would be late.
+            double passed = Stopwatch.GetElapsedTime(link.Asked).TotalSeconds * Game.Game.TicksPerSecond;
+            int due = link.Welcome.Tick + (int)Math.Min(passed, link.Welcome.Window / 2) + _lead;
+            _extra = Math.Max(0, due - prediction.Tick);
         }
 
         Carry(input);
@@ -240,6 +252,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         socket.Options.AddSubProtocol(WebHandshake.Protocol);
         await socket.ConnectAsync(_invitation.Address, token).ConfigureAwait(false);
         if (!Invitation.TryDecode(_invitation.Ticket, out var ticket)) throw new FormatException("Invalid ticket.");
+        long asked = Stopwatch.GetTimestamp();
         await socket.SendAsync(WebFrames.WriteHello(_policy.BuildId, ticket), WebSocketMessageType.Binary, true, token).ConfigureAwait(false);
 
         var buffer = new byte[WebFrames.Header + _policy.MaxStateBytes + 1];
@@ -257,7 +270,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
                 var frame = WebFrames.ReadSnapshot(buffer.AsSpan(0, size), _codec, out int seen, out int margin);
                 if (link == null)
                 {
-                    Volatile.Write(ref link, new(frame));
+                    Volatile.Write(ref link, new(frame, asked));
                     sending = SendAsync(socket, link, limit);
                     lock (_gate)
                     {

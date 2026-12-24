@@ -34,7 +34,12 @@ public sealed class AssetPrepTests : IDisposable
         File.WriteAllBytes(FileAt("Art/tiny.png"), Convert.FromBase64String(Rgb));
     }
 
-    public void Dispose() => _dir.Delete(recursive: true);
+    public void Dispose()
+    {
+        // Git writes its objects as read-only files, which Windows does not delete.
+        foreach (var file in _dir.EnumerateFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
+        _dir.Delete(recursive: true);
+    }
 
     private string CommandResult(int expected, params string[] args)
     {
@@ -334,6 +339,98 @@ public sealed class AssetPrepTests : IDisposable
         Assert.Equal("keep me", File.ReadAllText(FileAt(file)));
     }
 
+    [Theory]
+    [InlineData("merge")]
+    [InlineData("diff3")]
+    public void TwoBranchesThatBothPreparedAssetsMerge(string style)
+    {
+        Git("init", "-q", "-b", "main");
+        Git("config", "merge.conflictStyle", style);
+        File.WriteAllText(FileAt(".gitattributes"), "* -text\n");
+        File.WriteAllText(FileAt(".gitignore"), "obj/\n");
+        const string Baked = """{ "source": "boat.obj", "lod": [0.5] }""";
+        Recipe("\"red\": \"#ff0000\"", "\"ship\": \"boat.obj\"");
+        Prepare();
+        Commit("base");
+        Git("checkout", "-q", "-b", "theirs");
+        File.WriteAllText(FileAt("Art/raft.obj"), "v 0 0 0\nv 2 0 0\nv 0 2 0\nf 1 2 3");
+        Recipe("\"red\": \"#ff0000\"", "\"ship\": \"boat.obj\",\n\"raft\": { \"source\": \"raft.obj\", \"lod\": [0.5] }");
+        Prepare();
+        Commit("raft");
+        Git("checkout", "-q", "main");
+        Recipe("\"blue\": \"#0000ff\",\n\"red\": \"#ff0000\"", "\"keel\": " + Baked + ",\n\"ship\": \"boat.obj\"");
+        Prepare();
+        Commit("keel");
+        Run(["merge", "-q", "theirs"], fails: true);
+        Assert.Contains("<<<<<<<", File.ReadAllText(FileAt("Assets/Prepared/metadata.sha256")));
+
+        // The recipe is source, so a person resolves it first.
+        File.WriteAllText(FileAt("Art/prepare.json"), "<<<<<<< HEAD\n{}\n=======\n{ }\n>>>>>>> theirs\n");
+        Assert.Contains("Resolve the merge conflict", CommandResult(2));
+        Recipe("\"blue\": \"#0000ff\", \"red\": \"#ff0000\"", "\"keel\": " + Baked + ", \"ship\": \"boat.obj\", \"raft\": { \"source\": \"raft.obj\", \"lod\": [0.5] }");
+        Assert.Contains("without --check", CommandResult(2, "--check"));
+        var report = Prepare();
+        Assert.Equal("prepared", (string)report["status"]!);
+        // Both branches baked their mesh already.
+        Assert.Empty(report["meshesBaked"]!.AsArray());
+        var assets = Assets.LoadDirectory(FileAt("Assets"));
+        Assert.Equal(["keel", "raft", "ship"], assets.Metadata.Where(a => a.Kind == "mesh").Select(a => a.Id).Order());
+        CommandResult(0, "--check");
+
+        // The same files as a build from nothing.
+        var merged = Snapshot();
+        Directory.Delete(FileAt("Assets/Prepared"), true);
+        File.Delete(FileAt("Assets/manifest.json"));
+        Prepare();
+        Assert.Equal(merged, Snapshot());
+
+        void Recipe(string materials, string meshes) => File.WriteAllText(FileAt("Art/prepare.json"),
+            $"{{\n\"sprites\": {{ \"a\": \"tiny.png\" }},\n\"materials\": {{\n{materials}\n}},\n\"meshes\": {{\n{meshes}\n}},\n\"license\": \"Original art\"\n}}\n");
+        Dictionary<string, string> Snapshot() => Directory.GetFiles(FileAt("Assets"), "*", SearchOption.AllDirectories)
+            .Order(StringComparer.Ordinal).ToDictionary(f => f, f => Convert.ToHexString(File.ReadAllBytes(f)));
+        void Commit(string message)
+        {
+            Git("add", "-A");
+            Git("commit", "-q", "-m", message);
+        }
+        void Git(params string[] arguments) => Run(arguments, false);
+        void Run(string[] arguments, bool fails)
+        {
+            using var git = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("git",
+                ["-C", _dir.FullName, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false", .. arguments]) { RedirectStandardOutput = true, RedirectStandardError = true })!;
+            git.StandardOutput.ReadToEnd();
+            string error = git.StandardError.ReadToEnd();
+            git.WaitForExit();
+            Assert.True(fails == (git.ExitCode != 0), $"git {string.Join(' ', arguments)}: {error}");
+        }
+    }
+
+    [Fact]
+    public void RebuildDropsGeneratedFilesThatNobodyListsButNoOthers()
+    {
+        Prepare();
+        // One side of a merge taken for the receipt and the manifest, with a file of the other left over.
+        string stray = FileAt($"Assets/Prepared/{new string('a', 64)}.obj"), mine = FileAt("Assets/Prepared/notes.txt");
+        File.WriteAllText(stray, "v 0 0 0");
+        Assert.Contains("--rebuild", CommandResult(2));
+        Assert.True(File.Exists(stray));
+        File.WriteAllText(mine, "keep");
+        Assert.Contains("notes.txt", CommandResult(2, "--rebuild"));
+        Assert.True(File.Exists(mine) && File.Exists(stray));
+        File.Delete(mine);
+        CommandResult(0, "--rebuild");
+        Assert.False(File.Exists(stray));
+        Assert.Contains("\"cached\": true", CommandResult(0).Replace("\"cached\":true", "\"cached\": true"));
+        // Without anything wrong it writes the same files again.
+        string before = File.ReadAllText(FileAt("Assets/Prepared/metadata.json"));
+        CommandResult(0, "--rebuild");
+        Assert.Equal(before, File.ReadAllText(FileAt("Assets/Prepared/metadata.json")));
+        CommandResult(2, "--rebuild", "--check");
+        // A manifest written by hand has no receipt.
+        Directory.Delete(FileAt("Assets/Prepared"), true);
+        CommandResult(2, "--rebuild");
+    }
+
     [Fact]
     public void ExistingManualManifestAndBadRecipesLeaveTheProjectUntouched()
     {
@@ -362,8 +459,7 @@ public sealed class AssetPrepTests : IDisposable
     [Fact]
     public void ProjectMcpUsesOnlyTheSelectedDirectoryAndRejectsLinks()
     {
-        var tools = new AgentTools(_dir.FullName, project: true);
-        Assert.False(new AgentTools(_dir.FullName, project: false).HasTool("prepare"));
+        var tools = new AgentTools(_dir.FullName);
         Assert.Throws<ArgumentException>(() => tools.Call("prepare", new() { ["out"] = "other" }));
         Assert.True(tools.Call("prepare", new() { ["check"] = true }).IsError);
         Assert.False(tools.Call("prepare", new()).IsError);

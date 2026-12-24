@@ -49,6 +49,8 @@ dotnet run samples/Oathbreaker/Art/story/looks.cs -- up-brisk
 
 `looks.cs` draws the walk as well, and fails when a moment needs a shader that [`Looks` in Game.cs](../../docs/pipeline-cache.md#prepare-what-a-game-will-need) did not prepare behind the loading screen.
 
+`dotnet run -c Release samples/Oathbreaker/Art/fight/arms.cs` moves the three brothers through every stance and blow and prints how deep their arms go into their breastplates.
+
 ## How it works
 
 The [shared design](DESIGN.md) has the story, the look, the level and the folders. All models are ours and made from text: the armour from [Sculta](../../docs/sculta.md) plates in `Art/knight` and `Art/foes`, the castle from generated masonry in `Outside` and `Inside`, the cloaks from [simulated cloth](../../docs/cloth.md).

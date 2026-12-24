@@ -57,6 +57,10 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 [Hush](samples/Hush) is a first-person stealth game in a dark house. A blind hunter feels the light on your skin and hears every step.
 
+[![A climber in a long coat walks up a stormy ridge, climbs a cliff at sunrise and stands above the clouds](docs/expedition.jpg)](samples/Expedition)
+
+[The Expedition](samples/Expedition) is a climb through a snowstorm, up a scanned cliff and to a flag above the clouds. Her coat, scarf and every hold are simulated.
+
 ## Quickstart
 
 Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.12), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
@@ -118,4 +122,4 @@ mantis run --project samples/Outpost --verify --expect-complete
 
 [Documentation](docs/README.md) · [Samples](samples) · [Beta compatibility](docs/beta-compatibility.md) · [Report a problem](docs/beta-feedback.md) · [Contributing](AGENTS.md) · [Maintainer guide](docs/maintainers.md)
 
-Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md), and so does [The Storm](samples/Storm/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.
+Mantis and its original sample art use the [MIT license](LICENSE). The Crossing also uses [CC0 models](samples/Crossing/ASSETS.md), and so do [The Storm](samples/Storm/ASSETS.md) and [The Metropolis](samples/Metropolis/ASSETS.md). Preserve the [third-party notices](src/Mantis.Native/README.md#third-party-licenses) and [.NET runtime notices](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT) when redistributing builds.

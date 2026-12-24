@@ -59,10 +59,11 @@ public sealed record FoliageLayer(ScatterSource Scatter, params FoliageLevel[] L
 /// </summary>
 public sealed class TerrainFoliage : IDisposable
 {
-    // Plants that share a buffer. A tile that comes or goes only rewrites its own group.
+    // Casters that share a buffer. Those of one area stay together, so that a tile far away does not draw the sun's
+    // nearest map again.
     private sealed class Group
     {
-        public readonly ResidentScene Color = new() { RefineVertexBounds = true }, Shadow = new() { RefineVertexBounds = true };
+        public readonly ResidentScene Shadow = new() { RefineVertexBounds = true };
         public int Tiles;
     }
 
@@ -100,7 +101,10 @@ public sealed class TerrainFoliage : IDisposable
         public readonly FoliageLayer Layer = layer;
         public readonly BatchBounds Box = Bounds(layer);
         public readonly bool Fades = layer.Levels.All(l => l.Meshes.All(m => m.Shading != null || m.Impostor != null));
-        // Few plants per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
+        // The GPU picks the visible plants of a page, wherever they stand. Few plants therefore share one page and one
+        // draw per level over the whole reach. A tile that comes or goes only rewrites the pages it is in.
+        public readonly ResidentScene Color = new() { RefineVertexBounds = true, PageLimit = 4096 };
+        // Few casters per tile share buffers over a larger area, so that far trees do not cost one draw per tile.
         public readonly int GroupShift = layer.Reach > 4 * tileSize ? 2 : 1;
         public readonly Dictionary<TerrainTile, Patch> Patches = [];
         public readonly Dictionary<TerrainTile, Group> Groups = [];
@@ -229,6 +233,7 @@ public sealed class TerrainFoliage : IDisposable
             kind.Refused.Clear();
             kind.Patches.Clear();
             kind.Groups.Clear();
+            kind.Color.Clear();
         }
     }
 
@@ -359,11 +364,8 @@ public sealed class TerrainFoliage : IDisposable
         {
             if (kind.Layer.Shadow != null)
                 foreach (var patch in kind.Patches.Values) Cast(patch, eye, kind.Layer.ShadowReach);
-            foreach (var group in kind.Groups.Values)
-            {
-                group.Color.AppendTo(scene);
-                group.Shadow.AppendTo(scene);
-            }
+            kind.Color.AppendTo(scene);
+            foreach (var group in kind.Groups.Values) group.Shadow.AppendTo(scene);
         }
 
         Plan Now(Kind kind, TerrainTile tile) => Place(kind.Layer, kind.Box, kind.Fades, tile, _terrain.Samples(tile), _terrain.CellSize, default);
@@ -456,7 +458,7 @@ public sealed class TerrainFoliage : IDisposable
     private static void Remove(Kind kind, TerrainTile tile)
     {
         if (!kind.Patches.Remove(tile, out var patch)) return;
-        foreach (int handle in patch.Color) patch.Group.Color.Remove(handle);
+        foreach (int handle in patch.Color) kind.Color.Remove(handle);
         foreach (int handle in patch.Shadow) patch.Group.Shadow.Remove(handle);
         if (--patch.Group.Tiles == 0) kind.Groups.Remove(GroupOf(kind, tile));
     }
@@ -475,7 +477,7 @@ public sealed class TerrainFoliage : IDisposable
                 level + 1 < layer.Levels.Length ? layer.Levels[level + 1].Error : float.PositiveInfinity, perInstance: true)
                 with { Blend = layer.Blend }];
             if (layer.Levels.Length == 1) ranges = [];
-            patch.Color.Add(group.Color.Add(batch, ranges, reaches, layer.Blend));
+            patch.Color.Add(kind.Color.Add(batch, ranges, reaches, layer.Blend));
         }
     }
 
@@ -547,13 +549,22 @@ public sealed class TerrainFoliage : IDisposable
 
     private static Matrix4x4 Transform(in ScatterPoint point, float tilt)
     {
+        if (point.Rotation is { } rotation)
+        {
+            var m = Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(rotation));
+            return Place(new(m.M11, m.M12, m.M13), new(m.M21, m.M22, m.M23), new(m.M31, m.M32, m.M33), point);
+        }
         var up = tilt == 0 ? Vector3.UnitY : Vector3.Normalize(Vector3.Lerp(Vector3.UnitY, point.Normal, tilt));
         var (sin, cos) = MathF.SinCos(point.Turn * MathF.Tau);
         var x = new Vector3(cos, 0, -sin);
         x = Vector3.Normalize(x - up * Vector3.Dot(x, up));
-        var z = Vector3.Cross(x, up);
-        var (a, b, c, p) = (x * point.Scale, up * (point.Scale * point.Stretch), z * point.Scale, point.Position);
-        return new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, p.X, p.Y, p.Z, point.Value);
+        return Place(x, up, Vector3.Cross(x, up), point);
+
+        static Matrix4x4 Place(Vector3 x, Vector3 y, Vector3 z, in ScatterPoint point)
+        {
+            var (a, b, c, p) = (x * point.Scale, y * (point.Scale * point.Stretch), z * (point.Scale * point.Depth), point.Position);
+            return new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, c.X, c.Y, c.Z, 0, p.X, p.Y, p.Z, point.Value);
+        }
     }
 
     private static BatchBounds Bounds(Instance[] instances, BatchBounds mesh, float pad)

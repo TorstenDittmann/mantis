@@ -54,19 +54,23 @@ internal static class Foundry
         {
             Material = look,
             Maps = map == null ? null : maps[map] with { DoubleSided = true },
-            Uv1 = map == null ? null : v.Select(a => a.UV).ToArray()
+            Uv1 = map == null ? null : Array.ConvertAll(v, static a => a.UV)
         };
     }
 }
 
 internal sealed class Model(bool districts = false)
 {
-    private sealed class Part
+    private sealed class Part(Finish finish)
     {
+        public readonly Finish Finish = finish;
         public readonly List<Vertex> Points = [];
         public readonly List<uint> Faces = [];
     }
-    private readonly Dictionary<(Finish Finish, int Block, int Bank), Part> parts = [];
+    // Finish, block and bank in one number. An ahead-of-time web build interprets dictionaries with tuples as keys.
+    private readonly Dictionary<long, Part> parts = [];
+    private long last = -1;
+    private Part? open;
     private Part Group(Finish f, Vector3 position)
     {
         // Group whole primitives, never cut or quantize them. The renderer
@@ -78,15 +82,18 @@ internal sealed class Model(bool districts = false)
             block = (int)Floor(position.X / (dense ? 320 : 960));
             bank = dense ? Sign(position.Z) : 0;
         }
-        var key = (f,block,bank);
-        if (!parts.TryGetValue(key, out var p)) parts.Add(key, p = new());
-        return p;
+        // Most primitives continue the group of the one before.
+        long key = (long)f << 40 | (long)(uint)block << 8 | (uint)(bank + 1);
+        if (key == last) return open!;
+        if (!parts.TryGetValue(key, out open)) parts.Add(key, open = new(f));
+        last = key;
+        return open;
     }
     public Mesh[] Build(Dictionary<string, SurfaceMaps> maps, Func<Finish, Mesh, Mesh>? dress = null) =>
-        (districts ? parts.OrderBy(pair=>pair.Key.Finish).AsEnumerable() : parts).Select(g =>
+        (districts ? parts.Values.OrderBy(part=>part.Finish).AsEnumerable() : parts.Values).Select(part =>
         {
-            var mesh = Coat(g.Value.Points.ToArray(), g.Value.Faces.ToArray(), g.Key.Finish, maps);
-            return dress?.Invoke(g.Key.Finish, mesh) ?? mesh;
+            var mesh = Coat(part.Points.ToArray(), part.Faces.ToArray(), part.Finish, maps);
+            return dress?.Invoke(part.Finish, mesh) ?? mesh;
         }).ToArray();
 
     public void Quad(Finish f, Vector3 color, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float tile = 1)

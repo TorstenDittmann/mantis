@@ -30,7 +30,7 @@ static void Stage(string source, string output)
     if (Path.Exists(output) || Link(output) || (output + Path.DirectorySeparatorChar).StartsWith(real + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         throw new InvalidDataException("Choose a new directory outside the export.");
     // Only include known public files from an export, even if the directory has other neighbors.
-    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "commands.js",
+    List<string> assets = ["index.html", "main.js", "style.css", "webgpu.js", "gpu.js", "layout.js", "assets.js", "commands.js", "page.js",
         "MIT.txt", "brotli.txt", "webgpu-headers.txt", "DOTNET.txt", "THIRD-PARTY-NOTICES.txt"];
     var framework = Path.Combine(source, "_framework");
     if (Link(framework) || !File.Exists(Path.Combine(framework, "dotnet.js")))
@@ -56,6 +56,7 @@ static void Stage(string source, string output)
         throw new InvalidDataException("Asset packs keep their names between builds. Export with --assets files.");
     var prefix = "build-" + Convert.ToHexStringLower(digest.GetHashAndReset())[..24];
     var html = Encoding.UTF8.GetString(entries[0].Data);
+    if (html.Contains("name=\"mantis-page\"")) throw new InvalidDataException("An export with --player can hold files of its own. Upload it as it is.");
     if (!html.Contains("content=\"Mantis.Web\"") || !html.Contains("src=\"./main.js\"") || !html.Contains("href=\"./style.css\""))
         throw new InvalidDataException("Unexpected Mantis entry page.");
     // Keep links, query strings and browser history at the root. ES module imports

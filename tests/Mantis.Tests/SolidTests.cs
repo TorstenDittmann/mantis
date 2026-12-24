@@ -13,6 +13,14 @@ public class SolidTests
     private static readonly Curve Loop = Curve.Through([new(3, 0, 0), new(0, 1, -3), new(-3, 0, 0), new(0, -.5f, 3)], closed: true);
     private static readonly Outline Gutter = Outline.Band(.4f, .5f, 170, 200, 12);
 
+    private static readonly Dictionary<string, Sculpture> Sculptures = new()
+    {
+        ["pebble"] = Sculpture.Sphere(.5f).Stretch(new(1.4f, .7f, 1)).Rough(.06f, .5f),
+        ["stump"] = Sculpture.Cylinder(.5f, 1.2f, .1f).Join(Sculpture.Capsule(new(0, -.4f, 0), new(1, -.6f, .3f), .18f), .3f).Carve(Sculpture.Sphere(.35f).Move(new(0, .7f, 0)), .1f),
+        ["mug"] = Sculpture.Cylinder(.5f, 1, .05f).Carve(Sculpture.Cylinder(.38f, 1).Move(new(0, .15f, 0)), .05f)
+            .Join(Sculpture.Torus(.28f, .07f).Turn(Quaternion.CreateFromAxisAngle(Vector3.UnitX, MathF.PI / 2)).Move(new(.55f, 0, 0)).Carve(Sculpture.Cylinder(.45f, 2)))
+    };
+
     private static readonly Dictionary<string, Func<Solid>> Shapes = new()
     {
         ["box"] = () => Solid.Box(new(1, 2, 3)),
@@ -46,6 +54,9 @@ public class SolidTests
         ["closed track"] = () => Solid.Sweep(Gutter, Loop.WithUp(Vector3.UnitY)),
         ["coil"] = () => Solid.Tube(Curve.Helix(1, 2, 3), .1f, sides: 10),
         ["twisted column"] = () => Solid.Sweep(Outline.Rectangle(.4f, .4f), Curve.Line(default, new(0, 3, 0)), twist: 1),
+        ["pebble"] = () => Solid.Sculpted(Sculptures["pebble"], 32),
+        ["stump"] = () => Solid.Sculpted(Sculptures["stump"], 40, parts: 16),
+        ["mug"] = () => Solid.Sculpted(Sculptures["mug"], 64, parts: 64),
         ["twisted ring"] = () => Solid.Sweep(Outline.Rectangle(.3f, .5f, .1f), Curve.Circle(2), twist: 2),
     };
 
@@ -105,7 +116,19 @@ public class SolidTests
         var parts = solid.Collider();
         var (vertices, indices) = (solid.Mesh.Vertices, solid.Mesh.Indices);
         float size = vertices.Max(v => v.Position.Length()), gap = solid.ColliderError * 1.05f + 1e-6f;
-        Assert.InRange(solid.ColliderError, 0, MathF.Max(.05f * size, 1e-3f));
+        Assert.InRange(solid.ColliderError, 0, MathF.Max((Sculptures.ContainsKey(name) ? .1f : .05f) * size, 1e-3f));
+        // In a corner of a hollow, a hull can lie close to one side and far from the other. The distance to the nearest counts.
+        if (Sculptures.TryGetValue(name, out var shape))
+        {
+            var random = new Random(4);
+            for (int i = 0; i < 100_000; i++)
+            {
+                var p = new Vector3(random.NextSingle() - .5f, random.NextSingle() - .5f, random.NextSingle() - .5f) * 2 * size;
+                if (shape.Distance(p) > gap) Assert.False(parts.Any(part => Depth(part, p) > 0), $"{name}: a part covers the air at {p}");
+            }
+            Assert.All(vertices, v => Assert.True(parts.Any(part => Depth(part, v.Position) > -gap), $"{name}: no part within {gap} of {v.Position}"));
+            return;
+        }
         for (int i = 0; i < indices.Length; i += 3)
         {
             Vector3 a = vertices[indices[i]].Position, b = vertices[indices[i + 1]].Position, c = vertices[indices[i + 2]].Position;
@@ -140,7 +163,7 @@ public class SolidTests
         var (v, x) = (solid.Mesh.Vertices, solid.Mesh.Indices);
         for (int i = 0; i < x.Length; i += 3) mesh += Vector3.Dot(v[x[i]].Position, Vector3.Cross(v[x[i + 1]].Position, v[x[i + 2]].Position)) / 6.0;
         foreach (var part in solid.Collider(2)) parts += part.Density * (part.Hull?.Volume ?? 4 / 3.0 * Math.PI * Math.Pow(part.Radius, 3));
-        Assert.InRange(parts / 2 / mesh, .9, name == "small sphere" ? 1.25 : 1.1);
+        Assert.InRange(parts / 2 / mesh, .9, name == "small sphere" ? 1.25 : name == "mug" ? 1.2 : 1.1);
     }
 
     [Fact]
@@ -250,6 +273,25 @@ public class SolidTests
             hash.AppendData(MemoryMarshal.AsBytes(level.Tangents.Span));
         }
         return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
+    [Fact]
+    public void ASculptedShapeKeepsItsSizeMaterialsAndHollows()
+    {
+        var mug = Shapes["mug"]();
+        Assert.True(mug.Surface.Raycast(new(0, 2, 0), -Vector3.UnitY, 4, out var floor));
+        Assert.Equal(-.35f, floor.Position.Y, .02f);
+        Assert.DoesNotContain(mug.Collider(), p => Depth(p, new(0, .2f, 0)) > 0);
+        var ball = Solid.Sculpted(Sculpture.Sphere(1).Paint(Sculpture.Below(0), 3), 40, m => m == 3 ? new(1, 0, 0, 1) : new(0, 0, 1, 1));
+        foreach (var v in ball.Mesh.Vertices)
+        {
+            Assert.InRange(v.Position.Length(), .995f, 1.005f);
+            if (MathF.Abs(v.Position.Y) > .1f) Assert.Equal(v.Position.Y < 0 ? new Vector4(1, 0, 0, 1) : new(0, 0, 1, 1), v.Color);
+        }
+        Assert.True(ball.Details.Levels[^1].Mesh.IndexCount * 20 < ball.Mesh.IndexCount);
+        Assert.Throws<ArgumentException>(() => Solid.Sculpted(Sculpture.Everything));
+        Assert.Throws<ArgumentException>(() => Solid.Sculpted(Sculpture.Sphere(1).Carve(Sculpture.Sphere(2))).Mesh);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Solid.Sculpted(Sculpture.Sphere(1), 3));
     }
 
     [Fact]

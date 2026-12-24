@@ -15,16 +15,20 @@ public sealed class TerrainPath
     private readonly record struct Segment(double X, double Y, double Z, double Dx, double Dy, double Dz, double Inverse);
 
     private readonly Segment[] _segments;
-    private readonly Dictionary<(int X, int Z), int[]> _cells = [];
+    // By Key. An ahead-of-time web build interprets dictionaries with tuples as keys.
+    private readonly Dictionary<long, int[]> _cells = [];
     private readonly double _cell;
     // Null when the path is as wide everywhere.
     private readonly float[]? _widths;
+    // How far a flat end goes on past the first and the last point. Infinite for a round one.
+    private readonly double _before = double.PositiveInfinity, _after = double.PositiveInfinity;
 
     /// <param name="points">The center line. Y is the height of the bed, or of the banks for a riverbed.</param>
     /// <param name="width">Width of the bed. Keep the radius of bends larger than <see cref="Reach"/>.</param>
     /// <param name="shoulder">Distance over which the bed blends into the ground on each side.</param>
     /// <param name="depth">How far the middle lies below the line. The bed is a parabola, as for a stream. Zero is flat.</param>
-    public TerrainPath(ReadOnlySpan<Vector3> points, float width, float shoulder, float depth = 0) : this(points, default, width, shoulder, depth) { }
+    public TerrainPath(ReadOnlySpan<Vector3> points, float width, float shoulder, float depth = 0)
+        : this(points, default, width, shoulder, depth, double.PositiveInfinity, double.PositiveInfinity) { }
 
     /// <summary>A path whose bed changes its width along the way.</summary>
     /// <param name="points">The center line. Y is the height of the bed, or of the banks for a riverbed.</param>
@@ -32,7 +36,7 @@ public sealed class TerrainPath
     /// <param name="shoulder">Distance over which the bed blends into the ground on each side.</param>
     /// <param name="depth">How far the middle lies below the line, however wide the bed is there.</param>
     public TerrainPath(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, float shoulder, float depth = 0)
-        : this(points, Same(widths, points.Length) ? default : widths, Widest(widths), shoulder, depth) { }
+        : this(points, Same(widths, points.Length) ? default : widths, Widest(widths), shoulder, depth, double.PositiveInfinity, double.PositiveInfinity) { }
 
     private static bool Same(ReadOnlySpan<float> widths, int points)
     {
@@ -48,8 +52,9 @@ public sealed class TerrainPath
         return widest;
     }
 
-    private TerrainPath(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, float width, float shoulder, float depth)
+    private TerrainPath(ReadOnlySpan<Vector3> points, ReadOnlySpan<float> widths, float width, float shoulder, float depth, double start, double end)
     {
+        (_before, _after) = (start, end);
         if (!widths.IsEmpty) _widths = widths.ToArray();
         if (points.Length < 2) throw new ArgumentException("Expected at least two points.", nameof(points));
         if (!(width >= 0) || !float.IsFinite(width)) throw new ArgumentOutOfRangeException(nameof(width));
@@ -70,14 +75,17 @@ public sealed class TerrainPath
             double dx = (double)b.X - a.X, dz = (double)b.Z - a.Z, length = dx * dx + dz * dz;
             if (length == 0) throw new ArgumentException("Two neighboring points share their position.", nameof(points));
             _segments[i] = new(a.X, a.Y, a.Z, dx, (double)b.Y - a.Y, dz, 1 / length);
-            for (int z = Cell(Math.Min(a.Z, b.Z) - (double)Reach); z <= Cell(Math.Max(a.Z, b.Z) + (double)Reach); z++)
-                for (int x = Cell(Math.Min(a.X, b.X) - (double)Reach); x <= Cell(Math.Max(a.X, b.X) + (double)Reach); x++)
+            // A flat end is a rectangle in the direction of its segment. Its corners can lie farther away than the reach.
+            double first = i == 0 && double.IsFinite(start) ? Reach + start : Reach;
+            double last = i == _segments.Length - 1 && double.IsFinite(end) ? Reach + end : Reach;
+            for (int z = Cell(Math.Min(a.Z - first, b.Z - last)); z <= Cell(Math.Max(a.Z + first, b.Z + last)); z++)
+                for (int x = Cell(Math.Min(a.X - first, b.X - last)); x <= Cell(Math.Max(a.X + first, b.X + last)); x++)
                 {
                     if (!cells.TryGetValue((x, z), out var list)) cells.Add((x, z), list = []);
                     list.Add(i);
                 }
         }
-        foreach (var (key, list) in cells) _cells.Add(key, [.. list]);
+        foreach (var (key, list) in cells) _cells.Add(Key(key.Item1, key.Item2), [.. list]);
 
         // A point turns halfway between its segments, so direction and slope change smoothly along the path.
         _frames = new (double, double, double, double)[points.Length];
@@ -93,6 +101,22 @@ public sealed class TerrainPath
             if (i < _segments.Length) along += b;
         }
         Length = (float)along;
+    }
+
+    /// <summary>
+    /// The same path with ends that are cut straight across instead of round ones. The bed stops at the first and the last
+    /// point, and blends into the ground over the shoulder behind them.
+    /// </summary>
+    public TerrainPath WithFlatEnds() => WithFlatEnds(Shoulder, Shoulder);
+
+    /// <summary>The same with a distance of its own over which each end blends into the ground.</summary>
+    /// <param name="start">Before the first point. Zero stops there at once, for example where another road or a bridge goes on.</param>
+    /// <param name="end">Past the last point.</param>
+    public TerrainPath WithFlatEnds(float start, float end)
+    {
+        if (!(start >= 0) || !float.IsFinite(start)) throw new ArgumentOutOfRangeException(nameof(start));
+        if (!(end >= 0) || !float.IsFinite(end)) throw new ArgumentOutOfRangeException(nameof(end));
+        return new([.. Points], _widths, Width, Shoulder, Depth, start, end);
     }
 
     /// <summary>Length of the center line, seen from above.</summary>
@@ -111,7 +135,7 @@ public sealed class TerrainPath
     /// </summary>
     public bool Find(float x, float z, out TerrainPathPoint point)
     {
-        if (!Nearest(x, z, out double distance, out double height, out double width, out int index, out double t))
+        if (!Nearest(x, z, out double distance, out double height, out double width, out double past, out int index, out double t))
         {
             point = default;
             return false;
@@ -122,7 +146,7 @@ public sealed class TerrainPath
         // Positive to the right of the direction, seen from above.
         double side = (z - s.Z) * s.Dx - (x - s.X) * s.Dz;
         point = new((float)(side < 0 ? -distance : distance), (float)height, (float)(a.Along + t * (b.Along - a.Along)),
-            new((float)(dx / length), (float)(dz / length)), (float)(a.Slope + t * (b.Slope - a.Slope))) { Width = (float)width };
+            new((float)(dx / length), (float)(dz / length)), (float)(a.Slope + t * (b.Slope - a.Slope))) { Width = (float)width, Past = (float)past };
         return true;
     }
 
@@ -132,10 +156,14 @@ public sealed class TerrainPath
     internal float Narrowest => _widths?.Min() ?? Width;
     public float Shoulder { get; }
     public float Depth { get; }
-    /// <summary>Distance from the center line beyond which the path changes nothing, where it is widest.</summary>
+    /// <summary>
+    /// Distance from the center line beyond which the path changes nothing, where it is widest. Past a
+    /// <see cref="WithFlatEnds()">flat end</see> the distance to the side counts, and the one past the end by itself.
+    /// </summary>
     public float Reach => Width / 2 + Shoulder;
 
     private int Cell(double value) => (int)Math.Floor(value / _cell);
+    internal static long Key(int x, int z) => (long)x << 32 | (uint)z;
 
     /// <summary>
     /// A path that lies on the ground. Draws a smooth curve through the points, samples the ground along it and
@@ -205,42 +233,63 @@ public sealed class TerrainPath
     /// </summary>
     public bool Nearest(float x, float z, out float distance, out float height)
     {
-        bool found = Nearest(x, z, out double d, out double h, out _);
+        bool found = Nearest(x, z, out double d, out double h, out _, out _);
         (distance, height) = ((float)d, (float)h);
         return found;
     }
 
-    private bool Nearest(double x, double z, out double distance, out double height, out double width) =>
-        Nearest(x, z, out distance, out height, out width, out _, out _);
+    // Past a flat end the distance is the one to the side. The part past the end is negative before the start.
+    private bool Nearest(double x, double z, out double distance, out double height, out double width, out double past) =>
+        Nearest(x, z, out distance, out height, out width, out past, out _, out _);
 
-    private bool Nearest(double x, double z, out double distance, out double height, out double width, out int index, out double at)
+    private bool Nearest(double x, double z, out double distance, out double height, out double width, out double past, out int index, out double at)
     {
-        (distance, height, width, index, at) = (double.PositiveInfinity, 0, Width, 0, 0);
-        if (!_cells.TryGetValue((Cell(x), Cell(z)), out var near)) return false;
-        double best = (double)Reach * Reach;
+        (distance, height, width, past, index, at) = (double.PositiveInfinity, 0, Width, 0, 0, 0);
+        if (!_cells.TryGetValue(Key(Cell(x), Cell(z)), out var near)) return false;
+        double best = double.PositiveInfinity, reach = (double)Reach * Reach;
         bool found = false;
         foreach (int i in near)
         {
             ref readonly var s = ref _segments[i];
-            double px = x - s.X, pz = z - s.Z, t = Math.Clamp((px * s.Dx + pz * s.Dz) * s.Inverse, 0, 1);
+            double px = x - s.X, pz = z - s.Z, free = (px * s.Dx + pz * s.Dz) * s.Inverse, t = Math.Clamp(free, 0, 1);
+            // An end counts only for the outer side of the outer segments.
+            double limit = free < 0 && i == 0 ? _before : free > 1 && i == _segments.Length - 1 ? _after : double.NaN, over = 0, side = 0;
+            if (!double.IsNaN(limit))
+            {
+                double length = Math.Sqrt(s.Dx * s.Dx + s.Dz * s.Dz);
+                over = (free - t) * length;
+                if (double.IsFinite(limit))
+                {
+                    side = Math.Abs(pz * s.Dx - px * s.Dz) / length;
+                    // Another part of the path may still cover this place.
+                    if (!(Math.Abs(over) < limit) || !(side * side < reach)) continue;
+                }
+            }
             px -= t * s.Dx;
             pz -= t * s.Dz;
             double square = px * px + pz * pz;
-            if (square >= best) continue;
-            (best, height, index, at, found) = (square, s.Y + t * s.Dy, i, t, true);
+            bool flat = double.IsFinite(limit);
+            if (square >= best || !flat && square >= reach) continue;
+            (best, height, past, index, at, found) = (square, s.Y + t * s.Dy, over, i, t, true);
+            distance = flat ? side : Math.Sqrt(square);
         }
         if (!found) return false;
-        distance = Math.Sqrt(best);
         if (_widths == null) return true;
         width = _widths[index] + at * ((double)_widths[index + 1] - _widths[index]);
         return distance < width / 2 + Shoulder;
     }
 
+    // Beyond a flat end, where the ground may blend but a river has ended.
+    internal bool BeyondFlatEnd(float past, float margin) => MathF.Abs(past) > margin && double.IsFinite(past < 0 ? _before : _after);
+
     // 1 on the bed, 0 at the reach.
-    private double Blend(double distance, double width)
+    private double Blend(double distance, double width, double past)
     {
-        double t = Math.Clamp(((_widths == null ? Reach : width / 2 + Shoulder) - distance) / Shoulder, 0, 1);
-        return t * t * (3 - 2 * t);
+        double side = Fade(Math.Clamp(((_widths == null ? Reach : width / 2 + Shoulder) - distance) / Shoulder, 0, 1));
+        double limit = past < 0 ? _before : _after;
+        return past == 0 || !double.IsFinite(limit) ? side : side * Fade(1 - Math.Abs(past) / limit);
+
+        static double Fade(double t) => t * t * (3 - 2 * t);
     }
 
     /// <summary>
@@ -249,22 +298,25 @@ public sealed class TerrainPath
     /// </summary>
     public float Shape(float x, float z, float height)
     {
-        if (!Nearest(x, z, out double distance, out double bed, out double width)) return height;
+        if (!Nearest(x, z, out double distance, out double bed, out double width, out double past)) return height;
         double across = width > 0 ? Math.Min(distance / (width / 2), 1) : 1;
         bed -= Depth * (1 - across * across);
-        return (float)(height + Blend(distance, width) * (bed - height));
+        return (float)(height + Blend(distance, width, past) * (bed - height));
     }
 
     /// <summary>How much a point belongs to the path: 1 on the bed, falling to 0 at <see cref="Reach"/>.</summary>
-    public float Coverage(float x, float z) => Nearest(x, z, out double distance, out _, out double width) ? (float)Blend(distance, width) : 0;
+    public float Coverage(float x, float z) => Nearest(x, z, out double distance, out _, out double width, out double past) ? (float)Blend(distance, width, past) : 0;
 
     // Every lattice point that the path may change, once.
     internal IEnumerable<(int X, int Z)> Lattice(double size)
     {
-        foreach (var (cx, cz) in _cells.Keys)
+        foreach (long key in _cells.Keys)
+        {
+            var (cx, cz) = ((int)(key >> 32), (int)key);
             for (int z = (int)Math.Floor(cz * _cell / size); z * size < (cz + 1) * _cell; z++)
                 for (int x = (int)Math.Floor(cx * _cell / size); x * size < (cx + 1) * _cell; x++)
                     if (Cell(x * size) == cx && Cell(z * size) == cz) yield return (x, z);
+        }
     }
 }
 
@@ -276,10 +328,40 @@ public readonly record struct TerrainPathPoint(float Side, float Height, float A
 {
     /// <summary>Width of the bed there.</summary>
     public float Width { get; init; }
+    /// <summary>
+    /// How far the queried point lies past the last point of the line, along its direction there, or as a negative number
+    /// before the first one. Zero beside the line. Past a <see cref="TerrainPath.WithFlatEnds()">flat end</see>, Side is the
+    /// distance to the line drawn on straight. Past a round end it is the distance to the end point.
+    /// </summary>
+    public float Past { get; init; }
 }
 
 public sealed partial class Terrain
 {
+    /// <summary>
+    /// The tiles that a path crosses, resident or not, each once. A few that it only comes close to are among them. Use
+    /// it for example to pin them or to give them finer material weights.
+    /// </summary>
+    public IReadOnlyCollection<TerrainTile> TilesAlong(TerrainPath path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        var tiles = new HashSet<TerrainTile>();
+        for (int i = 0; i + 1 < path.Points.Count; i++)
+        {
+            Vector3 a = path.Points[i], b = path.Points[i + 1];
+            double dx = (double)b.X - a.X, dz = (double)b.Z - a.Z, length = Math.Sqrt(dx * dx + dz * dz), size = TileSize;
+            int steps = (int)Math.Ceiling(length / (size / 4));
+            double reach = path.Reach + length / steps / 2;
+            for (int k = 0; k < steps; k++)
+            {
+                double t = (k + .5) / steps, x = a.X + t * dx, z = a.Z + t * dz;
+                for (int j = (int)Math.Floor((z - reach) / size); j <= (int)Math.Floor((z + reach) / size); j++)
+                    for (int n = (int)Math.Floor((x - reach) / size); n <= (int)Math.Floor((x + reach) / size); n++) tiles.Add(new(n, j));
+            }
+        }
+        return tiles;
+    }
+
     /// <summary>
     /// Cut a road, a path or a riverbed into the ground as one edit. Each changed sample takes an edit slot, so put
     /// long paths into the height function with <see cref="TerrainPath.Shape"/> instead. Returns the number of

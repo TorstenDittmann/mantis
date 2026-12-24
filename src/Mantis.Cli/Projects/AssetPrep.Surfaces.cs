@@ -10,9 +10,9 @@ internal sealed partial class AssetPrep
 {
     // Bump when the template contract, macro layout or file format changes. The template digest
     // is part of every output name, so an engine template edit recompiles without a bump.
-    private const string SurfaceFilter = "mantis.surface/2";
+    private const string SurfaceFilter = "mantis.surface/3";
     private const string ScreenFilter = "mantis.screen/2";
-    private const string ResolveFilter = "mantis.resolve/1";
+    private const string ResolveFilter = "mantis.resolve/2";
     private sealed record SurfaceParameter(string Name, float[] Default);
     // Vertex is the optional vertex function next to a surface. Leaving it out of the JSON keeps
     // the fingerprints of projects without one unchanged.

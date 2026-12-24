@@ -241,9 +241,9 @@ public sealed class CascadeBuffer
         if (scene.Lighting is not { } sun) return;
         // Refraction projects through the camera, also without cascades.
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(Data.AsSpan());
-        Matrix4x4.Invert(scene.ViewProjection, out var inverse);
+        ReversedDepth.Inverse(scene.ViewProjection, out var inverse);
         matrices[4] = inverse;
-        matrices[5] = scene.ViewProjection;
+        matrices[5] = ReversedDepth.Of(scene.ViewProjection);
         if (scene.SunShadows is not { } settings) return;
         var fitted = scene.FitSunCascades(fitCamera);
         fitted.CopyTo(_cascades);
@@ -278,11 +278,11 @@ public sealed class CascadeBuffer
     public void CopyForView(Span<float> destination, Vector3 mainEye, Vector3 viewEye, Matrix4x4? viewProjection)
     {
         Data.CopyTo(destination);
-        if (viewProjection is { } camera && Matrix4x4.Invert(camera, out var inverse))
+        if (viewProjection is { } camera && ReversedDepth.Inverse(camera, out var inverse))
         {
             var matrices = MemoryMarshal.Cast<float, Matrix4x4>(destination);
             matrices[4] = inverse;
-            matrices[5] = camera;
+            matrices[5] = ReversedDepth.Of(camera);
         }
         if (Count == 0) return;
         float shift = Vector3.Dot(viewEye - mainEye, new Vector3(Data[108], Data[109], Data[110]));

@@ -188,8 +188,6 @@ var rain = new RainMap(256) { Lookup = path => _town.HighestHit(path.At(100), pa
 rain.Invalidate(new BatchBounds(min, max));   // the wall that fell
 ```
 
-A surface shader from an older SDK draws as before without a map. With one it stops with an error that asks for `mantis prepare`.
-
 ### Splashes and drips
 
 `RainSplashes` lets rain splash where it lands and water drip from the edges of roofs, walls and branches of the level. It needs a [`RainMap`](#shelter-from-the-scene) for both.

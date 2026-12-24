@@ -364,10 +364,17 @@ public readonly record struct Batch(Mesh Mesh, Instance[] Instances)
     public BatchBounds? Bounds { get; init; }
     /// <summary>
     /// Optional second vec4 per instance, one per entry of Instances, which a surface or unlit function reads as
-    /// <c>i.data</c>. Batches without it read zero. Call <see cref="InstanceData.MarkChanged"/> after editing the
+    /// <c>i.data</c>, and so does a vertex function in every pass. Batches without it read zero. Call <see cref="InstanceData.MarkChanged"/> after editing the
     /// array in place. Only meshes with <see cref="Mesh.Shading"/> use it.
     /// </summary>
     public Vector4[]? Data { get; init; }
+    /// <summary>
+    /// Draw this batch in front of the world in the main camera, for the hands and the weapon of a first-person view. It
+    /// keeps the nearest part of the depth range for itself, so it never sinks into a wall that the camera stands at.
+    /// It is lit, shadowed and fogged where it really is, and neither casts nor takes contact shadows.
+    /// Other cameras and orthographic ones draw it like any batch. See docs/render-graph.md.
+    /// </summary>
+    public bool FirstPerson { get; init; }
     /// <summary>
     /// Baked indirect light on this batch's surfaces, set by <see cref="BakedLight.Apply(IEnumerable{Batch})"/>. It draws only while
     /// <see cref="Scene.BakedLight"/> is the light it came from.
@@ -452,6 +459,28 @@ public sealed class Scene
         get;
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 1;
+    /// <summary>
+    /// Captured scenes made of Gaussian splats, at most <see cref="SplatInstance.Limit"/>. They need Lighting and a
+    /// perspective camera, keep the light they were captured in, and hide and are hidden by meshes. Camera views do not
+    /// show them. See docs/splats.md.
+    /// </summary>
+    public List<SplatInstance> Splats { get; } = [];
+    /// <summary>Allowed error of coarser splats in render pixels. Zero always selects the finest ones.</summary>
+    public float SplatPixelError
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1;
+    /// <summary>
+    /// Most splats to draw in a frame, from 65,536 to 4,194,304. A view with more of them allows a larger error until they
+    /// fit, so the whole picture gets softer rather than losing a part.
+    /// </summary>
+    public int SplatBudget
+    {
+        get;
+        set => field = value is >= 65536 and <= 1 << 22 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1_500_000;
+    internal bool DrawsSplats => Splats.Count != 0 && !Debugged;
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>

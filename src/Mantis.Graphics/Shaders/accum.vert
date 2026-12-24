@@ -45,8 +45,22 @@ struct VertexInput {
     float time;
     mat4 transform;
     vec3 eye;
+    vec4 data;
 };
 void vertex(inout Vertex v, VertexInput i);
+#ifdef DATA
+// The host writes Batch.Data into the last row of each transform, which an affine one leaves free, so that a function
+// reads it in every pass without another input. mantisInputs.z tells whether the batch has any.
+vec4 mantisData(mat4 m) {
+    return mantisInputs.z > .5 ? vec4(m[0].w, m[1].w, m[2].w, m[3].w) : vec4(0.);
+}
+mat4 mantisAffine(mat4 m) {
+    return mantisInputs.z > .5 ? mat4(vec4(m[0].xyz, 0.), vec4(m[1].xyz, 0.), vec4(m[2].xyz, 0.), vec4(m[3].xyz, 1.)) : m;
+}
+#else
+#define mantisData(m) vec4(0.)
+#define mantisAffine(m) m
+#endif
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a, a.yzx + 33.33);
@@ -69,8 +83,9 @@ vec3 mantisWorldNormal(mat4 m, vec3 n) {
 
 void main() {
 #ifdef VERTEX
-    Vertex v = Vertex((model * vec4(position, 1.)).xyz, mantisWorldNormal(model, normal), color);
-    vertex(v, VertexInput(position, normal, model[3].xyz, uv, color, tint, eyeTime.w, model, eyeTime.xyz));
+    mat4 m = mantisAffine(model);
+    Vertex v = Vertex((m * vec4(position, 1.)).xyz, mantisWorldNormal(m, normal), color);
+    vertex(v, VertexInput(position, normal, m[3].xyz, uv, color, tint, eyeTime.w, m, eyeTime.xyz, mantisData(model)));
     vec4 p = vec4(v.position, 1.);
     value = v.color;
 #else

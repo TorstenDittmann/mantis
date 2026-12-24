@@ -163,6 +163,14 @@ int ground = world.AddTerrain(terrain, friction: .8f);
 - **Streaming.** Bodies also stand on tiles that are not loaded, since the height function and the edits define them. Loading and unloading never changes a simulation. A body on an unloaded tile calls the height function on each tick until it sleeps. The ground therefore continues past the loaded tiles, so put a drop at the edge of a small level into the height function.
 - **Saves.** A world save does not contain the ground. Restore the edits with `Terrain.RestoreEdits` too, before or after the world.
 
+### Dig under rigid bodies
+
+```csharp
+int cave = world.AddGround(ground, friction: .8f);
+```
+
+[Sculpted ground](caves.md) is a static body too, with floors, walls and ceilings. Everything above holds for it, including loaded and unloaded chunks. A body wakes when the ground around it is dug or filled. Something that gets buried moves toward the nearest air. Restore its edits with `SculptedGround.RestoreEdits`.
+
 ### Walk on anything
 
 `CharacterCapsule` is a character for a `RigidWorld`. It walks on and against whatever the world holds: turned walls, scanned meshes, hulls, terrain and moving bodies.
@@ -277,7 +285,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 - `Sleep(id)` puts a dynamic body to rest at once.
 - `Contact(i)` for `i` below `ContactCount` returns the pairs that touched in the latest tick. `Impulse` is the momentum they exchanged, so a resting body reports its weight. `Speed` is the approach speed before the contact, which tells an impact from a rest. `Friction` is the momentum that friction gave the second body.
 
-[Breakable structures](structures.md) and [solids that can be cut](cutting.md) build on these.
+[Breakable structures](structures.md) and [solids that can be cut](cutting.md) build on these. [Soft bodies](soft-bodies.md) collide with them.
 
 ### Take bodies out of the world
 

@@ -288,4 +288,37 @@ public class DaySkyTests
         scene.SunLight = new(.5f);
         Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
     }
+
+    // Every new amount of haze needs tables of its own. A front of 20 seconds used to build them in four frames of play.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(.25f, .8f)]
+    public void ARainFrontWaitsForNoTables(float from, float to)
+    {
+        var sky = new DaySky();
+        const double Tick = 1 / 3600.0 / 60;
+        double hours = 15;
+        for (int i = 0; i < 600; i++, hours += Tick * 20) sky.At(hours, new(from, from));
+        int start = sky.Waited;
+        for (int i = 0; i <= 1200; i++, hours += Tick * 20) sky.At(hours, new(from, from + (to - from) * i / 1200));
+        Assert.Equal(start, sky.Waited);
+    }
+
+    // A year in 40 seconds: the clock stands still for about seven frames and then jumps a day, which moves the moon by up
+    // to ten degrees, while autumn's mist comes and goes. Ridgeway used to build a table within a frame 232 times.
+    [Fact]
+    public void AClockThatJumpsByDaysWaitsForNoTables()
+    {
+        var sky = new DaySky(new() { Latitude = 47, DayOfYear = 0 });
+        int start = 0;
+        for (int tick = 0; tick < 2400; tick++)
+        {
+            double year = .03 + tick / 2400.0;
+            float mist = .55f * WeatherShelter.SmoothStep(.5f, .64f, (float)year) * (1 - WeatherShelter.SmoothStep(.72f, .8f, (float)year));
+            sky.At(Math.Floor(80 + year * 365.2422) * 24 + 10.2, new(.1f, mist));
+            if (tick == 0) start = sky.Waited;
+        }
+        Assert.Equal(start, sky.Waited);
+    }
 }

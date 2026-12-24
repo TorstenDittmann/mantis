@@ -66,7 +66,7 @@ public sealed class AccumulationTests
         using var file = new MemoryStream();
         shader.Save(file);
         var bytes = file.ToArray();
-        Assert.Contains("mantis.resolve/1", Encoding.UTF8.GetString(bytes));
+        Assert.Contains("mantis.resolve/2", Encoding.UTF8.GetString(bytes));
         using var manifest = new MemoryStream("""{"resolves":{"falls":"Prepared/a.resolve","rapids":"Prepared/a.resolve"}}"""u8.ToArray());
         var assets = Assets.Load(manifest, _ => new MemoryStream(bytes));
         var loaded = assets.Resolve("falls");
@@ -122,8 +122,9 @@ public sealed class AccumulationTests
         scene.Views.Add(new CameraView(new RenderTexture(8, 8), scene.ViewProjection, Vector3.One));
         scene.Temporal = new TemporalAntialiasing();
         scene.AmbientOcclusion = new AmbientOcclusion();
+        scene.Splats.Add(new(SplatCloud.Build(new([default], [Quaternion.Identity], [Vector3.One], [1], [default]))));
         plan = RenderGraph.ForScene(scene);
-        Assert.Equal((int)RenderGraph.LastStage, plan.Stages.Length);
+        Assert.Equal((int)RenderGraph.LastStage - 1, plan.Stages.Length);
 
         // Without the resolve function nothing reads the layer, and the stages leave the plan.
         scene = Lit();

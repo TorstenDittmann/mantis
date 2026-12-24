@@ -44,6 +44,20 @@ The fade follows a smoothstep of the gap along each pixel's view ray, so it work
 
 The [pixel test](../tests/soft-smoke.cs) draws a glowing sheet that leans back into an emissive wall. It compares every pixel of soft, hard and perspective frames with an analytic reference on the desktop and in the browser, with and without multisampling, and checks that the camera depth target is released with the last soft draw. Run it from the repository root after a Release build with `dotnet run tests/soft-smoke.cs -- --out artifacts/soft-review`.
 
+## Keep hands in front of the world
+
+The hands and the weapon of a first-person view stand closer to a wall than the camera's body does, so they reach into it. Set `Batch.FirstPerson` on them:
+
+```csharp
+scene.Batches.Add(new Batch(hands, instances) { FirstPerson = true, Passes = RenderPass.Color });
+```
+
+They keep the nearest tenth of the depth values for themselves and hide the world wherever they cover it. Fog, ambient occlusion, depth of field, soft edges and temporal anti-aliasing still see them where they are, so they are lit and blurred like anything else at that distance. [Contact shadows](sun-shadows.md) leave them out. Leave `RenderPass.Shadow` away as well if the arms should not throw a shadow of their own.
+
+It works in the main camera with a perspective projection. [Camera views](camera-views.md), such as mirrors, and orthographic cameras draw the batch like any other. Among themselves the hands hide each other as usual. A [resident scene](visibility.md) takes no such batch. World geometry within a tenth of the near plane's distance behind the near plane shares those depths, so do not let the camera get that close.
+
+The [pixel test](../tests/first-person-smoke.cs) holds a hand behind a wall and compares it with one in the open, then turns on every pass that reads depth and checks that none tells the difference, on the desktop and in the browser, with one and four samples. Run it with `dotnet run tests/first-person-smoke.cs -- --out artifacts/first-person-review`.
+
 ## Select stages
 
 [`Batch.Passes`](../src/Mantis.Rendering/Scene.cs) is a flag mask. The default `Both` is `Color | Shadow`. Use `None` to skip drawing, `Overlay` for HUD-only geometry or `Transparent | Shadow` for a translucent shadow caster. `Transparent` cannot combine with `Color` or `Overlay`. Unknown bits and invalid combinations throw even on an empty batch. A drawable batch needs both instances and mesh indices.
@@ -55,6 +69,7 @@ The [pixel test](../tests/soft-smoke.cs) draws a glowing sheet that leans back i
 | `Depth` | [`scene.SunShadows`](sun-shadows.md) has a positive `ContactLength`, or [`scene.AmbientOcclusion`](reflections.md) or [`scene.Reflections`](reflections.md) is set. These read the camera depth before or during the opaque pass | Geometry and atlas | `SceneDepth` |
 | `Occlusion` | [`scene.AmbientOcclusion`](reflections.md) is set | `SceneDepth` | `AmbientOcclusion` |
 | `Opaque` | Always, including a clear-only frame | Geometry and atlas, plus `ShadowDepth` when lit, `SceneDepth` from the prepass, `AmbientOcclusion` with occlusion and `ViewColor` with views | `OpaqueColor`, `WorldDepth`, `RefractionColor` when a drawable transparent batch is [transmissive](surface-maps.md#refract-through-glass), and `SceneDepth` when there is no prepass but [`scene.Atmosphere`](atmosphere.md), [`scene.DepthOfField`](post-effects.md#depth-of-field), [`scene.Resolve`](accumulation.md) or a drawable [`SoftDistance`](#soften-transparent-edges) batch reads it later |
+| `Splats` | `scene.Splats` has a [captured scene](splats.md) | `OpaqueColor` and `WorldDepth` | `SplattedColor`, and the `RefractionColor` and `SceneDepth` that `Opaque` writes in other frames |
 | `Transparent` | A drawable batch has `Transparent` | Opaque inputs plus `OpaqueColor` and `WorldDepth`, and `RefractionColor` with transmissive glass | `TransparentColor` |
 | `Accumulate` | [`scene.Resolve`](accumulation.md) is set | Geometry, atlas and `SceneDepth` | `AccumulationLayer` |
 | `Resolve` | [`scene.Resolve`](accumulation.md) is set | Opaque inputs, `AccumulationLayer` and the latest world color | `ResolvedColor` |
@@ -69,7 +84,7 @@ The graph describes logical stage dependencies. With [shared motion](temporal-an
 
 ## Inspect dependencies
 
-`ForScene` validates the current scene on each call and selects one of 16,384 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage and `plan.Produces(FrameResource.RefractionColor)` to check a resource. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. `PackedStages` packs the stages with the first in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first. `Atmosphere` has ID 8 and runs after `Transparent`, so all eight encode as `0x54832671`. `Motion` has ID 9 and runs after `Atmosphere`, so `PackedStages` is a `long`. `Occlusion` has ID 10 and runs between `Depth` and `Opaque`. `Accumulate` has ID 11 and `Resolve` ID 12. Both run after `Transparent` and before `Atmosphere`. These stage IDs are separate from the batch flags.
+`ForScene` validates the current scene on each call and selects one of 32,768 cached immutable plans. Camera motion, viewport changes and changing one valid tint to another reuse the same plan when the active stages stay the same. Use `plan.Has(FrameStage.Transparent)` to check a stage and `plan.Produces(FrameResource.RefractionColor)` to check a resource. `plan.Stages` and `plan.Nodes` expose read-only spans in execution order. `PackedStages` packs the stages with the first in the low four bits, so the five original stages encode as `0x54321`. `Depth` has ID 6 and `Views` has ID 7. Both run between `Shadow` and `Opaque`, views first. `Atmosphere` has ID 8 and runs after `Transparent`, so all eight encode as `0x54832671`. `Motion` has ID 9 and runs after `Atmosphere`, so `PackedStages` is a `long`. `Occlusion` has ID 10 and runs between `Depth` and `Opaque`. `Accumulate` has ID 11 and `Resolve` ID 12. Both run after `Transparent` and before `Atmosphere`. `Splats` has ID 14 and runs between `Opaque` and `Transparent`. These stage IDs are separate from the batch flags.
 
 For CPU tools, `RenderGraph.Compile(params RenderNode[] nodes)` schedules one to twelve declarations of the form `new RenderNode(stage, reads, writes)`. The resource masks use `FrameResource`. Only `Geometry` and `Atlas` are external inputs. Every other read must have a single producer. Each stage may appear once and must write at least one known output. Invalid masks, duplicate producers, missing inputs and cycles raise `ArgumentException`. The scheduler selects the first ready node in declaration order and leaves the caller's array intact. Compiling a plan does not install custom GPU passes. The hosts execute the built-in scene plan.
 

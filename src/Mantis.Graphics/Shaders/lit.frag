@@ -25,7 +25,7 @@ layout(set=1, binding=0, std140) uniform MantisDraw {
     // the lean of its scales, how deep light reaches into it, and 1 or 2 for strands along V or along the normal.
     vec4 drawScatter;
     vec4 drawFiber;
-    // The layers of the draw, for LocalLight.Layers.
+    // The layers of the draw, for LocalLight.Layers, and 1 for Batch.FirstPerson.
     vec4 drawLayers;
 #ifdef IMPOSTOR
     vec4 impostorCenter;
@@ -198,6 +198,7 @@ layout(location=0) out vec4 pixel;
 // A prepared surface function follows this template. Parameters come from the
 // material instance. The flash varying carries the raw instance color instead.
 // mantisInputs says which scene inputs this pass provides: x the camera depth, y the opaque color.
+// In z, vertex functions learn that the batch has data.
 // mantisGlobals holds the values the game sets once per frame, named by the project's globals.
 layout(set=3, binding=1, std140) uniform SurfaceParameters {
     vec4 surfaceParameters[4];
@@ -227,6 +228,7 @@ struct Surface {
     vec3 translucency;
     vec3 scatter;
     vec3 strand;
+    float specular;
 };
 #ifdef UNLIT
 // An unlit function sets the color in linear light and its coverage. The engine applies exposure,
@@ -257,6 +259,7 @@ FEATURE(7, NO_PROBES)
 FEATURE(8, NO_TRANSMISSION)
 FEATURE(9, NO_DEBUG_VIEWS)
 FEATURE(10, NO_BAKED_LIGHT)
+FEATURE(13, NO_SMOKE_SHADOWS)
 // These two follow the material instead of the pass.
 FEATURE(11, NO_SCATTER)
 FEATURE(12, NO_FIBER)
@@ -280,9 +283,15 @@ float pastOccluder(float gap) {
     return gap <= 0. ? 1. : exp(-gap / max(lightDepth, 1e-6));
 }
 
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
+
+// Surface.specular: the share of the white highlight that a surface which is not metal keeps.
+#ifdef CUSTOM
+float keptSpecular = 1.;
+#else
+const float keptSpecular = 1.;
+#endif
 
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -388,7 +397,8 @@ float cascadedVisibility(vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
 // occlusion that depth and normal biases remove where objects touch other surfaces.
 float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlope) {
     float reach = cascadeSettings.z;
-    if (NO_CONTACT_SHADOWS || reach <= 0. || dot(n, l) <= 0.) return 1.;
+    // Batch.FirstPerson draws hold their own depth, and the world behind them does not touch them.
+    if (NO_CONTACT_SHADOWS || reach <= 0. || drawLayers.y > .5 || dot(n, l) <= 0.) return 1.;
     // A short ray can stay inside the receiver's own depth texel for every tap.
     // Fade by projected length so that only resolvable contacts supplement the sun map.
     vec2 size = vec2(textureSize(sceneDepth, 0));
@@ -420,12 +430,12 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         vec2 center = uv * 2. - 1.;
         uv.y = 1. - uv.y;
         float d = textureLod(sceneDepth, uv, 0.).r;
-        if (d >= ndc.z) continue;
+        if (d <= ndc.z) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
         // its own samples before unprojection can magnify depth rounding errors.
         vec2 offset = uv * size - gl_FragCoord.xy;
         float expected = gl_FragCoord.z + dot(depthSlope, offset);
-        if (abs(d - expected) <= 4.e-7 * (1. + abs(offset.x) + abs(offset.y))) continue;
+        if (abs(d - expected) <= (1.e-7 + 2.e-6 * gl_FragCoord.z) * (1. + abs(offset.x) + abs(offset.y))) continue;
         vec4 hit = cameraInverse * vec4(center, d, 1.);
         hit.xyz /= hit.w;
         if (dot(hit.xyz - p, plane) <= clearance) continue;
@@ -446,7 +456,7 @@ float softEdge() {
     vec2 uv = ndc * .5 + .5;
     uv.y = 1. - uv.y;
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= SKY_DEPTH) return 1.;
+    if (d <= SKY_DEPTH) return 1.;
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     hit.xyz /= hit.w;
     // Both points lie on this pixel's view ray, perspective or orthographic.
@@ -498,7 +508,7 @@ float smokePass(vec4 smokeNear, vec4 smokeFar, float at) {
     return exp(-mix(before, smokeAfter, at - float(k)));
 }
 float smokeSun(vec3 p) {
-    if (smokeMap[3].z < .5) return 1.;
+    if (NO_SMOKE_SHADOWS || smokeMap[3].z < .5) return 1.;
     float at = dot(smokeMap[2], vec4(p, 1.));
     vec2 uv = vec2(dot(smokeMap[0], vec4(p, 1.)), dot(smokeMap[1], vec4(p, 1.)));
     // The outermost texels are empty.
@@ -694,6 +704,10 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         w = clamp(w, 0., 1.);
         base *= 1. - .5 * w * (1. - metallic);
         roughness = mix(roughness, min(roughness, .12), w);
+#ifdef CUSTOM
+        // Water on a dull surface shines all the same.
+        keptSpecular = mix(keptSpecular, 1., w);
+#endif
     }
     if (puddles > 0. && up > .9) {
         // Fill the lowest parts of the noise first. The edge stays soft so puddles grow smoothly.
@@ -701,6 +715,9 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         base *= 1. - .35 * water * (1. - metallic);
         metallic = mix(metallic, 0., water);
         roughness = mix(roughness, .02, water);
+#ifdef CUSTOM
+        keptSpecular = mix(keptSpecular, 1., water);
+#endif
         ao = mix(ao, 1., water);
         vec2 slope = rings > 0. ? rings * ripples(world.xz, camera.w) : vec2(0.);
         n = normalize(mix(n, normalize(vec3(-slope.x, 1., -slope.y)), water));
@@ -722,6 +739,9 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
         base = mix(base, vec3(.88, .9, .93) * (1. - .2 * track.z), lying);
         metallic = mix(metallic, 0., lying);
         roughness = mix(roughness, .7, lying);
+#ifdef CUSTOM
+        keptSpecular = mix(keptSpecular, 1., lying);
+#endif
         ao = mix(ao, 1., lying) * (1. - .45 * track.z * level);
         n = normalize(mix(n, geometric, lying) + level * thickness * vec3(track.x, 0., track.y));
     }
@@ -794,7 +814,7 @@ float snowShelter(vec3 p) { return max(shelterCover(p), mapCover(p, vec3(0., 1.,
 float sceneDistance(vec2 uv) {
     if (mantisInputs.x < .5) return 1e9;
     float d = textureLod(sceneDepth, clamp(uv, 0., 1.), 0.).r;
-    if (d >= SKY_DEPTH) return 1e9;
+    if (d <= SKY_DEPTH) return 1e9;
     vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     return distance(hit.xyz / hit.w, camera.xyz);
@@ -945,7 +965,7 @@ vec3 areaHighlight(vec3 base, float metallic, float roughness, float highlight, 
         areaFilled = mix(areaInLobe, areaFilled, areaRough);
     }
     float schlick = pow(1. - vh, 5.);
-    vec3 areaFresnel = mix(vec3(.04 + .96 * schlick), mix(base, vec3(1.), schlick), metallic);
+    vec3 areaFresnel = mix(vec3(keptSpecular * (.04 + .96 * schlick)), mix(base, vec3(1.), schlick), metallic);
     return areaFresnel * (highlight * areaFilled * 3.141592653589793 / max(solidAngle, 1e-9));
 }
 
@@ -1064,7 +1084,7 @@ vec3 directBrdf(vec3 base, float metallic, float roughness, float highlight, vec
     float smith = nl * sqrt(nv * nv * (1. - a2) + a2) + nv * sqrt(nl * nl * (1. - a2) + a2);
     float specular = smith > 0. ? highlight * distribution * (.5 / smith) : 0.;
     float schlick = pow(1. - vh, 5.);
-    vec3 dielectric = mix(base / pi, vec3(specular), .04 + .96 * schlick);
+    vec3 dielectric = mix(base / pi, vec3(specular), keptSpecular * (.04 + .96 * schlick));
     vec3 metal = mix(base, vec3(1.), schlick) * specular;
     return pi * nl * mix(dielectric, metal, metallic);
 }
@@ -1076,7 +1096,7 @@ vec3 skinLight(vec3 base, float roughness, float highlight, vec3 scatter, vec3 n
     vec3 facing = mix(vec3(dot(n, l)), vec3(dot(smoothNormal, l)), min(2. * scatter, vec3(1.)));
     vec3 wrapLight = clamp((facing + scatter) / (1. + scatter), 0., 1.);
     vec3 wrapDiffuse = pow(max(wrapLight, vec3(1e-5)), 1. + scatter) * (2. + scatter) / (2. + 2. * scatter);
-    float fresnel = .04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.);
+    float fresnel = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(v, h), 0., 1.), 5.));
     return base * (1. - fresnel) * wrapDiffuse + directBrdf(vec3(0.), 0., roughness, highlight, n, v, l);
 }
 
@@ -1094,6 +1114,7 @@ float strandLobe(float width, float offset) {
     return .3989423 / width * exp(-.5 * offset * offset / (width * width));
 }
 vec3 strandLight(vec3 base, float roughness, float highlight, vec3 t, vec3 v, vec3 l, float shadow) {
+    highlight *= keptSpecular;
     float sinL = clamp(dot(t, l), -1., 1.), sinV = clamp(dot(t, v), -1., 1.);
     float cosD = cos(.5 * abs(asin(sinV) - asin(sinL)));
     vec3 lAcross = l - sinL * t, vAcross = v - sinV * t;
@@ -1209,9 +1230,9 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
         vec4 clip = origin + along * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
-        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0.) break;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
-        if (d < SKY_DEPTH && d < ndc.z) {
+        if (d > SKY_DEPTH && d > ndc.z) {
             vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
             float gap = distance(camera.xyz, start + r * t) - distance(camera.xyz, h.xyz / h.w);
             if (gap < thickness + (t - last)) {
@@ -1229,13 +1250,13 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
         vec4 clip = origin + along * mid;
         vec3 ndc = clip.xyz / clip.w;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
-        if (d < ndc.z) hi = mid; else lo = mid;
+        if (d > ndc.z) hi = mid; else lo = mid;
     }
     vec4 clip = origin + along * hi;
     vec3 ndc = clip.xyz / clip.w;
     vec2 uv = historyUV(ndc);
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= SKY_DEPTH) return vec4(0.);
+    if (d <= SKY_DEPTH) return vec4(0.);
     vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
     vec3 hit = h.xyz / h.w;
 
@@ -1247,7 +1268,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     if (any(greaterThan(abs(previous.xy), vec2(1.)))) return vec4(0.);
     vec2 back = historyUV(previous);
     float pd = textureLod(previousDepth, back, 0.).r;
-    if (pd >= SKY_DEPTH) return vec4(0.);
+    if (pd <= SKY_DEPTH) return vec4(0.);
     vec4 ph = reflectionMatrices[3] * vec4(previous.xy, pd, 1.);
     float tolerance = max(.5 * thickness, .02 * distance(camera.xyz, hit));
     if (distance(ph.xyz / ph.w, hit) > tolerance) return vec4(0.);
@@ -1377,7 +1398,7 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
             vec4 q = roughness * c0 + c1;
             float a004 = min(q.x * q.x, exp2(-9.28 * nv)) * q.x + q.y;
             vec2 ab = vec2(-1.04, 1.04) * a004 + q.zw;
-            reflection = traced.rgb * traced.a * (mix(vec3(.04), base, metallic) * ab.x + ab.y) * ao;
+            reflection = traced.rgb * traced.a * (mix(vec3(.04 * keptSpecular), base, metallic) * ab.x + ab.y * mix(keptSpecular, 1., metallic)) * ao;
         }
         return ambient * ao + reflection;
     }
@@ -1423,8 +1444,8 @@ vec3 indirectLight(vec3 base, float metallic, float roughness, float ao, vec3 n,
     // F weights the reflection, leaving (1 - F) for dielectric diffuse.
     vec2 lut = innerTile(vec2(clamp(dot(n, v), 0., 1.), roughness), pitch);
     vec2 ab = textureLod(environmentMap, (lut + vec2(0., 7.)) / grid, 0.).rg;
-    vec3 f0 = mix(vec3(.04), base, metallic);
-    vec3 f = f0 * ab.x + ab.y;
+    vec3 f0 = mix(vec3(.04 * keptSpecular), base, metallic);
+    vec3 f = f0 * ab.x + ab.y * mix(keptSpecular, 1., metallic);
     reflection = ao * prefiltered * f;
     return reflection + ao * irradianceOverPi * base * (1. - metallic) * (1. - f);
 }
@@ -1590,7 +1611,7 @@ vec4 physicalColor() {
     // Start from the factors and maps, then let the project rewrite any channel.
     Surface s = Surface(base.rgb, base.a, n, clamp(metalRoughOcclusion.x * orm.b, 0., 1.),
         clamp(metalRoughOcclusion.y * orm.g, 0., 1.), mix(1., orm.r, metalRoughOcclusion.z), emission, drawThin.rgb,
-        drawScatter.rgb, strand);
+        drawScatter.rgb, strand, 1.);
     vec3 geometric = unitOr(surfaceNormal, vec3(0., 1., 0.));
 #ifdef MAPPED
     vec2 uv0 = coord.xy, uv1 = coord.zw;
@@ -1608,6 +1629,7 @@ vec4 physicalColor() {
     vec3 thin = clamp(s.translucency, 0., 1.);
     scatter = clamp(s.scatter, 0., 1.);
     strand = unitOr(s.strand, vec3(0., 1., 0.));
+    keptSpecular = clamp(s.specular, 0., 1.);
 #else
     float metallic = clamp(metalRoughOcclusion.x * orm.b, 0., 1.);
     float roughness = clamp(metalRoughOcclusion.y * orm.g, .045, 1.);
@@ -1741,7 +1763,7 @@ vec4 physicalColor() {
         float seen = 1.;
         if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
         // A lamp with smoke in its reach keeps more texels too, and the last of the first one names its smoke map.
-        if (lampMore.w > .5) seen *= smokeLamp(i, int(lampMore.w) - 1, world + smokeBall.xyz + smokeBall.w * toward - source.xyz);
+        seen *= NO_SMOKE_SHADOWS || lampMore.w <= .5 ? 1. : smokeLamp(i, int(lampMore.w) - 1, world + smokeBall.xyz + smokeBall.w * toward - source.xyz);
         attenuation *= seen;
         vec3 lampHighlight = vec3(0.);
         if (isArea) {
@@ -1794,7 +1816,7 @@ vec4 physicalColor() {
 #ifdef MAPPED
     if (transmittedFraction > 0.) {
         // Light fresnelLoss at the surface does not pass through it.
-        float fresnelLoss = .04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.);
+        float fresnelLoss = keptSpecular * (.04 + .96 * pow(1. - clamp(dot(n, v), 0., 1.), 5.));
         radiance += transmittedLight(n, v, roughness) * base.rgb * (transmittedFraction * (1. - fresnelLoss));
     }
 #endif

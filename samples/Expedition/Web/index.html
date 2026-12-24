@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14121f">
+  <title>The Expedition</title>
+  <meta name="description" content="Up a storm-swept ridge and a cliff, to the flag above the clouds.">
+  <meta property="og:title" content="The Expedition">
+  <meta property="og:description" content="Up a storm-swept ridge and a cliff, to the flag above the clouds.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23b9a4c9' d='M1 28 12 9l5 8 4-6 10 17z'/%3E%3Cpath fill='%23fd366e' d='M12 1h9v5h-9z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body class="loading">
+  <main>
+    <canvas tabindex="0" aria-label="The Expedition">A browser with WebGPU is required to play.</canvas>
+    <div class="name" aria-hidden="true">The Expedition</div>
+    <div class="notice" role="status" id="notice">
+      <div class="loader" role="progressbar" aria-label="Loading"><span></span></div>
+      <span id="loaded">Loading</span>
+    </div>
+    <nav aria-label="Sound and screen">
+      <button hidden id="mute" aria-label="Mute sound" aria-pressed="false"><svg viewBox="0 0 24 24"><use href="#speaker"/></svg></button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen"><svg viewBox="0 0 24 24"><use href="#expand"/></svg></button>
+    </nav>
+    <span id="look-hint">Click to look around</span>
+    <button hidden id="again">Start again</button>
+    <div class="touch">
+      <button data-input="north" aria-label="Forward"><svg viewBox="0 0 24 24"><path d="m4 15 8-8 8 8"/></svg></button>
+      <button data-input="west" aria-label="Left"><svg viewBox="0 0 24 24"><path d="m15 4-8 8 8 8"/></svg></button>
+      <button data-input="south" aria-label="Back"><svg viewBox="0 0 24 24"><path d="m4 9 8 8 8-8"/></svg></button>
+      <button data-input="east" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+  </main>
+  <svg hidden>
+    <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/></symbol>
+    <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+  </svg>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

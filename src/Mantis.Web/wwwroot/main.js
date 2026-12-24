@@ -1,6 +1,8 @@
-const $ = selector => document.querySelector(selector);
+import { $, player, quiet, start as started } from './page.js';
+
 const canvas = $('canvas'), notice = $('#notice'), seek = $('#seek');
-const url = new URL(location.href), params = url.searchParams;
+// A link to a player's page always opens the game itself.
+const url = new URL(player ? location.pathname : location.href, location.origin), params = url.searchParams;
 const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
 // Set by live.js on a `mantis live` page, which follows the replay and hands its tick to the next build.
 const live = window.mantisLive;
@@ -55,7 +57,7 @@ async function cinematic(game, anchor, paused, yaw, renderer) {
     let level = renderer.software && !paused ? 0 : widths.length - 1;
     let previous = 0, remainder = 0, elapsed = 0, frames = 0;
 
-    function draw() {
+    function resize() {
         const w = Math.max(canvas.clientWidth, 1), h = Math.max(canvas.clientHeight, 1);
         const scale = Math.min(devicePixelRatio, widths[level] / Math.max(w, h));
         const width = Math.max(1, Math.round(w * scale)), height = Math.max(1, Math.round(h * scale));
@@ -63,7 +65,11 @@ async function cinematic(game, anchor, paused, yaw, renderer) {
             canvas.width = width;
             canvas.height = height;
         }
-        game.Draw(true, w / h, yaw, paused ? 1 : remainder);
+        return w / h;
+    }
+
+    function draw() {
+        game.Draw(true, resize(), yaw, paused ? 1 : remainder);
         renderer.drawn();
         document.body.dataset.tick = tick;
     }
@@ -146,7 +152,7 @@ async function cinematic(game, anchor, paused, yaw, renderer) {
             if (e.key.toLowerCase() === 'c' && !e.ctrlKey && !e.metaKey && !e.altKey) turn(0, 0, 0, true);
         });
     }
-    await present(game, renderer, draw, paused || capturing, () => {
+    await present(game, renderer, resize, draw, paused || capturing, () => {
         // A film that plays draws again anyway.
         if (paused) renderer.settle(draw).catch(fail);
     });
@@ -486,7 +492,7 @@ function addressWriter() {
         setTimeout(write, 600);
     };
 }
-const writeAddress = addressWriter();
+const writeAddress = player ? () => {} : addressWriter();
 
 // Gamepad input does not count as activity, so the screen would dim in the middle of a game. The browser lets go of the
 // lock when the page is hidden, and may refuse one, as on a low battery.
@@ -559,7 +565,8 @@ const site = $('meta[name=mantis-assets]')?.content;
 let assets = null;
 
 // Upload and compile what the game says it will show, so its first appearance does not stall play.
-async function prepareLooks(game) {
+async function prepareLooks(game, resize) {
+    resize();
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     let total = 0, left;
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
@@ -576,9 +583,9 @@ async function prepareLooks(game) {
 
 // Draw until a frame is complete. A captured or paused picture also waits for every texture to be sharp, so it is
 // the same on each visit. A running scene starts with previews and sharpens as it plays.
-async function present(game, renderer, draw, complete, redraw = () => {}) {
+async function present(game, renderer, resize, draw, complete, redraw = () => {}) {
     // Captures draw one picture and a live page starts often. Neither waits for what comes later.
-    if (!capturing && !live) await prepareLooks(game);
+    if (!capturing && !live) await prepareLooks(game, resize);
     renderer.restored(redraw);
     await renderer.settle(draw, shaders);
     if (!assets) return;
@@ -592,27 +599,35 @@ async function present(game, renderer, draw, complete, redraw = () => {}) {
 }
 
 // Fetch the runtime's WebAssembly through a reader that counts bytes against the boot config's payload sizes.
+// The runtime's own module, which holds all code of an ahead-of-time build, stays the response of the network: only
+// then does the browser compile it while it arrives and keep the machine code for the next visit. The page counts
+// and checks a copy. The other files are small.
 // A fetch with integrity metadata hands over the body only once all of it has arrived, so the page checks
 // the same hash itself. Resources without a size or a supported hash take the runtime's own fetch.
 function counted(dotnet) {
     const algorithms = { sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512' };
     const sizes = new Map(), caches = new Map();
-    const received = (name, bytes) => downloads.set('runtime/' + name, bytes, sizes.get(name));
-    downloads.unknown++;
-    async function download(name, url, integrity, cache) {
+    const count = (name, bytes) => downloads.set('runtime/' + name, bytes, sizes.get(name));
+    async function download(name, url, integrity, cache, streams) {
         const response = await fetch(url, { cache, credentials: 'same-origin' });
         if (!response.ok || !response.body) return response;
+        if (!streams) return received(name, response, integrity);
+        // Shows a damaged file itself. A broken connection reaches the runtime through the original.
+        received(name, response.clone(), integrity).catch(() => {});
+        return response;
+    }
+    async function received(name, response, integrity) {
         const reader = response.body.getReader(), chunks = [];
         let size = 0;
         for (let part; !(part = await reader.read()).done;) {
             chunks.push(part.value);
             size += part.value.length;
-            received(name, size);
+            count(name, size);
         }
         const body = new Uint8Array(size);
         let offset = 0;
         for (const chunk of chunks) body.set(chunk, offset), offset += chunk.length;
-        received(name, sizes.get(name));
+        count(name, sizes.get(name));
         if (integrity) {
             const split = integrity.indexOf('-');
             const digest = new Uint8Array(await crypto.subtle.digest(algorithms[integrity.slice(0, split)], body));
@@ -632,7 +647,7 @@ function counted(dotnet) {
                     if (!(resource.payloadSize > 0)) continue;
                     sizes.set(resource.name, resource.payloadSize);
                     caches.set(resource.name, resource.cache ?? (config.disableNoCacheFetch ? undefined : 'no-cache'));
-                    received(resource.name, 0);
+                    count(resource.name, 0);
                 }
             downloads.unknown--;
             if (sizes.size) downloads.report();
@@ -640,7 +655,7 @@ function counted(dotnet) {
         .withResourceLoader((type, name, url, integrity) => {
             if (!sizes.has(name) || !globalThis.crypto?.subtle) return undefined;
             if (integrity && !algorithms[integrity.slice(0, integrity.indexOf('-'))]) return undefined;
-            return download(name, url, integrity, caches.get(name));
+            return download(name, url, integrity, caches.get(name), type === 'dotnetwasm');
         });
 }
 
@@ -665,6 +680,8 @@ function swapper(game, renderer, view, moved) {
 }
 
 async function start() {
+    // The runtime names its files in counted.
+    downloads.unknown++;
     if (site) {
         downloads.unknown++;
         assets = (async () => {
@@ -680,17 +697,20 @@ async function start() {
         // Awaited below, after the runtime. Show a failed download at once.
         assets.catch(fail);
     }
-    const [{ dotnet }, { createRenderer }, trace] = await Promise.all([
-        import('./_framework/dotnet.js'), import('./webgpu.js'), readTrace()
+    // The device opens and the shaders of earlier visits compile beside the download. A browser without WebGPU says so
+    // before it has downloaded the game.
+    const graphics = import('./webgpu.js');
+    graphics.then(({ openRenderer }) => openRenderer({ capture: capturing, background: !capturing })).catch(fail);
+    const [{ dotnet }, { createRenderer, compileState }, trace] = await Promise.all([
+        import('./_framework/dotnet.js'), graphics, readTrace()
     ]);
     const runtime = await counted(dotnet).create();
     progress('Starting');
     const config = runtime.getConfig();
     const { Mantis } = await runtime.getAssemblyExports(config.mainAssemblyName);
     let game = Mantis.Web.Program;
-    // Project games export their seed. The original room takes a gate delay.
     const resume = await live?.resume;
-    const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
+    const setting = number('seed', 0, -2147483648, 2147483647);
     const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
     if (invitation && (!standalone || !game.Room)) throw new Error('An invitation opens a live game. Remove the replay from the address.');
     // Rumble a player's controller, counted from 1, where the Gamepad API offers dual-rumble. 0 is the one the commands follow.
@@ -754,9 +774,14 @@ async function start() {
     // MANTIS_RENDER_SCALE do on the desktop.
     const resolution = params.has('budget') || params.has('scale')
         ? `${params.get('budget') ?? ''}|${params.get('scale') ?? ''}` : '';
+    // Shaders of earlier visits may still compile.
+    const waiting = setInterval(() => {
+        const { started, finished } = compileState();
+        if (finished < started) shaders(finished, started);
+    }, 100);
     const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused,
         // A capture waits for each frame instead, so every frame it reads is complete.
-        background: !capture });
+        background: !capture }).finally(() => clearInterval(waiting));
     window.mantisRenderer = stats;
     // The slowest frames so far and where their time went. trace-frames=1 adds pose changes. See docs/frame-traces.md.
     if (params.get('trace-frames') === '1') Mantis.Web.WebRenderer.EnableTracing();
@@ -772,7 +797,7 @@ async function start() {
     // An edit can shorten the replay. Continue from its last tick then.
     const anchor = resume ? Math.min(resume.tick, last) : number('tick', 0, 0, trace ? last : 36000);
     const yaw = resume ? resume.yaw : number('yaw', 0, -10000, 10000, false);
-    document.title = film ? title : title + ' · Mantis';
+    document.title = film || player ? title : title + ' · Mantis';
     if (film && !paused && !trace && parent !== window && params.get('premiere') === '1')
         await premiere(game, runtime, stats, last);
     else if (film) await cinematic(game, anchor, paused, yaw, stats);
@@ -782,7 +807,7 @@ async function start() {
     }
     document.body.dataset.ready = 'true';
     performance.mark('mantis-ready');
-    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
+    if (!player) console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });
 }
 
 async function play(game, runtime, trace, anchor, last, yaw, title, controls, renderer, resume) {
@@ -822,7 +847,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     if (invitation) document.body.classList.add('online');
     if (commands) {
         document.body.classList.add('commands');
-        canvas.setAttribute('aria-label', title + '. Click to look, Escape to release. Open Controls for bindings.');
+        canvas.setAttribute('aria-label', player ? title : title + '. Click to look, Escape to release. Open Controls for bindings.');
         $('#keys').hidden = $('#step').hidden = false;
         $('#full').title = 'Fullscreen';
     }
@@ -830,6 +855,13 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     function update() {
         dirty = true;
         completed = game.Completed();
+        if (player) {
+            const again = document.querySelector('#again');
+            if (completed && live && !again && tick > 0 && !invitation) return rewind(0, true, true);
+            if (again) again.hidden = !completed || !!invitation;
+            if (completed) document.exitPointerLock?.();
+            document.body.classList.toggle('completed', completed);
+        }
         if (completed || (!live && tick === end)) playing = false;
         if (!playing) sounds?.hold();
         document.body.classList.toggle('live', live);
@@ -973,7 +1005,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         requestAnimationFrame(frame);
     }
 
-    function draw(moving = false) {
+    function resize() {
         const scale = Math.min(2, devicePixelRatio, 2560 / canvas.clientWidth);
         const w = Math.max(1, Math.round(canvas.clientWidth * scale));
         const h = Math.max(1, Math.round(canvas.clientHeight * scale));
@@ -981,7 +1013,11 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
             canvas.width = w;
             canvas.height = h;
         }
-        game.Draw(is3D, w / h, yaw, moving ? remainder : 1);
+        return w / h;
+    }
+
+    function draw(moving = false) {
+        game.Draw(is3D, resize(), yaw, moving ? remainder : 1);
         renderer.drawn();
         // A held frame showed nothing. Draw it again once its shaders have compiled.
         dirty = renderer.held;
@@ -990,7 +1026,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     if (invitation) setInterval(() => { if (!completed) $('#mode').textContent = connection(); }, 250);
     if (resume) window.mantisLive.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
     if (tick !== anchor && !resume) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
-    await present(game, renderer, draw, capturing, () => { dirty = true; });
+    await present(game, renderer, resize, draw, capturing, () => { dirty = true; });
     if (resume) {
         const page = window.mantisLive;
         if (game.LoadUpdate) page.swap = swapper(game, renderer, page.state, (now, length) => {
@@ -1010,6 +1046,11 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     $('#play').onclick = togglePlay;
     if (commands) $('#step').onclick = step;
     $('#restart').onclick = () => rewind(0, live && !trace, true);
+    // Only a player's page has this one.
+    if (player) $('#again').onclick = () => {
+        rewind(0, true, true);
+        canvas.focus({ preventScroll: true });
+    };
     $('#flat').onclick = () => changeView(false);
     $('#depth').onclick = () => changeView(true);
     $('#left').onclick = () => rotate(-Math.PI / 6);
@@ -1047,7 +1088,8 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
             if (key === 'Space' && event.target.closest('button')) return;
             if (key in movement) {
                 if (!event.repeat) act(movement[key]);
-            } else if (key === 'KeyP') togglePlay();
+            } else if (player && (key === 'KeyP' || key === 'KeyR')) return;
+            else if (key === 'KeyP') togglePlay();
             else if (key === 'KeyR') rewind(0, live && !trace, true);
             else if (key === 'Digit2' || key === 'Digit3') changeView(key === 'Digit3');
             else if (key === 'KeyV') changeView(!is3D);
@@ -1063,6 +1105,10 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         document.exitFullscreen() : document.documentElement.requestFullscreen();
     new ResizeObserver(() => { dirty = true; }).observe(canvas);
     document.addEventListener('visibilitychange', () => { previous = 0; });
+    if (player) {
+        await started(canvas, () => draw());
+        quiet(canvas);
+    }
     update();
     requestAnimationFrame(frame);
 }
