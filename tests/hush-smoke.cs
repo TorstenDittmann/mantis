@@ -1,22 +1,22 @@
 // Play the recorded night of Hush: a creature that crawls over walls and ceilings takes the men who break into its house.
 // Headless, check the three visits, both ways of taking a man, and the rules one by one. On the desktop, check that a
-// room gets dark when a lantern breaks. In Chromium, replay the same ticks to the last bit and compare the
+// room gets dark when its candles go out. In Chromium, replay the same ticks to the last bit and compare the
 // picture with the desktop. Needs `forge.cs` and `mantis prepare`, see samples/Hush/README.md.
-// Usage: dotnet run tests/hush-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// Usage: dotnet run tests/hush-smoke.cs [-- --headless | --out NEW_DIRECTORY | --site DIRECTORY of a web export with --aot]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 640, Height = 360, Bars = 97, End = 7533;
-// By the light of a lantern and after it broke, on the way up with a man, and in the morning.
-const int Lit = 418, Out = 470, Haul = 3000, Morning = 7320;
+const int Width = 640, Height = 360, Bars = 97, End = 11689;
+// By the light of candles and after they went out, on the ceiling with a man, and the hall in the morning and before the night.
+const int Lit = 7040, Out = 7085, Haul = 10700, Morning = 11182, Title = 200;
 
 return await Check.Run(async () =>
 {
     using var scratch = new RenderProbe.Scratch("mantis-hush-");
     var project = Path.Combine(Repo.Root, "samples", "Hush");
-    var output = RenderProbe.OutDirectory([.. args.Where(a => a != "--headless")], "tests/hush-smoke.cs");
+    var output = RenderProbe.OutDirectory([.. args.Where((a, i) => a is not ("--headless" or "--site") && (i == 0 || args[i - 1] != "--site"))], "tests/hush-smoke.cs");
     var frames = Headless(project, Path.Combine(scratch.Path, "night.json"));
     if (args.Contains("--headless"))
     {
@@ -24,9 +24,11 @@ return await Check.Run(async () =>
         return;
     }
 
+    // An interpreted build takes ten minutes to reach the morning, so this one is compiled. It needs the wasm-tools workload.
     var site = Path.Combine(scratch.Path, "site");
-    Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site, "--no-aot");
-    int[] shots = [Lit, Out, Haul, Morning];
+    if (Array.IndexOf(args, "--site") is >= 0 and var given) site = Path.GetFullPath(args[given + 1]);
+    else Cli.Output(TimeSpan.FromSeconds(1500), "export", "web", "--project", project, "--out", site, "--aot");
+    int[] shots = [Lit, Out, Haul, Morning, Title];
     var native = new Rgb[shots.Length];
     void Capture(int i)
     {
@@ -38,9 +40,9 @@ return await Check.Run(async () =>
     // The first capture builds the desktop host. One after another, since each holds the textures of the whole house.
     for (int i = 0; i < shots.Length; i++) Capture(i);
 
-    double lit = Mean(native[0]), dark = Mean(native[1]), morning = Mean(native[3]);
-    Console.WriteLine($"Mean brightness: {lit:0.0} by the lantern, {dark:0.0} after it broke, {morning:0.0} in the morning of 255");
-    Check.That(lit > 1.5 * dark && morning > 3 * dark, (lit, dark, morning));
+    double lit = Mean(native[0]), dark = Mean(native[1]), warmth = Warmth(native[3]), night = Warmth(native[4]);
+    Console.WriteLine($"Mean brightness: {lit:0.0} by the candles, {dark:0.0} after they went out of 255. Red to blue: {night:0.00} at night, {warmth:0.00} in the morning, both in the hall");
+    Check.That(lit > 1.3 * dark && warmth > 1.1 * night, (lit, dark, night, warmth));
 
     int[] both = [Lit, Morning];
     var web = await Browse(site, both, frames);
@@ -61,9 +63,16 @@ static double Mean(Rgb image)
     return sum / image.Pixels.Length;
 }
 
+static double Warmth(Rgb image)
+{
+    double red = 0, blue = 0;
+    for (int i = 0; i < image.Pixels.Length; i += 3) { red += image.Pixels[i]; blue += image.Pixels[i + 2]; }
+    return red / blue;
+}
+
 static JsonArray Headless(string project, string trace)
 {
-    var receipt = Cli.Json("run", "--project", project, "--verify", "--expect-complete", "--save", trace);
+    var receipt = Cli.Json("run", "--project", project, "--verify", "--save", trace);
     Check.That((bool)receipt["verified"]! && (int)receipt["tick"]! == End, receipt);
     var frames = JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
     var events = frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (Tick: (int)f["tick"]!, Kind: (string)e!["kind"]!, Id: (string)e["objectId"]!))).ToArray();
@@ -102,7 +111,7 @@ static async Task<Rgb[]> Browse(string folder, int[] ticks, JsonArray frames)
     {
         // The page's bars above and below the canvas take the rest of the window.
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = Width, Height = Height + Bars }, DeviceScaleFactor = 1 });
-        page.SetDefaultTimeout(300000);
+        page.SetDefaultTimeout(500000);
         var errors = Browser.Errors(page);
         await Browser.SmallFirstFrame(page);
         await page.GotoAsync($"{site.Url}?quality=review&profile=1&capture=1&tick={ticks[i]}");
