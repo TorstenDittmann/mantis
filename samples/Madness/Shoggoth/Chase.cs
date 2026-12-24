@@ -59,6 +59,7 @@ internal sealed class Chase : Place
     private void Charges(World world)
     {
         for (int i = 0; i < 3; i++) if (_fuse[i] > 0 && --_fuse[i] == 0) world.Blast(world.Level.Handle($"arch-{i}")?.At ?? Arch(i), 4.5f, 5, "charge");
+        if (Shut >= 0) foreach (float push in CrackedRoof.Pushes) if (world.Time - Fell[Shut] == (int)(push * 60)) world.Say("shove", Arch(Shut), Vector3.UnitY, 1.5f, $"arch-{Shut}");
         for (int c = 0; c < world.Cues.Count; c++) if (world.Cues[c].Name == "blast") for (int i = 0; i < 3; i++) if (Fell[i] < 0 && Length(world.Cues[c].At - Arch(i) - new Vector3(0, 2, 0)) < 5) Fall(world, i);
     }
     private void Fall(World world, int i)

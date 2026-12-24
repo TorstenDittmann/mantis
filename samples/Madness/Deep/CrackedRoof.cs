@@ -40,10 +40,10 @@ internal sealed class CrackedRoof
 
     private Mesh[][]? _stones; private readonly ParticleEmitter?[] _trickle = new ParticleEmitter?[3], _cloud = new ParticleEmitter?[3], _roll = new ParticleEmitter?[6], _sparks = new ParticleEmitter?[3], _sand = new ParticleEmitter?[3];
     private static readonly ParticleEffect Trickle = new() { Capacity = 700, Rate = 460, Lifetime = new(.7f, 1.25f), Shape = ParticleShape.Box, ShapeSize = new(.55f, .03f, .10f), Direction = -Vector3.UnitY, Spread = .05f, Speed = new(.1f, .6f), Gravity = new(0, -5.2f, 0), Size = new(.008f, .026f), Opacity = new(.9f, .8f, .55f, 0), StartColor = new(.17f, .17f, .16f), EndColor = new(.17f, .17f, .16f), Look = ParticleLook.Lit };
-    private static readonly ParticleEffect Cloud = new() { Capacity = 260, Rate = 90, Duration = 1.7f, Bursts = [new(0, 40)], Lifetime = new(2.2f, 6.5f), Shape = ParticleShape.Box, ShapeSize = new(2, 1.8f, 1.2f), Direction = Vector3.UnitY, Spread = 1.5f, Speed = new(1.5f, 8), Gravity = new(0, -.25f, 0), Drag = 1.5f, Size = new(1.2f, 2.8f), SizeCurve = new(.4f, 1, 1.6f, 2.2f), Opacity = new(.55f, .42f, .2f, 0), StartColor = new(.11f, .11f, .105f), EndColor = new(.10f, .10f, .095f), Look = ParticleLook.Puff };
+    private static readonly ParticleEffect Cloud = new() { Capacity = 260, Rate = 90, Duration = 1.7f, Bursts = [new(0, 40)], Lifetime = new(2.2f, 6.5f), Shape = ParticleShape.Box, ShapeSize = new(2, 1.8f, 1.2f), Direction = Vector3.UnitY, Spread = 1.5f, Speed = new(1.5f, 8), Gravity = new(0, -.25f, 0), Drag = 1.5f, Size = new(1.2f, 2.8f), SizeCurve = new(.4f, 1, 1.6f, 2.2f), Opacity = new(.55f, .42f, .2f, 0), StartColor = new(.06f, .06f, .057f), EndColor = new(.045f, .045f, .043f), Look = ParticleLook.Puff };
 
     // The wave of dust that the fall pushes along the tunnel, to both sides.
-    private static readonly ParticleEffect Roll = Cloud with { Capacity = 220, Rate = 70, Duration = 1.5f, Bursts = [new(0, 24)], Shape = ParticleShape.Box, ShapeSize = new(1.7f, 1.2f, .4f), Spread = .45f, Speed = new(5, 13), Drag = 1.1f, Lifetime = new(2.5f, 5.5f), Opacity = new(.0f, .42f, .22f, 0) };
+    private static readonly ParticleEffect Roll = Cloud with { Capacity = 220, Rate = 70, Duration = 1.5f, Bursts = [new(0, 24)], Shape = ParticleShape.Box, ShapeSize = new(1.7f, 1.2f, .4f), Spread = .45f, Speed = new(5, 12), Drag = 1.7f, Lifetime = new(2.5f, 5.5f), Opacity = new(.0f, .34f, .20f, 0), StartColor = new(.008f, .008f, .0077f), EndColor = new(.007f, .007f, .0067f) };
     private static readonly ParticleEffect Sparks = new() { Capacity = 90, Rate = 130, Lifetime = new(.12f, .42f), Shape = ParticleShape.Sphere, ShapeSize = new(.01f, .01f, .01f), Direction = Vector3.UnitY, Spread = 2.6f, Speed = new(.6f, 2.6f), Gravity = new(0, -4, 0), Size = new(.006f, .018f), Opacity = new(1, 1, .8f, 0), StartColor = new(6, 3.4f, 1.1f), EndColor = new(3, .8f, .1f), Look = ParticleLook.Glow };
     private static readonly Mesh Stick = Turned();
     // A stick of dynamite of one metre across and high, with a rolled edge.
@@ -53,6 +53,11 @@ internal sealed class CrackedRoof
         foreach (var (r, y, up) in cut) for (int k = 0; k <= n; k++) { var (a, b) = MathF.SinCos(k * MathF.Tau / n); float flat = 1 - MathF.Abs(up); v.Add(new(new(b * r, y, a * r), Vector3.Normalize(new(b * flat, up, a * flat)), Vector4.One, new(k / (float)n, y))); }
         for (int r = 0; r + 1 < cut.Length; r++) for (int k = 0; k < n; k++) { uint a = (uint)(r * (n + 1) + k), c = a + n + 1; o.AddRange([a, a + 1, c + 1, a, c + 1, c]); } return new([.. v], [.. o]);
     }
+
+    /// <summary>When something throws itself against the heap from behind, in seconds after the fall.</summary>
+    public static readonly float[] Pushes = [3.4f, 4.7f, 7.6f];
+    // How far the heap has moved toward the other side, for a stone at a height.
+    private static float Pushed(float age, float high, float own) { float sum = 0; foreach (float push in Pushes) { float t = age - push - own * .05f; if (t > 0) sum += .035f + .16f * MathF.Exp(-t * 5) * MathF.Sin(MathF.Min(t * 22, MathF.PI)); } return sum * (.25f + high * .22f); }
 
     /// <summary>What falls from above: which kind of slate, where it comes to lie, how large, and when it lets go.</summary>
     private readonly record struct Slate(int Kind, Vector3 At, float Size, float Turn, float After);
@@ -98,7 +103,7 @@ internal sealed class CrackedRoof
                 var list = new List<Instance>(); foreach (var h in group)
                 {
                     float t = age - h.After; if (t < 0) continue; float drop = MathF.Max(0, 5.6f - 4.9f * t * t - h.At.Y), spin = MathF.Min(1, drop / 3) * 1.6f; if (drop > 0 && h.At.Y + drop > 5.4f) continue;
-                    var at = Way.At(s + h.At.Z) + right * h.At.X + new Vector3(0, h.At.Y + drop, 0); list.Add(new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateFromYawPitchRoll(h.Turn, h.Turn * .4f % .6f - .3f + spin, h.Turn * .7f % .5f - .25f) * Matrix4x4.CreateTranslation(at), new(new Vector3(.30f, .33f, .33f) * (.8f + h.Turn % .4f), 1)));
+                    var at = Way.At(s + h.At.Z) + right * h.At.X + way * Pushed(age, h.At.Y, h.Turn / 6.28f) + new Vector3(0, h.At.Y + drop, 0); list.Add(new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateFromYawPitchRoll(h.Turn, h.Turn * .4f % .6f - .3f + spin, h.Turn * .7f % .5f - .25f) * Matrix4x4.CreateTranslation(at), new(new Vector3(.30f, .33f, .33f) * (.8f + h.Turn % .4f), 1)));
                 }
                 if (list.Count > 0) scene.Batches.Add(new(Rubble.Bare(group.Key, s_slate ??= Broken()), [.. list]) { Id = "cracked-heap" });
             }
