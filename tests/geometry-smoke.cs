@@ -1,5 +1,6 @@
 // Check streamed geometry and in-place vertex edits on SDL and in the browser, on the same WebGPU renderer.
 // Usage: dotnet run tests/geometry-smoke.cs
+// CI geometry: Check geometry eviction on both rendering backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

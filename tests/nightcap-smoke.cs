@@ -2,6 +2,7 @@
 // player changes the language and the look of the text on the way. Find all three endings, and lay out every line and
 // choice at every text size. Then seek through the recorded talk and land in the same state.
 // Usage: dotnet run tests/nightcap-smoke.cs
+// CI headless: Talk to an innkeeper in three languages and compare the state
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Nightcap/Game.csproj
 #:property PublishAot=false

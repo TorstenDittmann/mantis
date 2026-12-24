@@ -2,6 +2,7 @@
 // reference with analytic occlusion, every quality tier, cloud shadows in motion, smoke, a local
 // light, scenes without a sun direction, HDR output, repeatability and the cost of each tier.
 // Usage: dotnet run tests/atmosphere-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
+// CI weather -- --repeats 3: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

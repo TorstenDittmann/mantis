@@ -1,6 +1,7 @@
 // Check clouds with a shape on the desktop and in the browser: noon, sunset and a storm, shadows that lie where the sun
 // sees the clouds, a steady picture in motion, mountains and cameras inside the layer, and equal frames after a seek.
 // Usage: dotnet run tests/clouds-smoke.cs -- [--out NEW_DIRECTORY]
+// CI weather: Draw clouds at noon, at sunset and in a storm, and compare their shadows with the view from the sun on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

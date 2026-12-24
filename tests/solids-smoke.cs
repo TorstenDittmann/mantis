@@ -1,6 +1,7 @@
 // GEO-01. Build every kind of shape and roll a ball down a swept gutter, then repeat it in WebAssembly. Meshes, tangents,
 // detail levels, collider parts and each tick of the physics must have the same bits.
 // Usage: dotnet run tests/solids-smoke.cs
+// CI motion: Build every shape in WebAssembly and roll a ball down a swept gutter
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

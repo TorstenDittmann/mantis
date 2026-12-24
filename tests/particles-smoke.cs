@@ -7,6 +7,7 @@
 // The stress run starts 72 emitters through one ParticleSet with a 16,000 particle budget, at full detail and at a
 // quarter, until all of them have finished.
 // Usage: dotnet run tests/particles-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

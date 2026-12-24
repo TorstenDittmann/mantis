@@ -5,6 +5,7 @@
 // shots check contact detail, mirror geometry, the offscreen fallback, disocclusion after an
 // occluder moves, history resets, a probe transition, HDR and a pan with TAA, then compare hosts.
 // Usage: dotnet run tests/reflections-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

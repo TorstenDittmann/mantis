@@ -3,6 +3,7 @@
 //   --native  also compare SDL profiles and pixels
 //   --web     also compare browser exports in Chromium
 //   --out     retain audit reports, profiles and PNGs
+// CI scenes -- --native --web: Compare image quality and resource cost after simplifying a flagged draw
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;
