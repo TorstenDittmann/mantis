@@ -93,10 +93,6 @@ jobs:
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run --project samples/LockedGate --verify --expect-complete
-      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
-      - name: Run the headless checks
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: dotnet run tests/ci.cs -- headless
       - name: Check managed allocations over a full warm Threshold loop
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
@@ -106,6 +102,28 @@ jobs:
       - name: Measure rigid-body contact quality and cost
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
+
+  # The checks that need no display have a job beside the unit tests, so neither waits for the other.
+  headless:
+    needs: plan
+    if: needs.plan.outputs.linux == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet python
+      # GitHub is slow with these archives when many jobs ask for them at once.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.nuget/packages/mantis.wgpu-native
+          key: wgpu-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
+          enableCrossOsArchive: true
+      - run: dotnet build -c Release
+      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
+      - name: Run the headless checks
+        run: dotnet run tests/ci.cs -- headless
 
   sdk-rebuild:
     needs: plan

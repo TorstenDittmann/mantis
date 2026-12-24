@@ -5,6 +5,7 @@
 #:project Support/Mantis.TestSupport.csproj
 #:project Examples/Mantis.Examples.csproj
 #:property PublishAot=false
+using System.Collections.Concurrent;
 using Mantis.Examples;
 using Mantis.TestSupport;
 
@@ -15,13 +16,15 @@ return await Check.Run(() =>
     Example[] examples = [.. Example.All.Where(e => args.Length == 0 || args.Contains(e.Name))];
     Check.That(examples.Length > 0);
     using var scratch = new RenderProbe.Scratch("mantis-examples-");
-    var failures = new List<string>();
-    foreach (var example in examples)
+    // Each sample is a program of its own that mostly keeps one core busy. The slowest ones do not wait for a batch.
+    var failures = new ConcurrentBag<string>();
+    Parallel.ForEach(Partitioner.Create(examples, EnumerablePartitionerOptions.NoBuffering),
+        new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount, 1, 4) }, example =>
     {
         try { example.Run(scratch.Path); }
-        catch (CheckFailed e) { failures.Add($"{example.Name}: {e.Message}"); }
-    }
-    Check.That(failures.Count == 0, string.Join("\n", failures));
+        catch (Exception e) when (e is CheckFailed or TimeoutException) { failures.Add($"{example.Name}: {e.Message}"); }
+    });
+    Check.That(failures.IsEmpty, string.Join("\n", failures.Order()));
     Console.WriteLine($"Verified {string.Join(", ", examples.Select(e => e.Name))}.");
     return Task.CompletedTask;
 });

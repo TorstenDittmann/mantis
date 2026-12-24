@@ -9,12 +9,15 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
+    // Xvfb starts over when its last client leaves, and refuses a client that connects meanwhile. The probe closes one
+    // window before it opens the next.
+    const string Screen = "-screen 0 1280x800x24 -noreset";
     string probe = Path.Combine(Repo.Tests, "window-probe.cs");
     void Probe(string label, string file, IEnumerable<object> args, Dictionary<string, string> environment, string[]? unset = null)
     {
         var result = Command.Run(file, args, environment: environment, timeout: TimeSpan.FromMinutes(5), unset: unset);
         Console.Write(result.Output);
-        Check.That(result.Code == 0, (label, result.Output, result.Error));
+        Check.That(result.Code == 0, (label, result.Code, result.Output, result.Error));
         Console.WriteLine($"Passed the window probe on {label}");
     }
 
@@ -35,11 +38,11 @@ return await Check.Run(() =>
         icd = Directory.EnumerateFiles("/usr/share/vulkan/icd.d", "lvp_icd*.json").FirstOrDefault();
     if (!string.IsNullOrEmpty(icd)) (gpu["VK_DRIVER_FILES"], gpu["MANTIS_PROBE_GPU"]) = (icd, "1");
 
-    Probe("X11", "xvfb-run", ["-a", "-s", "-screen 0 1280x800x24", "dotnet", "run", probe],
+    Probe("X11", "xvfb-run", ["-a", "-s", Screen, "dotnet", "run", probe],
         new(gpu) { ["MANTIS_VIDEO_DRIVER"] = "x11", ["MANTIS_AUDIO_DRIVER"] = "dummy" }, ["WAYLAND_DISPLAY"]);
     // The same frames, submitted and presented by the optional submit thread.
     if (gpu.Count > 0)
-        Probe("X11 with the submit thread", "xvfb-run", ["-a", "-s", "-screen 0 1280x800x24", "dotnet", "run", probe],
+        Probe("X11 with the submit thread", "xvfb-run", ["-a", "-s", Screen, "dotnet", "run", probe],
             new(gpu) { ["MANTIS_VIDEO_DRIVER"] = "x11", ["MANTIS_AUDIO_DRIVER"] = "dummy", ["MANTIS_SUBMIT_THREAD"] = "1" }, ["WAYLAND_DISPLAY"]);
 
     using var scratch = new RenderProbe.Scratch("mantis-wayland-");
