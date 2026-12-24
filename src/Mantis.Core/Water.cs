@@ -89,6 +89,16 @@ public sealed class Water
         return height > float.NegativeInfinity;
     }
 
+    // A lake ends at the lip over which it pours. The sea under a waterfall of its own river does not.
+    private bool Ended(float x, float z)
+    {
+        foreach (var fall in _drains)
+            if (fall.OfLake && fall.Past(x, z)) return true;
+        return false;
+    }
+
+    internal List<Waterfall> Drains => _drains;
+
     private bool Drained(River river, float x, float z)
     {
         foreach (var fall in _drains)
@@ -158,7 +168,7 @@ public sealed class Water
     {
         sample = default;
         bool found = false;
-        if (HasSea)
+        if (HasSea && !Ended(x, z))
         {
             double offset = 0;
             Vector3 normal = Vector3.UnitY, velocity = default;

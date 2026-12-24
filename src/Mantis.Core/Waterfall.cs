@@ -93,8 +93,20 @@ public sealed class Waterfall
     /// <summary>From 0 to 1, how hard the pool boils.</summary>
     internal float Churn => Math.Clamp(_push * .5f, 0, 1);
 
+    /// <summary>Whether a lake pours here, and not a river.</summary>
+    internal bool OfLake => _river == null;
+
     internal bool Drains(River river, float x, float z) =>
         river == _river && (x - Left.X) * Outward.X + (z - Left.Z) * Outward.Z > 0;
+
+    // Just beyond the lip, where a lake has ended and a coarse bed map may not know it.
+    internal bool Past(float x, float z)
+    {
+        float over = (x - Left.X) * Outward.X + (z - Left.Z) * Outward.Z, along = (x - Left.X) * Across.X + (z - Left.Z) * Across.Z;
+        return over > 0 && over < 6 && along > -PastSide && along < Width + PastSide;
+    }
+
+    internal const float PastSide = 2;
 
     private Vector3 Upstream(int column)
     {
@@ -190,7 +202,7 @@ public sealed class Waterfall
         float each = FlowOf(_landed) / Width;
         // Momentum of the sheet per width, which spreads over the pool.
         _push = MathF.Min(MathF.Sqrt(each * MathF.Max(ImpactSpeed, speed)) * .55f, 3);
-        _reach = .6f + 1.1f * MathF.Sqrt(each * MathF.Max(ImpactSpeed, .1f));
+        _reach = .5f + .6f * MathF.Sqrt(each * MathF.Max(ImpactSpeed, .1f));
     }
 
     // Head at the lip when the water of a tick left.

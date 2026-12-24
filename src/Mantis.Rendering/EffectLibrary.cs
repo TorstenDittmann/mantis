@@ -83,6 +83,39 @@ public static class EffectLibrary
         };
     }
 
+    /// <summary>Fine mist that hangs over the foot of a waterfall. <paramref name="size"/> is the height it rises to at first.</summary>
+    /// <param name="size">Size in world units.</param>
+    /// <param name="spread">Radius of the area it rises from.</param>
+    public static ParticleEffect Mist(float size = 1, float spread = .5f)
+    {
+        Check(size);
+        if (!(spread is >= 0 and <= 100)) throw new ArgumentOutOfRangeException(nameof(spread), "Expected a radius from 0 to 100.");
+        float pace = MathF.Sqrt(size);
+        return new()
+        {
+            Capacity = 48, Rate = 13 / pace, Lifetime = new(1.6f * pace, 3.2f * pace), Shape = ParticleShape.Disc, ShapeSize = new(spread + .3f * size),
+            Spread = .7f, Speed = new(.7f * pace, 1.5f * pace), Gravity = new(0, -.15f, 0), Drag = 1.1f / pace, Size = new(1.3f * size, 2.1f * size),
+            SizeCurve = new(.5f, 1.2f, 1.8f, 2.3f), Opacity = new(0, .11f, .06f, 0), StartColor = new(.85f, .88f, .9f), EndColor = new(.85f, .88f, .9f),
+            Look = ParticleLook.Puff, Erosion = .7f, Billows = 1.8f, Translucency = 1, SoftDistance = .3f * size
+        };
+    }
+
+    /// <summary>Drops that a waterfall throws up where it lands, about twice as high as <paramref name="size"/>.</summary>
+    /// <param name="size">Size in world units.</param>
+    /// <param name="spread">Radius of the area they leave.</param>
+    public static ParticleEffect Droplets(float size = 1, float spread = .5f)
+    {
+        Check(size);
+        if (!(spread is >= 0 and <= 100)) throw new ArgumentOutOfRangeException(nameof(spread), "Expected a radius from 0 to 100.");
+        float pace = MathF.Sqrt(size);
+        return new()
+        {
+            Capacity = 320, Rate = 330 / pace, Lifetime = new(.35f * pace, .95f * pace), Shape = ParticleShape.Disc, ShapeSize = new(spread + .2f * size),
+            Spread = .75f, Speed = new(1.6f * pace, 5.2f * pace), Drag = .5f, Size = new(.012f * pace, .04f * pace), Opacity = new(.75f, .7f, .5f, 0),
+            StartColor = new(.8f, .85f, .88f), EndColor = new(.8f, .85f, .88f), Look = ParticleLook.Lit, Stretch = .022f
+        };
+    }
+
     /// <summary>Glowing embers that rise and drift out of a fire <paramref name="size"/> units wide.</summary>
     public static ParticleEffect Embers(float size = 1)
     {
