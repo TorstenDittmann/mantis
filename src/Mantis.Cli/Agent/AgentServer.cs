@@ -108,6 +108,8 @@ internal static class AgentServer
                             string png = tools.CaptureImage(data["captureId"]!.GetValue<string>());
                             content.Add(new { type = "image", mimeType = "image/png", data = png });
                         }
+                        if (name == "playtest" && (string?)data["sheet"] is { } sheet)
+                            content.Add(new { type = "image", mimeType = "image/png", data = Convert.ToBase64String(File.ReadAllBytes(sheet)) });
                         if (version is "2024-11-05" or "2025-03-26" || isError)
                             Reply(id, new { content, isError });
                         else

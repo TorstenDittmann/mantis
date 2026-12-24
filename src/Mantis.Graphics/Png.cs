@@ -3,10 +3,10 @@ using System.IO.Compression;
 
 namespace Mantis.Graphics;
 
-/// <summary>Writes RGBA8 pixels, top row first, as an 8-bit RGBA PNG.</summary>
+/// <summary>Writes RGBA8 pixels, top row first, as an 8-bit RGBA PNG. Small takes longer to write.</summary>
 internal static class Png
 {
-    public static void Save(string path, int width, int height, ReadOnlySpan<byte> rgba)
+    public static void Save(string path, int width, int height, ReadOnlySpan<byte> rgba, bool small = false)
     {
         using var file = File.Create(path);
         file.Write([0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A]);
@@ -17,11 +17,22 @@ internal static class Png
         header[9] = 6; // RGBA
         Chunk(file, "IHDR"u8, header);
         using var compressed = new MemoryStream();
-        using (var zlib = new ZLibStream(compressed, CompressionLevel.Fastest, leaveOpen: true))
+        using (var zlib = new ZLibStream(compressed, small ? CompressionLevel.SmallestSize : CompressionLevel.Fastest, leaveOpen: true))
         {
             int stride = width * 4;
+            var line = new byte[small ? stride : 0];
             for (int y = 0; y < height; y++)
             {
+                if (small)
+                {
+                    // The difference to the pixel on the left compresses better.
+                    var row = rgba.Slice(y * stride, stride);
+                    row[..4].CopyTo(line);
+                    for (int i = 4; i < stride; i++) line[i] = (byte)(row[i] - row[i - 4]);
+                    zlib.WriteByte(1);
+                    zlib.Write(line);
+                    continue;
+                }
                 zlib.WriteByte(0); // No filter
                 zlib.Write(rgba.Slice(y * stride, stride));
             }
