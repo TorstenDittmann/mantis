@@ -121,6 +121,7 @@ internal static class Sounds
         }
         // An arch: the charge, one second of nothing, and then all of it. What it buries complains when it is over.
         On("blast@charge", new Sound("charge", 1, 14, 300) { Priority = 20, Dry = true }); foreach (string arch in new[] { "arch-0", "arch-1", "arch-2" }) { On($"collapse@{arch}", new Sound("it_crumbs", .6f, 5, 40) { After = .5f }, new Sound("roof_falls", 1, 14, 400) { After = 1.05f, Priority = 20 }); On($"shove@{arch}", new Sound("it_thud", 1, 14, 120) { Priority = 18, Through = true, Pitch = .8f }, new Sound("it_crumbs", .8f, 6, 50) { After = .08f }); }
+        foreach (string it in new[] { "it", "shoggoth" }) { On($"flinch@{it}", new Sound("it_flinches", 1, 9, 140) { Priority = 17, Flat = true, Vary = .05f }); On($"shut@{it}", new Sound("it_shuts", 1, 12, 160) { Priority = 18, Flat = true, Vary = .03f }); }
         On("recoil:blast", new Sound("it_hurt", 1, 9, 140) { After = 1.3f, Priority = 16, Through = true, Flat = true }); On("recoil:rock", new Sound("it_roars", .8f, 12, 200) { After = 2.6f, Priority = 15, Through = true, Pitch = .8f, Dull = 700 });
         On("fall@danforth", new Sound("body_falls", .9f, 5, 60) { Priority = 13 }, new Sound("winded", 1, 6, 60) { After = .06f, Priority = 14, Flat = true }, new Sound("torch_rolls", .8f, 5, 40) { After = .3f, Priority = 8 });
         // What begins with a line. The wind says it in the pass before anybody speaks of it.
