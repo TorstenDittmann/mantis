@@ -6,7 +6,7 @@ namespace MantisProject;
 
 /// <summary>
 /// The mountains and the plateau of <see cref="Range"/> as a picture, from any place and height, with 30 kilometres in view. Add it to the places of a chapter
-/// that sees them, and "land" to its <see cref="Chapter.Packs"/>. It builds no solids. A chapter that is played on foot lays its own ground with
+/// that sees them, and "land" and the surfaces slate, sandstone and glacier to its <see cref="Chapter.Packs"/>. It builds no solids. A chapter that is played on foot lays its own ground with
 /// <see cref="Level.Land"/> from the same heights and says where, so that the coarser land sinks away below it.
 /// </summary>
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
@@ -65,7 +65,9 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         }
     }
 
-    private void Prepare() => _look ??= Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Stone.Map("cliff")).With("cdsnow", Stone.Map("snow"));
+    private void Prepare() => _look ??= Rock(origin);
+    /// <summary>The rock and snow of the range for a chapter with this origin. The uv of a mesh say how open a place is and how far it stands out.</summary>
+    public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
     public override IEnumerable<float> Load(World world)
