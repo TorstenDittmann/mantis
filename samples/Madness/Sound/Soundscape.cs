@@ -45,7 +45,7 @@ internal sealed class Soundscape
         // While it answers for the first time, nothing else calls.
         if (cue.Name == "piping" && world.Chapter.Number == 13 && world.Beat.Name == "four") return;
         var sounds = Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
-        if (cue.Name == "says") _lives.Still(); foreach (var sound in sounds)
+        if (cue.Name == "says") _lives.Still(); if (cue is { Name: "claw", Who: "cut", What: null }) _voices.End("lake"); foreach (var sound in sounds)
         {
             float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family == "man_hurt" && cue.Who == "hero" && Voices.Self(world) == "gedney" && Takes.Has("gedney_hurt") ? "gedney_hurt" : sound.Family; if (sound.Rest > 0) { string key = sound.Alone ? family : family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
             if (_takes.Next(family) is not { } take) { if (Log != null && _missing.Add(family)) Console.Error.WriteLine($"[sound] no recording of {family}"); continue; }
