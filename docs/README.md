@@ -1,6 +1,6 @@
 # Mantis documentation
 
-New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). To let a coding agent work on your game, [set up the MCP server](agents.md).
+New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
 ## Gameplay and simulation
 
