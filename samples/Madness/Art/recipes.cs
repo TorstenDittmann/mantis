@@ -3,6 +3,7 @@
 // Usage: dotnet run samples/Madness/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
+// A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
 #:property PublishAot=false
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -10,6 +11,18 @@ using System.Text.Json.Nodes;
 
 var here = Path.GetDirectoryName(Here())!;
 if (args is ["packs"]) { Sort(); return; }
+foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirectories))
+    if (!file.EndsWith(".generated.glsl", StringComparison.Ordinal) && File.ReadAllLines(file) is var lines && lines.Any(l => l.StartsWith("//+ ", StringComparison.Ordinal)))
+    {
+        string to = Path.ChangeExtension(file, ".generated.glsl"), text = string.Join('\n', lines.Select(l => l.StartsWith("//+ ", StringComparison.Ordinal) ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, l[4..].Trim())) : l)) + "\n";
+        if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text);
+    }
+// A piece that keeps its photographed surfaces as small JPEGs packs them with its own forge.cs, once in each checkout.
+foreach (string forge in Directory.GetFiles(here, "forge.cs", SearchOption.AllDirectories))
+{
+    string folder = Path.GetDirectoryName(forge)!, surfaces = Path.Combine(folder, "surfaces"), packed = Path.Combine(folder, "surfaces.glb"); if (!Directory.Exists(surfaces) || File.Exists(packed) && Directory.GetFiles(surfaces).All(f => File.GetLastWriteTimeUtc(f) <= File.GetLastWriteTimeUtc(packed))) continue;
+    using var run = System.Diagnostics.Process.Start("dotnet", ["run", forge, "--", folder]); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException($"{forge} failed.");
+}
 var whole = new JsonObject();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
@@ -20,6 +33,8 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+// Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
+whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
