@@ -17,7 +17,7 @@ Closes [DEV-11](https://github.com/TorstenDittmann/mantis/issues/550).
 
 **Verification**
 
-- `dotnet test -c Release`: 1,858 tests passed and one was skipped, which needs a converter that this machine lacks.
+- `dotnet test -c Release`: 1,858 tests passed and the optional Pillow conversion was skipped.
 - `dotnet run tests/debug-draw-smoke.cs`: lines behind and on a card match the expected color within 2/255 on both hosts, with no difference between them. In a multisampled perspective scene with every shape, 30 of 4,580 shape pixels differ by more than 8/255. Frames without shapes are identical before and after. A new project's captures, traces and receipts are the same without `--draw`.
 - Review captures of Watchpost, Keystone and Tumble without `--draw` are byte-identical to main.
 - A trimmed and compiled web export of Keystone with `?draw=all` shows the desktop picture: 931 of 697,600 pixels differ by more than 8/255. The export grew from 20.1 to 20.3 MB.
