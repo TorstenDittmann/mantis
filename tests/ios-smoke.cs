@@ -34,9 +34,10 @@ return await Check.Run(() =>
     var export = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "app"), "--target", target);
     Console.WriteLine(export.ToJsonString());
     Check.That((string?)export["id"] == "com.example.phonetest" && (string?)export["signed"] == "none", export);
+    Large("app");
     string app = Path.Combine(scratch.Path, "app", (string)export["entry"]!), id = (string)export["id"]!;
 
-    string phone = Run("xcrun", "simctl", "create", "Mantis test", Phone());
+    string phone = Run("xcrun", ["simctl", "create", "Mantis test", .. Phone()]);
     try
     {
         Run("xcrun", "simctl", "bootstatus", phone, "-b");
@@ -89,16 +90,29 @@ return await Check.Run(() =>
     {
         var device = Mantis("export", "ios", "--project", game, "--out", Path.Combine(scratch.Path, "device"));
         Console.WriteLine(device.ToJsonString());
+        Large("device");
         string binary = Path.Combine(scratch.Path, "device", (string)device["entry"]!, "MantisApp");
         Check.That(Run("xcrun", "vtool", "-show-build", binary).Contains("platform IOS\n"), "the app is not for a phone");
         Check.That((string?)device["signed"] == "none", device);
     }
     return Task.CompletedTask;
 
-    // The newest iPhone that this Xcode can simulate.
-    string Phone()
+    // What makes the app as large as it is.
+    void Large(string folder)
     {
-        var types = JsonNode.Parse(Run("xcrun", "simctl", "list", "devicetypes", "-j"))!["devicetypes"]!.AsArray();
-        return (string)types.Last(type => ((string)type!["name"]!).StartsWith("iPhone", StringComparison.Ordinal))!["identifier"]!;
+        foreach (var file in new DirectoryInfo(Path.Combine(scratch.Path, folder)).EnumerateFiles("*", SearchOption.AllDirectories).OrderByDescending(f => f.Length).Take(8))
+            Console.WriteLine($"{file.Length / 1e6,8:0.0} MB {file.Name}");
+    }
+
+    // An iPhone that the newest installed iOS runs on, and that iOS.
+    string[] Phone()
+    {
+        var runtime = JsonNode.Parse(Run("xcrun", "simctl", "list", "runtimes", "-j"))!["runtimes"]!.AsArray()
+            .Where(r => (bool)r!["isAvailable"]! && ((string)r["name"]!).StartsWith("iOS", StringComparison.Ordinal) && Phones(r).Any())
+            .MaxBy(r => Version.Parse((string)r!["version"]!))!;
+        return [(string)Phones(runtime).First()!["identifier"]!, (string)runtime["identifier"]!];
+
+        static IEnumerable<JsonNode?> Phones(JsonNode runtime) => (runtime["supportedDeviceTypes"]?.AsArray() ?? [])
+            .Where(type => (string?)type!["productFamily"] == "iPhone");
     }
 });
