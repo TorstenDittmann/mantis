@@ -25,7 +25,7 @@ internal sealed class Trunk
     public void Draw(Scene scene, World world, in Sight sight)
     {
         if (!_shown || _body == null || Studio.Grey) return; float yaw = _wasYaw + (float)Math.IEEERemainder(_yaw - _wasYaw, Math.Tau) * sight.Blend;
-        _body.DrawOwn(scene, _body.Place(Vector3.Lerp(_wasAt, _at, sight.Blend), yaw), sight.Blend, _seen);
+        _body.DrawOwn(scene, _body.Place(Vector3.Lerp(_wasAt, _at, sight.Blend), yaw), sight.Blend, _seen && sight.Forward.Y < -.33f);
     }
 
     // MAD_STAGE=show:trunk, a step of the walk

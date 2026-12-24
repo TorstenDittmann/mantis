@@ -55,6 +55,12 @@ A `Handle` with `Fine = true` needs bare fingers. The mitts come off by themselv
 
 ## Arms
 
+`world.Hero.Trunk` is the rest of him: coat, legs and boots when he looks down, and a shadow with all of him. It shows in every role that says `Stands => true`.
+It walks with `Feel.Stride`, which also makes the sound of the steps.
+
+`world.Needs.Eyes(blend)` says what cold, wounds and lost breath do to the sight, and `Art/sky/film.glsl` draws it. `world.Needs.Beats` is true in the tick of a heartbeat.
+`Motors` shakes the gamepad: add the name of a cue to its table, with how strong, how long and from how far.
+
 `world.Hero.Limbs` are the two arms. A role says every tick where a hand should be, and springs bring it there. Say nothing, and the arms swing, hold the
 torch and shield the face from the wind. Call `world.Hero.Limbs.Draw(scene, world, sight)` in the `Draw` of your role.
 
