@@ -1,6 +1,6 @@
 # Soft bodies
 
-[Engine overview](../README.md) · [Tests](../tests/Mantis.Tests/SoftWorldTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Cloth](cloth.md) · [Terrain](terrain.md)
+[Engine overview](../README.md) · [Gloop sample](../samples/Gloop/README.md) · [Tests](../tests/Mantis.Tests/SoftWorldTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Cloth](cloth.md) · [Terrain](terrain.md)
 
 `SoftWorld` holds solid bodies that bend, squash and spring back: jelly, slime, tires, balloons, fruit and creatures. They keep their volume, collide with rigid bodies, terrain and each other, and move a drawn mesh of any detail. Everything runs on the CPU inside `OnTick` and is deterministic.
 
@@ -77,6 +77,12 @@ In Chromium WebAssembly on the same machine, a tick with 24 of them took 8.4 ms 
 - Triggers, water and the ray and shape casts of the rigid world do not see soft bodies. Use `SoftWorld.CastRay`.
 - Bodies cannot tear. Remove one and add others.
 - A soft body on top of a jointed rigid body feels the hold of the joint one tick late.
+
+## A game made of it
+
+[![A raspberry jelly with two eyes in a copper pipe that is cut open](gloop.jpg)](../samples/Gloop/README.md)
+
+[Gloop](../samples/Gloop/README.md) is a small game about squeezing. A jelly with two eyes goes soft to fit through copper pipes, gets firm to hold on or to leap, and drops out of a tap onto a plate.
 
 ## Verify a change
 
