@@ -51,7 +51,8 @@ internal sealed class Flee(bool quiet = false) : Role
         foreach (var being in world.Beings) if (being is Reach { Age: >= 0, Foe: true } arm)
         {
             var across = arm.End - arm.Hole; var to = arm.Hole - hero.Feet; var ahead = Direction(hero.Yaw, 0); float far = Dot(to, ahead); if (far < -.3f || far > 7 || MathF.Abs(to.Y) > 4) continue; float speed = MathF.Max(1, hero.Speed), time = far / speed;
-            if (arm.Kind == "low") { if (time is < .20f and > .02f && hero.Grounded) press |= PlayerButtons.Jump; } else if (arm.Kind == "high") { if (time < .34f) press |= PlayerButtons.Crouch; }
+            if (arm.Kind == "low") { if (time is < .34f and > .02f && hero.Grounded) press |= PlayerButtons.Jump; } else if (arm.Kind == "high") { if (time < .34f) press |= PlayerButtons.Crouch; }
+            else if (arm.Kind == "gap") { var right = new Vector3(-ahead.Z, 0, ahead.X); aside = Math.Clamp(Dot(Lerp(arm.Hole, arm.End, arm.Slit) - hero.Feet, right) * 1.6, -.8, .8); }
             else { var right = new Vector3(-ahead.Z, 0, ahead.X); float gap = Dot(arm.End - hero.Feet, right), side = Dot(across, right) > 0 ? 1 : -1; if (gap * side > -.75f) aside = side * .8; }
         }
         var look = Walk.Toward(world, new(at.X, hero.Eye.Y, at.Z)); return look with { Lean = Studio.Glances(world.Tick) ? 1 : 0, MoveX = aside, MoveY = Math.Abs(look.LookX) > .085 ? .5 : 1, Held = PlayerButtons.Sprint, Pressed = press };
