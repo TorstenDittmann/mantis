@@ -6,15 +6,15 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>
-/// Three walls of snow and not enough time. Blocks are cut beside each wall and set on it. The men build where the player builds. When a gust comes,
+/// Three walls of snow and not enough time. Blocks are cut beside each wall and set on it. The men build where the player builds, one block for each of his. When a gust comes,
 /// every course that is not finished falls, and so do walls that are too low for it. How high the walls are when the storm is there decides the night.
 /// </summary>
 internal sealed class Works
 {
-    public const int Blocks = 4; public const string Text = "Build walls before the storm is here: the dogs, the tents, the planes";
+    public const int Blocks = 3; public const string Text = "Build walls before the storm is here: the dogs, the tents, the planes";
     private sealed class Site(WallPlan plan, Vector3 quarry) { public WallPlan Plan { get; } = plan; public Vector3 Quarry { get; } = quarry; public int Laid; public Vector3[] Spots = []; }
     private static readonly (int At, int Needs)[] Gusts = [(34, 1), (70, 2), (108, 3), (145, 3)];
-    private readonly World _world; private readonly CampGround _camp; private readonly Site[] _sites; private readonly Being[] _men; private readonly Air _calm; private int _tick, _gust, _site, _loose = -1; private bool _carries, _loosed;
+    private readonly World _world; private readonly CampGround _camp; private readonly Site[] _sites; private readonly Being[] _men; private readonly Air _calm; private int _tick, _gust, _site, _help, _loose = -1; private bool _carries, _loosed;
 
     public bool Carries => _carries;
     /// <summary>Seconds until the storm is here.</summary>
@@ -35,7 +35,7 @@ internal sealed class Works
 
     private void Lay(Site site, string by)
     {
-        string name = site.Plan.Name; int high = _camp.Courses(name); if (high >= WallPlan.Most) return; if (by == "hero") Go(Array.IndexOf(_sites, site)); _world.Say("block", _world.Level.On(site.Plan.Middle.X, site.Plan.Middle.Z), Vector3.UnitY, by == "hero" ? 1 : .5f, by, "snow");
+        string name = site.Plan.Name; int high = _camp.Courses(name); if (high >= WallPlan.Most) return; if (by == "hero") { Go(Array.IndexOf(_sites, site)); _help = 150; } _world.Say("block", _world.Level.On(site.Plan.Middle.X, site.Plan.Middle.Z), Vector3.UnitY, by == "hero" ? 1 : .5f, by, "snow");
         if (++site.Laid < Blocks) return; site.Laid = 0; _camp.Build(name, high + 1); _world.Say("course", site.Plan.Middle, Vector3.UnitY, 1, by, "snow"); for (int i = 0; i < site.Spots.Length; i++) if (_world.Level.Handle($"set-{name}-{i}") is { } h) h.At += new Vector3(0, WallPlan.Course, 0);
     }
     /// <summary>The men go where the player works.</summary>
@@ -44,7 +44,7 @@ internal sealed class Works
     /// <summary>One tick. Returns true when the storm is here.</summary>
     public bool Tick()
     {
-        _tick++; if (_tick % (60 * 6) == 0 && _men.Length > 0 && Flat(_men[0].Feet - _sites[_site].Quarry) < 14) { Lay(_sites[_site], "moulton"); }
+        _tick++; if (_help > 0 && --_help == 0) { if (_men.Length > 0 && Flat(_men[0].Feet - _sites[_site].Quarry) < 14) Lay(_sites[_site], "moulton"); }
         if (_gust < Gusts.Length)
         {
             var (at, needs) = Gusts[_gust]; int to = at * 60 - _tick; if (to == 60 * 7) { _world.Say("gust", _world.Hero.Eye, new(0, 0, 1), .5f + .15f * _gust); _world.Blow(_calm with { Wind = new(20 + 3 * _gust, 12), Gusts = 1, Drift = 1, Snow = .35f + .15f * _gust, Cloud = .9f }, 6); }
@@ -73,7 +73,7 @@ internal sealed class Works
     // For the one who plays by itself: to the wall that the next gust would throw down first.
     private void Next()
     {
-        if (_loose > 0) { _world.Aim(Text, handle: "tarpaulin"); return; } var hero = _world.Hero.Feet; var site = _sites.OrderBy(s => _camp.Courses(s.Plan.Name) * 30 + (s == _sites[_site] && s.Laid > 0 ? -45 : 0) + Flat(s.Quarry - hero) * .5f).First();
+        if (_loose > 0) { _world.Aim(Text, handle: "tarpaulin"); return; } var hero = _world.Hero.Feet; var site = _sites.OrderBy(s => (_camp.Courses(s.Plan.Name) >= 3 ? 90 + _camp.Courses(s.Plan.Name) * 40 : 0) + (s.Laid > 0 ? -45 : 0) + Flat(s.Quarry - hero)).First();
         if (!_carries) _world.Aim(Text, handle: $"cut-{site.Plan.Name}"); else { int best = 0; for (int i = 1; i < site.Spots.Length; i++) if (Flat(site.Spots[i] - hero) < Flat(site.Spots[best] - hero)) best = i; _world.Aim(Text, handle: $"set-{site.Plan.Name}-{best}"); }
     }
     private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);

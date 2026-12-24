@@ -38,12 +38,12 @@ internal sealed class Rope(Vector3[] way, OldOne? other = null) : Role
         if (Holds)
         {
             Aside += -Aside * .1f; float want = _braced ? 0 : forth * ((command.Held & PlayerButtons.Sprint) != 0 ? 2.5f : 1.6f) * (1 - .6f * Gust); _pace += (want - _pace) * .12f; Along = Math.Clamp(Along + _pace * dt, 0, Whole); if (MathF.Abs(_pace) > .3f && _tick % 34 == 0) world.Say("rope", at + new Vector3(0, High, 0), ahead, .5f, "hero", "rope");
-            if (Gust >= 1 && !_braced && beat > 520) { Holds = false; _drift = 3.4f; world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
+            if (Gust >= 1 && !_braced && beat > 520) { Holds = false; _drift = 15; world.Wound(.12f, hero.Eye - right); world.Say("torn", hero.Eye, right, 1, "hero", "rope"); _lost = 0; } else if (!_braced && MathF.Abs(beside) > .75f) { Holds = false; Aside = MathF.Sign(beside) * .5f; world.Say("release", hero.Eye, who: "hero", what: "rope"); }
         }
         else
         {
             _lost++; _drift *= .93f; float speed = 1.3f * (1 - .5f * Gust); Aside += (beside * speed + _drift) * dt; Along = Math.Clamp(Along + forth * speed * dt, 0, Whole); _still = Dot(wish, wish) < .02f ? _still + 1 : 0; if (Gust >= 1 && _still < 20) Aside += .5f * dt; _pace = Length(wish) * speed;
-            if (MathF.Abs(Aside) < .35f && _lost > 50 && (Other is not { } o || MathF.Abs(o - Along) > 2)) { Holds = true; world.Say("grip", hero.Eye, who: "hero", what: "rope"); } if (MathF.Abs(Aside) > 13) { world.Lose("the storm"); return; } if (_lost % 60 == 0 && MathF.Abs(Aside) > 1) world.Needs.Warmth = MathF.Max(.1f, world.Needs.Warmth - .035f);
+            if (MathF.Abs(Aside) < .35f && _lost > 80 && (Other is not { } o || MathF.Abs(o - Along) > 2)) { Holds = true; world.Say("grip", hero.Eye, who: "hero", what: "rope"); } if (MathF.Abs(Aside) > 13) { world.Lose("the storm"); return; } if (_lost % 60 == 0 && MathF.Abs(Aside) > 1) world.Needs.Warmth = MathF.Max(.1f, world.Needs.Warmth - .035f);
         }
         if (_pace > .4f && _tick % 40 == 0) world.Say("step", hero.Feet, Vector3.UnitY, .6f, "hero", "snow");
         Dogs(world); Come(world);
@@ -64,7 +64,7 @@ internal sealed class Rope(Vector3[] way, OldOne? other = null) : Role
         if (Other == null && !Met && Along > Whole * .46f) { Other = MathF.Min(Whole, Along + 13); world.Say("thrum", world.Hero.Eye, who: other.Id, what: "rope"); }
         if (Other is not { } o) return; float far = MathF.Abs(o - Along), beside = MathF.Abs(Aside); bool seen = far < 1.7f && beside < 1.25f, heard = far < 3 && _pace > .5f && beside < 3; _was = o;
         o -= (far < 4 && !Holds && _still > 30 ? .75f : 1.05f) * World.Dt * (_tick % 70 < 45 ? 1.4f : .1f); if (_tick % 70 == 0) world.Say("thrum", On(MathF.Max(0, o)).At + new Vector3(0, High, 0), who: other.Id, what: "rope", strength: Math.Clamp(1.3f - far / 13, .2f, 1));
-        var (at, ahead) = On(MathF.Max(0, o)); other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.45f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 5; Along = MathF.Max(0, Along - 2); }
+        var (at, ahead) = On(MathF.Max(0, o)); other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.6f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 16; Along = MathF.Max(0, Along - 2); }
         Other = o; if (o < Along - 7 || o <= 0 || _hurt) { Other = null; Met = true; other.Act("frozen"); other.Put(world.Level.On(-60, -60), 0); if (!_hurt) world.Know("night.passed"); }
     }
 
