@@ -124,7 +124,7 @@ internal sealed class Burrows : Place
             float soft = .9f * Math.Clamp((p.Y - P.Y - .3f) / .9f, 0, 1), near = MathF.Max(0, soft - MathF.Abs(d - bore)); d = MathF.Min(d, bore) - (soft > 0 ? near * near / (4 * soft) : 0);
         }
         foreach (var fork in Forks) d = MathF.Min(d, Hall(p, fork + new Vector3(0, 2.6f, 0), new(4.2f, 2.6f, 4.2f), 2.4f)); foreach (var (middle, half, round) in Marks.Hollows) d = MathF.Min(d, Hall(p, middle, half, round));
-        return MathF.Min(d, LastHall.Field(p));
+        return MathF.Min(d, LastHall.Up.Field(p));
     }
 
     private static List<Bit>? s_bits;
@@ -173,7 +173,7 @@ internal sealed class Burrows : Place
 
     public override void Lay(World world, Level level)
     {
-        level.Mist = MantisProject.Forks.Mist; Marks.Lay(level); LastHall.Lay(level); level.Later.Enqueue(() => Carve());
+        level.Mist = MantisProject.Forks.Mist; Marks.Lay(level); LastHall.Up.Lay(level); level.Later.Enqueue(() => Carve());
         level.Later.Enqueue(() => { s_solid ??= new([.. Carve().Points], [.. Carve().Order]); level.Solid([RigidShape.Triangles(s_solid)], default, null, Stuff.Polished); });
         level.Zones.Add(new("burrows", To(-12, -16, -150), To(118, 8, -11.4f), "tunnel") { Shelter = 1, Warmer = 14 }); level.Zones.Add(new("polished", P - new Vector3(8, 1, 12), P + new Vector3(8, 8, 12), "cave") { Shelter = 1, Warmer = 12 });
         level.Zones.Add(new("tunnel", P + new Vector3(-3, -1, 11.5f), BlindBirds.Mouth + new Vector3(3, 6, 0), "tunnel") { Shelter = 1, Warmer = 10 });
@@ -190,11 +190,11 @@ internal sealed class Burrows : Place
     private static ShaderMaterial? s_rock;
     /// <summary>Where on a wall something has written with slime, and how far that reaches.</summary>
     public Vector4 Dots { get; set; }
-    private readonly Forks _forks = new(); private readonly Marks _marks = new(); private readonly LastHall _hall = new();
+    private readonly Forks _forks = new(); private readonly Marks _marks = new();
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
-        s_rock = null; _forks.Load(); _marks.Load(); _hall.Load(); var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
+        s_rock = null; _forks.Load(); _marks.Load(); LastHall.Up.Load(); var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
         foreach (var bore in _bores) foreach (float part in bore.Load()) yield return part * .5f; bool Covered(int i) { foreach (var bore in _bores) if (bore.Covers(rock.Points[rock.Order[i]]) && bore.Covers(rock.Points[rock.Order[i + 1]]) && bore.Covers(rock.Points[rock.Order[i + 2]])) return true; return false; }
         for (int i = 0; i < rock.Order.Count; i += 3) { if (Covered(i)) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
@@ -212,7 +212,7 @@ internal sealed class Burrows : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // It leaves fresh slime where it is.
-        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); _hall.Draw(scene, world, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
+        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); LastHall.Up.Draw(scene, world, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
         foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = rock }, One) { Id = "burrow" }); }
     }
 }
