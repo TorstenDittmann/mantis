@@ -179,7 +179,8 @@ public partial class GpuHost
     internal static bool HoldsStill(in Batch batch)
     {
         var mesh = batch.Mesh;
-        if (mesh.Maps?.BaseColor?.Image.Feed != null) return false;
+        // Other clusters may be there with the next frame.
+        if (mesh.Maps?.BaseColor?.Image.Feed != null || batch.Clusters != null) return false;
         if (mesh.Shading?.Shader.Vertex != null) return batch.ShadowMotion is ShadowVertexMotion.Fixed or ShadowVertexMotion.Eye;
         return mesh.Surface != Surface.Foliage || mesh.Maps != null || mesh.Shading != null || mesh.Material != null;
     }

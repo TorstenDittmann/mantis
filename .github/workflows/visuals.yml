@@ -152,6 +152,9 @@ jobs:
       - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
         if: matrix.shard == 'geometry'
         run: dotnet run tests/scan-smoke.cs
+      - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/clusters-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs

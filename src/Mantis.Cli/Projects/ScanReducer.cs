@@ -495,13 +495,14 @@ internal sealed class ScanReducer
             indices[i] = numbers[wedge] - 1;
         }
         return new([.. points], indices, error);
+    }
 
-        static uint Spread(uint v)
-        {
-            v = (v | v << 16) & 0x030000ff;
-            v = (v | v << 8) & 0x0300f00f;
-            v = (v | v << 4) & 0x030c30c3;
-            return (v | v << 2) & 0x09249249;
-        }
+    /// <summary>Two free bits after each of the lowest ten, for the order along a space-filling curve.</summary>
+    internal static uint Spread(uint v)
+    {
+        v = (v | v << 16) & 0x030000ff;
+        v = (v | v << 8) & 0x0300f00f;
+        v = (v | v << 4) & 0x030c30c3;
+        return (v | v << 2) & 0x09249249;
     }
 }
