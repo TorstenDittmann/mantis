@@ -6,7 +6,7 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-// PHYS-01 and PHYS-02. Run every rigid-body stress scene in turn and publish each tick's digest.
+// PHYS-01, PHYS-02 and PHYS-06. Run every rigid-body stress scene in turn and publish each tick's digest and query answers.
 // Halfway through, each scene continues from its own save in a newly built world.
 public sealed class ProjectGame : Game
 {
@@ -41,6 +41,8 @@ public sealed class ProjectGame : Game
             _resumed = RigidStress.Resume(_run.Name, _run.Tick, save);
         }
         else _resumed?.Step();
+        if (_resumed is not null && _run.Tick > _run.Ticks / 2 && _resumed.Answers != _run.Answers)
+            throw new InvalidOperationException($"{_run.Name} answered differently after a restore.");
         if (!_run.IsComplete) return;
         if (_resumed!.World.Digest() != _run.World.Digest()) throw new InvalidOperationException($"{_run.Name} diverged after a restore.");
         _resumed = null;
@@ -62,7 +64,7 @@ public sealed class ProjectGame : Game
     // Every state entry is an object, as recordings require.
     public override JsonObject State => new()
     {
-        ["run"] = new JsonObject { ["scene"] = _run.Name, ["sceneTick"] = _run.Tick, ["digest"] = _run.World.Digest().ToString("x16") },
+        ["run"] = new JsonObject { ["scene"] = _run.Name, ["sceneTick"] = _run.Tick, ["digest"] = _run.World.Digest().ToString("x16"), ["answers"] = _run.Answers.ToString("x16") },
         ["done"] = _done.DeepClone(), ["saves"] = _saves.DeepClone()
     };
 }

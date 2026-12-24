@@ -6,7 +6,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Game loop](projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays
 - [Custom desktop loop](game-loop.md) with raw platform events and a configurable tick rate
-- [Rigid-body physics](physics.md#rigid-bodies) with spheres, convex hulls and compound shapes, plus [hinges, springs and ropes](physics.md#joints) that can break. The same inputs give bit-identical results on desktop and in WebAssembly
+- [Rigid-body physics](physics.md#rigid-bodies) with spheres, capsules, cylinders, convex hulls, compound shapes and fixed triangle meshes, plus [hinges, sliders, welds, motors, springs and ropes](physics.md#joints) that can break. [Queries](physics.md#ask-the-world) and [trigger areas](physics.md#watch-an-area) see every body, and [layers](physics.md#sort-bodies-into-layers) decide what meets. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
 - [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
