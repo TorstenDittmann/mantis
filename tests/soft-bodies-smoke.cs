@@ -1,7 +1,7 @@
 // PHYS-09. Squeeze jelly through a gap, load it, hang it, roll it over terrain, hit it and restore it from a save. The web export must
 // repeat every tick with the same bits. Then look for the drawn bodies and print the cost of a pile of them in WebAssembly.
 // Usage: dotnet run tests/soft-bodies-smoke.cs [-- --out DIR]
-// CI motion: Squeeze, load and drop soft bodies in WebAssembly with the same bits
+// CI physics: Squeeze, load and drop soft bodies in WebAssembly with the same bits
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
