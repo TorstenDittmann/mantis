@@ -210,7 +210,7 @@ public static unsafe partial class Api
         descriptor.MagFilter = info.MagFilter == GPUFilter.Linear ? N.FilterMode.Linear : N.FilterMode.Nearest;
         descriptor.MipmapFilter = info.MipmapMode == GPUSamplerMipmapMode.Linear ? N.MipmapFilterMode.Linear : N.MipmapFilterMode.Nearest;
         descriptor.LodMinClamp = info.MinLod;
-        descriptor.LodMaxClamp = Math.Max(info.MaxLod, info.MinLod); // As in SDL, 0 keeps sampling on the base level.
+        descriptor.LodMaxClamp = Math.Max(info.MaxLod, info.MinLod); // 0 keeps sampling on the base level.
         // Anisotropy requires linear filtering throughout.
         bool linear = info.MinFilter == GPUFilter.Linear && info.MagFilter == GPUFilter.Linear &&
                       info.MipmapMode == GPUSamplerMipmapMode.Linear;
@@ -442,7 +442,7 @@ public static unsafe partial class Api
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
-        // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
+        // Validate the default variant now, so an unsupported pipeline fails at creation.
         var handle = Handle(pipeline);
         // While planning, only the variants that draws ask for are compiled, and later.
         if (owner.Plan.Recording || info.AtFirstDraw) return handle;

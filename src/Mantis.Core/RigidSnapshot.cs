@@ -26,7 +26,7 @@ public sealed partial class RigidWorld
         codec.Value(_bodies.Count);
         codec.Value(Signature(_bodies.Count, false));
         Transfer(codec, CollectionsMarshal.AsSpan(_bodies), CollectionsMarshal.AsSpan(_joints), this);
-        writer.Write(Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
+        writer.Write(Fnv.Of(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
         return stream.ToArray();
     }
 
@@ -38,7 +38,7 @@ public sealed partial class RigidWorld
     /// </summary>
     public void Restore(ReadOnlySpan<byte> save)
     {
-        if (save.Length < 24 || Hash(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..]))
+        if (save.Length < 24 || Fnv.Of(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..]))
             throw new InvalidDataException("The rigid-body save is damaged.");
         using var reader = new BinaryReader(new MemoryStream(save[..^8].ToArray()));
         int version = reader.ReadUInt32() switch
@@ -69,13 +69,6 @@ public sealed partial class RigidWorld
         ListParts();
         Relink();
         _groundSeen = -1;
-    }
-
-    private static ulong Hash(ReadOnlySpan<byte> data)
-    {
-        ulong hash = 14695981039346656037;
-        foreach (byte b in data) hash = (hash ^ b) * 1099511628211;
-        return hash;
     }
 
     // Identifies the settings and the first bodies with their shapes.
@@ -112,7 +105,7 @@ public sealed partial class RigidWorld
             }
             if (b.Trigger) codec.Value(b.Trigger);
         }
-        return Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length));
+        return Fnv.Of(stream.GetBuffer().AsSpan(0, (int)stream.Length));
     }
 
     // One field list for both directions, so a save and its restore cannot disagree. Values that the

@@ -955,7 +955,7 @@ internal sealed class LiveControls : ILiveControls
         _controls.TryAdd("kpenter", ("Jump", PlayerButtons.Jump));
     }
 
-    // Platform key names (SDL scancode names) and browser physical key names describe the same positions.
+    // Platform key names and browser physical key names describe the same positions.
     private static string KeyName(string code) => code switch
     {
         "ShiftLeft" => "lshift", "ShiftRight" => "rshift",
@@ -1016,8 +1016,7 @@ internal sealed class LiveControls : ILiveControls
         return down;
     }
 
-    private static double Stick(double value) => Math.CopySign(
-        Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+    private static double Stick(double value) => InputControls.WithoutDeadZone((float)value);
 
     private void ButtonsChanged()
     {
