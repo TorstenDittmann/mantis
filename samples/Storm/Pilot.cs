@@ -30,7 +30,7 @@ public sealed class Pilot
             return new(LookX: Turn(walker, to), LookY: Tilt(walker, .10f), Held: PlayerButtons.Jump);
         }
         var (bay, side, reach) = Job(game);
-        if (reach != ProjectGame.Reach.Nothing && Vector2.Distance(at, Stand(bay, side, reach)) < 1.6f)
+        if (reach != ProjectGame.Reach.Nothing && Vector2.Distance(at, Stand(at, bay, side, reach)) < 1.6f)
         {
             _since = game.Within == reach ? _since + 1 : 0;
             var look = reach switch { ProjectGame.Reach.Fire => new(Plan.Bay(bay) + 2.4f, 10.7f, 13.5f * side), ProjectGame.Reach.Breaker => Walker.Breaker + new Vector3(0, 1.4f, 3), _ => new Vector3(Plan.Bay(bay), 12.4f, 12 * side) } - walker.Eye;
@@ -38,7 +38,7 @@ public sealed class Pilot
             return new(LookX: Turn(walker, Sea.Angle(look.Z, look.X)), LookY: Tilt(walker, look.Y / MathF.Max(flat, .5f)), Held: PlayerButtons.Interact, Pressed: _since == 1 ? PlayerButtons.Interact : 0);
         }
         _since = 0;
-        return Go(walker, Way(at, Stand(bay, side, reach), now.StruckAt > 0));
+        return Go(walker, Way(at, Stand(at, bay, side, reach), now.StruckAt > 0));
     }
 
     /// <summary>The most urgent work: the breaker, a fire, and then the lashings that are weakest and near.</summary>
@@ -67,7 +67,13 @@ public sealed class Pilot
 
     private static float Far(Vector3 feet, int bay, int side) => MathF.Abs(feet.X - Plan.Bay(bay)) + (feet.Z * side < 0 ? 40 : 0);
 
-    private static Vector2 Stand(int bay, int side, ProjectGame.Reach reach) => reach == ProjectGame.Reach.Breaker ? new(Plan.Bay(5) + 2, -Walk) : new(MathF.Min(Plan.Bay(bay), 61), Walk * side);
+    /// <summary>Where the captain stands for it. Nobody walks into a fire.</summary>
+    private static Vector2 Stand(Vector2 at, int bay, int side, ProjectGame.Reach reach) => reach switch
+    {
+        ProjectGame.Reach.Breaker => new(Plan.Bay(5) + 2, -Walk),
+        ProjectGame.Reach.Fire => new(Math.Clamp(Plan.Bay(bay) + 2.4f + (at.X < Plan.Bay(bay) + 2.4f ? -3.6f : 3.6f), -60, 61), Walk * side),
+        _ => new(MathF.Min(Plan.Bay(bay), 61), Walk * side)
+    };
 
     /// <summary>The next corner on the shortest way over the deck. Fallen containers close the walk at two gaps.</summary>
     public static Vector2 Way(Vector2 at, Vector2 to, bool blocked)

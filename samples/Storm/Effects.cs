@@ -75,27 +75,28 @@ internal sealed class Effects
     private static readonly ImpactEffect Boom = EffectLibrary.Explosion(85, floor: 0).Brighten(Glow), Sparks = EffectLibrary.Sparks(2.2f).Brighten(Glow * 1.6f), Snap = EffectLibrary.Sparks(1.1f).Brighten(Glow * 1.4f);
     private static readonly VisualEffect Fire = EffectLibrary.Fire(17, shadows: false).Brighten(Glow), Oil = EffectLibrary.Fire(9, shadows: false).Brighten(Glow), Smoke = EffectLibrary.Smoke(21, .05f);
     /// <summary>Flames on the deck. The air drags them along with the ship.</summary>
-    private static readonly VisualEffect Deck = new()
+    private static readonly VisualEffect Deck = Blazing(1.05f, 40, true), High = Blazing(1.5f, 42, false);
+    private static VisualEffect Blazing(float size, float rate, bool smoke) => new VisualEffect
     {
         Layers =
         [
-            new(EffectLibrary.Haze(1.5f) with { Drag = 6 }, new(0, 1.6f, 0)),
+            new(EffectLibrary.Haze(size) with { Drag = 6 }, new(0, 1.6f, 0)),
             new(new ParticleEffect
             {
-                Capacity = 90, Rate = 26, Lifetime = new(1.4f, 2.6f), Shape = ParticleShape.Disc, ShapeSize = new(.7f), Spread = .5f, Speed = new(1, 2), Gravity = new(0, 11, 0), Drag = 5.5f, Size = new(1.1f, 1.8f),
+                Capacity = 90, Rate = smoke ? 26 : 6, Lifetime = new(1.4f, 2.6f), Shape = ParticleShape.Disc, ShapeSize = new(.7f), Spread = .5f, Speed = new(1, 2), Gravity = new(0, 11, 0), Drag = 5.5f, Size = new(1.1f, 1.8f),
                 SizeCurve = new(.7f, 1.5f, 2.3f, 3), Opacity = new(0, .5f, .28f, 0), StartColor = new(.05f, .045f, .04f), EndColor = new(.10f, .10f, .10f), Look = ParticleLook.Puff, Erosion = .75f, Billows = 2
             }, new(0, 1.7f, 0)),
-            new(EffectLibrary.Flames(1.5f) with { Capacity = 110, Rate = 52, ShapeSize = new(.7f), Gravity = new(0, 17, 0), Drag = 6.5f, Stretch = .25f }, new(0, .1f, 0)),
-            new(EffectLibrary.Embers(1.6f) with { Drag = 4, Gravity = new(0, 9, 0) }, new(0, .8f, 0))
+            new(EffectLibrary.Flames(size) with { Capacity = 110, Rate = rate, ShapeSize = new(.45f * size), Gravity = new(0, 15, 0), Drag = 7.5f, Stretch = .2f }, new(0, .1f, 0)),
+            new(EffectLibrary.Embers(size) with { Drag = 4, Gravity = new(0, 9, 0) }, new(0, .8f, 0))
         ]
-    };
+    }.Brighten(Glow * .55f);
     /// <summary>Powder from the extinguisher. The wind of this emitter is the way of the jet.</summary>
     private static readonly ParticleEffect Jet = new()
     {
-        Capacity = 160, Rate = 95, Lifetime = new(.5f, .95f), Shape = ParticleShape.Sphere, ShapeSize = new(.05f), Spread = 1, Speed = new(.2f, 1.1f), Drag = 9, Size = new(.16f, .27f), SizeCurve = new(.5f, 2.4f, 4.6f, 6.5f),
-        Opacity = new(.5f, .42f, .22f, 0), StartColor = new(.80f, .84f, .86f), EndColor = new(.72f, .76f, .78f), Look = ParticleLook.Puff, Erosion = .6f, Billows = 1.6f, SoftDistance = .25f
+        Capacity = 170, Rate = 110, Lifetime = new(.45f, .95f), Shape = ParticleShape.Sphere, ShapeSize = new(.04f), Spread = 1, Speed = new(1.5f, 10), Drag = 8, Size = new(.14f, .30f), SizeCurve = new(.4f, 2.6f, 5.5f, 8),
+        Opacity = new(.42f, .40f, .20f, 0), StartColor = new(.52f, .55f, .57f), EndColor = new(.46f, .49f, .50f), Look = ParticleLook.Puff, Erosion = .6f, Billows = 1.6f, SoftDistance = .25f
     };
-    private readonly VisualEmitter?[] _deck = new VisualEmitter?[Fires.Count];
+    private readonly VisualEmitter?[] _deck = new VisualEmitter?[Fires.Count], _high = new VisualEmitter?[Fires.Count];
     private readonly int[] _lit = new int[Fires.Count];
     private ParticleEmitter? _jet;
     private float _jetEnds;
@@ -130,6 +131,7 @@ internal sealed class Effects
             _veils.Clear();
             _fires.Clear();
             Array.Clear(_deck);
+            Array.Clear(_high);
             _jet = null;
             _impacts = new();
             (_take, _seen) = (game.Take, 0);
@@ -162,25 +164,32 @@ internal sealed class Effects
         for (int i = 0; i < Fires.Count; i++)
         {
             ref readonly var fire = ref now.Fires[i];
-            if (fire.Heat > 0 && _lit[i] != fire.At) (_deck[i], _lit[i]) = (new(Deck.Brighten(Glow * .62f), 60 + (uint)i, default, fire.At / 60f), fire.At);
-            if (_deck[i] is not { } flames) continue;
-            if (fire.Heat <= 0) flames.Stop(t);
-            var place = Vector3.Transform(fire.Heat > 0 ? fire.Place : flames.Position, fire.Heat > 0 ? ship : Matrix4x4.Identity);
-            if (fire.Heat > 0) flames.Position = place + going * .13f;
+            if (fire.Heat > 0 && _lit[i] != fire.At) (_deck[i], _lit[i]) = (new(Deck, 60 + (uint)i, default, fire.At / 60f), fire.At);
+            // High flames only while it is hot, so that the powder shows what it does.
+            if (fire.Heat > .40f && _high[i] is null) _high[i] = new(High, 70 + (uint)i, default, t);
+            Flames(ref _deck[i], fire, fire.Heat <= 0, ship);
+            Flames(ref _high[i], fire, fire.Heat < .34f, ship);
+            if (fire.Heat <= 0) continue;
+            Debris(scene, fire, ship, t);
+            lamps.Add(LocalLight.Point(Vector3.Transform(fire.Place + new Vector3(0, 1.5f, .8f * fire.Side), ship), new Vector3(1, .42f, .11f) * ((1.6f + 4.2f * fire.Heat) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
+        }
+        void Flames(ref VisualEmitter? flames, in Fire fire, bool over, in Matrix4x4 ship)
+        {
+            if (flames is null) return;
+            if (over) flames.Stop(t);
+            else flames.Position = Vector3.Transform(fire.Place, ship) + going * .13f;
             flames.Wind = going + wind * .10f;
-            if (t < flames.Start) continue;
-            if (flames.Finished(t)) { _deck[i] = null; continue; }
+            if (t < flames.Start) return;
+            if (flames.Finished(t)) { flames = null; return; }
             flames.Advance(t);
             flames.Draw(scene);
-            if (fire.Heat > 0) Debris(scene, fire, ship, t);
-            if (fire.Heat > 0) lamps.Add(LocalLight.Point(place + new Vector3(0, 1.5f, 0), new Vector3(1, .42f, .11f) * ((5 + 8 * fire.Heat) * (1 + .17f * Sin(t * 11.3f + i) + .12f * Sin(t * 17.9f + 2 * i))), 22) with { Scatter = .6f });
         }
         if (now.Spraying && _jet is null) _jet = new(Jet, 77, eye, t);
         if (_jet is null) return;
         var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY));
         if (now.Spraying)
         {
-            _jet.Position = eye + look * .75f + right * .24f - Vector3.UnitY * .42f + going * .1f;
+            _jet.Position = eye + look * 1.1f + right * .30f - Vector3.UnitY * .55f + going * .1f;
             _jetEnds = t;
         }
         else if (_jet.Stopped is null) _jet.Stop(t);
@@ -201,7 +210,7 @@ internal sealed class Effects
             var size = new Vector3(.25f + .6f * a, .05f + .12f * b, .18f + .35f * c);
             var place = Matrix4x4.CreateFromYawPitchRoll(a * 6, .5f * (b - .5f), .7f * (c - .5f)) * Matrix4x4.CreateTranslation(fire.Place + new Vector3((b - .5f) * 1.7f, .1f * i, (c - .5f) * 1.1f)) * ship;
             black[i] = new(Matrix4x4.CreateScale(size) * place, new(.02f, .018f, .017f, 1));
-            hot[i] = new(Matrix4x4.CreateScale(size * new Vector3(.9f, .5f, 1.03f)) * place, new(new Vector3(2.6f, .62f, .10f) * ((.4f + .6f * fire.Heat) * (.8f + .2f * Sin(t * 7 + i * 2))), 1));
+            hot[i] = new(Matrix4x4.CreateScale(size * new Vector3(.9f, .5f, 1.03f)) * place, new(new Vector3(1.15f, .20f, .025f) * ((.25f + .75f * fire.Heat) * (.8f + .2f * Sin(t * 7 + i * 2))), 1));
         }
         scene.Batches.Add(new(_chunk, black) { Passes = RenderPass.Color });
         scene.Batches.Add(new(_bar, hot) { Passes = RenderPass.Color });

@@ -12,7 +12,8 @@ vec3 lamps(vec3 p, vec3 eye, float shade) {
         light += flood.x * vec3(1., .93, .82) * 4.6 / (1. + dot(mast, mast) / 260.) * (.45 + .55 * shade);
         // A row of lamps on both sides lights the walk under the stacks and the water that comes over the rail.
         float across = abs(dot(off, vec2(-hull.w, hull.z))) - 13.4, high = p.y - hulltop.x - hulltop.y * along - hulltop.z * dot(off, vec2(-hull.w, hull.z)) - 2.1;
-        light += flood.x * vec3(1., .82, .60) * 3.6 / (1. + (across * across + high * high) * .32) * smoothstep(-64., -56., along) * smoothstep(72., 60., along);
+        float near = across * across + high * high;
+        light += flood.x * vec3(1., .82, .60) * (3.4 / (1. + near * .32) + .95 / (1. + near * .035)) * smoothstep(-64., -56., along) * smoothstep(72., 60., along);
         light += flood.x * vec3(1., .82, .60) * .95 * smoothstep(-66., -40., along) * smoothstep(210., 40., along) * shade;
     }
     if (flood.y > 0.) {
@@ -101,7 +102,8 @@ void vertex(inout Vertex v, VertexInput i) {
     float size = mix(mix(.62, 1.15, smoothstep(.05, .45, closed)) * (.70 + .75 * h2) * mix(1., i.instance.y, smoothstep(.1, .5, closed)), 6.5, mist) * big;
     float pull = 1. + min(fast * .065, 1.7) * (1. - closed * .6) * (1. - mist);
     float show = smoothstep(.02, .10, closed) * i.instance.w;
-    if (show <= .004) size = 0.;
+    // Water right before the eye would hide everything, so only a few drops of it fly by.
+    if (show <= .004 || fract(h2 * 7.13 + h1) > smoothstep(1., 10., far) * .92 + .08) size = 0.;
     v.position = middle + (across * i.local.x + along * (i.local.y * pull)) * size;
     v.normal = along;
     if (size <= 0.) {
@@ -150,13 +152,13 @@ void unlit(inout Unlit u, SurfaceInput i) {
         t1 = min(t1, max(ka, kb));
     } else if (at0 > front) discard;
     if (t1 <= t0) discard;
-    const int STEPS = 12;
+    const int STEPS = 14;
     float leap = (t1 - t0) / float(STEPS), left = 1.;
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + i.time * 7.31);
     vec3 round, haze, behind, strike, sum = vec3(0.);
     weather(d, round, haze, behind, strike);
     for (int n = 0; n < STEPS && left > .02; n++) {
-        float at = t0 + (float(n) + jitter) * leap;
+        float at = t0 + (float(n) + .25 + .5 * jitter) * leap;
         vec3 p = eye + d * at;
         float dense = veil(p, from, t, how, seed);
         if (dense < .0015) continue;

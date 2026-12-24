@@ -2,7 +2,7 @@
 
 [Water](../../docs/water.md) · [Weather](../../docs/weather.md) · [Rigid bodies](../../docs/physics.md#rigid-bodies) · [Surface shaders](../../docs/surface-shaders.md) · [Test](../../tests/storm-smoke.cs)
 
-[![Lightning strikes ahead of a container ship at night, seen from the bridge](../../docs/storm.jpg)](View.cs)
+[![A container ship falls into a wave at night while another one breaks over her side](../../docs/storm.jpg)](View.cs)
 
 [Play it in the browser](https://insightful-wave-f9f9.yeet.page), which needs WebGPU.
 
@@ -13,11 +13,11 @@ The ship tears at her lashings. The plan of the stacks at the top shows which on
 | Minute | What happens |
 | --- | --- |
 | 0:38 | One single wave shows on the radar, 15 m high. She turns into it |
-| 1:12 | Containers float in the water ahead |
-| 1:48 | The tanker Arcturus blows up. Burning pieces rain on the deck and eat through the lashings |
-| 2:35 | Three waterspouts wander across the course and pull at the stacks |
-| 3:40 | Lightning hits the mast. No light and no rudder, and fallen stacks block the walk. Find your way between the bays by torchlight and close the breaker |
-| 4:30 | A cut cable burns, and a second wall of water comes, higher than the first |
+| 1:13 | Containers float in the water ahead |
+| 1:49 | The tanker Arcturus blows up. Burning pieces rain on the deck and eat through the lashings |
+| 2:36 | Three waterspouts wander across the course and pull at the stacks |
+| 3:46 | Lightning hits the mast. No light and no rudder, and fallen stacks block the walk. Find your way between the bays by torchlight and close the breaker |
+| 4:08 | A cut cable burns, and soon a second wall of water comes, higher than the first |
 | 6:08 | The harbour lights of North Haven, before dawn |
 
 The times are those of the demo, which plays the bundled replay in 23,615 ticks and brings 362 containers.
@@ -74,7 +74,7 @@ Too many waves without a hand on the rail, an empty deck and a ship that drifts 
 
 **Water that hits.** Two impacts were computed as real fluid: a wave that runs into the side of the ship and up the stacks, and a bow that falls into a crest. [splash.cpp](Art/splash.cpp) follows up to four million particles of water around the hull with the FLIP method. [splash.py](Art/splash.py) keeps the paths of 24,576 pieces of each one in a picture, with the light that reaches them through the rest of the water. [Splash.cs](Splash.cs) and [spray.glsl](Art/spray.glsl) play them back on the graphics card. Every piece is a clump of torn water that closes to foam near the hull and tears into drops in the air. [Game.cs](Game.cs) marks the place, the time and the force of each hit, and the picture follows from these numbers alone, so any frame can be the first one. On deck [swell.glsl](Art/swell.glsl) lifts the sea over the rail, breaks it on the walkway and drains it, and [glass.glsl](Art/glass.glsl) lets the water run over the windows and the captain's eyes.
 
-**Sound.** [sounds.py](Art/sounds.py) mixes 84 sounds and an orchestra score from CC0 recordings, and [Sounds.cs](Sounds.cs) plays them. The bridge has its own wind, rain and sea, muffled and with the hum of the ship, and the deck has them in the open. A close thunder or a slam pushes everything else down for a moment. The score has three layers that follow the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
+**Sound.** [sounds.py](Art/sounds.py) mixes 92 sounds and an orchestra score from CC0 recordings, and [Sounds.cs](Sounds.cs) plays them. The bridge has its own wind, rain and sea, muffled and with the hum of the ship, and the deck has them in the open. A close thunder or a slam pushes everything else down for a moment. The score has three layers that follow the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
 
 **Assets.** Scripts in [Art/](Art) build the ship, the bridge, the containers and the harbour from scanned CC0 surfaces and models, and its sounds from CC0 recordings. See [ASSETS.md](ASSETS.md).
 

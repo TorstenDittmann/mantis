@@ -93,9 +93,18 @@ void vertex(inout Vertex v, VertexInput i) {
         float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * smoothstep(76.2, 77.2, aboard.x);
         float over = v.position.y - deck;
         float run = clamp(over, 0., aboard.x > 77. ? 3.5 : 1.3) * exp(-side * (aboard.x > 77. ? .10 : .85));
+        // A crest that is much higher than the bow buries it.
+        if (aboard.x > 77.) run = mix(run, over, smoothstep(2.2, 5.5, over));
         v.position.y = min(v.position.y, deck + mix(-2.5, run, smoothstep(.2, 1.1, over)));
         v.normal = mix(vec3(0., 1., 0.), normalize(v.normal), .3);
         broken = max(broken, over > 0. ? .50 : 0.);
+    }
+    else if (hulltop.w > 0. && side > -14.) {
+        // A wave that stands over the rail leans on the ship like a hill, not like a wall: what is higher is in the air by now.
+        float hill = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + .7 - .62 * side + 24. * (smoothstep(64., 80., aboard.x) + smoothstep(-90., -106., aboard.x));
+        float much = smoothstep(-1.6, 1.6, v.position.y - hill), way = aboard.y < 0. ? -1. : 1.;
+        v.position.y = mix(v.position.y, hill, much) - 1.6 * much * (1. - much) * .6;
+        v.normal = normalize(mix(normalize(v.normal), normalize(vec3(.62 * hull.w * way, 1., -.62 * hull.z * way)), much * .8));
     }
     if (hulltop.w > 0.) {
         // White water along the hull, torn up by the bow, and the wake that she leaves.

@@ -630,6 +630,48 @@ def small(i):
     return peak(fade(m.room("bridge", .4).x, .001, .5), .85)
 
 
+@sound("winch-1", "winch-2", "winch-3")
+def winch(i):
+    """One throw of the ratchet that tightens a lashing: two teeth of thick steel, and the strap that creaks behind them."""
+    m = Mix(.9)
+    for k, at in enumerate((0, .105 + .012 * i)):
+        m.add(tone(hit(340577, .19, [.66, .72, .62][i], (i + k) % 3, .003, .85), (60, 6), (250, 5), (1500, 1), (5000, 0), (12000, -4)), at, .85 - .2 * k, -.1 + .2 * k)
+        m.add(tone(hit(249159, .16, .6, 2 + i * 3 + k, .003, .8, .12), (200, 0), (2000, 4), (9000, 0)), at + .008, .32, .25)
+        m.add(low(hit(400866, .4, 1.5, i), 420), at, .30)
+    m.add(tone(cut(399449, [.6, 1.7, 2.8][i], .45, .62, .05, .3), (120, -10), (500, 2), (3000, -4)), .03, .22, -.3)
+    return warm(peak(fade(m.room("sea", .12).x, .001, .35)) * 1.1)
+
+
+@sound("latch-1", "latch-2")
+def latch(i):
+    """The lashing is tight: the lever snaps home, and the chain takes up the load."""
+    m = Mix(1.6)
+    m.add(tone(hit(340583, 1.2, [1.25, 1.12][i], i, .003, .7), (60, 5), (300, 3), (3000, 0), (9000, -3)), 0, .75)
+    m.add(tone(hit(340577, .26, .5, i, .003, .85), (80, 6), (600, 3), (6000, 0)), .012, .7, .15).add(low(hit(187767, 1.2, 1.2), 240), 0, .55)
+    m.add(die(high(hit(340493, 1.2, [1.1, 1.25][i], i, fall=.8), 400), 1), .05, .25, -.35).add(tone(cut(399449, [.3, 1.3][i], .7, .5, .06, .5), (120, -8), (500, 2), (3000, -5)), .10, .26, .3)
+    return warm(peak(fade(m.room("sea", .20).x, .001, .6)) * 1.15)
+
+
+@sound("jet")
+def jet(_):
+    """The extinguisher: powder under pressure, with the shove of a hose behind it."""
+    n = 7
+    a = loop_tone(bed("jet", [(155516, .5, 3.2, 1), (155516, 4.6, 6.4, .9), (155516, 8.4, 10.6, 1)], n, 1.4), (150, 0), (500, 4), (1500, 5), (4000, 2), (9000, -1), (15000, -7))
+    b = loop_tone(bed("hose", [(371839, 5, 6.3, 1, .7), (371839, 9.6, 11.2, 1, .7)], n, 1.2), (60, 0), (200, 5), (800, 0), (4000, -8))
+    m = Mix(n, True).add(swell(a, "j", .25, 4), gain=1).add(swell(b, "k", .35, 4), gain=.7)
+    return level(warm(m.x * 1.8), .12)
+
+
+@sound("flare-1", "flare-2")
+def flare(i):
+    """Something burning comes down on the deck: a thud of steel and a rush of flame."""
+    m = Mix(3.2)
+    m.add(hit(209772, 1.8, [.7, .82][i]), 0, .7).add(low(hit(187767, 2.4, .6), 160), 0, .7)
+    m.add(tone(hit([340632, 340566][i], 1.4, .6, i, fall=.7), (60, 2), (3000, 0), (9000, -6)), .02, .45, .25)
+    m.add(tone(die(cut(328391, [7.4, 11.2][i], 2.6, .62, .12, 1.4), 3.4, .1), (50, 4), (200, 6), (900, 2), (5000, -4)), .04, 1.0, -.1)
+    return warm(peak(fade(m.room("sea", .25).x, .002, 1.2)) * 1.3)
+
+
 @sound("snap-1", "snap-2", "snap-3")
 def snap(i):
     """A lashing breaks: a shot, and steel that whips over steel."""

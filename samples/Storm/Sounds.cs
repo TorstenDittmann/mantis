@@ -81,9 +81,9 @@ public sealed partial class ProjectGame
             case "wall": return new(Clips.Pick("warning"), now.Ship.World(new(-68, 40, 0)), .40f, 90, 600) { Priority = 9, LowPass = Outside ? 0 : 1500 };
             case "radio": return new(Any("squelch"), null, .22f, Group: AudioGroup.Dialogue) { Priority = 9 };
             case "door": return new(Clips.Pick("door"), null, .8f) { Priority = 7 };
-            case "winch": return new(Any("clank"), null, .42f, Pitch: 1.05f + .3f * Clamp01(now.Winch / Pull)) { Priority = 5 };
-            case "fast": return new(Any("bang"), null, .34f, Pitch: 1.35f) { Priority = 6 };
-            case "ignite": return new(Any("bang"), Now.Ship.World(new(Plan.Bay(int.Parse(item.ObjectId!.AsSpan(4)) - 1), 13, 13 * Side)), .75f, 40, 300, Pitch: .75f) { Priority = 6, LowPass = dull };
+            case "winch": return new(Any("winch"), null, .62f, Pitch: .94f + .16f * Clamp01(now.Winch / Pull)) { Priority = 5 };
+            case "fast": return new(Any("latch"), null, .70f, Pitch: vary) { Priority = 6 };
+            case "ignite": return new(Any("flare"), Now.Ship.World(new(Plan.Bay(int.Parse(item.ObjectId!.AsSpan(4)) - 1), 13, 13 * Side)), .85f, 40, 300, Pitch: vary) { Priority = 6, LowPass = dull };
             case "hit": return new(Any("bang"), null, .8f, Pitch: .8f) { Priority = 9 };
             case "step": return new(Any(item.ObjectId == "deck" ? "deck" : "floor"), null, item.ObjectId == "deck" ? .40f : .30f, Pitch: .9f + .2f * Plan.Chance((int)(now.Walker.Stride * 2), 7));
             case "power": return new(Clips.Pick("power"), null, .9f) { Priority = 9 };
@@ -173,7 +173,7 @@ public sealed partial class ProjectGame
         for (int i = 0; i < Fires.Count; i++)
             if (now.Fires[i].Heat > 0) loops.Add($"deck fire {i}", new(Clips.Pick("fire"), now.Ship.World(now.Fires[i].Place), (.45f + .5f * now.Fires[i].Heat) * under, 7, 70, AudioGroup.Ambience, 1.1f) { LowPass = outside ? 0 : 1200, StartOffset = 3 * i });
         // The jet of the extinguisher.
-        if (now.Spraying) loops.Add("jet", new(Clips.Pick("rain"), null, .62f, Group: AudioGroup.Ambience, Pitch: 1.6f));
+        if (now.Spraying) loops.Add("jet", new(Clips.Pick("jet"), null, .60f, Group: AudioGroup.Ambience));
         if (now.Stage == Stage.Spouts)
         {
             float near = 9999;
@@ -207,9 +207,9 @@ public sealed partial class ProjectGame
     {
         private static readonly Dictionary<string, Lazy<SoundClip[]>> Kinds = new (string Kind, int Count)[]
         {
-            ("gale", 0), ("whistle", 0), ("windows", 0), ("rain", 0), ("sea", 0), ("wall", 0), ("groan", 0), ("creak", 0), ("rigging", 0), ("engine", 0), ("fire", 0), ("bell", 0), ("alarm", 0), ("beeps", 0),
+            ("gale", 0), ("whistle", 0), ("windows", 0), ("rain", 0), ("sea", 0), ("wall", 0), ("groan", 0), ("creak", 0), ("rigging", 0), ("engine", 0), ("fire", 0), ("jet", 0), ("bell", 0), ("alarm", 0), ("beeps", 0),
             ("score-dark", 0), ("score-pulse", 0), ("score-hope", 0), ("strike", 0), ("blast", 0), ("door", 0), ("power", 0), ("horn", 0), ("warning", 0),
-            ("crack", 5), ("crash", 4), ("roll", 4), ("slam", 4), ("under", 4), ("pane", 3), ("slap", 4), ("sweep", 2), ("splash", 3), ("rattle", 3), ("clink", 2), ("tap", 2), ("clank", 2), ("snap", 3),
+            ("crack", 5), ("crash", 4), ("roll", 4), ("slam", 4), ("under", 4), ("pane", 3), ("slap", 4), ("sweep", 2), ("splash", 3), ("rattle", 3), ("clink", 2), ("tap", 2), ("clank", 2), ("snap", 3), ("winch", 3), ("latch", 2), ("flare", 2),
             ("bang", 4), ("hull", 2), ("deck", 4), ("floor", 4), ("squelch", 2)
         }.ToDictionary(s => s.Kind, s => new Lazy<SoundClip[]>(() => s.Count == 0 ? [Read(s.Kind)] : [.. Enumerable.Range(1, s.Count).Select(i => Read($"{s.Kind}-{i}"))]));
 

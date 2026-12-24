@@ -231,7 +231,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         vec3 to = lamp.xyz - i.position;
         float far = length(to);
         vec3 l = to / far, tint = s == 0 ? vec3(1., .97, .90) : vec3(1., .38, .10);
-        float power = s == 0 ? lamp.w * 1.6 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(-l, searchway.xyz)) / (1. + far * far * 2.0e-5) : lamp.w * 1.5 / (1. + far * far * 9e-5);
+        float power = s == 0 ? lamp.w * .62 * smoothstep(searchway.w, 1. - (1. - searchway.w) * .3, dot(-l, searchway.xyz)) / (1. + far * far * 2.0e-5) : lamp.w * 1.5 / (1. + far * far * 9e-5);
         if (power < .0004) continue;
         onFoam += power * tint * (.18 + .82 * max(dot(bump, l), 0.));
         float e = max(dot(fine, normalize(l + v)), 0.), spread = max(rough * rough, .012);
@@ -242,7 +242,9 @@ void unlit(inout Unlit u, SurfaceInput i) {
         float along = dot(off, hull.zw), beside = abs(dot(off, vec2(-hull.w, hull.z)));
         float near = length(vec2(max(abs(along + 5.) - 70., 0.), max(beside - 15., 0.)));
         float spill = flood.x * exp(-near / 17.);
-        onFoam += spill * vec3(1., .72, .42);
+        // They hang under the stacks, so the water that leans on the ship catches them and the rest lies in shade.
+        vec3 inward = normalize(vec3(hull.w, .45, -hull.z) * vec3(sign(dot(off, vec2(-hull.w, hull.z))), 1., sign(dot(off, vec2(-hull.w, hull.z)))));
+        onFoam += spill * vec3(1., .72, .42) * (.16 + .60 * max(dot(bump, inward), 0.)) * (.55 + .75 * fd.r * fa.a);
         water += spill * vec3(.05, .048, .034);
     }
     vec3 c = mix(water, vec3(.80, .85, .86) * onFoam, white);

@@ -35,7 +35,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
                 float before = t0;
                 for (int n = 0; n < STEPS; n++) {
                     // Short steps near the eye.
-                    float k = (float(n) + 1.) / float(STEPS), next = t0 + (t1 - t0) * k * k, at = mix(before, next, jitter);
+                    float k = (float(n) + 1.) / float(STEPS), next = t0 + (t1 - t0) * k * k, at = mix(before, next, .3 + .4 * jitter);
                     vec3 p = eye + d * at;
                     float curtain = texture(billows, (p + vec3(9., 6., -2.) * t) * vec3(.011, .006, .011)).r * .7 + texture(billows, (p + vec3(14., 9., -3.) * t) * vec3(.05, .021, .05)).g * .6;
                     sum += vec3(.96, .97, 1.) * shaft(p) * (.12 + 2.2 * curtain * curtain) * (next - before) * exp(-at * .0055) * .00026;

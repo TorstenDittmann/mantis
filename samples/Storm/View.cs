@@ -166,7 +166,7 @@ internal sealed class View
     {
         ref readonly var now = ref game.Now;
         var p = pose.Position;
-        var way = now.Ship.Way;
+        var way = Vector2.Normalize(Vector2.Lerp(game.Before.Ship.Way, now.Ship.Way, blend));
         Vector3 ahead = new(way.X, 0, way.Y), side = new(-way.Y, 0, way.X);
         var seas = sea;
         // Cameras outside stay above the water.
@@ -207,7 +207,8 @@ internal sealed class View
         Vector3 to = new(Cos(pitch) * Cos(yaw), Sin(pitch), Cos(pitch) * Sin(yaw));
         var forward = Vector3.TransformNormal(to, at);
         // Every pull at the lashings goes through the body.
-        if (now.Winch > 0) forward = Vector3.Normalize(forward - new Vector3(0, .035f * Pow(Abs(Sin(now.Winch * 4 * PI)), 3), 0));
+        static float Pull(float winch) => .035f * Pow(Abs(Sin(winch * 4 * PI)), 3);
+        forward = Vector3.Normalize(forward - new Vector3(0, float.Lerp(Pull(game.Before.Winch), Pull(now.Winch), blend), 0));
         // The body takes up part of the roll.
         var up = Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, at), Vector3.UnitY, .15f));
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
