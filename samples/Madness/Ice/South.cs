@@ -1,0 +1,61 @@
+using System.Numerics;
+using Mantis.Core;
+
+namespace MantisProject;
+
+/// <summary>
+/// Where everything lies in chapter 1, in metres. North is -Z. The sea is at height zero, the beach begins at z -36, and behind it stands the ice
+/// barrier, two hundred feet high. A gully leads up through it. Erebus rises over the right hand end of it.
+/// </summary>
+internal static class South
+{
+    /// <summary>The middle of the brig, which lies with her bow to the left, and the place beside her where the boat waits.</summary>
+    public static readonly Vector3 Brig = new(10, 0, 262), Launch = new(4, 0, 246);
+    public const float Top = 61, Front = -128;
+    /// <summary>The way through the ice for a boat, and half its width at each point. Below three metres the oars must come in.</summary>
+    public static readonly Vector3[] Lead =
+    [
+        new(4, 6, 246), new(-3, 6, 224), new(-12, 4.6f, 204), new(-13, 2.9f, 190), new(-4, 5.4f, 172), new(12, 5.2f, 154), new(16, 2.8f, 138), new(10, 6.5f, 118),
+        new(-6, 8.5f, 98), new(-12, 6, 78), new(-7, 2.8f, 62), new(2, 6.5f, 42), new(5, 9, 18), new(1, 12, -8), new(0, 14, -34),
+    ];
+    public static readonly Vector3 Landing = new(0, .5f, -40);
+
+    public static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+
+    /// <summary>The nearest point of the lead: its distance, half the width of the water there, and how far along it is, counted in points.</summary>
+    public static (float Far, float Half, float Along) Find(float x, float z)
+    {
+        var best = (Far: float.MaxValue, Half: 0f, Along: 0f);
+        for (int i = 1; i < Lead.Length; i++)
+        {
+            Vector3 a = Lead[i - 1], b = Lead[i]; float dx = b.X - a.X, dz = b.Z - a.Z, t = Math.Clamp(((x - a.X) * dx + (z - a.Z) * dz) / (dx * dx + dz * dz), 0, 1), ex = a.X + dx * t - x, ez = a.Z + dz * t - z, far = MathF.Sqrt(ex * ex + ez * ez);
+            if (far < best.Far) best = (far, a.Y + (b.Y - a.Y) * t, i - 1 + t);
+        }
+        return best;
+    }
+    public static Vector3 At(float along) { int i = Math.Clamp((int)along, 0, Lead.Length - 2); var p = Exact.Lerp(Lead[i], Lead[i + 1], Math.Clamp(along - i, 0, 1)); return p with { Y = 0 }; }
+    /// <summary>The nearest point of the lead a few metres further on.</summary>
+    public static Vector3 Ahead(Vector3 at, float metres)
+    {
+        float along = Find(at.X, at.Z).Along; while (metres > 0 && along < Lead.Length - 1.001f) { int i = (int)along; Vector3 a = Lead[i], b = Lead[i + 1]; float leg = MathF.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z)), left = (1 - (along - i)) * leg; if (left > metres) { along += metres / leg; metres = 0; } else { metres -= left; along = i + 1; } }
+        return At(along);
+    }
+
+    // ---- The land
+
+    /// <summary>The foot of the barrier for a place along the coast. Left of the beach the sea reaches it.</summary>
+    public static float Edge(float x) => Front + 9 * SeededNoise.Value(x / 47, 3) + 5 * SeededNoise.Value(x / 17, 4) - 7 + 62 * Smooth(-90, -260, x) + 20 * Smooth(120, 420, x);
+    /// <summary>Half the width of the gully in the barrier, and where its middle is.</summary>
+    public static (float Middle, float Half) Gully(float z) => (6 * MathF.Sin(z * .017f) - 1, 15 + 7 * Smooth(-150, -380, z) + 3 * SeededNoise.Value(z / 13, 5));
+    public static float Slope(float z) => 2.4f + (Top - 2.4f) * MathF.Pow(Smooth(-108, -424, z), .92f);
+    public static float Height(float x, float z)
+    {
+        // The beach is a strip of black gravel. To the right the volcano's foot comes down to the sea.
+        float beach = -15 + 6 * Smooth(110, 30, z) + 9.6f * Smooth(12, -38, z - 26 * Smooth(-60, -180, x) + 14 * Smooth(70, 200, x)) + 2.2f * Smooth(-44, -112, z), rough = .5f * SeededNoise.Fractal(new Vector2(x, z) / 9, 3, 8), rock = Smooth(130, 520, x) * (70 * SeededNoise.Fractal(new Vector2(x, z) / 160, 4, 9) + 30) * Smooth(30, -120, z);
+        float low = beach + rough * Smooth(-4, 1, beach) + rock, edge = Edge(x); if (z > edge - 1.5f) return low;
+        var (middle, half) = Gully(z); float inside = 1 - Smooth(half - 1, half + 1.5f, MathF.Abs(x - middle)), top = Plateau(x, z);
+        return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
+    }
+    /// <summary>The top of the barrier: a plain of wind-packed snow that rises slowly inland.</summary>
+    public static float Plateau(float x, float z) => Top + 1.6f * (SeededNoise.Fractal(new Vector2(x, z) / 70, 3, 11) - .5f) + 6 * Smooth(-400, -1400, z);
+}
