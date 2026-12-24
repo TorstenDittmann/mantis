@@ -31,7 +31,7 @@ internal sealed class Lamp(OldOne body) : Role
     private Vector3 On(float along, float across) => body.Feet + new Vector3(across, 1.72f - across * across * .6f, -along);
     public Vector3 Part(int i) => On(Parts[i].X, Parts[i].Y);
 
-    public override void Begin(World world) { var at = body.Feet + new Vector3(1.45f, 2.0f, .35f); world.Hero.Eye = at; world.Hero.Pitch = -.6; world.Hero.Yaw = -Math.PI / 2; _hand = at; }
+    public override void Begin(World world) { var at = body.Feet + new Vector3(1.38f, 2.13f, .35f); world.Hero.Eye = at; world.Hero.Pitch = -.6; world.Hero.Yaw = -Math.PI / 2; _hand = at; }
     /// <summary>How well a place is lit, from 0 to 1.</summary>
     public float Light(World world, Vector3 at) { var way = at - world.Hero.Eye; float n = Length(way), fit = Dot(way, world.Hero.Forward) / n; return Math.Clamp((fit - .952f) / .03f, 0, 1) * Math.Clamp(Flame * 2.2f, 0, 1); }
 
@@ -48,6 +48,8 @@ internal sealed class Lamp(OldOne body) : Role
             Since++; if (Since == 1) world.Say("stir", Part(Stirs), Vector3.UnitY, .5f + Share * .5f, body.Id, "flesh"); if (Since > 14 && !pumps && Light(world, Part(Stirs)) > .3f) { Seen++; world.Say("seen", Part(Stirs), Vector3.UnitY, 1, body.Id); if (Seen == 1) world.Speak(Lines04.Flinch); Still(world); } else if (Since > 120) Still(world);
         }
         else if (--_next <= 0 && Share < .93f) { int part = (Moves * 2 + 1) % Parts.Length; for (int i = 0; i < Parts.Length && Light(world, Part(part)) > 0; i++) part = (part + 1) % Parts.Length; (Stirs, Since) = (part, 0); Moves++; }
+        // While he looks away or down at the pump, something leans on the roof. The player only ever finds the mark.
+        if (Share > .5f && CampGround.Of(world) is { Marked: false } camp && new Vector3(Plan.Lab.X - 1.3f, body.Feet.Y + 2.5f, Plan.Lab.Z - .95f) - world.Hero.Eye is var there && (pumps && Flame > .3f || Dot(there, world.Hero.Forward) < .74f * Length(there))) { camp.Marked = true; world.Say("creak", world.Hero.Eye + there, who: "tent", what: "cloth"); }
         if (Share >= 1) world.Be(new Walk());
     }
     private void Still(World world) { Stirs = -1; _next = (int)(60 * (9.5f - 4 * Share)); }
@@ -56,7 +58,7 @@ internal sealed class Lamp(OldOne body) : Role
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat; var ahead = sight.Forward; _hand = sight.Eye + ahead * .25f + new Vector3(0, -.12f, 0);
-        sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (26 * power), 7, ahead, .10f, .42f, shadows: true));
+        sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (10 * power), 7, ahead, .03f, .52f, shadows: true));
     }
     public override IEnumerable<(string, string)> Prompts(World world) { if (Flame < .4f) yield return ("interact", "Pump the lamp"); else if (Share < .06f) yield return ("look", "Hold the light where Lake cuts"); }
     public override PlayerCommand Guide(World world) => Walk.Toward(world, Stirs >= 0 && Since > 25 && Seen < 3 ? Part(Stirs) : Cut) with { Held = Flame < .2f || _pumps && Flame < .95f ? Pump(true) : Pump(false) };
