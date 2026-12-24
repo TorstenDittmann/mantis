@@ -102,10 +102,10 @@ internal sealed class Level(Place[] places)
         var way = Exact.Turn(Vector3.UnitY, -turn); _greys.Add(new((low + high) / 2, (high - low) / 2, way, Shade(stuff))); return Solid([RigidShape.Box((high - low) / 2)], (low + high) / 2, way, stuff);
     }
     /// <summary>A stand-in for a slope from one point up to another, as wide as given. The points lie on its surface.</summary>
-    public int Ramp(Vector3 from, Vector3 to, float wide, Stuff stuff = Stuff.Stone, float thick = .4f)
+    public int Ramp(Vector3 from, Vector3 to, float wide, Stuff stuff = Stuff.Stone, float thick = .4f, bool drawn = true)
     {
         var way = to - from; float flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z), length = way.Length(); var turn = Quaternion.Normalize(Exact.Mul(Exact.Turn(Vector3.UnitY, MathF.Atan2(-way.X, -way.Z)), Exact.Turn(Vector3.UnitX, MathF.Atan2(way.Y, flat))));
-        var at = (from + to) / 2 - Exact.Rotate(Vector3.UnitY, turn) * (thick / 2); var half = new Vector3(wide / 2, thick / 2, length / 2); _greys.Add(new(at, half, turn, Shade(stuff))); return Solid([RigidShape.Box(half)], at, turn, stuff);
+        var at = (from + to) / 2 - Exact.Rotate(Vector3.UnitY, turn) * (thick / 2); var half = new Vector3(wide / 2, thick / 2, length / 2); if (drawn) _greys.Add(new(at, half, turn, Shade(stuff))); return Solid([RigidShape.Box(half)], at, turn, stuff);
     }
     /// <summary>Four walls, a floor and a roof around an empty room, as stand-ins, with doors as gaps in the north and the south wall.</summary>
     public void Room(Vector3 low, Vector3 high, Stuff stuff, float northDoor = 0, float southDoor = 0, float doorHigh = 3, bool roof = true, float thick = .6f)
