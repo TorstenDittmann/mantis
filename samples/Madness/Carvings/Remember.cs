@@ -19,6 +19,8 @@ internal sealed class Remember(string history, Vector3? wall = null) : Role
     private Part _part; private int _ticks; private readonly List<Being> _others = []; private Vector3 _feet, _eye, _spot, _normal; private double _yaw, _toward; private bool _lit; private string? _held; private Air _air; private History? _game; private Passage _way;
     public string Which => history;
     public History? Game => _game;
+    /// <summary>Whether the hall is gone. The ears need it.</summary>
+    public bool Inside => _part == Part.Inside;
 
     public override void Begin(World world)
     {
