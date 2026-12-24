@@ -58,6 +58,14 @@ void surface(inout Surface s, SurfaceInput i) {
         // Slime fills the pores. Far away the scales melt together and make the hide duller instead of glittering.
         float px1 = max(length(ux), length(uy)) * grain, melt = smoothstep(.0012, .008, px1); g *= deep * (1. - .55 * film) * (1. - .55 * melt); n = normalize(n + tu * g.x + tv * g.y); rough = sqrt(rough * rough + .055 * film + .10 * melt);
     }
+    // ---- Holes in the hide, with blood that runs down from them. It is dark green and thick.
+    if (t < .5) for (int w = 0; w < 4; w++) {
+        float hole = i.data[w]; if (hole < 1.) continue; float around = uv.x / 3. - (floor(hole) - 1.) / 254.; around -= floor(around + .5); vec2 off = vec2(around * 2.6, uv.y - fract(hole) * 2.); if (abs(off.x) > .16 || off.y > .12) continue;
+        float a = atan(off.y, off.x), torn = .75 + .55 * noise2(vec2(a * 2.2 + hole, 3.)) + .25 * noise2(vec2(a * 7., hole)), r = length(off) / (.021 * torn), inside = 1. - smoothstep(.75, 1., r), rim = exp(-pow((r - 1.25) / .30, 2.));
+        // Three streams of different lengths, that wander along the creases.
+        float runs = 0.; for (int k = 0; k < 3; k++) { float seed = hole * 3.7 + float(k) * 5.1, far = .16 + .50 * hash21(vec2(floor(seed), 2.)), x = off.x - (float(k) - 1.) * .016 - .022 * (noise2(vec2(uv.y * 9., seed)) - .5) - .012 * (noise2(vec2(uv.y * 31., seed)) - .5), wide = mix(.0095, .0035, clamp(-off.y / far, 0., 1.)); runs = max(runs, (1. - smoothstep(wide * .6, wide, abs(x))) * step(off.y, 0.) * (1. - smoothstep(far * .93, far, -off.y))); }
+        float smear = (1. - smoothstep(1., 3.4, r + 1.2 * noise2(uv * 60.))) * .8, blood = max(max(runs, smear), rim * .7); c = mix(c, vec3(.010, .042, .016) * (.7 + .6 * d1.r), blood); rough = mix(rough, .13, blood); c = mix(c, vec3(.004, .014, .007), inside); rough = mix(rough, .10, inside); c += rim * (1. - inside) * vec3(.035, .040, .030) * d1.r; through *= 1. - blood;
+    }
     // ---- Frost settles on what looks up, and in the pores
     float ice = clamp(i.instance.x, 0., 1.); if (ice > 0.) { float lies = smoothstep(1.16 - ice * .55, 1.42 - ice * .55, .55 * fine + .38 * (n.y * .5 + .5) + .30 * d1.r + .25 * broad); c = mix(c, vec3(.52, .58, .63) * (.7 + .5 * d1.r), lies * .85); rough = mix(rough, .62, lies); through *= 1. - lies; }
     s.baseColor = c; s.normal = n; s.roughness = clamp(rough, .12, .95); s.metallic = 0.; s.occlusion = mix(.25, 1., open) * (1. - .35 * hollow); s.specular = mix(1., .45, hollow);
