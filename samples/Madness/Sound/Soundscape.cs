@@ -44,9 +44,10 @@ internal sealed class Soundscape
         var sounds = Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
         foreach (var sound in sounds)
         {
-            float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family; if (sound.Rest > 0) { string key = sound.Alone ? family : family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
+            float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family == "man_hurt" && cue.Who == "hero" && Voices.Self(world) == "gedney" && Takes.Has("gedney_hurt") ? "gedney_hurt" : sound.Family; if (sound.Rest > 0) { string key = sound.Alone ? family : family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
             if (_takes.Next(family) is not { } take) { if (Log != null && _missing.Add(family)) Console.Error.WriteLine($"[sound] no recording of {family}"); continue; }
-            Start(world, sound, take.Clip, take.Chance, cue.At, cue.Strength, cue.Who == "hero");
+            // A storm eats what comes back from the hills.
+            var kept = family.StartsWith("tail") && world.Air.Deep < .5f ? sound with { Volume = sound.Volume * Math.Clamp(1.25f - world.Air.Wind.Length() / 24, .12f, 1) } : sound; Start(world, kept, take.Clip, take.Chance, cue.At, cue.Strength, cue.Who == "hero");
             if (Log == "log" && cue.Name != "step") Console.Error.WriteLine($"[sound] {_tick / 60f:F2} {cue.Name}:{cue.What} -> {family}");
         }
     }

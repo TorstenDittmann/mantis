@@ -73,7 +73,7 @@ internal static class Airframe
     private static Vector3 Roof(float u, float z) { float t = (z + 4.84f) / 1.99f; return new(u * (.93f + .16f * MathF.Min(1, t * 1.4f)), 1.02f + .10f * t + .05f * (1 - u * u) - .10f * MathF.Pow(MathF.Abs(u), 7), z - .10f * (1 - u * u) * (1 - t)); }
     /// <summary>The corners of the glass on the right side: base and head of the middle post, of the corner post, of the side post and of the back.</summary>
     public static readonly Vector3 A0 = new(0, .25f, -5.50f), A1 = new(0, 1.07f, -4.95f), B0 = new(.97f, .24f, -5.18f), B1 = new(.92f, .98f, -4.84f), C0 = new(1.05f, .24f, -4.02f), C1 = new(1.05f, 1.0f, -4.02f), D0 = new(1.08f, .24f, -2.92f), D1 = new(1.08f, 1.02f, -2.92f);
-    private static readonly (Vector3, Vector3, float)[] Frame = [(A0, A1, .018f), (B0, B1, .026f), (C0, C1, .020f), (D0, D1, .022f), (A0, B0, .022f), (A1, B1, .022f), (B0, C0, .022f), (B1, C1, .020f), (C0, D0, .022f), (C1, D1, .020f)];
+    public static readonly (Vector3, Vector3, float)[] Frame = [(A0, A1, .018f), (B0, B1, .026f), (C0, C1, .020f), (D0, D1, .022f), (A0, B0, .022f), (A1, B1, .022f), (B0, C0, .022f), (B1, C1, .020f), (C0, D0, .022f), (C1, D1, .020f)];
 
     /// <summary>Thickness and height of the wing at a place from -1 (left end) to 1 and from its front edge 0 to its back edge 1.</summary>
     private static Vector3 Foil(float span, float around)
@@ -125,7 +125,9 @@ internal static class Airframe
             smith.Box(Metal.Smooth, at + way * .485f - new Vector3(.03f), at + way * .485f + new Vector3(.03f), .01f, .4f, .4f); foreach (float s in (float[])[-1, 1]) smith.Rod(Metal.Iron, at + way * .21f + side * s * .03f + new Vector3(0, 0, -.12f), at + way * .48f + side * s * .045f + new Vector3(0, 0, -.07f), .008f, 6, .7f);
             smith.Pipe(Metal.Burnt, [at + way * .44f + new Vector3(0, 0, -.06f), at + way * .47f + new Vector3(0, 0, -.16f), at + way * .53f + new Vector3(0, 0, -.18f)], .026f, 8, .5f); smith.Pipe(Metal.Brass, [at + way * .24f + side * .05f + new Vector3(0, 0, .05f), at + way * .4f + side * .09f + new Vector3(0, 0, .03f), at + way * .45f + side * .05f], .005f, 5);
         }
-        smith.Pipe(Metal.Burnt, [.. Enumerable.Range(0, 16).Select(k => new Vector3(.54f * MathF.Cos(k * MathF.PI / 8), .54f * MathF.Sin(k * MathF.PI / 8), .12f))], .042f, 10, .4f, 0, true); smith.Pipe(Metal.Burnt, [new(.38f, -.38f, .12f), new(.46f, -.46f, .35f), new(.45f, -.47f, 1.0f), new(.45f, -.48f, 1.5f)], .045f, 12, .5f);
+        // A ring of sheet around the cylinders keeps the snow off and guides the air.
+        smith.Lathe(Metal.Smooth, new(0, 0, -.13f), Vector3.UnitZ, [new(.574f, .05f), new(.574f, .012f), new(.584f, -.004f), new(.597f, -.008f), new(.610f, .004f), new(.622f, .05f), new(.624f, .12f), new(.616f, .22f), new(.602f, .30f), new(.598f, .30f), new(.600f, .22f), new(.590f, .12f), new(.574f, .05f)], 56, .25f); for (int k = 0; k < 9; k++) { float a = (k + .5f) * MathF.Tau / 9; var way = new Vector3(MathF.Sin(a), MathF.Cos(a), 0); smith.Rod(Metal.Iron, way * .30f + new Vector3(0, 0, .14f), way * .595f + new Vector3(0, 0, .06f), .009f, 6, .5f); smith.Lathe(Metal.Iron, way * .620f + new Vector3(0, 0, -.02f), way, [new(.011f, 0), new(.009f, .006f), new(0, .007f)], 8, .8f); }
+        smith.Pipe(Metal.Burnt, [.. Enumerable.Range(0, 16).Select(k => new Vector3(.54f * MathF.Cos(k * MathF.PI / 8), .54f * MathF.Sin(k * MathF.PI / 8), .13f))], .034f, 12, 0, 0, true); smith.Pipe(Metal.Burnt, [new(.38f, -.38f, .12f), new(.46f, -.46f, .35f), new(.45f, -.47f, 1.0f), new(.45f, -.48f, 1.5f)], .045f, 12, .5f);
         if (!pod) return;
         smith.Lathe(Metal.Smooth, new(0, 0, .46f), Vector3.UnitZ, [new(0, 0), new(.40f, 0), new(.44f, .05f), new(.46f, .4f), new(.45f, .9f), new(.38f, 1.4f), new(.24f, 1.95f), new(.08f, 2.4f), new(0, 2.45f)], 28, .1f, 0); smith.Rod(Metal.Brass, new(0, .44f, 1.0f), new(0, .49f, 1.0f), .05f, 12);
     }
@@ -170,12 +172,14 @@ internal static class Airframe
     }
 
     /// <summary>All panes. In a wreck most of the cockpit's are gone.</summary>
+    /// <summary>A place on the glass before the pilot, from the middle post (0) to the left (1) and from the sill (0) up.</summary>
+    public static Vector3 Pane(float u, float v) { Vector3 M(Vector3 p) => p with { X = -p.X }; return Vector3.Lerp(Vector3.Lerp(A0, M(B0), u), Vector3.Lerp(A1, M(B1), u), v); }
     public static Mesh Glass(ShaderMaterial look, bool broken = false, bool cockpit = true)
     {
         var points = new List<Vertex>(); var corners = new List<uint>();
         void Pane(Vector3 a, Vector3 b, Vector3 c, Vector3 d, bool front)
         {
-            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? 1 : .3f, 1);
+            float w = Vector3.Distance(a, b), h = Vector3.Distance(a, d); var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (Vector3.Dot(n, (a + c) / 2 - new Vector3(0, 0, -4)) < 0) n = -n; uint f = (uint)points.Count; const int Cells = 6; var paint = new Vector4(MathF.Min(1, w / 2), MathF.Min(1, h / 2), front ? a.X == 0 && b.X < 0 ? 1 : .8f : .3f, 1);
             for (int y = 0; y <= Cells; y++) for (int x = 0; x <= Cells; x++) { float u = x / (float)Cells, v = y / (float)Cells; points.Add(new(Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(d, c, u), v), n, paint, new(u, v))); }
             for (uint y = 0; y < Cells; y++) for (uint x = 0; x < Cells; x++) { uint k = f + y * (Cells + 1) + x; corners.AddRange([k, k + 1, k + Cells + 2, k, k + Cells + 2, k + Cells + 1]); }
         }
