@@ -16,7 +16,6 @@ internal readonly record struct Target(Grip Kind, int Index = -1)
 
 public sealed partial class ProjectGame
 {
-    internal readonly Dictionary<string, Vector3> Spots = [];
     internal Target Aimed;
 
     private ReadOnlySpan<PhysicsBox> Boxes => CollectionsMarshal.AsSpan(_solids);
@@ -24,9 +23,9 @@ public sealed partial class ProjectGame
     /// <summary>Tell the ears and the eyes that something happened at a place.</summary>
     internal void Say(string kind, string id, Vector3 at, string? reason = null)
     {
-        Spots[id] = at;
         Emit(new(kind, id, reason));
         Speak(kind, id);
+        Voice(kind, id, at, reason);
     }
 
     /// <summary>Collect what stops feet now.</summary>

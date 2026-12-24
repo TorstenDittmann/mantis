@@ -104,6 +104,9 @@ public sealed partial class ProjectGame : CommandGame
         Hunter.Lock(Doors);
         Creature = new();
         _seenHints.Clear();
+        _heard.Clear();
+        _takes.Reset();
+        _beat = _tense = _hunt = _roam = _fear = 0;
         _caught = _lock = _hidden = _runTicks = _snuffed = _thrown = 0;
         (_line, _lineAt, _firstRun) = ("", -9999, 0);
         Held = null;
@@ -141,6 +144,7 @@ public sealed partial class ProjectGame : CommandGame
     {
         _yaw = command.AbsoluteLook ? command.LookX : _yaw + command.LookX * (_phase is Phase.Play ? 1 : 0);
         _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY * (_phase is Phase.Play ? 1 : 0), -1.35, 1.35);
+        _heard.Clear();
         _eyeBefore = _eye;
         _leanBefore = _lean;
         foreach (var item in Items) item.Before = item.Now;
@@ -308,8 +312,7 @@ public sealed partial class ProjectGame : CommandGame
         // Old boards give one away now and then.
         if (floor == "wood" && !_crouched && _dice.Next(9) == 0) { Say("creak", "floor", _motor.Feet); loud *= 1.35f; }
         Sound(_motor.Feet, loud, true);
-        Emit(new(_crouched ? "creep" : speed > 2.6f ? "run" : "step", "player", floor));
-        Spots["player"] = _motor.Feet;
+        Say(_crouched ? "creep" : speed > 2.6f ? "run" : "step", "player", _motor.Feet, floor);
     }
 
     // ---- What it can sense
