@@ -245,12 +245,12 @@ internal sealed class Interface
     private void Escaped(ProjectGame game)
     {
         float t = game.PhaseTicks / 60f + (game.Phase == Phase.Escaped ? 7 : 0), h = _hud.Height;
-        Middle("Morning", h * .16f, 34, Fade(Bone, (t - 3.2f) / 1.6f));
         if (game.Phase != Phase.Escaped) return;
+        Middle("Morning", h * .16f, 34, Fade(Bone, (t - 7.6f) / 1.4f));
         int seconds = game.PlayTicks / 60;
         string caught = game.CaughtTimes switch { 0 when game.Wounds == 0 => "It never laid a hand on you.", 0 => "It had you by the sleeve, and you tore loose.", 1 => "It found you once.", 2 => "It found you twice.", var n => $"It found you {n} times." };
-        Middle($"You were in the house for {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}.", h * .42f, 8.5f, Fade(Bone, t - 7.4f), true);
-        Middle(caught, h * .50f, 8.5f, Fade(Bone, t - 8.2f), true);
-        Middle($"You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")} and threw {game.Throws} {(game.Throws == 1 ? "thing" : "things")}.", h * .58f, 8.5f, Fade(Bone, t - 9), true);
+        Middle($"You were in the house for {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}.", h * .42f, 8.5f, Fade(Bone, t - 8.8f), true);
+        Middle(caught, h * .50f, 8.5f, Fade(Bone, t - 9.6f), true);
+        Middle($"You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")} and threw {game.Throws} {(game.Throws == 1 ? "thing" : "things")}.", h * .58f, 8.5f, Fade(Bone, t - 10.4f), true);
     }
 }

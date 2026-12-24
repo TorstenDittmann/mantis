@@ -192,6 +192,7 @@ public sealed partial class ProjectGame
         door.Goal = 1;
         door.Speed = .012f;
         Say("freed", "front", door.Middle);
+        Held = null;
         Hunter.Dawn();
         Enter(Phase.Escaping);
     }
@@ -294,7 +295,7 @@ public sealed partial class ProjectGame
         var grip = held.Plan.Model switch { "pan" => Turn(Vector3.UnitX, .5), "book" => Mul(Turn(Vector3.UnitY, 1.2), Turn(Vector3.UnitZ, .3)), _ => Turn(Vector3.UnitY, -.5) };
         var turn = Mul(view, grip);
         float sway = MathF.Abs(_step % 1 - .5f) * .02f;
-        var target = Eye + Rotate(new Vector3(.27f, -.27f + sway, -.52f), view) - Rotate(held.Middle, turn);
+        var target = Eye + Rotate(new Vector3(.36f, -.36f + sway, -.66f), view) - Rotate(held.Middle, turn);
         var middle = target + Rotate(Rotate(body.CenterOfMass - body.Position, Back(body.Orientation)), turn);
         var off = middle - body.CenterOfMass;
         if (Length(off) > .9f)

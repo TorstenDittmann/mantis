@@ -147,8 +147,8 @@ public sealed partial class ProjectGame : CommandGame
 
     protected override void OnCommand(PlayerCommand command)
     {
-        _yaw = command.AbsoluteLook ? command.LookX : _yaw + command.LookX * (_phase is Phase.Play ? 1 : 0);
-        _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY * (_phase is Phase.Play ? 1 : 0), -1.35, 1.35);
+        if (_phase != Phase.Escaping) _yaw = command.AbsoluteLook ? command.LookX : _yaw + command.LookX * (_phase is Phase.Play ? 1 : 0);
+        if (_phase != Phase.Escaping) _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY * (_phase is Phase.Play ? 1 : 0), -1.35, 1.35);
         _heard.Clear();
         _eyeBefore = _eye;
         _leanBefore = _lean;
@@ -378,7 +378,7 @@ public sealed partial class ProjectGame : CommandGame
     // ---- State
 
     private static double Q(float v) => Math.Round(v, 3);
-    private static JsonArray P(Vector3 v) => [Q(v.X), Q(v.Y), Q(v.Z)];
+    private static JsonArray P(Vector3 v) => new(Q(v.X), Q(v.Y), Q(v.Z));
 
     public override JsonObject State => new()
     {

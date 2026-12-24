@@ -98,7 +98,7 @@ internal sealed class View
     private readonly (Mesh[] Parts, DynamicInstances Place)[] _items, _lamps;
     private readonly (Mesh Wood, Mesh Brass, DynamicInstances Place)[] _doors;
     private readonly (Mesh Mesh, DynamicInstances Place)[] _keys;
-    private readonly (Mesh Mesh, DynamicInstances Place, Vector3 At)[] _trees;
+    private readonly (Mesh Mesh, Mesh Shade, DynamicInstances Place, Vector3 At)[] _trees;
     private readonly Mesh _flame, _shards, _rope, _sky, _morning;
     private readonly Mesh[] _chandelier;
     private readonly DynamicInstances _flames = new(96), _pieces = new(48), _ropes = new(2), _hanging = new(1), _dome = new(1);
@@ -114,11 +114,13 @@ internal sealed class View
         var m = new Joiner(5);
         Mansion.Build(m);
         _light.Add(m.Plain());
+        var casters = new List<(Zone Zone, bool Large, Matrix4x4 Place, Mesh Mesh)>();
         foreach (var (zone, stuff, mesh) in m.Finish())
         {
             // Walls and floors throw their shadows as plain boxes.
             bool flat = stuff is Stuff.Paper or Stuff.Plaster or Stuff.Parquet or Stuff.Boards or Stuff.Tiles or Stuff.Slab or Stuff.Soil or Stuff.Soot;
-            foreach (var part in zone == Zone.Hall && !flat ? Split(mesh) : [mesh]) _rooms[(int)zone].Add(Still(part, Identity) with { Passes = stuff == Stuff.Pane ? RenderPass.Transparent : flat ? RenderPass.Color : RenderPass.Both, Id = $"{zone}-{stuff}".ToLowerInvariant() });
+            if (!flat && stuff != Stuff.Pane) casters.Add((zone, stuff != Stuff.Book, Identity, mesh));
+            foreach (var part in zone == Zone.Hall && !flat ? Split(mesh) : [mesh]) _rooms[(int)zone].Add(Still(part, Identity) with { Passes = stuff == Stuff.Pane ? RenderPass.Transparent : RenderPass.Color, Id = $"{zone}-{stuff}".ToLowerInvariant() });
         }
         foreach (var (min, max, y, tone) in Carpets.All) Carpet(min, max, y, tone);
         float run = House.StairFoot - House.StairTop, up = House.Upper - House.Landing;
@@ -128,12 +130,13 @@ internal sealed class View
         foreach (var piece in Furnishing.All)
             foreach (var mesh in Scenes.Load(piece.Model))
             {
-                // The moon does not need the shadow of every cup.
                 var extent = piece.Size.Max - piece.Size.Min;
-                var batch = Still(mesh, piece.Place) with { Id = piece.Model, ShadowCascades = MathF.Max(extent.X, extent.Y) * piece.Scale > .75f ? Batch.AllCascades : 0 };
+                var batch = Still(mesh, piece.Place) with { Id = piece.Model, Passes = RenderPass.Color };
                 _rooms[(int)piece.Zone].Add(batch);
+                casters.Add((piece.Zone, MathF.Max(extent.X, extent.Y) * piece.Scale > .75f, piece.Place, mesh));
                 if (piece.Bulk == Bulk.Block && MathF.Max(piece.Size.Max.X - piece.Size.Min.X, piece.Size.Max.Y) > 1 && mesh.IndexCount < 24000) _light.Add(batch);
             }
+        Shadows(casters);
         var shell = new Joiner(1);
         foreach (var box in (ReadOnlySpan<PhysicsBox>)[.. House.Masonry, .. House.Slabs[2..]]) shell.Box(Stuff.Soot, box.Min, box.Max, Vector3.One);
         shell.Box(Stuff.Soot, new(-1.68f, 0, -.8f), new(1.68f, 1.2f, .0f), Vector3.One);
@@ -153,7 +156,7 @@ internal sealed class View
         _keys = [.. Enumerable.Range(0, 3).Select(i => (Mansion.Key(m, i), new DynamicInstances(1)))];
         // They stand beyond the reach of every lamp, so their sway redraws only the shadows of the moon.
         _trees = [.. new (int Seed, Vector3 At)[] { (8, new(-4.2f, 0, -18.6f)), (3, new(-15.5f, 0, -18)), (5, new(-25, 0, -9)), (11, new(-26, 0, 2)), (6, new(5, 0, -18.5f)), (9, new(25, 0, 5)), (4, new(-10, 0, 18.5f)), (7, new(9.5f, 0, 18)) }
-            .Select(t => (Mansion.Tree(m, t.Seed), new DynamicInstances(1), t.At))];
+            .Select(t => (Tree: Mansion.Tree(m, t.Seed), t.At)).ToArray().AsParallel().AsOrdered().Select(t => (t.Tree, MeshReducer.ShadowProxy(t.Tree, .3f, .03f), new DynamicInstances(1), t.At))];
         _chandelier = Scenes.Load("chandelier");
         _candles = [.. Enumerable.Range(0, 18).Select(i => i < 6 ? new Vector3(.512f * Cos(i * Tau / 6), .1f, .512f * Sin(i * Tau / 6)) : new Vector3(.77f * Cos((i + .5f) * Tau / 12), -.07f, .77f * Sin((i + .5f) * Tau / 12)))];
 
@@ -185,6 +188,27 @@ internal sealed class View
 
     private static ParticleEmitter[] Fire() => [new(EffectLibrary.Flames(.42f), 3, new(13.68f, .2f, 2.75f), 0), new(EffectLibrary.Embers(.4f), 5, new(13.68f, .25f, 2.75f), 0)];
     private static Batch Still(Mesh mesh, Matrix4x4 place) => new(mesh, [new(place, Vector4.One)]) { StaticTransforms = true };
+
+    /// <summary>
+    /// The furniture of a room throws its shadows as one plain mesh with a sixth of the triangles. The moon does not
+    /// need the shadow of every cup, so small things have a mesh of their own that only the lamps see.
+    /// </summary>
+    private void Shadows(List<(Zone Zone, bool Large, Matrix4x4 Place, Mesh Mesh)> casters)
+    {
+        var plain = casters.Select(c => c.Mesh).Distinct().AsParallel().ToDictionary(m => m, m => MeshReducer.ShadowProxy(m, m.IndexCount > 1800 ? .16f : 1, .02f));
+        foreach (var group in casters.GroupBy(c => (c.Zone, c.Large)))
+        {
+            var vertices = new List<Vertex>();
+            var indices = new List<uint>();
+            foreach (var (_, _, place, mesh) in group)
+            {
+                uint first = (uint)vertices.Count;
+                foreach (var v in plain[mesh].Vertices) vertices.Add(v with { Position = Vector3.Transform(v.Position, place) });
+                foreach (uint i in plain[mesh].Indices) indices.Add(first + i);
+            }
+            _rooms[(int)group.Key.Zone].Add(Still(new([.. vertices], [.. indices]), Identity) with { Passes = RenderPass.Shadow, Id = "shadows", ShadowCascades = group.Key.Large ? Batch.AllCascades : 0 });
+        }
+    }
 
     /// <summary>Cut a mesh into eighths, so that a lamp redraws only the part it reaches.</summary>
     private static IEnumerable<Mesh> Split(Mesh mesh) => mesh.Indices.Chunk(3).GroupBy(t =>
@@ -289,8 +313,8 @@ internal sealed class View
         _scene.SunLight = Vector3.Lerp(new Vector3(.34f, .5f, .82f) * .9f, new Vector3(.72f, .84f, 1) * 9, flash);
         if (day > 0) _scene.SunLight = new Vector3(1, .62f, .34f) * 4.2f * day;
         _scene.SunShadows = new() { Cascades = 2, Distance = 20, Resolution = 2048, Softness = .03f, ContactLength = .1f, CasterReach = 40 };
-        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + .9f * day) : new(_night, Intensity: 4 + 40 * flash);
-        _scene.HdrExposure = 2.3f;
+        _scene.Environment = day > 0 ? new(_dawn, Intensity: .1f + .7f * day) : new(_night, Intensity: 4 + 40 * flash);
+        _scene.HdrExposure = float.Lerp(2.3f, .8f, day);
         _scene.AmbientOcclusion = new(.45f, 1.2f) { HalfResolution = true };
         _scene.Bloom = new(1.6f, .35f, .65f);
         _scene.Temporal = new(.9f);
@@ -298,7 +322,7 @@ internal sealed class View
         _scene.ReflectionProbes[0] = _inside with { Intensity = .5f };
         _scene.Atmosphere = new()
         {
-            Density = .012f, Falloff = .05f, Ambient = Vector3.Lerp(new Vector3(.006f, .008f, .012f) * (1 + 20 * flash), new(.16f, .13f, .12f), day), SunIntensity = 1.6f, LocalLights = .12f, Distance = 28, Anisotropy = .5f, HalfResolution = true
+            Density = .012f, Falloff = .05f, Ambient = Vector3.Lerp(new Vector3(.006f, .008f, .012f) * (1 + 20 * flash), new(.03f, .028f, .03f), day), SunIntensity = float.Lerp(1.6f, .3f, day), LocalLights = .12f, Distance = 28, Anisotropy = .5f, HalfResolution = true
         };
 
         _scene.Weather = new()
@@ -319,15 +343,16 @@ internal sealed class View
                     if (game.Closet < 0 || batch.Id != (game.Closet == 0 ? "wardrobe" : "cabinet")) batches.Add(batch);
         _dome[0] = new(Identity, new(new Vector3(day > 0 ? .15f + .85f * day : 1 + 5 * flash), 1));
         batches.Add(_dome.Bind(day > 0 ? _morning : _sky, RenderPass.Color) with { Id = "sky" });
-        foreach (var (mesh, place, at) in _trees)
+        foreach (var (mesh, shade, place, at) in _trees)
         {
             float sway = .008f * Sin(seconds * .9f + at.X) + .005f * Sin(seconds * 2.3f + at.Z);
             place[0] = new(CreateScale(1.35f) * CreateRotationZ(sway) * CreateRotationX(sway * .7f) * CreateTranslation(at), Vector4.One);
-            batches.Add(place.Bind(mesh) with { Id = "tree" });
+            batches.Add(place.Bind(mesh, RenderPass.Color) with { Id = "tree" });
+            batches.Add(place.Bind(shade, RenderPass.Shadow) with { Id = "tree" });
         }
         Doors(game, blend, batches);
         Things(game, blend, batches);
-        Lamps(game, eye, seconds, batches);
+        Lamps(game, eye, Vector3.Normalize(camera.Eye - camera.Target), seconds, batches);
         Hang(game, blend, batches);
         if (all > 0)
         {
@@ -417,7 +442,8 @@ internal sealed class View
             if (!_seen[(int)House.At(now.At + new Vector3(0, .1f, 0))]) continue;
             var (parts, place) = _items[i];
             place[0] = new(now.Matrix, Vector4.One);
-            foreach (var mesh in parts) batches.Add(place.Bind(mesh) with { Id = item.Name });
+            // What a hand holds sways with every step. Its shadow would redraw every lamp for nothing.
+            foreach (var mesh in parts) batches.Add(place.Bind(mesh, item == game.Held ? RenderPass.Color : RenderPass.Both) with { Id = item.Name });
         }
         for (int i = 0; i < game.Keys.Length; i++)
         {
@@ -442,7 +468,7 @@ internal sealed class View
 
     private readonly List<(float Weight, LocalLight Light)> _sources = [];
 
-    private void Lamps(ProjectGame game, Vector3 eye, float seconds, List<Batch> batches)
+    private void Lamps(ProjectGame game, Vector3 eye, Vector3 back, float seconds, List<Batch> batches)
     {
         _sources.Clear();
         int count = 0;
@@ -485,7 +511,7 @@ internal sealed class View
         var lights = new List<LocalLight>();
         for (int i = 0; i < Math.Min(8, _sources.Count); i++) lights.Add(_sources[i].Light);
         // Eyes that are used to the dark make out what is close.
-        lights.Add(LocalLight.Point(eye + new Vector3(0, .1f, 0), new Vector3(.5f, .62f, .8f) * .42f, 10) with { Scatter = 0, Specular = 0 });
+        lights.Add(LocalLight.Point(eye + new Vector3(0, .5f, 0) + back * 1.5f, new Vector3(.5f, .62f, .8f) * (game.Closet >= 0 ? .06f : .5f), 11) with { Scatter = 0, Specular = 0 });
         _scene.LocalLights = [.. lights];
     }
 
