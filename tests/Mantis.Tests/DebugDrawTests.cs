@@ -169,6 +169,35 @@ public sealed class DebugDrawTests
     }
 
     [Fact]
+    public void EveryRigidShapeKindShowsItsOwnOutline()
+    {
+        int Lines(RigidShape shape, out DebugShape[] lines, bool trigger = false)
+        {
+            var world = new RigidWorld();
+            if (trigger) world.AddTrigger([shape], new(0, 5, 0)); else world.Add(RigidMotion.Static, [shape], new(0, 5, 0));
+            var draw = new DebugDraw(DebugLayers.Colliders);
+            draw.BeginFrame();
+            draw.World(world);
+            draw.EndFrame();
+            lines = draw.Shapes.ToArray();
+            return draw.Count;
+        }
+        Lines(RigidShape.Sphere(.5f), out var ball);
+        Assert.Equal(1, ball.Max(s => s.A.Y) - ball.Min(s => s.A.Y), 3);
+        Lines(RigidShape.Capsule(1, .5f), out var capsule);
+        Assert.Equal(3, capsule.Max(s => s.A.Y) - capsule.Min(s => s.A.Y), 3);
+        // On its side, a capsule is as tall as its ball.
+        Lines(RigidShape.Capsule(1, .5f, rotation: Quaternion.CreateFromAxisAngle(Vector3.UnitZ, MathF.PI / 2)), out var lying);
+        Assert.Equal(1, lying.Max(s => s.A.Y) - lying.Min(s => s.A.Y), 3);
+        Assert.Equal(12, Lines(RigidShape.Box(new(1)), out var box));
+        // Two triangles of a square share one of six edges.
+        var mesh = new TriangleMesh([new(0, 0, 0), new(0, 0, 1), new(1, 0, 1), new(1, 0, 0)], [0, 1, 2, 0, 2, 3]);
+        Assert.Equal(5, Lines(RigidShape.Triangles(mesh), out _));
+        Lines(RigidShape.Box(new(1)), out var area, trigger: true);
+        Assert.NotEqual(box[0].Color, area[0].Color);
+    }
+
+    [Fact]
     public void ShapesLiveForTheirTicksAndFrames()
     {
         var draw = new DebugDraw();

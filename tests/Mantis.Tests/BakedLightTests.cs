@@ -135,6 +135,26 @@ public sealed class BakedLightTests
     }
 
     [Fact]
+    public void LampsBounceWithTheirLayersFalloffAndArea()
+    {
+        var room = Room();
+        float Bounced(params LocalLight[] lamps)
+        {
+            var bake = new LightBake("room") { Sun = LowSun, Samples = 64, TexelsPerMeter = 4, LocalLights = lamps }.Add(room);
+            return Sum(Surface(LightBaker.Bake(bake).Item1, room[0], new(1, 0, 0), Vector3.UnitY));
+        }
+        // Below the ceiling, far enough from the walls to be more than one unit away.
+        var lamp = LocalLight.Point(new(2, 1.25f, 0), new(3), 8);
+        var panel = LocalLight.Area(lamp.Position, lamp.Intensity, lamp.Range, Vector3.UnitX, .2f, .2f);
+        float dark = Bounced(), lit = Bounced(lamp), away = Bounced(panel with { Direction = -Vector3.UnitY, Up = Vector3.UnitZ });
+        Assert.True(lit > dark + .05f, $"{dark} {lit}");
+        Assert.Equal(dark, Bounced(lamp with { Layers = 2 }));
+        Assert.True(Bounced(lamp with { Falloff = 0 }) > 1.2f * lit);
+        Assert.InRange(Bounced(panel), dark + .01f, .9f * lit);
+        Assert.InRange(away, dark + .01f, .9f * lit);
+    }
+
+    [Fact]
     public void SunThroughADoorBringsTheRoomsColorBack()
     {
         var room = Room(door: true);
