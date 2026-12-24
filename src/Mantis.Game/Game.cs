@@ -134,7 +134,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
     /// <summary>
     /// Builds what the first picture needs, one step at a time, and yields how much is done from 0 to 1. Hosts run it
     /// while the game loads and keep their window and loading bar alive between the steps, so aim for less than 50 ms
-    /// each. Tools and captures skip it, so <see cref="Draw(bool, float, float)"/> still has to build whatever is missing.
+    /// each. While you wait for something, such as a group of assets that downloads, yield the same number again.
+    /// Tools and captures skip it, so <see cref="Draw(bool, float, float)"/> still has to build whatever is missing.
     /// Leave the simulation alone here. See docs/pipeline-cache.md.
     /// </summary>
     public virtual IEnumerable<float> Loading() => [];

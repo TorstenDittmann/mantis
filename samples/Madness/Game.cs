@@ -71,19 +71,19 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Aftermath _aftermath = new();
     private readonly Burning _burning = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
-    // The chapter whose places are built, and the rest of the work.
-    private Level? _built; private IEnumerator<float>? _work;
+    // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
+    private Level? _built; private IEnumerator<float>? _work; private bool _builds;
 
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
 
-    public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30); done += (1 - done) * .05f) yield return done; }
+    public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
