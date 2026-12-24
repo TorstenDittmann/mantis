@@ -128,22 +128,25 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
     }
 
     // Both hands on the rope. With the call the whole body goes back and down, and then one hand after the other goes forward for the next pull.
+    // The eyes go down to the hands and the rope. Later the mast is worth a look.
+    private const double Low = -.46; private int _age;
     private Vector3? _stand; private readonly float[] _drawn = new float[2]; private readonly Vector3[] _grip = new Vector3[2], _wasGrip = new Vector3[2]; private float _back;
     private void Hands(World world, Aerial rig)
     {
-        var hero = world.Hero; var stand = _stand ??= hero.Eye; var from = stand - new Vector3(0, .21f, 0); var next = Crew(world).LastOrDefault() is { } man ? Mark(man) : rig.Last(_shown); var line = Unit(next - from); var flat = Unit(line with { Y = 0 }); var right = new Vector3(-flat.Z, 0, flat.X); bool pulls = _good && _since < 34, slips = !_good && _since < 24;
+        var hero = world.Hero; var stand = _stand ??= hero.Eye; if (_age++ < 45) hero.Pitch += (Low - hero.Pitch) * .08; var from = stand - new Vector3(0, .45f, 0); var next = Crew(world).LastOrDefault() is { } man ? Mark(man) : rig.Last(_shown); var flat = Unit((next - from) with { Y = 0 }); var right = new Vector3(-flat.Z, 0, flat.X); from += Scale(right, .34f); var line = Unit(next - from); // He stands beside the rope, so that it goes past his right hip.
+        bool pulls = _good && _since < 34, slips = !_good && _since < 24;
         _back += ((pulls ? 1 : slips ? -.55f : 0) - _back) * (pulls ? .17f : slips ? .3f : .08f); float strain = pulls ? .006f * SinCos(world.Tick * 1.4).Sin : 0; hero.Eye = stand - Scale(flat, .34f * _back) - new Vector3(0, .17f * MathF.Abs(_back) + strain, 0); hero.Roll = -.035f * _back;
         for (int i = 0; i < 2; i++)
         {
             // The right hand lets go first, and the left one waits until it holds again.
             bool goes = !pulls && (i == 1 || _drawn[1] < .12f); _drawn[i] += ((pulls ? 1 : slips ? -.4f : goes ? 0 : _drawn[i]) - _drawn[i]) * (pulls ? .17f : slips ? .3f : .13f); _wasGrip[i] = _grip[i]; float over = goes && _drawn[i] is > .08f and < .9f ? .05f * MathF.Sin(_drawn[i] * MathF.PI) : 0;
-            _grip[i] = from + Scale(line, i == 0 ? .66f : .38f) + Scale(right, .03f) - Scale(line, .62f * _drawn[i]) - new Vector3(0, .10f * MathF.Max(0, _drawn[i]), 0); if (_wasGrip[i] == default) _wasGrip[i] = _grip[i];
-            hero.Limbs.GripWorld(world, i == 0, _grip[i] + new Vector3(0, over, 0), i == 0 ? line : -line, new Vector3(0, .55f, 0) + Scale(right, i == 0 ? -.8f : .8f), "stick", pulls || slips ? 4 : 2.2f);
+            _grip[i] = from + Scale(line, i == 0 ? .66f : .44f) + Scale(right, 0) - Scale(line, .24f * _drawn[i]) - new Vector3(0, .05f * MathF.Max(0, _drawn[i]), 0); if (_wasGrip[i] == default) _wasGrip[i] = _grip[i];
+            hero.Limbs.GripWorld(world, i == 0, _grip[i] + new Vector3(0, over, 0), line, new Vector3(0, .85f, 0) + Scale(right, i == 0 ? -.55f : .55f), "stick", pulls || slips ? 4 : 2.2f);
         }
         // The others go with the call: they reach along the rope, and then all their weight goes away from the mast.
         (_wasDrawn, _drawnMen) = (_drawnMen, _drawnMen + ((pulls ? 1 : 0) - _drawnMen) * (pulls ? .15f : .06f));
         foreach (var m in Crew(world)) { m.Lean = new(0, 0, .10f + .30f * _drawnMen + (pulls ? .012f * SinCos(world.Tick * 1.1 + m.Feet.Z).Sin : 0)); m.Hold(world, blend => Fists(m, blend)); }
-        rig.Hands = blend => Rope(world, blend);
+        rig.Hands = blend => Rope(world, blend); rig.Runs = -.36f * _drawnMen;
     }
     private float _drawnMen, _wasDrawn;
     private IEnumerable<Person> Crew(World world) { foreach (string who in (string[])["lake", "gedney"]) if (world.Find<Person>(who) is { } man && Length(man.Feet - at) < 14) yield return man; }
@@ -165,5 +168,5 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
     public override void End(World world) { if (rig == null) return; rig.Hands = null; foreach (var man in Crew(world)) man.Lean = default; world.Hero.Roll = 0; if (_stand is { } eye) world.Hero.Eye = eye; }
     public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
     public override IEnumerable<(string, string)> Prompts(World world) => [("interact", Now ? $"{text}: now!" : $"{text}, with the call")];
-    public override PlayerCommand Guide(World world) => Walk.Toward(world, at) with { Pressed = Turn_ > .72f && !_good && _since > 30 ? PlayerButtons.Interact : 0 };
+    public override PlayerCommand Guide(World world) => (rig == null ? Walk.Toward(world, at) : Walk.Look(world, Math.Atan2(at.X - world.Hero.Eye.X, world.Hero.Eye.Z - at.Z), Low + .40 * Share)) with { Pressed = Turn_ > .72f && !_good && _since > 30 ? PlayerButtons.Interact : 0 };
 }

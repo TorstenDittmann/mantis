@@ -59,6 +59,7 @@ A `Handle` with `Fine = true` needs bare fingers. The mitts come off by themselv
 It walks with `Feel.Stride`, which also makes the sound of the steps.
 
 `world.Needs.Eyes(blend)` says what cold, wounds and lost breath do to the sight, and `Art/sky/film.glsl` draws it. `world.Needs.Beats` is true in the tick of a heartbeat.
+`new Mitts(left, dye, old: true)` is the bare hand of Dyer as an old man: spots, veins, and two fingers that the frost made shorter. `MAD_STAGE=show:old` shows it.
 `Motors` shakes the gamepad: add the name of a cue to its table, with how strong, how long and from how far.
 
 `world.Hero.Limbs` are the two arms. A role says every tick where a hand should be, and springs bring it there. Say nothing, and the arms swing, hold the
