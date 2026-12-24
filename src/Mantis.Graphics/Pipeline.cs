@@ -128,7 +128,7 @@ public partial class GpuHost
         bool shaded = surface != null && !depthOnly;
         // Prepared materials without their own vertex program need the matching engine
         // interface. Older fragments receive the draw constants through flat varyings.
-        string vertexName = program;
+        string vertexName = program == "clouds" ? "fog" : program;
         if (shaded && vertexCode == null)
         {
             bool mappedSurface = program == "mapped";
@@ -157,8 +157,8 @@ public partial class GpuHost
                 Name = ProgramName(program, surface?.Name ?? screen?.Name, samples, depthOnly ? null : format,
                     transparent, cull, FeatureNames(variant)),
                 // The general program already proved the state, and lit programs bind depth and data textures that the
-                // validated variant would not fit.
-                AtFirstDraw = variant != default,
+                // validated variant would not fit. Fog draws a copy without clouds in most scenes, and never needs both.
+                AtFirstDraw = variant != default || program is "fog" or "clouds",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -288,6 +288,7 @@ public partial class GpuHost
             "fog.vert" or "fill.vert" => 0,
             "depth.vert" or "depth.frag" => 0,
             "fog.frag" => 2,
+            "clouds.frag" => 1,
             "ssao.frag" => 1,
             "effects.frag" => 1,
             "lit.frag" or "mapped.frag" or "impostor.frag" => 1,
@@ -295,7 +296,9 @@ public partial class GpuHost
             "impostor.vert" or "impostordepth.vert" or "impostormotion.vert" => 3,
             _ => stage == GPUShaderStage.Vertex ? 1u : 0
         };
-        return Shader(code, stage, samplers, uniforms, multisampled, depthArrays: variant.DepthArraySlots);
+        // The noise of the clouds.
+        uint volumes = name switch { "clouds.frag" => 1u << 1, "fog.frag" => 1u << 6, _ => 0 };
+        return Shader(code, stage, samplers, uniforms, multisampled, volumes, variant.DepthArraySlots);
     }
 
     // A prepared surface reads the local lights and its own parameter block.
