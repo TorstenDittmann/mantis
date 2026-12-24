@@ -2,17 +2,8 @@
 // Screen-space ambient occlusion. The first draw tests points in a hemisphere around each pixel
 // of the camera depth prepass. The second averages a 4 x 4 block of the result, which removes the
 // rotation pattern, and skips neighbors at a different distance, so edges stay sharp. The lit
-// shaders multiply indirect light by the blurred value. WebGL builds this program from the same
-// source with the post vertex stage of webgl.js. At half resolution the first draw traces one of each
-// 2 x 2 pixels, and the second averages the 4 x 4 traced pixels around each full one.
-#ifdef WEB
-precision highp float;
-precision highp int;
-uniform highp sampler2D sceneDepth;
-uniform highp sampler2D rawOcclusion;
-uniform mat4 occlusionMatrices[2];
-uniform vec4 occlusionData[2];
-#else
+// shaders multiply indirect light by the blurred value. At half resolution the first
+// draw traces one of each 2 x 2 pixels, and the second averages the 4 x 4 traced pixels around each full one.
 layout(set = 2, binding = 0) uniform sampler2D sceneDepth;
 layout(set = 2, binding = 1) uniform sampler2D rawOcclusion;
 // Matches ReflectionBuffer.Occlusion: camera and inverse, radius, intensity, samples and mode, then the eye and
@@ -21,7 +12,6 @@ layout(set = 3, binding = 0, std140) uniform Occlusion {
     mat4 occlusionMatrices[2];
     vec4 occlusionData[2];
 };
-#endif
 layout(location = 0) out vec4 pixel;
 
 const float pi = 3.141592653589793;
@@ -49,21 +39,17 @@ const vec3 kernel[16] = vec3[16](
 
 ivec2 size() { return textureSize(sceneDepth, 0); }
 
-// Texture coordinates of a point in normalized device coordinates. SDL rows start at the top.
+// Texture coordinates of a point in normalized device coordinates. Rows start at the top.
 vec2 toUV(vec2 ndc) {
     vec2 uv = ndc * .5 + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     return uv;
 }
 
 vec3 positionAt(ivec2 p, float depth) {
     vec2 uv = (vec2(p) + .5) / vec2(size());
     vec2 ndc = uv * 2. - 1.;
-#ifndef WEB
     ndc.y = -ndc.y;
-#endif
     vec4 h = occlusionMatrices[1] * vec4(ndc, depth, 1.);
     return h.xyz / h.w;
 }

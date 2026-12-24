@@ -170,7 +170,7 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     public const int Clusters = TilesX * TilesY * Slices;
     public const int TextureWidth = 256;
     /// <summary>
-    /// Texture rows the cluster lists may fill. At 2,048 rows, 524,288 texels
+    /// Texture rows the cluster lists may fill. The 524,288 texels
     /// hold the records, ranges and about two million light-cluster pairs. Lists past that are truncated.
     /// </summary>
     public const int MaxTextureRows = 2048;

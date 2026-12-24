@@ -1,19 +1,6 @@
 #version 450
 // Post effects that run in exposed linear light before bloom and the tone curve: exposure
-// metering and adaptation, depth of field and motion blur. WebGL builds this program from the
-// same source with the post vertex stage of webgl.js. Every step counts pixels from the top left,
-// so SDL (top row first) and WebGL (bottom row first) gather the same texels.
-#ifdef WEB
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-uniform highp sampler2D effectSource;
-uniform highp sampler2D effectAux;
-uniform highp sampler2D effectExtra;
-uniform vec4 effectMode;
-uniform vec4 effectData[3];
-uniform vec4 effectTaps[48];
-#else
+// metering and adaptation, depth of field and motion blur. Every step counts pixels from the top left.
 layout(set = 2, binding = 0) uniform sampler2D effectSource;
 layout(set = 2, binding = 1) uniform sampler2D effectAux;
 layout(set = 2, binding = 2) uniform sampler2D effectExtra;
@@ -24,7 +11,6 @@ layout(set = 3, binding = 0, std140) uniform Effect {
     // Depth of field taps: integer offset with Y down, then the tap's radius.
     vec4 effectTaps[48];
 };
-#endif
 layout(location = 0) out vec4 pixel;
 
 const vec3 LUMA = vec3(.2126, .7152, .0722);
@@ -38,18 +24,12 @@ const vec3 LUMA = vec3(.2126, .7152, .0722);
 // This fragment in pixels from the top left of a target with this height.
 ivec2 topDown(int height) {
     ivec2 p = ivec2(gl_FragCoord.xy);
-#ifdef WEB
-    p.y = height - 1 - p.y;
-#endif
     return p;
 }
 
 // Read a texel counted from the top left. A macro, because WGSL cannot pass a combined sampler.
 ivec2 fetchCoord(ivec2 p, ivec2 size) {
     p = clamp(p, ivec2(0), size - 1);
-#ifdef WEB
-    p.y = size.y - 1 - p.y;
-#endif
     return p;
 }
 #define fetch(map, p) texelFetch(map, fetchCoord(p, textureSize(map, 0)), 0)

@@ -31,11 +31,7 @@ vec3 mediumColor(float start, vec3 ray, float reach) {
 vec3 sceneAt(vec2 uv, vec3 ray) {
     float reach = sceneDistance(uv);
     if (reach > 1e8) return camera.xyz + ray * 1e5;
-#ifdef WEB
-    vec2 ndc = uv * 2. - 1.;
-#else
     vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
-#endif
     vec4 far = cameraInverse * vec4(ndc, .5, 1.);
     return camera.xyz + normalize(far.xyz / far.w - camera.xyz) * reach;
 }
