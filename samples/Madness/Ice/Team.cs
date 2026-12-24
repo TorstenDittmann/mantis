@@ -47,9 +47,9 @@ internal sealed class Team
     private int _spur, _balk; public bool Balks => _balk > 0;
     /// <summary>How hard each dog pulls now.</summary>
     public float[] Effort { get; } = new float[7];
-    /// <summary>What lies on the sledge. Each piece weighs fifty kilograms.</summary>
+    /// <summary>What lies on the sledge. Each piece weighs thirty-six kilograms.</summary>
     public List<string> Loads { get; } = [];
-    public float Mass => 150 + 50 * Loads.Count;
+    public float Mass => 150 + 36 * Loads.Count;
     public int Tips { get; private set; }
     /// <summary>Deep snow slows down dogs and runners: 0 for a hard crust, 1 for snow to the belly.</summary>
     public Func<Vector3, float>? Soft { get; set; }

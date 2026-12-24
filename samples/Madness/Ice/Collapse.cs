@@ -32,7 +32,7 @@ internal sealed class Collapse : Place
     {
         if (float.IsNaN(Front)) return; var team = (world.Role as Sledge)?.Team; float at = team?.At.Z ?? world.Hero.Feet.Z, gap = Front - at;
         // It gains on a slow driver and lets a fast one feel it.
-        if (at > -418 && Front > -402) Front -= (gap > 46 ? 9.5f : gap > 22 ? 5.6f : 4.3f) * World.Dt; if (gap < 0 && Front > -400) world.Lose("fell"); if (world.Tick % 24 == 0 && gap < 70) world.Say("rumble", new(at > -300 ? 0 : 4, South.Slope(Front), Front), Vector3.UnitY, Math.Clamp(1.4f - gap / 50, .2f, 1.4f), "ice");
+        if (at > -418 && Front > -402) Front -= (gap > 46 ? 9.5f : gap > 22 ? 5.4f : gap > 12 ? 4.1f : 2.9f) * World.Dt; if (gap < 0 && Front > -400) world.Lose("fell"); if (world.Tick % 24 == 0 && gap < 70) world.Say("rumble", new(at > -300 ? 0 : 4, South.Slope(Front), Front), Vector3.UnitY, Math.Clamp(1.4f - gap / 50, .2f, 1.4f), "ice");
         foreach (var tower in Towers)
         {
             if (tower.Age < 0) { if (tower.At.Z > at - 31 && tower.At.Z < at - 8 && !tower.Lies) { tower.Age = 0; if (tower.Aimed && team != null) { var way = team.Lead; var (middle, half) = South.Gully(tower.At.Z); tower.At.X = Math.Clamp(way.X, middle - half * .7f, middle + half * .7f); tower.At.Y = South.Height(tower.At.X, tower.At.Z); } world.Say("crack", tower.From, Vector3.UnitY, 1.4f, "tower"); } continue; }
