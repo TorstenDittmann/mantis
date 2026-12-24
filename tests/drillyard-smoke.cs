@@ -2,6 +2,7 @@
 // transitions do not pop the pose, and seek through checkpoints into fades and blends. Then compare blending,
 // trimmed clips and motion matching on the same stops and turns, and measure what the searches cost.
 // Usage: dotnet run tests/drillyard-smoke.cs
+// CI headless: Measure foot sliding and seek into animation fades
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Drillyard/Game.csproj
 #:property PublishAot=false

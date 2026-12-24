@@ -6,7 +6,7 @@
 
 Eight marbles race through a coil, down stairs, around a bowl, through a glass pipe and under three arches into a tray. Press Space to open the gate. The marbles settle a little differently before each start, so the order changes with the moment you choose.
 
-The whole run is built from code with `Solid`, `Curve` and `Outline`. The only asset file is the font for the sign. Each solid gives the mesh that you see and the collider that the marbles touch.
+This is the reference for shapes and curves. The whole run is built from code with `Solid`, `Curve` and `Outline`. The only asset file is the font for the sign. Each solid gives the mesh that you see and the collider that the marbles touch.
 
 ## Run the race
 

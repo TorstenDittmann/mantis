@@ -10,6 +10,7 @@
 //   the rest   shows against both halves
 // Desktop and browser frames must agree. Unit tests cover seeks (VisualEffectTests) and impacts-smoke covers replays.
 // Usage: dotnet run tests/vfx-smoke.cs -- [--out NEW_DIRECTORY]
+// CI motion: Draw fire, smoke, explosions, sparks, dust and heat haze before white and black walls on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

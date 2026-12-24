@@ -1,5 +1,6 @@
 // Bake a project's light and an impostor through the CLI and MCP without a display or GPU, edit a wall and rebake.
 // Usage: dotnet run tests/bake-agent-smoke.cs
+// CI headless: Bake light through the CLI and MCP, edit a wall and compare the rebake byte for byte
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

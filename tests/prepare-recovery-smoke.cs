@@ -1,5 +1,6 @@
 // Exit a real prepare process at each rename, then restart using the Release CLI.
 // Usage: dotnet run tests/prepare-recovery-smoke.cs
+// CI headless: Stop and recover asset publication after each file move
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
