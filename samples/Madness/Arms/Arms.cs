@@ -4,54 +4,216 @@ using static MantisProject.Exact;
 
 namespace MantisProject;
 
-/// <summary>A blow or a shot on its way.</summary>
-/// <param name="Harm">How much of a man's life it takes, from 0 to 1. An Old One has the life of six men.</param>
-/// <param name="Kind">"bullet", "axe", "fire", "blast", "light", "claw", "disturb" or "crush". Each kind of being answers differently.</param>
-/// <param name="By">Who caused it, such as "hero".</param>
-internal readonly record struct Hit(Vector3 From, Vector3 Way, float Harm, string Kind, string By)
-{
-    /// <summary>Where it landed.</summary>
-    public Vector3 At { get; init; }
-}
+/// <summary>What the hands do with a weapon. The rules count its ticks and <see cref="Hold"/> turns them into motion.</summary>
+internal enum Act { Ready, Draw, Fire, Open, Insert, Close, Raise, Swing, Heavy, Guard, Light, Lit, Throw, Bind }
 
-/// <summary>Something to fight with.</summary>
-/// <param name="Holds">Rounds before it must be loaded again. Zero needs none.</param>
-/// <param name="Between">Seconds from one shot to the next, and how long loading takes.</param>
-internal sealed record Weapon(string Id, string Name, string Kind, float Harm, int Holds, float Between, float Load, float Reach)
-{
-    public static readonly Weapon
-        Axe = new("axe", "Ice axe", "axe", .7f, 0, .75f, 0, 2.2f), Revolver = new("revolver", "Revolver", "bullet", .5f, 6, .38f, 2.6f, 80), Rifle = new("rifle", "Seal rifle", "bullet", 1.4f, 5, 1.15f, 3.2f, 400),
-        Flare = new("flare", "Flare pistol", "fire", 1.2f, 1, .5f, 2.2f, 60), Dynamite = new("dynamite", "Dynamite", "blast", 5, 1, 1, .6f, 24), Disturber = new("disturber", "Disturbance", "disturb", 2.5f, 8, .6f, 2, 120);
-    public static readonly Weapon[] All = [Axe, Revolver, Rifle, Flare, Dynamite, Disturber];
-}
-
-/// <summary>What the player carries, aims and fires. A plain first version without a body: Arms gives it weight, recoil, wounds and fear.</summary>
+/// <summary>
+/// What the player carries, aims, fires, swings and throws, and how the body answers: recoil, a dodge, a guard, a wound that bleeds until it is bound.
+/// Everything counts in ticks, so a replay repeats it.
+/// </summary>
 internal sealed class Arms
 {
     private readonly Dictionary<string, (int In, int Spare)> _rounds = [];
     public List<Weapon> Has { get; } = [];
     /// <summary>What the hands hold now, or null for empty hands.</summary>
     public Weapon? Now { get; private set; }
+    public Act Act { get; private set; }
+    /// <summary>Ticks since the act began, and how long it takes. Zero lasts until something ends it.</summary>
+    public int Since { get; private set; }
+    public int Long { get; private set; }
     public bool Aiming { get; private set; }
+    /// <summary>How far the sights are up, from 0 to 1.</summary>
+    public float Aimed { get; private set; }
     /// <summary>Ticks until it can fire again, and whether it is being loaded.</summary>
-    public int Wait { get; private set; }
-    public bool Loading { get; private set; }
+    public int Wait => Act is Act.Ready or Act.Guard or Act.Raise or Act.Lit ? 0 : Math.Max(1, Long - Since);
+    public bool Loading => Act is Act.Open or Act.Insert or Act.Close;
     public (int In, int Spare) Rounds => Now == null ? default : _rounds.GetValueOrDefault(Now.Id);
+    /// <summary>Which way the axe goes next, left or right, and shells to throw out when the weapon opens.</summary>
+    public bool Left { get; private set; }
+    public int Spent { get; private set; }
+    /// <summary>Ticks since the match was put to the fuse or the rag.</summary>
+    public int Burnt { get; private set; }
+    public const int Fuse = 260;
+
+    /// <summary>Metres per second by which a blow or a dodge moves the player.</summary>
+    public Vector2 Shove { get; private set; }
+    /// <summary>What recoil and blows do to the camera: pitch, yaw and roll in radians.</summary>
+    public Vector3 Kick { get; private set; }
+    public float Zoom => Now == null ? 1 : 1 + (Now.Zoom - 1) * Aimed * Aimed * (3 - 2 * Aimed);
+    /// <summary>How fast the player loses life through a wound, from 0 to 1, and dressings that are left.</summary>
+    public float Bleeding { get; private set; }
+    public int Dressings { get; set; }
+    /// <summary>Ticks since the last dodge.</summary>
+    public int Dodged { get; private set; } = 999;
+    /// <summary>What happened in this chapter: rounds fired, shots that hit, blows taken.</summary>
+    public (int Fired, int Hits, int Blows) Tally { get; set; }
+
+    private Vector3 _kickSpeed; private int _steady, _swung; private bool _struck;
 
     /// <summary>Take what a chapter's story gives, and nothing else.</summary>
-    public void Reset() { Has.Clear(); _rounds.Clear(); (Now, Aiming, Wait, Loading) = (null, false, 0, false); }
-    public void Give(Weapon weapon, int rounds) { var (loaded, spare) = _rounds.GetValueOrDefault(weapon.Id); if (!Has.Contains(weapon)) { Has.Add(weapon); loaded = Math.Min(rounds, weapon.Holds); rounds -= loaded; } _rounds[weapon.Id] = (loaded, spare + Math.Max(0, rounds)); Now ??= weapon; }
-    public void Take(Weapon weapon) { if (Has.Contains(weapon)) (Now, Wait, Loading) = (weapon, 24, false); }
+    public void Reset()
+    {
+        Has.Clear(); _rounds.Clear(); (Now, Act, Since, Long, Aiming, Aimed, Left, Spent, Burnt) = (null, Act.Ready, 0, 0, false, 0, false, 0, 0);
+        (Shove, Kick, _kickSpeed, Bleeding, Dressings, Dodged, Tally, _steady, _swung) = (default, default, default, 0, 2, 999, default, 0, 0);
+    }
+    public void Give(Weapon weapon, int rounds)
+    {
+        var (loaded, spare) = _rounds.GetValueOrDefault(weapon.Id); if (!Has.Contains(weapon)) { Has.Add(weapon); loaded = Math.Min(rounds, weapon.Holds); rounds -= loaded; }
+        _rounds[weapon.Id] = (loaded, spare + Math.Max(0, rounds)); if (Now == null) Take(weapon);
+    }
+    /// <summary>All rounds of a weapon, for whoever counts them.</summary>
+    public int Count(Weapon weapon) { var (loaded, spare) = _rounds.GetValueOrDefault(weapon.Id); return loaded + spare; }
+    public void Take(Weapon weapon) { if (Has.Contains(weapon)) { Now = weapon; Spent = 0; Begin(Act.Draw, 24); } }
+    private void Begin(Act act, int ticks = 0) => (Act, Since, Long) = (act, 0, ticks);
+    private static int Ticks(float seconds) => (int)MathF.Round(seconds * 60);
+    private bool Useless(Weapon weapon) => weapon.Thrown && Count(weapon) == 0;
+
+    // ---- The body
+
+    /// <summary>What the buttons mean now. Called before the player walks.</summary>
+    public PlayerCommand Filter(World world, in PlayerCommand command)
+    {
+        var result = command; Dodged++;
+        if (world.Fray.Held != null) return result with { MoveX = 0, MoveY = 0, Pressed = result.Pressed & ~(PlayerButtons.Jump | PlayerButtons.Crouch) };
+        float slow = Act switch { Act.Bind => .35f, Act.Guard or Act.Raise => .7f, Act.Swing or Act.Heavy => .8f, _ => 1 - .45f * Aimed };
+        if (slow < 1) result = result with { MoveX = result.MoveX * slow, MoveY = result.MoveY * slow, Held = result.Held & ~PlayerButtons.Sprint };
+        if ((command.Pressed & PlayerButtons.Jump) != 0 && Dodged > 34 && world.Needs.Breath > .12f && Math.Abs(command.MoveX) + Math.Max(0, -command.MoveY) > .3 && world.Fray.Close(9))
+        {
+            var (s, c) = SinCos(world.Hero.Yaw); float x = (float)command.MoveX, y = Math.Min(0, (float)command.MoveY), n = MathF.Sqrt(x * x + y * y);
+            Shove = new((s * y + c * x) / n * 7.2f, (-c * y + s * x) / n * 7.2f); Dodged = 0; world.Needs.Breath -= .12f; _kickSpeed += new Vector3(-.4f, 0, x / n * 1.6f); world.Say("dodge", world.Hero.Feet, new(Shove.X, 0, Shove.Y), 1, "hero");
+            result = result with { Pressed = result.Pressed & ~PlayerButtons.Jump, Held = result.Held & ~PlayerButtons.Jump };
+        }
+        return result;
+    }
+
+    /// <summary>A blow landed on the player. It pushes, turns the head and may open a wound.</summary>
+    public void Struck(World world, float harm, Vector3 from, float push)
+    {
+        var hero = world.Hero; var way = hero.Eye - from; way.Y = 0; float far = Length(way); if (far > .01f) way = Scale(way, 1 / far); Tally = Tally with { Blows = Tally.Blows + 1 };
+        Shove += new Vector2(way.X, way.Z) * push; var (s, c) = SinCos(hero.Yaw); float side = c * way.X + s * way.Z, ahead = s * way.X - c * way.Z; _kickSpeed += new Vector3(ahead * 3, side * 2.4f, -side * 4) * MathF.Min(1.4f, .4f + harm * 3);
+        if (harm >= .16f) Bleeding = MathF.Min(1, Bleeding + harm * 1.6f); if (Act is Act.Open or Act.Insert or Act.Bind or Act.Raise) Begin(Act.Ready);
+    }
+    /// <summary>The blow of a foe meets the shaft of the axe. Returns 0 for no guard, 1 for a guard and 2 for one in the right moment.</summary>
+    public int Guards(World world, Vector3 from)
+    {
+        if (Act != Act.Guard) return 0; var way = from - world.Hero.Eye; way.Y = 0; var ahead = Direction(world.Hero.Yaw, 0); if (Dot(way, ahead) < .35f * Length(way)) return 0; return Since < 16 ? 2 : world.Needs.Breath > .1f ? 1 : 0;
+    }
+
+    /// <summary>Move the player a little aside.</summary>
+    public void Push(Vector3 speed) => Shove += new Vector2(speed.X, speed.Z) * .14f;
+
+    private void Settle()
+    {
+        Shove *= .86f; if (Shove.LengthSquared() < .01f) Shove = default;
+        // A stiff spring that swings once.
+        var pull = Kick * -170 - _kickSpeed * 17; _kickSpeed += pull * World.Dt; Kick += _kickSpeed * World.Dt;
+    }
+
+    private void Bleed(World world)
+    {
+        if (Bleeding <= 0) return; if (world.Needs.Life > .22f) world.Needs.Wound(.02f * Bleeding * World.Dt * (world.Hero.Speed > 3 ? 2 : 1)); else world.Needs.Wound(0);
+        if (world.Tick % 50 == 0) world.Say("drip", world.Hero.Feet, -Vector3.UnitY, Bleeding, "hero");
+    }
+
+    // ---- The weapon
 
     /// <summary>Called while the player walks.</summary>
     public void Tick(World world, in PlayerCommand command)
     {
-        if (Has.Count == 0) return; var hero = world.Hero; if ((command.Pressed & PlayerButtons.Vault) != 0) { Take(Has[(Has.IndexOf(Now!) + 1) % Has.Count]); world.Say("draw", hero.Eye, who: "hero", what: Now!.Id); } if (Now is not { } weapon) return;
-        Aiming = (command.Held & PlayerButtons.Aim) != 0 && !Loading; if (Wait > 0 && --Wait == 0 && Loading) { var (loaded, spare) = Rounds; int more = Math.Min(weapon.Holds - loaded, spare); _rounds[weapon.Id] = (loaded + more, spare - more); Loading = false; } if (Wait > 0) return;
-        if ((command.Pressed & PlayerButtons.Reload) != 0 || (command.Pressed & PlayerButtons.Fire) != 0 && weapon.Holds > 0 && Rounds.In == 0) { if (Rounds.Spare > 0 && Rounds.In < weapon.Holds) { (Loading, Wait) = (true, (int)(weapon.Load * 60)); world.Say("load", hero.Eye, who: "hero", what: weapon.Id); } else if (Rounds.In == 0) world.Say("empty", hero.Eye, who: "hero", what: weapon.Id); return; }
-        if ((command.Pressed & PlayerButtons.Fire) == 0) return;
-        Wait = (int)(weapon.Between * 60); if (weapon.Holds > 0) { _rounds[weapon.Id] = Rounds with { In = Rounds.In - 1 }; hero.Noise = 60; }
-        // Without aiming the shot goes a little astray, in a way that a replay repeats.
-        float stray = Aiming || weapon.Holds == 0 ? 0 : .02f; var way = Direction(hero.Yaw + stray * ((world.Tick * 37 % 21) / 10f - 1), hero.Pitch + stray * ((world.Tick * 53 % 21) / 10f - 1)); world.Say(weapon.Holds > 0 ? "shot" : "swing", hero.Eye, way, 1, "hero", weapon.Id); world.Strike(new(hero.Eye, way, weapon.Harm, weapon.Kind, "hero"), weapon.Reach);
+        Settle(); Bleed(world); Since++; var hero = world.Hero; bool pressed = (command.Pressed & PlayerButtons.Fire) != 0, held = (command.Held & PlayerButtons.Fire) != 0, aims = (command.Held & PlayerButtons.Aim) != 0;
+        // The hands have to bind a wound before they do anything else with it.
+        bool binds = Bleeding > 0 && Dressings > 0 && (command.Held & PlayerButtons.Interact) != 0 && world.Role is not Walk { Aimed: not null } && world.Fray.Held == null;
+        if (Act == Act.Bind) { if (!binds) Begin(Act.Ready); else if (Since >= 150) { Bleeding = 0; Dressings--; world.Needs.Mend(.25f); world.Say("bound", hero.Eye, who: "hero"); Begin(Act.Draw, 24); } Aim(false); return; }
+        if (binds && Act is Act.Ready or Act.Guard && Bleeding > 0 && binds) { Begin(Act.Bind); world.Say("bind", hero.Eye, who: "hero"); return; }
+        if (Now is not { } weapon) return;
+        if ((command.Pressed & PlayerButtons.Vault) != 0 && Act != Act.Lit) { Next(world); return; }
+        Aim(aims && !Loading && Act is not (Act.Draw or Act.Lit or Act.Throw) && weapon.Holds > 0 && !weapon.Thrown);
+        if (Act == Act.Lit) { Burn(world, weapon, held); return; }
+        if (weapon.Holds == 0) { Axe(world, weapon, pressed, held, aims); return; }
+        if (Long > 0 && Since >= Long) Turn(world, weapon, pressed);
+        // Whoever is in a hurry closes the weapon with what is in it.
+        if (Act == Act.Insert && pressed && Rounds.In > 0) { Begin(Act.Close, Ticks(weapon.Close)); world.Say("close", hero.Eye, who: "hero", what: weapon.Id); return; }
+        if (Act != Act.Ready) return;
+        bool reload = (command.Pressed & PlayerButtons.Reload) != 0 && !weapon.Thrown;
+        if (reload || pressed && Rounds.In == 0) { Load(world, weapon); return; }
+        if (!pressed) return;
+        if (weapon.Thrown) { Begin(Act.Light, 40); world.Say("match", hero.Eye, who: "hero", what: weapon.Id); return; }
+        Fire(world, weapon);
     }
+
+    private void Aim(bool aims) { Aiming = aims; Aimed = Math.Clamp(Aimed + (aims ? 1 / 11f : -1 / 9f), 0, 1); _steady = Aimed >= 1 ? _steady + 1 : 0; }
+
+    private void Next(World world)
+    {
+        for (int i = 1, at = Has.IndexOf(Now!); i <= Has.Count; i++) if (Has[(at + i) % Has.Count] is var next && !Useless(next)) { if (next == Now) return; Take(next); world.Say("draw", world.Hero.Eye, who: "hero", what: next.Id); return; }
+    }
+
+    private void Load(World world, Weapon weapon)
+    {
+        if (Rounds.Spare > 0 && Rounds.In < weapon.Holds) { if (weapon.Open > 0) Begin(Act.Open, Ticks(weapon.Open)); else Begin(Act.Insert, Ticks(weapon.Insert)); world.Say("load", world.Hero.Eye, who: "hero", what: weapon.Id); }
+        else if (Rounds.In == 0) { world.Say("empty", world.Hero.Eye, who: "hero", what: weapon.Id); Begin(Act.Fire, 14); _struck = true; }
+    }
+
+    // An act is over, and the next one follows from it.
+    private void Turn(World world, Weapon weapon, bool pressed)
+    {
+        var eye = world.Hero.Eye; var (loaded, spare) = Rounds;
+        switch (Act)
+        {
+            case Act.Open: if (Spent > 0) { world.Say("eject", eye, Direction(world.Hero.Yaw, .6), Spent, "hero", weapon.Id); Spent = 0; } Begin(Act.Insert, Ticks(weapon.Insert)); break;
+            case Act.Insert:
+                int more = Math.Min(Math.Min(weapon.Clip, weapon.Holds - loaded), spare); _rounds[weapon.Id] = (loaded + more, spare - more); world.Say("round", eye, who: "hero", what: weapon.Id);
+                if (loaded + more < weapon.Holds && spare > more) Begin(Act.Insert, Ticks(weapon.Insert)); else if (weapon.Close > 0) { Begin(Act.Close, Ticks(weapon.Close)); world.Say("close", eye, who: "hero", what: weapon.Id); } else Begin(Act.Ready); break;
+            case Act.Light: Begin(Act.Lit); Burnt = 0; world.Say("fuse", eye, who: "hero", what: weapon.Id); break;
+            case Act.Throw: if (Useless(weapon)) Next(world); else { var left = Rounds; if (left.In == 0) _rounds[weapon.Id] = (1, left.Spare - 1); Begin(Act.Draw, 20); } break;
+            default: Begin(Act.Ready); break;
+        }
+    }
+
+    private void Fire(World world, Weapon weapon)
+    {
+        var hero = world.Hero; var dice = world.Fray.Dice; Begin(Act.Fire, Ticks(weapon.Between)); _struck = false; _rounds[weapon.Id] = Rounds with { In = Rounds.In - 1 }; Spent++; hero.Noise = 60; Tally = Tally with { Fired = Tally.Fired + 1 };
+        // Whoever takes the time to aim, stands still and is not out of breath hits what he looks at.
+        float calm = MathF.Min(1, _steady / 28f), stray = weapon.Stray * (1 - .82f * Aimed) * (1.25f - .75f * calm) + .006f * MathF.Min(1, hero.Speed / 2) + (1 - world.Needs.Breath) * .012f + (1 - world.Needs.Warmth) * .008f;
+        var off = dice.InCircle() * stray; var way = Direction(hero.Yaw + off.X, hero.Pitch + off.Y); var (s, c) = SinCos(hero.Yaw); var hand = hero.Eye + new Vector3(c * .1f, -.1f, s * .1f) * (1 - Aimed) + Scale(way, .35f);
+        float kick = weapon.Kick * MathF.PI / 180; _kickSpeed += new Vector3(kick * 16, dice.Range(-.35f, .35f) * kick * 12, dice.Range(-.4f, .4f) * kick * 9); hero.Pitch = Math.Min(1.45, hero.Pitch + kick * .22f); _steady = 0;
+        world.Say("shot", hand, way, 1, "hero", weapon.Id); if (weapon.Kind == "bullet" || weapon.Kind == "disturb") { if (world.Strike(new(hero.Eye, way, weapon.Harm, weapon.Kind, "hero") { Weight = weapon.Weight }, weapon.Reach) != null) Tally = Tally with { Hits = Tally.Hits + 1 }; }
+        else world.Fray.Send(weapon.Throws!, hand, Scale(way, 46), "hero", 0);
+    }
+
+    // The match is at the fuse. It burns down in the hand until the hand lets go.
+    private void Burn(World world, Weapon weapon, bool held)
+    {
+        Burnt++; var hero = world.Hero; if (Burnt % 12 == 0) world.Say("fizz", hero.Eye + Scale(hero.Forward, .4f), Vector3.UnitY, Burnt / (float)Fuse, "hero", weapon.Id);
+        if (Burnt >= Fuse) { Spend(weapon); Begin(Act.Throw, 40); world.Fray.Burst(world, weapon.Throws!, hero.Eye + Scale(hero.Forward, .4f), "hero"); return; }
+        if (held && Since < 600) return; if (Burnt < 8) return;
+        var way = Direction(hero.Yaw, Math.Min(1.2, hero.Pitch + .22)); Spend(weapon); Begin(Act.Throw, 40); world.Say("throw", hero.Eye, way, 1, "hero", weapon.Id); world.Fray.Send(weapon.Throws!, hero.Eye + Scale(way, .4f), Scale(way, 14.5f), "hero", Fuse - Burnt);
+        _kickSpeed += new Vector3(-1.1f, 0, .5f);
+    }
+    private void Spend(Weapon weapon) => _rounds[weapon.Id] = Rounds with { In = 0 };
+
+    private const int Hits = 11, HeavyHits = 19;
+    private void Axe(World world, Weapon weapon, bool pressed, bool held, bool aims)
+    {
+        var hero = world.Hero; if (_swung > 0) _swung--;
+        if (Act is Act.Swing or Act.Heavy)
+        {
+            bool heavy = Act == Act.Heavy; if (!_struck && Since >= (heavy ? HeavyHits : Hits)) { _struck = true; Chop(world, weapon, heavy); }
+            if (Since >= Long) Begin(Act.Ready); else return;
+        }
+        if (Act == Act.Raise) { if (held && Since < 90) return; bool heavy = Since >= 16 && world.Needs.Breath > .1f; Begin(heavy ? Act.Heavy : Act.Swing, heavy ? 46 : 30); _struck = false; Left = !Left; if (heavy) world.Needs.Breath -= .1f; world.Say("swing", hero.Eye, hero.Forward, heavy ? 1.5f : 1, "hero", weapon.Id); return; }
+        if (Act == Act.Draw && Since < Long) return; if (Act == Act.Draw) Begin(Act.Ready);
+        if (pressed) { Begin(Act.Raise); return; }
+        if (aims && Act == Act.Ready) { Begin(Act.Guard); world.Say("guard", hero.Eye, hero.Forward, 1, "hero", weapon.Id); } else if (!aims && Act == Act.Guard) Begin(Act.Ready);
+    }
+    private void Chop(World world, Weapon weapon, bool heavy)
+    {
+        var hero = world.Hero; float harm = weapon.Harm * (heavy ? 1.9f : 1); Tally = Tally with { Fired = Tally.Fired + 1 };
+        var met = world.Strike(new(hero.Eye - new Vector3(0, .15f, 0), hero.Forward, harm, "axe", "hero") { Weight = heavy ? 1.2f : weapon.Weight }, weapon.Reach); if (met != null) { Tally = Tally with { Hits = Tally.Hits + 1 }; _kickSpeed += new Vector3(.8f, Left ? .5f : -.5f, 0); }
+    }
+
+    /// <summary>What somebody who can fight would press now, or null while there is nobody to fight.</summary>
+    public PlayerCommand? Guide(World world) => Fencer.Guide(world);
+    /// <summary>Where the weapon and both hands are, in the space of the eyes. Null without a weapon.</summary>
+    public Hold? Hold => Now == null ? null : new(this);
 }

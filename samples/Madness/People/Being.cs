@@ -34,7 +34,37 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public (float Pace, float Blow) Fierce { get; set; } = (3, .22f);
     /// <summary>Half as wide as it is, for shots.</summary>
     public virtual float Girth => Grey.Wide * .5f;
-    private int _blow;
+    // ---- Fighting, see Arms
+
+    /// <summary>Its mind while it attacks.</summary>
+    public Fighter Fight => _fight ??= new(this, Style);
+    private Fighter? _fight;
+    /// <summary>How its kind fights.</summary>
+    public virtual Style Style => Style.Man;
+    /// <summary>What a friend fights with, or null for a man who does not fight.</summary>
+    public Ally? Ally { get; private set; }
+    /// <summary>He fights beside the player from now on.</summary>
+    public Being Arm(Weapon weapon, int rounds) { Ally = new(this, weapon, rounds); return this; }
+    public void Disarm() => Ally = null;
+    /// <summary>The harm that each part of the body has taken, by its name.</summary>
+    public Dictionary<string, float> Harms { get; } = new(StringComparer.Ordinal);
+    /// <summary>An arm that has taken this much is gone.</summary>
+    public const float ArmLife = .85f;
+    /// <summary>The life it had when it was whole.</summary>
+    public float Whole { get => MathF.Max(_whole, Life); set => _whole = value; }
+    private float _whole = 1;
+    /// <summary>Ticks for which it goes on burning, and who lit it.</summary>
+    public int Burning { get; private set; }
+    private string _lit = "fire";
+    public void Ignite(World world, float seconds, string by) { if (Dead) return; if (Burning == 0) world.Say("alight", Feet, Vector3.UnitY, 1, Id); (Burning, _lit) = (Math.Max(Burning, (int)(seconds * 60)), by); }
+
+    /// <summary>Whether a straight line meets this body before <paramref name="far"/>, how far along, and which part. A blade is as wide as given.</summary>
+    public virtual bool Meets(Vector3 from, Vector3 way, float far, float wide, out float along, out string part) => Bodies.Meets(this, from, way, far, wide, out along, out part);
+
+    // What a mind in Arms moves its body with.
+    public void Halt() => _before = Feet;
+    public void Step(Vector3 feet, float speed) => (Feet, Speed) = (feet, speed);
+    public void Look(Vector3 way, double quick = .12) { if (way.X * way.X + way.Z * way.Z > 1e-4f) Yaw += (float)Math.Round(Fray.Turns(Yaw, way) * quick, 5); }
 
     private readonly Queue<Vector3> _way = new(); private float _pace = 1.7f, _apart; private Func<Vector3>? _follow; private Func<Vector3>? _face; private Vector3 _before = feet;
 
@@ -52,7 +82,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
 
     public virtual void Tick(World world)
     {
-        Since++; _before = Feet; if (Dead) return; if (Foe) { Hunt(world); return; }
+        Since++; _before = Feet; if (Burning > 0) Burn(world); if (Dead) return; Whole = MathF.Max(Whole, Life); if (Foe) { Hunt(world); return; } if (Ally != null && Ally.Tick(world)) return;
         Vector3? to = _way.Count > 0 ? _way.Peek() : _follow != null && world.Hero is not null && Apart(_follow()) > _apart ? _follow() : null; Speed = 0;
         if (to is { } at)
         {
@@ -63,17 +93,17 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
         else if (_face != null) Turn(_face() - Feet);
     }
 
-    /// <summary>How it attacks. Whoever builds the creature overrides this with a mind.</summary>
-    protected virtual void Hunt(World world)
+    /// <summary>How it attacks. See <see cref="Fighter"/>.</summary>
+    protected virtual void Hunt(World world) => Fight.Tick(world);
+    private void Burn(World world)
     {
-        var way = world.Hero.Feet - Feet; way.Y = 0; float far = Length(way), near = Girth + 1.2f; Turn(way); Speed = 0; if (_blow > 0) _blow--;
-        if (far > near) { Feet = Settle(world, Feet + Scale(way, Fierce.Pace * World.Dt / far)); Speed = Fierce.Pace; }
-        else if (_blow == 0) { _blow = 75; world.Say("claw", Head, way, 1, Id); world.Wound(Fierce.Blow, Head); }
+        Burning--; if (Burning % 30 != 0) return; bool fears = Style == Style.Shed; Hurt(world, new(Feet, Vector3.UnitY, fears ? .3f : Style == Style.Elder ? .1f : .08f, "burn", _lit) { At = Feet + new Vector3(0, Tall * .5f, 0) });
     }
     /// <summary>Something hit it. Returns how much it felt it, from 0 for not at all.</summary>
     public virtual float Hurt(World world, in Hit hit)
     {
-        if (Dead) return 0; Life -= hit.Harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, hit.Harm, Id, hit.Kind); if (Dead) { Foe = false; Stop(); Act("dead"); } return hit.Harm;
+        if (Dead) return 0; float harm = Bodies.Harm(this, hit); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
+        if (Dead) { if (Foe) world.Fray.Done(Fight, 1.5f); if (world.Fray.Held == Fight) world.Fray.Free(); Foe = false; Stop(); Act("dead"); } else if (Foe && hit.Kind != "burn") Fight.Felt(world, hit, harm); return harm;
     }
 
     /// <summary>Bring it to the floor. Whoever flies or swims overrides this.</summary>

@@ -46,6 +46,8 @@ internal static class Book
         () => new DeadCity(), () => new Walls(), () => new Petrol(), () => new Homecoming(), () => new BlindBirds(), () => new Tekelili(), () => new LastLook(),
     ];
     public static int Count => Parts.Length;
-    public static Chapter Open(int number) => Parts[number - 1]();
+    /// <summary>The practice yard of Arms. No player gets there, see MAD_STAGE=yard.</summary>
+    public const int Yard = 99;
+    public static Chapter Open(int number) => number == Yard ? new Yard() : Parts[number - 1]();
     public static IEnumerable<Chapter> All => Parts.Select(p => p());
 }
