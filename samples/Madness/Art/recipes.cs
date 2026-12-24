@@ -10,6 +10,12 @@ using System.Text.Json.Nodes;
 
 var here = Path.GetDirectoryName(Here())!;
 if (args is ["packs"]) { Sort(); return; }
+// A piece that keeps its photographed surfaces as small JPEGs packs them with its own forge.cs, once in each checkout.
+foreach (string forge in Directory.GetFiles(here, "forge.cs", SearchOption.AllDirectories))
+{
+    string folder = Path.GetDirectoryName(forge)!, surfaces = Path.Combine(folder, "surfaces"), packed = Path.Combine(folder, "surfaces.glb"); if (!Directory.Exists(surfaces) || File.Exists(packed) && Directory.GetFiles(surfaces).All(f => File.GetLastWriteTimeUtc(f) <= File.GetLastWriteTimeUtc(packed))) continue;
+    using var run = System.Diagnostics.Process.Start("dotnet", ["run", forge, "--", folder]); run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidOperationException($"{forge} failed.");
+}
 var whole = new JsonObject();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
@@ -20,6 +26,8 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+// Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
+whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 
