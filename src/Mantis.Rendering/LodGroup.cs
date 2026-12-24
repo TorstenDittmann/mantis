@@ -140,7 +140,7 @@ public sealed class LodGroup
         ref var batch = ref _appended[slot];
         if (batch.Mesh == null || batch.Passes != passes)
             batch = level == 0 ? _full with { Passes = passes } : new Batch(_reductions[level - 1].Mesh, _full.Instances)
-                { Passes = passes, Id = _full.Id, StaticTransforms = _full.StaticTransforms };
+                { Passes = passes, Id = _full.Id, Layers = _full.Layers, StaticTransforms = _full.StaticTransforms };
         int count = batches.Count;
         CollectionsMarshal.SetCount(batches, count + 1);
         CollectionsMarshal.AsSpan(batches)[count] = batch;

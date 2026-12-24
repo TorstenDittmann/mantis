@@ -12,7 +12,7 @@ public enum DebugLayers
     Colliders = 1,
     /// <summary>Where rigid bodies touch, with the direction they push.</summary>
     Contacts = 2,
-    /// <summary>Hinges, springs, ropes, ball joints and wheels. Broken ones are red.</summary>
+    /// <summary>Hinges, springs, ropes, wheels and every other joint. Broken ones are red.</summary>
     Joints = 4,
     /// <summary>The walkable surfaces of navigation meshes.</summary>
     NavMesh = 8,
@@ -33,7 +33,7 @@ public sealed partial class DebugDraw : IPerceptionObserver
 {
     private static readonly string[] Names =
         ["colliders", "contacts", "joints", "navmesh", "routes", "sight", "sounds", "lights", "shapes"];
-    private static readonly Vector4 Still = new(.45f, .7f, 1, 1), Moved = new(.8f, .5f, 1, 1), Awake = new(.35f, 1, .4f, 1),
+    private static readonly Vector4 Still = new(.45f, .7f, 1, 1), Moved = new(.8f, .5f, 1, 1), Area = new(1, .6f, .15f, 1), Awake = new(.35f, 1, .4f, 1),
         Asleep = new(.55f, .65f, .35f, 1), Character = new(1, .85f, .25f, 1), Touch = new(1, .9f, .2f, 1), Link = new(1, .55f, .9f, 1),
         Broken = new(1, .2f, .15f, 1), Floor = new(.2f, .75f, .7f, .7f), Route = new(.2f, .95f, 1, 1), Short = new(1, .6f, .15f, 1),
         Quiet = new(.65f, .65f, .7f, .8f), Seen = new(.35f, 1, .4f, 1), Sound = new(1, .6f, .85f, 1);
@@ -91,7 +91,7 @@ public sealed partial class DebugDraw : IPerceptionObserver
             for (int id = 0; id < world.Count; id++)
                 if (world.Contains(id) && world[id] is { Enabled: true } body && world.ShapeCount(id) is > 0 and var shapes && Draws(DebugLayers.Colliders))
                 {
-                    var color = body.Motion switch
+                    var color = body.Trigger ? Area : body.Motion switch
                     {
                         RigidMotion.Static => Still, RigidMotion.Kinematic => Moved, _ => body.Sleeping ? Asleep : Awake
                     };
@@ -120,7 +120,7 @@ public sealed partial class DebugDraw : IPerceptionObserver
                 if (joint.Broken) continue;
                 Line(world[joint.BodyA].CenterOfMass, joint.AnchorA, color with { W = .5f });
                 Line(world[joint.BodyB].CenterOfMass, joint.AnchorB, color with { W = .5f });
-                if (joint.Kind is RigidJointKind.Hinge or RigidJointKind.Wheel)
+                if (joint.Kind is RigidJointKind.Hinge or RigidJointKind.Wheel or RigidJointKind.Slider)
                     Line(joint.AnchorA - joint.Axis * .25f, joint.AnchorA + joint.Axis * .25f, Touch);
             }
     }
@@ -128,16 +128,33 @@ public sealed partial class DebugDraw : IPerceptionObserver
     private void Shape(in RigidShape shape, Vector3 origin, Quaternion turn, Vector4 color)
     {
         var center = origin + Vector3.Transform(shape.Position, turn);
-        if (shape.Hull is not { } hull)
-        {
-            // The circles turn with the ball, so its spin shows.
-            foreach (var axis in (ReadOnlySpan<Vector3>)[Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ])
-                Circle(center, Vector3.Transform(axis, turn), shape.Radius, color);
-            return;
-        }
         var rotation = turn * shape.Rotation;
-        foreach (var (a, b, _, _) in hull.Edges)
-            Line(center + Vector3.Transform(hull.Vertices[a], rotation), center + Vector3.Transform(hull.Vertices[b], rotation), color);
+        switch (shape.Kind)
+        {
+            case RigidShapeKind.Sphere:
+                // The circles turn with the ball, so its spin shows.
+                foreach (var axis in (ReadOnlySpan<Vector3>)[Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ])
+                    Circle(center, Vector3.Transform(axis, turn), shape.Radius, color);
+                break;
+            case RigidShapeKind.Capsule:
+                var half = Vector3.Transform(Vector3.UnitY * shape.HalfLength, rotation);
+                Capsule(center - half, center + half, shape.Radius, color);
+                break;
+            case RigidShapeKind.Hull:
+                var hull = shape.Hull!;
+                foreach (var (a, b, _, _) in hull.Edges) Edge(hull.Vertices[a], hull.Vertices[b]);
+                break;
+            case RigidShapeKind.Mesh:
+                var mesh = shape.Mesh!;
+                for (int triangle = 0; triangle < mesh.Normals.Length; triangle++)
+                    for (int e = 0; e < 3; e++)
+                        // Two triangles share an edge. The one with the higher number leaves it to the other.
+                        if (mesh.Across(triangle, e) is var other && (other < 0 || other > triangle))
+                            Edge(mesh.Vertices[mesh.Corners[3 * triangle + e]], mesh.Vertices[mesh.Corners[3 * triangle + (e + 1) % 3]]);
+                break;
+        }
+        void Edge(Vector3 a, Vector3 b) =>
+            Line(center + Vector3.Transform(a, rotation), center + Vector3.Transform(b, rotation), color);
     }
 
     /// <summary>A solid box that stands still.</summary>

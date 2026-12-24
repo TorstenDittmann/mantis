@@ -62,9 +62,9 @@
       <span id="orbit-hint"><kbd>Drag</kbd> Orbit</span>
       <span class="command-only"><kbd id="jump-key">Space</kbd> Jump</span>
       <span class="command-only"><kbd id="interact-key">F</kbd> Interact</span>
-      <span class="command-only"><kbd>P</kbd> Pause</span>
-      <span class="command-only"><kbd>.</kbd> Step</span>
-      <span class="command-only"><kbd>Backspace</kbd> Restart</span>
+      <span class="command-only solo"><kbd>P</kbd> Pause</span>
+      <span class="command-only solo"><kbd>.</kbd> Step</span>
+      <span class="command-only solo"><kbd>Backspace</kbd> Restart</span>
       <span class="command-only" id="look-hint">Click to look</span>
       <span id="check" role="status"></span>
     </div>
@@ -84,13 +84,13 @@
       </div>
     </div>
     <div class="transport">
-      <button id="restart" title="Restart" aria-label="Restart"><svg><use href="#rotate"/></svg></button>
-      <button id="play" title="Pause" aria-label="Pause"><svg><use href="#bars"/></svg></button>
-      <button hidden id="step" title="Step one tick (.)" aria-label="Step one tick"><svg><use href="#next"/></svg></button>
+      <button class="solo" id="restart" title="Restart" aria-label="Restart"><svg><use href="#rotate"/></svg></button>
+      <button class="solo" id="play" title="Pause" aria-label="Pause"><svg><use href="#bars"/></svg></button>
+      <button class="solo" hidden id="step" title="Step one tick (.)" aria-label="Step one tick"><svg><use href="#next"/></svg></button>
       <output id="mode" aria-live="off"></output>
-      <input type="range" aria-label="Replay tick" min="0" max="0" value="0" id="seek">
+      <input type="range" aria-label="Replay tick" min="0" max="0" value="0" class="solo" id="seek">
       <span id="tick"></span>
-      <button id="switch"><svg><use href="#controller"/></svg><span>Take control</span></button>
+      <button class="solo" id="switch"><svg><use href="#controller"/></svg><span>Take control</span></button>
     </div>
   </footer>
   <dialog id="bindings" aria-labelledby="controls-title">

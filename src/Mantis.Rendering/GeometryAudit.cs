@@ -171,7 +171,8 @@ public static class GeometryAudit
                         Issue("invalidParticle", i, "Non-finite particle parameters.",
                             "Check the spawn point, velocity, lifetime and collision response.");
                 }
-                else if (!ValidTransform(model, lit))
+                // Styled HUD items keep corners, radii and borders in the matrix.
+                else if (mesh.Ui != null ? !Finite(model) : !ValidTransform(model, lit))
                 {
                     Issue("invalidTransform", i, "Instance transform is non-finite, zero or invalid for lighting.",
                         "Rebuild the model matrix with finite values and nonzero scales for lit surfaces.");

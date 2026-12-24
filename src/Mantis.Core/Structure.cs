@@ -10,10 +10,12 @@ public enum StructurePieceState
     /// <summary>Broken off. It is a dynamic body, welded to the pieces it is still bonded to.</summary>
     Loose,
     /// <summary>Taken out of the world by the game.</summary>
-    Removed
+    Removed,
+    /// <summary>Broken into smaller pieces, which belong to <see cref="Structure.Rubble"/>.</summary>
+    Shattered
 }
 
-public enum StructureEventKind { BondBroke, PieceFell, PieceSettled }
+public enum StructureEventKind { BondBroke, PieceFell, PieceSettled, PieceShattered }
 
 /// <summary>Something that happened in the latest step. Id is a bond for BondBroke and a piece otherwise.</summary>
 public readonly record struct StructureEvent(StructureEventKind Kind, int Id, Vector3 Position);
@@ -34,7 +36,7 @@ public sealed class Structure
 
     private readonly StructureDesign.Seam[] _seams;
     private readonly StructureSolver _solver;
-    private readonly int[] _bodies, _joints;
+    private readonly int[] _bodies, _joints, _rubble;
     private readonly StructurePieceState[] _states;
     private readonly float[] _health, _stress;
     private readonly bool[] _changed;
@@ -42,6 +44,7 @@ public sealed class Structure
     private readonly PhysicsBox[]?[] _covers;
     private readonly Dictionary<int, int> _pieceOf = [];
     private readonly List<StructureEvent> _events = [], _pending = [];
+    private readonly List<Breakables.Blow> _blows = [];
     // Scratch for flood fills.
     private readonly int[] _group;
     private readonly List<int> _pieces = [], _bonds = [];
@@ -75,10 +78,12 @@ public sealed class Structure
         _covers = new PhysicsBox[]?[pieces];
         _changed = new bool[pieces];
         _group = new int[pieces];
+        _rubble = new int[pieces];
         _joints = new int[_seams.Length];
         _health = new float[_seams.Length];
         _stress = new float[_seams.Length];
         Array.Fill(_bodies, -1);
+        Array.Fill(_rubble, -1);
         Array.Fill(_joints, -1);
         var bonds = new List<int>[pieces];
         for (int p = 0; p < pieces; p++) bonds[p] = [];
@@ -97,6 +102,27 @@ public sealed class Structure
     public StructureDesign Design { get; }
     public RigidWorld World { get; }
     public float Friction { get; }
+
+    /// <summary>
+    /// Where pieces go that are hit hard enough to break into smaller ones, or null to keep every piece whole. A piece breaks at
+    /// the <see cref="StructureMaterial.Toughness"/> of its material, and so do its shards. The number of shards and
+    /// the smallest size come from <see cref="Breakables.Defaults"/>. It must be in the same world. Step it after the structure.
+    /// </summary>
+    public Breakables? Rubble
+    {
+        get;
+        set
+        {
+            if (value is not null && !ReferenceEquals(value.World, World)) throw new ArgumentException("The rubble must be in the world of the structure.");
+            field = value;
+        }
+    }
+
+    /// <summary>
+    /// The solid in <see cref="Rubble"/> that a shattered piece became, or -1. Its shards have this id as their
+    /// <see cref="BreakablePiece.Source"/>, which tells what they are made of.
+    /// </summary>
+    public int RubbleOf(int piece) => _rubble[piece];
 
     /// <summary>What the latest step broke, dropped and brought to rest, in a fixed order. Use it for effects and sound.</summary>
     public IReadOnlyList<StructureEvent> Events => _events;
@@ -121,10 +147,10 @@ public sealed class Structure
 
     public StructurePieceState State(int piece) => _states[piece];
 
-    /// <summary>The piece's rigid body, or -1 once it is removed.</summary>
+    /// <summary>The piece's rigid body, or -1 once it is removed or shattered.</summary>
     public int Body(int piece) => _bodies[piece];
 
-    /// <summary>The pose of a piece that has not been removed. Draw its hull with it.</summary>
+    /// <summary>The pose of a standing or loose piece. Draw its hull with it.</summary>
     public (Vector3 Position, Quaternion Orientation) Pose(int piece)
     {
         var body = World[_bodies[piece]];
@@ -195,14 +221,19 @@ public sealed class Structure
     public void Remove(int piece)
     {
         Check(piece);
+        TakeOut(piece, StructurePieceState.Removed);
+        Loosen();
+    }
+
+    private void TakeOut(int piece, StructurePieceState state)
+    {
         foreach (int i in _bondsOf[piece])
             if (Intact(i)) Weaken(i, float.PositiveInfinity);
         World.Remove(_bodies[piece]);
         _pieceOf.Remove(_bodies[piece]);
         _bodies[piece] = -1;
-        _states[piece] = StructurePieceState.Removed;
+        _states[piece] = state;
         SetCover(piece, null);
-        Loosen();
     }
 
     /// <summary>
@@ -216,7 +247,10 @@ public sealed class Structure
         _events.AddRange(_pending);
         _pending.Clear();
         ReadWelds();
+        // Before the impacts wear out bonds, which moves welds, and while the contacts are as the world left them.
+        if (Rubble is not null) Breakables.Collect(World, (body, _) => _pieceOf.ContainsKey(body), _blows);
         ReadImpacts();
+        Shatter();
         Loosen();
         if (_dirty)
         {
@@ -237,7 +271,7 @@ public sealed class Structure
 
     /// <summary>
     /// Everything that differs from the design: the health of the bonds and the pose and motion of loose
-    /// pieces. The bytes are the same on every runtime.
+    /// pieces. The bytes are the same on every runtime. <see cref="Rubble"/> has a save of its own.
     /// </summary>
     public byte[] Save()
     {
@@ -255,6 +289,7 @@ public sealed class Structure
         {
             writer.Write((byte)_states[p]);
             writer.Write(_changed[p]);
+            if (_states[p] == StructurePieceState.Shattered) writer.Write(_rubble[p]);
             if (_states[p] != StructurePieceState.Loose) continue;
             var body = World[_bodies[p]];
             foreach (var v in (ReadOnlySpan<Vector3>)[body.CenterOfMass, body.Velocity, body.AngularVelocity])
@@ -323,6 +358,7 @@ public sealed class Structure
             var state = (StructurePieceState)reader.ReadByte();
             _changed[p] = reader.ReadBoolean();
             _dirty |= _changed[p];
+            if (state == StructurePieceState.Shattered) _rubble[p] = reader.ReadInt32();
             if (state == StructurePieceState.Standing) AddBody(p, RigidMotion.Static, Design.Pieces[p].Position, Quaternion.Identity);
             else if (state == StructurePieceState.Loose)
             {
@@ -448,6 +484,29 @@ public sealed class Structure
                 foreach (int i in _bondsOf[piece])
                     if (Intact(i)) Weaken(i, damage);
             }
+        }
+    }
+
+    // Hand the pieces that were hit harder than they can bear to the rubble, in shards.
+    private void Shatter()
+    {
+        if (Rubble is not { } rubble) return;
+        foreach (var blow in _blows)
+        {
+            int piece = _pieceOf[blow.Body];
+            var plan = Design.Pieces[piece];
+            var settings = rubble.Defaults with { Toughness = plan.Material.Toughness, Friction = Friction, Anchors = [] };
+            int shards = blow.Shards(plan.Hull.Volume, settings.Toughness, settings.Shards);
+            if (shards == 0 || plan.Hull.Volume < 2 * settings.Smallest || rubble.Pieces.Count + 2 > rubble.Limit) continue;
+            var body = World[_bodies[piece]];
+            _pending.Add(new(StructureEventKind.PieceShattered, piece, body.CenterOfMass));
+            TakeOut(piece, StructurePieceState.Shattered);
+            _rubble[piece] = rubble.Add(body.Motion, [RigidShape.Convex(plan.Hull, density: plan.Material.Density)], body.CenterOfMass, body.Orientation, settings);
+            var whole = rubble[_rubble[piece]];
+            World.SetVelocity(whole.Body, body.Velocity, body.AngularVelocity);
+            rubble.Strike(whole, shards, blow);
+            // A piece too narrow to divide falls whole.
+            if (rubble.Contains(whole.Id)) World.SetMotion(whole.Body, RigidMotion.Dynamic);
         }
     }
 

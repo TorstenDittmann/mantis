@@ -52,7 +52,8 @@ public sealed class ResidentScene
     public bool RefineVertexBounds { get; init; }
 
     internal readonly record struct Key(Mesh Mesh, RenderPass Passes, int Cascades, int Winding, bool Data,
-        bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap);
+        bool Bounded, string? Id, ShadowVertexMotion Motion, BakedLight? Baked, Vector3[]? Lightmap,
+        int Layers);
     internal sealed record Cell(Batch Batch, float From, float Until, BatchBounds DistanceBox, int Blocks,
         LodRange? Parent, RangeMetric Metric, bool Blend = false, float[]? Reaches = null);
     internal sealed class Page(Key key)
@@ -204,7 +205,7 @@ public sealed class ResidentScene
         if (!Valid(distanceBox ?? box)) throw new ArgumentException("Expected finite ordered bounds.");
         var blocks = InstanceBlocks.Of(batch);
         var key = new Key(batch.Mesh, batch.Passes, batch.ShadowCascades, blocks.Orientation, batch.Data != null,
-            batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates);
+            batch.Bounds != null, batch.Id, batch.ShadowMotion, batch.Lightmap?.Source, batch.Lightmap?.Coordinates, batch.Layers);
         var cell = new Cell(batch, from, Math.Min(until, float.MaxValue), distanceBox ?? box, blocks.Count, parent, metric, blend, reaches);
         // Validate first. An invalid replacement must leave the old registration intact.
         Settle();
@@ -366,7 +367,7 @@ public sealed class ResidentScene
         var packed = new Batch(key.Mesh, instances)
         {
             Data = data, Passes = key.Passes, ShadowCascades = key.Cascades, Id = key.Id, StaticTransforms = true,
-            ShadowMotion = key.Motion, Lightmap = charts == null ? null : new(key.Baked!, key.Lightmap!, charts)
+            ShadowMotion = key.Motion, Layers = key.Layers, Lightmap = charts == null ? null : new(key.Baked!, key.Lightmap!, charts)
         };
         return packed with
         {

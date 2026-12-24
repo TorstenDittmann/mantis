@@ -112,11 +112,13 @@ public static class GameRunner
                     } : null;
                     localLights[view] = scene.LocalLights.Select(l => new
                     {
-                        kind = l.IsSpot ? "spot" : "point",
+                        kind = l.IsArea ? "area" : l.IsSpot ? "spot" : "point",
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
                         range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
-                        direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
+                        layers = l.Layers, shadowLayers = l.ShadowLayers, falloff = l.Falloff,
+                        size = l.IsArea ? new[] { l.Size.X, l.Size.Y } : null,
+                        direction = l.IsSpot || l.IsArea ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
                     }).ToArray();

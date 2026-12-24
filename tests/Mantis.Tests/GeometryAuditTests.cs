@@ -40,6 +40,17 @@ public sealed class GeometryAuditTests
     }
 
     [Fact]
+    public void StyledPanelsAreNotReadAsMatrices()
+    {
+        var hud = new Hud();
+        hud.Begin(16 / 9f);
+        hud.Panel(new(10, 10, 80, 30), new(new(0, 0, 0, .5f), Radius: 6));
+        var scene = new Scene();
+        hud.AppendTo(scene);
+        Assert.Equal(0, GeometryAudit.Inspect(scene, 8, 8).Errors);
+    }
+
+    [Fact]
     public void RequiresSceneAndPositiveViewport()
     {
         Assert.Throws<ArgumentNullException>(() => GeometryAudit.Inspect(null!, 1, 1));
