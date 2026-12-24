@@ -5,6 +5,9 @@ namespace Mantis.Examples;
 
 sealed class NightParade : Example
 {
+    /// <summary>The whole forest lies in one draw per level, and the GPU picks what is in view.</summary>
+    public override bool AuditStopsAtLimit => true;
+
     protected override void Verify()
     {
         // Its assets stay out of Git.

@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
     {
         private static readonly Scene Scene = new()
         {
-            SunShadows = new SunShadows { Distance = 110 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing(), Bloom = new Bloom(1.2f, .25f)
+            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections()
         };
         private readonly Canvas _canvas = new(Scene);
         private readonly Air _air = new();
@@ -65,6 +65,7 @@ public sealed partial class ProjectGame
                 game.Running?.Draw(game, _canvas);
             }
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
+            _land.Pour(_canvas, game);
             _canvas.End();
             if (!title && !studio) { Arms.Draw(_canvas, game, pose.Eye, right, up, front); if (game.Stage == Stage.Play) _words.Draw(aspect, hurt); }
             return Scene;
