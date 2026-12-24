@@ -16,7 +16,9 @@
   "mills": { "how": "A young man of twenty, rough male voice of normal pitch, American laborer, frightened, like an actor in a serious film", "says": "There's more back here. Thirteen more. I counted them twice. Somebody come and look, because I'm not staying in here alone." },
   "watkins": { "how": "A heavy middle-aged man, slow grumbling bass male voice, American mechanic, unwilling, like an actor in a serious film", "says": "Do we have to bring them up? All of them? They've been down there this long, and nobody's complained." },
   "larsen": { "how": "A sailor of fifty, very deep rough male voice with a strong Norwegian accent, like an actor in a serious film", "says": "Land! There! Mountains! I have sailed here for twenty years, and nobody has drawn those on any map." },
+  "sailor-1": { "how": "A man of thirty, low rough male voice, New England fisherman, loud and cheerful by nature, like an actor in a serious film", "says": "Hard over! Mind your hands, she's coming round. I never saw ice that colour in my life. Keep pulling, keep pulling, and don't look down." },
+  "sailor-2": { "how": "A man of forty-five, very low hoarse male voice, tired American sailor who smokes too much, slow, like an actor in a serious film", "says": "I don't like it. Fifteen years at sea, and I never heard water go so quiet. Give me that line, and stand back from the edge." },
   "elder": { "how": "An ancient calm voice, neither man nor woman, low contralto, very slow, clear, without hurry or anger, great sadness, almost singing", "says": "The stars have moved. The mountains have not. This was a door. Someone lived here who sang. We have slept too long, and no lamp is burning." }
  },
- "same": { "book": "dyer", "diary": "gedney", "orrendorf": "watkins", "shed-lake": "lake", "shed-gedney": "gedney" }
+ "same": { "sailor-0": "larsen", "book": "dyer", "diary": "gedney", "orrendorf": "watkins", "shed-lake": "lake", "shed-gedney": "gedney" }
 }
