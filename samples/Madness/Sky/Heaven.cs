@@ -16,6 +16,7 @@ internal sealed class Heaven
         public readonly ShaderMaterial Dome = Stock.Core.Surface("sky_dome").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, DepthWrite = false }).With("vapour", new TextureMap(Weave.Clouds(512), Anisotropy: 8));
         public Kit(Tracks tracks) { Shared.SetTexture("crust", new TextureMap(Weave.Crust(512), Anisotropy: 8)); Shared.SetTexture("tread", tracks.Map); }
     }
+    private float _focus = 12, _looked;
     private Kit Tools => field ??= new(Tracks);
     public Tracks Tracks { get; } = new();
     private Mist Mist { get; } = new();
@@ -75,6 +76,10 @@ internal sealed class Heaven
         }
         scene.Grading = script.Grade; scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
         scene.AmbientOcclusion = new AmbientOcclusion(.85f, 1.3f, detail == 0 ? 6 : 10) { HalfResolution = true }; scene.Bloom = new Bloom(1.25f, .32f, .74f, .5f);
+        // The eye rests on what lies before it. Only close things throw the rest out of focus, as when one holds a page or looks into a face.
+        if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f);
+        float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
+        if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
         scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
     }
