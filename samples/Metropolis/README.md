@@ -2,7 +2,7 @@
 
 [Traffic guide](../../docs/traffic.md) · [Checks](../../tests/metropolis-smoke.cs) · [Assets](ASSETS.md)
 
-[![A crowd crosses a scramble crossing in low evening sun](../../docs/metropolis.jpg)](../../docs/metropolis.jpg)
+[![A crowd crosses a scramble crossing between lit shops at dusk](../../docs/metropolis.jpg)](../../docs/metropolis.jpg)
 
 An evening trip through a city. Walk down a crowded shopping street and over the scramble crossing. Take the scooter at the kerb, ride between the lanes to the waterfront, up the ramp and out onto the bridge. There is a place to stop with a view of the far shore as its lights come on.
 
