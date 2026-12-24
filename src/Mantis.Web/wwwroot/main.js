@@ -783,12 +783,14 @@ async function start() {
     // MANTIS_RENDER_SCALE do on the desktop.
     const resolution = params.has('budget') || params.has('scale')
         ? `${params.get('budget') ?? ''}|${params.get('scale') ?? ''}` : '';
+    // hdr=1 and smooth-edges=1 are MANTIS_HDR and MANTIS_SMOOTH_EDGES on the desktop.
+    const hdr = params.get('hdr') === '1', smoothEdges = params.get('smooth-edges') === '1';
     // Shaders of earlier visits may still compile.
     const waiting = setInterval(() => {
         const { started, finished } = compileState();
         if (finished < started) shaders(finished, started);
     }, 100);
-    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused,
+    const stats = await createRenderer(canvas, runtime, { cinematic: film, quality, profile, capture, resolution, playback: film && !paused, hdr, smoothEdges,
         // A capture waits for each frame instead, so every frame it reads is complete.
         background: !capture }).finally(() => clearInterval(waiting));
     window.mantisRenderer = stats;

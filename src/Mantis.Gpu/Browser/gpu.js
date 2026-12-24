@@ -5,6 +5,8 @@ import { layout as L, enums as E } from './layout.js';
 
 const UNDEFINED32 = 0xffffffff;
 let runtime, adapter, device, canvas, context;
+// Whether canvases accept values above white, once a page asked.
+let extended = null;
 const objects = [null];
 const free = [];
 const errors = [];
@@ -571,6 +573,19 @@ const imports = {
     canvasWidth: () => canvas?.width ?? 0,
     canvasHeight: () => canvas?.height ?? 0,
     preferredFormat: () => navigator.gpu.getPreferredCanvasFormat(),
+    // Browsers without toneMapping ignore it and clip at white. They lack getConfiguration, or leave the option out of it.
+    canvasHdr: () => {
+        if (!globalThis.matchMedia?.('(dynamic-range: high)').matches || typeof context?.getConfiguration !== 'function') return false;
+        if (extended === null) {
+            const probe = new OffscreenCanvas(1, 1).getContext('webgpu');
+            try {
+                probe.configure({ device, format: 'rgba16float', toneMapping: { mode: 'extended' } });
+                extended = probe.getConfiguration()?.toneMapping?.mode === 'extended';
+            } catch { extended = false; }
+            probe?.unconfigure();
+        }
+        return extended;
+    },
     canvasSurface: () => {
         context ??= canvas.getContext('webgpu');
         return context ? put({ context }) : 0;
@@ -581,6 +596,8 @@ const imports = {
         s.context.configure({
             device, format: s.format, alphaMode: 'opaque',
             usage: Number(u64(p, L.SurfaceConfiguration.usage)),
+            // The only chained struct is SurfaceColorManagement.
+            ...u32(p, L.SurfaceConfiguration.nextInChain) && { colorSpace: 'srgb', toneMapping: { mode: 'extended' } },
         });
     },
     surfaceUnconfigure: surface => get(surface)?.context.unconfigure(),

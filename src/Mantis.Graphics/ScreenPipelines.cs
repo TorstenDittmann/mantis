@@ -7,7 +7,7 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    // One program per prepared screen function and output: the RGBA8 screen or an sRGB view
+    // One program per prepared screen function and output: the screen or an sRGB view
     // texture. Programs unused for EvictionFrames are released, like surface programs.
     private readonly Dictionary<(ScreenShader Shader, bool View), (nint Handle, long Frame)> _screenPipelines = [];
     // The world, the bloom chain and the automatic exposure. A screen function's own textures follow.
@@ -27,7 +27,7 @@ public partial class GpuHost
             _screenPipelines[key] = entry with { Frame = _surfaceFrame };
             return entry.Handle;
         }
-        nint handle = CreatePipeline("post", PostSamplers + (uint)shader.Textures.Count, post: true, format: view ? SrgbColor : null, screen: shader);
+        nint handle = CreatePipeline("post", PostSamplers + (uint)shader.Textures.Count, post: true, format: view ? SrgbColor : _outputFormat, screen: shader);
         _screenPipelines.Add(key, (handle, _surfaceFrame));
         return handle;
     }

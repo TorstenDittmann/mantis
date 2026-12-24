@@ -109,6 +109,7 @@ public static unsafe partial class Api
             window.PresentModes = new Span<N.PresentMode>(capabilities.PresentModes, (int)capabilities.PresentModeCount).ToArray();
             W.SurfaceCapabilitiesFreeMembers(capabilities);
         }
+        (window.Standard, window.Canvas) = (window.Format, source.Kind == SurfaceKind.Canvas);
         // A page would otherwise compile this for the first frame of play, on the thread that draws every tab.
         if (source.Kind == SurfaceKind.Canvas) BlitPipeline(owner, window.Format);
         owner.Windows.Add(window);
@@ -144,6 +145,31 @@ public static unsafe partial class Api
         owned.Width = owned.Height = 0;
     }
 
+    /// <summary>
+    /// Whether the window can show RGBA16F images with values above white. Desktop surfaces hold linear sRGB primaries
+    /// then, and a canvas sRGB encoded ones. A canvas also needs an HDR screen for this to be true.
+    /// </summary>
+    public static bool GPUSwapchainSupportsHdr(nint device, nint window)
+    {
+        var owned = Get<Window>(window);
+        if (owned.Canvas) return N.Browser.CanvasHdr();
+        var capabilities = N.SurfaceCapabilities.Init;
+        if (W.SurfaceGetCapabilities(owned.Surface, Get<Device>(device).Adapter, &capabilities) != N.Status.Success) return false;
+        bool found = new Span<N.TextureFormat>(capabilities.Formats, (int)capabilities.FormatCount).Contains(N.TextureFormat.RGBA16Float);
+        W.SurfaceCapabilitiesFreeMembers(capabilities);
+        return found;
+    }
+
+    /// <summary>Show RGBA16F images from the next one on, or 8-bit ones again. Check <see cref="GPUSwapchainSupportsHdr"/> first.</summary>
+    public static void SetGPUSwapchainHdr(nint window, bool hdr)
+    {
+        var owned = Get<Window>(window);
+        if (owned.Hdr == hdr) return;
+        owned.Hdr = hdr;
+        owned.Format = hdr ? N.TextureFormat.RGBA16Float : owned.Standard;
+        owned.Width = owned.Height = 0;
+    }
+
     private static void Configure(Device device, Window window, uint width, uint height)
     {
         var config = N.SurfaceConfiguration.Init;
@@ -154,6 +180,15 @@ public static unsafe partial class Api
         config.Height = height;
         config.AlphaMode = N.CompositeAlphaMode.Auto;
         config.PresentMode = PresentModeFor(window);
+        // Desktop surfaces take their color space from the format. A canvas asks for the range above white by name.
+        var color = N.SurfaceColorManagement.Init;
+        if (window is { Hdr: true, Canvas: true })
+        {
+            color.Chain.SType = N.SType.SurfaceColorManagement;
+            color.ColorSpace = N.PredefinedColorSpace.SRGB;
+            color.ToneMappingMode = N.ToneMappingMode.Extended;
+            config.NextInChain = &color.Chain;
+        }
         W.SurfaceConfigure(window.Surface, &config);
         (window.Width, window.Height) = (width, height);
     }
@@ -210,7 +245,8 @@ public static unsafe partial class Api
             Handle = current.Texture,
             View = W.TextureCreateView(current.Texture, &view),
             Native = owned.Format,
-            Format = owned.Format == N.TextureFormat.RGBA8Unorm ? GPUTextureFormat.R8G8B8A8Unorm : GPUTextureFormat.B8G8R8A8Unorm,
+            Format = owned.Hdr ? GPUTextureFormat.R16G16B16A16Float
+                : owned.Format == N.TextureFormat.RGBA8Unorm ? GPUTextureFormat.R8G8B8A8Unorm : GPUTextureFormat.B8G8R8A8Unorm,
             Width = width,
             Height = height,
             Levels = 1,

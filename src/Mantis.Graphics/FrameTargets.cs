@@ -57,7 +57,7 @@ public partial class GpuHost
                 + (_refractionColor != 0 ? colorBytes : 0)
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return _spareBytes + pixels * bytesPerPixel + ViewBytes + LiveReflectionBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
-                + AccumulationBytes + SplatTargetBytes + OutputBytes + AtmosphereBytes
+                + AccumulationBytes + SplatTargetBytes + OutputBytes + PictureBytes + AtmosphereBytes
                 + LocalAtlasBytes + _panes.Sum(static pane => pane.TargetBytes);
         }
     }
@@ -195,7 +195,7 @@ public partial class GpuHost
 
         if (plan.Has(FrameStage.PostProcess))
         {
-            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 3, post: true);
+            if (_postPipeline == 0) _postPipeline = CreatePipeline("post", 3, post: true, format: _outputFormat);
             if (_postColor == 0)
             {
                 try { _postColor = Target(RenderWidth, RenderHeight, _worldFormat, SampledColor); }
