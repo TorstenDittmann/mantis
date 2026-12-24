@@ -102,7 +102,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
+        Beings.Clear(); Squall = null; Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -141,6 +141,8 @@ internal sealed class World
     /// <summary>Do something else from now on. The camera glides there unless it is far away or <paramref name="cut"/> is set.</summary>
     public void Be(Role role, bool cut = false) { Role.End(this); Role = role; Cut |= cut; role.Begin(this); }
 
+    /// <summary>The wall of snow that runs over the land, see <see cref="Gale.Strike"/>.</summary>
+    public Squall? Squall { get; set; }
     /// <summary>Let the weather change to another one within some seconds.</summary>
     public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }
 

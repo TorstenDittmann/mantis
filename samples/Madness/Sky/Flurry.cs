@@ -49,8 +49,8 @@ internal sealed class Flurry
         var air = world.Air; float drift = air.Drift * (1 - air.Deep); var eye = sight.Eye; float fog = Storm(world, eye) ? Gale.Thick(air, 1) * Share : 0; if ((drift <= .02f && fog <= 0) || world.Level.Ground is not { } land || (Gale.Speed(air) < .5f && fog <= 0)) return;
         if (land != _land || MathF.Abs(eye.X - _plot.X) > 14 || MathF.Abs(eye.Z - _plot.Y) > 14) Survey(land, eye);
         float under = land.Height(eye.X, eye.Z); if (fog <= 0 && (eye.Y - under > 40 || eye.Y < under - 1)) return;
-        var way = Gale.Speed(air) > .01f ? Vector2.Normalize(air.Wind) : Vector2.UnitX; float G(float far) => Gale.Gust(air, seconds, eye + new Vector3(way.X, 0, way.Y) * far);
-        var look = _stream.With("plot", _plot with { W = fog }).With("span", new Vector4(_low, _range, drift, Heaven.Still ? 56 : 16)).With("waves", new Vector4(G(-90), G(-30), G(30), G(90)));
+        var way = Gale.Speed(air) > .01f ? Vector2.Normalize(air.Wind) : Vector2.UnitX; float G(float far) => Gale.Gust(air, seconds, eye + new Vector3(way.X, 0, way.Y) * far); var squall = world.Squall is { } q ? new Vector2(q.Front(seconds) - q.Along(eye), MathF.Max(1, MathF.Round(q.Deep * q.Strong)) + Math.Clamp(MathF.Atan2(q.Way.Y, q.Way.X) / MathF.Tau + .5f, 0, .999f)) : default;
+        var look = _stream.With("plot", _plot with { W = fog }).With("span", new Vector4(_low, _range, drift, Heaven.Still ? 56 : 16)).With("waves", new Vector4(G(-60), G(40), squall.X, squall.Y));
         var size = new Vector3(260, 120, 260); scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = look }, [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(eye), Vector4.One)]) { Passes = RenderPass.Transparent, Id = "stream" });
     }
     private void Survey(Terrain land, Vector3 eye)

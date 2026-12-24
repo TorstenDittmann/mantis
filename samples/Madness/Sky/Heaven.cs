@@ -48,7 +48,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
+        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, dark = air.Dark * (1 - deep), day = (1 - deep) * (1 - deep) * MathF.Pow(2, -2.05f * dark); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, gust = Gale.Gust(world, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
@@ -119,6 +119,8 @@ internal sealed class Heaven
     private static float Glare(World world, in Sight sight)
     {
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;
+        // Whoever stands in the beam counts like a wall, and white bodies more than that.
+        foreach (var being in world.Beings) { var to = being.Head - from; float along = Vector3.Dot(to, way), beside = (to - way * along).Length(); if (along is > .4f and < 9) sum += 1100 * .3f / MathF.PI / (along * along) * Math.Clamp(1.6f - beside / (.4f + .35f * along), 0, 1); }
         for (int k = 0; k < 5; k++)
         {
             var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); if (!world.Level.Rigid.CastRay(from, from + ray * 30, out var hit)) continue;

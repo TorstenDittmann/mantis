@@ -33,7 +33,7 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
     {
         Turn(world, command); _tick++; var hero = world.Hero; var (at, ahead) = On(Along); var right = new Vector3(-ahead.Z, 0, ahead.X); float dt = World.Dt;
         // One gust every ten seconds, and it is heard before it is there.
-        int beat = (_tick + 200) % 620; if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
+        int beat = (_tick + 200) % 620; if (beat == 330) Gale.Strike(world, hero.Eye, 170 / 60f, 1.9f, toward: right - Scale(ahead, .8f)); if (beat == 430) world.Say("gust", hero.Eye, new(.3f, 0, 1), 1); Gust = beat > 500 ? 1 : beat > 430 ? (beat - 430) / 70f : MathF.Max(0, 1 - beat / 40f);
         _braced = Holds && (command.Held & PlayerButtons.Interact) != 0; float x = (float)command.MoveX, y = (float)command.MoveY; var (s, c) = SinCos(hero.Yaw); var wish = new Vector3(s * y + c * x, 0, -c * y + s * x); float forth = Dot(wish, ahead), beside = Dot(wish, right);
         if (Holds)
         {
