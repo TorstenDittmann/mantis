@@ -15,6 +15,8 @@ internal enum Verdict { None, Killed, Bound, Settled }
 public sealed partial class ProjectGame : MenuGame
 {
     public override string Title => "Night Parade";
+    /// <summary>Flat pictures of things that stand far away. `mantis bake` makes them ahead of time, and without it the game does when it starts.</summary>
+    public override IEnumerable<ImpostorBake> ImpostorBakes() => Woods.Impostors(Assets.Load(typeof(ProjectGame).Assembly));
     public override GameProfile Profile { get; } = new("night-parade-hunt", version: 1);
     protected override string[] Controls =>
     [
