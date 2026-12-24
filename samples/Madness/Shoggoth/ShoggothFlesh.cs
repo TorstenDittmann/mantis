@@ -195,8 +195,24 @@ internal sealed class ShoggothFlesh
         float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .6f, .3f) * .33f * beat, 7) with { Specular = .3f };
     }
 
+    // Three big eyes, which look for the player. The numbers are those of stare() in body.glsl, where the skin makes room for them.
+    private static readonly Vector3[] Big = [new(-.52f, .62f, .44f), new(.78f, .20f, .33f), new(-.02f, -.66f, .27f)];
+    private void Stares()
+    {
+        var m = _front.Model; float deep = _frontData.Y, flow = Flow;
+        for (int k = 0; k < Big.Length; k++)
+        {
+            float x = Big[k].X + .13f * MathF.Sin(flow * .51f + k * 2), y = Big[k].Y + .10f * MathF.Sin(flow * .37f + k * 4), s = MathF.Pow(MathF.Pow(MathF.Abs(x) / Shape.X, Shape.Z) + MathF.Pow(MathF.Abs(y) / Shape.Y, Shape.Z), 1 / Shape.Z), wide = Big[k].Z;
+            float lean = x / Shape.X * _front.Color.X + y / Shape.Y * _front.Color.Y, z = deep * MathF.Sqrt(1 - s * s) - Pain.X * 1.35f * (1 - s * s) + (lean > 0 ? 1.3f * lean + 2.6f * lean * lean : lean), flat = (s + (1 - MathF.Pow(1 - s, 2.2f) - s) * .55f) / s;
+            // Now and then one of them blinks.
+            float blink = flow * .23f + k * .37f; blink -= MathF.Floor(blink); float open = Math.Clamp(MathF.Abs(blink - .5f) * 22 - .3f, 0, 1) * (1 - .2f * Pain.X);
+            var at = Vector3.Transform(new Vector3(x * flat, y * flat, z + .10f + wide * .42f), m); Eye(at, new(m.M31, m.M32, m.M33), wide, open);
+        }
+    }
+
     public void Draw(Scene scene, string id = "shoggoth")
     {
+        if (_any) Stares();
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
         var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, Solid));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }

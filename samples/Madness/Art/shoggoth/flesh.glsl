@@ -66,6 +66,12 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor *= arm ? .16 : .20;
     // An eye. It opens, looks for you, and is gone.
     float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * (bulb ? 1. : smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3));
+    // On the front most of them stay shut. The small ones open in two groups beside the way it looks, and here and there one is about to.
+    if (front > .5 && !bulb) {
+        vec3 fore = normalize(gaze.xyz - i.color.xyz), beside = normalize(cross(fore, vec3(0., 1., 0.))), over = cross(beside, fore), out_ = normalize(f.centre - i.color.xyz);
+        float group = max(smoothstep(.90, .97, dot(out_, normalize(fore + beside * .62 + over * .62))), smoothstep(.92, .98, dot(out_, normalize(fore - beside * .72 - over * .40))));
+        wake *= max(group * step(f.radius, .24) * step(f.id.y, look.x * .75), .45 * step(f.id.y, look.x * .16));
+    }
     if (eye * wake > .01) {
         vec3 to = normalize(gaze.xyz - f.centre), stray = (hash33(floor(vec3(i.time * (.7 + f.id.x) + f.id.z * 9., f.id.xy * 60.))) - .5); to = normalize(to + stray * (1. - gaze.w) * 1.6 + stray * .10);
         // The lids are part of the skin and draw back.
