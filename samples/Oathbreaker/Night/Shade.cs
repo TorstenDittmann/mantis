@@ -47,7 +47,7 @@ internal sealed class Shade
     {
         ghost.Now.CopyTo(ghost.Before, 0); ghost.Stands++; var kind = lord.Kind; float up = Skies.Smooth(0, 95, ghost.Stands), calls = Skies.Smooth(190, 265, ghost.Stands);
         var pose = Pose.Lerp(kind.Calm, Calls, calls); var (left, right) = kind.CalmFeet; Span<Bone> stands = new Bone[Rig.Count];
-        Skeleton.Solve(pose, new(new(left.X, Rig.Ankle, left.Y), left.Z * PI / 180, 0), new(new(right.X, Rig.Ankle, right.Y), right.Z * PI / 180, 0), kind.Paired, stands, kind.Arms, kind.Legs, broad: kind.Broad);
+        Skeleton.Solve(pose, new(new(left.X, Rig.Ankle, left.Y), left.Z * PI / 180, 0), new(new(right.X, Rig.Ankle, right.Y), right.Z * PI / 180, 0), kind.Paired, stands, kind.Arms, kind.Legs, broad: kind.Broad, plated: kind.Plated);
         for (int i = 0; i < Rig.Count; i++) ghost.Now[i] = Bone.Lerp(lord.Bones[i], stands[i], up);
         // A third of the way from the light, so its shadow is three times his height and fits on the bare wall beside the throne.
         var at = Vector3.Lerp(Lamp, Wall, .33f) - new Vector3(0, .9f * (1 - up), 0);

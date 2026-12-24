@@ -69,6 +69,41 @@ internal readonly record struct Packed(float Sword, float Shield, Quaternion Pal
 /// <summary>A hand on a grip and the blade in it, how far the forearm rolls for it, and how far the wrist has to bend.</summary>
 internal readonly record struct Held(Quaternion Hand, Quaternion Blade, float Twist, float Fold);
 
+/// <summary>
+/// The outside of the plate on a trunk, which arms have to go around. The measures are those that Harness.Trunk in Art/knight forges its shell
+/// and its hoops over: half the width, and how deep it is in front and behind.
+/// </summary>
+internal readonly struct Cuirass(JointPose hips, JointPose belly, JointPose chest)
+{
+    /// <summary>How thick an upper arm, a forearm and a fist are in their own plate.</summary>
+    public const float Upper = .058f, Lower = .052f, Fist = .066f;
+    private const float Middle = -.006f, Edge = .035f;
+    private static readonly (float Y, float Side, float Front, float Back)[] Breast = [(1.03f, .156f, .121f, .117f), (1.09f, .151f, .121f, .112f), (1.16f, .159f, .134f, .120f), (1.25f, .176f, .154f, .134f), (1.33f, .187f, .162f, .146f), (1.41f, .190f, .149f, .148f), (1.47f, .172f, .124f, .134f), (1.53f, .142f, .098f, .110f), (1.62f, .100f, .098f, .100f)];
+    private static readonly (float Y, float Side, float Front, float Back)[] Hoops = [(.86f, .224f, .178f, .184f), (.95f, .203f, .158f, .166f), (1.02f, .176f, .138f, .140f), (1.08f, .157f, .126f, .118f)];
+
+    /// <summary>The way out for a ball that is partly inside, or nothing for one that is not.</summary>
+    public Vector3 Out(Vector3 at, float radius)
+    {
+        if (Vector3.DistanceSquared(at, chest.Position) > .49f + radius) return default;
+        var way = Part(chest, Rig.Chest, Breast, 1.17f, 1.62f, at, radius);
+        var other = Part(belly, Rig.Belly, Breast, 1.05f, 1.17f, at, radius); if (other.LengthSquared() > way.LengthSquared()) way = other;
+        other = Part(hips, Rig.Hips, Hoops, .88f, 1.05f, at, radius); return other.LengthSquared() > way.LengthSquared() ? other : way;
+    }
+
+    private static Vector3 Part(JointPose joint, int bone, (float Y, float Side, float Front, float Back)[] marks, float low, float high, Vector3 at, float radius)
+    {
+        var p = Vector3.Transform(at - joint.Position, Quaternion.Conjugate(joint.Rotation)) + Rig.At(bone); float sure = Turn.Smooth(low - Edge, low, p.Y) * (1 - Turn.Smooth(high, high + Edge, p.Y)); if (sure <= 0) return default;
+        int i = 1; while (i < marks.Length - 1 && p.Y > marks[i].Y) i++; var (a, b) = (marks[i - 1], marks[i]); float t = Math.Clamp((p.Y - a.Y) / (b.Y - a.Y), 0, 1), z = p.Z - Middle;
+        float wide = float.Lerp(a.Side, b.Side, t) + radius, front = float.Lerp(a.Front, b.Front, t) + radius, back = float.Lerp(a.Back, b.Back, t) + radius, deep = z > 0 ? front : back; if (p.X * p.X / (wide * wide) + z * z / (deep * deep) >= 1) return default;
+        // Seen from the spine, so that whatever is in the middle comes out in front, where hands belong.
+        var from = new Vector2(p.X, z); var way = from + new Vector2(0, .11f); way = way.LengthSquared() < 1e-4f ? Vector2.UnitY : Vector2.Normalize(way); float To(float deep)
+        {
+            float k = way.X * way.X / (wide * wide) + way.Y * way.Y / (deep * deep), l = from.X * way.X / (wide * wide) + from.Y * way.Y / (deep * deep), m = from.X * from.X / (wide * wide) + from.Y * from.Y / (deep * deep) - 1; return (Sqrt(Max(0, l * l - k * m)) - l) / k;
+        }
+        float far = To(front); if (from.Y + way.Y * far < 0) far = To(back); return Vector3.Transform(new Vector3(way.X, 0, way.Y) * (far * sure), joint.Rotation);
+    }
+}
+
 /// <summary>Turns a <see cref="Pose"/> and two soles into the local transforms of the skeleton.</summary>
 internal static class Skeleton
 {
@@ -91,7 +126,8 @@ internal static class Skeleton
     /// <param name="last">What the last tick leaves to this one, for a body in motion: where both elbows pointed, right first, so that they do not flip over when two answers are equally good, and how far the legs held the hips back, so that these do not snap out of it. Last comes how far each forearm is rolled.</param>
     /// <param name="span">Where along the weapon a paired left hand holds it, in metres from the right one.</param>
     /// <param name="broad">How much farther each shoulder stands from the neck than in the bind pose, in metres.</param>
-    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f, float broad = 0)
+    /// <param name="plated">The trunk wears plate that a paired pair of arms goes around, see <see cref="Cuirass"/>.</param>
+    public static void Solve(in Pose pose, Sole left, Sole right, bool paired, Span<Bone> local, float arms = 1, float legs = 1, Span<Vector3> last = default, Packed packed = default, float span = -.155f, float broad = 0, bool plated = false)
     {
         float upperArm = Rig.UpperArm * arms, forearm = Rig.Forearm * arms, thighLong = Rig.Thigh * legs, shinLong = Rig.Shin * legs;
         Span<Quaternion> turn = stackalloc Quaternion[Rig.Count]; Span<Vector3> at = stackalloc Vector3[Rig.Count];
@@ -114,7 +150,7 @@ internal static class Skeleton
         Set(turn, at, local, Rig.Belly, Quaternion.Slerp(pelvis, chest, .68f));
         Set(turn, at, local, Rig.Chest, chest);
         Set(turn, at, local, Rig.Neck, Quaternion.Slerp(chest, head, .45f));
-        Set(turn, at, local, Rig.Head, head);
+        Set(turn, at, local, Rig.Head, head); var face = at[Rig.Head] + Vector3.Transform(new(0, .06f, .09f), turn[Rig.Head]);
 
         Leg(turn, at, local, Rig.ThighL, left, 1); Leg(turn, at, local, Rig.ThighR, right, -1);
         void Leg(Span<Quaternion> turn, Span<Vector3> at, Span<Bone> local, int thigh, Sole sole, float side)
@@ -162,7 +198,27 @@ internal static class Skeleton
         }
 
         // Sword arm. The hand sits on the grip and the grip slides a little in the fist, so the wrist never breaks.
-        var rolls = last.Length > 6 ? last[6] : new(float.NaN); var sword = pose.Blade; Sword(turn, at, local, Rig.ClavR, pose.Grip, ref sword, false, pose.ElbowR, -1, last.Length > 0 ? last[..1] : default, ref rolls.X);
+        var rolls = last.Length > 6 ? last[6] : new(float.NaN); var sword = pose.Blade; var grip = pose.Grip;
+        Cuirass? cuirass = paired && plated ? new(new(at[Rig.Hips], turn[Rig.Hips]), new(at[Rig.Belly], turn[Rig.Belly]), new(at[Rig.Chest], turn[Rig.Chest])) : null;
+        if (cuirass is { } steel)
+        {
+            // Two hands on one grip cannot always pass around a breastplate where they were drawn. Then they carry the weapon out until fists and arms are clear.
+            // It begins with what the last tick needed, so the arms do not twitch between two ways out, and three looks a tick are enough.
+            const float Ease = .93f; var kept = last.Length > 3 ? last[3] * Ease : default; var moved = kept; Span<Vector3> trial = stackalloc Vector3[2];
+            for (int pass = last.Length > 3 ? 7 : 0; pass < 10; pass++)
+            {
+                if (last.Length > 1) last[..2].CopyTo(trial); else trial.Clear(); var roll = rolls; var blade = pose.Blade; Sword(turn, at, local, Rig.ClavR, grip + moved, ref blade, false, pose.ElbowR, -1, trial[..1], ref roll.X); Set(turn, at, local, Rig.Sword, blade);
+                blade = turn[Rig.Sword]; Sword(turn, at, local, Rig.ClavL, at[Rig.Sword] + Vector3.Transform(new(0, 0, span), blade), ref blade, false, pose.ElbowL, 1, trial[1..], ref roll.Y);
+                Vector3 most = default; foreach (int arm in (ReadOnlySpan<int>)[Rig.ArmL, Rig.ArmR]) for (int k = 0; k < 7; k++)
+                {
+                    var way = k == 6 ? steel.Out(at[arm + 2] + Vector3.Transform(new(0, -Rig.Palm, 0), turn[arm + 2]), Cuirass.Fist) : Beside(steel, at[arm], at[arm + 1], at[arm + 2], k); if (way.LengthSquared() > most.LengthSquared()) most = way;
+                }
+                if (most.LengthSquared() < 1e-6f) break; moved += most * .9f; if (moved.Length() > .30f) moved *= .30f / moved.Length();
+            }
+            if (last.Length > 3) { var change = moved - kept; if (change.Length() > .05f) moved = kept + change * (.05f / change.Length()); last[3] = moved; }
+            grip += moved;
+        }
+        Sword(turn, at, local, Rig.ClavR, grip, ref sword, false, pose.ElbowR, -1, last.Length > 0 ? last[..1] : default, ref rolls.X);
         Set(turn, at, local, Rig.Sword, sword);
         if (paired)
         {
@@ -209,6 +265,9 @@ internal static class Skeleton
             Cops(turn, at, local, clavicle, straight);
         }
 
+        // The way out for one of six places along an arm that is too close to the plate, from the middle of the upper arm to the wrist.
+        static Vector3 Beside(in Cuirass plate, Vector3 shoulder, Vector3 elbow, Vector3 wrist, int k) => k < 3 ? plate.Out(Vector3.Lerp(shoulder, elbow, .50f + .25f * k), Cuirass.Upper) : plate.Out(Vector3.Lerp(elbow, wrist, .33f * (k - 2)), Cuirass.Lower);
+
         // How a fist holds a grip at the end of a forearm. The forearm rolls until the thumb is on the side of the blade, the grip slides in the fist, and the
         // wrist bends for the rest. What a wrist cannot do the blade has to do without. A sword has two edges, so it rolls along with the hand.
         static Held Fist(Quaternion blade, Vector3 forearm, Vector3 bend, bool palm, float before)
@@ -246,7 +305,7 @@ internal static class Skeleton
             var way = Vector3.Transform(axis, Quaternion.Conjugate(chest)); var easy = new Vector3(side * (.34f + .40f * Max(0, way.Y) + .60f * lift), -way.Z - .30f + .55f * lift, way.Y - .12f);
             var first = Vector3.Transform(easy, chest); first -= axis * Vector3.Dot(first, axis); if (first.LengthSquared() < 1e-5f) first = Vector3.Transform(-Vector3.UnitY, chest) - axis * Vector3.Dot(axis, Vector3.Transform(-Vector3.UnitY, chest)); first = Vector3.Normalize(first); var second = Vector3.Cross(axis, first);
             if (was.LengthSquared() > .02f) { was -= axis * Vector3.Dot(was, axis); if (was.LengthSquared() > .02f) was = Vector3.Normalize(was); else was = default; }
-            var toChest = Quaternion.Conjugate(chest);
+            var toChest = Quaternion.Conjugate(chest); const float Clear = 26, Visor = .27f;
             float Strain(float angle)
             {
                 var (sin, cos) = SinCos(angle); var bend = first * cos + second * sin; var joint = rest + axis * along + bend * off; var fore = Vector3.Normalize(joint - wrist);
@@ -254,6 +313,12 @@ internal static class Skeleton
                 var body = Vector3.Transform(joint - middle, toChest); float inside = Max(0, .235f - side * body.X) * Max(0, 1 - Abs(body.Z) / .20f) * (body.Y < .12f ? 1 : 0);
                 float high = Max(0, Vector3.Transform(bend, toChest).Y - .15f - 1.2f * Max(0, way.Y) - 1.1f * Max(0, lift));
                 float strain = .80f * (1 - cos) + .16f * turned * turned + 1.5f * Pow(Max(0, turned - 1.15f), 2) + .80f * folded * folded + 1.6f * Pow(Max(0, folded - .45f), 2) + .9f * (held.Fold - folded) + 1.2f * high + 9 * inside;
+                if (cuirass is { } plate)
+                {
+                    for (int k = 0; k < 6; k++) strain += Clear * Beside(plate, rest, joint, wrist, k).Length();
+                    // Around the plate must not mean across the visor.
+                    for (int k = 0; k < 3; k++) strain += Clear * Max(0, Visor - Vector3.Distance(Vector3.Lerp(joint, wrist, .3f * k), face));
+                }
                 return was == default ? strain : strain + .35f * (1 - Vector3.Dot(was, bend));
             }
             float best = 0, least;
