@@ -1,3 +1,55 @@
 {
-  "fonts": { "story_text": "story/fell.woff2", "story_italic": "story/fell-italic.woff2" }
+  "fonts": {
+    "story_text": "story/fell.woff2",
+    "story_italic": "story/fell-italic.woff2",
+    "story_hand": "story/hand.ttf",
+    "story_quick": "story/quick.ttf",
+    "story_typed": "story/typed.ttf"
+  },
+  "scenes": {
+    "story_table": "story/desk/table/table.gltf",
+    "story_compass": "story/desk/compass/compass.gltf",
+    "story_watch": "story/desk/watch/watch.gltf",
+    "story_glasses": "story/desk/glasses/glasses.gltf"
+  },
+  "surfaces": {
+    "story_paper": {
+      "source": "story/paper.glsl",
+      "parameters": {
+        "leaf": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "written": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "pick": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "marks": "2d"
+      }
+    },
+    "story_leather": "story/leather.glsl"
+  },
+  "licenses": {
+    "story/hand.ttf": "Homemade Apple by Font Diner, Apache-2.0",
+    "story/typed.ttf": "Special Elite by Astigmatic, Apache-2.0",
+    "story/quick.ttf": "La Belle Aurore by Kimberly Geswein, OFL-1.1",
+    "story/fell.woff2": "IM Fell DW Pica by Igino Marini, OFL-1.1",
+    "story/fell-italic.woff2": "IM Fell DW Pica Italic by Igino Marini, OFL-1.1",
+    "story/desk/compass/compass.gltf": "CC0-1.0, Seadogs Compass, Poly Haven",
+    "story/desk/watch/watch.gltf": "CC0-1.0, Vintage Pocket Watch, Poly Haven",
+    "story/desk/glasses/glasses.gltf": "CC0-1.0, Round Spectacles, Poly Haven",
+    "story/desk/table/table.gltf": "CC0-1.0, Wood Table Worn, Poly Haven"
+  }
 }

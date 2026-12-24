@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Numerics;
+using Mantis.Game;
 using Mantis.Rendering;
 
 namespace MantisProject;
@@ -15,6 +16,8 @@ namespace MantisProject;
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
 ///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
 ///   MAD_GREY=1                    draw only the stand-ins and the solids
+///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
+///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
 internal static class Studio
@@ -27,6 +30,7 @@ internal static class Studio
     public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
     public static readonly CameraPose? Eye = Pose(Read("EYE"));
     private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
+    public static readonly string[]? Page = Read("PAGE")?.Split(',');
     private static readonly string? Tally = Read("COUNT");
     public static readonly string? History = Read("HISTORY");
     public static readonly string? Weather = Read("AIR");
@@ -52,6 +56,17 @@ internal static class Studio
             };
         }
         return air;
+    }
+
+    private static readonly (string Name, int At)[] Keys = Read("PRESS")?.Split(',').Select(k => (k.Split('@')[0], int.Parse(k.Split('@')[1]))).ToArray() ?? [];
+    /// <summary>Nobody plays but MAD_PRESS.</summary>
+    public static bool Hands => Keys.Length > 0;
+    /// <summary>The buttons of MAD_PRESS.</summary>
+    public static PlayerCommand Press(PlayerCommand command, int tick)
+    {
+        foreach (var (name, at) in Keys) if (tick >= at && tick < at + 4) command = name switch { "up" => command with { MoveY = 1 }, "down" => command with { MoveY = -1 }, "left" => command with { MoveX = -1 }, "right" => command with { MoveX = 1 }, _ => Button(command, Enum.Parse<PlayerButtons>(name, true), tick == at) };
+        return command;
+        static PlayerCommand Button(PlayerCommand c, PlayerButtons b, bool first) => c with { Held = c.Held | b, Pressed = first ? c.Pressed | b : c.Pressed };
     }
 
     /// <summary>Say the cues of MAD_CUE, to see and hear an effect before anyone causes it.</summary>
