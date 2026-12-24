@@ -48,6 +48,10 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     public float Obeys { get; set; } = 1;
     /// <summary>How soft the rudder and the ailerons have gone, from 0 to 1. Then the outer engine has to push the nose around, and the stick works both.</summary>
     public float Soft { get; set; }
+    /// <summary>One engine against the other: 1 pushes with the left one and turns right, -1 the other way.</summary>
+    public float Against { get; set; }
+    /// <summary>What rock has done to the left and the right end of the wing, from 0 to 1. It stays.</summary>
+    public float[] Scars { get; } = [0, 0];
     /// <summary>What the pilot asks for: bank to the right and pull, each from -1 to 1.</summary>
     public float Bank { get; set; } public float Pull { get; set; }
 
@@ -106,7 +110,7 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         spin.Z += (2.6f * MathF.Min(1.2f, grip) + .2f) * (-roll - spin.Z) * dt;
         float slip = Speed > 6 ? Exact.Dot(wind, right) / MathF.Max(6, Exact.Length(wind)) : 0, around = Speed > 10 ? -G * (-right.Y) / Speed : 0; spin.Y += (press * 5.5f * -slip + 2.6f * grip * (around - spin.Y)) * dt;
         // An engine that is out pulls the nose to its side, ice makes one wing heavier, and a stall drops one.
-        spin.Y += ((Engines[2].Power - Engines[1].Power) * .16f - Bank * Soft * .30f * (.25f + (Engines[1].Runs && Engines[2].Runs ? Give : 0))) * dt; spin.Z += (Ice * .25f * MathF.Min(1, press) + (Stalled ? (slip > 0 ? .9f : -.9f) : 0)) * dt;
+        spin.Y += ((Engines[2].Power - Engines[1].Power) * .16f * (1 + Soft) - Bank * Soft * .10f) * dt; spin.Z += ((Engines[2].Power - Engines[1].Power) * Soft * 1.15f + (Scars[0] - Scars[1]) * .10f) * MathF.Min(1, press) * dt; spin.Z += (Ice * .25f * MathF.Min(1, press) + (Stalled ? (slip > 0 ? .9f : -.9f) : 0)) * dt;
         // Gusts take hold of the ends of the wings.
         Twist = 0; if (!Grounded && press > .1f) { float l = Air.Wind(null, At - Exact.Scale(right, 11)).Y, r = Air.Wind(null, At + Exact.Scale(right, 11)).Y; Twist = r - l; spin.Z += Math.Clamp((r - l) * .10f, -1.2f, 1.2f) * MathF.Min(1, grip) * dt; }
 
@@ -136,13 +140,15 @@ internal sealed class Plane(Airfoil wing, Aloft air)
     private void Run(float dt)
     {
         float cold = Math.Clamp(Speed / Wing.Cruise, .2f, 1.4f); Fuel = MathF.Max(0, Fuel - (.25f + 1.25f * Throttle * Throttle) / .7f / Endurance * dt * (Engines[0].Runs || Engines[1].Runs || Engines[2].Runs ? 1 : 0));
-        foreach (var e in Engines)
+        for (int i = 0; i < 3; i++)
         {
+            // What one engine gives more the other gives less, and it gets hot for it.
+            var e = Engines[i]; float asks = Math.Clamp(Throttle + (i == 1 ? .5f : i == 2 ? -.5f : 0) * Against, 0, 1.15f);
             if (Fuel <= 0 || e.Health <= 0) e.Runs = false; if (e.Cough > 0) e.Cough--;
             // Hot when it works hard and slowly, cold when it idles in the wind.
-            float warm = e.Runs ? .30f + .30f * Throttle + .55f * MathF.Max(0, Throttle - .8f) / .2f + .35f * (1 - e.Health) * Throttle - .10f * (cold - 1) : 0; e.Heat += (warm - e.Heat) * dt / (e.Runs ? 16 : 40);
+            float warm = e.Runs ? .30f + .30f * asks + .55f * MathF.Max(0, asks - .8f) / .2f + .35f * (1 - e.Health) * Throttle - .10f * (cold - 1) : 0; e.Heat += (warm - e.Heat) * dt / (e.Runs ? 16 : 40);
             if (e.Runs && e.Heat > .96f) e.Health = MathF.Max(0, e.Health - (e.Heat - .96f) * .08f * dt);
-            float want = !e.Runs || e.Cough / 7 % 2 == 1 ? 0 : (.10f + .90f * Throttle) * (.35f + .65f * e.Health) * Math.Clamp(e.Heat * 4, .25f, 1); e.Power += (want - e.Power) * (e.Cough > 0 ? .3f : .035f);
+            float want = !e.Runs || e.Cough / 7 % 2 == 1 ? 0 : (.10f + .90f * asks) * (.35f + .65f * e.Health) * Math.Clamp(e.Heat * 4, .25f, 1); e.Power += (want - e.Power) * (e.Cough > 0 ? .3f : .035f + .03f * MathF.Abs(Against));
             float rate = e.Runs ? 9 + 22 * e.Power : Speed > 25 ? 3.5f : 0; e.Rate += (rate - e.Rate) * .03f; e.Turns += e.Rate * dt;
         }
     }

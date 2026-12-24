@@ -11,7 +11,7 @@ namespace MantisProject;
 internal sealed class Soundscape
 {
     private const int Fastest = 343;
-    private readonly AudioMixer _mixer; private readonly Rooms _rooms; private readonly Takes _takes = new(); private readonly Weather _weather; private readonly Voices _voices; private readonly Lives _lives; private readonly Music _music = new();
+    private readonly AudioMixer _mixer; private readonly Rooms _rooms; private readonly Takes _takes = new(); private readonly Weather _weather; private readonly Voices _voices; private readonly Lives _lives; private readonly Carved _carved = new(); private readonly Music _music = new();
     private readonly List<(int Due, SpatialSound Sound)> _later = []; private readonly Dictionary<string, int> _last = []; private static readonly string? Log = Environment.GetEnvironmentVariable("MAD_SOUND"); private readonly HashSet<string> _missing = [];
     private Vector3 _ear; private Level? _level; private int _tick; private float _under; private string _said = "";
 
@@ -26,17 +26,18 @@ internal sealed class Soundscape
     public List<SpatialSound> Now { get; } = [];
     public Rooms Rooms => _rooms;
 
-    public void Reset() { Now.Clear(); _later.Clear(); _last.Clear(); _takes.Reset(); _rooms.Reset(); _weather.Reset(); _lives.Reset(); _music.Reset(); (_level, _tick) = (null, 0); }
+    public void Reset() { Now.Clear(); _later.Clear(); _last.Clear(); _takes.Reset(); _rooms.Reset(); _weather.Reset(); _lives.Reset(); _carved.Reset(); _music.Reset(); (_level, _tick) = (null, 0); }
 
     public void Tick(World world, Journey journey, Vector3 ear)
     {
         Now.Clear(); _tick++; _ear = ear; bool other = _level != world.Level; if (other) { _later.Clear(); _level = world.Level; }
         bool said = world.Talk.Now is { } line && Takes.Get("say_" + line.Id) is { } words && world.Talk.Since / 60f < words.Duration - 1; _under += ((said ? 1 : 0) - _under) * (said ? .12f : .025f);
         _mixer[AudioGroup.Music] = world.Settings.Music * (1 - .45f * _under); _mixer[AudioGroup.Dialogue] = world.Settings.Voices; _mixer[AudioGroup.Effects] = _mixer[AudioGroup.UI] = world.Settings.Effects; _mixer[AudioGroup.Ambience] = .5f * world.Settings.Effects * (1 - .4f * _under);
-        _rooms.Update(world, ear, other); _weather.Tick(world, _rooms, journey.Phase, other); _music.Tick(world, journey.Phase, _weather.Life); if (journey.Phase != Phase.Play) { _later.Clear(); foreach (var cue in world.Cues) if (cue.Name == "drawing") Hear(world, cue); return; }
+        _rooms.Update(world, ear, other); _weather.Carved = _carved.Open; _weather.Tick(world, _rooms, journey.Phase, other); _music.Tick(world, journey.Phase, _weather.Life); if (journey.Phase != Phase.Play) { _later.Clear(); foreach (var cue in world.Cues) if (cue.Name == "drawing") Hear(world, cue); return; }
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _tick) { Now.Add(_later[i].Sound); _later.RemoveAt(i); }
         string saying = world.Talk.Now?.Id ?? ""; if (saying != _said && (_said = saying).Length > 0) Hear(world, new("says", ear, What: saying));
         foreach (var cue in world.Cues) Hear(world, cue); _lives.Tick(world, ear, other, _weather.Life, _weather.Holds, _weather.Speed * _weather.Breath); foreach (var cue in _lives.Now) Hear(world, cue); foreach (var (sound, at, strength) in _lives.Sounds) if (_takes.Next(sound.Family) is { } own) Start(world, sound, own.Clip, own.Chance, at, strength, false);
+        _carved.Tick(world, ear); foreach (var (sound, at) in _carved.Now) if (_takes.Next(sound.Family) is { } far) Start(world, sound, far.Clip, far.Chance, at, 1, false);
         foreach (var (family, at, volume, pitch) in _weather.Now) if (_takes.Next(family) is { } take) Start(world, new Sound(family, volume, 5, 90) { Pitch = pitch }, take.Clip, take.Chance, at, 1, false);
     }
 
@@ -44,7 +45,7 @@ internal sealed class Soundscape
     {
         // While it answers for the first time, nothing else calls.
         if (cue.Name == "piping" && world.Chapter.Number == 13 && world.Beat.Name == "four") return;
-        var sounds = Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
+        var sounds = world.Role is Remember ? Sounds.Carved(cue, Sounds.Kind(world, cue.Who)) : Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name) || Sounds.Known("~" + cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
         if (cue.Name == "says") _lives.Still(); if (cue is { Name: "claw", Who: "cut", What: null }) _voices.End("lake"); foreach (var sound in sounds)
         {
             float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family == "man_hurt" && cue.Who == "hero" && Voices.Self(world) == "gedney" && Takes.Has("gedney_hurt") ? "gedney_hurt" : sound.Family; if (sound.Rest > 0) { string key = sound.Alone ? family : family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
@@ -66,5 +67,5 @@ internal sealed class Soundscape
         int late = (int)((far > 30 ? far / Fastest : 0) * 60 + sound.After * 60); if (late > 0) _later.Add((_tick + late, heard)); else Now.Add(heard);
     }
 
-    public void Loops(World world, AudioLoops loops) { _voices.Loops(world, loops, _ear); _lives.Loops(world, loops, _ear); _music.Loops(loops); _weather.Loops(loops); }
+    public void Loops(World world, AudioLoops loops) { _voices.Loops(world, loops, _ear); _lives.Loops(world, loops, _ear); _carved.Loops(loops); _music.Loops(loops); _weather.Loops(loops); }
 }

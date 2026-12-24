@@ -100,5 +100,7 @@ void surface(inout Surface s, SurfaceInput i) {
             vec3 out2 = normalize(u * at.x + w * at.y); s.normal = normalize(s.normal + lip * (1. - hole) * out2 * .3 * gape * sign(bite - 1.2) + u * (fold - .5) * lip * .7 * (1. - hole) - hole * (1. - tooth) * out2 * 1.2 + tooth * (u * (fract(part) - .5) * 1.1)); s.occlusion = mix(s.occlusion, mix(.25, .9, tooth), hole); wave *= 1. - hole;
         }
     }
+    // Slip.w = 1 is for flesh out in the open: solid before any light, and black.
+    s.alpha = mix(s.alpha, 1., slip.w); s.baseColor *= mix(1., .16, slip.w);
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
 }

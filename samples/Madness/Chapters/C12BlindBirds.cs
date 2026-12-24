@@ -35,6 +35,9 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         // They begin to talk again, and that is how one knows.
         w.Beings.Remove(it); flock.Dread = null; yield return () => !flock.Hushed; yield return w.After(1.5f); w.Blow(w.Air with { Dark = 0 }, 1); w.Hero.Lit = friend.Lit = true; w.Speak(Lines12.After); yield return w.After(3); flock.Home = Polished + new Vector3(-9, 0, 3);
         // What it left on the floor crawls after them.
-        w.Play("fight", 1); for (int i = 0; i < 5; i++) { var shed = w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2))); (shed.Foe, shed.Life, shed.Fierce) = (true, 1, (2.6f + i * .2f, .12f)); } w.Speak(Lines12.False); w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
+        // First one of them calls, and holds up what is meant to be a head. Then all of them come.
+        var sheds = new Shed[5]; for (int i = 0; i < 5; i++) { sheds[i] = (Shed)w.Bring(new Shed($"shed-{i}", Polished + new Vector3(-5 + i * 2.4f, 0, -9 - i % 2), 3.14f)); (sheds[i].Life, sheds[i].Fierce) = (1, (2.6f + i * .2f, .12f)); sheds[i].Act("still"); }
+        sheds[2].Act("call"); w.Speak(Lines12.False); w.Aim("Who is calling?", sheds[2].Feet); int called = w.Tick; yield return () => w.Tick - called > 60 * 9 || w.Hero.Flat(sheds[2].Feet) < 4 || sheds.Any(s => s.Life < 1);
+        w.Play("fight", 1); foreach (var shed in sheds) if (!shed.Dead) shed.Foe = true; w.Aim("Burn them"); yield return w.Won(); w.Rest(); yield return w.Hush();
     }
 }
