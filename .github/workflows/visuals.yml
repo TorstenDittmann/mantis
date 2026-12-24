@@ -101,8 +101,8 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow and numpy for the photo scan
-        if: matrix.shard == 'geometry'
+      - name: Install Pillow and numpy for the photo scan and the JPEG textures of Hush
+        if: matrix.shard == 'geometry' || matrix.shard == 'motion'
         run: |
           sudo apt-get install -y python3-pil python3-numpy
           python3 -I -c "import PIL, numpy"
