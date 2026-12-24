@@ -53,7 +53,7 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 [Oathbreaker](samples/Oathbreaker) is a third-person sword fighting game in a vampire's castle, with two ways in, a hall that comes down around you and two endings. Its armour, castle, cloth, movement, sounds and music are all made by code in this repository.
 
-[![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night](docs/hush.jpg)](samples/Hush)
+[![A gaunt creature hangs from the ceiling of a dark library and pulls up a man, while a friend with a lantern stands in the door](docs/hush.jpg)](samples/Hush)
 
 [Hush](samples/Hush) is a stealth game in which you are what lives in the dark house. Men break in with lanterns. You crawl over walls and ceilings, put out their lights and take them one by one.
 

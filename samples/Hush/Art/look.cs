@@ -8,6 +8,7 @@
 //   put:X,Y,Z,UX,UY,UZ   cling to a place, with this way up
 //   man:NAME,X,Y,Z  put a man somewhere
 //   eye:X,Y,Z,YAW,PITCH | eye:off   look from another place
+//   bare            the picture of the game without its words
 //   around:NAME,DISTANCE,ANGLE,HEIGHT   look at a man, or at "you"
 //   out:NAME        his lantern goes out
 //   lamps           light every lamp
@@ -87,6 +88,7 @@ foreach (string step in steps)
     else if (step == "end:dawn") game.Finish();
     else if (step == "lamps") foreach (var lamp in game.Lamps) lamp.Lit = true;
     else if (step == "eye:off") eye = null;
+    else if (step == "bare") eye = () => game.Phase == Phase.Title ? game.Idle(1) : game.Shot(1);
     else if (what == "eye") { var v = Numbers(); float a = v[3] * MathF.PI / 180, b = v[4] * MathF.PI / 180; var at = new Vector3(v[0], v[1], v[2]); eye = () => new(at, at + new Vector3(MathF.Sin(a) * MathF.Cos(b), MathF.Sin(b), -MathF.Cos(a) * MathF.Cos(b)), 1.0f); }
     else if (what == "around")
     {

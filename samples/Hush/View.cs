@@ -38,7 +38,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>Behind the title a slow look through the hall, from the gallery down to the stairs.</summary>
-    private CameraPose Idle(float blend)
+    internal CameraPose Idle(float blend)
     {
         float t = (Tick - 1 + blend) / 60f, a = .35f * MathF.Sin(t * .07f);
         var eye = new Vector3(1.7f * MathF.Sin(a * 2), 1.9f + .25f * MathF.Sin(t * .11f), 5.6f - .5f * MathF.Cos(t * .05f));
@@ -46,7 +46,7 @@ public sealed partial class ProjectGame
     }
 
     /// <summary>The camera between two ticks. It trembles when the creature is hurt or takes somebody.</summary>
-    private CameraPose Shot(float blend)
+    internal CameraPose Shot(float blend)
     {
         var (a, b) = (CameraBefore, Camera);
         var eye = Vector3.Lerp(a.Eye, b.Eye, blend);
