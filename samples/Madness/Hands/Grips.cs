@@ -1,0 +1,62 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>What the arms do on foot: they reach for what they use, carry, throw, and hold on to a rope. Only for the eye.</summary>
+internal sealed partial class Walk
+{
+    /// <summary>Where a hand holds the <see cref="Rail"/>.</summary>
+    public Vector3 Lifts { get; private set; }
+    private int _touch, _cast; private Handle? _last; private Vector3 _spot;
+
+    private void Hands(World world, in PlayerCommand command)
+    {
+        var hero = world.Hero; var limbs = hero.Limbs; foreach (var cue in world.Cues) if (cue.Name == "use" || cue.Name == "take") { _touch = 20; _spot = cue.At; _last = cue.Name == "use" ? _held ?? Aimed ?? _last : null; } else if (cue.Name == "throw") _cast = 22;
+        if (_touch > 0) _touch--; if (_cast > 0) _cast--; if (Aimed != null) _last = Aimed;
+        if (Rail is { } rail)
+        {
+            // The hand on the side of the rope runs along it.
+            var (at, way) = rail.Near(hero.Feet + new Vector3(0, 1, 0)); var ahead = hero.Forward with { Y = 0 }; if (Vector3.Dot(way, ahead) < 0) way = -way; var side = Limbs.Local(world, at - hero.Eye).X < 0; float pull = .52f + .10f * MathF.Sin(hero.Feel.Stride * MathF.PI); Lifts = at + way * pull + new Vector3(0, .32f, 0); limbs.GripWorld(world, side, Lifts, way, new(0, 1, 0), quick: 2);
+        }
+        if (hero.Carries is { } load)
+        {
+            if (load.Sort.Heavy) { float half = load.Sort.Half.X; foreach (bool left in (bool[])[true, false]) { float m = left ? -1 : 1; limbs.Reach(left, Load(load.Sort) + new Vector3(m * (half + .004f), load.Sort.Half.Y * .35f, load.Sort.Half.Z - .035f), new(-.05f * m, -.25f, -1), new(m, .15f, .05f), "flat", 1.4f); } }
+            else if (load.Sort.Half.Y > load.Sort.Half.X * 1.4f || load.Sort.Half.Z > load.Sort.Half.X * 2) limbs.Reach(false, new(.20f, -.20f, -.43f), new(-.50f, .15f, -.85f), new(.85f, .05f, -.5f), "bottle");
+            else limbs.Reach(false, new(.19f, -.21f, -.43f), new(-.40f, .30f, -.85f), new(.45f, -.80f, -.35f), "cup"); return;
+        }
+        if (_cast > 0) { limbs.Reach(false, _cast > 17 ? new(.20f, .03f, -.30f) : new(.07f, -.09f, -.60f), _cast > 17 ? new(-.1f, .9f, .1f) : new(-.15f, -.25f, -1), _cast > 17 ? new(.2f, .1f, 1) : new(.1f, 1, -.2f), "open", 3.5f); return; }
+        bool works = Aimed != null && _hold > 0; if (works || _touch > 0)
+        {
+            var at = works ? Aimed!.At : _spot; Grasps(world, false, at, _last, works ? _hold / 60f : 0); return;
+        }
+        // A hand comes up a little toward what it could take.
+        if (_strip == 0 && (Aimed != null || Loose != null)) limbs.Reach(false, new(.20f, -.255f, -.36f), new(-.25f, .10f, -1), new(.45f, .85f, 0), "palm", .8f);
+    }
+
+    /// <summary>Put a hand on something that it uses, as far as the arm goes.</summary>
+    private static void Grasps(World world, bool left, Vector3 at, Handle? handle, float time)
+    {
+        var hero = world.Hero; float m = left ? -1 : 1; var way = Limbs.Local(world, at - hero.Eye); var from = new Vector3(.19f * m, -.22f, .06f); var arm = way - from; float far = arm.Length(); if (far > .60f) way = from + arm * (.60f / far); way += new Vector3(.02f * m, 0, .03f); float t = time * 5;
+        switch (handle?.Grip)
+        {
+            case "pull" or "open": way.Z += .06f * MathF.Max(0, MathF.Sin(t)); hero.Limbs.Reach(left, way, new(-.75f * m, .1f, -.65f), new(.35f * m, .55f, -.75f), "shaft", 1.5f); break;
+            case "strike": hero.Limbs.Reach(left, way + new Vector3(0, .10f * MathF.Cos(t * 1.6f), 0), new(-.5f * m, .2f, -.8f), new(.8f * m, .5f, 0), "fist", 2); break;
+            case "wipe": way += new Vector3(MathF.Cos(t) * .07f, MathF.Sin(t) * .05f, 0); hero.Limbs.Reach(left, way, new(-.45f * m, .85f, -.25f), new(.1f * m, .25f, 1), "flat", 2); break;
+            case "write": hero.Limbs.Reach(left, way + new Vector3(MathF.Sin(t * 2.2f) * .015f, MathF.Sin(t * 3.7f) * .006f, 0), new(-.55f * m, -.35f, -.75f), new(.55f * m, .75f, -.2f), "pinch", 2); break;
+            case "take": hero.Limbs.Reach(left, way, new(-.35f * m, -.15f, -.9f), new(.75f * m, .6f, 0), "cup", 1.5f); break;
+            default: way += new Vector3(MathF.Sin(t) * .008f, MathF.Cos(t * .7f) * .008f, 0); hero.Limbs.Reach(left, way, new(-.25f * m, .15f, -1), new(.45f * m, .85f, .1f), handle?.Fine == true ? "pinch" : "palm", 1.5f); break;
+        }
+    }
+
+    private static Vector3 Load(Sort sort) => new(0, -.24f - sort.Half.Y * .6f, -.47f - sort.Half.Z);
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        var hero = world.Hero; hero.Limbs.Draw(scene, world, sight); if (hero.Carries is not { } load) return; var sort = load.Sort;
+        if (sort.Heavy) { Toys.Show(scene, load, Matrix4x4.CreateTranslation(Load(sort)) * hero.Sway(sight), true); return; }
+        // The long side lies along the thumb.
+        bool deep = sort.Half.Z > sort.Half.Y; float half = sort.Half.X; var m = (deep ? Matrix4x4.CreateRotationY(MathF.PI / 2) : Matrix4x4.CreateRotationZ(MathF.PI / 2)) * Matrix4x4.CreateTranslation(-.005f, -half - .006f, .005f) * hero.Limbs.Hand(world, false, sight); Toys.Show(scene, load, m, true);
+    }
+}

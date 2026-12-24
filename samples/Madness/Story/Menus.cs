@@ -83,8 +83,8 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
             // The last four entries, as many as there is room for above the goal.
             foreach (var (beat, note) in notes.TakeLast(4))
             {
-                float wide = 980; var drawing = note.Sketch != null ? Drawing.Of(note.Sketch) : null; if (drawing != null) { wide = 600; sheet.Sketch(drawing, 720, y - 10, 370, beat == fresh ? 2.5f : 0, 1.5f); } float size = (hand == Pages.Quick ? 58 : 45) * (1 + .35f * note.Haste);
-                float low = sheet.Write(note.Text, hand, 104, y, size, wide, strong: .95f + .15f * note.Haste, pace: beat == fresh ? .026f - .010f * note.Haste : 0, line: hand == Pages.Quick ? 1.12f : 1.42f, slope: -.004f + .05f * note.Haste * note.Haste, shake: 1 + 3.5f * note.Haste); y = MathF.Max(low, drawing != null ? y + 370 * drawing.Tall : 0) + 40;
+                float wide = 980; var drawing = note.Sketch != null ? Drawing.Of(note.Sketch) : null; if (drawing != null) { wide = 640; sheet.Sketch(drawing, 742, y - 10, 350, beat == fresh ? 2.5f : 0, 1.5f); } float size = (hand == Pages.Quick ? 58 : 45) * (1 + .35f * note.Haste);
+                float low = sheet.Write(note.Text, hand, 104, y, size, wide, strong: .95f + .15f * note.Haste, pace: beat == fresh ? .026f - .010f * note.Haste : 0, line: hand == Pages.Quick ? 1.12f : 1.42f, slope: -.004f + .05f * note.Haste * note.Haste, shake: 1 + 3.5f * note.Haste); y = MathF.Max(low, drawing != null ? y + 350 * drawing.Tall : 0) + 40;
             }
             if (goal != null) { y = MathF.Max(y + 10, 1130); sheet.Line([new(98, y + 8), new(90, y + 50), new(101, y + 92)], 5, pace: 0); y = sheet.Write(goal, Pages.Hand, 130, y, 54, 940, strong: 1.1f, pace: 0, line: 1.3f) + 34; }
             if (said.Length > 0) { y = MathF.Max(y, 1290); sheet.Line([new(100, y), new(700, y - 4)], 3, strong: .4f, pace: 0); y += 28; foreach (string line in said) { if (y > 1640) break; y = sheet.Write(line, Pages.Quick, 104, y, 45, 980, strong: .85f, pace: 0, line: 1.1f) + 10; } }

@@ -85,8 +85,8 @@ internal sealed class Fray
         _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
-    /// <summary>0 for the story, 1 for a fight, 2 for despair. The menu puts "gentle" or "cruel" among the facts.</summary>
-    public int Step => _world.Facts.Contains("gentle") ? 0 : _world.Facts.Contains("cruel") ? 2 : 1;
+    /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
+    public int Step => _world.Facts.Contains("gentle") ? 0 : _world.Facts.Contains("cruel") ? 2 : Math.Clamp(_world.Settings.Hard, 0, 2);
     public float Harm => Step switch { 0 => .55f, 1 => 1, _ => 1.45f };
     /// <summary>How long foes take to strike, compared with a normal fight.</summary>
     public float Patience => Step switch { 0 => 1.3f, 1 => 1, _ => .85f };

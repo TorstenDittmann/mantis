@@ -26,6 +26,7 @@
     <!-- The parts of the weapons. Art/arms/forge.cs makes them. -->
     <EmbeddedResource Include="Art/arms/*.arm" LogicalName="arms/%(Filename)%(Extension)" WithCulture="false" />
     <InternalsVisibleTo Include="script" />
+    <InternalsVisibleTo Include="flights" />
     <InternalsVisibleTo Include="sketch" />
     <InternalsVisibleTo Include="saves" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />

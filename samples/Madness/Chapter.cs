@@ -46,6 +46,8 @@ internal static class Book
     public static int Count => Parts.Length;
     /// <summary>The practice yard of Arms. No player gets there, see MAD_STAGE=yard.</summary>
     public const int Yard = 99;
-    public static Chapter Open(int number) => number == Yard ? new Yard() : Parts[number - 1]();
+    /// <summary>The practice ground of Hands, with one spot for every toy, see MAD_STAGE=gym.</summary>
+    public const int Gym = 98;
+    public static Chapter Open(int number) => number == Yard ? new Yard() : number == Gym ? new Gym() : Parts[number - 1]();
     public static IEnumerable<Chapter> All => Parts.Select(p => p());
 }

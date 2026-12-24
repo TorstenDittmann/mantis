@@ -19,7 +19,7 @@ internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float D
 /// </summary>
 internal sealed class Tracks
 {
-    public const int Size = 2048, Square = 64, Side = Size / Square; public const float Texel = .0125f, Span = Size * Texel, Patch = Square * Texel;
+    public const int Size = 4096, Square = 128, Side = Size / Square; public const float Texel = .00625f, Span = Size * Texel, Patch = Square * Texel;
     private Atlas Picture => field ??= new(Size, Size, new byte[Size * Size * 4]);
     private readonly Dictionary<(int, int), List<Press>> _presses = [];
     private readonly (int X, int Z)[] _shown = new (int, int)[Side * Side]; private readonly bool[] _marked = new bool[Side * Side];
@@ -28,10 +28,17 @@ internal sealed class Tracks
     public TextureMap Map => field ??= new(Picture);
     public Tracks() => Array.Fill(_shown, (int.MinValue, 0));
 
-    public void Clear() { _presses.Clear(); _walkers.Clear(); _blown = 0; Array.Fill(_shown, (int.MinValue, 0)); }
+    public void Clear() { _presses.Clear(); _walkers.Clear(); Boots.Clear(); _blown = 0; Array.Fill(_shown, (int.MinValue, 0)); }
 
+    /// <summary>The latest boots, for the lumps that they break loose.</summary>
+    public List<(Press Print, int Tick)> Boots { get; } = [];
+    /// <summary>How many boots have come down so far.</summary>
+    public int Steps { get; private set; }
+    /// <summary>What is left of a print, from 1 to 0.</summary>
+    public float Left(in Press press) => press.Born < 0 ? 1 : Math.Clamp(1 - (_blown - press.Born), 0, 1);
     public void Add(in Press press)
     {
+        if (press.Shape is Press.Kind.Boot or Press.Kind.Star) { if (Boots.Count >= 240) Boots.RemoveAt(0); Boots.Add((press, _tick)); Steps++; }
         float reach = press.Width * 1.6f + .06f; var low = Vector2.Min(press.A, press.B) - new Vector2(reach); var high = Vector2.Max(press.A, press.B) + new Vector2(reach);
         for (int z = (int)Floor(low.Y / Patch); z <= (int)Floor(high.Y / Patch); z++) for (int x = (int)Floor(low.X / Patch); x <= (int)Floor(high.X / Patch); x++)
         {
@@ -40,7 +47,7 @@ internal sealed class Tracks
     }
 
     // How much snow has blown over the land since the chapter began. Prints go with it, one square after another.
-    private float _blown; private int _turn; private readonly List<(int, int)> _living = [];
+    private float _blown; private int _turn, _tick; private readonly List<(int, int)> _living = [];
     private void Add(in Press press, bool fades) => Add(fades ? press with { Born = _blown } : press);
     private void Fade()
     {
@@ -54,7 +61,7 @@ internal sealed class Tracks
     /// <summary>Follow everybody who walked in this tick, and what the cues tell.</summary>
     public void Tick(World world)
     {
-        if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
+        _tick = world.Tick; if (world.Level.Ground == null) return; _blown += Gale.Fill(world.Air) * World.Dt; Fade();
         if (world.Role is Walk or Elder && world.Hero.Grounded) Walked("hero", world.Hero.Feet, world.Hero.Yaw, world.Role is Elder ? 3 : 0, world);
         foreach (var being in world.Beings) if (!being.Dead) Walked(being.Id, being.Feet, being.Yaw, being switch { Dog => 1, Penguin => 2, OldOne => 3, Seal => 4, Shed or Shoggoth => 4, _ => 0 }, world);
         foreach (var cue in world.Cues)
@@ -114,13 +121,18 @@ internal sealed class Tracks
             for (int j = Math.Max(0, (int)low.Y); j <= Math.Min(Square - 1, (int)high.Y); j++) for (int i = Math.Max(0, (int)low.X); i <= Math.Min(Square - 1, (int)high.X); i++)
             {
                 var at = new Vector2((x * Square + i + .5f) * Texel, (z * Square + j + .5f) * Texel); var q = at - p.A; float u = Vector2.Dot(q, side), v = Vector2.Dot(q, way); int k = j * Square + i;
-                float rough = Noise(at * 34 + new Vector2(p.Own * 17)), d;
+                float rough = Noise(at * 34 + new Vector2(p.Own * 17)), foot = 1, d;
                 switch (p.Shape)
                 {
                     case Press.Kind.Boot:
                     {
-                        // Ball and heel with a narrow arch between them.
-                        float y = v / Max(length, .01f), w = wide * (y < .36f ? .74f : y < .5f ? .66f : 1) * (1 - .25f * Smooth(.8f, 1, y)); float c = Math.Clamp(v, w * .75f, length - w * .75f); d = Sqrt(u * u + (v - c) * (v - c)) - w; break;
+                        // A nailed boot: a round sole and a heel block, with the arch between them barely touching. The toe goes deepest.
+                        float y = v / Max(length, .01f), sole = wide * (.80f + .20f * Smooth(.42f, .68f, y)) * (1 - .10f * Smooth(.8f, 1.1f, y)), lean = u + .010f * Sin(y * 3.1f); float ball = Sqrt(lean * lean + Sq(v - Math.Clamp(v, length * .50f, length - sole * .55f)));
+                        float arch = Max(Abs(lean) - wide * .60f, Abs(v - length * .36f) - length * .20f); ball -= sole; float heel = Rounded(u, v - length * .10f, wide * .70f, .036f, .022f);
+                        d = Min(Min(ball, heel), arch + .004f); float nails = 0;
+                        // Nails in a row along the welt and a few in the middle, and three in the heel. Snow has filled some of them.
+                        if (d < -.004f && arch > -.006f) { float welt = Smooth(.0075f, .0045f, Abs(d + .012f)), run = (v + (u > 0 ? .006f : 0)) / .021f, nu = u / .034f, nv = v / .036f + (((int)Floor(nu + .5f) & 1) == 0 ? .5f : 0); float a1 = Abs(run - Floor(run) - .5f), a2 = Sqrt(Sq(nu - Floor(nu + .5f)) + Sq(nv - Floor(nv + .5f))); nails = Max(welt * Smooth(.30f, .16f, a1), d < -.022f ? Smooth(.19f, .11f, a2) : 0) * Smooth(.15f, .4f, Noise(at * 40 + new Vector2(p.Own * 3))); }
+                        foot = .80f + .16f * Smooth(.2f, 1, y) - (arch < 0 && ball > -.006f && heel > -.006f ? .30f * Smooth(0, -.012f, arch) : 0) + .085f * nails - .10f * Smooth(.55f, .85f, Noise(at * 26 + new Vector2(p.Own * 23))); break;
                     }
                     case Press.Kind.Star: { float r = Sqrt(u * u + v * v), a = Atan2(u, v); d = r - wide * (.42f + .58f * Pow(.5f + .5f * Cos(5 * a), 1.6f)); break; }
                     case Press.Kind.Runner: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide; break; }
@@ -131,12 +143,24 @@ internal sealed class Tracks
                     // Large drops where it hit, and smaller ones on the way.
                     float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d); blood[k] = Max(blood[k], Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1) * p.Depth); deep[k] = Max(deep[k], blood[k] * .10f); if (p.Shape == Press.Kind.Ichor && fall > 0) green[k] = 1; continue;
                 }
-                float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .012f; d += (rough - .5f) * .016f; float inside = Smooth(soft, -soft, d); deep[k] = Max(deep[k], inside * p.Depth * (.93f + .07f * rough));
-                float edge = (d - soft - .012f) / (.018f + wide * .16f); rim[k] = Max(rim[k] * (1 - inside), Exp(-edge * edge) * p.Depth * (.35f + .9f * Noise(at * 26 + new Vector2(p.Own * 9))) * (1 - inside));
+                // The wall follows the sole at its foot and is torn at its top. Around it the crust has broken into lumps that lean outward.
+                float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f, torn = (rough - .5f) * .012f + (Noise(at * 90 + new Vector2(p.Own * 5)) - .5f) * .006f; float inside = Smooth(soft, -soft, d + torn);
+                float floor = p.Depth * foot * (.96f + .04f * Noise(at * 160)); deep[k] = Max(deep[k], inside * floor);
+                float away = d - soft; if (away > .055f + wide * .3f) continue; var (lump, edge) = Lumps((at + new Vector2(Noise(at * 60), Noise(at * 60 + new Vector2(9))) * .010f) / .029f + new Vector2(p.Own * 7)); float spread = Exp(-Sq((away - .010f) / (.016f + wide * .16f)));
+                rim[k] = Max(rim[k] * (1 - inside), spread * p.Depth * (.30f + .80f * lump * Smooth(.0f, .30f, edge)) * (1 - inside));
             }
         }
         var pixels = Picture.Pixels; for (int j = 0; j < Square; j++) for (int i = 0; i < Square; i++) { int k = j * Square + i, o = ((top + j) * Size + left + i) * 4; pixels[o] = Pack(deep[k]); pixels[o + 1] = Pack(rim[k]); pixels[o + 2] = Pack(blood[k]); pixels[o + 3] = (byte)(255 - Pack(green[k])); }
         Picture.MarkPixelsChanged(new ImageRegion(left, top, Square, Square));
+    }
+    private static float Sq(float x) => x * x;
+    private static float Rounded(float x, float y, float wide, float tall, float round) { float a = Max(Abs(x) - wide + round, 0), b = Max(Abs(y) - tall + round, 0); return Sqrt(a * a + b * b) - round; }
+    // Lumps of all shapes side by side: a number of its own for each, and how far it is to the next one.
+    private static (float Own, float Edge) Lumps(Vector2 p)
+    {
+        int i = (int)Floor(p.X), j = (int)Floor(p.Y); float first = 9, second = 9, own = 0;
+        for (int b = -1; b <= 1; b++) for (int a = -1; a <= 1; a++) { uint h = (uint)((i + a) * 374761393 + (j + b) * 668265263); h = (h ^ h >> 13) * 1274126177; h ^= h >> 16; float x = i + a + (h & 1023) / 1023f - p.X, y = j + b + (h >> 10 & 1023) / 1023f - p.Y, d = Sqrt(x * x + y * y); if (d < first) { second = first; first = d; own = (h >> 20) / 4095f; } else if (d < second) second = d; }
+        return (own, second - first);
     }
     private static byte Pack(float x) => (byte)Math.Clamp((int)(x * 255 + .5f), 0, 255);
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }

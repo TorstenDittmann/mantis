@@ -8,10 +8,8 @@ internal sealed class Weaponry
 {
     public void Draw(Scene scene, World world, in Sight sight)
     {
-        var arms = world.Arms; if (arms.Hold is not { } hold || arms.Now is not { } weapon || world.Role is not Walk || arms.Act == Act.Bind && arms.Since > 14) return;
-        // From the space of the eyes into the world. The arms breathe a little, and they lag behind a quick turn.
-        float s = sight.Seconds, calm = 1 - .8f * arms.Aimed, tired = 1 - world.Needs.Breath; var breath = new Vector3(.0016f * MathF.Sin(s * 1.1f), .0030f * MathF.Sin(s * 1.7f), 0) * calm * (1 + 2.5f * tired);
-        float walk = MathF.Min(1, world.Hero.Speed / 4) * calm; var step = new Vector3(MathF.Sin(s * 5.2f) * .011f, -MathF.Abs(MathF.Cos(s * 5.2f)) * .012f, 0) * walk; var eye = Matrix4x4.CreateTranslation(breath + step) * Matrix4x4.CreateWorld(sight.Eye, sight.Forward, Vector3.UnitY);
+        var arms = world.Arms; if (arms.Hold is not { } hold || arms.Now is not { } weapon || world.Role is not Walk { Rail: null } || world.Hero.Carries != null || arms.Act == Act.Bind && arms.Since > 14) return;
+        var eye = world.Hero.Sway(sight);
         var parts = hold.Parts(sight.Blend); var at = hold.Weapon(sight.Blend) * eye; float cold = Math.Clamp((-world.Air.Cold - 8) / 40, 0, .55f);
         if (weapon.Id is "rifle" or "revolver" or "flare")
         {
