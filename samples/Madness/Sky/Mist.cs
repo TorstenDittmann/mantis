@@ -78,13 +78,20 @@ internal sealed class Mist
         (_air, _next, _flow, _then) = (_next, _air, _then, _flow);
     }
 
-    public void Draw(Scene scene, World world, in Sight sight, Vector3 lamp, Vector3 way)
+    // The picture is blended between cells, so a cell without a floor shows that of its neighbour. Else the mist would bunch up in a thin skin along the walls.
+    private float Beside(int x, int z)
+    {
+        float sum = 0; int count = 0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { ref readonly var a = ref _air[Slot(x + i, z + j)]; if (a.State == 1) { sum += a.Floor; count++; } }
+        return count > 0 ? sum / count : _base;
+    }
+
+    public void Draw(Scene scene, World world, in Sight sight, Vector3 lamp, Vector3 way, float dim)
     {
         float mist = world.Air.Mist; if (_level != world.Level || mist <= .02f) return; float low = _base - 20;
-        for (int k = 0; k < _air.Length; k++) { ref readonly var a = ref _air[k]; int code = Math.Clamp((int)((a.Floor - low) / 40 * 65535), 0, 65535); (_picture.Pixels[k * 4], _picture.Pixels[k * 4 + 1], _picture.Pixels[k * 4 + 2], _picture.Pixels[k * 4 + 3]) = ((byte)Math.Clamp(a.Thick * 127, 0, 255), (byte)(code >> 8), (byte)code, (byte)(a.State == 1 ? 255 : 0)); }
+        for (int k = 0; k < _air.Length; k++) { ref readonly var a = ref _air[k]; int code = Math.Clamp((int)(((a.State == 1 ? a.Floor : Beside(k & N - 1, k / N)) - low) / 40 * 65535), 0, 65535); (_picture.Pixels[k * 4], _picture.Pixels[k * 4 + 1], _picture.Pixels[k * 4 + 2], _picture.Pixels[k * 4 + 3]) = ((byte)Math.Clamp(a.Thick * 127, 0, 255), (byte)(code >> 8), (byte)code, (byte)(a.State == 1 ? 255 : 0)); }
         _picture.MarkPixelsChanged();
         var other = Vector4.Zero; foreach (var being in world.Beings) if (being is Person { Lit: true, Dead: false } friend && Vector3.DistanceSquared(friend.Feet, sight.Eye) < 30 * 30) { other = new(friend.Feet + new Vector3(0, 1.3f, 0), 1); break; }
-        var look = Look.With("body", new Vector4(1.0f * MathF.Pow(mist, .8f), .5f + 1.8f * mist, low, N * Cell)).With("lampat", new Vector4(lamp, world.Hero.Lit ? 1 : 0)).With("lampway", new Vector4(way, sight.Seconds)).With("friend", other);
+        var look = Look.With("body", new Vector4(1.0f * MathF.Pow(mist, .8f), .5f + 1.8f * mist, low, N * Cell)).With("lampat", new Vector4(lamp, world.Hero.Lit ? dim : 0)).With("lampway", new Vector4(way, sight.Seconds)).With("friend", other + new Vector4(0, 0, 0, Heaven.Still ? 180 : 52));
         scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = look }, [new(Matrix4x4.CreateScale(120) * Matrix4x4.CreateTranslation(sight.Eye), Vector4.One)]) { Passes = RenderPass.Transparent, Id = "mist" });
     }
 }
