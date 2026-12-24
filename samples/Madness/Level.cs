@@ -53,6 +53,8 @@ internal sealed class Level(Place[] places)
     /// <summary>The ground, or null where there is none, such as in a building.</summary>
     public Terrain? Ground { get; private set; }
     public List<Zone> Zones { get; } = [];
+    /// <summary>How thick mist wants to lie at a place on the floor, from 0 to 2. Without it, 1 everywhere.</summary>
+    public Func<Vector3, float>? Mist { get; set; }
     public List<Handle> Handles { get; } = [];
     /// <summary>Loose things, ropes, ice walls, blocks to push. By Hands.</summary>
     public Toys Toys => field ??= new(this);

@@ -70,7 +70,8 @@ internal sealed class Shape
     public void Lump(Vector3 middle, Vector3 half, uint seed, float rough = .15f, int around = 12, int up = 8, float square = 0)
         => Sheet((u, v) => { float a = u * MathF.Tau, b = (v - .5f) * MathF.PI; var d = new Vector3(-MathF.Cos(a) * MathF.Cos(b), MathF.Sin(b), MathF.Sin(a) * MathF.Cos(b)); if (square > 0) { float m = MathF.Max(MathF.Abs(d.X), MathF.Max(MathF.Abs(d.Y), MathF.Abs(d.Z))); d = Vector3.Lerp(d, d / m, square); } return middle + d * half * (1 + rough * 2 * (Mantis.Core.SeededNoise.Fractal(d * 1.6f + new Vector3(seed * 3.1f), 3, seed) - .5f)); }, around, up);
 
-    public Mesh Build(ShaderMaterial look) => new([.. _points], [.. _corners]) { Shading = look };
+    /// <param name="last">Changes every vertex at the end.</param>
+    public Mesh Build(ShaderMaterial look, Func<Vertex, Vertex>? last = null) => new(last == null ? [.. _points] : [.. _points.Select(last)], [.. _corners]) { Shading = look };
     public void Clear() { _points.Clear(); _corners.Clear(); }
 }
 
@@ -88,15 +89,19 @@ internal static class Looks
 
     /// <summary>Deal that has seen years of salt water.</summary>
     public static ShaderMaterial Wood => Of("wood", () => Prop("pine", .238f, 1, new(.19f, .145f, .10f), 0, .5f, .88f, .006f, .7f, .5f));
-    /// <summary>The same wood on boats: spray keeps the lower part dark.</summary>
-    public static ShaderMaterial Boat => Of("boat", () => Prop("pine", .238f, 1, new(.17f, .115f, .07f), 0, .42f, .8f, .005f, .7f, .15f, 1));
+    /// <summary>Pine below oil paint that ice and hands have worn away. See Art/ice/boat.glsl.</summary>
+    public static ShaderMaterial Boat => Of("boat", () => Hulls(new(0, 1.04f, 0, .55f)));
+    /// <summary>The outside of the hull, with rivets, a red bottom and her name.</summary>
+    public static ShaderMaterial Hulk => Of("hulk", () => Hulls(new(1, 1.04f, BoatLook.Strake, .55f)));
+    private static ShaderMaterial Hulls(Vector4 mark) => Stock.Of("c01").Surface("ice_boat").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("pine", Matter.Pictures("pine").Color).With("film", Matter.Pictures("paint").Color).With("names", _names ??= new(BoatLook.Names(), Anisotropy: 8)).With("mark", mark);
+    private static TextureMap? _names;
     public static ShaderMaterial Paint => Of("paint", () => Prop("pine", .238f, 1, new(.62f, .62f, .58f), 0, .35f, .62f, .003f, .15f, .2f, 1));
     /// <summary>The hull of the Arkham: black paint over oak, worn by ice.</summary>
     public static ShaderMaterial Hull => Of("hull", () => Prop("pine", .238f, 1.5f, new(.040f, .036f, .034f), 0, .35f, .75f, .012f, .5f, .2f, 1));
     public static ShaderMaterial Spar => Of("spar", () => Prop("pine", .238f, 1, new(.22f, .145f, .08f), 0, .4f, .75f, .003f, .5f, .35f));
     public static ShaderMaterial Canvas => Of("canvas", () => Prop("canvas", .463f, 1, new(.50f, .455f, .36f), 0, .85f, .97f, .0012f, .3f, .35f, 0, new(.25f, .21f, .15f)));
     public static ShaderMaterial Tarpaulin => Of("tarpaulin", () => Prop("canvas", .463f, 1, new(.16f, .165f, .11f), 0, .6f, .85f, .0012f, .3f, .4f));
-    public static ShaderMaterial Rope => Of("rope", () => Prop("rope", .208f, 1, new(.36f, .28f, .18f), 0, .85f, .95f, .002f, .3f, .1f));
+    public static ShaderMaterial Rope => Of("rope", () => Prop("rope", .208f, 1, new(.25f, .205f, .15f), 0, .85f, .95f, .002f, .3f, .1f));
     public static ShaderMaterial Tar => Of("tar", () => Prop("rope", .208f, 1, new(.055f, .045f, .035f), 0, .7f, .9f, .002f, .3f, .1f));
     public static ShaderMaterial Iron => Of("iron", () => Prop("rust", .0586f, 1, new(.17f, .165f, .16f), .8f, .35f, .75f, .003f, .5f, .3f));
     public static ShaderMaterial Funnel => Of("funnel", () => Prop("rust", .0586f, 2, new(.11f, .075f, .05f), 0, .5f, .85f, .003f, .5f, .15f));

@@ -76,7 +76,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     private Action<Sheet> Notes()
     {
         string caption = world.Chapter.Caption, title = world.Chapter.Title; var goal = world.Goal?.Text; string[] said = [.. world.Talk.Last.Select(l => $"{Overlay.Name(l.Who)}: {l.Text}")];
-        var notes = Jotting.Until(world.Chapter, world.Beat); string? fresh = notes.Count > 0 && !_seen.Contains(notes[^1].Beat) ? notes[^1].Beat : null; _fresh = fresh != null; foreach (var (beat, _) in notes) _seen.Add(beat); var hand = Pages.Whose(world.Chapter.Number);
+        var notes = Jotting.Until(world.Chapter, world.Beat, world.Facts); string? fresh = notes.Count > 0 && !_seen.Contains(notes[^1].Beat) ? notes[^1].Beat : null; _fresh = fresh != null; foreach (var (beat, _) in notes) _seen.Add(beat); var hand = Pages.Whose(world.Chapter.Number);
         return sheet =>
         {
             Pages.Head(sheet, true); float y = sheet.Write(caption, Pages.Hand, 100, 160, 36, 990, strong: .8f, pace: 0, align: TextAlign.Right); y = sheet.Write(title, Pages.Hand, 100, y + 8, 68, 990, strong: 1.05f, pace: 0, slope: -.01f) + 34;

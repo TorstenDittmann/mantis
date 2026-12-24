@@ -30,7 +30,8 @@ internal readonly record struct Air()
     public float Drift { get; init; } = .1f;
     public float Cloud { get; init; } = .2f;
     public float Mist { get; init; }
-    /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.</summary>
+    /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.
+    /// Deep inside there is no day, and it says how far the eyes have opened in the dark when no torch burns.</summary>
     public float Dark { get; init; }
     /// <summary>How brightly a signal star of the flare pistol hangs in the storm, 0 without one. Its light carries much farther than a lamp. Arms sets it.</summary>
     public float Lit { get; init; }

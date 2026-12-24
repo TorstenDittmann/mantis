@@ -22,7 +22,7 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(Range.Height, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(High, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
         if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
@@ -34,6 +34,13 @@ internal sealed class CampGround : Place
         level.Box(On(Plan.Lab) + new Vector3(-.55f, 0, -1.3f), On(Plan.Lab) + new Vector3(.55f, _after ? .92f : .64f, 1.3f), Stuff.Wood); level.Box(On(Plan.Mess) + new Vector3(-3.6f, 0, -.45f), On(Plan.Mess) + new Vector3(-1.9f, .8f, .45f), Stuff.Wood);
     }
     private Vector3 On(Vector3 at) => _level.On(at.X, at.Z) + new Vector3(0, at.Y, 0);
+    /// <summary>The mountains above the camp, for the places of a chapter that is played here. Its packs are <see cref="CampLook.Wide"/>.</summary>
+    public static Mountains Range => new(Mountains.Camp, new(-340, -330, 180, 190), camp: true);
+    // Near its edge the ground of the camp becomes flat and then goes under the snow of the mountains, so that they meet in one line and do not flicker through each other.
+    private static float High(float x, float z)
+    {
+        float inside = MathF.Min(MathF.Min(x + 390, 230 - x), MathF.Min(z + 380, 240 - z)), flat = MantisProject.Range.Smooth(85, 54, inside); return MantisProject.Range.Height(x, z) * (1 - flat) + .08f * flat - 5 * MantisProject.Range.Smooth(44, 14, inside);
+    }
     private PlaneLook Looks(int plane) => !_after ? PlaneLook.Whole : plane switch { 0 => PlaneLook.Buried, 1 => PlaneLook.WreckLeft, 2 => PlaneLook.WreckNose, _ => PlaneLook.Whole };
     private bool Flat(int bunk) => _after && bunk is 1 or 2 && _after;
 
@@ -111,14 +118,37 @@ internal sealed class CampGround : Place
     {
         var (from, to) = tent.Walls().Where(w => w.Name == name).Select(w => (On(w.From), On(w.To))).First(); var way = to - from; float length = way.Length(); var outward = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, way)); bool gable = name is "w" or "e", door = name == tent.Door; int seed = name[0] * 7 + name[^1];
         float Top(float u) => gable ? TentPlan.Wall + (TentPlan.Ridge - TentPlan.Wall) * (1 - MathF.Abs(u * 2 - 1)) : TentPlan.Wall;
-        var maker = new Maker(); bool Slit(float u, float v)
+        var maker = new Maker(); var tone = Sailcloth * (.9f + .2f * Maker.Hash(seed)); Vector3 At(float u, float v) => from + way * u + new Vector3(0, v * Top(u) - .05f, 0) + outward * (.02f + .055f * MathF.Sin(u * MathF.PI) * MathF.Sin(MathF.Min(1, v * 1.1f) * MathF.PI));
+        // A piece of the wall between two edges, which may be crooked, and two heights. The weave runs on across all pieces.
+        void Piece(Func<float, float> left, Func<float, float> right, Func<float, float> low, int columns, int rows, Func<float, float, float> loose, Func<float, float, Vector3>? shift = null)
         {
-            float x = (u - .5f) * length; if (door && v * Top(u) < 1.95f && MathF.Abs(x) < .5f) return true; if (!torn) return false;
-            // Five cuts side by side, from the shoulder down, and rags between them.
-            float cut = MathF.Abs(x + .12f * MathF.Sin(v * 7 + seed)); int rag = (int)((x + 1) * 9); return v < .93f && cut < .62f - .25f * v && v < .55f + .4f * Maker.Hash(rag, seed);
+            float V(float s, float t) => float.Lerp(low((left(0) + (right(0) - left(0)) * s)), 1, t); float U(float s, float t) { float v = V(s, t); return float.Lerp(left(v), right(v), s); }
+            maker.Sheet(Finish.Canvas, (s, t) => At(U(s, t), V(s, t)) + (shift?.Invoke(U(s, t), V(s, t)) ?? default), new(length, TentPlan.Wall), columns, rows, tone, (s, t) => loose(U(s, t), V(s, t)), null, (s, t) => new(U(s, t) * length, V(s, t) * TentPlan.Wall));
         }
-        var tone = Sailcloth * (.9f + .2f * Maker.Hash(seed));
-        maker.Sheet(Finish.Canvas, (u, v) => from + way * u + new Vector3(0, v * Top(u) - .05f, 0) + outward * (.02f + .055f * MathF.Sin(u * MathF.PI) * MathF.Sin(MathF.Min(1, v * 1.1f) * MathF.PI)), new(length, TentPlan.Wall), (int)(length / .11f), 20, tone, (u, v) => torn ? MathF.Min(2.6f, .25f + 2.6f * MathF.Max(0, 1 - MathF.Abs(u - .5f) * length / .8f) * (1 - v)) : .28f * MathF.Sin(u * MathF.PI) * MathF.Sin(v * MathF.PI), Slit);
+        float Calm(float u, float v) => .28f * MathF.Sin(u * MathF.PI) * MathF.Sin(v * MathF.PI);
+        if (door)
+        {
+            float half = .5f / length, l = .5f - half, r = .5f + half; Piece(_ => 0, _ => l, _ => 0, (int)(l * length / .11f), 20, Calm); Piece(_ => r, _ => 1, _ => 0, (int)(l * length / .11f), 20, Calm); Piece(_ => l, _ => r, u => 1.95f / Top(u), 10, 6, Calm);
+        }
+        else if (torn)
+        {
+            // One long rip from the shoulder to the ground. The threads hold here and there, so its edges are never straight, and the wind has pulled both sides out.
+            const float high = .90f; float Jag(float v, int side) { float x = v * 34, k = MathF.Floor(x); float a = Maker.Hash((int)k + side, seed), b = Maker.Hash((int)k + 1 + side, seed); return (a + (b - a) * (x - k) - .5f) * .11f + .05f * MathF.Sin(v * 19 + side); }
+            float Middle(float v) => .5f + (.10f * MathF.Sin(v * 6 + seed) + .16f * (v - .4f)) / length; float Wide(float v) => v >= high ? 0 : .82f * MathF.Pow(1 - v / high, .58f) * MathF.Min(1, (high - v) * 9); float Left(float v) => Middle(v) - (Wide(v) + (v < high ? Jag(v, 100) * MathF.Min(1, (high - v) * 6) : 0)) / length; float Right(float v) => Middle(v) + (Wide(v) + (v < high ? Jag(v, 300) * MathF.Min(1, (high - v) * 6) : 0)) / length;
+            float Edge(float u, float v) => MathF.Max(0, MathF.Abs(u - Middle(v)) * length - Wide(v)); float Loose(float u, float v) => MathF.Min(2.6f, .25f + 2.4f * MathF.Exp(-Edge(u, v) / .30f) * Math.Clamp((high + .05f - v) * 2, 0, 1)); Vector3 Curl(float u, float v) { float c = MathF.Exp(-Edge(u, v) / .13f) * Wide(v); return outward * (.32f * c) - new Vector3(0, .10f * c, 0); }
+            Piece(_ => 0, Left, _ => 0, 26, 64, Loose, Curl); Piece(Right, _ => 1, _ => 0, 26, 64, Loose, Curl);
+            // Rags that still hang from the top, and threads from every edge.
+            for (int i = 0; i < 5; i++)
+            {
+                float v = high - .05f - .11f * i * Maker.Hash(i, seed), u = Middle(v) + (Maker.Hash(i, seed + 1) - .5f) * 1.5f * Wide(v) / length, wide = .05f + .08f * Maker.Hash(i, seed + 2), far = .22f + .55f * Maker.Hash(i, seed + 3); var top = At(u, v) + outward * .05f; float lean = (Maker.Hash(i, seed + 4) - .5f) * .3f; var along = Vector3.Normalize(way);
+                maker.Sheet(Finish.Canvas, (s, t) => top + along * ((s - .5f) * wide * (1 - .7f * t * t) + lean * t * t * far + .012f * MathF.Sin(t * 23 + s * 5 + i)) - new Vector3(0, t * far, 0) + outward * (.16f * t * t * far * 3), new(wide, far), 4, 14, tone * .95f, (_, t) => .5f + 2.1f * t);
+            }
+            for (int i = 0; i < 70; i++)
+            {
+                float v = .04f + .85f * Maker.Hash(i, seed + 7), u = i % 2 == 0 ? Left(v) : Right(v), far = .03f + .17f * MathF.Pow(Maker.Hash(i, seed + 8), 3); var top = At(u, v) + Curl(u, v); var along = Vector3.Normalize(way) * (i % 2 == 0 ? 1 : -1); maker.Sheet(Finish.Canvas, (s, t) => top + along * (t * .4f * far + (s - .5f) * .0035f) - new Vector3(0, t * t * far, 0) + outward * (s * .001f), new(.0035f, far), 1, 5, tone, (_, t) => 1.6f + t);
+            }
+        }
+        else Piece(_ => 0, _ => 1, _ => 0, (int)(length / .11f), 20, Calm);
         // The flap of the door is rolled to one side and tied.
         if (door) maker.Add(Finish.Canvas, Solid.Tube(Curve.Line(new(0, .1f, 0), new(0, 1.85f, 0)), .07f, sides: 10), Matrix4x4.CreateTranslation(from + way * (.5f - .56f / length) + outward * .09f), tone * .85f);
         return maker.Done(_after)[0].Mesh;
@@ -242,6 +272,9 @@ internal sealed class CampGround : Place
     public bool Shut { get; set; }
     /// <summary>Something has leaned on the roof of Lake's tent from outside, and left a mark with five arms.</summary>
     public bool Marked { get; set; }
+    /// <summary>Lake was dragged out through the wall, and what he lost lies in the hole.</summary>
+    public bool Taken { get; set; }
+    private (Finish Finish, Mesh Mesh)[]? _boot;
     /// <summary>How brightly the lamps in Lake's tent burn.</summary>
     public float Glow { get; set; } = 1;
     /// <summary>The lamps that are out, by the names of their tents.</summary>
@@ -253,6 +286,10 @@ internal sealed class CampGround : Place
         if (_lantern.Length > 0 && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 60) { Instance[] at = [new(LabTent.Swing(sight.Seconds) * Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; Instance[] still = [new(Matrix4x4.CreateTranslation(On(Plan.Lab)), Vector4.One)]; foreach (var (finish, mesh) in _lamps) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, still) { Id = $"camp-lamps-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); foreach (var (finish, mesh) in _lantern) if (finish != Finish.Flame || Glow > .3f) scene.Batches.Add(new(mesh, at) { Id = $"camp-lantern-{finish}", Passes = Maker.Clear(finish) ? RenderPass.Transparent : RenderPass.Color }); }
         for (int i = 0; i < 4; i++) MantisProject.Planes.Draw(scene, MantisProject.Planes.Standing(On(Plan.Plane(i)), 0), Looks(i));
         if (Shut) LabTent.Steam(scene, On(Plan.Lab), sight);
+        if (Taken)
+        {
+            _boot ??= Relics.Boot().Done(false, inside: true); var there = On(Plan.Lab); foreach (var (finish, mesh) in _boot) scene.Batches.Add(new(mesh, [new(Relics.BootAt * Matrix4x4.CreateTranslation(there), Vector4.One)]) { Id = $"camp-boot-{finish}" }); foreach (var batch in Keepsakes.Glasses(Relics.GlassesAt * Matrix4x4.CreateTranslation(there))) scene.Batches.Add(batch);
+        }
         if (Shut) scene.Batches.Add(new(_flap ??= Flap(), Still) { Id = "camp-flap" });
         _standing.AppendTo(scene); (Marked ? _marked : _clean).AppendTo(scene); foreach (var (name, sheet) in _sheets) if (sheet.Looks != null && sheet.State != Cloth.Gone) scene.Batches.Add(new(sheet.Looks[(int)sheet.State], Still) { Id = "camp-" + name });
         foreach (var (name, kinds) in _blocks) foreach (var (mesh, courses) in kinds) for (int c = 0; c < _walls[name].Count; c++) if (courses[c].Length > 0) scene.Batches.Add(new(mesh, courses[c]) { Id = "camp-wall", StaticTransforms = true });

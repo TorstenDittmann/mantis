@@ -67,18 +67,53 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
 
     // ---- The body. None of this reaches the rules.
 
-    private readonly List<Vector3> _behind = []; private float _flow, _flowBefore; private readonly ShoggothFlesh _flesh = new(); private Vector3 _was = feet, _gaze = feet; private float _pain, _burst;
+    private readonly List<Vector3> _behind = []; private float _flow, _flowBefore; private readonly ShoggothFlesh _flesh = new(); private Vector3 _was = feet, _gaze = feet; private float _pain, _burst, _went, _wentBefore;
     /// <summary>How far its body reaches back, and how much of it is eyes.</summary>
     public float Long { get; set; } = 14;
     public float Eyes { get; set; } = .35f;
     /// <summary>How close its eyes are to bursting in the light, from 0 to 1.</summary>
     public float Glare { get; set; }
+    /// <summary>How much of a cave it lights by itself, from 0 to 1, for those who meet it in the dark.</summary>
+    public float Lantern { get; set; }
 
     public override void Tick(World world)
     {
-        _was = Feet; base.Tick(world); _flowBefore = _flow; _flow += (Speed / 2.3f * .45f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
+        _was = Feet; base.Tick(world); _wentBefore = _went; _went += Length(Feet - _was); Pulls(world); _flowBefore = _flow; _flow += (Speed / 2.3f * .45f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
         _pain += ((Held > 0 || Doing is "recoil" or "burst" ? 1 : 0) - _pain) * .09f; for (int i = 0; i < world.Cues.Count; i++) if (world.Cues[i].Name == "burst" && world.Cues[i].Who == Id) _burst = 1; _burst = MathF.Max(_burst * .965f, Glare * Glare * .3f);
         if (_behind.Count == 0 || Length(Feet - _behind[^1]) > .5f) { _behind.Add(Feet); if (_behind.Count > Long * 2 + 2) _behind.RemoveAt(0); }
+    }
+
+    // Whoever does not look back hears how near it is: its arms strike the rock, twice as often when it is close, and at the end there is its breath.
+    private int _gripped, _breath;
+    private void Pulls(World world)
+    {
+        if (!Foe || Held > 0 || Speed < .5f) return; float every = Gap < 6.5f ? 1.15f : 2.3f; int grip = (int)MathF.Floor((_went + 3.6f) / every); if (grip == _gripped) return; _gripped = grip; float near = Math.Clamp(1 - (Gap - 3) / 17, .1f, 1);
+        var ahead = Direction(Yaw, 0); world.Say("grip", Feet + Scale(ahead, 2.5f) + new Vector3(0, (grip & 1) * 2.4f + .6f, 0), ahead, near, Id); if (Gap < 5.5f && world.Tick - _breath > 150) { _breath = world.Tick; world.Say("breath", Head, ahead, 1, Id); }
+    }
+
+    private static readonly Mesh Limb = Ball();
+    private static Mesh Ball()
+    {
+        const int rows = 8, round = 12; var points = new List<Vertex>(); var order = new List<uint>();
+        for (int i = 0; i <= rows; i++) for (int j = 0; j <= round; j++) { var (s, c) = MathF.SinCos(i * MathF.PI / rows); var (y, x) = MathF.SinCos(j * MathF.Tau / round); var p = new Vector3(s * x, c, s * y); points.Add(new(p, p, Vector4.One, default)); if (i < rows && j < round) { uint a = (uint)(i * (round + 1) + j), b = a + round + 1; order.AddRange([a, a + 1, b, a + 1, b + 1, b]); } }
+        return new([.. points], [.. order]);
+    }
+    /// <summary>Its light comes from high behind the runner and throws his shadow on the floor before him. It is long while the thing is far, and creeps back under his feet as it gets closer.</summary>
+    private static void Shadow(Scene scene, World world, in Sight sight, Vector3 rim, Vector3 way)
+    {
+        var hero = world.Hero; var from = rim + way * 2.2f + new Vector3(0, 1.1f, 0); var chest = hero.Feet + way * 3 + new Vector3(0, .5f, 0); var to = chest - from; float far = to.Length(); if (far < 1.2f || Vector3.Dot(to, way) < 0) return;
+        sight.Lights.Add(LocalLight.Spot(from, new Vector3(.56f, .74f, .46f) * ((45 + 7 * far * far) * Math.Clamp(.62f + .6f * Vector3.Dot(sight.Forward, way), .08f, 1)) * Math.Clamp((24 - far) / 8, 0, 1), 60, Vector3.Normalize(to), .35f, .95f) with { Shadows = true, Scatter = .05f, Specular = .06f });
+        // A running man, in seven pieces that only the light sees.
+        float yaw = (float)hero.Yaw; var (sin, cos) = MathF.SinCos(yaw); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin), feet = sight.Eye with { Y = hero.Feet.Y }; float high = sight.Eye.Y - hero.Feet.Y, bend = Math.Clamp(high / 1.66f, .35f, 1), swing = MathF.Sin(hero.Feel.Stride * MathF.PI) * MathF.Min(1, hero.Speed / 3.5f); var parts = new List<Instance>();
+        void Bone(Vector3 a, Vector3 b, float wide, float deep) { var along = b - a; float length = along.Length(); along /= length; var x = Vector3.Normalize(right - along * Vector3.Dot(right, along)); var z = Vector3.Cross(x, along); var m = (a + b) / 2; float h = length * .5f + wide * .4f; parts.Add(new(new(x.X * wide, x.Y * wide, x.Z * wide, 0, along.X * h, along.Y * h, along.Z * h, 0, z.X * deep, z.Y * deep, z.Z * deep, 0, m.X, m.Y, m.Z, 1), Vector4.One)); }
+        // He himself sees through his own eyes, so he stands a little behind them.
+        feet -= ahead * .12f; var hip = feet + new Vector3(0, .92f * bend, 0); var neck = feet + new Vector3(0, 1.48f * bend, 0) + ahead * .06f; Bone(hip, neck, .24f, .17f); Bone(neck + new Vector3(0, .10f, 0), neck + new Vector3(0, .24f, 0), .115f, .125f);
+        foreach (int side in (int[])[-1, 1])
+        {
+            float s = swing * side; var top = hip + right * side * .10f; var knee = top + ahead * (.30f * s + .10f) - new Vector3(0, .42f * bend, 0); var foot = knee + ahead * (.18f * s - .20f * (1 - s)) - new Vector3(0, .42f * bend * (.65f + .35f * MathF.Abs(s)), 0); Bone(top, knee, .095f, .095f); Bone(knee, foot, .07f, .07f);
+            var shoulder = neck + right * side * .24f - new Vector3(0, .08f, 0); var elbow = shoulder + right * side * .08f - ahead * (.24f * s) - new Vector3(0, .24f, 0); Bone(shoulder, elbow, .065f, .065f); Bone(elbow, elbow + ahead * .24f + new Vector3(0, .06f, 0), .055f, .055f);
+        }
+        scene.Batches.Add(new(Limb, [.. parts]) { Passes = RenderPass.Shadow, Id = "runner-shadow" });
     }
 
     /// <summary>A point of its back, some metres behind the front.</summary>
@@ -88,16 +123,20 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
         return front + Scale(way, far);
     }
 
+    /// <summary>A point of the trail before it. Where that ends, it goes straight on.</summary>
+    private Vector3 Ahead(Vector3 front, float far, Vector3 way)
+    {
+        for (int i = _next; i < _trail.Count; i++) { float step = Length(_trail[i] - front); if (step >= far) return front + Scale(_trail[i] - front, far / step); far -= step; if (step > .3f) way = Scale(_trail[i] - front, 1 / step); front = _trail[i]; }
+        return front + Scale(way, far);
+    }
+
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        var front = Vector3.Lerp(_was, Feet, sight.Blend); var up = new Vector3(0, 2.3f, 0); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
+        var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
         _flesh.Flow = flow; _flesh.Look = new(Eyes, 1); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
-        // The rim of the front lies a little behind its nose.
-        var rim = Back(front, 1.3f, tail); var second = Back(front, 2.6f, tail); var way = Vector3.Normalize(rim - second);
-        // It does not slide evenly. It gathers itself and throws itself forward, over and over.
-        float beat = sight.Seconds * (1.1f + .12f * Speed), stroke = beat - MathF.Floor(beat), throw_ = stroke < .3f ? stroke / .3f : 1 - (stroke - .3f) / .7f; throw_ *= throw_ * (3 - 2 * throw_); _flesh.Head(rim + up + way * (throw_ - .5f) * MathF.Min(.9f, .15f + Speed * .16f), way, 1.3f + .5f * throw_); int pieces = Math.Max(1, (int)(Long / 2.4f)); var at = rim - way * 1.3f;
-        for (int i = 0; i < pieces; i++) { var to = Back(front, 2.6f + (i + 1) * 2.4f, tail); var after = Back(front, 2.6f + (i + 2) * 2.4f, tail); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - Back(front, 2.6f + (i - 1) * 2.4f, tail))) * 1.2f); _flesh.Add(ShoggothFlesh.Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
-        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim + up, way)) sight.Lights.Add(light);
+        float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3);
+        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Lantern > 0) sight.Lights.Add(LocalLight.Point(rim + way * 2.4f + new Vector3(0, .6f, 0), new Vector3(.40f, .80f, .34f) * Lantern * (430 + 90 * MathF.Sin(sight.Seconds * 1.1f) + 45 * MathF.Sin(sight.Seconds * 2.7f)), 36) with { Shadows = true, Scatter = .35f, Specular = .5f });
+        if (Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
     }
 }
 
@@ -118,7 +157,7 @@ internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) :
     public override float Girth => .5f;
     private bool _hit;
     /// <summary>How far across it is, from 0 to 1.</summary>
-    public float Out(float age) => age < Warn ? 0 : age < Warn + Lash ? (age - Warn) / Lash : age < Warn + Lash + Stay ? 1 : Math.Clamp(1 - (age - Warn - Lash - Stay) / Leave, 0, 1);
+    public static float Out(float age) => age < Warn ? 0 : age < Warn + Lash ? (age - Warn) / Lash : age < Warn + Lash + Stay ? 1 : Math.Clamp(1 - (age - Warn - Lash - Stay) / Leave, 0, 1);
     public bool Bars => Age >= 0 && Out(Age) > .3f;
     public void Wake(World world) { if (Age >= 0) return; Age = 0; Foe = true; world.Say("reach", Hole, End - Hole, 1, Id, Kind); }
     public override float Hurt(World world, in Hit hit) { if (Age < 0) return 0; Age = Math.Max(Age, Warn + Lash + Stay); world.Say("splash", hit.At, hit.Way, hit.Harm, Id, hit.Kind); return hit.Harm; }
@@ -130,17 +169,12 @@ internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) :
         // The player is a pillar from the feet to just above the eyes.
         var hero = world.Hero; float x = tip.X - Hole.X, z = tip.Z - Hole.Z, t = Math.Clamp(((hero.Feet.X - Hole.X) * x + (hero.Feet.Z - Hole.Z) * z) / MathF.Max(1e-4f, x * x + z * z), 0, 1), ox = Hole.X + x * t - hero.Feet.X, oz = Hole.Z + z * t - hero.Feet.Z, y = Hole.Y + (tip.Y - Hole.Y) * t;
         if (ox * ox + oz * oz > .42f * .42f || hero.Feet.Y > y + .16f || hero.Eye.Y + .08f < y - .18f) return;
-        _hit = true; world.Wound(.16f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
+        _hit = true; world.Wound(.14f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
     }
 
     private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) };
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Age < 0 || !Foe) return; float age = Age - 1 + sight.Blend, share = Out(age), warn = MathF.Min(1, age / Warn); var across = End - Hole; float whole = across.Length(), length = MathF.Max(.25f * warn, whole * share); across /= whole;
-        _flesh.Flow = sight.Seconds * .4f; _flesh.Look = new(.3f, 1.2f); _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = -across * length; _flesh.Begin();
-        // It sags a little, and its tip curls.
-        var way = Vector3.Normalize(across + new Vector3(0, .35f * share, 0)); var at = Hole - across * .3f; var middle = Hole + across * length * .55f + new Vector3(0, .10f * share, 0); var tip = Hole + across * length;
-        _flesh.Limb(ShoggothFlesh.Arc(at, way, middle, .30f, .20f, out way), false, .40f); _flesh.Limb(ShoggothFlesh.Arc(middle, way, tip, .20f, .16f, out _), true, .36f); _flesh.Draw(scene, Id);
-        sight.Lights.Add(LocalLight.Point(Hole + across * .4f, new Vector3(.25f, .8f, .22f) * (.6f + 1.4f * warn) * (1 - Math.Clamp((age - Warn - Lash - Stay) / Leave, 0, 1)), 6));
+        if (Age < 0 || !Foe) return; float age = Age - 1 + sight.Blend; _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = Vector3.Normalize(Hole - End) * Vector3.Distance(Hole, End) * Out(age); sight.Lights.Add(_flesh.Across(Hole, End, Kind, age, sight.Seconds, sight.Eye)); _flesh.Draw(scene, Id);
     }
 }

@@ -113,7 +113,7 @@ internal sealed class Desk
     public static readonly string[] Packs = [Matter.Pack("walnut"), Matter.Pack("brass")]; private const string Wood = "walnut";
 
     /// <summary>A pencil that points at the origin and lies along +Z from it.</summary>
-    private static Mesh Pencil()
+    internal static Mesh Pencil()
     {
         var v = new List<Vertex>(); var ids = new List<uint>(); const float r = .0037f;
         Vector4 lead = new(.05f, .05f, .055f, 1), cut = new(.56f, .36f, .19f, 1), paint = new(.155f, .030f, .016f, 1), brass = new(.55f, .40f, .16f, 1), rubber = new(.45f, .16f, .13f, 1);
@@ -157,6 +157,7 @@ internal sealed class Desk
     public static CameraPose Eye(float seconds, float close = 1) => new(new(.0015f * Sin(seconds * .31f), .40f, .150f + .0010f * Sin(seconds * .23f + 1)), new(0, 0, .0045f), .505f);
 
     private static readonly EnvironmentMap Room = EnvironmentMap.Bake(32, 16, [.. Enumerable.Range(0, 512).Select(i => { float u = (i % 32) / 32f, v = i / 32 / 16f; var cold = new Vector3(.05f, .075f, .11f) * (v < .6f ? 1.1f : .35f); float window = u is > .62f and < .74f && v is > .18f and < .42f ? 1 : 0, warm = Exp(-((u - .30f) * (u - .30f) * 60 + (v - .40f) * (v - .40f) * 40)); return cold + new Vector3(.9f, 1.15f, 1.5f) * window + new Vector3(1.5f, .72f, .24f) * warm; })]);
+    private const float Askew = -.055f;
     private static readonly Vector3[] Flame = [new(-.0035f, -.006f, .0025f), new(.0040f, -.002f, .0035f), new(-.0030f, .003f, -.0040f), new(.0025f, .008f, -.0020f)];
     private static float Q(float t, float seed) => Sheet.Noise(t, seed) - .5f;
 
@@ -197,6 +198,8 @@ internal sealed class Desk
             Page(scene, at, _leftFace, spread.Back ? spread.Left : spread.WasLeft, true, 0, spread); Page(scene, at, _rightFace, spread.Back ? spread.WasRight! : spread.Right, false, 0, spread);
             Page(scene, at, _frontFace, spread.Back ? spread.Right : spread.WasRight!, false, 0, spread); Page(scene, at, _backFace, spread.Back ? spread.WasLeft : spread.Left, true, 0, spread);
         }
+        // A page that was torn out of another book lies between these leaves.
+        if (spread.Right.StartsWith("torn")) { const float x = .0660f, z = -.003f; Leaflet.Of("torn").Lie(scene, Matrix4x4.CreateRotationY(Askew) * Matrix4x4.CreateTranslation(x, .0026f, z) * at.Matrix, spread.Written - .6f, p => Rise(Math.Clamp((x + p.X * Cos(Askew) + p.Y * Sin(Askew)) / Wide, 0, 1))); }
         // The pencil lies on the page and points at what is chosen, or beside the book.
         var rest = Matrix4x4.CreateRotationY(-.20f) * Matrix4x4.CreateTranslation(.161f, -.0032f, .022f);
         if (tip is { } on) rest = Lies(on);

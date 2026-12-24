@@ -16,6 +16,7 @@
     <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
     <Compile Remove="Art/**/*.cs;Web/**/*.cs" />
     <!-- The tools in Art/ look inside the game. A tool's assembly has the name of its file. -->
+    <InternalsVisibleTo Include="flock" />
     <InternalsVisibleTo Include="play" />
     <InternalsVisibleTo Include="duel" />
     <InternalsVisibleTo Include="looks" />
