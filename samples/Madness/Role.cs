@@ -43,6 +43,9 @@ internal class Look(Func<World, Vector3>? at = null, float reach = 0) : Role
     public override void Tick(World world, in PlayerCommand command) { Turn(world, command, middle: (float)_middle, reach: reach); if (at != null) world.Hero.Eye = at(world); }
 }
 
+/// <summary>Closed eyes: the picture is black, and one only hears.</summary>
+internal sealed class Shut : Look;
+
 /// <summary>A job at one place that takes a while, such as drilling. Hold the use button. A stand-in for the real thing, which has a rhythm and can go wrong.</summary>
 internal sealed class Job(string text, Vector3 at, float seconds, string cue) : Role
 {

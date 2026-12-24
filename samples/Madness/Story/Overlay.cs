@@ -35,7 +35,6 @@ internal sealed class Overlay
     {
         _hud.Begin(aspect); float w = _hud.Width, h = _hud.Height; var all = new HudRect(0, 0, w, h);
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
-        if (journey.Phase == Phase.Over) { var end = Set("The end", 14, Pages.Hand, w); Bright(end, (w - end.Width) / 2, h * .42f, Bone); }
         if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
         _hud.AppendTo(scene);
     }

@@ -84,11 +84,11 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         w.Aim("Run", Down.At(6), way: Chase.Along(Down, Dead - 5, 8)); yield return () => Down.Near(w.Hero.Feet).S < Side + 13;
         // Something comes down the way back, too. There is a hole in the wall.
         var other = (Shoggoth)w.Bring(new Shoggoth("other", Down.At(12), 0)); other.Go(4.6f, Chase.Along(Down, 12, Side - 7, 2)); w.Say("piping", other.Feet, default, 2, "other"); (me._lead, me._ahead) = (Round, 5); w.Aim("Not back! Through the hole", Round.At(Round.Length - 5), way: [Round.At(1), .. Chase.Along(Round, 2, Round.Length - 6)]);
-        (float At, string Kind)[] arms = [(24, "low"), (39, "high"), (54, "left"), (74, "right"), (86, "low"), (92, "high"), (106, "left"), (112, "right"), (128, "high"), (134, "low")]; foreach (var (at, kind) in arms) Chase.Bar(w, Round, at, kind);
+        (float At, string Kind)[] arms = [(24, "low"), (39, "high"), (54, "gap"), (74, "right"), (86, "low"), (92, "high"), (106, "gap"), (113, "left"), (128, "high"), (134, "low")]; foreach (var (at, kind) in arms) Chase.Bar(w, Round, at, kind);
         yield return () => { if (Exact.Length(other.Feet - w.Hero.Feet) < 3) Chase.Of(w).Take(w, other); return Round.Near(w.Hero.Feet) is { S: > 14, Off: < 3 }; }; w.Beings.Remove(other);
         yield return () => Round.Near(w.Hero.Feet).S > 60; me.Trip(w);
         // From here on the arms wait longer before they show themselves.
-        yield return () => Round.Near(w.Hero.Feet).S > 82; Chase.Of(w).Early = 7.2f; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Round.At(Round.Length - 6), 3);
+        yield return () => Round.Near(w.Hero.Feet).S > 82; Chase.Of(w).Early = 10.5f; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Round.At(Round.Length - 6), 3);
     }
 
     private static IEnumerable<Func<bool>> Signs(World w)
@@ -104,7 +104,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     private static IEnumerable<Func<bool>> Birds(World w)
     {
         // The light goes down, and the birds in the mist hide their steps. Whoever is loud is found.
-        var me = Me(w); (me._lead, me._down) = (null, 0); w.Be(new Flee(true)); w.Blow(w.Air with { Mist = .34f }, 1); w.Speak(Lines13.Birds); w.Play("dread", 1); Danforth(w).Follow(() => w.Hero.Feet, 1.2f, 3);
+        var me = Me(w); (me._lead, me._down) = (null, 0); w.Be(new Flee(true)); w.Blow(w.Air with { Mist = .34f, Dark = 1 }, 2); w.Speak(Lines13.Birds); w.Play("dread", 1); Danforth(w).Follow(() => w.Hero.Feet, 1.2f, 3);
         for (int k = 0; k < 9; k++)
         {
             int i = k; var bird = w.Bring(new Penguin($"bird-{i}", w.Level.Floor(P + new Vector3(i * 5 % 11 - 5, 1, i * 7 % 17 - 8)), i, true)); Handle? hand = null;
@@ -117,7 +117,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Roof(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
+        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f, Dark = 0 }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
         for (int i = 0; i < 3 && chase.Shut < 0; i++)
         {
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;

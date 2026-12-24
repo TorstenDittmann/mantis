@@ -21,7 +21,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
     private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
     private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
-    private readonly ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
+    private ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
     private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
 
     private float High(float x, float z)
@@ -46,19 +46,25 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
         var corner = new Vector3(x0 - origin.X, 0, z0 - origin.Z); var mesh = new Mesh(vertices, Order) { Shading = _look };
         var (min, max) = (corner + new Vector3(0, low, 0), corner + new Vector3(size, most, size)); return new() { Low = min, High = max, Mesh = mesh, Batch = [new(mesh, [new(Matrix4x4.CreateTranslation(corner), new(cell, level == Levels - 1 ? 0 : 1, 0, 0))]) { Passes = RenderPass.Color, Id = "land", Bounds = new(min, max) }] };
     }
-    private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+    private Task<Square> Get(int l, int i, int j, bool now)
+    {
+        // A browser has nobody to build a square aside, so there each picture builds one itself and the others wait for the next.
+        if (!now && OperatingSystem.IsBrowser() && !_squares.ContainsKey((l, i, j))) { if (_busy) return Later; _busy = now = true; }
+        return _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+    }
+    private static readonly Task<Square> Later = new TaskCompletionSource<Square>().Task; private bool _busy;
 
     // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
     private void Choose(Vector3 eye, bool now, Scene? scene)
     {
-        _shown.Clear(); float size = Finest * (1 << Levels - 1) * Side; int x = (int)MathF.Floor((eye.X + origin.X) / size), z = (int)MathF.Floor((eye.Z + origin.Z) / size);
+        _busy = false; _shown.Clear(); float size = Finest * (1 << Levels - 1) * Side; int x = (int)MathF.Floor((eye.X + origin.X) / size), z = (int)MathF.Floor((eye.Z + origin.Z) / size);
         var want = new List<(int, int, int)>(); for (int j = z - 4; j <= z + 4; j++) for (int i = x - 4; i <= x + 4; i++) want.Add((Levels - 1, i, j));
         while (want.Count > 0)
         {
             if (now) Parallel.ForEach(want.Where(k => !_squares.ContainsKey(k)).ToArray(), k => Get(k.Item1, k.Item2, k.Item3, true)); var next = new List<(int, int, int)>();
             foreach (var (l, i, j) in want)
             {
-                var task = Get(l, i, j, now); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
+                var task = Get(l, i, j, now || l == Levels - 1); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
                 if (l > 0 && Vector3.Distance(Vector3.Clamp(eye, square.Low, square.High), eye) < Reach * Finest * (1 << l - 1))
                 {
                     bool there = true; for (int c = 0; c < 4; c++) there &= now || Get(l - 1, i * 2 + (c & 1), j * 2 + (c >> 1), false).IsCompletedSuccessfully;
@@ -75,26 +81,29 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
+    // The mountains of the last level. Whoever falls comes back below the same ones, and need not wait for them again.
+    private static (object Which, ConcurrentDictionary<(int, int, int), Task<Square>> Squares, Batch[]? Casters, ShaderMaterial Look)? s_last;
     public override IEnumerable<float> Load(World world)
     {
-        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; Choose(world.Beat.Feet + new Vector3(0, 20, 0), true, null); yield return .8f; if (wide) Cast(); yield return 1;
+        object which = (world.Chapter.Number, Stock.Of("land"), origin, walked, wide, camp, sink); if (s_last is { } last && last.Which.Equals(which)) (_squares, _casters, _look) = (last.Squares, last.Casters, last.Look);
+        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; Choose(world.Beat.Feet + new Vector3(0, 20, 0), true, null); yield return .8f; if (wide && _casters == null) Cast(); s_last = (which, _squares, _casters, _look!); yield return 1;
     }
 
     // Coarse land for the sun alone, a little below what is drawn.
     private void Cast()
     {
         const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
-        _casters = [.. list.AsParallel().AsOrdered().Select(k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; })];
+        _casters = Work.Each(list, k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; });
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        // Behind canvas, and in a storm that lets less than a four hundredth of their light through on a kilometre, they cost nothing.
-        if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .006f) return;
+        // Behind canvas, and in snow that hides them to the last hundredth, they cost nothing.
+        if (world.Air.Deep > .5f || Gale.Thick(world.Air, .6f) > .0025f) return;
         Prepare(); Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
         if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
-        // The highest quarter stands in cloud.
-        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f, FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
+        // The highest quarter stands in cloud. Blown snow hides the clouds with the mountains, or these would be a grey shape before a clear sky.
+        if (camp && world.Air.Deep < .5f && scene.Atmosphere is { } air && 1 - Gale.Thick(world.Air, .6f) / .0011f is > .02f and var clear) scene.Atmosphere = air with { Clouds = new CloudLayer { Coverage = .58f, Base = 3500, Thickness = 1900, Density = .006f * MathF.Min(1, clear * 1.6f), FeatureSize = 3400, Towers = .7f, Shadow = .3f } };
         if (_squares.Count > 1400) Forget(sight.Eye);
     }
     // Let go of what lies far behind.

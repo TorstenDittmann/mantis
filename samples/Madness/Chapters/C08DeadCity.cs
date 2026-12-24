@@ -47,14 +47,20 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
         for (int row = 0; row < 5; row++) for (int c = 0; c < 3; c++) _loose.Add($"pane-{row * 3 + c}", City(36 + c * 2.7f, 96 + row * 3, Floor - .3f), City(38.65f + c * 2.7f, 98.95f + row * 3), Stuff.Ice, Safe[row * 3 + c] == '1' ? 2 : 1);
         for (int i = 0; i < 3; i++) _loose.Add($"roof-{i}", City(Falling[i].X - 1, Falling[i].Y - .8f, 3), City(Falling[i].X + 1, Falling[i].Y + .8f, 4.4f));
         _loose.Add("late", City(38.4f, 93, 3), City(40.2f, 91.4f, 4.3f)); for (int i = 0; i < 5; i++) _loose.Add($"bridge-{i}", City(20 + i * 8, 147.3f, -8.4f), City(28 + i * 8, 144.7f, -7.5f)); for (int i = 0; i < 3; i++) _loose.Add($"bridge-pillar-{i}", City(39.2f, 146.8f, Floor + i * 1.85f), City(40.8f, 145.2f, Floor + 1.85f + i * 1.85f));
-        return [_walls, new Parked(), new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140)];
+        return [_walls, new Parked(default), new Rough((world, level) => Lay(level)), _loose, new Megalopolis(Range.Landing, new(-130, -1000, 150, 60)), new Mountains(Range.Landing, new(-560, -980, 600, 180), sink: 140)];
+    }
+
+    /// <summary>The star-shaped rampart at the landing place. Its gaps lie to the north and to the south.</summary>
+    public static void Star(Level level, Cyclopean walls, Vector3 at)
+    {
+        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return at + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); walls.Wall(level, level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
     }
 
     private void Lay(Level level)
     {
         level.Land(Height, new(20, -400), 660, 2, (x, z) => z is < -150 and > Lip && Range.Noise(x / 8 + 3, z / 19) + .35f * Range.Noise(x / 2.3f, z / 4) > .46f ? Stuff.Ice : Stuff.Snow); Planes.Lay(level, level.On(0, 0), 0, PlaneLook.Light);
         // Five points, three hundred feet from tip to tip, with walls five feet thick and eleven feet high. One gap to the south, one to the north.
-        for (int i = 0; i < 10; i++) if (i is not (0 or 4)) { float a = i * .628f, b = a + .628f; Vector3 P(float t, int k) { float r = k % 2 == 0 ? 45 : 20; return Rampart + new Vector3(r * Exact.SinCos(t).Sin, 0, -r * Exact.SinCos(t).Cos); } var (p, q) = (P(a, i), P(b, i + 1)); _walls.Wall(level, level.On, new(p.X, p.Z), new(q.X, q.Z), 3.3f, 1.5f, i + 3); }
+        Star(level, _walls, Rampart);
         foreach (var f in Fangs) { float r = f.Z * .8f; var turned = new Vector2(MathF.Cos(f.X), MathF.Sin(f.X)) * r; _walls.Wall(level, level.On, new Vector2(f.X, f.Y) - turned, new Vector2(f.X, f.Y) + turned, 1.6f + f.Z * 1.3f, r * 2, (int)f.X + 60, 0); }
         void Block(float x0, float x1, float v0, float v1, float top, Stuff stuff = Stuff.Stone, float low = Floor - 2) 
         {
@@ -195,9 +201,9 @@ internal sealed class DeadCity() : Chapter(8, "city", "The Dead City", "Beyond t
     }
 }
 
-/// <summary>The plane that brought them, on its skis at the edge of the city.</summary>
-internal sealed class Parked : Place
+/// <summary>The plane that brought them, on its skis at the edge of the city. It is not there while somebody flies it.</summary>
+internal sealed class Parked(Vector2 at) : Place
 {
     public override void Lay(World world, Level level) { }
-    public override void Draw(Scene scene, World world, in Sight sight) { if (sight.Eye.LengthSquared() < 400 * 400) Planes.Draw(scene, Planes.Standing(world.Level.On(0, 0), 0), PlaneLook.Light); }
+    public override void Draw(Scene scene, World world, in Sight sight) { if (world.Role is not Fly && Vector2.Distance(new(sight.Eye.X, sight.Eye.Z), at) < 400) Planes.Draw(scene, Planes.Standing(world.Level.On(at.X, at.Y), 0), PlaneLook.Light); }
 }

@@ -85,6 +85,16 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 `Finds.cs` sets the five-sided stones of the Old Ones, and on them what they carried from the camp: `new Finds(new Finds.Left(Laid.Tin, foot, turn))` among the places. `Laid.Stone` is a stone alone, for something else to lie on. Chapter 9 has the tin, chapter 10 what Gedney had in his pockets, and chapter 12 Lake's list (`Paper.Names`), on which the numbers are crossed out and names stand in their place. A name is a row of signs, and each sign one to five dots.
 
+### The end
+
+`Journey` ends in the phase `Over`: the last page is written, frost creeps over it for eleven seconds, and a stranger's mitten closes the book (`Desk.End`). Nothing stands over it. `MAD_STAGE=end` starts there, with `MAD_FACTS=graves.honest` for the other wording and `plate.0.7,plate.2.4` for the photographs.
+
+`Album.cs` keeps the photographs. When the shutter falls in chapter 7, the world is drawn once more through that camera with a `CameraView`, and its picture stays for as long as the game runs. The fact `plate.N.Q` says in a save that plate N came out with quality Q from 0 to 9. After a restart the prints of `Art/story/prints` take their place, which `Art/story/print.cs` makes from pictures of the game.
+
+### The map
+
+`Survey.cs` draws the page "The way so far" in chapters 8, 9, 10 and 12. While the player walks it keeps a point every three metres, looks from there at the walls around, three looks in each tick, and draws them when somebody opens the page. The save holds only the points, as a fact such as `way.9:0/0/0;-12/0/30` in half metres. What Dyer writes beside a place stands in `Names`, one line for a beat, and appears when the player has been where that beat begins.
+
 ### The torn page
 
 Chapter 4 ends in the dark. Out of it comes the notebook with a page from Lake's own between its leaves (`Paper.Torn`, `torn:5`): Lake breaks off in the middle of a word, and somebody else goes on with his pencil. It has eleven seconds for itself before Dyer writes beside it.

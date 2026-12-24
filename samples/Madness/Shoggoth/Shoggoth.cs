@@ -130,14 +130,20 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
 }
 
 /// <summary>
-/// An arm that comes out of a hole in the wall and bars a tunnel. First the hole glows and drips, then the arm lashes across, holds, and draws back.
-/// Jump over a low one, slide under a high one, go past the tip of one that leaves a gap. A shot, an axe or fire makes it draw back.
+/// An arm that comes out of a hole in the wall and bars a tunnel. While it waits its crack glows and drips, then the arm lashes across, holds, and draws back.
+/// Jump over a low one, slide under a high one, go past the tip of one that leaves a gap, and through the slit between two that close on each other. A shot, an axe or fire makes it draw back.
 /// </summary>
 /// <param name="hole">Where it comes out, and where its tip ends.</param>
 internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) : Being(id, hole)
 {
-    public const int Warn = 48, Lash = 12, Stay = 170, Leave = 40;
+    public const int Warn = 44, Lash = 12, Stay = 250, Leave = 40;
+    /// <summary>How high over the floor it lies, in metres: before the shins, before the chest, and where it only bars one half.</summary>
+    public const float Low = .36f, High = 1.42f, Half = 1.05f;
     public string Kind { get; } = kind;
+    /// <summary>Where the slit is, as a share of the way from the hole to the end, for the kind "gap".</summary>
+    public float Slit { get; init; } = .5f;
+    /// <summary>Where two arms that close a tunnel stop, before the slit and behind it. They creep on towards each other.</summary>
+    public (Vector3 Near, Vector3 Far) Jaws(float age) { float whole = Exact.Length(End - Hole), wide = 2.1f - .6f * Math.Clamp((age - Warn - Lash) / 150, 0, 1); return (Exact.Lerp(Hole, End, Slit - wide / 2 / whole), Exact.Lerp(Hole, End, Slit + wide / 2 / whole)); }
     public Vector3 Hole { get; } = hole;
     public Vector3 End { get; } = end;
     /// <summary>Ticks since it noticed somebody, or -1 while it waits.</summary>
@@ -153,17 +159,24 @@ internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) :
 
     public override void Tick(World world)
     {
-        if (Age < 0) return; Age++; if (Age == Warn) world.Say("lash", Hole, End - Hole, 1, Id, Kind); if (Age > Warn + Lash + Stay + Leave) { Foe = false; return; }
-        var tip = Exact.Lerp(Hole, End, Out(Age)); Feet = Exact.Lerp(Hole, tip, .6f) - new Vector3(0, .25f, 0); if (_hit || Out(Age) < .2f) return;
+        if (Age < 0) return; Age++; if (Age == Warn) world.Say("lash", Hole, End - Hole, 1, Id, Kind); else if (Age == Warn + Lash + Stay + 1) world.Say("release", End, Hole - End, 1, "it", Kind); if (Age > Warn + Lash + Stay + Leave) { Foe = false; return; }
+        var (near, far) = Kind == "gap" ? Jaws(Age) : (End, End); var tip = Exact.Lerp(Hole, near, Out(Age)); Feet = Exact.Lerp(Hole, tip, .6f) - new Vector3(0, .25f, 0); if (_hit || Out(Age) < .2f) return;
         // The player is a pillar from the feet to just above the eyes.
+        var hero = world.Hero; var across = End - Hole; float off = (hero.Feet.X - Hole.X) * across.Z - (hero.Feet.Z - Hole.Z) * across.X, was = _off; _off = off; if (Touch(world, Hole, tip) || Kind == "gap" && Touch(world, End, Exact.Lerp(End, far, Out(Age)))) return;
+        // It goes past his ear.
+        if (was * off < 0 && Exact.Length(hero.Feet - Feet) < 4) world.Say("miss", Exact.Lerp(hero.Eye, tip, .3f), across, 1, "it", Kind);
+    }
+    private float _off;
+    private bool Touch(World world, Vector3 Hole, Vector3 tip)
+    {
         var hero = world.Hero; float x = tip.X - Hole.X, z = tip.Z - Hole.Z, t = Math.Clamp(((hero.Feet.X - Hole.X) * x + (hero.Feet.Z - Hole.Z) * z) / MathF.Max(1e-4f, x * x + z * z), 0, 1), ox = Hole.X + x * t - hero.Feet.X, oz = Hole.Z + z * t - hero.Feet.Z, y = Hole.Y + (tip.Y - Hole.Y) * t;
-        if (ox * ox + oz * oz > .42f * .42f || hero.Feet.Y > y + .16f || hero.Eye.Y + .08f < y - .18f) return;
-        _hit = true; world.Wound(.14f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
+        if (ox * ox + oz * oz > .42f * .42f || hero.Feet.Y > y + .16f || hero.Eye.Y + .08f < y - .18f) return false;
+        _hit = true; world.Wound(.14f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind); return true;
     }
 
     private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) };
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Age < 0 || !Foe) return; float age = Age - 1 + sight.Blend; _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = Vector3.Normalize(Hole - End) * Vector3.Distance(Hole, End) * Out(age); sight.Lights.Add(_flesh.Across(Hole, End, Kind, age, sight.Seconds, sight.Eye)); _flesh.Draw(scene, Id);
+        if (Age >= 0 && !Foe || Vector3.DistanceSquared(Hole, sight.Eye) > 28 * 28) return; float age = Age < 0 ? -1 : Age - 1 + sight.Blend; _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = Vector3.Normalize(Hole - End) * Vector3.Distance(Hole, End) * Out(age); sight.Lights.AddRange(_flesh.Across(Hole, End, Kind, age, sight.Seconds, sight.Eye, Kind == "gap" ? Jaws(age) : null)); _flesh.Draw(scene, Id);
     }
 }

@@ -145,6 +145,8 @@ internal sealed partial class Person
         if (_foe is { } near) Nerve = MathF.Max(0, Nerve - (Apart(near.Feet) < 6 ? .0006f : .0001f));
         // Some acts hold him where he is: he is out of his mind, or a chapter needs him there.
         if (Doing is "frozen" or "shine" or "cover" or "sit" or "lie" or "row" or "overboard" or "dissect" || Doing?.StartsWith("lake-") == true) return false;
+        // Who runs for his life with the player does not stop to shoot.
+        if (world.Role is Flee && (Way.Count > 0 || Whom != null)) return false;
         if (Ally is { } ally)
         {
             // What a chapter told him goes first as long as nothing is close.
