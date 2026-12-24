@@ -25,6 +25,8 @@ Use `Assets/manifest.json` to give files stable IDs. A project with no assets ca
 
 IDs are case-sensitive within each section. Start with an ASCII letter or digit, then use letters, digits, dots, underscores or hyphens. Paths are relative to `Assets/` and use forward slashes. Match filename case on every platform. Rename a file by changing its path in the manifest and keeping its ID.
 
+The `texts`, `dialogues` and `captions` sections hold a game's [conversations and translations](dialogue.md).
+
 ## Draw from C#
 
 Load the assets once in your game class. The loader caches a successful load for the assembly. Rebuilding the game picks up changed resources.

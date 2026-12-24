@@ -256,6 +256,62 @@ public sealed class PartyTests : IDisposable
         Assert.Equal(live.Game.State.ToJsonString(), Recorded(live.Session).Game.State.ToJsonString());
     }
 
+    // Anyone turns back time with Use, and Vault shows the last second again.
+    private sealed class Undo : Walk, IRewindableGame
+    {
+        public RewindSettings Rewinding { get; } = new() { Seconds = 4 };
+        public void Direct(TimeControl time)
+        {
+            bool back = false, again = false;
+            for (int i = 0; i < 4; i++)
+                (back, again) = (back || (time.Party[i].Held & Use) != 0, again || (time.Party[i].Pressed & Vault) != 0);
+            if (back) time.Rewind();
+            if (again) time.Replay(1);
+        }
+    }
+
+    [Fact]
+    public void RewindsAndReplaysKeepEveryoneSeated()
+    {
+        var live = new Live(new Undo());
+        live.Set(1, "PadLeftX", 1);
+        for (int i = 0; i < 40; i++) live.Step();
+        live.Set(2, "PadSouth", 1);
+        live.Set(2, "PadSouth", 0);
+        live.Set(2, "PadLeftX", -1);
+        for (int i = 0; i < 20; i++) live.Step();
+        string now = live.Game.State.ToJsonString();
+        var seats = live.Game.Seats;
+
+        // A replay starts before the second player joined. They are still there afterwards.
+        live.Set(2, "PadDPadUp", 1);
+        live.Step();
+        live.Set(2, "PadDPadUp", 0);
+        Assert.Equal(TimeMode.Replay, live.Game.TimeControl.Mode);
+        while (live.Game.TimeControl.Mode == TimeMode.Replay && live.Game.TimeControl.To < 60) live.Step();
+        Assert.Equal((now, seats), (live.Game.State.ToJsonString(), live.Game.Seats));
+        live.Step();
+        Assert.Equal((61, seats), (live.Game.Tick, live.Game.Seats));
+
+        // So they are when time goes back past that moment and play goes on.
+        live.Set(2, "PadDPadDown", 1);
+        for (int i = 0; i < 31; i++) live.Step();
+        Assert.Equal(PartySeats.Of(1), live.Game.Seats);
+        live.Set(2, "PadDPadDown", 0);
+        live.Step();
+        live.Step();
+        Assert.Equal((32, "Playing:1 Playing:2 Empty: Empty:"), (live.Game.Tick, live.Seats));
+
+        // What was undone is not in the recording.
+        var inputs = live.Session.CaptureInputs()!["inputs"]!.AsArray();
+        var ticks = inputs.Select(i => (int)i!["tick"]!).ToArray();
+        Assert.Equal(ticks.Order().Distinct(), ticks);
+        var played = new GameSession(new Undo(), party: new([.. inputs.Select(i => new ScheduledInput<PartyCommand>((int)i!["tick"]!, PartyCommand.Parse(i["input"])))]));
+        played.Seek(live.Game.Tick);
+        Assert.Equal(live.Game.State.ToJsonString(), played.Game.State.ToJsonString());
+        Assert.Equal(live.Game.Seats, ((PartyGame)played.Game).Seats);
+    }
+
     [Fact]
     public void TwoPlayersShareAKeyboard()
     {

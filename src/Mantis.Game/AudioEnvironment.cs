@@ -1,4 +1,5 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Game;
 
@@ -61,10 +62,12 @@ public sealed class AcousticRoom
 /// </summary>
 public sealed class AcousticPortal
 {
-    private float _open = 1;
+    private readonly SoundRooms _sound;
+    private readonly int _id;
 
-    internal AcousticPortal(string name, Vector3 position, AcousticRoom room, AcousticRoom? other)
+    internal AcousticPortal(string name, Vector3 position, AcousticRoom room, AcousticRoom? other, SoundRooms sound, int id)
     {
+        (_sound, _id) = (sound, id);
         Name = name;
         Position = position;
         Room = room;
@@ -81,9 +84,8 @@ public sealed class AcousticPortal
     /// <summary>How far the portal is open, from 0, shut, to 1. Set it from game state, such as a door's swing.</summary>
     public float Open
     {
-        get => _open;
-        set => _open = value is >= 0 and <= 1 ? value
-            : throw new ArgumentOutOfRangeException(nameof(value), "Open must be between 0 and 1.");
+        get => _sound.Open(_id);
+        set => _sound.SetOpen(_id, value);
     }
 
     internal bool Joins(AcousticRoom? room) => ReferenceEquals(Room, room) || ReferenceEquals(Other, room);
@@ -127,6 +129,12 @@ public sealed class AudioEnvironment
     public IReadOnlyList<AcousticRoom> Rooms => _rooms;
     public IReadOnlyList<AcousticPortal> Portals => _portals;
 
+    /// <summary>
+    /// The same rooms and portals for the ears of an AI. Pass it to <see cref="Perception.Listen(Vector3, Noise, SoundRooms)"/>,
+    /// so guards hear what the player's speakers would play.
+    /// </summary>
+    public SoundRooms Sound { get; } = new();
+
     /// <summary>The acoustics outside every room. Defaults to <see cref="RoomAcoustics.Outdoors"/>.</summary>
     public RoomAcoustics Outdoors
     {
@@ -167,6 +175,7 @@ public sealed class AudioEnvironment
         if (_rooms.Count == MaxRooms) throw new InvalidOperationException($"At most {MaxRooms} rooms.");
         var room = new AcousticRoom(name, _rooms.Count, min, max, acoustics.Checked());
         _rooms.Add(room);
+        Sound.AddRoom(min, max);
         return room;
     }
 
@@ -181,7 +190,8 @@ public sealed class AudioEnvironment
         if (ReferenceEquals(room, other)) throw new ArgumentException("A portal joins two different spaces.");
         if (_portals.Any(p => p.Name == name)) throw new ArgumentException($"Portal '{name}' already exists.", nameof(name));
         if (_portals.Count == MaxPortals) throw new InvalidOperationException($"At most {MaxPortals} portals.");
-        var portal = new AcousticPortal(name, position, room, other) { Open = open };
+        var portal = new AcousticPortal(name, position, room, other, Sound,
+            Sound.AddPortal(position, room.Index, other?.Index ?? SoundRooms.Outdoors, open));
         _portals.Add(portal);
         return portal;
     }

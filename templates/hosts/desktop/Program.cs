@@ -458,6 +458,7 @@ try
     void Play(NativeAudio? sound)
     {
         bool filling = false;
+        int cuts = 0;
         // Asks once for each change. A window system that refuses keeps the window as it is.
         void FillScreen()
         {
@@ -536,7 +537,7 @@ try
                             "space" => GameInput.Use,
                             _ => GameInput.None
                         };
-                        if (action != GameInput.None && !game.IsComplete)
+                        if (action != GameInput.None && !session.Finished)
                         {
                             pending.Enqueue(action);
                             follow = false; // Idle ticks after takeover must also ignore replay inputs.
@@ -558,7 +559,7 @@ try
                     host.ResetHistory();
                     continue;
                 }
-                if (game.IsComplete) break;
+                if (session.Finished) break;
                 if (follow && from != null && game.Tick >= session.LastTick) break;
                 bool advanced = follow ? session.Step()
                     : controls != null ? controls.Step(session, editing)
@@ -574,19 +575,27 @@ try
                     editing = !editing;
                 }
                 stepped++;
-                effects?.Advance(game);
+                effects?.Advance(session);
+                if (!session.Played) continue;
                 foreach (var item in game.Events)
                     if (game.RumbleFor(item) is { } rumble)
                         Shake(item, rumble);
             }
             // A finished or exhausted run holds its last tick instead of blending toward it.
-            held |= game.IsComplete && !(game.Cinematic && from == null)
+            held |= session.Finished && !(game.Cinematic && from == null)
                 || follow && from != null && game.Tick >= session.LastTick;
             if (held) sound?.HoldLoops();
             host.Trace.Stepped(game.Tick, stepped);
             host.Trace.Enter(FramePhase.Host);
-            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, held ? 1 : clock.Blend);
-            else DrawBlended(held ? 1 : clock.Blend);
+            float blend = session.Blend(held ? 1 : clock.Blend);
+            if (cuts != game.TimeControl.Cuts)
+            {
+                // An instant replay started or ended.
+                cuts = game.TimeControl.Cuts;
+                host.ResetHistory();
+            }
+            if (reloader?.Poll(timer.Elapsed) is { } outcome) reloader.Present(outcome, blend);
+            else DrawBlended(blend);
             // A benchmark measures the replay from its first tick, not from wherever it is after the first draw's compiles.
             if (windowed && host.Trace.Frame == 1) previous = timer.Elapsed;
             if (startupFrames > 0)

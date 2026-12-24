@@ -26,7 +26,7 @@ public sealed class PartyControls
     {
         public CommandBindings Bindings = bindings;
         public int Device = None, Last = None;
-        public bool Joining;
+        public bool Joining, Joined;
         public readonly HashSet<string> Down = [];
         private PlayerButtons _held, _pressed, _released;
         public double MouseX, MouseY, LeftX, LeftY, RightX, RightY;
@@ -294,17 +294,28 @@ public sealed class PartyControls
     {
         var seats = game.Seats;
         var command = new PartyCommand();
+        // While time goes back or shows a replay, the seats on screen are those of another moment. Nobody joins or leaves
+        // until play goes on, and then everyone with a device sits down again.
+        bool playing = game.TimeControl.Mode == TimeMode.Play;
         for (int i = 0; i < _seats.Length; i++)
         {
             var seat = _seats[i];
+            if (!playing)
+            {
+                if (seat.Joined || game.TimeControl.Mode == TimeMode.Rewind) seat.Joining |= seat.Device != None;
+                if (!editing) command = command.With(i, seat.Take());
+                continue;
+            }
             // The game freed the seat, for example because its player chose to leave.
             if (seat.Device != None && seats[i] == SeatState.Empty && !seat.Joining) Free(seat);
+            // A tick that turns time instead of playing seats nobody.
+            seat.Joined = seat.Joining;
             seat.Joining = false;
             if (seat.Device != None) seats = seats.With(i, SeatState.Playing);
             else if (seats[i] == SeatState.Playing && !_open) seats = seats.With(i, SeatState.Away);
             if (!editing) command = command.With(i, seat.Take());
         }
         if (editing) command = command with { One = new() { Text = Text.Take() } };
-        return command with { Seats = seats };
+        return playing ? command with { Seats = seats } : command;
     }
 }

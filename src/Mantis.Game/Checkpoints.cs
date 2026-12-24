@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-
 namespace Mantis.Game;
 
 /// <summary>
@@ -18,6 +16,8 @@ public interface ICheckpointableGame
 public sealed partial class GameSession
 {
     private const int DefaultInterval = 120, DefaultCount = 32, DefaultBytes = 8 * 1024 * 1024;
+    // Three references of a desktop. WebAssembly has smaller ones, and a budget should last as long there.
+    private const int EventBytes = 24;
     private int _checkpointInterval = DefaultInterval;
     private int _checkpointCapacity = DefaultCount;
     private long _checkpointBudget = DefaultBytes;
@@ -55,22 +55,39 @@ public sealed partial class GameSession
         foreach (var saved in entries)
             if (saved.Timeline.Tick == Game.Tick) return;
 
-        var payload = game.CaptureCheckpoint();
-        long bytes = payload.LongLength;
-        foreach (var item in Game.Events)
-        {
-            bytes += Unsafe.SizeOf<GameEvent>() + sizeof(char) *
-                ((long)(item.Kind?.Length ?? 0) + (item.ObjectId?.Length ?? 0) + (item.Reason?.Length ?? 0));
-        }
+        var taken = Take(game);
+        long bytes = taken.Bytes;
         if (bytes > _checkpointBudget) return;
         while (entries.Count >= _checkpointCapacity || CheckpointBytes > _checkpointBudget - bytes)
         {
             CheckpointBytes -= entries[0].Bytes;
             entries.RemoveAt(0);
         }
-        entries.Add(new(Game.CaptureTimeline(), _next, LastInput, LastCommand, LastParty,
-            (Game as PartyGame)?.Seats ?? default, payload.ToArray(), bytes));
+        entries.Add(taken);
         CheckpointBytes += bytes;
+    }
+
+    private Checkpoint Take(ICheckpointableGame game)
+    {
+        var payload = game.CaptureCheckpoint();
+        long bytes = payload.LongLength;
+        foreach (var item in Game.Events)
+        {
+            bytes += EventBytes + sizeof(char) *
+                ((long)(item.Kind?.Length ?? 0) + (item.ObjectId?.Length ?? 0) + (item.Reason?.Length ?? 0));
+        }
+        return new(Game.CaptureTimeline(), _next, LastInput, LastCommand, LastParty, (Game as PartyGame)?.Seats ?? default, payload.ToArray(), bytes);
+    }
+
+    private void Put(Checkpoint saved, ICheckpointableGame game)
+    {
+        saved.Timeline.Restore();
+        _next = saved.Next;
+        LastInput = saved.Input;
+        LastCommand = saved.Command;
+        LastParty = saved.Party;
+        if (Game is PartyGame party) party.Seats = saved.Seats;
+        game.RestoreCheckpoint(saved.Payload);
     }
 
     partial void RestoreCheckpoint(int tick, ref bool restored)
@@ -88,13 +105,7 @@ public sealed partial class GameSession
         if (index < 0) return;
 
         var saved = entries[index];
-        saved.Timeline.Restore();
-        _next = saved.Next;
-        LastInput = saved.Input;
-        LastCommand = saved.Command;
-        LastParty = saved.Party;
-        if (game is PartyGame party) party.Seats = saved.Seats;
-        game.RestoreCheckpoint(saved.Payload);
+        Put(saved, game);
         entries.RemoveAt(index);
         entries.Add(saved);
         restored = true;

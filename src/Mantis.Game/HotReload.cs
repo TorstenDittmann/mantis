@@ -80,9 +80,13 @@ public sealed partial class GameSession
                 for (int i = 0; i < PartyCommand.MaxPlayers; i++) party = party.With(i, Hide(party[i]));
                 Add(tick, party.ToJson());
             }
-            foreach (var (tick, party) in _partyLog ?? []) AddParty(tick, party);
-            foreach (var (tick, command) in _commandLog ?? []) AddCommand(tick, command);
-            foreach (var (tick, input) in _inputLog ?? []) Add(tick, TraceData.Name(input));
+            // While play goes back or replays, the log still holds the ticks after the current one.
+            foreach (var (tick, party) in _partyLog ?? [])
+                if (tick <= Game.Tick) AddParty(tick, party);
+            foreach (var (tick, command) in _commandLog ?? [])
+                if (tick <= Game.Tick) AddCommand(tick, command);
+            foreach (var (tick, input) in _inputLog ?? [])
+                if (tick <= Game.Tick) Add(tick, TraceData.Name(input));
             if (_stepping && Game.Tick > last)
             {
                 if (_partyLog != null && LastParty != default) AddParty(Game.Tick, LastParty);
@@ -135,6 +139,17 @@ public sealed partial class GameSession
         else if (_inputLog != null && LastInput != GameInput.None) Append(_inputLog, new(Game.Tick, LastInput));
     }
 
+    // The player went back. What they did after this tick never happened.
+    private void ForgetInputsAfter(int tick)
+    {
+        lock (_historyGate)
+        {
+            _inputLog?.RemoveAll(entry => entry.Tick > tick);
+            _partyLog?.RemoveAll(entry => entry.Tick > tick);
+            _commandLog?.RemoveAll(entry => entry.Tick > tick);
+        }
+    }
+
     private void Append<T>(List<ScheduledInput<T>> log, ScheduledInput<T> entry) where T : struct
     {
         lock (_historyGate)
@@ -162,6 +177,7 @@ public sealed partial class GameSession
         if (ReferenceEquals(fresh, Game) || fresh.GetType() != Game.GetType())
             throw new ArgumentException("Reload needs a new instance of the running game's type.", nameof(fresh));
         var timer = Stopwatch.StartNew();
+        FinishTimeControl();
         var expected = Snapshot(Game);
         fresh.Seed = Game.Seed;
         var method = ReloadMethod.Checkpoint;
@@ -193,6 +209,8 @@ public sealed partial class GameSession
         Game = fresh;
         _checkpoints = null;
         CheckpointBytes = 0;
+        ForgetRewind();
+        if (fresh is IRewindableGame) fresh.TimeControl.Restart(fresh.Tick);
         return new(fresh.Tick, method, timer.Elapsed.TotalMilliseconds);
     }
 

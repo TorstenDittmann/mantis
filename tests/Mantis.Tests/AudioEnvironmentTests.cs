@@ -169,15 +169,52 @@ public sealed class AudioEnvironmentTests
     [Fact]
     public void TheDeviceCountsBlocksThatMixLate()
     {
-        // At 8 kHz a block lasts 64 ms, far longer than a scheduler hiccup.
-        using (var steady = new DummyOutput(8000, 2, _ => { }))
+        // At 8 kHz a block lasts 64 ms. The time passes only when the mixer or the device spends it, so a
+        // pause of the computer that runs this test cannot make a block late.
+        static int Underruns(int milliseconds)
         {
-            Thread.Sleep(400);
-            Assert.Equal(0, steady.Underruns);
+            var clock = new ManualClock();
+            using var mixed = new ManualResetEventSlim();
+            using var rest = new ManualResetEventSlim();
+            int blocks = 0;
+            using var output = new DummyOutput(8000, 2, _ =>
+            {
+                // The eleventh block waits, so that exactly ten have played when the test reads the count.
+                if (++blocks == 11)
+                {
+                    mixed.Set();
+                    rest.Wait();
+                }
+                clock.Sleep(TimeSpan.FromMilliseconds(milliseconds));
+            }, clock);
+            Assert.True(mixed.Wait(TimeSpan.FromSeconds(60)));
+            int underruns = output.Underruns;
+            rest.Set();
+            return underruns;
         }
+
+        Assert.Equal(0, Underruns(0));
+        Assert.Equal(0, Underruns(60));
         // A mixer slower than real time starves the device on every block.
-        using var slow = new DummyOutput(8000, 2, _ => Thread.Sleep(120));
-        Thread.Sleep(600);
-        Assert.True(slow.Underruns >= 2, slow.Underruns.ToString());
+        Assert.True(Underruns(120) >= 9);
+    }
+
+    [Fact]
+    public void TheDummyDeviceKeepsRealTime()
+    {
+        int blocks = 0;
+        var time = System.Diagnostics.Stopwatch.StartNew();
+        using (new DummyOutput(8000, 2, _ => Interlocked.Increment(ref blocks)))
+            Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref blocks) >= 5, TimeSpan.FromSeconds(60)));
+        // Four blocks of 64 ms have played before the fifth is mixed, however slow the computer is.
+        Assert.True(time.Elapsed.TotalSeconds >= .25, time.Elapsed.ToString());
+    }
+
+    /// <summary>A clock that moves only when something sleeps on it.</summary>
+    private sealed class ManualClock : Mantis.Platform.AudioClock
+    {
+        private long _ticks;
+        public override TimeSpan Now => new(Interlocked.Read(ref _ticks));
+        public override void Sleep(TimeSpan time) => Interlocked.Add(ref _ticks, time.Ticks);
     }
 }

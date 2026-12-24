@@ -13,8 +13,8 @@ public partial class GpuHost
     // Scattered light and transmittance of one ray for each 2 x 2 pixels. See Atmosphere.HalfResolution.
     private nint _marchedFog;
     private (int Width, int Height) _marchedShape;
-    // Camera depth, the sun's depth map, the local light records and the marched rays.
-    private const uint FogSamplers = 4;
+    // Camera depth, the sun's depth map, the local light records, the marched rays and the depth maps of the lamps.
+    private const uint FogSamplers = 5;
 
     private long AtmosphereBytes => _marchedFog != 0 ? 8L * _marchedShape.Width * _marchedShape.Height : 0;
 
@@ -71,7 +71,8 @@ public partial class GpuHost
                 SceneDepthBinding,
                 new() { Texture = _shadowMap, Sampler = _sampler },
                 LightData,
-                step == 2 ? new() { Texture = _marchedFog, Sampler = _sampler } : LightData
+                step == 2 ? new() { Texture = _marchedFog, Sampler = _sampler } : LightData,
+                new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler }
             ];
             BindGPUFragmentSamplers(pass, 0, textures, FogSamplers);
             var lighting = FragmentUniforms();

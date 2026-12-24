@@ -78,97 +78,105 @@ public sealed partial class GameSession
         }
         _branched = _stepping = false;
         RestartHistory();
+        ForgetRewind();
         while (Game.Tick < tick && Step()) { }
+        if (Game is IRewindableGame) Game.TimeControl.Restart(Game.Tick);
         return Game.Tick;
     }
 
-    /// <summary>Null follows the recording. Explicit None advances a live idle tick.</summary>
+    /// <summary>
+    /// Null follows the recording. Explicit None advances a live idle tick. A game that implements
+    /// <see cref="IRewindableGame"/> decides first whether a live tick plays, goes back, replays or stands still. Returns
+    /// false once nothing more happens.
+    /// </summary>
     public bool Step(GameInput? input = null)
     {
-        if (Game.IsComplete) return false;
+        Played = false;
         if (_party != null || _commands != null)
         {
+            if (Game.IsComplete && !CanTurnTime) return false;
             if (input is not (null or GameInput.None))
                 throw new InvalidOperationException("Use StepCommand with a command game.");
-            return _party != null ? AdvanceParty(input.HasValue ? new PartyCommand() : null)
-                : AdvanceCommand(input.HasValue ? new PlayerCommand() : null);
+            if (input.HasValue) return _party != null ? StepParty(default) : StepCommand(default);
         }
+        else if (input.HasValue && Direct(default, input.Value) is { } directed) return directed;
+        if (!input.HasValue) FinishTimeControl();
+        if (Game.IsComplete) return false;
+        if (_party != null) return AdvanceParty(null);
+        if (_commands != null) return AdvanceCommand(null);
         _branched |= input.HasValue;
         var inputs = _replay!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
-        {
-            input ??= inputs[_next].Input;
-            _next++;
-        }
-        LastInput = input ?? GameInput.None;
-        _stepping = true;
-        Game.DebugDraw?.BeginTick(Game.Tick + 1);
-        bool stepped = Game.Step(LastInput);
-        Game.DebugDraw?.EndTick();
-        _stepping = false;
-        if (stepped) RecordInput();
-        if (stepped && !_branched) RememberCheckpoint();
-        return stepped;
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) input ??= inputs[_next].Input;
+        return Advance(default, input ?? GameInput.None);
     }
 
     /// <summary>Replace exactly one replay tick with a live command, including an explicitly idle one.</summary>
     public bool StepCommand(PlayerCommand command)
     {
         if (_party != null) return StepParty(new(command));
+        Played = false;
         if (_commands == null) throw new InvalidOperationException("Use Step with a simple-input game.");
-        if (Game.IsComplete) return false;
+        if (Game.IsComplete && !CanTurnTime) return false;
         command.Validate();
-        return AdvanceCommand(command);
+        if (Direct(command, GameInput.None) is { } directed) return directed;
+        return !Game.IsComplete && AdvanceCommand(command);
     }
 
     /// <summary>Replace exactly one replay tick with everyone's live commands and, when they change, their seats.</summary>
     public bool StepParty(PartyCommand command)
     {
+        Played = false;
         if (_party == null) throw new InvalidOperationException("Use StepCommand or Step with a game for one player.");
-        if (Game.IsComplete) return false;
+        if (Game.IsComplete && !CanTurnTime) return false;
         command.Validate();
-        return AdvanceParty(command);
+        if (Direct(command.One, GameInput.None, command) is { } directed) return directed;
+        return !Game.IsComplete && AdvanceParty(command);
     }
 
     private bool AdvanceParty(PartyCommand? command)
     {
-        var game = (PartyGame)Game;
         _branched |= command.HasValue;
         var inputs = _party!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
-        {
-            command ??= inputs[_next].Input;
-            _next++;
-        }
-        LastParty = game.Normalize(command.GetValueOrDefault());
-        LastCommand = LastParty.One;
-        _stepping = true;
-        Game.DebugDraw?.BeginTick(Game.Tick + 1);
-        bool stepped = game.StepValidated(LastParty);
-        Game.DebugDraw?.EndTick();
-        _stepping = false;
-        if (stepped) RecordInput();
-        if (stepped && !_branched) RememberCheckpoint();
-        return stepped;
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) command ??= inputs[_next].Input;
+        var party = ((PartyGame)Game).Normalize(command.GetValueOrDefault());
+        return Advance(party.One, GameInput.None, party);
     }
 
     private bool AdvanceCommand(PlayerCommand? command)
     {
         _branched |= command.HasValue;
         var inputs = _commands!.Inputs;
-        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1)
-        {
-            command ??= inputs[_next].Input;
-            _next++;
-        }
-        LastCommand = command.GetValueOrDefault();
+        if (_next < inputs.Length && inputs[_next].Tick == Game.Tick + 1) command ??= inputs[_next].Input;
+        return Advance(command.GetValueOrDefault(), GameInput.None);
+    }
+
+    private bool Advance(PlayerCommand command, GameInput input, PartyCommand party = default)
+    {
+        bool stepped = Run(command, input, party);
+        if (!stepped) return false;
+        RecordInput();
+        if (!_branched) RememberCheckpoint();
+        KeepForRewind();
+        Played = true;
+        return true;
+    }
+
+    // Run one tick of the game without remembering it. A tick that runs again after going back uses this too.
+    private bool Run(PlayerCommand command, GameInput input, PartyCommand party)
+    {
+        int next = Game.Tick + 1;
+        if (_party != null ? _next < _party.Inputs.Length && _party.Inputs[_next].Tick == next
+            : _commands != null ? _next < _commands.Inputs.Length && _commands.Inputs[_next].Tick == next
+            : _next < _replay!.Inputs.Length && _replay.Inputs[_next].Tick == next) _next++;
+        LastCommand = command;
+        LastInput = input;
+        LastParty = party;
         _stepping = true;
-        Game.DebugDraw?.BeginTick(Game.Tick + 1);
-        bool stepped = ((CommandGame)Game).StepValidated(LastCommand);
+        Game.DebugDraw?.BeginTick(next);
+        bool stepped = Game is PartyGame together ? together.StepValidated(party)
+            : _commands != null ? ((CommandGame)Game).StepValidated(command) : Game.Step(input);
         Game.DebugDraw?.EndTick();
         _stepping = false;
-        if (stepped) RecordInput();
-        if (stepped && !_branched) RememberCheckpoint();
         return stepped;
     }
 

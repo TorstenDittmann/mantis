@@ -100,7 +100,9 @@ A party game writes `mantis.game/3`. Its inputs hold a command for each player, 
 ]
 ```
 
-Omitted players are neutral, and omitted seats stay as they are. Each frame of a trace also lists the seats of that tick. `run`, `step`, `inspect`, `compare`, `capture`, `review`, [checkpoints](checkpoints.md), [hot reload](hot-reload.md) and [crash reports](crash-reports.md) work as with other games. In code, `GameSession.StepParty` replaces one tick of a recording.
+Omitted players are neutral, and omitted seats stay as they are. Each frame of a trace also lists the seats of that tick. `run`, `step`, `inspect`, `compare`, `capture`, `review`, [checkpoints](checkpoints.md), [hot reload](hot-reload.md) and [crash reports](crash-reports.md) work as with other games. A game with [rewinds and instant replays](rewind.md) turns time for everyone. Read the players' buttons from `TimeControl.Party` in `Direct`. Whoever has a controller keeps their seat, also when play goes back to before they joined.
+
+In code, `GameSession.StepParty` replaces one tick of a recording.
 
 `pick` and object ID captures name the pane under the pixel, counted from 1 like the players. `draw` then counts in that pane. `audit` adds a report for each pane. `check` describes the first one.
 
