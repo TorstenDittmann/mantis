@@ -1,0 +1,63 @@
+# Story
+
+Everything that is said or read, and everything that lies over the picture.
+
+## How to say something
+
+- Every line is a constant in `Lines/`, one file a chapter. `w.Speak(Lines06.Mounds)` says the whole exchange: the first line and all its answers.
+- **Lines that no beat says yet** are written for moments that the chapters still get, such as `Lines01.Orcas`, `Lines04.Lake` or `Lines13.Torches`. Each has a comment or explains itself. Say them when you build the moment, and ask Story when a moment has no words.
+- `Script.Passing` says some of them by itself when a beat gives the men time to talk. If a chapter says one of these itself, it is not said twice. `w.Hush()` waits for the story's lines and never for these.
+- A line with `Loud` cuts off what is being said. After a fall, what was already said in the beat is skipped.
+- `Or` swaps an exchange when a fact is known, such as what Dyer told the world.
+- `Script.Shouts` are what a friend shouts at a cue such as `wound` or `empty`.
+- `dotnet run samples/Madness/Art/story/script.cs -- OUT.md OUT.json` writes the whole script for whoever records it, and checks it.
+
+## Four notes
+
+Something runs through the whole game that is never explained: a call of four notes, up and down, in the rhythm of *te-ke-li-li*.
+
+1. Chapter 1: Gedney whistles it for his dog Juno. He has it "off the wind". Dyer heard it too and denies it.
+2. Chapter 3: Gedney whistles, and the caves in the mountains answer a little too late.
+3. Chapter 4: the last thing he does is whistle it. It is answered close by.
+4. Chapter 5: it is all that the wireless picks up from the camp.
+5. Chapter 7: the caves of the pass pipe it.
+6. Chapter 11: it is a word of the Old Ones. "It has our word. Where did it hear our word?"
+7. Chapters 11 to 13: the shoggoth calls with it, because it had it from them. In chapter 14 Danforth screams it.
+
+## Counting
+
+Danforth counts the Old Ones that they kill, and Dyer asks him not to: one in chapter 6, two in 8, four in 10. "Eight got up. Where are the other four?" Chapter 13 answers.
+
+## The book and the game
+
+The text is that of *Astounding Stories*, 1936. These are its events and where they are played or read.
+
+| In the book | In the game |
+| --- | --- |
+| Dyer warns the Starkweather-Moore Expedition | Page 1, chapter 14 |
+| Boston, Panama, Samoa, Hobart, the first mirage, Cape Adare | Notebook, photographs |
+| Erebus smokes, Danforth quotes Poe, the landing on 9 November | Chapter 1, deck to beach |
+| Up the barrier, the camp, the wireless | Chapter 1, barrier and camp |
+| The flight to the southern base, Mount Nansen, the flight over the pole | Notebook |
+| Drill, dynamite, ferns and trilobites in stone | Chapter 2, drill |
+| Two dogs lost at a pressure ridge | Chapter 2, dogs. In the book Dyer is not on that journey |
+| The print in slate, and the quarrel over it | Chapter 2, slab |
+| Lake flies northwest, 22 January, with four planes | Page 3, notebook |
+| Mountains higher than the Himalayas, cubes on the slopes, Moulton's forced landing | Chapter 3, west |
+| The drill breaks into a cave of bones. Cut bones, a soapstone star, fourteen Old Ones | Chapter 3 |
+| Lake's messages, word for word | Notebook |
+| Fourteen specimens on three sledges without dogs, the dissection, the walls of snow | Chapter 4 |
+| Lake signs off after four in the morning on 24 January | Page 5, chapter 4 |
+| A day of silence at the southern base. Sherman brings the fifth plane. The flight on 25 January, two gales, the mirage | Chapter 5 |
+| Eleven dead, Gedney and a dog missing. Tins, matches, furs, salt, the dissecting tent, six graves with five points | Chapter 6 |
+| The guarded message to the world | Chapter 6, report. The player decides |
+| Over the pass at 23,570 feet, the city, the dry river | Chapter 7 |
+| Landing at half past twelve, the star-shaped rampart, a print, a piping from below, the archway | Chapter 8 |
+| The carvings: the coming, life made for food, shoggoths and their rebellion, the wars, the shunned mountains, the ice, the sea below | Chapter 9 |
+| Petrol, a camp of others, drawings on our paper, the round tower, three sledges, Gedney and the dog | Chapter 10 |
+| "They were men" | Chapters 11 and 13 |
+| A penguin calls. Blind birds, the vault, the polished cave, the crude carvings | Chapter 12 |
+| Four without heads, fresh slime, the mist, the voice, the flight, one look back, the stations of the Boston underground | Chapter 13 |
+| The ramp, the violet mountains, the pass, what Danforth saw | Chapter 14 |
+
+What we add: Juno, the four notes as a dog's call, Gedney's diary, the four Old Ones that the two men kill, and the choice in chapter 6.

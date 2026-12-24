@@ -20,8 +20,6 @@ internal abstract class Chapter(int number, string name, string title, string ca
     public string Name { get; } = name;
     public string Title { get; } = title;
     public string Caption { get; } = caption;
-    /// <summary>What Dyer writes on the page before the chapter, for as long as it loads.</summary>
-    public virtual string Page => "";
     /// <summary>Who the player is: "dyer", "gedney", "danforth" or "elder".</summary>
     public virtual string Eyes => "dyer";
     /// <summary>The asset groups the chapter needs, see Art/recipes.cs. Everything else is unloaded.</summary>

@@ -134,7 +134,7 @@ internal sealed class World
     public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }
 
     /// <summary>Say a line, after those that are already waiting.</summary>
-    public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(line); }
+    public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(this, line); }
 
     public void Play(string theme, float press = .5f) => Score = (theme, press);
     public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); Say("goal", Hero.Feet); }
@@ -181,7 +181,7 @@ internal sealed class World
     public Func<bool> Done(string handle) => () => Level.Handle(handle) is not { Used: false };
     public Func<bool> Has(string fact) => () => Facts.Contains(fact);
     /// <summary>Nobody speaks any more.</summary>
-    public Func<bool> Hush() => () => Talk.Now == null;
+    public Func<bool> Hush() => () => Talk.Hushed;
     public Func<bool> After(float seconds) { int at = Tick + (int)(seconds * 60); return () => Tick >= at; }
     /// <summary>The player walks again, after a flight or a task.</summary>
     public Func<bool> Walking() => () => Role is Walk;
