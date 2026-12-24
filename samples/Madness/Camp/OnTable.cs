@@ -58,12 +58,15 @@ internal sealed class OnTable : Role
 /// <summary>One step into the tent, and then no further: the legs do not obey. Only the head turns.</summary>
 internal sealed class Doorway(Vector3 at) : Role
 {
-    private int _tick;
+    private int _tick, _turn;
+    /// <summary>Something calls the eyes to another place for a second, such as the hole in the wall.</summary>
+    public Vector3? Calls { get; set { field = value; _turn = 80; } }
     public override void Tick(World world, in PlayerCommand command)
     {
         Turn(world, command); var hero = world.Hero; var step = at - hero.Feet; hero.Feet += Scale(step, .045f); hero.Eye = hero.Feet + new Vector3(0, 1.66f, 0); hero.Speed = Length(step) * 2;
         // For the first second the eyes go to the table by themselves.
         if (++_tick < 70) { hero.Yaw -= Math.Round(Math.IEEERemainder(hero.Yaw, Math.Tau) * .07, 5); hero.Pitch += (-.18 - hero.Pitch) * .07; }
+        if (_turn > 0 && Calls is { } there) { _turn--; var way = there - hero.Eye; hero.Yaw += Math.Round(Math.IEEERemainder(Math.Atan2(way.X, -way.Z) - hero.Yaw, Math.Tau) * .08, 5); hero.Pitch += Math.Round((Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)) - hero.Pitch) * .08, 5); }
     }
     public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
 }

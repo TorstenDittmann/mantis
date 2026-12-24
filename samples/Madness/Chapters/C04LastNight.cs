@@ -6,8 +6,8 @@ namespace MantisProject;
 internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake's camp. 24 January 1931")
 {
     public override string Eyes => "gedney";
-    public override Air Air => new() { SunHeight = 2, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .9f, Cold = -28, Dark = .2f };
-    public override string[] Packs => [.. CampLook.Packs, "land", Matter.Pack("slate"), Matter.Pack("glacier")];
+    public override Air Air => new() { SunHeight = 6, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .7f, Cold = -28, Dark = .1f };
+    public override string[] Packs => CampLook.Wide;
 
     public override Beat[] Beats { get; } =
     [
@@ -17,7 +17,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), new Mountains(Mountains.Camp, new(-380, -370, 220, 230), camp: true), new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Menagerie("oldone", "dog"), new Papers(new(Paper.List, Plan.Lab + new Vector3(1.75f, .73f, 2.2f), .3f, "night.hauled", Plan.Lab + new Vector3(-1.62f, .73f, 2.38f)), new(Paper.Dogs, Plan.Stores + new Vector3(2.28f, .71f, .02f), -.35f, "night.cut"), new(Paper.Wind, Plan.Mess + new Vector3(-2.12f, .80f, .12f), .2f, "night.walls"))];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
@@ -52,11 +52,11 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         var camp = CampGround.Of(w); camp.Shut = false; camp.Glow = 1; w.Beings.RemoveAll(b => b.Id is "cut" or "lake" or "atwood"); var body = (OldOne)w.Bring(new OldOne("cut", lab, 0) { Bench = LabTent.Top, Stray = 5 }.Act("cut")); var lake = w.Bring(new Person("lake", lab + new Vector3(-1.5f, 0, .2f), 2.4f));
         // Halfway somebody stands between him and the lamp, for as long as the wind takes to breathe in.
         yield return w.Near(door, 30); if (w.Find<OldOne>("old-7") is { } stands) { var home = stands.Feet; var line = door - w.Hero.Feet; line.Y = 0; var at = w.Hero.Feet + Exact.Scale(line, 9 / MathF.Max(9, Exact.Length(line))); stands.Put(w.Level.On(at.X + .8f, at.Z), 0); stands.Act("shadow"); int since = 0; yield return () => ++since > 210 || w.Hero.Flat(stands.Feet) < 4.5f; stands.Put(home, 0); stands.Act("frozen"); }
-        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); w.Be(new Doorway(lab + new Vector3(0, 0, 2.86f))); var night = w.Air; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
+        yield return w.Near(door, 14); w.Say("piping", w.Level.On(-26, -26), default, 1); yield return w.Near(door, 1.1f); w.Rest(); var stand = new Doorway(lab + new Vector3(0, 0, 2.86f)); w.Be(stand); var night = w.Air; w.Blow(night with { Deep = .75f, Dark = 0, Snow = 0, Drift = 0, Mist = 0 }, .8f); body.Act("rise"); w.Say("rise", body.Head, default, 1, body.Id);
         yield return () => body.Doing != "rise" || body.Dead;
-        w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; w.Be(new Walk()); w.Blow(night, 1); yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); yield return w.After(1.2f);
+        w.Speak(Lines04.Lake); lake.Go(.7f, lab + new Vector3(-.95f, 0, 1.15f)); yield return w.After(4.6f); w.Say("dark", w.Hero.Eye, who: "tent"); camp.Glow = 0; yield return w.After(1.1f); w.Say("claw", lake.Head, default, 1, body.Id); w.Say("tear", lab + new Vector3(2.3f, 1, -1.5f), default, 1, body.Id, "cloth"); stand.Calls = lab + new Vector3(2.3f, .95f, -1.5f); yield return w.After(1.2f);
         // When it is light again neither of them is there, and the wall is open.
-        w.Beings.Remove(lake); camp.Set("lab-b1", CampGround.Cloth.Torn); body.Put(w.Level.On(-24, -14), 1.5f); camp.Glow = 1; w.Say("light", w.Hero.Eye, who: "lamp"); yield return w.After(1.4f);
+        w.Beings.Remove(lake); camp.Set("lab-a0", CampGround.Cloth.Torn); camp.Taken = true; body.Put(w.Level.On(-5, -29), 1.5f); camp.Glow = 1; w.Blow(night, 2); w.Say("light", w.Hero.Eye, who: "lamp"); yield return w.After(3.2f); w.Be(new Walk());
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
         w.Play("fight", 1); w.Speak(Lines04.They); w.Aim("Live"); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
         // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.

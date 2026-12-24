@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 25 January 1931")
 {
     public override Air Air => new() { SunHeight = 10, SunWay = 70, Wind = new(8, 2), Gusts = .4f, Drift = .5f, Cloud = .5f, Cold = -27 };
-    public override string[] Packs => CampLook.Packs;
+    public override string[] Packs => CampLook.Wide;
 
     private static readonly (string Name, Vector3 At, string Text)[] Traces =
     [
@@ -20,7 +20,7 @@ internal sealed class Graves() : Chapter(6, "graves", "The Camp", "Lake's camp. 
         new("left", new(-30, 0, -28), 2.6f, Left, "graves.left"),
         new("report", new(-10, 0, -8), 0, Report, "graves.told"),
     ];
-    public override Place[] Places() => [new CampGround(), new Rough((world, level) => { for (int i = 0; i < 6; i++) { var at = level.On(-40 - i % 3 * 5, -34 - i / 3 * 6); level.Stub(at - new Vector3(1.2f, .5f, 1.2f), at + new Vector3(1.2f, .7f, 1.2f), Stuff.Snow, i); } })];
+    public override Place[] Places() => [new CampGround(), CampGround.Range, new Rough((world, level) => { for (int i = 0; i < 6; i++) { var at = level.On(-40 - i % 3 * 5, -34 - i / 3 * 6); level.Stub(at - new Vector3(1.2f, .5f, 1.2f), at + new Vector3(1.2f, .7f, 1.2f), Stuff.Snow, i); } })];
     public override void Set(World world) { world.Bring(new Person("danforth", world.Level.On(4, 26))).Follow(() => world.Hero.Feet, 3); world.Bring(new Person("ropes", world.Level.On(0, 10), 1)); world.Bring(new Person("mctighe", world.Level.On(12, 34), 3)); }
     private static IEnumerable<Func<bool>> Arrival(World w) { w.Play("grief", .4f); w.Speak(Lines06.Arrival); var tents = w.Level.On(-6, -4); w.Aim("Look for the others", tents); yield return w.Near(tents, 5); w.Speak(Lines06.Dead); yield return w.Hush(); }
     private static IEnumerable<Func<bool>> Look(World w)
