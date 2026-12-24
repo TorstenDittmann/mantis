@@ -115,7 +115,8 @@ internal sealed class View
         Hull(globals, at);
         float grid = now.Power ? Grid(now, clock) : 0;
         // The searchlight stands on the roof. It turns with the ship and takes up part of her pitching, but it always shines over the containers.
-        float aim = now.Ship.Heading + float.Lerp(game.Before.Unrest.Beam, now.Unrest.Beam, blend), dip = Max(-.088f + .35f * now.Ship.BowUp, now.Ship.BowUp - .012f);
+        float bow = float.Lerp(game.Before.Ship.BowUp, now.Ship.BowUp, blend), dip = Max(-.088f + .35f * bow, bow - .012f);
+        float aim = game.Before.Ship.Heading + Sea.Wrap(now.Ship.Heading - game.Before.Ship.Heading) * blend + float.Lerp(game.Before.Unrest.Beam, now.Unrest.Beam, blend);
         Vector3 beam = Vector3.Transform(new Vector3(-63.2f, 33.6f, 3.2f), at), beamway = Vector3.Normalize(new(Cos(aim), dip, Sin(aim)));
         float search = 1.7f * grid * Sea.Smooth(4350, 3900, pose.Position.X);
         globals["search"] = new(beam, search);
@@ -188,18 +189,19 @@ internal sealed class View
         var before = game.Before.Walker;
         bool jumped = before.OnDeck != walker.OnDeck || before.AtHelm != walker.AtHelm;
         var eye = jumped ? walker.Eye : Vector3.Lerp(before.Eye, walker.Eye, blend);
-        float yaw = walker.Yaw, pitch = walker.Pitch;
+        float yaw = walker.Yaw, pitch = walker.Pitch, stride = walker.Stride, down = walker.Down;
         if (!jumped)
         {
             yaw = before.Yaw + Sea.Wrap(walker.Yaw - before.Yaw) * blend;
-            pitch = float.Lerp(before.Pitch, walker.Pitch, blend);
+            (pitch, stride, down) = (float.Lerp(before.Pitch, pitch, blend), float.Lerp(before.Stride, stride, blend), float.Lerp(before.Down, down, blend));
         }
         // Steps rock the head a little.
-        float stride = walker.Stride * 4.1f;
+        stride *= 4.1f;
         if (!walker.AtHelm) eye += new Vector3(0, .028f * Sin(stride * 2), .018f * Sin(stride) * Cos(yaw));
         if (walker.AtHelm) eye += new Vector3(.10f, .16f, 0);
         eye += Vector3.Lerp(game.Before.Unrest.Sway, now.Unrest.Sway, blend);
-        float shake = now.Shake * now.Shake;
+        float shake = float.Lerp(game.Before.Shake, now.Shake, blend);
+        shake *= shake;
         yaw += shake * .035f * (Sin(t * 47) + .6f * Sin(t * 71 + 1));
         pitch += shake * .040f * (Sin(t * 53 + 2) + .6f * Sin(t * 83));
         Vector3 to = new(Cos(pitch) * Cos(yaw), Sin(pitch), Cos(pitch) * Sin(yaw));
@@ -207,7 +209,7 @@ internal sealed class View
         // The body takes up part of the roll.
         var up = Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, at), Vector3.UnitY, .15f));
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-        float roll = Asin(Math.Clamp(Vector3.Dot(right, up), -1, 1)) + walker.Down * .22f + shake * .03f * Sin(t * 61);
+        float roll = Asin(Math.Clamp(Vector3.Dot(right, up), -1, 1)) + down * .22f + shake * .03f * Sin(t * 61);
         var place = Vector3.Transform(eye, at);
         return new(place, place + forward, walker.AtHelm ? .98f : 1.2f, roll);
     }

@@ -107,10 +107,10 @@ public sealed partial class ProjectGame() : CommandGame(96)
 
         Look(command);
         Use(command);
-        Weather();
         Story();
         Walls();
         Move(command, Steer(command));
+        Weather();
         Danger();
     }
 
@@ -269,7 +269,9 @@ public sealed partial class ProjectGame() : CommandGame(96)
             float left = Vector2.Dot(wall.Way, ship.Place) - wall.Crest;
             Strike(ship.Place - wall.Way * (MathF.Max(left, 0) + 420) + new Vector2(-wall.Way.Y, wall.Way.X) * (clock - at == 500 ? 190 : -70), 1.1f, false);
         }
-        if (now.Stage == Stage.Dark && now.Walker.OnDeck && now.NextWave - now.Clock is 430 or 95) Strike(ship.Place - now.First.Way * 700, 1, false);
+        // The waves on deck show twice: far out, and just before they come over the rail.
+        if (now.Stage == Stage.Dark && now.Walker.OnDeck && now.First.Height > 0 && (Passes(70) || Passes(24))) Strike(ship.Place - now.First.Way * 700, 1, false);
+        bool Passes(float left) => Vector2.Dot(Now.First.Way, Now.Ship.Place) - Now.First.Crest < left && Vector2.Dot(Before.First.Way, Before.Ship.Place) - Before.First.Crest >= left;
         // Behind the nearest waterspout ahead.
         if (now.Stage != Stage.Spouts || (now.Clock - now.StageAt) % 260 != 40) return;
         float best = 700;
