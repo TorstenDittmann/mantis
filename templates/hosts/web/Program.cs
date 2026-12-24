@@ -2,7 +2,8 @@ using System.Runtime.InteropServices.JavaScript;
 using Mantis.Game;
 using Mantis.Graphics;
 using System.Text.Json.Nodes;
-using MantisProject;
+// Only this name, so that a type of the game called Task or Program does not hide one that the host uses.
+using ProjectGame = MantisProject.ProjectGame;
 
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
 

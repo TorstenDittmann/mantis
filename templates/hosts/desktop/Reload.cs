@@ -3,7 +3,8 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Game;
 using Mantis.Native;
-using MantisProject;
+// Only this name, so that a type of the game called Task or Program does not hide one that the host uses.
+using ProjectGame = MantisProject.ProjectGame;
 
 // Applies assets prepared by `mantis play --watch`. The CLI writes a small signal file after each
 // preparation. The host loads the named snapshot, rebuilds the game at the current tick and keeps
