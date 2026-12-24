@@ -38,13 +38,20 @@ internal sealed class CrackedRoof
 
     // ---- The picture
 
-    private Mesh[][]? _stones; private readonly ParticleEmitter?[] _trickle = new ParticleEmitter?[3], _cloud = new ParticleEmitter?[3], _roll = new ParticleEmitter?[6], _sparks = new ParticleEmitter?[3], _sand = new ParticleEmitter?[3]; private ParticleEmitter? _burst;
+    private Mesh[][]? _stones; private readonly ParticleEmitter?[] _trickle = new ParticleEmitter?[3], _cloud = new ParticleEmitter?[3], _roll = new ParticleEmitter?[6], _sparks = new ParticleEmitter?[3], _sand = new ParticleEmitter?[3]; private ParticleEmitter? _burst, _crumbs, _breath;
     private static readonly ParticleEffect Trickle = new() { Capacity = 700, Rate = 460, Lifetime = new(.7f, 1.25f), Shape = ParticleShape.Box, ShapeSize = new(.55f, .03f, .10f), Direction = -Vector3.UnitY, Spread = .05f, Speed = new(.1f, .6f), Gravity = new(0, -5.2f, 0), Size = new(.008f, .026f), Opacity = new(.9f, .8f, .55f, 0), StartColor = new(.17f, .17f, .16f), EndColor = new(.17f, .17f, .16f), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Cloud = new() { Capacity = 260, Rate = 90, Duration = 1.7f, Bursts = [new(0, 40)], Lifetime = new(2.2f, 6.5f), Shape = ParticleShape.Box, ShapeSize = new(2, 1.8f, 1.2f), Direction = Vector3.UnitY, Spread = 1.5f, Speed = new(1.5f, 8), Gravity = new(0, -.25f, 0), Drag = 1.5f, Size = new(1.2f, 2.8f), SizeCurve = new(.4f, 1, 1.6f, 2.2f), Opacity = new(.55f, .42f, .2f, 0), StartColor = new(.06f, .06f, .057f), EndColor = new(.045f, .045f, .043f), Look = ParticleLook.Puff };
 
     // The wave of dust that the fall pushes along the tunnel, to both sides.
     private static readonly ParticleEffect Roll = Cloud with { Capacity = 220, Rate = 70, Duration = 1.5f, Bursts = [new(0, 24)], Shape = ParticleShape.Box, ShapeSize = new(1.7f, 1.2f, .4f), Spread = .45f, Speed = new(5, 12), Drag = 1.7f, Lifetime = new(2.5f, 5.5f), Opacity = new(.0f, .34f, .20f, 0), StartColor = new(.008f, .008f, .0077f), EndColor = new(.007f, .007f, .0067f) };
     private static readonly ParticleEffect Sparks = new() { Capacity = 90, Rate = 130, Lifetime = new(.12f, .42f), Shape = ParticleShape.Sphere, ShapeSize = new(.01f, .01f, .01f), Direction = Vector3.UnitY, Spread = 2.6f, Speed = new(.6f, 2.6f), Gravity = new(0, -4, 0), Size = new(.006f, .018f), Opacity = new(1, 1, .8f, 0), StartColor = new(6, 3.4f, 1.1f), EndColor = new(3, .8f, .1f), Look = ParticleLook.Glow };
+    // Warm wet air that comes through the gap into the cold, in two strokes.
+    private static readonly ParticleEffect Breath = new() { Capacity = 90, Rate = 0, Duration = 1.9f, Bursts = [new(.45f, 26), new(1.4f, 22)], Lifetime = new(.9f, 1.9f), Shape = ParticleShape.Box, ShapeSize = new(.30f, .10f, .05f), Direction = Vector3.UnitZ, Spread = .35f, Speed = new(.5f, 1.7f), Gravity = new(0, .18f, 0), Drag = 1.6f, Size = new(.22f, .5f), SizeCurve = new(.35f, .8f, 1.3f, 1.8f), Opacity = new(0, .16f, .08f, 0), StartColor = new(.012f, .017f, .013f), EndColor = new(.008f, .011f, .009f), Look = ParticleLook.Puff };
+    private static readonly Slate[] Rim = [.. Edge()];
+    private static IEnumerable<Slate> Edge()
+    {
+        var random = new Mason(919); const int n = 11; for (int k = 0; k < n; k++) { var (sin, cos) = SinCos((k + .7f * random.Next()) * MathF.Tau / n); float square = 1 / MathF.Max(MathF.Abs(sin), MathF.Abs(cos)), big = .34f + .42f * random.Next(), reach = big * (.40f + .16f * random.Next()); yield return new((int)(random.Next() * 9) % 9, new(cos * (GapWide / 2 * square * .92f + reach), sin * (GapTall / 2 * square * .95f + reach * .8f), -.12f + .14f * random.Next()), big, random.Next() * 6.28f, 0); }
+    }
     private static readonly Mesh Stick = Turned();
     // A stick of dynamite of one metre across and high, with a rolled edge.
     private static Mesh Turned()
@@ -115,13 +122,21 @@ internal sealed class CrackedRoof
             }
             float open = i == shut ? Gap(age) : 0, through = i == 2 && broke >= 0 ? MathF.Max(0, sight.Tick - broke + sight.Blend) / 60 : -1;
             if (open > .01f && through < 0) Peep.Draw(scene, sight, Way.At(s + .9f) + way * Pushed(age, GapHigh, .5f) + new Vector3(0, GapHigh, 0), way, GapWide, GapTall, open, sight.Eye);
+            if (open > .01f && through < 0)
+            {
+                // The edge is a ragged one: splinters stick out of it all round. Crumbs run from it, and what stands behind it breathes.
+                var hole = Way.At(s + .95f) + way * Pushed(age, GapHigh, .5f) + new Vector3(0, GapHigh, 0); foreach (var group in Rim.GroupBy(h => h.Kind)) scene.Batches.Add(new(Rubble.Bare(group.Key, s_slate ??= Broken()), [.. group.Select(h => new Instance(Matrix4x4.CreateScale(h.Size * MathF.Min(1, open * 1.6f)) * Matrix4x4.CreateFromYawPitchRoll(h.Turn, h.Turn * 1.7f, h.Turn * .6f) * Matrix4x4.CreateTranslation(hole + right * h.At.X + way * h.At.Z + new Vector3(0, h.At.Y, 0)), new(new Vector3(.19f, .21f, .21f) * (.7f + h.Turn % .4f), 1)))]) { Id = "cracked-rim" });
+                float since = age - Pushes[1]; _crumbs ??= new(Trickle with { Rate = 220, Duration = 1.1f, ShapeSize = new(.45f, .02f, .06f) }, 331, hole + way * .2f - new Vector3(0, GapTall / 2, 0), sight.Seconds - since); _breath ??= new(Breath, 337, hole + way * .1f, sight.Seconds - since);
+            }
+            if (i == shut && age < Pushes[1]) (_crumbs, _breath) = (null, null);
+            if (i == shut && _crumbs != null) { _crumbs.Advance(sight.Seconds); _crumbs.Draw(scene); _breath!.Advance(sight.Seconds); _breath.Draw(scene); }
             var groups = Heap.GroupBy(h => h.Kind); foreach (var group in groups)
             {
                 var list = new List<Instance>(); foreach (var h in group)
                 {
                     float t = age - h.After; if (t < 0) continue; float drop = MathF.Max(0, 5.6f - 4.9f * t * t - h.At.Y), spin = MathF.Min(1, drop / 3) * 1.6f; if (drop > 0 && h.At.Y + drop > 5.4f) continue;
                     // Two stones of the fifth row let it look through, and the roof of the gap is lifted a hand.
-                    float aside = 0, lift = 0; if (open > 0 && h.Size > .9f) { float clear = GapWide / 2 + h.Size * .62f; if (h.At.Y is > 3.0f and < 4.0f) aside = MathF.Sign(h.At.X) * MathF.Max(0, clear - MathF.Abs(h.At.X)) * open; else if (MathF.Abs(h.At.X) < clear) lift = (h.At.Y >= 4 ? MathF.Max(0, GapHigh + GapTall / 2 + h.Size * .50f - h.At.Y) : h.At.Y > 2.3f ? MathF.Min(0, GapHigh - GapTall / 2 - h.Size * .50f - h.At.Y) : 0) * open; }
+                    float aside = 0, lift = 0, own = open > 0 ? Gap(age - h.Turn % .22f) : 0; if (own > 0 && h.Size > .9f) { float clear = GapWide / 2 + h.Size * .62f; if (h.At.Y is > 3.0f and < 4.0f) aside = MathF.Sign(h.At.X) * MathF.Max(0, clear - MathF.Abs(h.At.X)) * own; else if (MathF.Abs(h.At.X) < clear) lift = (h.At.Y >= 4 ? MathF.Max(0, GapHigh + GapTall / 2 + h.Size * .50f - h.At.Y) : h.At.Y > 2.3f ? MathF.Min(0, GapHigh - GapTall / 2 - h.Size * .50f - h.At.Y) : 0) * own; }
                     var at = Way.At(s + h.At.Z) + right * (h.At.X + aside) + way * Pushed(age, h.At.Y, h.Turn / 6.28f) + new Vector3(0, h.At.Y + drop + lift, 0);
                     if (through >= 0) (at, spin) = Thrown(h, right, s, through);
                     list.Add(new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateFromYawPitchRoll(h.Turn, h.Turn * .4f % .6f - .3f + spin, h.Turn * .7f % .5f - .25f) * Matrix4x4.CreateTranslation(at), new(new Vector3(.30f, .33f, .33f) * (.8f + h.Turn % .4f), 1)));

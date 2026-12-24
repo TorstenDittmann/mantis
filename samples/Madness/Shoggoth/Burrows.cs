@@ -127,9 +127,14 @@ internal sealed class Burrows : Place
         return MathF.Min(d, LastHall.Field(p));
     }
 
+    private static List<Bit>? s_bits;
+    private static List<Bit> Bits { get { if (s_bits != null) return s_bits; var all = new List<Bit>(); int number = 0; foreach (var path in All) { for (int i = 0; i + 1 < path.Points.Length; i++) all.Add(new(path.Points[i], path.Points[i + 1], number)); number++; } return s_bits = all; } }
+    /// <summary>How far a point is from the rock, less than 0 where it is free.</summary>
+    internal static float Open(Vector3 p) => Field(p, Bits);
+
     private static Carved Carve()
     {
-        if (s_carved != null) return s_carved; var all = new List<Bit>(); int number = 0; foreach (var path in All) { for (int i = 0; i + 1 < path.Points.Length; i++) all.Add(new(path.Points[i], path.Points[i + 1], number)); number++; }
+        if (s_carved != null) return s_carved; var all = Bits;
         var low = new Vector3(1e9f); var high = new Vector3(-1e9f); foreach (var bit in all) { low = Vector3.Min(low, Vector3.Min(bit.A, bit.B)); high = Vector3.Max(high, Vector3.Max(bit.A, bit.B)); } low -= new Vector3(9, 4, 13); high += new Vector3(9, 10, 6);
         const float wide = Cell * Block; int nx = (int)((high.X - low.X) / wide) + 1, ny = (int)((high.Y - low.Y) / wide) + 1, nz = (int)((high.Z - low.Z) / wide) + 1; var carved = new Carved(); var found = new Dictionary<(int, int, int), int>(); var bits = new List<Bit>();
         const int size = Block + 2; var values = new float[size * size * size]; var inside = new Vector3(wide / 2); const float reach = wide * .87f + Cell * 2;
@@ -189,7 +194,7 @@ internal sealed class Burrows : Place
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
-        s_rock = null; _forks.Load(); _marks.Load(); var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
+        s_rock = null; _forks.Load(); _marks.Load(); _hall.Load(); var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
         foreach (var bore in _bores) foreach (float part in bore.Load()) yield return part * .5f; bool Covered(int i) { foreach (var bore in _bores) if (bore.Covers(rock.Points[rock.Order[i]]) && bore.Covers(rock.Points[rock.Order[i + 1]]) && bore.Covers(rock.Points[rock.Order[i + 2]])) return true; return false; }
         for (int i = 0; i < rock.Order.Count; i += 3) { if (Covered(i)) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
@@ -207,7 +212,7 @@ internal sealed class Burrows : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // It leaves fresh slime where it is.
-        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); _hall.Draw(scene, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
+        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); _hall.Draw(scene, world, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
         foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = rock }, One) { Id = "burrow" }); }
     }
 }
