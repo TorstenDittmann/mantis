@@ -51,7 +51,7 @@ dotnet run tests/hush-smoke.cs
 
 ## Showcase
 
-This game covers [SHOW-04](https://github.com/TorstenDittmann/mantis/issues/314) in place of The Workshop. Its [test](../../tests/hush-smoke.cs) checks that a room gets dark when its lamp goes out, 17 rules of the hunt, and that a browser replays the night to the last bit. Times on real hardware are open.
+This game covers [SHOW-04](https://github.com/TorstenDittmann/mantis/issues/314) in place of The Workshop. Its [test](../../tests/hush-smoke.cs) checks that a room gets dark when its lamp goes out, 30 rules of the hunt, and that a browser replays the night to the last bit. Times on real hardware are open.
 
 ## How it works
 

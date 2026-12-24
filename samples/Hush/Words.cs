@@ -132,7 +132,7 @@ internal sealed class Interface
             case Phase.Title: Title(); break;
             case Phase.Play: Play(scene, game, blend); break;
             case Phase.Dead: Dead(game); break;
-            case Phase.Over: Over(game); break;
+            case Phase.Dawn or Phase.Over when game.Morning > 0: Over(game, (game.Morning - 1 + blend) / 60 - 2.2f); break;
         }
         _hud.AppendTo(scene);
     }
@@ -152,13 +152,13 @@ internal sealed class Interface
     private void Title()
     {
         float t = _time, h = _hud.Height;
-        Middle("Hush", h * .19f, 58, Fade(Bone, (t - .6f) / 1.6f));
-        Middle("Men have come to rob an old house. It is yours, and you are hungry.", h * .55f, 9.5f, Fade(Bone, (t - 2.2f) / 1.4f), true);
+        Middle("Hush", h * .385f, 54, Fade(Bone, (t - .6f) / 1.6f));
+        Middle("Men have come to rob an old house. It is yours, and you are hungry.", h * .69f, 9, Fade(Bone, (t - 2.2f) / 1.4f), true);
         float keys = (t - 3.4f) / 1.2f;
-        Row(h * .69f, keys, [("WASD", "Crawl, on any wall"), ("Shift", "Gallop"), ("Space", "Leap")]);
-        Row(h * .755f, keys, [("Click", "Take, throw"), ("F", "Use"), ("R", "Speak with his voice")]);
-        Middle("Click to begin", h * .88f, 8.5f, Fade(Bone, keys) * new Vector4(1, 1, 1, .62f + .38f * Sin(t * 2.2f)), true);
-        Middle("Best with headphones, in a dark room", h * .945f, 5.4f, Fade(Dim, keys - .4f), true);
+        Row(h * .77f, keys, [("WASD", "Crawl, on any wall"), ("Shift", "Gallop"), ("Space", "Leap")]);
+        Row(h * .828f, keys, [("Click", "Take, throw"), ("F", "Use"), ("R", "Speak with his voice")]);
+        Middle("Click to begin", h * .898f, 8, Fade(Bone, keys) * new Vector4(1, 1, 1, .62f + .38f * Sin(t * 2.2f)), true);
+        Middle("Best with headphones, in a dark room", h * .955f, 5, Fade(Dim, keys - .4f), true);
     }
 
     private void Row(float y, float share, ReadOnlySpan<(string Key, string Text)> rows)
@@ -318,16 +318,17 @@ internal sealed class Interface
         Middle("Click to go on", h * .82f, 7.5f, Fade(Bone, (t - 1) / .6f) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
     }
 
-    private void Over(ProjectGame game)
+    private void Over(ProjectGame game, float t)
     {
-        float t = _time, h = _hud.Height;
-        Middle("Morning", h * .15f, 34, Fade(Bone, (t - .6f) / 1.4f));
+        float h = _hud.Height;
+        Middle("Morning", h * .40f, 34, Fade(Bone, (t - .6f) / 1.4f));
         int seconds = game.PlayTicks / 60;
         string[] count = ["Nobody", "One man", "Two men", "Three men", "Four men", "Five men", "Six men", "Seven men", "All eight"];
         string fate = game.Escaped switch { 0 => "Nobody is left to tell of you.", 1 => "One got away. He will tell it all his life, and nobody will believe him.", var n => $"{count[Math.Min(n, 8)]} got away. The village will keep its children in." };
-        Middle($"{count[Math.Clamp(game.Taken, 0, 8)]} stayed in the house.", h * .41f, 9.5f, Fade(Bone, t - 1.8f), true);
-        Middle(fate, h * .49f, 9.5f, Fade(Bone, t - 2.8f), true);
-        Middle($"The night took {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}. You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")}, and were seen {(game.Seen == 1 ? "once" : $"{game.Seen} times")}.", h * .59f, 7.5f, Fade(Dim, t - 3.8f), true);
-        Middle(game.Deaths == 0 ? "The light never had you." : game.Deaths == 1 ? "The light had you once." : $"The light had you {game.Deaths} times.", h * .65f, 7.5f, Fade(Dim, t - 4.4f), true);
+        Middle($"{count[Math.Clamp(game.Taken, 0, 8)]} stayed in the house.", h * .605f, 9.5f, Fade(Bone, t - 1.8f), true);
+        Middle(fate, h * .675f, 9.5f, Fade(Bone, t - 2.8f), true);
+        Middle($"The night took {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}. You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")}, and were seen {(game.Seen == 1 ? "once" : $"{game.Seen} times")}.", h * .765f, 7.5f, Fade(Dim, t - 3.8f), true);
+        Middle(game.Deaths == 0 ? "The light never had you." : game.Deaths == 1 ? "The light had you once." : $"The light had you {game.Deaths} times.", h * .82f, 7.5f, Fade(Dim, t - 4.4f), true);
+        Middle("Click for another night", h * .905f, 7.5f, Fade(Bone, t - 6) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
     }
 }

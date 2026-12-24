@@ -397,7 +397,7 @@ internal sealed class Man(ProjectGame game, Person who, int number)
             Swung = game.Tick;
             game.Say("swing", Who.Name, Chest);
         }
-        if (game.Tick - Swung == 16 && far < 2.3f) game.Struck(this, Who.Arm == Arm.Crowbar ? .3f : .18f, "blow");
+        if (game.Tick - Swung == 16 && far < 2.3f) game.Struck(this, Who.Arm == Arm.Crowbar ? .24f : .16f, "blow");
     }
 
     private int _aims, _blocked;

@@ -31,7 +31,7 @@ internal sealed class Pilot(ProjectGame game, int start)
         game.Reset();
         var pilot = new Pilot(game, start);
         var inputs = new List<ScheduledInput<PlayerCommand>>();
-        while (!game.IsComplete && game.Tick < most)
+        while (!game.Ended && game.Tick < most)
         {
             var command = pilot.Think();
             inputs.Add(new(game.Tick + 1, command));

@@ -180,11 +180,11 @@ public sealed partial class ProjectGame
         void Around(string key, SoundClip clip, Vector3 at, float volume, float near, float range) =>
             loops.Add(key, _acoustics.Place(new(clip, at, volume, near, range, AudioGroup.Ambience), Ear));
 
-        bool day = _phase is Phase.Dawn or Phase.Over;
-        float share = Math.Clamp(PhaseTicks / 90f, 0, 1);
+        bool day = Morning >= 0;
+        float share = Math.Clamp((day ? Morning : PhaseTicks) / 90f, 0, 1);
         if (_phase == Phase.Title) Music("music_title", .5f * share);
         if (day) Music("music_dawn", .7f * share);
-        if (_phase is Phase.Play or Phase.Dead)
+        if (_phase is Phase.Play or Phase.Dead || _phase == Phase.Dawn && !day)
         {
             Music("music_crypt_a", .16f * _roam * (1 - _hunt));
             Music("music_house_b", .42f * _tense * (1 - .5f * _hunt));

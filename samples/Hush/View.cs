@@ -20,7 +20,7 @@ public sealed partial class ProjectGame
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
         _view ??= new(this);
-        var scene = _view.Draw(this, Spectator ?? (_phase == Phase.Title ? Idle(blend) : Shot(blend)), aspect, blend);
+        var scene = _view.Draw(this, Spectator ?? (_phase == Phase.Title || Morning > 0 ? Idle(blend) : Shot(blend)), aspect, blend);
         if (Spectator == null) (_interface ??= new()).Draw(scene, this, aspect, blend);
         return scene;
     }
@@ -42,7 +42,7 @@ public sealed partial class ProjectGame
     {
         float t = (Tick - 1 + blend) / 60f, a = .35f * MathF.Sin(t * .07f);
         var eye = new Vector3(1.7f * MathF.Sin(a * 2), 1.9f + .25f * MathF.Sin(t * .11f), 5.6f - .5f * MathF.Cos(t * .05f));
-        return new(eye, eye + Vector3.Normalize(new Vector3(-MathF.Sin(a) * .8f, .22f, -1)), 1.05f);
+        return new(eye, eye + Vector3.Normalize(new Vector3(-MathF.Sin(a) * .8f, .07f, -1)), 1.05f);
     }
 
     /// <summary>The camera between two ticks. It trembles when the creature is hurt or takes somebody.</summary>
@@ -85,9 +85,9 @@ public sealed partial class ProjectGame
 internal sealed class View
 {
     private static readonly BatchBounds Lit = new(new(House.West + .4f, .35f, House.North + .4f), new(House.East - .4f, House.Attic - .4f, House.South - .4f));
-    private static readonly Vector3 Dawn = Vector3.Normalize(new(.28f, .24f, .93f));
+    private static readonly Vector3 Dawn = Vector3.Normalize(new(.34f, .36f, -.87f));
     private static readonly Vector3 Flame = new(1, .61f, .27f);
-    private readonly Scene _scene = new() { LocalShadowSize = 512, LocalShadowBudget = 48 };
+    private readonly Scene _scene = new() { LocalShadowSize = 512, LocalShadowBudget = 36 };
     private readonly List<Batch>[] _rooms = [.. Enumerable.Range(0, 10).Select(_ => new List<Batch>())];
     private readonly List<Batch> _always = [];
     private readonly LiveLight _light = new(Lit, 1.9f) { Reach = 6 };
@@ -296,7 +296,7 @@ internal sealed class View
     /// <param name="all">How far away to show the hunter in a picture of everything, or zero for the picture of the game.</param>
     public Scene Draw(ProjectGame game, CameraPose camera, float aspect, float blend, float all = 0)
     {
-        var eye = camera.Eye;
+        var eye = _eye = camera.Eye;
         float seconds = (float)((game.Tick - 1 + blend) / 60.0);
         Find(game, eye);
         if (all > 0) Array.Fill(_seen, true);
@@ -304,7 +304,7 @@ internal sealed class View
         float flash = storm.Flash;
         _scene.ViewProjection = camera.ViewProjection(aspect, .04f, 260);
         // The night ends with the last of them.
-        float day = game.Phase is Phase.Dawn or Phase.Over ? game.Phase == Phase.Over ? 1 : Math.Clamp((game.PhaseTicks - 1 + blend) / 150f, 0, 1) : 0;
+        float day = game.Morning <= 0 ? 0 : Math.Clamp((game.Morning - 1 + blend) / 200f, .02f, 1);
         var sky = day > 0 ? Dawn : storm.Light;
         if (day > 0) flash = 0;
         _scene.Lighting = new(Lighting.DirectionalShadow(default, sky, 30), new(eye, seconds), new(sky, 1), default, default);
@@ -377,7 +377,8 @@ internal sealed class View
             Phase.Title => new Vector3(.62f) * Math.Clamp(t / 2.5f, 0, 1),
             Phase.Play => Vector3.Clamp(new Vector3(1, 1 - .20f * burn - .22f * feast, 1 - .42f * burn - .28f * feast), Vector3.Zero, Vector3.One) * (Math.Clamp(t / 1.4f, 0, 1) * (1 - .25f * hurt)),
             Phase.Dead => Vector3.Lerp(new Vector3(1, .78f, .5f), Vector3.Zero, Math.Clamp(t / 1.6f, 0, 1)),
-            Phase.Over => new Vector3(float.Lerp(1, .55f, Math.Clamp(t / 1.5f, 0, 1))),
+            Phase.Dawn => Vector3.One * (game.Morning <= 0 ? Math.Clamp(1.75f - t, 0, 1) : Math.Clamp((game.Morning - 1 + blend) / 160f, 0, 1) * float.Lerp(1, .55f, Math.Clamp((game.Morning - 1 + blend) / 90f - 2, 0, 1))),
+            Phase.Over => new Vector3(.55f),
             _ => null
         };
     }
@@ -460,6 +461,7 @@ internal sealed class View
         if (!game.Heart.Taken && _seen[(int)House.At(game.Heart.At)]) lights.Add(LocalLight.Point(Vector3.Lerp(game.Heart.Before, game.Heart.At, blend) + new Vector3(0, .22f, 0), new Vector3(1, .06f, .03f) * (1.2f + 2.4f * game.PulseAt(blend) + 6 * game.Heart.Burned), 4) with { Scatter = 1 });
     }
 
+    private Vector3 _eye;
     private void Doors(ProjectGame game, float blend, List<Batch> batches)
     {
         int k = 0;
@@ -478,6 +480,9 @@ internal sealed class View
                 if (door.Jolt > .01f) at = CreateRotationX(door.Jolt * .03f * Sin(door.Jolt * 40)) * at;
                 place[0] = new(at, Vector4.One);
                 if (!seen) continue;
+                // An open leaf right before the camera would be all there is to see.
+                var middle = Vector3.Transform(new Vector3(.55f, 1.1f, 0), at);
+                if (open > .5f && MathF.Abs(_eye.Y - middle.Y) < 1.3f && new Vector2(_eye.X - middle.X, _eye.Z - middle.Z).Length() < .75f) continue;
                 batches.Add(place.Bind(wood) with { Id = door.Name });
                 batches.Add(place.Bind(brass) with { Id = door.Name });
             }

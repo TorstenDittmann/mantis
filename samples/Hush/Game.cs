@@ -46,7 +46,9 @@ public sealed partial class ProjectGame : CommandGame
     public override string Title => "Hush";
     public override bool SupportsViewSwitch => false;
     public override string ActionLabel => "Use";
-    public override bool IsComplete => _phase == Phase.Over;
+    /// <summary>The morning goes on until someone asks for another night, so the game itself never stops.</summary>
+    public override bool Succeeded => _phase == Phase.Over;
+    internal bool Ended => _phase == Phase.Over && PhaseTicks > 240;
     public override Replay<PlayerCommand> CommandReplay => Pilot.Recorded;
 
     internal Phase Phase => _phase;
@@ -69,7 +71,7 @@ public sealed partial class ProjectGame : CommandGame
     internal bool Hunting => _phase == Phase.Play;
     internal AudioEnvironment Acoustics => _acoustics;
     /// <summary>The ears are where the head is, and turn with the picture.</summary>
-    internal Vector3 Ear => _phase == Phase.Title ? new(0, 1.7f, 5.6f) : Lerp(You.At, Camera.Eye, .35f);
+    internal Vector3 Ear => _phase == Phase.Title || Morning >= 0 ? new(0, 1.7f, 5.6f) : Lerp(You.At, Camera.Eye, .35f);
     private Vector3 Sideways => Direction(_yaw + Math.PI / 2, 0);
 
     protected override void OnReset()
@@ -141,7 +143,7 @@ public sealed partial class ProjectGame : CommandGame
 
     protected override void OnCommand(PlayerCommand command)
     {
-        bool looks = _phase is Phase.Play or Phase.Dawn;
+        bool looks = _phase is Phase.Play;
         double turned = command.AbsoluteLook ? command.LookX - _yaw : command.LookX;
         if (looks)
         {
@@ -175,11 +177,14 @@ public sealed partial class ProjectGame : CommandGame
                 break;
             case Phase.Dawn:
                 foreach (var man in Men) man.Remember();
-                You.Step(Heading(command, turned, 2), 18);
-                if (PhaseTicks > 60 * 14) { Enter(Phase.Over); Emit(new("complete", "house")); }
+                // The picture goes dark, and comes back in the hall, where it sits on the window again.
+                if (PhaseTicks == Night) { You.Put(new(.5f, 6.3f, House.North + .1f), Vector3.UnitZ, new(-.25f, -1, 0)); foreach (var lamp in Lamps) lamp.Lit = false; }
+                You.Step(default, 18);
+                if (Morning > 440) { Enter(Phase.Over); Emit(new("complete", "house")); }
                 break;
             default:
                 foreach (var man in Men) man.Remember();
+                if (Ended && (command.Pressed & (PlayerButtons.Fire | PlayerButtons.Interact | PlayerButtons.Jump)) != 0) OnReset();
                 break;
         }
         // Behind the title it sits on the big window and waits.
@@ -236,6 +241,10 @@ public sealed partial class ProjectGame : CommandGame
         Say("perish", "creature", You.At);
     }
     internal bool HeartBurned => _burnt == 1;
+
+    /// <summary>How long the night still lasts after the last man, and how long it has been morning, in ticks.</summary>
+    internal const int Night = 110;
+    internal int Morning => _phase == Phase.Over ? 440 + PhaseTicks : _phase == Phase.Dawn ? PhaseTicks - Night : -1;
 
     internal void Finish()
     {
