@@ -29,6 +29,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // On the worn edge of a single stone the snow is a thin line, which would only be a row of dots from afar.
     cover *= mix(1., smoothstep(.93, .99, n.y), step(kind, .3) * smoothstep(60., 220., away));
     float rime = smoothstep(.55, .95, dot(n, normalize(vec3(-.8, .25, -.45))) * .6 + (noise2(vec2(dot(p.xz, vec2(.8, .6)) / 6., p.y / 9.)) * .6 + noise2(vec2(dot(p.xz, vec2(-.6, .8)) / 2.1, p.y / 2.7)) * .4) * .45 + (1. - mix(huge, tone, near)) * .25) * .42;
+    // It holds best in patches and below the courses, and the stone looks through everywhere.
+    float patch_ = noise2(vec2(dot(p.xz, vec2(.8, .6)) / 14., p.y / 21.)) * .55 + noise2(vec2(dot(p.xz, vec2(-.6, .8)) / 3.4, p.y / 5.2)) * .45; rime *= .16 + .84 * smoothstep(.50, .74, patch_ + .16 * smoothstep(.35, .0, in_.y) * step(i.color.b, 2.) + (.5 - tone) * .25);
     // Long drifts lie on some of the courses, where the wall steps back by a hand.
     if (kind < .3 && i.color.b < 2.) {
         float row = floor(b.y), own = mason(vec2(row, i.color.b * 37.)), run = smoothstep(.52, .74, noise2(vec2(b.x / 7. + own * 50., row * 3.1)) * .7 + noise2(vec2(b.x / 1.6, row * 5.3)) * .3), tall = run * (.25 + .6 * fract(own * 7.3));
