@@ -132,15 +132,25 @@ internal static partial class Program
 
     private static Mantis.Rendering.DebugDraw? Shapes() => _layers == 0 ? null : new(_layers);
 
+    /// <summary>Start for a player. An invitation joins an online room. Without one the game plays offline.</summary>
     [JSExport]
-    public static int ConfigureLive(int seed)
+    public static int ConfigureLive(int seed, string invitation)
     {
         Mantis.Game.Game game = new ProjectGame { DebugDraw = Shapes() };
+        if (invitation.Length != 0)
+        {
+            if (game is not IOnlineGame online) throw new InvalidOperationException($"{game.Title} does not play online.");
+            online.Join(invitation);
+        }
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
         return _session.LastTick;
     }
+
+    /// <summary>The online room as JSON, or empty while the game plays offline.</summary>
+    [JSExport]
+    public static string Room() => (_session.Game as IOnlineGame)?.Room?.ToJson().ToJsonString() ?? "";
 
     [JSExport]
     public static void CloseProfile()
