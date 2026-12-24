@@ -45,6 +45,9 @@ public sealed partial class ProjectGame : MenuGame
     internal int Bones, Pictures, Friends;
     internal int Hunt, Named = -1, Charms, Falls, Since, Called, Helped, Focus, Clock, Hits;
     internal bool Reading, Camped, Fire = true, Spoken, Stabbed;
+    /// <summary>Ticks since your blade went into it through the slats, or -1. See <see cref="Pierced"/>.</summary>
+    internal int Deep = -1;
+    private (int Part, Vector3 At, float Far) _deep;
     internal float Taken, Bound;
     internal Vector3 Knelt, KneltTo = new(0, 0, 1);
     internal readonly List<Vector3> Ropes = [];
@@ -79,7 +82,7 @@ public sealed partial class ProjectGame : MenuGame
         (Falls, Called, Helped, Clock, Hits, Taken, Bound, Named) = ((int?)saved?["falls"] ?? 0, 0, 0, (int?)saved?["clock"] ?? 0, 0, 0, 0, -1);
         Remember(saved);
         Nature = Nature.All[Kind(Hunt)];
-        (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms) = (Verdict.None, false, false, false, false, 0, 0);
+        (Verdict, Reading, Camped, Spoken, Stabbed, Carried, Charms, Deep) = (Verdict.None, false, false, false, false, 0, 0, -1);
         Set(saved?["check"] as JsonObject ?? Studio() ?? new JsonObject { ["chapter"] = 0 });
         _heard.Clear(); _takes.Reset();
         (Line, Voice, LineTicks, VoiceTicks) = ("", "", 0, 0);
@@ -217,15 +220,31 @@ public sealed partial class ProjectGame : MenuGame
         }
         var part = (Part)which;
         if (Chapter == Chapter.Judge) { Judge(Verdict.Killed); return; }
-        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(8); Jolt(Hard, .8f); Tear(true); return; }
+        if (Chapter == Chapter.Litter) { Stabbed = true; Ape.Wound(part, 16, at, "stab"); Ape.Hurt[(int)part] += 8; Stop(10); Jolt(Hard, .8f); (Deep, _deep) = (0, (which, at - Ape.Body[which].A, Length(Flat(Ape.Feet)))); Hunter.Stick(at); return; }
         bool asleep = Ape.Mood == Mood.Rest;
         float done = Ape.Wound(part, asleep ? force * 2.4f : force, at, "blade");
         if (asleep) Tell("It never heard you.");
-        Stop(heavy ? 7 : done > 9 ? 6 : 4);
+        Stop(heavy ? 10 : done > 9 ? 8 : 7);
         Jolt(Hard, heavy ? .6f : .28f, Scale(Hunter.Blows[^1].Way, heavy ? .035f : .018f));
     }
 
     // ---------------------------------------------------------------- the litter
+
+    /// <summary>When it screams, when it comes at you again, and when it tears itself off the blade and the litter open.</summary>
+    internal const int Screams = 16, Comes = 30, Tears = 52;
+    // The blade is in it and holds. For a moment it does not understand. Then it drags you by your own sword.
+    private void Pierced()
+    {
+        Deep++;
+        if (Deep == Screams) { Ape.Go(Mood.Reel, 200); Cue("scream", Ape.Head, 1.2f); Jolt(Hard, .9f, Scale(Unit(Flat(Ape.Feet)), .06f)); }
+        if (Deep == Comes) { Cue("litter", Valley.Litter + new Vector3(0, 1, 0), .6f); Jolt(Hard, .7f, Scale(Unit(Flat(Ape.Feet)), -.05f)); }
+        float back = Deep < Screams ? .004f * (Deep % 2) : Deep < Comes ? .30f * Easing.OutQuad((Deep - Screams) / (float)(Comes - Screams)) : Deep < Comes + 12 ? Mix(.30f, -.10f, Easing.OutQuad((Deep - Comes) / 12f)) : Mix(-.10f, .55f, Easing.InQuad((Deep - Comes - 12) / (float)(Tears - Comes - 12)));
+        var way = Unit(Flat(Ape.Feet)); var at = Ground.On(Scale(way, _deep.Far + back));
+        Ape.Feet = at; Ape.Tick(); Ape.Feet = at; Ape.Ahead = Scale(way, -1);
+        Hunter.Stick(Ape.Body[_deep.Part].A + _deep.At);
+        if (Deep < Tears) return;
+        Deep = -1; Hunter.Free(); Tear(true);
+    }
 
     private void Tear(bool hurt)
     {
@@ -235,7 +254,7 @@ public sealed partial class ProjectGame : MenuGame
         var away = Unit(Flat(Ape.Feet));
         Ape.Feet = Ground.On(Scale(away, 3.4f)); Ape.Lift = 0;
         Ape.Floor = Ape.Runs;
-        if (hurt) { Ape.Go(Mood.Reel, 84); Cue("scream", Ape.Head, 1.2f); } else Ape.Go(Mood.Stalk);
+        if (hurt) { Ape.Go(Mood.Reel, 84); } else Ape.Go(Mood.Stalk);
         Dog.Place(new(5, 0, 17), Dogs.Fight);
         Cue("bark", Dog.Feet, 1.2f);
         Enter(Chapter.Clearing);
