@@ -77,6 +77,11 @@ internal sealed class Team
         if (_spur > 150 || _balk > 0 || Down) return; world.Say("whip", Lead, Way(LeadYaw), 1, "hero"); Will -= .27f; if (Will < 0) { _balk = 150; Will = .35f; world.Say("tangle", Lead, who: "dogs"); foreach (var dog in _dogs) dog.Act("bark"); return; } _spur = 260;
     }
     /// <summary>Set it upright again after it fell.</summary>
+    /// <summary>The leader leaps aside from something wide that comes down on him, and does not end up inside it.</summary>
+    public void Dodge(Level level, Vector3 at, float wide)
+    {
+        var off = Lead - at; off.Y = 0; float far = Length(off); if (far >= wide) return; if (far < .05f) (off, far) = (new(1, 0, 0), 1); Lead = level.Floor(at + Scale(off, wide / far), 3, 6); Pace *= .5f;
+    }
     public void Right() { if (!Down) return; Down = false; (Tilt, _spin) = (0, 0); }
     public void Tip(World world, float side)
     {
@@ -102,7 +107,12 @@ internal sealed class Team
         Pace += (power - tension * .92f - 260 * 9.81f * Math.Clamp(rise, -.6f, .9f) * .35f - Pace * 60 * (1 + 3 * deep)) / 260 * dt; if (Drive <= 0 || Down || _balk > 0) Pace -= MathF.Min(Pace, 5 * dt); Pace = Math.Clamp(Pace, 0, 13);
         // The leader turns at a call, and by himself before a wall. One side that pulls harder draws the team over.
         float call = Steer * 1.15f + uneven * .055f; var nose = Lead + new Vector3(0, .5f, 0); for (int s = -1; s <= 1; s += 2) { var feel = Way(LeadYaw + s * .5f); if (level.Rigid.CastRay(nose, nose + Scale(feel, 2.6f), out var wall, Still) && wall.Normal.Y < .55f) call -= s * 1.6f * (1 - wall.Fraction); }
-        LeadYaw += Math.Clamp(call, -1.7f, 1.7f) * MathF.Min(1, Pace / 2.5f) * dt; lead = Way(LeadYaw); var step = Scale(lead, Pace * dt); if (level.Rigid.CastRay(nose, nose + step + Scale(lead, .5f), out var hit, Still) && hit.Normal.Y < .55f) { step = default; Pace *= .8f; }
+        LeadYaw += Math.Clamp(call, -1.7f, 1.7f) * MathF.Min(1, Pace / 2.5f) * dt; lead = Way(LeadYaw); var step = Scale(lead, Pace * dt); if (level.Rigid.CastRay(nose, nose + step + Scale(lead, .5f), out var hit, Still) && hit.Normal.Y < .55f) 
+        {
+            // Ice that fell in front of his nose: he turns along it, to the side that is called, else to the nearer one.
+            Pace *= .97f; var beside = Vector3.Normalize(new Vector3(-hit.Normal.Z, 0, hit.Normal.X)); if (Dot(beside, MathF.Abs(Steer) > .25f ? Scale(new Vector3(-lead.Z, 0, lead.X), Steer) : lead) < 0) beside = -beside; LeadYaw += Math.Clamp(Turned(lead, beside) * 3, -2.4f, 2.4f) * dt; lead = Way(LeadYaw);
+            step = Scale(beside, MathF.Max(.8f, Pace * .6f) * dt); if (level.Rigid.CastRay(nose, nose + step + Scale(beside, .5f), out var corner, Still) && corner.Normal.Y < .55f) step = default;
+        }
         _since += Length(step); Lead = level.Floor(Lead + step, 1.4f, 5); while (_since >= .25f) { _since -= .25f; _first = (_first + _trail.Length - 1) % _trail.Length; _trail[_first] = Lead - Scale(lead, _since); }
 
         // ---- The sledge
@@ -125,6 +135,8 @@ internal sealed class Team
         if (level.Rigid.CastRay(from, from + go + Scale(toward, 1.35f), out var block, Still) && block.Normal.Y < .5f)
         {
             var n = block.Normal with { Y = 0 }; float nn = MathF.Max(.01f, Length(n)); n = Scale(n, 1 / nn); float into = -Dot(Move, n); if (into > 0) { Move += Scale(n, into * 1.25f); go = Scale(Move, dt); if (into > 1.2f) { world.Say("crash", block.Point, n, into / 4, "sledge", level.Of(block.Body, block.Point).ToString().ToLowerInvariant()); _spin += Dot(right, n) * into * .75f; if (into > 5.5f) Tip(world, Dot(right, n)); } }
+            // The dogs drag her along the ice and past it, else she would hang there for good.
+            if (tension > 60 && !Down) { var past = new Vector3(-n.Z, 0, n.X); if (Dot(past, line) < 0) past = -past; go += Scale(past, .9f * dt); Yaw += Math.Clamp(Turned(way, past), -1, 1) * .7f * dt; }
         }
         At = new(At.X + go.X, high, At.Z + go.Z); Move = Move with { Y = fall }; float dip = MathF.Atan(slope); Pitch += ((Flies ? .12f : dip) - Pitch) * .22f;
 
