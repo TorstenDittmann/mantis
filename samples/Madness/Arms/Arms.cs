@@ -45,6 +45,8 @@ internal sealed class Arms
     public int Dressings { get; set; }
     /// <summary>Ticks since the last dodge.</summary>
     public int Dodged { get; private set; } = 999;
+    /// <summary>A blow that comes now goes past. Whoever dodges too early or too late is hit.</summary>
+    public bool Slips => Dodged < 17;
     /// <summary>What happened in this chapter: rounds fired, shots that hit, blows taken.</summary>
     public (int Fired, int Hits, int Blows) Tally { get; set; }
 
@@ -80,7 +82,7 @@ internal sealed class Arms
         if ((command.Pressed & PlayerButtons.Jump) != 0 && Dodged > 34 && world.Needs.Breath > .12f && Math.Abs(command.MoveX) + Math.Max(0, -command.MoveY) > .3 && world.Fray.Close(9))
         {
             var (s, c) = SinCos(world.Hero.Yaw); float x = (float)command.MoveX, y = Math.Min(0, (float)command.MoveY), n = MathF.Sqrt(x * x + y * y);
-            Shove = new((s * y + c * x) / n * 7.2f, (-c * y + s * x) / n * 7.2f); Dodged = 0; world.Needs.Breath -= .12f; _kickSpeed += new Vector3(-.4f, 0, x / n * 1.6f); world.Say("dodge", world.Hero.Feet, new(Shove.X, 0, Shove.Y), 1, "hero");
+            Shove = new((s * y + c * x) / n * 10.5f, (-c * y + s * x) / n * 10.5f); Dodged = 0; world.Needs.Breath -= .12f; _kickSpeed += new Vector3(-.4f, 0, x / n * 1.6f); world.Say("dodge", world.Hero.Feet, new(Shove.X, 0, Shove.Y), 1, "hero");
             result = result with { Pressed = result.Pressed & ~PlayerButtons.Jump, Held = result.Held & ~PlayerButtons.Jump };
         }
         return result;
@@ -96,7 +98,7 @@ internal sealed class Arms
     /// <summary>The blow of a foe meets the shaft of the axe. Returns 0 for no guard, 1 for a guard and 2 for one in the right moment.</summary>
     public int Guards(World world, Vector3 from)
     {
-        if (Act != Act.Guard) return 0; var way = from - world.Hero.Eye; way.Y = 0; var ahead = Direction(world.Hero.Yaw, 0); if (Dot(way, ahead) < .35f * Length(way)) return 0; return Since < 16 ? 2 : world.Needs.Breath > .1f ? 1 : 0;
+        if (Act != Act.Guard) return 0; var way = from - world.Hero.Eye; way.Y = 0; var ahead = Direction(world.Hero.Yaw, 0); if (Dot(way, ahead) < .35f * Length(way)) return 0; return Since < 18 ? 2 : world.Needs.Breath > .1f ? 1 : 0;
     }
 
     /// <summary>Move the player a little aside.</summary>
@@ -125,6 +127,8 @@ internal sealed class Arms
         bool binds = Bleeding > 0 && Dressings > 0 && (command.Held & PlayerButtons.Interact) != 0 && world.Role is not Walk { Aimed: not null } && world.Fray.Held == null;
         if (Act == Act.Bind) { if (!binds) Begin(Act.Ready); else if (Since >= 150) { Bleeding = 0; Dressings--; world.Needs.Mend(.25f); world.Say("bound", hero.Eye, who: "hero"); Begin(Act.Draw, 24); } Aim(false); return; }
         if (binds && Act is Act.Ready or Act.Guard && Bleeding > 0 && binds) { Begin(Act.Bind); world.Say("bind", hero.Eye, who: "hero"); return; }
+        // Whoever is held tears at the arms. Cold and tired hands do less.
+        if (world.Fray.Held != null && (command.Pressed & PlayerButtons.Interact) != 0) { world.Fray.Loosen(.085f * (.6f + .4f * world.Needs.Breath)); _kickSpeed += new Vector3(.3f, world.Tick / 8 % 2 == 0 ? .9f : -.9f, 0); world.Say("wrench", hero.Eye, who: "hero"); }
         if (Now is not { } weapon) return;
         if ((command.Pressed & PlayerButtons.Vault) != 0 && Act != Act.Lit) { Next(world); return; }
         Aim(aims && !Loading && Act is not (Act.Draw or Act.Lit or Act.Throw) && weapon.Holds > 0 && !weapon.Thrown);

@@ -30,17 +30,18 @@ internal static class Fencer
         {
             if (arms.Act == Act.Lit) return new(Held: 0); if (!fray.Close(60)) return arms.Now is { Holds: > 0, Thrown: false } g && arms.Rounds.In < g.Holds && arms.Rounds.Spare > 0 && !arms.Loading ? new(Pressed: PlayerButtons.Reload) : null;
             // Somebody is out there. He loads, and turns toward the last sound.
-            var next = arms.Now is { Thrown: false } && arms.Rounds.In < arms.Now.Holds && arms.Rounds.Spare > 0 && !arms.Loading ? PlayerButtons.Reload : arms.Now is { } n && (n.Holds == 0 || n.Thrown || n.Holds > 0 && arms.Rounds is (0, 0)) && Best(arms) != n && tick % 30 == 0 ? PlayerButtons.Vault : 0;
+            var next = arms.Now is { Thrown: false } && arms.Rounds.In < arms.Now.Holds && arms.Rounds.Spare > 0 && !arms.Loading ? PlayerButtons.Reload : arms.Now is { } n && (n.Holds == 0 || n.Thrown || n.Holds > 0 && arms.Rounds is (0, 0)) && Best(arms, null) != n && tick % 30 == 0 ? PlayerButtons.Vault : 0;
             Being? heard = null; float close = 60; foreach (var being in world.Beings) if (being.Foe && !being.Dead && hero.Flat(being.Feet) is var d && d < close) (heard, close) = (being, d); var look = heard != null && tick / 100 % 2 == 0 ? Walk.Toward(world, heard.Feet + new Vector3(0, 1.5f, 0)) : default; return new(Pressed: next, LookX: look.LookX * .5, LookY: look.LookY * .5);
         }
         var fight = foe.Fight; float near = hero.Flat(foe.Feet); var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
-        var command = Walk.Toward(world, aim); PlayerButtons held = 0, pressed = 0; double x = 0, y = 0; var best = Best(arms);
-        // Two of three blows he sees coming.
-        bool sees = fight.Phase == "windup" && fight.Share > .72f - .1f * skill && near < 5 && (foe.Id.Length * 7 + (tick - fight.Clock) * 13) % 100 < 45 + skill * 50;
-        if (sees && fight.Move is not "throw") { if (arms.Now == Weapon.Axe && arms.Act is Act.Ready or Act.Guard && skill > .7f) held |= PlayerButtons.Aim; else { pressed |= PlayerButtons.Jump; x = tick / 200 % 2 == 0 ? 1 : -1; y = -.6; } }
+        var command = Walk.Toward(world, aim); PlayerButtons held = 0, pressed = 0; double x = 0, y = 0; var best = Best(arms, foe);
+        // A blow that he sees coming he dodges, or takes on the shaft. A beginner sees one of three.
+        bool runs = fight.Move is "rush" or "leap" or "drop", late = runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = fight.Phase is "windup" or "strike" && (fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
+        foreach (var it in fray.Missiles) if (it.By != "hero" && it.Kind == "block" && !it.Lies && Length(it.At - hero.Eye) < 3.2f && fight.Clock * 37 % 100 < 20 + skill * 75) { pressed |= PlayerButtons.Jump; x = 1; }
+        bool guards = arms.Now == Weapon.Axe && skill > .7f && fight.Clock % 3 == 0 && !runs && fight.Move != "grasp"; if (sees && fight.Move is not ("throw" or "shoot")) { if (guards) { if (fight.Share > .7f || fight.Phase == "strike") held |= PlayerButtons.Aim; } else if (late) { pressed |= PlayerButtons.Jump; x = tick / 200 % 2 == 0 ? 1 : -1; y = -.4; } } sees &= guards || late;
         if (arms.Now != best && best != null && arms.Act is Act.Ready && tick % 30 == 0) pressed |= PlayerButtons.Vault;
         if (arms.Now is not { } weapon) return command;
-        bool on = Math.Abs(command.LookX) < .011 && Math.Abs(command.LookY) < .011;
+        double wide = Math.Max(.011, foe.Girth * .5 / Math.Max(1, near)); bool on = Math.Abs(command.LookX) < wide && Math.Abs(command.LookY) < wide;
         if (weapon.Holds == 0) { if (near > 1.9f) y = 1; if (near < 2.5f && arms.Act == Act.Ready && !sees) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } else if (arms.Act == Act.Raise && arms.Since < (fight.Open ? 20 : 3)) held |= PlayerButtons.Fire; if (near < 5 && !sees && fight.Phase == "none" && near > 2.6f) y = 0; }
         else if (weapon.Thrown) { if (arms.Act == Act.Lit) { if (arms.Burnt < 70 && near > 4) held |= PlayerButtons.Fire; } else if (near > 7 && on) { pressed |= PlayerButtons.Fire; held |= PlayerButtons.Fire; } }
         else
@@ -57,5 +58,6 @@ internal static class Fencer
     {
         var arms = world.Arms; var command = Walk.Toward(world, holder.Me.Head); if (arms.Act == Act.Raise) return command; return command with { Pressed = arms.Wait == 0 && world.Tick % 8 == 0 ? PlayerButtons.Fire | PlayerButtons.Interact : world.Tick % 9 == 0 ? PlayerButtons.Interact : 0 };
     }
-    private static Weapon? Best(Arms arms) => arms.Has.Where(w => w.Holds == 0 || arms.Count(w) > 0).OrderByDescending(w => w.Id switch { "disturber" => 9, "rifle" => 6, "revolver" => 5, "flare" => 4, "bottle" => 3, "axe" => 2, _ => 1 }).FirstOrDefault();
+    // What a shoggoth sheds minds fire and little else.
+    private static Weapon? Best(Arms arms, Being? foe) => arms.Has.Where(w => w.Holds == 0 || arms.Count(w) > 0).OrderByDescending(w => w.Id switch { "disturber" => 9, "flare" or "bottle" when foe?.Style == Style.Shed => 8, "axe" when foe?.Style == Style.Shed => 7, "rifle" => 6, "revolver" => 5, "flare" => 4, "bottle" => 3, "axe" => 2, _ => 1 }).FirstOrDefault();
 }

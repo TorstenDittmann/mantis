@@ -49,7 +49,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     /// <summary>The harm that each part of the body has taken, by its name.</summary>
     public Dictionary<string, float> Harms { get; } = new(StringComparer.Ordinal);
     /// <summary>An arm that has taken this much is gone.</summary>
-    public const float ArmLife = .85f;
+    public const float ArmLife = .6f;
     /// <summary>The life it had when it was whole.</summary>
     public float Whole { get => MathF.Max(_whole, Life); set => _whole = value; }
     private float _whole = 1;

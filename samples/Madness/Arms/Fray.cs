@@ -41,6 +41,21 @@ internal sealed record Tinder(string Id, Vector3 At, float Wide, float Seconds, 
 /// <summary>A place to jump down from, such as the edge of a roof, and where that ends.</summary>
 internal readonly record struct Perch(Vector3 At, Vector3 Below);
 
+/// <summary>A wall of canvas between two points on the ground. Foes cut it open, and then <paramref name="Opens"/> removes the wall from the level.</summary>
+internal sealed record Sheet(string Id, Vector3 A, Vector3 B, float High, Action<World>? Opens = null)
+{
+    public bool Torn { get; set; }
+    /// <summary>Where it was cut.</summary>
+    public Vector3 Cut { get; set; }
+    /// <summary>The point of the sheet that is closest to another one, away from its edges.</summary>
+    public Vector3 Closest(Vector3 to) { var way = B - A; float n = MathF.Max(1e-4f, way.X * way.X + way.Z * way.Z), t = ((to.X - A.X) * way.X + (to.Z - A.Z) * way.Z) / n; return A + Scale(way, Math.Clamp(t, .2f, .8f)); }
+    /// <summary>How far along a way over the ground it stands in between, or null.</summary>
+    public float? Cross(Vector3 from, Vector3 to)
+    {
+        float ax = B.X - A.X, az = B.Z - A.Z, bx = to.X - from.X, bz = to.Z - from.Z, d = bx * az - bz * ax; if (MathF.Abs(d) < 1e-6f) return null; float x = A.X - from.X, z = A.Z - from.Z, t = (x * az - z * ax) / d, u = (x * bz - z * bx) / d; return t is >= 0 and <= 1 && u is >= -.02f and <= 1.02f ? t : null;
+    }
+}
+
 /// <summary>
 /// Everything of a fight that belongs to no single body: who may attack now, what flies, what burns, and how far one can see.
 /// </summary>
@@ -53,6 +68,7 @@ internal sealed class Fray
     public List<Flame> Flames { get; } = [];
     public List<Tinder> Tinders { get; } = [];
     public List<Perch> Perches { get; } = [];
+    public List<Sheet> Sheets { get; } = [];
     /// <summary>Who holds the player, or null, and how much of the grip is left.</summary>
     public Fighter? Held { get; private set; }
     public float Grip { get; private set; }
@@ -66,7 +82,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The menu puts "gentle" or "cruel" among the facts.</summary>
@@ -78,8 +94,10 @@ internal sealed class Fray
     /// <summary>A foe asks whether it may attack. Few get a turn at once, and there is a breath between two of them.</summary>
     public bool Ask(Fighter who)
     {
-        if (_turn.Contains(who)) return true; _turn.RemoveAll(f => f.Me.Dead || !f.Me.Foe); int most = Step == 2 ? 2 : who.Style.Small ? 2 : 1;
-        if (_turn.Count >= most || _world.Tick < _next || Held != null) return false; _turn.Add(who); return true;
+        if (_turn.Contains(who)) return true; _turn.RemoveAll(f => f.Me.Dead || !f.Me.Foe); // Friends draw more of them in, and those never come from the same side as the first.
+        int friends = 0; foreach (var being in _world.Beings) if (being.Ally != null && !being.Dead) friends++; int most = (Step == 2 || who.Style.Small ? 2 : 1) + (friends + 1) / 3; if (_turn.Count > 0 && !who.Style.Small) { var a = _turn[0].Me.Feet - _world.Hero.Feet; var b = who.Me.Feet - _world.Hero.Feet; a.Y = b.Y = 0; if (Dot(a, b) > .5f * Length(a) * Length(b)) return false; }
+       
+         if (_turn.Count >= most || _turn.Count == 0 && _world.Tick < _next || Held != null) return false; _turn.Add(who); return true;
     }
     public void Done(Fighter who, float pause) { if (_turn.Remove(who)) _next = Math.Max(_next, _world.Tick + (int)(pause * 60 * Patience)); }
     public bool Turn(Fighter who) => _turn.Contains(who);
@@ -96,6 +114,14 @@ internal sealed class Fray
     /// <summary>Whether a point is close to the line along which the player aims.</summary>
     public bool Aimed(Vector3 at, float cosine) { var way = at - _world.Hero.Eye; return _world.Arms.Aiming && Dot(way, _world.Hero.Forward) > cosine * Length(way); }
 
+    // ---- Canvas and roofs
+
+    /// <summary>The first whole sheet between two places, and where the way meets it.</summary>
+    public (Sheet Sheet, Vector3 At)? Between(Vector3 from, Vector3 to) { (Sheet, Vector3)? best = null; float near = 2; foreach (var sheet in Sheets) if (!sheet.Torn && sheet.Cross(from, to) is { } t && t < near) (near, best) = (t, (sheet, from + Scale(to - from, t))); return best; }
+    public void Rip(World world, Sheet sheet, Vector3 at, Vector3 way, string by) { if (sheet.Torn) return; (sheet.Torn, sheet.Cut) = (true, at); world.Say("tear", at, way, 1, by, sheet.Id); sheet.Opens?.Invoke(world); }
+    /// <summary>Whether another foe is on this roof or on its way there.</summary>
+    public bool Taken(Fighter who, in Perch perch) { foreach (var being in _world.Beings) if (being.Foe && !being.Dead && being.Fight != who && being.Fight.Uses(perch)) return true; return false; }
+
     // ---- Holding
 
     public void Grab(Fighter who) { (Held, Grip) = (who, 1); _world.Say("grab", _world.Hero.Eye, who: who.Me.Id); }
@@ -104,7 +130,7 @@ internal sealed class Fray
 
     // ---- What flies
 
-    public void Send(string kind, Vector3 at, Vector3 speed, string by, int fuse) => Missiles.Add(new(kind, at, speed, by, kind == "flare" ? 60 * 13 : kind == "dynamite" ? fuse : 600));
+    public void Send(string kind, Vector3 at, Vector3 speed, string by, int fuse) => Missiles.Add(new(kind, at, speed, by, kind == "flare" ? 60 * 25 : kind == "dynamite" ? fuse : 600));
 
     /// <summary>What it does at the end: an explosion, a pool of fire, splinters.</summary>
     public void Burst(World world, string kind, Vector3 at, string by)
@@ -127,7 +153,7 @@ internal sealed class Fray
             var along = Scale(way, 1 / far); bool wall = world.Level.Rigid.CastRay(it.At, it.At + way, out var hit, Still); if (wall) far *= hit.Fraction;
             Being? met = null; string part = "body"; if (it.Kind != "dynamite") foreach (var being in world.Beings) if (!being.Dead && being.Id != it.By && (it.By != "hero" || being.Foe) && being.Meets(it.At, along, far, .12f, out float at, out string where)) (far, met, part) = (at, being, where);
             // A block that a foe has thrown can hit the player.
-            if (it.By != "hero" && it.Kind is "block" && Near(world.Hero.Eye - new Vector3(0, .5f, 0), it.At, it.At + way) < .62f) { Missiles.RemoveAt(i); world.Say("shatter", it.At, along, 1, it.By, "ice"); world.Wound(.2f * Harm, it.At - along, 5); continue; }
+            if (it.By != "hero" && it.Kind is "block" && !world.Arms.Slips && Near(world.Hero.Eye - new Vector3(0, .5f, 0), it.At, it.At + way) < .62f) { Missiles.RemoveAt(i); world.Say("shatter", it.At, along, 1, it.By, "ice"); world.Wound(.2f * Harm, it.At - along, 5); continue; }
             it.At += Scale(along, far);
             if (met != null)
             {
@@ -184,9 +210,9 @@ internal sealed class Fray
         // Nobody stands inside anybody.
         foreach (var being in world.Beings)
         {
-            if (!being.Foe || being.Dead || being.Fight.Move is "rush" or "leap") continue; var way = hero.Feet - being.Feet; if (MathF.Abs(way.Y) > being.Tall) continue; way.Y = 0; float far = Length(way), room = being.Girth * .7f + .3f; if (far < room && far > .01f && Held == null) world.Arms.Push(Scale(way, (room - far) * 8 / far));
+            if (!being.Foe || being.Dead || being.Fight.Move is "rush" or "leap" or "climb" or "lurk") continue; var way = hero.Feet - being.Feet; if (MathF.Abs(way.Y) > being.Tall) continue; way.Y = 0; float far = Length(way), room = being.Girth * .7f + .3f; if (far < room && far > .01f && Held == null) world.Arms.Push(Scale(way, (room - far) * 8 / far));
         }
-        if (Held is { } holder) { if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
+        if (Held is { } holder) { Grip = MathF.Min(1, Grip + .0035f + .0015f * Step); if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
         bool any = false; foreach (var being in world.Beings) any |= being.Foe && !being.Dead; Quiet = any ? 0 : Quiet + 1;
         foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
         if (Log.Count > 160) Log.RemoveRange(0, Log.Count - 128);

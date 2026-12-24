@@ -42,8 +42,8 @@ internal static class Bodies
     {
         float open = being.Foe && being.Fight.Open ? 1.35f : 1; if (being.Style == Style.Elder)
         {
-            if (hit.Kind == "blast" || hit.Kind == "burn") return hit.Harm; float part = hit.Part switch { "head" => 1.25f, "foot" => .6f, "wing" => .3f, "body" => .5f, _ => hit.Part.StartsWith("eye") ? 1.9f : .4f };
-            return hit.Harm * open * (hit.Kind == "axe" ? MathF.Max(.7f, part * .9f) : hit.Kind == "fire" ? 1 : part);
+            if (hit.Kind == "blast" || hit.Kind == "burn") return hit.Harm; float part = hit.Part switch { "head" => .8f, "foot" => .42f, "wing" => .2f, "body" => .34f, _ => hit.Part.StartsWith("eye") ? 1.25f : .27f };
+            return hit.Harm * open * (hit.Kind == "axe" ? MathF.Max(.5f, part * .85f) : hit.Kind == "fire" ? .8f : part);
         }
         if (being.Style == Style.Shed) return hit.Harm * (hit.Kind switch { "bullet" => .18f, "axe" => .4f, "fire" or "burn" or "disturb" => 1, "blast" => 1, _ => .4f }) * open;
         return hit.Harm * (hit.Part == "head" ? 2 : 1) * (hit.Kind == "claw" ? 1 : open);
