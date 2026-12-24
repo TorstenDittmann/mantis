@@ -64,24 +64,27 @@ internal static class Flights
     {
         w.Play("danger", .8f); w.Aim("Bring the plane through the pass", Lip); w.Blow(w.Air with { Wind = new(6, 9), Gusts = .8f }, 8); var gap = Lip; var fly = w.Role as Fly; Vector3[] way = [gap + new Vector3(120, 260, 3000), gap + new Vector3(-400, 220, 1500), gap + new Vector3(-390, 170, 300), gap + new Vector3(-100, 60, -700)];
         if (fly == null) { w.Be(fly = new Fly(way, Pace) { Sea = Sea7, Ceiling = Top, Stays = true, Fuel = .5f, Endurance = 2600, Near = 420 }, cut: true); Columns(w, fly); } else fly.Send(w, way); (fly.Near, fly.Low) = (420, 260);
-        if (fly.Loose.Length == 0) fly.Loose = Cargo; int tries = 1; bool inside = false, soft = false; fly.Air.More = (tick, at, wind) => Breath(tick, at, wind); w.Speak(LinesFly.Breath);
+        if (fly.Loose.Length == 0) fly.Loose = Cargo; int tries = 1; bool inside = false, soft = false, called = false, lied = false; var throat = new CaveWind(gap); var plane1 = fly; int banners = fly.Plumes.Banners.Count; throat.Show(fly.Plumes); fly.Hears = world => throat.Pipe(world, plane1.At); throat.Begin(w.Tick, w.Again);
+        fly.Air.More = (tick, at, wind) => Breath(tick, at, wind, throat.Ease) + throat.Push(tick, at, plane1.At); w.Speak(LinesFly.Breath);
         while (!fly.There()())
         {
-            var to = fly.At - gap; if (!inside && to.Z < 2300) { inside = true; w.Speak(tries == 1 ? Lines07.Take : Lines07.Piping); }
+            var to = fly.At - gap; if (!inside && to.Z < 2300) { inside = true; throat.Begin(w.Tick, w.Again + tries - 1); w.Speak(tries == 1 ? Lines07.Take : Lines07.Piping); }
             // Thrown back: below the lip, or out again on the near side.
             if (inside && to.Z > 100 && (to.Y < -260 || to.Z > 3000)) { inside = false; tries++; w.Speak(tries == 2 ? LinesFly.Again : LinesFly.Wall); }
             // Past the lip the cold takes the cables. The rest of the pass is flown with half the controls.
             if (!soft && inside && to.Z < 900 && to.Y > -100) { soft = true; w.Say("cable", fly.At, who: "plane"); w.Speak(Lines07.Rudder); }
+            // He shouts at the first piping, and once when there is nothing.
+            if (inside) { var now = throat.Now(w.Tick); if (!called && now is { Side: not 0, In: > 60 } && to.Z < 2000) { called = true; w.Speak(now.Side < 0 ? LinesFly.Left : LinesFly.Right); } else if (called && !lied && throat.Lie > 0 && w.Tick > throat.Lie && now.Side == 0) { lied = true; w.Speak(LinesFly.Early); } }
             fly.Plane.Soft = soft ? MathF.Min(1, fly.Plane.Soft + .12f) : 0;
-            yield return w.After(.25f);
+            yield return w.After(.1f);
         }
-        fly.Air.More = null; w.Know("pass.tries." + Math.Min(tries, 9)); if (fly.Thrown == 0) w.Know("pass.kept");
+        fly.Air.More = null; fly.Hears = null; fly.Plumes.Banners.RemoveRange(banners, fly.Plumes.Banners.Count - banners); if (fly.Plane.Scars[0] + fly.Plane.Scars[1] > 0) w.Know("pass.scraped"); w.Know("pass.tries." + Math.Min(tries, 9)); if (fly.Thrown == 0) w.Know("pass.kept");
     }
     /// <summary>How hard the pass breathes out now, from 0 to 1. A breath takes 26 seconds, and the lull in it nine.</summary>
     public static float Blows(int tick) { float t = (tick / 60f + 6) / 26; t -= MathF.Floor(t); float up = Math.Clamp(t / .14f, 0, 1), down = Math.Clamp((.66f - t) / .12f, 0, 1); up = up * up * (3 - 2 * up); down = down * down * (3 - 2 * down); return .16f + .84f * MathF.Min(up, down); }
-    private static Vector3 Breath(int tick, Vector3 at, Vector3 wind)
+    private static Vector3 Breath(int tick, Vector3 at, Vector3 wind, float ease)
     {
-        var to = at - Lip; float hard = Blows(tick), low = Bell((to.Y - 80) / 620), wide = Bell(to.X / 1100), along = Bell((to.Z - 700) / 1900) * low * wide;
+        var to = at - Lip; float hard = Blows(tick) * (ease < .7f ? .45f : ease), low = Bell((to.Y - 80) / 620), wide = Bell(to.X / 1100), along = Bell((to.Z - 700) / 1900) * low * wide;
         // Against the plane through the whole gap, down behind the lip in the middle, up along the left wall.
         float middle = Bell((to.X - 80) / 330), wall = Bell((to.X + 470) / 170); return new(wind.X * (1 - along), wind.Y + along * hard * (wall * 8 - middle * 17), wind.Z + along * hard * 24 * (1 - .55f * wall));
     }

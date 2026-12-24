@@ -39,7 +39,7 @@ internal static class Planes
     private static (Mesh Body, Mesh Glass) Build(PlaneLook look)
     {
         if (Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose, wreck = !left || !nose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); Airframe.Fittings(smith, Stock.Core.Font("story_text")); Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); Airframe.Fittings(smith, Stock.Core.Font("story_text")); if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
         Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; }
         return Built[look] = (smith.Done(Skin(look switch { PlaneLook.Flown => new(.12f, 0, .1f, 0), PlaneLook.Buried => new(.9f, 1, .2f, 0), _ when wreck => new(.35f, .8f, 1, 0), _ => new(.35f, .35f, .15f, 0) }, new(.3f, .954f, wreck ? .2f : .45f, 0))), Airframe.Glass(Glass(new(look == PlaneLook.Flown ? .3f : .8f, 0, 1, 0)), wreck));
     }
@@ -47,12 +47,46 @@ internal static class Planes
     /// <summary>Draw one at a transform.</summary>
     /// <param name="turns">How often each propeller has turned, or null for a plane that stands.</param>
     /// <param name="rates">Turns a second. A fast one is a shimmer instead of blades.</param>
-    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true)
+    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true, float[]? scars = null, float time = 0)
     {
+        if (look == PlaneLook.Flown) Span(scene, at, scars, time);
         var (body, glass) = Build(look); scene.Batches.Add(new(body, [new(at, Vector4.One)]) { Id = "plane" });
         var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); var blur = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) if (rates?[i] > 5) blur.Add(new(Matrix4x4.CreateRotationZ((float)(turns![i] * .13 * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, new(Math.Clamp((rates[i] - 4) / 8, 0, 1), rates[i], 0, 1))); else spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
         if (spin.Count > 0) scene.Batches.Add(new(blades, [.. spin]) { Id = "propellers" });
         if (blur.Count > 0) scene.Batches.Add(new(Part("blur", s => s.Sheet(Metal.Smooth, [0, .5f, 1], Smith.Steps(0, 1, 40), (r, a) => new(MathF.Sin(a * MathF.Tau) * r * 1.47f, MathF.Cos(a * MathF.Tau) * r * 1.47f, 0), (r, a) => new Vector2(MathF.Sin(a * MathF.Tau), MathF.Cos(a * MathF.Tau)) * r, _ => Vector3.UnitZ), Stock.Core.Surface("flight_blur").CreateMaterial(new PbrMaterial(Vector4.One, 0, .5f), new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None })), [.. blur]) { Passes = RenderPass.Transparent, Id = "blur" }); if (panes) scene.Batches.Add(new(glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
+    }
+
+    // How much of the wing is left: rock breaks its end off in three steps.
+    private static readonly float[] Left = [1, .955f, .915f, .865f]; private static int Broken(float scar) => scar <= .02f ? 0 : scar < .3f ? 1 : scar < .65f ? 2 : 3;
+    private static readonly Dictionary<(int, int), Mesh> Wings = [];
+    private static Mesh Wing(int left, int right)
+    {
+        if (Wings.TryGetValue((left, right), out var ready)) return ready; var s = new Smith(); Airframe.Wing(s, -Left[left], Left[right]); if (left > 0) Stump(s, -1, Left[left]); if (right > 0) Stump(s, 1, Left[right]); return Wings[(left, right)] = s.Done(Skin(new(.12f, 0, .1f, 0), new(.3f, .954f, .45f, 0)));
+    }
+    // Where the end is gone the skin stands off in strips, up from above and down from below, over the ends of two spars and dark ribs.
+    private static void Stump(Smith s, int side, float cut)
+    {
+        const int Many = 34; for (int k = 0; k < Many; k++)
+        {
+            float a = Aloft.Noise(k * 3.7f, side, cut * 40), b = Aloft.Noise(k * 5.3f, side, 9), v0 = 2f * k / Many, v1 = 2f * (k + 1) / Many, mid = (v0 + v1) / 2, front = 1 - MathF.Abs(1 - MathF.Abs(1 - mid)), up = Airframe.Foil(side * cut, mid).Y > 1.24f + cut * .22f ? 1 : -1, length = .14f + .42f * MathF.Abs(a) + (k % 7 == 3 ? .45f : 0), curl = (1.1f + 1.3f * b) * up;
+            s.Sheet(k % 5 == 0 ? Metal.Smooth : Metal.Ribbed, Smith.Steps(0, 1, 7), [0, .5f, 1], (u, w) =>
+            {
+                var root = Airframe.Foil(side * cut, v0 + (v1 - v0) * (.5f + (w - .5f) * (1 - .8f * u * u))); float bend = curl * u, x = MathF.Abs(bend) < .01f ? u : MathF.Sin(bend) / curl, y = MathF.Abs(bend) < .01f ? 0 : (1 - MathF.Cos(bend)) / curl; return root + new Vector3(side * x * length, y * length + .02f * MathF.Sin(u * 11 + k), .30f * length * u * u);
+            }, (u, w) => new(side * (cut * 13.5f + u * length), mid * 3.4f), _ => new(0, up, 0), .9f, 1);
+        }
+        float span = cut * 13.5f, high = 1.24f + cut * .22f; s.Slab(Metal.Burnt, new(side * (span - .07f), high, -1.35f), new(.03f, .16f, 2.0f), Quaternion.Identity, .01f, .4f);
+        foreach (float z in (float[])[-2.05f, -.75f]) s.Pipe(Metal.Smooth, [new(side * (span - .3f), high, z), new(side * (span + .12f), high - .01f, z + .02f), new(side * (span + .26f), high - .10f, z + .10f)], .028f, 8, .9f);
+        for (int k = 0; k < 4; k++) s.Pipe(Metal.Iron, [new(side * (span - .1f), high - .03f, -2.4f + k * .5f), new(side * (span + .25f), high - .12f - .05f * k, -2.35f + k * .5f), new(side * (span + .35f + .1f * k), high - .42f, -2.1f + k * .55f)], .006f, 5, .4f);
+    }
+    /// <summary>The wing of a plane in flight.</summary>
+    /// <param name="scars">What rock has done to its left and right end, each from 0 to 1.</param>
+    private static void Span(Scene scene, Matrix4x4 at, float[]? scars, float time)
+    {
+        int left = Broken(scars?[0] ?? 0), right = Broken(scars?[1] ?? 0); scene.Batches.Add(new(Wing(left, right), [new(at, Vector4.One)]) { Id = "wing" });
+        // Two long ribbons at each broken end beat in the wind.
+        var ribbon = Part("ribbon", s => s.Sheet(Metal.Smooth, Smith.Steps(0, 1, 14), [-1, 0, 1], (u, v) => new(.10f * u + .05f * MathF.Sin(u * 8), -.16f * u + .05f * MathF.Sin(u * 12), .95f * u + v * .07f * (1 - .7f * u)), (u, v) => new(u, v * .07f), _ => Vector3.UnitY, .9f, .1f), Skin(new(.1f, 0, .4f, 0), new(.3f, .954f, .3f, 0))); var all = new List<Instance>();
+        for (int s = 0; s < 2; s++) if ((s == 0 ? left : right) is > 0 and var broken) for (int k = 0; k < broken; k++) all.Add(new(Matrix4x4.CreateRotationX(.22f * MathF.Sin(time * (37 + 6 * k) + k * 2)) * Matrix4x4.CreateRotationY(.20f * MathF.Sin(time * (29 + 5 * k) + k)) * Matrix4x4.CreateTranslation(Left[broken] * 13.5f + .02f, 1.24f + Left[broken] * .22f - .06f + .05f * k, -.55f - k * .75f) * Matrix4x4.CreateScale(s * 2 - 1, 1, 1) * at, Vector4.One));
+        if (all.Count > 0) scene.Batches.Add(new(ribbon, [.. all]) { Id = "wing" });
     }
 
     /// <summary>A transform for a plane that stands on snow at a point between its skis, its nose to a side.</summary>
@@ -70,6 +104,7 @@ internal static class Planes
     internal static void Shows()
     {
         foreach (var look in Enum.GetValues<PlaneLook>()) Show.Add("plane-" + look.ToString().ToLowerInvariant(), (scene, _) => Draw(scene, Standing(default, 0), look), 9);
+        Show.Add("scars", (scene, tick) => { var at = Matrix4x4.CreateTranslation(0, 2.35f, 0); Draw(scene, at, PlaneLook.Flown, scars: [.8f, .2f], time: tick / 60f); }, 9);
         Show.Add("engine", (scene, _) => scene.Batches.Add(new(Part("engine", s => Airframe.Engine(s, true), Skin(new(.1f, 0, .1f, 0), new(.3f, .954f, .4f, 0))), [new(Matrix4x4.CreateTranslation(0, .8f, 0), Vector4.One)])), 1.6f);
     }
 }

@@ -1,17 +1,20 @@
 #!/usr/bin/env dotnet
 // Fly a beat of the game without a picture and write down what the plane does, one line every few seconds.
-// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle]     "none" lets go of the stick, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does.
+// Usage: dotnet run samples/Madness/Art/flight/flights.cs -- CHAPTER[:BEAT] [EVERY=5] [hands|none|middle|clumsy20]     "none" lets go of the stick, "middle" takes the pass where it blows down, "hands" (default) flies as the guide does.
 #:property PublishAot=false
 #:property AssemblyName=flights
 #:project ../../Game.csproj
 using MantisProject;
 
 double every = args.Length > 1 ? double.Parse(args[1], System.Globalization.CultureInfo.InvariantCulture) : 5; bool none = args.Length > 2 && args[2] == "none";
-var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); bool middle = args.Length > 2 && args[2] == "middle"; int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
+var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); bool middle = args.Length > 2 && args[2] == "middle"; int clumsy = args.Length > 2 && args[2].StartsWith("clumsy") ? int.Parse(args[2][6..]) : 0; var late = new Queue<Mantis.Game.PlayerCommand>(); int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
 for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey.Phase is Phase.Play or Phase.Fallen; tick++)
 {
     if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = default(System.Numerics.Vector3); if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
-    world.Cues.Clear(); var fly = world.Role as Fly; journey.Tick(none && fly != null ? default : journey.Guide());
+    world.Cues.Clear(); var fly = world.Role as Fly; var command = journey.Guide();
+    // A clumsy pilot answers late and too much, wanders, and forgets that he has engines.
+    if (clumsy > 0 && fly != null) { late.Enqueue(command); command = late.Count > clumsy ? late.Dequeue() : default; command = command with { MoveX = Math.Clamp(command.MoveX * 1.3 + .18 * Math.Sin(tick / 97.0 + clumsy), -1, 1), MoveY = Math.Clamp(command.MoveY + .12 * Math.Sin(tick / 131.0 + clumsy), -1, 1), Held = fly.Plane.Soft > .3f ? command.Held & ~Mantis.Game.PlayerButtons.Sprint : command.Held }; }
+    journey.Tick(none && fly != null ? default : command);
     foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name is "plate" or "rub") Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost}"); if (falls > 3) break; }
     if (world.Beat.Name != beat) Console.WriteLine($"{beat = world.Beat.Name}: {world.Role.GetType().Name}"); if ((fly = world.Role as Fly) == null) continue;

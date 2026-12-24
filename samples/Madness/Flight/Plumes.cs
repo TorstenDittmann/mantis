@@ -20,7 +20,7 @@ internal sealed class Plumes
     public List<Banner> Banners { get; } = [];
 
     private const int Wisps = 90; private const float Reach = 170;
-    private readonly PuffField _far = new(700, new() { Erosion = .75f, Translucency = .8f, Billows = 2.5f }), _near = new(Wisps, new() { Erosion = .9f, Translucency = .8f, Billows = 3 });
+    private readonly PuffField _far = new(1100, new() { Erosion = .75f, Translucency = .8f, Billows = 2.5f }), _near = new(Wisps, new() { Erosion = .9f, Translucency = .8f, Billows = 3 });
     private readonly Vector3[] _at = new Vector3[Wisps], _was = new Vector3[Wisps], _wind = new Vector3[Wisps]; private bool _begun;
     private static float Hash(int i, int k) { uint h = (uint)(i * 374761393 + k * 668265263); h = (h ^ h >> 13) * 1274126177; return (h ^ h >> 16) / 4294967295f; }
 

@@ -76,7 +76,7 @@ internal static class Airframe
     public static readonly (Vector3, Vector3, float)[] Frame = [(A0, A1, .018f), (B0, B1, .026f), (C0, C1, .020f), (D0, D1, .022f), (A0, B0, .022f), (A1, B1, .022f), (B0, C0, .022f), (B1, C1, .020f), (C0, D0, .022f), (C1, D1, .020f)];
 
     /// <summary>Thickness and height of the wing at a place from -1 (left end) to 1 and from its front edge 0 to its back edge 1.</summary>
-    private static Vector3 Foil(float span, float around)
+    internal static Vector3 Foil(float span, float around)
     {
         // Around 0 to 1 over the top from back to front, 1 to 2 below from front to back.
         float s = MathF.Abs(span), end = MathF.Min(1, (1 - s) / .055f), tip = MathF.Sqrt(MathF.Max(0, 1 - (1 - end) * (1 - end))), chord = float.Lerp(3.8f, 2.5f, MathF.Max(0, (s - .28f) / .72f)), thick = float.Lerp(.56f, .20f, MathF.Max(0, (s - .2f) / .8f)) * (.12f + .88f * tip);
