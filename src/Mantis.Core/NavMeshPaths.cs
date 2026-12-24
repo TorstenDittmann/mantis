@@ -21,9 +21,10 @@ public sealed partial class NavMesh
 
     /// <summary>
     /// Find the shortest route between two points. Returns null if the start is farther than
-    /// <see cref="StartDistance"/> from the mesh.
+    /// <see cref="StartDistance"/> from the mesh. The route takes links of the given kinds where they cost less than
+    /// walking around.
     /// </summary>
-    public NavPath? FindPath(Vector3 from, Vector3 to)
+    public NavPath? FindPath(Vector3 from, Vector3 to, NavLinkKind links = NavLinkKind.All)
     {
         Check(from);
         Check(to);
@@ -36,9 +37,15 @@ public sealed partial class NavMesh
         Cell closest = start;
         float best = float.PositiveInfinity;
         Vector3 end = from;
+        bool linked = Linked && links != NavLinkKind.None;
         Begin(start);
-        for (int i = 0; i < _flood.Count && !complete; i++)
+        for (int i = 0, j = 0; !complete; i++)
         {
+            // Walk everywhere first, because a link has to be tested before it can be used.
+            while (linked && i == _flood.Count && j < _flood.Count)
+                foreach (var leap in LeapsFrom(_flood[j++]))
+                    if ((leap.Link.Kind & links) != 0 && Opens(leap)) Visit((Cell)leap.Floor!);
+            if (i == _flood.Count) break;
             var cell = _flood[i];
             if (cell == goal) complete = true;
             var at = Clamp(cell, to);
@@ -46,7 +53,7 @@ public sealed partial class NavMesh
             if (complete || distance < best) (closest, best, end) = (cell, distance, at);
             foreach (var link in cell.Links) Visit(link.To);
         }
-        return Search(start, from, closest, end, complete);
+        return Search(start, from, closest, end, complete, linked ? links : NavLinkKind.None);
     }
 
     // ---- Shortest path (Polyanya, Cui, Harabor and Grastien 2017). A search node is a root point and the part of
@@ -59,6 +66,9 @@ public sealed partial class NavMesh
         public Root Root;
         public double G, Lo, Hi;
         public bool Final;
+        // The node stands at the end of a link. Via is where the walk to the link last turned.
+        public NavLeap? Leap;
+        public Root Via;
     }
 
     private readonly record struct Root(float X, float Z, float Y);
@@ -70,7 +80,7 @@ public sealed partial class NavMesh
     private readonly Dictionary<(Root, Link), int> _seen = [];
     private readonly List<(double Lo, double Hi, double G, int Before)> _intervals = [];
 
-    private NavPath Search(Cell start, Vector3 from, Cell goal, Vector3 to, bool complete)
+    private NavPath Search(Cell start, Vector3 from, Cell goal, Vector3 to, bool complete, NavLinkKind links)
     {
         if (start == goal) return new([from, to], (float)Distance(from.X, from.Z, to.X, to.Z), complete);
         _open.Clear();
@@ -79,11 +89,22 @@ public sealed partial class NavMesh
         _intervals.Clear();
         int order = 0;
         var origin = new Root(from.X, from.Z, from.Y);
-        foreach (var link in start.Links) Push(null, link, origin, 0, link.Lo, link.Hi);
+        Leave(null, start, origin, 0);
         while (_open.TryDequeue(out var node, out _))
         {
             if (node.Final) return Trace(node);
             if (_roots[node.Root] < node.G - Slack) continue;
+            if (node.Leap is { } arrived)
+            {
+                var floor = (Cell)arrived.Floor!;
+                if (floor == goal)
+                {
+                    double total = node.G + Distance(node.Root.X, node.Root.Z, to.X, to.Z);
+                    Open(node, null!, node.Root, total, 0, 0, true, total);
+                }
+                Leave(node, floor, node.Root, node.G);
+                continue;
+            }
             var (link, root) = (node.Link, node.Root);
             var cell = link.To;
             // Turning is possible only at a true corner, and only if this node still reaches it.
@@ -112,6 +133,15 @@ public sealed partial class NavMesh
                 if (high is { } b && Keep(ref lo, ref hi, next, above0, above1)) Push(node, next, b, gHigh, lo, hi);
             }
 
+            if (links != NavLinkKind.None)
+                foreach (var leap in LeapsFrom(cell))
+                {
+                    var (below, above) = Sides(node, leap.Link.From.X, leap.Link.From.Z);
+                    if (below > Slack) { if (low is { } r) Take(node, leap, r, gLow); }
+                    else if (above > Slack) { if (high is { } r) Take(node, leap, r, gHigh); }
+                    else Take(node, leap, root, node.G);
+                }
+
             void Finish(Root r, double g)
             {
                 double total = g + Distance(r.X, r.Z, to.X, to.Z);
@@ -120,6 +150,24 @@ public sealed partial class NavMesh
         }
         // Rounding could only cause this at an opening as narrow as the smallest portal. Stay put.
         return new([from], 0, false);
+
+        // Go on from a point that sees its whole cell.
+        void Leave(Node? parent, Cell cell, Root root, double g)
+        {
+            foreach (var link in cell.Links) Push(parent, link, root, g, link.Lo, link.Hi);
+            if (links == NavLinkKind.None) return;
+            foreach (var leap in LeapsFrom(cell)) Take(parent, leap, root, g);
+        }
+
+        void Take(Node? parent, NavLeap leap, Root via, double g)
+        {
+            if ((leap.Link.Kind & links) == 0 || !Opens(leap)) return;
+            var land = new Root(leap.Land.X, leap.Land.Z, leap.Land.Y);
+            g += Distance(via.X, via.Z, leap.Link.From.X, leap.Link.From.Z) + leap.Cost;
+            if (_roots.GetValueOrDefault(land, double.PositiveInfinity) <= g) return;
+            _roots[land] = g;
+            Open(parent, null!, land, g, 0, 0, false, g + Distance(land.X, land.Z, to.X, to.Z), leap, via);
+        }
 
         void Push(Node? parent, Link link, Root root, double g, double lo, double hi)
         {
@@ -137,11 +185,13 @@ public sealed partial class NavMesh
             Open(parent, link, root, g, lo, hi, false, g + Estimate(root, link, lo, hi));
         }
 
-        void Open(Node? parent, Link link, Root root, double g, double lo, double hi, bool final, double estimate)
+        void Open(Node? parent, Link link, Root root, double g, double lo, double hi, bool final, double estimate,
+            NavLeap? leap = null, Root via = default)
         {
             if (order == _nodes.Count) _nodes.Add(new());
             var node = _nodes[order];
             (node.Parent, node.Link, node.Root, node.G, node.Lo, node.Hi, node.Final) = (parent, link, root, g, lo, hi, final);
+            (node.Leap, node.Via) = (leap, via);
             _open.Enqueue(node, (estimate, order++));
         }
 
@@ -158,10 +208,28 @@ public sealed partial class NavMesh
         NavPath Trace(Node last)
         {
             var points = new List<Vector3> { to };
+            List<(int Back, NavLeap Leap)>? leaps = null;
             var corner = last.Root;
             for (Node? n = last; n is not null; n = n.Parent)
             {
-                if (n.Root == corner) continue;
+                if (n.Root != corner) Bend(n);
+                if (n.Leap is not { } leap) continue;
+                points.Add(leap.Land);
+                points.Add(leap.Link.From);
+                (leaps ??= []).Add((points.Count - 1, leap));
+                corner = n.Via;
+            }
+            points.Add(from);
+            points.Reverse();
+            var path = new NavPath(points, (float)last.G, complete);
+            if (leaps is null) return path;
+            leaps.Reverse();
+            var at = new NavLeap?[points.Count];
+            foreach (var (back, leap) in leaps) at[points.Count - 1 - back] = leap;
+            return path with { Leaps = at, Links = [.. leaps.Select(l => (points.Count - 1 - l.Back, l.Leap.Link with { Cost = l.Leap.Cost }))] };
+
+            void Bend(Node n)
+            {
                 // This node's portal is where the path turned. On the edge of a step or ramp the turn becomes two
                 // points, one on each side, because a body that only touches the edge has not climbed it.
                 if (n.Link.Climbs)
@@ -172,9 +240,6 @@ public sealed partial class NavMesh
                 else points.Add(new(corner.X, corner.Y, corner.Z));
                 corner = n.Root;
             }
-            points.Add(from);
-            points.Reverse();
-            return new(points, (float)last.G, complete);
         }
     }
 

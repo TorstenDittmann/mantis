@@ -8,12 +8,12 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Custom desktop loop](game-loop.md) with raw platform events and a configurable tick rate
 - [Rigid-body physics](physics.md#rigid-bodies) with spheres, capsules, cylinders, convex hulls, compound shapes and fixed triangle meshes, plus [hinges, sliders, welds, motors, springs and ropes](physics.md#joints) that can break. [Queries](physics.md#ask-the-world) and [trigger areas](physics.md#watch-an-area) see every body, and [layers](physics.md#sort-bodies-into-layers) decide what meets. The same inputs give bit-identical results on desktop and in WebAssembly
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
-- [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
+- [Game AI](ai.md) with behavior trees, sight, [hearing around corners](ai.md#hear-around-corners), and decision traces that explain each change of action on a replay
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
 - [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Solids that can be cut and broken](cutting.md), again and again, with a blade or by a hard hit, and with a material of their own inside
-- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
+- [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, agents that avoid each other, and [jumps, climbs and drops](navigation.md#jump-climb-and-drop) that disappear with their ledge
 - [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb
 - [Editable voxel worlds](voxels.md) with raycasts, collision queries, chunk streaming and persistent edits
 - [Multiplayer](network.md) with server authority, input validation, client prediction and reconciliation
