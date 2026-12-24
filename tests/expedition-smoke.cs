@@ -4,7 +4,7 @@
 // control at once and the camera still never jumps. On the desktop and in Chromium, compare the same ticks.
 // The browser plays an interpreted build up to the close-up, which takes several minutes.
 // Usage: dotnet run tests/expedition-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI headless (Expedition) -- --headless: Climb The Expedition headless, take over its close-up and try four more lines up the cliff
+// CI headless -- --headless: Climb The Expedition headless, take over its close-up and try four more lines up the cliff
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
