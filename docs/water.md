@@ -158,7 +158,7 @@ _pool.AppendHull(scene, hull, position, orientation, blend);       // The pose t
 scene.SortTransparent(eye);
 ```
 
-A `WaterLook` has the `Absorption` of red, green and blue per unit, the `Scatter` color of deep water, `Turbidity` for mud, and the strength of `Foam` and `Caustics`. For muddy water, raise the turbidity to .5 and choose a brown scatter color.
+A `WaterLook` has the `Absorption` of red, green and blue per unit, the `Scatter` color of deep water, `Turbidity` for mud, and the strength of `Foam` and `Caustics`. For muddy water, raise the turbidity to .5 and choose a brown scatter color. `Ripple`, from 0 to 1, lets gusts draw small ripples on the sea near the eye. They break up the reflection and the sun and hardly shift what lies below. The default is 0, and rivers ignore it.
 
 `Append` reads the water and never changes it. Draw at any rate, or not at all, and the game runs the same.
 

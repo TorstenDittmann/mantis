@@ -90,10 +90,16 @@ internal sealed class Loose : Place
             if (Under(world.Hero.Feet, 1.8f)) { p.Hit = true; world.Wound(.75f, at); } foreach (var being in world.Beings) if (being.Foe && Under(being.Feet, being.Tall)) { p.Hit = true; being.Hurt(world, new(at, -Vector3.UnitY, 3.2f, "crush", "hero") { At = being.Head }); }
         }
     }
-    private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .8f) };
+    // Stone, white ice that holds, and clear ice that does not: a box each, with worn edges.
+    private ShaderMaterial[]? _of; private readonly Dictionary<(Vector3, int), Mesh> _cut = []; private static readonly Vector4[] Tones = [new(.6f, .61f, .63f, 1), Vector4.One, new(.75f, .85f, .9f, 1)];
+    private static Mesh Cut(Vector3 half, ShaderMaterial look) => Matter.Dress(Mantis.Rendering.Solid.RoundedBox(half * 2, MathF.Min(.06f, half.Y * .5f)).Mesh, look);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float t = sight.Blend; var list = new List<Instance>(); foreach (var p in Pieces) { if (p.Body < 0) continue; var now = world.Level.Rigid[p.Body]; list.Add(new(Matrix4x4.CreateScale(p.Half * 2) * Matrix4x4.CreateFromQuaternion(p.Falls ? now.Orientation : p.Last.Turn) * Matrix4x4.CreateTranslation(p.Falls ? now.Position - now.Velocity * World.Dt * (1 - t) : p.At), p.Stuff == Stuff.Ice ? p.Strength > 1 ? new(.8f, .88f, .93f, 1) : new(.18f, .36f, .46f, 1) : new(.25f, .27f, .28f, 1))); }
-        if (list.Count > 0) scene.Batches.Add(new(Block, [.. list]) { Id = "loose" });
+        if (!Stock.Core.Groups.Contains(Matter.Pack("clearice"))) return; float t = sight.Blend; _of ??= [Matter.Of("sandstone", new(.5f, .6f, .3f) { Snow = .8f }), Matter.Of("glacier", new(0, 0, .3f)), Matter.Of("clearice", new(0, 0))];
+        foreach (var p in Pieces)
+        {
+            if (p.Body < 0) continue; var now = world.Level.Rigid[p.Body]; int look = p.Stuff == Stuff.Ice ? p.Strength > 1 ? 1 : 2 : 0; if (!_cut.TryGetValue((p.Half, look), out var mesh)) _cut[(p.Half, look)] = mesh = Cut(p.Half, _of[look]);
+            scene.Batches.Add(new(mesh, [new(Matrix4x4.CreateFromQuaternion(p.Falls ? now.Orientation : p.Last.Turn) * Matrix4x4.CreateTranslation(p.Falls ? now.Position - now.Velocity * World.Dt * (1 - t) : p.At), Tones[look])]) { Id = "loose" });
+        }
     }
 }
