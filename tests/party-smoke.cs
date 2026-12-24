@@ -142,6 +142,12 @@ static async Task Web(string url, string project, string root, string? output)
         window.pad = (index, ...down) => ({ index, connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
             buttons: Array.from({ length: 16 }, (_, i) => ({ value: down.includes(i) ? 1 : 0 })) })
         Object.defineProperty(navigator, 'getGamepads', { value: () => window.pads })
+        // The browser reports a closed dialog with its next picture, which comes late on a slow device.
+        window.addEventListener('close', e => {
+            if (!e.isTrusted) return
+            e.stopImmediatePropagation()
+            window.reportClosed = () => e.target.dispatchEvent(new Event('close'))
+        }, true)
         """);
     await page.GotoAsync(url);
     await page.WaitForSelectorAsync("body[data-ready], #notice.error");
@@ -173,10 +179,14 @@ static async Task Web(string url, string project, string root, string? output)
     Check.Equal(1, await page.EvaluateAsync<int>("Object.keys(localStorage).filter(k => k.startsWith('mantis.bindings.')).length"));
     await page.Locator("#bindings form button").ClickAsync();
 
-    // The page plays from the start. Its first frame sets the simulation clock.
-    await Expect(page.Locator("#mode")).ToHaveTextAsync("Live");
-    await After();
+    // A key pressed before the dialog reports that it closed already continues the game, and it goes on after the report.
+    await page.WaitForFunctionAsync("window.reportClosed", null, new() { PollingInterval = 50 });
     await page.Keyboard.DownAsync("d");
+    await page.EvaluateAsync("reportClosed()");
+    await Expect(page.Locator("#play")).ToHaveAttributeAsync("aria-label", "Pause");
+    await Expect(page.Locator("#mode")).ToHaveTextAsync("Live");
+    // The first frame sets the simulation clock.
+    await After();
     await page.EvaluateAsync("pads = [pad(0), pad(1)]");
     var state = await After();
     Check.Equal(("playing", 1), (Seats(Last(state)), Move(Last(state), 0)));
