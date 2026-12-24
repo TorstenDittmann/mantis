@@ -7,6 +7,8 @@ sealed class NightParade : Example
 {
     protected override void Verify()
     {
+        // Its assets stay out of Git.
+        Command.Steps("dotnet run samples/NightParade/Art/recipes.cs", $"dotnet {Path.GetRelativePath(Repo.Root, Repo.Cli)} prepare --project samples/NightParade", "dotnet run samples/NightParade/Art/recipes.cs -- packs");
         // The game goes on without an end: one hunt from the litter to its page, then down the road to the town.
         var trace = Path.Combine(Scratch, "nightparade.json");
         var end = Run(0, "--verify", "--save", trace);

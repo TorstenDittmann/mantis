@@ -1,0 +1,7 @@
+{
+  "fonts": {
+    "ui": "tale/ui.ttf",
+    "text": "tale/fell.woff2",
+    "voice": "tale/fell-italic.woff2"
+  }
+}
