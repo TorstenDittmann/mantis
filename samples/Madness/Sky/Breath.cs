@@ -26,7 +26,7 @@ internal sealed class Breath
             if (being.Dead || Vector3.DistanceSquared(being.Feet, hero.Eye) > 900) continue; var ahead = new Vector3(MathF.Sin(being.Yaw), 0, -MathF.Cos(being.Yaw));
             switch (being)
             {
-                case Person: Breathe(being.Id, being.Head + ahead * .16f - new Vector3(0, .06f, 0), ahead * .8f + Go(ahead, being.Speed), 1, being.Speed > 2.5f ? 1.7f : 3.4f, 1); break;
+                case Person: Breathe(being.Id, being.Head + ahead * .16f - new Vector3(0, .06f, 0), ahead * .8f + Go(ahead, being.Speed), .45f, being.Speed > 2.5f ? 1.7f : 3.4f, 1); break;
                 case Dog: Breathe(being.Id, being.Head + ahead * .3f, ahead * .7f + Go(ahead, being.Speed), .6f, being.Speed > 1 ? .5f : 1.1f, .55f); break;
                 case Penguin: Breathe(being.Id, being.Head + ahead * .2f, ahead * .4f, .5f, 3.9f, .6f); break;
                 case Seal: Breathe(being.Id, being.Head + ahead * .3f, ahead * .9f, 1.2f, 6.2f, 1.6f); break;

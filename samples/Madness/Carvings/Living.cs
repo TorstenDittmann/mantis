@@ -130,7 +130,29 @@ internal static class Living
         var sparks = new List<Instance>(); for (int i = 0; i < 5; i++) if (charge > i + .99f) { var (s, c) = SinCos(i * Math.Tau / 5); sparks.Add(new(Matrix4x4.CreateScale(.0085f) * Matrix4x4.CreateTranslation(Vector3.Transform(new Vector3(-s * .118f, c * .118f, .012f), held)), Vector4.One)); }
         if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "history-sparks", Passes = RenderPass.Color });
     }
-    private static readonly Mesh Spark = new([.. Net(6, 10).Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, default); })], Net(6, 10).Item2) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(.5f, 1.6f, 1.7f)) };
+    /// <summary>A shot of the weapon as a carver cuts it: leaves of gold along its way, laid like the strokes of a chisel, and the same strokes along the floor. They crack and fall.</summary>
+    public static void Cuts(Scene scene, List<(Vector3 From, Vector3 To, int At)> rays, float time, Func<Vector3, float> floor)
+    {
+        var leaves = new List<Instance>(); foreach (var (from, to, at) in rays)
+        {
+            float age = time - at, metres = Vector3.Distance(from, to); if (age is < 0 or > 24 || metres < .2f) continue; var way = (to - from) / metres; var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var top = Vector3.Cross(side, way); int count = Math.Min(110, (int)(metres / .16f));
+            for (int i = 0; i < count; i++)
+            {
+                // The front runs along it in five ticks, and what it leaves behind breaks from the hand on.
+                float along = (i + .5f) / count, own = age - along * 5; if (own < 0) continue; float crack = Math.Clamp((own - 4) / 15, 0, 1), size = (1 - crack * crack) * (.7f + .3f * MathF.Sin(i * 2.4f)); if (size < .02f) continue; int k = i % 2 * 2 - 1;
+                var turn = Matrix4x4.CreateFromAxisAngle(Vector3.UnitZ, k * (.42f + crack * 1.4f)) * Matrix4x4.CreateFromAxisAngle(Vector3.UnitX, crack * (i % 5 - 2)); Matrix4x4 Frame(Vector3 x, Vector3 y, Vector3 z, Vector3 o) => new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, o.X, o.Y, o.Z, 1);
+                var spot = Vector3.Lerp(from, to, along) + side * k * (.02f + crack * .22f) + top * (.03f * MathF.Sin(i * 1.7f)) - Vector3.UnitY * crack * crack * .7f; leaves.Add(new(Matrix4x4.CreateScale(new Vector3(1.3f, 1.45f, 1.3f) * size) * turn * Frame(top, way, side, spot), Vector4.One));
+                if (i % 2 == 0 || i < 4) continue; var ground = spot with { Y = floor(spot) + .015f }; if (Vector3.DistanceSquared(ground, spot) > 9) continue; var flat = way with { Y = 0 }; if (flat.LengthSquared() < .05f) continue; flat = Vector3.Normalize(flat); k = i / 2 % 2 * 2 - 1; ground += side * k * .11f; leaves.Add(new(Matrix4x4.CreateScale(new Vector3(1.6f, 1.7f, .5f) * (1 - crack)) * Matrix4x4.CreateRotationZ(-k * .75f) * Frame(side, flat, Vector3.UnitY, ground), Vector4.One));
+            }
+            // Where it lands, the strokes stand round the place like the rays of a star.
+            float hit = age - 5; if (hit > 0) for (int i = 0; i < 10; i++) { float a = i * MathF.Tau / 10, open = MathF.Min(1, hit / 4), gone = Math.Clamp((hit - 5) / 13, 0, 1); var out_ = top * MathF.Cos(a) + side * MathF.Sin(a); var across = Vector3.Cross(out_, way); var spot = to - way * (.06f + gone * .3f) + out_ * (.16f + (i % 2 == 0 ? .26f : .14f) * open) - Vector3.UnitY * gone * gone * .5f; leaves.Add(new(Matrix4x4.CreateScale((i % 2 == 0 ? 1.5f : .9f) * open * (1 - gone)) * new Matrix4x4(across.X, across.Y, across.Z, 0, out_.X, out_.Y, out_.Z, 0, -way.X, -way.Y, -way.Z, 0, spot.X, spot.Y, spot.Z, 1), Vector4.One)); }
+        }
+        if (leaves.Count > 0) scene.Batches.Add(new(Gilt, [.. leaves]) { Id = "history-cuts", Passes = RenderPass.Color });
+    }
+    // A stroke of the chisel: long, pointed at both ends, with a ridge.
+    private static readonly Mesh Gilt = Stroke();
+    private static Mesh Stroke() { var (points, order) = new Shape().Plate([new(0, -.17f), new(.032f, -.03f), new(.022f, .09f), new(0, .17f), new(-.022f, .09f), new(-.032f, -.03f)], default, -.006f, .010f, .75f, Vector4.One).Plate([new(0, .17f), new(.022f, .09f), new(.032f, -.03f), new(0, -.17f), new(-.032f, -.03f), new(-.022f, .09f)], default, -.006f, -.012f, .75f, Vector4.One).Done(); return new(points, order) { Material = new PbrMaterial(new(1, .72f, .30f, 1), 1, .28f, new(1.5f, .62f, .10f)) }; }
+    private static readonly Mesh Spark = new([.. Net(6, 10).Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, default); })], Net(6, 10).Item2) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(2.4f, 1.4f, .45f)) };
 
     /// <summary>Stone that nobody finished, under snow: bare, roughly pointed, with the lines of the carver still on it.</summary>
     public static Batch Raw((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _raw ??= Of("carving_hall").With("alive", new Vector4(0, 0, -1000, 1)).With("crude", new Vector4(1, 0, 0, 0)) }, at) { Id = id };

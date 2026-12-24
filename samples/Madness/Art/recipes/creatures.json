@@ -24,6 +24,9 @@
     "creatures_hound": {
       "source": "creatures/hound.glsl"
     },
+    "creatures_bird": {
+      "source": "creatures/bird.glsl"
+    },
     "creatures_houndfur": {
       "source": "creatures/houndfur.glsl"
     }

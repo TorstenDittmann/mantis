@@ -80,3 +80,11 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 ## Papers to find
 
 `Papers.cs` holds loose sheets that somebody left lying: Lake's list, the dog book, Atwood's page. A chapter lays them out with `new Papers(new(Paper.List, where, turn, "night.hauled"))` among its places. Each lies on whatever is below its spot. Whoever takes it holds it before the eyes in the light, wind and snow of the place, says one line, and the fact `read.list` is known. Keep a sheet shorter than what one reads in half a minute, and let its last line be the one that hurts. `MAD_READ=list@60` opens one.
+
+### What lies in the city
+
+`Finds.cs` sets the five-sided stones of the Old Ones, and on them what they carried from the camp: `new Finds(new Finds.Left(Laid.Tin, foot, turn))` among the places. `Laid.Stone` is a stone alone, for something else to lie on. Chapter 9 has the tin, chapter 10 what Gedney had in his pockets, and chapter 12 Lake's list (`Paper.Names`), on which the numbers are crossed out and names stand in their place. A name is a row of signs, and each sign one to five dots.
+
+### The torn page
+
+Chapter 4 ends in the dark. Out of it comes the notebook with a page from Lake's own between its leaves (`Paper.Torn`, `torn:5`): Lake breaks off in the middle of a word, and somebody else goes on with his pencil. It has eleven seconds for itself before Dyer writes beside it.

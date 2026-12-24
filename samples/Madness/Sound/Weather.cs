@@ -36,7 +36,7 @@ internal sealed class Weather(Takes takes)
         if (_silent >= 0 && ++_silent == 60 * 7 && phase == Phase.Play) { _silent = -1; Now.Add(("first_step", _behind, .6f, 1)); }
         foreach (var cue in world.Cues) if (cue.Name == "hush" && cue.Who == null) _hush = (int)(60 * MathF.Max(1, cue.Strength)); if (_hush > 0) _hush--; _hold += ((_hush > 0 ? .06f : 1) - _hold) * (_hush > 0 ? .04f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.
-        float mean = air.Wind.Length(), lull = Math.Clamp((mean - 8) / 12, 0, 1), swell = .5f + .5f * MathF.Sin(t * .52f + 1.9f * MathF.Sin(t * .137f)); foreach (var cue in world.Cues) if (cue.Name == "gust") _push = 60 * 5; if (_push > 0) { _push--; swell = 1; }
+        float mean = air.Wind.Length(), lull = Math.Clamp((mean - 8) / 12, 0, 1), swell = .5f + .5f * MathF.Sin(t * .52f + 1.9f * MathF.Sin(t * .137f)); foreach (var cue in world.Cues) if (cue.Name == "gust" && cue.Who != "pass") _push = 60 * 5; if (_push > 0) { _push--; swell = 1; }
         float breath = world.Role is StormRope rope ? .2f + .8f * rope.Gust : 1 - lull * .86f * (1 - swell * swell * (3 - 2 * swell)); _breath += (breath - _breath) * (breath > _breath ? .035f : .014f);
         float master = phase switch { Phase.Play => 1, Phase.Title => .8f, Phase.Page => .25f, Phase.Over => .3f, _ => .12f } * _hold; float outside = (1 - deep) * master * _breath, closed = rooms.Shelter, open = 1 - closed;
         // Two of the four strengths are heard at a time.
