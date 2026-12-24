@@ -937,7 +937,7 @@ public partial class GpuHost : IDisposable
             }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
-                previousSoft != soft || previousLayers != batch.Layers || previousData != data || uniforms.Layers.Y != (near ? 1 : 0)))
+                previousSoft != soft || previousLayers != batch.Layers || previousData != data || uniforms.Layers.Y != (near ? 1 : 0) || uniforms.Layers.Z != (batch.ReceiveSunShadow ? 0 : 1)))
             {
                 _surfaceInputs.Z = data ? 1 : 0;
                 uniforms.Material.Z = debug ? index : 0;
@@ -948,7 +948,7 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
-                uniforms.Layers = new(batch.Layers, near ? 1 : 0, 0, 0);
+                uniforms.Layers = new(batch.Layers, near ? 1 : 0, batch.ReceiveSunShadow ? 0 : 1, 0);
                 uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };

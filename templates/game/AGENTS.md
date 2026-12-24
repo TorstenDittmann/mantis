@@ -57,4 +57,4 @@ Exit code 1 from compare means that the recordings differ. Use a new file name f
 
 `mantis play` opens the game on their computer and `mantis live` keeps an open page up to date while you work. From a container, call `live` with a `note` after each change, then update their private page with the returned `changed` and `removed` files. With `update` set to true a code edit needs only the returned `update` file. `export_web` makes a site to serve over HTTP. Ask before you share the game with anyone else.
 
-Keep source, assets and recipes in version control. Leave `obj`, `Mantis.local.props` and build outputs alone. Back up saves before you change their format. Look for private data in recordings before you attach them to a bug report. What the starting files do is in `README.md`.
+Keep source, assets and recipes in version control. Leave `obj`, `Mantis.local.props` and build outputs alone. Back up saves before you change their format. Look for private data in recordings before you attach them to a bug report. What the starting files do, and a first edit to try, is in `README.md`.

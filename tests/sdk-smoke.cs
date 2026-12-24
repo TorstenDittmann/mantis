@@ -228,6 +228,11 @@ return await Check.Run(() =>
             Check.That(new FileInfo(Path.Combine(notices, name)).Length > 0, name);
         Console.WriteLine($"Verified {target} export and license notices.");
     }
+    // The other starting points come with the package too.
+    var base3d = Path.Combine(work, "Third Person");
+    Mantis(work, "new", base3d, "--template", "third-person");
+    var finished = Mantis(base3d, "run", "--verify", "--expect-complete");
+    Check.That((bool)finished["succeeded"]!, finished);
     return Task.CompletedTask;
 });
 

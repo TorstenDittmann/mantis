@@ -85,7 +85,7 @@ Then let a person play and watch without helping. Where they stop, the game is u
 
 ## Where to start
 
-Each example is a whole game in one file with a replay. Print one with `mantis docs example-walk`, or copy it over the `Game.cs` of a new project.
+Start from a [template](projects.md) with `mantis new MyGame --template third-person`, which gives you a camera, controls and a pause menu, and take the parts that you need from the examples. Each example is a whole game in one file with a replay. Print one with `mantis docs example-walk`, or copy it over the `Game.cs` of a new project.
 
 | Example | Shows |
 | --- | --- |
