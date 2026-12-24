@@ -1,4 +1,5 @@
-// Exercise the local agent, native evidence and static web build together under a subpath.
+// Slow the Locked Gate down as an agent would, and compare both versions through MCP, native captures, a pinned review and
+// the web build under a subpath.
 // Usage: dotnet run tests/web-smoke.cs
 // CI web: Check MCP, pinned replay links and browser takeover
 #:project Support/Mantis.TestSupport.csproj
@@ -8,20 +9,31 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 using static Microsoft.Playwright.Assertions;
 
-var artifacts = Path.Combine(Repo.Root, "artifacts", "agent");
-
 return await Check.Run(async () =>
 {
-    var (review, pinned, export) = CreateReview();
+    using var scratch = new RenderProbe.Scratch("mantis-web-");
+    var project = Path.Combine(scratch.Path, "LockedGate");
+    CopySample(Path.Combine(Repo.Root, "samples", "LockedGate"), project);
+    var artifacts = Path.Combine(project, "artifacts", "agent");
+    var (review, pinned, export) = CreateReview(project);
     await using var site = await StaticSite.Start(artifacts);
-    await CheckPages(site.Url, review, pinned, export);
+    await CheckPages(artifacts, site.Url, review, pinned, export);
     Console.WriteLine("Passed replay, inspection, native capture, pinned review, takeover and standalone web checks.");
 });
 
-// Drive the real stdio endpoint, including its file boundaries and JSON envelopes.
-(JsonNode Review, JsonNode Offline, JsonNode Site) CreateReview()
+static void CopySample(string source, string target)
 {
-    using var server = Mcp.Start(null);
+    Directory.CreateDirectory(target);
+    foreach (var file in Directory.GetFiles(source))
+        File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+    foreach (var folder in Directory.GetDirectories(source).Where(f => Path.GetFileName(f) is not ("bin" or "obj" or "artifacts")))
+        CopySample(folder, Path.Combine(target, Path.GetFileName(folder)));
+}
+
+// Drive the real stdio endpoint, including its file boundaries and JSON envelopes.
+(JsonNode Review, JsonNode Offline, JsonNode Site) CreateReview(string project)
+{
+    using var server = Mcp.Start(project);
     JsonNode Call(string name, JsonObject arguments)
     {
         var clock = Stopwatch.StartNew();
@@ -38,7 +50,11 @@ return await Check.Run(async () =>
 
     server.Initialize("mantis-test", "2025-11-25");
     var left = (string)Call("run", new() { ["verify"] = true, ["expectComplete"] = true })["runId"]!;
-    var right = (string)Call("run", new() { ["delay"] = 30, ["verify"] = true })["runId"]!;
+    // The gate takes twice as long after this edit.
+    string source = Path.Combine(project, "Game.cs"), code = File.ReadAllText(source);
+    Check.That(code.Contains("OpeningTicks = 15;"), source);
+    File.WriteAllText(source, code.Replace("OpeningTicks = 15;", "OpeningTicks = 30;"));
+    var right = (string)Call("run", new() { ["verify"] = true })["runId"]!;
     JsonObject Pair(JsonObject? extra = null)
     {
         var pair = new JsonObject { ["before"] = left, ["after"] = right };
@@ -51,7 +67,13 @@ return await Check.Run(async () =>
     Check.Equal("opening", (string?)gate["lastRejection"]!["event"]!["reason"]);
     var offline = Call("review", Pair(new() { ["tick"] = 165 }));
     Check.That(!Truthy(offline["web"]), offline);
-    var shots = new[] { left, right }.Select(id => Call("capture", new() { ["runId"] = id, ["tick"] = 165, ["includeImage"] = true })).ToList();
+    // A capture draws the game as it is now, so each run needs its own version.
+    JsonNode Shot(string id) => Call("capture", new() { ["runId"] = id, ["tick"] = 165, ["includeImage"] = true });
+    var late = Shot(right);
+    File.WriteAllText(source, code);
+    var early = Shot(left);
+    File.WriteAllText(source, code.Replace("OpeningTicks = 15;", "OpeningTicks = 30;"));
+    JsonNode[] shots = [early, late];
     Check.That(shots.All(s => ((string)s["driver"]!).Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)), string.Join(',', shots));
     var site = Call("export_web", []);
     var report = Call("review", Pair(new()
@@ -74,7 +96,7 @@ static bool Truthy(JsonNode? node) => node switch
     _ => true,
 };
 
-async Task CheckPages(string url, JsonNode report, JsonNode offline, JsonNode site)
+async Task CheckPages(string artifacts, string url, JsonNode report, JsonNode offline, JsonNode site)
 {
     string Url(JsonNode directory, string path) =>
         url + Path.GetRelativePath(artifacts, (string)directory!).Replace('\\', '/') + "/" + path;
@@ -87,13 +109,13 @@ async Task CheckPages(string url, JsonNode report, JsonNode offline, JsonNode si
     var errors = Browser.Errors(page);
     await page.GotoAsync(Url(offline["directory"]!, (string)offline["pinned"]!));
     await Expect(page.Locator("#after .play")).ToBeHiddenAsync();
-    await Expect(page.Locator("#before canvas")).ToBeVisibleAsync();
+    await Expect(page.Locator("#values")).ToContainTextAsync("opensAt");
     await page.Locator("#first").ClickAsync();
     await Expect(page.Locator("#tick")).ToHaveValueAsync("150");
     await page.GotoAsync(Url(report["directory"]!, (string)report["url"]!));
     await Expect(page.Locator("#tick")).ToHaveValueAsync("165");
     await page.WaitForFunctionAsync("Array.from(document.images).every(i => i.naturalWidth === 1280)");
-    await Expect(page.Locator("#after .gate")).ToContainTextAsync("180");
+    await Expect(page.Locator("#values")).ToContainTextAsync("180");
     await page.ScreenshotAsync(new() { Path = Path.Combine(artifacts, "review.png"), FullPage = true });
 
     await page.Locator("#after .play").ClickAsync();
@@ -123,7 +145,7 @@ async Task CheckPages(string url, JsonNode report, JsonNode offline, JsonNode si
     // Wait for the queued use action and enough simulation ticks to clear
     // the gate even when the software renderer presents only a few frames.
     var startTick = int.Parse((await page.Locator("#tick").TextContentAsync())!.Split(' ', StringSplitOptions.RemoveEmptyEntries)[1]);
-    await page.WaitForFunctionAsync("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) >= t", startTick + 20);
+    await page.WaitForFunctionAsync("t => Number(document.querySelector('#tick').textContent.split(' ')[1]) >= t", startTick + 40);
     for (var i = 0; i < 3; i++)
         await page.Keyboard.PressAsync("d");
     await Expect(page.Locator("#mode")).ToHaveTextAsync("Cleared", new() { Timeout = 30000 });

@@ -63,4 +63,4 @@ Most draws come from the houses, which have many materials. People add triangles
 - Windows and shops are single panes. The [glass function](Art/glass.glsl) follows the view through the pane into a room and looks up a panorama there, so the rooms have depth but no geometry.
 - [View.cs](View.cs) puts streets, houses and furniture on the graphics card once as [resident pages](../../docs/visibility.md#resident-scenes). Houses have a simpler version from 62 meters on. It leaves out people and cars that are neither in the picture nor cast a shadow into it.
 - [Crossing.cs](Crossing.cs) builds the suspension bridge and its ramp. [Skyline.cs](Skyline.cs) builds the far shore and paints its lights into the picture that the [water](Art/bay.glsl) reflects.
-- [Film.cs](Film.cs) holds the shots, [Sounds.cs](Sounds.cs) makes every sound from noise and tones, and [Ground.cs](Ground.cs) builds roads, kerbs and markings.
+- [Film.cs](Film.cs) holds the shots, [Sounds.cs](Sounds.cs) loads the recordings of streets, signals, water and the scooter, and [Ground.cs](Ground.cs) builds roads, kerbs and markings.

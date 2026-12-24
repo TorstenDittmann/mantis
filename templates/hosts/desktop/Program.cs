@@ -307,6 +307,7 @@ try
     }
     // Live play presents every display refresh. Between ticks, a frame shows the world partway
     // from the previous tick, so the frame rate never depends on the tick rate.
+    bool keepOpening = false;
     void DrawBlended(float blend)
     {
         (width, height) = (host.Width, host.Height);
@@ -315,8 +316,10 @@ try
         host.Trace.Enter(FramePhase.Scene);
         var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
+        if (keepOpening) host.UploadCacheLimit = 0;
+        keepOpening = false;
     }
-    // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
+    // Build and upload the opening and what else the game says it will show behind a loading bar, so its first appearance does not stall play.
     // Returns false when the player closes the window meanwhile.
     bool PrepareLooks()
     {
@@ -334,16 +337,20 @@ try
             return true;
         }
         game.Output = new(host.Width, host.Height);
-        foreach (var look in game.Looks(is3D, (float)host.Width / host.Height))
+        int looks = 0;
+        foreach (var look in session.Opening(is3D, (float)host.Width / host.Height))
         {
             // Keep what the looks upload until play shows it, and between two visits to the same place.
             host.UploadCacheLimit = 256L << 20;
             host.Prepare(look);
+            looks++;
             if (!Bar(0)) return false;
         }
         int total = host.PendingPipelines;
         for (int left = total; left > 0; left = host.BuildPrepared())
             if (!Bar(1 - (float)left / total)) return false;
+        // A game without looks keeps its opening only until the next frame shows it.
+        keepOpening = looks == 1;
         return true;
     }
     bool follow = game.Cinematic || from != null || mode != "play";

@@ -112,6 +112,12 @@ public sealed partial class ProjectGame : Game
         ["pegY"] = bike.World(Peg).Y
     };
 
+    // Ticks that show something for the first time. tests/late-shaders.cs finds what is missing.
+    private static readonly int[] Firsts = [10, 470, 900, 1470, 1840, 1980, 2540];
+
+    /// <summary>Hosts prepare these while loading.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect) => Firsts.Select(tick => (stage ??= new()).Draw(At(tick / 60f), aspect));
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
         (stage ??= new()).Draw(At(Max(0, Tick - (1 - blend)) / 60), aspect);
 }

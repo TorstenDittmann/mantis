@@ -24,11 +24,11 @@ Sculta is licensed under [GPL-3.0-or-later](https://github.com/wrong-nebula/scul
 
 ## Edit a sample model
 
-Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/Mantis.LockedGate.View/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with the .NET SDK and Node 24.
+Most visual samples ship original MIT-licensed Sculta programs in `Art/` with ready-to-use GLBs in `Assets/`. Play or run those samples with the standard SDK. For example, change the [keeper's scarf](../samples/LockedGate/Art/keeper.sculta) or the [dragonfly's clockwork](../samples/Ornithopter/Art/automaton.sculta) and regenerate just that project with the .NET SDK and Node 24.
 
 ```sh
 bun install --cwd tools/sculta --frozen-lockfile --ignore-scripts
-dotnet run tools/sample_models.cs -- --project Mantis.LockedGate.View --write
+dotnet run tools/sample_models.cs -- --project LockedGate --write
 dotnet run tools/sample_models.cs -- --project Ornithopter --write
 dotnet run tools/sample_models.cs -- --check
 ```

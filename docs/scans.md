@@ -1,6 +1,6 @@
 # Import photo scans
 
-[Documentation](README.md) · [glTF scenes](gltf.md) · [Detail streaming](detail-streaming.md) · [Asset preparation](preparation.md)
+[Documentation](README.md) · [glTF scenes](gltf.md) · [Detail streaming](detail-streaming.md) · [Asset preparation](preparation.md) · [Captured scenes](splats.md)
 
 A photo scan is one dense mesh with large textures. As a glTF scene it would load whole and draw every triangle at every distance. The `scans` section of `Art/prepare.json` splits it into parts, simplifies each part into levels and keeps the fine data in the file until the camera needs it. The [Kopje sample](../samples/Kopje) builds a hill from one scan.
 

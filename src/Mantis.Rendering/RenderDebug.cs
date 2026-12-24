@@ -149,6 +149,7 @@ public static class RenderDebug
             MotionBlur = scene.MotionBlur,
             Resolve = scene.Resolve,
         };
+        // The debug views have no accumulation layer and no splats, which have a color and nothing else to show.
         (scene.Resolve, scene.Debugged) = (null, true);
         scene.Bloom = null;
         scene.AutoExposure = null;

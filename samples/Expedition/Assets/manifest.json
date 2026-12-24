@@ -1,0 +1,42 @@
+{
+  "fonts": {
+    "ui": "Prepared/5918d9ccfd6daac5a12c40cfa731df7fb68458c5a1b1d0df88159a59662423e6.ttf"
+  },
+  "surfaces": {
+    "cliff": "Prepared/9381ae276035f1e9872067070ea177d2252a38b354710018dfee514b89a0f6fa.surface",
+    "cloth": "Prepared/a64a288b893844e84d36ce642995dcb94de9d91285fdadf5ccf06be72f8edc48.surface",
+    "cloud": "Prepared/4f03bfebc82d307a54932ff3b3ba67ae687cd7c8b98dc66496b363c6a1e09a9a.surface",
+    "eyes": "Prepared/ecec89ec37a6fab40a4a5aeff46fcfd6c19165a5042e440117ed52d9129da046.surface",
+    "flake": "Prepared/4e5d751d27d71287f003da358974843160484c19b2e8bfea30c5a802c569b5eb.surface",
+    "ground": "Prepared/95b66f12ce0db014ef54d94dc5d8e36232e24c872e8d5976839bce104b30099a.surface",
+    "hair": "Prepared/14f0f865243e87a74f9e7bda11b51d4135687e30e62f1288b99bd18a7f4dd916.surface",
+    "land": "Prepared/97a89dda99e7e3e6128bcba5278e176bf1fc52ac4bc9e7c89e52fb63016f5833.surface",
+    "painted": "Prepared/433e0ed1a954931f384c57771f7232af840b5f5ff520d169b925d034b30aeb90.surface",
+    "puff": "Prepared/c9443e9fbb2b8167e1d3252dd307878068bde833202adf9e899624aeadefc09b.surface",
+    "rock": "Prepared/b84db75ffce182cedb3635fc75e4ecf66884dd312e9db125cd4b92ff45aeb573.surface",
+    "skin": "Prepared/fc5dea9bd183248ab1b072f33ca4f1806e71893aeff6d9da0ca23e613d4b788f.surface",
+    "track": "Prepared/ba9bad0a30a882ede67e0b292e09a84feed89ea05ef8bb70772e1308654a14ee.surface"
+  },
+  "globals": {
+    "breeze": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "sunward": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "blown": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "drift": "color",
+    "grain": "color"
+  }
+}

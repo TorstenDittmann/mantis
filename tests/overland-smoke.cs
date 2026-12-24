@@ -2,7 +2,7 @@
 // rates, drawing every frame, and in the web export. Every tick must have the same state, including a checksum over the
 // whole physics world. A jump back to a checkpoint must continue the same ride.
 // Usage: dotnet run tests/overland-smoke.cs [-- --out DIR]
-// CI motion: Drive Overland at several frame rates and in WebAssembly
+// CI motion (Overland): Drive Overland at several frame rates and in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Runtime.Loader;
