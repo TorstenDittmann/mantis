@@ -13,6 +13,7 @@ internal sealed class Dog(string id, Vector3 feet, float yaw = 0) : Being(id, fe
 {
     public override float Tall => .82f;
     public override float Girth => .28f;
+    public override Style Style => Style.Dog;
     protected override (float, Vector3) Grey => (.35f, new(.36f, .33f, .30f));
     private static int Seed(string id) { int h = 11; foreach (char c in id) h = (h * 31 + c) % 9973; return h; }
     private readonly int _seed = Seed(id);
