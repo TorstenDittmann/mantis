@@ -39,7 +39,7 @@ internal static class ElderSkin
         float lumps = Grain.Cloud(p * 5.5f + new Vector3(3, 1, 2), 3) - .5f, belt = Exp(-Pow((y - Belt) / .10f, 2)) * Smooth(.5f, .12f, a);
         r += .0045f * strands * (1 - ends) + rings * (.012f + .022f * ends + .016f * belt) + cracks * .015f * (1 - .6f * f) + lumps * .022f;
         // The arms sit on a swelling in the middle of each stave, with a groove around it.
-        float d = Sqrt(Pow(a * r * .63f, 2) + Pow(y - Belt, 2)); r += .042f * Exp(-Pow(d / .085f, 2)) - .012f * Exp(-Pow((d - .135f) / .025f, 2));
+        float d = Sqrt(Pow(a * r * .63f, 2) + Pow(y - Belt, 2)); r += .062f * Exp(-Pow(d / .125f, 2));
         return on * r + new Vector3(0, y, 0);
     }
     private static void Barrel(ElderFlesh to, int columns, int rows) => to.Sheet(columns, rows, true, BarrelAt, (_, v) => Spinal(Low - .02f + (High - Low + .04f) * v), (u, v, p) =>
@@ -61,7 +61,7 @@ internal static class ElderSkin
     private static void Bulb(ElderFlesh to, int columns, int rows) => to.Sheet(columns, rows, true, (u, v) =>
     {
         float way = -u * Tau, t = PI * (.22f + .78f * (1 - v)), y = Low - .075f + .165f * Cos(t), r = .205f * Sin(t); float a = way * Sides / Tau; a = Abs(a - Round(a)) * 2; var p = Out(way) * r + new Vector3(0, y, 0); r *= 1 + .16f * (1 - a) * (1 - a) - .05f * a; r += .022f * (Grain.Folds(p * new Vector3(9, 14, 9), 2) - .7f) * Sin(t); return Out(way) * r + new Vector3(0, y, 0);
-    }, (_, v) => new(Hip, 1 - .5f * v, Spine, .5f * v), (u, v, p) => Paint(Pale, .35f + .5f * v), new(1.1f, .4f));
+    }, (_, v) => new(Hip, 1 - .5f * v, Spine, .5f * v), (u, v, p) => Paint(Pale, .35f + .5f * v, 0, 1), new(1.1f, .4f));
 
     // ---- The head: a thick, puffy star.
 
@@ -132,11 +132,11 @@ internal static class ElderSkin
     private static void ArmOf(ElderFlesh to, int side, float detail)
     {
         int N(int n, int least) => Math.Max(least, (int)Round(n * detail)); int stalk = Arm + side * ArmCount, branch = stalk + StalkCount, tendril = branch + 5 * BranchCount;
-        to.Tube(stalk, StalkCount, StalkPiece, N(22, 6), N(30, 5), (u, t) => .0400f + .040f * Pow(1 - t, 3) - .004f * Sin(PI * t) + .010f * Smooth(.70f, .97f, t) + .0022f * Sin(t * 74) + .003f * (Grain.At(new(Cos(u * Tau) * 2, t * 9 + side * 5, Sin(u * Tau) * 2)) - .5f), (u, t) => Paint(Pale, .55f + .45f * Smooth(0, .3f, t), .1f, t), around: .25f);
+        to.Tube(stalk, StalkCount, StalkPiece, N(22, 6), N(30, 5), (u, t) => .0385f + .058f * Pow(1 - t, 3.4f) + .006f * Grain.Folds(new(Cos(u * Tau) * 1.2f, t * 5 + side, Sin(u * Tau) * 1.2f), 2) * (1 - .5f * t) + .010f * Smooth(.70f, .97f, t) + .0022f * Sin(t * 74) + .003f * (Grain.At(new(Cos(u * Tau) * 2, t * 9 + side * 5, Sin(u * Tau) * 2)) - .5f), (u, t) => Paint(Pale, .85f + .15f * Smooth(0, .3f, t), .1f, t), around: .25f);
         for (int b = 0; b < 5; b++)
         {
-            int seed = b + side * 5; to.Tube(branch + b * BranchCount, BranchCount, BranchPiece, N(14, 5), N(26, 4), (u, t) => float.Lerp(.0245f, .0185f, t) + .006f * Smooth(.78f, .98f, t) + .0011f * Sin(t * 70 + seed) + .0010f * Grain.At(new(u * 4, t * 12, seed)), (u, t) => Paint(Pale, .6f + .4f * Smooth(0, .4f, t), .2f, t), around: .14f);
-            for (int k = 0; k < 5; k++) { int i = b * 5 + k; to.Tube(tendril + i * TendrilCount, TendrilCount, TendrilPiece, N(9, 4), N(30, 6), (u, t) => float.Lerp(.0142f, .0030f, Pow(t, .9f)) * (1 + .075f * Sin(t * 105)), (u, t) => Paint(Pale, .7f + .3f * t, .3f + .3f * t, 1 + t), around: .07f); }
+            int seed = b + side * 5; to.Tube(branch + b * BranchCount, BranchCount, BranchPiece, N(14, 5), N(26, 4), (u, t) => float.Lerp(.0262f, .0165f, t) * (.82f + .36f * Grain.At(new(seed * 3.7f, 2, 1))) + .004f * Smooth(.78f, .98f, t) + .0011f * Sin(t * 70 + seed) + .0010f * Grain.At(new(u * 4, t * 12, seed)), (u, t) => Paint(Pale, .6f + .4f * Smooth(0, .4f, t), .2f, 1), around: .14f);
+            for (int k = 0; k < 5; k++) { int i = b * 5 + k; to.Tube(tendril + i * TendrilCount, TendrilCount, TendrilPiece, N(9, 4), N(30, 6), (u, t) => float.Lerp(.0150f, .0024f, Pow(t, .8f)) * (.78f + .44f * Grain.At(new(i * 5.3f, side * 3.1f, 4))) * (1 + .05f * Sin(t * 105)), (u, t) => Paint(Pale, .7f + .3f * t, .3f + .3f * t, 1 + t), around: .07f); }
         }
     }
 
