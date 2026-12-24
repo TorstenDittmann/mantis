@@ -1,6 +1,14 @@
 # Assets of Night Parade
 
-The surfaces grow from numbers in [the foundry](Art/foundry/README.md). There are no photographs and no scans. Whatever is not finished is still a grey box, cylinder or ball.
+Every shape that is not listed here is still a grey box, cylinder or ball.
+
+## Models and textures
+
+| What | Made by |
+| --- | --- |
+| The hunter's arms, the katana and its scabbard | [Art/blade/sculpt.cs](Art/blade/sculpt.cs), with the clay of [Oathbreaker](../Oathbreaker) and the bare hand of Madness |
+| The shared surfaces: wood, loam, lime, thatch, paper, stone, cloth, metal | [Art/foundry](Art/foundry/README.md), from numbers alone |
+| Hemp and skin | [Art/blade/skins.cs](Art/blade/skins.cs), from numbers alone |
 
 ## Sound
 

@@ -2,34 +2,71 @@ using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
-using static MantisProject.Exact;
 
 namespace MantisProject.Blade;
 
-/// <summary>Your arms and the blade.</summary>
+/// <summary>Your arms and the sword between them, as you see them. The sword is where the rules have it, and everything here that moves it more rests while it cuts.</summary>
 internal static class Arms
 {
+    private static readonly Limbs Limbs = new();
+    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(11, 7.5f, 3.6f)));
+
     public static void Draw(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
-        var h = game.Hunter;
-        Vector3 W(Vector3 p) => eye + right * p.X + up * p.Y + front * p.Z;
-        Vector3 hilt = Vector3.Lerp(h.HiltBefore, h.Hilt, canvas.Blend), point = Vector3.Normalize(Vector3.Lerp(h.PointBefore, h.Point, canvas.Blend));
-        float sway = h.Seated ? 0 : MathF.Sin(canvas.Time * 1.7f) * .004f; hilt.Y += sway;
-        Vector3 a = W(hilt), b = W(hilt + point * Hunter.Edge), way = Vector3.Normalize(b - a), low = W(hilt - point * .13f), mid = W(hilt - point * .02f);
-        var poles = new List<Instance>(); var steel = new List<Instance>();
-        void Pole(Vector3 x, Vector3 y, float r, Vector4 c) { var d = y - x; float l = d.Length(); poles.Add(new(Matrix4x4.CreateScale(r, l, r) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((x + y) / 2), c)); }
-        Pole(W(hilt - point * .17f), a + way * .06f, .017f, Canvas.Dim);
-        Pole(a + way * .055f, a + way * .068f, .045f, Canvas.Dim);
-        // The flat of the blade follows the edge, which faces where it goes.
-        var facing = Vector3.Normalize(Vector3.Cross(way, front)); if (!float.IsFinite(facing.X)) facing = right;
-        var other = Vector3.Cross(facing, way);
-        var frame = new Matrix4x4(facing.X, facing.Y, facing.Z, 0, way.X, way.Y, way.Z, 0, other.X, other.Y, other.Z, 0, 0, 0, 0, 1);
-        steel.Add(new(Matrix4x4.CreateScale(.009f, Hunter.Edge - .07f, .034f) * frame * Matrix4x4.CreateTranslation((a + way * .07f + b) / 2), Canvas.Steel));
-        foreach (var (hand, x) in new[] { (mid, .34f), (low, -.12f) })
+        var h = game.Hunter; float blend = canvas.Blend, time = canvas.Time;
+        var c = Carry.Between(h.SwordBefore, h.Sword, blend);
+        var g = h.Gait.Now; var b = h.Gait.Before;
+        float way = float.Lerp(b.Way, g.Way, blend), pace = MathF.Min(1, float.Lerp(b.Pace, g.Pace, blend) / Hunter.Run), late = float.Lerp(b.Late, g.Late, blend), low = float.Lerp(b.Low, g.Low, blend), lean = float.Lerp(b.Lean, g.Lean, blend);
+        float free = Free(h, blend), step = way * MathF.PI / (pace > .7f ? 1.35f : .85f), breath = MathF.Sin(time * 1.7f);
+        // Breath, steps and turns.
+        var move = new Vector3(.010f * pace * MathF.Sin(step) - late * .30f, .0035f * breath - .016f * pace * MathF.Abs(MathF.Sin(step)) - low * .25f - .05f * MathF.Abs(lean), .008f * pace * MathF.Cos(step * 2)) * free;
+        var turn = new Vector3(-late * .9f + .012f * pace * MathF.Sin(step) + .10f * lean, .006f * MathF.Sin(time * 1.7f - .6f) - low * .8f, 0) * free;
+        c = Carry.Upright(c with { Hilt = c.Hilt + move, Point = c.Point + turn });
+        // Steel that meets a body shudders in the hands.
+        if (h.Blows.Count > 0 && game.Tick - h.Blows[^1].Tick + blend is >= 0 and < 16 and var since)
         {
-            var elbow = eye + right * x - up * .62f + front * .12f;
-            Pole(hand, Vector3.Lerp(hand, elbow, .82f), .042f, Canvas.Skin); Pole(hand - way * .045f, hand + way * .045f, .036f, Canvas.Pale);
+            float shock = MathF.Exp(-since / 4) * (h.Blows[^1].Heavy ? 1.5f : 1), s = MathF.Sin(since * 2.4f) * shock;
+            c = Carry.Upright(new(c.Hilt + new Vector3(.004f * s, .003f * s, -.012f * shock), c.Point + new Vector3(0, .018f * s, 0) + c.Edge * (-.014f * s), c.Edge));
         }
-        canvas.Close(poles, steel);
+        // A blow that is held makes the hands tremble.
+        if (h.Act == Act.Draw && h.Heavy) c = c with { Hilt = c.Hilt + new Vector3(MathF.Sin(time * 71), MathF.Sin(time * 83), 0) * .0014f };
+        Limbs.Twist = Math.Clamp((.10f - c.Hilt.X) * 1.15f, -.45f, .55f); float lift = Math.Clamp((c.Hilt.Y + .06f) / .28f, 0, 1); Limbs.Shoulders = new(0, -.235f + .003f * breath + .10f * lift, .10f - .05f * MathF.Max(0, c.Hilt.Z - .5f) - .10f * lift);
+        Limbs.Wring = h.Act is Act.Cut || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
+        Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
+        var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
+        Limbs.Draw(canvas.Scene, c, eyes);
+        if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
+    }
+
+    /// <summary>How much of what only the picture does is shown: nothing while the blade cuts.</summary>
+    private static float Free(Hunter h, float blend) => h.Act switch { Act.Cut or Act.Down => 0, Act.Draw => MathF.Max(0, 1 - (h.Ticks + blend) / 6), Act.Recover => MathF.Min(1, (h.Ticks + blend) / 16), _ => 1 };
+
+    /// <summary>The head follows a blow a little.</summary>
+    public static float Roll(Hunter h, float blend)
+    {
+        float side = h.Way switch { Way.Right => 1, Way.Left => -1, _ => 0 } * (h.Heavy ? 1.6f : 1), t = h.Ticks + blend;
+        float cut = h.Act switch { Act.Draw => -.35f * MathF.Min(1, t / 9), Act.Cut => -.35f + 1.35f * MathF.Min(1, t / 7), Act.Recover => MathF.Exp(-t / 5), _ => 0 };
+        return side * cut * .020f + float.Lerp(h.Gait.Before.Lean, h.Gait.Now.Lean, blend) * .035f;
+    }
+    private static Vector3 Eye(Vector3 v) => new(v.X, v.Y, -v.Z);
+
+    // Iron on steel. Every spark flies on its own arc, and is as long as it is quick.
+    private static void Sparks(Scene scene, Vector3 at, in Matrix4x4 eyes, float age)
+    {
+        var all = new List<Instance>(); float t = age / 60; const float Air = 7, Down = 9;
+        for (int i = 0; i < 26; i++)
+        {
+            float A(float k) => MathF.Abs(MathF.Sin(i * 12.9898f + k * 78.233f) * 43758.547f) % 1;
+            float life = .07f + .14f * A(1); if (t > life) continue;
+            var way = Vector3.TransformNormal(new Vector3(A(2) * 2 - 1.2f, A(3) * 1.6f - .3f, -(A(4) * 1.4f - .4f)), eyes) * (1.5f + 8 * A(5) * A(5)); var from = at;
+            Vector3 At(float s) => from + way * ((1 - MathF.Exp(-Air * s)) / Air) - Vector3.UnitY * (Down * s * s);
+            // A trail of three pieces, so that it bends as it falls.
+            for (int k = 0; k < 3; k++)
+            {
+                Vector3 a = At(MathF.Max(0, t - .007f * k)), b = At(MathF.Max(0, t - .007f * (k + 1))); var d = a - b; float l = d.Length(); if (l < .0004f) continue;
+                float thin = .00105f * (1 - t / life) * (1 - .28f * k) + .00018f; all.Add(new(Matrix4x4.CreateScale(thin, l * 1.04f, thin) * Canvas.Upright(d / l) * Matrix4x4.CreateTranslation((a + b) / 2), Vector4.One));
+            }
+        }
+        if (all.Count > 0) scene.Batches.Add(new(Spark, [.. all]) { FirstPerson = true });
     }
 }

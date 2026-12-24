@@ -3,7 +3,7 @@
 // Usage: dotnet run samples/NightParade/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
-// "make": { "carvings/sheets.glb": "carvings/carve.cs" } names a file that a tool draws. It is drawn again whenever the tool has changed, and stays out of Git.
+// "make": { "carvings/sheets.glb": "carvings/carve.cs" } names a file that a tool draws. It is drawn again whenever the tool or a file that it includes has changed, and stays out of Git.
 // A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
 #:property PublishAot=false
 using System.Runtime.CompilerServices;
@@ -43,10 +43,13 @@ File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new Jso
 
 void Make(string made, string tool)
 {
-    string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(here, tool)))); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
+    string file = Path.Combine(here, made), stamp = file + ".stamp", now = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([.. Sources(Path.Combine(here, tool)).SelectMany(File.ReadAllBytes)])); if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp) == now) return;
     if (ran.Add(tool)) { using var run = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("dotnet", ["run", "-c", "Release", "--file", Path.Combine(here, tool)]))!; run.WaitForExit(); if (run.ExitCode != 0) throw new InvalidDataException($"{tool} failed."); }
     if (!File.Exists(file)) throw new InvalidDataException($"{tool} did not make {made}."); File.WriteAllText(stamp, now);
 }
+
+// A tool and the files that it includes.
+static IEnumerable<string> Sources(string tool) => File.ReadLines(tool).Where(l => l.StartsWith("#:include ", StringComparison.Ordinal)).Select(l => Path.Combine(Path.GetDirectoryName(tool)!, l[10..].Trim())).Prepend(tool);
 
 // Write Assets/packs.json from the manifest. A file that two groups share stays with what is always there.
 void Sort()
