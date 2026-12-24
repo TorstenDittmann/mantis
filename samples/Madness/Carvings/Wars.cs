@@ -10,10 +10,11 @@ namespace MantisProject;
 /// The wars. What comes from outside is made of other matter, and it closes again behind a single shot. Five of the disturbers at once undo it, so you lead
 /// four others: sing, and they fly to the points of a star. The star takes two seconds to close, and those who stand in it can be struck. In the sea it
 /// closes around the spawn, in the air around yourself, and there it makes the winged ones solid. The war is won, and what it cost is the way to the stars.
+/// The last part is in WarsGate.cs.
 /// </summary>
-internal sealed class Wars(Vector3 origin) : History(origin)
+internal sealed partial class Wars(Vector3 origin) : History(origin)
 {
-    protected override int Stages => 4;
+    protected override int Stages => 5;
 
     private sealed class Wing { public Vector3 At, Before; public int Point; public float Lit; public bool Dead, Taken; public int Daze; }
     private enum Reach { Rest, Curl, Strike, Cut }
@@ -34,7 +35,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), _ => Math.Max(2, _left) };
+        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
         Hang(world, stage switch { 0 => new(0, 14, 16), 1 => new(0, 4, 0), 2 => new(0, 30, 20), _ => new(0, 12, 0) }, 0, stage == 1 ? 1.1 : stage == 3 ? 1 : 0); _wings.Clear(); for (int i = 0; i < many; i++) _wings.Add(new() { Point = i + 1, At = world.Hero.Eye - O + new Vector3((i - 1.5f) * 3, 0, 4), Before = world.Hero.Eye - O });
         switch (stage)
         {
@@ -42,13 +43,14 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 1: for (int i = 0; i < 52; i++) _slabs.Add(new() { At = new((Chance() - .5f) * 24, 16 + i * 5.4f, (Chance() - .5f) * 24), Size = new(4 + Chance() * 5, 2 + Chance() * 3, 4 + Chance() * 5), Fall = 3 + Chance() * 4 }); world.Aim("The new land sinks, and takes them with it. Up, out of the water", O + new Vector3(0, Top, 0)); break;
             case 2: world.Aim("Others come out of the sky. A shot goes through them, unless they strike"); break;
             case 3: _winged.Add(new() { At = new(0, 34, -14), Before = new(0, 34, -14), Now = Flight.Flee, Solid = 9999 }); world.Aim("It flees to the stars. After it"); break;
+            case 4: Dusk(world); break;
         }
     }
 
     private float Thin(float height) => Math.Clamp(1 - height / Heaven, 0, 1);
     protected override void Move(World world, in PlayerCommand command)
     {
-        float high = world.Hero.Eye.Y - O.Y;
+        float high = world.Hero.Eye.Y - O.Y; if (Stage == 4) { Tread(world, command); return; }
         if (Stage == 3 && _fail >= 0) { _fallen = MathF.Min(46, _fallen + 13 * World.Dt); Swim(world, command, 3, .03f, at => new(Math.Clamp(at.X, -50, 50), MathF.Max(9, at.Y - _fallen * World.Dt), Math.Clamp(at.Z, -50, 50))); world.Hero.Roll = SinCos(Since * .031).Sin * .5f * MathF.Min(1, _fallen / 20); return; }
         // In the last stage the air gets thin, and the wings find nothing to beat against.
         if (Stage == 3) { Swim(world, command, .4f + 14 * MathF.Sqrt(Thin(high)), .035f, at => new(Math.Clamp(at.X, -50, 50), Math.Clamp(at.Y, 9, Heaven), Math.Clamp(at.Z, -50, 50))); return; }
@@ -64,6 +66,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 1: Rise(world, hero); break;
             case 2: Fly(world, hero); break;
             case 3: Leave(world, hero); break;
+            case 4: Flee(world); break;
         }
     }
 
@@ -184,7 +187,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
 
     protected override Vector3 Disturb(World world, Vector3 from, Vector3 way)
     {
-        var eye = from - O; float far = 70; int points = Points;
+        if (Stage == 4) return Spend(world, from, way); var eye = from - O; float far = 70; int points = Points;
         if (Stage == 2 && Calls && points >= 3)
         {
             // The star shines in all directions.
@@ -204,8 +207,8 @@ internal sealed class Wars(Vector3 origin) : History(origin)
         if (body != _mark) points = 1; body.Life -= points * points; body.Hit = Clock; world.Say(points > 1 ? "star" : "swallow", at, way, points / 5f, "spawn", $"{points}"); if (points > 1) { _flash = Clock; foreach (var w in _wings) w.Lit = 0; } if (body.Life > 0) return at; body.Dead = true; _mark = null; world.Say("banish", at, way, 1.4f, "spawn"); return at;
     }
 
-    public override IEnumerable<(string, string)> Prompts(World world) => Stage switch { 0 => _wave < 3 ? [("aim", "Close the star around it"), ("fire", "Cut an arm, or break it when all five points shine")] : [], 1 => [("aim", "Sing: bring back the ones who were struck")], 2 => _wave < 3 ? [("fire", "Shoot when they strike"), ("aim", "Close the star, then fire")] : [], _ => [] };
-    public override string Where(World world) => $"{base.Where(world)} wings {Alive} points {Points} city {_city:0.0} below {_below:0} {string.Join(" ", _spawn.Where(s => !s.Dead).Select(s => $"[{s.At:0} life {s.Life:0}]"))} {string.Join(" ", _winged.Where(s => !s.Dead).Select(s => $"[{s.Now} {s.At:0}]"))}";
+    public override IEnumerable<(string, string)> Prompts(World world) => Stage switch { 0 => _wave < 3 ? [("aim", "Close the star around it"), ("fire", "Cut an arm, or break it when all five points shine")] : [], 1 => [("aim", "Sing: bring back the ones who were struck")], 2 => _wave < 3 ? [("fire", "Shoot when they strike"), ("aim", "Close the star, then fire")] : [], 4 => Asks, _ => [] };
+    public override string Where(World world) => Stage == 4 ? $"{base.Where(world)} {Dusky}" : $"{base.Where(world)} wings {Alive} points {Points} city {_city:0.0} below {_below:0} {string.Join(" ", _spawn.Where(s => !s.Dead).Select(s => $"[{s.At:0} life {s.Life:0}]"))} {string.Join(" ", _winged.Where(s => !s.Dead).Select(s => $"[{s.Now} {s.At:0}]"))}";
 
     // ---- The one who plays by itself
 
@@ -224,6 +227,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
             case 2:
                 if (_winged.Where(w => !w.Dead && w.Now == Flight.Carry).OrderByDescending(w => w.At.Y).FirstOrDefault() is { } thief) return Shoot(thief.At, 1.2f, Walk.Toward(world, O + thief.At) with { MoveY = 1 }); if (_winged.Where(w => !w.Dead && w.Solid > 4 | w.Now == Flight.Dive).OrderBy(w => Length(w.At - hero)).FirstOrDefault() is { } diver && Length(diver.At - hero) < 60) return Shoot(diver.At, 1.2f, Walk.Toward(world, O + diver.At));
                 var home = new Vector3(0, 40, 0) - hero; var idle = Length(home) > 14 ? Fly(world, new Vector3(0, 46, -10), home) : Walk.Toward(world, O + (_winged.FirstOrDefault(w => !w.Dead)?.At ?? new(0, 50, -20))); return idle with { Held = PlayerButtons.Aim, Pressed = Calls && Points > Math.Max(2, Alive) && Ready && _winged.Any(w => !w.Dead) ? PlayerButtons.Fire : 0 };
+            case 4: return Shepherd(world);
             default: return _fail < 0 ? Walk.Toward(world, O + _winged[0].At) with { MoveY = 1 } : Walk.Toward(world, world.Hero.Eye + new Vector3(0, 10, -4));
         }
     }
@@ -258,6 +262,7 @@ internal sealed class Wars(Vector3 origin) : History(origin)
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        if (Stage == 4) { Night(scene, world, sight); return; }
         var stone = new List<Instance>(); var gold = new List<Instance>(); var stars = new List<Instance>(); var husks = new List<Instance>(); var vanes = new List<Instance>(); var shades = new List<Instance>(); var folds = new List<Instance>(); float blend = sight.Blend, time = Clock - 1 + blend; var hero = sight.Eye - O; float thin = Stage == 3 ? Thin(hero.Y) : 1; bool sea = Stage < 2; var whole = Matrix4x4.CreateTranslation(O);
         scene.Environment = new EnvironmentLighting(sea ? Water : Sky) { Intensity = .12f + .88f * thin }; scene.ClearColor = sea ? new(.012f, .030f, .034f, 1) : new Vector4(Vector3.Lerp(new(.006f, .008f, .013f), new(.120f, .074f, .040f), thin), 1);
         scene.Batches.Add(Living.Vault(sight.Eye, thin, sea)); if (Stage != 1)
