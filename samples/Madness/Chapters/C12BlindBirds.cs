@@ -22,7 +22,7 @@ internal sealed class BlindBirds() : Chapter(12, "birds", "Blind Birds", "Below 
         w.Play("dread", .3f); yield return w.After(2); w.Say("squawk", new(1, -3, -24), default, 1, "bird-0"); w.Speak(Lines12.Sound); var bird = w.Find<Penguin>("bird-0")!; w.Aim("Go toward the sound", bird.Feet); yield return w.Beside(bird, 4); w.Speak(Lines12.Penguin); bird.Go(.8f, w.Level.Floor(new(0, -8, -50))); w.Aim("Follow the bird", Vault + new Vector3(0, 0, 11)); yield return w.Near(Vault + new Vector3(0, 0, 11), 3);
     }
     private static IEnumerable<Func<bool>> Rotunda(World w) { w.Speak(Lines12.Vault, Lines12.Warm); w.Aim("Find the mouth of the great tunnel", Mouth); yield return w.Near(Mouth, 3); w.Play("dread", .6f); }
-    private static IEnumerable<Func<bool>> Tunnel(World w) { w.Speak(Lines12.Floor); w.Aim("Follow the tunnel down", Polished + new Vector3(0, 0, 9)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush(); }
+    private static IEnumerable<Func<bool>> Tunnel(World w) { w.Speak(Lines12.Floor); w.Aim("Follow the tunnel down", Polished + new Vector3(0, 0, 9), way: Cavern.Walk(Mouth.Z, Cavern.End)); yield return w.Near(Polished + new Vector3(0, 0, 9), 3); w.Speak(Lines12.Carvings); yield return w.Hush(); }
     private static IEnumerable<Func<bool>> Near(World w)
     {
         // It passes from one side passage into another while the two stand in a niche with their torches out.

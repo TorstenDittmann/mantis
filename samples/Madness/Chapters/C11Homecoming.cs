@@ -12,7 +12,7 @@ internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. 
     // First the camp, then the city from another side, far to the east of it, where the air still carries. Each part has ground of its own.
     private static readonly Vector3 City = new(2000, 300, 0);
     public override Beat[] Beats { get; } = [new("wake", new(-14, 0, -23), 2.6f, Wake, "home.awake"), new("flight", new(-30, 0, -40), 0, Flight, "home.flown"), new("home", City + new Vector3(0, 0, 40), 0, Home, "home.dead")];
-    public override Place[] Places() => [new CampGround(), new Rough((world, level) =>
+    public override Place[] Places() => [new CampGround(), new Menagerie("oldone"), new Rough((world, level) =>
     {
         level.Stub(City + new Vector3(-60, -1, -117.8f), City + new Vector3(60, 0, 60), Stuff.Ice); for (int i = 0; i < 14; i++) { float x = i % 2 == 0 ? -18 : 18, z = 30 - i / 2 * 22; level.Stub(City + new Vector3(x - 11, 0, z - 9), City + new Vector3(x + 11, 14 + i * 7 % 23, z + 9), Stuff.Stone); }
         level.Tunnel(City + new Vector3(0, 0, -118), City + new Vector3(0, -14, -176), 4.6f, 4.6f, Stuff.Stone, Stuff.Stone);

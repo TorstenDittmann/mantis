@@ -34,7 +34,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
         {
             foreach (var room in halls.Rooms) level.Zones.Add(new(room.Name, room.Low - Vector3.One, room.Top + Vector3.One, room.Name == "school" ? "vault" : room.Name.StartsWith("room") ? "hall" : "tunnel") { Shelter = 1 });
             for (int i = 0; i < 12; i++) { float x = i % 2 == 0 ? -16 : 16, z = -82 - i / 2 * 10; level.Stub(new(x - 1.2f, -9, z - 1.2f), new(x + 1.2f, 9.3f, z + 1.2f), Stuff.Stone); }
-        })];
+        }), new Memory()];
     }
     public override void Set(World world) { world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1.4f, .5f, 1)))).Follow(() => world.Hero.Feet, 2.4f)).Lit = true; }
     private static IEnumerable<Func<bool>> Room(World w, int i)

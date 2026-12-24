@@ -2,30 +2,127 @@ using System.Numerics;
 
 namespace MantisProject;
 
-/// <summary>Chapter 13, by Shoggoth, with Deep. Four bodies without heads, a mist, a voice. Run.</summary>
+/// <summary>
+/// Chapter 13, by Shoggoth, with Deep. Four bodies without heads, a mist, a voice. Then the chase, and each part of it asks for something else: run and
+/// dodge, read the walls, be quiet among the birds, bring down the roof, and hold the light.
+/// </summary>
 internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the city. 26 January 1931")
 {
-    public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 4, Mist = .45f };
+    public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 4, Mist = .3f };
     public override string[] Packs => ["deep", "c12"];
 
-    private static readonly Vector3 Bodies = BlindBirds.Polished + new Vector3(0, -5, -80);
-    public override Beat[] Beats { get; } = [new("four", BlindBirds.Polished + new Vector3(0, -.3f, -24), 0, Four, "chase.four"), new("run", Bodies + new Vector3(0, 0, 4), 3.14f, Run, "chase.birds"), new("light", BlindBirds.Polished + new Vector3(0, 0, 6), 3.14f, Light, "chase.away")];
-    public override Place[] Places() => [new DeepWay(cut: true), new Rough((_, level) => { var p = BlindBirds.Polished; level.Tunnel(p + new Vector3(0, 0, -19.2f), p + new Vector3(0, -8, -120), 4.6f, 4.6f, Stuff.Polished); level.Zones.Add(new("abyss", p + new Vector3(-4, -10, -121), p + new Vector3(4, 6, -19.4f), "tunnel") { Shelter = 1, Warmer = 14 }); })];
+    private static readonly Vector3 P = BlindBirds.Polished; private const float Dead = 78, Side = 41, North = 3.14159f;
+    private static Path Down => Burrows.Down; private static Path Round => Burrows.Round; private static Path Home => Burrows.Home; private static Path Out => Burrows.Out;
+    public override Beat[] Beats { get; } =
+    [
+        new("four", P + new Vector3(0, 0, -5), 0, Four, "chase.four"), new("run", Down.At(Dead - 3), North, Run, "chase.run"), new("signs", Round.At(Round.Length - 7), -.8f, Signs, "chase.signs"),
+        new("birds", Home.At(Home.Length - 5), North, Birds, "chase.birds"), new("roof", Out.At(3), North, Roof, "chase.roof"), new("light", Out.At(Burrows.Arches[2] + 3), 0, Light, "chase.away"),
+    ];
+    public override Place[] Places() => [new Burrows(), new Chase()];
+
     public override void Set(World world)
     {
-        world.Hero.Lit = true; world.Hero.Held = "torch"; ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(1, .5f, world.Facts.Contains("chase.four") ? 2 : 1))))).Lit = true;
-        for (int i = 0; i < 4; i++) world.Bring(new OldOne($"dead-{i}", world.Level.Floor(Bodies + new Vector3(i % 2 * 1.8f - .9f, 1, -4 - i * 1.4f)), i).Act("headless")); for (int i = 0; i < 9; i++) world.Bring(new Penguin($"bird-{i}", BlindBirds.Polished + new Vector3(i * 5 % 11 - 5, 0, i * 7 % 17 - 8), i, true));
+        world.Hero.Lit = true; world.Hero.Held = "torch"; world.Arms.Give(Weapon.Revolver, 18); world.Arms.Give(Weapon.Flare, 4);
+        ((Person)world.Bring(new Person("danforth", world.Level.Floor(world.Beat.Feet + new Vector3(.9f, .5f, 0))))).Lit = true;
+        for (int i = 0; i < 4; i++) { var at = Down.At(Dead + 1.5f + i * 1.7f) + Down.Right(Dead) * (i % 2 * 2.2f - 1.1f); world.Bring(new OldOne($"dead-{i}", world.Level.Floor(at + new Vector3(0, .5f, 0)), i * 1.9f).Act("headless")); }
     }
-    private static IEnumerable<Func<bool>> Four(World w) { w.Find<Person>("danforth")!.Follow(() => w.Hero.Feet, 2); w.Play("dread", .6f); w.Aim("Go on, slowly", Bodies); yield return w.Near(Bodies, 3); w.Play("wrong", 1); w.Speak(Lines13.Four, Lines13.Slime); yield return w.Hush(); }
+
+    private static Person Danforth(World w) => w.Find<Person>("danforth")!;
+
+    // ---- What Danforth does while they run
+
+    private int _down;
+    /// <summary>He runs a few steps ahead on a path, and waits for nobody but the player.</summary>
+    private void Lead(World w, Path path, float ahead)
+    {
+        if (_down > 0) return; var he = Danforth(w); float s = path.Near(he.Feet).S, me = path.Near(w.Hero.Feet).S; he.Go(Math.Clamp(4.2f + (me + ahead - s) * .7f, .5f, 6), Chase.Along(path, s, MathF.Min(path.Length, s + 7), 2));
+    }
+    /// <summary>He falls. Whoever leaves him there loses him.</summary>
+    private void Trip(World w)
+    {
+        var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth");
+        w.Level.Add(new("friend", he.Feet + new Vector3(0, .6f, 0), "Pull him up", x => { _down = 0; he.Act(null); x.Say("pull", he.Head, who: "danforth"); }) { Hold = .35f, Grip = "pull", Reach = 2.8f });
+    }
+    private Path? _lead; private float _ahead; private Func<World, bool>? _each;
+    public override void Tick(World w)
+    {
+        if (_lead != null) Lead(w, _lead, _ahead); _each?.Invoke(w);
+        for (int i = 0; i < w.Beings.Count; i++) if (w.Beings[i] is Shoggoth it) { if (it.Caught(w)) w.Lose("caught"); else if (_down > 0 && it.Foe && Exact.Length(it.Feet - Danforth(w).Feet) < 2.6f) w.Lose("danforth"); }
+    }
+    private static Tekelili Me(World w) => (Tekelili)w.Chapter;
+    /// <summary>The one that hunts them: the same as in the beat before, or a new one after a fall.</summary>
+    private static Shoggoth It(World w, Vector3 at, float yaw, bool anew = false)
+    {
+        var it = w.Find<Shoggoth>("it"); if (it != null && !anew) return it; if (it != null) w.Beings.Remove(it); return (Shoggoth)w.Bring(new Shoggoth("it", at, yaw));
+    }
+
+    // ---- The beats
+
+    private static IEnumerable<Func<bool>> Four(World w)
+    {
+        var he = Danforth(w); he.Follow(() => w.Hero.Feet, 2); w.Play("dread", .6f); w.Aim("Go down, slowly", Down.At(Dead - 2), way: Chase.Along(Down, 4, Dead - 4)); yield return w.Near(Down.At(12), 4);
+        // Something has frightened the birds. They run up past the two and do not care about them.
+        for (int i = 0; i < 4; i++) { var bird = w.Bring(new Penguin($"flees-{i}", Down.At(40 + i * 2.5f) + Down.Right(40) * (i % 3 - 1) * 1.3f, 3, true)); bird.Go(3.4f, Chase.Along(Down, 38, 0, 5)); if (i % 2 == 0) w.Say("squawk", bird.Head, default, 1, bird.Id); }
+        yield return w.Near(Down.At(30), 4); w.Say("squawk", Down.At(20), default, 1, "flees-1"); yield return w.Near(Down.At(48), 4); w.Say("breath", Down.At(Down.Length - 4), -Down.Way(100), 1, "it"); w.Play("dread", .8f);
+        yield return w.Near(Down.At(Dead - 2), 4); w.Play("wrong", 1); var body = w.Find<OldOne>("dead-0")!; w.Level.Add(new("neck", body.Feet + new Vector3(0, .5f, 0), "Hold the light to it") { Hold = .7f, Reach = 3 }); w.Speak(Lines13.Four); w.Aim("Look at them", handle: "neck"); yield return w.Done("neck");
+        var wall = Down.At(Dead + 4) + Down.Right(Dead + 4) * 2.1f + new Vector3(0, 1.5f, 0); w.Level.Add(new("dots", wall, "Hold the light to the wall") { Hold = .7f, Reach = 3 }); w.Speak(Lines13.Slime); w.Aim("What is on the wall?", handle: "dots"); yield return w.Done("dots"); yield return w.Hush();
+        // It answers him.
+        var it = It(w, Down.At(Down.Length - 2), North); it.Go(2.2f, Chase.Along(Down, Down.Length - 2, Dead, 3)); w.Say("piping", it.Feet, default, 2, "it"); w.Blow(w.Air with { Mist = .5f }, 5); w.Speak(Lines13.Voice); w.Play("shoggoth", 1);
+        he.Stop().Act("frozen"); w.Level.Add(new("friend", he.Head, "Take his arm") { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Get him away from here", handle: "friend"); yield return () => { if (Exact.Length(it.Feet - w.Hero.Feet) < 5) w.Lose("caught"); return w.Done("friend")(); };
+    }
+
     private static IEnumerable<Func<bool>> Run(World w)
     {
-        var it = (Shoggoth)w.Bring(new Shoggoth("it", BlindBirds.Polished + new Vector3(0, -8, -118), 3.14f)); w.Say("piping", it.Feet, default, 2, "it"); w.Speak(Lines13.Voice); w.Play("shoggoth", 1); yield return w.After(2); var cave = BlindBirds.Polished + new Vector3(0, 0, -7); w.Find<Person>("danforth")!.Go(4.1f, cave, cave + new Vector3(0, 0, 16)); it.Act("hunt").Follow(() => w.Hero.Feet, .5f, 3.7f); w.Aim("Run", cave);
-        yield return () => { if (it.Caught(w)) w.Lose("caught"); return w.Near(cave, 3)(); };
+        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .4f }, 0); var it = It(w, Down.At(Dead + 16), North); it.Chase(Chase.Along(Down, Down.Near(it.Feet).S, Dead - 3, 2)); (me._lead, me._ahead) = (Down.Back(), 4); w.Speak(Lines13.Hurt);
+        w.Aim("Run", Down.At(6), way: Chase.Along(Down, Dead - 5, 8)); yield return () => Down.Near(w.Hero.Feet).S < Side + 13;
+        // Something comes down the way back, too. There is a hole in the wall.
+        var other = (Shoggoth)w.Bring(new Shoggoth("other", Down.At(12), 0)); other.Go(4.6f, Chase.Along(Down, 12, Side - 7, 2)); w.Say("piping", other.Feet, default, 2, "other"); (me._lead, me._ahead) = (Round, 5); w.Aim("Not back! Through the hole", Round.At(Round.Length - 5), way: [Round.At(1), .. Chase.Along(Round, 2, Round.Length - 6)]);
+        (float At, string Kind)[] arms = [(24, "low"), (39, "high"), (54, "left"), (74, "right"), (86, "low"), (92, "high"), (106, "left"), (112, "right"), (128, "high"), (134, "low")]; foreach (var (at, kind) in arms) Chase.Bar(w, Round, at, kind);
+        yield return () => { if (Exact.Length(other.Feet - w.Hero.Feet) < 3) w.Lose("caught"); return Round.Near(w.Hero.Feet) is { S: > 14, Off: < 3 }; }; w.Beings.Remove(other);
+        yield return () => Round.Near(w.Hero.Feet).S > 60; me.Trip(w);
+        // From here on the arms wait longer before they show themselves.
+        yield return () => Round.Near(w.Hero.Feet).S > 82; Chase.Of(w).Early = 7.2f; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Round.At(Round.Length - 6), 3);
     }
+
+    private static IEnumerable<Func<bool>> Signs(World w)
+    {
+        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
+        for (int i = 0; i < Burrows.Wrong.Length; i++) { var path = Burrows.Wrong[i]; Chase.Bar(w, path, path.Length * .4f, i % 2 == 0 ? "low" : "high"); Chase.Bar(w, path, path.Length * .66f, i % 2 == 0 ? "left" : "right"); }
+        w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
+    }
+
+    private static IEnumerable<Func<bool>> Birds(World w)
+    {
+        // The light goes down, and the birds in the mist hide their steps. Whoever is loud is found.
+        var me = Me(w); (me._lead, me._down) = (null, 0); w.Be(new Flee(true)); w.Blow(w.Air with { Mist = .62f }, 1); w.Speak(Lines13.Birds); w.Play("dread", 1); Danforth(w).Follow(() => w.Hero.Feet, 1.2f, 3);
+        for (int k = 0; k < 9; k++)
+        {
+            int i = k; var bird = w.Bring(new Penguin($"bird-{i}", w.Level.Floor(P + new Vector3(i * 5 % 11 - 5, 1, i * 7 % 17 - 8)), i, true)); Handle? hand = null;
+            hand = w.Level.Add(new($"push-{i}", bird.Feet, "Push it", x => { var way = Exact.Direction(x.Hero.Yaw, 0); bird.Go(2.8f, bird.Feet + way * 4, P + new Vector3(way.X > 0 ? 5.5f : -5.5f, 0, way.Z > 0 ? 8 : -9)); x.Say("squawk", bird.Head, way, 1, bird.Id); }) { Again = true, Reach = 1.9f }); bird.Face(() => { hand!.At = bird.Feet + new Vector3(0, 1.2f, 0); return P; });
+        }
+        var chase = Chase.Of(w); me._each = x => { for (int i = 0; i < 9; i++) if (x.Level.Handle($"push-{i}") is { } hand && x.Find<Penguin>($"bird-{i}") is { } bird) { hand.At = bird.Feet + new Vector3(0, 1.2f, 0); if (!bird.Arrived && x.Tick % 50 == i) x.Say("squawk", bird.Head, default, .7f, bird.Id); } return true; };
+        w.Aim("Put out the light. The way out is not polished", Out.At(6), way: [P + new Vector3(6, 0, -5), P + new Vector3(6, 0, 4), P + new Vector3(1, 0, 9)]); var it = It(w, Home.At(Home.Length - 24), North).Rest(); w.Say("piping", it.Feet, default, 1, "it"); yield return w.After(3); it.Go(2.6f, Chase.Along(Home, Home.Near(it.Feet).S, Home.Length, 2));
+        yield return () => it.Arrived; chase.Prowls = it; yield return w.Near(Out.At(6), 2.5f); chase.Prowls = null;
+    }
+
+    private static IEnumerable<Func<bool>> Roof(World w)
+    {
+        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); w.Speak(Lines13.Roof);
+        for (int i = 0; i < 3 && chase.Shut < 0; i++)
+        {
+            int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
+            w.Aim("Away from it!", Out.At(s + 14), way: Chase.Along(Out, s, s + 12)); int since = w.Tick; yield return () => chase.Shut >= 0 || w.Tick - since > Chase.Fuse * 60 + 30 || Out.Near(w.Hero.Feet).S > s + 15;
+        }
+        w.Aim("On, up to the vault", Out.At(Burrows.Arches[2] + 4), way: Chase.Along(Out, Out.Near(w.Hero.Feet).S, Burrows.Arches[2] + 2)); yield return () => Out.Near(w.Hero.Feet).S > Burrows.Arches[2] + 2;
+    }
+
     private static IEnumerable<Func<bool>> Light(World w)
     {
-        // Both torches full on it, for a breath, and you see it. Then up, through the birds.
-        var it = (Shoggoth)w.Bring(new Shoggoth("it", BlindBirds.Polished + new Vector3(0, -2.5f, -34), 3.14f)); it.Act("hunt").Go(2.4f, BlindBirds.Polished + new Vector3(0, 0, -13)); var mouth = BlindBirds.Mouth; w.Find<Person>("danforth")!.Go(4.1f, [.. Cavern.Walk(Cavern.End, mouth.Z), mouth + new Vector3(0, 0, 10)]); w.Speak(Lines13.Subway); w.Aim("Up, to the vault", mouth); it.Follow(() => w.Hero.Feet, .5f, 3.3f);
-        yield return () => { if (it.Caught(w)) w.Lose("caught"); return w.Near(mouth, 4)(); }; w.Beings.Remove(it); w.Rest(); w.Play("grief", .3f); yield return w.Hush();
+        // It is quiet for a breath. Then it comes, and there is nothing left but the light.
+        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var it = It(w, Out.At(s - 22), North, true); it.Go(2.8f, Chase.Along(Out, s - 22, s - 6, 2)); w.Say("piping", it.Feet, default, 2, "it");
+        w.Level.Add(new("friend", he.Head, "Make him look", x => he.Act("shine").Face(() => it.Feet)) { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Both torches on it", handle: "friend"); int since = w.Tick; yield return () => w.Done("friend")() || w.Tick - since > 420; bool both = w.Done("friend")(); w.Level.Handles.RemoveAll(h => h.Id == "friend");
+        w.Speak(Lines13.Torches); it.Stop(); var dazzle = new Dazzle(it, both); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;
+        w.Say("burst", it.Head, default, 3, "it"); it.Act("burst"); w.Be(new Flee()); w.Speak(Lines13.Look, Lines13.Subway); w.Aim("Run", BlindBirds.Mouth + new Vector3(0, 0, 9), way: Chase.Along(Out, s + 4, Out.Length - 6)); (me._lead, me._ahead) = (Out, 4); it.Chase(Out.At(s)); it.Paces = (3.4f, 4.2f, 5.5f); it.Hold(w, 3.5f, "light");
+        yield return w.Near(BlindBirds.Mouth, 3); w.Beings.Remove(it); me._lead = null; w.Rest(); w.Play("grief", .3f); yield return w.Hush();
     }
 }

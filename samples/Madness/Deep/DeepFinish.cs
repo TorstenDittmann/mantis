@@ -4,7 +4,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>What the places below the ice are made of. Photographs from Poly Haven under Art/deep/stone.glsl.</summary>
-internal static class Finish
+internal static class DeepFinish
 {
     /// <summary>A photographed surface: colour, and the slope in red and green with the height in blue. There are "stone", "rock", "debris" and "grit".</summary>
     public static (TextureMap Color, TextureMap Data) Picture(string name)

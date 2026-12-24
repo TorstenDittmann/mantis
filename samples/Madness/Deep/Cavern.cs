@@ -142,15 +142,15 @@ internal sealed class Cavern : Place
             var (a, b, c, d) = Wedge(z, i); var deep = new Vector3(0, 0, -.9f); float slip = walls.Next(-.02f, .02f); Side(b, a, a + deep, b + deep); Side(a, b, c, d); Side(b + deep, a + deep, d + deep, c + deep);
             void Side(Vector3 p, Vector3 q, Vector3 r, Vector3 s) { var right = Vector3.Normalize(q - p); var up = Vector3.Normalize(s - p - right * Vector3.Dot(s - p, right)); Vector2 On(Vector3 v) => new(Vector3.Dot(v - p, right), Vector3.Dot(v - p, up)); walls.Stone(new Face(p, right, up), [On(p), On(q), On(r), On(s)], tone * 1.04f, slip, 2, .014f, .05f); }
         }
-        if (walls.Mesh(Finish.Stone(new(0, .75f, .25f, 0), .1f)) is { } w) _drawn.Add(new(w, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining", StaticTransforms = true }); if (floor.Mesh(Finish.Stone(new(0, .3f, 0, 0), 0, .85f)) is { } f) _drawn.Add(new(f, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining-floor", StaticTransforms = true }); yield return .2f;
+        if (walls.Mesh(DeepFinish.Stone(new(0, .75f, .25f, 0), .1f)) is { } w) _drawn.Add(new(w, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining", StaticTransforms = true }); if (floor.Mesh(DeepFinish.Stone(new(0, .3f, 0, 0), 0, .85f)) is { } f) _drawn.Add(new(f, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "lining-floor", StaticTransforms = true }); yield return .2f;
         // Only the pieces that hold a wall, a few at a time.
         float size = _rock.ChunkSize; float reach = 8 + Reach; var near = new List<GroundChunk>(); for (float z = P.Z - 12 - reach; z < M.Z + size; z += size) for (float y = P.Y - 4; y < M.Y + 9; y += size) for (float x = -8 - reach; x < 8 + reach; x += size) { var at = new Vector3(x, y, z); if (at.Z > End + 10 && MathF.Abs(x) > 12) continue; near.Add(_rock.ChunkAt(at)); }
         yield return .25f; int done = 0; var clock = System.Diagnostics.Stopwatch.StartNew(); foreach (var chunk in near) { done++; if (!Near(_rock.BoxOf(chunk).Center, size * 1.05f)) continue; _rock.Load(chunk); if (clock.ElapsedMilliseconds > 14) { yield return .25f + .7f * done / near.Count; clock.Restart(); } }
-        _look = new(_rock, m => m switch { 1 => new(.5f, 0, 0, 1), 2 => new(1, 0, 0, 1), 3 => new(0, 1, 0, 1), _ => new(0, 0, 0, 1) }) { Shading = Finish.Rock(new(0, .7f, .2f, 0), bright: 1.55f) };
+        _look = new(_rock, m => m switch { 1 => new(.5f, 0, 0, 1), 2 => new(1, 0, 0, 1), 3 => new(0, 1, 0, 1), _ => new(0, 0, 0, 1) }) { Shading = DeepFinish.Rock(new(0, .7f, .2f, 0), bright: 1.55f) };
     }
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => Finish.Stone(new(0, .6f, .3f, 0), 0, 0, "rock")); _look.AppendVisible(scene, 1920, 1080);
+        if (_look == null || sight.Eye.Z > M.Z + 34) return; foreach (var batch in _drawn) scene.Batches.Add(batch); Rubble.Draw(scene, () => DeepFinish.Stone(new(0, .6f, .3f, 0), 0, 0, "rock")); _look.AppendVisible(scene, 1920, 1080);
     }
 }

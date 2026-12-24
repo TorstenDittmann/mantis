@@ -149,8 +149,8 @@ internal sealed class Halls : Place
     public override IEnumerable<float> Load(World world)
     {
         float done = 0; foreach (var room in Rooms) { foreach (var batch in Dress(room)) { if (batch is { } b) _drawn.Add((room, b)); yield return done / Rooms.Count; } done++; }
-        foreach (var way in _ways) { var mason = new Mason(way.A.Seed * 31 + _drawn.Count); Jamb(mason, way.A, way.GapA, way.B, way.GapB, way.Mood); if (mason.Mesh(Finish.Stone(way.Mood.Look, way.Mood.Grit)) is { } mesh) { _drawn.Add((way.A, Still(mesh, "door"))); } yield return 1; }
-        foreach (var panel in Panels.Values) { var mason = new Mason(7); Flat(mason, panel); panel.Batch = Still(mason.Mesh(Relief(("story", 0, panel.Wide, panel.History)) ?? Finish.Stone(panel.Room.Mood.Look))!, "history-" + panel.History); yield return 1; }
+        foreach (var way in _ways) { var mason = new Mason(way.A.Seed * 31 + _drawn.Count); Jamb(mason, way.A, way.GapA, way.B, way.GapB, way.Mood); if (mason.Mesh(DeepFinish.Stone(way.Mood.Look, way.Mood.Grit)) is { } mesh) { _drawn.Add((way.A, Still(mesh, "door"))); } yield return 1; }
+        foreach (var panel in Panels.Values) { var mason = new Mason(7); Flat(mason, panel); panel.Batch = Still(mason.Mesh(Relief(("story", 0, panel.Wide, panel.History)) ?? DeepFinish.Stone(panel.Room.Mood.Look))!, "history-" + panel.History); yield return 1; }
     }
     private static Batch Still(Mesh mesh, string id) => new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
     // Carvings puts its material here.
@@ -158,7 +158,7 @@ internal sealed class Halls : Place
 
     private static IEnumerable<Batch?> Dress(Room room)
     {
-        var mood = room.Mood; var mason = new Mason(room.Seed * 7919 + 13); var plain = Finish.Stone(mood.Look with { W = 0 }, mood.Grit);
+        var mood = room.Mood; var mason = new Mason(room.Seed * 7919 + 13); var plain = DeepFinish.Stone(mood.Look with { W = 0 }, mood.Grit);
         // The foot, then course after course. A carved course runs round the whole room as one strip.
         for (int wall = 0; wall < room.Floor.Length; wall++) Course(mason, room, wall, 0, Foot, mood.Tone * .92f, .03f, 0, false); yield return null;
         float top = room.High - (room.Roofed ? room.Corbel * .9f : 0); int courses = Math.Max(0, (int)((top - Foot) / Band + .02f));
@@ -182,7 +182,7 @@ internal sealed class Halls : Place
         if (mason.Mesh(plain) is { } walls) yield return Still(walls, "walls");
         var ground = new Mason(room.Seed * 101 + 5); var outline = room.Floor.Select(p => new Vector2(p.X - room.Floor[0].X, room.Floor[0].Z - p.Z)).Reverse().ToArray(); var level = new Face(room.Floor[0], Vector3.UnitX + new Vector3(0, Slope(room.Floor, Vector3.UnitX).Y, 0), -Slope(room.Floor, Vector3.UnitZ));
         if (room.Ribbed) Ribs(ground, room); else ground.Pave(level, outline, 1.55f, mood.Tone * .95f, 1.4f, .016f, room.Seed * .37f, p => Mason.Noise(p * .9f + new Vector2(room.Seed)) * .03f);
-        yield return ground.Mesh(Finish.Stone(mood.Look, mood.Grit)) is { } floor ? Still(floor, "floor") : null;
+        yield return ground.Mesh(DeepFinish.Stone(mood.Look, mood.Grit)) is { } floor ? Still(floor, "floor") : null;
     }
     // One metre along an axis on the plane of these corners.
     private static Vector3 Slope(Vector3[] corners, Vector3 axis) { var n = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[^1] - corners[0])); return axis - Vector3.UnitY * (Vector3.Dot(axis, n) / n.Y); }
@@ -247,7 +247,7 @@ internal sealed class Halls : Place
 
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        Bounce(world, sight); Rubble.Draw(scene, () => Finish.Stone(new(.25f, .2f, .8f, 0), .15f));
+        Bounce(world, sight); Rubble.Draw(scene, () => DeepFinish.Stone(new(.25f, .2f, .8f, 0), .15f));
         foreach (var (_, batch) in _drawn) scene.Batches.Add(batch); foreach (var panel in Panels.Values) if (!panel.Hidden && panel.Batch is { } batch) scene.Batches.Add(batch);
     }
 }
