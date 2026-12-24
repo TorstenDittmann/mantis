@@ -151,6 +151,8 @@ public partial class GpuHost : IDisposable
         public double? OcclusionMs { get; init; }
         /// <summary>The accumulation layer and the resolve function, null when absent.</summary>
         public double? AccumulationMs { get; init; }
+        /// <summary>Sorting and drawing captured scenes, null when absent.</summary>
+        public double? SplatsMs { get; init; }
     }
     public RenderPlan LastPlan { get; private set; } = RenderGraph.ForScene(new Scene());
     public bool LastFrameLit { get; private set; }
@@ -253,7 +255,7 @@ public partial class GpuHost : IDisposable
     {
         double upload = 0, color = 0;
         double? shadow = null, overlay = null, transparent = null, post = null, depthPass = null, views = null,
-            atmosphere = null, motion = null, occlusion = null, accumulation = null;
+            atmosphere = null, motion = null, occlusion = null, accumulation = null, splats = null;
         _cascades.Update(scene, fitCamera);
         for (int i = 0; i < _cascades.Count; i++)
             _sunLods[i] = LodProjection.Create(_cascades.Matrix(i), _cascades.Resolution, _cascades.Resolution,
@@ -266,6 +268,7 @@ public partial class GpuHost : IDisposable
         if (_motion == 0) MotionInDepthPass = false;
         PrepareAtmosphere(scene);
         PrepareAccumulation(plan);
+        PrepareSplats(plan);
         if (plan.Has(FrameStage.Shadow)) PrepareSunMap(plan, scene);
         if (_cascades.Count == 0 && (_staticMap != 0 || _seenCasters.Count != 0)) ReleaseStaticCascades();
         PrepareReflections(plan, scene);
@@ -343,11 +346,18 @@ public partial class GpuHost : IDisposable
                         depthPass = Elapsed(begin);
                         break;
                     case FrameStage.Opaque:
-                        Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0,
+                        bool more = plan.Has(FrameStage.Splats);
+                        Render(commands, scene, RenderPass.Color, more || plan.Has(FrameStage.Transparent), !more && _refractionColor != 0,
                             keepDepth: opaqueDepth || shapes);
-                        if (opaqueDepth) KeepSceneDepth(commands);
-                        if (shapes) KeepDepth(commands, _shapeDepth);
+                        if (opaqueDepth && !more) KeepSceneDepth(commands);
+                        if (shapes && !more) KeepDepth(commands, _shapeDepth);
                         color = Elapsed(begin);
+                        break;
+                    case FrameStage.Splats:
+                        DrawSplats(commands, scene, plan);
+                        if (plan.Produces(FrameResource.SceneDepth)) KeepSceneDepth(commands);
+                        if (shapes) KeepDepth(commands, _shapeDepth);
+                        splats = Elapsed(begin);
                         break;
                     case FrameStage.Transparent:
                         Render(commands, scene, RenderPass.Transparent);
@@ -367,6 +377,7 @@ public partial class GpuHost : IDisposable
                         break;
                     case FrameStage.Motion:
                         if (!MotionInDepthPass) DrawMotion(commands, scene);
+                        if (plan.Has(FrameStage.Splats)) DrawSplatMotion(commands, scene);
                         motion = Elapsed(begin);
                         break;
                     case FrameStage.Occlusion:
@@ -501,7 +512,8 @@ public partial class GpuHost : IDisposable
                 waitMs, upload, shadow, color, overlay)
                 {
                     TransparentMs = transparent, PostProcessMs = post, DepthMs = depthPass, ViewsMs = views,
-                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
+                    AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation,
+                    SplatsMs = splats
                 };
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
         }
@@ -1025,6 +1037,7 @@ public partial class GpuHost : IDisposable
             ReleaseViews();
             ReleaseScreens();
             ReleaseAccumulation();
+            ReleaseSplats(pipelines: true);
             ReleaseDebugShapes(pipeline: true);
             ReleaseCanvas(pipelines: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);

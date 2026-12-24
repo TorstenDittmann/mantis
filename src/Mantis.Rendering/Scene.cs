@@ -452,6 +452,29 @@ public sealed class Scene
         get;
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 1;
+    /// <summary>
+    /// Captured scenes made of Gaussian splats, at most <see cref="SplatInstance.Limit"/>. They need Lighting and a
+    /// perspective camera, keep the light they were captured in, and hide and are hidden by meshes. Camera views do not
+    /// show them. See docs/splats.md.
+    /// </summary>
+    public List<SplatInstance> Splats { get; } = [];
+    /// <summary>Allowed error of coarser splats in render pixels. Zero always selects the finest ones.</summary>
+    public float SplatPixelError
+    {
+        get;
+        set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1;
+    /// <summary>
+    /// Most splats to draw in a frame, from 65,536 to 4,194,304. A view with more of them allows a larger error until they
+    /// fit, so the whole picture gets softer rather than losing a part.
+    /// </summary>
+    public int SplatBudget
+    {
+        get;
+        set => field = value is >= 65536 and <= 1 << 22 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1_500_000;
+    internal bool HidesSplats { get; set; }
+    internal bool DrawsSplats => Splats.Count != 0 && !HidesSplats;
     /// <summary>Optional diffuse and specular illumination. A null environment retains constant ambient light.</summary>
     public EnvironmentLighting? Environment { get; set; }
     /// <summary>

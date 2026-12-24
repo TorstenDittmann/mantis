@@ -99,6 +99,7 @@ public partial class GpuHost
             Pass(json, "motion", FrameStage.Motion, t.MotionMs);
             Pass(json, "views", FrameStage.Views, t.ViewsMs);
             Pass(json, "color", FrameStage.Opaque, t.ColorMs);
+            Pass(json, "splats", FrameStage.Splats, t.SplatsMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
             Pass(json, "accumulation", FrameStage.Accumulate, t.AccumulationMs);
             Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
@@ -136,6 +137,15 @@ public partial class GpuHost
                 json.WriteNumber("objects", objects);
                 json.WriteNumber("triangles", triangles);
                 json.WriteNumber("bytes", LiveLightBytes);
+                json.WriteEndObject();
+            }
+            if (LastPlan.Has(FrameStage.Splats))
+            {
+                json.WriteStartObject("splats");
+                json.WriteNumber("drawn", SplatsDrawn);
+                json.WriteNumber("resident", SplatsResident);
+                json.WriteNumber("pixelError", SplatPixelError);
+                json.WriteNumber("bytes", SplatBytes);
                 json.WriteEndObject();
             }
             json.WriteStartArray("effects");

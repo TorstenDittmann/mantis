@@ -148,6 +148,8 @@ public static class RenderDebug
             DepthOfField = scene.DepthOfField,
             MotionBlur = scene.MotionBlur,
         };
+        // A splat has a color and nothing else that a debug view could show.
+        scene.HidesSplats = true;
         scene.Bloom = null;
         scene.AutoExposure = null;
         scene.Grading = null;
@@ -174,6 +176,7 @@ public static class RenderDebug
 
         public void Restore(Scene scene)
         {
+            scene.HidesSplats = false;
             scene.AutoExposure = AutoExposure;
             scene.Grading = Grading;
             scene.DepthOfField = DepthOfField;
