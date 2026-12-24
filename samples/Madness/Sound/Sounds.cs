@@ -16,6 +16,8 @@ internal sealed record Sound(string Family, float Volume = 1, float Near = 3, fl
     public float After { get; init; }
     /// <summary>Seconds in which the same source does not make it again.</summary>
     public float Rest { get; init; }
+    /// <summary>The rest counts for all who make it, not for each.</summary>
+    public bool Alone { get; init; }
     public int Priority { get; init; }
     /// <summary>It is at the ear, such as the player's own hands.</summary>
     public bool Close { get; init; }
@@ -32,17 +34,17 @@ internal sealed record Sound(string Family, float Volume = 1, float Near = 3, fl
 
 /// <summary>
 /// Which recordings belong to which cue. The most exact entry counts: "hurt@dog" is a dog that is hurt, "shot:revolver" a shot of a revolver, and "shot" any
-/// other. After the @ stands the class of the being that did it, or its id where there is no such being: hero, plane, it. Whoever builds a new thing says a
+/// other. After the @ stands the id of who did it, such as hero, plane or lake, or the class of that being. Whoever builds a new thing says a
 /// new cue and adds a line here, or asks Sound for one.
 /// </summary>
 internal static class Sounds
 {
     private static readonly Dictionary<string, Sound[]> Of = new(StringComparer.Ordinal);
     private static readonly Sound[] None = [];
-    public static Sound[] For(in Cue cue, string? kind = null) => kind != null && Of.TryGetValue($"{cue.Name}@{kind}", out var own) ? own : cue.What != null && Of.TryGetValue($"{cue.Name}:{cue.What}", out var exact) ? exact : Of.GetValueOrDefault(cue.Name, None);
+    public static Sound[] For(in Cue cue, string? kind = null) => cue.Who != null && Of.TryGetValue($"{cue.Name}@{cue.Who}", out var his) ? his : kind != null && Of.TryGetValue($"{cue.Name}@{kind}", out var own) ? own : cue.What != null && Of.TryGetValue($"{cue.Name}:{cue.What}", out var exact) ? exact : Of.GetValueOrDefault(cue.Name, None);
     public static bool Known(string name) => Of.ContainsKey(name);
     /// <summary>What kind of being did it.</summary>
-    public static string? Kind(World world, string? who) => who == null ? null : world.Beings.Find(b => b.Id == who)?.GetType().Name.ToLowerInvariant() ?? who;
+    public static string? Kind(World world, string? who) => who == null ? null : world.Beings.Find(b => b.Id == who)?.GetType().Name.ToLowerInvariant() ?? (who.StartsWith("dog-") ? "pack" : who);
     public static void On(string cue, params Sound[] sounds) => Of[cue] = sounds;
 
     static Sounds()
@@ -106,7 +108,7 @@ internal static class Sounds
         On("drown", new Sound("it_wet", .9f, 9, 160), new Sound("it_throats", .8f, 9, 160)); On("breath@it", new Sound("it_breathes", .9f, 9, 120) { Priority = 13, Through = true }); On("hurt@shoggoth", slime, new Sound("it_hurt", .8f, 9, 140) { Rest = 1.2f, Priority = 12 }); On("dies@shoggoth", new Sound("it_roars", 1, 12, 400));
 
         // Animals.
-        On("squawk", new Sound("penguin_calls", .85f, 6, 110) { Priority = 8 }); On("howl", new Sound("dogs_howl", 1, 24, 900) { Priority = 12, Through = true }); On("bark", new Sound("dog_barks", .8f, 7, 250)); On("orca", new Sound("orca_breathes", 1, 9, 160) { Priority = 12 });
+        On("squawk", new Sound("penguin_calls", .85f, 6, 110) { Priority = 8 }); On("howl", new Sound("dogs_howl", 1, 24, 900) { Priority = 12, Through = true }); On("bark", new Sound("dog_barks", .8f, 7, 250) { Rest = 2.4f }); On("orca", new Sound("orca_breathes", 1, 9, 160) { Priority = 12 });
 
         // Hands.
         foreach (string grip in new[] { "touch", "take", "pull", "wipe", "write" }) On($"use:{grip}", new Sound(grip, .8f, 2.5f, 25) { Priority = 7 }); On("use", new Sound("touch", .8f, 2.5f, 25)); On("click", new Sound("click", .7f) { Close = true, Priority = 7 }); On("fact", new Sound("write", .45f) { Close = true, After = .4f, Rest = 4 });
@@ -124,6 +126,21 @@ internal static class Sounds
         On("static", new Sound("static", .6f, 3, 30)); On("remember", new Sound("piping_far", .5f) { Close = true, Dry = true, Pitch = .5f, Flat = true }); On("disturb", new Sound("disturb", .6f) { Close = true, Priority = 14, Vary = .02f, Flat = true }); On("empty:disturber", new Sound("elder_step", .8f) { Close = true });
         On("call@hero", new Sound("elder_talks", .8f) { Close = true, Rest = 1.6f, Priority = 10, Flat = true }); On("call@likeness", new Sound("elder_talks", .8f, 8, 90) { Pitch = .82f, Priority = 12 }); foreach (string friend in new[] { "friend-0", "friend-1", "friend" }) On($"call@{friend}", new Sound("elder_talks", .8f, 8, 90) { Priority = 12 });
         On("headless", new Sound("it_bursts", .8f, 7, 90) { Pitch = 1.3f }, new Sound("elder_dies", .8f, 7, 120)); foreach (string silent in new[] { "goal", "beat", "line", "history", "remember-end", "engine", "drill", "hush", "call" }) On(silent);
+        Night();
+    }
+
+    // Chapter 4: the load, the table, the walls and the line. A dog that is only heard, behind the storm, belongs to the pack.
+    private static void Night()
+    {
+        On("slide@sledge", new Sound("load_creaks", .55f, 3, 40) { Rest = 2.7f }); On("creak@load", new Sound("load_shifts", 1, 4, 50) { Priority = 10, Flat = true }); On("slam@sledge", new Sound("sledge_slams", .9f, 4, 60) { Priority = 9 }); On("tumble@sledge", new Sound("sledge_tips", 1, 4, 70) { Priority = 10 });
+        On("land@sledge", new Sound("sledge_slams", .9f, 4, 60) { Pitch = .85f, Priority = 9 }); On("heave@hero", new Sound("breath_hard", .8f) { Close = true, Pitch = .9f, Rest = .9f }, new Sound("load_creaks", .5f, 3, 40)); On("knot", new Sound("knot", .8f, 3, 30) { Priority = 7 }); On("tug", new Sound("tug", .8f, 4, 40) { Priority = 8 }, new Sound("dog_growls", .5f, 4, 40) { Rest = 2.2f });
+        On("growl", new Sound("dog_growls", .8f, 5, 60) { Priority = 12, Flat = true, Rest = 1.5f }); On("yelp", new Sound("dog_hurt", .8f, 6, 120) { Priority = 12, Flat = true }); On("shout"); On("land-flare", new Sound("ignites", .5f, 6, 90) { Pitch = 1.3f });
+        On("cut@lake", new Sound("knife", .85f, 2, 14) { Rest = 1.9f, Priority = 8, Vary = .07f }, new Sound("pan", .5f, 2, 12) { Rest = 1.3f, After = .45f, Vary = .09f }); On("tap@lake", new Sound("steel", .7f, 2, 14) { Priority = 7 }); On("stir", new Sound("stir", .9f, 2, 16) { Priority = 15, Flat = true, Vary = .08f }); On("seen", new Sound("flinches", 1, 2.5f, 18) { Priority = 16, Flat = true });
+        On("pump", new Sound("pump", .7f) { Close = true, Priority = 7 }); On("gutter", new Sound("gutter", .8f) { Close = true, Priority = 6 });
+        On("saw:snow", new Sound("saw_snow", .8f, 3, 40) { Priority = 7 }); On("block", new Sound("block", .9f, 3, 50) { Priority = 6 }); On("course", new Sound("course", .8f, 3, 50)); On("collapse:snow", new Sound("wall_falls", 1, 9, 140) { Priority = 14 }); On("flap:cloth", new Sound("tarpaulin", 1, 7, 90) { Priority = 9 }); On("cloth:cloth", new Sound("tarpaulin", .5f, 3, 30) { Pitch = .85f }, new Sound("block", .6f, 3, 30) { After = .5f });
+        On("gust", new Sound("gust", .8f) { Close = true, Priority = 10, Vary = .06f });
+        On("rope@hero", new Sound("rope", .5f, 3, 30) { Rest = 1.5f }); On("torn", new Sound("rope_burns", 1) { Close = true, Priority = 14 }); On("release", new Sound("touch", .7f) { Close = true }); On("grip", new Sound("grip", .9f) { Close = true, Priority = 10 }); On("thrum", new Sound("thrum", 1, 7, 90) { Rest = 2.2f, Priority = 17, Through = true, Vary = .02f });
+        On("bark@pack", new Sound("pack_barks", 1, 26, 200) { Through = true, Vary = .03f }); On("howl@pack", new Sound("dogs_howl", .6f, 24, 300) { Through = true, Rest = 11, Alone = true }); On("yelp@pack", new Sound("pack_ends", 1, 26, 200) { Through = true, Priority = 13, Vary = .02f }); On("hush@pack"); On("silence");
     }
     /// <summary>What a blow meets.</summary>
     public static string Under(string stuff) => stuff switch { "snow" or "packed" => "snow", "ice" => "ice", "wood" => "wood", "metal" => "metal", "cloth" => "cloth", "water" => "water", "slime" => "slime", _ => "stone" };

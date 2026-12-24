@@ -34,7 +34,7 @@ internal sealed class Soundscape
         _mixer[AudioGroup.Music] = world.Settings.Music; _mixer[AudioGroup.Dialogue] = world.Settings.Voices; _mixer[AudioGroup.Effects] = _mixer[AudioGroup.UI] = world.Settings.Effects; _mixer[AudioGroup.Ambience] = .5f * world.Settings.Effects;
         _rooms.Update(world, ear, other); _weather.Tick(world, _rooms, journey.Phase, other); if (journey.Phase != Phase.Play) { _later.Clear(); return; }
         for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _tick) { Now.Add(_later[i].Sound); _later.RemoveAt(i); }
-        foreach (var cue in world.Cues) Hear(world, cue); _lives.Tick(world, ear, other, _weather.Life); foreach (var cue in _lives.Now) Hear(world, cue); foreach (var (sound, at, strength) in _lives.Sounds) if (_takes.Next(sound.Family) is { } own) Start(world, sound, own.Clip, own.Chance, at, strength, false);
+        foreach (var cue in world.Cues) Hear(world, cue); _lives.Tick(world, ear, other, _weather.Life, _weather.Holds); foreach (var cue in _lives.Now) Hear(world, cue); foreach (var (sound, at, strength) in _lives.Sounds) if (_takes.Next(sound.Family) is { } own) Start(world, sound, own.Clip, own.Chance, at, strength, false);
         foreach (var (family, at, volume, pitch) in _weather.Now) if (_takes.Next(family) is { } take) Start(world, new Sound(family, volume, 5, 90) { Pitch = pitch }, take.Clip, take.Chance, at, 1, false);
     }
 
@@ -43,7 +43,7 @@ internal sealed class Soundscape
         var sounds = Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
         foreach (var sound in sounds)
         {
-            float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family; if (sound.Rest > 0) { string key = family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
+            float far = Vector3.Distance(cue.At, _ear); if (far < sound.From || far > sound.Until) continue; string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family; if (sound.Rest > 0) { string key = sound.Alone ? family : family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
             if (_takes.Next(family) is not { } take) { if (Log != null && _missing.Add(family)) Console.Error.WriteLine($"[sound] no recording of {family}"); continue; }
             Start(world, sound, take.Clip, take.Chance, cue.At, cue.Strength, cue.Who == "hero");
             if (Log == "log" && cue.Name != "step") Console.Error.WriteLine($"[sound] {_tick / 60f:F2} {cue.Name}:{cue.What} -> {family}");
