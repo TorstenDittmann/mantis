@@ -145,7 +145,7 @@ internal static class DogBody
     }
 
     /// <summary>How far a point is from the bare nose, which ends at 1.</summary>
-    private static float Snub(Vector3 p) => ((p - new Vector3(0, .6570f, -.5165f)) / new Vector3(.0142f, .0105f, .0128f)).Length();
+    private static float Snub(Vector3 p) => ((p - new Vector3(0, .6580f, -.5085f)) / new Vector3(.0148f, .0112f, .0125f)).Length();
 
     /// <summary>How long the coat is, in metres.</summary>
     private static float Fur(Vector3 p, Vector3 n)

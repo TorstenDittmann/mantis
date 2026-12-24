@@ -37,9 +37,9 @@ internal struct DogPose
         var p = Stand; float beat = t * (1 + own * .1f) + own * 3;
         switch (act)
         {
-            case "sit": p.Heart = .020f; p.Rise = .62f; p.Loin = 1.02f; p.Rump = .80f; p.Hind = .10f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
+            case "sit": p.Heart = -.030f; p.Rise = .46f; p.Loin = .95f; p.Rump = 1.15f; p.Hind = .17f; p.HindFlat = 1; p.Fore = -.01f; p.Neck = 1.12f; p.Tail = .8f; p.Wag = .12f; break;
             case "lie": p.Heart = -.305f; p.Loin = -.04f; p.Rump = -.05f; p.Fore = .16f; p.ForeFlat = 1; p.Hind = .05f; p.HindFlat = 1; p.Apart = .02f; p.Neck = 1.0f; p.Tail = .8f; break;
-            case "sleep": p.Heart = -.312f; p.Fore = .10f; p.ForeFlat = 1; p.Hind = .08f; p.HindFlat = 1; p.Curl = 1; p.Neck = -.10f; p.Nose = -.20f; p.Shut = 1; p.Ears = .3f; p.Tail = .3f; p.Wag = 0; break;
+            case "sleep": p.Heart = -.312f; p.Fore = .10f; p.ForeFlat = 1; p.Hind = .08f; p.HindFlat = 1; p.Curl = .6f; p.Neck = -.10f; p.Nose = -.20f; p.Shut = 1; p.Ears = .3f; p.Tail = .3f; p.Wag = 0; break;
             // Nose down, sweeping over the ground. It stops for a breath where the scent is strong.
             case "track":
                 p.Heart = -.045f; p.Rise = -.26f; p.Loin = .02f; p.Neck = -.74f + .05f * Sin(beat * 2.3f); p.Nose = -.92f + .07f * Sin(beat * 13) * Smooth(-.2f, .5f, Sin(beat * 2.1f));
