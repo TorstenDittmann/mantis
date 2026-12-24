@@ -15,7 +15,7 @@ public static class Command
         Mantis · game development tools
           mantis --version
           mantis doctor [--project DIR] [--json]
-          mantis new DIR [--title NAME]
+          mantis new DIR [--template duck-rescue|first-person|third-person|platformer|top-down|driving] [--title NAME]
           mantis prepare --project DIR [--target universal|web|desktop] [--check | --rebuild]
           mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
