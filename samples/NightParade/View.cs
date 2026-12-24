@@ -57,6 +57,7 @@ public sealed partial class ProjectGame
                 return Scene;
             }
             _land.Draw(_canvas, game);
+            Great.ApeBreath.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
@@ -94,9 +95,9 @@ public sealed partial class ProjectGame
                 var lamp = Ground.On(new(.6f, 0, -4.2f), .4f);
                 _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
                 _canvas.Glow(lamp, .11f);
-                // A lamp that glows would keep its own light in, so the light sits just above it. A small paper lamp stands at the knees of the bride. What bends down to the slats is lit from below, with their shadows on its face.
-                float ember = 1 + .10f * MathF.Sin(time * 3.1f) + .06f * MathF.Sin(time * 7.7f); var small = Ground.On(new(.16f, 0, -.30f), .30f);
-                _canvas.Lights.Add(LocalLight.Point(small, new Vector3(1, .60f, .28f) * .13f * ember, 7, shadows: true)); _canvas.Glow(Matrix4x4.CreateScale(.028f, .045f, .028f) * Matrix4x4.CreateTranslation(small - new Vector3(0, .065f, 0)));
+                // Inside it is dark. The light belongs to what comes down to the slats: it lies on the ape alone, from below, as the lantern on the ground would throw it.
+                var it = game.Ape; float near = Math.Clamp((3.2f - Exact.Far(it.Feet, Valley.Litter)) / .6f, 0, 1);
+                if (near > 0) _canvas.Lights.Add(LocalLight.Point(Ground.On(Valley.Litter, .30f) + Exact.Right(it.Ahead) * .75f + it.Ahead * .1f, new Vector3(1, .56f, .26f) * .085f * near * flicker, 4) with { Layers = 2 });
             }
             var fire = Ground.On(Valley.Den + new Vector3(2.6f, 0, 1.6f), .35f);
             if (game.Fire)
