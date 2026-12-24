@@ -16,7 +16,8 @@ internal sealed class DeepWay : Place
     private static readonly RoomMood Dry = new(.10f, .35f, .6f), Warm = new(0, .75f, .25f, 0, .15f) { Courses = ["ornament", "story", "dots", "copy", "ornament"] };
     /// <summary>The low archways that are not choked, by their direction, and where one can stand in them.</summary>
     public static readonly Vector3[] Hides = [Around(3, Wide + 2.6f), Around(7, Wide + 2.6f), Around(13, Wide + 2.6f), Around(17, Wide + 2.6f)];
-    private readonly Halls _halls = new(); private readonly Room _drum; private readonly List<Vector3[]> _dome = [], _rim = []; private Batch? _cap; private Batch? _behind;
+    private readonly Halls _halls = new(); private readonly Room _drum; private readonly List<Vector3[]> _dome = [], _rim = []; private Batch? _cap; private Batch? _behind, _frame;
+    private readonly StoneSky _sky = new(V + new Vector3(0, Drum + .3f, 0), Wide - .02f, 15.24f - Drum - .3f);
     public Cavern Cavern { get; }
     /// <param name="cut">Something else goes on behind the galleries of the cave, eight metres in.</param>
     public DeepWay(bool cut = false)
@@ -43,6 +44,17 @@ internal sealed class DeepWay : Place
         float inner = corner * (Wide - .34f) / Wide; for (int i = 0; i < Sides; i++) { var (p, q) = (Direction((i - .5) * Math.Tau / Sides), Direction((i + .5) * Math.Tau / Sides)); var (y0, y1) = (V + new Vector3(0, Drum, 0), V + new Vector3(0, Drum + .34f, 0)); Vector3 A(Vector3 y, Vector3 d, float r) => y + Exact.Scale(d, r); _rim.Add([A(y0, q, inner), A(y0, p, inner), A(y1, p, inner), A(y1, q, inner)]); _rim.Add([A(y0, q, corner + .1f), A(y0, p, corner + .1f), A(y0, p, inner), A(y0, q, inner)]); _rim.Add([A(y1, q, inner), A(y1, p, inner), A(y1, p, corner + .3f), A(y1, q, corner + .3f)]); }
         h.Rubble.Heap(V + new Vector3(8.4f, 0, 5), 1.6f, .9f, 30, .9f, 401).Heap(V + new Vector3(-9.6f, 0, -4.4f), 1.3f, .7f, 24, .8f, 402).Heap(V + new Vector3(-3.4f, 0, 9.8f), .9f, .5f, 16, .6f, 403).Scatter(new(-4.4f, -3.5f, -21.4f), new(-4.4f, -3.5f, -27.6f), -1, 40, .28f, 404).Scatter(new(4.8f, 0, 5.8f), new(4.8f, 0, -3.8f), 1, 50, .3f, 405);
     }
+    // The frame of the great mouth: two jambs, each a pile of heads with five lobes that lean over whoever comes, and a lintel that is far too heavy.
+    private static IEnumerable<Marks.Block> Frame()
+    {
+        const float R = Cavern.Half; var wall = V + new Vector3(0, 0, -Wide); Marks.Block Put(float x, float y, float z, float tip, float wide, float tall, float deep, float raw) { float size = 1 / MathF.Sqrt(1 + tip * tip); return new(wall + new Vector3(x, y, z), Vector3.UnitX, new(0, size, tip * size), new(0, -tip * size, size), new(wide / 2, tall / 2, deep / 2), raw); }
+        for (int k = -1; k <= 1; k += 2)
+        {
+            float x = k * (R + .72f); yield return Put(x, .32f, .60f, 0, 1.75f, .70f, 1.70f, .6f);
+            for (int i = 0; i < 4; i++) { float y = .68f + i * 1.12f; yield return Put(x, y + .50f, .42f + i * .05f, .06f, 1.32f - i * .03f, 1.02f, 1.10f, .5f); yield return Put(x, y + 1.02f, .52f + i * .05f, .06f, 1.50f, .16f, 1.34f, .3f); }
+        }
+        yield return Put(0, 5.72f, .62f, .10f, 7.9f, 1.05f, 1.60f, .8f); yield return Put(0, 6.52f, .72f, .16f, 6.6f, .62f, 1.60f, .6f); yield return Put(0, 7.10f, .74f, .2f, 4.4f, .60f, 1.40f, .9f);
+    }
     // Clockwise from the south, seen from above: 0 is the way in, half a turn is the tunnel.
     private static Vector3 Direction(double turn) { var (s, c) = Exact.SinCos(turn); return new(s, 0, c); }
     private static Vector3 Around(int side, float far) => V + Exact.Scale(Direction(side * Math.Tau / Sides), far);
@@ -62,11 +74,13 @@ internal sealed class DeepWay : Place
         var mason = new Mason(8080); int k = 0; foreach (var s in _dome.Concat(_rim)) { Set(mason, s, Warm.Tone * (k > _dome.Count ? 1.05f : .95f)); if (++k % 60 == 0) yield return .5f; }
         if (mason.Mesh(DeepFinish.Stone(Warm.Look, 0)) is { } mesh) _cap = Batch(mesh, "dome"); var dark = new List<Vertex>(); var faces = new List<uint>();
         foreach (var s in _dome) { uint first = (uint)dark.Count; foreach (var p in s) { var out_ = Vector3.Normalize(p - V - new Vector3(0, Drum, 0)); dark.Add(new(p + out_ * .12f, -out_, new(.1f, .1f, .1f, .2f), new(p.X, p.Z))); } for (uint i = 1; i + 1 < s.Length; i++) faces.AddRange([first, first + i, first + i + 1]); } _behind = Batch(new([.. dark], [.. faces]) { Shading = DeepFinish.Stone(Warm.Look, 0) }, "behind-dome"); yield return .55f;
+        _sky.Load();
+        var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.62f, .60f, .54f, 1)); _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }
     private static Batch Batch(Mesh mesh, string id) => new(mesh, [new(Matrix4x4.Identity, Vector4.One)]) { Id = id, StaticTransforms = true };
     // Corners in order as seen from below.
     private static void Set(Mason mason, Vector3[] s, Vector3 tone) { var right = Vector3.Normalize(s[1] - s[0]); var middle = Vector3.Zero; foreach (var p in s) middle += p / s.Length; var up = middle - s[0]; up = Vector3.Normalize(up - right * Vector3.Dot(up, right)); mason.Stone(new Face(s[0], right, up), [.. s.Select(p => new Vector2(Vector3.Dot(p - s[0], right), Vector3.Dot(p - s[0], up)))], tone, mason.Next(-.01f, .02f), 1.5f, .02f, .05f); }
 
-    public override void Draw(Scene scene, World world, in Sight sight) { _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); Cavern.Draw(scene, world, sight); }
+    public override void Draw(Scene scene, World world, in Sight sight) { _halls.Draw(scene, world, sight); if (_cap is { } cap) scene.Batches.Add(cap); if (_behind is { } behind) scene.Batches.Add(behind); if (_frame is { } frame) scene.Batches.Add(frame); _sky.Draw(scene, world, sight); Cavern.Draw(scene, world, sight); }
 }
