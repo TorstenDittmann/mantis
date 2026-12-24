@@ -57,8 +57,8 @@ const string Mover = """
 const string PlainSurface = "void surface(inout Surface s, SurfaceInput i) {}\n";
 const string Gain = "1.5,0,0,0.5";
 const double Time = .25;
-const int Plain = 0, Accumulated = 1, Hdr = 2;
-int[] frames = [Plain, Accumulated, Hdr, Accumulated];
+const int Plain = 0, Accumulated = 1, Hdr = 2, Fog = 3, Fogged = 4, HalfFogged = 5;
+int[] frames = [Plain, Accumulated, Hdr, Accumulated, Fog, Fogged, HalfFogged];
 const int Width = 160, Height = 96;
 // Accumulation batches in the fixture.
 const int Splats = 4;
@@ -78,15 +78,16 @@ return await Check.Run(async () =>
     var stdout = RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(120), request.ToJsonString(), [.. frames.Select(f => f.ToString())]);
     // One program per world format, kept across frames, and one draw per splat batch.
     var report = RenderProbe.Lines(stdout)[^1];
-    Check.Json($$"""{"resolvePipelines": 2, "accumulationDraws": {{Splats}}}""", report);
+    Check.Json($$"""{"resolvePipelines": 3, "accumulationDraws": {{Splats}}}""", report);
     // The fixture writes the reference of footprints, depth test, soft fade and blending in C#.
-    var reference = JsonNode.Parse(File.ReadAllText(Path.Combine(native, "reference.json")))!.AsArray().Select(v => (double)v!).ToArray();
+    double[] Reference(string name) => [.. JsonNode.Parse(File.ReadAllText(Path.Combine(native, name)))!.AsArray().Select(v => (double)v!)];
+    double[] reference = Reference("reference.json"), fogged = Reference("fogged.json");
     Check.Equal(4 * Width * Height, reference.Length);
-    Verify([.. frames.Select((_, i) => File.ReadAllBytes(Path.Combine(native, $"{i}.png")))], "desktop", output, reference);
+    Verify([.. frames.Select((_, i) => File.ReadAllBytes(Path.Combine(native, $"{i}.png")))], "desktop", output, reference, fogged);
     RenderProbe.Build(browser, "accumulation", web: true);
     var pngs = (await RenderProbe.WebGpu(browser, "accumulation",
         [("accumulation", new { frames, resolve = prepared, surface = mover, gain = Gain, time = Time })]))["accumulation"]!.AsArray();
-    Verify([.. pngs.Select(p => Convert.FromBase64String((string)p!))], "browser", output, reference);
+    Verify([.. pngs.Select(p => Convert.FromBase64String((string)p!))], "browser", output, reference, fogged);
 });
 
 static string Project(string root, string source = Source, JsonObject? parameters = null)
@@ -164,7 +165,7 @@ static void Diagnostics(string root)
     Console.WriteLine("prepare: diagnostics name the source line and leave no outputs");
 }
 
-static void Verify(byte[][] pngs, string host, string? output, double[] reference)
+static void Verify(byte[][] pngs, string host, string? output, double[] reference, double[] fogged)
 {
     var rgb = pngs.Select(Rgb.FromPng).ToArray();
     for (var i = 0; i < rgb.Length; i++)
@@ -175,24 +176,11 @@ static void Verify(byte[][] pngs, string host, string? output, double[] referenc
     }
     var plain = rgb[0];
     var shown = rgb[1];
-    int worst = 0, compared = 0;
-    for (var y = 0; y < Height; y++)
-        for (var x = 0; x < Width; x++)
-        {
-            // The fixture's C# reference: added color plus the kept share of the plain frame, or none.
-            var at = 4 * (y * Width + x);
-            var keep = reference[at + 3];
-            if (keep < 0)
-                continue;
-            var (pr, pg, pb) = plain.Pixel(x, y);
-            var (r, g, b) = shown.Pixel(x, y);
-            double[] want = [Math.Min(255, reference[at] + pr * keep), Math.Min(255, reference[at + 1] + pg * keep), Math.Min(255, reference[at + 2] + pb * keep)];
-            var error = Math.Max(Math.Max(Math.Abs(want[0] - r), Math.Abs(want[1] - g)), Math.Abs(want[2] - b));
-            worst = Math.Max(worst, (int)Math.Ceiling(error));
-            compared++;
-            Check.That(error <= 3, (host, x, y, string.Join(",", want), (r, g, b)));
-        }
-    Check.That(compared > .99 * Width * Height, (host, compared));
+    int worst = Compare(plain, shown, reference, .99);
+    // An effect with a distance takes the fog in front of it, also when half as many rays march the fog.
+    int worstFogged = Math.Max(Compare(rgb[4], rgb[5], fogged, .8), Compare(rgb[4], rgb[6], fogged, .8));
+    // Nearly nothing of the wall and the sky shows through this fog, yet the splats do.
+    Check.That(rgb[4].Pixel(30, 38) != rgb[5].Pixel(30, 38), host);
     // The splats changed the frame where the reference says they should.
     Check.That(shown.Pixel(30, 38) != plain.Pixel(30, 38), host);
     Check.That(shown.Pixel(90, 50) == plain.Pixel(90, 50), (host, "the wall hides the splat behind it"));
@@ -205,5 +193,28 @@ static void Verify(byte[][] pngs, string host, string? output, double[] referenc
         Check.That(peak <= 4, (host, "hdr", x, want, got));
     }
     Check.That(rgb[3].SameAs(shown), (host, "repeat changed"));
-    Console.WriteLine($"{host}: {rgb.Length} frames match the reference, worst error {worst}");
+    Console.WriteLine($"{host}: {rgb.Length} frames match the reference, worst error {worst}, in fog {worstFogged}");
+
+    int Compare(Rgb before, Rgb after, double[] reference, double share)
+    {
+        int worst = 0, compared = 0;
+        for (var y = 0; y < Height; y++)
+            for (var x = 0; x < Width; x++)
+            {
+                // The fixture's C# reference: added color plus the kept share of the plain frame, or none.
+                var at = 4 * (y * Width + x);
+                var keep = reference[at + 3];
+                if (keep < 0)
+                    continue;
+                var (pr, pg, pb) = before.Pixel(x, y);
+                var (r, g, b) = after.Pixel(x, y);
+                double[] want = [Math.Min(255, reference[at] + pr * keep), Math.Min(255, reference[at + 1] + pg * keep), Math.Min(255, reference[at + 2] + pb * keep)];
+                var error = Math.Max(Math.Max(Math.Abs(want[0] - r), Math.Abs(want[1] - g)), Math.Abs(want[2] - b));
+                worst = Math.Max(worst, (int)Math.Ceiling(error));
+                compared++;
+                Check.That(error <= 3, (host, x, y, string.Join(",", want), (r, g, b)));
+            }
+        Check.That(compared > share * Width * Height, (host, compared));
+        return worst;
+    }
 }
