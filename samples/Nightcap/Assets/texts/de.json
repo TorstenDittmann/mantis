@@ -1,0 +1,59 @@
+{
+  "name": "Deutsch",
+  "fallback": "en",
+  "texts": {
+    "name.oda": "Oda",
+    "name.harbour": "Hafenfunk",
+    "door.hello": "Du meine Güte, Sie sind ja völlig durchnässt! Kommen Sie herein, bevor der Wind mir die Tür aus den Angeln reißt.",
+    "door.rooms": {
+      "=0": "Heute Nacht sind alle Zimmer belegt.",
+      "one": "Ein Zimmer habe ich heute Nacht noch frei. Das macht {price}.",
+      "other": "Heute Nacht habe ich noch {count} Zimmer frei. Ein Zimmer kostet {price}."
+    },
+    "ask.what": "Was kann ich für Sie tun?",
+    "ask.room": "Ein Zimmer, bitte. ({price})",
+    "ask.soup": "Etwas Warmes zu essen. ({price})",
+    "ask.wireless": "Was läuft denn im Radio?",
+    "ask.worried": "Sie sehen besorgt aus.",
+    "ask.hearth": {
+      "one": "Ich habe nur noch eine Münze. Darf ich am Kamin schlafen?",
+      "other": "Ich habe nur {count} Münzen. Darf ich am Kamin schlafen?"
+    },
+    "ask.leave": "Schon gut. Gute Nacht.",
+    "price.room": "drei Münzen",
+    "price.soup": "eine Münze",
+    "soup.here": "Fischsuppe, noch heiß. Vorsicht vor der Katze, die will immer die Hälfte abhaben.",
+    "wireless.on": "Gleich müssten die Hafennachrichten kommen. Hören wir mal rein.",
+    "harbour.storm": "Hier ist der Hafenfunk. Der Sturm hält noch bis zum Morgen an.",
+    "harbour.light": "Das Leuchtfeuer am Pier ist ausgefallen. An alle Boote: Halten Sie auf jedes Licht zu, das Sie an Land sehen.",
+    "harbour.petrel": "Die Sturmschwalbe ist noch nicht zurück.",
+    "after.quiet": "...",
+    "worried.boat": "Die Sturmschwalbe ist das Boot meiner Tochter. Zum Abendessen wollte sie zu Hause sein.",
+    "worried.dark": "Wie soll sie denn den Hafen finden, wenn der Pier dunkel ist?",
+    "worried.lantern": "Ihr Fenster geht zum Meer hinaus. Stellen wir eine Laterne hinein!",
+    "worried.fine": "Es geht ihr bestimmt gut.",
+    "worried.hope": "Hoffentlich haben Sie recht.",
+    "lamp.window": "Natürlich, das Fenster! Das sieht man meilenweit.",
+    "lamp.bell": "Hören Sie, eine Glocke! Das ist die Sturmschwalbe. Sie hat das Licht gesehen!",
+    "lamp.key": "Hier ist {item}. Es ist unser schönstes Zimmer, und heute Nacht gehört es Ihnen.",
+    "lamp.coins": {
+      "one": "Nein, nein. Behalten Sie Ihre Münze.",
+      "other": "Nein, nein. Behalten Sie Ihre {count} Münzen."
+    },
+    "room.key": "Hier ist {item}. Die Treppe hinauf und dann links.",
+    "item.key": "der Schlüssel zum Meerzimmer",
+    "hearth.yes": "Eine Münze reicht. Aber der halbe Teppich gehört der Katze.",
+    "leave.sorry": "Bei diesem Wetter? Die Tür bleibt für Sie offen.",
+    "end.room": "Ein Bett mit Meerblick",
+    "end.hearth": "Ein warmer Teppich und eine halbe Katze",
+    "end.out": "Ein langer, nasser Weg",
+    "ui.next": "Weiter",
+    "ui.choose": "Auswählen",
+    "ui.language": "Sprache",
+    "ui.size": "Textgröße",
+    "ui.box": "Hintergrund",
+    "ui.names": "Namen",
+    "ui.on": "an",
+    "ui.off": "aus"
+  }
+}

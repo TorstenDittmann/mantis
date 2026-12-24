@@ -6,6 +6,7 @@
 //   layers, casters        only the half floor in the light's layer is lit, and only the caster in its shadow layers shades
 //   linear, even           light that fades with the distance and light that does not fade
 // Usage: dotnet run tests/area-lights-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Compare area lights with a sum of small lamps and check light layers
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

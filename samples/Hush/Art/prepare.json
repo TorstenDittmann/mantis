@@ -1,0 +1,497 @@
+{
+  "fonts": {
+    "whisper": "fell-italic.woff2",
+    "text": "fell.woff2"
+  },
+  "rigs": {
+    "hunter": "creature/strigoi.glb",
+    "hunter-far": "creature/strigoi_far.glb"
+  },
+  "scenes": {
+    "armchair": "props/armchair.glb",
+    "barrel": "props/barrel.glb",
+    "basket": "props/basket.glb",
+    "bed": "props/bed.glb",
+    "book": "props/book.glb",
+    "bottle": "props/bottle.glb",
+    "broom": "props/broom.glb",
+    "bull": "props/bull.glb",
+    "bust": "props/bust.glb",
+    "cabinet": "props/cabinet.glb",
+    "candelabra": "props/candelabra.glb",
+    "candles": "props/candles.glb",
+    "candlestick": "props/candlestick.glb",
+    "chandelier": "props/chandelier.glb",
+    "chess": "props/chess.glb",
+    "chest": "props/chest.glb",
+    "chesterfield": "props/chesterfield.glb",
+    "chinacabinet": "props/chinacabinet.glb",
+    "chinacommode": "props/chinacommode.glb",
+    "clock": "props/clock.glb",
+    "commode": "props/commode.glb",
+    "console": "props/console.glb",
+    "crate": "props/crate.glb",
+    "cup": "props/cup.glb",
+    "daybed": "props/daybed.glb",
+    "drawers": "props/drawers.glb",
+    "dresser": "props/dresser.glb",
+    "elephant": "props/elephant.glb",
+    "encyclopedia": "props/encyclopedia.glb",
+    "goblet": "props/goblet.glb",
+    "gothictable": "props/gothictable.glb",
+    "greenchair": "props/greenchair.glb",
+    "heater": "props/heater.glb",
+    "horse": "props/horse.glb",
+    "ironbed": "props/ironbed.glb",
+    "jug": "props/jug.glb",
+    "lamp": "props/lamp.glb",
+    "landscape": "props/landscape.glb",
+    "lantern": "props/lantern.glb",
+    "lion": "props/lion.glb",
+    "mantelclock": "props/mantelclock.glb",
+    "mirror": "props/mirror.glb",
+    "nightstand": "props/nightstand.glb",
+    "nurserychair": "props/nurserychair.glb",
+    "nurserytable": "props/nurserytable.glb",
+    "oval": "props/oval.glb",
+    "pan": "props/pan.glb",
+    "plant": "props/plant.glb",
+    "pot": "props/pot.glb",
+    "rack": "props/rack.glb",
+    "rocker": "props/rocker.glb",
+    "roundtable": "props/roundtable.glb",
+    "saint": "props/saint.glb",
+    "screen": "props/screen.glb",
+    "settee": "props/settee.glb",
+    "shelves": "props/shelves.glb",
+    "shield": "props/shield.glb",
+    "sidetable": "props/sidetable.glb",
+    "sofa": "props/sofa.glb",
+    "spinning": "props/spinning.glb",
+    "stool": "props/stool.glb",
+    "stove": "props/stove.glb",
+    "suitcases": "props/suitcases.glb",
+    "sword": "props/sword.glb",
+    "table": "props/table.glb",
+    "teaset": "props/teaset.glb",
+    "throne": "props/throne.glb",
+    "treasure": "props/treasure.glb",
+    "urn": "props/urn.glb",
+    "vase": "props/vase.glb",
+    "village": "props/village.glb",
+    "wardrobe": "props/wardrobe.glb",
+    "whitevase": "props/whitevase.glb",
+    "worktable": "props/worktable.glb",
+    "surfaces": "surfaces.glb"
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 8
+  },
+  "surfaces": {
+    "wall": {
+      "source": "wall.glsl",
+      "parameters": {
+        "ink": [
+          0.5,
+          0.4,
+          0.3,
+          0.6
+        ],
+        "ruin": [
+          0.1,
+          0.5,
+          0,
+          0
+        ],
+        "heights": [
+          3.9,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "paper": "color",
+        "paperdata": "2d",
+        "plaster": "color",
+        "plasterdata": "2d"
+      }
+    },
+    "wood": {
+      "source": "wood.glsl",
+      "parameters": {
+        "look": [
+          0.2,
+          0.4,
+          0.5,
+          0.7
+        ]
+      },
+      "textures": {
+        "grain": "color",
+        "graindata": "2d"
+      }
+    },
+    "floor": {
+      "source": "floor.glsl",
+      "parameters": {
+        "look": [
+          2,
+          0.4,
+          0.6,
+          1
+        ],
+        "marble": [
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "laid": "color",
+        "laiddata": "2d"
+      }
+    },
+    "carpet": {
+      "source": "carpet.glsl",
+      "parameters": {
+        "halves": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "figures": [
+          0.3,
+          0.3,
+          0.3,
+          0
+        ]
+      },
+      "textures": {
+        "pile": "color",
+        "piledata": "2d"
+      }
+    },
+    "drape": {
+      "source": "drape.glsl",
+      "textures": {
+        "pile": "color",
+        "piledata": "2d"
+      }
+    },
+    "metal": {
+      "source": "metal.glsl",
+      "parameters": {
+        "chips": [
+          0.2,
+          0.5,
+          0.5,
+          0
+        ]
+      },
+      "textures": {
+        "rust": "color",
+        "rustdata": "2d"
+      }
+    },
+    "pane": {
+      "source": "pane.glsl",
+      "parameters": {
+        "tempest": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "flesh": {
+      "source": "creature/flesh.glsl",
+      "parameters": {
+        "pale": [
+          0.39,
+          0.34,
+          0.31,
+          0.44
+        ],
+        "dead": [
+          0.085,
+          0.048,
+          0.052,
+          0.72
+        ],
+        "blood": [
+          0.055,
+          0.004,
+          0.003,
+          0.22
+        ],
+        "look": [
+          1,
+          0.55,
+          0.35,
+          0
+        ]
+      },
+      "textures": {
+        "hide": "2d"
+      }
+    },
+    "cloth": {
+      "source": "creature/cloth.glsl",
+      "parameters": {
+        "thread": [
+          0.15,
+          0.13,
+          0.102,
+          0.93
+        ],
+        "dirt": [
+          0.024,
+          0.018,
+          0.013,
+          0.85
+        ],
+        "span": [
+          30,
+          1,
+          0.5,
+          0.35
+        ],
+        "look": [
+          0,
+          0,
+          0,
+          0.5
+        ]
+      },
+      "textures": {
+        "weave": "2d"
+      }
+    }
+  },
+  "sounds": {
+    "sound_bed_hall": {
+      "path": "sound/bed_hall.ogg",
+      "stream": true
+    },
+    "sound_bones_0": "sound/bones_0.ogg",
+    "sound_bones_1": "sound/bones_1.ogg",
+    "sound_bones_2": "sound/bones_2.ogg",
+    "sound_bones_3": "sound/bones_3.ogg",
+    "sound_bones_4": "sound/bones_4.ogg",
+    "sound_bones_5": "sound/bones_5.ogg",
+    "sound_bones_6": "sound/bones_6.ogg",
+    "sound_bones_7": "sound/bones_7.ogg",
+    "sound_boom_0": "sound/boom_0.ogg",
+    "sound_boom_1": "sound/boom_1.ogg",
+    "sound_boom_2": "sound/boom_2.ogg",
+    "sound_boom_3": "sound/boom_3.ogg",
+    "sound_break_0": "sound/break_0.ogg",
+    "sound_break_1": "sound/break_1.ogg",
+    "sound_break_2": "sound/break_2.ogg",
+    "sound_break_3": "sound/break_3.ogg",
+    "sound_chain_0": "sound/chain_0.ogg",
+    "sound_chain_1": "sound/chain_1.ogg",
+    "sound_chain_2": "sound/chain_2.ogg",
+    "sound_chain_3": "sound/chain_3.ogg",
+    "sound_click_0": "sound/click_0.ogg",
+    "sound_click_1": "sound/click_1.ogg",
+    "sound_click_2": "sound/click_2.ogg",
+    "sound_click_3": "sound/click_3.ogg",
+    "sound_click_4": "sound/click_4.ogg",
+    "sound_cloak_0": "sound/cloak_0.ogg",
+    "sound_cloak_1": "sound/cloak_1.ogg",
+    "sound_cloak_2": "sound/cloak_2.ogg",
+    "sound_cloak_3": "sound/cloak_3.ogg",
+    "sound_creak_0": "sound/creak_0.ogg",
+    "sound_creak_1": "sound/creak_1.ogg",
+    "sound_creak_2": "sound/creak_2.ogg",
+    "sound_creak_3": "sound/creak_3.ogg",
+    "sound_creak_4": "sound/creak_4.ogg",
+    "sound_creak_5": "sound/creak_5.ogg",
+    "sound_dishes_0": "sound/dishes_0.ogg",
+    "sound_dishes_1": "sound/dishes_1.ogg",
+    "sound_dishes_2": "sound/dishes_2.ogg",
+    "sound_dishes_3": "sound/dishes_3.ogg",
+    "sound_dishes_4": "sound/dishes_4.ogg",
+    "sound_dishes_5": "sound/dishes_5.ogg",
+    "sound_door_0": "sound/door_0.ogg",
+    "sound_door_1": "sound/door_1.ogg",
+    "sound_drip_0": "sound/drip_0.ogg",
+    "sound_drip_1": "sound/drip_1.ogg",
+    "sound_drip_2": "sound/drip_2.ogg",
+    "sound_drip_3": "sound/drip_3.ogg",
+    "sound_drip_4": "sound/drip_4.ogg",
+    "sound_drip_5": "sound/drip_5.ogg",
+    "sound_drip_6": "sound/drip_6.ogg",
+    "sound_drip_7": "sound/drip_7.ogg",
+    "sound_drip_8": "sound/drip_8.ogg",
+    "sound_exhale_0": "sound/exhale_0.ogg",
+    "sound_exhale_1": "sound/exhale_1.ogg",
+    "sound_exhale_2": "sound/exhale_2.ogg",
+    "sound_exhale_3": "sound/exhale_3.ogg",
+    "sound_exhale_4": "sound/exhale_4.ogg",
+    "sound_fire_0": {
+      "path": "sound/fire_0.ogg",
+      "stream": true
+    },
+    "sound_fire_1": {
+      "path": "sound/fire_1.ogg",
+      "stream": true
+    },
+    "sound_fire_2": {
+      "path": "sound/fire_2.ogg",
+      "stream": true
+    },
+    "sound_flesh_0": "sound/flesh_0.ogg",
+    "sound_flesh_1": "sound/flesh_1.ogg",
+    "sound_flesh_2": "sound/flesh_2.ogg",
+    "sound_flesh_3": "sound/flesh_3.ogg",
+    "sound_flesh_4": "sound/flesh_4.ogg",
+    "sound_flesh_5": "sound/flesh_5.ogg",
+    "sound_flesh_6": "sound/flesh_6.ogg",
+    "sound_flesh_7": "sound/flesh_7.ogg",
+    "sound_glass_0": "sound/glass_0.ogg",
+    "sound_glass_1": "sound/glass_1.ogg",
+    "sound_glass_2": "sound/glass_2.ogg",
+    "sound_gust_0": "sound/gust_0.ogg",
+    "sound_gust_1": "sound/gust_1.ogg",
+    "sound_gust_2": "sound/gust_2.ogg",
+    "sound_gust_3": "sound/gust_3.ogg",
+    "sound_gust_4": "sound/gust_4.ogg",
+    "sound_heart_0": "sound/heart_0.ogg",
+    "sound_hiss_0": "sound/hiss_0.ogg",
+    "sound_hiss_1": "sound/hiss_1.ogg",
+    "sound_hiss_2": "sound/hiss_2.ogg",
+    "sound_hiss_3": "sound/hiss_3.ogg",
+    "sound_hiss_4": "sound/hiss_4.ogg",
+    "sound_hiss_5": "sound/hiss_5.ogg",
+    "sound_hurt_0": "sound/hurt_0.ogg",
+    "sound_hurt_1": "sound/hurt_1.ogg",
+    "sound_hurt_2": "sound/hurt_2.ogg",
+    "sound_hurt_3": "sound/hurt_3.ogg",
+    "sound_hurt_4": "sound/hurt_4.ogg",
+    "sound_hurt_5": "sound/hurt_5.ogg",
+    "sound_hurt_6": "sound/hurt_6.ogg",
+    "sound_ignite_0": "sound/ignite_0.ogg",
+    "sound_ignite_1": "sound/ignite_1.ogg",
+    "sound_ignite_2": "sound/ignite_2.ogg",
+    "sound_ignite_3": "sound/ignite_3.ogg",
+    "sound_inhale_0": "sound/inhale_0.ogg",
+    "sound_inhale_1": "sound/inhale_1.ogg",
+    "sound_inhale_2": "sound/inhale_2.ogg",
+    "sound_inhale_3": "sound/inhale_3.ogg",
+    "sound_inhale_4": "sound/inhale_4.ogg",
+    "sound_lunge_0": "sound/lunge_0.ogg",
+    "sound_lunge_1": "sound/lunge_1.ogg",
+    "sound_lunge_2": "sound/lunge_2.ogg",
+    "sound_lunge_3": "sound/lunge_3.ogg",
+    "sound_lunge_4": "sound/lunge_4.ogg",
+    "sound_lunge_5": "sound/lunge_5.ogg",
+    "sound_music_crypt_a": {
+      "path": "sound/music_crypt_a.ogg",
+      "stream": true
+    },
+    "sound_music_dawn": {
+      "path": "sound/music_dawn.ogg",
+      "stream": true
+    },
+    "sound_music_house_b": {
+      "path": "sound/music_house_b.ogg",
+      "stream": true
+    },
+    "sound_music_house_c": {
+      "path": "sound/music_house_c.ogg",
+      "stream": true
+    },
+    "sound_music_title": {
+      "path": "sound/music_title.ogg",
+      "stream": true
+    },
+    "sound_shriek_0": "sound/shriek_0.ogg",
+    "sound_shriek_1": "sound/shriek_1.ogg",
+    "sound_shriek_2": "sound/shriek_2.ogg",
+    "sound_shriek_3": "sound/shriek_3.ogg",
+    "sound_shriek_4": "sound/shriek_4.ogg",
+    "sound_shriek_5": "sound/shriek_5.ogg",
+    "sound_shriek_6": "sound/shriek_6.ogg",
+    "sound_sleeper_0": "sound/sleeper_0.ogg",
+    "sound_sleeper_1": "sound/sleeper_1.ogg",
+    "sound_sleeper_2": "sound/sleeper_2.ogg",
+    "sound_step_dirt_0": "sound/step_dirt_0.ogg",
+    "sound_step_dirt_1": "sound/step_dirt_1.ogg",
+    "sound_step_dirt_2": "sound/step_dirt_2.ogg",
+    "sound_step_dirt_3": "sound/step_dirt_3.ogg",
+    "sound_step_dirt_4": "sound/step_dirt_4.ogg",
+    "sound_step_dirt_5": "sound/step_dirt_5.ogg",
+    "sound_step_dirt_6": "sound/step_dirt_6.ogg",
+    "sound_step_stone_0": "sound/step_stone_0.ogg",
+    "sound_step_stone_1": "sound/step_stone_1.ogg",
+    "sound_step_stone_2": "sound/step_stone_2.ogg",
+    "sound_step_stone_3": "sound/step_stone_3.ogg",
+    "sound_step_stone_4": "sound/step_stone_4.ogg",
+    "sound_step_stone_5": "sound/step_stone_5.ogg",
+    "sound_step_stone_6": "sound/step_stone_6.ogg",
+    "sound_step_stone_7": "sound/step_stone_7.ogg",
+    "sound_step_stone_8": "sound/step_stone_8.ogg",
+    "sound_step_wood_0": "sound/step_wood_0.ogg",
+    "sound_step_wood_1": "sound/step_wood_1.ogg",
+    "sound_step_wood_2": "sound/step_wood_2.ogg",
+    "sound_step_wood_3": "sound/step_wood_3.ogg",
+    "sound_step_wood_4": "sound/step_wood_4.ogg",
+    "sound_step_wood_5": "sound/step_wood_5.ogg",
+    "sound_step_wood_6": "sound/step_wood_6.ogg",
+    "sound_step_wood_7": "sound/step_wood_7.ogg",
+    "sound_strain_0": "sound/strain_0.ogg",
+    "sound_strain_1": "sound/strain_1.ogg",
+    "sound_strain_2": "sound/strain_2.ogg",
+    "sound_strain_3": "sound/strain_3.ogg",
+    "sound_strain_4": "sound/strain_4.ogg",
+    "sound_strain_5": "sound/strain_5.ogg",
+    "sound_strain_6": "sound/strain_6.ogg",
+    "sound_strain_7": "sound/strain_7.ogg",
+    "sound_stroke_died": {
+      "path": "sound/stroke_died.ogg",
+      "stream": true
+    },
+    "sound_swing_light_0": "sound/swing_light_0.ogg",
+    "sound_swing_light_1": "sound/swing_light_1.ogg",
+    "sound_swing_light_2": "sound/swing_light_2.ogg",
+    "sound_swing_light_3": "sound/swing_light_3.ogg",
+    "sound_swing_light_4": "sound/swing_light_4.ogg",
+    "sound_swing_light_5": "sound/swing_light_5.ogg",
+    "sound_swing_light_6": "sound/swing_light_6.ogg",
+    "sound_tear_0": "sound/tear_0.ogg",
+    "sound_tear_1": "sound/tear_1.ogg",
+    "sound_tear_2": "sound/tear_2.ogg",
+    "sound_tear_3": "sound/tear_3.ogg",
+    "sound_tear_4": "sound/tear_4.ogg",
+    "sound_thud_0": "sound/thud_0.ogg",
+    "sound_thud_1": "sound/thud_1.ogg",
+    "sound_thud_2": "sound/thud_2.ogg",
+    "sound_thud_3": "sound/thud_3.ogg",
+    "sound_thud_4": "sound/thud_4.ogg",
+    "sound_thud_5": "sound/thud_5.ogg",
+    "sound_thud_6": "sound/thud_6.ogg",
+    "sound_timber_0": "sound/timber_0.ogg",
+    "sound_timber_1": "sound/timber_1.ogg",
+    "sound_timber_2": "sound/timber_2.ogg",
+    "sound_timber_3": "sound/timber_3.ogg",
+    "sound_timber_4": "sound/timber_4.ogg",
+    "sound_timber_5": "sound/timber_5.ogg",
+    "sound_yelp_0": "sound/yelp_0.ogg",
+    "sound_yelp_1": "sound/yelp_1.ogg",
+    "sound_yelp_2": "sound/yelp_2.ogg",
+    "sound_yelp_3": "sound/yelp_3.ogg",
+    "sound_yelp_4": "sound/yelp_4.ogg",
+    "sound_yelp_5": "sound/yelp_5.ogg",
+    "sound_howl_0": "sound/howl_0.ogg"
+  },
+  "license": "Furniture and surface photos from Poly Haven, CC0. Hunter, surface functions and sounds by the Mantis authors, MIT. Fell types by Igino Marini, SIL Open Font License."
+}

@@ -40,7 +40,7 @@ public static class Command
           mantis compare BEFORE AFTER
           mantis inspect TRACE OBJECT --tick N
           mantis play --project DIR [--bind OLD=NEW,...|reset] [--swap FIRST=SECOND,...]
-                      [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
+                      [--player N] [--watch [--reload-captures DIR]] [--record-audio FILE.wav]
                       [--trace FILE.json] [--draw VIEWS] [--join INVITATION]
           mantis play [locked-gate|breach] [--view 2d|3d] [--from TRACE]
           mantis sequence --project DIR --out DIR [--tick N] [--until N] [--stride N] [--from TRACE] [--pass NAME]
@@ -67,6 +67,7 @@ public static class Command
         --bind             Move a command game control, e.g. KeyW=KeyI. Use reset to restore defaults.
         --join             Enter an online room with the invitation its server printed.
         --swap             Exchange two assigned controls, e.g. PadSouth=PadWest.
+        --player N         Whose controls --bind and --swap change in a game for several players. Defaults to 1.
         --watch            Prepare edits to Art/ and Assets/ and reload them at the running tick.
                            Prints one JSON line per reload. Failed edits keep the last good version.
         --until            Stop after this tick. Defaults to the last input.

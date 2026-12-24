@@ -370,6 +370,7 @@ public sealed partial class Assets
         var prefabs = new Dictionary<string, string>(StringComparer.Ordinal);
         var textTables = new List<TextTable>();
         var soundFiles = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        var sheetFiles = new Dictionary<string, SpriteSheet>(StringComparer.Ordinal);
         foreach (var section in root.EnumerateObject())
         {
             if (section.Name == "atlas")
@@ -385,7 +386,7 @@ public sealed partial class Assets
                 if (Group == AssetGroups.Core) ReadGlobals(section.Value);
                 continue;
             }
-            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans" or "texts" or "dialogues" or "captions"))
+            if (section.Name is not ("meshes" or "sprites" or "materials" or "rigs" or "prefabs" or "environments" or "scenes" or "surfaces" or "screens" or "resolves" or "particles" or "sounds" or "fonts" or "scans" or "sheets" or "maps" or "texts" or "dialogues" or "captions"))
                 throw new InvalidDataException($"Unsupported asset section '{section.Name}'.");
             if (section.Value.ValueKind != JsonValueKind.Object)
                 throw new InvalidDataException($"Expected an object of stable IDs in '{section.Name}'.");
@@ -497,6 +498,12 @@ public sealed partial class Assets
                         var font = Decode(id, fontPath, open, stream => Rendering.Font.Load(stream));
                         _fonts.Add(id, font);
                         _metadata.Add(new("font", id, fontPath));
+                        break;
+                    case "sheets":
+                        AddSheet(id, value, open, sheetFiles);
+                        break;
+                    case "maps":
+                        AddMap(id, value, open);
                         break;
                     case "texts":
                         string textPath = PathFor(value, id, ".json");

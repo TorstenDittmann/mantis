@@ -7,6 +7,7 @@
 // filtering helpers in a band at the bottom. A prepared vertex function moves the first splat into
 // place and sets the value it adds, so it must land on the same reference.
 // Usage: dotnet run tests/accumulation-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

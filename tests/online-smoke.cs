@@ -2,6 +2,7 @@
 // TLS 1.3 through relays that delay, jitter and lose their traffic. One player loses the connection and comes back,
 // strangers stay out, and everybody ends with the server's state. The same export then plays alone without a server.
 // Usage: dotnet run tests/online-smoke.cs
+// CI web: Play a round of Boules online with two browser pages and a desktop window over TLS, delay and loss
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;

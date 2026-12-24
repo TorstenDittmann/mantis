@@ -4,9 +4,10 @@ internal static class LocalBindings
 {
     // Only the interactive player consults local settings. A bad or unavailable
     // file never prevents the player from launching with project defaults.
-    public static CommandBindings Load(CommandGame game, string? bind, string? swap)
+    public static CommandBindings Load(CommandGame game, string? bind, string? swap, int player = 0)
     {
-        var bindings = game.Bindings;
+        var defaults = game is PartyGame party ? party.BindingsFor(player) : game.Bindings;
+        var bindings = defaults;
         string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
             Environment.SpecialFolderOption.DoNotVerify);
         if (string.IsNullOrEmpty(root))
@@ -14,14 +15,14 @@ internal static class LocalBindings
             if (bind != null || swap != null) throw new IOException("No local settings directory is available.");
             return bindings;
         }
-        string path = Path.Combine(root, "Mantis", "Bindings", CommandBindings.StorageKey(game.BindingId) + ".json");
+        string path = Path.Combine(root, "Mantis", "Bindings", CommandBindings.StorageKey(game.BindingId, player) + ".json");
         if (File.Exists(path) && bind != "reset")
         {
             try
             {
                 if (new FileInfo(path).Length > CommandBindings.MaxLength)
                     throw new InvalidDataException("Bindings too large.");
-                bindings = CommandBindings.Parse(File.ReadAllText(path));
+                bindings = CommandBindings.Parse(File.ReadAllText(path), defaults);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
                 or System.Text.Json.JsonException)

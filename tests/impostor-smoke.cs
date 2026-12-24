@@ -3,6 +3,7 @@
 // and in the browser. Then check how much light two sheets reflect and pass on, and that the crowns of a hedge grow into
 // each other rather than cut each other along straight lines.
 // Usage: dotnet run tests/impostor-smoke.cs -- [--out NEW_DIRECTORY]
+// CI geometry: Compare trees with their impostors and measure light through thin sheets on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
