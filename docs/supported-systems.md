@@ -12,7 +12,9 @@ What a Mantis game needs, and what has been tried on real devices. "Seen working
 
 An x64 processor needs [x86-64-v2](https://learn.microsoft.com/dotnet/core/compatibility/jit/11/minimum-hardware-requirements), which includes SSE4.2 and POPCNT. .NET 11 does not start without it.
 
-Not seen on a device: Direct3D 12, Windows on Arm, Intel Macs, AMD graphics, Intel graphics through the desktop host, and any Linux machine.
+Windows opens Vulkan first. Direct3D 12 has only run without a window, on an RTX 5050 laptop: it took 4 to 24% more GPU time there, started much slower and [drew small differences](progress/2026-12-24-direct3d-12-and-gpu-gaps.md). `MANTIS_GPU_BACKEND=d3d12` selects it.
+
+Not seen on a device: Direct3D 12 in a window, Windows on Arm, Intel Macs, AMD graphics, Intel graphics through the desktop host, and any Linux machine.
 
 ## Browser
 
