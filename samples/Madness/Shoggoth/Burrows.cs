@@ -84,6 +84,20 @@ internal sealed class Burrows : Place
     private sealed class Carved { public readonly List<Vector3> Points = []; public readonly List<Vector3> Normals = []; public readonly List<int> Order = []; }
     private static Carved? s_carved; private static TriangleMesh? s_solid;
 
+    /// <summary>The number of the way out, the only one that nothing has polished.</summary>
+    private const int Rough = 6;
+    /// <summary>How much further in rough rock stands. Its floor is nearly level, so that nobody trips.</summary>
+    private static float Lumps(Vector3 p, in Bit b)
+    {
+        float up = Math.Clamp((p.Y - Exact.Lerp(b.A, b.B, .5f).Y - .5f) * .8f, .08f, 1), start = Math.Clamp((p.Z - P.Z - 12) / 5, 0, 1); return start * up * ((Cloud(Scale(p, .9f)) - .5f) * .75f + (Cloud(Scale(p, 2.1f) + new Vector3(31, 7, 3)) - .5f) * .30f);
+    }
+    private static float Cloud(Vector3 p)
+    {
+        int x = (int)MathF.Floor(p.X), y = (int)MathF.Floor(p.Y), z = (int)MathF.Floor(p.Z); float u = p.X - x, v = p.Y - y, w = p.Z - z; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w);
+        static float At(int x, int y, int z) { uint h = (uint)x * 374761393u + (uint)y * 668265263u + (uint)z * 2147483647u; h = (h ^ (h >> 13)) * 1274126177u; return ((h ^ (h >> 16)) & 0xFFFF) / 65535f; }
+        static float Mix(float a, float b, float t) => a + (b - a) * t;
+        return Mix(Mix(Mix(At(x, y, z), At(x + 1, y, z), u), Mix(At(x, y + 1, z), At(x + 1, y + 1, z), u), v), Mix(Mix(At(x, y, z + 1), At(x + 1, y, z + 1), u), Mix(At(x, y + 1, z + 1), At(x + 1, y + 1, z + 1), u), v), w);
+    }
     private static float Beside(Vector3 p, in Bit b)
     {
         float x = b.B.X - b.A.X, z = b.B.Z - b.A.Z, t = Math.Clamp(((p.X - b.A.X) * x + (p.Z - b.A.Z) * z) / MathF.Max(1e-6f, x * x + z * z), 0, 1), ox = p.X - b.A.X - x * t, oz = p.Z - b.A.Z - z * t; return ox * ox + oz * oz;
@@ -106,7 +120,7 @@ internal sealed class Burrows : Place
         for (int i = 0; i < bits.Count;)
         {
             int path = bits[i].Path, best = i; float off = 1e9f; for (; i < bits.Count && bits[i].Path == path; i++) { float o = Beside(p, bits[i]); if (o < off) (off, best) = (o, i); }
-            d = MathF.Min(d, Bore(p, bits[best]));
+            float bore = Bore(p, bits[best]); if (path == Rough && MathF.Abs(bore) < 1) bore += Lumps(p, bits[best]); d = MathF.Min(d, bore);
         }
         foreach (var fork in Forks) d = MathF.Min(d, Hall(p, fork + new Vector3(0, 2.6f, 0), new(4.2f, 2.6f, 4.2f), 2.4f));
         return d;
@@ -161,8 +175,13 @@ internal sealed class Burrows : Place
 
     // ---- The picture
 
+    private static readonly Instance[] One = [new(Matrix4x4.Identity, Vector4.One)];
     private readonly List<(Batch Batch, Vector3 Middle)> _parts = [];
-    private static readonly PbrMaterial Rock = new(new(.085f, .088f, .09f, 1), 0, .34f);
+    /// <summary>Rock that the burrows are cut from. Instances with 1 in the first value of their data are slabs with a sign.</summary>
+    internal static ShaderMaterial Rock => s_rock ??= Stock.Of("shoggoth").Surface("burrow_rock").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back });
+    private static ShaderMaterial? s_rock;
+    /// <summary>Where on a wall something has written with slime, and how far that reaches.</summary>
+    public Vector4 Dots { get; set; }
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
@@ -174,14 +193,16 @@ internal sealed class Burrows : Place
             var place = new Dictionary<int, uint>(); var points = new List<Vertex>(); var order = new List<uint>(); var middle = Vector3.Zero;
             foreach (int i in list) for (int k = 0; k < 3; k++)
             {
-                int from = rock.Order[i + k]; if (!place.TryGetValue(from, out uint to)) { place[from] = to = (uint)points.Count; var (p, n) = (rock.Points[from], rock.Normals[from]); middle += p; points.Add(new(p, n, Vector4.One, MathF.Abs(n.Y) > .6f ? new(p.X, p.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new(p.Z, p.Y) : new(p.X, p.Y))); }
+                int from = rock.Order[i + k]; if (!place.TryGetValue(from, out uint to)) { place[from] = to = (uint)points.Count; var (p, n) = (rock.Points[from], rock.Normals[from]); middle += p; points.Add(new(p, n, new(1 - (MathF.Abs(p.X - P.X) < 6 ? Math.Clamp((p.Z - P.Z - 12) / 5, 0, 1) : 0), 0, 0, 1), MathF.Abs(n.Y) > .6f ? new(p.X, p.Z) : MathF.Abs(n.X) > MathF.Abs(n.Z) ? new(p.Z, p.Y) : new(p.X, p.Y))); }
                 order.Add(to);
             }
-            _parts.Add((new(new([.. points], [.. order]) { Material = Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "burrow" }, middle / points.Count)); yield return ++done / (float)pieces.Count;
+            _parts.Add((new(new([.. points], [.. order]) { Shading = Rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "burrow" }, middle / points.Count)); yield return ++done / (float)pieces.Count;
         }
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(batch); }
+        // It leaves fresh slime where it is.
+        var it = world.Find<Shoggoth>("it"); var rock = Rock.With("dots", Dots).With("trail", it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default);
+        foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = rock }, One) { Id = "burrow" }); }
     }
 }

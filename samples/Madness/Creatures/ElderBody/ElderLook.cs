@@ -20,7 +20,7 @@ internal static class ElderLook
     internal static void Turntable()
     {
         SkinPose? pose = null; var bones = new Bone[Elderly.Bones]; var body = new ElderPose();
-        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, 0, 0, 1)); Dim(scene, name); }, size);
+        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, .6f, 0, 1)); Dim(scene, name); }, size);
         Add("oldone", t => body.Calm(t)); Add("oldone-asleep", t => body.Asleep());
         Add("oldone-wings", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .15f, .25f); return body; }, 4.4f);
         Add("oldone-flight", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .35f * MathF.Sin(t * 4), 1.35f); return body; }, 4.4f);
@@ -33,7 +33,7 @@ internal static class ElderLook
             ElderMotion? motion = null; SkinPose? pose = null; int done = 0; Show.Add("act-" + name, (scene, tick) =>
             {
                 motion ??= new(3); while (done <= tick) { int t = done % 180; string phase = kind == "none" ? "none" : t < 60 ? "windup" : t < 120 ? "strike" : "recover"; var feet = new Vector3(0, name == "fly" ? .8f : 0, -pace * done / 60f); motion.Tick(new(feet, 0, pace > 0 ? null : name, done, phase, t % 60 / 60f, feet + new Vector3(.25f, kind == "none" ? 1.35f : 1.5f, kind == "none" ? -1.25f : -2.1f), feet + new Vector3(1, 1.6f, -3), kind != "none", name == "dead"), at => at with { Y = 0 }); done++; }
-                pose ??= Near.CreatePose(SkinningMode.Gpu); pose.SetLocal(motion.Bones); pose.AddTo(scene, Matrix4x4.Identity, new(name is "frozen" or "lying" ? .75f : 0, 0, motion.Glow, 1));
+                pose ??= Near.CreatePose(SkinningMode.Gpu); pose.SetLocal(motion.Bones); pose.AddTo(scene, Matrix4x4.Identity, new(name is "frozen" or "lying" ? .75f : 0, name is "frozen" or "lying" ? 0 : .6f, motion.Glow, 1));
             }, 3.6f);
         }
     }
