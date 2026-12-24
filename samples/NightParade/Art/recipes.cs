@@ -18,6 +18,12 @@ foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirec
         string to = Path.ChangeExtension(file, ".generated.glsl"), text = string.Join('\n', lines.Select(l => l.StartsWith("//+ ", StringComparison.Ordinal) ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, l[4..].Trim())) : l)) + "\n";
         if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text);
     }
+// The surfaces that everybody shares are grown from numbers, see foundry/README.md. Only those are made that some file of the game asks for with Matter.Of("clay", or new Look("clay",
+// and those in NIGHT_SURFACES=clay,cedar, to look at one before anything uses it.
+var shared = JsonNode.Parse(File.ReadAllText(Path.Combine(here, "recipes", "foundry.json")))!["scenes"]!.AsObject().Select(s => s.Key["matter_".Length..]).ToArray(); string game = Path.Combine(here, "..");
+string code = string.Concat(Directory.GetFiles(game, "*.cs", SearchOption.AllDirectories).Where(f => Path.GetRelativePath(game, f) is var p && p.Split(Path.DirectorySeparatorChar)[0] is not ("Art" or "obj" or "bin") && !p.EndsWith("Matter.cs", StringComparison.Ordinal)).Select(File.ReadAllText));
+var wanted = shared.Where(n => System.Text.RegularExpressions.Regex.IsMatch(code, $"(Matter\\.\\w+|Look( \\w+ = new)?)\\(\"{n}\"") || (Environment.GetEnvironmentVariable("NIGHT_SURFACES") ?? "").Split(',').Contains(n)).ToArray();
+if (wanted.Length > 0) { using var pour = System.Diagnostics.Process.Start("dotnet", ["run", Path.Combine(here, "foundry", "foundry.cs"), "--", .. wanted]); pour.WaitForExit(); if (pour.ExitCode != 0) throw new InvalidOperationException("The foundry failed."); }
 var whole = new JsonObject(); var ran = new HashSet<string>();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
@@ -28,6 +34,7 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+foreach (string name in shared.Except(wanted)) whole["scenes"]!.AsObject().Remove("matter_" + name);
 // Pictures lie beside the models instead of inside them, or all models together may only be 128 MB.
 whole["textures"] ??= new JsonObject { ["formats"] = new JsonArray("bc"), ["anisotropy"] = 8 };
 whole["license"] = "Original models and surface functions by the Mantis authors, MIT. Recordings are CC0 and fonts are OFL, see ASSETS.md";

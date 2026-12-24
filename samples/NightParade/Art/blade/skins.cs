@@ -1,7 +1,6 @@
 #!/usr/bin/env dotnet
 // Grow the skins of the arms from nothing but numbers: hemp and human skin. No photographs.
-// Usage: dotnet run -c Release --file skins.cs [-- hemp|skin]     Writes NAME.png and NAME-relief.png next to this file, which tile without a seam.
-// Then make JPEGs of them, which is what the game reads: for f in *.png; do ffmpeg -y -i $f -q:v 2 ${f%.png}.jpg; done; rm *.png
+// Usage: dotnet run -c Release --file skins.cs [-- hemp|skin]     Writes NAME.jpg and NAME-relief.jpg next to this file with ffmpeg, which tile without a seam.
 // The first is how light the stuff is, around the middle grey. The second is the normal in red and green and the height in blue.
 #:property PublishAot=false
 #:include ../../../../tools/Support/Png.cs
@@ -11,6 +10,11 @@ using Mantis.Tools;
 using static System.MathF;
 
 const int N = 1024; var here = Path.GetDirectoryName(Here())!;
+void Save(string name, byte[] pixels)
+{
+    string png = Path.Combine(here, name + ".png"); File.WriteAllBytes(png, Png.Write(new(N, N, 3, pixels)));
+    using var run = System.Diagnostics.Process.Start("ffmpeg", ["-v", "error", "-y", "-i", png, "-q:v", "2", Path.ChangeExtension(png, ".jpg")]); run.WaitForExit(); File.Delete(png); if (run.ExitCode != 0) throw new InvalidDataException("ffmpeg failed.");
+}
 void Make(string name, float steep, Func<float, float, (float Height, float Light)> stuff)
 {
     if (args.Length > 0 && !args.Contains(name)) return; var h = new float[N * N]; var l = new float[N * N]; Parallel.For(0, N, y => { for (int x = 0; x < N; x++) (h[y * N + x], l[y * N + x]) = stuff((x + .5f) / N, (y + .5f) / N); });
@@ -19,7 +23,7 @@ void Make(string name, float steep, Func<float, float, (float Height, float Ligh
     {
         int i = y * N + x; float gx = (H(x + 1, y) - H(x - 1, y)) * steep, gy = (H(x, y + 1) - H(x, y - 1)) * steep, s = 1 / Sqrt(gx * gx + gy * gy + 1); relief[i * 3] = B(.5f - gx * s / 2); relief[i * 3 + 1] = B(.5f - gy * s / 2); relief[i * 3 + 2] = B((h[i] - low) / (high - low)); byte c = B(l[i] / mean * .58f); colour[i * 3] = colour[i * 3 + 1] = colour[i * 3 + 2] = c;
     }
-    File.WriteAllBytes(Path.Combine(here, name + ".png"), Png.Write(new(N, N, 3, colour))); File.WriteAllBytes(Path.Combine(here, name + "-relief.png"), Png.Write(new(N, N, 3, relief))); Console.WriteLine(name);
+    Save(name, colour); Save(name + "-relief", relief); Console.WriteLine(name);
 }
 
 // Hemp, spun by hand and woven plainly: thick and thin yarns over and under each other, with slubs and loose hairs.
