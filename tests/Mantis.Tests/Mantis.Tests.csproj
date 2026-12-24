@@ -7,7 +7,7 @@
     <ProjectReference Include="../../src/Mantis.Game/Mantis.Game.csproj" />
     <ProjectReference Include="../../src/Mantis.Transport/Mantis.Transport.csproj" />
     <ProjectReference Include="../../src/Mantis.Native/Mantis.Native.csproj" />
-    <ProjectReference Include="../../samples/Mantis.Breach/Mantis.Breach.csproj" />
+    <ProjectReference Include="../../benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
@@ -18,7 +18,13 @@
     <Compile Include="../../samples/Crosstown/City.cs" Link="Crosstown/City.cs" />
     <!-- The castles that LevelTests walks through. -->
     <Compile Include="../../samples/Castellan/Castle.cs" Link="Castellan/Castle.cs" />
+    <!-- The puzzle that the replay, trace, review and MCP tests run. -->
+    <Compile Include="../../samples/LockedGate/*.cs" LinkBase="LockedGate" />
+    <!-- The wall that BreachTests breaks, with its models. -->
+    <Compile Include="../../samples/Breach/*.cs" Exclude="../../samples/Breach/Game.cs" LinkBase="Breach" />
+    <EmbeddedResource Include="../../samples/Breach/Assets/*" LogicalName="Assets/%(Filename)%(Extension)" WithCulture="false" />
     <!-- A relay with delay and loss, shared with the browser test of an online room. -->
+    <Compile Include="../Support/RigidStress.cs" Link="Support/RigidStress.cs" />
     <Compile Include="../Support/SlowLink.cs" Link="Support/SlowLink.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Support/PngWriter.cs" Link="Support/PngWriter.cs" />

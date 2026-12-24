@@ -12,7 +12,8 @@ public sealed class River
     private const int CellSize = 8;
     // A rock bends the current this many radii away.
     private const float RockReach = 5;
-    private readonly Dictionary<(int, int), int[]> _cells = [];
+    // By TerrainPath.Key.
+    private readonly Dictionary<long, int[]> _cells = [];
     private readonly Vector3[] _rocks;
     private readonly double _meanSlope;
     // How much of the bed's width the water fills.
@@ -46,7 +47,7 @@ public sealed class River
                     list.Add(i);
                 }
         }
-        foreach (var (key, list) in cells) _cells.Add(key, [.. list]);
+        foreach (var (key, list) in cells) _cells.Add(TerrainPath.Key(key.Item1, key.Item2), [.. list]);
     }
 
     public TerrainPath Path { get; }
@@ -81,14 +82,14 @@ public sealed class River
         (height, current, rough) = (0, default, 0);
         if (!Path.Find(x, z, out var at)) return false;
         float half = HalfWidthAt(at);
-        if (MathF.Abs(at.Side) > half + margin) return false;
+        if (MathF.Abs(at.Side) > half + margin || Path.BeyondFlatEnd(at.Past, margin)) return false;
         height = at.Height - Freeboard;
         double steep = _meanSlope > 0 ? Math.Sqrt(Math.Max(at.Slope, 0) / _meanSlope) : 1;
         double across = Math.Min(Math.Abs((double)at.Side) / half, 1);
         double speed = Speed * Math.Clamp(steep, .35, 2.2) * (1 - .85 * across * across);
         double vx = at.Direction.X * speed, vz = at.Direction.Y * speed;
         double white = Math.Clamp((at.Slope - .05) / .14, 0, 1);
-        if (_cells.TryGetValue((Cell(x), Cell(z)), out var near))
+        if (_cells.TryGetValue(TerrainPath.Key(Cell(x), Cell(z)), out var near))
             foreach (int i in near)
             {
                 var rock = _rocks[i];

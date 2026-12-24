@@ -4,7 +4,7 @@
 // dry stone, the reflection of the walking traveller, the light of lanterns above the picture, the mist and
 // steady shadows between two lanterns, and that both renderers agree.
 // Usage: dotnet run tests/after-rain-smoke.cs [-- --headless | --out NEW_DIRECTORY]
-// CI scenes: Compare After the Rain's reflections, wetness, mist and shadow handover on the desktop and in the browser
+// CI scenes (AfterTheRain): Compare After the Rain's reflections, wetness, mist and shadow handover on the desktop and in the browser
 // CI headless -- --headless: Walk After the Rain's route in four kinds of weather headless
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false

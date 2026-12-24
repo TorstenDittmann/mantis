@@ -469,7 +469,7 @@ public partial class GpuHost
                 ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.IndexCount == 0
-                    || mesh.Surface == Surface.Smoke) continue;
+                    || mesh.Surface is Surface.Smoke or Surface.Sky) continue;
                 if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
@@ -477,7 +477,7 @@ public partial class GpuHost
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
-                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances) : 1;
+                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : 1;
                 if (runs == 0)
                 {
                     CulledInstances += instances.Length;

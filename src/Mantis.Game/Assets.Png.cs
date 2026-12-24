@@ -16,6 +16,12 @@ public sealed partial class Assets
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(maxSize, 1);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maxSize, PreparedTexture.MaxSize);
+        try { return DecodePng(stream, maxSize); }
+        catch (EndOfStreamException e) { throw new InvalidDataException("The PNG file ends too early.", e); }
+    }
+
+    private static Atlas DecodePng(Stream stream, int maxSize)
+    {
         Span<byte> header = stackalloc byte[8];
         stream.ReadExactly(header);
         if (header[0] != 137 || !header[1..].SequenceEqual("PNG\r\n\x1a\n"u8))
@@ -82,6 +88,9 @@ public sealed partial class Assets
                 case "IEND":
                     if (size != 0 || compressed.Length == 0 || stream.ReadByte() != -1)
                         throw new InvalidDataException("Invalid PNG ending or missing pixel data.");
+                    // Deflate shrinks data by a factor of 1,032 at most. Check before the pixels take their memory.
+                    if ((long)height * (1 + width * channels) > compressed.Length * 1032)
+                        throw new InvalidDataException("The PNG file has too little data for its size.");
                     compressed.Position = 0;
                     return Pixels(compressed, width, height, channels, palette);
                 case "PLTE": // Optional suggested palette for truecolor images.
@@ -120,8 +129,12 @@ public sealed partial class Assets
             else
                 for (int x = 0; x < width; x++)
                 {
-                    row.AsSpan(3 * x, 3).CopyTo(rgba.AsSpan(offset + 4 * x));
-                    rgba[offset + 4 * x + 3] = 255;
+                    var from = row.AsSpan(3 * x, 3);
+                    var to = rgba.AsSpan(offset + 4 * x, 4);
+                    to[3] = 255;
+                    to[2] = from[2];
+                    to[1] = from[1];
+                    to[0] = from[0];
                 }
             (row, previous) = (previous, row);
         }

@@ -33,7 +33,7 @@ public sealed class ProjectGame : OnlineGame<Round>
 | `Companion(state, tick, slot)` | Input for the other slots while the game is played alone |
 | `Guess(state, tick, slot)` | What another player probably does next. Repeating what they hold down looks better than neutral input |
 
-The rules must give the same result on every machine. Use `+`, `-`, `*`, `/` and square roots, and avoid `MathF.Sin` and similar functions, whose last bits differ between platforms. `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix also round differently in WebAssembly than on many desktop processors, so write out the sum. `Vector3.Dot`, `Cross`, `Length` and `Normalize` give the same bits. Return a finished state unchanged. Change the build ID in the policy with every change to the rules or the codec, and older clients are turned away with a message.
+The rules must give the same result on every machine. Use `+`, `-`, `*`, `/` and square roots, and avoid `MathF.Sin` and similar functions, whose last bits differ between platforms. `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix also round differently in WebAssembly than on many desktop processors, so use [`PortableMath`](projects.md#keep-ticks-the-same-on-every-machine) for them. `Vector3.Dot`, `Cross`, `Length` and `Normalize` give the same bits. Return a finished state unchanged. Change the build ID in the policy with every change to the rules or the codec, and older clients are turned away with a message.
 
 Alone, the same class is an ordinary game with replays, captures and reviews. An online session depends on when messages arrive, so it cannot be replayed from the player's side. Record the inputs on the authority instead, as Boules does.
 
@@ -67,7 +67,7 @@ The page and the window show the state of the connection. Pausing, rewinding and
 
 A WebSocket runs over TCP, which resends what gets lost. A lost packet therefore never leaves a hole. It delays everything behind it.
 
-- The client sends each input a few ticks before the authority needs it. The authority reports how much time was left, and the client moves closer or further ahead to match. Inputs that arrive too late are dropped, and other players see that player let go for a moment.
+- The client sends each input a few ticks before the authority needs it. The authority reports how much time was left, and the client moves closer or further ahead to match. When an input arrives too late, its movement and held buttons are dropped, and other players see that player let go for a moment. Its button presses, releases and mouse movement still count, a few ticks later.
 - The authority sends the whole state 20 times per second. A slow player gets fewer states, never a growing queue.
 - After a broken connection the client tries again up to eight times with growing pauses and returns to its slot with the same ticket. A wrong ticket or another build is final.
 - A browser stops ticking a page in the background. After `FrameMs` the authority frees its slot, and the page joins again when it is back in front.

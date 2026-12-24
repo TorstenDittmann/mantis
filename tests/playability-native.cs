@@ -10,6 +10,7 @@ namespace MantisProject;
 public sealed partial class ProjectGame
 {
     private int _phase, _frozen;
+    private bool _opened;
     private VirtualGamepad? _stick;
 
     private static void Require(bool condition, string message)
@@ -37,6 +38,13 @@ public sealed partial class ProjectGame
         Require(window != null, "No window");
         var (width, height) = window!.PixelSize;
         Require(Math.Abs(aspect - (float)width / height) < .0001, $"Stale projection {aspect} at {width} x {height}");
+        if (_phase == 0 && !window.RelativeMouse)
+        {
+            // The host draws the opening once while it prepares shaders, before it takes the mouse. Play starts after that.
+            Require(!_opened, "Mouse capture is off");
+            _opened = true;
+            return;
+        }
         if (_phase == 0)
         {
             Require(window.Resizable, "Fixed window");

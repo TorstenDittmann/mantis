@@ -62,6 +62,7 @@ The following example includes a static mesh, a skinned model and license notes.
 - `meshes` accepts OBJ, static GLB and VOX. `rigs` accepts skinned GLB. String paths copy model bytes unchanged and preflight them with the runtime loader. Use a [mesh object](mesh-details.md) such as `{"source":"urn.obj","lod":[0.5,0.2],"collision":true}` to bake tangents, detail levels and a ray collider offline. Materials embedded in an external library, texture references and automatic UV rewriting are outside this step.
 - [`scenes`](gltf.md) packs static glTF or GLB files with their buffers and images. See `scenesPacked` in the report and `scenes` in the metadata for the outputs and their dependencies.
 - [`scans`](scans.md) splits dense photo scans into parts with levels that load as the camera needs them.
+- [`splats`](splats.md) packs captured scenes from PLY or glTF with coarser levels and hand-placed colliders.
 - [`prefabs`](prefabs.md) maps stable IDs to JSON files that place meshes, sprites and other prefabs. References can override materials by part path. The same preflight runs when preparing the recipe and loading the manifest.
 - [`surfaces`](surface-shaders.md) maps IDs to GLSL surface functions with optional named parameters. Preparation needs glslang and SPIRV-Cross only when a surface source, its parameters or the engine template changes. Read `surfacesCompiled` and `shaderTools` in the report.
 - [`screens`](screen-shaders.md) maps IDs to GLSL screen functions with up to eight named parameters. They compile like surfaces. Read `screensCompiled` in the report.
@@ -204,7 +205,19 @@ Read `toolVersion` and `target` to identify the cache entry. `outputs.written`, 
 
 A project MCP server started with `mantis mcp --project DIR` exposes `prepare`. Send `{}` to prepare or `{"check":true}` to check without writing. Stale output during a check is a tool error with a JSON report. The server uses the project selected at startup.
 
-Preparation accepts a missing manifest or the starter `{}` on the first build. Subsequent writes require intact generated files. Before adopting this workflow, move a hand-authored manifest and any existing `Assets/Prepared` directory to a safe place. If a generated file was edited or removed, preserve the remaining pair elsewhere, apply your edits to the sources and rerun `prepare`. Other files in `Assets/` are left alone. When committing outputs, keep Git from changing their bytes on checkout, including line endings in JSON, OBJ and SHA-256 files.
+Preparation accepts a missing manifest or the starter `{}` on the first build. Subsequent writes require intact generated files. Before adopting this workflow, move a hand-authored manifest and any existing `Assets/Prepared` directory to a safe place. After a merge, [prepare again](#merge-branches-that-both-prepared-assets). If a generated file was edited or removed, preserve the remaining pair elsewhere, apply your edits to the sources and rerun `prepare`. Other files in `Assets/` are left alone. When committing outputs, keep Git from changing their bytes on checkout, including line endings in JSON, OBJ and SHA-256 files.
+
+## Merge branches that both prepared assets
+
+When two branches both change art, Git reports conflicts in `Assets/manifest.json` and under `Assets/Prepared`. Leave those files as they are:
+
+1. Resolve `Art/prepare.json` and the other sources in `Art/`. They are the only files here that a person edits.
+2. Run `mantis prepare` with the target that the branches used. It sees the unfinished merge in `metadata.sha256`, checks every prepared file against what either branch recorded, and writes a manifest and a receipt for both. Meshes, textures, environment maps and shaders that one of the branches converted are used again, so most merges need no shader compiler. Scenes, scans and the atlas are packed again.
+3. Add `Assets/` to the merge and commit it.
+
+Any style of conflict marker works. A changed file that neither branch recorded is still refused.
+
+If somebody resolved the conflicts by taking one side, the receipt matches that side and files of the other are left over. Run `mantis prepare --rebuild`. It drops files with names that `prepare` gives, if the receipt does not list them with their content, and prepares again. It stops at any other file in `Assets/Prepared`. A project MCP server takes `{"rebuild":true}`.
 
 ## Recover an interrupted publication
 

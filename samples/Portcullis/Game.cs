@@ -197,5 +197,17 @@ public sealed class ProjectGame : CommandGame
     private static float Q(float n) => MathF.Round(n, 3);
 
     private View? _view;
+    /// <summary>Hosts prepare the burning braziers while loading.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        // Another traveller walks ahead, so that this one stays at the start.
+        var scout = new ProjectGame { _view = _view ??= new(), Output = Output };
+        scout.Reset();
+        while (scout.StepCommand(new(MoveY: 1)) && scout.Tick <= 280)
+        {
+            if (scout.Tick is 260 or 270 or 280) yield return scout.Draw(is3D, aspect, 0, 1);
+        }
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(this, blend, aspect);
 }

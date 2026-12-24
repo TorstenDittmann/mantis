@@ -2,7 +2,7 @@
 // Wherever the camera rests, the picture must match one drawn with everything in memory, within the memory budgets.
 // Usage: dotnet run tests/detail-streaming-smoke.cs -- [--native] [--out NEW_DIRECTORY]
 // Add --measure [WIDTH HEIGHT] instead for the time with standbys, the memory, the uploads and the worst frames of the walk.
-// CI geometry: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
+// CI web: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -60,10 +60,11 @@ static void Compare(bool web, string folder, string? output, Dictionary<string, 
         }
         Check.Equal("", (string)runs[mode][^1]["error"]!);
     }
-    // One boulder keeps its standby, and says why once.
+    // One boulder keeps its standby and says why. The game goes on, and the load runs again only after a pause.
     var failed = Images("failed");
     Check.That(failed[0].CountPixelsDifferingBy(plain[0], 0) > 20, (platform, "the failed mesh drew"));
     Check.That(((string)runs["failed"][^1]["error"]!).Contains("boulder 3") && ((string)runs["failed"][^1]["error"]!).Contains("The disk is gone."), (string)runs["failed"][^1]["error"]!);
+    Check.That((int)runs["failed"][^1]["failed"]! is > 0 and < 20, (platform, "failed loads", (string)runs["failed"][^1]["failed"]!.ToString()));
 
     foreach (var mode in new[] { "tight", "cut" })
     {

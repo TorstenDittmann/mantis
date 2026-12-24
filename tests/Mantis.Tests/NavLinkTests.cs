@@ -53,6 +53,22 @@ public class NavLinkTests
     }
 
     [Fact]
+    public void ALongPlacedLinkClosesWhenItsFarEndBreaks()
+    {
+        PhysicsBox far = Box(5, 0, -3, 12, 6, 3);
+        var moves = NavMoves.Default with { JumpDistance = 1, JumpPace = 9, Climb = NavMoves.Default.Climb with { JumpSpeed = 9 } };
+        var mesh = new NavMesh(Body, [Near, far], tileSize: 1, moves: moves);
+        mesh.AddLink(new(NavLinkKind.Jump, new(-1.2f, 6, 0), new(5.4f, 6, 0)));
+        Vector3 there = new(10, 6, 0);
+        var path = mesh.FindPath(Here, there)!;
+        Assert.True(path.Complete);
+        mesh.Update(far, [Near, Box(7, 0, -3, 12, 6, 3)]);
+        Assert.False(mesh.FindPath(Here, there)!.Complete);
+        mesh.Update(far, [Near, far]);
+        Assert.Equal(path.Points, mesh.FindPath(Here, there)!.Points);
+    }
+
+    [Fact]
     public void APlacedLinkClosesWithItsLedgeAndOpensAgain()
     {
         var mesh = new NavMesh(Body, [Near, Far]);

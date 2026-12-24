@@ -123,6 +123,13 @@ return await Check.Run(async () =>
         return (page, errors, sockets);
     }
     static async Task<JsonNode> Room(IPage page) => JsonNode.Parse(await page.EvaluateAsync<string>("JSON.stringify(window.mantisRoom?.() ?? {})"))!;
+    static async Task<JsonNode> World(IPage page) => JsonNode.Parse(await page.EvaluateAsync<string>("""
+        async () => {
+            const runtime = getDotnetRuntime(0)
+            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
+            return Mantis.Web.Program.Snapshot()
+        }
+        """))!;
     static async Task Until(IPage page, string condition)
     {
         try { await page.WaitForFunctionAsync($"() => {{ const room = window.mantisRoom?.(); return room && ({condition}); }}", null, new() { PollingInterval = 100 }); }
@@ -177,11 +184,24 @@ return await Check.Run(async () =>
         Check.Equal(1, (int)(await Room(second))["slot"]!);
         Say("the second player lost the connection and returned to the same seat");
 
-        for (int i = 0; i < 2; i++)
+        // Boules left in each hand. Both pages see all hands, and the higher number is right while one of them still predicts.
+        async Task<int[]> Left()
         {
-            await Task.Delay(400);
-            await Task.WhenAll(Throw(first, 520 + 60 * i), Throw(second, 480 + 40 * i), ThrowOnDesktop(400 + 90 * i));
+            var worlds = (await Task.WhenAll(World(first), World(second))).Select(world => world["state"]!).ToArray();
+            return [.. Enumerable.Range(1, 3).Select(player => worlds.Max(state => (int)state[$"player-{player}"]!["left"]!))];
         }
+        // The room keeps late presses, but a machine that stalls can still swallow one before the game sees it.
+        int[] left = await Left();
+        int turns = 0;
+        for (; left.Any(n => n > 0) && turns < 12; turns++)
+        {
+            Say($"boules left {string.Join(", ", left)}");
+            await Task.WhenAll(left[0] > 0 ? Throw(first, 520) : Task.CompletedTask, left[1] > 0 ? Throw(second, 480) : Task.CompletedTask,
+                left[2] > 0 ? ThrowOnDesktop(400) : Task.CompletedTask);
+            await Task.Delay(1000);
+            left = await Left();
+        }
+        Check.That(left.All(n => n == 0), $"After {turns} turns the players still hold {string.Join(", ", left)} boules");
         string ended = Line("^Round 1 ended", 60);
         string hash = ended.Split(' ')[^1];
         var network = JsonNode.Parse(Line("^Round 1 network", 10).Split(": ", 2)[1])!;
@@ -201,12 +221,15 @@ return await Check.Run(async () =>
         Check.That((long)network["Unauthorized"]! >= 2, network);
         // Everybody said goodbye instead of timing out.
         Check.That((int)network["Connected"]! == 0 && (long)network["TimedOut"]! == 0, network);
-        // A release that arrives too late is lost, and the rules then throw a few ticks later. Before the time limit a
-        // round only ends once every hand is empty, so each player's button came through all three times.
+        // Before the time limit a round only ends once every hand is empty. Each boule took a press of its own, so none
+        // left a hand because the line stalled.
         var record = JsonNode.Parse(File.ReadAllText(At("record/round-1.json")))!;
         Check.That((int)record["ticks"]! < 60 * 180, record["ticks"]);
         for (int slot = 0; slot < 3; slot++)
-            Check.That(record["inputs"]!.AsArray().Any(i => ((int?)i!["slot"] ?? 0) == slot && ((int?)i["command"]?["held"] ?? 0) != 0), $"No input of player {slot + 1}");
+        {
+            int presses = record["inputs"]!.AsArray().Count(i => ((int?)i!["slot"] ?? 0) == slot && ((int?)i["command"]?["pressed"] ?? 0) != 0);
+            Check.That(presses >= 3, $"Player {slot + 1} threw 3 boules with {presses} presses");
+        }
         foreach (var page in opened) Check.That(page.Errors.Count == 0, string.Join('\n', page.Errors));
         Check.That(near.Lost > 0 && far.Lost > 0 && desk.Lost > 0, (near.Lost, far.Lost, desk.Lost));
         Say($"all three players hold the server's state after {near.Lost + far.Lost + desk.Lost} lost pieces");
@@ -227,13 +250,7 @@ return await Check.Run(async () =>
     var solo = await Open($"{pages.Url}index.html?tick={last}&capture=1");
     await solo.Page.WaitForSelectorAsync("body[data-ready]");
     Check.That(await solo.Page.EvaluateAsync<bool>("window.mantisRoom() === null"), "An offline game has no room");
-    var local = JsonNode.Parse(await solo.Page.EvaluateAsync<string>("""
-        async () => {
-            const runtime = getDotnetRuntime(0)
-            const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-            return Mantis.Web.Program.Snapshot()
-        }
-        """))!;
+    var local = await World(solo.Page);
     Check.Equal((string)alone["state"]!["round"]!["hash"]!, (string)local["state"]!["round"]!["hash"]!);
     Check.That(solo.Sockets.Count == 0 && solo.Errors.Count == 0, string.Join('\n', [.. solo.Sockets, .. solo.Errors]));
     Say("the same export plays alone without a server");

@@ -209,6 +209,10 @@ Everything here is a function of the rooms, the portals' openness and the positi
 
 A device underruns when it asks for samples that are not ready and plays silence instead. `NativeAudio.Underruns`, the `underruns` field of `LoopAudio.Report()` and of the desktop receipt's `audio` object count them: an underrun reported by ALSA, a dummy device that fell behind the clock, or any block that took longer to mix than to play. The browser host counts the times its AudioWorklet ran dry while playing. Read them from `mantisAudio()` as `underruns`, `starvedFrames` and `resyncs`. Each underrun moves the page's mix-ahead 40 ms further, from 80 ms up to 240 ms, which `lead` reports in seconds. The [Cloister regression](../tests/cloister-smoke.cs) plays the walk twice in headless Chromium. Each walk may have at most two underruns and 20 ms of silence in all, recovered below the largest lead, because a shared CI runner drawing WebGPU in software can stall the page for a moment. It then blocks the main thread for 400 ms and requires the stall to be counted.
 
+## When the output device goes away
+
+When the player unplugs the headphones, the sound moves to the new default device. On Windows it also moves when another device becomes the default, within about a second. Until there is a device the mixer goes on in silence and in real time, so a voice line ends when it should and nothing is played late. `NativeAudio.Reopened` counts the moves. The game has nothing to do.
+
 ## Record the sound
 
 `mantis sequence --project DIR --out DIR --audio run.wav` mixes the same range offline into a 48 kHz, 32-bit float stereo WAV, at exactly 800 audio frames per tick, so the frames and sound line up when encoded together:

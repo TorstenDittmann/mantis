@@ -3,126 +3,10 @@ using System.Text.Json.Nodes;
 
 namespace Mantis.Cli;
 
-internal sealed class AgentTools
+internal sealed class AgentTools(string workspace)
 {
-    private readonly string workspace;
-    private readonly bool project;
-    private readonly Dictionary<string, Tool> _tools;
-
     private const string DrawHelp = "Draw debug views over the frame: all, or a comma-separated list of colliders, contacts, joints, "
         + "navmesh, routes, sight, sounds, lights and shapes (the game's own DebugDraw calls). The receipt's draw.found counts what each view shows. Not with pass.";
-
-    public AgentTools(string workspace, bool project)
-    {
-        this.workspace = workspace;
-        this.project = project;
-        _tools = SchemaFor(project);
-        if (project)
-        {
-            _tools["run"].Fields["until"] = new("integer", "Last tick. Up to 36000 or 216000 with segmented recording.");
-            _tools["run"].Fields.Add("segmented", new("boolean", "Write an indexed directory for long runs. For native review and inspection only."));
-            _tools["run"].Fields.Add("expect", new("string", "Expected field at the stop tick, e.g. mission.extracted=true."));
-            _tools["run"].Fields.Add("noBuild", new("boolean", "Reuse the last headless build. Omit after any edits."));
-            _tools["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new());
-            _tools["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
-            {
-                ["runId"] = RunId with { Required = false },
-                ["tick"] = Tick,
-                ["seed"] = _tools["run"].Fields["seed"],
-                ["view"] = View,
-                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
-                ["noBuild"] = _tools["run"].Fields["noBuild"]
-            });
-            _tools["pick"] = new("Pick one pixel on the CPU without a GPU. Return the visible object ID, source asset, material, visibility decision and the surfaces behind it. With map, store a whole-frame pick map for review and return its pickId. Pixels count from the top left.", new()
-            {
-                ["runId"] = RunId with { Required = false },
-                ["tick"] = Tick,
-                ["seed"] = _tools["run"].Fields["seed"],
-                ["view"] = View,
-                ["yaw"] = new("number", "Camera yaw in radians for games with an orbit camera."),
-                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
-                ["x"] = new("integer", "Pixel column from the left. Required unless map is true."),
-                ["y"] = new("integer", "Pixel row from the top. Required unless map is true."),
-                ["map"] = new("boolean", "Store every pixel of the frame, up to 1280 by 720, for a review page."),
-                ["bookmark"] = new("string", "Use a named camera from cameras.json for tick, view, yaw and size."),
-                ["noBuild"] = _tools["run"].Fields["noBuild"]
-            });
-            _tools["bookmark"] = new("List, save or delete named camera bookmarks in the project's cameras.json. Omit name to list. A bookmark stores tick, view, yaw and an optional frame size.", new()
-            {
-                ["name"] = new("string", "Bookmark name: letters, digits, '-', '_' or '.'."),
-                ["tick"] = Tick,
-                ["view"] = View,
-                ["yaw"] = new("number", "Camera yaw in radians."),
-                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
-                ["delete"] = new("boolean", "Delete the named bookmark.")
-            });
-            _tools["review"].Fields.Add("beforePickId", new("string", "pickId of a pick map from the before run at the review tick."));
-            _tools["review"].Fields.Add("afterPickId", new("string", "pickId of a pick map from the after run at the review tick."));
-            _tools["audit"].Fields.Add("bookmark", _tools["pick"].Fields["bookmark"]);
-            _tools["capture"].Fields.Add("quality", Quality);
-            _tools["capture"].Fields.Add("pass", new("string",
-                "Draw one debug channel of the lit world instead of the frame. ids lists every draw with its color and source file.",
-                Choices: [.. Mantis.Rendering.RenderDebug.Passes]));
-            _tools["capture"].Fields.Add("draw", new("string", DrawHelp));
-            _tools["capture"].Fields.Add("x", new("integer", "With y, report the pixel's value and the draw and source file under it."));
-            _tools["capture"].Fields.Add("y", new("integer", "Pixel row from the top. Use with x."));
-            _tools["profile"] = new("Profile simulation and desktop rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
-            {
-                ["runId"] = RunId with { Required = false },
-                ["tick"] = Tick,
-                ["frames"] = new("integer", "Measured frames after warmup, 1 to 36000. For a single tick N > 0, set tick to N - 1 and frames to 1."),
-                ["view"] = View,
-                ["quality"] = Quality,
-                ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Frame height in pixels, 180 to 4096.")
-            });
-            _tools["sequence"] = new("Render a range of saved ticks into numbered PNGs in one native session.", new()
-            {
-                ["runId"] = RunId,
-                ["tick"] = Tick with { Required = true },
-                ["until"] = new("integer", "Inclusive last tick in the trace.", true),
-                ["stride"] = new("integer", "Ticks between frames, at least one.", true),
-                ["audio"] = new("boolean", "Also mix the range's sound offline into audio.wav beside the frames, 48 kHz stereo."),
-                ["quality"] = Quality,
-                ["view"] = View,
-                ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
-                ["height"] = new("integer", "Image height in pixels, 180 to 4096."),
-                ["pass"] = new("string", "Draw one debug channel of the lit world on every frame. Motion needs a capture per tick.",
-                    Choices: [.. Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion")]),
-                ["draw"] = new("string", DrawHelp)
-            });
-            _tools["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
-            {
-                ["target"] = new("string", "all, or comma-separated runtimes: win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64, osx-x64, osx (universal app). Omit for this machine."),
-                ["assets"] = new("string", "Embed assets in the game assembly or write asset packs beside it. Defaults to packs when Assets/packs.json exists.",
-                    Choices: ["embedded", "packs"]),
-                ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
-            });
-            _tools["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
-            {
-                ["update"] = new("boolean", "When only game code changed, write artifacts/agent/live-update.json for the open page to swap in and leave the page's files alone. The update field of the result is null when a full build was needed."),
-                ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
-            });
-            _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, missing translations, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
-            _tools["bake"] = new("Trace indirect light and draw impostors on the CPU into Assets/Baked, for every LightBake and ImpostorBake the game describes. Reports lightmap instances, probes, blocks traced, impostor sizes and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
-            {
-                ["id"] = new("string", "Bake one LightBake or ImpostorBake by its ID. Defaults to all."),
-                ["check"] = new("boolean", "Report missing or stale files without writing. Returns an error for either."),
-                ["force"] = new("boolean", "Trace everything again without the cache."),
-                ["noBuild"] = _tools["run"].Fields["noBuild"]
-            });
-            _tools["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
-            {
-                ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
-                    Choices: ["universal", "web", "desktop"]),
-                ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs.")
-            });
-        }
-    }
 
     private sealed record Field(string Type, string Description, bool Required = false, object[]? Choices = null)
     {
@@ -150,24 +34,26 @@ internal sealed class AgentTools
 
     private static readonly Field RunId = new("string", "Identifier from a previous run.", true);
     private static readonly Field Tick = new("integer", "Simulation tick, including tick zero.");
+    private static readonly Field Seed = new("integer", "Random seed for the game simulation.");
+    private static readonly Field NoBuild = new("boolean", "Reuse the last headless build. Omit after any edits.");
+    private static readonly Field Bookmark = new("string", "Use a named camera from cameras.json for tick, view, yaw and size.");
     private static readonly Field Quality = new("string", "Graphics preset. Defaults to auto.",
         Choices: ["auto", "review", "standard", "cinematic"]);
     private static readonly Field View = new("string", "Camera view.", Choices: ["2d", "3d"]);
 
-    private static Dictionary<string, Tool> SchemaFor(bool project) => new()
+    private static readonly Dictionary<string, Tool> Tools = new()
     {
-        ["run"] = new(project
-            ? "Run the selected game headlessly. Save a trace and return its runId and a compact summary."
-            : "Run the locked gate headlessly. Save a trace and return its runId and a compact summary.", new()
+        ["run"] = new("Run the selected game headlessly. Save a trace and return its runId and a compact summary.", new()
         {
-            ["until"] = new("integer", "Last tick to simulate, 0 to 36000. Defaults to the last input."),
-            [project ? "seed" : "delay"] = new("integer", project
-                ? "Random seed for the game simulation."
-                : "Ticks until the gate opens after consuming the key."),
+            ["until"] = new("integer", "Last tick. Up to 36000 or 216000 with segmented recording."),
+            ["seed"] = Seed,
             ["stop"] = new("string", "Stop after the first event of this kind."),
             ["replay"] = new("string", "Workspace-relative JSON input file. Defaults to the built-in inputs."),
             ["verify"] = new("boolean", "Check every tick against a repeat run."),
-            ["expectComplete"] = new("boolean", "Fail if the game does not complete.")
+            ["expectComplete"] = new("boolean", "Fail if the game does not complete."),
+            ["segmented"] = new("boolean", "Write an indexed directory for long runs. For native review and inspection only."),
+            ["expect"] = new("string", "Expected field at the stop tick, e.g. mission.extracted=true."),
+            ["noBuild"] = NoBuild
         }),
         ["step"] = new("Read a saved trace from the given tick and return the new state and intervening events.", new()
         {
@@ -178,7 +64,7 @@ internal sealed class AgentTools
         ["inspect"] = new("Inspect a recorded object and its recent events at a specific tick.", new()
         {
             ["runId"] = RunId,
-            ["objectId"] = new("string", "Object to inspect.", true, project ? null : ["player", "gate", "key", "exit", "wall"]),
+            ["objectId"] = new("string", "Object to inspect.", true),
             ["tick"] = Tick with { Required = true }
         }),
         ["compare"] = new("Find the first changed input, state or ordered event in two saved runs.", new()
@@ -191,7 +77,14 @@ internal sealed class AgentTools
             ["runId"] = RunId,
             ["tick"] = Tick with { Required = true },
             ["view"] = View,
-            ["includeImage"] = new("boolean", "Also include the PNG as MCP image content.")
+            ["includeImage"] = new("boolean", "Also include the PNG as MCP image content."),
+            ["quality"] = Quality,
+            ["pass"] = new("string",
+                "Draw one debug channel of the lit world instead of the frame. ids lists every draw with its color and source file.",
+                Choices: [.. Mantis.Rendering.RenderDebug.Passes]),
+            ["draw"] = new("string", DrawHelp),
+            ["x"] = new("integer", "With y, report the pixel's value and the draw and source file under it."),
+            ["y"] = new("integer", "Pixel row from the top. Use with x.")
         }),
         ["review"] = new("Write a static comparison report, optionally including captures and a playable web build.", new()
         {
@@ -202,18 +95,106 @@ internal sealed class AgentTools
             ["beforeCaptureId"] = new("string", "Matching captureId from the before run."),
             ["afterCaptureId"] = new("string", "Matching captureId from the after run."),
             ["beforeWebId"] = new("string", "Optional separate export for the earlier build."),
-            ["webId"] = new("string", "Export identifier from export_web.")
+            ["webId"] = new("string", "Export identifier from export_web."),
+            ["beforePickId"] = new("string", "pickId of a pick map from the before run at the review tick."),
+            ["afterPickId"] = new("string", "pickId of a pick map from the after run at the review tick.")
         }),
         ["export_web"] = new("Build a standalone playable web bundle from the local checkout and return its webId.", new()),
-        ["benchmark"] = new("Run the quick headless tile collision benchmark in the checkout.", new()
+        ["benchmark"] = new("Measure the selected project's headless replay and verify its final state.", new()),
+        ["audit"] = new("Inspect one frame without a GPU. Report geometry and texture errors and rank dense world draws by subpixel triangle count. Defaults to tick 0 at 1280 by 720.", new()
         {
-            ["actors"] = new("integer", "Moving actor count.", Choices: [100, 1000])
+            ["runId"] = RunId with { Required = false },
+            ["tick"] = Tick,
+            ["seed"] = Seed,
+            ["view"] = View,
+            ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+            ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+            ["noBuild"] = NoBuild,
+            ["bookmark"] = Bookmark
+        }),
+        ["pick"] = new("Pick one pixel on the CPU without a GPU. Return the visible object ID, source asset, material, visibility decision and the surfaces behind it. With map, store a whole-frame pick map for review and return its pickId. Pixels count from the top left.", new()
+        {
+            ["runId"] = RunId with { Required = false },
+            ["tick"] = Tick,
+            ["seed"] = Seed,
+            ["view"] = View,
+            ["yaw"] = new("number", "Camera yaw in radians for games with an orbit camera."),
+            ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+            ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+            ["x"] = new("integer", "Pixel column from the left. Required unless map is true."),
+            ["y"] = new("integer", "Pixel row from the top. Required unless map is true."),
+            ["map"] = new("boolean", "Store every pixel of the frame, up to 1280 by 720, for a review page."),
+            ["bookmark"] = Bookmark,
+            ["noBuild"] = NoBuild
+        }),
+        ["bookmark"] = new("List, save or delete named camera bookmarks in the project's cameras.json. Omit name to list. A bookmark stores tick, view, yaw and an optional frame size.", new()
+        {
+            ["name"] = new("string", "Bookmark name: letters, digits, '-', '_' or '.'."),
+            ["tick"] = Tick,
+            ["view"] = View,
+            ["yaw"] = new("number", "Camera yaw in radians."),
+            ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+            ["height"] = new("integer", "Frame height in pixels, 180 to 4096."),
+            ["delete"] = new("boolean", "Delete the named bookmark.")
+        }),
+        ["profile"] = new("Profile simulation and desktop rendering offscreen. measurements.lastFrame gives tick, camera, per-pass timings and counts, textures and uploads. Requires a Vulkan or Metal device.", new()
+        {
+            ["runId"] = RunId with { Required = false },
+            ["tick"] = Tick,
+            ["frames"] = new("integer", "Measured frames after warmup, 1 to 36000. For a single tick N > 0, set tick to N - 1 and frames to 1."),
+            ["view"] = View,
+            ["quality"] = Quality,
+            ["width"] = new("integer", "Frame width in pixels, 320 to 4096."),
+            ["height"] = new("integer", "Frame height in pixels, 180 to 4096.")
+        }),
+        ["sequence"] = new("Render a range of saved ticks into numbered PNGs in one native session.", new()
+        {
+            ["runId"] = RunId,
+            ["tick"] = Tick with { Required = true },
+            ["until"] = new("integer", "Inclusive last tick in the trace.", true),
+            ["stride"] = new("integer", "Ticks between frames, at least one.", true),
+            ["audio"] = new("boolean", "Also mix the range's sound offline into audio.wav beside the frames, 48 kHz stereo."),
+            ["quality"] = Quality,
+            ["view"] = View,
+            ["width"] = new("integer", "Image width in pixels, 320 to 4096."),
+            ["height"] = new("integer", "Image height in pixels, 180 to 4096."),
+            ["pass"] = new("string", "Draw one debug channel of the lit world on every frame. Motion needs a capture per tick.",
+                Choices: [.. Mantis.Rendering.RenderDebug.Passes.Where(p => p != "motion")]),
+            ["draw"] = new("string", DrawHelp)
+        }),
+        ["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
+        {
+            ["target"] = new("string", "all, or comma-separated runtimes: win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64, osx-x64, osx (universal app). Omit for this machine."),
+            ["assets"] = new("string", "Embed assets in the game assembly or write asset packs beside it. Defaults to packs when Assets/packs.json exists.",
+                Choices: ["embedded", "packs"]),
+            ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")
+        }),
+        ["live"] = new("Build the watch-only live page into artifacts/agent/live for a static host. Returns its revision and the files that changed and were removed since the last call, so only those need to be uploaded.", new()
+        {
+            ["update"] = new("boolean", "When only game code changed, write artifacts/agent/live-update.json for the open page to swap in and leave the page's files alone. The update field of the result is null when a full build was needed."),
+            ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
+        }),
+        ["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new()),
+        ["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, missing translations, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new()),
+        ["bake"] = new("Trace indirect light and draw impostors on the CPU into Assets/Baked, for every LightBake and ImpostorBake the game describes. Reports lightmap instances, probes, blocks traced, impostor sizes and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
+        {
+            ["id"] = new("string", "Bake one LightBake or ImpostorBake by its ID. Defaults to all."),
+            ["check"] = new("boolean", "Report missing or stale files without writing. Returns an error for either."),
+            ["force"] = new("boolean", "Trace everything again without the cache."),
+            ["noBuild"] = NoBuild
+        }),
+        ["prepare"] = new("Pack the selected project's Art/prepare.json into Assets, including glTF, Sculta-Pipe sources, prepared mesh levels and HDR maps. New .sculta sources require a trusted external MANTIS_SCULTA compiler. Refuses edits to hand-authored files.", new()
+        {
+            ["target"] = new("string", "Choose the asset variant. Defaults to universal.",
+                Choices: ["universal", "web", "desktop"]),
+            ["check"] = new("boolean", "Check for stale prepared assets without writing. Returns an error for stale outputs."),
+            ["rebuild"] = new("boolean", "Replace generated files under Assets/Prepared that no longer match their receipt, for example after a merge.")
         })
     };
 
-    public bool HasTool(string name) => _tools.ContainsKey(name);
+    public bool HasTool(string name) => Tools.ContainsKey(name);
 
-    public IEnumerable<object> Descriptions => _tools.Select(t => new
+    public IEnumerable<object> Descriptions => Tools.Select(t => new
     {
         name = t.Key,
         description = t.Value.Description,
@@ -228,7 +209,7 @@ internal sealed class AgentTools
 
     public (JsonObject Data, bool IsError) Call(string name, JsonObject args, CancellationToken token = default)
     {
-        var fields = _tools[name].Fields;
+        var fields = Tools[name].Fields;
         foreach (var (key, value) in args)
             if (!fields.TryGetValue(key, out var field) || !field.Accepts(value))
                 throw new ArgumentException($"Invalid argument '{key}' for {name}.");
@@ -238,9 +219,9 @@ internal sealed class AgentTools
 
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
-        using var staging = project && name == "run" ? new StagedRun(Artifact("runs", id, ".tmp")) : null;
+        using var staging = name == "run" ? new StagedRun(Artifact("runs", id, ".tmp")) : null;
         string? pending = null;
-        bool segmented = project && name == "run" && args["segmented"]?.GetValue<bool>() == true;
+        bool segmented = name == "run" && args["segmented"]?.GetValue<bool>() == true;
         switch (name)
         {
             case "doctor":
@@ -249,12 +230,13 @@ internal sealed class AgentTools
             case "prepare":
                 Option("target");
                 if (args["check"]?.GetValue<bool>() == true) command.Add("--check");
+                if (args["rebuild"]?.GetValue<bool>() == true) command.Add("--rebuild");
                 break;
             case "run":
-                pending = staging?.Destination ?? Artifact("runs", id, ".tmp");
+                pending = staging!.Destination;
                 command.AddRange(["--json", segmented ? "--segments" : "--save", pending]);
                 Option("until");
-                Option(project ? "seed" : "delay");
+                Option("seed");
                 Option("stop");
                 Option("expect");
                 if (args["noBuild"]?.GetValue<bool>() == true) command.Add("--no-build");
@@ -277,7 +259,7 @@ internal sealed class AgentTools
                 command.AddRange([Trace("before"), Trace("after")]);
                 if (name == "compare")
                     break;
-                command.AddRange(["--out", CheckedPath("artifacts", "agent", "reviews", project ? "game" : "locked-gate")]);
+                command.AddRange(["--out", CheckedPath("artifacts", "agent", "reviews", "game")]);
                 Option("tick");
                 Option("view");
                 if (args["beforeCaptureId"] is { } before)
@@ -389,14 +371,12 @@ internal sealed class AgentTools
                 command = ["export", "web", "--out", Artifact("web", id)];
                 break;
             case "benchmark":
-                if (project) command.Add("--headless");
-                else Option("actors");
+                command.Add("--headless");
                 break;
         }
 
         // Only the process launching this server can choose which game code to build and run.
-        if (project)
-            command.AddRange(["--project", workspace]);
+        command.AddRange(["--project", workspace]);
         using var output = new StringWriter();
         using var error = new StringWriter();
         int status = Command.Execute(command.ToArray(), output, error, discover: false, token: token);
@@ -424,7 +404,7 @@ internal sealed class AgentTools
         {
             string run = args[key]!.ToString();
             string file = Artifact("runs", run, ".json");
-            return project && !File.Exists(file) ? Artifact("runs", run, ".segments") : file;
+            return !File.Exists(file) ? Artifact("runs", run, ".segments") : file;
         }
 
         void Option(string key)
@@ -468,7 +448,7 @@ internal sealed class AgentTools
         if (!relative.EndsWith(".json", StringComparison.OrdinalIgnoreCase) || Path.IsPathRooted(relative))
             throw new ArgumentException("Expected a workspace-relative JSON input file.");
         string file = CheckedPath(relative.Split('/', '\\'));
-        int limit = project ? 64 : 4;
+        const int limit = 64;
         if (new FileInfo(file).Length > limit * 1024 * 1024)
             throw new ArgumentException($"Replay exceeds {limit} MiB.");
         return file;

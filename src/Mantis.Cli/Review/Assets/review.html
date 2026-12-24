@@ -78,7 +78,7 @@
         <button id="camera-copy" class="button">Copy command</button>
       </div>
     </section>
-    <section id="state" aria-label="Object state" hidden>
+    <section id="state" aria-label="Object state">
       <div class="heading">
         <strong>Object state</strong>
         <span id="counts"></span>
@@ -101,13 +101,12 @@
   <template id="panel">
     <div class="heading">
       <span class="tag"></span>
-      <strong class="delay"></strong>
+      <strong class="seed"></strong>
       <a class="trace" title="Open this pinned JSON trace">Trace
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 16 16 4M5 4h11v11"/></svg>
       </a>
     </div>
     <div class="scene">
-      <canvas width="1280" height="720" aria-label="State diagram"></canvas>
       <a class="native" target="_blank" rel="noopener" hidden><img alt="Native capture"></a>
       <span class="ended" hidden></span>
     </div>

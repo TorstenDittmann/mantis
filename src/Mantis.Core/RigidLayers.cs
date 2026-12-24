@@ -29,7 +29,7 @@ public sealed partial class RigidWorld
         CheckLayer(layer);
         if (b.Layer == layer) return;
         b.Layer = layer;
-        if (b.Terrain is not null) _groundSeen = -1;
+        if (b.IsGround) _groundSeen = -1;
         Wake(ref b);
         WakeTouching(id);
     }

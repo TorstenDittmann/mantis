@@ -276,9 +276,25 @@ async Task Web(string root, JsonObject original, JsonObject edited, string? outp
         // A different browser build or adapter driver discards the stored pipelines.
         var page = await context.NewPageAsync();
         await page.GotoAsync(server.Url);
+        // Every shader lies in the database once, and none that no recipe uses.
+        var shaders = await page.EvaluateAsync<int[]>("""
+            async () => {
+                const done = request => new Promise((resolve, reject) => {
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => reject(request.error);
+                });
+                const store = await done(indexedDB.open('mantis-pipelines'));
+                const read = store.transaction(['adapters', 'shaders']);
+                const [records, keys] = await Promise.all([done(read.objectStore('adapters').getAll()), done(read.objectStore('shaders').getAllKeys())]);
+                store.close();
+                const used = new Set(records.flatMap(r => r.entries.flatMap(([key]) => [JSON.parse(key).vertex.module, JSON.parse(key).fragment?.module])).filter(h => h));
+                return [used.size, keys.length, keys.filter(([, h]) => !used.has(h)).length];
+            }
+            """);
+        Check.That(shaders[0] > 20 && shaders[1] == shaders[0] && shaders[2] == 0, string.Join(" ", shaders));
         await page.EvaluateAsync("""
             () => new Promise((resolve, reject) => {
-                const open = indexedDB.open('mantis-pipelines', 1);
+                const open = indexedDB.open('mantis-pipelines');
                 open.onsuccess = () => {
                     // Keep the page alive until the new driver stamp is committed. Exhausting
                     // the cursor alone still lets a closing tab abort the write.

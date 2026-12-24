@@ -6,6 +6,8 @@
 
 ![Balls, boxes, turned shapes, stairs, an arch, tubes along curves, a plate with holes and solid letters](shapes.jpg)
 
+[Marble Run](../samples/MarbleRun) is a race down a track built this way, from its gutters and glass pipe to the sign.
+
 ## Make a shape
 
 ```csharp
@@ -31,6 +33,7 @@ Shapes are built when you first ask for a part of them, so a headless run that o
 | `Extrude` | An `Outline` with a depth. The front faces +Z. |
 | `Sweep`, `Tube` | An `Outline` or a round tube along a `Curve`, with an optional width and twist. A tube with a wall is a hollow pipe. |
 | `Stairs`, `Arch` | Stairs climb toward -Z from the origin. An arch stands on Y = 0. |
+| `Sculpted` | A shape that is [blended, carved and roughened](caves.md#model-an-object) from others, for rocks, stumps and creatures. |
 | `Text` | Solid letters in any [font](fonts.md), with holes and kerning. |
 
 An `Outline` is flat, with X to the right and Y up. Start with `Polygon`, `Circle`, `Rectangle` or `Band`, a bent strip for gutters and half pipes. Then cut into it with `WithHole` and shift it with `Moved`. Corners that turn by less than 30 degrees are shaded as one round surface. `Polygon` and `Turned` take another limit as `crease`, and 0 keeps every side flat.
@@ -78,6 +81,7 @@ group.AppendVisible(scene, eye);
 | Capsule | Two spheres and a hull | The flat faces of both |
 | Cylinder, cone, turned shapes | A hull for each part that bulges outward, up to 32 sides | None up to 32 sides, then the flat faces |
 | Torus, bowl, ring | Wedges around the axis | The same |
+| Sculpted | Up to `parts` hulls that follow the hollows | Depends on the shape, so read `ColliderError` |
 | Extrusion, sweep, tube, arch, text | Convex pieces of the outline for each step of the path | Curved edges beyond 16 steps per full turn, and twisting steps |
 
 Long curved tracks and text have hundreds of parts, which suits static bodies. For something that moves, choose fewer sides or a simpler shape. For exact rays against the drawn triangles use `Surface`, a [`MeshCollider`](mesh-details.md#query-the-shape-without-rendering).
@@ -91,4 +95,4 @@ dotnet test tests/Mantis.Tests -c Release --filter "FullyQualifiedName~SolidTest
 dotnet run tests/solids-smoke.cs
 ```
 
-The unit tests check 32 shapes at every level: no open edges, faces that agree with their normals, unmirrored textures, a collider within the stated error and the mass of the mesh. They also roll a ball down a gutter. The smoke test builds 20 shapes and rolls the ball in Chromium, and compares every byte with .NET. It needs the [browser dependencies](testing.md#visual-checks-without-hardware-acceleration).
+The unit tests check 35 shapes at every level: no open edges, faces that agree with their normals, unmirrored textures, a collider within the stated error and the mass of the mesh. They also roll a ball down a gutter. The smoke test builds 21 shapes and rolls the ball in Chromium, and compares every byte with .NET. It needs the [browser dependencies](testing.md#visual-checks-without-hardware-acceleration).

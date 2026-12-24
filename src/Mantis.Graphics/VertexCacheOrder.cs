@@ -20,6 +20,8 @@ internal static class VertexCacheOrder
         foreach (uint index in indices)
             if (index >= (uint)vertexCount) return indices;
 
+        if (Ordered(indices, vertexCount)) return indices;
+
         // Each vertex's open triangles sit in one slice of adjacency, from start[v] for remaining[v] entries.
         var remaining = new int[vertexCount];
         foreach (uint index in indices) remaining[index]++;
@@ -91,6 +93,23 @@ internal static class VertexCacheOrder
             }
         }
         return output;
+    }
+
+    // Whether the list shades hardly any vertex twice as it is. Separate quads, as buildings have, are the usual case, and
+    // only one pass finds out.
+    private static bool Ordered(uint[] indices, int vertexCount)
+    {
+        // The miss that last loaded each vertex, from 1. A first-in first-out cache holds the last CacheSize of them.
+        var loaded = new int[vertexCount];
+        int misses = 0, used = 0;
+        foreach (uint v in indices)
+        {
+            int at = loaded[v];
+            if (at != 0 && misses - at < CacheSize) continue;
+            if (at == 0) used++;
+            loaded[v] = ++misses;
+        }
+        return misses <= used * 1.05f;
     }
 
     // Scores by cache position and by open triangle count, precomputed so the inner loop only adds.

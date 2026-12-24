@@ -101,7 +101,8 @@ return await Check.Run(async () =>
     {
         var status = RenderProbe.Lines(RenderProbe.NativeWithInput(native, TimeSpan.FromSeconds(180), data, $"{Width}", $"{Height}", mode))[^1];
         Check.That((string?)status["temporal"] == "active", status.ToJsonString());
-        // The moved surface needs its color, shadow, camera depth and motion programs; the still one only its color program.
+        // The moved surface needs programs for color, motion, the sun's depth and the camera's, which is reversed; the still
+        // one only its color program.
         // One extra colour pipeline for the sky, with no depth or motion variants.
         Check.That((int)status["surfacePipelines"]! == (mode is "gpu" or "shared" or "read" or "compact" or "placed" or "data" or "resident" ? 5 : 2), (mode, status.ToJsonString()));
     }

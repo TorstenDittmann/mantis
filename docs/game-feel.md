@@ -2,7 +2,7 @@
 
 [Camera rigs](cameras.md) · [Cinematic timeline](timeline.md) · [Audio](audio.md) · [Checkpoints](checkpoints.md) · [Haymaker sample](../samples/Haymaker) · [Tests](../tests/Mantis.Tests/GameFeelTests.cs)
 
-These are small tools for weight and variety: a shaken camera, a clock that slows down or stops, curves, springs, random numbers and noise. All of them run on the fixed tick and give the same bits on the desktop and in the browser, so a replay repeats them.
+These are small tools for weight and variety: a shaken camera, a clock that slows down or stops, curves, springs, random numbers and noise. All of them run on the fixed tick and give the same bits on the desktop and in the browser, so a replay repeats them. [Your own math](projects.md#keep-ticks-the-same-on-every-machine) needs a little care for that.
 
 [![A mannequin cuts a roll of straw by firelight, and the top flies off in slow motion](haymaker.jpg)](../samples/Haymaker)
 

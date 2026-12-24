@@ -23,13 +23,14 @@ using (var export = Process.Start(start)!)
 }
 
 // Many small hosts send WebAssembly uncompressed, so the runtime and the code travel compressed and the page unpacks them.
+// The runtime, which holds the compiled game, also stays as it is for the hosts that compress it.
 var packed = new Dictionary<string, long>();
 foreach (string file in Directory.GetFiles(Path.Combine(site, "_framework"), "*.wasm"))
 {
     using (var target = File.Create(file + ".bin"))
     using (var zip = new GZipStream(target, CompressionLevel.SmallestSize)) zip.Write(File.ReadAllBytes(file));
     packed[Path.GetFileName(file)] = new FileInfo(file).Length;
-    File.Delete(file);
+    if (!Path.GetFileName(file).StartsWith("dotnet.native.", StringComparison.Ordinal)) File.Delete(file);
 }
 
 // The game has a page of its own. It needs the line that names the export's assets.
@@ -43,9 +44,7 @@ foreach (string file in new[] { "Web/style.css", "Web/curtain.jpg", "Art/story/f
 Patch("main.js",
     // The address carries no settings, so a link always opens the game itself.
     ("const url = new URL(location.href), params", "const packed = " + JsonSerializer.Serialize(packed) + ";\nconst url = new URL(location.pathname, location.origin), params"),
-    // The page only loads files itself whose size it knows, and the SDK leaves out the size of a relinked runtime.
-    ("                    if (!(resource.payloadSize > 0)) continue;", "                    resource.payloadSize ??= packed[resource.name];\n                    if (!(resource.payloadSize > 0)) continue;"),
-    ("const response = await fetch(url, { cache, credentials: 'same-origin' });", "const response = await unpacked(url, cache);"),
+    ("const response = await fetch(url, { cache, credentials: 'same-origin' });", "const response = await unpacked(name, url, cache);"),
     ("        if (!resume) history.replaceState(null, '', url);\n", ""),
     ("title + ' · Mantis'", "title"),
     ("    console.info('Mantis', { trace: params.get('trace'), runtime: config.mainAssemblyName, stats });\n", ""),
@@ -71,9 +70,15 @@ function quiet() {
     wake();
 }
 
-async function unpacked(url, cache) {
+async function unpacked(name, url, cache) {
     const file = new URL(url, document.baseURI);
-    if (!(file.pathname.split('/').pop() in packed)) return fetch(url, { cache, credentials: 'same-origin' });
+    if (!(name in packed)) return fetch(url, { cache, credentials: 'same-origin' });
+    if (name.startsWith('dotnet.native.')) {
+        // A browser keeps the machine code of the game for the next visit, but only for the file as the host sent it.
+        const whole = await fetch(url, { cache, credentials: 'same-origin' });
+        if (whole.ok && whole.headers.get('Content-Encoding')) return whole;
+        await whole.body?.cancel();
+    }
     const response = await fetch(`${file.href}.bin`, { cache, credentials: 'same-origin' });
     if (!response.ok || !response.body) return response;
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), { headers: { 'Content-Type': 'application/wasm' } });

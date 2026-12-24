@@ -100,13 +100,33 @@ public sealed class WebRoomPaceTests
     }
 
     [Fact]
+    public async Task EveryPressCountsFromTheFirstTickOnALossyLine()
+    {
+        await using var table = new Table();
+        await using var line = new SlowLink(table.Room.EndPoint, 60, 15, loss: .05, seed: 3);
+        using var player = table.Join(0, line.Port);
+        // Without input, so that the first command of the player already carries a press.
+        await Until(() => player.Status == RoomStatus.Playing, "join");
+        int step = 0, sent = 0, last = int.MaxValue;
+        await Play(() => player.ConfirmedTick >= last, _ =>
+        {
+            bool press = sent < 12 && step++ % 45 == 0;
+            player.Step(new(Pressed: press ? PlayerButtons.Jump : 0));
+            if (press && ++sent == 12) last = player.Tick + 30;
+        }, "twelve presses");
+        await table.DisposeAsync();
+        Assert.True(line.Lost > 0);
+        Assert.Equal(12, table.Accepted.Count(inputs => (inputs[0].Pressed & PlayerButtons.Jump) != 0));
+    }
+
+    [Fact]
     public async Task ButtonsAndMouseMovementCountOnceAcrossPaceChanges()
     {
         await using var table = new Table();
         await using var line = new SlowLink(table.Room.EndPoint, 30);
         using var player = table.Join(0, line.Port);
         await Until(() => { player.Step(default); return player.HasState; }, "join");
-        // Commands from before the first pace report arrive late and are lost. Look around once the pace has settled.
+        // The pace moves most right after joining. Look around once it has settled.
         await Play(() => player.Tick > 90, _ => player.Step(default), "settle");
         int sent = 0, last = int.MaxValue;
         double look = 0;
@@ -243,10 +263,12 @@ public sealed class WebRoomTests
     [Fact]
     public async Task ASlotServesOneConnectionAndFreesUpWhenItLeaves()
     {
-        await using var table = new Table();
-        using var first = table.Join(0);
+        // Nobody may time out here. The slot then frees up only because the first player leaves, however busy the machine is.
+        var patient = Policy with { HandshakeMs = 60000, FrameMs = 60000 };
+        await using var table = new Table(policy: patient);
+        using var first = table.Join(0, policy: patient);
         await Until(() => first.Step(default), "first");
-        using var second = table.Join(0);
+        using var second = table.Join(0, policy: patient);
         await Until(() => { first.Step(default); second.Step(default); return table.Room.Stats.BusySlot > 1; }, "busy");
         Assert.Equal(RoomStatus.Connecting, second.Status);
         Assert.Contains("already in use", second.Problem);

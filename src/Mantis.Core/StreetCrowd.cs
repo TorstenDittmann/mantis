@@ -40,6 +40,42 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
         Traffic.Step(seconds);
     }
 
+    private const uint Magic = 0x3143534D; // "MSC1"
+
+    /// <summary>Save the crowd, the traffic and who is on which crossing. The rest comes from the constructors.</summary>
+    public byte[] Save() => SaveData.Write(Magic, w =>
+    {
+        w.Write(_on.Count);
+        foreach (int crossing in _on) w.Write(crossing);
+        w.Write(Waiting);
+        w.Write(Crossing);
+        foreach (byte[] part in (byte[][])[Crowd.Save(), Traffic.Save()])
+        {
+            w.Write(part.Length);
+            w.Write(part);
+        }
+    });
+
+    /// <summary>
+    /// Continue bit for bit from a save of a street that was built the same way. Restore the obstacles of the mesh first, as for
+    /// <see cref="NavCrowd.Restore"/>. Damaged data or another street throws <see cref="InvalidDataException"/> and changes nothing.
+    /// </summary>
+    public void Restore(ReadOnlySpan<byte> save)
+    {
+        var (on, waiting, crossing, apply) = SaveData.Read(save, Magic, "street", r =>
+        {
+            var on = new int[r.ReadCount(4)];
+            for (int i = 0; i < on.Length; i++) on[i] = r.ReadIndex(Traffic.Map.Crossings.Count, -1);
+            int waiting = r.ReadInt32(), crossing = r.ReadInt32();
+            var crowd = Crowd.Prepare(r.ReadBytes(r.ReadCount(1)));
+            return (on, waiting, crossing, crowd + Traffic.Prepare(r.ReadBytes(r.ReadCount(1))));
+        });
+        apply();
+        _on.Clear();
+        _on.AddRange(on);
+        (Waiting, Crossing) = (waiting, crossing);
+    }
+
     // Open or close the way ahead of one agent.
     private void Guide(int id)
     {
