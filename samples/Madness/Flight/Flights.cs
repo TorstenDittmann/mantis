@@ -110,7 +110,7 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Home(World w, Vector3 plane, Vector3 gap)
     {
         w.Play("danger", 1); w.Aim("Start the engines", gap); w.Speak(Lines14.Hurry, Lines14.Fly); float sea = 20000 * .3048f; bool petrol = !w.Facts.Contains("pass.threw.petrol");
-        var fly = new Fly([Above(w, plane.X, plane.Z, 2), new(1500, 40, 520), new(3000, 150, 700)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
+        var fly = new Fly([Above(w, plane.X, plane.Z, 2), Above(w, plane.X + 1500, plane.Z + 220, 45), Above(w, plane.X + 3000, plane.Z + 440, 150)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
         foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
         // It comes along the tracks of the skis, slower than a plane that rolls and faster than one that stands.
         var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false;
