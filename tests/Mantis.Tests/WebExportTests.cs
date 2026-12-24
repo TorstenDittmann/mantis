@@ -32,6 +32,58 @@ public class WebExportTests
         Assert.False(Hosts.MissingWasmTools("error CS0103: The name 'wasm-tools' does not exist"));
     }
 
+    [Fact]
+    public void OnlyWebExportsHaveAPageForPlayers()
+    {
+        Assert.False(GameProject.ParseExport(["export", "web", "--out", "site"], null).Player);
+        Assert.True(GameProject.ParseExport(["export", "web", "--player", "--out", "site"], null).Player);
+        Assert.Throws<ArgumentException>(() => GameProject.ParseExport(["export", "desktop", "--out", "app", "--player"], null));
+    }
+
+    [Fact]
+    public void ThePageForPlayersTakesTheFilesOfTheGame()
+    {
+        string folder = Directory.CreateTempSubdirectory("mantis-page-").FullName, own = Path.Combine(folder, "Web");
+        string Site(string name)
+        {
+            string site = Directory.CreateDirectory(Path.Combine(folder, name)).FullName;
+            foreach (string file in new[] { "index.html", "style.css", "main.js", "player.css" }) File.WriteAllText(Path.Combine(site, file), file);
+            File.WriteAllText(Path.Combine(site, "player.html"), "<head><title>Mantis</title></head>");
+            return site;
+        }
+        try
+        {
+            string plain = Site("plain");
+            GameProject.Page(plain, null, "");
+            Assert.Equal(["index.html", "main.js", "style.css"], Directory.GetFiles(plain).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+            // Without files of its own, a game gets the engine's page with its name.
+            string named = Site("named");
+            GameProject.Page(named, own, "Cat & Mouse");
+            string page = File.ReadAllText(Path.Combine(named, "index.html"));
+            Assert.Contains("<title>Cat &amp; Mouse</title>", page);
+            Assert.Contains("<meta name=\"mantis-page\" content=\"player\">", page);
+            Assert.Equal("player.css", File.ReadAllText(Path.Combine(named, "style.css")));
+
+            Directory.CreateDirectory(Path.Combine(own, "art"));
+            File.WriteAllText(Path.Combine(own, "index.html"), "<head></head>Mine");
+            File.WriteAllText(Path.Combine(own, "art", "cover.jpg"), "cover");
+            File.WriteAllText(Path.Combine(own, "tool.cs"), "");
+            File.WriteAllText(Path.Combine(folder, "ASSETS.md"), "Drawn by hand");
+            string mine = Site("mine");
+            GameProject.Page(mine, own, "Cat");
+            Assert.Contains("Mine", File.ReadAllText(Path.Combine(mine, "index.html")));
+            Assert.Contains("mantis-page", File.ReadAllText(Path.Combine(mine, "index.html")));
+            Assert.True(File.Exists(Path.Combine(mine, "art", "cover.jpg")));
+            Assert.False(File.Exists(Path.Combine(mine, "tool.cs")));
+            Assert.Equal("Drawn by hand", File.ReadAllText(Path.Combine(mine, "CREDITS.txt")));
+
+            File.WriteAllText(Path.Combine(own, "main.js"), "");
+            Assert.Throws<ArgumentException>(() => GameProject.Page(Site("clash"), own, "Cat"));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
     // The SDK leaves out the size of a relinked runtime, and the page's loading bar then ends long before the download.
     [Fact]
     public void TheBootConfigNamesTheSizeOfTheRuntime()

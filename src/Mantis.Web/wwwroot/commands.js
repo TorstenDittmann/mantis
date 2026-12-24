@@ -1,3 +1,5 @@
+import { $, player } from './page.js';
+
 // Standard gamepad order. Codes identify positions, independent of printed labels.
 const padKeys = ['PadSouth', 'PadEast', 'PadWest', 'PadNorth', 'PadLeftShoulder', 'PadRightShoulder',
     'PadLeftTrigger', 'PadRightTrigger', 'PadBack', 'PadStart', 'PadLeftStick', 'PadRightStick',
@@ -10,8 +12,8 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
     const { buttons, current, escapePauses, party, render } = settings(game);
-    const hint = document.querySelector('#look-hint');
-    const help = document.querySelector('#bindings');
+    const hint = $('#look-hint');
+    const help = $('#bindings');
     const editor = document.createElement('input');
     editor.id = 'text-entry';
     editor.hidden = true;
@@ -191,7 +193,8 @@ export function bindCommands(canvas, game, host) {
         if (code === 'Tab' && e.target !== canvas) return;
         if (bound(code)) {
             if (!e.repeat && host.activate()) hold(code);
-        } else if (code === 'KeyP') {
+        } else if (player) return;
+        else if (code === 'KeyP') {
             if (!e.repeat) host.pause();
         } else if (code === 'Backspace') {
             if (!e.repeat) host.restart();
@@ -229,7 +232,8 @@ export function bindCommands(canvas, game, host) {
             if (escapePauses && host.active()) pause();
         }
         else if (!host.active()) document.exitPointerLock();
-        hint.textContent = locked() ? 'Esc to release' : 'Click to look';
+        if (player) document.body.classList.add('looked');
+        else hint.textContent = locked() ? 'Esc to release' : 'Click to look';
     });
     canvas.oncontextmenu = e => e.preventDefault();
     canvas.onmousedown = e => {
@@ -285,7 +289,7 @@ export function bindCommands(canvas, game, host) {
         };
     }
 
-    document.querySelector('#keys').onclick = () => {
+    $('#keys').onclick = () => {
         resume = host.playing();
         if (resume) host.pause();
         clear();
@@ -300,7 +304,7 @@ function settings(game) {
     const { players, party, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
     // The player whose bindings the dialog shows.
     let player = 0;
-    const get = id => document.getElementById(id);
+    const get = id => $('#' + id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
     const isPad = code => code.startsWith('Pad');
