@@ -210,6 +210,8 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     private float[] _reach = [], _reachCos = [], _reachSin = [];
     private readonly LocalShadowSlots _shadows = shadows?._shadows ?? new();
     private readonly bool _places = shadows == null;
+    /// <summary>The smoke in front of the sun and the shadowed lights. Other cameras share the main one's.</summary>
+    internal SmokeShadowBuffer Smoke { get; } = shadows?.Smoke ?? new();
 
     /// <summary>Atlas tiles with a shadow this frame, in light order. Only the first <see cref="ShadowFaces"/> count.</summary>
     public int[] Tiles => _shadows.Tiles;
@@ -253,7 +255,11 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
     private void Build(Scene scene, Matrix4x4 viewProjection, Vector3 eye)
     {
         var lights = scene.LocalLights;
-        if (_places) _shadows.Update(scene);
+        if (_places)
+        {
+            _shadows.Update(scene);
+            Smoke.Update(scene, _shadows);
+        }
         Array.Clear(Data, 0, MatrixOffset);
         Data[0] = Lights = lights.Length;
         // The spare header components control IBL. Zero intensity removes ambient light.
@@ -267,7 +273,8 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         if (lights.Length == 0) return;
 
         int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
-        bool extended = false;
+        // A light in smoke keeps its more texels for the place of its smoke map.
+        bool extended = Smoke.Lamps > 0;
         foreach (ref readonly var light in lights.AsSpan()) extended |= light.Extended;
         int moreStart = 4 * lights.Length + matrixTexels;
         int headerStart = moreStart + (extended ? 3 * lights.Length : 0), indexStart = headerStart + Clusters / 2;
@@ -284,16 +291,18 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
             ref readonly var light = ref lights[i];
             var axis = light.IsAimed ? Vector3.Normalize(light.Direction) : Vector3.Zero;
             // 0 is a point light and 1 a spotlight. Lights with more texels step one further out, to -1 and 2.
+            int smoke = Smoke.MapOf(i);
             texels[4 * i] = new(light.Position, light.Range);
-            texels[4 * i + 1] = new(light.Intensity, (light.IsAimed ? 1 : 0) + (light.Extended ? light.IsAimed ? 1 : -1 : 0));
+            texels[4 * i + 1] = new(light.Intensity, (light.IsAimed ? 1 : 0) + (light.Extended || smoke >= 0 ? light.IsAimed ? 1 : -1 : 0));
             texels[4 * i + 2] = new(axis, light.OuterCosine);
             // The fog belongs to the default layer.
             texels[4 * i + 3] = new(light.InnerCosine, _shadows.Setting(i), (light.Layers & 1) != 0 ? light.Scatter : 0, light.Specular);
             if (!extended) continue;
             var (side, rise) = light.IsArea ? light.Halves() : default;
-            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : 0, 0);
-            texels[moreStart + 3 * i + 1] = new(side, 0);
-            texels[moreStart + 3 * i + 2] = new(rise, 0);
+            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : 0, smoke + 1);
+            var span = smoke >= 0 ? Smoke.Span(smoke) : default;
+            texels[moreStart + 3 * i + 1] = new(side, span.Start);
+            texels[moreStart + 3 * i + 2] = new(rise, span.Scale);
         }
 
         float far = 0;

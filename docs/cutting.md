@@ -1,6 +1,6 @@
 # Cut and break solids
 
-[Engine overview](../README.md) · [Tests](../tests/Mantis.Tests/BreakablesTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Breakable structures](structures.md) · [Materials](materials.md)
+[Engine overview](../README.md) · [Tests](../tests/Mantis.Tests/BreakablesTests.cs) · [Rigid bodies](physics.md#rigid-bodies) · [Breakable structures](structures.md) · [Materials](materials.md) · [Halves sample](../samples/Halves)
 
 `Breakables` holds solids that can be cut along a plane, broken into shards and then cut and broken again. The pieces are rigid bodies with a filled inside that has its own material. Everything runs inside `OnTick` and is deterministic.
 
@@ -57,8 +57,12 @@ meshes.Draw(scene, solids);
 ```
 
 - **Smooth solids.** Give the mesh of each shape in `whole`. It is cut along the same planes as the hull and keeps its normals, texture coordinates and material. Without a mesh, the flat faces of the hull are drawn in the `outside` material.
-- **Texture of the inside.** Coordinates are world units in the frame of the whole solid, divided by `TextureSize`. Both sides of a cut show the same picture, and it continues from one piece to the next. `Color` tints the inside by the place in the solid, and `Shading` takes a [surface shader](surface-shaders.md).
+- **Texture of the inside.** Coordinates are world units in the frame of the whole solid, divided by `TextureSize`. Both sides of a cut show the same picture, and it continues from one piece to the next. `Maps` holds the images, `Color` tints the inside by the place in the solid, and `Shading` takes a [surface shader](surface-shaders.md). A higher `Rings` samples `Color` more often between the middle and the rim, for something as thin as a rind.
 - **Smooth motion.** `Draw` takes an optional pose for each piece, for games that [draw between ticks](projects.md#smooth-motion-on-fast-displays).
+
+[![Halves of melon, orange and apple with seeds, segments and rind](halves.jpg)](../samples/Halves)
+
+[Halves](../samples/Halves) is a small game about cutting. One blade halves fruit in the air, statues and the pillars of a gate.
 
 `CutGeometry` makes the same meshes for a single hull. Meshes never affect the simulation.
 
