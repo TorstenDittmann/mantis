@@ -131,7 +131,8 @@ internal static partial class Program
     [JSExport]
     public static int Updates() => Renderer.Host.LiveProbeUpdates;
 #else
-    // What the light adds to a frame of a hall with columns: at rest, and while its lamp switches all the time. A plain
+    // What the light adds to a frame of a hall with columns: at rest, while its lamp switches all the time, and with the
+    // same probes from a bake, which surfaces read the same way. A plain
     // hall has only blocks. A dense one has 2,000 objects and nearly as many triangles as the light takes.
     // "measure" WIDTH HEIGHT FRAMES.
     private static void Measure(int width, int height, int frames)
@@ -142,14 +143,18 @@ internal static partial class Program
             using var host = new NativeHost(width, height, true, "Live", "review") { ProfileFrames = true };
             var light = new LiveLight(new(new(-half + .3f, .3f, -half + .3f), new(half - .3f, 3.7f, half - .3f)), spacing);
             var batches = Hall(half, dense);
+            var lamp = LocalLight.Point(new(.5f, 3, .5f), new(20, 17, 12), half * 1.5f);
+            var (baked, _) = LightBaker.Bake(new LightBake("hall") { LocalLights = [lamp], ProbeSpacing = spacing, ProbeVolume = light.Box, Bounces = 1, Samples = 16 }
+                .Add(batches, lightmap: false));
             int tick = 0;
-            foreach (var (mode, live, busy) in new[] { ("without", false, false), ("rest", true, false), ("busy", true, true), ("without again", false, false), ("rest again", true, false) })
+            foreach (var (mode, live, busy) in new[] { ("without", false, false), ("rest", true, false), ("busy", true, true), ("baked", false, false), ("without again", false, false), ("rest again", true, false), ("baked again", false, false) })
             {
                 double first = 0;
                 List<double> frame = [], submit = [], compute = [], gpu = [];
                 long updates = 0;
-                // The light comes to rest and the GPU times arrive during the first frames.
-                for (int i = -150; i < frames; i++)
+                // The light comes to rest and the GPU times arrive during the first frames. 512 probes trace in each.
+                int settle = 150 + (live ? light.Probes * 70 / 512 : 0);
+                for (int i = -settle; i < frames; i++)
                 {
                     tick++;
                     float on = busy && tick / 20 % 2 == 1 ? .2f : 1;
@@ -159,12 +164,13 @@ internal static partial class Program
                         ViewProjection = Matrix4x4.CreateLookAt(eye, new(0, 1.2f, 0), Vector3.UnitY)
                             * Matrix4x4.CreatePerspectiveFieldOfView(1.05f, width / (float)height, .1f, 120),
                         Lighting = new(Matrix4x4.Identity, new(eye, tick / 60f), new(Sun, 1), default, default), SunLight = default, HdrExposure = 0,
-                        LocalLights = [LocalLight.Point(new(.5f, 3, .5f), new Vector3(20, 17, 12) * on, half * 1.5f)], LiveLight = live ? light : null
+                        LocalLights = [lamp with { Intensity = lamp.Intensity * on }], LiveLight = live ? light : null,
+                        BakedLight = mode.StartsWith("baked") ? baked : null
                     };
                     scene.Batches.AddRange(batches);
                     host.Draw(scene);
                     var t = host.LastTimings;
-                    if (i == -150) first = t.SubmissionMs + t.WaitMs;
+                    if (i == -settle) first = t.SubmissionMs + t.WaitMs;
                     if (i < 0) continue;
                     updates += host.LiveProbeUpdates;
                     frame.Add(t.SubmissionMs + t.WaitMs);

@@ -180,7 +180,7 @@ static async Task<string> Cliff(string folder)
         ($"textures/{Name}_arm_4k.jpg", $"jpg/4k/{Name}/{Name}_arm_4k.jpg", "2a6169bb167eea300c8e2bb1771fec47")
     ];
     Directory.CreateDirectory(Path.Combine(folder, "textures"));
-    using var client = new HttpClient();
+    using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
     client.DefaultRequestHeaders.UserAgent.ParseAdd("scan-smoke/1.0");
     foreach (var (file, path, md5) in files)
     {

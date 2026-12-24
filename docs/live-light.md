@@ -44,7 +44,7 @@ One tick updates at most 512 probes with 64 rays each. Boxes of up to 256 probes
 
 `mantis check` counts what the light would trace at tick 0 without a GPU, under `liveLight`: `probes`, `spacing`, `reach`, `objects` and `triangles`. A [profile](render-profiling.md) reports a drawn frame under `liveLight`: `probes`, `updates`, `rays`, `unsettled`, `objects`, `triangles` and `bytes`. It is absent without live light. Hosts have the same numbers as `LiveProbes`, `LiveProbeUpdates`, `LiveProbesUnsettled`, `LiveGeometry` and `LiveLightBytes`.
 
-`dotnet run tests/live-light-smoke.cs -- --measure` times frames of a small, a medium and a large hall without the light, with it at rest, and while a lamp keeps switching.
+`dotnet run tests/live-light-smoke.cs -- --measure` times frames of a small, a medium and a large hall without the light, with it at rest, while a lamp keeps switching, and with a bake of the same probes.
 
 The light follows game time in `Lighting.EyeTime.W`, so it does not depend on the frame rate. Never read it back into the simulation.
 
