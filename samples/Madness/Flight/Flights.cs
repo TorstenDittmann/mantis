@@ -118,7 +118,7 @@ internal static class Flights
         var fly = new Fly([Above(w, plane.X, plane.Z, 2), Above(w, plane.X + 1500, plane.Z + 220, 45), Above(w, plane.X + 3000, plane.Z + 440, 150)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .3f : .16f, Endurance = 1500, Stays = true, Black = true }; w.Be(fly, cut: true);
         foreach (var e in fly.Plane.Engines) (e.Runs, e.Heat, e.Rate) = (false, .12f, 0); fly.Plane.Engines[0].Runs = true; fly.Plane.Engines[0].Heat = .3f;
         // It comes along the tracks of the skis, slower than a plane that rolls and faster than one that stands.
-        var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false;
+        var it = w.Bring(new Shed("ramp", Above(w, plane.X - 150, plane.Z - 30, 0))); float gone = 0; int holds = 0, wait = 0; bool told = false, off = false; yield return w.After(.5f);
         while (!fly.There()())
         {
             var p = fly.Plane; if (!told && fly.Dead < 0) { told = true; w.Aim("Take off"); w.Speak(Lines14.Starts); }
@@ -133,6 +133,6 @@ internal static class Flights
         w.Beings.Remove(it);
         fly = new Fly([gap + new Vector3(-150, 170, -3000), gap + new Vector3(-150, 160, -1400)], Pace) { Sea = sea, Ceiling = 7750, Fuel = petrol ? .2f : .09f, Endurance = 1500, Stays = true, Near = 500 }; w.Be(fly, cut: true); w.Aim("Bring the plane through the pass", gap); w.Speak(Lines14.Tower); yield return fly.There();
         w.Speak(Lines14.Scream); fly.Send(w, gap + new Vector3(-150, 160, -1400), gap + new Vector3(0, 130, 0), gap + new Vector3(0, 150, 1500)); fly.Seize(w, -1); int next = w.Tick + 60 * 9, times = 1;
-        fly.Sun = .3f; while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
+        fly.Rock = at => Cliffs.Within(at - gap); fly.Sun = .3f; while (!fly.There()()) { if (fly.Grab <= 0 && times < 4 && w.Tick >= next) { times++; next = w.Tick + 60 * 8; fly.Seize(w, times % 2 == 0 ? 1 : -1); } yield return w.After(.25f); } w.Be(new Walk(), cut: true);
     }
 }

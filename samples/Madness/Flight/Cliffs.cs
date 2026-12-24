@@ -48,7 +48,7 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
         for (int round = 0; round < 60; round++) { var was = line.ToArray(); for (int i = 1; i < was.Length - 1; i++) line[i] = (was[i - 1] + was[i] * 2 + was[i + 1]) / 4; }
         var even = new List<Vector2> { line[0] }; float rest = 0; for (int i = 1; i < line.Count; i++) { var (a, b) = (line[i - 1], line[i]); float d = Vector2.Distance(a, b), t = Wall.Step - rest; while (t <= d) { even.Add(Vector2.Lerp(a, b, t / d)); t += Wall.Step; } rest = d - (t - Wall.Step); }
         var way = even.Select((_, i) => { var t = even[Math.Min(i + 4, even.Count - 1)] - even[Math.Max(i - 4, 0)]; return Vector2.Normalize(new Vector2(-t.Y, t.X)); }).ToArray(); int rows = (int)((high - low) / Wall.Rise) + 2;
-        var back = even.AsParallel().AsOrdered().Select((q, i) => { var row = new float[rows]; float at = -60; for (int j = 0; j < rows; j++) { float y = low + j * Wall.Rise; while (at < 700) { var r = q - way[i] * at; if (Land(r.X, r.Y) >= y) break; at += 3; } row[j] = at; } return row; }).ToArray();
+        var back = Work.Each([.. Enumerable.Range(0, even.Count)], i => { var q = even[i]; var row = new float[rows]; float at = -60; for (int j = 0; j < rows; j++) { float y = low + j * Wall.Rise; while (at < 700) { var r = q - way[i] * at; if (Land(r.X, r.Y) >= y) break; at += 3; } row[j] = at; } return row; });
         for (int round = 0; round < 6; round++) { var was = back.Select(r => (float[])r.Clone()).ToArray(); for (int i = 1; i < back.Length - 1; i++) for (int j = 0; j < rows; j++) back[i][j] = (was[i - 1][j] + was[i][j] * 2 + was[i + 1][j]) / 4; }
         return new() { Foot = [.. even.Select(q => new Vector3(q.X, 0, q.Y))], Out = way, Back = back, Seed = seed, Low = low, High = high, Size = size };
     }
@@ -126,16 +126,21 @@ internal sealed class Cliffs(Vector3 gap = default) : Place
         return false;
     }
     public override void Lay(World world, Level level) { }
-    public override IEnumerable<float> Load(World world) { var work = Task.Run(Raise); while (!work.IsCompleted) { work.Wait(20); yield return .5f; } _pieces = work.Result; yield return 1; }
-    private const float Long = 150;
-    private Piece[] Raise()
+    public override IEnumerable<float> Load(World world)
     {
-        var jobs = new[] { Left.Value, Right.Value }.SelectMany(wall => Enumerable.Range(0, (int)(wall.Long / Long)).Select(i => (Wall: wall, From: i * Long))).ToArray(); var look = Look(); return [.. jobs.AsParallel().AsOrdered().Select(j =>
-        {
-            Batch? Make(float cell, RenderPass passes) { var (points, order) = Build(j.Wall, j.From, j.From + Long, cell); return order.Length == 0 ? null : new Batch(new Mesh(points, order) { Shading = look }, [new(Matrix4x4.CreateTranslation(gap), Vector4.One)]) { Passes = passes, Id = "cliffs" }; }
-            bool close = j.Wall.Size < 1.5f; var steps = (close ? new[] { 1.5f, 3, 7.5f } : [5f, 10]).Select(c => Make(c, RenderPass.Color)).OfType<Batch>().ToArray(); if (steps.Length == 0) return null; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
-            var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } return new Piece { Steps = steps, Shade = shade, Low = low, High = high };
-        }).OfType<Piece>()];
+        // A browser has one thread: a piece at a time, and without the finest steps.
+        if (OperatingSystem.IsBrowser()) { var some = new List<Piece>(); yield return .05f; var jobs = Jobs(); var look = Look(); for (int i = 0; i < jobs.Length; i++) { if (One(jobs[i].Wall, jobs[i].From, look) is { } p) some.Add(p); yield return .1f + .85f * i / jobs.Length; } _pieces = [.. some]; }
+        else { var work = Work.Run(Raise); while (!work.IsCompleted) { work.Wait(20); yield return .5f; } _pieces = work.Result; }
+        yield return 1;
+    }
+    private const float Long = 150;
+    private static (Wall Wall, float From)[] Jobs() => new[] { Left.Value, Right.Value }.SelectMany(wall => Enumerable.Range(0, (int)(wall.Long / Long)).Select(i => (Wall: wall, From: i * Long))).ToArray();
+    private Piece[] Raise() { var look = Look(); return [.. Work.Each(Jobs(), j => One(j.Wall, j.From, look)).OfType<Piece>()]; }
+    private Piece? One(Wall wall, float from, ShaderMaterial look)
+    {
+        Batch? Make(float cell, RenderPass passes) { var (points, order) = Build(wall, from, from + Long, cell); return order.Length == 0 ? null : new Batch(new Mesh(points, order) { Shading = look }, [new(Matrix4x4.CreateTranslation(gap), Vector4.One)]) { Passes = passes, Id = "cliffs" }; }
+        bool close = wall.Size < 1.5f; var steps = (close ? OperatingSystem.IsBrowser() ? new[] { 3, 7.5f } : [1.5f, 3, 7.5f] : [5f, 10]).Select(c => Make(c, RenderPass.Color)).OfType<Batch>().ToArray(); if (steps.Length == 0) return null; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
+        var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } return new Piece { Steps = steps, Shade = shade, Low = low, High = high };
     }
     private static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
     public override void Draw(Scene scene, World world, in Sight sight)

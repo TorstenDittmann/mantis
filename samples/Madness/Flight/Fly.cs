@@ -171,8 +171,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
 
     // ---- The controls
 
-    private int _rock, _since; private float _stickX, _stickY, _prime; private bool _primes;
-    /// <summary>How full the pump of a dead engine is, from 0 to 1, while the player works it. Between .55 and .8 the engine starts.</summary>
+    private int _rock, _since; private float _stickX, _stickY, _prime; private bool _primes; private int _coughs;
+    /// <summary>How full the pump of a dead engine is, from 0 to 1, while the player works it. Between .55 and .8 the engine starts, and each try that fails warms it and makes that easier.</summary>
     public float Prime => _prime;
     /// <summary>The engine that can be started now, or -1.</summary>
     public int Dead { get { for (int i = 0; i < 3; i++) if (!Plane.Engines[i].Runs && Plane.Engines[i].Health > 0 && Plane.Fuel > 0) return i; return -1; } }
@@ -200,7 +200,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     {
         int dead = Dead; bool holds = (command.Held & PlayerButtons.Interact) != 0; if (dead < 0) { (_prime, _primes) = (0, false); return; }
         if (holds) { if (!_primes && _prime > .02f) return; _primes = true; _prime = MathF.Min(1, _prime + World.Dt / 1.7f); if (world.Tick % 12 == 0) world.Say("prime", Plane.At, strength: _prime, who: "plane", what: dead.ToString()); return; }
-        if (_primes) { _primes = false; var e = Plane.Engines[dead]; if (_prime is >= .55f and <= .8f) { (e.Runs, e.Cough, _prime) = (true, 70, 0); e.Heat = MathF.Max(.2f, e.Heat); world.Say("engine-start", Plane.At, who: "plane", what: dead.ToString()); } else world.Say("engine-cough", Plane.At, who: "plane", what: dead.ToString()); }
+        if (_primes) { _primes = false; var e = Plane.Engines[dead]; float warm = .05f * Math.Min(3, _coughs); if (_prime >= .55f - warm && _prime <= .8f + warm) { _coughs = 0; (e.Runs, e.Cough, _prime) = (true, 70, 0); e.Heat = MathF.Max(.2f, e.Heat); world.Say("engine-start", Plane.At, who: "plane", what: dead.ToString()); } else { _coughs++; world.Say("engine-cough", Plane.At, who: "plane", what: dead.ToString()); } }
         _prime = MathF.Max(0, _prime - World.Dt / 1.2f);
     }
 
