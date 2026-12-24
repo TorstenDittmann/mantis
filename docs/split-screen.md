@@ -2,7 +2,9 @@
 
 One to four people can play at the same screen. Each has their own controller or part of the keyboard, their own bindings, and a view with every effect and its own interface. They can join and leave during play. One recording holds all of it.
 
-Derive the game from `PartyGame` and add a pane for each player in `Draw`. A game for one player keeps [`CommandGame`](commands.md) or `Game` and needs no change.
+[![Four karts race through a vegetable garden, each seen in its own quarter of the screen](kerfuffle.jpg)](../samples/Kerfuffle)
+
+[Kerfuffle](../samples/Kerfuffle) is a complete game for up to four players. Derive yours from `PartyGame` and add a pane for each player in `Draw`. A game for one player keeps [`CommandGame`](commands.md) or `Game` and needs no change.
 
 ## Write the rules
 
@@ -121,4 +123,4 @@ Motion vector captures show one view, so they reject panes. A frame accepts up t
 
 ## Verify a change
 
-`PartyTests` covers seats, devices, recordings and pane areas. `dotnet run tests/panes-smoke.cs` compares every pane with the same view drawn alone while players join and leave, on the desktop and in Chromium. `dotnet run tests/party-smoke.cs` joins with a keyboard and virtual controllers, unplugs one, and replays the live run.
+`PartyTests` covers seats, devices, recordings and pane areas. `dotnet run tests/panes-smoke.cs` compares every pane with the same view drawn alone while players join and leave, on the desktop and in Chromium. `dotnet run tests/party-smoke.cs` joins with a keyboard and virtual controllers, unplugs one, and replays the live run. `dotnet run tests/kerfuffle-smoke.cs` runs a race of four players, and with `-- --web` compares every tick of it in the browser.
