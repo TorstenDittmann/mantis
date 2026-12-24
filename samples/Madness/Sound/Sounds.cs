@@ -44,6 +44,8 @@ internal static class Sounds
     private static readonly Dictionary<string, Sound[]> Of = new(StringComparer.Ordinal);
     private static readonly Sound[] None = [];
     public static Sound[] For(in Cue cue, string? kind = null) => cue is { Name: "claw", Who: "cut", What: null } ? Of["claw@dark"] : cue.Who != null && Of.TryGetValue($"{cue.Name}@{cue.Who}", out var his) ? his : kind != null && Of.TryGetValue($"{cue.Name}@{kind}", out var own) ? own : cue.What != null && Of.TryGetValue($"{cue.Name}:{cue.What}", out var exact) ? exact : Of.GetValueOrDefault(cue.Name, None);
+    /// <summary>The same in a history of the walls. What it has no sound of its own for sounds as it does elsewhere.</summary>
+    public static Sound[] Carved(in Cue cue, string? kind) { var own = For(cue with { Name = "~" + cue.Name }, kind); return own.Length > 0 || Of.ContainsKey("~" + cue.Name) ? own : For(cue, kind); }
     public static bool Known(string name) => Of.ContainsKey(name);
     /// <summary>What kind of being did it.</summary>
     public static string? Kind(World world, string? who) => who == null ? null : world.Beings.Find(b => b.Id == who)?.GetType().Name.ToLowerInvariant() ?? (who.StartsWith("dog-") ? "pack" : who);
@@ -111,7 +113,7 @@ internal static class Sounds
 
         // The chase. How near it is, one hears without looking round: far away the rock hands on a thud, then the hands become wet, then stones fall, and at last it breathes.
         var hold = new Sound[] { new("it_thud", 1, 16, 110) { Priority = 14, Through = true, Dull = 900, Vary = .07f, Dry = true }, new("it_grip", 1, 7, 60) { Priority = 16, Through = true, Dull = 1500, Vary = .07f, Dry = true }, new("it_crumbs", .8f, 5, 40) { After = .16f, Until = 16, Rest = .55f }, new("it_answers", .7f, 9, 60) { Ahead = 11, After = .3f, Rest = 1.6f, Through = true, Dry = true } };
-        foreach (string it in new[] { "it", "other", "shoggoth" }) { On($"grip@{it}", hold); On($"breath@{it}", new Sound("it_pants", 1, 5, 40) { Until = 9, Priority = 15, Through = true, Flat = true }, new Sound("it_breathes", .9f, 9, 120) { From = 9, Priority = 13, Through = true }); }
+        foreach (string it in new[] { "it", "other", "shoggoth" }) { On($"grip@{it}", hold); On($"release@{it}", new Sound("it_lets_go", 1, 7, 70) { Priority = 15, Flat = true }); On($"miss@{it}", new Sound("it_misses", 1, 4, 40) { Priority = 16, Flat = true, Dry = true }); On($"breath@{it}", new Sound("it_pants", 1, 5, 40) { Until = 9, Priority = 15, Through = true, Flat = true }, new Sound("it_breathes", .9f, 9, 120) { From = 9, Priority = 13, Through = true }); }
         // An arm bars the way: low ones are deep and high ones high, so that the ear knows first whether to jump or to duck.
         foreach (var (kind, tone) in new[] { ("low", .78f), ("high", 1.28f), ("left", 1f), ("right", 1f) })
         {
@@ -145,7 +147,43 @@ internal static class Sounds
         On("static", new Sound("static", .6f, 3, 30)); On("remember", new Sound("piping_far", .5f) { Close = true, Dry = true, Pitch = .5f, Flat = true }); On("disturb", new Sound("disturb", .6f) { Close = true, Priority = 14, Vary = .02f, Flat = true }); On("empty:disturber", new Sound("elder_step", .8f) { Close = true });
         On("call@hero", new Sound("elder_talks", .8f) { Close = true, Rest = 1.6f, Priority = 10, Flat = true }); On("call@likeness", new Sound("elder_talks", .8f, 8, 90) { Pitch = .82f, Priority = 12 }); foreach (string friend in new[] { "friend-0", "friend-1", "friend" }) On($"call@{friend}", new Sound("elder_talks", .8f, 8, 90) { Priority = 12 });
         On("headless", new Sound("it_bursts", .8f, 7, 90) { Pitch = 1.3f }, new Sound("elder_dies", .8f, 7, 120)); foreach (string silent in new[] { "goal", "beat", "line", "history", "remember-end", "engine", "drill", "hush", "call" }) On(silent);
-        Night();
+        Night(); Walls();
+        // The last page, when nobody plays any more. Dry, because the room that it is in is the room of whoever sits before the screen.
+        On("shut@page", new Sound("book_shut", 1) { Close = true, Dry = true, Flat = true, Vary = 0 }); On("lamp-out@page", new Sound("lamp_out", 1) { Close = true, Dry = true, Flat = true, Vary = 0 }); On("frost@page", new Sound("frost_wind", 1) { Close = true, Dry = true, Flat = true, Vary = 0 }); On("drill-far@page", new Sound("drill_far", 1) { Close = true, Dry = true, Flat = true, Vary = 0 });
+    }
+
+    // The histories of chapter 9. Stone that hits stone is large here, so it carries far.
+    private static void Walls()
+    {
+        On("~glide", new Sound("elder_wings", .17f) { Close = true, Dry = true, Vary = .12f }); On("~wings", new Sound("elder_wings", .3f) { Close = true, Dry = true, Vary = .1f }); On("~disturb", new Sound("disturb", .36f) { Close = true, Dry = true, Priority = 14, Vary = .02f, Flat = true }); On("~stir", new Sound("wall_stirs", .9f, 4, 40) { Priority = 12, Flat = true }); On("~wall-opens", new Sound("wall_opens", 1) { Close = true, Priority = 18 }); On("~wall-closes", new Sound("wall_closes", 1) { Close = true, Priority = 18 });
+        // The player is one of them, and has no voice of a man. It is stone that is hit.
+        On("~wound", new Sound("wound", .7f) { Close = true, Dry = true, Priority = 17 }, new Sound("wall_slab", .7f) { Close = true, Priority = 14, Flat = true }, new Sound("elder_hurt", .6f) { Close = true, Priority = 12, Rest = 1.2f, After = .1f, Flat = true }); On("~fallen", new Sound("wall_headless", 1) { Close = true, Priority = 16, Flat = true }, new Sound("elder_dies", .5f) { Close = true, After = .15f, Flat = true });
+        On("~headless", new Sound("wall_headless", .9f, 9, 160) { Priority = 14, Flat = true }, new Sound("elder_dies", .6f, 8, 140) { After = .1f, Flat = true }); On("~impact", new Sound("wall_slab", .8f, 7, 140) { Priority = 12, Rest = .45f }); On("~call@hero", new Sound("elder_talks", .55f) { Close = true, Rest = 1.6f, Priority = 10, Flat = true }); On("~join", new Sound("elder_talks", .7f, 9, 120)); On("~caught", new Sound("grabs", .6f) { Close = true }, new Sound("elder_talks", .8f) { Close = true, After = .4f });
+        On("~taken", new Sound("wall_taken", 1, 10, 200) { Priority = 15, Flat = true, Vary = .03f }); On("~freed", new Sound("elder_talks", .9f, 9, 160) { Priority = 12, Pitch = 1.06f }); On("~gone", new Sound("wall_taken", .5f, 14, 260) { Pitch = .7f, Flat = true });
+
+        // The wars.
+        On("~spawn", new Sound("wall_arrives", .7f, 30, 300) { Priority = 16, Flat = true, Through = true }); On("~curl", new Sound("wall_curls", .8f, 10, 120) { Priority = 16, Through = true, Vary = .02f }); On("~lash@spawn", new Sound("wall_lashes", 1, 12, 200) { Priority = 15 });
+        On("~cut", new Sound("wall_cuts", .8f, 10, 200) { Priority = 14 }); On("~regrow", new Sound("wall_regrows", .8f, 9, 120)); On("~swallow", new Sound("wall_closes_over", 1, 14, 160) { Flat = true }); On("~tear", new Sound("wall_tears", 1, 30, 300) { Rest = 2.4f, Priority = 11, Flat = true });
+        for (int n = 1; n <= 5; n++) On($"~point:{n}", new Sound($"wall_point{n}", .8f, 14, 160) { Priority = 15, Vary = 0, Flat = true, Through = true }); On("~star", new Sound("wall_star", .7f) { Close = true, Priority = 18, Flat = true, Vary = .01f });
+        On("~banish@spawn", new Sound("wall_banished", .7f, 16, 400) { Priority = 16, Flat = true, Pitch = .85f }); On("~banish@winged", new Sound("wall_banished", .6f, 14, 260) { Priority = 14, Flat = true, Pitch = 1.25f }); On("~through", new Sound("wall_through", .9f, 14, 200) { Priority = 11, Flat = true });
+        On("~buzz", new Sound("wall_swarm", .8f, 30, 300) { Priority = 13, Flat = true, Through = true }); On("~dive", new Sound("wall_dives", .7f, 12, 200) { Priority = 14, Flat = true }); On("~fail", new Sound("wall_slips", .8f) { Close = true, Priority = 15 }, new Sound("elder_hurt", .6f) { Close = true, After = .3f });
+        On("~afraid", new Sound("wall_afraid", 1, 14, 220) { Priority = 14, Flat = true, Vary = .02f }); On("~shut", new Sound("wall_shut", 1, 40, 600) { Priority = 20, Flat = true, Through = true, Dry = true, Vary = .02f }); On("~knock", new Sound("wall_knock", 1, 12, 160) { Priority = 18, Through = true, Dry = true, Vary = .03f });
+
+        // The coming.
+        On("~burn", new Sound("wall_burns", .9f) { Close = true, Rest = 1.4f, Priority = 11, Flat = true }); On("~blaze", new Sound("wall_burns", .8f) { Close = true, Rest = 1.7f, Pitch = .8f }); On("~fall-back", new Sound("elder_talks", .7f, 9, 160) { Pitch = .85f }, new Sound("wall_stroke", .5f, 9, 160) { Pitch = .5f });
+        foreach (string rock in new[] { "~meteor", "~whoosh" }) On(rock, new Sound("wall_rock_passes", 1, 22, 320) { Priority = 13, Rest = .35f }); On("~shatter", new Sound("wall_shatters", 1, 90, 700) { Priority = 14, Through = true }); On("~quake", new Sound("wall_tears", 1, 40, 500) { Priority = 15, Flat = true, Through = true }, new Sound("roof_falls", .8f, 30, 400) { After = .6f, Through = true, Flat = true });
+        On("~grip:matter", new Sound("wall_kneads", .8f, 5, 60) { Priority = 9 }); On("~knead", new Sound("wall_kneads", .8f, 5, 60) { Rest = .55f }); On("~shaped", new Sound("wall_shaped", .9f, 10, 120) { Flat = true, Vary = .01f }); On("~wedge", new Sound("wall_slips", .5f, 8, 120) { Rest = 1.1f, Flat = true }); On("~work", new Sound("wall_cuts", .25f, 6, 80) { Rest = .5f, Pitch = 1.35f, Flat = true });
+        On("~placed", new Sound("wall_sets", 1, 14, 260) { Priority = 13, Flat = true }); On("~slip", new Sound("wall_slips", 1, 12, 200) { Priority = 13 }); On("~spring", new Sound("wall_boils", .8f, 14, 240) { Pitch = .8f }); On("~boil", new Sound("wall_boils", 1, 12, 200) { Priority = 14 }); On("~crush@stone", new Sound("wall_shut", 1) { Close = true, Dry = true, Priority = 20 });
+
+        // The rebellion. What rises there was never stone, so it keeps its own voice, and only what it strikes is carved.
+        On("~burst", new Sound("it_bursts", .6f, 6, 110) { Priority = 13 }); On("~eye", new Sound("it_eye", .3f, 5, 40)); foreach (string it in new[] { "it", "other", "shoggoth" }) On($"~swallow@{it}", new Sound("wall_closes_over", .6f, 7, 90) { Flat = true });
+        On("~gate", new Sound("wall_sets", .75f, 9, 200) { Priority = 13 }, new Sound("stone_door", .45f, 7, 160)); foreach (string it in new[] { "it", "other", "shoggoth" }) On($"~lash@{it}", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true }, new Sound("wall_lashes", .6f, 8, 120) { Priority = 13 });
+        On("~lash", new Sound("wall_lashes", 1, 10, 160) { Priority = 15 }); On("~keystone", new Sound("wall_shatters", 1, 10, 220) { Priority = 14, Flat = true }, new Sound("roof_falls", .7f, 12, 260) { After = .1f, Flat = true }); On("~raised", new Sound("wall_opens", .7f, 10, 160) { Flat = true });
+
+        // The cold.
+        On("~roar", new Sound("wall_gust", 1, 24, 300) { Priority = 13, Flat = true, Through = true, Dry = true }); On("~snuff", new Sound("wall_snuffs", .9f, 5, 60) { Priority = 10 }); On("~kindle", new Sound("wall_kindles", .9f, 5, 70) { Priority = 9 }); On("~freeze", new Sound("wall_headless", .7f) { Close = true, Pitch = .8f }, new Sound("elder_dies", .5f) { Close = true, Pitch = .8f, After = .3f });
+        On("~collapse", new Sound("wall_lies", 1, 7, 70) { Priority = 10, Flat = true }); On("~wake", new Sound("elder_talks", .5f, 5, 50) { Flat = true }); On("~safe", new Sound("elder_talks", .5f, 6, 70) { Rest = 1.5f, Alone = true, Flat = true }); On("~dread", new Sound("wall_dread", 1, 14, 200) { Priority = 15, Through = true }); On("~breath", new Sound("it_breathes", .8f, 5, 50) { Pitch = .8f }); On("~shriek", new Sound("it_hurt", .9f, 8, 140) { Priority = 15, Pitch = 1.2f });
+        On("~shore", new Sound("splash", .5f) { Close = true, Pitch = .7f }); foreach (string silent in new[] { "~goal", "~history", "~remember-end" }) On(silent);
     }
 
     // Chapter 4: the load, the table, the walls and the line. A dog that is only heard, behind the storm, belongs to the pack.
