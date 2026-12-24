@@ -6,8 +6,8 @@ namespace MantisProject;
 internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake's camp. 24 January 1931")
 {
     public override string Eyes => "gedney";
-    public override Air Air => new() { SunHeight = 9, SunWay = 140, Wind = new(9, 5), Gusts = .5f, Drift = .5f, Cloud = .5f, Cold = -28 };
-    public override string[] Packs => CampLook.Packs;
+    public override Air Air => new() { SunHeight = 2, SunWay = 262, Wind = new(9, 5), Gusts = .5f, Drift = .4f, Cloud = .75f, Cold = -28 };
+    public override string[] Packs => [.. CampLook.Packs, "land", Matter.Pack("slate"), Matter.Pack("glacier")];
 
     public override Beat[] Beats { get; } =
     [
@@ -17,7 +17,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
         new("storm", new(-8, 0, -9), 2.4f, Storm, "night.over"),
     ];
-    public override Place[] Places() => [new CampGround(), new Menagerie("oldone", "dog")];
+    public override Place[] Places() => [new CampGround(), new Mountains(Mountains.Camp, new(-380, -370, 220, 230), camp: true), new Menagerie("oldone", "dog")];
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
