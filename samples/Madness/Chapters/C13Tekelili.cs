@@ -97,22 +97,30 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         for (int i = 0; i < Burrows.Wrong.Length; i++) { var path = Burrows.Wrong[i]; Chase.Bar(w, path, path.Length * .4f, i % 2 == 0 ? "low" : "high"); Chase.Bar(w, path, path.Length * .66f, i % 2 == 0 ? "left" : "right"); }
         // Birds live where the air is warm. Two stand in each wrong mouth, and whoever comes near drives them deeper into it.
         var birds = new List<(Being Bird, Path Path, float S, float Side)>(); for (int i = 0; i < Burrows.Wrong.Length; i++) for (int k = 0; k < 2; k++) { var path = Burrows.Wrong[i]; float s = 5.2f + k * 1.7f, side = k == 0 ? -.9f : .9f; birds.Add((w.Bring(new Penguin($"mouth-{i}-{k}", w.Level.Floor(path.At(s) + path.Right(s) * side + new Vector3(0, .5f, 0)), i * 2 + k * 1.3f, true)), path, s, side)); }
-        me._each = x => { foreach (var (bird, path, s, side) in birds) { if (!bird.Arrived || path.Near(bird.Feet).S > s + 3 || Exact.Length(bird.Feet - x.Hero.Feet) > 6.5f) continue; bird.Go(3.2f, Chase.Along(path, s, MathF.Min(path.Length - 6, s + 11), 3)); x.Say("squawk", bird.Head, default, 1, bird.Id); } return true; };
+        var said = new bool[Burrows.Wrong.Length];
+        me._each = x => { for (int i = 0; i < said.Length; i++) if (!said[i] && Burrows.Wrong[i].Near(x.Hero.Feet) is { S: > 8, Off: < 2 } && Home.Near(x.Hero.Feet).Off > 3) { said[i] = true; x.Speak(i == 1 ? Lines13.Astray6 : Lines13.Astray); } foreach (var (bird, path, s, side) in birds) { if (!bird.Arrived || path.Near(bird.Feet).S > s + 3 || Exact.Length(bird.Feet - x.Hero.Feet) > 6.5f) continue; bird.Go(3.2f, Chase.Along(path, s, MathF.Min(path.Length - 6, s + 11), 3)); x.Say("squawk", bird.Head, default, 1, bird.Id); } return true; };
         w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); w.Speak(Lines13.Which); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
     }
 
     private static IEnumerable<Func<bool>> Birds(World w)
     {
-        // The light goes down, and the birds in the mist hide their steps. Whoever is loud is found.
+        // The light goes down. A flock waddles through the cave to the way out, away from what comes, and hides whoever keeps among it. Whoever is loud is found.
         var me = Me(w); (me._lead, me._down) = (null, 0); w.Be(new Flee(true)); w.Blow(w.Air with { Mist = .34f, Dark = 1 }, 2); w.Speak(Lines13.Birds); w.Play("dread", 1); Danforth(w).Follow(() => w.Hero.Feet, 1.2f, 3);
-        for (int k = 0; k < 9; k++)
+        var chase = Chase.Of(w); var flock = (Flock)w.Bring(new Flock("flock", w.Level.Floor(P + new Vector3(3, .5f, -3)), 13) { Ears = 4.5f }); flock.Gather(w); chase.Herd = flock; float gone = 0; bool moves = false;
+        // A bird that one pushes runs off, and what it cries is louder than two men who hold their breath.
+        Penguin? close = null; var hand = w.Level.Add(new("push", flock.Home, "Push it away", x => { if (close is not { } bird) return; var way = Exact.Direction(x.Hero.Yaw, 0); bird.Go(2.8f, bird.Feet + way * 4, P + new Vector3(way.X > 0 ? 5.5f : -5.5f, 0, way.Z > 0 ? 8 : -9)); x.Say("squawk", bird.Head, way, 1, bird.Id); }) { Again = true, Reach = 1.6f });
+        me._each = x =>
         {
-            int i = k; var bird = w.Bring(new Penguin($"bird-{i}", w.Level.Floor(P + new Vector3(i * 5 % 11 - 5, 1, i * 7 % 17 - 8)), i, true)); Handle? hand = null;
-            hand = w.Level.Add(new($"push-{i}", bird.Feet, "Push it", x => { var way = Exact.Direction(x.Hero.Yaw, 0); bird.Go(2.8f, bird.Feet + way * 4, P + new Vector3(way.X > 0 ? 5.5f : -5.5f, 0, way.Z > 0 ? 8 : -9)); x.Say("squawk", bird.Head, way, 1, bird.Id); }) { Again = true, Reach = 1.9f }); bird.Face(() => { hand!.At = bird.Feet + new Vector3(0, 1.2f, 0); return P; });
-        }
-        var chase = Chase.Of(w); me._each = x => { for (int i = 0; i < 9; i++) if (x.Level.Handle($"push-{i}") is { } hand && x.Find<Penguin>($"bird-{i}") is { } bird) { hand.At = bird.Feet + new Vector3(0, 1.2f, 0); if (!bird.Arrived && x.Tick % 50 == i) x.Say("squawk", bird.Head, default, .7f, bird.Id); } return true; };
-        w.Aim("Put out the light. The way out is not polished", Out.At(6), way: [P + new Vector3(6, 0, -5), P + new Vector3(6, 0, 4), P + new Vector3(1, 0, 9)]); var it = It(w, Home.At(Home.Length - 24), North).Rest(); it.Lantern = 1; w.Say("piping", it.Feet, default, 1, "it"); yield return w.After(3); it.Go(2.6f, Chase.Along(Home, Home.Near(it.Feet).S, Home.Length, 2));
-        yield return () => it.Arrived; chase.Prowls = it; yield return w.Near(Out.At(6), 2.5f); chase.Prowls = null; it.Lantern = 0;
+            close = null; float near = 1e9f; foreach (var bird in flock.Birds) if (!bird.Dead && bird.Arrived && Exact.Length(bird.Feet - x.Hero.Feet) is var far && far < near) (close, near) = (bird, far); if (close != null) hand.At = close.Feet + new Vector3(0, .9f, 0);
+            // They stop while it is among them, and make room for it.
+            if (moves && !flock.Hushed) gone = MathF.Min(1, gone + World.Dt / 22); var home = Exact.Lerp(P + new Vector3(3, 0, -3), P + new Vector3(.8f, 0, 7.5f), gone); if (x.Find<Shoggoth>("it") is { } it && home - it.Feet is var off && Exact.Length(off with { Y = 0 }) is var gap && gap is < 4 and > .1f) home += Exact.Scale(off with { Y = 0 }, (4 - gap) / gap);
+            flock.Home = new(Math.Clamp(home.X, P.X - 5, P.X + 5), P.Y, Math.Clamp(home.Z, P.Z - 8, P.Z + 8.5f)); return true;
+        };
+        var it = It(w, Home.At(Home.Length - 24), North).Rest(); it.Lantern = 1; w.Say("piping", it.Feet, default, 1, "it"); w.Aim("Put out the light. Hide among the birds", P + new Vector3(2.6f, 0, -2.6f), way: [P + new Vector3(4.6f, 0, -6)]); yield return w.After(1.5f); it.Go(3.4f, Chase.Along(Home, Home.Near(it.Feet).S, Home.Length, 2));
+        // It goes past them and stays before the way out. Then it looks elsewhere, and the birds begin to move.
+        yield return () => it.Arrived; chase.Prowls = it; yield return () => chase.Looked > Chase.Barred || Out.Near(w.Hero.Feet).S > 6 && Out.Near(w.Hero.Feet).Off < 3;
+        moves = true; w.Aim("The way out is not polished. Go with the birds", Out.At(6), way: [P + new Vector3(2.5f, 0, 2), P + new Vector3(1, 0, 8)]);
+        yield return w.Near(Out.At(6), 2.5f); chase.Prowls = null; chase.Herd = null; it.Lantern = 0; w.Level.Handles.Remove(hand);
     }
 
     private static IEnumerable<Func<bool>> Roof(World w)

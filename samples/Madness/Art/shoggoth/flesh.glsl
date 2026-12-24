@@ -103,7 +103,6 @@ void surface(inout Surface s, SurfaceInput i) {
         }
     }
     // Slip.w = 1 is for flesh out in the open: solid before any light, and black.
-    s.alpha = mix(s.alpha, 1., slip.w); s.baseColor *= mix(1., .16, slip.w);
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
     // The vertex colour carries how high the skin stands, which is no transparency.
     s.alpha = 1.;
