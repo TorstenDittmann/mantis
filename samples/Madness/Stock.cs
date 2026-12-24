@@ -12,7 +12,7 @@ internal static class Stock
     public static Assets Core { get; } = Assets.Load(typeof(ProjectGame).Assembly);
 
     /// <summary>The assets of a group, with everything that is always there. Inside <see cref="Place.Load"/> and Draw it is ready.</summary>
-    public static Assets Of(string group) => Core.Groups.Contains(group) ? Core.LoadGroup(group) is { } load && load.IsCompleted ? load.Assets : load.Wait() : Core;
+    public static Assets Of(string group) { if (!Core.Groups.Contains(group)) return Core; var load = Core.LoadGroup(group); return load.IsCompleted ? load.Assets : load.Wait(); }
 
     /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
     public static bool Fetch(string[] groups, bool wait)

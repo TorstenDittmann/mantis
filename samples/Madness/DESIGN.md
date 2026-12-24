@@ -1,0 +1,130 @@
+# At the Mountains of Madness: the shared design
+
+A first-person horror and action game of about three hours. It plays the whole of Lovecraft's *At the Mountains of Madness*, all twelve parts, in fourteen chapters. It runs on the desktop and in the browser and is published without any debug menu. Everyone who builds a piece reads this first.
+
+The owner, Torsten, asked for:
+
+> mountains of madness, keep in mind i wanna play the whole story
+
+> sounds and music needs to be top notch and cc0 or generated; graphics need to be AAA quality like a game worth 60$; gameplay needs to be entertaining; swarm it if needed
+
+> genre is should be like horror/action
+
+He also said earlier, about other games: no cinematic, it must be gameplay; models "top top notch"; mechanics "on aaa quality"; "only ever use cc0 assets or build them yourself"; sounds that are only computed are "really really really bad", so start from real recordings.
+
+## The story, and what we add
+
+Geologist William Dyer tells it years later, to stop the next expedition. The book is in `book.txt` next to this file's copy in the project files. It is the version that *Astounding Stories* printed in 1936. **Use only that text.** Newer editions carry restored text that is still protected. Leave out Tsathoggua, Commoriom and Uzuldaroum, which are Clark Ashton Smith's, and the brand name of the planes.
+
+Everything in the book happens in the game, in the book's order and with its measures. Between the lines the book leaves holes, and there we put the action. The largest one: fourteen Old Ones were found. Six were damaged and lie buried in the snow. Eight woke up. Four of them die in the tunnel without their heads. The book calls the others "the absent four", asks where they are, and leaves it at this: "It was not fear of those four missing others, for all too well did we suspect they would do no harm again." In our game Dyer knows that for certain, and he has a reason not to write down why. They hunted the two men, and the two men killed them:
+
+| Of the eight | Where |
+| --- | --- |
+| one | never left the camp, chapter 6 |
+| one | follows over the roofs of the city, chapter 8 |
+| two | come back to what they packed, chapter 10 |
+| four | lie in the tunnel, chapter 13. The shoggoth was faster |
+
+You fear them and kill them. Then, in chapter 11, you are one: you wake among screaming animals that tear at you, you defend yourself, and you go home to a dead city. "Poor devils! They were men." That turn is the heart of the game, so play it fair from both sides. What happens in chapter 4 and chapter 11 is the same night.
+
+Things that we add belong to the same world: what a shoggoth **sheds** crawls by itself and calls with voices that it has heard. Say in your pull request when you add something else.
+
+## Horror and action
+
+- **The rhythm is dread, attack, relief.** Every chapter has one moment that people tell their friends about, at least one stretch of fear in which you may not shoot your way out, and from chapter 4 on at least one fight. No stretch of more than two minutes repeats what the last one asked of you. No stretch of more than twenty seconds takes the controls away.
+- **You move at once.** No long introduction, no walls of text. People talk while you do something.
+- **Fights are few, close and heavy,** three to eight minutes of action in a chapter. A foe is an event with a sound, a shadow and a plan, never a crowd. Bullets are scarce. Every weapon has weight, every hit shows on the body that takes it, and the place answers too: ice bursts, snow is thrown up, walls come down, fire spreads.
+- **Weapons come out of the story:** an ice axe, a revolver, the seal rifle, the flare pistol, dynamite from the drilling, petrol from chapter 10, and light itself: two torches full on blind the shoggoth. The Old Ones have the weapon of "molecular and atomic disturbance" from the carvings, and you fire it when you are one of them.
+- **The shoggoth cannot be killed.** You hold it off, mislead it, burn what it sheds, bring the roof down on it, and run.
+- **Dying costs little.** A beat is two to six minutes long, and you come back at its start.
+- **Blood and wounds, yes. The camp's dead with restraint:** what was done to them is told by traces, cloth, tools and Danforth's face. We show less than the player imagines.
+
+## The look
+
+A film about an expedition in 1931, shot in the coldest light on earth. First person all the way.
+
+- **Snow and light** carry the first half: low sun that never sets, blue shadows, sparkle, breath, wind that carries ice along the ground, wet furs, frost on every lens and beard. Black mountains without snow that are twice as high as anything should be.
+- **The city:** Cyclopean dark stone, five-pointed plans, cubes, cones, tubes and terraces, set without mortar and weathered for half a million years, half drowned in ice. It must feel planned by somebody who was not a man.
+- **The deep:** black that a torch cuts a hole into. Carved bands three feet high on every wall. Then a floor that something has polished.
+- **Old Ones:** eight feet tall, a ridged barrel of a body with five sides, folded wings like a sail's, five arms that branch into twenty-five fingers, a starfish for a head with five red eyes. Beautiful, slow, old, and clever. **The shoggoth:** fifteen feet of black foam that glows by itself, with eyes that form and burst, filling its tunnel like an underground train.
+- No gore for its own sake, no jump scare without a reason, no plain box, no plastic. Nothing floats, nothing passes through anything.
+
+## The standard
+
+Torsten compares this with games that cost 60 dollars. So do we.
+
+- **Judge pictures and play, not code.** After each step take pictures from the player's eyes with `look.sh`, compare them with what a big studio ships, write down the three worst things, and fix them. Repeat until you would put it on the box. Play your beats with `Art/play.cs` and by hand as `MAD_KEYS` or the desktop allow, and ask what is dull.
+- **Models and pictures:** CC0 photo scans and materials, for example from Poly Haven and ambientCG, for ice, snow, rock, cloth, wood, metal and furniture. Everything the story invented is ours: Sculta for hard surfaces, generated geometry for the rest. No models from other sources, no Meshy, no licence other than CC0 except the typeface. List every source in `ASSETS.md`.
+- **Shape before surface, surface before effects.** A silhouette that reads at 30 metres, then forms, then detail that holds up at arm's length, because in first person everything is looked at from arm's length.
+- **Budget for a middling gaming PC at 1440p and 60 frames:** 3 million triangles and 900 draws in view, 40 lamps of which 6 cast shadows, 2 GB of pictures in graphics memory, and 150 MB of files a chapter on disk. Browsers get lighter files from the same sources. A software renderer cannot measure frame rates, so count with `MAD_COUNT`.
+- **Play is a rule machine.** Everything in ticks is deterministic: no clock, no unseeded randomness, no reading from drawing, no work that depends on whether something has loaded. Geometry that steers bodies uses `Exact`. Solids match what is drawn to 5 cm wherever a body can touch.
+
+## The chapters
+
+The owner of a chapter owns its file in `Chapters/`, its beats, its pace and its scenery, and is the one who says it is good. Others add to it with small changes. Minutes are what a first player needs.
+
+| # | Chapter | Minutes | You are | Owner | New to do | Moment to remember | Fear | Action |
+| --- | --- | ---: | --- | --- | --- | --- | --- | --- |
+| 1 | The White South | 12 | Dyer | Ice | row, haul, drive dogs | the ice barrier from a rowing boat | something large under the floes | the floe breaks under you, orcas hunt between the boats, the cliff calves |
+| 2 | The Print | 12 | Dyer | Ice | drill, blast, shoot seals for the dogs | the slate with a print | the crevasse from inside, on a rope | the snow bridge gives way under the team, the run along the opening crack |
+| 3 | The Cave | 14 | Gedney | Camp | crawl, dig, free things from the ice | mountains twice as high as Everest | alone in a hole that is full of bones | the plane goes down in the storm, the roof of the cave comes down behind you |
+| 4 | The Last Night | 14 | Gedney | Camp | hold the lamp, build walls, follow a rope in a whiteout | it moves on the table | dogs that fall silent one after another | they stand up. Hold out with rifle, flares and axe until you cannot |
+| 5 | Silence | 9 | Dyer | Ice | tune the wireless, fly | a city that hangs in the sky | a voice on the radio that is only a whistle | two gales, ice on the wings, one engine |
+| 6 | The Camp | 18 | Dyer | Camp | find out what happened, open a grave | six graves with five points | the dissecting tent | one of them never left. A hunt between wrecked planes in blowing snow |
+| 7 | Over the Pass | 12 | Dyer | City | fly by hand at the limit | the city | the caves pipe a tune | through the gap in the down draught with half the controls |
+| 8 | The Dead City | 16 | Dyer | City | rope, climb, leave paper | the star-shaped rampart, the alleys below the ice | it is on the roofs | a fight through a square while a bridge comes down |
+| 9 | The Walls Remember | 24 | Dyer, and Old Ones | Deep, Carvings | live in four carvings | the first wall that moves | the hall of slaves | landing on a young earth, the rebellion of the shoggoths, war against the spawn of the sea and the winged ones from the sky, the last retreat before the ice |
+| 10 | Petrol | 13 | Dyer | Deep | search, make fire bottles | the tarpaulin | a camp in a place where nobody can have been | two of them on the ramp of the round tower |
+| 11 | Homecoming | 14 | an Old One | Creatures | five eyes, wings, the disturbance | the empty city, lamp by lamp | the voice that sounds like your own kind | the same night from the other side, and the shoggoth, which you lose |
+| 12 | Blind Birds | 13 | Dyer | Deep | go without light, use the birds | a white thing waddles out of the dark | it passes, an arm's length away | what it has shed comes after you, in the voice of Lake |
+| 13 | Tekeli-li | 11 | Dyer | Shoggoth | run, mislead, bring down a tunnel | four of them, without heads | the mist answers Danforth | the chase, in four stages, and the look back |
+| 14 | The Last Look | 13 | Dyer, and Danforth | City | hold a place, start an engine, fly with a madman | violet mountains | what Danforth sees | keep the plane alive for two minutes, take off through them, the pass once more |
+
+## The pieces
+
+| Piece | Folder | Does |
+| --- | --- | --- |
+| Lead | the root, `Chapters/`' shape | the shared base, joining, playtests, the way to `main` and to the players |
+| Hands | `Hands/` | the player's body: arms, legs, walking on everything, climbing, rope, pushing, carrying, tools, torch, the four needs, camera |
+| Arms | `Arms/` | weapons, hits, wounds, the way foes attack together, ammunition, difficulty, what makes a fight feel good |
+| Ice | `Ice/` | chapters 1, 2 and 5: sea, ships, barrier, plateau, crevasses, sledges, boats |
+| Sky | `Sky/` | sun, clouds, storms, snow in the air, snow underfoot and tracks, mist, mirage, and the finish of the picture everywhere |
+| Camp | `Camp/` | chapters 3, 4 and 6: Lake's camp before, during and after, the cave |
+| City | `City/` | chapters 7, 8 and 14: the mountains, the city from the air and on foot, the tower's rim |
+| Deep | `Deep/` | chapters 9, 10, 12 and 13 indoors: halls, tunnels, the round tower, the caves |
+| Carvings | `Carvings/` | every relief on every wall, and the four histories that you live through |
+| Flight | `Flight/` | the planes, inside and outside, and flying them |
+| People | `People/` | the men in their furs, faces, hands, gestures, minds of friends |
+| Creatures | `Creatures/` | the Old Ones, dogs, seals, orcas, penguins small and tall, the shed, and chapter 11 |
+| Shoggoth | `Shoggoth/` | its body, its mind, its voice with Sound, chapter 13 and the pass in chapter 12 |
+| Sound | `Sound/` | every sound, every room, all music and all voices |
+| Story | `Story/` | the words, the notebook, radio, title, menus, subtitles, saves, the end |
+
+The mountains and Lake's camp lie in one land, `City/Range.cs`, which Camp, City, Flight and Creatures share.
+
+## How the base works
+
+Everything already plays from the first chapter to the last with grey boxes. Replace the grey piece by piece, and **the game must play from start to end after every merge.**
+
+- **`Chapter`** lists its `Beat`s. A beat is a story that waits: an iterator that does something and then yields what it waits for, such as `w.Near(place, 3)`, `w.Done("handle")` or `w.Won()`. A beat must be playable from its own `Feet`, with nothing but the facts that earlier beats leave.
+- **`Place`** is scenery: `Lay` builds solids, rooms and the ground in the same way every time, `Load` builds meshes in steps behind the page before a chapter, `Draw` adds to the picture. `Level.Stub`, `Ramp`, `Room` and `Tunnel` are the grey stand-ins.
+- **`Level.Rigid`** is one physics world with triangle meshes, terrain and moving bodies. The player is a `CharacterCapsule` in it. `Level.Zones` say how a room sounds, how warm it is and whether snow falls there.
+- **`Role`** is what the player does: `Walk`, `Fly`, `Row`, `Sledge`, `Elder`, `Remember`, `Job`, `Look`. A role reads the buttons and is the camera. **Every role has a `Guide`** that plays it, and the game's tests depend on that.
+- **`Being`** is anybody else. Chapters give orders with `Go`, `Follow`, `Face`, `Act` and `Foe`. The kinds override how it moves, thinks, feels a hit and looks.
+- **`Handle`** is something the hands can do. **`Job`** is a stand-in for work that Hands and the chapter's owner turn into a small game with a rhythm.
+- **`World.Say("crack", at, direction, strength, who, what)`** tells everybody that something happened. Sound, effects, rumble and the camera listen. Names so far: `step`, `land`, `use`, `click`, `line`, `goal`, `fact`, `beat`, `shot`, `swing`, `load`, `empty`, `draw`, `impact`, `hurt`, `dies`, `claw`, `wound`, `blast`, `crack`, `drill`, `haul`, `chip`, `cut`, `snow`, `static`, `howl`, `tear`, `piping`, `squawk`, `engine`, `engine-off`, `remember`. Add your own.
+- **`World.Air`** is the weather and the light. Chapters set it with `Blow`, Sky draws it, Sound plays it.
+- **`Stock.Of("c03")`** gives the assets of a group. `Chapter.Packs` lists the groups of a chapter.
+- **`Studio.cs`** has the switches for pictures, and `Show.Add("name", ...)` puts one thing on a turntable: `MAD_STAGE=show:name`.
+
+## Rules that keep fifteen people out of each other's way
+
+- Change only your own folder, `Art/<piece>/`, `Art/recipes/<piece>.json` and the chapters you own. A small additive change elsewhere is fine: say so in the pull request. For anything larger, message the thread that owns it, or the lead.
+- Prefix the names of your assets with your piece, such as `camp_tent`, and give them a group in your recipe: `"packs": { "c03": ["camp_"] }`. `Art/prepare.json` and `Assets/` are generated and stay out of Git. Keep sources in Git small: fetch large scans with a tool that names address and SHA-256, as `samples/Kopje` and `samples/Hush` do, and commit the reduced file. The game's files may be 150 MB a chapter at most and 900 MB in all.
+- Namespace `MantisProject`, `internal`, short doc comments in plain English, single-file C# tools instead of Python, no new packages. Changes to the engine in `src/` are welcome where the game needs them: small, tested, documented, in a pull request of their own against the game branch.
+- Branch from `torsten/project-thread-t6l5td` and open pull requests **against that branch**, not `main`. The first useful version within the hour, then small pull requests often.
+- **Merge your own pull requests** into that branch, nobody has to approve them. Before each merge: merge that branch into yours and resolve conflicts, run `look.sh` on a stage of yours and one other, run `dotnet run samples/Madness/Art/play.cs -- CHAPTER ...` for the chapters you touched, and `mantis run --project samples/Madness --verify`. If the shared branch is broken, whoever sees it first fixes it. Only the lead merges that branch into `main`.
+- Do not start other agents or workflows of your own unless Torsten asks for it.
+- Every commit ends with `Co-Authored-By: Torsten Dittmann <1759475+TorstenDittmann@users.noreply.github.com>`.
+- Show Torsten pictures, clips or sounds in your thread when something is worth seeing, in a few plain sentences, and not for every step. When he answers in your thread, his word wins over this file. Tell the lead if it changes something for others.
+- Tools for a fresh container: `/mnt/project-files/madness/setup.sh` and `look.sh`.
