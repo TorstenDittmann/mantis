@@ -11,15 +11,17 @@ namespace MantisProject;
 internal sealed class Music
 {
     private const float Loud = .8f;
-    private readonly Dictionary<string, (float Level, float Goal, int Since)[]> _layers = []; private (string Theme, float Press) _asked; private bool _over; private int _tick, _calm;
+    private readonly Dictionary<string, (float Level, float Goal, int Since)[]> _layers = []; private (string Theme, float Press) _asked; private bool _over; private int _tick, _calm; private bool _met; private string _last = "";
 
     public void Reset() { _layers.Clear(); (_asked, _over, _tick, _calm) = (("", 0), false, 0, 0); }
 
     public void Tick(World world, Phase phase, float life)
     {
-        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark") _over = true;
+        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark" || cue.Name == "blast" && cue.Who == "charge") _over = true;
         // The music of a fight needs somebody to fight. When the last one is gone it does not end with a chord, it is only not there any more.
-        string theme = _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; _calm = !fights || theme == "shoggoth" || world.Beings.Exists(b => b.Foe && !b.Dead) ? 0 : _calm + 1;
+        string theme = _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; bool foes = world.Beings.Exists(b => b.Foe && !b.Dead); _met = _asked.Theme == _last && (_met || foes); _last = _asked.Theme;
+        // Danger is also a floe that breaks or a wing that ices, and there nobody has to be fought.
+        _calm = theme == "fight" && !foes || theme == "danger" && _met && !foes ? _calm + 1 : 0;
         bool plays = phase == Phase.Play && !_over && !(theme == "shoggoth" && world.Beat.Name == "four") && theme.Length > 0 && _calm < 90; if (plays && !_layers.ContainsKey(theme) && Takes.Get($"music_{theme}") is not null) _layers[theme] = Enumerable.Range(0, 3).Select(_ => (0f, 0f, _tick)).ToArray();
         // Between two rounds of a quiet theme there is a round without it.
         foreach (var (name, layers) in _layers)

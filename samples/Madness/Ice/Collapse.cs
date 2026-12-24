@@ -38,7 +38,7 @@ internal sealed class Collapse : Place
             if (tower.Age < 0) { if (tower.At.Z > at - 31 && tower.At.Z < at - 8 && !tower.Lies) { tower.Age = 0; if (tower.Aimed && team != null) { var way = team.Lead; var (middle, half) = South.Gully(tower.At.Z); tower.At.X = Math.Clamp(way.X, middle - half * .7f, middle + half * .7f); tower.At.Y = South.Height(tower.At.X, tower.At.Z); } world.Say("crack", tower.From, Vector3.UnitY, 1.4f, "tower"); } continue; }
             if (tower.Lies) continue; tower.Age++; if (tower.Age < Warning + Falling) continue;
             tower.Lies = true; _level.Solid([RigidShape.Box(new(tower.Size * .78f, tower.Size * .85f, tower.Size * .78f))], tower.At + new Vector3(0, tower.Size * .45f, 0), Turn(Vector3.UnitY, tower.Turn), Stuff.Ice); world.Say("impact", tower.At, Vector3.UnitY, 3, "tower", "ice");
-            if (team == null) continue; float x = team.At.X - tower.At.X, z = team.At.Z - tower.At.Z, far = MathF.Sqrt(x * x + z * z); if (far < tower.Size + .9f) { world.Wound(.35f, tower.At); team.Tip(world, x); } 
+            if (team == null) continue; team.Dodge(_level, tower.At, tower.Size + .8f); float x = team.At.X - tower.At.X, z = team.At.Z - tower.At.Z, far = MathF.Sqrt(x * x + z * z); if (far < tower.Size + .9f) { world.Wound(.35f, tower.At); team.Tip(world, x); } 
         }
     }
     /// <summary>The way that somebody takes who sees the towers lean, for the one who plays by itself.</summary>

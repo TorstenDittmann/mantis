@@ -83,7 +83,9 @@ internal sealed class Heaven
         if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f);
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
-        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = Still ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark))); scene.HdrExposure = stops - _narrow * (1 - gives);
+        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, MathF.Max(deep, dark)), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float spares = world.Hero.Lit && !Reading ? Spares(world, sight, MathF.Pow(2, stops)) : 1; _spares = Still ? spares : _spares + (spares - _spares) * (1 - MathF.Exp(-passed * 9)); float gives = 1 - .7f * MathF.Max(deep, dark); _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, MathF.Max(air.Snow * .5f, dark)));
+        // Deep inside, Dark opens the pupils of somebody without a lamp, until he sees by what shines faintly by itself.
+        scene.HdrExposure = stops - _narrow * (1 - gives) + 3.2f * air.Dark * deep * (1 - world.Hero.Limbs.Torch);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
         scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
@@ -121,8 +123,10 @@ internal sealed class Heaven
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;
         for (int k = 0; k < 5; k++)
         {
-            var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); if (!world.Level.Rigid.CastRay(from, from + ray * 30, out var hit)) continue;
-            float far = MathF.Max(.4f, hit.Fraction * 30), aim = .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
+            var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); bool wall = world.Level.Rigid.CastRay(from, from + ray * 30, out var hit); float reach = wall ? hit.Fraction * 30 : 30, aim = wall ? .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)) : 0;
+            // Somebody who stands in the beam blinds as much as a wall does, and a white bird more.
+            foreach (var being in world.Beings) if (being is not (Shed or Shoggoth) && Vector3.DistanceSquared(being.Feet, from) < 100 && being.Meets(from, ray, reach, .05f, out float along, out _)) (reach, aim) = (along, being is Penguin ? 1.0f : .55f);
+            if (aim == 0) continue; float far = MathF.Max(.4f, reach); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
         }
         return sum / 5;
     }

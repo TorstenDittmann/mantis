@@ -103,7 +103,7 @@ internal sealed class Chase : Place
     private Instance[]? _signs;
     private static Mesh Lump()
     {
-        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
+        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Color = new(1, 0, 0, 1), Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
     }
     private static Instance Sign(Path path, float s, float side, int points) { var (at, right, way) = (path.At(s), path.Right(s), path.Way(s)); var face = Vector3.Normalize(-way * .55f - right * side); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var p = at + right * side * 1.95f + new Vector3(0, 1.75f, 0) + face * .10f; return new(new(x.X, x.Y, x.Z, 0, 0, 1, 0, 0, face.X, face.Y, face.Z, 0, p.X, p.Y, p.Z, 1), new(points, s % 7 + side, 0, 1)); }
 
@@ -161,6 +161,8 @@ internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
         // It shrinks from the light and comes on without it.
         var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On && gap < 7.5f ? "recoil" : "hunt"); if (!On || gap < 4.6f || gap > 5.4f) { float step = (On ? gap < 5 ? .9f : -MathF.Min(4.5f, gap - 5) : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
         if (gap < 3.5f) Chase.Of(world).Take(world, it);
+        // The free hand goes up between his face and it, and sinks when it shrinks from the light.
+        float fears = Math.Clamp((8.5f - gap) / 2.5f, 0, 1) * (1 - .55f * Blind); if (fears > .05f) { float quiver = .004f + .007f * fears; hero.Limbs.Reach(false, new(.30f - .07f * fears + quiver * SinCos(_age * .83).Sin, -.46f + .36f * fears + quiver * SinCos(_age * 1.13).Cos, -.44f), new(-.32f, .92f, -.12f), new(.30f, .12f, 1), "open", 1.8f); }
     }
     public override CameraPose Eyes(World world) => _legs.Eyes(world);
     public override void Draw(Scene scene, World world, in Sight sight)
