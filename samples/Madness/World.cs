@@ -30,6 +30,8 @@ internal readonly record struct Air()
     public float Drift { get; init; } = .1f;
     public float Cloud { get; init; } = .2f;
     public float Mist { get; init; }
+    /// <summary>How much of the day a storm cloud before the low sun takes away: 0 as bright as ever, 1 nearly night. Lamps count from about .5. See <see cref="Gale.Nightfall"/>.</summary>
+    public float Dark { get; init; }
     /// <summary>Degrees Celsius.</summary>
     public float Cold { get; init; } = -15;
     /// <summary>1 deep inside, where no light of the sky arrives.</summary>
@@ -41,7 +43,7 @@ internal readonly record struct Air()
         return new()
         {
             SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
-            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Dark = L(a.Dark, b.Dark), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
         };
     }
 }
@@ -82,6 +84,8 @@ internal sealed class World
     public HashSet<string> Facts { get; } = new(StringComparer.Ordinal);
     /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
     public List<Cue> Cues { get; } = [];
+    /// <summary>All that happened during the tick before. Minds listen to it, because a chapter speaks after them.</summary>
+    public List<Cue> Heard { get; } = [];
     /// <summary>What the player chose in the menu. Rules never read it.</summary>
     public Settings Settings { get; } = new();
     /// <summary>Why the player went down, or null. The journey then begins the beat again.</summary>
@@ -98,7 +102,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
+        Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -127,7 +131,7 @@ internal sealed class World
         Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
-        Fray.Tick(this); Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+        Fray.Tick(this); Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell(); Heard.Clear(); Heard.AddRange(Cues);
     }
 
     // ---- What chapters and places call
@@ -162,11 +166,11 @@ internal sealed class World
             var from = hit.From + Exact.Scale(hit.Way, begun); wall = Level.Rigid.CastRay(from, hit.From + Exact.Scale(hit.Way, reach), out at, Still); if (!wall) break; far = begun + at.Fraction * (reach - begun); stuff = Level.Of(at.Body, hit.From + Exact.Scale(hit.Way, far));
             if (stuff != Stuff.Cloth || hit.Kind is not ("bullet" or "disturb")) break; Say("impact", hit.From + Exact.Scale(hit.Way, far), at.Normal, hit.Harm, hit.By, "cloth"); begun = far + .02f; far = reach; wall = false;
         }
-        Being? met = null; string part = "body";
+        Being? met = null; string part = "body"; bool friend = hit.By == "hero" || Find<Being>(hit.By) is { Foe: false };
         foreach (var being in Beings)
         {
             // Friends step aside for now.
-            if (being.Dead || being.Id == hit.By || !being.Foe && (hit.By == "hero" || being.Ally != null || Find<Being>(hit.By) is { Ally: not null })) continue;
+            if (being.Dead || being.Id == hit.By || !being.Foe && friend) continue;
             if (being.Meets(hit.From, hit.Way, far, hit.Kind == "axe" ? .28f : .02f, out float along, out string where)) (far, met, part) = (along, being, where);
         }
         var point = hit.From + Exact.Scale(hit.Way, far); if (met != null) met.Hurt(this, hit with { At = point, Part = part }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, (hit.Kind == "axe" ? "axe " : "") + stuff.ToString().ToLowerInvariant()); return met;
@@ -185,7 +189,8 @@ internal sealed class World
     public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
 
     public T? Find<T>(string id) where T : Being { foreach (var being in Beings) if (being.Id == id && being is T found) return found; return null; }
-    public Being Bring(Being being) { Beings.Add(being); return being; }
+    /// <summary>Somebody comes on stage. A man who has died in an earlier chapter does not: he takes his orders, and nobody sees him.</summary>
+    public Being Bring(Being being) { if (being is not Person { Id: var id } || !Facts.Contains($"lost.{id}")) Beings.Add(being); return being; }
 
     // ---- What a beat can wait for
 

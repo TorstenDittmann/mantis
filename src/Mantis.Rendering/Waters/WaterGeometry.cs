@@ -160,7 +160,7 @@ public sealed partial class WaterGeometry
     }
 
     private static ShaderMaterial Style(ShaderMaterial material, in WaterLook look, Vector4 waves, Vector4 crest, WaterBed? bed) => material
-        .With(material.Factors with { BaseColor = new(look.Scatter, 1), Emissive = look.Absorption })
+        .With(material.Factors with { BaseColor = new(look.Scatter, 1 - look.Ripple), Emissive = look.Absorption })
         .With("seaway", waves).With("crest", crest)
         .With("seabed", bed == null ? new Vector4(0, 0, 1, 0) : new Vector4(bed.Corner, bed.Size, bed.Low))
         .With("finish", new Vector4(bed == null ? 0 : bed.High - bed.Low, look.Foam, look.Caustics, look.Turbidity));

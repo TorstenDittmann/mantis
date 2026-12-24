@@ -1,0 +1,34 @@
+// A sculpted face of our own, see sculpt.py. The relief holds the slope along u and v and the roughness. The vertex's red is shade, blue is where a beard grows,
+// and no alpha means that hair grows on the head there. The sheet says which part of the
+// unwrapping the pictures hold: left, top, width and height. The instance's w is the frost.
+
+vec3 bent(vec3 n, vec3 p, vec2 uv, vec2 slope) {
+    vec3 a = dFdx(p), b = dFdy(p);
+    vec2 c = dFdx(uv), d = dFdy(uv);
+    vec3 u = cross(b, n) * c.x + cross(n, a) * d.x, v = cross(b, n) * c.y + cross(n, a) * d.y;
+    // Each way for itself, because the picture is stretched differently along u and v.
+    return normalize(n - normalize(u + 1e-12) * slope.x - normalize(v + 1e-12) * slope.y);
+}
+
+void surface(inout Surface s, SurfaceInput i) {
+    vec2 p = (i.uv - sheet.xy) / sheet.zw;
+    vec3 color = texture(portrait, p).rgb, shape = texture(relief, p).rgb;
+    float open = i.color.r, stubble = i.color.b;
+    float hairs = noise2(i.uv * vec2(2600., 900.)) * .6 + noise2(i.uv * 1700.) * .4;
+    color *= look.rgb;
+    // Skin between the hairs of a beard is dark with roots, and so is the head below its hair.
+    color = mix(color, beard.rgb, stubble * beard.w * mix(.45, 1., smoothstep(.35, .7, hairs)));
+    float scalp = smoothstep(.35, .95, (1. - i.color.a) * 1.25 - .55 * noise2(i.uv * 420.) + .1 * hairs);
+    color = mix(color, beard.rgb * mix(.5, 1.1, hairs), scalp * .94);
+    // Closer than the picture can show: the net of lines in skin.
+    float near = 1. - smoothstep(.35, 1.2, distance(i.position, cameraPosition()));
+    const float e = .00011;
+    float h = noise2(i.uv * 4100.) + .5 * noise2(i.uv * 8300. + 3.);
+    vec2 tiny = vec2(noise2((i.uv + vec2(e, 0.)) * 4100.) + .5 * noise2((i.uv + vec2(e, 0.)) * 8300. + 3.) - h, noise2((i.uv + vec2(0., e)) * 4100.) + .5 * noise2((i.uv + vec2(0., e)) * 8300. + 3.) - h);
+    s.normal = bent(i.normal, i.position, i.uv, (shape.rg - .5) * 3. * look.w + tiny * .16 * near);
+    float rime = i.instance.w * smoothstep(.55, .95, hairs * .6 + stubble * .35 + max(0., i.normal.y) * .3) * (stubble * .8 + .12);
+    s.baseColor = mix(color, vec3(.80, .84, .88), rime);
+    s.roughness = mix(clamp(shape.b + .06 * h - .04, .12, 1.), .8, max(rime, scalp * .7));
+    s.metallic = 0.;
+    s.occlusion = mix(.35, 1., open);
+}
