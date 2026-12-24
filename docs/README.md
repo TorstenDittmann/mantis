@@ -53,8 +53,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Motion matching](motion-matching.md) for natural starts, stops and turns
 - [Faces and morph targets](faces.md) with expressions, [dialogue mouths](faces.md#dialogue) and blinking
 - [Full-body IK](animation.md#full-body-ik) with foot placement, [retargeting](animation.md#retarget-clips) between skeletons and [root motion](animation.md#root-motion)
-- [Cloth](cloth.md) for flags, coats and nets, with wind, collision and a cheap form far away
-- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away
+- [Cloth](cloth.md) for flags, coats and nets, with wind, collision, [layers that keep apart](cloth.md#keep-layers-apart) and a cheap form far away
+- [Hair, fur and skin](hair-fur-skin.md) with light that shines through from behind, and cheaper forms far away, and [long hair that moves and collides](hair-fur-skin.md#let-hair-move)
 - [Physically based materials](materials.md) with metallic, roughness, normal and emissive maps, [light through leaves and cloth](materials.md#let-light-through-leaves-and-cloth), [transparency and refraction](surface-maps.md)
 - Custom GLSL [vertex and surface shaders](surface-shaders.md), [screen effects](screen-shaders.md) and per-instance material parameters
 - [Texture compression](preparation.md), [procedural texture baking](finishes.md), [mesh simplification and ray colliders](mesh-details.md)
