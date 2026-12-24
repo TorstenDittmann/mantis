@@ -28,6 +28,8 @@ internal sealed class Siege(List<Being> kin, List<Beacon> lamps)
         if (world.Needs.Life <= 0) return true; if (_tick == 1) { Reach(world); fray.Beacons.AddRange(lamps); for (int i = 0; i < kin.Count; i++) kin[i].Fight.Stance = Stances[i % Stances.Length]; }
         foreach (var lamp in lamps) { lamp.Since++; lamp.Shaken = lamp == _wanted && _steals?.Fight.Works == true; }
         var alive = kin.FindAll(k => !k.Dead && k.Foe && !k.Fight.Beaten); if (_tick == 1) foreach (var one in alive) one.Fight.Wait(true);
+        // Nobody is left who could put a lamp out. A short silence, and it is over.
+        if (alive.Count == 0) return ++_gone > 240;
         if (Free(_busy)) _busy = null; if (Free(_runs) || _runs is { Fight.Sent: false }) _runs = null; if (Free(_steals) || _steals is { Fight.Sent: false }) _steals = null;
         // Somebody always keeps him busy. The next one lets him breathe first.
         if (_busy == null) { if (--_wake <= 0 && Pick(alive, hero.Feet, true) is { } next) { _busy = next; next.Fight.Wait(false); _wake = 60 * 5; } }
