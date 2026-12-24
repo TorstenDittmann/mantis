@@ -389,6 +389,11 @@ return await Check.Run(() =>
         Check.Equal("420:arrived 540:left 900:returned", Timeline(frames));
     }
     {
+        // The second throw knocks a rival away and the third touches the jack. tests/online-smoke.cs plays it online.
+        var (end, frames) = Replay("Boules", 1479);
+        Check.That((int)end["state"]!["round"]!["points"]! == 3 && Events(frames).Any(e => (string?)e["kind"] == "hit" && (string?)e["objectId"] == "jack"), end["state"]);
+    }
+    {
         // The pilot sails the whole crossing. tests/storm-smoke.cs also loses the ship and compares the crossing with the browser.
         var (_, frames) = Replay("Storm", 25657);
         Check.Equal("2343:wall 6538:blast 13529:struck 15437:power 17027:wall 24156:home", string.Join(" ",
@@ -401,9 +406,23 @@ return await Check.Run(() =>
         Check.Equal("70:whoosh 77:cut 118:land 340:whoosh 347:cut 347:boom 466:land", Timeline(frames));
         Check.That((double)State(frames, 80)["time"]!["rate"]! == 1 && (double)State(frames, 400)["time"]!["rate"]! < .2, "Haymaker");
     }
+    {
+        // The run cuts every fruit, statue and pillar. The digest covers all pieces.
+        var (end, _) = Replay("Halves", 3752);
+        var result = end["state"]!["result"]!;
+        Check.That((int)result["score"]! == 3359 && (int)result["perfect"]! == 13 && (int)result["halved"]! == 30 && (int)result["missed"]! == 0, result);
+        Check.Equal("9fc1c8c2628ca46a", (string?)end["state"]!["pieces"]!["digest"]);
+    }
+    {
+        // The recorded race. A change of the track or of its physics moves these ticks.
+        var (_, frames) = Replay("Switchback", 2699);
+        Check.Equal("90:go 904:smashed 929:smashed 2218:roll 2368:landed 2549:finished 2609:smashed", string.Join(" ", Timeline(frames).Split(' ')
+            .Where(e => e.EndsWith("go") || e.EndsWith("smashed") || e.EndsWith("roll") || e.EndsWith("finished") || e == "2368:landed")));
+        Check.That((int)State(frames, 2699)["car"]!["rolls"]! == 1 && (double)State(frames, 2699)["race"]!["clock"]! == 40.98, "Switchback");
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -415,7 +434,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

@@ -5,7 +5,7 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// Opt-in participating media for a lit scene: height fog lit by the shadowed sun, which forms light
-/// shafts, by unshadowed local lights and by an ambient term, plus local smoke volumes and a moving
+/// shafts, by local lights with their shadows and by an ambient term, plus local smoke volumes and a moving
 /// cloud layer that also shadows the sun. Assign to <see cref="Scene.Atmosphere"/>. Distances are in
 /// world units and densities are extinction per world unit. Colors are linear.
 /// </summary>
@@ -30,7 +30,7 @@ public sealed record Atmosphere
     public float SunIntensity { get; init; } = 1;
     /// <summary>Unshadowed linear sky radiance scattered by the fog, independent of the sun.</summary>
     public Vector3 Ambient { get; init; } = new(.05f, .06f, .075f);
-    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Fog does not use local shadow maps.</summary>
+    /// <summary>Scale for scattered local lights, times each light's <see cref="LocalLight.Scatter"/>. Lights with a shadow leave the air behind walls dark.</summary>
     public float LocalLights { get; init; } = 1;
     /// <summary>Longest marched path from the eye. Surfaces and sky beyond it get the fog of this distance.</summary>
     public float Distance { get; init; } = 80;

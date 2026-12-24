@@ -594,9 +594,9 @@ public sealed class SkinPose
 
     /// <summary>
     /// Add every part at one placement. The parts share one instance array, so a host uploads the
-    /// placement once.
+    /// placement once. The layers choose local lights, see <see cref="Batch.Layers"/>.
     /// </summary>
-    public void AddTo(Scene scene, Matrix4x4 placement, Vector4 color, RenderPass passes = RenderPass.Both)
+    public void AddTo(Scene scene, Matrix4x4 placement, Vector4 color, RenderPass passes = RenderPass.Both, int layers = 1)
     {
         ArgumentNullException.ThrowIfNull(scene);
         Instance[] instances = [new(placement, color)];
@@ -605,7 +605,7 @@ public sealed class SkinPose
             // Blended and refractive materials draw in the transparent pass and cast no shadow.
             var pass = mesh.Maps is not { Translucent: true } ? passes
                 : (passes & (RenderPass.Color | RenderPass.Transparent)) != 0 ? RenderPass.Transparent : RenderPass.None;
-            scene.Batches.Add(new Batch(mesh, instances) { Passes = pass });
+            scene.Batches.Add(new Batch(mesh, instances) { Passes = pass, Layers = layers });
         }
     }
 

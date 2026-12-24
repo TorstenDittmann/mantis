@@ -57,7 +57,7 @@ internal sealed partial class Studio
     {
         var packed = Finishes.MakeAtlas();
         _scene.Texture = packed.Texture;
-        var sphere = Sphere();
+        var sphere = Solid.Sphere(1, 96, 48).Mesh;
         for (int row = 0; row < 3; row++)
         for (int column = 0; column < 3; column++)
         {
@@ -80,26 +80,6 @@ internal sealed partial class Studio
         _scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, sun, 15),
             new(Eye, 0), new(sun, 1), default, default);
         return _scene;
-    }
-
-    private static Mesh Sphere()
-    {
-        const int slices = 96, stacks = 48, stride = slices + 1;
-        var vertices = new Vertex[stride * (stacks + 1)];
-        List<uint> indices = [];
-        for (int j = 0; j <= stacks; j++)
-        for (int i = 0; i <= slices; i++)
-        {
-            var uv = new Vector2(i / (float)slices, j / (float)stacks);
-            var n = Point(uv.X, uv.Y);
-            int offset = j * stride + i;
-            vertices[offset] = new(n, n, Vector4.One, uv);
-            if (i == slices || j == stacks) continue;
-            uint a = (uint)offset;
-            if (j != 0) indices.AddRange([a, a + stride, a + 1]);
-            if (j != stacks - 1) indices.AddRange([a + 1, a + stride, a + stride + 1]);
-        }
-        return new(vertices, indices.ToArray());
     }
 
     internal static Vector3 Point(float u, float v)

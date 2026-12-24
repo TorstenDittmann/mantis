@@ -14,6 +14,7 @@ public sealed partial class NavMesh
         public readonly Patch? Patch = patch;
         public Link[] Links = [];
         public int Mark;
+        public NavLeap[]? Leaps; // Links that start here. Null until a search asks for them.
 
         public float Height(double x, double z) => (float)(Patch?.Height(x, z) ?? y + (x - px) * Gx + (z - pz) * Gz);
         public bool Contains(double x, double z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;

@@ -9,7 +9,10 @@ namespace Mantis.Core;
 /// </summary>
 public sealed class ConvexHull
 {
-    /// <summary>The most vertices a hull keeps. Collision cost grows with the edge count squared.</summary>
+    /// <summary>
+    /// The most vertices a hull starts with, and the most that one face can have. Cutting can add a few more. Collision
+    /// cost grows with the edge count squared.
+    /// </summary>
     public const int MaxVertices = 64;
 
     internal readonly Vector3[] Vertices;
@@ -23,10 +26,16 @@ public sealed class ConvexHull
     internal readonly Vector3 Centroid;
     // Second moment ∫ r rᵀ dV about the centroid, at unit density.
     internal readonly Mat3 Covariance;
+    // Which faces a cut made, or null when none did.
+    private readonly bool[]? _inner;
+    private readonly Plane[] _cuts = [];
 
-    private ConvexHull(Vector3[] vertices, List<int[]> faces)
+    private ConvexHull(Vector3[] vertices, List<int[]> faces, bool[]? inner = null, Plane[]? cuts = null, Vector3 offset = default)
     {
         Vertices = vertices;
+        _inner = inner;
+        _cuts = cuts ?? [];
+        Offset = offset;
         Normals = new Vector3[faces.Count];
         Offsets = new float[faces.Count];
         FaceStart = new int[faces.Count + 1];
@@ -46,10 +55,10 @@ public sealed class ConvexHull
                 normal += new Vector3((a.Y - b.Y) * (a.Z + b.Z), (a.Z - b.Z) * (a.X + b.X), (a.X - b.X) * (a.Y + b.Y));
             }
             normal = Normalize(normal);
-            float offset = float.NegativeInfinity;
-            foreach (var v in face) offset = MathF.Max(offset, Dot(normal, vertices[v]));
+            float reach = float.NegativeInfinity;
+            foreach (var v in face) reach = MathF.Max(reach, Dot(normal, vertices[v]));
             Normals[f] = normal;
-            Offsets[f] = offset;
+            Offsets[f] = reach;
             for (int i = 0; i < face.Length; i++)
             {
                 int a = face[i], b = face[(i + 1) % face.Length];
@@ -112,6 +121,18 @@ public sealed class ConvexHull
         return FaceVertices.AsSpan(FaceStart[index], FaceStart[index + 1] - FaceStart[index]);
     }
 
+    /// <summary>Whether a face was inside the solid until a cut opened it.</summary>
+    public bool IsInside(int face) => _inner is not null && _inner[face];
+
+    /// <summary>
+    /// The planes that cut this hull out of a larger solid, in the frame of that solid. Their normals point away
+    /// from what is left. Empty for a hull that is still whole.
+    /// </summary>
+    public ReadOnlySpan<Plane> Cuts => _cuts;
+
+    /// <summary>Where this hull's origin lay in the solid it was cut from. Add it to a point to get its place in that solid.</summary>
+    public Vector3 Offset { get; }
+
     public int EdgeCount => Edges.Length;
 
     /// <summary>A box centered on the origin.</summary>
@@ -150,6 +171,44 @@ public sealed class ConvexHull
         faces.Add(top);
         faces.Add(bottom);
         return new ConvexHull(corners, faces);
+    }
+
+    /// <summary>
+    /// An ellipsoid centered on the origin, or a ball when the three radii are equal. It has 72 faces and the volume of
+    /// the smooth one, so its corners lie about 4% outside and the middles of its faces a little inside.
+    /// </summary>
+    public static ConvexHull Ellipsoid(Vector3 radii)
+    {
+        if (!Physics3D.Finite(radii) || radii.X <= 0 || radii.Y <= 0 || radii.Z <= 0) throw new ArgumentOutOfRangeException(nameof(radii));
+        const int sides = 12, rings = 5;
+        ConvexHull Build(Vector3 r)
+        {
+            var corners = new Vector3[sides * rings + 2];
+            int top = corners.Length - 2, bottom = corners.Length - 1;
+            for (int ring = 0; ring < rings; ring++)
+            {
+                // From the top down. Turn differs from MathF.Sin in that every platform agrees.
+                var rise = Rotate(Turn(Vector3.UnitZ, MathF.PI * (rings - 1 - 2 * ring) / (2 * (rings + 1))), Vector3.UnitX);
+                for (int i = 0; i < sides; i++)
+                {
+                    var way = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - sides / 2) / sides), Vector3.UnitX);
+                    corners[ring * sides + i] = new(r.X * rise.X * way.X, r.Y * rise.Y, r.Z * rise.X * way.Z);
+                }
+            }
+            corners[top] = new(0, r.Y, 0);
+            corners[bottom] = new(0, -r.Y, 0);
+            var faces = new List<int[]>();
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                faces.Add([top, i, next]);
+                for (int ring = 0; ring + 1 < rings; ring++)
+                    faces.Add([ring * sides + i, (ring + 1) * sides + i, (ring + 1) * sides + next, ring * sides + next]);
+                faces.Add([bottom, (rings - 1) * sides + next, (rings - 1) * sides + i]);
+            }
+            return new ConvexHull(corners, faces);
+        }
+        return Build(Scale(radii, CubeRoot(4f / 3 * MathF.PI / Build(Vector3.One).Volume)));
     }
 
     // A capsule along Y with eight sides and three rings at each end, widened to the volume of a round one.
@@ -323,7 +382,7 @@ public sealed class ConvexHull
     {
         var faces = new List<int[]>(FaceCount);
         for (int f = 0; f < FaceCount; f++) faces.Add(Face(f, out _).ToArray());
-        return new ConvexHull([.. Vertices.Select(v => v + by)], faces);
+        return new ConvexHull([.. Vertices.Select(v => v + by)], faces, _inner, _cuts, Offset - by);
     }
 
     /// <summary>
@@ -361,6 +420,7 @@ public sealed class ConvexHull
             return crossings[(inside, outside)] = vertices.Count - 1;
         }
         var faces = new List<int[]>();
+        var inner = new List<bool>();
         var rim = new Dictionary<int, int>();
         for (int f = 0; f < FaceCount; f++)
         {
@@ -381,13 +441,16 @@ public sealed class ConvexHull
             }
             if (leave >= 0 && enter >= 0 && leave != enter) rim[enter] = leave;
             if (loop.Count > 1 && loop[0] == loop[^1]) loop.RemoveAt(loop.Count - 1);
-            if (loop.Count >= 3) faces.Add([.. loop]);
+            if (loop.Count < 3) continue;
+            faces.Add([.. loop]);
+            inner.Add(IsInside(f));
         }
         if (rim.Count < 3) return null;
         int start = rim.Keys.Min();
         var cap = new List<int> { start };
         for (int v = rim[start]; v != start && cap.Count <= rim.Count; v = rim[v]) cap.Add(v);
         faces.Add([.. cap]);
+        inner.Add(true);
         // Drop vertices that only touched the plane from outside of every face.
         var used = faces.SelectMany(f => f).Distinct().Order().ToArray();
         if (used.Length < vertices.Count)
@@ -396,7 +459,56 @@ public sealed class ConvexHull
             vertices = [.. used.Select(v => vertices[v])];
             faces = [.. faces.Select(f => f.Select(v => renumber[v]).ToArray())];
         }
-        return new ConvexHull([.. vertices], faces);
+        return new ConvexHull([.. vertices], faces, [.. inner], [.. _cuts, new Plane(normal, -(offset + Dot(normal, Offset)))], Offset);
+    }
+
+    // Everything the constructor needs, so a loaded hull has the same bits.
+    internal void Write(BinaryWriter writer)
+    {
+        writer.Write(Vertices.Length);
+        foreach (var v in Vertices) Put(v);
+        writer.Write(FaceCount);
+        for (int f = 0; f < FaceCount; f++)
+        {
+            var face = Face(f, out _);
+            writer.Write(IsInside(f));
+            writer.Write(face.Length);
+            foreach (int v in face) writer.Write(v);
+        }
+        writer.Write(_cuts.Length);
+        foreach (var cut in _cuts)
+        {
+            Put(cut.Normal);
+            writer.Write(cut.D);
+        }
+        Put(Offset);
+
+        void Put(Vector3 v)
+        {
+            writer.Write(v.X);
+            writer.Write(v.Y);
+            writer.Write(v.Z);
+        }
+    }
+
+    internal static ConvexHull Read(BinaryReader reader)
+    {
+        Vector3 Vector() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        var vertices = new Vector3[reader.ReadInt32()];
+        for (int i = 0; i < vertices.Length; i++) vertices[i] = Vector();
+        int count = reader.ReadInt32();
+        var faces = new List<int[]>(count);
+        var inner = new bool[count];
+        for (int f = 0; f < count; f++)
+        {
+            inner[f] = reader.ReadBoolean();
+            var face = new int[reader.ReadInt32()];
+            for (int i = 0; i < face.Length; i++) face[i] = reader.ReadInt32();
+            faces.Add(face);
+        }
+        var cuts = new Plane[reader.ReadInt32()];
+        for (int i = 0; i < cuts.Length; i++) cuts[i] = new(Vector(), reader.ReadSingle());
+        return new ConvexHull(vertices, faces, inner, cuts, Vector());
     }
 
     private static float LengthSquared(Vector3 v) => Dot(v, v);
@@ -446,7 +558,7 @@ public readonly struct RigidShape
     /// <summary>Offset from the body origin, in the body frame.</summary>
     public Vector3 Position { get; }
 
-    public Quaternion Rotation { get; }
+    public Quaternion Rotation { get; private init; }
 
     /// <summary>Mass per cubic world unit.</summary>
     public float Density { get; }
@@ -494,6 +606,9 @@ public readonly struct RigidShape
     /// <summary>The same shape at another place on its body.</summary>
     public RigidShape At(Vector3 position, Quaternion rotation) =>
         new(Hull, Radius, position, rotation, Density, Kind) { HalfLength = HalfLength, Mesh = Mesh };
+
+    // Every factory normalizes the rotation, which can change its last bit. A loaded shape needs the bits it had.
+    internal RigidShape Turned(Quaternion exact) => this with { Rotation = exact };
 
     // Mass, center and inertia about the center, in the body frame.
     internal (float Mass, Vector3 Center, Mat3 Inertia) MassProperties()

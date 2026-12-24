@@ -48,6 +48,8 @@ var layout = TextLayout.Create("Willkommen im Dorf. 欢迎来到村庄。", styl
 - `Caret(index)` gives a caret position, `LineOf(index)` its line and `IndexAt(point)` the nearest character boundary to a point. Text fields use these for editing.
 - Kerning comes from the font's GPOS pair adjustments or its legacy kern table. Complex shaping, such as Arabic joining, Indic reordering and ligatures, is not implemented.
 
+`TextLayout.Fit(spans, style, width, height)` makes text smaller until it fits a box, for [translations](dialogue.md) of any length.
+
 ## Draw text
 
 Draw a layout into a [Hud](ui.md#draw-a-hud) at a top-left position, or let the HUD lay it out:

@@ -122,6 +122,8 @@ public override void Loops(AudioLoops loops) =>
 
 The sounds count toward the 16 loops that can play at once. Short sounds belong in cosmetic cues.
 
+Subtitles take the same clips in a [`TimelineTrack<Captions>`](dialogue.md#subtitles).
+
 ## Light, effects and other values
 
 A `TimelineCurve` gives a value at any tick: a light's strength, fog, exposure, a title's opacity, the angle of a door. Read it at `cutscene.At(blend)` in `Draw` for motion between ticks, and use the game's own value outside the cutscene.
