@@ -21,12 +21,14 @@ internal sealed record Sound(string Family, float Volume = 1, float Near = 3, fl
     public int Priority { get; init; }
     /// <summary>It is at the ear, such as the player's own hands.</summary>
     public bool Close { get; init; }
-    /// <summary>It leaves no echo, because it is inside the head.</summary>
+    /// <summary>It leaves no echo, because it is inside the head, or because it comes so often that its echoes would run together.</summary>
     public bool Dry { get; init; }
     /// <summary>No wall takes anything from it.</summary>
     public bool Through { get; init; }
     /// <summary>The strength of the cue does not change it.</summary>
     public bool Flat { get; init; }
+    /// <summary>It does not come from where it happened, but from so many metres ahead of the player.</summary>
+    public float Ahead { get; init; }
     /// <summary>It is only heard from this distance on, and only up to the other. A blast next to you and one behind the hills are two recordings.</summary>
     public float From { get; init; }
     public float Until { get; init; } = float.MaxValue;
@@ -102,10 +104,21 @@ internal static class Sounds
         foreach (string elder in new[] { "kin-0", "kin-1", "kin-2" }) On($"talks@{elder}", new Sound("elder_talks", .6f, 5, 45)); On("talks", new Sound("elder_talks", .6f, 5, 45));
 
         // The shoggoth.
-        On("lash", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true }); On("grip", new Sound("it_lash", .75f, 5, 60) { Pitch = .62f, Vary = .12f, Priority = 14, Flat = true }); On("reach", new Sound("it_draws", 1, 7, 90) { Priority = 17, Through = true, Flat = true }); On("rear", new Sound("it_draws", 1, 9, 120) { Priority = 17, Through = true, Flat = true }); On("recoil", new Sound("it_hurt", 1, 9, 140) { Priority = 16, Flat = true });
-        On("sear", new Sound("it_hurt", .7f, 9, 120) { Rest = .9f }); On("burst", new Sound("it_bursts", .9f, 7, 110) { Priority = 13 }); On("burst-open", new Sound("it_roars", 1, 12, 300) { Priority = 18 }, new Sound("it_bursts", 1, 9, 150)); On("whimper", new Sound("it_whimpers", .8f, 6, 60)); On("eye", new Sound("it_eye", .5f, 5, 40));
+        On("lash", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true }); On("reach", new Sound("it_draws", 1, 7, 90) { Priority = 17, Through = true, Flat = true }); On("rear", new Sound("it_draws", 1, 9, 120) { Priority = 17, Through = true, Flat = true }); On("recoil", new Sound("it_hurt", 1, 9, 140) { Priority = 16, Flat = true });
+        On("sear", new Sound("it_hurt", .7f, 9, 120) { Rest = 2.3f, Vary = .12f }); On("burst", new Sound("it_bursts", .9f, 7, 110) { Priority = 13 }); On("burst-open", new Sound("it_roars", 1, 12, 300) { Priority = 18 }, new Sound("it_bursts", 1, 9, 150)); On("whimper", new Sound("it_whimpers", .8f, 6, 60)); On("eye", new Sound("it_eye", .5f, 5, 40));
         On("crush", new Sound("it_crushes", 1, 10, 260) { Priority = 14 }); On("swallow", new Sound("it_bursts", .7f, 6, 80) { Pitch = .8f }); On("divide", new Sound("it_bursts", 1, 10, 200) { Pitch = .75f }, new Sound("it_roars", .9f, 12, 300)); On("obey", new Sound("it_whimpers", .9f, 9, 120) { Pitch = .7f }); On("banish", new Sound("it_hurt", 1, 12, 200) { Pitch = .8f });
-        On("drown", new Sound("it_wet", .9f, 9, 160), new Sound("it_throats", .8f, 9, 160)); On("breath@it", new Sound("it_breathes", .9f, 9, 120) { Priority = 13, Through = true }); On("hurt@shoggoth", slime, new Sound("it_hurt", .8f, 9, 140) { Rest = 1.2f, Priority = 12 }); On("dies@shoggoth", new Sound("it_roars", 1, 12, 400));
+        On("drown", new Sound("it_wet", .9f, 9, 160), new Sound("it_throats", .8f, 9, 160)); On("hurt@shoggoth", slime, new Sound("it_hurt", .8f, 9, 140) { Rest = 1.2f, Priority = 12 }); On("dies@shoggoth", new Sound("it_roars", 1, 12, 400));
+
+        // The chase. How near it is, one hears without looking round: far away the rock hands on a thud, then the hands become wet, then stones fall, and at last it breathes.
+        var hold = new Sound[] { new("it_thud", 1, 16, 110) { Priority = 14, Through = true, Dull = 900, Vary = .07f, Dry = true }, new("it_grip", 1, 7, 60) { Priority = 16, Through = true, Dull = 1500, Vary = .07f, Dry = true }, new("it_crumbs", .8f, 5, 40) { After = .16f, Until = 16, Rest = .55f }, new("it_answers", .7f, 9, 60) { Ahead = 11, After = .3f, Rest = 1.6f, Through = true, Dry = true } };
+        foreach (string it in new[] { "it", "other", "shoggoth" }) { On($"grip@{it}", hold); On($"breath@{it}", new Sound("it_pants", 1, 5, 40) { Until = 9, Priority = 15, Through = true, Flat = true }, new Sound("it_breathes", .9f, 9, 120) { From = 9, Priority = 13, Through = true }); }
+        // An arm bars the way: low ones are deep and high ones high, so that the ear knows first whether to jump or to duck.
+        foreach (var (kind, tone) in new[] { ("low", .78f), ("high", 1.28f), ("left", 1f), ("right", 1f) })
+        {
+            On($"reach:{kind}", new Sound("it_draws", 1, 8, 90) { Priority = 17, Through = true, Flat = true, Pitch = tone, Vary = .02f }, new Sound("it_crumbs", .7f, 5, 40) { After = .1f }); On($"lash:{kind}", new Sound("it_lash", 1, 7, 90) { Priority = 15, Flat = true, Pitch = MathF.Sqrt(tone) }, new Sound("it_grip", .8f, 6, 60) { After = .12f, Flat = true, Pitch = MathF.Sqrt(tone) });
+        }
+        // What begins with a line. The wind says it in the pass before anybody speaks of it.
+        On("mist"); On("rub", new Sound("wipe", .5f) { Close = true, Rest = .3f }); foreach (string by in new[] { "it", "other", "shoggoth" }) { On($"hears@{by}"); On($"lost@{by}"); } On("lost@reach"); On("hears@reach"); On("stops"); On("says"); foreach (string line in new[] { "c07.windows.2", "c07.piping" }) On($"says:{line}", new Sound("wind_calls", 1) { Close = true, Dry = true, Flat = true, Vary = 0, Priority = 12 });
 
         // Animals.
         On("squawk", new Sound("penguin_calls", .85f, 6, 110) { Priority = 8 }); On("howl", new Sound("dogs_howl", 1, 24, 900) { Priority = 12, Through = true }); On("bark", new Sound("dog_barks", .8f, 7, 250) { Rest = 2.4f }); On("orca", new Sound("orca_breathes", 1, 9, 160) { Priority = 12 });
@@ -122,7 +135,7 @@ internal static class Sounds
         // Planes.
         On("engine-start", new Sound("engine_starts", .9f, 10, 500) { Priority = 13, Vary = .02f }); On("engine-cough", new Sound("engine_coughs", .9f, 9, 300) { Priority = 13 }); On("engine-fail", new Sound("engine_dies", 1, 10, 500) { Priority = 15, Vary = .02f }, new Sound("engine_coughs", .9f, 9, 300)); On("engine-off", new Sound("engine_dies", .7f, 12, 500) { Vary = .02f });
         On("shudder", new Sound("shudders", .8f) { Close = true, Rest = .7f }); On("stall", new Sound("shudders", 1) { Close = true, Rest = 1.2f, Pitch = .8f }); On("touch", new Sound("shudders", 1) { Close = true }, new Sound("land_packed", 1) { Close = true, Pitch = .6f }); On("crash", new Sound("crash", 1) { Close = true, Priority = 20 });
-        On("glide", new Sound("elder_wings", .6f) { Close = true }); On("swoop", new Sound("elder_wings", 1) { Close = true, Priority = 9 }, new Sound("swing", .7f) { Close = true, Pitch = .6f }); On("wings", new Sound("elder_wings", .8f) { Close = true, Priority = 6 }); On("slide", new Sound("wipe", 1) { Close = true, Pitch = .75f }); On("stumble", new Sound("body_falls", .7f) { Close = true, Flat = true }); On("fallen", new Sound("body_falls", 1) { Close = true, Flat = true });
+        On("glide", new Sound("elder_wings", .6f) { Close = true }); On("swoop", new Sound("elder_wings", 1) { Close = true, Priority = 9 }, new Sound("swing", .7f) { Close = true, Pitch = .6f }); On("wings", new Sound("elder_wings", .8f) { Close = true, Priority = 6 }); On("slide", new Sound("wipe", 1) { Close = true, Pitch = .75f, Rest = .3f }); On("slide:polished", new Sound("wipe", .3f) { Close = true, Pitch = .6f, Rest = .7f }); On("stumble", new Sound("body_falls", .7f) { Close = true, Flat = true }); On("fallen", new Sound("body_falls", 1) { Close = true, Flat = true });
         On("static", new Sound("static", .6f, 3, 30)); On("remember", new Sound("piping_far", .5f) { Close = true, Dry = true, Pitch = .5f, Flat = true }); On("disturb", new Sound("disturb", .6f) { Close = true, Priority = 14, Vary = .02f, Flat = true }); On("empty:disturber", new Sound("elder_step", .8f) { Close = true });
         On("call@hero", new Sound("elder_talks", .8f) { Close = true, Rest = 1.6f, Priority = 10, Flat = true }); On("call@likeness", new Sound("elder_talks", .8f, 8, 90) { Pitch = .82f, Priority = 12 }); foreach (string friend in new[] { "friend-0", "friend-1", "friend" }) On($"call@{friend}", new Sound("elder_talks", .8f, 8, 90) { Priority = 12 });
         On("headless", new Sound("it_bursts", .8f, 7, 90) { Pitch = 1.3f }, new Sound("elder_dies", .8f, 7, 120)); foreach (string silent in new[] { "goal", "beat", "line", "history", "remember-end", "engine", "drill", "hush", "call" }) On(silent);
@@ -140,6 +153,7 @@ internal static class Sounds
         On("pump", new Sound("pump", .7f) { Close = true, Priority = 7 }); On("gutter", new Sound("gutter", .8f) { Close = true, Priority = 6 });
         On("saw:snow", new Sound("saw_snow", .8f, 3, 40) { Priority = 7 }); On("block", new Sound("block", .9f, 3, 50) { Priority = 6 }); On("course", new Sound("course", .8f, 3, 50)); On("collapse:snow", new Sound("wall_falls", 1, 9, 140) { Priority = 14 }); On("flap:cloth", new Sound("tarpaulin", 1, 7, 90) { Priority = 9 }); On("cloth:cloth", new Sound("tarpaulin", .5f, 3, 30) { Pitch = .85f }, new Sound("block", .6f, 3, 30) { After = .5f });
         On("crawl", new Sound("wipe", .7f) { Close = true, Rest = .5f }, new Sound("touch", .6f) { Close = true, Rest = .7f }); On("mantle", new Sound("grip", .7f) { Close = true }, new Sound("breath_hard", .7f) { Close = true, After = .2f }); On("jink", new Sound("elder_wings", .7f, 5, 60) { Pitch = 1.2f }, new Sound("elder_step", .8f, 4, 50) { After = .2f });
+        On("gust@pass"); On("pipe"); On("scrape"); On("drawing", new Sound("drawing", .9f) { Close = true, Dry = true, Flat = true, Vary = 0, Priority = 12 });
         On("gust", new Sound("gust", .8f) { Close = true, Priority = 10, Vary = .06f });
         On("rope@hero", new Sound("rope", .5f, 3, 30) { Rest = 1.5f }); On("torn", new Sound("rope_burns", 1) { Close = true, Priority = 14 }); On("release", new Sound("touch", .7f) { Close = true }); On("grip", new Sound("grip", .9f) { Close = true, Priority = 10 }); On("thrum", new Sound("thrum", 1, 7, 90) { Rest = 2.2f, Priority = 17, Through = true, Vary = .02f });
         On("bark@pack", new Sound("pack_barks", 1, 26, 200) { Through = true, Vary = .03f }); On("howl@pack", new Sound("dogs_howl", .6f, 24, 300) { Through = true, Rest = 11, Alone = true }); On("yelp@pack", new Sound("pack_ends", 1, 26, 200) { Through = true, Priority = 13, Vary = .02f }); On("hush@pack"); On("silence"); On("first", new Sound("first_step", .6f, 5, 90) { Through = true, Priority = 16, Flat = true });
