@@ -51,7 +51,7 @@ public partial class GpuHost
             _ => !SoftwareDriver(driver)
         };
 
-    private static bool SoftwareDriver(string driver) =>
+    internal static bool SoftwareDriver(string driver) =>
         driver.Contains("llvmpipe", StringComparison.OrdinalIgnoreCase)
         || driver.Contains("lavapipe", StringComparison.OrdinalIgnoreCase)
         || driver.Contains("softpipe", StringComparison.OrdinalIgnoreCase)

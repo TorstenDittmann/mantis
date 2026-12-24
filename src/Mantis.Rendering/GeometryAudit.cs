@@ -291,7 +291,8 @@ public static class GeometryAudit
 
     private static bool ValidTransform(in Matrix4x4 m, bool lit)
     {
-        if (!Finite(m) || lit && (m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || m.M44 != 1)) return false;
+        // An object held in camera space carries the rounding of the inverted camera in its last element.
+        if (!Finite(m) || lit && (m.M14 != 0 || m.M24 != 0 || m.M34 != 0 || Math.Abs(m.M44 - 1) > 1e-5f)) return false;
         float determinant = m.GetDeterminant();
         if (!float.IsFinite(determinant)) return false;
         if (determinant != 0) return true;
