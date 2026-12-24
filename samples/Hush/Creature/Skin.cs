@@ -25,6 +25,7 @@ internal sealed class Skin
         ShaderMaterial Linen(MaterialState state, Vector4 look) => assets.Surface("cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), state).With("weave", weave)
             .With("thread", new Vector4(.300f, .262f, .205f, .94f)).With("span", new Vector4(30, .9f, .5f, .4f)).With("dirt", new Vector4(.030f, .022f, .016f, .85f)).With("look", look);
         _looks["foes_linen"] = Linen(Solid, new(0, 0, .22f, 1));
+        _looks["foes_rope"] = Linen(Solid, new(1, 0, .3f, 0)).With("thread", new Vector4(.115f, .088f, .052f, .97f)).With("span", new Vector4(9, 1.4f, .5f, .6f));
         _looks["foes_linen_hair"] = Linen(Loose, new(2, 0, 0, 0));
         (_near, _far) = (Body(assets, "hunter").CreatePose(SkinningMode.Gpu), Body(assets, "hunter-far").CreatePose(SkinningMode.Gpu));
     }

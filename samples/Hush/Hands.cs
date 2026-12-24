@@ -26,6 +26,7 @@ public sealed partial class ProjectGame
     {
         Spots[id] = at;
         Emit(new(kind, id, reason));
+        Speak(kind, id);
     }
 
     /// <summary>Collect what stops feet now.</summary>

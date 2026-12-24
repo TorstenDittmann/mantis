@@ -39,6 +39,7 @@ public sealed partial class ProjectGame : CommandGame
     internal Key[] Keys = [];
     internal Hunter Hunter = null!;
     internal Storm Storm = null!;
+    internal Creature Creature = new();
     internal Item? Held;
     internal Chandelier Chandelier = new();
 
@@ -73,6 +74,8 @@ public sealed partial class ProjectGame : CommandGame
     internal Random Dice => _dice;
     internal int CaughtTimes => _caught;
     internal int PlayTicks => _runTicks;
+    internal int Snuffed => _snuffed;
+    internal int Throws => _thrown;
     internal AudioEnvironment Acoustics => _acoustics;
     private Vector3 Sideways => Direction(_yaw + Math.PI / 2, 0);
 
@@ -99,8 +102,10 @@ public sealed partial class ProjectGame : CommandGame
         Storm = new();
         Hunter = new(this);
         Hunter.Lock(Doors);
+        Creature = new();
         _seenHints.Clear();
         _caught = _lock = _hidden = _runTicks = _snuffed = _thrown = 0;
+        (_line, _lineAt, _firstRun) = ("", -9999, 0);
         Held = null;
         HideKeys(0);
         Place();
@@ -176,6 +181,7 @@ public sealed partial class ProjectGame : CommandGame
                 }
                 break;
         }
+        if (Hunter.Awake) Creature.Tick(Hunter, this);
         Carry();
         _world.Step();
         Follow();
@@ -183,6 +189,7 @@ public sealed partial class ProjectGame : CommandGame
         Fall();
         foreach (var lamp in Lamps) lamp.Step(Tick);
         Feel();
+        Teach();
         _height += (_motor.Feet.Y - _height) * .3f;
         float eye = _crouched ? CrouchEye : StandEye;
         _eye += (eye - _eye) * .16f;

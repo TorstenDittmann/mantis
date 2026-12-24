@@ -58,7 +58,7 @@ internal static class Night
         return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 64);
     }
 
-    public static EnvironmentMap Around() => Bake(n => n.Y < 0 ? new(.004f, .005f, .006f) : Heaven(n, false));
+    public static EnvironmentMap Around(bool dawn) => Bake(n => n.Y < 0 ? dawn ? new(.09f, .08f, .06f) : new(.004f, .005f, .006f) : Heaven(n, dawn));
     /// <summary>A dim room: brown below, a warm glow at the height of the lamps, and a dark ceiling.</summary>
     public static EnvironmentMap Room() => Bake(n =>
     {
