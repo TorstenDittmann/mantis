@@ -220,8 +220,16 @@ public sealed partial class Hud
         _items.Add(new(Rows(
             Corners(area.X, area.Y, area.X + area.Width, area.Y + area.Height),
             new(from.X / image.Width, from.Y / image.Height, (from.X + from.Width) / image.Width, (from.Y + from.Height) / image.Height),
-            new(-2, 0, 0, 0), ClipRect), color));
+            // A view's texture decodes its display colors when sampled. The program encodes them again.
+            new(-2, image.Feed != null ? 1 : 0, 0, 0), ClipRect), color));
     }
+
+    /// <summary>
+    /// Draw what a <see cref="CameraView"/> sees, such as a minimap, a mirror or a security camera. The picture is opaque
+    /// apart from the tint. The view belongs in <see cref="Scene.Views"/> on every frame that should update it.
+    /// </summary>
+    public void Image(HudRect area, RenderTexture view, HudRect? source = null, Vector4? tint = null) =>
+        Image(area, UiTexture.FromView(view), source, tint);
 
     /// <summary>
     /// Draw laid-out font text with its top-left corner at (x, y). Tint multiplies every glyph's color,

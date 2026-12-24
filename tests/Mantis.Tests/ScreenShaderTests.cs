@@ -36,6 +36,41 @@ public sealed class ScreenShaderTests
     }
 
     [Fact]
+    public void EffectsCarryTexturesThatSurviveThePreparedFile()
+    {
+        var shader = new ScreenShader("dirt", ["amount"], [Vector4.One], Wgsl, "g",
+            [new("smudge", MaterialTextureKind.Color), new("lut", MaterialTextureKind.Volume)]);
+        using var file = new MemoryStream();
+        shader.Save(file);
+        file.Position = 0;
+        var loaded = ScreenShader.Load(file);
+        Assert.Equal(shader.Textures, loaded.Textures);
+
+        var plain = loaded.CreateEffect();
+        var feed = new RenderTexture(8, 8);
+        var smudge = new TextureMap(feed.Image);
+        var effect = plain.With("smudge", smudge).With("lut", VolumeTexture.White).With("amount", .5f);
+        Assert.Null(plain.Texture("smudge"));
+        Assert.Same(smudge, effect.Texture("smudge"));
+        Assert.Same(VolumeTexture.White, effect.TextureAt(1));
+        Assert.Null(effect.With("smudge", (TextureMap?)null).Texture("smudge"));
+        Assert.Throws<ArgumentException>(() => plain.With("lut", smudge));
+        Assert.Throws<ArgumentException>(() => plain.With("smudge", VolumeTexture.White));
+        Assert.Throws<KeyNotFoundException>(() => plain.With("amount", smudge));
+
+        // A view cannot read the texture it is drawing.
+        var view = CameraView.Look(feed, new CameraPose(Vector3.UnitZ, Vector3.Zero, 1)) with { Lens = new Lens { Screen = effect } };
+        Assert.Throws<ArgumentException>(view.Validate);
+        (view with { Target = new RenderTexture(8, 8) }).Validate();
+
+        MaterialTextureSlot Slot(string name) => new(name, MaterialTextureKind.Data);
+        ScreenShader With(params MaterialTextureSlot[] slots) => new("x", ["amount"], [Vector4.One], Wgsl, "g", slots);
+        Assert.Throws<ArgumentException>(() => With(Slot("amount")));
+        Assert.Throws<ArgumentException>(() => With(Slot("a"), Slot("a")));
+        Assert.Throws<ArgumentException>(() => With([.. "abcde".Select(c => Slot($"{c}"))]));
+    }
+
+    [Fact]
     public void PreparedFilesRoundTripAndLoadThroughTheManifest()
     {
         var shader = Shader("grade", "grain");

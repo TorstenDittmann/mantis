@@ -65,7 +65,7 @@ Run a plain `ParticleEffect` in a [`ParticleEmitter`](particles.md#start-an-emit
 
 Two particle looks draw the gas. Both work in any `ParticleEffect`, in code or [JSON](particles.md#define-effects-as-data).
 
-**`ParticleLook.Puff`** draws each particle as a ball of noisy gas. It covers as much as there is gas between the eye and the nearest solid surface, so it sinks into walls and floors without a seam. Sunlight, its shadows and local lights shine into it. It glows at its rim when the light is behind it.
+**`ParticleLook.Puff`** draws each particle as a ball of noisy gas. It covers as much as there is gas between the eye and the nearest solid surface, so it sinks into walls and floors without a seam, and it thins out toward its outline. Sunlight, its shadows and local lights shine into it. It glows at its rim when the light is behind it.
 
 - `Heat` runs over the life like the other curves. At 1 the gas gives off `HeatColor`. It cools through orange and dull red until only smoke is left at 0.
 - `Erosion` is how much of the puff has worn into wisps at the end of its life.
@@ -82,6 +82,33 @@ static readonly VisualEffect Torch = EffectLibrary.Fire(.25f) with
 };
 ```
 
+## Place the puffs yourself
+
+An emitter moves its own particles. When your simulation decides where the smoke is, for example a trail behind a shell or gas that fills a trench, hand every puff to a `PuffField`:
+
+```csharp
+// Once.
+var smoke = new PuffField(capacity: 400, new PuffStyle { Erosion = .7f, Translucency = .3f });
+
+// In Draw, after Scene.Lighting is set. The field reads the eye and the time from Lighting.EyeTime.
+smoke.Clear();
+foreach (var p in cloud)
+    smoke.Add(new Puff(p.Position, p.Size, Color: new(.35f), Cover: p.Density, Seed: p.Seed, Wear: p.Age / p.Life, Start: p.Born));
+smoke.Draw(scene);
+```
+
+| `Puff` | Meaning |
+| --- | --- |
+| `Position`, `Size` | World center and width |
+| `Color` | Linear color from 0 to 1 |
+| `Cover` | Opacity through the middle |
+| `Seed` | Chooses the shape. Keep it for the life of the puff. |
+| `Heat` | From 0 for smoke to 1 for white-hot gas, which gives off `PuffStyle.HeatColor` |
+| `Wear` | How far the puff has worn into wisps, times `PuffStyle.Erosion` |
+| `Start` | Scene seconds when the puff appeared. The gas boils from then on. |
+
+The field sorts its puffs from the farthest to the nearest and draws them as one batch, with the same program as `ParticleLook.Puff`. `Add` returns false when the field is full. Use one field for all smoke that can overlap, and call `scene.SortTransparent(eye)` when other clouds are near it.
+
 ## Limits
 
 - Smoke casts no shadows, on the world or on itself.
@@ -95,7 +122,7 @@ static readonly VisualEffect Torch = EffectLibrary.Fire(.25f) with
 
 ## Verify
 
-[Unit tests](../tests/Mantis.Tests/VisualEffectTests.cs) validate the library from 0.01 to 100 units and check sorting, seeks, flicker, stopping and lights. The [render check](../tests/vfx-smoke.cs) draws every effect before a half white, half black wall, by day and by night, on the desktop over software Vulkan and in Chromium's WebGPU. It checks that each effect shows on both halves, that a partition cuts a ball of smoke in half, that haze moves the tiles without changing their brightness, and that both platforms agree. After a Release build:
+[Unit tests](../tests/Mantis.Tests/VisualEffectTests.cs) validate the library from 0.01 to 100 units and check sorting, seeks, flicker, stopping and lights. The [render check](../tests/vfx-smoke.cs) draws every effect before a half white, half black wall, by day and by night, on the desktop over software Vulkan and in Chromium's WebGPU. It checks that each effect shows on both halves, that a partition cuts a ball of smoke in half, that a dense ball fades out at its outline, that a placed puff looks like an emitted one, that haze moves the tiles without changing their brightness, and that both platforms agree. After a Release build:
 
 ```sh
 dotnet run tests/vfx-smoke.cs -- --out artifacts/vfx-review

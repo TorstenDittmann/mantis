@@ -5,6 +5,8 @@
 //   intersect  a partition through the middle of a ball of smoke shows about half of it, one behind shows all, one before none
 //   haze       moves the tiles of both halves and leaves their mean brightness alone
 //   blast      burns, then cools to dark smoke
+//   placed     the same ball as "behind", placed by the game in a PuffField, looks the same
+//   rim        a dense ball fades out at its outline, also where the noise is strong
 //   the rest   shows against both halves
 // Desktop and browser frames must agree. Unit tests cover seeks (VisualEffectTests) and impacts-smoke covers replays.
 // Usage: dotnet run tests/vfx-smoke.cs -- [--out NEW_DIRECTORY]
@@ -19,7 +21,8 @@ const string Quality = "review";
 [
     ("fire", 3, true), ("fire", 3, false), ("smoke", 5, true), ("behind", 2, true), ("through", 2, true), ("before", 2, true),
     ("haze", 3, true), ("blast", 1.12, false), ("blast", 1.9, true), ("blast", 3.6, true), ("sparks", 1.1, true), ("sparks", 1.1, false),
-    ("dust", 1.8, true), ("motes", 3, true)
+    ("dust", 1.8, true), ("motes", 3, true),
+    ("placed", 2, true), ("rim", 1, true), ("rim", 2, true), ("rim", 3, true), ("rim", 4, true), ("rim", 5, true), ("rim", 6, true)
 ];
 // Views without an effect, for the comparisons.
 (string Kind, bool Day)[] empty = [("none", true), ("none", false), ("behind", true), ("through", true), ("before", true)];
@@ -106,6 +109,28 @@ void Judge(Rgb[] frames, string host)
     Holds(Effect("smoke", 5, true, true).Shift < -3, "dark smoke darkens a white wall");
     Holds(Effect("smoke", 5, true, false).Shift > 3, "steam brightens a black wall");
     Holds(Luma(Shot("blast", 1.9, true).Crop(150, 80, 234, 200).Mean()) > Luma(Shot("blast", 3.6, true).Crop(150, 80, 234, 200).Mean()) + 20, "the fireball cools");
+
+    double placed = Shot("placed", 2, true).MeanDifference(Shot("behind", 2, true));
+    Console.WriteLine($"{host} placed puff: {placed:0.000} levels from the emitter's");
+    Holds(placed < .01, "a placed puff looks like an emitted one");
+
+    // A ball 2 units wide in the middle of the view, 46 pixels in radius. Its outermost pixels are nearly clear.
+    for (int time = 1; time <= 6; time++)
+    {
+        Rgb ball = Shot("rim", time, true), bare = Empty("rim", true);
+        double worst = 0, middle = 0;
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                double r = Math.Sqrt(Math.Pow(x + .5 - Width / 2, 2) + Math.Pow(y + .5 - Height / 2, 2)) / 46.4;
+                var (a, b) = (ball.Pixel(x, y), bare.Pixel(x, y));
+                int off = Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B)));
+                if (r is > .985 and < 1.05) worst = Math.Max(worst, off);
+                if (r < .5) middle = Math.Max(middle, off);
+            }
+        Console.WriteLine($"{host} ball {time}: {worst} levels at the outline, {middle} in the middle");
+        Holds(worst < 40 && middle > 80, "the ball fades out at its outline");
+    }
 
     // The ball of smoke is as thick as what is in front of the partition.
     double Seen(string kind) => Shot(kind, 2, true).Crop(20, 0, Width / 2, Height).MeanDifference(Empty(kind, true).Crop(20, 0, Width / 2, Height));

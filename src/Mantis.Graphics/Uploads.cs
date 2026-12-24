@@ -96,6 +96,8 @@ public partial class GpuHost
         _impostors = false;
         _globals = scene.Lighting.HasValue ? scene.Globals : null;
         KeepGlobals(_globals);
+        KeepScreen(scene.Lens?.Screen);
+        foreach (var view in scene.Views) KeepScreen(view.Lens?.Screen);
         _changedThisFrame.Clear();
         _reorderable.Clear();
         _keepOrder.Clear();
@@ -157,7 +159,7 @@ public partial class GpuHost
             if (shaded)
                 KeepSurface(mesh.Shading!.Shader, batch.Passes, mesh.Maps != null, mesh.Shading.State,
                     MaterialFaces(batch, mesh.Shading.State));
-            if (mesh.Ui is { } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
+            if (mesh.Ui is { Feed: null } ui && (batch.Passes & RenderPass.Overlay) != 0) _uiNeeded.Add(ui);
         }
         // Allocate scratch for active lights first. A page still in the
         // scene may re-enter its cascade. Keep its bindings and their inputs together,
