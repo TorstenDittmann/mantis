@@ -142,11 +142,10 @@ internal sealed class Level(Place[] places)
         Stuff.Metal => new(.34f, .36f, .38f), Stuff.Cloth => new(.46f, .42f, .33f), Stuff.Water => new(.03f, .07f, .10f), Stuff.Slime => new(.02f, .03f, .02f), Stuff.Polished => new(.19f, .21f, .22f), _ => new(.27f, .29f, .30f),
     };
     private static readonly Mesh Block = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
-    private static readonly PbrMaterial Bare = new(new(.88f, .9f, .94f, 1), 0, .8f);
     public void Draw(Scene scene)
     {
         if (_greys.Count > 0) scene.Batches.Add(new(Block, [.. CollectionsMarshal.AsSpan(_greys).ToArray().Select(g => new Instance(Matrix4x4.CreateScale(g.Half * 2) * Matrix4x4.CreateFromQuaternion(g.Turn) * Matrix4x4.CreateTranslation(g.At), new(g.Colour, 1)))]) { Id = "grey" });
-        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (_, _) => Vector4.One) { Material = Bare }).AppendVisible(scene, 1920, 1080);
+        if (Ground != null && !GroundDrawn) (_bare ??= new(Ground, (at, _) => Snow.Shade(_ground!(at.X, at.Z))) { Shading = Snow.Ground }).AppendVisible(scene, 1920, 1080);
     }
 }
 

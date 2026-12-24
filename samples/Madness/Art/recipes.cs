@@ -20,8 +20,24 @@ foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.jso
         foreach (var (name, entry) in entries)
             if (!target.TryAdd(name, entry?.DeepClone())) throw new InvalidDataException($"{Path.GetFileName(file)}: '{section}.{name}' is already taken.");
     }
+// Surface functions may share code: a line "//+ sky/snow.lib.glsl" becomes that file. The joined files go to Art/made.
+var made = Path.Combine(here, "made"); var used = new HashSet<string>();
+foreach (string section in (string[])["surfaces", "resolves", "screens"]) if (whole[section] is JsonObject functions) foreach (var (name, entry) in functions.ToArray())
+{
+    if (entry is JsonValue) { if (Join((string)entry!) is { } one) functions[name] = one; continue; }
+    foreach (string part in (string[])["source", "vertex"]) if ((string?)entry![part] is { } file && Join(file) is { } joined) entry[part] = joined;
+}
+if (Directory.Exists(made)) foreach (string old in Directory.GetFiles(made)) if (!used.Contains(Path.GetFileName(old))) File.Delete(old);
 whole["license"] = "Original models, sounds and surface functions by the Mantis authors, MIT. Everything else is CC0, see ASSETS.md";
 File.WriteAllText(Path.Combine(here, "prepare.json"), whole.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+
+// The name of the file with everything that it includes, or null when it includes nothing.
+string? Join(string file)
+{
+    var lines = File.ReadAllLines(Path.Combine(here, file)); if (!lines.Any(l => l.StartsWith("//+ ", StringComparison.Ordinal))) return null; var seen = new HashSet<string>();
+    string name = file.Replace('/', '_'), to = Path.Combine(made, name), text = string.Join('\n', lines.SelectMany(Expand)) + "\n"; used.Add(name); Directory.CreateDirectory(made); if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text); return "made/" + name;
+    IEnumerable<string> Expand(string line) => !line.StartsWith("//+ ", StringComparison.Ordinal) ? [line] : seen.Add(line) ? File.ReadAllLines(Path.Combine(here, line[4..].Trim())).SelectMany(Expand) : [];
+}
 
 // Write Assets/packs.json from the manifest. A file that two groups share stays with what is always there.
 void Sort()

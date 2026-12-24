@@ -1,0 +1,66 @@
+// The snow of the whole game. Put the line "//+ sky/snow.lib.glsl" at the top of a surface function and call
+//     snow(s, i, amount, hard);
+// amount: how much of it lies here, 0 to 1. It gathers in hollows and thins out to grains at its edge. Use snowLies(normal) times what the place
+//         wants, so that it stays on what looks up. hard: 0 is fresh and soft, 1 is packed by wind or boots.
+// The material needs the factors of Snow.cs, or at least Scatter (.10, .13, .17) with ScatterDepth .012, or shaded snow looks like plaster.
+// Read these anywhere (globals): sunward xyz the way to the sun, w how open the sky is. sunshine rgb. skylight rgb, w frost from 0 to 1.
+//     gale xz metres that the wind has gone, y drift, w falling snow. breeze xy its direction on X and Z, z metres a second, w the gust now.
+//     crust: slope of wind-cut snow in RG, height in B, loose noise in A. tread: tracks around the eye.
+float snowLies(vec3 n) { return smoothstep(.35, .72, n.y); }
+
+// Along the wind in x and across it in y.
+vec2 snowWind(vec2 p) { return vec2(dot(p, breeze.xy), dot(p, vec2(-breeze.y, breeze.x))); }
+vec2 snowBack(vec2 g) { return breeze.xy * g.x + vec2(-breeze.y, breeze.x) * g.y; }
+
+// Depth of a track, what was pushed aside, blood, and how much of all this can be seen here.
+vec4 snowTread(vec3 p) {
+    vec2 off = abs(p.xz - treadat.zw) * treadat.x; float seen = 1. - smoothstep(.40, .48, max(off.x, off.y));
+    if (seen <= 0.) return vec4(0.);
+    return vec4(textureLod(tread, p.xz * treadat.x, 0.).rgb, seen);
+}
+float snowDent(vec2 p) { vec2 t = textureLod(tread, p * treadat.x, 0.).rg; return t.y * .035 - t.x * .13; }
+
+void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
+    if (amount <= .003) return;
+    vec3 p = i.position; float away = distance(p, cameraPosition()), near = 1. - smoothstep(3., 11., away), mid = 1. - smoothstep(25., 120., away);
+    // Three sizes of what the wind cuts: long low waves, steps the size of a hand, and grains. Each fades before it gets smaller than a pixel.
+    vec2 w = snowWind(p.xz); mat2 a = mat2(.052, 0., 0., .125), b = mat2(.29, 0., 0., .62);
+    vec4 broad = texture(crust, a * w), steps = texture(crust, b * w + broad.b * .22), loose = texture(crust, p.xz * .021 + 3.7);
+    vec2 slope = snowBack(a * (broad.rg - .5) * 64. * .30 * (1. - smoothstep(150., 900., away)) + b * (steps.rg - .5) * 64. * .030 * mid * mix(.45, 1.25, hard) * smoothstep(.25, .7, loose.a));
+    vec4 fine = texture(crust, p.xz * 2.7); slope += (fine.rg - .5) * 64. * 2.7 * .0011 * near;
+    float hollow = 1. - .6 * steps.b - .4 * broad.b;
+
+    // Tracks. Their walls are steep, their floor is hard and blue, and the low sun does not reach into them.
+    vec4 t = snowTread(p); float shade = 0.;
+    if (t.w > 0.) {
+        const float e = .010; float h = snowDent(p.xz);
+        slope = mix(slope, slope * (1. - .8 * t.x), t.w) + vec2(snowDent(p.xz + vec2(e, 0.)) - snowDent(p.xz - vec2(e, 0.)), snowDent(p.xz + vec2(0., e)) - snowDent(p.xz - vec2(0., e))) / (2. * e) * t.w * .75;
+        float flat_ = max(length(sunward.xz), .05); vec2 way = sunward.xz / flat_; float rise = max(sunward.y, .03) / flat_;
+        for (int k = 1; k < 7; k++) { float l = .018 * float(k); shade = max(shade, smoothstep(.004, .022, snowDent(p.xz + way * l) - h - rise * l)); }
+        shade *= t.w; t.xyz *= t.w;
+    }
+    slope = clamp(slope, -1.6, 1.6); vec3 n = normalize(i.normal - vec3(slope.x, 0., slope.y) * i.normal.y);
+
+    // Fresh snow is white. Old, hard snow lets light deeper in and sends more of the blue back.
+    float old = clamp(hard * .7 + .5 * (loose.a - .5) + .5 * t.x, 0., 1.);
+    vec3 c = mix(vec3(.90, .915, .935), vec3(.74, .805, .875), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
+    c *= mix(vec3(1.), vec3(.68, .80, .95), .8 * t.x); c = mix(c, c * vec3(.42, .54, .76), shade * sunward.w * .8);
+    // Loose snow creeps over the hard crust in threads.
+    float creep = gale.y * smoothstep(.52, .8, texture(crust, vec2(w.x * .06 - dot(gale.xz, breeze.xy) * .06, w.y * .34)).a) * mid; c = mix(c, vec3(.90, .92, .945), creep * .6); n = normalize(mix(n, i.normal, creep * .5));
+    float rough = mix(.92, .58, hard * (1. - creep)), gleam = mix(.35, .8, hard);
+
+    // Crystals: a few cells of each size look some way of their own, as smooth as glass. One flashes when it happens to mirror the sun.
+    float size = .0035 * exp2(floor(log2(max(away, 1.) * .8))); vec2 cell = floor(p.xz / size); float pick = hash21(cell);
+    if (pick > .965 && away < 60.) {
+        vec2 turn = vec2(hash21(cell + 17.3), hash21(cell + 41.9)) - .5; vec2 in_ = fract(p.xz / size) - .5;
+        float grain = smoothstep(.5, .25, length(in_)) * (1. - creep) * (1. - shade) * (1. - smoothstep(25., 60., away));
+        n = normalize(n + vec3(turn.x, 0., turn.y) * 1.5 * grain); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
+    }
+    // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
+    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.); c = mix(c, c * vec3(.80, .16, .13), smoothstep(0., .35, soak)); c = mix(c, vec3(.17, .010, .010), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
+
+    // Where little lies, it lies in the hollows of what is below.
+    float cover = amount >= .995 ? 1. : smoothstep(.42, .60, amount + (loose.a - .5) * .34 + (fine.a - .5) * .22 * near + (hollow - .5) * .2);
+    s.baseColor = mix(s.baseColor, c, cover); s.normal = normalize(mix(s.normal, n, cover)); s.roughness = mix(s.roughness, rough, cover); s.metallic *= 1. - cover; s.specular = mix(s.specular, gleam, cover);
+    s.occlusion = mix(s.occlusion, mix(1., .42, t.x) * mix(.86, 1., steps.b), cover); s.scatter *= cover * (1. - .8 * clamp(t.z * 2., 0., 1.)); s.emissive *= 1. - cover;
+}
