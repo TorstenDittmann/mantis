@@ -61,8 +61,12 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
         w.Play("fight", 1); w.Speak(Lines04.They); w.Aim("Live"); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
         // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.
-        body.Attack(5.5f); body.Fight.Duel = true; yield return () => !body.Foe || body.Fight.Beaten; yield return w.After(4); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 2 && i < kin.Length; i++) { kin[i].Attack(4 + i); yield return w.After(7); }
-        yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
+        w.Fray.Doomed = true; body.Attack(5.5f); body.Fight.Duel = true; int alone = 0; yield return () => !body.Foe || body.Fight.Beaten || w.Needs.Life <= 0 || ++alone > 60 * 45; if (w.Needs.Life > 0) yield return w.After(3);
+        // Then all of them want the lamps out. When the last one is dark it is over, and so it is when he lies in the snow.
+        var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToList<Being>(); foreach (OldOne one in kin) one.Attack(4); if (body.Foe && !body.Dead && !body.Fight.Beaten) { body.Fight.Duel = false; kin.Add(body); } w.Aim("Keep the lamps burning");
+        Beacon Lit(TentPlan tent, float round, Action<World> dark) => new(tent.Name, w.Level.On(tent.At.X, tent.At.Z), round, dark); void Dark(string tent, string sheet) { camp.Out.Add(tent); camp.Set(sheet, CampGround.Cloth.Torn); }
+        var siege = new Siege(kin, [Lit(TentPlan.Lab, 3.4f, _ => camp.Glow = 0), Lit(TentPlan.Mess, 4.2f, _ => Dark("mess", "mess-a1")), Lit(TentPlan.Wireless, 2.3f, _ => Dark("wireless", "wireless-a0"))]); w.Fray.Glows.Add(w.Level.On(Plan.Wireless.X, Plan.Wireless.Z)); yield return () => siege.Tick(w);
+        foreach (var one in w.Beings.OfType<OldOne>().ToArray()) one.Foe = false; w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
         // At first it was on the table and they held the lamp.
         w.Blow(w.Air with { Deep = .95f, Dark = 0, Snow = 0, Drift = 0 }, .5f); w.Be(new OnTable()); yield return () => w.Role is Look;
     }

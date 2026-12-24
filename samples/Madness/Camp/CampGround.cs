@@ -244,6 +244,8 @@ internal sealed class CampGround : Place
     public bool Marked { get; set; }
     /// <summary>How brightly the lamps in Lake's tent burn.</summary>
     public float Glow { get; set; } = 1;
+    /// <summary>The lamps that are out, by the names of their tents.</summary>
+    public HashSet<string> Out { get; } = [];
     private Mesh? _flap; private (Finish Finish, Mesh Mesh)[] _lantern = [], _lamps = [];
     private Mesh Flap() { var foot = On(Plan.Lab) + new Vector3(0, 0, 2.84f); return new Maker().Sheet(Finish.Canvas, (u, v) => foot + new Vector3((u - .5f) * 1.36f, .02f + v * 2.12f, -.03f * MathF.Pow(MathF.Sin(u * 10 + v * 1.5f), 2) * (1 - v * .6f) - .02f * MathF.Pow(MathF.Sin(v * 4 + u * 3), 2)), new(1.36f, 2.1f), 60, 50, Sailcloth * .95f, (u, v) => .3f * (1 - v)).Done(false)[0].Mesh; }
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -255,6 +257,6 @@ internal sealed class CampGround : Place
         _standing.AppendTo(scene); (Marked ? _marked : _clean).AppendTo(scene); foreach (var (name, sheet) in _sheets) if (sheet.Looks != null && sheet.State != Cloth.Gone) scene.Batches.Add(new(sheet.Looks[(int)sheet.State], Still) { Id = "camp-" + name });
         foreach (var (name, kinds) in _blocks) foreach (var (mesh, courses) in kinds) for (int c = 0; c < _walls[name].Count; c++) if (courses[c].Length > 0) scene.Batches.Add(new(mesh, courses[c]) { Id = "camp-wall", StaticTransforms = true });
         if (!_after && Vector3.Distance(sight.Eye, On(Plan.Lab)) < 40) LabTent.Light(sight.Lights, On(Plan.Lab), sight.Seconds, Glow);
-        foreach (var at in Lamps().Skip(1)) { float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
+        foreach (var (at, i) in Lamps().Skip(1).Select((at, i) => (at, i))) { if (Out.Contains(i == 0 ? "mess" : "wireless")) continue; float beat = 1 + .05f * MathF.Sin(sight.Seconds * 9 + at.X) + .04f * MathF.Sin(sight.Seconds * 23 + at.Z); sight.Lights.Add(LocalLight.Point(at - new Vector3(0, .2f, 0), new Vector3(1, .62f, .28f) * (9 * beat), 9, shadows: true)); }
     }
 }

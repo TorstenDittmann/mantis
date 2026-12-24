@@ -187,7 +187,7 @@ internal sealed class World
         float near = Exact.Length(Hero.Eye - at); if (near < radius && Level.Sees(at + new Vector3(0, .3f, 0), Hero.Eye)) Wound(.8f * (1 - near / radius), at, 9 * (1 - near / radius));
     }
     /// <summary>Something hurt the player, and pushed him with so many metres per second.</summary>
-    public void Wound(float harm, Vector3 from, float push = 2) { Needs.Wound(harm); Arms.Struck(this, harm, from, push); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0) Lose("killed"); }
+    public void Wound(float harm, Vector3 from, float push = 2) { Needs.Wound(harm); Arms.Struck(this, harm, from, push); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0 && !Fray.Doomed) Lose("killed"); }
     /// <summary>Nobody attacks any more.</summary>
     public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
 
