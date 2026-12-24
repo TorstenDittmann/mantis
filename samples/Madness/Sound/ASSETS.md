@@ -72,9 +72,11 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Fumfumfum whistled](https://freesound.org/s/413381/) | jperezjacome |
 | [Swinging staff whoosh (strong) 10](https://freesound.org/s/422512/) | Nightflame |
 | [Breaking ice](https://freesound.org/s/422621/) | Aurelon |
+| [FLASHLIGHT ROLL](https://freesound.org/s/423750/) | haynze |
 | [gas stove](https://freesound.org/s/426225/) | derjuli |
 | [Metal To Glass01](https://freesound.org/s/427787/) | FullMetalJedi |
 | [Slapping beating human flesh](https://freesound.org/s/432278/) | BhaveshShaha |
+| [creaky bucket on the USS North Carolina](https://freesound.org/s/433750/) | ChrisReierson |
 | [Slime 27](https://freesound.org/s/433840/) | Archos |
 | [G05-09a C-47 2 Engine Prop Engine Noise](https://freesound.org/s/437806/) | craigsmith |
 | [G05-13 2 Engine Prop Steady Engine Noise](https://freesound.org/s/437810/) | craigsmith |
@@ -126,6 +128,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Revolver Reload](https://freesound.org/s/508744/) | AugustSandberg |
 | [Bolt Action Rifle Reload](https://freesound.org/s/508747/) | AugustSandberg |
 | [Boulder Push](https://freesound.org/s/513236/) | IDLauncher |
+| [Oil Lantern Rattle](https://freesound.org/s/516739/) | ImAFoley |
 | [Pound of Flesh 1](https://freesound.org/s/522091/) | magnuswaker |
 | [Sniper Rifle Firing Shot (6)](https://freesound.org/s/522361/) | FilmmakersManual |
 | [Bullet - Concrete Hit (3)](https://freesound.org/s/522402/) | FilmmakersManual |
@@ -154,6 +157,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Scalpel](https://freesound.org/s/557762/) | Andres\_18 |
 | [Footsteps MountainBoots Rock Long Mono](https://freesound.org/s/558812/) | Nox\_Sound |
 | [scratching a scalpel](https://freesound.org/s/559697/) | juanpabloagredo |
+| [20180327 Bellows](https://freesound.org/s/567083/) | cabled\_mess |
 | [Stone Impact Rubble Debris 6](https://freesound.org/s/569502/) | Sheyvan |
 | [Stone Impact Rubble Debris 7](https://freesound.org/s/569503/) | Sheyvan |
 | [Stone Impact Rubble Debris 11](https://freesound.org/s/569507/) | Sheyvan |
@@ -170,6 +174,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Wind winter trees gusty cold 77mel 190120](https://freesound.org/s/574564/) | TRP |
 | [cave dripping](https://freesound.org/s/580931/) | RoyalReaper\_yt |
 | [Goose Panting And Screaming](https://freesound.org/s/581155/) | ChunaawChika09 |
+| [wheezing](https://freesound.org/s/582433/) | gabrielrendon96 |
 | [Shortwave radio static & tones](https://freesound.org/s/583364/) | nakkivene66 |
 | [styrofoam long](https://freesound.org/s/586066/) | piwikiwi |
 | [gore hit 3](https://freesound.org/s/587269/) | rubberduckie |
