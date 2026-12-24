@@ -8,7 +8,7 @@
 // while the camera walks and that the motion pass skips what is behind the camera, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
 // resize to match a frame drawn without TAA exactly.
 // Usage: dotnet run tests/temporal-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
+// CI post: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

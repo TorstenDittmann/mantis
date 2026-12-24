@@ -3,16 +3,8 @@
 // the window depth of the surface, and one to mark covered pixels. Uncovered pixels keep zero.
 // Masked cutouts discard the same pixels as the color pass, so a leaf's holes keep the motion
 // of what lies behind them.
-#ifdef WEB
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-#define VARY(n)
-#define SAMPLER(n)
-#else
 #define VARY(n) layout(location=n)
 #define SAMPLER(n) layout(set=2, binding=n)
-#endif
 #ifdef MAPPED
 SAMPLER(0) uniform sampler2D baseMap;
 VARY(0) in vec4 albedo;

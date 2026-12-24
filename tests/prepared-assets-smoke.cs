@@ -9,9 +9,10 @@ using Mantis.TestSupport;
 
 return await Check.Run(() =>
 {
-    // Oathbreaker and Hush keep their prepared assets out of Git.
+    // Oathbreaker and Hush keep their prepared assets out of Git, but they may be here from a local run.
     string[] samples = [.. Directory.GetDirectories(Path.Combine(Repo.Root, "samples"))
-        .Where(folder => File.Exists(Path.Combine(folder, "Art", "prepare.json")) && File.Exists(Path.Combine(folder, "Assets", "manifest.json")))
+        .Where(folder => File.Exists(Path.Combine(folder, "Art", "prepare.json")) && File.Exists(Path.Combine(folder, "Assets", "manifest.json")) &&
+            Command.Run("git", ["check-ignore", "-q", Path.Combine(folder, "Assets", "manifest.json")]).Code != 0)
         .Select(folder => Path.GetFileName(folder)!).Order(StringComparer.Ordinal)];
     Check.That(samples.Length > 0);
     var stale = new ConcurrentBag<string>();
@@ -19,7 +20,7 @@ return await Check.Run(() =>
     {
         // A sample that only needs one kind of host may keep the files of that target alone, as Bridge Wakes does for the web.
         var result = Current("universal");
-        if (result.ExitCode != 0 && Current("web").ExitCode != 0 && Current("desktop").ExitCode != 0) stale.Add($"{name}: {result.Output}{result.Error}\n  Run mantis prepare --project samples/{name}");
+        if (result.ExitCode != 0 && Current("web").ExitCode != 0 && Current("desktop").ExitCode != 0) stale.Add($"{name}: {(result.Error.Length > 0 ? result.Error.Trim() : "stale")}\n  Run mantis prepare --project samples/{name}");
 
         (int ExitCode, string Output, string Error) Current(string target) =>
             Cli.Run(null, "prepare", "--project", Path.Combine("samples", name), "--target", target, "--check");

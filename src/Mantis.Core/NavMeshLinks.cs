@@ -69,19 +69,26 @@ public sealed partial class NavMesh
             if (_tiles.TryGetValue(key, out var tile))
                 foreach (var cell in tile.Cells) cell.Leaps = null;
         _version++;
+        Remember(new Rect(at.X, at.Z, at.X, at.Z));
     }
+
+    // How many tiles a found link reaches from its start. Characters on it look one unit farther.
+    private int LinkReach => (int)MathF.Ceiling((MathF.Max(Moves.JumpDistance, 1) + 2 * MathF.Max(Body.HalfSize.X, Body.HalfSize.Z) + 1) / TileSize);
 
     // Any solid can carry a link or stand in its way, also one that leaves the walkable surfaces as they are.
     private void ForgetLinksAround(IEnumerable<(int X, int Z)> changed)
     {
         // An agent can still be on the old link, so put a new one in its place.
         foreach (int id in _placed.Keys.ToArray()) _placed[id] = new(_placed[id].Link);
-        // Links start in the tiles around a change. Their characters look one unit farther.
-        int reach = (int)MathF.Ceiling((MathF.Max(Moves.JumpDistance, 1) + 2 * MathF.Max(Body.HalfSize.X, Body.HalfSize.Z) + 1) / TileSize);
+        // Links start in the tiles around a change.
+        int reach = LinkReach;
         var near = new HashSet<(int X, int Z)>();
         foreach (var (x, z) in changed)
             for (int dz = -reach; dz <= reach; dz++)
                 for (int dx = -reach; dx <= reach; dx++) near.Add((x + dx, z + dz));
+        // A link that was added by hand can start farther away than that.
+        foreach (var leap in _placed.Values)
+            foreach (var key in Range(new Rect(leap.Link.From.X, leap.Link.From.Z, leap.Link.From.X, leap.Link.From.Z).Pad(Graze)).Keys()) near.Add(key);
         foreach (var key in near)
             if (_tiles.TryGetValue(key, out var tile))
                 foreach (var cell in tile.Cells) cell.Leaps = null;
@@ -175,6 +182,9 @@ public sealed partial class NavMesh
         }
     }
 
+    /// <summary>How a character moves on a link. A jump sets its own speed.</summary>
+    internal ClimbSettings LinkSettings => Moves.Climb with { StepHeight = Body.StepHeight, Acceleration = MathF.Max(60, Moves.Climb.Acceleration) };
+
     private bool Opens(NavLeap leap)
     {
         if (leap.Tested) return leap.Open;
@@ -184,7 +194,7 @@ public sealed partial class NavMesh
         var link = leap.Link;
         if (Level(link.From) is null || Level(link.To) is null) return false;
         var (solids, ramps) = Nearby(link);
-        var settings = Moves.Climb with { StepHeight = Body.StepHeight, Acceleration = MathF.Max(60, Moves.Climb.Acceleration) };
+        var settings = LinkSettings;
         if (link.Kind != NavLinkKind.Jump) return Try(settings);
         // Take the lowest jump that gets there. Something in the way can need the highest one.
         return NavLeap.TakeOff(link, Moves) is { } speed &&

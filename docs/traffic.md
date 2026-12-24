@@ -75,6 +75,10 @@ Vehicles brake for anyone in front of them, on a crossing or not, with at most 8
 
 For a crowd without `StreetCrowd`, `CanCross`, `RequestCrossing` and `FreeUntil` answer the same questions, and `NavCrowd.SetFence` holds an agent behind a line even when others push.
 
+## Save and rewind
+
+`street.Save()` returns the people, the vehicles with their plans and turns, the tick and who is on which crossing. `Restore(bytes)` continues bit for bit, in the same street or in a new one with the same map, seed, mesh and settings. Bring back obstacles that you moved on the mesh first. `Traffic` and `NavCrowd` have the same two methods for games that use only one of them. Damaged data or another map throws `InvalidDataException` and changes nothing.
+
 ## Cost
 
 Mean time of one `StreetCrowd.Step` in .NET on a shared cloud Linux x64 machine with 4 cores, in cities of square blocks with 40 cars. `LookInterval` was 8.
@@ -99,7 +103,6 @@ In headless Chromium on the same machine, a tick of Crosstown with 84 cars and 1
 - People do not walk around cars outside crossings, and vehicles do not collide with each other or with rigid bodies.
 - In a dense crowd the people behind can push someone off the kerb early. With 3,000 people, 4 of 1,295 crossings began without a green light. The cars braked and nobody was hit.
 - A crossing is straight and joins two kerbs. Someone who has started to cross finishes, even at red.
-- The state cannot be saved. A seek replays from the start.
 
 ## Verify a change
 

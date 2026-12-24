@@ -41,7 +41,7 @@ internal sealed class WaveSource : SoundSource
         _data = data;
         int at = 12, format = 0, channels = 0, rate = 0, bits = 0, block = 0, dataOffset = -1, dataLength = 0;
         int loopStart = -1, loopEnd = -1;
-        while (at + 8 <= data.Length)
+        while (at <= data.Length - 8)
         {
             var id = data.AsSpan(at, 4);
             long size = BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(at + 4));
@@ -151,14 +151,15 @@ internal sealed class VorbisSource : SoundSource
     private List<(int Page, long Sample)>? _seeks;
     private readonly object _scan = new();
 
-    // Loading reads only the first two headers and the last page. The codebooks, which can take far
+    // Loading reads only the first two headers and the pages' headers. The codebooks, which can take far
     // more memory than the file, are parsed on first playback.
     public VorbisSource(byte[] data)
     {
         _data = data;
         (Channels, Rate, Comments) = VorbisDecoder.ReadInfo(data);
-        long granule = new OggPackets(data).LastGranule();
-        if (granule is < 0 or > int.MaxValue) throw new InvalidDataException("The Ogg stream has no valid length.");
+        long granule = new OggPackets(data).LastGranule(out int packets);
+        // A packet holds at most half of the largest block, 4,096 frames. More is damage, and would take memory for silence.
+        if (granule < 0 || granule > Math.Min(int.MaxValue, packets * 4096L)) throw new InvalidDataException("The Ogg stream has no valid length.");
         Frames = (int)granule;
         int start = Tag("LOOPSTART"), end = Tag("LOOPEND");
         if (start >= 0 && end < 0 && Tag("LOOPLENGTH") is > 0 and var length) end = start + length;

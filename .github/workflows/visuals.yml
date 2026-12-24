@@ -107,6 +107,11 @@ jobs:
       # Every check names its shard in a "// CI" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the checks of this shard
         run: dotnet run tests/ci.cs -- ${{ matrix.shard }} $SINCE
+      - name: Compile the engine's shaders and compare them with the committed ones
+        if: matrix.shard == 'materials' && needs.plan.outputs.software-rendering == 'true'
+        run: |
+          sh src/Mantis.Graphics/Shaders/compile.sh
+          git diff --exit-code -- src/Mantis.Graphics/Shaders
       - name: Exercise world traversal and repeated edits within the software budgets
         if: matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true'
         env:
