@@ -14,6 +14,9 @@ public sealed partial class NavMesh
     /// </summary>
     public const float EdgeDistance = .03f;
 
+    // Round feet rest on the edge of a step beside the middle, so they are higher than the floor under it.
+    private float RiseDistance => _world is null ? EdgeDistance : Body.StepHeight;
+
     private const double Slack = 1e-7;
     private const float Graze = 1e-4f, Landing = .02f;
     private readonly List<Cell> _flood = [];
@@ -386,7 +389,7 @@ public sealed partial class NavMesh
     {
         var cell = CellAt(p);
         at = cell is null ? p : Clamp(cell, p);
-        if (cell is not null && MathF.Abs(at.Y - p.Y) <= EdgeDistance) return cell;
+        if (cell is not null && MathF.Abs(at.Y - p.Y) <= RiseDistance) return cell;
         if (NearestCell(p, MathF.Min(EdgeDistance, maxDistance), out var edge) is { } beside) (cell, at) = (beside, edge);
         return cell ?? NearestCell(p, maxDistance, out at);
     }

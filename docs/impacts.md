@@ -47,7 +47,7 @@ An event draws from `ImpactEffect.Lead` seconds before its time until `ImpactEff
 
 There is no hidden warmup. Trails, ribbons, debris, rings and the flash are closed-form functions of the event and the time. Particle emitters start at the impact plus their `Delay` and spawn every particle due since then on the first `Advance` after a seek, skipping particles that already died, as [emitters do](particles.md#start-an-emitter). A seek into the middle of the effect therefore costs one catch-up of the live particles, never a replay of the whole event. Particles that overlap within one emitter can draw in a different order after a seek, which changes a few blended pixels at most.
 
-Decals appear at the event's tick and follow their material's fades and lifetime in ticks of `ImpactEffects.TickRate` (60). Seeking before an event takes its decal away. Every decal is then placed again in event order, so eviction from the set's capacity (`new ImpactEffects(decals: 32)`) gives the same result after any seek.
+Decals appear at the event's tick and follow their material's fades and lifetime in ticks of `ImpactEffects.TickRate` (60). Seeking back over the start or the end of a decal places every decal again in event order, so eviction from the set's capacity (`new ImpactEffects(decals: 32)`) gives the same result after any seek.
 
 ## Layers
 
@@ -68,6 +68,7 @@ Decals appear at the event's tick and follow their material's fades and lifetime
 
 ## Cost and limits
 
+- Events that are over or still far ahead cost nothing per frame once their decal is placed, so a long session can keep them all for a rewind.
 - Trails and ribbons are one strip mesh per event and look, `ImpactEffects.Segments` (10) segments per ribbon, rewritten on the CPU each frame and uploaded while the event is active. Debris is one instanced draw per event. Each ring is one quad.
 - A ring reads the opaque world's color, so a frame with a ring needs [the scene copy](surface-shaders.md#read-the-scene-behind) that refraction uses. It does not bend other transparent layers, and it draws before them, so smoke covers it.
 - Debris does not collide with walls or other pieces, and the floor is horizontal. Debris that matters to gameplay belongs in the simulation, as in [the Crossing's breach](../samples/Crossing/Breach.cs).

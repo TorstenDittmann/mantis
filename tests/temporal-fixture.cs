@@ -12,13 +12,14 @@ using Mantis.Native;
 
 namespace Mantis.Probe;
 
-// One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead.
+// One frame of the study. A null feedback draws without temporal anti-aliasing. A yaw draws the tower instead, and with
+// a sky, that stands in a box of sky with a crowd behind the camera.
 internal sealed record Shot(string Name, float? Feedback, float CameraX, float CameraY, float BoxX, float LeafX,
-    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw);
+    float Wave, int CameraShot, bool Reset, int Width, int Height, bool Motion, float? Yaw, bool Sky);
 internal sealed record Study(Shot[] Shots);
 internal sealed record Probe(string Kind, int X, int Y, float[] Expected);
 internal sealed record Report(string Name, int Frame, int Resets, string? Reason, string Status, Probe[] Probes,
-    float[]? Measured);
+    float[]? Measured, long Triangles);
 
 [JsonSerializable(typeof(Study))]
 [JsonSerializable(typeof(Report))]
@@ -39,6 +40,7 @@ internal static partial class Program
     };
     // A tower against an empty background, which no surface covers in the motion pass.
     private static readonly Scene Tower = new() { ClearColor = new(.25f, .45f, .8f, 1), HdrExposure = 0 };
+    private static readonly Scene Outdoors = new() { ClearColor = new(0, 0, 0, 1) };
     private static readonly DynamicInstances Box = new(1);
     private static Mesh _wavy = null!;
     private static Vertex[] _wavyRest = null!;
@@ -110,6 +112,12 @@ internal static partial class Program
         Tower.Lighting = World.Lighting;
         Tower.Batches.Add(new(Quad(-.4f, .4f, -5, 5, Glow(.05f, .03f, .02f)), [new(Matrix4x4.Identity, Vector4.One)])
             { Passes = RenderPass.Color });
+        Outdoors.Lighting = World.Lighting;
+        Outdoors.Batches.AddRange(Tower.Batches);
+        Outdoors.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Surface = Surface.Sky },
+            [new(Matrix4x4.CreateScale(40), Vector4.One)]) { Passes = RenderPass.Color });
+        Outdoors.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = Glow(1, 0, 0) }, [.. Enumerable.Range(0, 500).Select(i =>
+            new Instance(Matrix4x4.CreateTranslation(i % 25 - 12, i / 25 - 10, 9), Vector4.One))]) { Passes = RenderPass.Color });
     }
 
     private static Vector3 Eye(Shot s) => new(s.CameraX, s.CameraY, 4);
@@ -130,11 +138,12 @@ internal static partial class Program
     {
         if (s.Yaw.HasValue)
         {
-            Tower.Temporal = s.Feedback is { } history ? new TemporalAntialiasing(history) : null;
-            Tower.CameraShot = s.CameraShot;
-            Tower.ViewProjection = Camera(s);
-            Tower.Lighting = Tower.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
-            return Tower;
+            var scene = s.Sky ? Outdoors : Tower;
+            scene.Temporal = s.Feedback is { } history ? new TemporalAntialiasing(history) : null;
+            scene.CameraShot = s.CameraShot;
+            scene.ViewProjection = Camera(s);
+            scene.Lighting = scene.Lighting!.Value with { EyeTime = new(Eye(s), 0) };
+            return scene;
         }
         World.Temporal = s.Feedback is { } feedback ? new TemporalAntialiasing(feedback) : null;
         World.CameraShot = s.CameraShot;
@@ -179,7 +188,7 @@ internal static partial class Program
             foreach (var (side, up) in new[] { (-.5f, .3f), (.5f, -.3f) })
             {
                 var far = new Vector3(MathF.Sin(yaw + side), up, -MathF.Cos(yaw + side)) * 1e6f;
-                Point("background", Eye(s) + far, Eye(previous) + far);
+                Point(s.Sky ? "sky" : "background", Eye(s) + far, Eye(previous) + far);
             }
             return [.. probes];
         }
@@ -204,12 +213,12 @@ internal static partial class Program
         return [.. probes];
     }
 
-    private static string Describe(int index, int frame, int resets, string? reason, string status, float[]? measured)
+    private static string Describe(int index, int frame, int resets, string? reason, string status, float[]? measured, long triangles)
     {
         var shot = _study.Shots[index];
         var probes = shot.Motion && _previous != null ? Probes(shot, _previous) : [];
         _previous = shot;
-        return JsonSerializer.Serialize(new Report(shot.Name, frame, resets, reason, status, probes, measured),
+        return JsonSerializer.Serialize(new Report(shot.Name, frame, resets, reason, status, probes, measured, triangles),
             ProbeJson.Default.Report);
     }
 
@@ -223,7 +232,7 @@ internal static partial class Program
         var shot = _study.Shots[index];
         if (shot.Reset) Renderer.ResetHistory();
         Renderer.Render(Frame(shot));
-        return Describe(index, Renderer.TemporalFrame, Renderer.TemporalResets, Renderer.TemporalResetReason, "", null);
+        return Describe(index, Renderer.TemporalFrame, Renderer.TemporalResets, Renderer.TemporalResetReason, "", null, Renderer.Host.Triangles);
     }
 
     [JSExport]
@@ -255,7 +264,7 @@ internal static partial class Program
                         measured[4 * p + c] = motion[4 * (probes[p].Y * shot.Width + probes[p].X) + c];
             }
             Console.WriteLine(Describe(i, host.TemporalFrame, host.TemporalResets, host.TemporalResetReason,
-                host.TemporalStatus, measured));
+                host.TemporalStatus, measured, host.Triangles));
         }
     }
 #endif

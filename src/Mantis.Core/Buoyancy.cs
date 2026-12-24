@@ -118,12 +118,7 @@ public sealed class Buoyancy
     }
 
     /// <summary>FNV-1a over the water in the hulls and their openings.</summary>
-    public ulong Digest()
-    {
-        ulong hash = 14695981039346656037;
-        foreach (byte b in Save()) hash = (hash ^ b) * 1099511628211;
-        return hash;
-    }
+    public ulong Digest() => Fnv.Of(Save());
 
     /// <summary>The share of a body's volume below the surface, from 0 to 1.</summary>
     public float Submerged(int id) => _world.Submerged(id, this);

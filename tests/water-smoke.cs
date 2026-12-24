@@ -2,7 +2,7 @@
 // under water with the window to the sky, the waterline across the screen, rapids, and a crate, a boat and a splash. Then
 // compare the tracks of those three without graphics, at 30, 60 and 144 frames per second and in the browser.
 // Usage: dotnet run tests/water-smoke.cs -- [--out NEW_DIRECTORY]
-// CI weather: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
+// CI weather: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

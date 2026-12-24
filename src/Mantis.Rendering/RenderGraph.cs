@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace Mantis.Rendering;
 
 /// <summary>
-/// Stable IDs shared with the WebGL command decoder. Each consumes one nibble. New stages take
+/// Stable IDs that traces and saved measurements name. Each consumes one nibble. New stages take
 /// the next ID so older IDs stay unchanged. Execution order comes from the plan, not the ID.
 /// </summary>
 public enum FrameStage
@@ -409,7 +409,7 @@ public static class RenderGraph
             bool accumulate = batch.Passes == RenderPass.Accumulate;
             if (accumulate)
             {
-                if (scene.Resolve == null)
+                if (scene.Resolve == null && !scene.Debugged)
                     throw new ArgumentException("RenderPass.Accumulate requires Scene.Resolve to read the layer.");
                 if (batch.Mesh.Maps != null)
                     throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps.");

@@ -135,6 +135,18 @@ public class ActionMapTests
     }
 
     [Fact]
+    public void AKeyHeldThroughARemapWorksAgainAfterItIsPressedAgain()
+    {
+        // The player confirms a remap with a key that is bound itself, and lets go of it only after the change.
+        var input = new ActionInput(Map());
+        input.Set("Digit1", 1);
+        input.Sample();
+        input.Map = Map().Remap("KeyW", "KeyI");
+        input.Set("Digit1", 1);
+        Assert.Equal([new(input.Map.IndexOf("slot"), 1)], input.Sample().Triggers);
+    }
+
+    [Fact]
     public void NamesPlatformInputLikeTheBrowser()
     {
         Assert.Equal("KeyW", NativeControls.KeyName(Key.W));

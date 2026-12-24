@@ -147,6 +147,42 @@ public sealed class CrashReportTests : IDisposable
         Assert.False((bool)JsonNode.Parse(before.ToString())!["reproduced"]!);
     }
 
+    private sealed class Faulty(Exception fault) : Mantis.Game.Game(4)
+    {
+        public override string Title => "Faulty";
+        public override bool IsComplete => false;
+        public override Replay<GameInput> Replay { get; } = new([]);
+        public override JsonObject State => new();
+        public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => new();
+        protected override void OnReset() { }
+        protected override void OnTick(GameInput input)
+        {
+            if (Tick == 3) throw fault;
+        }
+    }
+
+    [Fact]
+    public void AFaultInTheGameSaysWhereItHappened()
+    {
+        string Explain(Exception fault, string until)
+        {
+            using var text = new StringWriter();
+            Faulty? game = null;
+            var error = Assert.ThrowsAny<Exception>(() => GameRunner.Run(["run", "--until", until], game = new(fault), () => game = new(fault), TextWriter.Null, TextWriter.Null));
+            GameRunner.Explain(error, game, text);
+            return text.ToString();
+        }
+        string text = Explain(new InvalidOperationException("No road"), "9");
+        Assert.StartsWith("No road", text);
+        Assert.Contains("System.InvalidOperationException at tick 3", text);
+        Assert.Contains("Faulty.OnTick", text);
+        // An argument the game got wrong is a fault of the game too. One on the command line is not.
+        Assert.Contains("Faulty.OnTick", Explain(new ArgumentException("Bad speed"), "9"));
+        using var plain = new StringWriter();
+        GameRunner.Explain(new ArgumentException("Expected integer for --until."), null, plain);
+        Assert.Equal("Expected integer for --until.", plain.ToString().Trim());
+    }
+
     [Fact]
     public void TheNextStartHearsAboutACrashOnce()
     {

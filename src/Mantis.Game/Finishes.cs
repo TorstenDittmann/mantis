@@ -12,14 +12,24 @@ namespace Mantis.Game;
 public static class Finishes
 {
     internal const string Folder = "Finishes/";
-    private static readonly ConcurrentDictionary<(Assembly, string), SurfaceMaps?> Cache = new();
+    private static readonly ConcurrentDictionary<(Assembly, string), (Atlas Color, Atlas Normal, Atlas Orm)?> Images = new();
+    private static readonly ConcurrentDictionary<(Assembly, string, int), SurfaceMaps?> Cache = new();
 
     /// <summary>
     /// The color, normal and occlusion-roughness-metallic maps of one finish, sampled from UV1 with
     /// repeat wrapping. Base color multiplies the vertex color, so one finish suits every tint.
     /// </summary>
     public static SurfaceMaps? Find(Assembly assembly, string id, int anisotropy = 8) =>
-        Cache.GetOrAdd((assembly, id), key =>
+        Cache.GetOrAdd((assembly, id, anisotropy), static key => Load(key.Item1, key.Item2) is not var (color, normal, orm) ? null :
+            new SurfaceMaps(
+                BaseColor: new TextureMap(color, TexCoord: 1, Anisotropy: key.Item3),
+                Normal: new TextureMap(normal, TexCoord: 1, Anisotropy: key.Item3),
+                MetallicRoughness: new TextureMap(orm, TexCoord: 1, Anisotropy: key.Item3),
+                Occlusion: new TextureMap(orm, TexCoord: 1, Anisotropy: key.Item3)));
+
+    // One set of images serves every anisotropy.
+    private static (Atlas Color, Atlas Normal, Atlas Orm)? Load(Assembly assembly, string id) =>
+        Images.GetOrAdd((assembly, id), key =>
         {
             var source = Assets.SourceOf(key.Item1);
             Atlas? Read(string suffix)
@@ -31,12 +41,7 @@ public static class Finishes
                 AssetStream.Loaded(stream, image);
                 return image;
             }
-            if (Read("color") is not { } color || Read("normal") is not { } normal || Read("orm") is not { } orm) return null;
-            return new SurfaceMaps(
-                BaseColor: new TextureMap(color, TexCoord: 1, Anisotropy: anisotropy),
-                Normal: new TextureMap(normal, TexCoord: 1, Anisotropy: anisotropy),
-                MetallicRoughness: new TextureMap(orm, TexCoord: 1, Anisotropy: anisotropy),
-                Occlusion: new TextureMap(orm, TexCoord: 1, Anisotropy: anisotropy));
+            return Read("color") is { } color && Read("normal") is { } normal && Read("orm") is { } orm ? (color, normal, orm) : null;
         });
 
     /// <summary>
