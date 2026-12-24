@@ -1,6 +1,6 @@
 # Mantis website
 
-SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders the home page, the showcase, two game pages and five scene pages into `build/`. Existing `.html` links work on a plain file server.
+SvelteKit, Svelte 5 and strict TypeScript. The static adapter prerenders every page into `build/`: the home page, features, the showcase, get started, open source, one page for each guide in `docs/`, two game pages and five scene pages. Existing `.html` links work on a plain file server.
 
 ## Develop
 
@@ -13,6 +13,10 @@ bun run dev
 ```
 
 A clean checkout has every still and clip on the home page. The game pages and the scene pages show pictures when their players have not been exported. The Bun scripts run `prepare.mjs` to copy the license, credits and fallback poster and detect the exported players. Restart the dev server after exporting one.
+
+## Pages
+
+The pages under `src/routes/(site)` share the light design in [site.css](src/site.css), where every rule sits inside `.mk`. Their features, samples, releases and install steps come from [site.ts](src/lib/site.ts). Pictures are in `static/images/site/` as `NAME.webp` and `NAME-small.webp`, and clips are in `static/previews/`. The guide pages are rendered from the Markdown files in `../docs/` by [guides.ts](src/lib/server/guides.ts) when the site is built, in the order of `docs/README.md`. The player pages under `src/routes/(play)` keep the dark design in [app.css](src/app.css).
 
 ## Generate the full site
 
