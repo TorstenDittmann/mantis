@@ -13,21 +13,24 @@ internal sealed class SeaLook(Sea sea)
     public IEnumerable<float> Load(World world)
     {
         _cakes.Clear(); _brash.Clear(); BoatLook.Load(); yield return .1f;
-        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 24 == 0) yield return .3f * n / sea.Floes.Count; }
+        int n = 0; foreach (var floe in sea.Floes.ToArray()) { var cake = new Cake(floe); cake.Made[0] = Make(floe, 0); cake.Made[1] = Make(floe, 1); _cakes.Add(cake); if (++n % 2 == 0) yield return .3f * n / sea.Floes.Count; }
         for (int k = 0; k < 5; k++)
         {
             var rim = new Vector2[11]; for (int i = 0; i < 11; i++) { float a = -i * MathF.Tau / 11 - .15f * SeededNoise.At(i, k, 1, 5), r = 5.2f + 2.4f * SeededNoise.At(i, k, 2, 5); rim[i] = new(MathF.Cos(a) * r, MathF.Sin(a) * r); }
-            var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe); one = new(); FloeShape.Speck(one, rim, 1.2f, (uint)k + 7); _far[k + 5] = one.Build(Looks.Floe); (_pack[k], _pack[k + 5]) = Pack(k);
+            var one = new Shape(); FloeShape.Add(one, rim, 1.2f, (uint)k + 7, 0); _far[k] = one.Build(Looks.Floe); one = new(); FloeShape.Speck(one, rim, 1.2f, (uint)k + 7); _far[k + 5] = one.Build(Looks.Floe); (_pack[k], _pack[k + 5]) = Pack(k); yield return .3f + .02f * k;
         }
-        yield return .4f;
-        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); }
+        for (int k = 0; k < 4; k++) { var bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 1, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _bits[k] = bit.Build(Looks.Floe); bit = new Shape(); FloeShape.Chunk(bit, new(.5f, .30f, .42f), (uint)k * 31 + 3, 3, new(k == 0 ? .1f : .5f, k == 0 ? .5f : .1f, .5f, 1)); _close[k] = bit.Build(Looks.Floe); var crumb = new Shape(); FloeShape.Chunk(crumb, new(.62f, .25f, .46f), (uint)k * 17 + 5, 0, new(k < 2 ? .5f : .1f, .05f + .1f * k, .4f, 1), .09f); _crumb[k] = crumb.Build(Looks.Floe); yield return .4f + .02f * k; }
         // Brash lies where floes grind on each other.
-        for (int j = 0; j < 460; j++) for (int i = 0; i < 260; i++)
+        for (int j = 0; j < 460; j++)
         {
-            float x = -86 + (i + SeededNoise.At(i, j, 1, 91)) * .72f, z = -30 + (j + SeededNoise.At(i, j, 2, 91)) * .72f; if (SeededNoise.At(i, j, 3, 91) > .5f * MathF.Pow(SeededNoise.Value(new Vector2(x, z) / 7, 92), 2.2f)) continue; var (far, half, _) = South.Find(x, z); if (far > 76 || far < half * .55f) continue;
-            var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
+            if (j % 20 == 19) yield return .48f + .1f * j / 460;
+            for (int i = 0; i < 260; i++)
+            {
+                float x = -86 + (i + SeededNoise.At(i, j, 1, 91)) * .72f, z = -30 + (j + SeededNoise.At(i, j, 2, 91)) * .72f; if (SeededNoise.At(i, j, 3, 91) > .5f * MathF.Pow(SeededNoise.Value(new Vector2(x, z) / 7, 92), 2.2f)) continue; var (far, half, _) = South.Find(x, z); if (far > 76 || far < half * .55f) continue;
+                var at = new Vector3(x, 0, z); float gap = 99; foreach (var floe in sea.Floes) gap = MathF.Min(gap, Sea.Gap(floe, at)); if (gap is < .05f or > 1.6f) continue; float s = SeededNoise.At(i, j, 4, 91); _brash.Add((at, .16f + .75f * s * s * MathF.Min(1, gap), SeededNoise.At(i, j, 5, 91) * MathF.Tau, (int)(SeededNoise.At(i, j, 6, 91) * 4)));
+            }
         }
-        yield return .5f;
+        yield return .58f;
         var deep = new Shape(); deep.Lump(default, new(1, 1, 1), 9, .10f, 20, 14); _below = deep.Build(Looks.Tar); _eye = Geometry.Hull(ConvexHull.Ellipsoid(Vector3.One), new PbrMaterial(new(.1f, .3f, .2f, 1), 0, .3f, new Vector3(1.3f, 5.5f, 2.8f))); deep = new(); deep.Quad(new(-9000, -16, 9000), new(9000, -16, 9000), new(9000, -16, -9000), new(-9000, -16, -9000)); _bed = deep.Build(Looks.Tar); _water = new(sea.Water) { Distance = 9000, Sea = new WaterLook(new(.42f, .125f, .085f), new(.0035f, .0155f, .0225f), .035f, .3f, .25f, .8f) }; yield return .6f;
     }
 
