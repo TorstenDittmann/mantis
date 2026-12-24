@@ -60,10 +60,10 @@ internal sealed class ElderPose
     public readonly float[] ArmLeft = [1, 1, 1, 1, 1], EyeLeft = [1, 1, 1, 1, 1];
 
     /// <summary>How high the ground is, and the table it lies on if there is one. Branches and tendrils lie down on them instead of going through.</summary>
-    public float Ground = float.NegativeInfinity; public bool Board;
+    public float Ground = float.NegativeInfinity, Board;
     private Quaternion Rest(Vector3 from, Quaternion q, float far, float thick)
     {
-        var way = Vector3.Transform(Vector3.UnitY, q); var end = from + way * far; float top = Ground; if (Board && Abs(end.X) < .46f && Abs(end.Z + .05f) < 1 && from.Y > .97f) top = 1; top += thick; if (end.Y >= top) return q;
+        var way = Vector3.Transform(Vector3.UnitY, q); var end = from + way * far; float top = Ground; if (Board > 0 && Abs(end.X) < .46f && Abs(end.Z + .05f) < 1 && from.Y > Board - .03f) top = Board; top += thick; if (end.Y >= top) return q;
         // It turns only as far as it must, and keeps its length by reaching farther along the ground.
         float up = Math.Clamp((top - from.Y) / far, -1, 1), wide = Sqrt(way.X * way.X + way.Z * way.Z); var flat = wide > .05f ? new Vector3(way.X, 0, way.Z) / wide : Vector3.Normalize(Vector3.Transform(Vector3.UnitX, q) * new Vector3(1, 0, 1) + new Vector3(1e-4f, 0, 0)); return Toward(q, flat * Sqrt(1 - up * up) + new Vector3(0, up, 0), PI);
     }

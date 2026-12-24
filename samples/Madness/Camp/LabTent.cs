@@ -15,7 +15,7 @@ internal static class LabTent
     public static readonly Vector3 Lantern = new(0, 2.32f, .15f), Bench = new(-.42f, 1.02f, -2.56f), Fire = new(-1.40f, .42f, 2.02f);
 
     /// <summary>The table is this much lower than others, because what lies on it is so high.</summary>
-    public const float Low = .37f;
+    public const float Low = .37f, Top = 1 - Low;
 
     private static Matrix4x4 At(float x, float y, float z, float turn = 0, float pitch = 0, float roll = 0) => Matrix4x4.CreateFromYawPitchRoll(turn, pitch, roll) * Matrix4x4.CreateTranslation(x, y, z);
     private static float Hash(int a, int b = 0) => Maker.Hash(a, b);
