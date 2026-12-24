@@ -32,7 +32,7 @@ Parallel.For(0, d, j =>
         float bed = 260 + 60 * Rough(x / 9000, z / 9000, 2, 40), tilt = h + x * .03f + 220 * Rough(x / 4200, z / 4200, 3, 41), at = tilt / bed, step = MathF.Floor(at), part = at - step; float hard = .28f * Smooth(500, 1500, h - floor);
         h += ((step + Smooth(.18f, .82f, part)) * bed - tilt) * hard;
         // The trough of the glacier through the pass.
-        var (away, bedY, half, left) = Trough(x, z); float wide = MathF.Max(0, away - half - 120 * Rough(x / 1500, z / 1500, 3, 42)) / 520, wallY = bedY + 9 * Rough(x / 300, z / 300, 3, 43) + 900 * wide * wide; h = SoftLeast(h, wallY, 90); h = float.Lerp(h, MathF.Max(h, bedY + 9 * Rough(x / 300, z / 300, 3, 43)), Smooth(half + 260, half - 60, away));
+        var (away, bedY, half, left) = Trough(x, z); float wide = MathF.Max(0, away - half - 120 * Rough(x / 1500, z / 1500, 3, 42)) / 520, wallY = bedY + 9 * Rough(x / 300, z / 300, 3, 43) + 900 * wide * wide; h = SoftLeast(h, wallY, 90); h = float.Lerp(h, MathF.Max(h, bedY + 9 * Rough(x / 300, z / 300, 3, 43)), Smooth(half + 260, half - 60, away) * Smooth(-15800, -19000, z));
         // Nothing beside the pass is lower than the pass.
         h = MathF.Max(h, float.Lerp(h, bedY + MathF.Max(0, away - half) * .4f + 60 * Rough(x / 240, z / 240, 4, 46), Smooth(1900, 700, MathF.Abs(z - GapZ - 100)) * Smooth(3200, 1800, away)));
         // The left wall of the pass is a sheer cliff.
