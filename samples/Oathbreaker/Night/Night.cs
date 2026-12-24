@@ -22,6 +22,7 @@ internal sealed class Night
     private readonly Snowfall _snow;
     private readonly Mist _mist;
     private readonly Shade _shade = new();
+    private readonly Storm _storm = new();
     private WindField _wind = WindField.Steady(default, 0, 0);
 
 
@@ -77,7 +78,7 @@ internal sealed class Night
         return false;
     }
 
-    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); }
+    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); _storm.Reset(); }
 
     /// <summary>The wind that somebody who stands here feels in a tick.</summary>
     public static WindField Air(Vector3 feet, int tick) { var mood = Mood.At(feet + new Vector3(0, 1.6f, 0)); return WindField.Steady(mood.Wind, mood.Gusts, tick / 60.0); }
@@ -86,7 +87,7 @@ internal sealed class Night
     public void Tick(World world)
     {
         var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = Air(world.Hero.Feet, world.Tick);
-        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world);
+        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world); _storm.Tick(world);
     }
 
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
@@ -104,6 +105,7 @@ internal sealed class Night
         Belfry(sight, scene.SunLight);
         Snowlight(sight, scene.SunLight * (24 * (1 - Skies.Smooth(0, .3f, world.Dawn.Up))));
         scene.LocalLights = [.. sight.Lights];
+        _storm.Draw(scene, sight);
         scene.SortTransparent(sight.Eye);
     }
 
@@ -193,7 +195,9 @@ internal sealed class Night
         // Clouds pass before the moon.
         float veil = Noise(time * .055f) * .65f + Noise(time * .13f + 40) * .35f; if (up <= 0) mood = mood with { Moon = mood.Moon * (1.06f - .42f * Skies.Smooth(.48f, .80f, veil)) };
         scene.HdrExposure = mood.Exposure;
-        scene.SunLight = mood.Moon * open; (scene.Globals ??= MantisProject.Finish.Shared())["panelight"] = new(open, 0, 0, 0);
+        // Lightning is seen through every window, and under a roof its light comes in the way that the moon's does.
+        float flash = _storm.Flash(sight.Tick); if (Sheltered(sight.Eye)) mood = mood with { Moon = mood.Moon * (1 + 2 * flash) };
+        scene.SunLight = mood.Moon * open; (scene.Globals ??= MantisProject.Finish.Shared())["panelight"] = new(open, flash, 0, 0);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toKey, 60), new(sight.Eye, time), new(toKey, 1), default, default);
         // The moon stands low and the castle tall, so casters reach far.
         // What the picture may cost is the player's choice. The light and what one can see through it stay the same.
@@ -223,7 +227,7 @@ internal sealed class Night
         float smear = MathF.Max(.42f * _effects.Jolt, world.Staged != null ? .4f : 0); scene.MotionBlur = plain || Still || smear <= 0 ? null : new MotionBlur(smear);
         scene.Bloom = new Bloom(1.05f, .42f, .74f, .55f);
         scene.Grading = new ColorGrading(mood.Warmth, 0, mood.Contrast, mood.Saturation) { Lift = new(.002f, .004f, .010f) };
-        scene.Temporal = Still ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
+        scene.Temporal = Still || world.Settings.Edges != 0 ? null : new TemporalAntialiasing(.9f) { ShareDepth = true };
         // Wounds close in from the rim, faster than the heart can calm down, and near death the color drains away.
         float low = 1 - Skies.Smooth(.12f, .42f, world.Hero.Health / world.Hero.HealthMost), beat = MathF.Pow(.5f + .5f * MathF.Sin(time * 7.2f), 3) * low;
         if (up > 0 && !world.Hero.Alive) low = 0;

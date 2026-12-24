@@ -64,6 +64,7 @@ internal static class Studio
     {
         if (Cues.Length == 0 || world.Tick < 20 || (world.Tick - 20) % 60 != 0) return;
         string name = Cues[(world.Tick - 20) / 60 % Cues.Length]; var hero = world.Hero; var ahead = new Vector3(MathF.Sin(hero.Yaw), 0, MathF.Cos(hero.Yaw));
+        if (name == "lightning") { world.Say(name, Storm.Over(Stage ?? "")); return; }
         world.Say(name, hero.Feet + ahead * 1.2f + new Vector3(0, name is "land" or "fall" or "step" or "ash" ? 0 : 1.2f, 0), Vector3.Cross(Vector3.UnitY, ahead), 1, name is "step" ? "hero" : "foe");
     }
 

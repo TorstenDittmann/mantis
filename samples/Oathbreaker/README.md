@@ -19,7 +19,7 @@ A third-person sword fighting game of 10 to 20 minutes. Transylvania, 1476: a kn
 | F | Y | Use, rest, read |
 | Esc or Tab | Start | Pause |
 
-A brazier fills your health and flasks. After a death you go on from the last fire, the last new place or the last fight you won, and the blows on that stretch lose an eighth of their force each time. The settings change the sound, the subtitles and the detail of the picture.
+A brazier fills your health and flasks. After a death you go on from the last fire, the last new place or the last fight you won, and the blows on that stretch lose an eighth of their force each time. The settings change the sound, the subtitles, the detail of the picture, how its edges are smoothed, and whether an HDR screen gets brighter highlights. "Take a picture" in the pause menu lets you fly around the scene while it stands still. Take the picture with your computer's own key for it: the list of buttons goes by itself.
 
 From the repository root, play in a native window.
 
@@ -57,6 +57,7 @@ The [shared design](DESIGN.md) has the story, the look, the level and the folder
 
 - [Kind.cs](Fight/Kind.cs) describes a fighter: every move tick by tick, what cancels into what, and where a blade reaches. The player and the foes follow the same rules.
 - [Clash.cs](Fight/Clash.cs) finds what a blade meets on its way between two ticks: a body, and which bone of it, or a wall.
+- [Chambers.cs](Chambers.cs) lists the rooms and openings of the castle. The player and the vampires hear by the same list, so an open door or a stair carries a fight on, and a shut door muffles it. `dotnet run samples/Oathbreaker/Art/foes/ears.cs` prints how much.
 - [Ruin.cs](Inside/Ruin.cs) breaks the pillars and brings the vault down. Every piece of rubble is solid afterwards.
 - [Tale.cs](Story/Tale.cs) carries the story from stage to stage, with cutscenes, checkpoints and the save.
 - [Mood.cs](Night/Mood.cs) lights each room, and [Shade.cs](Night/Shade.cs) draws the shadow of the lord, which moves before he does.
