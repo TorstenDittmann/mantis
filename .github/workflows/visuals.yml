@@ -215,6 +215,14 @@ jobs:
         run: |
           dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- down-brisk
           dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- up-brisk .95 3
+      - name: Prepare Hush, play its recorded night, check its rules, and check that it moves smoothly between ticks and starts in any order
+        if: matrix.shard == 'motion'
+        run: |
+          dotnet run samples/Hush/Art/forge.cs -- samples/Hush/Art
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Hush
+          dotnet run tests/hush-smoke.cs -- --headless
+          dotnet run tests/smooth-motion-smoke.cs -- Hush
+          dotnet run -c Release samples/Hush/Art/starts.cs
       - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
         if: matrix.shard == 'motion'
         run: dotnet run tests/impacts-smoke.cs

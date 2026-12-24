@@ -83,6 +83,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Cutting and breaking solids | [Cutting guide](cutting.md), `BreakablesTests`, `StructureTests` and `dotnet run tests/cutting-smoke.cs` for the same bits in the browser |
 | Vehicles | [Vehicle guide](physics.md#drive-a-vehicle), `VehicleTests`, the Overland block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/overland-smoke.cs` |
 | The Bridge Wakes or Spanbreaker | `dotnet run tests/bridge-wakes.cs` and `dotnet run tests/spanbreaker-smoke.cs`. The race compiles the film's source. |
+| Hush | `dotnet run tests/hush-smoke.cs`, `dotnet run samples/Hush/Art/looks.cs` and `dotnet run samples/Hush/Art/pilot.cs -- all 16` |
 | Navigation meshes or crowds | [Navigation guide](navigation.md), `NavMeshTests`, `NavLinkTests`, the Shortcut block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/physics-web-smoke.cs` |
 | Generated levels | [Level guide](levels.md), `LevelTests` and `dotnet run tests/levels-smoke.cs` for the same levels in the browser, and `dotnet run tests/castellan-smoke.cs`. `SeedsKeepTheirLevels` fails when a seed gives another level, because games save seeds. |
 | Street traffic | [Traffic guide](traffic.md), `TrafficTests`, the Crosstown block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/crosstown-smoke.cs` |
