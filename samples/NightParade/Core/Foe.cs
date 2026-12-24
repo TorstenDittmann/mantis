@@ -19,6 +19,8 @@ internal abstract class Foe(int bones)
     public abstract bool Here { get; }
     /// <summary>It cannot answer for a moment, so every blow bites deeper.</summary>
     public virtual bool Open => false;
+    /// <summary>There is bone right under the skin, so a blade sticks in it for a moment.</summary>
+    public virtual bool Hard(int part) => false;
     /// <summary>It wants to fight. Dog, music and the blade's rest position follow this.</summary>
     public virtual bool Hostile => Here;
     public virtual Vector3 Head => Body[0].B;

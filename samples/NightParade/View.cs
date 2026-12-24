@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
     {
         private static readonly Scene Scene = new()
         {
-            SunShadows = new SunShadows { Distance = 110 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing(), Bloom = new Bloom(1.2f, .25f)
+            SunShadows = new SunShadows { Distance = 110 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing(), Bloom = new Bloom(1.2f, .25f), MotionBlur = new MotionBlur(.35f)
         };
         private readonly Canvas _canvas = new(Scene);
         private readonly Air _air = new();
@@ -36,7 +36,7 @@ public sealed partial class ProjectGame
             if (title) { eyes = Ground.On(new(5.5f, 0, 9), 1.5f); yaw = .55f + .02f * MathF.Sin(time * .2f); pitch = -.02f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             float hurt = MathF.Max(0, 1 - h.SinceHurt / 24f);
-            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, hurt * .05f * MathF.Sin(h.SinceHurt * .7f)), blend);
+            var pose = game.Shaking.Apply(new(eyes, eyes + ahead, title ? .95f : 1.22f, hurt * .05f * MathF.Sin(h.SinceHurt * .7f) + Arms.Roll(h, blend)), blend);
             if (h.Act == Act.Down) pose = pose with { Roll = MathF.Min(1, h.Ticks / 30f) * .9f };
             bool studio = Show.Eye != null || Show.Thing != null;
             if (Show.Eye is { } own) pose = new(own.Eye, own.Target, own.Degrees * MathF.PI / 180);
@@ -64,6 +64,7 @@ public sealed partial class ProjectGame
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);
             }
+            Blood.Draw(_canvas, game);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
             _air.Finish(_canvas, game);
             _canvas.End(); _air.Cover(_canvas);
@@ -75,9 +76,9 @@ public sealed partial class ProjectGame
         private void Lamp(Vector3 feet, Vector3 front, Vector3 right, float time)
         {
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
-            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .9f, new Vector3(1, .85f, .6f) * (.7f - game.Hunter.SinceParry * .11f), 5));
+            if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .6f, new Vector3(1, .78f, .5f) * (.09f - game.Hunter.SinceParry * .014f), 6) with { Scatter = .25f });
             if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .95f, 0) - right * .62f + new Vector3(front.X, 0, front.Z) * .1f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
+            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .80f, 0) - right * .70f - new Vector3(front.X, 0, front.Z) * .25f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
         }
 
         /// <summary>What belongs to the first hunt.</summary>
