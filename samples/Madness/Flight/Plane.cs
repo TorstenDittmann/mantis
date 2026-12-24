@@ -97,7 +97,8 @@ internal sealed class Plane(Airfoil wing, Aloft air)
         var spin = Spin; float bankNow = MathF.Sqrt(MathF.Max(0, 1 - right.Y * right.Y)), climb = Speed > 5 ? Math.Clamp(wind.Y / MathF.Max(5, Exact.Length(wind)), -.9f, .9f) : 0;
         // Hands off, it keeps its way. A pull asks for up to nearly two weights.
         float hold = MathF.Sqrt(1 - climb * climb) / MathF.Max(.42f, MathF.Abs(up.Y)), want = (up.Y < 0 ? .3f : hold) + (Pull > 0 ? Pull * 1.0f : Pull * .9f), most = float.Lerp(.140f, edge * 1.12f, Math.Clamp(Pull, 0, 1));
-        float aim = Math.Clamp(Airfoil.Angle(want / MathF.Max(.12f, press)), -.16f, most), path = Speed > 8 ? (Exact.Dot(force, up) - G * up.Y) / Speed : 0, torn = Stalled ? .35f : 1;
+        float aim = Math.Clamp(Airfoil.Angle(want / MathF.Max(.12f, press)), -.16f, most), path = Speed > 8 ? (Exact.Dot(force, up) - G * up.Y) / Speed : 0; if (Grounded) path = MathF.Max(0, path); // The snow carries it.
+        float torn = Stalled ? .35f : 1;
         spin.X += ((press * 14 * (aim - angle)) * Obeys + 4.2f * grip * (path - spin.X) - (Stalled ? 1.1f : 0)) * dt;
         float bank = (float)Aloft.Arc(-right.Y, bankNow), over = Bank * .98f - (up.Y < 0 ? MathF.CopySign(1.4f, bank) : bank), roll = Math.Clamp(over * 1.5f, -.75f, .75f) * MathF.Min(1.1f, grip) * torn * Obeys * (1 - .72f * Soft);
         spin.Z += (2.6f * MathF.Min(1.2f, grip) + .2f) * (-roll - spin.Z) * dt;

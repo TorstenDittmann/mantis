@@ -10,7 +10,7 @@ double every = args.Length > 1 ? double.Parse(args[1], System.Globalization.Cult
 var world = new World(); var journey = new Journey(world); journey.Reset(args[0]); bool middle = args.Length > 2 && args[2] == "middle"; int falls = 0; int number = world.Chapter.Number; float least = 9, most = -9, low = 9999, knock = 0; string beat = "";
 for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey.Phase is Phase.Play or Phase.Fallen; tick++)
 {
-    if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = MantisProject.Range.Gap; if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
+    if (middle && world.Beat.Name == "gap" && world.Role is Fly low1 && world.Tick % 60 == 0) { var gap = default(System.Numerics.Vector3); if (low1.At.Z > gap.Z + 1200) low1.Send(world, low1.At, gap + new System.Numerics.Vector3(80, 170, 1000), gap + new System.Numerics.Vector3(80, 170, -1500)); }
     world.Cues.Clear(); var fly = world.Role as Fly; journey.Tick(none && fly != null ? default : journey.Guide());
     foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name == "plate") Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost}"); if (falls > 3) break; }
