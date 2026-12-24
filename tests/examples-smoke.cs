@@ -400,9 +400,15 @@ return await Check.Run(() =>
         Check.Equal("70:whoosh 77:cut 118:land 340:whoosh 347:cut 347:boom 466:land", Timeline(frames));
         Check.That((double)State(frames, 80)["time"]!["rate"]! == 1 && (double)State(frames, 400)["time"]!["rate"]! < .2, "Haymaker");
     }
+    {
+        // tests/marble-run-smoke.cs opens the gate at other ticks and compares every tick with the browser.
+        var (_, frames) = Replay("MarbleRun", 1913);
+        Check.Equal("61:open 865:stairs 1394:finished 1673:finished", string.Join(" ", Timeline(frames).Split(' ')
+            .GroupBy(e => e[(e.IndexOf(':') + 1)..]).SelectMany(g => g.Key == "finished" ? new[] { g.First(), g.Last() } : g.Key == "dropped" ? [] : [g.First()])));
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "MarbleRun" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -414,7 +420,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Marble Run and the Drillyard drill.");
     return Task.CompletedTask;
 });
 

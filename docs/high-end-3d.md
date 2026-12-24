@@ -159,6 +159,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
+[Marble Run](../samples/MarbleRun) is the reference for [shapes and curves](shapes.md). One set of solids gives both the picture and the colliders of a whole marble track.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.
