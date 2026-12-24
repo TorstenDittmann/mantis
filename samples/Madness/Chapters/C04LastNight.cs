@@ -50,7 +50,9 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         w.Blow(w.Air with { Wind = new(26, 14), Gusts = 1, Drift = 1, Snow = .9f, Cloud = 1, SunHeight = 4 }, 20); w.Play("dread", .9f); w.Speak(Lines04.Quiet); yield return w.After(6); w.Say("howl", w.Level.On(34, 14), default, 2); w.Speak(Lines04.Barking); w.Arms.Give(Weapon.Rifle, 15); w.Arms.Give(Weapon.Flare, 3); var corral = w.Level.On(30, 9); w.Aim("See to the dogs", corral); yield return w.Near(corral, 4);
         foreach (var dog in w.Beings.OfType<Dog>()) dog.Go(6, w.Level.On(90, 60)); w.Say("tear", corral, default, 2); w.Speak(Lines04.Empty); var tent = w.Level.On(-10, -18); w.Aim("Get back to the tent", tent); yield return w.Near(tent, 5);
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
-        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
+        w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); foreach (var lit in new[] { Plan.Lab, Plan.Mess }) w.Fray.Glows.Add(w.Level.On(lit.X, lit.Z));
+        // The first comes alone, crosses the light of the tents and counts the shots. Then two more, whether it lives or not.
+        if (kin.Length > 0) { kin[0].Attack(5.5f); kin[0].Fight.Duel = true; yield return () => !kin[0].Foe || kin[0].Fight.Beaten; yield return w.After(4); } for (int i = 1; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
         yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
     }
 }
