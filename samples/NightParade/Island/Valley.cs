@@ -54,6 +54,16 @@ internal static class Valley
 
     private static float Smooth(float a, float b, float at) => Easing.Smooth((at - a) / (b - a));
 
+    /// <summary>Where the middle of the stream runs, and how far a point is from its water.</summary>
+    public static float Stream(float x) => StreamZ + (SeededNoise.Value(new Vector2(x / 14, 3), 8) - .5f) * 5;
+    public static float Water(float x, float z) => x is > Sink and < Spring ? MathF.Max(0, MathF.Abs(z - Stream(x)) - 1.7f - Wide(x)) : 99;
+    /// <summary>How much wider than usual the stream is on each side.</summary>
+    public static float Wide(float x) => 1.5f * (SeededNoise.Value(new Vector2(x / 7, 9), 17) - .45f) * (1 - Smooth(7, 2, MathF.Abs(x - Ledge))) + 1.5f * Smooth(5, 1, MathF.Abs(x - Ledge + 4));
+    /// <summary>The stream comes out of a gorge in the east, falls over a ledge, crosses the way and goes under a heap of rocks in the west.</summary>
+    public const float Sink = -58, Ledge = 47, Spring = 100;
+    /// <summary>How high the water stands.</summary>
+    public static float Level(float x) => 1.75f + .016f * x + (x > Ledge ? 5.5f + .03f * (x - Ledge) : 0);
+
     public static float Shape(float x, float z)
     {
         var p = new Vector3(x, 0, z);
@@ -62,8 +72,18 @@ internal static class Valley
         float calm = Smooth(9, 22, Far(p, Litter)) * Smooth(14, 24, Far(p, Den)) * (.45f + .55f * Smooth(2, 9, off));
         // The valley climbs to the den and its sides are too steep to walk.
         float h = hills * calm - z * .055f + Smooth(30, 62, off) * 34;
-        float bank = MathF.Abs(z - StreamZ - (SeededNoise.Value(new Vector2(x / 14, 3), 8) - .5f) * 5);
-        h -= (1 - Smooth(1.8f, 5.5f, bank)) * 1.3f;
+        float bank = MathF.Abs(z - Stream(x));
+        if (x is > Sink - 12 and < Spring + 12 && bank < 34)
+        {
+            // Far from the way it has cut a gorge into the rock that nobody climbs. Nobody gets past its ends either.
+            float water = Level(x), here = MathF.Min(Smooth(Sink - 12, Sink - 3, x), Smooth(Spring + 12, Spring, x)), rough = SeededNoise.Value(new Vector2(x / 3.1f, z / 3.1f), 14) - .5f;
+            // Now it is narrow and quick, now wide.
+            bank -= Wide(x);
+            float cut = MathF.Min(h, water + .5f + MathF.Max(0, bank - 2.6f + rough * 1.6f) * Mix(1.35f, 2.3f, Smooth(20, 34, off)));
+            cut = MathF.Max(cut, water + .35f * (1 - Smooth(4, 8, bank)) - .2f - 3 * Smooth(4, 10, bank));
+            cut = Mix(water - .42f + .16f * rough, cut, Smooth(1.2f, 2.9f, bank));
+            h = Mix(h, cut, here);
+        }
         return h;
     }
 
@@ -81,6 +101,10 @@ internal static class Valley
         }
         Add(Den.X - 5.2f, Den.Z - 3, 1.1f, 1.7f, Pillar.Boulder); Add(Den.X + 6, Den.Z + 2, 1, 1.5f, Pillar.Boulder);
         Add(Cave.X - 4.4f, Cave.Z + 1, 2.4f, 6, Pillar.Boulder); Add(Cave.X + 4.4f, Cave.Z + 1, 2.4f, 6, Pillar.Boulder); Add(Cave.X, Cave.Z - 5, 4, 7, Pillar.Boulder);
+        // The heap under which the stream disappears.
+        foreach (var (x, z, r, tall) in ((float, float, float, float)[])[(-57, 0, 2.4f, 3.4f), (-54.5f, -2.6f, 1.6f, 2.2f), (-54, 2.4f, 1.8f, 2.6f), (-51.5f, .6f, 1.1f, 1.3f), (-60, 1.5f, 2.8f, 5),
+                     // Beside the ledge.
+                     (46.8f, -3.7f, 1.7f, 2.5f), (47.2f, 3.9f, 1.9f, 3.1f), (44.6f, -4.3f, 1.1f, 1.4f), (43.4f, 4.6f, 1.2f, 1.3f), (45.6f, 1.1f, .6f, .9f), (49.6f, -2.9f, 1.3f, 2.2f), (45.4f, 2.5f, .7f, .8f)]) Add(x, Stream(x) + z, r, tall, Pillar.Boulder);
         Add(DeadEnd.X - 1.4f, DeadEnd.Z - .8f, .8f, 24, Pillar.Trunk);
         Add(Camp.X + 2.5f, Camp.Z - 1.5f, .12f, 2, Pillar.Post); Add(Camp.X - .5f, Camp.Z - 2.6f, .12f, 2, Pillar.Post);
         return [.. all];

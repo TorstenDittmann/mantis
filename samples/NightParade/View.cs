@@ -16,7 +16,7 @@ public sealed partial class ProjectGame
     {
         private static readonly Scene Scene = new()
         {
-            SunShadows = new SunShadows { Distance = 110 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing(), Bloom = new Bloom(1.2f, .25f), MotionBlur = new MotionBlur(.35f)
+            SunShadows = new SunShadows { Distance = 110, CasterReach = 90, Resolution = 2048 }, AmbientOcclusion = new AmbientOcclusion(.6f, 1), Temporal = new TemporalAntialiasing { ShareDepth = true }, Bloom = new Bloom(1.2f, .25f), Reflections = new ScreenReflections(), MotionBlur = new MotionBlur(.35f)
         };
         private readonly Canvas _canvas = new(Scene);
         private readonly bool _sculpting = Great.ApeLook.Warm();
@@ -68,6 +68,7 @@ public sealed partial class ProjectGame
             }
             Blood.Draw(_canvas, game);
             if (game.Dog.Mood != Dogs.Away) DogShape.Draw(_canvas, game.Dog);
+            _land.Pour(_canvas, game);
             _air.Finish(_canvas, game);
             _canvas.End();
             if (game.Chapter == Chapter.Free) Yokai.MillersDaughter.DrawPond(game, _canvas);
