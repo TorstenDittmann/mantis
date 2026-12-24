@@ -55,7 +55,7 @@ internal sealed class Haul(Vector3[] way) : Role
     public override void Tick(World world, in PlayerCommand command)
     {
         var hero = world.Hero; Turn(world, command); if (_voice > 0) _voice--; if (_burns > 0) _burns--; float dt = World.Dt; bool holds = (command.Held & PlayerButtons.Interact) != 0, pressed = (command.Pressed & PlayerButtons.Interact) != 0;
-        if (!Moved && Share > .5f) { Moved = true; Shift = -1; _swing -= .9f; Lash -= .12f; world.Say("creak", Load(1), default, 1, "load"); world.Speak(Lines04.Moved); }
+        if (!Moved && Share > .5f) { Moved = true; Shift = -1; _swing -= .9f; Lash -= .12f; world.Say("creak", Load, default, 1, "load"); world.Speak(Lines04.Moved); }
 
         // It lies on its side: lift it, while the dogs come closer.
         if (_down > 0)
@@ -70,7 +70,7 @@ internal sealed class Haul(Vector3[] way) : Role
             // Out of a turn it leans, and beyond half a radian it goes over.
             float lean = -_was * Speed * .13f + Shift * .13f; _swing += ((lean - Lean) * 22 - _swing * 4.2f) * dt; Lean += _swing * dt; if (MathF.Abs(Lean) > .52f) { _down = 150; Lash -= .3f; world.Say("slam", _at, Vector3.UnitY, 1, "sledge", "snow"); world.Say("tumble", _at, Vector3.UnitY, 1, "sledge", "wood"); }
             // Tie it down again: that needs both hands and a sledge that stands.
-            bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { if (++_tie % 24 == 0) world.Say("rope", Load(1), Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load(1), Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
+            bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { if (++_tie % 24 == 0) world.Say("rope", Load, Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load, Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
             if (!can && pressed && _voice == 0) { _voice = 80; Frighten(world, hero.Eye, Shout, false); world.Say("shout", hero.Eye, hero.Forward, 1, "hero"); hero.Noise = 20; }
         }
         if ((command.Pressed & PlayerButtons.Fire) != 0 && Flares > 0 && _burns < 60 * 10) { Flares--; _burns = 60 * 14; var to = _at + Scale(hero.Forward with { Y = 0 }, 11); _flare = world.Level.Floor(to, 4, 10); world.Say("shot", hero.Eye, hero.Forward, 1, "hero", "flare"); world.Say("land-flare", _flare); }
@@ -80,15 +80,15 @@ internal sealed class Haul(Vector3[] way) : Role
         foreach (var ice in _ice) { var off = next + Scale(Ahead, 1.4f) - ice; if (Flat(off) < 1.05f && Speed > 1.6f && _stuck == 0) { float side = off.X * -Ahead.Z + off.Z * Ahead.X; _stuck = 50; _swing += (side > 0 ? 1 : -1) * (.5f + Speed * .32f); Lash -= .025f * Speed; Speed *= .45f; world.Say("slam", ice, Vector3.UnitY, .6f, "sledge", "ice"); } }
         if (_stuck > 0) _stuck--; _at = next; if (Speed > .4f && ++_pace % 22 == 0) world.Say("slide", _at, Ahead, Speed / 5, "sledge", "snow");
         while (_next < way.Length && (Flat(way[_next] - _at) < (_next + 1 < way.Length ? 5 : 4) || _next + 1 < way.Length && Flat(way[_next + 1] - _at) < Flat(way[_next + 1] - way[_next]))) _next++;
-        Pack(world); Team(world); for (int i = 0; i < 3; i++) if (world.Find<OldOne>($"load-{i}") is { } old) old.Put(Load(i), _heading);
+        Pack(world); Team(world); if (world.Find<OldOne>("load") is { } old) old.Put(Load + Scale(Ahead, -.2f) - new Vector3(0, .06f, 0), _heading);
 
         // Whoever rides behind it sways with it.
         _ride += (_at.Y - _ride) * .2f; hero.Feet = _at with { Y = _ride } - Scale(Ahead, 1.9f); hero.Eye = hero.Feet + new Vector3(0, 1.72f, 0) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Lean * .3f); hero.Roll = Lean * .22f; hero.Speed = Speed;
         if (Lash <= 0) { world.Lose("the load"); return; }
         if (_next >= way.Length) { if (Lash > .7f) world.Know("night.whole"); if (Flares > 0) world.Know($"night.flares.{Flares}"); foreach (var s in _strays) if (!s.Gone) s.Dog.Go(6, world.Level.On(_at.X + 60, _at.Z - 40)); foreach (var man in _men) man.Act(null); hero.Roll = 0; world.Be(new Walk()); }
     }
-    /// <summary>Where the three of them lie.</summary>
-    public Vector3 Load(int i) => _at + Scale(Ahead, .2f + (i - 1) * .1f) + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), (i - 1) * .55f) + new Vector3(0, .5f, 0);
+    /// <summary>Where it lies.</summary>
+    public Vector3 Load => _at + Scale(new Vector3(-Ahead.Z, 0, Ahead.X), Shift * .16f) + new Vector3(0, .5f, 0);
 
     // ---- The dogs
 

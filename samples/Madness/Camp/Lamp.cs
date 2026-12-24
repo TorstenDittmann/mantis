@@ -28,10 +28,10 @@ internal sealed class Lamp(OldOne body) : Role
     private int _next = 60 * 7, _idle, _calls, _light; private Vector3 _hand;
     // The table runs north to south. Its own frame: X along it, from the foot to the head, and Z across.
     private static readonly Vector2[] Parts = [new(1.05f, .3f), new(-1.05f, -.35f), new(.7f, -.5f), new(-.75f, .5f), new(1.15f, -.2f)];
-    private Vector3 On(float along, float across) => body.Feet + new Vector3(across, .16f, -along);
+    private Vector3 On(float along, float across) => body.Feet + new Vector3(across, 1.72f - across * across * .6f, -along);
     public Vector3 Part(int i) => On(Parts[i].X, Parts[i].Y);
 
-    public override void Begin(World world) { var at = body.Feet + new Vector3(1.0f, .78f, .35f); world.Hero.Eye = at; world.Hero.Pitch = -.6; world.Hero.Yaw = -Math.PI / 2; _hand = at; }
+    public override void Begin(World world) { var at = body.Feet + new Vector3(1.45f, 2.0f, .35f); world.Hero.Eye = at; world.Hero.Pitch = -.6; world.Hero.Yaw = -Math.PI / 2; _hand = at; }
     /// <summary>How well a place is lit, from 0 to 1.</summary>
     public float Light(World world, Vector3 at) { var way = at - world.Hero.Eye; float n = Length(way), fit = Dot(way, world.Hero.Forward) / n; return Math.Clamp((fit - .952f) / .03f, 0, 1) * Math.Clamp(Flame * 2.2f, 0, 1); }
 
@@ -42,6 +42,7 @@ internal sealed class Lamp(OldOne body) : Role
         if (light > .35f) { Share += World.Dt / 62 * light; _idle = 0; if (++_light % 34 == 0) world.Say("cut", Cut, Vector3.UnitY, .4f + Share * .6f, "lake", "flesh"); } else if (++_idle == 60 * 5) { _idle = 0; if (_calls++ % 2 == 0) world.Say("tap", Cut, who: "lake", what: "steel"); }
 
         // Something stirs where the light is not. It is heard first.
+        body.Target = Stirs >= 0 ? Part(Stirs) + new Vector3(0, .15f * SinCos(Since * .12).Sin, 0) : null;
         if (Stirs >= 0)
         {
             Since++; if (Since == 1) world.Say("stir", Part(Stirs), Vector3.UnitY, .5f + Share * .5f, body.Id, "flesh"); if (Since > 14 && !pumps && Light(world, Part(Stirs)) > .3f) { Seen++; world.Say("seen", Part(Stirs), Vector3.UnitY, 1, body.Id); if (Seen == 1) world.Speak(Lines04.Flinch); Still(world); } else if (Since > 120) Still(world);
