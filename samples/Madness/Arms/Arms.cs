@@ -184,7 +184,7 @@ internal sealed class Arms
         var off = dice.InCircle() * stray; var way = Direction(hero.Yaw + off.X, hero.Pitch + off.Y); var (s, c) = SinCos(hero.Yaw); var hand = hero.Eye + new Vector3(c * .1f, -.1f, s * .1f) * (1 - Aimed) + Scale(way, .35f);
         float kick = weapon.Kick * MathF.PI / 180; _kickSpeed += new Vector3(kick * 16, dice.Range(-.35f, .35f) * kick * 12, dice.Range(-.4f, .4f) * kick * 9); hero.Pitch = Math.Min(1.45, hero.Pitch + kick * .22f); _steady = 0;
         world.Say("shot", hand, way, 1, "hero", weapon.Id); if (weapon.Kind == "bullet" || weapon.Kind == "disturb") { if (world.Strike(new(hero.Eye, way, weapon.Harm, weapon.Kind, "hero") { Weight = weapon.Weight }, weapon.Reach) != null) Tally = Tally with { Hits = Tally.Hits + 1 }; }
-        else world.Fray.Send(weapon.Throws!, hand, Scale(way, 46), "hero", 0);
+        else world.Fray.Shoot(hand, way, "hero");
     }
 
     // The match is at the fuse. It burns down in the hand until the hand lets go.

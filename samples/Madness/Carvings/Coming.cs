@@ -330,5 +330,6 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         }
         if (Armed) { foreach (var (from, to, at) in Rays) { float gone = (time - at) / 24; if (gone is >= 0 and <= 1) sight.Lights.Add(LocalLight.Point(from, new Vector3(1, .66f, .24f) * 20 * (1 - gone), 9)); } Living.Cuts(scene, Rays, time, _ => -9999); Living.Hold(scene, sight, Rays.Count > 0 ? MathF.Max(0, 1 - (time - Rays[^1].At) / 10) : 0, time, Calls, Charge, 1); }
         if (gold.Count > 0) scene.Batches.Add(Living.Strokes([.. gold], "coming-gold")); if (fire.Count > 0) scene.Batches.Add(Living.Blaze([.. fire], "coming-fire"));
+        if (Stage > 0 && (Stage < 3 || since < Quake)) Shallows.Draw(scene, sight, O.Y + 52, time, .45f, 1, new(.62f, 1, .80f));
     }
 }

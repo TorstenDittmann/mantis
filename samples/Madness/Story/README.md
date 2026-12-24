@@ -91,6 +91,10 @@ What is written there comes from `Lines/Jottings.cs`: one short entry for each b
 
 `Album.cs` keeps the photographs. When the shutter falls in chapter 7, the world is drawn once more through that camera with a `CameraView`, and its picture stays for as long as the game runs. The fact `plate.N.Q` says in a save that plate N came out with quality Q from 0 to 9. After a restart the prints of `Art/story/prints` take their place, which `Art/story/print.cs` makes from pictures of the game.
 
+### The map
+
+`Survey.cs` draws the page "The way so far" in chapters 8, 9, 10 and 12. While the player walks it keeps a point every three metres, looks from there at the walls around, three looks in each tick, and draws them when somebody opens the page. The save holds only the points, as a fact such as `way.9:0/0/0;-12/0/30` in half metres. What Dyer writes beside a place stands in `Names`, one line for a beat, and appears when the player has been where that beat begins.
+
 ### The torn page
 
 Chapter 4 ends in the dark. Out of it comes the notebook with a page from Lake's own between its leaves (`Paper.Torn`, `torn:5`): Lake breaks off in the middle of a word, and somebody else goes on with his pencil. It has eleven seconds for itself before Dyer writes beside it.

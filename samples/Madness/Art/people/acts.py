@@ -1,21 +1,19 @@
 """Give the man of man.py his movements and write him for the game, near, middling and far.
 
-  blender -b --python acts.py -- WORK/man.blend UAL1.glb UAL2.glb OUTPUT
+  blender -b --python acts.py -- WORK/man.blend OUTPUT
 
-Writes OUTPUT/man.glb with every clip, and OUTPUT/man_mid.glb and OUTPUT/man_far.glb with fewer triangles and no clips. Walks, talks and falls come from the
-Universal Animation Libraries (CC0) by the change of each bone in the world, so both skeletons may rest differently. Work with the hands is solved here
-with two-bone IK. A clip that repeats ends where it begins.
+Writes OUTPUT/man.glb with every clip, and OUTPUT/man_mid.glb and OUTPUT/man_far.glb with fewer triangles and no clips. How the men walk, talk, sit, fall and
+get up is in motion.py, and their work with the hands is here. A clip that repeats ends where it begins.
 """
 import bpy, bmesh, math, os, random, sys
 from mathutils import Matrix, Quaternion, Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from finish import activate, colour, ease, fewer, size, write
 
-BLEND, UAL1, UAL2, OUT = sys.argv[sys.argv.index('--') + 1:]
+BLEND, OUT = sys.argv[sys.argv.index('--') + 1:]
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 scene = bpy.context.scene
 rig = bpy.data.objects['Man']
-WALK, TRUDGE, RUN = 1.4, .95, 3.2
 random.seed(3)
 
 
@@ -23,6 +21,7 @@ parts = [o for o in bpy.data.objects if o.type == 'MESH']
 colour(parts, rig)
 
 from pose import *
+from motion import everything
 
 # ---- Work
 
@@ -332,68 +331,10 @@ def dreading(u):
     return p
 
 
-def trudging(t):
-    """Against the wind: bent forward, the head down and turned a little away, one arm before his face, short heavy steps that sink in."""
-    p = Pose()
-    c = lambda at: math.cos(TAU * (t - at))
-    hips = V(.030 * c(.30), .915 - .020 * math.cos(2 * TAU * (t - .06)), .010 * math.cos(2 * TAU * (t - .2)))
-    trunk(p, hips, .46 + .03 * math.cos(2 * TAU * (t - .1)), .10 * c(-.02), .34)
-    p.spin('pelvis', Quaternion((0, 1, 0), .05 * c(.30))); p.spin('spine_01', Quaternion((0, 1, 0), -.05 * c(.30)))
-    p.spin(HEAD, Quaternion((0, 0, 1), -.18))
-    for s, side, own in (('l', 1, t % 1), ('r', -1, (t + .5) % 1)):
-        ground_ = .62
-        if own < ground_: z, up, heel = .26 - TRUDGE * CYCLE * own, 0, .75 * ease(.62, 1, own / ground_) ** 1.4
-        else:
-            k = (own - ground_) / (1 - ground_); a, b = .26 - TRUDGE * CYCLE * ground_, .26
-            z, up, heel = a + (b - a) * ease(0, 1, k), .13 * math.sin(math.pi * k) ** .8, .75 * (1 - ease(0, .6, k)) - .12 * ease(.5, .9, k)
-        foothold(p, s, V(side * .125, head[f'ball_{s}'].z + up, z + .02), -heel, .4)
-    p.spin('clavicle_l', Quaternion((0, 1, 0), -.25)); p.spin('clavicle_r', Quaternion((0, 1, 0), .12))
-    face = p.at(HEAD) + V(.10, .10, .24)
-    handhold(p, 'l', face, V(-1, .30, -.05), V(0, .25, -1), .35, V(1, -.35, .25))
-    swing = c(.5)
-    hand(p, 'r', (-.36, .82, .10 + .12 * swing), (-.05, -1, .25), (1, 0, .1), .9, (-.5, -.1, -1))
-    return p
-
-
-CYCLE = 1.36
-
 # ---- Clips
 
-arm1, clips1, made1 = source(UAL1)
-arm2, clips2, made2 = source(UAL2)
-UE2 = {n: next(b.name for b in arm2.data.bones if b.name.lower() == n.lower()) for n in UE1}
-fps = scene.render.fps
-clips = {}
-
-
-def take(name, arm, action, floor=True, first=False, speed=None, out_=.13, seconds=None):
-    poses = retarget(arm, action, UE1 if arm is arm1 else UE2)
-    if floor: ground(poses)
-    long = action.frame_range[1] / fps
-    if first: poses = strike_first(poses)
-    if speed: long *= stance_speed(poses, long) / speed
-    clips[name] = (bulk(poses, out_), seconds or long)
-
-
-take('idle', arm1, clips1['Idle_Loop'])
-take('walk', arm1, clips1['Walk_Loop'], first=True, speed=WALK)
-take('run', arm1, clips1['Jog_Fwd_Loop'], first=True, seconds=.76, out_=.10)
-n = round(CYCLE * RATE)
-clips['trudge'] = (strike_first([trudging(k / n) for k in range(n + 1)]), CYCLE)
+clips = everything()
 for k in ('walk', 'run', 'trudge'): print(f'CLIP {k}: one cycle in {clips[k][1]:.2f} s')
-take('talk', arm1, clips1['Idle_Talking_Loop'])
-take('fold', arm2, clips2['Idle_FoldArms_Loop'], out_=.02)
-take('no', arm2, clips2['Idle_No_Loop'])
-take('sit', arm1, clips1['Sitting_Idle_Loop'], floor=False)
-take('kneel', arm1, clips1['Fixing_Kneeling'], out_=.05)
-take('aimp', arm1, clips1['Pistol_Aim_Neutral'], out_=0)
-take('shootp', arm1, clips1['Pistol_Shoot'], out_=0)
-take('loadp', arm1, clips1['Pistol_Reload'], out_=.03)
-take('dies', arm1, clips1['Death01'], out_=.08)
-take('flinch', arm1, clips1['Hit_Chest'])
-take('rise', arm2, clips2['LayToIdle'])
-take('take', arm1, clips1['PickUp_Table'])
-take('crouch', arm1, clips1['Crouch_Idle_Loop'])
 for name, f, seconds in (('row', rowing, 2.0), ('overboard', hanging, 2.2), ('haul', hauling, 1.7), ('drill', drilling, 2.0), ('saw', sawing, .95), ('cut', cutting, 1.5), ('pass', passing, 3.0), ('hold', holding, 3.2), ('torch', torch, 3.2),
                          ('point', pointing, 2.6), ('warm', warming, 1.9), ('hug', hugging, 3.6), ('cover', cowering, 2.2), ('brace', bracing, 2.6), ('shout', shouting, 2.0), ('crawl', crawling, 1.5), ('grabbed', dragged, .9), ('hurt', fallen, 2.8),
                          ('lie', flat, 4.2), ('photograph', camera, 2.5), ('write', writing, 4.0), ('drink', lambda u: tothemouth(u, False), 5.0), ('smoke', lambda u: tothemouth(u, True), 6.0), ('pray', praying, 3.4), ('wave', waving, 1.0), ('pant', panting, 1.4), ('dread', dreading, 2.4)):
@@ -404,7 +345,6 @@ clips['aim'] = loop(lambda u: rifle(.04 * wave(u)), 2.4)
 clips['ready'] = loop(lambda u: rifle(0, .12 + .02 * wave(u)), 2.8)
 clips['shoot'] = loop(lambda u: rifle(math.exp(-((u - .10) / .07) ** 2) + .25 * math.exp(-((u - .32) / .16) ** 2) if u > 0 else 0), .5)
 clips['load'] = loop(lambda u: rifle(0, 1 - .45 * (ease(0, .25, u) - ease(.8, 1, u)), (u * 2) % 1 if u < 1 else 0), 1.5)
-for o in made1 + made2: bpy.data.objects.remove(o)
 
 record(clips)
 
