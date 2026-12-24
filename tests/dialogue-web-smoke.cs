@@ -1,6 +1,7 @@
 // STORY-01. Talk to an innkeeper on the CPU, then in WebAssembly, while the language on screen keeps changing. Choices,
 // variables, words in both languages and the places of the text must match in every tick.
 // Usage: dotnet run tests/dialogue-web-smoke.cs
+// CI motion: Repeat a talk in WebAssembly while the language on screen changes
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

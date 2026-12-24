@@ -6,6 +6,7 @@
 // anti-aliasing and motion blur, so a history that went to another player or a buffer that changed too early shows up as
 // a difference.
 // Usage: dotnet run tests/panes-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Compare every pane of a split screen with the same view drawn alone on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -3,6 +3,7 @@
 // has a view. With --shaders, check on a GPU or lavapipe that the race needs no shader which loading leaves out. With --web,
 // replay the race in WebAssembly too and compare every tick's rigid-body digest.
 // Usage: dotnet run tests/kerfuffle-smoke.cs [-- --shaders --web]
+// CI headless: Race four karts, join in the middle, unplug a controller and replay from a checkpoint
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:project ../samples/Kerfuffle/Game.csproj

@@ -1,6 +1,7 @@
 // Seat players on a keyboard and several controllers in the real desktop window and in a real browser export, unplug a
 // controller, and replay what everyone did.
 // Usage: dotnet run tests/party-smoke.cs -- [--out NEW_DIRECTORY]
+// CI input: Join a split screen with several controllers, unplug one and replay the live run
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

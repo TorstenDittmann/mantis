@@ -1,6 +1,7 @@
 // Draw a night street whose 30 lamps all ask for a shadow. Kept shadow maps must match fresh ones after every change,
 // and only the maps a change reaches may redraw. Compare the desktop with the browser.
 // Usage: dotnet run tests/shadow-pool-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -1,5 +1,6 @@
 // Rotate a known light past chrome, satin metal and matte clay in SDL and the browser.
 // Usage: dotnet run tests/environment-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Check image-based lighting across polished, rough and matte surfaces
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
