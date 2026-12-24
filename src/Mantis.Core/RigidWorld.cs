@@ -250,7 +250,7 @@ public sealed partial class RigidWorld
         ref var b = ref Get(id);
         if (!Physics3D.Finite(position) || !RigidMath.Finite(orientation) || !(orientation.LengthSquared() > 0))
             throw new ArgumentException("Expected a finite pose.");
-        if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
+        if (b.IsGround) throw new InvalidOperationException("Ground cannot move.");
         b.Rotation = RigidMath.Normalize(orientation);
         b.Center = position + Rotate(b.Rotation, b.LocalCenter);
         Wake(ref b);
@@ -267,7 +267,7 @@ public sealed partial class RigidWorld
     {
         ref var b = ref Get(id);
         if (b.Disabled != enabled) return;
-        if (b.Terrain is not null) _groundSeen = -1;
+        if (b.IsGround) _groundSeen = -1;
         if (enabled)
         {
             b.Disabled = false;
@@ -445,6 +445,7 @@ public sealed partial class RigidWorld
             }
         }
         CollideGround(seconds, ref pairs, ref deep, ref penetration);
+        CollideCaves(seconds, ref pairs, ref deep, ref penetration);
         int points = 0;
         for (int i = 0; i < _manifoldCount; i++) points += _manifolds[i].Count;
         Stats = new RigidStepStats(pairs, _manifoldCount, points, 0, 0, penetration, deep);
@@ -944,21 +945,22 @@ public sealed partial class RigidWorld
                 float travel = Travel(f, moves, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
-                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, other, null, start, q0, end, q1, travel, first.Time, false);
+                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, other, -1, start, q0, end, q1, travel, first.Time, false);
                     // Already touching: contacts handle the surface, but the centroid must not cross it.
-                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, null, start, q0, end, q1, travel, first.Time, true);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, other, -1, start, q0, end, q1, travel, first.Time, true);
                     if (t >= 0 && t < first.Time) first = new(t, moves ? other.Body : -1);
                 }
             }
-            foreach (int ground in _grounds)
+            for (int g = 0; g < _grounds.Count + _caves.Count; g++)
             {
-                if (GroundOf(ground) is not { } terrain || Linked(ground, i)) continue;
+                int ground = g < _grounds.Count ? _grounds[g] : _caves[g - _grounds.Count];
+                if (GroundOf(ground) is null && CaveOf(ground) is null || Linked(ground, i)) continue;
                 var (start, q0, q1) = still;
                 float travel = Travel(f, false, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
-                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, null, terrain, start, q0, end, q1, travel, first.Time, false);
-                    if (t < 0) t = TimeOfImpact(_parts[k].Core, null, terrain, start, q0, end, q1, travel, first.Time, true);
+                    float t = f.Rolling ? -1 : TimeOfImpact(_parts[k].Probe, null, ground, start, q0, end, q1, travel, first.Time, false);
+                    if (t < 0) t = TimeOfImpact(_parts[k].Core, null, ground, start, q0, end, q1, travel, first.Time, true);
                     if (t >= 0 && t < first.Time) first = new(t, -1);
                 }
             }
@@ -1005,7 +1007,7 @@ public sealed partial class RigidWorld
     // Conservative advancement with a lower bound on the separation. Returns 1 when the sweep
     // misses before the limit, or -1 when the shapes already touch at the start. A core sweep
     // starts touching by design. It may sink one slop into a surface, and once inside no deeper.
-    private float TimeOfImpact(RigidPart probe, RigidPart? other, Terrain? terrain, Vector3 c0, Quaternion q0, Vector3 c1,
+    private float TimeOfImpact(RigidPart probe, RigidPart? other, int ground, Vector3 c0, Quaternion q0, Vector3 c1,
         Quaternion q1, float travel, float limit, bool core)
     {
         if (!(travel > 0)) return 1;
@@ -1015,7 +1017,8 @@ public sealed partial class RigidWorld
             probe.Pose(c0 + Scale(c1 - c0, t), Lerp(q0, q1, t));
             // With this much room, the rest of the sweep is free.
             float enough = (limit - t) * travel + LinearSlop;
-            float distance = other is null ? GroundSeparation(terrain!, probe, travel) : RigidCollision.Separation(probe, other, enough);
+            float distance = other is not null ? RigidCollision.Separation(probe, other, enough)
+                : GroundOf(ground) is { } terrain ? GroundSeparation(terrain, probe, travel) : CaveSeparation(ground, CaveOf(ground)!, probe, enough);
             if (iteration == 0 && core) stop = distance > 0 ? MathF.Min(distance, LinearSlop) - LinearSlop : distance;
             else if (distance <= stop) return iteration == 0 ? -1 : t;
             t += (distance - stop + .5f * LinearSlop) / travel;
@@ -1049,7 +1052,9 @@ public sealed partial class RigidWorld
         public bool Trigger, Meshed;
         // Terrain is a body without parts. The hash tells a sleeping body when the ground under it changed.
         public Terrain? Terrain;
+        public SculptedGround? Sculpted;
         public ulong Ground;
+        public readonly bool IsGround => Terrain is not null || Sculpted is not null;
     }
 
     private struct Manifold

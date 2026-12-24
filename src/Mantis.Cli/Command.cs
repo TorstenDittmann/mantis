@@ -16,7 +16,7 @@ public static class Command
           mantis --version
           mantis doctor [--project DIR] [--json]
           mantis new DIR [--title NAME]
-          mantis prepare --project DIR [--target universal|web|desktop] [--check]
+          mantis prepare --project DIR [--target universal|web|desktop] [--check | --rebuild]
           mantis finishes --project DIR [--target desktop|web] [--size N] [--check]
           mantis bake --project DIR [--id NAME] [--check | --force] [--no-build]
           mantis check --project DIR
@@ -82,6 +82,7 @@ public static class Command
                            Only changed parts are traced again. --check returns 1 for missing or stale light.
         --force            Trace everything again, without the cache in obj/.
         prepare            Pack assets for universal (default), web or desktop. --check returns 1 for stale outputs.
+                           --rebuild replaces generated files that no longer match their receipt.
         --target           Export each runtime from this machine: win-x64, win-arm64, linux-x64, linux-arm64,
                            osx-arm64, osx-x64 or osx (universal app). all exports all but win-arm64.
         live               Serve a page that follows the replay and swaps in each edit at the running tick.

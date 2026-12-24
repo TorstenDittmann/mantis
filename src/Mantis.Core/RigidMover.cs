@@ -70,6 +70,17 @@ public sealed partial class RigidWorld
                         CastOnto(corners, t.Normal, ground, core, radius, d, ref limit, ref hit);
                     }
         }
+        foreach (int cave in _caves)
+        {
+            if (CaveOf(cave) is not { } sculpted || !Blocks(view, cave)) continue;
+            foreach (var chunk in Caves(cave, sculpted, min, max))
+                foreach (int index in MeshCollision.Near(chunk, min, max, ref _moverNear))
+                {
+                    var t = new MeshTriangle(chunk, index);
+                    (corners[0], corners[1], corners[2]) = (t.A, t.B, t.C);
+                    CastOnto(corners, t.Normal, cave, core, radius, d, ref limit, ref hit);
+                }
+        }
         return hit.Body >= 0;
     }
 
@@ -142,6 +153,26 @@ public sealed partial class RigidWorld
                         Touch(corners, t.Normal, ground, core, radius, margin, touches);
                     }
         }
+        foreach (int cave in _caves)
+        {
+            if (CaveOf(cave) is not { } sculpted || !Blocks(view, cave)) continue;
+            // Ground that was filled up around the character pushes it out.
+            bool buried = false;
+            foreach (var p in core)
+            {
+                if (!Buried(cave, sculpted, p, out float depth, out var way)) continue;
+                touches.Add(new(cave, 0, depth - radius, p - Scale(way, depth), way));
+                buried = true;
+            }
+            if (buried) continue;
+            foreach (var chunk in Caves(cave, sculpted, min, max))
+                foreach (int index in MeshCollision.Near(chunk, min, max, ref _moverNear))
+                {
+                    var t = new MeshTriangle(chunk, index);
+                    (corners[0], corners[1], corners[2]) = (t.A, t.B, t.C);
+                    Touch(corners, t.Normal, cave, core, radius, margin, touches);
+                }
+        }
     }
 
     private static void Touch(ReadOnlySpan<Vector3> corners, Vector3 normal, int body, ReadOnlySpan<Vector3> core, float radius, float margin, List<MoverContact> touches)
@@ -177,6 +208,9 @@ public sealed partial class RigidWorld
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Blocks(view, ground) && terrain.Cast(from, d, out float t, out var normal) && t < hit.Time)
                 hit = new(ground, t, 0, from + Scale(d, t), normal);
+        foreach (int cave in _caves)
+            if (Blocks(view, cave) && RayIntoCaves(cave, from, d, out var found) && found.Fraction < hit.Time)
+                hit = new(cave, found.Fraction, 0, found.Point, found.Normal);
         return hit.Body >= 0;
     }
 

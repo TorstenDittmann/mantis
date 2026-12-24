@@ -69,7 +69,7 @@ public sealed partial class SoftWorld
                 var room = new Vector3(mover.Travel + RigidWorld.SpeculativeDistance);
                 wake = !Apart(b.Min, b.Max, mover.Min - room, mover.Max + room) && _world.Stops(mover.Id, b.Layer);
             }
-            if (!wake && _world.Grounds.Count > 0) wake = _world.GroundUnder(b.Min, b.Max, b.Layer) != b.Ground;
+            if (!wake && _world.HasGround) wake = _world.GroundUnder(b.Min, b.Max, b.Layer) != b.Ground;
             if (!wake) continue;
             Wake(b);
             any = true;
@@ -209,6 +209,8 @@ public sealed partial class SoftWorld
         }
         foreach (int ground in _world.Grounds)
             if (_world.GroundAt(ground) is { } terrain && _world.Stops(ground, b.Layer)) PointsOntoGround(id, ground, terrain, travel, seconds);
+        foreach (int cave in _world.SculptedGrounds)
+            if (_world.Stops(cave, b.Layer)) PointsOntoCave(id, cave, travel, seconds);
     }
 
     // The points of a soft body against one rigid shape.
@@ -274,6 +276,19 @@ public sealed partial class SoftWorld
             _touching.Clear();
             GroundCollision.Collide(_speck, _patch, margin, _touching);
             AddFound(id, i, ground, seconds);
+        }
+    }
+
+    private void PointsOntoCave(int id, int cave, float reach, float seconds)
+    {
+        var b = _bodies[id];
+        float margin = reach + b.Design.Skin;
+        if (!_world.CaveNear(cave, b.Min - new Vector3(margin), b.Max + new Vector3(margin))) return;
+        foreach (int i in b.Design.Surface)
+        {
+            Speckle(b.X[i].AsVector3());
+            _world.TouchCave(cave, _speck, margin, _touching);
+            AddFound(id, i, cave, seconds);
         }
     }
 

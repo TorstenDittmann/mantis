@@ -82,7 +82,7 @@ public sealed class River
         (height, current, rough) = (0, default, 0);
         if (!Path.Find(x, z, out var at)) return false;
         float half = HalfWidthAt(at);
-        if (MathF.Abs(at.Side) > half + margin) return false;
+        if (MathF.Abs(at.Side) > half + margin || Path.BeyondFlatEnd(at.Past, margin)) return false;
         height = at.Height - Freeboard;
         double steep = _meanSlope > 0 ? Math.Sqrt(Math.Max(at.Slope, 0) / _meanSlope) : 1;
         double across = Math.Min(Math.Abs((double)at.Side) / half, 1);

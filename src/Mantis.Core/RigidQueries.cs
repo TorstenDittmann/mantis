@@ -13,7 +13,7 @@ public readonly record struct RigidFilter()
     /// <summary>One bit for each layer to look at. Make it with <see cref="Only"/>.</summary>
     public uint Layers { get; init; } = uint.MaxValue;
 
-    /// <summary>Look at static bodies and terrain.</summary>
+    /// <summary>Look at static bodies, terrain and sculpted ground.</summary>
     public bool Static { get; init; } = true;
 
     public bool Kinematic { get; init; } = true;
@@ -66,6 +66,8 @@ public sealed partial class RigidWorld
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Sees(see, ground) && terrain.Cast(from, d, out float t, out var normal) && t < hit.Fraction)
                 hit = new(ground, t, from + Scale(d, t), normal);
+        foreach (int cave in _caves)
+            if (Sees(see, cave) && RayIntoCaves(cave, from, d, out var found) && found.Fraction < hit.Fraction) hit = found;
         return hit.Body >= 0;
     }
 
@@ -85,6 +87,8 @@ public sealed partial class RigidWorld
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Sees(see, ground) && terrain.Cast(from, d, out float t, out var normal))
                 hits.Add(new(ground, t, from + Scale(d, t), normal));
+        foreach (int cave in _caves)
+            if (Sees(see, cave) && RayIntoCaves(cave, from, d, out var found)) hits.Add(found);
         return Order(hits);
     }
 
@@ -111,7 +115,7 @@ public sealed partial class RigidWorld
 
     /// <summary>
     /// List the bodies that a shape overlaps, in the order of their ids. The overlap must be deeper than <see cref="LinearSlop"/>, so a box
-    /// that stands on a floor does not overlap it. Terrain is solid all the way down. A triangle mesh is a surface, so a shape
+    /// that stands on a floor does not overlap it. Terrain and sculpted ground are solid throughout. A triangle mesh is a surface, so a shape
     /// entirely behind it does not overlap it.
     /// </summary>
     public int Overlap(in RigidShape shape, Vector3 position, List<int> bodies, Quaternion? orientation = null, RigidFilter? filter = null)
@@ -203,6 +207,12 @@ public sealed partial class RigidWorld
             if (bodies is null) return true;
             bodies.Insert(~bodies.BinarySearch(ground), ground);
         }
+        foreach (int cave in _caves)
+        {
+            if (CaveOf(cave) is not { } sculpted || !Sees(see, cave) || !(CaveSeparation(cave, sculpted, asked, 0) < -LinearSlop)) continue;
+            if (bodies is null) return true;
+            bodies.Insert(~bodies.BinarySearch(cave), cave);
+        }
         return bodies?.Count > 0;
     }
 
@@ -223,6 +233,8 @@ public sealed partial class RigidWorld
         }
         foreach (int ground in _grounds)
             if (GroundOf(ground) is { } terrain && Sees(see, ground) && CastOntoGround(asked, terrain, d, out var hit)) hits.Add(hit with { Body = ground });
+        foreach (int cave in _caves)
+            if (CaveOf(cave) is { } sculpted && Sees(see, cave) && CastOntoCaves(asked, cave, sculpted, d, out var found)) hits.Add(found);
         Order(hits);
         if (first && hits.Count > 1) hits.RemoveRange(1, hits.Count - 1);
     }

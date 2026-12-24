@@ -205,7 +205,19 @@ Read `toolVersion` and `target` to identify the cache entry. `outputs.written`, 
 
 A project MCP server started with `mantis mcp --project DIR` exposes `prepare`. Send `{}` to prepare or `{"check":true}` to check without writing. Stale output during a check is a tool error with a JSON report. The server uses the project selected at startup.
 
-Preparation accepts a missing manifest or the starter `{}` on the first build. Subsequent writes require intact generated files. Before adopting this workflow, move a hand-authored manifest and any existing `Assets/Prepared` directory to a safe place. If a generated file was edited or removed, preserve the remaining pair elsewhere, apply your edits to the sources and rerun `prepare`. Other files in `Assets/` are left alone. When committing outputs, keep Git from changing their bytes on checkout, including line endings in JSON, OBJ and SHA-256 files.
+Preparation accepts a missing manifest or the starter `{}` on the first build. Subsequent writes require intact generated files. Before adopting this workflow, move a hand-authored manifest and any existing `Assets/Prepared` directory to a safe place. After a merge, [prepare again](#merge-branches-that-both-prepared-assets). If a generated file was edited or removed, preserve the remaining pair elsewhere, apply your edits to the sources and rerun `prepare`. Other files in `Assets/` are left alone. When committing outputs, keep Git from changing their bytes on checkout, including line endings in JSON, OBJ and SHA-256 files.
+
+## Merge branches that both prepared assets
+
+When two branches both change art, Git reports conflicts in `Assets/manifest.json` and under `Assets/Prepared`. Leave those files as they are:
+
+1. Resolve `Art/prepare.json` and the other sources in `Art/`. They are the only files here that a person edits.
+2. Run `mantis prepare` with the target that the branches used. It sees the unfinished merge in `metadata.sha256`, checks every prepared file against what either branch recorded, and writes a manifest and a receipt for both. Meshes, textures, environment maps and shaders that one of the branches converted are used again, so most merges need no shader compiler. Scenes, scans and the atlas are packed again.
+3. Add `Assets/` to the merge and commit it.
+
+Any style of conflict marker works. A changed file that neither branch recorded is still refused.
+
+If somebody resolved the conflicts by taking one side, the receipt matches that side and files of the other are left over. Run `mantis prepare --rebuild`. It drops files with names that `prepare` gives, if the receipt does not list them with their content, and prepares again. It stops at any other file in `Assets/Prepared`. A project MCP server takes `{"rebuild":true}`.
 
 ## Recover an interrupted publication
 

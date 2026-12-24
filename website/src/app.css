@@ -30,7 +30,11 @@
   --rose: #f0959a;
   --page: min(1200px, 100% - 2 * clamp(20px, 5vw, 64px));
   --gap: clamp(72px, 9vw, 128px);
-  font: 17px/1.6 "Hanken Grotesk", "Helvetica Neue", Arial, sans-serif;
+  font:
+    17px/1.6 "Hanken Grotesk",
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
   background: var(--ground);
   color: var(--ink);
   scroll-behavior: smooth;
@@ -64,7 +68,8 @@ a {
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
-a:hover {
+/* The marketing pages (.mk) set their own link colours in site.css. */
+:root:not(:has(.mk)) a:hover {
   color: var(--rose);
 }
 button {

@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # A merge starts a run without jobs that only cancels what the pull request still had waiting or running.
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -28,16 +30,17 @@ env:
   # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
   SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run. Main runs one commit at a time: a run that
+# A newer commit on the same PR cancels the older run, and so does its merge. Main runs one commit at a time: a run that
 # has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
 # The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
-  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
+  group: headless-${{ github.workflow }}-${{ github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged) && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # A pull request runs only what its files can affect. Everything runs on main and for a release.
   plan:
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:

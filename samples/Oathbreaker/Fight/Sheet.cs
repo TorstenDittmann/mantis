@@ -10,12 +10,13 @@ namespace MantisProject;
 /// other, one for each tick, so that <c>mantis sequence</c> draws them all in one go. OATH_MOVE may also be
 /// "walk", "run", "sprint", "strafe", "back", "reel", "crush", "broken", "guard", "stand", "turn", "death", "launch", "deathside", "deathback", "crumple", "fell", "fellfront" or a kind and a move, as in "brother/heavy".
 /// "story/kneel" shows a gesture of the cutscenes, and "story/brother/kneel" the same with another body.
-/// OATH_SPAN=from,to limits the ticks, and OATH_POSES sets how many bodies there are.
+/// OATH_SIDE turns all bodies by degrees, to see them from the other sides. OATH_SPAN=from,to limits the ticks, and OATH_POSES sets how many bodies there are.
 /// </summary>
 internal sealed class Sheet
 {
     private static readonly string[] Names = (Environment.GetEnvironmentVariable("OATH_MOVE") ?? "cut1").Split(',');
     // OATH_PLAIN=1 shows the jointed figure instead of the model.
+    private static readonly float Side = float.TryParse(Environment.GetEnvironmentVariable("OATH_SIDE"), System.Globalization.CultureInfo.InvariantCulture, out float side) ? side : 0;
     private static readonly bool Plain = Environment.GetEnvironmentVariable("OATH_PLAIN") == "1"; private static readonly Dictionary<string, Sheet> Drawn = [];
     public static Scene At(int tick, float aspect)
     {
@@ -67,7 +68,7 @@ internal sealed class Sheet
         for (int row = 0; row < 2; row++)
         {
             // Every body turns on its own spot, because a row seen from the side would hide itself.
-            var turn = Matrix4x4.CreateRotationY((row == 0 ? 28 : 90) * PI / 180); float y = row == 0 ? Row : 0;
+            var turn = Matrix4x4.CreateRotationY((Side + (row == 0 ? 28 : 90)) * PI / 180); float y = row == 0 ? Row : 0;
             foreach (var (pose, place, column) in _bodies) pose.AddTo(scene, place * turn * Matrix4x4.CreateTranslation(column * _gap, y, 0), Vector4.One);
             scene.Add(Box, Matrix4x4.CreateScale(60, .06f, 1.1f) * Matrix4x4.CreateTranslation(_wide / 2, y - .03f, 0), new(.24f, .24f, .26f, 1));
         }
