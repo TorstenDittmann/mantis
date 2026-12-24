@@ -13,7 +13,7 @@ internal static class Elderly
 {
     public const int Sides = 5;
     // From the bottom of the barrel to its top, and the points above it.
-    public const float Low = .46f, High = 2.16f, Neck = 2.33f, Crown = 2.375f, Belt = 1.36f;
+    public const float Low = .37f, High = 2.18f, Neck = 2.36f, Crown = 2.40f, Belt = 1.40f;
 
     // ---- Bones. All hang from nothing.
     public const int SpineCount = 6, Spine = 0, Throat = Spine + SpineCount, Skull = Throat + 1;
@@ -30,7 +30,7 @@ internal static class Elderly
     public const int Wing = Arm + ArmCount * Sides, Rods = 7, RodCount = 4, WingCount = Rods * RodCount;
     public const int Bones = Wing + WingCount * Sides;
 
-    public const float SpinePiece = (High - Low) / (SpineCount - 1), EyePiece = .036f, EyeBall = .031f, MouthPiece = .052f, LegPiece = .165f, PaddlePiece = .115f, RootPiece = .13f, StalkPiece = .062f, BranchPiece = .10f, TendrilPiece = .088f;
+    public const float SpinePiece = (High - Low) / (SpineCount - 1), EyePiece = .036f, EyeBall = .025f, MouthPiece = .052f, LegPiece = .165f, PaddlePiece = .115f, RootPiece = .13f, StalkPiece = .062f, BranchPiece = .10f, TendrilPiece = .088f;
 
     /// <summary>Radians clockwise from north.</summary>
     public static float Way(int side) => side * Tau / Sides;
@@ -40,15 +40,15 @@ internal static class Elderly
 
     private static float Smooth(float a, float b, float x) => Grain.Smooth(a, b, x);
     /// <summary>Half as wide as the barrel is at a height, over the ridges.</summary>
-    public static float Wide(float y) { float t = Math.Clamp((y - Low) / (High - Low), 0, 1), x = Abs(2 * t - 1); return .165f + .345f * Pow(1 - Pow(x, 2.25f), .82f) * (1 + .05f * (t - .5f)); }
+    public static float Wide(float y) { float t = Math.Clamp((y - Low) / (High - Low), 0, 1), x = Abs(2 * Pow(t, 1.28f) - 1); return .155f + .315f * Pow(1 - Pow(x, 2.1f), .95f); }
     /// <summary>1 at the bottom of a furrow and 0 on a ridge.</summary>
-    public static float Furrow(float way) { float a = Abs(way * Sides / Tau - Round(way * Sides / Tau)) * 2; return Pow(a, 5.5f); }
+    public static float Furrow(float way) { float a = Abs(way * Sides / Tau - Round(way * Sides / Tau)) * 2; return Pow(a, 3.4f); }
     /// <summary>How deep a furrow is, as a share of the width.</summary>
-    private static float Deep(float y) { float t = (y - Low) / (High - Low); return .30f * Smooth(0, .16f, t) * Smooth(1.03f, .90f, t) + .06f; }
+    private static float Deep(float y) { float t = (y - Low) / (High - Low); return .34f * Smooth(0, .16f, t) * Smooth(1.03f, .90f, t) + .06f; }
     /// <summary>The smooth barrel, without its wrinkles.</summary>
     public static float Round5(float way, float y)
     {
-        float a = Abs(way * Sides / Tau - Round(way * Sides / Tau)) * 2, stave = .055f * (1 - a) * (1 - a) - .035f * a * a; return Wide(y) * (1 + stave - Deep(y) * Pow(a, 5.5f));
+        float a = Abs(way * Sides / Tau - Round(way * Sides / Tau)) * 2, stave = .10f * (1 - a) * (1 - a) - .035f * a * a; return Wide(y) * (1 + stave - Deep(y) * Pow(a, 3.4f));
     }
     /// <summary>The path of a furrow, from the hinge of a wing down.</summary>
     public static Vector2 Groove(float y) => new(Round5(PI / Sides, y) + .035f, y);
@@ -60,7 +60,7 @@ internal static class Elderly
     public static readonly float[] Spread = [1.18f, .80f, .42f, .04f, -.36f, -.78f, -1.22f];
     public static readonly float[] Rod = [1.62f, 1.98f, 2.12f, 2.04f, 1.84f, 1.56f, 1.36f];
     public static Vector3 SpineAt(int i) => new(0, Low + SpinePiece * i, 0);
-    public static Vector3 PointAt(int side, int i) => new Vector3(0, Crown - .008f * i, 0) + Out(Way(side)) * (.115f + .095f * i);
+    public static Vector3 PointAt(int side, int i) => new Vector3(0, Crown - .008f * i, 0) + Out(Way(side)) * (.13f + .115f * i);
 
     private static readonly Matrix4x4[] Bound = Make();
     public static Matrix4x4 Bind(int bone) => Bound[bone];

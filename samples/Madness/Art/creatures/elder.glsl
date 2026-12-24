@@ -16,21 +16,21 @@ void surface(inout Surface s, SurfaceInput i) {
         float fibre = .55 * noise2(vec2(a * 12., r * 5.)) + .45 * noise2(vec2(a * 31. + 3., r * 9.)), iris = 1. - smoothstep(1.02, 1.12, r), ring = smoothstep(.78, 1.05, r) * iris;
         // Five slits meet in the pupil.
         float slit = pow(abs(cos(a * 2.5)), 3.), pupil = 1. - smoothstep(.20 + .34 * slit, .25 + .36 * slit, r), gold = exp(-pow((r - .42 - .25 * slit) / .10, 2.));
-        vec3 red = mix(vec3(.23, .006, .004), vec3(.72, .055, .018), fibre) + gold * vec3(.45, .16, .02) * fibre, white = mix(vec3(.32, .25, .10), vec3(.20, .03, .012), clamp(smoothstep(.55, .8, noise2(vec2(a * 6., r * 11.))) + smoothstep(1.5, 1.1, r) * .5, 0., 1.));
+        vec3 red = mix(vec3(.085, .002, .002), vec3(.30, .014, .008), fibre) + gold * vec3(.16, .040, .006) * fibre, white = mix(vec3(.060, .028, .014), vec3(.050, .004, .003), clamp(smoothstep(.55, .8, noise2(vec2(a * 6., r * 11.))) + smoothstep(1.5, 1.1, r) * .5, 0., 1.));
         vec3 c = mix(white, red * (1. - .75 * ring), iris); c = mix(c, vec3(.004, .001, .001), pupil);
-        float shine = pow(clamp(dot(n, v), 0., 1.), 5.); s.baseColor = c; s.roughness = .06; s.metallic = 0.; s.normal = n; s.scatter = vec3(.2, .02, .01); s.translucency = vec3(0.);
-        s.emissive = red * iris * (1. - pupil) * (.05 + .22 * shine + 2.6 * i.instance.z * (.4 + shine)) + vec3(.9, .10, .02) * pupil * shine * i.instance.z * .8; s.occlusion = 1.;
+        float shine = pow(clamp(dot(n, v), 0., 1.), 5.); s.baseColor = c; s.roughness = .035; s.metallic = 0.; s.normal = n; s.scatter = vec3(.2, .02, .01); s.translucency = vec3(0.);
+        s.emissive = red * iris * (1. - pupil) * (.02 + .10 * shine + 2.0 * i.instance.z * (.4 + shine)) + vec3(.9, .10, .02) * pupil * shine * i.instance.z * .8; s.occlusion = 1.;
         return;
     }
     // ---- Which leather it is
     float grain = 6.5, deep = 1.; vec3 dark, light; float rough = .56; vec3 through = vec3(0.); vec2 q = uv;
     if (t < .5) { dark = vec3(.030, .034, .036); light = vec3(.118, .122, .120); }                                    // The dark grey hide
     else if (t < 1.5) { dark = vec3(.050, .050, .046); light = vec3(.205, .196, .176); grain = 13.; deep = 1.; rough = .52; }   // Lighter grey: neck, arms, rods
-    else if (t < 2.5) { dark = vec3(.110, .072, .024); light = vec3(.370, .285, .125); grain = 11.; deep = 1.; dark = mix(dark, vec3(.03, .006, .005), clamp(worn, 0., 1.)); light = mix(light, vec3(.12, .03, .025), clamp(worn, 0., 1.)); rough = .46; through = vec3(.30, .16, .04); }  // The yellowish star
+    else if (t < 2.5) { dark = vec3(.070, .048, .022); light = vec3(.255, .205, .105); grain = 11.; deep = 1.; dark = mix(dark, vec3(.03, .006, .005), clamp(worn, 0., 1.)); light = mix(light, vec3(.12, .03, .025), clamp(worn, 0., 1.)); rough = .46; through = vec3(.30, .16, .04); }  // The yellowish star
     else if (t < 3.5) { dark = vec3(.030, .038, .026); light = vec3(.128, .142, .094); grain = 8.; rough = .50; through = vec3(.10, .22, .08); }     // The greenish foot
     else if (t < 4.5) { dark = vec3(.075, .016, .012); light = vec3(.235, .068, .046); grain = 16.; deep = .5; rough = .36; through = vec3(.45, .07, .04); }  // Reddish tubes
     else if (t < 5.5) { dark = vec3(.050, .052, .052); light = vec3(.150, .145, .132); grain = 7.; deep = .75; rough = .52; }    // Sails
-    else if (t < 7.5) { dark = vec3(.130, .085, .030); light = vec3(.380, .280, .125); grain = 20.; deep = .4; rough = .34; through = vec3(.35, .14, .05); }  // Lids
+    else if (t < 7.5) { dark = vec3(.080, .050, .026); light = vec3(.250, .180, .095); grain = 20.; deep = .4; rough = .34; through = vec3(.35, .14, .05); }  // Lids
     else if (t < 8.5) { dark = vec3(.060, .004, .004); light = vec3(.300, .035, .028); grain = 20.; deep = .3; rough = .22; if (worn > .5) { dark = light = vec3(.62, .58, .48); deep = 0.; } }  // The inside of a mouth, and its teeth
     else { float slit = smoothstep(.15, .6, worn); dark = mix(vec3(.050, .049, .044), vec3(.012, .003, .003), slit); light = mix(vec3(.200, .190, .166), vec3(.050, .012, .010), slit); grain = 13.; rough = mix(.5, .25, slit); }   // The neck, and w is a gill
     // ---- Real leather at two sizes, drawn along the limb
