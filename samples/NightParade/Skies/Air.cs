@@ -56,7 +56,7 @@ internal sealed class Air
             var at = canvas.Between(before, now); var went = (now - before) * 50; if (went.Length() > 7) went *= 7 / went.Length();
             if (canvas.Sees(at, 4, 60)) wakes.Add(new(new(at.X, at.Z), new(at.X - went.X, at.Z - went.Z), wide));
         }
-        Part(w.Hunter.FeetBefore, w.Hunter.Feet, 1.5f);
+        Part(w.Hunter.FeetBefore, w.Hunter.Feet, 3.2f);
         if (w.Dog.Mood != Dogs.Away) Part(w.Dog.Before, w.Dog.Feet, .9f);
         if (w.Ape.Mood != Mood.Gone) Part(w.Ape.Feet, w.Ape.Feet, 2.4f);
         _spell = Over(w, canvas.Eye);

@@ -33,6 +33,10 @@ internal sealed class Hunter(ProjectGame game)
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
     public readonly List<Landed> Blows = [];
+    /// <summary>How far the left hand has let go of the grip. Only the picture shows it.</summary>
+    public float Loose, LooseBefore;
+    /// <summary>The blood you last shook off the steel.</summary>
+    public Landed? Shed;
     public float Noise;
     public int SinceHurt = 999, SinceParry = 999;
 
@@ -43,6 +47,8 @@ internal sealed class Hunter(ProjectGame game)
     private float _through, _steel;
     private bool _cut, _next, _wide, _stuck;
     private float _stride;
+    // How long it has been quiet, and how far you are in shaking the blood off, or -1.
+    private int _calm, _flick = -1;
 
     public bool JustSwung => Act is Act.Draw && Ticks == 1;
     public bool Dodging => _dodge > 5;
@@ -57,11 +63,11 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Sword, _speed, Blood) = (Strokes.Low, default, 0); Stand();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); Stand();
     }
 
     /// <summary>Nothing moves in this tick.</summary>
-    public void Stand() { (FeetBefore, EyeBefore, SwordBefore) = (Feet, Eye, Sword); Gait.Stand(); }
+    public void Stand() { (FeetBefore, EyeBefore, SwordBefore, LooseBefore) = (Feet, Eye, Sword, Loose); Gait.Stand(); }
 
     /// <summary>Turn to a point, for the few moments that take the view.</summary>
     internal void Face(Vector3 at)
@@ -94,7 +100,7 @@ internal sealed class Hunter(ProjectGame game)
         if (_broken > 0) _broken--;
         if (_wantStep > 0) _wantStep--;
         Shake *= .9f;
-        if (game.Rival == null) Blood = MathF.Max(0, Blood - .0015f);
+        if (game.Rival == null) { Blood = MathF.Max(0, Blood - .0002f); _calm++; } else _calm = 0;
         if (Act == Act.Down) { Eye = Mix(Eye, .35f, .08f); Settle(); return; }
         if (Act == Act.Held) { Struggle(input); return; }
 
@@ -123,8 +129,15 @@ internal sealed class Hunter(ProjectGame game)
         }
 
         Moving(input, move);
+        // When it is over, you shake the blood off the steel. Whatever you do next goes first.
+        if (_flick < 0 && _calm > 80 && Blood > .12f) Flick();
+        if (Act != Act.Ready || Guarding || _dodge > 0 || Seated) _flick = -1;
+        Loose = Math.Clamp(Loose + (_flick is >= 0 and < Strokes.Lift + Strokes.Snap + 18 ? .10f : -.09f), 0, 1);
         Settle();
     }
+
+    /// <summary>Shake the blood off the steel.</summary>
+    internal void Flick() { if (Act == Act.Ready && !Guarding && _dodge == 0) (_flick, _from) = (0, Sword); }
 
     private void Swinging(PlayerCommand input, bool fire, bool held, Vector3 move)
     {
@@ -204,6 +217,18 @@ internal sealed class Hunter(ProjectGame game)
             return;
         }
         if (Act is Act.Recover && Ticks <= Strokes.After && !_stuck) { Sword = Strokes.Cut(Way, 1 + .5f * Ticks / Strokes.After); _speed = default; return; }
+        if (_flick >= 0)
+        {
+            _flick++; Sword = Strokes.Flick(_from, _flick); _speed = default;
+            if (_flick == Strokes.Lift + 1) game.Cue("whoosh", Eyes + Sight, .6f);
+            if (_flick == Strokes.Lift + 3)
+            {
+                var (h, t) = Blade(Hilt, Point); var (_, was) = Blade(SwordBefore.Hilt, SwordBefore.Point);
+                Shed = new(game.Tick, Mix(h, t, .8f), Unit(t - was), 2, false); Blood *= .22f;
+            }
+            if (_flick >= Strokes.Lift + Strokes.Snap + Strokes.Stands) _flick = -1;
+            return;
+        }
         // Held up against the beast, carried low on the trail and when it is over.
         bool up = game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
         var (to, quick) = Guarding ? (Strokes.Guard, .62f)

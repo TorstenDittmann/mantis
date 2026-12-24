@@ -50,27 +50,29 @@ internal sealed class Heaven
         {
             float land = MathF.Max(height(p.X, p.Y), sea), pool = pools.At(p.X, p.Y).Surface; if (pool == 0) pool = land;
             float x = height(p.X + 3, p.Y) - height(p.X - 3, p.Y), z = height(p.X, p.Y + 3) - height(p.X, p.Y - 3), steep = MathF.Sqrt(x * x + z * z) / 6;
-            return (MathF.Max(pool, land + .9f), 1 - .8f * Easing.Smooth((steep - .3f) / .4f));
+            // Its top stays below the eyes of whoever stands in it, but for a few deep hollows like the den. At dawn it rises over them.
+            float deep = pool - land;
+            return (land + Math.Clamp(deep, .7f, 1.35f) + Math.Clamp(1.4f * (deep - 4.5f), 0, 6), 1 - .8f * Easing.Smooth((steep - .3f) / .4f));
         });
     }
 
-    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, North = Turn, MoonAge = 15.7f, MoonIntensity = .011f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
+    private DaySky Of(int season) => _skies[season] ??= new(new() { DayOfYear = Days[season], Latitude = 36, North = Turn, MoonAge = 15.7f, MoonIntensity = .016f, MoonSize = 3.2f, MaxExposure = 7, Stars = .45f, MoonColor = new(.62f, .80f, 1), Adaptation = .72f, SunSize = 1.6f });
 
     /// <summary>The look of an hour. They are blended around the clock.</summary>
     private readonly record struct Tone(float Hour, float Stops, float Fog, float Thin, float Reach, float Shafts, float Lean, float Mist, float Rise, float Warm, float Contrast, float Colour, Vector3 Lift, Vector3 Gain);
 
     private static readonly Tone[] Tones =
     [
-        new(0,     -.40f, .0060f, .030f, 120, 2.6f, .45f, .15f, .2f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(0,     .15f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
         new(4.6f,  .35f, .0070f, .030f, 170, 2.4f, .70f, .100f, 1.3f, -.10f, 1.06f, .90f, new(.003f, .006f, .012f), new(.98f, 1, 1.03f)),
-        new(6.4f,  .70f, .0036f, .020f, 1100, 1.6f, .70f, .070f, 6f, .10f, 1.05f, 1.06f, new(.004f, .003f, .006f), new(1.03f, 1, .97f)),
+        new(6.4f,  -.10f, .0022f, .020f, 500, 1.5f, .74f, .060f, 3f, .06f, 1.10f, 1.04f, new(.001f, .003f, .009f), new(1.05f, 1, .95f)),
         new(8.5f,  .00f, .0022f, .015f, 700, 1.2f, .66f, .050f, .2f, .04f, 1.05f, 1.05f, default, Vector3.One),
         new(12,    -.10f, .0012f, .012f, 900, 1.0f, .60f, .015f, -.8f, .02f, 1.06f, 1.04f, default, Vector3.One),
         new(16,    -.05f, .0018f, .014f, 800, 1.3f, .68f, .020f, -.6f, .08f, 1.06f, 1.06f, default, new(1.02f, 1, .98f)),
         new(17.4f, .45f, .0040f, .020f, 420, 1.6f, .74f, .045f, .1f, .12f, 1.06f, 1.08f, new(.004f, .002f, .005f), new(1.03f, 1, .97f)),
         new(18.5f, 1.15f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(20.2f, .20f, .0060f, .028f, 200, 2.4f, .72f, .070f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
-        new(24,    -.40f, .0060f, .030f, 120, 2.6f, .45f, .15f, .2f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
+        new(20.2f, -.45f, .0035f, .028f, 200, 1.6f, .60f, .12f, .3f, -.05f, 1.08f, .95f, new(.003f, .005f, .012f), new(.98f, 1, 1.03f)),
+        new(24,    .15f, .0170f, .030f, 90, 2.7f, .45f, .24f, .1f, -.10f, 1.10f, .92f, new(.002f, .006f, .013f), new(.97f, 1, 1.04f)),
     ];
 
     private static Tone At(float hour)
@@ -90,7 +92,8 @@ internal sealed class Heaven
     {
         var air = sight.Spell; var tone = At(sight.Hour);
         // The sun moves in steps, so that shadows are not drawn again for every frame.
-        double hour = Math.Floor(sight.Hour * 120.0) / 120;
+        // The sun of autumn comes early to the ridge, so that a hunt ends in its first light.
+        float early = sight.Hour - 6.4f; double hour = Math.Floor((sight.Hour + .5f * MathF.Exp(-early * early)) * 120.0) / 120;
         var sky = Of((int)MathF.Round(sight.Season) % 4).At(hour, new SkyWeather(air.Clouds * .4f + .45f * MathF.Max(air.Rain, air.Snow), (sight.Hour is > 5 and < 18.6f ? .25f * air.Mist : 0) + .4f * air.Rain) { Storm = air.Storm });
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Ahead * 14, sky.LightDirection, 60), new(sight.Eye, sight.Seconds), new(Vector3.UnitY, 1), default, default);
         scene.SunShadows = new SunShadows { Cascades = 4, Distance = 140, Resolution = 2048, Softness = .05f, ContactLength = 0, CasterReach = 160, SplitBlend = .84f };
@@ -101,17 +104,19 @@ internal sealed class Heaven
         var travel = air.Wind * sight.Seconds;
         scene.Atmosphere = new Atmosphere
         {
-            Density = tone.Fog * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = !sight.Still, Steps = sight.Still ? 72 : 28, LocalLights = .4f,
+            Density = tone.Fog * (.6f + .8f * air.Mist) + .004f * air.Rain, Height = sight.Eye.Y - 12, Falloff = tone.Thin, Distance = tone.Reach, Anisotropy = tone.Lean, SunIntensity = tone.Shafts, Albedo = new(.90f, .94f, .98f), HalfResolution = true, Steps = sight.Still ? 72 : 40, LocalLights = .4f,
             Clouds = new CloudLayer { Base = 900, Thickness = 420, FeatureSize = 1500, Density = sky.Moonlit ? .0035f : .012f, Towers = .25f, Wind = air.Wind * 9 },
-            Mist = new MistLayer(Mist) { Density = tone.Mist * (.3f + 1.2f * air.Mist), Rise = tone.Rise, Softness = 1.3f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
+            Mist = new MistLayer(Mist) { Density = tone.Mist * (.3f + 1.2f * air.Mist), Rise = tone.Rise, Softness = .8f + .35f * MathF.Max(0, tone.Rise), Billows = 1, FeatureSize = 9, Travel = travel * .55f, Churn = sight.Seconds * .025f, Wakes = sight.Wakes }
         };
         scene.AmbientOcclusion = new AmbientOcclusion(.8f, 1.6f) { HalfResolution = true };
         scene.Bloom = new Bloom(1.05f, .30f, .74f, .55f);
         scene.Grading = new ColorGrading(tone.Warm, 0, tone.Contrast, tone.Colour) { Lift = tone.Lift, Gain = tone.Gain };
         scene.Temporal = new TemporalAntialiasing();
+        // The long exposure of dusk and dawn would fill a burning sky with stars.
+        sky.Stars = Easing.Smooth((sight.Hour < 12 ? 5 - sight.Hour : sight.Hour - 18.6f) / 1.6f);
         sky.Apply(scene, tone.Stops);
         // Under trees the air sees little of the sky. Shade stays deep, and the shafts stand out from it.
-        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 1.3f : 2.1f) };
+        if (scene.Environment is { } around) scene.Environment = around with { Intensity = around.Intensity * (sky.Moonlit ? 2f : 2.1f) };
         scene.Atmosphere = scene.Atmosphere with { Ambient = scene.Atmosphere.Ambient * (sky.Moonlit ? .55f : .8f) };
         return sky;
     }
@@ -129,6 +134,6 @@ internal sealed class Heaven
             float seen = .35f + .65f * Easing.Smooth((Vector3.Dot(to / MathF.Max(far, .01f), ahead) + .3f) / .8f), fade = 1 - far / lamp.Range;
             light += Vector3.Dot(lamp.Intensity, new(.3f, .6f, .1f)) * seen * fade * fade / (1 + .12f * far * far);
         }
-        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(3, 1.05f * MathF.Log2(1 + 9 * light));
+        if (scene.HdrExposure is { } stops && stops > 1) scene.HdrExposure = stops - MathF.Min(1.5f, .75f * MathF.Log2(1 + 9 * light));
     }
 }

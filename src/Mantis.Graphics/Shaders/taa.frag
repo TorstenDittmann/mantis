@@ -169,6 +169,8 @@ void main() {
     // previous 3x3 before the 96 ring taps. If clipping left history unchanged
     // the weight has no effect, even in a completely still neighborhood.
     const float fullClip = .25;
+    // Batch.FirstPerson draws lie at depths from .9. Where one was and none is now, it uncovered this pixel, however still it was.
+    if (nearest < .9 && moving < fullClip && texelFetch(previousMotion, clamp(ivec2(previous * vec2(size)), ivec2(0), size - 1), 0).z >= .9) moving = 1.;
     if (moving < fullClip && any(notEqual(raw, past))) {
         ivec2 origin = ivec2(previous * vec2(size));
         for (int y = -1; y <= 1; y++)

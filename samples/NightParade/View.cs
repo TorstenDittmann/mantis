@@ -59,6 +59,7 @@ public sealed partial class ProjectGame
             _land.Draw(_canvas, game);
             Great.ApeBreath.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
+            if (!title && !studio && Air.Dark(game)) Arms.Light(_canvas, game, pose.Eye, right, up, front);
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
@@ -82,7 +83,7 @@ public sealed partial class ProjectGame
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
             if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .6f, new Vector3(1, .78f, .5f) * (.09f - game.Hunter.SinceParry * .014f), 6) with { Scatter = .25f });
             if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .80f, 0) - right * .70f - new Vector3(front.X, 0, front.Z) * .25f, new Vector3(1, .58f, .25f) * .34f * flicker, 14, shadows: true) with { Scatter = .5f, Falloff = 1.3f });
+            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .80f, 0) - right * .70f - new Vector3(front.X, 0, front.Z) * .25f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
         }
 
         /// <summary>What belongs to the first hunt.</summary>
