@@ -48,7 +48,7 @@ internal sealed class Works
         _tick++; if (_help > 0 && --_help == 0) { if (_men.Length > 0 && Flat(_men[0].Feet - _sites[_site].Quarry) < 14) Lay(_sites[_site], "moulton"); }
         if (_gust < Gusts.Length)
         {
-            var (at, needs) = Gusts[_gust]; int to = at * 60 - _tick; if (to == 60 * 7) { _world.Say("gust", _world.Hero.Eye, new(0, 0, 1), .5f + .15f * _gust); _world.Blow(_calm with { Wind = new(20 + 3 * _gust, 12), Gusts = 1, Drift = 1, Snow = .35f + .15f * _gust, Cloud = .9f }, 6); }
+            var (at, needs) = Gusts[_gust]; int to = at * 60 - _tick; if (to == 60 * 7) { _world.Say("gust", _world.Hero.Eye, new(0, 0, 1), .5f + .15f * _gust); _world.Blow(_calm with { Wind = new(20 + 3 * _gust, 12), Gusts = 1, Drift = 1, Snow = .35f + .15f * _gust, Cloud = .95f, Dark = .24f + .08f * _gust }, 6); }
             if (to == 0)
             {
                 foreach (var site in _sites)
@@ -56,7 +56,7 @@ internal sealed class Works
                     int high = _camp.Courses(site.Plan.Name); if (high < needs && high > 0 || site.Laid > 0) _world.Say("collapse", _world.Level.On(site.Plan.Middle.X, site.Plan.Middle.Z), new(0, 0, 1), site.Laid > 0 && high >= needs ? .5f : 1, site.Plan.Name, "snow");
                     site.Laid = 0; if (high < needs && high > 0) { _camp.Build(site.Plan.Name, high - 1); for (int i = 0; i < site.Spots.Length; i++) if (_world.Level.Handle($"set-{site.Plan.Name}-{i}") is { } h) h.At -= new Vector3(0, WallPlan.Course, 0); }
                 }
-                _gust++; _world.Blow(_calm with { Wind = new(16 + 2 * _gust, 9), Gusts = .8f, Drift = .8f, Snow = .2f + .12f * _gust, Cloud = .85f }, 9); if (_gust == 2) Loosen(); if (_gust == 1) _world.Speak(Lines04.Looking); Next();
+                _gust++; _world.Blow(_calm with { Wind = new(16 + 2 * _gust, 9), Gusts = .8f, Drift = .8f, Snow = .2f + .12f * _gust, Cloud = .9f, Dark = .12f + .07f * _gust }, 9); if (_gust == 2) Loosen(); if (_gust == 1) _world.Speak(Lines04.Looking); Next();
             }
         }
         if (_loose > 0 && --_loose == 0) { _world.Know("night.uncovered"); _world.Say("flap", Cloth, default, 1, "tarpaulin", "cloth"); _world.Level.Handles.RemoveAll(h => h.Id == "tarpaulin"); Next(); }
