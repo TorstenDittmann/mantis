@@ -35,6 +35,8 @@ public sealed partial class SurfaceShader
     internal bool ReadsRainMap { get; }
     // Scene.SmokeShadows.
     internal bool ReadsSmoke { get; }
+    // The map of shadows from a CloudLayer.
+    internal bool ReadsCloudMap { get; }
     // PbrMaterial.Translucency, from the draw block.
     internal bool ReadsTranslucency { get; }
     // PbrMaterial.Scatter and Hair, from the draw block.
@@ -50,7 +52,7 @@ public sealed partial class SurfaceShader
     /// <param name="parameters">Parameter names in uniform order.</param>
     /// <param name="defaults">One default value per parameter.</param>
     /// <param name="wgsl">WebGPU fragment module for the engine's custom vertex stage, with entry point main.</param>
-    /// <param name="glsl">Surface function and parameter macros appended to the WebGL template.</param>
+    /// <param name="glsl">The GLSL source the module was compiled from, with its parameter macros. It tells which scene copies the function reads.</param>
     /// <param name="mappedWgsl">Optional module compiled with MAPPED, for meshes with SurfaceMaps.</param>
     /// <param name="vertex">Optional vertex function compiled into every program that draws the mesh.</param>
     /// <param name="unlit">True when the code is an unlit function, void unlit(inout Unlit u, SurfaceInput i).</param>
@@ -90,6 +92,7 @@ public sealed partial class SurfaceShader
         ReadsShadowPool = wgsl.Contains("localShadowMatrix", StringComparison.Ordinal);
         ReadsRainMap = wgsl.Contains("rainMap", StringComparison.Ordinal);
         ReadsSmoke = wgsl.Contains("smokeMap", StringComparison.Ordinal);
+        ReadsCloudMap = wgsl.Contains("cloudMap", StringComparison.Ordinal);
         Glsl = glsl;
         MappedWgsl = mappedWgsl;
         Vertex = vertex;
@@ -136,10 +139,7 @@ public sealed partial class SurfaceShader
     public IReadOnlyList<string> Parameters { get; }
     public string Wgsl { get; }
     public string Glsl { get; }
-    /// <summary>
-    /// True when the native forms include the variant that starts from SurfaceMaps samples.
-    /// WebGL builds that variant from Glsl.
-    /// </summary>
+    /// <summary>True when the prepared code includes the variant that starts from SurfaceMaps samples.</summary>
     public bool HasMappedVariant => MappedWgsl != null;
     public string? MappedWgsl { get; }
     /// <summary>

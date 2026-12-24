@@ -1,10 +1,5 @@
 #version 450
-#ifdef WEB
-precision highp float;
-#define VERTEX gl_VertexID
-#else
 #define VERTEX gl_VertexIndex
-#endif
 
 void main() {
     // One oversized triangle covering the viewport. The fragment shader works from gl_FragCoord.

@@ -38,7 +38,12 @@ public partial class GpuHost
         public DetailPayload? NextPayload;
         public int ShownLevels;
         public long ShownBytes, Known, Since;
-        public bool Urgent, Failed;
+        public bool Urgent;
+        // Loads that failed in a row, and when to try again.
+        public int Failures;
+        public long RetryAt;
+        // A frame that waits tries again at once, unless a waiting frame already threw.
+        public bool Rests(long now, bool waiting) => waiting ? RetryAt == long.MaxValue : RetryAt > now;
         // Whether the packed data went to the GPU before.
         public bool Sent;
 
@@ -130,26 +135,26 @@ public partial class GpuHost
             if (detail.Next is { Done: true }) Show(detail);
         }
         FindDetails(scene, stream.Ahead);
-        TakeLoads();
+        TakeLoads(stream, now, throws: fresh);
 
         _detailOrder.Clear();
         foreach (var detail in _details.Values)
         {
             detail.Held = detail.ShownBytes + (detail.NextPayload?.GpuBytes ?? 0);
             detail.Wanted = false;
-            if (detail.Urgency == DetailUrgency.None || detail.Failed) continue;
+            if (detail.Urgency == DetailUrgency.None || detail.Rests(now, fresh)) continue;
             // A waiting frame must choose alike whether or not an earlier one found the exact size.
             detail.Bytes = detail.Stored == null ? ImageBytes(detail, fresh ? detail.LevelsNow : detail.Levels)
                 : fresh || detail.Known == 0 ? MeshBytes(detail.Stored) + detail.Uvs.Count * 8L * detail.Stored.VertexCount : detail.Known;
             _detailOrder.Add(detail);
         }
-        DetailEntry.Choose(_detailOrder, stream.GpuBytes, fresh);
+        DetailEntry.Choose(_detailOrder, DetailBudget(stream), fresh);
         foreach (var detail in _details.Values)
         {
             if (detail.Wanted) detail.Used = _detailFrame;
             else Cancel(detail);
         }
-        if (fresh) FinishDetails(stream);
+        if (fresh) FinishDetails(stream, now);
         else StartDetails(stream);
         CountDetails(stream, now);
     }
@@ -290,6 +295,9 @@ public partial class GpuHost
         area.Dispose();
     }
 
+    // Panes load on their own, so they share the budget.
+    private long DetailBudget(DetailStream stream) => stream.GpuBytes / _sharers;
+
     private long DetailCpu()
     {
         _stopping.RemoveAll(static s => s.Load.IsCompleted);
@@ -364,36 +372,36 @@ public partial class GpuHost
             if (!detail.Wanted || detail.Urgency >= DetailUrgency.Keep || detail.Load != null || detail.Next != null || Satisfied(detail, now: false)) continue;
             // Sharper levels than needed only go back when there is room, or the two sizes would replace each other.
             if (detail.Packed is { } packed && (packed.Levels == detail.Levels
-                || packed.Levels > detail.Levels && DetailGpu() + packed.GpuBytes <= stream.GpuBytes))
+                || packed.Levels > detail.Levels && DetailGpu() + packed.GpuBytes <= DetailBudget(stream)))
             {
-                if (!MakeRoom(detail, stream.GpuBytes)) break;
+                if (!MakeRoom(detail, DetailBudget(stream))) break;
                 Send(detail, packed, urgent: false);
                 continue;
             }
             if (busy >= limit) break;
             long cost = LoadCost(detail, detail.Levels);
             // Nearer detail first, so nothing smaller may pass one that waits for memory.
-            if (!TrimDetails(Math.Max(0, stream.CpuBytes - cost)) && DetailCpu() != 0 || !MakeRoom(detail, stream.GpuBytes)) break;
+            if (!TrimDetails(Math.Max(0, (stream.CpuBytes / _sharers) - cost)) && DetailCpu() != 0 || !MakeRoom(detail, DetailBudget(stream))) break;
             Read(detail, detail.Levels, cost);
             busy++;
         }
-        TrimDetails(stream.CpuBytes);
+        TrimDetails((stream.CpuBytes / _sharers));
         // A smaller budget takes effect at once.
         foreach (var entry in _details.Values.Where(d => d.Shown != null && !d.Wanted).OrderBy(static d => d.Used).ToArray())
         {
-            if (DetailGpu() <= stream.GpuBytes) break;
+            if (DetailGpu() <= DetailBudget(stream)) break;
             Evict(entry);
         }
     }
 
     // Load everything this frame draws and hand it to the frame's own upload.
-    private void FinishDetails(DetailStream stream)
+    private void FinishDetails(DetailStream stream, long now)
     {
         var needed = _detailOrder.Cast<StoredDetail>().Where(d => d is { Wanted: true, Urgency: <= DetailUrgency.Near } && !Satisfied(d, now: true)).ToList();
         // What the budget excludes must not show because an earlier frame had room for it.
         foreach (var detail in _details.Values)
             if (detail is { Shown: not null, Stored: null, Wanted: false } && detail.Urgency <= DetailUrgency.Near) Evict(detail);
-        foreach (var detail in needed) MakeRoom(detail, stream.GpuBytes);
+        foreach (var detail in needed) MakeRoom(detail, DetailBudget(stream));
         foreach (var batch in needed.Chunk(OperatingSystem.IsBrowser() ? 1 : Math.Max(stream.Loads, 4)))
         {
             foreach (var detail in batch)
@@ -406,16 +414,16 @@ public partial class GpuHost
             // Errors surface when the results are taken.
             if (!OperatingSystem.IsBrowser())
                 Task.WhenAll(batch.Where(d => d.Load != null).Select(d => d.Load!)).ContinueWith(static _ => { }, TaskScheduler.Default).Wait();
-            TakeLoads();
+            TakeLoads(stream, now, throws: true);
             foreach (var detail in batch)
             {
-                if (detail.Failed) continue;
+                if (detail.Rests(now, waiting: true)) continue;
                 var payload = detail.NextPayload?.Levels >= detail.LevelsNow ? detail.NextPayload : detail.Packed!;
                 if (detail.Next != null) Leave(detail.Next);
                 Send(detail, payload, urgent: true);
             }
         }
-        TrimDetails(stream.CpuBytes);
+        TrimDetails((stream.CpuBytes / _sharers));
     }
 
     private long LoadCost(StoredDetail detail, int levels) => detail.Stored is { } stored
@@ -492,7 +500,7 @@ public partial class GpuHost
         }
     }
 
-    private void TakeLoads()
+    private void TakeLoads(DetailStream stream, long now, bool throws)
     {
         foreach (var detail in _details.Values)
         {
@@ -501,14 +509,23 @@ public partial class GpuHost
             if (load.IsCompletedSuccessfully)
             {
                 var payload = load.Result;
-                (detail.Packed, detail.Known, detail.Sent) = (payload, payload.GpuBytes, false);
+                (detail.Packed, detail.Known, detail.Sent, detail.Failures) = (payload, payload.GpuBytes, false, 0);
                 // A waiting frame sends it on its own terms.
                 continue;
             }
-            // It keeps its standby. Say so once.
-            detail.Failed = true;
-            var error = load.Exception?.InnerException;
-            throw new InvalidOperationException($"Loading {detail.Name} failed: {error?.Message ?? "the load stopped without being asked to."}", error);
+            // It keeps its standby. A picture that must be complete cannot, but a game in play goes on.
+            var cause = load.Exception?.InnerException;
+            var error = new InvalidOperationException($"Loading {detail.Name} failed: {cause?.Message ?? "the load stopped without being asked to."}", cause);
+            _detailStats = _detailStats with { Failed = _detailStats.Failed + 1 };
+            stream.Error = error;
+            detail.Failures++;
+            if (throws)
+            {
+                detail.RetryAt = long.MaxValue;
+                throw error;
+            }
+            if (detail.Failures == 1) Console.Error.WriteLine($"Mantis: {error.Message}");
+            detail.RetryAt = now + Stopwatch.Frequency * (detail.Failures switch { 1 => 2, 2 => 10, _ => 60 });
         }
     }
 
@@ -559,7 +576,7 @@ public partial class GpuHost
         // A world has many more details than are near at once.
         if (_detailFrame % 600 != 0) return;
         foreach (var (key, detail) in _details)
-            if (detail is { Shown: null, Next: null, Load: null, Packed: null, Failed: false, Since: 0 } && detail.Used < _detailFrame - 600) _details.Remove(key);
+            if (detail is { Shown: null, Next: null, Load: null, Packed: null, Failures: 0, Since: 0 } && detail.Used < _detailFrame - 600) _details.Remove(key);
     }
 
     // Nothing asks for detail any more.

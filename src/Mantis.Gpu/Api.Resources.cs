@@ -143,9 +143,27 @@ public static unsafe partial class Api
     {
         if (texture == 0) return;
         var owned = Get<Texture>(texture);
+        if (--owned.Holders > 0) return;
         ReleaseTexture(owned);
         Free(texture);
     }
+
+    /// <summary>Hold a texture once more. It then takes one more release to let it go.</summary>
+    public static nint HoldGPUTexture(nint texture)
+    {
+        Get<Texture>(texture).Holders++;
+        return texture;
+    }
+
+    /// <summary>Hold a buffer once more. It then takes one more release to let it go.</summary>
+    public static nint HoldGPUBuffer(nint buffer)
+    {
+        Get<Buffer>(buffer).Holders++;
+        return buffer;
+    }
+
+    /// <summary>Whether one release lets the buffer go.</summary>
+    public static bool IsGPUBufferHeldOnce(nint buffer) => Get<Buffer>(buffer).Holders == 1;
 
     private static void DropGroups(Bindable item)
     {
@@ -192,7 +210,7 @@ public static unsafe partial class Api
         descriptor.MagFilter = info.MagFilter == GPUFilter.Linear ? N.FilterMode.Linear : N.FilterMode.Nearest;
         descriptor.MipmapFilter = info.MipmapMode == GPUSamplerMipmapMode.Linear ? N.MipmapFilterMode.Linear : N.MipmapFilterMode.Nearest;
         descriptor.LodMinClamp = info.MinLod;
-        descriptor.LodMaxClamp = Math.Max(info.MaxLod, info.MinLod); // As in SDL, 0 keeps sampling on the base level.
+        descriptor.LodMaxClamp = Math.Max(info.MaxLod, info.MinLod); // 0 keeps sampling on the base level.
         // Anisotropy requires linear filtering throughout.
         bool linear = info.MinFilter == GPUFilter.Linear && info.MagFilter == GPUFilter.Linear &&
                       info.MipmapMode == GPUSamplerMipmapMode.Linear;
@@ -236,6 +254,7 @@ public static unsafe partial class Api
     {
         if (buffer == 0) return;
         var released = Get<Buffer>(buffer);
+        if (--released.Holders > 0) return;
         if (released.Shared != null) ReturnShared(Get<Device>(device), released);
         else W.BufferRelease(released.Handle);
         Free(buffer);
@@ -292,7 +311,7 @@ public static unsafe partial class Api
             var pending = Begin(out var handle);
             try
             {
-                W.BufferMapAsync(readback.Buffer, N.MapMode.Read, 0, size, new N.BufferMapCallbackInfo
+                W.BufferMapAsync(readback.Buffer, N.MapMode.Read, 0, size + 4, new N.BufferMapCallbackInfo
                 {
                     Mode = N.CallbackMode.AllowSpontaneous,
                     Callback = (nint)(delegate* unmanaged<N.MapAsyncStatus, N.StringView, void*, void*, void>)&Mapped,
@@ -307,7 +326,14 @@ public static unsafe partial class Api
                 W.BufferRelease(readback.Buffer);
                 continue;
             }
-            var source = (byte*)W.BufferGetConstMappedRange(readback.Buffer, 0, size);
+            var source = (byte*)W.BufferGetConstMappedRange(readback.Buffer, 0, size + 4);
+            if (*(uint*)(source + size) != ReadbackMark)
+            {
+                ok = Fail("The GPU stopped before it finished this frame. Its memory is probably full.");
+                W.BufferUnmap(readback.Buffer);
+                W.BufferRelease(readback.Buffer);
+                continue;
+            }
             for (uint row = 0; row < readback.Rows; row++)
                 System.Buffer.MemoryCopy(source + row * readback.AlignedRowBytes,
                     transfer.Memory + readback.Offset + row * readback.RowBytes, readback.RowBytes, readback.RowBytes);
@@ -353,7 +379,7 @@ public static unsafe partial class Api
         nint module = 0;
         string? hash = null;
         byte[]? text = null;
-        if (owner.Plan.Recording)
+        if (owner.Plan.Recording || info.AtFirstUse)
         {
             text = code.ToArray();
             if (owner.Cache != null) hash = Hash(code);
@@ -416,7 +442,7 @@ public static unsafe partial class Api
         pipeline.VertexUniforms = UniformLayout(owner, N.ShaderStage.Vertex, (int)vertex.Uniforms);
         pipeline.FragmentUniforms = UniformLayout(owner, N.ShaderStage.Fragment, (int)fragment.Uniforms);
         pipeline.Recipe = owner.Cache != null ? Recipe(pipeline) : null;
-        // Validate the default variant now, so an unsupported pipeline fails at creation like SDL.
+        // Validate the default variant now, so an unsupported pipeline fails at creation.
         var handle = Handle(pipeline);
         // While planning, only the variants that draws ask for are compiled, and later.
         if (owner.Plan.Recording || info.AtFirstDraw) return handle;

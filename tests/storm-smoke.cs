@@ -3,6 +3,8 @@
 // then lose the ship in every way a careless captain can, and come back at the last checkpoint. Prepare frames without a
 // GPU. With a browser, compare the crossing in WebAssembly and the pictures of both renderers.
 // Usage: dotnet run -c Release tests/storm-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// CI headless -c Release -- --headless: Sail The Storm to its harbour and lose the ship on purpose headless
+// CI weather (Storm) -c Release: Compare The Storm's wave, waterspouts, deck and harbour on the desktop and in the browser, and its crossing in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Storm/Game.csproj
 #:property PublishAot=false
@@ -46,7 +48,7 @@ return await Check.Run(async () =>
     string[] beats = ["wall:FirstWall", "stage:Wrecks", "blast:arcturus", "shock:petrel", "stage:Spouts", "struck:mast", "stage:Dark", "left:helm", "door:Deck", "wave-call:wave-1", "power:breaker", "door:Helm", "stage:Mouth", "wall:SecondWall", "stage:Home", "home:petrel"];
     Check.Equal(string.Join(' ', beats), string.Join(' ', story.Select(e => e.Event).Where(beats.Contains)));
     int Seen(string what) => story.First(e => e.Event == what).Tick;
-    foreach (string kind in new[] { "radio", "slam", "snap", "bang", "splash", "drenched", "thunder", "step" })
+    foreach (string kind in new[] { "radio", "slam", "spray", "slap", "snap", "bang", "splash", "drenched", "thunder", "step" })
         Check.That(story.Any(e => e.Event.StartsWith(kind)), $"nothing {kind}");
     Check.That(!story.Any(e => e.Event.StartsWith("swept") || e.Event.StartsWith("lost")), "the pilot holds on");
     // A recording holds one object for each thing.

@@ -1,6 +1,7 @@
 // Check dynamic resolution on the desktop and in the browser: fixed scales keep the output size and a sharp HUD,
 // and a camera that crosses an expensive view twice drops the scale, meets the budget and recovers.
 // Usage: dotnet run tests/resolution-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

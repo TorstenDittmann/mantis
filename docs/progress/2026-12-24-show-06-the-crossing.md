@@ -8,8 +8,9 @@
 - Stages start where the ship is on the map, and each one is a checkpoint. Seven mistakes end the crossing.
 - A pilot uses the keys of a player. It sails the bundled replay, and a player can hand over with X at any time.
 - Own surfaces draw the sea, the clouds, wet windows with wipers, the radar, waterspouts, spray and the rain in the searchlight. No engine file changed.
-- Radio, thunder, the engine and a score come from code. Sound waits for its distance at 343 m/s.
-- Scripts build all models from CC0 scans. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
+- After a second review, all sounds are new. 84 sounds and an orchestra score are mixed from 215 CC0 recordings, with one set for the bridge and one for the open deck. A whole crossing averages -16 LUFS with peaks below -0.6 dB. Sound waits for its distance at 343 m/s.
+- The water that hits the ship is new as well. The bow throws sheets that drift with the wind and hit the windows, the wipers clear them, and waves stand over the rail, break onto the deck and drain.
+- Scripts build all models from CC0 scans and all sounds from CC0 recordings. [ASSETS.md](../../samples/Storm/ASSETS.md) lists them.
 
 ```sh
 dotnet run -c Release tests/storm-smoke.cs
@@ -19,6 +20,6 @@ It passes on Linux x64 with software Vulkan and in Chromium. The pilot is home a
 
 The simulation takes 0.12 ms per tick on a cloud machine and 2.1 ms in the interpreter of WebAssembly.
 
-Frame times on a graphics card are open. As a first estimate, both versions ran on software Vulkan at 1280 × 720. A frame takes 840 to 920 ms, and one of the fishing boat's took 860 to 1,220 ms. On an M3 Pro the fishing boat averaged 12.2 ms. Containers cast the shadow of a plain box, and far rocks of the breakwaters have 56 triangles, which halved the cost of shadows.
+Frame times on a graphics card are open. As a first estimate, both versions ran on software Vulkan at 1280 × 720. A frame takes 930 to 1,060 ms, and 1,280 ms for the second in which a wave breaks onto the deck. Before the new water it was 840 to 920 ms, and one of the fishing boat's took 860 to 1,220 ms. On an M3 Pro the fishing boat averaged 12.2 ms. Containers cast the shadow of a plain box, and far rocks of the breakwaters have 56 triangles, which halved the cost of shadows.
 
-Not tested: sound by ear, controllers and a visible window on Windows. The issue stays open for a review by a person.
+Not tested: controllers and a visible window on Windows. The issue stays open for a review by a person.

@@ -10,12 +10,15 @@ internal sealed partial class AssetPrep
         public string[]? Textures { get; init; }
         [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
         public ScanCost? Scan { get; init; }
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public SplatCost? Splats { get; init; }
     }
 
     // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
     private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
-        SortedDictionary<string, License> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes, HashSet<string> streamed,
+        SortedDictionary<string, License> licenses, HashSet<string> inactive, SortedDictionary<string, string> maps, SortedDictionary<string, string> scenes, HashSet<string> streamed,
         SortedDictionary<string, string> scans, Dictionary<string, ScanBuilder.Settings> scanSettings,
+        SortedDictionary<string, string> splats, Dictionary<string, SplatSettings> splatSettings,
         TextureSettings? textures, string target, Metadata? old, List<string> packed, CancellationToken token)
     {
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -26,6 +29,7 @@ internal sealed partial class AssetPrep
         var outputs = new HashSet<string>(StringComparer.Ordinal);
         foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             Read(path);
+        PackMaps(maps.Values, Read, token);
         foreach (string path in scenes.Values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             Read(path);
@@ -71,6 +75,7 @@ internal sealed partial class AssetPrep
         }
 
         PackScans(scans, scanSettings, textures ?? DefaultTextures(target), old, packed, Pack, Current, token);
+        PackSplats(splats, splatSettings, old, packed, Read, Current, token);
 
         foreach (string path in licenses.Keys)
             if (!_inputs.ContainsKey(path) && !inactive.Contains(path)) throw Error($"License for unused source '{path}'.");
@@ -78,7 +83,10 @@ internal sealed partial class AssetPrep
             foreach (string source in scan.Sources)
                 // One entry for the document also covers the buffers and images that belong to it.
                 _dependencies[source] = _dependencies[source] with { License = _dependencies[source].License ?? scan.Scan!.License };
-        if (files.Count != 0 || scans.Count != 0)
+        foreach (var cloud in _splatFiles.Values)
+            foreach (string source in cloud.Sources)
+                _dependencies[source] = _dependencies[source] with { License = _dependencies[source].License ?? cloud.Splats!.License };
+        if (files.Count != 0 || scans.Count != 0 || splats.Count != 0)
         {
             // Cold loads visit views in file order. Cache hits visit sorted paths.
             var sorted = _dependencies.OrderBy(pair => pair.Key, StringComparer.Ordinal).ToArray();

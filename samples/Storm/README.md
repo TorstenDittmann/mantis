@@ -66,11 +66,17 @@ Rocks, wrecks, burning oil, a hull full of holes, a roll that is too far, an emp
 
 **Pictures.** The sample brings its own surfaces: the sea and the clouds, wet windows with wipers, radar and dials, waterspouts, spray, and rain that flies through the beam of the searchlight. The engine adds physical materials, shadows, fog, fire and smoke, rain and the camera's lens. [Effects.cs](Effects.cs) draws the lightning bolts.
 
-**Sound.** [Sounds.cs](Sounds.cs) computes wind, rain, engine, thunder, creaking steel, things that knock about and a score that follows the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
+**Water that hits.** When the bow dives, [Game.cs](Game.cs) marks the place, the time and the force. From these numbers alone, [spray.glsl](Art/spray.glsl) throws sheets of water that open, fall and drift with the wind, and [glass.glsl](Art/glass.glsl) lets them hit the windows, run down and give way to the wipers. On deck [swell.glsl](Art/swell.glsl) lifts the sea over the rail, breaks it on the walkway and drains it. So any frame can be the first one.
 
-**Assets.** Scripts in [Art/](Art) build the ship, the bridge, the containers and the harbour from scanned CC0 surfaces and models. See [ASSETS.md](ASSETS.md).
+**Sound.** [sounds.py](Art/sounds.py) mixes 84 sounds and an orchestra score from CC0 recordings, and [Sounds.cs](Sounds.cs) plays them. The bridge has its own wind, rain and sea, muffled and with the hum of the ship, and the deck has them in the open. A close thunder or a slam pushes everything else down for a moment. The score has three layers that follow the danger. Thunder and the blast arrive as late as their distance asks, at 343 m/s.
+
+**Assets.** Scripts in [Art/](Art) build the ship, the bridge, the containers and the harbour from scanned CC0 surfaces and models, and its sounds from CC0 recordings. See [ASSETS.md](ASSETS.md).
 
 **First look.** The game shows seven places of the crossing behind the loading bar, so that nothing stalls play.
+
+## Showcase
+
+This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) sails the whole crossing twice, loses the ship in four ways, checks that thunder arrives as late as its distance asks, and compares every part with the browser. Times on real hardware and a review are open.
 
 ## Known limits
 

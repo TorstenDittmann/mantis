@@ -3,6 +3,7 @@
 // off the broken span, pause, restart and change the level. Check that loading prepares every shader of the race.
 // Usage: dotnet run tests/spanbreaker-smoke.cs [-- --headless] [--out DIR]
 // --headless leaves out the shader check and the browser.
+// CI web (Spanbreaker): Race Spanbreaker in WebAssembly, crash and fall off the bridge
 #:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false

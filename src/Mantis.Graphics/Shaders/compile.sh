@@ -7,7 +7,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 shaders="scene.vert scene.frag lit.vert lit.frag shadow.vert shadow.frag post.vert post.frag \
          mapped.vert mapped.frag cutout.vert cutout.frag custom.vert custommapped.vert legacy.vert legacymapped.vert \
-         litbaked.vert mappedbaked.vert custombaked.vert custommappedbaked.vert fog.vert fog.frag \
+         litbaked.vert mappedbaked.vert custombaked.vert custommappedbaked.vert fog.vert fog.frag clouds.frag \
          bloom.vert bloom.frag motion.vert motion.frag motionmapped.vert motionmapped.frag \
          impostor.vert impostor.frag impostordepth.vert impostordepth.frag impostormotion.vert impostormotion.frag \
          taa.vert taa.frag effects.vert effects.frag ssao.vert ssao.frag accum.vert accum.frag"
@@ -34,6 +34,7 @@ variant() { # shader: sets source, define and the functions that follow it
         impostor.frag) source=lit.frag; define=-DIMPOSTOR; append=impostor.glsl ;;
         impostordepth.frag) source=cover.frag; append=impostor.glsl ;;
         impostormotion.frag) source=cover.frag; define=-DMOTION; append=impostor.glsl ;;
+        fog.frag|clouds.frag) append=clouds.glsl ;;
         motionmapped.*) source=motion.${1#*.}; define=-DMAPPED ;;
     esac
 }
@@ -48,8 +49,8 @@ done
 dotnet run ../../../tools/split_samplers.cs -- "$@"
 for shader in $shaders; do
     variant "$shader"
-    glslangValidator -V -DWGPU $define "$work/$shader" -o "$work/$shader.spv" >/dev/null
-    # SDL's and WebGPU's clip spaces already agree, so keep naga from flipping Y.
+    glslangValidator -V $define "$work/$shader" -o "$work/$shader.spv" >/dev/null
+    # The sources already use WebGPU's clip space, so keep naga from flipping Y.
     naga --keep-coordinate-space "$work/$shader.spv" "$work/$shader.wgsl"
     # Naga mixes tabs and spaces in the generated matrix inverse helper.
     expand -t 4 "$work/$shader.wgsl" > "$shader.wgsl"
@@ -57,7 +58,7 @@ done
 # Check the templates with an empty surface or screen function.
 check=$work
 native() { # template, defines, empty function, name
-    { sed -n 1p "$1"; echo '#define WGPU'; printf '%b' "$2"; echo '#define CUSTOM'; tail -n +2 "$1"; echo "$3"; } >"$check/$4.frag"
+    { sed -n 1p "$1"; printf '%b' "$2"; echo '#define CUSTOM'; tail -n +2 "$1"; echo "$3"; } >"$check/$4.frag"
     glslangValidator -V "$check/$4.frag" -o "$check/$4.spv" >/dev/null
     naga --keep-coordinate-space "$check/$4.spv" "$check/$4.wgsl" >/dev/null
 }
@@ -77,7 +78,7 @@ for program in custom:lit.vert:-DCUSTOM mapped:lit.vert:-DMAPPED shadow:lit.vert
                cutout:lit.vert:"-DMAPPED -DSHADOW" motion:motion.vert: motionmapped:motion.vert:-DMAPPED \
                accumulate:accum.vert:; do
     name=${program%%:*}; rest=${program#*:}; source=${rest%%:*}; define=${rest#*:}
-    { sed -n 1p "$source"; echo '#define WGPU'; echo '#define VERTEX'; for d in $define; do echo "#define ${d#-D}"; done
+    { sed -n 1p "$source"; echo '#define VERTEX'; for d in $define; do echo "#define ${d#-D}"; done
       tail -n +2 "$source"; echo "$vertex"; } >"$check/$name.vert"
     glslangValidator -V "$check/$name.vert" -o "$check/$name.vert.spv" >/dev/null
     naga --keep-coordinate-space "$check/$name.vert.spv" "$check/$name.vert.wgsl" >/dev/null

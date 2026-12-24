@@ -2,6 +2,7 @@
 // in daylight and at night. Checks that the light rests, that a reset repeats it and that moving on costs nothing.
 // Usage: dotnet run tests/live-light-smoke.cs -- [--out NEW_DIRECTORY]
 // Add --measure [WIDTH HEIGHT FRAMES] instead for the time that the light adds to a frame, one JSON line per hall and state.
+// CI lighting: Trace light probes on the GPU by day and by night and match a bake on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;

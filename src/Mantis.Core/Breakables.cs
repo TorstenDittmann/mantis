@@ -314,7 +314,7 @@ public sealed class Breakables
             Put(body.AngularVelocity);
             writer.Write(body.Sleeping);
         }
-        writer.Write(Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
+        writer.Write(Fnv.Of(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
         return stream.ToArray();
 
         void Put(Vector3 v)
@@ -342,7 +342,7 @@ public sealed class Breakables
     public static Breakables Load(RigidWorld world, ReadOnlySpan<byte> save, int limit = 256, BreakableSettings? defaults = null)
     {
         var result = new Breakables(world, limit) { Defaults = defaults ?? new() };
-        if (save.Length < 20 || Hash(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..])) throw new InvalidDataException("The save of the breakables is damaged.");
+        if (save.Length < 20 || Fnv.Of(save[..^8]) != MemoryMarshal.Read<ulong>(save[^8..])) throw new InvalidDataException("The save of the breakables is damaged.");
         using var reader = new BinaryReader(new MemoryStream(save.ToArray()));
         if (reader.ReadUInt32() != SaveMagic) throw new InvalidDataException("This is not a supported save of breakables.");
         result._next = reader.ReadInt32();
@@ -395,13 +395,6 @@ public sealed class Breakables
         World.SetVelocity(body, velocity, spin);
         if (asleep) World.Sleep(body);
         Insert(new(id, source, parent, body, parts, settings with { Anchors = anchors }));
-    }
-
-    private static ulong Hash(ReadOnlySpan<byte> bytes)
-    {
-        ulong hash = 14695981039346656037;
-        foreach (byte b in bytes) hash = (hash ^ b) * 1099511628211;
-        return hash;
     }
 
     internal static float VolumeOf(in RigidShape shape) => shape.MassProperties().Mass / shape.Density;

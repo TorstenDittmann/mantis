@@ -99,6 +99,7 @@ public partial class GpuHost
             Pass(json, "motion", FrameStage.Motion, t.MotionMs);
             Pass(json, "views", FrameStage.Views, t.ViewsMs);
             Pass(json, "color", FrameStage.Opaque, t.ColorMs);
+            Pass(json, "splats", FrameStage.Splats, t.SplatsMs);
             Pass(json, "transparent", FrameStage.Transparent, t.TransparentMs);
             Pass(json, "accumulation", FrameStage.Accumulate, t.AccumulationMs);
             Pass(json, "atmosphere", FrameStage.Atmosphere, t.AtmosphereMs);
@@ -138,6 +139,15 @@ public partial class GpuHost
                 json.WriteNumber("bytes", LiveLightBytes);
                 json.WriteEndObject();
             }
+            if (LastPlan.Has(FrameStage.Splats))
+            {
+                json.WriteStartObject("splats");
+                json.WriteNumber("drawn", SplatsDrawn);
+                json.WriteNumber("resident", SplatsResident);
+                json.WriteNumber("pixelError", SplatPixelError);
+                json.WriteNumber("bytes", SplatBytes);
+                json.WriteEndObject();
+            }
             json.WriteStartArray("effects");
             foreach (var effect in ActiveEffects) json.WriteStringValue(effect);
             json.WriteEndArray();
@@ -160,6 +170,35 @@ public partial class GpuHost
             json.WriteNumber("bytes", LocalLightBytes);
             json.WriteNumber("buildMs", LocalLightBuildMs);
             json.WriteEndObject();
+            if (_panes.Count > 0)
+            {
+                // The counts above include these. What a pane shares with another one is part of both.
+                json.WriteStartArray("panes");
+                foreach (var pane in _panes)
+                {
+                    json.WriteStartObject();
+                    json.WriteNumber("width", pane.Width);
+                    json.WriteNumber("height", pane.Height);
+                    json.WriteNumber("drawCalls", pane.DrawCalls);
+                    json.WriteNumber("triangles", pane.Triangles);
+                    json.WriteNumber("uploadedBytes", pane.UploadedBytes);
+                    json.WriteNumber("geometryBytes", pane.GeometryBytes);
+                    json.WriteNumber("materialBytes", pane.MaterialBytes);
+                    json.WriteNumber("targetBytes", pane.TargetBytes);
+                    json.WriteNumber("samples", pane.LitSamples);
+                    json.WriteNumber("shadowCascades", pane.ShadowCascades);
+                    json.WriteNumber("atmosphereSteps", pane.AtmosphereSteps);
+                    json.WriteString("worldFormat", pane.WorldFormat);
+                    json.WriteString("temporalStatus", pane.TemporalStatus);
+                    json.WriteString("occlusionStatus", pane.OcclusionStatus);
+                    json.WriteString("reflectionStatus", pane.ReflectionStatus);
+                    json.WriteStartArray("effects");
+                    foreach (var effect in pane.ActiveEffects) json.WriteStringValue(effect);
+                    json.WriteEndArray();
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+            }
             WritePipelines(json);
             WriteStartup(json);
             if (Windowed) WritePresentation(json);

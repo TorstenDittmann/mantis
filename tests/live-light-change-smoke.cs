@@ -2,6 +2,7 @@
 // the browser. Checks how fast live light follows, that it settles where a bake does, that the closed room stays dark,
 // that a rolling crate does not make the picture flicker and that a seek repeats a tick.
 // Usage: dotnet run tests/live-light-change-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;
@@ -9,7 +10,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 const int Width = 240, Height = 150;
-const int Standing = 2, Breached = 3, Baked = 1, Live = 2;
+const int Day = 0, Standing = 2, Breached = 3, Baked = 1, Live = 2;
 // From the dark room toward the panel, and from the lit one.
 double[] dark = [-3.7, 1.8, 2.1, -.5, .9, -1.2], lit = [3.6, 1.8, 2.1, .5, .9, -1.2];
 var shots = new List<double[]>();
@@ -27,6 +28,9 @@ int seek = shots.Count;
 Add(dark, Breached, Live, 40);
 Add(dark, Standing, Live, 90);
 Add(dark, Breached, Live, 40);
+// The sun crawls over the yard, a degree a second, once the light has settled.
+int crawl = shots.Count + 60;
+for (int tick = -60; tick < 90; tick++) Add(lit, Day, Live, 600 + tick, lamp: 1 + Math.Max(tick, 0) * 3e-4);
 
 int Add(double[] camera, int place, int light, int tick, double lamp = 1, double crate = 0)
 {
@@ -86,6 +90,14 @@ Rgb[] Verify(string host, JsonNode[] results, string folder, string? output, boo
     var flicker = Enumerable.Range(rolling + 20, 19).Max(i => High(views[i], views[i + 1]));
     Console.WriteLine($"{host}: 99% of the pixels change by at most {flicker} of 255 from tick to tick while a crate rolls");
     Check.That(flicker <= 6, (host, "flicker", flicker));
+
+    // Probes rest until the sun has moved enough to matter, rather than gather all day long.
+    if (!web)
+    {
+        int busy = Enumerable.Range(crawl, 90).Count(i => (int)results[i]["updates"]! > 0);
+        Console.WriteLine($"{host}: probes worked in {busy} of 90 ticks while the sun crawled");
+        Check.That(busy is > 0 and <= 60, (host, "crawl", busy));
+    }
 
     Check.That(views[seek].SameAs(views[seek + 2]), (host, "seek"));
     Check.That(High(views[seek], views[breach + 59]) <= 8, (host, "seek", High(views[seek], views[breach + 59])));

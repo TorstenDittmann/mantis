@@ -116,6 +116,19 @@ public sealed partial class ProjectGame : Game
     };
 
     private Presentation? _view;
+    /// <summary>Hosts prepare the shot at the wall and its breach while loading.</summary>
+    public override IEnumerable<Scene> Looks(bool is3D, float aspect)
+    {
+        // Another courier runs ahead on the same set, so that this one stays at its start.
+        var scout = new ProjectGame { _view = _view ??= new(), Output = Output };
+        scout.Reset();
+        while (scout.Tick < Breach.Impact + 30)
+        {
+            scout.Step(default);
+            if (scout.Tick >= Breach.Impact - 20 && scout.Tick % 10 == 0) yield return scout.Draw(is3D, aspect, 0, 1);
+        }
+    }
+
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend) =>
         (_view ??= new Presentation()).Draw(this, blend, aspect);
 }

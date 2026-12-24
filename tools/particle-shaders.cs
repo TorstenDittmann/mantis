@@ -4,6 +4,7 @@
 // A source that lists several files, separated by +, joins them in that order. Needs a Release build of the CLI, glslang and naga.
 // Usage: dotnet run tools/particle-shaders.cs -- [--check]
 //   --check  compare the prepared surfaces with the stored ones and write nothing.
+// CI materials -- --check: Check the embedded particle and impact programs
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Runtime.CompilerServices;

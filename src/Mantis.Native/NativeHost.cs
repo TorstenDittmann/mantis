@@ -22,6 +22,7 @@ public sealed partial class NativeHost : GpuHost
     {
         _platformWindow = window?.Window;
         if (window == null) return;
+        window.Window.KeepDisplayOn = true;
         // Players and tests can pace a build without code: MANTIS_VSYNC=0 and MANTIS_MAX_FPS=144.
         if (Environment.GetEnvironmentVariable("MANTIS_VSYNC") == "0") Vsync = false;
         if (double.TryParse(Environment.GetEnvironmentVariable("MANTIS_MAX_FPS"), System.Globalization.NumberStyles.Float,

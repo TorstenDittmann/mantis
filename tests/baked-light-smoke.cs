@@ -1,6 +1,7 @@
 // Walk a figure from a sunny yard into a room with one colored wall, with light baked on the CPU, on the desktop
 // and in the browser. Checks occlusion, bounce color, leaks, a floor seam, a repaint and every submission path.
 // Usage: dotnet run tests/baked-light-smoke.cs -- [--out NEW_DIRECTORY]
+// CI weather: Walk from sunlight into a room with baked light and check bounce color, leaks, seams and a repaint
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

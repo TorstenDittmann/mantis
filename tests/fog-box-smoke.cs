@@ -1,6 +1,7 @@
 // Check a box of dust in a room on the desktop and in the browser: light shafts from the window against a ray-marched
 // reference, nothing outside the walls, and a walk from the street through the door without a pop.
 // Usage: dotnet run tests/fog-box-smoke.cs -- [--out NEW_DIRECTORY]
+// CI weather: Fill a room with a box of dust, compare its shafts with a reference and walk in through the door
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

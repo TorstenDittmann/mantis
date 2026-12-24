@@ -1,12 +1,15 @@
 // Export one project for the browser with separate asset files, with asset packs and with embedded assets. The
 // separate files and the packs of the town group arrive only when the game loads that group, and all three pages
 // report the same assets. A damaged file is fetched again, and a second visit takes every file from the cache.
-// Then draw one tick of Threshold with streamed textures and with embedded ones, which must match exactly.
+// Then draw one tick of Threshold with streamed textures and with embedded ones, which must match exactly. The page
+// also loses its graphics device: it draws the same picture on a new one, and says so when no device lasts.
 // Usage: dotnet run tests/packs-web-smoke.cs
+// CI web: Load separate asset files and packs in the browser and match the embedded export
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
+using Microsoft.Playwright;
 
 return await Check.Run(async () =>
 {
@@ -130,8 +133,27 @@ return await Check.Run(async () =>
         if (kind == "files")
             Check.That(await page.EvaluateAsync<bool>("(({ expected, applied, missed }) => expected > 0 && applied === expected && missed === 0)(window.mantisAssets.textures)"),
                 await page.EvaluateAsync<string>("JSON.stringify(window.mantisAssets)"));
+        if (kind == "files") await LoseDevice(page, frames[0]);
         await page.CloseAsync();
     }
     Check.That(frames[0].AsSpan().SequenceEqual(frames[1]), "Threshold with streamed textures differs from the embedded build");
-    Console.WriteLine("Separate files and packs loaded the town on LoadGroup and matched the embedded page. Streamed textures drew the embedded picture.");
+    Console.WriteLine("Separate files and packs loaded the town on LoadGroup and matched the embedded page. Streamed textures drew the embedded picture, also on a new graphics device.");
 });
+
+static async Task LoseDevice(IPage page, byte[] expected)
+{
+    // The new renderer has the sharper texture levels without another download.
+    int files = await page.EvaluateAsync<int>("window.mantisAssets.files");
+    for (int times = 1; times <= 2; times++)
+    {
+        var again = await Browser.FrameAfter(page, () => page.EvaluateAsync("window.mantisRenderer.loseDevice()"));
+        Check.Equal(times, await page.EvaluateAsync<int>("window.mantisRenderer.restores"));
+        Check.That(again.AsSpan().SequenceEqual(expected), $"the picture differs on device {times + 1}");
+    }
+    Check.Equal(files, await page.EvaluateAsync<int>("window.mantisAssets.files"));
+    Check.Equal(0, await page.Locator("#notice.error").CountAsync());
+    // A page that loses every device soon after opening it gives up and says what to do.
+    await page.EvaluateAsync("window.mantisRenderer.loseDevice()");
+    await page.WaitForSelectorAsync("#notice.error");
+    Check.That((await page.Locator("#notice").InnerTextAsync()).Contains("Reload the page"), await page.Locator("#notice").InnerTextAsync());
+}

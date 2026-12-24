@@ -3,6 +3,8 @@
 // after it had been unloaded. On the desktop, check that no tick around a loading tile changes the picture more
 // than the walk does. In Chromium, check the same state and nearly the same picture as on the desktop.
 // Usage: dotnet run tests/wilderness-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// CI geometry (Wilderness): Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
+// CI headless -- --headless: Walk the Wilderness' route to the ridge and back headless
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

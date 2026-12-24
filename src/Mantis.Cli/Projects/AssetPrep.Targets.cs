@@ -53,8 +53,8 @@ internal sealed partial class AssetPrep
                     if (selected) effective["padding"] = n;
                     continue;
                 }
-                if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "particles" or "fonts" or
-                    "scenes" or "scans" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
+                if (section.Name is not ("sprites" or "materials" or "meshes" or "rigs" or "prefabs" or "particles" or "fonts" or "sheets" or "maps" or
+                    "scenes" or "scans" or "splats" or "environments" or "licenses") || section.Value.ValueKind != JsonValueKind.Object)
                     throw Error($"Invalid target setting 'targets.{variant.Name}.{section.Name}'.");
                 if (effective.ContainsKey(section.Name) && effective[section.Name] is not JsonObject)
                     throw Error($"Expected an object in '{section.Name}'.");
@@ -63,7 +63,7 @@ internal sealed partial class AssetPrep
                 {
                     // Each value replaces one complete entry, including environment filter settings.
                     var value = entry.Value;
-                    if ((section.Name is "environments" or "meshes" or "scenes" or "scans") && value.ValueKind == JsonValueKind.Object &&
+                    if ((section.Name is "environments" or "meshes" or "scenes" or "scans" or "splats") && value.ValueKind == JsonValueKind.Object &&
                         !value.TryGetProperty("source", out value))
                         throw Error($"Missing source in targets.{variant.Name}.{section.Name}.{entry.Name}.");
                     // Credits can be an object, which ReadLicenses checks.
@@ -125,7 +125,7 @@ internal sealed partial class AssetPrep
                 throw Error($"Missing asset preparation receipt. Run {run}{before}.");
             return null;
         }
-        var prior = Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
+        var prior = prep.Previous(prep._assets) ?? throw Error("Missing prepared assets. Run prepare.");
         var active = prior.Target ?? "universal";
         if (target != null && active != "universal" && active != target)
             throw Error($"Assets were prepared for {active}. Run prepare --target {target} before exporting.");

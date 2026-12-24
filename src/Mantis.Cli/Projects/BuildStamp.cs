@@ -68,7 +68,9 @@ internal sealed class BuildStamp
                 if (new FileInfo(Path.Combine(game, name)) is { Exists: true } file) projects.Add(file);
             if (!projects.Where(f => f.Extension is ".csproj" or ".props" or ".targets").All(f => Understood(f.FullName))) return null;
 
-            if (!Collect(new(game), files, generated: true)) return null;
+            // Captures and notes in a game folder are no part of its build.
+            if (!Collect(new(game), files, generated: true, "artifacts")) return null;
+            files.RemoveAll(f => f.Extension == ".md");
             foreach (var file in new DirectoryInfo(host).EnumerateFiles())
                 if (file.Name != "build.json") files.Add(file);
             foreach (var project in new DirectoryInfo(Path.Combine(root, "src")).EnumerateDirectories())
@@ -116,7 +118,7 @@ internal sealed class BuildStamp
     }
 
     // Skips the generated folders of a project and Git's own. A link could lead anywhere, so it needs a normal build.
-    private static bool Collect(DirectoryInfo folder, List<FileInfo> files, bool generated)
+    private static bool Collect(DirectoryInfo folder, List<FileInfo> files, bool generated, string? except = null)
     {
         foreach (var entry in folder.EnumerateFileSystemInfos())
         {
@@ -126,7 +128,7 @@ internal sealed class BuildStamp
                 files.Add(file);
                 if (files.Count > MaxFiles) return false;
             }
-            else if (entry.Name != ".git" && !(generated && entry.Name is "bin" or "obj") &&
+            else if (entry.Name != ".git" && entry.Name != except && !(generated && entry.Name is "bin" or "obj") &&
                 !Collect((DirectoryInfo)entry, files, generated: false)) return false;
         }
         return true;

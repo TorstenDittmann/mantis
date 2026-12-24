@@ -15,11 +15,11 @@ public sealed class Mcp : IDisposable
     /// Start the server for a project. The listed variables, and the MSBuild settings that <c>dotnet run</c> passes to
     /// scripts, are removed from its environment, and the environment overrides are applied after that.
     /// </summary>
-    public static Mcp Start(string? project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null,
+    public static Mcp Start(string project, string? workingDirectory = null, IEnumerable<string>? unset = null, string[]? cli = null,
         IReadOnlyDictionary<string, string>? environment = null)
     {
         cli ??= ["dotnet", Repo.Cli];
-        var start = new ProcessStartInfo(cli[0], [.. cli[1..], "mcp", .. project is null ? Array.Empty<string>() : ["--project", project]])
+        var start = new ProcessStartInfo(cli[0], [.. cli[1..], "mcp", "--project", project])
         {
             WorkingDirectory = workingDirectory ?? Repo.Root,
             RedirectStandardInput = true,

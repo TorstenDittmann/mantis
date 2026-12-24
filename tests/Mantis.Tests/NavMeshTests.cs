@@ -430,6 +430,28 @@ public class NavMeshTests
 
     // ---- Crowds.
 
+    [Theory]
+    [InlineData(24)]
+    [InlineData(260)]
+    public void PeopleFarAwayDoNotChangeHowAGroupMoves(int others)
+    {
+        // Neighbors are found on a grid that spans everyone, so its cells shift and grow with the others.
+        static Vector3[] Walk(int others)
+        {
+            var crowd = new NavCrowd(new NavMesh(Body, [Floor(300)])) { PlansPerTick = 1000 };
+            for (int i = 0; i < 40; i++)
+            {
+                float angle = i * 2.4f, away = 1.5f + .22f * i;
+                Vector3 start = new(MathF.Cos(angle) * away, 0, MathF.Sin(angle) * away);
+                crowd.SetGoal(crowd.Add(start, 1.2f + .01f * i, .3f), -start);
+            }
+            for (int i = 0; i < others; i++) crowd.Add(new(60 + i % 20 * 11.3f, 0, -250 + i / 20 * 37.7f), 1, .3f);
+            for (int tick = 0; tick < 400; tick++) crowd.Step();
+            return [.. Enumerable.Range(0, 40).Select(i => crowd[i].Position)];
+        }
+        Assert.Equal(Walk(0), Walk(others));
+    }
+
     private static float Closest(NavCrowd crowd, int count)
     {
         float closest = float.PositiveInfinity;
@@ -495,6 +517,70 @@ public class NavMeshTests
             for (int i = 0; i < 10; i++) Assert.True(crowd[i].Arrived, $"{i} at {crowd[i].Position}");
             return trail;
         }
+    }
+
+    [Fact]
+    public void OnlyAChangeThatCanMatterMakesAnAgentPlanAgain()
+    {
+        PhysicsBox wall = Box(-.2f, 0, -20, .2f, 3, 4), far = Box(60, 0, 60, 61, 3, 61);
+        var mesh = new NavMesh(Body, [Floor(80), wall], tileSize: 4);
+        var crowd = new NavCrowd(mesh);
+        int id = crowd.Add(new(-8, 0, -4), 3);
+        crowd.SetGoal(id, new(8, 0, -4));
+        crowd.Step();
+        var path = crowd[id].Path!;
+        Assert.Contains(path.Points, p => p.Z >= 4.3f);
+
+        int door = mesh.AddObstacle(far);
+        crowd.Step();
+        Assert.Same(path, crowd[id].Path);
+        // Many changes in a row, more than the mesh remembers one by one, still end in the right path.
+        for (int i = 0; i < 300; i++)
+        {
+            mesh.MoveObstacle(door, Box(60, 0, 60 - i % 5, 61, 3, 61 - i % 5));
+            if (i % 10 == 0) crowd.Step();
+            else _ = mesh.Version;
+        }
+        crowd.Step();
+        Assert.Same(path, crowd[id].Path);
+
+        mesh.Update(wall, [Floor(80), Box(-.2f, 0, -20, .2f, 3, -6), Box(-.2f, 0, -2, .2f, 3, 4)]);
+        crowd.Step();
+        Assert.NotSame(path, crowd[id].Path);
+        Assert.Equal(mesh.FindPath(crowd[id].Position, new(8, 0, -4))!.Length, crowd[id].Path!.Length, .1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AKeptPathIsAsShortAsANewOne(bool links)
+    {
+        var random = new SeededRandom(11);
+        float Next(float low, float high) => random.Range(low, high);
+        PhysicsBox Block() => Next(-19, 19) is var x && Next(-19, 19) is var z ? Box(x, 0, z, x + Next(.5f, 5), links ? Next(1, 5) : 3, z + Next(.5f, 5)) : default;
+        var mesh = new NavMesh(Body, [Floor(24)], tileSize: 4, moves: links ? NavMoves.Default : null);
+        var ids = new List<int>();
+        for (int i = 0; i < 14; i++) ids.Add(mesh.AddObstacle(Block()));
+        var crowd = new NavCrowd(mesh) { PlansPerTick = 100 };
+        for (int i = 0; i < 24; i++) crowd.SetGoal(crowd.Add(new(Next(-20, 20), 0, Next(-20, 20)), 0), new(Next(-20, 20), 0, Next(-20, 20)));
+        crowd.Step();
+        int kept = 0, planned = 0;
+        for (int change = 0; change < (links ? 60 : 120); change++)
+        {
+            var before = Enumerable.Range(0, 24).Select(i => crowd[i].Path).ToArray();
+            mesh.MoveObstacle(ids[change % ids.Count], Block());
+            crowd.Step();
+            for (int i = 0; i < 24; i++)
+            {
+                if (crowd[i].Path is not { } path) continue;
+                if (!ReferenceEquals(path, before[i])) { planned++; continue; }
+                var now = mesh.FindPath(crowd[i].Position, crowd[i].Goal!.Value)!;
+                if (!now.Complete && !path.Complete) continue;
+                kept++;
+                Assert.True(now.Complete && MathF.Abs(now.Length - path.Length) < .02f, $"change {change}, agent {i}: kept {path.Length}, new {now.Length}");
+            }
+        }
+        Assert.True(kept > 100 && planned > 100, $"{kept} kept, {planned} planned");
     }
 
     [Fact]

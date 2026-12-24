@@ -1,4 +1,4 @@
-// Check camera views, render textures and lens effects on SDL and WebGL.
+// Check camera views, render textures and lens effects on the desktop and the browser.
 // Usage: dotnet run tests/views-smoke.cs -- [--out NEW_DIRECTORY] [--quality review|cinematic]...
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -46,7 +46,7 @@ return await Check.Run(async () =>
             worst = Math.Max(worst, image.MaxChannelDifference(second[mode]));
             Check.That(worst <= 3, (quality, mode, worst));
         }
-        Console.WriteLine($"SDL and WebGL passed {frames.Length} camera view frames at {quality} quality, max RGB difference {worst}/255");
+        Console.WriteLine($"The desktop and the browser passed {frames.Length} camera view frames at {quality} quality, max RGB difference {worst}/255");
     }
 });
 

@@ -2,6 +2,7 @@
 // Compact frames must look like full ones, and every other frame must match the compact one exactly.
 // Usage: dotnet run tests/mesh-memory-smoke.cs -- [--out NEW_DIRECTORY]
 // Add --measure [HOUSES] instead for the memory and the frame times of entering a generated area.
+// CI web: Compare compact, dropped and streamed meshes with full ones on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

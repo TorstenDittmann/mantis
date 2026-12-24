@@ -69,6 +69,12 @@ public sealed class BuildStampTests : IDisposable
         Stale(_work.FullName, "Directory.Build.props", "<Project />", false);
         Stale(_game, "obj/project.assets.json", "{ }", false);
 
+        // Exports and notes are not part of a build.
+        Put(_game, "artifacts/web/index.html", "<html>");
+        Put(_game, "README.md", "Notes");
+        Put(_game, "docs/story.md", "Once");
+        Assert.True(Read().Current);
+
         // The same size with a new time is an edit. So is a file restored with an older time.
         File.SetLastWriteTimeUtc(Path.Combine(_game, "Game.cs"), new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
         Assert.False(Read().Current);
@@ -124,8 +130,8 @@ public sealed class BuildStampTests : IDisposable
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "templates", "game", "Game.csproj")));
         Assert.True(BuildStamp.Understood(Path.Combine(Root(), "Directory.Build.props")));
         // BridgeWakes can embed files from a folder that a site export chooses. Spanbreaker compiles the source of BridgeWakes,
-        // and Portcullis and Haymaker the mannequin of Drillyard. These always build again.
-        string[] outside = ["BridgeWakes", "Spanbreaker", "Portcullis", "Haymaker"];
+        // Portcullis and Haymaker the mannequin of Drillyard, and Nightcap the puppet of Footlight. These always build again.
+        string[] outside = ["BridgeWakes", "Spanbreaker", "Portcullis", "Haymaker", "Nightcap"];
         foreach (string path in Directory.GetFiles(Path.Combine(Root(), "samples"), "Game.csproj", SearchOption.AllDirectories))
             Assert.Equal(!outside.Any(name => path.Contains(name, StringComparison.Ordinal)), BuildStamp.Understood(path));
     }

@@ -35,13 +35,55 @@ public sealed class CommandBindings
     public static IReadOnlyList<string> Codes { get; } = Array.AsReadOnly<string>([
         .. "ABCDEFGHIJKLNOQRSTUVWXYZ".Select(letter => $"Key{letter}"),
         .. Default.Map.Keys.Where(key => !key.StartsWith("Key", StringComparison.Ordinal)),
-        "PadDPadLeft", "PadDPadRight"
+        "PadDPadLeft", "PadDPadRight", "Comma", "Period", "Slash", "Semicolon", "Quote", "BracketLeft", "BracketRight",
+        "Minus", "Equal", "Enter", .. Enumerable.Range(0, 10).Select(digit => $"Numpad{digit}")
     ]);
+
+    /// <summary>
+    /// One player's half of a shared keyboard: WASD and the keys around it. The mouse also belongs to this half. Give the
+    /// other half <see cref="RightHand"/>. Controllers keep their default buttons in both.
+    /// </summary>
+    public static CommandBindings LeftHand { get; } = Create(Pads().Concat(new Dictionary<string, string>
+    {
+        ["KeyW"] = "Forward", ["KeyS"] = "Backward", ["KeyA"] = "Left", ["KeyD"] = "Right",
+        ["KeyQ"] = "LeanLeft", ["KeyE"] = "LeanRight", ["Space"] = "Jump", ["ShiftLeft"] = "Sprint",
+        ["KeyC"] = "Crouch", ["ControlLeft"] = "Crouch", ["KeyZ"] = "Prone", ["Mouse2"] = "Aim", ["KeyT"] = "Aim",
+        ["Mouse0"] = "Fire", ["KeyG"] = "Fire", ["KeyF"] = "Interact", ["KeyR"] = "Reload", ["KeyV"] = "Vault",
+        ["KeyX"] = "Use", ["Pause"] = "Pause", ["Tab"] = "Inventory"
+    }));
+
+    /// <summary>The other half: the arrow keys and the keys left of them.</summary>
+    public static CommandBindings RightHand { get; } = Create(Pads().Concat(new Dictionary<string, string>
+    {
+        ["ArrowUp"] = "Forward", ["ArrowDown"] = "Backward", ["ArrowLeft"] = "Left", ["ArrowRight"] = "Right",
+        ["Comma"] = "LeanLeft", ["Period"] = "LeanRight", ["Enter"] = "Jump", ["ShiftRight"] = "Sprint",
+        ["ControlRight"] = "Crouch", ["KeyN"] = "Prone", ["KeyK"] = "Aim", ["KeyL"] = "Fire", ["Slash"] = "Interact",
+        ["Semicolon"] = "Reload", ["KeyJ"] = "Vault", ["Quote"] = "Use", ["BracketRight"] = "Pause",
+        ["BracketLeft"] = "Inventory"
+    }));
+
+    private static IEnumerable<KeyValuePair<string, string>> Pads() => Default.Map.Where(pair => IsPad(pair.Key));
 
     public IReadOnlyDictionary<string, string> Map { get; }
 
     private CommandBindings(Dictionary<string, string> controls) =>
         Map = new ReadOnlyDictionary<string, string>(controls);
+
+    /// <summary>
+    /// A project's own map from physical control to action, such as <c>["KeyI"] = "Forward"</c>. Several controls can
+    /// share an action, and an action can have none.
+    /// </summary>
+    public static CommandBindings Create(IEnumerable<KeyValuePair<string, string>> controls)
+    {
+        var map = new Dictionary<string, string>();
+        foreach (var (code, action) in controls)
+        {
+            if (!Codes.Contains(code)) throw new ArgumentException($"Unknown or reserved control '{code}'.");
+            if (!Default.Map.Values.Contains(action)) throw new ArgumentException($"Unknown action '{action}'.");
+            if (!map.TryAdd(code, action)) throw new ArgumentException($"'{code}' appears twice.");
+        }
+        return new(map);
+    }
 
     public static bool IsPad(string code) => code.StartsWith("Pad", StringComparison.Ordinal);
 
@@ -57,10 +99,12 @@ public sealed class CommandBindings
         return new(Map.ToDictionary(pair => pair.Key == from ? to : pair.Key == to ? from : pair.Key, pair => pair.Value));
     }
 
-    /// <summary>File-safe project identifier. Reuse the ID across builds to preserve user preferences.</summary>
-    public static string StorageKey(string id)
+    /// <summary>File-safe project identifier, separate for each local player. Reuse the ID across builds to preserve user preferences.</summary>
+    public static string StorageKey(string id, int player = 0)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(id);
+        // The first player keeps the key that a game for one player uses.
+        if (player > 0) id += $"/player{player + 1}";
         return "mantis.bindings.v1." + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(id)));
     }
 
@@ -74,7 +118,10 @@ public sealed class CommandBindings
     public const int MaxLength = 8192;
 
     /// <summary>Accept only complete maps obtainable by moving or swapping valid controls.</summary>
-    public static CommandBindings Parse(string json)
+    public static CommandBindings Parse(string json) => Parse(json, Default);
+
+    /// <summary>Accept only complete maps obtainable by moving or swapping the controls of a project's defaults.</summary>
+    public static CommandBindings Parse(string json, CommandBindings defaults)
     {
         if (json.Length > MaxLength) throw new InvalidDataException("Bindings too large.");
         using var document = JsonDocument.Parse(json);
@@ -90,7 +137,7 @@ public sealed class CommandBindings
         // Preserve the number of aliases per action and per device family.
         static IEnumerable<(string, bool)> Slots(IReadOnlyDictionary<string, string> entries) =>
             entries.Select(pair => (pair.Value, IsPad(pair.Key))).Order();
-        if (!Slots(map).SequenceEqual(Slots(Default.Map))) throw new InvalidDataException("Incomplete or invalid bindings.");
+        if (!Slots(map).SequenceEqual(Slots(defaults.Map))) throw new InvalidDataException("Incomplete or invalid bindings.");
         return new(map);
     }
 }

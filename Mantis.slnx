@@ -2,11 +2,6 @@
   <Folder Name="/benchmarks/">
     <Project Path="benchmarks/Mantis.Benchmarks/Mantis.Benchmarks.csproj" />
   </Folder>
-  <Folder Name="/samples/">
-    <Project Path="samples/Mantis.Breach/Mantis.Breach.csproj" />
-    <Project Path="samples/Mantis.LockedGate.View/Mantis.LockedGate.View.csproj" />
-    <Project Path="samples/Mantis.LockedGate/Mantis.LockedGate.csproj" />
-  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Mantis.Game/Mantis.Game.csproj" />
     <Project Path="src/Mantis.Gpu/Mantis.Gpu.csproj" />
@@ -14,7 +9,6 @@
     <Project Path="src/Mantis.Headless/Mantis.Headless.csproj" />
     <Project Path="src/Mantis.Cli/Mantis.Cli.csproj" />
     <Project Path="src/Mantis.Core/Mantis.Core.csproj" />
-    <Project Path="src/Mantis.Desktop/Mantis.Desktop.csproj" />
     <Project Path="src/Mantis.Platform/Mantis.Platform.csproj" />
     <Project Path="src/Mantis.Rendering/Mantis.Rendering.csproj" />
     <Project Path="src/Mantis.Native/Mantis.Native.csproj" />

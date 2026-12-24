@@ -16,6 +16,7 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     private readonly object _quiet = new();
     private AudioDevice? _device;
     private bool _attempted;
+    private long _retry;
     private int _taken;
     private WaveRecorder? _recorder;
 
@@ -25,7 +26,9 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     public int SampleRate => _mixer.SampleRate;
     /// <summary>Times the device ran short of samples, from the driver or a late mix. Zero before it opens.</summary>
     public int Underruns => _device?.Underruns ?? 0;
-    public string? Driver { get; private set; }
+    /// <summary>Times the sound moved to another device, because the one it played on was unplugged or stopped being the default.</summary>
+    public int Reopened => _device?.Reopened ?? 0;
+    public string? Driver => _device?.Driver;
     /// <summary>Errors that silenced a voice, bypassed an effect or stopped a recording instead of ending the game.</summary>
     public int Faults => _mixer.Faults;
 
@@ -47,10 +50,11 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
 
     private void Open()
     {
-        // Missing audio does not prevent play.
+        // Missing audio does not prevent play. On Windows a computer without a device can get one later, and looking
+        // for it costs little.
         _attempted = true;
+        _retry = OperatingSystem.IsWindows() ? Environment.TickCount64 + 5000 : long.MaxValue;
         _device = AudioDevice.Open(_mixer.SampleRate, 2, Fill);
-        Driver = _device?.Driver;
     }
 
     // The device holds its lock. Mix only the requested frames, with no allocation or calls into
@@ -60,7 +64,7 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
     public bool Start(int slot, SoundClip clip, bool loop, VoiceMix mix, int offset)
     {
         if (Muted) return false;
-        if (!_attempted) Open();
+        if (!_attempted || _device == null && Environment.TickCount64 >= _retry) Open();
         if (_device == null) return false;
         // Decode a short recording before taking the lock, so the audio thread never waits on it.
         if (!clip.Streamed) _ = clip.Samples;
@@ -124,7 +128,7 @@ public sealed class NativeAudio(int sampleRate = NativeAudio.DefaultRate, int sl
 
     public void Dispose()
     {
-        _attempted = true;
+        (_attempted, _retry) = (true, long.MaxValue);
         _device?.Dispose();
         _device = null;
         _mixer.Stop();

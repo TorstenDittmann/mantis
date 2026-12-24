@@ -1,5 +1,6 @@
 // Record one simulated hour with no graphics. Inspect a moving and a quiet object.
 // Usage: dotnet run tests/trace-soak.cs
+// CI headless: Verify one simulated hour and inspect late ticks
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;

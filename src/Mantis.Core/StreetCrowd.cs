@@ -40,6 +40,42 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
         Traffic.Step(seconds);
     }
 
+    private const uint Magic = 0x3143534D; // "MSC1"
+
+    /// <summary>Save the crowd, the traffic and who is on which crossing. The rest comes from the constructors.</summary>
+    public byte[] Save() => SaveData.Write(Magic, w =>
+    {
+        w.Write(_on.Count);
+        foreach (int crossing in _on) w.Write(crossing);
+        w.Write(Waiting);
+        w.Write(Crossing);
+        foreach (byte[] part in (byte[][])[Crowd.Save(), Traffic.Save()])
+        {
+            w.Write(part.Length);
+            w.Write(part);
+        }
+    });
+
+    /// <summary>
+    /// Continue bit for bit from a save of a street that was built the same way. Restore the obstacles of the mesh first, as for
+    /// <see cref="NavCrowd.Restore"/>. Damaged data or another street throws <see cref="InvalidDataException"/> and changes nothing.
+    /// </summary>
+    public void Restore(ReadOnlySpan<byte> save)
+    {
+        var (on, waiting, crossing, apply) = SaveData.Read(save, Magic, "street", r =>
+        {
+            var on = new int[r.ReadCount(4)];
+            for (int i = 0; i < on.Length; i++) on[i] = r.ReadIndex(Traffic.Map.Crossings.Count, -1);
+            int waiting = r.ReadInt32(), crossing = r.ReadInt32();
+            var crowd = Crowd.Prepare(r.ReadBytes(r.ReadCount(1)));
+            return (on, waiting, crossing, crowd + Traffic.Prepare(r.ReadBytes(r.ReadCount(1))));
+        });
+        apply();
+        _on.Clear();
+        _on.AddRange(on);
+        (Waiting, Crossing) = (waiting, crossing);
+    }
+
     // Open or close the way ahead of one agent.
     private void Guide(int id)
     {
@@ -55,6 +91,9 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
             if (Inside(strip, local, radius)) { Hold(id, agent, strip, local, radius); return; }
             _on[id] = -1;
         }
+        // Where two crossings meet at a corner, the line that is closer counts.
+        float closest = float.PositiveInfinity;
+        bool waits = false;
         foreach (int crossing in near)
         {
             var strip = Traffic.Map.Crossings[crossing];
@@ -66,20 +105,28 @@ public sealed class StreetCrowd(NavCrowd crowd, Traffic traffic)
             {
                 if (!Inside(strip, local, radius)) continue;
                 _on[id] = crossing;
+                Crowd.ClearFence(id);
                 Hold(id, agent, strip, local, radius);
                 return;
             }
             float along = agent.Wanted.X * strip.Axis.X + agent.Wanted.Z * strip.Axis.Y;
             bool forward = local.X < strip.Length / 2;
             float before = forward ? -local.X : local.X - strip.Length;
-            if (before > 1.5f || (forward ? along : -along) <= .05f * speed) continue;
+            // Someone who walks past the end of a crossing must not cut the corner onto it either.
+            bool wants = (forward ? along : -along) > .05f * speed;
+            if (before > (wants ? 1.5f : .6f)) continue;
             // Someone at walking speed needs this long to be off the road.
             if (Traffic.CanCross(crossing, (strip.Length + MathF.Max(0, before)) / MathF.Max(speed, .1f))) continue;
-            Fence(id, strip, forward ? -Kerb : strip.Length + Kerb, forward);
+            if (before < closest)
+            {
+                closest = before;
+                Fence(id, strip, forward ? -Kerb : strip.Length + Kerb, forward);
+            }
+            if (!wants) continue;
             if (before < .8f) Traffic.RequestCrossing(crossing);
-            Waiting++;
-            return;
+            waits = true;
         }
+        if (waits) Waiting++;
     }
 
     private static bool Inside(RoadCrossing strip, Vector2 local, float radius) =>

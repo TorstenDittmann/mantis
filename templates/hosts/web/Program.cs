@@ -312,10 +312,17 @@ internal static partial class Program
         foreach (var button in Enum.GetValues<PlayerButtons>()) buttons[button.ToString()] = (int)button;
         var choices = new JsonArray();
         foreach (string code in CommandBindings.Codes) choices.Add((JsonNode)code);
+        var players = new JsonArray();
+        int count = game is PartyGame party ? party.MaxPlayers : 1;
+        for (int i = 0; i < count; i++)
+            players.Add((JsonNode)new JsonObject
+            {
+                ["storage"] = CommandBindings.StorageKey(game.BindingId, i), ["defaults"] = DefaultBindings(i).ToJson()
+            });
         return new JsonObject
         {
-            ["storage"] = CommandBindings.StorageKey(game.BindingId),
-            ["defaults"] = game.Bindings.ToJson(),
+            ["players"] = players,
+            ["party"] = game is PartyGame,
             ["buttons"] = buttons,
             ["choices"] = choices,
             ["escapePauses"] = game.EscapePauses
@@ -323,10 +330,79 @@ internal static partial class Program
     }
 
     [JSExport]
-    public static string ChangeBindings(string current, string from, string to, bool swap)
+    public static string ChangeBindings(int player, string current, string from, string to, bool swap)
     {
-        var bindings = CommandBindings.Parse(current);
+        var bindings = CommandBindings.Parse(current, DefaultBindings(player));
         return (from.Length == 0 ? bindings : bindings.Remap(from, to, swap)).ToJson();
+    }
+
+    private static CommandBindings DefaultBindings(int player) =>
+        _session.Game is PartyGame party ? party.BindingsFor(player) : ((CommandGame)_session.Game).Bindings;
+
+    // Several players on this page. commands.js reports what every device does, and C# decides whose input it is.
+    private static readonly Dictionary<int, CommandBindings> OwnBindings = [];
+    private static PartyGame? _seated;
+    private static PartyControls _party = null!;
+
+    // An update of the page's game brings new seats.
+    private static PartyControls Party(out PartyGame game)
+    {
+        game = (PartyGame)_session.Game;
+        if (_seated == game) return _party;
+        var defaults = game;
+        _seated = game;
+        return _party = new PartyControls(game, [.. Enumerable.Range(0, game.MaxPlayers).Select(i =>
+            OwnBindings.GetValueOrDefault(i) ?? defaults.BindingsFor(i))]);
+    }
+
+    /// <summary>Use a player's own bindings from now on.</summary>
+    [JSExport]
+    public static void PartyBind(int player, string bindings)
+    {
+        OwnBindings[player] = CommandBindings.Parse(bindings, DefaultBindings(player));
+        Party(out _).Bind(player, OwnBindings[player]);
+    }
+
+    /// <summary>A key, button or stick changed. The keyboard and mouse are device 0, touch buttons -1 and controllers count from 1.</summary>
+    [JSExport]
+    public static bool PartyControl(int device, string control, double value) => Party(out var game).Set(game, device, control, value);
+
+    /// <summary>Whether a control does something for a player or could seat one.</summary>
+    [JSExport]
+    public static bool PartyKnows(string control) => Party(out _).Knows(control);
+
+    [JSExport]
+    public static void PartyMotion(double x, double y) => Party(out var game).Move(game, x, y);
+
+    [JSExport]
+    public static void PartyDisconnect(int device) => Party(out _).Disconnect(device);
+
+    /// <summary>Let go of every control. With <paramref name="restart"/> the game goes to another tick and everyone sits down again.</summary>
+    [JSExport]
+    public static void PartyRelease(bool restart)
+    {
+        if (restart) Party(out _).Restart();
+        else Party(out _).Release();
+    }
+
+    [JSExport]
+    public static int AdvanceParty(int ticks)
+    {
+        var controls = Party(out var game);
+        int before = game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
+        for (int i = 0; i < ticks; i++)
+        {
+            bool editing = WantsTextInput();
+            if (!_session.StepParty(controls.Take(game, editing)))
+            {
+                AudioHold();
+                break;
+            }
+            if (editing && !WantsTextInput()) controls.Text.Clear();
+            PlayEvents();
+        }
+        return Stepped(Math.Max(0, game.Tick - before));
     }
 
     [JSExport]
@@ -366,7 +442,8 @@ internal static partial class Program
         return _session.Seek(tick);
     }
 
-    private static readonly TextInputQueue Text = new();
+    private static readonly TextInputQueue OwnText = new();
+    private static TextInputQueue Text => _session.Game is PartyGame ? Party(out _).Text : OwnText;
 
     [JSExport]
     public static bool WantsTextInput() => _session.Game is CommandGame { WantsTextInput: true, IsComplete: false };
@@ -461,7 +538,7 @@ internal static partial class Program
     private static float _peak;
 
     [JSImport("rumble", "gamepad")]
-    private static partial void Rumble(float strong, float weak, int milliseconds);
+    private static partial void Rumble(int pad, float strong, float weak, int milliseconds);
 
     private static void PlayEvents()
     {
@@ -469,8 +546,17 @@ internal static partial class Program
         _player?.Advance(_session);
         if (!_session.Played) return;
         foreach (var item in game.Events)
-            if (game.RumbleFor(item) is { } rumble)
-                Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
+        {
+            if (game.RumbleFor(item) is not { } rumble) continue;
+            // Zero is the controller of a game for one player.
+            int pad = 0;
+            if (game is PartyGame party && party.PlayerFor(item) is { } player)
+            {
+                if (_seated != party || _party.DeviceOf(player) is not (> 0 and var device)) continue;
+                pad = device;
+            }
+            Rumble(pad, rumble.Strong, rumble.Weak, rumble.Milliseconds);
+        }
     }
 
     [JSExport]
@@ -585,24 +671,26 @@ internal static partial class Program
     public static bool Succeeded() => _session.Game.Succeeded;
 
     private static IEnumerator<Mantis.Rendering.Scene>? _looks;
+    private static int _prepared;
 
     /// <summary>
-    /// Prepare the next scene the game says it will show. Returns the shaders left to build over all of them, or -1
-    /// after the last one. The page calls it while loading, then BuildLooks until that returns 0.
+    /// Prepare the opening and then the next scene the game says it will show. Returns the shaders left to build over
+    /// all of them, or -1 after the last one. The page calls it while loading, then BuildLooks until that returns 0.
     /// </summary>
     [JSExport]
     public static int PrepareLook(bool is3D, double aspect)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        _looks ??= _session.Game.Looks(is3D, (float)aspect).GetEnumerator();
+        _looks ??= _session.Opening(is3D, (float)aspect).GetEnumerator();
         if (!_looks.MoveNext())
         {
             _looks.Dispose();
             _looks = null;
             return -1;
         }
-        // Keep what the looks upload until play shows it, and between two visits to the same place.
-        Renderer.Host.UploadCacheLimit = 256L << 20;
+        // Keep what the looks upload until play shows it, and between two visits to the same place. The next frame shows
+        // the opening itself.
+        if (_prepared++ > 0) Renderer.Host.UploadCacheLimit = 256L << 20;
         return Renderer.Host.Prepare(_looks.Current);
     }
 

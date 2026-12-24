@@ -95,6 +95,8 @@ public sealed class AtmosphereTests
             new() { Clouds = new CloudLayer { Thickness = 0 } },
             new() { Clouds = new CloudLayer { Wind = new(float.NaN, 0) } },
             new() { Clouds = new CloudLayer { Shadow = 2 } },
+            new() { Clouds = new CloudLayer { Towers = 1.1f } },
+            new() { Clouds = new CloudLayer { Travel = new(0, float.PositiveInfinity) } },
         ];
         foreach (var atmosphere in invalid)
             Assert.ThrowsAny<ArgumentException>(() => RenderGraph.ForScene(Lit(atmosphere)));
@@ -103,6 +105,62 @@ public sealed class AtmosphereTests
             Density = 0, Volumes = [new FogVolume(Vector3.One, 2, 3, new(.5f, .5f, .5f))],
             Clouds = new CloudLayer { Coverage = 1, Shadow = 0 }
         }));
+    }
+
+    [Fact]
+    public void TheMapOfCloudShadowsFollowsTheEyeAndTheClouds()
+    {
+        var buffer = new AtmosphereBuffer();
+        (Vector2 Corner, float Texel, float Strength) Map(Vector3 eye, Vector2 travel, Vector3 sun, CloudLayer? layer = null)
+        {
+            var scene = Lit(new Atmosphere { Height = 0, Clouds = (layer ?? new()) with { Travel = travel } });
+            scene.Lighting = new Lighting(Matrix4x4.Identity, new(eye, 0), new(Vector3.Normalize(sun), 0), default, default);
+            buffer.Update(scene);
+            var c = buffer.CloudShadow;
+            return (new(c[2], c[3]), 1 / c[4], c[7]);
+        }
+        const int half = AtmosphereBuffer.CloudMapSide / 2;
+        var (corner, texel, strength) = Map(new(500, 2, -300), default, Vector3.UnitY);
+        Assert.Equal(1, strength);
+        Assert.InRange(corner.X + half * texel, 500 - texel, 500);
+        Assert.InRange(corner.Y + half * texel, -300 - texel, -300);
+        // A low sun shades the ground from clouds that stand in its direction.
+        Assert.InRange(Map(new(500, 2, -300), default, new(1, 1, 0)).Corner.X + half * texel, 1100 - texel, 1100.01f);
+        // A step of the eye keeps the map in place, and clouds carry it with them.
+        Assert.Equal(Map(new(490, 2, -300), default, Vector3.UnitY).Corner, Map(new(491, 2, -300), default, Vector3.UnitY).Corner);
+        var moved = Map(new(503, 2, -300), new(3, 0), Vector3.UnitY).Corner;
+        Assert.Equal(corner.X + 3, moved.X, .01f);
+        // No shadows after sunset, without cover or when the layer casts none.
+        Assert.Equal(0, Map(default, default, new(1, 0, 0)).Strength);
+        Assert.Equal(0, Map(default, default, Vector3.UnitY, new() { Coverage = 0 }).Strength);
+        Assert.False(buffer.HasClouds);
+        Assert.Equal(0, Map(default, default, Vector3.UnitY, new() { Shadow = 0 }).Strength);
+        Assert.True(buffer.HasClouds);
+    }
+
+    [Fact]
+    public void WeatherShapesTheClouds()
+    {
+        var fair = new CloudLayer();
+        Assert.Equal(fair with { Coverage = .3f }, fair.Under(new(.3f)));
+        var storm = fair.Under(new(.9f) { Storm = 1 });
+        Assert.Equal((.9f, 1f, 2 * fair.Thickness, 2 * fair.Density), (storm.Coverage, storm.Towers, storm.Thickness, storm.Density));
+        Assert.Equal(1, SkyWeather.From(new(1, 0, 1, default, 12, 0)).Storm);
+    }
+
+    [Fact]
+    public void ACloudLayerAsksForPreparedSurfaces()
+    {
+        var shader = new SurfaceShader("old", [], [], "@fragment fn main() {}", "void surface(inout Surface s, SurfaceInput i) {}");
+        Scene With(CloudLayer? clouds)
+        {
+            var scene = Lit(new Atmosphere { Clouds = clouds });
+            scene.Add(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = shader.CreateMaterial(new(Vector4.One, 0, 1)) }, Matrix4x4.Identity, Vector4.One);
+            return scene;
+        }
+        RenderGraph.ForScene(With(null));
+        RenderGraph.ForScene(With(new() { Shadow = 0 }));
+        Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(With(new()))).Message);
     }
 
     [Fact]
@@ -124,12 +182,18 @@ public sealed class AtmosphereTests
         buffer.Update(scene);
         Assert.True(buffer.Active);
         var d = buffer.Data;
-        Assert.Equal(4 * 57, AtmosphereBuffer.Floats);
+        Assert.Equal(4 * 61, AtmosphereBuffer.Floats);
         Matrix4x4.Invert(scene.ViewProjection, out var inverse);
         Assert.Equal(inverse, MemoryMarshal.Cast<float, Matrix4x4>(d.AsSpan())[0]);
         Assert.Equal(new[] { 1f, 2, 3, 4.5f, 0, 1, 0, .8f }, d[32..40]);
         Assert.Equal(new[] { .7f, .8f, .9f, .03f, 2, .5f, -.2f, 40, 3, .5f, 0, 0, .1f, .2f, .3f, 2 }, d[40..56]);
-        Assert.Equal(new[] { 100f, 50, .25f, .02f, 3, -4, 90, .75f }, buffer.Clouds.ToArray());
+        // The clouds have moved by their wind for 4.5 seconds. The sun is up, so there is a map of their shadows.
+        Assert.True(buffer.HasClouds);
+        Assert.Equal(new[] { 100f, 50, .25f, .02f, 13.5f, -18, 90, .75f }, d[56..64]);
+        Assert.Equal(new[] { .4f, 22.5f / 90, 24 * 140, 0 }, d[AtmosphereBuffer.CloudShapeOffset..(AtmosphereBuffer.CloudShapeOffset + 4)]);
+        Assert.Equal(new[] { 100f, 50 }, buffer.CloudShadow[..2]);
+        Assert.Equal(d[(AtmosphereBuffer.CloudShapeOffset + 8)..(AtmosphereBuffer.CloudShapeOffset + 11)], buffer.CloudShadow[2..5]);
+        Assert.Equal(.75f, buffer.CloudShadow[7]);
         Assert.Equal(new[] { 1f, 2, 3, 4, .1f, .2f, .3f, 5, 6, 7, 8, 1, 0, 0, 0, 0, 0, 0, 0, 0 }, d[64..84]);
         Assert.Equal(new[] { -1f, -2, -3, 7, 1, 1, 1, 2, 0, .3f, 0, 0, 0, -.6f, 0, .8f, 2, 3, 6, .5f }, d[84..104]);
 

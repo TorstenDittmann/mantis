@@ -49,6 +49,12 @@ public partial class GpuHost
     /// </summary>
     public void ResetHistory()
     {
+        RestartHistory();
+        foreach (var pane in _panes) pane.RestartHistory();
+    }
+
+    private void RestartHistory()
+    {
         _temporal.Invalidate();
         _reflections.Invalidate();
         _exposureHistory.Invalidate();
@@ -266,8 +272,14 @@ public partial class GpuHost
     // Returns the buffer to upload into.
     private nint KeepPrevious(object source, nint existing, int bytes)
     {
-        if (!_motionActive || _motion == 0 || existing == 0 || source is not (GeometryStore<Vertex> or Instance[])) return existing;
-        if (!_previousBuffers.TryGetValue(source, out var other))
+        if (existing == 0 || !KeepsPose(source)) return existing;
+        // Another pane may still have it as the current pose.
+        if (_previousBuffers.TryGetValue(source, out var other) && !Exclusive(source, other))
+        {
+            ReleaseGPUBuffer(_device, other);
+            other = 0;
+        }
+        if (other == 0)
             other = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo { Size = (uint)bytes, Usage = UsageOf(source) }));
         _previousBuffers[source] = existing;
         _changedThisFrame.Add(source);
@@ -368,7 +380,9 @@ public partial class GpuHost
     }
 
     // The background's motion, tested against the far plane and never written to depth.
-    private nint CreateFarMotionPipeline()
+    private nint CreateFarMotionPipeline() => Pooled(new("farmotion"), BuildFarMotionPipeline);
+
+    private nint BuildFarMotionPipeline()
     {
         var vertex = Shader("farmotion.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
@@ -454,14 +468,14 @@ public partial class GpuHost
                 ref readonly var batch = ref CollectionsMarshal.AsSpan(scene.Batches)[i];
                 var (mesh, instances) = batch;
                 if ((batch.Passes & RenderPass.Color) == 0 || instances.Length == 0 || mesh.IndexCount == 0
-                    || mesh.Surface == Surface.Smoke) continue;
+                    || mesh.Surface is Surface.Smoke or Surface.Sky) continue;
                 if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
-                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances) : 1;
+                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, CullInstances) : 1;
                 if (runs == 0)
                 {
                     CulledInstances += instances.Length;

@@ -107,6 +107,10 @@ Record an unsupported or untested configuration explicitly. An automated permiss
 | Copy text between the game and another application in both directions | Unicode text, including emoji and CJK, survives both ways. | Pending |
 | Rumble an Xbox pad, a DualShock 4, a DualSense and a Switch Pro Controller, wired and wireless | Strong and weak motors respond separately and stop after the duration. Note which connections cannot rumble. | Pending |
 | Press each button of a DualShock 4, DualSense and Switch Pro Controller on Windows without Steam | Face buttons map by position (South is Cross and B), sticks are centered and triggers read 0 at rest. | Pending |
+| Unplug the headphones during a voice line, plug them in again, then choose another output device in the system's settings | The sound moves to the new device within about a second and goes on where the line would be by then. | Pending |
+| Play with only a gamepad for longer than the display's sleep time, then pause a browser game for as long | The screen stays on during play. In the browser it may sleep while the game is paused. | Pending |
+| Press each button of a Switch Pro Controller on Linux | X is north and Y is west. | Pending |
+| Cap at 120 fps on Windows without vsync | Frames arrive about every 8.3 ms, not every 15.6 ms. | Pending |
 | Type `é`, `ñ` and a Japanese or Chinese name on macOS with an input method | Dead keys compose, and the IME's candidate window appears near the game; only committed text reaches the game. | Pending |
 | Run on GNOME, KDE and Sway with `MANTIS_VIDEO_DRIVER=wayland` | The window renders, resizes, goes fullscreen and locks the pointer in relative mode. Note title bars, which GNOME leaves out. | Pending |
 | Cap at 30 fps with vsync on and off on a 60 Hz or faster monitor | Frames arrive about every 33 ms. Without vsync and without a cap, the frame rate exceeds the refresh rate where tearing is allowed. | Pending |

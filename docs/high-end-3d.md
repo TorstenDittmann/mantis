@@ -107,9 +107,13 @@ Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LA
 
 #### Atmosphere and weather
 
-Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286)
+Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286) · [`SKY-03`](https://github.com/TorstenDittmann/mantis/issues/544)
 
 [Day and night](day-night.md) covers ENV-02. Its [yard test](../tests/daynight-smoke.cs) seeks between dawn, noon, dusk and night and compares sky, light, exposure and shadow direction with the CPU model.
+
+[Clouds](atmosphere.md#clouds) with depth cover SKY-03. They follow the day, the wind and the storms of the weather timeline, and their shadows match them. The [cloud test](../tests/clouds-smoke.cs) checks noon, sunset and a storm on the desktop and in the browser.
+
+[Lightning bolts](weather.md#lightning-bolts) and [splashes and drips](weather.md#splashes-and-drips) cover the first part of [`SKY-04`](https://github.com/TorstenDittmann/mantis/issues/545). Tracks in snow are open.
 
 #### Water
 
@@ -139,29 +143,13 @@ Issues: [`ANIM-01`](https://github.com/TorstenDittmann/mantis/issues/292) · [`A
 
 Issues: [`PHYS-01`](https://github.com/TorstenDittmann/mantis/issues/301) · [`PHYS-02`](https://github.com/TorstenDittmann/mantis/issues/302) · [`PHYS-03`](https://github.com/TorstenDittmann/mantis/issues/303) · [`PHYS-04`](https://github.com/TorstenDittmann/mantis/issues/304) · [`PHYS-05`](https://github.com/TorstenDittmann/mantis/issues/305)
 
-[Keystone](../samples/Keystone) is the reference for [breakable structures](structures.md). A hall holds without one pillar, falls without the second and is the same ruin after its area streams out and back.
-
-[Overland](../samples/Overland) is the reference for [wheeled vehicles](physics.md#drive-a-vehicle). A pickup carries loose crates over mounds, through a riverbed with stones and over a hill. The recorded controls give the same drive at every frame rate.
+The [samples](../samples) show each system in a game. The first line of a sample's README links the guides that it is the reference for, so a new sample adds no line here.
 
 #### AI, sound and camera direction
 
 Issues: [`AI-01`](https://github.com/TorstenDittmann/mantis/issues/306) · [`AI-02`](https://github.com/TorstenDittmann/mantis/issues/307) · [`AUDIO-01`](https://github.com/TorstenDittmann/mantis/issues/308) · [`CAM-01`](https://github.com/TorstenDittmann/mantis/issues/309) · [`CAM-02`](https://github.com/TorstenDittmann/mantis/issues/310)
 
 Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyard](../samples/Drillyard) exercises [state machines, blend spaces and layers](animation.md#state-machines) on a procedural mannequin and compares them with [motion matching](motion-matching.md) on stops and turns. [Footlight](../samples/Footlight) speaks and emotes in close-up with [morph targets](faces.md). [Scramble](../samples/Scramble) puts [full-body IK and foot placement](animation.md#full-body-ik) on stairs, rubble and a ladder. [Tumble](../samples/Tumble) falls down stairs as a [ragdoll](animation.md#ragdolls) and gets up again. Follow with a licensed humanoid rig and an uneven path for [The Expedition](#showcase-checklist). Preserve headless access to any joint or root transform needed by the simulation.
-
-[Portcullis](../samples/Portcullis) is the reference for the [cinematic timeline](timeline.md). A cutscene takes over from play, can be skipped scene by scene and hands the same game and camera back either way.
-
-[Watchpost](../samples/Watchpost) is the reference for [behavior trees, perception and decision traces](ai.md). A guard hears a noise, loses sight of the intruder behind a wall and resumes its patrol, and `inspect` shows the rule and observations behind each transition on the recorded trace.
-
-[Shortcut](../samples/Shortcut) is the reference for [navigation meshes and crowds](navigation.md). Porters change their route when a wall breaks and again when a gate closes.
-
-[Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
-
-[Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
-
-[Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
-
-[Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
 
 ### Playable 3D showcases
 
@@ -182,11 +170,7 @@ The [Threshold film](../samples/Threshold) demonstrates the first doorway and a 
 
 Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`SHOW-02`](https://github.com/TorstenDittmann/mantis/issues/312) · [`SHOW-03`](https://github.com/TorstenDittmann/mantis/issues/313) · [`SHOW-04`](https://github.com/TorstenDittmann/mantis/issues/314) · [`SHOW-05`](https://github.com/TorstenDittmann/mantis/issues/315) · [`SHOW-06`](https://github.com/TorstenDittmann/mantis/issues/316) · [`SHOW-07`](https://github.com/TorstenDittmann/mantis/issues/317)
 
-[After the Rain](../samples/AfterTheRain) covers SHOW-02. One recorded walk down a wet street passes eight lanterns after the rain, in rain, in mist and on dry stone. Its [test](../tests/after-rain-smoke.cs) checks moving reflections, the offscreen fallback, wetness, fog and steady shadows. It [misses 60 FPS](../samples/AfterTheRain/README.md#known-limits) at 1080p on an Apple M3 Pro.
-
-[The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
-
-[The Storm](../samples/Storm) is the scene for SHOW-06. The captain of a container ship brings relief to an island through a hurricane, in first person, at the wheel and once out on deck. Its [test](../tests/storm-smoke.cs) sails the whole crossing twice, loses the ship in four ways, checks that thunder arrives as late as its distance asks, and compares every part with the browser. A review is open.
+The README of a showcase names its item under Showcase, with its test and what is still open.
 
 #### Evidence for each showcase
 

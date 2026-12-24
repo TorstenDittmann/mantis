@@ -79,6 +79,101 @@ public class PlatformTests
     }
 
     [Fact]
+    public void FrameLimiterHoldsAHighRate()
+    {
+        // Windows wakes a sleeping thread every 15.6 ms unless a program asks for more, which is 64 frames a second.
+        var limiter = new FrameLimiter { MaxFrameRate = 120 };
+        var frames = new List<double>();
+        limiter.Wait();
+        for (int i = 0; i < 41; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            limiter.Wait();
+            frames.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        }
+        // The middle one, because a busy computer can hold up any of them.
+        frames.Sort();
+        Assert.InRange(frames[20], 7, 12);
+    }
+
+    [Fact]
+    public void NewPadsAreFoundOffTheGameThread()
+    {
+        var backend = new SlowPads();
+        Gamepads.Init(backend);
+        try
+        {
+            // The pads that are there already come before the first frame.
+            Assert.Single(Gamepads.Connected());
+            Assert.Equal(Environment.CurrentManagedThreadId, backend.Scans[0]);
+            backend.Gate.Reset();
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                EventQueue.Pump();
+                return backend.Scans.Length == 2;
+            }, TimeSpan.FromSeconds(30)));
+            // The second scan is stuck, as on a slow driver, and the game goes on.
+            for (int i = 0; i < 10; i++) EventQueue.Pump();
+            Assert.Single(Gamepads.Connected());
+            Assert.NotEqual(Environment.CurrentManagedThreadId, backend.Scans[1]);
+            backend.Gate.Set();
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                EventQueue.Pump();
+                return Gamepads.Connected().Length == 2;
+            }, TimeSpan.FromSeconds(30)));
+            // A scan that ends after the last frame closes what it found.
+            backend.Gate.Reset();
+            Assert.True(SpinWait.SpinUntil(() =>
+            {
+                EventQueue.Pump();
+                return backend.Scans.Length == 3;
+            }, TimeSpan.FromSeconds(30)));
+        }
+        finally { Gamepads.Quit(); }
+        Assert.False(backend.Disposed);
+        backend.Gate.Set();
+        Assert.True(SpinWait.SpinUntil(() => backend.Disposed, TimeSpan.FromSeconds(30)));
+        Assert.Equal(3, backend.Closed);
+        EventQueue.Clear();
+    }
+
+    private sealed class SlowPads : PadBackend
+    {
+        public readonly ManualResetEventSlim Gate = new(true);
+        public readonly System.Collections.Concurrent.ConcurrentQueue<int> Threads = new();
+        public int Closed;
+        public volatile bool Disposed;
+        public int[] Scans => [.. Threads];
+
+        public override IEnumerable<PadDevice> Scan()
+        {
+            Threads.Enqueue(Environment.CurrentManagedThreadId);
+            Gate.Wait();
+            return [new Pad(this)];
+        }
+
+        public override void Dispose() => Disposed = true;
+
+        private sealed class Pad(SlowPads owner) : PadDevice
+        {
+            public override bool Read(ref PadState state) => true;
+            public override void Close() => Interlocked.Increment(ref owner.Closed);
+        }
+    }
+
+    [Fact]
+    public void LinuxDriversOfSonyAndNintendoSendTheNorthButtonFirst()
+    {
+        const int First = 0x133, Second = 0x134;
+        PadButton? Of(int code, ushort vendor) => Mantis.Platform.Linux.EvdevPad.ButtonOf(code, Mantis.Platform.Linux.EvdevPad.NorthFirst(vendor));
+        foreach (ushort vendor in new ushort[] { 0x054c, 0x057e })
+            Assert.Equal((PadButton.North, PadButton.West), (Of(First, vendor), Of(Second, vendor)));
+        Assert.Equal((PadButton.West, PadButton.North), (Of(First, 0x045e), Of(Second, 0x045e)));
+        Assert.Equal((PadButton.South, PadButton.East), (Of(0x130, 0x057e), Of(0x131, 0x057e)));
+    }
+
+    [Fact]
     public void WindowOptionsRejectADisplayModeOutsideExclusiveFullscreen()
     {
         var options = new WindowOptions { DisplayMode = new DisplayMode(1280, 720, 60) };
