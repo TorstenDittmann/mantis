@@ -4,6 +4,7 @@
 // and nothing visual for the second, and keep both hardware records beside each comparison.
 // Usage: dotnet run tests/route-check-smoke.cs [-- --out DIR]
 // Needs the Release CLI and Lavapipe or a GPU. --out keeps the records and comparisons.
+// CI export -- --out artifacts/route-check: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
 #:project Support/Mantis.TestSupport.csproj
 #:project ../tools/Support/Mantis.Tools.csproj
 #:property PublishAot=false

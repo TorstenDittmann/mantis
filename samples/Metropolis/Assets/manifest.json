@@ -1,0 +1,30 @@
+{
+  "surfaces": {
+    "bay": "Prepared/3f5d5b79834d0e40d06a499155b114a0af0afefe032c513b9d9ffcf0a17ea925.surface",
+    "cars": "Prepared/f1c2283ba1a1b014bef604c9dfd156021861d858562599a17a1336583740b133.surface",
+    "city": "Prepared/27fecfaaee37e418325a239091574ed715ead289d8cbbdc0a5628e694b351749.surface",
+    "glass": "Prepared/a6489c3ca2e75526843be8aa484d971f1f45dcaac6985bcd56022695707208f8.surface",
+    "ground": "Prepared/df448d5b52bdcbd0852e43e2ca36dadd2c5d3b3f40d41de8317ef9dedc036ab4.surface",
+    "people": "Prepared/5914594b6a28ab16ed7103e2a46d4800063441ba488e252c1173e8808405724a.surface",
+    "plain": "Prepared/1e8f13bfce365231c64131e172e9b5a22309ffa8649169ad5be3f43b2f2c0a22.surface",
+    "signs": "Prepared/af0f59a50f559ed20296aa5e6399959971b5ce948e6cea5f25cbd09d139ec7f9.surface",
+    "tower": "Prepared/bb47ba9a753e5d0d39ecc03beb1b045cf13cdc2ac54f2c9b17b4daaa72f99755.surface",
+    "wall": "Prepared/06dec652750cf06dac52adf600d5c74237e40129c945a27acf357b814f616b6b.surface"
+  },
+  "globals": {
+    "dusk": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "damp": [
+      1,
+      0,
+      0,
+      0
+    ],
+    "skyline": "color",
+    "bones": "2d"
+  }
+}

@@ -1,6 +1,7 @@
 // WORLD-11. Generate dungeons, towns and tile layouts for hundreds of seeds, then repeat it in WebAssembly. Every map, box,
 // ramp and navigation mesh must have the same bits.
 // Usage: dotnet run tests/levels-smoke.cs
+// CI motion: Generate hundreds of dungeons, towns and tile layouts in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Security.Cryptography;

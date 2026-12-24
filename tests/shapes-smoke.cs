@@ -2,6 +2,7 @@
 // (Vulkan) and in the browser (WebGPU), and compare every pixel with a reference that samples the exact
 // outlines 144 times per pixel.
 // Usage: dotnet run tests/shapes-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Compare interface lines, routes, arcs, rings and polygons with an exact reference at 1x and 2x on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using Mantis.TestSupport;

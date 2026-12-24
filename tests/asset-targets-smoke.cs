@@ -1,5 +1,6 @@
 // Prepare a game for two targets and run its exports after detaching the project.
 // Usage: dotnet run tests/asset-targets-smoke.cs -- [--out NEW_DIRECTORY]
+// CI web: Load selected assets from detached desktop and web bundles
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Buffers.Binary;

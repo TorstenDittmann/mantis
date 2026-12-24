@@ -1,5 +1,6 @@
 // Exercise the actual SDL window and controller loop under an isolated X server.
 // Usage: dotnet run tests/command-native-smoke.cs
+// CI input: Exercise relative mouse input, keyboard, focus and virtual controllers
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

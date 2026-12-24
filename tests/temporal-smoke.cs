@@ -7,6 +7,7 @@
 // box and for ghosts of a tower against an empty background while the camera turns, and requires history resets on a camera cut, a requested reset (as after a replay seek) and a
 // resize to match a frame drawn without TAA exactly.
 // Usage: dotnet run tests/temporal-smoke.cs -- [--out NEW_DIRECTORY]
+// CI post: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

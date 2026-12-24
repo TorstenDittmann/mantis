@@ -1,5 +1,6 @@
 // Save a project replay via MCP, sample it, and check the requested native frames and their offline sound.
 // Usage: dotnet run tests/sequence-smoke.cs
+// CI input: Check an MCP sequence across the village breach
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

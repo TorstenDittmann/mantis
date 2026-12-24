@@ -1,5 +1,6 @@
 // Check refraction, layered glass, depth, sorting and shadow cutouts on SDL and WebGPU.
 // Usage: dotnet run tests/glass-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Compare refraction, layered glass, sorting and shadow cutouts through a window
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

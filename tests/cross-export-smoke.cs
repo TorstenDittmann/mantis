@@ -6,6 +6,7 @@
 // its own arguments and give the checkout's command hash. Needs NuGet and GitHub access for the runtime packs and
 // wgpu-native.
 // Usage: dotnet run tests/cross-export-smoke.cs [-- --run]
+// CI export -- --run: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Buffers.Binary;

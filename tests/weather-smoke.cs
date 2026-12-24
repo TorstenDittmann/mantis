@@ -3,6 +3,7 @@
 // edge, puddles mirror the sky and ripple, snow lies on upward faces, falling rain and snow move with
 // time and stop under cover, streaks, flakes and rings can be had apart, and a seeded storm repeats the same frame at the same tick.
 // Usage: dotnet run tests/weather-smoke.cs -- [--out NEW_DIRECTORY] [--repeats TIMED_DRAWS_PER_FRAME]
+// CI weather: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

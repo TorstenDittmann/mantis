@@ -28,8 +28,8 @@ jobs:
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
     # about 40 minutes for all of them. Ten shards run side by side;
-    # each spends about a minute on setup and a build, then runs only the steps marked with its name.
-    # The same shard can take half as long again on a slower runner. Rebalance with the step times of a
+    # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
+    # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
     # recent run when a shard grows past about 12 minutes.
     name: software-rendering (${{ matrix.shard }})
     runs-on: ubuntu-26.04
@@ -78,39 +78,9 @@ jobs:
           sudo apt-get install -y python3-pil
           python3 -I -c "import PIL"
       - run: dotnet build -c Release
-      - name: Check rendered frames, wall edits and live keyboard play
-        if: matrix.shard == 'input'
-        run: dotnet run tests/native-smoke.cs
-      - name: Check an MCP sequence across the village breach
-        if: matrix.shard == 'input'
-        run: dotnet run tests/sequence-smoke.cs
-      - name: Check archived command replay and native frames
-        if: matrix.shard == 'input'
-        run: dotnet run tests/commands-smoke.cs -- --visual
-      - name: Exercise relative mouse input, keyboard, focus and virtual controllers
-        if: matrix.shard == 'input'
-        run: dotnet run tests/command-native-smoke.cs
-      - name: Drive a game-owned loop with 35 remappable actions headless and in a window
-        if: matrix.shard == 'input'
-        run: dotnet run tests/picket-smoke.cs
-      - name: Verify menus, text input, controller disconnect and display scaling
-        if: matrix.shard == 'input'
-        run: dotnet run tests/playability-smoke.cs
-      - name: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
-        if: matrix.shard == 'input'
-        run: dotnet run tests/window-smoke.cs
-      - name: Stall a window on purpose and check that the frame trace names the cause
-        if: matrix.shard == 'input'
-        run: dotnet run tests/frame-trace-smoke.cs
-      - name: Verify profile reload, backup recovery and replay isolation
-        if: matrix.shard == 'input'
-        run: dotnet run tests/profile-smoke.cs
-      - name: Crash a game on the main, worker and audio threads, read the reports and play one again
-        if: matrix.shard == 'input'
-        run: dotnet run tests/crash-smoke.cs
-      - name: Export every desktop target from Linux, check the archives and run the Linux build from asset packs
-        if: matrix.shard == 'export'
-        run: dotnet run tests/cross-export-smoke.cs -- --run
+      # Every check names its shard in a "// CI" comment at the top of its own file. Do not add a step for a new check here.
+      - name: Run the checks of this shard
+        run: dotnet run tests/ci.cs -- ${{ matrix.shard }}
       - name: Exercise world traversal and repeated edits within the software budgets
         if: matrix.shard == 'export'
         env:
@@ -119,89 +89,6 @@ jobs:
         run: |
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
-      - name: Check geometry eviction on both rendering backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/geometry-smoke.cs
-      - name: Look for cracks between terrain tiles and detail levels on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/terrain-smoke.cs
-      - name: Compare drawn terrain materials with the shares that gameplay reads on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/ground-smoke.cs
-      - name: Walk through a scattered forest and compare it with plain batches on both backends
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/foliage-smoke.cs
-      - name: Walk through a forest and look for levels of detail that change at once on both backends
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/pop-in-smoke.cs
-      - name: Compare trees with their impostors and measure light through thin sheets on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/impostor-smoke.cs
-      - name: Compare resident direct and indirect draws on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/resident-smoke.cs
-      - name: Break walls in the background and compare every frame with a street built that way on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/groups-smoke.cs
-      - name: Compare compact, dropped and streamed meshes with full ones on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/mesh-memory-smoke.cs
-      - name: Walk along meshes and textures that load on the way and compare it with everything in memory on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/detail-streaming-smoke.cs
-      - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/scan-smoke.cs
-      - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/clusters-smoke.cs
-      - name: Compare hierarchical visibility with full geometry on both backends
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/hierarchy-smoke.cs
-      - name: Check render graph output, resizing and attachment release
-        if: matrix.shard == 'geometry'
-        run: dotnet run tests/framegraph-smoke.cs
-      - name: Compare two lighting directions with the metallic-roughness reference
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/pbr-smoke.cs
-      - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and in the browser
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/surface-smoke.cs
-      - name: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/hair-skin-smoke.cs
-      - name: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/vertex-smoke.cs
-      - name: Bend a field, a hedge and a tree in the wind and match the same bend in C#, a seek and cached far shadows on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/wind-smoke.cs
-      - name: Take trees and a meadow through the year and match Season in C#, impostors and kept shadows on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/season-smoke.cs
-      - name: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/cloth-smoke.cs
-      - name: Turn and teleport a head with long hair and a cape, seek, let them rest, and match them to the last bit on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/hair-motion-smoke.cs
-      - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/unlit-smoke.cs
-      - name: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/inputs-smoke.cs
-      - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and in the browser
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/screen-smoke.cs
-      - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/accumulation-smoke.cs
-      - name: Check the embedded particle and impact programs, match GPU particles with the CPU model and stress concurrent emitters on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: |
-          dotnet run tools/particle-shaders.cs -- --check
-          dotnet run tests/particles-smoke.cs
       - name: Prepare Oathbreaker, verify its replay and check that it moves smoothly between ticks and starts in any order
         if: matrix.shard == 'motion'
         run: |
@@ -215,138 +102,14 @@ jobs:
         run: |
           dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- down-brisk
           dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- up-brisk .95 3
-      - name: Replay a wall impact with seeks and camera cuts and match every frame with a cold render on Vulkan and WebGPU
+      - name: Prepare Hush, play its recorded night, check its rules, and check that it moves smoothly between ticks and starts in any order
         if: matrix.shard == 'motion'
-        run: dotnet run tests/impacts-smoke.cs
-      - name: Draw fire, smoke, explosions, sparks, dust and heat haze before white and black walls on Vulkan and WebGPU
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/vfx-smoke.cs
-      - name: Hot reload a texture, model, material and shader in a running game, then repair a shader error
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/hot-reload-smoke.cs
-      - name: Check HDR exposure, tone mapping, display conversion and the HUD
-        if: matrix.shard == 'post'
-        run: dotnet run tests/hdr-smoke.cs
-      - name: Compare HDR bloom with a filter-chain reference on Vulkan and in the browser
-        if: matrix.shard == 'post'
-        run: dotnet run tests/bloom-smoke.cs
-      - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and in the browser
-        if: matrix.shard == 'post'
-        run: dotnet run tests/temporal-smoke.cs
-      - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and in the browser
-        if: matrix.shard == 'post'
-        run: dotnet run tests/reflections-smoke.cs
-      - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and in the browser
-        if: matrix.shard == 'post'
-        run: dotnet run tests/effects-smoke.cs
-      - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
-        if: matrix.shard == 'post'
-        run: dotnet run tests/fonts-smoke.cs
-      - name: Compare interface lines, routes, arcs, rings and polygons with an exact reference at 1x and 2x on Vulkan and WebGPU
-        if: matrix.shard == 'post'
-        run: dotnet run tests/shapes-smoke.cs
-      - name: Check fixed render scales, a sharp HUD and two crossings of an expensive view with dynamic resolution on Vulkan and WebGPU
-        if: matrix.shard == 'post'
-        run: dotnet run tests/resolution-smoke.cs
-      - name: Compare The Courtyard in daylight, at sunset, in rain and dry on the desktop and in the browser
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/courtyard-smoke.cs
-      - name: Compare After the Rain's reflections, wetness, mist and shadow handover on the desktop and in the browser
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/after-rain-smoke.cs
-      - name: Load ground in view and compare the Wilderness' bookmarks on the desktop and in the browser
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/wilderness-smoke.cs
-      - name: Compare one picture of each season in Ridgeway on the desktop and in the browser
-        if: matrix.shard == 'input'
-        run: dotnet run tests/ridgeway-smoke.cs
-      - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/pipeline-cache-smoke.cs
-      - name: Compare point and spot shadow coverage and local lighting across Vulkan and the browser
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/local-lights-smoke.cs
-      - name: Match 117 clustered lamps with the analytic sum
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/many-lights-smoke.cs
-      - name: Compare area lights with a sum of small lamps and check light layers
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/area-lights-smoke.cs
-      - name: Compare lamp shadows in fog and smoke shadows with exact rays, and check a lamp in the next room
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/air-shadows-smoke.cs
-      - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/shadow-pool-smoke.cs
-      - name: Verify program reuse as rain and local lights switch off
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/lighting-transitions.cs
-      - name: Check that menus, prepared weather and antialiasing build no shaders in play
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/shader-stalls.cs
-      - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/light-route-smoke.cs
-      - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and the browser
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/cascades-smoke.cs
-      - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/atmosphere-smoke.cs -- --repeats 3
-      - name: Fill a room with a box of dust, compare its shafts with a reference and walk in through the door
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/fog-box-smoke.cs
-      - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and in the browser
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/weather-smoke.cs
-      - name: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/rain-map-smoke.cs
-      - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and in the browser
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/daynight-smoke.cs
-      - name: Draw clouds at noon, at sunset and in a storm, and compare their shadows with the view from the sun on both backends
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/clouds-smoke.cs
-      - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and in the browser
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/water-smoke.cs
-      - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/flood-smoke.cs
-      - name: Check image-based lighting across polished, rough and matte surfaces
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/environment-smoke.cs
-      - name: Walk from sunlight into a room with baked light and check bounce color, leaks, seams and a repaint
-        if: matrix.shard == 'weather'
-        run: dotnet run tests/baked-light-smoke.cs
-      - name: Trace light probes on the GPU by day and by night and match a bake on Vulkan and WebGPU
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/live-light-smoke.cs
-      - name: Break and restore a wall, switch a lamp and roll a crate and check how fast live light follows
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/live-light-change-smoke.cs
-      - name: Break and rebuild the wall of the Undercroft film and compare its live light with a bake on every tick
-        if: matrix.shard == 'lighting'
-        run: dotnet run tests/undercroft-light-smoke.cs
-      - name: Compare independent samplers, UV channels, alpha coverage and image retirement
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/mapped-smoke.cs
-      - name: Change parts of interface, material, atlas and cutout images and match full uploads on Vulkan and WebGPU
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/images-smoke.cs
-      - name: Compare refraction, layered glass, sorting and shadow cutouts through a window
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/glass-smoke.cs
-      - name: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/decals-smoke.cs
-      - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and in the browser
-        if: matrix.shard == 'materials'
-        run: dotnet run tests/soft-smoke.cs
-      - name: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
-        if: matrix.shard == 'export'
-        run: dotnet run tests/route-check-smoke.cs -- --out artifacts/route-check
+        run: |
+          dotnet run samples/Hush/Art/forge.cs -- samples/Hush/Art
+          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Hush
+          dotnet run tests/hush-smoke.cs -- --headless
+          dotnet run tests/smooth-motion-smoke.cs -- Hush
+          dotnet run -c Release samples/Hush/Art/starts.cs
       - name: Keep the route records and comparisons
         if: always() && matrix.shard == 'export'
         uses: actions/upload-artifact@v7
@@ -356,99 +119,6 @@ jobs:
             artifacts/route-check/records/*/record.json
             artifacts/route-check/comparisons
           if-no-files-found: ignore
-      - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/debug-smoke.cs
-      - name: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/debug-draw-smoke.cs
-      - name: Compare live pose revisions and shared instance uploads
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/pose-smoke.cs
-      - name: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/skinning-smoke.cs
-      - name: Compare skeletal animation across Vulkan and the browser
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/pelagic-smoke.cs
-      - name: Repeat fast moving contacts in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/physics-web-smoke.cs
-      - name: Build every shape in WebAssembly and roll a ball down a swept gutter
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/solids-smoke.cs
-      - name: Generate hundreds of dungeons, towns and tile layouts in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/levels-smoke.cs
-      - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/game-feel-web-smoke.cs
-      - name: Compare a 2D canvas at many window sizes and Tiled's own picture across Vulkan and WebGPU
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/canvas-smoke.cs
-      - name: Repeat 2D physics, sprite clips and imported levels in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/flat-web-smoke.cs
-      - name: Repeat rewinds and replays in WebAssembly and rewind a live game in the browser
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/rewind-web-smoke.cs
-      - name: Repeat a talk in WebAssembly while the language on screen changes
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/dialogue-web-smoke.cs
-      - name: Replay every rigid-body stress scene in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/rigid-stress-web-smoke.cs
-      - name: Collapse Keystone in WebAssembly and stream the ruin out and back
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/keystone-smoke.cs
-      - name: Cut and break solids in WebAssembly with the same bits and find the material inside
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/cutting-smoke.cs
-      - name: Drive Overland at several frame rates and in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/overland-smoke.cs
-      - name: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
-        if: matrix.shard == 'motion'
-        run: dotnet run tests/gauntlet-smoke.cs
-      - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
-        if: matrix.shard == 'post'
-        run: dotnet run tests/crosstown-smoke.cs
-      - name: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
-        if: matrix.shard == 'weather'
-        run: dotnet run -c Release tests/storm-smoke.cs
-      - name: Race Spanbreaker in WebAssembly, crash and fall off the bridge
-        if: matrix.shard == 'web'
-        run: dotnet run tests/spanbreaker-smoke.cs
-      - name: Check MCP, pinned replay links and browser takeover
-        if: matrix.shard == 'web'
-        run: dotnet run tests/web-smoke.cs
-      - name: Export a project and take over its recorded run
-        if: matrix.shard == 'web'
-        run: dotnet run tests/project-web-smoke.cs
-      - name: Play a round of Boules online with two browser pages and a desktop window over TLS, delay and loss
-        if: matrix.shard == 'web'
-        run: dotnet run tests/online-smoke.cs
-      - name: Load separate asset files and packs in the browser and match the embedded export
-        if: matrix.shard == 'web'
-        run: dotnet run tests/packs-web-smoke.cs
-      - name: Swap edits into a live page at its tick and host a build in parts with an update
-        if: matrix.shard == 'web'
-        run: dotnet run tests/live-smoke.cs
-      - name: Cross-fade and bend looping sounds in the browser
-        if: matrix.shard == 'web'
-        run: dotnet run tests/loops-web-smoke.cs
-      - name: Stream, occlude and reverberate a walk through Cloister without underruns
-        if: matrix.shard == 'web'
-        run: dotnet run tests/cloister-smoke.cs
-      - name: Load selected assets from detached desktop and web bundles
-        if: matrix.shard == 'web'
-        run: dotnet run tests/asset-targets-smoke.cs
-      - name: Compare image quality and resource cost after simplifying a flagged draw
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/audit-smoke.cs -- --native --web
-      - name: Compare prepared mesh silhouettes and ray hits at two camera ranges
-        if: matrix.shard == 'scenes'
-        run: dotnet run tests/mesh-details-smoke.cs -- --native --web
       - name: Check the self-contained desktop player
         if: matrix.shard == 'export'
         run: |
