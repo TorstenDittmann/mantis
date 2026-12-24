@@ -104,7 +104,7 @@ Two CLI or MCP processes targeting the same project serialize their builds and h
 
 ### Project exports and runs
 
-The `export_desktop` tool publishes the project for the local desktop platform. Pass `target` (`all` or comma-separated runtimes such as `win-x64,osx`) to export other platforms from the same machine, `archive` for one archive per target, and `assets` to choose embedded assets or [asset packs](assets.md#ship-assets-in-packs). Keep each returned directory together with the included wgpu-native library and licenses. See [shipping](shipping.md) for signing.
+The `export_desktop` tool publishes the project for the local desktop platform. Pass `target` (`all` or comma-separated runtimes such as `win-x64,osx`) to export other platforms from the same machine, `archive` for one archive per target, and `assets` to choose embedded assets or [asset packs](assets.md#ship-assets-in-packs). Keep each returned directory together with the included wgpu-native library and licenses. See [shipping](shipping.md) for signing and for the `xbox-pc` target.
 
 The `export_phone` tool builds an [Android or iOS app](phones.md). Pass `platform` (`android` or `ios`) and optionally `target`, such as `android-x64` for an emulator. The result names the installable file as `entry` and says under `signed` whether a release key signed it. Signing keys come from the environment of the server.
 
