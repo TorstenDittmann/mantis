@@ -31,7 +31,7 @@ internal sealed class Pages
 
     private static void Make(Sheet sheet, string what, int chapter)
     {
-        switch (what) { case "text": Text(sheet, chapter); break; case "draw": Draw(sheet, chapter); break; case "title": Name(sheet); break; case "plain": Head(sheet, false); break; }
+        switch (what) { case "text": Text(sheet, chapter, false); break; case "words": Text(sheet, chapter, true); break; case "draw": Draw(sheet, chapter); break; case "title": Name(sheet); break; case "plain" or "torn": Head(sheet, false); break; }
     }
 
     /// <summary>Lines to choose from.</summary>
@@ -50,11 +50,15 @@ internal sealed class Pages
 
     public static void Head(Sheet sheet, bool left) { sheet.Write("Miskatonic University", Slant, 90, 62, 34, 1020, Ink.Print, .8f, 0, left ? TextAlign.Left : TextAlign.Right); sheet.Write("Antarctic Expedition  1930–31", Slant, 90, 62, 34, 1020, Ink.Print, .8f, 0, left ? TextAlign.Right : TextAlign.Left); sheet.Line([new(85, 118), new(1115, 118)], 2.4f, Ink.Print, .7f, 0, .3f); }
 
+    /// <summary>How long the torn page before chapter 5 has the light for itself, in seconds. After that somebody writes beside it.</summary>
+    private const float Torn = 11;
+
     /// <summary>The page before a chapter.</summary>
-    private static void Text(Sheet sheet, int number)
+    /// <param name="beside">It stands on the left, because something lies on the right page.</param>
+    private static void Text(Sheet sheet, int number, bool beside)
     {
-        var chapter = Book.Open(number); Head(sheet, false); const float left = 110, wide = 990;
-        float y = sheet.Write(chapter.Caption, Hand, left, 160, 40, wide, strong: .8f, align: TextAlign.Right, slope: -.004f);
+        var chapter = Book.Open(number); Head(sheet, beside); if (beside) sheet.Wait(Torn); const float left = 110, wide = 990;
+        float y = sheet.Write(chapter.Caption, Hand, left, 160, Math.Min(40, 40 * 960 / Sheet.Width(chapter.Caption, Hand, 40)), wide, strong: .8f, align: TextAlign.Right, slope: -.004f);
         y = sheet.Write(chapter.Title, Hand, left, y + 34, 82, wide, strong: 1.1f, pace: .05f, line: 1.25f, slope: -.012f); float end = left + Math.Min(wide, Sheet.Width(chapter.Title, Hand, 82)); sheet.Line([new(left - 6, y - 4), new((left + end) / 2, y - 14), new(end + 20, y - 17)], 5, pace: .3f);
         bool young = Gedney(number); float size = young ? 68 : 53; string[] parts = Script.Page(number).Text.Split("\n\n"); if (Script.Page(number).Text.Length > 420) size *= .88f;
         y += 40; foreach (string part in parts) y = sheet.Write(part, young ? Quick : Hand, left, y, size, wide, line: young ? 1.08f : 1.5f, slope: -.004f) + 24;
@@ -62,7 +66,7 @@ internal sealed class Pages
     }
 
     /// <summary>How long the hand needs for the page before a chapter, in ticks.</summary>
-    public static int Long(int number) => (int)(60 * (3.2f + Book.Open(number).Caption.Length * .021f + Book.Open(number).Title.Length * .05f + Script.Page(number).Text.Length * .021f));
+    public static int Long(int number) => (int)(60 * (3.2f + (number == 5 ? Torn : 0) + Book.Open(number).Caption.Length * .021f + Book.Open(number).Title.Length * .05f + Script.Page(number).Text.Length * .021f));
 
     /// <summary>Gedney keeps his own book. After him it is Dyer's again.</summary>
     private static bool Gedney(int number) => number is 3 or 4;

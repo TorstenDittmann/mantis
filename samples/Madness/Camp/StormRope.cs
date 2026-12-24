@@ -78,8 +78,11 @@ internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
         if (Other == null && !Met && Along > Whole * .46f) { Other = MathF.Min(Whole, Along + 13); world.Say("thrum", world.Hero.Eye, who: other.Id, what: "rope"); }
         if (Other is not { } o) return; float far = MathF.Abs(o - Along), beside = MathF.Abs(Aside); bool seen = far < 1.7f && beside < 1.25f, heard = far < 3 && _pace > .5f && beside < 3; _was = o;
         o -= (far < 4 && !Holds && _still > 30 ? .75f : 1.05f) * World.Dt * (_tick % 70 < 45 ? 1.4f : .1f); if (_tick % 70 == 0) world.Say("thrum", On(MathF.Max(0, o)).At + new Vector3(0, High, 0), who: other.Id, what: "rope", strength: Math.Clamp(1.3f - far / 13, .2f, 1));
-        var (at, ahead) = On(MathF.Max(0, o)); other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.6f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 16; Along = MathF.Max(0, Along - 2); }
-        Other = o; if (o < Along - 7 || o <= 0 || _hurt) { Other = null; Met = true; other.Act("frozen"); other.Put(world.Level.On(-60, -60), 0); if (!_hurt) world.Know("night.passed"); }
+        var (at, ahead) = On(MathF.Max(0, o)); 
+        // First only the rope moves. Then something dark stands on it that could be a man. Its arms open when it is close, and it is never quite seen before it lets go and passes.
+        if (o - Along > 6.5f) other.Put(world.Level.On(-60, -60), 0); else { other.Put(world.Level.Floor(at, 3, 8), MathF.Atan2(-ahead.X, ahead.Z)); other.Act(MathF.Abs(o - Along) < 3 ? "examine" : "stand"); other.Target = at - Scale(ahead, .55f * MathF.Sign(o - Along)) + new Vector3(0, High, 0); }
+        if (seen || heard) { _hurt = true; other.Act("grab"); world.Say("claw", other.Head, default, 1, other.Id); world.Wound(.6f, other.Head); if (Holds) { Holds = false; _lost = 0; } _drift = 16; Along = MathF.Max(0, Along - 2); }
+        Other = o; if (o < Along - 7 || o <= 0 || _hurt) { Other = null; Met = true; other.Target = null; other.Act("frozen"); other.Put(world.Level.On(-60, -60), 0); if (!_hurt) world.Know("night.passed"); }
     }
 
     public override IEnumerable<(string, string)> Prompts(World world)

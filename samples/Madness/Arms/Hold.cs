@@ -69,9 +69,9 @@ internal sealed class Hold
             case Act.Draw: return Pose.Mix(Below, rest, Smooth(0, 1, t));
             case Act.Bind: return Pose.Mix(rest, Below, Smooth(0, 14, age));
             case Act.Fire:
-                // Up and back at once, and slowly down again. The rifle leaves the shoulder for the bolt.
+                // Up and back at once, and slowly down again. The rifle leaves the shoulder for the bolt, low and rolled aside, so that whatever comes stays in sight.
                 float back = Kick(age), up = weapon.Kick * (1 - .35f * aim); var fired = rest + new Pose(new(0, .012f * back, .055f * back * (weapon.Id == "rifle" ? 1.2f : 1)), new Vector3(up * 2.1f * back, 0, -1.5f * back) * (MathF.PI / 180));
-                if (weapon.Id == "rifle") { float work = Smooth(.2f, .34f, t) * (1 - Smooth(.84f, 1, t)); fired += new Pose(new Vector3(.015f, -.025f, .02f) * work, new Vector3(5, 4, -13) * (work * MathF.PI / 180)); }
+                if (weapon.Id == "rifle") { float work = Smooth(.2f, .34f, t) * (1 - Smooth(.84f, 1, t)); fired += new Pose(new Vector3(.045f, -.070f, .02f) * work, new Vector3(3, 7, -30) * (work * MathF.PI / 180)); }
                 return fired;
             case Act.Open: return Pose.Mix(rest, load, Smooth(0, .55f, t)) + (shells ? P(0, .03f * Bump(.5f, .72f, 1, t), 0, 26 * Bump(.45f, .74f, 1, t)) : default);
             case Act.Insert: return load + P(0, -.004f * Bump(.6f, .78f, 1, t), 0, -1.5f * Bump(.6f, .78f, 1, t), 0, 1.2f * Bump(.6f, .8f, 1, t));
