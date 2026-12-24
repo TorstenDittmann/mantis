@@ -32,6 +32,7 @@ internal sealed class Weather(Takes takes)
         _gust += (wave * .75f + blow * .9f - _gust) * .03f; Speed = air.Wind.Length() * MathF.Max(.15f, 1 + air.Gusts * _gust);
         // "silence" is longer, and it does not end by itself: something ends it.
         foreach (var cue in world.Cues) if (cue.Name == "silence") { (_hush, _silent) = (60 * 11, 0); var ahead = world.Hero.Forward; _behind = world.Hero.Feet - 9 * Vector3.Normalize(new Vector3(ahead.X, 0, ahead.Z) + new Vector3(.3f, 0, .1f)); }
+        if (world.Cues.Exists(c => c.Name == "first")) _silent = -1;
         if (_silent >= 0 && ++_silent == 60 * 7 && phase == Phase.Play) { _silent = -1; Now.Add(("first_step", _behind, .6f, 1)); }
         foreach (var cue in world.Cues) if (cue.Name == "hush" && cue.Who == null) _hush = (int)(60 * MathF.Max(1, cue.Strength)); if (_hush > 0) _hush--; _hold += ((_hush > 0 ? .06f : 1) - _hold) * (_hush > 0 ? .04f : .008f);
         // A storm that never lets go is only noise. Between two gusts it falls back, and one hears what else is out there.
