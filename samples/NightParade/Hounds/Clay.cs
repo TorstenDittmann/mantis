@@ -1,0 +1,235 @@
+using System.Numerics;
+using Mantis.Rendering;
+using static System.MathF;
+
+namespace MantisProject.Hounds;
+
+/// <summary>Up to four bones with their shares.</summary>
+internal readonly record struct Hold(int A, float a, int B = 0, float b = 0, int C = 0, float c = 0, int D = 0, float d = 0);
+
+/// <summary>Triangles as they come out of the clay, before they become a mesh.</summary>
+internal sealed record Hide(Vector3[] At, Vector3[] Normal, uint[] Faces);
+
+/// <summary>
+/// A body out of rods and eggs that flow into each other like clay. Every lump hangs on a bone and says which way its hair lies.
+/// Grown from the sculptor of Madness, with thanks: eggs, cuts and sharper creases are new.
+/// </summary>
+internal sealed class Clay
+{
+    private readonly record struct Lump(int Bone, bool Egg, bool Cut, Vector3 A, Vector3 B, float Ra, float Rb, float Wide, float Soft, Vector3 Flow);
+    private readonly List<Lump> _lumps = [];
+    private Vector3 _low = new(1e9f), _high = new(-1e9f);
+
+    /// <param name="wide">How wide it is from side to side against its height.</param>
+    /// <param name="soft">Over how many metres it flows into the others.</param>
+    public Clay Rod(int bone, Vector3 a, Vector3 b, float ra, float rb, float wide = 1, float soft = .03f, Vector3 flow = default)
+    {
+        _lumps.Add(new(bone, false, false, a, b, ra, rb, wide, soft, flow));
+        return Reach(Vector3.Min(a, b), Vector3.Max(a, b), new(Max(ra, rb)));
+    }
+    public Clay Egg(int bone, Vector3 at, Vector3 radii, float soft = .03f, Vector3 flow = default)
+    {
+        _lumps.Add(new(bone, true, false, at, radii, 0, 0, 1, soft, flow));
+        return Reach(at, at, radii);
+    }
+    /// <summary>Take a rod away: a mouth line, a nostril, a furrow.</summary>
+    public Clay Cut(Vector3 a, Vector3 b, float ra, float rb, float soft) { _lumps.Add(new(0, false, true, a, b, ra, rb, 1, soft, default)); return this; }
+
+    private Clay Reach(Vector3 low, Vector3 high, Vector3 by)
+    {
+        by += new Vector3(.02f); _low = Vector3.Min(_low, low - by); _high = Vector3.Max(_high, high + by);
+        return this;
+    }
+
+    private static float Far(in Lump l, Vector3 p)
+    {
+        if (l.Egg)
+        {
+            var q = p - l.A; float a = (q / l.B).Length(), b = (q / (l.B * l.B)).Length();
+            return b < 1e-6f ? -Min(l.B.X, Min(l.B.Y, l.B.Z)) : a * (a - 1) / b;
+        }
+        var way = l.B - l.A; var off = p - l.A;
+        float t = Math.Clamp(Vector3.Dot(off, way) / Max(1e-9f, way.LengthSquared()), 0, 1);
+        off -= way * t; off.X /= l.Wide;
+        return (off.Length() - (l.Ra + (l.Rb - l.Ra) * t)) * Min(1, l.Wide);
+    }
+
+    public float Distance(Vector3 p)
+    {
+        float d = 1e9f;
+        foreach (var l in _lumps)
+        {
+            float e = Far(l, p), k = l.Soft;
+            if (l.Cut) { float c = -e, m = Max(0, k - Abs(d - c)) / k; d = Max(d, c) + m * m * k * .25f; continue; }
+            float h = Max(0, k - Abs(d - e)) / k; d = Min(d, e) - h * h * k * .25f;
+        }
+        return d;
+    }
+
+    public Vector3 Normal(Vector3 p, float e = .0012f)
+    {
+        var n = new Vector3(Distance(p + new Vector3(e, 0, 0)) - Distance(p - new Vector3(e, 0, 0)), Distance(p + new Vector3(0, e, 0)) - Distance(p - new Vector3(0, e, 0)), Distance(p + new Vector3(0, 0, e)) - Distance(p - new Vector3(0, 0, e)));
+        return n.LengthSquared() < 1e-14f ? Vector3.UnitY : Vector3.Normalize(n);
+    }
+
+    /// <summary>The nearest point of the skin.</summary>
+    public Vector3 Onto(Vector3 p) { for (int k = 0; k < 6; k++) p -= Normal(p) * Distance(p); return p; }
+
+    /// <summary>The bones that hold a point of the skin, and the way its hair lies there.</summary>
+    public (Hold Hold, Vector3 Flow) At(Vector3 p, float spread = .018f)
+    {
+        Span<(int Bone, float Much)> best = stackalloc (int, float)[4]; best.Clear();
+        float near = 1e9f; var flow = Vector3.Zero;
+        foreach (var l in _lumps) if (!l.Cut) near = Min(near, Far(l, p));
+        foreach (var l in _lumps)
+        {
+            if (l.Cut) continue;
+            float much = Exp(-(Far(l, p) - near) / spread);
+            if (much < .02f) continue;
+            flow += l.Flow * much;
+            int at = -1;
+            for (int i = 0; i < 4; i++) if (best[i].Much > 0 && best[i].Bone == l.Bone) at = i;
+            if (at >= 0) { best[at].Much = Max(best[at].Much, much); continue; }
+            at = 0; for (int i = 1; i < 4; i++) if (best[i].Much < best[at].Much) at = i;
+            if (much > best[at].Much) best[at] = (l.Bone, much);
+        }
+        return (new(best[0].Bone, best[0].Much, best[1].Bone, best[1].Much, best[2].Bone, best[2].Much, best[3].Bone, best[3].Much), flow);
+    }
+
+    /// <summary>The skin as triangles about <paramref name="cell"/> metres wide. Where <paramref name="keep"/> says no, there is a hole.</summary>
+    public Hide Skin(float cell, Func<Vector3, bool>? keep = null)
+    {
+        var size = (_high - _low) / cell;
+        int nx = (int)size.X + 2, ny = (int)size.Y + 2, nz = (int)size.Z + 2;
+        // An odd number of cells across puts a row of points on the middle line, so both halves are alike.
+        float left = -(nx / 2) * cell; var low = _low with { X = left };
+        var far = new float[nx * ny * nz];
+        int I(int x, int y, int z) => x + nx * (y + ny * z);
+        Parallel.For(0, nz, z => { for (int y = 0; y < ny; y++) for (int x = 0; x < nx; x++) far[I(x, y, z)] = Distance(low + new Vector3(x, y, z) * cell); });
+        var cells = new int[far.Length]; Array.Fill(cells, -1);
+        var at = new List<Vector3>(); var faces = new List<uint>();
+        for (int z = 0; z < nz - 1; z++) for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++)
+        {
+            int inside = 0;
+            for (int c = 0; c < 8; c++) if (far[I(x + (c & 1), y + (c >> 1 & 1), z + (c >> 2))] < 0) inside++;
+            if (inside is 0 or 8) continue;
+            cells[I(x, y, z)] = at.Count; at.Add(low + new Vector3(x + .5f, y + .5f, z + .5f) * cell);
+        }
+        var skin = at.ToArray(); var normal = new Vector3[skin.Length];
+        Parallel.For(0, skin.Length, i =>
+        {
+            var from = skin[i]; var off = Onto(from) - from; float most = cell * .8f;
+            if (off.Length() > most) off *= most / off.Length();
+            skin[i] = from + off; normal[i] = Normal(skin[i]);
+        });
+        for (int z = 1; z < nz - 1; z++) for (int y = 1; y < ny - 1; y++) for (int x = 1; x < nx - 1; x++)
+        {
+            bool here = far[I(x, y, z)] < 0;
+            if (here != far[I(x + 1, y, z)] < 0) Quad(I(x, y - 1, z - 1), I(x, y, z - 1), I(x, y, z), I(x, y - 1, z), here);
+            if (here != far[I(x, y + 1, z)] < 0) Quad(I(x - 1, y, z - 1), I(x - 1, y, z), I(x, y, z), I(x, y, z - 1), here);
+            if (here != far[I(x, y, z + 1)] < 0) Quad(I(x - 1, y - 1, z), I(x, y - 1, z), I(x, y, z), I(x - 1, y, z), here);
+        }
+        return new(skin, normal, [.. faces]);
+
+        void Quad(int a, int b, int c, int d, bool turn)
+        {
+            uint p = (uint)cells[a], q = (uint)cells[b], r = (uint)cells[c], s = (uint)cells[d];
+            if (keep != null && !(keep(skin[p]) && keep(skin[q]) && keep(skin[r]) && keep(skin[s]))) return;
+            faces.AddRange(turn ? [p, q, r, p, r, s] : [p, r, q, p, s, r]);
+        }
+    }
+}
+
+/// <summary>Vertices with the bones that hold them. It becomes one part of a skinned model.</summary>
+internal sealed class Flesh
+{
+    private readonly List<Vertex> _vertices = [];
+    private readonly List<uint> _indices = [];
+    private readonly List<SkinWeights> _weights = [];
+    private readonly Dictionary<int, int> _slots = [];
+    private readonly List<int> _joints = [];
+    public int Triangles => _indices.Count / 3;
+
+    private int Slot(int bone)
+    {
+        if (_slots.TryGetValue(bone, out int slot)) return slot;
+        _slots[bone] = slot = _joints.Count; _joints.Add(bone);
+        return slot;
+    }
+    public SkinWeights Weigh(in Hold h)
+    {
+        int a = Slot(h.A);
+        return new(a, h.b > 0 ? Slot(h.B) : a, h.c > 0 ? Slot(h.C) : a, h.d > 0 ? Slot(h.D) : a, new Vector4(h.a, h.b, h.c, h.d) / (h.a + h.b + h.c + h.d));
+    }
+
+    public void Add(Vertex v, in Hold hold) { _vertices.Add(v); _weights.Add(Weigh(hold)); }
+    public void Clay(Clay clay, Hide hide, Func<Vector3, Vector3, Vector4> paint)
+    {
+        uint first = (uint)_vertices.Count;
+        for (int i = 0; i < hide.At.Length; i++) { var p = hide.At[i]; Add(new(p, hide.Normal[i], paint(p, hide.Normal[i]), new(p.Z, p.Y)), clay.At(p).Hold); }
+        foreach (uint i in hide.Faces) _indices.Add(first + i);
+    }
+
+    /// <summary>A net of points from a function of u and v from 0 to 1.</summary>
+    /// <param name="round">The last column meets the first one.</param>
+    public void Sheet(int columns, int rows, bool round, Func<float, float, Vector3> point, Func<float, float, Hold> hold, Func<float, float, Vector3, Vector4> paint, bool flip = false)
+    {
+        int wide = columns + 1; uint first = (uint)_vertices.Count;
+        var at = new Vector3[wide * (rows + 1)];
+        for (int r = 0; r <= rows; r++) for (int c = 0; c <= columns; c++) at[r * wide + c] = point(round && c == columns ? 0 : c / (float)columns, r / (float)rows);
+        for (int r = 0; r <= rows; r++) for (int c = 0; c <= columns; c++)
+        {
+            int l = c > 0 ? c - 1 : round ? columns - 1 : 0, m = c < columns ? c + 1 : round ? 1 : columns, d = Math.Max(r - 1, 0), t = Math.Min(r + 1, rows);
+            var across = at[r * wide + m] - at[r * wide + l]; var along = at[t * wide + c] - at[d * wide + c];
+            // At a pole all columns meet, and the ring next to it tells which way is out.
+            if (across.LengthSquared() < 1e-12f) { int near = r == 0 ? 1 : rows - 1; across = at[near * wide + m] - at[near * wide + l]; }
+            var normal = Vector3.Cross(across, along);
+            normal = normal.LengthSquared() < 1e-20f ? Vector3.UnitY : Vector3.Normalize(normal);
+            float u = c / (float)columns, v = r / (float)rows; var p = at[r * wide + c];
+            Add(new(p, flip ? -normal : normal, paint(u, v, p), new(u, v)), hold(round && c == columns ? 0 : u, v));
+        }
+        for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++)
+        {
+            uint a = first + (uint)(r * wide + c), b = a + (uint)wide;
+            if (flip) { Face(a, b, b + 1); Face(a, b + 1, a + 1); } else { Face(a, a + 1, b + 1); Face(a, b + 1, b); }
+        }
+        void Face(uint a, uint b, uint c)
+        {
+            Vector3 p = _vertices[(int)a].Position, q = _vertices[(int)b].Position, s = _vertices[(int)c].Position;
+            if (p != q && q != s && p != s) _indices.AddRange([a, b, c]);
+        }
+    }
+
+    public Matrix4x4[] Back() => [.. _joints.Select(j => { Matrix4x4.Invert(DogBody.At(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })];
+    public SkinPart Part(string name, ShaderMaterial look) => new(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _joints], Back(), [.. _weights]);
+    /// <summary>A mesh that somebody else built, held by bones that this knows.</summary>
+    public SkinPart Part(string name, Mesh mesh, SkinWeights[] weights) => new(name, mesh, [.. _joints], Back(), weights);
+}
+
+/// <summary>Noise for shapes. It never reaches the rules.</summary>
+internal static class Grain
+{
+    private static float Corner(int x, int y, int z, float u, float v, float w)
+    {
+        uint h = (uint)(x * 374761393 + y * 668265263 + z * 1440662683);
+        h = (h ^ h >> 13) * 1274126177; h = (h ^ h >> 16) & 15;
+        float a = h < 8 ? u : v, b = h < 4 ? v : h is 12 or 14 ? u : w;
+        return ((h & 1) == 0 ? a : -a) + ((h & 2) == 0 ? b : -b);
+    }
+    /// <summary>Smooth noise from 0 to 1 with a period of about one unit.</summary>
+    public static float At(Vector3 p)
+    {
+        int x = (int)Floor(p.X), y = (int)Floor(p.Y), z = (int)Floor(p.Z);
+        float u = p.X - x, v = p.Y - y, w = p.Z - z, i = Fade(u), j = Fade(v), k = Fade(w);
+        static float Fade(float t) => t * t * t * (t * (t * 6 - 15) + 10);
+        float Row(int b, int c) => float.Lerp(Corner(x, y + b, z + c, u, v - b, w - c), Corner(x + 1, y + b, z + c, u - 1, v - b, w - c), i);
+        return .5f + .62f * float.Lerp(float.Lerp(Row(0, 0), Row(1, 0), j), float.Lerp(Row(0, 1), Row(1, 1), j), k);
+    }
+    public static float Cloud(Vector3 p, int octaves = 3)
+    {
+        float sum = 0, much = .5f, all = 0;
+        for (int i = 0; i < octaves; i++) { sum += much * At(p); all += much; much *= .5f; p = p * 2.03f + new Vector3(7.1f, 3.3f, 5.7f); }
+        return sum / all;
+    }
+    public static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
+}
