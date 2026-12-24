@@ -50,8 +50,7 @@ Ours("foot", "Hush/Art/sound/step_dirt_", -24); Ours("hurt", "Hush/Art/sound/hur
 
 var sounds = new JsonObject();
 foreach (string file in Directory.GetFiles(folder, "*.ogg").Order(StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = "sound/ogg/" + Path.GetFileName(file);
-File.WriteAllText(Path.Combine(art, "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "
-");
+File.WriteAllText(Path.Combine(art, "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
 Console.WriteLine($"{sounds.Count} takes, {Directory.GetFiles(folder).Sum(f => new FileInfo(f).Length) / 1024} KB");
 
 
