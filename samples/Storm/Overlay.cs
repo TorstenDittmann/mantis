@@ -218,10 +218,11 @@ internal sealed class Overlay
     {
         ref readonly var now = ref game.Now;
         float y = h * .63f;
-        void Key(string key, string text, Vector4 color, float at)
+        void Key(string key, string text, Vector4 color, float at, float high = 48)
         {
             float wide = 22 + key.Length * 11;
             float all = wide + 12 + TextWidth(text, 21), x = w / 2 - all / 2;
+            _hud.Panel(new(x - 16, at - 9, all + 32, high), new(new(0, .01f, .015f, .50f), Radius: 8));
             _hud.Panel(new(x, at, wide, 30), new(new(.02f, .03f, .035f, .72f), color, 1.5f, 5));
             Say(x + wide / 2, at + 3, key, 20, color, .5f, true);
             Say(x + wide + 12, at + 2, text, 21, White, 0, true);
@@ -243,7 +244,7 @@ internal sealed class Overlay
             case ProjectGame.Reach.GoOut: Key("E", "GO OUT ON DECK", Amber, y); return;
             case ProjectGame.Reach.GoIn: Key("E", "GO INSIDE", Amber, y); return;
             case ProjectGame.Reach.Breaker:
-                Key("E", "HOLD TO CLOSE THE BREAKER", Amber, y);
+                Key("E", "HOLD TO CLOSE THE BREAKER", Amber, y, 66);
                 _hud.Fill(new(w / 2 - 110, y + 42, 220, 5), new(0, 0, 0, .5f));
                 _hud.Fill(new(w / 2 - 110, y + 42, 220 * Math.Clamp(now.Breaker / 1.4f, 0, 1), 5), Amber);
                 return;

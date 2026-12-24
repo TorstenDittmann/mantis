@@ -252,6 +252,8 @@ internal sealed class View
     {
         ref readonly var now = ref game.Now;
         Vector3 L(float x, float y, float z) => Vector3.Transform(new Vector3(x, y, z), at);
+        // Eyes get used to the bright breaker close by.
+        float used = Math.Clamp(Vector3.Distance(now.Walker.Feet, Walker.Breaker) / 6, .15f, 1);
         if (now.Power)
         {
             // After the breaker the lamps come back one after the other.
@@ -270,15 +272,13 @@ internal sealed class View
             for (int b = 0; b < 8; b += 2)
                 foreach (float z in new[] { -13.4f, 13.4f }) lamps.Add(LocalLight.Point(L(Plan.Bay(b) + 5.2f, 12.1f, z), new Vector3(1, .07f, .03f) * (2.6f * beat), 9));
             var near = Walker.Breaker;
-            lamps.Add(LocalLight.Point(L(near.X, 12.0f, near.Z - .4f), new Vector3(1, .55f, .12f) * (3.2f * beat), 8));
+            lamps.Add(LocalLight.Point(L(near.X, 12.0f, near.Z - .4f), new Vector3(1, .55f, .12f) * (3.2f * beat * used), 8));
         }
         // The captain has a torch.
         if (!now.Power && now.IntroLeft <= 0)
         {
             var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-            // Eyes get used to a bright spot close by.
-            float near = Math.Clamp(Vector3.Distance(now.Walker.Feet, Walker.Breaker) / 6, .28f, 1);
-            lamps.Add(LocalLight.Spot(camera.Eye + right * .22f - Vector3.UnitY * .25f + forward * .2f, new Vector3(1, .93f, .80f) * (46 * near * near), 48, Vector3.Normalize(forward + right * -.01f), .02f, .42f) with { Scatter = .5f });
+            lamps.Add(LocalLight.Spot(camera.Eye + right * .22f - Vector3.UnitY * .25f + forward * .2f, new Vector3(1, .93f, .80f) * (46 * used * used), 48, Vector3.Normalize(forward + right * -.01f), .02f, .42f) with { Scatter = .5f });
         }
     }
 
