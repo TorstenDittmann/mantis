@@ -26,10 +26,10 @@ public sealed class MainStreet : Set
                 Land(x0, a, x1, b, 1.1f, walk, Height, (x, z) => new(Forms.Noise(x * .3f, z * .3f, 2) > .8f ? .5f : 0, 0, 0, .3f), null);
                 for (float z = a; z < b - .1f; z += 2.4f) Works.Block(new(s * (Road + .08f), .05f, z + 1.2f), new(.17f, .24f, 2.392f), Quaternion.Identity, Stuff.Concrete, Works.Never, -1, new(1.05f, 1.05f, 1.05f, 1));
             }
-            Land(s < 0 ? -260 : Road, -420, s < 0 ? -Road : 260, -104, 6, lawn, (_, _) => .02f, (x, z) => new(Forms.Noise(x * .05f, z * .05f, 6) * .7f, 0, 0, 0));
+            Land(s < 0 ? -700 : Road, -760, s < 0 ? -Road : 700, -104, 10, lawn, (_, _) => .02f, (x, z) => new(Forms.Noise(x * .05f, z * .05f, 6) * .7f, 0, 0, 0));
             Land(s < 0 ? -260 : Walk + 13.9f, -104, s < 0 ? -Walk - 13.9f : 260, 40, 6, lawn, (_, _) => .05f, (_, _) => new(.3f, 0, 0, 0));
         }
-        Land(-Road, -420, Road, -190, 4, asphalt, (_, _) => .03f, (_, _) => new(0, 0, 1, 0), (x, z) => new(x, z));
+        Highway(false, 0, -2600, -420, Road, .03f); Land(-Road, -420, Road, -190, 4, asphalt, (_, _) => .03f, (_, _) => new(0, 0, 1, 0), (x, z) => new(x, z));
 
         // Shops, left then right. Left fronts look toward +x.
         (float W, int F, Stuff B, Vector3 Trim, Vector4 Sign, Vector3 Cloth, bool Awning)[] left =
@@ -93,7 +93,7 @@ public sealed class MainStreet : Set
             for (int i = 0; i < 4; i++) { Far.Window(new(k * (Walk + 1.6f + i * 2.7f), 5.6f, -37.99f), Quaternion.Identity, 1, 1.8f, trims[3], 1); if (i != 1) Far.Window(new(k * (Walk + 1.6f + i * 2.7f), 2.3f, -37.99f), Quaternion.Identity, 1, 1.6f, trims[3], 1); }
             Far.Pole(new(k * (Walk + .4f), .1f, -37.9f), 7, .12f, Stuff.Steel, new(.6f));
         }
-        Far.Church(new(-37, 0, -104), .5f); Far.Tower(new(37, 0, -158)); Far.Elevator(new(-120, 0, -330), 1.2f); Woods(-500, 500, -470, 260, 300);
+        Far.Church(new(-37, 0, -104), .5f); Far.Tower(new(37, 0, -158)); Far.Elevator(new(-120, 0, -330), 1.2f); Free = static (x, _) => Abs(x) > 13; Woods(-500, 500, -470, 260, 300); Fields(-900, 900, -760, -1800, 220, 170); Woods(-1400, 1400, -1850, 200, 200); Free = static (_, _) => true;
         for (int i = 0; i < 90; i++)
         {
             // Litter that already lies about: splinters, leaves of siding, bricks.

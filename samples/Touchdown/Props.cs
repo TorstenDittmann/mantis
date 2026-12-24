@@ -13,7 +13,7 @@ public sealed class Props(Look look)
     internal static (Part[] Parts, Vector3 Min, Vector3 Max) File(string name)
     {
         lock (Files) if (Files.TryGetValue(name, out var done)) return done;
-        if (name.EndsWith(".far")) { var near = File(name[..^4] + ".2"); (Part[], Vector3, Vector3) thin = ([.. near.Parts.Select(p => p.Material.Contains("leaves") ? p with { Mesh = Thin(p.Mesh) } : p)], near.Min, near.Max); lock (Files) return Files[name] = thin; }
+        if (name.EndsWith(".far") || name.EndsWith(".dot")) { bool dot = name.EndsWith(".dot"); var near = File(name[..^4] + ".2"); (Part[], Vector3, Vector3) thin = ([.. near.Parts.Where(p => !dot || p.Material.Contains("leaves")).Select(p => p.Material.Contains("leaves") ? p with { Mesh = dot ? Thin(p.Mesh, 16, 3.3f) : Thin(p.Mesh, 5, 1.9f) } : p)], near.Min, near.Max); lock (Files) return Files[name] = thin; }
         using var stream = Assets.Open(typeof(Props).Assembly, "models/" + name + ".glb") ?? throw new FileNotFoundException(name);
         var scene = Assets.ReadScene(stream);
         var groups = new Dictionary<string, (List<Vertex> V, List<uint> I, List<Vector2> U, Mesh First)>();
@@ -43,16 +43,16 @@ public sealed class Props(Look look)
         lock (Files) return Files[name] = made;
     }
 
-    /// <summary>One card of leaves in five, each larger: the same crown from a distance for a fraction of the triangles.</summary>
-    static Mesh Thin(Mesh full)
+    /// <summary>One card of leaves in every few, each larger: the same crown from a distance for a fraction of the triangles.</summary>
+    static Mesh Thin(Mesh full, int one, float larger)
     {
         var v = full.Vertices; var ids = full.Indices; var root = Enumerable.Range(0, v.Length).ToArray(); int Find(int i) { while (root[i] != i) i = root[i] = root[root[i]]; return i; }
         for (int i = 0; i < ids.Length; i += 3) { root[Find((int)ids[i + 1])] = Find((int)ids[i]); root[Find((int)ids[i + 2])] = Find((int)ids[i]); }
         var nv = new List<Vertex>(); var nu = new List<Vector2>(); var ni = new List<uint>(); int n = 0;
         foreach (var card in Enumerable.Range(0, ids.Length / 3).GroupBy(t => Find((int)ids[t * 3])))
         {
-            if (n++ % 5 != 0) continue; var used = card.SelectMany(t => new[] { ids[t * 3], ids[t * 3 + 1], ids[t * 3 + 2] }).ToArray(); var middle = Vector3.Zero; var own = used.Distinct().ToArray(); foreach (uint i in own) middle += v[i].Position / own.Length;
-            var map = new Dictionary<uint, uint>(); foreach (uint i in own) { map[i] = (uint)nv.Count; nv.Add(v[i] with { Position = middle + (v[i].Position - middle) * 1.9f }); nu.Add(full.Uv1 != null ? full.Uv1[i] : v[i].UV); }
+            if (n++ % one != 0) continue; var used = card.SelectMany(t => new[] { ids[t * 3], ids[t * 3 + 1], ids[t * 3 + 2] }).ToArray(); var middle = Vector3.Zero; var own = used.Distinct().ToArray(); foreach (uint i in own) middle += v[i].Position / own.Length;
+            var map = new Dictionary<uint, uint>(); foreach (uint i in own) { map[i] = (uint)nv.Count; nv.Add(v[i] with { Position = middle + (v[i].Position - middle) * larger }); nu.Add(full.Uv1 != null ? full.Uv1[i] : v[i].UV); }
             foreach (uint i in used) ni.Add(map[i]);
         }
         return new([.. nv], [.. ni]) { Material = full.Material, Maps = full.Maps, Uv1 = [.. nu] };

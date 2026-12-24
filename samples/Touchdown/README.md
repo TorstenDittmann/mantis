@@ -39,7 +39,7 @@ Two environment variables help while you work on a shot:
 
 [Storm.cs](Storm.cs) is the wind: solid turning in a core, slower outside, air drawn in along the ground, an updraft in the core wall and three smaller vortices inside it, with gusts on top. [air.glsl](Art/air.glsl) uses the same axis and profile to draw the funnel and the dust, so the cloud you see is where the wind is.
 
-[Pieces.cs](Pieces.cs) holds up to 31,000 pieces in a shot. Each piece hangs on a support and has a strength in pascals. Every tick the wind gives it a pressure, a building that has opened up is also blown out from inside, and a piece that lets go takes away the hold of the pieces that hang on it. Loose pieces feel lift, drag and torque on each face, hit the ground at their corners, break what they hit and pile up as rubble. Cars, box cars and the tank are rigid bodies that carry pieces.
+[Pieces.cs](Pieces.cs) holds up to 37,000 pieces in a shot. Each piece hangs on a support and has a strength in pascals. Every tick the wind gives it a pressure, a building that has opened up is also blown out from inside, and a piece that lets go takes away the hold of the pieces that hang on it. Loose pieces feel lift, drag and torque on each face, hit the ground at their corners, break what they hit and pile up as rubble. Cars, box cars and the tank are rigid bodies that carry pieces.
 
 What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups the pieces into framed sections: stretches of roof, wall panels, brick blocks, metal sheets, towers and whole houses. [Frames.cs](Frames.cs) compares the wind load on each section with its strength and with what still braces it.
 
@@ -58,7 +58,7 @@ What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups
 
 [Flood.cs](Flood.cs) is the water of the tower. It solves the shallow-water equations on a grid of 40-centimetre cells, three times per tick: the heap collapses, a wave runs ahead of it, grass brakes it and kerbs and houses steer it. The water pushes the parked cars. Sheets of water that the burst and the front of the wave throw up fly on their own and fall back in. [flood.glsl](Art/flood.glsl) draws the surface with mud and foam that travel with the current.
 
-[Backdrop.cs](Backdrop.cs) builds the rest of the town out to the horizon: homes, brick blocks, churches, silos and tree lines that stand still. A house there is a few plates instead of hundreds of loose pieces, and where the storm has already passed only floors and heaps of boards are left.
+[Backdrop.cs](Backdrop.cs) builds the rest of the town out to the horizon: homes, brick blocks, churches, silos, tree lines and farmland. Before the shot runs, [Set.cs](Set.cs) samples the wind at every plot. A building that the wind can damage while the camera looks is made of the same pieces and sections as those in front, only larger ones. The others are a few fixed plates, and where the storm has already passed only floors and heaps of boards are left. Trees with too weak a hold tip over their roots.
 
 [Rope.cs](Rope.cs) simulates the cables, [Puffs.cs](Puffs.cs) the dust, spray, sparks, leaves and rain, and [Sky.cs](Sky.cs) the light.
 

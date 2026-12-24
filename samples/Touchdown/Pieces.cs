@@ -45,7 +45,8 @@ public sealed partial class Pieces
         public float Mass, Drag = 1.15f, Lift = .35f, Grip = .7f;
         /// <summary>Speed of an impact, in metres per second, that shakes parts loose.</summary>
         public float Tough = 7;
-        public bool Free = true, Asleep;
+        public bool Free = true, Asleep; /// <summary>Lands without the noise of metal.</summary>
+        public bool Quiet;
         public float Hit;
         /// <summary>What it is made of, for a part of a building. The rest is its age, how often it has split and when it splits next.</summary>
         public Frame? Kind; public float Age, Tear = 9; public int Depth, Seed;

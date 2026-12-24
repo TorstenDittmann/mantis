@@ -15,7 +15,8 @@ public sealed partial class Works
 
     static readonly (Vertex[], uint[])[] Boards = [Forms.Board(0), Forms.Board(1), Forms.Board(2), Forms.Board(3)];
     static readonly (Vertex[], uint[])[] Lumps = [Forms.Lump(1), Forms.Lump(2), Forms.Lump(3)];
-    static readonly (Vertex[], uint[]) Frame = Forms.Window(), Pipe = Forms.Tube(14), Smooth = Forms.Box(.012f), Placard = Forms.Placard(), Gore = Forms.Gore();
+    static readonly (Vertex[], uint[]) Frame = Forms.Window(), Pipe = Forms.Tube(14), Smooth = Forms.Box(.012f), Placard = Forms.Placard();
+    static readonly float[] Rings = [0, .42f, .72f, 1]; static readonly (Vertex[], uint[])[] Gores = [.. Enumerable.Range(0, 3).Select(r => Forms.Gore(Rings[r], Rings[r + 1]))];
 
     int Place((Vertex[], uint[]) form, Stuff stuff, Vector3 at, Quaternion turn, Vector3 scale, Vector3 size, float mass, float strength, int support, Vector4 tint, Vector4 data)
     {
@@ -93,14 +94,14 @@ public sealed partial class Works
         return Place(Pipe, stuff, (a + b) * .5f, Axes(x, y), new(wide, length, wide), new(wide * .8f, length, wide * .8f), wide * wide * .78f * length * density, strength * Dice.In(.85f, 1.2f), support, tint ?? Plain, new(0, 0, 0, Dice.Next()));
     }
 
-    /// <summary>A shallow cone of twelve sheets, such as the roof or the belly of a tank. A negative height points down.</summary>
+    /// <summary>A shallow cone of twelve times three sheets, such as the roof or the belly of a tank. A negative height points down.</summary>
     public void Disc(Vector3 at, float wide, float high, Stuff stuff, Vector4 tint, float strength)
     {
         var flip = high > 0 ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(Vector3.UnitZ, PI); at.Y += high * .5f; high = Abs(high);
-        for (int i = 0; i < 12; i++)
+        for (int i = 0; i < 12; i++) for (int r = 0; r < 3; r++)
         {
-            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, i * PI / 6) * flip;
-            Place(Gore, stuff, at + Vector3.Transform(new Vector3(0, 0, .3f * wide), turn), turn, new(wide, high, wide), new(wide * .24f, Max(high * .5f, .1f), wide * .45f), wide * wide * 6, strength, -1, tint, new(i * 1.7f, i * 2.3f, at.Y, Dice.Next()));
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, i * PI / 6) * flip; float t = (Rings[r] + Rings[r + 1]) * .5f, deep = Rings[r + 1] - Rings[r];
+            Place(Gores[r], stuff, at + Vector3.Transform(Forms.GoreMiddle(Rings[r], Rings[r + 1]) * new Vector3(wide, high, wide), turn), turn, new(wide, high, wide), new(wide * .27f * t, Max(high * deep * .6f, .1f), wide * .5f * deep), wide * wide * 6 * deep * t * 2, strength, -1, tint, new(i * 1.7f + r * 2.9f, i * 2.3f + r, at.Y, Dice.Next()));
         }
     }
 
@@ -122,18 +123,18 @@ public sealed partial class Works
     public int Lamp(Vector3 at, Quaternion turn, Vector3 size, Vector3 color, float glow) => Place(Smooth, Stuff.Lamp, at, turn, size, size, 1, Never, -1, new(color, glow), default);
 
     /// <summary>A window with frame and glass in an opening whose middle and size are given on the wall.</summary>
-    public void Window(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 trim, Vector4 light, Stuff glass = Stuff.Clear, int support = -1)
+    public void Window(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 trim, Vector4 light, Stuff glass = Stuff.Clear, int support = -1, int shards = 7)
     {
         var turn = Axes(x, y); var n = Vector3.Cross(Vector3.Normalize(x), Vector3.Normalize(y));
         int frame = Place(Frame, Stuff.Trim, at, turn, new(w, h, .11f), new(w, h, .1f), 18 * w * h, strength * 1.5f, support, trim, new(0, 0, at.Y, Dice.Next()));
-        Glass(at + n * .008f, x, y, w * .98f, h * .98f, strength, light, glass, frame);
+        Glass(at + n * .008f, x, y, w * .98f, h * .98f, strength, light, glass, frame, shards);
     }
 
-    public void Glass(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 light, Stuff stuff, int support)
+    public void Glass(Vector3 at, Vector3 x, Vector3 y, float w, float h, float strength, Vector4 light, Stuff stuff, int support, int shards = 7)
     {
         var turn = Axes(x, y); x = Vector3.Normalize(x); y = Vector3.Normalize(y); float seed = Dice.Next();
         // Rooms start at the left edge of the pane, floors at its foot.
-        foreach (var s in Forms.Plate(5, 7, 1))
+        foreach (var s in Forms.Plate(5, shards, 1))
         {
             float u = (s.Centre.X - .5f) * w, v = (s.Centre.Y - .5f) * h;
             Place(s.Form, stuff, at + x * u + y * v, turn, new(w, h, .012f), new(s.Half.X * 1.5f * w, s.Half.Y * 1.5f * h, .02f), Max(s.Share * w * h * 14, .25f), strength * Dice.In(.8f, 1.2f), support, light, new(u + w * .5f, v + h * .5f + (stuff == Stuff.Shop ? .5f : .7f), at.Y, seed));
@@ -143,13 +144,13 @@ public sealed partial class Works
     // -------------------------------------------------------------------------------------------------------------
 
     /// <summary>A wooden house with a gable roof. The ridge runs along its x axis.</summary>
-    public int House(Vector3 at, float yaw, float length, float depth, int floors, Stuff cladding, Vector3 paint, Vector3 shingles, float hold = 1, bool detailed = true, bool slides = false)
+    public int House(Vector3 at, float yaw, float length, float depth, int floors, Stuff cladding, Vector3 paint, Vector3 shingles, float hold = 1, bool detailed = true, bool slides = false, bool far = false)
     {
         Building = Pieces.NewBuilding(); int first = Pieces.Count;
         var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
         Vector3 X = Vector3.Transform(Vector3.UnitX, q), Z = Vector3.Transform(Vector3.UnitZ, q), Y = Vector3.UnitY;
         Vector3 P(float x, float y, float z) => at + X * x + Y * y + Z * z;
-        float l = length * .5f, d = depth * .5f, f = .45f, storey = 2.75f, eave = f + floors * storey, rise = d * .66f; int cells = detailed ? 4 : 2;
+        float l = length * .5f, d = depth * .5f, f = .45f, storey = 2.75f, eave = f + floors * storey, rise = d * .66f, plate = far ? 2.6f : 1.35f; int cells = detailed ? 4 : far ? 1 : 2;
         var tint = new Vector4(paint, 1); var trim = new Vector4(.95f, .95f, .93f, 1);
         var lit = new Vector4(Dice.Next() < .6f ? 1.1f : 0, .55f, .1f, 1);
         // Foundation and floor stay behind.
@@ -177,7 +178,7 @@ public sealed partial class Works
             {
                 float y0 = s * storey;
                 // Studs, plates and the drywall inside.
-                int count = (int)(w / (detailed ? .82f : 1.6f));
+                int count = (int)(w / (detailed ? .82f : far ? 3.2f : 1.6f));
                 for (int i = 0; i <= count; i++)
                 {
                     float u = w * i / count; if (open.Any(o => Abs(o.U - u) < o.W * .5f && o.V > y0 && o.V < y0 + storey)) continue;
@@ -185,14 +186,14 @@ public sealed partial class Works
                     int k = Beam(a, a + Y * storey, .05f, .1f, Stuff.Lumber, 5600 * hold, below, x); posts.Add((a + Y * storey, k));
                 }
             }
-            var xs = Cuts(w, 1.35f, open.Select(o => (o.U - o.W * .5f, o.U + o.W * .5f))); var ys = Cuts(floors * storey, 1.35f, open.Select(o => (o.V - o.H * .5f, o.V + o.H * .5f)));
+            var xs = Cuts(w, plate, open.Select(o => (o.U - o.W * .5f, o.U + o.W * .5f))); var ys = Cuts(floors * storey, plate, open.Select(o => (o.V - o.H * .5f, o.V + o.H * .5f)));
             bool Solid(float u, float v) => !open.Any(o => Abs(u - o.U) < o.W * .5f - .01f && Abs(v - o.V) < o.H * .5f - .01f);
-            Skin(corner, x * w, Y * (floors * storey), .03f, cladding, tint, 3300 * hold, 420, xs, ys, Solid, cells, 4, (u, v) => Near(corner + x * u + Y * v));
+            Skin(corner, x * w, Y * (floors * storey), .03f, cladding, tint, 3300 * hold, 420, xs, ys, Solid, cells, far ? 1 : 4, (u, v) => Near(corner + x * u + Y * v));
             if (detailed) Skin(corner - n * .13f + x * w, -x * w, Y * (floors * storey), .015f, Stuff.Drywall, new(.95f, .92f, .86f, 1), 3000 * hold, 600, xs.Select(v => w - v).Reverse().ToArray(), ys, (u, v) => Solid(w - u, v), 3, 1, (u, v) => Near(corner + x * (w - u) + Y * v));
             foreach (var o in open)
             {
                 var m = corner + x * o.U + Y * o.V;
-                if (!o.Door) { Window(m - n * .02f, x, Y, o.W, o.H, 1500 * hold, trim, lit); continue; }
+                if (!o.Door) { Window(m - n * .02f, x, Y, o.W, o.H, 1500 * hold, trim, lit, far ? Stuff.Glass : Stuff.Clear, -1, far ? 2 : 7); continue; }
                 Block(m - n * .03f, new(o.W * .94f, o.H * .97f, .05f), Axes(x, Y), Stuff.Trim, 2600 * hold, -1, new(paint.X * .3f + .1f, paint.Y * .25f, paint.Z * .25f, 1));
                 for (int s = -1; s <= 1; s += 2) Beam(m + x * (o.W * .52f * s) - Y * (o.H * .5f), m + x * (o.W * .52f * s) + Y * (o.H * .52f), .11f, .05f, Stuff.Trim, 2600 * hold, -1, x, trim, false);
                 Beam(m + Y * (o.H * .53f) - x * (o.W * .6f), m + Y * (o.H * .53f) + x * (o.W * .6f), .13f, .06f, Stuff.Trim, 2600 * hold, -1, Y, trim, false);
@@ -205,7 +206,7 @@ public sealed partial class Works
         Wall(P(l, f, d), -Z, depth, false); Wall(P(-l, f, -d), Z, depth, false);
 
         // Rafters, ridge, ceiling joists.
-        float over = .5f; int pairs = Math.Max(3, (int)(length / (detailed ? 1.0f : 2)));
+        float over = .5f; int pairs = Math.Max(3, (int)(length / (detailed ? 1.0f : far ? 3 : 2)));
         var rafters = new List<(float X, int S, int I)>();
         for (int i = 0; i <= pairs; i++)
         {
@@ -224,16 +225,16 @@ public sealed partial class Works
         {
             Vector3 up = Vector3.Normalize(P(0, rise, -d * s) - P(0, 0, 0)), ax = X * s; var corner = P(-l * s, eave, d * s) - ax * over - up * extra; var n = Vector3.Cross(ax, up);
             int side = s; float w = length + 2 * over, h = slope + extra;
-            Skin(corner + n * .12f, ax * w, up * h, .035f, Stuff.Roof, new(shingles, 1), 2050 * hold, 560, null, 1.3f, cells, 2,
+            Skin(corner + n * .12f, ax * w, up * h, .035f, Stuff.Roof, new(shingles, 1), 2050 * hold, 560, null, far ? 1.9f : 1.3f, far ? 2 : cells, 2,
                 (u, v) => { float x = (u - over - l) * side; int best = -1; float m = 9; bool high = v > (h + extra) * .5f; for (int k = high ? 1 : 0; k < rafters.Count; k += 2) if (rafters[k].S == side && Abs(rafters[k].X - x) < m) (m, best) = (Abs(rafters[k].X - x), rafters[k].I); return best; });
             // Gutter board.
-            for (int g = 0; g < 6; g++) Beam(corner + n * .06f + ax * (w * g / 6), corner + n * .06f + ax * (w * (g + 1) / 6), .16f, .03f, Stuff.Trim, 2100 * hold, -1, Y, trim, false);
+            int runs = far ? 3 : 6; for (int g = 0; g < runs; g++) Beam(corner + n * .06f + ax * (w * g / runs), corner + n * .06f + ax * (w * (g + 1) / runs), .16f, .03f, Stuff.Trim, 2100 * hold, -1, Y, trim, false);
             for (int e = 0; e < 2; e++) Beam(corner + ax * (w * e) + n * .05f, corner + ax * (w * e) + up * h + n * .05f, .18f, .03f, Stuff.Trim, 2000 * hold, -1, n, trim, false);
         }
         // Gables: rows that get narrower.
         for (int s = -1; s <= 1; s += 2)
         {
-            int rows = Math.Max(2, (int)(rise / .45f)); Vector3 x = Z * -s;
+            int rows = Math.Max(2, (int)(rise / (far ? .7f : .45f))); Vector3 x = Z * -s;
             for (int r = 0; r < rows; r++)
             {
                 float y0 = rise * r / rows, y1 = rise * (r + 1) / rows, half = d * (1 - (y0 + y1) * .5f / rise) + .06f; if (half < .15f) continue;
@@ -255,7 +256,7 @@ public sealed partial class Works
         // Chimney.
         float cx = l * (Dice.Next() < .5f ? .55f : -.5f); int stack = -1;
         for (int i = 0; i < 5; i++) stack = Block(P(cx, eave + rise * .3f + i * .52f + .2f, d * .28f), new(.72f, .53f, .72f), q, Stuff.Brick, (6200 - i * 450) * hold, stack, null, 1500);
-        Furnish(at, q, l, d, f, floors, storey, hold, detailed);
+        if (!far) Furnish(at, q, l, d, f, floors, storey, hold, detailed);
         int id = Building; Building = 0; BraceHouse(first, id, at, q, length, depth, floors, hold, slides); return id;
     }
 
@@ -273,7 +274,7 @@ public sealed partial class Works
     /// A brick shop on a street. x runs along its front, the street lies toward cross(x, up). Shop front below,
     /// windows with stone sills above, and a cornice.
     /// </summary>
-    public int Shop(Vector3 at, Vector3 x, float width, float depth, int floors, Stuff brick, Vector3 trimColor, Vector4 sign, Vector3 cloth, float hold = 1, float light = 1, bool awning = true, int trade = 0)
+    public int Shop(Vector3 at, Vector3 x, float width, float depth, int floors, Stuff brick, Vector3 trimColor, Vector4 sign, Vector3 cloth, float hold = 1, float light = 1, bool awning = true, int trade = 0, bool far = false)
     {
         Building = Pieces.NewBuilding(); int first = Pieces.Count; x = Vector3.Normalize(x);
         Vector3 Y = Vector3.UnitY, n = Vector3.Cross(x, Y); float ground = 3.9f, storey = 3.3f, top = ground + (floors - 1) * storey + 1.1f; var q = Axes(x, Y);
@@ -283,32 +284,32 @@ public sealed partial class Works
         for (int f = 1; f < floors; f++) for (int i = 0; i < bays; i++) open.Add((width * (i + .5f) / bays, ground + (f - 1) * storey + 1.65f, 1.05f, 1.9f));
         const float pier = .5f; float front = width - 2 * pier, door = 1.15f, mid = width * .5f, glassTop = 2.95f;
         bool Solid(float u, float v) => !(v < ground - .15f && u > pier && u < width - pier) && !open.Any(o => Abs(u - o.U) < o.W * .5f - .01f && Abs(v - o.V) < o.H * .5f - .01f);
-        var xs = Cuts(width, 1.25f, open.Select(o => (o.U - o.W * .5f, o.U + o.W * .5f)).Append((pier, width - pier))); var ys = Cuts(top, 1.25f, open.Select(o => (o.V - o.H * .5f, o.V + o.H * .5f)).Append((0, ground - .15f)));
+        float plate = far ? 2.5f : 1.25f; int cells = far ? 3 : 8; var xs = Cuts(width, plate, open.Select(o => (o.U - o.W * .5f, o.U + o.W * .5f)).Append((pier, width - pier))); var ys = Cuts(top, plate, open.Select(o => (o.V - o.H * .5f, o.V + o.H * .5f)).Append((0, ground - .15f)));
         var tint = new Vector4(Dice.In(.85f, 1.1f), Dice.In(.85f, 1.05f), Dice.In(.85f, 1.05f), 1);
-        Skin(P(0, 0, 0), x * width, Y * top, .24f, brick, tint, 4300 * hold, 1700, xs, ys, Solid, 8, 4, null);
+        Skin(P(0, 0, 0), x * width, Y * top, .24f, brick, tint, 4300 * hold, 1700, xs, ys, Solid, cells, far ? 2 : 4, null);
         // Side and back walls, plain.
-        Skin(P(width, 0, 0), -n * depth, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, 1.6f, 7, 3);
-        Skin(P(0, 0, depth), n * depth, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, 1.6f, 7, 3);
-        Skin(P(width, 0, depth), -x * width, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, 1.8f, 3, 2);
+        float coarse = far ? 3 : 1.6f; int side = far ? 3 : 7; Skin(P(width, 0, 0), -n * depth, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, coarse, side, 3);
+        Skin(P(0, 0, depth), n * depth, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, coarse, side, 3);
+        Skin(P(width, 0, depth), -x * width, Y * (top - .3f), .22f, brick, tint, 5200 * hold, 1700, null, far ? 3 : 1.8f, 3, 2);
         // Flat roof on joists, below the parapet, and floors inside.
         for (int f = 0; f <= floors - 1; f++)
         {
             float y = f == floors - 1 ? top - 1 : ground + f * storey - .1f;
-            Skin(P(.1f, y, .2f), x * (width - .2f), -n * (depth - .4f), .06f, f == floors - 1 ? Stuff.Dark : Stuff.Floor, Plain, (f == floors - 1 ? 2300 : 6000) * hold, 420, null, 1.8f, 2, 1, (_, _) => -1);
-            for (float u = .5f; u < width; u += 1.2f) Beam(P(u, y - .14f, .2f), P(u, y - .14f, depth - .2f), .08f, .2f, Stuff.Lumber, 5200 * hold, -1, x);
+            Skin(P(.1f, y, .2f), x * (width - .2f), -n * (depth - .4f), .06f, f == floors - 1 ? Stuff.Dark : Stuff.Floor, Plain, (f == floors - 1 ? 2300 : 6000) * hold, 420, null, far ? 3 : 1.8f, 2, 1, (_, _) => -1);
+            for (float u = .5f; u < width; u += far ? 3.6f : 1.2f) Beam(P(u, y - .14f, .2f), P(u, y - .14f, depth - .2f), .08f, .2f, Stuff.Lumber, 5200 * hold, -1, x);
         }
         Block(P(width * .5f, .03f, depth * .5f), new(width - .4f, .1f, depth - .4f), q, Stuff.Floor, Never);
         foreach (var o in open)
         {
             var m = P(o.U, o.V, .10f); var on = new Vector4(light * (Dice.Next() < .45f ? .8f : 0), .7f, Dice.Next() < .3f ? 1 : .1f, 1);
-            Window(m, x, Y, o.W, o.H, 1700 * hold, trim, on);
+            Window(m, x, Y, o.W, o.H, 1700 * hold, trim, on, far ? Stuff.Glass : Stuff.Clear, -1, far ? 2 : 7);
             Block(P(o.U, o.V - o.H * .5f - .08f, -.03f), new(o.W + .3f, .15f, .22f), q, Stuff.Concrete, 5000 * hold, -1, stone, 1900);
             Block(P(o.U, o.V + o.H * .5f + .13f, -.01f), new(o.W + .36f, .27f, .14f), q, Stuff.Concrete, 5000 * hold, -1, stone, 1900);
         }
         // Cornice in layers, with brackets.
         for (int k = 0; k < 3; k++)
             for (float u = 0; u < width - .1f; u += 2.2f) { float w = Min(2.2f, width - u); Block(P(u + w * .5f, top - .42f + k * .15f, -.05f - k * .09f), new(w - .004f, .15f, .22f + k * .18f), q, Stuff.Trim, 2900 * hold, -1, trim, 260); }
-        for (float u = .3f; u < width; u += .62f) Block(P(u, top - .62f, -.08f), new(.12f, .3f, .2f), q, Stuff.Trim, 2900 * hold, -1, trim, 260);
+        if (!far) for (float u = .3f; u < width; u += .62f) Block(P(u, top - .62f, -.08f), new(.12f, .3f, .2f), q, Stuff.Trim, 2900 * hold, -1, trim, 260);
         // Shop front: bulkhead, posts, glass, recessed door and the fascia with the name.
         for (int s = 0; s < 2; s++)
         {
@@ -320,10 +321,10 @@ public sealed partial class Works
             for (int i = 0; i < panes; i++)
             {
                 float u = a + w * (i + .5f) / panes, h = glassTop - .62f;
-                Glass(P(u, .62f + h * .5f, .16f), x, Y, w / panes - .07f, h, 1350 * hold, new(light * 1.5f, 1, .15f, 2), Stuff.Clear, -1);
+                Glass(P(u, .62f + h * .5f, .16f), x, Y, w / panes - .07f, h, 1350 * hold, new(light * 1.5f, 1, .15f, 2), far ? Stuff.Shop : Stuff.Clear, -1, far ? 3 : 7);
             }
         }
-        Glass(P(mid, 1.35f, .75f), x, Y, door - .2f, 2.1f, 1800 * hold, new(light * 1.2f, 1, .15f, 2), Stuff.Clear, -1);
+        Glass(P(mid, 1.35f, .75f), x, Y, door - .2f, 2.1f, 1800 * hold, new(light * 1.2f, 1, .15f, 2), far ? Stuff.Shop : Stuff.Clear, -1, far ? 2 : 7);
         for (int s = -1; s <= 1; s += 2) { Beam(P(mid + s * door * .46f, .1f, .74f), P(mid + s * door * .46f, 2.5f, .74f), .09f, .06f, Stuff.Trim, 3000 * hold, -1, x, trim, false); Block(P(mid + s * (door * .5f + .06f), 1.5f, .45f), new(.06f, 2.9f, .6f), q, Stuff.Trim, 3300 * hold, -1, trim); }
         Beam(P(mid - door * .5f, 2.48f, .74f), P(mid + door * .5f, 2.48f, .74f), .1f, .07f, Stuff.Trim, 3000 * hold, -1, Y, trim, false);
         Block(P(width * .5f, glassTop + .04f, .13f), new(front, .1f, .16f), q, Stuff.Trim, 3000 * hold, -1, trim);
@@ -341,9 +342,44 @@ public sealed partial class Works
                 Block(P(u + w / stripes * .5f, glassTop + .1f, -.05f) + down * 1.5f - Y * .11f, new(w / stripes, .24f, .01f), q, Stuff.Trim, 900 * hold, k, c, 90);
             }
         }
-        Stocked(at, x, n, width, depth, floors, trade, first, light);
+        if (!far) Stocked(at, x, n, width, depth, floors, trade, first, light);
         int id = Building; Building = 0; BraceShop(first, id, at, x, n, width, depth, floors, top, hold); return id;
     }
+
+    /// <summary>A long shed: timber frames in metal sheets that the wind takes one by one. The ridge runs along x.</summary>
+    public int Shed(Vector3 at, Quaternion q, float length, float depth, Vector3 paint, float hold)
+    {
+        int id = Building = Pieces.NewBuilding(); Vector3 X = Vector3.Transform(Vector3.UnitX, q), Z = Vector3.Transform(Vector3.UnitZ, q), Y = Vector3.UnitY; Vector3 P(float x, float y, float z) => at + X * x + Y * y + Z * z;
+        const float high = 5.5f; float l = length * .5f, d = depth * .5f, rise = d * .5f, slope = Sqrt(d * d + rise * rise) + .4f; var tint = new Vector4(paint, 1); var frames = new List<(float X, int I)>(); int bays = Math.Max(2, (int)Round(length / 4));
+        Block(P(0, .05f, 0), new(length, .3f, depth), q, Stuff.Concrete, Never);
+        for (int i = 0; i <= bays; i++) for (int s = -1; s <= 1; s += 2)
+        {
+            float x = (-l + length * i / bays) * .985f; int post = Beam(P(x, 0, s * (d - .15f)), P(x, high, s * (d - .15f)), .18f, .18f, Stuff.Lumber, 9500 * hold, -1, X); frames.Add((x, post));
+            Beam(P(x, high, s * d), P(x, high + rise, 0), .09f, .24f, Stuff.Lumber, 7400 * hold, post, X);
+        }
+        int Near(float x) { int best = -1; float m = 1e9f; foreach (var (a, i) in frames) if (Abs(a - x) < m) (m, best) = (Abs(a - x), i); return best; }
+        float[] Steps(float a, float b) { int n = Math.Max(1, (int)Round(a / b)); return [.. Enumerable.Range(0, n + 1).Select(i => a * i / n)]; }
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Skin(P(-l * s, 0, d * s), X * (length * s), Y * high, .03f, Stuff.Corrugated, tint, 3300 * hold, 1400, Steps(length, 2), Steps(high, 2.8f), null, 1, 1, (u, _) => Near((u - l) * s));
+            Skin(P(l * s, 0, d * s), Z * (-depth * s), Y * high, .03f, Stuff.Corrugated, tint, 3300 * hold, 1400, Steps(depth, 2), Steps(high, 2.8f), null, 1, 1, (_, _) => Near(l * s));
+            Vector3 up = Vector3.Normalize(Y * rise - Z * (d * s)); Skin(P(-(l + .3f) * s, high, d * s) - up * .4f, X * ((length + .6f) * s), up * slope, .03f, Stuff.Corrugated, new(.78f, .8f, .82f, 1), 2300 * hold, 1400, Steps(length + .6f, 2), Steps(slope, 3), null, 1, 1, (u, _) => Near((u - l) * s));
+            for (int r = 0; r < 3; r++) { float half = d * (1 - (r + .5f) / 3); Skin(P(l * s, high + rise * r / 3, half * s), Z * (-half * 2 * s), Y * (rise / 3), .03f, Stuff.Corrugated, tint, 3000 * hold, 1400, Steps(half * 2, 2), [0, rise / 3], null, 1, 1, (_, _) => Near(l * s)); }
+        }
+        Building = 0; return id;
+    }
+
+    /// <summary>A church steeple on its own foot. It leans over as one.</summary>
+    public void Steeple(Vector3 at, Quaternion q, Vector3 white, Vector3 slate, float hold)
+    {
+        int first = Pieces.Count, id = Building = Pieces.NewBuilding(); var tint = new Vector4(white, 1); Vector3 Y = Vector3.UnitY;
+        void Shaft(float y, float h, float w) { for (int s = 0; s < 4; s++) { var t = q * Quaternion.CreateFromAxisAngle(Y, s * PI / 2); Vector3 x = Vector3.Transform(Vector3.UnitX, t), n = Vector3.Transform(Vector3.UnitZ, t); Skin(at + Y * y + n * (w * .5f) - x * (w * .5f), x * w, Y * h, .1f, Stuff.Clapboard, tint, 6000, 420, null, 2.3f, 2, 2); } }
+        void Window(float y, float w, float h, float off) { for (int s = 0; s < 4; s++) { var t = q * Quaternion.CreateFromAxisAngle(Y, s * PI / 2); this.Window(at + Y * y + Vector3.Transform(Vector3.UnitZ, t) * off, Vector3.Transform(Vector3.UnitX, t), Y, w, h, 2500 * hold, tint, new(0, .7f, .1f, 1), Stuff.Glass, -1, 2); } }
+        Shaft(0, 16, 4.6f); Block(at + Y * 16.1f, new(5.2f, .4f, 5.2f), q, Stuff.Trim, 6000, -1, tint); Shaft(16.3f, 3.8f, 3.6f); Block(at + Y * 20.2f, new(4.1f, .3f, 4.1f), q, Stuff.Trim, 6000, -1, tint); Window(18.2f, 1.2f, 2.2f, 1.85f); Window(11, 1.1f, 2.4f, 2.35f);
+        Place(Spire, Stuff.Roof, at + Y * 26.3f, q * Quaternion.CreateFromAxisAngle(Y, PI / 4), new(4.9f, 12, 4.9f), new(2.4f, 11, 2.4f), 2600, 6000, -1, new(slate, 1), new(0, 0, 20, .4f));
+        Building = 0; Topple(first, Pieces.Count, id, at, 3000 * hold, static _ => true);
+    }
+    static readonly (Vertex[], uint[]) Spire = Forms.Tube(4, .02f);
 
     // -------------------------------------------------------------------------------------------------------------
 

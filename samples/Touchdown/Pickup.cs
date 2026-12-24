@@ -7,12 +7,12 @@ public sealed class Pickup : Set
     const float Road = 5.6f;
     public Pickup() : base(37, 24)
     {
-        Pieces.Grade = 2.3f; Storm.Start = new(-6.325465f, 0, -48.829582f); Storm.Travel = new(-1.55686f, 0, -3.5719376f); Storm.Base = 150; Storm.Wall = 78; Storm.Core = 20.171986f; Storm.Speed = 108.18478f; Storm.DustHeight = 12; Storm.DustAmount = .8f; Storm.Lean = new(-16, -22); Storm.Clock = 7.871654f;
+        Pieces.Grade = 2.3f; Loose = 105; Roots = 9; Firm = new(.98f, 1.65f); Storm.Start = new(-6.325465f, 0, -48.829582f); Storm.Travel = new(-1.55686f, 0, -3.5719376f); Storm.Base = 150; Storm.Wall = 78; Storm.Core = 20.171986f; Storm.Speed = 108.18478f; Storm.DustHeight = 12; Storm.DustAmount = .8f; Storm.Lean = new(-16, -22); Storm.Clock = 7.871654f;
         Weather = new() { Sun = Vector3.Normalize(new(.65f, .5f, .4f)), Level = .72f, SunColor = new(.55f, .46f, .36f), Haze = new(.37f, .355f, .32f, .0018f), Rain = .5f, Puddles = .85f, Dust = new(.24f, .19f, .145f) };
         Pieces.Ground = static (x, z) => z < -Road ? .16f : .05f;
         // The street runs along x here. The shops stand behind it.
-        Land(-120, -Road, 120, Road + 3, .9f, Asphalt(1), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .4f, z * .4f, 3) > .66f ? .4f : 0, 0, 1, Smooth(3.4f, 5.4f, Abs(z))), (x, z) => new(z, x));
-        Land(-120, -60, 120, -Road - .16f, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => new(0, 0, 0, .3f)); Land(-120, Road + 3, 120, 60, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => default);
+        Highway(true, 0, -900, -120, Road); Highway(true, 0, 120, 900, Road); Land(-120, -Road, 120, Road + 3, .9f, Asphalt(1), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .4f, z * .4f, 3) > .66f ? .4f : 0, 0, 1, Smooth(3.4f, 5.4f, Abs(z))), (x, z) => new(z, x));
+        Land(-700, -620, 700, -60, 14, Pavement(.4f), (_, _) => .12f, (_, _) => new(.4f, 0, 0, .2f)); Land(-120, -60, 120, -Road - .16f, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => new(0, 0, 0, .3f)); Land(-120, Road + 3, 120, 60, 1.2f, Pavement(.6f), (_, _) => .16f, (_, _) => default);
         for (float x = -60; x < 60; x += 2.4f) Works.Block(new(x + 1.2f, .06f, -Road - .08f), new(2.392f, .25f, .17f), Quaternion.Identity, Stuff.Concrete, Works.Never, -1, new(1.05f, 1.05f, 1.05f, 1));
         (float W, int F, Stuff B, Vector3 Trim, Vector4 Sign, Vector3 Cloth, bool Awning, float Hold)[] shops =
         [
@@ -23,11 +23,18 @@ public sealed class Pickup : Set
         float at = -29; int trade = 0; foreach (var s in shops) { Works.Shop(new(at, .16f, -9.6f), Vector3.UnitX, s.W, 12, s.F, s.B, s.Trim, s.Sign, s.Cloth, s.Hold, 0, s.Awning, "30102"[trade++] - '0'); at += s.W + .05f; }
         // The street on both sides, and the blocks behind it, one row after the other into the dust.
         Stuff[] bricks = [Stuff.Brick, Stuff.Buff, Stuff.PaintedBrick]; Vector3[] trims = [new(.72f, .70f, .62f), new(.3f, .36f, .32f), new(.75f, .2f, .15f), new(.22f, .27f, .36f)];
-        for (int row = 0; row < 5; row++) for (float x = -170; x < 170;)
+        for (int row = 0; row < 14; row++) for (float x = -170 - row * 34; x < 170 + row * 34;)
         {
-            float w = Dice.In(10, 17), z = row == 0 ? -16.2f : row == 1 ? -45 : -45 - (row - 1) * 30; if (row > 0 || x + w < -30 || x > 21) Backed(x + w * .5f, z, w, row); x += w + (Dice.Next() < .25f ? Dice.In(4, 10) : .2f);
+            float w = Dice.In(10, 17), z = row == 0 ? -16.2f : row == 1 ? -45 : -45 - (row - 1) * 30; if ((row > 0 || x + w < -30 || x > 21) && Seen(x + w * .5f, z)) Backed(x + w * .5f, z, w, row); x += w + (Dice.Next() < .25f ? Dice.In(4, 10) : .2f);
         }
-        void Backed(float x, float z, float w, int row) { int floors = 2 + Dice.Pick(row > 0 ? 3 : 2); Far.Block(new(x, .1f, z), row == 1 ? PI : 0, w, 13, floors, bricks[Dice.Pick(3)], trims[Dice.Pick(4)]); }
+        void Backed(float x, float z, float w, int row)
+        {
+            int floors = 2 + Dice.Pick(row > 0 ? 3 : 2); var brick = bricks[Dice.Pick(3)]; var trim = trims[Dice.Pick(4)];
+            // The neighbours of the five shops are built like them and go one after the other. Those on the right stand longer: their roofs would sail between the lens and the truck.
+            if (row == 0 && Abs(x) < 62) { Works.Shop(new(x - w * .5f, .16f, -9.6f), Vector3.UnitX, w - .1f, 12, floors, brick, trim, default, new(.1f, .2f, .16f), Max(Hold(x, -14, 3300), .8f) * (x > 0 ? 1.7f : 1), 0, Dice.Next() < .5f, Dice.Pick(4)); return; }
+            Far.Block(new(x, .1f, z), row == 1 ? PI : 0, w, 13, floors, brick, trim);
+        }
+        Woods(-1200, 1200, -470, 160, 420); Fields(-1500, 1500, -640, -1300, 240, 190);
         Far.Church(new(-34, 0, -96), .3f); Far.Tower(new(38, 0, -120)); for (int i = 0; i < 40; i++) Tree("sugar-maple.2", new(Dice.In(-130, 130), 0, -30 - Dice.Pick(4) * 30 + Dice.In(-2, 2)), Dice.In(.6f, .95f), new Vector3(.52f, .62f, .42f));
         Vector3[]? last = null; for (int i = 0; i < 4; i++) { var ties = UtilityPole(new(-46 + i * 30, .16f, -6.5f), Vector3.UnitX, 9.5f); if (last != null) Wires(last, ties); last = ties; }
         _truck = Car("pickup-lifted.0", new(1.8f, 0, -3.3f), -PI / 2 + .04f, new(.27f, .020f, .014f), 1900, 1.0f); _truck.Drag = .36f; Car("saloon.0", new(-11, 0, -3.6f), PI / 2, new(.5f, .51f, .5f), 1600, .5f); Car("offroad.0", new(10.5f, 0, -3.5f), PI / 2 + .03f, new(.20f, .24f, .26f), 2300, .3f);
@@ -65,6 +72,8 @@ public sealed class Pickup : Set
     {
         for (int s = -1; s <= 1; s += 2) { var p = Vector3.Transform(new Vector3(s * .72f, 0, 2.75f), Drawn(t)); lights.Add(LocalLight.Spot(p, new Vector3(1, .9f, .74f) * 34, 36, Vector3.TransformNormal(new(0, -.06f, 1), Drawn(t)), .10f, .42f)); }
     }
+
+    protected override (Vector3 Eye, Vector3 Aim, float Fov) Framing(float t) => (new(-5, 1.8f, 20), new(-2.5f + t * 2, 17, -40), 66);
 
     public override (Vector3, Vector3, float) Camera(float t)
     {

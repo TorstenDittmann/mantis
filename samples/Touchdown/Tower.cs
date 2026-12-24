@@ -13,10 +13,10 @@ public sealed class Tower : Set
         Storm.Start = new(-74, 0, -176); Storm.Travel = new(7, 0, 14); Storm.Base = 175; Storm.Wall = 94; Storm.Core = 27; Storm.Speed = 104; Storm.DustHeight = 17; Storm.DustAmount = 1; Storm.Lean = new(-26, -20); Storm.Clock = 200;
         Weather = new() { Sun = Vector3.Normalize(new(.8f, .5f, .25f)), Level = .74f, SunColor = new(.56f, .49f, .40f), Haze = new(.32f, .335f, .33f, .0015f), Rain = .5f, Puddles = .85f };
         Pieces.Ground = static (_, _) => .05f;
-        Land(-160, 14, 160, 22.4f, 1.2f, Asphalt(1), (_, _) => .05f, (x, z) => new(0, 0, 1, .3f * Smooth(2.5f, 4.2f, Abs(z - 18.2f))), (x, z) => new(z - 18.2f, x));
+        Highway(true, 18.2f, -900, -160); Highway(true, 18.2f, 160, 900); Land(-160, 14, 160, 22.4f, 1.2f, Asphalt(1), (_, _) => .05f, (x, z) => new(0, 0, 1, .3f * Smooth(2.5f, 4.2f, Abs(z - 18.2f))), (x, z) => new(z - 18.2f, x));
         Land(-160, 12, 160, 14, 1, Pavement(.5f), (_, _) => .14f, (_, _) => default); Land(-160, 22.4f, 160, 24.4f, 1, Pavement(.5f), (_, _) => .14f, (_, _) => default);
         Land(-13, -14, 15, 12, 1.2f, Gravel(.7f), (_, _) => .07f, (x, z) => new(Forms.Noise(x * .3f, z * .3f, 3) * .6f, 0, 0, 0));
-        Land(-260, -300, 260, 12, 5, Lawn(.3f), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .1f, z * .1f, 4) * .8f, 0, 0, 0)); Land(-260, 24.4f, 260, 110, 5, Lawn(.3f), (_, _) => .05f, (x, z) => new(.3f, 0, 0, 0));
+        Land(-900, -780, 700, 12, 10, Lawn(.3f), (_, _) => .05f, (x, z) => new(Forms.Noise(x * .1f, z * .1f, 4) * .8f, 0, 0, 0)); Land(-260, 24.4f, 260, 110, 5, Lawn(.3f), (_, _) => .05f, (x, z) => new(.3f, 0, 0, 0));
 
         _tank = new() { At = new(0, High + 4.2f, 0), Was = new(0, High + 4.2f, 0), Half = new(4.9f, 4.4f, 4.9f), Mass = 260000, Free = false, Tough = 3, Lift = .05f, Grip = .8f };
         Pieces.Bodies.Add(_tank); int first = Pieces.Count; float base0 = High;
@@ -67,17 +67,17 @@ public sealed class Tower : Set
         for (int i = 0; i < 9; i++) Works.Block(new(3 + i * 1.25f, .6f, 9.8f), new(1.1f, 1.0f, 1.0f), Quaternion.CreateFromAxisAngle(Vector3.UnitY, Dice.In(-.1f, .1f)), Stuff.Board, 2600, -1, null, 220);
         for (float x = -13; x <= 15; x += 2.4f) { Works.Pole(new(x, 0, 11.4f), new(x, 2, 11.4f), .06f, Stuff.Steel, 6500); if (x < 14) foreach (float y in (float[])[.3f, 1.1f, 1.95f]) Works.Pole(new(x, y, 11.4f), new(x + 2.4f, y, 11.4f), .035f, Stuff.Steel, 5500, Pieces.Count - 1); }
         Vector3[] paints = [new(1.2f, 1.25f, 1.25f), new(.55f, .70f, .78f), new(1.18f, 1.06f, .8f), new(.68f, .8f, .66f)];
-        for (int i = 0; i < 10; i++) { float x = i < 5 ? -34 - (i % 5) * 20 : 30 + (i % 5) * 20; Works.House(new(x, .05f, 1.5f), 0, 12, 8.5f, 1 + i % 2, i % 2 == 0 ? Stuff.Siding : Stuff.Clapboard, paints[i % 4], new(.55f + .1f * (i % 2), .54f, .54f), Dice.In(.85f, 1.1f), i is 0 or 5); }
-        for (int i = 0; i < 12; i++) Works.House(new(-120 + i * 20, .05f, -46), i % 2 * PI, 11, 8, 1 + i % 3 / 2, Stuff.Siding, paints[(i * 3) % 4], new(.6f, .56f, .54f), .85f, false);
+        for (int i = 0; i < 10; i++) { float x = i < 5 ? -34 - (i % 5) * 20 : 30 + (i % 5) * 20; Works.House(new(x, .05f, 1.5f), 0, 12, 8.5f, 1 + i % 2, i % 2 == 0 ? Stuff.Siding : Stuff.Clapboard, paints[i % 4], new(.55f + .1f * (i % 2), .54f, .54f), Min(Dice.In(.85f, 1.1f), Hold(x, 1.5f, 2700)), i is 0 or 5); }
+        for (int i = 0; i < 12; i++) Works.House(new(-120 + i * 20, .05f, -46), i % 2 * PI, 11, 8, 1 + i % 3 / 2, Stuff.Siding, paints[(i * 3) % 4], new(.6f, .56f, .54f), Min(.85f, Hold(-120 + i * 20, -46, 2700)), false);
         string[] cars = ["wagon.2", "saloon.0", "van.2"];
         for (int i = 0; i < 6; i++) Park(cars[i % 3], new(-38 + i * 13 + Dice.In(-2, 2), .05f, i % 2 == 0 ? 15.6f : 20.8f), i % 2 == 0 ? PI / 2 : -PI / 2, i % 3 == 0 ? new(.05f, .06f, .08f) : i % 3 == 1 ? new(.52f, .53f, .53f) : new(.32f, .03f, .02f));
-        for (int i = 0; i < 130; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; Tree(z > -45 && Abs(x) < 70 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.5f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
+        for (int i = 0; i < 130; i++) { float x = Dice.In(-130, 130), z = i < 26 ? Dice.In(26, 40) : Dice.In(-120, -10); if (Abs(x) < 17 && z > -20) x += 34 * MathF.Sign(x + .01f); if (z > 25 && Abs(x - 22) < 22) z += 40; if (z > 40 && Abs(x - 25) < 34) continue; Tree(z > -45 && Abs(x) < 70 ? "sugar-maple.0" : i % 4 == 0 ? "plane-tree.2" : "sugar-maple.2", new(x, 0, z), Dice.In(.5f, 1), new Vector3(.55f, .68f, .42f) * Dice.In(.8f, 1.1f)); }
         for (int i = 0; i < 26; i++) Tree("hazel-shrub.0", new(Dice.In(-12, 52), 0, i < 20 ? Dice.In(70, 90) : Dice.In(26, 34)), Dice.In(.4f, .95f), new Vector3(.55f, .66f, .42f) * Dice.In(.8f, 1.1f));
         Tree("sugar-maple.0", new(41, 0, 27.5f), .75f, new(.56f, .68f, .42f));
         for (int i = 0; i < 14; i++) { float x = -150 + i * 21; if (Abs(x) > 20) Far.House(new(x, .05f, -22), PI); }
-        Free = static (x, z) => z < -62 || Abs(x) > 135; Homes(-460, 460, -88, -700, [-172, -66, 40, 146, 252], 74, .94f); Homes(138, 460, 18.2f, -70, [252, 360]); Homes(-460, -138, 18.2f, -70, [-280]);
-        Free = static (_, _) => true; Far.Church(new(66, 0, -140), -.2f); Far.Elevator(new(170, 0, -420), .2f); Centre(new(40, 0, -300), 14, 230); Woods(-900, 900, -730, 260, 420);
-        Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(-70 + i * 30, .05f, 24.9f), Vector3.UnitX, 10); if (last != null) Wires(last, ties, 14); last = ties; }
+        Free = static (x, z) => z < -62 || Abs(x) > 135; Homes(-1100, 620, -88, -760, [-914, -808, -702, -596, -490, -384, -278, -172, -66, 40, 146, 252, 358, 464], 74, .94f); Homes(138, 460, 18.2f, -70, [252, 360]); Homes(-560, -138, 18.2f, -70, [-280, -386]);
+        Free = static (_, _) => true; Far.Church(new(66, 0, -140), -.2f); Far.Elevator(new(170, 0, -420), .2f); Centre(new(40, 0, -300), 14, 230); Woods(-1500, 900, -780, 200, 420); Fields(-2300, 1300, -770, -1700, 240, 190); Woods(-2800, 1600, -1700, 260, 420);
+        Vector3[]? last = null; for (int i = 0; i < 10; i++) { var ties = UtilityPole(new(-130 + i * 30, .05f, 24.9f), Vector3.UnitX, 10); if (last != null) Wires(last, ties, 14); last = ties; }
         // Where the water can run: over road and lawn, along the kerbs and around the houses.
         _flood = new(Look, -34, -10, 62, 70, (x, z) => z is > 12 and < 14 or > 22.4f and < 24.4f ? .14f : z < 5.8f && (x is > 23.5f and < 36.5f or < -27.5f || x > 43.5f && x < 56.5f) || x is > -12 and < -7 && z is > 2.5f and < 9 ? 6 : z > 24.4f ? .05f + .10f * Forms.Noise(x * .16f, z * .16f, 6) + .06f * Forms.Noise(x * .6f, z * .6f, 7) : .05f + .05f * Forms.Noise(x * .3f, z * .3f, 8), (x, z) => (z is > 12 and < 24.4f ? .004f : .009f) * (.3f + 2 * Forms.Noise(x * .5f, z * .5f, 12)));
         Puffs.Fill(new(5, 20, 0), new(55, 22, 50), 2600); Puffs.Rain(800);

@@ -16,7 +16,7 @@ public abstract class Set
 
     protected Set(uint seed, int before)
     {
-        Before = before; Dice = new(seed * 7 + 1); Look = new(); Works = new(Look, seed); Props = new(Look); Puffs = new(Look, seed); Far = new(Look, seed, Clear);
+        Before = before; Dice = new(seed * 7 + 1); Look = new(); Works = new(Look, seed); Props = new(Look); Puffs = new(Look, seed); Far = new(Look, seed, Clear, Works, Reached, Hold, Away);
     }
 
     protected Pieces Pieces => Works.Pieces;
@@ -32,7 +32,7 @@ public abstract class Set
     public void Step()
     {
         float t = (Tick - Before) / 60f;
-        Act(t);
+        Act(t); Uproot(t);
         Works.Pieces.Step(Storm, Tick - Before);
         // Large pieces on their way into the lens get a nudge early on, so that they shoot past it.
         if (t >= -1)
@@ -44,6 +44,13 @@ public abstract class Set
                 var d = p.At - eye; float when = -Vector3.Dot(d, p.Speed) / Max(p.Speed.LengthSquared(), 1); if (when is <= .02f or > .7f) continue;
                 var pass = d + p.Speed * when; float miss = 1.1f + 3 * wide, gap = pass.Length(); if (gap >= miss) continue;
                 var side = right * (Vector3.Dot(pass, right) < 0 ? -1 : 1) + new Vector3(0, .35f, 0); p.Speed += Vector3.Normalize(side) * Min((miss - gap) / when, 9);
+            }
+            // Stretches of roof and wall are larger, so they start to swerve earlier.
+            foreach (var b in Pieces.Bodies)
+            {
+                if (b.Kind == null || !b.Free) continue; var d = b.At - eye; float when = -Vector3.Dot(d, b.Speed) / Max(b.Speed.LengthSquared(), 1); if (when is <= .02f or > 1.4f) continue;
+                var pass = d + b.Speed * when; float miss = 5 + 1.6f * Max(b.Half.X, b.Half.Y), gap = pass.Length(); if (gap >= miss) continue;
+                b.Speed += Vector3.Normalize(right * (Vector3.Dot(pass, right) < 0 ? -1 : 1) + new Vector3(0, .35f, 0)) * Min((miss - gap) / when, 26) / 12;
             }
         }
         foreach (var r in Ropes) r.Step(Storm, t);
@@ -97,7 +104,7 @@ public abstract class Set
             float sum = 0; Vector3 at = default; foreach (var b in group) { float w = b.Size / (1 + Vector3.Distance(b.At, ear) * .06f); sum += w; at += b.At * w; }
             Cue(group.Key, at / sum, Min(.10f + .15f * Sqrt(sum), .5f), group.Key switch { "tin" => 19, "rubble" => 26, "glass" => 17, _ => 11 });
         }
-        foreach (var b in Pieces.Bodies) if (b.Hit > 3 && b.Kind == null) Cue(b.Mass > 200000 ? "wall" : b.Mass > 900 ? "crash" : "tin", b.At, b.Hit * .075f, 40);
+        foreach (var b in Pieces.Bodies) if (b.Hit > 3 && b.Kind == null && !b.Quiet) Cue(b.Mass > 200000 ? "wall" : b.Mass > 900 ? "crash" : "tin", b.At, b.Hit * .075f, 40);
         for (int i = 0; i < Pieces.Count; i++)
         {
             ref var p = ref Pieces.All[i]; if (p.State != Pieces.Mode.Free) continue; float d = Vector3.DistanceSquared(p.At, ear);
@@ -165,12 +172,46 @@ public abstract class Set
 
     protected void Wires(Vector3[] a, Vector3[] b, int links = 16, float slack = .006f) { for (int i = 0; i < a.Length; i++) Ropes.Add(new(Works, a[i], b[i], slack + Dice.In(0, .003f), links, .022f)); }
 
-    /// <summary>Metres between a place and the edge of the core at its closest, from the first tick to the end of the shot.</summary>
+    /// <summary>Metres between a place and the edge of the core at its closest, up to the moment when the shot begins. What it has crossed by then lies in ruins.</summary>
     float Clear(float x, float z)
     {
-        float best = 1e9f; for (int i = 0; i <= 24; i++) { float t = -Before / 60f + (Before / 60f + 6) * i / 24; var p = Storm.Axis(4, t); best = Min(best, Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z))); }
+        float best = 1e9f; for (int i = 0; i <= 12; i++) { float t = -Before / 60f - 2 + i / 12f * (Before / 60f + 1.7f); var p = Storm.Axis(4, t); best = Min(best, Sqrt((p.X - x) * (p.X - x) + (p.Y - z) * (p.Y - z))); }
         return best - Storm.Core * 1.05f;
     }
+
+    readonly Dictionary<(int, int), float> _peaks = [];
+    /// <summary>The strongest wind at a place from the first tick to the end of the shot, in metres per second.</summary>
+    protected float Peak(float x, float z)
+    {
+        var key = ((int)Round(x), (int)Round(z)); if (_peaks.TryGetValue(key, out float best)) return best; float most = 0;
+        for (int i = 0; i <= 36; i++) { float t = -Before / 60f + (Before / 60f + 6) * i / 36; most = Max(most, Storm.Wind(new(x, 5, z), t).LengthSquared()); }
+        return _peaks[key] = Sqrt(most);
+    }
+
+    /// <summary>The camera as far as it is known before the set runs.</summary>
+    protected virtual (Vector3 Eye, Vector3 Aim, float Fov) Framing(float t) => Camera(t);
+    (Vector2 Eye, Vector2 Ahead, float Wide)[]? _views;
+    (Vector2 Eye, Vector2 Ahead, float Wide)[] Views => _views ??= [.. Enumerable.Range(0, 7).Select(i => { var (eye, aim, fov) = Framing(i); var d = Vector2.Normalize(new(aim.X - eye.X, aim.Z - eye.Z)); return (new Vector2(eye.X, eye.Z), d, MathF.Tan(fov * PI / 360) * 1.86f / Cos(Atan2(Abs(aim.Y - eye.Y), Vector2.Distance(new(eye.X, eye.Z), new(aim.X, aim.Z))))); })];
+    /// <summary>Whether something of this size at a place is in the picture at any time.</summary>
+    protected bool Seen(float x, float z, float size = 12)
+    {
+        foreach (var (eye, ahead, wide) in Views) { var d = new Vector2(x, z) - eye; float deep = Vector2.Dot(d, ahead), side = Abs(d.X * ahead.Y - d.Y * ahead.X); if (deep > -size && side < Max(deep, 0) * wide + size * 1.5f) return true; }
+        return false;
+    }
+    protected float Away(float x, float z) => Views.Min(v => Vector2.Distance(v.Eye, new(x, z)));
+
+    /// <summary>From here on roofs begin to go. What is out of the picture or too small to tell stays as it is.</summary>
+    bool Reached(float x, float z) => Peak(x, z) > 40 && Away(x, z) < Loose && Seen(x, z);
+    /// <summary>How far away a building still comes apart, in metres.</summary>
+    protected float Loose = 330;
+
+    /// <summary>
+    /// How well a building is anchored, as a factor on a strength in pascals. No two are alike, but none in the path was
+    /// built for a storm of this class: most give way before the wind there is at its strongest.
+    /// </summary>
+    protected float Hold(float x, float z, float strength) { float v = Peak(x, z); return Clamp(.66f * v * v / strength * Dice.In(Firm.X, Firm.Y), .28f, 2.6f); }
+    /// <summary>The least and the most that a building holds, as a share of the strongest load at its place. Above one it stands, with damage.</summary>
+    protected Vector2 Firm = new(.5f, .98f);
 
     /// <summary>Whether a spot is free for the background town.</summary>
     protected Func<float, float, bool> Free = static (_, _) => true;
@@ -185,7 +226,7 @@ public abstract class Set
         bool Avenue(float x, float gap) => avenues.Any(a => Abs(x - a) < gap);
         void Garden(float x, float z, float size)
         {
-            if (!Free(x, z) || Avenue(x, W + 3) || Clear(x, z) < 0) return; bool deep = z < near - 90 || Abs(x) > 130; string kind = Dice.Next() < .3f ? "plane-tree" : "sugar-maple";
+            if (!Free(x, z) || Avenue(x, W + 3) || Clear(x, z) < 0 || !Seen(x, z)) return; bool deep = z < near - 90 || Abs(x) > 130; string kind = Dice.Next() < .3f ? "plane-tree" : "sugar-maple";
             Tree(kind + (deep ? ".far" : ".2"), new(x, 0, z), size, new Vector3(.52f, .64f, .42f) * Dice.In(.7f, 1.12f));
         }
         for (float z = near; z > far; z -= pitch)
@@ -199,14 +240,14 @@ public abstract class Set
                 for (; x < x1 - 8; x += Dice.In(18.5f, 23))
                 {
                     if (Avenue(x, 14)) { x += 9; continue; }
-                    if (!Free(x, line)) continue;
+                    if (!Free(x, line) || !Seen(x, line, 16)) continue;
                     if (Dice.Next() < dense) Far.House(new(x, .05f, line + Dice.In(-1.5f, 1.5f)), row == 0 ? 0 : PI); else for (int i = 0; i < 3; i++) Garden(x + Dice.In(-7, 7), line + Dice.In(-7, 7), Dice.In(.7f, 1.1f));
                     float back = row == 0 ? -1 : 1;
                     Garden(x + Dice.In(-9, 9), line + back * Dice.In(8, 14), Dice.In(.6f, 1.05f)); if (Dice.Next() < .75f) Garden(x + 10 + Dice.In(-1, 1), line - back * Dice.In(4, 8), Dice.In(.45f, .85f));
                     if (Dice.Next() < .3f && Clear(x, line) > 25) Props.Add(Dice.Pick(4) switch { 0 => "sedan.2", 1 => "van.2", 2 => "wagon.2", _ => "pickup.2" }, Turned(new(x + Dice.In(-5, 5), .13f, row == 0 ? z - 2.9f : z - pitch + 2.9f), PI / 2 * (row == 0 ? 1 : -1)), Paint(), .7f);
                 }
             }
-            for (float x = x0; x < x1; x += 38) if (Free(x, z) && Clear(x, z) > 6) Far.Mast(new(x, 0, z + W + 3.2f), Vector3.UnitX, 38);
+            for (float x = x0; x < x1; x += 38) if (Free(x, z) && Clear(x, z) > 6 && Away(x, z) < 520 && Seen(x, z, 30)) Far.Mast(new(x, 0, z + W + 3.2f), Vector3.UnitX, 38);
         }
         foreach (float a in avenues)
         {
@@ -219,7 +260,38 @@ public abstract class Set
     /// <summary>A belt of trees across the view, several deep. It closes the horizon.</summary>
     protected void Woods(float x0, float x1, float z, float deep, int count)
     {
-        for (int i = 0; i < count; i++) Tree(i % 3 == 0 ? "plane-tree.far" : "sugar-maple.far", new(Dice.In(x0, x1), 0, z - deep * Dice.Next()), Dice.In(.9f, 1.6f), new Vector3(.46f, .58f, .42f) * Dice.In(.7f, 1.05f));
+        for (int i = 0, tries = 0; i < count && tries < count * 20; tries++)
+        {
+            float x = Dice.In(x0, x1), d = z - deep * Dice.Next(); if (!Seen(x, d) || !Free(x, d)) continue;
+            Tree(i++ % 3 == 0 ? "plane-tree.far" : "sugar-maple.far", new(x, 0, d), Dice.In(.9f, 1.6f), new Vector3(.46f, .58f, .42f) * Dice.In(.7f, 1.05f));
+        }
+    }
+
+    /// <summary>
+    /// Farmland: a patchwork of crops, stubble and ploughed soil with hedges between the fields, and a farm here and there.
+    /// It carries the ground on from the last street to the horizon.
+    /// </summary>
+    protected void Fields(float x0, float x1, float near, float far, float wide = 170, float deep = 130)
+    {
+        ShaderMaterial Crop(Vector3 tint, float scale, float mud) => Look.Land("grass", scale, tint, "mud", 5, new(.62f, .54f, .44f), new(3, mud, .8f, 0));
+        (ShaderMaterial Look, float Soil)[] crops = [(Crop(new(.40f, .62f, .24f), 3, .2f), .1f), (Crop(new(.86f, .74f, .36f), 4, .1f), .12f), (Crop(new(.50f, .60f, .34f), 5, .2f), .3f), (Crop(new(.6f, .5f, .4f), 4, .5f), .95f), (Crop(new(.34f, .50f, .26f), 3, .2f), .05f)];
+        int row = 0; for (float z = near; z > far; z -= deep, row++) for (float x = x0 - row % 2 * wide * .4f; x < x1; x += wide)
+        {
+            float mx = x + wide * .5f, mz = z - deep * .5f; if (!Free(mx, mz) || !Seen(mx, mz, wide)) continue; var (look, soil) = crops[Dice.Pick(5)];
+            Land(x + 4, z - deep + 3, x + wide - 4, z - 3, 24, look, static (_, _) => -.10f, (a, b) => new(soil + (Forms.Noise(a * .02f, b * .02f, 4) - .5f) * .25f, 0, 0, 0));
+            for (float k = 6; k < wide; k += Dice.In(9, 26)) if (Seen(x + k, z)) Tree(Dice.Next() < .4f ? "plane-tree.far" : "sugar-maple.far", new(x + k, -.2f, z + Dice.In(-1, 1)), Dice.In(.35f, .95f), new Vector3(.48f, .60f, .40f) * Dice.In(.75f, 1.05f));
+            for (float k = 6; k < deep; k += Dice.In(14, 34)) if (Seen(x, z - k)) Tree("sugar-maple.far", new(x + Dice.In(-1, 1), -.2f, z - k), Dice.In(.35f, .8f), new Vector3(.48f, .60f, .40f) * Dice.In(.75f, 1.05f));
+            if (Dice.Next() > .3f) continue;
+            float fx = x + wide * Dice.In(.25f, .75f), fz = z - deep * .4f; Far.House(new(fx, -.1f, fz), Dice.Pick(4) * PI / 2); Far.Shed(new(fx + 26, -.1f, fz - 9), Dice.In(-.3f, .3f), Dice.In(20, 30), 13, Dice.Next() < .5f ? new(.62f, .26f, .2f) : new(.92f, .94f, .96f));
+            for (int k = 0; k < 2; k++) Far.Pole(new(fx + 10 + k * 7, -.2f, fz - 20), 13, 6, Stuff.Corrugated, new(.95f)); for (int k = 0; k < 6; k++) Tree("sugar-maple.far", new(fx + Dice.In(-18, 18), 0, fz + Dice.In(8, 18) * (k % 2 * 2 - 1)), Dice.In(.6f, 1), new Vector3(.5f, .62f, .42f) * Dice.In(.75f, 1.05f));
+        }
+    }
+
+    /// <summary>A road that runs on to the horizon. Long pieces are enough where nobody can count the metres.</summary>
+    protected void Highway(bool alongX, float at, float from, float to, float half = 4.2f, float height = .05f)
+    {
+        var road = Asphalt(.5f); Func<float, float, float> level = (_, _) => height; Func<float, float, Vector4> marks = static (_, _) => new(0, 0, 1, .3f);
+        if (alongX) Land(from, at - half, to, at + half, 12, road, level, marks, (x, z) => new(z - at, x)); else Land(at - half, from, at + half, to, 12, road, level, marks, (x, z) => new(x - at, z));
     }
 
     /// <summary>The old centre in the distance: brick blocks around a church, a water tower and the silos by the railway.</summary>
@@ -233,7 +305,32 @@ public abstract class Set
 
     protected void Tree(string name, Vector3 at, float scale, Vector3 tint)
     {
-        float h = Props.Size(name).Max.Y; bool shrub = name.StartsWith("hazel");
-        Props.Add(name, Turned(at, Dice.In(0, 6), scale), tint, 0, "", 0, m => !m.Contains("autumn"), shrub ? new(h * scale, .00022f, .8f, .05f) : new(h * scale, .00011f, .62f, .07f));
+        if (name.EndsWith(".far") && Away(at.X, at.Z) > 560) name = name[..^4] + ".dot";
+        float h = Props.Size(name).Max.Y; bool shrub = name.StartsWith("hazel"); float turned = Dice.In(0, 6), blow = shrub || name.EndsWith(".far") || name.EndsWith(".dot") ? 0 : Peak(at.X, at.Z);
+        var copy = Props.Add(name, Turned(at, turned, scale), tint, 0, "", 0, m => !m.Contains("autumn"), shrub ? new(h * scale, .00022f, .8f, .05f) : new(h * scale, .00011f, .62f, .07f));
+        // Roots in soaked soil let go somewhere between 55 and 80 metres per second.
+        float holds = Dice.In(55, 80) * Roots; if (blow < holds || Away(at.X, at.Z) > 220 || !Seen(at.X, at.Z)) return; h *= scale;
+        var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, turned); var body = new Pieces.Body { At = at + new Vector3(0, h * .5f, 0), Turn = turn, Turned = turn, Half = new(h * .20f, h * .5f, h * .20f), Mass = 260 * h, Lift = 0, Drag = .07f, Grip = .95f, Quiet = true }; body.Was = body.At;
+        Carried.Add((body, copy, Matrix4x4.CreateScale(scale) * Matrix4x4.CreateTranslation(0, -h * .5f, 0))); _trees.Add(new() { Body = body, Foot = at, Holds = holds, Rest = turn });
+    }
+
+    /// <summary>How firmly the trees of this set stand.</summary>
+    protected float Roots = 1;
+    sealed class Rooted { public required Pieces.Body Body; public Vector3 Foot, Line; public float Holds, Angle, Rate; public Quaternion Rest; }
+    readonly List<Rooted> _trees = [];
+
+    /// <summary>Trees that lose their hold tip over the root plate, down the wind. In the core they are carried off after that.</summary>
+    void Uproot(float t)
+    {
+        const float dt = 1f / 60;
+        for (int i = _trees.Count - 1; i >= 0; i--)
+        {
+            var tree = _trees[i]; var b = tree.Body; b.Was = b.At; b.Turned = b.Turn; var w = Storm.Wind(b.At, t); float speed = w.Length(); if (tree.Rate == 0 && speed < tree.Holds) continue;
+            if (tree.Rate == 0) { tree.Line = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, new(w.X, 0, w.Z))); tree.Rate = .12f; }
+            float tall = b.Half.Y * 2; tree.Rate += (14 / tall * Sin(tree.Angle + .05f) + speed * speed * .00022f * Cos(tree.Angle)) * dt; tree.Angle += tree.Rate * dt;
+            var turn = Quaternion.CreateFromAxisAngle(tree.Line, tree.Angle); var was = b.At; b.Turn = turn * tree.Rest; b.At = tree.Foot + Vector3.Transform(new Vector3(0, tall * .5f, 0), turn);
+            if (tree.Angle < 1.12f) continue;
+            b.Speed = (b.At - was) / dt; b.Spin = tree.Line * tree.Rate; Pieces.Bodies.Add(b); _trees.RemoveAt(i);
+        }
     }
 }

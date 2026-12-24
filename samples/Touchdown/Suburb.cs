@@ -3,25 +3,25 @@ namespace MantisProject;
 /// <summary>Shot two. From above: the vortex takes a street of wooden houses, one after the other.</summary>
 public sealed class Suburb : Set
 {
+    const float R = 24, W = 4.2f;
     static readonly Vector3 Spark = new(17.2f, 9.6f, -31);
     public Suburb() : base(23, 260)
     {
         Pieces.Grade = 2; Storm.Start = new(-34, 0, -160); Storm.Travel = new(3.4f, 0, 17.5f); Storm.Base = 165; Storm.Core = 27; Storm.Speed = 100; Storm.DustHeight = 17; Storm.DustAmount = 1.05f; Storm.Wall = 88; Storm.Lean = new(-18, -26); Storm.Clock = 90;
-        Weather = new() { Sun = Vector3.Normalize(new(-.8f, .45f, -.35f)), Level = .72f, SunColor = new(.50f, .44f, .36f), Haze = new(.31f, .34f, .35f, .0013f), Rain = .45f, Puddles = .85f };
+        Loose = 300; Weather = new() { Sun = Vector3.Normalize(new(-.8f, .45f, -.35f)), Level = .72f, SunColor = new(.50f, .44f, .36f), Haze = new(.31f, .34f, .35f, .0013f), Rain = .45f, Puddles = .85f };
         Pieces.Ground = static (x, z) => .05f;
         var road = Asphalt(.95f); var walk = Pavement(.5f); var lawn = Lawn(.35f);
         // Streets: one along x in front, one along z on the right, and one more behind.
-        const float R = 24, W = 4.2f;
         float[] cross = [10, -64, -138];
-        Land(R - W, -330, R + W, 70, 1.4f, road, (_, _) => .05f, (x, z) => new(0, 0, cross.Any(c => Abs(z - c) < 6) ? 0 : 1, .4f * Smooth(2.5f, W, Abs(x - R))), (x, z) => new(x - R, z));
-        foreach (float c in cross) foreach (var (a, b) in ((float, float)[])[(-190, R - W), (R + W, 200)]) Land(a, c - W, b, c + W, 1.4f, road, (_, _) => .05f, (x, z) => new(0, 0, 1, .4f * Smooth(2.5f, W, Abs(z - c))), (x, z) => new(z - c, x));
+        Land(R - W, -212, R + W, 70, 1.4f, road, (_, _) => .05f, (x, z) => new(0, 0, cross.Any(c => Abs(z - c) < 6) ? 0 : 1, .4f * Smooth(2.5f, W, Abs(x - R))), (x, z) => new(x - R, z));
+        foreach (float c in cross) foreach (var (a, b) in ((float, float)[])[(-190, R - W), (R + W, 230)]) Land(a, c - W, b, c + W, 1.4f, road, (_, _) => .05f, (x, z) => new(0, 0, 1, .4f * Smooth(2.5f, W, Abs(z - c))), (x, z) => new(z - c, x));
         float edge = 70;
         for (int k = 0; k <= cross.Length; k++)
         {
-            float to = k < cross.Length ? cross[k] + W : -330;
-            foreach (var (a, b) in ((float, float)[])[(-190, R - W), (R + W, 200)])
+            float to = k < cross.Length ? cross[k] + W : -212;
+            foreach (var (a, b) in ((float, float)[])[(-190, R - W), (R + W, 230)])
             {
-                Land(a, to, b, edge, 3, lawn, (_, _) => .06f, (x, z) => new(Forms.Noise(x * .12f, z * .12f, 3) * .8f, 0, 0, 0));
+                Land(a < 0 ? -340 : a, to, a < 0 ? b : 340, edge, 4, lawn, (_, _) => .06f, (x, z) => new(Forms.Noise(x * .12f, z * .12f, 3) * .8f, 0, 0, 0));
                 // Pavements around the block.
                 float side = a < 0 ? b - 2.6f : a + 1; Land(side, to, side + 1.6f, edge, 1.6f, walk, (_, _) => .13f, (_, _) => default);
                 if (k < cross.Length) Land(a, to + 1, b, to + 2.6f, 1.6f, walk, (_, _) => .13f, (_, _) => default);
@@ -34,7 +34,7 @@ public sealed class Suburb : Set
         int n = 0;
         void Home(float x, float z, float yaw, bool fine)
         {
-            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Dice.In(.9f, 1.25f), fine, i % 6 == 2);
+            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Min(Dice.In(.9f, 1.25f), Hold(x, z, 2700)), fine, i % 6 == 2);
             var ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var side = Vector3.Cross(Vector3.UnitY, ahead); var drive = new Vector3(x, 0, z) + side * (l * .5f + 2.2f) + ahead * (d * .5f - 1);
             float reach = 11; if (Abs(ahead.Z) > .5f) Land(drive.X - 1.6f, Min(drive.Z, drive.Z + ahead.Z * reach), drive.X + 1.6f, Max(drive.Z, drive.Z + ahead.Z * reach), 1.5f, walk, (_, _) => .085f, (_, _) => new(.35f, 0, 0, .2f));
             string[] cars = ["offroad.2", "coupe.2", "van.2", "pickup.2", "sedan.2", "wagon.2"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(6)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
@@ -55,8 +55,8 @@ public sealed class Suburb : Set
         foreach (var (x, z) in ((float, float)[])[(-6.5f, 1.4f), (-49, 1.4f)]) Tree("sugar-maple.0", new(x, 0, z), Dice.In(.5f, .62f), new(.56f, .68f, .42f));
         // The town goes on: more streets behind and on both sides, the old centre on the right, woods at the end.
         Free = static (x, z) => z < -140 || x is < -150 or > 128;
-        Homes(-420, 460, -190, -760, [R, -82, -188, -294, 130, 236, 342]); Homes(134, 460, 10, -150, [236, 342]); Homes(-420, -154, 10, -150, [-188, -294]);
-        Far.Church(new(96, 0, -232), .2f); Far.Tower(new(176, 0, -330)); Far.Elevator(new(300, 0, -560), .3f); Free = static (_, _) => true; Centre(new(210, 0, -400), 12, 190); Woods(-900, 900, -790, 260, 420);
+        Homes(-1000, 1000, -212, -1020, [R, -82, -188, -294, -400, -506, -612, 130, 236, 342, 448, 554, 660], 74, .92f); Homes(134, 460, 10, -150, [236, 342]); Homes(-420, -154, 10, -150, [-188, -294]);
+        Far.Church(new(96, 0, -232), .2f); Far.Tower(new(176, 0, -330)); Far.Elevator(new(300, 0, -560), .3f); Free = static (_, _) => true; Centre(new(210, 0, -400), 12, 190); Free = static (x, _) => Abs(x - R) > 12; Fields(-1500, 1500, -1030, -1900, 240, 190); Woods(-1300, 1300, -1040, 200, 420); Woods(-2200, 2200, -1900, 260, 420); Highway(false, R, -2600, -1000); Free = static (_, _) => true;
         Vector3[]? last = null; for (int i = 0; i < 6; i++) { var ties = UtilityPole(new(R - W - 2.9f, .05f, 34 - i * 32.4f), -Vector3.UnitZ); if (last != null) Wires(last, ties, 14); last = ties; }
         Works.Pole(Spark - new Vector3(-.2f, 1.1f, .3f), Spark - new Vector3(-.2f, .15f, .3f), .5f, Stuff.Tank, Works.Never, -1, new(.55f, .58f, .58f, 1));
         Car("wagon.2", new(R + 1.9f, .05f, -24), PI); Car("sedan.2", new(R + 1.9f, .05f, -36), PI); Car("pickup.2", new(R - 1.7f, .05f, -2), 0); Car("sedan.2", new(-22, .05f, 11.8f), PI / 2);

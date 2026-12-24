@@ -1,12 +1,14 @@
 namespace MantisProject;
 
 /// <summary>
-/// The rest of the town, out to the horizon: whole streets that the storm does not touch while the camera looks.
-/// Everything here stands still, so a house is a few plates instead of hundreds of loose pieces. Where the storm
-/// has already been, only floors, stumps of walls and heaps of boards are left.
+/// The rest of the town, out to the horizon. A building that the wind can damage while the camera looks is made of
+/// pieces like those in front, only larger ones. The others stand still, so a few plates are enough. Where the
+/// storm has already been, only floors, stumps of walls and heaps of boards are left.
 /// </summary>
-public sealed class Backdrop(Look look, uint seed, Func<float, float, float> clear)
+public sealed class Backdrop(Look look, uint seed, Func<float, float, float> clear, Works works, Func<float, float, bool> reached, Func<float, float, float, float> hold, Func<float, float, float> away)
 {
+    /// <summary>Buildings that the wind can take apart.</summary>
+    public int Loose { get; private set; }
     static readonly (Vertex[], uint[]) Plain = Forms.Board(0), Edged = Forms.Box(.02f), Pipe = Forms.Tube(8), Spire = Forms.Tube(4, .02f), Cone = Forms.Tube(12, .05f), Gable = Triangle();
     readonly Dictionary<(object, Stuff), ((Vertex[] V, uint[] I) Form, Stuff Stuff, List<Instance> At, List<Vector4> Data)> _heaps = [];
     Dice _dice = new(seed * 31 + 5);
@@ -50,11 +52,16 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
     /// <summary>A wooden house. The ridge runs along x, or a wing crosses it. The front faces z.</summary>
     public void House(Vector3 at, float yaw, float light = 0)
     {
-        float left = Clear(at.X, at.Z); if (left < 4) { Ruin(at, yaw); return; }
+        float left = Clear(at.X, at.Z); if (left < 4) { Ruin(at, yaw); return; } bool plain = away(at.X, at.Z) > 380;
         bool torn = left < 22 && _dice.Next() < .7f; int floors = _dice.Next() < .42f ? 2 : 1; float l = _dice.In(9.5f, 14), d = _dice.In(7.4f, 9.6f);
         var paint = Paints[_dice.Pick(Paints.Length)] * _dice.In(.85f, 1.05f); var roof = Shingles[_dice.Pick(Shingles.Length)]; var clad = _dice.Next() < .6f ? Stuff.Siding : Stuff.Clapboard;
-        Body(at, yaw, l, d, floors, clad, paint, roof, light, torn); var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw);
-        Vector3 P(float x, float y, float z) => at + Vector3.Transform(new Vector3(x, y, z), q); var white = new Vector3(.95f, .95f, .93f); float side = _dice.Next() < .5f ? -1 : 1;
+        var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); Vector3 P(float x, float y, float z) => at + Vector3.Transform(new Vector3(x, y, z), q); var white = new Vector3(.95f, .95f, .93f); float side = _dice.Next() < .5f ? -1 : 1;
+        if (reached(at.X, at.Z))
+        {
+            Loose++; works.House(at, yaw, l, d, floors, clad, paint, roof, hold(at.X, at.Z, 2700), false, _dice.Next() < .12f, true);
+            Box(P(0, -.15f, d * .5f + 4.6f), new(1.2f, .5f, 5.4f), q, Stuff.Concrete, Vector3.One); Box(P(side * (l * .5f + 2), -.15f, d * .5f + 3), new(2.9f, .5f, 9), q, Stuff.Concrete, new(.9f)); return;
+        }
+        Body(at, yaw, l, d, floors, clad, paint, roof, light, torn, true, 1, plain); if (plain) return;
         // A wing toward the street, a porch, a garage or a chimney: no two roofs in a row look alike.
         float kind = _dice.Next();
         if (kind < .38f) Body(P(side * l * .26f, 0, d * .5f + 1), yaw + PI / 2, 5.5f, l * .40f, floors, clad, paint, roof, light, false);
@@ -77,7 +84,7 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
     }
 
     /// <summary>Walls with windows on every side below a gable roof.</summary>
-    void Body(Vector3 at, float yaw, float l, float d, int floors, Stuff clad, Vector3 paint, Vector3 roof, float light, bool torn, bool windows = true, float scale = 1)
+    void Body(Vector3 at, float yaw, float l, float d, int floors, Stuff clad, Vector3 paint, Vector3 roof, float light, bool torn, bool windows = true, float scale = 1, bool plain = false)
     {
         var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); float f = .45f * scale, h = floors * 2.75f * scale, rise = d * .33f, over = .45f * scale; float tone = _dice.Next(); var trim = new Vector3(.95f, .95f, .93f);
         Vector3 P(float x, float y, float z) => at + Vector3.Transform(new Vector3(x, y, z), q);
@@ -86,14 +93,14 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
         {
             float w = s % 2 == 0 ? l : d, off = (s % 2 == 0 ? d : l) * .5f; var t = q * Quaternion.CreateFromAxisAngle(Vector3.UnitY, s * PI / 2); var n = Vector3.Transform(Vector3.UnitZ, t); var x = Vector3.Transform(Vector3.UnitX, t);
             var middle = P(0, f + h * .5f, 0) + n * (off - .1f); Put(Plain, clad, middle, t, new(w, h, .2f), new(paint, 1), new(s * 5, h * .5f, middle.Y, tone));
-            foreach (float e in (float[])[-1, 1]) Put(Plain, Stuff.Trim, middle + x * (e * (w * .5f - .06f)) + n * .1f, t, new(.14f, h, .05f), new(trim, 1), new(0, 0, middle.Y, tone));
+            if (!plain) foreach (float e in (float[])[-1, 1]) Put(Plain, Stuff.Trim, middle + x * (e * (w * .5f - .06f)) + n * .1f, t, new(.14f, h, .05f), new(trim, 1), new(0, 0, middle.Y, tone));
             if (s % 2 == 1) Put(Gable, clad, P(0, f + h, 0) + n * (off - .1f), t, new(w, rise, .2f), new(paint, 1), new(s * 5, h, f + h, tone));
             if (!windows) continue; int count = Math.Max(1, (int)(w / 3.1f));
             for (int k = 0; k < floors; k++) for (int i = 0; i < count; i++)
             {
                 var c = P(0, f + k * 2.75f + 1.55f, 0) + n * (off + .01f) + x * (w * ((i + .5f) / count - .5f));
                 if (s == 0 && k == 0 && i == count / 2) { Put(Plain, Stuff.Trim, c - new Vector3(0, .45f, 0), t, new(1.25f, 2.25f, .1f), new(trim, 1), new(0, 0, c.Y, tone)); Put(Plain, Stuff.Trim, c - new Vector3(0, .5f, 0) + n * .03f, t, new(.95f, 2.1f, .1f), new(paint.X * .3f + .1f, paint.Y * .25f, paint.Z * .25f, 1), new(0, 0, c.Y, tone)); continue; }
-                Window(c, t, 1.0f, 1.4f, trim, light);
+                if (plain) Put(Plain, Stuff.Glass, c, t, new(1.1f, 1.5f, .1f), new(0, .7f, .1f, 1), new(.5f, 1.4f, c.Y, tone)); else Window(c, t, 1.0f, 1.4f, trim, light);
             }
         }
         float slope = Sqrt(d * d * .25f + rise * rise), pitch = Atan2(rise, d * .5f), long_ = slope + over;
@@ -107,7 +114,7 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
                 for (float u = -l * .5f; u <= l * .5f; u += 1.2f) Put(Plain, Stuff.Lumber, middle + x * u - n * .05f, lay, new(.07f, long_, .16f), Vector4.One, new(0, 0, middle.Y, tone));
                 float part = _dice.In(.2f, .5f); Put(Plain, Stuff.Roof, middle + x * (l * (.5f - part * .5f)), lay, new(l * part, long_, .1f), new(roof, 1), new(0, 0, middle.Y, tone)); continue;
             }
-            Put(Plain, Stuff.Roof, middle, lay, new(l + 2 * over, long_, .1f), new(roof, 1), new(s * 9, long_ * .5f, middle.Y, tone));
+            Put(Plain, Stuff.Roof, middle, lay, new(l + 2 * over, long_, .1f), new(roof, 1), new(s * 9, long_ * .5f, middle.Y, tone)); if (plain) continue;
             Put(Plain, Stuff.Trim, middle - up * (long_ * .5f) - n * .08f, t, new(l + 2 * over, .18f, .08f), new(trim, 1), new(0, 0, middle.Y, tone));
             foreach (float e in (float[])[-1, 1]) Put(Plain, Stuff.Trim, middle + x * (e * (l * .5f + over)) - n * .07f, lay, new(.05f, long_, .2f), new(trim, 1), new(0, 0, middle.Y, tone));
         }
@@ -132,6 +139,12 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
     public void Block(Vector3 at, float yaw, float w, float d, int floors, Stuff brick, Vector3 trim, float light = 0)
     {
         if (Clear(at.X, at.Z) < 2) { Ruin(at, yaw); return; }
+        if (reached(at.X, at.Z))
+        {
+            // The clamps of the roof give way before the walls, which stand by their weight.
+            Loose++; var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); Vector3 along = Vector3.Transform(Vector3.UnitX, turn), ahead = Vector3.Transform(Vector3.UnitZ, turn);
+            works.Shop(at - along * (w * .5f) + ahead * (d * .5f), along, w, d, floors, brick, trim, default, new(.2f), hold(at.X, at.Z, 3500), light, false, 0, true); return;
+        }
         var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); float h = 3.9f + (floors - 1) * 3.3f + 1.1f, tone = _dice.Next(); var tint = new Vector4(new Vector3(_dice.In(.8f, 1.1f)), 1);
         Vector3 P(float x, float y, float z) => at + Vector3.Transform(new Vector3(x, y, z), q);
         for (int s = 0; s < 4; s++)
@@ -160,6 +173,8 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
     public void Church(Vector3 at, float yaw)
     {
         var q = Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw); Vector3 white = new(1.25f, 1.25f, 1.2f), slate = new(.42f, .43f, .48f); Vector3 P(float x, float y, float z) => at + Vector3.Transform(new Vector3(x, y, z), q);
+        if (Clear(at.X, at.Z) < 2) { Ruin(at, yaw); Ruin(P(0, 0, 9), yaw); return; }
+        if (reached(at.X, at.Z)) { Loose++; float firm = hold(at.X, at.Z, 2700); works.House(at, yaw + PI / 2, 22, 11, 2, Stuff.Clapboard, white, slate, firm, false, false, true); works.Steeple(P(0, 0, 12), q, white, slate, firm); return; }
         Body(at, yaw + PI / 2, 22, 11, 2, Stuff.Clapboard, white, slate, 0, false);
         Shaft(P(0, 8, 12), new(4.6f, 16, 4.6f), q, Stuff.Clapboard, white); Box(P(0, 16.1f, 12), new(5.2f, .4f, 5.2f), q, Stuff.Trim, white); Shaft(P(0, 18.2f, 12), new(3.6f, 3.8f, 3.6f), q, Stuff.Clapboard, white); Box(P(0, 20.2f, 12), new(4.1f, .3f, 4.1f), q, Stuff.Trim, white);
         Put(Spire, Stuff.Roof, P(0, 26.3f, 12), q * Quaternion.CreateFromAxisAngle(Vector3.UnitY, PI / 4), new(4.9f, 12, 4.9f), new(slate, 1), new(0, 0, 20, .4f));
@@ -183,7 +198,7 @@ public sealed class Backdrop(Look look, uint seed, Func<float, float, float> cle
     }
 
     /// <summary>A long metal shed with a low roof.</summary>
-    public void Shed(Vector3 at, float yaw, float l, float d, Vector3 paint) { if (Clear(at.X, at.Z) < 2) Ruin(at, yaw); else Body(at, yaw, l, d, 2, Stuff.Corrugated, paint, new(.8f), 0, false, false); }
+    public void Shed(Vector3 at, float yaw, float l, float d, Vector3 paint) { if (Clear(at.X, at.Z) < 2) Ruin(at, yaw); else if (reached(at.X, at.Z)) { Loose++; works.Shed(at, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw), l, d, paint, hold(at.X, at.Z, 2600)); } else Body(at, yaw, l, d, 2, Stuff.Corrugated, paint, new(.8f), 0, false, false); }
 
     /// <summary>A utility pole with its cross arm, for lines too far away to swing.</summary>
     public void Mast(Vector3 at, Vector3 along, float span)
