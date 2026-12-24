@@ -127,6 +127,10 @@ internal static partial class Program
         {
             var material = _moved.CreateMaterial(factors).With("wind", wind).With("lift", fixture.Lift);
             scene.Batches.Add(new(new Mesh(Blade, BladeIndices) { Shading = material }, blades));
+            // A solid batch that culls its back faces, hidden under the ground, does not end the sharing.
+            if (mode == "shared")
+                scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = _still.CreateMaterial(factors, new MaterialState { Cull = MaterialCull.Back }) },
+                    [new(Matrix4x4.CreateTranslation(0, -1, -1), Vector4.One)]) { Passes = RenderPass.Color });
             return scene;
         }
         if (mode == "read")
@@ -236,7 +240,7 @@ internal static partial class Program
         {
             host.Draw(Build(input, mode, i), $"{mode}-{i}.png");
             if (host.MotionInDepthPass != (mode == "shared"))
-                throw new InvalidOperationException("Unexpected motion pass selection.");
+                throw new InvalidOperationException($"Unexpected motion pass selection. {host.SeparateMotion}");
             if (host.MotionVectors is { } motion)
                 File.WriteAllBytes($"{mode}-{i}.motion", System.Runtime.InteropServices.MemoryMarshal.AsBytes(motion.AsSpan()).ToArray());
         }

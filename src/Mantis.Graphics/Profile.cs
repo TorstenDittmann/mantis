@@ -55,6 +55,7 @@ public partial class GpuHost
             json.WriteNumber("pinnedBytes", PinnedBytes);
             json.WriteNumber("streamedBytes", StreamedBytes);
             json.WriteBoolean("motionInDepthPass", MotionInDepthPass);
+            if (SeparateMotion != null) json.WriteString("separateMotion", SeparateMotion);
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
             json.WriteNumber("culledInstances", CulledInstances);
