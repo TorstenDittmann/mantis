@@ -1,0 +1,104 @@
+using System.Numerics;
+using System.Text.Json.Nodes;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// At the Mountains of Madness. The Miskatonic expedition of 1930 goes to the Antarctic, and two of them see what lies behind the mountains.
+/// </summary>
+public sealed class ProjectGame : CommandGame, IProfileGame
+{
+    public ProjectGame() : base(256) { _journey = new(_world); }
+    public override string Title => "At the Mountains of Madness";
+    public override bool SupportsViewSwitch => false;
+    public override bool EscapePauses => true;
+    public override string BindingId => "mantis.madness";
+    public override bool Fullscreen => _world.Settings.Full;
+    public override bool IsComplete => _journey.Phase == Phase.Over && _journey.Age > 300;
+    public override Replay<PlayerCommand> CommandReplay => Tape.Value;
+    public GameProfile Profile => _journey.Profile;
+
+    private readonly World _world = new();
+    private readonly Journey _journey;
+    private readonly Soundscape _sound = new();
+    private readonly CameraDirector _camera = new(CameraRig.FirstPerson(), new(Vector3.Zero));
+    internal World World => _world;
+    internal Journey Journey => _journey;
+    /// <summary>It follows the goals and presses the buttons by itself.</summary>
+    internal bool Alone { get; init; } = Studio.Run;
+
+    protected override void OnReset() { _journey.Reset(); _sound.Reset(); _camera.Show(_world.Role.Eyes(_world), cut: true); }
+
+    protected override void OnCommand(PlayerCommand command)
+    {
+        _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide();
+        _journey.Tick(command); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false;
+        _sound.Tick(_world, _journey, _camera.Pose.Eye);
+        for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
+        for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
+    }
+
+    public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
+    public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
+    public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
+
+    private static double Q(float v) => Math.Round(v, 3);
+    public override JsonObject State => new()
+    {
+        ["phase"] = _journey.Phase.ToString().ToLowerInvariant(), ["chapter"] = _world.Chapter.Number, ["beat"] = _world.Beat.Name, ["role"] = _world.Role.GetType().Name, ["goal"] = _world.Goal?.Text, ["falls"] = _journey.Falls,
+        ["hero"] = new JsonObject { ["at"] = new JsonArray(Q(_world.Hero.Feet.X), Q(_world.Hero.Feet.Y), Q(_world.Hero.Feet.Z)), ["yaw"] = Math.Round(_world.Hero.Yaw, 3), ["warmth"] = Q(_world.Needs.Warmth), ["breath"] = Q(_world.Needs.Breath), ["lit"] = _world.Hero.Lit },
+        ["says"] = _world.Talk.Now?.Id, ["facts"] = new JsonArray([.. _world.Facts.Order(StringComparer.Ordinal).Select(f => JsonValue.Create(f))]),
+    };
+
+    // The recording starts the game and plays the first minute. Art/play.cs plays all of it.
+    private static readonly Lazy<Replay<PlayerCommand>> Tape = new(() =>
+    {
+        var game = new ProjectGame { Alone = false }; game.Reset(); var inputs = new List<ScheduledInput<PlayerCommand>>();
+        while (inputs.Count < 3600) { var command = game._journey.Guide(); game.StepCommand(command); inputs.Add(new(inputs.Count + 1, command)); }
+        return new([.. inputs]);
+    });
+
+    // ---- The picture
+
+    // One scene for the whole game, so that the hosts keep shadow maps between frames.
+    private readonly Scene _scene = new();
+    private readonly List<LocalLight> _lights = [];
+    private readonly Heaven _heaven = new();
+    private Overlay? _overlay;
+    // The chapter whose places are built, and the rest of the work.
+    private Level? _built; private IEnumerator<float>? _work;
+
+    /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
+    private bool Furnish(bool all, float milliseconds = 12)
+    {
+        if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
+        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch(_world.Chapter.Packs, all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
+        return false;
+    }
+
+    public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30); done += (1 - done) * .05f) yield return done; }
+
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
+    {
+        if (Studio.Showing is { } thing) return Show.Draw(thing, (float)TickAt(blend), aspect);
+        var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; _lights.Clear();
+        // Tools and pictures wait for everything. A player sees the page until the chapter is there.
+        bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
+        var pose = Studio.Eye ?? _camera.PoseAt(blend); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights);
+        _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
+        _heaven.Light(scene, _world, sight);
+        if (ready && _world.Level.Ready)
+        {
+            _world.Level.Draw(scene); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
+        }
+        _heaven.Finish(scene, _world, sight);
+        float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Page or Phase.Over => 1, Phase.Title => .35f, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
+        if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark);
+        Studio.Count(scene); return scene;
+    }
+}

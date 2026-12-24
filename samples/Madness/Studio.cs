@@ -1,0 +1,96 @@
+using System.Globalization;
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// Switches for people who build the game. They change nothing unless they are set.
+///   MAD_STAGE=camp                start in a chapter, by its name or number. "camp:graves" starts at a beat of it
+///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
+///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
+///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one
+///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep
+///   MAD_FACTS=walls.coming        what has already happened, separated by commas
+///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
+///   MAD_GREY=1                    draw only the stand-ins and the solids
+///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
+/// </summary>
+internal static class Studio
+{
+    private static string? Read(string name) => Environment.GetEnvironmentVariable("MAD_" + name) is { Length: > 0 } text ? text : null;
+    public static readonly string? Stage = Read("STAGE") is { } stage && !stage.StartsWith("show:") ? stage : null;
+    /// <summary>What to look at under lamps.</summary>
+    public static readonly string? Showing = Read("STAGE") is { } stage && stage.StartsWith("show:") ? stage[5..] : null;
+    public static readonly bool Run = Read("RUN") != null, Grey = Read("GREY") != null;
+    public static readonly string[] Facts = Read("FACTS")?.Split(',') ?? [];
+    public static readonly CameraPose? Eye = Pose(Read("EYE"));
+    private static readonly string[] Cues = Read("CUE")?.Split(',') ?? [];
+    private static readonly string? Tally = Read("COUNT");
+    public static readonly string? Weather = Read("AIR");
+
+    private static float Number(string text) => float.Parse(text, CultureInfo.InvariantCulture);
+    private static CameraPose? Pose(string? text)
+    {
+        if (text?.Split(':') is not { Length: >= 2 } parts) return null;
+        static Vector3 Point(string s) { var n = s.Split(',').Select(Number).ToArray(); return new(n[0], n[1], n[2]); }
+        return new(Point(parts[0]), Point(parts[1]), (parts.Length > 2 ? Number(parts[2]) : 60) * MathF.PI / 180);
+    }
+
+    /// <summary>The weather with the changes of MAD_AIR.</summary>
+    public static Air Air(Air air)
+    {
+        foreach (string change in Weather?.Split(',') ?? [])
+        {
+            var (name, value) = (change.Split('=')[0], Number(change.Split('=')[1]));
+            air = name switch
+            {
+                "height" => air with { SunHeight = value }, "way" => air with { SunWay = value }, "wind" => air with { Wind = Vector2.Normalize(air.Wind + new Vector2(.01f, 0)) * value }, "gusts" => air with { Gusts = value }, "snow" => air with { Snow = value },
+                "drift" => air with { Drift = value }, "cloud" => air with { Cloud = value }, "mist" => air with { Mist = value }, "cold" => air with { Cold = value }, "deep" => air with { Deep = value }, _ => throw new ArgumentException($"MAD_AIR: unknown '{name}'."),
+            };
+        }
+        return air;
+    }
+
+    /// <summary>Say the cues of MAD_CUE, to see and hear an effect before anyone causes it.</summary>
+    public static void Prompt(World world)
+    {
+        if (Cues.Length == 0 || world.Tick < 20 || (world.Tick - 20) % 60 != 0) return;
+        var ahead = Exact.Direction(world.Hero.Yaw, 0); world.Say(Cues[(world.Tick - 20) / 60 % Cues.Length], world.Hero.Feet + ahead * 2, Vector3.UnitY, 1, "studio");
+    }
+
+    /// <summary>Write the triangles of every batch, before anything is culled, and the lamps.</summary>
+    public static void Count(Scene scene)
+    {
+        if (Tally == null) return;
+        static long Size(Batch b) => (long)b.Mesh.IndexCount / 3 * b.Instances.Length; static bool Casts(Batch b) => (b.Passes & RenderPass.Shadow) != 0;
+        var rows = scene.Batches.OrderByDescending(Size).Take(40).Select(b => $"{Size(b),9} = {b.Instances.Length} x {b.Mesh.IndexCount / 3}, {b.Passes}, {b.Id}");
+        File.WriteAllText(Tally, $"{scene.Batches.Count} batches, {scene.Batches.Sum(Size)} triangles, {scene.Batches.Where(Casts).Sum(Size)} cast shadows, {scene.LocalLights.Length} lamps\n{string.Join('\n', rows)}\n");
+    }
+}
+
+/// <summary>
+/// One thing under lamps on a grey floor, for MAD_STAGE=show:NAME. The picture turns around it once in 600 ticks. Every piece adds its own things
+/// in a file of its folder: <c>Show.Add("oldone", (scene, tick) => ...)</c> inside a <c>[ModuleInitializer]</c>.
+/// </summary>
+internal static class Show
+{
+    private static readonly SortedDictionary<string, (Action<Scene, float> Draw, float Size)> Things = new(StringComparer.Ordinal);
+    /// <param name="draw">Adds the thing to the picture, standing at the origin and looking north. The number is the tick.</param>
+    /// <param name="size">How many metres the picture should hold.</param>
+    public static void Add(string name, Action<Scene, float> draw, float size = 2.4f) => Things[name] = (draw, size);
+
+    private static readonly EnvironmentMap Room = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 3 ? new Vector3(.55f, .60f, .68f) : new(.10f, .10f, .11f))]);
+    private static readonly Mesh Floor = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.16f, .165f, .17f, 1), 0, .8f) };
+    public static Scene Draw(string name, float tick, float aspect)
+    {
+        if (!Things.TryGetValue(name, out var thing)) throw new ArgumentException($"MAD_STAGE=show:{name}: there are {string.Join(", ", Things.Keys)}.");
+        float size = thing.Size, turn = tick / 600 * MathF.Tau + .5f; var middle = new Vector3(0, size * .42f, 0); var eye = middle + new Vector3(MathF.Sin(turn), .22f, -MathF.Cos(turn)) * size * 1.75f; var key = Vector3.Normalize(new Vector3(.5f, .75f, -.6f));
+        var scene = new Scene
+        {
+            ViewProjection = new CameraPose(eye, middle, .72f).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
+            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = 1, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
+        };
+        scene.Add(Floor, [new Instance(Matrix4x4.CreateScale(size * 12, .1f, size * 12) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One)]); thing.Draw(scene, tick); return scene;
+    }
+}

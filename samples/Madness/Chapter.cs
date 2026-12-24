@@ -1,0 +1,51 @@
+using System.Numerics;
+
+namespace MantisProject;
+
+/// <summary>
+/// A part of a chapter that is played in one go, between two and six minutes long. It is also where the player comes back to: a beat must be
+/// playable from its own <see cref="Feet"/>, without anything that is not among the facts that earlier beats left.
+/// </summary>
+/// <param name="Play">What happens, as a story that waits: it does something, yields what it waits for, and goes on. The beat is over when the story ends.</param>
+/// <param name="Leaves">Facts that are true once it is over.</param>
+internal sealed record Beat(string Name, Vector3 Feet, float Yaw, Func<World, IEnumerable<Func<bool>>> Play, params string[] Leaves);
+
+/// <summary>One of the fourteen chapters. It says where it plays, who is there and what happens, and leaves the rest to the pieces.</summary>
+/// <param name="number">From 1 to 14.</param>
+/// <param name="name">A short word for folders, facts and MAD_STAGE, such as "camp".</param>
+/// <param name="caption">Place and date for the page before it.</param>
+internal abstract class Chapter(int number, string name, string title, string caption)
+{
+    public int Number { get; } = number;
+    public string Name { get; } = name;
+    public string Title { get; } = title;
+    public string Caption { get; } = caption;
+    /// <summary>What Dyer writes on the page before the chapter, for as long as it loads.</summary>
+    public virtual string Page => "";
+    /// <summary>Who the player is: "dyer", "gedney", "danforth" or "elder".</summary>
+    public virtual string Eyes => "dyer";
+    /// <summary>The asset groups the chapter needs, see Art/recipes.cs. Everything else is unloaded.</summary>
+    public virtual string[] Packs => [$"c{Number:00}"];
+    /// <summary>The weather at the start.</summary>
+    public virtual Air Air => new();
+    public abstract Beat[] Beats { get; }
+    /// <summary>New places for a new visit. They lay their ground, walls and rooms, and draw them.</summary>
+    public abstract Place[] Places();
+    /// <summary>Who and what is there whichever beat begins. Look at <see cref="World.Facts"/> for what has already happened.</summary>
+    public virtual void Set(World world) { }
+    public virtual void Tick(World world) { }
+    public Beat Find(string beat) => Beats.FirstOrDefault(b => b.Name == beat) ?? throw new ArgumentException($"Chapter {Number} has no beat '{beat}'. It has: {string.Join(", ", Beats.Select(b => b.Name))}.");
+}
+
+/// <summary>The fourteen chapters in order. A new chapter object for each visit keeps nothing from the last one.</summary>
+internal static class Book
+{
+    private static readonly Func<Chapter>[] Parts =
+    [
+        () => new WhiteSouth(), () => new Print(), () => new Cave(), () => new LastNight(), () => new Silence(), () => new Graves(), () => new Pass(),
+        () => new DeadCity(), () => new Walls(), () => new Petrol(), () => new Homecoming(), () => new BlindBirds(), () => new Tekelili(), () => new LastLook(),
+    ];
+    public static int Count => Parts.Length;
+    public static Chapter Open(int number) => Parts[number - 1]();
+    public static IEnumerable<Chapter> All => Parts.Select(p => p());
+}

@@ -1,0 +1,37 @@
+#!/usr/bin/env dotnet
+// Play the game without a picture, by the goals of its chapters, and report how long every beat takes and where the player gets stuck.
+// Usage: dotnet run samples/Madness/Art/play.cs -- [CHAPTER[:BEAT]] ... [--minutes N]     Without a chapter it plays all fourteen, each from its start.
+#:property PublishAot=false
+#:property AssemblyName=play
+#:project ../Game.csproj
+using System.Diagnostics;
+using MantisProject;
+
+double most = 40; var stages = new List<string>();
+for (int i = 0; i < args.Length; i++) if (args[i] == "--minutes") most = double.Parse(args[++i], System.Globalization.CultureInfo.InvariantCulture); else stages.Add(args[i]);
+if (stages.Count == 0) stages.AddRange(Book.All.Select(c => c.Name));
+bool failed = false; double total = 0;
+Parallel.ForEach(stages, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount - 1) }, stage =>
+{
+    var watch = Stopwatch.StartNew(); var world = new World(); var journey = new Journey(world); var lines = new List<string>(); string? wrong = null;
+    try { journey.Reset(stage); } catch (Exception e) { lock (stages) { Console.WriteLine($"{stage} cannot begin: {e}"); failed = true; } return; }
+    int number = world.Chapter.Number, since = 0, tick = 0, moved = 0; string beat = world.Beat.Name, goal = ""; var was = world.Hero.Eye; lines.Add($"{number,2} {world.Chapter.Title}");
+    try
+    {
+        for (; journey.Phase is Phase.Play or Phase.Fallen && world.Chapter.Number == number && tick < most * 3600; tick++)
+        {
+            world.Cues.Clear(); journey.Tick(journey.Guide());
+            if (world.Beat.Name != beat || world.Chapter.Number != number || journey.Phase == Phase.Over) { lines.Add($"     {beat,-12}{Time(tick - since)}"); (beat, since, moved) = (world.Beat.Name, tick, tick); }
+            // Something must change: the place, the goal, a job or a voice.
+            string now = $"{world.Goal?.Text}{world.Goal?.Handle}{world.Talk.Now?.Id}{world.Role.GetType().Name}"; if (System.Numerics.Vector3.Distance(was, world.Hero.Eye) > 1 || now != goal) (was, goal, moved) = (world.Hero.Eye, now, tick);
+            if (tick - moved > 3600) { wrong = $"stuck in '{world.Beat.Name}' at {world.Hero.Feet:0.0} for a minute. Goal: {world.Goal}"; break; }
+            if (journey.Falls > 8) { wrong = $"fell {journey.Falls} times in '{world.Beat.Name}': {world.Lost}"; break; }
+        }
+        if (wrong == null && tick >= most * 3600) wrong = $"not over after {most} minutes, in '{world.Beat.Name}' at {world.Hero.Feet:0.0}. Goal: {world.Goal}";
+    }
+    catch (Exception e) { wrong = e.ToString(); }
+    lines.Add($"     {(wrong == null ? "played" : "FAILED"),-12}{Time(tick)}   {journey.Falls} falls, {watch.Elapsed.TotalSeconds:0} s of work{(wrong == null ? "" : "\n     " + wrong)}");
+    lock (stages) { Console.WriteLine(string.Join('\n', lines)); failed |= wrong != null; total += tick; }
+});
+Console.WriteLine($"{Time(total)} in all"); return failed ? 1 : 0;
+static string Time(double ticks) => $"{(int)(ticks / 3600),3}:{(int)(ticks / 60) % 60:00}";

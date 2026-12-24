@@ -1,0 +1,202 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>Something that happened this tick and that can be seen, heard or felt, such as "step" or "crack".</summary>
+/// <param name="Who">The id of the one it happened to, such as "hero", "danforth" or the id of a <see cref="Handle"/>.</param>
+/// <param name="What">What it was made of or done with, such as "snow" for a step.</param>
+internal readonly record struct Cue(string Name, Vector3 At, Vector3 Direction = default, float Strength = 1, string? Who = null, string? What = null);
+
+/// <summary>What the player should do now. The notebook shows the text, and <see cref="Walk.Guide"/> can follow it.</summary>
+/// <param name="Handle">The id of the <see cref="Handle"/> that completes it, if it is one.</param>
+/// <param name="Way">Points to pass on the way there, for the one who plays by itself. Never shown.</param>
+internal sealed record Goal(string Text, Vector3? At = null, string? Handle = null, Vector3[]? Way = null);
+
+/// <summary>The weather and the light of the sky where the player is. Chapters set it with <see cref="World.Blow"/>, Sky draws it, Sound plays it.</summary>
+internal readonly record struct Air()
+{
+    /// <summary>Degrees above the horizon and degrees clockwise from north (-Z). In an Antarctic summer the sun never sets.</summary>
+    public float SunHeight { get; init; } = 18;
+    public float SunWay { get; init; } = 40;
+    /// <summary>Mean wind in metres per second on X and Z, and how much it varies, from 0 to 1.</summary>
+    public Vector2 Wind { get; init; } = new(2, 1);
+    public float Gusts { get; init; } = .3f;
+    /// <summary>Falling snow, snow blown along the ground, cloud cover and mist, each from 0 to 1.</summary>
+    public float Snow { get; init; }
+    public float Drift { get; init; } = .1f;
+    public float Cloud { get; init; } = .2f;
+    public float Mist { get; init; }
+    /// <summary>Degrees Celsius.</summary>
+    public float Cold { get; init; } = -15;
+    /// <summary>1 deep inside, where no light of the sky arrives.</summary>
+    public float Deep { get; init; }
+
+    public static Air Mix(in Air a, in Air b, float t)
+    {
+        float L(float x, float y) => x + (y - x) * t;
+        return new()
+        {
+            SunHeight = L(a.SunHeight, b.SunHeight), SunWay = L(a.SunWay, b.SunWay), Wind = new(L(a.Wind.X, b.Wind.X), L(a.Wind.Y, b.Wind.Y)), Gusts = L(a.Gusts, b.Gusts), Snow = L(a.Snow, b.Snow),
+            Drift = L(a.Drift, b.Drift), Cloud = L(a.Cloud, b.Cloud), Mist = L(a.Mist, b.Mist), Cold = L(a.Cold, b.Cold), Deep = L(a.Deep, b.Deep),
+        };
+    }
+}
+
+/// <summary>Everything the rules of the game read and change. It advances 60 times a second and never looks at the picture or the clock.</summary>
+internal sealed class World
+{
+    public const float Dt = 1f / 60;
+
+    public Chapter Chapter { get; private set; } = null!;
+    public Level Level { get; private set; } = null!;
+    /// <summary>Ticks since the player entered this chapter, or came back into it.</summary>
+    public int Tick { get; private set; }
+    /// <summary>Ticks since the game started. It goes on in menus, so whatever a picture shows for a while must start from it.</summary>
+    public int Time { get; set; }
+    /// <summary>The body and the eyes of whoever the player is right now.</summary>
+    public Hero Hero { get; } = new();
+    /// <summary>What the player is doing: walking, flying, remembering. It reads the buttons and moves the camera.</summary>
+    public Role Role { get; private set; } = new Look();
+    /// <summary>True for the tick in which the picture jumps somewhere else.</summary>
+    public bool Cut { get; set; }
+    public List<Being> Beings { get; } = [];
+    public Needs Needs { get; } = new();
+    public Arms Arms { get; } = new();
+    public Air Air { get => _air; private set => _air = Studio.Weather == null ? value : Studio.Air(value); }
+    private Air _air = new();
+    public Talk Talk { get; } = new();
+    public Goal? Goal { get; private set; }
+    /// <summary>What the score should play, such as "awe", and how much it presses, from 0 to 1.</summary>
+    public (string Theme, float Press) Score { get; private set; } = ("", 0);
+    /// <summary>What has happened in the whole story so far, such as "c06.graves". Saves keep them, and places lay themselves out by them.</summary>
+    public HashSet<string> Facts { get; } = new(StringComparer.Ordinal);
+    /// <summary>What happened during this tick. Sound, effects, rumble and the camera follow these.</summary>
+    public List<Cue> Cues { get; } = [];
+    /// <summary>What the player chose in the menu. Rules never read it.</summary>
+    public Settings Settings { get; } = new();
+    /// <summary>Why the player went down, or null. The journey then begins the beat again.</summary>
+    public string? Lost { get; private set; }
+
+    private Air _from = new(), _to = new(); private int _since, _length;
+    private IEnumerator<Func<bool>>? _story; private Func<bool>? _until;
+    public Beat Beat { get; private set; } = null!;
+    public bool Over { get; private set; }
+
+    // ---- Coming and going
+
+    /// <summary>Enter a chapter at one of its beats. What earlier beats left behind must already be among the <see cref="Facts"/>.</summary>
+    public void Enter(Chapter chapter, Beat beat, bool now)
+    {
+        (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
+        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
+        Level = new(chapter.Places()); Level.Lay(this, now);
+        Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
+        chapter.Set(this); Start(beat);
+    }
+
+    private void Start(Beat beat) { Beat = beat; Level.Handles.RemoveAll(h => !h.Stays); _story = beat.Play(this).GetEnumerator(); _until = null; Tell(); }
+
+    // The story goes on until it has to wait again.
+    private void Tell()
+    {
+        while (_story != null && (_until == null || _until()))
+        {
+            _until = null;
+            if (_story.MoveNext()) { _until = _story.Current; continue; }
+            foreach (string fact in Beat.Leaves) Facts.Add(fact);
+            int next = Array.IndexOf(Chapter.Beats, Beat) + 1;
+            if (next < Chapter.Beats.Length) { Say("beat", Hero.Feet, who: Chapter.Beats[next].Name); Start(Chapter.Beats[next]); return; }
+            _story = null; Over = true;
+        }
+    }
+
+    public void Advance(in PlayerCommand command)
+    {
+        Tick++; Cut = false;
+        if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
+        Role.Tick(this, command); Level.Step();
+        foreach (var place in Level.Places) place.Tick(this);
+        for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
+        Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+    }
+
+    // ---- What chapters and places call
+
+    public void Say(string name, Vector3 at, Vector3 direction = default, float strength = 1, string? who = null, string? what = null) => Cues.Add(new(name, at, direction, strength, who, what));
+
+    /// <summary>Do something else from now on. The camera glides there unless it is far away or <paramref name="cut"/> is set.</summary>
+    public void Be(Role role, bool cut = false) { Role.End(this); Role = role; Cut |= cut; role.Begin(this); }
+
+    /// <summary>Let the weather change to another one within some seconds.</summary>
+    public void Blow(Air to, float seconds) { (_from, _to, _since, _length) = (Air, to, 0, (int)(seconds * 60)); if (_length == 0) Air = to; }
+
+    /// <summary>Say a line, after those that are already waiting.</summary>
+    public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(line); }
+
+    public void Play(string theme, float press = .5f) => Score = (theme, press);
+    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); Say("goal", Hero.Feet); }
+    public void Rest() => Goal = null;
+    public void Know(string fact) { if (Facts.Add(fact)) Say("fact", Hero.Feet, what: fact); }
+
+    /// <summary>The player falls, freezes or is caught, and comes back at the start of the beat.</summary>
+    public void Lose(string why) => Lost ??= why;
+
+    // ---- Fighting
+
+    /// <summary>Send a blow or a shot on its way. The first body or wall that it meets takes it.</summary>
+    public Being? Strike(Hit hit, float reach)
+    {
+        float far = reach; Being? met = null; bool wall = Level.Rigid.CastRay(hit.From, hit.From + Exact.Scale(hit.Way, reach), out var at, Still); if (wall) far = at.Fraction * reach;
+        foreach (var being in Beings)
+        {
+            // Friends step aside for now.
+            if (being.Dead || being.Id == hit.By || hit.By == "hero" && !being.Foe) continue; var to = being.Feet - hit.From; float flat = hit.Way.X * hit.Way.X + hit.Way.Z * hit.Way.Z, along = Math.Clamp(flat < 1e-4f ? 0 : (to.X * hit.Way.X + to.Z * hit.Way.Z) / flat, 0, far), wide = being.Girth + (hit.Kind == "axe" ? .5f : 0);
+            float x = hit.Way.X * along - to.X, y = hit.Way.Y * along - to.Y, z = hit.Way.Z * along - to.Z; if (x * x + z * z < wide * wide && y > -.1f && y < being.Tall + .1f) (far, met) = (along, being);
+        }
+        var point = hit.From + Exact.Scale(hit.Way, far); if (hit.Kind == "blast") { Blast(point, 6, hit.Harm, hit.By); return met; }
+        if (met != null) met.Hurt(this, hit with { At = point }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, Level.Of(at.Body, point).ToString().ToLowerInvariant()); return met;
+    }
+    private static readonly Mantis.Core.RigidFilter Still = new() { Dynamic = false };
+    /// <summary>An explosion. Walls protect from it.</summary>
+    public void Blast(Vector3 at, float radius, float harm, string by)
+    {
+        Say("blast", at, Vector3.UnitY, harm / 2, by); foreach (var being in Beings.ToArray()) { var way = being.Head - at; float far = Exact.Length(way); if (far < radius && Level.Sees(at + new Vector3(0, .3f, 0), being.Head)) being.Hurt(this, new(at, way / MathF.Max(.1f, far), harm * (1 - far / radius), "blast", by) { At = being.Head }); }
+        float near = Exact.Length(Hero.Eye - at); if (near < radius && Level.Sees(at + new Vector3(0, .3f, 0), Hero.Eye)) Wound(.8f * (1 - near / radius), at);
+    }
+    /// <summary>Something hurt the player.</summary>
+    public void Wound(float harm, Vector3 from) { Needs.Wound(harm); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0) Lose("killed"); }
+    /// <summary>Nobody attacks any more.</summary>
+    public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
+
+    public T? Find<T>(string id) where T : Being { foreach (var being in Beings) if (being.Id == id && being is T found) return found; return null; }
+    public Being Bring(Being being) { Beings.Add(being); return being; }
+
+    // ---- What a beat can wait for
+
+    public Func<bool> Near(Vector3 at, float distance) => () => Hero.Flat(at) < distance && MathF.Abs(Hero.Feet.Y - at.Y) < 4;
+    public Func<bool> Beside(Being being, float distance) => () => Hero.Flat(being.Feet) < distance;
+    public Func<bool> Done(string handle) => () => Level.Handle(handle) is not { Used: false };
+    public Func<bool> Has(string fact) => () => Facts.Contains(fact);
+    /// <summary>Nobody speaks any more.</summary>
+    public Func<bool> Hush() => () => Talk.Now == null;
+    public Func<bool> After(float seconds) { int at = Tick + (int)(seconds * 60); return () => Tick >= at; }
+    /// <summary>The player walks again, after a flight or a task.</summary>
+    public Func<bool> Walking() => () => Role is Walk;
+}
+
+/// <summary>What the options menu changes.</summary>
+internal sealed class Settings
+{
+    public float Music { get; set; } = .8f;
+    public float Voices { get; set; } = 1;
+    public float Effects { get; set; } = 1;
+    public bool Subtitles { get; set; } = true;
+    public bool Full { get; set; }
+    /// <summary>From 0 to 2.</summary>
+    public int Detail { get; set; } = 1;
+    public float Turning { get; set; } = 1;
+    public bool Upside { get; set; }
+}
