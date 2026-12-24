@@ -4,7 +4,7 @@ using Mantis.Game;
 using static Mantis.Game.PlayerButtons;
 using static MantisProject.Exact;
 
-namespace MantisProject;
+namespace MantisProject.Blade;
 
 internal enum Answer { Miss, Hit, Blocked, Parried }
 internal enum Act { Ready, Draw, Cut, Recover, Reel, Held, Down }
@@ -41,7 +41,7 @@ internal sealed class Hunter(ProjectGame game)
 
     public void Place(Vector3 at, Vector3 look)
     {
-        Feet = FeetBefore = Land.On(at);
+        Feet = FeetBefore = Ground.On(at);
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
@@ -159,21 +159,21 @@ internal sealed class Hunter(ProjectGame game)
         if (_dodge > 9) by = Scale(_dash, .235f * Easing.OutQuad((_dodge - 9) / 15f));
         by += _push; _push = Scale(_push, .8f);
         var old = Feet;
-        Feet = Land.Walk(Feet, by, .34f);
+        Feet = Ground.Walk(Feet, by, .34f);
         float went = Far(old, Feet);
         Noise = Mix(Noise, went * 60 > 4.4f ? 1 : went * 60 > 2 ? .45f : went > .001f ? .12f : 0, .1f);
         _stride += went;
         if (_stride > (run ? 1.35f : .85f) && _dodge < 9) { _stride = 0; game.Cue("foot", Feet, Crouched ? .25f : run ? 1 : .55f); }
         Eye = Mix(Eye, Crouched ? 1.05f : _dodge > 9 ? 1.42f : Tall, .2f);
         Feet.Y = Mix(FeetBefore.Y, Feet.Y, .5f);
-        if (MathF.Abs(Feet.Y - Land.Height(Feet.X, Feet.Z)) > .35f) Feet = Land.On(Feet);
+        if (MathF.Abs(Feet.Y - Ground.Floor(Feet with { Y = Feet.Y + .3f })) > .35f) Feet.Y = Ground.Floor(Feet with { Y = Feet.Y + .3f });
     }
 
     // The blade, in metres right of, above and ahead of the eyes.
     private void Settle()
     {
         // Held up against the beast, carried low on the trail and when it is over.
-        bool up = game.Ape.Here && game.Chapter < Chapter.Judge;
+        bool up = game.Rival?.Here == true && game.Chapter is < Chapter.Judge or Chapter.Free;
         Vector3 hilt = up ? new(.34f, -.34f, .47f) : new(.42f, -.5f, .5f), point = up ? new(-.22f, .55f, .82f) : new(-.1f, .16f, 1);
         float quick = up ? .2f : .07f;
         var (a, over, b, from, to) = Way switch
@@ -209,18 +209,18 @@ internal sealed class Hunter(ProjectGame game)
     private void Bite()
     {
         if (_cut) return;
-        var ape = game.Ape;
         var (h0, t0) = Blade(HiltBefore, PointBefore);
         var (h1, t1) = Blade(Hilt, Point);
-        if (ape.Here && ape.Cut(h0, t0, h1, t1) is { } hit)
+        foreach (var foe in game.Foes)
         {
+            if (!foe.Here || foe.Cut(h0, t0, h1, t1) is not { } hit) continue;
             _cut = true;
             Streak++;
             float force = (Heavy ? 11 : Way == Way.Thrust ? 6.6f : 5.6f) * (1 + .12f * game.Bones);
-            game.Struck(hit.Part, force, hit.At, Heavy);
+            game.Struck(foe, hit.Part, force, hit.At, Heavy);
             return;
         }
-        foreach (var p in Land.Around(Feet))
+        foreach (var p in Ground.Around(Feet))
             if (p.Radius > .15f && Closest(h1, t1, p.Foot, p.Foot + new Vector3(0, p.Height, 0)).Distance < p.Radius && Far(p.Foot, Feet) - p.Radius < .75f)
             {
                 // A trunk stops a wide cut. A thrust goes past it.
@@ -262,7 +262,7 @@ internal sealed class Hunter(ProjectGame game)
 
     private void Wound(float damage, Vector3 to)
     {
-        damage *= game.Ape.Fury > 0 ? 1.6f : game.Ape.Rage ? 1.25f : 1;
+        damage *= game.Rival?.Force ?? 1;
         Health -= damage; SinceHurt = 0; Shake = 2;
         game.Taken += damage;
         game.Cue("hurt", Eyes, 1);
@@ -273,7 +273,7 @@ internal sealed class Hunter(ProjectGame game)
     public void Bitten(float damage, Vector3 from) => Wound(damage, Unit(Flat(from - Feet)));
     public void Seized() { Go(Act.Held); _stabs = 0; Shake = 2; Guarding = false; game.Tell("Stab! [fire]", 90); }
     public void Freed(Vector3 way) { if (Act != Act.Held) return; Go(Act.Reel); _push = Scale(way, .16f); _dodge = 8; }
-    public void Shove(Vector3 by) => Feet = Land.Walk(Feet, by, .34f);
+    public void Shove(Vector3 by) => Feet = Ground.Walk(Feet, by, .34f);
 
     private void Struggle(PlayerCommand input)
     {
@@ -281,8 +281,7 @@ internal sealed class Hunter(ProjectGame game)
         if ((input.Pressed & Fire) != 0)
         {
             _stabs++; Ticks = 0;
-            game.Ape.Wound(Part.ForeR, 2.2f, game.Ape.Hand(true), "stab");
-            if (_stabs >= 5) game.Ape.Release(true);
+            game.Rival?.Stabbed(_stabs);
         }
         Settle();
     }

@@ -1,0 +1,37 @@
+using System.Numerics;
+
+namespace MantisProject;
+
+/// <summary>
+/// One step of a hunt: a story that waits. It does something, then yields what it waits for. A step must be able to
+/// start from nothing but <see cref="ProjectGame.Facts"/> and the place where the hunter stands, because a fall and a
+/// saved game both come back to the beginning of a step.
+/// </summary>
+internal sealed record Step(string Name, Func<ProjectGame, IEnumerable<Func<bool>>> Tell);
+
+/// <summary>A contract. The fact "hunt.ID" holds the name of its step, or its ending: killed, bound, settled.</summary>
+internal abstract class Hunt
+{
+    public abstract string Id { get; }
+    public abstract string Title { get; }
+    /// <summary>Where it begins.</summary>
+    public abstract Place Where { get; }
+    public abstract Step[] Steps { get; }
+    /// <summary>Whether it may begin now. By default as soon as somebody comes to its place.</summary>
+    public virtual bool Ready(ProjectGame w) => Exact.Far(w.Hunter.Feet, Where.At) < Where.Radius;
+    /// <summary>What it leaves in the world when a step ends in the middle: foes, traces.</summary>
+    public virtual void Clear(ProjectGame w) => w.Foes.Clear();
+    /// <summary>Every tick while it runs.</summary>
+    public virtual void Tick(ProjectGame w) { }
+    /// <summary>The blade has met a foe of this hunt. True if the hunt has dealt with it.</summary>
+    public virtual bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at) => false;
+    public virtual void Draw(ProjectGame w, Canvas canvas) { }
+    /// <summary>What a person with this much skill presses now. The hunts are tested with it.</summary>
+    public abstract Mantis.Game.PlayerCommand Guide(ProjectGame w, Mantis.Core.SeededRandom random, float skill);
+
+    /// <summary>All contracts. Add yours in one line. The first hunt, with the ape, still has its own rules in Game.cs.</summary>
+    public static readonly Hunt[] All =
+    [
+    ];
+    public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
+}
