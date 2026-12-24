@@ -43,11 +43,11 @@ internal sealed class ElderMotion(int seed)
     {
         _tick++; Bones.CopyTo(Before.AsSpan()); PlaceBefore = Place; bool jumped = !_started || Vector3.Distance(it.Feet, Place.At) > 1.5f; var moved = jumped ? default : (it.Feet - Place.At) * 60; Place = (it.Feet, it.Turned); if (jumped) PlaceBefore = Place;
         // A body that lies still costs nothing.
-        if (!jumped && moved == default && _fade >= 1 && _hit < .01f && it.Since > 90 && (it.Dead || it.Doing is "frozen" or "lying" or "cut" or "headless")) return;
+        if (!jumped && moved == default && _fade >= 1 && _hit < .01f && it.Since > (it.Dead ? 300 : 90) && (it.Dead || it.Doing is "frozen" or "lying" or "cut" or "headless")) return;
         _speed = jumped ? default : Vector3.Lerp(_speed, moved, .12f); _shove *= .90f; _hit *= .93f; Glow += ((it.Angry ? 1 : 0) - Glow) * .04f; float time = _tick / 60f; var speed = Vector3.TransformNormal(_speed, Matrix4x4.CreateRotationY(Place.Turn)); float flat = Sqrt(speed.X * speed.X + speed.Z * speed.Z);
-        bool flies = it.Doing is "fly" or "drop", lies = it.Dead || it.Doing is "dead" or "headless" or "cut" or "lying" or "frozen"; _run += ((flat > 2.9f && !flies && !lies ? Grain.Smooth(2.7f, 4.2f, flat) : 0) - _run) * .08f;
+        bool flies = it.Doing is "fly" or "drop", rises = it.Doing == "rise", lies = rises || it.Dead || it.Doing is "dead" or "headless" or "cut" or "lying" or "frozen"; _run += ((flat > 2.9f && !flies && !lies ? Grain.Smooth(2.7f, 4.2f, flat) : 0) - _run) * .08f;
         // ---- What the act asks for
-        _want.Calm(time + seed * 13.7f); if (!lies) { if (!flies) Walk(speed, flat); Arms(speed, flat); Gaze(it, jumped); } string? act = it.Phase != "none" ? it.Doing + "." + it.Phase : it.Dead ? "dead" : it.Doing; float t = it.Since / 60f; ElderActs.Play(_want, it.Dead ? "dead" : it.Doing, it.Phase, it.Share, t, time + seed * 5.1f, it.Target is { } target ? In(target) : null, speed, Vector3.TransformNormal(_fall, Matrix4x4.CreateRotationY(Place.Turn)));
+        _want.Calm(time + seed * 13.7f); if (!lies) { if (!flies) Walk(speed, flat); Arms(speed, flat); Gaze(it, jumped); } else if (rises) Gaze(it, jumped); string? act = it.Phase != "none" ? it.Doing + "." + it.Phase : it.Dead ? "dead" : it.Doing; float t = it.Since / 60f; ElderActs.Play(_want, it.Dead ? "dead" : it.Doing, it.Phase, it.Share, t, time + seed * 5.1f, it.Target is { } target ? In(target) : null, speed, Vector3.TransformNormal(_fall, Matrix4x4.CreateRotationY(Place.Turn)));
         // ---- Paddles stay where they stand
         if (!lies && !flies) Step(_feet, floor, jumped, .98f, .17f, flat, speed, 0); if (_run > .05f && !lies) Step(_hands, floor, jumped, 1.10f, .34f, flat, speed, 2); else for (int s = 0; s < Sides; s++) _hands[s] = (Outside(Out(Way(s)) * 1.1f), default, default, 0);
         if (!lies && !flies && it.Doing is not "asleep") for (int s = 0; s < Sides; s++) { var foot = In(_feet[s].At); float swing = _feet[s].Step > 0 ? Sin(PI * _feet[s].Step) : 0; _want.Feet[s] = new(foot, Vector3.UnitY, swing * (.07f + .06f * Math.Min(1, flat / 3))); }
@@ -57,8 +57,17 @@ internal sealed class ElderMotion(int seed)
         _want.Head = Head; for (int s = 0; s < Sides; s++) { _want.ArmLeft[s] = ArmLeft[s]; _want.EyeLeft[s] = EyeLeft[s]; if (EyeLeft[s] < .5f) _want.Lids[s] = .1f; }
         // ---- From one act to the next without a jump
         if (act != _was) { _from.Copy(_now); (_fade, _fadeFor, _was) = (0, ElderActs.Fade(it.Doing, it.Phase, it.Dead) * 60, act); } if (jumped) _fade = 1; _fade = Math.Min(1, _fade + 1 / Math.Max(1, _fadeFor)); if (_fade < 1) { _from.Time = _want.Time; _now.Mix(_from, _want, Soft(_fade)); } else _now.Copy(_want);
+        _now.Ground = flies || it.Doing is "climb" or "lying" or "frozen" ? float.NegativeInfinity : 0; _now.Board = rises || it.Doing == "cut";
         if (!_started) { ElderSkin.Rest.CopyTo(Bones, 0); _started = true; } _now.Solve(Bones); if (jumped) Bones.CopyTo(Before.AsSpan());
     }
+
+    /// <summary>It stands somewhere else than its rules thought, such as beside the table that it lay on. Nobody sees a difference.</summary>
+    public void Rebase(Vector3 feet)
+    {
+        var by = In(feet); _now.Move(-by); _from.Move(-by); Place = (feet, Place.Turn); PlaceBefore = Place; for (int s = 0; s < Sides; s++) _feet[s] = (Outside(_now.Feet[s].At), default, default, 0); _speed = default; _now.Solve(Bones); Bones.CopyTo(Before.AsSpan());
+    }
+    /// <summary>Which point of the resting barrel is at a place in the world: the angle around it from 0 to 1 as the skin counts it, and the height in metres above its lower end.</summary>
+    public Vector2 Rest(Vector3 at) { var p = Vector3.Transform(In(at) - new Vector3(0, Low, 0) - _now.Shift, Quaternion.Conjugate(_now.Lean)); float u = -Atan2(p.X, -p.Z) / Tau; return new(u - Floor(u), Math.Clamp(p.Y, .12f, High - Low - .12f)); }
 
     /// <summary>The turn that leans the Y axis toward a direction, by its length in radians.</summary>
     public static Quaternion Tilt(Vector3 way) { float a = Sqrt(way.X * way.X + way.Z * way.Z); return a < 1e-5f ? Quaternion.Identity : Quaternion.CreateFromAxisAngle(new(way.Z / a, 0, -way.X / a), a); }
