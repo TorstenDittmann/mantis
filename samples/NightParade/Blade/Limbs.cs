@@ -26,6 +26,8 @@ internal sealed class Limbs
     public float Wring;
     /// <summary>Where the shoulders are, and how far the body has turned with a blow, in radians. Positive turns to the left.</summary>
     public Vector3 Shoulders = new(0, -.235f, .10f); public float Twist;
+    /// <summary>From 0 for a left hand on the grip to 1 for one that has let go and hangs at the hip, out of sight.</summary>
+    public float Off;
 
     /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
     public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
@@ -43,10 +45,13 @@ internal sealed class Limbs
     public void Draw(Scene scene, in Carry carry, in Matrix4x4 eyes, bool near = true)
     {
         var sword = Sword(carry); Close(_right, sword, 0, false); Close(_left, sword, Below, true);
+        if (Off >= 1) { Add(scene, _right, eyes, false, near); Steel(scene, sword * eyes, near); return; }
         Add(scene, _right, eyes, false, near); Add(scene, _left, Mirror * eyes, true, near);
         Steel(scene, sword * eyes, near);
     }
-    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Id = "katana-" + name }); }
+    /// <summary>What only your own arms and sword are in, so that a light can be for them alone.</summary>
+    public const int Layer = 1 << 9;
+    public void Steel(Scene scene, in Matrix4x4 at, bool near) { Instance[] one = [new(at, new(Blood, Wet, Glow, 0))]; foreach (var (name, mesh) in Kit.Katana) scene.Batches.Add(new(mesh, one) { FirstPerson = near, Layers = near ? 1 | Layer : 1, Id = "katana-" + name }); }
 
     // The handle lies across the palm from the ball of the index finger to the heel, so a hand stands at a slant to it. Both thumbs point up the blade,
     // and the web beside them lies on its back.
@@ -55,6 +60,12 @@ internal sealed class Limbs
         Vector3 x = -new Vector3(sword.M11, sword.M12, sword.M13), y = new(sword.M21, sword.M22, sword.M23), z = new(sword.M31, sword.M32, sword.M33), o = sword.Translation + y * down; if (left) (x, y, z, o) = (-Flip(x), Flip(y), Flip(z), Flip(o));
         var g = left ? Lower : Higher; var back = x * g.Back.X + z * g.Back.Z; var fingers = x * g.Fingers.X + y * g.Fingers.Y + z * g.Fingers.Z; var turn = Facing(fingers, back); var at = o + back * g.Off - fingers * g.Reach;
         for (int i = 0; i < Curls.Size; i++) side.Curl[i] = g.Curl[i] + (i is > 0 and < 16 ? .05f * Wring : 0);
+        if (left && Off > 0)
+        {
+            // The fingers open first, then the hand falls away to the hip.
+            float open = Math.Clamp(Off * 2.5f, 0, 1), go = Off * Off * (3 - 2 * Off); var loose = Curls.Of("loose"); for (int i = 0; i < Curls.Size; i++) side.Curl[i] = float.Lerp(side.Curl[i], loose[i], open);
+            at = Vector3.Lerp(at, new(.34f, -.66f, -.12f), go) + new Vector3(.05f, 0, 0) * MathF.Sin(MathF.PI * go); turn = Quaternion.Slerp(turn, Facing(new(-.1f, -.75f, -.6f), new(1, 0, 0)), go);
+        }
         var (ts, tc) = MathF.SinCos(left ? -Twist : Twist); var shoulder = new Vector3(.195f * tc, 0, -.195f * ts) + (left ? Flip(Shoulders) : Shoulders); Bend(side, at, turn, shoulder);
     }
     /// <summary>How a hand lies on the grip, in the axes of the sword: X away from the palm, Y up the blade and Z the edge.</summary>
@@ -100,7 +111,7 @@ internal sealed class Limbs
     private void Add(Scene scene, Side side, in Matrix4x4 at, bool left, bool near)
     {
         var pose = side.Pose ??= Kit.Arm.CreatePose(SkinningMode.Gpu); pose.SetLocal(side.Bones); Instance[] one = [new(at, new(Stained, Wet, 0, left ? 1 : 0))];
-        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near }); }
+        for (int i = 0; i < pose.Meshes.Count; i++) { string part = Kit.Arm.Parts[i].Name; if (part == (left ? "beads" : "iron")) continue; scene.Batches.Add(new(pose.Meshes[i], one) { Id = "arm-" + part, FirstPerson = near, Layers = near ? 1 | Layer : 1 }); }
     }
 
     /// <summary>One open arm for the turntable, with its palm down and its fingers along -Z.</summary>

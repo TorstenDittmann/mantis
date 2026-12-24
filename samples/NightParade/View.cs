@@ -58,6 +58,7 @@ public sealed partial class ProjectGame
             }
             _land.Draw(_canvas, game);
             if (!studio) Lamp(feet, front, right, time);
+            if (!title && !studio && Air.Dark(game)) Arms.Light(_canvas, game, pose.Eye, right, up, front);
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
