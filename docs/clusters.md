@@ -87,4 +87,15 @@ Preparing the cliff with clusters takes 49 s and adds 29.6 MB to its file. The b
 
 Choosing what to load and draw took up to 13 ms of a frame on the way in and up to 45 ms in the first frame. Such a frame also copies up to 4 MiB. A camera that stands still costs about 0.1 ms.
 
-A graphics card has not been measured, and neither has a whole city. Until then, prefer ordinary levels unless a scan is much larger than what the camera sees of it.
+One run on a graphics card, an RTX 5050 laptop with a Core i7-13620H, at 1920 × 1080. It draws two copies of a computed rock wall of 1,537,600 triangles with the same lights (`-- --measure-dense 1920 1080`). Medians of the first of two rounds, with the part spent waiting for the graphics card in brackets:
+
+| | Every triangle | Ordinary levels | Clusters |
+| --- | ---: | ---: | ---: |
+| Far away, standing still | 3.3 (1.4) ms | 3.3 (0.8) ms | 1.4 (0.8) ms |
+| Coming in | 4.8 (2.6) ms | 8.9 (2.0) ms | 4.8 (2.0) ms |
+| Close up, standing still | 2.6 (1.7) ms | 2.9 (1.6) ms | 4.1 (2.1) ms |
+| Going back | 3.6 (2.7) ms | 3.5 (2.0) ms | 5.1 (2.2) ms |
+
+The second round agreed within 0.4 ms, apart from every triangle on the way back, which took 5.7 ms. In this run the ordinary levels finished their loads before each frame and the clusters loaded in the background, so the two do not compare fairly while the camera comes in. Choosing clusters took up to 9 ms in a frame that moves, and 22 to 208 ms in the first frame that needs them. The clusters used 47 MB, and their lists 52 MB more. The card ran below full speed, because the test pauses to stay near 60 frames per second.
+
+So a graphics card like this one draws a few million triangles easily, and clusters only pay off from far away. Close up they cost more than they save. Prefer ordinary levels. A whole city has not been compared yet.

@@ -1,6 +1,7 @@
 // Run the Scramble course on the CPU. Check foot, hand and hip contacts on stairs, a ramp, rubble, a ladder,
 // a mantle and a two-handed wheel that leaves reach, and check that no joint pops.
 // Usage: dotnet run tests/scramble-smoke.cs
+// CI headless: Check foot and hand contacts on stairs, rubble and a ladder
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Scramble/Game.csproj
 #:property PublishAot=false

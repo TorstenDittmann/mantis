@@ -48,6 +48,10 @@ dotnet run tests/hush-smoke.cs
 
 `rules.cs` sets up one situation after the other and checks what the rules above promise. `pilot.cs` lets sixteen different games run at once and prints how each went. `looks.cs` fails when play needs a shader that was not built behind the loading bar. `look.cs` takes pictures from any place in the house.
 
+## Showcase
+
+This game covers [SHOW-04](https://github.com/TorstenDittmann/mantis/issues/314) in place of The Workshop. Its [test](../../tests/hush-smoke.cs) checks that a room gets dark when its lamp goes out, 17 rules of the hunt, and that a browser replays the night to the last bit. Times on real hardware are open.
+
 ## How it works
 
 - [House.cs](House.cs) has the plan: walls, holes, rooms and stairs. [Mansion.cs](Mansion.cs) builds wallpaper, panelling, cornices, floors, curtains and the garden from it, and [Furnishing.cs](Furnishing.cs) places 74 models. [ASSETS.md](ASSETS.md) names their sources.

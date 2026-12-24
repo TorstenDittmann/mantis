@@ -2,6 +2,7 @@
 // the browser (WebGPU), and compare every pixel with one worked out from the level alone. A gap between two tiles, a
 // tile of another size or a blurred texel fails. A map saved by Tiled must look like the picture that Tiled drew of it.
 // Usage: dotnet run tests/canvas-smoke.cs -- [--out NEW_DIRECTORY]
+// CI motion: Compare a 2D canvas at many window sizes and Tiled's own picture across Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;

@@ -8,6 +8,7 @@
 // export must draw the mown lanes, and `mantis play --watch` must recompile an edited function, show it in the
 // running host and keep the last good frame after a compile error. Needs glslangValidator and naga for the edit.
 // Usage: dotnet run tests/picket-smoke.cs
+// CI input: Drive a game-owned loop with 35 remappable actions headless and in a window
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
