@@ -24,7 +24,7 @@ sealed class Dice(int seed) { private uint _s = (uint)seed * 2654435761u + 1; pu
 static class Form
 {
     /// <summary>Points for each unit.</summary>
-    public static int S = 512; public const float Pi = MathF.PI, Deep = .058f, None = -9;
+    public static int S = 512; public const float Pi = MathF.PI, Deep = .056f, Low = .062f, None = -9;
     public static Vector2 V(float x, float y) => new(x, y); public static Vector3 V(float x, float y, float z) => new(x, y, z); public static Vector2 Dir(float a) => new(MathF.Cos(a), MathF.Sin(a));
     public static float Mix(float a, float b, float t) => a + (b - a) * t; public static float Clamp(float x, float a = 0, float b = 1) => Math.Clamp(x, a, b); public static float Step(float a, float b, float x) { x = Clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); }
     public static float Max(float a, float b, float k) { if (k <= 0) return MathF.Max(a, b); float h = MathF.Max(k - MathF.Abs(a - b), 0) / k; return MathF.Max(a, b) + h * h * k * .25f; }
@@ -121,6 +121,8 @@ sealed class Wall
         Parallel.For(0, h, y => { int Y = y + f.Y0; if (Y < 0 || Y >= T) return; for (int x = 0; x < w; x++) { int X = x + f.X0, i = y * w + x; if (X < 0 || X >= W) continue; ref float o = ref Z[Y * W + X]; if (mask[i] == 0) { if (near[i] > .001f && o > -Deep) o = MathF.Max(-Deep - .003f, o - near[i] * 1.6f * MathF.Min(.016f, o + Deep + .003f)); continue; }
             float large = soft[i] / part[i], up = (large - low) * flat + (form[i] - large) * keep, room = Deep - level - .002f, knee = room * .45f; up = up > knee ? knee + (room - knee) * (1 - MathF.Exp(-(up - knee) / (room - knee) * .80f)) : up; float z = -Deep + level + up; o = MathF.Max(z, -Deep + .002f); if (paint > 0) Paint[Y * W + X] = paint; } });
     }
+    /// <summary>A drilled dot, as they wrote.</summary>
+    public void Dot(Vector2 at, float r, float deep) { for (int y = Math.Max(0, (int)((at.Y - r) * S)); y <= Math.Min(T - 1, (int)((at.Y + r) * S)); y++) for (int x = Math.Max(0, (int)((at.X - r) * S)); x <= Math.Min(W - 1, (int)((at.X + r) * S)); x++) { float l = V((x + .5f) / S - at.X, (y + .5f) / S - at.Y).Length() / r; if (l < 1) Z[y * W + x] = MathF.Min(Z[y * W + x], -Deep - deep * MathF.Sqrt(1 - l * l)); } }
     public static float[] Blur(float[] from, int w, int h, int r)
     {
         var a = from; for (int pass = 0; pass < 2; pass++) { var b = new float[a.Length]; var s = a; Parallel.For(0, h, y => { double sum = 0; for (int x = -r; x <= r; x++) sum += x >= 0 && x < w ? s[y * w + x] : 0; for (int x = 0; x < w; x++) { b[y * w + x] = (float)(sum / (2 * r + 1)); sum += (x + r + 1 < w ? s[y * w + x + r + 1] : 0) - (x - r >= 0 ? s[y * w + x - r] : 0); } });
@@ -199,7 +201,7 @@ sealed class Wall
     public void Save(string path, string name)
     {
         int pad = 64, brim = 16, w = W / 2 + 2 * pad, one = T + 2 * brim, h = one * 2; var slope = new byte[w * h * 4]; var data = new byte[w * h]; Parallel.For(0, h, j => { int y = Math.Clamp(T - 1 + brim - j % one, 0, T - 1), left = j / one * (W / 2) - pad; for (int i = 0; i < w; i++) { int x = Math.Clamp(left + i, 0, W - 1), o = (j * w + i) * 4; var n = Vector3.Normalize(new Vector3((At(x - 1, y) - At(x + 1, y)) * S / 2, (At(x, y - 1) - At(x, y + 1)) * S / 2, 1)); slope[o] = (byte)(n.X * 127.5f + 127.5f); slope[o + 1] = (byte)(n.Y * 127.5f + 127.5f); slope[o + 2] = (byte)(n.Z * 127.5f + 127.5f); slope[o + 3] = 255;
-            if ((i & 1) == 0 && (j & 1) == 0) { int q = (j / 2 * (w / 2) + i / 2) * 4; float u = x / (float)S, v = y / (float)S, z = (At(x, y) + At(x + 1, y) + At(x, y - 1) + At(x + 1, y - 1)) / 4; data[q] = (byte)Math.Clamp((1 + z / Deep) * 255 + .5f, 0, 255); data[q + 1] = (byte)(_open[y * W + x] * 255); data[q + 2] = (byte)(255 * Clamp(Paint[y * W + x] * Step(.02f, .07f, Rough(u * 13, v * 13, 120, 5) * .55f + Rough(u * 2.2f, v * 2.2f, 126, 2) * .5f + (.60f - _open[y * W + x]) * .55f - .03f))); data[q + 3] = 255; } } });
+            if ((i & 1) == 0 && (j & 1) == 0) { int q = (j / 2 * (w / 2) + i / 2) * 4; float u = x / (float)S, v = y / (float)S, z = (At(x, y) + At(x + 1, y) + At(x, y - 1) + At(x + 1, y - 1)) / 4; data[q] = (byte)Math.Clamp((1 + z / Low) * 255 + .5f, 0, 255); data[q + 1] = (byte)(_open[y * W + x] * 255); data[q + 2] = (byte)(255 * Clamp(Paint[y * W + x] * Step(.02f, .07f, Rough(u * 13, v * 13, 120, 5) * .55f + Rough(u * 2.2f, v * 2.2f, 126, 2) * .5f + (.60f - _open[y * W + x]) * .55f - .03f))); data[q + 3] = 255; } } });
         File.WriteAllBytes(path, Glb.Swatch(name, Png.Write(w, h, slope), Png.Write(w / 2, h / 2, data)));
     }
     /// <summary>
@@ -208,11 +210,11 @@ sealed class Wall
     public void Plane(Wall old) => Parallel.For(0, Z.Length, i => Z[i] = -Deep + .012f * Clamp((old.Z[i] + Deep) / Deep) + .10f * (old.Z[i] - MathF.Max(old.Z[Math.Max(0, i - S / 90)], -Deep)));
     public void Coarse()
     {
-        var soft = Blur(Z, W, T, Math.Max(1, S / 130)); Parallel.For(0, T, y => { for (int x = 0; x < W; x++)
+        var soft = Blur(Z, W, T, Math.Max(1, S / 190)); Parallel.For(0, T, y => { for (int x = 0; x < W; x++)
         {
-            float u = x / (float)S, v = y / (float)S, e = MathF.Min(v, 1 - v), calm = Step(0, .05f, e); int sx = (int)((u + calm * (Rough(u * 3, v * 3, 130, 2) * .075f + Rough(u * 14, v * 14, 131, 2) * .012f)) * S), sy = (int)((v + calm * (Rough(u * 3, v * 3, 140, 2) * .075f + Rough(u * 14, v * 14, 141, 2) * .012f) + (1 - calm) * Rough(u * 2, 0, 142, 2) * .02f) * S); float z = soft[Math.Clamp(sy, 0, T - 1) * W + Math.Clamp(sx, 0, W - 1)];
+            float u = x / (float)S, v = y / (float)S, e = MathF.Min(v, 1 - v), calm = Step(0, .05f, e); int sx = (int)((u + calm * (Rough(u * 3, v * 3, 130, 2) * .055f + Rough(u * 14, v * 14, 131, 2) * .010f)) * S), sy = (int)((v + calm * (Rough(u * 3, v * 3, 140, 2) * .055f + Rough(u * 14, v * 14, 141, 2) * .010f) + (1 - calm) * Rough(u * 2, 0, 142, 2) * .02f) * S); float z = soft[Math.Clamp(sy, 0, T - 1) * W + Math.Clamp(sx, 0, W - 1)];
             _rest[y * W + x] = MathF.Min(z, e < .05f ? -.004f : -.014f);
-        } }); Array.Copy(_rest, Z, Z.Length); Strokes(.0085f, .034f, .085f, .0085f, 1, 3.2f, 0, 160);
+        } }); Array.Copy(_rest, Z, Z.Length); Strokes(.0100f, .04f, .10f, .0055f, 1, 2.6f, 0, 160);
     }
     private readonly float[] _rest;
 }
@@ -387,7 +389,7 @@ static class Scenes
     {
         if (w.Copy) { var old = new Wall(false); Raising(old); w.Plane(old); Mock(w); return; }
         Frame(w); var dice = new Dice(11); const float G = .092f;
-        void One(Vector2 at, float size, Figure.Pose pose, float level, int seed, bool flip = false, float paint = .75f) { float m = size * 1.05f; var f = new Layer(at.X - m, MathF.Max(0, at.Y - size * .75f), at.X + m, MathF.Min(1, at.Y + size * 1.25f)); Figure.Elder(f, at, size, pose, new Dice(seed), flip); w.Press(f, level, paint: paint); }
+        void One(Vector2 at, float size, Figure.Pose pose, float level, int seed, bool flip = false, float paint = .75f) { float m = size * 1.05f; var f = new Layer(at.X - m, MathF.Max(0, at.Y - size * .75f), at.X + m, MathF.Min(1, at.Y + size * 1.25f)); Figure.Elder(f, at, size, pose, new Dice(seed), flip); w.Press(f, level, .20f, 1.15f, paint: paint); }
         Ground(w, G);
         // Far away and low: hills with groves, a line of others that drag stones, and the stars of that age above.
         var far = new Layer(.36f, .05f, 7.66f, .95f); far.Put(V(.36f, .05f), V(7.66f, .6f), 0, (x, y) => { float top = G + .13f + Rough(x * 1.3f, 3, 95, 3) * .34f, d = top - y; return d < 0 ? None : .010f * MathF.Min(1, d / .012f) + .0035f * Cut(MathF.IEEERemainder(d / .030f + Rough(x * 4, d * 9, 96) * .8f, 1), .16f); }); w.Press(far, .003f, .5f, .9f, 0);
@@ -407,6 +409,8 @@ static class Scenes
             [(Curve(8, V(3.95f, .38f, .05f), V(3.74f, .50f, .06f), V(3.70f, .66f, .10f), V(3.80f, .79f, .16f), V(3.92f, .80f, .19f)), .085f, .040f), (Curve(8, V(4.48f, .36f, .05f), V(4.74f, .46f, .06f), V(4.79f, .66f, .10f), V(4.70f, .83f, .16f), V(4.56f, .87f, .18f)), .080f, .036f), (Curve(8, V(4.20f, .45f, .05f), V(4.17f, .56f, .12f), V(4.14f, .66f, .20f)), .095f, .055f), (Curve(8, V(3.75f, .14f, 0), V(3.58f, .12f, .01f), V(3.44f, .11f, 0)), .075f, .024f), (Curve(8, V(4.72f, .13f, 0), V(4.90f, .12f, .01f), V(5.04f, .10f, 0)), .07f, .02f)], new Dice(5), V(2.86f, .78f)); w.Press(beast, .008f, .26f, .85f, .016f, .8f);
         // Three who measure, one behind the other, and one of them opened.
         One(V(5.86f, G + .012f), .64f, new() { Turn = .5f, Lean = .02f, Wings = 0, Arms = [new(-1.4f, V(-.32f, .66f, .05f), .2f), new(.8f, V(.26f, .30f, .16f), -.14f)] }, .012f, 25, true); One(V(5.56f, G), .68f, new() { Turn = .2f, Lean = .04f, Section = true, Arms = [new(-1.9f, V(-.38f, .58f, 0), .16f), new(-.8f, V(-.30f, .34f, .15f), .15f), new(1.6f, V(.36f, .70f, .05f), -.2f)] }, .021f, 24); One(V(5.22f, G - .01f), .72f, new() { Turn = -.1f, Lean = .06f, Tilt = .1f, Wings = .12f, Arms = [new(-1.8f, V(-.40f, .70f, .02f), .2f, .9f, .5f), new(-.6f, V(-.34f, .44f, .18f), .16f), new(.5f, V(.20f, .27f, .2f), -.16f), new(1.8f, V(.34f, .50f, 0), -.2f)] }, .029f, 23);
+        // Names and numbers stand beside whoever they belong to.
+        foreach (var (x, y, rows, seed) in ((float, float, int, int)[])[(2.14f, .87f, 3, 1), (3.30f, .16f, 2, 2), (5.36f, .84f, 3, 3), (6.10f, .60f, 5, 4), (1.28f, .60f, 2, 5), (.46f, .84f, 3, 6)]) for (int i = 0; i < rows; i++) for (int j = 0; j < 3; j++) if (Hash(i + seed * 9, j, 13) < .66f) w.Dot(V(x + j * .030f, y - i * .034f), .0085f, .012f);
         // The city as it was going to be, and two who come down to it.
         for (int row = 0; row < 3; row++) { var city = new Layer(6.0f, .05f, 7.7f, .99f); int n = 7 - row; for (int i = 0; i < n; i++) { float x = 6.32f + (i + .5f + dice.In(-.15f, .15f)) * 1.28f / n, t = 1 - MathF.Abs((x - 7.0f) / .75f) * .55f; Thing.Tower(city, x, G + .07f * (2 - row) * .5f, dice.In(.13f, .20f) * (1 + row * .10f), dice.In(.8f, 1.1f) * t * (.56f - row * .15f), (i * 3 + row * 2) % 5, 0, dice); } w.Press(city, .004f + row * .010f, .30f, .8f, .006f, .6f); }
         One(V(6.42f, .60f), .34f, new() { Turn = .2f, Lean = -.9f, Swims = true, Wings = .8f, Arms = [new(-.6f, V(-.24f, .36f, .15f), .15f), new(.6f, V(.22f, .34f, .15f), -.15f)] }, .020f, 31); One(V(7.56f, .66f), .28f, new() { Turn = .1f, Lean = .8f, Swims = true, Wings = .8f, Arms = [new(-.6f, V(-.24f, .36f, .15f), .15f), new(.6f, V(.22f, .34f, .15f), -.15f)] }, .016f, 32);
@@ -414,7 +418,7 @@ static class Scenes
     /// <summary>The same picture, made by the one who had to lift. It stands where the master stood and has given itself his shape, and those who carry the stone have lost something.</summary>
     private static void Mock(Wall w)
     {
-        Frame(w); var dice = new Dice(77); const float G = .092f; void One(Vector2 at, float size, Figure.Pose pose, float level, bool flip = false) { float m = size * 1.05f; var f = new Layer(at.X - m, MathF.Max(0, at.Y - size * .75f), at.X + m, MathF.Min(1, at.Y + size * 1.25f)); Figure.Elder(f, at, size, pose, new Dice(5), flip); w.Press(f, level, .3f, .8f, .02f); } Ground(w, G);
+        Frame(w); var dice = new Dice(77); const float G = .092f; void One(Vector2 at, float size, Figure.Pose pose, float level, bool flip = false) { float m = size * 1.05f; var f = new Layer(at.X - m, MathF.Max(0, at.Y - size * .75f), at.X + m, MathF.Min(1, at.Y + size * 1.25f)); Figure.Elder(f, at, size, pose, new Dice(5), flip); w.Press(f, level, .24f, 1.3f, .03f); } Ground(w, G);
         // Trees that bear hands, all of them the same tree.
         foreach (float x in (float[])[.62f, 1.06f, 1.94f]) { var f = new Layer(.36f, .05f, 2.4f, .97f); f.Turned(V(x, G, 0), .44f, .05f, .08f, t => .040f - .012f * t, (t, a) => .010f * MathF.Cos(t * 40)); for (int i = 0; i < 6; i++) { float a = Pi / 2 + (i - 2.5f) * .62f; var arm = Curl(V(x - .02f, G + .42f, .02f), a, .20f, (i - 2.5f) * -.3f, 8); f.Tube(arm, .020f, .012f, .01f); for (int j = 0; j < 5; j++) f.Tube(Curl(arm[^1], a + (j - 2) * .5f, .11f, (j - 2) * 1.1f, 9), .010f, .004f, .004f); } w.Press(f, .020f, .3f, .8f, .02f); }
         // Angles and spirals in fives, which do not close.

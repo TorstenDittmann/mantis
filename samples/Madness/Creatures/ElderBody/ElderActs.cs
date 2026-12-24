@@ -5,14 +5,14 @@ using static MantisProject.Elderly;
 namespace MantisProject;
 
 /// <summary>
-/// The acts of an Old One, drawn over a body that already stands, walks and looks around. Outside a fight: "frozen", "lying", "cut", "thaw", "stand",
+/// The acts of an Old One, drawn over a body that already stands, walks and looks around. Outside a fight: "frozen", "lying", "cut", "rise", "thaw", "stand",
 /// "listen", "pipe", "examine", "prowl", "shadow", "tear", "grab", "carve", "recoil", "retreat", "warm", "mourn", "fly", "dead" and "headless". In a
 /// fight: "lash", "grasp", "slam", "throw", "rush", "spread", "climb" and "drop".
 /// </summary>
 internal static class ElderActs
 {
     /// <summary>Seconds that it takes to go over into an act.</summary>
-    public static float Fade(string? act, string phase, bool dead) => dead ? .22f : phase switch { "strike" => .05f, "windup" => .16f, "recover" => .20f, _ => act switch { "recoil" => .10f, "thaw" => .3f, "listen" or "stand" => .8f, "fly" or "tear" or "grab" => .35f, "frozen" or "cut" or "lying" or "headless" => .01f, _ => .5f } };
+    public static float Fade(string? act, string phase, bool dead) => dead ? .22f : phase switch { "strike" => .05f, "windup" => .16f, "recover" => .20f, _ => act switch { "recoil" => .10f, "thaw" => .3f, "rise" => .2f, "jink" => .07f, "listen" or "stand" => .8f, "fly" or "tear" or "grab" => .35f, "frozen" or "cut" or "lying" or "headless" => .01f, _ => .5f } };
 
     private static float Soft(float t) => Grain.Smooth(0, 1, t);
     private static float Soft(float a, float b, float t) => Grain.Smooth(a, b, t);
@@ -45,7 +45,8 @@ internal static class ElderActs
             case "frozen": p.Asleep(); break;
             case "lying": { p.Asleep(); var on = -Vector3.UnitZ; p.Lean = ElderMotion.Tilt(on * (PI / 2)) * Quaternion.CreateFromAxisAngle(Up, .63f); p.Shift = new Vector3(0, .46f - Low, 0) - on * .85f; p.Stand(); var bind = new ElderPose().Asleep(); for (int s = 0; s < Sides; s++) { var turn = p.Lean; Vector3 T(Vector3 v) => Vector3.Transform(v - new Vector3(0, Low - .18f, 0), turn) + new Vector3(0, Low, 0) + p.Shift; p.Arms[s] = bind.Arms[s] with { Wrist = T(bind.Arms[s].Wrist), Bow = Vector3.Transform(bind.Arms[s].Bow, turn) }; p.Feet[s] = new(T(bind.Feet[s].At), Vector3.Transform(bind.Feet[s].Up, turn), 0); p.Gaze[s] = Vector3.Transform(bind.Gaze[s], turn); } break; }
             case "cut": Lie(-Vector3.UnitZ, 1.0f, .63f); break;
-            case "dead": Lie(fall.LengthSquared() > .01f ? fall : -Vector3.UnitZ, 0, 0); break;
+            case "dead": Die(p, t, time, () => Lie(fall.LengthSquared() > .01f ? fall : -Vector3.UnitZ, 0, 0)); break;
+            case "rise": Rise(p, t, time, () => Lie(-Vector3.UnitZ, 1.0f, .63f)); break;
             case "headless": Lie(-Vector3.UnitZ, 0, .4f); p.Head = 0; break;
             case "thaw":
             {
@@ -70,7 +71,15 @@ internal static class ElderActs
             case "carve": { int a = Near(to, 0), b = Near(to, 1); var at = to + new Vector3(.12f * Sin(time * .9f), .16f * Sin(time * .63f), .12f * Cos(time * .9f)); Reach(a, at, .12f, .55f + .1f * Sin(time * 14)); Reach(b, to - Up * .35f, .7f, -.1f); p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .08f) * p.Lean); break; }
             case "warm": { int a = Near(to, 0), b = Near(to, 1); Reach(a, to + Up * .3f, .85f, .55f + .08f * Sin(time * 2), 1, .2f, 1.15f); Reach(b, to - Up * .1f, .85f, .55f + .08f * Sin(time * 2 + 1), 1, .2f, 1.15f); p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .14f) * p.Lean); break; }
             case "mourn": p.Shift.Y -= .14f; p.Bend += new Vector2(way.Z, -way.X) * -.35f; p.Nod += new Vector2(way.Z, -way.X) * -.5f; p.Points -= .35f; p.Pipes = -.2f; p.Stand(); for (int s = 0; s < Sides; s++) { p.Arms[s] = p.Arms[s] with { Wrist = p.Shoulder(s) + Out(Way(s)) * .10f - Up * .30f, Splay = .15f, Curl = .35f, Stir = .3f }; p.Lids[s] *= .5f; } Reach(Near(to, 0), to, .8f, .25f + .05f * Sin(time), .9f, .1f, 1.2f); break;
-            case "recoil": { float back = Soft(0, .12f, t) * (1 - .6f * Soft(.5f, 1.3f, t)); p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * -.42f * back) * p.Lean); p.Points -= .5f * back; p.Pipes += .8f * back; p.Bells += back; p.Stand(); for (int r = 0; r < 3; r++) { int s = Near(to, r); Reach(s, Vector3.Lerp(p.Shoulder(s), new Vector3(0, 2.1f, 0) + way * .75f, .85f), .9f, .2f, back, .3f); } for (int s = 0; s < Sides; s++) p.Lids[s] *= 1 - .75f * back; break; }
+            case "recoil":
+            {
+                // The blow folds it over the place where it struck, then it sways back and forth and one arm feels for the wound.
+                var push = fall.LengthSquared() > .01f ? Flat(fall) : -way; float snap = Soft(0, .07f, t) * Exp(-3.2f * t), swing = Exp(-2.4f * t) * Sin(t * 9.5f), holds = Soft(.18f, .42f, t) * (1 - Soft(1.0f, 1.5f, t));
+                p.Bend += new Vector2(-push.Z, push.X) * -.95f * snap + new Vector2(push.Z, -push.X) * .30f * swing; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(push * (.30f * snap + .24f * swing)) * p.Lean); p.Shift += push * .16f * snap - Up * (.17f * snap + .07f * holds); p.Long *= 1 - .07f * snap; p.Points += .8f * snap - .5f * holds; p.Pipes += 1.0f * snap; p.Bells += snap; p.Depth = 1 + 2 * holds; p.Stand(); int hurt = Near(-push, 0);
+                for (int s = 0; s < Sides; s++) { var o = Out(Way(s)); float late = Soft(.02f * s, .10f + .02f * s, t) * Exp(-2.6f * t); Reach(s, p.Shoulder(s) + o * .55f - push * .45f + Up * (.25f + .15f * Sin(t * 13 + s)), 1, -.35f, late, .25f, 1.15f); p.Lids[s] *= 1 - .85f * snap; } Reach(hurt, p.On(-push * .47f + Up * 1.25f).At, .55f, .95f, holds, -.05f); break;
+            }
+            case "shield": { p.Shift.Y -= .08f; p.Points -= .35f; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .12f) * p.Lean); p.Stand(); for (int s = 0; s < Sides; s++) { var o = Out(Way(s)); Reach(s, new Vector3(0, 2.30f, 0) + o * .36f + way * .10f + Vector3.Cross(o, Up) * .16f, .85f, .75f, .97f, .30f, 1.05f); p.Lids[s] *= .45f; p.Stalk[s] = .3f; } break; }
+            case "jink": { float flat = Sqrt(speed.X * speed.X + speed.Z * speed.Z); var go = flat > .1f ? new Vector3(speed.X, 0, speed.Z) / flat : default; float dip = Soft(0, .08f, t); p.Shift.Y -= .20f * dip; p.Long *= 1 - .06f * dip; p.Lean = Quaternion.Normalize(ElderMotion.Tilt(go * .38f * dip) * p.Lean); p.Bend += new Vector2(go.Z, -go.X) * -.45f * dip; p.Points -= .4f * dip; p.Stand(); for (int s = 0; s < Sides; s++) Reach(s, p.Shoulder(s) + Out(Way(s)) * .35f - go * .60f, .2f, .15f, dip, .1f, 1.1f); break; }
             case "retreat": for (int r = 0; r < 2; r++) { int s = Near(to, r); Reach(s, p.Shoulder(s) + way * .55f + Up * .45f, .95f, .05f, .9f, .25f); } break;
             case "fly" or "drop": Fly(p, time, speed, act == "drop"); break;
             // ---- Moves of a fight. The windup tells the player what comes, from far away.
@@ -99,6 +108,42 @@ internal static class ElderActs
                 float open = phase == "windup" ? .85f * Soft(share) : phase == "strike" ? 1 : 1 - Soft(share), beat = phase == "strike" ? Sin(share * Tau) : 0; p.Long = 1.05f; p.Points += 1.3f; p.Pipes = .8f * open; p.Bells = open; for (int s = 0; s < Sides; s++) { float side = Vector3.Dot(Out(Way(s) + PI / Sides), way); p.Wings[s] = new(open, side * -.0f + beat * .55f * (s % 2 == 0 ? 1 : -1), .10f + .25f * beat, .35f + .35f * beat, .10f * beat); Reach(s, p.Shoulder(s) + Out(Way(s)) * .7f + Up * .3f, 1, -.3f, open, .2f, 1.1f); } break;
             }
             case "climb": { p.Lean = Quaternion.Normalize(ElderMotion.Tilt(way * .30f) * p.Lean); p.Stand(); for (int s = 0; s < Sides; s++) { float step = Sin(time * 5 + s * 2.5f); Reach(s, p.Shoulder(s) + way * .62f + Out(Way(s)) * .35f + Up * (.55f + .4f * step), .9f, .4f, .95f, .1f, 1.15f); } break; }
+        }
+    }
+
+    /// <summary>How long "rise" takes in seconds, and how far behind the table it then stands.</summary>
+    public const float Rising = 11.5f, Behind = 1.45f;
+    /// <summary>
+    /// It wakes on a table that is a metre high and gets up. A finger, a breath, one eye. The hands find the edges and push, slip once, and push again.
+    /// Its legs come down one by one behind the table, and it stands there, swaying, far too tall for the tent.
+    /// </summary>
+    private static void Rise(ElderPose p, float t, float time, Action lie)
+    {
+        var stand = new ElderPose(); stand.Copy(p); stand.Stand(); lie(); var laid = new ElderPose(); laid.Copy(p); var gaze = (Vector3[])stand.Gaze.Clone();
+        float breath = Soft(1.4f, 3.2f, t), plant = Soft(3.6f, 4.7f, t), first = Soft(4.9f, 6.0f, t), slips = Soft(6.05f, 6.28f, t), again = Soft(7.0f, 9.0f, t), effort = (Soft(4.7f, 5.2f, t) - Soft(6.0f, 6.2f, t) + Soft(6.9f, 7.3f, t) - Soft(8.7f, 9.2f, t));
+        float up = .36f * first - .20f * slips + .84f * again + .006f * effort * Sin(time * 37) + .004f * effort * Sin(time * 23), slide = Soft(6.5f, 8.7f, t), awake = Soft(9.0f, 10.8f, t); var behind = new Vector3(0, 0, Behind);
+        p.Lean = Quaternion.Slerp(laid.Lean, stand.Lean, up); float sway = Soft(8.4f, 9.2f, t) * Exp(-.9f * Math.Max(0, t - 9)); p.Lean = Quaternion.Normalize(ElderMotion.Tilt(new Vector3(Sin(time * 2.3f) * .10f, 0, Cos(time * 1.9f) * .14f) * sway) * p.Lean);
+        p.Shift = Vector3.Lerp(laid.Shift, stand.Shift + behind, slide) + Up * (.10f * Sin(PI * slide) - .05f * slips * (1 - again)) - Up * .16f * Soft(8.2f, 8.8f, t) * (1 - Soft(8.8f, 10.2f, t)); p.Bend = new Vector2(1, 0) * (.40f * effort * (1 - again * .6f) + .30f * again * (1 - awake)); p.Depth = 3.2f * breath * (1 - .5f * awake) + .4f * awake; p.Breath = time * (.22f + .25f * effort) % 1; p.Long = 1 + .05f * effort; p.Time = time;
+        p.Nod = Vector2.Lerp(laid.Nod, stand.Nod, awake) + new Vector2(.45f * again * (1 - awake), .12f * Sin(time * 11) * Soft(9.4f, 9.7f, t) * (1 - Soft(10.1f, 10.6f, t))); p.Points = float.Lerp(laid.Points, stand.Points, awake) - .3f * effort + .9f * Soft(10.2f, 11, t); p.Pipes = float.Lerp(laid.Pipes, .55f, effort) * (1 - awake) + stand.Pipes * awake; p.Bells = .8f * effort; p.Stand();
+        for (int s = 0; s < Sides; s++)
+        {
+            // One finger first. Then the hands go to the edges of the table, and leave them again when the legs carry it.
+            var o = Vector3.Transform(Out(Way(s)), laid.Lean); float side = Abs(o.X) < .25f ? (s % 2 == 0 ? 1 : -1) * .5f : Sign(o.X), twitch = s == 1 ? Soft(.5f, .8f, t) * (1 - Soft(3, 3.6f, t)) : Soft(1.8f + s * .3f, 2.3f + s * .3f, t) * (1 - plant), leave = Soft(8.3f + s * .22f, 9.4f + s * .22f, t); var hand = laid.Arms[s] with { Curl = .10f + 1.1f * twitch * Max(0, Sin(time * (s == 1 ? 5.5f : 8) + s)), Stir = .05f + .5f * twitch };
+            var edge = new Vector3(side * .46f, 1.135f + .03f * effort * Sin(time * 29 + s), -.35f + .42f * (s % 3) + .25f * slide); var push = new Limb(edge, new(side * .30f, .22f, 0), .95f, .10f + .12f * effort, 1.05f, .10f); var free = stand.Arms[s] with { Wrist = p.Shoulder(s) + (stand.Arms[s].Wrist - stand.Shoulder(s)) }; p.Arms[s] = Limb.Lerp(Limb.Lerp(hand, push, Soft(3.6f + s * .16f, 4.5f + s * .16f, t)), free, leave);
+            float down = Soft(6.3f + s * .34f, 7.3f + s * .34f, t); var foot = Fin.Lerp(laid.Feet[s], new Fin(stand.Feet[s].At + behind, Up, 0), down); foot.At += Up * .22f * Sin(PI * down); if (down <= 0) foot.At += Up * .05f * breath * Max(0, Sin(time * 3.1f + s * 2)) ; p.Feet[s] = foot;
+            float open = s == 0 ? Soft(2.7f, 3.5f, t) : Soft(5.2f + s * .7f, 5.7f + s * .7f, t); p.Lids[s] = float.Lerp(laid.Lids[s], stand.Lids[s], open) * (1 - .8f * slips * (1 - Soft(6.4f, 6.8f, t))); p.Stalk[s] = float.Lerp(.35f, stand.Stalk[s], open); p.Gaze[s] = Vector3.Normalize(Vector3.Lerp(laid.Gaze[s], gaze[s], open) + new Vector3(0, 1e-4f, 0));
+        }
+    }
+
+    /// <summary>Every arm flies up, the legs give way, and six feet of muscle fall like a tree. The eyes go out one after another.</summary>
+    private static void Die(ElderPose p, float t, float time, Action lie)
+    {
+        var stand = new ElderPose(); stand.Copy(p); stand.Stand(); lie(); var laid = new ElderPose(); laid.Copy(p); float f = Math.Clamp((t - .32f) / .80f, 0, 1), e = f * f, after = t - 1.12f; if (after > 0) e -= .055f * Exp(-5 * after) * Abs(Sin(after * 13)); float fling = Soft(0, .12f, t) * (1 - Soft(.45f, 1.0f, t)), buckle = Soft(.15f, .55f, t) * (1 - e);
+        p.Mix(stand, laid, e); p.Shift -= Up * .20f * buckle; p.Pipes = float.Lerp(1.1f * fling, laid.Pipes, Soft(1.0f, 2.2f, t)); p.Bells = float.Lerp(fling, .15f, Soft(1.0f, 2.2f, t)); p.Points = float.Lerp(stand.Points + 1.2f * fling, laid.Points, Soft(.8f, 1.7f, t)); p.Depth = Exp(-1.4f * t) * 2; p.Time = time; p.Stand();
+        for (int s = 0; s < Sides; s++)
+        {
+            float late = Soft(.75f + .06f * s, 1.55f + .10f * s, t); var o = Vector3.Transform(Out(Way(s)), p.Lean); var up = new Limb(p.Shoulder(s) + o * .42f + Up * (.42f + .10f * Sin(t * 23 + s)), Up * .2f, 1, -.45f, 1.2f, 1); p.Arms[s] = Limb.Lerp(Limb.Lerp(stand.Arms[s] with { Wrist = p.Shoulder(s) + stand.Arms[s].Wrist - stand.Shoulder(s) }, up, Soft(0, .14f, t)), laid.Arms[s], late); p.Arms[s].Stir = .9f * (1 - Soft(1.2f, 3.4f, t)) + .02f;
+            float twitch = Soft(2.3f + .37f * s, 2.45f + .37f * s, t) * (1 - Soft(2.6f + .37f * s, 2.95f + .37f * s, t)); p.Arms[s].Curl += .75f * twitch; p.Lids[s] = float.Lerp(stand.Lids[s], laid.Lids[s], Soft(1.3f + .42f * s, 1.9f + .42f * s, t)); p.Stalk[s] = float.Lerp(.9f, laid.Stalk[s], Soft(1, 2.4f, t));
         }
     }
 

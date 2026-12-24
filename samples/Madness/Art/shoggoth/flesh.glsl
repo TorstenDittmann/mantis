@@ -43,6 +43,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Vessels under the skin of the bigger bubbles.
     vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 7. + f.id.xy * 20., .13), .55 * vessels(on2 * 19. + f.id.yz * 20., .15)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.)) * (own);
     s.baseColor = mix(s.baseColor, vec3(.050, .012, .014), vein * .6); glow *= 1. - .7 * vein; s.baseColor *= .30 + .55 * noise2(q.yz * 5. + q.x * 3.);
+    // One looks into the middle of it, and there is nothing there but black and what looks back.
+    float abyss = front * (1. - smoothstep(.10, .92, i.uv.x + .35 * (noise2(q.xy * 1.1 + q.z) - .5)));  s.baseColor *= 1. - .76 * abyss * (1. - .5 * look.w); glow *= 1. - .5 * abyss * crease;
     s.occlusion = open; s.baseColor *= mix(.45, 1., open); s.normal = bump;
     // An eye. It opens, looks for you, and is gone.
     float eye = inside * step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
@@ -65,6 +67,22 @@ void surface(inout Surface s, SurfaceInput i) {
         float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 1.6 + ball * .05) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
         // A bright, wet edge where the lid ends.
         glow += green * .05 * look.y * smoothstep(.09, 0., abs(off - lid)) * wake;
+    }
+    // A mouth. It has no use for it. It opens because something that it ate once had one.
+    float gape = smoothstep(.35, .75, f.age) * own * inside * (1. - step(f.id.y, look.x)) * smoothstep(.06, .08, r / size1) * smoothstep(.30, .23, r / size1) * step(fract(f.id.z * 3.3), .30);
+    if (gape > .02) {
+        vec3 to = normalize(n + (hash33(f.id.zxy * 50.) - .5) * .9), u = normalize(cross(to, f.id - .5)), w = cross(u, to); vec2 at = vec2(dot(dir, u), dot(dir, w)); float up2 = dot(dir, to), turn = atan(at.y, at.x);
+        vec2 wide = vec2(.30 + .20 * gape, .04 + .38 * gape) * (1. + .10 * (noise2(vec2(turn * 2.2, f.id.x * 40.)) - .5)); float m = length(at / wide), fold = noise2(vec2(turn * 13., f.id.y * 30.)), bite = m + .10 * (fold - .5);
+        if (up2 > 0. && bite < 1.45) {
+            float lip = smoothstep(1.45, 1.05, bite), hole = smoothstep(1.02, .92, bite), many = 15. + floor(f.id.x * 9.), part = turn / 6.2832 * many, which = floor(part), long2 = .22 + .34 * hash21(vec2(which, f.id.z * 91.)), across = abs(fract(part) - .5) * 2.;
+            // Teeth stand on the inside of the lips, point to the middle, and no two are alike.
+            float from = 1. - m, tooth = hole * smoothstep(.10, -.06, across - (1. - from / long2) * .85) * step(from, long2) * step(.16, hash21(vec2(which + 4., f.id.y * 77.)));
+            // The throat goes down in rings, wet and dark.
+            float deep = clamp(from, 0., 1.), ring = noise2(vec2(deep * 9. - i.time * .7, turn * 1.5)); vec3 gullet = mix(vec3(.075, .016, .014), vec3(.010, .004, .004), smoothstep(.0, .65, deep)) * (.6 + .8 * ring);
+            vec3 bone = mix(vec3(.30, .26, .15), vec3(.10, .06, .03), smoothstep(.45, .0, from / long2)) * (.7 + .5 * across);
+            vec3 rimmed = mix(s.baseColor, vec3(.060, .020, .021) * (.5 + fold), lip * .75 * (1. - hole)); s.baseColor = mix(rimmed, mix(gullet, bone, tooth), hole); glow *= 1. - hole; s.metallic *= 1. - lip; s.roughness = mix(s.roughness, mix(.10, .28, tooth), hole);
+            vec3 out2 = normalize(u * at.x + w * at.y); s.normal = normalize(s.normal + lip * (1. - hole) * out2 * .3 * gape * sign(bite - 1.2) + u * (fold - .5) * lip * .7 * (1. - hole) - hole * (1. - tooth) * out2 * 1.2 + tooth * (u * (fract(part) - .5) * 1.1)); s.occlusion = mix(s.occlusion, mix(.25, .9, tooth), hole); wave *= 1. - hole;
+        }
     }
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
 }
