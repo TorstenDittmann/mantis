@@ -17,7 +17,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     public override bool EscapePauses => true;
     public override string BindingId => "mantis.madness";
     public override bool Fullscreen => _world.Settings.Full;
-    public override bool IsComplete => _journey.Closed || _journey.Phase == Phase.Over && _journey.Age > 300;
+    public override bool IsComplete => _journey.Closed || _journey.Phase == Phase.Over && _journey.Gone(1) > Journey.Ends;
     public override Replay<PlayerCommand> CommandReplay => Tape.Value;
     public GameProfile Profile => _journey.Profile;
 
@@ -88,6 +88,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         if (Studio.Showing is { } thing) return Show.Draw(thing, (float)TickAt(blend), aspect);
         if (Studio.Page is { } pages) { (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, new(pages[0], pages[^1], (float)TickAt(blend) / 60)); return _table; }
+        if (_journey.Phase == Phase.Over)
+        {
+            // The last page, and what becomes of the book.
+            float gone = _journey.Gone(blend), shut = gone - Journey.Shuts; var (last, _) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).End(_table, aspect, (float)TickAt(blend) / 60, last, gone, shut);
+            (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - 5) / 1.2f, 0, 1))); return _table;
+        }
         if (_journey.Phase is Phase.Title or Phase.Page)
         {
             // The chapter loads while its page is being read.
@@ -109,7 +115,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         }
         if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
         _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
-        float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Over => 1, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
+        float age = (_journey.Age - 1 + blend) / 60, dark = _world.Role is Shut ? 1 : _journey.Phase switch { Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark, blend);
         Studio.Count(scene); return scene;

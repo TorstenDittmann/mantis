@@ -148,5 +148,21 @@
  "c12.names.3": { "how": "very low, after a long silence, ashamed", "says": "Lay it back." },
  "c04.head": { "how": "absorbed, quick, very low deep man's voice, already bent over his work, close", "says": "Now the head. Hold it over the head." },
  "c04.wing": { "how": "slow, very low deep man's voice, close, the quiet delight of a finder", "says": "There, in the furrow. Something is folded in there." },
- "c04.under": { "how": "very low deep man's voice, almost to himself, a little out of breath, close", "says": "Get down. I want to see what it's lying on." }
+ "c04.under": { "how": "very low deep man's voice, almost to himself, a little out of breath, close", "says": "Get down. I want to see what it's lying on." },
+ "c14.pit": { "how": "barely a whisper, slow, empty, eyes fixed on something far away", "says": "The black pit." },
+ "c14.pit.2": { "how": "low, careful, afraid of the answer", "says": "Danforth?" },
+ "c14.rim": { "how": "barely a whisper, slow, empty, eyes fixed on something far away", "says": "The carven rim." },
+ "c14.rim.2": { "how": "quiet, gentle, wants to know and does not want to know", "says": "What did you see?" },
+ "c14.rim.3": { "how": "light, polite, perfectly calm, as if to a stranger", "says": "Nothing, sir." },
+ "c14.wings": { "how": "whispering to himself, almost tender, slow", "says": "The wings. The moon-ladder." },
+ "c14.wings.2": { "how": "low, kind, firm, like a father", "says": "Look ahead, boy." },
+ "c14.eyes": { "how": "barely a whisper, slow, breath only", "says": "The eyes in darkness." },
+ "c14.promise": { "how": "tired, flat, deciding on a lie", "says": "We found rocks. Rocks and wind." },
+ "c14.promise.2": { "how": "polite, calm, obedient, empty", "says": "Rocks and wind, sir." },
+ "c14.promise.honest": { "how": "tired, flat, quite certain", "says": "They won't believe us." },
+ "c14.promise.honest.2": { "how": "gentle, polite, almost kind", "says": "No, sir." },
+ "c14.dont": { "how": "quick, quiet, a warning", "says": "Don't, sir." },
+ "c14.undying": { "how": "a slow whisper close to the ear, one word at a time, with awe", "says": "The original. The eternal. The undying." },
+ "c13.astray": { "how": "running, out of breath, calm, like a guard on a platform", "says": "Four points. Wrong train." },
+ "c13.astray6": { "how": "running, out of breath, calm, like a guard on a platform", "says": "Six points. Wrong train." }
 }
