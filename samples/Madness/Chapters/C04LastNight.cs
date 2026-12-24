@@ -40,7 +40,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     private static IEnumerable<Func<bool>> Line(World w)
     {
         w.Blow(White, 6); w.Play("dread", .9f); foreach (var dog in w.Beings.OfType<Dog>().ToArray()) w.Beings.Remove(dog); w.Speak(Lines04.Quiet, Lines04.Barking); yield return w.Hush(); w.Speak(Lines04.Rope);
-        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(29.5f, 0, 6.5f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new Rope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
+        var way = new Vector3[] { new(1, 0, -13), new(13, 0, -11), new(24, 0, -1), new(29.5f, 0, 6.5f) }.Select(p => w.Level.On(p.X, p.Z)).ToArray(); w.Aim("Follow the rope to the dogs", way[^1]); w.Be(new StormRope(way, (OldOne)w.Bring(new OldOne("walker", w.Level.On(-60, -60))))); yield return w.Walking();
         // The ring is broken from the inside. Only Juno is left, and she knows where they went.
         w.Rest(); w.Say("silence", w.Hero.Feet); yield return w.After(10); w.Bring(new Dog("juno", w.Level.On(36, 15)).Act("growl")); yield return w.After(3); var juno = w.Find<Dog>("juno")!; juno.Follow(() => w.Hero.Feet, 1.4f, 5); yield return w.After(2); yield return () => w.Hero.Flat(juno.Feet) < 3;
     }

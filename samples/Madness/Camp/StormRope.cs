@@ -11,7 +11,7 @@ namespace MantisProject;
 /// Then somebody else is on the same rope, and comes nearer, hand over hand.
 /// </summary>
 /// <param name="way">Where the rope runs, from the tent to the end.</param>
-internal sealed class Rope(Vector3[] way, OldOne? other = null) : Role
+internal sealed class StormRope(Vector3[] way, OldOne? other = null) : Role
 {
     private const float High = 1.05f;
     /// <summary>Metres along the rope, and beside it to the right.</summary>

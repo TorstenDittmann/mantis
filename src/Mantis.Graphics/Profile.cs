@@ -94,6 +94,7 @@ public partial class GpuHost
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
             }
             json.WriteEndObject();
+            if (GpuBetweenPassesMs is double between) json.WriteNumber("gpuBetweenMs", between); else json.WriteNull("gpuBetweenMs");
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
             Pass(json, "depth", FrameStage.Depth, t.DepthMs);
