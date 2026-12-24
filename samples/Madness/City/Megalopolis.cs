@@ -147,16 +147,16 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     }
     private static BatchBounds Box(Mesh mesh) { var (min, max) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); foreach (var v in mesh.Vertices) { min = Vector3.Min(min, v.Position); max = Vector3.Max(max, v.Position); } return new(min, max); }
 
-    // The clouds behind the pass, with one rift between them through which the city is seen first.
-    private static FogVolume[] Rift(Vector3 origin)
-    {
-        FogVolume Bank(float x, float y, float z, float r, float thick) => new(new Vector3(x, y, z) - origin, r, thick, new(.96f, .97f, 1)) { Drift = new(3, .2f, 1), Billows = .95f };
-        return [Bank(1500, 3350, -24100, 700, .0022f), Bank(4150, 3250, -24300, 820, .0022f), Bank(2350, 2640, -24000, 430, .0035f), Bank(3300, 2560, -24500, 470, .0035f)];
-    }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (_town == null) foreach (float _ in Raise()) ; _town!.AppendTo(scene);
         // Frost smoke lies between the houses, and the great ones stand out of it.
-        if (scene.Atmosphere is { } air && world.Air.Deep < .5f && air.Density < .0015f) scene.Atmosphere = air with { Height = Range.Plateau - origin.Y + 45, Falloff = 1 / 95f, Density = .0005f, Distance = 45000, Anisotropy = .35f, Volumes = [.. air.Volumes, .. Rift(origin)] };
+        // Clouds lie over it. They are closed for whoever comes through the gap, and open when the plane has passed the lip.
+        if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20900, -21500, sight.Eye.Z + origin.Z);
+        scene.Atmosphere = air with
+        {
+            Height = plateau + 45, Falloff = 1 / 95f, Density = .0005f, Distance = 45000, Anisotropy = .4f, Ambient = air.Ambient * .5f, SunIntensity = air.SunIntensity * 2.3f,
+            Clouds = new CloudLayer { Coverage = .72f - .28f * passed, Base = plateau + 240, Thickness = 460, Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(500, 200), Shadow = .6f },
+        };
     }
 }
