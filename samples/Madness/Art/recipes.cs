@@ -3,6 +3,7 @@
 // Usage: dotnet run samples/Madness/Art/recipes.cs
 // A recipe may also name asset groups: "packs": { "c03": ["camp_"] } puts every asset whose name begins with camp_ into the group c03. The longest
 // beginning wins, and an asset without a group is always in memory. After `mantis prepare`, run it again with the word "packs" to sort the files.
+// A shader with a line "//+ other.glsl" gets the lines of that file there, in a copy named x.generated.glsl. The recipe names the copy.
 #:property PublishAot=false
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -10,6 +11,12 @@ using System.Text.Json.Nodes;
 
 var here = Path.GetDirectoryName(Here())!;
 if (args is ["packs"]) { Sort(); return; }
+foreach (string file in Directory.GetFiles(here, "*.glsl", SearchOption.AllDirectories))
+    if (!file.EndsWith(".generated.glsl", StringComparison.Ordinal) && File.ReadAllLines(file) is var lines && lines.Any(l => l.StartsWith("//+ ", StringComparison.Ordinal)))
+    {
+        string to = Path.ChangeExtension(file, ".generated.glsl"), text = string.Join('\n', lines.Select(l => l.StartsWith("//+ ", StringComparison.Ordinal) ? File.ReadAllText(Path.Combine(Path.GetDirectoryName(file)!, l[4..].Trim())) : l)) + "\n";
+        if (!File.Exists(to) || File.ReadAllText(to) != text) File.WriteAllText(to, text);
+    }
 var whole = new JsonObject();
 foreach (string file in Directory.GetFiles(Path.Combine(here, "recipes"), "*.json").Order(StringComparer.Ordinal))
     foreach (var (section, value) in JsonNode.Parse(File.ReadAllText(file))!.AsObject().ToArray())
