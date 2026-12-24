@@ -13,8 +13,11 @@ return await Check.Run(() =>
         "dotnet run samples/Madness/Art/recipes.cs",
         $"{mantis} prepare --project samples/Madness",
         "dotnet run samples/Madness/Art/recipes.cs -- packs",
-        $"{mantis} run --project samples/Madness --verify",
-        "dotnet run -c Release samples/Madness/Art/starts.cs",
-        "dotnet run -c Release samples/Madness/Art/play.cs");
+        "dotnet build samples/Madness -c Release -v q");
+    // These need nothing from each other.
+    Parallel.Invoke(
+        () => Command.Steps($"{mantis} run --project samples/Madness --verify --no-build"),
+        () => Command.Steps("dotnet run -c Release samples/Madness/Art/starts.cs"),
+        () => Command.Steps("dotnet run -c Release samples/Madness/Art/play.cs"));
     return Task.CompletedTask;
 });
