@@ -836,7 +836,12 @@ try
 catch (Exception ex)
 {
     Console.Error.WriteLine($"Mantis native host: {ex.Message}");
-    if (ex is not UsageException && crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
+    if (ex is not UsageException)
+    {
+        if (crashes?.Report(ex) is { } report) Console.Error.WriteLine($"Crash report: {report}");
+        // Captures and renders write no report, so say where it happened.
+        else if (ex is not (ArgumentException or InvalidDataException or IOException)) Console.Error.WriteLine(ex);
+    }
     return 2;
 }
 
@@ -950,7 +955,7 @@ internal sealed class LiveControls : ILiveControls
         _controls.TryAdd("kpenter", ("Jump", PlayerButtons.Jump));
     }
 
-    // Platform key names (SDL scancode names) and browser physical key names describe the same positions.
+    // Platform key names and browser physical key names describe the same positions.
     private static string KeyName(string code) => code switch
     {
         "ShiftLeft" => "lshift", "ShiftRight" => "rshift",
@@ -1011,8 +1016,7 @@ internal sealed class LiveControls : ILiveControls
         return down;
     }
 
-    private static double Stick(double value) => Math.CopySign(
-        Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+    private static double Stick(double value) => InputControls.WithoutDeadZone((float)value);
 
     private void ButtonsChanged()
     {

@@ -19,6 +19,7 @@
     <!-- The castles that LevelTests walks through. -->
     <Compile Include="../../samples/Castellan/Castle.cs" Link="Castellan/Castle.cs" />
     <!-- A relay with delay and loss, shared with the browser test of an online room. -->
+    <Compile Include="../Support/RigidStress.cs" Link="Support/RigidStress.cs" />
     <Compile Include="../Support/SlowLink.cs" Link="Support/SlowLink.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Support/PngWriter.cs" Link="Support/PngWriter.cs" />

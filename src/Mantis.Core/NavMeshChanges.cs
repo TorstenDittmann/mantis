@@ -35,7 +35,8 @@ public sealed partial class NavMesh
 
     private static ulong Hash((int X, int Z) key, Tile tile, List<PhysicsBox> obstacles, Patch? patch)
     {
-        if (tile.Solids.Count + tile.Ramps.Count + obstacles.Count == 0 && patch is null) return 0;
+        int spots = tile.Spots?.Count ?? 0;
+        if (tile.Solids.Count + tile.Ramps.Count + obstacles.Count + spots == 0 && patch is null) return 0;
         ulong sum = 0;
         foreach (var solid in tile.Solids) sum += Of(solid);
         foreach (var solid in obstacles) sum += Of(solid);
@@ -50,6 +51,13 @@ public sealed partial class NavMesh
         hash.Add((uint)key.Z);
         hash.Add(sum);
         patch?.AddTo(ref hash);
+        for (int i = 0; i < spots; i++)
+        {
+            var spot = tile.Spots![i];
+            hash.Add((uint)spot.X);
+            hash.Add((uint)spot.Z);
+            foreach (float value in (ReadOnlySpan<float>)[spot.Y, spot.Gx, spot.Gz]) hash.Add(value);
+        }
         return Mix(hash.Value);
 
         static ulong Of(PhysicsBox solid)

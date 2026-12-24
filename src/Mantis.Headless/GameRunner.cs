@@ -12,12 +12,13 @@ public static class GameRunner
 {
     public static int MainFor(string[] args, Func<Project> create)
     {
+        Project? running = null;
         try
         {
             // Keep incidental project logging out of the CLI and MCP result stream.
             var output = Console.Out;
             Console.SetOut(Console.Error);
-            var game = create();
+            var game = running = create();
             var assets = Assets.Load(game.GetType().Assembly);
             if (args is ["benchmark", "--headless"])
                 return ReplayBenchmark.Run(game, output);
@@ -155,10 +156,24 @@ public static class GameRunner
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine(ex.GetBaseException().Message);
+            Explain(ex, running, Console.Error);
             return 2;
         }
     }
+
+    // A wrong option or a damaged file is clear from its message. A fault in the game's code is not.
+    internal static void Explain(Exception error, Project? game, TextWriter output)
+    {
+        var cause = error.GetBaseException();
+        output.WriteLine(cause.Message);
+        if (!InGame(cause, game) && cause is ArgumentException or InvalidDataException or IOException or JsonException
+            or FormatException or NotSupportedException or UnauthorizedAccessException or OperationCanceledException) return;
+        output.WriteLine(game is { Tick: > 0 } ? $"{cause.GetType()} at tick {game.Tick}" : cause.GetType());
+        output.WriteLine(cause.StackTrace);
+    }
+
+    private static bool InGame(Exception error, Project? game) => game != null
+        && new System.Diagnostics.StackTrace(error).GetFrames().Any(frame => frame.GetMethod()?.DeclaringType?.Assembly == game.GetType().Assembly);
 
     public static int Run(string[] args, Project game, Func<Project> create, TextWriter output, TextWriter error)
     {

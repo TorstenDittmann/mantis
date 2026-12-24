@@ -30,7 +30,7 @@ public partial class GpuHost
     // Register a material image and its sampler for this frame, as KeepMaps does for SurfaceMaps.
     private void KeepImage(TextureMap map, bool srgb)
     {
-        _neededSamplers.Add(new SamplerKey(map));
+        _neededSamplers.Add(SamplerOf(map));
         if (map.Image.Feed != null) return;
         var key = new ImageKey(map.Image, srgb);
         if (map.MinFilter >= 9984) _neededImages[key] = true;
@@ -124,7 +124,7 @@ public partial class GpuHost
     private GPUTextureSamplerBinding ImageBinding(TextureMap map, bool srgb) => new()
     {
         Texture = map.Image.Feed is { } feed ? _views[feed].Image : _images[new(map.Image, srgb)].Handle,
-        Sampler = _samplers[new SamplerKey(map)]
+        Sampler = _samplers[SamplerOf(map)]
     };
 
     // Bind the slots after the program's own maps: the opaque copy and material textures for unmapped

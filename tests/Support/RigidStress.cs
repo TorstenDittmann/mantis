@@ -1,6 +1,7 @@
 using System.Numerics;
+using Mantis.Core;
 
-namespace Mantis.Core;
+namespace Mantis.TestSupport;
 
 /// <summary>Contact quality measured over one stress scenario.</summary>
 public readonly record struct RigidStressReport(
@@ -307,7 +308,7 @@ public sealed class RigidStress
         run.World.Add(RigidMotion.Static, [RigidShape.Box(new(thickness, 20, 20))], new(wallX + thickness, 0, 0));
         float[] speeds = [100, 300, 600, 1200, 1800];
         // Head-on, 27° and 68° from the wall normal.
-        Vector3[] directions = [Vector3.UnitX, RigidMath.Normalize(new Vector3(2, 0, 1)), RigidMath.Normalize(new Vector3(1, 0, 2.5f))];
+        Vector3[] directions = [Vector3.UnitX, Exact.Normalize(new Vector3(2, 0, 1)), Exact.Normalize(new Vector3(1, 0, 2.5f))];
         int lane = 0;
         foreach (float speed in speeds)
             foreach (var direction in directions)
@@ -406,7 +407,7 @@ public sealed class RigidStress
             foreach (int door in (ReadOnlySpan<int>)[weak, strong])
             {
                 var body = r.World[door];
-                r.World.ApplyImpulse(door, RigidMath.Scale(RigidMath.Rotate(body.Orientation, Vector3.UnitZ), speed * body.Mass), body.CenterOfMass);
+                r.World.ApplyImpulse(door, Exact.Scale(Exact.Rotate(body.Orientation, Vector3.UnitZ), speed * body.Mass), body.CenterOfMass);
             }
         }
         var run = new RigidStress("door", 1500, Outside(10), events:
@@ -615,7 +616,7 @@ public sealed class RigidStress
         var bodies = new List<int>();
         run._ask = r =>
         {
-            ulong hash = 14695981039346656037;
+            ulong hash = 14695981039346656037; // FNV-1a
             void Mix(uint value) => hash = (hash ^ value) * 1099511628211;
             void Hit(in RigidRayHit hit)
             {
@@ -640,7 +641,7 @@ public sealed class RigidStress
                 2 => RigidShape.Cylinder(.2f, .4f),
                 _ => RigidShape.Box(new(.3f, .2f, .5f))
             };
-            var turn = RigidMath.Normalize(new Quaternion(across, 1, .5f, 2));
+            var turn = Exact.Normalize(new Quaternion(across, 1, .5f, 2));
             r.World.CastShapeAll(probe, new(across, 6, -3), new(-across, 0, 3), hits, turn);
             foreach (var hit in hits) Hit(hit);
             if (r.World.CastShape(probe, new(across, 6, 2), new(across, -1, 2), out var first, turn, new() { Layers = RigidFilter.Only(0) })) Hit(first);
@@ -667,7 +668,35 @@ public sealed class RigidStress
         public Quaternion Rotation()
         {
             var q = new Quaternion(Range(-1, 1), Range(-1, 1), Range(-1, 1), Range(-1, 1));
-            return RigidMath.Normalize(q);
+            return Exact.Normalize(q);
         }
+    }
+}
+
+// Spelled out, so every runtime rounds the scenes alike. The solver has its own copy.
+file static class Exact
+{
+    private static Vector3 Cross(Vector3 a, Vector3 b) =>
+        new(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X);
+
+    public static Vector3 Scale(Vector3 v, float s) => new(v.X * s, v.Y * s, v.Z * s);
+
+    public static Vector3 Normalize(Vector3 v)
+    {
+        float length = MathF.Sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+        return new(v.X / length, v.Y / length, v.Z / length);
+    }
+
+    public static Quaternion Normalize(Quaternion q)
+    {
+        float length = MathF.Sqrt(q.X * q.X + q.Y * q.Y + q.Z * q.Z + q.W * q.W);
+        return new(q.X / length, q.Y / length, q.Z / length, q.W / length);
+    }
+
+    public static Vector3 Rotate(Quaternion q, Vector3 v)
+    {
+        var u = new Vector3(q.X, q.Y, q.Z);
+        var t = Scale(Cross(u, v), 2);
+        return v + Scale(t, q.W) + Cross(u, t);
     }
 }

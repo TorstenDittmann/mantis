@@ -20,6 +20,9 @@ internal sealed class GameControllerPads : PadBackend
 
     private static nint Controllers() => Send(Class("GCController"), Sel("controllers"));
 
+    // The framework keeps its own list, so reading it is quick, and it changes with the main run loop.
+    public override bool ScansOnGameThread => true;
+
     public override IEnumerable<PadDevice> Scan()
     {
         using var pool = new Pool();

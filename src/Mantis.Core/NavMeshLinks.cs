@@ -20,6 +20,7 @@ public sealed partial class NavMesh
     /// </summary>
     public int AddLink(NavLink link)
     {
+        if (_world is not null) throw new InvalidOperationException("A mesh over a world has no links.");
         Check(link.From);
         Check(link.To);
         if (link.Kind is not (NavLinkKind.Jump or NavLinkKind.Climb or NavLinkKind.Drop)) throw new ArgumentException("A link has one kind.", nameof(link));

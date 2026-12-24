@@ -96,6 +96,24 @@ public sealed class RenderDebugTests
         Assert.Throws<ArgumentException>(() => RenderDebug.Apply(scene, DebugView.None));
     }
 
+    // A resolve function paints over the picture, so a debug view leaves it out together with the layer it reads.
+    [Fact]
+    public void ApplyLeavesOutTheResolveFunction()
+    {
+        var resolve = new ResolveShader("plain", [], [], "@fragment\nfn main() -> @location(0) vec4<f32> { return vec4(1.0); }", "void main() {}").CreateEffect();
+        var scene = new Scene { Lighting = new Lighting(), HdrExposure = 1, Resolve = resolve };
+        scene.Batches.Add(new(Geometry.Cube, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = RenderPass.Accumulate });
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Resolve));
+        var saved = RenderDebug.Apply(scene, DebugView.Normals);
+        var plan = RenderGraph.ForScene(scene);
+        Assert.False(plan.Has(FrameStage.Resolve) || plan.Has(FrameStage.Accumulate));
+        saved.Restore(scene);
+        Assert.Same(resolve, scene.Resolve);
+        Assert.True(RenderGraph.ForScene(scene).Has(FrameStage.Accumulate));
+        scene.Resolve = null;
+        Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene));
+    }
+
     [Fact]
     public void DescribeDrawNamesTheSourceOfAnyDraw()
     {

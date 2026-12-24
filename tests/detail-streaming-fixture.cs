@@ -220,7 +220,7 @@ public static partial class Program
         }
         draw(true);
         string report = $$"""
-            {"step":{{_step}},"settled":{{_settle}},"gpuBudget":{{_lane.Details.GpuBytes}},"cpuBudget":{{_lane.Details.CpuBytes}},"gpu":{{stats.GpuBytes}},"peakGpu":{{stats.PeakGpuBytes}},"cpu":{{stats.CpuBytes}},"peakCpu":{{stats.PeakCpuBytes}},"uploaded":{{stats.UploadedBytes}},"missing":{{stats.Fallbacks}},"ended":{{stats.EndedFallbacks}},"longestMs":{{stats.LongestFallback.TotalMilliseconds:0.0}},"reads":{{stats.Reads}},"loads":{{_lane.Loads}},"stopped":{{_lane.Stopped}},"cancelled":{{stats.Cancelled}},"evicted":{{stats.Evicted}},"returned":{{stats.Returned}},"geometry":{{host.GeometryBytes}},"error":{{System.Text.Json.Nodes.JsonValue.Create(_error ?? "").ToJsonString()}}}
+            {"step":{{_step}},"settled":{{_settle}},"gpuBudget":{{_lane.Details.GpuBytes}},"cpuBudget":{{_lane.Details.CpuBytes}},"gpu":{{stats.GpuBytes}},"peakGpu":{{stats.PeakGpuBytes}},"cpu":{{stats.CpuBytes}},"peakCpu":{{stats.PeakCpuBytes}},"uploaded":{{stats.UploadedBytes}},"missing":{{stats.Fallbacks}},"ended":{{stats.EndedFallbacks}},"longestMs":{{stats.LongestFallback.TotalMilliseconds:0.0}},"reads":{{stats.Reads}},"loads":{{_lane.Loads}},"stopped":{{_lane.Stopped}},"cancelled":{{stats.Cancelled}},"evicted":{{stats.Evicted}},"returned":{{stats.Returned}},"failed":{{stats.Failed}},"geometry":{{host.GeometryBytes}},"error":{{System.Text.Json.Nodes.JsonValue.Create(_error ?? _lane.Details.Error?.Message ?? "").ToJsonString()}}}
             """.Trim();
         _step += _stride;
         _settle = 0;
