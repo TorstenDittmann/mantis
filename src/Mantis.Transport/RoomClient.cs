@@ -226,9 +226,16 @@ public sealed class RoomClient<T> : IDisposable where T : struct
 
     private async Task<RoomRefusal> PlayAsync(Action joined, CancellationToken closed)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(closed);
+        using var limit = new CancellationTokenSource();
         var token = limit.Token;
         limit.CancelAfter(_policy.HandshakeMs);
+        Link? link = null;
+        // Say goodbye behind the last command, so that the room frees the slot at once. Before the welcome just stop.
+        using var leaving = closed.Register(() =>
+        {
+            if (Volatile.Read(ref link) is not { } open) limit.Cancel();
+            else if (open.Outgoing.Writer.TryComplete()) limit.CancelAfter(1000);
+        });
         using var socket = new ClientWebSocket();
         socket.Options.AddSubProtocol(WebHandshake.Protocol);
         await socket.ConnectAsync(_invitation.Address, token).ConfigureAwait(false);
@@ -236,7 +243,6 @@ public sealed class RoomClient<T> : IDisposable where T : struct
         await socket.SendAsync(WebFrames.WriteHello(_policy.BuildId, ticket), WebSocketMessageType.Binary, true, token).ConfigureAwait(false);
 
         var buffer = new byte[WebFrames.Header + _policy.MaxStateBytes + 1];
-        Link? link = null;
         var sending = Task.CompletedTask;
         try
         {
@@ -245,18 +251,17 @@ public sealed class RoomClient<T> : IDisposable where T : struct
                 int size = await WebFrames.ReceiveAsync(socket, buffer, token).ConfigureAwait(false);
                 if (size < 0)
                 {
-                    int code = (int?)socket.CloseStatus ?? 0;
-                    if (code == 0 && socket.State == WebSocketState.Open) throw new InvalidDataException("Unexpected message from the room.");
-                    return Enum.IsDefined((RoomRefusal)code) ? (RoomRefusal)code : RoomRefusal.None;
+                    if (socket.CloseStatus == null && socket.State == WebSocketState.Open) throw new InvalidDataException("Unexpected message from the room.");
+                    return Refusal(socket);
                 }
                 var frame = WebFrames.ReadSnapshot(buffer.AsSpan(0, size), _codec, out int seen, out int margin);
                 if (link == null)
                 {
-                    link = new(frame);
+                    Volatile.Write(ref link, new(frame));
                     sending = SendAsync(socket, link, limit);
                     lock (_gate)
                     {
-                        token.ThrowIfCancellationRequested();
+                        closed.ThrowIfCancellationRequested();
                         (_link, _status, _problem) = (link, RoomStatus.Playing, null);
                     }
                     joined();
@@ -271,16 +276,21 @@ public sealed class RoomClient<T> : IDisposable where T : struct
                         if (margin < link.Margin) (link.Seen, link.Margin) = (seen, margin);
                     }
                 }
-                limit.CancelAfter(_policy.FrameMs);
+                if (!closed.IsCancellationRequested) limit.CancelAfter(_policy.FrameMs);
             }
         }
+        // In a browser, a close that arrives before the first message fails the read instead of ending it.
+        catch (WebSocketException) when (Refusal(socket) != RoomRefusal.None) { return Refusal(socket); }
         finally
         {
-            link?.Outgoing.Writer.TryComplete();
             limit.Cancel();
+            link?.Outgoing.Writer.TryComplete();
             await sending.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
+
+    private static RoomRefusal Refusal(ClientWebSocket socket) =>
+        socket.CloseStatus is { } code && Enum.IsDefined((RoomRefusal)code) ? (RoomRefusal)code : RoomRefusal.None;
 
     private static async Task SendAsync(ClientWebSocket socket, Link link, CancellationTokenSource limit)
     {
@@ -295,6 +305,7 @@ public sealed class RoomClient<T> : IDisposable where T : struct
                     command.Write(buffer.AsSpan(size, NetworkCommand.Size));
                 await socket.SendAsync(buffer.AsMemory(0, size), WebSocketMessageType.Binary, true, limit.Token).ConfigureAwait(false);
             }
+            if (!limit.IsCancellationRequested) await socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, limit.Token).ConfigureAwait(false);
         }
         catch when (!limit.IsCancellationRequested)
         {

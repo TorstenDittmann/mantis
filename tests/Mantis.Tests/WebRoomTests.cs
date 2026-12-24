@@ -11,6 +11,7 @@ using Mantis.Rendering;
 using Mantis.TestSupport;
 using Mantis.Transport;
 using Xunit;
+using static Mantis.Tests.WebRoomTests;
 
 namespace Mantis.Tests;
 
@@ -41,101 +42,10 @@ public sealed class WebRoomRetryTests
     }
 }
 
-// Real sockets on loopback, without TLS. tests/online-smoke.cs covers TLS and browsers.
-public sealed class WebRoomTests
+/// <summary>These judge how well players keep pace, so no other test may take their processor time.</summary>
+[Collection(nameof(NetworkSoakTests))]
+public sealed class WebRoomPaceTests
 {
-    /// <summary>A sled with a direction the state remembers, so that clients can guess each other's next input.</summary>
-    private readonly record struct Sled(int Position = 0, uint History = 0, int West = 0, int East = 0, int End = 0);
-
-    private sealed class SledCodec : IStateCodec<Sled>
-    {
-        public int Write(Sled state, Span<byte> target)
-        {
-            BinaryPrimitives.WriteInt32LittleEndian(target, state.Position);
-            BinaryPrimitives.WriteUInt32LittleEndian(target[4..], state.History);
-            BinaryPrimitives.WriteInt32LittleEndian(target[8..], state.West);
-            BinaryPrimitives.WriteInt32LittleEndian(target[12..], state.East);
-            BinaryPrimitives.WriteInt32LittleEndian(target[16..], state.End);
-            return 20;
-        }
-
-        public bool TryRead(ReadOnlySpan<byte> payload, out Sled state)
-        {
-            state = default;
-            if (payload.Length != 20) return false;
-            state = new(BinaryPrimitives.ReadInt32LittleEndian(payload), BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]),
-                BinaryPrimitives.ReadInt32LittleEndian(payload[8..]), BinaryPrimitives.ReadInt32LittleEndian(payload[12..]),
-                BinaryPrimitives.ReadInt32LittleEndian(payload[16..]));
-            return true;
-        }
-    }
-
-    private static readonly TransportPolicy Policy = new(Guid.Parse("6f0a1c52-3a7e-4c1f-9c54-3f8f0b7a2d11"),
-        AdmissionsPerSecond: 64, MaxStateBytes: 64, HandshakeMs: 5000, FrameMs: 3000);
-
-    private static Sled Pull(Sled sled, int tick, ReadOnlySpan<PlayerCommand> inputs)
-    {
-        if (tick > sled.End) return sled;
-        int west = (int)inputs[0].MoveX, east = (int)inputs[1].MoveX;
-        int jolt = inputs[0].Pressed != 0 || inputs[1].Pressed != 0 ? 1000 : 0;
-        return sled with
-        {
-            Position = sled.Position + west + east + jolt, West = west, East = east,
-            History = unchecked(sled.History * 16777619u ^ (uint)(west * 3 + east + jolt + 5))
-        };
-    }
-
-    private static PlayerCommand Same(in Sled sled, int tick, int slot) => new(MoveX: slot == 0 ? sled.West : sled.East);
-
-    private sealed class Table : IAsyncDisposable
-    {
-        public readonly string[] Tickets = [Invitation.NewTicket(), Invitation.NewTicket()];
-        public readonly List<PlayerCommand[]> Accepted = [];
-        public readonly WebAuthority<Sled> Room;
-        private readonly CancellationTokenSource _stop = new();
-        private readonly Task _run;
-
-        public Table(int end = int.MaxValue, TransportPolicy? policy = null, bool run = true)
-        {
-            Room = new(new(IPAddress.Loopback, 0), policy ?? Policy, null, ["https://play.example"],
-                [new(Tickets[0], 0), new(Tickets[1], 1)], new Sled(End: end), 2, Pull, new SledCodec())
-            {
-                Stepped = (int tick, in Sled state, ReadOnlySpan<PlayerCommand> inputs) => Accepted.Add(inputs.ToArray())
-            };
-            _run = run ? Room.RunAsync(_stop.Token) : Task.CompletedTask;
-        }
-
-        public Invitation Invite(int slot, int? port = null, string? ticket = null) =>
-            Invitation.Parse($"ws://127.0.0.1:{port ?? Room.EndPoint.Port}/#{ticket ?? Tickets[slot]}");
-
-        public RoomClient<Sled> Join(int slot, int? port = null, TransportPolicy? policy = null, string? ticket = null) =>
-            new(Invite(slot, port, ticket), policy ?? Policy, new SledCodec(), Pull, Same);
-
-        public async ValueTask DisposeAsync()
-        {
-            await _stop.CancelAsync();
-            await _run;
-            await Room.DisposeAsync();
-        }
-    }
-
-    private static async Task Until(Func<bool> done, string what, int seconds = 20)
-    {
-        for (var clock = Stopwatch.StartNew(); !done(); await Task.Delay(5))
-            Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
-    }
-
-    /// <summary>Tick the clients in real time, as a host does.</summary>
-    private static async Task Play(Func<bool> done, Action<int> tick, string what, int seconds = 30)
-    {
-        var clock = Stopwatch.StartNew();
-        for (int at = 0; !done(); await Task.Delay(4))
-        {
-            Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
-            for (; at < clock.Elapsed.TotalSeconds * 60; at++) tick(at);
-        }
-    }
-
     [Fact]
     public async Task PlayersOnSlowAndLossyLinesEndWithTheStateOfTheAuthority()
     {
@@ -187,6 +97,102 @@ public sealed class WebRoomTests
         // Neither late nor far ahead: 80 ms of round trip is 5 ticks, plus the lead and the time between snapshots.
         Assert.InRange(table.Room.Stats.Inputs.Missing - missing, 0, 10);
         Assert.InRange(player.Stats.Pending, 5, 25);
+    }
+}
+
+// Real sockets on loopback, without TLS. tests/online-smoke.cs covers TLS and browsers.
+public sealed class WebRoomTests
+{
+    /// <summary>A sled with a direction the state remembers, so that clients can guess each other's next input.</summary>
+    internal readonly record struct Sled(int Position = 0, uint History = 0, int West = 0, int East = 0, int End = 0);
+
+    internal sealed class SledCodec : IStateCodec<Sled>
+    {
+        public int Write(Sled state, Span<byte> target)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(target, state.Position);
+            BinaryPrimitives.WriteUInt32LittleEndian(target[4..], state.History);
+            BinaryPrimitives.WriteInt32LittleEndian(target[8..], state.West);
+            BinaryPrimitives.WriteInt32LittleEndian(target[12..], state.East);
+            BinaryPrimitives.WriteInt32LittleEndian(target[16..], state.End);
+            return 20;
+        }
+
+        public bool TryRead(ReadOnlySpan<byte> payload, out Sled state)
+        {
+            state = default;
+            if (payload.Length != 20) return false;
+            state = new(BinaryPrimitives.ReadInt32LittleEndian(payload), BinaryPrimitives.ReadUInt32LittleEndian(payload[4..]),
+                BinaryPrimitives.ReadInt32LittleEndian(payload[8..]), BinaryPrimitives.ReadInt32LittleEndian(payload[12..]),
+                BinaryPrimitives.ReadInt32LittleEndian(payload[16..]));
+            return true;
+        }
+    }
+
+    internal static readonly TransportPolicy Policy = new(Guid.Parse("6f0a1c52-3a7e-4c1f-9c54-3f8f0b7a2d11"),
+        AdmissionsPerSecond: 64, MaxStateBytes: 64, HandshakeMs: 5000, FrameMs: 3000);
+
+    internal static Sled Pull(Sled sled, int tick, ReadOnlySpan<PlayerCommand> inputs)
+    {
+        if (tick > sled.End) return sled;
+        int west = (int)inputs[0].MoveX, east = (int)inputs[1].MoveX;
+        int jolt = inputs[0].Pressed != 0 || inputs[1].Pressed != 0 ? 1000 : 0;
+        return sled with
+        {
+            Position = sled.Position + west + east + jolt, West = west, East = east,
+            History = unchecked(sled.History * 16777619u ^ (uint)(west * 3 + east + jolt + 5))
+        };
+    }
+
+    private static PlayerCommand Same(in Sled sled, int tick, int slot) => new(MoveX: slot == 0 ? sled.West : sled.East);
+
+    internal sealed class Table : IAsyncDisposable
+    {
+        public readonly string[] Tickets = [Invitation.NewTicket(), Invitation.NewTicket()];
+        public readonly List<PlayerCommand[]> Accepted = [];
+        public readonly WebAuthority<Sled> Room;
+        private readonly CancellationTokenSource _stop = new();
+        private readonly Task _run;
+
+        public Table(int end = int.MaxValue, TransportPolicy? policy = null, bool run = true)
+        {
+            Room = new(new(IPAddress.Loopback, 0), policy ?? Policy, null, ["https://play.example"],
+                [new(Tickets[0], 0), new(Tickets[1], 1)], new Sled(End: end), 2, Pull, new SledCodec())
+            {
+                Stepped = (int tick, in Sled state, ReadOnlySpan<PlayerCommand> inputs) => Accepted.Add(inputs.ToArray())
+            };
+            _run = run ? Room.RunAsync(_stop.Token) : Task.CompletedTask;
+        }
+
+        public Invitation Invite(int slot, int? port = null, string? ticket = null) =>
+            Invitation.Parse($"ws://127.0.0.1:{port ?? Room.EndPoint.Port}/#{ticket ?? Tickets[slot]}");
+
+        public RoomClient<Sled> Join(int slot, int? port = null, TransportPolicy? policy = null, string? ticket = null) =>
+            new(Invite(slot, port, ticket), policy ?? Policy, new SledCodec(), Pull, Same);
+
+        public async ValueTask DisposeAsync()
+        {
+            await _stop.CancelAsync();
+            await _run;
+            await Room.DisposeAsync();
+        }
+    }
+
+    internal static async Task Until(Func<bool> done, string what, int seconds = 20)
+    {
+        for (var clock = Stopwatch.StartNew(); !done(); await Task.Delay(5))
+            Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
+    }
+
+    /// <summary>Tick the clients in real time, as a host does.</summary>
+    internal static async Task Play(Func<bool> done, Action<int> tick, string what, int seconds = 30)
+    {
+        var clock = Stopwatch.StartNew();
+        for (int at = 0; !done(); await Task.Delay(4))
+        {
+            Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
+            for (; at < clock.Elapsed.TotalSeconds * 60; at++) tick(at);
+        }
     }
 
     [Fact]
