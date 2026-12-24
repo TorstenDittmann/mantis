@@ -10,7 +10,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Character movement](physics.md) over steps, ramps and moving platforms, with [climbing, hanging and mantling](physics.md#climb-hang-and-mantle)
 - [Game AI](ai.md) with behavior trees, sight and hearing checks, and decision traces that explain each change of action on a replay
 - [Seeded heightmap terrain](terrain.md) with streaming, digging, roads, blended materials, scattered foliage, saved edits and detail levels that meet without cracks
-- [Water](water.md): waves, tides, rivers and ripples that rigid bodies float on, with the same result with and without graphics
+- [Water](water.md): waves, tides, rivers, waterfalls and ripples, with rigid bodies that float, hulls that fill and characters that swim, with the same result with and without graphics
 - [Breakable structures](structures.md) that carry their own weight, collapse when they lose a support and stay broken when an area streams out and back
 - [Navigation meshes and crowds](navigation.md) with shortest paths, local updates when walls break or doors close, and agents that avoid each other
 - [Street traffic](traffic.md) with lanes, signals, junctions and crossings, and people who wait at the kerb

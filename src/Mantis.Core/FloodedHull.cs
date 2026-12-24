@@ -67,7 +67,7 @@ public sealed class FloodedHull
     /// <summary>The space of a compartment in the frame of the body.</summary>
     public ConvexHull Space(int compartment) => _parts[compartment].Shape.Hull!;
     public float VolumeIn(int compartment) => _volumes[compartment];
-    /// <summary>Height of the water in a compartment, or of its lowest point while it is dry.</summary>
+    /// <summary>Height of the water in a compartment in the latest tick, or of its lowest point while it is dry.</summary>
     public float LevelIn(int compartment) => _levels[compartment];
 
     /// <summary>Add an opening, such as the hole that a rock tears. Returns its index.</summary>
