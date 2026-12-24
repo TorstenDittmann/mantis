@@ -95,7 +95,10 @@ public sealed class TerrainGeometry : IDisposable
         }
     }
 
-    /// <summary>Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.</summary>
+    /// <summary>
+    /// Weights per terrain quad along one axis, from 1 to 4. More follow narrow paths better.
+    /// <see cref="SetWeightDetail"/> changes it for single tiles.
+    /// </summary>
     public int WeightDetail
     {
         get;
@@ -106,6 +109,28 @@ public sealed class TerrainGeometry : IDisposable
             Clear();
         }
     } = 2;
+
+    private readonly Dictionary<TerrainTile, int> _weightDetails = [];
+
+    /// <summary>
+    /// Give one tile its own number of weights per quad, from 1 to 16, for example where a narrow track crosses it. Null
+    /// goes back to <see cref="WeightDetail"/>. <see cref="Terrain.TilesAlong"/> finds the tiles of a path. A tile may
+    /// leave the terrain and come back. Where a neighbor has fewer, the shared edge takes the neighbor's, and no seam
+    /// shows if one number is a multiple of the other. The memory grows with the square: 16 take 1.4 MB, 2 take 23 KB.
+    /// </summary>
+    public void SetWeightDetail(TerrainTile tile, int? detail)
+    {
+        if (detail is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(detail), "Expected 1 to 16 weights per quad, or null.");
+        int before = DetailOf(tile);
+        if (detail is { } own) _weightDetails[tile] = own;
+        else _weightDetails.Remove(tile);
+        if (DetailOf(tile) == before) return;
+        foreach (var (x, z) in (ReadOnlySpan<(int, int)>)[(0, 0), (-1, 0), (1, 0), (0, -1), (0, 1)])
+            if (_tiles.TryGetValue(new(tile.X + x, tile.Z + z), out var entry))
+                (entry.Color.Key, entry.Shadow.Key, entry.Shading, entry.Instances) = (-1, -1, null, null);
+    }
+
+    private int DetailOf(TerrainTile tile) => _weightDetails.TryGetValue(tile, out int detail) ? detail : WeightDetail;
 
     /// <summary>
     /// Largest height error in world units of the grids that cast shadows. They are the same wherever the camera is, so
@@ -238,7 +263,7 @@ public sealed class TerrainGeometry : IDisposable
         // These vertices last for a few frames. Hosts spend no time on packing or sorting ones that change.
         if (moved) mesh.MarkVerticesChanged();
         // Keep the instance array, because hosts recognize unchanged buffers by identity.
-        entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin))];
+        entry.Instances ??= [new Instance(Matrix4x4.CreateTranslation(origin), Materials == null ? Vector4.One : WeightTransform(origin, DetailOf(tile)))];
         drawn.Batch = new Batch(mesh, entry.Instances) { StaticTransforms = true, HeightError = entry.Errors[level] + above };
         drawn.Key = key;
         return drawn.Batch;
@@ -286,9 +311,9 @@ public sealed class TerrainGeometry : IDisposable
 
     // Weights lie on the tile's edges too, at the centers of the outer texels. Neighbors compute the same values there,
     // so filtering needs no border and leaves no seam.
-    private Vector4 WeightTransform(Vector3 origin)
+    private Vector4 WeightTransform(Vector3 origin, int detail)
     {
-        int quads = Size * WeightDetail, side = quads + 1;
+        int quads = Size * detail, side = quads + 1;
         float scale = quads / (_terrain.TileSize * side);
         return new(scale, scale, .5f / side - origin.X * scale, .5f / side - origin.Z * scale);
     }
@@ -297,22 +322,48 @@ public sealed class TerrainGeometry : IDisposable
     {
         if (Materials is not { } materials || Shading is not { } shading) return Shading;
         if (entry.Shading != null) return entry.Shading;
-        int detail = WeightDetail, side = Size * detail + 1;
-        var samples = _terrain.Samples(tile);
+        int detail = DetailOf(tile), side = Size * detail + 1;
         var shares = new Vector4[side * side];
         for (int z = 0; z < side; z++)
-            for (int x = 0; x < side; x++)
-            {
-                int i = Math.Min(x / detail, Size - 1), j = Math.Min(z / detail, Size - 1);
-                Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, _terrain.CellSize,
-                    out float height, out var gradient);
-                shares[z * side + x] = materials.Blend((float)((tile.X * Size + (double)x / detail) * _terrain.CellSize),
-                    (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length());
-            }
+            for (int x = 0; x < side; x++) shares[z * side + x] = Share(_terrain.Samples(tile), x, z, detail);
+        // A neighbor with fewer weights filters between those it has. Take the same line along the shared edge.
+        Match(new(tile.X - 1, tile.Z), 0, side, along => (0, along));
+        Match(new(tile.X + 1, tile.Z), side - 1, side, along => (Size, along));
+        Match(new(tile.X, tile.Z - 1), 0, 1, along => (along, 0));
+        Match(new(tile.X, tile.Z + 1), (side - 1) * side, 1, along => (along, Size));
         var pixels = new byte[PreparedTexture.ChainBytes(TextureFormat.Rgba8, side, side)];
         for (int size = side, at = 0; size > 0; at += size * size * 4, size /= 2) Shrink(shares, side, size, pixels.AsSpan(at));
         var image = new Atlas(new PreparedTexture(side, side, TextureRole.Data, 1, [new(TextureFormat.Rgba8, side, side, pixels)]));
         return entry.Shading = shading.With("weights", new TextureMap(image, 0, ClampToEdge, ClampToEdge, Trilinear, Linear, 4));
+
+        // The shares at a place of the tile in weights, of which a quad has a number.
+        Vector4 Share(ReadOnlySpan<float> samples, int x, int z, int detail)
+        {
+            int i = Math.Min(x / detail, Size - 1), j = Math.Min(z / detail, Size - 1);
+            Terrain.Smooth(samples, i, j, (float)(x - i * detail) / detail, (float)(z - j * detail) / detail, _terrain.CellSize,
+                out float height, out var gradient);
+            return materials.Blend((float)((tile.X * Size + (double)x / detail) * _terrain.CellSize),
+                (float)((tile.Z * Size + (double)z / detail) * _terrain.CellSize), height, gradient.Length());
+        }
+
+        void Match(TerrainTile neighbor, int start, int stride, Func<int, (int X, int Z)> quad)
+        {
+            int fewer = DetailOf(neighbor);
+            if (fewer >= detail) return;
+            var samples = _terrain.Samples(tile);
+            var line = new Vector4[Size * fewer + 1];
+            for (int i = 0; i < line.Length; i++)
+            {
+                // The side of the edge that does not run along it is a whole number of quads.
+                var (x, z) = quad(i);
+                line[i] = quad(0).X != quad(1).X ? Share(samples, x, z * fewer, fewer) : Share(samples, x * fewer, z, fewer);
+            }
+            for (int i = 0; i < side; i++)
+            {
+                int low = Math.Min(i * fewer / detail, line.Length - 2);
+                shares[start + i * stride] = Vector4.Lerp(line[low], line[low + 1], (float)i * fewer / detail - low);
+            }
+        }
     }
 
     // Average the weights into a smaller image. Its outer texels take only the weights on the tile's edge, which the

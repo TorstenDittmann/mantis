@@ -56,7 +56,7 @@ if (!timed)
         "The recording link disagrees with the build");
     await cold.CloseAsync();
     await page.GotoAsync(home+"showcase.html");
-    await page.Locator("a[href='bridge-wakes.html']").ClickAsync();
+    await page.Locator("a[href='bridge-wakes.html']").First.ClickAsync();
 }
 else
 {

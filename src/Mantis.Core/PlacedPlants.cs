@@ -12,6 +12,13 @@ public readonly record struct PlacedPlant(float X, float Z)
     public float Scale { get; init; } = 1;
     /// <summary>Height as a multiple of <see cref="Scale"/>, which then gives the width.</summary>
     public float Stretch { get; init; } = 1;
+    /// <summary>Size from front to back, along its Z axis, as a multiple of <see cref="Scale"/>, which then gives the width along X.</summary>
+    public float Depth { get; init; } = 1;
+    /// <summary>
+    /// How it stands, for a plant that leans its own way. Takes the place of <see cref="Turn"/> and of the lean with the
+    /// ground. Null keeps both.
+    /// </summary>
+    public Quaternion? Rotation { get; init; }
     /// <summary>Linear RGB.</summary>
     public Vector3 Tint { get; init; } = Vector3.One;
     /// <summary>A free number for the game. A vertex function reads it from drawn plants as i.transform[3].w.</summary>
@@ -54,7 +61,7 @@ public sealed class PlacedPlants : ScatterSource
     {
         ref readonly var p = ref _plants[index];
         return new(position, normal, p.Turn, p.Scale, p.Rank ?? (float)Unit(Mix((ulong)index)))
-            { Stretch = p.Stretch, Tint = p.Tint, Value = p.Value };
+            { Stretch = p.Stretch, Depth = p.Depth, Rotation = p.Rotation, Tint = p.Tint, Value = p.Value };
     }
 
     private protected override void Collect(Terrain? terrain, ReadOnlySpan<float> samples, float cell, double x0, double z0, double x1, double z1,
