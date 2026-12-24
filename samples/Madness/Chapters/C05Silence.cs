@@ -3,9 +3,8 @@ using System.Numerics;
 namespace MantisProject;
 
 /// <summary>Chapter 5, by Ice, with Flight. No word from Lake. Dyer turns the dial all morning, and then flies seven hundred miles toward a city that hangs in the air.</summary>
-internal sealed class Silence() : Chapter(5, "silence", "Silence", "McMurdo Sound. 25 January 1931")
+internal sealed class Silence() : Chapter(5, "silence", "Silence", "The southern base, 86° 7' South. 25 January 1931")
 {
-    public override string Page => "We had heard nothing from Lake's party. At three in the morning the wind was so strong that I could not sleep, and I tried to reach him. Nothing answered but the storm.";
     public override Air Air => new() { SunHeight = 11, SunWay = 30, Wind = new(7, 3), Drift = .4f, Cloud = .4f, Cold = -18 };
     public override string[] Packs => ["c01", "c05"];
 

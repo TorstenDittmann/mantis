@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 13, by Shoggoth, with Deep. Four bodies without heads, a mist, a voice. Run.</summary>
 internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the city. 26 January 1931")
 {
-    public override string Page => "It was not fear of those four missing others, for all too soon we knew they would do no harm again.";
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 4, Mist = .45f };
     public override string[] Packs => ["deep", "c12"];
 

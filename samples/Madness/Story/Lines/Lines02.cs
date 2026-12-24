@@ -1,14 +1,26 @@
+using static MantisProject.Line;
+
 namespace MantisProject;
 
-/// <summary>What is said in chapter 2. First words, for Story to make better.</summary>
+/// <summary>What is said in chapter 2. Pride and hurry.</summary>
 internal static class Lines02
 {
+    public static readonly Line Page = new("c02.page", "book", "Pabodie's drill went through rock that no one had ever seen. By January we had ferns in stone, seaweed, trilobites: proof that this white waste had once been warm.\n\nWe were pleased with ourselves. Then Lake, our biologist, laid three bits of slate together on a crate, and stopped talking.");
+
     public static readonly Line
-        Drill = new("c02.drill", "pabodie", "Steady. Let the bit do the work. When she sings, ease off."),
-        Blast = new("c02.blast", "atwood", "Ears!"),
-        Crevasse = new("c02.crevasse", "dyer", "Hold on! The bridge is going!"),
-        Lost = new("c02.lost", "dyer", "Two of them. Cut the trace. There is nothing we can do."),
-        Print = new("c02.print", "lake", "Look at it. Triangular, striated, a foot across. In Archaean slate. What made that, Dyer?"),
-        Doubt = new("c02.doubt", "dyer", "A ripple. A freak of pressure. There was nothing alive then that was larger than a thumbnail."),
-        West = new("c02.west", "lake", "Then something was, that we have no name for. I want the planes. I am going northwest.");
+        Drill = Of("c02.drill", ("pabodie", "[fond] Let her do the work."), ("pabodie", "When she sings, ease off.")),
+        Sings = Of("c02.sings", ("pabodie", "[sharply] She's singing! Ease off!")) with { Loud = true },
+        Core = Of("c02.core", ("pabodie", "[pleased] Granite. Older than fish."), ("atwood", "Older than what?"), ("pabodie", "Than anything, Atwood.")),
+        Charge = Of("c02.charge", ("atwood", "[calm] Gently. It doesn't like the cold any more than you do.")),
+        Blast = Of("c02.blast", ("atwood", "[bellowing] Ears!")) with { Loud = true },
+        Seals = Of("c02.seals", ("pabodie", "[low] Clean, if you can. The dogs don't care, but I do.")),
+        Bridge = Of("c02.bridge", ("pabodie", "[slowly] Hear that? It's hollow under us.")),
+        Crevasse = Of("c02.crevasse", ("dyer", "[shouting] The bridge is going! Hold them!")) with { Loud = true },
+        Run = Of("c02.run", ("pabodie", "[shouting] It's opening! Go, go!")) with { Loud = true },
+        Rope = Of("c02.rope", ("pabodie", "[from far above] Dyer? Say something!"), ("dyer", "[echoing, slow] It goes on down. It's blue. And then it isn't.")),
+        Lost = Of("c02.lost", ("pabodie", "[very quietly] They're still alive down there."), ("dyer", "I know."), ("dyer", "Cut the trace.")) with { Or = ("print.saved", Of("c02.saved", ("pabodie", "[a long breath] All of them. By God, all of them."), ("dyer", "[hoarse] Give them something to eat."))) },
+        Lake = Of("c02.lake", ("atwood", "[puzzled] He hasn't said a word since noon."), ("pabodie", "Lake?"), ("atwood", "That's what I mean.")),
+        Print = Of("c02.print", ("lake", "[hushed] Three pieces. Look how they fit."), ("lake", "A foot across. And it has ribs."), ("dyer", "It's a ripple. Pressure does that."), ("lake", "The same ripple three times? In step?")),
+        West = Of("c02.west", ("lake", "[with growing heat] Something walked here, Dyer. Before there was anything to walk."), ("lake", "I want the planes. All four.")),
+        Doubt = Of("c02.doubt", ("dyer", "[tired] There was nothing alive then that you could see."), ("lake", "Then come and prove it."), ("dyer", "I'll stay with the drill."), ("lake", "[kindly] You'll kick yourself."));
 }

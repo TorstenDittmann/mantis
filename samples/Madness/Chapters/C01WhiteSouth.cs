@@ -6,7 +6,6 @@ namespace MantisProject;
 /// <summary>Chapter 1, by Ice. The landing on Ross Island: boats between floes, orcas that hunt them, loads on ice that drifts away, and the dogs up the ice barrier.</summary>
 internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ross Island, Antarctica. 9 November 1930")
 {
-    public override string Page => "I am forced into speech because men of science have refused to follow my advice without knowing why. Doubt of the real facts, as I must reveal them, is inevitable; yet, if I suppressed what will seem extravagant and incredible, there would be nothing left.";
     public override Air Air => new() { SunHeight = 14, SunWay = 60, Wind = new(3, 2), Cold = -9, Cloud = .15f };
 
     private static readonly Vector3 Sled = new(6, 0, -62), Top = new(0, South.Top, -432), Mast = new(6, South.Top, -452);
@@ -98,7 +97,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         w.Speak(Lines01.Deep); yield return w.After(2.5f);
 
         // The barrier answers.
-        var fall = new Vector3(-74, 20, South.Edge(-74)); w.Say("calve", fall, Vector3.UnitZ, 3, "barrier"); row.Course = null; w.Play("danger", 1); w.Aim("Bow to the wave!", new Vector3(boat.At.X, 0, -60)); w.Speak(Lines01.Calve); yield return w.After(2); _sea.Surge(MathF.Min(-6, boat.At.Z - 62)); row.Course = new(boat.At.X, 0, -200);
+        var fall = new Vector3(-74, 20, South.Edge(-74)); w.Say("calve", fall, Vector3.UnitZ, 3, "barrier"); row.Course = null; w.Play("danger", 1); w.Aim("Bow to the wave!", new Vector3(boat.At.X, 0, -60)); w.Speak(Lines01.Calving); yield return w.After(2); _sea.Surge(MathF.Min(-6, boat.At.Z - 62)); row.Course = new(boat.At.X, 0, -200);
         yield return () => float.IsNaN(_sea.Wave) || _sea.Wave > boat.At.Z - 3; float slant = MathF.Abs(MathF.Sin(boat.Yaw)); if (slant > .55f || boat.Ahead.Z > 0) { boat.Slam(w, boat.Out(new(1, .3f, 0)), new(0, .3f, .9f), 2.2f); boat.Hull.Pour(0, .55f * slant); } w.Say("wave", boat.At, Vector3.UnitZ, 1.5f); yield return w.After(3); row.Course = null;
         w.Aim("Pull hard for the beach", South.Landing); w.Speak(Lines01.Home); var last = Swim(w, "orca-3", boat.At + new Vector3(4, 0, 34)); last.Shadow(boat, 4.5f); int run = w.Tick; bool struck = false; yield return () => { if (!struck && w.Tick - run > 60 * 9 && boat.At.Z > 10) { struck = true; last.Bite(boat, boat.Men[1] ? 1 : 2); } return boat.At.Z < -29 || boat.At.Z < -16 && w.Tick - run > 60 * 12 && MathF.Abs(boat.Speed) < .1f; };
         if (last.Now != Orca.Aim.Gone) last.Leave(); int lost = boat.Men.Count(m => !m); if (lost > 0) w.Know("south.taken"); w.Hero.Feet = South.Landing; w.Be(new Walk(), cut: true); _keep = null;

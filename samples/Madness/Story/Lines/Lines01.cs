@@ -1,25 +1,43 @@
+using static MantisProject.Line;
+
 namespace MantisProject;
 
-/// <summary>What is said in chapter 1. First words, for Story to make better.</summary>
+/// <summary>What is said in chapter 1. Bright adventure, with something under it.</summary>
 internal static class Lines01
 {
+    /// <summary>The page before the chapter, in Dyer's hand.</summary>
+    public static readonly Line Page = new("c01.page", "book", "I am forced into speech because men of science have refused to follow my advice without knowing why.\n\nIn 1930 I led the Miskatonic University Expedition to the Antarctic. Twenty men, fifty-five dogs, five aeroplanes and a new kind of drill. We wanted rock from deep down. That was all we wanted.");
+
     public static readonly Line
-        Deck = new("c01.deck", "pabodie", "There she is, Dyer. Erebus. Eleven thousand feet, and she smokes like the stack of the Arkham."),
-        Erebus = new("c01.erebus", "dyer", "Get your things. The boats go in while the wind is down."),
-        Pull = new("c01.pull", "dyer", "Give way together. I have the steering oar."),
-        Gate = new("c01.gate", "sailor-1", "That one's tight, sir. Call us in and we'll ship oars."),
-        Song = new("c01.song", "sailor-2", "She breathes, the ice. Shuts her mouth and opens it. Wait for her."),
-        Seals = new("c01.seals", "sailor-0", "What's got into the seals?"),
-        Orcas = new("c01.orcas", "sailor-3", "Fins! Two of them, astern."),
-        Overboard = new("c01.overboard", "lake", "Man in the water! Dyer, you are closer!"),
-        Bite = new("c01.bite", "sailor-1", "It's at the oars! The hook, sir, use the hook!"),
-        Saved = new("c01.saved", "sailor-1", "Got him. He's breathing. God, he is cold."),
-        Taken = new("c01.taken", "sailor-1", "He was there. He was right there."),
-        Gone = new("c01.gone", "sailor-0", "They've gone. Both. Why would they go?"),
-        Deep = new("c01.deep", "sailor-2", "That was no whale. I have hunted whales for thirty years."),
-        Calve = new("c01.calve", "sailor-3", "The barrier! She's calving! Put her head to it!"),
-        Home = new("c01.home", "dyer", "The beach. Pull, all of you, pull!"),
-        Landing = new("c01.landing", "lake", "Mind the penguins. They have never seen a professor of biology."),
-        Barrier = new("c01.barrier", "dyer", "Up the ramp, and keep the dogs moving. The ice is two hundred feet high here."),
-        Mast = new("c01.mast", "danforth", "That is the last guy rope, sir. Arkham can hear us now, and so can Boston.");
+        Deck = Of("c01.deck", ("pabodie", "[proud, over the wind] There. Erebus. Twelve thousand feet."), ("danforth", "[quoting, happy] The lavas that restlessly roll..."), ("pabodie", "[dry] Is he always like this?"), ("dyer", "He reads.")),
+        Erebus = Of("c01.erebus", ("dyer", "[brisk] Boats away, while it's calm.")),
+        /// <summary>In the boat, while something large passes under it.</summary>
+        Bump = Of("c01.bump", ("gedney", "[uneasy] Something bumped us."), ("dyer", "Ice."), ("gedney", "Ice doesn't come back.")),
+        Orcas = Of("c01.orcas", ("lake", "[shouting] Killer whales! Off the edge!")) with { Loud = true },
+        Floe = Of("c01.floe", ("gedney", "[shouting] She's splitting! Jump!")) with { Loud = true },
+        Calving = Of("c01.calving", ("pabodie", "[roaring] The cliff's coming down! Row!")) with { Loud = true },
+        Wave = Of("c01.wave", ("gedney", "[out of breath, laughing] Does it always do that?"), ("dyer", "I've never been here before either.")),
+        // The way through the ice, by Ice.
+        /// <summary>The first strokes, then a gap too narrow for the oars, then a lead that closes and opens.</summary>
+        Pull = Of("c01.pull", ("dyer", "Give way together. I have the steering oar.")),
+        Gate = Of("c01.gate", ("sailor-1", "Tight one, sir. Say the word and we'll ship oars.")),
+        Song = Of("c01.song", ("sailor-2", "She breathes, the ice. Wait till she opens her mouth.")),
+        /// <summary>All the seals leave their floes at once, and nothing has frightened them.</summary>
+        Seals = Of("c01.seals", ("gedney", "What's got into the seals?")),
+        Overboard = Of("c01.overboard", ("lake", "[shouting] Man in the water! Dyer, you're closer!")) with { Loud = true },
+        Bite = Of("c01.bite", ("sailor-1", "[shouting] It's got the oars! The hook, sir, the hook!")) with { Loud = true },
+        Saved = Of("c01.saved", ("gedney", "[out of breath] Got him. He's breathing.")),
+        Taken = Of("c01.taken", ("gedney", "[very quiet] He was there. He was right there.")),
+        /// <summary>Both whales turn and are gone.</summary>
+        Gone = Of("c01.gone", ("sailor-0", "They've gone. Why would they go?")),
+        /// <summary>After something longer than the ship has passed below.</summary>
+        Deep = Of("c01.deep", ("sailor-2", "[low] Thirty years I've hunted whales. That was no whale.")),
+        Home = Of("c01.home", ("dyer", "[shouting] The beach! Pull, all of you!")) with { Loud = true },
+        Landing = Of("c01.landing", ("lake", "[amused] Mind the penguins. They've never met a professor."), ("gedney", "They think you're one of them, sir.")),
+        Juno = Of("c01.juno", ("gedney", "[fond] That's Juno. She picks who she works for."), ("whistle", "[four notes, whistled by Gedney, lightly]"), ("gedney", "See? She comes to that."), ("dyer", "Where did you get that tune?"), ("gedney", "Off the wind, sir. At Cape Adare. You heard it too."), ("dyer", "[a little too quickly] No.")),
+        Load = Of("c01.load", ("pabodie", "[anxious] That's my drill. Carry it like your mother.")),
+        Barrier = Of("c01.barrier", ("dyer", "Up the ramp. Keep them moving.")),
+        Edge = Of("c01.edge", ("lake", "[calling] Stay off the edge! It isn't holding on to anything!")),
+        Top = Of("c01.top", ("danforth", "[quietly] There's nothing there."), ("lake", "Five million square miles of it."), ("danforth", "Nobody's ever stood here and looked at it."), ("lake", "[cheerful] Nobody we know of.")),
+        Mast = Of("c01.mast", ("danforth", "Last guy rope, sir."), ("danforth", "[listening, then delighted] Arkham hears us. So does Boston!"), ("lake", "Then let's find them something worth hearing."));
 }
