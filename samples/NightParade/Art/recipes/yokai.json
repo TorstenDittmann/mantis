@@ -1,0 +1,26 @@
+{
+  "make": {
+    "yokai/kappa-near.glb": "yokai/bake.cs",
+    "yokai/kappa-middle.glb": "yokai/bake.cs",
+    "yokai/kappa-far.glb": "yokai/bake.cs"
+  },
+  "rigs": {
+    "yokai_kappa_near": "yokai/kappa-near.glb",
+    "yokai_kappa_middle": "yokai/kappa-middle.glb",
+    "yokai_kappa_far": "yokai/kappa-far.glb"
+  },
+  "surfaces": {
+    "yokai_kappa": {
+      "source": "yokai/kappa.glsl",
+      "textures": {
+        "hide": "2d"
+      }
+    },
+    "yokai_stream": {
+      "source": "yokai/stream.glsl"
+    },
+    "yokai_kappawater": {
+      "source": "yokai/kappawater.glsl"
+    }
+  }
+}
