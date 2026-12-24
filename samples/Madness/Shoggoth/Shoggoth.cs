@@ -67,7 +67,7 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
 
     // ---- The body. None of this reaches the rules.
 
-    private readonly List<Vector3> _behind = []; private float _flow, _flowBefore; private readonly Flesh _flesh = new(); private Vector3 _was = feet, _gaze = feet;
+    private readonly List<Vector3> _behind = []; private float _flow, _flowBefore; private readonly ShoggothFlesh _flesh = new(); private Vector3 _was = feet, _gaze = feet;
     /// <summary>How far its body reaches back, and how much of it is eyes.</summary>
     public float Long { get; set; } = 14;
     public float Eyes { get; set; } = .35f;
@@ -91,7 +91,7 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
         _flesh.Flow = flow; _flesh.Look = new(Eyes, 1); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
         // The rim of the front lies a little behind its nose.
         var rim = Back(front, 1.3f, tail); var second = Back(front, 2.6f, tail); var way = Vector3.Normalize(rim - second); _flesh.Head(rim + up, way); int pieces = Math.Max(1, (int)(Long / 2.4f)); var at = rim - way * 1.3f;
-        for (int i = 0; i < pieces; i++) { var to = Back(front, 2.6f + (i + 1) * 2.4f, tail); var after = Back(front, 2.6f + (i + 2) * 2.4f, tail); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - Back(front, 2.6f + (i - 1) * 2.4f, tail))) * 1.2f); _flesh.Add(Flesh.Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
+        for (int i = 0; i < pieces; i++) { var to = Back(front, 2.6f + (i + 1) * 2.4f, tail); var after = Back(front, 2.6f + (i + 2) * 2.4f, tail); if ((to - at).LengthSquared() < .01f) break; var leave = Vector3.Normalize(to - at + (i == 0 ? -way : Vector3.Normalize(at - Back(front, 2.6f + (i - 1) * 2.4f, tail))) * 1.2f); _flesh.Add(ShoggothFlesh.Arc(at + up, leave, to + up, 1, 1, out _)); at = to; }
         _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim + up, way)) sight.Lights.Add(light);
     }
 }
@@ -128,14 +128,14 @@ internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) :
         _hit = true; world.Wound(.16f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
     }
 
-    private readonly Flesh _flesh = new() { Shape = new(1, 1, 2, 0) };
+    private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) };
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         if (Age < 0 || !Foe) return; float age = Age - 1 + sight.Blend, share = Out(age), warn = MathF.Min(1, age / Warn); var across = End - Hole; float whole = across.Length(), length = MathF.Max(.25f * warn, whole * share); across /= whole;
         _flesh.Flow = sight.Seconds * .4f; _flesh.Look = new(.3f, 1.2f); _flesh.Gaze = new(world.Hero.Eye, 1); _flesh.Slip = -across * length; _flesh.Begin();
         // It sags a little, and its tip curls.
         var way = Vector3.Normalize(across + new Vector3(0, .35f * share, 0)); var at = Hole - across * .3f; var middle = Hole + across * length * .55f + new Vector3(0, .10f * share, 0); var tip = Hole + across * length;
-        _flesh.Limb(Flesh.Arc(at, way, middle, .30f, .20f, out way), false, .40f); _flesh.Limb(Flesh.Arc(middle, way, tip, .20f, .16f, out _), true, .36f); _flesh.Draw(scene, Id);
+        _flesh.Limb(ShoggothFlesh.Arc(at, way, middle, .30f, .20f, out way), false, .40f); _flesh.Limb(ShoggothFlesh.Arc(middle, way, tip, .20f, .16f, out _), true, .36f); _flesh.Draw(scene, Id);
         sight.Lights.Add(LocalLight.Point(Hole + across * .4f, new Vector3(.25f, .8f, .22f) * (.6f + 1.4f * warn) * (1 - Math.Clamp((age - Warn - Lash - Stay) / Leave, 0, 1)), 6));
     }
 }
