@@ -20,6 +20,10 @@
     <InternalsVisibleTo Include="looks" />
     <InternalsVisibleTo Include="voices" />
     <InternalsVisibleTo Include="script" />
+    <InternalsVisibleTo Include="sketch" />
+    <InternalsVisibleTo Include="saves" />
     <EmbeddedResource Include="Assets/**/*" LogicalName="%(Identity)" WithCulture="false" Condition="'$(MantisAssetPacks)' != 'true'" />
+    <!-- The drawings of the notebook. Art/story/sketch.cs makes them. -->
+    <EmbeddedResource Include="Art/story/sketches/*.sketch" LogicalName="sketch/%(Filename)%(Extension)" WithCulture="false" />
   </ItemGroup>
 </Project>
