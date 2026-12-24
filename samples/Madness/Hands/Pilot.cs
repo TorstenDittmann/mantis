@@ -39,7 +39,7 @@ internal sealed partial class Walk
         }
         float stop = handle != null ? handle.Reach * .75f : .4f; var way3 = at - hero.Eye; bool there = last && (fetch != null ? Length(way3) < 1.9f : handle != null ? Length(way3) < stop : hero.Flat(at) < stop);
         var command = Toward(world, there ? at : new(at.X, hero.Eye.Y + (handle != null && hero.Flat(at) < 4 ? at.Y - hero.Eye.Y : 0), at.Z));
-        if (there) return handle == null && fetch == null ? command : command with { Held = PlayerButtons.Interact, Pressed = (fetch != null ? Loose == fetch : Aimed == handle) && world.Tick % 20 == 0 ? PlayerButtons.Interact : 0, MoveY = handle != null && Aimed != handle && world.Tick % 90 > 60 ? .5 : 0 };
+        if (there) return handle == null && fetch == null ? command : command with { Held = PlayerButtons.Interact, Pressed = (fetch != null ? Loose == fetch : Aimed == handle) && world.Tick % 20 == 0 ? PlayerButtons.Interact : 0, MoveY = handle != null && Aimed != handle && world.Tick % 90 > 60 ? hero.Flat(at) < .7f ? -.7 : .5 : 0 };
         _stuck = Length(hero.Feet - _was) > .5f ? 0 : _stuck + 1; if (_stuck == 0) _was = hero.Feet; bool leap = _stuck > 40;
         // Bend down where only a lower body fits, and get up behind it.
         var step = Direction(hero.Yaw, 0); PlayerButtons bow = 0; bool upright = Hero.Fits(world, Posture.Stand, hero.Feet + Scale(step, .5f), .5f);

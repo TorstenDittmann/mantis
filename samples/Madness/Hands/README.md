@@ -1,0 +1,54 @@
+# Hands: the body and its toys
+
+`Hands/Yard.cs` has one short beat for each of these. `MAD_STAGE=yard:rope` starts at one, and `play.cs -- yard` plays them all.
+The one who plays by himself can use everything here, so `play.cs` keeps working when a chapter adds it.
+
+## On foot, by itself
+
+`Walk` needs no call for any of this. The ground and the room decide.
+
+| The player | How |
+|---|---|
+| slides down | `Stuff.Ice`, `Polished` or `Slime` steeper than about 10 degrees, `Snow` from about 40. Left and right steer, pulling back brakes |
+| slides under something | crouch while running. 0.8 seconds, eyes at 0.8 m |
+| crouches, crawls | crouch, below 1.05 m and 0.65 m of room. The body goes as low as the way asks for |
+| squeezes through a crack | from 0.45 m on. `level.Toys.Crack(low, high)` around the crack and half a metre before and behind it |
+| wades | `level.Toys.Pool(low, high)`, the surface is the top of the box |
+| sinks into snow | `level.Toys.Snow = at => metres` |
+| looks back while running | lean left or right |
+| falls | hurts from about 8 m/s on. `hero.Tie = new(anchor, length)` is a rope around the waist that catches the fall |
+
+`hero.Stumble(seconds, strength)` trips the player.
+
+## Things to play with
+
+All of `level.Toys`, from `Place.Lay` or from a beat:
+
+```csharp
+toys.Put("tin", Sort.Tin, at);                                         // pick up, carry, throw. Sort: Tin, Stone, Bone, Ice, Snowball, Bottle, Block, Crate, Can, Bird, or your own
+toys.Mark("lamp", at, .4f, (w, thing) => ...);                         // something to hit. yield return w.Done("lamp")
+toys.Slab("door", from, to, half, weight: 2);                          // push it from one place to another. w.Done("door")
+toys.Rope("rope", anchor, length, take, goal: landing);                // slide down, climb up, swing, kick off a wall, let go. It is Done when the hands have it
+toys.Line("line", a, b, c);                                            // follow it with one hand through a storm: hold use
+toys.Wall("ice", foot, top, facing, wide, over, rot: (u, v) => 0..1);  // two axes. Ice above .5 breaks out. w.Done("ice") at the top
+```
+
+What a thrown thing knocks over is heard there and not at the player: `level.Racket` says where, how far it carries and when, and the cues are `clatter` and `smash`.
+`thing.Lands` is called where it first hits. `thing.Shows`, `slab.Shows` draw the real thing instead of the grey one.
+
+## Work for two hands
+
+`w.Be(new Drill(at))` and then `yield return w.Walking();`. `Flaws` counts what went wrong and `Then` runs at the end.
+
+| | |
+|---|---|
+| `Drill(at, seconds)` | it kicks and runs hot |
+| `Chip(at, facing, wide, tall)` | free something from ice without cutting into it |
+| `Steady(at, seconds)` | hold a lamp still, `at` may move |
+| `Stack(at, facing, blocks, columns)` | build a wall of snow |
+| `Haul(at, pulls, weight)` | hand over hand on a rope |
+| `Bandage(at)` | wind it round, with bare hands |
+| `Tune(at, station)` | search the dial, `null` when nobody answers |
+| `Examine(at, draw, mark, found)` | turn a thing around and find its mark |
+
+A `Handle` with `Fine = true` needs bare fingers. The mitts come off by themselves, and bare hands freeze.
