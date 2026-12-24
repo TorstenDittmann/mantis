@@ -41,7 +41,6 @@ internal sealed class Overlay
             if (hurt > .01f) { float beat = .82f + .18f * Pow(Abs(Sin((world.Tick + blend) / 60 * 3.6f)), 6); _hud.Image(all, _wound, tint: new(1, 1, 1, Min(1, hurt * 1.35f) * beat)); }
         }
         if (dark > .004f) _hud.Fill(all, Black with { W = dark });
-        if (journey.Phase == Phase.Over) { var end = Set("The end", 14, Pages.Hand, w); Bright(end, (w - end.Width) / 2, h * .42f, Bone); }
         if (journey.Phase == Phase.Play) Play(world, journey, w, h, blend);
         _hud.AppendTo(scene);
     }

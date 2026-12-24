@@ -18,11 +18,11 @@ internal sealed class CrackedRoof
     // The posts, the haunches and the sunken crown. The second stone at the right is split at the height of a hand.
     private static readonly Stone[] Stones =
     [
-        new(-2.36f, .45f, 0, new(.44f, .52f, .56f), .3f, true), new(-2.33f, 1.47f, .02f, new(.42f, .48f, .52f), .2f, true), new(-2.37f, 2.45f, -.02f, new(.43f, .47f, .55f), .3f, true),
-        new(2.36f, .42f, 0, new(.44f, .50f, .56f), .3f, true), new(2.30f, 1.15f, -.05f, new(.42f, .19f, .53f), .9f, true), new(2.36f, 1.68f, .13f, new(.42f, .22f, .52f), .9f, true), new(2.38f, 2.43f, .04f, new(.43f, .46f, .55f), .4f, true),
+        new(-2.36f, .20f, 0, new(.46f, .77f, .57f), .3f, true), new(-2.33f, 1.47f, .02f, new(.42f, .48f, .52f), .2f, true), new(-2.37f, 2.45f, -.02f, new(.43f, .47f, .55f), 1.6f, true),
+        new(2.36f, .17f, 0, new(.46f, .75f, .57f), .3f, true), new(2.32f, 1.14f, -.03f, new(.43f, .22f, .54f), .7f, true), new(2.36f, 1.70f, .10f, new(.43f, .27f, .53f), .7f, true), new(2.38f, 2.43f, .04f, new(.43f, .46f, .55f), .4f, true),
         new(-2.02f, 3.38f, -.42f, new(.45f, .46f, .54f), .3f, false), new(-1.32f, 4.02f, -1.02f, new(.45f, .42f, .52f), .5f, false),
-        new(2.00f, 3.36f, .47f, new(.45f, .45f, .54f), .5f, false), new(1.27f, 3.90f, 1.12f, new(.45f, .41f, .56f), .9f, false),
-        new(-.62f, 4.16f, .07f, new(.36f, .48f, .54f), .6f, false), new(.06f, 3.84f, -.14f, new(.33f, .52f, .58f), 1.1f, false), new(.68f, 4.06f, -.22f, new(.31f, .46f, .53f), .8f, false),
+        new(2.00f, 3.36f, .47f, new(.45f, .45f, .54f), .5f, false), new(1.27f, 3.90f, 1.12f, new(.45f, .41f, .56f), 1.8f, false),
+        new(-.62f, 4.16f, .07f, new(.36f, .48f, .54f), .6f, false), new(.06f, 3.84f, -.14f, new(.33f, .52f, .58f), 2.4f, false), new(.68f, 4.06f, -.22f, new(.31f, .46f, .53f), .8f, false),
     ];
     private static Marks.Block Put(int i, in Stone p)
     {
@@ -38,9 +38,21 @@ internal sealed class CrackedRoof
 
     // ---- The picture
 
-    private Mesh[][]? _stones; private readonly ParticleEmitter?[] _trickle = new ParticleEmitter?[3], _cloud = new ParticleEmitter?[3];
+    private Mesh[][]? _stones; private readonly ParticleEmitter?[] _trickle = new ParticleEmitter?[3], _cloud = new ParticleEmitter?[3], _roll = new ParticleEmitter?[6], _sparks = new ParticleEmitter?[3], _sand = new ParticleEmitter?[3];
     private static readonly ParticleEffect Trickle = new() { Capacity = 700, Rate = 460, Lifetime = new(.7f, 1.25f), Shape = ParticleShape.Box, ShapeSize = new(.55f, .03f, .10f), Direction = -Vector3.UnitY, Spread = .05f, Speed = new(.1f, .6f), Gravity = new(0, -5.2f, 0), Size = new(.008f, .026f), Opacity = new(.9f, .8f, .55f, 0), StartColor = new(.17f, .17f, .16f), EndColor = new(.17f, .17f, .16f), Look = ParticleLook.Lit };
     private static readonly ParticleEffect Cloud = new() { Capacity = 260, Rate = 90, Duration = 1.7f, Bursts = [new(0, 40)], Lifetime = new(2.2f, 6.5f), Shape = ParticleShape.Box, ShapeSize = new(2, 1.8f, 1.2f), Direction = Vector3.UnitY, Spread = 1.5f, Speed = new(1.5f, 8), Gravity = new(0, -.25f, 0), Drag = 1.5f, Size = new(1.2f, 2.8f), SizeCurve = new(.4f, 1, 1.6f, 2.2f), Opacity = new(.55f, .42f, .2f, 0), StartColor = new(.11f, .11f, .105f), EndColor = new(.10f, .10f, .095f), Look = ParticleLook.Puff };
+
+    // The wave of dust that the fall pushes along the tunnel, to both sides.
+    private static readonly ParticleEffect Roll = Cloud with { Capacity = 220, Rate = 70, Duration = 1.5f, Bursts = [new(0, 24)], Shape = ParticleShape.Box, ShapeSize = new(1.7f, 1.2f, .4f), Spread = .45f, Speed = new(5, 13), Drag = 1.1f, Lifetime = new(2.5f, 5.5f), Opacity = new(.0f, .42f, .22f, 0) };
+    private static readonly ParticleEffect Sparks = new() { Capacity = 90, Rate = 130, Lifetime = new(.12f, .42f), Shape = ParticleShape.Sphere, ShapeSize = new(.01f, .01f, .01f), Direction = Vector3.UnitY, Spread = 2.6f, Speed = new(.6f, 2.6f), Gravity = new(0, -4, 0), Size = new(.006f, .018f), Opacity = new(1, 1, .8f, 0), StartColor = new(6, 3.4f, 1.1f), EndColor = new(3, .8f, .1f), Look = ParticleLook.Glow };
+    private static readonly Mesh Stick = Turned();
+    // A stick of dynamite of one metre across and high, with a rolled edge.
+    private static Mesh Turned()
+    {
+        const int n = 18; (float R, float Y, float Up)[] cut = [(0, .5f, 1), (.40f, .5f, 1), (.48f, .49f, .7f), (.5f, .47f, 0), (.5f, -.47f, 0), (.48f, -.49f, -.7f), (.40f, -.5f, -1), (0, -.5f, -1)]; var v = new List<Vertex>(); var o = new List<uint>();
+        foreach (var (r, y, up) in cut) for (int k = 0; k <= n; k++) { var (a, b) = MathF.SinCos(k * MathF.Tau / n); float flat = 1 - MathF.Abs(up); v.Add(new(new(b * r, y, a * r), Vector3.Normalize(new(b * flat, up, a * flat)), Vector4.One, new(k / (float)n, y))); }
+        for (int r = 0; r + 1 < cut.Length; r++) for (int k = 0; k < n; k++) { uint a = (uint)(r * (n + 1) + k), c = a + n + 1; o.AddRange([a, a + 1, c + 1, a, c + 1, c]); } return new([.. v], [.. o]);
+    }
 
     /// <summary>What falls from above: which kind of slate, where it comes to lie, how large, and when it lets go.</summary>
     private readonly record struct Slate(int Kind, Vector3 At, float Size, float Turn, float After);
@@ -61,11 +73,11 @@ internal sealed class CrackedRoof
     private static readonly Slate[] Scree = [.. Enumerable.Range(0, 30).Select(k => { float a = k * .618f % 1, b = k * .387f % 1, side = k % 3 == 0 ? -1 : 1; return new Slate(k % 9, new(side * (1.75f - a * a * 1.5f), .03f + (a < .3f ? .12f : 0), (b - .5f) * 2.2f), .07f + .22f * b * (1 - a), k * 2.4f % 6.28f, 0); })];
 
     /// <param name="fell">For each arch the tick in which it fell, or less than 0.</param>
-    public void Draw(Scene scene, in Sight sight, int[] fell)
+    /// <param name="fuse">For each arch how many ticks its fuse still burns.</param>
+    public void Draw(Scene scene, in Sight sight, int[] fell, int[] fuse)
     {
-        if (Environment.GetEnvironmentVariable("MAD_FELL") is { } f) fell = [int.Parse(f), -1, -1]; // DEBUG
         if (Burrows.Out.Near(sight.Eye).Off > 24) return;
-        _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.26f, .27f, .27f, 1)); return new Mesh([.. points], [.. order]) { Shading = DeepFinish.Stone(new(.05f, .4f, .4f, 0), .05f, 0, "slate", "rubble", 1.1f, .55f) }; }).ToArray())];
+        _stones ??= [.. Enumerable.Range(0, 3).Select(i => Stones.Select((p, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Put(i, p), 900 + i * 40 + k, new Vector4(.16f, 0, 0, 1)); return new Mesh([.. points], [.. order]) { Shading = Burrows.Rock }; }).ToArray())];
         for (int i = 0; i < 3; i++)
         {
             float s = Burrows.Arches[i]; var foot = Way.At(s); if (Vector3.Distance(foot, sight.Eye) > 45) continue; var (right, way) = (Way.Right(s), Way.Way(s)); float age = fell[i] < 0 ? -1 : MathF.Max(0, sight.Tick - fell[i] + sight.Blend) / 60;
@@ -74,7 +86,12 @@ internal sealed class CrackedRoof
             {
                 foreach (var group in Scree.GroupBy(h => h.Kind)) scene.Batches.Add(new(Rubble.Bare(group.Key, s_slate ??= Broken()), [.. group.Select(h => new Instance(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateFromYawPitchRoll(h.Turn, .2f, h.Turn * .3f) * Matrix4x4.CreateTranslation(Way.At(s + h.At.Z) + right * h.At.X + new Vector3(0, h.At.Y, 0)), new(.24f, .26f, .26f, 1)))]) { Id = "cracked-scree" });
                 // It never stops trickling, and from time to time a little more comes.
-                _trickle[i] ??= new(Trickle, (uint)(70 + i), foot + right * .36f + new Vector3(0, 3.55f, 0), sight.Seconds - 3); _trickle[i]!.Advance(sight.Seconds); _trickle[i]!.Draw(scene); continue;
+                _trickle[i] ??= new(Trickle, (uint)(70 + i), foot + right * .36f + new Vector3(0, 3.55f, 0), sight.Seconds - 3); _trickle[i]!.Advance(sight.Seconds); _trickle[i]!.Draw(scene);
+                var split = foot + right * 1.93f + new Vector3(0, 1.41f, 0); _sand[i] ??= new(Trickle with { Rate = 130, ShapeSize = new(.03f, .02f, .5f) }, (uint)(80 + i), split, sight.Seconds - 3); _sand[i]!.Advance(sight.Seconds); _sand[i]!.Draw(scene);
+                if (fuse[i] <= 0) continue;
+                // Three sticks tied together in the split, and the fuse that eats its way in.
+                float left = fuse[i] / (Chase.Fuse * 60); for (int k = 0; k < 3; k++) scene.Batches.Add(new(new Mesh(Stick.Vertices, Stick.Indices) { Material = new PbrMaterial(new(.30f, .035f, .025f, 1), 0, .75f) }, [new(Matrix4x4.CreateScale(.034f, .24f, .034f) * Matrix4x4.CreateRotationZ(MathF.PI / 2) * new Matrix4x4(right.X, 0, right.Z, 0, 0, 1, 0, 0, way.X, 0, way.Z, 0, 0, 0, 0, 1) * Matrix4x4.CreateTranslation(split + new Vector3(0, k == 2 ? .035f : 0, 0) + way * ((k - .5f) * (k == 2 ? 0 : .04f)) - right * .02f), Vector4.One)]) { Id = "dynamite" });
+                var fire = split - right * (.14f + .12f * left) + new Vector3(0, .03f + .05f * left, 0); _sparks[i] ??= new(Sparks, (uint)(90 + i), fire, sight.Seconds - .3f); _sparks[i]!.Position = fire; _sparks[i]!.Advance(sight.Seconds); _sparks[i]!.Draw(scene); sight.Lights.Add(LocalLight.Point(fire, new Vector3(1, .62f, .26f) * (3 + 1.6f * MathF.Sin(sight.Seconds * 47) * MathF.Sin(sight.Seconds * 31)), 6) with { Scatter = .4f }); continue;
             }
             var groups = Heap.GroupBy(h => h.Kind); foreach (var group in groups)
             {
@@ -86,6 +103,7 @@ internal sealed class CrackedRoof
                 if (list.Count > 0) scene.Batches.Add(new(Rubble.Bare(group.Key, s_slate ??= Broken()), [.. list]) { Id = "cracked-heap" });
             }
             _cloud[i] ??= new(Cloud, (uint)(170 + i), foot + new Vector3(0, 1.8f, 0), sight.Seconds - age); _cloud[i]!.Advance(sight.Seconds); _cloud[i]!.Draw(scene);
+            for (int k = 0; k < 2; k++) { int j = i * 2 + k; float to = k * 2 - 1; _roll[j] ??= new(Roll with { Direction = Vector3.Normalize(way * to + new Vector3(0, .12f, 0)) }, (uint)(270 + j), foot + way * to + new Vector3(0, 1.5f, 0), sight.Seconds - age + .35f); _roll[j]!.Advance(sight.Seconds); _roll[j]!.Draw(scene); }
         }
     }
     private static ShaderMaterial? s_slate; private static ShaderMaterial Broken() => DeepFinish.Stone(new(0, .3f, .7f, 0), .05f, 0, "slate");
