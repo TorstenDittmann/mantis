@@ -43,7 +43,8 @@ public sealed partial class ProjectGame
     private readonly List<string> _escaped = [];
     private readonly List<(int At, string Line, bool Shows)> _script = [];
     internal int WaveTicks => Tick - _wave;
-    internal int Escaped => _escaped.Count;
+    /// <summary>Who got away and stayed away. One who came back and was taken did not.</summary>
+    internal int Escaped => _escaped.Count(n => Men.First(m => m.Who.Name == n).Mode != Mode.Dead);
     /// <summary>Seconds until the next ones come, or zero while somebody is in the house.</summary>
     internal int Rest => _rest;
     internal Door Front => Doors[_front];

@@ -325,6 +325,7 @@ public sealed partial class ProjectGame
         man.Take();
         if (lit) { man.LampLeft = 1; man.Smash(); }
         Talk(man, loud > 5 ? "scream" : "choke", 7);
+        if (_speaker == man.Who.Title) _captionFor = Math.Min(_captionFor, Tick - _captionAt + 16);
         Say("seize", man.Who.Name, man.Chest);
         Sound(man.Chest, loud, "scream", man);
         // Who sees it happen will not forget it.
