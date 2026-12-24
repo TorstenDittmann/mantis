@@ -236,7 +236,7 @@ internal static class KappaBody
     // ---------------------------------------------------------------- the mesh
 
     /// <param name="fine">1 for a face at arm's length, 2 and more for less.</param>
-    public static SkinnedModel Build(ShaderMaterial look, float fine)
+    public static SkinnedModel Build(ShaderMaterial? look, float fine)
     {
         Clay hide = Hide(), upper = Upper(), lower = Lower(), chops = Chops(), back = Back(), claws = Claws(); var flesh = new Flesh();
         float All(Vector3 p) => Math.Min(hide.Distance(p), Math.Min(back.Distance(p), Math.Min(upper.Distance(p), lower.Distance(p))));

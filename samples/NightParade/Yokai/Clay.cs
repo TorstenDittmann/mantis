@@ -179,9 +179,11 @@ internal sealed class Flesh
         for (int r = 0; r < rows; r++) for (int c = 0; c < columns; c++) { uint a = (uint)(first + r * wide + c), b = a + (uint)wide; _indices.AddRange(flip ? [a, b, b + 1, a, b + 1, a + 1] : [a, a + 1, b + 1, a, b + 1, b]); }
     }
 
-    public SkinPart Part(string name, ShaderMaterial look, (Vector3 At, Quaternion Turn)[] bind)
+    public SkinPart Part(string name, ShaderMaterial? look, (Vector3 At, Quaternion Turn)[] bind) => Part(name, look, bind, new Mesh([.. _vertices], [.. _indices]), [.. _joints], [.. _weights]);
+    /// <summary>A finished net on bones that stand as in <paramref name="bind"/>.</summary>
+    public static SkinPart Part(string name, ShaderMaterial? look, (Vector3 At, Quaternion Turn)[] bind, Mesh mesh, int[] joints, SkinWeights[] weights)
     {
-        var back = _joints.Select(j => { Matrix4x4.Invert(Matrix4x4.CreateFromQuaternion(bind[j].Turn) * Matrix4x4.CreateTranslation(bind[j].At), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; }).ToArray();
-        return new(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _joints], back, [.. _weights]);
+        var back = joints.Select(j => { Matrix4x4.Invert(Matrix4x4.CreateFromQuaternion(bind[j].Turn) * Matrix4x4.CreateTranslation(bind[j].At), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; }).ToArray();
+        return new(name, look == null ? mesh : new Mesh(mesh.Vertices, mesh.Indices) { Shading = look }, joints, back, weights);
     }
 }

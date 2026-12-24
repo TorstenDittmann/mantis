@@ -16,9 +16,16 @@ internal static class KappaLook
     private static readonly PbrMaterial Wet = new(new(.55f, .55f, .5f, 1), 0, .42f) { Hair = new HairShading(Depth: .010f, Backlight: .35f) };
 
     /// <summary>For a face at arm's length, for a fight, and for the other bank.</summary>
-    public static SkinnedModel Near => field ??= KappaBody.Build(Hide, 1);
-    public static SkinnedModel Middle => field ??= KappaBody.Build(Hide, 1.7f);
-    public static SkinnedModel Far => field ??= KappaBody.Build(Hide, 3.2f);
+    public static SkinnedModel Near => field ??= Baked("near");
+    public static SkinnedModel Middle => field ??= Baked("middle");
+    public static SkinnedModel Far => field ??= Baked("far");
+
+    // Art/yokai/bake.cs has cast the body, which takes seconds. A point of the hide remembers where it was in the resting body, a point of the eye where it is on the ball.
+    private static SkinnedModel Baked(string name)
+    {
+        var part = Files.Rig("yokai_kappa_" + name).Parts[0]; Vertex[] v = [.. part.Mesh.Vertices.ToArray().Select(p => { float kind = p.Color.W * 8; return p with { Color = Abs(kind - KappaBody.Ball) < .01f ? new(p.Color.X * 2 - 1, p.Color.Y * 2 - 1, p.Color.Z * 2 - 1, KappaBody.Ball) : new(p.Position, kind) }; })];
+        return new([Flesh.Part("body", Hide, KappaBody.Bind, new(v, part.Mesh.Indices), [.. part.Palette], [.. part.Influences])], KappaBody.Rest, []);
+    }
 
     /// <summary>The water: a disc a little wider than the dish, so that the bone hides its edge.</summary>
     public static Mesh Water => field ??= Disc();
