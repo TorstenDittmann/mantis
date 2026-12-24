@@ -21,7 +21,26 @@ internal static class Gale
     /// rope, 1 at its worst. Use it as <c>world.Blow(Gale.Nightfall(world.Air, .8f), 20)</c>.
     /// </summary>
     public static Air Nightfall(in Air air, float how) => air with { SunHeight = air.SunHeight + (2 - air.SunHeight) * how, Wind = Vector2.Normalize(new(26, 14)) * (12 + 18 * how), Gusts = .6f + .4f * how, Drift = .7f + .3f * how, Snow = .9f * MathF.Sqrt(how) * how + .05f, Cloud = .8f + .2f * how, Dark = how };
-    public static float Gust(World world, Vector3 at) => Gust(world.Air, world.Tick / 60.0, at);
+    public static float Gust(World world, Vector3 at) => Gust(world, world.Tick / 60.0, at);
+    /// <summary>The same with the squall that runs over the land, if there is one.</summary>
+    public static float Gust(World world, double seconds, Vector3 at)
+    {
+        float calm = Gust(world.Air, seconds, at); if (world.Squall is not { } q) return calm;
+        float behind = q.Front(seconds) - q.Along(at); return behind > 0 ? calm + (Squall.Force - calm) * q.Strong * Smooth(behind / 5) * (1 - Smooth((behind - q.Deep) / 26)) : calm + (MathF.Min(calm, .35f) - calm) * q.Strong * Smooth((behind + 60) / 25);
+        static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+    }
+    /// <summary>
+    /// Send a white wall of snow over the land with the wind. The wind holds its breath before it, so one sees it come. It reaches a place after some seconds
+    /// and stays for some more. A new one takes the place of the last.
+    /// </summary>
+    /// <param name="after">Seconds until it is here. Two or three are enough to do something about it.</param>
+    /// <param name="stays">Seconds it blows with full force.</param>
+    /// <param name="toward">Where it goes, when that is not simply down the wind. One that comes from the side of the view is seen best.</param>
+    public static void Strike(World world, Vector3 at, float after, float stays, float strong = 1, Vector3? toward = null)
+    {
+        var way = toward is { } t ? new(t.X, t.Z) : world.Air.Wind; float speed = MathF.Sqrt(way.X * way.X + way.Y * way.Y); way = speed > .01f ? new(way.X / speed, way.Y / speed) : new(1, 0);
+        world.Squall = new(way, at.X * way.X + at.Z * way.Y, world.Tick + (int)(after * 60), stays * Squall.Speed, strong);
+    }
     public static float Speed(in Air air) => MathF.Sqrt(air.Wind.X * air.Wind.X + air.Wind.Y * air.Wind.Y);
 
     /// <summary>How thick the air is with snow and mist, as the share of light that is lost on a metre.</summary>
@@ -29,7 +48,7 @@ internal static class Gale
     {
         // A little snow hardly hides anything, and a full storm hides everything but one's own hands.
         float snow = air.Snow * air.Snow, drift = air.Drift * air.Drift; gust = Math.Clamp(gust, .2f, 1.8f);
-        return (1 - air.Deep) * (.0001f + .36f * snow * snow * (.15f + .80f * gust * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
+        return (1 - air.Deep) * (1 - .66f * air.Lit) * (.0001f + .36f * snow * snow * (.15f + .80f * gust * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
     }
     /// <summary>How much of a footprint in the open the wind and new snow fill in a second: minutes on a calm day, half a minute in strong drift, ten seconds in a storm.</summary>
     public static float Fill(in Air air) => (1 - air.Deep) * (.002f + .030f * air.Drift * air.Drift + .080f * air.Snow * air.Snow);
@@ -64,4 +83,17 @@ internal static class Gale
         double floor = Math.Floor(x); long i = (long)floor; float f = (float)(x - floor); f = f * f * (3 - 2 * f); float a = Hash(i, seed), b = Hash(i + 1, seed); return a + (b - a) * f;
         static float Hash(long i, int seed) { uint h = (uint)(i * 374761393 + seed * 668265263); h = (h ^ h >> 13) * 1274126177; return (h ^ h >> 16) / 4294967295f; }
     }
+}
+
+/// <summary>A gust with an edge: a wall of blown snow that runs over the land. See <see cref="Gale.Strike"/>.</summary>
+/// <param name="Way">Where it goes, on X and Z.</param>
+/// <param name="Aim">How far along that way the place lies that it hits at <paramref name="Tick"/>.</param>
+/// <param name="Deep">Metres from its front to where it gets weaker.</param>
+internal readonly record struct Squall(Vector2 Way, float Aim, int Tick, float Deep, float Strong)
+{
+    /// <summary>Metres a second, slower than the wind in it, so that one can see it come.</summary>
+    public const float Speed = 17, Force = 1.8f;
+    public float Along(Vector3 at) => at.X * Way.X + at.Z * Way.Y;
+    /// <summary>Where its front is, along its way.</summary>
+    public float Front(double seconds) => Aim + (float)(seconds - Tick / 60.0) * Speed;
 }

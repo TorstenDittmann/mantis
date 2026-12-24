@@ -570,11 +570,14 @@ async function prepareLooks(game, resize) {
     const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
     let total = 0, left;
     // What the game builds itself. Fast steps share a turn of the page.
-    for (let done, shown = performance.now(); (done = game.LoadStep?.() ?? -1) >= 0;) {
-        if (performance.now() - shown < 50) continue;
+    for (let done, last = -1, shown = performance.now(); (done = game.LoadStep?.() ?? -1) >= 0; last = done) {
+        // A game that reports the same share again may be waiting for a download. Downloads only arrive while a timer
+        // runs, because the page continues after yield() before it does anything else.
+        const waits = done === last;
+        if (performance.now() - shown < (waits ? 5 : 50)) continue;
         progress(`${$('#loaded').dataset.preparing ?? 'Building'} ${Math.round(done * 100)}%`);
         // A timer waits at least 4 ms each time.
-        await (globalThis.scheduler?.yield?.() ?? pause(0));
+        await (waits ? pause(0) : globalThis.scheduler?.yield?.() ?? pause(0));
         shown = performance.now();
     }
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {
@@ -977,7 +980,8 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         if (live && playing) commands?.poll();
         // Hold the game on its last picture while the next one's shaders compile.
         const compiling = renderer.compiling;
-        if (compiling) previous = 0;
+        // A game that waits for a level still draws, but its time stands still.
+        if (compiling || game.Waiting?.()) previous = 0;
         if (playing && previous) {
             // Fixed 60 Hz gameplay, independent of display refresh rate.
             remainder += Math.min(time - previous, 250) * .06;

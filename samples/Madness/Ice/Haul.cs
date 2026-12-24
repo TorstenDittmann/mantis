@@ -23,26 +23,33 @@ internal sealed class Cargo(Sea sea) : Place
     /// <summary>Who catches on the beach.</summary>
     public string[] Catchers { get; init; } = ["gedney", "lake"];
     public static readonly (string Name, float Heavy, int Floe, Vector2 Off)[] Plan = [("dynamite", .45f, 5, new(.4f, .6f)), ("fuel", .40f, 4, new(.5f, 0)), ("rifle", .2f, 2, new(-.3f, .2f)), ("food", .30f, 3, new(.2f, -.4f)), ("rope", .15f, 1, new(.4f, .1f))];
-    private static readonly Vector2[] Middles = [new(-13, -27.6f), new(-7.9f, -27.2f), new(-17.0f, -22.8f), new(-11.9f, -22.4f), new(-6.8f, -22.1f), new(-11.4f, -17.2f)];
+    // One sheet of ice that broke: the pieces fit together, and each has a shape and a size of its own.
+    private static readonly (Vector2 Middle, Vector2 Half, float Turn)[] Broken = [(new(-14.9f, -27.3f), new(3.9f, 1.9f), .10f), (new(-8.4f, -27.7f), new(2.3f, 2.5f), -.35f), (new(-18.2f, -22.6f), new(2.2f, 2.9f), .30f), (new(-13.3f, -22.2f), new(1.75f, 3.1f), -.12f), (new(-7.5f, -22.3f), new(3.6f, 2.8f), .22f), (new(-11.6f, -16.8f), new(3.0f, 2.1f), -.45f)]; private readonly List<Vector2> _from = [];
     /// <summary>The nearest dry place on the beach.</summary>
     public static Vector3 Shore(Vector3 at) => new(Math.Clamp(at.X, -18, -3), 0, -33.5f);
 
     public override void Lay(World world, Level level)
     {
-        for (int i = 0; i < Middles.Length; i++) { var rim = new List<Vector2>(); for (int k = 0; k < 8; k++) { var (s, c) = SinCos(k * MathF.Tau / 8 + .3f * SeededNoise.At(i, k, 1, 17)); float r = 2.55f + .35f * SeededNoise.At(i, k, 2, 17); rim.Add(new(c * r * 1.03f, s * r)); } Shelf.Add(sea.Set(rim, Middles[i], i < 2 ? .5f : .95f, (uint)(300 + i))); }
+        for (int i = 0; i < Broken.Length; i++)
+        {
+            var (middle, half, turn) = Broken[i]; var (s, c) = SinCos(turn); var rim = new List<Vector2> { new(-9, -9), new(9, -9), new(9, 9), new(-9, 9) }; for (int k = 0; k < Broken.Length; k++) if (k != i) { var to = Broken[k].Middle - middle; float far = MathF.Sqrt(to.X * to.X + to.Y * to.Y); Sea.Cut(rim, to / far, far / 2 - .16f); }
+            // Two long sides and two short ones, then corners that were ground off, one of them deep.
+            Sea.Cut(rim, new(c, s), half.X); Sea.Cut(rim, new(-c, -s), half.X); Sea.Cut(rim, new(-s, c), half.Y); Sea.Cut(rim, new(s, -c), half.Y); for (int k = 0; k < 4; k++) { var (b, a) = SinCos(turn + .5f + k * MathF.Tau / 4 + .7f * SeededNoise.At(i, k, 0, 19)); float reach = rim.Max(p => p.X * a + p.Y * b); Sea.Cut(rim, new(a, b), reach - (k == i % 4 ? 1.1f : .35f)); }
+            Shelf.Add(sea.Set(rim, middle, i < 2 ? .5f : .95f, (uint)(300 + i))); _from.Add(Shelf[i].Home);
+        }
         foreach (var (name, heavy, floe, off) in Plan) Loads.Add(new(name, heavy) { On = Shelf[floe], Local = new(off.X, Shelf[floe].Thick / 2, off.Y), Turn = off.X * 3 }); foreach (var load in Loads) load.At = load.On!.Out(load.Local);
     }
 
     public override void Tick(World world)
     {
-        if (Drifts) { _since++; for (int i = 0; i < Shelf.Count; i++) { var floe = Shelf[i]; float far = (Middles[i].Y + 31) / 10, t = _since / 60f; floe.Home = Middles[i] + new Vector2((Middles[i].X + 12) * .012f * t, far * (.028f * t + .0011f * t * t)); } }
+        if (Drifts) { _since++; for (int i = 0; i < Shelf.Count; i++) { var floe = Shelf[i]; float far = (_from[i].Y + 31) / 10, t = _since / 60f; floe.Home = _from[i] + new Vector2((_from[i].X + 12) * .012f * t, far * (.028f * t + .0011f * t * t)); } }
         foreach (var load in Loads) switch (load.Now)
         {
             case State.Ice:
                 if (load.On!.Gone) { var next = sea.Under(load.At, .1f); if (next == null) { Sink(world, load); break; } load.On = next; load.Local = next.In(load.At) with { Y = next.Thick / 2 }; }
                 load.At = load.On.Out(load.Local);
                 // On ice that leans a load slides, slowly at first. It stops when somebody stands on the other side.
-                var up = Rotate(Vector3.UnitY, load.On.Turn); var down = load.On.In(load.On.At + new Vector3(up.X, 0, up.Z)); float lean = MathF.Sqrt(up.X * up.X + up.Z * up.Z); load.Slide = Math.Clamp(load.Slide + (lean > .062f ? (lean - .05f) * .22f : -.012f), 0, 1.6f); if (load.Slide > 0 && lean > .01f) load.Local += new Vector3(down.X, 0, down.Z) * (load.Slide * World.Dt / lean); if (!Sea.Inside(load.On, load.At, .1f)) Sink(world, load); break;
+                var up = Rotate(Vector3.UnitY, load.On.Turn); var down = load.On.In(load.On.At + new Vector3(up.X, 0, up.Z)); float lean = MathF.Sqrt(up.X * up.X + up.Z * up.Z); load.Slide = Math.Clamp(load.Slide + (lean > .062f ? (lean - .05f) * .07f : -.012f), 0, 1.6f); if (load.Slide > 0 && lean > .01f) load.Local += new Vector3(down.X, 0, down.Z) * (load.Slide * World.Dt / lean); if (!Sea.Inside(load.On, load.At, .1f)) Sink(world, load); break;
             case State.Air:
                 load.Move += new Vector3(0, -9.81f * World.Dt, 0); load.At += Scale(load.Move, World.Dt); load.Turn += .04f;
                 foreach (string who in Catchers) if (world.Find<Person>(who) is { } man) { float x = man.Feet.X - load.At.X, z = man.Feet.Z - load.At.Z; if (x * x + z * z < 1.7f * 1.7f && load.At.Y > man.Feet.Y - .2f && load.At.Y < man.Feet.Y + 2.5f) { Save(world, load, who); break; } } if (load.Now != State.Air) break;
@@ -93,6 +100,18 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
         if (_arms.Busy) _arms.Draw(scene, world, sight); else _walk.Draw(scene, world, sight);
     }
 
+    // Where to leave the floe: not straight at the goal, but where the water in between is narrowest.
+    private Vector3 Crossing(Vector3 from, Vector3 to)
+    {
+        if (sea.Under(from) is not { } own || sea.Under(to) == own) return to; var way = to - from; float whole = MathF.Atan2(way.X, -way.Z), best = 99; var goal = to;
+        for (int i = -7; i <= 7; i++)
+        {
+            var d = Direction(whole + i * .17f, 0); float left = 0, found = 0; for (float f = .3f; f < 9 && found == 0; f += .25f) { var p = from + d * f; if (Sea.Gap(own, p) < 0) left = f; else if (sea.Under(p, -.25f) != null || South.Height(p.X, p.Z) > -.3f) found = f; }
+            float cost = found - left + .22f * Math.Abs(i) + .05f * left; if (found > 0 && cost < best) (best, goal) = (cost, from + d * (found + 1));
+        }
+        return goal;
+    }
+
     public override PlayerCommand Guide(World world)
     {
         var hero = world.Hero; Vector3 to; if (Carried != null)
@@ -101,7 +120,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
             if (man != null && far < 6.5f) { var aim = Walk.Toward(world, to with { Y = hero.Eye.Y }); float need = Math.Clamp((MathF.Sqrt(far * 9.81f / .75f) - 3.4f) / (5.4f * (1 - Carried.Heavy * .45f)), .05f, 1); return Math.Abs(aim.LookX) < .01 ? aim with { Held = _swing < need ? PlayerButtons.Fire : 0 } : aim with { Held = _swing > 0 ? PlayerButtons.Fire : 0 }; }
         }
         else { Cargo.Piece? next = null; foreach (var load in cargo.Loads) if (load.Now is Cargo.State.Ice or Cargo.State.Beach && (next == null || hero.Flat(load.At) < hero.Flat(next.At))) next = load; if (next == null) return default; to = next.At; if (Length(next.At - hero.Eye) < 2.2f) { var look = Walk.Toward(world, next.At + new Vector3(0, .2f, 0)); return look with { Pressed = Near(world) == next && world.Tick % 10 == 0 ? PlayerButtons.Interact : 0 }; } }
-        var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .8f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 6 == 0 ? PlayerButtons.Jump : 0 };
+        to = Crossing(hero.Feet, to); var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .8f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 6 == 0 ? PlayerButtons.Jump : 0 };
     }
 }
 
