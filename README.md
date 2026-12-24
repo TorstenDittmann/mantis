@@ -36,11 +36,15 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 
 The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.12.
 
-### A whole game made with it
+### Whole games made with it
 
 [![A knight in a red cape faces a crowned lord, whose cloak opens like wings under a rose window](docs/oathbreaker.jpg)](samples/Oathbreaker)
 
 [Oathbreaker](samples/Oathbreaker) is a third-person sword fighting game in a vampire's castle, with two ways in, a hall that comes down around you and two endings. Its armour, castle, cloth, movement, sounds and music are all made by code in this repository.
+
+[![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night](docs/hush.jpg)](samples/Hush)
+
+[Hush](samples/Hush) is a first-person stealth game in a dark house. A blind hunter feels the light on your skin and hears every step.
 
 ## Quickstart
 
