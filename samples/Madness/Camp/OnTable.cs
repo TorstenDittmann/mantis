@@ -12,7 +12,7 @@ namespace MantisProject;
 /// </summary>
 internal sealed class OnTable : Role
 {
-    public const float Whole = 17;
+    public const float Whole = 27;
     /// <summary>What the lamp looks for: the chest, the head, the arm, and what he is lying on.</summary>
     private static readonly Vector3[] Places = [new(.05f, 1.02f, .30f), new(.10f, 1.10f, -.62f), new(.50f, .98f, -.05f), new(.46f, .72f, .25f)];
     private Vector3 _table, _light; private OldOne? _holds, _cuts; private int _tick, _place = -1;
@@ -22,14 +22,14 @@ internal sealed class OnTable : Role
     public override void Begin(World world)
     {
         _table = world.Level.On(Plan.Lab.X, Plan.Lab.Z); world.Beings.RemoveAll(b => b is OldOne or Person); _light = _table + Places[0] + new Vector3(.2f, .8f, 0);
-        _holds = (OldOne)world.Bring(new OldOne("lamp-bearer", _table + new Vector3(1.22f, 0, .15f), -MathF.PI / 2).Act("examine")); _cuts = (OldOne)world.Bring(new OldOne("cutter", _table + new Vector3(-1.26f, 0, .75f), MathF.PI / 2).Act("examine")); world.Bring(new OldOne("watcher", _table + new Vector3(.1f, 0, 2.25f), 0).Act("listen"));
+        _holds = (OldOne)world.Bring(new OldOne("lamp-bearer", _table + new Vector3(1.22f, 0, .15f), -MathF.PI / 2).Act("lamp")); _cuts = (OldOne)world.Bring(new OldOne("cutter", _table + new Vector3(-1.26f, 0, .75f), MathF.PI / 2).Act("examine")); world.Bring(new OldOne("watcher", _table + new Vector3(.1f, 0, 2.25f), 0).Act("listen"));
         var hero = world.Hero; hero.Feet = _table; hero.Eye = _table + new Vector3(0, .90f, -.98f); hero.Yaw = Math.PI; hero.Pitch = .42; hero.Roll = .06f; hero.Speed = 0;
     }
     public override void Tick(World world, in PlayerCommand command)
     {
-        _tick++; Turn(world, command, -.35f, 1.35f, MathF.PI, .8f); int place = Math.Min(3, (int)(_tick / 60f / 3.8f)); if (place != _place) { _place = place; world.Say("tap", _table + Places[place], who: "cutter", what: "steel"); }
-        var to = _table + Places[place] + new Vector3(.16f, place == 3 ? .34f : .62f, 0); _light += (to - _light) * .035f; if (_holds != null) _holds.Target = _light; if (_cuts != null) _cuts.Target = _table + Places[place] + new Vector3(0, .12f + .05f * SinCos(_tick * .06).Sin, 0);
-        if (_tick % 74 == 0) world.Say("drip", _table + new Vector3(.62f, .33f, .52f), who: "cut"); if (_tick > 60 * 9 && _tick % 34 == 0 && Burns > 0) world.Say("cut", _table + Places[place], Vector3.UnitY, .6f, "cutter", "cloth");
+        _tick++; Turn(world, command, -.35f, 1.35f, MathF.PI, .8f); int place = Math.Min(3, (int)(_tick / 60f / 6.2f)); if (place != _place) { _place = place; world.Say("tap", _table + Places[place], who: "cutter", what: "steel"); }
+        var to = _table + Places[place] + new Vector3(.16f, place switch { 1 => .50f, 3 => .34f, _ => .62f }, place == 1 ? .16f : 0); _light += (to - _light) * .02f; if (_holds != null) _holds.Target = _light + new Vector3(0, .15f, 0); if (_cuts != null) _cuts.Target = _table + Places[place] + new Vector3(place == 1 ? -.24f : 0, .12f + .05f * SinCos(_tick * .06).Sin, 0);
+        if (_tick % 74 == 0) world.Say("drip", _table + new Vector3(.62f, .33f, .52f), who: "cut"); if (_tick > 60 * 14 && _tick % 34 == 0 && Burns > 0) world.Say("cut", _table + Places[place], Vector3.UnitY, .6f, "cutter", "cloth");
         world.Hero.Eye = _table + new Vector3(0, .90f + .008f * SinCos(_tick * .05).Sin, -.98f); if (_tick == (int)((Whole - 1.6f) * 60)) world.Say("dark", world.Hero.Eye, who: "tent"); CampGround.Of(world).Glow = .10f * Burns; if (_tick >= Whole * 60) { world.Hero.Roll = 0; world.Be(new Look()); }
     }
     public override void Draw(Scene scene, World world, in Sight sight)
@@ -58,12 +58,15 @@ internal sealed class OnTable : Role
 /// <summary>One step into the tent, and then no further: the legs do not obey. Only the head turns.</summary>
 internal sealed class Doorway(Vector3 at) : Role
 {
-    private int _tick;
+    private int _tick, _turn;
+    /// <summary>Something calls the eyes to another place for a second, such as the hole in the wall.</summary>
+    public Vector3? Calls { get; set { field = value; _turn = 80; } }
     public override void Tick(World world, in PlayerCommand command)
     {
         Turn(world, command); var hero = world.Hero; var step = at - hero.Feet; hero.Feet += Scale(step, .045f); hero.Eye = hero.Feet + new Vector3(0, 1.66f, 0); hero.Speed = Length(step) * 2;
         // For the first second the eyes go to the table by themselves.
         if (++_tick < 70) { hero.Yaw -= Math.Round(Math.IEEERemainder(hero.Yaw, Math.Tau) * .07, 5); hero.Pitch += (-.18 - hero.Pitch) * .07; }
+        if (_turn > 0 && Calls is { } there) { _turn--; var way = there - hero.Eye; hero.Yaw += Math.Round(Math.IEEERemainder(Math.Atan2(way.X, -way.Z) - hero.Yaw, Math.Tau) * .08, 5); hero.Pitch += Math.Round((Math.Atan2(way.Y, Math.Sqrt(way.X * way.X + way.Z * way.Z)) - hero.Pitch) * .08, 5); }
     }
     public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
 }

@@ -1,5 +1,7 @@
 using System.Numerics;
 using Mantis.Rendering;
+using Mantis.Core;
+using System.Runtime.InteropServices;
 
 namespace MantisProject;
 
@@ -130,16 +132,50 @@ internal sealed class Cyclopean : Place
     // The rows of a net from the other end, so that its front looks up.
     private static Vector3[] Turned(List<Vector3> net, int wide) { var turned = new List<Vector3>(); for (int j = net.Count / wide - 1; j >= 0; j--) turned.AddRange(net.GetRange(j * wide, wide)); return [.. turned]; }
 
+    // One worn block of a wall, from its four corners.
+    private static void Face(Pile pile, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 front, int seed, float deep)
+    {
+        const int M = 11; var net = new Vector3[M * M]; float w = Vector3.Distance(a, b), t = MathF.Max(Vector3.Distance(a, c), Vector3.Distance(b, d)); float tone = 1.1f + 1.1f * H(seed, 1, 31); float[] cut = [0, .03f, .09f, .22f, .36f, .5f, .64f, .78f, .91f, .97f, 1];
+        for (int j = 0, i = 0; j < M; j++) for (int k = 0; k < M; k++, i++) { float u = cut[k], v = cut[j], edge = MathF.Min(MathF.Min(u, 1 - u) * w, MathF.Min(v, 1 - v) * t); var at = Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(c, d, u), v); float slack = MathF.Min(1, MathF.Min(w, t)); at += slack * new Vector3(.22f * (Range.Noise(at.Z / 1.1f + at.Y * 1.3f, at.X / 1.1f + 7) - .5f), .34f * (Range.Noise(at.X / 1.3f + 3, at.Z / 1.3f + at.Y * .4f) - .5f), .22f * (Range.Noise(at.X / 1.1f - at.Y * 1.3f, at.Z / 1.1f + 19) - .5f)); float corner = (MathF.Min(u, 1 - u) * w + MathF.Min(v, 1 - v) * t) * 1.6f; net[i] = at - front * (.16f * Soft(.5f, .05f, corner + .4f * H(seed, i % M / 5 * 2 + i / M / 5, 33)) + deep * .5f * H(seed, 0, 30) + .09f * Soft(.09f, 0, edge) + .03f * Range.Noise(at.X * 1.7f + seed, at.Z * 1.7f + at.Y)); }
+        pile.Net(net, M, new(tone), i => i % M is 0 or M - 1 || i / M is 0 or M - 1 ? .1f : 1);
+    }
+
+    // A free wall that stands in pieces, each as high as its solid. Both sides, both ends and the snow on top.
+    private static void Piece(Pile flat, Pile stone, Stretch t)
+    {
+        var way = t.To - t.From; float length = way.Length(); way /= length; var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var half = right * (t.Thick / 2); int rows = Math.Max(1, (int)MathF.Round(t.High / 1.1f)), wide = Math.Max(1, (int)MathF.Round(length / 1.9f)); int seed = t.Seed * 97;
+        Vector3 At(float s, float y, float side) => t.From + way * s + half * side + new Vector3(0, y, 0);
+        for (int k = -1; k < rows; k++)
+        {
+            float y0 = k < 0 ? -1.6f : t.High * k / rows, y1 = t.High * (k + 1) / rows; if (k < 0) y1 = 0;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float cut = k % 2 == 0 && wide > 1 ? .45f : 0; for (int j = 0; j <= wide; j++)
+                {
+                    float a = Math.Clamp((j - cut) * length / wide, 0, length), b = Math.Clamp((j + 1 - cut) * length / wide, 0, length); if (b - a < .05f) continue;
+                    if (side > 0) Face(stone, At(a, y0, 1), At(b, y0, 1), At(a, y1, 1), At(b, y1, 1), right, seed + k * 13 + j + 3, .07f); else Face(stone, At(b, y0, -1), At(a, y0, -1), At(b, y1, -1), At(a, y1, -1), -right, seed + k * 13 + j + 51, .07f);
+                }
+            }
+            Face(stone, At(length, y0, 1), At(length, y0, -1), At(length, y1, 1), At(length, y1, -1), way, seed + k + 81, .07f); Face(stone, At(0, y0, -1), At(0, y0, 1), At(0, y1, -1), At(0, y1, 1), -way, seed + k + 91, .07f);
+        }
+        Face(flat, At(0, t.High, -1), At(0, t.High, 1), At(length, t.High, -1), At(length, t.High, 1), Vector3.UnitY, seed + 95, .04f);
+    }
+    private readonly record struct Stretch(Vector3 From, Vector3 To, float High, float Thick, int Seed);
+    private readonly List<Stretch> _stretches = [];
+    /// <summary>A free wall between two points on the land. It has lost blocks, so that its pieces differ in height.</summary>
+    public void Wall(Level level, Func<float, float, Vector3> on, Vector2 from, Vector2 to, float high, float thick, int seed, float ruin = .5f)
+    {
+        float length = Vector2.Distance(from, to); int n = Math.Max(1, (int)MathF.Round(length / 3.8f)); for (int i = 0; i < n; i++)
+        {
+            Vector2 a = Vector2.Lerp(from, to, (float)i / n), b = Vector2.Lerp(from, to, (float)(i + 1) / n), m = (a + b) / 2; float y = on(m.X, m.Y).Y, h = high * (1 - ruin * H(seed, i, 40) * H(seed, i, 41)); h = MathF.Max(1.1f, MathF.Round(h / 1.1f) * 1.1f); var way = b - a; float half = way.Length() / 2;
+            level.Solid([RigidShape.Box(new(half, h / 2 + .8f, thick / 2))], new(m.X, y + h / 2 - .8f, m.Y), Exact.Turn(Vector3.UnitY, -MathF.Atan2(way.Y, way.X)), Stuff.Stone); _stretches.Add(new(new(a.X, y, a.Y), new(b.X, y, b.Y), h, thick, seed * 40 + i));
+        }
+    }
+
     // A way of slabs that leads up, on walls of blocks down to the street.
     private static void Slope(Pile flat, Pile stone, Vector3 from, Vector3 to, float wide)
     {
         var way = to - from; float length = way.Length(); way /= length; var right = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); var up = Vector3.Cross(right, way); int n = Math.Max(2, (int)(length / 1.7f));
-        void Face(Pile pile, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 front, int seed, float deep)
-        {
-            const int M = 9; var net = new Vector3[M * M]; float w = Vector3.Distance(a, b), t = MathF.Max(Vector3.Distance(a, c), Vector3.Distance(b, d)); float tone = .7f + .5f * H(seed, 1, 31); float[] cut = [0, .03f, .09f, .28f, .5f, .72f, .91f, .97f, 1];
-            for (int j = 0, i = 0; j < M; j++) for (int k = 0; k < M; k++, i++) { float u = cut[k], v = cut[j], edge = MathF.Min(MathF.Min(u, 1 - u) * w, MathF.Min(v, 1 - v) * t); var at = Vector3.Lerp(Vector3.Lerp(a, b, u), Vector3.Lerp(c, d, u), v); net[i] = at - front * (deep * .5f * H(seed, 0, 30) + .09f * Soft(.09f, 0, edge) + .03f * Range.Noise(at.X * 1.7f + seed, at.Z * 1.7f + at.Y)); }
-            pile.Net(net, M, new(tone), i => i % M is 0 or M - 1 || i / M is 0 or M - 1 ? .1f : 1);
-        }
         for (int i = 0; i < n; i++)
         {
             Vector3 p = from + way * (length * i / n), q = from + way * (length * (i + 1) / n); float half = wide / 2, split = half * (.5f * H(i, 7, 32) - .25f); Vector3 l = right * -half, m = right * split, r = right * half;
@@ -162,7 +198,7 @@ internal sealed class Cyclopean : Place
         float y = h.Ruin ? h.Core : h.High.Y; for (float x = h.Low.X; x < h.High.X - .3f;) { float x1 = x + 1.6f + 1.4f * H(h.Seed, (int)(x * 8), 20); if (x1 > h.High.X - .9f) x1 = h.High.X; for (float z = h.Low.Z; z < h.High.Z - .3f;) { float z1 = z + 1.5f + 1.8f * H(h.Seed, (int)(x * 8) * 97 + (int)(z * 8), 21); if (z1 > h.High.Z - .9f) z1 = h.High.Z; float up = -.05f + .05f * H(h.Seed, (int)(x * 8) + (int)(z * 8) * 89, 22), tone = .6f + .4f * H(h.Seed, (int)(x * 8) + (int)(z * 8) * 83, 23); const float e = .06f; var net = new List<Vector3>(); foreach (float b in (ReadOnlySpan<float>)[z1, z1 - e, z + e, z]) foreach (float a in (ReadOnlySpan<float>)[x, x + e, x1 - e, x1]) net.Add(new(a, y + up - (a == x || a == x1 || b == z || b == z1 ? .06f : 0), b)); stone.Net([.. net], 4, new(tone), i => i % 4 is 1 or 2 && i / 4 is 1 or 2 ? 1 : .3f); z = z1; } x = x1; }
     }
 
-    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); }
+    public override void Lay(World world, Level level) { _houses.Clear(); _sheaves.Clear(); _slopes.Clear(); _stretches.Clear(); }
     public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
     private void Raise()
     {
@@ -172,7 +208,7 @@ internal sealed class Cyclopean : Place
             Side(stone, ice, snow, hang, h, 0, b, a); Side(stone, ice, snow, hang, h, 1, a, d); Side(stone, ice, snow, hang, h, 2, d, c); Side(stone, ice, snow, hang, h, 3, c, b); Roof(roof, h); return (stone, ice, snow, hang, roof);
         }).ToArray();
         var rock = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .5f, Hard = .4f, Uneven = 1, Tint = new(.95f, .94f, .92f, .7f) }); var level = Matter.Round("sandstone", new Wear(.55f, .5f, .30f) { Snow = .9f, Hard = .4f, Uneven = 1, Tint = new(.80f, .82f, .86f, .6f) }); var clear = Matter.Round("clearice", new Wear(.2f, 0, .35f) { Snow = .6f }); var white = Matter.Round("glacier", new Wear(0, 0) { Snow = 1, Hard = .3f });
-        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide);
+        var (flat, sides) = (new Pile(), new Pile()); foreach (var (from, to, wide) in _slopes) Slope(flat, sides, from, to, wide); foreach (var piece in _stretches) Piece(flat, sides, piece);
         _parts = [.. ((Mesh?[])[flat.Mesh(level), sides.Mesh(rock)]).OfType<Mesh>(), .. made.SelectMany(m => (Mesh?[])[m.stone.Mesh(rock), m.roof.Mesh(level), m.ice.Mesh(clear), m.snow.Mesh(white)]).OfType<Mesh>()]; _hang = [.. made.SelectMany(m => m.hang)]; _sheaf = Bound(rock); _spikes = new Mesh(Spike().Vertices, Spike().Order) { Shading = clear };
     }
     private Mesh[] _parts = [];

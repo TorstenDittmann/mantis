@@ -50,7 +50,7 @@ internal sealed class Marks
     }
 
     // The gate stands whole: five sides, of which the lowest lies in the floor.
-    private static Block[] Beams() => [Put(Gate, 1.80f, 1.40f, 0, (.85f, 2.63f), .62f, 3.0f, 1.1f, .35f), Put(Gate, -1.80f, 1.40f, .02f, (-.85f, 2.63f), .62f, 3.0f, 1.1f, .35f), Put(Gate, 1.12f, 3.54f, .03f, (-2.23f, 1.62f), .62f, 3.0f, 1.06f, .35f), Put(Gate, -1.12f, 3.54f, 0, (2.23f, 1.62f), .62f, 3.0f, 1.1f, .35f)];
+    private static Block[] Beams() => [Put(Gate, 1.74f, 1.21f, 0, (.85f, 2.63f), .62f, 3.4f, 1.1f, 1.1f), Put(Gate, -1.74f, 1.21f, .02f, (-.85f, 2.63f), .62f, 3.4f, 1.1f, 1.1f), Put(Gate, 1.12f, 3.54f, .03f, (-2.23f, 1.62f), .62f, 3.0f, 1.06f, 1.3f), Put(Gate, -1.12f, 3.54f, 0, (2.23f, 1.62f), .62f, 3.0f, 1.1f, 1.1f)];
     private const int Pairs = 7; private static float Rib(int i) => Bones - 2.5f + i * .82f;
 
     public static void Lay(Level level)
@@ -59,7 +59,7 @@ internal sealed class Marks
         foreach (float along in s_columns) level.Solid([RigidShape.Box(new(.30f, 2.3f, .30f))], Out(Ice + along, 2.12f, 2.3f), null, Stuff.Ice);
         for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) if (!Gone(i, k)) level.Solid([RigidShape.Box(new(.13f, 1.1f, .13f))], Out(Rib(i), k * 1.93f, 1.7f), null, Stuff.Stone);
     }
-    private static bool Gone(int i, int side) => i == 4 && side < 0;
+    private static bool Gone(int i, int side) => i == 4 && side < 0 || i == 1 && side > 0;
     private static readonly float[] s_columns = [-1.15f, -.5f, .2f, 1.05f];
 
     // ---- The picture
@@ -76,7 +76,7 @@ internal sealed class Marks
         _ice = new(new Mesh([.. points], [.. order]) { Shading = Matter.Round("clearice", new Wear(.2f, 0, .35f), .5f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-ice" };
         // Pale things in a dark tunnel: the gate and the bones.
         points = []; order = []; foreach (var b in Beams()) Hew(points, order, b, seed++, Vector4.One);
-        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Bone(points, order, Rib(i), k, Gone(i, k) ? 1.05f : 2.62f, i);
+        for (int i = 0; i < Pairs; i++) for (int k = -1; k <= 1; k += 2) Bone(points, order, Rib(i), k, Gone(i, k) ? .95f + i * .06f : 3.0f, i);
         for (int i = 0; i < 15; i++) { float s = Bones - 3 + i * .43f; Hew(points, order, Put(s, .02f * (i % 3 - 1), 4.26f, 0, (0, 1), .40f, .36f, .32f, .3f), seed++, Vector4.One); Hew(points, order, Put(s, 0, 4.02f, .04f, (.1f * (i % 2), 1), .13f, .34f, .20f, .2f), seed++, Vector4.One); }
         _bones = new(new Mesh([.. points], [.. order]) { Shading = DeepFinish.Stone(new(.1f, .35f, .1f, 0), .1f, .35f) }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "marks-pale" };
     }
@@ -84,15 +84,15 @@ internal sealed class Marks
     // A block with worn edges. Its sides are cut finer near the edges, and pieces are missing.
     private static void Hew(List<Vertex> points, List<uint> order, in Block b, int seed, Vector4? tone = null)
     {
-        Span<float> c = stackalloc float[3]; float[] half = [b.Half.X, b.Half.Y, b.Half.Z];
+        float round = MathF.Min(Round, .45f * MathF.Min(b.Half.X, MathF.Min(b.Half.Y, b.Half.Z))); Span<float> c = stackalloc float[3]; float[] half = [b.Half.X, b.Half.Y, b.Half.Z];
         for (int axis = 0; axis < 3; axis++) for (int k = -1; k <= 1; k += 2)
         {
             int u = (axis + 1) % 3, v = (axis + 2) % 3; var us = Cuts(half[u], b.Raw > 0 ? .045f : .16f); var vs = Cuts(half[v], b.Raw > 0 ? .045f : .16f); uint first = (uint)points.Count;
             foreach (float y in vs) foreach (float x in us)
             {
                 c[axis] = k * half[axis]; c[u] = x; c[v] = y; Vector3 corner = new(c[0], c[1], c[2]), inner = new(Inside(c[0], half[0]), Inside(c[1], half[1]), Inside(c[2], half[2])), n = Vector3.Normalize(corner - inner);
-                float edge = Math.Clamp((corner - inner).Length() / Round - 1, 0, 1), gone = SeededNoise.Fractal(corner * 2.1f + new Vector3(seed * 7.3f), 3, 733); corner = inner + n * (Round + .02f * gone - edge * .10f * MathF.Max(0, gone + .1f)); if (b.Raw > 0) { float lost = MathF.Max(0, .30f + SeededNoise.Fractal(corner * new Vector3(1.1f, .8f, .9f) + new Vector3(seed * 3.1f), 3, 734)) * 7, whole = MathF.Floor(lost), part = Math.Clamp((lost - whole) * 6, 0, 1); corner -= n * (b.Raw * .024f * (whole + part)); }
-                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone ?? new(b.Raw >= 1 ? .74f : .66f, 0, 0, 1), new(x, y)));
+                float edge = Math.Clamp((corner - inner).Length() / round - 1, 0, 1), gone = SeededNoise.Fractal(corner * 2.1f + new Vector3(seed * 7.3f), 3, 733); corner = inner + n * (round + .02f * gone - edge * .10f * MathF.Max(0, gone + .1f)); if (b.Raw > 0) { float lost = MathF.Max(0, .30f + SeededNoise.Fractal(corner * new Vector3(1.1f, .8f, .9f) + new Vector3(seed * 3.1f), 3, 734)) * 7, whole = MathF.Floor(lost), part = Math.Clamp((lost - whole) * 6, 0, 1); corner -= n * (b.Raw * .024f * (whole + part)); }
+                var way = b.X * n.X + b.Y * n.Y + b.Z * n.Z; points.Add(new(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, way, tone != null ? Old(b.At + b.X * corner.X + b.Y * corner.Y + b.Z * corner.Z, Way.At(Way.Near(b.At).S).Y) : new(b.Raw >= 1 ? .74f : .66f, 0, 0, 1), new(x, y)));
             }
             // Where beds have split off, the light must see the steps.
             if (b.Raw > 0) for (int j = 0; j < vs.Length; j++) for (int i = 0; i < us.Length; i++)
@@ -101,9 +101,11 @@ internal sealed class Marks
             }
             for (int j = 0; j + 1 < vs.Length; j++) for (int i = 0; i + 1 < us.Length; i++) { uint a = first + (uint)(j * us.Length + i), e = a + (uint)us.Length; order.AddRange(k > 0 ? [a, a + 1, e + 1, a, e + 1, e] : [a, e + 1, a + 1, a, e, e + 1]); }
         }
-        static float Inside(float x, float half) => Math.Clamp(x, Round - half, half - Round);
-        static float[] Cuts(float half, float fine) { int n = Math.Max(2, (int)(half * 2 / fine)); float flat = half - Round; return [-half, -half + Round * .3f, -half + Round * .65f, .. Enumerable.Range(0, n + 1).Select(i => -flat + 2 * flat * i / n), half - Round * .65f, half - Round * .3f, half]; }
+        float Inside(float x, float half) => Math.Clamp(x, round - half, half - round);
+        float[] Cuts(float half, float fine) { int n = Math.Max(2, (int)(half * 2 / fine)); float flat = half - round; return [-half, -half + round * .3f, -half + round * .65f, .. Enumerable.Range(0, n + 1).Select(i => -flat + 2 * flat * i / n), half - round * .65f, half - round * .3f, half]; }
     }
+    // Pale things have lain here for ages: dark at the foot, with stains that ran down.
+    private static Vector4 Old(Vector3 p, float floor) { float up = Math.Clamp((p.Y - floor) / 2.4f, 0, 1), stain = Math.Clamp(.55f + SeededNoise.Fractal(p * new Vector3(2.6f, .5f, 2.6f), 3, 881) * .9f, 0, 1), light = (.16f + .34f * up) * (.45f + .75f * stain); return new(light * .94f, light * .97f, light * .94f, 1); }
     // A rib: from the spine under the roof along the wall and down to the floor, thick at its root.
     private static void Bone(List<Vertex> points, List<uint> order, float s, int side, float end, int seed)
     {
@@ -111,7 +113,7 @@ internal sealed class Marks
         for (int r = 0; r <= Rows; r++) for (int a = 0; a <= Turns; a++)
         {
             float t = r / (float)Rows, angle = .05f + (end - .05f) * t; var (sin, cos) = MathF.SinCos(angle); float thick = (.17f - .07f * t + .05f * MathF.Exp(-t * 14)) * (t > .985f ? .5f : 1) * (1 + .20f * SeededNoise.Fractal(new Vector2(t * 6, seed * 3.7f + side), 2, 77)); var (u, v) = MathF.SinCos(a % Turns * MathF.Tau / Turns);
-            var middle = foot + right * (sin * 1.98f) + new Vector3(0, 2.14f + cos * 2.12f, 0) + along * (.35f * t * t); var way = Vector3.Normalize(right * sin + new Vector3(0, cos, 0)); var n = Vector3.Normalize(way * u + along * v); points.Add(new(middle + way * (u * thick * .8f) + along * (v * thick * 1.25f), n, Vector4.One, new(a * .09f, t * 5)));
+            var middle = foot + right * (angle < 1.571f ? sin * 1.98f : 1.98f - (1 - sin) * .30f) + new Vector3(0, 2.14f + cos * 2.12f, 0) + along * ((.30f + .22f * MathF.Sin(seed * 2.4f + side)) * t * t); var way = Vector3.Normalize(right * sin + new Vector3(0, cos, 0)); var n = Vector3.Normalize(way * u + along * v); points.Add(new(middle + way * (u * thick * .8f) + along * (v * thick * 1.25f), n, Old(middle, foot.Y), new(a * .09f, t * 5)));
         }
         for (int r = 0; r < Rows; r++) for (int a = 0; a < Turns; a++) { uint i = first + (uint)(r * (Turns + 1) + a), j = i + Turns + 1; order.AddRange(side > 0 ? [i, i + 1, j + 1, i, j + 1, j] : [i, j + 1, i + 1, i, j, j + 1]); }
     }

@@ -207,7 +207,7 @@ internal sealed class Burrows : Place
     public override void Draw(Scene scene, World world, in Sight sight)
     {
         // It leaves fresh slime where it is.
-        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); var near = Down; float off = 1e9f; foreach (var path in All) if (path.Near(sight.Eye).Off is var o && o < off - .3f) (near, off) = (path, o); MantisProject.Bore.Shine(world, sight, near); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
+        var it = world.Find<Shoggoth>("it"); var trail = it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default; var rock = Rock.With("dots", Dots).With("trail", trail); _forks.Draw(scene, sight); _marks.Draw(scene, sight, rock); var ahead = sight.Eye - new Vector3(0, 1.7f, 0) + sight.Forward * 5; MantisProject.Bore.Shine(world, sight, All.MinBy(path => path.Near(ahead).Off)!); foreach (var bore in _bores) bore.Draw(scene, Dots, trail);
         foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(new(new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = rock }, One) { Id = "burrow" }); }
     }
 }

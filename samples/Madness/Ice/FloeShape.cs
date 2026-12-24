@@ -17,12 +17,24 @@ internal static class FloeShape
     internal static float Murk(Vector3 p, int octaves, uint seed) => Math.Clamp(.5f + .75f * SeededNoise.Fractal(p, octaves, seed), 0, 1);
     private static readonly float[] Levels = [.62f, .28f, .08f];
 
+    /// <summary>A floe near the horizon: snow with an edge, and nothing below the water.</summary>
+    public static void Speck(Shape shape, Vector2[] rim, float thick, uint seed)
+    {
+        const int n = 11; float top = thick / 2 + .15f, sea = thick / 2 - thick * Dry - .05f; var line = new Vector2[n]; for (int i = 0; i < n; i++) { var p = rim[i * rim.Length / n]; line[i] = p * (.94f + .1f * SeededNoise.At((int)(seed % 9973), i, 7, 501)); }
+        uint middle = shape.Point(new(0, top + .12f, 0), Vector3.UnitY, default, new(1, .06f, 0, 1)); for (int i = 0; i < n; i++)
+        {
+            Vector2 a = line[i], b = line[(i + 1) % n]; Vector3 u = new(a.X, top, a.Y), v = new(b.X, top, b.Y), down = new(0, sea - top, 0); if (Vector3.Cross(u, v).Y > 0) (u, v) = (v, u); var o = Vector3.Normalize(new Vector3(u.X + v.X, 0, u.Z + v.Z));
+            uint x = shape.Point(u, Vector3.Normalize(Vector3.UnitY * 2 + o), new(u.X, u.Z), new(1, .06f, 0, 1)), y = shape.Point(v, Vector3.Normalize(Vector3.UnitY * 2 + o), new(v.X, v.Z), new(1, .06f, 0, 1)); shape.Face(middle, y, x);
+            uint c = shape.Point(u, o, new(u.X, u.Z), new(1, .3f, .3f, .9f)), d = shape.Point(v, o, new(v.X, v.Z), new(1, .3f, .3f, .9f)), e = shape.Point(u + down, o, new(u.X, u.Z), new(.3f, .5f, .5f, .6f)), f = shape.Point(v + down, o, new(v.X, v.Z), new(.3f, .5f, .5f, .6f)); shape.Face(c, d, f); shape.Face(c, f, e);
+        }
+    }
+
     /// <param name="fine">2 for what lies beside a boat, 1 for the middle distance, 0 for the horizon.</param>
     /// <param name="flat">For ice that somebody walks on: what is drawn stays close to what carries.</param>
     public static void Add(Shape shape, Vector2[] rim, float thick, uint seed, int fine, bool flat = false)
     {
         var line = Outline(rim, Levels[fine]); int count = line.Length; float top = thick / 2, sea = top - thick * Dry, foot = -top; var far = new Vector2(seed % 977, seed % 613) * 1.37f; var middle = Vector2.Zero; foreach (var p in line) middle += p / count; float along = 0;
-        float N(Vector2 p, float size, uint salt) => SeededNoise.Value(p / size + far, salt); float relief = flat ? .35f : 1;
+        float N(Vector2 p, float size, uint salt) => SeededNoise.Value(p / size + far, salt); float relief = flat ? .35f : 1, crisp = fine == 2 ? 1 : fine == 1 ? .55f : .1f;
         // Where blocks were pushed up. Snow lies against them in the lee.
         var heaps = new List<(Vector2 At, float Wide, float High)>(); float radius = rim.Max(p => p.Length()); int many = flat || radius < 4 ? 0 : (int)(SeededNoise.At((int)(seed % 9973), 1, 0, 501) * 4.4f);
         for (int h = 0; h < many; h++) { float a = SeededNoise.At((int)(seed % 9973), h, 2, 501) * MathF.Tau, r = radius * (.25f + .40f * SeededNoise.At((int)(seed % 9973), h, 3, 501)); heaps.Add((middle + new Vector2(MathF.Cos(a), MathF.Sin(a)) * r, .5f + .7f * SeededNoise.At((int)(seed % 9973), h, 4, 501), .16f + .22f * SeededNoise.At((int)(seed % 9973), h, 5, 501))); }
@@ -30,9 +42,9 @@ internal static class FloeShape
         float High(Vector2 p, float inset)
         {
             float h = top + Snow(p), in_ = MathF.Min(1, inset / .7f); var w = new Vector2(p.X * .8f + p.Y * .6f, -p.X * .6f + p.Y * .8f); float ridge = 1 - MathF.Abs(2 * Murk(new Vector2(w.X / 2.1f, w.Y / .62f) + far, 3, 503) - 1);
-            h += relief * in_ * (.085f * (ridge * ridge - .4f) + .10f * (Murk(p / 1.9f + far, 3, 504) - .5f)); foreach (var (at, wide, high) in heaps) { var d = p - at; float lee = Vector2.Dot(d, new(.8f, .6f)), side = Vector2.Dot(d, new(-.6f, .8f)); lee = lee > 0 ? lee * .42f : lee * 1.1f; h += high * MathF.Exp(-(lee * lee + side * side) / (wide * wide)) * in_; } return h;
+            h += relief * in_ * (.085f * crisp * (ridge * ridge - .4f) + .10f * (Murk(p / 1.9f + far, 3, 504) - .5f)); foreach (var (at, wide, high) in heaps) { var d = p - at; float lee = Vector2.Dot(d, new(.8f, .6f)), side = Vector2.Dot(d, new(-.6f, .8f)); lee = lee > 0 ? lee * .42f : lee * 1.1f; h += high * MathF.Exp(-(lee * lee + side * side) / (wide * wide)) * in_; } return h;
         }
-        int rings = fine == 2 ? 26 : fine == 1 ? 9 : 3, curl = fine == 2 ? 8 : fine == 1 ? 4 : 2; ReadOnlySpan<float> ice = fine == 2 ? [.22f, .18f, .145f, .115f, .09f, .065f, .04f, .015f, -.01f, -.035f, -.06f, -.09f, -.12f, -.16f, -.20f, -.25f, -.31f, -.38f, -.46f, -.56f, -.68f, -.82f, -1] : fine == 1 ? [.2f, .11f, .03f, -.05f, -.13f, -.24f, -.42f, -.68f, -1] : [.06f, -.2f, -1];
+        int rings = fine == 2 ? 40 : fine == 1 ? 14 : 3, curl = fine == 2 ? 8 : fine == 1 ? 4 : 2; ReadOnlySpan<float> ice = fine == 2 ? [.22f, .18f, .145f, .115f, .09f, .065f, .04f, .015f, -.01f, -.035f, -.06f, -.09f, -.12f, -.16f, -.20f, -.25f, -.31f, -.38f, -.46f, -.56f, -.68f, -.82f, -1] : fine == 1 ? [.2f, .11f, .03f, -.05f, -.13f, -.24f, -.42f, -.68f, -1] : [.06f, -.2f, -1];
         int rows = rings + curl + ice.Length, wide_ = count + 1; var at_ = new Vector3[wide_ * rows]; var tone = new Vector4[at_.Length]; var uv = new Vector2[at_.Length];
         for (int i = 0; i < count; i++)
         {
@@ -41,7 +53,7 @@ internal static class FloeShape
             float bay = N(p, 2.3f, 505), back = flat ? .04f : .24f * bay * bay + .07f * Murk(p / .5f + far, 2, 506); if (!flat) { var c = SeededNoise.Cells(p / 1.15f + far, 514); back += .26f * c.Id * c.Id * Smooth(0, .22f, c.Second - c.Nearest); } var edge = p - o * back; float snow = Snow(edge), roll = Math.Clamp(snow * .55f + .02f, .035f, .13f), lip = (.01f + .11f * N(p, 1.05f, 507)) * relief;
             float notch = (.05f + .30f * MathF.Pow(N(p, 1.35f, 508), 1.6f)) * (fine == 0 ? .5f : 1), shelf = back + .06f + .36f * N(p, 1.9f, 509), crown = High(edge, 0); int n = 0;
             var start = edge + o * (lip - roll); float length = Vector2.Distance(start, middle);
-            for (int k = 0; k < rings; k++) { float g = MathF.Pow(1 - k / (float)rings, 1.75f); if (k == 0) g = .985f; var q = start + (middle - start) * g; Put(i, n++, new(q.X, High(q, length * g), q.Y), new(1, .06f, 0, 1)); }
+            for (int k = 0; k < rings; k++) { float g = k == 0 ? .9995f : MathF.Pow(1 - k / (float)rings, 1.22f); var q = start + (middle - start) * g; Put(i, n++, new(q.X, High(q, length * g), q.Y), new(1, .06f, 0, 1)); }
             for (int k = 0; k < curl; k++) { float a = MathF.PI / 2 - (k + 0f) / (curl - 1) * 2.35f; var q = start + o * (roll * MathF.Cos(a)); float bulge = .022f * (SeededNoise.Value(new Vector3(q.X, a, q.Y) * 4.1f, 510) - .5f) * relief; Put(i, n++, new(q.X + o.X * bulge, crown - roll + roll * MathF.Sin(a), q.Y + o.Y * bulge), new(1, .1f + .25f * k / curl, .25f + .6f * k / curl, 1 - .35f * MathF.Max(0, k / (float)curl - .5f) * 2)); }
             float under = crown - roll * 1.75f; for (int k = 0; k < ice.Length; k++)
             {
