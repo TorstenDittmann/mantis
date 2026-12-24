@@ -81,6 +81,30 @@ internal sealed class DeepWay : Place
         // The head bows, so that it looks at whoever stands below it.
         if (bow != 0) { var turn = Matrix4x4.CreateRotationX(bow); for (int k = first; k < points.Count; k++) points[k] = points[k] with { Position = at + Vector3.Transform(points[k].Position - at, turn) + new Vector3(0, 0, MathF.Sin(bow) * size * .55f), Normal = Vector3.TransformNormal(points[k].Normal, turn) }; }
     }
+    // Where the broken arms lie: across, away from the wall of the mouth, and how they are turned.
+    private static readonly (float X, float Z, float Yaw)[] Fallen = [(-3.05f, 2.55f, .7f), (-1.75f, 3.3f, 2.3f), (2.6f, 2.7f, -1.1f), (3.4f, 3.5f, 3.6f)];
+    // An arm that broke off and lies on the floor, eye up, round below and rough where it broke.
+    private static void Arm(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float yaw)
+    {
+        const int Rings = 60, Turns = 72; int first = points.Count; var turn = Matrix4x4.CreateRotationZ(.16f * MathF.Sin(seed * 2.1f)) * Matrix4x4.CreateRotationY(yaw); static float Hill(float x, float wide) => MathF.Exp(-x * x / (wide * wide));
+        Vector3 On(int r, int t)
+        {
+            // The first six rings close the broken end, the others run to the tip.
+            float a = (t + Turns) % Turns / (float)Turns * MathF.Tau; r = Math.Clamp(r, 0, Rings); float grow = MathF.Min(1, r / 6f), q = MathF.Max(0, r - 6) / (Rings - 6f), along = q * .72f; var (s, c) = MathF.SinCos(a);
+            float wide = (.19f + .05f * Hill(q - .52f, .28f)) * MathF.Sqrt(MathF.Max(0, 1 - MathF.Pow(q, 3.4f))) * grow, x = c * wide, y = s * wide * (s > 0 ? .95f : .62f);
+            float out_ = along - .36f, eye = MathF.Sqrt(out_ * out_ + x * x); if (s > 0 && r > 6)
+            {
+                y -= .022f * (MathF.Sin(along * 75) > .35f ? 1 : 0) * Math.Clamp((.17f - along) * 20, 0, 1); float socket = 1 / (1 + MathF.Exp((eye - .145f) / .008f)); y = y * (1 - socket) + socket * (eye < .118f ? .11f + .14f * MathF.Sqrt(1 - eye * eye / .013924f) + (out_ > .015f ? .025f : 0) : .10f) + .04f * Hill(eye - .175f, .02f) * s;
+            }
+            float rough = SeededNoise.Fractal(new Vector2(x * 11 + seed, y * 11 + seed * .7f), 3, 66), chip = SeededNoise.Fractal(new Vector2(along * 7 + c * 1.5f, s * 1.5f + seed), 3, 67); return new Vector3(x * (1 + .10f * chip), y + .02f * chip + .13f, along + (r <= 6 ? .11f * rough - .05f * grow : (1 - Math.Clamp((r - 6) / 8f, 0, 1)) * (.11f * rough - .05f)));
+        }
+        for (int r = 0; r <= Rings; r++) for (int t = 0; t <= Turns; t++)
+        {
+            var n = r == 0 ? -Vector3.UnitZ : r == Rings ? Vector3.UnitZ : Vector3.Normalize(Vector3.Cross(On(r + 1, t) - On(r - 1, t), On(r, t + 1) - On(r, t - 1)) + new Vector3(0, 1e-7f, 0)); var p = On(r, t); var middle = new Vector3(0, .13f, p.Z); if (r > 6 && Vector3.Dot(n, p - middle) < 0) n = -n; if (r is > 0 and <= 6 && n.Z > 0) n = -n;
+            float dark = Math.Clamp(.35f + p.Y * 2.6f, .25f, 1); points.Add(new(at + Vector3.Transform(p * size, turn), Vector3.TransformNormal(n, turn), new(.60f * dark, .62f * dark, .59f * dark, 1), new(t / (float)Turns * size * 1.4f + seed, p.Z * size)));
+        }
+        for (int r = 0; r < Rings; r++) for (int t = 0; t < Turns; t++) { uint a = (uint)(first + r * (Turns + 1) + t), b = a + Turns + 1; order.AddRange([a, a + 1, b + 1, a, b + 1, b]); }
+    }
     // Clockwise from the south, seen from above: 0 is the way in, half a turn is the tunnel.
     private static Vector3 Direction(double turn) { var (s, c) = Exact.SinCos(turn); return new(s, 0, c); }
     private static Vector3 Around(int side, float far) => V + Exact.Scale(Direction(side * Math.Tau / Sides), far);
@@ -89,6 +113,7 @@ internal sealed class DeepWay : Place
     {
         // Warm air comes up the great tunnel and creeps out over the floor of the vault.
         level.Mist ??= p => p.Z < BlindBirds.Mouth.Z + 1 ? 1.95f : Math.Clamp(1.95f - (Exact.Length(p - BlindBirds.Mouth) - 1) / 7, .12f, 1.95f);
+        foreach (var (x, z, yaw) in Fallen) { var turn = Exact.Turn(Vector3.UnitY, yaw); level.Solid([RigidShape.Box(new(.12f, .09f, .21f))], V + new Vector3(x, .10f, -Wide + z) + Exact.Rotate(new(0, 0, .20f), turn), turn, Stuff.Stone); }
         foreach (var b in Frame()) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
         _halls.Lay(world, level); Cavern.Lay(world, level);
         level.Later.Enqueue(() => { var shape = new Halls.Hull(); foreach (var s in _dome) for (int i = 1; i + 1 < s.Length; i++) shape.Add(s[0], s[i], s[i + 1]); foreach (var s in _rim) shape.Quad(s[0], s[1], s[2], s[3]); shape.Lay(level, Stuff.Stone); });
@@ -106,6 +131,7 @@ internal sealed class DeepWay : Place
         _sky.Load();
         var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1));
         for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
+        foreach (var (x, z, yaw) in Fallen) Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw);
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }
