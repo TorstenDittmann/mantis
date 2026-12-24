@@ -105,6 +105,8 @@ internal static class PickCommand
             } : null,
             ["material"] = JsonSerializer.SerializeToNode(o.Material, JsonSerializerOptions.Web)
         };
+        // Only a split screen has panes. They count from one, like players.
+        if (o.Pane is { } pane) node["pane"] = pane + 1;
         return node;
     }
 

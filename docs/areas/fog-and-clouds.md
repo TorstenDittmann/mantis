@@ -1,0 +1,3 @@
+# Fog, light shafts and clouds
+
+**Checks:** [Atmosphere guide](../atmosphere.md), `AtmosphereTests`, `RenderGraphTests`, `dotnet run tests/atmosphere-smoke.cs`, `dotnet run tests/fog-box-smoke.cs`, `dotnet run tests/air-shadows-smoke.cs` and `tests/framegraph-smoke.cs`. For clouds, [their density and light](../../src/Mantis.Graphics/Shaders/clouds.glsl), [their passes](../../src/Mantis.Graphics/CloudPass.cs) and `dotnet run tests/clouds-smoke.cs`. `cloudShadow` in `fog.frag` and `lit.frag` must stay the same. Rebuild `fog.vert`, `fog.frag`, `clouds.frag` and `lit.frag` with `compile.sh`, then run a fresh `prepare` for every sample with prepared surfaces, and `dotnet run tools/particle-shaders.cs`.

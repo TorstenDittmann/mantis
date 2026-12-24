@@ -1,3 +1,4 @@
+// CI weather -c Release: Check that films and games prepare their shaders before play
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:project ../src/Mantis.Game/Mantis.Game.csproj
 #:property PublishAot=false

@@ -82,8 +82,10 @@ public sealed class TimeControl
 
     internal TimeControl() { }
 
-    /// <summary>The player's input for the coming tick in a <see cref="CommandGame"/>.</summary>
+    /// <summary>The player's input for the coming tick in a <see cref="CommandGame"/>, or the first player's of several.</summary>
     public PlayerCommand Command { get; internal set; }
+    /// <summary>Everyone's input for the coming tick in a <see cref="PartyGame"/>. Time turns for all of them.</summary>
+    public PartyCommand Party { get; internal set; }
     /// <summary>The player's input for the coming tick in a game with simple inputs.</summary>
     public GameInput Input { get; internal set; }
 

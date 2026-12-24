@@ -9,18 +9,28 @@ namespace Mantis.Native;
 public readonly record struct NativeInput(string Name, double Value = 1, double Y = 0)
 {
     public string? Text { get; init; }
+    /// <summary>The control's name in <see cref="Mantis.Game.CommandBindings"/>, or a stick such as PadLeftX.</summary>
+    public string? Code { get; init; }
+    /// <summary>The controller it came from, or 0 for the keyboard, the mouse and the window.</summary>
+    public uint Pad { get; init; }
 }
 
 public sealed partial class NativeHost
 {
-    private bool _playerInput, _focused = true, _gamepads, _editing, _padOpen;
-    private uint _padId;
+    private bool _playerInput, _focused = true, _gamepads, _editing;
+    private readonly List<uint> _pads = [];
     // Pointer gestures for viewers: a held left button drags, the wheel zooms, a double-click resets.
     private bool _dragging;
     private long _lastClick = long.MinValue;
     private const double DoubleClickMs = 500;
 
-    /// <summary>Command games additionally capture relative mouse movement and monitor one hot-pluggable controller.</summary>
+    /// <summary>
+    /// Report the input of every connected controller, with <see cref="NativeInput.Pad"/>, for several players at one
+    /// screen. Otherwise player input follows one controller. Set it before the first poll.
+    /// </summary>
+    public bool EveryPad { get; init; }
+
+    /// <summary>Command games additionally capture relative mouse movement and monitor hot-pluggable controllers.</summary>
     public IEnumerable<NativeInput> PollInputs(bool playerInput) => PollInputs(playerInput, false);
 
     /// <summary>While editing, emit committed text and editing keys instead of gameplay controls.</summary>
@@ -92,13 +102,12 @@ public sealed partial class NativeHost
                     if (!_focused && !_editing) _platformWindow!.RelativeMouse = true;
                     _focused = true;
                     break;
-                case EventKind.PadAdded when _gamepads && !_padOpen:
+                case EventKind.PadAdded when _gamepads && (EveryPad || _pads.Count == 0):
                     ConnectPad();
                     break;
-                case EventKind.PadRemoved when _padOpen && e.Pad == _padId:
-                    Gamepads.Close(_padId);
-                    _padOpen = false;
-                    yield return new("disconnected");
+                case EventKind.PadRemoved when _pads.Remove(e.Pad):
+                    Gamepads.Close(e.Pad);
+                    yield return new("disconnected") { Pad = e.Pad };
                     ConnectPad();
                     break;
                 case EventKind.TextInput when _editing && _focused:
@@ -116,7 +125,8 @@ public sealed partial class NativeHost
                 case var _ when _editing: break;
                 case EventKind.KeyDown or EventKind.KeyUp when _focused && !e.Repeat:
                     // Physical keys, so bindings keep their positions on every layout.
-                    yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0);
+                    yield return new(e.Key.ToString().ToLowerInvariant(), type == EventKind.KeyDown ? 1 : 0)
+                        { Code = NativeControls.KeyName(e.Key) };
                     break;
                 case EventKind.MouseMotion when _focused:
                     yield return new("motion", e.X, e.Y);
@@ -124,14 +134,15 @@ public sealed partial class NativeHost
                 case EventKind.MouseButtonDown or EventKind.MouseButtonUp when _focused:
                     if (e.Button is MouseButton.Left or MouseButton.Right)
                         yield return new(e.Button == MouseButton.Left ? "mouse.left" : "mouse.right",
-                            type == EventKind.MouseButtonDown ? 1 : 0);
+                            type == EventKind.MouseButtonDown ? 1 : 0) { Code = NativeControls.MouseName(e.Button) };
                     break;
-                case EventKind.PadButtonDown or EventKind.PadButtonUp when _focused && _padOpen && e.Pad == _padId:
-                    yield return new($"pad.{e.PadButton}", type == EventKind.PadButtonDown ? 1 : 0);
+                case EventKind.PadButtonDown or EventKind.PadButtonUp when _focused && _pads.Contains(e.Pad):
+                    yield return new($"pad.{e.PadButton}", type == EventKind.PadButtonDown ? 1 : 0)
+                        { Code = NativeControls.PadName(e.PadButton), Pad = e.Pad };
                     break;
-                case EventKind.PadAxisMotion when _focused && _padOpen && e.Pad == _padId:
+                case EventKind.PadAxisMotion when _focused && _pads.Contains(e.Pad):
                     double value = e.AxisValue / (e.AxisValue < 0 ? 32768d : 32767d);
-                    yield return new($"pad.{e.PadAxis}", value);
+                    yield return new($"pad.{e.PadAxis}", value) { Code = NativeControls.PadName(e.PadAxis), Pad = e.Pad };
                     break;
             }
         }
@@ -139,20 +150,27 @@ public sealed partial class NativeHost
     }
 
     /// <summary>
-    /// Rumble the controller that player input follows: <paramref name="strong"/> drives the low-frequency motor and
+    /// Rumble the controllers that player input follows: <paramref name="strong"/> drives the low-frequency motor and
     /// <paramref name="weak"/> the high-frequency one, from 0 to 1. Returns false without a pad that can rumble.
     /// </summary>
-    public bool Rumble(float strong, float weak, TimeSpan duration) =>
-        _padOpen && Gamepads.Rumble(_padId, strong, weak, duration);
+    public bool Rumble(float strong, float weak, TimeSpan duration)
+    {
+        bool any = false;
+        foreach (uint pad in _pads) any |= Gamepads.Rumble(pad, strong, weak, duration);
+        return any;
+    }
+
+    /// <summary>Rumble one controller, by the <see cref="NativeInput.Pad"/> of its input.</summary>
+    public bool Rumble(uint pad, float strong, float weak, TimeSpan duration) =>
+        _pads.Contains(pad) && Gamepads.Rumble(pad, strong, weak, duration);
 
     private void ConnectPad()
     {
         foreach (uint id in Gamepads.Connected())
         {
-            if (!Gamepads.Open(id)) continue;
-            _padId = id;
-            _padOpen = true;
-            break;
+            if (_pads.Contains(id) || !Gamepads.Open(id)) continue;
+            _pads.Add(id);
+            if (!EveryPad) break;
         }
     }
 
@@ -165,9 +183,9 @@ public sealed partial class NativeHost
             window.RelativeMouse = false;
         }
         _editing = false;
-        if (_padOpen) Gamepads.Close(_padId);
+        foreach (uint pad in _pads) Gamepads.Close(pad);
+        _pads.Clear();
         if (_gamepads) Gamepads.Quit();
-        _padOpen = false;
         _gamepads = _playerInput = false;
         _focused = true;
     }

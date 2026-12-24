@@ -1,5 +1,6 @@
 // DEV-08. Cancel a real Linux build, then race two MCP clients on the same game.
 // Usage: dotnet run tests/agent-cancel-smoke.cs   (Linux only)
+// CI headless: Cancel a build and race two agents on one project
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;

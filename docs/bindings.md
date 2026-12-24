@@ -8,6 +8,7 @@ Open **Controls** in the header. Choose **Keyboard & mouse** or **Controller**, 
 
 - A free control takes over that assignment immediately. The other controls for the action keep working.
 - For a control already in use, review the conflicting action. **Swap** exchanges the two assignments. **Cancel** keeps both unchanged.
+- In a game for several players, choose whose controls to change at the top. **Reset all** then applies to that player.
 - **Reset all** restores the project's keyboard, mouse and controller defaults. **Done** closes the dialog.
 
 The browser saves changes to local storage for this origin. With storage disabled, edits apply to the current page. Touch buttons always perform their labeled actions.
@@ -21,6 +22,8 @@ mantis play --project samples/Outpost --bind KeyW=KeyI,KeyR=KeyJ --swap PadSouth
 mantis play --project samples/Outpost
 mantis play --project samples/Outpost --bind reset
 ```
+
+In a [game for several players](split-screen.md), add `--player 2` to change the second player's controls. Without it the options change the first player's.
 
 For an exported game, invoke `Desktop play` with the same flags and omit `--project`.
 
@@ -38,7 +41,7 @@ public override CommandBindings Bindings { get; } = CommandBindings.Default
     .Remap("PadSouth", "PadWest", swap: true);
 ```
 
-`BindingId` defaults to `Title`. Give each project a distinct, stable ID to retain preferences across title changes. Both hosts use the key returned by `CommandBindings.StorageKey(BindingId)`. The desktop host saves the map as a JSON file in `Mantis/Bindings` under the user's local application data directory. Browser and desktop storage are independent. The saved layout takes precedence until reset. Hosts fall back to project defaults for unreadable or invalid maps. Bindings are independent of [save profiles](saves.md).
+`BindingId` defaults to `Title`. Give each project a distinct, stable ID to retain preferences across title changes. Both hosts use the key returned by `CommandBindings.StorageKey(BindingId, player)`, where the first player is 0. The desktop host saves the map as a JSON file in `Mantis/Bindings` under the user's local application data directory. Browser and desktop storage are independent. The saved layout takes precedence until reset. Hosts fall back to project defaults for unreadable or invalid maps. Bindings are independent of [save profiles](saves.md).
 
 ## Physical codes
 
@@ -59,7 +62,7 @@ Codes are case-sensitive. Keyboard positions use the browser's physical key name
 | Inventory | `Tab` while the canvas has focus | `PadBack` |
 | In-game pause command | `Pause` | `PadStart` |
 
-The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused letter positions and `PadDPadLeft` and `PadDPadRight`. M and P stay reserved for sound and playback. Escape, Enter, Backspace, browser view and step shortcuts, mouse motion and stick axes stay fixed.
+The [supported list](../src/Mantis.Game/CommandBindings.cs) also includes unused letter positions, punctuation keys, `Enter` and `PadDPadLeft` and `PadDPadRight`. M and P stay reserved for sound and playback. Escape, Backspace, browser view and step shortcuts, mouse motion and stick axes stay fixed.
 
 ## Replay checks
 

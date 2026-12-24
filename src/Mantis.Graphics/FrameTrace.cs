@@ -562,7 +562,13 @@ internal sealed class PoseHash
             world = Mix(world, batch.Mesh.CpuCopyDropped ? (ulong)RuntimeHelpers.GetHashCode(batch.Mesh.VertexStore)
                 : Known(batch.Mesh.Vertices, batch.Mesh.VertexRevision));
         }
-        return (Hash<System.Numerics.Matrix4x4>(new(ref camera)), world);
+        ulong view = Hash<System.Numerics.Matrix4x4>(new(ref camera));
+        foreach (var pane in scene.Panes)
+        {
+            var (paneCamera, paneWorld) = Of(pane.Scene);
+            (view, world) = (Mix(view, paneCamera), Mix(world, paneWorld));
+        }
+        return (view, world);
     }
 
     private ulong Known<T>(T[] values, ulong revision) where T : struct
@@ -588,7 +594,7 @@ internal sealed class PoseHash
 
 public partial class GpuHost
 {
-    private readonly FrameTrace _trace = new(Stopwatch.GetTimestamp());
+    private readonly FrameTrace _trace;
     private PoseHash? _poses;
     private int _tracedCompiles, _tracedBuilds;
     private double _tracedCompileMs;

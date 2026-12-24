@@ -151,7 +151,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
         instrument: host => {
             if (!profile) return host;
             const game = Object.create(host);
-            for (const name of ['Seek', 'Advance', 'AdvanceCommands', 'Animate']) {
+            for (const name of ['Seek', 'Advance', 'AdvanceCommands', 'AdvanceParty', 'Animate']) {
                 if (!host[name]) continue;
                 Object.defineProperty(game, name, { value(...args) {
                     const start = performance.now();

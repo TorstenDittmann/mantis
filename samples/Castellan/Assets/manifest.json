@@ -1,0 +1,16 @@
+{
+  "fonts": {
+    "hud": "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2"
+  },
+  "surfaces": {
+    "cobbles": "Prepared/cee0883143819157d27393514c1a76da2508cf079d5e9e791e7a3ef368fd952a.surface",
+    "dirt": "Prepared/278263c12f449688a39b3b9e979c8efa053a9d80459d9111eec4b5776b02f9c1.surface",
+    "grass": "Prepared/ec062fff267c3734343e9e8d181c969d2b57ed8b6c87fc490a22c691b816b80a.surface",
+    "masonry": "Prepared/2df200de73f3747b4d4c303cf1cb96747a75bef9181770124a25f0ee045ab384.surface",
+    "planks": "Prepared/2a6619cd8455446f3809790682f597f895c01e6af8c891f59206d7c94edd9b27.surface",
+    "plaster": "Prepared/575ff770e02fb6c11edefa2468bbf21fbba816f1ed010c806dfaaf2172b9998b.surface",
+    "spire": "Prepared/7f84085c3c81f4c0c9fc9d01c5b2570a99d833a1a2ef62dbf465393959be43fc.surface",
+    "tiles": "Prepared/68b8d720a31afe1d2740f81c135720e7b61277170be1db633265c061b703b0e7.surface",
+    "tower": "Prepared/d67a0660af96606938193378d0f7a53b8d066f0637f4023cd1ea3be8b628ce63.surface"
+  }
+}

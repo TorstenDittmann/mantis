@@ -4,6 +4,7 @@
 //   smoke-*  balls of smoke over a floor, against exact rays through every ball and against the drawn smoke itself, as seen
 //            from the sun. Then a slanting sun, a lamp, and a column of smoke that shades itself and the fog
 // Usage: dotnet run tests/air-shadows-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Compare lamp shadows in fog and smoke shadows with exact rays, and check a lamp in the next room
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Numerics;

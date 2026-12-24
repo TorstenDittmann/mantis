@@ -70,6 +70,7 @@ public abstract class Simulation<TInput, TState, TEvent>
     {
         Tick = 0;
         _count = 0;
+        BeforeReset();
         OnReset();
     }
 
@@ -103,6 +104,8 @@ public abstract class Simulation<TInput, TState, TEvent>
         _events[_count++] = item;
     }
 
+    /// <summary>Lets a base class restore what it keeps itself before the game's own reset.</summary>
+    protected virtual void BeforeReset() { }
     protected abstract void OnReset();
     protected abstract void OnTick(TInput input);
 }

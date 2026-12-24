@@ -1,0 +1,58 @@
+{
+  "name": "English",
+  "texts": {
+    "name.oda": "Oda",
+    "name.harbour": "Harbour Radio",
+    "door.hello": "Goodness, you're soaked! Come in, before the wind takes the door.",
+    "door.rooms": {
+      "=0": "Every room is taken tonight.",
+      "one": "I have one room left tonight. That's {price}.",
+      "other": "I have {count} rooms left tonight. A room is {price}."
+    },
+    "ask.what": "What can I do for you?",
+    "ask.room": "A room, please. ({price})",
+    "ask.soup": "Something warm to eat. ({price})",
+    "ask.wireless": "What's on the wireless?",
+    "ask.worried": "You look worried.",
+    "ask.hearth": {
+      "one": "I only have one coin. May I sleep by the fire?",
+      "other": "I only have {count} coins. May I sleep by the fire?"
+    },
+    "ask.leave": "Never mind. Good night.",
+    "price.room": "three coins",
+    "price.soup": "one coin",
+    "soup.here": "Fish soup, still hot. Mind the cat, she'll want half.",
+    "wireless.on": "The harbour news should be on. Let's hear.",
+    "harbour.storm": "This is Harbour Radio. The storm will last until morning.",
+    "harbour.light": "The pier light has gone out. All boats, steer by any lamp you see on shore.",
+    "harbour.petrel": "The Petrel has not come back yet.",
+    "after.quiet": "...",
+    "worried.boat": "The Petrel is my daughter's boat. She should have been home by supper.",
+    "worried.dark": "With the pier dark, how will she find the harbour?",
+    "worried.lantern": "Your window faces the sea. Let's put a lantern in it.",
+    "worried.fine": "I'm sure she'll be fine.",
+    "worried.hope": "I hope you're right.",
+    "lamp.window": "Of course, the window! It can be seen for miles.",
+    "lamp.bell": "Listen, a bell! That's the Petrel. She's seen it!",
+    "lamp.key": "Here is {item}. It's our best room, and tonight it's yours.",
+    "lamp.coins": {
+      "one": "No, no. Keep your coin.",
+      "other": "No, no. Keep your {count} coins."
+    },
+    "room.key": "Here is {item}. Up the stairs, on the left.",
+    "item.key": "the key to the sea room",
+    "hearth.yes": "One coin will do. The cat gets half the rug, though.",
+    "leave.sorry": "In this weather? The door stays open for you.",
+    "end.room": "A bed with a view of the sea",
+    "end.hearth": "A warm rug and half a cat",
+    "end.out": "A long, wet walk",
+    "ui.next": "Next",
+    "ui.choose": "Choose",
+    "ui.language": "Language",
+    "ui.size": "Text size",
+    "ui.box": "Background",
+    "ui.names": "Names",
+    "ui.on": "on",
+    "ui.off": "off"
+  }
+}

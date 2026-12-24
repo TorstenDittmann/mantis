@@ -1,5 +1,6 @@
 // Compare CPU geometry reports through the project CLI and MCP without a display or GPU.
 // Usage: dotnet run tests/audit-agent-smoke.cs
+// CI headless: Audit replay frames and diagnose broken assets without a GPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

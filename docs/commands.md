@@ -68,7 +68,7 @@ The door inspection reports the rejection at tick 1. The final inspection shows 
 | `--save FILE` or `--trace` | 36,000 | CLI, MCP, native player, browser reviews |
 | `--segments DIR` | 216,000 | CLI, MCP, native player and capture sequences |
 
-A simple game writes `mantis.game/1` with string inputs. A command game writes `mantis.game/2` with command objects. Both use the same checks for replay identity, final state and ordered events. The native player verifies all frames against the game before playing an external recording. It keeps the input schedule in memory. Browser comparisons need the single-file format.
+A simple game writes `mantis.game/1` with string inputs. A command game writes `mantis.game/2` with command objects. A [game for several players](split-screen.md#record-and-replay) writes `mantis.game/3` with a command for each. All use the same checks for replay identity, final state and ordered events. The native player verifies all frames against the game before playing an external recording. It keeps the input schedule in memory. Browser comparisons need the single-file format.
 
 An archive contains a `mantis.segments/1` manifest and numbered JSON arrays of up to 600 frames. The writer stages a new directory and publishes it on completion. Each file has a 16 MiB limit. Keep `State` compact. The reader caches one decoded segment and verifies its SHA-256 digest on load. Checksums detect accidental corruption. They do not authenticate the manifest. Inspection may skip quiet segments using the optional object activity index. It cannot certify unread data. Comparing the entire archive with a matching recording reads every segment.
 

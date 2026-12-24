@@ -83,7 +83,7 @@ public partial class GpuHost
         ReadOnlySpan<string> names = ["trace", "blend", "publish"];
         for (int i = 0; i < names.Length; i++)
             if (_liveKernels[i] == 0)
-                _liveKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("livelight.comp"), names[i], 5, 3));
+                _liveKernels[i] = Kernel(ShaderText("livelight.comp"), names[i], 5, 3);
         if (_preparing) return;
 
         var (width, height) = light.Size;

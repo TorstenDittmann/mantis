@@ -62,48 +62,15 @@ jobs:
           dotnet tool install --local --source artifacts/packages Mantis.Cli.Local --prerelease
           unset DISPLAY WAYLAND_DISPLAY
           dotnet tool run mantis run locked-gate --verify --expect-complete
-      - name: Stop and recover asset publication after each file move
-        run: dotnet run tests/prepare-recovery-smoke.cs
+      # Every check names this job in a "// CI headless" comment at the top of its own file. Do not add a step for a new check here.
+      - name: Run the headless checks
+        run: dotnet run tests/ci.cs -- headless
       - name: Check managed allocations over a full warm Threshold loop
         run: dotnet run -c Release --project benchmarks/Mantis.ThresholdBench -- --check
       - name: Check the tile workload
         run: dotnet run -c Release --no-build --project benchmarks/Mantis.Benchmarks -- --actors 100
       - name: Measure rigid-body contact quality and cost
         run: dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
-      - name: Create and edit a game outside the engine
-        run: dotnet run tests/project-smoke.cs
-      - name: Audit replay frames and diagnose broken assets without a GPU
-        run: dotnet run tests/audit-agent-smoke.cs
-      - name: Bake light through the CLI and MCP, edit a wall and compare the rebake byte for byte
-        run: dotnet run tests/bake-agent-smoke.cs
-      - name: Cancel a build and race two agents on one project
-        run: dotnet run tests/agent-cancel-smoke.cs
-      - name: Verify all showcase replays
-        run: dotnet run tests/examples-smoke.cs
-      - name: Check that every showcase moves smoothly between ticks
-        run: dotnet run tests/smooth-motion-smoke.cs
-      - name: Check Cloister's reverb transition and door occlusion headless
-        run: dotnet run tests/cloister-smoke.cs -- --headless
-      - name: Walk The Courtyard's route in daylight, at sunset and in rain headless
-        run: dotnet run tests/courtyard-smoke.cs -- --headless
-      - name: Walk After the Rain's route in four kinds of weather headless
-        run: dotnet run tests/after-rain-smoke.cs -- --headless
-      - name: Walk the Wilderness' route to the ridge and back headless
-        run: dotnet run tests/wilderness-smoke.cs -- --headless
-      - name: Sail The Storm and repeat its lightning strike headless
-        run: dotnet run -c Release tests/storm-smoke.cs -- --headless
-      - name: Measure foot sliding and seek into animation fades
-        run: dotnet run tests/drillyard-smoke.cs
-      - name: Match a puppet's lips to its words and seek into them
-        run: dotnet run tests/footlight-smoke.cs
-      - name: Check foot and hand contacts on stairs, rubble and a ladder
-        run: dotnet run tests/scramble-smoke.cs
-      - name: Fall down stairs, interrupt the recovery and check who touches the world
-        run: dotnet run tests/tumble-smoke.cs
-      - name: Watch, skip and seek a cutscene and compare the game after it
-        run: dotnet run tests/portcullis-smoke.cs
-      - name: Verify one simulated hour and inspect late ticks
-        run: dotnet run tests/trace-soak.cs
 
   sdk-rebuild:
     outputs:

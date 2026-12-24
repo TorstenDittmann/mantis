@@ -22,25 +22,40 @@ Mantis is an open-source **C# game engine for 2D and 3D games**. You write a gam
 | ![A lantern lights a courtyard at night](docs/lamplighter.jpg) | ![A manta ray swims over a coral reef](docs/pelagic.jpg) |
 
 - **Physics:** rigid bodies, trigger areas, breakable joints and structures, solids that can be cut, character movement and climbing
+
 - **Game AI:** behavior trees, sight, hearing around corners, crowds that walk, jump, climb and drop on their routes, and [street traffic](docs/traffic.md) that stops for people
-- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, and seas and rivers that things float on
+
+- **Worlds:** heightmap terrain and editable voxels, with streaming and saved edits, [dungeons and towns from a seed](docs/levels.md), and seas and rivers that things float on
+
 - **Multiplayer:** server authority, client prediction and reconciliation, and [online rooms](docs/online.md) that browsers and desktop players share
+
 - **Rendering:** 2D sprites and 3D meshes, PBR materials, HDR and custom shaders
+
 - **Lighting:** real-time shadows, reflections, baked indirect light, fog and weather
+
 - **Effects:** [fire, smoke and explosions](docs/fire-and-smoke.md), GPU particles, decals, bloom, depth of field and motion blur
+
 - **Animation:** state machines, blend spaces, full-body IK and retargeting
+
 - **Audio:** spatial sound, room acoustics, reverb and mixer buses
+
 - **Input and UI:** keyboard, mouse, gamepad and touch, with menus and HUDs
+
 - **Assets:** glTF, OBJ and MagicaVoxel import with hot reload on desktop, photo scans that load in parts, and [shapes and curves](docs/shapes.md) made in code
+
 - **Debugging:** deterministic replay, tick-by-tick comparison and frame profiling
 
 The [documentation](docs/README.md) has a guide for each of these. All of them are included in beta.12.
 
-### A whole game made with it
+### Whole games made with it
 
 [![A knight in a red cape faces a crowned lord, whose cloak opens like wings under a rose window](docs/oathbreaker.jpg)](samples/Oathbreaker)
 
 [Oathbreaker](samples/Oathbreaker) is a third-person sword fighting game in a vampire's castle, with two ways in, a hall that comes down around you and two endings. Its armour, castle, cloth, movement, sounds and music are all made by code in this repository.
+
+[![A gaunt creature with white, blind eyes spreads its arms between the sofas of a red drawing room at night](docs/hush.jpg)](samples/Hush)
+
+[Hush](samples/Hush) is a first-person stealth game in a dark house. A blind hunter feels the light on your skin and hears every step.
 
 ## Quickstart
 

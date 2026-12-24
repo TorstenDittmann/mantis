@@ -3,6 +3,7 @@
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp sampler3D;
 #define SAMPLER(n)
 #else
 #define SAMPLER(n) layout(set=2, binding=n)
@@ -17,6 +18,9 @@ SAMPLER(2) uniform sampler2D localLightData;
 // Scattered light and transmittance of one ray for each 2x2 pixels, for the blend pass.
 SAMPLER(3) uniform sampler2D marched;
 SAMPLER(4) uniform sampler2D localShadowMap;
+// The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
+SAMPLER(5) uniform sampler2D cloudImage;
+SAMPLER(6) uniform sampler3D cloudNoise;
 #ifdef WEB
 uniform vec4 localLights[3];
 uniform mat4 cascadeMatrices[4];
@@ -25,7 +29,9 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
-uniform vec4 fogData[49];
+uniform vec4 fogData[53];
+uniform vec4 cloudLayer;
+uniform vec4 cloudMap;
 uniform vec4 weatherData[22];
 uniform vec4 rainMap[3];
 uniform vec4 smokeMap[4];
@@ -43,7 +49,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeView;
     vec4 cascadeSettings;
     vec4 cloudLayer;
-    vec4 cloudMotion;
+    vec4 cloudMap;
     vec4 weatherData[22];
     mat4 reflectionMatrices[4];
     vec4 reflectionData[12];
@@ -56,7 +62,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[49];
+    vec4 fogData[53];
 };
 #endif
 layout(location=0) out vec4 pixel;
@@ -77,9 +83,14 @@ layout(location=0) out vec4 pixel;
 #define VOLUME(v, field) fogData[8 + 5 * (v) + (field)]
 #define SUN_LIGHT fogData[48].rgb
 // 0 marches and blends every pixel, 1 marches one ray for each 2x2 pixels, 2 blends those over the world.
-#define PASS int(fogData[48].w)
+#define PASS int(fogData[52].w)
 // Moves the first sample of every ray while temporal anti-aliasing averages frames, in eighths of a step.
-#define PHASE fract(fogData[48].w)
+#define PHASE fract(fogData[52].w)
+// How clouds grow, how far they traveled and how far they reach, then where they stand, and lightning.
+#define CLOUD_SHAPE fogData[49]
+#define CLOUD_FIELD fogData[50]
+#define CLOUD_FLASH fogData[52]
+layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
 const float pi = 3.141592653589793;
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -99,19 +110,27 @@ float noise2(vec2 p) {
                mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
 }
 
-// Shared with lit.frag: cloud cover over the ground plane and the sun's transmittance through it.
-float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
-    vec2 p = (xz - motion.xy * time) / motion.z;
-    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
-    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
-}
-float cloudProfile(float h) { return smoothstep(0., .25, h) * smoothstep(1., .55, h); }
-float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
-    if (layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
-    float t = (layer.x + .5 * layer.y - p.y) / l.y;
-    if (t <= 0.) return 1.;
-    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
-    return mix(1., exp(-depth), motion.w);
+// Shared with lit.frag: the sun's light that passes the clouds on its way to a point. clouds.frag sums the optical depth
+// along the light above four heights of the layer. The map lies on the base of the layer, beside the light records.
+// The layer holds its base, its thickness and the corner of the map, and the map its texels per unit, its first
+// column, the light that passes beyond its edge and the strength of the shadow.
+float cloudShadow(vec3 p, vec3 l, vec4 layer, vec4 map) {
+    if (layer.y <= 0. || map.w <= 0. || l.y <= .01) return 1.;
+    float h = max((p.y - layer.x) / layer.y, 0.);
+    if (h >= 1.) return 1.;
+    vec2 at = (p.xz + l.xz * ((layer.x - p.y) / l.y) - layer.zw) * map.x - .5;
+    vec2 side = abs(at / 127.5 - 1.);
+    float inside = 1. - smoothstep(.85, .99, max(side.x, side.y));
+    float light = map.z;
+    if (inside > 0.) {
+        ivec2 texel = ivec2(at) + ivec2(int(map.y), 0);
+        vec2 f = fract(at);
+        vec4 depth = mix(mix(texelFetch(localLightData, texel, 0), texelFetch(localLightData, texel + ivec2(1, 0), 0), f.x),
+            mix(texelFetch(localLightData, texel + ivec2(0, 1), 0), texelFetch(localLightData, texel + ivec2(1, 1), 0), f.x), f.y);
+        int part = int(4. * h);
+        light = mix(light, exp(-mix(depth[part], part < 3 ? depth[part + 1] : 0., fract(4. * h))), inside);
+    }
+    return mix(1., light, map.w);
 }
 
 // Weather, shared with lit.frag. See WeatherBuffer.
@@ -419,7 +438,7 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
     if (FOG_LIGHT.y > 0.) sky += FOG_LIGHT.y * 4. * localScatter(p, t, tile, ray, 0.);
     float lit = .5 * max(l.y, 0.);
     if (lit > 0.) lit *= sunShadow(p) * smokeSun(p);
-    if (clouds && lit > 0.) lit *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
+    if (clouds && lit > 0.) lit *= cloudShadow(p, l, cloudLayer, cloudMap);
     return WEATHER_DROPS.rgb * (sky + sun * lit * SUN_LIGHT);
 }
 
@@ -681,7 +700,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         if (extinction <= 1e-7) continue;
         float sun = sunlit ? sunShadow(p) : 0.;
         if (sun > 0.) sun *= smokeSun(p);
-        if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
+        if (clouds && sun > 0.) sun *= cloudShadow(p, l, cloudLayer, cloudMap);
         vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
         vec3 source = (FOG_COLOR.rgb * fog + smoke) * light;
         // Lamps light the volumes here. Their glow in the fog itself comes from lampGlow.
@@ -780,6 +799,20 @@ bool blendMarched(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out 
     return true;
 }
 
+vec2 cloudSpan(vec3 eye, vec3 ray);
+vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset);
+
+// The clouds of a pixel from four blended taps, which stand for a cubic B-spline over 4 x 4 rays. It evens out the
+// noise between their steps.
+vec4 cloudPicture(vec2 uv) {
+    vec2 size = vec2(textureSize(cloudImage, 0)), at = uv * size - .5, f = fract(at);
+    at -= f;
+    vec2 g = 1. - f, a = g * g * g / 6., b = 2. / 3. - .5 * f * f * (2. - f), d = f * f * f / 6., c = 1. - a - b - d;
+    vec2 low = a + b, high = c + d, first = (at - .5 + b / low) / size, second = (at + 1.5 + d / high) / size;
+    return low.y * (low.x * textureLod(cloudImage, first, 0.) + high.x * textureLod(cloudImage, vec2(second.x, first.y), 0.))
+        + high.y * (low.x * textureLod(cloudImage, vec2(first.x, second.y), 0.) + high.x * textureLod(cloudImage, second, 0.));
+}
+
 void main() {
     ivec2 size = textureSize(sceneDepth, 0);
     // A pixel of the smaller image covers four. Its ray passes between them and ends at the depth of the first.
@@ -826,35 +859,18 @@ void main() {
         return;
     }
     float clearing = transmittance;
-    if (sky && clouds && ray.y > .01) {
-        // March the cloud slab behind the fog, fading toward the horizon.
-        float lo = (CLOUD_LAYER.x - eye.y) / ray.y, hi = (CLOUD_LAYER.x + CLOUD_LAYER.y - eye.y) / ray.y;
-        float start = max(min(lo, hi), 0.), end = min(max(lo, hi), start + 4. * CLOUD_LAYER.y / max(ray.y, .2));
-        float horizon = smoothstep(.01, .12, ray.y);
-        if (end > start && horizon > 0.) {
-            int cloudSteps = max(steps / 2, 4);
-            float ct = (end - start) / float(cloudSteps);
-            float cloudPhase = pi * sunScale * (.12 + phase(.5, dot(ray, l)));
-            vec3 cloudLight = vec3(0.);
-            float cloudTransmittance = 1.;
-            for (int k = 0; k < 128; k++) {
-                if (k >= cloudSteps) break;
-                vec3 p = eye + ray * (start + (float(k) + offset) * ct);
-                float h = (p.y - CLOUD_LAYER.x) / CLOUD_LAYER.y;
-                float cover = cloudCover(p.xz, time, CLOUD_LAYER, CLOUD_MOTION);
-                float density = horizon * cover * cloudProfile(h) * CLOUD_LAYER.w;
-                if (density <= 1e-7) continue;
-                // Sunlight crosses the rest of the slab above this sample. Keep some light to
-                // stand in for multiple scattering inside thick clouds.
-                float above = cover * CLOUD_LAYER.w * CLOUD_LAYER.y * max(1. - h, 0.) * .6 / max(l.y, .05);
-                float sunlit = max(exp(-above), .3 * exp(-.25 * above)) * step(0., l.y);
-                vec3 light = cloudPhase * sunlit * SUN_LIGHT + 3. * AMBIENT.rgb;
-                float s = exp(-density * ct);
-                cloudLight += cloudTransmittance * light * (1. - s);
-                cloudTransmittance *= s;
-            }
-            scattered += transmittance * cloudLight;
-            transmittance *= cloudTransmittance;
+    bool layer = CLOUD_LAYER.y > 0.;
+    if (NO_CLOUD_SHADOWS) layer = false;
+    if (layer) {
+        vec2 span = cloudSpan(eye, ray);
+        if (!sky) span.y = min(span.y, dist);
+        if (span.y > span.x) {
+            vec4 cloud = vec4(0., 0., 0., -1.);
+            // A pixel that sees through the whole layer can share the smaller picture. Mountains inside a cloud cannot.
+            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) cloud = cloudPicture(gl_FragCoord.xy / vec2(size));
+            if (cloud.a < 0.) cloud = marchClouds(eye, ray, span, offset);
+            scattered += transmittance * cloud.rgb;
+            transmittance *= cloud.a;
         }
     }
     // Drops in front of the fog catch sky light, sunlight, nearby lamps and lightning.
