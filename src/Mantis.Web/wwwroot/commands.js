@@ -245,7 +245,7 @@ export function bindCommands(canvas, game, host) {
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
         if (bound('Mouse' + e.button)) hold('Mouse' + e.button);
-        if (locked() || requesting) return;
+        if (locked() || requesting || canvas.dataset.pointer === 'free') return;
         if (!canvas.requestPointerLock) return denied();
         requesting = true;
         try { canvas.requestPointerLock()?.catch(denied); }
@@ -253,7 +253,7 @@ export function bindCommands(canvas, game, host) {
     };
     window.addEventListener('mouseup', e => letGo('Mouse' + e.button));
     window.addEventListener('mousemove', e => {
-        if (locked() || ((e.buttons & 3) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
+        if (locked() || (((e.buttons & 3) || canvas.dataset.pointer === 'follow' && host.active()) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
             look(e.movementX, e.movementY);
     });
 
