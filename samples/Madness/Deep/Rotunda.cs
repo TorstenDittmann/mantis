@@ -13,7 +13,7 @@ internal sealed class DeepWay : Place
     /// <summary>The vault from its middle to a wall, and the height at which the dome begins.</summary>
     private const float Wide = 15, Drum = Halls.Foot + Halls.Band * 5; private const int Sides = 20;
     private static readonly Vector3 V = BlindBirds.Vault;
-    private static readonly Mood Dry = new(.10f, .35f, .6f), Warm = new(0, .75f, .25f, 0, .15f) { Courses = ["ornament", "story", "dots", "copy", "ornament"] };
+    private static readonly RoomMood Dry = new(.10f, .35f, .6f), Warm = new(0, .75f, .25f, 0, .15f) { Courses = ["ornament", "story", "dots", "copy", "ornament"] };
     /// <summary>The low archways that are not choked, by their direction, and where one can stand in them.</summary>
     public static readonly Vector3[] Hides = [Around(3, Wide + 2.6f), Around(7, Wide + 2.6f), Around(13, Wide + 2.6f), Around(17, Wide + 2.6f)];
     private readonly Halls _halls = new(); private readonly Room _drum; private readonly List<Vector3[]> _dome = [], _rim = []; private Batch? _cap; private Batch? _behind;

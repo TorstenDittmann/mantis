@@ -20,7 +20,7 @@ internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Insid
     ];
     public override Place[] Places()
     {
-        var halls = new Halls(); var mood = new Mood(); var last = halls.Passage("entry", new(0, 0, 1.4f), new(0, 0, -2.7f), 2.6f, 4.1f, mood with { Frost = .5f, Grit = .6f }, 1);
+        var halls = new Halls(); var mood = new RoomMood(); var last = halls.Passage("entry", new(0, 0, 1.4f), new(0, 0, -2.7f), 2.6f, 4.1f, mood with { Frost = .5f, Grit = .6f }, 1);
         for (int i = 0; i < 3; i++)
         {
             var m = Middle(i); if (i > 0) { var way = halls.Passage($"way-{i}", m + new Vector3(0, 0, 8.7f), m + new Vector3(0, 0, 5.3f), 2.6f, 4.1f, mood, 10 + i); halls.Door(last, way, m + new Vector3(0, 0, 9.2f)); last = way; }

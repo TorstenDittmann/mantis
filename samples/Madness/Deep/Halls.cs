@@ -5,7 +5,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>How a room is kept. Frost, damp, dust and ice on the ground go from 0 to 1.</summary>
-internal sealed record Mood(float Frost = .25f, float Damp = .3f, float Dust = .6f, float Ice = 0, float Grit = .3f)
+internal sealed record RoomMood(float Frost = .25f, float Damp = .3f, float Dust = .6f, float Ice = 0, float Grit = .3f)
 {
     public Vector4 Look => new(Frost, Damp, Dust, Ice);
     /// <summary>The tone of the stone before the photograph.</summary>
@@ -36,7 +36,7 @@ internal sealed class Room
     public required Vector3[] Floor { get; init; }
     public required float High { get; init; }
     public required string Name { get; init; }
-    public Mood Mood { get; init; } = new();
+    public RoomMood Mood { get; init; } = new();
     public int Seed { get; init; }
     /// <summary>How far the roof draws in above the last course, or zero for a flat one.</summary>
     public float Corbel { get; init; } = .7f;
@@ -68,7 +68,7 @@ internal sealed class Halls : Place
 {
     /// <summary>Three feet, the height of every carved band, and the height at which the first begins.</summary>
     public const float Band = .9144f, Foot = .6f;
-    public List<Room> Rooms { get; } = []; private readonly List<(Room A, Gap GapA, Room B, Gap GapB, Mood Mood)> _ways = [];
+    public List<Room> Rooms { get; } = []; private readonly List<(Room A, Gap GapA, Room B, Gap GapB, RoomMood Mood)> _ways = [];
     public Rubble Rubble { get; } = new();
     /// <summary>The panels at which the histories begin. Whoever hides one draws something else there.</summary>
     public Dictionary<string, Panel> Panels { get; } = [];
@@ -82,15 +82,15 @@ internal sealed class Halls : Place
         float area = 0; for (int i = 0; i < room.Floor.Length; i++) { var (a, b) = (room.Floor[i], room.Floor[(i + 1) % room.Floor.Length]); area += a.X * b.Z - b.X * a.Z; } if (area < 0) Array.Reverse(room.Floor); Rooms.Add(room); return room;
     }
     /// <summary>A room with four corners between two points of its floor.</summary>
-    public Room Box(string name, Vector3 low, Vector3 high, Mood mood, int seed = 0, float corbel = .7f, bool roofed = true) => Add(new() { Name = name, Floor = [low, new(high.X, low.Y, low.Z), new(high.X, low.Y, high.Z), new(low.X, low.Y, high.Z)], High = high.Y - low.Y, Mood = mood, Seed = seed, Corbel = corbel, Roofed = roofed });
+    public Room Box(string name, Vector3 low, Vector3 high, RoomMood mood, int seed = 0, float corbel = .7f, bool roofed = true) => Add(new() { Name = name, Floor = [low, new(high.X, low.Y, low.Z), new(high.X, low.Y, high.Z), new(low.X, low.Y, high.Z)], High = high.Y - low.Y, Mood = mood, Seed = seed, Corbel = corbel, Roofed = roofed });
     /// <summary>A passage between two points of its floor. It may climb, and then ribs lie across it, for beings that did not step.</summary>
-    public Room Passage(string name, Vector3 from, Vector3 to, float wide, float high, Mood mood, int seed = 0)
+    public Room Passage(string name, Vector3 from, Vector3 to, float wide, float high, RoomMood mood, int seed = 0)
     {
         var way = Room.Flat(to - from); way = Exact.Scale(way, 1 / Exact.Length(way)); var side = new Vector3(-way.Z, 0, way.X) * (wide / 2); return Add(new() { Name = name, Floor = [from - side, to - side, to + side, from + side], High = high, Mood = mood, Seed = seed, Corbel = MathF.Min(.35f, wide * .16f), Ribbed = MathF.Abs(to.Y - from.Y) > .3f });
     }
 
     /// <summary>A door of five sides between two rooms that lie side by side: narrow at the foot, widest at the shoulders, and pointed.</summary>
-    public void Door(Room a, Room b, Vector3 at, float wide = 2.3f, float high = 3.66f, Mood? mood = null) { var (x, y) = (Cut(a, at, wide, high), Cut(b, at, wide, high)); _ways.Add((a, x, b, y, mood ?? a.Mood)); }
+    public void Door(Room a, Room b, Vector3 at, float wide = 2.3f, float high = 3.66f, RoomMood? mood = null) { var (x, y) = (Cut(a, at, wide, high), Cut(b, at, wide, high)); _ways.Add((a, x, b, y, mood ?? a.Mood)); }
     private static Gap Cut(Room room, Vector3 at, float wide, float high) { var (wall, u) = room.Nearest(at); var gap = new Gap(wall, [(0, u - wide * .41f, u + wide * .41f), (high * .64f, u - wide / 2, u + wide / 2), (high, u, u)], true); room.Gaps.Add(gap); return gap; }
     /// <summary>A gap that ends a passage in full width, where another place goes on.</summary>
     public void Open(Room room, Vector3 at) { var (wall, _) = room.Nearest(at); float long_ = room.Length(wall); room.Gaps.Add(new(wall, [(0, 0, long_), (room.High, 0, long_)], false)); }
@@ -216,7 +216,7 @@ internal sealed class Halls : Place
         for (int i = 0; i < n; i++) { var a = Vector2.Normalize(rim[i] - rim[(i + n - 1) % n]); var b = Vector2.Normalize(rim[(i + 1) % n] - rim[i]); var (p, q) = (new Vector2(a.Y, -a.X), new Vector2(b.Y, -b.X)); outer[i] = rim[i] + (p + q) * (Wide / MathF.Max(.3f, 1 + Vector2.Dot(p, q))); } outer[0].Y = outer[^1].Y = 0;
         for (int i = 1; i < n; i++) mason.Stone(face, [rim[i - 1], outer[i - 1], outer[i], rim[i]], room.Mood.Tone * 1.06f, .045f, 1.5f, .012f, .06f);
     }
-    private static void Jamb(Mason mason, Room a, Gap x, Room b, Gap y, Mood mood)
+    private static void Jamb(Mason mason, Room a, Gap x, Room b, Gap y, RoomMood mood)
     {
         var (near, far) = Rim(a, x, b, y); int n = near.Length;
         for (int i = 0; i < n; i++)
