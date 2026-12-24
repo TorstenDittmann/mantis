@@ -42,7 +42,9 @@ internal static class Doctor
             && Has("src/Mantis.Rendering/Mantis.Rendering.csproj") && Has("src/Mantis.Headless/Mantis.Headless.csproj")
             && Has("templates/hosts/headless/Headless.csproj") && Has("templates/hosts/headless/Program.cs");
         bool starter = Has("templates/game/Game.csproj") && Has("templates/game/Game.cs")
-            && Has("templates/game/Assets/manifest.json");
+            && Has("templates/game/Assets/manifest.json")
+            && GameProject.Templates.Skip(1).All(name => Has($"templates/{name}/Game.cs")
+                && GameProject.TemplateFiles(Path.Combine(root!, "templates"), name).All(file => File.Exists(file.From)));
         if (root != null && (!core || !starter))
             issues.Add(new("engine.incomplete", "Restore the engine sources and game templates or reinstall the tool."));
         bool ready = issues.Count == 0;
