@@ -6,7 +6,7 @@
 
 Find the gold key, return to the gate and wait for it to open. Move with WASD or the arrow keys, press Space to use the key and press V to switch views. The [replay walkthrough](../../docs/replay.md) changes the gate timing and shows how to pinpoint the first difference.
 
-The [simulation](../Mantis.LockedGate) owns the map, player position and gate schedule. [GateView](GateView.cs) feeds the same state to the pixel-art camera and the floating garden. [Diorama](Diorama.cs) groups the stationary geometry by mesh once. The player, key, lock and particles have their own transforms. The 2D view keeps its hand-drawn sprites.
+The [simulation](Game.cs) owns the [map](GateMap.cs), player position and gate schedule. [GateView](GateView.cs) feeds the same state to the pixel-art camera and the floating garden. [Diorama](Diorama.cs) groups the stationary geometry by mesh once. The player, key, lock and particles have their own transforms. The 2D view keeps its hand-drawn sprites.
 
 ## Change the garden
 
@@ -15,9 +15,9 @@ The eleven [Sculta sources](Art) and their [compiled meshes](Assets) are origina
 From the engine checkout, [install the optional modeler](../../docs/sculta.md#edit-a-sample-model), edit a source and run the following commands.
 
 ```sh
-dotnet run tools/sample_models.cs -- --project Mantis.LockedGate.View --write
-dotnet build -c Release
-dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll capture locked-gate --view 3d --tick 0 --out garden.png
+dotnet run tools/sample_models.cs -- --project LockedGate --write
+dotnet build src/Mantis.Cli -c Release
+dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll capture --project samples/LockedGate --view 3d --tick 0 --out garden.png
 dotnet run tests/native-smoke.cs
 ```
 

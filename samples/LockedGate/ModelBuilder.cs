@@ -1,7 +1,7 @@
 using System.Numerics;
 using Mantis.Rendering;
 
-namespace Mantis.LockedGate.View;
+namespace MantisProject;
 
 /// <summary>Small flat-shaded model builder. All faces are baked once when the room is loaded.</summary>
 internal sealed class ModelBuilder

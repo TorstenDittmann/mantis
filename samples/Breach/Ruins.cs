@@ -1,7 +1,7 @@
 using System.Numerics;
 using Mantis.Rendering;
 
-namespace Mantis.Breach;
+namespace MantisProject;
 
 /// <summary>Build each patch of the landscape in world space from a single instanced cut stone.</summary>
 internal sealed class Ruins

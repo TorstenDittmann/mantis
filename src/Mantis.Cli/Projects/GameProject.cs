@@ -145,7 +145,7 @@ internal sealed partial class GameProject
             args = CameraBookmarks.Expand(path, args);
         // A stale SDK selection should still allow the agent to call doctor.
         if (args is ["mcp"])
-            return AgentServer.Serve(Console.In, output, error, path, project: true);
+            return AgentServer.Serve(Console.In, output, error, path);
         string source = FindEngine(path);
         if (args is ["live", .. var live])
             return Live(path, source, live, output, error, token);

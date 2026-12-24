@@ -3,7 +3,7 @@ using Mantis.Game;
 using Mantis.Rendering;
 using static System.Numerics.Matrix4x4;
 
-namespace Mantis.LockedGate.View;
+namespace MantisProject;
 
 /// <summary>Build the garden from the same tiles used by the headless simulation.</summary>
 internal static class Diorama

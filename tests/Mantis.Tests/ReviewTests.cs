@@ -11,12 +11,8 @@ public class ReviewTests : IDisposable
 
     public ReviewTests()
     {
-        foreach (string delay in new[] { "15", "30" })
-        {
-            using var report = new StringWriter();
-            Assert.Equal(0, Command.Execute(["run", "--delay", delay, "--trace"], report, TextWriter.Null));
-            File.WriteAllText(PathTo(delay + ".json"), report.ToString());
-        }
+        foreach (int delay in new[] { 15, 30 })
+            File.WriteAllText(PathTo(delay + ".json"), LockedGate.Trace(delay).ToJsonString());
     }
 
     public void Dispose() => _root.Delete(recursive: true);
@@ -56,7 +52,7 @@ public class ReviewTests : IDisposable
             string trace = original[key]!.ToString();
             Assert.Equal(trace, updated[key]!.ToString());
             Assert.Contains(trace, page);
-            Assert.Equal(225, Command.ReadRun(PathTo("report/" + trace)).Tick);
+            Assert.Equal(225, ProjectTrace.Read(PathTo("report/" + trace)).Tick);
         }
     }
 
@@ -113,19 +109,20 @@ public class ReviewTests : IDisposable
     [Fact]
     public void ValidatesCaptureAgainstTheSelectedRunAndCamera()
     {
-        var before = Command.ReadRun(PathTo("15.json"));
+        var before = ProjectTrace.Read(PathTo("15.json"));
         string path = PathTo("shot.png");
         File.WriteAllBytes(path, Convert.FromBase64String(
             "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="));
         var metadata = new
         {
             before.Build,
-            before.Delay,
+            before.Scenario,
+            before.Seed,
             before.RunId,
             tick = 165,
             view = "2d",
             driver = "SDL / llvmpipe",
-            state = before.Frames![165].State,
+            state = before.Frame(165)["state"],
             width = 1,
             height = 1
         };

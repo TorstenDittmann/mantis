@@ -1,4 +1,4 @@
-namespace Mantis.LockedGate;
+namespace MantisProject;
 
 /// <summary>The room at tick zero. Coordinates start at the top left and increase east and south.</summary>
 public static class GateMap

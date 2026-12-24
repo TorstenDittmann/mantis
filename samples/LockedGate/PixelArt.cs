@@ -1,7 +1,7 @@
 using System.Numerics;
 using Mantis.Rendering;
 
-namespace Mantis.LockedGate.View;
+namespace MantisProject;
 
 // All sprites share one immutable sheet. Each painter uses local top-left pixel coordinates.
 internal sealed partial class PixelArt

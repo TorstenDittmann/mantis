@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 using Mantis.Game;
 using Mantis.Rendering;
 
-namespace Mantis.Breach;
+namespace MantisProject;
 
 /// <summary>
 /// A square of (2 * scale + 1)² chunks. Scale increases the forest around one
@@ -45,6 +45,7 @@ public sealed class BreachScene
             }
     }
 
+    public bool Breached => _breached;
     public int TotalChunks => _chunks.Length;
     public int TotalInstances { get; private set; }
     public int VisibleChunks { get; private set; }
