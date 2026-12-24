@@ -10,7 +10,7 @@ public partial class GpuHost
     /// The RGBA32F data that lit and fog programs fetch by index. Light records and cluster lists fill the first 256
     /// columns. The rain and then the snow heights of a <see cref="RainMap"/> follow, four to a texel, because
     /// mapped materials with their own textures have no sampler slot left for another image. The smoke maps of
-    /// <see cref="SmokeShadowBuffer"/> and the map of cloud shadows come last.
+    /// <see cref="SmokeShadowBuffer"/>, the map of cloud shadows and <see cref="SnowTracks"/>, two to a texel, come last.
     /// </summary>
     private sealed class LightTexture
     {
@@ -18,6 +18,8 @@ public partial class GpuHost
         public int Width, Rows, TransferBytes;
         public RainMap? Map;
         public readonly long[] Versions = new long[2];
+        public SnowTracks? Snow;
+        public long SnowVersion;
     }
 
     private readonly LightTexture _lightData = new();
@@ -38,6 +40,8 @@ public partial class GpuHost
 
     private int CloudColumn => SmokeColumn + (_localLights.Smoke.Active ? SmokeShadowBuffer.Columns : 0);
 
+    private int SnowColumn => CloudColumn + (_cloudMap != 0 ? AtmosphereBuffer.CloudMapSide : 0);
+
     // Copy this frame's light records and cluster lists. Camera views keep their own copy, since the clusters
     // follow each camera.
     private int UploadLights(nint commands, LocalLightBuffer lights, LightTexture target)
@@ -48,9 +52,10 @@ public partial class GpuHost
         var smoke = _localLights.Smoke;
         const int side = AtmosphereBuffer.CloudMapSide;
         bool clouds = _cloudMap != 0;
-        if (rows == 0 && map == null && !smoke.Active && !clouds) return 0;
-        int width = CloudColumn + (clouds ? side : 0);
-        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, clouds ? side : 0));
+        var snow = _weather.Tracks;
+        if (rows == 0 && map == null && !smoke.Active && !clouds && snow == null) return 0;
+        int width = SnowColumn + (snow?.Texels ?? 0) / 2;
+        int height = Math.Max(Math.Max(rows, map?.Texels ?? 0), Math.Max(smoke.Active ? SmokeShadowBuffer.MaxRows : 0, Math.Max(clouds ? side : 0, snow?.Texels ?? 0)));
         if (width != target.Width || height > target.Rows)
         {
             ReleaseLightData(target);
@@ -65,6 +70,7 @@ public partial class GpuHost
                 CopyLightData(pass, target, MemoryMarshal.AsBytes(lights.Texels.AsSpan())[..(rows * rowBytes)],
                     0, 0, LocalLightBuffer.TextureWidth, rows);
             if (map != null) UploadHeights(pass, target, map);
+            if (snow != null) UploadTracks(pass, target, snow);
             var (first, end) = smoke.Rows;
             if (end > first)
                 CopyLightData(pass, target, MemoryMarshal.AsBytes(smoke.Texels[(first * SmokeShadowBuffer.Columns)..(end * SmokeShadowBuffer.Columns)]),
@@ -121,6 +127,32 @@ public partial class GpuHost
         }
     }
 
+    private void UploadTracks(nint pass, LightTexture target, SnowTracks tracks)
+    {
+        bool same = ReferenceEquals(target.Snow, tracks);
+        if (same && tracks.Version == target.SnowVersion) return;
+        bool whole = !same || tracks.Version != target.SnowVersion + 1;
+        (target.Snow, target.SnowVersion) = (tracks, tracks.Version);
+        int side = tracks.Texels / SnowTracks.Tile;
+        for (int z = 0; z < side; z++)
+            for (int x = 0; x < side; x++)
+            {
+                int first = x;
+                while (x < side && (whole || tracks.Changed[z * side + x])) x++;
+                if (x > first) Tiles(z, first, x - first);
+            }
+
+        void Tiles(int row, int column, int count)
+        {
+            const int tile = SnowTracks.Tile;
+            int bytes = count * tile * 8;
+            var memory = Reserve(target, bytes * tile);
+            for (int r = 0; r < tile; r++)
+                MemoryMarshal.AsBytes(tracks.Levels.AsSpan((row * tile + r) * tracks.Texels + column * tile, count * tile)).CopyTo(memory[(r * bytes)..]);
+            Copy(pass, target, SnowColumn + column * tile / 2, row * tile, count * tile / 2, tile);
+        }
+    }
+
     private void CopyLightData(nint pass, LightTexture target, ReadOnlySpan<byte> bytes, int x, int y, int width, int rows)
     {
         bytes.CopyTo(Reserve(target, bytes.Length));
@@ -150,5 +182,6 @@ public partial class GpuHost
         target.Texture = target.Transfer = 0;
         target.Width = target.Rows = target.TransferBytes = 0;
         target.Map = null;
+        target.Snow = null;
     }
 }

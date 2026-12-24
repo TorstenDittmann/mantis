@@ -14,9 +14,9 @@ public partial class GpuHost
     // Reflection data follows them, see ReflectionBuffer.
     private readonly float[] _fragmentData = new float[LocalLightBuffer.Floats + CascadeBuffer.Floats + 8
         + WeatherBuffer.Floats + ReflectionBuffer.Floats + BakedLight.Floats + SkyLightFloats + WeatherBuffer.HeightFloats + SmokeShadowBuffer.Floats
-        + LiveReflection.Floats];
-    // The color of sunlight, the tint of baked light and the two haze colors. The rain map, the smoke map and the live
-    // reflections end the block.
+        + WeatherBuffer.SnowFloats + LiveReflection.Floats];
+    // The color of sunlight, the tint of baked light and the two haze colors. The rain map, the smoke map, the tracks in
+    // snow and the live reflections end the block.
     private const int SkyLightFloats = 16;
     private readonly float[] _skyLight = new float[SkyLightFloats];
     private nint _sceneDepth;
@@ -93,7 +93,8 @@ public partial class GpuHost
         _reflections.SetPass(view == null && _occlusion != 0 && pass == RenderPass.Color, traces);
         _awaitsHistory = traces && _reflections is { Requested: true, Tracing: false };
         _reflections.Data.CopyTo(_fragmentData, LocalLightBuffer.Floats + CascadeBuffer.Floats + 8 + WeatherBuffer.Floats);
-        int tail = _fragmentData.Length - LiveReflection.Floats - SmokeShadowBuffer.Floats - WeatherBuffer.HeightFloats - SkyLightFloats;
+        int live = _fragmentData.Length - LiveReflection.Floats, snow = live - WeatherBuffer.SnowFloats, smoke = snow - SmokeShadowBuffer.Floats;
+        int tail = smoke - WeatherBuffer.HeightFloats - SkyLightFloats;
         var baked = _fragmentData.AsSpan(tail - BakedLight.Floats, BakedLight.Floats);
         baked.Clear();
         if (_bakedLight != null && _environmentMap != null) _bakedLight.Write(baked, _environmentMap);
@@ -102,10 +103,11 @@ public partial class GpuHost
         else if (_environmentMap != null) baked[15] = _environmentMap.Pitch;
         _skyLight.CopyTo(_fragmentData, tail);
         _weather.Heights.CopyTo(_fragmentData, tail + SkyLightFloats);
-        int smoke = _fragmentData.Length - LiveReflection.Floats - SmokeShadowBuffer.Floats;
         _localLights.Smoke.Data.CopyTo(_fragmentData, smoke);
         _fragmentData[smoke + 12] = SmokeColumn;
-        LiveReflectionData().CopyTo(_fragmentData.AsSpan(_fragmentData.Length - LiveReflection.Floats));
+        _weather.Snow.CopyTo(_fragmentData, snow);
+        _fragmentData[snow + 5] = SnowColumn;
+        LiveReflectionData().CopyTo(_fragmentData.AsSpan(live));
         return MemoryMarshal.AsBytes(_fragmentData.AsSpan());
     }
 

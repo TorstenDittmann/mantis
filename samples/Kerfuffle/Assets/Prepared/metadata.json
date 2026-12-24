@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "5cae8a97ad2c827c0e00daabf634613a10d5222684f5a760327a2086d5c9d626",
+  "fingerprint": "9e7d4beffbfa356bc599e787ddc893490a3ec2d5cf320f4f11d12641b395a412",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original surface functions by the Mantis authors, MIT. Lilita One by Juan Montoreano, SIL Open Font License 1.1 (LilitaOne-OFL.txt)",
@@ -27,10 +27,10 @@
     }
   },
   "files": {
-    "Prepared/7b7ffd7b237ee05ff4729d9ddbd3e19e429e23ac2ec68e129d7eed8ddf4933f9.surface": "be6be3b9cee41ed03ff092475aa163ba9ec9f1cd916924da874d49fa4ebce7d6",
-    "Prepared/d69ad2ae7435239fb73071825606db630c488176e630b7a30ba428d97ad69655.surface": "decc953827f37053919f2286a71dcb0bdaa3fb940fc4ed67a7cf343895ef46d7",
+    "Prepared/0f4760e579e68b9c14b578ae913623a0ea2fb429d91d2d6ad7d8f439aa4b1b16.surface": "7431c1e241f1858962719280b802e7c5a9eea08e085a19def894f436de0f52c0",
+    "Prepared/142377d958732e132df095dd46661bf80a024aaab66065f1bc090bbcd4f23980.surface": "781e679d8b3d947dfe494fb44cd496580371cd020d02306664368e968b4e6c33",
     "Prepared/f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59.ttf": "f5b641c45c69d772ee4eda687bc9fda411d5cad6b0b45371491da4580cbc8d59",
-    "manifest.json": "c56d7a8bb11e9b1dbdd1d363659a6c58911503ac65ecd575315a80b51f1f818c"
+    "manifest.json": "bc8c5972f570e15e4d0c3a7aa3a06ff08dcc3fdfa12f8dd724523ff330cc2272"
   },
   "toolVersion": "0.4.0-beta.12",
   "target": "universal"

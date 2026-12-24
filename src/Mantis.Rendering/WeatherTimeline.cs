@@ -90,6 +90,7 @@ public sealed class WeatherTimeline
 
     private readonly WeatherKey[] _keys;
     private readonly List<WeatherSurfaces> _checkpoints = [default];
+    private readonly List<double> _renewed = [0];
     private readonly uint _seed;
 
     public WeatherTimeline(int seed, WeatherRates? rates, params WeatherKey[] keys)
@@ -194,6 +195,31 @@ public sealed class WeatherTimeline
         return state;
     }
 
+    private float Settle(float temperature, float snow) => temperature < 1 ? snow / Rates.SnowSeconds : 0;
+
+    private float Melt(float temperature, float sun, float rain) =>
+        temperature > 0 ? (.2f * temperature + .6f * sun + 1.5f * rain) / Rates.MeltSeconds : 0;
+
+    /// <summary>
+    /// How much snow has settled or melted in open air since tick zero, in full covers. Both make a track in the snow
+    /// shallower: new snow fills it, and melting takes the snow around it.
+    /// </summary>
+    internal double SnowRenewed(int tick)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(tick);
+        int index = Math.Min(tick / Checkpoint, _renewed.Count - 1);
+        double sum = _renewed[index];
+        for (int t = index * Checkpoint; t < tick; t++)
+        {
+            var (a, b, share) = Span(t);
+            float temperature = Lerp(a.Temperature, b.Temperature, share);
+            sum += (double)Dt * (Settle(temperature, Lerp(a.Snow, b.Snow, share))
+                + Melt(temperature, Lerp(a.Sun, b.Sun, share), Lerp(a.Rain, b.Rain, share)));
+            if ((t + 1) % Checkpoint == 0 && (t + 1) / Checkpoint == _renewed.Count) _renewed.Add(sum);
+        }
+        return sum;
+    }
+
     /// <summary>One fixed step of the surface model under the given conditions.</summary>
     public WeatherSurfaces Step(WeatherSurfaces s, WeatherConditions c)
     {
@@ -206,8 +232,8 @@ public sealed class WeatherTimeline
         float shade = .25f * (1 + .05f * wind) * (c.Temperature > 0 ? 1 + .03f * warm : .4f) / r.DrySeconds * (1 - c.Rain);
         float driven = r.Shelter * MathF.Min(wind / 10, 1);
         // Snow settles below 1 degree and melts above 0. Sun and rain speed melting in open air.
-        float settle = c.Temperature < 1 ? c.Snow / r.SnowSeconds : 0;
-        float melt = c.Temperature > 0 ? (.2f * warm + .6f * c.Sun + 1.5f * c.Rain) / r.MeltSeconds : 0;
+        float settle = Settle(c.Temperature, c.Snow);
+        float melt = Melt(c.Temperature, c.Sun, c.Rain);
         float coveredMelt = c.Temperature > 0 ? .2f * warm / r.MeltSeconds : 0;
 
         float snow = Clamp(s.Snow + Dt * (settle - melt * (s.Snow > 0 ? 1 : 0)));
