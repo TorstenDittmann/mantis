@@ -100,10 +100,12 @@ internal sealed class Pages
         "Sixty feet of ramp still stands. The sledges are ours.", "As it was. Nobody has seen this. I do not know why I can draw it.", "Six feet tall. They have not needed eyes for a long time.", "I did not see it well. This is not what it looked like.", "D. began this one in the aeroplane. He will not finish it.",
     ];
 
-    private static void Draw(Sheet sheet, int number)
+    /// <summary>The drawing before a chapter.</summary>
+    /// <param name="seconds">How long the hand needs for it, or 0 if it is there already.</param>
+    public static void Draw(Sheet sheet, int number, float seconds = 9)
     {
-        Head(sheet, true); if (Drawing.Of($"chapter{number:00}") is not { } drawing) return; float y = 215 + Math.Max(0, 1.18f - drawing.Tall) * 260; sheet.Sketch(drawing, 65, y, 1070, 9, 1.35f);
-        sheet.Write(Captions[number - 1], Gedney(number) ? Quick : Hand, 150, y + drawing.Tall * 1070 + 20, Gedney(number) ? 56 : 44, 900, strong: .95f, align: TextAlign.Center, line: Gedney(number) ? 1.05f : 1.45f, slope: -.006f);
+        Head(sheet, true); if (Drawing.Of($"chapter{number:00}") is not { } drawing) return; float y = 215 + Math.Max(0, 1.18f - drawing.Tall) * 260; sheet.Sketch(drawing, 65, y, 1070, seconds, 1.35f);
+        sheet.Write(Captions[number - 1], Gedney(number) ? Quick : Hand, 150, y + drawing.Tall * 1070 + 20, Gedney(number) ? 56 : 44, 900, strong: .95f, pace: seconds > 0 ? .021f : 0, align: TextAlign.Center, line: Gedney(number) ? 1.05f : 1.45f, slope: -.006f);
     }
 
     /// <summary>The first page: the name of the game over the mountains.</summary>
