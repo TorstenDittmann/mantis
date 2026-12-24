@@ -198,7 +198,7 @@ internal sealed class LocalShadowSlots
     {
         int slot = _slotOf[index], first = slot % Rows * Columns + slot / Rows;
         float fov = light.IsSpot ? light.OuterAngle * 2 : MathF.PI / 2;
-        var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, 1, MathF.Min(.02f, light.Range * .005f), light.Range);
+        var projection = Matrix4x4.CreatePerspectiveFieldOfView(fov, 1, light.Near > 0 ? light.Near : MathF.Min(.02f, light.Range * .005f), light.Range);
         for (int face = 0; face < FacesOf(light); face++)
         {
             var forward = light.IsSpot ? Vector3.Normalize(light.Direction) : face switch

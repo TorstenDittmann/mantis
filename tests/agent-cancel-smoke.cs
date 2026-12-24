@@ -92,6 +92,8 @@ static async Task Exercise(string project, Agent first, Agent second)
         Check.That(deadline.Elapsed < TimeSpan.FromSeconds(10), $"Build processes survived cancellation: {string.Join(",", remaining)}");
         await Task.Delay(50);
     }
+    // The server removes the folder of the cancelled run a moment after its processes are gone.
+    while (Runs().Length > 1 && deadline.Elapsed < TimeSpan.FromSeconds(10)) await Task.Delay(50);
     Check.That(Runs().SequenceEqual([initial]) && File.ReadAllBytes(initial).AsSpan().SequenceEqual(baseline), string.Join(",", Runs()));
 
     // Both requests are outstanding before either response is consumed.

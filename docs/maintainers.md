@@ -71,13 +71,33 @@ CI finds its checks by itself. A line at the top of a test script names the job 
 
 The job is `headless` or a shard of the [visual workflow](../.github/workflows/visuals.yml), where a comment says what each shard is for. `dotnet run tests/ci.cs -- --list` prints every check with its job, then the smoke tests without such a line. `dotnet run tests/ci.cs -- motion` runs one job. A misspelled line fails the run. Only a check that needs an environment or several commands of its own is a step in a workflow.
 
+### What a pull request runs
+
+A pull request runs only what its files can affect. Main and releases run everything. Main runs one commit at a time: a run that has started always finishes, and only the newest merge waits behind it.
+
+| Changed files | What runs |
+| --- | --- |
+| `docs/`, `website/`, Markdown in samples | The roadmap and link check |
+| A sample | The Linux build with unit tests and every headless check, plus the checks and jobs that name the sample |
+| A test or tool | The same Linux job, plus the checks and jobs that use the file. Unit tests also run on Windows and macOS. |
+| `src/`, `templates/`, `benchmarks/` | Everything except the slow checks of samples that did not change |
+| Workflows, `tests/ci.cs`, `tests/Support`, pinned tools and files of a new kind | Everything |
+
+Name a sample in brackets when a check is slow and only shows that this sample still works. A change to the engine alone then skips it until main:
+
+```csharp
+// CI motion (Gauntlet): Cross Gauntlet's lasers and blades and match every tick in WebAssembly
+```
+
+Leave the brackets out when the check is the only one for an engine feature, even if it plays a sample. After a change to the engine that such samples depend on, run their checks yourself or start both workflows by hand for the branch, which runs everything. `dotnet run tests/ci.cs -- --plan --since origin/main` prints what a pull request with your commits runs, and `dotnet run tests/ci.cs -- motion --since origin/main` runs its part of one shard. Watch main after merging, because a fault in how one sample looks can show up only there.
+
 ## Add a sample
 
 A sample touches no list that other branches edit too.
 
 1. Its README links the guides that it is the reference for in the line below the title. A showcase also names its roadmap item. The guides link back to it.
 2. A class in its own file in [tests/Examples](../tests/Examples), named after the sample's folder, replays it and checks what happens. `dotnet run tests/examples-smoke.cs -- Gauntlet` runs one of them. The geometry audit runs by itself.
-3. A test with a `// CI` line covers what needs a browser, a window or more than one run.
+3. A test with a `// CI` line covers what needs a browser, a window or more than one run. Put the sample's name [in brackets](#what-a-pull-request-runs) if it is slow.
 4. The smooth motion check finds every sample with a `Game.csproj`. It skips one whose `.gitignore` keeps its prepared assets out of Git.
 
 The [headless workflow](../.github/workflows/headless.yml) and [visual workflow](../.github/workflows/visuals.yml) contain the platform matrix, dependencies and command order. Native captures on Linux use Vulkan. A CPU-only renderer needs [Mesa Lavapipe](../tests/native-ci.md). Interactive desktop tests use a virtual X display. Browser tests use Playwright with Chromium and software WebGPU through SwiftShader. The [test support library](../tests/Support) holds the Chromium flags. Pass `capture=1` to an exported page to keep frames readable through `window.mantisRenderer.png()`. Use a dedicated build directory for each export. A static web export needs HTTP with the correct WebAssembly MIME type.

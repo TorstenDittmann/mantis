@@ -454,8 +454,7 @@ public sealed class AssetPrepTests : IDisposable
     [Fact]
     public void ProjectMcpUsesOnlyTheSelectedDirectoryAndRejectsLinks()
     {
-        var tools = new AgentTools(_dir.FullName, project: true);
-        Assert.False(new AgentTools(_dir.FullName, project: false).HasTool("prepare"));
+        var tools = new AgentTools(_dir.FullName);
         Assert.Throws<ArgumentException>(() => tools.Call("prepare", new() { ["out"] = "other" }));
         Assert.True(tools.Call("prepare", new() { ["check"] = true }).IsError);
         Assert.False(tools.Call("prepare", new()).IsError);

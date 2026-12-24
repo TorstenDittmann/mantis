@@ -15,12 +15,13 @@ namespace MantisProject;
 internal static class Files
 {
     private static readonly ConcurrentDictionary<string, ModelScene> Loaded = new();
-    public static ModelScene Scene(string name) => Loaded.GetOrAdd(name, static name => Read("scenes", name).Scene(name));
-    public static SkinnedModel Rig(string name) => Read("rigs", name).Rig(name);
+    public static ModelScene Scene(string name) => Loaded.GetOrAdd(name, static name => Read("scenes", name, name + ".glb").Scene(name));
+    public static SkinnedModel Rig(string name) => Read("rigs", name, name + ".glb").Rig(name);
+    public static SoundClip Sound(string name) => Read("sounds", name, "Sounds/" + name + ".ogg").Sound(name);
     private static Stream Open(string path) => Assets.Open(typeof(ProjectGame).Assembly, path)!;
-    private static Assets Read(string kind, string name)
+    private static Assets Read(string kind, string name, string path)
     {
-        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes("{\"" + kind + "\":{\"" + name + "\":\"" + name + ".glb\"}}"));
+        using var manifest = new MemoryStream(Encoding.UTF8.GetBytes("{\"" + kind + "\":{\"" + name + "\":\"" + path + "\"}}"));
         return Assets.Load(manifest, Open);
     }
     public static TextureMap Jpeg(string name, int anisotropy = 8)

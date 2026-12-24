@@ -9,7 +9,7 @@ public class CommandTests
     [Fact]
     public void ReferenceReplayChecksEveryTickAndEventInOrder()
     {
-        var run = Success("run", "locked-gate", "--trace", "--verify", "--expect-complete");
+        var run = Success(LockedGate.Run(15, "--trace", "--verify", "--expect-complete"));
         Assert.True(run["verified"]!.GetValue<bool>());
         Assert.Equal(60, run["ticksPerSecond"]!.GetValue<int>());
         var frames = run["frames"]!.AsArray();
@@ -20,12 +20,14 @@ public class CommandTests
             var frame = frames[tick]!;
             var state = frame["state"]!;
             Assert.Equal(tick, frame["tick"]!.GetValue<int>());
-            Assert.Equal(tick switch { < 165 => 2, < 195 => 3, < 225 => 4, _ => 5 }, state["x"]!.GetValue<int>());
-            Assert.Equal(tick is >= 90 and < 120 ? 3 : 2, state["y"]!.GetValue<int>());
-            Assert.Equal(tick switch { < 90 => "on-floor", < 150 => "held", _ => "consumed" }, state["key"]!.GetValue<string>());
-            Assert.Equal(tick switch { < 150 => "locked", < 165 => "opening", _ => "open" }, state["gate"]!.GetValue<string>());
-            Assert.Equal(tick < 150 ? (int?)null : 165, state["opensAt"]?.GetValue<int>());
-            Assert.Equal(tick == 225, state["completed"]!.GetValue<bool>());
+            var (player, gate) = (state["player"]!, state["gate"]!);
+            Assert.Equal(tick switch { < 165 => 2, < 195 => 3, < 225 => 4, _ => 5 }, player["x"]!.GetValue<int>());
+            Assert.Equal(tick is >= 90 and < 120 ? 3 : 2, player["y"]!.GetValue<int>());
+            Assert.Equal(tick switch { < 90 => "on-floor", < 150 => "held", _ => "consumed" }, state["key"]!["status"]!.GetValue<string>());
+            Assert.Equal(tick switch { < 150 => "locked", < 165 => "opening", _ => "open" }, gate["phase"]!.GetValue<string>());
+            Assert.Equal(tick < 150 ? (int?)null : 165, gate["opensAt"]?.GetValue<int>());
+            Assert.Equal(tick == 225, frame["completed"]!.GetValue<bool>());
+            Assert.Equal(tick == 225, state["exit"]!["reached"]!.GetValue<bool>());
             foreach (var item in frame["events"]!.AsArray())
                 events.Add($"{tick} {item!["kind"]} {item["objectId"]}" + (item["reason"] is { } reason ? $" {reason}" : ""));
         }
@@ -62,15 +64,15 @@ public class CommandTests
     [Fact]
     public void DelayedGateRejectsTheOriginalCrossingAndOneExtraActionFinishes()
     {
-        var result = Invoke("run", "--delay", "30", "--expect-complete", "--trace", "--verify");
+        var result = LockedGate.Run(30, "--expect-complete", "--trace", "--verify");
         Assert.Equal(1, result.Code);
         Assert.Contains("225", result.Error);
         var frames = JsonNode.Parse(result.Output)!["frames"]!.AsArray();
-        Assert.Equal(180, frames[150]!["state"]!["opensAt"]!.GetValue<int>());
+        Assert.Equal(180, frames[150]!["state"]!["gate"]!["opensAt"]!.GetValue<int>());
         Assert.Equal("opening", frames[165]!["events"]![0]!["reason"]!.GetValue<string>());
         Assert.Equal("gate-opened", frames[180]!["events"]![0]!["kind"]!.GetValue<string>());
-        Assert.Equal(3, frames[195]!["state"]!["x"]!.GetValue<int>());
-        Assert.False(frames[225]!["state"]!["completed"]!.GetValue<bool>());
+        Assert.Equal(3, frames[195]!["state"]!["player"]!["x"]!.GetValue<int>());
+        Assert.False(frames[225]!["completed"]!.GetValue<bool>());
 
         var inputs = new JsonArray();
         foreach (var frame in frames)
@@ -78,17 +80,17 @@ public class CommandTests
                 inputs.Add(new JsonObject { ["tick"] = frame["tick"]!.DeepClone(), ["input"] = frame["input"]!.DeepClone() });
         inputs.Add(new JsonObject { ["tick"] = 255, ["input"] = "east" });
         using var file = new Fixture(inputs.ToJsonString());
-        var run = Success("run", "--delay", "30", "--replay", file.Path, "--json", "--expect-complete");
+        var run = Success(LockedGate.Run(30, "--replay", file.Path, "--json", "--expect-complete"));
         Assert.Equal(255, run["tick"]!.GetValue<int>());
-        Assert.True(run["state"]!["completed"]!.GetValue<bool>());
+        Assert.True(run["completed"]!.GetValue<bool>());
     }
 
     [Fact]
     public void ComparesScheduleBeforeMovementAndDetectsReorderedEvents()
     {
-        using var before = new Fixture(Invoke("run", "--trace").Output);
-        using var after = new Fixture(Invoke("run", "--delay", "30", "--trace").Output);
-        Assert.True(Success("compare", before.Path, before.Path)["equal"]!.GetValue<bool>());
+        using var before = new Fixture(LockedGate.Trace().ToJsonString());
+        using var after = new Fixture(LockedGate.Trace(30).ToJsonString());
+        Assert.True(Success(Invoke("compare", before.Path, before.Path))["equal"]!.GetValue<bool>());
         var result = Invoke("compare", before.Path, after.Path);
         Assert.Equal(1, result.Code);
         var diff = JsonNode.Parse(result.Output)!["difference"]!;
@@ -98,7 +100,7 @@ public class CommandTests
         Assert.Equal(165, diff["expected"]!.GetValue<int>());
         Assert.Equal(180, diff["actual"]!.GetValue<int>());
 
-        var run = Success("run", "--trace");
+        var run = LockedGate.Trace();
         var events = run["frames"]![165]!["events"]!.AsArray();
         events.Add(events[0]!.DeepClone());
         events.RemoveAt(0);
@@ -111,10 +113,10 @@ public class CommandTests
     [Fact]
     public void StopsAtTheRequestedTickWithoutRescheduling()
     {
-        var run = Success("run", "--until", "164", "--json");
+        var run = Success(LockedGate.Run(15, "--until", "164", "--json"));
         Assert.Equal(164, run["tick"]!.GetValue<int>());
-        Assert.Equal(165, run["state"]!["opensAt"]!.GetValue<int>());
-        Assert.Equal("opening", run["state"]!["gate"]!.GetValue<string>());
+        Assert.Equal(165, run["state"]!["gate"]!["opensAt"]!.GetValue<int>());
+        Assert.Equal("opening", run["state"]!["gate"]!["phase"]!.GetValue<string>());
         Assert.Null(run["frames"]);
     }
 
@@ -126,12 +128,12 @@ public class CommandTests
     [InlineData("""[{"tick":1,"input":"north,east"}]""")]
     [InlineData("""[{"tick":2,"input":3}]""")]
     [InlineData("""[{"tick":2}]""")]
-    [InlineData("""[{"tick":36001,"input":"use"}]""")]
+    [InlineData("""[{"tick":216001,"input":"use"}]""")]
     [InlineData("null")]
     public void InvalidReplayIsAUsageError(string json)
     {
         using var file = new Fixture(json);
-        var result = Invoke("run", "--replay", file.Path);
+        var result = LockedGate.Run(15, "--replay", file.Path);
         Assert.Equal(2, result.Code);
         Assert.Empty(result.Output);
         Assert.NotEmpty(result.Error);
@@ -140,18 +142,47 @@ public class CommandTests
     [Fact]
     public void RejectsInvalidOptionsAndSummaryAsTrace()
     {
-        Assert.Equal(2, Invoke("run", "--until", "-1").Code);
-        Assert.Equal(2, Invoke("run", "--delay", "0").Code);
-        Assert.Equal(2, Invoke("run", "--delay").Code);
-        Assert.Equal(2, Invoke("run", "--json", "--trace").Code);
-        Assert.Equal(2, Invoke("run", "--until", "15", "--until", "2").Code);
-        using var file = new Fixture(Invoke("run", "--json").Output);
+        Assert.Equal(2, LockedGate.Run(15, "--until", "-1").Code);
+        Assert.Equal(2, LockedGate.Run(15, "--delay", "30").Code);
+        Assert.Equal(2, LockedGate.Run(15, "--seed").Code);
+        Assert.Equal(2, LockedGate.Run(15, "--json", "--trace").Code);
+        Assert.Equal(2, LockedGate.Run(15, "--until", "15", "--until", "2").Code);
+        using var file = new Fixture(LockedGate.Run(15, "--json").Output);
         Assert.Equal(2, Invoke("compare", file.Path, file.Path).Code);
     }
 
-    private static JsonNode Success(params string[] args)
+    [Theory]
+    [InlineData("run")]
+    [InlineData("play")]
+    [InlineData("capture", "locked-gate", "--out", "gate.png")]
+    [InlineData("benchmark", "--actors", "100")]
+    [InlineData("export", "web", "--out", "site")]
+    [InlineData("mcp")]
+    public void ACommandWithoutAGameSaysHowToNameOne(params string[] args)
     {
-        var result = Invoke(args);
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(2, Command.Execute(args, output, error, discover: false));
+        Assert.Empty(output.ToString());
+        Assert.Contains("--project DIR", error.ToString());
+        Assert.Contains("mantis new", error.ToString());
+    }
+
+    [Fact]
+    public void ARecordingOfTheOldBuiltInGameNamesTheVersionThatReadsIt()
+    {
+        using var file = new Fixture("""{"scenario":"locked-gate","build":"b","ticksPerSecond":60,"delay":15,"tick":0,"state":{},"frames":[]}""");
+        foreach (var args in new string[][] { ["compare", file.Path, file.Path], ["inspect", file.Path, "gate", "--tick", "0"], ["step", "--from", file.Path, "--tick", "0"] })
+        {
+            var result = Invoke(args);
+            Assert.Equal(2, result.Code);
+            Assert.Contains("Mantis 0.4", result.Error);
+            Assert.Contains("samples/LockedGate", result.Error);
+        }
+    }
+
+    private static JsonNode Success((int Code, string Output, string Error) result)
+    {
         Assert.Equal(0, result.Code);
         Assert.Empty(result.Error);
         return JsonNode.Parse(result.Output)!;
