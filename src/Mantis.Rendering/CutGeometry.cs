@@ -15,6 +15,19 @@ public sealed record CutSurface(PbrMaterial Material)
     /// </summary>
     public Func<Vector3, Vector4>? Color { get; init; }
 
+    /// <summary>
+    /// Rings of triangles between the middle of a cut and its rim, 1 to 32. More rings show more of <see cref="Color"/>,
+    /// such as the thin rind of a melon.
+    /// </summary>
+    public int Rings
+    {
+        get;
+        init => field = value is >= 1 and <= 32 ? value : throw new ArgumentOutOfRangeException(nameof(value), "Expected 1 to 32 rings.");
+    } = 1;
+
+    /// <summary>Optional images for the inside. They repeat every <see cref="TextureSize"/> and begin at the origin of the solid.</summary>
+    public SurfaceMaps? Maps { get; init; }
+
     /// <summary>A project surface shader instead of the material.</summary>
     public ShaderMaterial? Shading { get; init; }
 }
@@ -135,6 +148,7 @@ public static class CutGeometry
             // The two sides of a cut face opposite ways. Both take their coordinates from the same one of the two.
             bool flip = normal.Y < -1e-4f || MathF.Abs(normal.Y) <= 1e-4f && (normal.X < -1e-4f || MathF.Abs(normal.X) <= 1e-4f && normal.Z < 0);
             var (across, up) = Axes(flip ? -normal : normal);
+            int rings = look.Color is null ? 1 : look.Rings;
             var middle = Vector3.Zero;
             foreach (var p in ring) middle += p / ring.Count;
             Corner At(Vector3 p) => new(new(p - offset, normal, look.Color?.Invoke(p) ?? Vector4.One,
@@ -142,7 +156,20 @@ public static class CutGeometry
             // A triangle needs no middle unless its color varies.
             if (ring.Count == 3 && look.Color is null) Add(At(ring[0]), At(ring[1]), At(ring[2]));
             else
-                for (int i = 0; i < ring.Count; i++) Add(At(middle), At(ring[i]), At(ring[(i + 1) % ring.Count]));
+                for (int i = 0; i < ring.Count; i++)
+                {
+                    Vector3 a = ring[i], b = ring[(i + 1) % ring.Count];
+                    Corner nearA = At(middle), nearB = nearA;
+                    for (int r = 1; r <= rings; r++)
+                    {
+                        bool rim = r == rings;
+                        float t = (float)r / rings;
+                        Corner farA = At(rim ? a : Vector3.Lerp(middle, a, t)), farB = At(rim ? b : Vector3.Lerp(middle, b, t));
+                        Add(nearA, farA, farB);
+                        Add(nearA, farB, nearB);
+                        (nearA, nearB) = (farA, farB);
+                    }
+                }
         }
 
         // Clip every triangle at a plane, and collect the points where the surface is open afterwards.
@@ -209,8 +236,11 @@ public static class CutGeometry
         public Mesh? Mesh(PbrMaterial? material) => _indices.Count == 0 ? null : new(Vertices, [.. _indices]) { Material = material };
 
         public Mesh? Inside(CutSurface look) => _indices.Count == 0 ? null
-            : look.Shading is { } shading ? new(Vertices, [.. _indices]) { Shading = shading, Surface = Surface.Standard }
-            : new(Vertices, [.. _indices]) { Material = look.Material };
+            : new(Vertices, [.. _indices])
+            {
+                Surface = Surface.Standard, Shading = look.Shading, Material = look.Shading is null ? look.Material : null, Maps = look.Maps,
+                Uv1 = look.Maps is null ? null : [.. _corners.Select(c => c.Second)]
+            };
 
         public Mesh? Like(Mesh whole) => _indices.Count == 0 ? null : new(Vertices, [.. _indices])
         {
