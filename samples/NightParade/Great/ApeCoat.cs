@@ -58,6 +58,12 @@ internal static class ApeCoat
         return .120f + .055f * Smooth(1.3f, 1.8f, p.Y) * Smooth(-.1f, .1f, p.Z) + .04f * Smooth(1.45f, 1.2f, p.Y) * Smooth(0, -.2f, p.Z);
     }
 
+    /// <summary>How far elbows, knees and the seat are worn from leaning on them.</summary>
+    private static float Rubbed(Vector3 p)
+    {
+        var q = p with { X = Abs(p.X) }; return Math.Clamp(Smooth(.17f, .07f, Vector3.Distance(q, Elbow + new Vector3(.04f, 0, .07f))) + Smooth(.16f, .06f, Vector3.Distance(q, Knee + new Vector3(0, .02f, -.09f))), 0, 1);
+    }
+
     /// <summary>0 charcoal, 1 white. It has gone grey over the back, as old males do.</summary>
     private static float BodyTone(Vector3 p, Vector3 n)
     {
@@ -65,9 +71,11 @@ internal static class ApeCoat
     }
 
     /// <param name="resting">Takes places on top of the mane where a leaf stays, with the way out of the hair.</param>
-    public static Flesh Grow(Clay head, Hide face, Clay body, Hide trunk, float fine, List<(Vector3 At, Vector3 Out, Vector3 Way, Hold Hold, float Dice)> resting)
+    public const int Regions = 7;
+
+    public static Flesh[] Grow(Clay head, Hide face, Clay body, Hide trunk, float fine, List<(Vector3 At, Vector3 Out, Vector3 Way, Hold Hold, float Dice)> resting)
     {
-        var flesh = new Flesh(); var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Root, Hold Tip, int Kind)>();
+        var regions = Enumerable.Range(0, Regions).Select(_ => new Flesh()).ToArray(); var cards = new List<(Vector3[] Points, Vector3 Side, float Width, Vector4 Color, Hold Root, Hold Tip, int Kind)>();
         float keep = 1 / (fine * fine), more = Sqrt(fine); int steps = fine > 3 ? 2 : fine > 1.5f ? 3 : 5;
 
         void Card(Vector3 p, Vector3 n, Vector3 lie, float lift, float length, float width, float tone, int part, float dice, Hold root, Hold tip, float fall, int pieces, float open, (Vector3 At, Vector3 Way)? tied = null)
@@ -87,10 +95,11 @@ internal static class ApeCoat
         Parallel.ForEach(spots, spot =>
         {
             var (p, n, dice) = spot; var (hold, flow) = body.At(p, .035f); int part = hold.A is >= Arm and < Thigh ? ApeBody.InArm + hold.A % 2 : hold.A is >= Thigh and < Thumb ? ApeBody.InLeg + hold.A % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly;
+            flow += new Vector3(At(p * 5) - .5f, .4f * (At(p * 5 + new Vector3(3, 8, 1)) - .5f), At(p * 5 + new Vector3(8, 2, 5)) - .5f) * 1.5f;
             // The bone with the largest share decides.
             float best = hold.a; foreach (var (b, w) in ((int, float)[])[(hold.B, hold.b), (hold.C, hold.c), (hold.D, hold.d)]) if (w > best) { best = w; part = b is >= Arm and < Thigh ? ApeBody.InArm + b % 2 : b is >= Thigh and < Thumb ? ApeBody.InLeg + b % 2 : p.Y > 1.42f ? ApeBody.InChest : ApeBody.InBelly; }
             if (p.Y < .19f || Bare(p) < dice * .9f + .05f) return; if (part >= ApeBody.InArm && part < ApeBody.InLeg && Vector3.Dot(Side(p, p.X < 0 ? 0 : 1) - Wrist, Along) > .01f) return;
-            float length = BodyLength(p, part) * (.72f + .5f * (dice * 13 % 1)) * (.45f + .55f * Smooth(.2f, 1, Bare(p))); Card(p, n, flow, .46f, length, .026f + .19f * length, BodyTone(p, n), part, dice, hold, hold, .25f, Math.Max(2, steps - 2), ApeBody.Light(body, p, n, .10f));
+            float rub = Rubbed(p); if (rub > .25f + .8f * (dice * 29 % 1)) return; float length = BodyLength(p, part) * (.50f + 1.0f * Smooth(.25f, .75f, Cloud(p * 4.2f))) * (1 - .55f * rub) * (.60f + .75f * (dice * 13 % 1)) * (.45f + .55f * Smooth(.2f, 1, Bare(p))); Card(p, n, flow, .46f, length, .026f + .19f * length, BodyTone(p, n), part, dice, hold, hold, .25f, Math.Max(2, steps - 2), ApeBody.Light(body, p, n, .10f));
         });
 
         // ---- Short hair on the skull, the brow tufts and the beard
@@ -135,7 +144,7 @@ internal static class ApeCoat
         // ---- One mesh of all cards. A card is bent across, so that it never vanishes edge on.
         foreach (var (points, side0, width, color, root, tip, kind) in cards.OrderBy(c => c.Color.Y))
         {
-            int first = flesh.Vertices.Count, n = points.Length - 1; var side = side0; float left = kind / (float)Kinds + .004f, right = (kind + 1) / (float)Kinds - .004f; if (color.Y * 53 % 1 > .5f) (left, right) = (right, left);
+            var flesh = regions[(int)color.Z]; int first = flesh.Vertices.Count, n = points.Length - 1; var side = side0; float left = kind / (float)Kinds + .004f, right = (kind + 1) / (float)Kinds - .004f; if (color.Y * 53 % 1 > .5f) (left, right) = (right, left);
             for (int k = 0; k <= n; k++)
             {
                 var way = Vector3.Normalize(points[Math.Min(k + 1, n)] - points[Math.Max(k - 1, 0)]); side = Vector3.Normalize(side - way * Vector3.Dot(side, way)); var up = Vector3.Cross(side, way); float t = k / (float)n, half = width * .5f * (.34f + 1.5f * t - 1.05f * t * t); var hold = Mix(root, tip, Smooth(.12f, .85f, t));
@@ -143,7 +152,7 @@ internal static class ApeCoat
                 if (k == 0) continue; for (int c = 0; c < 2; c++) { uint a = (uint)(first + (k - 1) * 3 + c), b = a + 1, d = a + 3, e = a + 4; flesh.Indices.AddRange([a, b, e, a, e, d]); }
             }
         }
-        return flesh;
+        return regions;
     }
 
     private static Hold Mix(in Hold a, in Hold b, float t)

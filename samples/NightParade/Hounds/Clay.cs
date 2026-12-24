@@ -205,9 +205,11 @@ internal sealed class Flesh
     }
 
     public Matrix4x4[] Back() => [.. _joints.Select(j => { Matrix4x4.Invert(DogBody.At(j), out var m); m.M14 = m.M24 = m.M34 = 0; m.M44 = 1; return m; })];
-    public SkinPart Part(string name, ShaderMaterial look) => new(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _joints], Back(), [.. _weights]);
+    public SkinPart Part(string name, ShaderMaterial look) => Part(name, new Mesh([.. _vertices], [.. _indices]) { Shading = look }, [.. _weights]);
     /// <summary>A mesh that somebody else built, held by bones that this knows.</summary>
-    public SkinPart Part(string name, Mesh mesh, SkinWeights[] weights) => new(name, mesh, [.. _joints], Back(), weights);
+    public SkinPart Part(string name, Mesh mesh, SkinWeights[] weights) => new(name, Last == null ? mesh : new Mesh([.. mesh.Vertices.Select(v => v with { Position = Last(v.Position) })], mesh.Indices) { Shading = mesh.Shading, Maps = mesh.Maps, Uv1 = mesh.Uv1 }, [.. _joints], Back(), weights);
+    /// <summary>What is done to every point at the very end.</summary>
+    public Func<Vector3, Vector3>? Last;
 }
 
 /// <summary>Noise for shapes. It never reaches the rules.</summary>

@@ -37,7 +37,7 @@ internal static class ApeBody
             Nails(limbs, side);
         }
         var resting = new List<(Vector3, Vector3, Vector3, Hold, float)>(); var coat = ApeCoat.Grow(head, face, body, trunk, fine, resting); if (fine < 3) ApeFinds.Add(limbs, resting);
-        parts.Add(limbs.Part("limbs", skin, At)); parts.Add(coat.Part("coat", hair, At, tufts));
+        parts.Add(limbs.Part("limbs", skin, At)); for (int i = 0; i < coat.Length; i++) parts.Add(coat[i].Part("coat" + i, hair, At, tufts));
         return new([.. parts], Rest, []);
 
     }

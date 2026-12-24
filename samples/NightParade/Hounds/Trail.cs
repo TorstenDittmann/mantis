@@ -22,16 +22,16 @@ internal sealed class Trail
             Signs.Add(sign);
             return sign;
         }
-        Add(4.5f, -19, "blood", "Blood, still warm. It runs on two legs and one hand.");
-        Add(-5, -34.5f, "branch", "Snapped above your head, by a shoulder that did not slow down.");
+        Add(4.5f, -19, "blood", "Still warm. It runs on two legs and one hand.");
+        Add(-5, -34.5f, "branch", "Snapped by a shoulder, higher than your head.");
         Add(-2, -45.5f, nature.Name + 0, nature.Signs[0], true);
-        Add(3.5f, -54.5f, "ford", "The blood ends at the water. The dog has nothing. Up the stream or down?");
-        Add(17, -60, "stones", "Stones, wet above the waterline. It waded up the stream.", scent: false);
+        Add(3.5f, -54.5f, "ford", "The blood ends at the water. Up the stream, or down?");
+        Add(17, -60, "stones", "Wet stones, above the waterline.", scent: false);
         Add(32, -74.5f, nature.Name + 1, nature.Signs[1], true);
-        Add(24, -91.5f, "jar", "Sake for the mountain, a full jar. It walked past.", true);
-        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The prints end at the trunk. Then the same prints again, backwards. It walked in its own steps, and");
+        Add(24, -91.5f, "jar", "Sake for the mountain. The jar is full.", true);
+        Trick = Add(Valley.DeadEnd.X, Valley.DeadEnd.Z, "back", "The same prints again, backwards. It walked in its own steps, and");
         Add(15, -124.5f, nature.Name + 2, nature.Signs[2], true);
-        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "A hunters' camp, years old. Paper strips, a brush, two ropes with bells. On the post: WE GAVE IT THE WRONG NAME.");
+        Camp = Add(Valley.Camp.X - 1, Valley.Camp.Z, "camp", "On the post, with a knife: WE GAVE IT THE WRONG NAME.");
         Add(21.5f, -162.5f, nature.Name + 3, nature.Signs[3], true);
 
         // Drops of blood, dense where it stood and none in the water. The false trail is the bloodiest.

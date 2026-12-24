@@ -32,4 +32,7 @@ Blades, wood, stone, paper and blows are takes of [Oathbreaker](../Oathbreaker/S
 
 ## Typefaces
 
-IM Fell under the [SIL Open Font License 1.1](Art/tale/fell-OFL.txt), the typeface of Oathbreaker, and Noto Sans under [its own copy of that license](Art/tale/ui-OFL.txt), as in Boules.
+Both under the SIL Open Font License 1.1, cut down with `pyftsubset` to Latin letters and the signs in [kanji.txt](Art/tale/kanji.txt), with their kerning:
+
+- `mincho`: [Shippori Mincho](https://github.com/fontdasu/ShipporiMincho) SemiBold, for all words. [License](Art/tale/mincho-OFL.txt)
+- `brush`: [Yuji Syuku](https://github.com/Kinutafontfactory/Yuji), for names written with the brush. [License](Art/tale/brush-OFL.txt)
