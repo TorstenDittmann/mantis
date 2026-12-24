@@ -8,6 +8,14 @@ internal static class AgentServer
 {
     private const string CurrentVersion = "2025-11-25";
 
+    // Clients show this to the model before it calls a tool.
+    private const string Instructions = """
+        Tools for a game made with Mantis, a C# engine for 3D and 2D games.
+        Look things up before you write them: docs with search finds the guide or example for a system, and docs with topic making-games says how to get from an idea to a game that is worth playing.
+        After an edit call run with verify and expectComplete, then capture with includeImage and look at the picture. Name what is worst in it, fix that and look again.
+        Read AGENTS.md in the project for its rules.
+        """;
+
     internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace)
     {
         var tools = new AgentTools(Path.GetFullPath(workspace));
@@ -81,7 +89,8 @@ internal static class AgentServer
                     {
                         protocolVersion = version,
                         capabilities = new { tools = new { } },
-                        serverInfo = new { name = "mantis", version = Command.PackageVersion }
+                        serverInfo = new { name = "mantis", version = Command.PackageVersion },
+                        instructions = Instructions
                     });
                     break;
                 case "tools/list" or "tools/call" when version is null:

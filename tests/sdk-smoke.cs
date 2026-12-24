@@ -131,6 +131,10 @@ return await Check.Run(() =>
     Diagnostic("dotnet.missing", ("PATH", probe));
     Check.That(Directory.EnumerateFileSystemEntries(probe).SequenceEqual([Path.Combine(probe, "Game.csproj")]), "the probe changed the project");
 
+    // The guides and examples travel inside the tool. No checkout is near.
+    Check.That(Mantis(work, "docs", "search", "climb a ledge", "--json")["found"]!.AsArray().Any(f => ((string)f!["topic"]!).StartsWith("physics#")), "docs search");
+    Check.That(((string)Mantis(work, "docs", "example-walk", "--json")["text"]!).Contains("ProjectGame : CommandGame"), "docs example-walk");
+
     var created = Mantis(work, "new", project);
     Check.That(File.ReadAllText(Path.Combine(project, "AGENTS.md")).Contains("mantis doctor"), "AGENTS.md");
     Check.That(JsonNode.DeepEquals(Mantis(project, "doctor", "--json")["project"], JsonNode.Parse("""{"selection": "current", "found": true}""")),

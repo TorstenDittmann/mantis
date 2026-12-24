@@ -2,6 +2,8 @@
 
 New to Mantis? [Install the beta](beta-start.md), then read [Build your own game](projects.md). [Supported systems](supported-systems.md) lists the operating systems, browsers, controllers and graphics cards. To let a coding agent work on your game, [set up the MCP server](agents.md).
 
+[Make a good game](making-games.md) is the way from an idea to something worth playing. The [examples](../examples) are small games in one file each, about one subject each. `mantis docs` lists, searches and prints all of this from the installed tool, without a network.
+
 ## Gameplay and simulation
 
 - [Game loop](projects.md#api) with a fixed 60 ticks per second, independent of the frame rate, and optional interpolation for smooth motion on faster displays

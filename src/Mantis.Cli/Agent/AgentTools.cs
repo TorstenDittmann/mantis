@@ -43,6 +43,14 @@ internal sealed class AgentTools(string workspace)
 
     private static readonly Dictionary<string, Tool> Tools = new()
     {
+        ["docs"] = new("Look up what Mantis can do and how, in the guides and examples of the installed version. Use it before writing "
+            + "a system yourself: movement, physics, AI, animation, lighting, weather, water, sound, menus, saves and more may exist already. "
+            + "Give search for a question, topic to read a guide, section or example, or nothing for the whole list.", new()
+        {
+            ["search"] = new("string", "Words to look for, e.g. climb a ledge."),
+            ["topic"] = new("string", "A name from the list or a search, e.g. physics, physics#joints or example-walk."),
+            ["all"] = new("boolean", "Return a long guide whole instead of its introduction and list of sections.")
+        }),
         ["run"] = new("Run the selected game headlessly. Save a trace and return its runId and a compact summary.", new()
         {
             ["until"] = new("integer", "Last tick. Up to 36000 or 216000 with segmented recording."),
@@ -219,6 +227,8 @@ internal sealed class AgentTools(string workspace)
         foreach (var (key, field) in fields)
             if (field.Required && !args.ContainsKey(key))
                 throw new ArgumentException($"Missing argument '{key}' for {name}.");
+
+        if (name == "docs") return Docs(args);
 
         var command = new List<string> { name };
         string id = Guid.NewGuid().ToString("N");
@@ -416,6 +426,20 @@ internal sealed class AgentTools(string workspace)
             if (args[key] is { } value)
                 command.AddRange(["--" + key, value.ToString()]);
         }
+    }
+
+    // Needs no project, so it also answers while the game or its SDK selection is broken.
+    private static (JsonObject, bool) Docs(JsonObject args)
+    {
+        string? search = args["search"]?.ToString(), topic = args["topic"]?.ToString();
+        if (search != null && topic != null) throw new ArgumentException("Give search or topic, not both.");
+        using var output = new StringWriter();
+        var command = new List<string> { "--json" };
+        if (search != null) command.AddRange(["search", search]);
+        if (topic != null) command.Add(topic);
+        if (args["all"]?.GetValue<bool>() == true) command.Add("--all");
+        Guides.Execute([.. command], output);
+        return (JsonNode.Parse(output.ToString())!.AsObject(), false);
     }
 
     // A segmented recording writes its own temporary directory beside its

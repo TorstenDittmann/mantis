@@ -12,6 +12,12 @@ Allow time for the first `check`, `run` or `export_web` when setting your MCP cl
 
 For agent-authored models you can export GLB from Sculta directly and put that file in Art. Use a GLB recipe for independent builds. Use the external Sculta adapter below only for automatic rebuilds from text.
 
+## Look things up
+
+The tool carries the guides and [examples](../examples) of its own version, so an agent does not need a checkout, a network or its memory. Call `docs` with `{"search":"climb a ledge"}` for the sections that fit a question, with `{"topic":"physics#joints"}` for one section and with `{"topic":"example-walk"}` for a whole small game. A long guide answers with its introduction and a list of sections unless `all` is true. Without arguments the tool lists everything. It needs no project and also answers while the game does not build.
+
+The commands `mantis docs`, `mantis docs search climb a ledge` and `mantis docs physics#joints` do the same in a terminal, with `--json` for programs. For the way from an idea to a game that is worth playing, read [Make a good game](making-games.md).
+
 ## Start the server
 
 Build from the repository root with `dotnet build src/Mantis.Cli -c Release`. Point a local MCP client at the resulting DLL. For Codex, a configuration entry looks like this. Replace the example directory with the absolute checkout path.
