@@ -44,7 +44,7 @@ internal static class Elderly
     /// <summary>1 at the bottom of a furrow and 0 on a ridge.</summary>
     public static float Furrow(float way) { float a = Abs(way * Sides / Tau - Round(way * Sides / Tau)) * 2; return Pow(a, 3.4f); }
     /// <summary>How deep a furrow is, as a share of the width.</summary>
-    private static float Deep(float y) { float t = (y - Low) / (High - Low); return .34f * Smooth(0, .16f, t) * Smooth(1.03f, .90f, t) + .06f; }
+    private static float Deep(float y) { float t = (y - Low) / (High - Low); return .34f * Smooth(0, .16f, t) * Smooth(.94f, .82f, t) + .05f; }
     /// <summary>The smooth barrel, without its wrinkles.</summary>
     public static float Round5(float way, float y)
     {

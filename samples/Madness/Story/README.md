@@ -70,3 +70,9 @@ Outside of play everything happens on a real notebook on a table. `Notebook` hol
 - A new drawing is an entry in `Art/story/sketch.cs`: a small world of distance functions, a camera and a light. `dotnet run samples/Madness/Art/story/sketch.cs -- --look DIR NAME` draws it and writes a picture to look at. Commit the `.sketch` file.
 - `MAD_PAGE=draw:4,text:4` shows two pages, and `MAD_PRESS=down@60,interact@80` presses buttons in the menus.
 - `Hints` decides when the goal and the rounds are worth showing in play, `Overlay` draws them, the subtitles, the frost and the wounds. Nothing stays on the picture.
+
+## The notebook in the hand
+
+In play the book is not on the table. `Desk.Hold` holds it up in the scene itself, so the place lights it, its wind pulls at the leaves and its cold makes the hands shake. The world stands still meanwhile and only the weather goes on (`World.Idle`). With a burning torch, the torch hangs from a buttonhole and lights the page.
+
+What is written there comes from `Lines/Jottings.cs`: one short entry for each beat, `"chapter:beat"`, in the hand of whoever holds the book. A new one is written while the player looks.

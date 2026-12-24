@@ -23,16 +23,16 @@ void surface(inout Surface s, SurfaceInput i) {
         return;
     }
     // ---- Which leather it is
-    float grain = 6.5, deep = 1.; vec3 dark, light; float rough = .56; vec3 through = vec3(0.); vec2 q = uv;
+    float grain = 3.4, deep = 1.; vec3 dark, light; float rough = .56; vec3 through = vec3(0.); vec2 q = uv;
     if (t < .5) { dark = vec3(.030, .034, .036); light = vec3(.118, .122, .120); }                                    // The dark grey hide
-    else if (t < 1.5) { dark = vec3(.050, .050, .046); light = vec3(.205, .196, .176); grain = 13.; deep = 1.; rough = .52; }   // Lighter grey: neck, arms, rods
-    else if (t < 2.5) { dark = vec3(.070, .048, .022); light = vec3(.255, .205, .105); grain = 11.; deep = 1.; dark = mix(dark, vec3(.03, .006, .005), clamp(worn, 0., 1.)); light = mix(light, vec3(.12, .03, .025), clamp(worn, 0., 1.)); rough = .46; through = vec3(.30, .16, .04); }  // The yellowish star
-    else if (t < 3.5) { dark = vec3(.030, .038, .026); light = vec3(.128, .142, .094); grain = 8.; rough = .50; through = vec3(.10, .22, .08); }     // The greenish foot
-    else if (t < 4.5) { dark = vec3(.075, .016, .012); light = vec3(.235, .068, .046); grain = 16.; deep = .5; rough = .36; through = vec3(.45, .07, .04); }  // Reddish tubes
-    else if (t < 5.5) { dark = vec3(.050, .052, .052); light = vec3(.150, .145, .132); grain = 7.; deep = .75; rough = .52; }    // Sails
+    else if (t < 1.5) { dark = vec3(.050, .050, .046); light = vec3(.205, .196, .176); float grown = smoothstep(.05, .55, worn); dark = mix(vec3(.030, .034, .036), dark, grown); light = mix(vec3(.118, .122, .120), light, grown); grain = 7.; deep = 1.; rough = .52; }   // Lighter grey: neck, arms, rods
+    else if (t < 2.5) { dark = vec3(.070, .048, .022); light = vec3(.255, .205, .105); grain = 7.; deep = 1.; dark = mix(dark, vec3(.03, .006, .005), clamp(worn, 0., 1.)); light = mix(light, vec3(.12, .03, .025), clamp(worn, 0., 1.)); rough = .46; through = vec3(.30, .16, .04); }  // The yellowish star
+    else if (t < 3.5) { dark = vec3(.030, .038, .026); light = vec3(.128, .142, .094); grain = 4.2; rough = .50; through = vec3(.10, .22, .08); }     // The greenish foot
+    else if (t < 4.5) { dark = vec3(.075, .016, .012); light = vec3(.235, .068, .046); grain = 9.; deep = .6; rough = .36; through = vec3(.45, .07, .04); }  // Reddish tubes
+    else if (t < 5.5) { dark = vec3(.050, .052, .052); light = vec3(.150, .145, .132); grain = 5.; deep = .75; rough = .52; }    // Sails
     else if (t < 7.5) { dark = vec3(.080, .050, .026); light = vec3(.250, .180, .095); grain = 20.; deep = .4; rough = .34; through = vec3(.35, .14, .05); }  // Lids
     else if (t < 8.5) { dark = vec3(.060, .004, .004); light = vec3(.300, .035, .028); grain = 20.; deep = .3; rough = .22; if (worn > .5) { dark = light = vec3(.62, .58, .48); deep = 0.; } }  // The inside of a mouth, and its teeth
-    else { float slit = smoothstep(.15, .6, worn); dark = mix(vec3(.050, .049, .044), vec3(.012, .003, .003), slit); light = mix(vec3(.200, .190, .166), vec3(.050, .012, .010), slit); grain = 13.; rough = mix(.5, .25, slit); }   // The neck, and w is a gill
+    else { float slit = smoothstep(.15, .6, worn); dark = mix(vec3(.050, .049, .044), vec3(.012, .003, .003), slit); light = mix(vec3(.200, .190, .166), vec3(.050, .012, .010), slit); grain = 6.; rough = mix(.5, .25, slit); }   // The neck, and w is a gill
     // ---- Real leather at two sizes, drawn along the limb
     vec3 one = texture(hide, q * grain).xyz * 2. - 1., two = texture(hide, q.yx * grain * .31 + .37).xyz * 2. - 1.; vec3 d1 = texture(hidedata, q * grain).rgb, d2 = texture(hidedata, q.yx * grain * .31 + .37).rgb;
     float broad = cloud2(q * vec2(5., 3.) + t * 3.1), fine = cloud2(q * 21. + 5.), crease = folds2(q * vec2(9., 26.) + broad * 2.);
@@ -42,19 +42,21 @@ void surface(inout Surface s, SurfaceInput i) {
     c = mix(c, c * vec3(1.18, .96, .72), smoothstep(.45, .75, broad) * .6); c = mix(c, c * vec3(.62, .80, .84), smoothstep(.52, .30, fine) * .5); float bloom = smoothstep(.60, .85, high) * smoothstep(.48, .72, cloud2(q * 3.1 + 11.)) * open; c += bloom * vec3(.060, .062, .055) * step(t, 5.5) * step(t, 3.5);
     c *= mix(1., .42, hollow);
     if (t > .5 && t < 1.5 && worn > 1.) c = mix(c, vec3(.34, .20, .15) * (.6 + .6 * high), smoothstep(1.35, 2., worn) * .55);
-    rough += .16 * (.5 - d1.g) + .10 * hollow - .08 * bloom;
+    rough += .30 * (d1.g - .5) + .14 * (d2.g - .5) - .06 * bloom;
     if (t > 4.5 && t < 5.5) {
         // Veins branch through a sail from its rods, and light shines through between them.
         float across = min(worn, 1. - worn), v1 = folds2(vec2(uv.x * 26. + 2. * noise2(uv * 9.), uv.y * 4.)), v2 = folds2(uv * vec2(44., 26.) + 9.); float vein = max(1. - smoothstep(.0, .16, v1), .6 * (1. - smoothstep(0., .14, v2))); vein = max(vein, 1. - smoothstep(0., .07, across));
         c = mix(c, vec3(.030, .020, .018), vein * .55); high += .25 * vein; through = vec3(.42, .22, .12) * (1. - .8 * vein) * (.5 + .5 * d2.r); deep = .75;
     }
-    float wet = clamp(i.instance.y, 0., 1.); rough = mix(rough, .20, wet * (.55 + .45 * hollow)); c *= 1. - .35 * wet;
+    // Slime gathers in the depth and runs down from there in streaks. It is darker, and it shines.
+    float wet = clamp(i.instance.y, 0., 1.), film = 0.; if (wet > 0.) { film = clamp(wet * (.25 + 1.3 * smoothstep(.62, .42, d1.r) + .9 * smoothstep(.45, .70, cloud2(q * vec2(17., 2.6) + 3.)) + .8 * hollow - .3), 0., 1.); rough = mix(rough, .20, film); c *= 1. - .38 * film; }
     // ---- The slopes of the leather, along the directions in which the texture grows
     vec3 px = dFdx(i.position), py = dFdy(i.position); vec2 ux = dFdx(uv), uy = dFdy(uv); float det = ux.x * uy.y - ux.y * uy.x;
     if (abs(det) > 1e-14) {
         vec3 tu = (px * uy.y - py * ux.y) / det, tv = (py * ux.x - px * uy.x) / det; tu = normalize(tu - n * dot(n, tu) + 1e-9); tv = normalize(tv - n * dot(n, tv) + 1e-9);
-        vec2 g = one.xy * 1.25 + two.yx * .95; float e = .05; vec2 w = vec2(9., 26.); g -= .22 * vec2(folds2((q + vec2(e / w.x, 0.)) * w + broad * 2.) - crease, folds2((q + vec2(0., e / w.y)) * w + broad * 2.) - crease) / e * .16;
-        n = normalize(n + deep * (tu * g.x + tv * g.y));
+        vec2 g = one.xy * 1.05 + two.yx * vec2(.85, .85); float e = .05; vec2 w = vec2(9., 26.); g -= .22 * vec2(folds2((q + vec2(e / w.x, 0.)) * w + broad * 2.) - crease, folds2((q + vec2(0., e / w.y)) * w + broad * 2.) - crease) / e * .16;
+        // Slime fills the pores. Far away the scales melt together and make the hide duller instead of glittering.
+        float px1 = max(length(ux), length(uy)) * grain, melt = smoothstep(.0012, .008, px1); g *= deep * (1. - .55 * film) * (1. - .55 * melt); n = normalize(n + tu * g.x + tv * g.y); rough = sqrt(rough * rough + .055 * film + .10 * melt);
     }
     // ---- Frost settles on what looks up, and in the pores
     float ice = clamp(i.instance.x, 0., 1.); if (ice > 0.) { float lies = smoothstep(1.16 - ice * .55, 1.42 - ice * .55, .55 * fine + .38 * (n.y * .5 + .5) + .30 * d1.r + .25 * broad); c = mix(c, vec3(.52, .58, .63) * (.7 + .5 * d1.r), lies * .85); rough = mix(rough, .62, lies); through *= 1. - lies; }
