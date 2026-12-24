@@ -90,6 +90,9 @@ internal sealed class Fighter(Being me, Style style)
     /// <summary>How much of a harm it takes. The blow that would kill it in a duel leaves it crawling.</summary>
     public float Spare(float harm, string kind) => Duel && !Beaten && kind is not ("blast" or "burn") ? MathF.Min(harm, Me.Life - .05f) : harm;
 
+    /// <summary>A red star opens above it. It stops and looks up, less long each time. Whatever it had begun it finishes first.</summary>
+    public void Stare(World world, int stars) { if (Style.Small || Beaten || _mood is not (Mood.Stalk or Mood.Close or Mood.Shield)) return; _stare = world.Fray.Dice.Next(130, 260) / Math.Max(1, stars); world.Fray.Done(this, 0); Be(Mood.Stalk); }
+    private int _stare;
     private void Be(Mood mood) => (_mood, _since) = (mood, 0);
     /// <summary>Whom it holds: a friend, or null for nobody or the player.</summary>
     public Being? Holds => _mood == Mood.Holds ? _prey : null;
@@ -102,6 +105,7 @@ internal sealed class Fighter(Being me, Style style)
         _body ??= new(world.Level.Rigid, Me.Feet + new Vector3(0, .02f, 0), new CapsuleSettings { Radius = Math.Clamp(Me.Girth * .72f, .22f, .5f), Height = Me.Tall, MaxSlope = 1.1f, Climb = new() { StepHeight = MathF.Min(.6f, Me.Tall * .3f), Acceleration = 26 } });
         if (Length(_body.Feet - Me.Feet) > .3f) _body.Place(Me.Feet + new Vector3(0, .02f, 0));
         var prey = Prey(world); var at = prey?.Feet ?? world.Hero.Feet; _goal = at; var way = at - Me.Feet; float up = way.Y; way.Y = 0; float far = Length(way);
+        if (_stare > 0) { if (--_stare > 0 && _mood == Mood.Stalk && prey == null && world.Fray.Star is { } star) { Me.Look(star.At - Me.Feet, .06); Walk(world, default, 0); _calm = Math.Max(_calm, 25); return; } _stare = 0; }
         // Whoever has been in the sights for a moment does not wait for the shot.
         bool aimed = _mood is Mood.Stalk or Mood.Close && far is > 4 and < 30 && prey == null && Dazzled <= 0 && fray.Aimed(Me.Head, .99f); _aimed = aimed ? _aimed + 1 : 0;
         if (_aimed > (int)(((Duel ? 20 : 30) - Math.Min(4, Knows("bullet")) * 3) * fray.Patience) && _jinked == 0 && !Style.Small) { _side = fray.Dice.Chance(.5f) ? 1 : -1; _jinked = fray.Dice.Next(80, 170); _aimed = 0; _after = _mood; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); }
