@@ -36,6 +36,7 @@
  "c04.flinch": 2,
  "c04.flinch.2": 1,
  "c04.flinch.3": 2,
+ "c04.head": 1,
  "c04.heavy": 2,
  "c04.knife": 3,
  "c04.knife.2": 3,
@@ -57,6 +58,8 @@
  "c04.rope": 3,
  "c04.they": 1,
  "c04.they.2": 3,
+ "c04.under": 1,
  "c04.wind": 2,
- "c04.wind.2": 2
+ "c04.wind.2": 2,
+ "c04.wing": 1
 }
