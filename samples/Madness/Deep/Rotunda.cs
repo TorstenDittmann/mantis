@@ -81,6 +81,8 @@ internal sealed class DeepWay : Place
         // The head bows, so that it looks at whoever stands below it.
         if (bow != 0) { var turn = Matrix4x4.CreateRotationX(bow); for (int k = first; k < points.Count; k++) points[k] = points[k] with { Position = at + Vector3.Transform(points[k].Position - at, turn) + new Vector3(0, 0, MathF.Sin(bow) * size * .55f), Normal = Vector3.TransformNormal(points[k].Normal, turn) }; }
     }
+    // Where the broken arms lie: across, away from the wall of the mouth, and how they are turned.
+    private static readonly (float X, float Z, float Yaw)[] Fallen = [(-3.05f, 2.55f, .7f), (-1.75f, 3.3f, 2.3f), (2.6f, 2.7f, -1.1f), (3.4f, 3.5f, 3.6f)];
     // An arm that broke off and lies on the floor, eye up, round below and rough where it broke.
     private static void Arm(List<Vertex> points, List<uint> order, Vector3 at, float size, int seed, float yaw)
     {
@@ -111,6 +113,7 @@ internal sealed class DeepWay : Place
     {
         // Warm air comes up the great tunnel and creeps out over the floor of the vault.
         level.Mist ??= p => p.Z < BlindBirds.Mouth.Z + 1 ? 1.95f : Math.Clamp(1.95f - (Exact.Length(p - BlindBirds.Mouth) - 1) / 7, .12f, 1.95f);
+        foreach (var (x, z, yaw) in Fallen) { var turn = Exact.Turn(Vector3.UnitY, yaw); level.Solid([RigidShape.Box(new(.12f, .09f, .21f))], V + new Vector3(x, .10f, -Wide + z) + Exact.Rotate(new(0, 0, .20f), turn), turn, Stuff.Stone); }
         foreach (var b in Frame()) level.Solid([RigidShape.Box(b.Half)], b.At, Quaternion.CreateFromRotationMatrix(new(b.X.X, b.X.Y, b.X.Z, 0, b.Y.X, b.Y.Y, b.Y.Z, 0, b.Z.X, b.Z.Y, b.Z.Z, 0, 0, 0, 0, 1)), Stuff.Stone);
         _halls.Lay(world, level); Cavern.Lay(world, level);
         level.Later.Enqueue(() => { var shape = new Halls.Hull(); foreach (var s in _dome) for (int i = 1; i + 1 < s.Length; i++) shape.Add(s[0], s[i], s[i + 1]); foreach (var s in _rim) shape.Quad(s[0], s[1], s[2], s[3]); shape.Lay(level, Stuff.Stone); });
@@ -128,7 +131,7 @@ internal sealed class DeepWay : Place
         _sky.Load();
         var points = new List<Vertex>(); var order = new List<uint>(); int seed = 700; foreach (var b in Frame()) Marks.Hew(points, order, b, seed++, new Vector4(.52f, .55f, .53f, 1));
         for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 4; i++) Face(points, order, V + new Vector3(side * (Cavern.Half + .72f), 1.22f + i * 1.12f, -Wide + .93f + i * .08f), .60f, seed++); Face(points, order, V + new Vector3(0, 5.95f, -Wide + 1.42f), 1.25f, seed++, .42f);
-        foreach (var (x, z, yaw) in (ReadOnlySpan<(float, float, float)>)[(-3.05f, 2.55f, .7f), (-1.75f, 3.3f, 2.3f), (2.6f, 2.7f, -1.1f), (3.4f, 3.5f, 3.6f)]) Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw);
+        foreach (var (x, z, yaw) in Fallen) Arm(points, order, V + new Vector3(x, 0, -Wide + z), .62f, seed++, yaw);
         _frame = Batch(new([.. points], [.. order]) { Shading = DeepFinish.Stone(new(0, .6f, .2f, 0), .2f, .1f) }, "mouth");
         foreach (float t in Cavern.Load(world)) yield return .55f + t * .45f;
     }
