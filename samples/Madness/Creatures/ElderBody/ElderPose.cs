@@ -59,6 +59,16 @@ internal sealed class ElderPose
     /// <summary>What is left of each arm and each eye, from 1 to 0.</summary>
     public readonly float[] ArmLeft = [1, 1, 1, 1, 1], EyeLeft = [1, 1, 1, 1, 1];
 
+    /// <summary>How high the ground is, and the table it lies on if there is one. Branches and tendrils lie down on them instead of going through.</summary>
+    public float Ground = float.NegativeInfinity; public bool Board;
+    private Quaternion Rest(Vector3 from, Quaternion q, float far, float thick)
+    {
+        var way = Vector3.Transform(Vector3.UnitY, q); var end = from + way * far; float top = Ground; if (Board && Abs(end.X) < .46f && Abs(end.Z + .05f) < 1 && from.Y > .97f) top = 1; top += thick; if (end.Y >= top) return q;
+        // It turns only as far as it must, and keeps its length by reaching farther along the ground.
+        float up = Math.Clamp((top - from.Y) / far, -1, 1), wide = Sqrt(way.X * way.X + way.Z * way.Z); var flat = wide > .05f ? new Vector3(way.X, 0, way.Z) / wide : Vector3.Normalize(Vector3.Transform(Vector3.UnitX, q) * new Vector3(1, 0, 1) + new Vector3(1e-4f, 0, 0)); return Toward(q, flat * Sqrt(1 - up * up) + new Vector3(0, up, 0), PI);
+    }
+
+    public void Move(Vector3 by) { Shift += by; for (int s = 0; s < Sides; s++) { Arms[s].Wrist += by; Feet[s].At += by; } }
     public void Copy(ElderPose from) { Mix(from, from, 0); }
     /// <summary>Become something between two others.</summary>
     public void Mix(ElderPose a, ElderPose b, float t)
@@ -147,14 +157,14 @@ internal sealed class ElderPose
         for (int i = 0; i < 5; i++)
         {
             float round = (i + .25f + .34f * Sin(i * 4.1f + s * 2.3f)) * Tau / 5; var side = Vector3.Transform(new(Cos(round), 0, Sin(round)), frame); float sway = limb.Stir * .10f * Sin(Time * 1.3f + s * 2.1f + i * 1.7f); var q = Toward(frame, side, wide + sway); var at = p + side * .013f - hand * .012f;
-            for (int k = 0; k < BranchCount; k++) { Put(bones, branch + i * BranchCount + k, at, q, new Vector3(1, size, 1) * cut); at += Vector3.Transform(new(0, BranchPiece * size, 0), q); q = Toward(q, hand, limb.Curl * .35f); }
+            for (int k = 0; k < BranchCount; k++) { q = Rest(at, q, BranchPiece * size, .014f); Put(bones, branch + i * BranchCount + k, at, q, new Vector3(1, size, 1) * cut); at += Vector3.Transform(new(0, BranchPiece * size, 0), q); q = Toward(q, hand, limb.Curl * .35f); }
             var stem = Vector3.Transform(Vector3.UnitY, q);
             for (int j = 0; j < 5; j++)
             {
                 float turned = (j + .5f * (i & 1) + .30f * Sin(j * 3.3f + i * 1.9f + s)) * Tau / 5; var fan = Vector3.Transform(new(Cos(turned), 0, Sin(turned)), q); var t = Toward(q, fan, (.12f + .62f * limb.Splay) * (j == 0 ? .4f : 1)); var tip = at + fan * .006f - stem * .008f; int first = tendril + (i * 5 + j) * TendrilCount; float seed = s * 7.3f + i * 2.9f + j * 1.31f, reach = size * (.68f + .62f * (Sin(seed * 5.1f) * .5f + .5f));
                 for (int k = 0; k < TendrilCount; k++)
                 {
-                    Put(bones, first + k, tip, t, new Vector3(1, reach, 1) * cut); tip += Vector3.Transform(new(0, TendrilPiece * reach, 0), t);
+                    t = Rest(tip, t, TendrilPiece * reach, .005f); Put(bones, first + k, tip, t, new Vector3(1, reach, 1) * cut); tip += Vector3.Transform(new(0, TendrilPiece * reach, 0), t);
                     // Toward the palm, and a slow wave that runs to the tip.
                     var inward = p + hand * (Vector3.Dot(tip - p, hand) + .02f) - tip; if (inward.LengthSquared() > 1e-8f) t = Toward(t, Vector3.Normalize(inward), limb.Curl * (.32f + .16f * k)); float wave = limb.Stir * (.10f + .07f * k); t = Quaternion.Normalize(t * Quaternion.CreateFromYawPitchRoll(0, wave * Sin(Time * 1.9f + seed - k * .9f), wave * Sin(Time * 1.5f + seed * 1.7f - k * .8f)));
                 }
