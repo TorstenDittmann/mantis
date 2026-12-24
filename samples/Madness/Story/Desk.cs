@@ -30,14 +30,14 @@ internal sealed class Desk
     }
     private readonly Pages _pages; private readonly SurfaceShader _paper = Stock.Core.Surface("story_paper");
     private readonly Dictionary<string, Leaf> _leaves = []; private readonly List<string> _used = [];
-    private readonly Mesh _cover, _leftStack, _rightStack, _table, _pencil; private readonly Vertex[] _leftFace = Face(), _rightFace = Face(), _frontFace = Face(), _backFace = Face(); private readonly uint[] _faceUp = Weave(false);
+    private readonly Mesh _cover, _leftStack, _rightStack, _pencil; private readonly (Mesh Board, Matrix4x4 At)[] _table; private readonly Vertex[] _leftFace = Face(), _rightFace = Face(), _frontFace = Face(), _backFace = Face(); private readonly uint[] _faceUp = Weave(false);
     private readonly Batch[] _props; private readonly ShaderMaterial _leather;
 
     public Desk(Pages pages)
     {
         _pages = pages; Lay(_leftFace, true, 1); Lay(_rightFace, false, 0);
         _leather = Stock.Core.Surface("story_leather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)); _cover = Cover(_leather); (_leftStack, _rightStack) = (Stack(true), Stack(false));
-        var wood = Stock.Core.Scene("story_table").Instantiate()[0]; _table = Board(wood.Mesh.Maps!); _pencil = Pencil();
+        _table = Boards(); _pencil = Pencil();
         Batch[] Put(string name, float size, Vector3 at, float turn, float lean = 0, Action<ModelScene, Dictionary<int, Matrix4x4>>? change = null)
         {
             var model = Stock.Core.Scene(name); var changes = new Dictionary<int, Matrix4x4>(); change?.Invoke(model, changes);
@@ -108,11 +108,13 @@ internal sealed class Desk
         return new([.. v], [.. ids]) { Shading = leather };
     }
 
-    private static Mesh Board(SurfaceMaps maps)
+    private static (Mesh, Matrix4x4)[] Boards()
     {
-        const float size = 1.4f; Vertex P(float x, float z) => new(new(x * size, -.0032f, z * size), Vector3.UnitY, Vector4.One, new Vector2(x + .31f, z + .17f) * 1.9f); Vertex[] v = [P(-1, -1), P(-1, 1), P(1, 1), P(1, -1)];
-        return new(v, [0, 1, 2, 0, 2, 3]) { Material = new PbrMaterial(new(.62f, .60f, .60f, 1), 0, 1), Maps = maps, Uv1 = [.. v.Select(p => p.UV)] };
+        const float deep = .148f; var wood = Matter.Of(Wood, new Wear(Dirt: .55f, Edges: .75f) { Uneven = .9f, Tint = new(.80f, .74f, .70f, 1) }, 2.1f);
+        return [.. Enumerable.Range(-4, 9).Select(k => (Matter.Dress(Solid.RoundedBox(new(2.8f, .03f, deep - .0008f), .0016f).Mesh, wood, seed: k * 5 + 23), Matrix4x4.CreateTranslation(0, -.0182f - .0002f * (k & 1), k * deep + .031f)))];
     }
+    /// <summary>The surface of the table. The title and the pages between the chapters show it, so its group is always in memory.</summary>
+    private const string Wood = "walnut"; public static string Pack => Matter.Pack("walnut");
 
     /// <summary>A pencil that points at the origin and lies along +Z from it.</summary>
     private static Mesh Pencil()
@@ -168,7 +170,7 @@ internal sealed class Desk
         scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, day, .7f), new(pose.Eye, seconds), new(day, 1), default, default); scene.SunLight = new Vector3(.20f, .28f, .42f) * mood.Day; scene.SunShadows = new SunShadows { Distance = 1.2f };
         scene.Environment = new EnvironmentLighting(Room, Intensity: .42f); scene.HdrExposure = 1; scene.ClearColor = new(.004f, .004f, .005f, 1); scene.Atmosphere = null; scene.AmbientOcclusion = new AmbientOcclusion(.9f, .02f); scene.Bloom = new Bloom(1.1f, .3f, .5f, .4f);
         var lamp = new Vector3(-.235f + .004f * Q(seconds * 2.3f, 5), .185f + .003f * Q(seconds * 1.9f, 6), -.215f); scene.LocalLights = [LocalLight.Point(lamp, new Vector3(1, .60f, .27f) * .155f * flicker * mood.Lamp, 2.2f, shadows: true)];
-        scene.Add(_table, [new Instance(Matrix4x4.Identity, Vector4.One)]); scene.Batches.AddRange(_props); Put(scene, new(Matrix4x4.Identity, mood), spread, tip);
+        foreach (var (board, lies) in _table) scene.Add(board, [new Instance(lies, Vector4.One)]); scene.Batches.AddRange(_props); Put(scene, new(Matrix4x4.Identity, mood), spread, tip);
     }
 
     /// <summary>Where the book is in the world, and what has become of its paper there.</summary>
