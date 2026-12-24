@@ -21,7 +21,7 @@ internal sealed class View
     private readonly Effects _effects = new();
     private readonly Overlay _overlay = new();
     private readonly Mesh _eyes = Models.Quad(Models.Assets.Surface("glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
-        new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 9 }));
+        new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 9 }).With("foam", Ocean.Foam));
     private readonly Mesh _air = Models.Quad(Models.Assets.Surface("air").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1),
         new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 4 }).With("billows", Ocean.Billows));
     private readonly Dictionary<Mood, EnvironmentMap> _light = [];
@@ -122,7 +122,10 @@ internal sealed class View
         globals["search"] = new(beam, search);
         globals["searchway"] = new(beamway, .9985f);
         globals["fire"] = Effects.Blaze(now, t);
-        globals["flood"] = new(.075f * grid, 0, 0, 0);
+        globals["flood"] = new(.075f * grid, now.Power || now.IntroLeft > 0 ? 0 : .42f, 0, 0);
+        if (!now.Power) globals["searchway"] = new(forward, 1);
+        float over = (clock - now.RailAt) / 60 - .75f;
+        globals["wash"] = new(now.Walker.Feet.X, now.Walker.Feet.Z < 0 ? -1 : 1, now.RailAt > 0 && over is > 0 and < 9 ? 1.05f * Sea.Smooth(0, .4f, over) * Exp(-over / 2.1f) : 0, 0);
 
         var lamps = new List<LocalLight>();
         _ocean.Append(scene, camera.Eye, sea);
@@ -135,7 +138,7 @@ internal sealed class View
         _effects.Append(scene, lamps, game, camera.Eye, forward, inside, bolts, sea, t);
         Vector3 rain = new Vector3(-17 * mood.Wind, -9, 3) - new Vector3(now.Ship.Way.X, 0, now.Ship.Way.Y) * now.Ship.Ahead;
         Pane(scene, _air, camera, .3f, aspect, new(rain, inside ? .55f * mood.Rain : 0), new(.34f * grid, Min(flash, 2) * .10f, 0, 0));
-        if (now.Walker.OnDeck && now.IntroLeft <= 0) Wet(scene, camera, now.Sheet, mood.Rain, aspect);
+        if (now.Walker.OnDeck && now.IntroLeft <= 0) Pane(scene, _eyes, camera, .128f, aspect, new(.5f * mood.Rain, 0, Splash(now, clock, out float age), 0), new(.10f, .13f, .14f, 100 + age));
         scene.LocalLights = [.. lamps];
         scene.SortTransparent(camera.Eye);
         _overlay.Draw(scene, game, aspect, blend);
@@ -173,9 +176,12 @@ internal sealed class View
             if (s < 3.67f)
                 return new(Dry(p - ahead * (250 - 9 * s) + side * (95 - 6 * s) + new Vector3(0, 52, 0)), p + ahead * 60 + new Vector3(0, 6, 0), .80f, .03f);
             if (s < 7.33f)
-                return new(Dry(p + ahead * (190 - 14 * (s - 3.67f)) + side * 62 + new Vector3(0, 4, 0), 4.5f), p + ahead * 55 + new Vector3(0, 11, 0), .86f, -.05f);
-            float k = Sea.Smooth(0, 3.67f, s - 7.33f);
-            return new(Vector3.Transform(Vector3.Lerp(new(40, 34, 14), new(-44, 30.6f, .5f), k), at), Vector3.Transform(new Vector3(-66, 29.6f, 0), at), .85f, 0);
+            {
+                float k = Sea.Smooth(0, 3.67f, s - 3.67f);
+                return new(Vector3.Transform(Vector3.Lerp(new(40, 34, 14), new(-44, 30.6f, .5f), k), at), Vector3.Transform(new Vector3(-66, 29.6f, 0), at), .85f, 0);
+            }
+            // Close to the bow when it falls into the next wave.
+            return new(Dry(p with { Y = 0 } + ahead * (166 - 7 * (s - 7.33f)) + side * 66 + new Vector3(0, 25, 0), 7), p with { Y = 0 } + ahead * 78 + new Vector3(0, 13, 0), .80f, -.04f);
         }
         if (now.Stage == Stage.Home && now.Clock > now.HomeAt + 150)
         {
@@ -287,6 +293,8 @@ internal sealed class View
             foreach (float z in new[] { -10.5f, -4, 4, 10.5f })
                 if (back > 1.2f)
                     lamps.Add(LocalLight.Spot(L(-61.2f, 27.4f, z), new Vector3(1, .80f, .55f) * (420 * grid), 170, Vector3.TransformNormal(Vector3.Normalize(new(1, -.16f, z * .008f)), at), .3f, .62f, shadows: z is -4 or 4) with { Scatter = .5f });
+            // The lamp at the foremast shows what the sea does to the bow.
+            if (back > 1.8f) lamps.Add(LocalLight.Spot(L(86, 25.5f, 0), new Vector3(1, .93f, .82f) * (330 * grid), 60, Vector3.TransformNormal(Vector3.Normalize(new(.35f, -1, 0)), at), .5f, 1.2f, shadows: false) with { Scatter = .4f });
             for (int b = 0; b < 8; b++)
                 foreach (float z in new[] { -13.4f, 13.4f })
                     if (back > .25f + .1f * Abs(b - 5)) lamps.Add(LocalLight.Point(L(Plan.Bay(b) + 5.2f, 12.1f, z), new Vector3(1, .70f, .38f) * (5.5f * grid), 11) with { Scatter = .4f });
@@ -338,13 +346,14 @@ internal sealed class View
         var ship = now.Ship;
         var echoes = _around.Echoes(game, t);
         _bridge.Append(scene, at, new(ship.Ahead * 1.94f, ship.Rudder, now.Lever, ship.Engine, ship.Heel, ship.BowUp, 62 + 9 * Sin(t * .31f) + 5 * Sin(t * 1.3f), ship.Turning * 25,
-            power, mood.Rain, now.Sheet, game.WallBearing, ship.Place, ship.Way, t), game.Before.Unrest, now.Unrest, blend, echoes);
+            power, mood.Rain, Splash(now, t * 60, out float age), age, game.WallBearing, ship.Place, ship.Way, t), game.Before.Unrest, now.Unrest, blend, echoes);
     }
 
-    /// <summary>Water in the captain's eyes, on a pane just before the camera.</summary>
-    private void Wet(Scene scene, in CameraPose camera, float sheet, float rain, float aspect)
+    /// <summary>How hard water hit the glass or the captain's eyes, and the seconds since.</summary>
+    private static float Splash(in Crossing now, float clock, out float age)
     {
-        Pane(scene, _eyes, camera, .2f, aspect, new(.5f * rain, 0, sheet, 0), new(0, 0, 0, 1));
+        age = Max(0, clock - now.SheetAt) / 60;
+        return now.SheetAt > 0 && age < 5 ? now.SheetPower : 0;
     }
 
     /// <summary>A pane that covers the whole view, for a shader that draws what hangs in the air.</summary>
@@ -353,7 +362,8 @@ internal sealed class View
         var forward = Vector3.Normalize(camera.Target - camera.Eye);
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         var up = Vector3.Cross(right, forward);
-        float high = 2 * Tan(camera.FieldOfView / 2) * near * 1.35f, wide = high * Max(aspect, 1);
+        // Square, and big enough for a view that leans to any side.
+        float high = 2 * Tan(camera.FieldOfView / 2) * near * Sqrt(1 + aspect * aspect) * 1.04f, wide = high;
         var middle = camera.Eye + forward * near;
         var m = new Matrix4x4(right.X * wide, right.Y * wide, right.Z * wide, 0, up.X * high, up.Y * high, up.Z * high, 0, forward.X, forward.Y, forward.Z, 0, middle.X, middle.Y, middle.Z, 1);
         scene.Batches.Add(new(mesh, [new(m, instance)]) { Data = [data], Passes = RenderPass.Transparent });

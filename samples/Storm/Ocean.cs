@@ -16,13 +16,16 @@ internal sealed class Ocean
     /// <summary>Noise for clouds and waterspouts.</summary>
     public static VolumeTexture Billows => _billows ??= Volume("clouds.png", 64, 64);
 
+    private static TextureMap? _foam;
+    /// <summary>Lace, bubbles and streaks of foam, on the sea and on wet glass.</summary>
+    public static TextureMap Foam => _foam ??= new(Picture("foam.png"), Anisotropy: 8);
+
     public Ocean(Assets assets)
     {
         _globals = assets.CreateGlobals();
         var chop = Volume("ripples.png", 128, 64);
-        var foam = new TextureMap(Picture("foam.png"), Anisotropy: 8);
         var sea = assets.Surface("sea").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, Cull = MaterialCull.None })
-            .With("chop", chop).With("foam", foam);
+            .With("chop", chop).With("foam", Foam);
         (_whole, _quarter) = (Grid(Cells, sea), Grid(Cells / 2, sea));
         var sky = assets.Surface("sky").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Fog = false }).With("billows", Billows);
         _sky = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = sky, Surface = Surface.Sky };

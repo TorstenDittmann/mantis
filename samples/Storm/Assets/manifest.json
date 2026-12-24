@@ -4,19 +4,19 @@
     "title": "Prepared/0b281bf2f4179c06ba68f0a427f2341287c41eacc2ce9d534c6f5c513ac633fb.woff2"
   },
   "surfaces": {
-    "air": "Prepared/4c9a876904c74538286adbbdf221e9b847a5bf1aa71af5e09c23318fe60780b3.surface",
-    "chart": "Prepared/163a8e972d80b613f4c098f34437618fe3bc1812936ac638997b751d9a5ab6d5.surface",
-    "conning": "Prepared/9ce10bbee7fbb2cffb360fb3f3096eff58fc7c2f4353914f24b991ab0fe19c1a.surface",
-    "container": "Prepared/0c4a5243a40140227804e2230d91bfe1579e1847ca72adc546b3c017684646a8.surface",
-    "dial": "Prepared/7619b25f8436acffcdf5eaf6a2c98d6e7fa9e76634bc31168cd6438af94a626d.surface",
-    "glass": "Prepared/4d3e5200d5bb0d1d910ce28c0364b25deeec9fa369eda5158dc5b229d37bd333.surface",
-    "glow": "Prepared/c5b9e9e731760396c0ebf7b9f32fdf4602720a5f45c4ede225be7156d29928a2.surface",
-    "hull": "Prepared/db6845dc8ebcc4db063e0f4941993a83a50bb324fd7844b3f0b0a4045abb7ee2.surface",
-    "radar": "Prepared/6544e50cfb968415ca6eae152eb3ed464a32b0c772b61b7a0a48a75c36597f36.surface",
-    "sea": "Prepared/58a2caea0103ec7eb57196b1cde6e8785b08464ea9b5be324b3e5e6e06c1185e.surface",
-    "sky": "Prepared/048b4cb41016e783ab5a5ae5260619c7cbfea4ccba48576d2ccbc88cec435646.surface",
-    "spout": "Prepared/b86e9b121117423457d42195b98cf1131e4e9360b7c03b09ce977a188265d1bf.surface",
-    "spray": "Prepared/55eff174f855dc21c19d31081f4f510046b5ad2ed97e98cf1d99e10ae38f4c2b.surface"
+    "air": "Prepared/4b0717e6147071d481a1b9723db1402291c06d55107d8cda7a918e27d3bd2daa.surface",
+    "chart": "Prepared/47f7c7f5af2b0e577b3a7387445404e2909335b2e55c8d25f85f7e8cbd262faa.surface",
+    "conning": "Prepared/af53d3e0cc0955e6bb245706022224f77d6bd4010d4edd762044f42205821f8a.surface",
+    "container": "Prepared/7670671a2bd7e2f87f7db51edde031cf9f038a3efa6db82960019b0a261615d2.surface",
+    "dial": "Prepared/7ec9db1f8ec09ad8daa8cf06ff98909f8060e08d81cc3fd1891a5241c14f01cf.surface",
+    "glass": "Prepared/cfa89ab03b27e81fc2b90611f4765b0e7559344de2b86f5c4db1ae51e92d7dee.surface",
+    "glow": "Prepared/1133c187f7282fe56ccb0f616cf36166e5b5e2dc1cf8fcef9ce17ec910e1ac81.surface",
+    "hull": "Prepared/a6286f9b5b6fa90cd9d54b1207dac1f8d5130be18384b09e79f951808bf7e6c0.surface",
+    "radar": "Prepared/bc447e320f1867f04968cc89ada8b4098fd8c6bc43944feae1dd7dd34a9c1b65.surface",
+    "sea": "Prepared/827fc73dfd47023ea98411b18a2a53eae7a04bd12e975376007b36d9d21889f4.surface",
+    "sky": "Prepared/5f905d82e1ed4f3cee461a68e1c2ceab01dc69539c2125f8014d951db9fc856e.surface",
+    "spout": "Prepared/9621f91192a752b39d36ddc14c485bedecaaaea7a78cbd1101080175950e9088.surface",
+    "spray": "Prepared/1018c807a5e27e5c2743d0b3b9534fc590e5c625dbb8d526b9ad81392a825eb4.surface"
   },
   "globals": {
     "sea": [
@@ -106,6 +106,12 @@
     "flood": [
       0,
       0,
+      0,
+      0
+    ],
+    "wash": [
+      0,
+      1,
       0,
       0
     ]

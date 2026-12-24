@@ -13,6 +13,8 @@ namespace MantisProject;
 public sealed partial class ProjectGame : CommandGame
 {
     private const float Moment = 1 / 60f;
+    /// <summary>Ticks that the water of a bow in a wave needs to the first stack and to the bridge.</summary>
+    private const int Front = 52, Spray = 176;
 
     public override string Title => "The Storm";
     public override string BindingId => "mantis.storm.2";
@@ -424,24 +426,26 @@ public sealed partial class ProjectGame : CommandGame
         if (Before.Ship.BowDepth < 11 && now.Ship.BowDepth >= 11 && now.Ship.BowSpeed > 1.5f)
         {
             // The bow goes in and throws water to both sides.
-            float force = Math.Clamp(now.Ship.BowSpeed / 7, .4f, 1.5f);
-            Leave(MarkKind.Slam, now.Ship.World(new(101, 11, 0)), force * .8f, new(now.Ship.Way.X, 0, now.Ship.Way.Y));
-            foreach (int s in new[] { -1, 1 }) Leave(MarkKind.Slam, now.Ship.World(new(84, 9, 13 * s)), force, new(now.Ship.Beam.X * s, 0, now.Ship.Beam.Y * s));
+            (now.BowAt, now.Bow, now.Green) = (now.Clock, Math.Clamp(now.Ship.BowSpeed / 7, .4f, 1.5f), false);
+            Leave(MarkKind.Slam, now.Ship.World(new(103, 11, 0)), now.Bow, new(now.Ship.Way.X, 0, now.Ship.Way.Y));
         }
         if (Before.Ship.BowDepth < 16 && now.Ship.BowDepth >= 16)
         {
             Emit(new("slam", "bow"));
             now.Shake = MathF.Max(now.Shake, .5f);
-            // The gale carries what the bow has thrown up over the whole ship. It reaches the windows a moment later.
-            if (now.SprayAt < now.Clock) (now.SprayAt, now.Spray) = (now.Clock + 105, Math.Clamp(.45f + now.Ship.BowSpeed * .07f, .5f, 1));
+            now.Green = true;
         }
-        // Water on the bridge windows: that spray, or what a spout tears up. The spout leaves enough to see it by.
+        int since = now.Clock - now.BowAt;
+        // The wave runs over the foredeck into the first stack.
+        if (now.Green && since == Front) Leave(MarkKind.Front, now.Ship.World(new(74, 14, 0)), now.Bow, new(now.Ship.Way.X, 0, now.Ship.Way.Y));
+        // Water on the bridge windows: what the gale carries there from the bow, or what a spout tears up. The spout leaves enough to see it by.
         float hit = Math.Clamp(MathF.Abs(swept) * .6f - .2f, 0, .4f);
-        if (now.Clock == now.SprayAt)
+        if (now.Green && since == Spray)
         {
-            hit = now.Spray;
+            hit = Math.Clamp(.45f + .4f * now.Bow, .5f, 1);
             if (!now.Walker.OnDeck) Emit(new("spray", "bow"));
         }
+        if (!now.Walker.OnDeck && hit > .05f && (hit >= .45f || now.Clock - now.SheetAt > 50)) (now.SheetAt, now.SheetPower) = (now.Clock, hit);
         now.Sheet = MathF.Max(now.Sheet - (now.Walker.OnDeck ? .55f : .30f) * Moment, now.Walker.OnDeck ? 0 : hit);
         // Waves that run into her sides climb them.
         var earlier = SeaOf(Before);
@@ -488,13 +492,19 @@ public sealed partial class ProjectGame : CommandGame
         ref var walker = ref now.Walker;
         var at = now.Ship.World(walker.Feet);
         float over = Sea.Height(new(at.X, at.Z), sea) - at.Y;
+        // The wave breaks over the rail a moment before it gets to the captain.
+        if (now.Clock - now.RailAt > 150 && MathF.Abs(walker.Feet.Z) > 12.6f && (WaveIn is > 0 and < .75f || over > -1.2f))
+        {
+            float s = MathF.Sign(walker.Feet.Z);
+            now.RailAt = now.Clock;
+            Leave(MarkKind.Rail, now.Ship.World(new(walker.Feet.X + 6, Plan.Deck - .5f, 16.4f * s)), 1, new(-now.Ship.Beam.X * s, 0, -now.Ship.Beam.Y * s));
+        }
         // Between the stacks the water has lost its force.
         bool sheltered = walker.Feet.X < -55 || MathF.Abs(walker.Feet.Z) < 12.6f;
         if (over < .25f || sheltered || walker.Down > .4f || now.Sheet > .35f) return;
         now.Sheet = 1;
+        (now.SheetAt, now.SheetPower) = (now.Clock, 1);
         now.Shake = MathF.Max(now.Shake, .7f);
-        for (int i = -2; i <= 2; i++) Leave(MarkKind.Rail, now.Ship.World(new(walker.Feet.X + 5 * i, Plan.Deck + .5f, walker.Feet.Z > 0 ? 15.6f : -15.6f)), .8f + .3f * Plan.Chance(now.Clock, i + 5),
-            new(now.Ship.Beam.X * (walker.Feet.Z > 0 ? -1 : 1), 0, now.Ship.Beam.Y * (walker.Feet.Z > 0 ? -1 : 1)));
         if (walker.Holding)
         {
             Emit(new("drenched", "captain"));

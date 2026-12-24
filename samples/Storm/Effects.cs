@@ -83,8 +83,9 @@ internal sealed class Effects
     private static readonly VisualEffect Fire = EffectLibrary.Fire(17, shadows: false).Brighten(Glow), Oil = EffectLibrary.Fire(9, shadows: false).Brighten(Glow), Smoke = EffectLibrary.Smoke(21, .05f);
     private readonly Mesh _bar = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = Models.Assets.Surface("glow").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new() { Fog = false }) };
     private readonly Mesh _spray = Models.Quad(Models.Assets.Surface("spray").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false }).With("billows", Ocean.Billows));
-    /// <summary>A burst of water that Art/spray.glsl draws: where, when, which way, half its length and its speed.</summary>
-    private readonly record struct Burst(Vector3 At, float Start, Vector2 Way, float Half, float Speed);
+    /// <summary>A burst of water that Art/spray.glsl draws: where, when, which way with its lean, its form and its speed.</summary>
+    private readonly record struct Burst(Vector3 At, float Start, Vector2 Way, float Form, float Speed);
+    private const float Bow = -1, Veil = -2;
     private readonly List<Burst> _bursts = [];
     private readonly Dictionary<int, ParticleEmitter> _drops = [];
     private readonly List<VisualEmitter> _fires = [];
@@ -127,7 +128,7 @@ internal sealed class Effects
             drops.Advance(Max(t, drops.Start));
             drops.Draw(scene);
         }
-        _bursts.RemoveAll(b => t - b.Start > 4.2f);
+        _bursts.RemoveAll(b => t - b.Start > 4.6f);
         foreach (var burst in _bursts) if (t > burst.Start) Water(scene, burst, eye, t - burst.Start);
         _impacts.Advance(t);
         lamps.AddRange(_impacts.Lights());
@@ -141,22 +142,31 @@ internal sealed class Effects
         uint seed = (uint)mark.Id * 13;
         var at = mark.At;
         var way = mark.Way;
-        // Drops, and the white water between them.
-        void Throw(float half, float fast, float drops)
+        // White water in the air, and heavy drops around it.
+        void Throw(float form, float lean, float fast, float drops, int count, float after = 0)
         {
-            _bursts.Add(new(at, start, new(way.X, way.Z), way == default ? 0 : half, fast));
-            _drops[mark.Id] = new(Drops with
+            _bursts.Add(new(at, start + after, new Vector2(way.X, way.Z) * lean, form, fast));
+            bool line = form > 0;
+            var across = line ? form : form < 0 ? 12 : 3;
+            _drops[mark.Id * 2 + (after > 0 ? 1 : 0)] = new(Drops with
             {
-                ShapeSize = way == default ? new(3, 1, 3) : new(half, 1, 2), Direction = Vector3.Normalize(new Vector3(0, 1, 0) + way * .5f), Speed = new(8 * fast, 28 * fast),
-                Size = new(.10f * drops, .40f * drops), Gravity = new(0, -9, 0)
-            }, seed, at, start) { Wind = wind };
+                Capacity = count, Bursts = [new(0, count * 2 / 5), new(.12f, count / 3), new(.3f, count / 4)],
+                ShapeSize = Abs(way.X) > Abs(way.Z) && line ? new(2, 1, across) : new(across, 1, line ? 2 : 9), Direction = Vector3.Normalize(new Vector3(0, 1, 0) + (line ? way * lean : default)), Spread = line ? .5f : .75f,
+                Stretch = drops < .4f ? .015f : .035f, Speed = new(8 * fast, 30 * fast), Size = new(.08f * drops, .34f * drops), Gravity = new(0, -9, 0)
+            }, seed, at, start + after) { Wind = wind };
         }
         switch (mark.Kind)
         {
-            case MarkKind.Slam: Throw(16, 1.10f + .55f * size, 1.2f); break;
-            case MarkKind.Splash: Throw(0, .95f, .8f); break;
-            case MarkKind.Hull: Throw(0, 1.05f, .8f); break;
-            case MarkKind.Rail: Throw(6, .40f * size, .45f); break;
+            case MarkKind.Slam:
+                Throw(Bow, .62f, 1.05f + .62f * size, 1.3f, 900);
+                // The gale tears the tops off and carries them to the bridge.
+                if (size > .55f) _bursts.Add(new(at + new Vector3(0, 6, 0), start + .35f, new(way.X, way.Z), Veil, Min(size, 1.3f)));
+                break;
+            case MarkKind.Front: Throw(15, .16f, .80f + .50f * size, 1.1f, 700); break;
+            case MarkKind.Side: Throw(13, .20f, .30f + .42f * size, .9f, 260); break;
+            case MarkKind.Splash: Throw(0, .3f, .90f, .8f, 420); break;
+            case MarkKind.Hull: Throw(0, .3f, 1, .8f, 420); break;
+            case MarkKind.Rail: Throw(20, .55f, .46f * size, .20f, 900); break;
             case MarkKind.Snap: _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Snap); break;
             case MarkKind.Bang: if (size > .45f) _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Sparks); break;
             case MarkKind.Blast: _impacts.Record(new((ulong)mark.Id, start, at, Vector3.UnitY, Seed: seed), Boom); break;
@@ -166,14 +176,14 @@ internal sealed class Effects
     /// <summary>One pane before the eye that just covers the burst.</summary>
     private void Water(Scene scene, in Burst burst, Vector3 eye, float age)
     {
-        float flown = (1 - Exp(-.34f * age)) / .34f + .02f, s = burst.Speed, reach = burst.Half * 1.1f + s * (6 + 13 * flown), blown = age * age / (1.2f + age);
-        var middle = burst.At + new Vector3(-5.5f, 0, 1.2f) * blown + new Vector3(0, 7 * s * flown - 1.76f * age * age, 0);
-        if (burst.Half > 0) middle += new Vector3(burst.Way.X, 0, burst.Way.Y) * (5 * s * flown);
+        float flown = (1 - Exp(-.30f * age)) / .30f + .03f, s = burst.Speed, blown = age * age / (1.3f + age) * .8f;
+        float reach = (burst.Form < 0 ? 30 : burst.Form * 1.15f + 1.5f * age) + s * (4 + 15 * flown);
+        var middle = burst.At + new Vector3(-9, 0, 2) * blown + new Vector3(0, 9 * s * flown - 2.2f * age * age, 0) + new Vector3(burst.Way.X, 0, burst.Way.Y) * (burst.Form < 0 ? -14 : 7 * s * flown);
         var to = middle - eye;
         float distance = to.Length();
         if (distance > 1500) return;
-        bool within = distance < reach * 1.25f;
-        float near = within ? .5f : distance - reach, half = within ? 4 : near * reach / Sqrt(distance * distance - reach * reach) * 1.02f;
+        bool within = burst.Form == Veil || distance < reach * 1.25f;
+        float near = within ? .25f : distance - reach, half = within ? .9f : near * reach / Sqrt(distance * distance - reach * reach) * 1.02f;
         var forward = distance > .01f ? to / distance : Vector3.UnitX;
         // Inside of the burst the pane has to face the view and not the burst.
         if (within) forward = _look;
@@ -182,7 +192,7 @@ internal sealed class Effects
         var place = eye + forward * near;
         float wide = half * 2;
         scene.Batches.Add(new(_spray, [new(new(right.X * wide, right.Y * wide, right.Z * wide, 0, up.X * wide, up.Y * wide, up.Z * wide, 0, forward.X, forward.Y, forward.Z, 0, place.X, place.Y, place.Z, 1),
-            new(burst.At, age))]) { Data = [new(burst.Way, burst.Half, burst.Speed)], Passes = RenderPass.Transparent });
+            new(burst.At, age))]) { Data = [new(burst.Way, burst.Form, burst.Speed)], Passes = RenderPass.Transparent });
     }
 
     /// <summary>The fire as the sea and the clouds see it: a place, and how bright it is.</summary>

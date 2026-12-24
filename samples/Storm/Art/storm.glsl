@@ -95,12 +95,15 @@ void unlit(inout Unlit u, SurfaceInput i) {
             float h = clamp((p.y - 420.) / 900., 0., 1.);
             vec3 lit = mix(vec3(.050, .063, .069), vec3(.0085, .0112, .0128), mood.x) * (.55 + 1.6 * h);
             lit += dawn.rgb * side * (.30 * smoothstep(-.2, 1., ahead) + .03) * (1.25 - h) * (.10 + .9 * smoothstep(900., 11000., at));
+            float flash = 0.;
             for (int b = 0; b < 2; b++) {
                 vec4 s = b == 0 ? bolt : bolt2;
                 if (s.w <= 0.) continue;
                 float r = length((p - s.xyz) * vec3(1., 1.5, 1.));
-                lit += s.w * vec3(.60, .72, 1.) * (1.7 * exp(-r / 210.) + .22 * exp(-r / 800.)) * (.35 + .65 * exp(-dense * 1.5));
+                flash += s.w * (1.7 * exp(-r / 210.) + .22 * exp(-r / 800.));
             }
+            // An eye closes a little in the light of a close one, so its clouds keep their shape.
+            lit += vec3(.60, .72, 1.) * flash / (1. + 2.4 * flash) * (.10 + .90 * exp(-dense * 2.2)) * (.45 + 1.1 * h);
             if (fire.w > 0.) lit += vec3(1., .36, .085) * fire.w * .075 * exp(-length((p - fire.xyz) * vec3(1., .7, 1.)) / 420.) * (1.2 - h);
             float fogged = 1. - exp(-at * .00011 * (1. + mood.y));
             lit = mix(lit, behind, fogged * .85);
@@ -177,6 +180,12 @@ void unlit(inout Unlit u, SurfaceInput i) {
     float thick = smoothstep(.5, 1.15, cover);
     white *= .34 + .66 * max(thick, white * white * .6);
     white = clamp(max(white, smoothstep(.9, 1.25, cover) * (.82 + .18 * fd.g)), 0., 1.);
+    // Close to the eye foam is made of threads and bubbles, and water shows between them.
+    float close = 1. - smoothstep(5., 26., dist);
+    if (close > 0.) {
+        float threads = texture(foam, turned(rest, 1.9) / 2.1 + .02 * slope).r * .55 + texture(foam, turned(rest, .3) / .62).g * .45;
+        white *= 1. - close * .85 * smoothstep(.68, .22, threads);
+    }
 
     // Water
     vec3 r = reflect(-v, fine);

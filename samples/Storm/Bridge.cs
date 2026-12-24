@@ -7,10 +7,11 @@ namespace MantisProject;
 
 /// <summary>What the instruments and windows of the bridge show.</summary>
 /// <param name="Power">1 with power, 0 in the dark.</param>
-/// <param name="Sheet">How much of a wave runs down the windows.</param>
+/// <param name="Sheet">How hard water hit the windows.</param>
+/// <param name="Since">Seconds since it did.</param>
 /// <param name="Danger">Bearing of a wave to watch, from the bow to starboard, or NaN.</param>
 internal readonly record struct Panel(float Speed, float Rudder, float Order, float Engine, float Heel, float Trim, float Wind, float Turning,
-    float Power, float Rain, float Sheet, float Danger, Vector2 Place, Vector2 Way, float Time);
+    float Power, float Rain, float Sheet, float Since, float Danger, Vector2 Place, Vector2 Way, float Time);
 
 /// <summary>The room behind the windows: Art/bridge.py with its moving parts, instruments and wet glass.</summary>
 internal sealed class Bridge
@@ -35,6 +36,7 @@ internal sealed class Bridge
             return Models.With(part.Mesh, Models.Assets.Surface(surface).CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), state));
         }
         _glass = Take("glass", "glass", new() { Blend = MaterialBlend.Premultiplied, DepthWrite = false, Cull = MaterialCull.None, Fog = false, Order = 5 });
+        _glass = Models.With(_glass, _glass.Shading!.With("foam", Ocean.Foam));
         _radar = Take("radar", "radar");
         _radar = Models.With(_radar, _radar.Shading!.With("echo", new TextureMap(_echo.Picture, WrapS: 33071, WrapT: 33071, MinFilter: 9729)));
         _chart = Take("chart", "chart");
@@ -126,7 +128,7 @@ internal sealed class Bridge
         Lit(_chart, Identity, new(0, 0, 0, power), map);
         Lit(_conning, Identity, new(panel.Speed, panel.Rudder, 0, power), map);
         Lit(_night, Identity, new(.75f * power + .02f));
-        Lit(_glass, Identity, new(panel.Rain, power > 0 ? Stroke : 0, panel.Sheet, 0), new(.05f * power, .008f * power, .003f * power, 0), RenderPass.Transparent);
+        Lit(_glass, Identity, new(panel.Rain, power > 0 ? Stroke : 0, panel.Sheet, 0), new(.05f * power, .008f * power, .003f * power, panel.Since), RenderPass.Transparent);
     }
 }
 

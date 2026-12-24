@@ -1,9 +1,10 @@
 // A window of the bridge in the rain. Drops bend what lies behind them. The wipers of the middle windows push them
-// aside, and new ones land until the next stroke. After a wave has hit the ship, water runs down in a sheet.
+// aside, and new ones land until the next stroke. When the sea hits the glass it bursts white, runs down as a thick
+// film that bends the view, and tears into streams.
 //
 // UV spans one pane. The color of the vertices holds the pane's number and whether it has a wiper.
-// Instance: how hard it rains, seconds for a stroke there and back (0 for off), how much of a sheet runs, a crack.
-// Data: the light of the room, and 1 when the pane is the eye of somebody who stands in the rain.
+// Instance: how hard it rains, seconds for a stroke there and back (0 for off), how hard the sea hit, a crack.
+// Data: the light of the room, and the seconds since the sea hit. The pane that is the eye of somebody on deck adds 100.
 vec2 rand2(vec2 p) { return vec2(hash21(p), hash21(p + 71.7)); }
 
 // How much water stands on the glass at a place: its height, and how much of the place is a drop. fresh is the seconds
@@ -63,9 +64,41 @@ vec2 standing(vec2 p, float t, float fresh, float pane, float rain, bool eye) {
     return eye ? blurred(p, t, rain) : water(p, t, fresh, pane, rain);
 }
 
+// Where on the glass the sea lands: heavy gouts, each with a rim that runs outward and rays. 1 is solid white.
+float gouts(vec2 p, float age, float pane, float size) {
+    float white = 0.;
+    for (int k = 0; k < 4; k++) {
+        vec2 r = rand2(vec2(pane * 3.1 + float(k), 5.7)), q = p / size - vec2(1.74, 1.88) * (vec2(.05) + .9 * r);
+        float late = .11 * float(k) * r.x, since = age - late;
+        if (since <= 0.) continue;
+        float turn = atan(q.y, q.x), far = length(q * vec2(1., since > .12 ? .8 : 1.));
+        float ray = noise2(vec2(turn * 5.1 + r.y * 40., 3. + float(k))) * .55 + noise2(vec2(turn * 16. + r.x * 20., 7.)) * .45;
+        float reach = (.26 + .62 * ray) * (1. - exp(-since * 11.)) * (1.1 - .5 * r.x);
+        white = max(white, smoothstep(reach, reach * .55, far) * exp(-since * 3.4));
+        // Drops fly along the rays.
+        float bead = noise2(vec2(turn * 23., far * 14. - since * 26.));
+        white = max(white, smoothstep(.72, .86, bead) * smoothstep(reach * 1.9, reach, far) * exp(-since * 6.));
+    }
+    return white;
+}
+
+// The film that runs down after that: how thick it is. The streaks of the foam picture run along its first axis.
+float film(vec2 p, float age, float pane) {
+    // It falls fast at first and clings later.
+    float fallen = 2.9 * age / (1. + .42 * age);
+    vec2 q = vec2(p.y + fallen, p.x + .04 * sin(p.y * 4.3 + pane * 2.));
+    float broad = texture(foam, q * vec2(.13, .26) + pane * .37).a, rope = texture(foam, q * vec2(.060, .17) + pane * .21).b, fine = texture(foam, q * vec2(.36, .80) + .3).a;
+    // Streams stay in their beds while the film between them drains.
+    float bed = texture(foam, vec2(p.y * .045 + .02 * age, p.x * .13 + .012 * sin(p.y * 3.1 + pane) + pane * .43)).b;
+    float need = smoothstep(.1, 2.3, age);
+    float sum = mix(broad * .56 + rope * .24 + fine * .20, bed * .70 + rope * .14 + fine * .16, smoothstep(.3, 1.8, age));
+    return max(sum - mix(-.30, .92, need) - .10 * smoothstep(.6, 1.9, p.y) * need, 0.);
+}
+
 void unlit(inout Unlit u, SurfaceInput i) {
     const vec2 SIZE = vec2(1.74, 1.88);
-    vec2 p = i.uv * SIZE;
+    bool eye = i.data.w > 99.;
+    vec2 p = i.uv * (eye ? vec2(2.4) : SIZE);
     float t = i.time, pane = floor(i.color.r * 32. + .5), fresh = 30.;
     float smear = 0.;
     if (i.color.g > .5 && i.instance.y > 0.) {
@@ -75,28 +108,49 @@ void unlit(inout Unlit u, SurfaceInput i) {
         smear = exp(-fresh * 7.) * (.35 + .65 * noise2(vec2(i.uv.y * 90., 3.)));
     }
     const float E = .0016;
-    bool eye = i.data.w > .5;
+    float age = eye ? i.data.w - 100. : i.data.w, power = i.instance.z;
     vec2 here = standing(p, t, fresh, pane, i.instance.x, eye);
     float hx = standing(p + vec2(E, 0.), t, fresh, pane, i.instance.x, eye).x, hy = standing(p + vec2(0., E), t, fresh, pane, i.instance.x, eye).x;
     vec2 bend = vec2(hx - here.x, hy - here.x) / E;
     float drop = here.y;
-    // A sheet of water after a hit: thick folds that run down.
-    float sheet = i.instance.z * smoothstep(0., .35, fresh + .05);
-    vec2 fold = vec2(p.x * 3.1 + .35 * sin(p.y * 2.7 + t), p.y * .75 - t * 1.35);
-    float s0 = noise2(fold * 2.1) + .5 * noise2(fold * vec2(6.3, 4.1)), s1 = noise2((fold + vec2(.03, 0.)) * 2.1) + .5 * noise2((fold + vec2(.03, 0.)) * vec2(6.3, 4.1));
-    float s2 = noise2((fold + vec2(0., .03)) * 2.1) + .5 * noise2((fold + vec2(0., .03)) * vec2(6.3, 4.1));
-    bend = bend * 1.0 + vec2(s1 - s0, s2 - s0) * 5. * sheet + vec2(0., .15) * smear * (noise2(vec2(p.y * 160., 1.)) - .5);
-    float cover = clamp(max(max(drop, sheet * .95), smear * .5), 0., 1.);
+    // The sea on the glass. For the eye it is one big pane.
+    float sheet = 0., white = 0.;
+    if (power > .01) {
+        const float F = .014;
+        float size = eye ? .62 : 1.;
+        vec2 g = p * size;
+        float gone = age * (eye ? 1.35 : 1.) + (1. - power) * .9;
+        float thick = film(g, gone, pane), side = film(g + vec2(F, 0.), gone, pane), over = film(g + vec2(0., F), gone, pane);
+        // A blade clears more and more of it.
+        float wiped = eye ? 1. : smoothstep(0., .12 + .55 * age, fresh);
+        sheet = smoothstep(.0, .05, thick) * wiped;
+        vec2 lean = vec2(side - thick, over - thick) / F;
+        bend = mix(bend, vec2(0.), sheet) + lean * (eye ? .85 : .55) * sheet;
+        // White water: the blow itself, then froth that the film carries down in ropes.
+        vec2 q = vec2(g.x, g.y + 3.1 * gone / (1. + .42 * gone));
+        float froth = texture(foam, q.yx * vec2(.34, .80) + pane * .17).r * .5 + texture(foam, q.yx * vec2(1.1, 2.1) + .4).r * .3 + texture(foam, q.yx * vec2(2.9, 4.3)).g * .2;
+        float whole = eye ? smoothstep(.42, .06, age) * (.55 + .6 * texture(foam, g * vec2(.21, .17) + age * .3).a) : smoothstep(.34, .0, age) * .8;
+        white = max(gouts(g, age, pane, size) * power, max(whole * power, smoothstep(.56 + .26 * smoothstep(0., 1.8, gone), .98, froth + .36 * exp(-gone * 2.4)) * sheet * exp(-gone * .8)));
+        white *= .40 + .85 * froth;
+    }
+    bend += vec2(0., .15) * smear * (noise2(vec2(p.y * 160., 1.)) - .5);
+    float cover = clamp(max(max(drop, sheet), max(smear * .5, white)), 0., 1.);
 
     vec2 look = i.screen + vec2(-bend.x, bend.y) * vec2(.05, .08);
     vec3 behind = sceneColor(clamp(look, vec2(.002), vec2(.998)));
+    if (sheet > .01) {
+        // Thick water blurs what is behind it.
+        vec2 wide = vec2(.004, .010) * sheet * (eye ? 2.6 : 1.);
+        behind = behind * .4 + .15 * (sceneColor(clamp(look + wide, vec2(.002), vec2(.998))) + sceneColor(clamp(look - wide, vec2(.002), vec2(.998)))
+            + sceneColor(clamp(look + wide * vec2(-1., 1.), vec2(.002), vec2(.998))) + sceneColor(clamp(look + wide * vec2(1., -1.), vec2(.002), vec2(.998))));
+    }
     // The upper rim of a drop is dark and the lower one bright, because a drop turns the picture upside down.
     float rim = clamp(-bend.y * .35, -.5, 1.);
-    vec3 c = behind * (1. - .06 * drop * clamp(length(bend), 0., 1.)) + behind * rim * .3 * drop + vec3(.012, .015, .016) * (drop * .5 + sheet * .9);
+    vec3 c = behind * (1. - .06 * drop * clamp(length(bend), 0., 1.)) + behind * rim * .3 * max(drop, sheet) + vec3(.012, .015, .016) * (drop * .5 + sheet * .35);
+    // Lamps outside, or the torch, light the white water.
+    vec3 lit = vec3(.030, .037, .040) + flood.x * vec3(1., .88, .70) * 1.1 + flood.y * vec3(.30, .30, .28) + (bolt.w + bolt2.w) * vec3(.62, .74, 1.) * .11;
+    c = mix(c, lit, clamp(white, 0., 1.));
     float a = cover;
-    // White water in the sheet.
-    float froth = sheet * smoothstep(.95, 1.3, s0);
-    c += froth * vec3(.05, .058, .06);
     // Glass on its own: a breath of grime at the edges, and the lamps of the room mirrored in it.
     float edge = min(min(i.uv.x, 1. - i.uv.x) * SIZE.x, min(i.uv.y, 1. - i.uv.y) * SIZE.y);
     float grime = eye ? 0. : .10 * exp(-edge / .05) + .015 * noise2(p * 5.);

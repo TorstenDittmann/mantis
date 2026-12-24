@@ -81,17 +81,25 @@ void vertex(inout Vertex v, VertexInput i) {
     if (hulltop.w > 0. && side > 0. && aboard.x > -103. && aboard.x < 101.) {
         float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * smoothstep(76.2, 77.2, aboard.x);
         float over = v.position.y - deck;
-        float run = clamp(over, 0., 3.5) * exp(-side * (aboard.x > 77. ? .12 : .42));
-        v.position.y = min(v.position.y, deck + mix(-2.5, run, smoothstep(.2, 1.1, over)));
+        float run = clamp(over, 0., 3.5) * exp(-side * (aboard.x > 77. ? .10 : .75));
+        // What a wave leaves in the walkway beside the captain slops about and drains.
+        float place = (aboard.x - wash.x) / 24., film = wash.z * exp(-place * place) * smoothstep(11.2, 12.4, aboard.y * wash.y) * (.80 + .20 * sin(aboard.x * .9 - i.time * 3.1) + .12 * sin(aboard.x * 2.3 + aboard.y * 1.9 + i.time * 4.3));
+        float stand = max(mix(-2.5, run, smoothstep(.2, 1.1, over)), film > .03 ? film : -2.5);
+        v.position.y = film > .03 ? deck + stand : min(v.position.y, deck + stand);
         v.normal = mix(vec3(0., 1., 0.), normalize(v.normal), .3);
-        if (over > 0.) broken = max(broken, .46);
+        broken = max(broken, over > 0. ? .62 : film > .03 ? .24 + .16 * sin(aboard.x * 1.7 + i.time * 2.) : 0.);
     }
     if (hulltop.w > 0.) {
         // White water along the hull, torn up by the bow, and the wake that she leaves.
         float astern = -100. - aboard.x, wide = 13. + .10 * max(astern, 0.);
         float along = smoothstep(-108., -90., aboard.x) * smoothstep(112., 96., aboard.x) * exp(min(side, 0.) / (3. + 4. * bow)) * step(side, .5);
         float wake = smoothstep(-6., 8., astern) * exp(-max(astern, 0.) / 170.) * exp(-aboard.y * aboard.y / (wide * wide));
-        broken = max(broken, max(.52 * along, .55 * wake) * calm);
+        // It comes in heaves, where the waves run up her side.
+        float heave = .72 + .28 * sin(aboard.x * .11 - i.time * 1.3) * sin(aboard.x * .037 + i.time * .7);
+        // A wave that stands over the rail is white where it breaks on it.
+        float rail = v.position.y - hulltop.x - hulltop.y * aboard.x - hulltop.z * aboard.y;
+        broken = max(broken, .95 * smoothstep(-1.2, .8, rail) * smoothstep(-7., -.5, side) * step(side, .5) * smoothstep(-104., -96., aboard.x) * smoothstep(104., 98., aboard.x));
+        broken = max(broken, max(.80 * along * heave, .62 * wake) * calm);
     }
     v.color = vec4(broken, moved);
 }

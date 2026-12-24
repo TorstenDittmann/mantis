@@ -93,6 +93,12 @@
       0,
       0,
       0
+    ],
+    "wash": [
+      0,
+      1,
+      0,
+      0
     ]
   },
   "surfaces": {
@@ -126,7 +132,10 @@
     },
     "glass": {
       "source": "glass.glsl",
-      "lighting": "unlit"
+      "lighting": "unlit",
+      "textures": {
+        "foam": "2d"
+      }
     },
     "glow": {
       "source": "glow.glsl",
