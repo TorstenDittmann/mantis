@@ -17,7 +17,7 @@ internal sealed record Jotting(string Text, string? Sketch = null, float Haste =
         ["south:camp"] = new("Mast is up. Arkham hears us."),
 
         ["night:haul"] = new("Three still to bring in. The dogs go wide around the sledge. One arm had come loose from its lashing. I know I tied it.", "sledge"),
-        ["night:table"] = new("He's broken the saw on it. Hide like a boot, and under that five of everything. It drips on my feet. Lake says that's the stove."),
+        ["night:table"] = new("He's broken the saw on it. Hide like a boot, and under that five of everything. Put my hand on it to steady it. Lake says that's the stove."),
         ["night:walls"] = new("Wind came down off the mountains all at once. Snow walls, dogs first. They sit in a row and look at the tent with the eight in it. Not one of them barks.", null, .3f),
         ["night:walls?night.counted"] = new("Counted them between the blocks. Eight, and they never lie the same way twice. Last time it was seven.", null, .45f),
         ["night:storm"] = new("Lake's asleep. Can't hear the dogs. Going over to see the ei", null, .8f),
@@ -26,7 +26,7 @@ internal sealed record Jotting(string Text, string? Sketch = null, float Haste =
         ["pass:gap"] = new("The caves pipe. He says it's Gedney's tune. I told him to fly the plane. It is Gedney's tune.", null, .55f),
         ["pass:city"] = new("It is not a mirage", null, .35f),
 
-        ["chase:four"] = new("Four more. That makes eight. Not one has a head. They were not cut.", null, .3f),
+        ["chase:four"] = new("The other four. I had been afraid of them for nineteen hours. It was not a knife that did this.", null, .3f),
         ["chase:run"] = new("it is not hurt", null, 1),
         ["chase:signs"] = new("five points, ours\nround ones go down", "star", .9f),
         ["chase:birds"] = new("no light", null, 1),
