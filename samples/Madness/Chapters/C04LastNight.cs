@@ -11,7 +11,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
 
     public override Beat[] Beats { get; } =
     [
-        new("haul", new(-150, 0, -228), 2.6f, Drag, "night.hauled"),
+        new("haul", Plan.Trail[0], .35f, Drag, "night.hauled"),
         new("table", new(-13, 0, -13), 0, Knife, "night.cut"),
         new("walls", new(20, 0, -2), 2, Build, "night.walls"),
         new("rope", new(1, 0, -14), 1.6f, Line, "night.silent"),
@@ -21,11 +21,11 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
     public override void Set(World world)
     {
         world.Bring(new Person("lake", world.Level.On(-13, -21.6f), 3)); world.Bring(new Person("atwood", world.Level.On(-16, -20), 1)); world.Bring(new Person("moulton", world.Level.On(28, 8), 2)); world.Bring(new Person("carroll", world.Level.On(30, 20)));
-        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(-152, -226), 2.6f)); else for (int i = 0; i < 8; i++) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
+        bool walled = world.Facts.Contains("night.walls"); for (int i = 0; i < 9; i++) if (!world.Facts.Contains("night.silent")) world.Bring(new Dog(i == 0 && world.Facts.Contains("night.hauled") ? "juno" : $"dog-{i}", world.Level.On(31 + i % 3 * 2.4f, 11 + i / 3 * 2.4f), i).Act("growl")); if (!world.Facts.Contains("night.hauled")) world.Bring(new Dog("juno", world.Level.On(Plan.Trail[0].X - 2, Plan.Trail[0].Z + 2), .35f)); else for (int i = 0; i < 8; i++) if (i != 4 || !world.Facts.Contains("night.seven")) world.Bring(new OldOne($"old-{i}", world.Level.On(-26 - i % 4 * 2.2f, -26 - i / 4 * 3)).Act("frozen"));
     }
     private static IEnumerable<Func<bool>> Drag(World w)
     {
-        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Poles.Reverse().Append(new Vector3(-22, 0, -20)).Select(p => w.Level.On(p.X, p.Z)).ToArray();
+        w.Bring(new OldOne("load", w.Hero.Feet).Act("lying")); w.Speak(Lines04.Dogs); var way = Plan.Trail[1..].Select(p => w.Level.On(p.X, p.Z)).ToArray();
         w.Aim("Bring the last of them to the camp, and let no dog near it", way[^1]); w.Be(new LastLoad(way)); yield return w.After(24); w.Speak(Lines04.Heavy); yield return w.Walking();
     }
     private static IEnumerable<Func<bool>> Knife(World w)

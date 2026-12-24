@@ -17,6 +17,8 @@ internal static class Plan
     public static Vector3 Plane(int i) => new(-10 + i * 18, 0, 48);
     /// <summary>The way to the boring is marked with poles.</summary>
     public static readonly Vector3[] Poles = [.. Enumerable.Range(1, 11).Select(i => new Vector3(-24 - i * 11.6f, 0, -22 - i * 18.4f))];
+    /// <summary>The way of the last sledge in chapter 4: around the broken ice, from the south, so that whoever pulls has the mountains before him all the way.</summary>
+    public static readonly Vector3[] Trail = [.. Enumerable.Range(0, 8).Select(i => new Vector3(-104 + i * 8.6f, 0, 184 - i * 23)), new(-36, 0, 3), new(-27, 0, -9.5f), new(-22, 0, -20)];
     /// <summary>Six graves behind the camp.</summary>
     public static Vector3 Grave(int i) => new(-40 - i % 3 * 5, 0, -34 - i / 3 * 6);
 }

@@ -14,7 +14,7 @@ internal sealed class Works
     public const int Blocks = 3; public const string Text = "Build walls before the storm is here: the dogs, the tents, the planes";
     private sealed class Site(WallPlan plan, Vector3 quarry) { public WallPlan Plan { get; } = plan; public Vector3 Quarry { get; } = quarry; public int Laid; public Vector3[] Spots = []; }
     private static readonly (int At, int Needs)[] Gusts = [(34, 1), (70, 2), (108, 3), (145, 3)];
-    private readonly World _world; private readonly CampGround _camp; private readonly Site[] _sites; private readonly Being[] _men; private readonly Air _calm; private int _tick, _gust, _site, _help, _loose = -1; private bool _carries, _loosed;
+    private readonly World _world; private readonly CampGround _camp; private readonly Site[] _sites; private readonly Being[] _men; private readonly Air _calm; private int _tick, _gust, _site, _help, _loose = -1, _change, _due, _stare; private bool _carries, _loosed;
 
     public bool Carries => _carries;
     /// <summary>Seconds until the storm is here.</summary>
@@ -28,7 +28,7 @@ internal sealed class Works
         {
             string name = site.Plan.Name; var path = site.Plan.Path; site.Spots = name == "dogs" ? [path[6], path[7], path[9], path[11]] : path[1..^1]; int n = 0;
             world.Level.Add(new Handle($"cut-{name}", world.Level.On(site.Quarry.X, site.Quarry.Z) + new Vector3(0, .35f, 0), "Cut a block of snow", w => { _carries = true; w.Say("saw", site.Quarry, Vector3.UnitY, 1, "hero", "snow"); Next(); }) { Hold = .8f, Again = true, Reach = 2.6f, Grip = "strike", When = _ => !_carries });
-            foreach (var spot in site.Spots) world.Level.Add(new Handle($"set-{name}-{n++}", world.Level.On(spot.X, spot.Z) + new Vector3(0, .5f + .38f * _camp.Courses(name), 0), "Set the block", w => { _carries = false; Lay(site, "hero"); Next(); }) { Hold = .35f, Again = true, Reach = 2.6f, Grip = "take", When = _ => _carries && _camp.Courses(name) < WallPlan.Most });
+            foreach (var spot in site.Spots) world.Level.Add(new Handle($"set-{name}-{n++}", world.Level.On(spot.X, spot.Z) + new Vector3(0, .5f + .38f * _camp.Courses(name), 0), "Set the block", w => { _carries = false; _due++; Lay(site, "hero"); Next(); }) { Hold = .35f, Again = true, Reach = 2.6f, Grip = "take", When = _ => _carries && _camp.Courses(name) < WallPlan.Most });
         }
         Go(0); Next();
     }
@@ -44,6 +44,7 @@ internal sealed class Works
     /// <summary>One tick. Returns true when the storm is here.</summary>
     public bool Tick()
     {
+        Row();
         _tick++; if (_help > 0 && --_help == 0) { if (_men.Length > 0 && Flat(_men[0].Feet - _sites[_site].Quarry) < 14) Lay(_sites[_site], "moulton"); }
         if (_gust < Gusts.Length)
         {
@@ -60,6 +61,21 @@ internal sealed class Works
         }
         if (_loose > 0 && --_loose == 0) { _world.Know("night.uncovered"); _world.Say("flap", Cloth, default, 1, "tarpaulin", "cloth"); _world.Level.Handles.RemoveAll(h => h.Id == "tarpaulin"); Next(); }
         return _tick > 150 * 60;
+    }
+
+    // Eight stand behind the tent. For each block that the player has set the row is a little different, but only ever while nobody looks. Nobody says so.
+    // Which one, how far it turns, how far it walks toward the tents. The last one is not there any more.
+    private static readonly (int Who, float Turn, float Nearer)[] Changes = [(2, .9f, 0), (5, .5f, 1.3f), (6, -.8f, 0), (3, .3f, 1.6f), (0, 1.1f, 0), (7, -.6f, 2.2f), (5, .4f, 1.1f), (4, 0, 0)];
+    /// <summary>How often the player has looked at the row after it changed.</summary>
+    public int Counted { get; private set; }
+    private void Row()
+    {
+        var hero = _world.Hero; var row = _world.Level.On(Plan.Specimen(2).X, Plan.Specimen(5).Z) + new Vector3(0, 1, 0); var way = row - hero.Eye; float far = Length(way), seen = Dot(way, hero.Forward) / MathF.Max(.1f, far);
+        if (seen > .9f && far < 26) { if (_stare++ == 25 && _change > Counted) Counted++; return; }
+        _stare = 0; if (seen > .45f && far < 60 || _change >= Changes.Length) return; bool last = _change == Changes.Length - 1; if (!(last ? Left < 22 : _due > _change)) return;
+        var (who, turn, nearer) = Changes[_change++]; if (_world.Find<OldOne>($"old-{who}") is not { } old) return;
+        if (last) { _world.Beings.Remove(old); _world.Know("night.seven"); if (Counted < 3) _world.Say("howl", _world.Level.On(Plan.Corral.X, Plan.Corral.Z), default, 1, "juno"); return; }
+        var to = Plan.Lab - old.Feet; to.Y = 0; var at = old.Feet + Scale(to, nearer / MathF.Max(1, Length(to))); old.Put(_world.Level.On(at.X, at.Z), (float)old.Turned + turn);
     }
 
     private Vector3 Cloth { get { var a = Plan.Specimen(1); return _world.Level.On(a.X + 1.1f, a.Z + 1.8f) + new Vector3(0, .9f, 0); } }
@@ -79,5 +95,5 @@ internal sealed class Works
     private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
 
     /// <summary>Remember how high they stand.</summary>
-    public void End() { foreach (var site in _sites) { _world.Know($"walls.{site.Plan.Name}.{_camp.Courses(site.Plan.Name)}"); } _world.Level.Handles.RemoveAll(h => h.Id.StartsWith("cut-") || h.Id.StartsWith("set-") || h.Id == "tarpaulin"); foreach (var man in _men) man.Act(null); }
+    public void End() { if (Counted >= 3) _world.Know("night.counted"); foreach (var site in _sites) { _world.Know($"walls.{site.Plan.Name}.{_camp.Courses(site.Plan.Name)}"); } _world.Level.Handles.RemoveAll(h => h.Id.StartsWith("cut-") || h.Id.StartsWith("set-") || h.Id == "tarpaulin"); foreach (var man in _men) man.Act(null); }
 }

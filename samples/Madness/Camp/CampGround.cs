@@ -22,7 +22,7 @@ internal sealed class CampGround : Place
 
     public override void Lay(World world, Level level)
     {
-        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(Range.Height, new(-80, -120), 520, 2, (_, _) => Stuff.Packed);
+        _level = level; _after = world.Facts.Contains("night.over"); _night = world.Facts.Contains("cave.found"); level.Land(Range.Height, new(-80, -70), 620, 2, (_, _) => Stuff.Packed);
         foreach (var tent in TentPlan.All) LayTent(level, tent);
         if (_after) { foreach (string gone in (string[])["mess-a0", "mess-a1", "mess-b2", "mess-e", "wireless-e"]) Set(gone, Cloth.Torn); foreach (string gone in (string[])["mess-a2", "mess-b1", "mess-w"]) Set(gone, Cloth.Gone); }
         for (int i = 0; i < 4; i++) { var at = On(Plan.Bunks[i]); if (!Flat(i)) level.Solid(Solid.Cone(1.72f, .16f, 2.7f, 4).Collider(), at + new Vector3(0, 1.35f, 0), Exact.Turn(Vector3.UnitY, Math.PI / 4), Stuff.Cloth); }
@@ -213,7 +213,7 @@ internal sealed class CampGround : Place
 
     private Maker Signs()
     {
-        var m = new Maker(); foreach (var pole in Plan.Poles) { var at = On(pole); if (_after && Maker.Hash((int)pole.X, 3) < .3f) { m.Beam(Finish.Timber, at + new Vector3(0, .05f, 0), at + new Vector3(.8f, .12f, 1.7f), .035f, .035f, Pole); continue; } m.Beam(Finish.Timber, at - new Vector3(0, .3f, 0), at + new Vector3(.05f, 2.1f, .03f), .035f, .035f, Pole).Sheet(Finish.Tarp, (u, v) => at + new Vector3(.05f + u * .1f, 2.05f - v * .24f * (1 - u * .3f), .03f + u * .42f), new(.45f, .25f), 8, 5, Maker.Tone(0x9c2a20), (u, v) => u * 2.2f); }
+        var m = new Maker(); foreach (var pole in _night && !_after ? Plan.Poles.Concat(Plan.Trail[..^3]) : Plan.Poles) { var at = On(pole); if (_after && Maker.Hash((int)pole.X, 3) < .3f) { m.Beam(Finish.Timber, at + new Vector3(0, .05f, 0), at + new Vector3(.8f, .12f, 1.7f), .035f, .035f, Pole); continue; } m.Beam(Finish.Timber, at - new Vector3(0, .3f, 0), at + new Vector3(.05f, 2.1f, .03f), .035f, .035f, Pole).Sheet(Finish.Tarp, (u, v) => at + new Vector3(.05f + u * .1f, 2.05f - v * .24f * (1 - u * .3f), .03f + u * .42f), new(.45f, .25f), 8, 5, Maker.Tone(0x9c2a20), (u, v) => u * 2.2f); }
         // The mast of the wireless, with its wire to the mess tent.
         var foot = On(Plan.Wireless) + new Vector3(-2.4f, 0, .4f); var head = foot + new Vector3(0, 8.5f, 0); m.Beam(Finish.Timber, foot - new Vector3(0, .4f, 0), head, .1f, .1f, Pole).Rope(head - new Vector3(0, .3f, 0), On(Plan.Mess) + new Vector3(4.6f, TentPlan.Ridge + .4f, 0), .9f, .006f, 0x302820); foreach (var way in (ReadOnlySpan<Vector3>)[new(-3, 0, 2), new(3, 0, 3), new(0, 0, -4)]) m.Rope(head - new Vector3(0, 1, 0), foot + way, .1f, .008f);
         return m;

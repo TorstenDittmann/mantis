@@ -39,7 +39,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
 
     public override void Begin(World world)
     {
-        _at = _before = world.Level.Floor(world.Hero.Feet); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = _heading; world.Hero.Yaw = _heading; _whole = Left(); _ride = _at.Y;
+        _at = _before = world.Level.Floor(world.Hero.Feet); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = _heading; world.Hero.Yaw = _heading; _whole = Left(); _at = _before = world.Level.Floor(_at + Scale(Ahead, 1.9f), 3, 8); _ride = _at.Y; world.Hero.Eye = _at - Scale(Ahead, 1.9f) + new Vector3(0, 1.72f, 0); world.Find<OldOne>("load")?.Put(Load - new Vector3(0, .06f, 0), _heading);
         // Hard ridges of ice lie across the straight way, a little to one side each time.
         var from = _at; int n = 0; foreach (var to in way) { var step = to - from; float far = Flat(step); var side = new Vector3(-step.Z / far, 0, step.X / far); if (n > 0 && n < way.Length - 1) foreach (float t in (ReadOnlySpan<float>)[.3f, .8f]) { float off = ((n * 7 + (t > .5f ? 3 : 0)) % 5 - 2) * .75f; var at = world.Level.Floor(from + Scale(step, t) + Scale(side, off), 4, 8); _ice.Add(at); } from = to; n++; }
         foreach (var at in _ice) world.Level.Solid([RigidShape.Sphere(1.0f)], at - new Vector3(0, .55f, 0), null, Stuff.Ice);
