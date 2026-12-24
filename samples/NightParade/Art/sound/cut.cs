@@ -1,6 +1,6 @@
 #!/usr/bin/env dotnet
 // Cut the recordings of the hunt out of their sources. Needs ffmpeg.
-// Usage: dotnet run samples/NightParade/Art/sound.cs -- RECORDINGS OATHBREAKER
+// Usage: dotnet run samples/NightParade/Art/sound/cut.cs -- RECORDINGS OATHBREAKER
 //   RECORDINGS   a folder with the files that ASSETS.md names, as downloaded, spaces turned into underscores
 //   OATHBREAKER  the folder that samples/Oathbreaker/Art/sound/foundry.cs fills
 #:property PublishAot=false
@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-string home = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..")), samples = Path.GetFullPath(Path.Combine(home, "..")), folder = Path.Combine(home, "Assets", "Sounds");
+string art = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Here())!, "..")), samples = Path.GetFullPath(Path.Combine(art, "..", "..")), folder = Path.Combine(art, "sound", "ogg");
 string raw = args[0], made = args[1];
 Directory.CreateDirectory(folder);
 foreach (string old in Directory.GetFiles(folder, "*.ogg")) File.Delete(old);
@@ -49,8 +49,9 @@ void Ours(string name, string from, double loud, double pitch = 1)
 Ours("foot", "Hush/Art/sound/step_dirt_", -24); Ours("hurt", "Hush/Art/sound/hurt_", -15); Ours("brush", "Expedition/Assets/Sound/grip", -24); Ours("night", "Expedition/Assets/Sound/wind0", -34); Ours("camp", "Storm/Assets/Sounds/fire", -28); Ours("gasp", "Hush/Art/sound/inhale_", -20);
 
 var sounds = new JsonObject();
-foreach (string file in Directory.GetFiles(folder, "*.ogg").Order(StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = "Sounds/" + Path.GetFileName(file);
-File.WriteAllText(Path.Combine(home, "Assets", "manifest.json"), new JsonObject { ["fonts"] = new JsonObject { ["ui"] = "ui.ttf", ["text"] = "fell.woff2", ["voice"] = "fell-italic.woff2" }, ["sounds"] = sounds }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "\n");
+foreach (string file in Directory.GetFiles(folder, "*.ogg").Order(StringComparer.Ordinal)) sounds[Path.GetFileNameWithoutExtension(file)] = "sound/ogg/" + Path.GetFileName(file);
+File.WriteAllText(Path.Combine(art, "recipes", "sound.json"), new JsonObject { ["sounds"] = sounds }.ToJsonString(new JsonSerializerOptions { WriteIndented = true }) + "
+");
 Console.WriteLine($"{sounds.Count} takes, {Directory.GetFiles(folder).Sum(f => new FileInfo(f).Length) / 1024} KB");
 
 
