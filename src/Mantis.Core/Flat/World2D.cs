@@ -334,6 +334,20 @@ public sealed partial class World2D
         return touches.Count;
     }
 
+    // For debug views.
+    internal int PartCount => _parts.Count;
+
+    internal TileCollider? TilesOf(int id) => _bodies[id].Tiles;
+
+    internal bool Outline(int part, out int body, out ReadOnlySpan<Vector2> points, out float radius)
+    {
+        var p = _parts[part];
+        body = p.Body;
+        points = p.Points;
+        radius = p.Shape.Radius;
+        return !_bodies[body].Removed && !_bodies[body].Disabled;
+    }
+
     private static void Wake(ref Body b)
     {
         if (b.Disabled) return;

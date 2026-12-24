@@ -68,6 +68,8 @@ public sealed class Canvas2D
 
     /// <summary>Number of sprites, tiles and shapes in this picture.</summary>
     public int Count => _sprites.Count;
+    /// <summary>Number of lamps whose light reaches this picture.</summary>
+    public int Lamps => _lights.Count;
     /// <summary>The top left corner of the visible part of the world.</summary>
     public Vector2 Corner => Frame.Corner;
     /// <summary>The visible part of the world in pixels. It is at least the size of the view, except for windows below it.</summary>
@@ -215,7 +217,9 @@ public sealed class Canvas2D
                 if (o is { Visible: true, Kind: MapObjectKind.Tile } && art.At(o.Tile, ticks) is { Image: { } image } cell)
                 {
                     var size = new Vector2(cell.Source.Width, cell.Source.Height);
-                    Draw(image, cell.Source, position + o.Position, default, new()
+                    // Mirrored around its middle instead of the corner.
+                    var corner = new Vector2((o.Tile.Flip & TileFlip.X) != 0 ? size.X : 0, (o.Tile.Flip & TileFlip.Y) != 0 ? size.Y : 0);
+                    Draw(image, cell.Source, position + o.Position + Rotation2D.FromDegrees(o.Degrees).Apply(cell.Offset * o.Size / size), corner, new()
                     {
                         Tint = layer.Tint, Rotation = Rotation2D.FromDegrees(o.Degrees), Scale = o.Size / size,
                         FlipX = (o.Tile.Flip & TileFlip.X) != 0, FlipY = (o.Tile.Flip & TileFlip.Y) != 0
@@ -232,11 +236,14 @@ public sealed class Canvas2D
         float wide = 1, high = 1;
         foreach (var set in art.Map.Sets)
         {
-            wide = MathF.Max(wide, MathF.Ceiling(set.TileWidth / tile.X));
-            high = MathF.Max(high, MathF.Ceiling(set.TileHeight / tile.Y));
+            wide = MathF.Max(wide, MathF.Ceiling((Math.Max(set.TileWidth, set.TileHeight) + MathF.Abs(set.Offset.X)) / tile.X));
+            high = MathF.Max(high, MathF.Ceiling((Math.Max(set.TileWidth, set.TileHeight) + MathF.Abs(set.Offset.Y)) / tile.Y));
         }
-        int x0 = Math.Max(layer.Left, (int)MathF.Floor(first.X - wide + 1)), x1 = Math.Min(layer.Left + layer.Width - 1, (int)MathF.Floor(last.X));
-        int y0 = Math.Max(layer.Top, (int)MathF.Floor(first.Y)), y1 = Math.Min(layer.Top + layer.Height - 1, (int)MathF.Floor(last.Y + high - 1));
+        // An offset can go either way.
+        bool moved = false;
+        foreach (var set in art.Map.Sets) moved |= set.Offset != default;
+        int x0 = Math.Max(layer.Left, (int)MathF.Floor(first.X - wide + 1)), x1 = Math.Min(layer.Left + layer.Width - 1, (int)MathF.Floor(last.X + (moved ? wide : 0)));
+        int y0 = Math.Max(layer.Top, (int)MathF.Floor(first.Y - (moved ? high : 0))), y1 = Math.Min(layer.Top + layer.Height - 1, (int)MathF.Floor(last.Y + high - 1));
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
             {
@@ -244,7 +251,7 @@ public sealed class Canvas2D
                 if (t.IsEmpty || art.At(t, ticks) is not { Image: { } image } cell) continue;
                 var size = new Vector2(cell.Source.Width, cell.Source.Height);
                 if ((t.Flip & TileFlip.Diagonal) != 0) size = new(size.Y, size.X);
-                Block(image, cell.Source, position + new Vector2(x * tile.X, (y + 1) * tile.Y - size.Y), size, t.Flip, tint, _lit);
+                Block(image, cell.Source, position + new Vector2(x * tile.X, (y + 1) * tile.Y - size.Y) + cell.Offset, size, t.Flip, tint, _lit);
             }
     }
 

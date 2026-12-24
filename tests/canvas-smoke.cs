@@ -1,10 +1,11 @@
 // Draw a level of tiles, shapes and a lamp with Canvas2D into windows of many sizes, on the desktop (Vulkan) and in
 // the browser (WebGPU), and compare every pixel with one worked out from the level alone. A gap between two tiles, a
-// tile of another size or a blurred texel fails.
+// tile of another size or a blurred texel fails. A map saved by Tiled must look like the picture that Tiled drew of it.
 // Usage: dotnet run tests/canvas-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json;
+using Mantis.Game;
 using Mantis.TestSupport;
 
 return await Check.Run(async () =>
@@ -23,7 +24,9 @@ return await Check.Run(async () =>
     // The engine is built by now, so the browser build can run beside the desktop frames.
     var building = Task.Run(() => RenderProbe.Build(browser, "canvas", web: true));
     File.WriteAllText(Path.Combine(native, "cases.json"), JsonSerializer.Serialize(cases, JsonSerializerOptions.Default));
-    RenderProbe.Native(native, TimeSpan.FromSeconds(180), "cases.json");
+    RenderProbe.Native(native, TimeSpan.FromSeconds(180), "cases.json", Path.GetFullPath("tests/fixtures/tiled", Repo.Root));
+    CompareMap(File.ReadAllBytes(Path.Combine(native, "map.png")), Assets.ReadPng(File.OpenRead(Path.GetFullPath("tests/fixtures/tiled/cave.png", Repo.Root)), 8192));
+    if (output is not null) File.Copy(Path.Combine(native, "map.png"), Path.Combine(output, "map-vulkan.png"));
     var references = cases.Select((c, i) => new Rgb(c.Width, c.Height, File.ReadAllBytes(Path.Combine(native, $"{i}.rgb")))).ToArray();
     for (int i = 0; i < cases.Count; i++)
     {
@@ -57,6 +60,24 @@ static void Compare(Rgb image, Rgb reference, Case c, string name)
     Console.WriteLine($"{name}: {c}, {wrong} pixels differ");
     // The reference walks to the lamp in short steps, so pixels right at the edge of a shadow may fall on its other side.
     Check.That(wrong <= (c.Lit ? image.Width * image.Height / 100 : 0), (name, wrong));
+}
+
+static void CompareMap(byte[] png, Mantis.Rendering.Atlas tiled)
+{
+    var image = Rgb.FromPng(png);
+    int wrong = 0;
+    for (int y = 0; y < image.Height; y++)
+        for (int x = 0; x < image.Width; x++)
+        {
+            var (r, g, b) = image.Pixel(x, y);
+            int at = (y / 3 * tiled.Width + x / 3) * 4;
+            float alpha = tiled.Pixels[at + 3] / 255f;
+            int Over(int c) => (int)MathF.Round(tiled.Pixels[at + c] * alpha + 128 * (1 - alpha));
+            if (Near(r, Over(0), 3) && Near(g, Over(1), 3) && Near(b, Over(2), 3)) continue;
+            if (wrong++ < 3) Console.WriteLine($"map: ({x}, {y}) is {(r, g, b)}, expected {(Over(0), Over(1), Over(2))}");
+        }
+    Console.WriteLine($"map: {wrong} pixels differ from Tiled's picture");
+    Check.That(wrong == 0, wrong);
 }
 
 static bool Near(int a, int b, int by) => Math.Abs(a - b) <= by;

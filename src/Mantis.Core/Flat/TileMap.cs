@@ -27,6 +27,14 @@ public sealed class TileProperties(IEnumerable<KeyValuePair<string, string>>? va
     /// <summary>The value as yes or no, or the fallback when there is none.</summary>
     public bool Flag(string name, bool fallback = false) => !_values.TryGetValue(name, out var text) ? fallback
         : bool.TryParse(text, out bool value) ? value : throw new FormatException($"Property '{name}' is not true or false: '{text}'.");
+    /// <summary>The value as places in the level, such as the stops of a platform. LDtk has such fields. Tiled uses paths.</summary>
+    public Vector2[] Points(string name)
+    {
+        if (!_values.TryGetValue(name, out var text)) return [];
+        return [.. text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(pair => pair.Split(',') is [var a, var b]
+            && float.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out float x) && float.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
+            ? new Vector2(x, y) : throw new FormatException($"Property '{name}' is not a list of places: '{text}'."))];
+    }
 }
 
 /// <summary>One picture of an animated tile: a tile of the same set and how long it shows.</summary>
@@ -61,6 +69,8 @@ public sealed class TileSet
     public int First { get; }
     public int TileWidth { get; }
     public int TileHeight { get; }
+    /// <summary>How many pixels the tiles are drawn away from their cells.</summary>
+    public Vector2 Offset { get; set; }
     public TileProperties Properties { get; set; } = TileProperties.None;
     /// <summary>Rules for automatic edges that came with the set, by name.</summary>
     public Dictionary<string, AutoTile> Edges { get; } = new(StringComparer.Ordinal);
@@ -120,9 +130,11 @@ public sealed class TileSet
 }
 
 /// <summary>What the layers of a map share. Positions are in pixels with Y down.</summary>
-public abstract class MapLayer(string name)
+public abstract class MapLayer
 {
-    public string Name { get; } = name;
+    private protected MapLayer(string name) => Name = name;
+
+    public string Name { get; }
     public Vector2 Offset { get; set; }
     /// <summary>How far the layer moves with the camera: 1 with the world, less behind it, 0 fixed to the screen.</summary>
     public Vector2 Parallax { get; set; } = Vector2.One;
@@ -163,7 +175,7 @@ public sealed record MapObject(string Id, string Name, string Class, MapObjectKi
     public Tile Tile { get; init; } = Tile.Empty;
     public bool Visible { get; init; } = true;
     public TileProperties Properties { get; init; } = TileProperties.None;
-    public Vector2 Center => Position + Size / 2;
+    public Vector2 Center => Position + Rotation2D.FromDegrees(Degrees).Apply(Size / 2);
 }
 
 /// <summary>
@@ -220,6 +232,8 @@ public sealed class TileLayer : MapLayer
     /// <summary>The top left corner of a cell.</summary>
     public Vector2 PositionOf(int x, int y) => new(x * TileWidth + Offset.X, y * TileHeight + Offset.Y);
 
+    internal ReadOnlySpan<int> Cells => _cells;
+
     /// <summary>Every cell for a checkpoint, in rows from the top left.</summary>
     public int[] Capture() => [.. _cells];
 
@@ -265,10 +279,32 @@ public sealed class TileMap
     public IReadOnlyList<MapLayer> Layers { get; }
     public TileProperties Properties { get; init; } = TileProperties.None;
 
+    /// <summary>The same map with cells of its own, for a level that a game changes. Tile sets and objects are shared.</summary>
+    public TileMap Copy() => new(Name, Width, Height, TileWidth, TileHeight, Sets, [.. Layers.Select(layer =>
+    {
+        MapLayer copy;
+        if (layer is TileLayer tiles)
+        {
+            var cells = new TileLayer(tiles.Name, tiles.Width, tiles.Height, tiles.TileWidth, tiles.TileHeight, tiles.Left, tiles.Top) { Values = tiles.Values };
+            cells.Restore(tiles.Cells);
+            copy = cells;
+        }
+        else if (layer is PictureLayer picture)
+            copy = new PictureLayer(picture.Name, picture.Source, picture.Width, picture.Height) { RepeatX = picture.RepeatX, RepeatY = picture.RepeatY };
+        else copy = new ObjectLayer(layer.Name, ((ObjectLayer)layer).Objects);
+        (copy.Offset, copy.Parallax, copy.Tint, copy.Visible, copy.Class, copy.Properties) =
+            (layer.Offset, layer.Parallax, layer.Tint, layer.Visible, layer.Class, layer.Properties);
+        return copy;
+    })]) { WorldPosition = WorldPosition, Background = Background, Properties = Properties };
+
     /// <summary>The objects of every object layer.</summary>
     public IEnumerable<MapObject> Objects => Layers.OfType<ObjectLayer>().SelectMany(l => l.Objects);
 
     /// <summary>A tile layer by its name.</summary>
+    public MapLayer Layer(string name) => Layers.FirstOrDefault(l => l.Name == name)
+        ?? throw new KeyNotFoundException($"Map '{Name}' has no layer '{name}'. It has: {string.Join(", ", Layers.Select(l => l.Name))}.");
+
+    /// <summary>The first tile layer with a name.</summary>
     public TileLayer Tiles(string layer) => Layers.OfType<TileLayer>().FirstOrDefault(l => l.Name == layer)
         ?? throw new KeyNotFoundException($"Map '{Name}' has no tile layer '{layer}'. It has: {string.Join(", ", Layers.OfType<TileLayer>().Select(l => l.Name))}.");
 

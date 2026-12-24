@@ -87,6 +87,14 @@ internal static partial class Program
             host.Draw(Build(c), $"{i}.png");
             File.WriteAllBytes($"{i}.rgb", Reference(c));
         }
+        // A map that Tiled saved, to compare with the picture that Tiled drew of it.
+        var map = Mantis.Game.MapFile.Load("cave.tmx", path => File.OpenRead(Path.Combine(args[1], path)))[0];
+        var canvas = new Canvas2D(new(133, 83)) { Background = new(128 / 255f, 128 / 255f, 128 / 255f, 1) };
+        canvas.Begin(399, 249, new(66, 41));
+        foreach (var layer in map.Map.Layers)
+            if (layer.Name != "things") canvas.Draw(map, layer, 0);
+        using var window = new NativeHost(399, 249, true, "Canvas", "review");
+        window.Draw(new Scene { Canvas = canvas }, "map.png");
     }
 
     private static float Round(float v) => MathF.Floor(v + .5f);

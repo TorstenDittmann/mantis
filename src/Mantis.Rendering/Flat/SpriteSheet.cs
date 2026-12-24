@@ -69,7 +69,10 @@ public sealed class SpriteSheet
 public sealed class TileArt
 {
     /// <summary>Where a tile's texels are.</summary>
-    public readonly record struct Cell(Atlas? Image, ImageRegion Source);
+    public readonly record struct Cell(Atlas? Image, ImageRegion Source)
+    {
+        internal Vector2 Offset { get; init; }
+    }
 
     private readonly Cell[][] _cells;
 
@@ -113,6 +116,9 @@ public sealed class TileArt
     public TileMap Map { get; }
     public IReadOnlyDictionary<string, Atlas> Pictures { get; }
 
+    /// <summary>The same images with a map of its own cells. See <see cref="TileMap.Copy"/>.</summary>
+    public TileArt Copy() => new(Map.Copy(), _cells, Pictures);
+
     /// <summary>What a tile shows at a time in ticks.</summary>
     public Cell At(Tile tile, double ticks)
     {
@@ -120,7 +126,7 @@ public sealed class TileArt
         for (int i = 0; i < _cells.Length; i++)
         {
             var set = Map.Sets[i];
-            if (set.Contains(tile.Id)) return _cells[i][set.ShownAt(tile.Id - set.First, ticks)];
+            if (set.Contains(tile.Id)) return _cells[i][set.ShownAt(tile.Id - set.First, ticks)] with { Offset = set.Offset };
         }
         return default;
     }
