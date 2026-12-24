@@ -1,0 +1,22 @@
+{
+  "surfaces": {
+    "cars": "Prepared/5d11d45be5047b758efccd1a8ddff0f912135410d4d5b0d5c57d6c5e4f361e25.surface",
+    "city": "Prepared/ca2f20c295da9d0d57343b2b03124bad45f2a0c34ff93b626d725f817d481187.surface",
+    "glass": "Prepared/a8e63a0e91d5dd62eb8672ebba91b408a8992713a56436038c3b1a3053de629e.surface",
+    "ground": "Prepared/b8317dcca4ee09ae2a0faf97bbfee40923ad9807fed4ba064f798dea4c4050c7.surface",
+    "people": "Prepared/9646358c3c9c874e2fe7836935637a19a3f2d3cf6f9cfe631b7a5adf19170930.surface",
+    "plain": "Prepared/170c0b400849622740d2b258fc32fd3c243516704a86e842ad3e894ede4511c9.surface",
+    "signs": "Prepared/f232ad38455ae6cdba7001c2e4d5b601de99e5da50dfb7c89863abc718d02199.surface",
+    "stone": "Prepared/382324218fc05b8fcc510942fe381e03d83e17fdf10d370e91a3654630c5b6b2.surface",
+    "wall": "Prepared/f230b9a7d7a863258eb080c2575510af09bd861c5ab81efa95d2a59a905e757e.surface"
+  },
+  "globals": {
+    "dusk": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bones": "2d"
+  }
+}
