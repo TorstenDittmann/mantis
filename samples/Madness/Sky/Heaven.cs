@@ -27,10 +27,11 @@ internal sealed class Heaven
     private (int, int, int) _state = (-1, 0, 0); private EnvironmentMap? _around; private Task<EnvironmentMap>? _next; private (int, int, int) _wanted;
 
     /// <summary>After every tick: wind, and what was pressed into the snow.</summary>
-    public void Tick(World world)
+    /// <param name="reading">Somebody looks into the notebook: only the wind goes on.</param>
+    public void Tick(World world, bool reading = false)
     {
         if (_level != world.Level) { _level = world.Level; Tracks.Clear(); }
-        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; Tracks.Tick(world); Mist.Tick(world); Breath.Tick(world, _wind);
+        float gust = Gale.Gust(world, world.Hero.Eye); _wind = new(world.Air.Wind.X * gust, 0, world.Air.Wind.Y * gust); _before = _gone; _gone += new Vector3(_wind.X, 1.15f, _wind.Z) * World.Dt; if (reading) return; Tracks.Tick(world); Mist.Tick(world); Breath.Tick(world, _wind);
     }
 
     private EnvironmentMap Around(in Air air)
@@ -46,7 +47,7 @@ internal sealed class Heaven
     /// <summary>Before anything is drawn: the sun, the sky, the fog.</summary>
     public void Light(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
+        var air = world.Air; var script = Palette.Of(world.Chapter.Number); var sky = Firmament.At(air); var toSun = Firmament.ToSun(air); float deep = air.Deep, day = (1 - deep) * (1 - deep); float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, gust = Gale.Gust(air, seconds, sight.Eye); int detail = world.Settings.Detail;
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
@@ -82,8 +83,8 @@ internal sealed class Heaven
     /// <summary>After everything is drawn: lamps, snow in the air, and the order of what one can see through.</summary>
     public void Finish(Scene scene, World world, in Sight sight)
     {
-        var air = world.Air; float seconds = MathF.Max(0, world.Tick - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
-        if (world.Hero.Lit) Torch(world, sight);
+        var air = world.Air; float seconds = MathF.Max(0, world.Tick + world.Idle - 1 + sight.Blend) / 60, shelter = MathF.Max(air.Deep, world.Level.Room(sight.Eye)?.Shelter ?? 0);
+        if (Reading) Reader(world, sight); else if (world.Hero.Lit) Torch(world, sight);
         Mist.Draw(scene, world, sight, Lamp(world, sight), Beam(world, sight)); Breath.Draw(scene, world, sight, _wind * (1 - shelter), Lamp(world, sight), Beam(world, sight)); Tools.Drifts.Draw(scene, world, sight.Eye, world.Settings.Detail == 0 ? 2 : world.Settings.Detail == 1 ? 4 : 5, Still);
         Tools.Flurry.Stream(scene, world, sight, seconds); float share = detailShare(world.Settings.Detail);
         Tools.Flurry.Snow(scene, sight, _wind, Vector3.Lerp(_before, _gone, sight.Blend), Math.Clamp(air.Snow * 1.5f + air.Drift * air.Drift * .55f + .02f * (1 - air.Deep), 0, 1) * (1 - shelter) * share, 0); Tools.Flurry.Dust(scene, sight, world.Hero.Lit ? .55f * MathF.Max(shelter, .3f) * share : 0);
@@ -91,9 +92,18 @@ internal sealed class Heaven
         static float detailShare(int detail) => detail == 0 ? .5f : 1;
     }
 
+    private static Vector3 Right(in Sight sight) => Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY));
     // The left hand holds the lamp, and it shines at what lies nine metres before the eyes.
     private static Vector3 Lamp(World world, in Sight sight) => world.Hero.Limbs.Beam(world, sight).At;
     private static Vector3 Beam(World world, in Sight sight) => Vector3.Normalize(Vector3.Lerp(world.Hero.Limbs.Beam(world, sight).Way, Vector3.Normalize(sight.Eye + sight.Forward * 9 - Lamp(world, sight)), .8f));
+
+    /// <summary>The notebook is open, so the torch hangs from a buttonhole and lights the page instead of the way.</summary>
+    public bool Reading { get; set; }
+    private static void Reader(World world, in Sight sight)
+    {
+        if (!world.Hero.Lit) return; float beat = 1 - .05f * MathF.Max(0, MathF.Sin(sight.Seconds * 23) * MathF.Sin(sight.Seconds * 3.1f)); var up = Vector3.Cross(Right(sight), sight.Forward); var from = sight.Eye - Right(sight) * .17f - up * .10f + sight.Forward * .10f;
+        sight.Lights.Add(LocalLight.Spot(from, new Vector3(1, .87f, .70f) * (.24f * beat), 6, Vector3.Normalize(sight.Forward * .24f + Right(sight) * .17f + up * .08f), .25f, 1.25f) with { Scatter = .1f }); sight.Lights.Add(LocalLight.Point(sight.Eye + sight.Forward * .6f - up * .5f, new Vector3(1, .82f, .60f) * (.10f * beat), 7) with { Scatter = 0, Specular = 0 });
+    }
 
     // A beam with a hot middle and a wide weak rim. What it hits sends light back into the room, so that shapes beside the beam come out of the black.
     private static void Torch(World world, in Sight sight)

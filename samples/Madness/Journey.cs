@@ -28,6 +28,10 @@ internal sealed class Journey
     public bool Arrived { get; private set; }
     /// <summary>The facts as they were when the beat began.</summary>
     private string[] _facts = []; private string? _stage; private string _beat = "";
+    /// <summary>How long the book takes to come up and to go down again, in ticks.</summary>
+    public const int Lift = 24; private int _shut = -1;
+    /// <summary>How far the notebook is before the eyes in the middle of play, from 0 to 1.</summary>
+    public float Held(float blend) => Phase == Phase.Book ? Math.Clamp((Age - 1 + blend) / Lift, 0, 1) : Phase == Phase.Play && _shut >= 0 ? Math.Clamp(1 - (Age - 1 + blend) / Lift, 0, 1) : 0;
     private const PlayerButtons Yes = PlayerButtons.Interact | PlayerButtons.Jump | PlayerButtons.Fire;
 
     /// <param name="stage">A chapter and maybe a beat to begin in, as for MAD_STAGE.</param>
@@ -46,7 +50,7 @@ internal sealed class Journey
     public static IEnumerable<string> Known(Chapter chapter, string? beat) =>
         Book.All.Take(chapter.Number - 1).SelectMany(c => c.Beats).Concat(chapter.Beats.TakeWhile(b => b.Name != (beat ?? chapter.Beats[0].Name))).SelectMany(b => b.Leaves);
 
-    private void Go(Phase phase) => (Phase, Age) = (phase, 0);
+    private void Go(Phase phase) => (Phase, Age, _shut) = (phase, 0, -1);
     private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); if (beat == chapter.Beats[0]) _starts[chapter.Number] = known; _reached = Math.Max(_reached, chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
     /// <summary>Open the page before the chapter.</summary>
     private void Turn() { Notes.Open($"draw:{Chapter.Number}", $"text:{Chapter.Number}", 1, write: true); Notes.Leave = null; Go(Phase.Page); }
@@ -89,7 +93,7 @@ internal sealed class Journey
     /// <summary>The player closed the book for good.</summary>
     public bool Closed { get; private set; }
     public void Close() => Closed = true;
-    public void GoOn() { Go(Phase.Play); Hints.Remind(); }
+    public void GoOn() { Go(Phase.Play); _shut = 0; Hints.Remind(); world.Say("page", world.Hero.Eye, who: "book"); }
     public void ToTitle() { Keep(); Go(Phase.Title); _menus.Title(true); }
     /// <summary>Back to where the beat began.</summary>
     public void Again() => Go(Phase.Fallen);
@@ -113,7 +117,7 @@ internal sealed class Journey
                 else if (world.Over) Next();
                 else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
                 break;
-            case Phase.Book: Notes.Tick(command, world); break;
+            case Phase.Book: world.Idle++; if (Age > Lift / 2) Notes.Tick(command, world); break;
             case Phase.Fallen: if (Age == Dark / 2) { var again = Book.Open(Chapter.Number); world.Talk.Return(); Begin(again, again.Find(_beat), _facts, true); Arrived = true; Hints.Reset(); } else if (Age >= Dark) Go(Phase.Play); break;
         }
     }

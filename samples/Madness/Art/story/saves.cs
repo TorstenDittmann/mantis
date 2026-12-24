@@ -6,6 +6,7 @@
 #:project ../../Game.csproj
 using System.Text.Json.Nodes;
 using Mantis.Game;
+using Path = System.IO.Path;
 using MantisProject;
 
 string root = Path.Combine(Path.GetTempPath(), $"madness-saves-{Environment.ProcessId}"); int count = 0; var wrong = new List<string>();
