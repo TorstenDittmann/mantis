@@ -3,9 +3,8 @@ using System.Numerics;
 namespace MantisProject;
 
 /// <summary>Chapter 11, by Creatures. "Poor devils! They were men." One of them wakes on a table, among animals that bark, and goes home.</summary>
-internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. The night of 24 January")
+internal sealed class Homecoming() : Chapter(11, "home", "Homecoming", "Before. Lake's camp, 24 January 1931")
 {
-    public override string Page => "They had not been even savages, for what indeed had they done? That awful awakening in the cold of an unknown epoch. Poor Lake. Poor Gedney. And poor Old Ones.";
     public override string Eyes => "elder";
     public override Air Air => new() { SunHeight = 5, SunWay = 160, Wind = new(24, 12), Gusts = .9f, Snow = .8f, Drift = 1, Cloud = 1, Cold = -31 };
     public override string[] Packs => ["c03", "c08", "deep", "c11"];
