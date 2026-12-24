@@ -16,7 +16,7 @@ internal static class ApeBones
     public static readonly Vector3 Hips = new(0, 1.04f, .12f), Up = Vector3.Normalize(new(0, .963f, -.27f)), Back = Hips + Up * .39f, Top = Hips + Up * .78f;
     /// <summary>The middle of the head. Everything about the face is measured from here.</summary>
     public static readonly Vector3 Head = Top + new Vector3(0, .325f, -.41f);
-    public static readonly Vector3 Hinge = Head + new Vector3(0, -.050f, .035f), EyeAt = new(.0640f, .0130f, -.1470f), EarAt = new(.172f, .015f, .045f);
+    public static readonly Vector3 Hinge = Head + new Vector3(0, -.050f, .035f), EyeAt = new(.0640f, .0130f, -.1485f), EarAt = new(.172f, .015f, .045f);
     /// <summary>How far the mouth stands open in the built pose, in radians.</summary>
     public const float Open = .36f;
     public static readonly Vector3 Shoulder = new(.50f, 1.89f, -.09f), Elbow = Shoulder + Vector3.Normalize(new(.371f, -.639f, .045f)) * .74f, Fist = Elbow + Vector3.Normalize(new(.176f, -.743f, -.24f)) * .8f, Wrist = Vector3.Lerp(Elbow, Fist, .80f);

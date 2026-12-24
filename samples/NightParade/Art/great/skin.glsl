@@ -13,10 +13,10 @@ void surface(inout Surface s, SurfaceInput i) {
     } else if (kind > 3.5) {
         // Gums and the wet side of the lips, with veins
         float vein = abs(noise2(p * vec2(.10, .16)) - .5) + .5 * abs(noise2(p * .33 + 5.) - .5);
-        c = mix(vec3(.23, .055, .060), vec3(.42, .150, .140), noise2(p * .09)); c = mix(vec3(.15, .025, .050), c, smoothstep(.02, .13, vein)); c *= mix(.18, 1., open); rough = .22; height = .0007 * noise2(p * .7) + .0003 * noise2(p * 2.1);
+        c = mix(vec3(.17, .036, .040), vec3(.33, .100, .092), noise2(p * .09)); c = mix(vec3(.105, .016, .030), c, smoothstep(.02, .13, vein)); c *= mix(.18, 1., open); rough = .22; height = .0007 * noise2(p * .7) + .0003 * noise2(p * 2.1);
     } else if (kind > 2.5) {
         // Teeth: brown at the gums, cracked and yellow above
-        float up = i.color.x, crack = smoothstep(.06, .0, abs(noise2(vec2(i.uv.x * 900., i.uv.y * 60.)) - .5)); c = mix(vec3(.17, .095, .040), vec3(.60, .50, .33), smoothstep(.02, .55, up + .25 * noise2(i.uv * 300.) - .12)); c = mix(c, c * vec3(.62, .50, .38), crack * .55 + .35 * i.color.y); rough = .28; s.scatter = vec3(.25, .18, .10);
+        float up = i.color.x, crack = smoothstep(.06, .0, abs(noise2(vec2(i.uv.x * 900., i.uv.y * 60.)) - .5)); c = mix(vec3(.20, .115, .060), vec3(.66, .56, .42), smoothstep(.02, .55, up + .25 * noise2(i.uv * 300.) - .12)); c = mix(c, c * vec3(.62, .50, .38), crack * .55 + .35 * i.color.y); rough = .28; s.scatter = vec3(0.);
     } else if (kind > 1.5) {
         // Eyes: a gold ring that is nearly all one sees, dark around it
         vec2 e = i.color.xy * 2. - 1.; float r = length(e); if (i.color.w < 0.) r = 1.; float a = atan(e.y, e.x);
@@ -30,7 +30,7 @@ void surface(inout Surface s, SurfaceInput i) {
     } else {
         // Skin: charcoal, and over it the red of old lacquer that has gone dull at its edges
         float red = clamp(i.color.x, 0., 1.), cloud = .6 * noise2(p * .05) + .4 * noise2(p * .16 + 3.7), under = clamp(i.color.w, 0., 1.);
-        vec3 dark = mix(vec3(.052, .040, .037), vec3(.105, .080, .070), cloud), warm = mix(vec3(.30, .045, .028), vec3(.44, .095, .055), cloud);
+        vec3 dark = mix(vec3(.052, .040, .037), vec3(.105, .080, .070), cloud), warm = mix(vec3(.185, .026, .020), vec3(.31, .062, .040), cloud);
         c = mix(dark, warm, smoothstep(.18, .75, red + .30 * (cloud - .5))); float spots = smoothstep(.68, .80, noise2(p * .38 + 11.)); c = mix(c, c * .55, spots * .6);
         c *= mix(vec3(.30, .20, .20), vec3(1.), smoothstep(0., .75, open)); c = mix(c, vec3(.022, .019, .018), under);
         height = .0011 * creases(p * .22) + .00055 * creases(p * .8) + .00022 * noise2(p * 2.6); rough = mix(.46, .62, cloud) + .1 * under; rough = mix(rough, .30, i.instance.z * .7);

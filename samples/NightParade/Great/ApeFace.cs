@@ -52,7 +52,7 @@ internal static class ApeFace
         var face = HeadClay(true); int first = flesh.Vertices.Count;
         float Reach(float a, float y) { var far = Head + Round(a, .40f, y); return .40f - Vector3.Distance(face.Land(far, new(-Sin(a), 0, Cos(a)), .39f), far); }
         // Reach is asked for often, so it is looked up in a table over angle and height.
-        const int Na = 48, Ny = 64; const float Low = -.21f, High = .16f; var table = new float[(Na + 1) * (Ny + 1)];
+        const int Na = 80, Ny = 120; const float Low = -.21f, High = .16f; var table = new float[(Na + 1) * (Ny + 1)];
         Parallel.For(0, Na + 1, i => { for (int j = 0; j <= Ny; j++) table[i * (Ny + 1) + j] = Reach(i / (float)Na * 1.35f, float.Lerp(Low, High, j / (float)Ny)); });
         float R(float a, float y) { float i = Math.Clamp(Abs(a) / 1.35f, 0, .9999f) * Na, j = Math.Clamp((y - Low) / (High - Low), 0, .9999f) * Ny; int m = (int)i, n = (int)j; float T(int p, int q) => table[p * (Ny + 1) + q]; return float.Lerp(float.Lerp(T(m, n), T(m, n + 1), j - n), float.Lerp(T(m + 1, n), T(m + 1, n + 1), j - n), i - m); }
 
@@ -82,7 +82,7 @@ internal static class ApeFace
                     {
                         float t = Math.Clamp((d - .16f) / .84f, 0, 1), end = float.Lerp(.112f, -.030f, Pow(wide, 2.1f)) + .012f * (Grain.At(new(x * 4, 7, 2)) - .5f) * 2, h = float.Lerp(top + .002f, end, t);
                         // It lies on the nose and on the brow and hangs over the hollow between them.
-                        float lie = 0; for (int k = -3; k <= 3; k++) lie = Max(lie, R(a, h + k * .016f) - Abs(k) * .0045f); lie += .010f + .006f * Sin(t * PI);
+                        float lie = 0, all = 0; for (int k = -5; k <= 5; k++) for (int g = -2; g <= 2; g++) { float r = R(a + g * .07f, h + k * .010f) - Abs(k) * .0024f, w = Exp(r * 190); lie += r * w; all += w; } lie = lie / all + .015f + .006f * Sin(t * PI);
                         var fold = root + new Vector2(.020f * Sin(Min(1, d / .16f) * PI / 2), -.012f * Sin(Min(1, d / .16f) * PI)); o = Vector2.Lerp(fold, new(lie, h), Smooth(.05f, .30f, d)); i = o + Off(PI);
                     }
                     rest = Vector2.Lerp(rest, o, side * Smooth(-.02f, .04f, s)); within = Vector2.Lerp(within, i, side);
@@ -105,7 +105,7 @@ internal static class ApeFace
 
     // ---------------------------------------------------------------- eyes, teeth, tongue and ears
 
-    public const float EyeSize = .0285f;
+    public const float EyeSize = .0305f;
 
     public static void Parts(Flesh flesh)
     {
@@ -120,7 +120,7 @@ internal static class ApeFace
             {
                 int low = l; flesh.Sheet(24, 12, false, (u, v) =>
                 {
-                    var (sin, cos) = SinCos(PI * (u * 1.16f - .08f)); float over = v * PI * .62f; var (up, front) = SinCos(over); float thick = 1.045f + .085f * Smooth(0, .20f, v) + .05f * Smooth(.3f, 1, v);
+                    var (sin, cos) = SinCos(PI * (u * 1.02f - .01f)); float over = v * PI * .62f; var (up, front) = SinCos(over); float thick = 1.035f + .075f * Smooth(0, .20f, v) - .03f * Smooth(.4f, 1, v);
                     // The edge itself is thick and rolls in.
                     return S(EyeAt) + new Vector3(cos, sin * up * (low == 0 ? 1 : -1), -sin * front) * EyeSize * thick;
                 }, (_, _) => new(Lid + side * 2 + low, 1), (u, v) => new(.75f, .35f + .65f * Smooth(0, .25f, v), Skin, 0), new(.08f, .05f), low == 0);
@@ -132,7 +132,7 @@ internal static class ApeFace
                 flesh.Sheet(30, 12, true, (u, v) => Cup(Max(v, .002f), u * Tau), (_, _) => new(Ear + side, 1), (u, v) => new(.30f, .35f + .65f * v, Skin, 0), new(.20f, .05f), (side == 1) == (face == 1));
             }
             // Teeth stand in the arch of the gums. The dagger behind the front ones is what one remembers.
-            float[] along = [.12f, .36f, .66f, .90f, 1.08f, 1.24f, 1.38f], upper = [.026f, .025f, .072f, .020f, .018f, .016f, .015f], lower = [.021f, .022f, .054f, .018f, .016f, .015f, .014f], wide = [.0115f, .0105f, .0135f, .0105f, .0115f, .0120f, .0115f];
+            float[] along = [.12f, .36f, .66f, .90f, 1.08f, 1.24f, 1.38f], upper = [.027f, .026f, .066f, .020f, .018f, .016f, .015f], lower = [.021f, .022f, .054f, .018f, .016f, .015f, .014f], wide = [.0125f, .0112f, .0165f, .0105f, .0115f, .0120f, .0115f];
             for (int t = 0; t < along.Length; t++)
             {
                 float a = along[t], b = a - (t == 2 ? .13f : .02f); int k = t;

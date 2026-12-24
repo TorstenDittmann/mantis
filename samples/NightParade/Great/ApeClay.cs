@@ -56,7 +56,7 @@ internal static class ApeClay
         Egg(.0265f, -.068f, -.276f, .0215f, .0185f, .0220f, .014f); Rod(new(.012f, -.052f, -.290f), new(.036f, -.056f, -.275f), .0085f, .0100f, .012f);
         Hole(new(.0190f, -.0750f, -.2990f), new(.0105f, .0080f, .0170f), .006f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .55f));
         // Eye holes under the brow, and bags below them.
-        Hole(new(.0640f, .0130f, -.1810f), new(.0345f, .0235f, .0420f), .016f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .12f));
+        Hole(new(.0640f, .0130f, -.1810f), new(.0350f, .0265f, .0420f), .013f, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, .12f));
         Rod(new(.036f, -.0150f, -.184f), new(.092f, -.0125f, -.152f), .0080f, .0085f, .013f); Rod(new(.040f, -.0290f, -.186f), new(.098f, -.0270f, -.146f), .0060f, .0070f, .010f);
         if (lip) { Egg(0, -.128f, -.182f, .100f, .056f, .128f, .035f); Egg(0, -.156f, -.196f, .090f, .024f, .112f, .02f); }
 

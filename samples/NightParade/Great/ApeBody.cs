@@ -17,7 +17,7 @@ internal static class ApeBody
     {
         var parts = new List<SkinPart>(); var head = ApeClay.HeadClay(false); var body = ApeClay.BodyClay();
         // Deep under the mane nobody looks at skin.
-        var face = head.Skin(.0036f * fine, p => p.Z < Head.Z + .10f && p.Y > Head.Y - .36f);
+        var face = head.Skin(.0040f * fine, p => p.Y > Head.Y - .36f + .30f * Math.Max(0, p.Z - Head.Z));
         float Light(Clay c, Vector3 p, Vector3 n, float wide) => Math.Clamp((c.Distance(p + n * wide) / wide - .15f) / .75f, 0, 1);
         var flesh = new Flesh(); flesh.Add(face, p => head.At(p, .020f).Hold, (p, n) =>
         {
@@ -28,25 +28,27 @@ internal static class ApeBody
         var lip = new Flesh(); var shapes = ApeFace.Lip(lip); parts.Add(lip.Part("lip", skin, At, null, shapes));
         var rest = new Flesh(); ApeFace.Parts(rest); parts.Add(rest.Part("mouth", skin, At));
 
-        var trunk = body.Skin(.016f * fine); var limbs = new Flesh();
+        var trunk = body.Skin(.021f * fine); var limbs = new Flesh();
         limbs.Add(trunk, p => body.At(p, .035f).Hold, (p, n) => new(.0f, .8f, ApeFace.Skin, ApeCoat.Bare(p) < .5f ? 1 : 0), (p, n) => new(p.X + p.Z, p.Y));
         for (int s = 0; s < 2; s++)
         {
             int side = s; var hand = ApeClay.HandClay(s); var foot = ApeClay.FootClay(s);
-            limbs.Add(hand.Skin(.0055f * fine), p => hand.At(p, .012f).Hold, (p, n) => { var q = Side(p, side) - Wrist; float y = Vector3.Dot(q, Along); return new(.10f, Light(hand, p, n, .012f), ApeFace.Skin, Smooth(-.02f, -.10f, y)); }, (p, n) => { var q = Side(p, side) - Wrist; return new(Vector3.Dot(q, Across) + Vector3.Dot(q, Palm) * .6f, Vector3.Dot(q, Along)); });
-            limbs.Add(foot.Skin(.0065f * fine), p => foot.At(p, .016f).Hold, (p, n) => new(.06f, Light(foot, p, n, .014f), ApeFace.Skin, Smooth(.10f, .16f, p.Y)), (p, n) => new(p.X, p.Z + p.Y));
+            limbs.Add(hand.Skin(.0062f * fine), p => hand.At(p, .012f).Hold, (p, n) => { var q = Side(p, side) - Wrist; float y = Vector3.Dot(q, Along); return new(.10f, Light(hand, p, n, .012f), ApeFace.Skin, Smooth(-.02f, -.10f, y)); }, (p, n) => { var q = Side(p, side) - Wrist; return new(Vector3.Dot(q, Across) + Vector3.Dot(q, Palm) * .6f, Vector3.Dot(q, Along)); });
+            limbs.Add(foot.Skin(.0078f * fine), p => foot.At(p, .016f).Hold, (p, n) => new(.06f, Light(foot, p, n, .014f), ApeFace.Skin, Smooth(.10f, .16f, p.Y)), (p, n) => new(p.X, p.Z + p.Y));
             Nails(limbs, side);
         }
         parts.Add(limbs.Part("limbs", skin, At));
         if (tufts != null) parts.Add(ApeCoat.Grow(head, face, body, trunk, fine).Part("coat", hair, At, tufts));
         return new([.. parts], Rest, []);
 
-        static bool Inside(Vector3 q, Vector3 n)
-        {
-            // The hollow of the mouth: between the upper gums and the floor of the jaw.
-            if (Abs(q.X) > .098f || q.Z > -.01f || q.Y > -.128f) return false; var back = Vector3.Transform(q + Head - Hinge, Quaternion.CreateFromAxisAngle(Vector3.UnitX, Open)) + Hinge - Head;
-            return n.Y < -.2f && q.Y > -.17f && q.Z < -.05f || n.Y > .25f && back.Y > -.196f && back.Z > -.244f && Abs(q.X) < .085f || q.Z > -.10f && Abs(q.X) < .080f && n.Z < .3f && q.Y < -.13f && q.Y > -.26f;
-        }
+    }
+
+    /// <summary>The wet inside of the mouth.</summary>
+    public static bool Inside(Vector3 q, Vector3 n)
+    {
+        // The hollow of the mouth: between the upper gums and the floor of the jaw.
+        if (Abs(q.X) > .098f || q.Z > -.01f || q.Y > -.128f) return false; var back = Vector3.Transform(q + Head - Hinge, Quaternion.CreateFromAxisAngle(Vector3.UnitX, Open)) + Hinge - Head;
+        return n.Y < -.2f && q.Y > -.17f && q.Z < -.05f || n.Y > .25f && back.Y > -.196f && back.Z > -.244f && Abs(q.X) < .085f || q.Z > -.10f && Abs(q.X) < .080f && n.Z < .3f && q.Y < -.13f && q.Y > -.26f;
     }
 
     /// <summary>Thick dark nails on fingers and toes.</summary>
