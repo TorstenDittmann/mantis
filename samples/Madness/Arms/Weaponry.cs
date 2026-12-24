@@ -1,0 +1,24 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>Draws the weapon that the player holds, and what a shot leaves in the air. It reads the rules and never changes them.</summary>
+internal sealed class Weaponry
+{
+    public void Draw(Scene scene, World world, in Sight sight)
+    {
+        var arms = world.Arms; if (arms.Hold is not { } hold || arms.Now is not { } weapon || world.Role is not Walk { Rail: null } || world.Hero.Carries != null || arms.Act == Act.Bind && arms.Since > 14) return;
+        var eye = world.Hero.Sway(sight);
+        var parts = hold.Parts(sight.Blend); var at = hold.Weapon(sight.Blend) * eye; float cold = Math.Clamp((-world.Air.Cold - 8) / 40, 0, .55f);
+        if (weapon.Id is "rifle" or "revolver" or "flare")
+        {
+            Armory.Add(scene, weapon.Id, at, parts, arms.Rounds.In, weapon.Id == "rifle" ? 0 : arms.Spent, new(cold, 0), true);
+            if (parts.Round >= 0 && parts.Round < 1 && arms.Rounds.Spare > 0)
+            {
+                // Between two fingers, base first, and then down along the way it goes in.
+                var (left, right) = hold.At(sight.Blend); var hand = weapon.Id == "rifle" ? right : left; Armory.Round(scene, weapon.Id, Matrix4x4.CreateTranslation(0, -.004f, weapon.Id == "rifle" ? -.012f : -.05f) * Matrix4x4.CreateFromQuaternion(hand.Turn) * Matrix4x4.CreateTranslation(hand.At) * eye, false, true);
+            }
+        }
+    }
+}
