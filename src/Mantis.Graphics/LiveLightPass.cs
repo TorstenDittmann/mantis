@@ -55,6 +55,11 @@ public partial class GpuHost
     private LightBaker.ProbeGrid _liveGrid;
     private LiveFrame _liveFrame;
     private EnvironmentMap? _liveSkyMap;
+    // The light that the probes gathered last. A sun that crawls adds up against it until the change is worth new rounds.
+    private const float LiveNotable = .02f;
+    private LiveFrame _liveSeen;
+    private Vector3[] _liveFaces = new Vector3[6], _liveFacesSeen = new Vector3[6];
+    private EnvironmentMap? _liveFacesOf;
     // What the buffers hold of the scene, and the image that holds the probes.
     private (int Revision, int Layout, int Nodes, int Triangles) _liveUploaded;
     private EnvironmentAtlas? _liveImage;
@@ -173,7 +178,6 @@ public partial class GpuHost
         var reach = new Vector3(light.Reach);
         Vector3 low = light.Box.Min - reach, high = light.Box.Max + reach;
         int count = 0;
-        (_liveLamps, _liveLampsBefore) = (_liveLampsBefore, _liveLamps);
         foreach (ref readonly var lamp in scene.LocalLights.AsSpan())
         {
             // The walls belong to the default layer.
@@ -196,8 +200,21 @@ public partial class GpuHost
             Objects = _liveScene.ObjectCount, Placed = 2 * _liveScene.ObjectNodes.Length,
             Sky = scene.Environment is { } sky ? new(cos, sin, sky.Intensity, sky.Map.Size) : default
         };
-        ref readonly var before = ref _liveFrame;
-        float share = scene.Environment?.Map != _liveSkyMap ? 1 : 0;
+        ref readonly var before = ref _liveSeen;
+        if (scene.Environment?.Map is var map && map != _liveFacesOf)
+        {
+            LiveFaces(map, _liveFaces);
+            _liveFacesOf = map;
+        }
+        float share = 0, most = 0;
+        for (int i = 0; i < 6; i++)
+        {
+            Vector3 a = _liveFacesSeen[i], b = _liveFaces[i];
+            most = MathF.Max(most, MathF.Max(MathF.Max(a.X, b.X), MathF.Max(MathF.Max(a.Y, b.Y), MathF.Max(a.Z, b.Z))));
+            var apart = Vector3.Abs(a - b);
+            share = MathF.Max(share, MathF.Max(apart.X, MathF.Max(apart.Y, apart.Z)));
+        }
+        share = most > 0 ? share / most : 0;
         // How much of a light is new. A sun that turns by half a radian shines on other walls.
         share = MathF.Max(share, MathF.Max(Part(before.SunLight, frame.SunLight), 2 * Vector3.Distance(before.Sun, frame.Sun)
             * (frame.SunLight == Vector3.Zero ? 0 : 1)));
@@ -212,7 +229,27 @@ public partial class GpuHost
                 + MathF.Abs(a.Inner - b.Inner) + MathF.Abs(a.Outer - b.Outer) + MathF.Abs(a.Spot - b.Spot) + MathF.Abs(a.Falloff - b.Falloff)));
         }
         _liveFrame = frame;
-        return share >= .5f ? LightChange.Sudden : share > 0 ? LightChange.Gradual : LightChange.None;
+        if (share < LiveNotable) return LightChange.None;
+        _liveSeen = frame;
+        _liveLamps.AsSpan(0, count).CopyTo(_liveLampsBefore);
+        _liveFaces.CopyTo(_liveFacesSeen, 0);
+        return share >= .5f ? LightChange.Sudden : LightChange.Gradual;
+
+        // The mean light of the six faces of the row that probes read.
+        static void LiveFaces(EnvironmentMap? map, Span<Vector3> faces)
+        {
+            faces.Clear();
+            if (map == null) return;
+            int side = map.Size + 2, row = side * map.Width * 4;
+            for (int y = 1; y <= map.Size; y++)
+                for (int face = 0; face < 6; face++)
+                    for (int x = 1; x <= map.Size; x++)
+                    {
+                        var texel = map.Pixels.AsSpan(row + (y * map.Width + face * side + x) * 4, 3);
+                        faces[face] += new Vector3((float)texel[0], (float)texel[1], (float)texel[2]);
+                    }
+            foreach (ref var face in faces) face /= map.Size * map.Size;
+        }
 
         static float Part(Vector3 a, Vector3 b)
         {

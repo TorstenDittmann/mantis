@@ -1,0 +1,41 @@
+{
+  "fonts": {
+    "race": "LilitaOne-Regular.ttf"
+  },
+  "surfaces": {
+    "plant": {
+      "source": "plant.glsl",
+      "vertex": "sway.glsl",
+      "parameters": {
+        "leaf": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "bend": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "stem": [
+          1,
+          1
+        ]
+      }
+    },
+    "earth": {
+      "source": "earth.glsl",
+      "parameters": {
+        "grain": [
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    }
+  },
+  "license": "Original surface functions by the Mantis authors, MIT. Lilita One by Juan Montoreano, SIL Open Font License 1.1 (LilitaOne-OFL.txt)"
+}

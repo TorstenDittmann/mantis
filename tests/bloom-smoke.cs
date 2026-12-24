@@ -1,6 +1,6 @@
 // Check HDR bloom against a CPU reference of the same filter chain on SDL and WebGPU.
 // Usage: dotnet run tests/bloom-smoke.cs -- [--out NEW_DIRECTORY]
-// CI post: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
+// CI post: Compare HDR bloom with a filter-chain reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

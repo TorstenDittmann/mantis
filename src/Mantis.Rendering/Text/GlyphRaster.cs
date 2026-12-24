@@ -26,8 +26,8 @@ internal static class GlyphRaster
         int width = right - left, height = bottom - top;
         if (width > 4096 || height > 4096) throw new InvalidDataException("The glyph is too large to rasterize.");
         var lines = Flatten(outline, scale, -left, -top);
-        var coverage = Coverage(lines, width, height);
-        var values = Distances(lines, coverage, width, height);
+        var coverage = Coverage(lines, width, height, out bool overlaps);
+        var values = Distances(overlaps ? Outline(lines) : lines, coverage, width, height);
         return new Field(width, height, values, left, top);
     }
 
@@ -94,8 +94,11 @@ internal static class GlyphRaster
     private static int Steps(float length) => Math.Clamp((int)MathF.Ceiling(length / 1.5f), 1, 64);
 
     /// <summary>Exact area coverage with the nonzero rule approximated by clamping accumulated winding area.</summary>
-    internal static float[] Coverage(List<(Vector2 A, Vector2 B)> lines, int width, int height)
+    internal static float[] Coverage(List<(Vector2 A, Vector2 B)> lines, int width, int height) => Coverage(lines, width, height, out _);
+
+    private static float[] Coverage(List<(Vector2 A, Vector2 B)> lines, int width, int height, out bool overlaps)
     {
+        overlaps = false;
         var accumulation = new float[width * height + 1];
         foreach (var (a, b) in lines) Accumulate(accumulation, width, height, a, b);
         var coverage = new float[width * height];
@@ -106,9 +109,71 @@ internal static class GlyphRaster
             {
                 sum += accumulation[y * width + x];
                 coverage[y * width + x] = MathF.Min(1, MathF.Abs(sum));
+                overlaps |= MathF.Abs(sum) > 1.02f;
             }
         }
         return coverage;
+    }
+
+    /// <summary>
+    /// The edge of what the contours cover together. Fonts made from a variable font keep contours that overlap, and the
+    /// parts of one inside another must not count as an edge, or they show up as seams in the letter.
+    /// </summary>
+    internal static List<(Vector2 A, Vector2 B)> Outline(List<(Vector2 A, Vector2 B)> lines)
+    {
+        var edge = new List<(Vector2, Vector2)>(lines.Count);
+        var cuts = new List<float>();
+        foreach (var (a, b) in lines)
+        {
+            var along = b - a;
+            float length = along.Length();
+            if (!(length > 0)) continue;
+            Vector2 low = Vector2.Min(a, b), high = Vector2.Max(a, b);
+            cuts.Clear();
+            cuts.Add(0);
+            foreach (var (c, d) in lines)
+            {
+                if (MathF.Max(c.X, d.X) < low.X || MathF.Min(c.X, d.X) > high.X || MathF.Max(c.Y, d.Y) < low.Y || MathF.Min(c.Y, d.Y) > high.Y) continue;
+                var other = d - c;
+                float cross = along.X * other.Y - along.Y * other.X;
+                if (cross == 0)
+                {
+                    // A parallel edge can cover a part of this one, so its ends cut too.
+                    Cut(Vector2.Dot(c - a, along) / (length * length));
+                    Cut(Vector2.Dot(d - a, along) / (length * length));
+                    continue;
+                }
+                float u = ((c.X - a.X) * along.Y - (c.Y - a.Y) * along.X) / cross;
+                if (u is >= -1e-3f and <= 1.001f) Cut(((c.X - a.X) * other.Y - (c.Y - a.Y) * other.X) / cross);
+            }
+            cuts.Add(1);
+            cuts.Sort();
+            var side = new Vector2(-along.Y, along.X) * (.01f / length);
+            for (int i = 1; i < cuts.Count; i++)
+            {
+                if ((cuts[i] - cuts[i - 1]) * length < .02f) continue;
+                var middle = a + along * (.5f * (cuts[i] + cuts[i - 1]));
+                if (Winding(lines, middle + side) == 0 != (Winding(lines, middle - side) == 0)) edge.Add((a + along * cuts[i - 1], a + along * cuts[i]));
+            }
+        }
+        return edge;
+
+        void Cut(float t)
+        {
+            if (t is > 0 and < 1) cuts.Add(t);
+        }
+    }
+
+    // How often the contours go around a point.
+    private static int Winding(List<(Vector2 A, Vector2 B)> lines, Vector2 p)
+    {
+        int winding = 0;
+        foreach (var (a, b) in lines)
+        {
+            if (a.Y <= p.Y == b.Y <= p.Y) continue;
+            if (a.X + (p.Y - a.Y) / (b.Y - a.Y) * (b.X - a.X) > p.X) winding += b.Y > a.Y ? 1 : -1;
+        }
+        return winding;
     }
 
     // Signed area accumulation: each segment adds its covered area to the cell it crosses and the

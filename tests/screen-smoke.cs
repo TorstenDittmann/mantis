@@ -4,7 +4,7 @@
 // main pixels map 1:1 to view pixels. One frame runs the function on the view, one on the main
 // screen with a lens sized in rows, and one checks a fractional row count.
 // Usage: dotnet run tests/screen-smoke.cs -- [--out NEW_DIRECTORY]
-// CI materials: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
+// CI materials: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Globalization;

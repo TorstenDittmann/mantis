@@ -47,8 +47,12 @@ internal abstract class PadDevice
 /// <summary>Finds pads for one platform and reports new ones.</summary>
 internal abstract class PadBackend
 {
-    /// <summary>Return devices that appeared since the last scan.</summary>
+    /// <summary>
+    /// Return devices that appeared since the last scan. After the first call it runs on a background thread, one
+    /// call at a time, unless <see cref="ScansOnGameThread"/> is true.
+    /// </summary>
     public abstract IEnumerable<PadDevice> Scan();
+    public virtual bool ScansOnGameThread => false;
     public virtual void Dispose() { }
 }
 
@@ -87,6 +91,7 @@ public static class Gamepads
     private static bool _initialized;
     private static uint _nextId;
     private static long _nextScan;
+    private static Task<PadDevice[]>? _scan;
 
     public static bool Initialized
     {
@@ -94,24 +99,28 @@ public static class Gamepads
     }
 
     /// <summary>Start watching for pads. Returns false when the platform has no gamepad support.</summary>
-    public static bool Init()
+    public static bool Init() => Init(null);
+
+    /// <summary>Watch a test's backend instead of the platform's.</summary>
+    internal static bool Init(PadBackend? backend)
     {
         lock (Sync)
         {
             if (_initialized) return true;
             try
             {
-                _backend = OperatingSystem.IsWindows() ? new CombinedPads(Windows.XInputPads.TryCreate(), new Windows.HidPads()) :
+                _backend = backend ?? (OperatingSystem.IsWindows() ? new CombinedPads(Windows.XInputPads.TryCreate(), new Windows.HidPads()) :
                     OperatingSystem.IsMacOS() ? new MacOS.GameControllerPads() :
-                    OperatingSystem.IsLinux() ? new Linux.EvdevPads() : null;
+                    OperatingSystem.IsLinux() ? new Linux.EvdevPads() : null);
             }
             catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or PlatformNotSupportedException)
             {
                 _backend = null;
             }
             _initialized = true;
-            _nextScan = 0;
-            ScanLocked();
+            _nextScan = Environment.TickCount64 + ScanInterval;
+            // The pads that are there already, before the first frame.
+            if (_backend != null) Add(_backend.Scan());
             return true;
         }
     }
@@ -132,8 +141,15 @@ public static class Gamepads
                     Slots.RemoveAt(i);
                 }
             }
-            _backend?.Dispose();
-            _backend = null;
+            if (_scan is { } scan && _backend is { } backend)
+                scan.ContinueWith(done =>
+                {
+                    if (done.IsCompletedSuccessfully)
+                        foreach (var device in done.Result) device.Close();
+                    backend.Dispose();
+                }, TaskScheduler.Default);
+            else _backend?.Dispose();
+            (_backend, _scan) = (null, null);
             _initialized = false;
         }
     }
@@ -245,12 +261,27 @@ public static class Gamepads
         return null;
     }
 
+    private const int ScanInterval = 1000;
+
+    // Look for new pads once a second. Asking the system for its devices can take longer than a frame, so that runs
+    // on another thread and its result arrives here on a later update.
     private static void ScanLocked()
     {
+        if (_scan is { IsCompleted: true } done)
+        {
+            _scan = null;
+            if (done.IsCompletedSuccessfully) Add(done.Result);
+        }
         long now = Environment.TickCount64;
-        if (_backend == null || now < _nextScan) return;
-        _nextScan = now + 1000;
-        foreach (var device in _backend.Scan())
+        if (_backend is not { } backend || _scan != null || now < _nextScan) return;
+        _nextScan = now + ScanInterval;
+        if (backend.ScansOnGameThread) Add(backend.Scan());
+        else _scan = Task.Run(() => backend.Scan().ToArray());
+    }
+
+    private static void Add(IEnumerable<PadDevice> devices)
+    {
+        foreach (var device in devices)
         {
             device.Id = ++_nextId;
             Slots.Add(new Slot(device));

@@ -467,6 +467,50 @@ function setupAudio(runtime, game, external = false) {
     return { stop, hold: () => { if (open) game.AudioHold(); } };
 }
 
+// Safari stops a page that changes its address more than 100 times in 30 seconds, as while someone drags the seek bar.
+// Write at once most of the time, and every .6 s after 40 changes.
+function addressWriter() {
+    const times = [];
+    let next = '', waiting = false;
+    function write() {
+        waiting = false;
+        times.push(performance.now());
+        history.replaceState(null, '', next);
+    }
+    return address => {
+        next = String(address);
+        while (times.length && performance.now() - times[0] > 30000) times.shift();
+        if (waiting) return;
+        if (times.length < 40) return write();
+        waiting = true;
+        setTimeout(write, 600);
+    };
+}
+const writeAddress = addressWriter();
+
+// Gamepad input does not count as activity, so the screen would dim in the middle of a game. The browser lets go of the
+// lock when the page is hidden, and may refuse one, as on a low battery.
+function screenKeeper() {
+    let wanted = false, lock = null, asking = false;
+    async function sync() {
+        if (asking || !navigator.wakeLock) return;
+        asking = true;
+        try {
+            while (wanted && !document.hidden && (!lock || lock.released)) lock = await navigator.wakeLock.request('screen');
+            if (!wanted && lock) {
+                await lock.release();
+                lock = null;
+            }
+        } catch { /* The game plays on without it. */ } finally { asking = false; }
+    }
+    document.addEventListener('visibilitychange', sync);
+    return on => {
+        if (on === wanted) return;
+        wanted = on;
+        sync();
+    };
+}
+
 // The loading notice shows downloaded megabytes against a known total, and shimmers while the total is unknown.
 // Tenths of a megabyte until the scale reaches 10 MB, then whole megabytes.
 const megabytes = (bytes, scale = bytes) => (bytes / 1048576).toFixed(scale < 10485760 ? 1 : 0);
@@ -535,6 +579,7 @@ async function prepareLooks(game) {
 async function present(game, renderer, draw, complete, redraw = () => {}) {
     // Captures draw one picture and a live page starts often. Neither waits for what comes later.
     if (!capturing && !live) await prepareLooks(game);
+    renderer.restored(redraw);
     await renderer.settle(draw, shaders);
     if (!assets) return;
     if (complete)
@@ -748,7 +793,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     $('#action').textContent = action;
     $('[data-input=use]').textContent = action;
     canvas.setAttribute('aria-label', title + '. Move with the arrow keys. Space: ' + action + '.');
-    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null;
+    const sounds = game.Seed && game.AudioOpen ? setupAudio(runtime, game) : null, keepScreen = screenKeeper();
     let end = Math.max(last, anchor);
     let is3D = resume ? !resume.flat : params.get('view') !== '2d';
     let tick = game.Seek(anchor), completed = game.Completed();
@@ -796,6 +841,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         $('#depth').setAttribute('aria-pressed', is3D);
         $('.camera').hidden = $('#orbit-hint').hidden = !is3D || !!commands;
         $('#check').textContent = trace && !live ? '✓ Matches trace' : '';
+        keepScreen(playing);
         const text = playing ? 'Pause' : 'Play';
         $('#play').title = text;
         $('#play').setAttribute('aria-label', text);
@@ -809,7 +855,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         params.set('yaw', yaw.toFixed(4));
         if (!live) params.set('tick', tick);
         // A live page keeps its place itself, and its host may not allow a changed address.
-        if (!resume) history.replaceState(null, '', url);
+        if (!resume) writeAddress(url);
     }
 
     function connection() {

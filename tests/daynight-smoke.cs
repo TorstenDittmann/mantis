@@ -3,7 +3,7 @@
 // they belong with the moon's phase, clouds, light baked at noon, the same pixels after a seek, and no star trails
 // under temporal anti-aliasing while the camera turns.
 // Usage: dotnet run tests/daynight-smoke.cs -- [--out NEW_DIRECTORY]
-// CI weather: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
+// CI weather: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

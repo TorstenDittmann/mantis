@@ -23,6 +23,7 @@ public sealed class WaterRipples
     private byte[] _kind; // 0 sea, 1 river, 2 dry
     private Vector2[] _drift;
     private bool _drifts, _placed, _stale;
+    private (int X, int Z) _moved; // since the last look at the bed and the rivers
     private float _lookLevel = float.NaN;
     private int _x0, _z0;
 
@@ -173,7 +174,10 @@ public sealed class WaterRipples
         Place(Focus);
         // The tide decides where a river ends and the sea begins.
         if (!(MathF.Abs(water.Level - _lookLevel) <= .1f)) (_lookLevel, _stale) = (water.Level, true);
-        if (_stale) Look(water);
+        if (_stale) Look(water, 0, 0, _n, _n);
+        else if (_moved != default) LookAtEdges(water);
+        if (_stale || _moved != default) _drifts = _drift.AsSpan().ContainsAnyExcept(Vector2.Zero);
+        (_stale, _moved) = (false, default);
         if (!Active) return;
         int n = _n, count = n * n;
         _height.CopyTo(_lastHeight, 0);
@@ -273,8 +277,12 @@ public sealed class WaterRipples
         // Leave some slack, so a boat that bobs at a limit does not move the grid back and forth.
         if (_placed && Math.Abs(cx - (_x0 + _n / 2)) < Block && Math.Abs(cz - (_z0 + _n / 2)) < Block) return;
         int x0 = (int)Math.Floor(cx / Block + .5) * Block - _n / 2, z0 = (int)Math.Floor(cz / Block + .5) * Block - _n / 2;
-        if (_placed) Shift(x0 - _x0, z0 - _z0);
-        (_x0, _z0, _placed, _stale) = (x0, z0, true, true);
+        int dx = (int)Math.Clamp((long)x0 - _x0, -_n, _n), dz = (int)Math.Clamp((long)z0 - _z0, -_n, _n);
+        bool known = _placed && !_stale;
+        if (_placed) Shift(dx, dz);
+        (_x0, _z0, _placed) = (x0, z0, true);
+        if (known) _moved = (dx, dz);
+        else _stale = true;
     }
 
     private void Shift(int dx, int dz)
@@ -291,11 +299,37 @@ public sealed class WaterRipples
         }
     }
 
-    private void Look(Water water)
+    // After a move, only the strips that came into the grid are new.
+    private void LookAtEdges(Water water)
     {
-        _stale = _drifts = false;
-        for (int z = 0; z < _n; z++)
-            for (int x = 0; x < _n; x++)
+        var (dx, dz) = _moved;
+        ShiftBed(_ground, dx, dz);
+        ShiftBed(_kind, dx, dz);
+        ShiftBed(_drift, dx, dz);
+        // Columns and rows that were already in the grid.
+        int left = Math.Clamp(-dx, 0, _n), right = Math.Clamp(_n - dx, 0, _n), top = Math.Clamp(-dz, 0, _n), bottom = Math.Clamp(_n - dz, 0, _n);
+        Look(water, 0, 0, _n, top);
+        Look(water, 0, bottom, _n, _n);
+        Look(water, 0, top, left, bottom);
+        Look(water, right, top, _n, bottom);
+    }
+
+    // Moves in place, so it walks away from where the values come from.
+    private void ShiftBed<T>(T[] field, int dx, int dz)
+    {
+        int columns = _n - Math.Abs(dx), rows = _n - Math.Abs(dz);
+        if (columns <= 0 || rows <= 0) return;
+        for (int row = 0; row < rows; row++)
+        {
+            int z = dz > 0 ? row : _n - 1 - row;
+            Array.Copy(field, (z + dz) * _n + Math.Max(dx, 0), field, z * _n + Math.Max(-dx, 0), columns);
+        }
+    }
+
+    private void Look(Water water, int x0, int z0, int x1, int z1)
+    {
+        for (int z = z0; z < z1; z++)
+            for (int x = x0; x < x1; x++)
             {
                 int i = z * _n + x;
                 float px = (_x0 + x + .5f) * CellSize, pz = (_z0 + z + .5f) * CellSize;
@@ -307,7 +341,6 @@ public sealed class WaterRipples
                     if (!river.Sample(px, pz, out float height, out var current, out _) || water.HasSea && height <= _lookLevel) continue;
                     _kind[i] = 1;
                     _drift[i] = new(current.X * Tick / CellSize, current.Y * Tick / CellSize);
-                    _drifts |= current != Vector2.Zero;
                 }
             }
     }
@@ -343,7 +376,7 @@ public sealed class WaterRipples
             if (active)
                 for (int i = 0; i < fields[f].Length; i++) fields[f][i] = reader.ReadSingle();
         }
-        (Focus, _placed, _x0, _z0, Active, _stale, _lookLevel) = (focus, placed, x0, z0, active, placed, look);
+        (Focus, _placed, _x0, _z0, Active, _stale, _moved, _lookLevel) = (focus, placed, x0, z0, active, placed, default, look);
         (_height, _speed, _foam, _body, _previousBody, _lastHeight, _lastFoam) =
             (fields[0], fields[1], fields[2], fields[3], fields[4], fields[5], fields[6]);
     }

@@ -6,6 +6,8 @@
 
 ![Balls, boxes, turned shapes, stairs, an arch, tubes along curves, a plate with holes and solid letters](shapes.jpg)
 
+[Marble Run](../samples/MarbleRun) is a race down a track built this way, from its gutters and glass pipe to the sign.
+
 ## Make a shape
 
 ```csharp

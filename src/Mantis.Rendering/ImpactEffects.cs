@@ -59,12 +59,19 @@ public sealed class ImpactEffects
         public readonly float Start = e.Time - effect.Lead, End = e.Time + effect.Span;
         public Mesh? Trail, Ribbons;
         public DynamicInstances? Debris, Ring;
+        public bool Held;
         public bool DecalPlaced;
         public Decal? Decal;
+
+        public bool Runs(float seconds) => seconds >= Start && seconds < End;
     }
 
     private readonly Dictionary<ulong, Running> _events = [];
-    private readonly List<Running> _order = [];
+    private readonly List<Running> _order = []; // By time, then by ID.
+    private readonly List<Running> _held = []; // Those with emitters or buffers.
+    private readonly List<Running> _waiting = []; // Those whose decal is not placed, in the same order.
+    private float _lead, _span; // The longest of any event so far.
+    private float _lastDecal = float.NegativeInfinity; // The latest event with a placed decal.
     private readonly DecalSet _decals;
     private float _time = float.NaN;
     private bool _rebuildDecals;
@@ -123,11 +130,18 @@ public sealed class ImpactEffects
         }
         var running = new Running(impact with { Normal = normal }, effect, particles);
         _events.Add(impact.Id, running);
-        int at = _order.Count;
-        while (at > 0 && Before(running, _order[at - 1])) at--;
-        _order.Insert(at, running);
+        Insert(_order, running);
+        if (effect.Decal != null) Insert(_waiting, running);
+        (_lead, _span) = (MathF.Max(_lead, effect.Lead), MathF.Max(_span, effect.Span));
         if (effect.Decal != null && !float.IsNaN(_time) && _time >= impact.Time) _rebuildDecals = true;
         return true;
+
+        static void Insert(List<Running> list, Running running)
+        {
+            int at = list.Count;
+            while (at > 0 && Before(running, list[at - 1])) at--;
+            list.Insert(at, running);
+        }
     }
 
     /// <summary>Forget an event and its decal, for example when gameplay drops it after loading a different save.</summary>
@@ -135,6 +149,8 @@ public sealed class ImpactEffects
     {
         if (!_events.Remove(id, out var running)) return false;
         _order.Remove(running);
+        _held.Remove(running);
+        _waiting.Remove(running);
         if (running.Decal != null) _rebuildDecals = true;
         return true;
     }
@@ -157,8 +173,37 @@ public sealed class ImpactEffects
     {
         _events.Clear();
         _order.Clear();
+        _held.Clear();
+        _waiting.Clear();
         _decals.Clear();
         _rebuildDecals = false;
+        (_lead, _span, _lastDecal) = (0, 0, float.NegativeInfinity);
+    }
+
+    // The part of _order that can run at a time. A little more is included for rounding, so test each event as well.
+    private (int From, int To) Near(float seconds)
+    {
+        double margin = .001 + Math.Abs((double)seconds) * 1e-6;
+        return (FirstAfter((double)seconds - _span - margin), FirstAfter((double)seconds + _lead + margin));
+
+        int FirstAfter(double time)
+        {
+            int low = 0, high = _order.Count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (_order[middle].Event.Time > time) high = middle;
+                else low = middle + 1;
+            }
+            return low;
+        }
+    }
+
+    private void Hold(Running r)
+    {
+        if (r.Held) return;
+        r.Held = true;
+        _held.Add(r);
     }
 
     private static bool Before(Running a, Running b) =>
@@ -166,15 +211,26 @@ public sealed class ImpactEffects
 
     /// <summary>
     /// Move every event to <paramref name="seconds"/>, forward or back. Emitters start and stop with their windows and
-    /// rebuild after a seek. A decal that should not exist yet is taken away, and every decal is placed again in event
-    /// order on the next <see cref="Draw"/>.
+    /// rebuild after a seek. After a step back over a decal's start or end, every decal is placed again in event order on
+    /// the next <see cref="Draw"/>.
     /// </summary>
     public void Advance(float seconds)
     {
         if (!float.IsFinite(seconds)) throw new ArgumentOutOfRangeException(nameof(seconds), "Expected finite seconds.");
         _time = seconds;
-        foreach (var r in _order)
+        _held.RemoveAll(r =>
         {
+            if (r.Runs(seconds)) return false;
+            r.Trail = r.Ribbons = null;
+            r.Debris = r.Ring = null;
+            Array.Clear(r.Emitters);
+            r.Held = false;
+            return true;
+        });
+        var (from, to) = Near(seconds);
+        for (int n = from; n < to; n++)
+        {
+            var r = _order[n];
             var e = r.Event;
             for (int i = 0; i < r.Particles.Length; i++)
             {
@@ -189,17 +245,19 @@ public sealed class ImpactEffects
                     start, Detail);
                 emitter.Wind = Wind;
                 emitter.Advance(seconds);
+                Hold(r);
             }
-            if (seconds < r.Start || seconds >= r.End) r.Trail = r.Ribbons = null;
-            if (seconds < r.Start || seconds >= r.End) r.Debris = r.Ring = null;
-            if (r.DecalPlaced && seconds < e.Time) _rebuildDecals = true;
         }
+        if (seconds < _lastDecal || Tick(seconds) < _decals.LastEnd) _rebuildDecals = true;
         if (!_rebuildDecals) return;
         _decals.Clear();
+        _waiting.Clear();
+        _lastDecal = float.NegativeInfinity;
         foreach (var r in _order)
         {
             r.DecalPlaced = false;
             r.Decal = null;
+            if (r.Effect.Decal != null) _waiting.Add(r);
         }
         _rebuildDecals = false;
     }
@@ -220,9 +278,12 @@ public sealed class ImpactEffects
         if (scene.Lighting is not { } lighting) throw new InvalidOperationException("Impact effects need Scene.Lighting for the eye.");
         var eye = new Vector3(lighting.EyeTime.X, lighting.EyeTime.Y, lighting.EyeTime.Z);
         float t = _time;
-        foreach (var r in _order)
+        var (from, to) = Near(t);
+        for (int n = from; n < to; n++)
         {
-            if (t < r.Start || t >= r.End) continue;
+            var r = _order[n];
+            if (!r.Runs(t)) continue;
+            Hold(r);
             var fx = r.Effect;
             if (fx.Trail is { } trail && r.Event.Velocity != Vector3.Zero)
             {
@@ -260,26 +321,44 @@ public sealed class ImpactEffects
 
     private static int Tick(float seconds) => (int)MathF.Round(seconds * TickRate);
 
+    private readonly Dictionary<string, Batch?> _targets = [];
+
     private void PlaceDecals(Scene scene)
     {
-        foreach (var r in _order)
+        int due = 0;
+        while (due < _waiting.Count && _waiting[due].Event.Time <= _time) due++;
+        if (due == 0) return;
+        _targets.Clear();
+        int kept = 0;
+        string? name = null;
+        Batch? target = null;
+        for (int i = 0; i < due; i++)
         {
-            if (r.DecalPlaced || r.Effect.Decal is not { } decal || _time < r.Event.Time) continue;
-            Batch? target = null;
-            foreach (var batch in scene.Batches)
-                if (batch.Id == decal.Target && (batch.Passes & RenderPass.Color) != 0 && batch.Instances.Length > 0
-                    && !DecalProjector.IsDecal(batch.Mesh))
-                {
-                    target = batch;
-                    break;
-                }
+            var r = _waiting[i];
+            var decal = r.Effect.Decal!;
+            if (!ReferenceEquals(decal.Target, name) && !_targets.TryGetValue(name = decal.Target, out target)) _targets.Add(name, target = Find(name));
             // The target may be culled this frame. Try again on the next one.
-            if (target is not { } surface) continue;
+            if (target is not { } surface)
+            {
+                _waiting[kept++] = r;
+                continue;
+            }
             var e = r.Event;
             float angle = decal.Turn ? ParticleEmitter.Unit(e.Seed, (long)e.Id, 40) * MathF.Tau : 0;
             var box = new DecalBox(e.Position, e.Normal, new(decal.Size, decal.Depth), angle);
             r.Decal = _decals.Add(surface, box, decal.Material, Tick(e.Time));
             r.DecalPlaced = true;
+            _lastDecal = MathF.Max(_lastDecal, e.Time);
+        }
+        _waiting.RemoveRange(kept, due - kept);
+        _targets.Clear();
+
+        Batch? Find(string id)
+        {
+            foreach (var batch in scene.Batches)
+                if (batch.Id == id && (batch.Passes & RenderPass.Color) != 0 && batch.Instances.Length > 0
+                    && !DecalProjector.IsDecal(batch.Mesh)) return batch;
+            return null;
         }
     }
 
@@ -290,8 +369,10 @@ public sealed class ImpactEffects
     public Vector4 Flash()
     {
         var best = Vector4.Zero;
-        foreach (var r in _order)
+        var (from, to) = Near(_time);
+        for (int n = from; n < to; n++)
         {
+            var r = _order[n];
             if (r.Effect.Flash is not { } flash) continue;
             float age = _time - r.Event.Time;
             if (!(age >= 0 && age < flash.Duration)) continue;
@@ -309,8 +390,10 @@ public sealed class ImpactEffects
     public IReadOnlyList<LocalLight> Lights()
     {
         List<LocalLight>? lights = null;
-        foreach (var r in _order)
+        var (from, to) = Near(_time);
+        for (int n = from; n < to; n++)
         {
+            var r = _order[n];
             if (r.Effect.Light is not { } light) continue;
             float age = _time - r.Event.Time;
             if (!(age >= 0 && age < light.Duration)) continue;
@@ -326,9 +409,11 @@ public sealed class ImpactEffects
     {
         int active = 0, trails = 0, ribbons = 0, emitters = 0, particles = 0, debris = 0, rings = 0;
         float t = _time;
-        foreach (var r in _order)
+        var (from, to) = Near(t);
+        for (int n = from; n < to; n++)
         {
-            if (float.IsNaN(t) || t < r.Start || t >= r.End) continue;
+            var r = _order[n];
+            if (!r.Runs(t)) continue;
             active++;
             var e = r.Event;
             if (r.Effect.Trail is { } trail && e.Velocity != Vector3.Zero && TrailSpan(e, trail, t) is not null) trails++;

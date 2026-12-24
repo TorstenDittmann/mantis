@@ -5,7 +5,7 @@ namespace Mantis.Graphics;
 
 public partial class GpuHost
 {
-    // SDL window coordinates may be points. Projection and GPU targets both
+    // Window coordinates may be points. Projection and GPU targets both
     // need the drawable's pixel dimensions. Coalesce resize bursts in PollInputs.
     /// <summary>Resize the targets to the window's current drawable size, for hosts without resize events.</summary>
     public void FollowWindow() => RefreshWindowSize();
@@ -77,8 +77,8 @@ public partial class GpuHost
             ReleaseTarget(color);
             throw;
         }
-        // SDL defers destruction until pending command buffers finish. The
-        // shader programs, shadow map and geometry cache survive a resize.
+        // Destruction waits until pending command buffers finish. The shader programs, shadow map and
+        // geometry cache survive a resize.
         ReleaseTarget(_color);
         ReleaseTarget(_depth);
         ReleaseTarget(_postColor);

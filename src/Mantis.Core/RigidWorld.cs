@@ -54,14 +54,14 @@ public sealed partial class RigidWorld
     private Manifold[] _previousManifolds = new Manifold[64];
     private Point[] _previousPoints = new Point[256];
     private int _manifoldCount, _pointCount, _previousManifoldCount;
-    private readonly Dictionary<ulong, int> _previous = [];
+    private readonly Dictionary<ulong, int> _previous = new(PairHash.Shared);
     private int[] _parent = [];
     // Scratch that grows with the world, so a large one steps without allocating.
     private float[] _reach = [], _least = [], _minX = [];
     private Impact[] _impact = [];
     private bool[] _keepAwake = [], _rootAwake = [], _fast = [];
     private SweepBox[] _boxes = [];
-    private int[] _dynamic = [], _solving = [];
+    private int[] _solving = [];
     private int _solvingCount;
 
     public RigidWorld(Vector3? gravity = null) => Gravity = gravity ?? new Vector3(0, -9.81f, 0);
@@ -254,6 +254,7 @@ public sealed partial class RigidWorld
         b.Rotation = RigidMath.Normalize(orientation);
         b.Center = position + Rotate(b.Rotation, b.LocalCenter);
         Wake(ref b);
+        WakeTouching(id);
         if (_joints.Count > 0) WakeJoined(id);
         PoseParts(id);
     }
@@ -300,32 +301,27 @@ public sealed partial class RigidWorld
     /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state and every joint's load.</summary>
     public ulong Digest()
     {
-        ulong hash = 14695981039346656037;
-        void Mix(float value)
-        {
-            uint bits = BitConverter.SingleToUInt32Bits(value);
-            for (int i = 0; i < 4; i++) hash = (hash ^ (bits >> (8 * i) & 0xFF)) * 1099511628211;
-        }
+        var hash = new Fnv();
         foreach (ref readonly var b in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
         {
-            Mix(b.Center.X); Mix(b.Center.Y); Mix(b.Center.Z);
-            Mix(b.Rotation.X); Mix(b.Rotation.Y); Mix(b.Rotation.Z); Mix(b.Rotation.W);
-            Mix(b.Velocity.X); Mix(b.Velocity.Y); Mix(b.Velocity.Z);
-            Mix(b.AngularVelocity.X); Mix(b.AngularVelocity.Y); Mix(b.AngularVelocity.Z);
-            hash = (hash ^ (b.Disabled ? 2u : b.Sleeping ? 1u : 0u)) * 1099511628211;
+            hash.AddBytes(b.Center.X); hash.AddBytes(b.Center.Y); hash.AddBytes(b.Center.Z);
+            hash.AddBytes(b.Rotation.X); hash.AddBytes(b.Rotation.Y); hash.AddBytes(b.Rotation.Z); hash.AddBytes(b.Rotation.W);
+            hash.AddBytes(b.Velocity.X); hash.AddBytes(b.Velocity.Y); hash.AddBytes(b.Velocity.Z);
+            hash.AddBytes(b.AngularVelocity.X); hash.AddBytes(b.AngularVelocity.Y); hash.AddBytes(b.AngularVelocity.Z);
+            hash.Add(b.Disabled ? 2u : b.Sleeping ? 1u : 0u);
         }
         foreach (var j in _joints)
         {
-            Mix(j.PointImpulse.X); Mix(j.PointImpulse.Y); Mix(j.PointImpulse.Z);
-            Mix(j.AngularImpulse.X); Mix(j.AngularImpulse.Y); Mix(j.AngularImpulse.Z);
-            Mix(j.SpringImpulse); Mix(j.LowerImpulse); Mix(j.UpperImpulse); Mix(j.FrictionImpulse); Mix(j.Angle);
-            hash = (hash ^ (j.BrokenTick >= 0 ? 1u : 0u)) * 1099511628211;
+            hash.AddBytes(j.PointImpulse.X); hash.AddBytes(j.PointImpulse.Y); hash.AddBytes(j.PointImpulse.Z);
+            hash.AddBytes(j.AngularImpulse.X); hash.AddBytes(j.AngularImpulse.Y); hash.AddBytes(j.AngularImpulse.Z);
+            hash.AddBytes(j.SpringImpulse); hash.AddBytes(j.LowerImpulse); hash.AddBytes(j.UpperImpulse); hash.AddBytes(j.FrictionImpulse); hash.AddBytes(j.Angle);
+            hash.Add(j.BrokenTick >= 0 ? 1u : 0u);
             if (j.DriveTorque == 0) continue;
-            Mix(j.DriveImpulse.X); Mix(j.DriveImpulse.Y); Mix(j.DriveImpulse.Z);
+            hash.AddBytes(j.DriveImpulse.X); hash.AddBytes(j.DriveImpulse.Y); hash.AddBytes(j.DriveImpulse.Z);
         }
         // Who is inside a trigger. Worlds without one keep the digests they had before triggers existed.
-        foreach (ulong pair in _inside) hash = (hash ^ pair) * 1099511628211;
-        return hash;
+        foreach (ulong pair in _inside) hash.Add(pair);
+        return hash.Value;
     }
 
     /// <summary>Advance one fixed tick.</summary>
@@ -364,7 +360,7 @@ public sealed partial class RigidWorld
     {
         ref readonly var b = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[id];
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++) _parts[i].Pose(b.Center, b.Rotation);
-        _treeFits = false;
+        Unfit(b);
     }
 
     private bool Moving(in Body b) => b.Motion switch
@@ -420,8 +416,6 @@ public sealed partial class RigidWorld
 
         // Copy the grown boxes in sweep order, so the scan reads one array instead of every part and body.
         var boxes = Scratch(ref _boxes, order.Length);
-        var dynamic = Scratch(ref _dynamic, order.Length);
-        int dynamics = 0;
         for (int i = 0; i < order.Length; i++)
         {
             var part = parts[order[i]];
@@ -432,58 +426,22 @@ public sealed partial class RigidWorld
                 MinX = minX[order[i]], MaxX = part.Max.X + grow, MinY = part.Min.Y - grow, MaxY = part.Max.Y + grow,
                 MinZ = part.Min.Z - grow, MaxZ = part.Max.Z + grow, Body = part.Body, Dynamic = moves
             };
-            if (moves) dynamic[dynamics++] = i;
         }
 
-        int pairs = 0, deep = 0, nextDynamic = 0;
+        int pairs = 0, deep = 0;
         float penetration = 0;
-        Span<ManifoldPoint> found = stackalloc ManifoldPoint[4];
-        for (int i = 0; i < order.Length; i++)
+        // Boxes at infinity come last and meet nothing.
+        int count = order.Length;
+        while (count > 0 && float.IsPositiveInfinity(boxes[count - 1].MinX)) count--;
+        var bands = SortIntoBands(boxes[..count]);
+        for (int i = 0; i < count; i++)
         {
-            ref readonly var box = ref boxes[i];
-            while (nextDynamic < dynamics && dynamic[nextDynamic] <= i) nextDynamic++;
-            // Two bodies that are not dynamic never collide, so scenery scans only the dynamic parts after it.
-            int last = box.Dynamic ? order.Length - i - 1 : dynamics - nextDynamic;
-            for (int step = 0; step < last; step++)
+            foreach (int j in Partners(boxes, i, bands))
             {
-                int j = box.Dynamic ? i + 1 + step : dynamic[nextDynamic + step];
+                ref readonly var box = ref boxes[i];
                 ref readonly var next = ref boxes[j];
-                if (next.MinX > box.MaxX) break;
-                if (box.MinY > next.MaxY || next.MinY > box.MaxY || box.MinZ > next.MaxZ || next.MinZ > box.MaxZ
-                    || box.Body == next.Body) continue;
                 var (partA, partB) = box.Body < next.Body ? (order[i], order[j]) : (order[j], order[i]);
-                RigidPart a = parts[partA], b = parts[partB];
-                if (Linked(a.Body, b.Body)) continue;
-                bool meshed = bodies[a.Body].Meshed && a.Shape.Mesh is not null || bodies[b.Body].Meshed && b.Shape.Mesh is not null;
-                ref readonly var bodyA = ref bodies[a.Body];
-                ref readonly var bodyB = ref bodies[b.Body];
-                pairs++;
-                ulong key = meshed ? MeshContact(partA, partB) : (ulong)(uint)partA << 32 | (uint)partB;
-                bool active = Moving(bodyA) || Moving(bodyB);
-                if (!active)
-                {
-                    // Both rest. Keep their contacts so a wake-up starts from the stored impulses.
-                    if (!_previous.TryGetValue(key, out int old)) continue;
-                    Carry(old);
-                    // A mesh has one manifold for each direction it pushes in.
-                    if (meshed)
-                        while (++old < _previousManifoldCount && _previousManifolds[old].Key == key) Carry(old);
-                    continue;
-                }
-                float margin = SpeculativeDistance + Reach(bodyA, seconds) + Reach(bodyB, seconds);
-                if (meshed)
-                {
-                    CollideMesh(key, margin, ref deep, ref penetration);
-                    continue;
-                }
-                int count = RigidCollision.Collide(a, b, margin, found, out var normal);
-                if (count == 0) continue;
-                for (int k = 0; k < count; k++)
-                {
-                    penetration = MathF.Max(penetration, -found[k].Separation);
-                    if (found[k].Separation < -.1f) deep++;
-                }
-                AddManifold(key, a.Body, b.Body, normal, found[..count], a.Round || b.Round);
+                CollidePair(partA, partB, seconds, ref pairs, ref deep, ref penetration);
             }
         }
         CollideGround(seconds, ref pairs, ref deep, ref penetration);
@@ -492,12 +450,41 @@ public sealed partial class RigidWorld
         Stats = new RigidStepStats(pairs, _manifoldCount, points, 0, 0, penetration, deep);
     }
 
-    // One part's box, grown by its body's reach.
-    private struct SweepBox
+    private void CollidePair(int partA, int partB, float seconds, ref int pairs, ref int deep, ref float penetration)
     {
-        public float MinX, MaxX, MinY, MaxY, MinZ, MaxZ;
-        public int Body;
-        public bool Dynamic;
+        RigidPart a = _parts[partA], b = _parts[partB];
+        if (Linked(a.Body, b.Body)) return;
+        var bodies = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies);
+        ref readonly var bodyA = ref bodies[a.Body];
+        ref readonly var bodyB = ref bodies[b.Body];
+        bool meshed = bodyA.Meshed && a.Shape.Mesh is not null || bodyB.Meshed && b.Shape.Mesh is not null;
+        pairs++;
+        ulong key = meshed ? MeshContact(partA, partB) : (ulong)(uint)partA << 32 | (uint)partB;
+        if (!Moving(bodyA) && !Moving(bodyB))
+        {
+            // Both rest. Keep their contacts so a wake-up starts from the stored impulses.
+            if (!_previous.TryGetValue(key, out int old)) return;
+            Carry(old);
+            // A mesh has one manifold for each direction it pushes in.
+            if (meshed)
+                while (++old < _previousManifoldCount && _previousManifolds[old].Key == key) Carry(old);
+            return;
+        }
+        float margin = SpeculativeDistance + Reach(bodyA, seconds) + Reach(bodyB, seconds);
+        if (meshed)
+        {
+            CollideMesh(key, margin, ref deep, ref penetration);
+            return;
+        }
+        Span<ManifoldPoint> found = stackalloc ManifoldPoint[4];
+        int count = RigidCollision.Collide(a, b, margin, found, out var normal);
+        if (count == 0) return;
+        for (int k = 0; k < count; k++)
+        {
+            penetration = MathF.Max(penetration, -found[k].Separation);
+            if (found[k].Separation < -.1f) deep++;
+        }
+        AddManifold(key, a.Body, b.Body, normal, found[..count], a.Round || b.Round);
     }
 
     private static Span<T> Scratch<T>(ref T[] array, int count)
@@ -926,6 +913,10 @@ public sealed partial class RigidWorld
         if (count == 0) return;
         var impact = Scratch(ref _impact, bodies.Length);
         impact.Fill(new(1, -1));
+        FitTree();
+        // Between a vehicle and a moving body the sweep covers their relative motion, so then every moving part counts as near.
+        bool wheels = false;
+        foreach (int i in solving) wheels |= bodies[i].Wheeled;
         foreach (int i in solving)
         {
             if (!fast[i]) continue;
@@ -935,9 +926,9 @@ public sealed partial class RigidWorld
             var first = new Impact(1, -1);
             var still = StartOf(f, -1, bodies);
             Vector3 low = Vector3.Min(still.Center, end) - reach, high = Vector3.Max(still.Center, end) + reach;
-            for (int p = 0; p < _parts.Count; p++)
+            foreach (int near in wheels ? AroundOrMoving(low, high) : Around(low, high))
             {
-                var other = _parts[p];
+                var other = _parts[near];
                 ref readonly var o = ref bodies[other.Body];
                 bool moves = (f.Wheeled || o.Wheeled) && o.Solving && (o.DeltaPosition != Vector3.Zero || o.DeltaRotation != Quaternion.Identity);
                 var (start, q0, q1) = still;

@@ -66,6 +66,18 @@ return await Check.Run(() =>
         Console.WriteLine($"Warped the pointer to {position}");
     }
 
+    if (window.Driver == "x11") FollowTheMouse(window);
+    if (OperatingSystem.IsWindows()) HoldTwoButtons(window);
+
+    // Holding the display takes effect with the next events and never outlives the window.
+    window.KeepDisplayOn = true;
+    Settle(window);
+    if (window.Driver == "x11" && window.HasFocus) KeepScreenOn(window);
+    window.KeepDisplayOn = false;
+    Settle(window);
+    window.KeepDisplayOn = true;
+    Settle(window);
+
     // The clipboard holds text across scripts and the BMP, and it reads back what was written.
     const string text = "Mantis ✓ clipboard 剪贴板 🪶";
     // A headless Weston has no seat, and Wayland serves the clipboard through one.
@@ -132,6 +144,78 @@ return await Check.Run(() =>
     Console.WriteLine("Window probe passed");
     return Task.CompletedTask;
 });
+
+// Moves that arrive before the window has put the pointer back count from the move before them, and a confined pointer
+// that is visible stays where the player puts it.
+static void FollowTheMouse(Window window)
+{
+    if (!window.HasFocus)
+    {
+        Console.WriteLine("X11 gives the window no focus here, so the mouse was not tried");
+        return;
+    }
+    window.RelativeMouse = true;
+    Settle(window);
+    double x = 0;
+    foreach (int to in new[] { 170, 180, 190, 200 }) window.WarpCursor(to, 100); // The middle is 160, 100.
+    for (int i = 0; i < 10; i++)
+    {
+        while (EventQueue.Poll(out var e))
+            if (e.Kind == EventKind.MouseMotion) x += e.X;
+        Thread.Sleep(10);
+    }
+    Check.Equal(40.0, x);
+    window.RelativeMouse = false;
+    window.CursorConfined = true;
+    window.WarpCursor(30, 40);
+    Settle(window);
+    window.WarpCursor(90, 80);
+    Settle(window);
+    Check.Equal<(double, double)?>((90, 80), window.CursorPosition);
+    window.CursorConfined = false;
+    Settle(window);
+    Console.WriteLine($"Followed the mouse for {x} pixels and left a confined one alone");
+}
+
+// The X server blanks its screen after a second without input, unless the window holds it.
+static void KeepScreenOn(Window window)
+{
+    nint display = X.XOpenDisplay(0);
+    X.XSetScreenSaver(display, 1, 0, 1, 1);
+    int Blank()
+    {
+        X.XResetScreenSaver(display);
+        X.XSync(display, 0);
+        for (int i = 0; i < 20; i++) Settle(window);
+        nint info = X.XScreenSaverAllocInfo();
+        X.XScreenSaverQueryInfo(display, X.XDefaultRootWindow(display), info);
+        return Marshal.ReadInt32(info, nint.Size); // state: 0 off, 1 on
+    }
+    int held = Blank();
+    window.KeepDisplayOn = false;
+    Settle(window);
+    int free = Blank();
+    window.KeepDisplayOn = true;
+    X.XSetScreenSaver(display, 0, 0, 1, 1);
+    X.XCloseDisplay(display);
+    Check.Equal((0, 1), (held, free));
+    Console.WriteLine("Kept the screen on");
+}
+
+// The mouse stays with the window until the last button is up.
+static void HoldTwoButtons(Window window)
+{
+    nint handle = window.Surface().Handle;
+    const uint LeftDown = 0x201, LeftUp = 0x202, RightDown = 0x204, RightUp = 0x205;
+    Win32.SendMessageW(handle, LeftDown, 1, 0);
+    Win32.SendMessageW(handle, RightDown, 3, 0);
+    Win32.SendMessageW(handle, LeftUp, 2, 0);
+    Check.Equal(handle, Win32.GetCapture());
+    Win32.SendMessageW(handle, RightUp, 0, 0);
+    Check.Equal((nint)0, Win32.GetCapture());
+    Settle(window);
+    Console.WriteLine("Held the mouse until the last button was up");
+}
 
 // The green button gives a window its own fullscreen Space. AppKit throws if the style mask changes there, so each
 // mode has to leave the Space first, also while macOS still animates into it.
@@ -301,6 +385,24 @@ static void Expect<T>(Action action) where T : Exception
     try { action(); }
     catch (T) { return; }
     throw new CheckFailed($"expected {typeof(T).Name}");
+}
+
+static class Win32
+{
+    [DllImport("user32.dll")] public static extern nint SendMessageW(nint window, uint message, nuint wParam, nint lParam);
+    [DllImport("user32.dll")] public static extern nint GetCapture();
+}
+
+static class X
+{
+    [DllImport("libX11.so.6")] public static extern nint XOpenDisplay(nint name);
+    [DllImport("libX11.so.6")] public static extern int XCloseDisplay(nint display);
+    [DllImport("libX11.so.6")] public static extern nint XDefaultRootWindow(nint display);
+    [DllImport("libX11.so.6")] public static extern int XSync(nint display, int discard);
+    [DllImport("libX11.so.6")] public static extern int XSetScreenSaver(nint display, int timeout, int interval, int blanking, int exposures);
+    [DllImport("libX11.so.6")] public static extern int XResetScreenSaver(nint display);
+    [DllImport("libXss.so.1")] public static extern nint XScreenSaverAllocInfo();
+    [DllImport("libXss.so.1")] public static extern int XScreenSaverQueryInfo(nint display, nint drawable, nint info);
 }
 
 static class Cocoa

@@ -55,7 +55,8 @@ internal sealed unsafe class XInputPads : PadBackend
 
     private sealed class XInputPad(XInputPads owner, uint slot) : PadDevice
     {
-        public bool Connected = true;
+        // The game thread reads and closes the pad while a scan looks for new ones.
+        public volatile bool Connected = true;
         public override string Name => $"XInput Controller #{slot + 1}";
 
         public override bool Read(ref PadState state)

@@ -56,6 +56,13 @@ public sealed class DetailStream
     /// </summary>
     public bool Wait { get; set; }
 
+    /// <summary>
+    /// The last load that failed, with the name of the detail, or null. The standby draws on, and the load runs again
+    /// after 2 and 10 seconds and then every minute, because a network or a disk can come back. The first failure of
+    /// each detail also prints a line. A frame that must <see cref="Wait"/> throws instead.
+    /// </summary>
+    public Exception? Error { get; internal set; }
+
     /// <summary>What the renderer did up to the last draw. For displays and measurements only.</summary>
     public DetailStats Stats { get; internal set; }
 }
@@ -84,6 +91,8 @@ public readonly record struct DetailStats
     public int Reads { get; init; }
     public int Cancelled { get; init; }
     public int Evicted { get; init; }
+    /// <summary>Loads that failed. See <see cref="DetailStream.Error"/>.</summary>
+    public int Failed { get; init; }
     /// <summary>Details that came back from processor memory without a read.</summary>
     public int Returned { get; init; }
 }

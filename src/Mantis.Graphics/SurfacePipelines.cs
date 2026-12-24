@@ -81,12 +81,7 @@ public partial class GpuHost
         if (vertex == null && (program is SurfaceProgram.Motion or SurfaceProgram.Accumulate
             || program is SurfaceProgram.Shadow or SurfaceProgram.Prepass && cull == GPUCullMode.None))
             throw new InvalidOperationException($"Surface '{shader.Name}' has no vertex function.");
-        var samples = LitSamples switch
-        {
-            4 => GPUSampleCount.SampleCount4,
-            2 => GPUSampleCount.SampleCount2,
-            _ => GPUSampleCount.SampleCount1
-        };
+        var samples = LitSampleCount;
         nint handle;
         try
         {
@@ -112,7 +107,7 @@ public partial class GpuHost
         return handle;
     }
 
-    // SDL defers destruction until submitted command buffers finish.
+    // Destruction waits until submitted command buffers finish.
     private void EvictSurfaces()
     {
         _surfaceFrame++;
