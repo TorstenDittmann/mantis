@@ -15,10 +15,10 @@
 dotnet run -c Release tests/storm-smoke.cs
 ```
 
-It passes on Linux x64 with software Vulkan and in Chromium. The pilot is home at tick 24,156 with 327 containers and reaches the same state in every run. The browser reaches the same state as the desktop at 1,286 moments of the crossing. Four pictures from both renderers differ by about 1 of 255 on average. The test also sails to the harbour with a player's keys, hits the tanker, sails side on to the waves, lets go of the rail, and comes back at the last checkpoint.
+It passes on Linux x64 with software Vulkan and in Chromium. The pilot is home at tick 24,156 with 327 containers and reaches the same state in every run. The browser reaches the same state as the desktop at 1,282 moments of the crossing. Four pictures from both renderers differ by about 1 of 255 on average. The test also sails to the harbour with a player's keys, hits the tanker, sails side on to the waves, lets go of the rail, and comes back at the last checkpoint.
 
-The simulation takes 0.12 ms per tick on a cloud machine and 1.5 ms in the interpreter of WebAssembly.
+The simulation takes 0.12 ms per tick on a cloud machine and 2.1 ms in the interpreter of WebAssembly.
 
-Frame times on a graphics card are open. As a first estimate, both versions ran on software Vulkan at 1280 × 720. A frame takes 770 to 890 ms, and one of the fishing boat's took 860 to 1,220 ms. On an M3 Pro the fishing boat averaged 12.2 ms. Containers cast the shadow of a plain box, and far rocks of the breakwaters have 56 triangles, which halved the cost of shadows.
+Frame times on a graphics card are open. As a first estimate, both versions ran on software Vulkan at 1280 × 720. A frame takes 840 to 920 ms, and one of the fishing boat's took 860 to 1,220 ms. On an M3 Pro the fishing boat averaged 12.2 ms. Containers cast the shadow of a plain box, and far rocks of the breakwaters have 56 triangles, which halved the cost of shadows.
 
 Not tested: sound by ear, controllers and a visible window on Windows. The issue stays open for a review by a person.

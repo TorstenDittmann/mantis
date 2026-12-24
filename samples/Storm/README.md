@@ -75,5 +75,5 @@ Rocks, wrecks, burning oil, a hull full of holes, a roll that is too far, an emp
 ## Known limits
 
 - The simulation takes 0.12 ms per tick on average on a cloud machine.
-- Frame times on a graphics card are not measured yet. On software Vulkan a frame costs a little less than one of the first version, which averaged 12.2 ms on an M3 Pro at 1280 × 720.
+- Frame times on a graphics card are not measured yet. On software Vulkan a frame costs about as much as one of the first version, which averaged 12.2 ms on an M3 Pro at 1280 × 720.
 - Nobody walks on the bridge except the captain. The first mate is a voice in the subtitles.
