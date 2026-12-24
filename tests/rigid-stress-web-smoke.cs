@@ -16,6 +16,7 @@ return await Check.Run(async () =>
     File.Copy(Path.Combine(Repo.Root, "templates", "game", "Game.csproj"), Path.Combine(project, "Game.csproj"));
     CopyTree(Path.Combine(Repo.Root, "templates", "game", "Assets"), Path.Combine(project, "Assets"));
     File.Copy(Path.Combine(Repo.Tests, "rigid-stress-fixture.cs"), Path.Combine(project, "Game.cs"));
+    File.Copy(Path.Combine(Repo.Tests, "Support", "RigidStress.cs"), Path.Combine(project, "RigidStress.cs"));
     JsonNode Cli(params object[] options)
     {
         var result = Command.Run("dotnet", [Repo.Cli, .. options, "--project", project],

@@ -87,7 +87,7 @@ public sealed class TriangleMesh
         TriangleMin = new Vector3[Normals.Length];
         TriangleMax = new Vector3[Normals.Length];
         (Min, Max) = (new(float.PositiveInfinity), new(float.NegativeInfinity));
-        ulong hash = 14695981039346656037;
+        var hash = new Fnv();
         for (int t = 0; t < Normals.Length; t++)
         {
             Vector3 a = Vertices[Corners[3 * t]], b = Vertices[Corners[3 * t + 1]], c = Vertices[Corners[3 * t + 2]];
@@ -95,9 +95,9 @@ public sealed class TriangleMesh
             TriangleMax[t] = Vector3.Max(a, Vector3.Max(b, c));
             (Min, Max) = (Vector3.Min(Min, TriangleMin[t]), Vector3.Max(Max, TriangleMax[t]));
             foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c])
-                for (int axis = 0; axis < 3; axis++) hash = (hash ^ BitConverter.SingleToUInt32Bits(p[axis])) * 1099511628211;
+                for (int axis = 0; axis < 3; axis++) hash.Add(p[axis]);
         }
-        Hash = hash;
+        Hash = hash.Value;
         var all = new int[Normals.Length];
         for (int t = 0; t < all.Length; t++) all[t] = t;
         Tree.Build(all, TriangleMin, TriangleMax);

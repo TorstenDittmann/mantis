@@ -212,7 +212,8 @@ internal sealed unsafe partial class Win32Window : WindowBackend
                 EventQueue.Push(Event.MouseDown(ButtonOf(message, wParam)));
                 return message == WM_XBUTTONDOWN ? 1 : 0;
             case WM_LBUTTONUP or WM_RBUTTONUP or WM_MBUTTONUP or WM_XBUTTONUP:
-                ReleaseCapture();
+                // Keep the capture while another button is down, or its release outside the window never arrives.
+                if ((wParam & 0x73) == 0) ReleaseCapture(); // MK_LBUTTON, MK_RBUTTON, MK_MBUTTON, MK_XBUTTON1 and 2
                 EventQueue.Push(Event.MouseUp(ButtonOf(message, wParam)));
                 return message == WM_XBUTTONUP ? 1 : 0;
             case WM_MOUSEWHEEL or WM_MOUSEHWHEEL:

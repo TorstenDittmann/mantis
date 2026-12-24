@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Mantis.Core;
+using Mantis.TestSupport;
 
 bool check = args is ["--check"];
 if (args.Length > 0 && !check)

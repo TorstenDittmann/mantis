@@ -6,7 +6,8 @@ namespace Mantis.Platform.Linux;
 /// Gamepads from Linux evdev nodes. A node counts as a gamepad when it reports BTN_SOUTH (BTN_GAMEPAD) and
 /// a left stick. Buttons follow the kernel's gamepad layout (Documentation/input/gamepad.rst). Drivers disagree
 /// on the two upper face buttons: xpad and most others send BTN_X (0x133) for the west button, as SDL assumes,
-/// while Sony's drivers send it for the north triangle. Sony pads (vendor 054c) are therefore swapped back.
+/// while the Sony and Nintendo drivers send it for the north button, as the kernel's document asks. Pads of vendors
+/// 054c and 057e are therefore swapped back.
 /// </summary>
 internal sealed unsafe partial class EvdevPads : PadBackend
 {
@@ -61,18 +62,18 @@ internal sealed unsafe class EvdevPad : PadDevice
     private readonly Action _closed;
     private readonly string _name;
     private readonly (int Min, int Max)[] _range = new (int, int)[0x40];
-    private readonly bool _sony, _analogTriggers, _rumble;
+    private readonly bool _northFirst, _analogTriggers, _rumble;
     private short _effect = -1;
     private PadState _state;
     private int _hatX, _hatY;
     private bool _closedOnce;
 
-    private EvdevPad(int fd, string name, bool sony, bool analogTriggers, bool rumble, Action closed)
+    private EvdevPad(int fd, string name, bool northFirst, bool analogTriggers, bool rumble, Action closed)
     {
         _rumble = rumble;
         _fd = fd;
         _name = name;
-        _sony = sony;
+        _northFirst = northFirst;
         _analogTriggers = analogTriggers;
         _closed = closed;
     }
@@ -114,7 +115,7 @@ internal sealed unsafe class EvdevPad : PadDevice
         new Span<byte>(effects, 16).Clear();
         bool rumble = writable && EvdevPads.Libc.ioctl(fd, EvdevPads.Libc.Read(0x20 + EV_FF, 16), effects) >= 0 && Has(effects, FF_RUMBLE);
         var device = new EvdevPad(fd, Marshal.PtrToStringUTF8((nint)name) is { Length: > 0 } s ? s : "Gamepad",
-            sony: id[1] == 0x054c, analog, rumble, closed);
+            northFirst: NorthFirst(id[1]), analog, rumble, closed);
         for (int axis = 0; axis < 0x20; axis++)
             if (Has(axes, axis)) device.ReadAxis(axis);
         return device;
@@ -173,20 +174,24 @@ internal sealed unsafe class EvdevPad : PadDevice
         for (int code = BTN_SOUTH; code < 0x2c0; code++) Button(code, Has(keys, code));
     }
 
+    /// <summary>Whether a vendor's driver sends BTN_X (0x133) for the north button instead of the west one.</summary>
+    internal static bool NorthFirst(ushort vendor) => vendor is 0x054c or 0x057e;
+
+    internal static PadButton? ButtonOf(int code, bool northFirst) => code switch
+    {
+        0x130 => PadButton.South, 0x131 => PadButton.East,
+        0x133 => northFirst ? PadButton.North : PadButton.West,
+        0x134 => northFirst ? PadButton.West : PadButton.North,
+        0x136 => PadButton.LeftShoulder, 0x137 => PadButton.RightShoulder,
+        0x13a => PadButton.Back, 0x13b => PadButton.Start, 0x13c => PadButton.Guide,
+        0x13d => PadButton.LeftStick, 0x13e => PadButton.RightStick,
+        0x220 => PadButton.DPadUp, 0x221 => PadButton.DPadDown, 0x222 => PadButton.DPadLeft, 0x223 => PadButton.DPadRight,
+        _ => null
+    };
+
     private void Button(int code, bool down)
     {
-        PadButton? button = code switch
-        {
-            0x130 => PadButton.South, 0x131 => PadButton.East,
-            0x133 => _sony ? PadButton.North : PadButton.West,
-            0x134 => _sony ? PadButton.West : PadButton.North,
-            0x136 => PadButton.LeftShoulder, 0x137 => PadButton.RightShoulder,
-            0x13a => PadButton.Back, 0x13b => PadButton.Start, 0x13c => PadButton.Guide,
-            0x13d => PadButton.LeftStick, 0x13e => PadButton.RightStick,
-            0x220 => PadButton.DPadUp, 0x221 => PadButton.DPadDown, 0x222 => PadButton.DPadLeft, 0x223 => PadButton.DPadRight,
-            _ => null
-        };
-        if (button is { } b) _state.Set(b, down);
+        if (ButtonOf(code, _northFirst) is { } b) _state.Set(b, down);
         // Pads without analog triggers report them as buttons.
         else if (!_analogTriggers && code is BTN_TL2 or BTN_TR2)
             _state.Set(code == BTN_TL2 ? PadAxis.LeftTrigger : PadAxis.RightTrigger, (short)(down ? 32767 : 0));
