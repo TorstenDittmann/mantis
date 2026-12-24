@@ -21,12 +21,13 @@ public sealed class WebRoomRetryTests
     [Fact]
     public async Task GivesUpWhenNobodyAnswers()
     {
-        var closed = new TcpListener(IPAddress.Loopback, 0);
-        closed.Start();
-        int port = ((IPEndPoint)closed.LocalEndpoint).Port;
-        closed.Stop();
+        // Bound but not listening, so that no other test takes the port.
+        using var closed = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        closed.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        int port = ((IPEndPoint)closed.LocalEndPoint!).Port;
         using var player = new RoomClient<int>(Invitation.Parse($"ws://127.0.0.1:{port}/#{Invitation.NewTicket()}"),
-            new(Guid.NewGuid()), new Codec(), (state, _, _) => state);
+            new(Guid.NewGuid(), HandshakeMs: 1000), new Codec(), (state, _, _) => state);
+        // Windows retries a refused connection until the handshake limit. Eight attempts and their pauses take up to 24 seconds.
         for (var clock = Stopwatch.StartNew(); player.Status != RoomStatus.Lost; await Task.Delay(5))
         {
             Assert.True(clock.Elapsed.TotalSeconds < 60);
