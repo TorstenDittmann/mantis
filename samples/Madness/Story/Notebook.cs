@@ -40,6 +40,8 @@ internal sealed class Notebook
     /// <summary>Ticks since the hand began to write.</summary>
     public int Written => _now - _written;
     public void Finish() => _whole = true;
+    /// <summary>Let a hand write what is new on the pages that lie open.</summary>
+    public void Write() => (_whole, _written) = (false, _now + 30);
     public bool Whole => _whole;
 
     private void Aim() { _from = _tip; _moved = _now; }

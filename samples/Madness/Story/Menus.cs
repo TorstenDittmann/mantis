@@ -16,7 +16,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     private Func<Side>? _page; private readonly Stack<(Func<Side> Page, int Chosen)> _before = new(); private string _left = "title";
 
     private void Show(Func<Side> page, int turn, int chosen = 0) { _page = page; var (left, name, rows, right) = page(); _left = left; book.Open(left, right ?? Write(name, rows), turn, rows: rows, chosen: chosen); }
-    private string Write(string? name, Pick[] rows) { var lines = rows; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines)); }
+    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = _page == Now && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
     private void Into(Func<Side> page) { _before.Push((_page!, book.Chosen)); Show(page, 1); book.Leave = Back; }
     private void Back() { var (page, chosen) = _before.Pop(); Show(page, -1, chosen); if (_before.Count == 0) book.Leave = _leave; else book.Leave = Back; }
     private Action? _leave;
@@ -68,17 +68,26 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     // ---- The page on which the player stops to think
 
     /// <summary>Open the book in the middle of play. Older leaves lie before this one: turn them with left and right.</summary>
-    public void Pause() { _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; }
+    public void Pause() { _before.Clear(); _leave = journey.GoOn; Show(Now, 0); book.Leave = _leave; if (_fresh) book.Write(); }
     private Side Now() => new(pages.Set("notes", Notes()), null, [new("Go on", journey.GoOn), new("Turn back the leaves", () => Into(Leaves)), new("From the last safe place", journey.Again), new("Settings", () => Into(Options)), new("Buttons", () => Into(Buttons)), new("Leave", () => Into(Leaving))]);
     private Side Leaving() => new(_left, "Leave?", [new("No", Back), new("Yes, it is all written down", journey.ToTitle)]);
+    // Entries that the player has already seen being written.
+    private readonly HashSet<string> _seen = []; private bool _fresh;
     private Action<Sheet> Notes()
     {
         string caption = world.Chapter.Caption, title = world.Chapter.Title; var goal = world.Goal?.Text; string[] said = [.. world.Talk.Last.Select(l => $"{Overlay.Name(l.Who)}: {l.Text}")];
+        var notes = Jotting.Until(world.Chapter, world.Beat); string? fresh = notes.Count > 0 && !_seen.Contains(notes[^1].Beat) ? notes[^1].Beat : null; _fresh = fresh != null; foreach (var (beat, _) in notes) _seen.Add(beat); var hand = Pages.Whose(world.Chapter.Number);
         return sheet =>
         {
-            Pages.Head(sheet, true); float y = sheet.Write(caption, Pages.Hand, 100, 170, 38, 990, strong: .8f, pace: 0, align: TextAlign.Right); y = sheet.Write(title, Pages.Hand, 100, y + 20, 72, 990, strong: 1.05f, pace: 0, slope: -.01f) + 36;
-            if (goal != null) { y = sheet.Write(goal, Pages.Hand, 130, y, 56, 940, pace: 0, line: 1.3f) + 10; sheet.Line([new(100, y - 90), new(92, y - 40), new(104, y - 6)], 5, pace: 0); y += 40; }
-            if (said.Length > 0) { sheet.Line([new(100, y), new(700, y - 4)], 3, strong: .4f, pace: 0); y += 34; foreach (string line in said) { if (y > 1580) break; y = sheet.Write(line, Pages.Quick, 104, y, 47, 980, strong: .9f, pace: 0, line: 1.15f) + 14; } }
+            Pages.Head(sheet, true); float y = sheet.Write(caption, Pages.Hand, 100, 160, 36, 990, strong: .8f, pace: 0, align: TextAlign.Right); y = sheet.Write(title, Pages.Hand, 100, y + 8, 68, 990, strong: 1.05f, pace: 0, slope: -.01f) + 34;
+            // The last four entries, as many as there is room for above the goal.
+            foreach (var (beat, note) in notes.TakeLast(4))
+            {
+                float wide = 980; var drawing = note.Sketch != null ? Drawing.Of(note.Sketch) : null; if (drawing != null) { wide = 600; sheet.Sketch(drawing, 720, y - 10, 370, beat == fresh ? 2.5f : 0, 1.5f); } float size = (hand == Pages.Quick ? 58 : 45) * (1 + .35f * note.Haste);
+                float low = sheet.Write(note.Text, hand, 104, y, size, wide, strong: .95f + .15f * note.Haste, pace: beat == fresh ? .026f - .010f * note.Haste : 0, line: hand == Pages.Quick ? 1.12f : 1.42f, slope: -.004f + .05f * note.Haste * note.Haste, shake: 1 + 3.5f * note.Haste); y = MathF.Max(low, drawing != null ? y + 370 * drawing.Tall : 0) + 40;
+            }
+            if (goal != null) { y = MathF.Max(y + 10, 1130); sheet.Line([new(98, y + 8), new(90, y + 50), new(101, y + 92)], 5, pace: 0); y = sheet.Write(goal, Pages.Hand, 130, y, 54, 940, strong: 1.1f, pace: 0, line: 1.3f) + 34; }
+            if (said.Length > 0) { y = MathF.Max(y, 1290); sheet.Line([new(100, y), new(700, y - 4)], 3, strong: .4f, pace: 0); y += 28; foreach (string line in said) { if (y > 1640) break; y = sheet.Write(line, Pages.Quick, 104, y, 45, 980, strong: .85f, pace: 0, line: 1.1f) + 10; } }
         };
     }
 
