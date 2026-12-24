@@ -85,11 +85,12 @@ internal static class HoundBody
     }
 
     /// <param name="hairs">How many tufts of fur, and how wide they are in metres.</param>
-    public static SkinnedModel Build(ShaderMaterial skin, ShaderMaterial fur, float cell, int hairs, float width)
+    public static IEnumerable<SkinnedModel?> Build(ShaderMaterial skin, ShaderMaterial fur, float cell, int hairs, float width)
     {
-        static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At); var clay = Clay(); var chops = Chops(); var hide = clay.Skin(cell); var chin = chops.Skin(cell * .6f); var body = new ElderFlesh(); var coat = new ElderFlesh();
+        var sip = new Sip(); (Vector3[] At, Vector3[] Normal, uint[] Faces) hide = default, chin = default;
+        static Matrix4x4 At(int i) => Matrix4x4.CreateFromQuaternion(Bind[i].Turn) * Matrix4x4.CreateTranslation(Bind[i].At); var clay = Clay(); var chops = Chops(); foreach (var _ in clay.Skin(cell, sip, s => hide = s)) yield return null; foreach (var _ in chops.Skin(cell * .6f, sip, s => chin = s)) yield return null; var body = new ElderFlesh(); var coat = new ElderFlesh();
         // z of the color is what it is: 0 skin under fur, 1 nose and pads, 2 eye, 3 tongue, 4 teeth. x below 0 is the inside of the mouth, w at 0 the dark rim of an eye.
-        body.Clay(clay, hide, (p, n) => { bool nose = p.Z < -.735f && p.Y > .750f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0175f, .0235f, Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)))); });
+        foreach (var _ in body.Clay(clay, hide, (p, n) => { bool nose = p.Z < -.735f && p.Y > .750f, pad = p.Y < .012f, gum = p.Z < -.575f && p.Y < .74f && n.Y < -.35f && Abs(p.X) < .036f; var c = Coat(p); return new(gum ? -1 : c.X, c.Y, nose || pad ? 1 : 0, Grain.Smooth(.0175f, .0235f, Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)))); }, null, sip)) yield return null;
         body.Clay(chops, chin, (p, n) => { return new(p.Z < -.56f && n.Y > .45f ? -1 : 0, 0, 0, 1); });
         for (int s = 0; s < 2; s++)
         {
@@ -106,22 +107,24 @@ internal static class HoundBody
         }
         body.Sheet(10, 10, true, (u, v) => { var (s, c) = SinCos(u * Tau); float w = Sin(Math.Min(1, v * 1.02f + .04f) * PI * .93f); return new(c * .0135f * (.35f + .65f * w), .7265f + s * .0035f * w + .004f * Sin(v * PI), -.56f - v * .135f); }, (_, _) => new(Jaw, 1), (_, _, _) => new(0, 0, 3, 1.3f), new(.03f, .13f), true);
         var tufts = new List<(Vector3[], float, Vector4, ElderFlesh.Hold)>(hairs);
-        void Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false, bool face = false)
+        IEnumerable<bool> Grow(Sculpt from, (Vector3[], Vector3[], uint[]) on, int count, bool shorts = false, bool face = false)
         {
             foreach (var (p, n, dice) in Sculpt.Scatter(on, count))
             {
+                if (sip.Full) yield return true;
                 if (face && (p.Z > -.49f || p.Y < .68f || Fur(p, n) > .030f)) continue; if (shorts && Fur(p, n) > .022f || p.Y < .016f || p.Z < -.722f || p.Z < -.56f && p.Y < .742f && Abs(n.Y) > .35f) continue; if (Vector3.Distance(p, Side(EyeAt, p.X > 0 ? 1 : 0)) < (face ? .0178f : .0185f)) continue; var (hold, flow) = from.At(p); var lie = flow - n * Vector3.Dot(flow, n); lie = lie.LengthSquared() < 1e-6f ? Vector3.UnitZ : Vector3.Normalize(lie);
                 var stray = new Vector3(Grain.At(p * 60) - .5f, Grain.At(p * 60 + new Vector3(9, 0, 0)) - .5f, Grain.At(p * 60 + new Vector3(0, 9, 0)) - .5f) * 1.1f + new Vector3(dice - .5f, dice * 7 % 1 - .5f, dice * 31 % 1 - .5f) * .5f; float length = Fur(p, n) * (.75f + .5f * (dice * 13 % 1)), lift = face ? .46f : p.Z > .40f && p.Y > .55f ? .75f : length < .022f ? .62f : .48f; var c = Coat(p);
                 var one = Vector3.Normalize(lie + n * lift + stray * .35f); var two = Vector3.Normalize(lie + n * (length < .022f ? .22f : .16f) + stray * .5f); var a = face ? p - n * .0005f : p - n * .002f; var b = a + one * length * .5f; tufts.Add(([a, b, b + two * length * .5f], width * (face ? .42f : length < .022f ? .62f : 1), new(c.X, c.Y, length < .022f ? dice + 2 : dice, 0), hold));
             }
         }
-        Grow(clay, hide, hairs); Grow(clay, hide, hairs * 2, true); Grow(chops, chin, hairs / 16); if (hairs > 20000) Grow(clay, hide, hairs * 9, true, true);
+        foreach (var _ in Grow(clay, hide, hairs)) yield return null; foreach (var _ in Grow(clay, hide, hairs * 2, true)) yield return null; foreach (var _ in Grow(chops, chin, hairs / 16)) yield return null; if (hairs > 20000) foreach (var _ in Grow(clay, hide, hairs * 9, true, true)) yield return null;
         for (int s = 0; s < 2; s++) for (int i = 0; i < hairs / 14; i++)
         {
             float u = (i * .7548777f) % 1, v = (i * .5698403f) % 1, dice = (i * .381966f + v * 7) % 1; int inside = i % 3 == 0 ? 1 : 0; var p = Leaf(s, u, v * .97f, inside); var up = Vector3.Normalize(Leaf(s, u * .8f + .1f, Math.Min(1, v + .12f), inside) - Leaf(s, u, v, inside) + new Vector3(0, .004f, 0));
             var out_ = new Vector3((u - .5f) * .6f, 0, inside == 1 ? -.55f : .45f); var one = Vector3.Normalize(up + out_ + new Vector3(dice - .5f, 0, dice * 9 % 1 - .5f) * .5f); float length = .008f + .008f * dice + (inside == 1 && v < .4f ? .010f : 0); tufts.Add(([p, p + one * length * .5f, p + one * length * .5f + Vector3.Normalize(up + out_ * .2f) * length * .5f], width * .55f, new(inside == 1 ? .15f : 1, inside == 1 ? 0 : s == 0 ? 1 : .5f, dice, 0), new(Ear + s, 1)));
         }
-        coat.Hairs(tufts); return new([body.Part("body", skin, At), coat.Part("fur", fur, At)], Rest, []);
+        for (int i = 0; i < tufts.Count; i += 2000) { coat.Hairs(tufts.Skip(i).Take(2000)); if (sip.Full) yield return null; }
+        var one_ = body.Part("body", skin, At); yield return null; var two_ = coat.Part("fur", fur, At); yield return null; yield return new([one_, two_], Rest, []);
 
         void Ball(Vector3 at, float r, int bone, int kind) => body.Sheet(16, 12, true, (u, v) => { var (s, c) = SinCos(-u * Tau); var (b, a) = SinCos(v * PI); return at + new Vector3(c * b, s * b, a) * r; }, (_, _) => new(bone, 1), (u, v, p) => new((p.X - at.X) / r * .5f + .5f, (p.Y - at.Y) / r * .5f + .5f, kind, at.X < 0 ? 0 : 1), new(.03f, .03f), true);
         void Tooth(Vector3 at, float high, int bone) => body.Sheet(5, 2, true, (u, v) => { var (s, c) = SinCos(-u * Tau); float r = .0034f * (1 - v); return at + new Vector3(c * r, v * high, s * r); }, (_, _) => new(bone, 1), (_, _, _) => new(0, 0, 4, 1), new(.01f, .01f), high < 0);

@@ -96,7 +96,7 @@ internal static class RangeLight
     /// <summary>Make the map ahead of time. A browser does it a few rows at a time and says how far it has come.</summary>
     public static IEnumerable<float> Steps()
     {
-        if (s_map == null && OperatingSystem.IsBrowser())
+        if (s_map == null && Work.Alone)
         {
             var high = new float[Wide * Deep]; var map = new (float, float)[high.Length]; for (int j = 0; j < Deep; j++) { Heights(high, j); if (j % 8 == 7) yield return .4f * j / Deep; }
             for (int j = 0; j < Deep; j++) { Row(high, map, j); if (j % 4 == 3) yield return .4f + .6f * j / Deep; } s_map = map;
