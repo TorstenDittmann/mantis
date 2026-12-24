@@ -74,8 +74,16 @@ internal sealed class Fray
     public float Grip { get; private set; }
     /// <summary>The last things that happened, with their ticks, for whoever draws traces and smoke.</summary>
     public List<(int Tick, Cue Cue)> Log { get; } = [];
+    /// <summary>The signal star that hangs in the sky, or null, how bright it is from 0 to 1, and how many there were in this fight.</summary>
+    public Missile? Star { get; private set; }
+    public float Lit { get; private set; }
+    public int Stars { get; private set; }
+    /// <summary>Seconds that a star burns.</summary>
+    public const float StarSeconds = 8;
     /// <summary>Lit tents and lamps that a chapter names. Whoever fights a duel walks past them, so that one sees its shape against the light.</summary>
     public List<Vector3> Glows { get; } = [];
+    /// <summary>The night ends the same way whether the player lives or not: being struck down is no defeat, and the chapter goes on.</summary>
+    public bool Doomed { get; set; }
     /// <summary>Ticks since the last foe fell or fled. It is too quiet then.</summary>
     public int Quiet { get; private set; }
 
@@ -84,7 +92,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
@@ -134,6 +142,30 @@ internal sealed class Fray
 
     public void Send(string kind, Vector3 at, Vector3 speed, string by, int fuse) => Missiles.Add(new(kind, at, speed, by, kind == "flare" ? 60 * 25 : kind == "dynamite" ? fuse : 600));
 
+    /// <summary>A flare that is shot up into the open: it climbs, bursts into a red star and sinks slowly with the wind. Under a roof it is a flare like any other.</summary>
+    public void Shoot(Vector3 at, Vector3 way, string by)
+    {
+        bool up = way.Y > .42f && _world.Air.Deep < .5f && !_world.Level.Rigid.CastRay(at, at + Scale(way, 16), out _, Still);
+        if (up) Missiles.Add(new("star", at, Scale(way, 34), by, (int)(StarSeconds * 60))); else Send("flare", at, Scale(way, 46), by, 0);
+    }
+    private void Hang(World world)
+    {
+        Star = null; Lit = 0;
+        for (int i = Missiles.Count - 1; i >= 0; i--)
+        {
+            var it = Missiles[i]; if (it.Kind != "star") continue; it.Before = it.At; it.Age++;
+            if (!it.Lies)
+            {
+                // It climbs for a good second. Where it can go no higher it opens.
+                it.Speed -= new Vector3(0, 23 * World.Dt, 0); it.At += Scale(it.Speed, World.Dt); if (it.Speed.Y > 1.5f) continue;
+                it.Lies = true; it.Age = 0; Stars++; Breathe(Math.Max(1.2f, 6 - 2 * Stars)); world.Say("star", it.At, Vector3.UnitY, 1, it.By, "flare"); foreach (var being in world.Beings) if (being.Foe && !being.Dead) being.Fight.Stare(world, Stars);
+            }
+            var wind = world.Air.Wind; it.Speed = new(wind.X * .13f, -2.3f, wind.Y * .13f); it.At += Scale(it.Speed, World.Dt);
+            if (--it.Left <= 0 || it.At.Y < world.Level.Floor(it.At, 1, 40).Y + .4f) { Missiles.RemoveAt(i); world.Say("fizzle", it.At); continue; }
+            float bright = MathF.Min(1, it.Age / 12f) * MathF.Min(1, it.Left / 80f); if (bright >= Lit) (Star, Lit) = (it, bright);
+        }
+    }
+
     /// <summary>What it does at the end: an explosion, a pool of fire, splinters.</summary>
     public void Burst(World world, string kind, Vector3 at, string by)
     {
@@ -146,7 +178,7 @@ internal sealed class Fray
     {
         for (int i = Missiles.Count - 1; i >= 0; i--)
         {
-            var it = Missiles[i]; it.Before = it.At; it.Age++; if (it.Kind != "flare" || it.Lies || it.In != null || it.Age > 200) it.Left--;
+            var it = Missiles[i]; if (it.Kind == "star") continue; it.Before = it.At; it.Age++; if (it.Kind != "flare" || it.Lies || it.In != null || it.Age > 200) it.Left--;
             if (it.In != null) { it.At = it.In.Feet + it.Off; if (it.In.Dead && it.In.Since > 60 || it.Left < 60 * 7) it.In = null; }
             if (it.Left <= 0) { Missiles.RemoveAt(i); if (it.Kind != "flare") Burst(world, it.Kind, it.At, it.By); else world.Say("fizzle", it.At); continue; }
             if (it.Kind == "dynamite" && it.Age % 12 == 0) world.Say("fizz", it.At, Vector3.UnitY, 1 - it.Left / (float)Arms.Fuse, it.By, it.Kind);
@@ -208,7 +240,7 @@ internal sealed class Fray
 
     public void Tick(World world)
     {
-        Fly(world); Blaze(world); var hero = world.Hero;
+        Hang(world); Fly(world); Blaze(world); var hero = world.Hero;
         // Nobody stands inside anybody.
         foreach (var being in world.Beings)
         {
@@ -216,7 +248,7 @@ internal sealed class Fray
         }
         if (Held is { } holder) { Grip = MathF.Min(1, Grip + .0035f + .0015f * Step); if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
         bool any = false; foreach (var being in world.Beings) any |= being.Foe && !being.Dead; Quiet = any ? 0 : Quiet + 1;
-        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
+        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce" or "star" or "fizzle") Log.Add((world.Time, cue));
         if (Log.Count > 160) Log.RemoveRange(0, Log.Count - 128);
     }
     public static double Turns(double yaw, Vector3 way) { double turn = Math.Atan2(way.X, -way.Z) - yaw; return Math.Round(turn - Math.Round(turn / Math.Tau) * Math.Tau, 5); }
