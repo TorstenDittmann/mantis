@@ -9,7 +9,7 @@ namespace MantisProject.Blade;
 internal static class Arms
 {
     private static readonly Limbs Limbs = new();
-    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(11, 7.5f, 3.6f)));
+    private static readonly Mesh Spark = Solid.Box(new(1)).With(new PbrMaterial(new(0, 0, 0, 1), 0, 1, new(6.5f, 4.8f, 2.6f)));
 
     public static void Draw(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
     {
@@ -34,8 +34,17 @@ internal static class Arms
         Limbs.Wring = h.Act is Act.Cut || h.Guarding || h.SinceParry < 12 ? 1 : h.Act is Act.Draw ? .8f : .25f;
         Limbs.Blood = h.Blood; Limbs.Stained = h.Blood * .35f;
         var eyes = new Matrix4x4(right.X, right.Y, right.Z, 0, up.X, up.Y, up.Z, 0, -front.X, -front.Y, -front.Z, 0, eye.X, eye.Y, eye.Z, 1);
+        Limbs.Off = h.Act is Act.Ready && !h.Guarding ? float.Lerp(h.LooseBefore, h.Loose, blend) : 0;
         Limbs.Draw(canvas.Scene, c, eyes);
         if (h.SinceParry < 22) Sparks(canvas.Scene, Vector3.Transform(Eye(c.Hilt + c.Point * .42f), eyes), eyes, h.SinceParry + blend);
+    }
+
+    /// <summary>At night the moon draws the edge of sleeve and steel, and the lantern shines back from the ground. Both are for your arms alone.</summary>
+    public static void Light(Canvas canvas, ProjectGame game, Vector3 eye, Vector3 right, Vector3 up, Vector3 front)
+    {
+        var h = game.Hunter.Sword.Hilt; var hands = eye + right * h.X + up * h.Y + front * h.Z;
+        canvas.Lights.Add(LocalLight.Point(hands + up * .42f + front * .34f + right * (h.X > 0 ? -.30f : .30f), new Vector3(.50f, .68f, 1) * .055f, 1.3f) with { Scatter = 0, Layers = Limbs.Layer });
+        canvas.Lights.Add(LocalLight.Point(hands - up * .34f - front * .12f - right * .34f, new Vector3(1, .56f, .24f) * .030f, 1.0f) with { Scatter = 0, Layers = Limbs.Layer });
     }
 
     /// <summary>How much of what only the picture does is shown: nothing while the blade cuts.</summary>

@@ -17,7 +17,7 @@ internal static class ApeBody
     {
         var parts = new List<SkinPart>(); var head = ApeClay.HeadClay(false); var body = ApeClay.BodyClay();
         // Deep under the mane nobody looks at skin.
-        var face = head.Skin(.0040f * fine, p => p.Y > Head.Y - .36f + .30f * Math.Max(0, p.Z - Head.Z));
+        var face = head.Skin(.0046f * fine, p => p.Y > Head.Y - .36f + .30f * Math.Max(0, p.Z - Head.Z));
         var flesh = new Flesh(); flesh.Add(face, p => head.At(p, .020f).Hold, (p, n) =>
         {
             var q = p - Head; var mouth = Math.Clamp(Smooth(-.150f, -.160f, q.Y) * Smooth(.100f, .080f, Abs(q.X)) * Smooth(-.02f, -.05f, q.Z), 0, 1); var gum = ApeClay.LipShare(q); bool wet = Inside(q, n) || gum is > .22f and < 1.6f && Abs(q.X) < .11f && q.Z < -.10f && q.Y > -.19f;
@@ -36,8 +36,8 @@ internal static class ApeBody
             limbs.Add(foot.Skin(.0078f * fine), p => foot.At(p, .016f).Hold, (p, n) => new(.06f, Light(foot, p, n, .014f), ApeFace.Skin, Smooth(.10f, .16f, p.Y)), (p, n) => new(p.X, p.Z + p.Y));
             Nails(limbs, side);
         }
-        parts.Add(limbs.Part("limbs", skin, At));
-        if (tufts != null) parts.Add(ApeCoat.Grow(head, face, body, trunk, fine).Part("coat", hair, At, tufts));
+        var resting = new List<(Vector3, Vector3, Vector3, Hold, float)>(); var coat = ApeCoat.Grow(head, face, body, trunk, fine, resting); if (fine < 3) ApeFinds.Add(limbs, resting);
+        parts.Add(limbs.Part("limbs", skin, At)); parts.Add(coat.Part("coat", hair, At, tufts));
         return new([.. parts], Rest, []);
 
     }

@@ -242,7 +242,7 @@ internal sealed class DogMotion(int seed = 0)
             var q = Quaternion.CreateFromYawPitchRoll(to * (laid * .60f + flick * .35f), laid * .95f, to * (.05f + laid * .30f)); Put(Ear + s, On(Side(EarAt, s)), Quaternion.Normalize(turn * q), big);
             // The brows rise when it looks up or asks for something, one a little before the other.
             float ask = .0022f * Math.Clamp(_gazeY * 3 + .8f * _peer + .6f * Sin(time * .9f + s * .5f) * Sin(time * .37f), -1, 1.3f) - .0016f * p.Bristle; Put(Brow + s, On(Side(BrowAt, s)) + Vector3.Transform(new Vector3(to * .3f * ask, ask, 0), turn) * HeadSize, turn, big);
-            var eye = On(Side(EyeAt, s)); Put(Lid + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, .80f - p.Shut * 1.62f + Min(0, _gazeY) * .5f)), big * (.93f + .07f * Smooth(0, .2f, p.Shut)));
+            var eye = On(Side(EyeAt, s)); Put(Lid + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromAxisAngle(Vector3.UnitX, 1.0f - p.Shut * 1.82f + Min(0, _gazeY) * .5f)), big * (.93f + .07f * Smooth(0, .2f, p.Shut)));
             Put(Eye + s, eye, Quaternion.Normalize(turn * Quaternion.CreateFromYawPitchRoll(to * -.10f - _gazeX, _gazeY + .06f, 0)), big);
         }
 

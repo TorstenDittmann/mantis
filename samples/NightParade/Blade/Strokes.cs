@@ -41,6 +41,19 @@ internal static class Strokes
         Parry = new(new(-.035f, .035f, .030f), new(.10f, .16f, .10f), default),
         Block = new(new(.012f, -.018f, -.050f), new(.02f, -.08f, -.10f), default);
 
+    /// <summary>The steel is raised beside the head, and thrown down to the side, so that the blood leaves it.</summary>
+    private static readonly Carry Raised = Pose(.20f, -.06f, .40f, .30f, .90f, .16f, .75f, -.30f, .30f), Thrown = Pose(.05f, -.17f, .52f, .88f, -.24f, .40f, -.10f, -.95f, -.25f);
+    /// <summary>Ticks of that movement: up, down, and how long it stands.</summary>
+    public const int Lift = 20, Snap = 5, Stands = 34;
+    /// <summary>The sword at one tick of it.</summary>
+    public static Carry Flick(in Carry from, int tick)
+    {
+        if (tick <= Lift) { float t = tick / (float)Lift; t = t * t * (3 - 2 * t); return Carry.Between(from, Raised, t); }
+        float u = MathF.Min(1, (tick - Lift) / (float)Snap), after = MathF.Max(0, tick - Lift - Snap); var c = Carry.Between(Raised, Thrown, u * u);
+        // It stops hard, and swings back a little.
+        float back = after * MathF.Max(0, 1 - after / 14) * .010f; return Carry.Upright(c with { Point = c.Point + new Vector3(-.4f * back, 1.6f * back, 0), Hilt = c.Hilt + new Vector3(0, .25f * back, 0) });
+    }
+
     private static readonly float[] Times = [0, .3f, .55f, 1, 1.5f];
     private static readonly Carry[] FromRight =
     [

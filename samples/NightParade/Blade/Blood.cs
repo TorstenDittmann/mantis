@@ -19,14 +19,14 @@ internal static class Blood
 
     private static One[] Throw(Landed b)
     {
-        int n = b.Heavy ? 90 : 56; var all = new One[n]; float hard = 1 + b.Force * .05f;
+        int n = b.Heavy ? 150 : 95; var all = new One[n]; float hard = 1 + b.Force * .05f;
         for (int i = 0; i < n; i++)
         {
             float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
             var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4);
             // Most follows the steel in a thin fan. The rest wells out and falls close by.
             var way = i % 4 == 0 ? round * .9f + new Vector3(0, .5f, 0) : b.Way * (1.4f + 5.2f * quick * quick) * hard + round * (.35f + .7f * quick) + new Vector3(0, 1.1f * R(5), 0);
-            float size = i % 4 == 0 ? .005f + .006f * R(6) : .0018f + .0062f * R(6) * R(7), t = .05f; var at = b.At + round * .02f; var p = at;
+            float size = i % 4 == 0 ? .0022f + .0042f * R(6) * R(7) : .0013f + .0046f * R(6) * R(7), t = .05f; var at = b.At + round * .02f; var p = at;
             for (; t < 2; t += .02f) { p = at + way * t - new Vector3(0, 4.9f * t * t, 0); if (p.Y <= Ground.Height(p.X, p.Z)) break; }
             float h = Ground.Height(p.X, p.Z), dx = Ground.Height(p.X + .1f, p.Z) - h, dz = Ground.Height(p.X, p.Z + .1f) - h;
             all[i] = new(at, way, size, t, new(p.X, h + .003f, p.Z), Vector3.Normalize(new(-dx, .1f, -dz)), R(8) * MathF.Tau);
@@ -37,7 +37,7 @@ internal static class Blood
     public static void Draw(Canvas canvas, ProjectGame game)
     {
         var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.075f, .0035f, .003f, 1);
-        foreach (var b in game.Hunter.Blows)
+        foreach (var b in game.Hunter.Shed is { } shed ? game.Hunter.Blows.Append(shed) : game.Hunter.Blows)
         {
             float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
             if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b); }
