@@ -105,15 +105,13 @@ public static class SunCascades
             throw new ArgumentException($"Expected room for {settings.Cascades} cascades.", nameof(cascades));
         if (!float.IsFinite(toSun.LengthSquared()) || toSun.LengthSquared() < 1e-8f)
             throw new ArgumentException("Expected a finite nonzero sun direction.", nameof(toSun));
-        if (!Matrix4x4.Invert(viewProjection, out var inverse))
-            throw new ArgumentException("The camera view-projection is not invertible.", nameof(viewProjection));
 
         Span<Vector3> near = stackalloc Vector3[4], far = stackalloc Vector3[4];
         for (int i = 0; i < 4; i++)
         {
             float x = (i & 1) == 0 ? -1 : 1, y = (i & 2) == 0 ? -1 : 1;
-            near[i] = Unproject(inverse, new(x, y, 0));
-            far[i] = Unproject(inverse, new(x, y, 1));
+            if (!Corner(viewProjection, x, y, 0, out near[i]) || !Corner(viewProjection, x, y, 1, out far[i]))
+                throw new ArgumentException("The camera view-projection is not invertible.", nameof(viewProjection));
         }
         var nearCenter = (near[0] + near[1] + near[2] + near[3]) * .25f;
         var farCenter = (far[0] + far[1] + far[2] + far[3]) * .25f;
@@ -180,15 +178,35 @@ public static class SunCascades
         return count;
     }
 
-    // The slice sphere must stay inside the kept map with the margin a fresh fit leaves around it:
-    // the map radius beside it and the caster reach toward the sun.
+    // How much smaller a fresh map may be before it replaces a kept one, so that zooming in still sharpens the shadows.
+    private const float Shrink = .85f;
+
+    // The slice sphere must stay inside the kept map, and the caster reach toward the sun with it. A slice that grows, as
+    // when the view widens, uses up the margin like one that moves.
     private static bool Holds(in ShadowCascade map, Vector3 center, float slice, float radius, SunShadows settings)
     {
-        if (map.Radius != radius || map.DepthRange != settings.CasterReach + radius + radius) return false;
+        if (radius < map.Radius * Shrink || map.DepthRange != settings.CasterReach + map.Radius + map.Radius) return false;
         var p = Vector4.Transform(new Vector4(center, 1), map.ViewProjection);
-        float side = 1 - slice / radius, depth = p.Z * map.DepthRange;
+        float side = 1 - slice / map.Radius, depth = p.Z * map.DepthRange;
         return MathF.Abs(p.X) <= side && MathF.Abs(p.Y) <= side
             && depth >= settings.CasterReach + slice && depth <= map.DepthRange - slice;
+    }
+
+    // The world point at a position in normalized device coordinates, where three planes of the projection meet. A near
+    // plane at centimeters and a far one at a kilometer leave a float inverse with errors of decimeters, so a map would
+    // change its size from frame to frame. Doubles keep the corners on their rays.
+    private static bool Corner(in Matrix4x4 m, double x, double y, double z, out Vector3 point)
+    {
+        double ax = m.M11 - x * m.M14, ay = m.M21 - x * m.M24, az = m.M31 - x * m.M34, aw = m.M41 - x * m.M44;
+        double bx = m.M12 - y * m.M14, by = m.M22 - y * m.M24, bz = m.M32 - y * m.M34, bw = m.M42 - y * m.M44;
+        double cx = m.M13 - z * m.M14, cy = m.M23 - z * m.M24, cz = m.M33 - z * m.M34, cw = m.M43 - z * m.M44;
+        double ux = by * cz - bz * cy, uy = bz * cx - bx * cz, uz = bx * cy - by * cx;
+        double determinant = ax * ux + ay * uy + az * uz;
+        double vx = cy * az - cz * ay, vy = cz * ax - cx * az, vz = cx * ay - cy * ax;
+        double wx = ay * bz - az * by, wy = az * bx - ax * bz, wz = ax * by - ay * bx;
+        point = new((float)(-(aw * ux + bw * vx + cw * wx) / determinant),
+            (float)(-(aw * uy + bw * vy + cw * wy) / determinant), (float)(-(aw * uz + bw * vz + cw * wz) / determinant));
+        return determinant != 0 && double.IsFinite(determinant);
     }
 
     /// <summary>Camera forward direction from a view-projection, matching the shader's cascade selection.</summary>
