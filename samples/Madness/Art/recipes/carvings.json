@@ -74,10 +74,16 @@
   },
   "packs": {
     "carvings": [
-      "carving_"
+      "carving_early",
+      "carving_late",
+      "carving_ornament",
+      "carving_passage"
     ],
     "copies": [
-      "carving_copy",
+      "carving_copy"
+    ],
+    "masterwork": [
+      "carving_master",
       "carving_mock"
     ]
   },

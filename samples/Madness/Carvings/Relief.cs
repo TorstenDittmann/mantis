@@ -23,10 +23,10 @@ internal static class Relief
     /// <param name="history">For a story: "coming", "rebellion", "wars" or "cold".</param>
     public static ShaderMaterial? Band(string kind, int seed, float metres, string? history = null)
     {
-        var assets = Stock.Of("carvings"); if (!assets.Metadata.Any(a => a.Id == "carving_band")) return null; if (Made.TryGetValue((kind, seed, history), out var ready)) return ready;
+        if (!Stock.Core.Metadata.Any(a => a.Id == "carving_band")) return null; if (Made.TryGetValue((kind, seed, history), out var ready)) return ready;
         var (sheet, first, rows) = kind switch { "ornament" => ("ornament", 0, 6), "dots" => ("ornament", 6, 2), "master" or "mock" => (kind, 0, 2), "copy" => ("copy", seed % 2 == 0 ? 0 : 4, 4), _ => history switch { "coming" => ("early", 0, 6), "rebellion" => ("early", 6, 2), "wars" => ("late", 0, 4), "cold" => ("late", 4, 4), _ => (seed % 2 == 0 ? "early" : "late", 0, 8) } }; int start = kind == "ornament" ? (seed & 0xffff) * 5 % 6 : 0; if (kind == "ornament") (first, rows) = (start, 1);
-        var maps = (sheet is "copy" or "mock" ? Stock.Of("copies") : assets).Scene($"carving_{sheet}").Primitives[0].Mesh.Maps!; float shift = kind is "master" or "mock" ? 0 : kind is "story" or "copy" ? (seed & 0xffff) / 2 * 24 % 64 : (seed & 0xffff) * 2.618f % 8;
-        var band = assets.Surface("carving_band").CreateMaterial(new PbrMaterial(Vector4.One, 0, .86f)).With("course", new Vector4(first, shift, rows, kind == "ornament" ? .8f : 1)).With("cutface", maps.Normal! with { Anisotropy = 8 }).With("cutdeep", maps.MetallicRoughness! with { Anisotropy = 8 }); return Made[(kind, seed, history)] = sheet is "master" or "mock" ? band.With("sheetsize", new Vector4(4, 2, 64 / 2016f, 16 / 2016f)) : band;
+        var assets = Stock.Of(sheet switch { "copy" => "copies", "master" or "mock" => "masterwork", _ => "carvings" }); if (!assets.Metadata.Any(a => a.Id == "carving_" + sheet)) return null; var maps = assets.Scene($"carving_{sheet}").Primitives[0].Mesh.Maps!; float shift = kind is "master" or "mock" ? 0 : kind is "story" or "copy" ? (seed & 0xffff) / 2 * 24 % 64 : (seed & 0xffff) * 2.618f % 8;
+        var band = Stock.Core.Surface("carving_band").CreateMaterial(new PbrMaterial(Vector4.One, 0, .86f)).With("course", new Vector4(first, shift, rows, kind == "ornament" ? .8f : 1)).With("cutface", maps.Normal! with { Anisotropy = 8 }).With("cutdeep", maps.MetallicRoughness! with { Anisotropy = 8 }); return Made[(kind, seed, history)] = sheet is "master" or "mock" ? band.With("sheetsize", new Vector4(4, 2, 64 / 2016f, 16 / 2016f)) : band;
     }
     /// <summary>Forget the pictures, when their group has been unloaded.</summary>
     public static void Forget() => Made.Clear();

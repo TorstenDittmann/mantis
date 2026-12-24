@@ -10,7 +10,9 @@ const float COURSE = .9144, DEEP = .055;
 
 // Where a point of the wall lies on the sheet.
 vec2 at(vec2 p) {
-    float u = p.x / COURSE + course.y, run = floor(u / sheetsize.x), row = course.x + mod(run, course.z);
+    // A wall may be several courses high. Each one tells something else.
+    float k = max(0., floor(p.y / COURSE - .0005)); p.y -= k * COURSE;
+    float u = p.x / COURSE + course.y + k * 2.6, run = floor(u / sheetsize.x), row = course.x + mod(run + k, course.z);
     return vec2((fract(u / sheetsize.x) * sheetsize.x + sheetsize.z) / (sheetsize.x + 2. * sheetsize.z), (row + (1. - clamp(p.y / COURSE, .004, .996) + sheetsize.w) / (1. + 2. * sheetsize.w)) / sheetsize.y);
 }
 float high(vec2 p, vec2 gx, vec2 gy) { return textureGrad(cutdeep, at(p), gx, gy).r; }
@@ -73,7 +75,7 @@ void surface(inout Surface s, SurfaceInput i) {
         tone *= textureGrad(rockhue, r, rx, ry).rgb; grit = (textureGrad(rockgrit, r, rx, ry).rg * 2. - 1.) * .8;
     } else {
         float a = noise2(p * 3.1), b = noise2(p * 23.), c = noise2(p * 170.);
-        tone *= .72 + .30 * a + .16 * b + .10 * c * close; float e = .004; grit = vec2(noise2(p * 170. + vec2(e * 170., 0.)) - c, noise2(p * 170. + vec2(0., e * 170.)) - c) * .5 * close;
+        tone *= .34 + .16 * a + .09 * b + .05 * c * close; float e = .004; grit = vec2(noise2(p * 170. + vec2(e * 170., 0.)) - c, noise2(p * 170. + vec2(0., e * 170.)) - c) * .5 * close;
     }
     float low = 1. - smoothstep(.02, .30, data.r);
     vec2 peck = p * 118.; vec2 cell = floor(peck), f = fract(peck) - .5 - .3 * (vec2(hash21(cell), hash21(cell + 7.)) - .5); float pit = 1. - smoothstep(.10, .42, length(f)); grit += f * pit * low * close * .85 * (1. - fine);
