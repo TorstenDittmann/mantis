@@ -9,7 +9,7 @@ namespace MantisProject;
 internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 4, Mist = .3f };
-    public override string[] Packs => ["deep", "c12"];
+    public override string[] Packs => ["deep", "copies", "c12"];
 
     private static readonly Vector3 P = BlindBirds.Polished; private const float Dead = 78, Side = 41, North = 3.14159f;
     private static Path Down => Burrows.Down; private static Path Round => Burrows.Round; private static Path Home => Burrows.Home; private static Path Out => Burrows.Out;

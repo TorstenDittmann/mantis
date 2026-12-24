@@ -1,0 +1,83 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Three walls of snow and not enough time. Blocks are cut beside each wall and set on it. The men build where the player builds, one block for each of his. When a gust comes,
+/// every course that is not finished falls, and so do walls that are too low for it. How high the walls are when the storm is there decides the night.
+/// </summary>
+internal sealed class Works
+{
+    public const int Blocks = 3; public const string Text = "Build walls before the storm is here: the dogs, the tents, the planes";
+    private sealed class Site(WallPlan plan, Vector3 quarry) { public WallPlan Plan { get; } = plan; public Vector3 Quarry { get; } = quarry; public int Laid; public Vector3[] Spots = []; }
+    private static readonly (int At, int Needs)[] Gusts = [(34, 1), (70, 2), (108, 3), (145, 3)];
+    private readonly World _world; private readonly CampGround _camp; private readonly Site[] _sites; private readonly Being[] _men; private readonly Air _calm; private int _tick, _gust, _site, _help, _loose = -1; private bool _carries, _loosed;
+
+    public bool Carries => _carries;
+    /// <summary>Seconds until the storm is here.</summary>
+    public float Left => 150 - _tick / 60f;
+
+    public Works(World world)
+    {
+        (_world, _camp, _calm) = (world, CampGround.Of(world), world.Air); _men = [.. new[] { "moulton", "carroll", "atwood" }.Select(world.Find<Person>).Where(m => m != null)!];
+        _sites = [new(WallPlan.Dogs, new(29, 0, 2)), new(WallPlan.Tents, new(-2, 0, -29)), new(WallPlan.Planes, new(6, 0, 28))];
+        foreach (var site in _sites)
+        {
+            string name = site.Plan.Name; var path = site.Plan.Path; site.Spots = name == "dogs" ? [path[6], path[7], path[9], path[11]] : path[1..^1]; int n = 0;
+            world.Level.Add(new Handle($"cut-{name}", world.Level.On(site.Quarry.X, site.Quarry.Z) + new Vector3(0, .35f, 0), "Cut a block of snow", w => { _carries = true; w.Say("saw", site.Quarry, Vector3.UnitY, 1, "hero", "snow"); Next(); }) { Hold = .8f, Again = true, Reach = 2.6f, Grip = "strike", When = _ => !_carries });
+            foreach (var spot in site.Spots) world.Level.Add(new Handle($"set-{name}-{n++}", world.Level.On(spot.X, spot.Z) + new Vector3(0, .5f + .38f * _camp.Courses(name), 0), "Set the block", w => { _carries = false; Lay(site, "hero"); Next(); }) { Hold = .35f, Again = true, Reach = 2.6f, Grip = "take", When = _ => _carries && _camp.Courses(name) < WallPlan.Most });
+        }
+        Go(0); Next();
+    }
+
+    private void Lay(Site site, string by)
+    {
+        string name = site.Plan.Name; int high = _camp.Courses(name); if (high >= WallPlan.Most) return; if (by == "hero") { Go(Array.IndexOf(_sites, site)); _help = 150; } _world.Say("block", _world.Level.On(site.Plan.Middle.X, site.Plan.Middle.Z), Vector3.UnitY, by == "hero" ? 1 : .5f, by, "snow");
+        if (++site.Laid < Blocks) return; site.Laid = 0; _camp.Build(name, high + 1); _world.Say("course", site.Plan.Middle, Vector3.UnitY, 1, by, "snow"); for (int i = 0; i < site.Spots.Length; i++) if (_world.Level.Handle($"set-{name}-{i}") is { } h) h.At += new Vector3(0, WallPlan.Course, 0);
+    }
+    /// <summary>The men go where the player works.</summary>
+    private void Go(int site) { _site = site; for (int i = 0; i < _men.Length; i++) { var spot = _sites[site].Spots[i % _sites[site].Spots.Length]; var mid = _sites[site].Quarry; var way = mid - spot; way.Y = 0; var at = spot + Scale(way, .28f); _men[i].Go(2.6f, _world.Level.On(at.X, at.Z)).Act("lift"); } }
+
+    /// <summary>One tick. Returns true when the storm is here.</summary>
+    public bool Tick()
+    {
+        _tick++; if (_help > 0 && --_help == 0) { if (_men.Length > 0 && Flat(_men[0].Feet - _sites[_site].Quarry) < 14) Lay(_sites[_site], "moulton"); }
+        if (_gust < Gusts.Length)
+        {
+            var (at, needs) = Gusts[_gust]; int to = at * 60 - _tick; if (to == 60 * 7) { _world.Say("gust", _world.Hero.Eye, new(0, 0, 1), .5f + .15f * _gust); _world.Blow(_calm with { Wind = new(20 + 3 * _gust, 12), Gusts = 1, Drift = 1, Snow = .35f + .15f * _gust, Cloud = .9f }, 6); }
+            if (to == 0)
+            {
+                foreach (var site in _sites)
+                {
+                    int high = _camp.Courses(site.Plan.Name); if (high < needs && high > 0 || site.Laid > 0) _world.Say("collapse", _world.Level.On(site.Plan.Middle.X, site.Plan.Middle.Z), new(0, 0, 1), site.Laid > 0 && high >= needs ? .5f : 1, site.Plan.Name, "snow");
+                    site.Laid = 0; if (high < needs && high > 0) { _camp.Build(site.Plan.Name, high - 1); for (int i = 0; i < site.Spots.Length; i++) if (_world.Level.Handle($"set-{site.Plan.Name}-{i}") is { } h) h.At -= new Vector3(0, WallPlan.Course, 0); }
+                }
+                _gust++; _world.Blow(_calm with { Wind = new(16 + 2 * _gust, 9), Gusts = .8f, Drift = .8f, Snow = .2f + .12f * _gust, Cloud = .85f }, 9); if (_gust == 2) Loosen(); if (_gust == 1) _world.Speak(Lines04.Looking); Next();
+            }
+        }
+        if (_loose > 0 && --_loose == 0) { _world.Know("night.uncovered"); _world.Say("flap", Cloth, default, 1, "tarpaulin", "cloth"); _world.Level.Handles.RemoveAll(h => h.Id == "tarpaulin"); Next(); }
+        return _tick > 150 * 60;
+    }
+
+    private Vector3 Cloth { get { var a = Plan.Specimen(1); return _world.Level.On(a.X + 1.1f, a.Z + 1.8f) + new Vector3(0, .9f, 0); } }
+    // The wind lifts the tarpaulin from the eight. What lay with folded arms does not lie like that now.
+    private void Loosen()
+    {
+        if (_loosed) return; _loosed = true; _loose = 60 * 28; _world.Say("flap", Cloth, default, 1, "tarpaulin", "cloth"); if (_world.Find<OldOne>("old-1") is { } old) old.Act("listen");
+        _world.Level.Add(new Handle("tarpaulin", Cloth, "Weigh the tarpaulin down", w => { _loose = -1; w.Know("night.covered"); w.Say("cloth", Cloth, default, 1, "hero", "cloth"); Next(); }) { Hold = 2, Reach = 3, Grip = "pull" });
+    }
+
+    // For the one who plays by itself: to the wall that the next gust would throw down first.
+    private void Next()
+    {
+        if (_loose > 0) { _world.Aim(Text, handle: "tarpaulin"); return; } var hero = _world.Hero.Feet; var site = _sites.OrderBy(s => (_camp.Courses(s.Plan.Name) >= 3 ? 90 + _camp.Courses(s.Plan.Name) * 40 : 0) + (s.Laid > 0 ? -45 : 0) + Flat(s.Quarry - hero)).First();
+        if (!_carries) _world.Aim(Text, handle: $"cut-{site.Plan.Name}"); else { int best = 0; for (int i = 1; i < site.Spots.Length; i++) if (Flat(site.Spots[i] - hero) < Flat(site.Spots[best] - hero)) best = i; _world.Aim(Text, handle: $"set-{site.Plan.Name}-{best}"); }
+    }
+    private static float Flat(Vector3 v) => MathF.Sqrt(v.X * v.X + v.Z * v.Z);
+
+    /// <summary>Remember how high they stand.</summary>
+    public void End() { foreach (var site in _sites) { _world.Know($"walls.{site.Plan.Name}.{_camp.Courses(site.Plan.Name)}"); } _world.Level.Handles.RemoveAll(h => h.Id.StartsWith("cut-") || h.Id.StartsWith("set-") || h.Id == "tarpaulin"); foreach (var man in _men) man.Act(null); }
+}
