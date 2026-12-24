@@ -446,10 +446,16 @@ public sealed partial class ProjectGame : CommandGame
             var best = right;
             float most = -1;
             var ahead = Unit(Flat(way), You.Ahead);
+            foreach (float lift in (float[])[.12f, .42f])
             foreach (var (x, z) in ((float, float)[])[(.8f, -.75f), (-.8f, -.75f), (1, -.1f), (-1, -.1f), (.7f, .8f), (-.7f, .8f), (.1f, -1)])
             {
-                var along = Unit(Scale(right, x) + Scale(ahead, z) - new Vector3(0, .12f, 0), right);
-                float room = _shell.Cast(at + Scale(along, .3f), along, 2.9f, .34f) - .25f * z;
+                var along = Unit(Scale(right, x) + Scale(ahead, z) + new Vector3(0, lift, 0), right);
+                var stand = Clear(at, _shell.Free(at + Scale(along, 2.7f), ball));
+                var back = at - stand;
+                float room = Length(back);
+                // A cupboard next to it would be all there is to see.
+                if (room > .1f && (!House.Clear(stand, at, Furnishing.Shades) || _shell.Cast(stand, Scale(back, 1 / room), room, .08f) < room - .3f)) room *= .3f;
+                room -= .25f * z + .4f * lift;
                 if (room > most + .01f) (best, most) = (along, room);
             }
             return best;

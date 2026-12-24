@@ -25,7 +25,7 @@ internal sealed class Pilot(ProjectGame game, int start)
     public string Plan { get; private set; } = "";
 
     /// <summary>Play a whole game and keep what was pressed.</summary>
-    public static Replay<PlayerCommand> Record(int most, int start = 300, Action<ProjectGame, Pilot>? watch = null)
+    public static Replay<PlayerCommand> Record(int most, int start = 328, Action<ProjectGame, Pilot>? watch = null)
     {
         var game = new ProjectGame();
         game.Reset();

@@ -327,7 +327,7 @@ internal sealed class Interface
         string fate = game.Escaped switch { 0 => "Nobody is left to tell of you.", 1 => "One got away. He will tell it all his life, and nobody will believe him.", var n => $"{count[Math.Min(n, 8)]} got away. The village will keep its children in." };
         Middle($"{count[Math.Clamp(game.Taken, 0, 8)]} stayed in the house.", h * .605f, 9.5f, Fade(Bone, t - 1.8f), true);
         Middle(fate, h * .675f, 9.5f, Fade(Bone, t - 2.8f), true);
-        Middle($"The night took {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}. You put out {game.Snuffed} {(game.Snuffed == 1 ? "light" : "lights")}, and were seen {(game.Seen == 1 ? "once" : $"{game.Seen} times")}.", h * .765f, 7.5f, Fade(Dim, t - 3.8f), true);
+        Middle($"The night took {(seconds < 60 ? $"{seconds} seconds" : $"{seconds / 60} minutes and {seconds % 60} seconds")}. You put out {game.Snuffed switch { 0 => "no lights", 1 => "one light", var n => $"{n} lights" }}, and were seen {(game.Seen == 1 ? "once" : $"{game.Seen} times")}.", h * .765f, 7.5f, Fade(Dim, t - 3.8f), true);
         Middle(game.Deaths == 0 ? "The light never had you." : game.Deaths == 1 ? "The light had you once." : $"The light had you {game.Deaths} times.", h * .82f, 7.5f, Fade(Dim, t - 4.4f), true);
         Middle("Click for another night", h * .905f, 7.5f, Fade(Bone, t - 6) * new Vector4(1, 1, 1, .6f + .4f * Sin(t * 2.4f)), true);
     }
