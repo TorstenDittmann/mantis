@@ -13,7 +13,7 @@ internal static class KappaLook
     private static readonly Assets Files = Assets.Load(typeof(ProjectGame).Assembly);
     public static ShaderMaterial Hide => field ??= Files.Surface("yokai_kappa").CreateMaterial(new PbrMaterial(Vector4.One, 0, .4f) { Scatter = new(.3f, .2f, .1f), ScatterDepth = .007f, Translucency = new(.3f), TranslucencyDepth = .02f }, new MaterialState { Blend = MaterialBlend.Opaque }).With("hide", new TextureMap(ToadSkin.Draw(1024), Anisotropy: 4));
     private static ShaderMaterial Pool => field ??= Files.Surface("yokai_kappawater").CreateMaterial(new PbrMaterial(Vector4.One, 0, .04f), new MaterialState { Blend = MaterialBlend.Opaque });
-    private static readonly PbrMaterial Wet = new(Vector4.One, 0, .30f) { Hair = new HairShading(Depth: .012f, Backlight: .7f) };
+    private static readonly PbrMaterial Wet = new(new(.55f, .55f, .5f, 1), 0, .42f) { Hair = new HairShading(Depth: .010f, Backlight: .35f) };
 
     /// <summary>For a face at arm's length, for a fight, and for the other bank.</summary>
     public static SkinnedModel Near => field ??= KappaBody.Build(Hide, 1);
@@ -22,6 +22,16 @@ internal static class KappaLook
 
     /// <summary>The water: a disc a little wider than the dish, so that the bone hides its edge.</summary>
     public static Mesh Water => field ??= Disc();
+    private static readonly PbrMaterial Clear = new(new(.10f, .13f, .115f, .40f), 0, .03f);
+    /// <summary>A piece of falling water, one long and one thick, and a drop.</summary>
+    public static Mesh Stream => field ??= Tube();
+    public static Mesh Bead => field ??= Turned(8, 6, (u, v) => { var (a, b) = SinCos(u * Tau); var (h, w) = SinCos((v - .5f) * PI); return new(b * w, h, a * w); }, p => p);
+    private static Mesh Tube() => Turned(8, 1, (u, v) => { var (a, b) = SinCos(u * Tau); return new(b, v, a); }, p => p with { Y = 0 });
+    private static Mesh Turned(int sides, int rows, Func<float, float, Vector3> at, Func<Vector3, Vector3> normal)
+    {
+        var v = new List<Vertex>(); var f = new List<uint>(); for (int r = 0; r <= rows; r++) for (int s = 0; s <= sides; s++) { var p = at(s / (float)sides, r / (float)rows); v.Add(new(p, Vector3.Normalize(normal(p) + new Vector3(1e-6f, 0, 0)), Vector4.One, default)); }
+        for (int r = 0; r < rows; r++) for (int s = 0; s < sides; s++) { uint a = (uint)(r * (sides + 1) + s), b = a + 1, c = a + (uint)sides + 1, d = c + 1; f.AddRange([a, c, b, b, c, d]); } return new([.. v], [.. f]) { Material = Clear };
+    }
     private static Mesh Disc()
     {
         const int rings = 14, sides = 48; var v = new List<Vertex> { new(default, Vector3.UnitY, Vector4.One, default) }; var f = new List<uint>();
@@ -45,16 +55,16 @@ internal static class KappaLook
         var all = new List<HairStrand>(count); float dish = KappaBody.DishWide + .008f; var at = KappaBody.Dish - KappaBody.Head;
         for (int i = 0; i < count; i++)
         {
-            float Dice(int n) => Noise.Dice(i, n, 77); float around = Dice(1) * Tau - PI; int lock_ = (int)Floor((around + PI) / Tau * 46); float middle = (lock_ + .5f) / 46 * Tau - PI, one = Noise.Dice(lock_, 2, 78), two = Noise.Dice(lock_, 3, 78);
+            float Dice(int n) => Noise.Dice(i, n, 77); float around = Dice(1) * Tau - PI; int lock_ = (int)Floor((around + PI) / Tau * 34); float middle = (lock_ + .5f) / 34 * Tau - PI, one = Noise.Dice(lock_, 2, 78), two = Noise.Dice(lock_, 3, 78);
             // 0 looks ahead, and there the hair is short and thin, so that one sees the face.
-            float front = Smooth(1.45f, .75f, Abs(around)); if (Dice(2) < front * .62f) continue; float out_ = dish + Dice(3) * .020f; var (s, c) = SinCos(around); var (ms, mc) = SinCos(middle);
-            float length = float.Lerp(.125f + .085f * one, .022f + .030f * two, front) * (.75f + .4f * Dice(4)) * (Dice(5) > .93f ? .5f : 1); const int points = 9; var line = new Vector3[points]; var p = at + new Vector3(s * out_, -.006f - Dice(3) * .010f, -c * out_); var way = Vector3.Normalize(new Vector3(s, .10f, -c)); float step = length / (points - 1); line[0] = p - way * .004f;
+            float front = Smooth(1.45f, .75f, Abs(around)); if (one < front * .80f || Dice(2) < front * .35f) continue; float out_ = dish + Dice(3) * .020f; var (s, c) = SinCos(around); var (ms, mc) = SinCos(middle);
+            float length = float.Lerp(.115f + .115f * two, .075f + .040f * two, front) * (.75f + .4f * Dice(4)) * (Dice(5) > .93f ? .5f : 1); const int points = 9; var line = new Vector3[points]; var p = at + new Vector3(s * out_, -.006f - Dice(3) * .010f, -c * out_); var way = Vector3.Normalize(new Vector3(s, .10f, -c)); float step = length / (points - 1); line[0] = p - way * .004f;
             var pull = new Vector3(ms * (dish + .012f), 0, -mc * (dish + .012f)) + at; float curl = (one - .5f) * .9f + (Dice(6) - .5f) * .22f;
             for (int k = 1; k < points; k++)
             {
                 float t = k / (float)(points - 1); way = Vector3.Normalize(way * (k < 3 ? .75f : .55f) + new Vector3(c * (curl + .35f * Sin(t * 5 + one * 9)), -.80f, s * (curl + .35f * Sin(t * 5 + one * 9))) * (k < 2 ? .8f : 1)); p += way * step;
                 // The strings of a lock run together toward the tip.
-                var side = new Vector3(c, 0, s); float off = Vector3.Dot(p - pull, side); p -= side * off * (.16f + .42f * t) * (Dice(7) > .12f ? 1 : .15f);
+                var side = new Vector3(c, 0, s); float off = Vector3.Dot(p - pull, side); p -= side * off * (.34f + .46f * t) * (Dice(7) > .10f ? 1 : .12f);
                 for (int g = 0; g < 2; g++) { float d = Scalp(p) - .0025f - Dice(8) * .007f; if (d < 0) { const float e = .002f; var n = new Vector3(Scalp(p + new Vector3(e, 0, 0)) - Scalp(p - new Vector3(e, 0, 0)), Scalp(p + new Vector3(0, e, 0)) - Scalp(p - new Vector3(0, e, 0)), Scalp(p + new Vector3(0, 0, e)) - Scalp(p - new Vector3(0, 0, e))); if (n.LengthSquared() > 1e-12f) p -= Vector3.Normalize(n) * d; } }
                 line[k] = p;
             }
@@ -87,7 +97,7 @@ internal static class ToadSkin
     private static byte Byte(float x) => (byte)Math.Clamp((int)Round(x * 255), 0, 255);
     private static float High(float u, float v)
     {
-        float a = u + .010f * (Wave(u, v, 9, 1) - .5f), b = v + .010f * (Wave(u, v, 9, 2) - .5f); var (grain, _) = Domes(a, b, 74, 3, 0); var (small, _) = Domes(a, b, 36, 4, .25f); var (wart, pore) = Domes(a, b, 13, 5, .60f);
+        float a = u + .010f * (Wave(u, v, 9, 1) - .5f), b = v + .010f * (Wave(u, v, 9, 2) - .5f); var (grain, _) = Domes(a, b, 61, 3, .12f); var (small, _) = Domes(a, b, 36, 4, .25f); var (wart, pore) = Domes(a, b, 13, 5, .60f);
         float wrinkle = Math.Min(1, Abs(2 * Wave(a, b, 15, 6) - 1) * 3), fine = Wave(u, v, 210, 7); return Math.Clamp(.12f + .17f * grain + .20f * small + .34f * wart - .22f * pore + .13f * wrinkle + .05f * (fine - .5f) + .10f * Wave(u, v, 5, 8), 0, 1);
     }
     private static (float Dome, float Pore) Domes(float u, float v, int n, int seed, float least)
@@ -95,7 +105,7 @@ internal static class ToadSkin
         u *= n; v *= n; int x = (int)Floor(u), y = (int)Floor(v); float best = 0, pore = 0;
         for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++)
         {
-            int cx = ((x + i) % n + n) % n, cy = ((y + j) % n + n) % n; float big = Noise.Dice(cx, cy, seed); if (big < least) continue; float px = x + i + .2f + .6f * Noise.Dice(cx, cy, seed + 50) - u, py = y + j + .2f + .6f * Noise.Dice(cx, cy, seed + 90) - v, wide = .34f + .38f * (big - least) / (1 - least), r = Sqrt(px * px + py * py) / wide; if (r >= 1) continue;
+            int cx = ((x + i) % n + n) % n, cy = ((y + j) % n + n) % n; float big = Noise.Dice(cx, cy, seed); if (big < least) continue; float px = x + i + 1.0f * Noise.Dice(cx, cy, seed + 50) - u, py = y + j + 1.0f * Noise.Dice(cx, cy, seed + 90) - v, wide = .34f + .38f * (big - least) / (1 - least), r = Sqrt(px * px + py * py) / wide; if (r >= 1) continue;
             float d = (1 - r * r) * (.45f + .55f * big); if (d > best) { best = d; pore = Ridge(r, .20f); }
         }
         return (best, pore);

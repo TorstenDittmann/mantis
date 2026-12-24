@@ -159,9 +159,11 @@ internal static class KappaBody
     {
         var c = new Clay(); c.Add(Skull, p =>
         {
-            float narrow = 1 - .42f * Smooth(-.19f, -.31f, p.Z), outer = Egg((p - new Vector3(0, .872f, -.180f)) / new Vector3(narrow, 1, 1), new(.0850f, .0480f, .1300f)) * narrow, roof = Egg((p - new Vector3(0, .868f, -.180f)) / new Vector3(narrow, 1, 1), new(.0765f, .0400f, .1190f)) * narrow, behind = p.Z + .196f - .62f * Abs(p.X) - .55f * Math.Max(0, p.Y - .885f) + .004f * Sin(p.X * 130), cut = Bite(p) - p.Y;
+            float narrow = 1 - .66f * Smooth(-.175f, -.315f, p.Z), outer = Egg((p - new Vector3(0, .872f, -.180f)) / new Vector3(narrow, 1, 1), new(.0850f, .0480f, .1300f)) * narrow, roof = Egg((p - new Vector3(0, .868f, -.180f)) / new Vector3(narrow, 1, 1), new(.0765f, .0400f, .1190f)) * narrow, behind = p.Z + .196f - .62f * Abs(p.X) - .55f * Math.Max(0, p.Y - .885f) + .004f * Sin(p.X * 130), cut = Bite(p) - p.Y;
             return Max(Max(outer, -roof), Max(behind, cut) * .85f);
         }, new(0, .875f, -.22f), .13f, .004f);
+        // The hook, like that of a snapping turtle.
+        c.Limb(Skull, new(0, .893f, -.272f), new(0, .866f, -.312f), .0140f, .0100f, .016f).Limb(Skull, new(0, .866f, -.312f), new(0, .828f, -.314f), .0100f, .0022f, .008f);
         // A ridge along the top, wear at the edge, and the nostrils.
         c.Press(p => .0045f * Ridge(p.X, .009f) * Smooth(.885f, .90f, p.Y) * Smooth(-.31f, -.27f, p.Z) + .0011f * Sin((p.Z + .3f * p.Y) * 240 + 3 * Noise.At(p * 30)) * Smooth(.865f, .885f, p.Y), new(0, .88f, -.23f), .12f);
         for (int s = 0; s < 2; s++) { var at = Side(new(.0145f, .9085f, -.262f), s); c.Cut(p => Cone(p, at + new Vector3(0, .006f, -.004f), at + new Vector3(0, -.012f, .014f), .0052f, .0040f), at, .02f, .004f); }
@@ -172,7 +174,7 @@ internal static class KappaBody
         var c = new Clay(); var chin = new Vector3(0, .868f, -.176f);
         c.Add(Jaw, p =>
         {
-            float narrow = 1 - .42f * Smooth(-.19f, -.30f, p.Z), outer = Egg((p - chin) / new Vector3(narrow, 1, 1), new(.0760f, .046f, .1120f)) * narrow, floor = Egg((p - (chin + new Vector3(0, .012f, 0))) / new Vector3(narrow, 1, 1), new(.0685f, .039f, .103f)) * narrow, top = p.Y - (Bite(p with { Z = Math.Max(p.Z, -.262f) }) - .0035f + .012f * Smooth(-.255f, -.285f, p.Z)), behind = p.Z + .185f - .60f * Abs(p.X) - .3f * (.86f - p.Y);
+            float narrow = 1 - .66f * Smooth(-.175f, -.305f, p.Z), outer = Egg((p - chin) / new Vector3(narrow, 1, 1), new(.0760f, .046f, .1120f)) * narrow, floor = Egg((p - (chin + new Vector3(0, .012f, 0))) / new Vector3(narrow, 1, 1), new(.0685f, .039f, .103f)) * narrow, top = p.Y - (Bite(p with { Z = Math.Max(p.Z, -.262f) }) - .0035f + .012f * Smooth(-.255f, -.285f, p.Z)), behind = p.Z + .185f - .60f * Abs(p.X) - .3f * (.86f - p.Y);
             return Max(Max(outer, -floor), Max(behind, top) * .85f);
         }, new(0, .845f, -.21f), .12f, .004f);
         c.Press(p => .0010f * Sin((p.Z - .4f * p.Y) * 260 + 3 * Noise.At(p * 30)), new(0, .84f, -.22f), .12f); return c;

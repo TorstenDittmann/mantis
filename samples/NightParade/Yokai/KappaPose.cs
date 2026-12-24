@@ -55,7 +55,7 @@ internal struct KappaPose
             {
                 float k = t % 3.2f, lift = Hill(.35f, .95f, 1.20f, 1.38f, k), stamp = Hill(1.32f, 1.42f, 1.5f, 2.1f, k); p.Sink = .10f - .06f * lift + .10f * stamp; p.Lean = .42f; p.Apart = .11f; p.Sway = -.10f * lift; p.Tilt = -.34f * lift; p.Hands(.235f, .335f, .17f, .9f); p.RightUp += .14f * lift; p.RightOut += .06f * lift; p.Jaw = .05f + .22f * stamp; p.Puff = .8f * lift; p.Elbows = 1.2f; p.Curl = .5f; break;
             }
-            case "ready": p.Sink = .15f; p.Lean = .62f; p.Apart = .10f; p.RightOut = .18f; p.RightUp = .10f; p.RightAhead = .27f; p.RightHand = 1.1f; p.LeftOut = .22f; p.LeftUp = .34f; p.LeftAhead = .16f; p.Curl = .85f; p.Nod = -.18f; p.Elbows = .9f; break;
+            case "ready": p.Sink = .15f; p.Lean = .62f; p.Apart = .10f; p.RightOut = .18f; p.RightUp = .10f; p.RightAhead = .27f; p.RightHand = 1.1f; p.LeftOut = .22f; p.LeftUp = .34f; p.LeftAhead = .16f; p.Curl = .85f; p.Elbows = .9f; break;
             // The long arm: it draws back until the other one hangs far out, and then all of the arm is on one side.
             case "reach":
             {
@@ -65,12 +65,12 @@ internal struct KappaPose
             case "push": { float back = Hill(0, .38f, .46f, .52f, t), on = Hill(.48f, .58f, .72f, 1.15f, t); p.Sink = .16f * back + .04f * on; p.Lean = .35f + .28f * back + .30f * on; p.Hands(.17f + .04f * back, .50f - .02f * back + .14f * on, .20f - .10f * back + .30f * on, -.5f - .4f * on); p.Shift = -.05f * back + .13f * on; p.Curl = .05f; p.Spread = 1; p.Apart = .07f; p.Stagger = .12f * on; p.Jaw = .06f + .34f * on; p.Puff = back; p.Elbows = 1.1f; break; }
             case "swipe": { float back = Hill(0, .28f, .34f, .42f, t), on = Soft(.34f, .50f, t) * (1 - Soft(.66f, .95f, t)); p.Sink = .06f; p.Lean = .28f + .12f * on; p.Twist = .70f * back - .75f * on; p.RightOut = .26f + .18f * back - .42f * on; p.RightUp = .46f + .22f * back - .06f * on; p.RightAhead = .16f - .08f * back + .24f * on; p.RightHand = -.3f; p.LeftAhead = .20f; p.LeftUp = .42f; p.Spread = .8f; p.Curl = .18f; p.Slide = .35f * on; p.Jaw = .08f + .2f * on; p.Stagger = .08f * on; break; }
             // Like a frog: down, long, and down again.
-            case "leap": { float down = Hill(0, .30f, .38f, .46f, t), air = Hill(.40f, .50f, .82f, .92f, t), land = Hill(.86f, .93f, .98f, 1.35f, t); p.Sink = .19f * down - .05f * air + .20f * land; p.Lean = .45f * down + .85f * air + .55f * land; p.Hands(.22f, .20f + .30f * air, .20f + .26f * air, .8f - .9f * air); p.Spread = 1; p.Curl = .1f; p.Swim = .75f * air; p.Apart = .06f; p.Nod = -.25f * air; p.Jaw = .3f * air; p.Level = 1 - .5f * air; break; }
+            case "leap": { float down = Hill(0, .30f, .38f, .46f, t), air = Hill(.40f, .50f, .82f, .92f, t), land = Hill(.86f, .93f, .98f, 1.35f, t); p.Sink = .19f * down - .05f * air + .20f * land; p.Lean = .45f * down + .85f * air + .55f * land; p.Hands(.22f, .20f + .30f * air, .20f + .26f * air, .8f - .9f * air); p.Spread = 1; p.Curl = .1f; p.Swim = .75f * air; p.Apart = .06f; p.Jaw = .3f * air; p.Level = 1 - .5f * air; break; }
             // The bow. It must. It knows. The hands come too late.
             case "bow":
             {
                 float sees = Hill(0, .25f, .60f, .85f, t), down = Hill(.75f, 1.75f, 3.1f, 4.2f, t), knows = Hill(1.45f, 1.65f, 3.0f, 3.6f, t); p.Level = 1 - .95f * down; p.Shut = .30f * sees + .85f * Hill(.9f, 1.4f, 1.5f, 1.62f, t); p.Up = .02f * sees; p.Nod = -.10f * sees + 1.02f * down; p.Lean = .10f + .95f * down; p.Sink = .02f + .03f * down; p.Fore = .03f * down; p.Shift = -.07f * down;
-                p.Hands(.17f, .33f, .10f, 1.25f); p.RightUp += .10f * knows; p.LeftUp += .12f * knows; p.RightAhead += .24f * knows; p.LeftAhead += .23f * knows; p.RightOut -= .07f * knows; p.LeftOut -= .07f * knows; p.RightHand -= 1.35f * knows; p.LeftHand -= 1.35f * knows; p.Curl = .10f + .25f * knows; p.Elbows = .5f; p.Jaw = .20f * knows; p.Shake = .6f * knows; p.Apart = -.02f; break;
+                p.Hands(.17f, .33f, .10f, 1.25f); p.RightUp += .04f * knows; p.LeftUp += .06f * knows; p.RightAhead += .33f * knows; p.LeftAhead += .31f * knows; p.RightOut -= .09f * knows; p.LeftOut -= .09f * knows; p.RightHand -= 1.75f * knows; p.LeftHand -= 1.75f * knows; p.Shut -= .7f * knows; p.Curl = .10f + .25f * knows; p.Elbows = .5f; p.Jaw = .20f * knows; p.Shake = .6f * knows; p.Apart = -.02f; break;
             }
             // Without its water: it can hardly hold its own head.
             case "dry": p.Sink = .17f; p.Lean = .70f + .04f * S(t * 1.1); p.Nod = .35f + .06f * S(t * 1.1 + 1); p.Level = .3f; p.Hands(.21f, .045f, .30f, .75f); p.LeftUp = .06f; p.LeftAhead = .24f; p.Shut = .45f; p.Jaw = .13f + .05f * S(t * 5); p.Breath = 2.4f; p.Shake = .5f; p.Curl = .2f; p.Apart = .05f; p.Elbows = 1; break;
@@ -78,11 +78,11 @@ internal struct KappaPose
             // Struck: the hands go to the dish before anything else.
             case "hurt": { float on = Hill(0, .07f, .25f, .7f, t); p.Sink = .05f * on; p.Lean = .10f - .30f * on; p.Twist = .30f * on; p.Hands(.15f, .34f + .53f * on, .15f - .02f * on, .75f - 2.1f * on); p.Jaw = .35f * on; p.Shut = .8f * on; p.Nod = -.12f * on; p.Elbows = 1.2f; p.Shake = on; break; }
             // The shell to the front, and nothing else to cut.
-            case "shell": p.Sink = .22f; p.Lean = 1.00f; p.Bend = .25f; p.Up = -.075f; p.Fore = -.03f; p.Nod = .25f; p.Hands(.13f, .13f, .20f, 1.0f); p.Curl = .8f; p.Shut = .6f; p.Apart = -.02f; p.Shake = .15f; break;
+            case "shell": p.Sink = .22f; p.Lean = 1.00f; p.Bend = .25f; p.Up = -.075f; p.Fore = -.03f; p.Hands(.13f, .13f, .20f, 1.0f); p.Curl = .8f; p.Shut = .6f; p.Apart = -.02f; p.Shake = .15f; break;
             case "swim": p.Swim = 1; p.Lean = 1.22f; p.Sink = .12f; p.Nod = -.55f; p.Level = .5f; { float k = (t * .9f) % 1, pull = Hill(.05f, .35f, .45f, .95f, k); p.Hands(.10f + .30f * pull, .40f, .46f - .52f * pull, .1f + .7f * pull); } p.Spread = 1; p.Curl = 0; break;
             // What it likes best in the world.
-            case "eat": { float bite = Hill(0, .12f, .16f, .30f, t % .62f); p.Sink = .20f; p.Lean = .20f; p.Hands(.045f, .545f, .235f, -.9f); p.LeftUp = .50f; p.Curl = .85f; p.Jaw = .04f + .22f * bite; p.Shut = .35f + .2f * bite; p.Nod = .10f + .08f * bite; p.Puff = .4f; p.Elbows = .9f; p.Apart = .05f; break; }
-            case "peek": p.Cock = .32f * S(t * .9); p.Look = .25f * S(t * .5); p.Sink = .09f; p.Fore = .05f; p.Lean = .24f; p.Hands(.16f, .40f, .22f, .5f); p.Curl = .4f; break;
+            case "eat": { float bite = Hill(0, .12f, .16f, .30f, t % .62f); p.Sink = .20f; p.Lean = .20f; p.Hands(.045f, .545f, .235f, -.9f); p.LeftUp = .50f; p.Curl = .85f; p.Jaw = .04f + .22f * bite; p.Shut = .35f + .2f * bite; p.Puff = .4f; p.Elbows = .9f; p.Apart = .05f; break; }
+            case "peek": p.Cock = .05f * S(t * .9); p.Look = .25f * S(t * .5); p.Sink = .09f; p.Fore = .05f; p.Lean = .24f; p.Hands(.16f, .40f, .22f, .5f); p.Curl = .4f; break;
             case "dead": p.Sink = .30f; p.Lean = 1.45f; p.Nod = .30f; p.Level = 0; p.Tilt = .25f; p.Hands(.30f, .03f, .38f, .2f); p.LeftAhead = .05f; p.Shut = 1; p.Jaw = .16f; p.Breath = 0; p.Curl = .35f; p.Up = -.05f; break;
         }
         return p;

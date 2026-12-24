@@ -14,6 +14,8 @@ internal struct KappaJoints
     /// <summary>The upper side of the water in the dish, and what the eyes look at.</summary>
     public Vector3 Level, Watch;
     public float Jaw, Shut, Puff, Curl, Spread, Breath, Full, Tremble;
+    /// <summary>The lowest point of the rim, and how much ran over it in this tick.</summary>
+    public Vector3 Lip; public float Spill;
     internal struct Limb { public Vector3 A, B, C, D; public float Long; }
 
     public static KappaJoints Between(in KappaJoints a, in KappaJoints b, float t)
@@ -62,12 +64,14 @@ internal sealed class KappaMotion
         var (hr, hu, ha) = Turned(right, up, ahead, p.Lean * .30f, p.Twist * -.15f, p.Tilt); var (br, bu, ba) = Turned(right, up, ahead, p.Lean * .62f, p.Twist * .4f, p.Tilt * .7f); var (cr, cu, ca) = Turned(right, up, ahead, p.Lean + p.Bend + .012f * breath, p.Twist, p.Tilt * .35f);
         var waist = hips + Scale(hu, .095f) + Scale(ha, .020f); var heart = waist + Scale(bu, .100f) + Scale(ba, .025f); var nape = heart + Scale(cu, .135f) + Scale(ca, .050f);
         // ---- The head hangs from its own weight in the air. What the body does reaches it late and little.
-        float yaw = p.Look, nod = p.Nod; if (watch is { } what) { var to = what - nape; var flat = Flat(to); float far = Length(flat); if (far > .05f) { var w = Scale(flat, 1 / far); float a = (float)Math.Clamp(Dot(w, right), -1, 1); if (Dot(w, ahead) < 0) a = a < 0 ? -1.2f : 1.2f; float free = Math.Clamp(1 - (Math.Abs(p.Nod) - .4f) * 2, 0, 1); _look = Mix(_look, Math.Clamp(a * 1.1f, -1.15f, 1.15f) * free, .09f); _nod = Mix(_nod, Math.Clamp((nape.Y + .1f - what.Y) / Math.Max(.6f, far), -.55f, .45f) * free * .8f, .09f); } } else { _look = Mix(_look, 0, .06f); _nod = Mix(_nod, 0, .06f); }
+        float yaw = p.Look, nod = p.Nod; if (watch is { } what) { var to = what - nape; var flat = Flat(to); float far = Length(flat); if (far > .05f) { var w = Scale(flat, 1 / far); float a = (float)Math.Clamp(Dot(w, right), -1, 1); if (Dot(w, ahead) < 0) a = a < 0 ? -1.2f : 1.2f; float free = Math.Clamp(1 - (Math.Abs(p.Nod) - .4f) * 2, 0, 1); _look = Mix(_look, Math.Clamp(a * 1.1f, -1.15f, 1.15f) * free, .09f); _nod = Mix(_nod, Math.Clamp((nape.Y + .1f - what.Y) / Math.Max(.6f, far), -.55f, .45f) * free * .10f, .09f); } } else { _look = Mix(_look, 0, .06f); _nod = Mix(_nod, 0, .06f); }
         yaw += _look; nod += _nod; var stiff = Scale(cu, .110f + p.Up) + Scale(ca, .035f + p.Fore); var still = Scale(up, .112f + p.Up) + Scale(ahead, .060f + p.Fore + .10f * p.Lean); var hold = nape + Mix(stiff, still, p.Level); float follow = 1 - .86f * p.Level;
         if (jumped) _head = hold - feet; else { var on = hold - feet; float off = Dot(_head - on, up), over = Dot(_head - on, right); _head = on + Scale(up, off * (1 - follow * .5f - .06f)) + Scale(right, over * (1 - follow * .5f - .06f)); } var skull = feet + _head; var neck = skull - nape; float l = Length(neck); if (l > .185f) skull = nape + Scale(neck, .185f / l); else if (l < .06f) skull = nape + Scale(Unit(neck), .06f);
         var (kr, ku, ka) = Turned(right, up, ahead, nod, yaw, p.Cock + p.Tilt * .4f * (1 - p.Level)); if (tremble != 0) skull += Scale(kr, tremble * .0022f);
         // ---- The water wants to lie flat, and is late for everything
-        var pace = jumped ? default : skull - _skull; var jerk = jumped ? default : pace - _drift; _drift = pace; _skull = skull; if (jumped) _pushed = _wave = default; _wave += Scale(Flat(jerk), -9.5f) - Scale(_pushed, .042f); _wave = Scale(_wave, .955f); _pushed += _wave; float high = Length(_pushed); if (high > .5f) _pushed = Scale(_pushed, .5f / high); var level = Unit(up + _pushed); float tip = Length(Flat(ku)); Slosh = Math.Clamp((tip + high * .8f) / .42f, 0, 2) * Full;
+        var pace = jumped ? default : skull - _skull; var jerk = jumped ? default : pace - _drift; _drift = pace; _skull = skull; if (jumped) _pushed = _wave = default; _wave += Scale(Flat(jerk), -9.5f) - Scale(_pushed, .042f); _wave = Scale(_wave, .955f); _pushed += _wave; float high = Length(_pushed); if (high > .5f) _pushed = Scale(_pushed, .5f / high); var level = Unit(up + _pushed); float tall = Dot(up, ku), low = MathF.Sqrt(Math.Max(0, 1 - tall * tall)), tip = low + Math.Max(0, high - .22f) * .6f, room = tall <= 0 ? 0 : (1 - .080f * tip / MathF.Sqrt(.0064f * tip * tip + .0013f * tall * tall)) / .88f, spill = 0;
+        // More than the dish can hold at this angle runs over the lower side of the rim. This is all the kappa fears.
+        if (Full > room) { spill = Math.Min((Full - room) * .10f + .001f, Math.Min(Full, .021f)); Full -= spill; } Slosh = Math.Clamp(1 - (room - Full) / .6f, 0, 1); var down = up - Scale(ku, tall); var lip = skull + Scale(ku, .150f) + Scale(Unit(low > .02f ? Scale(down, -1) : _pushed), .083f);
 
         // ---- Arms that are one arm: what one side gains the other one loses
         KappaJoints.Limb Arm(int s)
@@ -92,7 +96,7 @@ internal sealed class KappaMotion
         Now = new()
         {
             Root = hips, Waist = waist, Heart = heart, Nape = nape, Skull = skull, HipRight = hr, HipUp = hu, ChestRight = cr, ChestUp = cu, HeadRight = kr, HeadUp = ku, LeftArm = Arm(0), RightArm = Arm(1), LeftLeg = Leg(0), RightLeg = Leg(1), Level = level, Watch = watch ?? skull + Scale(ka, 3),
-            Jaw = p.Jaw, Shut = Math.Max(p.Shut, Blink(time)), Puff = p.Puff + .35f * breath, Curl = p.Curl, Spread = p.Spread, Breath = breath, Full = Full, Tremble = high * 1.6f + p.Shake * .15f
+            Jaw = p.Jaw, Shut = Math.Max(p.Shut, Blink(time)), Puff = p.Puff + .35f * breath, Curl = p.Curl, Spread = p.Spread, Breath = breath, Full = Full, Lip = lip, Spill = spill, Tremble = high * 1.6f + p.Shake * .15f
         };
         if (jumped) Before = Now;
     }

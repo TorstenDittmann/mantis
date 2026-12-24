@@ -14,13 +14,16 @@ vec3 plates(vec3 q) {
     for (int i = 0; i < 9; i++) { bool mid = i < 5; vec2 at = mid ? vec2(0., (float(i) - 2.) * .098) : vec2(.112, -.150 + float(i - 5) * .098); vec2 o = vec2(x, q.y) - at; float d = length(vec2(o.x * (mid ? .9487 : 1.), o.y)); if (d < one) { two = one; one = d; } else two = min(two, d); }
     float around = atan(x / .196, q.y / .262) / 3.14159 * 12., side = abs(fract(around) - .5), rim = r - .82; return rim > 0. ? vec3(min(rim * .20, (.5 - side) * .058), one, rim) : vec3(min((two - one) * .5, -rim * .20), one, rim);
 }
+// Mud that has dried: plates with gaps between them. 1 in the gap.
+float cells(vec2 p) { vec2 c = floor(p); float a = 9., b = 9.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = c + vec2(i, j); vec2 h = fract(sin(vec2(dot(o, vec2(127.1, 311.7)), dot(o, vec2(269.5, 183.3)))) * 4375.5); float d = length(o + .1 + .8 * h - p); if (d < a) { b = a; a = d; } else b = min(b, d); } return 1. - smoothstep(.02, .13, b - a); }
+float clay(vec3 p, vec3 w, float often) { p *= often; p += .35 * noise2(p.xy * 2. + p.z); return w.x > max(w.y, w.z) ? cells(p.zy) : w.y > w.z ? cells(p.xz) : cells(p.xy); }
 void surface(inout Surface s, SurfaceInput i) {
     s.alpha = 1.; s.metallic = 0.; vec3 p = i.color.xyz; float kind = i.color.w, open = clamp(i.uv.x, 0., 1.), thin = clamp(i.uv.y, 0., 1.), life = i.instance.y, wet = clamp(i.instance.x, 0., 1.);
     vec3 n = normalize(i.normal); bool back = dot(n, i.view) < 0.; if (back) n = -n;
     if (kind > 3.7 && kind < 4.3) {
         // A toad's eye: gold with black veins, and a pupil that lies.
         vec2 e = p.xy; float ahead = p.z, r = length(e), a = atan(e.y, e.x); float net = noise2(vec2(a * 9., r * 14.)) * .6 + noise2(vec2(a * 26., r * 30.)) * .4;
-        vec3 gold = mix(vec3(.62, .30, .035), vec3(.95, .66, .16), smoothstep(.25, .7, net)); gold = mix(gold, vec3(.05, .022, .008), smoothstep(.52, .70, noise2(vec2(a * 17. + 3., r * 9.)) * .6 + .5 * smoothstep(.35, .75, r)));
+        vec3 gold = mix(vec3(.36, .150, .016), vec3(.72, .43, .085), smoothstep(.25, .7, net)); gold = mix(gold, vec3(.05, .022, .008), smoothstep(.52, .70, noise2(vec2(a * 17. + 3., r * 9.)) * .6 + .5 * smoothstep(.35, .75, r)));
         float slit = length(vec2(e.x * .80, e.y * (1.9 + 1.2 * abs(e.x)))), pupil = 1. - smoothstep(.30, .345, slit); vec3 c = mix(gold, vec3(.98, .72, .22), (1. - smoothstep(.02, .06, abs(slit - .37))) * .8);
         c = mix(c, vec3(.002), pupil); c = mix(c, vec3(.035, .018, .010), smoothstep(.70, .80, r) + step(ahead, 0.)); s.baseColor = mix(c, vec3(dot(c, vec3(.33))) * .5 + .06, (1. - life) * .6); s.roughness = .04; s.normal = n; s.occlusion = 1.; s.scatter = vec3(0.);
         s.emissive = gold * (1. - pupil) * smoothstep(.8, .5, r) * step(0., ahead) * .03 * life; return;
@@ -48,13 +51,13 @@ void surface(inout Surface s, SurfaceInput i) {
         c *= mix(.30, 1., smoothstep(.0, .55, open)) * (.62 + .62 * high); through = vec3(.35, .18, .05) * thin * .5;
     } else if (kind < 2.5) {
         // The shell: horn in rings, a ring for each year, with green slime in the seams.
-        vec3 q = p - vec3(0., .585, .060); float ca = cos(.20), sa = sin(.20); q = vec3(q.x, ca * q.y - sa * q.z, sa * q.y + ca * q.z); vec3 pl = plates(q); float ring = sin((pl.y + .006 * (blot - .5)) * 900.) * .5 + .5, seam = 1. - smoothstep(.0015, .0060, pl.x), old = smoothstep(.45, .75, broad);
-        c = mix(vec3(.050, .036, .018), vec3(.175, .115, .042), smoothstep(.030, .0, pl.x) * .5 + .5 * blot); float ray = noise2(vec2(atan(q.x, q.y) * 14., pl.y * 20.)); c = mix(c, vec3(.26, .185, .070), smoothstep(.62, .80, ray) * .55); c *= .72 + .40 * ring * (1. - old) + .25 * (high - .5); c = mix(c, vec3(.018, .016, .010), seam * .85);
-        c = mix(c, vec3(.225, .205, .150), smoothstep(.66, .84, high) * smoothstep(.5, .72, fine) * .5 * open); rough = mix(.38, .62, old); slope = slope * .55; slope += .25 * cos((pl.y + .006 * (blot - .5)) * 900.) * (1. - old) * (1. - seam) * normalize(vec3(q.xy, 0.) + 1e-5) * .4; scatter = vec3(.04, .025, .01);
+        vec3 q = p - vec3(0., .585, .060); float ca = cos(.20), sa = sin(.20); q = vec3(q.x, ca * q.y - sa * q.z, sa * q.y + ca * q.z); vec3 pl = plates(q); float ring = sin((pl.y + .0022 * (blot - .5)) * 1150.) * .5 + .5, seam = 1. - smoothstep(.0015, .0060, pl.x), old = smoothstep(.45, .75, broad);
+        c = mix(vec3(.034, .030, .018), vec3(.120, .092, .042), smoothstep(.030, .0, pl.x) * .5 + .5 * blot); float ray = noise2(vec2(atan(q.x, q.y) * 14., pl.y * 20.)); c = mix(c, vec3(.21, .165, .070), smoothstep(.62, .80, ray) * .55); c *= .86 + .20 * ring * (1. - old) + .25 * (high - .5); c = mix(c, vec3(.018, .016, .010), seam * .85);
+        c = mix(c, vec3(.225, .205, .150), smoothstep(.66, .84, high) * smoothstep(.5, .72, fine) * .5 * open); rough = mix(.38, .62, old); slope = slope * .55; slope += .25 * cos((pl.y + .0022 * (blot - .5)) * 1150.) * (1. - old) * (1. - seam) * normalize(vec3(q.xy, 0.) + 1e-5) * .4; scatter = vec3(.04, .025, .01);
         float algae = clamp(i.instance.z, 0., 1.) * smoothstep(.50, .66, broad * .55 + .45 * (1. - high) + .35 * seam + .18 * (fine - .5)) * smoothstep(-.35, .3, flat_.y + .4 + n.y * .0); c = mix(c, mix(vec3(.030, .060, .010), vec3(.110, .150, .022), fine), algae * .9); rough = mix(rough, .75, algae); c *= mix(.35, 1., smoothstep(.0, .5, open));
     } else if (kind < 3.7) {
         // Horn of beak and claws: dark at the root, pale and worn at the edge, with streaks of growth.
-        float claw = step(3.25, kind), streak = noise2(vec2(p.x * 160. + 30. * p.y, p.z * 14.)) * .6 + .4 * noise2(vec2(p.x * 420., p.z * 30.)); float edge = claw > .5 ? 0. : smoothstep(.022, .0, abs(p.y - .858)) ; c = mix(vec3(.040, .032, .022), vec3(.120, .086, .042), smoothstep(.30, .80, streak) * .8); c = mix(c, vec3(.42, .325, .165), edge * (.45 + .4 * streak)); c = mix(c, vec3(.018, .014, .010), smoothstep(.55, .72, broad) * .6);
+        float claw = step(3.25, kind), streak = noise2(vec2(p.x * 160. + 30. * p.y, p.z * 14.)) * .6 + .4 * noise2(vec2(p.x * 420., p.z * 30.)); float edge = claw > .5 ? 0. : smoothstep(.022, .0, abs(p.y - .858)) ; c = mix(vec3(.040, .032, .022), vec3(.120, .086, .042), smoothstep(.30, .80, streak) * .8); c = mix(c, vec3(.42, .325, .165), edge * (.45 + .4 * streak)); c = mix(c, vec3(.018, .014, .010), smoothstep(.55, .72, broad) * .6); if (claw < .5) c = mix(c, vec3(.016, .013, .010), smoothstep(-.245, -.300, p.z + .012 * (streak - .5)) * .92);
         if (claw > .5) c = mix(vec3(.030, .024, .018), vec3(.20, .15, .08), streak * .6); slope *= .30; rough = .30 + .22 * streak; scatter = vec3(.12, .07, .025); c *= mix(.45, 1., open); if (back && claw < .5) c *= vec3(.55, .25, .2);
     } else if (kind < 5.5) { c = mix(vec3(.16, .020, .022), vec3(.34, .075, .060), high); rough = .16; slope *= .5; scatter = vec3(.4, .12, .08); c *= mix(.25, 1., open); }
     else {
@@ -63,7 +66,7 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // It is never dry: water fills the pores and runs together in the folds. Without its water it turns to chalk and cracks.
     float film = wet * clamp(.30 + .9 * smoothstep(.62, .35, high) + .6 * (1. - open) + .8 * smoothstep(.50, .68, broad), 0., 1.); rough = mix(rough, .20, film * .75); c *= 1. - .30 * film; slope *= 1. - .45 * film;
-    float dry = clamp(1. - life, 0., 1.) * step(kind, 1.7); if (dry > 0.) { float crack = 1. - smoothstep(.0, .10, abs(noise2(p.xy * 60. + p.z * 41.) - .5)); c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.35, 1.25, 1.0) + .05, dry * .75); c *= 1. - .6 * crack * dry; rough = mix(rough, .85, dry); }
+    float dry = clamp(1. - life, 0., 1.) * step(kind, 1.7); if (dry > 0.) { float crack = max(clay(p, w, 55.), .6 * clay(p + .3, w, 140.)); c = mix(c, vec3(dot(c, vec3(.35, .5, .15))) * vec3(1.35, 1.25, 1.0) + .05, dry * .75); c *= 1. - .6 * crack * dry; rough = mix(rough, .85, dry); }
     // The slopes of the skin, turned from the body as it was built to the body as it stands.
     vec3 dx = dFdx(i.position), dy = dFdy(i.position); float hx = dot(slope, px), hy = dot(slope, py); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1), size = length(px) + length(py), melt = smoothstep(.0008, .0060, size);
     if (abs(det) > 1e-14) n = normalize(abs(det) * n - sign(det) * (hx * r1 + hy * r2) * (1. - .7 * melt)); rough = sqrt(rough * rough + .10 * melt * dot(slope, slope));
