@@ -131,6 +131,14 @@ internal static class Airframe
         if (!pod) return;
         smith.Lathe(Metal.Smooth, new(0, 0, .46f), Vector3.UnitZ, [new(0, 0), new(.40f, 0), new(.44f, .05f), new(.46f, .4f), new(.45f, .9f), new(.38f, 1.4f), new(.24f, 1.95f), new(.08f, 2.4f), new(0, 2.45f)], 28, .1f, 0); smith.Rod(Metal.Brass, new(0, .44f, 1.0f), new(0, .49f, 1.0f), .05f, 12);
     }
+    /// <summary>An engine as one sees it from far away, with two still blades.</summary>
+    public static void Plain(Smith smith, bool pod, float turn)
+    {
+        smith.Lathe(Metal.Smooth, new(0, 0, .55f), -Vector3.UnitZ, [new(.23f, 0), new(.20f, .30f), new(.09f, .52f), new(0, .60f)], 10, .3f, .4f); smith.Lathe(Metal.Smooth, new(0, 0, -.13f), Vector3.UnitZ, [new(.59f, .05f), new(.61f, .004f), new(.624f, .12f), new(.602f, .30f), new(.59f, .05f)], 18, .25f);
+        for (int i = 0; i < 9; i++) { float a = i * MathF.Tau / 9 + MathF.PI / 2; smith.Lathe(Metal.Iron, new(0, 0, .30f), new(MathF.Cos(a), MathF.Sin(a), 0), [new(.09f, .2f), new(.09f, .46f), new(0, .48f)], 6, .15f, .2f); }
+        foreach (float s in (float[])[-1, 1]) smith.Slab(Metal.Iron, new(s * .75f * MathF.Cos(turn), s * .75f * MathF.Sin(turn), -.12f), new(1.4f, .19f, .03f), Quaternion.CreateFromAxisAngle(Vector3.UnitZ, turn), .005f, .1f, .4f);
+        if (pod) smith.Lathe(Metal.Smooth, new(0, 0, .46f), Vector3.UnitZ, [new(0, 0), new(.44f, .05f), new(.46f, .4f), new(.45f, .9f), new(.38f, 1.4f), new(.24f, 1.95f), new(0, 2.45f)], 14, .1f, 0);
+    }
     /// <summary>What holds the engines under the wing, on one side.</summary>
     public static void Bearers(Smith smith, float side)
     {
@@ -150,7 +158,7 @@ internal static class Airframe
         smith.Rod(Metal.Iron, new(0, 1.5f, -.6f), new(0, 2.15f, -.5f), .02f, 8); smith.Rod(Metal.Iron, new(0, 2.12f, -.5f), new(0, 3.0f, 9.3f), .004f, 4); smith.Rod(Metal.Iron, new(-8.2f, 1.36f, -2.6f), new(-8.2f, 1.30f, -3.5f), .014f, 8); smith.Rod(Metal.Brass, new(-8.2f, 1.30f, -3.5f), new(-8.2f, 1.30f, -3.68f), .010f, 8);
         foreach (float s in (float[])[-1, 1]) { smith.Pipe(Metal.Iron, [new(s * 1.1f, .92f, -2.6f), new(s * 1.16f, .92f, -2.4f), new(s * 1.16f, .92f, 1.2f), new(s * 1.1f, .92f, 1.4f)], .011f, 6); foreach (float y in (float[])[-.55f, -.05f]) smith.Pipe(Metal.Iron, [new(s * 1.06f, y, -3.5f), new(s * 1.16f, y - .03f, -3.5f), new(s * 1.16f, y - .03f, -3.25f), new(s * 1.08f, y, -3.25f)], .012f, 6); }
         smith.Box(Metal.Iron, new(-1.45f, -1.28f, 1.85f), new(-1.08f, -1.24f, 2.55f), .01f, .7f); foreach (float z in (float[])[1.9f, 2.5f]) smith.Rod(Metal.Iron, new(-1.4f, -1.26f, z), new(-1.02f, -.95f, z), .012f, 6);
-        void Name(string text, float size, float y, float z, float side) => smith.Add(Metal.Chalk, Solid.Text(text, font, size, .004f, centered: true), Matrix4x4.CreateRotationY(side * MathF.PI / 2) * Matrix4x4.CreateTranslation(side * 1.106f, y, z), .6f, 1);
+        void Name(string text, float size, float y, float z, float side) => smith.Letters(Metal.Chalk, text, font, size, .004f, Matrix4x4.CreateRotationY(side * MathF.PI / 2) * Matrix4x4.CreateTranslation(side * 1.106f, y, z), .6f, 1);
         foreach (float s in (float[])[-1, 1]) { Name("MISKATONIC UNIVERSITY", .20f, .74f, s > 0 ? -.05f : -.6f, s); Name("ANTARCTIC EXPEDITION 1930-31", .15f, -.19f, -.6f, s); }
     }
     /// <summary>The door of the cabin, hinged in front. An angle of zero is shut.</summary>

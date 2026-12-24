@@ -15,7 +15,7 @@ for (int tick = 0; tick < 3600 * 20 && world.Chapter.Number == number && journey
     // A clumsy pilot answers late and too much, wanders, and forgets that he has engines.
     if (clumsy > 0 && fly != null) { late.Enqueue(command); command = late.Count > clumsy ? late.Dequeue() : default; command = command with { MoveX = Math.Clamp(command.MoveX * 1.3 + .18 * Math.Sin(tick / 97.0 + clumsy), -1, 1), MoveY = Math.Clamp(command.MoveY + .12 * Math.Sin(tick / 131.0 + clumsy), -1, 1), Held = fly.Plane.Soft > .3f ? command.Held & ~Mantis.Game.PlayerButtons.Sprint : command.Held }; }
     journey.Tick(none && fly != null ? default : command);
-    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name is "plate" or "rub") Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
+    foreach (var cue in world.Cues) if (cue.Who is "plane" or "danforth" or "ramp" && cue.Name is not ("shudder" or "prime" or "step") || cue.Name is "plate" or "rub" || cue.Who == "pass" && world.Tick % 30 == 0) Console.WriteLine($"      {tick / 60.0,6:0.0} {cue.Name} {cue.What} {cue.Strength:0.00}");
     if (journey.Falls != falls) { falls = journey.Falls; Console.WriteLine($"      {tick / 60.0,6:0.0} LOST {world.Lost}"); if (falls > 3) break; }
     if (world.Beat.Name != beat) Console.WriteLine($"{beat = world.Beat.Name}: {world.Role.GetType().Name}"); if ((fly = world.Role as Fly) == null) continue;
     var p = fly.Plane; least = Math.Min(least, p.Load.Y); most = Math.Max(most, p.Load.Y); low = Math.Min(low, p.Over); knock = Math.Max(knock, p.Knock);

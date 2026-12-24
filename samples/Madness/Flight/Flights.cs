@@ -53,7 +53,7 @@ internal static class Flights
         var gap = Lip; foreach (var (x, z, wide, fast) in new[] { (-700f, 7600f, 640f, 12f), (420, 4300, 470, 14) }) { var foot = Above(w, gap.X + x, gap.Z + z, 0); fly.Air.Columns.Add(new(foot, wide, fast)); fly.Plumes.Banners.Add(new(foot, new(0, fast, 0), 110, 110, 90, wide * .5f)); }
         // The pass itself: a banner from each shoulder and a fall of snow through the middle, as long as it blows. In the lull they are gone.
         float Hard(int tick) => (Blows(tick) - .16f) / .84f; fly.Plumes.Banners.Add(new(gap + new Vector3(-820, 760, 0), new(4, -3, 24), 130, 55, 70, 0, Hard)); fly.Plumes.Banners.Add(new(gap + new Vector3(900, 700, 200), new(-5, -4, 24), 130, 55, 70, 0, Hard));
-        fly.Plumes.Banners.Add(new(gap + new Vector3(80, 330, 100), new(0, -11, 22), 120, 40, 60, 0, Hard)); fly.Plumes.Banners.Add(new(gap + new Vector3(-500, -60, 1500), new(0, 11, 3), 70, 45, 50, 0, Hard));
+        fly.Plumes.Banners.Add(new(gap + new Vector3(80, 330, 100), new(0, -11, 22), 120, 40, 60, 0, Hard)); fly.Plumes.Banners.Add(new(gap + new Vector3(-560, -160, 1300), new(0, 13, 1), 34, 26, 40, 0, tick => .45f * Hard(tick)));
     }
 
     /// <summary>

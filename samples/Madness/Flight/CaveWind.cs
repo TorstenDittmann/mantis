@@ -41,7 +41,7 @@ internal sealed class CaveWind
         for (int i = 1; i < 40; i++)
         {
             int long1 = 130 + (int)(90 * Share(seed, i * 4)); _all.Add(new(at, long1, side, .78f + .32f * Share(seed, i * 4 + 1))); int calm = 60 + (int)(210 * Share(seed, i * 4 + 2)); if (i == lie) { calm += 170; Lie = at + long1 + 70; }
-            at += long1 + calm + Warning; if (Share(seed, i * 4 + 3) < .58f) side = -side;
+            at += long1 + calm + Warning; if (Share(seed, i * 4 + 3) < .5f || i > 1 && _all[^2].Side == side) side = -side; // Never three times from the same wall.
         }
     }
 
@@ -66,7 +66,15 @@ internal sealed class CaveWind
     /// <summary>The mouths, from which snow goes into the air as soon as they pipe.</summary>
     public void Show(Plumes plumes)
     {
-        for (int s = 0; s < 2; s++) { int side = s * 2 - 1; for (int i = 0; i < _mouths[s].Length; i++) { int late = i * 9; plumes.Banners.Add(new(_mouths[s][i], new(-side * 34, 2, 7), 46, 9, 26, 0, tick => { var now = Now(tick - late); return now.Side == side ? MathF.Max(now.Pipes * .8f, now.Blows) * MathF.Min(1, Ease + .2f) : 0; })); } }
+        for (int s = 0; s < 2; s++)
+        {
+            int side = s * 2 - 1; for (int i = 0; i < _mouths[s].Length; i++)
+            {
+                int late = i * 9; float reach = MathF.Abs(_mouths[s][i].X - _lip.X); plumes.Banners.Add(new(_mouths[s][i], new(-side * (30 + reach * .02f), 2 + reach * .004f, 7), 34 + reach * .075f, 9, 26, 0, tick => { var now = Now(tick - late); return now.Side == side ? MathF.Max(now.Pipes * .8f, now.Blows) * MathF.Min(1, Ease + .2f) : 0; }, 1.5f));
+                // The right wall is far away. Its snow is on the way across the pass before the mouths are heard, and arrives together with the wind.
+                if (side > 0) plumes.Banners.Add(new(_lip + new Vector3(250, 150 + 60 * (i * 3 % 4 - 1), _mouths[s][i].Z - _lip.Z), new(-110, -4, 6), 70, 6.5f, 34, 0, tick => { var now = Now(tick + 130); return now.Side > 0 && now.Blows < .3f ? .9f * MathF.Min(1, Ease + .2f) : 0; }, 2.1f));
+            }
+        }
     }
 
     /// <summary>Let the mouths next to the plane pipe. Their pitch rises until the gust is there.</summary>

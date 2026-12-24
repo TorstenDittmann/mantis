@@ -36,19 +36,29 @@ internal static class Planes
     public static ShaderMaterial Glass(Vector4 frost) => Stock.Core.Surface("flight_glass").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { TranslucencyDepth = .1f }, new MaterialState { Blend = MaterialBlend.Mix, Cull = MaterialCull.None }).With("frost", frost);
     private static Mesh Part(string name, Action<Smith> make, ShaderMaterial look) { if (!Parts.TryGetValue(name, out var mesh)) { var smith = new Smith(); make(smith); Parts[name] = mesh = smith.Done(look); } return mesh; }
 
-    private static (Mesh Body, Mesh Glass) Build(PlaneLook look)
+    private static readonly Dictionary<PlaneLook, Mesh> Distant = [];
+    /// <summary>From here on a plane is drawn with a simple body, in metres.</summary>
+    public const float Afar = 60;
+    // The shape of the same plane without its small things, and with engines that are a ring, nine cylinders and a hub.
+    private static Mesh Far(PlaneLook look)
     {
-        if (Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose, wreck = !left || !nose;
-        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); Airframe.Fittings(smith, Stock.Core.Font("story_text")); if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
-        Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; }
-        return Built[look] = (smith.Done(Skin(look switch { PlaneLook.Flown => new(.12f, 0, .1f, 0), PlaneLook.Buried => new(.9f, 1, .2f, 0), _ when wreck => new(.35f, .8f, 1, 0), _ => new(.35f, .35f, .15f, 0) }, new(.3f, .954f, wreck ? .2f : .45f, 0))), Airframe.Glass(Glass(new(look == PlaneLook.Flown ? .3f : .8f, 0, 1, 0)), wreck));
+        if (Distant.TryGetValue(look, out var ready)) return ready; var (near, _) = Build(look, true); var small = MeshReducer.Simplify(near, near.Indices.Length / 9); return Distant[look] = new(small.Vertices, small.Indices) { Shading = near.Shading };
+    }
+    private static (Mesh Body, Mesh Glass) Build(PlaneLook look, bool far = false)
+    {
+        if (!far && Built.TryGetValue(look, out var ready)) return ready; var smith = new Smith(); bool left = look != PlaneLook.WreckLeft, nose = look != PlaneLook.WreckNose, wreck = !left || !nose;
+        Airframe.Body(smith, Metal.Ribbed, 0, .1f, 0); Airframe.Nose(smith); Airframe.Frames(smith); Airframe.Tail(smith); if (!far) Airframe.Fittings(smith, Stock.Core.Font("story_text")); if (look != PlaneLook.Flown) Airframe.Wing(smith, left ? -1 : -.18f, 1); Airframe.Leg(smith, 1); Airframe.Bearers(smith, 1); if (left) { Airframe.Leg(smith, -1); Airframe.Bearers(smith, -1); }
+        Airframe.Hatch(smith, look is PlaneLook.Flown or PlaneLook.Buried ? 0 : -2.6f); foreach (int e in (int[])[0, 1, 2]) if (e == 0 ? nose : e != 1 || left) { smith.At = Matrix4x4.CreateTranslation(Propellers[e] + new Vector3(0, 0, .12f)); if (far) Airframe.Plain(smith, e > 0, (.1f + e * .13f) * MathF.Tau); else Airframe.Engine(smith, e > 0); smith.At = Matrix4x4.Identity; }
+        var made = (smith.Done(Skin(look switch { PlaneLook.Flown => new(.12f, 0, .1f, 0), PlaneLook.Buried => new(.9f, 1, .2f, 0), _ when wreck => new(.35f, .8f, 1, 0), _ => new(.35f, .35f, .15f, 0) }, new(.3f, .954f, wreck ? .2f : .45f, 0))), Airframe.Glass(Glass(new(look == PlaneLook.Flown ? .3f : .8f, 0, 1, 0)), wreck)); if (!far) Built[look] = made; return made;
     }
 
     /// <summary>Draw one at a transform.</summary>
     /// <param name="turns">How often each propeller has turned, or null for a plane that stands.</param>
     /// <param name="rates">Turns a second. A fast one is a shimmer instead of blades.</param>
-    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true, float[]? scars = null, float time = 0)
+    /// <param name="eye">Where it is seen from. Far away it is a simpler body.</param>
+    public static void Draw(Scene scene, Matrix4x4 at, PlaneLook look, double[]? turns = null, float[]? rates = null, bool panes = true, float[]? scars = null, float time = 0, Vector3? eye = null)
     {
+        if (eye is { } from && Vector3.Distance(from, at.Translation) > Afar) { scene.Batches.Add(new(Far(look), [new(at, Vector4.One)]) { Id = "plane" }); if (panes) scene.Batches.Add(new(Build(look).Glass, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" }); return; }
         if (look == PlaneLook.Flown) Span(scene, at, scars, time);
         var (body, glass) = Build(look); scene.Batches.Add(new(body, [new(at, Vector4.One)]) { Id = "plane" });
         var blades = Part("propeller", Airframe.Propeller, Skin(new(.1f, 0, .2f, 0), new(.3f, .954f, .2f, 0))); var spin = new List<Instance>(); var blur = new List<Instance>(); for (int i = 0; i < 3; i++) if ((look != PlaneLook.WreckNose || i > 0) && (look != PlaneLook.WreckLeft || i != 1)) if (rates?[i] > 5) blur.Add(new(Matrix4x4.CreateRotationZ((float)(turns![i] * .13 * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, new(Math.Clamp((rates[i] - 4) / 8, 0, 1), rates[i], 0, 1))); else spin.Add(new(Matrix4x4.CreateRotationZ((float)((turns?[i] ?? .1 + i * .13) * Math.Tau % Math.Tau)) * Matrix4x4.CreateTranslation(Propellers[i]) * at, Vector4.One));
@@ -104,6 +114,7 @@ internal static class Planes
     internal static void Shows()
     {
         foreach (var look in Enum.GetValues<PlaneLook>()) Show.Add("plane-" + look.ToString().ToLowerInvariant(), (scene, _) => Draw(scene, Standing(default, 0), look), 9);
+        Show.Add("plane-far", (scene, _) => Draw(scene, Standing(default, 0), PlaneLook.Whole, eye: new(0, 0, 500)), 9);
         Show.Add("scars", (scene, tick) => { var at = Matrix4x4.CreateTranslation(0, 2.35f, 0); Draw(scene, at, PlaneLook.Flown, scars: [.8f, .2f], time: tick / 60f); }, 9);
         Show.Add("engine", (scene, _) => scene.Batches.Add(new(Part("engine", s => Airframe.Engine(s, true), Skin(new(.1f, 0, .1f, 0), new(.3f, .954f, .4f, 0))), [new(Matrix4x4.CreateTranslation(0, .8f, 0), Vector4.One)])), 1.6f);
     }
