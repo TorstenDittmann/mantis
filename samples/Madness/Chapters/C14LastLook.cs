@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 14, by City, with Flight. Up the ramp of the tower into the evening, over the pass once more, and Danforth looks back.</summary>
 internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The city, the pass, the camp. 26 January 1931")
 {
-    public override string Page => "Danforth has never told me what it was that he saw. It was not of the cubes and caves, he says, but a single glimpse of what lay back of those other mountains which the Old Ones shunned and feared.";
     public override Air Air => new() { SunHeight = 6, SunWay = 280, Wind = new(9, 4), Gusts = .5f, Drift = .3f, Cloud = .2f, Cold = -36 };
     public override string[] Packs => ["deep", "c08"];
 
@@ -29,5 +28,5 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     {
         w.Play("danger", .8f); w.Speak(Lines14.Fly, Lines14.Scream); w.Aim("Bring the plane through the pass", Gap); w.Be(new Fly([w.Level.On(Plane.X, Plane.Z) + new Vector3(0, 2, 0), new(0, 120, 1100), new(0, 700, 3200), Gap, Gap + new Vector3(0, 40, 1200)], 90), cut: true); yield return w.Walking(); w.Rest(); yield return w.Hush();
     }
-    private static IEnumerable<Func<bool>> Letter(World w) { w.Be(new Look(_ => new(0, 900, 0)), cut: true); w.Play("departure", .6f); w.Speak(Lines14.Warning, Lines14.End); yield return w.Hush(); yield return w.After(2); }
+    private static IEnumerable<Func<bool>> Letter(World w) { w.Be(new Look(_ => new(0, 900, 0)), cut: true); w.Play("departure", .6f); w.Speak(Lines14.Warning, Lines14.Sail, Lines14.Mother, Lines14.Danforth, Lines14.End); yield return w.Hush(); yield return w.After(2); }
 }

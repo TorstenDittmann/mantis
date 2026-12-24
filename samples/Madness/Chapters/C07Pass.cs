@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 7, by City, with Flight. Dyer and Danforth take the lightened plane through the pass, and see what lies behind it.</summary>
 internal sealed class Pass() : Chapter(7, "pass", "Over the Pass", "The mountains of madness. 26 January 1931")
 {
-    public override string Page => "Two of us could go, with the lightest plane and only what we had to carry. Danforth flew. We looked at the great peaks and thought we knew the worst.";
     public override Air Air => new() { SunHeight = 16, SunWay = 45, Wind = new(14, 5), Gusts = .7f, Cloud = .15f, Cold = -34 };
 
     private static readonly Vector3 Gap = Range.Gap;

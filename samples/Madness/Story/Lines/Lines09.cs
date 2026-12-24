@@ -1,19 +1,25 @@
+using static MantisProject.Line;
+
 namespace MantisProject;
 
-/// <summary>What is said in chapter 9. First words, for Story to make better.</summary>
+/// <summary>What is said in chapter 9. Reverence, then guilt.</summary>
 internal static class Lines09
 {
+    public static readonly Line Page = new("c09.page", "book", "I must explain about the walls.\n\nThey hung no pictures in that city. The walls were the pictures, floor to ceiling, room after room, cut two inches deep by people who wished to be remembered. Anybody could have read them.\n\nI wish to Heaven that we had been stupider men.");
+
     public static readonly Line
-        Bands = new("c09.bands", "dyer", "It goes all round the room. Bands of pictures, three feet high. Bring the light."),
-        Made = new("c09.made", "dyer", "They came down from the stars, and they made life on earth. For food, and for a joke or a mistake."),
-        Slaves = new("c09.slaves", "danforth", "These here are not animals. They have no shape. They are what they are told to be."),
-        Rose = new("c09.rose", "dyer", "Shoggoths. They learned to think, and then they learned to disobey."),
-        Enemies = new("c09.enemies", "dyer", "A war. Something with tentacles came out of the sea, and something with wings out of the sky."),
-        Lost = new("c09.lost", "danforth", "They won every war. And every time they are fewer."),
-        Snow = new("c09.snow", "dyer", "Now it is snowing in the pictures."),
-        Down = new("c09.down", "dyer", "They did not die. They went down, into a sea below the city that never freezes. They built another one there."),
-        Map = new("c09.map", "danforth", "That is a plan of the streets. We are here. And there, two tunnels, down to the water."),
-        Abyss = new("c09.abyss", "dyer", "Half a mile. We have light for two hours, if we use one torch at a time.");
+        Bands = Of("c09.bands", ("danforth", "It goes all the way round."), ("danforth", "It's a story. Where does it start?"), ("dyer", "[lifting the torch] With the stars.")),
+        Made = Of("c09.made", ("dyer", "There was nothing here when they came."), ("dyer", "They made it. All of it. To eat."), ("danforth", "And us?"), ("dyer", "[after a pause] By mistake.")),
+        Slaves = Of("c09.slaves", ("danforth", "These have no shape."), ("danforth", "Here it's a crane. Here it's a wall."), ("dyer", "A tool."), ("danforth", "It's got eyes.")),
+        Rose = Of("c09.rose", ("dyer", "Shoggoths."), ("danforth", "The book swears there were never any here."), ("dyer", "The book was being kind."), ("danforth", "[close to the wall] Look what they did. No heads.")),
+        Enemies = Of("c09.enemies", ("dyer", "A war."), ("danforth", "Out of the sea. And then out of the sky.")),
+        Lost = Of("c09.lost", ("danforth", "They win. They always win."), ("danforth", "And every time there are fewer of them.")),
+        Graves = Of("c09.graves", ("danforth", "They're burying somebody. Upright."), ("danforth", "Under a star with five points."), ("dyer", "[quietly] I see it."), ("danforth", "Professor, who dug those graves?")),
+        Shunned = Of("c09.shunned", ("danforth", "They never finished this one."), ("danforth", "Mountains. And everybody's looking away.")),
+        Snow = Of("c09.snow", ("dyer", "[softly] It's snowing in the pictures.")),
+        Down = Of("c09.down", ("dyer", "They didn't die out. They moved."), ("danforth", "Where to?"), ("dyer", "Down. There's a sea.")),
+        Map = Of("c09.map", ("danforth", "That's us. That's the tunnel."), ("dyer", "Copy it.")),
+        Abyss = Of("c09.abyss", ("dyer", "A mile, and steep."), ("danforth", "We've light for four hours."), ("dyer", "One torch at a time, then."), ("danforth", "You're not going to say we should turn back?"), ("dyer", "Are you?"));
     public static readonly Line[] Before = [Bands, Slaves, Enemies, Snow];
     public static readonly Line[] After = [Made, Rose, Lost, Down];
 }

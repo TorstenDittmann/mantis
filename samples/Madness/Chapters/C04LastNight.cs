@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 4, by Camp. Gedney's last night: haul the fourteen in, hold the lamp for Lake's knife, build walls against the wind, and hear the dogs.</summary>
 internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake's camp. 24 January 1931")
 {
-    public override string Page => "Fourteen of them, eight apparently perfect, and the dogs could not endure them. At eleven that night Lake wrote that the wind was coming up. It was the last we heard.";
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 9, SunWay = 140, Wind = new(9, 5), Gusts = .5f, Drift = .5f, Cloud = .5f, Cold = -28 };
     public override string[] Packs => ["c03"];
@@ -39,6 +38,6 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
         foreach (var dog in w.Beings.OfType<Dog>()) dog.Go(6, w.Level.On(90, 60)); w.Say("tear", corral, default, 2); w.Speak(Lines04.Empty); var tent = w.Level.On(-10, -18); w.Aim("Get back to the tent", tent); yield return w.Near(tent, 5);
         // They are eight, and frightened. Hold out for as long as you can: the night ends the same way.
         w.Say("piping", w.Level.On(-26, -26), default, 1); w.Play("fight", 1); w.Speak(Lines04.They); var kin = w.Beings.OfType<OldOne>().Where(o => o.Doing == "frozen").ToArray(); for (int i = 0; i < 3 && i < kin.Length; i++) { kin[i].Attack(3 + i); yield return w.After(7); }
-        yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(4);
+        yield return w.Won(); w.Say("piping", w.Hero.Feet, default, 2); w.Rest(); w.Be(new Look()); yield return w.After(2); w.Speak(Lines04.Last); yield return w.Hush(); yield return w.After(1);
     }
 }
