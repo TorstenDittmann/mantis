@@ -18,7 +18,7 @@ internal static class Fencer
         var (arms, hero, fray) = (world.Arms, world.Hero, world.Fray); if (arms.Has.Count == 0) return null; float skill = Skill == 0 ? .55f : Skill; int tick = world.Tick;
         if (fray.Held is { } holder) return Hold(world, holder);
         // Who is the greatest danger: somebody who winds up, somebody who holds a friend, and then whoever is close.
-        Being? foe = null; float worst = float.MinValue; float view = MathF.Min(45, fray.View);
+        Being? foe = null; float worst = float.MinValue; float view = MathF.Min(45, fray.View * 1.1f);
         foreach (var being in world.Beings)
         {
             if (!being.Foe || being.Dead) continue; float far = hero.Flat(being.Feet); if (far > view || !world.Level.Sees(hero.Eye, being.Feet + new Vector3(0, being.Tall * .8f, 0))) continue;
@@ -35,7 +35,7 @@ internal static class Fencer
         }
         var fight = foe.Fight; float near = hero.Flat(foe.Feet);
         // Whoever has somewhere to go does not wait for small things far away.
-        if (foe.Style.Small && near > 7 && world.Goal is { At: not null } && arms.Act != Act.Lit) return null; var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : skill > .5f || tick / 240 % 2 == 0 ? .9f : .7f), 0); double sway = (1 - skill) * .05 * (1 + 1.6 * Math.Min(1, near / fray.View)); if (fight.Shields && skill > .3f && near < 22) aim = foe.Feet + new Vector3(0, .22f, 0); aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
+        if (foe.Style.Small && near > 7 && world.Goal is { At: not null } && arms.Act != Act.Lit) return null; var aim = foe.Feet + new Vector3(0, foe.Tall * (foe.Style.Small ? .55f : .9f), 0); double sway = (1 - skill) * .05; if (fight.Shields && skill > .3f && near < 22) aim = foe.Feet + new Vector3(0, .22f, 0); aim += new Vector3(SinCos(tick * .07).Sin, SinCos(tick * .11 + 1).Sin * .6f, SinCos(tick * .05 + 2).Sin) * (float)(sway * near);
         var command = Walk.Toward(world, aim); PlayerButtons held = 0, pressed = 0; double x = 0, y = 0; var best = Best(arms, foe);
         // A blow that he sees coming he dodges, or takes on the shaft. A beginner sees one of three.
         bool runs = fight.Move is "rush" or "leap" or "drop", late = runs ? fight.Phase == "strike" && near < 2.3f : fight.Phase == "windup" && fight.Share > .84f && near < 5 || fight.Phase == "strike" && fight.Share < .3f, sees = fight.Phase is "windup" or "strike" && (fight.Clock * 37 + foe.Id.Length * 7) % 100 < 20 + skill * 75;
