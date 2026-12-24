@@ -70,6 +70,41 @@
         "rockhue": "color",
         "rockgrit": "2d"
       }
+    },
+    "carving_figure": {
+      "source": "carvings/figure.generated.glsl"
+    },
+    "carving_hall": {
+      "source": "carvings/hall.generated.glsl",
+      "parameters": {
+        "alive": [
+          1,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "carving_mass": {
+      "source": "carvings/mass.generated.glsl",
+      "vertex": "carvings/massbody.generated.glsl",
+      "parameters": {
+        "alive": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "look": [
+          0.35,
+          1,
+          0,
+          0
+        ]
+      }
+    },
+    "carving_eye": {
+      "source": "carvings/eye.glsl"
     }
   },
   "packs": {

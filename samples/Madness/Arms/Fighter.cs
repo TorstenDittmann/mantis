@@ -146,8 +146,8 @@ internal sealed class Fighter(Being me, Style style)
     // Whom it goes for: the one it was sent for, a friend who stands closer, or the player.
     private Being? Prey(World world)
     {
-        if (_prey is { Dead: true }) _prey = null; if (_mood is Mood.Blow or Mood.Holds || _marked && _prey != null) return _prey; if (_want is { Dead: false } want) return _prey = want; if (_since % 90 != 1 && _prey != null) return _prey;
-        _prey = null; if (Style == Style.Shed || Style == Style.Dog) return null; float best = world.Hero.Flat(Me.Feet) * .75f; foreach (var being in world.Beings) if (being.Ally != null && !being.Dead && being.Ally.Held == null) { var way = being.Feet - Me.Feet; way.Y = 0; float far = Length(way); if (far < best && world.Fray.Dice.Chance(.5f)) (best, _prey) = (far, being); }
+        if (_prey is { Dead: true } or Person { Up: false }) _prey = null; if (_mood is Mood.Blow or Mood.Holds || _marked && _prey != null) return _prey; if (_want is { Dead: false } want) return _prey = want; if (_since % 90 != 1 && _prey != null) return _prey;
+        _prey = null; if (Style == Style.Shed || Style == Style.Dog) return null; float best = world.Hero.Flat(Me.Feet) * .75f; foreach (var being in world.Beings) if (being.Fair) { var way = being.Feet - Me.Feet; way.Y = 0; float far = Length(way); if (far < best && world.Fray.Dice.Chance(.5f)) (best, _prey) = (far, being); }
         return _prey;
     }
 
@@ -169,7 +169,7 @@ internal sealed class Fighter(Being me, Style style)
     private void Pick(World world, float far)
     {
         if (Style != Style.Elder || Arms() < 2 || !world.Fray.Dice.Chance(.35f)) return; Being? pick = null; float best = far * 1.7f;
-        foreach (var being in world.Beings) { if (being.Ally is not { } ally || being.Dead) continue; if (ally.Held != null) return; var way = being.Feet - Me.Feet; way.Y = 0; float to = Length(way); if (to < best) (best, pick) = (to, being); }
+        foreach (var being in world.Beings) { if (being.Ally is not { } ally || being.Dead) continue; if (ally.Held != null) return; if (!being.Fair) continue; var way = being.Feet - Me.Feet; way.Y = 0; float to = Length(way); if (to < best) (best, pick) = (to, being); }
         if (pick != null) (_prey, _marked) = (pick, true);
     }
     private bool _marked;
@@ -239,7 +239,7 @@ internal sealed class Fighter(Being me, Style style)
     private void Land(World world, Being? prey, Blow blow, Vector3 at, Vector3 ahead)
     {
         var way = at - Me.Feet; if (MathF.Abs(way.Y) > 2) return; way.Y = 0; float far = Length(way); if (far > blow.Reach || far > .5f && Dot(way, ahead) < blow.Arc * far) return; if (prey == null && world.Arms.Slips) { if (blow.Name is not ("rush" or "leap" or "drop")) { _landed = true; _parried = true; } if (_missed++ == 0) world.Say("whiff", world.Hero.Eye, ahead, 1, Me.Id, blow.Name); return; } _landed = true; float harm = blow.Harm * world.Fray.Harm * (Me.Fierce.Blow / .3f is var f && Style == Style.Elder ? f : 1);
-        if (prey != null) { prey.Hurt(world, new(Me.Head, ahead, blow.Harm * .8f, "claw", Me.Id) { At = prey.Head }); if (blow.Name == "grasp" && !prey.Dead && prey.Ally is { } ally) { ally.Take(world, this); Be(Mood.Holds); } return; }
+        if (prey != null) { prey.Hurt(world, new(Me.Head, ahead, blow.Harm * .8f, "claw", Me.Id) { At = prey.Head }); if (blow.Name == "grasp" && prey.Fair && prey.Ally is { } ally) { ally.Take(world, this); Be(Mood.Holds); } return; }
         int guard = world.Arms.Guards(world, Me.Head); if (guard > 0) { world.Say("parry", world.Hero.Eye + Scale(world.Hero.Forward, .5f), ahead, guard, Me.Id); world.Needs.Breath = MathF.Max(0, world.Needs.Breath - (guard == 2 ? .04f : .22f)); if (guard == 2) { _parried = true; Reel(world, 95, true); return; } world.Wound(harm * .15f, Me.Head, blow.Push * .6f); return; }
         world.Wound(harm, Me.Head, blow.Push); world.Fray.Breathe(1.3f * world.Fray.Patience); if (blow.Name is "grasp" or "cling") { Be(Mood.Holds); world.Fray.Grab(this); }
     }

@@ -16,6 +16,11 @@ internal static class Gale
         float along = speed > .01f ? (at.X * air.Wind.X + at.Z * air.Wind.Y) / speed : 0; double t = seconds - along / (4 + speed);
         float wave = .72f * Noise(t * .14, 0) + .28f * Noise(t * .55, 7); return 1 + air.Gusts * Math.Clamp((wave - .5f) * 2.6f, -.8f, .8f);
     }
+    /// <summary>
+    /// The storm of the last night, dark blue grey, where lamps are the only warmth. how: about .4 while it comes up and people still work, .8 on the
+    /// rope, 1 at its worst. Use it as <c>world.Blow(Gale.Nightfall(world.Air, .8f), 20)</c>.
+    /// </summary>
+    public static Air Nightfall(in Air air, float how) => air with { SunHeight = air.SunHeight + (2 - air.SunHeight) * how, Wind = Vector2.Normalize(new(26, 14)) * (12 + 18 * how), Gusts = .6f + .4f * how, Drift = .7f + .3f * how, Snow = .9f * MathF.Sqrt(how) * how + .05f, Cloud = .8f + .2f * how, Dark = how };
     public static float Gust(World world, Vector3 at) => Gust(world.Air, world.Tick / 60.0, at);
     public static float Speed(in Air air) => MathF.Sqrt(air.Wind.X * air.Wind.X + air.Wind.Y * air.Wind.Y);
 
@@ -24,7 +29,7 @@ internal static class Gale
     {
         // A little snow hardly hides anything, and a full storm hides everything but one's own hands.
         float snow = air.Snow * air.Snow, drift = air.Drift * air.Drift; gust = Math.Clamp(gust, .2f, 1.8f);
-        return (1 - air.Deep) * (.0001f + .36f * snow * snow * (.35f + .65f * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
+        return (1 - air.Deep) * (.0001f + .36f * snow * snow * (.15f + .80f * gust * gust) + .012f * drift * drift * gust) + .10f * air.Mist * air.Mist;
     }
     /// <summary>How much of a footprint in the open the wind and new snow fill in a second: minutes on a calm day, half a minute in strong drift, ten seconds in a storm.</summary>
     public static float Fill(in Air air) => (1 - air.Deep) * (.002f + .030f * air.Drift * air.Drift + .080f * air.Snow * air.Snow);
