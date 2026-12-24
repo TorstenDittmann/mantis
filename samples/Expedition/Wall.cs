@@ -196,9 +196,10 @@ internal static class Wall
     /// <param name="joint">Her shoulder or hip.</param>
     /// <param name="length">How far she reaches from there.</param>
     /// <param name="room">How high above the hold the rock has to stay back.</param>
+    /// <param name="hand">Whether an arm comes up to it from below.</param>
     /// <param name="but">A hold that does not count, because she lets go of it.</param>
     /// <param name="ledge">How deep the hold is, up to 12 cm.</param>
-    public static Vector3 Hold(Vector2 wish, float radius, float depth, Vector3 joint, float length, float room, Vector3? but, out float ledge)
+    public static Vector3 Hold(Vector2 wish, float radius, float depth, Vector3 joint, float length, float room, bool hand, Vector3? but, out float ledge)
     {
         int left = Column(wish.X - radius), right = Column(wish.X + radius);
         float best = float.MaxValue, step = Line[Columns + left].X - Line[left].X;
@@ -223,6 +224,11 @@ internal static class Wall
                 float over = 0;
                 for (int up = 3; up * step < room && j + up < Rows - 1; up += 2) over = Max(over, Max(Z(0, up), Max(Z(-3, up), Z(3, up))) - a);
                 cost += Max(0, over - .015f) * 14;
+                if (cost >= best) continue;
+                // A forearm would go through a rim in front of a hold that lies far back.
+                float rim = 0;
+                if (hand) for (int down = 2; down * step < .22f && j - down >= 0; down += 2) rim = Max(rim, Z(0, -down) - a);
+                cost += Max(0, rim - .03f) * 25;
                 if (cost >= best) continue;
                 (best, ledge, at) = (cost, lip, new(x, y + .5f * step, a));
             }

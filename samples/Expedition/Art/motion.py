@@ -473,6 +473,62 @@ def haul(high):
     return p
 
 
+# The run: where the ball of a foot is, from one landing to the next. Phase, meters behind the hips, meters above the ground,
+# and how far the heel is up, in degrees. On the ground it moves back at exactly RUN.
+STRIDE, GROUNDED, LANDS = .72, .35, -.30
+OFF = LANDS + RUN * STRIDE * GROUNDED
+SWING = [(GROUNDED, OFF, 0, 48), (.43, OFF + .07, .13, 78), (.52, OFF - .03, .27, 92), (.62, .13, .32, 78), (.72, -.17, .24, 42), (.82, -.40, .15, 10), (.91, -.42, .065, -10), (1, LANDS, 0, -8)]
+
+
+def path(t):
+    t %= 1
+    if t <= GROUNDED:
+        u = t / GROUNDED
+        return LANDS + RUN * STRIDE * t, 0, -8 * (1 - smooth(u / .25)) + 48 * smooth((u - .45) / .55) ** 1.3
+    # A smooth curve through the points of the swing. It leaves and meets the ground at the ground's speed.
+    k = next(i for i in range(len(SWING) - 1) if SWING[i + 1][0] >= t)
+    def slope(i, c):
+        if c == 1 and i in (0, len(SWING) - 1): return RUN * STRIDE
+        if i == 0: return {2: .9, 3: 330}[c]
+        if i == len(SWING) - 1: return {2: -.55, 3: 25}[c]
+        return (SWING[i + 1][c] - SWING[i - 1][c]) / (SWING[i + 1][0] - SWING[i - 1][0])
+    (a, b), wide = (SWING[k], SWING[k + 1]), SWING[k + 1][0] - SWING[k][0]
+    u = (t - a[0]) / wide
+    return tuple((2 * u ** 3 - 3 * u * u + 1) * a[c] + (u ** 3 - 2 * u * u + u) * wide * slope(k, c) + (3 * u * u - 2 * u ** 3) * b[c] + (u ** 3 - u * u) * wide * slope(k + 1, c) for c in (1, 2, 3))
+
+
+def runner(t):
+    """An easy run uphill with a rucksack: short quick steps, a quiet head, and arms that swing from the shoulder."""
+    p = Pose()
+    wave = lambda at: math.cos(math.tau * (t - at))
+    # The body sinks as a leg takes the weight and rises over the flight. It leans over the leg that stands.
+    middle = GROUNDED * .5
+    hips = V(.018 * wave(middle), .945 - .030 * math.cos(2 * math.tau * (t - middle - .02)), .012 * math.cos(2 * math.tau * (t - middle - .2)))
+    twist = .13 * wave(-.06)
+    trunk(p, hips, .19, twist, .03)
+    # The hip of the free leg drops a little.
+    p.spin('pelvis', Quaternion((0, 1, 0), .045 * wave(middle)))
+    p.spin('spine_01', Quaternion((0, 1, 0), -.06 * wave(middle)))
+    for s in 'lr':
+        side, own = (1, t) if s == 'l' else (-1, t + .5)
+        back, up, heel = path(own)
+        foothold(p, s, Vector((side * .062, back, head[f'ball_{s}'].z + up)), -math.radians(heel), .10)
+        # The arm goes with the other leg, and the elbow opens on its way back.
+        swing = math.cos(math.tau * (own - .5 + .06))
+        angle, bend = math.radians(-14 + 30 * swing), math.radians(88 + 16 * swing)
+        out_ = .20 - .05 * swing
+        upper = V(side * out_, -math.cos(angle), math.sin(angle)).normalized()
+        fore = V(-side * (.02 + .08 * max(0, swing)), -math.cos(angle + bend), math.sin(angle + bend)).normalized()
+        l1, l2 = (head[f'lowerarm_{s}'] - head[f'upperarm_{s}']).length, (head[f'hand_{s}'] - head[f'lowerarm_{s}']).length
+        p.spin(f'clavicle_{s}', Quaternion((0, 0, 1), side * -.10 * swing))
+        shoulder = p.at(f'upperarm_{s}')
+        elbow = shoulder + upper * l1
+        limb(p, f'upperarm_{s}', f'lowerarm_{s}', f'hand_{s}', elbow + fore * l2, elbow - (shoulder + elbow + fore * l2) / 2)
+        # A loose fist with the thumb on top.
+        grip(p, s, (fore + V(0, .05, 0)).normalized(), V(-side, -.15, 0), .62, .22)
+    return p
+
+
 # The clear front of the eyeball has a patch of its own in the picture. The engine draws the ball below it as wet instead.
 eyes = bpy.data.objects['eyes']
 bm = bmesh.new(); bm.from_mesh(eyes.data)
@@ -489,9 +545,8 @@ clips = {'idle': (idle, clips1['Idle_Loop'].frame_range[1] / fps)}
 walk = strike_first(ground(retarget(arm1, clips1['Walk_Loop'], UE1)))
 seconds = clips1['Walk_Loop'].frame_range[1] / fps
 clips['walk'] = (walk, seconds * stance_speed(walk, seconds) / WALK)
-jog = strike_first(ground(retarget(arm1, clips1['Jog_Fwd_Loop'], UE1, seconds)))
-run = ground([a.mixed(b, .7, .30) for a, b in zip(walk, jog)])
-clips['run'] = (run, seconds * stance_speed(run, seconds) / RUN)
+count = round(STRIDE * RATE * 2)
+clips['run'] = (strike_first([runner(k / count) for k in range(count + 1)]), STRIDE)
 for name in ('walk', 'run'): print(f'CLIP {name}: one cycle in {clips[name][1]:.2f} s')
 clips['air'] = (retarget(arm1, clips1['Jump_Loop'], UE1), 1.6)
 clips['land'] = (ground(retarget(arm1, clips1['Jump_Land'], UE1)), clips1['Jump_Land'].frame_range[1] / fps)

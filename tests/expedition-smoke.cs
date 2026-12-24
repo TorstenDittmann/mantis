@@ -94,8 +94,13 @@ static JsonArray Headless(string project, string folder)
     }
     var last = State(frames, End);
     double slip = Num(last, "contact", "slip"), gap = Num(last, "contact", "gap"), hold = Num(last, "contact", "hold"), inside = Num(last, "contact", "inside"), stretch = Num(last, "cloth", "stretch");
-    Check.That(planted > 2000 && slip < .005 && gap < .045 && hold < .01 && inside < .03, last["contact"]);
+    // Where she steps up onto a stone, the foot behind comes off a little before it lets go.
+    Check.That(planted > 2000 && slip < .005 && gap < .06 && hold < .01 && inside < .03, last["contact"]);
     Check.That(stretch < .06, last["cloth"]);
+    // The skirt stays outside her legs. In the crease of a knee pulled up to the chest there is no room for it.
+    double legs = Enumerable.Range(0, End + 1).Where(t => Mode(frames, t) is not ("climb" or "mantle")).Max(t => Num(State(frames, t), "cloth", "inside"));
+    double creases = Enumerable.Range(0, End + 1).Max(t => Num(State(frames, t), "cloth", "inside"));
+    Check.That(legs < .012 && creases < .06, $"the skirt is {legs} and {creases} m inside her legs");
     var (step, turn) = Camera(frames, 0, End);
     Check.That(step < .14 && turn < .05 && (int)last["camera"]!["cuts"]! == 0, last["camera"]);
     var faces = Enumerable.Range(0, End + 1).Select(t => (string?)State(frames, t)["face"]!["expression"]).Where(e => e != null).Distinct().ToArray();
@@ -103,6 +108,7 @@ static JsonArray Headless(string project, string folder)
     foreach (var (shape, least) in new[] { ("smile", .4), ("wonder", .3), ("blink", .8), ("strain", .3) })
         Check.That(Enumerable.Range(0, End + 1).Max(t => Num(State(frames, t), "face", shape)) > least, shape);
     Console.WriteLine($"Feet slip {slip * 1000:0} mm and stay within {gap * 100:0.0} cm of the ground in {planted} contacts, hands and boots within {hold * 1000:0} mm of their holds, and the body at most {inside * 100:0.0} cm in the rock");
+    Console.WriteLine($"The skirt goes at most {legs * 1000:0} mm into her legs on foot and {creases * 100:0.0} cm on the wall");
     Console.WriteLine($"At most {stretch:P1} of a garment's edges stretch by half, and the camera moves at most {step * 100:0} cm and {turn:0.000} rad in a tick without a cut");
     return frames;
 }

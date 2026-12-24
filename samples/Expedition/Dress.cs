@@ -43,18 +43,20 @@ internal sealed class Dress
     public readonly Piece[] Pieces =
     [
         new("skirt", .34f, 1.25f, new() { Weight = .5f, Stiffness = .28f, Drag = .7f, Settling = 3.2f, Sinking = 6, Room = .016f, Friction = .3f, Steps = 6, JumpDistance = .6f }, .004f),
-        new("tail0", .9f, 1.1f, new() { Weight = .30f, Stiffness = .14f, Drag = .85f, Settling = 1.1f, Sinking = 2, Room = .014f, Friction = .4f, Steps = 6, JumpDistance = .6f }, .006f),
-        new("tail1", .9f, 1.1f, new() { Weight = .30f, Stiffness = .14f, Drag = .85f, Settling = 1.1f, Sinking = 2, Room = .014f, Friction = .4f, Steps = 6, JumpDistance = .6f }, .006f),
+        new("tail0", .9f, 1.1f, new() { Weight = .36f, Stiffness = .16f, Drag = .85f, Settling = 1.8f, Sinking = 7, Room = .014f, Friction = .4f, Steps = 6, JumpDistance = .6f }, .006f),
+        new("tail1", .9f, 1.1f, new() { Weight = .36f, Stiffness = .16f, Drag = .85f, Settling = 1.8f, Sinking = 7, Room = .014f, Friction = .4f, Steps = 6, JumpDistance = .6f }, .006f),
     ];
 
     public readonly ClothMesh FlagCut = ClothMesh.Sheet(ProjectGame.FlagWidth, ProjectGame.FlagHeight, 34, 22, thickness: .003f);
     public readonly Cloth Flag;
     private readonly Vector3[] _flagTargets;
     private readonly SkinPose _pose = Climber.Model.CreatePose(SkinningMode.Gpu);
-    private readonly ClothCollider[] _body = new ClothCollider[16];
+    private readonly ClothCollider[] _body = new ClothCollider[20];
+    private readonly Matrix4x4[] _rest = [.. Enumerable.Range(0, Climber.Model.Bones.Count).Select(i => Matrix4x4.Invert(World([.. Climber.Model.Bones], i), out var m) ? m : default)];
+    private SkinPose? _probe;
     private float _stretch;
 
-    private static readonly int ThighL = Bone("thigh_l"), ThighR = Bone("thigh_r"), CalfL = Bone("calf_l"), CalfR = Bone("calf_r"), FootL = Bone("foot_l"), FootR = Bone("foot_r"),
+    private static readonly int ThighL = Bone("thigh_l"), ThighR = Bone("thigh_r"), CalfL = Bone("calf_l"), CalfR = Bone("calf_r"), MiddleL = Bone("middle_01_l"), MiddleR = Bone("middle_01_r"), Hips = Bone("pelvis"),
         ArmL = Bone("upperarm_l"), ArmR = Bone("upperarm_r"), FarmL = Bone("lowerarm_l"), FarmR = Bone("lowerarm_r"), HandL = Bone("hand_l"), HandR = Bone("hand_r"), Spine = Bone("spine_01");
 
     private static int Bone(string name) => Climber.Model.FindBone(name);
@@ -102,32 +104,51 @@ internal sealed class Dress
     {
         Place(bones, place, game.FlagTop(1));
         var root = place;
-        Vector3 At(int bone, float x = 0, float y = 0, float z = 0) => Vector3.Transform(World(bones, bone).Translation, root) + Vector3.TransformNormal(new(x, y, z), root);
-        Vector3 hipL = At(ThighL), hipR = At(ThighR), kneeL = At(CalfL), kneeR = At(CalfR), ankleL = At(FootL), ankleR = At(FootR), belly = At(Spine), chest = At(Climber.Chest), neck = At(Climber.Neck);
+        // A point of the figure at rest, in the rig's space, as the bone carries it.
+        Vector3 On(int bone, float x, float y, float z) => Vector3.Transform(Vector3.Transform(new(x, y, z), _rest[bone] * World(bones, bone)), root);
         int n = 0;
-        _body[n++] = ClothCollider.Capsule(Vector3.Lerp(hipL, kneeL, .16f), kneeL, .084f, .064f);
-        _body[n++] = ClothCollider.Capsule(Vector3.Lerp(hipR, kneeR, .16f), kneeR, .084f, .064f);
-        _body[n++] = ClothCollider.Capsule(kneeL, ankleL, .070f, .062f);
-        _body[n++] = ClothCollider.Capsule(kneeR, ankleR, .070f, .062f);
-        _body[n++] = ClothCollider.Capsule((hipL + hipR) / 2 + new Vector3(0, -.02f, 0), belly, .115f, .105f);
-        if (wall is { } z) _body[n++] = ClothCollider.Plane(new(0, 0, z), Vector3.UnitZ);
+        void Limb(Vector3 from, Vector3 to, float thick, float thin) => _body[n++] = ClothCollider.Capsule(from, to, thick, thin);
+
+        // The sizes are those of her trousers and boots. What comes last wins, so hands and rock push the coat, but never into a leg.
+        Limb(On(FarmL, .415f, 1.175f, .11f), On(MiddleL, .523f, 1.04f, .27f), .045f, .045f);
+        Limb(On(FarmR, -.415f, 1.175f, .11f), On(MiddleR, -.523f, 1.04f, .27f), .045f, .045f);
+        // Away from the cliff the plane waits far off, because the cloth takes its colliders for new ones when their number changes.
+        var rock = ClothCollider.Plane(new(0, 0, wall ?? -200), Vector3.UnitZ);
+        _body[n++] = rock;
+        Limb(On(Spine, -.050f, 1.04f, .035f), On(Spine, .050f, 1.04f, .035f), .116f, .116f);
+        Limb(On(Hips, -.068f, .93f, .007f), On(Hips, .068f, .93f, .007f), .125f, .125f);
+        foreach (var (side, thigh, calf) in ((float, int, int)[])[(1, ThighL, CalfL), (-1, ThighR, CalfR)])
+        {
+            var knee = On(thigh, side * .156f, .507f, .055f);
+            Limb(On(thigh, side * .113f, .934f, -.012f), knee, .100f, .086f);
+            Limb(On(thigh, side * .114f, .940f, .040f), knee, .102f, .086f);
+            Limb(knee, On(calf, side * .157f, .184f, .012f), .087f, .083f);
+        }
         Pieces[0].Cloth.Step(Pieces[0].Targets, wind, _body.AsSpan(0, n));
         n = 0;
-        _body[n++] = ClothCollider.Capsule(belly, chest, .125f, .135f);
-        _body[n++] = ClothCollider.Capsule(chest, neck, .135f, .075f);
-        _body[n++] = ClothCollider.Capsule((hipL + hipR) / 2, belly, .135f, .125f);
-        _body[n++] = ClothCollider.Capsule(At(ArmL), At(FarmL), .062f, .05f);
-        _body[n++] = ClothCollider.Capsule(At(ArmR), At(FarmR), .062f, .05f);
-        _body[n++] = ClothCollider.Capsule(At(FarmL), At(HandL), .05f, .04f);
-        _body[n++] = ClothCollider.Capsule(At(FarmR), At(HandR), .05f, .04f);
-        if (wall is { } w) _body[n++] = ClothCollider.Plane(new(0, 0, w), Vector3.UnitZ);
+        Vector3 At(int bone) => Vector3.Transform(World(bones, bone).Translation, root);
+        Limb(At(ArmL), At(FarmL), .062f, .05f);
+        Limb(At(ArmR), At(FarmR), .062f, .05f);
+        Limb(At(FarmL), At(HandL), .042f, .032f);
+        Limb(At(FarmR), At(HandR), .042f, .032f);
+        // The ends of the scarf lie on the coat, and on the skirt over a lifted leg.
+        Limb(On(ThighL, .114f, .940f, .040f), On(ThighL, .156f, .507f, .055f), .118f, .100f);
+        Limb(On(ThighR, -.114f, .940f, .040f), On(ThighR, -.156f, .507f, .055f), .118f, .100f);
+        for (int side = -1; side <= 1; side++)
+        {
+            var breast = On(Climber.Chest, side * .075f, 1.35f, .060f);
+            Limb(On(Hips, side * .070f, .80f, .085f), On(Spine, side * .070f, 1.07f, .058f), .130f, .122f);
+            Limb(On(Spine, side * .070f, 1.07f, .058f), breast, .122f, .117f);
+            Limb(breast, On(Climber.Chest, side * .040f, 1.47f, .030f), .117f, .102f);
+        }
+        _body[n++] = rock;
         Pieces[1].Cloth.Step(Pieces[1].Targets, wind, _body.AsSpan(0, n));
         Pieces[2].Cloth.Step(Pieces[2].Targets, wind, _body.AsSpan(0, n));
         // The flag is far away for most of the way. It rests until she is on the summit.
         if (place.Translation.Y > Peak.Crest - 2.5f)
         {
             n = 0;
-            _body[n++] = ClothCollider.Capsule(belly, neck, .16f, .12f);
+            _body[n++] = ClothCollider.Capsule(At(Spine), At(Climber.Neck), .16f, .12f);
             Flag.Step(_flagTargets, wind, _body.AsSpan(0, n));
         }
         foreach (var piece in Pieces)
@@ -137,11 +158,45 @@ internal sealed class Dress
         }
     }
 
-    public JsonObject State()
+    /// <summary>How deep the skirt is in her trousers at its worst place, between its points as well as at them.</summary>
+    private float Inside(Bone[] bones, in Matrix4x4 place)
+    {
+        const float Cell = .05f;
+        static (int, int, int) At(Vector3 p) => ((int)Floor(p.X / Cell), (int)Floor(p.Y / Cell), (int)Floor(p.Z / Cell));
+        (_probe ??= Climber.Model.CreatePose()).SetLocal(bones);
+        var near = new Dictionary<(int, int, int), List<(Vector3 At, Vector3 Out)>>();
+        foreach (var v in _probe.Meshes[Climber.Part("trousers")].Vertices)
+        {
+            var at = Vector3.Transform(v.Position, place);
+            if (!near.TryGetValue(At(at), out var list)) near[At(at)] = list = [];
+            list.Add((at, Vector3.TransformNormal(v.Normal, place)));
+        }
+        var cloth = Pieces[0].Cloth;
+        var corners = Pieces[0].Cut.Design.Triangles;
+        float worst = 0;
+        for (int i = 0; i < corners.Length; i += 3)
+        {
+            Vector3 a = cloth.At(corners[i]), b = cloth.At(corners[i + 1]), c = cloth.At(corners[i + 2]);
+            foreach (var p in (ReadOnlySpan<Vector3>)[a, (a + b) / 2, (a + b + c) / 3])
+            {
+                var (x, y, z) = At(p);
+                float close = Cell * Cell, depth = 0;
+                for (int k = 0; k < 27; k++)
+                    if (near.TryGetValue((x + k % 3 - 1, y + k / 3 % 3 - 1, z + k / 9 - 1), out var list))
+                        foreach (var (at, away) in list)
+                            if (Vector3.DistanceSquared(at, p) is var d && d < close) (close, depth) = (d, Vector3.Dot(away, at - p));
+                worst = Max(worst, depth);
+            }
+        }
+        return worst;
+    }
+
+    public JsonObject State(Bone[] bones, in Matrix4x4 place, int tick)
     {
         float sway = 0;
         foreach (var piece in Pieces)
             for (int i = 0; i < piece.Targets.Length; i++) sway = Max(sway, Vector3.Distance(piece.Cloth.At(i), piece.Targets[i]));
-        return new() { ["stretch"] = Math.Round(_stretch, 4), ["sway"] = Math.Round(sway, 3), ["flag"] = Math.Round(Flag.At(Flag.Design.Points.Length - 1).Y, 3) };
+        // Looking costs more than simulating, so it is for some ticks only.
+        return new() { ["inside"] = tick % 20 == 0 ? Math.Round(Inside(bones, place), 3) : 0, ["stretch"] = Math.Round(_stretch, 4), ["sway"] = Math.Round(sway, 3), ["flag"] = Math.Round(Flag.At(Flag.Design.Points.Length - 1).Y, 3) };
     }
 }

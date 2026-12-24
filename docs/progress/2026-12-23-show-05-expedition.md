@@ -6,19 +6,27 @@
 
 After a first review on a Mac, the second version replaced the cliff, the boulders, the mountains, the ground, the knitwear and the hair, and reworked the climb. The first version climbed on a coarse grid beside a scanned mesh, so hands and knees went through the rock. Now the mesh and the rules share the same points.
 
+A second review found the coat in her legs, a run that looked like slow motion, and snow that fell only when the camera faced the start of the ridge. The colliders of the cloth now have the measured size of the trousers and the coat, `Art/motion.py` solves a run of its own with a cycle of 0.72 seconds, and the flakes tell the renderer where they are.
+
 What the numbers on the recorded route say:
 
-- Planted feet slip at most 1 mm and stay within 4 cm of the ground. Hands and boots on the cliff are on their holds to the millimeter, and no part of her body is more than 2 cm in the rock.
-- At most 3.9% of a garment's edges are ever half as long again as cut, all while she climbs.
-- The camera moves at most 10 cm and 0.033 rad in a tick. After a takeover at seven moments of the close-up it moves at most 16 cm and 0.074 rad, and she walks 63 cm in the next half second.
+- Planted feet slip at most 1 mm and stay within 6 cm of the ground, where a step onto a stone pulls the back foot up. Elsewhere it is 2 cm. Hands and boots on the cliff are on their holds to the millimeter, and no part of her body is more than 1 cm in the rock.
+- On foot the skirt goes at most 3 mm into her trousers. On the cliff it is up to 4.3 cm deep in the crease of a knee that she pulls up to her chest.
+- At most 5% of a garment's edges are ever half as long again as cut, all while she climbs.
+- The camera moves at most 11 cm and 0.035 rad in a tick. After a takeover at seven moments of the close-up it moves at most 16 cm and 0.075 rad, and she walks 63 cm in the next half second.
 
-Five mistakes worth knowing about:
+Ten mistakes worth knowing about:
 
 - `FootPlanter` reports no gap and no drift when a foot never plants. The legs had their contact at the ankle, so no foot ever came within `ContactHeight`. The test now also requires a number of planted contacts.
 - With a sun this low, contact shadows draw the facets of the terrain onto the snow. The sample turns `SunShadows.ContactLength` off, and the terrain casts no shadow on itself.
 - A `Terrain` edge at a cliff needs a rounded slope that goes under the rock. A step between two cells shows as a wall of stretched ground.
 - A normal map cannot hide that ribs are finer than a pixel. The hat keeps the turn of each rib in its vertex alpha, and the surface smooths the ribs out with distance.
 - A scanned cliff that is only pushed out along one axis stretches its pictures on the sides of gullies. The texture coordinates now follow the large forms.
+- Cloth colliders that follow the bones with the size of a bare limb leave the trousers outside. The thigh of the trousers is up to 12 cm from the bone, not 8.
+- A vertex function that moves a mesh around the camera needs `Batch.Bounds`. Without it the renderer tests the box of the mesh at rest, and the batch disappears whenever that box is out of view.
+- `Cloth` takes its colliders for new ones when their number changes. The wall that came and went between climbing and walking tore the skirt for a tick. It now stays in the list and waits far away.
+- A ledge that lies far behind the rim below it holds a hand but not the forearm, which goes through the rim. The search for holds now counts that rim.
+- A clip of a 6 m/s run played at 3 m/s has the pose of a sprint in slow motion. Mixing it with the walk does not help.
 
 Verify:
 
@@ -29,4 +37,6 @@ dotnet run tests/expedition-smoke.cs
 
 Passed on Linux x64 with Lavapipe and Chromium's SwiftShader. The browser has the same state as the desktop at both compared ticks, except that cloth in the wind drifts by a few centimeters because the browser rounds the animation's sines differently. The pictures differ by 1.78/255 on the ridge and 1.07/255 in the close-up on average.
 
-Open: frame times on real hardware with the [route check](../../tools/routes/expedition.json), and a review of the look.
+A visit of the second version on a Mac with an M3 Pro ran at 60 frames per second in a window of 2560 by 1440 pixels, with 16.1 ms of GPU time and a render scale between 0.5 and 0.85.
+
+Open: more headroom on the GPU at that size, the [route check](../../tools/routes/expedition.json) on real hardware, and a review of the look.

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
@@ -108,7 +109,7 @@ internal sealed class View
 
         _figure = Climber.Dress(_pose, assets);
         _cloths = [.. game.Clothes.Pieces.Select(p => Shade(p.Cut, Climber.Cloth(Climber.Model.Parts[p.Part].Name, assets)))];
-        _flag = Shade(game.Clothes.FlagCut, Climber.Cloth("canvas", assets, new(Emblem(), Anisotropy: 8)).With("look", new Vector4(4, 1.1f, .85f, 1.2f)).With("tint", new Vector4(1, 1, 1, .9f)).With("wear", new Vector4(0, .5f, 0, 0)));
+        _flag = Shade(game.Clothes.FlagCut, Climber.Cloth("canvas", assets, new(Emblem(), Anisotropy: 8)).With("look", new Vector4(4, .9f, .85f, 1.2f)).With("tint", new Vector4(1.3f, 1.3f, 1.4f, .3f)).With("wear", new Vector4(0, .25f, 0, -1)).With("soil", Vector4.Zero));
         _print = Patch(assets.Surface("track").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)), .075f, .16f);
         _puff = Patch(assets.Surface("puff").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.5f, .5f, .5f), ScatterDepth = 1 }), 1, 1);
         _flakes = Flakes(assets.Surface("flake").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)));
@@ -236,7 +237,11 @@ internal sealed class View
         var carried = new Vector3(-5.2f, -.35f, -1.4f) * seconds;
         _globals["blown"] = new(carried, strength);
         var eye = camera.Eye;
-        _scene.Batches.Add(new(_flakes, [new(Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "flakes" });
+        _scene.Batches.Add(new(_flakes, [new(Identity, Vector4.One)])
+        {
+            // The vertex function puts the flakes around the camera, wherever that is.
+            Bounds = new(eye - new Vector3(8.5f, 4.5f, 8.5f), eye + new Vector3(8.5f, 4.5f, 8.5f)), Passes = RenderPass.Transparent, Id = "flakes"
+        });
 
         var prints = new List<Instance>();
         foreach (var p in game.Prints)
@@ -459,34 +464,76 @@ internal sealed class View
         return new(vertices, [.. indices]) { Shading = shading };
     }
 
-    // The emblem of the expedition: a white summit below a sun on crimson, printed by hand and old.
+    /// <summary>
+    /// The flag: Appwrite's logomark in its pink on its light gray. The outline follows the path data of the official
+    /// drawing, in its units: 112 wide and 98 high, with Y down.
+    /// </summary>
     private static Atlas Emblem()
     {
-        const int W = 768, H = 486;
+        const int W = 1536, H = 972;
+        List<Vector2>[] mark =
+        [
+            Outline(new(111.1f, 73.4729f), "L 111.1 97.9638 L 48.8706 97.9638 C 30.7406 97.9638 14.9105 88.114 6.44112 73.4729 C 5.2099 71.3444 4.13229 69.1113 3.22835 66.7935 " +
+                "C 1.45387 62.2516 .338421 57.3779 0 52.2926 L 0 45.6712 C .0734729 44.5379 .189248 43.4135 .340647 42.3025 C .650124 40.0227 1.11768 37.7918 1.73218 35.6232 " +
+                "C 7.54544 15.0641 26.448 0 48.8706 0 C 71.2932 0 90.1935 15.0641 96.0068 35.6232 L 69.3985 35.6232 C 65.0302 28.9216 57.4692 24.491 48.8706 24.491 " +
+                "C 40.272 24.491 32.711 28.9216 28.3427 35.6232 C 27.0113 37.6604 25.9782 39.9069 25.3014 42.3025 C 24.7002 44.4266 24.3796 46.6664 24.3796 48.9819 " +
+                "C 24.3796 56.0019 27.3319 62.3295 32.0653 66.7935 C 36.4515 70.9369 42.3649 73.4729 48.8706 73.4729"),
+            Outline(new(111.1f, 42.3027f), "L 111.1 66.7937 L 65.6759 66.7937 C 70.4094 62.3297 73.3616 56.0021 73.3616 48.9821 C 73.3616 46.6666 73.041 44.4268 72.4399 42.3027")
+        ];
         var noise = new TerrainNoise(5, 0, new TerrainLayer(90, 1, 5));
+        // A little lighter than #FD366E, which the low sun and the weave would turn to red.
+        Vector3 pink = new(253, 66, 128), gray = new(237, 237, 240);
         var pixels = new byte[W * H * 4];
         Parallel.For(0, H, y =>
         {
             for (int x = 0; x < W; x++)
             {
-                float u = (x - W / 2f) / H, v = (H / 2f - y) / H, rough = noise.Height(x, y) * .010f;
-                float ridge(float px, float py, float slope) => py - slope * Abs(u - px + .02f * noise.Height(x * .5f, py * 900));
-                float hill = Max(ridge(-.03f, .20f, 1.05f), ridge(.20f, .03f, 1.0f)) - v;
-                float body = Min(hill, v + .27f);
-                // The shaded side of the summit stays crimson, with a jagged edge.
-                float shade = -(u + .03f) + .055f * Sin(v * 42) * (.4f - v);
-                bool white = body > rough && !(shade < 0 && hill > .035f + rough && v < .17f);
-                float sun = .075f - new Vector2(u - .27f, v - .235f).Length();
-                white |= sun > rough;
-                float edge = Min(Min(x, W - 1 - x), Min(y, H - 1 - y)) / (float)H;
-                white |= Abs(edge - .045f) < .008f + rough * .4f;
-                float fade = .86f + .22f * noise.Height(x * 1.7f + 300, y * 1.7f), worn = noise.Height(x * 3 + 90, y * 3) > .62f ? .75f : 1;
-                var c = white ? new Vector3(.80f, .74f, .62f) * fade : new Vector3(.46f, .035f, .032f) * fade * worn;
+                const float Size = .60f * H / 98;
+                int inside = 0;
+                for (int k = 0; k < 16; k++)
+                {
+                    var p = new Vector2((x + (k % 4 + .5f) / 4 - W / 2f) / Size + 55.55f, (y + (k / 4 + .5f) / 4 - H / 2f) / Size + 49);
+                    if (Inside(mark[0], p) || Inside(mark[1], p)) inside++;
+                }
+                // A stripe along the top and the bottom.
+                float stripe = Math.Clamp(H * .055f - Min(y, H - 1 - y), 0, 1), fade = .95f + .10f * noise.Height(x * .85f + 300, y * .85f);
+                var c = Vector3.Lerp(gray, pink, Max(stripe, inside / 16f)) * fade;
                 int i = (y * W + x) * 4;
-                for (int k = 0; k < 3; k++) pixels[i + k] = (byte)(255 * Pow(Math.Clamp(k == 0 ? c.X : k == 1 ? c.Y : c.Z, 0, 1), 1 / 2.2f));
+                for (int k = 0; k < 3; k++) pixels[i + k] = (byte)Math.Clamp(c[k], 0, 255);
                 pixels[i + 3] = 255;
             }
         });
         return new(W, H, pixels);
+    }
+
+    /// <summary>The lines (L) and curves (C) of a drawing as one closed ring of points.</summary>
+    private static List<Vector2> Outline(Vector2 start, string path)
+    {
+        var words = path.Split(' ');
+        var ring = new List<Vector2> { start };
+        for (int i = 0; i < words.Length;)
+        {
+            Vector2 At(int k) => new(float.Parse(words[i + 1 + k * 2], CultureInfo.InvariantCulture), float.Parse(words[i + 2 + k * 2], CultureInfo.InvariantCulture));
+            if (words[i] == "L") { ring.Add(At(0)); i += 3; continue; }
+            Vector2 a = ring[^1], b = At(0), c = At(1), d = At(2);
+            for (int k = 1; k <= 24; k++)
+            {
+                float t = k / 24f, s = 1 - t;
+                ring.Add(s * s * s * a + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * d);
+            }
+            i += 7;
+        }
+        return ring;
+    }
+
+    private static bool Inside(List<Vector2> ring, Vector2 p)
+    {
+        bool inside = false;
+        for (int i = 0, j = ring.Count - 1; i < ring.Count; j = i++)
+        {
+            Vector2 a = ring[i], b = ring[j];
+            if (a.Y > p.Y != b.Y > p.Y && p.X < (b.X - a.X) * (p.Y - a.Y) / (b.Y - a.Y) + a.X) inside = !inside;
+        }
+        return inside;
     }
 }

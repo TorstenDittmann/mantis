@@ -335,7 +335,7 @@ public sealed class ProjectGame : CommandGame
         if (pace.Length() > .2f)
         {
             int last = (int)(_stride * 2);
-            _stride += pace.Length() / float.Lerp(1.5f, 3.18f, Math.Clamp((pace.Length() - Climber.WalkSpeed) / 1.6f, 0, 1)) * Dt;
+            _stride += pace.Length() / float.Lerp(1.5f, 2.16f, Math.Clamp((pace.Length() - Climber.WalkSpeed) / 1.6f, 0, 1)) * Dt;
             if ((int)(_stride * 2) != last) Emit(new("step", "climber", Peak.Snow(feet.X, feet.Z) > .5f ? "snow" : Peak.Ground.Find(_terrain, feet.X, feet.Z).Name));
         }
         _animator.SetFloat("vz", Min(pace.Length(), Climber.RunSpeed));
@@ -871,7 +871,7 @@ public sealed class ProjectGame : CommandGame
                     ["walked"] = Q(_walked), ["holding"] = _mode == Mode.Climb ? _ascent!.Holding : 0, ["moves"] = _ascent?.Moves ?? 0, ["climbs"] = _climbs, ["topped"] = _topped, ["effort"] = Q(_effort),
                 },
                 ["contact"] = new JsonObject { ["hold"] = Q(_worstHold), ["gap"] = Q(_worstGap), ["slip"] = Q(_worstSlip), ["inside"] = Q(_worstInside), ["planted"] = _plants },
-                ["cloth"] = _dress.State(),
+                ["cloth"] = _dress.State(_bones, _place, Tick),
                 ["face"] = new JsonObject
                 {
                     ["expression"] = _face.Expression, ["smile"] = Q(Shape("mouthSmileLeft")), ["wonder"] = Q(Shape("browInnerUp")), ["blink"] = Q(Shape("eyeBlinkLeft")), ["strain"] = Q(Shape("browDownLeft")),

@@ -62,7 +62,7 @@ internal sealed class Ascent
         float middle = Place.X, side = limb is 0 or 2 ? -1 : 1;
         for (int i = 0; ; i++)
         {
-            var hold = Wall.Hold(wish, (limb < 2 ? .24f : .20f) + .03f * i, depth, joint, length, limb < 2 ? .13f : .26f, but, out ledge);
+            var hold = Wall.Hold(wish, (limb < 2 ? .24f : .20f) + .03f * i, depth, joint, length, limb < 2 ? .13f : .26f, limb < 2, but, out ledge);
             if (side < 0 ? hold.X > middle - .04f : hold.X < middle + .04f) hold = new(middle + side * .06f, hold.Y, Wall.Face(middle + side * .06f, hold.Y));
             if (hold.Y < _ground + .06f) hold = new(hold.X, _ground + .06f, Wall.Face(hold.X, _ground + .06f));
             if (i == 10 || Vector3.Distance(hold, joint) < length) return hold;

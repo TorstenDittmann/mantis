@@ -28,7 +28,12 @@ void surface(inout Surface s, SurfaceInput i) {
 
     vec3 color = tint.rgb;
 #ifdef MATERIAL_PAINTED
-    color = texture(paint, i.uv).rgb * tint.rgb;
+    vec2 at = i.uv, across = dFdx(i.uv), down = dFdy(i.uv);
+    // A flag has its emblem on both sides, and neither shows it mirrored.
+    if (wear.w < 0. && dot(cross(dFdx(i.position), dFdy(i.position)), i.view) * (across.x * down.y - across.y * down.x) > 0.) {
+        at.x = 1. - at.x; across.x = -across.x; down.x = -down.x;
+    }
+    color = textureGrad(paint, at, across, down).rgb * tint.rgb;
 #endif
     // Dyes fade unevenly, and threads that stand out have lost more.
     color *= mix(.74, 1.2, broad) * mix(vec3(1.), thread, tint.w);

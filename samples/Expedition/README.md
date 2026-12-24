@@ -4,15 +4,15 @@
 
 [![The ridge at sunrise, the climb, the close-up on the summit and the raised flag](../../docs/expedition.jpg)](../../docs/expedition.jpg)
 
-A climber walks up a stony ridge before dawn, climbs a cliff while the sun rises and stands above the clouds. There the camera comes close to her face. Move at any moment and she is yours again, without a cut. A flag at the cairn ends the expedition.
+A climber walks up a stony ridge before dawn, climbs a cliff while the sun rises and stands above the clouds. There the camera comes close to her face. Move at any moment and she is yours again, without a cut. A flag with the Appwrite logo at the cairn ends the expedition.
 
 One recorded route plays it in 1 minute 56 seconds.
 
 | Ticks | Where | What to look for |
 | --- | --- | --- |
 | 1–2207 | Ridge | Feet stay where they land on uneven ground and leave prints. The skirt and the scarf follow the wind across the ridge |
-| 2208–4121 | Cliff | One limb at a time lets go, reaches for a ledge of the scanned rock and takes her weight. She leans away where the cliff hangs over |
-| 4122–4224 | Edge | She pulls herself up onto the snow |
+| 2208–4155 | Cliff | One limb at a time lets go, reaches for a ledge of the scanned rock and takes her weight. She leans away where the cliff hangs over |
+| 4156–4258 | Edge | She pulls herself up onto the snow |
 | 4671–5391 | Close-up | One camera move from her back to her eyes and past her to the sun. Squint, breath, wonder, smile |
 | 6267–6623 | Flag | Hand over hand on the halyard |
 | 6624–6953 | Rest | The flag flies |
@@ -48,7 +48,7 @@ The fixed cameras are the bookmarks for comparing pictures: `start`, `ridge`, `f
 
 **Contact.** On the ground, [foot placement](../../docs/animation.md#foot-placement) holds each planted boot where it landed. On the cliff, [Ascent.cs](Ascent.cs) lets one limb go at a time, and the body waits until the new hold bears weight. [Wall.cs](Wall.cs) looks for the deepest ledge within reach. It makes the mesh of the cliff from the same points that the rules search, so a hand that touches the rock in the game touches it on screen. [Body IK](../../docs/animation.md#full-body-ik) brings the limb there. Then [Grip.cs](Grip.cs) shifts the hips over the foot that carries her, swings knees and elbows out of the rock, bends each finger as far as the rock allows and pushes the body back from whatever it still touches. The state keeps the worst of the visit in `contact`: `slip` and `gap` of planted feet, `hold`, the distance between a hand and its hold, and `inside`, how deep a part of the body was in the rock.
 
-**Cloth.** The skirt of the coat, both ends of the scarf and the flag are [simulated](../../docs/cloth.md) in the game, against her legs, her body and the rock. `cloth.stretch` is the largest share of a garment's edges that were ever half as long again as they were cut.
+**Cloth.** The skirt of the coat, both ends of the scarf and the flag are [simulated](../../docs/cloth.md) in the game, against her legs, her arms, her body and the rock. The shapes they meet have the measured size of her trousers, boots and coat, not that of the bare limbs. `cloth.inside` is how deep the skirt is in her trousers, looked at every 20 ticks. `cloth.stretch` is the largest share of a garment's edges that were ever half as long again as they were cut.
 
 **Face.** [Expressions](../../docs/faces.md) mix the 52 shapes of the head. Eyes jump ahead of the head and blink. On the wall she looks at the next hold.
 
