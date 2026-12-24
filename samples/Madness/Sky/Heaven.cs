@@ -52,7 +52,7 @@ internal sealed class Heaven
         var gone = Vector3.Lerp(_before, _gone, sight.Blend);
 
         // Exposure follows flat snow most of the way, as an eye does, so a storm stays darker than a clear noon. In the deep it opens for the torch.
-        var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - .5f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
+        var flat = sky.Ground / .82f; float bright = Vector3.Dot(flat, new(.2126f, .7152f, .0722f)), stops = MathF.Log2(.74f / bright) * .78f; stops = float.Lerp(stops, .15f, deep) + script.Stops - 1.15f * Math.Clamp((air.Snow - .15f) / .6f, 0, 1) * (1 - deep);
         scene.HdrExposure = stops; scene.SunLight = sky.Sun * day; scene.ClearColor = new(sky.Horizon * day, 1);
         scene.Lighting = new(Lighting.DirectionalShadow(sight.Eye + sight.Forward * 14, toSun, 60), new(sight.Eye, sight.Seconds), new(toSun, 1), default, default);
         scene.SunShadows = new SunShadows { Cascades = detail == 0 ? 3 : 4, Distance = detail == 0 ? 80 : 160, Resolution = detail == 0 ? 1024 : 2048, Softness = .05f, ContactLength = detail == 0 ? 0 : .35f, CasterReach = 220, SplitBlend = .85f, ReuseTiles = true };
@@ -61,7 +61,7 @@ internal sealed class Heaven
         float thick = Gale.Thick(air, gust); var mean = Vector3.Lerp(sky.Horizon, sky.Zenith, .35f); bool storm = thick > .0015f, curtains = Flurry.Storm(world, sight.Eye); if (curtains) thick *= 1 - Flurry.Share;
         scene.Atmosphere = new Atmosphere
         {
-            Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 5200, Distance = Math.Clamp(5 / thick, 40, 60000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 64 : detail == 0 ? 12 : 0,
+            Density = thick, Height = sight.Eye.Y - 200, Falloff = storm || deep > .5f ? 0 : 1f / 5200, Distance = curtains ? Math.Clamp(.35f / thick, 6, 4000) : Math.Clamp(5 / thick, 40, 60000), Albedo = new(.97f, .98f, 1), Anisotropy = .72f, HalfResolution = !Still, Steps = Still ? 64 : detail == 0 ? 12 : 0,
             Ambient = mean * (day * (storm ? 1.02f : .80f)) + new Vector3(.0005f, .0006f, .0007f) * deep, SunIntensity = day * (storm ? .5f : .30f), LocalLights = deep > .5f ? .7f : curtains ? 2.5f : .35f,
         };
 
@@ -81,7 +81,7 @@ internal sealed class Heaven
         if (detail > 0 && !Still) scene.MotionBlur = new MotionBlur(.32f);
         float wants = world.Level.Rigid.CastRay(sight.Eye + sight.Forward * .3f, sight.Eye + sight.Forward * 12, out var seen) ? .3f + seen.Fraction * 11.7f : 12; float passed = Math.Clamp(sight.Seconds - _looked, 0, .1f); _looked = sight.Seconds; _focus = Still ? wants : _focus + (wants - _focus) * (1 - MathF.Exp(-passed * 7));
         // The eye adapts to what the lamp lights. A wall close by keeps its shapes, and the dark around it gets darker. By day the lamp gives way instead, or the whole tent would go dim.
-        float glare = world.Hero.Lit ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, deep), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float gives = 1 - .7f * deep; _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, air.Snow)); scene.HdrExposure = stops - _narrow * (1 - gives);
+        float glare = world.Hero.Lit && !Reading ? Glare(world, sight) * MathF.Pow(2, stops) : 0, calm = float.Lerp(.8f, .55f, deep), narrow = glare > calm ? .85f * MathF.Log2(glare / calm) : 0; _narrow = Still ? narrow : _narrow + (narrow - _narrow) * (1 - MathF.Exp(-passed * (narrow > _narrow ? 6 : 1.8f))); float gives = 1 - .7f * deep; _dim = MathF.Pow(2, -_narrow * gives) * float.Lerp(.24f, 1, MathF.Max(deep, air.Snow)); scene.HdrExposure = stops - _narrow * (1 - gives);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
         scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };

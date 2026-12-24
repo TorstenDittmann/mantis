@@ -6,14 +6,17 @@ namespace MantisProject;
 
 /// <summary>
 /// The mountains and the plateau of <see cref="Range"/> as a picture, from any place and height, with 30 kilometres in view. Add it to the places of a chapter
-/// that sees them, and "land" to its <see cref="Chapter.Packs"/>. It builds no solids. A chapter that is played on foot lays its own ground with
+/// that sees them, and "land" and the surfaces slate, sandstone and glacier to its <see cref="Chapter.Packs"/>. It builds no solids. A chapter that is played on foot lays its own ground with
 /// <see cref="Level.Land"/> from the same heights and says where, so that the coarser land sinks away below it.
 /// </summary>
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 /// <param name="walked">The ground that the chapter draws by itself, as least X, least Z, most X and most Z in coordinates of the chapter.</param>
 /// <param name="wide">Let the mountains cast shadows on each other over kilometres. For flights: everything close by gets softer shadows.</param>
-internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false) : Place
+/// <param name="camp">The land around the walked part is as flat as the part itself and rises slowly from it, for the snowfield of the camp.</param>
+internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false, bool camp = false) : Place
 {
+    /// <summary>The point of the range below which Lake's camp stands: a snowfield some six kilometres before the first peaks, so that one has to look up at them.</summary>
+    public static readonly Vector3 Camp = new(-600, Range.Height(-600, -9300), -9300);
     // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
     private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
     private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
@@ -23,6 +26,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
     private float High(float x, float z)
     {
         float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
+        if (camp) { var (dx, dz) = (MathF.Max(0, MathF.Max(w.X - x, x - w.Z)), MathF.Max(0, MathF.Max(w.Y - z, z - w.W))); high *= Range.Smooth(0, 1500, MathF.Sqrt(dx * dx + dz * dz)); }
         float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - 12 * Range.Smooth(4, 30, inside);
     }
 
@@ -67,7 +71,7 @@ internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null
 
     private void Prepare() => _look ??= Rock(origin);
     /// <summary>The rock and snow of the range for a chapter with this origin. The uv of a mesh say how open a place is and how far it stands out.</summary>
-    public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Stone.Map("cliff")).With("cdsnow", Stone.Map("snow"));
+    public static ShaderMaterial Rock(Vector3 origin) => Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Matter.Pictures("slate").Facts).With("cdsnow", Matter.Pictures("glacier").Facts);
 
     public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
     public override IEnumerable<float> Load(World world)

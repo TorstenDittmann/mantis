@@ -1,8 +1,9 @@
 // The living rock below the city, projected from three sides. The vertex colour says what has happened to it: red where something has polished it,
 // green for litter that lies on it, blue for a fresh break.
 //   look    frost, damp that runs down, dust that lies, how warm and wet the air is
+//   gain    how much brighter the two pictures become
 //   grain   metres of one repeat, relief, brightness, nothing
-#define FACE(name, uv, k) textureGrad(name, uv, dx.k * scale, dy.k * scale).rgb
+#define FACE(name, uv, k) textureGrad(name, uv, dx.k * scale, dy.k * scale)
 float cloud(vec2 p) { return .55 * noise2(p) + .3 * noise2(p * 2.13 + 7.1) + .15 * noise2(p * 4.37 + 2.3); }
 float cloud3(vec3 p) { return (noise2(p.xy + p.z * .7) + noise2(p.yz * 1.1 + p.x * .6 + 5.) + noise2(p.zx * .9 + p.y * .8 + 11.)) / 3.; }
 
@@ -12,9 +13,9 @@ void photograph(vec3 p, vec3 dx, vec3 dy, vec3 w, float scale, out vec3 c, out v
     c = vec3(0.);
     b = vec3(0.);
     h = 0.;
-    if (w.x > 0.) { vec2 uv = vec2(q.z, -q.y); c += w.x * FACE(rock, uv, zy); vec3 d = FACE(rockdata, uv, zy); b += w.x * vec3(0., d.yx * 2. - 1.); h += w.x * d.z; }
-    if (w.y > 0.) { vec2 uv = q.xz; c += w.y * FACE(rock, uv, xz); vec3 d = FACE(rockdata, uv, xz); b += w.y * vec3(d.x * 2. - 1., 0., 1. - d.y * 2.); h += w.y * d.z; }
-    if (w.z > 0.) { vec2 uv = vec2(q.x, -q.y); c += w.z * FACE(rock, uv, xy); vec3 d = FACE(rockdata, uv, xy); b += w.z * vec3(d.xy * 2. - 1., 0.); h += w.z * d.z; }
+    if (w.x > 0.) { vec2 uv = vec2(q.z, -q.y); vec4 e = FACE(rock, uv, zy), d = FACE(rockdata, uv, zy); c += w.x * e.rgb * gain.x; b += w.x * vec3(0., d.yx * 2. - 1.); h += w.x * e.a; }
+    if (w.y > 0.) { vec2 uv = q.xz; vec4 e = FACE(rock, uv, xz), d = FACE(rockdata, uv, xz); c += w.y * e.rgb * gain.x; b += w.y * vec3(d.x * 2. - 1., 0., 1. - d.y * 2.); h += w.y * e.a; }
+    if (w.z > 0.) { vec2 uv = vec2(q.x, -q.y); vec4 e = FACE(rock, uv, xy), d = FACE(rockdata, uv, xy); c += w.z * e.rgb * gain.x; b += w.z * vec3(d.xy * 2. - 1., 0.); h += w.z * e.a; }
 }
 
 void surface(inout Surface s, SurfaceInput i) {
@@ -47,8 +48,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Litter: grit and splinters.
     float lies = level * smoothstep(.35, .65, litter + .35 * (fine - .5));
     if (lies > .01) {
-        float scale = .55;
-        vec3 q = p * scale, g = FACE(over, q.xz, xz), e = FACE(overdata, q.xz, xz);
+        float scale = .5;
+        vec3 q = p * scale, g = FACE(over, q.xz, xz).rgb * gain.y, e = FACE(overdata, q.xz, xz).rgb;
         color = mix(color, g * .34, lies);
         bump = mix(bump, vec3(e.x * 2. - 1., 0., 1. - e.y * 2.) * 1.2, lies);
         rough = mix(rough, .95, lies);

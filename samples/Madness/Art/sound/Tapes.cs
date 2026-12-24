@@ -22,6 +22,8 @@ static class Tapes
 
     /// <summary>A stretch of a recording in mono. Without a length, up to its end.</summary>
     public static double[] Mono(int id, double from = 0, double length = 1e6) => Slice(Read(Find(id), false)[0], from, length);
+    /// <summary>A file that is not one of the recordings, such as the take of an actor.</summary>
+    public static double[] File(string path) => (double[])Read(path, false)[0].Clone();
     public static Stereo Wide(int id, double from = 0, double length = 1e6) { var x = Read(Find(id), true); return new(Slice(x[0], from, length), Slice(x[1], from, length)); }
     public static double[] Slice(double[] x, double from, double length) { int a = Clamp((int)(from * Dsp.Rate), 0, x.Length), n = (int)Min(length * Dsp.Rate, x.Length - a); return x.AsSpan(a, n).ToArray(); }
 

@@ -45,8 +45,8 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
 
     // Fresh snow is white. Old, hard snow lets light deeper in and sends more of the blue back.
     float old = clamp(hard * .7 + .5 * (loose.a - .5) + .5 * t.x, 0., 1.);
-    vec3 c = mix(vec3(.90, .915, .935), vec3(.74, .805, .875), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
-    c *= mix(vec3(1.), vec3(.68, .80, .95), .8 * t.x); c = mix(c, c * vec3(.42, .54, .76), shade * sunward.w * .8);
+    vec3 c = mix(vec3(.90, .915, .935), vec3(.785, .82, .86), old) * mix(.93, 1.03, fine.b * near + .5 * (1. - near));
+    c *= mix(vec3(1.), vec3(.76, .84, .92), .8 * t.x); c = mix(c, c * vec3(.50, .58, .70), shade * sunward.w * .8);
     // Loose snow creeps over the hard crust in threads.
     float creep = windborne.y * smoothstep(.52, .8, texture(crust, vec2(w.x * .06 - dot(windborne.xz, breeze.xy) * .06, w.y * .34)).a) * mid; c = mix(c, vec3(.90, .92, .945), creep * .6); n = normalize(mix(n, i.normal, creep * .5));
     float rough = mix(.92, .58, hard * (1. - creep)), gleam = mix(.35, .8, hard);
@@ -59,7 +59,8 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
         vec3 face = normalize(n + vec3(turn.x, 0., turn.y) * 1.5), glance = normalize(sunward.xyz + i.view); grain *= smoothstep(.90, .985, dot(face, glance)); n = normalize(mix(n, face, grain)); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
     }
     // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
-    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.); float old1 = 1. - textureLod(tread, p.xz * treadat.x, 0.).a; c = mix(c, c * mix(vec3(.80, .16, .13), vec3(.20, .42, .24), old1), smoothstep(0., .35, soak)); c = mix(c, mix(vec3(.17, .010, .010), vec3(.010, .030, .016), old1), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
+    // Men and beasts bleed red. An Old One bleeds dark green, and thick.
+    if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.), ichor = textureLod(tread, p.xz * treadat.x, 0.).a; c = mix(c, c * mix(vec3(.80, .16, .13), vec3(.30, .52, .34), ichor), smoothstep(0., .35, soak)); c = mix(c, mix(vec3(.17, .010, .010), vec3(.010, .042, .016), ichor), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }
 
     // Where little lies, it lies in the hollows of what is below.
     float cover = amount >= .995 ? 1. : smoothstep(.42, .60, amount + (loose.a - .5) * .34 + (fine.a - .5) * .22 * near + (hollow - .5) * .2);
