@@ -11,7 +11,7 @@ internal enum Finish { Canvas, Tarp, Fur, Timber, Planks, Steel, Rope, Snow, Iro
 /// <summary>The surface functions of Art/camp with their photographed pictures. How rough the weather was is part of it.</summary>
 internal static class CampLook
 {
-    private static readonly Dictionary<(Finish, bool), ShaderMaterial> Made = [];
+    private static readonly Dictionary<(Finish, bool, bool), ShaderMaterial> Made = [];
     private static readonly Dictionary<string, (TextureMap Color, TextureMap Data)> Pictures = [];
 
     /// <summary>One of the pictures that Art/camp/forge.cs packs, such as "lime": colour with height, then slopes, roughness and occlusion.</summary>
@@ -24,15 +24,16 @@ internal static class CampLook
     public static void Forget() { Made.Clear(); Pictures.Clear(); }
 
     /// <param name="after">After the great wind: paint is gone, metal shines, and snow lies in every fold.</param>
-    public static ShaderMaterial Of(Finish finish, bool after)
+    /// <param name="inside">In a warm tent: no snow, and no frost.</param>
+    public static ShaderMaterial Of(Finish finish, bool after, bool inside = false)
     {
-        if (Made.TryGetValue((finish, after), out var ready)) return ready; var gale = new Vector4(.3f, .954f, after ? 1 : 0, 0);
+        if (Made.TryGetValue((finish, after, inside), out var ready)) return ready; var gale = new Vector4(.3f, .954f, after ? 1 : 0, 0);
         ShaderMaterial One(string surface, string picture, string slot, PbrMaterial factors) { var (color, data) = Picture(picture); return Stock.Of("c03").Surface(surface).CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque }).With(slot, color).With(slot + "data", data); }
-        ShaderMaterial Cloth(Vector3 thin, float light) => One("camp_cloth", "canvas", "weave", new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }).With("look", new Vector4(light, after ? 1.25f : .8f, after ? 1.2f : .8f, 0));
-        ShaderMaterial Hard(string picture, float metal, float rough, float metres, float shows, float snow) => One("camp_solid", picture, "skin", new PbrMaterial(Vector4.One, metal, rough)).With("coat", new Vector4(metres, shows, after ? 1 : snow, after ? .8f : .45f)).With("gale", gale);
-        return Made[(finish, after)] = finish switch
+        ShaderMaterial Cloth(Vector3 thin, float light) => One("camp_cloth", "canvas", "weave", new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }).With("look", new Vector4(light, inside ? 0 : after ? 1.25f : .8f, after ? 1.2f : .8f, 0));
+        ShaderMaterial Hard(string picture, float metal, float rough, float metres, float shows, float snow) => One("camp_solid", picture, "skin", new PbrMaterial(Vector4.One, metal, rough)).With("coat", new Vector4(metres, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale);
+        return Made[(finish, after, inside)] = finish switch
         {
-            Finish.Canvas => Cloth(new(.5f), .55f), Finish.Tarp => Cloth(new(.05f), .04f), Finish.Fur => One("camp_cloth", "wool", "weave", new PbrMaterial(Vector4.One, 0, .95f)).With("look", new Vector4(0, .5f, 1, 0)),
+            Finish.Canvas => Cloth(new(.5f), .55f), Finish.Tarp => Cloth(new(.05f), .04f), Finish.Fur => One("camp_cloth", "wool", "weave", new PbrMaterial(Vector4.One, 0, .95f)).With("look", new Vector4(0, inside ? 0 : .5f, 1, 0)),
             Finish.Timber => Hard("timber", 0, .8f, .9f, 1, .8f), Finish.Planks => Hard("planks", 0, .8f, 1.1f, 1, .8f), Finish.Steel => Hard("steel", .85f, .45f, .8f, .5f, .7f), Finish.Rope => Hard("canvas", 0, .95f, .12f, 1, .3f),
             Finish.Iron => Hard("steel", .7f, .55f, .5f, .7f, 0), Finish.Brass => Hard("steel", 1, .3f, .3f, .35f, 0), Finish.Enamel => Hard("steel", 0, .22f, .6f, .16f, 0), Finish.Leather => Hard("wool", 0, .55f, .5f, .5f, 0), Finish.Paper => Hard("canvas", 0, .9f, .5f, .15f, 0),
             _ => One("camp_block", "snow", "grain", new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }),
@@ -126,12 +127,12 @@ internal sealed class Maker
     };
     /// <summary>One sees through it.</summary>
     public static bool Clear(Finish finish) => finish is Finish.Glass or Finish.Spirit;
-    private static Mesh Of(Finish finish, Vertex[] points, uint[] corners, bool after)
+    private static Mesh Of(Finish finish, Vertex[] points, uint[] corners, bool after, bool inside)
     {
-        if (Plain(finish) is not { } plain) return new(points, corners) { Shading = CampLook.Of(finish, after) }; for (int i = 0; i < points.Length; i++) points[i] = points[i] with { Color = points[i].Color with { W = 1 } }; return new(points, corners) { Material = plain };
+        if (Plain(finish) is not { } plain) return new(points, corners) { Shading = CampLook.Of(finish, after, inside) }; for (int i = 0; i < points.Length; i++) points[i] = points[i] with { Color = points[i].Color with { W = 1 } }; return new(points, corners) { Material = plain };
     }
 
-    public (Finish Finish, Mesh Mesh)[] Done(bool after, bool looks = true) => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => (p.Key, looks ? Of(p.Key, [.. p.Value.Points], [.. p.Value.Corners], after) : new Mesh([.. p.Value.Points], [.. p.Value.Corners])))];
+    public (Finish Finish, Mesh Mesh)[] Done(bool after, bool looks = true, bool inside = false) => [.. _parts.Where(p => p.Value.Corners.Count > 0).Select(p => (p.Key, looks ? Of(p.Key, [.. p.Value.Points], [.. p.Value.Corners], after, inside) : new Mesh([.. p.Value.Points], [.. p.Value.Corners])))];
 }
 
 /// <summary>Meshes that stand still, and what they are called when somebody counts them.</summary>
@@ -139,7 +140,8 @@ internal sealed class Standing
 {
     private readonly List<Batch> _batches = [];
     private static readonly Instance[] Here = [new(Matrix4x4.Identity, Vector4.One)];
-    public void Add(string id, Maker maker, bool after, bool shadows = true) { foreach (var (finish, mesh) in maker.Done(after)) _batches.Add(new(mesh, Here) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
+    public void Add(string id, Maker maker, bool after, bool shadows = true, bool inside = false) => Add(id, maker.Done(after, inside: inside), Here, shadows);
+    public void Add(string id, (Finish, Mesh)[] parts, Instance[] at, bool shadows = true) { foreach (var (finish, mesh) in parts) _batches.Add(new(mesh, at) { Id = $"camp-{id}-{finish}", StaticTransforms = true, Passes = Maker.Clear(finish) ? RenderPass.Transparent : shadows ? RenderPass.Color | RenderPass.Shadow : RenderPass.Color }); }
     public void Add(string id, Mesh mesh, Instance[] at) { if (at.Length > 0) _batches.Add(new(mesh, at) { Id = "camp-" + id, StaticTransforms = true }); }
     /// <summary>One of the scanned things of Art/camp/props.</summary>
     public void Thing(string name, params Matrix4x4[] at) { int i = 0; foreach (var part in Stock.Of("c03").Scene("camp_" + name).Primitives) Add($"{name}-{i++}", part.Mesh, [.. at.Select(m => new Instance(m, Vector4.One))]); }

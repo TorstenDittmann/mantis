@@ -14,6 +14,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal);
     bool inside = dot(n, i.view) < 0.;
     if (inside) n = -n;
+    if (abs(n.y) > .15) inside = n.y < 0.; // A roof shows its lower side to those who are in it, whichever way it was sewn.
     vec2 uv = i.uv * 1.6;
     mat3 to = frame(n, i.position, i.uv);
     vec4 a = texture(weave, uv), d = texture(weavedata, uv);
@@ -38,9 +39,12 @@ void surface(inout Surface s, SurfaceInput i) {
     if (inside) {
         float low = i.position.y + .5 * (cloud(i.uv * vec2(1.7, 1.1)) - .5) + .12 * (noise2(i.uv * 31.) - .5);
         color *= mix(1., .55, smoothstep(1.9, 2.95, low) * look.z);
-        rime = smoothstep(.75, .05, low) * (.35 + .65 * smoothstep(.35, .7, noise2(i.uv * 90.)));
+        // Fine crystals, which run together into a grey bloom from farther off, and fern out along the weave.
+        float grain = clamp(1.3 - wide / .0012, 0., 1.), patchy = cloud(i.uv * 5.3 + 9.), clump = noise2(i.uv * 58.) * .6 + noise2(i.uv * 133.) * .4;
+        float fine = mix(.5, .5 * noise2(i.uv * 610.) + .5 * noise2(i.uv.yx * 1130.), grain), reach = smoothstep(.95, .1, low + .9 * (patchy - .5));
+        rime = reach * (.45 + .55 * smoothstep(.25, .8, fine + .7 * (clump - .5) + .3 * reach));
     }
-    vec2 bump = (d.xy * 2. - 1.) * .8 - slope * (inside ? vec2(.055, .02) : vec2(.16, .05));
+    vec2 bump = (d.xy * 2. - 1.) * .8 - slope * (inside ? vec2(.095, .035) : vec2(.16, .05));
     bump.x += sign(across) * .55 * felled * smoothstep(.004, .011, seam) + .5 * pull;
     vec3 normal = normalize(to * vec3(bump.x, -bump.y, 1.));
     float lies = 0.;
@@ -49,8 +53,27 @@ void surface(inout Surface s, SurfaceInput i) {
         lies = max(smoothstep(.66, .92, up), .55 * smoothstep(.62, .2, crease * .55 + .3 * a.a)) * look.y;
     }
     lies = max(lies, rime * .8 * look.y);
+    // On the roof of Lake's tent, where nobody can reach: something with five arms has leaned on it from outside, and the cloth is wet there.
+    float damp = 0.;
+    if (inside && i.instance.a < .75) {
+        vec2 q = vec2(i.position.z + 20.95, (i.position.x + 15.3) * 1.18);
+        float r = length(q), a = atan(q.y, q.x) + .22 + .25 * r, part = 6.2831853 / 5.;
+        float k = floor(a / part + .5), far = .27 + .15 * noise2(vec2(k * 3.7 + 9., 1.5));
+        a = a - part * k + .5 * (noise2(vec2(k * 5.1 + 20., r * 5.)) - .5) * smoothstep(.05, .3, r);
+        vec2 arm = r * vec2(cos(a), sin(a));
+        float ragged = .012 * (noise2(q * 47.) - .5) + .02 * (noise2(q * 13.) - .5), hub = r - .085;
+        float bone = abs(arm.y) - mix(.034, .017, clamp(arm.x / .26, 0., 1.)) + step(.27, arm.x);
+        float split = max(arm.x - .2, 0.), finger = abs(abs(abs(arm.y) - split * .42) - split * .21) - mix(.012, .004, clamp(split / .2, 0., 1.)) + step(arm.x, .2) + step(.41, arm.x);
+        float near = min(min(hub, bone), finger) + ragged;
+        damp = smoothstep(.016, -.016, near) * smoothstep(far, far * .62, r) * (.75 + .5 * noise2(q * 23.));
+        // Water has run down the slope from it.
+        float lane = noise2(vec2(q.x * 38., 2.)), run = smoothstep(.62, .72, lane) * step(abs(q.x), .3) * smoothstep(-.05, -.12, q.y) * smoothstep(-.32 - .5 * lane, -.2, q.y);
+        damp = max(damp, .7 * run);
+        damp = max(damp, .35 * smoothstep(.07, .0, near));
+        color *= mix(vec3(1.), vec3(.30, .32, .27), damp);
+    }
     s.baseColor = mix(color, vec3(.80, .84, .89), lies);
-    s.roughness = mix(.93, .82, lies);
+    s.roughness = mix(mix(.93, .82, lies), .38, damp);
     s.normal = normalize(mix(normal, n, lies * .5));
     s.translucency = color * look.x * (1. - .75 * lies) * (.7 + .5 * a.r);
     s.occlusion *= mix(1., d.w, .6);
