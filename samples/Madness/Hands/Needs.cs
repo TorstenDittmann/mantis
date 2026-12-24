@@ -6,6 +6,7 @@ internal sealed class Needs
     /// <summary>What is left of the player's life. It comes back slowly when nothing has hurt the player for a while.</summary>
     public float Life { get; private set; } = 1;
     private int _hurt;
+    public void Mend(float much) => Life = MathF.Min(1, Life + much);
     public void Wound(float harm) { Life -= harm; _hurt = 360; }
     public float Warmth { get; set; } = 1;
     public float Breath { get; set; } = 1;
