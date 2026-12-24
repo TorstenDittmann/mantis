@@ -43,6 +43,23 @@ internal sealed class Arms
     public void Give(Weapon weapon, int rounds) { var (loaded, spare) = _rounds.GetValueOrDefault(weapon.Id); if (!Has.Contains(weapon)) { Has.Add(weapon); loaded = Math.Min(rounds, weapon.Holds); rounds -= loaded; } _rounds[weapon.Id] = (loaded, spare + Math.Max(0, rounds)); Now ??= weapon; }
     public void Take(Weapon weapon) { if (Has.Contains(weapon)) (Now, Wait, Loading) = (weapon, 24, false); }
 
+    // ---- What Walk asks. Arms fills these.
+
+    /// <summary>What the legs may do of what the player wants, for dodges and holds.</summary>
+    public PlayerCommand Filter(World world, in PlayerCommand command) => command;
+    /// <summary>What a blow adds to the motion of the body, in metres per second.</summary>
+    public Vector2 Shove => default;
+    /// <summary>Pitch, yaw and roll that recoil and blows add to the view.</summary>
+    public Vector3 Kick => default;
+    public float Zoom => 1;
+    /// <summary>How the one who plays by himself fights, or null when there is nobody to fight.</summary>
+    public PlayerCommand? Guide(World world)
+    {
+        Being? foe = null; float near = 40; foreach (var being in world.Beings) if (being.Foe) { float far = Length(being.Head - world.Hero.Eye); if (far < near && world.Level.Sees(world.Hero.Eye, being.Feet + new Vector3(0, being.Tall * .6f, 0))) (foe, near) = (being, far); }
+        if (foe == null || Has.Count == 0) return null; bool dry = Now is { Holds: > 0 } && Rounds is (0, 0), spare = Has.Any(w => w != Now); if (dry && spare && world.Tick % 40 == 0) return new(Pressed: PlayerButtons.Vault);
+        var command = Walk.Toward(world, foe.Feet + new Vector3(0, foe.Tall * .6f, 0)); bool on = Math.Abs(command.LookX) < .006 && Math.Abs(command.LookY) < .006; return command with { MoveY = Now!.Holds == 0 ? near > 1.6f ? 1 : 0 : near < 5 ? -1 : 0, MoveX = near < 6 ? world.Tick / 90 % 2 == 0 ? .6 : -.6 : 0, Held = PlayerButtons.Aim, Pressed = on && Wait == 0 ? PlayerButtons.Fire : 0 };
+    }
+
     /// <summary>Called while the player walks.</summary>
     public void Tick(World world, in PlayerCommand command)
     {

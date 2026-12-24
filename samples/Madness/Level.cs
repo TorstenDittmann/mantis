@@ -34,6 +34,8 @@ internal sealed class Handle(string id, Vector3 at, string text, Action<World>? 
     /// <summary>How the hand takes it, for Hands: "touch", "take", "pull", "turn", "wipe", "write", "strike".</summary>
     public string Grip { get; init; } = "touch";
     public Func<World, bool>? When { get; init; }
+    /// <summary>It needs bare fingers: a knot, a match, a page, a cartridge. The mitts come off for it, and bare hands freeze.</summary>
+    public bool Fine { get; init; }
     /// <summary>It can be used again and again.</summary>
     public bool Again { get; init; }
     /// <summary>It stays when another beat begins.</summary>
@@ -52,6 +54,10 @@ internal sealed class Level(Place[] places)
     public Terrain? Ground { get; private set; }
     public List<Zone> Zones { get; } = [];
     public List<Handle> Handles { get; } = [];
+    /// <summary>Loose things, ropes, ice walls, blocks to push. By Hands.</summary>
+    public Toys Toys => field ??= new(this);
+    /// <summary>The last loud thing that did not come from the player: where, how many metres it carries, and the tick.</summary>
+    public (Vector3 At, float Loud, int Tick) Racket { get; set; }
     /// <summary>What is still to be built. One piece a tick while the page before a chapter is open.</summary>
     public Queue<Action> Later { get; } = new();
     /// <summary>Whoever draws the ground sets this, and the grey one is gone.</summary>

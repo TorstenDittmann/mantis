@@ -28,7 +28,7 @@ internal sealed class Journey(World world)
         (Phase, Age, Falls, Arrived) = (Phase.Title, 0, 0, false); world.Facts.Clear(); world.Settings.Detail = 1;
         _stage = stage ??= Studio.Stage; if (stage != null)
         {
-            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
+            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : Book.All.Append(Book.Open(0)).FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
         }
         else world.Enter(Book.Open(1), Book.Open(1).Beats[0], true);

@@ -46,6 +46,7 @@ internal static class Book
         () => new DeadCity(), () => new Walls(), () => new Petrol(), () => new Homecoming(), () => new BlindBirds(), () => new Tekelili(), () => new LastLook(),
     ];
     public static int Count => Parts.Length;
-    public static Chapter Open(int number) => Parts[number - 1]();
+    /// <summary>Number 0 is the <see cref="Yard"/>, which is not a part of the story.</summary>
+    public static Chapter Open(int number) => number == 0 ? new Yard() : Parts[number - 1]();
     public static IEnumerable<Chapter> All => Parts.Select(p => p());
 }

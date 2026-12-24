@@ -92,7 +92,7 @@ internal sealed class World
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Score = ("", 0);
-        Level = new(chapter.Places()); Level.Lay(this, now);
+        Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
     }
@@ -117,7 +117,7 @@ internal sealed class World
     {
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
-        Role.Tick(this, command); Level.Step();
+        Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
         Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
@@ -199,4 +199,8 @@ internal sealed class Settings
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
     public bool Upside { get; set; }
+    /// <summary>How much steps, wind and blows shake the view, from 0 to 1.</summary>
+    public float Shake { get; set; } = 1;
+    /// <summary>The height of the picture in radians, from .9 to 1.4.</summary>
+    public float Field { get; set; } = 1.15f;
 }

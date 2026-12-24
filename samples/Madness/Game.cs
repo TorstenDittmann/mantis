@@ -93,7 +93,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)
         {
-            _world.Level.Draw(scene); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
+            _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
             foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
         }
         _heaven.Finish(scene, _world, sight);
