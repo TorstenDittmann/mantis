@@ -80,6 +80,9 @@ internal sealed partial class Person : Being
     private Line? _says;
     /// <summary>Where his right or left hand is, for whatever he holds, or null as long as nobody has seen him.</summary>
     public Matrix4x4? Hand(float blend, bool right = true) { if (_body == null) return null; _body.Solve(blend); return _body.Hand(right) * _body.Place(At(blend), Heading(blend)); }
+    /// <summary>Keep both hands on something that moves, such as an oar. Say it every tick that he does. The function finds the left and the right place in the world between two ticks.</summary>
+    public void Hold(World world, Func<float, (Vector3 Left, Vector3 Right)> places) => (_places, _held) = (places, world.Tick);
+    private Func<float, (Vector3 Left, Vector3 Right)>? _places; private int _held;
     private void Embody(World world)
     {
         if (_body == null) return; if (world.Talk.Now is { } line && line.Who == Id) _says = line; else _says = null;
@@ -95,7 +98,7 @@ internal sealed partial class Person : Being
     {
         var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
         if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
-        _body.Draw(scene, _body.Place(at, Heading(sight.Blend)), sight.Blend, far, Id);
+        _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend)), sight.Blend, far, Id);
     }
 
     private bool _first = true;

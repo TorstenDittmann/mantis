@@ -17,10 +17,10 @@ internal sealed class Music
 
     public void Tick(World world, Phase phase, float life)
     {
-        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark") _over = true;
+        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark" || cue.Name == "blast" && cue.Who == "charge") _over = true;
         // The music of a fight needs somebody to fight. When the last one is gone it does not end with a chord, it is only not there any more.
         string theme = _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; _calm = !fights || theme == "shoggoth" || world.Beings.Exists(b => b.Foe && !b.Dead) ? 0 : _calm + 1;
-        bool plays = phase == Phase.Play && !_over && theme.Length > 0 && _calm < 90; if (plays && !_layers.ContainsKey(theme) && Takes.Get($"music_{theme}") is not null) _layers[theme] = Enumerable.Range(0, 3).Select(_ => (0f, 0f, _tick)).ToArray();
+        bool plays = phase == Phase.Play && !_over && !(theme == "shoggoth" && world.Beat.Name == "four") && theme.Length > 0 && _calm < 90; if (plays && !_layers.ContainsKey(theme) && Takes.Get($"music_{theme}") is not null) _layers[theme] = Enumerable.Range(0, 3).Select(_ => (0f, 0f, _tick)).ToArray();
         // Between two rounds of a quiet theme there is a round without it.
         foreach (var (name, layers) in _layers)
         {
@@ -37,6 +37,6 @@ internal sealed class Music
     public void Loops(AudioLoops loops)
     {
         foreach (var (name, layers) in _layers) for (int i = 0; i < 3; i++) if (layers[i].Level > .004f && loops.Count < AudioLoops.Limit - 1 && Takes.Get($"music_{name}", i) is { } clip)
-            loops.Add($"music-{name}-{i}", new(clip, Volume: (name == "fight" ? .5f : Loud) * layers[i].Level, Group: AudioGroup.Music) { StartOffset = (_tick - layers[i].Since) / 60f % clip.Duration, Priority = 11 });
+            loops.Add($"music-{name}-{i}", new(clip, Volume: (name == "fight" ? .5f : name == "shoggoth" ? .3f : Loud) * layers[i].Level, Group: AudioGroup.Music) { StartOffset = (_tick - layers[i].Since) / 60f % clip.Duration, Priority = 11 });
     }
 }

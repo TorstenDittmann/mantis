@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>Chapter 1, by Ice. The landing on Ross Island: boats between floes, orcas that hunt them, loads on ice that drifts away, and the dogs up the ice barrier.</summary>
 internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ross Island, Antarctica. 9 November 1930")
 {
-    public override Air Air => new() { SunHeight = 13, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = .15f };
+    public override Air Air => new() { SunHeight = 8, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = .15f };
 
     private static readonly Vector3 Sled = new(6, 0, -62), Top = new(0, South.Top, -432), Mast = new(6, South.Top, -452);
     private readonly Sea _sea = new(); private Cargo _cargo = null!; private Collapse _fall = null!; private float _mast = -1; private Whaleboat? _boat, _other; private Row? _row;
@@ -21,7 +21,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Top, 0, Camp, "south.done"),
     ];
 
-    public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier")];
+    public override string[] Packs => ["c01", Matter.Pack("pine"), Matter.Pack("paint"), Matter.Pack("canvas"), Matter.Pack("rope"), Matter.Pack("rust"), Matter.Pack("rubble"), Matter.Pack("glacier")];
     public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea, _cargo = new Cargo(_sea), _fall = new Collapse(), new Menagerie("dog")];
 
     public override void Set(World world)
@@ -41,8 +41,8 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         }
         if (_deep > 0) Deep(world);
         // Who does not row sits in the bow, or stands at the steering oar.
-        static void Ride(World world, Whaleboat boat, string who, float z, float turn) { if (world.Find<Person>(who) is not { } man) return; man.Feet = boat.Out(new(turn > 0 ? .18f : 0, -.12f, z)); man.Yaw = boat.Yaw; man.Act(turn > 0 ? "steer" : "sit"); }
-        static void Seat(World world, Whaleboat boat, int first) { for (int i = 0; i < 4; i++) if (world.Find<Person>($"sailor-{first + i}") is { } man && boat.Men[i]) { man.Feet = boat.Out(new(-Whaleboat.Side(i) * .28f, -.12f, Whaleboat.Thwarts[i])); man.Yaw = boat.Yaw + MathF.PI; man.Act("row"); } }
+        static void Ride(World world, Whaleboat boat, string who, float z, float turn) { if (world.Find<Person>(who) is not { } man) return; if (turn > 0) { BoatLook.Helm(world, boat, man); return; } man.Feet = boat.Out(new(0, -.12f, z)); man.Yaw = boat.Yaw; man.Act("sit"); }
+        static void Seat(World world, Whaleboat boat, int first) { for (int i = 0; i < 4; i++) if (world.Find<Person>($"sailor-{first + i}") is { } man && boat.Men[i]) BoatLook.Seat(world, boat, i, man); }
     }
 
     private Row Board(World w, Vector3 at, float yaw) { _boat ??= new("ours", _sea, w.Level.Rigid, at, yaw); for (int i = 0; i < 4; i++) _boat.Men[i] = true; _row = new(_boat, _sea); w.Be(_row, cut: true); if (w.Facts.Contains("south.flare") || !w.Arms.Has.Contains(Weapon.Flare)) w.Arms.Give(Weapon.Flare, 3); return _row; }
