@@ -142,15 +142,15 @@ internal sealed class Journey
     // ---- The end
 
     private int _writes;
-    /// <summary>Seconds since the last page was written to its end. The book has been on its way since then, and lies in the cold.</summary>
+    /// <summary>Seconds since the last page was written to its end.</summary>
     public float Gone(float blend) => Phase == Phase.Over ? Math.Max(0, (Age - 1 + blend - _writes) / 60) : 0;
     /// <summary>When a hand closes the book, in seconds after that, and when the game is over.</summary>
-    public const float Shuts = 11, Ends = Shuts + 12;
+    public const float Shuts = 9, Ends = Shuts + Desk.LampOut + 6;
     private void End(bool yes)
     {
         // A press lets the hand finish. Nothing can be pressed after that. A clap comes a moment after its cue, and so does the breath that puts out the lamp.
         if (Age < _writes) { if (yes && Age > Least) { Notes.Finish(); _writes = Age; } else if (Age > 60 && Age % 84 == 0) Say("write"); return; } int gone = Age - _writes, shut = gone - (int)(Shuts * 60);
-        if (gone == 150) Say("frost"); if (shut == 72) Say("shut"); if (shut == 228) Say("lamp-out"); if (shut == 432) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
+        if (shut == 72) Say("shut"); if (shut == (int)(Desk.LampOut * 60)) Say("lamp-out"); if (shut == (int)(Desk.LampOut * 60) + 130) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
     }
 
     /// <summary>What presses the buttons when the game plays by itself.</summary>
