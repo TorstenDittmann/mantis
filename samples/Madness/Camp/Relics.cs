@@ -40,4 +40,16 @@ internal static class Relics
         }
         return m;
     }
+
+    /// <summary>A saw for snow. The grip lies along X in the origin. The blade is bent from it toward -Z, where its teeth are, so that the wrist stays straight.</summary>
+    public static Maker SnowSaw()
+    {
+        var m = new Maker(); Vector3 wood = Maker.Tone(0x8a6238), steel = Maker.Tone(0x8d9296); const int teeth = 26;
+        Vector3 Blade(float u, float v, float y) { float back = .030f - .016f * u, front = -.044f + .010f * u, t = u * teeth, tooth = .011f * MathF.Abs(t - Floor(t) - .5f) * 2; if (u > .97f) front += (u - .97f) * 1.2f; float along = -.012f - u * .47f, across = float.Lerp(back, front - tooth, v); return new(-.052f + along * .80f + across * .60f, y + .0015f * Sin(u * 5), along * .60f - across * -.80f); }
+        m.Sheet(Finish.Steel, (u, v) => Blade(u, v, .0011f), new(.47f, .08f), teeth * 4, 3, steel).Sheet(Finish.Steel, (u, v) => Blade(1 - u, v, -.0011f), new(.47f, .08f), teeth * 4, 3, steel);
+        // The grip swells toward its end, and a cord goes round where the blade is let in.
+        m.Sheet(Finish.Timber, (u, v) => { var (sn, cs) = SinCos(u * Tau); float x = .078f - v * .150f, r = .0155f + .0035f * Sin(v * 9) + .004f * Exp(-Pow(v / .1f, 2)); if (v < .02f || v > .98f) r = .001f; return new(x, -sn * r, cs * r * 1.35f); }, new(.10f, .15f), 28, 50, wood);
+        for (int k = 0; k < 5; k++) for (int i = 0; i < 14; i++) { Vector3 P(int j) { var (sn, cs) = SinCos(j / 14f * Tau); return new(-.046f - k * .0042f, sn * .0195f, cs * .0255f); } m.Beam(Finish.Rope, P(i), P(i + 1), .0044f, .0044f, Maker.Tone(0xa8936c)); }
+        return m;
+    }
 }
