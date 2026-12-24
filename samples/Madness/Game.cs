@@ -96,7 +96,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             _world.Level.Draw(scene); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
             foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
         }
-        _heaven.Finish(scene, _world, sight);
+        _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
         float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Page or Phase.Over => 1, Phase.Title => .35f, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _world, _journey, dark);
         Studio.Count(scene); return scene;

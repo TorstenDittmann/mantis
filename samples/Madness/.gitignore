@@ -2,3 +2,5 @@
 Art/prepare.json
 Assets/
 *.generated.*
+Art/carvings/sheets.glb
+*.stamp

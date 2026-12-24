@@ -1,0 +1,58 @@
+{
+  "make": {
+    "carvings/sheets.glb": "carvings/carve.cs"
+  },
+  "scenes": {
+    "carving_sheets": "carvings/sheets.glb"
+  },
+  "textures": {
+    "formats": [
+      "bc"
+    ],
+    "anisotropy": 8
+  },
+  "globals": {
+    "lampone": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "lamptwo": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaces": {
+    "carving_band": {
+      "source": "carvings/band.glsl",
+      "parameters": {
+        "course": [
+          0,
+          0,
+          8,
+          1
+        ],
+        "finish": [
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "textures": {
+        "cutface": "2d",
+        "cutdeep": "2d",
+        "rockhue": "color",
+        "rockgrit": "2d"
+      }
+    }
+  },
+  "packs": {
+    "carvings": [
+      "carving_"
+    ]
+  }
+}
