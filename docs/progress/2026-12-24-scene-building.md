@@ -8,6 +8,7 @@ A web game builds its scene on the page's only thread. A profile of the ahead-of
 - **Triangle order.** Meshes over a certain size are sorted so that triangles share vertices. Buildings are separate quads and have nothing to share. One pass now finds that out and skips the sort.
 - **Lookups with tuples as keys.** An ahead-of-time build has no compiled equality for a tuple such as `(int, int)`, so each lookup ran in the interpreter. Terrain paths, rivers and the models of The Bridge Wakes now use one number as the key. `MONO_LOG_MASK=aot` with `MONO_LOG_LEVEL=debug` in the page's environment prints every method without compiled code.
 - **Rain.** `SkyTables` built new tables in the frame where the haze reached a new level, at 80 ms each on this machine. It now works ahead for the haze as it did for the sun's height. A front of 20 seconds waits for none.
+- **Days that jump.** In Ridgeway the clock stands still for about seven frames and then jumps a day. The tables were prepared only while the clock moved, and the moon lands up to ten degrees further each day, so the year built tables within a frame 232 times. The preparation now goes on while the clock stands still, and the moon's glow fades out while the sun climbs from 4 to 10 degrees, where it adds less than about 1%. Its disc stays. The year now waits for no table after the first frame. The longest time to prepare a frame fell from 62 to 27 ms in autumn and from 96 to 57 ms in winter, on this machine with a software renderer.
 
 | Longest block of the page, Chromium with software WebGPU | Before | Now |
 | --- | ---: | ---: |
@@ -19,7 +20,10 @@ A web game builds its scene on the page's only thread. A profile of the ahead-of
 ```sh
 dotnet test tests/Mantis.Tests -c Release
 dotnet run tests/bridge-wakes.cs
+dotnet run tests/daynight-smoke.cs
 dotnet run tools/roadmap.cs -- --check
 ```
+
+The [stalls on the Windows laptop](../hardware/windows-webgpu-2026-12-24.md) of 1,465 ms in Ridgeway and 511 ms in Undercroft fall where these games build new shaders, at ticks 1370 and 420. [Loading in the browser](2026-12-24-web-loading.md) prepares them behind the loading bar. `mantis benchmark` skips that preparation, so it still shows them.
 
 **Remaining, in order of effect for the Wilderness.** Terrain noise takes 1.1 s, PNG images inside glTF files 1.0 s and JPEG 0.8 s. Preparing the images like other textures, with `mantis prepare`, would remove the last two. A scene could also be built in pieces, so that the loading bar keeps moving. Nothing was timed on a real machine yet.
