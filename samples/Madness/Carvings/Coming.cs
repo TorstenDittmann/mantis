@@ -299,7 +299,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
         {
             var whole = Matrix4x4.CreateTranslation(O); scene.Batches.Add(Living.Vault(sight.Eye, 1, true)); scene.Batches.Add(Living.Bed(Floor, [new(whole, Vector4.One)], "coming-bed")); scene.Batches.Add(Living.Bed(_cliffs ??= Cliffs(), [new(whole, Vector4.One)], "coming-cliffs") with { Passes = RenderPass.Both }); var at = O + Vector3.Lerp(_before, _at, blend); var size = Vector3.Lerp(_was, _size, blend);
             // Light falls through the water from one side.
-            sight.Lights.Add(LocalLight.Spot(O + new Vector3(-34, 44, 14), new Vector3(.66f, 1, .84f) * 2.4f, 170, Vector3.Normalize(new(34, -44, -36)), .55f, .85f, shadows: true) with { Falloff = 0, Scatter = .25f }); sight.Lights.Add(LocalLight.Point(O + new Vector3(22, 6, 2), new Vector3(1, .62f, .30f) * 60, 40)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, 12, -62), new Vector3(.30f, .75f, .62f) * 160, 50));
+            sight.Lights.Add(LocalLight.Spot(O + new Vector3(-34, 44, 14), new Vector3(.66f, 1, .84f) * 2.4f, 170, Vector3.Normalize(new(34, -44, -36)), .55f, .85f, shadows: true) with { Falloff = 0, Scatter = .25f, Near = 14 }); sight.Lights.Add(LocalLight.Point(O + new Vector3(22, 6, 2), new Vector3(1, .62f, .30f) * 60, 40)); sight.Lights.Add(LocalLight.Point(O + new Vector3(0, 12, -62), new Vector3(.30f, .75f, .62f) * 160, 50));
             if (Stage == 3 && since > Quake + 30)
             {
                 // It stands over the one who made it, on all its arms.
@@ -307,7 +307,7 @@ internal sealed class Coming(Vector3 origin) : History(origin)
                 if (since > Drop + 50) { float open = Math.Clamp((since - Drop - 50) / 20, 0, 1); var way = Vector3.Normalize(new(-1, 0, -1.4f)); _flesh.Eye(O + _under + new Vector3(0, .5f, 0) + way * 3.7f, -way, .85f * (.5f + .5f * open), open, 1.2f, 4); }
             }
             else _flesh.Mound(at, size, time / 60, 2);
-            _flesh.Draw(scene, 1, "coming-matter");
+            _flesh.Young(scene, "coming-matter");
             var eye = sight.Eye; void Kin(object of, Vector3 feet, float yaw, string? act, Vector3 look) { var figure = Figure(of); figure.Move(Clock, O + feet, yaw, act, O + look, O + look); figure.Draw(scene, eye, blend, 1, "coming-kin", 0, 11); }
             if (Stage == 1) { if (_lesson == 2) stars.Add(new(Matrix4x4.CreateScale(2.6f, 2.6f, 1) * Matrix4x4.CreateRotationX(-MathF.PI / 2) * Matrix4x4.CreateTranslation(O + Yonder), Vector4.One)); for (int i = 0; i < Landed; i++) { var (s, c) = SinCos(i * .5 + 1.8); var feet = new Vector3(s * 13, 0, -9 - c * 13); Kin((1, i), feet, i * .5f + 1.8f + MathF.PI, i % 3 == 0 ? "pipe" : "listen", _at + new Vector3(0, 2, 0)); } }
             for (int i = 0; i < _jobs.Count; i++)

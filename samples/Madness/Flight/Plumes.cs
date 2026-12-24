@@ -15,12 +15,13 @@ internal sealed class Plumes
     /// <param name="Width">Metres across when it is fresh. It spreads to three times that.</param>
     /// <param name="Life">Seconds until it is gone.</param>
     /// <param name="Round">Metres from the middle at which it circles while it rises, or zero.</param>
+    /// <param name="Thick">How dense it is. Dense snow is grey against the sky.</param>
     /// <param name="Strong">How much there is, from 0 to 1, for the tick at which it left the ground.</param>
-    internal readonly record struct Banner(Vector3 From, Vector3 Way, float Width, float Life, int Puffs = 24, float Round = 0, Func<int, float>? Strong = null);
+    internal readonly record struct Banner(Vector3 From, Vector3 Way, float Width, float Life, int Puffs = 24, float Round = 0, Func<int, float>? Strong = null, float Thick = 1);
     public List<Banner> Banners { get; } = [];
 
     private const int Wisps = 90; private const float Reach = 170;
-    private readonly PuffField _far = new(700, new() { Erosion = .75f, Translucency = .8f, Billows = 2.5f }), _near = new(Wisps, new() { Erosion = .9f, Translucency = .8f, Billows = 3 });
+    private readonly PuffField _far = new(1500, new() { Erosion = .75f, Translucency = .8f, Billows = 2.5f }), _near = new(Wisps, new() { Erosion = .9f, Translucency = .8f, Billows = 3 });
     private readonly Vector3[] _at = new Vector3[Wisps], _was = new Vector3[Wisps], _wind = new Vector3[Wisps]; private bool _begun;
     private static float Hash(int i, int k) { uint h = (uint)(i * 374761393 + k * 668265263); h = (h ^ h >> 13) * 1274126177; return (h ^ h >> 16) / 4294967295f; }
 
@@ -54,8 +55,8 @@ internal sealed class Plumes
                 int id = first - k; float born = id * every, age = time - born, share = age / b.Life; if (share is < 0 or > 1) continue; float a = Hash(id, number), c = Hash(id, number + 50), d = Hash(id, number + 90), much = b.Strong?.Invoke((int)(born * 60)) ?? 1; if (much < .03f) continue;
                 var at = b.From + b.Way * age + new Vector3(a - .5f, (c - .5f) * .6f, d - .5f) * b.Width * (1 + share);
                 if (b.Round > 0) { float turn = a * MathF.Tau + age * .16f, r = b.Round * (.6f + .5f * c); at = b.From + b.Way * age + new Vector3(MathF.Cos(turn) * r, 0, MathF.Sin(turn) * r); if (ground != null) at.Y = MathF.Max(at.Y, ground.Height(at.X, at.Z) + b.Width * .3f); }
-                float size = b.Width * (.6f + 1.6f * MathF.Sqrt(share)) * (.8f + .5f * d), cover = much * .42f * MathF.Min(1, share * 9) * (1 - share) * Math.Clamp((Vector3.Distance(at, eye) - size * .6f) / size, 0, 1); if (cover < .01f) continue;
-                _far.Add(new(at, size, new(.88f, .91f, .97f), MathF.Min(1, cover), c, Wear: .25f + .5f * share, Start: now - age, Height: size * .62f));
+                float size = b.Width * (.6f + 1.6f * MathF.Sqrt(share)) * (.8f + .5f * d), cover = much * .42f * b.Thick * MathF.Min(1, share * 9) * (1 - share) * Math.Clamp((Vector3.Distance(at, eye) - size * .6f) / size, 0, 1); if (cover < .01f) continue;
+                _far.Add(new(at, size, Vector3.Lerp(new(.88f, .91f, .97f), new(.52f, .57f, .66f), Math.Clamp(b.Thick - 1, 0, 1)), MathF.Min(1, cover), c, Wear: .25f + .5f * share, Start: now - age, Height: size * .62f));
             }
         }
         _far.Draw(scene); _near.Draw(scene);
