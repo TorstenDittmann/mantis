@@ -32,6 +32,18 @@ Publish the contents of `build/` at the site root over HTTPS. Serve `.wasm` as `
 
 The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](../samples/Spanbreaker) and all five WebGPU scenes, and adds pause and readiness hooks to the generated scene players. Oathbreaker and Spanbreaker use their own release pages, `--games` builds only those two and `--films` only the scenes. Oathbreaker prepares its shaders first, which needs glslangValidator and naga. The games are compiled ahead of time, which needs the .NET `wasm-tools` workload. Keep `static/public/` and `build/` out of Git. The gallery uses the definitions in [scenes.ts](src/lib/scenes.ts) to link to the prerendered scene pages. Each scene opens a single same-origin player.
 
+## Deploy with orch
+
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. `orch deploy` uploads whatever is in `build/`, so generate the full site first. Then run these commands in `website/` with the orch CLI and the Pkl version it asks for. The deploy goes to your current orch target. Use `--target NAME` to pick another.
+
+```sh
+orch validate
+orch plan
+orch deploy --wait
+```
+
+The site is served at the domain in `orch.pkl`, which must point at the cluster's ingress nodes. orch handles HTTPS and compression. `orch app history mantis-site` lists the deployed revisions and `orch rollback mantis-site REVISION` returns to one.
+
 ## The Bridge Wakes
 
 Run these commands from the repository root with the wasm-tools workload, Bun and .NET 11 installed. The streaming export stages a new player in `artifacts` and keeps the previous site player there when replacing it.
