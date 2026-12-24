@@ -1,0 +1,11 @@
+{
+  "scenes": { "deep_surfaces": "deep/surfaces.gltf" },
+  "surfaces": {
+    "deep_stone": {
+      "source": "deep/stone.glsl",
+      "parameters": { "look": [0.2, 0.3, 0.6, 0], "grain": [2.4, 1, 0.3, 0] },
+      "textures": { "stone": "color", "stonedata": "2d", "over": "color", "overdata": "2d" }
+    }
+  },
+  "packs": { "deep": ["deep_"] }
+}
