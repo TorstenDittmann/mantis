@@ -30,7 +30,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
     /// <summary>The load moved by itself.</summary>
     public bool Moved { get; private set; }
 
-    private readonly List<Stray> _strays = []; private readonly List<Vector3> _ice = []; private Vector3 _at, _before; private float _heading, _was, _swing, _whole, _ride; private int _next, _wave, _voice, _tie, _down, _sat, _stuck, _pace; private Vector3 _flare; private int _burns; private Being[] _men = [];
+    private readonly List<Stray> _strays = []; private readonly List<Vector3> _ice = []; private Vector3 _at, _before; private float _heading, _was, _swing, _whole, _ride; private Vector3 _left; private int _next, _wave, _voice, _tie, _down, _sat, _stuck, _pace; private Vector3 _flare; private int _burns; private Being[] _men = [];
     private static readonly float[] Waves = [.16f, .36f, .60f, .80f];
 
     private float Left() { float sum = 0; var from = _at; for (int i = _next; i < way.Length; i++) { sum += Flat(way[i] - from); from = way[i]; } return sum; }
@@ -39,7 +39,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
 
     public override void Begin(World world)
     {
-        _at = _before = world.Level.Floor(world.Hero.Feet); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = _heading; world.Hero.Yaw = _heading; _whole = Left(); _at = _before = world.Level.Floor(_at + Scale(Ahead, 1.9f), 3, 8); _ride = _at.Y; world.Hero.Eye = _at - Scale(Ahead, 1.9f) + new Vector3(0, 1.72f, 0); world.Find<OldOne>("load")?.Put(Load - new Vector3(0, .06f, 0), _heading);
+        _at = _before = world.Level.Floor(world.Hero.Feet); _heading = MathF.Atan2(way[0].X - _at.X, -(way[0].Z - _at.Z)); _was = _heading; world.Hero.Yaw = _heading; _whole = Left(); _at = _before = _left = world.Level.Floor(_at + Scale(Ahead, 1.9f), 3, 8); _ride = _at.Y; world.Hero.Eye = _at - Scale(Ahead, 1.9f) + new Vector3(0, 1.72f, 0); world.Find<OldOne>("load")?.Put(Load - new Vector3(0, .06f, 0), _heading);
         // Hard ridges of ice lie across the straight way, a little to one side each time.
         var from = _at; int n = 0; foreach (var to in way) { var step = to - from; float far = Flat(step); var side = new Vector3(-step.Z / far, 0, step.X / far); if (n > 0 && n < way.Length - 1) foreach (float t in (ReadOnlySpan<float>)[.3f, .8f]) { float off = ((n * 7 + (t > .5f ? 3 : 0)) % 5 - 2) * .75f; var at = world.Level.Floor(from + Scale(step, t) + Scale(side, off), 4, 8); _ice.Add(at); } from = to; n++; }
         foreach (var at in _ice) world.Level.Solid([RigidShape.Sphere(1.0f)], at - new Vector3(0, .55f, 0), null, Stuff.Ice);
@@ -70,7 +70,7 @@ internal sealed class LastLoad(Vector3[] way) : Role
             // Out of a turn it leans, and beyond half a radian it goes over.
             float lean = -_was * Speed * .13f + Shift * .13f; _swing += ((lean - Lean) * 22 - _swing * 4.2f) * dt; Lean += _swing * dt; if (MathF.Abs(Lean) > .52f) { _down = 150; Lash -= .3f; world.Say("slam", _at, Vector3.UnitY, 1, "sledge", "snow"); world.Say("tumble", _at, Vector3.UnitY, 1, "sledge", "wood"); }
             // Tie it down again: that needs both hands and a sledge that stands.
-            bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { if (++_tie % 24 == 0) world.Say("rope", Load, Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load, Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
+            bool can = Speed < .35f && (Shift != 0 || Lash < .95f) && Near(world, 4) == null; if (can && holds) { double off = _heading - hero.Yaw; off -= Math.Round(off / Math.Tau) * Math.Tau; hero.Yaw += off * .06; hero.Pitch += (-.40 - hero.Pitch) * .06; if (++_tie % 24 == 0) world.Say("rope", Load, Vector3.UnitY, 1, "hero", "rope"); if (_tie > 130) { (_tie, Shift) = (0, 0); Lash = MathF.Min(1, Lash + .45f); world.Say("knot", Load, Vector3.UnitY, 1, "hero", "rope"); } } else _tie = Math.Max(0, _tie - 2);
             if (!can && pressed && _voice == 0) { _voice = 80; Frighten(world, hero.Eye, Shout, false); world.Say("shout", hero.Eye, hero.Forward, 1, "hero"); hero.Noise = 20; }
         }
         if ((command.Pressed & PlayerButtons.Fire) != 0 && Flares > 0 && _burns < 60 * 10) { Flares--; _threw = 0; _burns = 60 * 14; var to = _at + Scale(hero.Forward with { Y = 0 }, 11); _flare = world.Level.Floor(to, 4, 10); world.Say("shot", hero.Eye, hero.Forward, 1, "hero", "flare"); world.Say("land-flare", _flare); }
@@ -78,7 +78,8 @@ internal sealed class LastLoad(Vector3[] way) : Role
 
         _before = _at; var step = Scale(Ahead, Speed * dt); var next = world.Level.Floor(_at + step, 3, 8);
         foreach (var ice in _ice) { var off = next + Scale(Ahead, 1.4f) - ice; if (Flat(off) < 1.05f && Speed > 1.6f && _stuck == 0) { float side = off.X * -Ahead.Z + off.Z * Ahead.X; _stuck = 50; _swing += (side > 0 ? 1 : -1) * (.5f + Speed * .32f); Lash -= .025f * Speed; Speed *= .45f; world.Say("slam", ice, Vector3.UnitY, .6f, "sledge", "ice"); } }
-        if (_stuck > 0) _stuck--; _at = next; if (Speed > .4f && ++_pace % 22 == 0) world.Say("slide", _at, Ahead, Speed / 5, "sledge", "snow");
+        // Both runners cut the snow behind the men.
+        if (_stuck > 0) _stuck--; _at = next; if (_down == 0 && Flat(_at - _left) > .45f) { var side = new Vector3(-Ahead.Z, 0, Ahead.X); foreach (float x in (ReadOnlySpan<float>)[-.55f, .55f]) { var from = _left + Scale(side, x); world.Say("print", from, _at + Scale(side, x) - from, 1, "sledge", "runner"); } _left = _at; } if (Speed > .4f && ++_pace % 22 == 0) world.Say("slide", _at, Ahead, Speed / 5, "sledge", "snow");
         while (_next < way.Length && (Flat(way[_next] - _at) < (_next + 1 < way.Length ? 5 : 4) || _next + 1 < way.Length && Flat(way[_next + 1] - _at) < Flat(way[_next + 1] - way[_next]))) _next++;
         Pack(world); Team(world); if (world.Find<OldOne>("load") is { } old) old.Put(Load + Scale(Ahead, -.2f) - new Vector3(0, .06f, 0), _heading);
 
@@ -164,8 +165,39 @@ internal sealed class LastLoad(Vector3[] way) : Role
             _sledge = m.Done(false);
         }
         var at = Vector3.Lerp(_before, _at, sight.Blend); var pose = Matrix4x4.CreateRotationZ(-Lean) * Matrix4x4.CreateRotationY(-_heading) * Matrix4x4.CreateTranslation(at); foreach (var (finish, mesh) in _sledge) scene.Batches.Add(new(mesh, [new(pose, Vector4.One)]) { Id = $"haul-{finish}" });
-        foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateScale(1, .8f, 1) * Matrix4x4.CreateTranslation(ice - new Vector3(0, .4f, 0)), new(.6f, .75f, .85f, 1))]) { Id = "haul-ice" });
+        foreach (var ice in _ice) scene.Batches.Add(new(Hump, [new(Matrix4x4.CreateRotationY(ice.X * 1.7f + ice.Z) * Matrix4x4.CreateTranslation(ice), Vector4.One)]) { Id = "haul-ice", StaticTransforms = true });
+        Ropes(scene, world, pose, sight);
         world.Hero.Limbs.Draw(scene, world, sight); if (_burns > 0) sight.Lights.Add(LocalLight.Point(_flare + new Vector3(0, .5f, 0), new Vector3(1, .2f, .08f) * 60, 22, shadows: true));
     }
-    private static readonly Mesh Hump = new(Solid.Sphere(1, 20, 12).Mesh.Vertices, Solid.Sphere(1, 20, 12).Mesh.Indices) { Material = new PbrMaterial(Vector4.One, 0, .35f) };
+    // Two ropes over the load. One hangs loose when the load has moved, and lies in the hands of whoever ties it.
+    private void Ropes(Scene scene, World world, Matrix4x4 pose, in Sight sight)
+    {
+        bool loose = Shift != 0 || Lash < .95f;
+        foreach (float z in (ReadOnlySpan<float>)[-.55f, .62f])
+        {
+            var points = new Vector3[13]; bool slack = loose && z > 0; for (int i = 0; i < points.Length; i++) { var (s, c) = MathF.SinCos(MathF.PI * i / 12); float sag = slack ? .10f * MathF.Sin(i * 1.3f) : 0; points[i] = Vector3.Transform(new(-.62f * c, .46f + (1 - MathF.Pow(MathF.Abs(c), 1.35f)) * High(z) - (slack ? .25f * s : 0), z + sag), pose); }
+            if (slack && _tie > 6) { var limbs = world.Hero.Limbs; points = [points[0], points[1], Vector3.Transform(Vector3.Zero, limbs.Hand(world, true, sight)), Vector3.Transform(Vector3.Zero, limbs.Hand(world, false, sight)), points[^2], points[^1]]; }
+            Toys.Rope(scene, points);
+        }
+        // And one from the bow to the hips of each man.
+        for (int i = 0; i < _men.Length; i++) { float x = i % 2 == 0 ? -.6f : .6f, far = -5.1f - i / 2 * 1.9f; Vector3 T(float t) => Vector3.Transform(new(float.Lerp(x * .75f, x, t), float.Lerp(.46f, 1.02f, t) - (Speed > .5f ? .05f : .22f) * MathF.Sin(t * MathF.PI), float.Lerp(-2.25f, far, t)), pose); Toys.Rope(scene, T(0), T(.2f), T(.4f), T(.6f), T(.8f), T(1)); }
+        static float High(float z) => z < 0 ? .90f : .76f;
+    }
+
+    private static Mesh Hump => field ??= Ridge();
+    // Plates of hard ice that the pressure has pushed up, with snow in their lee.
+    private static Mesh Ridge()
+    {
+        var points = new List<Vertex>(); var order = new List<uint>(); float H(int a, int b) => Maker.Hash(a * 17 + 5, b * 7 + 3);
+        for (int n = 0; n < 9; n++)
+        {
+            int sides = 5 + n % 3; float wide = .34f + .34f * H(n, 1), thick = .055f + .05f * H(n, 2), round = n / 9f * MathF.Tau; var at = new Vector3(MathF.Cos(round) * .45f * H(n, 3), .02f + .16f * H(n, 4), MathF.Sin(round) * .85f * (.3f + .7f * H(n, 5)));
+            var turn = Matrix4x4.CreateFromYawPitchRoll(H(n, 6) * 6, (H(n, 7) - .5f) * .9f, .25f + .6f * H(n, 8)) * Matrix4x4.CreateTranslation(at); var rim = Enumerable.Range(0, sides).Select(i => { float a = (i + .55f * (H(n * 11 + i, 9) - .5f)) / sides * MathF.Tau, r = wide * (.72f + .4f * H(n * 13 + i, 10)); return new Vector2(MathF.Cos(a) * r, MathF.Sin(a) * r); }).ToArray();
+            Vector3 P(int i, float inner, float y) => Vector3.Transform(new Vector3(rim[i % sides].X * inner, y, rim[i % sides].Y * inner), turn); void Face(params Vector3[] c) { uint f = (uint)points.Count; var normal = Vector3.Normalize(Vector3.Cross(c[1] - c[0], c[2] - c[0])); foreach (var p in c) points.Add(new(p, normal, Vector4.One, default)); for (uint k = 1; k + 1 < c.Length; k++) order.AddRange([f, f + k, f + k + 1]); }
+            // Below, side, a broken edge, and the top.
+            for (int i = 0; i < sides; i++) { Face(P(i, 1, -thick), P(i, 1.04f, thick * .5f), P(i + 1, 1.04f, thick * .5f), P(i + 1, 1, -thick)); Face(P(i, 1.04f, thick * .5f), P(i, .93f, thick), P(i + 1, .93f, thick), P(i + 1, 1.04f, thick * .5f)); }
+            Face([.. Enumerable.Range(0, sides).Reverse().Select(i => P(i, .93f, thick))]);
+        }
+        return Matter.Dress(new(points.ToArray(), order.ToArray()), Matter.Of("glacier", new(0, .4f, .5f) { Snow = .75f, Hard = .5f, Uneven = 1 }));
+    }
 }

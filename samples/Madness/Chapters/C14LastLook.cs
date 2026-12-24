@@ -12,7 +12,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     // The rim of the tower lies 250 m before the plane, which stands where it stood in chapter 8. South is ahead, and there is the pass.
     private static readonly Vector3 Middle = new(Range.Landing.X + 14, Range.Plateau + 50, Range.Landing.Z - 250), Rim = new(0, 0, 0), Plane = new(-14, 9, 250), Gap = Range.Gap - Middle, Rampart = new(16, 0, 155);
     private readonly Cyclopean _walls = new(); private float? _mist;
-    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("letter", new(0, 0, 0), 0, Letter, "last.told")];
+    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
     public override Place[] Places() => [_walls, new Rough((world, level) => Lay(level)), new Parked(new(Plane.X, Plane.Z)), new Megalopolis(Middle, new(-110, -90, 110, 330)), new Mountains(Middle, new(-300, -240, 300, 460)), new Mouths(Middle), new Follower(() => _mist)];
     private void Lay(Level level)
     {
@@ -61,7 +61,22 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     {
         foreach (var wait in Flights.Home(w, Plane, Gap)) yield return wait; w.Rest(); yield return w.Hush();
     }
-    private static IEnumerable<Func<bool>> Letter(World w) { w.Be(new Look(_ => new(0, 900, 0)), cut: true); w.Play("departure", .6f); w.Speak(Lines14.Warning, Lines14.Sail, Lines14.Mother, Lines14.Danforth, Lines14.End); yield return w.Hush(); yield return w.After(2); }
+    // Behind the pass it is quiet, and he says what he saw, a few words at a time. Whoever turns round sees an evening.
+    private static IEnumerable<Func<bool>> After(World w)
+    {
+        w.Blow(w.Air with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
+        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise)])
+        {
+            silence = (int)(wait * 60); yield return () =>
+            {
+                if (!looked && w.Talk.Now == null && Vector3.Dot(w.Hero.Forward, Vector3.Transform(-Vector3.UnitZ, fly.Plane.Turn)) < -.35f) { looked = true; w.Speak(Lines14.Dont); }
+                return w.Talk.Now == null && --silence <= 0;
+            };
+            w.Speak(line); yield return w.Hush();
+        }
+        // The engines stop with the picture. What he says last is said in the dark.
+        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
+    }
 }
 
 /// <summary>The mist that came up the ramp and follows whoever leaves. It fills the street from wall to wall, and nothing can be seen in it.</summary>

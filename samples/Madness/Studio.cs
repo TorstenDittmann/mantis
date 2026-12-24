@@ -7,7 +7,7 @@ namespace MantisProject;
 
 /// <summary>
 /// Switches for people who build the game. They change nothing unless they are set.
-///   MAD_STAGE=camp                start in a chapter, by its name or number. "camp:graves" starts at a beat of it
+///   MAD_STAGE=camp                start in a chapter, by its name or number. "camp:graves" starts at a beat of it, and "end" at the last page
 ///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
 ///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick

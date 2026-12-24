@@ -39,6 +39,7 @@
         "marks": "2d"
       }
     },
+    "story_photo": { "source": "story/photo.glsl", "parameters": { "tone": [0, 0, 0, 0] }, "textures": { "plate": "color" } },
     "story_leather": { "source": "story/leather.glsl", "parameters": { "lies": [0, 0, 0, 1] } }
   },
   "licenses": {

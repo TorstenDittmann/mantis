@@ -48,7 +48,7 @@ void surface(inout Surface s, SurfaceInput i) {
     if (arm) {
         // The skin of an arm is drawn tight over the cords. It has folds across it, and vessels run along it.
         float on = i.data.z + i.uv.x * i.data.y; vec2 at = vec2(i.uv.y * 4., on * 2.6); float run = max(vessels(at + 3., .12), .6 * vessels(at * 2.7, .14)), fold = noise2(vec2(on * 26. + noise2(at * 3.) * 3., i.uv.y * 9.));
-        s.baseColor = mix(s.baseColor * (.4 + .6 * fold), mix(vec3(.38), tint, .28) * vec3(.22, .26, .24), .25 + .45 * rim) * crease + s.baseColor * inside; s.baseColor = mix(s.baseColor, vec3(.045, .010, .012), run * .55 * crease); s.metallic = mix(s.metallic, .28, crease); s.roughness = mix(s.roughness, .20 + .16 * fold, crease);
+        s.baseColor = mix(s.baseColor * (.4 + .6 * fold), mix(vec3(.38), tint, .28) * vec3(.22, .26, .24), .25 + .45 * rim) * crease + s.baseColor * inside; s.baseColor = mix(s.baseColor, vec3(.045, .010, .012), run * .55 * crease) * .5; s.metallic = mix(s.metallic, .28, crease); s.roughness = mix(s.roughness, .20 + .16 * fold, crease);
         glow += green * look.y * crease * .010 * smoothstep(.55, .8, noise2(at * 1.3 + 9.)) * (1. - run);
         // Bubbles run along inside it, from the body to the tip, and press against the skin.
         for (int k = 0; k < 2; k++) {
@@ -100,5 +100,7 @@ void surface(inout Surface s, SurfaceInput i) {
             vec3 out2 = normalize(u * at.x + w * at.y); s.normal = normalize(s.normal + lip * (1. - hole) * out2 * .3 * gape * sign(bite - 1.2) + u * (fold - .5) * lip * .7 * (1. - hole) - hole * (1. - tooth) * out2 * 1.2 + tooth * (u * (fract(part) - .5) * 1.1)); s.occlusion = mix(s.occlusion, mix(.25, .9, tooth), hole); wave *= 1. - hole;
         }
     }
+    // Slip.w = 1 is for flesh out in the open: solid before any light, and black.
+    s.alpha = mix(s.alpha, 1., slip.w); s.baseColor *= mix(1., .16, slip.w);
     s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
 }

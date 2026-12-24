@@ -122,8 +122,10 @@ internal sealed class Heaven
         var from = Lamp(world, sight); var way = Beam(world, sight); var side = Right(sight); var up = Vector3.Cross(side, way); float sum = 0;
         for (int k = 0; k < 5; k++)
         {
-            var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); if (!world.Level.Rigid.CastRay(from, from + ray * 30, out var hit)) continue;
-            float far = MathF.Max(.4f, hit.Fraction * 30), aim = .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
+            var ray = Vector3.Normalize(way + (k == 1 ? side : k == 2 ? -side : k == 3 ? up : k == 4 ? -up : Vector3.Zero) * .16f); bool wall = world.Level.Rigid.CastRay(from, from + ray * 30, out var hit); float reach = wall ? hit.Fraction * 30 : 30, aim = wall ? .35f + .65f * MathF.Abs(Vector3.Dot(hit.Normal, ray)) : 0;
+            // Somebody who stands in the beam blinds as much as a wall does, and a white bird more.
+            foreach (var being in world.Beings) if (being is not (Shed or Shoggoth) && Vector3.DistanceSquared(being.Feet, from) < 100 && being.Meets(from, ray, reach, .05f, out float along, out _)) (reach, aim) = (along, being is Penguin ? 1.0f : .55f);
+            if (aim == 0) continue; float far = MathF.Max(.4f, reach); sum += (k == 0 ? 520 : 260) * aim * .3f / MathF.PI / (far * far);
         }
         return sum / 5;
     }

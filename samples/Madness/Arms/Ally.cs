@@ -41,7 +41,8 @@ internal sealed class Ally(Being me, Weapon weapon, int rounds)
         if (Doing == "load") { if (Since % 26 == 0) world.Say("round", me.Head, who: me.Id, what: Weapon.Id); if (Since == 1) world.Say("load", me.Head, who: me.Id, what: Weapon.Id); if (Since > Weapon.Load * 75) { int more = Math.Min(Weapon.Holds - In, Spare); In += more; Spare -= more; Do("ready"); } }
         if (Doing == "aim" && foe != null && Since > (Weapon == Weapon.Rifle ? 100 : 62)) Shoot(world, foe, near);
         // Away from whoever comes close, and never far from the others.
-        _body ??= new(world.Level.Rigid, me.Feet + new Vector3(0, .02f, 0), Hero.Body); var way = Vector3.Zero; if (foe != null && near < 5) { way = me.Feet - foe.Feet; way.Y = 0; way = Scale(way, 1 / MathF.Max(.1f, near)); }
+        // He has walked on since the last fight, so his body is not where it was.
+        if (_body != null && Length(_body.Feet - me.Feet) > .6f) _body = null; _body ??= new(world.Level.Rigid, me.Feet + new Vector3(0, .02f, 0), Hero.Body); var way = Vector3.Zero; if (foe != null && near < 5) { way = me.Feet - foe.Feet; way.Y = 0; way = Scale(way, 1 / MathF.Max(.1f, near)); }
         var home = Post ?? (world.Hero.Feet, 5); var back = home.At - me.Feet; back.Y = 0; float off = Length(back); if (off > home.Reach) way += Scale(back, 1.2f / off); float n = Length(way); if (n > 1) way = Scale(way, 1 / n);
         var side = me.Feet - world.Hero.Feet; side.Y = 0; float close = Length(side); if (close is < 1.1f and > .01f) way += Scale(side, .8f / close); var before = _body.Feet; _body.Move(new(new(way.X * 1.7f, way.Z * 1.7f))); var moved = _body.Feet - before; moved.Y = 0; me.Step(_body.Feet, Length(moved) / World.Dt); return true;
     }
