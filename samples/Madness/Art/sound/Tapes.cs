@@ -57,6 +57,10 @@ static class Tapes
     public static double[] Stack(params (double[] X, double Gain, double At)[] layers) { var y = Dsp.New(layers.Max(l => l.At + (double)l.X.Length / Dsp.Rate)); foreach (var l in layers) y.Mix(l.X, l.At, l.Gain); return y; }
     /// <summary>Bring the loudest tenth of a second to a level, so that layers can be weighed against each other.</summary>
     public static double[] Even(this double[] x, double db = 0, double window = .08) { double l = x.Loudest(window); return l > 0 ? x.Scale(Dsp.Db(db) / l) : x; }
+    /// <summary>Begin where it strikes, not where the tape was cut.</summary>
+    public static double[] Strike(this double[] x, double part = .3) { double top = x.Peak() * part; int i = 0; while (i < x.Length && Abs(x[i]) < top) i++; return x[Max(0, i - Dsp.Rate / 250)..].Fade(.002, 0); }
+    /// <summary>Parts that each have a gain and a beginning. None of them is cut off at its end.</summary>
+    public static double[] Rows(double seconds, params (double[] X, double Gain, double At)[] parts) { var y = Dsp.New(seconds); foreach (var p in parts) y.Mix(((double[])p.X.Clone()).Fade(0, Min(.12, .3 * p.X.Length / Dsp.Rate)), p.At, p.Gain); return y; }
     /// <summary>Hold back what is louder than the rest, with a slow hand.</summary>
     public static Stereo Calm(this Stereo x, double db, double ratio, double attack = .02, double release = .5)
     {
