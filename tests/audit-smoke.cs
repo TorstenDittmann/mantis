@@ -1,7 +1,7 @@
 // Verify the measured cost and visual effect of a single geometry edit in a new project.
 // Usage: dotnet run tests/audit-smoke.cs -- [--native] [--web] [--out DIRECTORY]
 //   --native  also compare SDL profiles and pixels
-//   --web     also compare WebGL exports in Chromium
+//   --web     also compare browser exports in Chromium
 //   --out     retain audit reports, profiles and PNGs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false

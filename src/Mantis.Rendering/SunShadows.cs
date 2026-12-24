@@ -80,7 +80,7 @@ public sealed record SunShadows
 public readonly record struct ShadowCascade(Matrix4x4 ViewProjection, Vector3 Center, float Radius, float Near,
     float Far, float Texel, float DepthRange);
 
-/// <summary>Fits cascades to a camera. Pure and deterministic, so the CPU, SDL and WebGL agree exactly.</summary>
+/// <summary>Fits cascades to a camera. Pure and deterministic, so the simulation and every host agree exactly.</summary>
 public static class SunCascades
 {
     /// <summary>

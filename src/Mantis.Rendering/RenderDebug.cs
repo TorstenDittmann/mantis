@@ -4,7 +4,7 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// A debug capture shows one channel of the lit world instead of the shaded frame. Both hosts write the
-/// same encodings, so a pixel decodes to the same value on SDL and WebGL. See docs/render-debug.md.
+/// same encodings, so a pixel decodes to the same value on the desktop and in the browser. See docs/render-debug.md.
 /// </summary>
 public enum DebugView
 {

@@ -138,7 +138,7 @@ jobs:
           dotnet run tests/sdk-smoke.cs -- artifacts/distribution --web --desktop
           dotnet run tests/environment-assets-smoke.cs -- --package artifacts/distribution/*.nupkg
           dotnet run tests/scene-assets-smoke.cs -- --pillow --package artifacts/distribution/*.nupkg
-      - name: Validate the SDK kit and run a fresh installed MCP session through WebGL
+      - name: Validate the SDK kit and run a fresh installed MCP session through the browser
         id: kit
         env:
           RELEASE_TAG: ${{ inputs.release-tag }}

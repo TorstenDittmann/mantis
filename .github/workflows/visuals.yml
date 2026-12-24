@@ -164,7 +164,7 @@ jobs:
       - name: Compare two lighting directions with the metallic-roughness reference
         if: matrix.shard == 'materials'
         run: dotnet run tests/pbr-smoke.cs
-      - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and WebGL
+      - name: Prepare a surface shader and compare it with the scalar reference on Vulkan and in the browser
         if: matrix.shard == 'materials'
         run: dotnet run tests/surface-smoke.cs
       - name: Compare skin and hair with a scalar reference and light skin, strands and fur from behind on Vulkan and WebGPU
@@ -191,7 +191,7 @@ jobs:
       - name: Prepare functions that read scene depth and color, their own 2D and 3D textures, globals, instance data and the sky, and compare each with a reference on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/inputs-smoke.cs
-      - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and WebGL
+      - name: Prepare a screen function and compare view, main screen and row lenses with a reference on Vulkan and in the browser
         if: matrix.shard == 'materials'
         run: dotnet run tests/screen-smoke.cs
       - name: Prepare a resolve function and compare accumulated splats, depth tests and soft fades with a reference on Vulkan and WebGPU
@@ -227,16 +227,16 @@ jobs:
       - name: Check HDR exposure, tone mapping, display conversion and the HUD
         if: matrix.shard == 'post'
         run: dotnet run tests/hdr-smoke.cs
-      - name: Compare HDR bloom with a filter-chain reference on Vulkan and WebGL
+      - name: Compare HDR bloom with a filter-chain reference on Vulkan and in the browser
         if: matrix.shard == 'post'
         run: dotnet run tests/bloom-smoke.cs
-      - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and WebGL
+      - name: Check TAA motion vectors, railings, foliage, ghosting and history resets on Vulkan and in the browser
         if: matrix.shard == 'post'
         run: dotnet run tests/temporal-smoke.cs
-      - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and WebGL
+      - name: Check ambient occlusion, reflection probes, screen reflections, fallback and disocclusion on Vulkan and in the browser
         if: matrix.shard == 'post'
         run: dotnet run tests/reflections-smoke.cs
-      - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and WebGL
+      - name: Compare automatic exposure, grading, a focus pull and motion blur with a reference on Vulkan and in the browser
         if: matrix.shard == 'post'
         run: dotnet run tests/effects-smoke.cs
       - name: Draw German, Russian and Chinese font text and an interface screen, match a CPU rasterizer and compare Vulkan with WebGPU
@@ -263,7 +263,7 @@ jobs:
       - name: Time each effect's first frame with a cold and a warm pipeline cache, and invalidate it by shader edits and driver changes, on Vulkan and WebGPU
         if: matrix.shard == 'lighting'
         run: dotnet run tests/pipeline-cache-smoke.cs
-      - name: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
+      - name: Compare point and spot shadow coverage and local lighting across Vulkan and the browser
         if: matrix.shard == 'lighting'
         run: dotnet run tests/local-lights-smoke.cs
       - name: Match 117 clustered lamps with the analytic sum
@@ -287,28 +287,28 @@ jobs:
       - name: Walk the Gaslight route past hundreds of lamps and compare with an uncapped sum
         if: matrix.shard == 'scenes'
         run: dotnet run tests/light-route-smoke.cs
-      - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and WebGL
+      - name: Compare cascaded sun shadows, shimmer, contact shadows and shadow budgets across Vulkan and the browser
         if: matrix.shard == 'weather'
         run: dotnet run tests/cascades-smoke.cs
-      - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and WebGL
+      - name: Compare fog, light shafts and cloud shadows at a sunlit doorway with a reference on Vulkan and in the browser
         if: matrix.shard == 'weather'
         run: dotnet run tests/atmosphere-smoke.cs -- --repeats 3
       - name: Fill a room with a box of dust, compare its shafts with a reference and walk in through the door
         if: matrix.shard == 'weather'
         run: dotnet run tests/fog-box-smoke.cs
-      - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and WebGL
+      - name: Compare wet ground, shelters, puddles, snow, lightning and falling rain on Vulkan and in the browser
         if: matrix.shard == 'weather'
         run: dotnet run tests/weather-smoke.cs
       - name: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
         if: matrix.shard == 'weather'
         run: dotnet run tests/rain-map-smoke.cs
-      - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
+      - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and in the browser
         if: matrix.shard == 'weather'
         run: dotnet run tests/daynight-smoke.cs
       - name: Draw clouds at noon, at sunset and in a storm, and compare their shadows with the view from the sun on both backends
         if: matrix.shard == 'weather'
         run: dotnet run tests/clouds-smoke.cs
-      - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
+      - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and in the browser
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
       - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
@@ -341,7 +341,7 @@ jobs:
       - name: Check projected decals across a corner, fades, eviction, wall removal and resident surfaces
         if: matrix.shard == 'materials'
         run: dotnet run tests/decals-smoke.cs
-      - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and WebGL
+      - name: Compare soft transparent edges against the camera depth with a reference on Vulkan and in the browser
         if: matrix.shard == 'materials'
         run: dotnet run tests/soft-smoke.cs
       - name: Record the Glasshouse route, then find an injected missing shadow by frame and an injected expensive pass by stage
@@ -368,7 +368,7 @@ jobs:
       - name: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
         if: matrix.shard == 'motion'
         run: dotnet run tests/skinning-smoke.cs
-      - name: Compare skeletal animation across Vulkan and WebGL
+      - name: Compare skeletal animation across Vulkan and the browser
         if: matrix.shard == 'motion'
         run: dotnet run tests/pelagic-smoke.cs
       - name: Repeat fast moving contacts in WebAssembly

@@ -1,4 +1,4 @@
-// Check soft transparent edges against the camera depth on SDL and WebGL.
+// Check soft transparent edges against the camera depth on the desktop and the browser.
 // Usage: dotnet run tests/soft-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -38,7 +38,7 @@ return await Check.Run(async () =>
         }
     }
     Check.That(samples["review"] == 1 && samples["cinematic"] > 1, (samples["review"], samples["cinematic"]));
-    Console.WriteLine($"SDL and WebGL passed {frames.Length} soft-edge frames with 1 and {samples["cinematic"]} samples");
+    Console.WriteLine($"The desktop and the browser passed {frames.Length} soft-edge frames with 1 and {samples["cinematic"]} samples");
 });
 
 static double Srgb(double x)

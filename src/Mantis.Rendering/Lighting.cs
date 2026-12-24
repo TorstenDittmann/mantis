@@ -7,7 +7,7 @@ namespace Mantis.Rendering;
 public enum Surface { Standard, Foliage, Water, Emissive, Street, Smoke, Wood, Sky }
 
 /// <summary>
-/// Shared native/WebGL lighting uniforms. EyeTime packs world eye and seconds, SunExposure packs the
+/// Lighting uniforms. EyeTime packs world eye and seconds, SunExposure packs the
 /// unit direction to the sun and exposure. The exposure scales the whole picture, so keep it at one and dim the sun or
 /// moon with <see cref="Scene.SunLight"/>. Flash is a point source (position and intensity), Haze is
 /// the horizon color and extinction coefficient, see also <see cref="Scene.HazeAway"/> and

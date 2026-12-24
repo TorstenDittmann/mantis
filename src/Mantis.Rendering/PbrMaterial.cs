@@ -116,7 +116,7 @@ public readonly record struct HairShading(float Depth = .03f, float Backlight = 
     public HairShading() : this(.03f) { }
 }
 
-/// <summary>Five vec4 values in the shared SDL std140 and WebGL draw layout.</summary>
+/// <summary>Five vec4 values in the std140 draw layout.</summary>
 [StructLayout(LayoutKind.Sequential)]
 public readonly record struct PbrUniforms(Vector4 BaseColor, Vector4 EmissionNormal, Vector4 Factors, Vector4 Region)
 {
