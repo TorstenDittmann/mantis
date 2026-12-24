@@ -148,7 +148,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; float drawn = blend;
         // Nothing moves between two ticks of a world that stands still.
         if (_tale.Still) blend = 1;
-        var pose = Studio.Eye ?? (_photo.Open ? _photo.Pose(drawn) : _camera.PoseAt(blend));
+        var pose = Studio.EyeAt((float)TickAt(blend)) ?? (_photo.Open ? _photo.Pose(drawn) : _camera.PoseAt(blend));
         _lights.Clear(); _fires.Clear();
         var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights, _fires);
         _camera.Apply(scene, aspect, blend);
@@ -159,7 +159,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         scene.DepthOfField = Studio.Eye == null && !_photo.Open ? _tale.Lens(blend) : null;
         foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
         if (Studio.Grey) Studio.DrawSolids(scene, _world.Level);
-        _bodies.Draw(scene, _world, blend, sight.Eye); Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
+        // Fighters have a layer of their own, so that a lamp which is meant for them leaves the walls and the ground alone.
+        int solid = scene.Batches.Count; _bodies.Draw(scene, _world, blend, sight.Eye); for (int i = solid; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Layers = 1 | Night.Fighters };
+        Burning.Light(_world, sight); Moonlight.Fall(_world, sight); _smear.Draw(scene, _world, blend); Handwriting.Draw(scene, sight.Eye);
         _lights.AddRange(_tale.Lamps(blend)); _night.Finish(scene, _world, sight);
         if (Studio.Eye == null) (_overlay ??= new()).Draw(scene, aspect, _tale, drawn, _photo);
         Studio.Count(scene);

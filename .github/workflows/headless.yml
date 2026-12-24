@@ -335,3 +335,6 @@ jobs:
       - name: Check that the player carries its wgpu-native library
         shell: bash
         run: test -s artifacts/outpost/runtimes/*/native/*wgpu_native.*
+      - name: Pack a game for the Xbox app on PC with Microsoft's own tool
+        if: runner.os == 'Windows'
+        run: dotnet run tests/xbox-package-smoke.cs

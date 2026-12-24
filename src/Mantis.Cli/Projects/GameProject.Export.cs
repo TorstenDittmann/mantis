@@ -18,7 +18,8 @@ namespace Mantis.Cli;
 /// </summary>
 internal sealed partial class GameProject
 {
-    internal static readonly string[] Targets = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"];
+    internal static readonly string[] Targets = ["win-x64", "win-arm64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx", XboxPackage.Target];
+    // Without xbox-pc, which needs an icon and an identity of its own.
     internal static readonly string[] AllTargets = ["win-x64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"];
     private const string ExportUsage =
         "Expected export desktop --out DIR [--target all|RID,...] [--assets embedded|packs] [--archive], " +
@@ -242,6 +243,7 @@ internal sealed partial class GameProject
         if (Path.Exists(destination)) throw new ArgumentException("Choose a new output directory for the desktop export.");
         var timer = Stopwatch.StartNew();
         var info = ShipInfo.Read(_path, ProjectFile);
+        var xbox = options.Targets.Contains(XboxPackage.Target) ? XboxPackage.Read(info, ProjectFile) : null;
         string parent = Path.GetDirectoryName(destination) ?? throw new ArgumentException("Choose an output directory.");
         Directory.CreateDirectory(parent);
         string stage = Path.Combine(parent, $".mantis-{Guid.NewGuid():N}");
@@ -260,7 +262,9 @@ internal sealed partial class GameProject
             {
                 token.ThrowIfCancellationRequested();
                 string folder = Path.Combine(done, target);
-                string entry = target.StartsWith("osx", StringComparison.Ordinal)
+                string entry = target == XboxPackage.Target
+                    ? XboxPc(xbox!, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, notices, token)
+                    : target.StartsWith("osx", StringComparison.Ordinal)
                     ? MacApp(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, notices, token)
                     : Plain(target, folder, Path.Combine(stage, "publish", target), project, properties, info, packFolder, notices, token);
                 RunSignHook(info, target, folder, entry, token);
@@ -270,6 +274,7 @@ internal sealed partial class GameProject
                     ["target"] = target, ["directory"] = target, ["entry"] = Path.GetRelativePath(done, entry).Replace('\\', '/'),
                     ["files"] = files.Length, ["bytes"] = files.Sum(f => new FileInfo(f).Length)
                 };
+                if (target == XboxPackage.Target) result["placeholderIdentity"] = xbox!.Placeholder;
                 if (options.Archive)
                 {
                     string archive = Archive(target, folder, info, done);
@@ -317,6 +322,16 @@ internal sealed partial class GameProject
         notices.Write(publish);
         Directory.Move(publish, folder);
         return Path.Combine(folder, Path.GetFileName(entry));
+    }
+
+    // Xbox app on PC: the Windows folder as game/, with its configuration and logos, and the script that packs it.
+    private string XboxPc(XboxPackage xbox, string folder, string publish, string project, string[] properties, ShipInfo info,
+        string? packs, Notices notices, CancellationToken token)
+    {
+        Directory.CreateDirectory(folder);
+        string entry = Plain("win-x64", Path.Combine(folder, XboxPackage.Folder), publish, project, properties, info, packs, notices, token);
+        xbox.Write(folder, Path.GetFileName(entry));
+        return entry;
     }
 
     // macOS: Name.app with Info.plist, an icon and the packs in Contents/Resources. The universal app keeps

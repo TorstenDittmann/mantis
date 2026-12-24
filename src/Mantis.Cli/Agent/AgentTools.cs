@@ -185,7 +185,7 @@ internal sealed class AgentTools(string workspace)
         }),
         ["export_desktop"] = new("Publish a self-contained game for this desktop platform, or for each listed target from this machine.", new()
         {
-            ["target"] = new("string", "all, or comma-separated runtimes: win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64, osx-x64, osx (universal app). Omit for this machine."),
+            ["target"] = new("string", "all, or comma-separated runtimes: win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64, osx-x64, osx (universal app), and xbox-pc (Xbox app on PC, not part of all). Omit for this machine."),
             ["assets"] = new("string", "Embed assets in the game assembly or write asset packs beside it. Defaults to packs when Assets/packs.json exists.",
                 Choices: ["embedded", "packs"]),
             ["archive"] = new("boolean", "Also write a .zip or .tar.gz per target. Needs target.")

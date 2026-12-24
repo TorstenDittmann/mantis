@@ -58,6 +58,7 @@ The [shared design](DESIGN.md) has the story, the look, the level and the folder
 - [Kind.cs](Fight/Kind.cs) describes a fighter: every move tick by tick, what cancels into what, and where a blade reaches. The player and the foes follow the same rules.
 - [Clash.cs](Fight/Clash.cs) finds what a blade meets on its way between two ticks: a body, and which bone of it, or a wall.
 - [Chambers.cs](Chambers.cs) lists the rooms and openings of the castle. The player and the vampires hear by the same list, so an open door or a stair carries a fight on, and a shut door muffles it. `dotnet run samples/Oathbreaker/Art/foes/ears.cs` prints how much.
+- [Night/Prints.cs](Night/Prints.cs) presses boots, dragged feet and fallen bodies into the snow with the engine's [tracks](../../docs/weather.md#tracks-in-snow). `Art/outside/snow.glsl` draws them in the castle's own snow, and what falls all night fills them again.
 - [Ruin.cs](Inside/Ruin.cs) breaks the pillars and brings the vault down. Every piece of rubble is solid afterwards.
 - [Tale.cs](Story/Tale.cs) carries the story from stage to stage, with cutscenes, checkpoints and the save.
 - [Mood.cs](Night/Mood.cs) lights each room, and [Shade.cs](Night/Shade.cs) draws the shadow of the lord, which moves before he does.

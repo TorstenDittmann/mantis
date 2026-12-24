@@ -23,6 +23,7 @@ internal sealed class Night
     private readonly Mist _mist;
     private readonly Shade _shade = new();
     private readonly Storm _storm = new();
+    private readonly Prints _prints = new();
     private WindField _wind = WindField.Steady(default, 0, 0);
 
 
@@ -71,6 +72,9 @@ internal sealed class Night
         return (to, Skies.Smooth(.05f, 1, dip));
     }
 
+    /// <summary>The layer of everybody who fights, for lights that shine on nothing else.</summary>
+    public const int Fighters = 2;
+
     /// <summary>Whether a roof keeps the snow off this point.</summary>
     public static bool Sheltered(Vector3 at)
     {
@@ -78,7 +82,7 @@ internal sealed class Night
         return false;
     }
 
-    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); _storm.Reset(); }
+    public void Reset() { _effects.Reset(); _snow.Reset(); _mist.Reset(); _shade.Reset(); _storm.Reset(); _prints.Reset(); }
 
     /// <summary>The wind that somebody who stands here feels in a tick.</summary>
     public static WindField Air(Vector3 feet, int tick) { var mood = Mood.At(feet + new Vector3(0, 1.6f, 0)); return WindField.Steady(mood.Wind, mood.Gusts, tick / 60.0); }
@@ -87,7 +91,7 @@ internal sealed class Night
     public void Tick(World world)
     {
         var at = world.Hero.Feet + new Vector3(0, 1.6f, 0); var mood = Mood.At(at); var wind = Air(world.Hero.Feet, world.Tick);
-        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world); _storm.Tick(world);
+        _effects.Tick(world); _effects.Drift(world, wind, mood.Snow); _snow.Tick(wind.At(at)); _mist.Tick(world); _shade.Tick(world); _storm.Tick(world); _prints.Tick(world);
     }
 
     /// <summary>Called when everything solid is in the picture: flames, effects and the lamps, then the order of what one can see through.</summary>
@@ -110,16 +114,16 @@ internal sealed class Night
     }
 
     // The moon stands ahead of the knight for most of the way, so his back would be black. A weak wide light over the eye's left shoulder shows cloak and
-    // steel. It reaches him and whoever fights him, and hardly the walls. A cutscene gives it to the one it looks at.
+    // steel. It reaches him and whoever fights him, and no wall. A cutscene gives it to the one it looks at.
     private static void Accompany(in Sight sight, World world, Vector3 light)
     {
         Fighter subject = world.Hero; if (world.Staged != null) { float best = -1; foreach (var f in world.Fighters) { var at = f.PlacementAt(sight.Blend).Translation + new Vector3(0, 1.4f, 0) - sight.Eye; float ahead = Vector3.Dot(Vector3.Normalize(at), sight.Forward) - .01f * at.Length(); if (ahead > best) (best, subject) = (ahead, f); } }
         var to = subject.PlacementAt(sight.Blend).Translation + new Vector3(0, 1.3f, 0); float far = Vector3.Distance(sight.Eye, to), near = 1 - Skies.Smooth(5, 9, far); if (near <= 0 || far < .4f) return;
         var left = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, sight.Forward) + new Vector3(0, 1e-4f, 0)); var from = sight.Eye + left * .9f + new Vector3(0, 1.0f, 0); var way = to - from; float length = way.Length();
-        sight.Lights.Add(LocalLight.Spot(from, light * (near * length * length), length + 3, way / length, .16f, .62f) with { Scatter = 0, Specular = .45f });
+        sight.Lights.Add(LocalLight.Spot(from, light * (near * length * length), length + 3, way / length, .16f, .62f) with { Layers = Fighters, Scatter = 0, Specular = .45f });
     }
 
-    // Helmets, shoulders and blades catch a cold light from behind and above, seen from the eye. It ends before it reaches the ground. The nearest
+    // Helmets, shoulders and blades catch a cold light from behind and above, seen from the eye. It leaves the ground dark. The nearest
     // foes have it, and in a cutscene everybody.
     private static void Edges(in Sight sight, World world, Vector3 light)
     {
@@ -128,11 +132,11 @@ internal sealed class Night
         {
             if (!fighter.Alive || left == 0 || fighter == world.Hero && world.Staged == null) continue; var feet = fighter.PlacementAt(sight.Blend).Translation; float near = 1 - Skies.Smooth(12, 17, Vector3.Distance(feet, sight.Eye)), tall = fighter.Kind.Scale; if (near <= 0) continue; left--;
             var back = feet - sight.Eye; back.Y = 0; back = back.LengthSquared() > .01f ? Vector3.Normalize(back) : Vector3.UnitZ; var from = feet + back * (1.35f * tall) + new Vector3(0, 3.1f * tall, 0);
-            var way = Vector3.Normalize(feet + new Vector3(0, 1.25f * tall, 0) - from); bool lord = Shade.Leads(fighter); sight.Lights.Add(LocalLight.Spot(from, light * (near * tall * tall * (lord ? 1.7f : 1)), 3.3f * tall, way, .5f, .9f) with { Scatter = 0 });
+            var way = Vector3.Normalize(feet + new Vector3(0, 1.25f * tall, 0) - from); bool lord = Shade.Leads(fighter); sight.Lights.Add(LocalLight.Spot(from, light * (near * tall * tall * (lord ? 1.7f : 1)), 3.3f * tall, way, .5f, .9f) with { Layers = Fighters, Scatter = 0 });
             if (!lord) continue;
             // The lord wears black, so the candles find his feathers and his gold from the other side.
             var side = Vector3.Cross(Vector3.UnitY, back); from = feet + back * 1.0f - side * 1.5f + new Vector3(0, .75f * tall, 0); way = Vector3.Normalize(feet + new Vector3(0, 1.75f * tall, 0) - from);
-            sight.Lights.Add(LocalLight.Spot(from, new Vector3(3.6f, 1.6f, .55f) * (near * light.Z / 4.3f), 3.4f, way, .35f, .75f) with { Scatter = 0 });
+            sight.Lights.Add(LocalLight.Spot(from, new Vector3(3.6f, 1.6f, .55f) * (near * light.Z / 4.3f), 3.4f, way, .35f, .75f) with { Layers = Fighters, Scatter = 0 });
         }
     }
 
@@ -216,6 +220,7 @@ internal sealed class Night
         var wind = WindField.Steady(mood.Wind, mood.Gusts, time); scene.Wind = _wind = wind;
         var here = wind.At(sight.Eye);
         scene.Weather = new Weather { Wind = new(here.X, here.Z), SteadyWind = mood.Wind, Shelters = Roofs, DropColor = new(1.6f) };
+        _prints.Draw(scene, world.Tick);
         scene.Atmosphere = new Atmosphere
         {
             Density = mood.Fog, Height = mood.Floor, Falloff = mood.Thin, Distance = mood.Reach, Ambient = mood.Air, SunIntensity = mood.Shafts, LocalLights = mood.Halos,
