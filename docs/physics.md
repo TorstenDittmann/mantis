@@ -167,6 +167,10 @@ int ground = world.AddTerrain(terrain, friction: .8f);
 
 `CharacterCapsule` is a character for a `RigidWorld`. It walks on and against whatever the world holds: turned walls, scanned meshes, hulls, terrain and moving bodies.
 
+[![A climber rides a turning clock wheel high in a broken stone tower](holdfast.jpg)](../samples/Holdfast)
+
+[Holdfast](../samples/Holdfast) uses all of it in a climb through a tower that falls apart.
+
 ```csharp
 var hero = new CharacterCapsule(world, feet: new(0, 0, 0), new() { Radius = .3f, Height = 1.8f });
 
