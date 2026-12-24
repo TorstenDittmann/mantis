@@ -1,6 +1,19 @@
 // Connects the page canvas to the shared C# renderer. gpu.js opens the WebGPU device; Mantis.Graphics draws.
-import { install, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState,
+import { install, openDevice, adapterName, readTexture, live, pipelineCacheStats, flushPipelineCache, compiled, compileState,
     deviceLost, deviceGeneration, restored, currentDevice } from './gpu.js';
+
+const unavailable = 'WebGPU is unavailable. Use a browser with WebGPU enabled.';
+
+/**
+ * Open WebGPU early, with the pipelineCache and background of the createRenderer call that follows, so that it works
+ * beside the download. Throws at once when the browser has no WebGPU.
+ */
+export async function openRenderer({ capture = false, pipelineCache = !capture, background = false } = {}) {
+    if (!await openDevice({ pipelineCache, background })) throw new Error(unavailable);
+}
+
+/** Pipelines requested and compiled so far, for a loading notice. */
+export { compileState };
 
 const qualities = ['auto', 'review', 'standard', 'cinematic'];
 
@@ -18,7 +31,7 @@ export async function createRenderer(canvas, runtime, { cinematic = false, quali
     if (!qualities.includes(quality))
         throw new Error('Invalid quality. Expected auto, review, standard or cinematic.');
     const device = await install(runtime, canvas, { pipelineCache, background });
-    if (!device) throw new Error('WebGPU is unavailable. Use a browser with WebGPU enabled.');
+    if (!device) throw new Error(unavailable);
     const adapter = adapterName();
     const software = /swiftshader|llvmpipe|lavapipe|software/i.test(adapter);
     let submitted = 0, shown = null, latest = null, tick = 0, simulationMs = 0;

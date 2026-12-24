@@ -49,7 +49,7 @@ Run `dotnet run tests/shader-stalls.cs` to check that a loading screen draws on 
 
 ### Let the standard hosts do it
 
-A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare them behind their loading bars and then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
+A project game overrides `Looks` and returns a scene for each new place, effect or character. `mantis play` and the web page prepare the opening picture and these scenes behind their loading bars. Every game gets the first part without `Looks`: one frame drawn at the start does not cover the frames after it, which have a history and moving shadows. With looks, the hosts then keep up to 256 MiB of uploads that no frame uses, so a mesh or image that leaves the view does not upload again when it returns. Captures, `mantis live` and headless tools skip it.
 
 ```csharp
 public override IEnumerable<Scene> Looks(bool is3D, float aspect)
@@ -58,7 +58,7 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 }
 ```
 
-To find the moments that need one, prepare the looks, then prepare the replay's frames in order and print each tick where the count rises. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
+To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
 ## Compiling in the browser
 
@@ -68,6 +68,8 @@ A frame that needs a pipeline that is still compiling is held: its uploads reach
 
 `createRenderer` does this with `background: true`, which the page sets unless it captures. Its `settle(draw)` repeats a draw until a complete frame shows. Capturing pages and `createRenderer` without the option block as before, so every frame they read is complete. The desktop compiles where a pipeline is first used and stalls only its own window.
 
+The page opens the device beside the download of the game, so the pipelines of an earlier visit compile while the runtime arrives. `openRenderer` in `webgpu.js` does this, and `createRenderer` waits for it. A browser without WebGPU says so before it downloads the game.
+
 ## What is cached
 
 A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL and its fixed-function state, including the sample types of its bound textures. The recipe is the key. Specialized lit programs, project surface shaders and every engine pass are cached the same way, because each one is its own WGSL text.
@@ -76,7 +78,7 @@ A pipeline is recorded as a recipe: the SHA-256 of its vertex and fragment WGSL 
 | --- | --- | --- |
 | Desktop window | `~/.cache/Mantis/pipelines/<app>/<backend>-<vendor>-<device>/` on Linux, `~/Library/Caches/Mantis/...` on macOS, `%LOCALAPPDATA%\Mantis\...` on Windows. `index.json` holds the recipes, `shaders/` the WGSL by hash. | On |
 | Offscreen desktop host: review captures, `profile`, tests | Same layout under `MANTIS_PIPELINE_CACHE` | Off |
-| Browser page | IndexedDB database `mantis-pipelines`, one record per adapter, per site origin | On for pages that present, off for capturing pages |
+| Browser page | IndexedDB database `mantis-pipelines`, per site origin: one record per adapter and one entry per WGSL text, so a new shader writes only itself | On for pages that present, off for capturing pages |
 
 `<app>` is the entry assembly's name and a hash of the folder it runs from, so each game keeps its own cache. Every game's desktop host is called `Desktop`, so the folder tells them apart; a game moved to another folder starts cold. Set `MANTIS_PIPELINE_CACHE` to a folder to cache in any desktop host, or to `0` to turn caching off. In the browser, pass `pipelineCache: false`, `{ keep: n }` or `{ defer: true }` to `createRenderer` in `webgpu.js`.
 
