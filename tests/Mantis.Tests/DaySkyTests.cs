@@ -125,6 +125,15 @@ public class DaySkyTests
     }
 
     [Fact]
+    public void AFrameCanShowFewerStars()
+    {
+        float[] Values(float stars) { var frame = new DaySky().At(0); frame.Stars = stars; return frame.Dome().Mesh.Shading!.Values.ToArray(); }
+        float[] all = Values(1), half = Values(.5f);
+        var changed = Enumerable.Range(0, all.Length).Where(i => all[i] != half[i]).ToArray();
+        Assert.Equal(all[Assert.Single(changed)] * .5f, half[changed[0]], 6);
+    }
+
+    [Fact]
     public void TablesHoldUntilTheSunMovesOneStep()
     {
         var sky = new DaySky();

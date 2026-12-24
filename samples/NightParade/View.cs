@@ -77,7 +77,7 @@ public sealed partial class ProjectGame
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
             if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .9f, new Vector3(1, .85f, .6f) * (.7f - game.Hunter.SinceParry * .11f), 5));
             if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .95f, 0) - right * .62f + new Vector3(front.X, 0, front.Z) * .1f, new Vector3(1, .58f, .25f) * .34f * flicker, 14, shadows: true) with { Scatter = .5f, Falloff = 1.3f });
+            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .95f, 0) - right * .62f + new Vector3(front.X, 0, front.Z) * .1f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
         }
 
         /// <summary>What belongs to the first hunt.</summary>
