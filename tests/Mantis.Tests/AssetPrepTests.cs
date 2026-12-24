@@ -62,6 +62,32 @@ public sealed class AssetPrepTests : IDisposable
     }
 
     [Fact]
+    public void SheetsAndMapsArePreparedWithEveryFileTheyName()
+    {
+        Directory.CreateDirectory(FileAt("Art/maps"));
+        foreach (string file in Directory.GetFiles(FlatImportTests.Fixture("tiled"))) File.Copy(file, FileAt("Art/maps/" + Path.GetFileName(file)));
+        File.Copy(FlatImportTests.Fixture("aseprite/player.aseprite"), FileAt("Art/hero.aseprite"));
+        File.WriteAllText(FileAt("Art/prepare.json"), """
+            {"sheets":{"hero":"hero.aseprite"},"maps":{"cave":"maps/cave.tmx"},"licenses":{"hero.aseprite":"MIT","maps/ground.png":"Original"}}
+            """);
+        var report = Prepare();
+        Assert.Equal((1, 1), ((int)report["sheets"]!, (int)report["maps"]!));
+        var assets = Assets.LoadDirectory(FileAt("Assets"));
+        Assert.Equal(14, assets.Sheet("hero").Pictures.Length);
+        var art = assets.Map("cave");
+        Assert.Equal(new Mantis.Core.Tile(16), art.Map.Tiles("ground")[3, 5]);
+        Assert.Equal((60, 40), (art.At(new(0), 0).Image!.Width, art.At(new(0), 0).Image!.Height));
+        // Every file that the map names counts as a source.
+        var sources = Metadata()["dependencies"]!.AsObject().Select(d => d.Key).ToArray();
+        Assert.Equal(["hero.aseprite", "maps/cave.tmx", "maps/crate.png", "maps/crate.tx", "maps/ground.png", "maps/ground.tsx", "maps/lamp.png", "maps/sky.png", "maps/things.tsx"], sources.Order(StringComparer.Ordinal));
+        Assert.Equal("current", (string?)JsonNode.Parse(CommandResult(0, "--check"))!["status"]);
+        File.AppendAllText(FileAt("Art/maps/ground.tsx"), "\n");
+        Assert.Equal("stale", (string?)JsonNode.Parse(CommandResult(1, "--check"))!["status"]);
+        File.Delete(FileAt("Art/maps/lamp.png"));
+        Assert.Contains("Missing source 'Art/maps/lamp.png'", CommandResult(2));
+    }
+
+    [Fact]
     public void SoundsAreCopiedIntoThePreparedManifest()
     {
         File.WriteAllBytes(FileAt("Art/ping.wav"), AudioFileTests.Wave([0, .5f, -.5f, 0], 22050, 1, 1, 16));

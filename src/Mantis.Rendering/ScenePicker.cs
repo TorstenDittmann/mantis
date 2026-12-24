@@ -13,10 +13,11 @@ public sealed record PickMaterial(string Kind, string? Name, string Surface, flo
 
 /// <summary>
 /// One draw instance under a pixel. Draw indexes Scene.Batches. Stage is world, sky or overlay.
-/// ObjectId is Batch.Id, then the mesh's source asset, then draw-N.
+/// ObjectId is Batch.Id, then the mesh's source asset, then draw-N. Pane indexes Scene.Panes in a split screen, and is null
+/// for the frame's own draws. Draw then indexes the pane's batches.
 /// </summary>
 public sealed record PickObject(int Draw, int Instance, string ObjectId, string Stage, MeshSource? Source,
-    PickMaterial Material);
+    PickMaterial Material, int? Pane = null);
 
 /// <summary>
 /// One surface along the pixel's ray, front to back. Decision is one of visible, blended, occluded,
@@ -70,11 +71,39 @@ public static class ScenePicker
         ArgumentOutOfRangeException.ThrowIfNegative(y);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(x, width);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, height);
+        scene.CheckPanes();
+        // A later pane is copied over an earlier one.
+        for (int i = scene.Panes.Count - 1; i >= 0; i--)
+        {
+            var (shown, area) = scene.Panes[i];
+            var (left, top, columns, rows) = area.Pixels(width, height);
+            if (x < left || y < top || x >= left + columns || y >= top + rows) continue;
+            var over = PickView(scene, null, width, height, x, y);
+            var under = PickView(shown, i, columns, rows, x - left, y - top);
+            var (layers, truncated) = Stack(over.Layers, over.Truncated, under.Layers, under.Truncated);
+            var hit = Front(layers);
+            return new(x, y, width, height, hit, layers, hit == null ? null : hit.Object.Pane == null ? over.Point : under.Point, truncated);
+        }
+        return PickView(scene, null, width, height, x, y);
+    }
+
+    // What a pane shows below the frame's own interface.
+    private static (PickLayer[] Layers, bool Truncated) Stack(PickLayer[] frame, bool frameTruncated, PickLayer[] pane, bool paneTruncated)
+    {
+        var over = frame.Where(l => l.Object.Stage == StageNames[OverlayStage]).ToList();
+        if (!over.Exists(l => l.Decision == "visible"))
+            return ([.. over.Concat(pane).Take(MaxLayers)], paneTruncated || frameTruncated && over.Count == frame.Length || over.Count + pane.Length > MaxLayers);
+        var covered = pane.Where(l => l.Decision is "visible" or "blended" && l.Object.Stage != StageNames[SkyStage]).Take(MaxHidden);
+        return ([.. over.Concat(covered.Select(l => l with { Decision = "covered" })).Take(MaxLayers)], false);
+    }
+
+    private static PickResult PickView(Scene scene, int? pane, int width, int height, int x, int y)
+    {
         var walk = new Walk(scene, width, height, x, y, 1, 1);
         walk.Run();
         var layers = walk.Resolve(0, out bool truncated, out int front);
         var objects = new Dictionary<(int, int, int), PickObject>();
-        var result = layers.Select(l => new PickLayer(Describe(scene, l.Draw, l.Instance, l.Stage, objects), l.Decision)).ToArray();
+        var result = layers.Select(l => new PickLayer(Describe(scene, pane, l.Draw, l.Instance, l.Stage, objects), l.Decision)).ToArray();
         PickPoint? point = null;
         if (front >= 0 && layers[front].Stage != SkyStage)
         {
@@ -98,6 +127,51 @@ public static class ScenePicker
         Validate(scene, width, height);
         if ((long)width * height > MaxMapPixels)
             throw new ArgumentException($"Pick maps hold at most {MaxMapPixels} pixels. Pick single pixels instead.");
+        scene.CheckPanes();
+        var frame = MapView(scene, null, width, height);
+        if (scene.Panes.Count == 0) return frame;
+
+        // The frame and its panes have signatures of their own. A pixel's is that of the pane below the frame's interface.
+        var panes = scene.Panes.Select((p, i) =>
+        {
+            var place = p.Area.Pixels(width, height);
+            return (Place: place, Map: MapView(p.Scene, i, place.Width, place.Height));
+        }).ToArray();
+        var signatures = new List<PickSignature>();
+        var known = new Dictionary<(int Pane, int Over, int Under), int>();
+        var pixels = new int[width * height];
+        for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                int at = y * width + x, over = frame.Pixels[at], under = -1;
+                int pane = Array.FindLastIndex(panes, p => x >= p.Place.X && y >= p.Place.Y
+                    && x < p.Place.X + p.Place.Width && y < p.Place.Y + p.Place.Height);
+                if (pane >= 0)
+                {
+                    var (place, map) = panes[pane];
+                    under = map.Pixels[(y - place.Y) * place.Width + x - place.X];
+                }
+                if (!known.TryGetValue((pane, over, under), out int index))
+                {
+                    var top = over < 0 ? new([], false) : frame.Signatures[over];
+                    if (pane >= 0)
+                    {
+                        var below = under < 0 ? new([], false) : panes[pane].Map.Signatures[under];
+                        var (layers, truncated) = Stack(top.Layers, top.Truncated, below.Layers, below.Truncated);
+                        top = new(layers, truncated);
+                    }
+                    index = top.Layers.Length == 0 && !top.Truncated ? -1 : signatures.Count;
+                    if (index >= 0) signatures.Add(top);
+                    known.Add((pane, over, under), index);
+                }
+                pixels[at] = index;
+            }
+        PickObject[] objects = [.. signatures.SelectMany(s => s.Layers).Select(l => l.Object).Distinct<PickObject>(ReferenceEqualityComparer.Instance)];
+        return new(width, height, objects, [.. signatures], pixels);
+    }
+
+    private static PickMap MapView(Scene scene, int? pane, int width, int height)
+    {
         var walk = new Walk(scene, width, height, 0, 0, width, height);
         walk.Run();
         var objects = new Dictionary<(int, int, int), PickObject>();
@@ -124,7 +198,7 @@ public static class ScenePicker
                 known.Add(text, index);
                 signatures.Add(new(layers.Select(l =>
                 {
-                    var o = Describe(scene, l.Draw, l.Instance, l.Stage, objects);
+                    var o = Describe(scene, pane, l.Draw, l.Instance, l.Stage, objects);
                     objectIndex.TryAdd(o, objectIndex.Count);
                     return new PickLayer(o, l.Decision);
                 }).ToArray(), truncated));
@@ -150,7 +224,7 @@ public static class ScenePicker
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(instance, batch.Instances.Length);
         int stage = (batch.Passes & RenderPass.Overlay) != 0 ? OverlayStage
             : batch.Mesh.Surface == Surface.Sky ? SkyStage : WorldStage;
-        return Describe(scene, draw, instance, stage, []);
+        return Describe(scene, null, draw, instance, stage, []);
     }
 
     internal static PickLayer? Front(PickLayer[] layers) =>
@@ -165,7 +239,7 @@ public static class ScenePicker
 
     private static float Round(float value) => MathF.Round(value, 5);
 
-    private static PickObject Describe(Scene scene, int draw, int instance, int stage,
+    private static PickObject Describe(Scene scene, int? pane, int draw, int instance, int stage,
         Dictionary<(int, int, int), PickObject> cache)
     {
         if (cache.TryGetValue((draw, instance, stage), out var known)) return known;
@@ -174,7 +248,7 @@ public static class ScenePicker
         var source = mesh.Source;
         string id = batch.Id ?? source?.Asset ?? $"draw-{draw}";
         var o = new PickObject(draw, instance, id, StageNames[stage], source,
-            DescribeMaterial(scene, mesh, batch.Instances[instance].Color, stage));
+            DescribeMaterial(scene, mesh, batch.Instances[instance].Color, stage), pane);
         cache.Add((draw, instance, stage), o);
         return o;
     }

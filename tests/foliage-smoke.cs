@@ -2,6 +2,7 @@
 // with CPU selection, and what detail levels, thinning and cached shadows save, on the desktop and in the browser.
 // Usage: dotnet run tests/foliage-smoke.cs -- [--out NEW_DIRECTORY]
 //        dotnet run tests/foliage-smoke.cs -- --measure, which only times placing plants while walking over new tiles
+// CI scenes: Walk through a scattered forest and compare it with plain batches on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

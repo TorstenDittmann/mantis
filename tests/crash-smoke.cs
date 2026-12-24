@@ -1,6 +1,7 @@
 // Crash a real desktop game in a tick, in Draw, on a worker thread and in an audio effect, and read what is left.
 // Usage: dotnet run tests/crash-smoke.cs
 // Needs Xvfb and a Vulkan driver, such as lavapipe. The first two crashes also run in a trimmed export.
+// CI input: Crash a game on the main, worker and audio threads, read the reports and play one again
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

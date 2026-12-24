@@ -84,6 +84,10 @@ The [route test](../../tests/expedition-smoke.cs) requires that planted feet sli
 - [Route.cs](Route.cs) is the recorded input, written as legs. [Sounds.cs](Sounds.cs) holds the recordings of wind, breath, steps, cloth and rope, and the game mixes them by the strength of the wind.
 - [Art](Art) holds the surface functions and the scripts that rebuild the climber and the scans.
 
+## Showcase
+
+This is the scene for [SHOW-05](https://github.com/TorstenDittmann/mantis/issues/315). Its [test](../../tests/expedition-smoke.cs) measures foot and hand contact, cloth, expressions, camera steps, seven takeovers and four more lines up the cliff.
+
 ## Known limits
 
 - It has not been timed on real hardware.

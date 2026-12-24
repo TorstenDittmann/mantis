@@ -138,7 +138,7 @@ public static class RenderDebug
     {
         ArgumentNullException.ThrowIfNull(scene);
         if (view == DebugView.None) throw new ArgumentException("Expected a debug view.");
-        if (!scene.Lighting.HasValue)
+        if (!scene.Lighting.HasValue && scene.Panes.Count == 0)
             throw new ArgumentException("Debug captures need a lit 3D scene with Scene.Lighting.");
         var saved = new Saved(scene.HdrExposure, scene.Bloom, scene.Lens, scene.PostTint, scene.Atmosphere,
             scene.Temporal, scene.ClearColor)

@@ -2,6 +2,7 @@
 // Looking straight down, each pixel of the ground must be as wet as Weather.Cover says there, in the native and browser
 // hosts. No drop falls in the closed room, and frames repeat after others.
 // Usage: dotnet run tests/rain-map-smoke.cs -- [--out NEW_DIRECTORY | --measure]
+// CI weather: Compare rain and snow around roofs, a hole and an archway with Weather.Cover on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

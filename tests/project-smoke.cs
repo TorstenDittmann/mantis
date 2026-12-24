@@ -1,5 +1,6 @@
 // Exercise the built CLI from an independent project without a display or web workload.
 // Usage: dotnet run tests/project-smoke.cs
+// CI headless: Create and edit a game outside the engine
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

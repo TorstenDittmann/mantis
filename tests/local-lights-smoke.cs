@@ -1,5 +1,6 @@
 // Compare SDL and web courtyard lighting to point and spot radiometry at known floor positions.
 // Usage: dotnet run tests/local-lights-smoke.cs -- [--out NEW_DIRECTORY]
+// CI lighting: Compare point and spot shadow coverage and local lighting across Vulkan and WebGL
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -46,7 +46,7 @@ A frame has the numbers a game may need: `SunDirection`, `MoonDirection`, `MoonP
 
 `SkyWeather.Clouds` hides the sky and the sun behind an even gray layer. `Haze` whitens the sky and reddens a low sun. With a [weather timeline](weather.md), use `SkyWeather.From(timeline.Conditions(tick))`.
 
-A `CloudLayer` in the [atmosphere](atmosphere.md) draws moving clouds with their own shadows. `Apply` then sets its `Coverage` from the weather and leaves the sunlight at full strength between the clouds. The even layer closes in from 60 percent cover.
+A `CloudLayer` in the [atmosphere](atmosphere.md) draws moving clouds with their own shadows. `Apply` then sets its `Coverage` from the weather and leaves the sunlight at full strength between the clouds. `SkyWeather.Storm` makes them taller and denser and the light darker. The even layer closes in from 60 percent cover.
 
 ## Settings
 

@@ -14,7 +14,7 @@ internal sealed partial class AssetPrep
 
     // A glTF file can name external buffers and images. Track them exactly like direct recipe inputs.
     private Dictionary<string, PackedScene> ReadSources(IEnumerable<string> paths,
-        SortedDictionary<string, License> licenses, HashSet<string> inactive, SortedDictionary<string, string> scenes, HashSet<string> streamed,
+        SortedDictionary<string, License> licenses, HashSet<string> inactive, SortedDictionary<string, string> maps, SortedDictionary<string, string> scenes, HashSet<string> streamed,
         SortedDictionary<string, string> scans, Dictionary<string, ScanBuilder.Settings> scanSettings,
         TextureSettings? textures, string target, Metadata? old, List<string> packed, CancellationToken token)
     {
@@ -26,6 +26,7 @@ internal sealed partial class AssetPrep
         var outputs = new HashSet<string>(StringComparer.Ordinal);
         foreach (string path in paths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
             Read(path);
+        PackMaps(maps.Values, Read, token);
         foreach (string path in scenes.Values.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
         {
             Read(path);
