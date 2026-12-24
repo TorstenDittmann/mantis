@@ -1,6 +1,7 @@
 #!/usr/bin/env dotnet
 // Grow the shared surfaces of the game from numbers: cloth from its threads, wood from its rings, stone from its beds and cracks. No photographs, no scans.
-// Usage: dotnet run samples/Madness/Art/foundry/foundry.cs                      make what is missing or older than its recipe. Art/recipes.cs does it by itself.
+// Usage: dotnet run samples/Madness/Art/foundry/foundry.cs -- NAME...            make these where they are missing or older than their recipe. Without names all of them.
+//                                                                                Art/recipes.cs does it by itself for all that the game names.
 //        dotnet run samples/Madness/Art/foundry/foundry.cs -- look OUT.png NAME...   a quick picture in raking light: twice as near, once the tile, and four tiles from afar
 // Each surface has two pictures in made/: NAME-color (sRGB, height in alpha) and NAME-facts (slope right and up, roughness, light that reaches it). They stay out of Git.
 // All of them take about four minutes once. With MANTIS_FOUNDRY_CACHE=DIR they are taken from there, or put there for the next checkout.
@@ -28,6 +29,7 @@ if (args is ["look", ..])
     Easel.Save(args[1], sheets); return;
 }
 // Two at a time: each recipe already uses every core, but its writing does not.
+if (args.Length > 0) all.RemoveAll(r => !args.Contains(r.Name));
 Parallel.ForEach(all, new ParallelOptions { MaxDegreeOfParallelism = 2 }, r =>
 {
     // The core and the file that holds the recipe decide whether it has to be poured again.

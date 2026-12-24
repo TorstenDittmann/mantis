@@ -44,11 +44,12 @@ var cliff = new Mesh(points, corners) { Shading = Matter.Round("slate", new Wear
 
 The vertex color tints too, and its alpha says how open a place is: 0 deep in a joint, 1 on the face. For a surface function of your own, `Matter.Pictures(name)` gives the two pictures: color with the height in alpha, and facts with the slope in RG, roughness in B and the light that reaches the place in alpha.
 
-Each surface takes about 11 MB of graphics memory, so name only what a chapter shows.
+Each surface takes about 11 MB of graphics memory, so name only what a chapter shows. `Art/recipes.cs` pours and packs the surfaces that some chapter names with `Matter.Pack("slate")`, and nothing else.
 
 ## Look at one
 
 ```sh
+MAD_SURFACES=slate dotnet run samples/Madness/Art/recipes.cs    # only if the game does not use it yet, then prepare and `recipes.cs -- packs`. look.sh does all three
 MAD_STAGE=show:slate mantis capture --project samples/Madness --tick 60 --quality cinematic --out slate.png    # clean, used, frozen and wet, with the real light
 dotnet run samples/Madness/Art/foundry/foundry.cs -- look slate.png slate                                       # the bare pictures in seconds, without the engine
 ```

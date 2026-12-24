@@ -45,6 +45,7 @@ internal static class Matter
     /// </summary>
     public static (TextureMap Color, TextureMap Facts, Vector2 Tile) Pictures(string name)
     {
+        if (!Stock.Core.Groups.Contains(Pack(name))) throw new InvalidOperationException($"The surface '{name}' is not packed. Name it in the Packs of a chapter with Matter.Pack, or in MAD_SURFACES, then run Art/recipes.cs and `mantis prepare`.");
         var maps = Stock.Of(Pack(name)).Scene("matter_" + name).Primitives[0].Mesh.Maps!; var of = All[name]; return (maps.BaseColor! with { Anisotropy = 8 }, maps.MetallicRoughness! with { Anisotropy = 8 }, new(of.Wide, of.High));
     }
 
