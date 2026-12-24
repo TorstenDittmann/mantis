@@ -22,7 +22,8 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
     public int Hooked { get; private set; } = 999;
     private double _last; private int _held;
 
-    private static readonly Vector3 Stand = new(.18f, 1.72f, 3.0f);
+    // Beside the loom of the long oar, on its left. Whoever stands there gives way to it when it swings over.
+    private Vector3 Stand => new(-.30f - .22f * boat.Swung, 1.72f, 3.0f);
 
     public override void Begin(World world) { world.Hero.Yaw = boat.Yaw; world.Hero.Pitch = -.02; _last = boat.Yaw; world.Cut = true; Place(world); }
     private void Place(World world)

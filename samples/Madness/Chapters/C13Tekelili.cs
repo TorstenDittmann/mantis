@@ -16,7 +16,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     public override Beat[] Beats { get; } =
     [
         new("four", P + new Vector3(0, 0, -5), 0, Four, "chase.four"), new("run", Down.At(Dead - 3), North, Run, "chase.run"), new("signs", Round.At(Round.Length - 7), -.8f, Signs, "chase.signs"),
-        new("birds", Home.At(Home.Length - 5), North, Birds, "chase.birds"), new("roof", Out.At(3), North, Roof, "chase.roof"), new("light", Out.At(Burrows.Arches[2] + 3), 0, Light, "chase.away"),
+        new("birds", Home.At(Home.Length - 5), North, Birds, "chase.birds"), new("roof", Out.At(3), North, Roof, "chase.roof"), new("light", Out.At(LastHall.Middle + 1.5f), 0, Light, "chase.away"),
     ];
     public override Place[] Places() => [new Burrows(), new Chase()];
 
@@ -132,15 +132,15 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
             w.Aim("Away from it!", Out.At(s + 14), way: Chase.Along(Out, s, s + 12)); int since = w.Tick; yield return () => chase.Shut >= 0 || w.Tick - since > Chase.Fuse * 60 + 30 || Out.Near(w.Hero.Feet).S > s + 15;
         }
-        w.Aim("On, up to the vault", Out.At(Burrows.Arches[2] + 4), way: Chase.Along(Out, Out.Near(w.Hero.Feet).S, Burrows.Arches[2] + 2)); yield return () => Out.Near(w.Hero.Feet).S > Burrows.Arches[2] + 2;
+        w.Aim("On, up to the vault", Out.At(LastHall.Middle + 2), way: Chase.Along(Out, Out.Near(w.Hero.Feet).S, LastHall.Middle + 1)); yield return () => Out.Near(w.Hero.Feet).S > LastHall.Middle;
     }
 
     private static IEnumerable<Func<bool>> Light(World w)
     {
         // It is quiet for a breath. Then it comes, and there is nothing left but the light.
-        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); Beside(w, Out); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var chase = Chase.Of(w);
+        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); Beside(w, Out); he.Stop().Act("frozen"); float s = Burrows.Arches[2] + 4.5f; var chase = Chase.Of(w);
         // A fuse may still burn at the last arch. If its stones lie between them, it throws itself against them, and at last it comes through.
-        yield return () => !chase.Burns(2); bool shut = chase.Down[2] >= 0; if (shut) chase.Shut = 2; int came = w.Tick; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, shut ? s - 6 : s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
+        yield return () => !chase.Burns(2); bool shut = chase.Down[2] >= 0; if (shut) chase.Shut = 2; int came = w.Tick; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, shut ? Burrows.Arches[2] - 6 : s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
         w.Level.Add(new("friend", he.Head, "Make him look", x => he.Act("shine").Face(() => it.Feet)) { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Both torches on it", handle: "friend"); int since = w.Tick; yield return () => w.Done("friend")() || w.Tick - since > 420; bool both = w.Done("friend")(); w.Level.Handles.RemoveAll(h => h.Id == "friend");
         if (shut) { yield return () => w.Tick - came > 330 && w.Tick - chase.Down[2] >= 456; chase.Break(w); it.Act("hunt"); it.Go(6, Out.At(s - 3)); yield return w.After(.8f); }
         w.Speak(Lines13.Torches); it.Stop(); it.Eyes = .7f; var dazzle = new Dazzle(it, both ? he : null); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;

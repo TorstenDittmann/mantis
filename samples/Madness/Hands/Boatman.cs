@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>The hands of whoever steers a whaleboat: on the loom of the long oar with the weight of the body behind them, or on the boat hook that thrusts and hauls.</summary>
 internal sealed class Boatman
 {
-    private static Mesh? _pole, _hook; private float _out, _was, _thrust, _wasThrust; private Vector3 _at, _wasAt;
+    private static Mesh? _pole, _hook; private float _out, _was, _thrust, _wasThrust; private Vector3 _at, _wasAt; private int _both;
 
     /// <param name="hooked">Ticks since a thrust with the hook began.</param>
     /// <param name="hauls">What the hook holds, in the world, or null.</param>
@@ -19,7 +19,9 @@ internal sealed class Boatman
         if (_out > .35f) { var (near, far, along) = Pole(1); var back = Vector3.Normalize(new Vector3(.4f, 1, .1f)); limbs.Grip(false, near + along * .16f, along, back, "stick", 3); limbs.Grip(true, near + along * .50f, along, new(-.55f, .8f, .2f), "stick", 3); return; }
         // Arms alone do not move four metres of ash. The hands stay on it and the shoulders follow.
         var oar = BoatLook.Sweep(boat.Swung, boat.Pose(1)); var inward = Vector3.Normalize(Vector3.TransformNormal(-Vector3.UnitX, oar)); var up = Vector3.UnitY;
-        limbs.GripWorld(world, true, Vector3.Transform(new(-1.94f, 0, 0), oar), inward, up * .8f - world.Hero.Forward * .2f - Side(world) * .5f, "stick", 2); limbs.GripWorld(world, false, Vector3.Transform(new(-1.62f, 0, 0), oar), inward, up * .8f + Side(world) * .6f, "stick", 2);
+// One hand steers and leaves the eyes free. The other one helps when the oar has to go over hard.
+        _both = Math.Clamp(_both + (MathF.Abs(boat.Steer) > .55f ? 1 : -1), 0, 40); limbs.GripWorld(world, false, Vector3.Transform(new(-2.03f, 0, 0), oar), inward, up * .8f + Side(world) * .6f, "stick", 2);
+        if (_both > 14) limbs.GripWorld(world, true, Vector3.Transform(new(-1.58f, 0, 0), oar), inward, up * .8f - world.Hero.Forward * .2f - Side(world) * .5f, "stick", 1.2f);
     }
     private static Vector3 Side(World world) => Vector3.Normalize(Vector3.Cross(world.Hero.Forward, Vector3.UnitY));
 
