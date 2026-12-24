@@ -77,7 +77,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, Desk.Pack], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
