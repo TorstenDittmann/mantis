@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Game;
 using Mantis.Rendering;
+using static System.MathF;
 
 namespace MantisProject.Great;
 
@@ -34,12 +35,20 @@ internal static class ApeLook
         float far = Vector3.Distance(at, canvas.Eye); int level = detail ?? (far < 9 ? 0 : far < 26 ? 1 : 2); var model = Model(level); var pose = poses[level] ??= model.CreatePose(SkinningMode.Gpu);
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < ApeFace.Shapes.Length; i++) face[model.FindMorph(ApeFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) { bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend); bones[i] = bones[i] with { Translation = bones[i].Translation - at + shift }; }
-        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; float Blood(params Part[] parts) => Math.Clamp(parts.Sum(p => ape.Hurt[(int)p]) / 55, 0, 1);
+        pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count;
         // Its eyes throw the lantern back only when they look straight into it.
         var look = canvas.Eye - at; var front = -Vector3.Transform(Vector3.UnitZ, bones[ApeBones.Skull].Rotation); float shine = ape.Night ? motion.Glow * Grain.Smooth(.80f, .97f, Vector3.Dot(front, Vector3.Normalize(look - bones[ApeBones.Skull].Translation))) * Grain.Smooth(16, 5, far) : 0;
-        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(Blood(Part.Head), shine, 0, 0));
-        // The coat is the last part. It knows where each wound is.
-        int coat = canvas.Scene.Batches.Count - 1; if (coat < first) return; var batch = canvas.Scene.Batches[coat];
-        canvas.Scene.Batches[coat] = batch with { ShadowCascades = level == 0 ? 1 : batch.ShadowCascades, Instances = [batch.Instances[0] with { Color = new(Blood(Part.Head), Blood(Part.Chest), Blood(Part.Belly), Blood(Part.ArmL, Part.ForeL)) }], Data = [new(Blood(Part.ArmR, Part.ForeR), Blood(Part.ThighL, Part.ShinL), Blood(Part.ThighR, Part.ShinR), 0)] };
+        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(0, shine, 0, 0));
+        // Every piece of skin and coat knows the cuts that lie nearest to it, in the world, so that blood runs down whichever way the ape stands.
+        var cuts = motion.Cuts.Select(c => c.Now(bones, at)).ToArray(); int coat = canvas.Scene.Batches.Count - ApeCoat.Regions;
+        for (int i = first; i < canvas.Scene.Batches.Count; i++)
+        {
+            var batch = canvas.Scene.Batches[i]; bool hair = i >= coat; var middle = at + bones[Middle(hair ? i - coat : i - first < 3 ? 0 : 1)].Translation; var near = cuts.Where(c => Vector3.Distance(new(c.X, c.Y, c.Z), middle) < .85f).OrderBy(c => Vector3.Distance(new(c.X, c.Y, c.Z), middle) - 3 * (c.W - Floor(c.W))).Take(2).ToArray();
+            var (one, two) = (near.ElementAtOrDefault(0), near.ElementAtOrDefault(1));
+            canvas.Scene.Batches[i] = hair ? batch with { Layers = 3, ShadowCascades = level == 0 ? 1 : batch.ShadowCascades, Instances = [batch.Instances[0] with { Color = one }], Data = [two] } : batch with { Layers = 3, Data = [one] };
+        }
     }
+
+    /// <summary>The bone in the middle of each region of the coat.</summary>
+    private static int Middle(int region) => region switch { 0 => ApeBones.Skull, 1 => ApeBones.Chest, 2 => ApeBones.Loin, 3 => ApeBones.Fore, 4 => ApeBones.Fore + 1, 5 => ApeBones.Shin, _ => ApeBones.Shin + 1 };
 }
