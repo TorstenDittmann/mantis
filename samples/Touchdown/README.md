@@ -2,17 +2,17 @@
 
 [Surface shaders](../../docs/surface-shaders.md) · [Reflections](../../docs/reflections.md) · [Spatial audio](../../docs/audio.md) · [Asset sources](ASSETS.md)
 
-[![A tornado at the end of a wet main street at dusk](../../docs/touchdown.jpg)](MainStreet.cs)
+[![A tornado behind a freight train while a grain elevator topples](../../docs/touchdown.jpg)](Crossing.cs)
 
 A tornado crosses a prairie town in five shots and 30 seconds. One wind field drives everything: the funnel, the dust, the rain, the trees, the cables and every loose board. Nothing is keyframed except the camera, the lightning and the moment when a transformer blows.
 
 | Seconds | Shot | What the wind does |
 | --- | --- | --- |
 | 0–6 | [Main street](MainStreet.cs) | Neon in the puddles, a transformer fails and the town goes dark |
-| 6–12 | [Suburb](Suburb.cs) | Rows of wooden houses open up, roof first |
-| 12–17 | [Pickup](Pickup.cs) | Shop fronts come apart, and a truck lifts, turns over and lands on its roof |
-| 17–23 | [Water tower](Tower.cs) | The legs fold, the tank falls and bursts |
-| 23–29 | [Railway](Crossing.cs) | A grain elevator breaks up and box cars leave the rails |
+| 6–12 | [Suburb](Suburb.cs) | Rows of wooden houses open up: roofs peel off, walls fold out, loose ones slide off their foundations |
+| 12–17 | [Pickup](Pickup.cs) | Brick shop fronts fall in slabs, and a truck is lifted, turned over and carried up around the funnel |
+| 17–23 | [Water tower](Tower.cs) | The legs buckle, the tank falls and bursts |
+| 23–29 | [Railway](Crossing.cs) | A grain elevator loses its tin skin and topples in one piece, box cars leave the rails |
 | 29–30 | Black | The wind dies down |
 
 ## Run and inspect
@@ -41,12 +41,25 @@ Two environment variables help while you work on a shot:
 
 [Pieces.cs](Pieces.cs) holds up to 27,000 pieces in a shot. Each piece hangs on a support and has a strength in pascals. Every tick the wind gives it a pressure, a building that has opened up is also blown out from inside, and a piece that lets go takes away the hold of the pieces that hang on it. Loose pieces feel lift, drag and torque on each face, hit the ground at their corners, break what they hit and pile up as rubble. Cars, box cars and the tank are rigid bodies that carry pieces.
 
+What a building is made of decides how it fails. [Bracing.cs](Bracing.cs) groups the pieces into framed sections: stretches of roof, wall panels, brick blocks, metal sheets, towers and whole houses. [Frames.cs](Frames.cs) compares the wind load on each section with its strength and with what still braces it.
+
+| Structure | How it fails |
+| --- | --- |
+| Wooden house | The roof hinges up at the windward eave and flies off in stretches. Walls without a roof fold outward as panels, then split into studs and boards |
+| Badly anchored house | Slides off its foundation in one piece, then opens |
+| Brick shop | The parapet goes first, the roof deck lifts, and the walls topple as heavy slabs that shatter where they land |
+| Corrugated metal | Sheets curl up from one edge, flap and tear off |
+| Water tower | The legs buckle, the steel tank drops, splits and sheds its water |
+| Grain elevator | Loses its skin, then leans over at the base and breaks when it hits the ground |
+
 [Works.cs](Works.cs) builds houses and shops from plates that are cracked in advance. [Kit.cs](Kit.cs) cuts each plate into ragged shards that fit together, so a wall shows no seam until it breaks. [Look.cs](Look.cs) and [solid.glsl](Art/solid.glsl) lay scanned materials over whole walls and add streaks, bare edges and rain.
 
 [Backdrop.cs](Backdrop.cs) builds the rest of the town out to the horizon: homes, brick blocks, churches, silos and tree lines that stand still. A house there is a few plates instead of hundreds of loose pieces, and where the storm has already passed only floors and heaps of boards are left.
 
-[Rope.cs](Rope.cs) simulates the cables, [Puffs.cs](Puffs.cs) the dust, spray, sparks, leaves and rain, and [Sky.cs](Sky.cs) the light. [Synth.cs](Synth.cs) makes all 17 sounds in code, and [Sound.cs](Sound.cs) places them where things break.
+[Rope.cs](Rope.cs) simulates the cables, [Puffs.cs](Puffs.cs) the dust, spray, sparks, leaves and rain, and [Sky.cs](Sky.cs) the light.
+
+[Sound.cs](Sound.cs) mixes the film. Broad layers of roar, deep rumble, gale, rain and debris follow the distance to the funnel, and single sounds come from where a section breaks. Written fader lines pull everything down just before a cut or a big hit, so that the hit stands out. The sounds are layered from public-domain recordings by [Art/sounds.cs](Art/sounds.cs), which also builds the orchestral score to the length of the shots.
 
 After editing the shaders in [Art](Art), run `mantis prepare --project samples/Touchdown`.
 
-The storm parameters of a shot were chosen for the picture. The core is 30 to 74 metres wide with winds of 92 to 112 metres per second, which is the top of the EF5 range. The truck's lift is higher than a real truck's, so that it stays in front of the lens.
+The storm parameters of a shot were chosen for the picture. The core is 40 to 88 metres wide with winds of 92 to 118 metres per second, which is the top of the EF5 range. The truck's lift is higher than a real truck's, so that it stays in front of the lens.

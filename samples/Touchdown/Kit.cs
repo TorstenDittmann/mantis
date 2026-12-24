@@ -149,6 +149,19 @@ public static class Forms
         return b.Done;
     }
 
+    /// <summary>A whole sheet with enough rows of points to bend.</summary>
+    public static readonly Shard[] Leaf = [new(Sheeted(), new(.5f), new(.5f), 1)];
+    static (Vertex[], uint[]) Sheeted()
+    {
+        var b = new Builder(); const int n = 10;
+        for (int i = 0; i < n; i++)
+        {
+            float y0 = -.5f + i / (float)n, y1 = -.5f + (i + 1f) / n;
+            b.Quad(new(-.5f, y0, .5f), new(.5f, y0, .5f), new(.5f, y1, .5f), new(-.5f, y1, .5f), 4); b.Quad(new(.5f, y0, -.5f), new(-.5f, y0, -.5f), new(-.5f, y1, -.5f), new(.5f, y1, -.5f), 5);
+        }
+        return b.Done;
+    }
+
     public static (Vertex[], uint[]) Box(float bevel) { var b = new Builder(); b.Box(new(-.5f), new(.5f), bevel); return b.Done; }
 
     /// <summary>A box whose front and back carry a picture.</summary>

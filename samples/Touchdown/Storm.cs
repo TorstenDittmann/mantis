@@ -23,8 +23,8 @@ public sealed class Storm
     /// <summary>The middle of the vortex at a height. air.glsl has the same formula.</summary>
     public Vector2 Axis(float y, float t)
     {
-        float k = y / 520, c = t + Clock; var p = At(t);
-        return new Vector2(p.X, p.Z) + Lean * k * k + 14 * k * new Vector2(Sin(c * .31f + y * .009f), Cos(c * .27f + y * .011f));
+        float k = y / Base, c = t + Clock; var p = At(t);
+        return new Vector2(p.X, p.Z) + Lean * k * k + Base * .027f * k * new Vector2(Sin(c * .31f + y * .009f), Cos(c * .27f + y * .011f));
     }
 
     /// <summary>Tangential speed at a distance from the axis, without friction at the ground.</summary>

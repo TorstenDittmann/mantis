@@ -7,9 +7,9 @@ namespace MantisProject;
 /// An attached piece holds until the wind's pressure passes its strength, its support breaks, or something heavy
 /// hits it. From then on it is a rigid body with lift, drag, tumbling and contact with the ground.
 /// </summary>
-public sealed class Pieces
+public sealed partial class Pieces
 {
-    public enum Mode : byte { Held, Free, Rest, Rides, Gone }
+    public enum Mode : byte { Held, Free, Rest, Rides, Flap, Gone }
 
     public struct Piece
     {
@@ -27,6 +27,10 @@ public sealed class Pieces
         public float Dent;
         public float Bounce;
         public bool Heaped;
+        /// <summary>The section that it stands or falls with, how that part breaks once a whole house has moved, and how far a sheet is bent.</summary>
+        public int Section, Panel; public float Curl;
+        /// <summary>How well the wind can carry it: bricks fall where they stood.</summary>
+        public float Air;
     }
 
     public struct Building { public Vector3 Min, Max; public int Count, Broken; public float Open => Count == 0 ? 0 : (float)Broken / Count; }
@@ -41,6 +45,8 @@ public sealed class Pieces
         public float Tough = 7;
         public bool Free = true, Asleep;
         public float Hit;
+        /// <summary>What it is made of, for a part of a building. The rest is its age, how often it has split and when it splits next.</summary>
+        public Frame? Kind; public float Age, Tear = 9; public int Depth, Seed;
         public readonly List<(int Piece, Vector3 At, Quaternion Turn)> Parts = [];
         public Matrix4x4 Pose(float blend) => Matrix4x4.CreateFromQuaternion(Quaternion.Slerp(Turned, Turn, blend)) * Matrix4x4.CreateTranslation(Vector3.Lerp(Was, At, blend));
     }
@@ -52,6 +58,8 @@ public sealed class Pieces
     public Func<float, float, float> Ground = static (_, _) => 0;
     /// <summary>Places where something broke in this tick: position, speed and size, for dust.</summary>
     public readonly List<(Vector3 At, Vector3 Speed, float Size, int Look)> Breaks = [];
+    /// <summary>Whole parts that gave way or came down in this tick: what they are made of, where, and how heavy the blow was from 0 to 1.</summary>
+    public readonly List<(Frame Kind, Vector3 At, float Force)> Great = [];
     /// <summary>How well this part of town was built, as a factor on every strength.</summary>
     public float Grade = 1.7f;
     public int FreeCount, BrokenTotal;
@@ -62,7 +70,8 @@ public sealed class Pieces
         All[Count] = new Piece
         {
             At = at, Was = at, Turn = turn, Turned = turn, Half = size * .5f, Mass = mass, Strength = strength,
-            Building = building, Support = support, Look = look, Falls = int.MaxValue, Bounce = .22f
+            Building = building, Support = support, Look = look, Falls = int.MaxValue, Bounce = .22f,
+            Air = (Stuff)look is Stuff.Brick or Stuff.Buff or Stuff.PaintedBrick or Stuff.Concrete ? .34f : 1
         };
         if (building > 0)
         {
@@ -83,6 +92,7 @@ public sealed class Pieces
 
     public void Ready()
     {
+        Measure();
         for (int i = 0; i < Count; i++)
         {
             if (All[i].State != Mode.Held || All[i].Building == 0) continue;
@@ -98,7 +108,7 @@ public sealed class Pieces
     {
         const float dt = 1f / 60;
         float t = tick * dt;
-        Breaks.Clear();
+        Breaks.Clear(); Great.Clear();
         // What the wind does to each piece depends only on that piece, so the pieces can run side by side.
         Parallel.For(0, (Count + 255) / 256, block =>
         {
@@ -127,12 +137,14 @@ public sealed class Pieces
             if (p.State == Mode.Free) FreeCount++;
             if (p.State == Mode.Rest && !p.Heaped) { p.Heaped = true; if (p.Building > 0) Heap(p); }
             if (p.State != Mode.Held) continue;
-            if (p.Falls <= tick) { Break(i, storm, t); continue; }
-            if (p.Support >= 0 && All[p.Support].State != Mode.Held && p.Falls == int.MaxValue)
+            if (p.Falls <= tick) { if ((Stuff)p.Look == Stuff.Corrugated && p.Building > 0 && p.Half.X * p.Half.Y > .2f) Peel(i, storm, t, tick); else Break(i, storm, t); continue; }
+            if (p.Support >= 0 && (p.Section == 0 || All[p.Support].Section == p.Section) && All[p.Support].State != Mode.Held && p.Falls == int.MaxValue)
                 p.Falls = tick + 2 + (int)(Hash(i, 7) * 26);
         }
         Debris(storm, t, tick);
-        foreach (var body in Bodies) Move(body, storm, t, dt);
+        Beat(storm, t, tick, dt); Yield(storm, t, tick, dt);
+        foreach (var body in Bodies) { Move(body, storm, t, dt); if (body.Free) Wear(body, storm, t, dt); }
+        Bodies.RemoveAll(static b => b.Kind != null && b.Parts.Count == 0); Bodies.AddRange(_born); _born.Clear();
     }
 
     static float Hash(int i, int k) { uint h = (uint)(i * 374761393 + k * 668265263); h = (h ^ h >> 13) * 1274126177u; return (h >> 8 & 0xffff) / 65536f; }
@@ -197,12 +209,12 @@ public sealed class Pieces
     {
         var u = storm.Wind(p.At, t) - p.Speed;
         Load(u, p.Turn, p.Half, out var force, out var torque, 1.25f);
-        var push = force / p.Mass * dt;
+        var push = force * p.Air / p.Mass * dt;
         // The air can bring a light piece up to its own speed, never beyond.
         float limit = u.Length() * .6f, size = push.Length();
         if (size > limit) push *= limit / size;
         p.Speed += push; p.Speed.Y -= 9.81f * dt;
-        p.Spin += Spun(torque, p.Turn, p.Half, p.Mass) * dt;
+        p.Spin += Spun(torque * p.Air, p.Turn, p.Half, p.Mass) * dt;
         p.Spin *= 1 / (1 + dt * (.6f + .035f * u.Length()));
         float spin = p.Spin.Length(); if (spin > 24) p.Spin *= 24 / spin;
         p.At += p.Speed * dt; p.Turn = Turned(p.Turn, p.Spin, dt);
@@ -321,7 +333,7 @@ public sealed class Pieces
             float spin = b.Spin.Length(); if (spin > 9) b.Spin *= 9 / spin;
             b.At += b.Speed * dt; b.Turn = Turned(b.Turn, b.Spin, dt);
             Touch(ref b.At, ref b.Speed, ref b.Spin, b.Turn, b.Half, b.Mass, .18f, b.Grip, out b.Hit);
-            if (b.Hit > b.Tough) Shake(b, storm, t, b.Hit);
+            if (b.Hit > b.Tough && b.Kind == null) Shake(b, storm, t, b.Hit);
         }
         foreach (var (i, at, turn) in b.Parts)
         {
@@ -348,7 +360,7 @@ public sealed class Pieces
     {
         ref var p = ref All[i]; if (p.State != Mode.Rides) return;
         var r = p.At - b.At;
-        p.State = Mode.Free; p.Speed = b.Speed + Vector3.Cross(b.Spin, r) + r * (.8f * Hash(i, 5)) + new Vector3(0, 2 * Hash(i, 6), 0); p.Spin = b.Spin + (new Vector3(Hash(i, 1), Hash(i, 2), Hash(i, 4)) - new Vector3(.5f)) * 5;
+        p.State = Mode.Free; p.Speed = b.Speed + Vector3.Cross(b.Spin, r) + (r * (.8f * Hash(i, 5)) + new Vector3(0, 2 * Hash(i, 6), 0)) * p.Air; p.Spin = b.Spin + (new Vector3(Hash(i, 1), Hash(i, 2), Hash(i, 4)) - new Vector3(.5f)) * 5;
         BrokenTotal++; Breaks.Add((p.At, p.Speed, Max(p.Half.X, p.Half.Y), p.Look));
     }
 

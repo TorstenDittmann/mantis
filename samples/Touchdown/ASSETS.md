@@ -1,6 +1,6 @@
 # Touchdown assets
 
-Every imported model, texture and panorama is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so the sample can be redistributed without conditions. The credits are a courtesy. The code makes all the buildings, the box cars, the water tower, the grain elevator, the signs, the clouds of dust and the sounds.
+Every imported model, texture and panorama is public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), so the sample can be redistributed without conditions. The credits are a courtesy. The code makes all the buildings, the box cars, the water tower, the grain elevator, the signs and the clouds of dust.
 
 ## Scanned materials
 
@@ -22,6 +22,92 @@ From [Poly Haven](https://polyhaven.com/license). `sky.jpg` is the upper half of
 ## Models
 
 From [tevy](https://tevy.dev), at the level of detail in the file name, with textures converted from KTX2 to JPEG and PNG: corn-row, delivery-van, diesel-locomotive, dumpster, family-minivan, family-sedan, fire-hydrant, grain-silos, grass-clump, guardrail-section, hay-barn, hazel-shrub, mailbox, meadow-grass-patch, pickup-truck, plane-tree, rail-tank-wagon, rail-track-straight, railway-crossing, street-lamp, sugar-maple and suv. Each has a page at `https://tevy.dev/models/NAME`.
+
+## Sounds
+
+[Art/sounds.cs](Art/sounds.cs) layers, pitches and mixes public-domain recordings into the 55 files in `Assets/sounds`. Run it with .NET and ffmpeg, from this folder:
+
+```sh
+dotnet run --file Art/sounds.cs -- <folder with the source .wav files> Assets/sounds
+```
+
+The orchestra in the score is the [Versilian Studios Chamber Orchestra 2, Community Edition](https://github.com/sgossner/VSCO-2-CE), CC0. Everything else is from 163 CC0 clips of [FSD50K](https://zenodo.org/records/4060432), a set of [Freesound](https://freesound.org) recordings. The source files are named by their Freesound number.
+
+| Recorded by | Freesound numbers |
+| --- | --- |
+| 1sticky8 | [78484](https://freesound.org/s/78484/) |
+| A.Deathy | [44880](https://freesound.org/s/44880/) |
+| Adam\_N | [144890](https://freesound.org/s/144890/), [164472](https://freesound.org/s/164472/) |
+| adcbicycle | [13862](https://freesound.org/s/13862/), [14222](https://freesound.org/s/14222/) |
+| AGC66 | [395105](https://freesound.org/s/395105/) |
+| AudioPapkin | [430977](https://freesound.org/s/430977/) |
+| Aurelon | [422623](https://freesound.org/s/422623/) |
+| awholenewlife1 | [422240](https://freesound.org/s/422240/) |
+| benjaminharveydesign | [366086](https://freesound.org/s/366086/), [366088](https://freesound.org/s/366088/) |
+| Bini\_trns | [354097](https://freesound.org/s/354097/), [354099](https://freesound.org/s/354099/), [354104](https://freesound.org/s/354104/) |
+| Bird\_man | [316744](https://freesound.org/s/316744/) |
+| Brokenphono | [343756](https://freesound.org/s/343756/) |
+| C\_Rogers | [203372](https://freesound.org/s/203372/) |
+| cazadordoblekatana | [429124](https://freesound.org/s/429124/) |
+| celadon\_noise | [399449](https://freesound.org/s/399449/), [399453](https://freesound.org/s/399453/) |
+| Cheeseness | [415236](https://freesound.org/s/415236/) |
+| ciaranm758 | [422863](https://freesound.org/s/422863/), [422865](https://freesound.org/s/422865/), [422866](https://freesound.org/s/422866/) |
+| corkscr3w | [183450](https://freesound.org/s/183450/), [183451](https://freesound.org/s/183451/), [183453](https://freesound.org/s/183453/) |
+| crazyadamos | [427549](https://freesound.org/s/427549/) |
+| cydon | [268552](https://freesound.org/s/268552/) |
+| deleted\_user\_7146007 | [383732](https://freesound.org/s/383732/) |
+| dersinnsspace | [417657](https://freesound.org/s/417657/), [417658](https://freesound.org/s/417658/), [417660](https://freesound.org/s/417660/) |
+| Diramus | [351422](https://freesound.org/s/351422/) |
+| drmarkreuter | [353626](https://freesound.org/s/353626/) |
+| eardeer | [400866](https://freesound.org/s/400866/) |
+| Ephisus | [391882](https://freesound.org/s/391882/) |
+| Eponn | [420356](https://freesound.org/s/420356/) |
+| fennelliott | [347648](https://freesound.org/s/347648/) |
+| FxKid2 | [367622](https://freesound.org/s/367622/), [367624](https://freesound.org/s/367624/) |
+| goinon | [434126](https://freesound.org/s/434126/), [434714](https://freesound.org/s/434714/) |
+| greenvwbeetle | [240791](https://freesound.org/s/240791/) |
+| HoBoTrails | [426021](https://freesound.org/s/426021/) |
+| insanity54 | [195181](https://freesound.org/s/195181/) |
+| jsbarrett | [200338](https://freesound.org/s/200338/) |
+| juryduty | [185069](https://freesound.org/s/185069/) |
+| KevinT1001 | [379905](https://freesound.org/s/379905/) |
+| Kodack | [256862](https://freesound.org/s/256862/) |
+| Konamiuss | [27738](https://freesound.org/s/27738/) |
+| kyles | [406197](https://freesound.org/s/406197/) |
+| LamaMakesMusic | [403642](https://freesound.org/s/403642/) |
+| LampEight | [400653](https://freesound.org/s/400653/) |
+| ldezem | [386224](https://freesound.org/s/386224/) |
+| letssfx | [147867](https://freesound.org/s/147867/) |
+| Lunardrive | [48980](https://freesound.org/s/48980/) |
+| mickyman5000 | [340493](https://freesound.org/s/340493/), [340494](https://freesound.org/s/340494/), [340566](https://freesound.org/s/340566/), [340583](https://freesound.org/s/340583/) |
+| Necrosensual | [33913](https://freesound.org/s/33913/) |
+| newagesoup | [369075](https://freesound.org/s/369075/), [369109](https://freesound.org/s/369109/) |
+| orangesheepdog | [367182](https://freesound.org/s/367182/) |
+| pepingrillin | [53760](https://freesound.org/s/53760/) |
+| qubodup | [54850](https://freesound.org/s/54850/), [60016](https://freesound.org/s/60016/), [60019](https://freesound.org/s/60019/), [162260](https://freesound.org/s/162260/), [187767](https://freesound.org/s/187767/), [332058](https://freesound.org/s/332058/) |
+| ra\_gun | [82270](https://freesound.org/s/82270/) |
+| ReadeOnly | [186929](https://freesound.org/s/186929/), [186949](https://freesound.org/s/186949/), [186952](https://freesound.org/s/186952/) |
+| Reitanna | [332668](https://freesound.org/s/332668/) |
+| rodincoil | [321143](https://freesound.org/s/321143/) |
+| rollingmill | [340466](https://freesound.org/s/340466/) |
+| RutgerMuller | [51105](https://freesound.org/s/51105/), [104003](https://freesound.org/s/104003/) |
+| s-light | [427417](https://freesound.org/s/427417/) |
+| samueljustice00 | [155620](https://freesound.org/s/155620/) |
+| Samulis | [372762](https://freesound.org/s/372762/), [372767](https://freesound.org/s/372767/), [372769](https://freesound.org/s/372769/), [372771](https://freesound.org/s/372771/), [372775](https://freesound.org/s/372775/), [372776](https://freesound.org/s/372776/), [372778](https://freesound.org/s/372778/), [372782](https://freesound.org/s/372782/), [372791](https://freesound.org/s/372791/), [372793](https://freesound.org/s/372793/), [372802](https://freesound.org/s/372802/), [372806](https://freesound.org/s/372806/), [372815](https://freesound.org/s/372815/), [372817](https://freesound.org/s/372817/), [372819](https://freesound.org/s/372819/), [372821](https://freesound.org/s/372821/), [372822](https://freesound.org/s/372822/), [372824](https://freesound.org/s/372824/), [372833](https://freesound.org/s/372833/), [372842](https://freesound.org/s/372842/), [372844](https://freesound.org/s/372844/), [372845](https://freesound.org/s/372845/), [372849](https://freesound.org/s/372849/), [372853](https://freesound.org/s/372853/), [372858](https://freesound.org/s/372858/), [372860](https://freesound.org/s/372860/), [372862](https://freesound.org/s/372862/), [373244](https://freesound.org/s/373244/), [373261](https://freesound.org/s/373261/), [373269](https://freesound.org/s/373269/), [373674](https://freesound.org/s/373674/), [373677](https://freesound.org/s/373677/), [373910](https://freesound.org/s/373910/), [373911](https://freesound.org/s/373911/), [373914](https://freesound.org/s/373914/), [373919](https://freesound.org/s/373919/), [373928](https://freesound.org/s/373928/), [373929](https://freesound.org/s/373929/), [373937](https://freesound.org/s/373937/), [373938](https://freesound.org/s/373938/), [373943](https://freesound.org/s/373943/), [373944](https://freesound.org/s/373944/), [374002](https://freesound.org/s/374002/), [374003](https://freesound.org/s/374003/), [374010](https://freesound.org/s/374010/), [374018](https://freesound.org/s/374018/), [374022](https://freesound.org/s/374022/), [374029](https://freesound.org/s/374029/), [374250](https://freesound.org/s/374250/), [374252](https://freesound.org/s/374252/), [374256](https://freesound.org/s/374256/), [374261](https://freesound.org/s/374261/), [374263](https://freesound.org/s/374263/), [374265](https://freesound.org/s/374265/), [374270](https://freesound.org/s/374270/), [374600](https://freesound.org/s/374600/), [374606](https://freesound.org/s/374606/), [374613](https://freesound.org/s/374613/), [374614](https://freesound.org/s/374614/), [375511](https://freesound.org/s/375511/), [375530](https://freesound.org/s/375530/), [375549](https://freesound.org/s/375549/) |
+| Sandermotions | [276291](https://freesound.org/s/276291/), [330816](https://freesound.org/s/330816/) |
+| SARGENT\_SOUND | [253945](https://freesound.org/s/253945/) |
+| schafferdavid | [198354](https://freesound.org/s/198354/) |
+| SoundCollectah | [109359](https://freesound.org/s/109359/) |
+| theodoros\_mix | [222468](https://freesound.org/s/222468/) |
+| toiletrolltube | [182899](https://freesound.org/s/182899/) |
+| tonik-95 | [420323](https://freesound.org/s/420323/) |
+| Ubehag | [262278](https://freesound.org/s/262278/) |
+| waxsocks | [410343](https://freesound.org/s/410343/) |
+| weaveofkev | [396240](https://freesound.org/s/396240/) |
+| wormer2 | [415670](https://freesound.org/s/415670/), [417752](https://freesound.org/s/417752/), [417992](https://freesound.org/s/417992/) |
+| Yin\_Yang\_Jake007 | [406093](https://freesound.org/s/406093/) |
+| Yoyodaman234 | [334683](https://freesound.org/s/334683/) |
+| zaem | [232288](https://freesound.org/s/232288/) |
 
 ## Made for this sample
 

@@ -5,12 +5,12 @@ public sealed class Tower : Set
 {
     const float High = 25, Radius = 5.6f; const int Legs = 6;
     readonly Pieces.Body _tank; readonly List<(int Piece, float Height)> _frame = [];
-    float _angle, _rate; Vector3 _axis = Vector3.UnitZ, _pivot; bool _falling, _burst; float _wet;
+    float _angle, _rate; Vector3 _axis = Vector3.UnitZ, _pivot; bool _falling, _burst; readonly int _shell; float _wet;
     static readonly Vector3 Foot = new(0, .1f, 0);
 
     public Tower() : base(51, 170)
     {
-        Storm.Start = new(-64, 0, -92); Storm.Travel = new(8, 0, 4.0f); Storm.Core = 50; Storm.Speed = 96; Storm.DustHeight = 32; Storm.DustAmount = 1; Storm.Lean = new(-60, -50); Storm.Clock = 200;
+        Storm.Start = new(-74, 0, -176); Storm.Travel = new(7, 0, 14); Storm.Base = 175; Storm.Wall = 94; Storm.Core = 27; Storm.Speed = 104; Storm.DustHeight = 17; Storm.DustAmount = 1; Storm.Lean = new(-26, -20); Storm.Clock = 200;
         Weather = new() { Sun = Vector3.Normalize(new(.8f, .5f, .25f)), Level = .74f, SunColor = new(.56f, .49f, .40f), Haze = new(.32f, .335f, .33f, .0015f), Rain = .5f, Puddles = .85f };
         Pieces.Ground = static (_, _) => .05f;
         Land(-160, 14, 160, 22.4f, 1.2f, Asphalt(1), (_, _) => .05f, (x, z) => new(0, 0, 1, .3f * Smooth(2.5f, 4.2f, Abs(z - 18.2f))), (x, z) => new(z - 18.2f, x));
@@ -42,7 +42,7 @@ public sealed class Tower : Set
         }
         Works.Disc(new(0, base0 + 8.55f, 0), Radius * 2 + .2f, 2.5f, .04f, Stuff.Tank, new(.60f, .66f, .68f, 1), 5000); Works.Disc(new(0, base0 + .1f, 0), Radius * 2, -2.4f, .25f, Stuff.Tank, new(.72f, .77f, .78f, 1), 5000);
         Works.Pole(new(0, base0 + 9.7f, 0), new(0, base0 + 10.6f, 0), .5f, Stuff.Tank, 5000);
-        int tank = Pieces.Count;
+        int tank = _shell = Pieces.Count;
         // Legs lean outward toward the ground. Struts at three heights, rods crosswise between them.
         float Lean(float y) => 7.4f - 2.0f * y / High;
         for (int l = 0; l < Legs; l++)
@@ -106,7 +106,7 @@ public sealed class Tower : Set
             foreach (var (p, h) in _frame) if (h < 9 && _angle > .12f + .4f * Forms.Noise(p * .77f, 3, 8)) Pieces.Release(_tank, p, Storm, t);
             if (_tank.At.Y < 7.2f) _tank.Free = true;
         }
-        if (_tank.Free && !_burst && _tank.Hit > 1) { _burst = true; Score.Add(("splash", _tank.At, 1, t)); Pieces.Shake(_tank, Storm, t, 26); for (int i = 0; i < 70; i++) { var a = Dice.In(0, 2 * PI); Puffs.Add(new Vector3(_tank.At.X, .6f, _tank.At.Z) + new Vector3(Cos(a), 0, Sin(a)) * 6, new Vector3(Cos(a), .3f, Sin(a)) * Dice.In(6, 16), 1.5f, 5, Dice.In(1, 2.2f), new(.52f, .50f, .46f), .6f); } }
+        if (_tank.Free && !_burst && _tank.Hit > 1) { _burst = true; Score.Add(("burst", _tank.At, 1, t)); Pieces.Shake(_tank, Storm, t, 9); Pieces.Split(_tank, 7, Storm, t, i => i < _shell); for (int i = 0; i < 70; i++) { var a = Dice.In(0, 2 * PI); Puffs.Add(new Vector3(_tank.At.X, .6f, _tank.At.Z) + new Vector3(Cos(a), 0, Sin(a)) * 6, new Vector3(Cos(a), .3f, Sin(a)) * Dice.In(6, 16), 1.5f, 5, Dice.In(1, 2.2f), new(.52f, .50f, .46f), .6f); } }
         // The load sloshes out and the steel crumples: both take the swing out of the wreck, and the frame comes apart.
         if (_burst) { _wet += dt; _tank.Spin *= .82f; _tank.Speed *= .94f; _tank.Lift = 0; foreach (var (p, h) in _frame) if (Forms.Noise(p * 1.37f, 5, 2) < _wet * .9f) Pieces.Release(_tank, p, Storm, t); }
         // Water: from the split seams while it falls, then the whole load outward over the ground.
@@ -122,6 +122,6 @@ public sealed class Tower : Set
 
     public override (Vector3, Vector3, float) Camera(float t)
     {
-        float k = Smooth(0, 6, t), fall = Smooth(1.5f, 4.4f, t); return (Vector3.Lerp(new(17, 15, 47), new(26, 12.5f, 49), k), Vector3.Lerp(new(1.5f, 21, 0), new(12, 6.5f, 2), fall), 56);
+        float k = Smooth(0, 6, t), fall = Smooth(1.5f, 4.4f, t); return (Vector3.Lerp(new(26, 7, 80), new(33, 8.5f, 76), k), Vector3.Lerp(new(-10, 29, 0), new(-2, 25, 0), fall), 58);
     }
 }

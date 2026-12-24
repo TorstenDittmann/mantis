@@ -11,7 +11,7 @@ public sealed class MainStreet : Set
 
     public MainStreet() : base(11, 150)
     {
-        Storm.Start = new(-28, 0, -500); Storm.Travel = new(3, 0, 15); Storm.Core = 74; Storm.Speed = 92; Storm.DustHeight = 38; Storm.Lean = new(70, -60); Storm.Clock = 40;
+        Storm.Start = new(-28, 0, -500); Storm.Travel = new(3, 0, 15); Storm.Base = 290; Storm.Wall = 135; Storm.Core = 44; Storm.Speed = 92; Storm.DustHeight = 30; Storm.Lean = new(40, -30); Storm.Clock = 40;
         Weather = new() { Sun = Vector3.Normalize(new(.75f, .5f, -.62f)), Level = .62f, SunColor = new(.34f, .36f, .38f), Haze = new(.27f, .33f, .37f, .0009f), Rain = .8f, Puddles = 1.15f };
         Pieces.Ground = Height;
         // Ground: road with a crown, pavement behind stone kerbs, fields after the last house.
@@ -103,7 +103,7 @@ public sealed class MainStreet : Set
         }
         Puffs.Fill(new(0, 7, -40), new(16, 8, 60), 1500); Puffs.Rain(2600);
         Strike(new(-210, 0, -760), 560, 2.3f); Strike(new(330, 0, -1300), 700, 4.55f);
-        Hums = new(-7, 4, -2); Score.Add(("arc", Transformer, .5f, Blast - .42f)); Score.Add(("arc", Transformer, 1, Blast)); Score.Add(("hit", Transformer, .6f, Out)); Ready();
+        Hums = new(-7, 4, -2); Score.Add(("arc", Transformer, .5f, Blast - .42f)); Score.Add(("arc", Transformer, 1, Blast)); Score.Add(("bang", Transformer, .5f, Out)); Ready();
     }
 
     static Vector3 Paint(int i) => (i % 6) switch { 0 => new(1.2f, 1.25f, 1.25f), 1 => new(.62f, .78f, .84f), 2 => new(1.15f, 1.02f, .72f), 3 => new(.72f, .84f, .68f), 4 => new(.95f, .62f, .52f), _ => new(.85f, .88f, .9f) };

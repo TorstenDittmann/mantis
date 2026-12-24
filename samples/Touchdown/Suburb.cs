@@ -6,7 +6,7 @@ public sealed class Suburb : Set
     static readonly Vector3 Spark = new(17.2f, 9.6f, -31);
     public Suburb() : base(23, 260)
     {
-        Pieces.Grade = 2; Storm.Start = new(-90, 0, -124); Storm.Travel = new(15, 0, 6.5f); Storm.Core = 46; Storm.Speed = 98; Storm.DustHeight = 30; Storm.DustAmount = 1.15f; Storm.Wall = 230; Storm.Lean = new(-50, -70); Storm.Clock = 90;
+        Pieces.Grade = 2; Storm.Start = new(-34, 0, -160); Storm.Travel = new(3.4f, 0, 17.5f); Storm.Base = 165; Storm.Core = 27; Storm.Speed = 100; Storm.DustHeight = 17; Storm.DustAmount = 1.05f; Storm.Wall = 88; Storm.Lean = new(-18, -26); Storm.Clock = 90;
         Weather = new() { Sun = Vector3.Normalize(new(-.8f, .45f, -.35f)), Level = .72f, SunColor = new(.50f, .44f, .36f), Haze = new(.31f, .34f, .35f, .0013f), Rain = .45f, Puddles = .85f };
         Pieces.Ground = static (x, z) => .05f;
         var road = Asphalt(.95f); var walk = Pavement(.5f); var lawn = Lawn(.35f);
@@ -34,7 +34,7 @@ public sealed class Suburb : Set
         int n = 0;
         void Home(float x, float z, float yaw, bool fine)
         {
-            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Dice.In(.9f, 1.25f), fine);
+            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Dice.In(.9f, 1.25f), fine, i % 6 == 2);
             var ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var side = Vector3.Cross(Vector3.UnitY, ahead); var drive = new Vector3(x, 0, z) + side * (l * .5f + 2.2f) + ahead * (d * .5f - 1);
             float reach = 11; if (Abs(ahead.Z) > .5f) Land(drive.X - 1.6f, Min(drive.Z, drive.Z + ahead.Z * reach), drive.X + 1.6f, Max(drive.Z, drive.Z + ahead.Z * reach), 1.5f, walk, (_, _) => .085f, (_, _) => new(.35f, 0, 0, .2f));
             string[] cars = ["suv.1", "family-sedan.1", "family-minivan.2", "pickup-truck.0", "delivery-van.1"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(fine ? 4 : 3)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));
@@ -91,6 +91,6 @@ public sealed class Suburb : Set
 
     public override (Vector3, Vector3, float) Camera(float t)
     {
-        float k = Smooth(-1.5f, 7, t); return (Vector3.Lerp(new(3, 37, 48), new(-3, 14.5f, 27), k), Vector3.Lerp(new(-6, 8, -52), new(-12, 10, -52), k), 52);
+        float k = Smooth(-1.5f, 7, t); return (Vector3.Lerp(new(6, 31, 88), new(-2, 20, 82), k), Vector3.Lerp(new(-14, 45, -80), new(-10, 42, -60), k), 58);
     }
 }

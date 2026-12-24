@@ -89,7 +89,8 @@ public sealed class Stock(Look look)
     }
 
     public void Freeze() { foreach (var h in _heaps) if (h.First.Count > 0) { h.Live = new(System.Runtime.InteropServices.CollectionsMarshal.AsSpan(h.First)); h.Fixed = [.. h.Data]; } }
-    public void Set(int heap, int slot, in Matrix4x4 model) { var live = _heaps[heap].Live!; live[slot] = live[slot] with { Model = model }; }
+    /// <summary>Move a piece. A sheet of metal also has a bend, which its colour carries as a negative alpha.</summary>
+    public void Set(int heap, int slot, in Matrix4x4 model, float curl = 0) { var live = _heaps[heap].Live!; var old = live[slot]; live[slot] = curl > 0 ? new(model, old.Color with { W = -curl }) : old with { Model = model }; }
     public void Draw(Scene scene) { foreach (var h in _heaps) if (h.Live != null) scene.Batches.Add(h.Live.Bind(h.Mesh) with { Data = h.Fixed }); }
     public int Heaps => _heaps.Count;
 }

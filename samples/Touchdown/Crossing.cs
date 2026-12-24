@@ -6,7 +6,7 @@ public sealed class Crossing : Set
     const float Rail = -9; readonly List<Pieces.Body> _cars = []; readonly List<Vector3> _lamps = [];
     public Crossing() : base(67, 150)
     {
-        Pieces.Grade = 1.9f; Storm.Start = new(74, 0, -104); Storm.Travel = new(-2.6f, 0, 11.5f); Storm.Core = 37; Storm.Speed = 112; Storm.DustHeight = 25; Storm.DustAmount = 1.15f; Storm.Lean = new(60, -70); Storm.Clock = 330;
+        Pieces.Grade = 1.9f; Storm.Start = new(8, 0, -188); Storm.Travel = new(4.9f, 0, 22); Storm.Base = 165; Storm.Wall = 88; Storm.Core = 27; Storm.Speed = 118; Storm.DustHeight = 17; Storm.DustAmount = 1.1f; Storm.Lean = new(20, -26); Storm.Clock = 330;
         Weather = new() { Sun = Vector3.Normalize(new(-.85f, .36f, .25f)), Level = .76f, SunColor = new(.50f, .46f, .40f), Haze = new(.29f, .33f, .35f, .0012f), Rain = .7f, Puddles = .85f };
         Pieces.Ground = Height;
         // Road along z over the track along x, fields on both sides.
@@ -51,7 +51,7 @@ public sealed class Crossing : Set
         for (int i = 0; i < 3; i++) Works.House(new(22 + i * 22, .05f, -96), .2f * i, 12, 8.5f, 1 + i % 2, Stuff.Clapboard, new(.9f, .86f, .78f), new(.6f, .55f, .52f), .9f, false);
         Props.Add("pickup-truck.0", Turned(new(-2.0f, Height(-2, 14), 14), PI), new(.05f, .08f, .12f), .8f, "stop", 9); Props.Add("family-sedan.1", Turned(new(-2.0f, Height(-2, 22), 22.5f), PI + .05f), new(.5f, .5f, .5f), .7f, "stop", 9);
         Puffs.Fill(new(8, 16, -12), new(55, 18, 45), 2800); Puffs.Rain(1700); Strike(new(-260, 0, -620), 520, 1.6f); Strike(new(-90, 0, -900), 620, 4.9f);
-        Rings = new(5.1f, 3, Rail + 4.6f); Score.Add(("horn", new(-7, 4, Rail), .7f, .7f)); Ready();
+        Rings = new(5.1f, 3, Rail + 4.6f); Score.Add(("horn", new(-7, 4, Rail), .8f, .7f)); Ready();
     }
 
     float TrackLength() { var s = Props.Size("rail-track-straight.0"); return (s.Max.Z - s.Min.Z) * .995f; }
@@ -84,7 +84,7 @@ public sealed class Crossing : Set
     /// <summary>A wooden grain elevator in metal cladding: a tall leg house over bins, and a drive shed.</summary>
     void Elevator(Vector3 at)
     {
-        Works.Building = Pieces.NewBuilding(); Vector3 X = Vector3.UnitX, Y = Vector3.UnitY, Z = Vector3.UnitZ; float w = 11, d = 10, h = 19, hw = 5, hh = 8; var tint = new Vector4(1.05f, 1.1f, 1.12f, 1);
+        int first = Pieces.Count, id = Works.Building = Pieces.NewBuilding(); Vector3 X = Vector3.UnitX, Y = Vector3.UnitY, Z = Vector3.UnitZ; float w = 11, d = 10, h = 19, hw = 5, hh = 8; var tint = new Vector4(1.05f, 1.1f, 1.12f, 1);
         Vector3 P(float x, float y, float z) => at + new Vector3(x, y, z); var post = new List<(Vector3 At, int I)>();
         int Near(Vector3 p) { int best = -1; float m = 1e9f; foreach (var (a, i) in post) { float e = Vector3.DistanceSquared(a, p); if (e < m) (m, best) = (e, i); } return best; }
         void Box(float x0, float z0, float bw, float bd, float y0, float bh, float hold)
@@ -95,17 +95,20 @@ public sealed class Crossing : Set
                 int floors = (int)Round(bh / 3.2f), studs = (int)(len / 1.3f);
                 for (int f = 0; f < floors; f++) for (int i = 0; i <= studs; i++) { var a = c + x * (len * i / studs) - n * .1f + Y * (bh * f / floors); int k = Works.Beam(a, a + Y * (bh / floors), .14f, .1f, Stuff.Lumber, hold * 1.45f, f > 0 ? Near(a) : -1, x); post.Add((a + Y * (bh / floors) * .6f, k)); }
                 for (int f = 0; f < floors; f++) Works.Beam(c + Y * (bh * f / floors) - n * .16f, c + x * len + Y * (bh * f / floors) - n * .16f, .16f, .06f, Stuff.Lumber, hold * 1.5f, -1, Y);
-                Works.Skin(c, x * len, Y * bh, .025f, Stuff.Corrugated, tint, hold, 1400, null, 1.75f, 3, 1, (u, v) => Near(c + x * u + Y * v));
+                Works.Skin(c, x * len, Y * bh, .025f, Stuff.Corrugated, tint, hold, 1400, Steps(len, 1.05f), Steps(bh, 3.1f), null, 1, 1, (u, v) => Near(c + x * u + Y * v));
             }
         }
+        float[] Steps(float a, float b) { int n = Math.Max(1, (int)Round(a / b)); return [.. Enumerable.Range(0, n + 1).Select(i => a * i / n)]; }
         void Roof(float x0, float z0, float bw, float bd, float y, float rise, float hold)
         {
-            for (int s = -1; s <= 1; s += 2) { Vector3 up = Vector3.Normalize(new Vector3(0, rise, -bd / 2 * s)); float len = Sqrt(bd * bd / 4 + rise * rise) + .4f; Works.Skin(P(x0 + bw / 2 - (bw / 2 + .3f) * s, y, z0 + bd / 2 + bd / 2 * s) - up * .4f, X * s * (bw + .6f), up * len, .03f, Stuff.Corrugated, new(.75f, .76f, .78f, 1), hold, 1400, null, 1.8f, 3, 1, (u, _) => Near(P(x0 + u, y, z0 + bd / 2))); }
+            for (int s = -1; s <= 1; s += 2) { Vector3 up = Vector3.Normalize(new Vector3(0, rise, -bd / 2 * s)); float len = Sqrt(bd * bd / 4 + rise * rise) + .4f; Works.Skin(P(x0 + bw / 2 - (bw / 2 + .3f) * s, y, z0 + bd / 2 + bd / 2 * s) - up * .4f, X * s * (bw + .6f), up * len, .03f, Stuff.Corrugated, new(.75f, .76f, .78f, 1), hold, 1400, Steps(bw + .6f, 1.05f), Steps(len, 3), null, 1, 1, (u, _) => Near(P(x0 + u, y, z0 + bd / 2))); }
             for (int e = 0; e < 2; e++) for (int r = 0; r < 4; r++) { float half = bd / 2 * (1 - (r + .5f) / 4); Works.Skin(P(x0 + bw * e, y + rise * r / 4, z0 + bd / 2 + (e == 0 ? -half : half)), (e == 0 ? Z : -Z) * half * 2, Y * (rise / 4), .025f, Stuff.Corrugated, tint, hold, 1400, null, 1.7f, 1, 1, (_, _) => Near(P(x0 + bw * e, y, z0 + bd / 2))); }
         }
         Box(-w / 2, -d / 2, w, d, 0, h, 6600); Roof(-w / 2, -d / 2, w, d, h, 2.6f, 4700); Box(-hw / 2, -2.4f, hw, 4.8f, h + .8f, hh, 5600); Roof(-hw / 2, -2.4f, hw, 4.8f, h + .8f + hh, 1.8f, 4200);
         Box(w / 2, -4, 7, 8, 0, 6, 3000); Roof(w / 2, -4, 7, 8, 6, 1.6f, 2500);
         Works.Sign(P(0, h - 2.6f, d / 2 + .05f), X * 9.6f, Y * 1.75f, .06f, Sheet.Feed, false, 3300); Works.Sign(P(0, h - 7, d / 2 + .05f), X * 5, Y * 1.07f, .05f, Sheet.Farm, false, 3000);
+        // The head house goes first, then the bins lean over their foundation. The shed only loses its skin.
+        var bins = Works.Topple(first, Pieces.Count, id, at, 5200, p => p.Y < at.Y + h + .5f && p.X < at.X + w / 2 + .2f); var head = Works.Topple(first, Pieces.Count, id, at + Y * (h + .8f), 3900, p => p.Y > at.Y + h && p.X < at.X + w / 2); head.Under.Add(bins);
         Works.Building = 0;
     }
 
@@ -115,7 +118,7 @@ public sealed class Crossing : Set
         foreach (var c in _cars)
         {
             if (c.Free) continue; var w = Storm.Wind(c.At + new Vector3(0, 1, 0), t); float side = .6f * w.Z * w.Z * 14.6f * 4 * 1.3f * 2.1f, lift = .6f * w.LengthSquared() * 14.6f * 2.9f * .75f + w.Y * 900;
-            if (side + lift * 1.45f > c.Mass * 9.81f * 1.45f && t > -.6f) { c.Free = true; c.Speed = new(0, .4f, 0); Puffs.Sparks(c.At - new Vector3(0, 1.6f, 0), w * .1f, 9, 60, 1); }
+            if (side + lift * 1.45f > c.Mass * 9.81f * 1.45f && t > -.6f) { if (!_cars.Any(o => o.Free)) Score.Add(("haul", c.At, 1, t)); c.Free = true; c.Speed = new(0, .4f, 0); Puffs.Sparks(c.At - new Vector3(0, 1.6f, 0), w * .1f, 9, 60, 1); }
         }
         foreach (var c in _cars) if (c.Hit > 3) { Puffs.Sparks(c.At - new Vector3(0, 1.5f, 0), c.Speed * .5f, 11, 45, 1.1f); for (int i = 0; i < 6; i++) Puffs.Add(c.At + Dice.Ball() * new Vector3(6, 1, 1.5f), c.Speed * .4f + Dice.Ball() * 3, 1.2f, 4, 2, new(.35f, .30f, .24f), .5f); }
         Bolt = t < 3.5f ? new(-260, -620, 0, Flash(t, 1.6f)) : new(-90, -900, 0, Flash(t, 4.9f)); Power = 1;
@@ -137,6 +140,6 @@ public sealed class Crossing : Set
     {
         // Up and back from the gate, then after the cars as they leave the rails.
         float k = Smooth(0, 7, t), chase = Smooth(3.0f, 6.2f, t) * .85f;
-        return (Vector3.Lerp(new(1.6f, 1.7f, 3.2f), new(-4.5f, 8.5f, 24), k), Vector3.Lerp(Vector3.Lerp(new(10.5f, 5.0f, -14), new(16, 9, -20), k), new(46, 14, -20), chase), 58);
+        return (Vector3.Lerp(new(1.4f, 2.0f, 5.5f), new(-9, 11, 62), k), Vector3.Lerp(Vector3.Lerp(new(14, 9, -20), new(20, 24, -20), k), new(30, 34, -20), chase), 60);
     }
 }

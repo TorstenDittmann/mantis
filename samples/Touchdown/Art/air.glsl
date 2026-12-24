@@ -4,13 +4,13 @@ const float PI2 = 6.2831853;
 
 vec2 axisAt(float y) {
     // The funnel leans with height and sways, like the vortex of the simulation (Storm.Axis).
-    float k = y / 520.;
-    return vortex.xy + vortex.zw * k * k + 14. * k * vec2(sin(windclock.x * .31 + y * .009), cos(windclock.x * .27 + y * .011));
+    float k = y / storm.w;
+    return vortex.xy + vortex.zw * k * k + storm.w * .027 * k * vec2(sin(windclock.x * .31 + y * .009), cos(windclock.x * .27 + y * .011));
 }
 
 float funnelRadius(float y) {
     float k = clamp(y / storm.w, 0., 1.4);
-    return storm.x * (.62 + .30 * k + .55 * k * k) + storm.y * 1.05 * pow(k, 6.);
+    return storm.x * (.44 + .34 * k + .52 * k * k) + storm.y * 1.05 * pow(k, 6.);
 }
 
 // Gas carried around the axis. Two copies start half a period apart and fade over each other, so the shear
@@ -37,19 +37,22 @@ vec2 massAt(vec3 p, bool fine, bool near) {
     vec2 q = p.xz - axisAt(p.y);
     float r = length(q), y = max(p.y, 0.);
     float f = funnelRadius(y), foot = storm.x;
-    vec4 n = gasAt(q, y, clamp(storm.x * 3.6, 130., 310.));
+    vec4 n = gasAt(q, y, clamp(storm.x * 3.6, 74., 310.));
     float body = n.r;
     float grain = .5;
     if (fine) {
-        vec4 m = gasAt(q, y, clamp(storm.x * 1.15, 44., 92.));
+        vec4 m = gasAt(q, y, clamp(storm.x * 1.15, 24., 92.));
         grain = m.g * .56 + m.b * .44;
-        if (near) { vec4 w = gasAt(q, y, clamp(storm.x * .36, 14., 30.)); grain += (w.g - .5) * .42 + (w.r - .5) * .2; }
+        if (near) { vec4 w = gasAt(q, y, clamp(storm.x * .36, 7.5, 30.)); grain += (w.g - .5) * .42 + (w.r - .5) * .2; }
     }
     // Bands that climb around the wall, wound up by the shear.
     float angle = atan(q.y, q.x);
-    float band = sin(angle * 2. + y * .021 - windclock.x * storm.z / storm.x * 1.1 + (body - .5) * 7.);
+    float band = sin(angle * 2. + y * 1.6 / storm.x - windclock.x * storm.z / storm.x * 1.1 + (body - .5) * 7.);
     float edge = r / f + (body - .5) * .62 + (grain - .5) * .30 + band * .055;
     float cloud = smoothstep(1.10, .72, edge) * smoothstep(.0, .16, y / storm.w + .06);
+    // High up the wall cloud frays into the base above it instead of ending in a rim.
+    float lift = y / storm.w, rimward = r / (storm.x * 1.3 + storm.y * 1.05);
+    cloud *= mix(1., smoothstep(1.02, .34, rimward + (body - .5) * .75 + (grain - .5) * .4), smoothstep(.62, 1., lift));
     // Scud torn off the wall cloud.
     float scud = smoothstep(.62, .86, body + .28 * (grain - .5)) * smoothstep(1.9, 1.1, r / f) * smoothstep(.35, .9, y / storm.w) * .35;
     // The foot: dust drawn in along the ground, thrown up in a ring and falling back outside.
@@ -59,7 +62,7 @@ vec2 massAt(vec3 p, bool fine, bool near) {
     float dirt = rim * exp(-pow(y / h, 1.6)) * puff * 1.25;
     // Dirt climbs inside the wall too.
     dirt += .30 * smoothstep(1.15, .8, edge) * exp(-y / (dust.x * 1.8));
-    return vec2((cloud + scud) * storm.w * .00016, dirt * dust.y * .05);
+    return vec2((cloud + scud) * 7. / storm.x, dirt * dust.y * 2.4 / storm.x);
 }
 
 void unlit(inout Unlit u, SurfaceInput i) {
@@ -81,7 +84,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         float top = storm.w * 1.25;
         if (d.y > 1e-4) t1 = min(t1, (top - eye.y) / d.y);
         float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))) + windclock.y * .618034);
-        float t = t0, stepAt = max((t1 - t0) / 72., 1.2);
+        float t = t0, stepAt = max((t1 - t0) / 72., .7);
         t += stepAt * jitter;
         for (int k = 0; k < 84; k++) {
             if (t >= t1 || through < .012) break;

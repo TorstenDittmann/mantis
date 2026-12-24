@@ -85,12 +85,19 @@ public abstract class Set
         Cues.Clear(); float t = (Tick - 1 - Before) / 60f;
         void Cue(string kind, Vector3 at, float loud, int pause) { if (_quiet.GetValueOrDefault(kind) > Tick || !(loud >= .04f)) return; _quiet[kind] = Tick + pause; Cues.Add((kind, at, Min(loud, 1))); }
         foreach (var s in Score) if (Abs(t - s.When) < .5f / 60) Cues.Add((s.Kind, s.At, s.Loud));
-        foreach (var group in Pieces.Breaks.GroupBy(b => (Stuff)b.Look switch { Stuff.Brick or Stuff.Buff or Stuff.PaintedBrick or Stuff.Concrete => "brick", Stuff.Glass or Stuff.Shop => "glass", Stuff.Corrugated or Stuff.Steel or Stuff.Tank or Stuff.Car => "metal", _ => "wood" }))
+        // Whole walls, roofs and towers first. A few big sounds tell more than many small ones.
+        foreach (var kind in Pieces.Great.GroupBy(g => g.Kind switch { Pieces.Frame.Masonry => "wall", Pieces.Frame.Tower => "groan", Pieces.Frame.Shell => "tin", _ => "house" }))
+        {
+            var (_, at, force) = kind.MaxBy(g => g.Force / (1 + Vector3.Distance(g.At, ear) * .02f)); force *= 1 / (1 + Vector3.Distance(at, ear) * .004f);
+            // One in a while is meant to be heard on its own. The others are a crowd behind it.
+            if (kind.Key is "house" or "wall" && (force < .5f || _quiet.GetValueOrDefault("hero") > Tick)) Cue(kind.Key == "house" ? "wood" : "rubble", at, force * .45f, 12); else { if (kind.Key != "groan") _quiet["hero"] = Tick + 46; Cue(kind.Key, at, force, kind.Key == "groan" ? 90 : 13); }
+        }
+        foreach (var group in Pieces.Breaks.GroupBy(b => (Stuff)b.Look switch { Stuff.Brick or Stuff.Buff or Stuff.PaintedBrick or Stuff.Concrete => "rubble", Stuff.Glass or Stuff.Shop => "glass", Stuff.Corrugated or Stuff.Steel or Stuff.Tank or Stuff.Car => "tin", _ => "wood" }))
         {
             float sum = 0; Vector3 at = default; foreach (var b in group) { float w = b.Size / (1 + Vector3.Distance(b.At, ear) * .06f); sum += w; at += b.At * w; }
-            Cue(group.Key, at / sum, .22f + .28f * Sqrt(sum), group.Key == "metal" ? 16 : 7);
+            Cue(group.Key, at / sum, Min(.10f + .15f * Sqrt(sum), .5f), group.Key switch { "tin" => 19, "rubble" => 26, "glass" => 17, _ => 11 });
         }
-        foreach (var b in Pieces.Bodies) if (b.Hit > 3) Cue(b.Mass > 200000 ? "brick" : "metal", b.At, b.Hit * .11f, 9);
+        foreach (var b in Pieces.Bodies) if (b.Hit > 3 && b.Kind == null) Cue(b.Mass > 200000 ? "wall" : b.Mass > 900 ? "crash" : "tin", b.At, b.Hit * .075f, 40);
         for (int i = 0; i < Pieces.Count; i++)
         {
             ref var p = ref Pieces.All[i]; if (p.State != Pieces.Mode.Free) continue; float d = Vector3.DistanceSquared(p.At, ear);

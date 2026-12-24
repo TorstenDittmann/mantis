@@ -36,7 +36,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
     col += vec3(.62, .60, .52) * low * low * pow(facing, 3.) * .55 * clamp(relief + .25, 0., 1.4);
     // The wall cloud turns above the funnel and shuts out the light.
     float r = length(p - axis);
-    col *= mix(.34, 1., smoothstep(.6, 3.4, r / (storm.y * 3.2)));
+    col *= mix(.27, 1., smoothstep(.1, 1., r / (storm.y * 13.)));
     // Lightning lights the cloud base from inside.
     vec2 strike = bolt.xy - cameraPosition().xz;
     col += vec3(.62, .74, 1.) * bolt.w * exp(-length(p - strike) / 900.) * (.35 + relief) * 1.6;

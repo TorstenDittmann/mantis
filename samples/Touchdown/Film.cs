@@ -14,6 +14,9 @@ public sealed class Film
 
     /// <summary>What happened in this tick, for the ear, and where the camera listens.</summary>
     public readonly List<(string Kind, Vector3 At, float Loud)> Heard = []; public Vector3 Ear { get; private set; } public Vector3 Right { get; private set; } = Vector3.UnitX; public int Length => _starts[^1];
+    public float Punch { get; private set; }
+    /// <summary>The first tick of the shot that runs alone, on the clock of the whole film.</summary>
+    public int From => Only < 0 ? 0 : (int)(Shots.Take(Only).Sum(static s => s.Seconds) * 60);
 
     public Film() { for (int i = 0; i < Shots.Length; i++) _starts[i + 1] = _starts[i] + (int)(Shots[i].Seconds * 60); }
 
@@ -39,7 +42,9 @@ public sealed class Film
         var set = Ready(Index); int due = tick - (Only >= 0 ? 0 : _starts[Index]) + set.Before; while (set.Tick <= due && set.Tick < set.Before + (int)(Shots[Index].Seconds * 60) + 2) set.Step();
         if (Only < 0 && Index + 1 < Shots.Length) Prepare(Index + 1);
         var now = Now!; float t = now.Now(1); var (eye, aim, _) = now.Camera(t); Ear = eye; Right = Vector3.Normalize(Vector3.Cross(aim - eye, Vector3.UnitY));
-        Heard.Clear(); if (tick >= Length) return; if (tick <= 1 || Index != last) Heard.Add(("hit", eye, tick <= 1 ? .5f : .9f)); now.Listen(eye); Heard.AddRange(now.Cues);
+        Heard.Clear(); if (tick == Length) Heard.Add(("bang", eye, 1)); if (tick >= Length) return; if (tick <= 1 || Index != last) Heard.Add(("bang", eye, tick <= 1 ? .35f : .8f)); now.Listen(eye); Heard.AddRange(now.Cues);
+        // How hard this tick hits the ear. It fades within half a second.
+        Punch *= .93f; foreach (var (kind, at, loud) in Heard) if (kind is "bang" or "house" or "wall" or "crash" or "burst" or "haul" or "thunder" or "arc") Punch = Max(Punch, loud / (1 + (kind is "bang" or "thunder" ? 0 : Vector3.Distance(at, eye) * .009f)));
     }
 
     /// <summary>Up from black, and a hard cut to black before the wind dies down.</summary>
