@@ -73,7 +73,7 @@ internal static class Airframe
     private static Vector3 Roof(float u, float z) { float t = (z + 4.84f) / 1.99f; return new(u * (.93f + .16f * MathF.Min(1, t * 1.4f)), 1.02f + .10f * t + .05f * (1 - u * u) - .10f * MathF.Pow(MathF.Abs(u), 7), z - .10f * (1 - u * u) * (1 - t)); }
     /// <summary>The corners of the glass on the right side: base and head of the middle post, of the corner post, of the side post and of the back.</summary>
     public static readonly Vector3 A0 = new(0, .25f, -5.50f), A1 = new(0, 1.07f, -4.95f), B0 = new(.97f, .24f, -5.18f), B1 = new(.92f, .98f, -4.84f), C0 = new(1.05f, .24f, -4.02f), C1 = new(1.05f, 1.0f, -4.02f), D0 = new(1.08f, .24f, -2.92f), D1 = new(1.08f, 1.02f, -2.92f);
-    private static readonly (Vector3, Vector3, float)[] Frame = [(A0, A1, .018f), (B0, B1, .026f), (C0, C1, .020f), (D0, D1, .022f), (A0, B0, .022f), (A1, B1, .022f), (B0, C0, .022f), (B1, C1, .020f), (C0, D0, .022f), (C1, D1, .020f)];
+    public static readonly (Vector3, Vector3, float)[] Frame = [(A0, A1, .018f), (B0, B1, .026f), (C0, C1, .020f), (D0, D1, .022f), (A0, B0, .022f), (A1, B1, .022f), (B0, C0, .022f), (B1, C1, .020f), (C0, D0, .022f), (C1, D1, .020f)];
 
     /// <summary>Thickness and height of the wing at a place from -1 (left end) to 1 and from its front edge 0 to its back edge 1.</summary>
     private static Vector3 Foil(float span, float around)

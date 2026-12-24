@@ -107,7 +107,7 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         var ground = world.Level.Ground; Air = new(Sea); Plane = new(new(speed), Air) { Ceiling = Ceiling, Fuel = Fuel, Endurance = Endurance }; bool stands = ground != null && _route[0].Y - ground.Height(_route[0].X, _route[0].Z) < 12;
         Measure(world);
         var way = Point(stands ? 200 : 60) - _route[0]; float flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z); Plane.Place(_route[0], Aloft.Arc(way.X, -way.Z), stands ? 0 : speed, stands ? 0 : Math.Clamp(way.Y / MathF.Max(1, flat), -.3f, .3f), ground); Plane.Throttle = stands ? .1f : .62f; _flew = !stands;
-        (_wasAt, _wasTurn) = (Plane.At, Plane.Turn); (_yaw, _pitch) = (0, -.04); See(world); world.Cut = true; world.Say("engine", At, who: "plane");
+        (_wasAt, _wasTurn) = (Plane.At, Plane.Turn); (_yaw, _pitch) = (0, -.12); See(world); world.Cut = true; world.Say("engine", At, who: "plane");
     }
 
     public override void Tick(World world, in PlayerCommand command)

@@ -35,14 +35,14 @@ void surface(inout Surface s, SurfaceInput i) {
         color *= 1. - .55 * line(seam, .0015, f); color = mix(color, color * 1.25, rivet); bump.y += rivet * .4;
     } else if (kind == 1) {
         // Sheet: tone 0 bare, about .5 worn cast metal, 2 dark green paint that is scratched to the metal.
-        float scratch = smoothstep(.70, .76, cloud(uv * vec2(70., 23.)) * .7 + .3 * noise2(uv * vec2(240., 15.)) + .42 * worn - .10); color = bare * (.85 + .25 * lump); rough = .30 + .3 * fine; metal = 1.;
+        float scratch = smoothstep(.70, .76, cloud(uv * vec2(150., 60.)) * .55 + .3 * noise2(uv * vec2(420., 26.)) + .15 * lump + .36 * worn - .10); color = bare * (.85 + .25 * lump); rough = .30 + .3 * fine; metal = 1.;
         if (tone > 1.5) { float paint = 1. - scratch; color = mix(color, vec3(.055, .075, .065) * (.8 + .5 * lump), paint); rough = mix(rough, .48, paint); metal = 1. - paint; } else color *= 1. - .3 * tone;
         vec2 cell = vec2(abs(fract(uv.x / .5) - .5) * .5, (fract(uv.y / .04) - .5) * .04); float rivet = smoothstep(.0055, .003, length(vec2(cell.x - .008, cell.y))) * clamp(1. - f / .004, 0., 1.); if (tone < .3) { color *= 1. - .3 * line(cell.x, .001, f); color *= 1. + .2 * rivet; bump.y += rivet * .3; }
     } else if (kind == 2) { color = mix(vec3(.10, .10, .105), vec3(.42, .41, .40), clamp(worn * .7 * smoothstep(.35, .75, fine + worn * .4), 0., 1.)) * (.7 + .5 * lump); rough = .42 + .3 * fine; metal = .9; }
     else if (kind == 3) { color = mix(vec3(.30, .20, .09), vec3(.78, .55, .25), clamp(worn + .8 * lump - .3, 0., 1.)); rough = .28 + .35 * fine; metal = 1.; }
     else if (kind == 4) {
         // Leather that has been sat on for years: dark in its creases, pale and shiny where hands and coats rub.
-        float crease = cloud(uv * vec2(14., 19.) + 3. * lump), grain = noise2(uv * 420.) * clamp(1. - f / .003, 0., 1.); color = mix(vec3(.050, .024, .013), vec3(.185, .092, .046), clamp(crease * 1.1 - .2 + worn * .5, 0., 1.)) * (1. - .7 * tone); rough = mix(.62, .33, clamp(worn + lump - .4, 0., 1.)); bump.xy += (vec2(grain, noise2(uv * 420. + 9.)) - .5) * .35; bump.x += (crease - .5) * .5; color *= .75 + .5 * smoothstep(.2, .45, crease);
+        float crease = cloud(uv * vec2(14., 19.) + 3. * lump), grain = noise2(uv * 420.) * clamp(1. - f / .003, 0., 1.); color = mix(vec3(.042, .024, .016), vec3(.150, .083, .048), clamp(crease * 1.1 - .2 + worn * .5, 0., 1.)) * (1. - .7 * tone); rough = mix(.62, .33, clamp(worn + lump - .4, 0., 1.)); bump.xy += (vec2(grain, noise2(uv * 420. + 9.)) - .5) * .35; bump.x += (crease - .5) * .5; color *= .75 + .5 * smoothstep(.2, .45, crease);
     } else if (kind == 5) { float ring = cloud(vec2(uv.x * 38. + 2. * lump, uv.y * 2.2)); color = mix(vec3(.13, .062, .026), vec3(.42, .25, .115), ring) * (1. - .45 * tone); color = mix(color, vec3(.44, .36, .27), worn * smoothstep(.45, .8, fine + .3 * lump) * .7); rough = mix(.35, .8, worn); bump.x += (ring - .5) * .3; }
     else if (kind == 6) {
         // Black crackle enamel, or with a tone the olive of cabin walls. Metal shows on every edge.
@@ -57,7 +57,7 @@ void surface(inout Surface s, SurfaceInput i) {
         else if (face == 3) m = max(line(abs(uv.x) - .09, .010, f) * step(abs(uv.y + .58), .10), marks(uv, 8., .78, .94, .020, f) * step(0., uv.y)); else if (face == 4) { m = max(marks(uv, 36., .80, .94, .010, f), marks(uv, 12., .72, .94, .022, f)); }
         color = mix(color, vec3(.80, .80, .66), m); glow = m; if (face == 1) { float red = marks(uv, 10., .86, .96, .035, f) * step(.55, uv.x) * step(uv.y, .1) * 0.; color = mix(color, vec3(.6, .04, .02), red); }
     } else if (kind == 9) { color = tone > .5 ? vec3(.055, .055, .06) : vec3(.80, .80, .66); rough = .6; glow = 1. - tone; color = mix(color, bare, tone * smoothstep(.55, .7, lump * .6 + fine * .5 + cold.z * .35 - .05)); }
-    else if (kind == 10) { color = mix(vec3(.055, .040, .036), vec3(.21, .105, .065), lump * lump * 1.6) * (.6 + .7 * fine); rough = .72; metal = .55; }
+    else if (kind == 10) { color = mix(vec3(.030, .026, .026), vec3(.105, .058, .042), lump * lump * 1.4) * (.6 + .7 * fine); rough = .72; metal = .55; }
     else if (kind == 11) { float knit = sin(uv.x * 900.) * sin(uv.y * 700.) * clamp(1. - f / .002, 0., 1.); color = mix(vec3(.16, .13, .10), vec3(.055, .06, .075), tone) * (.75 + .5 * lump); rough = .95; bump.xy += knit * .3; s.specular = .3; }
     else if (kind == 12) {
         // A photograph that has been in a coat: a porch, a woman, a dog that did not hold still.
