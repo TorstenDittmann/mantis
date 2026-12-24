@@ -11,7 +11,7 @@ namespace MantisProject;
 /// <param name="Written">Seconds since the hand began to write.</param>
 /// <param name="Turn">How far the leaf has turned, from 0 to 1, and 1 if none is turning.</param>
 /// <param name="Back">The leaf turns back toward the front of the book.</param>
-internal readonly record struct Spread(string Left, string Right, float Written, string? WasLeft = null, string? WasRight = null, float Turn = 1, bool Back = false);
+internal readonly record struct OpenPages(string Left, string Right, float Written, string? WasLeft = null, string? WasRight = null, float Turn = 1, bool Back = false);
 
 /// <summary>
 /// The notebook as a thing: it lies on a table in lamplight, its leaves bend and turn, and pencil shines a little when the light strikes it.
@@ -137,7 +137,7 @@ internal sealed class Desk
     }
     private void Renew(Leaf leaf) { var sheet = _pages.Get(leaf.Name); if (ReferenceEquals(sheet, leaf.Sheet)) return; leaf.Sheet = sheet; sheet.Pixels.CopyTo(leaf.Marks.Pixels, 0); leaf.Marks.MarkPixelsChanged(); }
 
-    private void Page(Scene scene, Vertex[] face, string name, bool left, float written, in Spread spread, Tip? tip = null)
+    private void Page(Scene scene, Vertex[] face, string name, bool left, float written, in OpenPages spread, Tip? tip = null)
     {
         var leaf = Open(name, left); float whole = Max(.01f, leaf.Sheet!.Seconds), before = left ? 0 : Open(spread.Left, true).Sheet!.Seconds; if (name != spread.Left && name != spread.Right) (written, before) = (1e6f, 0);
         float hand = (written - (left ? 0 : Min(before, 1.2f))) / whole; var mood = _pages.Mood;
@@ -151,7 +151,7 @@ internal sealed class Desk
     private static readonly EnvironmentMap Room = EnvironmentMap.Bake(32, 16, [.. Enumerable.Range(0, 512).Select(i => { float u = (i % 32) / 32f, v = i / 32 / 16f; var cold = new Vector3(.05f, .075f, .11f) * (v < .6f ? 1.1f : .35f); float window = u is > .62f and < .74f && v is > .18f and < .42f ? 1 : 0, warm = Exp(-((u - .30f) * (u - .30f) * 60 + (v - .40f) * (v - .40f) * 40)); return cold + new Vector3(.9f, 1.15f, 1.5f) * window + new Vector3(1.5f, .72f, .24f) * warm; })]);
     private static float Q(float t, float seed) => Sheet.Noise(t, seed) - .5f;
 
-    public void Draw(Scene scene, float aspect, float seconds, in Spread spread, Tip? tip = null)
+    public void Draw(Scene scene, float aspect, float seconds, in OpenPages spread, Tip? tip = null)
     {
         var pose = Eye(seconds); scene.Batches.Clear(); scene.ViewProjection = pose.ViewProjection(aspect, .02f, 6);
         var day = Vector3.Normalize(new Vector3(.75f, .62f, -.55f)); var mood = _pages.Mood; float flicker = 1 + .055f * Q(seconds * 3.1f, 1) + .035f * Q(seconds * 9.7f, 2) - .22f * Pow(Max(0, Q(seconds * .37f, 3) * 2), 6);

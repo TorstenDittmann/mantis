@@ -77,9 +77,9 @@ internal sealed class Notebook
     private Vector2 Point(float t) { var to = new Vector2(End + 26, First + Chosen * Step + 62); t = t * t * (3 - 2 * t); return Vector2.Lerp(_from, to, t) + new Vector2(0, -26 * MathF.Sin(t * MathF.PI)); }
 
     /// <summary>What to draw at a moment.</summary>
-    public (Spread Spread, Desk.Tip? Tip) At(float blend)
+    public (OpenPages Open, Desk.Tip? Tip) At(float blend)
     {
-        float now = _now - 1 + blend, turn = Math.Clamp((now - _turned) / Turning, 0, 1); var spread = new Spread(Left, Right, _whole ? 1e6f : Math.Max(0, now - _written) / 60, _wasLeft, _wasRight, turn, _back);
+        float now = _now - 1 + blend, turn = Math.Clamp((now - _turned) / Turning, 0, 1); var spread = new OpenPages(Left, Right, _whole ? 1e6f : Math.Max(0, now - _written) / 60, _wasLeft, _wasRight, turn, _back);
         if (Rows.Length == 0 || turn < 1 || Rows[Chosen].Text == "") return (spread, null);
         var at = _mouse ? _tip : Point(Math.Clamp((now - _moved) / 11, 0, 1)); var row = Rows[Chosen]; return (spread, new(at, _mouse, First + Chosen * Step + 82, 96, 116 + Pages.Width(row.Text)));
     }
