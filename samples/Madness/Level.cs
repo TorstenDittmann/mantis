@@ -127,6 +127,8 @@ internal sealed class Level(Place[] places)
     public Handle? Handle(string id) { foreach (var handle in Handles) if (handle.Id == id) return handle; return null; }
     /// <summary>What a body is made of, or the ground at a point.</summary>
     public Stuff Of(int body, Vector3 at) => body == _groundId && _ground != null ? _ground(at.X, at.Z) : _stuff.GetValueOrDefault(body, Stuff.Stone);
+    /// <summary>What the land is made of at a point, whatever stands on it.</summary>
+    public Stuff Lies(Vector3 at) => _ground?.Invoke(at.X, at.Z) ?? Stuff.Stone;
     public Zone? Room(Vector3 at) { for (int i = Zones.Count - 1; i >= 0; i--) if (Zones[i].Holds(at)) return Zones[i]; return null; }
     private static readonly RigidFilter Still = new() { Dynamic = false };
     /// <summary>The floor below a point, or the point itself where there is none.</summary>
