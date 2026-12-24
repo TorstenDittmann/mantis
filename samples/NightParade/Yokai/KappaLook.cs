@@ -22,15 +22,23 @@ internal static class KappaLook
 
     /// <summary>The water: a disc a little wider than the dish, so that the bone hides its edge.</summary>
     public static Mesh Water => field ??= Disc();
-    private static readonly PbrMaterial Clear = new(new(.10f, .13f, .115f, .40f), 0, .03f);
-    /// <summary>A piece of falling water, one long and one thick, and a drop.</summary>
-    public static Mesh Stream => field ??= Tube();
-    public static Mesh Bead => field ??= Turned(8, 6, (u, v) => { var (a, b) = SinCos(u * Tau); var (h, w) = SinCos((v - .5f) * PI); return new(b * w, h, a * w); }, p => p);
-    private static Mesh Tube() => Turned(8, 1, (u, v) => { var (a, b) = SinCos(u * Tau); return new(b, v, a); }, p => p with { Y = 0 });
+    private static ShaderMaterial Clear => field ??= Files.Surface("yokai_stream").CreateMaterial(new PbrMaterial(Vector4.One, 0, .04f), new MaterialState { Blend = MaterialBlend.Mix });
+    /// <summary>Wet ground, one metre from side to side.</summary>
+    public static Mesh Patch => field ??= new([.. ((Vector2[])[new(0, 0), new(1, 0), new(1, 1), new(0, 1)]).Select(q => new Vertex(new(q.X * 2 - 1, 0, q.Y * 2 - 1), Vector3.UnitY, Vector4.One, q))], [0, 2, 1, 0, 3, 2]) { Shading = Clear };
+    public const int Rings = 28; public const float Gap = .02f;
+    /// <summary>Falling water: a hose of rings that each follow a bone. And a single drop.</summary>
+    public static SkinnedModel Stream => field ??= Hose();
+    public static Mesh Bead => field ??= Turned(10, 8, (u, v) => { var (a, b) = SinCos(u * Tau); var (h, w) = SinCos((v - .5f) * PI); return new(b * w, h, a * w); }, p => p);
+    private static SkinnedModel Hose()
+    {
+        var flesh = new Flesh(); flesh.Sheet(14, (Rings - 1) * 3, (u, v) => { var (a, b) = SinCos(u * Tau); return new(b, v * (Rings - 1) * Gap, a); }, (_, v) => { float t = v * (Rings - 1); int k = Math.Min(Rings - 2, (int)t); float s = t - k; s = s * s * (3 - 2 * s); return new(k, 1 - s, k + 1, s); }, (_, _, _) => Vector4.One, (u, v) => new(u, v), true);
+        (Vector3 At, Quaternion Turn)[] bind = [.. Enumerable.Range(0, Rings).Select(i => (new Vector3(0, i * Gap, 0), Quaternion.Identity))];
+        return new([flesh.Part("water", Clear, bind)], [.. bind.Select((b, i) => new Mantis.Rendering.Bone($"w{i}", -1, b.At, b.Turn, Vector3.One))], []);
+    }
     private static Mesh Turned(int sides, int rows, Func<float, float, Vector3> at, Func<Vector3, Vector3> normal)
     {
-        var v = new List<Vertex>(); var f = new List<uint>(); for (int r = 0; r <= rows; r++) for (int s = 0; s <= sides; s++) { var p = at(s / (float)sides, r / (float)rows); v.Add(new(p, Vector3.Normalize(normal(p) + new Vector3(1e-6f, 0, 0)), Vector4.One, default)); }
-        for (int r = 0; r < rows; r++) for (int s = 0; s < sides; s++) { uint a = (uint)(r * (sides + 1) + s), b = a + 1, c = a + (uint)sides + 1, d = c + 1; f.AddRange([a, c, b, b, c, d]); } return new([.. v], [.. f]) { Material = Clear };
+        var v = new List<Vertex>(); var f = new List<uint>(); for (int r = 0; r <= rows; r++) for (int s = 0; s <= sides; s++) { var p = at(s / (float)sides, r / (float)rows); v.Add(new(p, Vector3.Normalize(normal(p) + new Vector3(1e-6f, 0, 0)), Vector4.One, new(s / (float)sides, r / (float)rows))); }
+        for (int r = 0; r < rows; r++) for (int s = 0; s < sides; s++) { uint a = (uint)(r * (sides + 1) + s), b = a + 1, c = a + (uint)sides + 1, d = c + 1; f.AddRange([a, c, b, b, c, d]); } return new([.. v], [.. f]) { Shading = Clear };
     }
     private static Mesh Disc()
     {

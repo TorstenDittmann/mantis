@@ -1,6 +1,7 @@
 {
   "surfaces": {
     "yokai_kappa": { "source": "yokai/kappa.glsl", "textures": { "hide": "2d" } },
+    "yokai_stream": { "source": "yokai/stream.glsl" },
     "yokai_kappawater": { "source": "yokai/kappawater.glsl" }
   }
 }
