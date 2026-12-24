@@ -199,6 +199,8 @@ internal sealed class Fighter(Being me, Style style)
         }
         if (world.Fray.Fire(Me.Feet, 2.2f) is { } fire && Style.Fears && Knows("fire") < 3 && Dot(fire.At - Me.Feet, way) > 0) { world.Fray.Done(this, .3f); _brave = world.Tick + 120; Be(Mood.Flee); return; }
         bool sees = world.Level.Sees(Me.Head, Me.Feet + way + new Vector3(0, up + 1.4f, 0)); if (sees && MathF.Abs(up) < 2 && Choose(world, far, up)) return;
+        // To and fro behind a wall is no way either. Whoever has come no nearer in a second looks for one.
+        if (_since % 60 == 1) { if (_since > 1 && far > 3.4f && far > _nearer - .6f && _route.Length == 0) { _asked = world.Tick + 120; _route = Paths.Find(world.Level, Me.Feet, Me.Feet + way, 1.5f, most: 700); _passed = 0; } _nearer = far; }
         Me.Look(way, .16); Walk(world, far > .01f ? Scale(way, 1 / far) : default, far > 3.4f ? Style.Run : Style.Walk * 1.3f); if (_since % 24 == 0) world.Say("rush", Me.Feet, way, Style.Small ? .4f : 1, Me.Id, Below(world).ToString().ToLowerInvariant());
     }
 
@@ -342,7 +344,7 @@ internal sealed class Fighter(Being me, Style style)
         }
         if (Dazzled > 0) pace *= .5f; if (Me.Harms.GetValueOrDefault("foot") > 1) pace *= .75f; var before = body.Feet; body.Move(new(new(way.X * pace + _pushed.X, way.Z * pace + _pushed.Y))); var moved = body.Feet - before; moved.Y = 0; _blocked = pace > 1 && Length(moved) < pace * World.Dt * .35f ? _blocked + 1 : Math.Max(0, _blocked - 2); Me.Step(body.Feet, Length(moved) / World.Dt); if (Me.Speed > .4f && _mood is Mood.Stalk or Mood.Flee or Mood.Close) Me.Look(moved, .1);
     }
-    private Vector3[] _route = []; private int _shielded, _passed, _blocked, _asked, _tries; private Vector3 _goal;
+    private Vector3[] _route = []; private int _shielded, _passed, _blocked, _asked, _tries; private float _nearer; private Vector3 _goal;
     private static readonly RigidFilter Still = new() { Dynamic = false };
 
     // ---- What a hit does to the fight
