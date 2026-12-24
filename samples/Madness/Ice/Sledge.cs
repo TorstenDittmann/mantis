@@ -1,0 +1,72 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// Stand on the runners behind a sledge and drive seven dogs. Call them left and right, let them sprint, brake with your heel, crack the whip when
+/// they get lazy but not too often, and cut a load loose when they cannot pull it any more.
+/// </summary>
+/// <param name="end">Where the drive ends. The player walks again from there.</param>
+/// <param name="speed">How hard the dogs are driven by the one who plays by itself, 6 for a usual drive.</param>
+internal sealed class Sledge(Vector3 end, float speed = 6) : Role
+{
+    public Team Team { get; private set; } = null!;
+    /// <summary>The next point to steer for, from a point on the way. For the one who plays by itself.</summary>
+    public Func<Vector3, Vector3>? Course { get; set; }
+    /// <summary>What lies on the sledge at the start.</summary>
+    public string[] Loads { get; init; } = ["tents", "food", "fuel"];
+    public Func<Vector3, float>? Soft { get; init; }
+    /// <summary>Called when a load is lost, by a fall or by the knife.</summary>
+    public Action<World, string>? Lost { get; init; }
+    /// <summary>Where the sledge stands and points at the start, or null for the player's place.</summary>
+    public (Vector3 At, float Yaw)? From { get; init; }
+    private double _last; private int _lift, _whip = 999; private float _dip, _high; private readonly SledgeLook _look = new();
+    /// <summary>Ticks since the whip.</summary>
+    public int Whipped => _whip;
+
+    public override void Begin(World world)
+    {
+        var hero = world.Hero; var (at, yaw) = From ?? (hero.Feet + Direction(hero.Yaw, 0) * 1.2f, (float)hero.Yaw); var dogs = world.Beings.OfType<Dog>().Where(d => !d.Dead).Take(7).ToArray();
+        Team = new(world, at, yaw, dogs) { Soft = Soft, Fell = w => { if (Team.Loads.Count > 1) Drop(w); } }; Team.Loads.AddRange(Loads); hero.Yaw = yaw; hero.Pitch = -.06; _last = yaw; Stand(world); _high = hero.Eye.Y; world.Cut = true;
+    }
+    private void Drop(World world) { if (Team.Loads.Count == 0) return; string load = Team.Loads[^1]; Team.Loads.RemoveAt(Team.Loads.Count - 1); _look.Fallen.Add((Team.At, Team.Yaw + 1.1f, load)); world.Say("drop", Team.At, who: "sledge", what: load); Lost?.Invoke(world, load); }
+
+    private void Stand(World world)
+    {
+        var hero = world.Hero; var way = Team.Way(Team.Yaw); hero.Feet = Team.At - Scale(way, 1.25f); hero.Speed = Team.Speed; hero.Grounded = !Team.Flies; float want = Team.At.Y + (Team.Down ? .75f : 1.62f) - Team.Pitch * 1.25f; _high += (want - _high) * (world.Cut ? 1 : .28f); _dip *= .88f;
+        var (s, c) = SinCos(Team.Tilt * .55f); var right = new Vector3(-way.Z, 0, way.X); hero.Eye = new Vector3(hero.Feet.X, _high - _dip, hero.Feet.Z) + Scale(right, s * .8f); hero.Roll = Team.Down ? .22f * MathF.Sign(Team.Tilt) : Team.Tilt * .42f;
+    }
+
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        var hero = world.Hero; if (Team.Down) { Turn(world, command); bool lifts = (command.Held & PlayerButtons.Interact) != 0; _lift = lifts ? _lift + 1 : Math.Max(0, _lift - 2); if (lifts && _lift % 25 == 1) world.Say("haul", Team.At, Vector3.UnitY, _lift / 80f, "hero"); if (_lift > 80) { _lift = 0; Team.Right(); world.Say("lift", Team.At, who: "sledge"); } }
+        else
+        {
+            Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
+            if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45) { _whip = 0; Team.Whip(world); } if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
+        }
+        _whip++; bool flew = Team.Flies; float fall = Team.Move.Y; Team.Tick(world); if (flew && !Team.Flies) _dip = MathF.Min(.45f, -fall * .06f);
+        // The head goes with the sledge.
+        double turned = Team.Yaw - _last; _last = Team.Yaw; if (!Team.Down) { if (!command.AbsoluteLook) hero.Yaw += turned; Turn(world, command); } Stand(world); if (hero.Flat(end) < 6) { hero.Feet = world.Level.Floor(hero.Feet, 3, 6); world.Be(new Walk()); }
+    }
+
+    public override IEnumerable<(string, string)> Prompts(World world)
+    {
+        if (Team.Down) { yield return ("interact", _lift > 0 ? $"Lift the sledge  {_lift * 100 / 80} %" : "Lift the sledge"); yield break; }
+        if (world.Tick < 60 * 9) yield return ("move", "Call left and right"); else if (world.Tick < 60 * 17) yield return ("sprint", "Let them run"); if (Team.Balks) yield return ("move", "They will not go. Wait"); else if (Team.Effort.Sum() < 5.0f && Team.Pace > .5f) yield return ("fire", "Whip"); if (Team.Pace < 1.6f && Team.Drive > .5f && Team.Loads.Count > 1 && Team.Pitch > .2f) yield return ("crouch", $"Cut the {Team.Loads[^1]} loose");
+    }
+
+    public override PlayerCommand Guide(World world)
+    {
+        if (Team.Down) return new(Held: PlayerButtons.Interact); var to = Course?.Invoke(Team.Lead) ?? end; var way = to - Team.Lead; var lead = Team.Way(Team.LeadYaw); float cross = lead.X * way.Z - lead.Z * way.X, dot = lead.X * way.X + lead.Z * way.Z, turn = MathF.Atan2(cross, dot); var command = Walk.Toward(world, Team.Lead + Scale(lead, 6) + new Vector3(0, .8f, 0));
+        PlayerButtons hold = 0, press = 0; if (Team.Wind > (_sprints ? .06f : .6f) && MathF.Abs(turn) < .5f && Team.Pace < speed + 2) { hold |= PlayerButtons.Sprint; _sprints = true; } else _sprints = false; if (Team.Speed > speed + 5 || MathF.Abs(turn) > 1.0f && Team.Speed > 5) hold |= PlayerButtons.Jump; if (Team.Effort.Sum() < 4.8f && Team.Will > .5f && _whip > 200 && Team.Pace > .2f) press |= PlayerButtons.Fire;
+        return command with { MoveX = Math.Round(Math.Clamp(turn * 1.7f, -1, 1), 3), MoveY = 1, Held = hold, Pressed = press };
+    }
+    private bool _sprints;
+
+    public override void Draw(Scene scene, World world, in Sight sight) => _look.Draw(scene, world, this, sight);
+}
