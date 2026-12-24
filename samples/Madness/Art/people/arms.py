@@ -13,7 +13,27 @@ BLEND, OUT, WIDTH = sys.argv[sys.argv.index('--') + 1:]; WIDTH = int(WIDTH)
 bpy.ops.wm.open_mainfile(filepath=BLEND)
 rig = bpy.data.objects['Man']; arms = bpy.data.objects['arms']; Ground.tree = BVHTree.FromObject(arms, bpy.context.evaluated_depsgraph_get())
 bone = {b.name: b.head_local.copy() for b in rig.data.bones}; FINGERS = ('index', 'middle', 'ring', 'pinky')
-sheet = Sheet(arms, .3600, .7644, .8022, .9900, WIDTH, WIDTH // 2); P = sheet.place[sheet.full]; N = sheet.facing[sheet.full]; N /= np.linalg.norm(N, axis=1, keepdims=True); say('texels', len(P))
+
+
+def unroll():
+    """The unwrapping of the body scatters the forearms. Here each lies like a cut sleeve in a strip above the hands."""
+    me = arms.data; uv = me.uv_layers[0].data; count = 0
+    for s, x0 in (('r', .3600), ('l', .5642)):
+        hand, elbow = bone[f'hand_{s}'], bone[f'lowerarm_{s}']; way = (elbow - hand).normalized(); long_ = (elbow - hand).length; side = way.cross(Vector((0, 0, 1))).normalized(); up = side.cross(way); off = []
+        for f in me.polygons:
+            if (me.vertices[f.vertices[0]].co.x > 0) != (s == 'l'): continue
+            if all(.3595 < uv[i].uv.x < .7650 and .8017 < 1 - uv[i].uv.y < .9905 for i in f.loop_indices): continue
+            off.append(f)
+        # The cut runs along the underside. What lies above the hand's own part starts a little before the wrist.
+        spin = lambda d: math.atan2(d.dot(side), d.dot(up)); along = [(me.vertices[v].co - hand).dot(way) for f in off for v in f.vertices]; low, high = min(along), max(along); print('PART strip', s, len(off), low, high, long_); count += len(off)
+        for f in off:
+            middle = spin(sum((me.vertices[v].co for v in f.vertices), Vector()) / len(f.vertices) - hand)
+            for i, v in zip(f.loop_indices, f.vertices):
+                d = me.vertices[v].co - hand; a = spin(d); a += math.tau * round((middle - a) / math.tau); uv[i].uv = (x0 + .1001 + a / math.tau * .1850, 1 - (.7100 + .0850 * (d.dot(way) - low) / (high - low)))
+
+
+unroll()
+sheet = Sheet(arms, .3600, .7644, .7083, .9900, WIDTH, WIDTH * 3 // 4); P = sheet.place[sheet.full]; N = sheet.facing[sheet.full]; N /= np.linalg.norm(N, axis=1, keepdims=True); say('texels', len(P))
 unit = lambda v: v / np.linalg.norm(v); arr = lambda v: np.array(tuple(v), np.float32)
 back, lines, nails, tips = {}, [], [], {}
 for s in 'lr':
