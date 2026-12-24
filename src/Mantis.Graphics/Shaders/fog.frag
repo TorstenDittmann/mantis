@@ -923,8 +923,10 @@ bool blendWide(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out vec
     bool whole = (far - near) * density < .25 && abs(mean - limit) * density < .02;
     for (int i = 0; i < 16; i++) {
         float weight = across[i & 3] * down[i >> 2];
-        if (!whole && abs(ends[i] - limit) * density > .02) continue;
-        sum += weight * texelFetch(marched, clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), 0);
+        vec4 marchedFog = texelFetch(marched, clamp(first + ivec2(i & 3, i >> 2), ivec2(0), last), 0);
+        // Thick fog in front hides what the other length adds.
+        if (!whole && abs(ends[i] - limit) * density * marchedFog.a > .035) continue;
+        sum += weight * marchedFog;
         total += weight;
     }
     fog = sum / max(total, 1e-5);

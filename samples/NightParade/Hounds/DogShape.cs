@@ -14,7 +14,7 @@ internal static class DogShape
 
     public static void Shows()
     {
-        Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
+        Marks.Shows(); Finds.Shows(); Add("dog", null, 0); Add("dog-walk", null, 1.1f); Add("dog-trot", null, 2.6f); Add("dog-run", null, 8);
         foreach (string act in (string[])["track", "point", "lost", "wait", "petted", "bark", "growl", "hang", "hurt", "lick", "sit", "lie", "sleep", "shake", "listen", "howl"]) Add("dog-" + act, act, act == "track" ? 1.6f : 0);
 
         static void Add(string name, string? act, float pace)
