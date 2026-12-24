@@ -40,8 +40,10 @@ public sealed partial class LooseGround
         {
             block.Stale = true;
             _stale.Add(block);
+            (block.X0, block.Z0, block.X1, block.Z1) = (31, 31, 0, 0);
         }
         int cx = x & 31, cz = z & 31;
+        (block.X0, block.Z0, block.X1, block.Z1) = (Math.Min(block.X0, cx), Math.Min(block.Z0, cz), Math.Max(block.X1, cx), Math.Max(block.Z1, cz));
         if (cx is > 0 and < 31 && cz is > 0 and < 31)
         {
             uint bits = 7u << cx - 1;
