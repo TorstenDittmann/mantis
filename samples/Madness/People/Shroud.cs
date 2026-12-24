@@ -17,7 +17,7 @@ internal sealed class Shroud
         ("pelvis", "spine_03", .155f), ("spine_03", "neck_01", .13f), ("head", "head", .155f), ("upperarm_l", "lowerarm_l", .075f), ("upperarm_r", "lowerarm_r", .075f), ("lowerarm_l", "hand_l", .065f), ("lowerarm_r", "hand_r", .065f),
         ("thigh_l", "calf_l", .095f), ("thigh_r", "calf_r", .095f), ("calf_l", "foot_l", .075f), ("calf_r", "foot_r", .075f), ("foot_l", "ball_l", .06f), ("foot_r", "ball_r", .06f),
     ];
-    private readonly ClothMesh _mesh; private readonly Vector3[] _rest; private readonly Cloth _held;
+    private readonly ClothMesh _mesh; private readonly Vector3[] _start; private readonly Vector3 _loose; private readonly ClothCollider[] _under; private Vector3[] _rest = []; private Cloth? _fall, _held; private int _fell;
 
     /// <param name="limbs">The bones of the man as he lies, in the world.</param>
     public Shroud(string id, ReadOnlySpan<Matrix4x4> limbs, Vector3 feet, Vector3 colour)
@@ -32,19 +32,21 @@ internal sealed class Shroud
             points[j * (Columns + 1) + i] = new(at, Vector3.UnitY, new(.92f, .30f, edge ? .6f : 0, .02f / 8), new(u * Wide, v * Long)); if (i < Columns && j < Rows) { uint a = (uint)(j * (Columns + 1) + i), b = a + 1, c = a + Columns + 1, d = c + 1; order.AddRange([a, c, b, b, c, d]); }
         }
         _mesh = new(new Mesh(points, [.. order]) { Shading = Wardrobe.Canvas(colour) }, .006f); int count = _mesh.Design.Points.Length; var start = new Vector3[count]; for (int i = 0; i < count; i++) start[i] = _mesh.Design.Points[i];
-        var fall = new Cloth(_mesh.Design, _ => float.PositiveInfinity, new() { Weight = .9f, Stiffness = .2f, Friction = .75f, Damping = .3f, Drag = .1f, Room = .018f, Steps = 8, JumpDistance = 50 }); fall.Reset(start); var under = new List<ClothCollider> { ClothCollider.Plane(new(0, feet.Y, 0), Vector3.UnitY) };
+        _start = start; _fall = new Cloth(_mesh.Design, _ => float.PositiveInfinity, new() { Weight = .9f, Stiffness = .2f, Friction = .75f, Damping = .3f, Drag = .1f, Room = .018f, Steps = 8, JumpDistance = 50 }); _fall.Reset(start); var under = new List<ClothCollider> { ClothCollider.Plane(new(0, feet.Y, 0), Vector3.UnitY) };
         foreach (var (from, to, thick) in Limbs) { string f = from == "head" ? Wardrobe.Rest.Any(b => b.Name == "Head") ? "Head" : "head" : from; Vector3 a = At(limbs, f), b = from == "head" ? a + Vector3.Normalize(a - At(limbs, "neck_01")) * .11f : At(limbs, to); under.Add(ClothCollider.Capsule(a, b, thick)); }
         // His coat stands up in folds over his hips and his chest.
         under.Add(ClothCollider.Capsule(At(limbs, "pelvis") + new Vector3(0, .10f, 0), At(limbs, "spine_02") + new Vector3(0, .06f, 0), .20f)); foreach (string side in (string[])["_l", "_r"]) under.Add(ClothCollider.Capsule(At(limbs, "thigh" + side) + new Vector3(0, .08f, 0), (At(limbs, "calf" + side) + At(limbs, "thigh" + side)) / 2 + new Vector3(0, .05f, 0), .17f, .12f));
-        for (int tick = 0; tick < 120; tick++) fall.Step(start, null, [.. under]); _rest = new Vector3[count]; for (int i = 0; i < count; i++) _rest[i] = fall.At(i);
         // One corner at his feet is not weighed down.
-        var loose = _mesh.Design.Points[(seed & 1) == 0 ? count - 1 : count - 1 - Columns]; _held = new(_mesh.Design, p => Max(0, .42f - Vector3.Distance(new(p.X, 0, p.Z), new(loose.X, 0, loose.Z))) * .55f, new() { Weight = .35f, Stiffness = .25f, Damping = .5f, JumpDistance = 50 }); _held.Reset(_rest); _floor = [ClothCollider.Plane(new(0, feet.Y, 0), Vector3.UnitY)];
+        _under = [.. under]; _loose = _mesh.Design.Points[(seed & 1) == 0 ? count - 1 : count - 1 - Columns]; _floor = [ClothCollider.Plane(new(0, feet.Y, 0), Vector3.UnitY)];
     }
     private readonly ClothCollider[] _floor; private readonly int _seed;
 
     public void Tick(Vector3 wind, int tick)
     {
-        _held.Step(_rest, WindField.Steady(new Vector2(wind.X, wind.Z) * 1.1f, .6f, tick / 60.0, _seed, 3), _floor);
+        if (_held != null) { _held.Step(_rest, WindField.Steady(new Vector2(wind.X, wind.Z) * 1.1f, .6f, tick / 60.0, _seed, 3), _floor); return; }
+        // It falls a little in every fourth tick, so that many of them do not hold up the game.
+        if (((tick + _seed) & 3) != 0) return; for (int i = 0; i < 4; i++) _fall!.Step(_start, null, _under); if ((_fell += 4) < 120) return; _rest = new Vector3[_start.Length]; for (int i = 0; i < _rest.Length; i++) _rest[i] = _fall!.At(i);
+        _held = new(_mesh.Design, p => Max(0, .42f - Vector3.Distance(new(p.X, 0, p.Z), new(_loose.X, 0, _loose.Z))) * .55f, new() { Weight = .35f, Stiffness = .25f, Damping = .5f, JumpDistance = 50 }); _held.Reset(_rest); _fall = null;
     }
-    public void Draw(Scene scene, float blend, float frost, string name) => scene.Batches.Add(_mesh.Draw(_held, blend) with { Instances = [new(Matrix4x4.Identity, new(0, 0, 0, Min(frost, 1) * .55f))], Id = name });
+    public void Draw(Scene scene, float blend, float frost, string name) => scene.Batches.Add(_mesh.Draw(_held ?? _fall!, _held == null ? 1 : blend) with { Instances = [new(Matrix4x4.Identity, new(0, 0, 0, Min(frost, 1) * .55f))], Id = name });
 }

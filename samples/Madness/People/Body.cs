@@ -101,7 +101,7 @@ internal sealed class Body
         // His legs.
         float wind = at.Wind.Length(); var ahead = new Vector3(Sin(at.Yaw), 0, -Cos(at.Yaw)); float against = wind < .1f ? 0 : -Vector3.Dot(at.Wind / wind, ahead); s.Speed += (at.Speed - s.Speed) * .16f; if (s.Speed < .01f) s.Speed = 0;
         s.Trudge += (Math.Clamp((wind - 7) / 9, 0, 1) * Math.Clamp(.45f + .75f * against, 0, 1) - s.Trudge) * .03f; float run = Smooth((s.Speed - 1.9f) / 1.1f), stride = float.Lerp(float.Lerp(WalkStride, TrudgeStride, s.Trudge), RunStride, run); float slow = Math.Clamp(s.Speed / 1.1f, .55f, 1);
-        s.Phase += s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); s.Moving = Smooth(s.Speed / .55f);
+        s.Phase += s.Speed * World.Dt / (stride * float.Lerp(slow, 1, run)); if (March is { } march) { s.Phase = march / 2 + Heel; if (Abs(s.Phase - _was.Phase) > 1) _was.Phase = s.Phase; } s.Moving = Smooth(s.Speed / .55f);
         float chill = Smooth((wind - 3) / 8), habit = Hash($"{Id}~{Floor((s.Time + _own * 47) / (13 + 8 * _own))}"); bool hugs = at.Cold && habit < .3f + .65f * chill;
         // In the cold one beats his arms around himself, one folds them, and one lets them hang, until each has enough of that.
         s.Hug += ((hugs ? 1 : 0) - s.Hug) * (_fresh ? 1 : .03f); s.Fold += ((at.Cold && !hugs && habit > .68f && s.Moving < .1f ? 1 : 0) - s.Fold) * (_fresh ? 1 : .035f); s.Dread += (Smooth((.55f - at.Nerve) / .4f) - s.Dread) * .03f; float turn = at.Yaw - _yaw; turn -= Round(turn / Tau) * Tau; _yaw = at.Yaw; s.Turn += (Math.Clamp(turn * 60, -3, 3) - s.Turn) * .1f; s.Wind = Vector3.Lerp(s.Wind, at.Wind - ahead * at.Speed, _fresh ? 1 : .08f); s.Frost = _now is { Stop: not null } or { Clip: "dead" } && at.Frost > .3f ? at.Frost + 1 : at.Frost;
@@ -254,6 +254,21 @@ internal sealed class Body
 
     /// <summary>Every bone in the world, as he is now.</summary>
     public Matrix4x4[] Limbs(Matrix4x4 place) { Solve(1); return Array.ConvertAll(_world, b => b * place); }
+
+    /// <summary>Somebody else counts his steps: whole numbers are heels on the ground, even ones on the right.</summary>
+    public float? March { get; set; }
+    // Where in the walk the right heel comes down: the foot is ahead as far as it goes.
+    private static float Heel => _heel ??= Enumerable.Range(0, 48).Select(i => i / 48f).MaxBy(t => { var bones = (Bone[])Wardrobe.Rest.Clone(); var walk = Clips["walk"]; walk.Sample(bones, t * walk.Duration, true); return Wardrobe.Worlds(bones)[Wardrobe.Bone("foot_r")].Translation.Z; });
+    private static float? _heel; private SkinPose? _own2;
+
+    /// <summary>The body of somebody who looks out of it: coat and legs below the eyes, and a shadow with all of him.</summary>
+    /// <param name="seen">Whether he can look down at it.</param>
+    public void DrawOwn(Scene scene, in Matrix4x4 place, float blend, bool seen)
+    {
+        var model = Wardrobe.Cut(Id, 2); var pose = _poses[2] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); pose.SetLocal(_bones, stackalloc float[model.Morphs.Count]); Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))];
+        for (int i = 0; i < pose.Meshes.Count; i++) if (pose.Meshes[i].Maps is not { Translucent: true } && model.Parts[i].Name != "frame") scene.Batches.Add(new(pose.Meshes[i], own) { Id = "self-shadow", Passes = RenderPass.Shadow });
+        if (!seen) return; var below = _own2 ??= Wardrobe.Below(Id).CreatePose(SkinningMode.Gpu); below.SetLocal(_bones); foreach (var mesh in below.Meshes) scene.Batches.Add(new(mesh, own) { Id = "self", Passes = RenderPass.Color });
+    }
 
     /// <summary>Add him to the picture.</summary>
     /// <param name="far">Metres from the eye.</param>

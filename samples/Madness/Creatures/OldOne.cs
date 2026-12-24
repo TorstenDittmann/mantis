@@ -60,7 +60,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         {
             float arm = Harms.GetValueOrDefault($"arm{s}") >= ArmLife ? .16f : 1, sees = Harms.GetValueOrDefault($"eye{s}") > 0 ? 0 : 1; if (arm < _motion.ArmLeft[s]) _wounds[_wound++ % 4] = Mark(new(1 - s / 5f - MathF.Floor(1 - s / 5f), Elderly.Belt - Elderly.Low - .05f)); _motion.ArmLeft[s] = arm; _motion.EyeLeft[s] += (sees - _motion.EyeLeft[s]) * .3f;
         }
-        _motion.Tick(new(Feet, (float)Turned, Now, Foe && !Dead ? world.Tick - Fight.Clock : Since, Foe && !Dead ? Fight.Phase : "none", Foe && !Dead ? Fight.Share : 0, Foe && Fight.Phase != "none" ? Fight.Reach : Target, watch, Foe, Dead), at => world.Level.Floor(at, 1.0f, 1.6f));
+        _motion.Tick(new(Feet, (float)Turned, Now, Foe && !Dead ? world.Tick - Fight.Clock : Since, Foe && !Dead ? Fight.Phase : "none", Foe && !Dead ? Fight.Share : 0, Foe && (Fight.Phase != "none" || Fight.Works) ? Fight.Reach : Target, watch, Foe, Dead), at => world.Level.Floor(at, 1.0f, 1.6f));
     }
     public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _snow *= .75f; _motion.Shove(hit.Way, Math.Min(1.2f, .25f + hit.Harm * .5f)); if (felt > 0 && hit.Kind is not ("burn" or "blast" or "disturb") && hit.Part is "body" or "head" or "wing") _wounds[_wound++ % 4] = Mark(_motion.Rest(hit.At)); return felt; }
     // The last four holes in its hide, each packed into one number: 1 to 255 around it, and the height behind the point.

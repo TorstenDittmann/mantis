@@ -16,7 +16,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     private Func<Side>? _page; private readonly Stack<(Func<Side> Page, int Chosen)> _before = new(); private string _left = "title";
 
     private void Show(Func<Side> page, int turn, int chosen = 0) { _page = page; var (left, name, rows, right) = page(); _left = left; book.Open(left, right ?? Write(name, rows), turn, rows: rows, chosen: chosen); }
-    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = _page == Now && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
+    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = (_page == Now || _page == Way) && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
     private void Into(Func<Side> page) { _before.Push((_page!, book.Chosen)); Show(page, 1); book.Leave = Back; }
     private void Back() { var (page, chosen) = _before.Pop(); Show(page, -1, chosen); if (_before.Count == 0) book.Leave = _leave; else book.Leave = Back; }
     private Action? _leave;
@@ -46,7 +46,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
         return new(_left, "Settings",
         [
             Amount("Music", Set.Music, v => Set.Music = v), Amount("Voices", Set.Voices, v => Set.Voices = v), Amount("Sounds", Set.Effects, v => Set.Effects = v), Switch("Subtitles", Set.Subtitles, v => Set.Subtitles = v), Amount("Brightness", Set.Bright, v => Set.Bright = v),
-            Choice("Picture", Set.Detail, ["plain", "fine", "finest"], v => Set.Detail = v), Amount("Turning", Set.Turning / 2, v => Set.Turning = Math.Max(.1f, v * 2)), Switch("Up is down", Set.Upside, v => Set.Upside = v),
+            Choice("Picture", Set.Detail, ["plain", "fine", "finest"], v => Set.Detail = v), Amount("Turning", Set.Turning / 2, v => Set.Turning = Math.Max(.1f, v * 2)), Switch("Up is down", Set.Upside, v => Set.Upside = v), Amount("Width of view", (Set.Field - .9f) / .5f, v => Set.Field = .9f + .5f * v), Amount("Unsteady view", Set.Shake, v => Set.Shake = v), Amount("Gamepad shakes", Set.Rumble, v => Set.Rumble = v),
             Choice("The fight", Set.Hard, ["mild", "hard", "merciless"], v => Set.Hard = v), .. (Pick[])(OperatingSystem.IsBrowser() ? [] : [Switch("Whole screen", Set.Full, v => Set.Full = v)]), new("Back", Back),
         ]);
     }

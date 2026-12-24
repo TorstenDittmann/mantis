@@ -24,6 +24,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly World _world = new();
     private readonly Journey _journey;
     private readonly Soundscape _sound;
+    private readonly Motors _motors = new();
     private readonly CameraDirector _camera = new(CameraRig.FirstPerson(), new(Vector3.Zero));
     internal World World => _world;
     internal Journey Journey => _journey;
@@ -39,10 +40,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
+        _motors.Tick(_world); if (_motors.Now != null) Emit(new("shake", "pad"));
     }
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
+    public override Rumble? RumbleFor(GameEvent item) => item.Kind == "shake" ? _motors.Now : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     private static double Q(float v) => Math.Round(v, 3);
@@ -69,20 +72,23 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly Heaven _heaven = new();
     private readonly Weaponry _weaponry = new();
     private readonly Aftermath _aftermath = new();
+    private readonly Burning _burning = new();
     private Overlay? _overlay; private Desk? _desk; private readonly Album _album = new(); private readonly Scene _table = new();
-    // The chapter whose places are built, and the rest of the work.
-    private Level? _built; private IEnumerator<float>? _work;
+    // The chapter whose places are built, the rest of the work, and whether it goes on or waits for assets.
+    private Level? _built; private IEnumerator<float>? _work; private bool _builds;
 
     /// <summary>Build what the places of this chapter show. Returns whether there is nothing left to do.</summary>
     private bool Furnish(bool all, float milliseconds = 12)
     {
         if (_built != _world.Level) { _built = _world.Level; _work = _built.Places.SelectMany(p => p.Load(_world)).GetEnumerator(); }
-        if (_work == null) return true; if (!_world.Level.Ready || !Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all)) return false; long until = Environment.TickCount64 + (long)milliseconds;
+        if (_work == null) return true; _builds = _world.Level.Ready && Stock.Fetch([.. _world.Chapter.Packs, .. Desk.Packs], all && !OperatingSystem.IsBrowser()); if (!_builds) return false; long until = Environment.TickCount64 + (long)milliseconds;
         while (all || Environment.TickCount64 < until) if (!_work.MoveNext()) { _work = null; return true; }
         return false;
     }
 
-    public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30); done += (1 - done) * .05f) yield return done; }
+    private bool _waiting;
+    public override bool Waiting => _waiting;
+    public override IEnumerable<float> Loading() { for (float done = .1f; !Furnish(false, 30);) { if (_builds) done += (1 - done) * .05f; yield return done; } }
 
     public override Scene Draw(bool is3D, float aspect, float yaw, float blend)
     {
@@ -94,7 +100,9 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             float gone = _journey.Gone(blend), shut = gone - Journey.Shuts; var (last, _) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).End(_table, aspect, (float)TickAt(blend) / 60, last, gone, shut, _album);
             (_overlay ??= new()).Dim(_table, aspect, Math.Max(Math.Clamp(2.5f - (_journey.Age - 1 + blend) / 60, 0, 1), Math.Clamp((shut - 5) / 1.2f, 0, 1))); return _table;
         }
-        if (_journey.Phase is Phase.Title or Phase.Page)
+        // Whoever has read the page before the chapter is there stays on it. Tools draw whole ticks and wait for everything.
+        _waiting = _journey.Phase is Phase.Play or Phase.Fallen && (blend < 1 || OperatingSystem.IsBrowser()) && !Furnish(false, 60);
+        if (_journey.Phase is Phase.Title or Phase.Page || _waiting && _journey.Phase == Phase.Play && _journey.Age < 30)
         {
             // The chapter loads while its page is being read.
             Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
@@ -111,7 +119,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         if (ready && _world.Level.Ready)
         {
             _world.Level.Draw(scene); _world.Level.Toys.Draw(scene, _world, sight.Blend); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
-            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) _aftermath.Draw(scene, _world, sight); if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
+            foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (!Studio.Grey) { _aftermath.Draw(scene, _world, sight); _burning.Draw(scene, _world, sight); } if (Studio.Eye == null) { _world.Role.Draw(scene, _world, sight); if (!Studio.Grey && !busy) _weaponry.Draw(scene, _world, sight); }
         }
         if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f, air.Snow * (1 - air.Deep) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0))), Firmament.ToSun(air) * (1 - air.Deep), spread, tip, _journey.Reading is { } paper ? Leaflet.Of(paper) : null, _world.Role is not (Elder or History or Remember)); }
         _album.Expose(scene); _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);

@@ -93,7 +93,7 @@ internal sealed partial class Person : Being
     private Vector3 _lean, _leant;
     private void Embody(World world)
     {
-        _leant = _lean; _lean = Lean;
+        _leant = _lean; _lean = Lean; if (Covered is { } cloth && _shroud == null) { _breeze = Gale.Wind(world, Feet); _body ??= new(Wears); _body.Tick(Now(world)); _shroud = new(Id, _body.Limbs(_body.Place(Feet, Yaw)), Feet, cloth); }
         if (_body == null) return; if (world.Talk.Now is { } line && line.Who == Id) _says = line; else _says = null;
         if ((world.Tick + _seed) % 12 == 0) { _breeze = Gale.Wind(world, Feet); float lee = Gale.Lee(world, Feet), cold = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - world.Air.Deep * .6f); _frost += Math.Clamp(cold * (1 - lee) - _frost, -.004f, .004f); }
         _body.Tick(Now(world)); if (Length(world.Hero.Feet - Feet) < 25) _shroud?.Tick(_breeze, world.Tick);
@@ -107,7 +107,7 @@ internal sealed partial class Person : Being
     {
         var at = At(sight.Blend); var way = at + new Vector3(0, 1, 0) - sight.Eye; float far = Length(way); if (far > 900 || far > 12 && Dot(way, sight.Forward) < 0) return;
         if (_body == null) { _breeze = Gale.Wind(world, Feet); _frost = Math.Clamp((-world.Air.Cold - 8) / 22, 0, 1) * (1 - Gale.Lee(world, Feet)); _body = new(Wears); _body.Tick(Now(world)); _body.Tick(Now(world)); }
-        if (Covered is { } cloth) { _shroud ??= new(Id, _body.Limbs(_body.Place(Feet, Yaw)), Feet, cloth); _shroud.Draw(scene, sight.Blend, _frost, Id); }
+        _shroud?.Draw(scene, sight.Blend, _frost, Id);
         _body.Grips = _places != null && world.Tick - _held is >= 0 and < 3 && Up ? _places(sight.Blend) : null; _body.Draw(scene, _body.Place(at, Heading(sight.Blend), Vector3.Lerp(_leant, _lean, sight.Blend)) is var place && Covered != null ? Matrix4x4.CreateScale(1, .92f, 1) * place : place, sight.Blend, Covered != null ? MathF.Max(far, 3) : far, Id);
     }
 

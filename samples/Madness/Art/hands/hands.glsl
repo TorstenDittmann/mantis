@@ -40,6 +40,15 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(pale, warm, clamp(red * (.42 + .5 * smoothstep(0., .4, ice)) + (broad - .5) * .5 + .18 * smoothstep(.0, .5, ice), 0., 1.)); color = mix(color, vec3(.50, .36, .335), smoothstep(.35, .9, ice) * .55); color = mix(color, vec3(.30, .20, .27), smoothstep(.55, 1., ice) * clamp(red * .8 + (fine - .5), 0., 1.) * .8);
     color *= mix(.86, 1.10, fine) * mix(1., .52, hollow) * mix(.90, 1.06, form.b); color = mix(color, color * vec3(.42, .36, .32), smoothstep(.58, .80, fine * .5 + broad * .3 + hollow * .55) * .45);
     rough = .50 + .14 * (1. - form.b) - .10 * i.instance.y; s.scatter = vec3(.060, .054, .050); s.translucency = vec3(.010, .004, .003) * (.3 + .7 * edge);
+    if (years.x > 0.) {
+        // Old skin is thin and dry: folds across the back and the joints, veins that shine through and lift it, tendons, and brown spots of the sun.
+        float back_ = smoothstep(-.35, .55, normalize(i.normal).y) * (1. - nail), crease = 0.; vec2 q = p.xz * 260.; q += 1.6 * vec2(cloud(p.xz * 90.), cloud(p.xz * 90. + 5.)); vec2 r = mat2(.8, .6, -.6, .8) * q * vec2(1.7, .8);
+        crease = (1. - smoothstep(0., .20, abs(noise2(q * vec2(.55, 1.5)) - .5))) * .6 + (1. - smoothstep(0., .16, abs(noise2(r) - .5))) * .4; crease *= smoothstep(.30, .62, cloud(p.xz * 55. + 4.));
+        float vein = (1. - smoothstep(0., .085, abs(noise2(p.xz * vec2(62., 13.) + 1.2 * cloud(p.xz * 26.)) - .5))) * back_ * smoothstep(-.650, -.615, p.z) * smoothstep(.35, .55, cloud(p.xz * 19. + 2.));
+        vec2 cell = floor(p.xz * 130.), at = fract(p.xz * 130.) - .5 - .55 * (vec2(hash21(cell + 3.), hash21(cell + 8.)) - .5); float big = .16 + .20 * hash21(cell + 31.), spot = (1. - smoothstep(big * .45, big, length(at) + .42 * (fine - .5))) * step(.86, hash21(cell + 17.)) * back_ * (.45 + .55 * hash21(cell + 23.));
+        color = mix(color, vec3(dot(color, vec3(.33))) * vec3(1.22, .98, .84), .38 * years.x); color *= 1. - .13 * crease * years.x; color = mix(color, color * vec3(.62, .74, .88), vein * .75 * years.x); color = mix(color, vec3(.20, .105, .060), spot * .62 * years.x);
+        vec3 lift = vec3(dFdx(vein * .0008 - crease * .00007), dFdy(vein * .0008 - crease * .00007), 0.); vec3 ax = dFdx(i.position), ay = dFdy(i.position), rx = cross(ay, n), ry = cross(n, ax); float det = dot(ax, rx); bumped = normalize(bumped * max(abs(det), 1e-12) - sign(det) * (lift.x * rx + lift.y * ry) * years.x); rough = mix(rough, .62, years.x * .7);
+    }
     if (nail > .5) { float t = (paint - .55) / .45; color = mix(vec3(.62, .36, .30), vec3(.66, .56, .46), smoothstep(.80, .92, t)); color = mix(color, vec3(.40, .27, .36), ice * .6); color *= mix(.8, 1., fine); rough = .30; bumped = normalize(mix(bumped, n, .8)); }
 #else
     // Oiled leather, black in its folds, worn to the hide on the palm and along the seams.

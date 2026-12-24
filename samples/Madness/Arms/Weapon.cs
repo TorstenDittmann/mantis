@@ -44,6 +44,7 @@ internal sealed record Weapon(string Id, string Name, string Kind, float Harm, i
         Flare = new("flare", "Flare pistol", "fire", .7f, 1, .5f, 1.9f, 60) { Open = .5f, Insert = .7f, Close = .45f, Kick = 5, Stray = .02f, Weight = .5f, Throws = "flare", Zoom = .9f },
         Dynamite = new("dynamite", "Dynamite", "blast", 5, 1, .7f, .5f, 24) { Insert = .5f, Throws = "dynamite" },
         Bottle = new("bottle", "Fire bottle", "fire", .8f, 1, .7f, .5f, 24) { Insert = .5f, Throws = "bottle" },
+        Lamp = new("lamp", "Paraffin lamp", "fire", .8f, 1, .7f, .5f, 24) { Insert = .5f, Throws = "lamp" },
         Disturber = new("disturber", "Disturbance", "disturb", 2.5f, 8, .6f, 2, 120) { Insert = 2, Clip = 8, Kick = 1.5f, Stray = .004f, Weight = 1.2f };
-    public static readonly Weapon[] All = [Axe, Revolver, Rifle, Flare, Dynamite, Bottle, Disturber];
+    public static readonly Weapon[] All = [Axe, Revolver, Rifle, Flare, Dynamite, Bottle, Lamp, Disturber];
 }

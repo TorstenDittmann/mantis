@@ -44,17 +44,17 @@ internal sealed record Style(string Name, float Walk, float Run, float Poise, fl
 /// </summary>
 internal sealed class Fighter(Being me, Style style)
 {
-    private enum Mood { Wait, Stalk, Close, Blow, Stagger, Flee, Holds, Shield, Jink, Climb, Lurk, Tear, Crawl }
+    private enum Mood { Wait, Stalk, Close, Blow, Stagger, Flee, Holds, Shield, Jink, Climb, Lurk, Tear, Crawl, Errand }
     public Being Me { get; } = me;
     public Style Style { get; set; } = style;
     private Mood _mood; private Perch _perch; private Hanging? _sheet; private float _tough; private int _aimed, _jinked, _chain, _climbed, _since, _side = 1, _turnBegan, _stagger = 78, _brave, _flick;
 
     /// <summary>What it does, for whoever draws it: the name of a <see cref="Blow"/>, "stalk", "watch", "shield", "stagger", "flee", "hold", "jink", "climb", "lurk", "tear" or "pipe".</summary>
-    public string Move => _mood switch { Mood.Blow => _blow!.Name, Mood.Stagger => "stagger", Mood.Flee => "flee", Mood.Holds => "hold", Mood.Shield => "shield", Mood.Wait => "watch", Mood.Jink => "jink", Mood.Climb => "climb", Mood.Lurk => "lurk", Mood.Tear => "tear", Mood.Crawl => "crawl", _ => _call > 0 ? "pipe" : Me.Speed < .2f ? "watch" : "stalk" };
+    public string Move => _mood switch { Mood.Blow => _blow!.Name, Mood.Stagger => "stagger", Mood.Flee => "flee", Mood.Holds => "hold", Mood.Shield => "shield", Mood.Wait => Stance ?? "watch", Mood.Jink => "jink", Mood.Climb => "climb", Mood.Lurk => "lurk", Mood.Tear => "tear", Mood.Crawl => "crawl", Mood.Errand when _works => "tear", _ => _call > 0 ? "pipe" : Me.Speed < .2f ? "watch" : "stalk" };
     /// <summary>"windup", "strike", "recover" or "none".</summary>
     public string Phase => _mood != Mood.Blow ? "none" : _since < _windup ? "windup" : _since < _windup + _blow!.Strike ? "strike" : "recover";
     /// <summary>How far it is in the phase, from 0 to 1.</summary>
-    public float Share => _mood switch { Mood.Blow => _since < _windup ? _since / (float)_windup : _since < _windup + _blow!.Strike ? (_since - _windup) / (float)_blow.Strike : (_since - _windup - _blow.Strike) / (float)_blow.Recover, Mood.Stagger => _since / (float)_stagger, Mood.Climb => Math.Clamp(_since / (float)Climbing, 0, 1), Mood.Tear => _since / (float)Tearing, _ => 0 };
+    public float Share => _mood switch { Mood.Blow => _since < _windup ? _since / (float)_windup : _since < _windup + _blow!.Strike ? (_since - _windup) / (float)_blow.Strike : (_since - _windup - _blow.Strike) / (float)_blow.Recover, Mood.Stagger => _since / (float)_stagger, Mood.Climb => Math.Clamp(_since / (float)Climbing, 0, 1), Mood.Tear => _since / (float)Tearing, Mood.Errand when _works => _work % Tearing / (float)Tearing, _ => 0 };
     /// <summary>The point it strikes at, and the arm that does it.</summary>
     public Vector3 Reach { get; private set; }
     public int Arm { get; private set; }
@@ -90,6 +90,27 @@ internal sealed class Fighter(Being me, Style style)
     /// <summary>How much of a harm it takes. The blow that would kill it in a duel leaves it crawling.</summary>
     public float Spare(float harm, string kind) => Duel && !Beaten && kind is not ("blast" or "burn") ? MathF.Min(harm, Me.Life - .05f) : harm;
 
+    /// <summary>
+    /// Go somewhere and mind nothing else, past these points and in this pace, and do something there for a while. A hit makes it forget the errand.
+    /// </summary>
+    /// <param name="work">Ticks that it works at the last point.</param>
+    public void Send(World world, Vector3[] way, float pace, int work = 0, Vector3? at = null, Action<World>? done = null) { world.Fray.Done(this, 0); (_errand, _stop, _pace, _work, _works, _toward, _done) = (way, 0, pace, work, false, at, done); Be(Mood.Errand); }
+    /// <summary>It is on its way for somebody else, and whether it has nothing better to do.</summary>
+    public bool Sent => _mood == Mood.Errand; public bool Works => Sent && _works;
+    /// <summary>What it does while it waits, one of the acts of its body, so that no two of them stand alike.</summary>
+    public string? Stance { get; set; }
+    public bool Idle => _mood is Mood.Stalk or Mood.Wait or Mood.Shield;
+    private Vector3[] _errand = []; private int _stop, _work; private float _pace; private bool _works; private Vector3? _toward; private Action<World>? _done;
+    private void Run(World world)
+    {
+        if (_works) { Walk(world, default, 0); if (_toward is { } it) { var to2 = (it - Me.Feet) with { Y = 0 }; Me.Look(to2, .1); Reach = Me.Feet + Shorten(to2, 1.1f) + new Vector3(0, 1.5f, 0); } if (--_work > 0) return; _works = false; var done = _done; _done = null; Be(Mood.Stalk); _calm = 90; done?.Invoke(world); return; }
+        _goal = _errand[_stop]; var to = _goal - Me.Feet; to.Y = 0; float left = Length(to); if (left < .7f || _since > 60 * 14) { if (++_stop >= _errand.Length) { if (_work > 0 && left < 1.6f) { _works = true; world.Say("tear", Me.Head, default, 1, Me.Id, "lamp"); } else { Be(Mood.Stalk); _calm = 60; } } return; }
+        Walk(world, Scale(to, 1 / left), _pace); Me.Look(to, .14); if (_pace > Style.Walk * 1.5f && _since % 22 == 0) world.Say("rush", Me.Feet, to, 1, Me.Id, Below(world).ToString().ToLowerInvariant());
+    }
+
+    /// <summary>A red star opens above it. It stops and looks up, less long each time. Whatever it had begun it finishes first.</summary>
+    public void Stare(World world, int stars) { if (Style.Small || Beaten || _works || _mood is not (Mood.Stalk or Mood.Close or Mood.Shield or Mood.Errand)) return; _stare = world.Fray.Dice.Next(130, 260) / Math.Max(1, stars); world.Fray.Done(this, 0); Be(Mood.Stalk); }
+    private int _stare;
     private void Be(Mood mood) => (_mood, _since) = (mood, 0);
     /// <summary>Whom it holds: a friend, or null for nobody or the player.</summary>
     public Being? Holds => _mood == Mood.Holds ? _prey : null;
@@ -102,6 +123,7 @@ internal sealed class Fighter(Being me, Style style)
         _body ??= new(world.Level.Rigid, Me.Feet + new Vector3(0, .02f, 0), new CapsuleSettings { Radius = Math.Clamp(Me.Girth * .72f, .22f, .5f), Height = Me.Tall, MaxSlope = 1.1f, Climb = new() { StepHeight = MathF.Min(.6f, Me.Tall * .3f), Acceleration = 26 } });
         if (Length(_body.Feet - Me.Feet) > .3f) _body.Place(Me.Feet + new Vector3(0, .02f, 0));
         var prey = Prey(world); var at = prey?.Feet ?? world.Hero.Feet; _goal = at; var way = at - Me.Feet; float up = way.Y; way.Y = 0; float far = Length(way);
+        if (_stare > 0) { if (--_stare > 0 && _mood == Mood.Stalk && prey == null && world.Fray.Star is { } star) { Me.Look(star.At - Me.Feet, .06); Walk(world, default, 0); _calm = Math.Max(_calm, 25); return; } _stare = 0; }
         // Whoever has been in the sights for a moment does not wait for the shot.
         bool aimed = _mood is Mood.Stalk or Mood.Close && far is > 4 and < 30 && prey == null && Dazzled <= 0 && fray.Aimed(Me.Head, .99f); _aimed = aimed ? _aimed + 1 : 0;
         if (_aimed > (int)(((Duel ? 20 : 30) - Math.Min(4, Knows("bullet")) * 3) * fray.Patience) && _jinked == 0 && !Style.Small) { _side = fray.Dice.Chance(.5f) ? 1 : -1; _jinked = fray.Dice.Next(80, 170); _aimed = 0; _after = _mood; Be(Mood.Jink); world.Say("jink", Me.Feet, way, 1, Me.Id); }
@@ -109,6 +131,7 @@ internal sealed class Fighter(Being me, Style style)
         switch (_mood)
         {
             case Mood.Crawl: Crawl(world, way, far); break;
+            case Mood.Errand: Run(world); break;
             case Mood.Jink:
                 Me.Look(way, .2); Walk(world, far < .1f ? default : Scale(new Vector3(-way.Z * _side, 0, way.X * _side) + Scale(way, .45f), 1 / far), Style.Run * 1.25f); if (_since > 24) { int began = _turnBegan; Be(_after); _turnBegan = began; } break;
             case Mood.Climb: Climb(world); break;
@@ -153,6 +176,7 @@ internal sealed class Fighter(Being me, Style style)
 
     private void Stalk(World world, Vector3 at, Vector3 way, float far)
     {
+        if (_wait) { Be(Mood.Wait); return; }
         var fray = world.Fray; bool mine = _calm <= 0 && Dazzled <= 0 && _brave <= world.Tick && fray.Ask(this); if (mine) { _turnBegan = world.Tick; _marked = false; Pick(world, far); Be(Mood.Close); if (!fray.Faces(Me.Feet)) Warn(world); return; }
         if (Style.Clever && world.Tick > _shielded && Knows("bullet") >= 3 && fray.Aimed(Me.Head, .992f) && far < 25 && Dazzled <= 0) { Be(Mood.Shield); world.Say("shield", Me.Head, way, 1, Me.Id); return; }
         if (Style.Climbs && _climbed == 0 && _since > 90 && _want == null && Roof(world, at) is { } roof) { _perch = roof; Be(Mood.Climb); return; }

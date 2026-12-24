@@ -75,7 +75,7 @@ internal sealed class Survey
             }
             for (int i = 1; i < way.Count; i++)
             {
-                if (Vector3.Distance(way[i - 1], way[i]) > Step * 2.5f) continue; Vector2 a = On(way[i - 1]), b = On(way[i]); if (In(a) && In(b)) sheet.Line([Vector2.Lerp(a, b, .2f), Vector2.Lerp(a, b, .75f)], 3.5f, Ink.Red, Abs(way[i].Y - here.Y) < 3.5f ? .7f : .4f, 0, 2);
+                if (Vector3.Distance(way[i - 1], way[i]) > Step * 2.5f) continue; Vector2 a = On(way[i - 1]), b = On(way[i]); if (In(a) && In(b)) sheet.Line([Vector2.Lerp(a, b, .2f), Vector2.Lerp(a, b, .75f)], 3.5f, strong: Abs(way[i].Y - here.Y) < 3.5f ? .6f : .4f, pace: 0, shake: 2);
             }
             // A note stands to the right of the walls where there is room, otherwise to the left.
             float under = 0; foreach (var (at, text) in notes.OrderBy(n => On(n.At).Y))
@@ -85,9 +85,9 @@ internal sealed class Survey
                 under = sheet.Write(text, Pages.Hand, beside ? right + 30 : left - 30 - room, y, 46, Max(room, 150), strong: .95f, pace: 0, line: 1.05f, slope: -.02f) + 6;
             }
             // Here, and which way we look.
-            var me = On(here); var ahead = Vector2.Normalize(On(here + new Vector3(Sin(yaw), 0, -Cos(yaw))) - me); var side = new Vector2(-ahead.Y, ahead.X); if (In(me)) sheet.Line([me - ahead * 16 + side * 15, me + ahead * 24, me - ahead * 16 - side * 15], 7, Ink.Red, 1, 0, 1);
+            var me = On(here); var ahead = Vector2.Normalize(On(here + new Vector3(Sin(yaw), 0, -Cos(yaw))) - me); var side = new Vector2(-ahead.Y, ahead.X); if (In(me)) sheet.Line([me - ahead * 16 + side * 15, me + ahead * 24, me - ahead * 16 - side * 15], 8, strong: 1.2f, pace: 0, shake: 1);
             var north = stands ? -Vector2.UnitY : Vector2.UnitX; var foot = new Vector2(1020, 1610) - north * 50; var tip = foot + north * 100; var wing = new Vector2(-north.Y, north.X) * 14; sheet.Line([foot, tip], 4, pace: 0); sheet.Line([tip - north * 26 + wing, tip, tip - north * 26 - wing], 4, pace: 0); var letter = tip + north * 32; sheet.Write("N", Pages.Hand, letter.X - 14, letter.Y - 30, 44, 100, pace: 0);
-            float paces = scale > 8 ? 10 : scale > 4 ? 20 : scale > 1.6f ? 50 : 100; float wide = paces * .75f * scale; sheet.Line([new(110, 1600), new(110, 1620), new(110 + wide, 1618), new(110 + wide, 1598)], 4, pace: 0); sheet.Write($"{paces:0} paces", Pages.Hand, 110, 1628, 42, 400, pace: 0);
+            float paces = scale > 8 ? 10 : scale > 4 ? 20 : scale > 1.6f ? 50 : 100; float wide = paces * .75f * scale; sheet.Line([new(480, 1600), new(480, 1620), new(480 + wide, 1618), new(480 + wide, 1598)], 4, pace: 0); sheet.Write($"{paces:0} paces", Pages.Hand, 480, 1628, 42, 400, pace: 0);
         };
     }
 }
