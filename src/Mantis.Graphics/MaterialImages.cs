@@ -51,6 +51,27 @@ public partial class GpuHost
         foreach (var pane in _panes) pane._staticValid = 0;
     }
 
+    /// <summary>
+    /// Take over what a game or page set on a renderer whose device was lost: its sharper texture levels, dynamic
+    /// resolution and switches. Meshes and textures upload again when a scene draws them.
+    /// </summary>
+    public void ContinueFrom(GpuHost previous)
+    {
+        _refinements = previous._refinements;
+        Resolution = previous.Resolution;
+        UploadCacheLimit = previous.UploadCacheLimit;
+        KeepPixels = previous.KeepPixels;
+        CullInstances = previous.CullInstances;
+        Clusters = previous.Clusters;
+        GpuDriven = previous.GpuDriven;
+        GpuDrivenShadows = previous.GpuDrivenShadows;
+        ShadowScratchLimit = previous.ShadowScratchLimit;
+        CacheLocalShadows = previous.CacheLocalShadows;
+        FuseMotion = previous.FuseMotion;
+        TemporalUpscaling = previous.TemporalUpscaling;
+        Trace.Detailed = previous.Trace.Detailed;
+    }
+
     /// <summary>The encoding this device would use of those a prepared texture has, in order of preference.</summary>
     public TextureFormat PreferredEncoding(IReadOnlyList<TextureFormat> formats, int width, int height)
     {

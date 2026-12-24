@@ -94,7 +94,7 @@ Each error prints a line and writes a file that starts with `audio-` and has `fa
 
 ## Limits
 
-A report needs .NET to still be running. A crash inside a graphics driver or another native library, a stack overflow, a kill by the system or a power cut leaves none. An exception in a task that nobody awaits does not end a .NET program, so it is only added to the log. Web exports write no reports.
+A report needs .NET to still be running. A crash inside a graphics driver or another native library, a lost graphics device, a stack overflow, a kill by the system or a power cut leaves none. An exception in a task that nobody awaits does not end a .NET program, so it is only added to the log. Web exports write no reports.
 
 The stack always names the `OnTick` or `OnCommand` that crashed. .NET can merge other small methods into their callers once a game has run for a while, so a short helper, or a very short `Draw`, may be missing from it. Put `[MethodImpl(MethodImplOptions.NoInlining)]` on a method that you always want to see.
 
