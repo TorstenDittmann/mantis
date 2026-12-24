@@ -5,6 +5,7 @@ More of [SHOW-07](https://github.com/TorstenDittmann/mantis/issues/317), after t
 - The sample builds its houses, shops, signs, bridge and ramp itself, from scanned walls. The finished house models are gone. Shops and flats have panoramas of real rooms behind the glass, and `tools/metropolis-pictures.cs` draws the signs.
 - Roads, pavements, water, far shore, skin and clothes have new surfaces.
 - The scramble has railings, signal posts and longer green for people, so cars no longer stand in the crowd at red.
+- Nobody is sent onto the road behind the shopping street any more, and the diagonal crossings are narrower where people wait. Both had stopped cars for minutes. No car now stands longer than two minutes in any density, and the smoke test checks it.
 - `StreetCrowd` keeps people off a crossing when they are pushed while walking past its end. Before, only people who wanted to cross were held. Where two crossings meet, the closer one counts. This changes the steps in every game that uses it, so old recordings of Crosstown differ.
 - An opaque surface with an alpha below 1 lets the sky shine through. That caused white windows, wheels and hair. Vertex colors here always have an alpha of 1, and other data goes into other channels.
 
@@ -21,4 +22,4 @@ All 2,235 unit tests pass and 1 is skipped. The film finishes in all three densi
 
 The new town needs about 4,500 draws per frame instead of 980, because its houses have many materials. The [readme](../../samples/Metropolis/README.md#density) has the measurements.
 
-**Remaining.** Nothing was timed on real hardware. In rush hour a car can still stand for a long time at a full crossing. The shared lists (workflows, the main readme and the maintainer guide) get their lines just before the merge.
+**Remaining.** Nothing was timed on real hardware. In rush hour a car can miss a green light or two at the scramble. The shared lists (workflows, the main readme and the maintainer guide) get their lines just before the merge.

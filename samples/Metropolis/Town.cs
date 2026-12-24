@@ -207,7 +207,8 @@ public static class Town
         for (int i = 0; i <= steps; i++)
         {
             var p = from - axis * .8f + axis * (length * i / steps);
-            float half = width / 2 * .72f;
+            // Narrower where people wait, or those at the side would stand in the way of the outer lane.
+            float half = width / 2 * (MathF.Min(i, steps - i) * length / steps < 2.6f ? .5f : .72f);
             bool kerb = MathF.Abs(p.X) > Street / 2 && MathF.Abs(p.Z) > Street / 2;
             // They keep a gap to the straight crossings, or people would change over in the gutter, where no light holds them back.
             const float gap = 9;

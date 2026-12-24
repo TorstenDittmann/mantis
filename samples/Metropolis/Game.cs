@@ -124,7 +124,7 @@ public sealed class ProjectGame : CommandGame
                 ["town"] = new JsonObject
                 {
                     ["density"] = Life.Density.Name, ["people"] = Life.People.Length, ["vehicles"] = Life.Cars.Length, ["waiting"] = Life.Street.Waiting, ["crossing"] = Life.Street.Crossing,
-                    ["arrivals"] = Life.Arrivals, ["standing"] = cars.Count(c => c.Speed < .1f), ["driven"] = Q(cars.Sum(c => c.Rolled)), ["hour"] = Q((float)Hour)
+                    ["arrivals"] = Life.Arrivals, ["standing"] = cars.Count(c => c.Speed < .1f), ["longestStop"] = Life.LongestStop, ["driven"] = Q(cars.Sum(c => c.Rolled)), ["hour"] = Q((float)Hour)
                 },
                 ["camera"] = new JsonObject { ["shot"] = _film.Name, ["cuts"] = _film.Cuts, ["x"] = Q(_film.Pose.Eye.X), ["y"] = Q(_film.Pose.Eye.Y), ["z"] = Q(_film.Pose.Eye.Z) },
             };

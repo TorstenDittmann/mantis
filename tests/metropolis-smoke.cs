@@ -33,6 +33,8 @@ return await Check.Run(async () =>
         var town = frames[^1]!["state"]!["town"]!;
         int people = (int)town["people"]!, vehicles = (int)town["vehicles"]!;
         Check.That((int)town["arrivals"]! > people / 5 && (double)town["driven"]! > vehicles * 300, town.ToJsonString());
+        // The scramble's lights take 56 seconds. A vehicle may miss two greens in the rush hour, but nothing holds it for longer.
+        Check.That((int)town["longestStop"]! < 2 * 60 * 60, town.ToJsonString());
         Console.WriteLine($"{town["density"]}: the film with {people} people and {vehicles} vehicles ends at tick {frames.Count - 1}.");
         return [.. frames.Take(start + 1).Where((_, i) => i % 30 == 0).Select(f => f!["state"]!.ToJsonString())];
     }

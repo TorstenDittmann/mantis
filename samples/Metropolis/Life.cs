@@ -66,7 +66,10 @@ public sealed class Life
     private Drive[] _carsBefore, _carsNow;
     private readonly Random _random;
     private readonly float[] _speed;
+    private readonly int[] _stands;
     public int Arrivals { get; private set; }
+    /// <summary>The most ticks that a vehicle has stood in one place so far.</summary>
+    public int LongestStop { get; private set; }
     public int Self { get; }
 
     public Life(Density density, int seed, Vector3 player)
@@ -77,6 +80,7 @@ public sealed class Life
         Cars = new (int, int, int)[density.Cars + density.Express];
         _ids = new int[Cars.Length];
         _express = new bool[Cars.Length];
+        _stands = new int[Cars.Length];
         _carsNow = new Drive[Cars.Length];
         int shares = Makes.Sum(m => m.Share);
         for (int i = 0; i < Cars.Length; i++)
@@ -133,9 +137,9 @@ public sealed class Life
     {
         float roll = _random.NextSingle(), t = _random.NextSingle(), u = _random.NextSingle();
         const float kerb = Town.Street / 2 + 1.2f, wall = Town.Street / 2 + Town.Pavement - .5f, walk = Town.KerbHeight;
-        if (roll < .3f) return new((t * 2 - 1) * (Town.ArcadeHalf - .7f), walk, wall + u * (Town.Block - 2));
+        if (roll < .3f) return new((t * 2 - 1) * (Town.ArcadeHalf - .7f), walk, wall + u * (Town.Block - 2 * Town.Pavement));
         // Thousands would fill the corners of the scramble until nobody can leave the road, so then more of them live elsewhere.
-        float busy = Density.People > 2000 ? .48f : .75f;
+        float busy = Density.People > 2000 ? .42f : .75f;
         // Nobody stops right at the corner, where they would keep others from leaving the road.
         float along = kerb + 9 + (Town.Block - 11.4f) * (roll < busy ? u * u : u), across = Between(kerb, wall, t);
         int sx = _random.Next(2) * 2 - 1, sz = _random.Next(2) * 2 - 1;
@@ -213,6 +217,8 @@ public sealed class Life
                 }
             }
             _carsNow[i] = Look(i, tick);
+            _stands[i] = _carsNow[i].Speed < .1f ? _stands[i] + 1 : 0;
+            LongestStop = Math.Max(LongestStop, _stands[i]);
         }
     }
 
