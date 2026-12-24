@@ -111,6 +111,17 @@ public sealed partial class CharacterCapsule
         Follow();
     }
 
+    /// <summary>
+    /// Leave the ground or a ledge with a velocity in world space, for a throw, a blast or letting go of a rope. The next <see cref="Move"/>
+    /// steers it like any motion in the air.
+    /// </summary>
+    public void Launch(Vector3 velocity)
+    {
+        if (!Physics3D.Finite(velocity)) throw new ArgumentOutOfRangeException(nameof(velocity));
+        LetGo();
+        Velocity = velocity;
+    }
+
     /// <summary>Whether the character has room at a place, and nothing but the ground touches it there.</summary>
     public bool Fits(Vector3 feet)
     {

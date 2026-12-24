@@ -75,12 +75,6 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 | [marble_cliff_01](https://polyhaven.com/a/marble_cliff_01) | flow |
 | [rocks_ground_05](https://polyhaven.com/a/rocks_ground_05) | rubble |
 
-## Creatures
-
-| File | Source | License |
-| --- | --- | --- |
-| `Art/creatures/hide-*.jpg` | [Leather030](https://ambientcg.com/a/Leather030), ambientCG | CC0 |
-
 ## Ice
 
 The brig, the boats, the floes, the barrier and Mount Erebus are built in code. Their materials read photographs that [Art/ice/looks.cs](Art/ice/looks.cs) packs into `Art/ice/looks.glb`, all CC0.
