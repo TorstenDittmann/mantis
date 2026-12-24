@@ -5,7 +5,7 @@ using static MantisProject.Exact;
 namespace MantisProject;
 
 /// <summary>What the hands do with a weapon. The rules count its ticks and <see cref="Hold"/> turns them into motion.</summary>
-internal enum Act { Ready, Draw, Fire, Open, Insert, Close, Raise, Swing, Heavy, Guard, Light, Lit, Throw, Bind }
+internal enum Act { Ready, Draw, Fire, Open, Insert, Close, Raise, Swing, Heavy, Guard, Light, Lit, Throw, Bind, Butt }
 
 /// <summary>
 /// What the player carries, aims, fires, swings and throws, and how the body answers: recoil, a dodge, a guard, a wound that bleeds until it is bound.
@@ -134,6 +134,9 @@ internal sealed class Arms
         Aim(aims && !Loading && Act is not (Act.Draw or Act.Lit or Act.Throw) && weapon.Holds > 0 && !weapon.Thrown);
         if (Act == Act.Lit) { Burn(world, weapon, held); return; }
         if (weapon.Holds == 0) { Axe(world, weapon, pressed, held, aims); return; }
+        // With nothing left in the rifle the stock is still a club. It hits what stands close, and it tears an arm loose.
+        if (Act == Act.Butt) { if (!_struck && Since >= 15) { _struck = true; if (world.Fray.Held != null) world.Fray.Loosen(.36f); Tally = Tally with { Fired = Tally.Fired + 1 }; if (world.Strike(new(hero.Eye - new Vector3(0, .15f, 0), hero.Forward, .55f, "axe", "hero") { Weight = 1.1f }, 2.3f) != null) { Tally = Tally with { Hits = Tally.Hits + 1 }; _kickSpeed += new Vector3(1.1f, .4f, 0); } } if (Since < Long) return; Begin(Act.Ready); }
+        if (pressed && weapon.Id == "rifle" && Act == Act.Ready && Rounds is (0, 0) && world.Fray.Close(3)) { Begin(Act.Butt, 44); _struck = false; world.Needs.Breath = MathF.Max(0, world.Needs.Breath - .07f); world.Say("swing", hero.Eye, hero.Forward, 1.4f, "hero", weapon.Id); return; }
         // The bolt comes back, and the empty case flies over the right shoulder.
         if (Act == Act.Fire && weapon.Id == "rifle" && Since == (int)(Long * .54f)) { var (s, c) = SinCos(hero.Yaw); world.Say("case", hero.Eye + new Vector3(c * .10f + s * .22f, -.10f, s * .10f - c * .22f), new(c * 1.9f - s * .5f, 1.7f, s * 1.9f + c * .5f), 1, "hero", weapon.Id); }
         if (Long > 0 && Since >= Long) Turn(world, weapon, pressed);
@@ -143,7 +146,7 @@ internal sealed class Arms
         bool reload = (command.Pressed & PlayerButtons.Reload) != 0 && !weapon.Thrown;
         if (reload || pressed && Rounds.In == 0) { Load(world, weapon); return; }
         if (!pressed) return;
-        if (weapon.Thrown) { Begin(Act.Light, 40); world.Say("match", hero.Eye, who: "hero", what: weapon.Id); return; }
+        if (weapon.Thrown) { if (weapon.Id == "lamp") { Begin(Act.Light, 4); return; } Begin(Act.Light, 40); world.Say("match", hero.Eye, who: "hero", what: weapon.Id); return; }
         Fire(world, weapon);
     }
 
@@ -184,7 +187,7 @@ internal sealed class Arms
         var off = dice.InCircle() * stray; var way = Direction(hero.Yaw + off.X, hero.Pitch + off.Y); var (s, c) = SinCos(hero.Yaw); var hand = hero.Eye + new Vector3(c * .1f, -.1f, s * .1f) * (1 - Aimed) + Scale(way, .35f);
         float kick = weapon.Kick * MathF.PI / 180; _kickSpeed += new Vector3(kick * 16, dice.Range(-.35f, .35f) * kick * 12, dice.Range(-.4f, .4f) * kick * 9); hero.Pitch = Math.Min(1.45, hero.Pitch + kick * .22f); _steady = 0;
         world.Say("shot", hand, way, 1, "hero", weapon.Id); if (weapon.Kind == "bullet" || weapon.Kind == "disturb") { if (world.Strike(new(hero.Eye, way, weapon.Harm, weapon.Kind, "hero") { Weight = weapon.Weight }, weapon.Reach) != null) Tally = Tally with { Hits = Tally.Hits + 1 }; }
-        else world.Fray.Send(weapon.Throws!, hand, Scale(way, 46), "hero", 0);
+        else world.Fray.Shoot(hand, way, "hero");
     }
 
     // The match is at the fuse. It burns down in the hand until the hand lets go.

@@ -3,17 +3,16 @@
     "people_man": "people/bodies/man.glb",
     "people_mid": "people/bodies/man_mid.glb",
     "people_far": "people/bodies/man_far.glb",
-    "people_head_broad": "people/bodies/head_broad.glb",
-    "people_head_danforth": "people/bodies/head_danforth.glb",
-    "people_head_dark": "people/bodies/head_dark.glb",
-    "people_head_dyer": "people/bodies/head_dyer.glb",
-    "people_head_gedney": "people/bodies/head_gedney.glb",
-    "people_head_lake": "people/bodies/head_lake.glb",
-    "people_head_lean": "people/bodies/head_lean.glb",
-    "people_head_old": "people/bodies/head_old.glb",
-    "people_head_pabodie": "people/bodies/head_pabodie.glb",
     "people_head_shapes": "people/bodies/head_shapes.glb",
+    "people_own_broad": "people/bodies/own_broad.glb",
+    "people_own_danforth": "people/bodies/own_danforth.glb",
+    "people_own_dark": "people/bodies/own_dark.glb",
+    "people_own_dyer": "people/bodies/own_dyer.glb",
+    "people_own_gedney": "people/bodies/own_gedney.glb",
     "people_own_lake": "people/bodies/own_lake.glb",
+    "people_own_lean": "people/bodies/own_lean.glb",
+    "people_own_old": "people/bodies/own_old.glb",
+    "people_own_pabodie": "people/bodies/own_pabodie.glb",
     "people_table": "people/bodies/table.glb",
     "people_table_mid": "people/bodies/table_mid.glb",
     "people_table_far": "people/bodies/table_far.glb",
@@ -79,26 +78,6 @@
           0.36,
           0
         ]
-      }
-    },
-    "people_skin": {
-      "source": "people/skin.glsl",
-      "parameters": {
-        "look": [
-          0.85,
-          0.8,
-          0.77,
-          0.6
-        ],
-        "beard": [
-          0.05,
-          0.035,
-          0.025,
-          0
-        ]
-      },
-      "textures": {
-        "portrait": "color"
       }
     },
     "people_eyes": {

@@ -19,7 +19,7 @@ internal sealed class Climb(IceWall wall) : Role
     public override void Begin(World world)
     {
         var hero = world.Hero; if (world.Level.Handle(Wall.Id) is { } handle) handle.Used = false; var off = hero.Feet - Wall.Foot; float u = Math.Clamp(Dot(off, Wall.Side), -Wall.Wide / 2 + .3f, Wall.Wide / 2 - .3f), v = MathF.Max(0, Dot(off, Wall.Up)); _body = _was = new(u, v + 1.35f); _start = hero.Eye; _face = Math.Atan2(-Wall.Out.X, Wall.Out.Z);
-        for (int i = 0; i < 2; i++) Axes[i] = new() { At = new(u + (i * 2 - 1) * .24f, v + 1.75f), Good = 1, Bites = true, Swing = 0 }; (hero.Pace, hero.Speed, hero.Crouched, hero.Slides, hero.Grounded) = (default, 0, false, false, false); world.Say("bite", Wall.Point(u, v + 1.75f), Wall.Out, 1, "hero", "ice");
+        for (int i = 0; i < 2; i++) Axes[i] = new() { At = new(u + (i * 2 - 1) * .24f, v + 1.75f), Good = 1, Bites = true, Swing = 0 }; foreach (var axe in Axes) Wall.Bites.Add(new(axe.At, .055f, world.Tick)); (hero.Pace, hero.Speed, hero.Crouched, hero.Slides, hero.Grounded) = (default, 0, false, false, false); world.Say("bite", Wall.Point(u, v + 1.75f), Wall.Out, 1, "hero", "ice");
     }
 
     /// <summary>Where the eyes meet the ice, as metres on the wall, and whether an arm reaches it.</summary>
@@ -55,10 +55,10 @@ internal sealed class Climb(IceWall wall) : Role
     private void Land(World world, ref Axe axe, int hand)
     {
         float rot = Math.Clamp(Wall.Rot(axe.To.X, axe.To.Y), 0, 1); var at = Wall.Point(axe.To.X, axe.To.Y); axe.At = axe.To; world.Hero.Feel.Push(new(0, .01f, -.02f), new(.03f, hand == 0 ? .03f : -.03f, 0)); bool hurried = _age - _last < 34; _last = _age;
-        if (rot > .5f) { world.Say("smash", at, Wall.Out, rot, "hero", "ice"); axe.Bites = false; axe.Good = 0; _next = hand; return; }
+        Wall.Bites.Add(new(axe.To, rot > .5f ? .16f : .055f + .03f * rot, world.Tick)); if (rot > .5f) { world.Say("smash", at, Wall.Out, rot, "hero", "ice"); axe.Bites = false; axe.Good = 0; _next = hand; return; }
         axe.Bites = true; axe.Good = 1 - rot - (hurried ? .25f : 0); _next = 1 - hand; world.Say("bite", at, Wall.Out, axe.Good, "hero", "ice"); world.Hero.Noise = MathF.Max(world.Hero.Noise, 14);
     }
-    private void Slip(World world, Vector2 at) { _sink = .25f; world.Say("smash", Wall.Point(at.X, at.Y), Wall.Out, 1, "hero", "ice"); world.Hero.Stumble(.4f, .8f); }
+    private void Slip(World world, Vector2 at) { _sink = .25f; Wall.Bites.Add(new(at, .13f, world.Tick)); world.Say("smash", Wall.Point(at.X, at.Y), Wall.Out, 1, "hero", "ice"); world.Hero.Stumble(.4f, .8f); }
     private void Fall(World world)
     {
         var hero = world.Hero; hero.Roll = 0; var feet = hero.Eye - new Vector3(0, Hero.EyeHeight, 0); world.Say("release", hero.Eye, default, 1, "hero", "ice"); hero.Launch(world, feet, Scale(Wall.Out, .7f)); world.Be(new Walk());

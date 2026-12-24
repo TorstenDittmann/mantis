@@ -25,7 +25,7 @@ internal sealed class Drawing
     private static Drawing? Read(string name)
     {
         using var file = typeof(Drawing).Assembly.GetManifestResourceStream($"sketch/{name}.sketch"); if (file == null) return null;
-        using var reader = new BinaryReader(new BrotliStream(file, CompressionMode.Decompress)); float tall = reader.ReadUInt16() / 1000f; var strokes = new Stroke[reader.ReadInt32()];
+        using var reader = new BinaryReader(new DeflateStream(file, CompressionMode.Decompress)); float tall = reader.ReadUInt16() / 1000f; var strokes = new Stroke[reader.ReadInt32()];
         for (int i = 0; i < strokes.Length; i++)
         {
             float wide = reader.ReadByte() / 10f; var points = new Vector3[reader.ReadByte()]; int x = reader.ReadUInt16(), y = reader.ReadUInt16();

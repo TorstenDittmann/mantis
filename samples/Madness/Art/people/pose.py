@@ -1,4 +1,4 @@
-"""Poses of the men as plain rotations in the world, feet and hands that find their place by two-bone IK, retargeting, and clips out of poses.
+"""Poses of the men as plain rotations in the world, feet and hands that find their place by two-bone IK, and clips out of poses.
 
 Import it when the file with the rig 'Man' is open. Targets are given with Y up, +Z ahead and his left at +X, in metres.
 """
@@ -21,15 +21,6 @@ def find(n): return next((k for k in order if k.lower() == n), None)
 
 
 HEAD = find('head')
-UE1 = {'pelvis': 'DEF-hips', 'spine_01': 'DEF-spine.001', 'spine_02': 'DEF-spine.002', 'spine_03': 'DEF-spine.003', 'neck_01': 'DEF-neck', HEAD: 'DEF-head'}
-for s in 'lr':
-    S = '.' + s.upper()
-    UE1 |= {f'clavicle_{s}': 'DEF-shoulder' + S, f'upperarm_{s}': 'DEF-upper_arm' + S, f'lowerarm_{s}': 'DEF-forearm' + S, f'hand_{s}': 'DEF-hand' + S,
-            f'thigh_{s}': 'DEF-thigh' + S, f'calf_{s}': 'DEF-shin' + S, f'foot_{s}': 'DEF-foot' + S, f'ball_{s}': 'DEF-toe' + S}
-    for f in ('index', 'middle', 'ring', 'pinky', 'thumb'):
-        for i in (1, 2, 3): UE1[f'{f}_0{i}_{s}'] = f'DEF-{"" if f == "thumb" else "f_"}{f}.0{i}{S}'
-
-
 def tip(n):
     """Where the bone points: its child that continues the limb, or its own axis."""
     follow = {'upperarm': 'lowerarm', 'lowerarm': 'hand', 'hand': 'middle_01', 'thigh': 'calf', 'calf': 'foot', 'foot': 'ball'}
@@ -80,83 +71,6 @@ def frame(direction, hint):
     z = (hint - y * hint.dot(y)).normalized()
     x = y.cross(z)
     return Matrix((x, y, z)).transposed().to_quaternion()
-
-
-# ---- Retargeting
-
-def source(path):
-    before, actions = set(bpy.data.objects), set(bpy.data.actions)
-    bpy.ops.import_scene.gltf(filepath=path)
-    new = [o for o in bpy.data.objects if o not in before]
-    arm = next(o for o in new if o.type == 'ARMATURE')
-    clips = {a.name.split('.')[0]: a for a in bpy.data.actions if a not in actions}
-    return arm, clips, new
-
-
-LEAN = [f'{b}_{s}' for s in 'lr' for b in ('upperarm', 'lowerarm', 'hand', 'thigh', 'calf')] + \
-    [f'{f}_0{i}_{s}' for s in 'lr' for f in ('index', 'middle', 'ring', 'pinky', 'thumb') for i in (1, 2, 3)]
-
-
-def retarget(arm, action, names, seconds=None):
-    """Sample a clip as a list of poses at RATE."""
-    arm.animation_data_create()
-    arm.animation_data.action = action
-    if action.slots: arm.animation_data.action_slot = action.slots[0]
-    fps = bpy.context.scene.render.fps
-    length = seconds or action.frame_range[1] / fps
-    count = max(2, round(length * RATE))
-    bones = arm.data.bones
-    s_rest = {n: bones[names[n]].matrix_local.to_quaternion() for n in names}
-    base = {}
-    for n in names:
-        q = turn[n]
-        if n in LEAN:
-            b = bones[names[n]]
-            kids = [c for c in b.children]
-            stem = n[:-2]
-            to = b.children[0].head_local if len(kids) == 1 else b.tail_local
-            if stem == 'hand': to = next(c for c in kids if 'middle' in c.name).head_local
-            q = aim(n).rotation_difference((to - b.head_local).normalized()) @ q
-        base[n] = q
-    ratio = head['pelvis'].z / bones[names['pelvis']].head_local.z
-    out = []
-    for k in range(count + 1):
-        t = k / count * action.frame_range[1]
-        bpy.context.scene.frame_set(int(t), subframe=t - int(t))
-        p = Pose()
-        for n in names:
-            m = arm.pose.bones[names[n]].matrix
-            p.q[n] = m.to_quaternion() @ s_rest[n].inverted() @ base[n]
-        moved = arm.pose.bones[names['pelvis']].matrix.translation - bones[names['pelvis']].head_local
-        p.hips = head['pelvis'] + moved * ratio
-        out.append(p)
-    return out
-
-
-def ground(poses, floor=None):
-    """Put the lowest ball of the foot where it stands at rest."""
-    low = min(p.at(f'ball_{s}').z for p in poses for s in 'lr')
-    for p in poses: p.hips.z += head['ball_l'].z - low
-    return poses
-
-
-def stance_speed(poses, seconds):
-    """How fast a foot in contact moves back. The rig faces -Y."""
-    speeds = []
-    for s in 'lr':
-        z = [p.at(f'ball_{s}') for p in poses]
-        low = min(v.z for v in z)
-        for a, b in zip(z, z[1:]):
-            if a.z < low + .015 and b.z < low + .015: speeds.append((b.y - a.y) / (seconds / (len(poses) - 1)))
-    speeds.sort()
-    return speeds[len(speeds) // 2]
-
-
-def strike_first(poses):
-    """Start a loop as the left foot reaches farthest forward, so gaits blend in step."""
-    loop = poses[:-1]
-    first = min(range(len(loop)), key=lambda i: loop[i].at('foot_l').y)
-    return loop[first:] + loop[:first + 1]
 
 
 # ---- Solving the climb. Targets are in rig space as in Game.cs: Y up, +Z forward, the traveller's left at +X.
@@ -296,13 +210,6 @@ def shake(u, k, size, seed=0):
     """A tremble that ends as it begins."""
     a, b = TAU * u, seed * 7.1
     return size * (math.sin(a * k + b) + .6 * math.sin(a * (k * 2 - 1) + b * 2) + .4 * math.sin(a * (k + 3) + b * 3)) / 2
-
-
-def bulk(poses, out_=.13):
-    """Clips from a slim figure: hold the arms off the thick coat."""
-    for p in poses:
-        for s, side in (('l', 1), ('r', -1)): p.spin(f'upperarm_{s}', Quaternion((0, 1, 0), -side * out_))
-    return poses
 
 
 def record(clips):

@@ -26,7 +26,9 @@ void surface(inout Surface s, SurfaceInput i) {
 
     // Snow on whatever is level, rime on the side of the wind, ice in the joints.
     float drift = noise2(p.xz / 7.) * .5 + noise2(p.xz / 1.7) * .3 + tone * .4; float cover = smoothstep(.62, .80, n.y + (drift - .6) * .35); cover *= mix(1., .35 + .65 * smoothstep(.35, .6, noise2(p.xz / 260. + 9.)), smoothstep(300., 1800., away)); cover *= mix(1., .0, step(.3, kind) * step(kind, .7));
-    float rime = smoothstep(.55, .95, dot(n, normalize(vec3(-.8, .25, -.45))) * .6 + (noise2(vec2(dot(p.xz, vec2(.8, .6)) / 6., p.y / 9.)) * .6 + noise2(vec2(dot(p.xz, vec2(-.6, .8)) / 2.1, p.y / 2.7)) * .4) * .45 + (1. - tone) * .25) * .55; rime *= 1. - step(.3, kind);
+    float rime = smoothstep(.55, .95, dot(n, normalize(vec3(-.8, .25, -.45))) * .6 + (noise2(vec2(dot(p.xz, vec2(.8, .6)) / 6., p.y / 9.)) * .6 + noise2(vec2(dot(p.xz, vec2(-.6, .8)) / 2.1, p.y / 2.7)) * .4) * .45 + (1. - tone) * .25) * .55; // The arches around the mouths of the pass are the paler stone of the wall, with snow on top.
+if (i.color.b >= 2.) { rime *= .35; stone *= 1.35; cover = max(cover, smoothstep(.45, .65, n.y)); }
+    rime *= 1. - step(.3, kind);
     vec3 fall = cups(p.xz / 3.1); vec3 white = mix(vec3(.86, .85, .82), vec3(.91, .89, .86), drift); white *= mix(1., .55 + fall.r * .9, near);
     float all_ = max(cover, rime * (1. - cover)); s.baseColor = mix(stone, white, all_); s.roughness = mix(.86 - .22 * tone, .72, all_); s.metallic = 0.; s.specular = .6;
     s.normal = normalize(n + lean * (1. - all_) + vec3(fall.g - .5, 0., fall.b - .5) * .7 * cover * near); s.occlusion = clamp(openness, 0., 1.) * mix(clamp(tone * 1.6, .4, 1.), 1., all_) * (1. - .6 * joint);

@@ -109,8 +109,17 @@ internal static class Looks
     public static ShaderMaterial Ice => Of("ice", () => Stock.Of("c01").Surface("ice_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("grain", Matter.Pictures("glacier").Color).With("within", Within));
     /// <summary>Floes and what broke off them. The picture of their inside is made while the chapter loads.</summary>
     public static ShaderMaterial Floe => Of("floe", () => Stock.Of("c01").Surface("ice_floe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.10f, .14f, .18f), ScatterDepth = .02f }).With("within", Within));
-    private static TextureMap? _inside; private static TextureMap Within => _inside ??= new(FloeShape.Inside(1024), Anisotropy: 8);
+    /// <summary>A wall that is climbed, see <see cref="IceFace"/>. It belongs to no chapter.</summary>
+    public static ShaderMaterial Climb => Of("climb", () => Stock.Of("climb").Surface("ice_climb").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f)).With("within", Within));
+    public static TextureMap Inside => Within;
+    private static TextureMap? _inside; private static TextureMap Within { get { foreach (float _ in Prepare()) { } return _inside!; } }
+    /// <summary>Makes the picture of the inside of the ice in small steps, so that a chapter can load while something moves on the screen.</summary>
+    public static IEnumerable<float> Prepare()
+    {
+        if (_inside != null) yield break; const int size = 1024, rows = 16; var pixels = new byte[size * size * 4];
+        for (int y = 0; y < size; y += rows) { FloeShape.Inside(pixels, size, y, y + rows); yield return y / (float)size; } _inside ??= new(new Atlas(size, size, pixels), Anisotropy: 8);
+    }
     /// <summary>The barrier: larger patterns, and layers that can be counted from the ship.</summary>
-    public static ShaderMaterial Cliff => Of("cliff", () => Ice.With("years", new Vector4(.55f, .42f, 5, 31)).With("deep", new Vector4(.06f, .33f, .50f, 1)));
+    public static ShaderMaterial Cliff => Of("cliff", () => Stock.Of("c01").Surface("ice_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.04f, .07f, .10f), ScatterDepth = .05f }).With("grain", Matter.Pictures("glacier").Color).With("within", Within));
     public static ShaderMaterial Land => Of("land", () => Stock.Of("c01").Surface("ice_land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("rock", Matter.Pictures("rubble").Color).With("span", new Vector4(2, 9, 1.7f, 1)).With("tone", new Vector4(1.25f, 1.27f, 1.32f, 1)));
 }

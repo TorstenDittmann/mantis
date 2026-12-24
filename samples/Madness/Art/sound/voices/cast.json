@@ -20,5 +20,5 @@
   "sailor-2": { "how": "A man of forty-five, very low hoarse male voice, tired American sailor who smokes too much, slow, like an actor in a serious film", "says": "I don't like it. Fifteen years at sea, and I never heard water go so quiet. Give me that line, and stand back from the edge." },
   "elder": { "how": "An ancient calm voice, neither man nor woman, low contralto, very slow, clear, without hurry or anger, great sadness, almost singing", "says": "The stars have moved. The mountains have not. This was a door. Someone lived here who sang. We have slept too long, and no lamp is burning." }
  },
- "same": { "sailor-0": "larsen", "book": "dyer", "diary": "gedney", "orrendorf": "watkins", "shed-lake": "lake", "shed-gedney": "gedney" }
+ "same": { "sailor-0": "larsen", "man": "moulton", "book": "dyer", "diary": "gedney", "orrendorf": "watkins", "shed-lake": "lake", "shed-gedney": "gedney" }
 }

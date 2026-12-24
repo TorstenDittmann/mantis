@@ -106,9 +106,9 @@ internal static class FloeShape
     /// <summary>
     /// What is inside the ice, as a picture that repeats: broken planes in R, clouds of air in G, the cups that melting leaves in B, and single bubbles in A.
     /// </summary>
-    public static Atlas Inside(int size)
+    public static void Inside(byte[] pixels, int size, int from, int to)
     {
-        var pixels = new byte[size * size * 4]; Parallel.For(0, size, y =>
+        Parallel.For(from, to, y =>
         {
             for (int x = 0; x < size; x++)
             {
@@ -118,6 +118,6 @@ internal static class FloeShape
                 float drop = 0; foreach (var (cells, salt) in (ReadOnlySpan<(int, uint)>)[(38, 539), (90, 540)]) { var c = SeededNoise.Cells(p * cells, salt, .9f, cells); float r = .10f + .24f * c.Id * c.Id; drop = MathF.Max(drop, Math.Clamp((r - c.Nearest) / .08f, 0, 1) * (c.Id > .45f ? 1 : 0)); }
                 int i = (y * size + x) * 4; pixels[i] = Pack(crack); pixels[i + 1] = Pack(cloud); pixels[i + 2] = Pack(cup); pixels[i + 3] = Pack(drop);
             }
-        }); return new(size, size, pixels); static byte Pack(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
+        }); static byte Pack(float x) => (byte)Math.Clamp(x * 255 + .5f, 0, 255);
     }
 }
