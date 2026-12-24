@@ -32,7 +32,7 @@ public sealed partial class ProjectGame
             float eye = float.Lerp(h.EyeBefore, h.Eye, blend), yaw = (float)double.Lerp(h.YawBefore, h.Yaw, blend), pitch = (float)double.Lerp(h.PitchBefore, h.Pitch, blend);
             bool title = game.Stage == Stage.Title;
             var eyes = feet + new Vector3(0, eye, 0);
-            if (h.Act == Act.Held) { var to = game.Ape.Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
+            if (h.Act == Act.Held) { var to = (game.Rival ?? game.Ape).Head + new Vector3(0, .05f, 0) - eyes; yaw = MathF.Atan2(-to.X, -to.Z); pitch = MathF.Atan2(to.Y, MathF.Sqrt(to.X * to.X + to.Z * to.Z)) * .8f; }
             if (title) { eyes = Ground.On(new(5.5f, 0, 9), 1.5f); yaw = .55f + .02f * MathF.Sin(time * .2f); pitch = -.02f; }
             var ahead = new Vector3(-MathF.Sin(yaw) * MathF.Cos(pitch), MathF.Sin(pitch), -MathF.Cos(yaw) * MathF.Cos(pitch));
             float hurt = MathF.Max(0, 1 - h.SinceHurt / 24f);
@@ -60,6 +60,7 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
+                Yokai.MillersDaughter.DrawPond(game, _canvas);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);

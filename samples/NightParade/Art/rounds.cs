@@ -31,6 +31,18 @@ if (args is ["roads"])
     Console.WriteLine($"{Isle.Beds.Count()} roads, {Isle.Places.Length} places, lowest {lowest:F1}, {bad} mistakes");
     return bad > 0 ? 1 : 0;
 }
+if (args is ["contract", var id, ..])
+{
+    // rounds.cs -- contract ID [runs]: every ending of one contract of the island, by players of different skill.
+    int runs = args.Length > 2 ? int.Parse(args[2]) : 12; var lines = new string[runs];
+    Parallel.For(0, runs, new() { MaxDegreeOfParallelism = 4 }, k =>
+    {
+        float skill = (k % 4) switch { 0 => .35f, 1 => .55f, 2 => .75f, _ => .92f }; ProjectGame game = null!; var told = new List<string>(); string step = "";
+        Pilot.Record(60 * 60 * 20, k * 7 + 1, skill, contract: id, watch: (g, _) => { game = g; if (g.Fact("hunt." + id) is var now && now != step && now != "") { step = now; told.Add($"{now} {g.Clock / 60}s"); } if (runs == 1 && g.Tick % 15 == 0) Console.WriteLine($"{g.Tick,6} {step} health {g.Hunter.Health:F0} {g.Hunter.Act} | {g.Rival} | {(g.LineTicks > 0 ? g.Line : "")} | {(g.VoiceTicks > 0 ? g.Voice : "")}"); });
+        lines[k] = $"{k,3} skill {skill:F2} {(step is "killed" or "bound" or "settled" ? step : "None " + step),-8} falls {game.Falls}, damage {game.Taken,4:F0}, cuts {game.Hits,3} | {string.Join(", ", told)}";
+    });
+    foreach (string line in lines) Console.WriteLine(line); return lines.Any(l => l.Contains("None ")) ? 1 : 0;
+}
 if (args is ["all", ..])
 {
     int runs = args.Length > 1 ? int.Parse(args[1]) : 12;

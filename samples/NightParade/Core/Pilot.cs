@@ -30,9 +30,9 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
     private bool _held, _stoneSeen;
 
     /// <summary>Play one whole hunt, from the title to the page behind it, and keep what was pressed.</summary>
-    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false)
+    public static Replay<PlayerCommand> Record(int most, int seed = 3, float skill = .8f, Verdict wish = Verdict.Settled, bool wise = true, int hunts = 1, Action<ProjectGame, PlayerCommand>? watch = null, bool further = false, string? contract = null)
     {
-        var game = new ProjectGame();
+        var game = new ProjectGame { Staged = contract == null ? null : "hunt:" + contract };
         game.Reset();
         var pilot = new Pilot(game, seed, skill, wish, wise) { Further = further };
         var inputs = new List<ScheduledInput<PlayerCommand>>();
@@ -45,6 +45,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
             inputs.Add(new(game.Tick + 1, command));
             game.StepCommand(command);
             watch?.Invoke(game, command);
+            if (contract != null) { if (game.Chapter == Chapter.Free && game.Fact("hunt." + contract) is "killed" or "bound" or "settled") over++; continue; }
             if (further ? game.Fact("met.oyuki") != "" : game.Chapter == Chapter.Page && game.Hunt >= hunts) over++;
         }
         return new([.. inputs]);

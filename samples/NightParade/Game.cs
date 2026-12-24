@@ -190,7 +190,7 @@ public sealed partial class ProjectGame : MenuGame
         string text = blow switch
         {
             "hook" => "One arm goes back. Raise your guard just before it lands. [guard]", "slam" => "Both arms: no blade stops that. Step to the side. [step]", "leap" => "It leaps. Step aside when it comes down. [step]",
-            "grab" => "Open arms. Thrust into them [thrust] or get away.", "throw" => "A stone. Your guard, at the right moment, sends it back. [guard]", _ => ""
+            "grab" => "Open arms. Thrust into them [thrust] or get away.", "throw" => "A stone. Your guard, at the right moment, sends it back. [guard]", _ => Yokai.KappaShow.Teach(blow)
         };
         if (text != "" && _taught.Add(blow)) Tell(text, 200);
     }
@@ -280,6 +280,7 @@ public sealed partial class ProjectGame : MenuGame
         bool Has(PlayerButtons b) => (input.Pressed & b) != 0;
         if (Has(Vault)) Dog.Call();
         if (Chapter == Chapter.Judge) { Decide(input); return; }
+        if (Running?.Hands(this, input) == true) return;
         if (Has(Interact))
         {
             if (Near is { } sign) Read(sign);

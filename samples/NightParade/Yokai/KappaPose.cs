@@ -67,6 +67,10 @@ internal struct KappaPose
             // Like a frog: down, long, and down again.
             case "leap": { float down = Hill(0, .30f, .38f, .46f, t), air = Hill(.40f, .50f, .82f, .92f, t), land = Hill(.86f, .93f, .98f, 1.35f, t); p.Sink = .19f * down - .05f * air + .20f * land; p.Lean = .45f * down + .85f * air + .55f * land; p.Hands(.22f, .20f + .30f * air, .20f + .26f * air, .8f - .9f * air); p.Spread = 1; p.Curl = .1f; p.Swim = .75f * air; p.Apart = .06f; p.Jaw = .3f * air; p.Level = 1 - .5f * air; break; }
             // The bow. It must. It knows. The hands come too late.
+            // It has learned: it only nods, and keeps an eye on you.
+            case "nod": { float down = Hill(.35f, .9f, 1.1f, 1.8f, t); p.Level = 1 - .9f * down; p.Nod = .34f * down; p.Lean = .10f + .32f * down; p.Hands(.17f, .33f, .10f, 1.25f); p.Apart = -.02f; p.Elbows = .5f; break; }
+            // It drinks with the top of its head: down on all fours, until the dish goes under.
+            case "dip": { float down = Hill(0, .45f, 1.15f, 1.6f, t); p.Sink = .20f * down; p.Lean = .3f + .9f * down; p.Nod = 1.15f * down; p.Level = 1 - down; p.Up = -.05f * down; p.Hands(.24f, .10f, .34f, .3f); p.Apart = .06f; p.Elbows = 1.2f; p.Shut = .9f * down; break; }
             case "bow":
             {
                 float sees = Hill(0, .25f, .60f, .85f, t), down = Hill(.75f, 1.75f, 3.1f, 4.2f, t), knows = Hill(1.45f, 1.65f, 3.0f, 3.6f, t); p.Level = 1 - .95f * down; p.Shut = .30f * sees + .85f * Hill(.9f, 1.4f, 1.5f, 1.62f, t); p.Up = .02f * sees; p.Nod = -.10f * sees + 1.02f * down; p.Lean = .10f + .95f * down; p.Sink = .02f + .03f * down; p.Fore = .03f * down; p.Shift = -.07f * down;
