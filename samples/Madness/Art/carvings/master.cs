@@ -171,7 +171,7 @@ sealed class Wall
             int n = 60; var p = new Vector2[n + 1]; for (int i = 0; i <= n; i++) { float t = i / (float)n; p[i] = Vector2.Lerp(a, b, t) + V(Rough(t * 5, seed, seed) * .16f + Rough(t * 23, seed, seed + 9) * .035f, 0); }
             int x0 = Math.Max(0, (int)((p.Min(c => c.X) - .03f) * S)), x1 = Math.Min(W - 1, (int)((p.Max(c => c.X) + .03f) * S)); Parallel.For(0, T, y => { for (int x = x0; x <= x1; x++) { var q = V((x + .5f) / S, (y + .5f) / S); float d = 9, at = 0; for (int i = 0; i < n; i++) { var e = p[i + 1] - p[i]; float t = Clamp(Vector2.Dot(q - p[i], e) / e.LengthSquared()), l = (q - p[i] - e * t).Length(); if (l < d) { d = l; at = i + t; } } float wide = .0011f + .0022f * Noise(at * .35f, 1, seed) + .0045f * Step(.68f, .92f, Noise(at * .9f, 2, seed)); if (d < wide * 2.5f) Z[y * W + x] -= .018f * Clamp(1 - d / wide) + .003f * Clamp(1 - d / wide / 2.5f); } });
         }
-        Slope(2.3f); Open();
+        Slope(5); Open();
     }
     /// <summary>No side stands steeper than this: a chisel leaves a little foot, and the eye of the game sees steep sides badly.</summary>
     private void Slope(float most)
@@ -438,7 +438,7 @@ static class Scenes
     /// <summary>The rims, with their beads, and a tablet of dots at each end.</summary>
     private static void Frame(Wall w)
     {
-        Parallel.For(0, w.T, y => { for (int x = 0; x < w.W; x++) { float u = x / (float)S, v = y / (float)S, e = MathF.Min(v, 1 - v); float z = None; if (e < .058f) { z = -.001f; if (e > .044f) z = -.012f * Step(.044f, .058f, e) - .003f; float b = MathF.IEEERemainder(u, .024f), q = (b * b + (e - .030f) * (e - .030f)) / (.0092f * .0092f); if (MathF.Abs(e - .030f) < .0125f) z = -.012f + (q < 1 ? .011f * MathF.Sqrt(1 - q) : 0); z += .004f * Cut(e - .009f, .0025f); }
+        Parallel.For(0, w.T, y => { for (int x = 0; x < w.W; x++) { float u = x / (float)S, v = y / (float)S, e = MathF.Min(v, 1 - v); float z = None; if (e < .082f) { z = -.001f; if (e > .044f) z = -.010f * Step(.044f, .056f, e) - .003f - (Deep - .013f) * Step(.058f, .082f, e); float b = MathF.IEEERemainder(u, .024f), q = (b * b + (e - .030f) * (e - .030f)) / (.0092f * .0092f); if (MathF.Abs(e - .030f) < .0125f) z = -.012f + (q < 1 ? .011f * MathF.Sqrt(1 - q) : 0); z += .004f * Cut(e - .009f, .0025f); }
             float end = MathF.Min(u, 8 - u); if (end < .335f && z <= None) { float d = MathF.Min(MathF.Min(end - .035f, .300f - end), e - .095f); z = -.004f - .034f * Step(0, .010f, d); if (d > .014f) { float gu = (end - .1675f) / .052f, gv = (v - .5f) / .058f; int i = (int)MathF.Round(gu), j = (int)MathF.Round(gv); if (Math.Abs(i) <= 1 && Math.Abs(j) <= 6 && Hash(i + 20, j + (u > 4 ? 90 : 30), 7) < .62f) { float l = V((gu - i) * .052f, (gv - j) * .058f).Length(); z -= .013f * Step(.0165f, .010f, l); } } z += .003f * Cut(d + .012f, .003f); }
             if (z > None) w.Z[y * w.W + x] = z; } });
     }

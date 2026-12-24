@@ -49,7 +49,7 @@ internal sealed class ElderMotion(int seed)
         // ---- What the act asks for
         _want.Calm(time + seed * 13.7f); if (!lies) { if (!flies) Walk(speed, flat); Arms(speed, flat); Gaze(it, jumped); } string? act = it.Phase != "none" ? it.Doing + "." + it.Phase : it.Dead ? "dead" : it.Doing; float t = it.Since / 60f; ElderActs.Play(_want, it.Dead ? "dead" : it.Doing, it.Phase, it.Share, t, time + seed * 5.1f, it.Target is { } target ? In(target) : null, speed, Vector3.TransformNormal(_fall, Matrix4x4.CreateRotationY(Place.Turn)));
         // ---- Paddles stay where they stand
-        if (!lies && !flies) Step(_feet, floor, jumped, .80f, .17f, flat, speed, 0); if (_run > .05f && !lies) Step(_hands, floor, jumped, 1.10f, .34f, flat, speed, 2); else for (int s = 0; s < Sides; s++) _hands[s] = (Outside(Out(Way(s)) * 1.1f), default, default, 0);
+        if (!lies && !flies) Step(_feet, floor, jumped, .98f, .17f, flat, speed, 0); if (_run > .05f && !lies) Step(_hands, floor, jumped, 1.10f, .34f, flat, speed, 2); else for (int s = 0; s < Sides; s++) _hands[s] = (Outside(Out(Way(s)) * 1.1f), default, default, 0);
         if (!lies && !flies && it.Doing is not "asleep") for (int s = 0; s < Sides; s++) { var foot = In(_feet[s].At); float swing = _feet[s].Step > 0 ? Sin(PI * _feet[s].Step) : 0; _want.Feet[s] = new(foot, Vector3.UnitY, swing * (.07f + .06f * Math.Min(1, flat / 3))); }
         if (_run > .05f && it.Phase == "none" && !lies && !flies) for (int s = 0; s < Sides; s++) { var hand = In(_hands[s].At) + new Vector3(0, .30f + .35f * Sin(PI * _hands[s].Step), 0); var run = new Limb(hand, Out(Way(s)) * .12f + new Vector3(0, .30f, 0), .75f, -.25f, 1.05f, .2f); _want.Arms[s] = Limb.Lerp(_want.Arms[s], run, _run); }
         // ---- A blow shakes all of it
@@ -80,10 +80,10 @@ internal sealed class ElderMotion(int seed)
         {
             var from = Out(Way(s)) * .36f + new Vector3(0, 2.48f, 0); bool near = watch is { } at && Vector3.Dot(Vector3.Normalize(at - from), Out(Way(s))) > (it.Angry ? -.35f : .30f);
             if (_tick >= _until[s]) { _until[s] = _tick + 25 + (int)(130 * Dice(s)); float turn = Way(s) + 1.5f * (Dice(s + 9) - .5f), high = .55f * (Dice(s + 20) - .62f); _idea[s] = Vector3.Normalize(Out(turn) + new Vector3(0, high, 0)); }
-            var goal = near ? Vector3.Normalize(watch!.Value - from) : _idea[s]; _gaze[s] = jumped ? goal : Vector3.Normalize(Vector3.Lerp(_gaze[s], goal, near ? .16f : .22f) + new Vector3(0, 1e-5f, 0)); _want.Gaze[s] = _gaze[s]; _want.Stalk[s] = near ? 1.75f : 1.15f;
-            float open = near ? 1 : .8f; if (Dice(s + 40) < .004f) _lids[s] = 0; _lids[s] += (open - _lids[s]) * .14f; _want.Lids[s] = _lids[s];
+            var goal = near ? Vector3.Normalize(watch!.Value - from) : _idea[s]; _gaze[s] = jumped ? goal : Vector3.Normalize(Vector3.Lerp(_gaze[s], goal, near ? .16f : .22f) + new Vector3(0, 1e-5f, 0)); _want.Gaze[s] = _gaze[s]; _want.Stalk[s] = near ? .80f : .42f;
+            float open = near ? .80f : .58f; if (Dice(s + 40) < .004f) _lids[s] = 0; _lids[s] += (open - _lids[s]) * .14f; _want.Lids[s] = _lids[s];
         }
-        if (it.Angry) _want.Points += .18f;
+        if (it.Angry) _want.Points += .75f;
     }
 
     // Each paddle has a home that goes along with the body. Whoever is farthest from home steps next, and its neighbours wait.

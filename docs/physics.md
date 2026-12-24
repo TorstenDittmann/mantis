@@ -197,6 +197,7 @@ facing += hero.Turned;
 - **Weight.** Its mass follows from its size and `Density`. A dynamic body feels the weight where the feet are, so a plank tips.
 - **Push.** Walking against a dynamic body pushes it with at most `Push` times the character's weight, 0.8 unless you set it. Bodies below `KickShare` of its mass are kicked aside. A heavy body that hits the character throws it back.
 - **Squeezed.** Between a press and the floor there is no way out. `Squeezed` then says how deep the character is caught, and the game decides what that does.
+- **Launch.** `Launch(velocity)` throws the character off the ground or a ledge, for a blast or for letting go of a rope.
 - **Ledges.** Holding `Grab` against a wall takes hold of an edge within reach, on a turned or moving body too. The character hangs, moves sideways, pulls itself up or lets go.
 - **Find it.** The world does not contain the character. If rays, triggers or other characters should find it, add a kinematic capsule on a layer that does not meet dynamic bodies, and set `Body` to its id. `Filter` picks what the character collides with.
 - **Save.** Store `hero.Save()` next to `world.Save()`. `Digest()` hashes its state for replay checks. The same inputs give the same bits in .NET and in WebAssembly.

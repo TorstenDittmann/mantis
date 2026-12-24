@@ -11,7 +11,7 @@ namespace MantisProject;
 /// </summary>
 public sealed class ProjectGame : CommandGame, IProfileGame
 {
-    public ProjectGame() : base(256) { _journey = new(_world); }
+    public ProjectGame() : base(256) { _journey = new(_world); _sound = new(Audio); }
     public override string Title => "At the Mountains of Madness";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
@@ -23,7 +23,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     private readonly World _world = new();
     private readonly Journey _journey;
-    private readonly Soundscape _sound = new();
+    private readonly Soundscape _sound;
     private readonly CameraDirector _camera = new(CameraRig.FirstPerson(), new(Vector3.Zero));
     internal World World => _world;
     internal Journey Journey => _journey;
@@ -35,7 +35,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     protected override void OnCommand(PlayerCommand command)
     {
         _world.Time = (int)Tick; _world.Cues.Clear(); if (Alone) command = _journey.Guide(); command = Studio.Press(command, (int)Tick);
-        _journey.Tick(command); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world);
+        _journey.Tick(command); Studio.Prompt(_world); _camera.Show(_world.Role.Eyes(_world), cut: _journey.Arrived || _world.Cut); _world.Cut = false; _heaven.Tick(_world, _journey.Phase == Phase.Book);
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
@@ -86,16 +86,17 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     {
         if (Studio.Showing is { } thing) return Show.Draw(thing, (float)TickAt(blend), aspect);
         if (Studio.Page is { } pages) { (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, new(pages[0], pages[^1], (float)TickAt(blend) / 60)); return _table; }
-        if (_journey.Phase is Phase.Title or Phase.Page or Phase.Book)
+        if (_journey.Phase is Phase.Title or Phase.Page)
         {
             // The chapter loads while its page is being read.
-            if (_journey.Phase != Phase.Book) Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
-            float dim = _journey.Phase == Phase.Page ? 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / (_journey.Phase == Phase.Book ? 12 : 60), 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); return _table;
+            Furnish(false, 8); var (spread, tip) = _journey.Notes.At(blend); (_desk ??= new(_journey.Pages)).Draw(_table, aspect, (float)TickAt(blend) / 60, spread, tip);
+            float dim = _journey.Phase == Phase.Page ? 0 : Math.Clamp(1 - (_journey.Age - 1 + blend) / 60, 0, 1); (_overlay ??= new()).Dim(_table, aspect, dim); return _table;
         }
         var scene = _scene; scene.Batches.Clear(); scene.LocalLights = []; _lights.Clear();
         // Tools and pictures wait for everything. A player sees the page until the chapter is there.
         bool ready = Furnish(blend == 1 && _journey.Phase != Phase.Page); if (_journey.Phase == Phase.Play && !ready) blend = 1;
-        var pose = Studio.Eye ?? _camera.PoseAt(blend); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), blend, _lights);
+        // With the notebook before the eyes the world holds its breath, and only the weather goes on.
+        float held = _journey.Held(blend), moment = _journey.Phase == Phase.Book ? 1 : blend; var pose = Studio.Eye ?? Desk.Bend(_camera.PoseAt(moment), held); var sight = new Sight(pose.Eye, Vector3.Normalize(pose.Target - pose.Eye), (float)TickAt(blend), moment, _lights); _heaven.Reading = held > .5f; scene.DepthOfField = null;
         _camera.Apply(scene, aspect, blend); scene.ViewProjection = pose.ViewProjection(aspect, .05f, 60000);
         _heaven.Light(scene, _world, sight);
         if (ready && _world.Level.Ready)
@@ -103,6 +104,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
             _world.Level.Draw(scene); if (!Studio.Grey) foreach (var place in _world.Level.Places) place.Draw(scene, _world, sight);
             foreach (var being in _world.Beings) being.Draw(scene, _world, sight); if (Studio.Eye == null) _world.Role.Draw(scene, _world, sight);
         }
+        if (held > 0 && Studio.Eye == null) { var (spread, tip) = _journey.Notes.At(blend); var air = _world.Air; (_desk ??= new(_journey.Pages)).Hold(scene, pose, held, (float)TickAt(blend) / 60, Exact.Length(Gale.Wind(_world, pose.Eye)), new(0, 1, .3f + .5f * air.Snow, Math.Clamp((-air.Cold - 14) / 26, 0, 1) * (1 - (_world.Level.Room(pose.Eye)?.Shelter ?? 0)) * .55f), Firmament.ToSun(air) * (1 - air.Deep), spread, tip); }
         _heaven.Finish(scene, _world, sight); Relief.Light(scene, sight.Eye);
         float age = (_journey.Age - 1 + blend) / 60, dark = _journey.Phase switch { Phase.Over => 1, Phase.Fallen => Math.Clamp(1.15f - MathF.Abs(age - .92f) * 1.25f, 0, 1), _ => ready ? Studio.Stage != null ? 0 : Math.Clamp(1 - age, 0, 1) : 1 };
         scene.HdrExposure *= MathF.Pow(2, (_world.Settings.Bright - .5f) * 2.4f);
