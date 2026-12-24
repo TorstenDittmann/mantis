@@ -4,7 +4,7 @@
 
 [![A container ship falls into a wave at night while another one breaks over her side](../../docs/storm.jpg)](View.cs)
 
-[Play it in the browser](https://insightful-wave-f9f9.yeet.page), which needs WebGPU.
+[Play it in the browser](https://warm-tree-6ac2.yeet.page), which needs WebGPU.
 
 You are the captain of the container ship Petrel. An island is running out of water and medicine, and a hurricane lies in between. The autopilot sails her through the night. You are on foot after five seconds, and your work is out on deck: keep 376 containers on board, in first person, for six minutes. How many arrive is your score.
 

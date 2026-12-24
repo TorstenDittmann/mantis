@@ -85,7 +85,7 @@ internal sealed class Overlay
         else if (!intro && now.Cut == 0) Work(scene, game, clock, w, h);
         if (!lost) Radio(now, clock, w, film ? h + 40 : h, !film);
         if (game.Piloted && !home) Say(w - 40, 34, "DEMO    X  PLAY", 17, Soft with { W = .8f }, 1, true);
-        else if (intro) Say(w - 40, 34, "SPACE  SKIP", 17, Soft with { W = .7f * In(clock / 60, .8f, 99) }, 1, true);
+        else if (intro) Say(w - 40, h - 52, "SPACE  SKIP", 17, Soft with { W = .7f * In(clock / 60, .8f, 99) }, 1, true);
         _hud.AppendTo(scene);
     }
 
