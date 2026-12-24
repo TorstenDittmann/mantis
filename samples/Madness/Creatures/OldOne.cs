@@ -39,7 +39,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         if (Doing == "rise" && Since >= (int)(ElderActs.Rising * 60) && !Dead) { var (s, c) = SinCos(Turned); var at = Feet - Scale(new((float)s, 0, -(float)c), ElderActs.Behind); Put(new(at.X, Feet.Y, at.Z), Yaw); Act("listen"); _motion.Rebase(Feet); }
     }
     // What it does in a fight, in the words of its acts.
-    private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "watch" => "listen", "stalk" => null, "lurk" => "prowl", var move => move };
+    private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "watch" => "listen", "stalk" => null, "lurk" => "prowl", "crawl" => "mourn", var move => move };
 
     // ---- How it looks
 

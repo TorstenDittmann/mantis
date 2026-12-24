@@ -46,7 +46,7 @@ internal sealed class Hold
     {
         "revolver" => (P(.185f, -.175f, -.46f, 2, 3, -3), P(0, -.0925f, -.44f), P(.06f, -.13f, -.36f, 24, 22, -14)),
         "flare" => (P(.185f, -.18f, -.44f, 3, 3, -3), P(0, -.098f, -.42f), P(.06f, -.14f, -.36f, 22, 24, -14)),
-        "rifle" => (P(.15f, -.20f, -.26f, 1, 2, -4), P(0, -.0925f, -.185f), P(.09f, -.16f, -.28f, 14, 14, -22)),
+        "rifle" => (P(.15f, -.20f, -.26f, 1, 2, -4), P(0, -.0962f, -.33f), P(.09f, -.16f, -.28f, 14, 14, -22)),
         "axe" => (P(.24f, -.30f, -.42f, 28, -8, 12), P(.10f, -.12f, -.40f, 12, 62, 58), default),
         "disturber" => (P(0, -.22f, -.48f), P(0, -.16f, -.42f), P(0, -.25f, -.44f, 20)),
         _ => (P(.20f, -.19f, -.42f, 8, -6, 0), P(.20f, -.19f, -.42f, 8, -6, 0), P(.12f, -.30f, -.30f)),
@@ -127,7 +127,7 @@ internal sealed class Hold
             case "rifle":
             {
                 var stock = On(w, new(0, -.004f, 0), new(1, .25f, .1f), new(-.1f, -.55f, -1), "stock", 1); var fore = On(w, new(0, .012f, -.36f), new(-.35f, -1, 0), new(1, .1f, -.55f), "fore", 1);
-                var parts = Parts(blend); var knob = On(w, new Vector3(.062f - .02f * parts.Turn, .038f + .05f * parts.Turn, -.045f + .095f * parts.Open), new(.8f, .6f, 0), new(-.5f, .1f, -1), "pinch", 1);
+                var parts = Parts(blend); var knob = On(w, Armory.Knob(parts), new(.8f, .6f, 0), new(-.5f, .1f, -1), "pinch", 1);
                 float bolt = _arms.Act == Act.Fire ? Smooth(.18f, .3f, t) * (1 - Smooth(.84f, .97f, t)) : _arms.Act == Act.Open ? Smooth(.1f, .3f, t) * (1 - Smooth(.85f, 1, t)) : _arms.Act == Act.Close ? 1 - Smooth(.5f, .75f, t) : 0; var right = Mix(stock, knob, bolt);
                 if (_arms.Act == Act.Insert) { var top = On(w, new(.012f, .085f, -.085f), new(.4f, 1, 0), new(-.3f, -.6f, -1), "pinch", 1); right = Mix(Mix(new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), top, Smooth(.12f, .66f, t)), new(new(.24f, -.44f, -.16f), Quaternion.CreateFromYawPitchRoll(0, -.9f, 0), "pinch", 1), Smooth(.86f, 1, t)); }
                 return (fore, right);
