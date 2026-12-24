@@ -126,16 +126,25 @@ body.loading, body.cinematic { display: block; overflow: hidden; }
     width: 180px;
     height: 2px;
     overflow: hidden;
-    background: linear-gradient(90deg, #ffffff15 30%, #fff0cb 50%, #ffffff15 70%) 50% / 300%;
+}
+/* A transform keeps moving while the page is busy building a scene. */
+.loader::before {
+    content: '';
+    display: block;
+    width: 300%;
+    height: 100%;
+    background: linear-gradient(90deg, #ffffff15 30%, #fff0cb 50%, #ffffff15 70%);
+    transform: translateX(-33.333%);
     animation: loading 1.5s ease-in-out infinite;
 }
-.loader[aria-valuenow] { background: #ffffff15; animation: none; }
+.loader[aria-valuenow] { background: #ffffff15; }
+.loader[aria-valuenow]::before { display: none; }
 .loader span { display: block; height: 100%; width: 0; background: #fff0cb; }
 .loader[aria-valuenow] span { width: calc(var(--share, 0) * 100%); transition: width .2s ease-out; }
 #loaded { color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
 @keyframes loading {
-    from { background-position: right; }
-    to { background-position: left; }
+    from { transform: translateX(-66.667%); }
+    to { transform: none; }
 }
 .camera { position: absolute; bottom: 16px; right: 3vw; }
 #left svg { transform: scaleX(-1); }
@@ -280,6 +289,6 @@ body:not(.commands) .command-only, .commands .simple, .online .solo { display: n
     .touch button { pointer-events: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .loader { animation: none; }
+    .loader::before { animation: none; }
     .loader[aria-valuenow] span { transition: none; }
 }

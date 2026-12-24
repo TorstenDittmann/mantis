@@ -1,6 +1,6 @@
 {
   "format": "mantis.prepare/1",
-  "fingerprint": "bd922b0abfc8c18c669e44762bb3b2175cd7fbc8d89682debeefe9ec387a90c9",
+  "fingerprint": "507f2726f3d1ab68c3ed78ebf4d67fc7717cff1756a8cebcfca785cfc435ac2b",
   "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
   "atlas": null,
   "license": "Original work for Mantis, MIT",
@@ -172,6 +172,7 @@
     "Prepared/3681c5a36b610161ffc054c553711f2d32b01a126de55b7a6ffd8a2e4c8e6706.mtex": "a5cb3a2533d08fcddca169393fc4906279a6b0f9b49e9bae2487a633f2f74b6e",
     "Prepared/3d82c99f7c708ef2fafecd109ae88da5f30ba7c433c38ba52e04ea7236e93f36.surface": "ee81e01d82881ddfb29f7d9062a91b4582fe9378a0f8d4f88d41964c80e0afe8",
     "Prepared/41b09de6dbc1a98bc2b4c1cbde4e08202795d0f3701dc4f8fa7b89c774d7451a.surface": "e4190e33ec4a4e334ef3520ef17a3e3a9fd59e04a70c5f8a695dfc372be57ba5",
+    "Prepared/4576df09b0ee62c9a188eb07d6f15fab53df47d4fbbd1d14fe970ee2d3cd62b6.mtex": "bf5a8f003f38d0bf6e0ad96a45bc70f38da7c17eaec3f958fb34751e3fe03dc5",
     "Prepared/48a9be1f18c56c4e6629e1ee893c8bee40b42ccadea9514e15794b3d90d1ebcd.surface": "7f3010a58d50f4a9c3842a7ecbc26e2f18e087f0263312b0627b102ff3b85036",
     "Prepared/48fe092a4cb0c10c77ff4ad268dcd7ed991b2bf29ef7dedc3fef9e540ceed787.mtex": "bc8ce4f5ebf539e63fa0e31dd3c584021c1d0e235f435c8b99c9abc4688b45c7",
     "Prepared/4c76f899c7a1d0cef39d31a141a070b81aca5be71963fabed512f65aebcce09e.mtex": "785f261c3a9e6874725a528bb5b67a9093aefe931f070fff290d2e28efe4381f",
@@ -187,15 +188,14 @@
     "Prepared/6f73bbc6daef56d73acbfed29d99aa513d3400b258c0c318937559d29111f652.screen": "1577221c33def7332f4048ad013ac1db8ffa775c74ad9d6ac042ffdb7e915ca0",
     "Prepared/74588ef9ed65843dd96bbba079ec6ed1e07a2475aa7b4ae53bbd33e330f4a7db.surface": "b472260b5a6dc9c9db792cd5863bc58a5ad598d1eb9ef67518a708ac30c4ff7b",
     "Prepared/763b44b63d83691b2251e53cac101365b86407344d4ae0b15ef0be957ae2a8af.surface": "4cdc42c2695334c61c5d0f7c5d249e8c392c69a9c9349c1c61b9a4df825db0ae",
-    "Prepared/7b0fa24f80974d0edfc798c512dd90c637adb36971896b14d270a3150b14c606.mtex": "a1882081464523972b035099dd6c875ac4aa1f3cddc922d0a6e1178415dbc32d",
     "Prepared/7dcdc858a9ac0331aaab742a2392c1d1a0df1e577e0be35c3cefaec8abff18c6.glb": "7dcdc858a9ac0331aaab742a2392c1d1a0df1e577e0be35c3cefaec8abff18c6",
     "Prepared/80d6dc8798877405961211f21b3eb5f344d3381f6d14d52ed2e4b9bb52393dc5.surface": "a88d67ec9f2b843658beb7e6b702676138c8d64867452517dc18a1343a6ce7ab",
     "Prepared/82b14cee2bbdf0f97b80d7e53f32138960a82b21080afebbe69212ce56e3b629.surface": "2039afc09c83a9cfae8935dabe1b1b25ba6382c3d6786e5b7033659fb675fd21",
     "Prepared/830297fc821b9b89aa95029ad54716df0f85dff9c4862b47fed333d7d5e1886d.glb": "830297fc821b9b89aa95029ad54716df0f85dff9c4862b47fed333d7d5e1886d",
     "Prepared/851ea9ae3a867d740b9cdc3be368dcee98b93ad519f63fecbbd3ba6d05bfe505.surface": "481d7e55240bd27c1c88179a9cfa96c6b40adc010d3f77580a4dde60d8cf7e73",
-    "Prepared/876e95e1853d88e70874cc6fb93f22a0bb00bf5e9833627bb2e3b12fcf74bb9c.glb": "876e95e1853d88e70874cc6fb93f22a0bb00bf5e9833627bb2e3b12fcf74bb9c",
     "Prepared/8f9d1bc7e70e2f878a9bc7ea9a348ded6d81559d7b17f48b7cc95b38bdf31d20.glb": "8f9d1bc7e70e2f878a9bc7ea9a348ded6d81559d7b17f48b7cc95b38bdf31d20",
     "Prepared/92064afa703376c460bf13d80ec4ce93e9e2f387a403f3c3f4db95b35c0363e4.mtex": "dd02c8911029caea4dc95710c44cc8c0d935a53b7c39d979432bae360ff9a102",
+    "Prepared/93fc19099f71f4aa599034a9d33035ba4a53ebe898d90177609ee21f75cd915e.glb": "93fc19099f71f4aa599034a9d33035ba4a53ebe898d90177609ee21f75cd915e",
     "Prepared/95d9e0d534f5e3bdc712fcaecd6c5c6d9086a080022b6202fe4b8aaba2e85b30.mtex": "d47a668876b4cb7bf6709bdcfd266373438f53eff55fa8d9370bd7923515c83f",
     "Prepared/9f6fd3d34129f31284a11f07c7f3514f647c7da221eada401061d8d6c03b2095.mtex": "b376320d51592a095849afda11d8176f92b95f5e8189073885f286d0634bc20f",
     "Prepared/a2541502cd6994a9eba4c9a89c19b0b3f91468e430902a2f607bf853eadf2322.mtex": "b48b2d66237f1c03472ae76f43dcb3e66887314435a90fb16f403deec798f152",
@@ -217,7 +217,7 @@
     "Prepared/f5554e4c7612220f2eb5c7d9983fa69f8c7d8afd7ef399bf496ed52c7ce0015f.surface": "5d52eaf50acdf842cfe005f276ae88a5054a1b6eab26cde7be265adf85005ee9",
     "Prepared/f67af5c0ed688f902146e56d32185c15bbf4970f5b1dd678043afa52792b927e.mtex": "a09d09e1459fb2a45bf8f2f2763389fa29a2ea9227f411bd44bc62e0dfefa505",
     "Prepared/fc97930bb2be4a77a48749ee1b835260dc66d14855ecdac9bc98f0450d593719.mtex": "ee0348aabd424f654e9ac94d55993899d57e8d5a31ecc2caf42a1c694c35c4b6",
-    "manifest.json": "a00039ee21483f0ec7033ad0fe6feece32b7ac9c8e03185df58dcdc8acd959b1"
+    "manifest.json": "c35d76af41ba002ffc4fc0c75fd7715f6675cc1b061637682e063b6808c9fa2d"
   },
   "scenes": {
     "finishes.glb": {
@@ -255,9 +255,9 @@
       "sources": [
         "skyline.glb"
       ],
-      "output": "Prepared/876e95e1853d88e70874cc6fb93f22a0bb00bf5e9833627bb2e3b12fcf74bb9c.glb",
+      "output": "Prepared/93fc19099f71f4aa599034a9d33035ba4a53ebe898d90177609ee21f75cd915e.glb",
       "textures": [
-        "Prepared/7b0fa24f80974d0edfc798c512dd90c637adb36971896b14d270a3150b14c606.mtex"
+        "Prepared/4576df09b0ee62c9a188eb07d6f15fab53df47d4fbbd1d14fe970ee2d3cd62b6.mtex"
       ]
     },
     "suit.glb": {
@@ -440,6 +440,34 @@
         }
       ]
     },
+    "Prepared/4576df09b0ee62c9a188eb07d6f15fab53df47d4fbbd1d14fe970ee2d3cd62b6.mtex": {
+      "scene": "skyline.glb",
+      "image": "Facade",
+      "role": "color",
+      "source": [
+        1254,
+        1254
+      ],
+      "width": 1256,
+      "height": 1256,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 4211972,
+      "downloadBytes": 4203348,
+      "fallbackGpuBytes": 8412932,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 2105968,
+          "gpuBytes": 2105968
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 2105968,
+          "gpuBytes": 2105968
+        }
+      ]
+    },
     "Prepared/48fe092a4cb0c10c77ff4ad268dcd7ed991b2bf29ef7dedc3fef9e540ceed787.mtex": {
       "scene": "helmet.glb",
       "image": "orm",
@@ -549,34 +577,6 @@
           "format": "astc4x4",
           "bytes": 5592432,
           "gpuBytes": 5592432
-        }
-      ]
-    },
-    "Prepared/7b0fa24f80974d0edfc798c512dd90c637adb36971896b14d270a3150b14c606.mtex": {
-      "scene": "skyline.glb",
-      "image": "Facade",
-      "role": "color",
-      "source": [
-        1254,
-        1254
-      ],
-      "width": 1254,
-      "height": 1254,
-      "levels": 11,
-      "anisotropy": 8,
-      "diskBytes": 4209444,
-      "downloadBytes": 4212108,
-      "fallbackGpuBytes": 8384072,
-      "formats": [
-        {
-          "format": "bc7",
-          "bytes": 2104704,
-          "gpuBytes": 2104704
-        },
-        {
-          "format": "astc4x4",
-          "bytes": 2104704,
-          "gpuBytes": 2104704
         }
       ]
     },

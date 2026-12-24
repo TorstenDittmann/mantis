@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.IO.Compression;
+using System.Text;
 using System.Text.Json;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -70,6 +72,10 @@ internal sealed partial class AssetPrep
         _ => TextureFormat.Rgba8
     };
 
+    // Prepared before images were stretched to whole blocks. Hosts can only decode it.
+    private static bool Uneven(TextureCost cost) =>
+        cost.Formats.Any(f => f.Format != "rgba8") && TextureMips.Whole(cost.Width, cost.Height) != (cost.Width, cost.Height);
+
     // Called once per distinct image of a scene being packed. Returns the GLB-relative file name.
     private string PrepareTexture(string scene, byte[] png, GltfPack.ImageUse use, TextureSettings settings,
         Metadata? old, CancellationToken token)
@@ -78,6 +84,10 @@ internal sealed partial class AssetPrep
         {
             TextureFilter, image = Digest(png), role = use.Role.ToString(), use.Cutoff, settings
         }));
+        // GPUs take block formats only with whole blocks. The size is in the header of the PNG.
+        bool blocks = settings.Formats.Any(f => f != "rgba8");
+        if (blocks && TextureMips.Stretches(BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(16)), BinaryPrimitives.ReadInt32BigEndian(png.AsSpan(20)), settings.MaxSize))
+            hash = Digest(Encoding.UTF8.GetBytes(hash + "/whole blocks"));
         string name = $"Prepared/{hash}.mtex";
         _sources.TryAdd(name, scene);
         if (_outputs.ContainsKey(name)) return hash + ".mtex";
@@ -91,7 +101,7 @@ internal sealed partial class AssetPrep
         token.ThrowIfCancellationRequested();
         Atlas source;
         using (var stream = new MemoryStream(png, false)) source = Assets.ReadPng(stream, PreparedTexture.MaxSize);
-        var levels = TextureMips.Chain(source.Pixels, source.Width, source.Height, use.Role, use.Cutoff, settings.MaxSize, token);
+        var levels = TextureMips.Chain(source.Pixels, source.Width, source.Height, use.Role, use.Cutoff, settings.MaxSize, token, blocks);
         int width = levels[0].Width, height = levels[0].Height;
         var chains = new List<TextureChain>();
         foreach (string family in settings.Formats)

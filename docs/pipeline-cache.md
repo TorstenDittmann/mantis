@@ -61,6 +61,25 @@ public override IEnumerable<Scene> Looks(bool is3D, float aspect)
 
 To find the moments that need one, run `dotnet run tests/late-shaders.cs -c Release -- GAME`. It plays the recorded run of a sample and prints each tick that needs a new pipeline. [tests/spanbreaker-smoke.cs](../tests/spanbreaker-smoke.cs) does this for a whole race. If the looks need another state of the game, let a second instance that shares the drawing objects run ahead, as [The Crossing](../samples/Crossing/Game.cs) does. Watch for an effect that switches a feature of every lit program on and off. Spanbreaker's lightning did, and holding it at 0.00001 between flashes halved its shaders. A surface function that calls `sceneColor`, or a material with transmission, does the same: Oathbreaker keeps one mark in the scene that nobody sees, so its boot prints and mist need no second version of every shader.
 
+### Build the world in steps
+
+A game that generates its meshes or reads many files in its first `Draw` freezes the page or the window until it is done. Override `Loading` and do that work there, a piece at a time. The standard hosts run it before the looks and keep the loading screen alive between the steps. Each yield says how much is done.
+
+```csharp
+public override IEnumerable<float> Loading()
+{
+    for (int i = 0; i < districts.Length; i++)
+    {
+        districts[i] ??= Build(i);
+        yield return (i + 1f) / districts.Length;
+    }
+}
+```
+
+Aim for steps below 50 ms. Captures, headless tools and older hosts skip them, so `Draw` still has to build whatever is missing. Terrain and plants have their own steps: `TerrainGeometry.Get` prepares one tile, and `TerrainFoliage.Append` with a small number places a few tiles until `Waiting` is 0. [The Wilderness](../samples/Wilderness/View.cs) does both. `dotnet run tests/loading-steps.cs -c Release -- GAME` prints the longest steps and checks that the first picture stays the same.
+
+The page hides its notice once the graphics card has finished the first frame. The uploads of a large scene would otherwise stall the first moment of play.
+
 ## Compiling in the browser
 
 Chrome runs `createRenderPipeline` on the main thread of its GPU process. That thread also draws every other tab and the browser's own interface, so a scene that asked for dozens of programs on its first frame froze the whole browser, not only its own tab. The page now compiles with `createRenderPipelineAsync`, two to four pipelines at a time, and creates each shader module just before its pipeline.

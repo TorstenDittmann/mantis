@@ -68,6 +68,15 @@ public sealed partial class ProjectGame
         return scene;
     }
 
+    /// <summary>Hosts build the set with this before the first picture.</summary>
+    public override IEnumerable<float> Loading()
+    {
+        // The set asks for the same files again.
+        Assets.Load(typeof(ProjectGame).Assembly);
+        yield return 0;
+        foreach (float done in (_stage ??= new()).Steps()) yield return done;
+    }
+
     // Ticks of the recorded run that show something for the first time. tests/spanbreaker-smoke.cs finds what is missing.
     private static readonly int[] Firsts = [40, 280, 700, 1360, 1640, 1960, 2280, 2440, 2800, 3280, 3600];
 

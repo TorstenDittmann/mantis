@@ -89,12 +89,14 @@ internal sealed class Model(bool districts = false)
         last = key;
         return open;
     }
-    public Mesh[] Build(Dictionary<string, SurfaceMaps> maps, Func<Finish, Mesh, Mesh>? dress = null) =>
+    public Mesh[] Build(Dictionary<string, SurfaceMaps> maps, Func<Finish, Mesh, Mesh>? dress = null) => [.. Meshes(maps, dress)];
+    /// <summary>The meshes one at a time, each built when it is asked for.</summary>
+    public IEnumerable<Mesh> Meshes(Dictionary<string, SurfaceMaps> maps, Func<Finish, Mesh, Mesh>? dress = null) =>
         (districts ? parts.Values.OrderBy(part=>part.Finish).AsEnumerable() : parts.Values).Select(part =>
         {
             var mesh = Coat(part.Points.ToArray(), part.Faces.ToArray(), part.Finish, maps);
             return dress?.Invoke(part.Finish, mesh) ?? mesh;
-        }).ToArray();
+        });
 
     public void Quad(Finish f, Vector3 color, Vector3 a, Vector3 b, Vector3 c, Vector3 d, float tile = 1)
     {
@@ -230,14 +232,23 @@ internal sealed class Model(bool districts = false)
 }
 
 // Each pivot owns one changing transform shared by every surface on that part.
-internal sealed class Rig(string name, Mesh[] meshes, int count = 1)
+internal sealed class Rig(string name, Func<Mesh[]> build, int count = 1)
 {
     private readonly DynamicInstances instances = new(count);
-    public Mesh[] Meshes => meshes;
+    private Mesh[]? meshes;
+    public Rig(string name, Mesh[] meshes, int count = 1) : this(name, () => meshes, count) => Build();
+    public Mesh[] Meshes => meshes ??= build();
+    /// <summary>Build the meshes before they are drawn. False when they were there already.</summary>
+    public bool Build()
+    {
+        if (meshes != null) return false;
+        meshes = build();
+        return true;
+    }
     public void Put(Matrix4x4 pose, int i = 0) => instances[i] = new(pose, Vector4.One);
     public void Put(Matrix4x4 pose, Vector4 color, int i = 0) => instances[i] = new(pose, color);
     public void Draw(Scene scene, RenderPass pass = RenderPass.Both)
     {
-        foreach (var mesh in meshes) scene.Batches.Add(instances.Bind(mesh, pass) with { Id = name });
+        foreach (var mesh in Meshes) scene.Batches.Add(instances.Bind(mesh, pass) with { Id = name });
     }
 }
