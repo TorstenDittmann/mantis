@@ -1,0 +1,157 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// What shots leave in the air and on things: fire at the muzzle, smoke, powder snow, chips, splinters, the blood of men and of Old Ones, holes, and the
+/// cases in the snow. It follows <see cref="Fray.Log"/> and never changes the rules, so a picture of any tick shows the same.
+/// </summary>
+internal sealed class Aftermath
+{
+    private readonly record struct Hole(Matrix4x4 At, Vector4 Kind);
+    private readonly record struct Shell(string Weapon, float Time, Vector3 From, Vector3 Speed, float Lands, Vector3 Spin);
+    private ImpactEffects _burst = new(1); private readonly List<Hole> _holes = []; private readonly List<Shell> _shells = [];
+    private Level? _level; private int _seen; private ulong _next;
+
+    public void Draw(Scene scene, World world, in Sight sight)
+    {
+        // Another chapter, or the beat again from its start: the air is clean.
+        if (_level != world.Level || world.Time < _seen) { (_level, _seen, _next) = (world.Level, -1, 0); _burst = new(1); _holes.Clear(); _shells.Clear(); }
+        float now = sight.Seconds, start = (sight.Tick - sight.Blend) / 60; _burst.Wind = Gale.Wind(world, sight.Eye) * .5f;
+        foreach (var (tick, cue) in world.Fray.Log) if (tick > _seen) Note(world, cue, start - (world.Time - tick) / 60f);
+        _seen = world.Time; _burst.RemoveWhere(e => e.Time < now - 12); _burst.Advance(now); _burst.Draw(scene); sight.Lights.AddRange(_burst.Lights()); Lie(scene, now);
+    }
+
+    private void Set(float time, Vector3 at, Vector3 way, ImpactEffect effect) { if (way.LengthSquared() < 1e-6f) way = Vector3.UnitY; _next++; _burst.Record(new(_next, time, at, Vector3.Normalize(way), Seed: (uint)(_next * 7919)), effect); }
+
+    private void Note(World world, in Cue cue, float time)
+    {
+        switch (cue.Name)
+        {
+            case "shot" when cue.What is "rifle" or "revolver" or "flare":
+                // The cue comes from a hand's length before the eyes. The muzzle is as far ahead as the barrel is long.
+                bool big = cue.What == "rifle"; Set(time, cue.At + cue.Direction * (big ? .62f : .26f), cue.Direction, Fire(big ? 1 : cue.What == "flare" ? .8f : .7f)); break;
+            case "impact": Hit(world, cue, time); break;
+            case "hurt" or "dies" when cue.Who != "hero" && cue.What?.StartsWith("burn") != true:
+                bool elder = world.Find<Being>(cue.Who ?? "") is OldOne; float floor = world.Level.Floor(cue.At, .2f, 8).Y; float strong = Math.Clamp(cue.Strength, .4f, 1.4f);
+                Set(time, cue.At, -cue.Direction, Bleed(elder, .55f * strong, floor)); Set(time, cue.At + cue.Direction * .25f, cue.Direction + new Vector3(0, .25f, 0), Bleed(elder, strong, floor)); break;
+            case "case" or "eject":
+                for (int i = 0; i < (cue.Name == "case" ? 1 : (int)cue.Strength); i++)
+                {
+                    float a = Hash(_next * 17 + (ulong)i), b = Hash(_next * 31 + (ulong)i + 5); var speed = cue.Name == "case" ? cue.Direction * (.85f + .3f * a) : new Vector3((a - .5f) * 1.2f, .3f + b * .4f, (b - .5f) * 1.2f); var from = cue.At - (cue.Name == "case" ? default : new Vector3(0, .25f, 0));
+                    float ground = world.Level.Floor(from + speed * .55f, .5f, 6).Y, fall = from.Y - ground; float lands = (speed.Y + MathF.Sqrt(MathF.Max(0, speed.Y * speed.Y + 2 * 9.81f * fall))) / 9.81f;
+                    _shells.Add(new(cue.What == "rifle" ? "rifle" : "revolver", time, from, speed, lands, new(9 + 12 * a, 5 * b, 14 - 20 * b)));
+                }
+                _next++; if (_shells.Count > 14) _shells.RemoveRange(0, _shells.Count - 14); break;
+        }
+    }
+    private static float Hash(ulong n) { n = (n ^ n >> 13) * 0x9E3779B97F4A7C15; n ^= n >> 29; return (n & 0xFFFF) / 65535f; }
+
+    private void Hit(World world, in Cue cue, float time)
+    {
+        string stuff = cue.What ?? "stone"; bool axe = stuff.StartsWith("axe "); if (axe) stuff = stuff[4..]; var n = cue.Direction.LengthSquared() > .1f ? Vector3.Normalize(cue.Direction) : Vector3.UnitY; float floor = world.Level.Floor(cue.At + n * .1f, .1f, 6).Y;
+        Set(time, cue.At + n * .02f, n, stuff switch { "snow" or "packed" => Powder(stuff == "snow" ? 1 : .7f), "ice" => Splitter(floor), "wood" => Splinters(floor), "metal" => Spark(floor), "cloth" => Frost, "fire" => Spark(floor), "water" or "slime" => Splash(floor), _ => Chips(floor) });
+        if (axe || stuff is "snow" or "packed" or "cloth" or "water" or "slime" or "fire") return;
+        float turn = Hash(_next) * MathF.Tau, size = stuff switch { "wood" => .09f, "metal" => .07f, "ice" => .30f, _ => .20f }; var side = Vector3.Normalize(Vector3.Cross(MathF.Abs(n.Y) > .9f ? Vector3.UnitX : Vector3.UnitY, n)); var up = Vector3.Cross(n, side); if (stuff != "wood") (side, up) = (side * MathF.Cos(turn) + up * MathF.Sin(turn), up * MathF.Cos(turn) - side * MathF.Sin(turn));
+        var at = cue.At + n * .003f; _holes.Add(new(new(side.X * size, side.Y * size, side.Z * size, 0, up.X * size, up.Y * size, up.Z * size, 0, n.X, n.Y, n.Z, 0, at.X, at.Y, at.Z, 1), new(stuff switch { "wood" => 1, "metal" => 2, "ice" => 3, _ => 0 }, Hash(_next + 3), 0, 1))); if (_holes.Count > 48) _holes.RemoveAt(0);
+    }
+
+    private static Mesh? _mark;
+    private static Mesh Mark => _mark ??= new([new(new(-.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(0, 0)), new(new(.5f, -.5f, 0), Vector3.UnitZ, Vector4.One, new(1, 0)), new(new(.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-.5f, .5f, 0), Vector3.UnitZ, Vector4.One, new(0, 1))], [0, 1, 2, 0, 2, 3])
+    { Shading = Stock.Core.Surface("arms_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .9f), new MaterialState { Blend = MaterialBlend.Mix, DepthWrite = false }) };
+
+    private void Lie(Scene scene, float now)
+    {
+        if (_holes.Count > 0) scene.Batches.Add(new(Mark, [.. _holes.Select(h => new Instance(h.At, h.Kind))]) { Id = "arms-holes", Passes = RenderPass.Transparent });
+        foreach (var shell in _shells)
+        {
+            float t = now - shell.Time; if (t < 0) continue; bool down = t >= shell.Lands; t = MathF.Min(t, shell.Lands); var at = shell.From + shell.Speed * t + new Vector3(0, -4.905f * t * t, 0); var turn = Quaternion.CreateFromYawPitchRoll(shell.Spin.Y * t, shell.Spin.X * t, shell.Spin.Z * t);
+            // It is hot, so it sinks a little into the snow.
+            if (down) { at.Y -= .001f; turn = Quaternion.CreateFromYawPitchRoll(shell.Spin.X, -.35f, 0); } Armory.Round(scene, shell.Weapon, Matrix4x4.CreateFromQuaternion(turn) * Matrix4x4.CreateTranslation(at), true);
+        }
+    }
+
+    // ---- What it looks like
+
+    private static readonly Vector3 White = new(.86f, .90f, .96f);
+    private static ParticleEffect Gas(int count, float size, float grow, Vector3 color, float life, float speed, float spread, float opacity) => new()
+    {
+        Capacity = count * 2, Bursts = [new(0, count * 2)], Lifetime = new(life * .35f, life), Spread = spread, Speed = new(speed * .05f, speed), Drag = 4.5f, Gravity = new(0, -.25f, 0), Size = new(size * .5f, size * 1.6f), SizeCurve = new(.5f, 1 + grow * .5f, 1 + grow * .8f, 1 + grow),
+        Opacity = new(opacity * .8f, opacity * .5f, opacity * .2f, 0), StartColor = color, EndColor = color, Look = ParticleLook.Puff, Erosion = 1, Billows = 1.5f, Translucency = .8f, SoftDistance = .25f
+    };
+    private static ParticleEffect Grains(int count, float size, Vector3 color, float speed, float spread, float floor, float life = .9f) => new()
+    {
+        Capacity = count, Bursts = [new(0, count)], Lifetime = new(life * .5f, life), Spread = spread, Speed = new(speed * .2f, speed), Drag = .8f, Size = new(size * .5f, size), Opacity = new(1, 1, 1, 0), StartColor = color, EndColor = color, Look = ParticleLook.Lit, Stretch = .018f,
+        Collision = float.IsFinite(floor) ? new(Vector3.UnitY, floor, .1f, .8f) : null
+    };
+
+    /// <summary>A shot in the cold: a white core, a ball of burning gas that is gone in a blink, sparks, and smoke that hangs and drifts off with the wind.</summary>
+    private static ImpactEffect Fire(float size) => new()
+    {
+        Particles =
+        [
+            new(new() { Capacity = 9, Bursts = [new(0, 9)], Lifetime = new(.03f, .055f), Spread = .22f, Speed = new(2 * size, 17 * size), Drag = 9, Gravity = default, Size = new(.09f * size, .20f * size), SizeCurve = new(.6f, 1.4f, 1.7f, 1.2f), Opacity = new(1, .9f, .45f, 0), StartColor = new(16, 10.5f, 5.2f), EndColor = new(9, 3.2f, .8f) }),
+            new(new() { Capacity = 8, Bursts = [new(0, 8)], Lifetime = new(.03f, .07f), Spread = .35f, Speed = new(1.5f * size, 13 * size), Drag = 9, Gravity = default, Size = new(.08f * size, .19f * size), SizeCurve = new(.6f, 1.3f, 1.7f, 2), Opacity = new(.9f, .7f, .3f, 0), StartColor = new(.5f), EndColor = new(.4f), Look = ParticleLook.Puff, Heat = new(1, .92f, .6f, 0), HeatColor = new(26, 17, 9), Erosion = .9f, Billows = 2.6f }),
+            new(new() { Capacity = 16, Bursts = [new(0, 16)], Lifetime = new(.08f, .28f), Spread = .32f, Speed = new(5 * size, 24 * size), Drag = 3, Size = new(.006f, .013f), Opacity = new(1, 1, .7f, 0), StartColor = new(16, 9, 3.5f), EndColor = new(6, 1.4f, .2f), Stretch = .02f }),
+            new(Gas((int)(18 * size), .13f * size, 5, new(.62f, .63f, .66f), 1.9f, 8 * size, .20f, .42f) with { Gravity = new(0, .35f, 0) }),
+        ],
+        Light = new(new Vector3(46, 28, 13) * size, 18 * size, .085f, .55f, true), Distortion = size > .9f ? new() { Duration = .10f, Radius = .5f, Width = .4f, Strength = .035f, Lift = .1f } : null
+    };
+
+    /// <summary>A jet of snow, a cloud that the wind takes and lumps that fall back.</summary>
+    private static ImpactEffect Powder(float size) => new()
+    {
+        Ribbons = new() { Count = 12, Lifetime = new(.25f, .6f), Speed = new(3 * size, 9 * size), Spread = .4f, Drag = 2, Length = .07f, Width = .045f, HeadColor = White, TailColor = White * .9f, Opacity = .7f, Look = ImpactLook.Smoke },
+        Particles = [new(Gas(16, .16f * size, 4, White, 1.7f, 7 * size, .45f, .75f)), new(Gas(8, .22f * size, 3, White, 1.1f, 2.2f, 1.3f, .55f)), new(Grains(90, .022f, White, 6.5f * size, .7f, float.NaN))],
+    };
+    private static readonly ImpactEffect Frost = new() { Particles = [new(Gas(9, .10f, 4, White, 1.2f, 3, .8f, .5f)), new(Grains(40, .010f, White, 2.6f, 1.1f, float.NaN))] };
+
+    private static readonly Mesh Chip = Shard(1, .7f, .45f), Sliver = Shard(3.2f, .28f, .18f);
+    /// <summary>A crooked stone with eight corners.</summary>
+    private static Mesh Shard(float x, float y, float z)
+    {
+        Vector3[] p = [new(-.5f, -.32f, -.41f), new(.44f, -.5f, -.28f), new(.5f, .30f, -.5f), new(-.30f, .5f, -.36f), new(-.42f, -.46f, .5f), new(.36f, -.38f, .42f), new(.28f, .5f, .33f), new(-.5f, .36f, .46f)]; int[] q = [0, 3, 2, 1, 4, 5, 6, 7, 0, 1, 5, 4, 3, 7, 6, 2, 0, 4, 7, 3, 1, 2, 6, 5]; var v = new List<Vertex>(); var i = new List<uint>();
+        for (int f = 0; f < 24; f += 4) foreach (var (a, b, c) in ((int, int, int)[])[(0, 1, 2), (0, 2, 3)]) { Vector3 A = p[q[f + a]] * new Vector3(x, y, z), B = p[q[f + b]] * new Vector3(x, y, z), C = p[q[f + c]] * new Vector3(x, y, z), n = Vector3.Normalize(Vector3.Cross(B - A, C - A)); foreach (var at in new[] { A, B, C }) { i.Add((uint)v.Count); v.Add(new(at, n, Vector4.One, default)); } }
+        return new([.. v], [.. i]) { Material = new PbrMaterial(Vector4.One, 0, .85f) };
+    }
+    private static ImpactDebris Bits(Mesh mesh, int count, float size, float speed, float floor, params Vector4[] colors) => new(mesh) { Count = count, Size = new(size * .35f, size), Speed = new(speed * .3f, speed), Spread = .9f, Lifetime = new(3, 6), Fade = .5f, Floor = floor, Restitution = .25f, Friction = .5f, Spin = new(6, 26), Colors = colors };
+    private static ImpactEffect Chips(float floor) => EffectLibrary.Sparks(.45f, floor) with
+    {
+        Particles = [new(Gas(12, .11f, 5, new(.40f, .39f, .38f), 1.6f, 5, .5f, .55f)), new(Grains(46, .012f, new(.20f, .19f, .19f), 6, .9f, floor)), .. EffectLibrary.Sparks(.4f, floor).Particles], Debris = Bits(Chip, 14, .030f, 6, floor, new(.16f, .155f, .15f, 1), new(.26f, .25f, .24f, 1), new(.10f, .10f, .105f, 1))
+    };
+    private static ImpactEffect Splitter(float floor) => new() { Particles = [new(Gas(12, .13f, 4, White, 1.4f, 5, .6f, .6f)), new(Grains(80, .012f, new(.8f, .9f, 1), 7, 1, floor))], Debris = Bits(Chip, 16, .040f, 6, floor, new(.62f, .78f, .86f, 1), new(.78f, .88f, .93f, 1)) };
+    private static ImpactEffect Splinters(float floor) => new() { Particles = [new(Gas(8, .08f, 4, new(.36f, .27f, .18f), 1.1f, 3.4f, .5f, .45f)), new(Grains(34, .010f, new(.42f, .29f, .16f), 5, .8f, floor))], Debris = Bits(Sliver, 18, .020f, 5.5f, floor, new(.48f, .33f, .18f, 1), new(.36f, .23f, .12f, 1), new(.58f, .43f, .26f, 1)) };
+    private static ImpactEffect Spark(float floor) => EffectLibrary.Sparks(1, floor);
+    private static ImpactEffect Splash(float floor) => new() { Particles = [new(Grains(60, .02f, new(.05f, .07f, .06f), 5, .7f, floor)), new(Gas(6, .1f, 3, new(.3f, .34f, .33f), .8f, 2, .7f, .4f))] };
+
+    /// <summary>Blood of a man or a dog, or the thick dark green fluid of an Old One. It is warm, so it steams in the cold.</summary>
+    private static ImpactEffect Bleed(bool elder, float size, float floor)
+    {
+        var dark = elder ? new Vector3(.005f, .017f, .008f) : new Vector3(.10f, .006f, .005f); var thin = elder ? new Vector3(.012f, .034f, .015f) : new Vector3(.22f, .012f, .010f);
+        return new()
+        {
+            Ribbons = new() { Count = (int)(15 * size) + 4, Lifetime = new(.3f, .8f), Speed = new(1.4f * size, 7 * size), Spread = .42f, Drag = .7f, Length = .06f, Width = elder ? .038f : .024f, HeadColor = dark, TailColor = thin, Opacity = .96f, Look = ImpactLook.Smoke },
+            Particles = [new(Grains((int)(110 * size), elder ? .034f : .022f, dark, 7.5f * size, .5f, floor, 1.3f)), new(Gas((int)(9 * size) + 2, .10f, 3, thin, .55f, 4.5f * size, .5f, .6f)), new(Gas(6, .12f, 5, new(.70f, .73f, .75f), 2.2f, .9f, .9f, .055f) with { Gravity = new(0, .5f, 0) }, .06f)],
+            Debris = elder && size > .6f ? Bits(Chip, 5, .035f, 4, floor, new(.10f, .11f, .10f, 1), new(.05f, .07f, .05f, 1)) : null
+        };
+    }
+
+    /// <summary>One shot, and what it does to six things side by side, at 60 ticks a second.</summary>
+    [ModuleInitializer]
+    internal static void Turntable()
+    {
+        void Play(string name, float size, params (Vector3 At, Vector3 Way, Func<ImpactEffect> Effect)[] all)
+        {
+            ImpactEffects? burst = null; Show.Add(name, (scene, tick) =>
+            {
+                if (burst == null) { burst = new(1); ulong id = 1; foreach (var (at, way, effect) in all) burst.Record(new(id++, 0, at, way, Seed: (uint)id * 77), effect()); }
+                burst.Advance(tick / 60f); burst.Draw(scene); scene.LocalLights = [.. burst.Lights()]; scene.SortTransparent(new(0, 1, 5));
+            }, size);
+        }
+        Play("arms-shot", .9f, (new(-.5f, .5f, 0), Vector3.UnitX, () => Fire(1)));
+        Play("arms-bleeds", .8f, (new(0, .7f, 0), new(1, .3f, 0), () => Bleed(true, 1, 0)), (new(0, .7f, 0), -Vector3.UnitX, () => Bleed(true, .55f, 0)), (new(0, .7f, .8f), new(1, .3f, 0), () => Bleed(false, 1, 0)));
+        Play("arms-hits", 1.6f, (new(-1.5f, .02f, 0), Vector3.UnitY, () => Powder(1)), (new(-.9f, .02f, 0), Vector3.UnitY, () => Chips(0)), (new(-.3f, .02f, 0), Vector3.UnitY, () => Splinters(0)), (new(.3f, .02f, 0), Vector3.UnitY, () => Splitter(0)), (new(.9f, .02f, 0), Vector3.UnitY, () => Spark(0)));
+    }
+}

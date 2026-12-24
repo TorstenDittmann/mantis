@@ -21,7 +21,7 @@ Sky owns this folder and `Sky/`. Write to its thread if something here does not 
 | 1, 2 | thin and golden, then white noon. Shadows are blue, never black |
 | 3 | warm lamp on white stone, cold daylight from the hole |
 | 4, 5, 6 | grey takes the colour away. A copper sky in 5 is the last warmth outside |
-| 7, 8 | deep blue overhead, low red sun, long blue alleys |
+| 7, 8 | cold grey steel overhead, low red sun, long blue-grey alleys |
 | 9, 10 | nothing but the torch, then a brown dusk |
 | 11 | colours too rich for a man's eye |
 | 12, 13 | white bodies in green-grey mist, then torch, slime and hard contrast |
