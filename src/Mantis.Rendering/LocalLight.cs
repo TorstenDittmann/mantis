@@ -100,7 +100,7 @@ public readonly record struct LocalLight
             Up = up ?? (MathF.Abs(direction.Y) > .99f * direction.Length() ? Vector3.UnitZ : Vector3.UnitY)
         };
 
-    // Programs that do not know area lights, and the fog, take them for spotlights that fade to nothing at 90 degrees.
+    // Programs that do not know area lights take them for spotlights that fade to nothing at 90 degrees.
     internal bool IsAimed => IsSpot || IsArea;
     internal float InnerCosine => IsArea ? 1 : IsSpot ? MathF.Cos(InnerAngle) : 0;
     internal float OuterCosine => IsSpot ? MathF.Cos(OuterAngle) : 0;

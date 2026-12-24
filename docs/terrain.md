@@ -20,6 +20,14 @@ terrain.Stream(new(player.X, player.Z), radius: 70, maxLoads: 1);
 
 A tile covers 32 × 32 quads. The height function takes world X and Z and must always return the same value, so a game can combine noise with its own shapes or read an imported heightmap. `TerrainNoise` gives the same bits on every runtime. `cellSize` must be a multiple of 1/64, which keeps tile edges exact.
 
+Where the ground needs no detail, for example far outside a town, give the tiles larger quads:
+
+```csharp
+var terrain = new Terrain(hills.Height, cellSize: .5f, coarseness: tile => town.Contains(tile.X, tile.Z) ? 1 : 4);
+```
+
+A tile with 4 reads the height function at every fourth sample and is flat between them. It costs a sixteenth to load, draws with a coarse grid from close up, and characters, rays and navigation use the same flat quads. Allowed are powers of two up to 32. An edge between two tiles follows the coarser one, so no gap opens. Edits keep the full detail, so a crater out there is as sharp as one in the town. A coarse tile covers the same area, takes the same 5 KB and is one draw like any other.
+
 `Stream` depends only on its arguments, so a replay loads the same tiles on the same ticks. Characters, rays and paths find no ground where no tile is resident. Keep the radius larger than anything that moves. `Height` works everywhere and `FindSurface` only on resident tiles.
 
 ## Dig, build and save
@@ -234,6 +242,8 @@ ground.AppendVisible(scene, width, height);
 ```
 
 Each tile has six grids, from 32 × 32 quads to a single one. It uses the coarsest whose height error stays below `Scene.LodPixelError` pixels. Where a neighbor is coarser, the tile's edge uses only the neighbor's vertices. Tiles therefore share the same vertices along every edge, and no crack can open between them. Normals always come from the full grid. `Shading` accepts a [surface shader](surface-shaders.md), and texture coordinates are world X and Z.
+
+Vertex colors do not count at first, because many grounds only vary them softly. If they have edges, such as a path painted on level ground, a coarser grid moves those edges. Set `ColorDetail = 1` to keep finer grids where that would show. An edge between black and white that moves by a pixel then counts like a height error of a pixel, and a fainter one counts less.
 
 A tile does not switch to the next grid at once. Its vertices move there in sixteen steps while the camera moves away, together with their normals and colors. Both tiles at an edge take the same step there. A step moves the surface by a small part of a pixel, and the drawn error stays below `LodPixelError` all the way.
 

@@ -208,6 +208,12 @@ public abstract class UiElement
     /// <summary>The look for the element's current state.</summary>
     protected PanelStyle StateLook(WidgetLook look) =>
         !IsEnabled ? look.Disabled : Pressed ? look.Pressed : Hovered && Screen!.Device == UiDevice.Pointer ? look.Hover : look.Normal;
+
+    /// <summary>The text color for the element's current state.</summary>
+    protected Vector4 StateText(WidgetLook look) => !IsEnabled ? look.DisabledText
+        : (Pressed ? look.PressedText : null)
+        ?? (Hovered && Screen!.Device == UiDevice.Pointer ? look.HoverText : Focused && Screen!.Device == UiDevice.Keys ? look.FocusText : null)
+        ?? look.Text;
 }
 
 /// <summary>A plain container with an optional panel behind its children.</summary>

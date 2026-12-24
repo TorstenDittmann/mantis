@@ -22,7 +22,8 @@ public sealed class TerrainGeometry : IDisposable
     private sealed class Entry
     {
         public readonly Vertex[]?[] Vertices = new Vertex[Levels][];
-        public readonly float[] Errors = new float[Levels];
+        /// <summary>The height error of each grid, and what counts for the camera, which may mind colors too.</summary>
+        public readonly float[] Errors = new float[Levels], Seen = new float[Levels];
         public Vector3 Min, Max;
         public readonly Drawn Color = new(), Shadow = new();
         public Instance[]? Instances;
@@ -142,6 +143,24 @@ public sealed class TerrainGeometry : IDisposable
         set => field = value >= 0 && float.IsFinite(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = .02f;
 
+    /// <summary>
+    /// How much the colors of the constructor's function count when a tile picks its grid, from 0 for not at all. A coarser
+    /// grid moves the edge between two colors, for example along a painted path on level ground. At 1, an edge between black
+    /// and white that moves by one unit counts as a height error of one unit, and fainter edges count less. Finer grids
+    /// then reach further out, so set it only where the colors have edges worth keeping.
+    /// </summary>
+    public float ColorDetail
+    {
+        get;
+        set
+        {
+            if (!(value >= 0 && float.IsFinite(value))) throw new ArgumentOutOfRangeException(nameof(value));
+            if (field == value) return;
+            field = value;
+            Clear();
+        }
+    }
+
     private readonly HashSet<TerrainTile> _pinned = [];
 
     /// <summary>
@@ -237,10 +256,11 @@ public sealed class TerrainGeometry : IDisposable
         if (entry.Pinned || BesideReplaced(tile)) return 0;
         float allowed = projection?.AllowedError(new(entry.Min, entry.Max)) ?? ShadowError;
         int level = Levels - 1;
-        while (level > 0 && entry.Errors[level] > allowed) level--;
+        var errors = projection == null ? entry.Errors : entry.Seen;
+        while (level > 0 && errors[level] > allowed) level--;
         if (projection == null || level == Levels - 1) return level * Steps;
         // Moving that part of the way adds the same part of the next grid's error, which stays below the allowed one.
-        float next = entry.Errors[level + 1], from = MathF.Max(next / 2, entry.Errors[level]);
+        float next = errors[level + 1], from = MathF.Max(next / 2, errors[level]);
         return level * Steps + Math.Clamp((int)((allowed - from) / (next - from) * Steps), 0, Steps - 1);
     }
 
@@ -432,6 +452,8 @@ public sealed class TerrainGeometry : IDisposable
         float size = _terrain.TileSize, x = (float)((double)tile.X * size), z = (float)((double)tile.Z * size);
         entry = new() { Pinned = _pinned.Contains(tile), Min = new(x, low, z), Max = new(x + size, high, z + size) };
         Measure(_terrain.Samples(tile), entry.Errors);
+        entry.Errors.CopyTo(entry.Seen, 0);
+        if (ColorDetail > 0) MeasureColors(Vertices(tile, 1), entry.Seen);
         _tiles.Add(tile, entry);
         return entry;
     }
@@ -455,6 +477,33 @@ public sealed class TerrainGeometry : IDisposable
                     error = MathF.Max(error, MathF.Abs(h - At(samples, x, z)));
                 }
             errors[level] = error;
+        }
+    }
+
+    // How far each coarser grid moves the colors of the full one, on top of its height error.
+    private void MeasureColors(Vertex[] full, float[] errors)
+    {
+        const int Row = Size + 1;
+        var colors = new Vector4[full.Length];
+        // Roughly as the eye sees them, so that a dark edge counts too.
+        for (int i = 0; i < full.Length; i++) colors[i] = Vector4.SquareRoot(Vector4.Clamp(full[i].Color, Vector4.Zero, Vector4.One));
+        for (int level = 1; level < Levels; level++)
+        {
+            int step = 1 << level;
+            float most = 0;
+            for (int z = 0; z <= Size; z++)
+                for (int x = 0; x <= Size; x++)
+                {
+                    int x0 = Math.Min(x & -step, Size - step), z0 = Math.Min(z & -step, Size - step), u = x - x0, v = z - z0;
+                    var low = colors[z0 * Row + x0];
+                    var high = colors[(z0 + step) * Row + x0 + step];
+                    var middle = u >= v ? colors[z0 * Row + x0 + step] : colors[(z0 + step) * Row + x0];
+                    var here = low + (Math.Max(u, v) * (middle - low) + Math.Min(u, v) * (high - middle)) / step;
+                    var off = Vector4.Abs(here - colors[z * Row + x]);
+                    most = MathF.Max(most, MathF.Max(MathF.Max(off.X, off.Y), MathF.Max(off.Z, off.W)));
+                }
+            // An edge moves by up to half a quad.
+            errors[level] = MathF.Max(errors[level - 1], MathF.Max(errors[level], ColorDetail * most * step * _terrain.CellSize / 2));
         }
     }
 
