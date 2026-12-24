@@ -44,6 +44,7 @@ return await Check.Run(() =>
     var manifest = JsonNode.Parse(File.ReadAllText(Path.Combine(assets, "manifest.json")))!.AsObject();
     manifest["meshes"] = new JsonObject { ["hut"] = "town/hut.obj" };
     File.WriteAllText(Path.Combine(assets, "manifest.json"), manifest.ToJsonString());
+    WriteLicenses(project);
     File.WriteAllText(Path.Combine(assets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
     foreach (var (rid, file) in new[] { ("win-x64", "store_api.dll"), ("linux-x64", "libstore_api.so"),
                  ("osx-arm64", "libstore_api.dylib"), ("osx-x64", "libstore_api.dylib") })
@@ -103,6 +104,7 @@ return await Check.Run(() =>
     string picketAssets = Path.Combine(picket, "Assets");
     Directory.CreateDirectory(Path.Combine(picketAssets, "town"));
     File.Copy(Path.Combine(assets, "town", "hut.obj"), Path.Combine(picketAssets, "town", "hut.obj"));
+    WriteLicenses(picket);
     File.WriteAllText(Path.Combine(picketAssets, "packs.json"), """{ "groups": { "town": ["town/"] } }""");
     foreach (string rid in new[] { "win-x64", "linux-x64", "osx-arm64", "osx-x64" })
         CopySample(Path.Combine(project, "Native", rid), Path.Combine(picket, "Native", rid));
@@ -153,6 +155,13 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
         Check.That(all.Count == expected.Count && all.All(e => expected.GetValueOrDefault(e.Key) == e.Value), (where, all, expected));
     }
 
+    void Licenses(Dictionary<string, (byte[] Data, int Mode)> archive, string root)
+    {
+        foreach (string file in new[] { "Assets/fonts/ui-OFL.txt", "Art/story/OFL.txt" })
+            Check.Equal(file, System.Text.Encoding.UTF8.GetString(archive[root + "licenses/" + file].Data));
+        Check.Equal(2, archive.Keys.Count(k => k.StartsWith(root + "licenses/A", StringComparison.Ordinal) && !k.EndsWith('/')));
+    }
+
     var archives = export["targets"]!.AsArray().ToDictionary(t => (string)t!["target"]!, t => Path.Combine(output, (string)t!["archive"]!));
     foreach (string target in new[] { "win-x64" })
     {
@@ -163,6 +172,7 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
         Check.Equal("win-x64", System.Text.Encoding.UTF8.GetString(zip[root + "store_api.dll"].Data));
         Check.That(zip.ContainsKey(root + "licenses/DOTNET.txt") && zip.ContainsKey(root + "licenses/wgpu-native.txt"), zip.Keys);
         Packs(p => zip[root + p].Data, target);
+        Licenses(zip, root);
     }
     foreach (var (target, machine) in new[] { ("linux-x64", 0x3e), ("linux-arm64", 0xb7) })
     {
@@ -174,6 +184,7 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
         Check.Equal(machine, Elf(tar[root + $"runtimes/{target}/native/libwgpu_native.so"].Data));
         Check.Equal(target == "linux-x64", tar.ContainsKey(root + "libstore_api.so"));
         Packs(p => tar[root + p].Data, target);
+        Licenses(tar, root);
     }
     const int Arm = 0x0100000c, Intel = 0x01000007;
     foreach (var (target, cpu) in new[] { ("osx-arm64", Arm), ("osx-x64", Intel), ("osx", 0) })
@@ -192,6 +203,7 @@ static void CheckArchives(JsonNode export, string output, string name, string bu
         Check.That(zip.ContainsKey(contents + "Resources/licenses/DOTNET.txt"), zip.Keys);
         Check.That(!zip.Keys.Any(k => k.StartsWith(contents + "MacOS/", StringComparison.Ordinal) && k.Contains("/licenses/")), "notices in Contents/MacOS");
         Packs(p => zip[contents + "Resources/" + p].Data, target);
+        Licenses(zip, contents + "Resources/");
         var exe = zip[contents + "MacOS/" + name];
         Check.That((exe.Mode & 0b001_001_001) == 0b001_001_001, $"{target} executable mode {Convert.ToString(exe.Mode, 8)}");
         if (target != "osx")
@@ -276,6 +288,16 @@ static void CopySample(string source, string target)
     foreach (string directory in Directory.GetDirectories(source))
         if (Path.GetFileName(directory) is not ("bin" or "obj"))
             CopySample(directory, Path.Combine(target, Path.GetFileName(directory)));
+}
+
+// License texts ship from anywhere in Assets/, and from Art/ when they lie beside a font.
+static void WriteLicenses(string project)
+{
+    foreach (string file in new[] { "Assets/fonts/ui-OFL.txt", "Assets/fonts/notes.txt", "Art/story/OFL.txt", "Art/story/title.woff2", "Art/pack/LICENSE.txt" })
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(project, file))!);
+        File.WriteAllText(Path.Combine(project, file), file);
+    }
 }
 
 static Dictionary<string, (byte[] Data, int Mode)> Zip(string path)

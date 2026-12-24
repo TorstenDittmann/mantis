@@ -42,6 +42,8 @@ Rebuild with the updated SDK. Games compile without changes. Run `mantis prepare
 
 ## Platform scope
 
+[Supported systems](supported-systems.md) lists versions, controllers and the hardware that games have been seen working on.
+
 | Target | Beta scope | Evidence and remaining limits |
 | --- | --- | --- |
 | Linux x64 | Primary headless and web export target | The Linux CI workflow builds with .NET SDK 11.0.101 and tests the installed tool on Ubuntu. |
