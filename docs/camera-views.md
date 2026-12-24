@@ -1,6 +1,6 @@
 # Camera views and lenses
 
-A scene can draw extra cameras into textures before the main camera. Use them for a CCTV feed on an in-room monitor, a mirror, a scope or a picture-in-picture view. A full-screen `Lens` adds pixelation, scanlines and a vignette to the main camera or to any view. The desktop and browser hosts render both features with the same WebGPU renderer.
+A scene can draw extra cameras into textures before the main camera. Use them for a CCTV feed on an in-room monitor, a mirror, a scope or a picture-in-picture view. A full-screen `Lens` adds pixelation, scanlines and a vignette to the main camera or to any view. The desktop and browser hosts render both features with the same WebGPU renderer. For several players at one screen, use [panes](split-screen.md), which draw every effect and an interface for each.
 
 ## Show a camera on a monitor
 

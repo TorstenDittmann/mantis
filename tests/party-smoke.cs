@@ -73,6 +73,16 @@ static void Replays(string project, string folder, JsonNode live)
     Check.That(JsonNode.DeepEquals(live["state"], replayed["state"]), replayed["state"]);
 }
 
+// Each player's box is in the middle of their own view.
+static void Views(Rgb picture)
+{
+    for (int i = 0; i < 4; i++)
+    {
+        var (r, g, b) = picture.Pixel((i % 2 * 2 + 1) * picture.Width / 4, (int)((i / 2 * 2 + 1.06) * picture.Height / 4));
+        Check.That(i switch { 0 => r > g && r > b, 1 => b > r, 2 => g > r && g > b, _ => r > b && g > b }, (i, r, g, b));
+    }
+}
+
 static void Desktop(string project, string? output)
 {
     object[] size = ["--width", 640, "--height", 360, "--quality", "review"];
@@ -84,12 +94,10 @@ static void Desktop(string project, string? output)
     Check.That(JsonNode.DeepEquals(shot["state"], trace["frames"]![15]!["state"]));
     if (output != null) File.Copy(png, Path.Combine(output, "desktop.png"));
     var picture = Rgb.Load(png);
+    Views(picture);
     (int, int)[] corners = [(0, 0), (320, 0), (0, 180), (320, 180)];
     for (int i = 0; i < 4; i++)
     {
-        // Each player's box is in the middle of their own view.
-        var (r, g, b) = picture.Pixel(corners[i].Item1 + 160, corners[i].Item2 + 95);
-        Check.That(i switch { 0 => r > g && r > b, 1 => b > r, 2 => g > r && g > b, _ => r > b && g > b }, (i, r, g, b));
         var pick = Cli(project, "pick", "--project", project, "--from", "trace.json", "--tick", 15, "--width", 640, "--height", 360,
             "--x", corners[i].Item1 + 160, "--y", corners[i].Item2 + 95);
         Check.Equal(($"player{i + 1}", i + 1), ((string?)pick["hit"]!["objectId"], (int?)pick["hit"]!["pane"]));
@@ -190,9 +198,13 @@ static async Task Web(string url, string project, string root, string? output)
     await page.Keyboard.UpAsync("d");
     state = await After();
     Check.Equal(("playing playing playing", 0, 0), (Seats(Last(state)), Move(Last(state), 0), Move(Last(state), 2, "moveY")));
+    // The recording of four players at the tick that the desktop captured.
+    await page.Clock.ResumeAsync();
+    await page.GotoAsync(url + "&tick=15");
+    await page.WaitForSelectorAsync("body[data-ready], #notice.error");
     var frame = await Browser.FramePng(page);
     if (output != null) File.WriteAllBytes(Path.Combine(output, "browser.png"), frame);
-    Check.That(Rgb.FromPng(frame).HasMoreColorsThan(200));
+    Views(Rgb.FromPng(frame));
     Check.That(errors.Count == 0, string.Join('\n', errors));
     Replays(project, root, state);
     Console.WriteLine($"Passed browser seats, bindings per player, an unplugged controller and the replay of {Ticks(state).Count} live ticks");

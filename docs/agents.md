@@ -116,7 +116,7 @@ Substitute the actual IDs for A and B. The server stores traces, image receipts,
 
 ## Continuous movement and long runs
 
-The [command guide](commands.md) defines replay JSON for simultaneous actions. Start MCP with `--project samples/Outpost` from the engine root. Call `check` to see `format` and `replayTicks`. Use `run` with `{"segmented":true,"verify":true,"expectComplete":true}`. For the resulting run ID, `step` from tick 188 by 37. The case pickup and jump appear in order. The destination input reports jump and sprint together.
+The [command guide](commands.md) defines replay JSON for simultaneous actions, and [split screen](split-screen.md#record-and-replay) that of several players. Start MCP with `--project samples/Outpost` from the engine root. Call `check` to see `format` and `replayTicks`. Use `run` with `{"segmented":true,"verify":true,"expectComplete":true}`. For the resulting run ID, `step` from tick 188 by 37. The case pickup and jump appear in order. The destination input reports jump and sprint together.
 
 The server writes archives to `artifacts/agent/runs/<runId>.segments/`. They support `inspect`, `step`, `compare`, `capture` and `sequence` to tick 216,000. For a standalone browser review use an ordinary run up to tick 36,000. Input files for projects may contain up to 64 MiB. The built-in puzzle accepts 4 MiB.
 
