@@ -305,6 +305,15 @@ return await Check.Run(() =>
         Check.That(!(bool)wreck["moving"]! && (bool)wreck["burning"]!, wreck);
     }
     {
+        // The torch lasts from brazier to brazier, the crate holds the gate open and the sixth fire opens the door.
+        var (end, frames) = Replay("Emberdeep", 3512);
+        Check.Equal("104:kindle 533:kindle 1934:kindle 2281:press 2423:kindle 2441:flare 2872:kindle 3214:door 3363:home", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => e.Split(':')[1] is "kindle" or "press" or "release" or "flare" or "door" or "hurt" or "home")));
+        JsonNode MineAt(int tick) => State(frames, tick)["mine"]!;
+        Check.That(!(bool)MineAt(2280)["gate"]! && (bool)MineAt(2400)["gate"]! && (int)MineAt(2400)["braziers"]! == 3, MineAt(2400));
+        Check.That((int)end["state"]!["mine"]!["cinders"]! == 11 && (int)end["state"]!["mine"]!["deaths"]! == 0, end["state"]);
+    }
+    {
         // The courier turns back from its detour once the cut is open, and the cut survives eviction. A year passes meanwhile.
         var (_, frames) = Replay("Ridgeway", 2568);
         var baked = Command.Run("dotnet", [Repo.Cli, "bake", "--check", "--project", Path.Combine(Repo.Root, "samples", "Ridgeway"), "--no-build"], Repo.Root, unset: unset);
@@ -444,7 +453,7 @@ return await Check.Run(() =>
     }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap", "Castellan" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap", "Emberdeep", "Castellan" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
@@ -456,7 +465,7 @@ return await Check.Run(() =>
             : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap, Castellan and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap, Emberdeep, Castellan and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
