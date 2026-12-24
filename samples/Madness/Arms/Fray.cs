@@ -84,6 +84,8 @@ internal sealed class Fray
     public List<Vector3> Glows { get; } = [];
     /// <summary>The night ends the same way whether the player lives or not: being struck down is no defeat, and the chapter goes on.</summary>
     public bool Doomed { get; set; }
+    /// <summary>The lamps of a siege. Each throws a circle of light on the snow around its tent.</summary>
+    public List<Beacon> Beacons { get; } = [];
     /// <summary>Ticks since the last foe fell or fled. It is too quiet then.</summary>
     public int Quiet { get; private set; }
 
@@ -92,7 +94,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
