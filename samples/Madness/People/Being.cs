@@ -20,7 +20,7 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public string? Doing { get; private set; }
     /// <summary>Ticks since that began.</summary>
     public int Since { get; private set; }
-    public bool Arrived => _way.Count == 0;
+    public bool Arrived => Way.Count == 0;
     /// <summary>Where it ends, for eyes to meet and lamps to hang.</summary>
     public virtual float Tall => 1.8f;
     public Vector3 Head => Feet + new Vector3(0, Tall * .92f, 0);
@@ -43,6 +43,8 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public virtual Style Style => Style.Man;
     /// <summary>What a friend fights with, or null for a man who does not fight.</summary>
     public Ally? Ally { get; private set; }
+    /// <summary>A foe may go for him: he fights, stands on his feet, and nobody has him yet.</summary>
+    public virtual bool Fair => Ally is { Held: null } && !Dead;
     /// <summary>He fights beside the player from now on.</summary>
     public Being Arm(Weapon weapon, int rounds) { Ally = new(this, weapon, rounds); return this; }
     public void Disarm() => Ally = null;
@@ -66,53 +68,59 @@ internal class Being(string id, Vector3 feet, float yaw = 0)
     public void Step(Vector3 feet, float speed) => (Feet, Speed) = (feet, speed);
     public void Look(Vector3 way, double quick = .12) { if (way.X * way.X + way.Z * way.Z > 1e-4f) Yaw += (float)Math.Round(Fray.Turns(Yaw, way) * quick, 5); }
 
-    private readonly Queue<Vector3> _way = new(); private float _pace = 1.7f, _apart; private Func<Vector3>? _follow; private Func<Vector3>? _face; private Vector3 _before = feet;
+    // What it was told: points to pass and how fast, whom to stay with, and what to look at while it stands.
+    protected readonly Queue<Vector3> Way = new(); protected float Pace { get; private set; } = 1.7f; protected float Keep { get; private set; } protected Func<Vector3>? Whom { get; private set; } protected Func<Vector3>? Facing { get; private set; } private Vector3 _before = feet; private float _yaw = yaw;
 
     // ---- Orders
 
     /// <summary>Walk there, past the points before it.</summary>
-    public Being Go(float pace, params ReadOnlySpan<Vector3> way) { _way.Clear(); (_pace, _follow) = (pace, null); foreach (var at in way) _way.Enqueue(at); return this; }
+    public Being Go(float pace, params ReadOnlySpan<Vector3> way) { Way.Clear(); (Pace, Whom) = (pace, null); foreach (var at in way) Way.Enqueue(at); return this; }
     /// <summary>Stay within some metres of somebody who moves.</summary>
-    public Being Follow(Func<Vector3> whom, float apart = 2.2f, float pace = 4.4f) { _way.Clear(); (_follow, _apart, _pace) = (whom, apart, pace); return this; }
-    public Being Stop() { _way.Clear(); _follow = null; return this; }
+    public Being Follow(Func<Vector3> whom, float apart = 2.2f, float pace = 4.4f) { Way.Clear(); (Whom, Keep, Pace) = (whom, apart, pace); return this; }
+    public Being Stop() { Way.Clear(); Whom = null; return this; }
     /// <summary>Look at something while standing, or null to look ahead.</summary>
-    public Being Face(Func<Vector3>? what) { _face = what; return this; }
+    public Being Face(Func<Vector3>? what) { Facing = what; return this; }
     public Being Act(string? what) { if (Doing != what) (Doing, Since) = (what, 0); return this; }
-    public void Put(Vector3 feet, float yaw) => (Feet, _before, Yaw) = (feet, feet, yaw);
+    /// <summary>Set it down somewhere. Whoever is carried, such as a man in a boat, is put a little farther every tick, before beings tick, and glides.</summary>
+    public virtual void Put(Vector3 feet, float yaw) { _held ??= (Feet, Yaw); if (Length(feet - Feet) > .8f) (_held, _before, _yaw) = (null, feet, yaw); (Feet, Yaw) = (feet, yaw); }
+    private (Vector3, float)? _held;
+    /// <summary>Remember where it was, so that the picture can move between two ticks. Whoever overrides <see cref="Tick"/> calls it first.</summary>
+    protected void Mark() { Since++; (_before, _yaw) = _held ?? (Feet, Yaw); _held = null; }
 
     public virtual void Tick(World world)
     {
-        Since++; _before = Feet; if (Burning > 0) Burn(world); if (Dead) return; Whole = MathF.Max(Whole, Life); if (Foe) { Hunt(world); return; } if (Ally != null && Ally.Tick(world)) return;
-        Vector3? to = _way.Count > 0 ? _way.Peek() : _follow != null && world.Hero is not null && Apart(_follow()) > _apart ? _follow() : null; Speed = 0;
+        Mark(); if (Burning > 0) Burn(world); if (Dead) return; Whole = MathF.Max(Whole, Life); if (Foe) { Hunt(world); return; } if (Ally != null && Ally.Tick(world)) return;
+        Vector3? to = Way.Count > 0 ? Way.Peek() : Whom != null && world.Hero is not null && Apart(Whom()) > Keep ? Whom() : null; Speed = 0;
         if (to is { } at)
         {
-            var way = at - Feet; way.Y = 0; float far = Length(way), pace = _follow != null ? MathF.Min(_pace, .6f + (far - _apart) * 1.6f) : _pace, step = MathF.Max(0, pace) * World.Dt;
-            if (far <= step + .05f) { if (_way.Count > 0) _way.Dequeue(); }
+            var way = at - Feet; way.Y = 0; float far = Length(way), pace = Whom != null ? MathF.Min(Pace, .6f + (far - Keep) * 1.6f) : Pace, step = MathF.Max(0, pace) * World.Dt;
+            if (far <= step + .05f) { if (Way.Count > 0) Way.Dequeue(); }
             else { Feet = Settle(world, Feet + Scale(way, step / far)); Speed = pace; Turn(way); }
         }
-        else if (_face != null) Turn(_face() - Feet);
+        else if (Facing != null) Turn(Facing() - Feet);
     }
 
     /// <summary>How it attacks. See <see cref="Fighter"/>.</summary>
     protected virtual void Hunt(World world) => Fight.Tick(world);
-    private void Burn(World world)
+    protected void Burn(World world)
     {
         Burning--; if (Burning % 30 != 0) return; bool fears = Style == Style.Shed; Hurt(world, new(Feet, Vector3.UnitY, fears ? .3f : Style == Style.Elder ? .1f : .08f, "burn", _lit) { At = Feet + new Vector3(0, Tall * .5f, 0) });
     }
     /// <summary>Something hit it. Returns how much it felt it, from 0 for not at all.</summary>
     public virtual float Hurt(World world, in Hit hit)
     {
-        if (Dead) return 0; float harm = Bodies.Harm(this, hit); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
+        if (Dead) return 0; float harm = Bodies.Harm(this, hit); if (Foe) harm = Fight.Spare(harm, hit.Kind); Life -= harm; Harms[hit.Part] = Harms.GetValueOrDefault(hit.Part) + harm; world.Say(Dead ? "dies" : "hurt", hit.At, hit.Way, harm, Id, hit.Kind + " " + hit.Part);
         if (Dead) { if (Foe) world.Fray.Done(Fight, 1.5f); if (world.Fray.Held == Fight) world.Fray.Free(); Foe = false; Stop(); Act("dead"); } else if (Foe && hit.Kind != "burn") Fight.Felt(world, hit, harm); return harm;
     }
 
     /// <summary>Bring it to the floor. Whoever flies or swims overrides this.</summary>
     protected virtual Vector3 Settle(World world, Vector3 at) => world.Level.Floor(at);
-    private float Apart(Vector3 at) { at.Y = Feet.Y; return Length(at - Feet); }
+    protected float Apart(Vector3 at) { at.Y = Feet.Y; return Length(at - Feet); }
     protected void Turn(Vector3 way) { if (way.X * way.X + way.Z * way.Z < 1e-4f) return; double turn = Math.Atan2(way.X, -way.Z) - Yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; Yaw += (float)Math.Round(turn * .12, 5); }
 
     /// <summary>Between the last two ticks.</summary>
     protected Vector3 At(float blend) => Vector3.Lerp(_before, Feet, blend);
+    protected float Heading(float blend) { double turn = Yaw - _yaw; turn -= Math.Round(turn / Math.Tau) * Math.Tau; return _yaw + (float)turn * blend; }
     protected virtual (float Wide, Vector3 Colour) Grey => (.5f, new(.30f, .22f, .15f));
     public virtual void Draw(Scene scene, World world, in Sight sight)
     {

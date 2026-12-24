@@ -11,6 +11,13 @@ float threads(vec2 w, float g, float up, float far) {
 }
 // Falling snow comes in curtains that walk past, leaning with the wind. About 1 in the mean.
 float curtain(vec2 w, float up) { float a = noise2(vec2(w.x - up * .8, w.y) * vec2(.11, .06)), b = noise2(vec2(w.x - up * 1.1, w.y + a * 9.) * vec2(.21, .12) + 40.), c = noise2(vec2(w.x - up * 1.4, w.y + b * 3.) * vec2(.62, .33)); return mix(1., .10 + 3.6 * smoothstep(.42, .76, a * .52 + b * .32 + c * .16), exp(-up / 30.)); }
+// Snow that rushes past the eye in torn streaks. They lie on a pipe around the way of the wind, so they all fan out from the point where it comes from.
+// far: how wide the pipe is. all: how far one sees here. From -.5 to .5.
+float rush(vec3 way, float far, float all) {
+    float ahead = dot(way.xz, breeze.xy); vec2 across = vec2(dot(way.xz, vec2(-breeze.y, breeze.x)), way.y + ahead * .04); float wide = max(length(across), 1e-3), turn = atan(across.x, across.y) * far, along = ahead / wide * far - dot(windborne.xz, breeze.xy);
+    float slow = noise2(vec2(along * .055, turn * .30) + far), body = noise2(vec2(along * .10 + slow * 1.5, turn * .95 + slow * 1.2) + far * 3.1), hair = noise2(vec2(along * .22 + body, turn * 3.1 + slow * 2.) + far * 7.7);
+    return (smoothstep(.18, .84, slow * .46 + body * .36 + hair * .18) - .5) * mix(.0, 1., smoothstep(.12, .85, wide)) * smoothstep(.6, 1.4, all * wide / far);
+}
 void unlit(inout Unlit u, SurfaceInput i) {
     vec2 pixel = floor(i.screen / vec2(abs(dFdx(i.screen.x)), abs(dFdy(i.screen.y))));
     u.color = vec3(0.); u.alpha = 0.; float fog = plot.w; bool storm = fog > 0.; vec3 from = cameraPosition(), way = -i.view; float all = sceneDistance(i.screen), end = min(all, 95.), high = span.x + span.y + 5., start = storm ? .3 : .5;
@@ -18,14 +25,16 @@ void unlit(inout Unlit u, SurfaceInput i) {
     // Most of the drift hugs the ground, so the steps go to the end of a ray that meets it.
     float low = mix(.10, .85, span.z * span.z); if (!storm && way.y < -.004 && end < 94.) start = max(start, end - low * 7. / -way.y);
     const int N = 16; float jump = fract(52.9829189 * fract(dot(pixel, vec2(.06711056, .00583715))) + fract(i.time * 7.77)), clear = 1.; float mild = max(start, end * .04), ratio = pow(end / mild, 1. / float(N)), at = start;
-    float toward = max(dot(way, sunward.xyz), 0.), gold = .20 + .75 * pow(toward, 5.) + .8 * pow(toward, 24.), sun = 1., before = from.y + way.y * at - landAt(from.xz + way.xz * at); vec3 light = vec3(0.), sky = skylight.rgb * mix(.80, 1.02, smoothstep(-.2, .7, way.y));
+    float toward = max(dot(way, sunward.xyz), 0.), gold = .20 + .75 * pow(toward, 5.) + .8 * pow(toward, 24.), sun = 1., before = from.y + way.y * at - landAt(from.xz + way.xz * at); vec3 light = vec3(0.), sky = skylight.rgb * (storm ? mix(1.02, .66, smoothstep(-.05, .8, way.y)) : mix(.80, 1.02, smoothstep(-.2, .7, way.y)));
+    // Three sheets of it, near and far, each before the light of the next. What stands close hides the farther ones.
+    if (storm) { float hard = smoothstep(.02, .12, fog) * (.45 + .4 * waves.y); sky *= max(1. + hard * (.42 * rush(way, 4., all) + .55 * rush(way, 11., all) + .62 * rush(way, 28., all)), .2); }
     for (int k = 0; k < N; k++) {
         float next = max(at, mild) * ratio, l = next - at, here = at + l * jump; vec3 p = from + way * here, q = from + way * next; float after = q.y - landAt(q.xz), up = max(mix(before, after, jump), 0.);
         float g = gustAt(p.xz), tall = low * g; vec2 r = p.xz - windborne.xz, w = vec2(dot(r, breeze.xy), dot(r, vec2(-breeze.y, breeze.x)));
         float near = between(before, after, tall), thick = near < .004 ? 0. : threads(w, g, up, here) * near * g * span.z * .55, veil = storm ? curtain(w, up) : 0.;
         if (k % 5 == 1) sun = cascadedVisibility(p, vec3(0.), vec3(0.), vec3(0.));
         // A thick curtain keeps the light from its own heart.
-        float falling = fog * veil * (.35 + .65 * g), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
+        float falling = fog * veil * (.15 + .80 * g * g), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
         light += clear * lost * (lit + sunshine.rgb * gold * sun); clear *= 1. - lost; at = next; before = after;
     }
     if (storm && all > end) { float lost = 1. - exp(-fog * min(all - end, 4000.)); light += clear * lost * (sky + sunshine.rgb * gold); clear *= 1. - lost; }

@@ -1,0 +1,134 @@
+{
+  "surfaces": {
+    "arms_steel": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "STEEL"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_worn": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "WORN"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_brass": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "BRASS"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_wood": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "WOOD"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_paper": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "PAPER"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_lead": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "LEAD"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_stock": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "WOOD",
+        "STOCK"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_bright": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "BRIGHT"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_copper": {
+      "source": "arms/gun.glsl",
+      "defines": [
+        "COPPER"
+      ],
+      "parameters": {
+        "wear": [
+          0.5,
+          0.5,
+          0,
+          0
+        ]
+      }
+    },
+    "arms_mark": {
+      "source": "arms/mark.glsl"
+    }
+  }
+}

@@ -74,6 +74,8 @@ internal sealed class Fray
     public float Grip { get; private set; }
     /// <summary>The last things that happened, with their ticks, for whoever draws traces and smoke.</summary>
     public List<(int Tick, Cue Cue)> Log { get; } = [];
+    /// <summary>Lit tents and lamps that a chapter names. Whoever fights a duel walks past them, so that one sees its shape against the light.</summary>
+    public List<Vector3> Glows { get; } = [];
     /// <summary>Ticks since the last foe fell or fled. It is too quiet then.</summary>
     public int Quiet { get; private set; }
 
@@ -82,11 +84,11 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
-    /// <summary>0 for the story, 1 for a fight, 2 for despair. The menu puts "gentle" or "cruel" among the facts.</summary>
-    public int Step => _world.Facts.Contains("gentle") ? 0 : _world.Facts.Contains("cruel") ? 2 : 1;
+    /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
+    public int Step => _world.Facts.Contains("gentle") ? 0 : _world.Facts.Contains("cruel") ? 2 : Math.Clamp(_world.Settings.Hard, 0, 2);
     public float Harm => Step switch { 0 => .55f, 1 => 1, _ => 1.45f };
     /// <summary>How long foes take to strike, compared with a normal fight.</summary>
     public float Patience => Step switch { 0 => 1.3f, 1 => 1, _ => .85f };
@@ -214,7 +216,7 @@ internal sealed class Fray
         }
         if (Held is { } holder) { Grip = MathF.Min(1, Grip + .0035f + .0015f * Step); if (holder.Me.Dead) Free(); else hero.Yaw += Turns(hero.Yaw, holder.Me.Head - hero.Eye) * .08; }
         bool any = false; foreach (var being in world.Beings) any |= being.Foe && !being.Dead; Quiet = any ? 0 : Quiet + 1;
-        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
+        foreach (var cue in world.Cues) if (cue.Name is "shot" or "impact" or "hurt" or "dies" or "blast" or "shatter" or "eject" or "case" or "swing" or "parry" or "wound" or "tear" or "slam" or "drip" or "ignite" or "bounce") Log.Add((world.Time, cue));
         if (Log.Count > 160) Log.RemoveRange(0, Log.Count - 128);
     }
     public static double Turns(double yaw, Vector3 way) { double turn = Math.Atan2(way.X, -way.Z) - yaw; return Math.Round(turn - Math.Round(turn / Math.Tau) * Math.Tau, 5); }

@@ -38,12 +38,8 @@ internal sealed class Desk
         _pages = pages; Lay(_leftFace, true, 1); Lay(_rightFace, false, 0);
         _leather = Stock.Core.Surface("story_leather").CreateMaterial(new PbrMaterial(Vector4.One, 0, .6f)); _cover = Cover(_leather); (_leftStack, _rightStack) = (Stack(true), Stack(false));
         _table = Boards(); _pencil = Pencil();
-        Batch[] Put(string name, float size, Vector3 at, float turn, float lean = 0, Action<ModelScene, Dictionary<int, Matrix4x4>>? change = null)
-        {
-            var model = Stock.Core.Scene(name); var changes = new Dictionary<int, Matrix4x4>(); change?.Invoke(model, changes);
-            return model.Instantiate(Matrix4x4.CreateScale(size) * Matrix4x4.CreateRotationX(lean) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(at), changes);
-        }
-        _props = [.. Put("story_compass", .8f, new(.178f, 0, -.066f), -.5f), .. Put("story_watch", .8f, new(-.182f, .0f, .050f), .4f), .. Put("story_glasses", .82f, new(-.196f, 0, -.078f), .55f)];
+        Matrix4x4 On(float x, float z, float turn) => Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, -.0032f, z); var brass = Matter.Of("brass", new Wear(Dirt: .8f, Edges: .85f) { Uneven = .9f, Relief = .6f, Tint = new(.86f, .80f, .74f, 1) }, .6f);
+        _props = [.. Keepsakes.Compass(On(.169f, -.040f, -.5f), brass), .. Keepsakes.Watch(On(-.161f, .048f, .4f), brass), .. Keepsakes.Glasses(On(-.200f, -.082f, .5f))];
     }
 
     // ---- The shape of the book
@@ -113,8 +109,8 @@ internal sealed class Desk
         const float deep = .148f; var wood = Matter.Of(Wood, new Wear(Dirt: .55f, Edges: .75f) { Uneven = .9f, Tint = new(.80f, .74f, .70f, 1) }, 2.1f);
         return [.. Enumerable.Range(-4, 9).Select(k => (Matter.Dress(Solid.RoundedBox(new(2.8f, .03f, deep - .0008f), .0016f).Mesh, wood, seed: k * 5 + 23), Matrix4x4.CreateTranslation(0, -.0182f - .0002f * (k & 1), k * deep + .031f)))];
     }
-    /// <summary>The surface of the table. The title and the pages between the chapters show it, so its group is always in memory.</summary>
-    private const string Wood = "walnut"; public static string Pack => Matter.Pack("walnut");
+    /// <summary>The surfaces of the table and of the things on it. The title and the pages between the chapters show them, so their groups are always in memory.</summary>
+    public static readonly string[] Packs = [Matter.Pack("walnut"), Matter.Pack("brass")]; private const string Wood = "walnut";
 
     /// <summary>A pencil that points at the origin and lies along +Z from it.</summary>
     private static Mesh Pencil()
@@ -161,15 +157,17 @@ internal sealed class Desk
     public static CameraPose Eye(float seconds, float close = 1) => new(new(.0015f * Sin(seconds * .31f), .40f, .150f + .0010f * Sin(seconds * .23f + 1)), new(0, 0, .0045f), .505f);
 
     private static readonly EnvironmentMap Room = EnvironmentMap.Bake(32, 16, [.. Enumerable.Range(0, 512).Select(i => { float u = (i % 32) / 32f, v = i / 32 / 16f; var cold = new Vector3(.05f, .075f, .11f) * (v < .6f ? 1.1f : .35f); float window = u is > .62f and < .74f && v is > .18f and < .42f ? 1 : 0, warm = Exp(-((u - .30f) * (u - .30f) * 60 + (v - .40f) * (v - .40f) * 40)); return cold + new Vector3(.9f, 1.15f, 1.5f) * window + new Vector3(1.5f, .72f, .24f) * warm; })]);
+    private static readonly Vector3[] Flame = [new(-.0035f, -.006f, .0025f), new(.0040f, -.002f, .0035f), new(-.0030f, .003f, -.0040f), new(.0025f, .008f, -.0020f)];
     private static float Q(float t, float seed) => Sheet.Noise(t, seed) - .5f;
 
     public void Draw(Scene scene, float aspect, float seconds, in OpenPages spread, Tip? tip = null)
     {
         var pose = Eye(seconds); scene.Batches.Clear(); scene.ViewProjection = pose.ViewProjection(aspect, .02f, 6);
         var day = Vector3.Normalize(new Vector3(.75f, .62f, -.55f)); var mood = _pages.Mood; float flicker = 1 + .055f * Q(seconds * 3.1f, 1) + .035f * Q(seconds * 9.7f, 2) - .22f * Pow(Max(0, Q(seconds * .37f, 3) * 2), 6);
-        scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, day, .7f), new(pose.Eye, seconds), new(day, 1), default, default); scene.SunLight = new Vector3(.20f, .28f, .42f) * mood.Day; scene.SunShadows = new SunShadows { Distance = 1.2f };
+        scene.Lighting = new(Lighting.DirectionalShadow(Vector3.Zero, day, .7f), new(pose.Eye, seconds), new(day, 1), default, default); scene.SunLight = new Vector3(.20f, .28f, .42f) * mood.Day; scene.SunShadows = new SunShadows { Cascades = 1, Distance = 1.2f, Resolution = 2048, Softness = .003f, CasterReach = 1, ContactLength = .006f };
         scene.Environment = new EnvironmentLighting(Room, Intensity: .42f); scene.HdrExposure = 1; scene.ClearColor = new(.004f, .004f, .005f, 1); scene.Atmosphere = null; scene.AmbientOcclusion = new AmbientOcclusion(.9f, .02f); scene.Bloom = new Bloom(1.1f, .3f, .5f, .4f);
-        var lamp = new Vector3(-.235f + .004f * Q(seconds * 2.3f, 5), .185f + .003f * Q(seconds * 1.9f, 6), -.215f); scene.LocalLights = [LocalLight.Point(lamp, new Vector3(1, .60f, .27f) * .155f * flicker * mood.Lamp, 2.2f, shadows: true)];
+        var lamp = new Vector3(-.235f + .004f * Q(seconds * 2.3f, 5), .185f + .003f * Q(seconds * 1.9f, 6), -.215f); // A flame has a size, and so its shadows have soft edges: four points share its light.
+        var flame = new Vector3(1, .60f, .27f) * .155f * flicker * mood.Lamp; scene.LocalLights = [.. Flame.Select(part => LocalLight.Point(lamp + part, flame / Flame.Length, 2.2f, shadows: true))];
         foreach (var (board, lies) in _table) scene.Add(board, [new Instance(lies, Vector4.One)]); scene.Batches.AddRange(_props); Put(scene, new(Matrix4x4.Identity, mood), spread, tip);
     }
 
@@ -200,7 +198,7 @@ internal sealed class Desk
             Page(scene, at, _frontFace, spread.Back ? spread.Right : spread.WasRight!, false, 0, spread); Page(scene, at, _backFace, spread.Back ? spread.WasLeft : spread.Left, true, 0, spread);
         }
         // The pencil lies on the page and points at what is chosen, or beside the book.
-        var rest = Matrix4x4.CreateRotationY(-.20f) * Matrix4x4.CreateTranslation(.158f, -.0032f, -.012f);
+        var rest = Matrix4x4.CreateRotationY(-.20f) * Matrix4x4.CreateTranslation(.161f, -.0032f, .022f);
         if (tip is { } on) rest = Lies(on);
         if (tip != null || at.Matrix.IsIdentity) scene.Add(_pencil, [new Instance(rest * at.Matrix, new Vector4(at.Tone, at.Tone, at.Tone, 1))]);
         if (spread.Turn >= 1) { Ribbon(wind, seconds); scene.Add(new Mesh(_ribbon, _ribbonFaces) { Material = new PbrMaterial(new(.30f, .042f, .022f, 1), 0, .72f) }, [new Instance(at.Matrix, new Vector4(at.Tone, at.Tone, at.Tone, 1))]); }
@@ -210,7 +208,7 @@ internal sealed class Desk
     // The stub lies on the page with its barrel. The page is no table: the pencil finds the two places that carry it. The paper shader knows the same angle.
     private static Matrix4x4 Lies(in Tip on)
     {
-        float u = on.At.X / Sheet.Wide, x = u * Wide, z = (on.At.Y / Sheet.Tall - .5f) * Tall, part = Math.Clamp((Abs(u) - .5f) / .25f, 0, 1), turn = 1.62f - .95f * part * part * (3 - 2 * part), side = Sin(turn);
+        float u = on.At.X / Sheet.Wide, x = u * Wide, z = (on.At.Y / Sheet.Tall - .5f) * Tall, part = Math.Clamp((Abs(u) - .5f) / .3f, 0, 1), turn = 1.62f - 1.47f * part * part * (3 - 2 * part), side = Sin(turn);
         float High(float t) => Rise(Math.Clamp(Abs(x + side * t) / Wide, 0, 1)); float edge = side > 0 ? Math.Min(.066f, (Wide - x) / side) : .066f, from = .018f, a = High(from), slope = (High(edge) - a) / Math.Max(.01f, edge - from), over = 0;
         for (float t = from; t < edge; t += .004f) over = Math.Max(over, High(t) - a - slope * (t - from));
         return Matrix4x4.CreateRotationX(-Atan(slope)) * Matrix4x4.CreateRotationY(turn) * Matrix4x4.CreateTranslation(x, a - slope * from + over + .0002f, z);
@@ -258,14 +256,16 @@ internal sealed class Desk
 
     /// <summary>Hold the book up before the eyes, in the light and the weather of the place where somebody opens it.</summary>
     /// <param name="wind">Metres per second that pull at the leaves.</param>
-    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip)
+    public void Hold(Scene scene, in CameraPose eye, float held, float seconds, float wind, Mood mood, Vector3 toSun, in OpenPages spread, Tip? tip, Leaflet? loose = null)
     {
         float up = 1 - (1 - held) * (1 - held) * (1 - held); var look = Vector3.Normalize(eye.Target - eye.Eye); var right = Vector3.Normalize(Vector3.Cross(look, Vector3.UnitY)); var top = Vector3.Cross(right, look); float shiver = .0006f + .0014f * mood.Frost + .00010f * Min(wind, 18);
         // It comes up from the belt and leans back a little, and the arms are never quite still.
         var at = eye.Eye + look * (.300f + .02f * (1 - up)) - top * (.004f + .26f * (1 - up)) + right * (.0022f * Sin(seconds * .53f)) + top * (.0026f * Sin(seconds * .81f + 1)) + right * (shiver * (Q(seconds * 11, 3) + Q(seconds * 5, 8))) + top * (shiver * (Q(seconds * 12.7f, 5) + Q(seconds * 4.1f, 9)));
         float lean = .13f + .75f * (1 - up) + .008f * Sin(seconds * .67f), roll = -.022f + .006f * Sin(seconds * .43f + 2); var y = Vector3.Normalize(-look * Cos(lean) + top * Sin(lean)); var x = Vector3.Normalize(right * Cos(roll) + top * Sin(roll)); var z = Vector3.Normalize(Vector3.Cross(x, y)); y = Vector3.Cross(z, x);
         var matrix = new Matrix4x4(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1); // Eyes get used to a page in the sun, and light comes through a page that has the sun behind it.
-        float sun = Vector3.Dot(y, toSun); Put(scene, new(matrix, mood, true, sun > 0 ? 1 - .30f * Min(1, sun * 2.5f) : 1 + .22f * Min(1, -sun * 2), seconds), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
+        float sun = Vector3.Dot(y, toSun), tone = sun > 0 ? 1 - .30f * Min(1, sun * 2.5f) : 1 + .22f * Min(1, -sun * 2);
+        // A loose sheet comes as close as its writing needs.
+        if (loose != null) loose.Rise(scene, Matrix4x4.CreateTranslation(0, .30f - 1.30f * loose.Tall, 0) * matrix, Math.Clamp(wind / 14, 0, 1), mood.Frost, mood.Snow, seconds, tone); else Put(scene, new(matrix, mood, true, tone, seconds), spread, tip, Math.Clamp(wind / 14, 0, 1), seconds);
         scene.DepthOfField = new DepthOfField(.31f, .05f, .011f * held);
     }
 }

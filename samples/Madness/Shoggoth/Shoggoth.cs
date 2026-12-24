@@ -89,6 +89,31 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
         var ahead = Direction(Yaw, 0); world.Say("grip", Feet + Scale(ahead, 2.5f) + new Vector3(0, (grip & 1) * 2.4f + .6f, 0), ahead, near, Id); if (Gap < 5.5f && world.Tick - _breath > 150) { _breath = world.Tick; world.Say("breath", Head, ahead, 1, Id); }
     }
 
+    private static readonly Mesh Limb = Ball();
+    private static Mesh Ball()
+    {
+        const int rows = 8, round = 12; var points = new List<Vertex>(); var order = new List<uint>();
+        for (int i = 0; i <= rows; i++) for (int j = 0; j <= round; j++) { var (s, c) = MathF.SinCos(i * MathF.PI / rows); var (y, x) = MathF.SinCos(j * MathF.Tau / round); var p = new Vector3(s * x, c, s * y); points.Add(new(p, p, Vector4.One, default)); if (i < rows && j < round) { uint a = (uint)(i * (round + 1) + j), b = a + round + 1; order.AddRange([a, a + 1, b, a + 1, b + 1, b]); } }
+        return new([.. points], [.. order]);
+    }
+    /// <summary>Its light comes from high behind the runner and throws his shadow on the floor before him. It is long while the thing is far, and creeps back under his feet as it gets closer.</summary>
+    private static void Shadow(Scene scene, World world, in Sight sight, Vector3 rim, Vector3 way)
+    {
+        var hero = world.Hero; var from = rim + way * 2.2f + new Vector3(0, 1.75f, 0); var chest = hero.Feet + way * 2 + new Vector3(0, .5f, 0); var to = chest - from; float far = to.Length(); if (far < 1.2f || Vector3.Dot(to, way) < 0) return;
+        sight.Lights.Add(LocalLight.Spot(from, new Vector3(.42f, .78f, .36f) * (18 + 3.0f * far * far) * Math.Clamp((24 - far) / 8, 0, 1), 60, Vector3.Normalize(to), .35f, .95f) with { Shadows = true, Scatter = .05f, Specular = .06f });
+        // A running man, in seven pieces that only the light sees.
+        float yaw = (float)hero.Yaw; var (sin, cos) = MathF.SinCos(yaw); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin), feet = sight.Eye with { Y = hero.Feet.Y }; float high = sight.Eye.Y - hero.Feet.Y, bend = Math.Clamp(high / 1.66f, .35f, 1), swing = MathF.Sin(hero.Feel.Stride * MathF.PI) * MathF.Min(1, hero.Speed / 3.5f); var parts = new List<Instance>();
+        void Bone(Vector3 a, Vector3 b, float wide, float deep) { var along = b - a; float length = along.Length(); along /= length; var x = Vector3.Normalize(right - along * Vector3.Dot(right, along)); var z = Vector3.Cross(x, along); var m = (a + b) / 2; float h = length * .5f + wide * .4f; parts.Add(new(new(x.X * wide, x.Y * wide, x.Z * wide, 0, along.X * h, along.Y * h, along.Z * h, 0, z.X * deep, z.Y * deep, z.Z * deep, 0, m.X, m.Y, m.Z, 1), Vector4.One)); }
+        // He himself sees through his own eyes, so he stands a little behind them.
+        feet -= ahead * .12f; var hip = feet + new Vector3(0, .92f * bend, 0); var neck = feet + new Vector3(0, 1.48f * bend, 0) + ahead * .06f; Bone(hip, neck, .24f, .17f); Bone(neck + new Vector3(0, .10f, 0), neck + new Vector3(0, .24f, 0), .115f, .125f);
+        foreach (int side in (int[])[-1, 1])
+        {
+            float s = swing * side; var top = hip + right * side * .10f; var knee = top + ahead * (.30f * s + .10f) - new Vector3(0, .42f * bend, 0); var foot = knee + ahead * (.18f * s - .20f * (1 - s)) - new Vector3(0, .42f * bend * (.65f + .35f * MathF.Abs(s)), 0); Bone(top, knee, .095f, .095f); Bone(knee, foot, .07f, .07f);
+            var shoulder = neck + right * side * .24f - new Vector3(0, .08f, 0); var elbow = shoulder + right * side * .08f - ahead * (.24f * s) - new Vector3(0, .24f, 0); Bone(shoulder, elbow, .065f, .065f); Bone(elbow, elbow + ahead * .24f + new Vector3(0, .06f, 0), .055f, .055f);
+        }
+        scene.Batches.Add(new(Limb, [.. parts]) { Passes = RenderPass.Shadow, Id = "runner-shadow" });
+    }
+
     /// <summary>A point of its back, some metres behind the front.</summary>
     private Vector3 Back(Vector3 front, float far, Vector3 way)
     {
@@ -108,7 +133,7 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
         var front = Vector3.Lerp(_was, Feet, sight.Blend); var ahead = Direction(Yaw, 0); var tail = Scale(ahead, -1); float flow = _flowBefore + (_flow - _flowBefore) * sight.Blend;
         _flesh.Flow = flow; _flesh.Look = new(Eyes, 1); _flesh.Pain = new(_pain, _burst); _flesh.Gaze = new(_gaze, Foe ? .95f : .3f); _flesh.Begin();
         float went = _wentBefore + (_went - _wentBefore) * sight.Blend; var (rim, way) = _flesh.Pose(d => d < 0 ? Back(front, -d, tail) : Ahead(front, d, ahead), went, Speed, sight.Seconds, Long, Foe ? Gap - 1.2f : 3);
-        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light);
+        _flesh.Draw(scene, Id); foreach (var light in _flesh.Glows(rim, way)) sight.Lights.Add(light); if (Foe && _trail.Count > 0 && Gap < 24) Shadow(scene, world, sight, rim, way);
     }
 }
 

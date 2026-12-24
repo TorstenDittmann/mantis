@@ -30,7 +30,7 @@ void surface(inout Surface s, SurfaceInput i) {
     else if (t < 3.5) { dark = vec3(.030, .038, .026); light = vec3(.128, .142, .094); grain = 4.2; rough = .50; through = vec3(.10, .22, .08); }     // The greenish foot
     else if (t < 4.5) { dark = vec3(.075, .016, .012); light = vec3(.235, .068, .046); grain = 9.; deep = .6; rough = .36; through = vec3(.45, .07, .04); }  // Reddish tubes
     else if (t < 5.5) { dark = vec3(.050, .052, .052); light = vec3(.150, .145, .132); grain = 5.; deep = .75; rough = .52; }    // Sails
-    else if (t < 7.5) { dark = vec3(.080, .050, .026); light = vec3(.250, .180, .095); grain = 20.; deep = .4; rough = .34; through = vec3(.35, .14, .05); }  // Lids
+    else if (t < 7.5) { dark = vec3(.080, .050, .026); light = vec3(.250, .180, .095); grain = 20.; deep = .4; rough = .34; through = vec3(.35, .14, .05); dark = mix(dark, vec3(.055, .008, .008), worn); light = mix(light, vec3(.20, .035, .028), worn); rough = mix(rough, .13, worn); }  // Lids, and w is their raw wet rim
     else if (t < 8.5) { dark = vec3(.060, .004, .004); light = vec3(.300, .035, .028); grain = 20.; deep = .3; rough = .22; if (worn > .5) { dark = light = vec3(.62, .58, .48); deep = 0.; } }  // The inside of a mouth, and its teeth
     else { float slit = smoothstep(.15, .6, worn); dark = mix(vec3(.050, .049, .044), vec3(.012, .003, .003), slit); light = mix(vec3(.200, .190, .166), vec3(.050, .012, .010), slit); grain = 6.; rough = mix(.5, .25, slit); }   // The neck, and w is a gill
     // ---- Real leather at two sizes, drawn along the limb
@@ -47,6 +47,15 @@ void surface(inout Surface s, SurfaceInput i) {
         // Veins branch through a sail from its rods, and light shines through between them.
         float across = min(worn, 1. - worn), v1 = folds2(vec2(uv.x * 26. + 2. * noise2(uv * 9.), uv.y * 4.)), v2 = folds2(uv * vec2(44., 26.) + 9.); float vein = max(1. - smoothstep(.0, .16, v1), .6 * (1. - smoothstep(0., .14, v2))); vein = max(vein, 1. - smoothstep(0., .07, across));
         c = mix(c, vec3(.030, .020, .018), vein * .55); high += .25 * vein; through = vec3(.42, .22, .12) * (1. - .8 * vein) * (.5 + .5 * d2.r); deep = .75;
+    }
+    if (t > 1.5 && t < 2.5) {
+        // The star: ochre and olive in patches, raw at the edge, with a net of veins that starts in the middle of each point and gets finer outward.
+        float side = abs(fract(uv.x / .9 * 5. + .5) - .5) * 2., out_ = clamp(uv.y / .45 / .54, 0., 2.); vec2 net = vec2(uv.x * (30. - 10. * min(out_, 1.)), uv.y * 15.) + 1.1 * vec2(noise2(uv * 23.), noise2(uv * 23. + 7.));
+        float thick = 1. - smoothstep(.0, .17, folds2(net)), hair = 1. - smoothstep(.0, .20, folds2(net * 2.9 + 4.)), stem = exp(-pow((side + .10 * (noise2(uv * 31.) - .5)) / (.050 * (1.25 - .5 * min(out_, 1.))), 2.)) * smoothstep(.15, .4, out_); float vein = clamp(max(max(stem, thick * .85), hair * .45 * smoothstep(.3, .9, out_)), 0., 1.) * (1. - worn);
+        c = mix(c, c * vec3(.58, .72, .55), smoothstep(.42, .66, cloud2(uv * 13. + 2.)) * .8); c = mix(c, c * vec3(1.25, .74, .48), smoothstep(.45, .7, cloud2(uv * 8. + 17.)) * .75); c = mix(c, vec3(.17, .055, .036) * (.6 + .7 * high), smoothstep(.45, 1., thin) * .55);
+        c = mix(c, vec3(.075, .022, .030), vein * .62); high += .3 * vein; rough -= .08 * vein; through = vec3(.62, .20, .07) * (1. - .85 * vein) * (.55 + .6 * d2.r); deep = .75;
+        // Small warts stand on it, each with a pale head.
+        vec2 cell = floor(uv * 150.), at = fract(uv * 150.) - .5 - .5 * (vec2(hash21(cell), hash21(cell + 9.)) - .5); float wart = (1. - smoothstep(.10, .26, length(at))) * step(.62, hash21(cell + 31.)) * (1. - thin); c += wart * vec3(.10, .085, .050);
     }
     // Slime gathers in the depth and runs down from there in streaks. It is darker, and it shines.
     float wet = clamp(i.instance.y, 0., 1.), film = 0.; if (wet > 0.) { film = clamp(wet * (.25 + 1.3 * smoothstep(.62, .42, d1.r) + .9 * smoothstep(.45, .70, cloud2(q * vec2(17., 2.6) + 3.)) + .8 * hollow - .3), 0., 1.); rough = mix(rough, .20, film); c *= 1. - .38 * film; }
@@ -68,6 +77,11 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // ---- Frost settles on what looks up, and in the pores
     float ice = clamp(i.instance.x, 0., 1.); if (ice > 0.) { float lies = smoothstep(1.16 - ice * .55, 1.42 - ice * .55, .55 * fine + .38 * (n.y * .5 + .5) + .30 * d1.r + .25 * broad); c = mix(c, vec3(.52, .58, .63) * (.7 + .5 * d1.r), lies * .85); rough = mix(rough, .62, lies); through *= 1. - lies; }
+    // ---- Snow: it sticks where the wind drives it, on what looks up and in the furrows. w holds how much, above 1.
+    float caught = clamp(i.instance.w - 1., 0., 1.); if (caught > 0. && t < 5.5) {
+        vec3 face = normalize(i.normal); if (dot(face, i.view) < 0.) face = -face; float wind = dot(face.xz, -breeze.xy), grain_ = noise2(q * 210.), at = .10 * step(1.5, t) * step(t, 2.5) + .62 * clamp(face.y, 0., 1.) + .42 * clamp(wind, 0., 1.) + .42 * hollow + .34 * (broad - .5) + .22 * (fine - .5) + .16 * (grain_ - .5), cover = smoothstep(1.02 - .80 * caught, 1.14 - .80 * caught, at);
+        c = mix(c, vec3(.80, .84, .89) * (.90 + .12 * grain_), cover * .95); rough = mix(rough, .88, cover); n = normalize(mix(n, face, cover * .7)); through *= 1. - cover; hollow *= 1. - cover;
+    }
     s.baseColor = c; s.normal = n; s.roughness = clamp(rough, .12, .95); s.metallic = 0.; s.occlusion = mix(.25, 1., open) * (1. - .35 * hollow); s.specular = mix(1., .45, hollow);
     s.translucency = through * thin; s.scatter = t < .5 ? vec3(.06, .05, .04) : t > 4.5 && t < 5.5 ? vec3(.05) : vec3(.34, .17, .10);
 }

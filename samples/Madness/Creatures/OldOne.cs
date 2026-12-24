@@ -43,19 +43,21 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
 
     // ---- How it looks
 
-    private readonly ElderMotion _motion = new(Seed(id)); private SkinPose? _near, _far; private float _frost = -1;
+    private readonly ElderMotion _motion = new(Seed(id)); private SkinPose? _near, _far; private float _frost = -1, _snow;
     private static int Seed(string id) { int h = 17; foreach (char c in id) h = (h * 31 + c) % 9973; return h; }
 
     private void Move(World world)
     {
         if (Frost < 0) Frost = Doing is "frozen" or "lying" ? .75f : 0; _frost = _frost < 0 ? Frost : _frost + (Frost - _frost) * .01f; var eye = world.Hero.Eye; Vector3? watch = Watch ?? (Length(eye - Head) < 30 ? eye : null);
+        // A storm covers it in a minute or two, sooner on a body that lies still. Under a roof the snow melts slowly.
+        float falls = MathF.Max(world.Air.Snow, world.Air.Drift * .4f) * (1 - MathF.Max(world.Air.Deep, world.Level.Room(Head)?.Shelter ?? 0)), full = MathF.Min(.85f, falls * (Dead ? 1.3f : .75f)); _snow = Since < 2 && _snow == 0 ? full * .7f : _snow + (full - _snow) * (full > _snow ? .0012f : .0004f);
         for (int s = 0; s < 5; s++)
         {
             float arm = Harms.GetValueOrDefault($"arm{s}") >= ArmLife ? .16f : 1, sees = Harms.GetValueOrDefault($"eye{s}") > 0 ? 0 : 1; if (arm < _motion.ArmLeft[s]) _wounds[_wound++ % 4] = Mark(new(1 - s / 5f - MathF.Floor(1 - s / 5f), Elderly.Belt - Elderly.Low - .05f)); _motion.ArmLeft[s] = arm; _motion.EyeLeft[s] += (sees - _motion.EyeLeft[s]) * .3f;
         }
         _motion.Tick(new(Feet, (float)Turned, Now, Foe && !Dead ? world.Tick - Fight.Clock : Since, Foe && !Dead ? Fight.Phase : "none", Foe && !Dead ? Fight.Share : 0, Foe && Fight.Phase != "none" ? Fight.Reach : Target, watch, Foe, Dead), at => world.Level.Floor(at, 1.0f, 1.6f));
     }
-    public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Shove(hit.Way, Math.Min(1.2f, .25f + hit.Harm * .5f)); if (felt > 0 && hit.Kind is not ("burn" or "blast" or "disturb") && hit.Part is "body" or "head" or "wing") _wounds[_wound++ % 4] = Mark(_motion.Rest(hit.At)); return felt; }
+    public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _snow *= .75f; _motion.Shove(hit.Way, Math.Min(1.2f, .25f + hit.Harm * .5f)); if (felt > 0 && hit.Kind is not ("burn" or "blast" or "disturb") && hit.Part is "body" or "head" or "wing") _wounds[_wound++ % 4] = Mark(_motion.Rest(hit.At)); return felt; }
     // The last four holes in its hide, each packed into one number: 1 to 255 around it, and the height behind the point.
     private readonly float[] _wounds = new float[4]; private int _wound;
     private static float Mark(Vector2 at) => 1 + MathF.Floor(at.X * 254) + Math.Clamp(at.Y / 2, .01f, .98f);
@@ -64,6 +66,6 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     {
         var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, sight.Blend); if (_motion.Bones[0].Name == null) return; float far = Vector3.Distance(at, sight.Eye); if (far > 900) return;
         bool near = far < 11; var pose = near ? _near ??= ElderLook.Near.CreatePose(SkinningMode.Gpu) : _far ??= ElderLook.Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, sight.Blend); int first = scene.Batches.Count; Vector4[] data = [new(_wounds[0], _wounds[1], _wounds[2], _wounds[3])];
-        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id, Data = data };
+        pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, sight.Blend)) * Matrix4x4.CreateTranslation(at), new(Math.Max(0, _frost), Math.Clamp(.65f - _frost, 0, 1), _motion.Glow, 1 + _snow)); for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = Id, Data = data };
     }
 }

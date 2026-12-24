@@ -6,6 +6,8 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 middle = i.eye + gaze.xyz * size * .42, rel = fract(i.local + (gone - middle) / size) - .5, at = middle + rel * size;
     vec3 to = i.eye - at; float far = max(length(to), 1e-3); vec3 view = to / far, go = vec3(gust.x, -carry.w * pace, gust.z); vec3 along = go - view * dot(go, view); float speed = length(along); along = speed > 1e-3 ? along / speed : vec3(0., 1., 0.);
     float real = mix(.0024, .0070, i.color.x * i.color.x) * i.instance.x, wide = max(real, far * .00062), streak = speed * .0046;
-    float seen = pow(real / wide, 1.35) * wide / (wide + streak * .22) * smoothstep(.30, .9, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
-    float keep = step(i.color.z, gust.w); v.position = at + (cross(view, along) * i.uv.x * wide + along * i.uv.y * (wide + streak)) * keep; v.normal = view; v.color = vec4(seen * keep, mote.x, 0., 1.);
+    float seen = pow(real / wide, 1.35) * wide / (wide + streak * mix(.22, .11, gust.w)) * smoothstep(.30, .9, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
+    // Straight into the wind only a third of them is left, or it would look like a flight through stars.
+    float axis = abs(dot(view, normalize(vec3(gust.x, 0., gust.z) + vec3(1e-4)))), some = gust.w * mix(1., .30, smoothstep(.62, .94, axis) * smoothstep(8., 20., length(gust.xz)));
+    float keep = step(i.color.z, some); seen *= clamp((some - i.color.z) * 14., 0., 1.); v.position = at + (cross(view, along) * i.uv.x * wide + along * i.uv.y * (wide + streak)) * keep; v.normal = view; v.color = vec4(seen * keep, mote.x, 0., 1.);
 }
