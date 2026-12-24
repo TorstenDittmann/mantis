@@ -105,11 +105,11 @@ internal sealed class MillersDaughter : Hunt
         ("gift", 4.2f, 9.3f, "Look at the stone with the offerings", "Cucumbers, cut through by a beak in one bite. Nobody touched the fish. An otter would have taken the fish."),
         ("wheel", 14.2f, 9.2f, "Look at the tally on the wheel post", "The wheel ground forty bags in July. In July the stream was dry. Under it, scratched out again: a promise, and the word “daughter”.")
     ];
-    private static readonly (string Id, string Name, string Book)[] Names =
+    private static readonly (string Id, string Name, string Called, string Book)[] Names =
     [
-        ("kappa", "Kappa", "Kappa, the child of the river. It carries its strength as water in its head and is very polite."),
-        ("kawauso", "Kawauso", "Kawauso, the river otter. It walks upright under a straw hat, begs at doors and steals fish."),
-        ("suiko", "Suiko", "Suiko, the water tiger. Arrows break on its scales. It never shows more than its knees, and it greets nobody.")
+        ("kappa", "Kappa", "the child of the river", "It carries its strength as water in its head and is very polite."),
+        ("kawauso", "Kawauso", "the river otter", "It walks upright under a straw hat, begs at doors and steals fish."),
+        ("suiko", "Suiko", "the water tiger", "Arrows break on its scales. It never shows more than its knees, and it greets nobody.")
     ];
 
     public override IEnumerable<Handle> Handles(ProjectGame w)
@@ -119,12 +119,15 @@ internal sealed class MillersDaughter : Hunt
         if (w.Fact("hunt.mill") != "signs") yield break; var m = MillPond.Middle;
         foreach (var c in Clues) if (w.Fact("mill.sign." + c.Id) == "") yield return new("mill." + c.Id, Ground.On(m + new Vector3(c.X, 0, c.Z), .5f), c.Look, g => { g.Facts["mill.sign." + c.Id] = "1"; g.Tell(c.Text, 420); g.Cue("brush", g.Hunter.Eyes, .4f); }) { Reach = 2.6f };
         // Three strips of paper hang at the door. One of them can be taken along.
-        for (int i = 0; i < Names.Length; i++) { var name = Names[i]; if (w.Fact("mill.name") != name.Id) yield return new("mill.name." + name.Id, Strip(i), "Take the paper: " + name.Name, g => { g.Facts["mill.name"] = name.Id; g.Tell(name.Book, 420); g.Cue("paper", g.Hunter.Eyes, .8f); }); }
+        for (int i = 0; i < Names.Length; i++) { var name = Names[i]; if (w.Fact("mill.name") != name.Id) yield return new("mill.name." + name.Id, Strip(i), "Take the paper: " + name.Name, g => { g.Facts["mill.name"] = name.Id; g.Tell($"{name.Name}, {name.Called}. {name.Book}", 420); g.Cue("paper", g.Hunter.Eyes, .8f); }); }
         yield return new("mill.wait", Seat, "Sit down and wait for the dusk", g => { g.Facts["mill.dusk"] = "1"; g.Cue("wood", g.Hunter.Feet, .4f); }) { Reach = 2.6f };
     }
     private static Vector3 Strip(int i) => Ground.On(Isle.Of("mill").At + new Vector3(4.4f, 0, 3.2f + i * .75f), 1.35f);
     private static Vector3 Door => Ground.On(Isle.Of("mill").At + new Vector3(6.8f, 0, 2.2f), 1.4f);
     private static Vector3 Seat => Ground.On(MillPond.Middle + new Vector3(10.6f, 0, 6.6f), .4f);
+
+    /// <summary>The scroll shows what one has found. The names themselves hang at the door of the mill.</summary>
+    public override Tale.Riddle? Riddle(ProjectGame w) => w.Fact("hunt.mill") is "asked" or "" ? null : new([.. Clues.Where(c => w.Fact("mill.sign." + c.Id) != "").Select(c => c.Text)], [.. Names.Select(n => (n.Name, n.Called, n.Book))], Array.FindIndex(Names, n => n.Id == w.Fact("mill.name")), w.Fact("mill.name") == "" ? "The papers hang at the door of the mill." : "One paper, one name.", _ => { });
 
     private static bool Right_(ProjectGame w) => w.Fact("mill.name") == "kappa";
 

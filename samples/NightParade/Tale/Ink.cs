@@ -184,6 +184,13 @@ internal static class Strokes
         float x = MathF.Abs(u * 2 - 1), y = MathF.Abs(v * 2 - 1), rough = (Noise(u * 11, v * 11, 21) - .5f) * .10f, edge = MathF.Pow(MathF.Pow(x, 7) + MathF.Pow(y, 7), 1 / 7f) + rough;
         return Step(1, .90f, edge) * (1 - .55f * Step(.78f, .95f, Noise(u * 17, v * 17, 22)));
     });
+    /// <summary>A circle in one pull. It begins wet, and it does not quite close.</summary>
+    public static readonly UiTexture Ring = Paint(192, 192, (u, v) =>
+    {
+        float x = u * 2 - 1, y = v * 2 - 1, far = MathF.Sqrt(x * x + y * y), turn = (MathF.Atan2(y, x) / MathF.Tau + 1.32f) % 1, wide = .085f * (.55f + .45f * MathF.Sin(turn * 5.2f + .4f)) * Step(1, .90f, turn) * Step(0, .02f, turn) + .012f, at = .82f + .05f * turn + .02f * MathF.Sin(turn * 9);
+        return Step(wide + .022f, wide - .022f, MathF.Abs(far - at)) * (1 - .75f * Step(.45f, .7f, Noise(turn * 26, (far - at) * 60, 71)) * Step(.35f, .95f, turn)) * Step(.985f, .94f, turn);
+    });
+    public static readonly UiTexture Dot = Paint(32, 32, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(.92f, .66f, MathF.Sqrt(x * x + y * y) + .22f * (Noise(u * 4, v * 4, 81) - .5f)); });
     public static readonly UiTexture Soft = Paint(96, 48, (u, v) => { float x = u * 2 - 1, y = v * 2 - 1; return Step(1, 0, MathF.Sqrt(x * x + y * y)); });
     /// <summary>What closes in from the edges when one is hurt.</summary>
     public static readonly UiTexture Edge = Paint(256, 144, (u, v) =>

@@ -262,7 +262,7 @@ public sealed partial class ProjectGame : MenuGame
         }
         if (Has(Reload | Inventory))
         {
-            if (!Ape.Here) { Reading = true; Focus = Named < 0 ? 0 : Named; Cue("paper", Hunter.Eyes, .8f); }
+            if (!Ape.Here) Unroll();
             else if (Pictures > 0 && Called == 0 && Ape.Mood is not (Mood.Perch or Mood.Climb or Mood.Rest))
             {
                 Called = 1; Pictures--;
@@ -299,23 +299,39 @@ public sealed partial class ProjectGame : MenuGame
         if (sign == Trail.Camp && !Camped)
         {
             Camped = true; Charms = 3; Carried = 2;
-            (Reading, Focus) = (true, 0);
-            Cue("paper", Hunter.Eyes, 1);
+            Unroll();
         }
         if (Chapter == Chapter.Trail) Mark();
     }
 
+    /// <summary>Which leaf of the scroll lies open, and which place on its map is looked at.</summary>
+    internal int Leafed, Spotted;
     private double _leaf;
+    private void Unroll()
+    {
+        (Reading, Focus) = (true, Math.Max(0, Named)); var seen = Leaves.Seen(this); Spotted = Math.Max(0, Array.IndexOf(seen, seen.MinBy(p => Far(p.At, Hunter.Feet))));
+        if (Leaves.Riddle(this) is { } riddle) (Leafed, Focus) = (Leaves.Names, Math.Clamp(riddle.Written, 0, riddle.Names.Length - 1)); else Leafed = Leaves.Map;
+        Cue("paper", Hunter.Eyes, .8f);
+    }
     private void Leaf(PlayerCommand input)
     {
-        int go = input.MoveY > .5 || input.MoveX < -.5 ? -1 : input.MoveY < -.5 || input.MoveX > .5 ? 1 : 0;
-        if (go != 0 && _leaf == 0) { Focus = (Focus + go + Nature.All.Length) % Nature.All.Length; Cue("paper", Hunter.Eyes, .4f); }
+        // Sideways one goes from name to name and then on along the paper. Up and down stays on the same leaf.
+        var riddle = Leaves.Riddle(this); int side = input.MoveX < -.5 ? -1 : input.MoveX > .5 ? 1 : 0, down = input.MoveY > .5 ? -1 : input.MoveY < -.5 ? 1 : 0, go = side != 0 ? side * 2 : down;
+        if (go != 0 && _leaf == 0)
+        {
+            int leaf = Leafed, focus = Focus, spot = Spotted, names = riddle?.Names.Length ?? 0;
+            if (Leafed == Leaves.Names && (side == 0 || Focus + side >= 0 && Focus + side < names)) Focus = (Focus + side + down + names) % Math.Max(1, names);
+            else if (side != 0) Leafed = Math.Clamp(Leafed + side, riddle == null ? Leaves.Map : Leaves.Names, Leaves.Parade);
+            else if (Leafed == Leaves.Map && Leaves.Seen(this).Length is > 0 and var places) Spotted = (Spotted + down + places) % places;
+            if (leaf != Leafed) Cue("paper", Hunter.Eyes, .8f); else if (focus != Focus || spot != Spotted) Cue("paper", Hunter.Eyes, .3f);
+        }
         _leaf = go;
         if ((input.Pressed & (Reload | Inventory | Aim | Crouch)) != 0) { Reading = false; Cue("paper", Hunter.Eyes, .5f); return; }
-        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) == 0) return;
-        if (!Camped) { Tell("No brush yet. Read what it leaves behind.", 120); return; }
-        if (Charms < 3 && Named >= 0) { Tell("The ink is dry."); return; }
-        Named = Focus; Reading = false;
+        if ((input.Pressed & (Interact | Mantis.Game.PlayerButtons.Fire | Jump | Use)) != 0 && Leafed == Leaves.Names && riddle is { Bar: "" }) riddle.Write(Focus);
+    }
+    internal void Write(int name)
+    {
+        Named = name; Reading = false;
         Cue("brush", Hunter.Eyes, .8f);
         if (Chapter == Chapter.Trail) Mark();
     }
@@ -474,6 +490,7 @@ public sealed partial class ProjectGame : MenuGame
             case Verdict.Bound: Pictures++; Ape.Go(Mood.Gone); Cue("bound", Ape.Heart, 1.2f); break;
             case Verdict.Settled: Friends++; Ape.Go(Mood.Stalk); Ape.Goal = new(Valley.Cave.X + 9, 0, Valley.Cave.Z); Ape.Go(Mood.Flee); break;
         }
+        Facts["ape.name"] = Nature.Name;
         Facts["hunt.ape"] = verdict.ToString().ToLowerInvariant();
         Hunt++; Enter(Chapter.Page, false);
         if (Profile.Enabled) Save();
