@@ -1,5 +1,7 @@
 {
   "surfaces": {
+    "hounds_find": { "source": "hounds/find.glsl" },
+    "hounds_mark": { "source": "hounds/mark.glsl" },
     "hounds_skin": { "source": "hounds/skin.glsl" },
     "hounds_fur": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl", "defines": ["SHELL"] },
     "hounds_hair": { "source": "hounds/fur.glsl", "vertex": "hounds/fur.vert.glsl" }
