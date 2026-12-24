@@ -52,9 +52,11 @@ internal static class Weave
     /// <summary>The shape of wind-packed snow: its slope in R and G, its height in B, and loose noise in A.</summary>
     public static Atlas Crust(int size)
     {
-        // Steps with one steep side, as the wind cuts them, and small grains on them.
+        // What the wind cuts, and small grains on it.
         var broad = Fractal(size, 6, 4, 11, .5f); var warp = Fractal(size, 5, 4, 12); var grain = Fractal(size, 48, 4, 13, .7f); var loose = Fractal(size, 9, 6, 14, .62f); var high = new float[size * size]; var pixels = new byte[size * size * 4]; int mask = size - 1;
-        Parallel.For(0, size, y => { for (int x = 0; x < size; x++) { float w = (warp[y * size + x] - .5f) * size * .16f, h = At(broad, size, x + w, y + w * .6f), step = h * 4.0f, k = step - Floor(step); high[y * size + x] = .72f * (Floor(step) + (k < .78f ? k / .78f * .35f : .35f + .65f * Smooth((k - .78f) / .22f))) / 4.0f + .20f * h + .08f * grain[y * size + x]; } });
+        // Short ridges across the wind, which blows along X: a long flat side that it climbs and a steep lee, broken off wherever the patches end.
+        float Ridges(int x, int y, int count, float bend, Func<int, float> patch, float from) { int i = y * size + x; float phase = (float)x / size * count + (warp[i] - .5f) * bend, k = phase - Floor(phase), up = k < .68f ? Smooth(k / .68f) : 1 - Smooth((k - .68f) / .32f); return up * Smooth(Math.Clamp((patch(i) - from) / .16f, 0, 1)); }
+        Parallel.For(0, size, y => { for (int x = 0; x < size; x++) { int i = y * size + x; high[i] = .17f * Ridges(x, y, 4, 2.6f, k => broad[k], .46f) + .07f * Ridges(x, y, 9, 4.2f, k => 1 - loose[k], .42f) + .46f * broad[i] + .10f * warp[i] + .08f * grain[i]; } });
         Parallel.For(0, size, y =>
         {
             for (int x = 0; x < size; x++)
