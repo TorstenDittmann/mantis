@@ -150,7 +150,7 @@ public sealed partial class RigidWorld
         float wet = 0, all = 0;
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
         {
-            var part = _parts[i];
+            var part = _parts[i].Solid;
             all += VolumeOf(part);
             if (Surface(part, buoyancy.Water, out var normal, out float offset, out _)) wet += Below(part, normal, offset, out _);
         }
@@ -180,7 +180,7 @@ public sealed partial class RigidWorld
             bool entered = false, touched = false;
             for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
             {
-                var part = _parts[i];
+                var part = _parts[i].Solid;
                 float whole = VolumeOf(part);
                 all += whole;
                 if (part.Min.Y > highest || !Surface(part, water, out var normal, out float offset, out var sample)) continue;

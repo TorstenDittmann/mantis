@@ -17,10 +17,35 @@ internal sealed class RigidPart
     public Vector3[] Normals = [];
     public float[] Offsets = [];
     public Vector3 Min, Max;
+    // World rotation of a mesh. A capsule keeps the ends of its core in Vertices.
+    public Quaternion Rotation;
     private RigidPart? _probe;
+
+    public bool Round => Shape.Kind is RigidShapeKind.Sphere or RigidShapeKind.Capsule;
+
+    /// <summary>The points that the shape is the hull of, before its radius is added. A mesh has none.</summary>
+    public ReadOnlySpan<Vector3> Points => Shape.Kind == RigidShapeKind.Sphere ? new ReadOnlySpan<Vector3>(in Center) : Vertices;
 
     // A copy for posing the shape along a sweep without disturbing the contact cache.
     public RigidPart Probe => _probe ??= new RigidPart { Shape = Shape, Body = Body, LocalPosition = LocalPosition, LocalRotation = LocalRotation };
+
+    private RigidPart? _solid;
+
+    /// <summary>The shape as a sphere or a hull for code that cuts it, such as buoyancy. A capsule becomes a hull of the same volume.</summary>
+    public RigidPart Solid
+    {
+        get
+        {
+            if (Shape.Kind != RigidShapeKind.Capsule) return this;
+            _solid ??= new RigidPart
+            {
+                Shape = RigidShape.Convex(ConvexHull.Capsule(Shape.HalfLength, Shape.Radius)), Body = Body,
+                LocalPosition = default, LocalRotation = Quaternion.Identity
+            };
+            _solid.Pose(Center, Rotation);
+            return _solid;
+        }
+    }
 
     private RigidPart? _core;
 
@@ -41,6 +66,11 @@ internal sealed class RigidPart
         {
             var r = new Vector3(Shape.Radius);
             Centroid = Center;
+            if (Shape.Kind != RigidShapeKind.Sphere)
+            {
+                PoseLong(Multiply(bodyRotation, LocalRotation), r);
+                return;
+            }
             (Min, Max) = (Center - r, Center + r);
             return;
         }
@@ -71,6 +101,32 @@ internal sealed class RigidPart
         Centroid = Center + Rotate(rotation, hull.Centroid);
         (Min, Max) = (min, max);
     }
+
+    private void PoseLong(Quaternion rotation, Vector3 radius)
+    {
+        Rotation = rotation;
+        if (Shape.Mesh is { } mesh)
+        {
+            (Min, Max) = Box(mesh.Min, mesh.Max, Center, rotation);
+            return;
+        }
+        if (Vertices.Length == 0) Vertices = new Vector3[2];
+        var half = Rotate(rotation, new(0, Shape.HalfLength, 0));
+        (Vertices[0], Vertices[1]) = (Center - half, Center + half);
+        (Min, Max) = (Vector3.Min(Vertices[0], Vertices[1]) - radius, Vector3.Max(Vertices[0], Vertices[1]) + radius);
+    }
+
+    /// <summary>The box around a box that is turned and then moved.</summary>
+    public static (Vector3 Min, Vector3 Max) Box(Vector3 min, Vector3 max, Vector3 position, Quaternion rotation)
+    {
+        Vector3 low = new(float.PositiveInfinity), high = new(float.NegativeInfinity);
+        for (int i = 0; i < 8; i++)
+        {
+            var corner = position + Rotate(rotation, new((i & 1) == 0 ? min.X : max.X, (i & 2) == 0 ? min.Y : max.Y, (i & 4) == 0 ? min.Z : max.Z));
+            (low, high) = (Vector3.Min(low, corner), Vector3.Max(high, corner));
+        }
+        return (low, high);
+    }
 }
 
 // A contact point in world space. Separation is negative when the shapes overlap.
@@ -87,6 +143,7 @@ internal static class RigidCollision
     public static int Collide(RigidPart a, RigidPart b, float margin, Span<ManifoldPoint> points, out Vector3 normal)
     {
         normal = default;
+        if (a.Shape.Kind == RigidShapeKind.Capsule || b.Shape.Kind == RigidShapeKind.Capsule) return CapsuleCollision.Collide(a, b, margin, points, out normal);
         if (a.Shape.Hull is null && b.Shape.Hull is null) return Spheres(a, b, margin, points, out normal);
         if (a.Shape.Hull is null)
         {
@@ -102,6 +159,9 @@ internal static class RigidCollision
     /// <paramref name="enough"/> returns at once, without a search for a better one.</summary>
     public static float Separation(RigidPart a, RigidPart b, float enough)
     {
+        if (a.Shape.Kind == RigidShapeKind.Mesh) return MeshCollision.Separation(b, a, enough);
+        if (b.Shape.Kind == RigidShapeKind.Mesh) return MeshCollision.Separation(a, b, enough);
+        if (a.Shape.Kind == RigidShapeKind.Capsule || b.Shape.Kind == RigidShapeKind.Capsule) return CapsuleCollision.Separation(a, b);
         if (a.Shape.Hull is null && b.Shape.Hull is null)
             return Length(b.Center - a.Center) - a.Shape.Radius - b.Shape.Radius;
         if (a.Shape.Hull is null) return SphereHullDistance(a, b, enough, out _, out _);

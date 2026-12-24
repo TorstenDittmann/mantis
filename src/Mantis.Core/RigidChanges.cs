@@ -32,6 +32,8 @@ public sealed partial class RigidWorld
         if (!Enum.IsDefined(motion)) throw new ArgumentOutOfRangeException(nameof(motion));
         if (b.Motion == motion) return;
         if (b.Terrain is not null) throw new InvalidOperationException("Terrain cannot move.");
+        if (b.Meshed) throw new InvalidOperationException("A triangle mesh stays static.");
+        if (b.Trigger && motion == RigidMotion.Dynamic) throw new InvalidOperationException("A trigger cannot be dynamic.");
         SetMass(ref b, motion);
         if (motion == RigidMotion.Static) b.Velocity = b.AngularVelocity = Vector3.Zero;
         Wake(ref b);
@@ -63,6 +65,8 @@ public sealed partial class RigidWorld
         // The slot may get a new body before the next step.
         if (_forced.Remove(id)) (b.Forced, b.Force, b.Torque) = (false, Vector3.Zero, Vector3.Zero);
         if (b.Terrain is not null) _groundSeen = -1;
+        LeaveTriggers(id);
+        _treeBuilt = false;
         _removedBodies++;
         int first = b.FirstPart, end = first + b.PartCount;
         _order.RemoveAll(part => part >= first && part < end);
@@ -125,6 +129,7 @@ public sealed partial class RigidWorld
     private void HideParts(int id)
     {
         var b = _bodies[id];
+        _treeFits = false;
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
         {
             _parts[i].Min = new(float.PositiveInfinity);
@@ -136,6 +141,7 @@ public sealed partial class RigidWorld
     private void ListParts()
     {
         _order.Clear();
+        _treeBuilt = false;
         _removedBodies = _removedJoints = 0;
         for (int i = 0; i < _bodies.Count; i++)
         {

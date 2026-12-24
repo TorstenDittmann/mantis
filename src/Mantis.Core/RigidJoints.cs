@@ -14,7 +14,13 @@ public enum RigidJointKind
     /// <summary>Holds one point together. The bodies swing within a cone and twist within limits.</summary>
     Ball,
     /// <summary>Lets a wheel spin about its axle and slide along a sprung suspension axis that it can steer about.</summary>
-    Wheel
+    Wheel,
+    /// <summary>Lets one body slide along an axis of the other without turning, like a drawer or a lift.</summary>
+    Slider,
+    /// <summary>Holds two bodies together as if they were one, until it breaks.</summary>
+    Weld,
+    /// <summary>Pulls a body toward a pose in the frame of another one with a limited force and torque.</summary>
+    Motor
 }
 
 /// <summary>
@@ -23,7 +29,8 @@ public enum RigidJointKind
 /// far a rope or spring exceeds its length limits. AngularDrift is the hinge's axis misalignment
 /// or limit overshoot in radians, whichever is larger. A ball joint's Angle is its swing from the middle of its
 /// cone, its Axis is body B's axis, and AngularDrift is how far it exceeds its limits. A wheel's Angle is its steering, its Axis is the axle and its Length
-/// is the suspension travel. A broken joint reports its error but holds nothing.
+/// is the suspension travel. A slider's Length is its position along the Axis. A motor's Length is how far it is from its target,
+/// which does not count as drift. A broken joint reports its error but holds nothing.
 /// Reseating means that a repaired joint is still pulling its bodies together.
 /// </summary>
 public readonly record struct RigidJointState(
@@ -140,6 +147,7 @@ public sealed partial class RigidWorld
         }
         else if (j.Kind == RigidJointKind.Ball) return BallState(j, a, b, pa, pb, length);
         else if (j.Kind == RigidJointKind.Wheel) return WheelJointState(j, a, b, pa, pb);
+        else if (j.Kind is RigidJointKind.Slider or RigidJointKind.Weld or RigidJointKind.Motor) return HeldState(j, a, b, pa, pb);
         else drift = MathF.Max(0, MathF.Max(j.Lower - length, length - j.Upper));
         return new(j.Kind, j.A, j.B, pa, pb, axis, angle, length, j.Force, j.Torque, drift, turn, j.BrokenTick >= 0, j.BrokenTick, j.Reseating);
     }
@@ -243,7 +251,8 @@ public sealed partial class RigidWorld
 
     private static ulong PairKey(int a, int b) => a < b ? (ulong)(uint)a << 32 | (uint)b : (ulong)(uint)b << 32 | (uint)a;
 
-    private bool Linked(int a, int b) => _linked.Count > 0 && _linked.Contains(PairKey(a, b));
+    // Whether two bodies never touch: by a joint, by Ignore or by their layers.
+    private bool Linked(int a, int b) => _linked.Count > 0 && _linked.Contains(PairKey(a, b)) || _layered && !LayersMeet(Get(a).Layer, Get(b).Layer);
 
     // A teleported static or kinematic body moves its joints, so whatever hangs from it must wake.
     private void WakeJoined(int id)
@@ -264,9 +273,10 @@ public sealed partial class RigidWorld
             ref readonly var b = ref bodies[j.B];
             j.Active = j.BrokenTick < 0 && !a.Disabled && !b.Disabled && (a.Motion == RigidMotion.Dynamic && a.Solving || b.Motion == RigidMotion.Dynamic && b.Solving);
             j.LinearSum = j.AngularSum = default;
+            j.Before = j.Angle;
             if (j.Kind != RigidJointKind.Wheel || !j.Active) continue;
             bodies[j.A].Wheeled = bodies[j.B].Wheeled = true;
-            bodies[j.B].Rolling = b.PartCount == 1 && _parts[b.FirstPart].Shape.Hull is null;
+            bodies[j.B].Rolling = b.PartCount == 1 && _parts[b.FirstPart].Shape.Kind == RigidShapeKind.Sphere;
         }
     }
 
@@ -286,6 +296,8 @@ public sealed partial class RigidWorld
             if (!j.Active) continue;
             j.Force = Length(j.LinearSum) / seconds;
             j.Torque = Length(j.AngularSum) / seconds;
+            // A slow motor would fall asleep on its way. One that is held up may.
+            if (j.Motor && j.MotorSpeed != 0 && MathF.Abs(j.Angle - j.Before) > .1f * MathF.Abs(j.MotorSpeed) * seconds) Get(j.A).SleepTime = Get(j.B).SleepTime = 0;
             if (j.Reseating)
             {
                 // Bodies dragged over the floor load the joint far beyond what it carries in place.
@@ -354,6 +366,7 @@ public sealed partial class RigidWorld
             Apply(ref a, ref b, ra, rb, j.PointImpulse);
         }
         else if (j.Kind == RigidJointKind.Wheel) WarmStartWheel(ref j, ref a, ref b, ra, rb);
+        else if (j.Kind is RigidJointKind.Slider or RigidJointKind.Weld or RigidJointKind.Motor) WarmStartHeld(ref j, ref a, ref b, ra, rb);
         else
         {
             var d = b.Center - a.Center + (rb - ra);
@@ -394,6 +407,9 @@ public sealed partial class RigidWorld
         if (j.Kind == RigidJointKind.Hinge) SolveHinge(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
         else if (j.Kind == RigidJointKind.Ball) SolveBall(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
         else if (j.Kind == RigidJointKind.Wheel) SolveWheel(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
+        else if (j.Kind == RigidJointKind.Slider) SolveSlider(ref j, ref a, ref b, ra, rb, d, h, inverseH, useBias, soft);
+        else if (j.Kind == RigidJointKind.Weld) SolveWeld(ref j, ref a, ref b, ra, rb, d, useBias, soft);
+        else if (j.Kind == RigidJointKind.Motor) SolveMotor(ref j, ref a, ref b, ra, rb, d, h, useBias);
         else
         {
             float length = Length(d);
@@ -443,8 +459,8 @@ public sealed partial class RigidWorld
             float error = HingeAngle(j, a, b, axis, j.Angle) - j.DriveAngle, limit = j.DriveTorque * h;
             var drive = Softness.Make(j.DriveHertz, j.DriveDamping, h);
             float speed = Dot(axis, b.AngularVelocity - a.AngularVelocity);
-            float total = j.DriveImpulse.X - axialMass * drive.MassScale * (speed + drive.BiasRate * error) -
-                drive.ImpulseScale * j.DriveImpulse.X;
+            float total = j.Motor ? j.DriveImpulse.X - axialMass * (speed - j.MotorSpeed)
+                : j.DriveImpulse.X - axialMass * drive.MassScale * (speed + drive.BiasRate * error) - drive.ImpulseScale * j.DriveImpulse.X;
             total = MathF.Max(-limit, MathF.Min(limit, total));
             ApplyAxial(ref j, ref a, ref b, ra, rb, axis, hold, total - j.DriveImpulse.X);
             j.DriveImpulse.X = total;
@@ -524,6 +540,8 @@ public sealed partial class RigidWorld
         public float Lower, Upper, RestLength, Hertz, DampingRatio, Friction, BreakForce, BreakTorque;
         // A removed joint also counts as broken.
         public bool Collide, Active, Reseating, Removed;
+        // DriveTorque works toward MotorSpeed instead of a pose. It is a force on a slider.
+        public bool Motor;
         public long BrokenTick;
         public Vector3 PointImpulse, AngularImpulse, LinearSum, AngularSum;
         // A drive pulls body B toward a rotation in body A's frame, or a hinge toward an angle.
@@ -539,5 +557,7 @@ public sealed partial class RigidWorld
         // travel limits are Lower and Upper and its brake is Friction. The motor torque is DriveTorque.
         public float Stiffness, Damping, Preload, MotorSpeed;
         public float SpringImpulse, LowerImpulse, UpperImpulse, FrictionImpulse, Angle, Force, Torque;
+        // A motor joint's largest force. A slider's position is Angle, and its value before the tick is Before.
+        public float MaxForce, Before;
     }
 }
