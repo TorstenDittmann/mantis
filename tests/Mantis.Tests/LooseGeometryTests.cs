@@ -62,6 +62,8 @@ public class LooseGeometryTests
                 Assert.Equal(terrain.Sample(32, (int)z), vertex.Position.Y);
             }
         Assert.True(edges > 30);
+        // The triangles between those vertices are folded flat for as long as the tile beyond is a coarse one. That is no mistake.
+        Assert.DoesNotContain(GeometryAudit.Inspect(scene, 800, 800).Issues, i => i.Code == "degenerateTriangle");
     }
 
     [Fact]
