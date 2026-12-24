@@ -32,6 +32,8 @@ internal sealed class Journey
     public const int Lift = 24; private int _shut = -1;
     /// <summary>How far the notebook is before the eyes in the middle of play, from 0 to 1.</summary>
     public float Held(float blend) => Phase == Phase.Book ? Math.Clamp((Age - 1 + blend) / Lift, 0, 1) : Phase == Phase.Play && _shut >= 0 ? Math.Clamp(1 - (Age - 1 + blend) / Lift, 0, 1) : 0;
+    /// <summary>The loose paper that is read instead of the notebook, see <see cref="Papers"/>.</summary>
+    public string? Reading { get; private set; }
     private const PlayerButtons Yes = PlayerButtons.Interact | PlayerButtons.Jump | PlayerButtons.Fire;
 
     /// <param name="stage">A chapter and maybe a beat to begin in, as for MAD_STAGE.</param>
@@ -111,12 +113,17 @@ internal sealed class Journey
                 if (!Notes.Whole) Notes.Finish(); else if (world.Level.Ready) { Go(Phase.Play); Arrived = true; Hints.Reset(); }
                 break;
             case Phase.Play:
-                if ((command.Pressed & (PlayerButtons.Pause | PlayerButtons.Inventory)) != 0) { Go(Phase.Book); _menus.Pause(); world.Say("page", world.Hero.Eye, who: "book"); break; }
+                if ((command.Pressed & (PlayerButtons.Pause | PlayerButtons.Inventory)) != 0) { Reading = null; Go(Phase.Book); _menus.Pause(); world.Say("page", world.Hero.Eye, who: "book"); break; }
                 Notes.Watch(command); world.Advance(command); Hints.Tick(world);
+                if (Studio.Paper is { } look && Age == look.At) world.Say("read", world.Hero.Eye, who: look.Paper);
+                foreach (var cue in world.Cues) if (cue is { Name: "read", Who: { } paper }) { Reading = paper; Go(Phase.Book); world.Say("page", world.Hero.Eye, who: "book"); return; }
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
                 else if (world.Over) Next();
                 else if (world.Beat.Name != _beat) { _facts = [.. world.Facts]; _beat = world.Beat.Name; Keep(); }
                 break;
+            case Phase.Book when Reading is { } read:
+                world.Idle++; if (Age <= Lift || (command.Pressed & (Yes | PlayerButtons.Pause | PlayerButtons.Inventory | PlayerButtons.Crouch)) == 0) break;
+                bool first = !world.Facts.Contains("read." + read); world.Facts.Add("read." + read); GoOn(); if (first && Paper.Of(read).After is { } after) world.Speak(after); break;
             case Phase.Book: world.Idle++; if (Age > Lift / 2) Notes.Tick(command, world); break;
             case Phase.Fallen: if (Age == Dark / 2) { var again = Book.Open(Chapter.Number); world.Talk.Return(); Begin(again, again.Find(_beat), _facts, true); Arrived = true; Hints.Reset(); } else if (Age >= Dark) Go(Phase.Play); break;
         }
