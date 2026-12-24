@@ -7,7 +7,7 @@ internal sealed class LastNight() : Chapter(4, "night", "The Last Night", "Lake'
 {
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 9, SunWay = 140, Wind = new(9, 5), Gusts = .5f, Drift = .5f, Cloud = .5f, Cold = -28 };
-    public override string[] Packs => ["c03"];
+    public override string[] Packs => CampLook.Packs;
 
     public override Beat[] Beats { get; } =
     [

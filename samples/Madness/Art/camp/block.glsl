@@ -10,6 +10,7 @@ vec3 slopes(vec3 p, vec3 n, float size, out vec4 seen) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), p = i.position; vec4 a, b;
+    if (dot(n, i.view) < 0.) n = -n;
     vec3 bump = slopes(p, n, 1.3, a) * .9 + slopes(p, n, .31, b) * .55;
     // The saw left strokes, slightly slanted and never quite parallel.
     float side = 1. - smoothstep(.5, .85, abs(n.y));

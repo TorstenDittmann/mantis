@@ -14,7 +14,12 @@ internal static class CampLook
     private static readonly Dictionary<(Finish, bool, bool), ShaderMaterial> Made = [];
     private static readonly Dictionary<string, (TextureMap Color, TextureMap Data)> Pictures = [];
 
-    /// <summary>One of the pictures that Art/camp/forge.cs packs, such as "lime": colour with height, then slopes, roughness and occlusion.</summary>
+    /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when it shows the camp.</summary>
+    public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper")];
+    /// <summary>One over the mean colour of a shared surface, so that the tint of a thing decides its colour, and how much its contrast grows.</summary>
+    private static Vector4 Even(string name) => name switch { "canvas" => new(1 / .532f, 1 / .462f, 1 / .321f, 2), "blanket" => new(1 / .136f, 1 / .117f, 1 / .087f, 1.6f), "rope" => new(1 / .283f, 1 / .197f, 1 / .087f, 1.3f), "pine" => new(.70f / .301f, .74f / .229f, .84f / .151f, 1.35f), "tin" => new(1 / .381f, 1 / .395f, 1 / .399f, 2.5f), "gunsteel" => new(1 / .068f, 1 / .073f, 1 / .084f, 1.6f), "brass" => new(1 / .405f, 1 / .25f, 1 / .065f, 1.5f), "paint" => new(1 / .659f, 1 / .632f, 1 / .569f, 1.8f), "leather" => new(1 / .053f, 1 / .021f, 1 / .008f, 1.4f), _ => new(1 / .655f, 1 / .569f, 1 / .413f, 2) };
+
+    /// <summary>One of the photographs of snow and stone that Art/camp/forge.cs packs, such as "lime": colour with height, then slopes, roughness and occlusion.</summary>
     public static (TextureMap Color, TextureMap Data) Picture(string name)
     {
         if (Pictures.Count == 0) foreach (var p in Stock.Of("c03").Scene("camp_surfaces").Primitives) Pictures[p.MaterialName] = (p.Mesh.Maps!.BaseColor! with { Anisotropy = 8 }, p.Mesh.Maps!.MetallicRoughness! with { Anisotropy = 8 });
@@ -28,15 +33,17 @@ internal static class CampLook
     public static ShaderMaterial Of(Finish finish, bool after, bool inside = false)
     {
         if (Made.TryGetValue((finish, after, inside), out var ready)) return ready; var gale = new Vector4(.3f, .954f, after ? 1 : 0, 0);
-        ShaderMaterial One(string surface, string picture, string slot, PbrMaterial factors) { var (color, data) = Picture(picture); return Stock.Of("c03").Surface(surface).CreateMaterial(factors, new MaterialState { Blend = MaterialBlend.Opaque }).With(slot, color).With(slot + "data", data); }
-        ShaderMaterial Cloth(Vector3 thin, float light) => One("camp_cloth", "canvas", "weave", new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }).With("look", new Vector4(light, inside ? 0 : after ? 1.25f : .8f, after ? 1.2f : .8f, 0));
-        ShaderMaterial Hard(string picture, float metal, float rough, float metres, float shows, float snow) => One("camp_solid", picture, "skin", new PbrMaterial(Vector4.One, metal, rough)).With("coat", new Vector4(metres, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale);
+        var cull = new MaterialState { Blend = MaterialBlend.Opaque };
+        ShaderMaterial Cloth(string name, Vector3 thin, float light, float snow, float dirt) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_cloth").CreateMaterial(new PbrMaterial(Vector4.One, 0, .93f) { Translucency = thin, TranslucencyDepth = .5f }, cull).With("weave", color).With("weavedata", facts).With("even", Even(name)).With("look", new Vector4(light, inside ? 0 : snow, dirt, 1 / tile.X)); }
+        ShaderMaterial Snow() { var (color, data) = Picture("snow"); return Stock.Of("c03").Surface("camp_block").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }, cull).With("grain", color).With("graindata", data); }
+        // The grain of our beams runs along V, and that of the picture along U.
+        ShaderMaterial Hard(string name, float metal, float rough, float shows, float snow, bool turned = false, float scale = 1) { var (color, facts, tile) = Matter.Pictures(name); return Stock.Of("c03").Surface("camp_solid").CreateMaterial(new PbrMaterial(Vector4.One, metal, rough), cull).With("skin", color).With("skindata", facts).With("even", Even(name)).With("span", new Vector4(tile * scale, turned ? 1 : 0, 0)).With("coat", new Vector4(1, shows, inside ? 0 : after ? 1 : snow, inside ? .05f : after ? .8f : .45f)).With("gale", gale); }
         return Made[(finish, after, inside)] = finish switch
         {
-            Finish.Canvas => Cloth(new(.5f), .55f), Finish.Tarp => Cloth(new(.05f), .04f), Finish.Fur => One("camp_cloth", "wool", "weave", new PbrMaterial(Vector4.One, 0, .95f)).With("look", new Vector4(0, inside ? 0 : .5f, 1, 0)),
-            Finish.Timber => Hard("timber", 0, .8f, .9f, 1, .8f), Finish.Planks => Hard("planks", 0, .8f, 1.1f, 1, .8f), Finish.Steel => Hard("steel", .85f, .45f, .8f, .5f, .7f), Finish.Rope => Hard("canvas", 0, .95f, .12f, 1, .3f),
-            Finish.Iron => Hard("steel", .7f, .55f, .5f, .7f, 0), Finish.Brass => Hard("steel", 1, .3f, .3f, .35f, 0), Finish.Enamel => Hard("steel", 0, .22f, .6f, .16f, 0), Finish.Leather => Hard("wool", 0, .55f, .5f, .5f, 0), Finish.Paper => Hard("canvas", 0, .9f, .5f, .15f, 0),
-            _ => One("camp_block", "snow", "grain", new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.35f, .55f, .8f), ScatterDepth = .03f }),
+            Finish.Canvas => Cloth("canvas", new(.5f), .55f, after ? 1.25f : .8f, after ? 1.2f : .8f), Finish.Tarp => Cloth("canvas", new(.05f), .04f, after ? 1.25f : .8f, 1.2f), Finish.Fur => Cloth("blanket", Vector3.Zero, 0, .5f, 1),
+            Finish.Timber or Finish.Planks => Hard("pine", 0, .8f, 1, .8f, true), Finish.Steel => Hard("tin", .85f, .45f, .8f, .7f), Finish.Rope => Hard("rope", 0, .95f, 1, .3f, false, .5f),
+            Finish.Iron => Hard("gunsteel", .7f, .55f, .9f, 0), Finish.Brass => Hard("brass", 1, .3f, .9f, 0), Finish.Enamel => Hard("paint", 0, .22f, .7f, 0), Finish.Leather => Hard("leather", 0, .55f, 1, 0), Finish.Paper => Hard("paper", 0, .9f, .8f, 0),
+            _ => Snow(),
         };
     }
 }
@@ -115,7 +122,7 @@ internal sealed class Maker
         return Sheet(Finish.Snow, (u, v) =>
         {
             float x = (v - .5f) * 2, end = MathF.Min(1, MathF.Min(u, 1 - u) * length / .7f), lump = .7f + .45f * Lump(u * length * 1.3f, v * 3) + .12f * Lump(u * length * 5, v * 9); end = MathF.Sqrt(MathF.Max(0, end));
-            return from + way * (u * length) + side * (x * wide * (.75f + .35f * Lump(u * length * .9f, 7))) + new Vector3(0, high * lump * end * MathF.Pow(MathF.Max(0, 1 - x * x), .8f) - .06f, 0);
+            return from + way * ((1 - u) * length) + side * (x * wide * (.75f + .35f * Lump(u * length * .9f, 7))) + new Vector3(0, high * lump * end * MathF.Pow(MathF.Max(0, 1 - x * x), .8f) - .06f, 0);
         }, new(length, wide * 2), n, 12, Vector3.One);
     }
 

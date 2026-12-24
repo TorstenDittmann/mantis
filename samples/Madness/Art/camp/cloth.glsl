@@ -1,5 +1,6 @@
 // Canvas of tents and tarpaulins, seen from both sides. UV is in metres. Vertex colour: tint, and in alpha how loose the cloth is.
-//   look   how much light comes through, snow and frost on it, dirt, how torn its lower edge is
+//   look   how much light comes through, snow and frost on it, dirt, how often the weave repeats in a metre
+//   even   one over the mean colour of the weave, and its contrast
 mat3 frame(vec3 n, vec3 p, vec2 uv) {
     vec3 px = dFdx(p), py = dFdy(p), a = cross(py, n), b = cross(n, px);
     vec2 ux = dFdx(uv), uy = dFdy(uv);
@@ -15,9 +16,9 @@ void surface(inout Surface s, SurfaceInput i) {
     bool inside = dot(n, i.view) < 0.;
     if (inside) n = -n;
     if (abs(n.y) > .15) inside = n.y < 0.; // A roof shows its lower side to those who are in it, whichever way it was sewn.
-    vec2 uv = i.uv * 1.6;
+    vec2 uv = i.uv * look.w;
     mat3 to = frame(n, i.position, i.uv);
-    vec4 a = texture(weave, uv), d = texture(weavedata, uv);
+    vec4 a = texture(weave, uv); a.r = .6 * pow(clamp(a.r * even.r, .05, 3.), even.w); vec4 d = texture(weavedata, uv);
     float old = cloud(i.uv * vec2(1.1, .8) + 3.), stain = smoothstep(.55, .8, cloud(i.uv * vec2(2.3, .7) + 11.));
     // Creases run away from where the cloth is held.
     vec2 q = i.uv * vec2(2.6, .55) + 1.4 * vec2(cloud(i.uv * .9), cloud(i.uv * .7 + 5.));

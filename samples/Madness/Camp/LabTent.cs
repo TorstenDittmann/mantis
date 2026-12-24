@@ -22,7 +22,7 @@ internal static class LabTent
 
     public static Maker Build()
     {
-        var m = new Maker(); Ties(m); Floor(m); Table(m); Tray(m); Line(m); var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); return m;
+        var m = new Maker(); Ties(m); Floor(m); Pinned(m); Case(m); Table(m); Tray(m); Line(m); var bench = new Maker(); Workbench(bench); m.Join(bench, Matrix4x4.CreateRotationY(-MathF.PI / 2) * Matrix4x4.CreateTranslation(-1.3f, 0, -.72f)); var stove = new Maker(); Stove(stove); m.Join(stove, Matrix4x4.CreateRotationY(MathF.PI)); return m;
     }
 
     /// <summary>Both lamps. They throw no shadow of themselves, because their flame stands in the middle of them.</summary>
@@ -39,7 +39,8 @@ internal static class LabTent
     {
         float a = 1 + .035f * MathF.Sin(seconds * 9) + .03f * MathF.Sin(seconds * 23), b = 1 + .05f * MathF.Sin(seconds * 7 + 2) + .04f * MathF.Sin(seconds * 19 + 1), c = 1 + .16f * MathF.Sin(seconds * 5) + .1f * MathF.Sin(seconds * 13 + 3);
         to.Add(LocalLight.Point(at + Vector3.Transform(Lantern + new Vector3(0, -.035f, 0), Swing(seconds)), new Vector3(1, .60f, .27f) * (7 * a), 9, shadows: true)); to.Add(LocalLight.Point(at + Bench + new Vector3(0, .02f, 0), new Vector3(1, .57f, .24f) * (2.6f * b), 6, shadows: true)); to.Add(LocalLight.Point(at + Fire + new Vector3(.12f, .02f, -.12f), new Vector3(1, .30f, .08f) * (2.2f * c), 4.5f));
-        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.5f, 1.55f, .9f), new(-1.5f, 1.5f, -.4f), new(.9f, 1.4f, -1.9f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .66f, .38f) * (.95f * a), 5.5f));
+        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.5f, 1.55f, .9f), new(-1.5f, 1.5f, -.4f), new(.9f, 1.4f, -1.9f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .66f, .38f) * (1.3f * a), 5.5f)); // Light from the canvas and the floor reaches below the table too.
+        foreach (var way in (ReadOnlySpan<Vector3>)[new(1.05f, .75f, .95f), new(.55f, .55f, -1.75f)]) to.Add(LocalLight.Point(at + way, new Vector3(1, .62f, .34f) * (.75f * a), 3.2f));
     }
 
     // ---- The tent itself
@@ -75,6 +76,57 @@ internal static class LabTent
         foreach (var (a, b, h, w, s) in ((Vector3, Vector3, float, float, int)[])[(new(-2.25f, .02f, -2.9f), new(-2.25f, .02f, 2.9f), .13f, .22f, 3), (new(2.25f, .02f, 2.9f), new(2.25f, .02f, -2.9f), .12f, .2f, 5), (new(-2.2f, .02f, -2.95f), new(2.2f, .02f, -2.95f), .16f, .24f, 8), (new(-.7f, .03f, 2.75f), new(.75f, .03f, 2.8f), .05f, .35f, 11)]) m.Bank(a, b, h, w, s);
     }
 
+    // What he has drawn since noon hangs on the gable behind the bench and on the pole, each held by a pin.
+    private static void Pinned(Maker m)
+    {
+        ReadOnlySpan<(float X, float Y, float Wide, float High, float Lean, int What)> all = [(-.62f, 1.56f, .21f, .29f, .05f, 0), (-.34f, 1.70f, .19f, .25f, -.07f, 1), (.30f, 1.66f, .21f, .29f, .04f, 2), (.55f, 1.50f, .19f, .25f, -.10f, 3), (.27f, 1.36f, .16f, .20f, .12f, 1), (0, 1.52f, .15f, .21f, -.03f, 3)];
+        for (int n = 0; n < all.Length; n++)
+        {
+            var (x, y, wide, high, lean, what) = all[n]; float z = x == 0 ? -2.825f : -2.93f; int seed = n * 17; var (s, c) = MathF.SinCos(lean);
+            Vector3 On(float a, float b, float lift) { float curl = .045f * MathF.Pow(MathF.Max(0, -b / high + .1f), 2) * (1 + .8f * MathF.Sin(a * 14 + seed)) + .012f * MathF.Pow(MathF.Abs(a) / wide * 2, 2); return new(x + a * c - (b - high / 2) * -s, y + a * s + (b - high / 2) * c, z + .012f + lift + curl); }
+            m.Sheet(Finish.Paper, (u, v) => On((u - .5f) * wide, (v - .5f) * high, 0), new(wide, high), 14, 18, Leaf * (.85f + .2f * Hash(seed, 1))); m.Add(Finish.Brass, Solid.Sphere(.0045f, 10, 8), Matrix4x4.CreateTranslation(On(.004f, high * .45f, .004f)), Brass);
+            void Line(Vector2 a, Vector2 b, float thick = .0011f) { var way = Vector2.Normalize(b - a); var side = new Vector2(-way.Y, way.X) * thick; m.Sheet(Finish.Ink, (u, v) => { var q = Vector2.Lerp(a, b, u) + side * ((v - .5f) * 2); return On(q.X, q.Y, .0016f); }, new(.1f, .01f), 6, 1, Maker.Tone(0x1c1a22)); }
+            void Arc(Vector2 at, float rx, float ry, float from, float to, int steps) { for (int i = 0; i < steps; i++) { float a = float.Lerp(from, to, i / (float)steps), b = float.Lerp(from, to, (i + 1f) / steps); Line(at + new Vector2(MathF.Cos(a) * rx, MathF.Sin(a) * ry), at + new Vector2(MathF.Cos(b) * rx, MathF.Sin(b) * ry)); } }
+            void Words(float top, float bottom) { int row = 0; for (float b = top; b > bottom; b -= .0125f, row++) for (float a = -wide * .4f; a < wide * (.40f - .25f * Hash(seed, row));) { float w = .006f + .014f * Hash(seed + row, (int)(a * 900)); Line(new(a, b), new(a + w, b + .002f * (Hash(row, (int)(a * 700)) - .5f)), .0007f); a += w + .005f; } }
+            switch (what)
+            {
+                case 0: for (int k = -2; k <= 2; k++) Arc(new(0, .01f), .034f * k / 2 + .0001f, .075f, -1.57f, 1.57f, 10); for (int k = 0; k < 5; k++) { float a = 1.57f + (k - 2) * .5f; Line(new(0, .085f), new(MathF.Cos(a) * .034f, .085f + MathF.Sin(a) * .034f), .0016f); Line(new(0, -.065f), new((k - 2) * .022f, -.105f - .008f * (k % 2)), .0016f); } Words(-.115f, -high * .47f); break;
+                case 1: for (int k = 0; k < 5; k++) { float a = k * MathF.Tau / 5 + 1.57f, b = a + MathF.Tau / 10, r = wide * .36f; var p = new Vector2(MathF.Cos(a), MathF.Sin(a)) * r; var q = new Vector2(MathF.Cos(b), MathF.Sin(b)) * r * .42f; var o = new Vector2(MathF.Cos(a - MathF.Tau / 10), MathF.Sin(a - MathF.Tau / 10)) * r * .42f; Line(p, q, .0014f); Line(p, o, .0014f); Line(default, p * .9f, .0006f); Arc(p * .93f, .006f, .006f, 0, MathF.Tau, 8); } Words(-wide * .42f, -high * .46f); break;
+                case 2: Words(high * .38f, high * .06f); Arc(new(-.02f, -.06f), .045f, .03f, 0, MathF.Tau, 16); Arc(new(-.02f, -.06f), .028f, .017f, 0, MathF.Tau, 12); Line(new(.0f, -.05f), new(.07f, -.02f)); Line(new(.0f, -.07f), new(.07f, -.09f)); break;
+                default: Words(high * .40f, -high * .40f); break;
+            }
+        }
+    }
+
+    // His case of instruments, open on the floor where he can reach it, with the loops that are empty, and the rags that he has used up.
+    private static void Case(Maker m)
+    {
+        var q = Matrix4x4.CreateRotationY(-.32f) * Matrix4x4.CreateTranslation(-.42f, .055f, -1.72f); void Put(Finish f, Solid s, Matrix4x4 at, Vector3 tone) => m.Add(f, s, at * q, tone); Vector3 P(float x, float y, float z) => Vector3.Transform(new(x, y, z), q); var hide = Maker.Tone(0x3a2216); var lining = Maker.Tone(0x5a1c22);
+        Put(Finish.Leather, Solid.RoundedBox(new(.56f, .012f, .34f), .005f, 2), At(0, .006f, 0), hide); foreach (float s in (ReadOnlySpan<float>)[-1, 1]) { Put(Finish.Leather, Solid.RoundedBox(new(.012f, .10f, .34f), .005f, 2), At(s * .275f, .05f, 0), hide); Put(Finish.Leather, Solid.RoundedBox(new(.56f, .10f, .012f), .005f, 2), At(0, .05f, s * .165f), hide); Put(Finish.Brass, Solid.RoundedBox(new(.03f, .03f, .003f), .001f, 2), At(s * .17f, .085f, .1725f), Brass); }
+        m.Sheet(Finish.Fur, (u, v) => P((u - .5f) * .54f, .02f + .004f * MathF.Sin(u * 30) * MathF.Sin(v * 17), (v - .5f) * .32f), new(.54f, .32f), 30, 18, lining);
+        // The lid leans back on its hinges.
+        var lid = Matrix4x4.CreateRotationX(-1.25f) * Matrix4x4.CreateTranslation(0, .10f, -.17f); Put(Finish.Leather, Solid.RoundedBox(new(.56f, .012f, .34f), .005f, 2), Matrix4x4.CreateTranslation(0, .03f, -.17f) * Matrix4x4.CreateRotationX(MathF.PI) * lid, hide); Put(Finish.Fur, Solid.RoundedBox(new(.53f, .010f, .31f), .004f, 2), Matrix4x4.CreateTranslation(0, .017f, -.17f) * Matrix4x4.CreateRotationX(MathF.PI) * lid, lining);
+        for (int i = 0; i < 9; i++) { float x = -.22f + i * .055f; Put(Finish.Leather, Solid.RoundedBox(new(.026f, .006f, .02f), .002f, 2), At(x, .026f, -.02f), hide * 1.3f); if (Hash(i, 71) < .45f) { Put(Finish.Steel, Solid.Capsule(.0042f, .16f + .05f * Hash(i, 72), 10, 4), Matrix4x4.CreateRotationX(1.57f) * At(x, .031f, .01f * Hash(i, 73)), Steel); Put(Finish.Steel, Solid.RoundedBox(new(.013f, .002f, .05f), .0008f, 2), At(x, .031f, -.10f), Steel * 1.2f); } }
+        // Rags, once white.
+        for (int k = 0; k < 3; k++) { float cx = .18f + .16f * k - .3f * (k == 2 ? 1 : 0), cz = .30f + .09f * Hash(k, 74); int seed = k * 7; m.Sheet(Finish.Canvas, (u, v) => { float a = (u - .5f) * 2, b = (v - .5f) * 2, r = MathF.Sqrt(a * a + b * b); return P(cx + a * .10f + .02f * MathF.Sin(b * 5 + seed), .012f + .055f * MathF.Exp(-r * r * 1.6f) * (1 + .5f * MathF.Sin(a * 7 + b * 4 + seed)) + .012f * MathF.Pow(MathF.Sin(a * 9 + seed) * MathF.Sin(b * 8), 2), cz + b * .085f + .02f * MathF.Sin(a * 6)); }, new(.3f, .26f), 30, 26, Vector3.Lerp(Rag, Ichor * 6, .25f + .3f * Hash(k, 75))); }
+    }
+
+    /// <summary>Warm air rises from the pail, from the kettle and from what lies on the table, though it has been frozen for longer than there have been men.</summary>
+    public static void Steam(Scene scene, Vector3 at, in Sight sight)
+    {
+        var look = _steam ??= Stock.Core.Surface("sky_breath").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Order = 4 }); var all = new List<(float Far, Instance I)>();
+        foreach (var (from, count, life, wide, much, spread) in (ReadOnlySpan<(Vector3, int, float, float, float, float)>)[(new(.62f, .30f, .52f), 26, 3.4f, .09f, .085f, .07f), (new(.02f, 1.18f, .1f), 30, 4.2f, .11f, .045f, .4f), (new(-1.5f, .95f, 2.2f), 22, 2.4f, .07f, .10f, .02f)])
+            for (int i = 0; i < count; i++)
+            {
+                float round = sight.Seconds / life + i / (float)count, t = round - MathF.Floor(round); int n = i * 31 + (int)MathF.Floor(round) * 7; float own = Hash(n, 3), a = own * 6.28f, age = t * life; var p = at + from + new Vector3(MathF.Cos(a) * spread * Hash(n, 4), age * .17f, MathF.Sin(a) * spread * 1.6f * Hash(n, 5)) + new Vector3(MathF.Sin(age * 1.3f + a), 0, MathF.Cos(age * 1.1f + a)) * (.05f * t);
+                var to = sight.Eye - p; float far = to.Length(); if (far < .2f) continue; to /= far; float size = wide * (.5f + 1.5f * MathF.Sqrt(t)), turn = a + age * (own - .5f); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); var (s, c) = MathF.SinCos(turn); var x = (side * c + up * s) * size; var y = (up * c - side * s) * size;
+                all.Add((far, new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, to.X, to.Y, to.Z, 0, p.X, p.Y, p.Z, 1), new(t, much * MathF.Min(1, t * 6) * Math.Clamp((far - .2f) / .5f, 0, 1), own, 1))));
+            }
+        if (all.Count == 0) return; all.Sort((a, b) => b.Far.CompareTo(a.Far)); var lamp = at + Lantern;
+        scene.Batches.Add(new(new Mesh([new(new(-1, -1, 0), Vector3.UnitZ, Vector4.One, new(-1, -1)), new(new(1, -1, 0), Vector3.UnitZ, Vector4.One, new(1, -1)), new(new(1, 1, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-1, 1, 0), Vector3.UnitZ, Vector4.One, new(-1, 1))], [0, 1, 2, 0, 2, 3]) { Shading = look.With("lampat", new Vector4(lamp, 1)).With("lampway", new Vector4(Vector3.Normalize(new Vector3(.35f, -1, .2f)), 0)) }, [.. all.Select(x => x.I)]) { Passes = RenderPass.Transparent, Id = "camp-steam" });
+    }
+    private static ShaderMaterial? _steam;
+
     // ---- The table
 
     private static void Table(Maker m)
@@ -94,7 +146,7 @@ internal static class LabTent
         }, new(1.62f, 2.16f), 60, 80, Maker.Tone(0x33302b));
         // It has leaked: pools on the rubber, and threads that hang from its edge over the pail.
         for (int i = 0; i < 9; i++) { float s = i % 2 == 0 ? 1 : -1, z = -.8f + 1.7f * Hash(i, 61), r = .035f + .07f * Hash(i, 62); m.Add(Finish.Wet, Solid.Sphere(1, 24, 10), Matrix4x4.CreateScale(r * (.7f + .5f * Hash(i, 63)), .0045f, r * 1.4f) * Matrix4x4.CreateRotationY(3 * Hash(i, 64)) * Matrix4x4.CreateTranslation(s * (.40f + .08f * Hash(i, 65)), .650f, z), Ichor); }
-        for (int i = 0; i < 7; i++) { float z = .52f + .22f * (Hash(i, 66) - .5f), x = .592f + .004f * i, long_ = .1f + .26f * Hash(i, 67), r = .0025f + .002f * Hash(i, 68); m.Add(Finish.Wet, Solid.Tube(Curve.Through([new(x - .06f, .656f, z), new(x, .635f, z), new(x + .004f, .635f - long_, z)]), r, sides: 7), Matrix4x4.Identity, Ichor).Add(Finish.Wet, Solid.Sphere(r * 1.9f, 10, 8), Matrix4x4.CreateScale(1, 1.5f, 1) * Matrix4x4.CreateTranslation(x + .004f, .633f - long_, z), Ichor); }
+        for (int i = 0; i < 7; i++) { float z = .52f + .22f * (Hash(i, 66) - .5f), x = .592f + .004f * i, long_ = .1f + .26f * Hash(i, 67), r = .0025f + .002f * Hash(i, 68); m.Add(Finish.Wet, Solid.Tube(Curve.Through([new(x - .012f, .640f, z), new(x + .002f, .640f - long_ * .5f, z + .002f), new(x + .004f, .635f - long_, z)]), r, sides: 7), Matrix4x4.Identity, Ichor).Add(Finish.Wet, Solid.Sphere(r * 1.9f, 10, 8), Matrix4x4.CreateScale(1, 1.5f, 1) * Matrix4x4.CreateTranslation(x + .004f, .633f - long_, z), Ichor); }
         // What drips is caught, and lies in the bucket like oil.
         Pail(m, At(.62f, .045f, .52f, .4f), .15f, .27f, Steel * .75f, Finish.Steel, .55f); Pail(m, At(-.42f, .045f, -.66f, 2), .17f, .2f, White, Finish.Enamel, .35f);
     }
