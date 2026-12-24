@@ -296,7 +296,8 @@ export function bindCommands(canvas, game, host) {
         render();
         help.showModal();
     };
-    help.onclose = () => { if (resume) host.pause(); };
+    // This arrives with the browser's next picture. A key pressed before it already continued the game.
+    help.onclose = () => { if (resume && !host.playing()) host.pause(); };
     return { clear, poll, advance, syncText };
 }
 
