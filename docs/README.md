@@ -172,6 +172,8 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 - [Static web exports](projects.md#ship-a-build) with WebAssembly, WebGPU and optional ahead-of-time compilation
 
+- [A page for players](player-page.md) that shows only the game, with your own HTML and style if you like
+
 - [Embedded assets or external packs](assets.md#ship-assets-in-packs) with background loading
 
 ## Project

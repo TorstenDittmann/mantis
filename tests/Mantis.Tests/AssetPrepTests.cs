@@ -34,7 +34,12 @@ public sealed class AssetPrepTests : IDisposable
         File.WriteAllBytes(FileAt("Art/tiny.png"), Convert.FromBase64String(Rgb));
     }
 
-    public void Dispose() => _dir.Delete(recursive: true);
+    public void Dispose()
+    {
+        // Git writes its objects as read-only files, which Windows does not delete.
+        foreach (var file in _dir.EnumerateFiles("*", SearchOption.AllDirectories)) file.Attributes = FileAttributes.Normal;
+        _dir.Delete(recursive: true);
+    }
 
     private string CommandResult(int expected, params string[] args)
     {

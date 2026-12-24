@@ -22,16 +22,16 @@ internal sealed partial class GameProject
     internal static readonly string[] AllTargets = ["win-x64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"];
     private const string ExportUsage =
         "Expected export desktop --out DIR [--target all|RID,...] [--assets embedded|packs] [--archive], " +
-        "or export web --out DIR [--assets files|embedded|packs] [--aot|--no-aot].";
+        "or export web --out DIR [--player] [--assets files|embedded|packs] [--aot|--no-aot].";
 
-    internal sealed record ExportOptions(string Platform, string Out, string[] Targets, string? Assets, bool Archive, bool? Aot);
+    internal sealed record ExportOptions(string Platform, string Out, string[] Targets, string? Assets, bool Archive, bool? Aot, bool Player = false);
 
     internal static ExportOptions ParseExport(string[] args, bool? aot)
     {
         if (args is not ["export", "web" or "desktop", ..]) throw new ArgumentException(ExportUsage);
         string platform = args[1];
         string? output = null, targets = null, assets = null;
-        bool archive = false;
+        bool archive = false, player = false;
         var seen = new HashSet<string>();
         for (int i = 2; i < args.Length; i++)
         {
@@ -45,6 +45,7 @@ internal sealed partial class GameProject
                 case "--target" when platform == "desktop": targets = Next(); break;
                 case "--assets": assets = Next(); break;
                 case "--archive" when platform == "desktop": archive = true; break;
+                case "--player" when platform == "web": player = true; break;
                 case "--aot" or "--no-aot" when platform == "web" && aot == null: aot = option == "--aot"; break;
                 default: throw new ArgumentException(ExportUsage);
             }
@@ -59,7 +60,7 @@ internal sealed partial class GameProject
                 throw new ArgumentException($"Unknown target '{target}'. Expected all or {string.Join(", ", Targets)}.");
         if (list.Distinct().Count() != list.Length) throw new ArgumentException("Name each target once.");
         if (archive && list.Length == 0) throw new ArgumentException("--archive needs --target.");
-        return new(platform, output, list, assets, archive, aot);
+        return new(platform, output, list, assets, archive, aot, player);
     }
 
     private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token, params string[] extra)
@@ -89,6 +90,7 @@ internal sealed partial class GameProject
             return Hosts.Export(options.Platform, options.Out, output, project, _root, token, options.Aot, error, properties,
                 directory =>
                 {
+                    if (options.Platform == "web") Page(directory, options.Player ? Path.Combine(_path, "Web") : null, options.Player ? ShipInfo.Read(_path, ProjectFile).Name : "");
                     notices.Write(directory);
                     if (packs) ReadAssets(assets => AssetPacks.Write(assets, Path.Combine(directory, AssetPacks.Folder)), token);
                     if (files) ReadAssets(assets => Link(Path.Combine(directory, "index.html"),
@@ -190,10 +192,48 @@ internal sealed partial class GameProject
     // The page names its index, so a new release never pairs with the index of an earlier one from a cache.
     private static void Link(string page, string index)
     {
+        Mark(page, "mantis-assets", $"{AssetPacks.Folder}/{index}");
+    }
+
+    private static void Mark(string page, string name, string content)
+    {
         string html = File.ReadAllText(page);
         int at = html.IndexOf("</head>", StringComparison.Ordinal);
         if (at < 0) throw new IOException("The web export has no page to extend.");
-        File.WriteAllText(page, html.Insert(at, $"  <meta name=\"mantis-assets\" content=\"{AssetPacks.Folder}/{index}\">\n"));
+        File.WriteAllText(page, html.Insert(at, $"  <meta name=\"{name}\" content=\"{content}\">\n"));
+    }
+
+    /// <summary>
+    /// Leave one of the engine's two pages in a published site. With <paramref name="own"/> that is the page for players,
+    /// and the files in that folder of the project take its place or lie beside it.
+    /// </summary>
+    internal static void Page(string site, string? own, string name)
+    {
+        string index = Path.Combine(site, "index.html"), style = Path.Combine(site, "style.css");
+        string html = Path.Combine(site, "player.html"), css = Path.Combine(site, "player.css");
+        if (own == null)
+        {
+            File.Delete(html);
+            File.Delete(css);
+            return;
+        }
+        File.Move(html, index, true);
+        File.Move(css, style, true);
+        File.WriteAllText(index, File.ReadAllText(index).Replace(">Mantis<", $">{SecurityElement.Escape(name)}<", StringComparison.Ordinal));
+        if (Directory.Exists(own))
+            foreach (string file in Directory.GetFiles(own, "*", SearchOption.AllDirectories))
+            {
+                string relative = Path.GetRelativePath(own, file), target = Path.Combine(site, relative);
+                if (Path.GetExtension(file) == ".cs" || Path.GetFileName(file).StartsWith('.')) continue;
+                if (File.Exists(target) && target != index && target != style)
+                    throw new ArgumentException($"Web/{relative.Replace('\\', '/')} has the name of a file of the engine. Choose another.");
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target, true);
+            }
+        // The notes on the art beside the project say who made it. The license texts go into licenses/ like in every export.
+        string credits = Path.Combine(own, "..", "ASSETS.md"), copy = Path.Combine(site, "CREDITS.txt");
+        if (File.Exists(credits) && !File.Exists(copy)) File.Copy(credits, copy);
+        Mark(index, "mantis-page", "player");
     }
 
     private int ExportTargets(ExportOptions options, string project, string[] properties, bool packs, Notices notices, TextWriter output, CancellationToken token)
