@@ -11,7 +11,7 @@ namespace MantisProject;
 /// </summary>
 public sealed class ProjectGame : CommandGame, IProfileGame
 {
-    public ProjectGame() : base(256) { _journey = new(_world); }
+    public ProjectGame() : base(256) { _journey = new(_world); _sound = new(Audio); }
     public override string Title => "At the Mountains of Madness";
     public override bool SupportsViewSwitch => false;
     public override bool EscapePauses => true;
@@ -23,7 +23,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
 
     private readonly World _world = new();
     private readonly Journey _journey;
-    private readonly Soundscape _sound = new();
+    private readonly Soundscape _sound;
     private readonly CameraDirector _camera = new(CameraRig.FirstPerson(), new(Vector3.Zero));
     internal World World => _world;
     internal Journey Journey => _journey;

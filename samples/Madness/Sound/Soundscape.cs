@@ -1,14 +1,65 @@
 using System.Numerics;
+using Mantis.Core;
 using Mantis.Game;
 
 namespace MantisProject;
 
-/// <summary>Everything that is heard: it listens to <see cref="World.Cues"/>, the air, the room, the talk and the score. Silent until Sound fills it.</summary>
+/// <summary>
+/// Everything that is heard. It listens to <see cref="World.Cues"/>, the air, the room, the talk and the score, and changes nothing in the world.
+/// <see cref="Sounds"/> says which recordings a cue plays. MAD_SOUND=log writes what plays, and which cues have no sound yet.
+/// </summary>
 internal sealed class Soundscape
 {
+    private const int Fastest = 343;
+    private readonly AudioMixer _mixer; private readonly Rooms _rooms; private readonly Takes _takes = new(); private readonly Weather _weather; private readonly Voices _voices;
+    private readonly List<(int Due, SpatialSound Sound)> _later = []; private readonly Dictionary<string, int> _last = []; private static readonly string? Log = Environment.GetEnvironmentVariable("MAD_SOUND"); private readonly HashSet<string> _missing = [];
+    private Vector3 _ear; private Level? _level; private int _tick;
+
+    public Soundscape(AudioMixer mixer)
+    {
+        _mixer = mixer; _rooms = new(mixer); _weather = new(_takes); _voices = new(mixer, _rooms);
+        // A shot may be ten times as loud as a word. The compressor lets the first instant of it through and then holds the rest back a little.
+        mixer.Bus(AudioGroup.Effects).Effects.Add(new Compressor { Threshold = -13, Ratio = 2.2f, Attack = .012f, Release = .22f, Knee = 8 }); mixer.VoiceLimit = 96;
+    }
+
     /// <summary>The sounds that begin in this tick.</summary>
     public List<SpatialSound> Now { get; } = [];
-    public void Reset() => Now.Clear();
-    public void Tick(World world, Journey journey, Vector3 ear) => Now.Clear();
-    public void Loops(World world, AudioLoops loops) { }
+    public Rooms Rooms => _rooms;
+
+    public void Reset() { Now.Clear(); _later.Clear(); _last.Clear(); _takes.Reset(); _rooms.Reset(); _weather.Reset(); (_level, _tick) = (null, 0); }
+
+    public void Tick(World world, Journey journey, Vector3 ear)
+    {
+        Now.Clear(); _tick++; _ear = ear; bool other = _level != world.Level; if (other) { _later.Clear(); _level = world.Level; }
+        _mixer[AudioGroup.Music] = world.Settings.Music; _mixer[AudioGroup.Dialogue] = world.Settings.Voices; _mixer[AudioGroup.Effects] = _mixer[AudioGroup.UI] = world.Settings.Effects; _mixer[AudioGroup.Ambience] = .5f * world.Settings.Effects;
+        _rooms.Update(world, ear, other); _weather.Tick(world, _rooms, journey.Phase, other); if (journey.Phase != Phase.Play) { _later.Clear(); return; }
+        for (int i = _later.Count - 1; i >= 0; i--) if (_later[i].Due <= _tick) { Now.Add(_later[i].Sound); _later.RemoveAt(i); }
+        foreach (var cue in world.Cues) Hear(world, cue);
+        foreach (var (family, at, volume, pitch) in _weather.Now) if (_takes.Next(family) is { } take) Start(world, new Sound(family, volume, 5, 90) { Pitch = pitch }, take.Clip, take.Chance, at, 1, false);
+    }
+
+    private void Hear(World world, in Cue cue)
+    {
+        var sounds = Sounds.For(cue); if (sounds.Length == 0) { if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
+        foreach (var sound in sounds)
+        {
+            string family = sound.Family == "tail" ? _rooms.Now.Tail : sound.Family; if (sound.Rest > 0) { string key = family + cue.Who; if (_last.TryGetValue(key, out int was) && _tick - was < sound.Rest * 60) continue; _last[key] = _tick; }
+            if (_takes.Next(family) is not { } take) { if (Log != null && _missing.Add(family)) Console.Error.WriteLine($"[sound] no recording of {family}"); continue; }
+            Start(world, sound, take.Clip, take.Chance, cue.At, cue.Strength, cue.Who == "hero");
+            if (Log == "log" && cue.Name != "step") Console.Error.WriteLine($"[sound] {_tick / 60f:F2} {cue.Name}:{cue.What} -> {family}");
+        }
+    }
+
+    private void Start(World world, Sound sound, SoundClip clip, float chance, Vector3 at, float strength, bool own)
+    {
+        float far = Vector3.Distance(at, _ear), volume = Math.Clamp(sound.Volume * (sound.Flat ? 1 : MathF.Pow(Math.Clamp(strength, .05f, 2), .7f)), 0, 1); if (!sound.Close && far > sound.Far) return;
+        float pitch = Math.Clamp(sound.Pitch * MathF.Pow(1 + sound.Vary, 2 * chance - 1), .25f, 4);
+        if (sound.Close) { Now.Add(new(clip, null, volume, Group: AudioGroup.Effects, Pitch: pitch) { Priority = sound.Priority, Bus = sound.Dry ? null : _rooms.Bus }); return; }
+        float wall = own || sound.Through ? 0 : Rooms.Between(world, _ear, at);
+        var heard = new SpatialSound(clip, at, volume, sound.Near, sound.Far, AudioGroup.Effects, pitch) { Priority = sound.Priority, Bus = _rooms.Bus, DistanceLowPass = sound.Dull, Occlusion = wall };
+        // Something loud and far away is seen before it is heard.
+        int late = (int)((far > 30 ? far / Fastest : 0) * 60 + sound.After * 60); if (late > 0) _later.Add((_tick + late, heard)); else Now.Add(heard);
+    }
+
+    public void Loops(World world, AudioLoops loops) { _weather.Loops(loops); _voices.Loops(world, loops, _ear); }
 }

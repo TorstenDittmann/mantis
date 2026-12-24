@@ -5,8 +5,8 @@ namespace MantisProject;
 /// <param name="Who">Who speaks, as for <see cref="Person"/>, "radio-lake" for a voice on the wireless, "book" for what Dyer writes later, "elder" for a thought of an Old One, or "whistle" for the four notes.</param>
 internal sealed record Line(string Id, string Who, string Text)
 {
-    /// <summary>How long it takes. Sound puts the length of the recording here.</summary>
-    public float Seconds { get; set; } = MathF.Max(1.3f, .6f + Text.Length / 15f);
+    /// <summary>How long it takes: as long as its recording, which ends in a second of silence, or a guess where there is none.</summary>
+    public float Seconds => Takes.Get("say_" + Id) is { } clip ? MathF.Max(.6f, clip.Duration - 1) : MathF.Max(1.3f, .6f + Text.Length / 15f);
     /// <summary>How it is said, for the one who records it.</summary>
     public string How { get; init; } = "";
     /// <summary>What is answered. Whoever says the first line of an exchange gets all of it.</summary>

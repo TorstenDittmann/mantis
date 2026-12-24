@@ -1,0 +1,22 @@
+{
+ "model": "openbmb/VoxCPM2",
+ "licence": "Apache-2.0",
+ "voices": {
+  "dyer": { "how": "A geology professor of fifty-four from New England in 1931, dry tired baritone, precise diction, reserved, quiet authority, slow, natural film acting", "says": "We came down on hard snow, and we meant to stay two hours. I have gone over it many times since. There was nothing there that a sensible man could be afraid of, and I said so." },
+  "danforth": { "how": "A brilliant nervous graduate student of twenty-three, American, light clear tenor voice, quick, sensitive, a little breathless, natural film acting", "says": "It goes all the way round, Professor. It's a story. I read about a place like this once, in a book they keep locked up, and I thought it was only a book." },
+  "gedney": { "how": "A cheerful young American of twenty-four from a farm in Massachusetts, warm easy voice, wry humour, unhurried, natural film acting", "says": "That's Juno. She picks who she works for. I had nothing to do with it, sir. She sat down on my boot at Cape Adare, and that was that." },
+  "lake": { "how": "A biology professor of forty-eight, American, big warm resonant voice, impatient, enthusiastic, always a step ahead, 1930s, natural film acting", "says": "Gentlemen! Come and look at this. Three pieces, and they fit. Something walked here before there was anything to walk, and I want to know what it was. I want the planes. All four." },
+  "pabodie": { "how": "An old engineer of fifty-eight from Maine, gravelly low voice, laconic, dry humour, rough and kind, natural film acting", "says": "That's my drill. I built her in a barn. Let her do the work, and when she sings, ease off. She'll tell you when she's had enough. Most people won't." },
+  "atwood": { "how": "A physicist of forty-five, American, calm deep smooth voice, careful, unhurried, natural film acting", "says": "Gently. It doesn't like the cold any more than you do. Put it down where I can see it, walk back to the crate, and then we'll talk about the weather." },
+  "moulton": { "how": "An American bush pilot of thirty, slangy, husky chest voice, joking and tough, Chicago accent, natural film acting", "says": "Has everybody got their teeth? Good. She's icing up again, and I don't like the look of that ridge. Hold on to something that isn't me." },
+  "carroll": { "how": "A soft-spoken student and pilot of twenty-five, American, gentle husky voice, thoughtful, southern accent, natural film acting", "says": "That's not cloud. There's something square up there. I know what you're going to say, Professor. But weathering doesn't do corners like that." },
+  "mctighe": { "how": "An Irish-American wireless operator and mechanic of thirty-eight from Boston, sharp nasal voice, matter of fact, Irish accent, natural film acting", "says": "Ten men, seven dogs, one sledge. Nobody walk about. Arkham's asking, sir, and so is Boston. What do I send them?" },
+  "ropes": { "how": "A quiet American student of twenty-six, flat plain voice, low, shaken and holding it in, natural film acting", "says": "I've found them, sir. In the plane shelter. I didn't go in any further. I don't think it was the wind." },
+  "fowler": { "how": "A stocky American driller of thirty-five, hoarse loud voice, busy, natural film acting", "says": "Sandstone's done. This is lime. She's dropping, hold her, she's dropping! There's nothing under us but air." },
+  "mills": { "how": "A young American laborer of twenty-two, high cracking voice, excitable, natural film acting", "says": "There's more back here. Thirteen more. I counted them twice. Somebody come and look, because I'm not staying in here alone." },
+  "watkins": { "how": "A middle-aged American mechanic, slow grumbling bass voice, unwilling, natural film acting", "says": "Do we have to bring them up? All of them? They've been down there this long, and nobody's complained." },
+  "larsen": { "how": "A Norwegian sailor of fifty, deep rough voice, strong Norwegian accent in English, natural film acting", "says": "Land! There! Mountains! I have sailed here for twenty years, and nobody has drawn those on any map." },
+  "elder": { "how": "An ancient calm voice, neither man nor woman, low contralto, very slow, clear, without hurry or anger, great sadness, almost singing", "says": "The stars have moved. The mountains have not. This was a door. Someone lived here who sang. We have slept too long, and no lamp is burning." }
+ },
+ "same": { "book": "dyer", "diary": "gedney", "orrendorf": "watkins", "shed-lake": "lake", "shed-gedney": "gedney" }
+}
