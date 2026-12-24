@@ -159,6 +159,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
 
+[Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
+
 ### Playable 3D showcases
 
 **Goal.** Keep seven original, redistributable scenes as permanent visual and performance regression tests. Each scene should exercise reusable engine APIs, support a repeatable route and let a reviewer take control. Judge the art direction, composition, material detail and motion alongside technical results.
