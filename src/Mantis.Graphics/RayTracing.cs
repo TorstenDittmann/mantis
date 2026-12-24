@@ -126,6 +126,7 @@ public partial class GpuHost
         var mirror = Regex.Match(text, @"fn (screenReflection\w*)\((\w+): ptr<function, vec3<f32>>, (\w+): ptr<function, vec3<f32>>, (\w+): ptr<function, f32>\) -> vec4<f32> \{");
         string traced = ShaderText("raylit");
         if (RayWishes.Contains("reference")) traced = traced.Replace("rtRays = 1", "rtRays = 64");
+        if (RayWishes.Contains("nohistory")) traced = traced.Replace("history.z > 0.5", "false");
         // The generated names differ from program to program.
         foreach (var name in (ReadOnlySpan<string>)["environmentFace", "layerDiffuse", "bakedIrradiance"])
         {

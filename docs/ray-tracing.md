@@ -18,6 +18,7 @@ MANTIS_WGPU=path/to/libwgpu_native.dylib MANTIS_RAYS=shadows,reflections mantis 
 | `nomaps` | Leaves out the sun's shadow maps |
 | `raw` | Leaves out the noise filter |
 | `reference` | 64 rays for each pixel, to judge the filter |
+| `nohistory` | Reflections light every hit themselves instead of reading the last frame, to check that light |
 | `sharp`, `still` | A sun without a radius, and noise that does not change |
 | `rebuild`, `replace` | Build every mesh, or the object structure, again in each frame, to time that work |
 
@@ -34,7 +35,9 @@ graphics driver and the computer restarted. Every ray here treats geometry as op
 
 - Browsers have no ray queries.
 - Cutout foliage counts as solid or is left out.
-- Reflections of places that the last frame did not show take the average color of their triangle.
+- Reflections of places that the last frame did not show take the average color of their triangle, with sun and
+  ambient light but without lamps. The first frame has nothing to look up, so judge reflections from the end of a
+  `sequence`, never from one `capture`.
 - Shadows of moving objects reuse older frames as if the objects stood still.
 - Transparent surfaces read the shadow of what lies behind them, and fog still needs the shadow maps.
 - Reflections have no noise filter besides temporal anti-aliasing.
