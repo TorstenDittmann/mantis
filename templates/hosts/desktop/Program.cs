@@ -116,10 +116,18 @@ try
     Mantis.Game.Game game = new ProjectGame();
     if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
+    // An invitation to an online room. The authority then owns the game's state. See docs/online.md.
+    string? join = commands && from == null && tick < 0 && reloadSignal == null ? Take("--join") : null;
     string? bind = commands ? Take("--bind") : null, swap = commands ? Take("--swap") : null;
     if (options.Count != 0)
         throw new UsageException($"Unsupported option '{options.First().Key}' for {mode}.");
 
+    if (join != null)
+    {
+        if (game is not IOnlineGame online) throw new UsageException($"{game.Title} does not play online.");
+        try { online.Join(join); }
+        catch (FormatException e) { throw new UsageException(e.Message, e); }
+    }
     if (game.Cinematic) is3D = true;
     string? profiles = null;
     if (mode == "play" && !game.Cinematic && from == null && tick < 0 && game is IProfileGame player)
@@ -397,6 +405,7 @@ try
         ["rendererBuild"] = typeof(NativeHost).Module.ModuleVersionId, ["quality"] = Settings(),
         ["measurements"] = measurements, ["debug"] = Inspection(),
         ["startup"] = Section(host.WriteStartup), ["pipelines"] = Section(host.WritePipelines),
+        ["room"] = (game as IOnlineGame)?.Room?.ToJson(),
         ["pacing"] = host.Windowed || tracePath != null ? Section(host.WritePacing) : null, ["trace"] = tracePath,
         ["presentation"] = host.Windowed ? Section(host.WritePresentation) : null,
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
@@ -456,7 +465,8 @@ try
                     sound?.ToggleMute();
                     continue;
                 }
-                if (input.Value != 0 && (key == "p" || key == (controls == null ? "r" : "backspace")))
+                // A room goes on without this player, so there is no replay to watch or start over.
+                if (input.Value != 0 && join == null && (key == "p" || key == (controls == null ? "r" : "backspace")))
                 {
                     sound?.Stop();
                     pending.Clear();
