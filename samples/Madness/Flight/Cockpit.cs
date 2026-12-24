@@ -166,7 +166,7 @@ internal sealed class Cockpit
 
     // ---- Every tick, only for the picture
 
-    private float _card1, _card2, _spin, _reach, _shove; private Vector3 _right = new(0, 0, 0); private bool _begun; private float _throttle; private int _since;
+    private float _card1, _card2, _spin, _reach, _shove, _lay; private int _far, _holds; private Vector3 _arm; private Vector3 _right = new(0, 0, 0); private bool _begun; private float _throttle; private int _since;
     /// <summary>The needle of the compass has little left to hold to so close to the pole. Here it swings, and elsewhere it turns and turns.</summary>
     public float Lost { get; set; } = .5f;
     private Body? _mate; private string? _act; private int _acts, _rest; private float _scar, _before; private Line? _line;
@@ -177,8 +177,10 @@ internal sealed class Cockpit
         void Do(string act, int ticks) { (_act, _acts) = (act, 0); _rest = ticks; }
         if (fly.Grab > 0) { if (_act != "fly-grab" || _acts > 175) Do("fly-grab", 175); } else if (points) Do("fly-point", 132); else if ((hit > .85f || scar > _scar + .015f) && _rest <= -90) Do("fly-flinch", 45); _scar = scar; _acts++; if (--_rest <= 0 && fly.Grab <= 0) _act = null;
         // In the space of his rig the player sits at his left hand, on +X.
-        float side = fly.Pilot ? 1 : -1, t = world.Tick * World.Dt; var player = new Vector3(side * 1.12f, 1.15f, .15f); bool sees = line != null || Aloft.Noise(t * .23f, 41, 0) > .28f; var look = _act == "fly-point" ? new Vector3(line?.Id == "c07.left" ? 9 : -9, 1.4f, 9) : sees ? player : new Vector3(1.5f * Aloft.Noise(t * .4f, 43, 0), 1.0f + .3f * Aloft.Noise(t * .3f, 44, 0), 6);
-        _mate.Tick(new(default, MathF.PI, 0, _act ?? "fly", _acts, look, default, fly.Grab > 0 ? 0 : p.Soft > .3f || p.Shudder > .4f ? .3f : .7f, 0, null, 0, 0, line, line == null ? 0 : world.Talk.Since, .25f * p.Ice, false));
+        float side = fly.Pilot ? 1 : -1, t = world.Tick * World.Dt; var player = new Vector3(side * 1.12f, 1.15f, .15f); // Behind the pass he whispers to nobody, and looks ahead or at his hands. When he answers, he turns politely and is too calm.
+        string said = line?.Id ?? ""; if (said is "c14.pit" or "c14.rim" or "c14.wings" or "c14.eyes" or "c14.undying") _far = 240; else if (line != null || _far > 0) _far = line != null ? 0 : _far - 1; bool calm = said is "c14.rim.3" or "c14.promise.2" or "c14.promise.honest.2" or "c14.dont";
+        if (said == "c14.dont") _holds = 150; else if (_holds > 0) _holds--; _lay += ((_holds > 0 ? 1 : 0) - _lay) * .07f; bool sees = line != null || _holds > 0 || Aloft.Noise(t * .23f, 41, 0) > .28f; var look = _act == "fly-point" ? new Vector3(line?.Id == "c07.left" ? 9 : -9, 1.4f, 9) : _far > 0 ? said is "c14.rim" or "c14.eyes" ? new Vector3(.1f, .75f, .7f) : new Vector3(-.4f, 1.3f, 9) : sees ? player : new Vector3(1.5f * Aloft.Noise(t * .4f, 43, 0), 1.0f + .3f * Aloft.Noise(t * .3f, 44, 0), 6);
+        _mate.Tick(new(default, MathF.PI, 0, _act ?? "fly", _acts, look, default, fly.Grab > 0 ? 0 : calm ? 1 : p.Soft > .3f || p.Shudder > .4f ? .3f : .7f, 0, null, 0, 0, line, line == null ? 0 : world.Talk.Since, .25f * p.Ice, false));
     }
     public void Tick(World world, Fly fly)
     {
@@ -221,7 +223,8 @@ internal sealed class Cockpit
         // Hands. The left one stays on the wheel. The right one goes to what it works. The other man has his on the second wheel.
         float mine = fly.Pilot ? -1 : 1, rime = .10f + .5f * p.Ice; if (fly.Pilot) Hands(scene, world, at, hub[0], levers, pump, fly, rime);
         // The other man: his rig looks along +Z and has its feet at zero.
-        var seat = Matrix4x4.CreateScale(Outfit.Of(fly.Mate).Tall) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateRotationX(-.05f) * Matrix4x4.CreateTranslation(-mine * (.56f - .30f * _shove), -.61f + .10f * _shove, -4.02f - .04f * _shove); bool comes = _mate == null; var mate = _mate ??= new(fly.Mate); if (Matrix4x4.Invert(seat, out var into)) { var wheel = hub[fly.Pilot ? 1 : 0]; mate.Reach = (Grip(-1, wheel) * into, Grip(1, wheel) * into); if (comes) for (int k = 0; k < 40; k++) Beside(world, fly); mate.Draw(scene, seat * at, sight.Blend, Vector3.Distance(sight.Eye, Vector3.Transform(new(-mine * .56f, .5f, -3.9f), at))); }
+        var seat = Matrix4x4.CreateScale(Outfit.Of(fly.Mate).Tall) * Matrix4x4.CreateRotationY(MathF.PI) * Matrix4x4.CreateRotationX(-.05f) * Matrix4x4.CreateTranslation(-mine * (.56f - MathF.Max(.30f * _shove, .20f * _lay)), -.61f + .10f * _shove, -4.02f - .04f * _shove); bool comes = _mate == null; var mate = _mate ??= new(fly.Mate); if (Matrix4x4.Invert(seat, out var into)) { var wheel = hub[fly.Pilot ? 1 : 0]; // "Don't, sir." His hand lies on the arm of the player.
+            var near = Grip(-1, wheel); if (_lay > .01f && fly.Pilot) near = Between(near, new Matrix4x4(0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, _arm.X, _arm.Y, _arm.Z, 1), _lay * _lay * (3 - 2 * _lay)); mate.Reach = (near * into, Grip(1, wheel) * into); if (comes) for (int k = 0; k < 40; k++) Beside(world, fly); mate.Draw(scene, seat * at, sight.Blend, Vector3.Distance(sight.Eye, Vector3.Transform(new(-mine * .56f, .5f, -3.9f), at))); }
         // Breath, and what it leaves on the glass.
         _breath.Clear(); if (scene.Lighting is { } light) { float time = world.Tick / 60f + sight.Blend / 60; foreach (var (mouth, beat, off) in (ReadOnlySpan<(Vector3, float, float)>)[(new(mine * .56f, .50f, -4.30f), 3.4f, 0), (new(-mine * .48f, .44f, -4.10f), 2.9f, 1.3f)]) for (int k = 0; k < 9; k++) { float since = (time + off) % beat - k * .09f; if (since is < 0 or > 1.6f) continue; float share = since / 1.6f; var where = mouth + new Vector3(.03f * MathF.Sin(k * 2.1f) * (1 + share), -.03f + .10f * share, -.10f - .32f * MathF.Sqrt(share)); _breath.Add(new(Vector3.Transform(where, at), .07f + .26f * share, new(.80f, .84f, .90f), .055f * (1 - share), k * .11f, Wear: .4f + .5f * share, Start: light.EyeTime.W - since - .3f)); } _breath.Draw(scene); }
         float mist = .35f + .25f * MathF.Sin(world.Tick / 60f / 3.4f * MathF.Tau); _pane ??= Airframe.Glass(Planes.Glass(default)); var pane = Planes.Glass(new(Math.Clamp(.22f + .40f * p.Ice + .62f * fly.Rime, 0, 1), mist * (1 - fly.Rubs), 1, fly.Hole)); scene.Batches.Add(new(new Mesh(_pane.Vertices, _pane.Indices) { Shading = pane }, [new(at, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "panes" });
@@ -240,15 +243,15 @@ internal sealed class Cockpit
         else if (fly.Rubs > .01f) Go(Airframe.Pane(.60f + .13f * MathF.Sin(t * 9), .44f + .10f * MathF.Sin(t * 4.5f + .6f)) + new Vector3(0, 0, .035f), Quaternion.CreateFromYawPitchRoll(.12f + .25f * MathF.Sin(t * 9), 1.05f, .15f * MathF.Sin(t * 9)), "push", fly.Rubs, new(-.30f, .22f, -4.50f));
         else if (fly.Prime > 0) Go(pump + new Vector3(0, .06f, .02f), Quaternion.CreateFromAxisAngle(Vector3.UnitX, .25f), "bar", 1, new(-.22f, -.05f, -3.95f));
         else Go(levers[1], Quaternion.CreateFromAxisAngle(Vector3.UnitX, .30f), "knob", _reach, new(-.22f, -.05f, -4.02f));
-        _mine[0].Draw(scene, left * at, Vector3.Transform(new(-.86f, -.08f, -4.02f), at), frost: rime); _mine[1].Draw(scene, right * at, Vector3.Transform(elbow, at), "bar", pose, w, rime);
+        _arm = Vector3.Lerp(right.Translation, elbow, .42f) + new Vector3(-.13f, .25f, .03f); _mine[0].Draw(scene, left * at, Vector3.Transform(new(-.86f, -.08f, -4.02f), at), frost: rime); _mine[1].Draw(scene, right * at, Vector3.Transform(elbow, at), "bar", pose, w, rime);
     }
     private static (World World, Fly Fly)? _sample; private static int _shown;
     [System.Runtime.CompilerServices.ModuleInitializer]
-    internal static void Shows() { foreach (string act in (string[])["", "-flinch", "-point", "-grab"]) Show.Add("cockpit" + act, (scene, tick) => Sample(scene, tick, act), 2.4f); }
+    internal static void Shows() { foreach (string act in (string[])["", "-flinch", "-point", "-grab", "-hand"]) Show.Add("cockpit" + act, (scene, tick) => Sample(scene, tick, act), 2.4f); }
     private static void Sample(Scene scene, float tick, string act)
     {
         if (_sample == null) { var world = new World(); var journey = new Journey(world); journey.Reset("pass:gap"); for (int i = 0; i < 400; i++) journey.Tick(journey.Guide()); _sample = (world, (Fly)world.Role); }
-        var (w, fly) = _sample.Value; var at = Matrix4x4.CreateTranslation(0, 2.35f, 0); Planes.Draw(scene, at, PlaneLook.Flown, panes: false); if (act != "") { var man = fly.Cockpit; if (man._mate == null) { if (act == "-grab") man._shove = 1; man.Draw(new Scene(), w, fly, at, new Sight(new(-.56f, 2.97f, -4.15f), -Vector3.UnitZ, 0, 1, [])); (man._act, man._acts, man._rest, _shown) = ("fly" + act, 0, 999, 0); } for (; _shown < tick; _shown++) man.Beside(w, fly); }
+        var (w, fly) = _sample.Value; var at = Matrix4x4.CreateTranslation(0, 2.35f, 0); Planes.Draw(scene, at, PlaneLook.Flown, panes: false); if (act != "") { var man = fly.Cockpit; if (man._mate == null) { if (act == "-grab") man._shove = 1; if (act == "-hand") man._lay = 1; man.Draw(new Scene(), w, fly, at, new Sight(new(-.56f, 2.97f, -4.15f), -Vector3.UnitZ, 0, 1, [])); (man._act, man._acts, man._rest, _shown) = (act == "-hand" ? "fly" : "fly" + act, 0, 999, 0); if (act == "-hand") man._holds = 999; } for (; _shown < tick; _shown++) man.Beside(w, fly); }
         fly.Cockpit.Draw(scene, w, fly, at, new Sight(new(-.56f, 2.97f, -4.15f), -Vector3.UnitZ, tick, 1, []));
     }
 }
