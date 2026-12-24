@@ -25,7 +25,7 @@ internal static class LakeTable
             scene.ViewProjection = (Studio.Eye ?? new CameraPose(eye, to, close < .8f ? .62f : .84f)).ViewProjection(16 / 9f, .02f, 60);
             float beat = 1 + .04f * Sin(tick * .15f) + .03f * Sin(tick * .39f + 1); var lamp = new Vector3(-.42f, 1.42f, -.72f);
             scene.SunLight = Vector3.Zero; scene.Environment = new EnvironmentLighting(Tent); scene.ClearColor = new(.02f, .018f, .016f, 1); scene.HdrExposure = .1f; scene.LocalShadowSize = 512;
-            scene.LocalLights = [LocalLight.Point(lamp, new Vector3(1, .60f, .27f) * (1.15f * beat), 7, shadows: true), LocalLight.Point(new(1.1f, 2.15f, 1.0f), new Vector3(1, .60f, .28f) * 2.2f, 7, shadows: true), LocalLight.Point(new(-1.6f, 1.9f, .9f), new Vector3(.50f, .66f, .9f) * .8f, 7)];
+            scene.LocalLights = [LocalLight.Point(lamp, new Vector3(1, .60f, .27f) * (1.15f * beat), 7, shadows: true), LocalLight.Point(new(1.1f, 2.15f, 1.0f), new Vector3(1, .60f, .28f) * 2.2f, 7, shadows: true), LocalLight.Point(new(-1.6f, 1.9f, .9f), new Vector3(.62f, .68f, .76f) * .6f, 7)];
             scene.AmbientOcclusion = new AmbientOcclusion(.8f, .12f);
             scene.Add(wood, [new(Matrix4x4.CreateScale(2.2f, .05f, .85f) * Matrix4x4.CreateTranslation(0, .90f, -.62f), Vector4.One)]); scene.Add(canvas, [new(Matrix4x4.CreateScale(8, 5, .1f) * Matrix4x4.CreateTranslation(0, 1, 2.1f), Vector4.One)]);
             man.Body.Draw(scene, man.Body.Place(default, 0), tick - (int)tick, Vector3.Distance(eye, new(0, 1.5f, 0)));

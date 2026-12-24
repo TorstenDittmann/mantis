@@ -105,7 +105,7 @@ def fold(p, curve, wide, deep, lip=.35, ends=(.25, .35), rough=.25, seed=1):
         for k in range(0, len(curve), 24):
             d = ((q[:, None] - curve[None, k:k + 24]) ** 2).sum(2); j = d.argmin(1); m = d[np.arange(len(q)), j]; near = m < best; best = np.where(near, m, best); at = np.where(near, k + j, at)
         return np.stack([np.sqrt(best), at / max(1, len(curve) - 1)], 1)
-    q = p[on]; loose = q + np.stack([noise(q, .0032, seed + 3), 0 * q[:, 0], noise(q, .0032, seed + 4)], 1) * (.00028 + .10 * wide); r = part(loose) if len(q) < 60000 else np.concatenate(list(pool.map(part, np.array_split(loose, 8))))
+    q = p[on]; loose = q + np.stack([noise(q, .0060, seed + 3), 0 * q[:, 0], noise(q, .0060, seed + 4)], 1) * (.00028 + .10 * wide); r = part(loose) if len(q) < 60000 else np.concatenate(list(pool.map(part, np.array_split(loose, 8))))
     # Skin hangs over a fold from outside, and lies flat within.
     d, t = r[:, 0], r[:, 1]; outer = ease(-.6, .6, (np.abs(q[:, 0]) - np.abs(curve[np.clip((t * (len(curve) - 1)).astype(int), 0, len(curve) - 1), 0])) / wide) if Ground.hangs and wide > .0012 and abs(curve[:, 0].mean()) > .01 else .5; live = ease(0, ends[0], t) * ease(1, 1 - ends[1], t) * (1 + rough * noise(q, wide * 7, seed)); w = wide * (.55 + .45 * live)
     out[on] = deep * live * (-np.exp(-(np.abs(d) / w) ** 1.5) + lip * outer * 1.1 * np.exp(-((d - 2.2 * w) / (1.7 * w)) ** 2)); return out
