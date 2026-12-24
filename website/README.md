@@ -34,15 +34,16 @@ The export script builds [Oathbreaker](../samples/Oathbreaker), [Spanbreaker](..
 
 ## Deploy with orch
 
-[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. `orch deploy` uploads whatever is in `build/`, so generate the full site first. Then run these commands in `website/` with the orch CLI and the Pkl version it asks for. The deploy goes to your current orch target. Use `--target NAME` to pick another.
+[orch.pkl](orch.pkl) describes the site for [orch](https://orch.torsten.work) as a static service, so it needs no Dockerfile or image registry. The [deploy workflow](../.github/workflows/deploy.yml) builds the full site and deploys it on every push to main. It reuses the exported players until the engine, their samples or the export script change. The cluster address is in the Actions variable `ORCH_CLUSTER`, and the cluster trusts this repository's main branch, so no secrets are stored.
+
+To deploy from your own computer, generate the full site first. Then run these commands in `website/`. `orch deploy` uploads whatever is in `build/` to your current orch target.
 
 ```sh
 orch validate
-orch plan
 orch deploy --wait
 ```
 
-The site is served at the domain in `orch.pkl`, which must point at the cluster's ingress nodes. orch handles HTTPS and compression. `orch app history mantis-site` lists the deployed revisions and `orch rollback mantis-site REVISION` returns to one.
+`orch app history mantis-site` lists the deployed revisions and `orch rollback mantis-site REVISION` returns to one.
 
 ## The Bridge Wakes
 
