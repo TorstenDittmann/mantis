@@ -45,7 +45,7 @@ internal sealed class Bore(Path path, float from, float to)
         float number = MathF.Round(s / Bay), off = MathF.Abs(s - number * Bay) + SeededNoise.Fractal(new Vector2(w * .8f, number * 7), 2, 503) * .035f; if (off > .5f) return 0; float edge = Math.Clamp((.30f - off) / .13f, 0, 1); edge = edge * edge * (3 - 2 * edge);
         float left = Math.Clamp(.80f + SeededNoise.Fractal(new Vector2(w * .42f, number * 3.3f), 2, 504) * 1.3f, .12f, 1), floor = Math.Clamp((MathF.Abs(w) - Side / 2) / Turn, .06f, 1); return edge * left * floor * .068f;
     }
-    private Vector3 Point(float s, float w) { var (at, into) = Rim(w); float swell = Swell(s, w) * MathF.Min(1, MathF.Min(s - from, to - s) / 1.5f); at += into * swell; return path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y; }
+    private Vector3 Point(float s, float w) { var (at, into) = Rim(w); float end = MathF.Min(s - from, to - s); /* It comes out of the plain rock at both ends. */ float swell = Swell(s, w) * Math.Clamp((end - .6f) / 1.5f, 0, 1) - .03f + .045f * Math.Clamp(end / .45f, 0, 1); at += into * swell; return path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y; }
 
     public IEnumerable<float> Load()
     {
@@ -77,15 +77,15 @@ internal sealed class Bore(Path path, float from, float to)
     private void Hang()
     {
         var random = new Mason(733); var all = new List<Instance>();
-        for (int i = 0; i < (int)((to - from) * 14); i++)
+        for (int i = 0; i < (int)((to - from) * 7); i++)
         {
             float s = from + random.Next() * (to - from), w = (random.Next() - .5f) * 6.4f + Around / 2; if (random.Next() < .72f) s = MathF.Round(s / Bay) * Bay + random.Next(.12f, .34f) * (random.Next() < .5f ? -1 : 1); if (s < from + 1 || s > to - 1) continue; if (w > Around / 2) w -= Around;
-            if (SeededNoise.Fractal(new Vector2(s * .8f, w * .5f), 2, 505) < -.12f) continue; float long_ = .05f + .75f * MathF.Pow(random.Next(), 5), thick = .012f + .014f * random.Next(); var p = Point(s, w) + new Vector3(0, .008f, 0); all.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateRotationY(random.Next() * 6) * Matrix4x4.CreateTranslation(p), new(.9f + .2f * random.Next(), 1, 1, 1)));
+            if (SeededNoise.Fractal(new Vector2(s * .8f, w * .5f), 2, 505) < -.12f) continue; float long_ = .09f + .55f * MathF.Pow(random.Next(), 3), thick = .018f + .020f * random.Next(); var p = Point(s, w) + new Vector3(0, .008f, 0); all.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateRotationY(random.Next() * 6) * Matrix4x4.CreateTranslation(p), new(.9f + .2f * random.Next(), 1, 1, 1)));
         }
         // From the root down: wide, thin, and a drop at the end. The unit is one long.
-        (float Y, float R)[] shape = [(.02f, 2.1f), (-.02f, 1.25f), (-.07f, .74f), (-.17f, .42f), (-.36f, .26f), (-.62f, .18f), (-.84f, .17f), (-.93f, .27f), (-.97f, .42f), (-.99f, .34f), (-1, 0)]; const int Sides = 9; var points = new List<Vertex>(); var order = new List<uint>();
+        (float Y, float R)[] shape = [(.02f, 2.1f), (-.02f, 1.25f), (-.07f, .74f), (-.17f, .42f), (-.36f, .26f), (-.62f, .17f), (-.80f, .19f), (-.89f, .34f), (-.94f, .46f), (-.98f, .36f), (-1, 0)]; const int Sides = 9; var points = new List<Vertex>(); var order = new List<uint>();
         for (int r = 0; r < shape.Length; r++) for (int k = 0; k <= Sides; k++) { var (sin, cos) = MathF.SinCos(k * MathF.Tau / Sides); points.Add(new(new(sin * shape[r].R, shape[r].Y, cos * shape[r].R), Vector3.Normalize(new Vector3(sin, r < 3 ? -.7f : r > 8 ? -.9f : 0, cos)), Vector4.One, new(k / (float)Sides, r / 10f))); if (r + 1 < shape.Length && k < Sides) { uint a = (uint)(r * (Sides + 1) + k), b = a + (uint)Sides + 1; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } }
-        _threads = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.075f, .085f, .055f, 1), 0, .05f) { Translucency = new(.07f, .08f, .045f) } }, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
+        _threads = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.030f, .034f, .022f, 1), 0, .04f) { Translucency = new(.10f, .11f, .06f) } }, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
     }
 
     /// <summary>The slate of the tunnels. Set "dots" and "trail" as in <see cref="Burrows"/>.</summary>
@@ -96,15 +96,27 @@ internal sealed class Bore(Path path, float from, float to)
             .With("stone", Sharp(Of("bore").BaseColor!)).With("stonedata", Sharp(Of("bore").MetallicRoughness!)).With("worn", Sharp(Of("borewear").MetallicRoughness!)).With("fine", Sharp(Of("borefine").MetallicRoughness!));
     }
 
-    public void Draw(Scene scene, World world, in Sight sight, Vector4 dots, Vector4 trail)
+    /// <summary>What the torch does in a wet tunnel. Call it once a frame.</summary>
+    public static void Shine(World world, in Sight sight, Path path)
+    {
+        // What the torch lights shines back from everything that is wet. Down a long tunnel the rim of the beam lights the walls all the way, and they light each other.
+        if (world.Hero.Lit && path.Near(sight.Eye).Item2 < 12)
+        {
+            const float Reach = 40; float far = world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * Reach, out var hit) ? hit.Fraction * Reach : Reach; var warm = new Vector3(1, .82f, .60f);
+            if (far < Reach) sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), warm * (MathF.Min(1, far / 4) * 640 / (12 + far * far)), 20) with { Specular = 1, Scatter = 0 });
+            // They stand off the middle, each to another side, or their highlights would look like lamps in a row.
+            foreach (var (ahead, side, up, strong) in ((float, float, float, float)[])[(4, .9f, 1.5f, 1.8f), (7.5f, -.7f, 3.2f, 4), (12, .5f, 2.6f, 6), (18, -.6f, 2.2f, 8), (26, .4f, 3, 10)])
+            {
+                float share = Math.Clamp((far - ahead) / 4, 0, 1); if (share <= 0) continue; float s = path.Near(sight.Eye + sight.Forward * ahead).S;
+                sight.Lights.Add(LocalLight.Point(path.At(s) + path.Right(s) * side + new Vector3(0, up, 0), warm * (strong * share), 10) with { Specular = .6f, Scatter = 0 });
+            }
+        }
+    }
+
+    public void Draw(Scene scene, Vector4 dots, Vector4 trail)
     {
         // The walls cast no shadow on each other: the lamp is where the eyes are, and on stone this smooth its shadows would only be specks.
         if (_parts.Count > 0) scene.Reflections ??= new ScreenReflections(1, 9, 0, .5f, .42f);
-        // What the torch lights shines back from everything that is wet.
-        if (world.Hero.Lit && _parts.Count > 0 && world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * 26, out var hit))
-        {
-            float far = hit.Fraction * 26; sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), new Vector3(1, .82f, .60f) * (MathF.Min(1, far / 4) * 640 / (12 + far * far)), 20) with { Specular = 1, Scatter = 0 });
-        }
         if (_threads is { } threads) scene.Batches.Add(threads);
         foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = look } }); }
     }

@@ -87,7 +87,9 @@ void surface(inout Surface s, SurfaceInput i) {
     rough = mix(rough, rough * .72, polish);
 
     // Water. It stands in the hollows of the floor, hangs in beads on the walls, and runs down in threads.
-    float stand = level * soak.x * smoothstep(3.5, -2.5, high - mix(9., 24., smoothstep(.30, .66, cloud(o * .42 + 3.))));
+    float stand = level * soak.x * smoothstep(3.5, -2.5, high - mix(13., 27., smoothstep(.30, .66, cloud(o * .42 + 3.))));
+    float rill = level * soak.x * smoothstep(.62, .40, abs(uv.y - 1.1 * (cloud(vec2(uv.x * .35, 5.)) - .5)) + .5 * (cloud(o * 2.3 + 81.) - .5) + .010 * (high - 12.));
+    stand = max(stand, rill);
     float thread = smoothstep(.70, .80, noise2(vec2(uv.x * 9. + (cloud(vec2(o.x * 2., up * 1.3)) - .5) * 2.4, up * .22 + 9.))) * (1. - level) * smoothstep(.1, .8, up) * soak.y;
     float skin = clamp(max(thread, soak.y * smoothstep(.42, .66, cloud(o * .7 + 23.)) * .75), 0., 1.) * (1. - level * .5);
     vec2 bead = vec2(0.);
@@ -98,20 +100,23 @@ void surface(inout Surface s, SurfaceInput i) {
         drops = clamp(one.z + two.z, 0., 1.) * close;
         bead = (one.xy + two.xy * (1. - one.z)) * close;
     }
-    color *= 1. - .42 * max(max(skin, stand), drops * .12);
-    rough = mix(rough, .085, max(skin * .8, stand));
+    color *= 1. - .55 * max(max(skin, stand), drops * .12);
+    rough = mix(rough, .10, max(skin * .8, stand));
     slope *= 1. - .55 * skin;
-    slope = mix(slope, vec2(cos(uv.x * 13. + i.time * .4), sin(uv.y * 11. - i.time * .3)) * .0025, stand);
+    slope = mix(slope, (vec2(noise2(uv * vec2(5., 2.4) + i.time * .13), noise2(uv * vec2(4.2, 6.) - i.time * .11)) - .5) * vec2(.055, .030), stand);
 
     // Old slime has dried where nothing rubs it away: a dark varnish with a torn rim and the colours of oil on it.
     float place = smoothstep(.15, .9, i.color.b) + .55 * smoothstep(.55, .8, cloud(vec2(o.x * .45, o.y * 1.1) + 90.));
     float edge = cloud(vec2(o.x * 1.1, o.y * 3.4) + 130.) + .10 * (cavity - 1.) + .05 * f.z;
-    float fresh = trail.w * smoothstep(9., 1.5, distance(p, trail.xyz)), slime = smoothstep(.0, .05, soak.z * place * .75 + fresh * .7 - edge * .8), lip = slime * smoothstep(.14, .0, soak.z * place * .75 + fresh * .7 - edge * .8);
-    float rim = 1. - max(dot(n, i.view), 0.);
-    vec3 oil = film(.5 + rim * 1.5 + 2.2 * cloud(o * vec2(1.4, 4.) + 7.) + .3 * f.z);
-    color = mix(color, color * .22 + vec3(.007, .009, .005) * (.5 + 1.2 * cloud(o * vec2(3., 11.))) + mix(vec3(dot(oil, vec3(.33))), oil, .22) * vec3(.020, .024, .015) * (.4 + rim) + lip * vec3(.05, .055, .03), slime);
-    rough = mix(rough, mix(.24 + .18 * f.z, .06, fresh), slime);
-    slope = mix(slope, slope * .35 + vec2(0., lip * .5), slime);
+    // How deep it lies: nothing at the rim, and thick in the middle, where it bulges and hides the stone.
+    float fresh = trail.w * smoothstep(9., 1.5, distance(p, trail.xyz)), deep = soak.z * place * .75 + fresh * .7 - edge * .8;
+    float slime = smoothstep(-.03, .10, deep), body = smoothstep(.02, .34, deep), rim = 1. - max(dot(n, i.view), 0.);
+    // It has run down and wrinkled as it dried.
+    vec2 fold = vec2(noise2(vec2(uv.x * 26. + 2. * cloud(o * 3.), up * 5.)), noise2(vec2(uv.x * 9. + 40., up * 17.))) - .5;
+    vec3 oil = film(.5 + rim * 1.5 + 2.2 * cloud(o * vec2(1.4, 4.) + 7.) + .3 * f.z), tar = mix(vec3(.030, .032, .017), vec3(.006, .008, .005), body) * (.6 + .8 * cloud(o * vec2(3., 11.)));
+    color = mix(color, color * mix(vec3(.62, .60, .42), vec3(.10), body) + tar * body + mix(vec3(dot(oil, vec3(.33))), oil, .3) * vec3(.012, .014, .010) * rim * body, slime);
+    rough = mix(rough, mix(mix(.34, .15, body) + .14 * f.z, .06, fresh), slime);
+    slope = mix(slope, slope * mix(.8, .15, body) + fold * vec2(.55, .35) * body, slime);
 
     vec3 glow = vec3(0.);
     if (dots.w > 0.) {
