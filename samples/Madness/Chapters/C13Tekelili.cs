@@ -43,6 +43,11 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         var he = Danforth(w); _down = 1; he.Stop().Act("fall"); w.Say("fall", he.Feet, Vector3.UnitY, 1, "danforth"); w.Speak(Lines13.Down);
         w.Level.Add(new("friend", he.Feet + new Vector3(0, .6f, 0), "Pull him up", x => { _down = 0; he.Act(null); x.Say("pull", he.Head, who: "danforth"); }) { Hold = .35f, Grip = "pull", Reach = 2.8f });
     }
+    /// <summary>He never stays behind where the way closes. If the birds have held him up he is at the player's heels again, where nobody was looking.</summary>
+    private static void Beside(World w, Path path)
+    {
+        var he = Danforth(w); float me = path.Near(w.Hero.Feet).S; if (Exact.Length(he.Feet - w.Hero.Feet) < 7) return; float s = MathF.Max(0, me - 2.4f); he.Put(w.Level.Floor(path.At(s) + new Vector3(0, .5f, 0)), (float)w.Hero.Yaw);
+    }
     private Path? _lead; private float _ahead; private Func<World, bool>? _each;
     public override void Tick(World w)
     {
@@ -86,8 +91,11 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Signs(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
+        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .55f }, 1); var it = It(w, Round.At(Round.Length - 22), 0); if (!it.Foe) it.Chase(Chase.Along(Round, Round.Length - 22, Round.Length - 7, 2)); (me._lead, me._ahead) = (null, 0); Danforth(w).Follow(() => w.Hero.Feet, 1.6f, 5.6f);
         for (int i = 0; i < Burrows.Wrong.Length; i++) { var path = Burrows.Wrong[i]; Chase.Bar(w, path, path.Length * .4f, i % 2 == 0 ? "low" : "high"); Chase.Bar(w, path, path.Length * .66f, i % 2 == 0 ? "left" : "right"); }
+        // Birds live where the air is warm. Two stand in each wrong mouth, and whoever comes near drives them deeper into it.
+        var birds = new List<(Being Bird, Path Path, float S, float Side)>(); for (int i = 0; i < Burrows.Wrong.Length; i++) for (int k = 0; k < 2; k++) { var path = Burrows.Wrong[i]; float s = 5.2f + k * 1.7f, side = k == 0 ? -.9f : .9f; birds.Add((w.Bring(new Penguin($"mouth-{i}-{k}", w.Level.Floor(path.At(s) + path.Right(s) * side + new Vector3(0, .5f, 0)), i * 2 + k * 1.3f, true)), path, s, side)); }
+        me._each = x => { foreach (var (bird, path, s, side) in birds) { if (!bird.Arrived || path.Near(bird.Feet).S > s + 3 || Exact.Length(bird.Feet - x.Hero.Feet) > 6.5f) continue; bird.Go(3.2f, Chase.Along(path, s, MathF.Min(path.Length - 6, s + 11), 3)); x.Say("squawk", bird.Head, default, 1, bird.Id); } return true; };
         w.Aim("Five points show the way home", Home.At(Home.Length - 5), way: Chase.Along(Home, 0, Home.Length - 6, 3)); w.Speak(Lines13.Which); yield return () => Home.Near(w.Hero.Feet) is { S: > 40, Off: < 3 }; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Home.At(Home.Length - 5), 3);
     }
 
@@ -107,7 +115,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Roof(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); w.Speak(Lines13.Roof);
+        var me = Me(w); w.Be(new Flee()); w.Hero.Lit = true; w.Blow(w.Air with { Mist = .35f }, 2); w.Play("shoggoth", 1); var chase = Chase.Of(w); var it = It(w, P + new Vector3(0, 0, -5), North); if (Exact.Length(it.Feet - w.Hero.Feet) < 11) it.Hold(w, 1.5f, "surprise"); it.Chase(P + new Vector3(0, 0, 4), Out.At(1), Out.At(3)); w.Say("piping", it.Feet, default, 2, "it"); (me._lead, me._ahead) = (Out, 5); chase.Offer(w); Beside(w, Out); w.Speak(Lines13.Roof);
         for (int i = 0; i < 3 && chase.Shut < 0; i++)
         {
             int k = i; float s = Burrows.Arches[k]; w.Aim(k == 0 ? "The roof is cracked. Bring it down behind you" : "There is another arch", handle: $"arch-{k}"); yield return () => w.Done($"arch-{k}")() || chase.Shut >= 0 || Out.Near(w.Hero.Feet).S > s + 7; if (chase.Shut >= 0) break;
@@ -119,7 +127,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     private static IEnumerable<Func<bool>> Light(World w)
     {
         // It is quiet for a breath. Then it comes, and there is nothing left but the light.
-        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
+        var me = Me(w); w.Be(new Flee()); w.Blow(w.Air with { Mist = .12f }, 3); w.Play("dread", 1); var he = Danforth(w); (me._lead, me._down) = (null, 0); Beside(w, Out); he.Stop().Act("frozen"); float s = Burrows.Arches[2]; var it = It(w, Out.At(s - 15), North, true); it.Go(4, Chase.Along(Out, s - 15, s - 3, 2)); w.Say("piping", it.Feet, default, 2, "it");
         w.Level.Add(new("friend", he.Head, "Make him look", x => he.Act("shine").Face(() => it.Feet)) { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Both torches on it", handle: "friend"); int since = w.Tick; yield return () => w.Done("friend")() || w.Tick - since > 420; bool both = w.Done("friend")(); w.Level.Handles.RemoveAll(h => h.Id == "friend");
         w.Speak(Lines13.Torches); it.Stop(); it.Eyes = .7f; var dazzle = new Dazzle(it, both ? he : null); w.Be(dazzle); w.Aim("Keep the light on its eyes"); yield return () => dazzle.Blind >= 1;
         w.Say("burst", it.Head, default, 3, "it"); it.Act("burst"); yield return w.After(1.1f); it.Glare = 0; w.Be(new Flee()); w.Speak(Lines13.Look, Lines13.Subway); w.Aim("Run", BlindBirds.Mouth + new Vector3(0, 0, 9), way: Chase.Along(Out, s + 4, Out.Length - 6)); (me._lead, me._ahead) = (Out, 4); it.Chase(Out.At(s)); it.Paces = (3.4f, 4.2f, 5.5f); it.Hold(w, 3.5f, "light");
