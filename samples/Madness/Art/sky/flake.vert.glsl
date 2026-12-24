@@ -1,4 +1,4 @@
-// One mesh of loose flakes in a unit cube, wrapped around the eye so that each flake keeps its place in the world. mote.x is 1 for dust, mote.y how many metres around the eye stay free, for whoever sits behind glass.
+// One mesh of loose flakes in a unit cube, wrapped around the eye so that each flake keeps its place in the world. mote.x is 1 for dust, mote.z how much brighter a flake is, mote.y how many metres around the eye stay free, for whoever sits behind glass.
 // Vertex color: size, phase, share, pace. Instance scale is the size of the cube, instance.x the size of its flakes.
 void vertex(inout Vertex v, VertexInput i) {
     vec3 size = vec3(length(i.transform[0].xyz), length(i.transform[1].xyz), length(i.transform[2].xyz)); float pace = (6. + floor(i.color.w * 5.)) / 8., phase = i.color.y * 6.2832, idle = i.time * mix(1., .22, mote.x);
@@ -9,5 +9,5 @@ void vertex(inout Vertex v, VertexInput i) {
     float seen = pow(real / wide, 1.35) * wide / (wide + streak * mix(.22, .11, gust.w)) * smoothstep(.30 + mote.y, .9 + mote.y, far) * (1. - smoothstep(.36, .5, max(abs(rel.x), max(abs(rel.y), abs(rel.z)))));
     // Straight into the wind only a third of them is left, or it would look like a flight through stars.
     float axis = abs(dot(view, normalize(vec3(gust.x, 0., gust.z) + vec3(1e-4)))), some = gust.w * mix(1., .30, smoothstep(.62, .94, axis) * smoothstep(8., 20., length(gust.xz)));
-    float keep = step(i.color.z, some); seen *= clamp((some - i.color.z) * 14., 0., 1.); v.position = at + (cross(view, along) * i.uv.x * wide + along * i.uv.y * (wide + streak)) * keep; v.normal = view; v.color = vec4(seen * keep, mote.x, 0., 1.);
+    float keep = step(i.color.z, some); seen *= clamp((some - i.color.z) * 14., 0., 1.); v.position = at + (cross(view, along) * i.uv.x * wide + along * i.uv.y * (wide + streak)) * keep; v.normal = view; v.color = vec4(seen * keep, mote.x, mote.z, 1.);
 }

@@ -45,6 +45,7 @@ internal sealed class Soundscape
     {
         // While it answers for the first time, nothing else calls.
         if (cue.Name == "piping" && world.Chapter.Number == 13 && world.Beat.Name == "four") return;
+        if (world.Role is Shut && cue.Name.StartsWith("engine", StringComparison.Ordinal)) return; // The engines end with the picture, and not with a last cough.
         var sounds = world.Role is Remember ? Sounds.Carved(cue, Sounds.Kind(world, cue.Who)) : Sounds.For(cue, Sounds.Kind(world, cue.Who)); if (sounds.Length == 0) { if (Sounds.Known(cue.Name) || Sounds.Known("~" + cue.Name)) return; if (Log != null && _missing.Add($"{cue.Name}:{cue.What}")) Console.Error.WriteLine($"[sound] nothing for {cue.Name} who={cue.Who} what={cue.What}"); return; }
         if (cue.Name == "says") _lives.Still(); if (cue is { Name: "claw", Who: "cut", What: null }) _voices.End("lake"); foreach (var sound in sounds)
         {

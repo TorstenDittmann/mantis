@@ -28,7 +28,7 @@ internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 1
         world.Bring(new Person("lake", world.Level.On(-157, -236), 2)); world.Bring(new Person("moulton", world.Level.On(-156, -243))); world.Bring(new Person("atwood", world.Level.On(-150, -238))); foreach (var (name, i) in ((string[])["carroll", "orrendorf", "fowler", "mills"]).Select((n, i) => (n, i))) world.Bring(new Person(name, world.Level.On(-6 + i * 4, -14 - i * 2), i));
         for (int i = 0; i < 6; i++) world.Bring(new Dog(i == 0 ? "juno" : $"dog-{i}", world.Level.On(20 + i * 2, 12)));
     }
-    private static IEnumerable<Func<bool>> West(World w) { w.Play("awe", .6f); w.Speak(Lines03.Range, Lines03.Peaks, Lines03.Down); w.Be(new Fly([new(0, 900, 6000), new(300, 1100, 3400), new(-200, 700, 1200), new(-40, 12, 200), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false), cut: true); yield return w.Walking(); }
+    private static IEnumerable<Func<bool>> West(World w) { w.Play("awe", .6f); w.Speak(Lines03.Range, Lines03.Peaks, Lines03.Down); w.Be(new Fly([new(0, 900, 6000), new(300, 1100, 3400), new(-200, 700, 1200), new(-40, 12, 200), w.Level.On(-20, -8) + new Vector3(0, 1.7f, 0)], 85, pilot: false) { Mate = "mctighe" }, cut: true); yield return w.Walking(); }
     private static IEnumerable<Func<bool>> Boring(World w)
     {
         var at = w.Level.On(Hole.X + 2, Hole.Z + 2); w.Aim("Bring the drill to the sandstone", at); yield return w.Near(at, 3); w.Be(new Job("Drill", at, 9, "drill")); yield return w.Walking(); w.Say("blast", at, Vector3.UnitY, 3); w.Speak(Lines03.Hole); yield return w.Hush();

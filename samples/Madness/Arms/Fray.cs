@@ -84,6 +84,8 @@ internal sealed class Fray
     public List<Vector3> Glows { get; } = [];
     /// <summary>The night ends the same way whether the player lives or not: being struck down is no defeat, and the chapter goes on.</summary>
     public bool Doomed { get; set; }
+    /// <summary>The lamps of a siege. Each throws a circle of light on the snow around its tent.</summary>
+    public List<Beacon> Beacons { get; } = [];
     /// <summary>Ticks since the last foe fell or fled. It is too quiet then.</summary>
     public int Quiet { get; private set; }
 
@@ -92,7 +94,7 @@ internal sealed class Fray
 
     public void Reset(World world)
     {
-        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
+        _world = world; Dice = new(world.Chapter.Number * 977 + Seed, 3); Missiles.Clear(); Flames.Clear(); Tinders.Clear(); Perches.Clear(); Sheets.Clear(); Glows.Clear(); _turn.Clear(); Log.Clear(); (Star, Lit, Stars) = (null, 0, 0); Doomed = false; Beacons.Clear(); (Held, Grip, _next, _id, Quiet) = (null, 0, 0, 0, 0);
     }
 
     /// <summary>0 for the story, 1 for a fight, 2 for despair. The player chooses in the notebook, and a chapter can set "gentle" or "cruel" among the facts.</summary>
@@ -170,7 +172,7 @@ internal sealed class Fray
     public void Burst(World world, string kind, Vector3 at, string by)
     {
         if (kind == "dynamite") world.Blast(at, 7, 5.5f, by);
-        else if (kind == "bottle") { world.Say("shatter", at, Vector3.UnitY, 1, by, "glass"); Burn(at, 1.9f, 13); foreach (var being in world.Beings) if (!being.Dead && Length(being.Feet - at) < 2.4f + being.Girth) being.Ignite(world, 5, by); }
+        else if (kind is "bottle" or "lamp") { world.Say("shatter", at, Vector3.UnitY, 1, by, "glass"); Burn(at, 1.9f, 13); foreach (var being in world.Beings) if (!being.Dead && Length(being.Feet - at) < 2.4f + being.Girth) being.Ignite(world, 5, by); }
     }
 
     private static readonly RigidFilter Still = new() { Dynamic = false };
@@ -192,12 +194,12 @@ internal sealed class Fray
             if (met != null)
             {
                 if (it.Kind == "flare") { met.Hurt(world, new(it.At, along, Weapon.Flare.Harm, "fire", it.By) { At = it.At, Part = part, Weight = .6f }); met.Ignite(world, 5, it.By); (it.In, it.Off, it.Left) = (met, it.At - met.Feet, 60 * 9); if (it.By == "hero") world.Arms.Tally = world.Arms.Tally with { Hits = world.Arms.Tally.Hits + 1 }; }
-                else { Missiles.RemoveAt(i); if (it.Kind == "bottle") Burst(world, it.Kind, it.At, it.By); else { met.Hurt(world, new(it.At, along, .6f, "block", it.By) { At = it.At, Part = part, Weight = .8f }); world.Say("shatter", it.At, along, 1, it.By, "ice"); } }
+                else { Missiles.RemoveAt(i); if (it.Kind is "bottle" or "lamp") Burst(world, it.Kind, it.At, it.By); else { met.Hurt(world, new(it.At, along, .6f, "block", it.By) { At = it.At, Part = part, Weight = .8f }); world.Say("shatter", it.At, along, 1, it.By, "ice"); } }
             }
             else if (wall)
             {
                 string stuff = world.Level.Of(hit.Body, it.At).ToString().ToLowerInvariant();
-                if (it.Kind == "bottle") { Missiles.RemoveAt(i); Burst(world, it.Kind, it.At + Scale(hit.Normal, .1f), it.By); continue; }
+                if (it.Kind is "bottle" or "lamp") { Missiles.RemoveAt(i); Burst(world, it.Kind, it.At + Scale(hit.Normal, .1f), it.By); continue; }
                 if (it.Kind == "block") { Missiles.RemoveAt(i); world.Say("shatter", it.At, hit.Normal, 1, it.By, "ice"); continue; }
                 // It bounces and comes to rest.
                 it.At += Scale(hit.Normal, .03f); float into = Dot(it.Speed, hit.Normal); bool soft = stuff is "snow" or "packed" or "cloth"; it.Speed = Scale(it.Speed - Scale(hit.Normal, into * (soft ? 1.15f : 1.4f)), soft ? .35f : .62f); if (-into > .8f) world.Say("bounce", it.At, hit.Normal, MathF.Min(1, -into / 9), it.Kind, stuff);
