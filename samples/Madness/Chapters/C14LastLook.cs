@@ -10,7 +10,7 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
 
     private static readonly Vector3 Rim = new(0, 0, 0), Plane = new(-14, 5, 250), Gap = new(0, 900, 5200);
     private static float Smooth(float a, float b, float x) { x = Math.Clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }
-    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("letter", new(0, 0, 0), 0, Letter, "last.told")];
+    public override Beat[] Beats { get; } = [new("rim", new(0, 0, 0), 3.14f, Out, "last.out"), new("engine", Plane + new Vector3(4, 0, -6), 0, Engine, "last.engine"), new("flight", Plane + new Vector3(4, 0, -4), 3.14f, Flight, "last.flown"), new("after", Plane + new Vector3(4, 0, -4), 3.14f, After, "last.told")];
     public override Place[] Places() => [new Rough((world, level) =>
     {
         level.Land((x, z) => 5 * Smooth(40, 220, z) + 3200 * Smooth(1400, 5400, z) * Smooth(300, 1900, MathF.Abs(x)) + 850 * Smooth(1200, 5200, z), new(0, 2400), 5200, 16); for (int i = 0; i < 90; i++) { float x = (i * 7919 % 100 - 50) * 9, z = 60 - i * 311 % 90 * 9; if (MathF.Abs(x) < 22 && z > -30) continue; var at = level.On(x, z); level.Stub(at - new Vector3(10, 3, 10), at + new Vector3(10, 6 + i * 13 % 29, 10), Stuff.Stone, i); }
@@ -48,5 +48,20 @@ internal sealed class LastLook() : Chapter(14, "last", "The Last Look", "The cit
     {
         foreach (var wait in Flights.Home(w, Plane, Gap)) yield return wait; w.Rest(); yield return w.Hush();
     }
-    private static IEnumerable<Func<bool>> Letter(World w) { w.Be(new Look(_ => new(0, 900, 0)), cut: true); w.Play("departure", .6f); w.Speak(Lines14.Warning, Lines14.Sail, Lines14.Mother, Lines14.Danforth, Lines14.End); yield return w.Hush(); yield return w.After(2); }
+    // Behind the pass it is quiet, and he says what he saw, a few words at a time. Whoever turns round sees an evening.
+    private static IEnumerable<Func<bool>> After(World w)
+    {
+        w.Blow(w.Air with { Wind = new(3, 2), Gusts = 0, Drift = 0, Snow = 0, Mist = 0, Cloud = .35f, SunHeight = 2.5f }, 0); var fly = new Fly([Gap + new Vector3(0, 150, 1500), Gap + new Vector3(0, 120, 4200), Gap + new Vector3(0, 60, 14000)]) { Sea = 20000 * .3048f, Ceiling = 7750, Fuel = .12f, Endurance = 1500, Stays = true }; w.Be(fly, cut: true); w.Play("departure", .35f); w.Aim("Fly on"); bool looked = false; int silence = 0;
+        foreach (var (wait, line) in ((float, Line)[])[(6, Lines14.Pit), (5, Lines14.Rim), (7, Lines14.Wings), (6, Lines14.Eyes), (8, Lines14.Promise)])
+        {
+            silence = (int)(wait * 60); yield return () =>
+            {
+                if (!looked && w.Talk.Now == null && Vector3.Dot(w.Hero.Forward, Vector3.Transform(-Vector3.UnitZ, fly.Plane.Turn)) < -.35f) { looked = true; w.Speak(Lines14.Dont); }
+                return w.Talk.Now == null && --silence <= 0;
+            };
+            w.Speak(line); yield return w.Hush();
+        }
+        // The engines stop with the picture. What he says last is said in the dark.
+        yield return w.After(5); w.Say("silence", w.Hero.Eye); w.Rest(); w.Be(new Shut(), cut: true); yield return w.After(3); w.Speak(Lines14.Undying); yield return w.Hush(); yield return w.After(3.5f);
+    }
 }

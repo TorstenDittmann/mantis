@@ -5,6 +5,7 @@
 //            metres, 0 for a small piece with coordinates of its own
 //   within   broken planes, clouds of air, cups of melting, bubbles, see FloeShape.Inside
 //   tone.x   metres of that picture    tone.y  height of the sea    tone.z  strength of the light from within
+//   rift     a crack that opens: the way across it as an angle, where it lies, where it began, and how far it is, from 0 to 1
 struct Skin { vec4 a, tiny, one, two, three, fine, broad, steps, loose, grains; vec2 cup; };
 
 // Everything that is read from pictures, as seen along one axis. slant is the way of the view across the surface.
@@ -60,6 +61,13 @@ void surface(inout Surface s, SurfaceInput i) {
     s.baseColor = mix(ice, white, cover); s.normal = normalize(mix(ni, ns, cover)); s.roughness = mix(ri, rs, cover); s.specular = mix(.5, gleam, cover); s.metallic = 0.;
     // The engine takes the last part of a vertex color for transparency, here it is the shade.
     s.alpha = 1.;
+
+    // ---- A crack that runs through the floe before it breaks. The snow sinks into it first, then one sees down into the blue.
+    if (rift.w > 0.) {
+        vec2 across = vec2(cos(rift.x), sin(rift.x)); float off = dot(i.uv, across) - rift.y, along = dot(i.uv, vec2(-across.y, across.x)) - rift.z;
+        off += .16 * sin(along * 1.9 + rift.y) + .07 * sin(along * 5.3 + rift.x * 9.) + (steps.b - .5) * .10 + (grains.b - .5) * .03; float ran = rift.w * rift.w * 9. + .3, there = smoothstep(ran, ran * .8, abs(along)), wide = (.006 + .034 * rift.w) * there * (1. - .6 * smoothstep(ran * .3, ran, abs(along)));
+        float gap = smoothstep(wide + .004, wide * .5, abs(off)) * there, rim = smoothstep(wide * 3.2 + .03, wide, abs(off)) * there; s.baseColor = mix(s.baseColor * mix(vec3(1.), vec3(.66, .80, .88), rim), vec3(.02, .07, .085), gap); s.roughness = mix(s.roughness, .5, gap); s.specular *= 1. - gap; s.scatter *= 1. - gap;
+    }
 
     // ---- Light that comes through. It is strongest against the sun, where the ice is thin, and just below the water.
     float against = pow(clamp(dot(-i.view, sunward.xyz) * .5 + .5, 0., 1.), 3.), thin = i.color.b * (.35 + .65 * air); vec3 glow = mix(vec3(.15, .33, .38), vec3(.42, .56, .62), cover * .8) * thin * (.25 + .75 * against) * tone.z * mix(1., .35, cover) * mix(1., .25, under);
