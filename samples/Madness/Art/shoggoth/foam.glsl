@@ -4,19 +4,23 @@
 vec3 hash33(vec3 p) {
     p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx);
 }
+// The grid stands askew to every wall, so that no rows show.
+const mat3 askew = mat3(.8138, .4698, -.3420, -.5438, .8232, -.1632, .2049, .3188, .9254);
 struct Foam { float sum; vec3 way; float best; vec3 centre; float radius; vec3 id; float age; };
 // One layer of bubbles around q. The hull point is q - n * high. Heights in the vertex function, distances in the fragment.
 void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, float seed, float full, float soft, float time, bool heights) {
     if (full < .02) return;
-    vec3 g = (q - origin) / size, base = floor(g - .5);
+    vec3 g = askew * (q - origin) / size, base = floor(g - .5);
     for (int i = 0; i < 8; i++) {
         vec3 cell = base + vec3(i & 1, (i >> 1) & 1, i >> 2), h = hash33(mod(cell, 289.) + seed);
-        vec3 c = origin + (cell + .5 + (h - .5) * .44) * size;
+        vec3 c = origin + (cell + .5 + (h - .5) * .44) * askew * size;
         float beat = .5 + .5 * sin(time * (.6 + 1.8 * h.y) + h.z * 40.);
         float r = size * (.40 + .30 * h.x * h.x + .06 * beat) * full, up = dot(c - q, n) + high;
         // It bursts when it has come out too far.
         r *= 1. - smoothstep(.02, .62, up / size);
         if (r < .01) continue;
+        // It never leaves the skin, or it would stand on a stalk.
+        float drop = max(up - .55 * r, 0.); c -= n * drop; up -= drop;
         vec3 d = q - c; float value;
         if (heights) { float flat2 = max(dot(d, d) - (up - high) * (up - high), 0.) / (r * r); value = up + r * (sqrt(max(1. - flat2, 0.)) - 2.5 * max(flat2 - 1., 0.)); }
         else value = r - length(d);

@@ -1,0 +1,57 @@
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>The breath of everybody that has some, white in the cold: the hero's own before the eyes, faster after a run, and that of men, dogs and birds. What does not breathe shows none.</summary>
+internal sealed class Breath
+{
+    private readonly record struct Puff(Vector3 At, Vector3 Go, float Born, float Life, float Wide, float Much, float Own);
+    private readonly List<Puff> _puffs = []; private readonly Dictionary<string, float> _lungs = []; private Level? _level; private float _spent;
+    private ShaderMaterial Look => field ??= Stock.Core.Surface("sky_breath").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Premultiplied, Cull = MaterialCull.None, DepthWrite = false, Order = 4 });
+    private Mesh Quad => field ??= new([new(new(-1, -1, 0), Vector3.UnitZ, Vector4.One, new(-1, -1)), new(new(1, -1, 0), Vector3.UnitZ, Vector4.One, new(1, -1)), new(new(1, 1, 0), Vector3.UnitZ, Vector4.One, new(1, 1)), new(new(-1, 1, 0), Vector3.UnitZ, Vector4.One, new(-1, 1))], [0, 1, 2, 0, 2, 3]);
+
+    public void Tick(World world, Vector3 wind)
+    {
+        if (_level != world.Level) { _level = world.Level; _puffs.Clear(); _lungs.Clear(); _spent = 0; }
+        float now = world.Tick / 60f; _puffs.RemoveAll(p => now - p.Born > p.Life || p.Born > now); float cold = Cold(world, world.Hero.Eye); if (cold <= 0) return;
+        // Running takes breath, and it comes back slowly.
+        _spent = Math.Clamp(_spent + (world.Hero.Speed > 2.6f ? .16f : -.07f) * World.Dt, 0, 1); var hero = world.Hero;
+        if (world.Role is Walk) Breathe("hero", hero.Eye + hero.Forward * .2f - new Vector3(0, .10f, 0), Vector3.Normalize(hero.Forward + new Vector3(0, -.16f, 0)) * 1.5f + Go(hero.Forward, hero.Speed), .5f + .5f * _spent, 3.6f - 2.1f * _spent, .8f);
+        foreach (var being in world.Beings)
+        {
+            if (being.Dead || Vector3.DistanceSquared(being.Feet, hero.Eye) > 900) continue; var ahead = new Vector3(MathF.Sin(being.Yaw), 0, -MathF.Cos(being.Yaw));
+            switch (being)
+            {
+                case Person: Breathe(being.Id, being.Head + ahead * .16f - new Vector3(0, .06f, 0), ahead * .8f + Go(ahead, being.Speed), 1, being.Speed > 2.5f ? 1.7f : 3.4f, 1); break;
+                case Dog: Breathe(being.Id, being.Head + ahead * .3f, ahead * .7f + Go(ahead, being.Speed), .6f, being.Speed > 1 ? .5f : 1.1f, .55f); break;
+                case Penguin: Breathe(being.Id, being.Head + ahead * .2f, ahead * .4f, .5f, 3.9f, .6f); break;
+                case Seal: Breathe(being.Id, being.Head + ahead * .3f, ahead * .9f, 1.2f, 6.2f, 1.6f); break;
+            }
+        }
+        Vector3 Go(Vector3 way, float speed) => new Vector3(way.X, 0, way.Z) * speed * .75f;
+        void Breathe(string id, Vector3 mouth, Vector3 go, float much, float every, float wide)
+        {
+            float own = (id.Aggregate(7, (h, c) => h * 31 + c) & 1023) / 1024f; float had = _lungs.TryGetValue(id, out float was) ? was : own; float next = had + World.Dt / every; _lungs[id] = next % 1;
+            // Out goes the breath in the first third of each round, a puff every few ticks.
+            if (next % 1 > .30f || world.Tick % 2 != 0) return; float fade = 1 - (next % 1) / .30f; _puffs.Add(new(mouth, go * (.75f + .5f * fade) + wind * .06f, now, 1.1f + 1.3f * cold, .16f * wide, much * cold * (.35f + .65f * fade), (world.Tick * .6180f + own) % 1)); if (_puffs.Count > 700) _puffs.RemoveAt(0);
+        }
+    }
+    /// <summary>How well breath shows at a point: not at all above four degrees, fully at twenty below.</summary>
+    public static float Cold(World world, Vector3 at) => Math.Clamp((4 - world.Air.Cold - (world.Level.Room(at)?.Warmer ?? 0)) / 24, 0, 1);
+
+    public void Draw(Scene scene, World world, in Sight sight, Vector3 wind, Vector3 lamp, Vector3 way)
+    {
+        if (_puffs.Count == 0) return; float now = (world.Tick - 1 + sight.Blend) / 60f; var all = new List<(float Far, Instance I)>(_puffs.Count);
+        foreach (var p in _puffs)
+        {
+            float age = Math.Max(0, now - p.Born), t = age / p.Life; if (t >= 1) continue;
+            // The mouth gives it a push that the air soon stops. Then it rises a little and goes with the wind.
+            float drag = (1 - MathF.Exp(-age * 3.2f)) / 3.2f, loose = age - drag; var at = p.At + p.Go * drag + (wind * .8f + new Vector3(0, .16f, 0)) * loose; var to = sight.Eye - at; float far = to.Length(); if (far < .12f) continue; to /= far;
+            float wide = p.Wide * (.45f + 1.4f * MathF.Sqrt(t)), turn = p.Own * 6.28f + age * (p.Own - .5f); var side = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, to)); var up = Vector3.Cross(to, side); var (s, c) = MathF.SinCos(turn); var a = (side * c + up * s) * wide; var b = (up * c - side * s) * wide;
+            all.Add((far, new(new(a.X, a.Y, a.Z, 0, b.X, b.Y, b.Z, 0, to.X, to.Y, to.Z, 0, at.X, at.Y, at.Z, 1), new(t, p.Much * Math.Clamp((far - .12f) / .35f, 0, 1), p.Own, 1))));
+        }
+        if (all.Count == 0) return; all.Sort((a, b) => b.Far.CompareTo(a.Far)); var look = Look.With("lampat", new Vector4(lamp, world.Hero.Lit ? 1 : 0)).With("lampway", new Vector4(way, 0));
+        scene.Batches.Add(new(new Mesh(Quad.Vertices, Quad.Indices) { Shading = look }, [.. all.Select(x => x.I)]) { Passes = RenderPass.Transparent, Id = "breath" });
+    }
+}

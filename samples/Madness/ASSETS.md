@@ -2,6 +2,17 @@
 
 Everything here was made in this repository or is in the public domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), except the typeface.
 
+## City
+
+Photographs of rock and snow from [Poly Haven](https://polyhaven.com/license), all CC0. [Art/city/textures.cs](Art/city/textures.cs) fetches them, checks them and keeps lightness and lean. Mountains and city are built in code.
+
+| Source | In the game |
+| --- | --- |
+| [marble_cliff_05](https://polyhaven.com/a/marble_cliff_05) | cliff |
+| [dark_rock_02](https://polyhaven.com/a/dark_rock_02) | slab |
+| [rock_face_04](https://polyhaven.com/a/rock_face_04) | grit |
+| [snow_02](https://polyhaven.com/a/snow_02) | snow |
+
 ## Camp
 
 Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all CC0. [Art/camp/forge.cs](Art/camp/forge.cs) reduces their triangles and packs their pictures. Tents, walls of snow, drums, tables and everything else of the camp are built in code.
@@ -69,3 +80,8 @@ The brig, the boats, the floes, the barrier and Mount Erebus are built in code. 
 | [hessian_230](https://polyhaven.com/a/hessian_230) | sails, tarpaulins, ropes |
 | [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) | iron, funnel, drums |
 | [gray_rocks](https://polyhaven.com/a/gray_rocks) | the beach |
+
+## Story
+
+The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).
+
