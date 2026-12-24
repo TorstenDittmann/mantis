@@ -4,7 +4,7 @@
 
 [![The red bow of a container ship comes out of a wave at night, and water breaks over her deck](../../docs/storm.jpg)](View.cs)
 
-[Play it in the browser](https://quick-moon-fcce.yeet.page), which needs WebGPU.
+[Play it in the browser](https://fast-star-36e6.yeet.page), which needs WebGPU.
 
 A hurricane keeps every ship out of the harbour of North Haven, and its hospital has no medicine left. You are the captain of the container ship Petrel and have 200 doses on the bridge. A helicopter can pick them up, but only at the bow. Carry the case over 170 m of deck, in first person, in two to five minutes. How many doses arrive whole is your score.
 
@@ -50,6 +50,8 @@ dotnet run -c Release tests/storm-smoke.cs -- --headless
 ## How it works
 
 **One sea.** [Sea.cs](Sea.cs) is a sum of long waves plus up to two single waves. The ship, the containers and the captain on deck feel the same waves that [swell.glsl](Art/swell.glsl) draws. [water.py](Art/water.py) writes the waves into both files. The chop, the foam and the clouds are pictures only.
+
+**The ship parts the sea.** The waves do not know the ship, so [Swash.cs](Swash.cs) adds what she does to them. It is a small water simulation on a grid of 232 by 104 cells that covers 464 by 208 m. The grid stays where the water is, and the hull moves through it. The hull pushes water out of the way at the bow and when it falls into a wave, and it stops what runs against its side. That water runs away as ridges on both sides, stands higher where a wave hits, lies lower on the other side, and leaves foam where it breaks. The shader of the sea reads the field from a picture that changes every frame. What the hull throws up may rise to the rail, but only a wave comes over it. Nothing in the game depends on the field.
 
 **A heavy ship.** [Ship.cs](Ship.cs) averages the water under 208 m of hull, so that short waves pass below her. She heaves and pitches in eight seconds and rolls in thirteen. A cross swell from astern keeps her rolling a little. Waves from the side push in the rhythm of the roll, and waves from ahead do not. Without way the rudder has no grip.
 

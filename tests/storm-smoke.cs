@@ -61,7 +61,7 @@ return await Check.Run(async () =>
     Console.WriteLine($"The helicopter had the case at tick {clip}. The bow went {bowIn:0} m deep and she rolled {heel * 57.3:0} degrees at most.");
     Console.WriteLine($"Heard {story.Count(e => e.Event.StartsWith("thunder"))} thunders on time. The blast needed {Seen("shock:petrel") - blast} ticks.");
 
-    Parallel.Invoke(Repeat, Player, Careless, Empty, Places, Body, Frames);
+    Parallel.Invoke(Repeat, Player, Careless, Empty, Places, Body, Parts, Frames);
 
     // The same crossing once more, and jumps into it and back.
     void Repeat()
@@ -167,6 +167,25 @@ return await Check.Run(async () =>
         }
         Check.That(plates > 2000, plates);
         Vector3 At(int i) => hull.Vertices[hull.Indices[i]].Position;
+    }
+
+    // The ship parts the sea: her bow throws water to both sides, a wave piles up on the side that it hits, and foam stays behind.
+    void Parts()
+    {
+        var game = Start();
+        float port = 0, starboard = 0, piled = 0, far = 0;
+        while (game.Tick < 960 && game.StepCommand(Recorded(game.Tick)))
+        {
+            port = MathF.Max(port, Thrown(80, -20));
+            starboard = MathF.Max(starboard, Thrown(80, 20));
+            far = MathF.Max(far, MathF.Abs(Thrown(150, 0)));
+            // The first wave that the mate calls comes from starboard.
+            if (game.Tick > 760) piled = MathF.Max(piled, Thrown(0, 20) - Thrown(0, -20));
+        }
+        Check.That(port > 3 && starboard > 3 && piled > 2 && far < .3f && game.Swash.White > .03f, (port, starboard, piled, far, game.Swash.White));
+        Console.WriteLine($"She throws water {port:0.0} m up to port and {starboard:0.0} m to starboard, and a wave stands {piled:0.0} m higher where it hits her.");
+
+        float Thrown(float along, float across) => game.Swash.Height(game.Now.Ship.Place + game.Now.Ship.Way * along + game.Now.Ship.Beam * across);
     }
 
     // Drawing reads the crossing and changes nothing. Any frame can be the first one.

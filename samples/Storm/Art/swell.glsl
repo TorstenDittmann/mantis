@@ -15,6 +15,29 @@ const float PI2 = 6.2831853;
 const float AGO[4] = float[4](0., 1.3, 3., 5.4);
 const float LEFT[4] = float[4](1., .8, .52, .27);
 
+// What the ship does to the sea, from Swash.cs: how much higher the water stands, how that changes along X and Z, and how white it is.
+vec4 swashAt(vec2 at, vec4 field) {
+    ivec2 size = textureSize(swash, 0);
+    vec2 cell = (at - field.xy) * field.z - .5;
+    float rim = min(min(cell.x, cell.y), min(float(size.x) - 1. - cell.x, float(size.y) - 1. - cell.y));
+    if (field.w <= 0. || rim < 2.) return vec4(0.);
+    ivec2 first = ivec2(floor(cell));
+    vec2 f = fract(cell), f2 = f * f, f3 = f2 * f;
+    // Smooth curves through the cells, so that the light on the water shows no squares.
+    vec4 x = vec4(1. - 3. * f.x + 3. * f2.x - f3.x, 4. - 6. * f2.x + 3. * f3.x, 1. + 3. * f.x + 3. * f2.x - 3. * f3.x, f3.x) / 6.;
+    vec4 z = vec4(1. - 3. * f.y + 3. * f2.y - f3.y, 4. - 6. * f2.y + 3. * f3.y, 1. + 3. * f.y + 3. * f2.y - 3. * f3.y, f3.y) / 6.;
+    vec4 dx = vec4(-1. + 2. * f.x - f2.x, -4. * f.x + 3. * f2.x, 1. + 2. * f.x - 3. * f2.x, f2.x) / 2.;
+    vec4 dz = vec4(-1. + 2. * f.y - f2.y, -4. * f.y + 3. * f2.y, 1. + 2. * f.y - 3. * f2.y, f2.y) / 2.;
+    vec4 sum = vec4(0.);
+    for (int b = 0; b < 4; b++)
+        for (int a = 0; a < 4; a++) {
+            vec4 texel = texelFetch(swash, first + ivec2(a - 1, b - 1), 0);
+            float high = (texel.r * 65280. + texel.g * 255.) / 2048. - 16.;
+            sum += vec4(high * x[a] * z[b], high * dx[a] * z[b], high * x[a] * dz[b], texel.b * x[a] * z[b]);
+        }
+    return vec4(sum.x, sum.yz * field.z, sum.w * 1.2) * smoothstep(2., 14., rim);
+}
+
 void vertex(inout Vertex v, VertexInput i) {
     // Tiles double in size with the distance. Every other vertex slides onto its neighbor before the next size begins.
     vec2 at = v.position.xz;
@@ -100,6 +123,16 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 sideways = vec3(1. - squeeze[0].x, slope.x, -squeeze[0].z), onward = vec3(-squeeze[0].z, slope.y, 1. - squeeze[0].y);
     v.normal = cross(onward, sideways);
     if (v.normal.y < .05) v.normal = vec3(-slope.x, 1., -slope.y);
+    vec4 thrown = swashAt(v.position.xz, i.data);
+    float bare = v.position.y;
+    if (thrown.w > .01) {
+        // Water that has been thrown up is torn into lumps, and its crest leans to the steep side.
+        float lumps = textureLod(foam, v.position.xz / 23. + i.time * .012, 1.).a * .65 + textureLod(foam, v.position.zx / 9.7 - i.time * .02, 1.).a * .35 - .5;
+        thrown.x += lumps * 2.6 * smoothstep(.25, .9, thrown.w) * smoothstep(90., 30., away * .5);
+        v.position.xz += thrown.yz * 2.2;
+    }
+    v.position.y += thrown.x;
+    v.normal = normalize(v.normal) - vec3(thrown.y, 0., thrown.z) * max(normalize(v.normal).y, .3);
     // The ship pushes the sea out of the way. Inside its outline the water stays under the deck. Where a wave stands
     // higher than the deck it runs over it, and gets shallower toward the middle.
     vec2 off = v.position.xz - hull.xy;
@@ -108,7 +141,9 @@ void vertex(inout Vertex v, VertexInput i) {
     float side = 15.2 * pow(max(1. - pow(bow, 2.2), 0.), .8) - abs(aboard.y);
     if (hulltop.w > 0. && side > 0. && aboard.x > -103. && aboard.x < 101.) {
         float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * smoothstep(76.2, 77.2, aboard.x);
-        float over = v.position.y - deck;
+        // Only a wave that is high enough by itself comes aboard, not the water that the hull throws up.
+        float over = bare - deck;
+        over += aboard.x > 77. ? thrown.x * smoothstep(0., 1.5, over) : min(thrown.x, 0.);
         if (hulltop.w > 1.5 && aboard.x < 77.) over = min(over, 0.);
         float run = clamp(over, 0., aboard.x > 77. ? 3.5 : 1.3) * exp(-side * (aboard.x > 77. ? .10 : .85));
         // A crest that is much higher than the bow buries it.
@@ -117,7 +152,14 @@ void vertex(inout Vertex v, VertexInput i) {
         v.normal = mix(vec3(0., 1., 0.), normalize(v.normal), .3);
         broken = max(broken, over > 0. ? .50 : 0.);
     }
-    else if (hulltop.w > 0. && side > (hulltop.w > 1.5 ? -44. : -14.)) {
+    else if (hulltop.w > 0. && side > -44. && thrown.x > 0.) {
+        // At the bow the rail is higher, and a wave that buries it is thrown aside in full.
+        float fore = smoothstep(75., 78., aboard.x), low = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y - 1.1 - .5 * side + 4.2 * fore + 24. * smoothstep(-90., -106., aboard.x);
+        float brim = max(bare + thrown.x * fore * smoothstep(-1., 2., bare - low), low);
+        float spare = clamp(.5 + .5 * (v.position.y - brim) / 1.2, 0., 1.);
+        v.position.y = max(bare, mix(v.position.y, brim, spare) - 1.2 * spare * (1. - spare));
+    }
+    if (hulltop.w > 0. && side <= 0. && side > (hulltop.w > 1.5 ? -44. : -14.)) {
         // A wave that stands over the rail leans on the ship like a hill, not like a wall: what is higher is in the air by now.
         // Where the deck stays free, the hill starts below the rail.
         vec2 lean = hulltop.w > 1.5 ? vec2(-2.6, .24) : vec2(.7, .62);
@@ -127,16 +169,9 @@ void vertex(inout Vertex v, VertexInput i) {
         v.normal = normalize(mix(normalize(v.normal), normalize(vec3(lean.y * hull.w * way, 1., -lean.y * hull.z * way)), much * .8));
     }
     if (hulltop.w > 0.) {
-        // White water along the hull, torn up by the bow, and the wake that she leaves.
-        float astern = -100. - aboard.x, wide = 13. + .10 * max(astern, 0.);
-        float along = smoothstep(-108., -90., aboard.x) * smoothstep(112., 96., aboard.x) * exp(min(side, 0.) / (3. + 4. * bow)) * step(side, .5);
-        float wake = smoothstep(-6., 8., astern) * exp(-max(astern, 0.) / 170.) * exp(-aboard.y * aboard.y / (wide * wide));
-        // It comes in heaves, where the waves run up her side.
-        float heave = .72 + .28 * sin(aboard.x * .11 - i.time * 1.3) * sin(aboard.x * .037 + i.time * .7);
         // A wave that stands over the rail is white where it breaks on it.
         float rail = v.position.y - hulltop.x - hulltop.y * aboard.x - hulltop.z * aboard.y;
         broken = max(broken, .52 * smoothstep(-1.2, .8, rail) * smoothstep(-7., -.5, side) * step(side, .5) * smoothstep(-104., -96., aboard.x) * smoothstep(104., 98., aboard.x));
-        broken = max(broken, max(.62 * along * heave, .62 * wake) * calm);
     }
     v.color = vec4(broken, moved);
 }

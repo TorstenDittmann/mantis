@@ -121,7 +121,8 @@
       ],
       "textures": {
         "chop": "3d",
-        "foam": "2d"
+        "foam": "2d",
+        "swash": "2d"
       }
     },
     "container": {

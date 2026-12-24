@@ -173,7 +173,7 @@ internal sealed class View
         var wash = hatch ? new Vector4(now.Walker.Feet.X, 1, over, 1)
             : new(now.Walker.Feet.X, now.Walker.Feet.Z < 0 ? -1 : 1, over is > .75f and < 10 ? 1.05f * Sea.Smooth(.75f, 1.15f, over) * Exp((.75f - over) / 2.1f) : 0, 0);
         globals["wash"] = wash;
-        _ocean.Append(scene, camera.Eye, sea);
+        _ocean.Append(scene, camera.Eye, sea, game.Swash, blend);
         if (now.Walker.OnDeck && !film && (hatch ? over < 6 : now.Stage < Stage.Hold && now.Walker.Feet.Y < Plan.Hatch - 1 && wash.Z > .03f)) _ocean.OnDeck(scene, wash.X, wash.Y, hatch, at);
         DrawShip(scene, at, t, now.Power);
         DrawCargo(scene, game, at, blend);
@@ -357,6 +357,7 @@ internal sealed class View
             if (box.Hold is Hold.None or Hold.Sunk) continue;
             var m = CreateFromQuaternion(box.Turn) * CreateTranslation(box.At);
             if (box.Hold != Hold.Afloat) m *= at;
+            else m.M42 += game.Swash.Height(new(box.At.X, box.At.Z), blend);
             var (bay, row, _) = Cargo.Where(i);
             float shade = .8f + .4f * Plan.Chance(i, 4);
             if (Cargo.Tank(bay, row)) Put(i, 7, Plan.Chance(i, 1) > .4f ? new Vector3(.40f, .41f, .40f) * shade : new(.42f, .15f, .02f), m);

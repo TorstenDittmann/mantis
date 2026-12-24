@@ -12,6 +12,8 @@ internal sealed class Ocean
     private readonly MaterialGlobals _globals;
     private readonly Mesh _whole, _quarter, _sky;
     private readonly List<Instance> _wholes = [], _quarters = [];
+    /// <summary>What the ship does to the sea around it, as Swash.cs writes it.</summary>
+    private readonly Atlas _swash = new(Swash.Wide, Swash.Deep, new byte[Swash.Wide * Swash.Deep * 4]);
     private static VolumeTexture? _billows;
     /// <summary>Noise for clouds and waterspouts.</summary>
     public static VolumeTexture Billows => _billows ??= Volume("clouds.png", 64, 64);
@@ -28,7 +30,7 @@ internal sealed class Ocean
     {
         _globals = assets.CreateGlobals();
         var sea = assets.Surface("sea").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Blend = MaterialBlend.Opaque, Fog = false, Cull = MaterialCull.None })
-            .With("chop", Chop).With("foam", Foam);
+            .With("chop", Chop).With("foam", Foam).With("swash", new TextureMap(_swash, WrapS: 33071, WrapT: 33071, MinFilter: 9728, MagFilter: 9728));
         (_whole, _quarter) = (Grid(Cells, sea), Grid(Cells / 2, sea));
         var sky = assets.Surface("sky").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1), new MaterialState { Fog = false }).With("billows", Billows);
         _sky = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = sky, Surface = Surface.Sky };
@@ -77,8 +79,9 @@ internal sealed class Ocean
         [new((open ? Matrix4x4.CreateScale(34, 1, 27) * Matrix4x4.CreateTranslation(along - 17, Plan.Hatch, -13.5f)
             : Matrix4x4.CreateScale(56, 1, 5.2f) * Matrix4x4.CreateTranslation(along - 28, Plan.Deck, side > 0 ? 10.9f : -16.1f)) * ship, new(-1, 0, 0, 0))]) { Passes = RenderPass.Color });
 
-    public void Append(Scene scene, Vector3 eye, in SeaState sea)
+    public void Append(Scene scene, Vector3 eye, in SeaState sea, Swash swash, float blend)
     {
+        swash.Draw(_swash, blend);
         _globals["sea"] = Sea.Settings(sea);
         (_globals["rogue"], _globals["roguewhere"]) = (sea.First.Shape, sea.First.Where);
         (_globals["rogue2"], _globals["rogue2where"]) = (sea.Second.Shape, sea.Second.Where);
@@ -91,8 +94,16 @@ internal sealed class Ocean
         var planes = new Planes(scene.ViewProjection);
         for (int i = -1; i <= 1; i++)
             for (int k = -1; k <= 1; k++) Split(new((x + i) * largest, (z + k) * largest), Levels - 1, new(eye.X, eye.Z), planes);
-        if (_wholes.Count > 0) scene.Batches.Add(new(_whole, [.. _wholes]) { Passes = RenderPass.Color });
-        if (_quarters.Count > 0) scene.Batches.Add(new(_quarter, [.. _quarters]) { Passes = RenderPass.Color });
+        Vector4 field = new(swash.Corner, 1 / Swash.Cell, 1);
+        if (_wholes.Count > 0) scene.Batches.Add(new(_whole, [.. _wholes]) { Data = Same(_wholes.Count), Passes = RenderPass.Color });
+        if (_quarters.Count > 0) scene.Batches.Add(new(_quarter, [.. _quarters]) { Data = Same(_quarters.Count), Passes = RenderPass.Color });
+
+        Vector4[] Same(int count)
+        {
+            var all = new Vector4[count];
+            Array.Fill(all, field);
+            return all;
+        }
     }
 
     private static float Range(int level) => Reach * (1 << level);

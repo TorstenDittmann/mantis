@@ -129,6 +129,20 @@ void unlit(inout Unlit u, SurfaceInput i) {
 #ifdef MATERIAL_SEA
 vec2 turned(vec2 p, float a) { float s = sin(a), c = cos(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 
+// How white the water is that the ship has thrown aside, from Swash.cs.
+float thrownAt(vec2 at, vec4 field) {
+    ivec2 size = textureSize(swash, 0);
+    vec2 cell = (at - field.xy) * field.z - .5;
+    float rim = min(min(cell.x, cell.y), min(float(size.x) - 1. - cell.x, float(size.y) - 1. - cell.y));
+    if (field.w <= 0. || rim < 1.) return 0.;
+    ivec2 first = ivec2(floor(cell));
+    vec2 f = fract(cell);
+    f = f * f * (3. - 2. * f);
+    float near = mix(texelFetch(swash, first, 0).b, texelFetch(swash, first + ivec2(1, 0), 0).b, f.x);
+    float next = mix(texelFetch(swash, first + ivec2(0, 1), 0).b, texelFetch(swash, first + ivec2(1, 1), 0).b, f.x);
+    return mix(near, next, f.y) * 1.2 * smoothstep(1., 14., rim);
+}
+
 void unlit(inout Unlit u, SurfaceInput i) {
     float broken = i.color.x, height = i.color.z;
     // The place this water comes back to. Foam and small waves ride on it.
@@ -169,11 +183,14 @@ void unlit(inout Unlit u, SurfaceInput i) {
     vec4 fa = texture(foam, stream / vec2(118., 52.)), fb = texture(foam, turned(rest, WIND + .3) / vec2(31., 17.) + .37);
     vec4 fd = texture(foam, turned(rest, .7) / 5.3);
     float patches = fc.a;
+    // The ship leaves torn edges and strands, not a clean band. What is fresh covers the water, and what is old lies on it in lace.
+    float thrown = thrownAt(i.position.xz + (vec2(fa.a, fb.a) - .5) * 13. + (vec2(fd.a, fa.g) - .5) * 3., i.data);
+    float fresh = smoothstep(.55, .95, thrown + (fb.a - .5) * .35);
     // Old foam lies on the water in lace and long lines. New foam covers it.
     float lines = texture(foam, stream / vec2(620., 150.) + .21).b;
     float storm = smoothstep(.2, .8, calm);
     float old = storm * (.06 + .40 * smoothstep(.25, .85, patches) * lines + .26 * smoothstep(.6, 1., lines) * smoothstep(.3, .7, fe.a));
-    float cover = clamp(old + 1.3 * crest + .5 * small * storm * smoothstep(.1, .7, patches + crest), 0., 1.3);
+    float cover = clamp(old + 1.3 * crest + thrown * (.60 + 1.1 * fresh) * (.60 + .9 * fa.a) + .5 * small * storm * smoothstep(.1, .7, patches + crest), 0., 1.3);
     float lace = fa.r * .5 + fb.r * .5;
     lace = mix(lace, lace * .7 + .3 * fd.r, 1. - smoothstep(.02, .2, pixel));
     float white = smoothstep(1. - cover - .22, 1. - cover + .26, lace);
@@ -205,12 +222,14 @@ void unlit(inout Unlit u, SurfaceInput i) {
     glow += vec3(.03, .085, .085) * round * lift;
     glow *= 1. + 2.2 * crest;
     // Bubbles under the surface around fresh foam.
-    vec3 milk = vec3(.10, .27, .27) * (round * 1.5 + dawn.rgb * .10) * clamp(crest * 1.1 + small * .3 + .25 * old, 0., 1.) * (.4 + .6 * fa.a);
+    vec3 milk = vec3(.10, .27, .27) * (round * 1.5 + dawn.rgb * .10) * clamp(crest * 1.1 + thrown * 1.2 + small * .3 + .25 * old, 0., 1.) * (.4 + .6 * fa.a);
     vec3 water = mix(deep + glow + milk, sky, mirror);
 
     // Light on foam comes from the whole sky and, weakly, from the gap.
     vec3 bump = normalize(fine + vec3(fa.r - fb.r, 0., fd.g - .5) * .35);
-    vec3 onFoam = round * (1.35 + .5 * bump.y) + dawn.rgb * (.30 * max(dot(bump, normalize(way + vec3(0., .35, 0.))), 0.) + .06);
+    // Water that tumbles is full of hollows.
+    float hollow = mix(1., .42 + .95 * (.30 * fa.r + .25 * fb.r + .45 * fd.r), clamp(thrown * 1.3, 0., 1.));
+    vec3 onFoam = round * (1.35 + .5 * bump.y + 1.1 * fresh) + dawn.rgb * (.30 * max(dot(bump, normalize(way + vec3(0., .35, 0.))), 0.) + .06);
     for (int s = 0; s < 2; s++) {
         vec4 strike = s == 0 ? bolt : bolt2;
         if (strike.w <= 0.) continue;
@@ -247,7 +266,7 @@ void unlit(inout Unlit u, SurfaceInput i) {
         onFoam += spill * vec3(1., .72, .42) * (.16 + .60 * max(dot(bump, inward), 0.)) * (.55 + .75 * fd.r * fa.a);
         water += spill * vec3(.05, .048, .034);
     }
-    vec3 c = mix(water, vec3(.80, .85, .86) * onFoam, white);
+    vec3 c = mix(water, vec3(.80, .85, .86) * onFoam * hollow, white);
 
     // Air
     float thickAir = dist * mix(.00016, .00074, mood.y);

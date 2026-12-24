@@ -89,7 +89,7 @@ public static class Sea
         return moved + Wall(sea.First, at, calm) + Wall(sea.Second, at, calm);
     }
 
-    private static Vector3 Wall(in Rogue wall, Vector2 at, float calm)
+    public static Vector3 Wall(in Rogue wall, Vector2 at, float calm)
     {
         if (wall.Height <= 0) return default;
         float along = Vector2.Dot(wall.Way, at) - wall.Crest, across = wall.Way.X * at.Y - wall.Way.Y * at.X - wall.Middle;

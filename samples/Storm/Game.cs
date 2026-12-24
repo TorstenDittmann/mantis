@@ -35,6 +35,8 @@ public sealed partial class ProjectGame : CommandGame
 
     public Crossing Now, Before;
     public Cargo Cargo { get; } = new();
+    /// <summary>What her hull does to the sea around it. Only the picture reads it.</summary>
+    public Swash Swash { get; } = new();
     private Pilot _pilot = new();
     private Crossing _saved;
     private Cargo? _savedCargo;
@@ -78,6 +80,7 @@ public sealed partial class ProjectGame : CommandGame
         }
         Before = Now;
         Marks.Clear();
+        Swash.Forget();
         Take++;
         Save();
     }
@@ -132,6 +135,7 @@ public sealed partial class ProjectGame : CommandGame
         Cargo.Take(_savedCargo!);
         Before = Now;
         Marks.Clear();
+        Swash.Forget();
         Take++;
         _pilot = new();
         Piloted = piloted;
@@ -514,6 +518,7 @@ public sealed partial class ProjectGame : CommandGame
         now.Ship.Advance(new(now.Lever, now.Wheel), sea, list + blown * .08f, 1);
         float green = Math.Clamp((now.Ship.BowDepth - 17) * .16f, 0, 1.2f);
         Cargo.Advance(now.Ship, Before.Ship, sea);
+        Swash.Advance(now.Ship, sea);
 
         if (Before.Ship.BowDepth < 11 && now.Ship.BowDepth >= 11 && now.Ship.BowSpeed > 1.5f)
         {
@@ -699,7 +704,8 @@ public sealed partial class ProjectGame : CommandGame
                 {
                     ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose, ["first"] = R(now.SlideA.Z), ["second"] = R(now.SlideB.Z), ["heat"] = R(now.Fires[0].Heat + now.Fires[1].Heat + now.Fires[2].Heat, 3), ["door"] = R(now.Door)
                 },
-                ["unrest"] = new JsonObject { ["lamp"] = R(now.Unrest.Lamp.Lean.X, 3), ["sway"] = R(now.Unrest.Sway.Z, 3), ["flask"] = R(now.Unrest.Loose[0].At), ["beam"] = R(now.Unrest.Beam, 3) }
+                ["unrest"] = new JsonObject { ["lamp"] = R(now.Unrest.Lamp.Lean.X, 3), ["sway"] = R(now.Unrest.Sway.Z, 3), ["flask"] = R(now.Unrest.Loose[0].At), ["beam"] = R(now.Unrest.Beam, 3) },
+                ["swash"] = new JsonObject { ["up"] = R(Swash.Highest), ["down"] = R(Swash.Lowered), ["white"] = R(Swash.White, 3) }
             };
         }
     }
