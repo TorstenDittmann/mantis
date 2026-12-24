@@ -19,6 +19,8 @@ internal sealed class ShoggothFlesh
     public Vector4 Shape { get; set; } = new(2.3f, 2.3f, 5, 1.1f);
     /// <summary>Which share of its bubbles are eyes, and how bright it glows.</summary>
     public Vector2 Look { get; set; } = new(.35f, 1);
+    /// <summary>How much it shrinks from light or fire, and how far its eyes are from bursting, both from 0 to 1.</summary>
+    public Vector2 Pain { get; set; }
     /// <summary>Added to where the skin sticks. Zero sticks to the walls. Out in the open it moves with the body.</summary>
     public Vector3 Slip { get; set; }
     /// <summary>How far the front has rolled on, in doublings of its bubbles.</summary>
@@ -66,13 +68,17 @@ internal sealed class ShoggothFlesh
     /// <summary>The green light that its eyes throw on the walls.</summary>
     public IEnumerable<LocalLight> Glows(Vector3 at, Vector3 way)
     {
-        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY)); for (int i = 0; i < 3; i++) { float a = i * 2.1f + Flow * .7f; yield return LocalLight.Point(at + way * 1.9f + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .55f, new Vector3(.25f, .75f, .22f) * 1.6f * Look.Y * (.7f + .3f * MathF.Sin(Flow * 5 + i * 2)), 9); }
+        var side = Vector3.Normalize(Vector3.Cross(way, Vector3.UnitY));
+        // The whole front shines, not a point in it. A small one inside the rim lights the walls that it touches.
+        float beat = Look.Y * (.85f + .15f * MathF.Sin(Flow * 5)) * (1 + Pain.X * .6f + Pain.Y * 6); yield return LocalLight.Area(at + way * 1.6f, new Vector3(.25f, .75f, .22f) * 3 * beat, 11, way, Shape.X * 1.5f, Shape.Y * 1.5f) with { Specular = .6f };
+        yield return LocalLight.Point(at + way * .3f, new Vector3(.25f, .75f, .22f) * 1.3f * beat, 7) with { Specular = 0 };
+        float a = Flow * .7f; yield return LocalLight.Point(at + way * 5 + (side * MathF.Cos(a) * Shape.X + Vector3.UnitY * MathF.Sin(a) * Shape.Y) * .2f, new Vector3(.3f, .7f, .3f) * .5f * beat, 7) with { Specular = .3f };
     }
 
     public void Draw(Scene scene, string id = "shoggoth")
     {
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
-        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, 0, 0)).With("slip", new Vector4(Slip, 0));
+        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, 0));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }
         if (_any) Put(Front, [_front], [_frontData], "-front"); Put(Body, [.. _body], [.. _bodyData], "-body"); Put(Arm, [.. _arms], [.. _armData], "-arms");
     }
