@@ -65,16 +65,7 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 
 ## Ice
 
-The brig, the boats, the floes, the barrier and Mount Erebus are built in code. Their materials read photographs that [Art/ice/looks.cs](Art/ice/looks.cs) packs into `Art/ice/looks.glb`, all CC0.
-
-| Source | In the game |
-| --- | --- |
-| [snow_02](https://polyhaven.com/a/snow_02), [snow_field_aerial](https://polyhaven.com/a/snow_field_aerial), [snow_floor](https://polyhaven.com/a/snow_floor) | relief of snow |
-| [Ice003](https://ambientcg.com/a/Ice003) | clear ice and its cracks |
-| [weathered_planks](https://polyhaven.com/a/weathered_planks) | hull, deck, boats, crates, spars |
-| [hessian_230](https://polyhaven.com/a/hessian_230) | sails, tarpaulins, ropes |
-| [rusty_metal_02](https://polyhaven.com/a/rusty_metal_02) | iron, funnel, drums |
-| [gray_rocks](https://polyhaven.com/a/gray_rocks) | the beach |
+Everything is made by us: the shapes and the inside of the ice in `Ice/`, the shaders in `Art/ice/`, and the surfaces in `Art/foundry/`.
 
 ## Story
 
