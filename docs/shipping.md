@@ -42,6 +42,10 @@ The universal app's executable has an arm64 and an x86-64 slice. Each starts the
 
 Archives store Unix permissions, so executables run after unpacking. Folders exported on Windows lose the execute bit for macOS and Linux targets. Use the archives when you build on Windows.
 
+## Licenses
+
+Every export, also for the web, copies the license texts of your files into `licenses/`, so the font you ship keeps its license beside the game. It takes each text file in `Assets/` whose name contains `OFL`, `LICENSE`, `COPYING` or `NOTICE` as a word, such as `ui-OFL.txt`, and those in `Art/` that are in the same folder as a font. They keep their path, as in `licenses/Assets/ui-OFL.txt`. Mantis cannot tell when a text is missing.
+
 ## Native libraries
 
 Put libraries the game calls through `DllImport` or `LibraryImport`, such as a store SDK, in `Native/<rid>/` beside `Game.csproj` or a game-owned host's project file:

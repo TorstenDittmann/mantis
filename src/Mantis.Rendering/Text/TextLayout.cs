@@ -78,6 +78,25 @@ public sealed class TextLayout
         return new TextLayout(spans, style, maxWidth);
     }
 
+    /// <summary>
+    /// Lay out text inside a box. Text that needs more room than the box has gets smaller until it fits, so a long
+    /// translation never leaves it. The result's Style has the size used.
+    /// </summary>
+    public static TextLayout Fit(IReadOnlyList<TextSpan> spans, TextStyle style, float width, float height)
+    {
+        if (!(width > 0)) throw new ArgumentOutOfRangeException(nameof(width));
+        if (!(height > 0)) throw new ArgumentOutOfRangeException(nameof(height));
+        var layout = Create(spans, style, width);
+        while (layout.Height > height || layout.Width > width)
+        {
+            // A step of the size changes the lines too, so measure again after each one. Close in on a far one at once.
+            float over = MathF.Max(layout.Height / height / 4, layout.Width / width);
+            style = style with { Size = style.Size / Math.Clamp(over, 1.04f, 2) };
+            layout = Create(spans, style, width);
+        }
+        return layout;
+    }
+
     private TextLayout(IReadOnlyList<TextSpan> spans, TextStyle style, float maxWidth)
     {
         var builder = new StringBuilder();

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>boules-server</AssemblyName>
+    <RootNamespace>MantisProject.Server</RootNamespace>
+    <MantisRoot Condition="'$(MantisRoot)' == ''">$(MSBuildThisFileDirectory)../../..</MantisRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The rules only. A server needs no pictures. -->
+    <Compile Include="../Round.cs" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Game/Mantis.Game.csproj" />
+    <ProjectReference Include="$(MantisRoot)/src/Mantis.Transport/Mantis.Transport.csproj" />
+  </ItemGroup>
+</Project>

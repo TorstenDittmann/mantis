@@ -272,6 +272,9 @@ jobs:
       - name: Compare area lights with a sum of small lamps and check light layers
         if: matrix.shard == 'lighting'
         run: dotnet run tests/area-lights-smoke.cs
+      - name: Compare lamp shadows in fog and smoke shadows with exact rays, and check a lamp in the next room
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/air-shadows-smoke.cs
       - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
         if: matrix.shard == 'lighting'
         run: dotnet run tests/shadow-pool-smoke.cs
@@ -374,6 +377,12 @@ jobs:
       - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/game-feel-web-smoke.cs
+      - name: Repeat rewinds and replays in WebAssembly and rewind a live game in the browser
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/rewind-web-smoke.cs
+      - name: Repeat a talk in WebAssembly while the language on screen changes
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/dialogue-web-smoke.cs
       - name: Replay every rigid-body stress scene in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/rigid-stress-web-smoke.cs
@@ -404,6 +413,9 @@ jobs:
       - name: Export a project and take over its recorded run
         if: matrix.shard == 'web'
         run: dotnet run tests/project-web-smoke.cs
+      - name: Play a round of Boules online with two browser pages and a desktop window over TLS, delay and loss
+        if: matrix.shard == 'web'
+        run: dotnet run tests/online-smoke.cs
       - name: Load separate asset files and packs in the browser and match the embedded export
         if: matrix.shard == 'web'
         run: dotnet run tests/packs-web-smoke.cs
