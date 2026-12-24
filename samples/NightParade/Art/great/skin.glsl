@@ -1,5 +1,6 @@
 // The skin of the giant beasts: face, lips, mouth, eyes, horn. Vertex color: x how red, y how open to the light, z what it is, w how much hair grows over it.
-//   instance: x blood on the head, y how much the eyes glow, z how wet it is, w a number of its own
+//   instance: y how much the eyes glow, z how wet it is; data: a cut in the world, see cut.glsl
+//+ cut.glsl
 float creases(vec2 p) {
     float a = noise2(p * vec2(1., 2.4)), b = noise2(p.yx * vec2(1.6, 2.9) + 7.3);
     return .55 * abs(a - .5) + .45 * abs(b - .5);
@@ -12,11 +13,16 @@ float fields(vec2 p) {
     for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 h = fract(sin(vec2(dot(cell + o, vec2(127.1, 311.7)), dot(cell + o, vec2(269.5, 183.3)))) * 43758.5453); float d = length(o + .1 + .8 * h - f); if (d < a) { b = a; a = d; } else b = min(b, d); }
     return smoothstep(-.1, .42, b - a);
 }
+// How near a point is to a scar from a to b.
+float scar(vec2 p, vec2 a, vec2 b, float wide) { vec2 w = b - a, o = p - a; float t = clamp(dot(o, w) / dot(w, w), 0., 1.); return 1. - smoothstep(0., wide, length(o - w * t + .0022 * sin(t * 17. + a.x * 90.)) / (.35 + 1.3 * t * (1. - t) * 2.)); }
+float scars(vec2 uv) { return max(max(scar(uv, vec2(-.050, .112), vec2(-.104, -.050), .0050), scar(uv, vec2(.020, .020), vec2(-.030, -.012), .0040)), max(scar(uv, vec2(.092, -.062), vec2(.150, -.020), .0045), scar(uv, vec2(.100, -.078), vec2(.152, -.044), .0038))); }
+// Breast bone, and the loose skin over it.
+float breast(vec2 p) { float x = p.x / 260. + .16, bow = p.y * .11 + 30. * x * x + 1.6 * noise2(p * .045); return -.0050 * exp(-x * x * 900.) - .0036 * pow(.5 + .5 * sin(bow * 3.1), 4.) * noise2(p * .06 + 4.) - .0018 * pow(.5 + .5 * sin(bow * 9.7 + 2. * noise2(p * .1)), 3.); }
 // The fine relief of each kind, in metres.
 float relief(float kind, vec2 p) {
     if (kind > 5.5) return 0.; if (kind > 4.5) return .0006 * noise2(p * 3.);
     if (kind > 3.5) return .0007 * noise2(p * .7) + .0003 * noise2(p * 2.1);
-    return kind > .5 ? 0. : .0010 * creases(p * .22) + .0006 * creases(p * .8) + .00020 * fields(p * vec2(1.9, 2.7) + 1.6 * noise2(p * .5)) + .00016 * noise2(p * 3.1);
+    if (kind > .5) return 0.; float big = p.y > 300. ? breast(p) : -.0022 * scars(p / 260.); return big + .0010 * creases(p * .22) + .0006 * creases(p * .8) + .00020 * fields(p * vec2(1.9, 2.7) + 1.6 * noise2(p * .5)) + .00016 * noise2(p * 3.1);
 }
 void surface(inout Surface s, SurfaceInput i) {
     float kind = floor(i.color.z + .5); vec2 p = i.uv * 260.; vec3 n = normalize(i.normal); if (dot(n, i.view) < 0.) n = -n;
@@ -54,14 +60,17 @@ void surface(inout Surface s, SurfaceInput i) {
     } else {
         // Skin: charcoal, and over it the red of old lacquer that has gone dull at its edges
         float red = clamp(i.color.x, 0., 1.), cloud = cloudy(p * .07), under = clamp(i.color.w, 0., 1.);
-        vec3 dark = mix(vec3(.052, .040, .037), vec3(.105, .080, .070), cloud), warm = mix(vec3(.185, .026, .020), vec3(.31, .062, .040), cloud);
-        c = mix(dark, warm, smoothstep(.18, .75, red + .30 * (cloud - .5))); float spots = smoothstep(.56, .78, cloudy(p * .30 + 11.)); c = mix(c, c * .50, spots * .6); c *= .84 + .20 * fields(p * vec2(1.9, 2.7) + 1.6 * noise2(p * .5));
+        vec3 dark = mix(vec3(.052, .040, .037), vec3(.105, .080, .070), cloud); float high = smoothstep(.42, 1., open + .35 * (cloudy(p * .18 + 2.) - .5));
+        // Wine in the folds, orange on what stands out, and grey where the colour has worn away.
+        vec3 warm = mix(mix(vec3(.070, .008, .016), vec3(.215, .026, .020), smoothstep(0., .55, high)), vec3(.30, .070, .030), smoothstep(.55, 1., high) * (.10 + .75 * cloud));
+        float worn = smoothstep(.53, .70, cloudy(p * .115 + 31.)) * (1. - .6 * smoothstep(.75, 1., red)); c = mix(dark, warm, smoothstep(.18, .75, red + .30 * (cloud - .5)) * (1. - .80 * worn));
+        float old = red > .15 && p.y < 300. ? scars(i.uv) : 0.; c = mix(c, vec3(.30, .165, .140), old * .75); float spots = smoothstep(.56, .78, cloudy(p * .30 + 11.)); c = mix(c, c * .50, spots * .6); c *= .84 + .20 * fields(p * vec2(1.9, 2.7) + 1.6 * noise2(p * .5));
         c *= mix(vec3(.30, .20, .20), vec3(1.), smoothstep(0., .75, open)); c = mix(c, vec3(.022, .019, .018), under);
         // Where the lips turn inward the skin becomes gum.
         float wet = smoothstep(.15, .85, -i.color.w + .25 * (noise2(p * .5) - .5)); c = mix(c, mix(vec3(.10, .018, .022), vec3(.24, .070, .066), cloud) * mix(.15, 1., open), wet);
-        rough = mix(.50, .68, cloud) + .1 * under; rough = mix(mix(rough, .30, i.instance.z * .7), .24, wet);
+        rough = mix(.62, .82, cloud) + .1 * under - .16 * old; float nose = p.y < 0. ? smoothstep(.062, .034, abs(i.uv.x)) * smoothstep(-.094, -.080, i.uv.y) * smoothstep(-.040, -.056, i.uv.y) * step(i.color.w, .5) : 0.; rough = mix(rough, .27, nose * smoothstep(.15, .5, red)); rough = mix(mix(rough, .30, i.instance.z * .7), .24, wet);
     }
-    float blood = i.instance.x * smoothstep(.62 - .35 * i.instance.x, .72 - .30 * i.instance.x, noise2(p * .07 + 21.)); if (kind < .5 || kind > 2.5 && kind < 5.5) { c = mix(c, vec3(.13, .006, .004), blood * .9); rough = mix(rough, .25, blood); }
+    vec2 cut = kind < .5 || kind > 2.5 && kind < 5.5 ? cutAt(i.position, i.data, .5) : vec2(0.); float blood = clamp(max(cut.x, cut.y), 0., 1.); c = mix(c, mix(vec3(.13, .006, .004), vec3(.028, .0015, .0015), cut.x), blood * .95); rough = mix(rough, .17, blood);
     // The slope of a height over the surface, from its change between pixels. What is smaller than a pixel only makes the skin duller.
     float height = relief(kind, p); vec3 dx = dFdx(i.position), dy = dFdy(i.position); vec3 r1 = cross(dy, n), r2 = cross(n, dx); float area = dot(dx, r1); vec3 slope = ((relief(kind, p + dFdx(p)) - height) * r1 + (relief(kind, p + dFdy(p)) - height) * r2) * sign(area); float near = 1. - smoothstep(.0008, .0035, length(dx) + length(dy));
     s.normal = normalize(abs(area) * n - near * slope); s.baseColor = c; s.roughness = clamp(rough + .06 * (1. - near), .05, 1.); s.occlusion = mix(.25, 1., open);

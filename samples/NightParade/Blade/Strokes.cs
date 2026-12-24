@@ -34,6 +34,8 @@ internal static class Strokes
         Guard = Pose(.24f, -.10f, .42f, -.93f, .36f, .10f, .1f, .35f, .93f),
         Reel = Pose(.34f, -.40f, .30f, .55f, -.15f, .80f, 0, -1, 0),
         Seated = Pose(.20f, -.28f, .30f, -.15f, .25f, .95f, 0, -1, .2f),
+        // In the litter, before it has found you: low across your knees.
+        Lap = Pose(.30f, -.50f, .34f, -.70f, .13f, .66f, 0, -1, .2f),
         Held = Pose(.30f, -.20f, .30f, -.2f, .5f, .8f, 0, -.8f, .6f),
         Stab = Pose(.10f, -.12f, .70f, 0, .2f, 1, 0, -1, .2f),
         Down = Pose(.45f, -.45f, .40f, 1, -.1f, .3f, 0, 0, 1),
