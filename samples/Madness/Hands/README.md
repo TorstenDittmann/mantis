@@ -1,6 +1,6 @@
 # Hands: the body and its toys
 
-`Hands/Yard.cs` has one short beat for each of these. `MAD_STAGE=yard:rope` starts at one, and `play.cs -- yard` plays them all.
+`Hands/Gym.cs` has one short beat for each of these. `MAD_STAGE=gym:rope` starts at one, and `play.cs -- gym` plays them all.
 The one who plays by himself can use everything here, so `play.cs` keeps working when a chapter adds it.
 
 ## On foot, by itself
@@ -46,7 +46,7 @@ What a thrown thing knocks over is heard there and not at the player: `level.Rac
 | `Chip(at, facing, wide, tall)` | free something from ice without cutting into it |
 | `Steady(at, seconds)` | hold a lamp still, `at` may move |
 | `Stack(at, facing, blocks, columns)` | build a wall of snow |
-| `Haul(at, pulls, weight)` | hand over hand on a rope |
+| `Hoist(at, pulls, weight)` | hand over hand on a rope |
 | `Bandage(at)` | wind it round, with bare hands |
 | `Tune(at, station)` | search the dial, `null` when nobody answers |
 | `Examine(at, draw, mark, found)` | turn a thing around and find its mark |

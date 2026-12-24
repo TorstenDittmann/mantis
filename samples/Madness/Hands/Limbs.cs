@@ -6,17 +6,6 @@ using static MantisProject.Exact;
 
 namespace MantisProject;
 
-/// <summary>Where a hand should be, in the space of the eyes: x right, y up, -z ahead.</summary>
-/// <param name="At">The middle of the palm.</param>
-/// <param name="Turn">-Z is where the fingers point and +Y is the back of the hand.</param>
-/// <param name="Pose">What the fingers do, see <see cref="Fist"/>.</param>
-/// <param name="Weight">From 0 to 1, how much it counts against what the hand would do by itself.</param>
-internal sealed record Grasp(Vector3 At, Quaternion Turn, string Pose, float Weight = 1)
-{
-    /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
-    public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
-}
-
 /// <summary>
 /// The two arms that the player sees. Roles say with <see cref="Reach"/> where a hand should be, and springs bring it there. Whoever says nothing gets
 /// arms that swing, hold the torch and lean into the wind. The picture reads it, and rules never do.
@@ -27,8 +16,10 @@ internal sealed class Limbs
     internal sealed class Side(bool left)
     {
         public readonly bool Left = left; public Vector3 At = new(.3f, -.6f, -.1f), Speed, WasAt = new(.3f, -.6f, -.1f); public Quaternion Turn = Quaternion.Identity, WasTurn = Quaternion.Identity; public readonly float[] Curl = new float[Fist.Size], WasCurl = new float[Fist.Size];
-        public Grasp? Want; public Vector3 Spot, WasSpot; public Quaternion SpotTurn = Quaternion.Identity, WasSpotTurn = Quaternion.Identity; public bool Fixed; internal Vector3 WasSpotNow; internal Quaternion WasTurnNow = Quaternion.Identity; public float Firm, WasFirm; public float Quick = 1, Frost, Blood, Mitt = 1; public SkinPose? Pose; public Bone[] Bones => field ??= [.. ArmLook.Rest];
+        public Grasp? Want; public Vector3 Spot, WasSpot; public Quaternion SpotTurn = Quaternion.Identity, WasSpotTurn = Quaternion.Identity; public bool Fixed; internal Vector3 WasSpotNow; internal Quaternion WasTurnNow = Quaternion.Identity; public float Firm, WasFirm, Tool, WasTool; public float Quick = 1, Frost, Blood, Mitt = 1; public SkinPose? Pose; public Bone[] Bones => field ??= [.. ArmLook.Rest];
     }
+    /// <summary>A turn from where the fingers and where the back of the hand point.</summary>
+    public static Quaternion Facing(Vector3 fingers, Vector3 back) { fingers = Vector3.Normalize(fingers); back = Vector3.Normalize(back - fingers * Vector3.Dot(back, fingers)); return Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Matrix4x4.CreateWorld(Vector3.Zero, fingers, back))); }
     private static readonly Spring Give = new(Hertz: 3.6f, Damping: .82f);
     public Side Right { get; } = new(false);
     public Side Left { get; } = new(true);
@@ -38,13 +29,13 @@ internal sealed class Limbs
 
     /// <summary>Bring a hand to a place in the space of the eyes, for this tick. Call it again in every tick that needs it.</summary>
     /// <param name="quick">1 is the pace of a calm man, 3 a blow.</param>
-    public void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, string pose, float quick = 1) { var side = left ? Left : Right; side.Want = new(at, Grasp.Facing(fingers, back), pose); side.Quick = quick; }
+    public void Reach(bool left, Vector3 at, Vector3 fingers, Vector3 back, string pose, float quick = 1) { var side = left ? Left : Right; side.Want = new(at, Facing(fingers, back), pose, 1); side.Quick = quick; }
     /// <summary>The same for a place and directions in the world. The hand stays there while the head moves.</summary>
     public void Hold(World world, bool left, Vector3 at, Vector3 fingers, Vector3 back, string pose, float quick = 1.6f)
     {
         // No arm is longer than an arm.
         var from = Local(world, at - world.Hero.Eye); var shoulder = new Vector3(left ? -.195f : .195f, -.235f, .10f); float far = Vector3.Distance(from, shoulder); if (far > .78f) { var to = shoulder + (from - shoulder) * (.78f / far); at += (world.Hero.Eye - at) * (1 - to.Length() / from.Length()); }
-        Reach(left, Local(world, at - world.Hero.Eye), Local(world, fingers), Local(world, back), pose, quick); var side = left ? Left : Right; side.Spot = at; side.SpotTurn = Grasp.Facing(fingers, back); if (!side.Fixed && side.Firm <= 0) (side.WasSpot, side.WasSpotTurn) = (side.Spot, side.SpotTurn); side.Fixed = true;
+        Reach(left, Local(world, at - world.Hero.Eye), Local(world, fingers), Local(world, back), pose, quick); var side = left ? Left : Right; side.Spot = at; side.SpotTurn = Facing(fingers, back); if (!side.Fixed && side.Firm <= 0) (side.WasSpot, side.WasSpotTurn) = (side.Spot, side.SpotTurn); side.Fixed = true;
     }
     /// <summary>Close a hand around something long, such as a rope or the shaft of an axe.</summary>
     /// <param name="at">A point on its axis.</param>
@@ -58,9 +49,11 @@ internal sealed class Limbs
 
     public void Tick(World world)
     {
-        var hero = world.Hero; var feel = hero.Feel; if (world.Cut) _fresh = true; _was = Torch; bool lights = hero.Lit && hero.Capsule != null && Left.Want == null; Torch += ((lights ? 1 : 0) - Torch) * .09f;
+        var hero = world.Hero; var feel = hero.Feel; if (world.Cut) _fresh = true; _was = Torch; bool lights = hero.Lit && hero.Capsule != null && Left.Want == null && Left.Tool < .5f; Torch += ((lights ? 1 : 0) - Torch) * .09f;
         // The mitts come off with the teeth, one after the other.
         if (hero.Bare != _bare) { _bare = hero.Bare; _strip = 34; } if (_strip > 0) { _strip--; float t = 1 - _strip / 34f, near = MathF.Sin(t * MathF.PI); if (Right.Want == null) Reach(false, new(.05f + .10f * (1 - near), -.30f + .13f * near, -.30f + .04f * near), new(-.7f, .5f, -.4f), new(.2f, .6f, -.8f), t < .5f ? "pinch" : "loose", 1.6f); if (Left.Want == null || _strip > 0) Reach(true, new(-.02f - .14f * (1 - near), -.32f + .13f * near, -.30f), new(.6f, .4f, -.6f), new(-.3f, .8f, -.5f), "loose", 1.6f); }
+        // A weapon leads the hands exactly, and Arms knows how.
+        (Right.WasTool, Left.WasTool) = (Right.Tool, Left.Tool); bool armed = world.Role is Walk { Rail: null } && hero.Carries == null && Right.Want == null && world.Arms.Hold != null; var (gl, gr) = armed ? world.Arms.Hold!.At(0) : default; foreach (bool left in (bool[])[true, false]) { var side = left ? Left : Right; var g = left ? gl : gr; float w = armed ? g.Weight : 0; side.Tool += Math.Clamp(w - side.Tool, -.14f, .14f); if (w > .3f) { side.Want = g; side.Quick = 3; } }
         Right.Mitt = Left.Mitt = _bare ? _strip > 17 ? 1 : 0 : _strip > 17 ? 0 : 1;
         float snow = world.Air.Snow * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), white = Math.Clamp(.25f + .75f * snow, 0, 1) * Math.Clamp((-world.Air.Cold - 2) / 22, 0, 1);
         foreach (var side in (Side[])[Right, Left])
@@ -81,16 +74,16 @@ internal sealed class Limbs
         if (side.Left && Torch > .02f && hero.Lit)
         {
             // Beside the head, a little lower, with the beam where the eyes look.
-            var at = new Vector3(-.185f, -.150f - .03f * runs, -.345f + .02f * runs) + new Vector3(0, .012f * swing, .035f * swing) * runs; return new(at, Grasp.Facing(new(.25f, -.55f, -.80f), new(-.97f, -.14f, -.20f)), "torch");
+            var at = new Vector3(-.185f, -.150f - .03f * runs, -.345f + .02f * runs) + new Vector3(0, .012f * swing, .035f * swing) * runs; return new(at, Facing(new(.25f, -.55f, -.80f), new(-.97f, -.14f, -.20f)), "torch", 1);
         }
-        if (hero.Slides) return new(new(.40f * m, -.20f, -.42f), Grasp.Facing(new(.5f * m, .25f, -.8f), new(.3f * m, .9f, .3f)), "open");
-        if (!hero.Grounded) return new(new(.34f * m, -.24f, -.40f), Grasp.Facing(new(.35f * m, .1f, -.9f), new(.35f * m, .9f, .2f)), "open");
-        if (hero.Posture == Posture.Crawl) { float reach = MathF.Max(0, swing); return new(new(.17f * m, -.21f + .05f * reach, -.33f - .16f * swing), Grasp.Facing(new(-.15f * m, -.10f, -1), new(.1f * m, 1, -.1f)), "flat"); }
-        if (hero.Posture == Posture.Squeeze) return new(new(.20f * m, -.13f, -.34f - .04f * swing), Grasp.Facing(new(-.2f * m, .8f, -.5f), new(.2f * m, .3f, .9f)), "flat");
+        if (hero.Slides) return new(new(.40f * m, -.20f, -.42f), Facing(new(.5f * m, .25f, -.8f), new(.3f * m, .9f, .3f)), "open", 1);
+        if (!hero.Grounded) return new(new(.34f * m, -.24f, -.40f), Facing(new(.35f * m, .1f, -.9f), new(.35f * m, .9f, .2f)), "open", 1);
+        if (hero.Posture == Posture.Crawl) { float reach = MathF.Max(0, swing); return new(new(.17f * m, -.21f + .05f * reach, -.33f - .16f * swing), Facing(new(-.15f * m, -.10f, -1), new(.1f * m, 1, -.1f)), "flat", 1); }
+        if (hero.Posture == Posture.Squeeze) return new(new(.20f * m, -.13f, -.34f - .04f * swing), Facing(new(-.2f * m, .8f, -.5f), new(.2f * m, .3f, .9f)), "flat", 1);
         // A strong wind from ahead brings an arm before the face.
-        float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Grasp.Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose");
+        float gale = Math.Clamp((feel.Wind.Y - 12) / 8, 0, 1); if (gale > 0 && !side.Left) return new(Vector3.Lerp(new(.23f, -.42f, -.24f), new(.13f, -.045f, -.31f), gale), Facing(new(-.85f, .35f, -.25f), new(.1f, .25f, -1)), "loose", 1);
         var low = new Vector3((.225f + .01f * runs) * m, -.40f + .13f * walk + .05f * runs + .010f * MathF.Sin(t * 1.7f + m), -.24f - .11f * walk - .03f * runs) + new Vector3(-.02f * m * swing, .03f * MathF.Abs(swing), -.055f * swing) * walk * (1 + 1.1f * runs);
-        return new(low, Grasp.Facing(new(-.22f * m, -.35f + .9f * runs, -1), new(.95f * m, .25f, 0)), runs > .5f ? "fist" : "loose");
+        return new(low, Facing(new(-.22f * m, -.35f + .9f * runs, -1), new(.95f * m, .25f, 0)), runs > .5f ? "fist" : "loose", 1);
     }
 
     // ---- The picture
@@ -103,6 +96,10 @@ internal sealed class Limbs
     {
         var at = Vector3.Lerp(side.WasAt, side.At, blend); var turn = Quaternion.Slerp(side.WasTurn, side.Turn, blend); if (world == null) return (at, turn);
         var feel = world.Hero.Feel.At(blend); if (side.Left) { at = Vector3.Transform(at, Mirror * feel * Mirror); turn = Flip(Quaternion.CreateFromRotationMatrix(feel)) * turn; } else { at = Vector3.Transform(at, feel); turn = Quaternion.CreateFromRotationMatrix(feel) * turn; }
+        float tool = float.Lerp(side.WasTool, side.Tool, blend); if (tool > 0 && world.Arms.Hold is { } hold)
+        {
+            var (l, h) = hold.At(blend); var g = side.Left ? l : h; var to = Vector3.Transform(g.At, feel); var held = Quaternion.CreateFromRotationMatrix(feel) * g.Turn; if (side.Left) { to.X = -to.X; held = Flip(held); } tool = tool * tool * (3 - 2 * tool); return (Vector3.Lerp(at, to, tool), Quaternion.Normalize(Quaternion.Slerp(turn, held, tool)));
+        }
         float firm = float.Lerp(side.WasFirm, side.Firm, blend); if (firm <= 0) return (at, turn); firm = firm * firm * (3 - 2 * firm); Matrix4x4.Invert(view, out var eyes); var spot = Vector3.Transform(Vector3.Lerp(side.WasSpot, side.Spot, blend), eyes); var way = Quaternion.CreateFromRotationMatrix(eyes) * Quaternion.Slerp(side.WasSpotTurn, side.SpotTurn, blend);
         if (side.Left) { spot.X = -spot.X; way = Flip(way); } return (Vector3.Lerp(at, spot, firm), Quaternion.Normalize(Quaternion.Slerp(turn, way, firm)));
     }
@@ -132,7 +129,7 @@ internal sealed class Limbs
         // The shoulder follows a far reach.
         if (far > Upper + Fore - .015f) { shoulder += way * ((far - Upper - Fore + .015f) / far); way = wrist - shoulder; far = way.Length(); } if (far < .12f) { shoulder -= Vector3.Normalize(way + new Vector3(0, 0, -.001f)) * (.12f - far); way = wrist - shoulder; far = way.Length(); } way /= far;
         var hand = Vector3.Transform(-Vector3.UnitZ, turn); var pole = new Vector3(.50f, -1, .25f) - hand * .55f; pole = Vector3.Normalize(pole - way * Vector3.Dot(pole, way)); float a = (Upper * Upper - Fore * Fore + far * far) / (2 * far), h = MathF.Sqrt(MathF.Max(0, Upper * Upper - a * a)); var elbow = shoulder + way * a + pole * h;
-        var u = Vector3.Normalize(elbow - shoulder); var f = Vector3.Normalize(wrist - elbow); var bones = side.Bones; var upper = Grasp.Facing(u, -pole + u * .01f); var bend = Vector3.Cross(u, f); var fore = bend.LengthSquared() < 1e-5f ? upper : Quaternion.Normalize(Between(u, f) * upper);
+        var u = Vector3.Normalize(elbow - shoulder); var f = Vector3.Normalize(wrist - elbow); var bones = side.Bones; var upper = Facing(u, -pole + u * .01f); var bend = Vector3.Cross(u, f); var fore = bend.LengthSquared() < 1e-5f ? upper : Quaternion.Normalize(Between(u, f) * upper);
         // The forearm shares the turn of the hand, more and more toward the wrist.
         var rest = Quaternion.Conjugate(fore) * turn; float roll = 2 * MathF.Atan2(rest.Z, rest.W); if (roll > MathF.PI) roll -= MathF.Tau; if (roll < -MathF.PI) roll += MathF.Tau; fore = fore * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .25f); var twist = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, roll * .42f);
         bones[0] = bones[0] with { Translation = shoulder, Rotation = upper }; bones[1] = bones[1] with { Rotation = Quaternion.Conjugate(upper) * fore }; bones[2] = bones[2] with { Rotation = twist }; bones[3] = bones[3] with { Rotation = Quaternion.Conjugate(fore * twist) * turn };
@@ -221,7 +218,7 @@ internal static class ArmLook
         {
             Limbs.Side? side = null; Show.Add((bare ? "bare-" : "mitt-") + name, (scene, tick) =>
             {
-                side ??= new(false); side.Mitt = bare ? 0 : 1; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Grasp.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .14f, .36f); Limbs.Turntable(scene, side, at);
+                side ??= new(false); side.Mitt = bare ? 0 : 1; side.At = side.WasAt = new(.16f, .06f, -.36f); side.Turn = side.WasTurn = Limbs.Facing(new(-.15f, .15f, -1), new(.1f, 1, .1f)); Fist.Of(name).CopyTo(side.Curl, 0); Fist.Of(name).CopyTo(side.WasCurl, 0); var at = Matrix4x4.CreateTranslation(-.16f, .14f, .36f); Limbs.Turntable(scene, side, at);
                 if (name == "torch") { var m = Matrix4x4.CreateFromQuaternion(side.Turn); m.Translation = side.At; DrawTorch(scene, TorchAt * m * at, 1, 0, false); }
             }, .40f);
         }

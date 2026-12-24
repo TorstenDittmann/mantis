@@ -11,7 +11,7 @@ namespace MantisProject;
 /// <see cref="Flaws"/>, which a chapter may read. It gives way to <see cref="Walk"/> when it is done.
 /// </summary>
 /// <param name="at">What the eyes and hands are on.</param>
-internal abstract class Task(Vector3 at, string text) : Role
+internal abstract class Handwork(Vector3 at, string text) : Role
 {
     public Vector3 At { get; protected set; } = at;
     public string Text { get; } = text;
@@ -68,7 +68,7 @@ internal abstract class Task(Vector3 at, string text) : Role
 }
 
 /// <summary>A drill that kicks. Fire presses it down. It wanders and must be held on the hole, and it runs hot: ease off before it jams.</summary>
-internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill") : Task(at, text)
+internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill") : Handwork(at, text)
 {
     /// <summary>From 0 to 1. At 1 it jams.</summary>
     public float Heat { get; private set; }
@@ -99,7 +99,7 @@ internal sealed class Drill(Vector3 at, float seconds = 12, string text = "Drill
 
 /// <summary>Something lies in the ice. Hold fire to draw back, let go to strike. Hard blows for thick ice, light ones where it is thin, or the blade goes into what lies below.</summary>
 /// <param name="facing">The way the ice looks, toward the player.</param>
-internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float tall = .8f, string text = "Free it from the ice", int columns = 4, int rows = 3) : Task(at, text)
+internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float tall = .8f, string text = "Free it from the ice", int columns = 4, int rows = 3) : Handwork(at, text)
 {
     /// <summary>How thick the ice still is, from 3 to 0, by row and column.</summary>
     public int[,] Ice { get; } = new int[rows, columns];
@@ -138,7 +138,7 @@ internal sealed class Chip(Vector3 at, Vector3 facing, float wide = 1.2f, float 
 
 /// <summary>Hold a lamp still on something that somebody else works at. The arm tires and the light wanders. Hold aim to brace it, for as long as the breath lasts.</summary>
 /// <param name="on">What needs the light. It may move.</param>
-internal sealed class Steady(Func<Vector3> on, float seconds = 14, string text = "Hold the lamp still") : Task(on(), text)
+internal sealed class Steady(Func<Vector3> on, float seconds = 14, string text = "Hold the lamp still") : Handwork(on(), text)
 {
     public Steady(Vector3 at, float seconds = 14, string text = "Hold the lamp still") : this(() => at, seconds, text) { }
     /// <summary>How tired the arm is, from 0 to 1.</summary>
@@ -167,7 +167,7 @@ internal sealed class Steady(Func<Vector3> on, float seconds = 14, string text =
 /// <summary>Lift a block from the heap, set it where it belongs and pat it tight. A crooked block leaves a gap, and wind comes through gaps.</summary>
 /// <param name="at">The middle of the foot of the wall.</param>
 /// <param name="facing">The side of the player.</param>
-internal sealed class Stack(Vector3 at, Vector3 facing, int blocks = 6, int columns = 3, string text = "Stack blocks of snow") : Task(at + new Vector3(0, .35f, 0), text)
+internal sealed class Stack(Vector3 at, Vector3 facing, int blocks = 6, int columns = 3, string text = "Stack blocks of snow") : Handwork(at + new Vector3(0, .35f, 0), text)
 {
     private readonly Vector3 _out = Scale(facing, 1 / Length(facing)), _foot = at; private readonly List<(Vector3 At, float Turn)> _set = []; private int _pats; private bool _has; private int _wait;
     public static readonly Vector3 Size = new(.56f, .34f, .30f);
@@ -203,7 +203,7 @@ internal sealed class Stack(Vector3 at, Vector3 facing, int blocks = 6, int colu
 /// <param name="at">Where the rope goes to, such as the top of a mast or the edge of a crevasse.</param>
 /// <param name="pulls">How many good pulls it takes.</param>
 /// <param name="weight">1 runs back slowly, 2 quickly.</param>
-internal sealed class Haul(Vector3 at, int pulls = 12, float weight = 1, string text = "Haul on the rope") : Task(at, text)
+internal sealed class Hoist(Vector3 at, int pulls = 12, float weight = 1, string text = "Haul on the rope") : Handwork(at, text)
 {
     /// <summary>1 for the right hand, 0 for the left one.</summary>
     public int Hand { get; private set; } = 1;
@@ -237,7 +237,7 @@ internal sealed class Haul(Vector3 at, int pulls = 12, float weight = 1, string 
 }
 
 /// <summary>Wind a bandage around an arm: hold fire and lead the hand in circles around the wound. Too fast and it slips. Needs bare hands.</summary>
-internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandage the wound") : Task(at, text)
+internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandage the wound") : Handwork(at, text)
 {
     public float Angle { get; private set; }
     protected override float Near => .52f;
@@ -271,7 +271,7 @@ internal sealed class Bandage(Vector3 at, float turns = 5, string text = "Bandag
 
 /// <summary>Turn a dial through the noise with the mouse or left and right, and hold it where a voice comes through. The place wanders a little.</summary>
 /// <param name="station">Where on the dial it is, from 0 to 1, or null when nobody answers. The task then ends when the whole dial has been searched.</param>
-internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string text = "Turn the dial") : Task(at, text)
+internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string text = "Turn the dial") : Handwork(at, text)
 {
     /// <summary>From 0 to 1.</summary>
     public float Dial { get; private set; } = .5f;
@@ -296,7 +296,7 @@ internal sealed class Tune(Vector3 at, float? station, float seconds = 3, string
 /// <param name="draw">Draws it with its middle at the origin of the matrix.</param>
 /// <param name="mark">The side to find, as a direction on the thing while it faces the player like -Z, or null.</param>
 /// <param name="found">What happens when the player sees it.</param>
-internal sealed class Examine(Vector3 at, Action<Scene, Matrix4x4> draw, Vector3? mark = null, Action<World>? found = null, float size = .2f, string text = "Look at it") : Task(at, text)
+internal sealed class Examine(Vector3 at, Action<Scene, Matrix4x4> draw, Vector3? mark = null, Action<World>? found = null, float size = .2f, string text = "Look at it") : Handwork(at, text)
 {
     /// <summary>How it is turned in the hands.</summary>
     public Quaternion Way { get; private set; } = Quaternion.Identity;

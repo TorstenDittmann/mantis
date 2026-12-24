@@ -1,0 +1,123 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Game;
+using Mantis.Rendering;
+using static MantisProject.Exact;
+
+namespace MantisProject;
+
+/// <summary>
+/// The loads that the first boats left on the ice at the edge of the beach, on the day when that ice breaks off. They lie on floes that drift out.
+/// Carry them, or throw them to somebody who catches. What falls into the water is gone for the rest of the story.
+/// </summary>
+internal sealed class Cargo(Sea sea) : Place
+{
+    internal enum State { Ice, Hands, Air, Beach, Saved, Sunk }
+    internal sealed class Piece(string name, float heavy) { public string Name { get; } = name; /// <summary>How much slower its carrier is, from 0 to 1.</summary>
+        public float Heavy { get; } = heavy; public State Now { get; set; } public Floe? On { get; set; } public Vector3 Local { get; set; } public Vector3 At { get; set; } public Vector3 Move { get; set; } public float Turn { get; set; } }
+    public List<Piece> Loads { get; } = [];
+    public List<Floe> Shelf { get; } = [];
+    public bool Drifts { get; set; }
+    private int _since;
+    /// <summary>Who catches on the beach.</summary>
+    public string[] Catchers { get; init; } = ["gedney", "lake"];
+    public static readonly (string Name, float Heavy, int Floe, Vector2 Off)[] Plan = [("dynamite", .45f, 5, new(.4f, .6f)), ("fuel", .40f, 4, new(.5f, 0)), ("rifle", .2f, 2, new(-.3f, .2f)), ("food", .30f, 3, new(.2f, -.4f)), ("rope", .15f, 1, new(.4f, .1f))];
+    private static readonly Vector2[] Middles = [new(-13, -27.6f), new(-7.9f, -27.2f), new(-17.0f, -22.8f), new(-11.9f, -22.4f), new(-6.8f, -22.1f), new(-11.4f, -17.2f)];
+    /// <summary>The nearest dry place on the beach.</summary>
+    public static Vector3 Shore(Vector3 at) => new(Math.Clamp(at.X, -18, -3), 0, -33.5f);
+
+    public override void Lay(World world, Level level)
+    {
+        for (int i = 0; i < Middles.Length; i++) { var rim = new List<Vector2>(); for (int k = 0; k < 8; k++) { var (s, c) = SinCos(k * MathF.Tau / 8 + .3f * SeededNoise.At(i, k, 1, 17)); float r = 2.55f + .35f * SeededNoise.At(i, k, 2, 17); rim.Add(new(c * r * 1.03f, s * r)); } Shelf.Add(sea.Set(rim, Middles[i], i < 2 ? .5f : .95f, (uint)(300 + i))); }
+        foreach (var (name, heavy, floe, off) in Plan) Loads.Add(new(name, heavy) { On = Shelf[floe], Local = new(off.X, Shelf[floe].Thick / 2, off.Y), Turn = off.X * 3 }); foreach (var load in Loads) load.At = load.On!.Out(load.Local);
+    }
+
+    public override void Tick(World world)
+    {
+        if (Drifts) { _since++; for (int i = 0; i < Shelf.Count; i++) { var floe = Shelf[i]; float far = (Middles[i].Y + 31) / 10, t = _since / 60f; floe.Home = Middles[i] + new Vector2((Middles[i].X + 12) * .012f * t, far * (.028f * t + .0011f * t * t)); } }
+        foreach (var load in Loads) switch (load.Now)
+        {
+            case State.Ice:
+                if (load.On!.Gone) { var next = sea.Under(load.At, .1f); if (next == null) { Sink(world, load); break; } load.On = next; load.Local = next.In(load.At) with { Y = next.Thick / 2 }; }
+                load.At = load.On.Out(load.Local); if (Rotate(Vector3.UnitY, load.On.Turn).Y < .93f) load.Local += new Vector3(load.Local.X, 0, load.Local.Z) * .004f; if (!Sea.Inside(load.On, load.At, .1f)) Sink(world, load); break;
+            case State.Air:
+                load.Move += new Vector3(0, -9.81f * World.Dt, 0); load.At += Scale(load.Move, World.Dt); load.Turn += .04f;
+                foreach (string who in Catchers) if (world.Find<Person>(who) is { } man) { float x = man.Feet.X - load.At.X, z = man.Feet.Z - load.At.Z; if (x * x + z * z < 1.7f * 1.7f && load.At.Y > man.Feet.Y - .2f && load.At.Y < man.Feet.Y + 2.5f) { Save(world, load, who); break; } } if (load.Now != State.Air) break;
+                if (sea.Under(load.At) is { } floe && load.At.Y < floe.Out(new(0, floe.Thick / 2, 0)).Y + .05f && load.Move.Y < 0) { (load.Now, load.On, load.Local) = (State.Ice, floe, floe.In(load.At) with { Y = floe.Thick / 2 }); world.Say("drop", load.At, who: "ice", what: load.Name); break; }
+                float ground = South.Height(load.At.X, load.At.Z); if (load.At.Y < MathF.Max(ground, 0)) { if (ground > -.15f) { load.Now = State.Beach; load.At = load.At with { Y = MathF.Max(0, ground) }; world.Say("drop", load.At, who: "beach", what: load.Name); } else Sink(world, load); } break;
+        }
+    }
+    private static void Sink(World world, Piece load) { load.Now = State.Sunk; world.Say("splash", load.At, Vector3.UnitY, .8f, load.Name); world.Know($"sunk.{load.Name}"); }
+    public static void Save(World world, Piece load, string who) { load.Now = State.Saved; world.Say("catch", load.At, who: who, what: load.Name); world.Know($"load.{load.Name}"); }
+
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        foreach (var load in Loads) if (load.Now is State.Ice or State.Air or State.Beach) SledgeLook.Good(scene, load.Name, Matrix4x4.CreateRotationY(load.Turn) * (load is { Now: State.Ice, On: { } floe } ? Matrix4x4.CreateTranslation(load.Local) * floe.Pose(sight.Blend) : Matrix4x4.CreateTranslation(load.At)));
+    }
+}
+
+/// <summary>On foot with a load in the arms. A heavy one slows down. Hold the fire button and let go to throw it.</summary>
+internal sealed class Haul(Cargo cargo, Sea sea) : Role
+{
+    private readonly Walk _walk = new(); private float _swing; private int _wet;
+    public Cargo.Piece? Carried { get; private set; }
+    public float Swing => _swing;
+    public override void Begin(World world) => _walk.Begin(world);
+    public override void End(World world) { world.Hero.Held = null; _walk.End(world); }
+
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        var hero = world.Hero; var c = command; if (Carried is { } load) { float slow = 1 - load.Heavy; c = c with { MoveX = c.MoveX * slow, MoveY = c.MoveY * slow, Held = load.Heavy > .35f ? c.Held & ~PlayerButtons.Sprint : c.Held }; } _walk.Tick(world, c with { Pressed = c.Pressed & ~(PlayerButtons.Fire | PlayerButtons.Interact), Held = c.Held & ~PlayerButtons.Interact });
+        // A man of ninety kilograms tilts a floe.
+        if (sea.Under(hero.Feet) is { Held: false } floe && hero.Feet.Y > -.5f) world.Level.Rigid.ApplyForce(floe.Body, new(0, -.09f * 9.81f * (Carried != null ? 1.4f : 1), 0), hero.Feet);
+        else if (hero.Feet.Y < -1.15f && ++_wet > 24) { _wet = 0; if (Carried != null) { Carried.At = hero.Eye; Carried.Move = default; Carried.Now = Cargo.State.Air; Carried = null; } world.Say("splash", hero.Eye, Vector3.UnitY, 1.2f, "hero"); world.Wound(.42f, hero.Eye); world.Needs.Warmth -= .3f; hero.Place(world, Cargo.Shore(hero.Feet) with { Y = 1.5f }, hero.Yaw); _walk.Begin(world); return; }
+        if (Carried is { } held)
+        {
+            held.At = hero.Eye + hero.Forward * .55f - new Vector3(0, .45f, 0); held.Turn = -(float)hero.Yaw; if ((c.Held & PlayerButtons.Fire) != 0) _swing = MathF.Min(1, _swing + World.Dt / .7f);
+            else if (_swing > 0) { float hard = 3.4f + 5.4f * _swing * (1 - held.Heavy * .45f); held.Move = Direction(hero.Yaw, Math.Clamp(hero.Pitch, -.3, .9) + .42) * hard; held.Now = Cargo.State.Air; world.Say("throw", held.At, held.Move, _swing, "hero", held.Name); Carried = null; _swing = 0; hero.Held = null; return; }
+            foreach (string who in cargo.Catchers) if (world.Find<Person>(who) is { } man && hero.Flat(man.Feet) < 1.9f) { Cargo.Save(world, held, who); Carried = null; _swing = 0; hero.Held = null; return; }
+        }
+        else if ((c.Pressed & PlayerButtons.Interact) != 0 && Near(world) is { } take) { take.Now = Cargo.State.Hands; Carried = take; hero.Held = take.Name; world.Say("use", take.At, who: take.Name, what: "take"); }
+    }
+    private Cargo.Piece? Near(World world) { var hero = world.Hero; Cargo.Piece? best = null; float most = .6f; foreach (var load in cargo.Loads) { if (load.Now is not (Cargo.State.Ice or Cargo.State.Beach)) continue; var way = load.At + new Vector3(0, .2f, 0) - hero.Eye; float far = Length(way); if (far > 2.5f) continue; float fit = Dot(way, hero.Forward) / far; if (fit > most) (most, best) = (fit, load); } return best; }
+
+    public override CameraPose Eyes(World world) => _walk.Eyes(world);
+    public override IEnumerable<(string, string)> Prompts(World world) { if (Carried != null) yield return ("fire", _swing > 0 ? "Let go" : "Hold to throw it"); else if (Near(world) is { } load) yield return ("interact", $"Lift the {Word(load.Name)}"); }
+    public static string Word(string load) => load switch { "fuel" => "petrol", "rifle" => "rifle case", "food" => "dogs' food", "rope" => "ropes", _ => load };
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        if (Carried is { } load) { var flat = Direction(world.Hero.Yaw, 0); var at = sight.Eye + flat * (.62f + .1f * load.Heavy - .25f * _swing) - new Vector3(0, .62f - .12f * _swing, 0); SledgeLook.Good(scene, load.Name, Matrix4x4.CreateRotationY(-(float)world.Hero.Yaw + (load.Name == "rifle" ? 1.4f : 0)) * Matrix4x4.CreateTranslation(at)); } else _walk.Draw(scene, world, sight);
+    }
+
+    public override PlayerCommand Guide(World world)
+    {
+        var hero = world.Hero; Vector3 to; if (Carried != null)
+        {
+            Person? man = null; foreach (string who in cargo.Catchers) if (world.Find<Person>(who) is { } p && (man == null || hero.Flat(p.Feet) < hero.Flat(man.Feet))) man = p; to = man?.Feet ?? Cargo.Shore(hero.Feet); float far = hero.Flat(to);
+            if (man != null && far < 6.5f) { var aim = Walk.Toward(world, to with { Y = hero.Eye.Y }); float need = Math.Clamp((MathF.Sqrt(far * 9.81f / .75f) - 3.4f) / (5.4f * (1 - Carried.Heavy * .45f)), .05f, 1); return Math.Abs(aim.LookX) < .01 ? aim with { Held = _swing < need ? PlayerButtons.Fire : 0 } : aim with { Held = _swing > 0 ? PlayerButtons.Fire : 0 }; }
+        }
+        else { Cargo.Piece? next = null; foreach (var load in cargo.Loads) if (load.Now is Cargo.State.Ice or Cargo.State.Beach && (next == null || hero.Flat(load.At) < hero.Flat(next.At))) next = load; if (next == null) return default; to = next.At; if (Length(next.At - hero.Eye) < 2.2f) { var look = Walk.Toward(world, next.At + new Vector3(0, .2f, 0)); return look with { Pressed = Near(world) == next && world.Tick % 10 == 0 ? PlayerButtons.Interact : 0 }; } }
+        var go = Walk.Toward(world, to with { Y = hero.Eye.Y - .3f }); var way = to - hero.Feet; way.Y = 0; way /= MathF.Max(.1f, Length(way)); var ahead = hero.Feet + way * .8f; bool on = sea.Under(hero.Feet, .2f) != null && hero.Feet.Y > -.3f, over = sea.Under(ahead) != null, gap = on ? !over && South.Height(ahead.X, ahead.Z) < -.5f : over && hero.Feet.Y < .1f; return go with { MoveY = Math.Abs(go.LookX) > .06 ? .1 : 1, Held = PlayerButtons.Sprint | (hero.Grounded ? 0 : PlayerButtons.Jump), Pressed = gap && world.Tick % 6 == 0 ? PlayerButtons.Jump : 0 };
+    }
+}
+
+/// <summary>
+/// Several men on one rope. Somebody calls, and who pulls with the call gets it up. Pull at the wrong time and it slips.
+/// </summary>
+/// <param name="done">Called with the share that is done, from 0 to 1, on each tick.</param>
+internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.7f, Action<World, float>? done = null) : Role
+{
+    public float Share { get; private set; }
+    private float _shown; private int _beat, _since = 999; private bool _good; private float Turn_ => _beat / (every * 60);
+    /// <summary>From 0 to 1 through one call. The right moment is around .75.</summary>
+    public float Phase => Turn_;
+    private bool Now => Turn_ is > .62f and < .92f;
+    public override void Tick(World world, in PlayerCommand command)
+    {
+        Turn(world, command); _since++; if (++_beat >= every * 60) { _beat = 0; if (!_good && Share > 0) Share = MathF.Max(0, Share - .25f / pulls); _good = false; } if (_beat == (int)(every * 60 * .62f)) world.Say("heave", at, Vector3.UnitY, 1, "men");
+        if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _since > 20) { _since = 0; if (Now && !_good) { _good = true; Share = MathF.Min(1, Share + 1f / pulls); world.Say("haul", at, Vector3.UnitY, Share, "hero"); } else { Share = MathF.Max(0, Share - .6f / pulls); world.Say("slip", at, -Vector3.UnitY, .6f, "hero"); } }
+        _shown += (Share - _shown) * .09f; done?.Invoke(world, _shown); if (Share >= 1 && _shown > .985f) { done?.Invoke(world, 1); world.Be(new Walk()); }
+    }
+    public override IEnumerable<(string, string)> Prompts(World world) => [("interact", Now ? $"{text}: now!" : $"{text}, with the call")];
+    public override PlayerCommand Guide(World world) => Walk.Toward(world, at) with { Pressed = Turn_ > .72f && !_good && _since > 30 ? PlayerButtons.Interact : 0 };
+}

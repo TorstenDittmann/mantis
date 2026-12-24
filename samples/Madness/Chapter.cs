@@ -44,7 +44,10 @@ internal static class Book
         () => new DeadCity(), () => new Walls(), () => new Petrol(), () => new Homecoming(), () => new BlindBirds(), () => new Tekelili(), () => new LastLook(),
     ];
     public static int Count => Parts.Length;
-    /// <summary>Number 0 is the <see cref="Yard"/>, which is not a part of the story.</summary>
-    public static Chapter Open(int number) => number == 0 ? new Yard() : Parts[number - 1]();
+    /// <summary>The practice yard of Arms. No player gets there, see MAD_STAGE=yard.</summary>
+    public const int Yard = 99;
+    /// <summary>The practice ground of Hands, with one spot for every toy, see MAD_STAGE=gym.</summary>
+    public const int Gym = 98;
+    public static Chapter Open(int number) => number == Yard ? new Yard() : number == Gym ? new Gym() : Parts[number - 1]();
     public static IEnumerable<Chapter> All => Parts.Select(p => p());
 }

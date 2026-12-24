@@ -28,7 +28,7 @@ internal sealed class Feel
         // The hands come late when the head turns.
         float yaw = (float)Math.IEEERemainder(hero.Yaw - _look.Yaw, Math.Tau), pitch = (float)(hero.Pitch - _look.Pitch); _look = (hero.Yaw, hero.Pitch);
         float walks = hero.Grounded && !hero.Slides ? Math.Clamp(hero.Speed / 2, 0, 1) : 0, runs = Math.Clamp((hero.Speed - 2.6f) / 1.4f, 0, 1); _runs += (runs - _runs) * .1f; float swing = MathF.Sin(Stride * MathF.PI), heel = MathF.Abs(MathF.Cos(Stride * MathF.PI));
-        var (s, c) = (MathF.Sin((float)hero.Yaw), MathF.Cos((float)hero.Yaw)); float shelter = world.Level.Room(hero.Feet)?.Shelter ?? 0; var wind = world.Air.Wind * Weather.Gust(world) * (1 - shelter); Wind = new(wind.X * c + wind.Y * s, -(wind.X * s - wind.Y * c));
+        var (s, c) = (MathF.Sin((float)hero.Yaw), MathF.Cos((float)hero.Yaw)); float shelter = world.Level.Room(hero.Feet)?.Shelter ?? 0; var wind = world.Air.Wind * Gale.Gust(world, hero.Eye) * (1 - shelter); Wind = new(wind.X * c + wind.Y * s, -(wind.X * s - wind.Y * c));
         float tired = 1 - world.Needs.Breath, blows = Math.Clamp((wind.Length() - 5) / 20, 0, 1), shakes = hero.Shake; _breath += dt * (1.5f + 3.6f * tired + 1.4f * shakes);
         float N(float hertz, uint seed) => SeededNoise.Gradient(t * hertz, seed);
         var rest = new Vector3(swing * (.011f + .020f * _runs) * walks, -heel * (.010f + .016f * _runs) * walks - .05f * _runs, .02f * _runs) + new Vector3(0, MathF.Sin(_breath) * (.0035f + .010f * tired), 0);
@@ -46,11 +46,4 @@ internal sealed class Feel
     {
         var at = Vector3.Lerp(_wasAt, _at, blend); var turn = Vector3.Lerp(_wasTurn, _turn, blend); return Matrix4x4.CreateFromYawPitchRoll(turn.Y, turn.X, turn.Z) * Matrix4x4.CreateTranslation(at);
     }
-}
-
-/// <summary>The wind that a body feels.</summary>
-internal static class Weather
-{
-    /// <summary>How strong it blows now, around 1. Rules may read it: it is a function of the tick.</summary>
-    public static float Gust(World world) => MathF.Max(0, 1 + world.Air.Gusts * (1.1f * SeededNoise.Gradient(world.Tick * (1 / 150f), 3) + .5f * SeededNoise.Gradient(world.Tick * (1 / 37f), 4)));
 }

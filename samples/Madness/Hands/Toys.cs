@@ -93,7 +93,7 @@ internal sealed record IceWall(string Id, Vector3 Foot, Vector3 Top, Vector3 Out
 
 /// <summary>
 /// What a level holds to play with. Chapters add things here, from <see cref="Place.Lay"/> or from a beat, and <see cref="Walk"/> does the rest.
-/// Everything has a grey stand-in and plays by itself when a goal names it. `MAD_STAGE=yard` shows all of it.
+/// Everything has a grey stand-in and plays by itself when a goal names it. `MAD_STAGE=gym` shows all of it.
 /// </summary>
 internal sealed class Toys(Level level)
 {

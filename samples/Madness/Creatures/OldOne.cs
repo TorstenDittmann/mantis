@@ -13,6 +13,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
 {
     public override float Tall => 2.45f;
     public override float Girth => .52f;
+    public override Style Style => Style.Elder;
     /// <summary>It comes for the player, with the life of six men.</summary>
     public OldOne Attack(float life = 6) { (Life, Foe, Fierce) = (life, true, (3.1f, .3f)); Act(null); return this; }
     protected override (float, Vector3) Grey => (1.05f, new(.24f, .27f, .25f));
@@ -35,6 +36,8 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         else { double part = Math.Tau / 5, off = Yaw - Turned; off -= Math.Round(off / part) * part; Turned += Math.Round(Math.Clamp(off * .03, -.02, .02), 5); }
         Move(world);
     }
+    // What it does in a fight, in the words of its acts.
+    private string? Now => Dead || !Foe ? Doing : Fight.Move switch { "stagger" => "recoil", "flee" => "retreat", "hold" => "grab", "shield" => "spread", "watch" => "listen", "stalk" or "jink" => null, "lurk" => "prowl", var move => move };
 
     // ---- How it looks
 
@@ -44,7 +47,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     private void Move(World world)
     {
         if (Frost < 0) Frost = Doing is "frozen" or "lying" ? .75f : 0; _frost = _frost < 0 ? Frost : _frost + (Frost - _frost) * .01f; var eye = world.Hero.Eye; Vector3? watch = Watch ?? (Length(eye - Head) < 30 ? eye : null);
-        _motion.Tick(new(Feet, (float)Turned, Doing, Since, "none", 0, Target, watch, Foe, Dead), at => world.Level.Floor(at, 1.0f, 1.6f));
+        _motion.Tick(new(Feet, (float)Turned, Now, Foe && !Dead ? world.Tick - Fight.Clock : Since, Foe && !Dead ? Fight.Phase : "none", Foe && !Dead ? Fight.Share : 0, Foe && Fight.Phase != "none" ? Fight.Reach : Target, watch, Foe, Dead), at => world.Level.Floor(at, 1.0f, 1.6f));
     }
     public override float Hurt(World world, in Hit hit) { float felt = base.Hurt(world, hit); _motion.Shove(hit.Way, Math.Min(1.2f, .25f + hit.Harm * .5f)); return felt; }
 
