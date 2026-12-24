@@ -74,8 +74,22 @@ struct VertexInput {
     float time;
     mat4 transform;
     vec3 eye;
+    vec4 data;
 };
 void vertex(inout Vertex v, VertexInput i);
+#ifdef DATA
+// The host writes Batch.Data into the last row of each transform, which an affine one leaves free, so that a function
+// reads it in every pass without another input. mantisInputs.z tells whether the batch has any.
+vec4 mantisData(mat4 m) {
+    return mantisInputs.z > .5 ? vec4(m[0].w, m[1].w, m[2].w, m[3].w) : vec4(0.);
+}
+mat4 mantisAffine(mat4 m) {
+    return mantisInputs.z > .5 ? mat4(vec4(m[0].xyz, 0.), vec4(m[1].xyz, 0.), vec4(m[2].xyz, 0.), vec4(m[3].xyz, 1.)) : m;
+}
+#else
+#define mantisData(m) vec4(0.)
+#define mantisAffine(m) m
+#endif
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
     a += dot(a, a.yzx + 33.33);
@@ -95,10 +109,11 @@ vec3 mantisWorldNormal(mat4 m, vec3 n) {
     return sign(d) * normalize(mat3(cross(b[1], b[2]), cross(b[2], b[0]), cross(b[0], b[1])) * n);
 }
 // Run the project function on one vertex of one instance at the given seconds, seen from eye.
-Vertex mantisVertex(mat4 m, vec3 local, vec3 n, vec4 instance, float time, vec3 eye) {
+Vertex mantisVertex(mat4 placed, vec3 local, vec3 n, vec4 instance, float time, vec3 eye) {
+    mat4 m = mantisAffine(placed);
     Vertex v = Vertex((m * vec4(local, 1.)).xyz, mantisWorldNormal(m, n), color);
     vec3 start = v.normal;
-    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m, eye));
+    vertex(v, VertexInput(local, n, m[3].xyz, uv, color, instance, time, m, eye, mantisData(placed)));
     v.normal = dot(v.normal, v.normal) > 1e-8 ? normalize(v.normal) : start;
     return v;
 }

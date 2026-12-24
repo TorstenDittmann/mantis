@@ -321,6 +321,7 @@ public partial class GpuHost : IDisposable
         PrepareEffects(plan, scene);
         _activeEffects.Clear();
         _worldDepthReady = false;
+        _firstPerson = HasFirstPerson(scene);
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
         bool shapes = PrepareDebugShapes(scene);
@@ -762,6 +763,7 @@ public partial class GpuHost : IDisposable
         nint bound = pipeline;
         Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[6];
         ShaderMaterial? boundTextures = null, boundVertexTextures = null;
+        bool firstPerson = false, previousData = false;
         Impostor? previousImpostor = null;
         // Debug captures name each draw of the main camera's color passes.
         bool debug = _debug != DebugView.None && lit && !shadow && !camera && active == null;
@@ -854,6 +856,12 @@ public partial class GpuHost : IDisposable
                 continue;
             }
             bool moved = shading?.Shader.Vertex != null;
+            // The draw takes its data from the transforms.
+            if (moved) instances = DataInstances.Of(batch);
+            bool data = instances != batch.Instances;
+            // Every pass on the main camera's depth agrees on the range. Lights and other cameras have none.
+            bool near = _firstPerson && batch.FirstPerson && active == null && !overlay && (!shadow || camera);
+            if (active == null && (!shadow || camera)) SetDepthRange(pass, near, ref firstPerson);
             var faces = shading != null && !(shadow && !camera) ? MaterialFaces(batch, state) : GPUCullMode.None;
             bool own = shading != null && (!shadow || moved || camera && OwnPrepass(shading.Shader, state, faces));
             nint wanted = own
@@ -908,8 +916,9 @@ public partial class GpuHost : IDisposable
             }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
-                previousSoft != soft || previousLayers != batch.Layers))
+                previousSoft != soft || previousLayers != batch.Layers || previousData != data || uniforms.Layers.Y != (near ? 1 : 0)))
             {
+                _surfaceInputs.Z = data ? 1 : 0;
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
                     : shading != null ? mesh.Surface == Surface.Sky ? SurfaceShader.SkyShaderId : SurfaceShader.ShaderId : mesh.Material.HasValue ? PbrMaterial.ShaderId : (float)mesh.Surface;
@@ -918,7 +927,7 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
-                uniforms.Layers = new(batch.Layers, 0, 0, 0);
+                uniforms.Layers = new(batch.Layers, near ? 1 : 0, 0, 0);
                 uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
@@ -941,6 +950,7 @@ public partial class GpuHost : IDisposable
                 previousShading = shading;
                 previousSoft = soft;
                 previousLayers = batch.Layers;
+                previousData = data;
             }
             bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };

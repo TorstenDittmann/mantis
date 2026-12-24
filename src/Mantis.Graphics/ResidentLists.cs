@@ -142,7 +142,7 @@ public partial class GpuHost
         var page = target.Batch.Resident!;
         target.List = list;
         list.Targets++;
-        target.FirstInstance = list.Sources.Take(target.Batch.Instances);
+        target.FirstInstance = list.Sources.Take(target.Instances);
         target.FirstBlock = list.Blocks.Take(page.Blocks);
         target.FirstData = target.CullData is { } data ? list.Data.Take(data) : 0;
         target.Arguments = list.Draws.Ranges.Take(DrawWords + page.BlockCount * MarkWords);
@@ -163,7 +163,7 @@ public partial class GpuHost
     {
         if (target.List is not { } list) return;
         var page = target.Batch.Resident!;
-        list.Sources.Give(target.Batch.Instances);
+        list.Sources.Give(target.Instances);
         list.Blocks.Give(page.Blocks);
         if (target.CullData is { } data) list.Data.Give(data);
         list.Draws.Ranges.Give(target.Arguments, DrawWords + page.BlockCount * MarkWords);

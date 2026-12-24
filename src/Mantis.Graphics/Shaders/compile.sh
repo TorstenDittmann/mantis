@@ -78,7 +78,7 @@ for program in custom:lit.vert:-DCUSTOM mapped:lit.vert:-DMAPPED shadow:lit.vert
                cutout:lit.vert:"-DMAPPED -DSHADOW" motion:motion.vert: motionmapped:motion.vert:-DMAPPED \
                accumulate:accum.vert:; do
     name=${program%%:*}; rest=${program#*:}; source=${rest%%:*}; define=${rest#*:}
-    { sed -n 1p "$source"; echo '#define VERTEX'; for d in $define; do echo "#define ${d#-D}"; done
+    { sed -n 1p "$source"; echo '#define VERTEX'; echo '#define DATA'; for d in $define; do echo "#define ${d#-D}"; done
       tail -n +2 "$source"; echo "$vertex"; } >"$check/$name.vert"
     glslangValidator -V "$check/$name.vert" -o "$check/$name.vert.spv" >/dev/null
     naga --keep-coordinate-space "$check/$name.vert.spv" "$check/$name.vert.wgsl" >/dev/null

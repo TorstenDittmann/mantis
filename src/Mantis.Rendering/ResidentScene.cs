@@ -185,7 +185,7 @@ public sealed class ResidentScene
             instances is not { Length: > 0 and <= PageCapacity } || batch.Data != null && batch.Data.Length != instances.Length)
             throw new ArgumentException("Expected a nonempty source batch fitting one page, with matching instance data.");
         batch.Lightmap?.Validate(batch);
-        if (batch.Passes is not (RenderPass.Color or RenderPass.Both or RenderPass.Shadow) || batch.SoftDistance != 0 ||
+        if (batch.Passes is not (RenderPass.Color or RenderPass.Both or RenderPass.Shadow) || batch.SoftDistance != 0 || batch.FirstPerson ||
             mesh.Surface is Surface.Sky or Surface.Smoke or Surface.Water || mesh.Ui != null || mesh.Maps is { Translucent: true } ||
             mesh.Shading is { State: var state } && (!state.DepthTest || !state.WritesDepth(RenderPass.Color)
                 || state.Blend is not (MaterialBlend.Pass or MaterialBlend.Opaque)))
