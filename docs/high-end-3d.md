@@ -169,6 +169,8 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 
 [Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
 
+[Kerfuffle](../samples/Kerfuffle) is the reference for [split screen](split-screen.md). Four friends race karts through a vegetable garden, each in a view with every effect, and join or leave in the middle of a lap.
+
 [Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
 
 ### Playable 3D showcases

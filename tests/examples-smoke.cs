@@ -451,21 +451,29 @@ return await Check.Run(() =>
             .Where(e => e.EndsWith("go") || e.EndsWith("smashed") || e.EndsWith("roll") || e.EndsWith("finished") || e == "2368:landed")));
         Check.That((int)State(frames, 2699)["car"]!["rolls"]! == 1 && (double)State(frames, 2699)["race"]!["clock"]! == 40.98, "Switchback");
     }
+    {
+        // tests/kerfuffle-smoke.cs checks the players and compares every tick with the browser.
+        var (_, frames) = Replay("Kerfuffle", 6241);
+        Check.Equal("240:go 5674:finished 5814:finished 5913:finished 5941:finished", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => e.EndsWith("go") || e.EndsWith("finished"))));
+    }
     // The generators for these films previously collapsed whole rows of triangles.
     foreach (var name in new[] { "Pelagic", "Glasshouse", "Foundry", "Clerestory", "Lamplighter", "Ornithopter", "Threshold",
-        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap", "Emberdeep", "Castellan" })
+        "Verdigris", "Meridian", "Gaslight", "Undercroft", "Watchpost", "Shortcut", "Keystone", "Tinderbox", "Cloister", "Courtyard", "Ridgeway", "Overland", "Tidewater", "Tumbledown", "Portcullis", "Crosstown", "Kopje", "Storm", "Haymaker", "Boules", "Halves", "Switchback", "Nightcap", "Emberdeep", "Castellan", "Kerfuffle" })
     {
         var frame = Command.Run("dotnet", [Repo.Cli, "audit", "--project", Path.Combine(Repo.Root, "samples", name), "--no-build", "--tick", 60],
             Repo.Root, timeout: TimeSpan.FromSeconds(60), unset: unset);
         // The audit counts every plant of Ridgeway at full detail, stops at its limit and reports that as a failure.
         bool large = name == "Ridgeway";
         Check.That(frame.Code == 0 || large, (name, frame.Error));
-        var report = JsonNode.Parse(frame.Output)!["audit"]!;
-        Check.That(large ? (int)report["errors"]! == 0 && report["issues"]!.AsArray().All(i => (string?)i!["code"] == "scanLimit")
-            : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
+        var result = JsonNode.Parse(frame.Output)!;
+        // A split screen has a report for each player's view.
+        foreach (var report in new[] { result["audit"]! }.Concat(result["panes"]?.AsArray().Select(p => p!) ?? []))
+            Check.That(large ? (int)report["errors"]! == 0 && report["issues"]!.AsArray().All(i => (string?)i!["code"] == "scanLimit")
+                : !Truthy(report["warnings"]) && !Truthy(report["incomplete"]), (name, report["issues"]));
     }
     Console.WriteLine("Verified harbor extraction, Crown, village crossing, Pelagic, Glasshouse, Foundry, Clerestory, Lamplighter, " +
-        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap, Emberdeep, Castellan and the Drillyard drill.");
+        "Ornithopter, Threshold, Verdigris, Onsen, Meridian, Gaslight, Undercroft, Watchpost, Shortcut, Keystone, Tinderbox, Cloister, Courtyard, Ridgeway, Overland, Tidewater, Tumbledown, Portcullis, Crosstown, Kopje, Storm, Haymaker, Boules, Halves, Switchback, Nightcap, Emberdeep, Castellan, Kerfuffle and the Drillyard drill.");
     return Task.CompletedTask;
 });
 
