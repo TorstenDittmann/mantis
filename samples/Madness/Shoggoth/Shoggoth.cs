@@ -112,17 +112,6 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
     {
         var hero = world.Hero; var from = rim + way * 2.2f + new Vector3(0, 1.1f, 0); var chest = hero.Feet + way * 3 + new Vector3(0, .5f, 0); var to = chest - from; float far = to.Length(); if (far < 1.2f || Vector3.Dot(to, way) < 0) return;
         sight.Lights.Add(LocalLight.Spot(from, new Vector3(.56f, .74f, .46f) * ((45 + 7 * far * far) * Math.Clamp(.62f + .6f * Vector3.Dot(sight.Forward, way), .08f, 1)) * Math.Clamp((24 - far) / 8, 0, 1), 60, Vector3.Normalize(to), .35f, .95f) with { Shadows = true, Scatter = .05f, Specular = .06f });
-        // A running man, in seven pieces that only the light sees.
-        float yaw = (float)hero.Yaw; var (sin, cos) = MathF.SinCos(yaw); Vector3 ahead = new(sin, 0, -cos), right = new(cos, 0, sin), feet = sight.Eye with { Y = hero.Feet.Y }; float high = sight.Eye.Y - hero.Feet.Y, bend = Math.Clamp(high / 1.66f, .35f, 1), swing = MathF.Sin(hero.Feel.Stride * MathF.PI) * MathF.Min(1, hero.Speed / 3.5f); var parts = new List<Instance>();
-        void Bone(Vector3 a, Vector3 b, float wide, float deep) { var along = b - a; float length = along.Length(); along /= length; var x = Vector3.Normalize(right - along * Vector3.Dot(right, along)); var z = Vector3.Cross(x, along); var m = (a + b) / 2; float h = length * .5f + wide * .4f; parts.Add(new(new(x.X * wide, x.Y * wide, x.Z * wide, 0, along.X * h, along.Y * h, along.Z * h, 0, z.X * deep, z.Y * deep, z.Z * deep, 0, m.X, m.Y, m.Z, 1), Vector4.One)); }
-        // He himself sees through his own eyes, so he stands a little behind them.
-        feet -= ahead * .12f; var hip = feet + new Vector3(0, .92f * bend, 0); var neck = feet + new Vector3(0, 1.48f * bend, 0) + ahead * .06f; Bone(hip, neck, .24f, .17f); Bone(neck + new Vector3(0, .10f, 0), neck + new Vector3(0, .24f, 0), .115f, .125f);
-        foreach (int side in (int[])[-1, 1])
-        {
-            float s = swing * side; var top = hip + right * side * .10f; var knee = top + ahead * (.30f * s + .10f) - new Vector3(0, .42f * bend, 0); var foot = knee + ahead * (.18f * s - .20f * (1 - s)) - new Vector3(0, .42f * bend * (.65f + .35f * MathF.Abs(s)), 0); Bone(top, knee, .095f, .095f); Bone(knee, foot, .07f, .07f);
-            var shoulder = neck + right * side * .24f - new Vector3(0, .08f, 0); var elbow = shoulder + right * side * .08f - ahead * (.24f * s) - new Vector3(0, .24f, 0); Bone(shoulder, elbow, .065f, .065f); Bone(elbow, elbow + ahead * .24f + new Vector3(0, .06f, 0), .055f, .055f);
-        }
-        scene.Batches.Add(new(Limb, [.. parts]) { Passes = RenderPass.Shadow, Id = "runner-shadow" });
     }
 
     /// <summary>A point of its back, some metres behind the front.</summary>

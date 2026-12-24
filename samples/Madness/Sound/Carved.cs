@@ -27,7 +27,7 @@ internal sealed class Carved
         {
             // A wall stirs after a second. Whoever begins in the middle of a history, without a wall, is in it.
             if (!_on) { (_on, _stage, _next, _want, _since) = (true, -1, _tick + 90, 0, 0); } if (++_since == 100 && _want == 0) _want = 1; foreach (var cue in world.Cues) if (cue.Name == "stir") _want = .3f; else if (cue.Name == "wall-opens") _want = 1; else if (cue.Name == "wall-closes") _want = 0; else if (cue.Name is "gate" && role.Which == "wars") (_sinks, _gate, _still) = (12, cue.At, 1); else if (cue.Name is "afraid" or "shut") _still = 1;
-            if (world.Role != null && game.Stage != _stage) { (_stage, _still, _low) = (game.Stage, 0, ear.Y); } _open += (_want - _open) * (_want > _open ? .02f : .035f); _pace += (Math.Clamp(step > 120 ? 0 : step / 9, 0, 1) - _pace) * .08f; float high = Math.Clamp(1 - (ear.Y - _low) / 120, 0, 1); _low = MathF.Min(_low, ear.Y);
+            if (world.Role != null && game.Stage != _stage) { (_stage, _still, _low) = (game.Stage, role.Which == "wars" && game.Stage == 4 ? 1 : 0, ear.Y); } _open += (_want - _open) * (_want > _open ? .02f : .035f); _pace += (Math.Clamp(step > 120 ? 0 : step / 9, 0, 1) - _pace) * .08f; float high = Math.Clamp(1 - (ear.Y - _low) / 120, 0, 1); _low = MathF.Min(_low, ear.Y);
             float stone = role.Which switch { "cold" => .12f, "rebellion" => .22f, "coming" when game.Stage == 0 => .1f, _ => .3f }; Go("wall_stone", stone + (role.Which == "cold" ? .2f : .45f) * _pace); _pitch = .82f + .3f * _pace;
             switch (role.Which)
             {

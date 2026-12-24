@@ -9,9 +9,10 @@ namespace MantisProject;
 /// Keep one for each arm that is in the picture, because each has its own bones.
 /// </summary>
 /// <param name="dye">Multiplies the color of leather, cloth and wool. White is the player.</param>
-internal sealed class Mitts(bool left, Vector3? dye = null)
+/// <param name="old">The bare hand of Dyer as an old man at home: thin skin with spots and veins, and two fingers that the frost made shorter.</param>
+internal sealed class Mitts(bool left, Vector3? dye = null, bool old = false)
 {
-    private readonly Limbs.Side _side = new(left);
+    private readonly Limbs.Side _side = new(left) { Mitt = old ? 0 : 1, Lost = old };
 
     /// <summary>Close a hand around a bar.</summary>
     /// <param name="bar">A point on the axis of the bar, in the world: X along it, +Y to the back of the hand, +Z to the wrist.</param>
@@ -24,7 +25,7 @@ internal sealed class Mitts(bool left, Vector3? dye = null)
         var place = left ? Matrix4x4.CreateScale(-1, 1, 1) * bar : bar; if (!Matrix4x4.Invert(place, out var back)) return; _side.Frost = frost;
         Fist.Of(from).CopyTo(_side.WasCurl, 0); Fist.Of(to ?? from).CopyTo(_side.Curl, 0);
         // A flat palm lies on what it pushes, a closed one has the bar in its middle.
-        float deep = float.Lerp(Deep(from), Deep(to ?? from), blend); Limbs.Bend(_side, new(0, deep, 0), Quaternion.Identity, blend, Vector3.Transform(elbow, back)); Limbs.Add(scene, _side, place, near, null, ArmLook.In(dye ?? Vector3.One));
+        float deep = float.Lerp(Deep(from), Deep(to ?? from), blend); Limbs.Bend(_side, new(0, deep, 0), Quaternion.Identity, blend, Vector3.Transform(elbow, back)); Limbs.Add(scene, _side, place, near, null, ArmLook.In(dye ?? Vector3.One, old));
         static float Deep(string pose) => pose switch { "knob" => .024f, "push" => .006f, _ => .020f };
     }
 }

@@ -89,10 +89,22 @@ internal sealed class ElderFlesh
         }
     }
 
-    /// <summary>A skin that <see cref="Sculpt"/> made. <paramref name="wrap"/> says where a point lies on the flat skin, in metres.</summary>
-    public void Clay(Sculpt clay, (Vector3[] At, Vector3[] Normal, uint[] Faces) skin, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector2>? wrap = null)
+    /// <summary>Flat feathers that lie over each other like tiles: narrow at the root, widest in the middle, with a pointed tip. Three triangles each.</summary>
+    public void Leaves(IEnumerable<(Vector3 Root, Vector3 Way, Vector3 Up, float Long, float Wide, Vector4 Color, Hold Hold)> leaves)
     {
-        uint first = (uint)_vertices.Count; for (int i = 0; i < skin.At.Length; i++) { var p = skin.At[i]; _vertices.Add(new(p, skin.Normal[i], paint(p, skin.Normal[i]), wrap?.Invoke(p) ?? new(p.Z, p.Y))); _weights.Add(Weigh(clay.At(p).Hold)); } foreach (uint i in skin.Faces) _indices.Add(first + i);
+        foreach (var (root, way, up, length, wide, color, hold) in leaves)
+        {
+            var weight = Weigh(hold); uint first = (uint)_vertices.Count; var side = Vector3.Normalize(Vector3.Cross(way, up)); var n = Vector3.Normalize(Vector3.Cross(side, way));
+            void Point(float along, float across, float high) { _vertices.Add(new(root + way * (length * along) + side * (wide * .5f * across) + n * high, Vector3.Normalize(n + side * (.35f * across) + way * .12f), color with { W = along }, new(.5f + .5f * across, along))); _weights.Add(weight); }
+            Point(0, -.7f, 0); Point(0, .7f, 0); Point(.55f, -1, .02f * length); Point(.55f, 1, .02f * length); Point(1, 0, 0); _indices.AddRange([first, first + 1, first + 3, first, first + 3, first + 2, first + 2, first + 3, first + 4]);
+        }
+    }
+
+    /// <summary>A skin that <see cref="Sculpt"/> made. <paramref name="wrap"/> says where a point lies on the flat skin, in metres.</summary>
+    public void Clay(Sculpt clay, (Vector3[] At, Vector3[] Normal, uint[] Faces) skin, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector2>? wrap = null) { foreach (var _ in Clay(clay, skin, paint, wrap, new())) { } }
+    public IEnumerable<bool> Clay(Sculpt clay, (Vector3[] At, Vector3[] Normal, uint[] Faces) skin, Func<Vector3, Vector3, Vector4> paint, Func<Vector3, Vector2>? wrap, Sip sip)
+    {
+        uint first = (uint)_vertices.Count; for (int i = 0; i < skin.At.Length; i++) { var p = skin.At[i]; _vertices.Add(new(p, skin.Normal[i], paint(p, skin.Normal[i]), wrap?.Invoke(p) ?? new(p.Z, p.Y))); _weights.Add(Weigh(clay.At(p).Hold)); if (i % 64 == 0 && sip.Full) yield return true; } foreach (uint i in skin.Faces) _indices.Add(first + i);
     }
 
     /// <param name="bind">Where each bone is in the bind pose.</param>

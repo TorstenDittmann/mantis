@@ -22,12 +22,26 @@ internal sealed class Burning
                 case "star" when it.Lies:
                     // The light comes from one point, so every shadow points away from it and turns while it drifts.
                     float how = world.Fray.Lit * beat; Put(Core, new(.16f + .10f * how), Vector4.One);
-                    sight.Lights.Add(LocalLight.Point(at, Red * (520 * how), 120) with { Shadows = true, Scatter = 2.6f, Specular = .6f }); break;
+                    sight.Lights.Add(LocalLight.Point(at, Red * (520 * how), 120) with { Shadows = true, Scatter = 1.0f, Specular = .6f }); break;
                 case "star": Put(Core, new(.07f), Vector4.One); sight.Lights.Add(LocalLight.Point(at, Red * (30 * beat), 22)); break;
                 case "flare":
                     float left = MathF.Min(1, it.Left / 120f); Put(Core, new(.035f), Vector4.One); sight.Lights.Add(LocalLight.Point(at + new Vector3(0, .12f, 0), Red * (26 * beat * left), 18) with { Shadows = it.Lies }); break;
+                case "lamp": case "bottle": if (it.Kind == "lamp") Lantern.Draw(scene, at, 1, (it.Age + sight.Blend) * .12f, new((it.Age + sight.Blend) * .15f, 0), 0, false); sight.Lights.Add(LocalLight.Point(at, new Vector3(1, .55f, .22f) * (7 * beat), 9)); break;
                 case "block": Put(Ice, new(.13f, .10f, .16f), new(.62f, .78f, .86f, 1), (it.Age + sight.Blend) * .16f); break;
             }
+        }
+        // Lamplight falls through the canvas onto the snow around a tent. It jumps while somebody pulls at the lamp, and goes out with it.
+        foreach (var lamp in world.Fray.Beacons)
+        {
+            float age = (lamp.Since + sight.Blend) / 60f, how = lamp.Lit ? MathF.Min(1, age * 2) : MathF.Max(0, 1 - age * 5); if (how <= 0) continue; how *= 1 + .04f * MathF.Sin(s * 9 + lamp.At.X) + .03f * MathF.Sin(s * 23);
+            if (lamp.Shaken) how *= .45f + .35f * MathF.Sin(s * 19) * MathF.Sin(s * 7.3f) + .15f * MathF.Sin(s * 41);
+            foreach (float side in (ReadOnlySpan<float>)[-1, 1]) sight.Lights.Add(LocalLight.Point(lamp.At + new Vector3(side * lamp.Round * .75f, 3.3f, lamp.Round * .35f * side), new Vector3(1, .60f, .27f) * (13 * MathF.Max(0, how)), lamp.Round + 7) with { Scatter = 0 });
+        }
+        // Fires throw a light that never stands still.
+        foreach (var fire in world.Fray.Flames)
+        {
+            float age = (world.Tick - fire.Since) / 60f, left = (fire.Until - world.Tick) / 60f, how = MathF.Min(1, age * 4) * Math.Clamp(left / 2, 0, 1), a = s + fire.Id * 3.7f, beat = .82f + .12f * MathF.Sin(a * 13) + .10f * MathF.Sin(a * 21.7f) * MathF.Sin(a * 5.3f); if (how <= 0) continue;
+            sight.Lights.Add(LocalLight.Point(fire.At + new Vector3(.12f * MathF.Sin(a * 9), .75f + .08f * MathF.Sin(a * 15), .12f * MathF.Sin(a * 11 + 1)), new Vector3(1, .44f, .13f) * (26 * how * beat * MathF.Min(1.5f, fire.Wide)), 17) with { Shadows = true });
         }
     }
     /// <summary>A ball half a metre in radius, so that it scales like the cube.</summary>
