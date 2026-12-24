@@ -98,6 +98,30 @@ public sealed class WebRoomPaceTests
         Assert.InRange(table.Room.Stats.Inputs.Missing - missing, 0, 10);
         Assert.InRange(player.Stats.Pending, 5, 25);
     }
+
+    [Fact]
+    public async Task ButtonsAndMouseMovementCountOnceAcrossPaceChanges()
+    {
+        await using var table = new Table();
+        await using var line = new SlowLink(table.Room.EndPoint, 30);
+        using var player = table.Join(0, line.Port);
+        await Until(() => { player.Step(default); return player.HasState; }, "join");
+        // Commands from before the first pace report arrive late and are lost. Look around once the pace has settled.
+        await Play(() => player.Tick > 90, _ => player.Step(default), "settle");
+        int sent = 0, last = int.MaxValue;
+        double look = 0;
+        await Play(() => player.ConfirmedTick >= last, _ =>
+        {
+            bool move = sent < 60;
+            player.Step(new(LookX: move ? .01 : 0));
+            if (!move) return;
+            look += .01;
+            if (++sent == 60) last = player.Tick + 2;
+        }, "look around");
+        await table.DisposeAsync();
+        // Nothing counts twice, also while the pace still changes.
+        Assert.InRange(table.Accepted.Sum(inputs => inputs[0].LookX), look / 3, look + 1e-9);
+    }
 }
 
 // Real sockets on loopback, without TLS. tests/online-smoke.cs covers TLS and browsers.
@@ -184,37 +208,17 @@ public sealed class WebRoomTests
             Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
     }
 
-    /// <summary>Tick the clients in real time, as a host does.</summary>
+    /// <summary>Tick the clients in real time. Like the hosts, drop time after a stall of more than a quarter second.</summary>
     internal static async Task Play(Func<bool> done, Action<int> tick, string what, int seconds = 30)
     {
         var clock = Stopwatch.StartNew();
-        for (int at = 0; !done(); await Task.Delay(4))
+        for (int at = 0, dropped = 0; !done(); await Task.Delay(4))
         {
             Assert.True(clock.Elapsed.TotalSeconds < seconds, $"Timed out: {what}");
-            for (; at < clock.Elapsed.TotalSeconds * 60; at++) tick(at);
+            int due = (int)(clock.Elapsed.TotalSeconds * 60);
+            dropped = Math.Max(dropped, due - at - 15);
+            for (; at < due - dropped; at++) tick(at);
         }
-    }
-
-    [Fact]
-    public async Task ButtonsAndMouseMovementCountOnceAcrossPaceChanges()
-    {
-        await using var table = new Table();
-        await using var line = new SlowLink(table.Room.EndPoint, 30);
-        using var player = table.Join(0, line.Port);
-        await Until(() => { player.Step(default); return player.HasState; }, "join");
-        int sent = 0, last = int.MaxValue;
-        double look = 0;
-        await Play(() => player.ConfirmedTick >= last, _ =>
-        {
-            bool move = sent < 60;
-            player.Step(new(LookX: move ? .01 : 0));
-            if (!move) return;
-            look += .01;
-            if (++sent == 60) last = player.Tick + 2;
-        }, "look around");
-        await table.DisposeAsync();
-        // Commands from before the first pace report arrive late and are lost. Nothing counts twice.
-        Assert.InRange(table.Accepted.Sum(inputs => inputs[0].LookX), look / 3, look + 1e-9);
     }
 
     [Fact]

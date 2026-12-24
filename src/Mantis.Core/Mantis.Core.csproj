@@ -2,5 +2,6 @@
   <ItemGroup>
     <!-- Ragdolls start and drive bodies with the solver's portable arithmetic. -->
     <InternalsVisibleTo Include="Mantis.Rendering" />
+    <InternalsVisibleTo Include="Mantis.Tests" />
   </ItemGroup>
 </Project>

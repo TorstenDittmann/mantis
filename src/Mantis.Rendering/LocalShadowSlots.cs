@@ -114,7 +114,7 @@ internal sealed class LocalShadowSlots
 
     // Brightness times size on screen, less the further the light lies outside the view. Lights out of sight take part,
     // or turning past one would free its place at once and pop the shadow of another.
-    private static float Score(Scene scene, in LocalLight light, out bool seen)
+    internal static float Score(Scene scene, in LocalLight light, out bool seen)
     {
         var eye = scene.Lighting.GetValueOrDefault().EyeTime;
         float weight = ScreenWeight.Of(light.Position, light.Range, scene.ViewProjection, new(eye.X, eye.Y, eye.Z), out seen);

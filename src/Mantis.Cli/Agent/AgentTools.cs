@@ -107,7 +107,7 @@ internal sealed class AgentTools
                 ["note"] = new("string", "What this build changes, in up to 200 characters. Shown on the page.")
             });
             _tools["doctor"] = new("Check SDK, project and target prerequisites without a build. Reports omit paths and environment values.", new());
-            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
+            _tools["check"] = new("Validate assets and both camera views. Return the initial render graph, HDR exposure, local lights, environment lighting, the state of baked light and impostors, missing translations, PBR material factors, atlas regions, independent images, UV channels and samplers, object IDs and replay length.", new());
             _tools["bake"] = new("Trace indirect light and draw impostors on the CPU into Assets/Baked, for every LightBake and ImpostorBake the game describes. Reports lightmap instances, probes, blocks traced, impostor sizes and time. An unchanged bake is skipped and an edit traces only what it lights.", new()
             {
                 ["id"] = new("string", "Bake one LightBake or ImpostorBake by its ID. Defaults to all."),
