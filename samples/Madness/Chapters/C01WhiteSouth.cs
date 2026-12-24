@@ -6,7 +6,7 @@ namespace MantisProject;
 /// <summary>Chapter 1, by Ice. The landing on Ross Island: boats between floes, orcas that hunt them, loads on ice that drifts away, and the dogs up the ice barrier.</summary>
 internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ross Island, Antarctica. 9 November 1930")
 {
-    public override Air Air => new() { SunHeight = 14, SunWay = 60, Wind = new(3, 2), Cold = -9, Cloud = .15f };
+    public override Air Air => new() { SunHeight = 13, SunWay = 112, Wind = new(3, 2), Cold = -9, Cloud = .15f };
 
     private static readonly Vector3 Sled = new(6, 0, -62), Top = new(0, South.Top, -432), Mast = new(6, South.Top, -452);
     private readonly Sea _sea = new(); private Whaleboat? _boat, _other; private Row? _row;
@@ -21,13 +21,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
         new("camp", Top, 0, Camp, "south.done"),
     ];
 
-    public override Place[] Places() => [new Rough((world, level) =>
-    {
-        level.Land(South.Height, new(0, -160), 460, stuff: (x, z) => z > -96 ? Stuff.Gravel : Stuff.Snow);
-        // The deck of the brig.
-        var b = South.Brig; level.Stub(b + new Vector3(-20, -2, -4.4f), b + new Vector3(20, 3.2f, 4.4f), Stuff.Wood); level.Stub(b + new Vector3(-20, 3.2f, 4.2f), b + new Vector3(20, 4.3f, 4.4f), Stuff.Wood); level.Stub(b + new Vector3(-20, 3.2f, -4.4f), b + new Vector3(-8, 4.3f, -4.2f), Stuff.Wood); level.Stub(b + new Vector3(-4, 3.2f, -4.4f), b + new Vector3(20, 4.3f, -4.2f), Stuff.Wood);
-        foreach (float x in (ReadOnlySpan<float>)[-9, 7]) level.Stub(b + new Vector3(x - .25f, 3, -.25f), b + new Vector3(x + .25f, 29, .25f), Stuff.Wood);
-    }), _sea];
+    public override Place[] Places() => [new Barrier(), new Arkham(South.Brig), _sea];
 
     public override void Set(World world)
     {
@@ -39,12 +33,14 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     public override void Tick(World world)
     {
         // The men sit on their thwarts and face the stern.
-        if (_boat != null) Seat(world, _boat, 0); if (_other != null) Seat(world, _other, 4);
+        if (_boat != null) { Seat(world, _boat, 0); if (_keep != null) Ride(world, _boat, "gedney", -2.95f, 0); } if (_other != null) { Seat(world, _other, 4); if (_keep != null) { Ride(world, _other, "lake", 3.0f, 1); Ride(world, _other, "pabodie", -2.95f, 0); } }
         if (_other != null && _boat != null && _keep != null)
         {
             var (pull, steer, ship) = _other.Pilot(South.Ahead(_other.At, 7)); bool wait = Length(_other.At - _boat.At) > _keep() && _other.At.Z < _boat.At.Z; (_other.Pull, _other.Steer, _other.Shipped) = (wait ? 0 : pull, steer, ship); if (_other.At.Z < -29) _other.Pull = 0; _other.Row(world);
         }
         if (_deep > 0) Deep(world);
+        // Who does not row sits in the bow, or stands at the steering oar.
+        static void Ride(World world, Whaleboat boat, string who, float z, float turn) { if (world.Find<Person>(who) is not { } man) return; man.Feet = boat.Out(new(turn > 0 ? .18f : 0, -.12f, z)); man.Yaw = boat.Yaw; man.Act(turn > 0 ? "steer" : "sit"); }
         static void Seat(World world, Whaleboat boat, int first) { for (int i = 0; i < 4; i++) if (world.Find<Person>($"sailor-{first + i}") is { } man && boat.Men[i]) { man.Feet = boat.Out(new(-Whaleboat.Side(i) * .28f, -.12f, Whaleboat.Thwarts[i])); man.Yaw = boat.Yaw + MathF.PI; man.Act("row"); } }
     }
 
@@ -109,7 +105,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private void Deep(World w)
     {
         _deep += World.Dt; var boat = _boat!; DeepAt = boat.At + new Vector3(-46 + _deep * 7.2f, -7.4f, 26 - _deep * 4.6f); if (boat.Hard && MathF.Abs(boat.Pull) > .1f && !_noise && _deep is > 3 and < 9) { _noise = true; boat.Slam(w, boat.Out(new(-.6f, -.2f, 0)), new(.3f, 1, 0), 1.1f); }
-        if (w.Tick % 6 == 0) _sea.Water.Ripples!.Splash(new(DeepAt.X, DeepAt.Z), 6, .035f); if (_deep > 13) _deep = 0;
+        if (w.Tick % 6 == 0) _sea.Water.Ripples!.Splash(new(DeepAt.X, DeepAt.Z), 6, .035f); if (_deep > 13) _deep = 0; _sea.Below = _deep > 0 ? (DeepAt, Vector3.Normalize(new(7.2f, 0, -4.6f))) : null;
     }
     public bool DeepNow => _deep > 0;
 
@@ -119,7 +115,7 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     private static readonly (string Name, string Text, Vector2 At)[] Loads = [("dynamite", "Lift the dynamite", new(-2.6f, 1.6f)), ("fuel", "Lift the petrol", new(1.8f, 2.4f)), ("rifle", "Lift the rifle case", new(-.6f, 3.2f)), ("food", "Lift the dogs' food", new(3.2f, .4f)), ("rope", "Lift the ropes", new(-3.6f, -.4f))];
     private IEnumerable<Func<bool>> Beach(World w)
     {
-        w.Speak(Lines01.Landing); yield return w.After(1);
+        foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -6, -52), ("gedney", 5, -58), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Feet = w.Level.On(x, z); man.Act("stand"); } w.Speak(Lines01.Landing); yield return w.After(1);
         foreach (var (name, text, spot) in Loads) { var on = w.Level.Floor(new(-7 + spot.X, 3, -48 + spot.Y)); w.Level.Add(new(name, on + new Vector3(0, .5f, 0), text) { Hold = .4f, Grip = "take" }); }
         foreach (var (load, _, _) in Loads)
         {

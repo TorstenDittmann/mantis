@@ -14,6 +14,7 @@ internal class Adrift(int body, RigidWorld rigid)
     private Vector3 _at = rigid[body].Position; private Quaternion _turn = rigid[body].Orientation;
     public void Follow(RigidWorld rigid) { var now = rigid[Body]; (_at, _turn, At, Turn) = (At, Turn, now.Position, now.Orientation); }
     public Matrix4x4 Pose(float blend) => Matrix4x4.CreateFromQuaternion(Quaternion.Normalize(Quaternion.Slerp(_turn, Turn, blend))) * Matrix4x4.CreateTranslation(Vector3.Lerp(_at, At, blend));
+    public (Vector3 At, Quaternion Turn) Place(float blend) => (Vector3.Lerp(_at, At, blend), Quaternion.Normalize(Quaternion.Slerp(_turn, Turn, blend)));
     public Vector3 Out(Vector3 local) => At + Rotate(local, Turn);
     public Vector3 In(Vector3 world) => Rotate(world - At, Back(Turn));
 }
@@ -34,7 +35,6 @@ internal sealed class Floe(int body, RigidWorld rigid, Vector2[] rim, float thic
     /// <summary>Which way it moves when the ice breathes, and when.</summary>
     public Vector2 Sway { get; init; }
     public float Phase { get; init; }
-    public Mesh? Look { get; set; }
 }
 
 /// <summary>The sea of chapter 1 with its ice: water that carries boats and floes, the pack that opens and closes, and what swims below.</summary>
@@ -154,6 +154,9 @@ internal sealed class Sea : Place
 
     public float Height(Vector3 at) => Water.Sample(at.X, at.Z, out var here) ? here.Height : 0;
 
-    public override IEnumerable<float> Load(World world) => SeaLook.Load(this, world);
-    public override void Draw(Scene scene, World world, in Sight sight) => SeaLook.Draw(this, scene, world, sight);
+    /// <summary>What passes below: the middle of it and the way it goes.</summary>
+    public (Vector3 At, Vector3 Way)? Below { get; set; }
+    private SeaLook? _look;
+    public override IEnumerable<float> Load(World world) => (_look = new(this)).Load(world);
+    public override void Draw(Scene scene, World world, in Sight sight) => _look?.Draw(scene, world, sight);
 }
