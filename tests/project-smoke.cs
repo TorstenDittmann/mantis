@@ -70,6 +70,10 @@ return await Check.Run(() =>
     Check.That((int)result["tick"]! == 15 && File.Exists(Path.Combine(review, "index.html")), result);
     Check.That(File.Exists(Path.Combine(review, ((string)result["pinned"]!).Split('?')[0])), result["pinned"]);
 
+    // The hosts compile against the game. A game may use the names of types that they need.
+    File.WriteAllText(Path.Combine(project, "Names.cs"), "namespace MantisProject;\npublic enum Task { Fetch, Climb }\npublic sealed class Path;\npublic sealed class Settings;\n");
+    Check.That((int)Json("export", "web", "--no-aot", "--out", Path.Combine(work, "names"), "--project", project)["files"]! > 0, "export with taken names");
+
     assets["meshes"]!["broken-hull"] = "models/missing.obj";
     File.WriteAllText(manifest, assets.ToJsonString());
     var destination = Path.Combine(work, "unpublished");
