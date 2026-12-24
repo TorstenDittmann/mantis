@@ -47,6 +47,28 @@ var mesh = new NavMesh(body, solids, ramps, terrain: terrain);
 
 The mesh covers the resident tiles of a [`Terrain`](terrain.md) wherever a character can walk, joined with the floors that solids add. Loading, evicting and editing terrain updates the mesh by itself, so call `Update` only for solids and ramps. Dispose the mesh if the terrain outlives it. `Surfaces` marks pieces of terrain with `Terrain`, because they are not flat.
 
+## Walk on any geometry
+
+A mesh can also read the bodies of a [`RigidWorld`](physics.md#rigid-bodies): tilted boxes, hulls, scanned triangle meshes and terrain. It is made for a [`CharacterCapsule`](physics.md#walk-on-anything) with the same settings.
+
+```csharp
+var mesh = new NavMesh(world, CapsuleSettings.Default, area: PhysicsBox.FromBounds(new(-20, -2, -20), new(20, 8, 20)));
+var crowd = new NavCrowd(mesh);
+
+// Every tick:
+crowd.Place(id, hero.Feet);
+crowd.Step();
+hero.Move(new(new(crowd[id].Velocity.X, crowd[id].Velocity.Z)));
+world.Step();
+
+// A wall fell: pass a box around the change.
+mesh.Update(changed);
+```
+
+Triangles have no edges to split the floor along, so this mesh looks at the ground every `spacing` units, half a radius unless you set it. It keeps only places where the character fits, has ground that carries it and meets nothing steep within its reach. An opening therefore has to be a little wider than the character. A smaller `spacing` finds narrower ways and takes longer to build.
+
+It sees static bodies unless you pass a `filter`. Obstacles, `RigidObstacles`, paths and crowds work as on other meshes. Links do not: this mesh has no jumps, climbs or drops.
+
 ## Move a crowd
 
 ```csharp
@@ -139,13 +161,15 @@ Measured in .NET on a shared cloud Linux x64 machine, for a 200 × 200 unit leve
 | Step 100 agents | 0.44 ms |
 | Step 500 agents | 1.6 ms |
 
+A mesh [over a world](#walk-on-any-geometry) costs more. For 32 × 32 units of rough triangles with 100 tilted boxes (16 tiles, 4,100 surfaces), a build takes about 0.6 s and an update of one tile about 27 ms.
+
 Long paths across a large level are the expensive part. WebAssembly has not been measured.
 
 Links are tested when a search first reaches them. The same kind of level, with 10,910 surfaces, has 39,749 links. Testing them all takes about a second, and the longest first search took 214 ms. Read `mesh.Links` once while loading to test them ahead. After that, a path between random points takes 4.7 ms instead of 1.3 ms on average, and at most 68 ms. A door that opens and closes costs 9 ms with the next path instead of 2 ms. A mesh without moves costs the same as before.
 
 ## Limits
 
-- Solids are axis-aligned boxes and ramps. A rigid body counts only while it rests. `StructureObstacles` does the same for [breakable structures](structures.md#send-agents-around-the-debris).
+- Solids are axis-aligned boxes and ramps, unless the mesh [reads a world](#walk-on-any-geometry). A rigid body counts only while it rests. `StructureObstacles` does the same for [breakable structures](structures.md#send-agents-around-the-debris).
 - Like the motor, an agent can stand with its center up to half its width beyond a ledge. Pass the mesh an extra box as a railing to keep agents back.
 - The mesh looks for links straight across the edges of its surfaces, `Spacing` apart. It does not find diagonal jumps, jumps from a hang or climbs along ramps and terrain slopes. Add diagonal jumps by hand.
 - Links ignore moving platforms and awake rigid bodies. A character that hits one can fall, and plans again where it lands.
@@ -159,7 +183,7 @@ Links are tested when a search first reaches them. The same kind of level, with 
 ## Verify a change
 
 ```sh
-dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~NavMeshTests|FullyQualifiedName~NavLinkTests|FullyQualifiedName~RigidObstacleTests'
+dotnet test tests/Mantis.Tests -c Release --filter 'FullyQualifiedName~NavMeshTests|FullyQualifiedName~NavLinkTests|FullyQualifiedName~RigidObstacleTests|FullyQualifiedName~CharacterCapsuleTests'
 dotnet run tests/physics-web-smoke.cs
 dotnet run tests/examples-smoke.cs
 ```
