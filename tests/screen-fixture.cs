@@ -16,8 +16,8 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     private const int Nearest = 9728;
-    private const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3;
-    private static ScreenShader? _shader;
+    private const int Plain = 0, ViewScreen = 1, MainScreen = 2, Rows = 3, Textured = 4;
+    private static ScreenShader? _shader, _textured;
     private static readonly RenderTexture Feed = new(64, 64);
     private static readonly byte[][] Quadrants = [[200, 40, 30], [30, 180, 60], [40, 70, 210], [230, 170, 40]];
     private static readonly Vector3 Source = new(20, 0, 0);
@@ -72,6 +72,17 @@ internal static partial class Program
         return effect;
     }
 
+    // Two by two texels. The volume adds two slices: the back one is red 200, and it answers (across, down) in green and blue.
+    private static readonly TextureMap Cells = Image(2, (x, y) => [(byte)(50 + 100 * x), (byte)(60 + 100 * y), 128]);
+    private static readonly VolumeTexture Grade = Volume();
+    private static VolumeTexture Volume()
+    {
+        var pixels = new byte[2 * 2 * 2 * 4];
+        for (int i = 0; i < 8; i++)
+            new byte[] { (byte)(i >= 4 ? 200 : 10), (byte)(50 + 100 * (i & 1)), (byte)(60 + 100 * (i >> 1 & 1)), 255 }.CopyTo(pixels, 4 * i);
+        return new(2, 2, 2, pixels) { Linear = false, Wrap = 33071 };
+    }
+
     // Grazing sunlight leaves flat cards lit only by emission. The monitor is 64x64 pixels at (32, 16).
     private static Scene Build(int mode, float[] effects, float time)
     {
@@ -98,6 +109,16 @@ internal static partial class Program
                 scene.Views.Add(camera);
                 scene.Lens = new Lens { Rows = 6, Screen = Effect(effects, 1), Time = time };
                 break;
+            case Textured:
+                // Only the effect samples the view.
+                scene.Batches.Remove(Monitor);
+                scene.Views.Add(camera);
+                scene.Lens = new Lens
+                {
+                    Screen = _textured!.CreateEffect().With("mask", Cells).With("dirt", Cells)
+                        .With("feed", new TextureMap(Feed.Image, MinFilter: Nearest, MagFilter: Nearest)).With("lut", Grade)
+                };
+                break;
             case Rows:
                 // 96 / 40 = 2.4 pixels per block. Scanlines mark every other block row.
                 scene.Views.Add(camera);
@@ -110,9 +131,10 @@ internal static partial class Program
     private static float[] Numbers(string text) =>
         text.Split(',').Select(n => float.Parse(n, System.Globalization.CultureInfo.InvariantCulture)).ToArray();
 
-    private static Scene Load(string screen, float[] effects, float time, int mode)
+    private static Scene Load(string screen, string textured, float[] effects, float time, int mode)
     {
         _shader ??= ScreenShader.Load(new MemoryStream(Convert.FromBase64String(screen)));
+        _textured ??= ScreenShader.Load(new MemoryStream(Convert.FromBase64String(textured)));
         return Build(mode, effects, time);
     }
 
@@ -120,21 +142,22 @@ internal static partial class Program
     private static readonly WebRenderer Renderer = new();
     public static void Main() { }
     [JSExport]
-    public static void Render(string screen, string effects, double time, int mode) =>
-        Renderer.Render(Load(screen, Numbers(effects), (float)time, mode));
+    public static void Render(string screen, string textured, string effects, double time, int mode) =>
+        Renderer.Render(Load(screen, textured, Numbers(effects), (float)time, mode));
 #else
     public static void Main(string[] args)
     {
         // Input: the prepared screen file in base64, then the effect parameters and the time.
         using var input = JsonDocument.Parse(Console.In.ReadToEnd());
         string screen = input.RootElement.GetProperty("screen").GetString()!;
+        string textured = input.RootElement.GetProperty("textured").GetString()!;
         var effects = Numbers(input.RootElement.GetProperty("effects").GetString()!);
         float time = input.RootElement.GetProperty("time").GetSingle();
         var host = new NativeHost(192, 96, true, "Screen functions", "review");
         using (host)
         {
             for (int i = 0; i < args.Length; i++)
-                host.Draw(Load(screen, effects, time, int.Parse(args[i])), $"{i}.png");
+                host.Draw(Load(screen, textured, effects, time, int.Parse(args[i])), $"{i}.png");
             Console.WriteLine(JsonSerializer.Serialize(new { screenPipelines = host.ScreenPipelines }));
         }
     }

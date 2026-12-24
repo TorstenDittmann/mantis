@@ -54,7 +54,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // A puff that stretches along its motion narrows toward its head, like a tongue of flame.
     float taper = min(drift.z * 4., 1.) * smoothstep(-.6, 1., o.y) * .8;
     float body = z + (noise - .5) * 2.2 - .12 - erosion * t * 1.1 - taper;
-    float cover = smoothstep(0., .75, body);
+    // The noise alone can reach the rim, where the ball has no thickness. Fade there, or the gas would end in a hard arc.
+    float cover = smoothstep(0., .75, body) * smoothstep(0., .6, z);
     // Only the part of the ball in front of the opaque world counts, so it sinks into walls and floors without a seam.
     float radius = .5 * max(i.instance.w * puffSize(grow, t), 1e-4);
     float range = distance(i.position, cameraPosition());

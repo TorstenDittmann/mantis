@@ -96,6 +96,8 @@ public override void Loops(AudioLoops loops) =>
 
 The offset is in clip time, so `Pitch` does not move it. A loop wraps it into one cycle and applies it each time its voice starts, including after a mute or a hold. Changing it while the loop plays has no effect until the loop restarts. A one-shot uses the same offset and stays silent when it would start past its end. `SoundClip.Duration` gives the clip length in seconds. A negative or non-finite offset throws. Hosts built with the older `StartVoice` callback ignore the offset and start every voice at the top.
 
+To slow sound down with the game, set [`Audio.Speed`](game-feel.md#sound) in every tick.
+
 For dialogue and music that stay in step with a cutscene through pauses and skips, use [`TimelineSounds`](timeline.md#sound).
 
 ## Bend pitch

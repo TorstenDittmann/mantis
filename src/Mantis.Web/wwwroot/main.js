@@ -677,6 +677,7 @@ async function start() {
         await game.MountAssetPacks(new URL('assets/', document.baseURI).href);
         progress('Starting');
     }
+    if (params.has('draw')) game.ShowDebugDraw(params.get('draw'));
     let last;
     if (update) try {
         last = game.LoadUpdate(update.code, true, setting);

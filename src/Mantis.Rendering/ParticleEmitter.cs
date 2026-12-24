@@ -65,6 +65,8 @@ public sealed class ParticleEmitter
     /// <summary>The engine's prepared program of <see cref="ParticleLook.Haze"/>. It reads the opaque world's color.</summary>
     public static SurfaceShader HazeShader => LazyHaze.Value;
 
+    internal static Mesh QuadMesh(ShaderMaterial material) => new(Quad, QuadIndices) { Shading = material };
+
     internal static bool UsesParticleData(SurfaceShader shader) =>
         LazyShader.IsValueCreated && ReferenceEquals(shader, LazyShader.Value) ||
         LazyPuff.IsValueCreated && ReferenceEquals(shader, LazyPuff.Value) ||
@@ -120,7 +122,7 @@ public sealed class ParticleEmitter
             .With("ground", c is { Kill: false } bounce ? new Vector4(bounce.Normal, bounce.Offset) : Vector4.Zero)
             .With("grow", effect.SizeCurve.Keys)
             .With("wane", effect.Opacity.Keys);
-        var mesh = new Mesh(Quad, QuadIndices) { Shading = material };
+        var mesh = QuadMesh(material);
         _batch = _pool.Bind(mesh, effect.Look == ParticleLook.Accumulate ? RenderPass.Accumulate : RenderPass.Transparent)
             with { SoftDistance = effect.SoftDistance };
         if (gas) _batch = _batch with { Data = _data = new Vector4[capacity] };

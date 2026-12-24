@@ -460,7 +460,8 @@ public partial class GpuHost
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
-                int runs = indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances) : 1;
+                var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
+                int runs = batch.Clusters != null ? clusters is { Indices: > 0 } || _preparing ? 1 : 0 : indirect == null ? VisibleRuns(batch, scene.ViewProjection, scene, MotionInDepthPass && CullInstances) : 1;
                 if (runs == 0)
                 {
                     CulledInstances += instances.Length;
@@ -496,13 +497,18 @@ public partial class GpuHost
                     PushVertexSurface(commands, moved);
                     BindVertexTextures(pass, moved);
                 }
-                bindings[0] = new() { Buffer = VertexBuffer(mesh) };
+                bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
                 bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };
-                bindings[2] = new() { Buffer = PreviousVertexBuffer(mesh) };
+                bindings[2] = batch.Clusters != null ? bindings[0] : new() { Buffer = PreviousVertexBuffer(mesh) };
                 bindings[3] = batch.StaticTransforms ? bindings[1]
                     : new() { Buffer = PreviousBuffer(instances, i < replaced.Count ? replaced[i] : null) };
-                if (maps != null) bindings[4] = new() { Buffer = _buffers[mesh.Uv1!].Handle };
+                if (maps != null) bindings[4] = batch.Clusters != null ? bindings[0] : new() { Buffer = _buffers[mesh.Uv1!].Handle };
                 BindGPUVertexBuffers(pass, 0, bindings, maps != null ? 5u : 4u);
+                if (batch.Clusters != null)
+                {
+                    DrawClusters(pass, clusters);
+                    continue;
+                }
                 BindGeometry(pass, mesh, scene.Lighting.HasValue ? DepthIndices(mesh) : mesh.IndexStore);
                 if (indirect != null)
                 {

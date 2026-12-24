@@ -316,6 +316,129 @@ public sealed class ClothTests
         }
     }
 
+    // How many edges pass through a triangle that they do not belong to.
+    private static int Crossings(Cloth cloth)
+    {
+        var at = Points(cloth);
+        var triangles = cloth.Design.Triangles.ToArray();
+        int count = 0;
+        for (int e = 0; e < triangles.Length; e++)
+        {
+            int i = triangles[e], j = triangles[e - e % 3 + (e + 1) % 3];
+            Vector3 p = at[i], q = at[j];
+            for (int t = 0; t < triangles.Length; t += 3)
+            {
+                int a = triangles[t], b = triangles[t + 1], c = triangles[t + 2];
+                if (i == a || i == b || i == c || j == a || j == b || j == c) continue;
+                Vector3 ab = at[b] - at[a], ac = at[c] - at[a], across = Vector3.Cross(q - p, ac);
+                float det = Vector3.Dot(ab, across);
+                if (MathF.Abs(det) < 1e-12f) continue;
+                float u = Vector3.Dot(p - at[a], across) / det;
+                var side = Vector3.Cross(p - at[a], ab);
+                float v = Vector3.Dot(q - p, side) / det, s = Vector3.Dot(ac, side) / det;
+                if (u >= 0 && v >= 0 && u + v <= 1 && s is >= 0 and <= 1) count++;
+            }
+        }
+        return count;
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(.014f, true)]
+    public void LayersLieOnEachOtherInsteadOfPassingThrough(float room, bool clear)
+    {
+        // A cloth that falls on its edge folds up into a heap.
+        var design = ClothDesign.Sheet(1, 1, 16, 16);
+        var cloth = new Cloth(design, _ => float.PositiveInfinity, new() { LayerRoom = room });
+        var targets = Place(design, Matrix4x4.CreateTranslation(0, 1.5f, 0));
+        int crossed = 0;
+        for (int tick = 0; tick < 600; tick++)
+        {
+            cloth.Step(targets, null, [ClothCollider.Plane(default, Vector3.UnitY)]);
+            if (tick % 12 == 0) crossed += Crossings(cloth);
+        }
+        Assert.Equal(clear, crossed == 0);
+        if (!clear) return;
+        Assert.InRange(Stretch(cloth), .9f, 1.15f);
+        // Ten seconds later the heap lies still.
+        for (int i = 0; i < targets.Length; i++) Assert.InRange(Vector3.Distance(cloth.At(i, 0), cloth.At(i)) * 60, 0, .05f);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(.012f, true)]
+    public void ACapeTurnsWithItsWearerWithoutKnots(float room, bool clear)
+    {
+        var design = ClothDesign.Sheet(1.2f, 1.2f, 20, 20);
+        var cloth = new Cloth(design, p => p.Y == 0 ? 0 : float.PositiveInfinity, new() { Weight = .4f, LayerRoom = room });
+        var targets = new Vector3[design.Points.Length];
+        int crossed = 0;
+        for (int tick = 0; tick < 480; tick++)
+        {
+            // Half a turn in a third of a second, every two seconds, while walking.
+            float t = Math.Clamp(tick % 120 / 20f, 0, 1), turned = t * t * (3 - 2 * t), angle = MathF.PI * (tick / 120 % 2 == 0 ? turned : 1 - turned), z = .01f * tick;
+            for (int i = 0; i < targets.Length; i++)
+            {
+                var (sin, cos) = MathF.SinCos(angle + (design.Points[i].X / 1.2f - .5f) * 3.6f);
+                targets[i] = new(.24f * sin, 1.5f + design.Points[i].Y, z - .24f * cos);
+            }
+            float stride = .25f * MathF.Sin(tick * .12f);
+            cloth.Step(targets, null, [ClothCollider.Plane(default, Vector3.UnitY), ClothCollider.Capsule(new(0, 1.4f, z), new(0, .9f, z), .15f),
+                ClothCollider.Capsule(new(.1f, .9f, z), new(.1f, 0, z + stride), .08f), ClothCollider.Capsule(new(-.1f, .9f, z), new(-.1f, 0, z - stride), .08f)]);
+            if (tick % 8 == 0) crossed += Crossings(cloth);
+        }
+        Assert.Equal(clear, crossed == 0);
+    }
+
+    [Fact]
+    public void AKnotComesApartAndASavedHeapContinuesExactly()
+    {
+        // Two flaps of one cloth start crossed, as when an animation pulls a coat through itself.
+        var design = ClothDesign.Sheet(1.2f, .8f, 24, 16);
+        var settings = new ClothSettings { LayerRoom = .012f, Settling = 2 };
+        var cloth = new Cloth(design, p => p.Y == 0 && MathF.Abs(p.X - .6f) < .2f ? 0 : float.PositiveInfinity, settings);
+        var targets = new Vector3[design.Points.Length];
+        for (int i = 0; i < targets.Length; i++)
+        {
+            var p = design.Points[i];
+            float side = p.X - .6f, over = MathF.Max(0, MathF.Abs(side) - .2f);
+            // Both ends fold forward and pass through each other in front of the middle.
+            targets[i] = over == 0 ? new(side, p.Y, 0) : new(MathF.Sign(side) * (.2f - over * .8f), p.Y, over * (side > 0 ? .55f : .6f));
+        }
+        cloth.Step(targets);
+        Assert.True(Crossings(cloth) > 0);
+        for (int tick = 0; tick < 600; tick++) cloth.Step(targets);
+        Assert.Equal(0, Crossings(cloth));
+
+        var loaded = new Cloth(design, p => p.Y == 0 && MathF.Abs(p.X - .6f) < .2f ? 0 : float.PositiveInfinity, settings);
+        loaded.Load(cloth.Save());
+        for (int tick = 0; tick < 60; tick++)
+        {
+            var wind = WindField.Steady(new(6, -3), 1, tick / 60.0);
+            cloth.Step(targets, wind);
+            loaded.Step(targets, wind);
+        }
+        Assert.Equal(cloth.Save(), loaded.Save());
+    }
+
+    [Fact]
+    public void PartsOfOneCutThatHangSideBySideStayApart()
+    {
+        // Two sheets in one mesh that do not hang together. The wind presses one against the other.
+        var sheet = ClothDesign.Sheet(1, 1, 12, 12);
+        int count = sheet.Points.Length;
+        var design = new ClothDesign([.. sheet.Points, .. sheet.Points.ToArray().Select(p => p + new Vector3(0, 0, .1f))], [.. sheet.Triangles, .. sheet.Triangles.ToArray().Select(i => i + count)]);
+        var cloth = new Cloth(design, p => p.Y == 0 ? 0 : float.PositiveInfinity, new() { LayerRoom = .02f });
+        var targets = Place(design, Matrix4x4.Identity);
+        for (int tick = 0; tick < 400; tick++)
+        {
+            // The back one swings against the front one.
+            for (int i = count; i < 2 * count; i++) targets[i].Z = .1f - .05f * MathF.Sin(tick * .2f);
+            cloth.Step(targets, WindField.Steady(new(1, 2), 1, tick / 60.0));
+            if (tick % 10 == 0) Assert.Equal(0, Crossings(cloth));
+        }
+    }
+
     [Fact]
     public void LightClothStaysTogetherInAStormAndRepeatsExactly()
     {
@@ -343,6 +466,7 @@ public sealed class ClothTests
         Assert.Throws<ArgumentException>(() => new Cloth(Sheet, _ => -1));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Cloth(Sheet, Pole, new() { Steps = 0 }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new Cloth(Sheet, Pole, new() { Weight = float.NaN }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new Cloth(Sheet, Pole, new() { LayerRoom = -1 }));
         Assert.Throws<ArgumentException>(() => new Cloth(Sheet, Pole).Step(new Vector3[3]));
         var bad = Place(Sheet, Matrix4x4.Identity);
         bad[5].X = float.NaN;
