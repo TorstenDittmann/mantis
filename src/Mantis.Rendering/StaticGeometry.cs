@@ -96,7 +96,7 @@ public sealed class StaticGeometry
         _clusters.Add(new Cluster(batch, min, max));
     }
 
-    /// <summary>Append to the existing draw list. Set the scene's camera and lighting before calling.</summary>
+    /// <summary>Append to the existing draw list. Set the scene's camera, lighting and live reflections before calling.</summary>
     public void AppendVisible(Scene scene) => AppendVisible(scene, default, null);
 
     /// <summary>
@@ -118,7 +118,9 @@ public sealed class StaticGeometry
             var surface = batch.Mesh.Surface;
             var cameraPass = batch.Passes & (RenderPass.Color | RenderPass.Transparent | RenderPass.Accumulate);
             RenderPass passes = RenderPass.None;
-            if (cameraPass != RenderPass.None &&
+            if (cameraPass != RenderPass.None && surface != Surface.Sky && scene.Reflects(cluster.Min, cluster.Max))
+                passes |= cameraPass;
+            else if (cameraPass != RenderPass.None &&
                 Geometry.Visible(cluster.Min, cluster.Max, surface == Surface.Sky ? sky : camera))
             {
                 if (surface != Surface.Sky && occluders != null && occluders.Occludes(scene, eye, cluster.Min, cluster.Max))

@@ -30,6 +30,7 @@ internal static partial class Program
     private static LiveReflection _probe = null!;
     private static Mesh _polished = null!, _asphalt = null!, _puddle = null!, _body = null!, _cabin = null!, _post = null!, _wall = null!;
     private static Instance[] _ground = null!, _still = null!;
+    private static StaticGeometry _standing = null!;
     private static SkinnedModel _person = null!;
     private static SkinPose _pose = null!;
 
@@ -57,6 +58,8 @@ internal static partial class Program
         _wall = Box(new(new(.5f, .47f, .42f, 1), 0, .9f));
         _ground = [new(Place(new(-5, -.1f, 0), new(10, .2f, 20)), Vector4.One)];
         _still = [new(Place(new(0, 1.5f, -6.5f), new(.4f, 3, .4f)), Vector4.One)];
+
+        _standing = new([new Batch(_post, _still)]);
 
         // One box for the body and two that swing as legs.
         var skin = Box(Glow(new(.05f, 1.6f, .1f)));
@@ -107,7 +110,9 @@ internal static partial class Program
                 _pose.SetLocal(bones);
                 _pose.AddTo(scene, Matrix4x4.CreateTranslation(3.6f - .09f * s, 0, -3.6f) * mirror, Vector4.One);
             }
-            if (shot.Post) scene.Batches.Add(new(_post, mirror.IsIdentity ? _still : [new(_still[0].Model * mirror, Vector4.One)]));
+            // The post leaves itself out when nothing sees it, and its reflection counts.
+            if (shot.Post && mirror.IsIdentity) _standing.AppendVisible(scene);
+            else if (shot.Post) scene.Add(_post, _still[0].Model * mirror, Vector4.One);
         }
         if (!shot.Truth)
         {

@@ -32,11 +32,14 @@ public partial class GpuHost
     }
 
     // Games often add single objects with a new array every frame, so those compare by value.
-    private readonly record struct LiveBatchKey(Mesh Mesh, Instance[]? Instances, Instance Only, RenderPass Passes, int Layers)
+    private readonly record struct LiveBatchKey(Mesh Mesh, Instance[]? Instances, Instance Only, bool Blends, int Layers)
     {
         public static LiveBatchKey Of(in Batch batch) => batch.Instances.Length == 1
-            ? new(batch.Mesh, null, batch.Instances[0], batch.Passes, batch.Layers)
-            : new(batch.Mesh, batch.Instances, default, batch.Passes, batch.Layers);
+            ? new(batch.Mesh, null, batch.Instances[0], Blend(batch), batch.Layers)
+            : new(batch.Mesh, batch.Instances, default, Blend(batch), batch.Layers);
+
+        // The camera decides whether geometry that culls itself casts a shadow, so that says nothing about the batch.
+        private static bool Blend(in Batch batch) => (batch.Passes & RenderPass.Transparent) != 0;
     }
 
     private readonly List<LiveFaces> _probeFaces = [];

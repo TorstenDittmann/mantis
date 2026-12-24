@@ -59,6 +59,34 @@ public sealed class LiveReflectionTests
     }
 
     [Fact]
+    public void GeometryThatCullsItselfStaysForAReflectionInView()
+    {
+        var scene = Lit();
+        scene.Batches.Clear();
+        scene.ViewProjection = Matrix4x4.CreateLookAt(new(0, 2, 0), new(0, 1, -10), Vector3.UnitY)
+            * Matrix4x4.CreatePerspectiveFieldOfView(1, 1, .1f, 100);
+        var cube = new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(Vector4.One, 0, .5f) };
+        var behind = new StaticGeometry([new Batch(cube, [new(Matrix4x4.CreateTranslation(0, 1, 8), Vector4.One)]) { Passes = RenderPass.Color }]);
+        behind.AppendVisible(scene);
+        Assert.Empty(scene.Batches);
+        scene.LiveReflections.Add(new(new(0, 1, -5), new(3, 3, 3)));
+        behind.AppendVisible(scene);
+        Assert.Equal(RenderPass.Color, Assert.Single(scene.Batches).Passes);
+
+        // A box that nobody sees needs nothing.
+        scene.Batches.Clear();
+        scene.LiveReflections[0] = new(new(0, 1, 20), new(3, 3, 3));
+        behind.AppendVisible(scene);
+        Assert.Empty(scene.Batches);
+        // Neither does something smaller than a pixel.
+        scene.LiveReflections[0] = new(new(0, 1, -5), new(3, 3, 3), size: 32);
+        var speck = new StaticGeometry([new Batch(cube, [new(Matrix4x4.CreateScale(.1f) * Matrix4x4.CreateTranslation(0, 1, 40), Vector4.One)])
+            { Passes = RenderPass.Color }]);
+        speck.AppendVisible(scene);
+        Assert.Empty(scene.Batches);
+    }
+
+    [Fact]
     public void FacesLookAlongTheAxesFromTheCenter()
     {
         var probe = new LiveReflection(new(1, 2, 3), new(4, 4, 4));

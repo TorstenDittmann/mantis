@@ -82,6 +82,10 @@ public sealed class LiveReflection
 
     internal bool Reaches(in Matrix4x4 viewProjection) => Geometry.Visible(Center - Extents, Center + Extents, viewProjection);
 
+    // Whether a box covers at least a pixel of a face.
+    internal bool Shows(Vector3 min, Vector3 max) =>
+        Vector3.DistanceSquared(Vector3.Clamp(Center, min, max), Center) < Vector3.DistanceSquared(min, max) * Size * Size / 4;
+
     // The texels it needs in the environment atlas: six faces wide, with the sharp picture above the blurred ones. Rows
     // are a multiple of 32 texels, because buffer copies need rows of 256 bytes.
     internal const int Levels = 6, SmallestSide = 8;
