@@ -337,6 +337,9 @@ public sealed partial class Pieces
             b.At += b.Speed * dt; b.Turn = Turned(b.Turn, b.Spin, dt);
             Touch(ref b.At, ref b.Speed, ref b.Spin, b.Turn, b.Half, b.Mass, .18f, b.Grip, out b.Hit);
             if (b.Hit > b.Tough && b.Kind == null) Shake(b, storm, t, b.Hit);
+            // The crown of a loose tree catches on the ground, so it goes over and over instead of gliding along.
+            var over = new Vector3(b.Speed.Z, 0, -b.Speed.X); float pace = over.Length();
+            if (b.Quiet && pace > 3 && b.At.Y - Ground(b.At.X, b.At.Z) < b.Half.Y * 1.1f) b.Spin += (over / pace * Min(pace / (b.Half.Y * .9f), 3.2f) - b.Spin) * (2.5f * dt);
         }
         foreach (var (i, at, turn) in b.Parts)
         {

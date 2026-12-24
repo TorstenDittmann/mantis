@@ -31,10 +31,12 @@ public sealed class Suburb : Set
         }
         Vector3[] paints = [new(1.2f, 1.26f, 1.28f), new(.50f, .66f, .74f), new(1.18f, 1.06f, .78f), new(.66f, .78f, .64f), new(1.0f, .60f, .50f), new(.42f, .47f, .55f), new(1.25f, 1.2f, 1.1f), new(.80f, .74f, .66f)];
         Vector3[] roofs = [new(.52f, .52f, .56f), new(.62f, .52f, .46f), new(.42f, .43f, .46f), new(.7f, .62f, .56f)];
+        // The row in front loses its roofs one by one while the core is still a street away, and not all in the last second.
+        float[] early = [.72f, .50f, .90f, .60f, .45f];
         int n = 0;
         void Home(float x, float z, float yaw, bool fine)
         {
-            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Min(Dice.In(.9f, 1.25f), Hold(x, z, 2700)), fine, i % 6 == 2);
+            int i = n++; float l = Dice.In(10.5f, 13.5f), d = Dice.In(7.6f, 9.4f); Works.House(new(x + Dice.In(-1, 1), .05f, z), yaw, l, d, i % 5 is 1 or 4 ? 2 : 1, i % 3 == 0 ? Stuff.Clapboard : Stuff.Siding, paints[(i * 5 + 2) % paints.Length], roofs[i % 4], Min(Dice.In(.9f, 1.25f), Hold(x, z, 2700)) * (z > -20 ? early[i % 5] : 1), fine, i % 6 == 2);
             var ahead = Vector3.Transform(Vector3.UnitZ, Quaternion.CreateFromAxisAngle(Vector3.UnitY, yaw)); var side = Vector3.Cross(Vector3.UnitY, ahead); var drive = new Vector3(x, 0, z) + side * (l * .5f + 2.2f) + ahead * (d * .5f - 1);
             float reach = 11; if (Abs(ahead.Z) > .5f) Land(drive.X - 1.6f, Min(drive.Z, drive.Z + ahead.Z * reach), drive.X + 1.6f, Max(drive.Z, drive.Z + ahead.Z * reach), 1.5f, walk, (_, _) => .085f, (_, _) => new(.35f, 0, 0, .2f));
             string[] cars = ["offroad.2", "coupe.2", "van.2", "pickup.2", "sedan.2", "wagon.2"]; if (Dice.Next() < .8f) Car(cars[Dice.Pick(6)], drive + ahead * Dice.In(1.5f, 6), yaw + Dice.In(-.08f, .08f));

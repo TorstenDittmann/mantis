@@ -15,3 +15,9 @@ What it showed:
 - A tree is mostly air. With the drag of a solid box its crown flies like a balloon.
 
 Next: Torsten reviews the new render. Then add the sample to the README, `visuals.yml`, the examples smoke test and the maintainers' map.
+
+## After the 4K film
+
+- The row of houses in front of the tornado in shot two stood untouched until the last second and then broke all at once. `Suburb.cs` now gives each of them its own anchoring, so they open between seconds two and five.
+- An uprooted tree slid along the ground without turning. `Pieces.Move` now lets a loose tree roll in the direction it moves while its crown touches the ground.
+- `tests/Examples/Touchdown.cs` replays the film and checks that every shot keeps breaking.

@@ -1,6 +1,6 @@
 # Touchdown
 
-[Surface shaders](../../docs/surface-shaders.md) · [Reflections](../../docs/reflections.md) · [Spatial audio](../../docs/audio.md) · [Asset sources](ASSETS.md)
+[Surface shaders](../../docs/surface-shaders.md) · [Reflections](../../docs/reflections.md) · [Spatial audio](../../docs/audio.md) · [Asset sources](ASSETS.md) · [Checks](../../tests/examples-smoke.cs)
 
 [![A tornado behind a freight train while a grain elevator topples](../../docs/touchdown.jpg)](Crossing.cs)
 
