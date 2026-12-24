@@ -1,6 +1,6 @@
 # Levels from a seed
 
-[Engine overview](../README.md) · [Navigation](navigation.md) · [Terrain](terrain.md) · [Shapes](shapes.md) · [Random numbers](game-feel.md) · [Tests](../tests/Mantis.Tests/LevelTests.cs)
+[Engine overview](../README.md) · [Navigation](navigation.md) · [Terrain](terrain.md) · [Shapes](shapes.md) · [Random numbers](game-feel.md) · [Castellan sample](../samples/Castellan) · [Tests](../tests/Mantis.Tests/LevelTests.cs)
 
 Three generators make levels from a design and a seed:
 
@@ -9,6 +9,10 @@ Three generators make levels from a design and a seed:
 | [`DungeonDesign`](#rooms-and-corridors) | Rooms, corridors, stairs, doors, locks and keys |
 | [`TownDesign`](#streets-and-lots) | Streets, squares and lots with buildings |
 | [`PieceDesign`](#tiles-that-fit) | A grid of your own tiles whose sides fit |
+
+[![A castle with red spires, a stepped keep and a village at its gate](castellan.jpg)](../samples/Castellan)
+
+[Castellan](../samples/Castellan) uses all three together: a new castle for every seed, with a village at its gate, two keys in its keep and a crown to take.
 
 The same design and seed give the same level on the desktop and in the browser. Every room, key, exit and lot can be reached. A generator checks that before it returns a level. All of this lives in `Mantis.Core` and needs no GPU.
 

@@ -1,0 +1,47 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "0b6c66cc1d5a5e98b585e00c935149ea89f555b2cf88953d2ad2f48796eb9a1c",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "Original Mantis Emberdeep art, MIT",
+  "dependencies": {
+    "keeper.aseprite": {
+      "sha256": "2bed58cdd4e5d77029f8194cf6b6de6dea61951fcb7f17d911aac3c4b6482475",
+      "bytes": 3327,
+      "license": null
+    },
+    "things.aseprite": {
+      "sha256": "475dec9cd12075e7beba5eff42aa409542121d7afd8a6586c606ea5779250495",
+      "bytes": 6255,
+      "license": null
+    },
+    "maps/mine.tmx": {
+      "sha256": "bb8b3ba114f4a13a8339597a43365ef33999a3f9af0da352bab366d5bb572bf5",
+      "bytes": 22105,
+      "license": null
+    },
+    "maps/mine.tsx": {
+      "sha256": "0478c3555acf4b954122a3227244b576c5dffe81c9954887a892947085c673e1",
+      "bytes": 4409,
+      "license": null
+    },
+    "maps/mine.png": {
+      "sha256": "ad7041c492d95c0176b6e9f4d665f9c7210a3a838e4774971b17c9363a164a39",
+      "bytes": 3034,
+      "license": null
+    },
+    "maps/far.png": {
+      "sha256": "baf1eef0c0e4bbcb59de4b3a71f921bf64dc2bd282ae2005cb09bd37b02dc5d1",
+      "bytes": 1362,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/2bed58cdd4e5d77029f8194cf6b6de6dea61951fcb7f17d911aac3c4b6482475.aseprite": "2bed58cdd4e5d77029f8194cf6b6de6dea61951fcb7f17d911aac3c4b6482475",
+    "Prepared/475dec9cd12075e7beba5eff42aa409542121d7afd8a6586c606ea5779250495.aseprite": "475dec9cd12075e7beba5eff42aa409542121d7afd8a6586c606ea5779250495",
+    "Prepared/870af6a051c2ecde69f0f2debb08b9046d2caed6cf645a01a56cfcabdf8025ce.map": "870af6a051c2ecde69f0f2debb08b9046d2caed6cf645a01a56cfcabdf8025ce",
+    "manifest.json": "1a8eba04eebdd4a35beb3a6fbb441bbcadccb2dd91fdfa92634c4e71e533fe9d"
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}
