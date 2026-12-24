@@ -39,6 +39,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     /// <summary>How much of the route is behind the plane, from 0 to 1.</summary>
     public float Share => _long > 0 ? _along / _long : 1;
     public bool Pilot { get; } = pilot;
+    /// <summary>Who sits in the other seat.</summary>
+    public string Mate { get; init; } = "danforth";
     public Plane Plane { get; private set; } = null!;
     public Aloft Air { get; private set; } = null!;
     public Vector3 At => Plane?.At ?? _route[0];

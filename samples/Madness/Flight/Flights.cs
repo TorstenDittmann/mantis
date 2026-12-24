@@ -18,10 +18,10 @@ internal static class Flights
     public static IEnumerable<Func<bool>> Gales(World w)
     {
         const float Sea = 60; w.Play("awe", .5f); w.Aim("Take her up"); w.Speak(Lines05.Flight, Lines05.Shaft);
-        var fly = new Fly([Above(w, 30, 0, 2), new(30, 120, -1800), new(-200, 420, -4600)], Pace) { Sea = Sea, Stays = true }; w.Be(fly, cut: true); yield return fly.There();
+        var fly = new Fly([Above(w, 30, 0, 2), new(30, 120, -1800), new(-200, 420, -4600)], Pace) { Sea = Sea, Mate = "mctighe", Stays = true }; w.Be(fly, cut: true); yield return fly.There();
         // The first gale: cloud with ice in it above, a calm layer full of blown snow and hills below. The player chooses.
         w.Aim("Get through the storm"); w.Speak(LinesFly.Gale); var fine = w.Air; w.Blow(fine with { Wind = new(24, 11), Gusts = .95f, Cloud = .9f, Snow = .35f, Mist = .25f }, 8);
-        fly = new Fly([new(-300, 1300, -5200), new(-700, 1350, -8200), new(-500, 1300, -11200)], Pace) { Sea = Sea, Stays = true, Fuel = .7f }; w.Be(fly, cut: true);
+        fly = new Fly([new(-300, 1300, -5200), new(-700, 1350, -8200), new(-500, 1300, -11200)], Pace) { Sea = Sea, Mate = "mctighe", Stays = true, Fuel = .7f }; w.Be(fly, cut: true);
         for (bool said = false; !fly.There()();) { bool low = fly.Plane.Over < 160; fly.Icing = low ? 0 : .021f; if (!said && fly.Plane.Ice > .35f) { said = true; w.Speak(Lines05.Ice); } yield return w.After(.5f); }
         fly.Icing = 0; w.Speak(Lines05.Engine, LinesFly.Pump); fly.Fail(w, 1); fly.Send(w, new(-500, 1300, -11200), new(-300, 1250, -13200), new(-100, 1300, -15600)); yield return fly.There();
         // Out of the cloud, into copper light, and the mirage.
