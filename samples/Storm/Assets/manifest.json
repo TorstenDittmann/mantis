@@ -1,1 +1,88 @@
-{}
+{
+  "fonts": {
+    "text": "Prepared/2d2c4912162eaa41299aaf5063ecb92a26d76071fe6d1f77742b32c833daab99.woff2",
+    "title": "Prepared/0b281bf2f4179c06ba68f0a427f2341287c41eacc2ce9d534c6f5c513ac633fb.woff2"
+  },
+  "surfaces": {
+    "chart": "Prepared/7e806bc7b01ba630e30bf63892f71e70a768ff75d90e495d713f3b3ecf6945fb.surface",
+    "conning": "Prepared/75b424a0da857e07a9421dc479c6905d7a77efaf2d2bf2761b79feb0dd611a0a.surface",
+    "container": "Prepared/a259a6cecf96b6597f70960d7ccc8ea258d00ee31e2d51b0d5d84325ee0b5acc.surface",
+    "dial": "Prepared/8f9ad69bec9d4b3374309f9697dfbfe5d8ae2a67eff013782f52d40e12212bed.surface",
+    "glass": "Prepared/b8c1be7671750628882126f9862665d9ccbddb719b3bbcc17b7eb5b89ff5b009.surface",
+    "glow": "Prepared/a3836dfc2bc34a371923ddb88ae917c3e77ff1ba3fd49d8ec524b9081b597940.surface",
+    "hull": "Prepared/a58e02a1a2e93bc96d38f4ac26b16a451967b1385712f3a076c0f735b2b85655.surface",
+    "radar": "Prepared/fe6974472449dcbde0a2fc11c2e0ea3de6a17f19cbcedba6e21736e24649203b.surface",
+    "sea": "Prepared/b6df4b5fa202ef96e622ec6f01f14798d4b55834f6c4dc6e6c29196a4be39168.surface",
+    "sky": "Prepared/77401b8e21345a05d322985eff1310861296e74ec964ad0e795e4b03afae9b5f.surface",
+    "spout": "Prepared/466a68c3ce62eb400b7cd83441a1fc5a54d91c0e1b54034d646a538f1d8469c3.surface",
+    "spray": "Prepared/683e120af6186d8a98c3352cdd1888d02003433d3a88b997d62cf70478ceb141.surface"
+  },
+  "globals": {
+    "sea": [
+      1,
+      4350,
+      4700,
+      0.045
+    ],
+    "rogue": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "roguewhere": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "rogue2": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "rogue2where": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "dawn": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mood": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bolt2": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "hull": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "hulltop": [
+      0,
+      0,
+      0,
+      0
+    ]
+  }
+}

@@ -1,7 +1,7 @@
-// Sail The Storm's recorded trip on the CPU. Thunder and blasts must arrive as late as their distance asks, and the
-// boat must float all the way home. Repeat the strike from several moments with the same helm: the boat, the pier, the
-// fires and every rigid body must go the same way tick for tick. Seek through the trip, wreck the boat on purpose and
-// prepare frames without a GPU. With a browser, compare the trip in WebAssembly and the pictures of both renderers.
+// Sail The Storm's crossing on the CPU. The pilot must bring the ship to the harbour, tick for tick the same each time,
+// and thunder and the tanker's blast must arrive as late as their distance asks. Sail it once more with a player's keys,
+// then lose the ship in every way a careless captain can, and come back at the last checkpoint. Prepare frames without a
+// GPU. With a browser, compare the crossing in WebAssembly and the pictures of both renderers.
 // Usage: dotnet run -c Release tests/storm-smoke.cs [-- --headless | --out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:project ../samples/Storm/Game.csproj
@@ -14,98 +14,131 @@ using Mantis.Rendering;
 using Mantis.TestSupport;
 using MantisProject;
 
-const int Width = 640, Height = 360, Bars = 97;
+const int Width = 640, Height = 360, Bars = 97, Every = 20;
 return await Check.Run(async () =>
 {
-    var helm = Start().CommandReplay.Inputs.ToArray().Select(i => i.Input).ToArray();
-    var trip = Sail(Start(), helm);
-    int last = trip.Count - 1, struck = Array.FindIndex([.. trip], t => t.Events.Contains("struck:crane"));
-    Check.That(trip[last].Done && struck > 0, (last, struck));
-    var before = trip[struck - 1];
-    Check.That(before.Standing == Harbour.Pier.Pieces.Count, "the pier stands until the bolt falls");
-
-    // Light arrives at once. Sound takes a second for 343 meters.
-    string[] order = [.. trip.SelectMany(t => t.Events).Where(e => e.StartsWith("struck") || e.StartsWith("exploded") || e.StartsWith("home"))];
-    Check.Equal("struck:crane exploded:store-0 exploded:store-1 exploded:store-2 home:boat", string.Join(' ', order));
-    foreach (var (seen, heard, at) in new[] { ("struck:crane", "thunder:crane", Harbour.CraneTop) }.Concat(
-        Harbour.Stores.Select((s, i) => ($"exploded:store-{i}", $"blast:store-{i}", s + new Vector3(0, .8f, 0)))))
+    // The pilot sails the bundled replay to its end.
+    var states = new List<string>();
+    var story = new List<(int Tick, string Event)>();
+    var pilot = Start();
+    double bowIn = 0, heel = 0;
+    void Watch(ProjectGame game)
     {
-        int from = trip.FindIndex(t => t.Events.Contains(seen)), to = trip.FindIndex(t => t.Events.Contains(heard));
-        double distance = Vector3.Distance(trip[from - 1].Boat, at);
-        Check.That(Math.Abs(to - from - distance / 343 * 60) <= .6, (heard, from, to, distance));
-        Console.WriteLine($"tick {from,4}: {seen} {distance:0} m away, heard {to - from} ticks later");
-    }
-    // Every bay that gives way is behind the flame, and spray, splashes and fires that go under come with the wreck.
-    Check.That(trip[last].Standing < Harbour.Pier.Pieces.Count / 3, trip[last].Standing);
-    foreach (string kind in new[] { "slammed", "splashed", "gave-way", "cracked", "quenched" })
-        Check.That(trip.Any(t => t.Events.Any(e => e.StartsWith(kind))), $"nothing {kind}");
-
-    // The boat is heavy: it follows the swell without leaving the water, and it never rolls far.
-    double under = trip.Average(t => t.Submerged), heel = trip.Max(t => Math.Abs(t.Heel)), pitch = trip.Max(t => Math.Abs(t.Pitch));
-    Check.That(under is > .4 and < .6 && trip.Skip(60).Min(t => t.Submerged) > .1 && heel is > 2 and < 12 && pitch is > 4 and < 15, (under, heel, pitch));
-    Console.WriteLine($"Home after {last} ticks with {under:P0} of the hull under water on average, at most {heel:0} degrees of heel and {pitch:0} of pitch.");
-
-    // Repeat the strike at three moments, one after the other, and once more after the pier is down.
-    int[] moments = [struck + 20, struck + 380, struck + 900];
-    Parallel.For(0, moments.Length + 1, part =>
-    {
-        var game = Start();
-        Sail(game, helm.AsSpan(0, struck).ToArray());
-        foreach (int until in part < moments.Length ? [moments[part]] : moments)
+        if (game.Tick % Every == 0) states.Add(Text(game));
+        foreach (var e in game.Events) story.Add((game.Tick, $"{e.Kind}:{e.ObjectId}"));
+        ref readonly var ship = ref game.Now.Ship;
+        (bowIn, heel) = (Math.Max(bowIn, ship.BowDepth), Math.Max(heel, Math.Abs(ship.Heel)));
+        foreach (var e in game.Events)
         {
-            while (game.Clock < until) Check.That(game.StepCommand(helm[game.Clock]), game.Tick);
-            var again = Sail(game, [helm[struck - 1] with { Pressed = PlayerButtons.Reload }, .. part < moments.Length ? helm.AsSpan(struck) : helm.AsSpan(struck, 60)]);
-            Check.That(again[1].Events.Contains("repeated:strike") && again[1].Events.Contains("struck:crane"), string.Join(' ', again[1].Events));
-            for (int i = 1; i < again.Count; i++) Check.Equal(trip[struck - 1 + i].State, again[i].State);
-            if (part < moments.Length) Check.That(again[^1].Done, (part, again.Count));
+            // Light arrives at once. Sound takes a second for 343 meters.
+            if (e.Kind != "thunder") continue;
+            int shape = int.Parse(e.ObjectId.Split('-')[1]);
+            var stroke = Storm.In((shape - 3) / 7)!.Value;
+            double late = Vector2.Distance(stroke.Place, game.Now.Ship.Place) / 343 * 60;
+            Check.That(Math.Abs(game.Now.Clock - stroke.At - late) < 1.01, (game.Tick, stroke, late));
         }
-    });
-    Console.WriteLine($"Repeated the strike {2 * moments.Length} times. Every body went the same way, up to {last - struck} ticks after the bolt.");
+    }
+    Watch(pilot);
+    while (pilot.StepCommand(Recorded(pilot.Tick))) Watch(pilot);
+    int home = Seen("home:petrel"), struck = Seen("struck:mast"), blast = Seen("blast:arcturus");
+    Check.That(pilot.IsComplete && pilot.Succeeded && pilot.Tick is > 21000 and < 29000, (pilot.Tick, pilot.State.ToJsonString()));
+    string[] beats = ["wall:FirstWall", "stage:Wrecks", "blast:arcturus", "shock:petrel", "stage:Spouts", "struck:mast", "stage:Dark", "left:helm", "door:Deck", "wave-call:wave-1", "power:breaker", "door:Helm", "stage:Mouth", "wall:SecondWall", "stage:Home", "home:petrel"];
+    Check.Equal(string.Join(' ', beats), string.Join(' ', story.Select(e => e.Event).Where(beats.Contains)));
+    int Seen(string what) => story.First(e => e.Event == what).Tick;
+    foreach (string kind in new[] { "radio", "slam", "snap", "bang", "splash", "drenched", "thunder", "step" })
+        Check.That(story.Any(e => e.Event.StartsWith(kind)), $"nothing {kind}");
+    Check.That(!story.Any(e => e.Event.StartsWith("swept") || e.Event.StartsWith("lost")), "the pilot holds on");
+    // She is heavy: the bow dives into the swell, and with the bow to the waves she never rolls far.
+    Check.That(bowIn is > 18 and < 45 && heel < .35 && pilot.Now.Hull > 80 && pilot.Cargo.Aboard is > 300 and < 376, (bowIn, heel, pilot.Now.Hull, pilot.Cargo.Aboard));
+    Console.WriteLine($"Home at tick {home} with {pilot.Cargo.Aboard} of {pilot.Cargo.Loaded} containers. The bow went {bowIn:0} m deep and she rolled {heel * 57.3:0} degrees at most.");
+    Console.WriteLine($"Heard {story.Count(e => e.Event.StartsWith("thunder"))} thunders on time. The blast needed {Seen("shock:petrel") - blast} ticks.");
 
-    // Jump into the trip, before the bolt, between the blasts and back.
-    var session = new GameSession(Start());
-    foreach (int tick in new[] { struck + 420, struck - 200, struck, last - 100 })
+    Parallel.Invoke(Repeat, Player, Careless, Overboard, Frames);
+
+    // The same crossing once more, and jumps into it and back.
+    void Repeat()
     {
-        Check.Equal(tick, session.Seek(tick));
-        Check.Equal(trip[tick].State, State((ProjectGame)session.Game));
+        var session = new GameSession(Start());
+        foreach (int tick in new[] { home - home % Every, struck - struck % Every + 5 * Every, blast - blast % Every, pilot.Tick - pilot.Tick % Every })
+        {
+            Check.Equal(tick, session.Seek(tick));
+            Check.Equal(states[tick / Every], Text((ProjectGame)session.Game));
+        }
     }
 
-    // Ram the headland until the hull gives in. The strike comes back by itself.
-    var wreck = Start();
-    for (int i = 0; i < struck + 30; i++) wreck.StepCommand(helm[i]);
-    bool back = false;
-    for (int i = 0, astern = 0; i < 6000 && !back; i++, astern--)
+    // A player's keys reach the harbour as well. Afterwards R sails again.
+    void Player()
     {
-        var body = wreck.Body(wreck.Boat);
-        Check.That(float.IsFinite(body.Position.X + body.Position.Y + body.Position.Z) && body.Position.Y > Harbour.SeaBed, body);
-        var (bow, to) = (ProjectGame.Frame(body.Orientation).Bow, new Vector3(150, 0, -20) - body.Position);
-        if (body.Position.X > 125 && astern < -120 && body.Velocity.Length() < 1) astern = 150;
-        Check.That(wreck.StepCommand(new(MoveX: Math.Clamp((bow.X * to.Z - bow.Z * to.X) / to.Length() * 3, -1, 1), MoveY: astern > 0 ? -1 : 1)), wreck.Tick);
-        back = wreck.Events.ToArray().Any(e => e.Kind == "repeated");
+        var (game, hands) = (Start(), new Pilot());
+        while (game.Now.Stage is not (Stage.Home or Stage.Lost) && game.Tick < 40000) Check.That(game.StepCommand(hands.Sail(game)) && !game.Piloted, game.Tick);
+        Check.That(game.Now.Stage == Stage.Home && game.Cargo.Aboard > 250, (game.Now.Stage, game.Now.Ending, game.Cargo.Aboard));
+        for (int i = 0; i < 2400; i++) game.StepCommand(default);
+        Check.That(!game.IsComplete, "the score stays until the player leaves");
+        game.StepCommand(new(Pressed: PlayerButtons.Reload));
+        Check.That(game.Now.Stage == Stage.Open && game.Now.Clock == 0 && game.Cargo.Aboard == game.Cargo.Loaded, game.State.ToJsonString());
     }
-    Check.That(back && wreck.HullLeft > 50 && wreck.Body(wreck.Boat).Position.X is > ProjectGame.StrikeLine - 1 and < ProjectGame.StrikeLine + 2, (back, wreck.HullLeft, wreck.Body(wreck.Boat).Position));
-    Console.WriteLine($"Rammed the headland until the hull gave in at tick {wreck.Tick}, and the strike came back.");
 
-    // Four boats start drawing at different places, so that no frame depends on an earlier one.
-    int[] drawn = new int[4];
-    Parallel.For(0, 4, part =>
+    // Straight ahead through all of it she meets the tanker. Side on to the waves her stacks go over the side.
+    void Careless()
     {
         var game = Start();
-        int from = last * part / 4, until = last * (part + 1) / 4;
-        while (game.Tick < until)
+        Hold(game, 0, g => g.Now.Stage == Stage.Lost);
+        Check.That(game.Now.Ending == Ending.Aground && MathF.Abs(game.Now.Ship.Place.X - Tanker.Place.X) < 200 && game.Now.Hull < 90, (game.Now.Ending, game.Now.Ship.Place, game.Now.Hull));
+        for (int i = 0; i < 95; i++) game.StepCommand(new(Pressed: PlayerButtons.Reload));
+        Check.That(game.Now.Stage == Stage.Wrecks && game.Now.Ship.Place.X is > 790 and < 815 && game.Now.Hull >= 45 && game.Now.BlastAt == 0, game.State.ToJsonString());
+
+        var broad = Start();
+        Hold(broad, 1.4f, g => g.Now.Stage == Stage.Lost);
+        Check.That(broad.Now.Ending is Ending.Astray or Ending.Empty or Ending.Capsized && broad.Cargo.Aboard < 40, (broad.Now.Ending, broad.Cargo.Aboard));
+        Console.WriteLine($"Straight ahead: {game.Now.Stage} again after the tanker. Side on to the waves: {broad.Cargo.Aboard} containers left, {broad.Now.Ending}.");
+    }
+
+    // On deck, without a hand on the rail, the waves take the captain.
+    void Overboard()
+    {
+        var (game, hands) = (Start(), new Pilot());
+        int swept = 0;
+        while (game.Now.Stage != Stage.Lost && game.Now.Stage != Stage.Mouth && game.Tick < 40000)
         {
-            game.StepCommand(helm[game.Tick]);
-            if (game.Tick <= from || game.Tick % 11 != 0) continue;
+            var command = hands.Sail(game);
+            // Stand at the rail and look at the sea.
+            if (game.Now.Walker.OnDeck && game.Now.Cut == 0) command = game.Now.Walker.Feet.Z < 13.5f ? command with { Held = 0 } : default;
+            game.StepCommand(command);
+            if (game.Events.ToArray().Any(e => e.Kind == "swept")) swept++;
+            Check.That(MathF.Abs(game.Now.Walker.Feet.Z) < 16 && float.IsFinite(game.Now.Walker.Feet.X), game.Now.Walker.Feet);
+        }
+        Check.That(game.Now.Ending == Ending.Overboard && swept == 4, (game.Now.Stage, game.Now.Ending, swept));
+        for (int i = 0; i < 95; i++) game.StepCommand(new(Pressed: PlayerButtons.Reload));
+        Check.That(game.Now.Stage == Stage.Dark && game.Now.Falls == 0 && game.Now.Walker.AtHelm && !game.Now.Power, game.State.ToJsonString());
+        Console.WriteLine("Swept away four times without the rail, and back at the strike.");
+    }
+
+    // Drawing reads the crossing and changes nothing. Any frame can be the first one.
+    void Frames()
+    {
+        var game = Start();
+        int drawn = 0, heard = 0;
+        foreach (var look in game.Looks(true, 16f / 9)) Check.That(RenderGraph.ForScene(look) != null, "looks");
+        while (game.StepCommand(Recorded(game.Tick)))
+        {
+            foreach (var e in game.Events)
+            {
+                game.RumbleFor(e);
+                if (game.SpatialSoundFor(e) != null) heard++;
+            }
+            if (game.Tick % Every == 0) Check.Equal(states[game.Tick / Every], Text(game));
+            if (game.Tick % 173 != 0) continue;
             var scene = game.Draw(true, 16f / 9, 0, .5f);
             Check.That(RenderGraph.ForScene(scene) != null && scene.Batches.Count > 20, (game.Tick, scene.Batches.Count));
-            drawn[part]++;
+            drawn++;
         }
-    });
-    Console.WriteLine($"Sought through the trip, lost the boat and prepared {drawn.Sum()} frames.");
+        Check.That(heard > 300, heard);
+        Console.WriteLine($"Prepared {drawn} frames and played {heard} sounds on the way.");
+    }
     if (args.Contains("--headless")) return;
 
-    // A far bolt on a dark sea, the strike, and the pier in flames.
-    int[] shots = [struck + 1, struck + 660];
+    // The wave ahead of the bow with the burning tanker behind it, waterspouts, the deck by torchlight and the harbour at dawn.
+    int[] shots = [3560, 10900, struck + 1400, home + 400];
     using var scratch = new RenderProbe.Scratch("mantis-storm-");
     var output = RenderProbe.OutDirectory([.. args], "tests/storm-smoke.cs");
     var project = Path.Combine(Repo.Root, "samples", "Storm");
@@ -122,7 +155,10 @@ return await Check.Run(async () =>
     var (playwright, browser) = await Browser.Launch();
     using var _ = playwright;
     await using var __ = browser;
-    for (int i = 0; i < shots.Length; i++)
+    // Pages work side by side, because much of each one runs on a single thread.
+    await Task.WhenAll(Enumerable.Range(0, shots.Length).Select(Compare));
+
+    async Task Compare(int i)
     {
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = Width, Height = Height + Bars }, DeviceScaleFactor = 1 });
         page.SetDefaultTimeout(600000);
@@ -142,24 +178,25 @@ return await Check.Run(async () =>
         double mean = native[i].MeanDifference(picture);
         Console.WriteLine($"tick {shots[i]}: desktop and browser differ by {mean:0.00} of 255 on average");
         Check.That(mean < 3, mean);
-        if (i == shots.Length - 1)
+        if (i == 0)
         {
             var web = JsonNode.Parse(await page.EvaluateAsync<string>("""
-                async last => {
+                async ([last, every]) => {
                     const runtime = getDotnetRuntime(0)
                     const { Mantis } = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
                     const game = Mantis.Web.Program
                     game.Seek(0)
-                    const states = []
-                    for (let i = 1; i <= last; i++) {
-                        if (game.Advance(1, -1) !== i) throw Error('Stopped before tick ' + i)
-                        if (i % 10 === 0 || i === last) states.push([i, JSON.parse(game.Snapshot()).state])
+                    const states = [], start = performance.now()
+                    for (let i = every; i <= last; i += every) {
+                        if (game.Advance(every, -1) !== i) throw Error('Stopped before tick ' + i)
+                        states.push(JSON.parse(game.Snapshot()).state)
                     }
-                    return JSON.stringify(states)
+                    return JSON.stringify({ states, ms: (performance.now() - start) / last })
                 }
-                """, last))!.AsArray();
-            foreach (var item in web) Check.Equal(trip[(int)item![0]!].State, Text(item[1]!.AsObject()));
-            Console.WriteLine($"Matched {web.Count} moments of the trip in Chromium WebAssembly.");
+                """, new[] { pilot.Tick - pilot.Tick % Every, Every }))!;
+            var seen = web["states"]!.AsArray();
+            for (int s = 0; s < seen.Count; s++) Check.Equal(states[s + 1], seen[s]!.ToJsonString());
+            Console.WriteLine($"Matched {seen.Count} moments of the crossing in Chromium WebAssembly, {(double)web["ms"]!:0.00} ms per tick.");
         }
         Check.That(errors.Count == 0, string.Join('\n', errors));
         await page.CloseAsync();
@@ -173,31 +210,15 @@ static ProjectGame Start()
     return game;
 }
 
-// The state without what tells takes apart: how often the scene was set up and whether the panel is open.
-static string Text(JsonObject state)
+/// The bundled replay: one key hands the ship to the pilot.
+static PlayerCommand Recorded(int tick) => tick == 0 ? new(Pressed: PlayerButtons.Use, Held: PlayerButtons.Use) : tick == 1 ? new(Released: PlayerButtons.Use) : default;
+
+/// Keep one heading with the wheel until something happens.
+static void Hold(ProjectGame game, float course, Predicate<ProjectGame> until)
 {
-    state["storm"]!.AsObject().Remove("take");
-    state["buoyancy"]!.AsObject().Remove("shown");
-    return state.ToJsonString();
+    while (!until(game) && game.Tick < 30000)
+        game.StepCommand(game.Tick < 700 ? default : new(MoveX: Math.Clamp((course - game.Now.Ship.Heading) * 3 - game.Now.Ship.Turning * 40, -1, 1)));
+    Check.That(until(game), game.State.ToJsonString());
 }
 
-static string State(ProjectGame game) => Text(game.State);
-
-static List<Moment> Sail(ProjectGame game, PlayerCommand[] helm)
-{
-    Moment Look()
-    {
-        var trim = game.Trim;
-        int standing = Enumerable.Range(0, Harbour.Pier.Pieces.Count).Count(p => game.Pier.State(p) == StructurePieceState.Standing);
-        return new(State(game), [.. game.Events.ToArray().Select(e => $"{e.Kind}:{e.ObjectId}")], game.Body(game.Boat).Position, standing, game.Submerged, trim.Heel, trim.Pitch, game.IsComplete);
-    }
-    var list = new List<Moment> { Look() };
-    foreach (var input in helm)
-    {
-        if (!game.StepCommand(input)) break;
-        list.Add(Look());
-    }
-    return list;
-}
-
-internal sealed record Moment(string State, string[] Events, Vector3 Boat, int Standing, float Submerged, float Heel, float Pitch, bool Done);
+static string Text(ProjectGame game) => game.State.ToJsonString();

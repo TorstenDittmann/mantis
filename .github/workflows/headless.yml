@@ -90,7 +90,7 @@ jobs:
         run: dotnet run tests/after-rain-smoke.cs -- --headless
       - name: Walk the Wilderness' route to the ridge and back headless
         run: dotnet run tests/wilderness-smoke.cs -- --headless
-      - name: Sail The Storm and repeat its lightning strike headless
+      - name: Sail The Storm to its harbour and lose the ship on purpose headless
         run: dotnet run -c Release tests/storm-smoke.cs -- --headless
       - name: Measure foot sliding and seek into animation fades
         run: dotnet run tests/drillyard-smoke.cs

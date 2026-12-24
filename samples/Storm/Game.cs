@@ -6,482 +6,475 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-public enum MarkKind { Spray, Crest, Splash, Spark, Blast, Hiss }
-
-/// <summary>Something that happened at a place, for the picture and the sound. Clock counts ticks of the storm.</summary>
-public readonly record struct Mark(MarkKind Kind, int Clock, Vector3 Position, float Size, int Id);
-
-/// <summary>A fire that burns on a piece of the pier until the piece goes under.</summary>
-public readonly record struct Blaze(int Piece, Vector3 Offset, float Size, int Start, int End);
-
 /// <summary>
-/// Bring a boat home through a storm, past a pier that lightning sets on fire. Three stores of oil go up one after the
-/// other, and the pier falls into the channel. The boat, the debris and the buoys float on the waves that the player
-/// sees. Everything that happens is part of the simulation, so R brings back the moment of the bolt, and the pier falls
-/// the same way again.
+/// The crossing. The captain of the MV Petrel brings relief containers to an island through a hurricane: at the wheel,
+/// and once out on deck, where a wave decides who holds on.
 /// </summary>
-public sealed partial class ProjectGame : CommandGame
+public sealed partial class ProjectGame() : CommandGame(96)
 {
-    public const float StrikeLine = 49, RunSpeed = 5.2f;
-    private const int Fuse = 48, SoundSpeed = 343;
-    private static readonly WaterWaves Waves = new(new(-1, .34f), wavelength: 46, height: 3, spread: .5f, choppiness: .85f);
-    private static readonly WaterBed Ground = new(new(-90, -130), 340, Harbour.Ground, 341);
-    private static readonly WeatherTimeline Sky = new(seed: 23,
-        new WeatherKey(0) { Rain = .75f, Storm = .8f, Wind = new(-9, 3), Gusts = .6f, Sun = 0 },
-        new WeatherKey(900) { Rain = 1, Storm = 1, Wind = new(-13, 4.4f), Gusts = .8f, Sun = 0 });
-
-    private readonly Water _water = new(level: 0, Waves, Ground) { Ripples = new(cells: 144, cellSize: .3f) };
-    private RigidWorld _world = null!;
-    private Buoyancy _floats = null!;
-    private Structure _pier = null!;
-    private int _boat;
-    private readonly int[] _fell = new int[Harbour.Stores.Length];
-    private readonly int[] _drums = new int[12], _buoys = new int[Harbour.Buoys.Length];
-    private readonly List<Mark> _marks = [];
-    private readonly List<Blaze> _blazes = [];
-    private readonly List<(int Clock, string Kind, string Id, Vector3 At)> _sounds = [];
-    private readonly List<WeatherEvent> _weather = [];
-    private readonly Dictionary<int, JointPose> _before = [];
-    private readonly Dictionary<int, int> _splashed = [];
-    private int _clock, _struck, _blasts, _knocked, _slammed, _ids, _take, _upset, _knocks;
-    private float _hull, _throttle, _rudder, _bowDepth;
-    private bool _home, _gauge;
-    private Moment _start = null!;
-    private Moment? _bolt;
-
-    // The boat and the water at one tick. The pier is whole at both moments that the game returns to.
-    private sealed record Moment(int Clock, JointPose Boat, Vector3 Velocity, Vector3 Spin, byte[] Water, float Hull, float Throttle, float Rudder, int Knocks);
+    private const float Moment = 1 / 60f;
 
     public override string Title => "The Storm";
-    public override string BindingId => "mantis.storm";
+    public override string BindingId => "mantis.storm.2";
     public override bool SupportsViewSwitch => false;
-    public override string ActionLabel => "Buoyancy";
-    public override bool IsComplete => _home && _clock > _finished + 150;
-    public override Replay<PlayerCommand> CommandReplay { get; } = Helm.Replay();
-    private int _finished;
+    public override string ActionLabel => "Use";
+    public override CommandBindings Bindings { get; } = CommandBindings.Default.Remap("KeyE", "KeyF", swap: true);
+    /// <summary>A player can sail again from the last screen. The pilot sails once.</summary>
+    public override bool IsComplete => Now.Stage == Stage.Home && Piloted && Now.Clock > Now.HomeAt + 1500;
+    public override bool Succeeded => Now.Stage == Stage.Home;
 
-    public Water Water => _water;
-    public Structure Pier => _pier;
-    public IReadOnlyList<int> Drums => _drums;
-    public IReadOnlyList<int> Buoys => _buoys;
-    public IReadOnlyList<Mark> Marks => _marks;
-    public IReadOnlyList<Blaze> Blazes => _blazes;
-    public WeatherTimeline Weather => Sky;
-    public int Boat => _boat;
-    /// <summary>Ticks of the storm. They go back when the player repeats the strike.</summary>
-    public int Clock => _clock;
-    /// <summary>Counts how often the scene has been set up. The view drops what it remembers when it changes.</summary>
-    public int Take => _take;
-    /// <summary>When the bolt hit the crane, or -1.</summary>
-    public int Struck => _struck;
-    public float HullLeft => _hull;
-    public float Throttle => _throttle;
-    public float Rudder => _rudder;
-    public bool Gauge => _gauge;
-    public bool Home => _home;
-    /// <summary>Where the fire has got to along the pier.</summary>
-    public float Flame => _struck < 0 ? 0 : Harbour.Stores[0].X + MathF.Max(0, _clock - _struck - Fuse) / 60f * RunSpeed;
-    public float Seconds(float blend) => MathF.Max(0, _clock - 1 + blend) / 60;
-    public RigidBodyState Body(int id) => _world[id];
-    public float Submerged => _floats.Submerged(_boat);
+    /// <summary>One key at the start hands the ship to the pilot, who sails the whole crossing.</summary>
+    public override Replay<PlayerCommand> CommandReplay { get; } = new([
+        new(1, new(Pressed: PlayerButtons.Use, Held: PlayerButtons.Use)), new(2, new(Released: PlayerButtons.Use)), new(30000, default)]);
 
-    /// <summary>A body between the previous tick (0) and the current one (1), at its origin.</summary>
-    public JointPose Pose(int body, float blend)
-    {
-        var now = new JointPose(_world[body].Position, _world[body].Orientation);
-        return _before.TryGetValue(body, out var then) ? JointPose.Lerp(then, now, blend) : now;
-    }
+    public Crossing Now, Before;
+    public Cargo Cargo { get; } = new();
+    private readonly Pilot _pilot = new();
+    private readonly float[] _gale = new float[Plan.Bays];
+    private Crossing _saved;
+    private Cargo? _savedCargo;
+    /// <summary>What splashed, broke or burned lately. The view turns each one into spray, sparks or fire.</summary>
+    public List<Mark> Marks { get; } = [];
+    private int _marks;
+    /// <summary>Grows when the crossing jumps back, so that the view forgets its effects.</summary>
+    public int Take { get; private set; }
+
+    /// <summary>The pilot sails the ship until the player touches the controls.</summary>
+    public bool Piloted { get; private set; }
+
+    public SeaState Waves => SeaOf(Now);
+    public static SeaState SeaOf(in Crossing now) => new(now.Clock * Moment, 1, now.First, now.Second);
+    public ref readonly Ship Ship => ref Now.Ship;
 
     protected override void OnReset()
     {
-        _start = new(0, new(new(-18, .3f, 3), Quaternion.Identity), new(3, 0, 0), default, new Water(0, Waves, Ground) { Ripples = new(144, .3f) }.Save(), 100, .6f, 0, 0);
-        _bolt = null;
-        _take = 0;
-        _gauge = false;
-        Stage(_start);
-        _camera = default;
-        Follow(new(), true);
+        _marks = 0;
+        Sail();
     }
 
-    /// <summary>Build the pier anew and put the boat and the sea back to a moment.</summary>
-    private void Stage(Moment moment)
+    private void Sail()
     {
-        _take++;
-        _clock = moment.Clock;
-        _world = new();
-        _world.Add(RigidMotion.Static, [RigidShape.Box(Harbour.Bed.HalfSize)], Harbour.Bed.Center);
-        foreach (var mole in Harbour.Moles) _world.Add(RigidMotion.Static, [RigidShape.Box(mole.HalfSize)], mole.Center);
-        for (int i = 0; i < Harbour.Rocks.Length; i++)
+        Now = new()
         {
-            var rock = Harbour.Rocks[i];
-            _world.Add(RigidMotion.Static, [RigidShape.Convex(Harbour.Rock(rock.Z, i))], new(rock.X, -.3f, rock.Y));
-        }
-        // Shelves of rock where the headland meets the water.
-        for (int i = 0; i < 9; i++) _world.Add(RigidMotion.Static, [RigidShape.Box(new(6, 8, 10))], new(134 + 12 * i, 0, i == 0 ? -25 : -23));
-        _boat = _world.Add(RigidMotion.Dynamic,
-        [
-            RigidShape.Convex(Harbour.Hull, density: .36f),
-            // Engine, fuel and ballast low in the hull. The weight at both ends makes it slow to pitch.
-            RigidShape.Box(new(.9f, .3f, .6f), new(-3.9f, -1, 0), density: 5),
-            RigidShape.Box(new(1.2f, .22f, .35f), new(2.6f, -1.05f, 0), density: 5),
-        ], moment.Boat.Position, moment.Boat.Rotation, friction: .25f);
-        _world.SetVelocity(_boat, moment.Velocity, moment.Spin);
-        for (int i = 0; i < _buoys.Length; i++)
+            IntroLeft = Crossing.Intro, Hull = 100, Power = true, Lever = .85f,
+            Ship = new() { Ahead = 11, Engine = .85f, Place = new(-60, 0) },
+            Walker = new() { Feet = Walker.Wheel, AtHelm = true }
+        };
+        Cargo.Load();
+        Piloted = false;
+        // Let the ship find her place on the waves first.
+        for (int i = -360; i < 0; i++)
         {
-            var at = Harbour.Buoys[i];
-            _buoys[i] = _world.Add(RigidMotion.Dynamic,
-                [RigidShape.Convex(Harbour.Buoy, density: .4f), RigidShape.Box(new(.08f, .9f, .08f), new(0, 1.3f, 0), density: .3f),
-                 RigidShape.Box(new(.16f, .5f, .16f), new(0, -.9f, 0), density: 7)], new(at.X, 0, at.Y));
-            _world.AddRope(0, _buoys[i], new(at.X, Harbour.SeaBed, at.Y), new(at.X, -1.4f, at.Y), 7.4f);
+            var place = Now.Ship.Place;
+            Now.Ship.Advance(new(.85f, 0), new SeaState(i * Moment, 1, default, default), 0, 1);
+            (Now.Ship.Place, Now.Ship.Heading, Now.Ship.Turning) = (place, 0, 0);
         }
-        _pier = new(Harbour.Pier, _world);
-        for (int i = 0; i < _drums.Length; i++)
-        {
-            // Four stand in front of each shed.
-            var store = Harbour.Stores[i / 4];
-            _drums[i] = _world.Add(RigidMotion.Dynamic, [RigidShape.Convex(Harbour.Drum, density: .45f)],
-                new(store.X - 1.4f + .95f * (i % 4), Harbour.DeckTop + .6f, Harbour.PierZ + 1.75f), friction: .5f);
-        }
-        _floats = new(_world, _water) { SplashSpeed = 2 };
-        _water.Restore(moment.Water);
-        (_hull, _throttle, _rudder, _knocks) = (moment.Hull, moment.Throttle, moment.Rudder, moment.Knocks);
-        (_struck, _blasts, _upset, _bowDepth, _finished) = (-1, 0, 0, 0, 0);
-        (_knocked, _slammed) = (-1000, -1000);
-        _home = false;
-        _marks.Clear();
-        _blazes.Clear();
-        _sounds.Clear();
-        _splashed.Clear();
-        _ids = 0;
-        Remember();
+        Before = Now;
+        Marks.Clear();
+        Take++;
+        Save();
     }
 
-    private void Remember()
+    private void Leave(MarkKind kind, Vector3 at, float size, Vector3 way = default) => Marks.Add(new(++_marks, Now.Clock, kind, at, way, size));
+
+    private void Save()
     {
-        _before.Clear();
-        void Keep(int id) => _before[id] = new(_world[id].Position, _world[id].Orientation);
-        Keep(_boat);
-        foreach (int id in _drums) Keep(id);
-        foreach (int id in _buoys) Keep(id);
-        if (_struck < 0) return;
-        for (int p = 0; p < _pier.Design.Pieces.Count; p++)
-            if (_pier.State(p) == StructurePieceState.Loose) Keep(_pier.Body(p));
+        _saved = Now;
+        _savedCargo = Cargo.Copy();
     }
 
-    protected override void OnCommand(PlayerCommand input)
+    protected override void OnCommand(PlayerCommand command)
     {
-        if ((input.Pressed & (PlayerButtons.Interact | PlayerButtons.Use)) != 0) _gauge = !_gauge;
-        bool cut = (input.Pressed & PlayerButtons.Reload) != 0;
-        if (cut) Repeat("asked");
-        Remember();
-        _clock++;
-        var boat = _world[_boat];
-        if (_struck < 0 && boat.Position.X > StrikeLine)
+        if (command.Pressed.HasFlag(PlayerButtons.Use)) Piloted = !Piloted;
+        else if (command.MoveX != 0 || command.MoveY != 0 || command.Pressed.HasFlag(PlayerButtons.Interact)) Piloted = false;
+        if (Piloted) command = _pilot.Sail(this);
+        Before = Now;
+        Now.Clock++;
+        while (Marks.Count > 0 && Now.Clock - Marks[0].Clock > 600) Marks.RemoveAt(0);
+        if (Now.IntroLeft > 0) Now.IntroLeft = (command.Pressed & (PlayerButtons.Interact | PlayerButtons.Jump | PlayerButtons.Fire)) != 0 && Now.IntroLeft > 30 ? 30 : Now.IntroLeft - 1;
+        if (Now.Stage == Stage.Home && Now.Clock > Now.HomeAt + 600 && command.Pressed.HasFlag(PlayerButtons.Reload))
         {
-            // The first strike starts from the same fresh pier as every repeat, so they all go the same way.
-            // A repeat has already set the scene.
-            if (_bolt == null)
-            {
-                _bolt = new(_clock - 1, new(boat.Position, boat.Orientation), boat.Velocity, boat.AngularVelocity, _water.Save(), _hull, _throttle, _rudder, _knocks);
-                Stage(_bolt);
-                _clock++;
-            }
-            Strike();
+            Sail();
+            Emit(new("again", "petrel"));
+            return;
         }
-        if (_struck >= 0) Burn();
-        Steer(input);
-        var focus = _world[_boat].Position;
-        _water.Ripples!.Focus = new(focus.X + 5, focus.Z - 2);
-        _water.Step();
-        _floats.Step();
-        _world.Step();
-        _pier.Step();
-        cut |= Observe();
-        Hear();
-        Follow(input, cut);
+        if (Now.Stage == Stage.Lost)
+        {
+            if (Now.Clock > Now.StageAt + 90 && (command.Pressed.HasFlag(PlayerButtons.Reload) || Piloted && Now.Clock > Now.StageAt + 240)) Again();
+            Move(default, Now.Walker.AtHelm ? new(0, Now.Wheel) : default);
+            return;
+        }
+
+        Look(command);
+        Use(command);
+        Story();
+        Walls();
+        Move(command, Steer(command));
+        Danger();
     }
 
-    /// <summary>Go back to the bolt, or to the start if it has not fallen yet.</summary>
-    private void Repeat(string why)
+    /// <summary>Back to the last checkpoint.</summary>
+    private void Again()
     {
-        Stage(_bolt ?? _start);
-        Emit(new("repeated", _bolt != null ? "strike" : "start", why == "asked" ? null : why));
+        bool piloted = Piloted;
+        Now = _saved;
+        // The pumps have had some time, so that nobody is stuck with a hull that cannot make it.
+        Now.Hull = MathF.Max(Now.Hull, 45);
+        Cargo.Take(_savedCargo!);
+        Before = Now;
+        Marks.Clear();
+        Take++;
+        Piloted = piloted;
+        Emit(new("again", "captain"));
     }
 
-    private void Strike()
+    private void Look(PlayerCommand command)
     {
-        _struck = _clock;
-        Emit(new("struck", "crane"));
-        Sound("thunder", "crane", Harbour.CraneTop);
-        _pier.Damage(Harbour.CraneTop, 3, .3f);
-        Light(Nearest(Harbour.Crane), new(.5f, .2f, 0), .9f);
+        ref var walker = ref Now.Walker;
+        float yaw = (float)command.LookX, pitch = (float)command.LookY;
+        walker.Yaw = Sea.Wrap(command.AbsoluteLook ? yaw : walker.Yaw + yaw);
+        walker.Pitch = Math.Clamp(command.AbsoluteLook ? pitch : walker.Pitch + pitch, -1.35f, 1.35f);
+        if (walker.Down > .3f) walker.Pitch += (.25f - walker.Pitch) * .06f;
+        // At the wheel the captain can look around but not turn the whole body.
+        if (walker.AtHelm) walker.Yaw = Math.Clamp(walker.Yaw, -2.2f, 2.2f);
     }
 
-    // The flame runs along the pier. Each store blows up when it gets there.
-    private void Burn()
+    private Orders Steer(PlayerCommand command)
     {
-        int age = _clock - _struck;
-        while (_blasts < Harbour.Stores.Length && Flame >= Harbour.Stores[_blasts].X && age >= Fuse) Explode(_blasts++);
-        // Bay after bay gives way behind each blast, toward the shore.
-        for (int i = 0; i < _blasts; i++)
+        ref var now = ref Now;
+        if (now.Stage == Stage.Home)
         {
-            int since = _clock - _fell[i];
-            if (since > 0 && since % 38 == 0 && since / 38 is >= 1 and <= 3)
-            {
-                float x = Harbour.Stores[i].X + 1 + 5.5f * (since / 38);
-                var at = new Vector3(x, 2.4f, Harbour.PierZ - .6f);
-                string bay = $"bay-{(int)((x - Harbour.Head) / Harbour.Bay)}";
-                _pier.Damage(at, radius: 5.5f, amount: 3, speed: 2);
-                Emit(new("gave-way", bay));
-                Sound("cracked", bay, at);
-            }
+            // The pilot of the harbour brings her in.
+            var to = Harbour.Berth - now.Ship.Place;
+            float off = Sea.Wrap(Sea.Angle(to.Y, to.X) - now.Ship.Heading);
+            now.Wheel += (Math.Clamp(off * 2 - now.Ship.Turning * 25, -1, 1) - now.Wheel) * .05f;
+            now.Lever = to.Length() > 170 ? .42f : -.12f;
+            return new(now.Lever, now.Wheel);
         }
-        if (age > Fuse && age % 6 == 0 && _blasts < Harbour.Stores.Length)
-            Record(MarkKind.Spark, new(Flame, Harbour.DeckTop + .1f, Harbour.PierZ + 1.4f), .5f);
+        // Without power the rudder stays hard over, and the engine only turns over.
+        if (!now.Power) return new(.18f, now.Drift);
+        if (now.Walker.AtHelm && now.IntroLeft <= 0)
+        {
+            now.Wheel += (Math.Clamp((float)command.MoveX, -1, 1) - now.Wheel) * .07f;
+            now.Lever = Math.Clamp(now.Lever + (float)command.MoveY * .45f * Moment, -.3f, 1);
+        }
+        else now.Wheel *= .96f;
+        return new(now.Lever, now.Wheel);
     }
 
-    private void Explode(int store)
-    {
-        var at = Harbour.Stores[store] + new Vector3(0, .8f, 0);
-        _fell[store] = _clock;
-        // A push from behind throws the pier toward the channel.
-        _pier.Damage(at + new Vector3(0, -.4f, -1.6f), radius: 7.5f, amount: 3.2f, speed: 8);
-        _pier.Damage(new(at.X, 1, Harbour.PierZ), radius: 8.5f, amount: 2.4f, speed: 2);
-        if (store == 0)
-        {
-            // The crane's foot gives way, and the crane falls over the channel behind the boat.
-            _pier.Break(Harbour.CraneFoot);
-            for (int k = 1; k < 6; k++)
-            {
-                int body = _pier.Body(Harbour.CraneFoot + k);
-                if (_pier.State(Harbour.CraneFoot + k) == StructurePieceState.Loose) _world.ApplyImpulse(body, new(0, 0, _world[body].Mass * (.7f * k)));
-            }
-        }
-        foreach (int id in _drums)
-        {
-            var body = _world[id];
-            var away = body.Position - at;
-            float distance = MathF.Sqrt(Vector3.Dot(away, away));
-            if (distance < 6) _world.ApplyImpulse(id, (away / distance + new Vector3(0, .7f, .5f)) * (body.Mass * 8 * (1 - distance / 6)), body.Position + new Vector3(0, .15f, .1f));
-        }
-        Record(MarkKind.Blast, at, 1);
-        Emit(new("exploded", $"store-{store}"));
-        Sound("blast", $"store-{store}", at);
-        for (int k = 0; k < 5; k++)
-        {
-            var spot = new Vector3(at.X + 2.7f * (k - 2) + .8f * (Harbour.Chance(store, k) - .5f), Harbour.DeckTop, Harbour.PierZ + 2.6f * (Harbour.Chance(k, store + 9) - .5f));
-            int piece = Nearest(spot);
-            Light(piece, spot - _pier.Pose(piece).Position, k == 2 ? 2.1f : 1.1f + .5f * Harbour.Chance(k, store));
-        }
-    }
+    /// <summary>What the captain can reach right now.</summary>
+    public enum Reach { Nothing, Wheel, Leave, GoOut, GoIn, Breaker }
 
-    private int Nearest(Vector3 to)
-    {
-        int best = 0;
-        float least = float.PositiveInfinity;
-        for (int p = 0; p < _pier.Design.Pieces.Count; p++)
-        {
-            if (Harbour.Parts[p] != Harbour.Part.Deck) continue;
-            var d = _pier.Pose(p).Position - to;
-            if (Vector3.Dot(d, d) < least) (least, best) = (Vector3.Dot(d, d), p);
-        }
-        return best;
-    }
-
-    private void Light(int piece, Vector3 offset, float size) => _blazes.Add(new(piece, offset, size, _clock, int.MaxValue));
-
-    private void Record(MarkKind kind, Vector3 at, float size) => _marks.Add(new(kind, _clock, at, size, ++_ids));
-
-    private void Sound(string kind, string id, Vector3 at)
-    {
-        // Sound needs its time. Light does not.
-        var way = at - _world[_boat].Position;
-        _sounds.Add((_clock + (int)MathF.Round(MathF.Sqrt(Vector3.Dot(way, way)) / SoundSpeed * 60), kind, id, at));
-    }
-
-    private void Hear()
-    {
-        for (int i = 0; i < _sounds.Count; i++)
-        {
-            if (_sounds[i].Clock > _clock) continue;
-            Emit(new(_sounds[i].Kind, _sounds[i].Id));
-            _heardAt = _sounds[i].At;
-            _sounds.RemoveAt(i--);
-        }
-        _weather.Clear();
-        Sky.Events(_clock - 1, _clock, _weather);
-        foreach (var e in _weather) Emit(new(e.Kind == WeatherEventKind.Thunder ? "far-thunder" : "lightning", $"strike-{e.Strike}"));
-    }
-
-    private void Steer(PlayerCommand input)
-    {
-        float ahead = _home ? .25f : (float)Math.Clamp(input.MoveY, -.5, 1), turn = (float)Math.Clamp(input.MoveX, -1, 1);
-        _throttle += Math.Clamp(ahead - _throttle, -.012f, .012f);
-        _rudder += Math.Clamp(turn - _rudder, -.03f, .03f);
-        var body = _world[_boat];
-        var frame = Frame(body.Orientation);
-        var bow = Flat(frame.Bow);
-        var right = new Vector3(-bow.Z, 0, bow.X);
-        // The sea that the boat pushes aside resists every heave, pitch and roll. That is what makes a heavy boat calm.
-        // The boat goes up and down with the water under its whole length, so a short wave moves it less than a long one.
-        float wet = MathF.Min(1, 2.5f * Submerged), mass = body.Mass, lift = 0;
-        for (int k = -1; k <= 1; k++)
-            if (_water.Sample(body.Position.X + bow.X * 4.5f * k, body.Position.Z + bow.Z * 4.5f * k, out var under)) lift += under.Wave.Y / 3;
-        _world.ApplyForce(_boat, new(0, mass * Heave * wet * (lift - body.Velocity.Y), 0));
-        var spin = body.AngularVelocity;
-        float roll = Vector3.Dot(spin, frame.Bow), pitch = Vector3.Dot(spin, frame.Side);
-        _world.ApplyTorque(_boat, (frame.Bow * (-roll * 5) + frame.Side * (-pitch * 75)) * (mass * wet));
-        var stern = body.Position + frame.Bow * -6 - frame.Up * 1;
-        if (!_water.Sample(stern.X, stern.Z, out var here) || here.Height < stern.Y) return;   // The screw is out of the water.
-        float speed = Vector3.Dot(body.Velocity, bow);
-        _world.ApplyForce(_boat, bow * (_throttle * Thrust * mass), stern with { Y = body.CenterOfMass.Y - .3f });
-        // The rudder works on the wash of the screw and on the boat's own speed.
-        float bite = _rudder * (.3f * MathF.Max(_throttle, 0) + .08f * speed) * mass;
-        _world.ApplyForce(_boat, right * -bite, stern with { Y = body.CenterOfMass.Y });
-        _world.ApplyTorque(_boat, new(0, -5 * mass * body.AngularVelocity.Y, 0));
-    }
-
-    private const float Heave = 4.8f, Thrust = 2.6f;
-
-    private static Vector3 Flat(Vector3 v)
-    {
-        float length = MathF.Sqrt(v.X * v.X + v.Z * v.Z);
-        return length > 1e-4f ? new(v.X / length, 0, v.Z / length) : Vector3.UnitX;
-    }
-
-    /// <summary>The axes of a body, from basic arithmetic alone.</summary>
-    public static (Vector3 Bow, Vector3 Up, Vector3 Side) Frame(Quaternion q) =>
-    (
-        new(1 - 2 * (q.Y * q.Y + q.Z * q.Z), 2 * (q.X * q.Y + q.W * q.Z), 2 * (q.X * q.Z - q.W * q.Y)),
-        new(2 * (q.X * q.Y - q.W * q.Z), 1 - 2 * (q.X * q.X + q.Z * q.Z), 2 * (q.Y * q.Z + q.W * q.X)),
-        new(2 * (q.X * q.Z + q.W * q.Y), 2 * (q.Y * q.Z - q.W * q.X), 1 - 2 * (q.X * q.X + q.Y * q.Y))
-    );
-
-    /// <summary>What the step did: spray at the bow, splashes, knocks, fires that went under and the way home. True when the boat was lost and the scene starts again.</summary>
-    private bool Observe()
-    {
-        var body = _world[_boat];
-        var frame = Frame(body.Orientation);
-        var stem = body.Position + frame.Bow * 6.2f + frame.Up * .3f;
-        if (_water.Sample(stem.X, stem.Z, out var sea))
-        {
-            float depth = sea.Height - stem.Y, plunge = (depth - _bowDepth) * 60;
-            if (_bowDepth <= 0 && depth > 0 && plunge > 1.3f && _clock - _slammed > 24)
-            {
-                _slammed = _clock;
-                Record(MarkKind.Spray, new(stem.X, sea.Height, stem.Z), MathF.Min(plunge / 4, 1.5f));
-                Emit(new("slammed", "bow"));
-            }
-            _bowDepth = depth;
-        }
-        // Wind tears the tops off waves around the boat.
-        if (_clock % 5 == 0)
-        {
-            float x = body.Position.X - 12 + 62 * Harbour.Chance(_clock, 1), z = body.Position.Z - 30 + 60 * Harbour.Chance(_clock, 2);
-            if (_water.Sample(x, z, out var crest) && crest.Height > .85f && crest.Depth > 3) Record(MarkKind.Crest, new(x, crest.Height, z), MathF.Min(crest.Height / 1.6f, 1.3f));
-        }
-        foreach (var splash in _floats.Splashes)
-        {
-            // A plank that bobs through the surface splashes once, not on every tick.
-            if (splash.Body == _boat || _splashed.TryGetValue(splash.Body, out int since) && _clock - since < 30) continue;
-            _splashed[splash.Body] = _clock;
-            float size = Math.Clamp(splash.Radius * .35f * splash.Speed / 5, .25f, 1.8f);
-            Record(MarkKind.Splash, splash.Position, size);
-            if (size > .5f) Emit(new("splashed", $"body-{splash.Body}"));
-        }
-        for (int i = 0; i < _blazes.Count; i++)
-        {
-            var blaze = _blazes[i];
-            if (blaze.End != int.MaxValue || _pier.State(blaze.Piece) == StructurePieceState.Standing) continue;
-            if (_floats.Submerged(_pier.Body(blaze.Piece)) < .3f) continue;
-            var at = _pier.Pose(blaze.Piece).Position;
-            _blazes[i] = blaze with { End = _clock };
-            Record(MarkKind.Hiss, at, blaze.Size);
-            Emit(new("quenched", $"fire-{i}"));
-        }
-        for (int i = 0; i < _world.ContactCount && _clock - _knocked > 40; i++)
-        {
-            var contact = _world.Contact(i);
-            if (contact.BodyA != _boat && contact.BodyB != _boat || contact.Speed < 1.6f || Array.IndexOf(_buoys, contact.BodyA) >= 0 || Array.IndexOf(_buoys, contact.BodyB) >= 0) continue;
-            float mass = _world[contact.BodyA == _boat ? contact.BodyB : contact.BodyA] is { Motion: RigidMotion.Dynamic } other ? MathF.Min(other.Mass, 6) : 6;
-            _knocked = _clock;
-            _knocks++;
-            _hull = MathF.Max(0, _hull - Math.Clamp(contact.Speed * mass * .8f, .5f, 35));
-            Emit(new("knocked", "boat"));
-        }
-        _marks.RemoveAll(m => _clock - m.Clock > (m.Kind == MarkKind.Blast ? 1200 : 300));
-        _upset = frame.Up.Y < .1f ? _upset + 1 : 0;
-        if (!_home && body.Position.X > Harbour.Mouth && body.Position.Z is > Harbour.NorthLight and < Harbour.SouthLight)
-        {
-            _home = true;
-            _finished = _clock;
-            Emit(new("home", "boat"));
-        }
-        if (_home || _hull > 0 && _upset <= 150) return false;
-        Repeat(_hull <= 0 ? "holed" : "capsized");
-        return true;
-    }
-
-    // The camera follows behind the boat and leans toward the pier when something happens there.
-    private (Vector3 Eye, Vector3 Target, float Yaw, float Pitch, float Away) _camera, _cameraBefore;
-    private int _looked;
-
-    private void Follow(PlayerCommand input, bool cut)
-    {
-        _cameraBefore = _camera;
-        var body = _world[_boat];
-        var bow = Flat(Frame(body.Orientation).Bow);
-        var (eye, target, yaw, pitch, away) = _camera;
-        if (cut) (_looked, away) = (0, 0);
-        if (input.LookX != 0 || input.LookY != 0) _looked = 180;
-        else if (_looked > 0) _looked--;
-        yaw = (yaw + (float)input.LookX) * (_looked > 0 ? 1 : .96f);
-        pitch = Math.Clamp((pitch - (float)input.LookY) * (_looked > 0 ? 1 : .96f), -.25f, .9f);
-        // Look toward the burning pier for a while after the bolt and each blast.
-        float call = 0;
-        if (_struck >= 0)
-        {
-            float since = (_clock - _struck) / 60f;
-            call = Math.Clamp(since * 3, 0, 1) * Math.Clamp((20 - since) / 3, 0, 1);
-        }
-        away += (call - away) * .035f;
-        var pier = new Vector3(Math.Clamp(Flame + 3, Harbour.Head, Harbour.Root), 4.5f, Harbour.PierZ);
-        var to = pier - body.Position;
-        float lean = _looked > 0 ? 0 : away * .32f * Math.Clamp((to.X * bow.X + to.Z * bow.Z + 6) / 12, 0, 1);
-        var gaze = Flat(Vector3.Lerp(bow, Flat(to), lean));
-        float c = MathF.Cos(yaw), s = MathF.Sin(yaw);
-        gaze = new(gaze.X * c - gaze.Z * s, 0, gaze.X * s + gaze.Z * c);
-        float distance = 18, height = 5.2f + 12 * pitch;
-        var wantEye = body.Position - gaze * distance + new Vector3(0, height, 0);
-        // Keep the eye above the waves.
-        if (_water.Sample(wantEye.X, wantEye.Z, out var sea)) wantEye.Y = MathF.Max(wantEye.Y, sea.Height + 2.4f);
-        var wantTarget = body.Position + gaze * 9 + new Vector3(0, 2.6f - 2 * pitch + 2.6f * away * (_looked > 0 ? 0 : 1), 0);
-        _camera = cut || eye == default ? (wantEye, wantTarget, 0, 0, 0)
-            : (Ease(eye, wantEye, .07f, .035f), Ease(target, wantTarget, .09f, .03f), yaw, pitch, away);
-        if (cut) _cameraBefore = _camera;
-
-        static Vector3 Ease(Vector3 from, Vector3 to, float flat, float up) =>
-            new(from.X + (to.X - from.X) * flat, from.Y + (to.Y - from.Y) * up, from.Z + (to.Z - from.Z) * flat);
-    }
-
-    public CameraPose Camera(float blend) => new(Vector3.Lerp(_cameraBefore.Eye, _camera.Eye, blend), Vector3.Lerp(_cameraBefore.Target, _camera.Target, blend), 57 * MathF.PI / 180);
-
-    // Degrees from the sine of an angle. The series holds to a tenth of a degree up to 50 degrees and is the same everywhere.
-    private static float Degrees(float sine)
-    {
-        float x = Math.Clamp(sine, -1, 1), s = x * x;
-        return 57.29578f * x * (1 + s * (1 / 6f + s * (3 / 40f + s * (15 / 336f + s * 105 / 3456f))));
-    }
-
-    /// <summary>How the boat lies in the water: degrees of heel to starboard and of the bow above level, and meters of hull below the surface.</summary>
-    public (float Heel, float Pitch, float Draft, float Wave) Trim
+    public Reach Within
     {
         get
         {
-            var body = _world[_boat];
-            var frame = Frame(body.Orientation);
-            _water.Sample(body.Position.X, body.Position.Z, out var here);
-            return (Degrees(-frame.Side.Y), Degrees(frame.Bow.Y), here.Height - (body.Position.Y - 1.6f * frame.Up.Y), here.Height);
+            ref readonly var w = ref Now.Walker;
+            if (Now.Cut > 0 || Now.IntroLeft > 0 || Now.Stage is Stage.Home or Stage.Lost) return Reach.Nothing;
+            if (w.AtHelm) return Now.Power ? Reach.Nothing : Reach.Leave;
+            static bool Near(Vector3 a, Vector3 b, float r) => Vector2.DistanceSquared(new(a.X, a.Z), new(b.X, b.Z)) < r * r;
+            if (w.OnDeck) return !Now.Power && Near(w.Feet, Walker.Breaker, 1.7f) ? Reach.Breaker : Near(w.Feet, Walker.DeckDoor, 1.2f) ? Reach.GoIn : Reach.Nothing;
+            if (Near(w.Feet, Walker.Wheel, 1.3f)) return Reach.Wheel;
+            return !Now.Power && Near(w.Feet with { Z = MathF.Abs(w.Feet.Z) }, Walker.WingDoor, 1.7f) ? Reach.GoOut : Reach.Nothing;
+        }
+    }
+
+    private void Use(PlayerCommand command)
+    {
+        ref var now = ref Now;
+        ref var walker = ref now.Walker;
+        bool pressed = command.Pressed.HasFlag(PlayerButtons.Interact);
+        if (now.Cut > 0)
+        {
+            if (--now.Cut == 24)
+            {
+                (walker.AtHelm, walker.OnDeck, walker.Speed, walker.Down) = (now.To == CutTo.Helm, now.To == CutTo.Deck, default, 0);
+                walker.Feet = now.To switch { CutTo.Deck => Walker.DeckDoor, CutTo.Helm => Walker.Wheel, _ => Walker.WingDoor };
+                (walker.Yaw, walker.Pitch) = (now.To == CutTo.Bridge ? -2 : 0, now.To == CutTo.Helm ? -.12f : 0);
+                now.Sheet = 0;
+                if (now.To == CutTo.Deck) (now.NextWave, now.Waves) = (now.Clock + 300, 0);
+                Emit(new("door", now.To.ToString()));
+            }
+            return;
+        }
+        void Go(ref Crossing now, CutTo to, int ticks = 60) => (now.To, now.Cut) = (to, ticks);
+        var reach = Within;
+        if (reach == Reach.Breaker && command.Held.HasFlag(PlayerButtons.Interact) && walker.Down <= 0)
+        {
+            now.Breaker += Moment;
+            if (now.Breaker < 1.4f) return;
+            (now.Power, now.PowerAt) = (true, now.Clock);
+            Emit(new("power", "breaker"));
+            Say(Line.Power);
+            Go(ref now, CutTo.Helm, 150);
+            return;
+        }
+        now.Breaker = 0;
+        if (!pressed) return;
+        switch (reach)
+        {
+            case Reach.Leave: walker.AtHelm = false; Emit(new("left", "helm")); break;
+            case Reach.Wheel: (walker.AtHelm, walker.Feet, walker.Speed) = (true, Walker.Wheel, default); Emit(new("took", "helm")); break;
+            case Reach.GoOut: Go(ref now, CutTo.Deck); break;
+            case Reach.GoIn: Go(ref now, CutTo.Bridge); break;
+        }
+    }
+
+    private void Say(Line line)
+    {
+        uint bit = 1u << (int)line;
+        if ((Now.Heard & bit) != 0) return;
+        Now.Heard |= bit;
+        (Now.Said, Now.SaidAt) = (line, Now.Clock);
+        Emit(new("radio", line.ToString()));
+    }
+
+    private void Begin(Stage stage)
+    {
+        (Now.Stage, Now.StageAt) = (stage, Now.Clock);
+        Emit(new("stage", stage.ToString()));
+        if (stage != Stage.Home) Save();
+    }
+
+    /// <summary>The stages follow the way that the ship has made.</summary>
+    private void Story()
+    {
+        ref var now = ref Now;
+        if (Storm.Heard(now.Clock, now.Ship.Place) is { } stroke) Emit(new("thunder", $"stroke-{stroke.Shape}"));
+        float x = now.Ship.Place.X, since = (now.Clock - now.StageAt) * Moment;
+        if (now.Clock == 90) Say(Line.Island);
+        if (now.Clock == 420) Say(Line.Cargo);
+        if (now.IntroLeft == 0 && now.Clock > 500) Say(Line.Wheel);
+        if (now.FirstAt == 0 && x > 390) Raise(ref now.First, ref now.FirstAt, .52f, 27, 15, 255, Line.FirstWall);
+        if (now.FirstAt > 0 && now.Clock > now.FirstAt + 60 * 36) Say(Line.AfterWall);
+        if (now.Stage == Stage.Open && x > 800) { Begin(Stage.Wrecks); Say(Line.Contacts); }
+        if (now.Stage == Stage.Wrecks)
+        {
+            if (x > 1080) Say(Line.Mayday);
+            if (now.BlastAt == 0 && x > 1235)
+            {
+                now.BlastAt = now.Clock;
+                Leave(MarkKind.Blast, new(Tanker.Place.X, 26, Tanker.Place.Y), 1);
+                Emit(new("blast", "arcturus"));
+                Say(Line.Blast);
+            }
+            if (now.BlastAt > 0 && now.Clock > now.BlastAt + 300) Say(Line.Oil);
+            if (x > 1800) { Begin(Stage.Spouts); Say(Line.Spouts); }
+        }
+        if (now.Stage == Stage.Spouts && x > 2680)
+        {
+            (now.Power, now.StruckAt, now.Drift) = (false, now.Clock, now.Ship.Place.Y > Harbour.Route(x) ? -.55f : .55f);
+            now.Shake = 1;
+            now.First = now.Second = default;
+            Emit(new("struck", "mast"));
+            Begin(Stage.Dark);
+            Say(Line.Strike);
+        }
+        if (now.Stage == Stage.Dark)
+        {
+            if (now.Walker.OnDeck && now.Cut == 0) Say(Line.Rail);
+            if (now.Walker.OnDeck && now.Walker.Feet.X > -36 && now.Walker.Feet.Z > 0) Say(Line.Blocked);
+            if (now.Power && now.Cut == 0) Begin(Stage.Mouth);
+        }
+        if (now.Stage == Stage.Mouth)
+        {
+            since = (now.Clock - now.StageAt) * Moment;
+            if (now.SecondAt == 0 && (since > 14 && MathF.Abs(now.Ship.Heading) < .35f || since > 24)) Raise(ref now.Second, ref now.SecondAt, now.Ship.Place.Y > Harbour.Route(x) ? -.45f : .45f, 24, 16, 270, Line.SecondWall);
+            if (now.SecondAt > 0 && now.Clock > now.SecondAt + 60 * 33 || x > 3700) Say(Line.Heads);
+            if (x > Harbour.Gate + 95 && MathF.Abs(now.Ship.Place.Y) < 200)
+            {
+                now.HomeAt = now.Clock;
+                Begin(Stage.Home);
+                Say(Line.Welcome);
+                Emit(new("home", "petrel"));
+            }
+        }
+        if (now.Power && now.Stage is Stage.Open or Stage.Wrecks && MathF.Abs(now.Ship.Heel) > .30f) Say(Line.Beam);
+        if (Cargo.Aboard < Cargo.Loaded - 3) Say(Line.Lashings);
+        if (Astray > 700) Say(Line.Course);
+    }
+
+    /// <summary>Meters from the advised course.</summary>
+    private float Astray => MathF.Max(MathF.Abs(Now.Ship.Place.Y - Harbour.Route(Now.Ship.Place.X)), -Now.Ship.Place.X);
+
+    /// <summary>A wall of water comes from an angle off the mean waves and meets the ship after some seconds.</summary>
+    private void Raise(ref Rogue wall, ref int at, float from, float seconds, float height, float length, Line line)
+    {
+        at = Now.Clock;
+        wall = Meet(from, seconds, height, length, 165, 620);
+        Say(line);
+        Emit(new("wall", line.ToString()));
+    }
+
+    private Rogue Meet(float from, float seconds, float height, float wavelength, float length, float width)
+    {
+        ref readonly var ship = ref Now.Ship;
+        Vector2 way = -new Vector2(Sea.Cos(from), Sea.Sin(from)), moves = ship.Way * ship.Ahead, meets = ship.Place + moves * seconds;
+        var wall = new Rogue(way, wavelength, height, 0, way.X * meets.Y - way.Y * meets.X, length, width);
+        return wall with { Crest = Vector2.Dot(way, meets) - wall.Speed * seconds };
+    }
+
+    private void Walls()
+    {
+        ref var now = ref Now;
+        Run(ref now.First, now.Ship);
+        Run(ref now.Second, now.Ship);
+        static void Run(ref Rogue wall, in Ship ship)
+        {
+            if (wall.Height <= 0) return;
+            wall = wall.After(Moment);
+            if (wall.Crest - Vector2.Dot(wall.Way, ship.Place) > 1100) wall = default;
+        }
+        // While the captain is on deck, waves come over the side in a steady rhythm.
+        if (now.Stage != Stage.Dark || !now.Walker.OnDeck || now.Cut > 0 || now.Power) return;
+        if (now.Clock >= now.NextWave)
+        {
+            // It comes over the rail that the captain walks along.
+            float side = now.Walker.Feet.Z > 0 ? 1.15f : -1.15f;
+            now.First = Meet(now.Ship.Heading + side, 5, 11, 112, 42, 420);
+            now.Waves++;
+            now.NextWave = now.Clock + 60 * (11 + (int)(3 * Plan.Chance(now.Waves, 77)));
+            if (now.Waves == 1) Say(Line.WaveNow);
+            Emit(new("wave-call", $"wave-{now.Waves}"));
+        }
+    }
+
+    /// <summary>Seconds until the crest of the next wave reaches the captain on deck, or a big number.</summary>
+    public float WaveIn => Now.Walker.OnDeck && Now.First.Height > 0
+        ? (Vector2.Dot(Now.First.Way, new(Now.Ship.World(Now.Walker.Feet).X, Now.Ship.World(Now.Walker.Feet).Z)) - Now.First.Crest) / (Now.First.Speed + 1) : 99;
+
+    private void Move(PlayerCommand command, Orders orders)
+    {
+        ref var now = ref Now;
+        var sea = Waves;
+        // Flooding leans her to starboard. So does the wind of a waterspout, away from it.
+        float list = (100 - now.Hull) * .0012f, swept = 0;
+        Array.Clear(_gale);
+        if (now.Stage is Stage.Wrecks or Stage.Spouts or Stage.Dark)
+            for (int i = 0; i < Spouts.Count; i++)
+            {
+                var at = Spouts.Place(i, now.Clock) - now.Ship.Place;
+                if (at.LengthSquared() > 300 * 300) continue;
+                float along = Vector2.Dot(at, now.Ship.Way), side = Vector2.Dot(at, now.Ship.Beam);
+                for (int b = 0; b < Plan.Bays; b++) _gale[b] = MathF.Max(_gale[b], Spouts.Wind(Distance(along - Plan.Bay(b), side)));
+                float near = Spouts.Wind(Distance(along - Math.Clamp(along, -100, 100), side));
+                swept += (side < 0 ? 1 : -1) * near;
+            }
+        static float Distance(float x, float z) => MathF.Sqrt(x * x + z * z);
+        float green = Math.Clamp((now.Ship.BowDepth - 17) * .16f, 0, 1.2f);
+        now.Ship.Advance(orders, sea, list + swept * .14f, now.Power ? 1 : .55f);
+        now.Ship.Place += now.Ship.Beam * (swept * 2.2f * Moment);
+        Cargo.Advance(now.Ship, Before.Ship, sea, _gale, green);
+
+        // Water that hits the bridge windows: from the bow in a dive, or torn up by a spout.
+        float hit = MathF.Max(Math.Clamp((now.Ship.BowDepth - 18.5f) * .22f, 0, 1), Math.Clamp(MathF.Abs(swept) * 1.2f - .3f, 0, 1));
+        if (Before.Ship.BowDepth < 11 && now.Ship.BowDepth >= 11 && now.Ship.BowSpeed > 1.5f)
+        {
+            // The bow goes in and throws water to both sides.
+            float force = Math.Clamp(now.Ship.BowSpeed / 7, .4f, 1.5f);
+            Leave(MarkKind.Slam, now.Ship.World(new(101, 11, 0)), force * .8f, new(now.Ship.Way.X, 0, now.Ship.Way.Y));
+            foreach (int s in new[] { -1, 1 }) Leave(MarkKind.Slam, now.Ship.World(new(84, 9, 13 * s)), force, new(now.Ship.Beam.X * s, 0, now.Ship.Beam.Y * s));
+        }
+        if (Before.Ship.BowDepth < 16 && now.Ship.BowDepth >= 16)
+        {
+            Emit(new("slam", "bow"));
+            now.Shake = MathF.Max(now.Shake, .5f);
+        }
+        now.Sheet = MathF.Max(now.Sheet - (now.Walker.OnDeck ? .55f : .38f) * Moment, now.Walker.OnDeck ? 0 : hit);
+        now.Shake = MathF.Max(0, now.Shake - .9f * Moment);
+        foreach (var blow in Cargo.Blows)
+        {
+            if (blow.Kind == BlowKind.Hull)
+            {
+                now.Hull -= 7;
+                now.Shake = MathF.Max(now.Shake, .8f);
+            }
+            Leave(blow.Kind switch { BlowKind.Snap => MarkKind.Snap, BlowKind.Bang => MarkKind.Bang, BlowKind.Splash => MarkKind.Splash, _ => MarkKind.Hull }, blow.At, blow.Size);
+            Emit(new(blow.Kind switch { BlowKind.Snap => "snap", BlowKind.Bang => "bang", BlowKind.Splash => "splash", _ => "hull" }, "container"));
+        }
+
+        ref var walker = ref now.Walker;
+        if (walker.AtHelm || now.Cut > 0 || now.IntroLeft > 0) return;
+        walker.Walk(new((float)command.MoveX, (float)command.MoveY), command.Held.HasFlag(PlayerButtons.Sprint),
+            (command.Held & (PlayerButtons.Jump | PlayerButtons.Fire)) != 0, new(-Sea.Sin(now.Ship.BowUp), now.Ship.Push));
+        if ((int)(walker.Stride / .85f) != (int)(Before.Walker.Stride / .85f)) Emit(new("step", walker.OnDeck ? "deck" : "bridge"));
+        if (walker.OnDeck) Wash(sea);
+    }
+
+    /// <summary>A wave that is higher than the deck takes away everybody who does not hold on.</summary>
+    private void Wash(in SeaState sea)
+    {
+        ref var now = ref Now;
+        ref var walker = ref now.Walker;
+        var at = now.Ship.World(walker.Feet);
+        float over = Sea.Height(new(at.X, at.Z), sea) - at.Y;
+        // Between the stacks the water has lost its force.
+        bool sheltered = walker.Feet.X < -55 || MathF.Abs(walker.Feet.Z) < 12.6f;
+        if (over < .25f || sheltered || walker.Down > .4f || now.Sheet > .35f) return;
+        now.Sheet = 1;
+        now.Shake = MathF.Max(now.Shake, .7f);
+        for (int i = -2; i <= 2; i++) Leave(MarkKind.Rail, now.Ship.World(new(walker.Feet.X + 5 * i, Plan.Deck + .5f, walker.Feet.Z > 0 ? 15.6f : -15.6f)), .8f + .3f * Plan.Chance(now.Clock, i + 5),
+            new(now.Ship.Beam.X * (walker.Feet.Z > 0 ? -1 : 1), 0, now.Ship.Beam.Y * (walker.Feet.Z > 0 ? -1 : 1)));
+        if (walker.Holding)
+        {
+            Emit(new("drenched", "captain"));
+            return;
+        }
+        now.Falls++;
+        Emit(new("swept", "captain"));
+        // Into the ship from the windward side and then aft.
+        walker.Fall(new(-7.5f, walker.Feet.Z > 0 ? 1.5f : -1.5f));
+        if (now.Falls >= 4) Lose(Ending.Overboard);
+    }
+
+    /// <summary>Rocks, wrecks, fire, too much water, an empty deck and a wrong course end the crossing.</summary>
+    private void Danger()
+    {
+        ref var now = ref Now;
+        if (now.Stage is Stage.Home or Stage.Lost) return;
+        Vector2 way = now.Ship.Way, beam = now.Ship.Beam;
+        for (int i = 0; i < 9; i++)
+        {
+            float x = -100 + 25 * i, half = Cargo.Side(x);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var at = now.Ship.Place + way * x + beam * (half * s);
+                if (at.X > 3400 && Harbour.Land(at) > 0) { Lose(Ending.Aground); return; }
+                if (at.X is > 1400 and < 1720 && Tanker.Distance(at) < 0) { Lose(Ending.Aground); return; }
+                if (now.BlastAt > 0 && Vector2.Distance(at, Tanker.Slick) < Tanker.Oil((now.Clock - now.BlastAt) * Moment)) now.Hull -= .45f * Moment;
+            }
+        }
+        if (now.BlastAt > 0 && now.ShockAt == 0 && (now.Clock - now.BlastAt) * Moment * Storm.Sound >= Vector2.Distance(now.Ship.Place, Tanker.Place))
+        {
+            // The blast reaches the ship as late as sound does.
+            now.ShockAt = now.Clock;
+            now.Shake = 1;
+            for (int b = 2; b < Plan.Bays; b++)
+                for (int r = 0; r < 4; r++) Cargo.Lashing[b * Plan.Rows + r] -= .25f;
+            Emit(new("shock", "petrel"));
+        }
+        if (now.Hull <= 0) Lose(Ending.Sunk);
+        else if (MathF.Abs(now.Ship.Heel) > 1.0f) Lose(Ending.Capsized);
+        else if (Cargo.Aboard == 0) Lose(Ending.Empty);
+        else if (Astray > 1500) Lose(Ending.Astray);
+    }
+
+    private void Lose(Ending ending)
+    {
+        if (Now.Stage == Stage.Lost) return;
+        Now.Ending = ending;
+        (Now.Stage, Now.StageAt) = (Stage.Lost, Now.Clock);
+        Emit(new("lost", ending.ToString()));
+    }
+
+    /// <summary>Bearing from the bow to the wall of water that comes, or NaN.</summary>
+    public float WallBearing
+    {
+        get
+        {
+            var wall = Now.Second.Height > 0 && Now.Stage != Stage.Dark ? Now.Second : Now.Stage != Stage.Dark ? Now.First : default;
+            if (wall.Height <= 0 || wall.Crest - Vector2.Dot(wall.Way, Now.Ship.Place) > 60) return float.NaN;
+            return Sea.Wrap(Sea.Angle(-wall.Way.Y, -wall.Way.X) - Now.Ship.Heading);
         }
     }
 
@@ -489,67 +482,63 @@ public sealed partial class ProjectGame : CommandGame
     {
         get
         {
-            var body = _world[_boat];
-            var trim = Trim;
-            int standing = 0, loose = 0, afloat = 0;
-            double sum = 0;
-            for (int p = 0; p < _pier.Design.Pieces.Count; p++)
-            {
-                if (_pier.State(p) == StructurePieceState.Standing) standing++;
-                else
-                {
-                    loose++;
-                    if (_floats.Submerged(_pier.Body(p)) is > .05f and < .98f) afloat++;
-                }
-                var at = _pier.Pose(p).Position;
-                sum += at.X + 2.0 * at.Y + 3.0 * at.Z;
-            }
+            static float R(float v, int digits = 2) => MathF.Round(v, digits) + 0f;
+            ref readonly var now = ref Now;
             return new()
             {
-                ["boat"] = new JsonObject
+                ["tick"] = Tick, ["stage"] = now.Stage.ToString(), ["ending"] = now.Ending.ToString(), ["piloted"] = Piloted,
+                ["ship"] = new JsonObject
                 {
-                    ["x"] = Q(body.Position.X), ["y"] = Q(body.Position.Y), ["z"] = Q(body.Position.Z), ["speed"] = Q(Vector3.Dot(body.Velocity, Flat(Frame(body.Orientation).Bow))),
-                    ["hull"] = Q(_hull), ["knocks"] = _knocks, ["home"] = _home,
+                    ["x"] = R(now.Ship.Place.X), ["z"] = R(now.Ship.Place.Y), ["y"] = R(now.Ship.Height), ["heading"] = R(now.Ship.Heading, 3),
+                    ["heel"] = R(now.Ship.Heel, 3), ["trim"] = R(now.Ship.BowUp, 3), ["speed"] = R(now.Ship.Ahead), ["hull"] = R(now.Hull, 1)
                 },
-                ["buoyancy"] = new JsonObject
+                ["captain"] = new JsonObject
                 {
-                    ["submerged"] = Q(_floats.Submerged(_boat)), ["heel"] = Q(trim.Heel), ["pitch"] = Q(trim.Pitch), ["draft"] = Q(trim.Draft), ["wave"] = Q(trim.Wave), ["shown"] = _gauge,
+                    ["x"] = R(now.Walker.Feet.X), ["y"] = R(now.Walker.Feet.Y), ["z"] = R(now.Walker.Feet.Z), ["yaw"] = R(now.Walker.Yaw), ["helm"] = now.Walker.AtHelm,
+                    ["deck"] = now.Walker.OnDeck, ["falls"] = now.Falls, ["reach"] = Within.ToString()
                 },
-                ["pier"] = new JsonObject
-                {
-                    ["standing"] = standing, ["loose"] = loose, ["afloat"] = afloat, ["moving"] = _pier.Moving, ["sum"] = Math.Round(sum, 2),
-                },
-                ["storm"] = new JsonObject
-                {
-                    ["clock"] = _clock, ["struck"] = _struck >= 0, ["blasts"] = _blasts, ["fires"] = _blazes.Count(b => b.End == int.MaxValue), ["take"] = _take,
-                    ["world"] = $"{_world.Digest():x16}",
-                },
+                ["cargo"] = new JsonObject { ["loaded"] = Cargo.Loaded, ["aboard"] = Cargo.Aboard, ["loose"] = Cargo.Loose },
+                ["power"] = now.Power, ["radio"] = now.Said.ToString()
             };
         }
     }
 
-    // Adding zero turns a negative zero into a plain one, which browsers print the same way.
-    private static float Q(float n) => MathF.Round(n, 2) + 0f;
-
     private View? _view;
 
-    /// <summary>One picture of everything that shows up later: the bolt, the blast, fire, spray and the drawing of the hull.</summary>
+    /// <summary>What the crossing shows for the first time on its way. Hosts prepare these while loading.</summary>
     public override IEnumerable<Scene> Looks(bool is3D, float aspect)
     {
-        // Another boat starts right before the strike, so that this one stays at its start.
-        var scout = new ProjectGame { _view = _view ??= new(this), Output = Output };
+        _view ??= new();
+        _view.Prepare();
+        // Another crossing on the same view, set down at each place.
+        var scout = new ProjectGame { _view = _view, Output = Output };
         scout.Reset();
-        scout.Stage(scout._start with { Boat = new(new(StrikeLine - .2f, .3f, 3), Quaternion.Identity) });
-        scout._gauge = true;
-        for (int tick = 0; tick < 100; tick++)
+        void At(Stage stage, float x, float z, int clock)
         {
-            scout.Step(default);
-            if (tick is 0 or 8 or 56 or 62 or 80 or 99) yield return scout.Draw(is3D, aspect, 0, 1);
+            (scout.Now.Stage, scout.Now.Ship.Place, scout.Now.Clock, scout.Now.StageAt, scout.Now.IntroLeft) = (stage, new(x, z), clock, clock - 200, 0);
+            scout.Now.First = default;
+            scout.Before = scout.Now;
         }
-        // Near the surface the water also draws the view from below.
-        scout._camera.Eye.Y = 1;
         yield return scout.Draw(is3D, aspect, 0, 1);
+        At(Stage.Open, 500, 0, 3000);
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        At(Stage.Wrecks, 1350, 170, 7000);
+        scout.Now.BlastAt = 6800;
+        foreach (var kind in Enum.GetValues<MarkKind>()) scout.Marks.Add(new((int)kind + 1, 6970, kind, scout.Now.Ship.World(new(60, 14, -30)), new(0, 0, -1), 1));
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        At(Stage.Spouts, 2150, 60, 10800);
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        At(Stage.Dark, 2750, 40, 14000);
+        (scout.Now.Power, scout.Now.StruckAt, scout.Now.Walker.OnDeck, scout.Now.Walker.AtHelm, scout.Now.Walker.Feet, scout.Now.Sheet) = (false, 13998, true, false, Walker.DeckDoor + new Vector3(4, 0, 1.6f), .6f);
+        scout.Before = scout.Now;
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        At(Stage.Home, 4500, 45, 25300);
+        (scout.Now.Power, scout.Now.HomeAt, scout.Now.Walker.OnDeck, scout.Now.Walker.AtHelm, scout.Now.Walker.Feet) = (true, 24300, false, true, Walker.Wheel);
+        scout.Before = scout.Now;
+        yield return scout.Draw(is3D, aspect, 0, 1);
+        _view.Forget();
     }
 
-    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new(this)).Draw(this, blend, aspect);
+    public override Scene Draw(bool is3D, float aspect, float yaw, float blend) => (_view ??= new()).Draw(this, blend, aspect);
 }

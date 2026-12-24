@@ -1,0 +1,92 @@
+using System.Numerics;
+
+namespace MantisProject;
+
+public enum Stage : byte { Open, Wrecks, Spouts, Dark, Mouth, Home, Lost }
+
+/// <summary>Why the ship was lost.</summary>
+public enum Ending : byte { None, Sunk, Capsized, Aground, Overboard, Empty, Astray }
+
+/// <summary>What somebody says over the radio, and the marks that make sure it is said once.</summary>
+public enum Line : byte
+{
+    None, Island, Cargo, Wheel, FirstWall, AfterWall, Contacts, Mayday, Blast, Oil, Spouts, Strike, Rail, WaveNow, Blocked, Power, SecondWall, Heads, Welcome, Beam, Lashings, Course
+}
+
+/// <summary>Everything that changes during the crossing except the containers. A copy is a checkpoint.</summary>
+public struct Crossing
+{
+    public const int Intro = 660;
+    public int Clock, StageAt, IntroLeft;
+    public Stage Stage;
+    public Ending Ending;
+    public Ship Ship;
+    public Walker Walker;
+    public Rogue First, Second;
+    /// <summary>Clock when each wall was sighted, 0 for none.</summary>
+    public int FirstAt, SecondAt;
+    public float Hull;
+    /// <summary>Order on the engine lever and the wheel.</summary>
+    public float Lever, Wheel;
+    /// <summary>0 in the dark, 1 with light.</summary>
+    public bool Power;
+    /// <summary>Seconds that the breaker has been held.</summary>
+    public float Breaker;
+    /// <summary>Clock of the lightning in the mast, the return of the power, the blast, its arrival at the ship and the end of the way. 0 for not yet.</summary>
+    public int StruckAt, PowerAt, BlastAt, ShockAt, HomeAt;
+    /// <summary>Water on the windows or in the captain's eyes, 0 to 1.</summary>
+    public float Sheet;
+    public int Falls, Waves, NextWave;
+    /// <summary>Ticks until a black cut is over. The captain moves at its middle.</summary>
+    public int Cut;
+    public CutTo To;
+    public Line Said;
+    public int SaidAt;
+    /// <summary>One bit for each line that has been said.</summary>
+    public uint Heard;
+    public float Shake;
+    /// <summary>The angle at which the rudder is stuck in the dark.</summary>
+    public float Drift;
+}
+
+public enum MarkKind : byte { Slam, Splash, Snap, Bang, Hull, Rail, Blast }
+/// <summary>Something that the view shows with particles, and the clock when it happened.</summary>
+public readonly record struct Mark(int Id, int Clock, MarkKind Kind, Vector3 At, Vector3 Way, float Size);
+
+public enum CutTo : byte { None, Deck, Bridge, Helm }
+
+/// <summary>The burning tanker and its oil.</summary>
+public static class Tanker
+{
+    public static readonly Vector2 Place = new(1560, -55);
+    public const float Heading = .59f, HalfLength = 88, Half = 17;
+    public static Vector2 Way => new(Sea.Cos(Heading), Sea.Sin(Heading));
+
+    /// <summary>Meters from the hull of the tanker.</summary>
+    public static float Distance(Vector2 at)
+    {
+        float along = Math.Clamp(Vector2.Dot(at - Place, Way), -HalfLength, HalfLength);
+        return Vector2.Distance(at, Place + Way * along) - Half;
+    }
+
+    /// <summary>The oil spreads downwind of the tanker after the blast.</summary>
+    public static float Oil(float seconds) => seconds <= 0 ? 0 : 115 * Sea.Smooth(0, 14, seconds);
+    public static readonly Vector2 Slick = new(1505, -45);
+}
+
+/// <summary>Three waterspouts that wander across the route.</summary>
+public static class Spouts
+{
+    public const int Count = 3;
+    /// <summary>Radius of the walls of the column at the water.</summary>
+    public const float Core = 26;
+
+    public static Vector2 Place(int i, int clock)
+    {
+        float t = clock / 60f, x = 2060 + 225 * i;
+        return new(x + 45 * Sea.Sin(t * .043f + 2.1f * i), Harbour.Route(x) + 165 * Sea.Sin(t * .062f + 2.4f * i + .7f));
+    }
+
+    /// <summary>How strong the wind of a spout is at a place. It is 1 at the wall.</summary>
+    public static float Wind(float distance) => distance < Core ? 1 : Sea.Smooth(150, Core, distance);
+}

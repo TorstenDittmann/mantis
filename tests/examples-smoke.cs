@@ -389,10 +389,11 @@ return await Check.Run(() =>
         Check.Equal("420:arrived 540:left 900:returned", Timeline(frames));
     }
     {
-        // tests/storm-smoke.cs repeats the strike and compares the trip with the browser.
-        var (_, frames) = Replay("Storm", 2251);
-        Check.Equal("742:struck 790:exploded 1067:exploded 1344:exploded 2100:home", string.Join(" ",
-            Timeline(frames).Split(' ').Where(e => e.EndsWith("struck") || e.EndsWith("exploded") || e.EndsWith("home"))));
+        // The pilot sails the whole crossing. tests/storm-smoke.cs also loses the ship and compares the crossing with the browser.
+        var (_, frames) = Replay("Storm", 25729);
+        Check.Equal("2343:wall 6526:blast 13502:struck 15407:power 16997:wall 24228:home", string.Join(" ",
+            Timeline(frames).Split(' ').Where(e => e[(e.IndexOf(':') + 1)..] is "wall" or "blast" or "struck" or "power" or "home" or "lost")));
+        Check.Equal(333, (int)State(frames, 25729)["cargo"]!["aboard"]!);
     }
     {
         // One cut, plain and then with every effect. Slow motion makes the straw's fall longer, never the way to the cut.

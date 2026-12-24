@@ -1,0 +1,97 @@
+// Moves a grid of water with the waves of Sea.cs. Keep the two in step: python Art/water.py waves writes both tables.
+// Each wave is a wave vector, an amplitude and a phase. Water moves in circles, so crests are sharp and troughs are wide.
+const int WAVES = 20;
+const vec4 SWELL[WAVES] = vec4[WAVES](
+// waves
+    vec4(-0.018461, -0.002979, 2.500, 6.1633), vec4(-0.021121, 0.002119, 3.600, 1.2850), vec4(-0.024349, -0.000487, 3.900, 3.4792), vec4(-0.027132, 0.006067, 3.000, 3.0387),
+    vec4(-0.030941, -0.009571, 2.100, 2.2197), vec4(-0.036119, 0.012777, 1.500, 3.7171), vec4(-0.046585, 0.005331, 1.150, 1.4784), vec4(-0.057104, -0.001345, 0.950, 5.0404),
+    vec4(-0.066406, 0.021542, 0.780, 5.4496), vec4(-0.067357, -0.053584, 0.630, 0.8090), vec4(-0.033253, 0.101170, 0.510, 2.9347), vec4(-0.130510, -0.010088, 0.420, 1.7414),
+    vec4(-0.137825, 0.083425, 0.340, 0.5222), vec4(-0.198277, -0.021749, 0.275, 5.6294), vec4(-0.235154, -0.073587, 0.225, 2.7014), vec4(-0.278899, 0.108331, 0.186, 0.9280),
+    vec4(-0.288672, 0.223860, 0.152, 4.2309), vec4(-0.442921, -0.072398, 0.124, 1.2706), vec4(-0.547045, -0.067200, 0.100, 5.6639), vec4(-0.576484, 0.352303, 0.082, 1.3644)
+// end
+);
+const float PI2 = 6.2831853;
+// How long ago the water is looked at to see whether it has broken since, and how much of that foam is left.
+const float AGO[4] = float[4](0., 1.3, 3., 5.4);
+const float LEFT[4] = float[4](1., .8, .52, .27);
+
+void vertex(inout Vertex v, VertexInput i) {
+    // Tiles double in size with the distance. Every other vertex slides onto its neighbor before the next size begins.
+    vec2 at = v.position.xz;
+    float cells = i.instance.x;
+    float away = distance(at, i.eye.xz);
+    float slide = clamp((away - i.instance.y) / (i.instance.z - i.instance.y), 0., 1.);
+    vec2 odd = fract(i.local.xz * cells * .5 + .001) * 2.;
+    at -= step(.5, odd) * i.instance.w * slide;
+
+    float calm = sea.x * mix(1., sea.w, smoothstep(sea.y, sea.z, at.x));
+    // Waves that the grid cannot carry fade out.
+    float gap = max(i.instance.w * (1. + slide), away * .008);
+    vec3 moved = vec3(0.);
+    vec2 slope = vec2(0.);
+    // Squeeze of the water along X, along Z and across, now and at the times above.
+    vec3 squeeze[4] = vec3[4](vec3(0.), vec3(0.), vec3(0.), vec3(0.));
+    for (int w = 0; w < WAVES; w++) {
+        vec4 wave = SWELL[w];
+        float k = length(wave.xy);
+        float speed = sqrt(9.81 * k);
+        float a = wave.z * calm;
+        float fade = smoothstep(2.2, 5., PI2 / (k * gap));
+        vec2 d = wave.xy / k;
+        float now = dot(wave.xy, at) - speed * i.time + wave.w;
+        float s = sin(now), c = cos(now);
+        moved += fade * a * vec3(-d.x * s, c, -d.y * s);
+        slope -= fade * a * wave.xy * s;
+        vec3 dd = a * k * vec3(d.x * d.x, d.y * d.y, d.x * d.y);
+        squeeze[0] += dd * c;
+        for (int t = 1; t < 4; t++) squeeze[t] += dd * cos(now + speed * AGO[t]);
+    }
+    for (int r = 0; r < 2; r++) {
+        vec4 way = r == 0 ? rogue : rogue2, where = r == 0 ? roguewhere : rogue2where;
+        if (way.w <= 0.) continue;
+        float k = way.z, speed = sqrt(9.81 / k);
+        float along = dot(way.xy, at) - where.x, across = dot(vec2(-way.y, way.x), at) - where.y;
+        float side = exp(-across * across * where.w);
+        for (int t = 0; t < 4; t++) {
+            float l = along + speed * AGO[t];
+            float a = way.w * calm * side * exp(-l * l * where.z);
+            float s = sin(k * l), c = cos(k * l);
+            if (t == 0) {
+                moved += a * vec3(-way.x * s, c, -way.y * s);
+                slope -= a * way.xy * (k * s + 2. * l * where.z * c);
+            }
+            squeeze[t] += a * k * c * vec3(way.x * way.x, way.y * way.y, way.x * way.y);
+        }
+    }
+    float broken = 0.;
+    for (int t = 0; t < 4; t++) {
+        float open = (1. - squeeze[t].x) * (1. - squeeze[t].y) - squeeze[t].z * squeeze[t].z;
+        broken = max(broken, LEFT[t] * clamp((.66 - open) * 2.4, 0., 1.));
+    }
+    v.position = vec3(at.x, 0., at.y) + moved;
+    vec3 sideways = vec3(1. - squeeze[0].x, slope.x, -squeeze[0].z), onward = vec3(-squeeze[0].z, slope.y, 1. - squeeze[0].y);
+    v.normal = cross(onward, sideways);
+    if (v.normal.y < .05) v.normal = vec3(-slope.x, 1., -slope.y);
+    // The ship pushes the sea out of the way. Inside its outline the water stays under the deck. Where a wave stands
+    // higher than the deck it runs over it, and gets shallower toward the middle.
+    vec2 off = v.position.xz - hull.xy;
+    vec2 aboard = vec2(dot(off, hull.zw), dot(off, vec2(-hull.w, hull.z)));
+    float bow = clamp((aboard.x - 40.) / 62., 0., 1.);
+    float side = 15.2 * pow(max(1. - pow(bow, 2.2), 0.), .8) - abs(aboard.y);
+    if (hulltop.w > 0. && side > 0. && aboard.x > -103. && aboard.x < 101.) {
+        float deck = hulltop.x + hulltop.y * aboard.x + hulltop.z * aboard.y + 3.2 * smoothstep(76.2, 77.2, aboard.x);
+        float over = v.position.y - deck;
+        float run = clamp(over, 0., 3.5) * exp(-side * (aboard.x > 77. ? .12 : .42));
+        v.position.y = min(v.position.y, deck + mix(-2.5, run, smoothstep(.2, 1.1, over)));
+        v.normal = mix(vec3(0., 1., 0.), normalize(v.normal), .3);
+        if (over > 0.) broken = max(broken, .46);
+    }
+    if (hulltop.w > 0.) {
+        // White water along the hull, torn up by the bow, and the wake that she leaves.
+        float astern = -100. - aboard.x, wide = 13. + .10 * max(astern, 0.);
+        float along = smoothstep(-108., -90., aboard.x) * smoothstep(112., 96., aboard.x) * exp(min(side, 0.) / (3. + 4. * bow)) * step(side, .5);
+        float wake = smoothstep(-6., 8., astern) * exp(-max(astern, 0.) / 170.) * exp(-aboard.y * aboard.y / (wide * wide));
+        broken = max(broken, max(.52 * along, .55 * wake) * calm);
+    }
+    v.color = vec4(broken, moved);
+}

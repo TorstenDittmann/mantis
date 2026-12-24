@@ -1,0 +1,162 @@
+{
+  "fonts": {
+    "text": "BarlowCondensed-Medium.woff2",
+    "title": "BarlowCondensed-SemiBold.woff2"
+  },
+  "globals": {
+    "sea": [
+      1,
+      4350,
+      4700,
+      0.045
+    ],
+    "rogue": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "roguewhere": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "rogue2": [
+      -1,
+      0,
+      0.02,
+      0
+    ],
+    "rogue2where": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "dawn": [
+      1,
+      1,
+      1,
+      0
+    ],
+    "mood": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "bolt2": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "hull": [
+      0,
+      0,
+      1,
+      0
+    ],
+    "hulltop": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "surfaces": {
+    "sky": {
+      "source": "storm.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "SKY"
+      ],
+      "textures": {
+        "billows": "3d"
+      }
+    },
+    "sea": {
+      "source": "storm.glsl",
+      "vertex": "swell.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "SEA"
+      ],
+      "textures": {
+        "chop": "3d",
+        "foam": "2d"
+      }
+    },
+    "container": {
+      "source": "container.glsl"
+    },
+    "hull": {
+      "source": "hull.glsl"
+    },
+    "glass": {
+      "source": "glass.glsl",
+      "lighting": "unlit"
+    },
+    "glow": {
+      "source": "glow.glsl",
+      "lighting": "unlit"
+    },
+    "dial": {
+      "source": "dial.glsl",
+      "lighting": "unlit"
+    },
+    "radar": {
+      "source": "display.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "RADAR"
+      ],
+      "textures": {
+        "echo": "2d"
+      }
+    },
+    "chart": {
+      "source": "display.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "CHART"
+      ],
+      "textures": {
+        "picture": "color"
+      }
+    },
+    "conning": {
+      "source": "display.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "CONNING"
+      ]
+    },
+    "spout": {
+      "source": "spout.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "billows": "3d"
+      }
+    },
+    "spray": {
+      "source": "spray.glsl",
+      "lighting": "unlit",
+      "textures": {
+        "billows": "3d"
+      }
+    }
+  },
+  "license": "Original surface functions and pictures by the Mantis authors, MIT",
+  "licenses": {
+    "BarlowCondensed-Medium.woff2": "OFL-1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)",
+    "BarlowCondensed-SemiBold.woff2": "OFL-1.1, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)"
+  }
+}
