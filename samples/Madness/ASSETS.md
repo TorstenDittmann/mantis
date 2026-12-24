@@ -1,14 +1,3 @@
-<<<<<<< HEAD
-# Sources
-
-Everything that is not listed here was made for this game.
-
-## Creatures
-
-| File | Source | License |
-| --- | --- | --- |
-| `Art/creatures/hide-*.jpg` | [Leather030](https://ambientcg.com/a/Leather030), ambientCG | CC0 |
-=======
 # Assets of At the Mountains of Madness
 
 Everything here was made in this repository or is in the public domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/), except the typeface.
@@ -61,4 +50,9 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 | [worn_rock_natural_01](https://polyhaven.com/a/worn_rock_natural_01) | lime |
 | [marble_cliff_01](https://polyhaven.com/a/marble_cliff_01) | flow |
 | [rocks_ground_05](https://polyhaven.com/a/rocks_ground_05) | rubble |
->>>>>>> cc5422a35cebdd419c2e0021900b2ef2fa5d4668
+
+## Creatures
+
+| File | Source | License |
+| --- | --- | --- |
+| `Art/creatures/hide-*.jpg` | [Leather030](https://ambientcg.com/a/Leather030), ambientCG | CC0 |
