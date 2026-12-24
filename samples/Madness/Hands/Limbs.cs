@@ -23,9 +23,10 @@ internal sealed class Limbs
     private static readonly Spring Give = new(Hertz: 3.6f, Damping: .82f);
     public Side Right { get; } = new(false);
     public Side Left { get; } = new(true);
+    private static readonly RigidFilter Solids = new() { Dynamic = false };
     /// <summary>How far the torch is up, from 0 to 1.</summary>
     public float Torch { get; private set; }
-    private float _was; private int _strip; private bool _bare, _fresh = true;
+    private float _was, _back; private int _strip, _press, _knock; private bool _lit; private bool _bare, _fresh = true;
 
     /// <summary>Bring a hand to a place in the space of the eyes, for this tick. Call it again in every tick that needs it.</summary>
     /// <param name="quick">1 is the pace of a calm man, 3 a blow.</param>
@@ -50,15 +51,20 @@ internal sealed class Limbs
     public void Tick(World world)
     {
         var hero = world.Hero; var feel = hero.Feel; if (world.Cut) _fresh = true; _was = Torch; bool lights = hero.Lit && hero.Capsule != null && Left.Want == null && Left.Tool < .5f; Torch += ((lights ? 1 : 0) - Torch) * .09f;
+        // A thumb on the switch, an arm that gives way to a wall, and a lamp that gets a knock when it dies.
+        if (hero.Lit != _lit) { _lit = hero.Lit; _press = 16; } if (_press > 0) _press--; bool blocked = false; float free = 1; if (Torch > .05f && hero.Capsule != null) { blocked = world.Level.Rigid.CastRay(hero.Eye, hero.Eye + hero.Forward * .85f, out var wall, Solids); free = blocked ? wall.Fraction * .85f : 1; } _back += ((blocked ? Math.Clamp(.78f - free, 0, .30f) : 0) - _back) * .14f;
+        if (_knock > 0) _knock--; else if (hero.Lit && world.Needs.Battery < .12f && world.Tick % 420 == 0 && Right.Tool < .1f && Right.Want == null && hero.Carries == null) _knock = 54;
+        if (_knock is > 4 and < 46 && Right.Want == null) { float hit = MathF.Max(0, MathF.Sin(_knock * .42f)); Reach(false, new(-.045f + .05f * hit, -.150f, -.42f), new(-.35f, .75f, -.55f), new(.9f, .3f, .1f), "palm", 2.4f); }
         // The mitts come off with the teeth, one after the other.
         if (hero.Bare != _bare) { _bare = hero.Bare; _strip = 34; } if (_strip > 0) { _strip--; float t = 1 - _strip / 34f, near = MathF.Sin(t * MathF.PI); if (Right.Want == null) Reach(false, new(.05f + .10f * (1 - near), -.30f + .13f * near, -.30f + .04f * near), new(-.7f, .5f, -.4f), new(.2f, .6f, -.8f), t < .5f ? "pinch" : "loose", 1.6f); if (Left.Want == null || _strip > 0) Reach(true, new(-.02f - .14f * (1 - near), -.32f + .13f * near, -.30f), new(.6f, .4f, -.6f), new(-.3f, .8f, -.5f), "loose", 1.6f); }
         // A weapon leads the hands exactly, and Arms knows how.
         (Right.WasTool, Left.WasTool) = (Right.Tool, Left.Tool); bool armed = world.Role is Walk { Rail: null } && hero.Carries == null && Right.Want == null && world.Arms.Hold != null; var (gl, gr) = armed ? world.Arms.Hold!.At(0) : default; foreach (bool left in (bool[])[true, false]) { var side = left ? Left : Right; var g = left ? gl : gr; float w = armed ? g.Weight : 0; side.Tool += Math.Clamp(w - side.Tool, -.14f, .14f); if (w > .3f) { side.Want = g; side.Quick = 3; } }
         Right.Mitt = Left.Mitt = _bare ? _strip > 17 ? 1 : 0 : _strip > 17 ? 0 : 1;
-        float snow = world.Air.Snow * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), white = Math.Clamp(.25f + .75f * snow, 0, 1) * Math.Clamp((-world.Air.Cold - 2) / 22, 0, 1);
+        float snow = world.Air.Snow * (1 - (world.Level.Room(hero.Feet)?.Shelter ?? 0)), frost = Math.Clamp(.25f + .75f * snow, 0, 1) * Math.Clamp((-world.Air.Cold - 2) / 22, 0, 1);
         foreach (var side in (Side[])[Right, Left])
         {
-            side.Frost += (white - side.Frost) * (white > side.Frost ? .0006f : .0012f); if (_fresh) side.Frost = white * .7f; var want = side.Want ?? Idle(world, side); bool own = side.Want == null; side.Want = null; (side.WasFirm, side.WasSpot, side.WasSpotTurn) = (side.Firm, side.WasSpotNow, side.WasTurnNow); (side.WasSpotNow, side.WasTurnNow) = (side.Spot, side.SpotTurn); side.Firm = _fresh ? side.Fixed ? 1 : 0 : Math.Clamp(side.Firm + (side.Fixed ? .07f * side.Quick : -.09f), 0, 1); side.Fixed = false; float quick = own ? 1 : side.Quick; side.Quick = 1;
+            // A lamp warms the mitten that holds it.
+            float white = side.Left ? frost * (1 - .8f * Torch) : frost; side.Frost += (white - side.Frost) * (white > side.Frost ? .0006f : .0025f); if (_fresh) side.Frost = white * .7f; var want = side.Want ?? Idle(world, side); bool own = side.Want == null; side.Want = null; (side.WasFirm, side.WasSpot, side.WasSpotTurn) = (side.Firm, side.WasSpotNow, side.WasTurnNow); (side.WasSpotNow, side.WasTurnNow) = (side.Spot, side.SpotTurn); side.Firm = _fresh ? side.Fixed ? 1 : 0 : Math.Clamp(side.Firm + (side.Fixed ? .07f * side.Quick : -.09f), 0, 1); side.Fixed = false; float quick = own ? 1 : side.Quick; side.Quick = 1;
             var to = want.At; var turn = want.Turn; if (side.Left) { to.X = -to.X; turn = new(turn.X, -turn.Y, -turn.Z, turn.W); }
             (side.WasAt, side.WasTurn) = (side.At, side.Turn); side.Curl.CopyTo(side.WasCurl, 0); if (_fresh) { side.At = side.WasAt = to; side.Turn = side.WasTurn = turn; side.Speed = default; }
             var spring = Give with { Hertz = Give.Hertz * quick }; spring.Step(ref side.At.X, ref side.Speed.X, to.X, World.Dt); spring.Step(ref side.At.Y, ref side.Speed.Y, to.Y, World.Dt); spring.Step(ref side.At.Z, ref side.Speed.Z, to.Z, World.Dt);
@@ -73,8 +79,10 @@ internal sealed class Limbs
         var hero = world.Hero; var feel = hero.Feel; float m = side.Left ? -1 : 1, runs = Math.Clamp((hero.Speed - 2.6f) / 1.6f, 0, 1) * (hero.Slides ? 0 : 1), walk = hero.Grounded && !hero.Slides ? Math.Clamp(hero.Speed / 2, 0, 1) : 0, swing = MathF.Sin(feel.Stride * MathF.PI) * m, t = world.Time / 60f;
         if (side.Left && Torch > .02f && hero.Lit)
         {
-            // Beside the head, a little lower, with the beam where the eyes look.
-            var at = new Vector3(-.185f, -.150f - .03f * runs, -.345f + .02f * runs) + new Vector3(0, .012f * swing, .035f * swing) * runs; return new(at, Facing(new(.25f, -.55f, -.80f), new(-.97f, -.14f, -.20f)), "torch", 1);
+            // Beside the head, a little lower, with the beam where the eyes look. It rides on the steps, rises when one looks down, and in a run the arm works and the beam flies.
+            float pitch = (float)hero.Pitch, heel = MathF.Abs(MathF.Cos(feel.Stride * MathF.PI)), knock = _knock is > 4 and < 46 ? MathF.Max(0, MathF.Sin(_knock * .42f)) : 0, down = hero.Posture == Posture.Crawl ? 1 : hero.Posture == Posture.Crouch ? .5f : 0;
+            var at = new Vector3(-.185f + .012f * down, -.150f + .062f * runs + Math.Clamp(-pitch * .07f, -.03f, .05f) - .02f * down + .06f * _back, -.345f - .045f * runs + _back) + new Vector3(.006f * swing, -.011f * heel, .014f * swing) * walk + new Vector3(.030f * swing, .026f * swing, .060f * swing) * runs + new Vector3(.020f, .008f, 0) * knock;
+            var fingers = new Vector3(.25f + .05f * swing * walk + .22f * swing * runs, -.55f + .035f * heel * walk - .14f * runs + .25f * swing * runs + .5f * _back, -.80f); return new(at, Facing(fingers, new(-.97f, -.14f - .10f * swing * runs, -.20f)), _press > 5 ? "switch" : "torch", _press > 0 ? 2 : 1);
         }
         if (hero.Slides) return new(new(.40f * m, -.20f, -.42f), Facing(new(.5f * m, .25f, -.8f), new(.3f * m, .9f, .3f)), "open", 1);
         if (!hero.Grounded) return new(new(.34f * m, -.24f, -.40f), Facing(new(.35f * m, .1f, -.9f), new(.35f * m, .9f, .2f)), "open", 1);
@@ -149,7 +157,7 @@ internal static class Fist
     {
         ["loose"] = [.35f, .10f, .20f, .20f, .25f, .35f, .20f, .32f, .42f, .24f, .38f, .48f, .28f, .42f, .52f, .30f, .55f], ["open"] = [-.10f, -.25f, .02f, .05f, .02f, .10f, .05f, .0f, .10f, .05f, .02f, .12f, .06f, .05f, .14f, .08f, 1.25f], ["flat"] = [-.05f, .05f, .02f, .05f, .02f, .05f, .02f, .02f, .05f, .02f, .02f, .05f, .02f, .02f, .05f, .02f, .55f],
         ["fist"] = [.95f, .30f, .55f, .60f, 1.25f, 1.45f, .85f, 1.32f, 1.50f, .85f, 1.36f, 1.50f, .85f, 1.40f, 1.50f, .85f, 0], ["torch"] = [.80f, .06f, .30f, .35f, .78f, 1.05f, .60f, .95f, 1.12f, .62f, 1.05f, 1.15f, .62f, 1.12f, 1.15f, .62f, .05f],
-        ["pinch"] = [1.00f, .10f, .25f, .35f, .85f, .65f, .35f, .90f, .75f, .40f, 1.05f, .95f, .50f, 1.15f, 1.05f, .55f, .1f], ["cup"] = [.70f, .02f, .20f, .30f, .45f, .60f, .40f, .48f, .62f, .40f, .52f, .66f, .42f, .60f, .70f, .45f, .55f], ["palm"] = [.10f, -.10f, .05f, .10f, .08f, .22f, .12f, .08f, .20f, .12f, .10f, .22f, .12f, .14f, .26f, .14f, .8f],
+        ["switch"] = [.62f, .22f, .62f, .75f, .78f, 1.05f, .60f, .95f, 1.12f, .62f, 1.05f, 1.15f, .62f, 1.12f, 1.15f, .62f, .05f], ["pinch"] = [1.00f, .10f, .25f, .35f, .85f, .65f, .35f, .90f, .75f, .40f, 1.05f, .95f, .50f, 1.15f, 1.05f, .55f, .1f], ["cup"] = [.70f, .02f, .20f, .30f, .45f, .60f, .40f, .48f, .62f, .40f, .52f, .66f, .42f, .60f, .70f, .45f, .55f], ["palm"] = [.10f, -.10f, .05f, .10f, .08f, .22f, .12f, .08f, .20f, .12f, .10f, .22f, .12f, .14f, .26f, .14f, .8f],
         ["shaft"] = [1.00f, .15f, .45f, .55f, 1.05f, 1.35f, .75f, 1.12f, 1.38f, .75f, 1.16f, 1.38f, .75f, 1.20f, 1.38f, .75f, 0], ["pistol"] = [.75f, .12f, .25f, .25f, .25f, .85f, .45f, 1.05f, 1.30f, .70f, 1.10f, 1.32f, .70f, 1.15f, 1.32f, .70f, 0], ["stock"] = [.85f, .10f, .30f, .35f, .30f, .80f, .45f, .90f, 1.20f, .65f, .95f, 1.22f, .65f, 1.00f, 1.22f, .65f, 0],
         ["fore"] = [.35f, -.05f, .15f, .25f, .50f, .85f, .50f, .52f, .88f, .50f, .55f, .90f, .52f, .60f, .92f, .55f, .3f], ["stick"] = [.95f, .20f, .40f, .50f, 1.15f, 1.42f, .80f, 1.20f, 1.45f, .80f, 1.24f, 1.45f, .80f, 1.28f, 1.45f, .80f, 0], ["bottle"] = [.75f, .0f, .20f, .30f, .65f, .85f, .50f, .70f, .88f, .50f, .75f, .92f, .52f, .82f, .95f, .55f, .2f], ["wrap"] = [.95f, .15f, .30f, .40f, .80f, .90f, .45f, .85f, .95f, .50f, .95f, 1.05f, .55f, 1.05f, 1.10f, .60f, .1f], ["book"] = [.55f, -.30f, .25f, .40f, .10f, .22f, .15f, .10f, .24f, .15f, .12f, .26f, .16f, .14f, .30f, .18f, .7f], ["pencil"] = [1.02f, .12f, .35f, .45f, .95f, .80f, .45f, 1.02f, .95f, .55f, 1.10f, 1.05f, .60f, 1.18f, 1.10f, .62f, .05f],
         // A bar of 15 mm in the mittens, a round knob of 20 mm, and a palm against somebody's chest.

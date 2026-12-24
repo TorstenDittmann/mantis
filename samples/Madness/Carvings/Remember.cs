@@ -28,7 +28,7 @@ internal sealed class Remember(string history, float seconds = 20) : Role
         world.Know($"walls.{history}"); world.Say("remember-end", world.Hero.Eye, what: history); world.Be(new Walk());
     }
     public override CameraPose Eyes(World world) => _game?.Eyes(world) ?? base.Eyes(world);
-    public override void Draw(Scene scene, World world, in Sight sight) => _game?.Draw(scene, world, sight);
+    public override void Draw(Scene scene, World world, in Sight sight) { if (_game != null) _game.Draw(scene, world, sight); else world.Hero.Limbs.Draw(scene, world, sight); }
     public override PlayerCommand Guide(World world) => _game?.Guide(world) ?? default;
     public override IEnumerable<(string, string)> Prompts(World world) => _game?.Prompts(world) ?? [("look", $"The wall moves: {history}  {(int)(_ticks / (seconds * .6f))} %")];
 }
