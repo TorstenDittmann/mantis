@@ -108,7 +108,9 @@ def material(name, colour, data=None, blend=False):
 
 material('weaves', 'weaves.jpg', 'reliefs.jpg')
 for s in skins: material(f'skin_{s}', f'skin_{s}.jpg')
-for e in ('brown', 'blue', 'grey', 'green'): material(f'eyes_{e}', f'eyes_{e}.jpg')
+# Sculpted faces of our own, from sculpt.py.
+for s in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/face_*.jpg')): material(f'face_{s}', f'face_{s}.jpg', f'relief_{s}.jpg')
+for e in sorted(os.path.basename(p)[5:-4] for p in glob.glob(f'{OUT}/eyes_*.jpg')): material(f'eyes_{e}', f'eyes_{e}.jpg')
 material('teeth', 'teeth.jpg')
 for b in kept: material(b, f'{b}.png', blend=True)
 import base64

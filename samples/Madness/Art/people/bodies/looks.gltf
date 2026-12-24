@@ -208,6 +208,33 @@
      },
      "indices": 3,
      "material": 20
+    },
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 21
+    },
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 22
+    },
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 23
     }
    ]
   }
@@ -389,6 +416,36 @@
     }
    },
    "alphaMode": "BLEND"
+  },
+  {
+   "name": "face_lake",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 22
+    },
+    "metallicRoughnessTexture": {
+     "index": 23
+    }
+   }
+  },
+  {
+   "name": "face_lakearms",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 24
+    },
+    "metallicRoughnessTexture": {
+     "index": 25
+    }
+   }
+  },
+  {
+   "name": "eyes_lake",
+   "pbrMetallicRoughness": {
+    "baseColorTexture": {
+     "index": 26
+    }
+   }
   }
  ],
  "textures": [
@@ -479,6 +536,26 @@
   {
    "source": 21,
    "sampler": 0
+  },
+  {
+   "source": 22,
+   "sampler": 0
+  },
+  {
+   "source": 23,
+   "sampler": 0
+  },
+  {
+   "source": 24,
+   "sampler": 0
+  },
+  {
+   "source": 25,
+   "sampler": 0
+  },
+  {
+   "source": 26,
+   "sampler": 0
   }
  ],
  "images": [
@@ -547,6 +624,21 @@
   },
   {
    "uri": "brows_eyebrow010.png"
+  },
+  {
+   "uri": "face_lake.jpg"
+  },
+  {
+   "uri": "relief_lake.jpg"
+  },
+  {
+   "uri": "face_lakearms.jpg"
+  },
+  {
+   "uri": "relief_lakearms.jpg"
+  },
+  {
+   "uri": "eyes_lake.jpg"
   }
  ],
  "samplers": [

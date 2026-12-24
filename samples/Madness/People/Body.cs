@@ -33,6 +33,9 @@ internal sealed class Body
         ["crawl"] = new("crawl", Gaze: .5f, Face: "effort"), ["grabbed"] = new("grabbed", Gaze: 0, Fade: .12f, Face: "scream"), ["hurt"] = new("hurt", Gaze: .7f, Fade: .45f, Face: "pain"), ["dead"] = new("dies", false, Gaze: 0, Fade: .15f, Face: "dead"), ["fall"] = new("dies", false, Gaze: 0, Fade: .12f, Face: "pain"), ["still"] = new("dead", Gaze: 0, Fade: 0, Face: "dead"),
         ["photograph"] = new("photograph", Gaze: .3f), ["write"] = new("write", Gaze: .1f), ["drink"] = new("drink", Upper: true, Gaze: .4f), ["smoke"] = new("smoke", Upper: true, Gaze: .8f), ["pray"] = new("pray", Gaze: 0, Face: "sleep"), ["wave"] = new("wave", Upper: true, Face: "smile"), ["pant"] = new("pant", Gaze: .3f, Face: "breath"),
         ["frozen"] = new("dread", Gaze: 1, Fade: .5f, Face: "stare"), ["raised"] = new("rise", false, Gaze: .3f, Fade: .2f, Face: "pain"), ["flinch"] = new("flinch", false, Gaze: .3f, Fade: .08f, Face: "pain"), ["take"] = new("take", false, Gaze: .6f), ["crouch"] = new("crouch"),
+        // Lake at the dissecting table. All but the first and the looks run once and stay at their end.
+        ["lake-cut"] = new("lake-cut", Gaze: 0, Fade: .5f, Face: "work"), ["lake-lamp"] = new("lake-lamp", false, Gaze: .3f, Fade: .35f, Face: "work"), ["lake-tug"] = new("lake-tug", false, Gaze: 0, Fade: .35f, Face: "effort"), ["lake-marvel"] = new("lake-marvel", Gaze: 0, Fade: .7f, Face: "wonder"),
+        ["lake-look"] = new("lake-look", Gaze: .9f, Fade: .6f), ["lake-wipe"] = new("lake-wipe", false, Gaze: 0, Fade: .35f, Face: "tired"), ["lake-still"] = new("lake-still", false, Gaze: 0, Fade: .4f, Face: "alarm"),
         ["aim"] = new("aim", Upper: true, Fade: .22f, Gaze: .35f, Face: "aim"), ["shoot"] = new("shoot", false, Upper: true, Fade: .04f, Gaze: .35f, Face: "aim"), ["load"] = new("load", false, Upper: true, Fade: .2f, Gaze: .3f, Face: "aim"), ["ready"] = new("ready", Upper: true),
         ["aim-revolver"] = new("aimp", Upper: true, Fade: .22f, Gaze: .35f, Face: "aim"), ["shoot-revolver"] = new("shootp", false, Upper: true, Fade: .04f, Gaze: .35f, Face: "aim"), ["load-revolver"] = new("loadp", false, Upper: true, Fade: .2f, Gaze: .3f, Face: "aim"),
     };
@@ -40,7 +43,7 @@ internal sealed class Body
 
     /// <summary>Metres that one cycle of each gait covers. Art/people/acts.py makes the clips for these speeds.</summary>
     private static readonly float WalkStride = 1.4f * Clip("walk").Duration, TrudgeStride = .95f * Clip("trudge").Duration, RunStride = 3.2f * Clip("run").Duration;
-    private static readonly Dictionary<string, MotionClip> Clips = Wardrobe.Man.Clips.ToDictionary(c => c.Name);
+    private static readonly Dictionary<string, MotionClip> Clips = Wardrobe.Man.Clips.Concat(Wardrobe.Work.Clips).ToDictionary(c => c.Name);
     private static MotionClip Clip(string name) => Wardrobe.Man.Clips.First(c => c.Name == name);
 
     private static readonly int Neck = Wardrobe.Bone("neck_01"), Head = Wardrobe.Bone(Wardrobe.Rest.Any(b => b.Name == "Head") ? "Head" : "head"), EyeL = Wardrobe.Bone("eye_l"), EyeR = Wardrobe.Bone("eye_r"), HandR = Wardrobe.Bone("hand_r"), HandL = Wardrobe.Bone("hand_l"), Chest = Wardrobe.Bone("spine_03"), Pelvis = Wardrobe.Bone("pelvis");
@@ -60,13 +63,15 @@ internal sealed class Body
         ["fear"] = new([("browInnerUp", .85f), .. Both("browOuterUp", .35f), .. Both("eyeWide", .75f), .. Both("mouthStretch", .45f), ("jawOpen", .16f)]), ["dread"] = new([("browInnerUp", .8f), .. Both("eyeBlink", .9f), .. Both("eyeSquint", .8f), .. Both("mouthStretch", .6f), ("jawOpen", .08f)]), ["stare"] = new([.. Both("eyeWide", .55f), ("browInnerUp", .25f), ("jawOpen", .10f)]),
         ["scream"] = new([("jawOpen", .85f), ("browInnerUp", .8f), .. Both("eyeWide", .8f), .. Both("mouthStretch", .5f), .. Both("mouthLowerDown", .6f)]), ["shout"] = new([("jawOpen", .50f), .. Both("browDown", .4f), .. Both("eyeSquint", .3f), .. Both("mouthLowerDown", .4f), .. Both("mouthUpperUp", .3f)]), ["dead"] = new([.. Both("eyeBlink", .55f), ("jawOpen", .16f)]), ["sleep"] = new(Both("eyeBlink", 1)),
         ["breath"] = new([("jawOpen", .22f), .. Both("mouthLowerDown", .15f), ("browInnerUp", .3f)]), ["smile"] = new([.. Both("mouthSmile", .6f), .. Both("cheekSquint", .5f), .. Both("eyeSquint", .35f), .. Both("mouthDimple", .2f), ("browInnerUp", .15f)]), ["aim"] = new([("eyeBlinkLeft", .85f), ("eyeSquintLeft", .8f), ("eyeSquintRight", .25f), .. Both("browDown", .35f), .. Both("mouthPress", .4f)]),
+        ["work"] = new([.. Both("browDown", .55f), .. Both("eyeSquint", .45f), .. Both("mouthPress", .35f), .. Both("eyeLookDown", .5f), ("mouthShrugLower", .25f)]), ["wonder"] = new([("browInnerUp", .55f), .. Both("browOuterUp", .45f), .. Both("eyeWide", .35f), .. Both("eyeLookDown", .4f), ("jawOpen", .09f), .. Both("mouthSmile", .10f)]),
+        ["tired"] = new([.. Both("eyeBlink", .55f), .. Both("eyeSquint", .5f), .. Both("browDown", .25f), .. Both("mouthStretch", .25f), ("jawOpen", .06f)]), ["alarm"] = new([.. Both("eyeWide", .45f), ("browInnerUp", .40f), .. Both("browDown", .25f), .. Both("eyeLookDown", .35f), ("jawOpen", .07f), .. Both("mouthPress", .2f)]),
         ["whistle"] = new([("mouthPucker", .95f), ("mouthFunnel", .3f), ("jawOpen", .05f), .. Both("browOuterUp", .2f)]),
     };
 
     // ---- One man
 
     public string Id { get; }
-    private readonly SkinPose?[] _poses = new SkinPose?[3]; private readonly SkinnedModel _full; private readonly FaceRig _rig; private readonly Face _face; private readonly float _own;
+    private readonly SkinPose?[] _poses = new SkinPose?[3]; private readonly SkinnedModel _full; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
     private readonly (Vector3 L, Vector3 R) _eyes;
     // What changes from tick to tick, as it was and as it is.
@@ -110,15 +115,23 @@ internal sealed class Body
 
     // ---- His bones
 
+    // A clip of another file counts its bones differently, so they find each other by name.
+    private static readonly HashSet<MotionClip> Foreign = [.. Wardrobe.Work.Clips]; private static readonly (int From, int To)[] Same = [.. Enumerable.Range(0, Wardrobe.Work.Bones.Count).Select(i => (i, Array.FindIndex(Wardrobe.Rest, b => b.Name == Wardrobe.Work.Bones[i].Name))).Where(p => p.Item2 >= 0)];
+    private Bone[]? _work;
+    private void Take(MotionClip clip, float seconds, bool loop)
+    {
+        Wardrobe.Rest.CopyTo(_other, 0); if (!Foreign.Contains(clip)) { clip.Sample(_other, seconds, loop); return; }
+        _work ??= [.. Wardrobe.Work.Bones]; clip.Sample(_work, seconds, loop); foreach (var (from, to) in Same) _other[to] = _other[to] with { Rotation = _work[from].Rotation, Translation = _work[from].Translation, Scale = _work[from].Scale };
+    }
     private void Lay(MotionClip clip, float seconds, bool loop, float weight, float[]? mask = null)
     {
-        if (weight <= .001f) return; Wardrobe.Rest.CopyTo(_other, 0); clip.Sample(_other, seconds, loop); for (int i = 0; i < _bones.Length; i++) { float w = mask == null ? weight : weight * mask[i]; if (w > 0) _bones[i] = Bone.Lerp(_bones[i], _other[i], w); }
+        if (weight <= .001f) return; Take(clip, seconds, loop); for (int i = 0; i < _bones.Length; i++) { float w = mask == null ? weight : weight * mask[i]; if (w > 0) _bones[i] = Bone.Lerp(_bones[i], _other[i], w); }
     }
     private void Lay(Move move, float seconds, float weight, float moving)
     {
         var clip = Clips[move.Clip]; float time = move.Loop ? seconds : Min(seconds, clip.Duration - .001f); if (!move.Upper || moving <= 0) { Lay(clip, time, move.Loop, weight); return; }
         // On the move his legs walk on. Standing, the whole pose counts.
-        Wardrobe.Rest.CopyTo(_other, 0); clip.Sample(_other, time, move.Loop); for (int i = 0; i < _bones.Length; i++) { float w = weight * float.Lerp(1, Above[i], moving); if (w > 0) _bones[i] = Bone.Lerp(_bones[i], _other[i], w); }
+        Take(clip, time, move.Loop); for (int i = 0; i < _bones.Length; i++) { float w = weight * float.Lerp(1, Above[i], moving); if (w > 0) _bones[i] = Bone.Lerp(_bones[i], _other[i], w); }
     }
     // Turn a bone and all it carries, around an axis of the rig.
     private void Spin(int bone, Quaternion by)
@@ -169,7 +182,8 @@ internal sealed class Body
         else pose.SetLocal(_bones);
         // The instance carries the wind and the frost to the shaders. Eyes, teeth and brows have plain materials, which it would tint.
         Instance[] own = [new(place, new(Vector3.Lerp(_was.Wind, _is.Wind, blend), _is.Frost))], plain = [new(place, Vector4.One)];
-        foreach (var mesh in pose.Meshes) scene.Batches.Add(new(mesh, mesh.Shading != null ? own : plain) { Id = name ?? Id, Passes = mesh.Maps is { Translucent: true } ? RenderPass.Transparent : RenderPass.Both });
+        // The wire of spectacles is too thin for the shadow of a lamp.
+        for (int i = 0; i < pose.Meshes.Count; i++) { var mesh = pose.Meshes[i]; scene.Batches.Add(new(mesh, mesh.Shading != null ? own : plain) { Id = name ?? Id, Passes = mesh.Maps is { Translucent: true } ? RenderPass.Transparent : model.Parts[i].Name == "frame" ? RenderPass.Color : RenderPass.Both }); }
     }
 
     // ---- Under lamps: MAD_STAGE=show:man-lake, show:act-row, show:face-lake
