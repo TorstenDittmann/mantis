@@ -107,9 +107,11 @@ Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LA
 
 #### Atmosphere and weather
 
-Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286)
+Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286) · [`SKY-03`](https://github.com/TorstenDittmann/mantis/issues/544)
 
 [Day and night](day-night.md) covers ENV-02. Its [yard test](../tests/daynight-smoke.cs) seeks between dawn, noon, dusk and night and compares sky, light, exposure and shadow direction with the CPU model.
+
+[Clouds](atmosphere.md#clouds) with depth cover SKY-03. They follow the day, the wind and the storms of the weather timeline, and their shadows match them. The [cloud test](../tests/clouds-smoke.cs) checks noon, sunset and a storm on the desktop and in the browser.
 
 #### Water
 
