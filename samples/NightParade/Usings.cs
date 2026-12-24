@@ -8,3 +8,4 @@ global using MantisProject.Sounds;
 global using MantisProject.Tale;
 global using MantisProject.Homes;
 global using MantisProject.Skies;
+global using MantisProject.Yokai;

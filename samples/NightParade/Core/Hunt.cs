@@ -25,6 +25,10 @@ internal abstract class Hunt
     public virtual void Tick(ProjectGame w) { }
     /// <summary>The blade has met a foe of this hunt. True if the hunt has dealt with it.</summary>
     public virtual bool Met(ProjectGame w, Foe foe, int part, float force, Vector3 at) => false;
+    /// <summary>The hands are pressed. True if the contract has used it.</summary>
+    public virtual bool Hands(ProjectGame w, Mantis.Game.PlayerCommand input) => false;
+    /// <summary>What the hands can do because of this contract, besides what lies in the place.</summary>
+    public virtual IEnumerable<Handle> Handles(ProjectGame w) => [];
     public virtual void Draw(ProjectGame w, Canvas canvas) { }
     /// <summary>What a person with this much skill presses now. The hunts are tested with it.</summary>
     public abstract Mantis.Game.PlayerCommand Guide(ProjectGame w, Mantis.Core.SeededRandom random, float skill);
@@ -32,6 +36,7 @@ internal abstract class Hunt
     /// <summary>All contracts. Add yours in one line. The first hunt, with the ape, still has its own rules in Game.cs.</summary>
     public static readonly Hunt[] All =
     [
+        new Yokai.MillersDaughter(),
     ];
     public static Hunt? Of(string id) => All.FirstOrDefault(h => h.Id == id);
 }

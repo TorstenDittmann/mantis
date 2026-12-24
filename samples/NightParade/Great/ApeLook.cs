@@ -9,13 +9,23 @@ internal static class ApeLook
 {
     private static readonly Assets Stock = Assets.Load(typeof(ProjectGame).Assembly);
     private static readonly MaterialState Solid = new() { Blend = MaterialBlend.Opaque };
-    private static ShaderMaterial Skin => field ??= Stock.Surface("great_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .55f) { Scatter = new(.42f, .16f, .10f), ScatterDepth = .009f }, Solid);
-    private static ShaderMaterial Hair => field ??= Stock.Surface("great_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .05f, Backlight: .7f) }, Solid);
-    private static SurfaceMaps Tufts => field ??= new(new TextureMap(ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
+    private static readonly ShaderMaterial Skin = Stock.Surface("great_skin").CreateMaterial(new PbrMaterial(Vector4.One, 0, .55f) { Scatter = new(.42f, .16f, .10f), ScatterDepth = .009f }, Solid);
+    private static readonly ShaderMaterial Hair = Stock.Surface("great_hair").CreateMaterial(new PbrMaterial(Vector4.One, 0, .44f) { Hair = new HairShading(Depth: .05f, Backlight: .7f) }, Solid);
+    private static readonly SurfaceMaps Tufts = new(new TextureMap(ApeCoat.Tufts(), WrapS: 33071, WrapT: 33071, Anisotropy: 4), Alpha: AlphaMode.Mask, Cutoff: .34f, DoubleSided: true);
+    // Sculpting takes seconds, so it begins with the title and is done before anybody meets it. A browser has one thread and does it when it must.
     private static readonly SkinnedModel?[] Models = new SkinnedModel?[3];
+    private static readonly Task<SkinnedModel>[] Coming = OperatingSystem.IsBrowser() ? [] : [.. Enumerable.Range(0, 3).Select(i => Task.Run(() => Make(i)))];
+
+    private static SkinnedModel Make(int level) => ApeBody.Build(Skin, Hair, Tufts, level switch { 0 => 1, 1 => 2, _ => 4 });
 
     /// <summary>0 up close, 1 across a clearing, 2 far away.</summary>
-    public static SkinnedModel Model(int level) => Models[level] ??= ApeBody.Build(Skin, Hair, Tufts, level switch { 0 => 1, 1 => 2, _ => 4 });
+    public static SkinnedModel Model(int level) => Models[level] ??= Coming.Length > 0 ? Coming[level].Result : Make(level);
+
+    /// <summary>Begin to sculpt.</summary>
+    public static bool Warm() => Coming.Length > 0;
+
+    /// <summary>Triangles of each part, for the studio.</summary>
+    public static string Count() => string.Join("; ", Enumerable.Range(0, 3).Select(i => $"level {i}: " + string.Join(", ", Model(i).Parts.Select(p => $"{p.Name} {p.Mesh.Indices.Length / 3}"))));
 
     /// <summary>Put an ape into the picture, between its last two ticks.</summary>
     public static void Draw(Canvas canvas, Ape ape, SkinPose?[] poses, int? detail = null, Vector3 shift = default)
@@ -25,9 +35,11 @@ internal static class ApeLook
         Span<float> face = stackalloc float[model.Morphs.Count]; for (int i = 0; i < ApeFace.Shapes.Length; i++) face[model.FindMorph(ApeFace.Shapes[i])] = float.Lerp(motion.FaceWas[i], motion.Face[i], canvas.Blend);
         var bones = new Mantis.Rendering.Bone[motion.Now.Length]; for (int i = 0; i < bones.Length; i++) { bones[i] = Mantis.Rendering.Bone.Lerp(motion.Was[i], motion.Now[i], canvas.Blend); bones[i] = bones[i] with { Translation = bones[i].Translation - at + shift }; }
         pose.SetLocal(bones, face); int first = canvas.Scene.Batches.Count; float Blood(params Part[] parts) => Math.Clamp(parts.Sum(p => ape.Hurt[(int)p]) / 55, 0, 1);
-        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(Blood(Part.Head), ape.Night ? motion.Glow : 0, 0, 0));
+        // Its eyes throw the lantern back only when they look straight into it.
+        var look = canvas.Eye - at; var front = -Vector3.Transform(Vector3.UnitZ, bones[ApeBones.Skull].Rotation); float shine = ape.Night ? motion.Glow * Grain.Smooth(.80f, .97f, Vector3.Dot(front, Vector3.Normalize(look - bones[ApeBones.Skull].Translation))) * Grain.Smooth(16, 5, far) : 0;
+        pose.AddTo(canvas.Scene, Matrix4x4.CreateTranslation(at), new(Blood(Part.Head), shine, 0, 0));
         // The coat is the last part. It knows where each wound is.
         int coat = canvas.Scene.Batches.Count - 1; if (coat < first) return; var batch = canvas.Scene.Batches[coat];
-        canvas.Scene.Batches[coat] = batch with { Instances = [batch.Instances[0] with { Color = new(Blood(Part.Head), Blood(Part.Chest), Blood(Part.Belly), Blood(Part.ArmL, Part.ForeL)) }], Data = [new(Blood(Part.ArmR, Part.ForeR), Blood(Part.ThighL, Part.ShinL), Blood(Part.ThighR, Part.ShinR), 0)] };
+        canvas.Scene.Batches[coat] = batch with { ShadowCascades = level == 0 ? 1 : batch.ShadowCascades, Instances = [batch.Instances[0] with { Color = new(Blood(Part.Head), Blood(Part.Chest), Blood(Part.Belly), Blood(Part.ArmL, Part.ForeL)) }], Data = [new(Blood(Part.ArmR, Part.ForeR), Blood(Part.ThighL, Part.ShinL), Blood(Part.ThighR, Part.ShinR), 0)] };
     }
 }

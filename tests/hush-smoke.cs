@@ -1,32 +1,34 @@
-// Play the recorded night of Hush: find three keys in a dark house while something hunts by light and sound.
-// Headless, check the story, that the hunter is fooled, hit and hidden from, and the rules one by one. On the desktop,
-// check that a room gets dark when a lamp goes out. In Chromium, replay the same ticks to the last bit and compare the
+// Play the recorded night of Hush: a creature that crawls over walls and ceilings takes the men who break into its house.
+// Headless, check the three visits, both ways of taking a man, and the rules one by one. On the desktop, check that a
+// room gets dark when its candles go out. In Chromium, replay the same ticks to the last bit and compare the
 // picture with the desktop. Needs `forge.cs` and `mantis prepare`, see samples/Hush/README.md.
-// Usage: dotnet run tests/hush-smoke.cs [-- --headless | --out NEW_DIRECTORY]
+// Usage: dotnet run tests/hush-smoke.cs [-- --headless | --out NEW_DIRECTORY | --site DIRECTORY of a web export with --aot]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Width = 640, Height = 360, Bars = 97, End = 7533;
-// With the lamp of the hall and without it, in the bedroom with the hunter, and outside in the morning.
-const int Lit = 418, Out = 470, Bedroom = 3000, Morning = 7320;
+const int Width = 640, Height = 360, Bars = 97, End = 11689;
+// By the light of candles and after they went out, on the ceiling with a man, and the hall in the morning and before the night.
+const int Lit = 7040, Out = 7085, Haul = 10700, Morning = 11182, Title = 200;
 
 return await Check.Run(async () =>
 {
     using var scratch = new RenderProbe.Scratch("mantis-hush-");
     var project = Path.Combine(Repo.Root, "samples", "Hush");
-    var output = RenderProbe.OutDirectory([.. args.Where(a => a != "--headless")], "tests/hush-smoke.cs");
+    var output = RenderProbe.OutDirectory([.. args.Where((a, i) => a is not ("--headless" or "--site") && (i == 0 || args[i - 1] != "--site"))], "tests/hush-smoke.cs");
     var frames = Headless(project, Path.Combine(scratch.Path, "night.json"));
     if (args.Contains("--headless"))
     {
-        Console.WriteLine($"Passed Hush headless: {End} ticks from the doormat into the morning.");
+        Console.WriteLine($"Passed Hush headless: {End} ticks from the first visit into the morning.");
         return;
     }
 
+    // An interpreted build takes ten minutes to reach the morning, so this one is compiled. It needs the wasm-tools workload.
     var site = Path.Combine(scratch.Path, "site");
-    Cli.Output(TimeSpan.FromSeconds(900), "export", "web", "--project", project, "--out", site, "--no-aot");
-    int[] shots = [Lit, Out, Bedroom, Morning];
+    if (Array.IndexOf(args, "--site") is >= 0 and var given) site = Path.GetFullPath(args[given + 1]);
+    else Cli.Output(TimeSpan.FromSeconds(1500), "export", "web", "--project", project, "--out", site, "--aot");
+    int[] shots = [Lit, Out, Haul, Morning, Title];
     var native = new Rgb[shots.Length];
     void Capture(int i)
     {
@@ -38,9 +40,9 @@ return await Check.Run(async () =>
     // The first capture builds the desktop host. One after another, since each holds the textures of the whole house.
     for (int i = 0; i < shots.Length; i++) Capture(i);
 
-    double lit = Mean(native[0]), dark = Mean(native[1]), morning = Mean(native[3]);
-    Console.WriteLine($"Mean brightness: {lit:0.0} by the lamp, {dark:0.0} after it went out, {morning:0.0} in the morning of 255");
-    Check.That(lit > 1.5 * dark && morning > 3 * dark, (lit, dark, morning));
+    double lit = Mean(native[0]), dark = Mean(native[1]), warmth = Warmth(native[3]), night = Warmth(native[4]);
+    Console.WriteLine($"Mean brightness: {lit:0.0} by the candles, {dark:0.0} after they went out of 255. Red to blue: {night:0.00} at night, {warmth:0.00} in the morning, both in the hall");
+    Check.That(lit > 1.3 * dark && warmth > 1.1 * night, (lit, dark, night, warmth));
 
     int[] both = [Lit, Morning];
     var web = await Browse(site, both, frames);
@@ -61,27 +63,35 @@ static double Mean(Rgb image)
     return sum / image.Pixels.Length;
 }
 
+static double Warmth(Rgb image)
+{
+    double red = 0, blue = 0;
+    for (int i = 0; i < image.Pixels.Length; i += 3) { red += image.Pixels[i]; blue += image.Pixels[i + 2]; }
+    return red / blue;
+}
+
 static JsonArray Headless(string project, string trace)
 {
-    var receipt = Cli.Json("run", "--project", project, "--verify", "--expect-complete", "--save", trace);
+    var receipt = Cli.Json("run", "--project", project, "--verify", "--save", trace);
     Check.That((bool)receipt["verified"]! && (int)receipt["tick"]! == End, receipt);
     var frames = JsonNode.Parse(File.ReadAllText(trace))!["frames"]!.AsArray();
     var events = frames.SelectMany(f => f!["events"]!.AsArray().Select(e => (Tick: (int)f["tick"]!, Kind: (string)e!["kind"]!, Id: (string)e["objectId"]!))).ToArray();
     int Count(string kind) => events.Count(e => e.Kind == kind);
 
-    // Three keys, a wound, one death and the front door with its three locks.
-    Check.Equal("iron key brass key silver key", string.Join(' ', frames.SelectMany(f => f!["events"]!.AsArray()).Where(e => (string)e!["kind"]! == "key").Select(e => (string)e!["reason"]!)));
-    Check.Equal((1, 1, 1, 1), (Count("wound"), Count("caught"), Count("freed"), Count("complete")));
-    // The player uses the house: lamps go out, vases fly, and a wardrobe hides them while it searches the room.
-    Check.That(Count("snuffed") >= 3 && Count("throw") >= 1 && Count("struck") >= 2 && Count("shriek") >= 2, string.Join(' ', events.Select(e => e.Kind).Distinct()));
-    var hidden = frames.Where(f => (bool)f!["state"]!["player"]!["hidden"]!).ToArray();
-    Check.That(hidden.Length > 600 && hidden.Any(f => (string)f!["state"]!["hunter"]!["mood"]! == "search"), hidden.Length);
-    // Nobody leaves the house before the last lock opens, and nothing falls through a floor.
-    int freed = events.First(e => e.Kind == "freed").Tick;
+    // Three visits, and nobody is lost: whoever came in was taken or ran out of the front door.
+    var last = frames[^1]!["state"]!;
+    int taken = (int)last["taken"]!, escaped = (int)last["escaped"]!;
+    Check.That(taken >= 5 && taken + escaped >= 8 && (int)last["visit"]! == 2, last);
+    Check.That(Count("complete") == 1 && Count("dawn") == 1 && Count("seize") >= taken && Count("kill") >= 5, string.Join(' ', events.Select(e => e.Kind).Distinct()));
+    // It uses the house: hauls from the ceiling, pounces on the floor, hangs bodies, and puts out lamps.
+    Check.That(Count("reach") >= 2 && Count("lunge") >= 2 && Count("hang") >= 1 && Count("snuffed") >= 1 && Count("voice") >= 20, string.Join(' ', events.GroupBy(e => e.Kind).Select(g => $"{g.Key}:{g.Count()}")));
+    // It holds on to every side of a room, and never falls out of the house.
+    var on = frames.Select(f => (string)f!["state"]!["creature"]!["on"]!).ToHashSet();
+    Check.That(on.IsSupersetOf(["ceiling", "wall", "wood", "air"]), string.Join(' ', on));
     foreach (var frame in frames)
     {
-        var at = frame!["state"]!["player"]!["at"]!;
-        Check.That((double)at[1]! > -.4 && ((int)frame["tick"]! >= freed || (double)at[2]! < 7), $"the player at tick {frame["tick"]}: {at}");
+        var at = frame!["state"]!["creature"]!["at"]!;
+        Check.That((double)at[0]! is > -14 and < 14 && (double)at[1]! is > .1 and < 8.4 && (double)at[2]! is > -7 and < 7.6, $"the creature at tick {frame["tick"]}: {at}");
     }
 
     var rules = Command.Run("dotnet", ["run", "-c", "Release", Path.Combine(project, "Art", "rules.cs")]);
@@ -101,7 +111,7 @@ static async Task<Rgb[]> Browse(string folder, int[] ticks, JsonArray frames)
     {
         // The page's bars above and below the canvas take the rest of the window.
         var page = await browser.NewPageAsync(new() { ViewportSize = new() { Width = Width, Height = Height + Bars }, DeviceScaleFactor = 1 });
-        page.SetDefaultTimeout(300000);
+        page.SetDefaultTimeout(500000);
         var errors = Browser.Errors(page);
         await Browser.SmallFirstFrame(page);
         await page.GotoAsync($"{site.Url}?quality=review&profile=1&capture=1&tick={ticks[i]}");
