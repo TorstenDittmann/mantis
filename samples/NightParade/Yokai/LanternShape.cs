@@ -52,8 +52,9 @@ internal sealed class LanternShape
         if (j.Flame < .03f) return;
         var root = j.Fire - j.Hoop[0].Up * .034f; var to = canvas.Eye - root; to.Y = 0; to = Vector3.Normalize(to); var side = Vector3.Cross(Vector3.UnitY, to); float tall = .055f + .060f * Sqrt(j.Flame), wide = tall * .62f; var rise = Vector3.Normalize(Vector3.UnitY + (j.Fire - (before.Fire + (now.Fire - before.Fire) * (canvas.Blend + 3))) * 4);
         scene.Batches.Add(new(LanternLook.Flame, [new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, rise.X * tall, rise.Y * tall, rise.Z * tall, 0, to.X, to.Y, to.Z, 0, root.X, root.Y, root.Z, 1), new(j.Flame, own, 0, 0))]));
-        // The light stands before the mouth instead of in the candle, or the paper round the flame would drown in it.
-        float open = Math.Clamp(j.Open * 1.5f, 0, 1); canvas.Lights.Add(LocalLight.Point(j.Fire + new Vector3(0, .16f, 0) + j.Out * (.36f + .10f * open), new Vector3(1, .50f - .05f * open, .19f) * (.075f + .055f * open) * j.Flame, 9 + 2 * j.Flame) with { Scatter = .5f, Falloff = 1.3f });
+        // The light hangs under the foot, or before the mouth when that is open. In the candle it would drown the paper, and the shadow on it.
+        float before_ = Math.Max(Math.Clamp(j.Open * 1.5f, 0, 1), j.Stand);
+        float open = Math.Clamp(j.Open * 1.5f, 0, 1); canvas.Lights.Add(LocalLight.Point(j.Fire + new Vector3(0, -.27f + .43f * before_, 0) + j.Out * (.06f + .40f * before_), new Vector3(1, .50f - .05f * open, .19f) * (.075f + .055f * open) * j.Flame, 9 + 2 * j.Flame) with { Scatter = .5f, Falloff = 1.3f });
     }
 }
 

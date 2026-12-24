@@ -72,7 +72,7 @@ internal struct LanternJoints
 {
     /// <summary>For each hoop its middle, and the directions right, up and back.</summary>
     public Hoops Hoop; public Frame Tip, HandleAt; public Licks Tongue;
-    public float Flame, Shade, ShadeTurn, Reach, Awake, Open, Long; public Vector3 Watch, Fire, Out;
+    public float Flame, Shade, ShadeTurn, Reach, Awake, Open, Long, Stand; public Vector3 Watch, Fire, Out;
     internal struct Frame { public Vector3 At, Right, Up, Back; public float Wide; }
     [System.Runtime.CompilerServices.InlineArray(Gaps + 1)] internal struct Hoops { private Frame _first; }
     [System.Runtime.CompilerServices.InlineArray(Tongues)] internal struct Licks { private Frame _first; }
@@ -135,7 +135,7 @@ internal sealed class LanternMotion
             float t = i / (Tongues - 1f); slope += (i < 5 ? .035f : i < 7 ? .58f : .20f) * (1 - .8f * want.Stand) - _lick.Y * .75f * t * t; turn += _lick.X * .20f + .05f * SinCos(_tick * .11 - i * .7).Sin; var (ss, sc) = SinCos(slope); var (us, uc) = SinCos(turn); var front = Scale(jaw.Back, -1); var way = Unit(Scale(front, sc * uc) + Scale(jaw.Right, us) - Scale(jaw.Up, ss)); var r = Unit(Cross(way, jaw.Up)); if (Dot(r, jaw.Right) < 0) r = Scale(r, -1);
             Now.Tongue[i] = new() { At = at, Right = r, Back = Scale(way, -1), Up = Cross(Scale(way, -1), r), Wide = .55f + .45f * out_ }; at += Scale(way, TongueStep * (i < 5 ? Math.Max(.40f, out_) : out_ * 1.06f + .02f));
         }
-        var foot = Now.Hoop[0]; Now.Out = Scale(jaw.Back, -1); Now.Fire = foot.At + Scale(foot.Up, .085f); float breath = 1 + .05f * SinCos(_tick * .37).Sin + .04f * SinCos(_tick * .83 + 2).Sin; Now.Flame += (want.Flame * breath - Now.Flame) * .22f; Now.Shade += (want.Shade - Now.Shade) * .10f; Now.Reach += (want.Reach - Now.Reach) * .06f; Now.Awake += (want.Awake - Now.Awake) * .12f; Now.Open = _open; Now.Long = _long; Now.Watch = _made ? Mix(Now.Watch, watch, .2f) : watch;
+        var foot = Now.Hoop[0]; Now.Out = Scale(jaw.Back, -1); Now.Fire = foot.At + Scale(foot.Up, .085f); float breath = 1 + .05f * SinCos(_tick * .37).Sin + .04f * SinCos(_tick * .83 + 2).Sin; Now.Flame += (want.Flame * breath - Now.Flame) * .22f; Now.Shade += (want.Shade - Now.Shade) * .10f; Now.Reach += (want.Reach - Now.Reach) * .06f; Now.Awake += (want.Awake - Now.Awake) * .12f; Now.Open = _open; Now.Stand = _stand; Now.Long = _long; Now.Watch = _made ? Mix(Now.Watch, watch, .2f) : watch;
         // The shadow in the paper turns to whoever is there. It is quicker than the lantern.
         var to = Unit(Flat(watch - foot.At)); float x = Dot(to, side), f = Dot(to, ahead); Now.ShadeTurn += (Math.Clamp(x / (.5f + Math.Abs(f)), -1.2f, 1.2f) * (f < 0 ? 1.5f : .8f) - Now.ShadeTurn) * .07f;
         if (!_made) Before = Now; _made = true;
