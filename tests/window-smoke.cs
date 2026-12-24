@@ -1,6 +1,7 @@
 // Run the window probe on every window system this machine has: X11 under Xvfb and native Wayland under a headless
 // Weston on Linux, or the desktop itself on Windows and macOS.
 // Usage: dotnet run tests/window-smoke.cs
+// CI input: Exercise window modes, monitors, pointer, clipboard and rumble on X11 and native Wayland
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;

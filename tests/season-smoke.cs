@@ -4,6 +4,7 @@
 // must have the outline and the color of their meshes on every date, also half bare and bare. Kept sun shadows must
 // stand while the season holds and be drawn again when leaves have fallen.
 // Usage: dotnet run tests/season-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Take trees and a meadow through the year and match Season in C#, impostors and kept shadows on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

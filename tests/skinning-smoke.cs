@@ -7,6 +7,7 @@
 // motion vectors must agree. Unchanged poses must not be deformed again, and a character outside every pass must
 // not be deformed at all. The crowd reports pose time, uploads, memory and culling for both paths.
 // Usage: dotnet run tests/skinning-smoke.cs -- [--out NEW_DIRECTORY] [--crowd N]
+// CI motion: Compare GPU skinning with the CPU reference on Vulkan and WebGPU and measure a crowd
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

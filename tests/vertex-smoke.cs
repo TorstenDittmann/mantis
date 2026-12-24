@@ -5,6 +5,7 @@
 // ambient occlusion and contact shadows from the camera depth prepass, and the motion vectors, and
 // must differ from the unbent frames.
 // Usage: dotnet run tests/vertex-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Prepare a vertex function and match a CPU bend in shadows, depth and motion vectors on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

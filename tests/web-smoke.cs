@@ -1,5 +1,6 @@
 // Exercise the local agent, native evidence and static web build together under a subpath.
 // Usage: dotnet run tests/web-smoke.cs
+// CI web: Check MCP, pinned replay links and browser takeover
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Diagnostics;
