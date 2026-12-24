@@ -23,14 +23,17 @@ internal sealed partial class GameProject
     internal static readonly string[] AllTargets = ["win-x64", "linux-x64", "linux-arm64", "osx-arm64", "osx-x64", "osx"];
     private const string ExportUsage =
         "Expected export desktop --out DIR [--target all|RID,...] [--assets embedded|packs] [--archive], " +
-        "or export web --out DIR [--player] [--assets files|embedded|packs] [--aot|--no-aot].";
+        "export web --out DIR [--player] [--assets files|embedded|packs] [--aot|--no-aot], " +
+        "export android --out DIR [--target android-arm64,android-x64], " +
+        "or export ios --out DIR [--target ios-arm64|iossimulator-arm64|iossimulator-x64].";
 
     internal sealed record ExportOptions(string Platform, string Out, string[] Targets, string? Assets, bool Archive, bool? Aot, bool Player = false);
 
     internal static ExportOptions ParseExport(string[] args, bool? aot)
     {
-        if (args is not ["export", "web" or "desktop", ..]) throw new ArgumentException(ExportUsage);
+        if (args is not ["export", "web" or "desktop" or "android" or "ios", ..]) throw new ArgumentException(ExportUsage);
         string platform = args[1];
+        bool phone = Phones.Is(platform);
         string? output = null, targets = null, assets = null;
         bool archive = false, player = false;
         var seen = new HashSet<string>();
@@ -43,8 +46,8 @@ internal sealed partial class GameProject
             switch (option)
             {
                 case "--out": output = Next(); break;
-                case "--target" when platform == "desktop": targets = Next(); break;
-                case "--assets": assets = Next(); break;
+                case "--target" when platform != "web": targets = Next(); break;
+                case "--assets" when !phone: assets = Next(); break;
                 case "--archive" when platform == "desktop": archive = true; break;
                 case "--player" when platform == "web": player = true; break;
                 case "--aot" or "--no-aot" when platform == "web" && aot == null: aot = option == "--aot"; break;
@@ -56,6 +59,7 @@ internal sealed partial class GameProject
             throw new ArgumentException(platform == "web" ? "--assets expects files, embedded or packs." : "--assets expects embedded or packs.");
         string[] list = targets == null ? [] : targets == "all" ? AllTargets
             : targets.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (phone) return new(platform, output, Phones.Targets(platform, targets), "embedded", false, null);
         foreach (string target in list)
             if (!Targets.Contains(target))
                 throw new ArgumentException($"Unknown target '{target}'. Expected all or {string.Join(", ", Targets)}.");
@@ -66,6 +70,7 @@ internal sealed partial class GameProject
 
     private int Export(ExportOptions options, TextWriter output, TextWriter error, CancellationToken token, params string[] extra)
     {
+        if (Phones.Is(options.Platform)) return ExportPhone(options, output, token);
         bool grouped = File.Exists(Path.Combine(_path, "Assets", AssetGroups.FileName));
         bool separable = File.ReadAllText(ProjectFile).Contains("MantisAssetPacks", StringComparison.Ordinal);
         // Older projects embed their assets in every build. Those without groups keep exporting that way.
