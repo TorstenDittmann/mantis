@@ -1,0 +1,33 @@
+# Hardware ray tracing (prototype)
+
+This prototype answers NEXT-02: can ray queries replace shadow maps, screen-space reflections or the tracer of live
+light? It is not part of the shipped engine. It needs a patched graphics library, which
+[tools/ray-query](../tools/ray-query/README.md) describes.
+
+```sh
+MANTIS_WGPU=path/to/libwgpu_native.dylib MANTIS_RAYS=shadows,reflections mantis run --project samples/Courtyard
+```
+
+`MANTIS_RAYS` is a list:
+
+| Word | Effect |
+|---|---|
+| `shadows` | One ray for each pixel to a point on the sun's disk, then a noise filter |
+| `reflections` | One ray for each pixel of a glossy surface, in place of the screen-space march |
+| `bounce` | Live light asks the hardware for its hits instead of its own box tree |
+| `nomaps` | Leaves out the sun's shadow maps |
+| `raw` | Leaves out the noise filter |
+| `reference` | 64 rays for each pixel, to judge the filter |
+| `sharp`, `still` | A sun without a radius, and noise that does not change |
+| `rebuild`, `replace` | Build every mesh, or the object structure, again in each frame, to time that work |
+
+`MANTIS_RAYS_LOG=FILE` writes one line of timings for each frame. Without `MANTIS_RAYS`, frames take the shipped path.
+
+## Limits
+
+- Browsers have no ray queries.
+- Cutout foliage counts as solid or is left out.
+- Reflections of places that the last frame did not show take the average color of their triangle.
+- Shadows of moving objects reuse older frames as if the objects stood still.
+- Transparent surfaces read the shadow of what lies behind them, and fog still needs the shadow maps.
+- Reflections have no noise filter besides temporal anti-aliasing.

@@ -1,0 +1,301 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index ba92673..c4ffdac 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -32,6 +32,7 @@ use crate::conv::map_primitive_state;
+ 
+ pub mod conv;
+ pub mod logging;
++pub mod ray;
+ pub mod unimplemented;
+ pub mod utils;
+ 
+@@ -857,6 +858,12 @@ pub unsafe extern "C" fn wgpuAdapterRequestDevice(
+         ),
+     };
+ 
++    // Mantis prototype: whoever asks for ray queries accepts that they are experimental.
++    let mut desc = desc;
++    if desc.required_features.contains(wgt::Features::EXPERIMENTAL_RAY_QUERY) {
++        desc.experimental_features = wgt::ExperimentalFeatures::enabled();
++        desc.required_limits = desc.required_limits.using_acceleration_structure_values(adapter_limits.clone());
++    }
+     let result = context.adapter_request_device(adapter_id, &desc, None, None);
+     match result {
+         Ok((device_id, queue_id)) => {
+@@ -1904,9 +1911,11 @@ pub unsafe extern "C" fn wgpuDeviceCreateBindGroup(
+     let entries = make_slice(descriptor.entries, descriptor.entryCount)
+         .iter()
+         .map(|entry| {
+-            follow_chain!(map_bind_group_entry((entry),
+-                WGPUSType_BindGroupEntryExtras => native::WGPUBindGroupEntryExtras)
+-            )
++            ray::entry(entry).unwrap_or_else(|| {
++                follow_chain!(map_bind_group_entry((entry),
++                    WGPUSType_BindGroupEntryExtras => native::WGPUBindGroupEntryExtras)
++                )
++            })
+         })
+         .collect::<Vec<_>>();
+ 
+@@ -1940,9 +1949,11 @@ pub unsafe extern "C" fn wgpuDeviceCreateBindGroupLayout(
+     let entries = make_slice(descriptor.entries, descriptor.entryCount)
+         .iter()
+         .map(|entry| {
+-            follow_chain!(map_bind_group_layout_entry((entry),
+-                WGPUSType_BindGroupLayoutEntryExtras => native::WGPUBindGroupLayoutEntryExtras)
+-            )
++            ray::layout_entry(entry).unwrap_or_else(|| {
++                follow_chain!(map_bind_group_layout_entry((entry),
++                    WGPUSType_BindGroupLayoutEntryExtras => native::WGPUBindGroupLayoutEntryExtras)
++                )
++            })
+         })
+         .collect::<Vec<_>>();
+ 
+diff --git a/src/ray.rs b/src/ray.rs
+new file mode 100644
+index 0000000..d05e59c
+--- /dev/null
++++ b/src/ray.rs
+@@ -0,0 +1,240 @@
++//! Prototype for Mantis NEXT-02: acceleration structures, which webgpu.h and wgpu.h do not describe yet.
++//! Bind group layouts and bind groups take a structure through chained structs, see `layout_entry` and `entry`.
++use crate::{conv, handle_error, native, Context, ErrorSink};
++use std::{num::NonZeroU32, sync::Arc, thread};
++use wgc::{id, ray_tracing as rt};
++
++pub const STYPE_LAYOUT: u32 = 0x000F0001;
++pub const STYPE_ENTRY: u32 = 0x000F0002;
++
++pub struct MantisBlas {
++    context: Arc<Context>,
++    id: id::BlasId,
++    sizes: wgt::BlasTriangleGeometrySizeDescriptor,
++}
++impl Drop for MantisBlas {
++    fn drop(&mut self) {
++        if !thread::panicking() {
++            self.context.blas_drop(self.id);
++        }
++    }
++}
++
++pub struct MantisTlas {
++    context: Arc<Context>,
++    id: id::TlasId,
++}
++impl Drop for MantisTlas {
++    fn drop(&mut self) {
++        if !thread::panicking() {
++            self.context.tlas_drop(self.id);
++        }
++    }
++}
++
++#[repr(C)]
++pub struct MantisTlasEntry {
++    chain: native::WGPUChainedStruct,
++    tlas: *const MantisTlas,
++}
++
++/// Positions are three floats and indices 32 bits. Without indices three vertices make a triangle.
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct MantisBlasBuild {
++    blas: *const MantisBlas,
++    vertices: native::WGPUBuffer,
++    indices: native::WGPUBuffer,
++    vertex_stride: u64,
++    first_vertex: u32,
++    first_index: u32,
++}
++
++/// The first three rows of the matrix from the mesh to the world, for column vectors.
++#[repr(C)]
++#[derive(Clone, Copy)]
++pub struct MantisInstance {
++    blas: *const MantisBlas,
++    transform: [f32; 12],
++    custom: u32,
++    mask: u32,
++}
++
++unsafe fn chained(
++    mut next: *const native::WGPUChainedStruct,
++    kind: u32,
++) -> Option<*const native::WGPUChainedStruct> {
++    while let Some(link) = next.as_ref() {
++        if link.sType as u32 == kind {
++            return Some(next);
++        }
++        next = link.next;
++    }
++    None
++}
++
++pub(crate) unsafe fn layout_entry(
++    entry: &native::WGPUBindGroupLayoutEntry,
++) -> Option<wgt::BindGroupLayoutEntry> {
++    chained(entry.nextInChain as _, STYPE_LAYOUT)?;
++    Some(wgt::BindGroupLayoutEntry {
++        binding: entry.binding,
++        visibility: conv::from_u64_bits(entry.visibility).expect("invalid visibility"),
++        ty: wgt::BindingType::AccelerationStructure {
++            vertex_return: false,
++        },
++        count: None::<NonZeroU32>,
++    })
++}
++
++pub(crate) unsafe fn entry<'a>(
++    entry: &native::WGPUBindGroupEntry,
++) -> Option<wgc::binding_model::BindGroupEntry<'a>> {
++    let link = chained(entry.nextInChain as _, STYPE_ENTRY)? as *const MantisTlasEntry;
++    let tlas = (*link).tlas.as_ref().expect("invalid tlas");
++    Some(wgc::binding_model::BindGroupEntry {
++        binding: entry.binding,
++        resource: wgc::binding_model::BindingResource::AccelerationStructure(tlas.id),
++    })
++}
++
++unsafe fn device<'a>(
++    device: native::WGPUDevice,
++) -> (id::DeviceId, &'a Arc<Context>, &'a ErrorSink) {
++    let device = device.as_ref().expect("invalid device");
++    (device.id, &device.context, &device.error_sink)
++}
++
++/// `flags` are the bits of wgpu's AccelerationStructureFlags.
++#[no_mangle]
++pub unsafe extern "C" fn mantisDeviceCreateBlas(
++    device_handle: native::WGPUDevice,
++    vertex_count: u32,
++    index_count: u32,
++    flags: u8,
++) -> *const MantisBlas {
++    let (device_id, context, sink) = device(device_handle);
++    let flags = wgt::AccelerationStructureFlags::from_bits_truncate(flags);
++    let sizes = wgt::BlasTriangleGeometrySizeDescriptor {
++        vertex_format: wgt::VertexFormat::Float32x3,
++        vertex_count,
++        index_format: (index_count > 0).then_some(wgt::IndexFormat::Uint32),
++        index_count: (index_count > 0).then_some(index_count),
++        flags: wgt::AccelerationStructureGeometryFlags::OPAQUE,
++    };
++    let (id, _, error) = context.device_create_blas(
++        device_id,
++        &wgt::CreateBlasDescriptor {
++            label: None,
++            flags,
++            update_mode: if flags.contains(wgt::AccelerationStructureFlags::ALLOW_UPDATE) {
++                wgt::AccelerationStructureUpdateMode::PreferUpdate
++            } else {
++                wgt::AccelerationStructureUpdateMode::Build
++            },
++        },
++        wgt::BlasGeometrySizeDescriptors::Triangles {
++            descriptors: vec![sizes.clone()],
++        },
++        None,
++    );
++    if let Some(cause) = error {
++        handle_error(sink, cause, None, "mantisDeviceCreateBlas");
++    }
++    Arc::into_raw(Arc::new(MantisBlas {
++        context: context.clone(),
++        id,
++        sizes,
++    }))
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mantisDeviceCreateTlas(
++    device_handle: native::WGPUDevice,
++    max_instances: u32,
++    flags: u8,
++) -> *const MantisTlas {
++    let (device_id, context, sink) = device(device_handle);
++    let (id, error) = context.device_create_tlas(
++        device_id,
++        &wgt::CreateTlasDescriptor {
++            label: None,
++            max_instances,
++            flags: wgt::AccelerationStructureFlags::from_bits_truncate(flags),
++            update_mode: wgt::AccelerationStructureUpdateMode::Build,
++        },
++        None,
++    );
++    if let Some(cause) = error {
++        handle_error(sink, cause, None, "mantisDeviceCreateTlas");
++    }
++    Arc::into_raw(Arc::new(MantisTlas {
++        context: context.clone(),
++        id,
++    }))
++}
++
++/// Build the listed meshes, then the scene from its instances when `tlas` is not null.
++#[no_mangle]
++pub unsafe extern "C" fn mantisCommandEncoderBuild(
++    encoder: native::WGPUCommandEncoder,
++    blas_count: usize,
++    blas: *const MantisBlasBuild,
++    tlas: *const MantisTlas,
++    instance_count: usize,
++    instances: *const MantisInstance,
++) {
++    let encoder = encoder.as_ref().expect("invalid command encoder");
++    let builds = crate::utils::make_slice(blas, blas_count);
++    let instances = crate::utils::make_slice(instances, instance_count);
++    let blas_iter = builds.iter().map(|build| {
++        let blas = build.blas.as_ref().expect("invalid blas");
++        rt::BlasBuildEntry {
++            blas_id: blas.id,
++            geometries: rt::BlasGeometries::TriangleGeometries(Box::new(std::iter::once(
++                rt::BlasTriangleGeometry {
++                    size: &blas.sizes,
++                    vertex_buffer: build.vertices.as_ref().expect("invalid buffer").id,
++                    index_buffer: build.indices.as_ref().map(|buffer| buffer.id),
++                    transform_buffer: None,
++                    first_vertex: build.first_vertex,
++                    vertex_stride: build.vertex_stride,
++                    first_index: build.indices.as_ref().map(|_| build.first_index),
++                    transform_buffer_offset: None,
++                },
++            ))),
++        }
++    });
++    let tlas_iter = tlas.as_ref().into_iter().map(|tlas| rt::TlasPackage {
++        tlas_id: tlas.id,
++        instances: Box::new(instances.iter().map(|instance| {
++            Some(rt::TlasInstance {
++                blas_id: instance.blas.as_ref().expect("invalid blas").id,
++                transform: &instance.transform,
++                custom_data: instance.custom,
++                mask: instance.mask as u8,
++            })
++        })),
++        lowest_unmodified: 0,
++    });
++    if let Err(cause) = encoder.context.command_encoder_build_acceleration_structures(
++        encoder.id, blas_iter, tlas_iter,
++    ) {
++        handle_error(
++            &encoder.error_sink,
++            cause,
++            None,
++            "mantisCommandEncoderBuild",
++        );
++    }
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mantisBlasRelease(blas: *const MantisBlas) {
++    Arc::decrement_strong_count(blas);
++}
++
++#[no_mangle]
++pub unsafe extern "C" fn mantisTlasRelease(tlas: *const MantisTlas) {
++    Arc::decrement_strong_count(tlas);
++}

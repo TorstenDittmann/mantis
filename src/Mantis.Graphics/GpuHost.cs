@@ -302,6 +302,7 @@ public partial class GpuHost : IDisposable
             UpdateLiveLight(commands, scene);
             CullResidents(commands);
             DeformSkins(commands, scene, plan);
+            UpdateRays(commands, scene);
             ClearNewViewImages(commands);
             // Every vertex function that reads the wind shares this slot for the whole frame.
             PushGPUVertexUniformData(commands, 2, _wind.Bytes, (uint)_wind.Bytes.Length);
@@ -318,11 +319,13 @@ public partial class GpuHost : IDisposable
                 int calls = DrawCalls;
                 long triangles = Triangles;
                 long begin = ProfileFrames ? Stopwatch.GetTimestamp() : 0;
+                if (stage == FrameStage.Opaque) TraceRays(commands, scene);
                 if (timing) SetGPUTimingSlot(commands, (int)stage);
                 switch (stage)
                 {
                     case FrameStage.Shadow:
-                        if (_cascades.Count > 0) DrawCascades(commands, scene);
+                        if (_cascades.Count > 0 && RaySkipsMaps) { }
+                        else if (_cascades.Count > 0) DrawCascades(commands, scene);
                         else Render(commands, scene, RenderPass.Shadow);
                         if (_localAtlas != 0) DrawLocalShadows(commands, scene);
                         shadow = Elapsed(begin);
@@ -491,6 +494,7 @@ public partial class GpuHost : IDisposable
                     AtmosphereMs = atmosphere, MotionMs = motion, OcclusionMs = occlusion, AccumulationMs = accumulation
                 };
             _gpuStagesReady = _gpuTiming && TryGetGPUTimings(_device, _gpuStageMs, _gpuOverlapMs, out _gpuTickNs);
+            LogRays(LastTimings);
         }
         ReadResidentCounts();
         if (download && !DebugMotion)
@@ -986,6 +990,7 @@ public partial class GpuHost : IDisposable
             ReleaseUi(pipeline: true);
             ReleaseSkins(pipeline: true);
             ReleaseLiveLight(pipelines: true);
+            ReleaseRays();
             ReleaseResidents();
             ReleaseLighting();
             ReleaseTarget(_postColor);

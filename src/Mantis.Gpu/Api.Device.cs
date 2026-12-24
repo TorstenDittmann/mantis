@@ -180,7 +180,7 @@ public static unsafe partial class Api
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
             device.MaxStorageBinding = StorageBinding(limits.MaxStorageBufferBindingSize, limits.MaxBufferSize);
-            Span<N.FeatureName> features = stackalloc N.FeatureName[3];
+            Span<N.FeatureName> features = stackalloc N.FeatureName[4];
             int count = 0;
             if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TextureCompressionBC) != 0)
             {
@@ -196,6 +196,12 @@ public static unsafe partial class Api
             {
                 features[count++] = N.FeatureName.TimestampQuery;
                 device.Timestamps = true;
+            }
+
+            if (WantGPURays && W.AdapterHasFeature(device.Adapter, N.Wgpu.RayQuery) != 0)
+            {
+                features[count++] = N.Wgpu.RayQuery;
+                device.Rays = true;
             }
 
             device.Self = GCHandle.Alloc(device, GCHandleType.Weak);

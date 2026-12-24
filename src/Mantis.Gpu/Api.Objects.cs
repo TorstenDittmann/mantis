@@ -25,7 +25,9 @@ public static unsafe partial class Api
         public ulong MaxUniformBinding = 65536;
         public uint MaxTextureSize = 8192;
         public long MaxStorageBinding = 128 << 20;
-        public bool Bc, Astc;
+        public bool Bc, Astc, Rays;
+        public nint RayLayout;
+        public readonly Dictionary<(nint, nint, nint, nint), nint> RayPipelineLayouts = [];
         public readonly ConcurrentQueue<string> Errors = new();
         public GCHandle Self;
         public nint EmptyLayout, EmptyGroup;
@@ -141,6 +143,7 @@ public static unsafe partial class Api
     {
         public nint Module;
         public GPUShaderStage Stage;
+        public bool Rays;
         public uint Samplers, Uniforms, Multisampled, Volumes, DepthArrays;
         public string Entry = "main";
         // The SHA-256 of the WGSL text, kept only while a pipeline cache is open.
@@ -227,6 +230,7 @@ public static unsafe partial class Api
         public readonly List<UniformChunkBuffer> FilledUniforms = [];
         public TimingFrame? Timing;
         public int TimingSlot = -1;
+        public nint RayGroup;
     }
 
     private sealed class RenderPass

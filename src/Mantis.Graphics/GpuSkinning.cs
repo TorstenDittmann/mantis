@@ -92,7 +92,7 @@ public partial class GpuHost
                     Bytes = size,
                     Output = Require(CreateGPUBuffer(_device, new GPUBufferCreateInfo
                     {
-                        Size = (uint)size, Usage = GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage
+                        Size = (uint)size, Usage = GPUBufferUsageFlags.Vertex | GPUBufferUsageFlags.Storage | (RaysOn ? GPUBufferUsageFlags.RayMesh : 0)
                     }))
                 };
                 _skins[skin] = target;

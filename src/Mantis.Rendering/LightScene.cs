@@ -12,6 +12,11 @@ internal sealed class LightScene
 {
     public const int TriangleLimit = 1 << 18, ObjectLimit = 1 << 12;
 
+    /// <summary>Leave out the trees, because the graphics card builds its own. Objects then keep the order of the scene.</summary>
+    public bool Hardware { get; init; }
+    private int MostTriangles => Hardware ? 1 << 23 : TriangleLimit;
+    private int MostObjects => Hardware ? 1 << 16 : ObjectLimit;
+
     public readonly record struct Entry(Batch Batch, Vector3? Albedo = null);
 
     /// <summary>In the mesh's space. The cross product of the edges points out of the front.</summary>
@@ -41,7 +46,7 @@ internal sealed class LightScene
         public int Root;
     }
 
-    private sealed class Part
+    internal sealed class Part
     {
         public int FirstNode, Nodes, FirstTriangle, Triangles;
         public bool Tinted;
@@ -58,6 +63,9 @@ internal sealed class LightScene
     private (Vector3 Min, Vector3 Max, Atlas? Texture) _region;
     private Placed[] _unsorted = [];
     private Vector3[] _low = [], _high = [];
+    /// <summary>Per object with <see cref="Hardware"/>: its mesh and the matrix to the world.</summary>
+    public Part[] ObjectParts { get; private set; } = [];
+    public Matrix4x4[] Models { get; private set; } = [];
     // The objects before the last update, to tell a wall that broke from a crate that rolls.
     private Outline[] _outlines = [], _before = [];
     private int _outlined;
@@ -108,9 +116,9 @@ internal sealed class LightScene
         int count = Place();
         // Meshes that moved in the arrays give their objects new places.
         if (Compact()) count = Place();
-        _tree.Build(_low.AsSpan(0, count), _high.AsSpan(0, count));
+        if (!Hardware) _tree.Build(_low.AsSpan(0, count), _high.AsSpan(0, count));
         if (Objects.Length < count) Objects = new Placed[_unsorted.Length];
-        for (int i = 0; i < count; i++) Objects[i] = _unsorted[_tree.Order[i]];
+        for (int i = 0; i < count; i++) Objects[i] = _unsorted[Hardware ? i : _tree.Order[i]];
         ObjectCount = count;
         Compare(count);
         _seen.Clear();
@@ -189,8 +197,8 @@ internal sealed class LightScene
                 // Written so that a position that is not finite stays out.
                 if (!(low.X <= max.X && low.Y <= max.Y && low.Z <= max.Z && high.X >= min.X && high.Y >= min.Y && high.Z >= min.Z)) continue;
                 if (!Matrix4x4.Invert(m, out var inverse)) continue;
-                if (count == ObjectLimit)
-                    throw new ArgumentException($"Live light traces at most {ObjectLimit} objects. Shrink its box or give it simpler geometry.");
+                if (count == MostObjects)
+                    throw new ArgumentException($"Live light traces at most {MostObjects} objects. Shrink its box or give it simpler geometry.");
                 if (part == null)
                 {
                     part = PartOf(new(mesh, albedo), texture!);
@@ -202,15 +210,23 @@ internal sealed class LightScene
                     Array.Resize(ref _unsorted, size);
                     Array.Resize(ref _low, size);
                     Array.Resize(ref _high, size);
+                    if (Hardware)
+                    {
+                        var (parts, models) = (ObjectParts, Models);
+                        Array.Resize(ref parts, size);
+                        Array.Resize(ref models, size);
+                        (ObjectParts, Models) = (parts, models);
+                    }
                 }
                 (_low[count], _high[count]) = (low, high);
+                if (Hardware) (ObjectParts[count], Models[count]) = (part, m);
                 _unsorted[count++] = new()
                 {
                     X = new(inverse.M11, inverse.M21, inverse.M31, inverse.M41),
                     Y = new(inverse.M12, inverse.M22, inverse.M32, inverse.M42),
                     Z = new(inverse.M13, inverse.M23, inverse.M33, inverse.M43),
                     Tint = part.Tinted ? new(instance.Color.X, instance.Color.Y, instance.Color.Z) : Vector3.One,
-                    Root = part.FirstNode
+                    Root = Hardware ? part.FirstTriangle : part.FirstNode
                 };
             }
         }
@@ -236,8 +252,8 @@ internal sealed class LightScene
         int live = 0;
         foreach (var part in _parts.Values)
             if (part.Used == _update) live += part.Triangles;
-        if (live > TriangleLimit)
-            throw new ArgumentException($"Live light traces meshes with {live} triangles together, more than {TriangleLimit}. " +
+        if (live > MostTriangles)
+            throw new ArgumentException($"Live light traces meshes with {live} triangles together, more than {MostTriangles}. " +
                 "Shrink its box or give it simpler geometry.");
         if (TriangleCount - live <= Math.Max(4096, live)) return false;
         var (nodes, triangles) = (MeshNodes, Triangles);
@@ -270,8 +286,8 @@ internal sealed class LightScene
             return part;
         }
         var mesh = key.Mesh;
-        if (mesh.IndexCount / 3 > TriangleLimit)
-            throw new ArgumentException($"Live light traces at most {TriangleLimit} triangles, and one mesh has {mesh.IndexCount / 3}. Give it simpler geometry.");
+        if (mesh.IndexCount / 3 > MostTriangles)
+            throw new ArgumentException($"Live light traces at most {MostTriangles} triangles, and one mesh has {mesh.IndexCount / 3}. Give it simpler geometry.");
         var (vertices, indices) = (mesh.Vertices, mesh.Indices);
         // A mesh without a CPU copy loads its arrays for each read, and averaging colors reads them often.
         if (mesh.CpuCopyDropped)
@@ -294,7 +310,7 @@ internal sealed class LightScene
             };
         }
         var tree = new BoxTree();
-        tree.Build(low.AsSpan(0, count), high.AsSpan(0, count));
+        if (!Hardware) tree.Build(low.AsSpan(0, count), high.AsSpan(0, count));
         part = new()
         {
             FirstNode = MeshNodeCount, Nodes = tree.NodeCount, FirstTriangle = TriangleCount, Triangles = count,
@@ -308,7 +324,7 @@ internal sealed class LightScene
             node.First += node.Count > 0 ? part.FirstTriangle : part.FirstNode;
             MeshNodes[MeshNodeCount++] = node;
         }
-        for (int i = 0; i < count; i++) Triangles[TriangleCount++] = found[tree.Order[i]];
+        for (int i = 0; i < count; i++) Triangles[TriangleCount++] = found[Hardware ? i : tree.Order[i]];
         _parts.Add(key, part);
         return part;
 

@@ -46,7 +46,7 @@ public partial class GpuHost
     private const int LiveFrameSlot = 0, LiveSky = 1, LiveNodes = 2, LiveTriangles = 3, LiveObjects = 4, LiveSums = 5, LiveState = 6, LiveTexels = 7;
     private readonly LiveBuffer[] _live = new LiveBuffer[8];
     private readonly nint[] _liveKernels = new nint[3];
-    private readonly LightScene _liveScene = new();
+    private LightScene _liveScene = new();
     private readonly LiveLightPlan _livePlan = new();
     private readonly List<LightScene.Entry> _liveEntries = [];
     private LiveLamp[] _liveLamps = new LiveLamp[LocalLight.Limit], _liveLampsBefore = new LiveLamp[LocalLight.Limit];
@@ -79,17 +79,20 @@ public partial class GpuHost
             ReleaseLiveLight(pipelines: false);
             return;
         }
+        PrepareRayLight();
         ReadOnlySpan<string> names = ["trace", "blend", "publish"];
         for (int i = 0; i < names.Length; i++)
             if (_liveKernels[i] == 0)
-                _liveKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("livelight.comp"), names[i], 5, 3));
+                _liveKernels[i] = _rayLightLayout != 0 ? RayLightKernel(names[i]) : Require(CreateGPUComputePipeline(_device, ShaderText("livelight.comp"), names[i], 5, 3));
         if (_preparing) return;
 
         var (width, height) = light.Size;
         var reach = new Vector3(light.Reach);
         // Something smaller than a cell between probes hardly shows in them.
         _liveScene.Notable = .5f * light.Spacing * light.Spacing;
+        long gathered = System.Diagnostics.Stopwatch.GetTimestamp();
         _liveScene.Update(light.Entries(scene, _liveEntries), scene.Texture, light.Box.Min - reach, light.Box.Max + reach);
+        _raySceneMs = System.Diagnostics.Stopwatch.GetElapsedTime(gathered).TotalMilliseconds;
         var change = LiveLights(light, scene);
         // Another sun or lamp reaches everything it shines on, so only geometry has a place.
         BatchBounds? where = change < _liveScene.Change ? _liveScene.Changed : null;
@@ -116,6 +119,9 @@ public partial class GpuHost
         }
         finally { EndGPUCopyPass(copy); }
 
+        gathered = System.Diagnostics.Stopwatch.GetTimestamp();
+        _rayLight?.Update(commands, _liveScene);
+        _raySceneMs += System.Diagnostics.Stopwatch.GetElapsedTime(gathered).TotalMilliseconds;
         foreach (var step in _livePlan.Steps)
             for (int round = 0; round < step.Rounds; round++)
             {
@@ -153,6 +159,13 @@ public partial class GpuHost
         {
             Span<nint> buffers = stackalloc nint[_live.Length];
             for (int i = 0; i < buffers.Length; i++) buffers[i] = _live[i].Handle;
+            if (_rayLight != null)
+            {
+                buffers[LiveNodes] = _rayLight.Scene;
+                nint group = GPURayGroup(commands, _rayLightLayout, buffers);
+                foreach (nint kernel in _liveKernels) DispatchGPURays(pass, kernel, group, (uint)probes, 1);
+                return;
+            }
             foreach (nint kernel in _liveKernels)
             {
                 BindGPUComputePipeline(pass, kernel);
@@ -283,6 +296,7 @@ public partial class GpuHost
         _liveSkyMap = null;
         LiveLightBytes = 0;
         if (!pipelines) return;
+        if (_rayLight != null) return;
         foreach (ref nint kernel in _liveKernels.AsSpan())
         {
             ReleaseGPUComputePipeline(_device, kernel);

@@ -1,0 +1,33 @@
+# Builds the patched wgpu-native of the ray tracing prototype (NEXT-02). Only the prototype branch has this file.
+name: ray-query library
+on:
+  push:
+    branches: [torsten/project-thread-atv3dz]
+    paths: [tools/ray-query/wgpu-native.patch, .github/workflows/ray-query.yml]
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: mantis
+      - shell: bash
+        run: |
+          git -c core.autocrlf=false clone --depth 1 --branch v29.0.1.1 --recurse-submodules https://github.com/gfx-rs/wgpu-native.git native
+          cd native
+          git apply ../mantis/tools/ray-query/wgpu-native.patch
+          cargo build --release
+          mkdir out
+          cp target/release/wgpu_native.dll target/release/libwgpu_native.dylib out/ 2>/dev/null || true
+          test -n "$(ls out)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: wgpu-native-rays-${{ matrix.os }}
+          path: native/out/
+          retention-days: 30

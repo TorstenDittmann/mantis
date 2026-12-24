@@ -318,6 +318,7 @@ public partial class GpuHost
     private nint Shader(byte[] code, GPUShaderStage stage, uint samplers, uint uniformBuffers, uint multisampled = 0,
         uint volumes = 0, uint depthArrays = 0)
     {
+        if (stage == GPUShaderStage.Fragment) code = RayShader(code);
         var info = new GPUShaderCreateInfo
         {
             Stage = stage,

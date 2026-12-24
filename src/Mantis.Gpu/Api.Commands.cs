@@ -102,6 +102,7 @@ public static unsafe partial class Api
         commands.FilledUniforms.Clear();
         commands.Staging.Clear();
         commands.Groups.Clear();
+        commands.RayGroup = 0;
         commands.GroupCache.Clear();
         return ok;
     }
@@ -602,6 +603,7 @@ public static unsafe partial class Api
                 W.RenderPassEncoderSetPipeline(pass.Handle, variant.Handle);
                 pass.Variant = variant;
                 pass.VertexVersion = pass.FragmentVersion = -1;
+                if (pipeline.Fragment.Rays) W.RenderPassEncoderSetBindGroup(pass.Handle, 4, commands.RayGroup, 0, null);
             }
             SetGroup(pass, 0,
                 TextureGroup(commands, variant.VertexTextures, pass.VertexTextures, pipeline.Vertex), 0, null);
