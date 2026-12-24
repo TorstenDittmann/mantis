@@ -7,6 +7,7 @@
 //   blast      burns, then cools to dark smoke
 //   placed     the same ball as "behind", placed by the game in a PuffField, looks the same
 //   rim        a dense ball fades out at its outline, also where the noise is strong
+//   wide, tall a puff with a height of its own spans that height and its width
 //   the rest   shows against both halves
 // Desktop and browser frames must agree. Unit tests cover seeks (VisualEffectTests) and impacts-smoke covers replays.
 // Usage: dotnet run tests/vfx-smoke.cs -- [--out NEW_DIRECTORY]
@@ -23,7 +24,8 @@ const string Quality = "review";
     ("fire", 3, true), ("fire", 3, false), ("smoke", 5, true), ("behind", 2, true), ("through", 2, true), ("before", 2, true),
     ("haze", 3, true), ("blast", 1.12, false), ("blast", 1.9, true), ("blast", 3.6, true), ("sparks", 1.1, true), ("sparks", 1.1, false),
     ("dust", 1.8, true), ("motes", 3, true),
-    ("placed", 2, true), ("rim", 1, true), ("rim", 2, true), ("rim", 3, true), ("rim", 4, true), ("rim", 5, true), ("rim", 6, true)
+    ("placed", 2, true), ("rim", 1, true), ("rim", 2, true), ("rim", 3, true), ("rim", 4, true), ("rim", 5, true), ("rim", 6, true),
+    ("wide", 2, true), ("tall", 2, true)
 ];
 // Views without an effect, for the comparisons.
 (string Kind, bool Day)[] empty = [("none", true), ("none", false), ("behind", true), ("through", true), ("before", true)];
@@ -131,6 +133,23 @@ void Judge(Rgb[] frames, string host)
             }
         Console.WriteLine($"{host} ball {time}: {worst} levels at the outline, {middle} in the middle");
         Holds(worst < 40 && middle > 80, "the ball fades out at its outline");
+    }
+
+    // 46.4 pixels span one unit in the middle of the view. The noise eats into the outline.
+    foreach (var (kind, wide, high) in ((string, double, double)[])[("wide", 3, 1), ("tall", .8, 2.4)])
+    {
+        Rgb puff = Shot(kind, 2, true), bare = Empty(kind, true);
+        int left = Width, right = 0, top = Height, bottom = 0;
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                var (a, b) = (puff.Pixel(x, y), bare.Pixel(x, y));
+                if (Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B))) < 12) continue;
+                (left, right, top, bottom) = (Math.Min(left, x), Math.Max(right, x), Math.Min(top, y), Math.Max(bottom, y));
+            }
+        double across = (right - left + 1) / 46.4, along = (bottom - top + 1) / 46.4;
+        Console.WriteLine($"{host} {kind} puff: spans {across:0.00} x {along:0.00} units of {wide} x {high}");
+        Holds(across > .8 * wide && across < 1.03 * wide && along > .8 * high && along < 1.03 * high, "a puff is as wide and as high as asked for");
     }
 
     // The ball of smoke is as thick as what is in front of the partition.

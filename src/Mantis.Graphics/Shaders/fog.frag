@@ -324,6 +324,54 @@ float lampVisibility(int i, float setting, float kind, vec3 position, vec3 p) {
     return seen * mix(lit, 1., fract(setting));
 }
 
+// Half the angle between two directions, along the normal of the plane through them.
+vec3 areaEdge(vec3 a, vec3 b) {
+    vec3 across = cross(a, b);
+    float sine = length(across);
+    return sine > 1e-7 ? across * (.5 * atan(sine, dot(a, b)) / sine) : vec3(0.);
+}
+
+// The light of an area light at a point in the air. The offset leads from its middle to the point, and the half sides have
+// the lengths that the rectangle has.
+// xyz: the mean of the directions that the light travels in. It is shorter the more they differ.
+// w: the light for one unit of intensity, without its range: the solid angle of the rectangle over its area. Far away that
+// is the cosine over the squared distance. In front of a wide one it stays even instead of growing toward the middle.
+vec4 areaGlow(vec3 offset, vec3 axis, vec3 side, vec3 rise, float size) {
+    float ahead = dot(axis, offset), d2 = dot(offset, offset);
+    if (ahead <= 1e-5) return vec4(0.);
+    float wide = length(side), tall = length(rise);
+    // From twenty times its size it is as good as a point, and the angles below would lose their digits.
+    if (d2 > 400. * max(wide * wide, tall * tall)) return vec4(offset, ahead / d2) * inversesqrt(d2);
+    float x = dot(offset, side) / wide, y = dot(offset, rise) / tall;
+    vec2 u = vec2(x - wide, x + wide), v = vec2(y - tall, y + tall);
+    vec4 across = u.xyxy, up = v.xxyy;
+    vec4 corner = atan(across * up / (ahead * sqrt(across * across + up * up + ahead * ahead)));
+    float angle = max(corner.x - corner.y - corner.z + corner.w, 1e-9);
+    vec3 a = normalize(offset - side - rise), b = normalize(offset + side - rise);
+    vec3 c = normalize(offset + side + rise), d = normalize(offset - side + rise);
+    vec3 flow = areaEdge(a, b) + areaEdge(b, c) + areaEdge(c, d) + areaEdge(d, a);
+    flow *= dot(flow, axis) < 0. ? -1. : 1.;
+    return vec4(flow / max(angle, length(flow)), min(angle / size, 100.));
+}
+
+// What air scatters toward the eye of light that comes from many directions, by their mean.
+float areaPhase(float g, vec3 ray, vec3 mean) {
+    float even = length(mean);
+    return phase(g * even, -dot(ray, mean) / max(even, 1e-6));
+}
+
+// The place on a ray that lies nearest to the rectangle of an area light, then its distance from it.
+vec2 areaNearest(vec3 from, vec3 ray, vec3 side, vec3 rise) {
+    float t = -dot(from, ray), apart = 0.;
+    for (int n = 0; n < 3; n++) {
+        vec3 p = from + ray * t;
+        vec3 q = side * clamp(dot(p, side) / dot(side, side), -1., 1.) + rise * clamp(dot(p, rise) / dot(rise, rise), -1., 1.);
+        t = dot(q - from, ray);
+        apart = length(from + ray * t - q);
+    }
+    return vec2(t, apart);
+}
+
 // Local lights listed for this pixel's tile and the sample's distance slice.
 vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
     if (localLights[0].x < .5) return vec3(0.);
@@ -344,18 +392,27 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         float d2 = dot(delta, delta), r2 = source.w * source.w;
         if (d2 <= 1e-20 || d2 >= r2) continue;
         vec3 toward = delta * inversesqrt(d2);
+        float scattered = 0.;
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
         float attenuation = cutoff * cutoff / max(d2, .01) * ownFalloff(i, intensity.w, d2);
         // The cosine of the inner cone, then LocalLight.Scatter in z.
         vec4 settings = lightTexel(4 * i + 3);
-        if (intensity.w > .5) {
+        int more = int(grid.w) + 3 * (i - int(localLights[0].x));
+        float size = intensity.w > 1.5 ? lightTexel(more).z : 0.;
+        if (size > 0.) {
+            vec3 axis = lightTexel(4 * i + 2).xyz;
+            vec4 glow = areaGlow(-delta, axis, lightTexel(more + 1).xyz, lightTexel(more + 2).xyz, size);
+            if (glow.w <= 0.) continue;
+            attenuation *= max(d2, .01) * glow.w;
+            scattered = areaPhase(g, ray, glow.xyz);
+        } else if (intensity.w > .5) {
             vec4 cone = lightTexel(4 * i + 2);
             float angle = dot(cone.xyz, -toward);
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        attenuation *= settings.z * phase(g, dot(ray, toward));
+        attenuation *= settings.z * (size > 0. ? scattered : phase(g, dot(ray, toward)));
         if (attenuation > 0. && settings.y > .5) attenuation *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
         sum += intensity.rgb * attenuation;
     }
@@ -562,14 +619,33 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
             if (settings.z <= 0.) continue;
             bool spot = intensity.w > .5;
-            float own = abs(intensity.w - .5) > 1. ? lightTexel(int(grid.w) + 3 * (i - int(localLights[0].x))).y : 0.;
+            int moreAt = int(grid.w) + 3 * (i - int(localLights[0].x));
+            vec4 more = abs(intensity.w - .5) > 1. ? lightTexel(moreAt) : vec4(0.);
+            float own = more.y;
+            bool area = spot && more.z > 0.;
+            vec3 side = vec3(0.), rise = vec3(0.);
             if (spot) {
                 cone = lightTexel(4 * i + 2);
                 if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
                 if (span.y <= span.x) continue;
             }
             // Light stops growing within .1 units of a lamp.
-            float h = max(sqrt(near2), .1);
+            float h = max(sqrt(near2), .1), shift = 0.;
+            if (area) {
+                // Only the half of the air that it faces is lit.
+                float along = dot(cone.xyz, ray), plane = -dot(cone.xyz, from);
+                if (abs(along) < 1e-5) { if (plane > 0.) continue; }
+                else if (along > 0.) span.x = max(span.x, plane / along);
+                else span.y = min(span.y, plane / along);
+                if (span.y <= span.x) continue;
+                side = lightTexel(moreAt + 1).xyz;
+                rise = lightTexel(moreAt + 2).xyz;
+                // Samples gather where the ray passes the rectangle, and as close as its light changes there.
+                vec2 nearest = areaNearest(from, ray, side, rise);
+                shift = nearest.x - middle;
+                middle = nearest.x;
+                h = max(max(nearest.y, min(length(side), length(rise))), .1);
+            }
             float a = atan((span.x - middle) / h), b = atan((span.y - middle) / h);
             // The samples lie in pairs around the middle, so the sum rule for tangents needs three of them, not five.
             float center = tan(.5 * (a + b));
@@ -577,14 +653,18 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
             float total = 0., whole = 0., lit = 0.;
             int last = settings.y > .5 ? 5 + taps : 5;
             for (int n = 0; n < last; n++) {
-                float side = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
-                if (n >= 5) side = tan((b - a) * ((float(n - 5) + offset) / float(taps) - .5));
-                float x = h * (center + side) / (1. - center * side), t = middle + x;
-                float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
+                float place = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
+                if (n >= 5) place = tan((b - a) * ((float(n - 5) + offset) / float(taps) - .5));
+                float x = h * (center + place) / (1. - center * place), t = middle + x, y = x + shift;
+                float d2 = max(near2 + y * y, 1e-8), ratio = min(d2 / r2, 1.), cosine = -y * inversesqrt(d2);
+                vec4 glow = vec4(0.);
                 vec3 p = eye + ray * t;
                 float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
                 if (own != 0.) light *= pow(max(d2, .0001), own);
-                if (spot) {
+                if (area) {
+                    glow = areaGlow(p - source.xyz, cone.xyz, side, rise, more.z);
+                    light *= max(d2, .01) * glow.w;
+                } else if (spot) {
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
                 }
@@ -599,7 +679,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float r
                 float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
-                light *= fog * exp(-depth - thicker) * phase(g, cosine);
+                light *= fog * exp(-depth - thicker) * (area ? areaPhase(g, ray, glow.xyz) : phase(g, cosine));
                 if (n < 5) total += share[n] * light;
                 else if (light > 0.) {
                     whole += light;
