@@ -70,6 +70,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 - [Desktop windows](../src/Mantis.Platform/README.md) with monitor selection, fullscreen modes, mouse capture, clipboard and text input
 - [HUDs and menus](ui.md) with layouts, themes, form controls, dialogs and keyboard or gamepad navigation
 - [TTF, OTF, WOFF and WOFF2 fonts](fonts.md) with fallback faces, text wrapping and CJK line breaking
+- [Dialogue, subtitles and translations](dialogue.md) with choices, conditions, plural forms, and warnings for missing texts
 - [Spatial audio](audio.md) with WAV and Ogg Vorbis streaming, distance attenuation, occlusion and Doppler shift
 - [Rooms, portals and reverb](audio.md#rooms-portals-and-reverb) that change how sounds carry through a level
 - [Mixer buses](audio.md#buses-and-effects) with reverb, delay, filters, compression and limiting
