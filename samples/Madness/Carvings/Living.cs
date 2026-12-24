@@ -67,9 +67,12 @@ internal static class Living
         /// <summary>An eye that looks along <paramref name="way"/>.</summary>
         public void Eye(Vector3 at, Vector3 way, float size, float open, float bright, float number, float alive = 1) { var z = Vector3.Normalize(way); var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(z.Y) > .95f ? Vector3.UnitX : Vector3.UnitY, z)); var y = Vector3.Cross(z, x); _eyes.Add(new(new(x.X * size, x.Y * size, x.Z * size, 0, y.X * size, y.Y * size, y.Z * size, 0, z.X * size, z.Y * size, z.Z * size, 0, at.X, at.Y, at.Z, 1), new(open, bright * alive, number, alive))); }
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
-        public void Draw(Scene scene, float alive, string id)
+        /// <summary>What came from outside: the same matter, but green and dark, with gold in its wounds.</summary>
+        public void Foreign(Scene scene, float hurt, string id) { int step = (int)(Math.Clamp(hurt, 0, 1) * 8); if (!Wounds.TryGetValue(step, out var skin)) Wounds[step] = skin = Of("carving_mass").With("alive", new Vector4(1, 1, step / 8f, 0)); Draw(scene, 1, id, skin); }
+        private static readonly Dictionary<int, ShaderMaterial> Wounds = [];
+        public void Draw(Scene scene, float alive, string id, ShaderMaterial? own = null)
         {
-            var skin = alive < 0 ? _nothing ??= Of("carving_mass").With("alive", new Vector4(-1, 0, 0, 0)) : Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
+            var skin = own != null ? own : alive < 0 ? _nothing ??= Of("carving_mass").With("alive", new Vector4(-1, 0, 0, 0)) : Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
                 // The smooth body inside it throws its shadow, or the blisters would throw stripes on themselves.
                 scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data.Select(d => d with { X = d.X + .25f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
             }
@@ -168,6 +171,19 @@ internal static class Living
     /// <summary>The young earth, seen from above its pole.</summary>
     public static Batch Globe((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _globe ??= Of("carving_globe") }, at) { Id = id, Passes = RenderPass.Color };
     private static ShaderMaterial? _bed, _globe;
+    /// <summary>One stroke at a place, as long as its way.</summary>
+    public static Instance Line(Vector3 at, Vector3 way, float wide) { float far = way.Length(); var y = way / far; var x = Vector3.Normalize(Vector3.Cross(MathF.Abs(y.X) > .9f ? Vector3.UnitY : Vector3.UnitX, y)); var z = Vector3.Cross(x, y); x *= wide; z *= wide; y *= far / .34f; return new(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, at.X, at.Y, at.Z, 1), Vector4.One); }
+    /// <summary>A block with slanted edges, as a mesh of its own, so that its stone moves with it.</summary>
+    public static (Vertex[], uint[]) Chunk(Vector3 size) { var h = size / 2; Shape Face(Shape s, float x, float y, float z) => s.Plate(Shape.Box(new(-x, -y), new(x, y)), default, z - .12f, z, .06f, Bare); var shape = new Shape(); for (int k = 0; k < 4; k++) shape.Turned(Matrix4x4.CreateRotationY(k * MathF.PI / 2), s => Face(s, k % 2 == 0 ? h.X : h.Z, h.Y, k % 2 == 0 ? h.Z : h.X)); foreach (int k in (int[])[-1, 1]) shape.Turned(Matrix4x4.CreateRotationX(k * MathF.PI / 2), s => Face(s, h.X, h.Z, h.Y)); return shape.Done(); }
+    /// <summary>A shape that is not really there: a black hole in the picture.</summary>
+    public static Batch Shade((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _shade ??= Of("carving_hall").With("alive", new Vector4(-1, 0, -1000, 0)) }, at) { Id = id, Passes = RenderPass.Color };
+    /// <summary>The vault behind a picture, around the eye: a sky with a low sun, that goes out with the air, or a sea.</summary>
+    public static Batch Vault(Vector3 eye, float air, bool sea) { int step = sea ? -1 : (int)(Math.Clamp(air, 0, 1) * 24); if (!Airs.TryGetValue(step, out var made)) Airs[step] = made = Of("carving_vault").With("alive", new Vector4(step / 24f, sea ? 1 : 0, 0, 0)); return new(new Mesh(Around.Item1, Around.Item2) { Shading = made }, [new(Matrix4x4.CreateScale(600) * Matrix4x4.CreateTranslation(eye), Vector4.One)]) { Id = "history-vault", Passes = RenderPass.Color }; }
+    private static readonly Dictionary<int, ShaderMaterial> Airs = []; private static ShaderMaterial? _shade;
+    private static readonly (Vertex[], uint[]) Around = Ring(); private static (Vertex[], uint[]) Ring()
+    {
+        var points = new List<Vertex>(); var order = new List<uint>(); for (uint i = 0; i <= 24; i++) for (uint j = 0; j <= 48; j++) { var (s, c) = MathF.SinCos(j * MathF.Tau / 48); var (r, up) = MathF.SinCos(i * MathF.PI / 24); var way = new Vector3(c * r, up, s * r); points.Add(new(way, -way, new(way * .5f + new Vector3(.5f), 1), default)); if (i == 24 || j == 48) continue; uint a = i * 49 + j, b = a + 49; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } return ([.. points], [.. order]);
+    }
     /// <summary>Strokes of gold by themselves.</summary>
     public static Batch Strokes(Instance[] at, string id) => new(Gilt, at) { Id = id, Passes = RenderPass.Color };
     private static readonly (Vertex[], uint[]) Flame = Leaves();
