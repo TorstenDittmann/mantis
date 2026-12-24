@@ -51,6 +51,62 @@ Mesh far = HairStrands.Build(strands, look, keep: .3f, segments: 2);
 
 A strand shows a white highlight, a second one in its own color, and light that shines through from behind. Light among many strands gets deeper in color. Shadows count how much hair lies in front instead of being on or off, so a head of hair is bright outside and dark within.
 
+## Let hair move
+
+[![A bust with long hair and a cape, before, during and after a fast turn](hair-motion.jpg)](../tests/hair-motion-fixture.cs)
+
+`Hair` simulates some guide hairs in the tick, and `HairMesh` makes all strands follow the guides around them on the graphics card. Hair swings when the head turns, blows in the scene's [wind](wind.md) and slides over the same colliders as [cloth](cloth.md#colliders).
+
+```csharp
+readonly HairMesh _mesh;
+readonly Hair _hair;
+
+// Constructor. Strands are combed in the space of the head, as they hang when it is upright.
+var design = new HairDesign(HairStrands.Guides(strands, count: 100, points: 12));
+_mesh = new HairMesh(design, strands, look);
+_hair = new Hair(design, new() { Room = .006f });
+
+// OnTick. The head's placement may turn and shift but not scale.
+_hair.Step(head, weather.Wind(Tick), [ClothCollider.Sphere(skull, .09f), ClothCollider.Capsule(neck, chest, .06f), ClothCollider.Capsule(left, right, .06f)]);
+
+// OnReset
+_hair.Reset(head);
+
+// Draw, between the last two ticks
+scene.Batches.Add(_mesh.Draw(_hair, blend));
+```
+
+`HairStrands.Guides` picks guides evenly from the strands. The first two points of a guide are fixed to the skin, so hair leaves it at the angle you combed. Every strand follows the two guides that start closest to it and go the same way, so a parting stays a parting. For another character with the same hair, call `_mesh.Copy()` and create another `Hair`.
+
+| `HairSettings` | Default | Meaning |
+| --- | ---: | --- |
+| `Stiffness` | 0.15 | How much a hair resists bending, from 0 for long silky hair to 1 for bristles |
+| `Hold` | 0.1 | How firmly it keeps its place on the head, from 0 for loose hair to 1 for hair full of spray |
+| `Drag` | 1 | How much wind it catches. A thick ponytail catches less than single hairs. |
+| `Settling` | 3 | How fast it stops swinging against the head, in shares per second |
+| `Friction` | 0.2 | Grip on colliders |
+| `Room` | 0.005 | Distance that guides keep from colliders. It should cover the hair around a guide. |
+| `Gravity` | 9.81 | Downward acceleration |
+| `Steps` | 4 | Solver steps per tick |
+| `FadeTicks` | 30 | Time to change to and from the style when `Simulate` changes |
+| `JumpDistance` | 1 | Farther moves in one tick count as a teleport, and so does a turn by more than a radian |
+
+- **Rest.** Combed hair does not sag. The simulation starts in the style and stays there until something moves. A lock that the wind left on the edge of a shoulder can slide off some seconds later.
+- **Colliders.** Let them end a little below the skin and the clothes, and pass the same ones in the same order each tick. Hair that is combed through a shoulder moves aside in the first ticks.
+- **Manes and tails.** `Step` also takes one placement for each guide, for skin that bends with several bones.
+- **Teleport, pause and seek.** They work as for [cloth](cloth.md#teleport-pause-and-seek): jumps carry the hair along, `Reset` belongs in `OnReset`, and `Save` and `Load` in a [checkpoint](checkpoints.md). The solver uses only basic arithmetic.
+- **Far away.** Set `Simulate` to false. When `Active` turns false, draw `_mesh.Rest` or a mesh with fewer strands at the head's placement, and stop calling `Step`.
+
+Five characters who keep turning their heads in the wind took this long per tick on one core of the Linux container used for development. Each has 60 guides of 12 points, 8 colliders and a cape of 495 points:
+
+| Part | Five characters |
+| --- | ---: |
+| Hair | 4.1 ms |
+| Capes that [keep their layers apart](cloth.md#keep-layers-apart) | 20 ms |
+| The same capes without `LayerRoom` | 2.7 ms |
+
+The cost grows with the number of guides and their points, not with the strands. Drawing uses one batch and one draw for each head.
+
 ## Fur
 
 `FurShells` stacks copies of a surface with holes between the hairs. Use it for short, dense coats, and add strands from `HairStrands` on top where the outline shows.
@@ -93,8 +149,9 @@ The factors of a [surface shader](surface-shaders.md) take the same settings, an
 ## Limits
 
 - Scattering is computed at each pixel from the light, normal and shadow there. Light does not bleed across a gap or from one mesh to another.
-- Hair does not collide or simulate by itself. Move strands with a skeleton or a [vertex function](surface-shaders.md#move-vertices).
+- [Simulated hair](#let-hair-move) does not collide with other hair or with cloth, so add the thickness of a cape to the shoulders under it. Colliders push the points of the guides, not the strands between them.
+- Fur shells do not simulate. Move them with a skeleton or a [vertex function](surface-shaders.md#move-vertices).
 - Reflection probes and the environment light hair softly, without the glow from behind.
 - [Impostors](impostors.md) keep neither setting.
 
-The hair model follows Marschner et al., "Light Scattering from Human Hair Fibers" (2003), with the fits of Karis, "Physically Based Hair Shading in Unreal" (2016). `dotnet run tests/hair-skin-smoke.cs` compares both models with a scalar reference on the desktop and in Chromium.
+The hair model follows Marschner et al., "Light Scattering from Human Hair Fibers" (2003), with the fits of Karis, "Physically Based Hair Shading in Unreal" (2016). `dotnet run tests/hair-skin-smoke.cs` compares both models with a scalar reference on the desktop and in Chromium. `HairMotionTests` and `dotnet run tests/hair-motion-smoke.cs` cover a fast turn, a teleport, a long rest, saved states and the match between both.
