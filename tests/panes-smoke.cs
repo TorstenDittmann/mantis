@@ -2,7 +2,7 @@
 //
 // The fixture plays one world for a few frames while players join and leave: four panes, three, one view without panes
 // and two halves. Every pane is compared with a run of its own at the pane's size that starts when the player
-// joined. The world has cascaded shadows, haze, fog, clouds, ambient occlusion, reflections, bloom, temporal
+// joined. The world has cascaded shadows, haze, fog, clouds, a 2D canvas, ambient occlusion, reflections, bloom, temporal
 // anti-aliasing and motion blur, so a history that went to another player or a buffer that changed too early shows up as
 // a difference.
 // Usage: dotnet run tests/panes-smoke.cs -- [--out NEW_DIRECTORY]

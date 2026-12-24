@@ -120,6 +120,8 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
         draw.BeginFrame();
         var scene = Draw(is3D, aspect, yaw, blend);
         // The panes of a split screen show the same world, so the shapes of one belong in all.
+        // The 2D views have one canvas, which is the first player's when the panes have their own.
+        draw.Canvas = scene.Canvas ?? scene.Shown.First().Canvas;
         draw.Lights(scene.Shown.First());
         DebugFinder.Sounds(this, draw);
         DrawDebug(draw);

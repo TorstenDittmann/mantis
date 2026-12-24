@@ -19,6 +19,10 @@
     <!-- A relay with delay and loss, shared with the browser test of an online room. -->
     <Compile Include="../Support/SlowLink.cs" Link="Support/SlowLink.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Support/PngWriter.cs" Link="Support/PngWriter.cs" />
+    <None Include="../fixtures/aseprite/*" LinkBase="aseprite" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/tiled/*" LinkBase="tiled" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/ldtk/**" LinkBase="ldtk" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fixtures/jpeg/*" LinkBase="jpeg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

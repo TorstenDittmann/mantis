@@ -325,7 +325,7 @@ public partial class GpuHost : IDisposable
         else if (!download) Pixels = null;
         if (download && _download == 0)
             _download = Transfer(checked(Width * Height * 4), GPUTransferBufferUsage.Download);
-        bool upscaled = false;
+        bool upscaled = false, canvas = false;
 
         if (_parent != null) (_gpuTimingTried, _gpuTiming) = (_parent._gpuTimingTried, _parent._gpuTiming);
         else if ((ProfileFrames || _trace.Detailed) && !_gpuTimingTried && !_preparing)
@@ -448,6 +448,8 @@ public partial class GpuHost : IDisposable
                         // Menus and the HUD draw at the output size over the scaled world.
                         if (!upscaled) upscaled = Upscale(commands);
                         if (!joined) joined = JoinPanes(commands);
+                        DrawCanvas(commands, scene);
+                        canvas = true;
                         // Debug captures inspect the world only.
                         if (_debug == DebugView.None) Render(commands, scene, RenderPass.Overlay);
                         overlay = Elapsed(begin);
@@ -459,6 +461,7 @@ public partial class GpuHost : IDisposable
             if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
             if (!joined) JoinPanes(commands);
+            if (!canvas) DrawCanvas(commands, scene);
             if (shapes) DrawDebugShapes(commands, scene.DebugDraw!, fitCamera);
             if (download && !DebugMotion)
             {
@@ -1093,6 +1096,7 @@ public partial class GpuHost : IDisposable
             ReleaseScreens();
             ReleaseAccumulation();
             ReleaseDebugShapes(pipeline: true);
+            ReleaseCanvas(pipelines: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);

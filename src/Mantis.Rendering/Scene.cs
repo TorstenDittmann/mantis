@@ -664,6 +664,8 @@ public sealed class Scene
                 if (Panes[j].Scene == scene) throw new ArgumentException("Every pane needs a scene of its own.");
         }
     }
+    /// <summary>A 2D picture between the world and the HUD, or null. See docs/2d.md.</summary>
+    public Canvas2D? Canvas { get; set; }
     /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
     public DebugDraw? DebugDraw { get; set; }
     /// <summary>

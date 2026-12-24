@@ -33,7 +33,7 @@ internal sealed class World
     private readonly Mesh _flag;
     private readonly Vertex[] _rest;
     private readonly EnvironmentLighting _sky;
-    private readonly (Scene Scene, Hud Hud)[] _players;
+    private readonly (Scene Scene, Hud Hud, Canvas2D Canvas)[] _players;
     private readonly Scene _frame = new() { ClearColor = new(.9f, .1f, .8f, 1) };
     private readonly Hud _border = new(320, 180);
 
@@ -75,7 +75,7 @@ internal sealed class World
             _box.Bind(Box(new(new(.1f, .1f, .1f, 1), 0, .5f, new Vector3(.2f, 2.5f, 3)))),
             new(Box(new(new(.2f, .3f, .35f, .35f), 0, .05f)), [At(0, 1, 3, 3, 2, .05f)]) { Passes = RenderPass.Transparent }
         ];
-        _players = [.. Enumerable.Range(0, players).Select(_ => (new Scene(), new Hud(320, 180)))];
+        _players = [.. Enumerable.Range(0, players).Select(_ => (new Scene(), new Hud(320, 180), new Canvas2D(new PixelView(80, 45)) { Ambient = new(.4f, .4f, .5f) }))];
     }
 
     private void Move(int frame)
@@ -86,9 +86,10 @@ internal sealed class World
         _flag.MarkVerticesChanged();
     }
 
-    private Scene View(int player, int frame, float aspect)
+    private Scene View(int player, int frame, int width, int height)
     {
-        var (scene, hud) = _players[player];
+        float aspect = (float)width / height;
+        var (scene, hud, canvas) = _players[player];
         float turn = player * 1.7f + .02f * frame;
         var eye = new Vector3(8 * MathF.Sin(turn), 2.2f + .4f * player, 8 * MathF.Cos(turn));
         var sun = Vector3.Normalize(new Vector3(.5f, .45f, .3f));
@@ -111,6 +112,12 @@ internal sealed class World
         scene.MotionBlur = new();
         scene.Batches.Clear();
         scene.Batches.AddRange(_batches);
+        // A lit 2D picture in a corner, between the world and the HUD.
+        canvas.Begin(width, height, new(.5f * frame, 0));
+        canvas.Add(new Light2D(new(28, 12), 14, new(1, .8f, .5f)));
+        canvas.Fill(new(18, 4), new(18, 14), new(.2f, .4f + .15f * player, .6f, 1));
+        canvas.Fill(new(24 + frame, 10), new(4, 4), new(1, .7f, .1f, 1));
+        scene.Canvas = canvas;
         hud.Begin(aspect);
         hud.Panel(new(8, 8, 90, 30), new(new(.05f, .05f, .08f, .8f), new(1, .8f, .2f, 1), 2, 8));
         hud.Text(16, 16, $"PLAYER {player + 1}", Vector4.One);
@@ -123,15 +130,15 @@ internal sealed class World
     {
         Move(step.Frame);
         float aspect = (float)step.Width / step.Height;
-        if (!run.Split) return View(run.Player, step.Frame, aspect);
-        if (step.Players.Length == 1) return View(step.Players[0], step.Frame, aspect);
+        if (!run.Split) return View(run.Player, step.Frame, step.Width, step.Height);
+        if (step.Players.Length == 1) return View(step.Players[0], step.Frame, step.Width, step.Height);
         var areas = PaneArea.Split(step.Players.Length);
         _frame.Panes.Clear();
         _frame.Batches.Clear();
         for (int i = 0; i < areas.Length; i++)
         {
             var (_, _, width, height) = areas[i].Pixels(step.Width, step.Height);
-            _frame.Panes.Add(new(View(step.Players[i], step.Frame, (float)width / height), areas[i]));
+            _frame.Panes.Add(new(View(step.Players[i], step.Frame, width, height), areas[i]));
         }
         _border.Begin(aspect);
         _border.Fill(new(_border.Width / 2 - 1, _border.Height / 2 - 1, 2, 2), new(0, 1, 0, 1));
