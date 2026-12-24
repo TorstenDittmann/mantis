@@ -20,7 +20,7 @@ The mesh grows every solid by the body's half size and splits the remaining floo
 
 Paths are the shortest over the XZ plane and turn only at corners. Steps up to the step height and ramps connect floors at different heights. If the goal cannot be reached, `Complete` is false and the path ends at the closest reachable point. `FindPath` returns null only when the start is more than two units off the mesh.
 
-`Walkable` tests a straight line, `Slide` moves a point by one tick along the mesh, `Nearest` moves a point onto it and `Surfaces` lists the rectangles for drawing.
+`Reaches` tells for many goals at once whether a body can walk to them. [Generated levels](levels.md#check-that-everything-can-be-reached) use it. `Walkable` tests a straight line, `Slide` moves a point by one tick along the mesh, `Nearest` moves a point onto it and `Surfaces` lists the rectangles for drawing.
 
 ## Change the level
 
