@@ -65,6 +65,12 @@ A `CameraRig` is an immutable set of settings that any number of directors can s
 
 Yaw zero puts an orbiting eye on the pivot's +Z side, looking toward -Z. `Turn` adds to the orbit and `Look` sets it, for example behind the player on respawn. Pitch stays within the rig's limits.
 
+## Pick the near and far planes
+
+`Near` and `Far` of a rig, and the two arguments of `CameraPose.ViewProjection`, bound what the camera sees. The renderer stores depth so that it stays fine at every distance: two surfaces half a kilometre away stay apart when five millimetres lie between them. So the near plane costs no precision. Put it at half a centimetre to hold a weapon or a hand in front of a first-person camera in the same scene as mountains, without a layer or a camera of its own for it.
+
+A projection stays an ordinary one with 0 at the near plane and 1 at the far one, whether it comes from `CameraPose` or from `Matrix4x4`. The renderer reverses it on its own, so project what you like with `scene.ViewProjection`. Culling, picking and shadows keep reading it as before.
+
 ## Aim at a target
 
 Pass `CameraFocus.AimAt` to lock on. An orbit swings around the pivot until the view runs from the pivot through the target, so the subject stays in the foreground and the target in the center. Input does not fight the lock. A fixed eye turns toward `AimAt` instead of the pivot. Clear `AimAt` to give control back to input from the current direction.

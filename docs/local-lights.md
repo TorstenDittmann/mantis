@@ -73,7 +73,7 @@ On software Vulkan (llvmpipe) at 320 × 180 the whole route took a median of 19.
 
 - Intensity is a nonnegative linear RGB vector. At distance `d` and range `r`, irradiance before incidence and visibility scales with `max(0, 1 - (d/r)^4)^2 / max(d², 0.0001)`. Range must be at least 0.01. A fragment at the light center has no defined direction and receives no contribution.
 - A spotlight points outward from its source. Its direction is normalized when packing uniforms. The two angles are half angles in radians, with `0 ≤ inner < outer < π/2`. The cone fades smoothly between the cosines of the two angles.
-- `Specular` scales the light's highlight and leaves its diffuse light alone. It is 1 by default. Set it to 0 for lamps and fires whose reflection should not glint on every wet cobble. Metals have no diffuse light, so a light with `Specular = 0` does not show on them. A project surface prepared by an older SDK needs `mantis prepare` before it can draw with another value than 1.
+- `Specular` scales the light's highlight and leaves its diffuse light alone. It is 1 by default. Set it to 0 for lamps and fires whose reflection should not glint on every wet cobble. Metals have no diffuse light, so a light with `Specular = 0` does not show on them.
 - `Scatter` scales the light in [fog](atmosphere.md), on top of `Atmosphere.LocalLights`. It is 1 by default. A lamp in a room can use 0.05 while the street lamps outside keep their glow. It also scales the light on falling rain and snow.
 - The same metallic-roughness response applies to sunlight and local illumination. `SunExposure.W` scales their sum, ambient and emission, so [dim the sun with `Scene.SunLight`](materials.md#dim-the-sun-or-moon) instead. Use `Scene.HdrExposure` for manual exposure before tone mapping.
 
@@ -126,8 +126,6 @@ Nearby surfaces get soft light from the whole rectangle, and smooth ones mirror 
 
 An area light costs more per pixel than a point light. Use it where the shape shows.
 
-[Project surfaces](surface-shaders.md) prepared by an older SDK work as before until a light uses layers, another falloff or an area. Then the frame fails with a message that names the surface, and `mantis prepare` updates it.
-
 ## Budget shadows
 
 A spotlight's shadow takes one projection and a point light's takes six. `Scene.LocalShadowBudget` caps the projections of a frame. The default is 24, enough for four point lights or 24 spotlights, and the most is `LocalLight.ShadowFaceLimit`, 96. Lights over the budget still light the scene without a shadow.
@@ -159,8 +157,6 @@ The shadow stage draws the sun first and then the local projections into one dep
 `Scene.LocalShadowSize` sets the tile edge itself: 128, 256 or 512 pixels, at any quality. A tile covers the whole cone of a spotlight, so a narrow cone also gives a sharper shadow. Use 512 where a shadow is the subject of the picture, such as a figure thrown on a wall. It takes four times the memory of 256: 24 MiB up to a budget of 24.
 
 The engine releases the atlas on the first frame with no active local shadows. Memory figures assume four bytes per depth sample and exclude driver padding.
-
-[Project surfaces](surface-shaders.md) prepared by an older SDK keep working while at most four lights ask and the budget is 24 or less, but do not fade. Beyond that the frame fails with a message that names the surface. Run `mantis prepare` to update it.
 
 ## Inspect and verify
 

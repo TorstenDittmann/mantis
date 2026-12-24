@@ -336,7 +336,7 @@ public partial class GpuHost
                 MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
                 DepthStencilState = new()
                 {
-                    EnableDepthTest = true, EnableDepthWrite = true, CompareOp = GPUCompareOp.LessOrEqual
+                    EnableDepthTest = true, EnableDepthWrite = true, CompareOp = GPUCompareOp.GreaterOrEqual
                 },
                 TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth },
                 FirstLayout = WorldLayout
@@ -397,7 +397,7 @@ public partial class GpuHost
                 PrimitiveType = GPUPrimitiveType.TriangleList,
                 RasterizerState = new() { CullMode = GPUCullMode.None, EnableDepthClip = true },
                 MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
-                DepthStencilState = new() { EnableDepthTest = true, CompareOp = GPUCompareOp.LessOrEqual },
+                DepthStencilState = new() { EnableDepthTest = true, CompareOp = GPUCompareOp.GreaterOrEqual },
                 TargetInfo = new() { HasDepthStencilTarget = true, DepthStencilFormat = Depth }
             };
             ReadOnlySpan<GPUColorTargetDescription> targets = [new() { Format = FloatColor }];
@@ -431,11 +431,11 @@ public partial class GpuHost
         ReadOnlySpan<GPUColorTargetInfo> colors = [new()
         {
             Texture = _motion, LoadOp = load, StoreOp = GPUStoreOp.Store,
-            ClearColor = new FColor { R = 0, G = 0, B = 1, A = 0 }
+            ClearColor = new FColor { R = 0, G = 0, B = 0, A = 0 }
         }];
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = MotionInDepthPass ? WorldDepth : _motionDepth, ClearDepth = 1, LoadOp = load,
+            Texture = MotionInDepthPass ? WorldDepth : _motionDepth, ClearDepth = 0, LoadOp = load,
             StoreOp = MotionInDepthPass ? GPUStoreOp.Store : GPUStoreOp.DontCare,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
@@ -444,12 +444,12 @@ public partial class GpuHost
         {
             var uniforms = new MotionUniforms
             {
-                Current = _temporal.Current,
-                Previous = _temporal.Previous,
+                Current = ReversedDepth.Of(_temporal.Current),
+                Previous = ReversedDepth.Of(_temporal.Previous),
                 JitterTime = new(_temporal.JitterNdc, _temporal.CurrentTime, _temporal.PreviousTime),
                 Eye = new(_temporal.CurrentEye, 0),
                 PreviousEye = new(_temporal.PreviousEye, 0),
-                RasterProjection = scene.ViewProjection
+                RasterProjection = ReversedDepth.Of(scene.ViewProjection)
             };
             // Whatever no surface below covers, such as a sky that skips depth, moves with the camera's rotation.
             if (!late && TemporalAntialiasing.FarReprojection(_temporal.Current, _temporal.Previous) is { } far)
@@ -461,6 +461,7 @@ public partial class GpuHost
                 Triangles++;
             }
             nint bound = 0;
+            bool firstPerson = false;
             Span<GPUBufferBinding> bindings = stackalloc GPUBufferBinding[5];
             var replaced = _temporal.ReplacedInstances;
             for (int i = 0; i < scene.Batches.Count; i++)
@@ -472,6 +473,7 @@ public partial class GpuHost
                 if (MotionInDepthPass && HierarchicalDepthActive && (batch.Resident is { Occluder: false }) != late) continue;
                 // Blended shader materials and those that skip depth leave the vectors of the world behind them.
                 if (mesh.Shading is { } material && !material.State.WritesDepth(RenderPass.Color)) continue;
+                instances = DataInstances.Of(batch);
                 var maps = mesh.Maps;
                 var indirect = ResidentTargetFor(batch);
                 var clusters = batch.Clusters == null ? null : ClustersFor(batch.Clusters, MainView);
@@ -491,6 +493,7 @@ public partial class GpuHost
                     BindGPUGraphicsPipeline(pass, wanted);
                     bound = wanted;
                 }
+                SetDepthRange(pass, _firstPerson && batch.FirstPerson, ref firstPerson);
                 if (maps != null) BindMaterial(pass, maps, true);
                 uniforms.Material = new(maps != null ? SurfaceMaps.ShaderId
                     : mesh.Material.HasValue && mesh.Surface != Surface.Sky ? PbrMaterial.ShaderId : (float)mesh.Surface,
@@ -508,6 +511,7 @@ public partial class GpuHost
                 Push(commands, uniforms);
                 if (moved != null)
                 {
+                    _surfaceInputs.Z = instances != batch.Instances ? 1 : 0;
                     PushVertexSurface(commands, moved);
                     BindVertexTextures(pass, moved);
                 }

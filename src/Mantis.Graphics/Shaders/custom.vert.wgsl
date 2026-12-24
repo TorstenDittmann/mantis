@@ -97,49 +97,47 @@ fn main_1() {
     unnamed_1.gl_Position = (_e155 * vec4<f32>(_e156.x, _e156.y, _e156.z, 1f));
     let _e165 = unnamed.material[0u];
     if (_e165 == 7f) {
-        let _e169 = unnamed_1.gl_Position[3u];
-        unnamed_1.gl_Position[2u] = _e169;
+        unnamed_1.gl_Position[2u] = 0f;
     }
-    let _e174 = unnamed.material[0u];
-    if (_e174 == 12f) {
-        let _e178 = unnamed_1.gl_Position[3u];
-        unnamed_1.gl_Position[2u] = _e178;
+    let _e171 = unnamed.material[0u];
+    if (_e171 == 12f) {
+        unnamed_1.gl_Position[2u] = 0f;
     }
     n = vec3<f32>(0f, 1f, 0f);
-    let _e181 = normal_1;
-    let _e182 = normal_1;
-    if (dot(_e181, _e182) > 0.0001f) {
-        let _e185 = model0_1;
-        let _e186 = model1_1;
-        let _e187 = model2_1;
-        let _e188 = model3_1;
-        let _e209 = mat4x4<f32>(vec4<f32>(_e185.x, _e185.y, _e185.z, _e185.w), vec4<f32>(_e186.x, _e186.y, _e186.z, _e186.w), vec4<f32>(_e187.x, _e187.y, _e187.z, _e187.w), vec4<f32>(_e188.x, _e188.y, _e188.z, _e188.w));
-        m = mat3x3<f32>(_e209[0].xyz, _e209[1].xyz, _e209[2].xyz);
-        let _e218 = m[0];
-        let _e220 = m[0];
-        let _e223 = m[1];
-        let _e225 = m[1];
-        let _e228 = m[2];
-        let _e230 = m[2];
-        lengths = vec3<f32>(dot(_e218, _e220), dot(_e223, _e225), dot(_e228, _e230));
-        let _e233 = m;
-        let _e234 = normal_1;
-        let _e235 = lengths;
-        n = normalize((_e233 * (_e234 / max(_e235, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
+    let _e175 = normal_1;
+    let _e176 = normal_1;
+    if (dot(_e175, _e176) > 0.0001f) {
+        let _e179 = model0_1;
+        let _e180 = model1_1;
+        let _e181 = model2_1;
+        let _e182 = model3_1;
+        let _e203 = mat4x4<f32>(vec4<f32>(_e179.x, _e179.y, _e179.z, _e179.w), vec4<f32>(_e180.x, _e180.y, _e180.z, _e180.w), vec4<f32>(_e181.x, _e181.y, _e181.z, _e181.w), vec4<f32>(_e182.x, _e182.y, _e182.z, _e182.w));
+        m = mat3x3<f32>(_e203[0].xyz, _e203[1].xyz, _e203[2].xyz);
+        let _e212 = m[0];
+        let _e214 = m[0];
+        let _e217 = m[1];
+        let _e219 = m[1];
+        let _e222 = m[2];
+        let _e224 = m[2];
+        lengths = vec3<f32>(dot(_e212, _e214), dot(_e217, _e219), dot(_e222, _e224));
+        let _e227 = m;
+        let _e228 = normal_1;
+        let _e229 = lengths;
+        n = normalize((_e227 * (_e228 / max(_e229, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
     }
-    let _e240 = p;
-    world = _e240;
-    let _e241 = n;
-    surfaceNormal = _e241;
+    let _e234 = p;
+    world = _e234;
+    let _e235 = n;
+    surfaceNormal = _e235;
     lightmapCoord = vec3<f32>(0f, 0f, -1f);
-    let _e242 = color_1;
-    albedo = _e242;
-    let _e243 = uv_1;
-    coord = _e243;
-    let _e244 = tint_1;
-    pointSource = _e244;
-    let _e245 = instanceData_1;
-    surfaceData = _e245;
+    let _e236 = color_1;
+    albedo = _e236;
+    let _e237 = uv_1;
+    coord = _e237;
+    let _e238 = tint_1;
+    pointSource = _e238;
+    let _e239 = instanceData_1;
+    surfaceData = _e239;
     return;
 }
 

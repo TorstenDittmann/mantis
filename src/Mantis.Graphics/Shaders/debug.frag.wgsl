@@ -18,10 +18,10 @@ fn main(@builtin(position) position: vec4<f32>, @location(0) @interpolate(flat) 
     let texel = vec2<i32>(position.xy / shape.zw * size);
     let world = textureLoad(worldDepth, texel, 0).r;
     // A collider often lies exactly on the surface it stands for. A few thousandths of the distance to the eye keep
-    // its lines in front, and the width of a pixel covers a surface that slopes within it. One minus the depth
-    // shrinks with that distance.
-    let bias = (1.0 - depth) * (0.003 + 1.0 / shape.w) + 1e-6;
-    var alpha = color.a * select(shape.y, 1.0, depth - bias <= world);
+    // its lines in front, and the width of a pixel covers a surface that slopes within it. The depth shrinks
+    // with that distance.
+    let bias = depth * (0.003 + 1.0 / shape.w);
+    var alpha = color.a * select(shape.y, 1.0, depth + bias >= world);
     if (shape.x > 0.0) {
         alpha *= clamp(shape.x + 0.5 - segmentDistance(position.xy, ends.xy, ends.zw), 0.0, 1.0);
     } else if (shape.x < -1.5) {

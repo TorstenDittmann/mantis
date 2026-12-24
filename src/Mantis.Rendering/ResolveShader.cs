@@ -15,7 +15,7 @@ public sealed class ResolveShader
     /// <summary>Named vec4 inputs of one effect.</summary>
     public const int ParameterLimit = 8;
     /// <summary>Format tag of a prepared resolve file.</summary>
-    public const string Format = "mantis.resolve/1";
+    public const string Format = "mantis.resolve/2";
 
     private readonly Vector4[] _defaults;
     private readonly string[] _names;

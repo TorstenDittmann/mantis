@@ -67,10 +67,10 @@ layout(location=0) out vec4 pixel;
 #define CLOUD_FIELD fogData[50]
 #define CLOUD_FLASH fogData[52]
 layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
+layout(constant_id=13) const bool NO_SMOKE_SHADOWS = false;
 const float pi = 3.141592653589793;
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 // Share of the light around it that a streak sends toward the eye at its full width.
 const float STREAK = .3;
 
@@ -247,7 +247,7 @@ float smokePass(vec4 smokeNear, vec4 smokeFar, float at) {
     return exp(-mix(before, smokeAfter, at - float(k)));
 }
 float smokeSun(vec3 p) {
-    if (smokeMap[3].z < .5) return 1.;
+    if (NO_SMOKE_SHADOWS || smokeMap[3].z < .5) return 1.;
     float at = dot(smokeMap[2], vec4(p, 1.));
     vec2 uv = vec2(dot(smokeMap[0], vec4(p, 1.)), dot(smokeMap[1], vec4(p, 1.)));
     // The outermost texels are empty.
@@ -300,7 +300,7 @@ int pointFace(vec3 ray) {
 // because the samples along a ray blur the edge.
 float lampVisibility(int i, float setting, float kind, vec3 position, vec3 p) {
     vec4 more = abs(kind - .5) > 1. ? lightTexel(int(localLights[1].w) + 3 * (i - int(localLights[0].x))) : vec4(0.);
-    float seen = more.w > .5 ? smokeLamp(i, int(more.w) - 1, p - position) : 1.;
+    float seen = NO_SMOKE_SHADOWS || more.w <= .5 ? 1. : smokeLamp(i, int(more.w) - 1, p - position);
     if (setting <= .5) return seen;
     ivec2 size = textureSize(localShadowMap, 0);
     int edge = size.x / 6, slot = int(setting) - 1, rows = size.y / edge;
@@ -788,7 +788,7 @@ void main() {
     vec2 position = PASS == 1 ? vec2(texel) + 1. : gl_FragCoord.xy;
     vec2 ndc = ndcAt(position, size);
     float d = texelFetch(sceneDepth, texel, 0).r;
-    bool sky = d >= SKY_DEPTH;
+    bool sky = d <= SKY_DEPTH;
     vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
     vec3 eye = EYE.xyz, l = unitOr(SUN.xyz, vec3(0.));
     // Indoor scenes may have no sun. A zero direction then scatters no sunlight.

@@ -53,19 +53,19 @@ public partial class GpuHost
         _ => GPUSampleCount.SampleCount1
     };
 
-    // The opaque pass draws every surface the prepass drew, plus any it skipped, with LessOrEqual.
+    // The opaque pass draws every surface the prepass drew, plus any it skipped, with GreaterOrEqual.
     // Matching surfaces pass with equal depth, so each covered pixel is shaded once.
     private void DrawSceneDepth(nint commands, Scene scene)
     {
         var samples = LitSampleCount;
-        if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
+        if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, camera: true, samples: samples);
         if (!MotionInDepthPass && _prepassCutoutPipeline == 0 && HasMappedWorld(scene))
-            _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
+            _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, camera: true, samples: samples);
         if (!MotionInDepthPass && _prepassImpostorPipeline == 0 && _impostors)
-            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, samples: samples);
+            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, camera: true, samples: samples);
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            Texture = WorldDepth, ClearDepth = 0, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         DrawDepth(false);
@@ -103,13 +103,39 @@ public partial class GpuHost
         return false;
     }
 
-    // Copy a single-sample world depth, or resolve a multisampled one to its nearest sample.
+    // Batch.FirstPerson draws take the depths from here to 1. The world reaches them only right at the near plane, so it
+    // keeps the whole range and its precision, and nothing changes in a scene without such a batch.
+    private const float FirstPersonDepth = .9f;
+    private bool _firstPerson;
+    private nint _nearResolvePipeline, _nearCopyPipeline;
+
+    private void SetDepthRange(nint pass, bool near, ref bool current)
+    {
+        if (near == current) return;
+        current = near;
+        SetGPUViewport(pass, new GPUViewport
+        {
+            X = 0, Y = 0, W = RenderWidth, H = RenderHeight, MinDepth = near ? FirstPersonDepth : 0, MaxDepth = 1
+        });
+    }
+
+    private static bool HasFirstPerson(Scene scene)
+    {
+        // Orthographic depth runs evenly, so the world would fill that part. There such a batch draws like any other.
+        if (scene.ViewProjection is { M14: 0, M24: 0, M34: 0 }) return false;
+        foreach (ref readonly var batch in CollectionsMarshal.AsSpan(scene.Batches))
+            if (batch.FirstPerson && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && batch.Instances.Length != 0) return true;
+        return false;
+    }
+
+    // Copy a single-sample world depth, or resolve a multisampled one to its nearest sample. Every pass that
+    // samples depth reads this copy, so first-person draws get the depth of where they are back here.
     private void KeepSceneDepth(nint commands) => KeepDepth(commands, _sceneDepth);
 
     private void KeepDepth(nint commands, nint kept)
     {
         if (kept == 0) return;
-        if (_multisampleDepth == 0)
+        if (_multisampleDepth == 0 && !_firstPerson)
         {
             var copier = Require(BeginGPUCopyPass(commands));
             CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _depth },
@@ -117,35 +143,40 @@ public partial class GpuHost
             EndGPUCopyPass(copier);
             return;
         }
-        if (_depthResolvePipeline == 0) _depthResolvePipeline = CreateDepthResolve();
+        ref nint resolve = ref _depthResolvePipeline;
+        if (_firstPerson) resolve = ref _multisampleDepth != 0 ? ref _nearResolvePipeline : ref _nearCopyPipeline;
+        if (resolve == 0) resolve = CreateDepthResolve(_firstPerson, _multisampleDepth != 0);
         var target = new GPUDepthStencilTargetInfo
         {
-            Texture = kept, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
+            Texture = kept, ClearDepth = 0, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));
         try
         {
-            BindGPUGraphicsPipeline(pass, _depthResolvePipeline);
-            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _multisampleDepth, Sampler = _sampler }];
+            BindGPUGraphicsPipeline(pass, resolve);
+            ReadOnlySpan<GPUTextureSamplerBinding> textures = [new() { Texture = _multisampleDepth != 0 ? _multisampleDepth : _depth, Sampler = _sampler }];
             BindGPUFragmentSamplers(pass, 0, textures, 1);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
         }
         finally { EndGPURenderPass(pass); }
     }
 
-    private nint CreateDepthResolve() => Pooled(new("depth resolve"), BuildDepthResolve);
+    private nint CreateDepthResolve(bool near, bool multisampled) => Pooled(
+        new(!near ? "depth resolve" : multisampled ? "first-person depth resolve" : "first-person depth copy"),
+        () => BuildDepthResolve(near, multisampled));
 
-    private nint BuildDepthResolve()
+    private nint BuildDepthResolve(bool near, bool multisampled)
     {
         var vertex = Shader("depth.vert", GPUShaderStage.Vertex);
         nint fragment = 0;
         try
         {
-            fragment = Shader("depth.frag", GPUShaderStage.Fragment, 1, multisampled: 1);
+            fragment = Shader(!near ? "depth.frag" : multisampled ? "neardepth.frag" : "neardepthcopy.frag", GPUShaderStage.Fragment, 1,
+                multisampled: multisampled ? 1u : 0);
             var info = new GPUGraphicsPipelineCreateInfo
             {
-                Name = "depth resolve",
+                Name = near ? "first-person depth" : "depth resolve",
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
@@ -179,6 +210,8 @@ public partial class GpuHost
     private void ReleaseDepthResolve()
     {
         if (_depthResolvePipeline != 0) ReleasePipeline(_depthResolvePipeline);
-        _depthResolvePipeline = 0;
+        if (_nearResolvePipeline != 0) ReleasePipeline(_nearResolvePipeline);
+        if (_nearCopyPipeline != 0) ReleasePipeline(_nearCopyPipeline);
+        _depthResolvePipeline = _nearResolvePipeline = _nearCopyPipeline = 0;
     }
 }

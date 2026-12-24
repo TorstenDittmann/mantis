@@ -76,15 +76,14 @@ vec4 adapt() {
     return vec4(adapted, target, mean, 1.);
 }
 
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 
 // View depth of a pixel from the camera depth prepass in effectAux. effectData[1] holds the
 // reciprocal-depth row of the inverse view-projection. Background reads as infinitely far.
 float viewDepth(ivec2 p, ivec2 size) {
     float d = fetch(effectAux, p).r;
-    if (d >= SKY_DEPTH) return 1e30;
+    if (d <= SKY_DEPTH) return 1e30;
     vec2 ndc = vec2((float(p.x) + .5) / float(size.x) * 2. - 1., 1. - (float(p.y) + .5) / float(size.y) * 2.);
     float w = dot(effectData[1], vec4(ndc, d, 1.));
     return w > 0. ? 1. / w : 1e30;
@@ -171,7 +170,7 @@ vec4 blurGather() {
     if (reach < .5) return center;
     vec4 motion = fetch(effectAux, p);
     float speed = max(length(streak(motion, size)), .5);
-    float depth = motion.w > 0. ? motion.z : 1.;
+    float depth = motion.w > 0. ? motion.z : 0.;
     float total = 1. / speed;
     vec3 sum = center.rgb * total;
     for (int i = 0; i < BLUR_TAPS; i++) {
@@ -179,9 +178,9 @@ vec4 blurGather() {
         ivec2 q = clamp(p + ivec2(floor(dominant * t + .5)), ivec2(0), size - 1);
         vec4 m = fetch(effectAux, q);
         float s = max(length(streak(m, size)), .5);
-        float d = m.w > 0. ? m.z : 1.;
+        float d = m.w > 0. ? m.z : 0.;
         float gap = abs(t) * reach;
-        float front = d < depth ? 1. : 0., back = d > depth ? 1. : 0.;
+        float front = d > depth ? 1. : 0., back = d < depth ? 1. : 0.;
         float w = front * cone(gap, s) + back * cone(gap, speed)
             + cylinder(gap, s) * cylinder(gap, speed) * 2.;
         sum += fetch(effectSource, q).rgb * w;

@@ -212,7 +212,7 @@ public partial class GpuHost
             if (welded != null && seen.Add(welded)) yield return Store(welded, 0, null);
             Array?[] arrays =
             [
-                batch.Instances, batch.Resident?.Blocks, mesh.Maps != null ? mesh.Uv1 : null,
+                lit ? DataInstances.Of(batch) : batch.Instances, batch.Resident?.Blocks, mesh.Maps != null ? mesh.Uv1 : null,
                 mesh.Shading != null && lit && batch.Data is { } data && InstanceData.RevisionOf(data) == 0 ? data : null,
                 batch.Lightmap?.Source == baked ? batch.Lightmap?.Coordinates : null,
                 batch.Lightmap?.Source == baked ? batch.Lightmap?.Charts : null

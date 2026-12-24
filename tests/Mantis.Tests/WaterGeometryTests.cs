@@ -267,6 +267,33 @@ public sealed class WaterGeometryTests
     }
 
     [Fact]
+    public void SteadyWaterFallsByItsClockAlone()
+    {
+        var (lake, pool, fall) = Dam();
+        var geometry = new WaterGeometry(pool) { Spray = false };
+        Batch After(int ticks)
+        {
+            for (int i = 0; i < ticks; i++)
+            {
+                lake.Step();
+                pool.Step();
+            }
+            var scene = Look(Vector3.Zero);
+            geometry.Append(scene);
+            return Assert.Single(scene.Batches, b => b.Mesh.Shading!.Shader.Name == "veil");
+        }
+
+        var first = After(0);
+        ulong revision = first.Mesh.VertexRevision;
+        float clock = first.Instances[0].Color.Z;
+        var second = After(30);
+        Assert.Equal(revision, second.Mesh.VertexRevision);
+        Assert.Equal(clock + .5f, second.Instances[0].Color.Z, .0001f);
+        fall.Gate = .5f;
+        Assert.NotEqual(revision, After(30).Mesh.VertexRevision);
+    }
+
+    [Fact]
     public void AHullIsDrawnWithALidPerRoomAndASurfaceWhereItHoldsWater()
     {
         var world = new RigidWorld();

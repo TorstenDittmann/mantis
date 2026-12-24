@@ -7,7 +7,7 @@ using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
 // Right halves take the coat color and metallic value times the instance color. Lower halves
-// take the finish roughness. Every pixel adds glow times instance alpha and uses finish.y as AO.
+// take the finish roughness. Every pixel adds glow times instance alpha, uses finish.y as AO and loses finish.z of its highlight.
 const string Source = """
     // Test surface. Each statement replaces one channel.
     void surface(inout Surface s, SurfaceInput i) {
@@ -18,6 +18,7 @@ const string Source = """
         if (i.uv.y >= .5) s.roughness = finish.x;
         s.emissive += glow.rgb * i.instance.a;
         s.occlusion = finish.y;
+        s.specular = 1. - finish.z;
     }
 
     """;
@@ -27,8 +28,8 @@ double[][] instances = [[1, 1, 1, 0], [.5, .9, 1, 0], [1, .4, .2, .5], [.15, .2,
 Row[] rows =
 [
     new([.96, .59, .43], 1, .21, [0, 0, 0], []),
-    new([.22, .24, .21], 0, .76, [0, 0, 0], new() { ["coat"] = [.2, .5, .32, 0], ["finish"] = [.9, .6, 0, 0] }),
-    new([.53, .2, .061], 0, .31, [.05, .02, 0], new() { ["glow"] = [.3, .12, .04, 0], ["finish"] = [.05, .35, 0, 0] }),
+    new([.22, .24, .21], 0, .76, [0, 0, 0], new() { ["coat"] = [.2, .5, .32, 0], ["finish"] = [.9, .6, 1, 0] }),
+    new([.53, .2, .061], 0, .31, [.05, .02, 0], new() { ["glow"] = [.3, .12, .04, 0], ["finish"] = [.05, .35, .4, 0] }),
     new([.56, .57, .58], 1, .5, [0, 0, 0], new() { ["coat"] = [1, .77, .34, .6], ["glow"] = [0, .1, .2, 0] }),
     // Surface maps fill the starting values: the top and bottom base texels on the left half and
     // an emissive texel everywhere. Instance colors still reach the function, not the base color.
@@ -112,7 +113,7 @@ byte[] Prepare(string root)
     var surface = Path.Combine(folder, "Assets", (string)manifest["surfaces"]!["test"]!);
     var data = JsonNode.Parse(File.ReadAllText(surface))!;
     var names = data["parameters"]!.AsArray().Select(p => (string)p!["name"]!).ToArray();
-    Check.That((string?)data["format"] == "mantis.surface/2" && names.SequenceEqual(parameters.Select(p => p.Name)), ((string?)data["format"], string.Join(",", names)));
+    Check.That((string?)data["format"] == "mantis.surface/3" && names.SequenceEqual(parameters.Select(p => p.Name)), ((string?)data["format"], string.Join(",", names)));
     Check.That(((string)data["wgsl"]!).Contains("fn main(") && ((string)data["mappedWgsl"]!).Contains("fn main("), "wgsl entry points");
     Check.Json("[0.3, 1, 0, 0]", data["parameters"]![1]!["default"]);
 
@@ -194,7 +195,7 @@ static int Srgb(double value)
     return (int)Math.Round(255 * (x <= .0031308 ? x * 12.92 : 1.055 * Math.Pow(x, 1 / 2.4) - .055));
 }
 
-(double[] Base, double[] Glow, double Metal, double Rough, double Ao) Channels(Row row, double[] instance, double u, double v)
+(double[] Base, double[] Glow, double Metal, double Rough, double Ao, double Kept) Channels(Row row, double[] instance, double u, double v)
 {
     var values = parameters.ToDictionary(p => p.Name, p => Pad(p.Value));
     foreach (var (key, value) in row.Parameters)
@@ -218,7 +219,7 @@ static int Srgb(double value)
         rough = finish[0];
     emission = [.. emission.Select((g, c) => g + glow[c] * instance[3])];
     static double Clamp(double x) => Math.Clamp(x, 0, 1);
-    return ([.. color.Select(Clamp)], emission, Clamp(metal), Math.Max(.045, Clamp(rough)), Clamp(finish[1]));
+    return ([.. color.Select(Clamp)], emission, Clamp(metal), Math.Max(.045, Clamp(rough)), Clamp(finish[1]), Clamp(1 - finish[2]));
 }
 
 Rgb Reference(double[] sun)
@@ -232,7 +233,7 @@ Rgb Reference(double[] sun)
         {
             var (row, instance) = (rows[y / Cell], instances[x / Cell]);
             double u = (x % Cell + .5) / Cell, v = (y % Cell + .5) / Cell;
-            var (color, glow, metal, rough, ao) = Channels(row, instance, u, v);
+            var (color, glow, metal, rough, ao, kept) = Channels(row, instance, u, v);
             var view = Normalize(eye[0] + 1 - (2.0 * x + 1) / width, eye[1] - 1 + (2.0 * y + 1) / height, eye[2] - .4);
             var half = Normalize(light[0] + view[0], light[1] + view[1], light[2] + view[2]);
             double nl = Dot(n, light), nv = Dot(n, view), nh = Dot(n, half), vh = Dot(view, half);
@@ -246,7 +247,7 @@ Rgb Reference(double[] sun)
                 specular = distribution * smith / (4 * nv * nl);
             }
             var grazing = Math.Pow(1 - vh, 5);
-            var f0 = .04 + .96 * grazing;
+            var f0 = kept * (.04 + .96 * grazing);
             for (var c = 0; c < 3; c++)
             {
                 var b = color[c];

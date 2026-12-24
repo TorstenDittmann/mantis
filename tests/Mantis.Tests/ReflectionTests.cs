@@ -269,8 +269,8 @@ public sealed class ReflectionTests
         scene.ViewProjection = second;
         buffer.Begin(scene, 8, 8, 0, "standard");
         var matrices = MemoryMarshal.Cast<float, Matrix4x4>(buffer.Data.AsSpan(0, 64));
-        Assert.Equal(second, matrices[0]);
-        Assert.Equal(first, matrices[2]);
+        Assert.Equal(ReversedDepth.Of(second), matrices[0]);
+        Assert.Equal(ReversedDepth.Of(first), matrices[2]);
         Assert.True(Matrix4x4.Invert(first, out var inverse));
         Assert.Equal(inverse.M11, matrices[3].M11, 4);
         Assert.Equal([1f, 2f], buffer.Data.AsSpan(72, 2).ToArray());
