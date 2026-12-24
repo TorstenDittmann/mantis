@@ -70,7 +70,9 @@ internal static class ElderSkin
     {
         // From the slit on top, over the edge, to the neck.
         float way = -u * Tau, edge = StarAt(way), t = v * PI * .93f, s = Pow(Sin(Math.Min(t, PI / 2)), .85f); if (t > PI / 2) s = float.Lerp(.42f, 1, Pow(Sin(t), .8f)); float out_ = edge * s, a = way * Sides / Tau; a = Abs(a - Round(a)) * 2;
-        float thick = .082f * (1 - .52f * Smooth(.12f, .34f, out_)) + .006f, y = thick * Cos(t) * (t > PI / 2 ? .85f : 1); var p = Out(way) * out_ + new Vector3(0, y, 0);
+        float thick = .082f * (1 - .52f * Smooth(.12f, .34f, out_)) + .006f, y = thick * Cos(t) * (t > PI / 2 ? .85f : 1); float rim = Exp(-Pow((t - PI / 2) / .34f, 2)) * Smooth(.05f, .5f, s);
+        // The edge is a thin fold of skin that hangs in waves, and it is frayed.
+        y *= 1 - .45f * rim; out_ += rim * (.016f + .010f * a + .010f * (Grain.At(new(Cos(way) * 7, Sin(way) * 7, 2)) - .5f) + .004f * Sin(way * 47)); y += rim * (.012f * Sin(way * 21 + 1) + .008f * Sin(way * 34) - .010f * a); var p = Out(way) * out_ + new Vector3(0, y, 0);
         // Ribs run out along the points, and the skin between them sags.
         y += (.010f * Exp(-Pow(a * out_ / .022f, 2)) - .007f * Smooth(.2f, 1, a) * Smooth(.03f, .09f, out_)) * Smooth(PI * .62f, PI * .3f, t); y += .010f * (Grain.Cloud(p * 34, 3) - .5f) + .006f * (Grain.Folds(p * 26, 2) - .7f);
         // The slit in the middle breathes.
@@ -81,7 +83,7 @@ internal static class ElderSkin
     {
         float way = Atan2(p.X, -p.Z), r = Sqrt(p.X * p.X + p.Z * p.Z), a = way * Sides / Tau; int side = ((int)Round(a) % Sides + Sides) % Sides; float middle = Smooth(1, .45f, Abs(a - Round(a)) * 2), near = Smooth(.06f, .16f, r) * middle, far = Smooth(.17f, .29f, r) * middle; return new(Skull, 1 - near + 1e-4f, Point + side * 2, near * (1 - far), Point + side * 2 + 1, near * far);
     }
-    private static void Head(ElderFlesh to, int columns, int rows) => to.Sheet(columns, rows, true, HeadAt, (u, v) => HeadHold(HeadAt(u, v)), (u, v, p) => { float slit = Exp(-Pow(p.X / .009f, 2) - Pow(p.Z / .05f, 2)) * (v < .4f ? 1 : 0); return Paint(Star, 1 - .8f * slit - .55f * Smooth(.6f, 1, v), .35f, slit); }, new(.9f, .45f), flip: true);
+    private static void Head(ElderFlesh to, int columns, int rows) => to.Sheet(columns, rows, true, HeadAt, (u, v) => HeadHold(HeadAt(u, v)), (u, v, p) => { float slit = Exp(-Pow(p.X / .009f, 2) - Pow(p.Z / .05f, 2)) * (v < .4f ? 1 : 0); return Paint(Star, 1 - .8f * slit - .55f * Smooth(.6f, 1, v), .22f + .78f * Exp(-Pow((v * .93f - .5f) / .085f, 2)), slit); }, new(.9f, .45f), flip: true);
 
     // ---- Eyes on tubes, with a skin that rolls back from a red globe.
 

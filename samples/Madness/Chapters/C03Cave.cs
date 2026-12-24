@@ -5,6 +5,7 @@ namespace MantisProject;
 /// <summary>Chapter 3, by Camp. Gedney flies west with Lake, is forced down below mountains that no map has, and falls into a cave of bones.</summary>
 internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 113° 10' East. 23 January 1931")
 {
+    public override string[] Packs => CampLook.Packs;
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 12, SunWay = 100, Wind = new(9, 3), Gusts = .5f, Drift = .4f, Cloud = .35f, Cold = -26 };
 

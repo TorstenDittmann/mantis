@@ -6,5 +6,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 c = mix(vec3(.10, .085, .05), bright * bright, .30 + .70 * smoothstep(.05, .7, i.color.w)) * (.25 + .75 * i.color.z);
     float grey = dot(c, vec3(.3, .5, .2)); c = mix(vec3(grey), c, .82);
     s.baseColor = c * mix(.35, 1., smoothstep(0., .3, i.color.w)); s.roughness = .24; s.metallic = 0.;
+    // Far away a wire is thinner than a point of the picture, and there it only tints the star.
+    float px = max(length(dFdx(i.position)), length(dFdy(i.position))), melt = smoothstep(.0008, .0042, px); s.baseColor = mix(s.baseColor * .62, vec3(.105, .080, .046), melt * .9); s.roughness = mix(.34, .9, melt); s.specular = 1. - .85 * melt;
     float ice = clamp(i.instance.x, 0., 1.); s.baseColor = mix(s.baseColor, vec3(.75, .8, .85), ice * .85); s.roughness = mix(s.roughness, .6, ice);
 }

@@ -7,15 +7,15 @@ namespace MantisProject;
 
 /// <summary>What was pressed into the snow. A line from A to B on X and Z, in metres.</summary>
 /// <param name="Born">How much snow had blown over the land when it was made, or below 0 for a print that stays, such as an old one frozen hard.</param>
-/// <param name="Shape">Boot (heel to toe), Paw, Star (an Old One's foot), Runner, Body, or Blood.</param>
+/// <param name="Shape">Boot (heel to toe), Paw, Star (an Old One's foot), Runner, Body, Blood, or Ichor, which is what an Old One bleeds.</param>
 internal readonly record struct Press(Vector2 A, Vector2 B, float Width, float Depth, Press.Kind Shape, float Own = 0, float Born = -1)
 {
-    public enum Kind { Boot, Paw, Star, Runner, Body, Blood }
+    public enum Kind { Boot, Paw, Star, Runner, Body, Blood, Ichor }
 }
 
 /// <summary>
 /// Everything that boots, paws, runners, bodies and blood leave in the snow of a chapter. A picture of the ground around the eye holds it in squares:
-/// depth in R, what was pushed aside in G and blood in B. The snow surface reads it, see Art/sky/snow.lib.glsl.
+/// depth in R, what was pushed aside in G, blood in B, and in A how much of that is ichor. The snow surface reads it, see Art/sky/snow.lib.glsl.
 /// </summary>
 internal sealed class Tracks
 {
@@ -67,7 +67,8 @@ internal sealed class Tracks
         foreach (var cue in world.Cues)
         {
             var at = new Vector2(cue.At.X, cue.At.Z); float own = world.Tick * .137f % 1; if (!Lies(world, cue.At, 2.6f)) continue;
-            if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, Press.Kind.Blood, own), true); }
+            if (cue.Name is "hurt" or "dies" or "wound") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); if (way.LengthSquared() > 1e-4f) way = Vector2.Normalize(way); Add(new(at + way * .3f, at + way * (.9f + .8f * own), cue.Name == "dies" ? .55f : .28f, .9f, world.Beings.Exists(b => b.Id == cue.Who && b is OldOne or Shed or Shoggoth) ? Press.Kind.Ichor : Press.Kind.Blood, own), true); }
+            else if (cue.Name is "smear") { var way = new Vector2(cue.Direction.X, cue.Direction.Z); Add(new(at - way * .3f, at + way * .1f, .20f, .75f, Press.Kind.Ichor, own), true); }
             else if (cue.Name is "land") Add(new(at, at + new Vector2(.05f, 0), .32f, .5f, Press.Kind.Body, own), true);
             else if (cue.Name is "blast") Add(new(at, at + new Vector2(.05f, 0), 1.6f, 1, Press.Kind.Body, own), true);
             else if (cue.Name is "impact" && cue.What is "snow" or "packed") Add(new(at, at + new Vector2(.02f, 0), .07f, .8f, Press.Kind.Body, own), true);
@@ -112,7 +113,7 @@ internal sealed class Tracks
 
     private void Paint(int x, int z, int slot, ReadOnlySpan<Press> presses, float blown)
     {
-        int left = slot % Side * Square, top = slot / Side * Square; Span<float> deep = stackalloc float[Square * Square], rim = stackalloc float[Square * Square], blood = stackalloc float[Square * Square]; deep.Clear(); rim.Clear(); blood.Clear();
+        int left = slot % Side * Square, top = slot / Side * Square; Span<float> deep = stackalloc float[Square * Square], rim = stackalloc float[Square * Square], blood = stackalloc float[Square * Square], ichor = stackalloc float[Square * Square]; ichor.Clear(); deep.Clear(); rim.Clear(); blood.Clear();
         foreach (ref readonly var made in presses)
         {
             var p = made.Born < 0 ? made : made with { Depth = made.Depth * Math.Clamp(1 - (blown - made.Born), 0, 1) }; if (p.Depth <= .01f) continue;
@@ -137,10 +138,10 @@ internal sealed class Tracks
                     case Press.Kind.Runner: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide; break; }
                     default: { float c = Math.Clamp(v, 0, length); d = Sqrt(u * u + (v - c) * (v - c)) - wide * (.75f + .5f * Noise(at * 7 + new Vector2(p.Own * 31))); break; }
                 }
-                if (p.Shape == Press.Kind.Blood)
+                if (p.Shape is Press.Kind.Blood or Press.Kind.Ichor)
                 {
                     // Large drops where it hit, and smaller ones on the way.
-                    float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d); blood[k] = Max(blood[k], Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1) * p.Depth); deep[k] = Max(deep[k], blood[k] * .10f); continue;
+                    float spots = Noise(at * 21 + new Vector2(p.Own * 53)) * .6f + rough * .4f, fall = Smooth(wide * .7f, -wide * .9f, d), wet = Math.Clamp((fall * 1.5f + spots * 1.1f - 1.15f) * 3.2f, 0, 1) * p.Depth; if (wet > blood[k] || fall > 0 && blood[k] <= 0) ichor[k] = p.Shape == Press.Kind.Ichor ? 1 : 0; blood[k] = Max(blood[k], wet); deep[k] = Max(deep[k], blood[k] * .10f); continue;
                 }
                 // The wall follows the sole at its foot and is torn at its top. Around it the crust has broken into lumps that lean outward.
                 float soft = p.Shape == Press.Kind.Body ? wide * .45f + .02f : .007f, torn = (rough - .5f) * .012f + (Noise(at * 90 + new Vector2(p.Own * 5)) - .5f) * .006f; float inside = Smooth(soft, -soft, d + torn);
@@ -149,7 +150,7 @@ internal sealed class Tracks
                 rim[k] = Max(rim[k] * (1 - inside), spread * p.Depth * (.30f + .80f * lump * Smooth(.0f, .30f, edge)) * (1 - inside));
             }
         }
-        var pixels = Picture.Pixels; for (int j = 0; j < Square; j++) for (int i = 0; i < Square; i++) { int k = j * Square + i, o = ((top + j) * Size + left + i) * 4; pixels[o] = Pack(deep[k]); pixels[o + 1] = Pack(rim[k]); pixels[o + 2] = Pack(blood[k]); pixels[o + 3] = 255; }
+        var pixels = Picture.Pixels; for (int j = 0; j < Square; j++) for (int i = 0; i < Square; i++) { int k = j * Square + i, o = ((top + j) * Size + left + i) * 4; pixels[o] = Pack(deep[k]); pixels[o + 1] = Pack(rim[k]); pixels[o + 2] = Pack(blood[k]); pixels[o + 3] = Pack(ichor[k]); }
         Picture.MarkPixelsChanged(new ImageRegion(left, top, Square, Square));
     }
     private static float Sq(float x) => x * x;
