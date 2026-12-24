@@ -11,7 +11,7 @@
       "source": "hands/hands.glsl",
       "defines": [
         "CLOTH"
-      ],
+      ], "parameters": { "dye": [1, 1, 1, 1] },
       "textures": {
         "weave": "color",
         "relief": "2d"
@@ -21,7 +21,7 @@
       "source": "hands/hands.glsl",
       "defines": [
         "LEATHER"
-      ],
+      ], "parameters": { "dye": [1, 1, 1, 1] },
       "textures": {
         "weave": "color",
         "relief": "2d"
@@ -31,7 +31,7 @@
       "source": "hands/hands.glsl",
       "defines": [
         "KNIT"
-      ],
+      ], "parameters": { "dye": [1, 1, 1, 1] },
       "textures": {
         "weave": "color",
         "relief": "2d"
@@ -41,7 +41,7 @@
       "source": "hands/hands.glsl",
       "defines": [
         "SKIN"
-      ],
+      ], "parameters": { "dye": [1, 1, 1, 1] },
       "textures": {
         "weave": "color",
         "relief": "2d"
@@ -52,7 +52,7 @@
       "source": "hands/hands.glsl",
       "defines": [
         "THREAD"
-      ],
+      ], "parameters": { "dye": [1, 1, 1, 1] },
       "textures": {
         "weave": "color",
         "relief": "2d"

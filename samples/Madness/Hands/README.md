@@ -70,3 +70,13 @@ Poses: `loose open flat fist torch pinch cup palm shaft pistol stock fore stick 
 or `show:bare-book`. A weapon needs none of this: the arms follow `world.Arms.Hold` by themselves.
 
 `Art/hands/skins.cs` grows leather, cloth, wool and skin, and `Art/hands/sculpt.cs` makes the arm and the torch. Nothing is scanned or bought.
+
+### Arms of somebody else
+
+`new Mitts(left, dye)` is one arm without springs, for a pilot at the wheel or a friend. Keep one for each arm in the picture.
+
+```csharp
+_right.Draw(scene, bar, elbow, "bar", "push", blend, frost: .3f);
+```
+
+The matrix is a point on the axis of what is held: X along it, +Y to the back of the hand, +Z to the wrist. Poses made for it are `bar` (15 mm), `knob` (20 mm) and `push`. `MAD_STAGE=show:wheel` shows three of them.

@@ -49,8 +49,8 @@ internal sealed partial class Walk(float eyes = Hero.EyeHeight) : Role
         var goal = wish * top;
 
         // ---- Sliding
-        bool slick = stuff is Stuff.Ice or Stuff.Polished or Stuff.Slime; float hold = slick ? .16f : stuff is Stuff.Snow or Stuff.Packed ? hero.Crouched && speed0 > 2 ? .22f : .85f : .95f; if (_dash > 0) _dash--;
-        if (!hero.Slides && body.Grounded && (_dash > 0 || !Edge(world)) && (_dash > 0 || steep > hold && (fall.X * hero.Pace.X + fall.Y * hero.Pace.Y > .2f || steep > hold * 1.4f))) hero.Slides = true;
+        bool slick = stuff is Stuff.Ice or Stuff.Polished or Stuff.Slime; float hold = stuff == Stuff.Polished ? .24f : slick ? .16f : stuff is Stuff.Snow or Stuff.Packed ? hero.Crouched && speed0 > 2 ? .22f : .85f : .95f; if (_dash > 0) _dash--;
+        if (!hero.Slides && body.Grounded && (_dash > 0 || !Edge(world)) && (_dash > 0 || steep > hold && (fall.X * hero.Pace.X + fall.Y * hero.Pace.Y > .2f || steep > hold * (speed0 > 1.5f ? 2.2f : 1.4f)))) hero.Slides = true;
         else if (hero.Slides && body.Grounded && _dash == 0 && (speed0 < 1.3f && steep < hold || speed0 < 2.6f && steep < .1f)) { hero.Slides = false; if (!Held(PlayerButtons.Crouch, command)) hero.Crouched = false; }
 
         // ---- Weight
