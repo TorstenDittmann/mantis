@@ -1,6 +1,13 @@
 # Assets of Night Parade
 
-There are no models and no textures yet. Every shape is a grey box, cylinder or ball made in [View.cs](View.cs).
+Every shape that is not listed here is still a grey box, cylinder or ball.
+
+## Models and textures
+
+| What | Made by |
+| --- | --- |
+| The hunter's arms, the katana and its scabbard | [Art/blade/sculpt.cs](Art/blade/sculpt.cs), with the clay of [Oathbreaker](../Oathbreaker) and the bare hand of Madness |
+| Hemp and skin | [Art/blade/skins.cs](Art/blade/skins.cs), from numbers alone |
 
 ## Sound
 
