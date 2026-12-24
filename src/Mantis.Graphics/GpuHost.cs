@@ -276,6 +276,7 @@ public partial class GpuHost : IDisposable
         _worldDepthReady = false;
         // Without a prepass the opaque pass keeps its depth for the passes that sample it later.
         bool opaqueDepth = !plan.Has(FrameStage.Depth) && plan.Produces(FrameResource.SceneDepth);
+        bool shapes = PrepareDebugShapes(scene);
         bool download = pngPath is not null || KeepPixels;
         if (_preparing) download = false;
         else if (!download) Pixels = null;
@@ -338,8 +339,9 @@ public partial class GpuHost : IDisposable
                         break;
                     case FrameStage.Opaque:
                         Render(commands, scene, RenderPass.Color, plan.Has(FrameStage.Transparent), _refractionColor != 0,
-                            keepDepth: opaqueDepth);
+                            keepDepth: opaqueDepth || shapes);
                         if (opaqueDepth) KeepSceneDepth(commands);
+                        if (shapes) KeepDepth(commands, _shapeDepth);
                         color = Elapsed(begin);
                         break;
                     case FrameStage.Transparent:
@@ -406,6 +408,7 @@ public partial class GpuHost : IDisposable
             }
             if (timing) SetGPUTimingSlot(commands, -1);
             if (!upscaled) Upscale(commands);
+            if (shapes) DrawDebugShapes(commands, scene.DebugDraw!, fitCamera);
             if (download && !DebugMotion)
             {
                 var pass = Require(BeginGPUCopyPass(commands));
@@ -998,6 +1001,7 @@ public partial class GpuHost : IDisposable
             ReleaseViews();
             ReleaseScreens();
             ReleaseAccumulation();
+            ReleaseDebugShapes(pipeline: true);
             if (_postPipeline != 0) ReleasePipeline(_postPipeline);
             if (_alphaPipeline != 0) ReleasePipeline(_alphaPipeline);
             if (_pipeline != 0) ReleasePipeline(_pipeline);

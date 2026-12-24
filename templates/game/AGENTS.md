@@ -9,6 +9,7 @@ Use the same Mantis version as the project owner. Run `mantis --version` and `ma
 3. Call `run` with `{"seed":17,"verify":true,"expectComplete":true}`. Save the returned run ID. Call `inspect` with the run ID, an object ID and a tick. The unmodified starter finishes at tick 210.
 4. Edit the source. Rebuild with `run` using the same inputs. Omit `noBuild` after edits. A compiler error leaves the earlier run available. Fix the reported line and retry.
 5. Call `compare` with `before` and `after` run IDs. Inspect the first changed object at that tick in both runs. For a starter exercise, changing RescueRange from 1 to 2 moves the first successful rescue to tick 15.
+   When the cause is a collider, a route or a sight check, call `capture` with `"draw":"all"` to see them over the frame. This needs a graphics device.
 6. Use `export_web` for a browser review. Serve the returned directory over HTTP and open `?tick=15&view=2d`. Ask before sharing game content externally.
 7. If the owner wants to watch, they can run `mantis live` on this computer. From a container, call `live` with a `note` after each change, then update their private page with the returned `changed` and `removed` files. With `update` set to true a code edit needs only the returned `update` file.
 
