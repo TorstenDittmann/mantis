@@ -114,11 +114,44 @@ internal sealed class LastHall(Path way, float shift, Func<Vector3, float> open,
         for (int k = 0; k < 4; k++) { int from = k * _chain / 4, to = (k + 1) * _chain / 4; float sum = 0; for (int i = from; i < to; i++) sum += _held[i]; sum /= Math.Max(1, to - from); var at = _stars[(from + to) / 2].Turn.Translation - new Vector3(0, .55f, 0); sight.Lights.Add(LocalLight.Point(at, new Vector3(.42f, .66f, .95f) * (1.6f + 26 * sum + (k == 3 ? 10 * sum + 3 : 0)), 12) with { Scatter = .15f, Specular = .4f }); }
     }
 
+    // ---- What gives way
+
+    // Stones of the frames that the thing pushes out as it comes through: which one, how far it must have come for that, and where the stone comes to lie.
+    private static readonly (int Stone, float At, float Side, float Ahead, float Turn)[] Loose = [(LooseA, 65.4f, 1.95f, 1.7f, 1.9f), (LooseB, 66.3f, -2.35f, 2.3f, -1.4f), (LooseC, 67.1f, 2.7f, 1.1f, 2.6f)];
+    // Counted as they are laid: ten stones for each whole frame, three for each side and then its two slopes.
+    private const int LooseA = 10 + 5 + 4, LooseB = 20 + 3, LooseC = 20 + 5 + 2;
+    private readonly int[] _fell = [-1, -1, -1];
+
+    /// <summary>The rules for these stones, once a tick while it is in the hall.</summary>
+    public void Step(World world, Being it)
+    {
+        float s = Way.Near(it.Feet).S - shift; for (int k = 0; k < Loose.Length; k++) if (_fell[k] < 0 && s > Loose[k].At) { _fell[k] = world.Tick; world.Say("shove", Blocks[Loose[k].Stone].At, Vector3.UnitY, 1.5f, "it"); }
+    }
+    /// <summary>All stones stand in their places again.</summary>
+    public void Mend() => Array.Fill(_fell, -1);
+
+    private Mesh[]? _loose;
+    private void Fall(Scene scene, in Sight sight, ShaderMaterial rock)
+    {
+        _loose ??= [.. Loose.Select((l, k) => { var points = new List<Vertex>(); var order = new List<uint>(); Marks.Hew(points, order, Blocks[l.Stone], 1200 + l.Stone, new Vector4(.30f, 0, 0, 0)); return new Mesh([.. points], [.. order]); })];
+        for (int k = 0; k < Loose.Length; k++)
+        {
+            var (stone, _, side, ahead, turn) = Loose[k]; var block = Blocks[stone]; var place = Matrix4x4.Identity; if (_fell[k] >= 0)
+            {
+                // It is pushed out, drops, strikes the floor once more and lies.
+                float t = MathF.Max(0, sight.Tick - _fell[k] + sight.Blend) / 60, s = Way.Near(block.At).S; var rest = Way.At(s + ahead) + Way.Right(s) * side + new Vector3(0, .30f, 0); float high = block.At.Y - rest.Y, land = MathF.Sqrt(high / 4.9f), fly = MathF.Min(1, t / land), after = MathF.Max(0, t - land), hop = after < .36f ? 1.76f * after - 4.9f * after * after : 0;
+                var at = Vector3.Lerp(block.At, rest, fly); at.Y = rest.Y + MathF.Max(0, high - 4.9f * t * t) + MathF.Max(0, hop); float spin = fly * .8f + .2f * MathF.Min(1, after / .36f);
+                place = Matrix4x4.CreateTranslation(-block.At) * Matrix4x4.CreateFromAxisAngle(Way.Way(s), spin * turn) * Matrix4x4.CreateFromAxisAngle(Way.Right(s), spin * turn * -.6f) * Matrix4x4.CreateTranslation(at);
+            }
+            scene.Batches.Add(new(new Mesh(_loose[k].Vertices, _loose[k].Indices) { Shading = rock }, [new(place, Vector4.One)]) { Id = $"last-hall-{k}" });
+        }
+    }
+
     private Batch? _stones;
     public void Draw(Scene scene, World world, in Sight sight, ShaderMaterial rock)
     {
         if (Vector3.Distance(sight.Eye, _middle) > 45) { _then = -1; return; } Lead(scene, world, sight);
-        if (_stones == null) { var points = new List<Vertex>(); var order = new List<uint>(); int seed = 1200; foreach (var b in Blocks) Marks.Hew(points, order, b, seed++, new Vector4(.30f, 0, 0, 0)); _stones = new(new Mesh([.. points], [.. order]) { Shading = rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "last-hall" }; }
-        scene.Batches.Add(_stones.Value);
+        if (_stones == null) { var points = new List<Vertex>(); var order = new List<uint>(); for (int i = 0; i < Blocks.Length; i++) if (!Loose.Any(l => l.Stone == i)) Marks.Hew(points, order, Blocks[i], 1200 + i, new Vector4(.30f, 0, 0, 0)); _stones = new(new Mesh([.. points], [.. order]) { Shading = rock }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "last-hall" }; }
+        scene.Batches.Add(_stones.Value); Fall(scene, sight, rock);
     }
 }
