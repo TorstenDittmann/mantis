@@ -46,6 +46,7 @@ public sealed partial class ProjectGame
         double yaw = (double)from["yaw"]!;
         Hunter.Place(new((float)(double)from["x"]!, 0, (float)(double)from["z"]!), new(0, 0, -1)); Hunter.Yaw = Hunter.YawBefore = yaw;
         Dog.Place(Hunter.Feet + Scale(Hunter.Ahead, -2), Dogs.Heel);
+        if (Drill.On) Foes.Add(new Straw(this) { Feet = Ground.On(Hunter.Feet + Scale(Hunter.Ahead, 1.45f)) });
         Running = (string?)from["contract"] is { } id ? MantisProject.Hunt.Of(id) : null; _story = null;
         if (Running != null) Open(Fact("hunt." + Running.Id));
     }
@@ -149,6 +150,7 @@ public sealed partial class ProjectGame
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
             case "show": at = default; break;
+            case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");
         }
         return new() { ["chapter"] = (int)Chapter.Free, ["x"] = (double)at.X, ["z"] = (double)at.Z, ["yaw"] = Math.Round(yaw, 4), ["contract"] = contract };

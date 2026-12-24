@@ -1,0 +1,58 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject.Blade;
+
+/// <summary>A blow of yours that landed: when, where, which way the steel went, and how hard. Whoever draws a foe may bend it by the last one.</summary>
+internal readonly record struct Landed(long Tick, Vector3 At, Vector3 Way, float Force, bool Heavy);
+
+/// <summary>What a blow throws: drops that fly with the steel, fall, and lie where they fell until the hunt has moved on.</summary>
+internal static class Blood
+{
+    private const int Lies = 60 * 40;
+    private static readonly PbrMaterial Wet = new(Vector4.One, 0, .16f), Dry = new(Vector4.One, 0, .34f);
+    private static readonly Mesh Drop = Solid.Sphere(1, 9, 6).With(Wet), Spot = Solid.Sphere(1, 11, 4).With(Dry);
+    private static readonly Dictionary<Landed, One[]> Known = [];
+    /// <summary>One drop: how it flies, how large it is, and when and where it meets the ground.</summary>
+    private readonly record struct One(Vector3 From, Vector3 Way, float Size, float Lands, Vector3 Rest, Vector3 Up, float Turn);
+
+    private static One[] Throw(Landed b)
+    {
+        int n = b.Heavy ? 90 : 56; var all = new One[n]; float hard = 1 + b.Force * .05f;
+        for (int i = 0; i < n; i++)
+        {
+            float R(int k) => (SeededNoise.Hash((int)b.Tick, i, k) & 0xffff) / 65535f;
+            var round = new Vector3(R(1) * 2 - 1, R(2) * 2 - 1, R(3) * 2 - 1); float quick = R(4);
+            // Most follows the steel in a thin fan. The rest wells out and falls close by.
+            var way = i % 4 == 0 ? round * .9f + new Vector3(0, .5f, 0) : b.Way * (1.4f + 5.2f * quick * quick) * hard + round * (.35f + .7f * quick) + new Vector3(0, 1.1f * R(5), 0);
+            float size = i % 4 == 0 ? .005f + .006f * R(6) : .0018f + .0062f * R(6) * R(7), t = .05f; var at = b.At + round * .02f; var p = at;
+            for (; t < 2; t += .02f) { p = at + way * t - new Vector3(0, 4.9f * t * t, 0); if (p.Y <= Ground.Height(p.X, p.Z)) break; }
+            float h = Ground.Height(p.X, p.Z), dx = Ground.Height(p.X + .1f, p.Z) - h, dz = Ground.Height(p.X, p.Z + .1f) - h;
+            all[i] = new(at, way, size, t, new(p.X, h + .003f, p.Z), Vector3.Normalize(new(-dx, .1f, -dz)), R(8) * MathF.Tau);
+        }
+        return all;
+    }
+
+    public static void Draw(Canvas canvas, ProjectGame game)
+    {
+        var fly = new List<Instance>(); var lie = new List<Instance>(); var red = new Vector4(.075f, .0035f, .003f, 1);
+        foreach (var b in game.Hunter.Blows)
+        {
+            float t = (game.Tick - b.Tick + canvas.Blend) / 60; if (t < 0 || t * 60 > Lies) continue;
+            if (!Known.TryGetValue(b, out var all)) { if (Known.Count > 40) Known.Clear(); Known[b] = all = Throw(b); }
+            foreach (var d in all)
+                if (t < d.Lands)
+                {
+                    var now = d.Way - new Vector3(0, 9.8f * t, 0); float speed = now.Length(), length = d.Size * (1 + MathF.Min(6, speed * .75f)), thin = d.Size / MathF.Sqrt(1 + speed * .3f);
+                    fly.Add(new(Matrix4x4.CreateScale(thin, length, thin) * Canvas.Upright(now / MathF.Max(speed, .01f)) * Matrix4x4.CreateTranslation(d.From + d.Way * t - new Vector3(0, 4.9f * t * t, 0)), red));
+                }
+                else
+                {
+                    float wide = d.Size * 3.4f * MathF.Min(1, .5f + (t - d.Lands) * 6), old = MathF.Min(1, (t - d.Lands) / 20);
+                    lie.Add(new(Matrix4x4.CreateScale(wide * 1.5f, .0035f, wide) * Matrix4x4.CreateRotationY(d.Turn) * Canvas.Upright(d.Up) * Matrix4x4.CreateTranslation(d.Rest), red with { X = .075f - .045f * old }));
+                }
+        }
+        if (fly.Count > 0) canvas.Scene.Batches.Add(new(Drop, [.. fly]) { Id = "blood" }); if (lie.Count > 0) canvas.Scene.Batches.Add(new(Spot, [.. lie]) { Id = "spots" });
+    }
+}
