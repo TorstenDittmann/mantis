@@ -1,7 +1,9 @@
 // Dressed blocks for the places of the histories, laid from the world itself, so any box will do. The vertex color tints, its alpha is 1 for blocks and less for a piece
 // by itself: .3 painted with ochre, .2 with verdigris, 0 almost bare.
-//   alive  x how much of the paint has come back, y how wet the floor is, z the level that the silt reaches
+//   alive  x how much of the paint has come back, y how wet the floor is, z the level that the silt reaches, w how much snow lies
+//   crude  x 1 where nobody finished the work: raw faces, and the red lines of the carver
 //+ stonework.glsl
+float drifts(vec2 p) { p = mat2(.86, .51, -.51, .86) * p; p += .9 * vec2(noise2(p * .31), noise2(p * .27 + 9.)); vec2 q = mat2(.54, .84, -.84, .54) * p; return noise2(p * vec2(.35, .9)) * .55 + noise2(q * vec2(1.1, 2.1)) * .25 + noise2(p * vec2(2.9, 4.7) + 3.) * .13 + noise2(q * 11.) * .07; }
 void surface(inout Surface s, SurfaceInput i) {
     vec3 n = normalize(i.normal), q = i.position, m = abs(n); float flat2 = step(max(m.x, m.z), m.y), loose = 1. - step(.5, i.color.a); vec2 p = loose > .5 ? i.uv : flat2 > .5 ? q.xz : m.x > m.z ? vec2(q.z, q.y) : vec2(q.x, q.y);
     float close = 1. - smoothstep(4., 16., distance(cameraPosition(), q)); vec2 size = flat2 > .5 ? vec2(2.4, 2.4) : vec2(2.7, .9144 * 1.5); vec2 g = p / size; float row = floor(g.y); g.x += .5 * mod(row, 2.) + .23 * hash21(vec2(row, 3.)) * (1. - flat2); vec2 cell = floor(g), f = fract(g);
@@ -14,6 +16,16 @@ void surface(inout Surface s, SurfaceInput i) {
         painted(w, mix(RED, OCHRE, step(.5, hash21(cell + 21.))), alive.x * .34 * step(.72, hash21(cell + 9.)) * (1. - joint) * (1. - loose), p, .85); if (loose > .5) painted(w, i.color.a > .25 ? OCHRE : i.color.a > .1 ? GREEN : RED, alive.x * (i.color.a > .1 ? .72 : .22), p, i.color.a > .1 ? .62 : .95);
     }
     float wet = flat2 * step(0., n.y) * alive.y * smoothstep(.38, .62, noise2(p * .55 + 3.) * .7 + noise2(p * 2.7) * .3 + joint * .25); w.tone *= 1. - .55 * wet; w.slope *= 1. - .9 * wet;
+    if (crude.x > 0.) {
+        float raw = noise2(p * .9 + 40.) * .6 + noise2(p * 3.7) * .4; w.slope = w.slope * 1.5 + (vec2(noise2(p * 2.6 + 11.), noise2(p * 2.6 + 51.)) - .5) * .7 * (1. - flat2); w.tone *= 1.25 * (.75 + .5 * raw);
+        vec2 grid = abs(fract(p / .9144 + .5) - .5) * .9144; float ruled = smoothstep(.016, .006, min(grid.x, grid.y)) * smoothstep(.45, .55, noise2(p * .6 + 9.) + .25 * noise2(p * 7.)) * (1. - flat2); w.tone = mix(w.tone, vec3(.24, .045, .024), ruled * .8);
+    }
+    if (alive.w > 0.) {
+        // Snow lies on what looks up, in long drifts, and blows against the foot of the walls.
+        float drift = drifts(p), lies = alive.w * smoothstep(.55, .85, n.y + .5 * (drift - .5)), next = drifts(p + vec2(.07, 0.)) - drift, side2 = drifts(p + vec2(0., .07)) - drift;
+        w.tone = mix(w.tone, vec3(.56, .60, .65) * (.80 + .3 * drift), lies); w.slope = mix(w.slope, vec2(next, side2) * 2.6 + (vec2(noise2(p * 160.), noise2(p * 160. + 7.)) - .5) * .25 * close, lies); w.sheen *= 1. - lies;
+        float hoar = (1. - lies) * smoothstep(.62, .9, noise2(p * vec2(2., 1.1) + 77.) + .3 * noise2(p * 31.)); w.tone = mix(w.tone, vec3(.40, .43, .46), hoar * .25 * alive.w);
+    }
     vec2 k = w.slope; vec3 t = flat2 > .5 ? vec3(1., 0., 0.) : m.x > m.z ? vec3(0., 0., 1.) : vec3(1., 0., 0.), b = flat2 > .5 ? vec3(0., 0., 1.) : vec3(0., 1., 0.);
     s.normal = loose > .5 ? tilted(n, q, i.uv, k) : normalize(n - t * k.x - b * k.y); s.baseColor = w.tone; s.roughness = mix(mix(.90, .42, w.sheen), .07, wet); s.occlusion = 1. - .5 * joint; s.specular = mix(mix(.5, 1., w.sheen), 1., wet);
 }

@@ -34,10 +34,10 @@ internal static class Living
             if (act != _was) (_was, _since) = (act, 0); if (_done < 0 || tick < _done || tick - _done > 90) _done = tick - 60;
             for (; _done < tick; _done++) _motion.Tick(new(feet, yaw, act, _since++, "none", 0, target, watch, false, dead), at => at with { Y = feet.Y });
         }
-        public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id)
+        public void Draw(Scene scene, Vector3 eye, float blend, float alive, string id, float crude = 0, float close = 9)
         {
-            var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < 9;
-            var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, 0, alive, 1));
+            var (from, to) = (_motion.PlaceBefore, _motion.Place); var at = Vector3.Lerp(from.At, to.At, blend); if (_motion.Bones[0].Name == null) return; bool near = Vector3.Distance(at, eye) < close;
+            var pose = near ? _near ??= Near.CreatePose(SkinningMode.Gpu) : _far ??= Far.CreatePose(SkinningMode.Gpu); pose.Blend(_motion.Before, _motion.Bones, blend); int first = scene.Batches.Count; pose.AddTo(scene, Matrix4x4.CreateRotationY(-float.Lerp(from.Turn, to.Turn, blend)) * Matrix4x4.CreateTranslation(at), new(0, crude, alive, 1));
             for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Id = id };
         }
     }
@@ -67,13 +67,15 @@ internal static class Living
         private static readonly Mesh Lens = new([.. Ball.Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, new(v.Position.Z, v.UV.X)); })], [.. Ball.Item2]);
         public void Draw(Scene scene, float alive, string id)
         {
-            var skin = Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
+            var skin = alive < 0 ? _nothing ??= Of("carving_mass").With("alive", new Vector4(-1, 0, 0, 0)) : Dye("carving_mass", alive); void Put((Vertex[], uint[]) net, List<Instance> parts, List<Vector4> data, string part) { if (parts.Count == 0) return; scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data], Id = id + part, Passes = RenderPass.Color });
                 // The smooth body inside it throws its shadow, or the blisters would throw stripes on themselves.
                 scene.Batches.Add(new(new Mesh(net.Item1, net.Item2) { Shading = skin }, [.. parts]) { Data = [.. data.Select(d => d with { X = d.X + .25f })], Id = id + part + "-shadow", Passes = RenderPass.Shadow });
             }
             Put(Heap, _heaps, _heapData, "-heap"); Put(Arm, _arms, _armData, "-arms"); if (_eyes.Count > 0) scene.Batches.Add(new(new Mesh(Lens.Vertices, Lens.Indices) { Shading = _lens ??= Of("carving_eye") }, [.. _eyes]) { Id = id + "-eyes" });
+            // The batches hold copies. The next picture starts empty.
+            _heaps.Clear(); _heapData.Clear(); _arms.Clear(); _armData.Clear(); _eyes.Clear();
         }
-        private static ShaderMaterial? _lens;
+        private static ShaderMaterial? _lens, _nothing;
     }
 
     // ---- Things of stone
@@ -107,6 +109,40 @@ internal static class Living
     }
     /// <summary>Loose stone. Its color says how light it is, with alpha 0 for bare stone, .2 for verdigris and .3 for ochre.</summary>
     public static Batch Thing((Vertex[], uint[]) shape, Instance[] at, float alive, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = Dye("carving_hall", alive, .8f, -199.3f) }, at) { Id = id };
+
+    /// <summary>Tones for loose things: bare stone, and stone painted with ochre or verdigris.</summary>
+    public static readonly Vector4 Bare = new(1.7f, 1.62f, 1.42f, 0), Ochre = new(3.2f, 3.0f, 2.6f, .3f), Green = new(2.2f, 2.2f, 2.0f, .2f);
+    // The weapon: a star with five points in a ring, in the fingers of an arm that branches as theirs do. The middle of the star is at zero, and +Z looks back at the eye.
+    private static readonly (Vertex[], uint[]) Weapon = new Shape().Plate(Shape.Star(default, .125f, .042f), default, -.012f, .014f, .5f, Ochre).Turned(Matrix4x4.Identity, s =>
+    {
+        s.Rod([.. Enumerable.Range(0, 31).Select(i => .088f * new Vector3(MathF.Cos(i * MathF.Tau / 30), MathF.Sin(i * MathF.Tau / 30), 0))], [.. Enumerable.Repeat(.0085f, 31)], 8, Bare);
+        Vector3 wrist = new(.15f, -.27f, .10f), elbow = new(.40f, -.62f, .34f); s.Rod([.. Enumerable.Range(0, 41).Select(i => Bend(elbow, new(.34f, -.36f, .30f), wrist, i / 40f))], [.. Enumerable.Range(0, 41).Select(i => (.062f - .026f * i / 40f) * (i % 4 == 0 ? .86f : 1))], 14, Green);
+        for (int k = 0; k < 5; k++) { float a = -.9f + k * .62f - MathF.PI / 2; var grip = .088f * new Vector3(MathF.Cos(a), MathF.Sin(a), 0); var tip = grip * .62f + new Vector3(0, 0, .03f); s.Rod([.. Enumerable.Range(0, 25).Select(i => i / 24f).Select(t => t < .75f ? Bend(wrist, wrist * .5f + grip * 1.1f + new Vector3((k - 2) * .035f, -.02f, -.05f), grip * 1.12f + new Vector3(0, 0, -.012f), t / .75f) : Bend(grip * 1.12f + new Vector3(0, 0, -.012f), grip * 1.25f + new Vector3(0, 0, .035f), tip, (t - .75f) / .25f))], [.. Enumerable.Range(0, 25).Select(i => (.018f - .0135f * i / 24f) * (i % 3 == 0 ? .84f : 1))], 9, Green); }
+    }).Done();
+    /// <summary>A point of a curve from a to c that b pulls.</summary>
+    public static Vector3 Bend(Vector3 a, Vector3 b, Vector3 c, float t) => a * ((1 - t) * (1 - t)) + b * (2 * t * (1 - t)) + c * (t * t);
+
+    /// <summary>The weapon in one of the five arms of the player, before the eye. <paramref name="low"/> takes it down, and its points show the charge.</summary>
+    public static void Hold(Scene scene, in Sight sight, float kick, float time, bool low, float charge, float alive)
+    {
+        var back = -sight.Forward; var right = Vector3.Normalize(Vector3.Cross(sight.Forward, Vector3.UnitY)); var top = Vector3.Cross(right, sight.Forward); var hand = sight.Eye - back * (.72f - kick * .12f) + right * .30f - top * (.24f + MathF.Sin(time * .03f) * .006f + (low ? .10f : 0));
+        var held = Matrix4x4.CreateRotationZ(-.18f) * Matrix4x4.CreateRotationY(-.38f) * new Matrix4x4(right.X, right.Y, right.Z, 0, top.X, top.Y, top.Z, 0, back.X, back.Y, back.Z, 0, hand.X, hand.Y, hand.Z, 1); scene.Batches.Add(Thing(Weapon, [new(held, Vector4.One)], alive, "history-weapon") with { Passes = RenderPass.Color });
+        var sparks = new List<Instance>(); for (int i = 0; i < 5; i++) if (charge > i + .99f) { var (s, c) = SinCos(i * Math.Tau / 5); sparks.Add(new(Matrix4x4.CreateScale(.0085f) * Matrix4x4.CreateTranslation(Vector3.Transform(new Vector3(-s * .118f, c * .118f, .012f), held)), Vector4.One)); }
+        if (sparks.Count > 0) scene.Batches.Add(new(Spark, [.. sparks]) { Id = "history-sparks", Passes = RenderPass.Color });
+    }
+    private static readonly Mesh Spark = new([.. Net(6, 10).Item1.Select(v => { var (s, c) = MathF.SinCos(v.Position.Z * MathF.PI); var n = new Vector3(v.Position.X * s, v.Position.Y * s, c); return new Vertex(n, n, Vector4.One, default); })], Net(6, 10).Item2) { Material = new PbrMaterial(Vector4.One, 0, .4f, new(.5f, 1.6f, 1.7f)) };
+
+    /// <summary>Stone that nobody finished, under snow: bare, roughly pointed, with the lines of the carver still on it.</summary>
+    public static Batch Raw((Vertex[], uint[]) shape, Instance[] at, string id) => new(new Mesh(shape.Item1, shape.Item2) { Shading = _raw ??= Of("carving_hall").With("alive", new Vector4(0, 0, -1000, 1)).With("crude", new Vector4(1, 0, 0, 0)) }, at) { Id = id };
+    private static ShaderMaterial? _raw, _fire;
+    /// <summary>Flames, cut like the leaves of a flower, that burn. The color of an instance is how hot it is, how far the wind bends it, and a number.</summary>
+    public static Batch Fire(List<(Vector3 At, float Size, float Hot, float Bend)> at, string id) => new(new Mesh(Flame.Item1, Flame.Item2) { Shading = _fire ??= Of("carving_flame") }, [.. at.Select((f, i) => new Instance(Matrix4x4.CreateScale(f.Size) * Matrix4x4.CreateTranslation(f.At), new(f.Hot, f.Bend, i * .37f, 1)))]) { Id = id, Passes = RenderPass.Color };
+    private static readonly (Vertex[], uint[]) Flame = Leaves();
+    private static (Vertex[], uint[]) Leaves()
+    {
+        // Five long leaves around a middle one. UV is around and along, and the color says which leaf it is.
+        var shape = new Shape(); for (int k = 0; k < 11; k++) { bool inner = k >= 5; var (s, c) = MathF.SinCos((k % 5 + (inner ? .5f : 0)) * MathF.Tau / 5); float far = k == 10 ? 0 : inner ? .11f : .24f, high = k == 10 ? 1.5f : inner ? 1.15f : .78f; shape.Rod([.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => new Vector3(s * far * (.35f + 2.2f * t * (1 - t)), t * high, c * far * (.35f + 2.2f * t * (1 - t))))], [.. Enumerable.Range(0, 15).Select(i => i / 14f).Select(t => .105f * MathF.Pow(MathF.Max(0, MathF.Sin(MathF.PI * MathF.Pow(t, .62f))), .9f) + .002f)], 12, new(k / 11f, inner ? 1 : 0, 0, 1)); } return shape.Done();
+    }
 
     /// <summary>Boxes of dressed blocks, from corner to corner, as one mesh. The joints come from where they stand.</summary>
     public static (Vertex[], uint[]) Blocks(IEnumerable<(Vector3 Low, Vector3 High)> boxes)
