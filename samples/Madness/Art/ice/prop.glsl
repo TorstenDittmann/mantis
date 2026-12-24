@@ -1,7 +1,8 @@
 // Wood, canvas, metal, rope and leather on ships, boats and sledges. The texture coordinates are metres.
-//   tint  the colour that the photograph takes on, and how much of it is metal
-//   look  roughness in the hollows and on the ridges, height of the relief in metres, how much of the photograph's own colour stays
-//   coat  snow that lies on top, how wet it is near the waterline, brightness of the photograph, metres that one photograph covers
+//   tint  the colour that the picture takes on, and how much of it is metal
+//   look  roughness in the hollows and on the ridges, height of the relief in metres, how much of the picture's own colour stays
+//   coat  snow that lies on top, how wet it is near the waterline, brightness of the picture
+//   metres  metres that the picture covers along the grain and across it
 vec3 raised(vec3 n, vec3 p, float across, float down) {
     vec3 dx = dFdx(p), dy = dFdy(p), a = cross(dy, n), b = cross(n, dx);
     float det = dot(dx, a);
@@ -9,7 +10,7 @@ vec3 raised(vec3 n, vec3 p, float across, float down) {
 }
 
 void surface(inout Surface s, SurfaceInput i) {
-    vec2 uv = i.uv / coat.w, across = dFdx(uv), down = dFdy(uv);
+    vec2 uv = i.uv.yx / metres.xy, across = dFdx(uv), down = dFdy(uv);
     vec4 c = texture(pic, uv);
     float fine = 1. - smoothstep(.004, .03, max(length(across), length(down)));
     vec3 n = raised(i.normal, i.position, (texture(pic, uv + across).a - c.a) * look.z * fine, (texture(pic, uv + down).a - c.a) * look.z * fine);
@@ -30,4 +31,5 @@ void surface(inout Surface s, SurfaceInput i) {
     s.metallic = metal * (1. - snow);
     s.normal = normalize(mix(n, i.normal, snow * .7));
     s.occlusion *= i.color.a * mix(1., .55 + .45 * c.a, fine);
+    s.alpha = 1.; // The last part of the vertex color is shade here, the engine takes it for transparency.
 }
