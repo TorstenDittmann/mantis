@@ -41,7 +41,7 @@ internal sealed class Chase : Place
     /// <summary>Put an arm across a path: "low" to jump over, "high" to slide under, "left" and "right" for the half that it bars.</summary>
     public static void Bar(World world, Path path, float s, string kind)
     {
-        var (at, right) = (path.At(s), path.Right(s)); float high = kind switch { "low" => .24f, "high" => 1.42f, _ => 1.05f }, side = kind == "right" ? 1 : kind == "left" ? -1 : ((int)s & 1) * 2 - 1;
+        var (at, right) = (path.At(s), path.Right(s)); float high = kind switch { "low" => .36f, "high" => 1.42f, _ => 1.05f }, side = kind == "right" ? 1 : kind == "left" ? -1 : ((int)s & 1) * 2 - 1;
         world.Bring(new Reach($"arm-{path.Length:0}-{s:0}", at + Scale(right, side * 2.25f) + new Vector3(0, high, 0), at + Scale(right, kind is "low" or "high" ? -side * 2.15f : side * .15f) + new Vector3(0, high, 0), kind));
     }
 
@@ -90,7 +90,7 @@ internal sealed class Chase : Place
 
     // ---- The picture: signs at the forks, stones that fall
 
-    private static readonly Mesh Slab = Slate(), Boulder = Lump();
+    private static readonly Mesh Slab = Slate(); private static readonly Mesh Boulder = Lump();
     /// <summary>A slab a metre and a half high, whose edges are broken off. UV is in metres from its middle, and green in the vertex colour marks its face.</summary>
     private static Mesh Slate()
     {

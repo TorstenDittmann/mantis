@@ -1,5 +1,5 @@
 // The rock of the burrows. A body fifteen feet wide has slid through them for a hundred million years, so it is as smooth as glass, and wet.
-// Vertex colour: r how polished it is. Kind of the instance: 0 rock, 1 a slab with a sign, whose instance colour is (points of its star, seed).
+// Vertex colour: r how polished it is. Kind of the instance: 0 rock, 2 slime that an arm has left, 1 a slab with a sign, whose instance colour is (points of its star, seed).
 //   dots   where on a wall something has written with slime, and how far that reaches
 //   trail  where the shoggoth is, and how much slime lies there
 // The grid of the noise stands askew to the walls, or it would show as a weave.
@@ -24,6 +24,11 @@ float carved(vec2 p, vec4 sign) {
     vec2 e = abs(p) - vec2(.66, .72); float frame = smoothstep(.022, .008, abs(max(e.x, e.y))); return max(max(line, smoothstep(.052, .034, length(q))), frame);
 }
 void surface(inout Surface s, SurfaceInput i) {
+    if (i.data.x > 1.5) {
+        // Black slime with a skin of colours, still running.
+        vec3 a = i.position, up = normalize(i.normal); vec3 wave = vec3(lumps(a * 9. + vec3(0., i.time * .12, 0.)), lumps(a * 11. + 7.), lumps(a * 10. + 13.)) - .5; up = normalize(up + wave * .5); float edge = 1. - max(dot(up, i.view), 0.);
+        s.baseColor = vec3(.007, .010, .007) + thin(.5 + edge * 1.4 + lumps(a * 3.) * .9) * .030 * edge; s.metallic = .2; s.roughness = .07 + .08 * lumps(a * 30.); s.specular = 1.; s.normal = up; s.emissive = vec3(0.); s.occlusion = 1.; return;
+    }
     vec3 p = i.position, n = normalize(i.normal); bool slab = i.data.x > .5; float polish = slab ? .55 : i.color.r, e = .012 + .004 * distance(p, cameraPosition());
     vec3 q = p + (slab ? i.instance.y * 7. : 0.); float h = relief(q, polish); vec3 slope = vec3(relief(q + vec3(e, 0., 0.), polish), relief(q + vec3(0., e, 0.), polish), relief(q + vec3(0., 0., e), polish)) - h; slope /= e;
     // Layers of slate, bent by the weight of the land, with veins of quartz.

@@ -18,6 +18,7 @@ namespace MantisProject;
 ///   MAD_GREY=1                    draw only the stand-ins and the solids
 ///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
 ///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
+///   MAD_BACK=1200                with MAD_RUN, whoever flees looks over the shoulder for a second from this tick of the beat
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
 internal static class Studio
@@ -42,6 +43,10 @@ internal static class Studio
         static Vector3 Point(string s) { var n = s.Split(',').Select(Number).ToArray(); return new(n[0], n[1], n[2]); }
         return new(Point(parts[0]), Point(parts[1]), (parts.Length > 2 ? Number(parts[2]) : 60) * MathF.PI / 180);
     }
+
+    private static readonly int s_back = int.TryParse(Read("BACK"), out int back) ? back : int.MaxValue;
+    /// <summary>Whether whoever plays by itself looks over the shoulder now.</summary>
+    public static bool Glances(int tick) => tick >= s_back && tick < s_back + 60;
 
     /// <summary>The weather with the changes of MAD_AIR.</summary>
     public static Air Air(Air air)

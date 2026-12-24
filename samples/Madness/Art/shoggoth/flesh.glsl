@@ -11,8 +11,10 @@ float vessels(vec2 p, float wide) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     float front = i.data.x < .5 ? 1. - smoothstep(.95, 1.7, i.uv.x) : 0., high = i.color.w, size1 = i.data.w; vec3 q = i.position, n = normalize(i.normal), hull = q - n * high;
-    bool arm = i.data.x > 1.5; const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
+    bool arm = i.data.x > 1.5 && i.data.x < 3.5, bulb = i.data.x > 3.5; const float amount = .10; float thick = amount * size1, flesh = tissue(hull, i.color.xyz, front, i.data.z, slip.xyz), e = .012 + .003 * distance(q, cameraPosition());
     Foam f = foam(q, n, high, flesh * thick + (arm ? sinew * size1 : 0.), i.color.xyz, i.data.z, front, i.data.w, slip.xyz, i.time, false);
+    // An eye that an arm has made for itself. It is one bubble and nothing else.
+    if (bulb) { f.sum = 1.; f.way = normalize(q - i.color.xyz); f.best = softness * size1; f.second = -1.; f.centre = i.color.xyz; f.radius = i.data.y; f.id = vec3(.31, look.x * .5, .37); f.age = .3 + .4 * i.data.z; f.tone = .4; f.lamp = 0.; }
     vec3 pull = vec3(tissue(hull + vec3(e, 0., 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., e, 0.), i.color.xyz, front, i.data.z, slip.xyz), tissue(hull + vec3(0., 0., e), i.color.xyz, front, i.data.z, slip.xyz)) - flesh; pull *= thick / e;
     // How much of a bubble this is, and how much the flesh between them.
     float inside = smoothstep(-softness * 1.3, softness * .3, f.best / size1);
@@ -48,6 +50,11 @@ void surface(inout Surface s, SurfaceInput i) {
         float on = i.data.z + i.uv.x * i.data.y; vec2 at = vec2(i.uv.y * 4., on * 2.6); float run = max(vessels(at + 3., .12), .6 * vessels(at * 2.7, .14)), fold = noise2(vec2(on * 26. + noise2(at * 3.) * 3., i.uv.y * 9.));
         s.baseColor = mix(s.baseColor * (.4 + .6 * fold), mix(vec3(.38), tint, .28) * vec3(.22, .26, .24), .25 + .45 * rim) * crease + s.baseColor * inside; s.baseColor = mix(s.baseColor, vec3(.045, .010, .012), run * .55 * crease); s.metallic = mix(s.metallic, .28, crease); s.roughness = mix(s.roughness, .20 + .16 * fold, crease);
         glow += green * look.y * crease * .010 * smoothstep(.55, .8, noise2(at * 1.3 + 9.)) * (1. - run);
+        // Bubbles run along inside it, from the body to the tip, and press against the skin.
+        for (int k = 0; k < 2; k++) {
+            float many = k == 0 ? 3. : 5.; vec2 c = vec2(i.uv.y * many, on * (k == 0 ? 3.1 : 5.7) - i.time * (k == 0 ? 1.3 : 2.1)), cell = floor(c), h = vec2(hash21(vec2(mod(cell.x, many), cell.y) + 3.), hash21(vec2(mod(cell.x, many), cell.y) + 41.)); vec2 off = fract(c) - .5 - (h - .5) * .4; float r2 = mix(.16, .34, h.y), d = length(off) / r2;
+            if (d < 1. && h.x > .30) { float ball = sqrt(1. - d * d), edge = smoothstep(.62, .96, d); s.baseColor = mix(s.baseColor, mix(vec3(.012, .016, .011), mix(vec3(.4), tint, .3) * vec3(.24, .28, .25), edge), .75 * crease); glow += green * look.y * crease * (h.x > .78 ? .16 * ball * ball * ball : .006 * edge); vec2 push = off / r2 * (.55 * d); vec3 along2 = normalize(cross(n, vec3(.31, .87, .39))); bump = normalize(bump + (along2 * push.x + cross(n, along2) * push.y) * .5 * crease); s.roughness = mix(s.roughness, .13, crease * (1. - edge)); }
+        }
     }
     // Vessels under the skin of the bigger bubbles.
     vec2 on2 = vec2(dot(dir, vec3(.79, .41, .45)), dot(dir, vec3(-.38, .87, -.31))) * r / size1; float vein = max(vessels(on2 * 7. + f.id.xy * 20., .13), .55 * vessels(on2 * 19. + f.id.yz * 20., .15)) * inside * smoothstep(.10, .28, r / size1) * (.35 + .65 * noise2(on2 * 5. + f.id.zx * 9.)) * (own);

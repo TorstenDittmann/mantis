@@ -73,7 +73,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
 
     private static IEnumerable<Func<bool>> Run(World w)
     {
-        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .4f }, 0); var it = It(w, Down.At(Dead + 16), North); it.Chase(Chase.Along(Down, Down.Near(it.Feet).S, Dead - 3, 2)); (me._lead, me._ahead) = (Down.Back(), 4); w.Speak(Lines13.Hurt);
+        var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .16f }, 0); var it = It(w, Down.At(Dead + 16), North); it.Chase(Chase.Along(Down, Down.Near(it.Feet).S, Dead - 3, 2)); (me._lead, me._ahead) = (Down.Back(), 4); w.Speak(Lines13.Hurt);
         w.Aim("Run", Down.At(6), way: Chase.Along(Down, Dead - 5, 8)); yield return () => Down.Near(w.Hero.Feet).S < Side + 13;
         // Something comes down the way back, too. There is a hole in the wall.
         var other = (Shoggoth)w.Bring(new Shoggoth("other", Down.At(12), 0)); other.Go(4.6f, Chase.Along(Down, 12, Side - 7, 2)); w.Say("piping", other.Feet, default, 2, "other"); (me._lead, me._ahead) = (Round, 5); w.Aim("Not back! Through the hole", Round.At(Round.Length - 5), way: [Round.At(1), .. Chase.Along(Round, 2, Round.Length - 6)]);

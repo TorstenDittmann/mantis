@@ -76,9 +76,17 @@ internal sealed class Shoggoth(string id, Vector3 feet, float yaw = 0) : Being(i
 
     public override void Tick(World world)
     {
-        _was = Feet; base.Tick(world); _wentBefore = _went; _went += Length(Feet - _was); _flowBefore = _flow; _flow += (Speed / 2.3f * .45f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
+        _was = Feet; base.Tick(world); _wentBefore = _went; _went += Length(Feet - _was); Pulls(world); _flowBefore = _flow; _flow += (Speed / 2.3f * .45f + (Held > 0 ? .5f : .16f)) * World.Dt; _gaze += (world.Hero.Eye - _gaze) * .12f;
         _pain += ((Held > 0 || Doing is "recoil" or "burst" ? 1 : 0) - _pain) * .09f; for (int i = 0; i < world.Cues.Count; i++) if (world.Cues[i].Name == "burst" && world.Cues[i].Who == Id) _burst = 1; _burst = MathF.Max(_burst * .965f, Glare * Glare * .3f);
         if (_behind.Count == 0 || Length(Feet - _behind[^1]) > .5f) { _behind.Add(Feet); if (_behind.Count > Long * 2 + 2) _behind.RemoveAt(0); }
+    }
+
+    // Whoever does not look back hears how near it is: its arms strike the rock, twice as often when it is close, and at the end there is its breath.
+    private int _gripped, _breath;
+    private void Pulls(World world)
+    {
+        if (!Foe || Held > 0 || Speed < .5f) return; float every = Gap < 6.5f ? 1.15f : 2.3f; int grip = (int)MathF.Floor((_went + 3.6f) / every); if (grip == _gripped) return; _gripped = grip; float near = Math.Clamp(1 - (Gap - 3) / 17, .1f, 1);
+        var ahead = Direction(Yaw, 0); world.Say("grip", Feet + Scale(ahead, 2.5f) + new Vector3(0, (grip & 1) * 2.4f + .6f, 0), ahead, near, Id); if (Gap < 5.5f && world.Tick - _breath > 150) { _breath = world.Tick; world.Say("breath", Head, ahead, 1, Id); }
     }
 
     /// <summary>A point of its back, some metres behind the front.</summary>
@@ -133,7 +141,7 @@ internal sealed class Reach(string id, Vector3 hole, Vector3 end, string kind) :
         // The player is a pillar from the feet to just above the eyes.
         var hero = world.Hero; float x = tip.X - Hole.X, z = tip.Z - Hole.Z, t = Math.Clamp(((hero.Feet.X - Hole.X) * x + (hero.Feet.Z - Hole.Z) * z) / MathF.Max(1e-4f, x * x + z * z), 0, 1), ox = Hole.X + x * t - hero.Feet.X, oz = Hole.Z + z * t - hero.Feet.Z, y = Hole.Y + (tip.Y - Hole.Y) * t;
         if (ox * ox + oz * oz > .42f * .42f || hero.Feet.Y > y + .16f || hero.Eye.Y + .08f < y - .18f) return;
-        _hit = true; world.Wound(.16f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
+        _hit = true; world.Wound(.14f, new Vector3(hero.Feet.X, y, hero.Feet.Z)); if (world.Role is Flee flee) flee.Stumble(world, 48); world.Say("lash", hero.Eye, End - Hole, 1, "hero", Kind);
     }
 
     private readonly ShoggothFlesh _flesh = new() { Shape = new(1, 1, 2, 0) };
