@@ -96,6 +96,7 @@ public sealed partial class NavMesh : IDisposable
     /// </summary>
     public void Update(PhysicsBox changed, ReadOnlySpan<PhysicsBox> solids, ReadOnlySpan<WalkRamp> ramps = default)
     {
+        if (_world is not null) throw new InvalidOperationException("This mesh reads its geometry from a world. Pass only the change.");
         var range = Range(Grow(changed));
         foreach (var key in range.Keys())
         {
@@ -227,6 +228,8 @@ public sealed partial class NavMesh : IDisposable
         public readonly List<WalkRamp> Ramps = [];
         public Patch? Patch;
         public Cell[] Cells = [];
+        // What a scan of a world found, or null when it has to look again.
+        public List<Spot>? Spots;
     }
 
     // The same expressions as the motor's sweep, so contact positions lie exactly on the edges.
@@ -292,9 +295,9 @@ public sealed partial class NavMesh : IDisposable
             _tiles.TryGetValue(key, out var tile);
             var extra = _obstacles.Values.Where(o => !Grow(o).Clip(bounds).Empty).ToList();
             var patch = _terrain is null ? null : Patch.Read(_terrain, bounds);
-            if (tile is null && extra.Count == 0 && patch is null) continue;
+            if (tile is null && (extra.Count == 0 || _world is not null) && patch is null) continue;
             tile ??= TileAt(key);
-            var cells = Decompose(bounds, [.. tile.Solids, .. extra], tile.Ramps, patch);
+            var cells = _world is null ? Decompose(bounds, [.. tile.Solids, .. extra], tile.Ramps, patch) : Scan(tile, bounds, extra);
             _tilesBuilt++;
             bool same = cells.Length == tile.Cells.Length && (patch?.Same(tile.Patch) ?? tile.Patch is null);
             for (int i = 0; same && i < cells.Length; i++) same = cells[i].Matches(tile.Cells[i]);
@@ -304,7 +307,7 @@ public sealed partial class NavMesh : IDisposable
             foreach (var (x, z) in Around) relink.Add((key.X + x, key.Z + z));
         }
         foreach (var key in _dirty)
-            if (_tiles.TryGetValue(key, out var tile) && tile.Solids.Count == 0 && tile.Ramps.Count == 0 && tile.Cells.Length == 0)
+            if (_tiles.TryGetValue(key, out var tile) && tile.Solids.Count == 0 && tile.Ramps.Count == 0 && tile.Cells.Length == 0 && _world is null)
                 _tiles.Remove(key);
         if (Linked) ForgetLinksAround(_dirty);
         _dirty.Clear();

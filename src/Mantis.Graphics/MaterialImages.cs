@@ -9,10 +9,25 @@ public partial class GpuHost
     // The same pixels can represent sRGB color in one slot and linear data in another.
     private readonly record struct ImageKey(Atlas Image, bool Srgb);
     // R wraps the third axis of a 3D texture. 2D samplers clamp it.
-    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy, int R = 33071)
+    private readonly record struct SamplerKey(int S, int T, int Min, int Mag, int Anisotropy, int R = 33071);
+    private SamplerKey SamplerOf(TextureMap map) => new(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, _anisotropy ?? map.Anisotropy);
+
+    /// <summary>
+    /// Anisotropic filtering for every material texture, from 1 (off) to 16, or null for what each texture asks for. A
+    /// settings screen can change it between frames. It keeps textures sharp on surfaces seen at a flat angle, and only
+    /// textures with smooth mip levels use it.
+    /// </summary>
+    public int? Anisotropy
     {
-        public SamplerKey(TextureMap map) : this(map.WrapS, map.WrapT, map.MinFilter, map.MagFilter, map.Anisotropy) { }
+        get => _anisotropy;
+        set
+        {
+            if (value is < 1 or > 16) throw new ArgumentOutOfRangeException(nameof(value), "Expected an anisotropy from 1 to 16, or null.");
+            _anisotropy = value;
+        }
     }
+    private int? _anisotropy;
+
     // Chain is the uploaded prepared encoding, or null for runtime pixels with GPU-generated mips.
     // Revision is that of the runtime pixels it holds.
     // Streamed levels belong to a detail and go with it.
@@ -99,7 +114,7 @@ public partial class GpuHost
         for (int slot = 0; slot < 5; slot++)
         {
             if (maps[slot] is not { } map) continue;
-            _neededSamplers.Add(new SamplerKey(map));
+            _neededSamplers.Add(SamplerOf(map));
             // PrepareViews owns render textures. They have one level and no upload.
             if (map.Image.Feed != null) continue;
             var key = new ImageKey(map.Image, slot is 0 or 4);
@@ -266,7 +281,7 @@ public partial class GpuHost
         : new()
         {
             Texture = map.Image.Feed is { } feed ? _views[feed].Image : _images[new(map.Image, srgb)].Handle,
-            Sampler = _samplers[new SamplerKey(map)]
+            Sampler = _samplers[SamplerOf(map)]
         };
 
     private void BindMaterial(nint pass, SurfaceMaps? maps, bool shadow)

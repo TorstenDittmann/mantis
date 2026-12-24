@@ -147,7 +147,9 @@ public static class RenderDebug
             Grading = scene.Grading,
             DepthOfField = scene.DepthOfField,
             MotionBlur = scene.MotionBlur,
+            Resolve = scene.Resolve,
         };
+        (scene.Resolve, scene.Debugged) = (null, true);
         scene.Bloom = null;
         scene.AutoExposure = null;
         scene.Grading = null;
@@ -171,6 +173,7 @@ public static class RenderDebug
         public ColorGrading? Grading { get; init; }
         public DepthOfField? DepthOfField { get; init; }
         public MotionBlur? MotionBlur { get; init; }
+        public ResolveEffect? Resolve { get; init; }
 
         public void Restore(Scene scene)
         {
@@ -178,6 +181,7 @@ public static class RenderDebug
             scene.Grading = Grading;
             scene.DepthOfField = DepthOfField;
             scene.MotionBlur = MotionBlur;
+            (scene.Resolve, scene.Debugged) = (Resolve, false);
             scene.HdrExposure = HdrExposure;
             scene.Bloom = Bloom;
             scene.Lens = Lens;
