@@ -41,6 +41,9 @@ public static class InputControls
     public static float WithoutDeadZone(float value, float deadZone = DefaultStickDeadZone) =>
         MathF.CopySign(Math.Clamp((MathF.Abs(value) - deadZone) / (1 - deadZone), 0, 1), value);
 
+    /// <summary>The same with the default dead zone for player commands, which record doubles alike on the desktop and in a browser.</summary>
+    public static double WithoutDeadZone(double value) => Math.CopySign(Math.Clamp((Math.Abs(value) - .18) / .82, 0, 1), value);
+
     public static bool IsPad(string control) => control.StartsWith("Pad", StringComparison.Ordinal);
     public static bool IsRelative(string control) => Relative.Contains(control);
 
