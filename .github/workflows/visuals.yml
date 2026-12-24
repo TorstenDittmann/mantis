@@ -344,6 +344,9 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'scenes'
         run: dotnet run tests/debug-smoke.cs
+      - name: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/debug-draw-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         if: matrix.shard == 'motion'
         run: dotnet run tests/pose-smoke.cs
