@@ -451,6 +451,10 @@ internal static unsafe partial class Browser
     [JSImport("preferredFormat", Module)]
     public static partial string PreferredFormat();
 
+    /// <summary>Whether the page is on an HDR screen and its canvas can go above white.</summary>
+    [JSImport("canvasHdr", Module)]
+    public static partial bool CanvasHdr();
+
     [JSImport("canvasWidth", Module)]
     public static partial int CanvasWidth();
 

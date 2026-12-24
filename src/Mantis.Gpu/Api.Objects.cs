@@ -185,6 +185,9 @@ public static unsafe partial class Api
         public nint Surface;
         public Func<(uint Width, uint Height)> Size = null!;
         public N.TextureFormat Format;
+        /// <summary>The 8-bit format chosen when the window was claimed, and whether the window shows RGBA16F instead.</summary>
+        public N.TextureFormat Standard;
+        public bool Hdr, Canvas;
         public uint Width, Height;
         public bool Vsync = true;
         /// <summary>The surface's present modes, or empty when unknown, as for a canvas.</summary>

@@ -24,7 +24,7 @@ public partial class GpuHost
     private readonly List<ImageRegion> _canvasRegions = [];
     private byte[] _canvasPatch = [];
     private ulong _canvasFrame;
-    private nint _spritePipeline, _light2DPipeline, _canvasPipeline, _spriteBuffer, _light2DBuffer, _shadowMap2D, _noLight;
+    private nint _spritePipeline, _outputSpritePipeline, _light2DPipeline, _canvasPipeline, _spriteBuffer, _light2DBuffer, _shadowMap2D, _noLight;
     private int _spriteCapacity, _light2DCapacity;
     private nint _canvasTarget, _canvasLight;
     private (int Width, int Height) _canvasSize;
@@ -62,8 +62,9 @@ public partial class GpuHost
         const GPUTextureUsageFlags usage = GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler;
         if (_canvasTarget == 0) _canvasTarget = Target(frame.TargetWidth, frame.TargetHeight, Rgba, usage);
         if (canvas.HasLight && _canvasLight == 0) _canvasLight = Target(frame.TargetWidth, frame.TargetHeight, FloatColor, usage);
-        _spritePipeline = _spritePipeline != 0 ? _spritePipeline : Pooled(new("sprite"), () => BuildCanvasPipeline("sprite", 2, Rgba, 4, GPUBlendFactor.OneMinusSrcAlpha));
-        _canvasPipeline = _canvasPipeline != 0 ? _canvasPipeline : Pooled(new("canvas"), () => BuildCanvasPipeline("canvas", 1, Rgba, 0, GPUBlendFactor.OneMinusSrcAlpha));
+        _spritePipeline = _spritePipeline != 0 ? _spritePipeline : Pooled(new("sprite", Format: Rgba), () => BuildCanvasPipeline("sprite", 2, Rgba, 4, GPUBlendFactor.OneMinusSrcAlpha));
+        _canvasPipeline = _canvasPipeline != 0 ? _canvasPipeline
+            : Pooled(new("canvas", Format: _outputFormat), () => BuildCanvasPipeline("canvas", 1, _outputFormat, 0, GPUBlendFactor.OneMinusSrcAlpha));
         if (canvas.Lights.Length > 0 && _light2DPipeline == 0)
             _light2DPipeline = Pooled(new("light2d"), () => BuildCanvasPipeline("light2d", 1, FloatColor, 4, GPUBlendFactor.One));
 
@@ -73,8 +74,10 @@ public partial class GpuHost
         var ground = canvas.Background ?? default;
         // Screen art goes straight into the window when the camera stands between two art pixels.
         bool exact = canvas.Output == (Width, Height), apart = exact && frame.Shift != default;
+        if (apart && _outputSpritePipeline == 0)
+            _outputSpritePipeline = Pooled(new("sprite", Format: _outputFormat), () => BuildCanvasPipeline("sprite", 2, _outputFormat, 4, GPUBlendFactor.OneMinusSrcAlpha));
         var pass = CanvasTargetPass(commands, _canvasTarget, new(ground.X * ground.W, ground.Y * ground.W, ground.Z * ground.W, ground.W));
-        try { DrawSprites(commands, pass, canvas, apart ? false : null, new() { Size = new(frame.TargetWidth, frame.TargetHeight, 1, canvas.HasLight ? 1 : 0) }); }
+        try { DrawSprites(commands, pass, _spritePipeline, canvas, apart ? false : null, new() { Size = new(frame.TargetWidth, frame.TargetHeight, 1, canvas.HasLight ? 1 : 0) }); }
         finally { EndGPURenderPass(pass); }
 
         ReadOnlySpan<GPUColorTargetInfo> colors = [new() { Texture = Output, LoadOp = GPULoadOp.Load, StoreOp = GPUStoreOp.Store }];
@@ -87,7 +90,7 @@ public partial class GpuHost
             BindGPUFragmentSamplers(pass, 0, picture, 1);
             DrawGPUPrimitives(pass, 3, 1, 0, 0);
             DrawCalls++;
-            if (apart) DrawSprites(commands, pass, canvas, true, new() { Size = new(Width, Height, frame.Scale, 0), Offset = new(frame.Left, frame.Top, 0, 0) });
+            if (apart) DrawSprites(commands, pass, _outputSpritePipeline, canvas, true, new() { Size = new(Width, Height, frame.Scale, 0), Offset = new(frame.Left, frame.Top, 0, 0) });
         }
         finally { EndGPURenderPass(pass); }
     }
@@ -136,10 +139,10 @@ public partial class GpuHost
     }
 
     // All segments, or only those of the screen or of the world.
-    private void DrawSprites(nint commands, nint pass, Canvas2D canvas, bool? screen, in CanvasUniforms uniforms)
+    private void DrawSprites(nint commands, nint pass, nint pipeline, Canvas2D canvas, bool? screen, in CanvasUniforms uniforms)
     {
         if (canvas.Sprites.Length == 0) return;
-        BindGPUGraphicsPipeline(pass, _spritePipeline);
+        BindGPUGraphicsPipeline(pass, pipeline);
         Push(commands, uniforms);
         ReadOnlySpan<GPUBufferBinding> sprites = [new() { Buffer = _spriteBuffer }];
         BindGPUVertexBuffers(pass, 0, sprites, 1);
@@ -285,7 +288,15 @@ public partial class GpuHost
         if (!pipelines) return;
         if (_spritePipeline != 0) ReleasePipeline(_spritePipeline);
         if (_light2DPipeline != 0) ReleasePipeline(_light2DPipeline);
+        ReleaseCanvasOutput();
+        _spritePipeline = _light2DPipeline = 0;
+    }
+
+    // The programs that draw into the output, whose format changes with HDR.
+    private void ReleaseCanvasOutput()
+    {
         if (_canvasPipeline != 0) ReleasePipeline(_canvasPipeline);
-        _spritePipeline = _light2DPipeline = _canvasPipeline = 0;
+        if (_outputSpritePipeline != 0) ReleasePipeline(_outputSpritePipeline);
+        _canvasPipeline = _outputSpritePipeline = 0;
     }
 }
