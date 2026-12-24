@@ -40,7 +40,8 @@ internal sealed class Journey
     public void Reset(string? stage = null)
     {
         (Phase, Age, Falls, Arrived, Closed, _reached) = (Phase.Title, 0, 0, false, false, 1); _starts.Clear(); world.Facts.Clear(); world.Talk.Forget(); Notes.Reset(); Hints.Reset(); world.Settings.Detail = 1;
-        _stage = stage ??= Studio.Stage; if (stage != null)
+        _stage = stage ??= Studio.Stage; if (stage == "end") { var last = Book.Open(Book.Count); Begin(last, last.Beats[^1], Studio.Facts, true); Next(); }
+        else if (stage != null)
         {
             var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : parts[0] == "yard" ? Book.Open(Book.Yard) : parts[0] == "gym" ? Book.Open(Book.Gym) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
@@ -125,14 +126,29 @@ internal sealed class Journey
                 world.Idle++; if (Age <= Lift || (command.Pressed & (Yes | PlayerButtons.Pause | PlayerButtons.Inventory | PlayerButtons.Crouch)) == 0) break;
                 bool first = !world.Facts.Contains("read." + read); world.Facts.Add("read." + read); GoOn(); if (first && Paper.Of(read).After is { } after) world.Speak(after); break;
             case Phase.Book: world.Idle++; if (Age > Lift / 2) Notes.Tick(command, world); break;
+            case Phase.Over: Notes.Tick(default, world); End(yes); break;
             case Phase.Fallen: if (Age == Dark / 2) { var again = Book.Open(Chapter.Number); world.Talk.Return(); Begin(again, again.Find(_beat), _facts, true); Arrived = true; Hints.Reset(); } else if (Age >= Dark) Go(Phase.Play); break;
         }
     }
 
     private void Next()
     {
-        if (Chapter.Number >= Book.Count) { Go(Phase.Over); return; }
+        if (Chapter.Number >= Book.Count) { bool honest = world.Facts.Contains("graves.honest"); _writes = Pages.Last(honest); Notes.Open("blank", honest ? "last:1" : "last:0", 0, write: true); Notes.Leave = null; Go(Phase.Over); return; }
         var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Turn();
+    }
+
+    // ---- The end
+
+    private int _writes;
+    /// <summary>Seconds since the last page was written to its end. The book has been on its way since then, and lies in the cold.</summary>
+    public float Gone(float blend) => Phase == Phase.Over ? Math.Max(0, (Age - 1 + blend - _writes) / 60) : 0;
+    /// <summary>When a hand closes the book, in seconds after that, and when the game is over.</summary>
+    public const float Shuts = 11, Ends = Shuts + 12;
+    private void End(bool yes)
+    {
+        // A press lets the hand finish. Nothing can be pressed after that. A clap comes a moment after its cue, and so does the breath that puts out the lamp.
+        if (Age < _writes) { if (yes && Age > Least) { Notes.Finish(); _writes = Age; } else if (Age > 60 && Age % 84 == 0) Say("write"); return; } int gone = Age - _writes, shut = gone - (int)(Shuts * 60);
+        if (gone == 150) Say("frost"); if (shut == 72) Say("shut"); if (shut == 228) Say("lamp-out"); if (shut == 432) Say("drill-far"); void Say(string cue) => world.Say(cue, world.Hero.Eye, who: "page");
     }
 
     /// <summary>What presses the buttons when the game plays by itself.</summary>
