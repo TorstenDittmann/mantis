@@ -175,6 +175,10 @@ int cave = world.AddGround(ground, friction: .8f);
 
 `CharacterCapsule` is a character for a `RigidWorld`. It walks on and against whatever the world holds: turned walls, scanned meshes, hulls, terrain and moving bodies.
 
+[![A climber rides a turning clock wheel high in a broken stone tower](holdfast.jpg)](../samples/Holdfast)
+
+[Holdfast](../samples/Holdfast) uses all of it in a climb through a tower that falls apart.
+
 ```csharp
 var hero = new CharacterCapsule(world, feet: new(0, 0, 0), new() { Radius = .3f, Height = 1.8f });
 
@@ -281,7 +285,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 - `Sleep(id)` puts a dynamic body to rest at once.
 - `Contact(i)` for `i` below `ContactCount` returns the pairs that touched in the latest tick. `Impulse` is the momentum they exchanged, so a resting body reports its weight. `Speed` is the approach speed before the contact, which tells an impact from a rest. `Friction` is the momentum that friction gave the second body.
 
-[Breakable structures](structures.md) and [solids that can be cut](cutting.md) build on these.
+[Breakable structures](structures.md) and [solids that can be cut](cutting.md) build on these. [Soft bodies](soft-bodies.md) collide with them.
 
 ### Take bodies out of the world
 
@@ -293,7 +297,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 
 ### Stress scenes
 
-`RigidStress.Create(name)` builds one of twelve repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
+The tests hold [twelve repeatable scenes](../tests/Support/RigidStress.cs). `RigidStress.Create(name)` builds one and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
 
 | Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |

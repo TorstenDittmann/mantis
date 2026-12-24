@@ -569,10 +569,13 @@ public class CharacterCapsuleTests(Xunit.Abstractions.ITestOutputHelper output)
         Vector3 from = new(-4, 0, 0), to = new(4, 0, 0);
         var around = mesh.FindPath(from, to)!;
         Assert.True(around.Complete && around.Length > 11);
+        // A save of a crowd recognizes the mesh by this.
+        ulong content = mesh.Content;
         int version = mesh.Version;
         world.SetEnabled(wall, false);
         mesh.Update(new(new(0, 1.5f, 0), new(3, 2, 5)));
         Assert.NotEqual(version, mesh.Version);
+        Assert.NotEqual(content, mesh.Content);
         Assert.Equal(8, mesh.FindPath(from, to)!.Length, 3);
         int cart = mesh.AddObstacle(new(new(0, .5f, 0), new(1, .5f, 1)));
         Assert.True(mesh.FindPath(from, to)!.Length > 8.2f);

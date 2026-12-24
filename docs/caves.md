@@ -79,7 +79,7 @@ world.AddGround(ground, friction: .8f);
 var walker = new CharacterCapsule(world, start);
 ```
 
-[Rigid bodies](physics.md#dig-under-rigid-bodies) and [`CharacterCapsule`](physics.md) stand on the triangles of the finest mesh, on floors, walls and ceilings. For [paths](navigation.md), build a `NavMesh` over the world and pass `GroundEdit.Bounds` to its `Update` after each dig. The navigation mesh looks for floors under each other, so it covers the storeys of a cave.
+[Rigid bodies](physics.md#dig-under-rigid-bodies) and [`CharacterCapsule`](physics.md) stand on the triangles of the finest mesh, on floors, walls and ceilings. [Soft bodies](soft-bodies.md) lie on them too. For [paths](navigation.md), build a `NavMesh` over the world and pass `GroundEdit.Bounds` to its `Update` after each dig. The navigation mesh looks for floors under each other, so it covers the storeys of a cave.
 
 ## Model an object
 

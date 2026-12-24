@@ -301,32 +301,27 @@ public sealed partial class RigidWorld
     /// <summary>FNV-1a over the bit patterns of every body's pose, velocity and sleep state and every joint's load.</summary>
     public ulong Digest()
     {
-        ulong hash = 14695981039346656037;
-        void Mix(float value)
-        {
-            uint bits = BitConverter.SingleToUInt32Bits(value);
-            for (int i = 0; i < 4; i++) hash = (hash ^ (bits >> (8 * i) & 0xFF)) * 1099511628211;
-        }
+        var hash = new Fnv();
         foreach (ref readonly var b in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies))
         {
-            Mix(b.Center.X); Mix(b.Center.Y); Mix(b.Center.Z);
-            Mix(b.Rotation.X); Mix(b.Rotation.Y); Mix(b.Rotation.Z); Mix(b.Rotation.W);
-            Mix(b.Velocity.X); Mix(b.Velocity.Y); Mix(b.Velocity.Z);
-            Mix(b.AngularVelocity.X); Mix(b.AngularVelocity.Y); Mix(b.AngularVelocity.Z);
-            hash = (hash ^ (b.Disabled ? 2u : b.Sleeping ? 1u : 0u)) * 1099511628211;
+            hash.AddBytes(b.Center.X); hash.AddBytes(b.Center.Y); hash.AddBytes(b.Center.Z);
+            hash.AddBytes(b.Rotation.X); hash.AddBytes(b.Rotation.Y); hash.AddBytes(b.Rotation.Z); hash.AddBytes(b.Rotation.W);
+            hash.AddBytes(b.Velocity.X); hash.AddBytes(b.Velocity.Y); hash.AddBytes(b.Velocity.Z);
+            hash.AddBytes(b.AngularVelocity.X); hash.AddBytes(b.AngularVelocity.Y); hash.AddBytes(b.AngularVelocity.Z);
+            hash.Add(b.Disabled ? 2u : b.Sleeping ? 1u : 0u);
         }
         foreach (var j in _joints)
         {
-            Mix(j.PointImpulse.X); Mix(j.PointImpulse.Y); Mix(j.PointImpulse.Z);
-            Mix(j.AngularImpulse.X); Mix(j.AngularImpulse.Y); Mix(j.AngularImpulse.Z);
-            Mix(j.SpringImpulse); Mix(j.LowerImpulse); Mix(j.UpperImpulse); Mix(j.FrictionImpulse); Mix(j.Angle);
-            hash = (hash ^ (j.BrokenTick >= 0 ? 1u : 0u)) * 1099511628211;
+            hash.AddBytes(j.PointImpulse.X); hash.AddBytes(j.PointImpulse.Y); hash.AddBytes(j.PointImpulse.Z);
+            hash.AddBytes(j.AngularImpulse.X); hash.AddBytes(j.AngularImpulse.Y); hash.AddBytes(j.AngularImpulse.Z);
+            hash.AddBytes(j.SpringImpulse); hash.AddBytes(j.LowerImpulse); hash.AddBytes(j.UpperImpulse); hash.AddBytes(j.FrictionImpulse); hash.AddBytes(j.Angle);
+            hash.Add(j.BrokenTick >= 0 ? 1u : 0u);
             if (j.DriveTorque == 0) continue;
-            Mix(j.DriveImpulse.X); Mix(j.DriveImpulse.Y); Mix(j.DriveImpulse.Z);
+            hash.AddBytes(j.DriveImpulse.X); hash.AddBytes(j.DriveImpulse.Y); hash.AddBytes(j.DriveImpulse.Z);
         }
         // Who is inside a trigger. Worlds without one keep the digests they had before triggers existed.
-        foreach (ulong pair in _inside) hash = (hash ^ pair) * 1099511628211;
-        return hash;
+        foreach (ulong pair in _inside) hash.Add(pair);
+        return hash.Value;
     }
 
     /// <summary>Advance one fixed tick.</summary>

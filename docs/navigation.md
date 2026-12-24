@@ -86,9 +86,11 @@ Action("chase intruder", g =>
 crowd.Step();
 ```
 
-Agents plan again when the mesh changes. `PlansPerTick` spreads that work over several ticks. Avoidance never pushes an agent off the mesh, so agents cannot cross walls. An agent caught inside a new obstacle walks out at its own speed. Give each agent its own goal, because agents that share one keep each other from reaching it.
+Agents plan again when a change of the mesh can block or shorten their path. A door that is too far away to matter leaves their paths alone. `PlansPerTick` spreads the planning over several ticks. Avoidance never pushes an agent off the mesh, so agents cannot cross walls. An agent caught inside a new obstacle walks out at its own speed. Give each agent its own goal, because agents that share one keep each other from reaching it.
 
 For a crowd of thousands, set `LookInterval` to 4 or 8. Agents then take turns to look along their path, which costs about a third less. `SetFence` holds an agent behind a line, for example at a kerb, even when others push. [Street traffic](traffic.md) uses it to let people wait and cross.
+
+`crowd.Save()` returns every agent with its goal, path and link. `Restore(bytes)` continues bit for bit, in the same crowd or in a new one with the same settings. The mesh is not in the save, so bring its obstacles and links back first. On another mesh the agents plan again. Damaged data or another body throws `InvalidDataException` and changes nothing.
 
 To move `CharacterMotor`s, use the crowd's velocity and report the result:
 

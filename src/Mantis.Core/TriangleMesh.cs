@@ -154,7 +154,7 @@ public sealed class TriangleMesh
     private (Vector3 Min, Vector3 Max, ulong Hash) Measure()
     {
         Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-        ulong hash = 14695981039346656037;
+        var hash = new Fnv();
         for (int t = 0; t < _count; t++)
         {
             Vector3 a = Vertices[Corners[3 * t]], b = Vertices[Corners[3 * t + 1]], c = Vertices[Corners[3 * t + 2]];
@@ -162,12 +162,12 @@ public sealed class TriangleMesh
             TriangleMax[t] = Vector3.Max(a, Vector3.Max(b, c));
             (min, max) = (Vector3.Min(min, TriangleMin[t]), Vector3.Max(max, TriangleMax[t]));
             foreach (var p in (ReadOnlySpan<Vector3>)[a, b, c])
-                for (int axis = 0; axis < 3; axis++) hash = (hash ^ BitConverter.SingleToUInt32Bits(p[axis])) * 1099511628211;
+                for (int axis = 0; axis < 3; axis++) hash.Add(p[axis]);
         }
         var all = new int[_count];
         for (int t = 0; t < all.Length; t++) all[t] = t;
         Tree.Build(all, TriangleMin, TriangleMax);
-        return (min, max, hash);
+        return (min, max, hash.Value);
     }
 
     /// <summary>Triangles that the mesh kept. Those without an area are dropped.</summary>

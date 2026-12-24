@@ -103,6 +103,7 @@ static string Refresh(string name, string dll, int rate)
 internal sealed class Picture
 {
     private readonly Matrix4x4 _camera;
+    private readonly Vector2 _corner;
     private ulong _hash = 14695981039346656037;
 
     public Picture(Scene scene)
@@ -113,6 +114,13 @@ internal sealed class Picture
         if (scene.Lighting is { } light) Add(light);
         if (scene.Environment is { } sky) Add(sky.Rotation);
         foreach (var lamp in scene.LocalLights) Add(lamp);
+        if (scene.Canvas is { } canvas)
+        {
+            Add(_corner = canvas.Corner);
+            Add(canvas.Ambient);
+            foreach (var sprite in canvas.Sprites) Add(sprite);
+            foreach (var lamp in canvas.Lights) Add(lamp);
+        }
         foreach (var batch in scene.Batches)
         {
             foreach (var instance in batch.Instances) Add(instance);
@@ -126,7 +134,7 @@ internal sealed class Picture
     public float CameraGap(Picture other)
     {
         var gap = _camera - other._camera;
-        float most = 0;
+        float most = Vector2.Distance(_corner, other._corner);
         for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) most = MathF.Max(most, MathF.Abs(gap[i, j]));
         return most;
     }

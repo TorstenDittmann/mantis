@@ -4,7 +4,7 @@ The engine half of [WORLD-10](https://github.com/TorstenDittmann/mantis/issues/5
 
 - `Sculpture` blends, carves, roughens and paints shapes. `SculptedGround` turns one into ground in chunks that stream, can be dug, filled, smoothed and painted, and save their edits.
 - `SculptedGeometry` draws each chunk at one of four levels. A chunk has extra vertices on its sides and edges that depend on the samples there alone, so any two levels meet without a crack and without skirts.
-- `RigidWorld.AddGround` makes it a static body for rigid bodies, casts, `CharacterCapsule` and `NavMesh`. Bodies stand on the finest mesh whether or not a chunk is loaded.
+- `RigidWorld.AddGround` makes it a static body for rigid bodies, casts, `CharacterCapsule`, soft bodies and `NavMesh`. Bodies stand on the finest mesh whether or not a chunk is loaded.
 - `Solid.Sculpted` makes single objects from the same shapes, with levels and a collider of hulls.
 - No shader or host changed. `TriangleMesh` connects its triangles faster than before, with the same result.
 

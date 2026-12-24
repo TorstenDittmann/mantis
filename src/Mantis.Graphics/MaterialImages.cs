@@ -98,12 +98,7 @@ public partial class GpuHost
     private void KeepMaps(SurfaceMaps maps, RenderPass passes)
     {
         // Pipelines can be created only after the frame negotiated HDR and multisampling.
-        var samples = LitSamples switch
-        {
-            4 => GPUSampleCount.SampleCount4,
-            2 => GPUSampleCount.SampleCount2,
-            _ => GPUSampleCount.SampleCount1
-        };
+        var samples = LitSampleCount;
         if ((passes & RenderPass.Shadow) != 0 && _cutoutPipeline == 0)
             _cutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true);
         if ((passes & RenderPass.Color) != 0 && _mappedPipeline == 0)

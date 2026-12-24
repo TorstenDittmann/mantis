@@ -120,9 +120,10 @@ public sealed partial class RigidWorld
         return true;
     }
 
-    // A hash of the ground around a body, or the hash so far when none is near.
-    private ulong CavesUnder(int id, ulong hash)
+    // Add the ground around a body to a hash, or return false when none is near.
+    private bool CavesUnder(int id, ref Fnv hash)
     {
+        bool touches = false;
         var b = _bodies[id];
         foreach (int cave in _caves)
         {
@@ -130,20 +131,25 @@ public sealed partial class RigidWorld
             for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++)
             {
                 var part = _parts[i];
-                var room = new Vector3(SpeculativeDistance);
-                if (Caves(cave, ground, part.Min - room, part.Max + room).Count == 0 && !ground.IsSolid(part.Centroid)) continue;
-                if (hash == 0) hash = 14695981039346656037;
-                hash = (hash ^ (ulong)i) * 1099511628211;
-                int x0 = Low(part.Min.X), y0 = Low(part.Min.Y), z0 = Low(part.Min.Z), x1 = High(part.Max.X), y1 = High(part.Max.Y), z1 = High(part.Max.Z);
-                for (int z = z0; z <= z1; z++)
-                    for (int y = y0; y <= y1; y++)
-                        for (int x = x0; x <= x1; x++) hash = (hash ^ (ushort)ground.Sample(x, y, z).Distance) * 1099511628211;
+                touches |= CaveUnder(cave, ground, part.Min, part.Max, (ulong)i, ref hash);
             }
-
-            int Low(float v) => (int)MathF.Floor((v - SpeculativeDistance) / ground.CellSize);
-            int High(float v) => (int)MathF.Ceiling((v + SpeculativeDistance) / ground.CellSize);
         }
-        return hash;
+        return touches;
+    }
+
+    private bool CaveUnder(int cave, SculptedGround ground, Vector3 min, Vector3 max, ulong key, ref Fnv hash)
+    {
+        var room = new Vector3(SpeculativeDistance);
+        if (Caves(cave, ground, min - room, max + room).Count == 0 && !ground.IsSolid(Scale(min + max, .5f))) return false;
+        hash.Add(key);
+        int x0 = Low(min.X), y0 = Low(min.Y), z0 = Low(min.Z), x1 = High(max.X), y1 = High(max.Y), z1 = High(max.Z);
+        for (int z = z0; z <= z1; z++)
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) hash.Add((ushort)ground.Sample(x, y, z).Distance);
+        return true;
+
+        int Low(float v) => (int)MathF.Floor((v - SpeculativeDistance) / ground.CellSize);
+        int High(float v) => (int)MathF.Ceiling((v + SpeculativeDistance) / ground.CellSize);
     }
 
     private void CollideCaves(float seconds, ref int pairs, ref int deep, ref float penetration)
@@ -164,19 +170,7 @@ public sealed partial class RigidWorld
                     for (; old < _previousManifoldCount && _previousManifolds[old].Key == key; old++) Carry(old);
                     continue;
                 }
-                float margin = SpeculativeDistance + Reach(b, seconds);
-                _touching.Clear();
-                if (Buried(cave, ground, part.Centroid, out float depth, out var way))
-                {
-                    // Its triangles face the other way for something whose middle lies in the ground.
-                    float separation = depth - .5f * b.MinExtent;
-                    _touching.Add(way, new() { Position = part.Centroid, Separation = separation, Id = uint.MaxValue });
-                }
-                else
-                {
-                    var grow = new Vector3(margin);
-                    foreach (var chunk in Caves(cave, ground, part.Min - grow, part.Max + grow)) MeshCollision.Collide(part, chunk, margin, _touching);
-                }
+                TouchCave(cave, ground, part, SpeculativeDistance + Reach(b, seconds), .5f * b.MinExtent, _touching);
                 if (_touching.Count == 0) continue;
                 pairs++;
                 int first = _manifoldCount;
@@ -193,6 +187,20 @@ public sealed partial class RigidWorld
                 ContinueGround(first, key);
             }
         }
+    }
+
+    // Where a part touches sculpted ground. A part whose middle is buried gets one contact that leads out.
+    private void TouchCave(int cave, SculptedGround ground, RigidPart part, float margin, float inner, GroundContacts touching)
+    {
+        touching.Clear();
+        if (Buried(cave, ground, part.Centroid, out float depth, out var way))
+        {
+            // The triangles face the other way here.
+            touching.Add(way, new() { Position = part.Centroid, Separation = depth - inner, Id = uint.MaxValue });
+            return;
+        }
+        var grow = new Vector3(margin);
+        foreach (var chunk in Caves(cave, ground, part.Min - grow, part.Max + grow)) MeshCollision.Collide(part, chunk, margin, touching);
     }
 
     // A lower bound on the distance from a part to the ground.

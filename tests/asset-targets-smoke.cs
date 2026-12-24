@@ -130,7 +130,7 @@ return await Check.Run(async () =>
         var views = await Cinematic.BrowserViews(site.Url, "Target Probe", webFrames, ["opaque"], [1]);
         Swatches(views[0].Image, compact, "web", output);
     }
-    Console.WriteLine("Verified packaged desktop and WebGL pixels and replay state with the source project detached.");
+    Console.WriteLine("Verified packaged desktop and browser pixels and replay state with the source project detached.");
 });
 
 static string Marker(string name) => $"MANTIS_asset_targets_{name}_v1";

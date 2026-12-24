@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Text.Json;
 using Mantis.Rendering;
@@ -126,6 +127,21 @@ public class FontTests
         Assert.Throws<InvalidDataException>(() => Font.Load(bytes[..(bytes.Length / 2)]));
         Assert.Throws<ArgumentOutOfRangeException>(() => Font.Load(File.ReadAllBytes(Path.Combine(Fixtures, "NotoSans-Regular.ttf")), 1));
         Assert.Equal(1, Font.CountFaces(bytes));
+
+        // Damage anywhere in the packed tables is an error about the file, not about the end of a stream.
+        var packed = File.ReadAllBytes(Path.Combine(Fixtures, "NotoSans-Regular.woff"));
+        for (int i = 0; i < packed[13]; i++)
+        {
+            var damaged = (byte[])packed.Clone();
+            int entry = 44 + i * 20, at = (int)BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 4));
+            uint size = BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 8));
+            if (size == BinaryPrimitives.ReadUInt32BigEndian(damaged.AsSpan(entry + 12))) continue;
+            damaged.AsSpan(at + 2, (int)size - 2).Fill(0xff);
+            Assert.Throws<InvalidDataException>(() => Font.Load(damaged));
+            damaged = (byte[])packed.Clone();
+            BinaryPrimitives.WriteUInt32BigEndian(damaged.AsSpan(entry + 12), int.MaxValue);
+            Assert.Throws<InvalidDataException>(() => Font.Load(damaged));
+        }
     }
 
     [Fact]

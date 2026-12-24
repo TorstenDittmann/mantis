@@ -335,13 +335,13 @@ public sealed partial class SculptedGround
     private ulong SourceHash(GroundChunk chunk, Edits edits)
     {
         var shape = Shape.Focus(new((chunk.X * Size + 8) * CellSize, (chunk.Y * Size + 8) * CellSize, (chunk.Z * Size + 8) * CellSize), 14 * CellSize);
-        ulong hash = 14695981039346656037;
+        var hash = new Fnv();
         for (int i = 0; i < Volume; i++)
         {
             if (edits.Samples[i] == 0 && (i & 0x333) != 0) continue;
             var (distance, material) = Source(shape, chunk.X * Size + (i & 15), chunk.Y * Size + (i >> 4 & 15), chunk.Z * Size + (i >> 8));
-            hash = (hash ^ ((ushort)distance | (uint)material << 16)) * 1099511628211;
+            hash.Add((ushort)distance | (uint)material << 16);
         }
-        return hash;
+        return hash.Value;
     }
 }

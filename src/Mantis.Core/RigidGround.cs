@@ -48,7 +48,8 @@ public sealed partial class RigidWorld
     private ulong GroundUnder(int id)
     {
         if (_grounds.Count == 0 && _caves.Count == 0) return 0;
-        ulong hash = 0;
+        bool touches = false;
+        var hash = new Fnv();
         var b = _bodies[id];
         foreach (int ground in _grounds)
         {
@@ -57,14 +58,14 @@ public sealed partial class RigidWorld
             {
                 var part = _parts[i];
                 if (!_patch.Read(terrain, part.Min, part.Max, SpeculativeDistance) || part.Min.Y - SpeculativeDistance > _patch.Highest) continue;
-                if (hash == 0) hash = 14695981039346656037;
-                hash = (hash ^ (ulong)i) * 1099511628211;
+                touches = true;
+                hash.Add((ulong)i);
                 for (int z = _patch.Z0; z <= _patch.Z1; z++)
                     for (int x = _patch.X0; x <= _patch.X1; x++)
-                        hash = (hash ^ BitConverter.SingleToUInt32Bits(_patch.Height(x, z))) * 1099511628211;
+                        hash.Add(_patch.Height(x, z));
             }
         }
-        return CavesUnder(id, hash);
+        return CavesUnder(id, ref hash) || touches ? hash.Value : 0;
     }
 
     private void CollideGround(float seconds, ref int pairs, ref int deep, ref float penetration)

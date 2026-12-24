@@ -1,16 +1,8 @@
 #version 450
-#ifdef WEB
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-#define VARY(n)
-#define SAMPLER(n)
-#else
 #define VARY(n) layout(location=n)
 #define SAMPLER(n) layout(set=2, binding=n)
-#endif
 
-#if defined(WGPU) && !defined(SHADOW)
+#ifndef SHADOW
 // The same binding as Camera in lit.vert. These values are constant across the
 // draw, so the rasterizer need not carry them through every transformed vertex.
 layout(set=1, binding=0, std140) uniform MantisDraw {
@@ -49,19 +41,12 @@ vec4 mapRegion;
 #endif
 #endif
 
-#ifndef WGPU
-#define drawThin vec4(0.)
-#define drawScatter vec4(0.)
-#define drawFiber vec4(0.)
-#define drawLayers vec4(1.)
-#endif
-
 #ifdef MAPPED
 layout(set=2, binding=0) uniform texture2D baseMapTexture; layout(set=2, binding=1) uniform sampler baseMapSampler;
 #define baseMap sampler2D(baseMapTexture, baseMapSampler)
 VARY(0) in vec4 albedo;
 VARY(1) in vec4 coord;
-#if !defined(WGPU) || defined(SHADOW)
+#ifdef SHADOW
 VARY(11) flat in vec4 baseFactor;
 #endif
 VARY(14) flat in vec4 mapRegion;
@@ -155,28 +140,6 @@ layout(set=2, binding=30) uniform texture2D mantisGlobalTexture1Texture; layout(
 #define mantisGlobalTexture1 sampler2D(mantisGlobalTexture1Texture, mantisGlobalTexture1Sampler)
 #endif
 // [0] light count and environment, [1] cluster grid and range start, [2] slice scale and index start.
-#ifdef WEB
-uniform vec4 localLights[3];
-uniform mat4 localMatrices[24];
-uniform mat4 cascadeMatrices[4];
-uniform mat4 cameraInverse;
-uniform mat4 cameraViewProjection;
-uniform vec4 cascadeSplits;
-uniform vec4 cascadeTexels;
-uniform vec4 cascadeDepths;
-uniform vec4 cascadeView;
-uniform vec4 cascadeSettings;
-uniform vec4 cloudLayer;
-uniform vec4 cloudMap;
-uniform vec4 weatherData[22];
-uniform mat4 reflectionMatrices[4];
-uniform vec4 reflectionData[12];
-uniform vec4 bakedLight[4];
-uniform vec4 skyLight[2];
-uniform vec4 hazeColors[2];
-uniform vec4 rainMap[3];
-uniform vec4 smokeMap[4];
-#else
 // Matches LocalLightBuffer, CascadeBuffer, the clouds of AtmosphereBuffer and WeatherBuffer. Cascade
 // fields are zero without SunShadows, cloud fields without Atmosphere.Clouds and weather without Weather.
 layout(set=3, binding=0, std140) uniform LocalLighting {
@@ -211,7 +174,6 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // first column in localLightData, texels per side and whether the sun has one.
     vec4 smokeMap[4];
 };
-#endif
 #ifdef IMPOSTOR
 // impostor.vert places a card, and impostor.glsl finds the mesh behind each of its pixels.
 VARY(0) flat in vec3 instanceTint;
@@ -233,40 +195,20 @@ VARY(1) in vec2 coord;
 VARY(2) in vec3 world;
 VARY(3) in vec3 surfaceNormal;
 #endif
-#if !defined(WGPU) || defined(MAPPED)
+#ifdef MAPPED
 VARY(4) in vec3 shadowCoord;
 #endif
-#if !defined(WGPU) || defined(CUSTOM) || defined(MAPPED)
+#if defined(CUSTOM) || defined(MAPPED)
 VARY(7) flat in vec4 pointSource;
 #else
 #define pointSource drawFlash
 #endif
-#ifdef WGPU
 vec4 screenPosition;
 #ifdef IMPOSTOR
 #define lightmapCoord vec3(0., 0., -1.)
 #else
 // A position in a lightmap chart and the chart's number, or a negative number for none.
 VARY(5) in vec3 lightmapCoord;
-#endif
-#else
-#define lightmapCoord vec3(0., 0., -1.)
-// Clip x, y and w, then the soft distance of a transparent draw.
-VARY(10) in vec4 screenPosition;
-VARY(5) flat in vec4 camera;
-VARY(6) flat in vec4 sun;
-VARY(8) flat in vec4 fog;
-// Selector and linear output flag, then the index of refraction and thickness for mapped programs,
-// or the draw index and debug view of a debug capture for others.
-VARY(9) flat in vec4 surfaceMode;
-#ifndef MAPPED
-VARY(11) flat in vec4 baseFactor;
-#endif
-VARY(12) flat in vec4 emissionNormal;
-VARY(13) flat in vec4 metalRoughOcclusion;
-#ifndef MAPPED
-VARY(14) flat in vec4 mapRegion;
-#endif
 #endif
 #ifdef CUSTOM
 // The batch's second vec4 per instance, Batch.Data, or zero.
@@ -279,17 +221,11 @@ layout(location=0) out vec4 pixel;
 // material instance. The flash varying carries the raw instance color instead.
 // mantisInputs says which scene inputs this pass provides: x the camera depth, y the opaque color.
 // mantisGlobals holds the values the game sets once per frame, named by the project's globals.
-#ifdef WEB
-uniform vec4 surfaceParameters[4];
-uniform vec4 mantisInputs;
-uniform vec4 mantisGlobals[16];
-#else
 layout(set=3, binding=1, std140) uniform SurfaceParameters {
     vec4 surfaceParameters[4];
     vec4 mantisInputs;
     vec4 mantisGlobals[16];
 };
-#endif
 struct SurfaceInput {
     vec3 position;
     vec3 normal;
@@ -331,11 +267,7 @@ void surface(inout Surface s, SurfaceInput i);
 // pipeline never draws with a feature sets its constant to true, and the code drops out. Software
 // rasterizers such as SwiftShader and lavapipe pay for every branch they keep, taken or not.
 // Read each constant on its own: naga does not translate operations on specialization constants.
-#ifdef WEB
-#define FEATURE(id, name) const bool name = false;
-#else
 #define FEATURE(id, name) layout(constant_id=id) const bool name = false;
-#endif
 FEATURE(0, NO_CASCADES)
 FEATURE(1, NO_CONTACT_SHADOWS)
 FEATURE(2, NO_CLOUD_SHADOWS)
@@ -399,9 +331,7 @@ float visibility(vec3 p) {
     // Four rotated depth tests and a central tap. The vertex offset follows the normal.
     float z = p.z - .00024;
     float range = 0.;
-#ifdef WGPU
     range = 1. / max(length(vec3(drawLightProjection[0].z, drawLightProjection[1].z, drawLightProjection[2].z)), 1e-6);
-#endif
     float v = sunTap(z, p.xy, range);
     vec2 a = d*vec2(.53,1.23), b = d*vec2(1.23,-.53);
     v += sunTap(z, p.xy + a, range) + sunTap(z, p.xy - a, range);
@@ -430,11 +360,9 @@ float cascadeVisibility(int i, vec3 p, vec3 n, vec3 dpdx, vec3 dpdy) {
     vec3 ex = (m * vec4(dpdx, 0.)).xyz, ey = (m * vec4(dpdy, 0.)).xyz;
     vec2 ux = .5 * ex.xy, uy = .5 * ey.xy;
     vec2 uv = c.xy * .5 + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
     ux.y = -ux.y;
     uy.y = -uy.y;
-#endif
     float det = ux.x * uy.y - ux.y * uy.x;
     vec2 slope = abs(det) > 1e-14 ? vec2(ex.z * uy.y - ey.z * ux.y, ey.z * ux.x - ex.z * uy.x) / det : vec2(0.);
     // Limit the plane to four filter radii of depth in world units at grazing angles.
@@ -512,9 +440,7 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0. || ndc.z > 1.) break;
         vec2 uv = (floor(clamp((ndc.xy * .5 + .5) * size, vec2(0.), size - 1.)) + .5) / size;
         vec2 center = uv * 2. - 1.;
-#ifndef WEB
         uv.y = 1. - uv.y;
-#endif
         float d = textureLod(sceneDepth, uv, 0.).r;
         if (d >= ndc.z) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
@@ -540,9 +466,7 @@ float softEdge() {
     if (reach <= 0.) return 1.;
     vec2 ndc = screenPosition.xy / screenPosition.z;
     vec2 uv = ndc * .5 + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     float d = textureLod(sceneDepth, uv, 0.).r;
     if (d >= SKY_DEPTH) return 1.;
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
@@ -644,18 +568,16 @@ float sunVisibility(vec3 n, vec3 dpdx, vec3 dpdy, vec2 depthSlope, float through
     float clouds = cloudShadow(world, l, cloudLayer, cloudMap);
     clouds *= smokeSun(world + smokeBall.xyz + smokeBall.w * l);
     if (NO_CASCADES || cascadeView.w < .5) {
-#if defined(WGPU) && !defined(MAPPED)
+#ifndef MAPPED
         // Only a single sun map uses this projection. Mapped vertices keep their
         // per-vertex normal flip for two-sided bias.
         vec3 shadowCoord = (drawLightProjection * vec4(world + surfaceNormal * .022, 1.)).xyz;
         shadowCoord.xy = shadowCoord.xy * vec2(.5, -.5) + .5;
 #endif
-#ifdef WGPU
         // The vertex offset in shadowCoord can be wider than a face or a lock of hair, so start from the point itself.
         if (entersSurface())
             return visibility((drawLightProjection * vec4(world + shadowOffset, 1.)).xyz * vec3(.5, -.5, 1.) + vec3(.5, .5, 0.)) * clouds;
         if (through > 0.) return visibility(shadowCoord + (drawLightProjection * vec4(l * through, 0.)).xyz * vec3(.5, -.5, 1.)) * clouds;
-#endif
         return visibility(shadowCoord) * clouds;
     }
     // Bias toward the sun on either side of a thin double-sided surface.
@@ -846,9 +768,7 @@ vec3 linearToSrgb(vec3 c) {
 // This pixel's position on the screen, from 0 to 1, counted from the top left.
 vec2 mantisScreen() {
     vec2 uv = screenPosition.xy / screenPosition.z * .5 + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     return uv;
 }
 
@@ -866,11 +786,7 @@ float sceneDistance(vec2 uv) {
     if (mantisInputs.x < .5) return 1e9;
     float d = textureLod(sceneDepth, clamp(uv, 0., 1.), 0.).r;
     if (d >= SKY_DEPTH) return 1e9;
-#ifdef WEB
-    vec2 ndc = uv * 2. - 1.;
-#else
     vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
-#endif
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     return distance(hit.xyz / hit.w, camera.xyz);
 }
@@ -922,9 +838,7 @@ float localVisibility(float setting, bool spot, vec3 position, vec3 l, float dis
     vec3 p = clip.xyz / clip.w;
     if (p.z < 0. || p.z > 1. || any(greaterThan(abs(p.xy), vec2(1.00001)))) return 1.;
     vec2 uv = .5 * p.xy + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     // Bilinear PCF on four nearest depth taps. Clamp each tap to this face
     // before adding the tile origin so adjacent lights cannot leak across edges.
     vec2 texel = uv * tile - .5;
@@ -1255,9 +1169,7 @@ vec3 layerDiffuse(vec2 face, float layer, vec2 grid) {
 
 vec2 historyUV(vec3 ndc) {
     vec2 uv = ndc.xy * .5 + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     return uv;
 }
 
@@ -1548,9 +1460,7 @@ vec3 transmittedLight(vec3 n, vec3 v, float roughness) {
         vec4 exitClip = cameraViewProjection * vec4(world + ray * surfaceMode.w, 1.);
         if (entry.w > 0. && exitClip.w > 0.) {
             vec2 screenShift = .5 * (exitClip.xy / exitClip.w - entry.xy / entry.w);
-#ifndef WEB
             screenShift.y = -screenShift.y;
-#endif
             uv += screenShift;
         }
     }
@@ -1886,7 +1796,6 @@ vec4 physicalColor() {
 #endif
 
 void main() {
-#ifdef WGPU
     // The fragment position already identifies the pixel in this camera's target.
     screenPosition = vec4(gl_FragCoord.xy * pixelToNdc.xy + pixelToNdc.zw, 1., drawTransmission.w);
 #ifdef MAPPED
@@ -1896,7 +1805,6 @@ void main() {
     surfaceMode = drawMaterial;
     metalRoughOcclusion = drawFactors;
     mapRegion = drawRegion;
-#endif
 #endif
 #ifdef UNLIT
     pixel = unlitColor();
