@@ -235,6 +235,13 @@ vec4 lightTexel(int index) {
     return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
+// What LocalLight.Falloff changes at a squared distance. Lights with their own keep it ahead of the cluster ranges.
+float ownFalloff(int i, float kind, float d2) {
+    if (abs(kind - .5) < 1.) return 1.;
+    float power = lightTexel(int(localLights[1].w) + 3 * (i - int(localLights[0].x))).y;
+    return power == 0. ? 1. : pow(max(d2, .0001), power);
+}
+
 // Unshadowed local lights listed for this pixel's tile and the sample's distance slice.
 vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
     if (localLights[0].x < .5) return vec3(0.);
@@ -257,7 +264,7 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         vec3 toward = delta * inversesqrt(d2);
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
-        float attenuation = cutoff * cutoff / max(d2, .01);
+        float attenuation = cutoff * cutoff / max(d2, .01) * ownFalloff(i, intensity.w, d2);
         // The cosine of the inner cone, then LocalLight.Scatter in z.
         vec4 settings = lightTexel(4 * i + 3);
         if (intensity.w > .5) {
@@ -468,6 +475,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
             if (settings.z <= 0.) continue;
             bool spot = intensity.w > .5;
+            float own = abs(intensity.w - .5) > 1. ? lightTexel(int(grid.w) + 3 * (i - int(localLights[0].x))).y : 0.;
             if (spot) {
                 cone = lightTexel(4 * i + 2);
                 if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
@@ -486,6 +494,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
                 float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
                 vec3 p = eye + ray * t;
                 float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
+                if (own != 0.) light *= pow(max(d2, .0001), own);
                 if (spot) {
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);

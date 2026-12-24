@@ -522,7 +522,7 @@ public partial class GpuHost : IDisposable
         public Vector4 Material;
         public PbrUniforms Pbr;
         public Vector4 PixelToNdc;
-        public Vector4 Thin, Scatter, Fiber;
+        public Vector4 Thin, Scatter, Fiber, Layers;
         public ImpostorUniforms Impostor;
     }
 
@@ -649,7 +649,7 @@ public partial class GpuHost : IDisposable
     // lit sample count, into the attachment the opaque pass then continues on.
     private void DrawBatches(nint commands, nint pass, Scene scene, RenderPass required, nint pipeline,
         Matrix4x4? light = null, bool camera = false, Casters casters = Casters.All, int cascade = -1,
-        bool late = false, int localTile = -1)
+        bool late = false, int localTile = -1, int castLayers = LocalLight.AllLayers)
     {
         var active = required == RenderPass.Shadow ? null : _activeCamera;
         var uniforms = new LitUniforms
@@ -693,6 +693,7 @@ public partial class GpuHost : IDisposable
         // Soft edges read the main camera's depth, so camera views draw them hard.
         bool softPass = required == RenderPass.Transparent && _activeView == null;
         float previousSoft = 0;
+        int previousLayers = 0;
         UiTexture? boundUi = null;
         // Surface and unlit functions read the camera depth and the opaque copy only in the main
         // transparent pass, where both hold the finished opaque world.
@@ -735,6 +736,8 @@ public partial class GpuHost : IDisposable
                 continue;
             // A sun cascade draws only the batches that cast into it.
             if (cascade >= 0 && (batch.ShadowCascades & (1 << cascade)) == 0) continue;
+            // So does a local light with a caster mask.
+            if (localTile >= 0 && (batch.Layers & castLayers) == 0) continue;
             if (shadow && !camera && cull && batch.Resident is { } castersPage && !castersPage.Intersects(volume))
             {
                 CulledInstances += instances.Length;
@@ -823,7 +826,7 @@ public partial class GpuHost : IDisposable
             }
             float soft = softPass ? batch.SoftDistance : 0;
             if (lit && (debug || previous != mesh.Surface || previousMaterial != mesh.Material || previousShading != shading ||
-                previousSoft != soft))
+                previousSoft != soft || previousLayers != batch.Layers))
             {
                 uniforms.Material.Z = debug ? index : 0;
                 uniforms.Material.X = maps != null ? shading != null ? SurfaceShader.MappedShaderId : SurfaceMaps.ShaderId
@@ -833,6 +836,7 @@ public partial class GpuHost : IDisposable
                     : mesh.Material?.Uniforms ?? default;
                 uniforms.Thin = mesh.Material is { } thin ? new(thin.Translucency, thin.TranslucencyDepth) : default;
                 uniforms.Scatter = mesh.Material?.ScatterUniform ?? default;
+                uniforms.Layers = new(batch.Layers, 0, 0, 0);
                 uniforms.Fiber = mesh.Material?.HairUniform ?? default;
                 // The free fourth transmission component carries the soft distance to every lit program.
                 uniforms.Pbr = uniforms.Pbr with { Transmission = uniforms.Pbr.Transmission with { W = soft } };
@@ -854,6 +858,7 @@ public partial class GpuHost : IDisposable
                 previousMaterial = mesh.Material;
                 previousShading = shading;
                 previousSoft = soft;
+                previousLayers = batch.Layers;
             }
             bindings[0] = batch.Clusters != null ? ClusterVertices : new() { Buffer = VertexBuffer(mesh) };
             bindings[1] = indirect != null ? VisibleInstances(indirect) : new() { Buffer = _buffers[instances].Handle };

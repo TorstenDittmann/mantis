@@ -37,6 +37,30 @@ public readonly record struct LocalLight
     /// </summary>
     public float Specular { get; init; } = 1;
 
+    /// <summary>
+    /// The layers this light reaches, one bit each. It lights the batches whose <see cref="Batch.Layers"/> share a bit.
+    /// All by default. Without layer 1 the light also stays out of the fog and of bounced light.
+    /// </summary>
+    public int Layers { get; init; } = AllLayers;
+    /// <summary>
+    /// The layers that cast into this light's shadow. All by default. Leave out the layer of the arms and the gun of
+    /// whoever carries the light, and put them in no other layer.
+    /// </summary>
+    public int ShadowLayers { get; init; } = AllLayers;
+    /// <summary>Sixteen layers, bits 0 to 15.</summary>
+    public const int AllLayers = 0xFFFF;
+    /// <summary>
+    /// The light fades with the distance to this power, up to <see cref="Range"/>. Two, the default, is physical. One
+    /// carries a beam much further, and zero keeps it even. The light at one unit is the same for all.
+    /// </summary>
+    public float Falloff { get; init; } = 2;
+    /// <summary>A rectangle that shines, from <see cref="Area"/>.</summary>
+    public bool IsArea { get; private init; }
+    /// <summary>Width and height of an area light in world units.</summary>
+    public Vector2 Size { get; init; }
+    /// <summary>The direction an area light's height runs along, as far as it lies in the light's plane.</summary>
+    public Vector3 Up { get; init; }
+
     /// <summary>A light with the default scales. Prefer <see cref="Point"/> and <see cref="Spot"/>.</summary>
     public LocalLight() { }
 
@@ -51,6 +75,43 @@ public readonly record struct LocalLight
             IsSpot = true, Direction = direction, InnerAngle = innerAngle, OuterAngle = outerAngle
         };
 
+    /// <summary>
+    /// A rectangle that shines to the side it faces: a window, a neon sign, a screen or a long tube. Nearby surfaces get
+    /// soft, even light, and smooth ones mirror its shape. Its shadow is that of a point in its middle.
+    /// </summary>
+    /// <param name="position">World center of the rectangle.</param>
+    /// <param name="intensity">Linear RGB one unit in front of a small light. A larger one of the same intensity is dimmer per area.</param>
+    /// <param name="range">World units from the center after which nothing is lit.</param>
+    /// <param name="direction">The side that shines.</param>
+    /// <param name="width">World units across.</param>
+    /// <param name="height">World units along <paramref name="up"/>.</param>
+    /// <param name="up">World Y when null, or Z for a light that faces up or down.</param>
+    /// <param name="shadows">Ask for a shadow, which takes as much of the budget as a point light's.</param>
+    public static LocalLight Area(Vector3 position, Vector3 intensity, float range, Vector3 direction,
+        float width, float height, Vector3? up = null, bool shadows = false) =>
+        Point(position, intensity, range, shadows) with
+        {
+            IsArea = true, Direction = direction, Size = new(width, height),
+            Up = up ?? (MathF.Abs(direction.Y) > .99f * direction.Length() ? Vector3.UnitZ : Vector3.UnitY)
+        };
+
+    // Programs that do not know area lights, and the fog, take them for spotlights that fade to nothing at 90 degrees.
+    internal bool IsAimed => IsSpot || IsArea;
+    internal float InnerCosine => IsArea ? 1 : IsSpot ? MathF.Cos(InnerAngle) : 0;
+    internal float OuterCosine => IsSpot ? MathF.Cos(OuterAngle) : 0;
+    // The exponent of the squared distance on top of the inverse square.
+    internal float OwnFalloff => 1 - .5f * Falloff;
+    // Three more texels in LocalLightBuffer.
+    internal bool Extended => IsArea || Layers != AllLayers || Falloff != 2;
+
+    // Half of the width and half of the height as world vectors.
+    internal (Vector3 Side, Vector3 Rise) Halves()
+    {
+        var side = Vector3.Normalize(Vector3.Cross(Up, Direction));
+        var rise = Vector3.Normalize(Vector3.Cross(Direction, side));
+        return (side * (.5f * Size.X), rise * (.5f * Size.Y));
+    }
+
     internal bool Casts => Shadows && Intensity != Vector3.Zero;
 
     internal void Validate()
@@ -64,6 +125,19 @@ public readonly record struct LocalLight
             throw new ArgumentOutOfRangeException(nameof(Scatter), "Expected a finite nonnegative fog scale.");
         if (!float.IsFinite(Specular) || Specular < 0)
             throw new ArgumentOutOfRangeException(nameof(Specular), "Expected a finite nonnegative highlight scale.");
+        if ((Layers & ~AllLayers) != 0 || (ShadowLayers & ~AllLayers) != 0)
+            throw new ArgumentOutOfRangeException(nameof(Layers), "Expected light layers in bits 0 to 15.");
+        if (!(Falloff is >= 0 and <= 4))
+            throw new ArgumentOutOfRangeException(nameof(Falloff), "Expected a falloff from 0 to 4.");
+        if (IsArea)
+        {
+            if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
+                throw new ArgumentException("Expected a finite nonzero direction for an area light.");
+            if (!(Size.X is >= .001f and <= 1e4f && Size.Y is >= .001f and <= 1e4f))
+                throw new ArgumentOutOfRangeException(nameof(Size), "Expected an area light from 0.001 to 10,000 units wide and high.");
+            if (!float.IsFinite(Up.LengthSquared()) || !(Vector3.Cross(Up, Direction).LengthSquared() > 1e-8f * Up.LengthSquared() * Direction.LengthSquared()))
+                throw new ArgumentException("Expected an up direction that does not run along the area light's direction.");
+        }
         if (!IsSpot) return;
         if (!float.IsFinite(Direction.LengthSquared()) || Direction.LengthSquared() < 1e-8f)
             throw new ArgumentException("Expected a finite nonzero spot direction.");
@@ -77,7 +151,8 @@ public readonly record struct LocalLight
 /// Reusable light data shared by native and browser hosts. Update after validating a scene.
 /// <see cref="Data"/> is a small uniform block: a header, the cluster grid, then the first 24 shadow matrices.
 /// <see cref="Texels"/> is an RGBA32F texture <see cref="TextureWidth"/> texels wide. It holds four texels per light,
-/// four per tile of the shadow atlas while any light has a shadow, one (first, count) range per cluster packed two to
+/// four per tile of the shadow atlas while any light has a shadow, three more per light while any has layers, a falloff or
+/// a surface of its own, one (first, count) range per cluster packed two to
 /// a texel, then light indices packed four to a texel.
 /// </summary>
 /// <param name="shadows">
@@ -192,7 +267,10 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         if (lights.Length == 0) return;
 
         int matrixTexels = ShadowFaces == 0 ? 0 : 4 * Columns * ShadowRows;
-        int headerStart = 4 * lights.Length + matrixTexels, indexStart = headerStart + Clusters / 2;
+        bool extended = false;
+        foreach (ref readonly var light in lights.AsSpan()) extended |= light.Extended;
+        int moreStart = 4 * lights.Length + matrixTexels;
+        int headerStart = moreStart + (extended ? 3 * lights.Length : 0), indexStart = headerStart + Clusters / 2;
         Reserve(indexStart);
         var texels = MemoryMarshal.Cast<float, Vector4>(Texels.AsSpan());
         if (matrixTexels != 0)
@@ -204,12 +282,18 @@ public sealed class LocalLightBuffer(LocalLightBuffer? shadows = null)
         for (int i = 0; i < lights.Length; i++)
         {
             ref readonly var light = ref lights[i];
-            var axis = light.IsSpot ? Vector3.Normalize(light.Direction) : Vector3.Zero;
+            var axis = light.IsAimed ? Vector3.Normalize(light.Direction) : Vector3.Zero;
+            // 0 is a point light and 1 a spotlight. Lights with more texels step one further out, to -1 and 2.
             texels[4 * i] = new(light.Position, light.Range);
-            texels[4 * i + 1] = new(light.Intensity, light.IsSpot ? 1 : 0);
-            texels[4 * i + 2] = new(axis, light.IsSpot ? MathF.Cos(light.OuterAngle) : 0);
-            texels[4 * i + 3] = new(light.IsSpot ? MathF.Cos(light.InnerAngle) : 0, _shadows.Setting(i),
-                light.Scatter, light.Specular);
+            texels[4 * i + 1] = new(light.Intensity, (light.IsAimed ? 1 : 0) + (light.Extended ? light.IsAimed ? 1 : -1 : 0));
+            texels[4 * i + 2] = new(axis, light.OuterCosine);
+            // The fog belongs to the default layer.
+            texels[4 * i + 3] = new(light.InnerCosine, _shadows.Setting(i), (light.Layers & 1) != 0 ? light.Scatter : 0, light.Specular);
+            if (!extended) continue;
+            var (side, rise) = light.IsArea ? light.Halves() : default;
+            texels[moreStart + 3 * i] = new(light.Layers, light.OwnFalloff, light.IsArea ? light.Size.X * light.Size.Y : 0, 0);
+            texels[moreStart + 3 * i + 1] = new(side, 0);
+            texels[moreStart + 3 * i + 2] = new(rise, 0);
         }
 
         float far = 0;

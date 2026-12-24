@@ -38,7 +38,7 @@ internal static class Mannequin
         ("hand.R", ForearmR, new(0, -Forearm, 0)),
     ];
 
-    public static SkinnedModel Build()
+    public static SkinnedModel Build(bool rifle = true)
     {
         var bones = Skeleton.Select(b => new Bone(b.Name, b.Parent, b.Offset, Quaternion.Identity, Vector3.One)).ToArray();
         var bind = new Vector3[bones.Length];
@@ -93,10 +93,13 @@ internal static class Mannequin
             Box(hand, new(-.035f, -.1f, -.035f), new(.035f, 0, .035f), joint);
         }
         // The rifle is rigid in the right hand's frame, which the clips align with the weapon.
-        Box(HandR, new(-.026f, -.01f, -.10f), new(.026f, .07f, .30f), steel);
-        Box(HandR, new(-.013f, .018f, .30f), new(.013f, .045f, .60f), steel);
-        Box(HandR, new(-.02f, -.03f, -.36f), new(.02f, .06f, -.10f), joint);
-        Box(HandR, new(-.018f, -.13f, .03f), new(.018f, -.01f, .10f), plate);
+        if (rifle)
+        {
+            Box(HandR, new(-.026f, -.01f, -.10f), new(.026f, .07f, .30f), steel);
+            Box(HandR, new(-.013f, .018f, .30f), new(.013f, .045f, .60f), steel);
+            Box(HandR, new(-.02f, -.03f, -.36f), new(.02f, .06f, -.10f), joint);
+            Box(HandR, new(-.018f, -.13f, .03f), new(.018f, -.01f, .10f), plate);
+        }
 
         int[] joints = [.. Enumerable.Range(0, bones.Length)];
         var inverse = bind.Select(p => Matrix4x4.CreateTranslation(-p)).ToArray();

@@ -90,7 +90,7 @@ public static class LodProxy
         foreach (var batch in children)
         {
             if (batch.Mesh != first.Mesh || batch.Id != first.Id || batch.Passes != first.Passes ||
-                batch.ShadowCascades != first.ShadowCascades || batch.Data != null || batch.Bounds != null)
+                batch.ShadowCascades != first.ShadowCascades || batch.Layers != first.Layers || batch.Data != null || batch.Bounds != null)
                 throw new ArgumentException("Cluster matching batches without custom bounds or instance attributes.");
             foreach (ref readonly var instance in batch.Instances.AsSpan())
             {

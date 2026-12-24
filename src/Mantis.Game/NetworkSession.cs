@@ -4,6 +4,12 @@ namespace Mantis.Game;
 public delegate TState NetworkStep<TState>(TState state, int tick, ReadOnlySpan<PlayerCommand> inputs)
     where TState : struct;
 
+/// <summary>
+/// The input a client expects from another slot on a tick it predicts, such as the steering that the state remembers from
+/// that player's last command. It must depend on its arguments only.
+/// </summary>
+public delegate PlayerCommand NetworkGuess<TState>(in TState state, int tick, int slot) where TState : struct;
+
 /// <summary>Full state after Tick. All input through that tick is final, including missing commands.</summary>
 public readonly record struct NetworkSnapshot<TState>(NetworkPeer Peer, int Slots, int Window, int Tick, TState State)
     where TState : struct;
@@ -136,6 +142,7 @@ public sealed class NetworkAuthority<TState> where TState : struct
 public sealed class NetworkPrediction<TState> where TState : struct
 {
     private readonly NetworkStep<TState> _step;
+    private readonly NetworkGuess<TState>? _guess;
     private readonly PlayerCommand[] _pending;
     private readonly PlayerCommand[] _inputs;
     private int _peak;
@@ -148,12 +155,14 @@ public sealed class NetworkPrediction<TState> where TState : struct
         _applied, _ignored, _replayed);
     public TState State { get; private set; }
 
-    public NetworkPrediction(NetworkSnapshot<TState> initial, NetworkStep<TState> step)
+    /// <summary>Without a guess, prediction gives the other slots neutral input.</summary>
+    public NetworkPrediction(NetworkSnapshot<TState> initial, NetworkStep<TState> step, NetworkGuess<TState>? guess = null)
     {
         NetworkLimits.Check(initial.Slots, initial.Window);
         if (!initial.Peer.Valid(initial.Slots) || initial.Tick < 0)
             throw new ArgumentException("Invalid initial snapshot.", nameof(initial));
         _step = step ?? throw new ArgumentNullException(nameof(step));
+        _guess = guess;
         _inputs = new PlayerCommand[initial.Slots];
         _pending = new PlayerCommand[initial.Window];
         Peer = initial.Peer;
@@ -168,13 +177,21 @@ public sealed class NetworkPrediction<TState> where TState : struct
         if (!NetworkCommand.Valid(input)) { _invalid++; return false; }
         if (PendingCount == _pending.Length || Tick == int.MaxValue) { _blocked++; return false; }
         int next = Tick + 1;
-        _inputs[Peer.Slot] = input;
-        State = _step(State, next, _inputs);
+        State = Simulate(State, next, input);
         _pending[next % _pending.Length] = input;
         Tick = next;
         _peak = Math.Max(_peak, PendingCount);
         command = new(Peer, next, input);
         return true;
+    }
+
+    private TState Simulate(in TState state, int tick, PlayerCommand local)
+    {
+        if (_guess != null)
+            for (int i = 0; i < _inputs.Length; i++)
+                if (i != Peer.Slot) _inputs[i] = _guess(state, tick, i);
+        _inputs[Peer.Slot] = local;
+        return _step(state, tick, _inputs);
     }
 
     /// <summary>Copy the newest pending commands in ascending tick order for redundant sends.</summary>
@@ -202,8 +219,7 @@ public sealed class NetworkPrediction<TState> where TState : struct
         for (int tick = snapshot.Tick; tick < Tick;)
         {
             tick++;
-            _inputs[Peer.Slot] = _pending[tick % _pending.Length];
-            state = _step(state, tick, _inputs);
+            state = Simulate(state, tick, _pending[tick % _pending.Length]);
         }
         _applied++;
         _replayed += Math.Max(0, Tick - snapshot.Tick);

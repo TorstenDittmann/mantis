@@ -1,0 +1,30 @@
+{
+  "start": "door",
+  "variables": ["met", "coins", "nights", "room"],
+  "speakers": { "innkeeper": "name.innkeeper" },
+  "nodes": {
+    "door": [
+      { "if": "met", "goto": "again" },
+      { "say": "inn.welcome", "by": "innkeeper", "voice": "welcome" },
+      { "set": { "met": 1 } },
+      { "goto": "ask" }
+    ],
+    "again": [{ "say": "inn.again", "by": "innkeeper", "ticks": 30 }, { "goto": "ask" }],
+    "ask": [
+      { "say": "inn.rooms", "by": "innkeeper", "with": { "count": "3 - room" } },
+      { "choose": [
+        { "text": "ask.night", "with": { "count": 1, "price": 3 }, "if": "coins >= 3", "locked": true, "set": { "nights": 1 }, "goto": "pay" },
+        { "text": "ask.week", "with": { "count": 7, "price": "7 * 3 - 1" }, "if": "coins >= 20", "set": { "nights": 7 }, "goto": "pay" },
+        { "text": "ask.leave" }
+      ] },
+      { "say": "inn.bye", "by": "innkeeper" }
+    ],
+    "pay": [
+      { "set": { "coins": "coins - (nights == 7 && 1) * 20 - (nights != 7) * 3", "room": "room + 1" } },
+      { "event": "key", "target": "room-1" },
+      { "say": "inn.key", "with": { "item": { "text": "item.key" } } },
+      { "end": true },
+      { "say": "inn.bye" }
+    ]
+  }
+}

@@ -18,9 +18,9 @@ mantis play --project samples/Tumble --draw colliders,contacts,joints
 
 | View | Shows |
 | --- | --- |
-| `colliders` | The shapes of a `RigidWorld`: blue when static, purple when moved by the game, green when awake, olive when asleep. Also `PhysicsBox`, `MovingBox`, `PhysicsBody`, `WalkRamp` and `CharacterMotor`, which is yellow. In a [2D game](2d.md) it shows each `World2D` with the outline of its tiles, and each `CharacterMotor2D`. |
+| `colliders` | The shapes of a `RigidWorld`: blue when static, purple when moved by the game, green when awake, olive when asleep and orange when it is a trigger. Also `PhysicsBox`, `MovingBox`, `PhysicsBody`, `WalkRamp` and `CharacterMotor`, which is yellow. In a [2D game](2d.md) it shows each `World2D` with the outline of its tiles, and each `CharacterMotor2D`. |
 | `contacts` | Where rigid bodies touch, in 3D and 2D, with an arrow along the normal. |
-| `joints` | Hinges, springs, ropes, ball joints and wheels, with both anchors and their bodies. Broken ones are red. |
+| `joints` | Every joint of a `RigidWorld`, with both anchors, their bodies and the axis of hinges, wheels and sliders. Broken ones are red. |
 | `navmesh` | The walkable surfaces of each `NavMesh`, as last built. |
 | `routes` | Each `NavPath`, orange when it stops short of its goal, and the agents of each `NavCrowd` with size and speed. |
 | `sight` | The cone of every `Perception.Look` in the tick. Green sees its target. A red line ends where a wall blocks it. |

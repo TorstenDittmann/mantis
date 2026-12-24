@@ -51,15 +51,15 @@ internal sealed class View
         Add(_saloonGlass, Hull(glass, .8f, .62f, (-1.75f, .93f), (-1.15f, 1.38f), (.1f, 1.42f), (.95f, .93f)));
         Add(_vans, Hull(paint, .96f, .9f, (-2.78f, .35f), (-2.8f, 2.1f), (-2.7f, 2.2f), (1.1f, 2.2f), (1.95f, 1.25f), (2.7f, 1.05f), (2.8f, .7f), (2.78f, .35f)));
         Add(_vanGlass, Hull(glass, .975f, .88f, (.55f, 1.3f), (.55f, 1.95f), (1.27f, 2.05f), (1.98f, 1.27f)));
-        Add(_wheels, Lathe(new(new(.02f, .02f, .022f, 1), 0, .8f), 14, (0, -.5f), (.75f, -.5f), (1, -.38f), (1, .38f), (.75f, .5f), (0, .5f)));
+        Add(_wheels, Solid.Turned([new(0, -.5f), new(.75f, -.5f), new(1, -.38f), new(1, .38f), new(.75f, .5f), new(0, .5f)], 14, 0).With(new(new(.02f, .02f, .022f, 1), 0, .8f)));
         Add(_head, Glow(new(1.6f, 1.5f, 1.2f)), RenderPass.Color);
         Add(_tail, Glow(new(.35f, .01f, .01f)), RenderPass.Color);
         Add(_brake, Glow(new(3.2f, .06f, .04f)), RenderPass.Color);
         Add(_blink, Glow(new(3, 1.1f, .05f)), RenderPass.Color);
         // A coat wider than deep, a head and hair that covers its top and back.
-        Add(_coats, Lathe(new(White, 0, .9f), 12, (0, .62f), (.2f, .62f), (.19f, .95f), (.225f, 1.32f), (.16f, 1.45f), (.06f, 1.49f), (.055f, 1.54f)));
-        Add(_heads, Lathe(new(White, 0, .6f), 12, (0, 1.48f), (.07f, 1.5f), (.1f, 1.59f), (.095f, 1.68f), (0, 1.74f)));
-        Add(_hair, Lathe(new(White, 0, .8f), 12, (.108f, 1.6f), (.112f, 1.68f), (.075f, 1.755f), (0, 1.77f)));
+        Add(_coats, Solid.Turned([new(0, .62f), new(.2f, .62f), new(.19f, .95f), new(.225f, 1.32f), new(.16f, 1.45f), new(.06f, 1.49f), new(.055f, 1.54f)], 12, 0).With(new(White, 0, .9f)));
+        Add(_heads, Solid.Turned([new(0, 1.48f), new(.07f, 1.5f), new(.1f, 1.59f), new(.095f, 1.68f), new(0, 1.74f)], 12, 0).With(new(White, 0, .6f)));
+        Add(_hair, Solid.Turned([new(.108f, 1.6f), new(.112f, 1.68f), new(.075f, 1.755f), new(0, 1.77f)], 12, 0).With(new(White, 0, .8f)));
         Add(_limbs, _painted);
         _red = new(_signals.Length);
         _amber = new(_signals.Length);
@@ -90,7 +90,7 @@ internal sealed class View
         float streets = city.Blocks * city.Pitch + city.Street;
         Box(new(0, -.05f, 0), new(streets, .1f, streets), new(.115f, .118f, .125f, 1));
 
-        var corner = Lathe(new(White, 0, .85f), 32, (0, -.05f), (City.Notch, -.05f), (City.Notch, City.KerbHeight), (0, City.KerbHeight));
+        var corner = Solid.Turned([new(0, -.05f), new(City.Notch, -.05f), new(City.Notch, City.KerbHeight), new(0, City.KerbHeight)], 32, 0).With(new(White, 0, .85f));
         foreach (var floor in city.Floors)
             if (floor.Max.Y > 0) Box(floor.Center with { Y = City.KerbHeight / 2 - .025f }, new(floor.HalfSize.X * 2, City.KerbHeight + .05f, floor.HalfSize.Z * 2), stone);
         var random = new Random(12);
@@ -192,7 +192,7 @@ internal sealed class View
     }
     private static readonly Vector4 kerbWhite = new(.75f, .73f, .68f, 1);
 
-    private readonly Mesh _crown = Lathe(new(White, 0, .95f), 10, (0, 1.6f), (1, 1.9f), (1.5f, 2.9f), (1.25f, 3.9f), (.6f, 4.6f), (0, 4.8f));
+    private readonly Mesh _crown = Solid.Turned([new(0, 1.6f), new(1, 1.9f), new(1.5f, 2.9f), new(1.25f, 3.9f), new(.6f, 4.6f), new(0, 4.8f)], 10, 0).With(new(White, 0, .95f));
     private void Tree(Vector3 at, float size)
     {
         Box(at + new Vector3(0, size, 0), new(.25f, 2 * size, .25f), new(.2f, .13f, .08f, 1));
@@ -200,28 +200,6 @@ internal sealed class View
     }
 
     // ---- Meshes.
-
-    private static Mesh Lathe(PbrMaterial material, int sides, params (float Radius, float Height)[] profile)
-    {
-        List<Vertex> vertices = [];
-        List<uint> indices = [];
-        for (int i = 1; i < profile.Length; i++)
-        {
-            var (a, b) = (profile[i - 1], profile[i]);
-            for (int j = 0; j <= sides; j++)
-            {
-                var outward = new Vector3(Sin(j * Tau / sides), 0, Cos(j * Tau / sides));
-                var normal = Vector3.Normalize(outward * (b.Height - a.Height) + Vector3.UnitY * (a.Radius - b.Radius));
-                uint k = (uint)vertices.Count;
-                vertices.Add(new(outward * a.Radius + Vector3.UnitY * a.Height, normal, White, default));
-                vertices.Add(new(outward * b.Radius + Vector3.UnitY * b.Height, normal, White, default));
-                if (j == 0) continue;
-                if (a.Radius > 0) indices.AddRange([k - 2, k, k + 1]);
-                if (b.Radius > 0) indices.AddRange([k - 2, k + 1, k - 1]);
-            }
-        }
-        return new(vertices.ToArray(), indices.ToArray()) { Material = material };
-    }
 
     /// <summary>A body from its side view, given clockwise from the bottom at the back. It is narrower at the top than at the bottom.</summary>
     private static Mesh Hull(PbrMaterial material, float bottom, float top, params (float Z, float Y)[] side)
