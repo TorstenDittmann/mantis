@@ -1,4 +1,5 @@
-// dotnet run benchmarks/web-loading.cs -- BROWSER VISITS SITE [SITE...]
+// dotnet run benchmarks/web-loading.cs -- BROWSER VISITS SITE[@N] [SITE...]
+// SITE@8 lets the page compile eight shaders at once, whatever its own limit is.
 // Opens each exported site in a fresh Chrome or Edge profile, visits it several times and prints how long it took to start
 // and which frames of the first 15 seconds took longest. Serves the files compressed from loopback at about 50 Mbit/s.
 // Keep the window in front, because a browser draws no frames for a hidden page.
@@ -9,6 +10,7 @@ using System.Diagnostics;
 using System.IO.Compression;
 using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 
 string chrome = args[0];
 int visits = int.Parse(args[1]);
@@ -16,7 +18,13 @@ const double BytesPerSecond = 50e6 / 8;
 const string Probe = """
 <script>
 {
-  const log = [], gaps = [], long = [];
+  const log = [], gaps = [], long = [], early = [], shaders = [];
+  const create = GPUDevice.prototype.createRenderPipelineAsync;
+  GPUDevice.prototype.createRenderPipelineAsync = function (d) {
+    const start = performance.now(), result = create.call(this, d);
+    result.then(() => shaders.push([Math.round(start), Math.round(performance.now() - start)]), () => {});
+    return result;
+  };
   const note = () => { const n = document.querySelector('#loaded'); if (!n) return setTimeout(note, 5);
     let last = ''; const rec = () => { const t = n.textContent.replace(/[\d.]+/g, '#'); if (t !== last) log.push([Math.round(performance.now()), last = t]); };
     new MutationObserver(rec).observe(n, { childList: true, characterData: true, subtree: true }); rec(); };
@@ -25,10 +33,11 @@ const string Probe = """
   let before = 0, ready = 0;
   const frame = t => {
     if (!ready && document.body?.dataset.ready === 'true') ready = performance.getEntriesByName('mantis-ready')[0]?.startTime ?? t;
-    if (ready && before) gaps.push([Math.round(t), Math.round((t - before) * 10) / 10]);
+    if (before) (ready ? gaps : early).push([Math.round(t), Math.round((t - before) * 10) / 10]);
     before = t;
     if ((ready && t > ready + 15000) || t > 180000)
-      fetch('/report', { method: 'POST', body: JSON.stringify({ ready: Math.round(ready), log, long: long.filter(e => e[1] > 80),
+      fetch('/report', { method: 'POST', body: JSON.stringify({ ready: Math.round(ready), log, long: long.filter(e => e[1] > 80), threads: navigator.hardwareConcurrency, shaders,
+        early: early.sort((a, b) => b[1] - a[1]).slice(0, 5),
         frames: gaps.length, slow: gaps.filter(g => g[1] > 34).sort((a, b) => b[1] - a[1]).slice(0, 8), pipes: window.mantisRenderer?.pipelines?.() }) });
     else requestAnimationFrame(frame);
   };
@@ -39,7 +48,8 @@ const string Probe = """
 
 foreach (string site in args[2..])
 {
-    string root = Path.GetFullPath(site), profile = Directory.CreateTempSubdirectory("mantis-chrome-").FullName;
+    string[] parts = site.Split('@');
+    string root = Path.GetFullPath(parts[0]), profile = Directory.CreateTempSubdirectory("mantis-chrome-").FullName;
     var packed = new ConcurrentDictionary<string, byte[]>();
     var reports = new BlockingCollection<string>();
     var listener = new HttpListener();
@@ -64,7 +74,7 @@ foreach (string site in args[2..])
                 start.ArgumentList.Add(a);
             using var browser = Process.Start(start)!;
             bool done = reports.TryTake(out string? report, TimeSpan.FromSeconds(200));
-            Console.WriteLine($"{Path.GetFileName(root)} visit {visit}: {(done ? report : "no report")}");
+            Console.WriteLine($"{Path.GetFileName(site)} visit {visit}: {(done ? report : "no report")}");
             // Let the browser write its caches before it closes.
             Thread.Sleep(3000);
             if (!browser.HasExited && !browser.CloseMainWindow()) browser.Kill(true);
@@ -97,6 +107,12 @@ foreach (string site in args[2..])
             {
                 byte[] raw = File.ReadAllBytes(f);
                 if (Path.GetFileName(f) == "index.html") raw = Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(raw).Replace("<head>", "<head>" + Probe));
+                if (Path.GetFileName(f) == "gpu.js" && parts.Length > 1)
+                {
+                    string code = Encoding.UTF8.GetString(raw), limited = Regex.Replace(code, "const COMPILE_LIMIT = .*;", $"const COMPILE_LIMIT = {int.Parse(parts[1])};");
+                    if (limited == code) throw new InvalidOperationException("gpu.js names no COMPILE_LIMIT.");
+                    raw = Encoding.UTF8.GetBytes(limited);
+                }
                 if (!zip) return raw;
                 using var to = new MemoryStream();
                 using (var gzip = new GZipStream(to, CompressionLevel.Optimal)) gzip.Write(raw);
