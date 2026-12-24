@@ -92,7 +92,8 @@ internal sealed class Heaven
         scene.HdrExposure = stops - _narrow * (1 - gives) + 3.2f * air.Dark * deep * (1 - world.Hero.Limbs.Torch);
         if (detail > 0 && _focus < 3.2f) scene.DepthOfField = new DepthOfField(MathF.Max(.4f, _focus), _focus * .55f, .0055f * Math.Clamp((3.2f - _focus) / 1.8f, .02f, 1));
         float shelter = world.Level.Room(sight.Eye)?.Shelter ?? 0, cold = shared["skylight"].W * (1 - shelter) * (1 - deep);
-        scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 0)), Time = sight.Seconds };
+        var body = Reading ? default : world.Needs.Eyes(sight.Blend);
+        scene.Lens = new Lens { Screen = Tools.Film.With("look", new Vector4(.020f + .012f * deep, script.Edge, MathF.Max(cold * script.Frost * (.5f + .3f * air.Drift + .3f * air.Snow), 1.6f * body.X * body.X), 0)).With("body", body), Time = sight.Seconds };
     }
 
     // How much of the last pictures stays in this one. A flake is in one place for a single picture, so where much snow flies less of the past may stay,
