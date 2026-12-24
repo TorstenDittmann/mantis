@@ -58,7 +58,8 @@ internal sealed partial class AssetPrep
             {
                 foreach (var key in value.EnumerateObject())
                     if (key.Name is not ("source" or "parameters")
-                        && !(key.Name is "vertex" or "lighting" or "textures" or "defines" && kind == ShaderKind.Surface))
+                        && !(key.Name is "vertex" or "lighting" or "textures" or "defines" && kind == ShaderKind.Surface)
+                        && !(key.Name == "textures" && kind == ShaderKind.Screen))
                         throw Error($"Unknown setting '{path}.{key.Name}'.");
                 if (value.TryGetProperty("defines", out var flags))
                     defines = ReadDefines(path + ".defines", flags);
@@ -97,6 +98,7 @@ internal sealed partial class AssetPrep
                             throw Error($"Expected \"2d\", \"color\" or \"3d\" in '{imagePath}'.");
                         textures.Add(new SurfaceTexture(image.Name, imageKind));
                     }
+                    // ScreenShader.TextureLimit is the same.
                     if (textures.Count > SurfaceShader.TextureLimit)
                         throw Error($"'{path}' declares more than {SurfaceShader.TextureLimit} textures.");
                 }
@@ -211,16 +213,16 @@ internal sealed partial class AssetPrep
         return text.ToString();
     }
 
-    // Declarations of a surface's own textures in slots 10 to 13: split texture and sampler pairs for
-    // WebGPU, combined samplers for the WebGL form.
-    private static string TextureDeclarations(SurfaceTexture[]? textures)
+    // Declarations of a function's own textures from a slot on, 10 for a surface and 3 for a screen: split texture and
+    // sampler pairs for WebGPU, combined samplers for the WebGL form.
+    private static string TextureDeclarations(SurfaceTexture[]? textures, int first)
     {
         if (textures == null) return "";
         var native = new StringBuilder("#ifdef WGPU\n");
         var web = new StringBuilder("#else\n");
         for (int i = 0; i < textures.Length; i++)
         {
-            int slot = 10 + i;
+            int slot = first + i;
             string type = textures[i].Kind == "3d" ? "3D" : "2D", name = textures[i].Name;
             native.Append($"layout(set=2, binding={2 * slot}) uniform texture{type} mantisTexture{i}; ")
                 .Append($"layout(set=2, binding={2 * slot + 1}) uniform sampler mantisSampler{i};\n")
@@ -296,7 +298,7 @@ internal sealed partial class AssetPrep
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
             string defines = string.Concat((recipe.Defines ?? []).Select(name => $"#define MATERIAL_{name} 1\n"));
-            string body = defines + GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures) + ShaderTools.Body(text, names);
+            string body = defines + GlobalMacros(globals, true) + TextureDeclarations(recipe.Textures, 10) + ShaderTools.Body(text, names);
             // A material with its own textures draws without SurfaceMaps, whose maps fill those slots.
             var (wgsl, mappedWgsl) = _shaderTools.Compile(body, recipe.Source, token, unlit, mapped: recipe.Textures == null);
             SurfaceVertex? vertex = null;
@@ -321,17 +323,17 @@ internal sealed partial class AssetPrep
     private Dictionary<string, string> BakeScreens(SortedDictionary<string, SurfaceRecipe> screens,
         Metadata? old, CancellationToken token) =>
         BakeFunctions(screens, old, ShaderKind.Screen, ScreenFilter, ".screen", _screensCompiled, token,
-            (id, names, defaults, wgsl, body) => new ScreenShader(id, names, defaults, wgsl, body).Save);
+            (id, names, defaults, wgsl, body, textures) => new ScreenShader(id, names, defaults, wgsl, body, textures).Save);
 
     private Dictionary<string, string> BakeResolves(SortedDictionary<string, SurfaceRecipe> resolves,
         Metadata? old, CancellationToken token) =>
         BakeFunctions(resolves, old, ShaderKind.Resolve, ResolveFilter, ".resolve", _resolvesCompiled, token,
-            (id, names, defaults, wgsl, body) => new ResolveShader(id, names, defaults, wgsl, body).Save);
+            (id, names, defaults, wgsl, body, _) => new ResolveShader(id, names, defaults, wgsl, body).Save);
 
     // Screen and resolve functions share one WGSL module per function and the prepared file form.
     private Dictionary<string, string> BakeFunctions(SortedDictionary<string, SurfaceRecipe> functions,
         Metadata? old, ShaderKind kind, string filter, string extension, List<string> compiled, CancellationToken token,
-        Func<string, string[], Vector4[], string, string, Action<Stream>> create)
+        Func<string, string[], Vector4[], string, string, MaterialTextureSlot[], Action<Stream>> create)
     {
         var paths = new Dictionary<string, string>();
         foreach (var (id, recipe) in functions)
@@ -343,6 +345,7 @@ internal sealed partial class AssetPrep
                 ScreenFilter = filter, template = kind.TemplateDigest, id,
                 source = _dependencies[recipe.Source].Sha256, recipe.Parameters
             }));
+            if (recipe.Textures != null) hash = Digest(Encode(new { hash, recipe.Textures }));
             string name = $"Prepared/{hash}{extension}";
             paths.Add(id, name);
             _sources.TryAdd(name, recipe.Source);
@@ -354,11 +357,11 @@ internal sealed partial class AssetPrep
             string text = ShaderTools.ValidateSource(_inputs[recipe.Source], recipe.Source, kind);
             _shaderTools ??= ShaderTools.Resolve(token, project);
             var names = recipe.Parameters.Select(p => p.Name).ToArray();
-            string body = ShaderTools.Body(text, names, kind);
+            string body = TextureDeclarations(recipe.Textures, 3) + ShaderTools.Body(text, names, kind);
             string wgsl = _shaderTools.Compile(body, recipe.Source, kind, token);
             var save = create(id, names,
                 recipe.Parameters.Select(p => new Vector4(p.Default[0], p.Default[1], p.Default[2], p.Default[3])).ToArray(),
-                wgsl, body);
+                wgsl, body, Slots(recipe.Textures));
             using var output = new MemoryStream();
             save(output);
             _outputs[name] = output.ToArray();

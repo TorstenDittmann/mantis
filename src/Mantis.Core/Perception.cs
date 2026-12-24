@@ -43,7 +43,7 @@ public readonly record struct Hearing(bool Heard, float Distance, float Loudness
 /// Deterministic sight and hearing against axis-aligned boxes, for game AI inside a fixed tick.
 /// These checks only read their arguments, so a replay reproduces every observation.
 /// </summary>
-public static class Perception
+public static partial class Perception
 {
     /// <summary>
     /// Check whether an eye facing forward sees a target point: within range, inside the cone and with no
@@ -51,6 +51,13 @@ public static class Perception
     /// </summary>
     public static Sighting Look(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target,
         ReadOnlySpan<PhysicsBox> occluders)
+    {
+        var sighting = Check(eye, forward, cone, target, occluders);
+        Observer?.Looked(eye, forward, cone, target, sighting);
+        return sighting;
+    }
+
+    private static Sighting Check(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target, ReadOnlySpan<PhysicsBox> occluders)
     {
         if (!Physics3D.Finite(eye) || !Physics3D.Finite(target) || !Physics3D.Finite(forward) || forward == Vector3.Zero)
             throw new ArgumentException("Expected a finite eye, target and non-zero forward direction.");
@@ -78,7 +85,9 @@ public static class Perception
         int walls = Crossings(noise.Position, ear, occluders);
         float reach = noise.Radius * MathF.Pow(muffling, walls);
         float loudness = reach > 0 ? MathF.Max(0, 1 - distance / reach) : 0;
-        return new(loudness > 0, distance, loudness, walls);
+        var hearing = new Hearing(loudness > 0, distance, loudness, walls);
+        Observer?.Listened(ear, noise, hearing);
+        return hearing;
     }
 
     /// <summary>

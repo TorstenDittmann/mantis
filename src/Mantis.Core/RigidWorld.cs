@@ -20,6 +20,12 @@ public readonly record struct RigidBodyState(
 {
     /// <summary>False while <see cref="RigidWorld.SetEnabled"/> keeps the body out of the world.</summary>
     public bool Enabled { get; init; } = true;
+
+    /// <summary>Whether the body only reports what enters it. See <see cref="RigidWorld.AddTrigger"/>.</summary>
+    public bool Trigger { get; init; }
+
+    /// <summary>The collision layer, from 0 to 31. See <see cref="RigidWorld.SetLayer"/>.</summary>
+    public int Layer { get; init; }
 }
 
 /// <summary>Work and contact quality of the latest tick.</summary>
@@ -27,11 +33,11 @@ public readonly record struct RigidStepStats(
     int Pairs, int Manifolds, int Points, int Awake, int Sleeping, float MaxPenetration, int DeepPoints);
 
 /// <summary>
-/// A deterministic rigid-body world of spheres, convex hulls and compound bodies. One call to
+/// A deterministic rigid-body world of spheres, capsules, convex hulls, triangle meshes and compound bodies. One call to
 /// <see cref="Step"/> advances one fixed tick in a fixed order with scalar arithmetic, so the same
 /// inputs give bit-identical results on every runtime. Contacts use a soft-step solver with
 /// sub-steps, warm starting and relaxation. Speculative contacts sized to each body's motion
-/// prevent tunneling. Hinges, ball joints, springs, ropes and wheels connect bodies and can break. Touching or connected
+/// prevent tunneling. Hinges, ball joints, springs, ropes, wheels, sliders, welds and motors connect bodies and can break. Touching or connected
 /// bodies sleep together as an island.
 /// </summary>
 public sealed partial class RigidWorld
@@ -97,7 +103,11 @@ public sealed partial class RigidWorld
 
     /// <summary>Add a body. Its center of mass and inertia follow from the shapes and their densities.</summary>
     public int Add(RigidMotion motion, ReadOnlySpan<RigidShape> shapes, Vector3 position, Quaternion? orientation = null,
-        float friction = .6f, float restitution = 0)
+        float friction = .6f, float restitution = 0, int layer = 0) =>
+        Insert(motion, shapes, position, orientation, friction, restitution, layer, false);
+
+    private int Insert(RigidMotion motion, ReadOnlySpan<RigidShape> shapes, Vector3 position, Quaternion? orientation,
+        float friction, float restitution, int layer, bool trigger)
     {
         if (shapes.IsEmpty) throw new ArgumentException("A body needs at least one shape.", nameof(shapes));
         if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
@@ -105,19 +115,24 @@ public sealed partial class RigidWorld
         if (!RigidMath.Finite(rotation) || !(rotation.LengthSquared() > 0)) throw new ArgumentOutOfRangeException(nameof(orientation));
         if (!float.IsFinite(friction) || friction < 0) throw new ArgumentOutOfRangeException(nameof(friction));
         if (!float.IsFinite(restitution) || restitution is < 0 or > 1) throw new ArgumentOutOfRangeException(nameof(restitution));
+        CheckLayer(layer);
+        bool meshed = false;
+        foreach (var shape in shapes) meshed |= shape.Mesh is not null;
+        if (meshed && (motion != RigidMotion.Static || trigger)) throw new ArgumentException("Only a static body can have a triangle mesh.", nameof(shapes));
         rotation = RigidMath.Normalize(rotation);
 
         float mass = 0;
         Vector3 moment = default;
-        foreach (var shape in shapes)
+        // A mesh encloses nothing, so its body weighs nothing.
+        foreach (var shape in meshed ? [] : shapes)
         {
             var (m, c, _) = shape.MassProperties();
             mass += m;
             moment += Scale(c, m);
         }
-        var center = Scale(moment, 1 / mass);
+        var center = meshed ? default : Scale(moment, 1 / mass);
         var inertia = Mat3.Zero;
-        foreach (var shape in shapes)
+        foreach (var shape in meshed ? [] : shapes)
         {
             var (m, c, i) = shape.MassProperties();
             var d = c - center;
@@ -142,7 +157,10 @@ public sealed partial class RigidWorld
             InverseInertia = motion == RigidMotion.Dynamic ? free : Mat3.Zero,
             FreeInverseInertia = free,
             FirstPart = firstPart,
-            PartCount = shapes.Length
+            PartCount = shapes.Length,
+            Layer = layer,
+            Trigger = trigger,
+            Meshed = meshed
         };
         float inner = float.PositiveInfinity, outer = 0;
         int slot = firstPart;
@@ -162,9 +180,14 @@ public sealed partial class RigidWorld
                 _parts.Add(part);
                 slot++;
             }
-            if (shape.Hull is null)
+            if (shape.Mesh is { } mesh)
             {
-                outer = MathF.Max(outer, Length(part.LocalPosition) + shape.Radius);
+                outer = MathF.Max(outer, Length(part.LocalPosition) + Length(Vector3.Max(Vector3.Abs(mesh.Min), Vector3.Abs(mesh.Max))));
+                inner = 0;
+            }
+            else if (shape.Hull is null)
+            {
+                outer = MathF.Max(outer, Length(part.LocalPosition) + shape.HalfLength + shape.Radius);
                 inner = MathF.Min(inner, shape.Radius);
             }
             else
@@ -183,6 +206,7 @@ public sealed partial class RigidWorld
             _removedBodies--;
         }
         else _bodies.Add(body);
+        _treeBuilt = false;
         PoseParts(id);
         return id;
     }
@@ -193,7 +217,7 @@ public sealed partial class RigidWorld
         {
             ref readonly var b = ref Get(id);
             return new(b.Motion, b.Center - Rotate(b.Rotation, b.LocalCenter), b.Rotation, b.Velocity, b.AngularVelocity,
-                b.Center, b.Mass, b.Sleeping && !b.Disabled) { Enabled = !b.Disabled };
+                b.Center, b.Mass, b.Sleeping && !b.Disabled) { Enabled = !b.Disabled, Trigger = b.Trigger, Layer = b.Layer };
         }
     }
 
@@ -299,6 +323,8 @@ public sealed partial class RigidWorld
             if (j.DriveTorque == 0) continue;
             Mix(j.DriveImpulse.X); Mix(j.DriveImpulse.Y); Mix(j.DriveImpulse.Z);
         }
+        // Who is inside a trigger. Worlds without one keep the digests they had before triggers existed.
+        foreach (ulong pair in _inside) hash = (hash ^ pair) * 1099511628211;
         return hash;
     }
 
@@ -312,6 +338,7 @@ public sealed partial class RigidWorld
         int awake = UpdateIslands();
         Solve(seconds);
         Continuous();
+        FindTriggered();
         int sleeping = Sleep(seconds);
         Stats = Stats with { Awake = awake - sleeping, Sleeping = CountSleeping() };
         Tick++;
@@ -337,6 +364,7 @@ public sealed partial class RigidWorld
     {
         ref readonly var b = ref System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_bodies)[id];
         for (int i = b.FirstPart; i < b.FirstPart + b.PartCount; i++) _parts[i].Pose(b.Center, b.Rotation);
+        _treeFits = false;
     }
 
     private bool Moving(in Body b) => b.Motion switch
@@ -373,9 +401,9 @@ public sealed partial class RigidWorld
         for (int i = 0; i < bodies.Length; i++) reach[i] = Reach(bodies[i], seconds) + SpeculativeDistance * .5f;
         var parts = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_parts);
         var minX = Scratch(ref _minX, parts.Length);
-        // Disabled bodies sort past every other box, which ends each scan before it reaches them.
+        // Disabled bodies and triggers sort past every other box, which ends each scan before it reaches them.
         for (int i = 0; i < parts.Length; i++)
-            minX[i] = bodies[parts[i].Body].Disabled ? float.PositiveInfinity : parts[i].Min.X - reach[parts[i].Body];
+            minX[i] = bodies[parts[i].Body].Disabled || bodies[parts[i].Body].Trigger ? float.PositiveInfinity : parts[i].Min.X - reach[parts[i].Body];
         var order = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_order);
         for (int i = 1; i < order.Length; i++)
         {
@@ -426,18 +454,28 @@ public sealed partial class RigidWorld
                 var (partA, partB) = box.Body < next.Body ? (order[i], order[j]) : (order[j], order[i]);
                 RigidPart a = parts[partA], b = parts[partB];
                 if (Linked(a.Body, b.Body)) continue;
+                bool meshed = bodies[a.Body].Meshed && a.Shape.Mesh is not null || bodies[b.Body].Meshed && b.Shape.Mesh is not null;
                 ref readonly var bodyA = ref bodies[a.Body];
                 ref readonly var bodyB = ref bodies[b.Body];
                 pairs++;
-                ulong key = (ulong)(uint)partA << 32 | (uint)partB;
+                ulong key = meshed ? MeshContact(partA, partB) : (ulong)(uint)partA << 32 | (uint)partB;
                 bool active = Moving(bodyA) || Moving(bodyB);
                 if (!active)
                 {
                     // Both rest. Keep their contacts so a wake-up starts from the stored impulses.
-                    if (_previous.TryGetValue(key, out int old)) Carry(old);
+                    if (!_previous.TryGetValue(key, out int old)) continue;
+                    Carry(old);
+                    // A mesh has one manifold for each direction it pushes in.
+                    if (meshed)
+                        while (++old < _previousManifoldCount && _previousManifolds[old].Key == key) Carry(old);
                     continue;
                 }
                 float margin = SpeculativeDistance + Reach(bodyA, seconds) + Reach(bodyB, seconds);
+                if (meshed)
+                {
+                    CollideMesh(key, margin, ref deep, ref penetration);
+                    continue;
+                }
                 int count = RigidCollision.Collide(a, b, margin, found, out var normal);
                 if (count == 0) continue;
                 for (int k = 0; k < count; k++)
@@ -445,7 +483,7 @@ public sealed partial class RigidWorld
                     penetration = MathF.Max(penetration, -found[k].Separation);
                     if (found[k].Separation < -.1f) deep++;
                 }
-                AddManifold(key, a.Body, b.Body, normal, found[..count], a.Shape.Hull is null || b.Shape.Hull is null);
+                AddManifold(key, a.Body, b.Body, normal, found[..count], a.Round || b.Round);
             }
         }
         CollideGround(seconds, ref pairs, ref deep, ref penetration);
@@ -499,7 +537,7 @@ public sealed partial class RigidWorld
             Restitution = MathF.Max(bodyA.Restitution, bodyB.Restitution),
             Rolling = round ? RollingResistance : 0
         };
-        // CollideGround matches its own points.
+        // Terrain and meshes match their own points.
         int old = -1;
         bool matched = key < GroundKey && _previous.TryGetValue(key, out old);
         for (int k = 0; k < found.Length; k++)
@@ -660,6 +698,7 @@ public sealed partial class RigidWorld
         {
             ref var b = ref bodies[i];
             b.DeltaPosition = default;
+            b.StartCenter = b.Center;
             b.StartRotation = b.Rotation;
             b.DeltaRotation = Quaternion.Identity;
             b.Rolling = b.Wheeled = false;
@@ -910,7 +949,7 @@ public sealed partial class RigidWorld
                 }
                 if (other.Min.X > max.X || other.Max.X < min.X || other.Min.Y > max.Y || other.Max.Y < min.Y ||
                     other.Min.Z > max.Z || other.Max.Z < min.Z) continue;
-                if (other.Body == i || o.Disabled || fast[other.Body] && o.Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
+                if (other.Body == i || o.Disabled || o.Trigger || fast[other.Body] && o.Motion == RigidMotion.Dynamic || Linked(i, other.Body)) continue;
                 float travel = Travel(f, moves, start, q0);
                 for (int k = f.FirstPart; k < f.FirstPart + f.PartCount; k++)
                 {
@@ -999,7 +1038,8 @@ public sealed partial class RigidWorld
         public RigidMotion Motion;
         public Vector3 LocalCenter, Center, Velocity, AngularVelocity;
         public Quaternion Rotation;
-        public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
+        // Load is the mass of water inside a hull, on top of Mass.
+        public float Mass, Load, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
         // FreeInverseInertia applies when the body is dynamic, whatever it is now.
         public Mat3 InverseInertia, FreeInverseInertia, WorldInverseInertia;
         public bool Sleeping, Solving, Removed, Disabled, Forced;
@@ -1011,8 +1051,11 @@ public sealed partial class RigidWorld
         // Constant over the next step, then zero.
         public Vector3 Force, Torque;
         public int FirstPart, PartCount;
-        public Vector3 DeltaPosition;
+        public Vector3 DeltaPosition, StartCenter;
         public Quaternion StartRotation, DeltaRotation;
+        public int Layer;
+        // Meshed bodies have at least one triangle mesh.
+        public bool Trigger, Meshed;
         // Terrain is a body without parts. The hash tells a sleeping body when the ground under it changed.
         public Terrain? Terrain;
         public ulong Ground;

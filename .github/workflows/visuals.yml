@@ -296,6 +296,9 @@ jobs:
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
+      - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/flood-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
@@ -341,6 +344,9 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'scenes'
         run: dotnet run tests/debug-smoke.cs
+      - name: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/debug-draw-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         if: matrix.shard == 'motion'
         run: dotnet run tests/pose-smoke.cs
@@ -356,6 +362,9 @@ jobs:
       - name: Build every shape in WebAssembly and roll a ball down a swept gutter
         if: matrix.shard == 'motion'
         run: dotnet run tests/solids-smoke.cs
+      - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/game-feel-web-smoke.cs
       - name: Replay every rigid-body stress scene in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/rigid-stress-web-smoke.cs
@@ -368,6 +377,9 @@ jobs:
       - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
         if: matrix.shard == 'post'
         run: dotnet run tests/crosstown-smoke.cs
+      - name: Compare The Storm's lightning and burning pier on the desktop and in the browser, and its trip in WebAssembly
+        if: matrix.shard == 'weather'
+        run: dotnet run -c Release tests/storm-smoke.cs
       - name: Race Spanbreaker in WebAssembly, crash and fall off the bridge
         if: matrix.shard == 'web'
         run: dotnet run tests/spanbreaker-smoke.cs

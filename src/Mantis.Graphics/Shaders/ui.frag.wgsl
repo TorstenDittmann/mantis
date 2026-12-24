@@ -59,6 +59,11 @@ fn arcCoverage(offset: vec2<f32>, radius: f32, half: f32, shape: vec4<f32>, kind
     return along * clamp(inside / pixel + 0.5, 0.0, 1.0);
 }
 
+fn displayColor(linear: vec3<f32>) -> vec3<f32> {
+    let c = clamp(linear, vec3<f32>(0.0), vec3<f32>(1.0));
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, 12.92 * c, c <= vec3<f32>(0.0031308));
+}
+
 @fragment
 fn main(@builtin(position) pixelCenter: vec4<f32>, @location(0) color: vec4<f32>, @location(1) uv: vec2<f32>, @location(2) local: vec2<f32>,
         @location(3) @interpolate(flat) shape: vec4<f32>, @location(4) @interpolate(flat) extra: vec4<f32>,
@@ -95,6 +100,8 @@ fn main(@builtin(position) pixelCenter: vec4<f32>, @location(0) color: vec4<f32>
         result = glyph;
     } else if (extra.x == -2.0) {
         result = texel * color;
+        // A camera view. Its texture gave linear light.
+        if (extra.y == 1.0) { result = vec4<f32>(displayColor(texel.rgb) * color.rgb, color.a); }
     } else if (extra.x == -20.0) {
         result = vec4<f32>(color.rgb, color.a * clamp(local.x, 0.0, 1.0));
     } else if (extra.x <= -16.0) {

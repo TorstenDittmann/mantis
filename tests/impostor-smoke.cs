@@ -1,6 +1,7 @@
 // Draw leafy trees as meshes and as baked impostors from the same eyes: front lit, back lit, from above, under snow, at
 // night and in the wind with temporal anti-aliasing. Compare their outlines, colors, shadows and motion, on the desktop
-// and in the browser. Then check how much light two sheets reflect and pass on.
+// and in the browser. Then check how much light two sheets reflect and pass on, and that the crowns of a hedge grow into
+// each other rather than cut each other along straight lines.
 // Usage: dotnet run tests/impostor-smoke.cs -- [--out NEW_DIRECTORY]
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -64,6 +65,35 @@ return await Check.Run(async () =>
             static bool Differs((byte R, byte G, byte B) p, (byte R, byte G, byte B) q) =>
                 Math.Abs(p.R - q.R) + Math.Abs(p.G - q.G) + Math.Abs(p.B - q.B) > 24;
         }
+        // Each pixel of the hedge shows a red tree or a blue one. Where crowns grow into each other the colors mix, and flat
+        // cards would show only the nearer tree. Blocks of 24 pixels must mix them like the meshes do.
+        int blocks = 0;
+        double mix = 0;
+        for (int top = 0; top + 24 <= 168; top += 24)
+            for (int left = 0; left + 24 <= 480; left += 24)
+            {
+                var (meshSeen, meshRed) = Reds(shots["mesh"][13], left, top);
+                var (cardSeen, cardRed) = Reds(shots["impostor"][13], left, top);
+                if (Math.Min(meshSeen, cardSeen) <= 300) continue;
+                blocks++;
+                mix += Math.Abs((double)meshRed / meshSeen - (double)cardRed / cardSeen);
+            }
+        Console.WriteLine($"{host} hedge: the share of each tree in {blocks} blocks differs by {mix / blocks:P1}");
+        Check.That(blocks > 40 && mix / blocks < .07, (host, "the crowns cut each other", blocks, mix / blocks));
+        (int Seen, int Red) Reds(Rgb shot, int left, int top)
+        {
+            int seen = 0, red = 0;
+            for (int y = top; y < top + 24; y++)
+                for (int x = left; x < left + 24; x++)
+                {
+                    var p = shot.Pixel(x, y);
+                    if (p == shots["empty"][13].Pixel(x, y) || Math.Abs(p.R - p.B) <= 30) continue;
+                    seen++;
+                    if (p.R > p.B) red++;
+                }
+            return (seen, red);
+        }
+
         var sheets = (Front: shots["mesh"][11], Back: shots["mesh"][12]);
         var full = Light(sheets.Front.Pixel(100, 100));
         var dark = Light(sheets.Back.Pixel(100, 100));

@@ -621,6 +621,8 @@ public sealed class Scene
     /// </summary>
     public DetailStream? Details { get; set; }
     public List<Batch> Batches { get; } = [];
+    /// <summary>Lines and labels to draw over the finished picture, or null. Game.DrawFrame sets it. See docs/debug-drawing.md.</summary>
+    public DebugDraw? DebugDraw { get; set; }
     /// <summary>
     /// Batches that hosts upload with this frame without drawing them, by who asked. ResidentGroups replaces its
     /// own entry each frame until the swap that draws them.

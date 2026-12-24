@@ -324,9 +324,7 @@ public class MeshOcclusionTests(ITestOutputHelper output)
         }
         // Warm both camera paths first, so tiered compilation is not counted.
         Frames();
-        long start = GC.GetAllocatedBytesForCurrentThread();
-        Frames();
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - start);
+        Assert.Equal(0, AllocationTests.Fewest(Frames));
         Assert.Equal(2, occluders.Stats.Tests);
     }
 }

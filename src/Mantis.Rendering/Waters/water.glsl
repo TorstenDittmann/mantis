@@ -20,6 +20,14 @@ void surface(inout Surface s, SurfaceInput i) {
     bool above = dot(face, i.view) > 0.;
     float footprint = dist * .0011 / max(abs(ray.y), .06);
 
+#ifndef MATERIAL_RIVER
+    float swell = max(seaway.w, 0.);
+    // A lake that pours over a lip ends there. See lipCut in waves.glsl.
+    if (lipCut(p.xz)) discard;
+    // Ground hides the water beyond a shore. A lake in the hills has to end there by itself, see WaterBed.Basin.
+    float rest = crest.z - bedHeight(p.xz);
+    if (rest < -.5 - 3. * swell) discard;
+#endif
     vec3 n;
     vec2 small;
     float rough = .045, white, blur = 0., level;
@@ -44,13 +52,13 @@ void surface(inout Surface s, SurfaceInput i) {
     n = seaNormal(sea);
     blur = sea.blur;
     level = crest.z;
-    vec2 wind = seaway.xy * seconds;
-    float strength = clamp(seaway.w * 1.4 + .15, .15, .8);
+    vec2 wind = seaway.w > 0. ? seaway.xy * seconds : vec2(0.);
+    float strength = clamp(swell * 1.4 + .15, .15, .8);
     small = slopeAt(p.xz * .21 + wind * .06) + slopeAt(p.zx * .57 - wind.yx * .11) + .6 * slopeAt(p.xz * 1.63 + wind * .23);
     small *= .16 * strength;
     // Crests turn white where the sideways motion squeezes the surface.
     float squeeze = sea.stretch.x * sea.stretch.z - sea.stretch.y * sea.stretch.y;
-    white = foamAt(p.xz - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, seaway.w * crest.x) * near, seconds);
+    white = foamAt(p.xz - wind * .1, smoothstep(.62, .12, squeeze) * smoothstep(.15, .5, swell * crest.x) * near, seconds);
 #endif
     vec4 rings = rippleAt(p.xz, i.instance);
     small -= rings.xy;
@@ -77,7 +85,7 @@ void surface(inout Surface s, SurfaceInput i) {
 #ifdef MATERIAL_RIVER
         float fall = 1.5;
 #else
-        float fall = finish.x > 0. ? max(level - bedHeight(p.xz), .2) : 50.;
+        float fall = finish.x > 0. ? max(rest, .2) : 50.;
 #endif
         float down = fall / -bounce.y;
         vec3 clear = exp(-(absorb + finish.w) * min(down, 60.));
@@ -110,7 +118,6 @@ void surface(inout Surface s, SurfaceInput i) {
     // Foam at the shore and around whatever stands in the water. Lines run up a beach with the waves.
     float shore = smoothstep(.22, .0, shallow) * .5;
 #ifndef MATERIAL_RIVER
-    float rest = level - bedHeight(p.xz);
     if (finish.x > 0. && seaway.w > 0.) {
         float beach = smoothstep(2.4 * seaway.w + .5, .1, rest);
         float line = sin(6.2831853 * (rest / (seaway.w * 1.6 + .2) + seconds * .16) + 2.5 * noise2(p.xz * .22));
@@ -128,7 +135,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 glow = vec3(0.);
 #ifndef MATERIAL_RIVER
     float behind = pow(max(dot(ray, unitOr(vec3(sun.x, 0., sun.z), vec3(0.))), 0.), 4.);
-    glow = baseFactor.rgb * skyLight[0].rgb * behind * clamp(i.color.z / max(seaway.w * 2., .05), 0., 1.) * 1.6;
+    glow = baseFactor.rgb * skyLight[0].rgb * behind * clamp(i.color.z / max(swell * 2., .05), 0., 1.) * 1.6;
 #endif
     s.emissive = (ground + glow * solid) * (1. - mirror) * (1. - white);
     if (localLights[0].y < 0.) {
@@ -145,7 +152,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The last centimetres thin out, so the waterline has no hard edge.
     s.alpha = smoothstep(0., .06, max(shallow, path * .3));
     // From under water, a ray can leave through one wave and meet the top of the next. Little of that is left far away.
-    if (camera.y < level - seaway.w) s.alpha *= exp(-(absorb.z + finish.w) * dist * 2.);
+    if (camera.y < level - max(seaway.w, 0.)) s.alpha *= exp(-(absorb.z + finish.w) * dist * 2.);
 #ifdef MATERIAL_RIVER
     // A river ends under the sea.
     s.alpha *= smoothstep(-.03, .2, p.y - crest.z);

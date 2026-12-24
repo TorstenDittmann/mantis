@@ -67,7 +67,7 @@ public sealed class ResolveShader
     /// <summary>Read a prepared resolve function. Throws InvalidDataException for a malformed file.</summary>
     public static ResolveShader Load(Stream input)
     {
-        var (name, names, defaults, wgsl, glsl) = PreparedProgram.Read(input, Format, "resolve");
+        var (name, names, defaults, wgsl, glsl, _) = PreparedProgram.Read(input, Format, "resolve");
         try { return new ResolveShader(name, names, defaults, wgsl, glsl); }
         catch (ArgumentException e) { throw new InvalidDataException("Invalid prepared resolve. " + e.Message, e); }
     }

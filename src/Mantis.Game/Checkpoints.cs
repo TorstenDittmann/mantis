@@ -75,6 +75,8 @@ public sealed partial class GameSession
     partial void RestoreCheckpoint(int tick, ref bool restored)
     {
         if (_checkpoints is not { Count: > 0 } entries || Game is not ICheckpointableGame game) return;
+        // Shapes that an earlier tick drew for several ticks come back only by running that tick again.
+        if (Game.DebugDraw != null) return;
         int index = -1;
         for (int i = 0; i < entries.Count; i++)
         {

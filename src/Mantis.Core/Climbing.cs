@@ -127,8 +127,15 @@ public sealed partial class CharacterMotor
     {
         var contact = Traverse(input.Move, solids, platforms, ramps, s.StepHeight,
             input.Jump ? s.JumpSpeed : 0, s.Acceleration, s.Gravity, seconds, terrain);
+        return grab ? Reach(contact, input, solids, platforms, s, seconds, previous) : new TraversalStep(contact, Mode, previous, default);
+    }
+
+    // Take hold of what the last move touched.
+    private TraversalStep Reach(PhysicsContact contact, TraversalInput input, ReadOnlySpan<PhysicsBox> solids,
+        ReadOnlySpan<MovingBox> platforms, ClimbSettings s, float seconds, TraversalEvent previous)
+    {
         var result = new TraversalStep(contact, Mode, previous, default);
-        if (!grab || !input.Grab || !FindGrab(input.Move, solids, platforms, s, seconds,
+        if ( !input.Grab || !FindGrab(input.Move, solids, platforms, s, seconds,
                 out var normal, out int index, out bool moving, out bool ledge))
             return result;
 

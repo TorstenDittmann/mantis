@@ -6,14 +6,15 @@ namespace Mantis.Core;
 public sealed partial class RigidWorld
 {
     // Version 1 had no removed slots and kept each body's motion in the signature. Version 2 had no ball joints,
-    // drives, disabled bodies and ignored pairs. Version 3 had no terrain. Version 4 had no wheels.
+    // drives, disabled bodies and ignored pairs. Version 3 had no terrain. Version 4 had no wheels. Version 5 had no
+    // layers, triggers and motors.
     private const uint FirstSaveMagic = 0x3157524D, SecondSaveMagic = 0x3257524D, ThirdSaveMagic = 0x3357524D, FourthSaveMagic = 0x3457524D,
-        SaveMagic = 0x3557524D; // "MRW1" to "MRW5"
-    private const int SaveVersion = 5;
+        FifthSaveMagic = 0x3557524D, SaveMagic = 0x3657524D; // "MRW1" to "MRW6"
+    private const int SaveVersion = 6;
 
     /// <summary>
     /// Save everything that changes over time: poses, velocities, motion types, removed and disabled bodies, ignored
-    /// pairs, sleep, gravity, the tick, contact impulses and every joint with its definition, drive, load and breakage. Shapes and terrain are not included. The
+    /// pairs, sleep, layers, who is inside each trigger, gravity, the tick, contact impulses and every joint with its definition, drive, load and breakage. Shapes and terrain are not included. The
     /// bytes are identical on every runtime.
     /// </summary>
     public byte[] Save()
@@ -46,6 +47,7 @@ public sealed partial class RigidWorld
             SecondSaveMagic => 2,
             ThirdSaveMagic => 3,
             FourthSaveMagic => 4,
+            FifthSaveMagic => 5,
             SaveMagic => SaveVersion,
             _ => throw new InvalidDataException("This is not a supported rigid-body save.")
         };
@@ -60,6 +62,7 @@ public sealed partial class RigidWorld
             _bodies.RemoveRange(count, _bodies.Count - count);
             _parts.RemoveRange(parts, _parts.Count - parts);
             _grounds.RemoveAll(id => id >= count);
+            _triggers.RemoveAll(id => id >= count);
         }
         var codec = new Codec(null, reader, version);
         Transfer(codec, CollectionsMarshal.AsSpan(_bodies), default, this);
@@ -103,7 +106,11 @@ public sealed partial class RigidWorld
                 codec.Value(shape.Hull?.Vertices.Length ?? 0);
                 if (shape.Hull is not null)
                     foreach (var v in shape.Hull.Vertices) codec.Value(v);
+                // The rest leaves the signatures of older worlds alone.
+                if (shape.HalfLength > 0) codec.Value(shape.HalfLength);
+                if (shape.Mesh is not null) codec.Value(shape.Mesh.Hash);
             }
+            if (b.Trigger) codec.Value(b.Trigger);
         }
         return Hash(stream.GetBuffer().AsSpan(0, (int)stream.Length));
     }
@@ -134,6 +141,8 @@ public sealed partial class RigidWorld
             b.SleepTime = codec.Value(b.SleepTime);
             b.Disabled = codec.Version >= 3 && codec.Value(b.Disabled);
             b.Ground = codec.Version >= 4 ? codec.Value(b.Ground) : 0;
+            // A world that starts from an older save keeps the layers it was built with.
+            if (codec.Version >= 6) b.Layer = codec.Value(b.Layer);
         }
 
         int jointCount = codec.Value(joints.Length);
@@ -189,11 +198,16 @@ public sealed partial class RigidWorld
             j.Damping = codec.Value(j.Damping);
             j.Preload = codec.Value(j.Preload);
             j.MotorSpeed = codec.Value(j.MotorSpeed);
+            if (codec.Version < 6) continue;
+            j.Motor = codec.Value(j.Motor);
+            j.MaxForce = codec.Value(j.MaxForce);
         }
 
         int ignored = codec.Version < 3 ? 0 : codec.Value(world._ignored.Count);
         if (codec.Reading) CollectionsMarshal.SetCount(world._ignored, ignored);
         foreach (ref ulong pair in CollectionsMarshal.AsSpan(world._ignored)) pair = codec.Value(pair);
+
+        world.TransferTriggers(codec);
 
         // The latest contacts supply the next tick's warm start, and resting pairs reuse them whole.
         world._manifoldCount = codec.Value(world._manifoldCount);

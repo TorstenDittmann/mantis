@@ -16,7 +16,7 @@ namespace Mantis.Probe;
 internal static partial class Program
 {
     private const int Nearest = 9728;
-    private const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6, Lit = 7;
+    private const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6, Lit = 7, Picture = 8;
     private static readonly RenderTexture Feed = new(64, 64);
     private static readonly byte[][] Quadrants = [[200, 40, 30], [30, 180, 60], [40, 70, 210], [230, 170, 40]];
     private static readonly Vector3 Source = new(20, 0, 0);
@@ -61,7 +61,7 @@ internal static partial class Program
     private static readonly Batch Monitor = Card(new(-1, 0, 0), 2, new(Feed.Image, MinFilter: Nearest, MagFilter: Nearest));
     private static readonly Batch Subject = Card(Source, 2, Checker);
     private static readonly Batch Diffuse = Card(Source, 2, Checker, .5f);
-    private static readonly Scene[] Scenes = Enumerable.Range(0, 8).Select(Build).ToArray();
+    private static readonly Scene[] Scenes = Enumerable.Range(0, 9).Select(Build).ToArray();
 
     // Grazing sunlight leaves flat cards lit only by emission. The monitor is 64x64 pixels at (32, 16).
     private static Scene Build(int mode)
@@ -74,7 +74,7 @@ internal static partial class Program
                 new(eye, 0), new(sun, 1), default, default)
         };
         if (mode == Empty) return scene;
-        scene.Batches.Add(Monitor);
+        if (mode != Picture) scene.Batches.Add(Monitor);
         scene.Batches.Add(mode == Lit ? Diffuse : Subject);
         var camera = new CameraView(Feed, Look(Source + 8 * Vector3.UnitZ, 2, 2), Source + 8 * Vector3.UnitZ);
         switch (mode)
@@ -88,6 +88,17 @@ internal static partial class Program
                 // Outside the main camera, so only the view's own clusters can list this light.
                 scene.LocalLights = [LocalLight.Point(Source + Vector3.UnitZ, new(6, 0, 0), 3)];
                 scene.Views.Add(camera);
+                break;
+            case Picture:
+                // No material shows the view, only the interface: whole at (104, 16), then the lower right quarter at half
+                // brightness at (8, 60). Tone mapping must leave the picture alone.
+                scene.HdrExposure = 0;
+                scene.Views.Add(camera);
+                var hud = new Hud(192, 96);
+                hud.Begin(2);
+                hud.Image(new(104, 16, 64, 64), Feed);
+                hud.Image(new(8, 60, 32, 32), Feed, new HudRect(32, 32, 32, 32), new(.5f, .5f, .5f, 1));
+                hud.AppendTo(scene);
                 break;
             case Plain:
                 scene.Views.Add(camera);
