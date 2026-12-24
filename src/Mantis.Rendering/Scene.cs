@@ -554,8 +554,8 @@ public sealed class Scene
     /// <summary>
     /// The sun cascades for <paramref name="camera"/>, Lighting and SunShadows. Each map holds still
     /// while its slice stays inside its <see cref="SunShadows.CacheMargin"/>, so culling and both
-    /// hosts see the same maps and static casters stay cached. A new sun direction or new settings
-    /// refit every map. Reuse one Scene across frames to keep maps between them.
+    /// hosts see the same maps and static casters stay cached. A new sun direction, new settings or a view of
+    /// another shape, as when a window or a pane is resized, refit every map. Reuse one Scene across frames to keep maps between them.
     /// </summary>
     internal ReadOnlySpan<ShadowCascade> FitSunCascades(Matrix4x4 camera)
     {
@@ -563,12 +563,21 @@ public sealed class Scene
         var key = (camera, new Vector3(sun.EyeTime.X, sun.EyeTime.Y, sun.EyeTime.Z),
             new Vector3(sun.SunExposure.X, sun.SunExposure.Y, sun.SunExposure.Z), settings);
         if (_fitCount > 0 && _fitKey.Equals(key)) return _fitted.AsSpan(0, _fitCount);
-        bool keep = _fitCount > 0 && _fitKey.Sun == key.Item3 && _fitKey.Settings.Equals(settings);
+        bool keep = _fitCount > 0 && _fitKey.Sun == key.Item3 && _fitKey.Settings.Equals(settings) && SameShape(_fitKey.Camera, camera);
         // Fit reads each previous map before it writes that slot.
         int count = SunCascades.Fit(camera, key.Item2, key.Item3, settings, _fitted,
             keep ? _fitted.AsSpan(0, _fitCount) : default);
         (_fitKey, _fitCount) = (key, count);
         return _fitted.AsSpan(0, count);
+    }
+
+    // Whether two cameras have the same aspect ratio. Turning, moving and zooming leave it as it is, up to rounding.
+    private static bool SameShape(in Matrix4x4 a, in Matrix4x4 b)
+    {
+        float before = Aspect(a), now = Aspect(b);
+        return MathF.Abs(now - before) <= before * 1e-3f;
+
+        static float Aspect(in Matrix4x4 m) => new Vector3(m.M12, m.M22, m.M32).Length() / new Vector3(m.M11, m.M21, m.M31).Length();
     }
 
     // Whether live reflections in use show a box that the camera may not see. Hosts still leave it out of the camera's

@@ -24,14 +24,10 @@ internal sealed class Door
     public int Body;
     /// <summary>From 0, closed, to 1.</summary>
     public float Open, Before, Goal, Speed = .03f, Jolt;
-    public bool Bolted, Broken;
-    /// <summary>The key that opens it, or -1 if it is not locked.</summary>
-    public int Need = -1;
-    public int Health = 3, FellAt;
-    /// <summary>Which way it was knocked down.</summary>
-    public int Fell;
+    /// <summary>How many ticks a man needs to get it open.</summary>
+    public int Jam = 22;
     public bool Front => Name == "front";
-    public bool Blocks => !Broken && Open < .55f;
+    public bool Blocks => Open < .55f;
 
     /// <summary>The hinge at the floor, and the turn of an open leaf.</summary>
     public Vector3 Hinge => Wall.Point(Hole.From, Hole.Bottom);
@@ -54,8 +50,7 @@ internal sealed class Door
                 int way = wall.Low == Zone.Hall ? 1 : wall.High == Zone.Hall ? -1 : hole.Name is "pantry" or "dressing" or "stairhead" ? -1 : 1;
                 if (hole.Name == "front") way = -1;
                 var door = new Door { Name = hole.Name, Wall = wall, Hole = hole, Way = way, Closed = wall.Box(hole.From, hole.To, hole.Bottom, hole.Top, .06f) };
-                door.Open = door.Before = door.Goal = hole.Name is "library" or "service" or "archive" ? .9f : 0;
-                door.Need = hole.Name switch { "bedroom" or "nursery" => 0, "cabinet" or "study" or "stairhead" => 1, _ => -1 };
+                door.Open = door.Before = door.Goal = hole.Name is "library" or "service" or "archive" or "kitchen" or "cabinet" ? .9f : 0;
                 door.Body = world.Add(RigidMotion.Kinematic, [RigidShape.Box(door.Closed.HalfSize)], door.Closed.Center, friction: .5f);
                 world.SetEnabled(door.Body, door.Open < .1f);
                 doors.Add(door);
@@ -72,7 +67,7 @@ internal sealed class Lamp(LampPlan plan)
     /// <summary>What it gives now, from 0 to 1, with its flicker.</summary>
     public float Glow = 1;
     public int Changed = -1000;
-    /// <summary>A gust or something close by makes the flame shrink.</summary>
+    /// <summary>Flames shrink from the creature.</summary>
     public float Fear;
 
     public bool Fixed => Plan.Name is "chandelier" or "fire";
@@ -119,14 +114,6 @@ internal sealed class Item
     }
 }
 
-internal sealed class Key(int number, string title)
-{
-    public readonly int Number = number;
-    public readonly string Title = title;
-    public Vector3 At;
-    public bool Taken;
-}
-
 /// <summary>It hangs over the hall on a rope that ends at the gallery.</summary>
 internal sealed class Chandelier
 {
@@ -161,12 +148,12 @@ internal sealed class Storm
             _delay = 40 + dice.Next(110);
             _length = 240 + dice.Next(150);
             _next = tick + 900 + dice.Next(1500);
-            game.Say("lightning", "sky", game.Eye);
+            game.Say("lightning", "sky", game.Ear);
         }
         int t = tick - _strike;
         // Two or three strokes in half a second.
         Flash = t switch { < 0 => 0, < 5 => 1, < 9 => .25f, < 14 => .9f, < 22 => .3f, < 26 => .7f, < 60 => .5f * (60 - t) / 34, _ => 0 };
-        if (t == _delay) game.Say("thunder", "sky", game.Eye);
+        if (t == _delay) game.Say("thunder", "sky", game.Ear);
         int r = t - _delay;
         Rumble = r < 0 || r > _length ? 0 : MathF.Min(1, r / 12f) * MathF.Min(1, (_length - r) / 90f);
     }
