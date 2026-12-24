@@ -15,7 +15,7 @@ The ship, the containers, the bridge, the tanker, the harbour, the town and the 
 | Bridge | `concrete_wall_006`, `fabric_leather_01`, `worn_planks` |
 | Harbour and island | `concrete_wall_006`, `aerial_grass_rock`, `grey_roof_01` |
 
-`ripples.png`, `foam.png` and `clouds.png` are computed by [water.py](Art/water.py).
+`ripples.png`, `foam.png` and `clouds.png` are computed by [water.py](Art/water.py). `splash-side.png`, `splash-bow.png` and `clumps.png` hold the water that breaks on the ship. [splash.cpp](Art/splash.cpp) computes how it moves, and [splash.py](Art/splash.py) turns that into pictures.
 
 ## Sounds
 
@@ -36,6 +36,11 @@ cd samples/Storm/Art
 pip install bpy numpy pillow scipy
 python3 scans.py SOURCES
 python3 water.py
+g++ -O3 -march=native -ffast-math -fopenmp -o /tmp/splash splash.cpp
+mkdir /tmp/side /tmp/bow
+/tmp/splash side .26 4.6 /tmp/side && python3 splash.py side /tmp/side .26
+/tmp/splash bow .30 4.6 /tmp/bow && python3 splash.py bow /tmp/bow .30
+python3 splash.py clumps
 for name in ship cargo bridge world; do python3 $name.py SOURCES ../Assets/$name.glb; done
 python3 sounds.py CLIPS ../Assets/Sounds
 mantis prepare --project ..

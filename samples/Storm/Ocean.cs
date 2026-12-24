@@ -68,6 +68,10 @@ internal sealed class Ocean
         return new(vertices, [.. indices]) { Shading = material };
     }
 
+    /// <summary>The water that stands in the walkway around the captain. Art/swell.glsl gives it its height.</summary>
+    public void Walkway(Scene scene, float along, float side, in Matrix4x4 ship) => scene.Batches.Add(new(_whole,
+        [new(Matrix4x4.CreateScale(56, 1, 5.2f) * Matrix4x4.CreateTranslation(along - 28, Plan.Deck, side > 0 ? 10.9f : -16.1f) * ship, new(-1, 0, 0, 0))]) { Passes = RenderPass.Color });
+
     public void Append(Scene scene, Vector3 eye, in SeaState sea)
     {
         _globals["sea"] = Sea.Settings(sea);

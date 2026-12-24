@@ -5,7 +5,7 @@ using static System.MathF;
 
 namespace MantisProject;
 
-/// <summary>What lies over the picture: the radio, a compass with the course, the cargo, and what the captain can do here.</summary>
+/// <summary>What lies over the picture: the radio, a plan of the stacks, the cargo, and what the captain can do here.</summary>
 internal sealed class Overlay
 {
     private static readonly Vector4 White = new(.95f, .97f, .98f, 1), Soft = new(.70f, .78f, .82f, 1), Amber = new(1, .72f, .32f, 1), Red = new(1, .27f, .18f, 1), Green = new(.38f, .92f, .60f, 1);
@@ -17,26 +17,25 @@ internal sealed class Overlay
     private static (string Who, string Text) Words(Line line) => line switch
     {
         Line.Island => (Haven, "Petrel, this is North Haven. The hospital has water for two more days. You are the only ship that sailed."),
-        Line.Cargo => (Mate, "376 containers on deck. Water, medicine, generators. Everything they need, if we can keep it on board."),
-        Line.Wheel => (Mate, "She's yours, Captain. Keep her bow into the waves. When they catch us from the side, the lashings break."),
-        Line.FirstWall => (Mate, "Something huge on the radar. That's one single wave. Turn her into it, Captain!"),
-        Line.AfterWall => (Mate, "We're still afloat. I have never seen water stand up like that."),
-        Line.Contacts => (Mate, "Containers in the water ahead. Somebody lost their load. Steer around them, they'll cut the hull open."),
+        Line.Deck => (Mate, "Autopilot has the wheel, Captain. The lashings are working loose out there. Every stack we lose is medicine. Get out on deck!"),
+        Line.Rail => (Mate, "Red on the plan goes over the side first. When I call a wave, grab the rail and don't let go."),
+        Line.FirstWall => (Mate, "Something huge on the radar. That's one single wave! She's turning into it. Hold on to something, Captain!"),
+        Line.AfterWall => (Mate, "We're still afloat. I have never seen water stand up like that. Check the lashings!"),
+        Line.Contacts => (Mate, "Containers in the water ahead. Somebody lost their load. The autopilot is steering around them."),
         Line.Mayday => ("TANKER ARCTURUS", "Mayday, mayday. This is Arcturus. We are on fire and drifting. Stay clear of us. Stay clear!"),
         Line.Blast => (Mate, "Hold on!"),
-        Line.Oil => (Mate, "The oil is burning on the water. Pass them on our port side and keep your distance."),
-        Line.Spouts => (Mate, "Waterspouts. Three of them, right across our course. Find a gap. Up close they tear the stacks apart."),
-        Line.Strike => (Mate, "Lightning in the mast! We've lost power and the rudder is stuck. The breaker is out on deck, port side, sixth bay. Go!"),
-        Line.Rail => (Mate, "I can see the waves from up here. When I call one, grab the rail and don't let go."),
+        Line.Fire => (Mate, "Burning debris on our deck! Put it out before it eats through the lashings."),
+        Line.Spouts => (Mate, "Waterspouts. Three of them, right across our course. They'll tear at the stacks. Keep them tight!"),
+        Line.Strike => (Mate, "Lightning in the mast! No power, no autopilot. The breaker is on deck, port side, sixth bay. Go!"),
         Line.WaveNow => (Mate, "Wave! Hold on!"),
         Line.Blocked => (Mate, "The stacks came down ahead of you. Cross over between the bays to the port side."),
-        Line.Power => (Mate, "Lights! She answers the helm again. Get back up here, Captain."),
-        Line.SecondWall => (Mate, "One more wall of water, bigger than the first. Bow into it, Captain. All the way."),
+        Line.Power => (Mate, "Lights! The autopilot has her again. Good work, Captain."),
+        Line.Short => (Mate, "Something is burning out there. The lightning must have cut a cable. Put it out!"),
+        Line.SecondWall => (Mate, "One more wall of water, bigger than the first. Tighten what you can, and then hold on!"),
         Line.Heads => (Haven, "Petrel, we can see your lights! Red lamp to port, green to starboard. Come in between them."),
         Line.Welcome => (Haven, "You're inside, Petrel. The whole town is down at the quay. Thank you."),
-        Line.Beam => (Mate, "She's rolling too far! Bring the bow into the waves!"),
         Line.Lashings => (Mate, "Containers going over the side! We can't lose many more."),
-        Line.Course => (Mate, "We are far off our course, Captain. North Haven lies due east."),
+        Line.Out => (Mate, "Fire's out. Nice one."),
         _ => ("", "")
     };
 
@@ -66,8 +65,8 @@ internal sealed class Overlay
         float dark = 0;
         if (now.Cut > 0) dark = Math.Clamp(Min((60 - now.Cut) / 24f, now.Cut / 24f), 0, 1);
         if (now.Cut > 24 && now.Cut < 34) dark = 1;
-        if (intro) dark = Max(dark, Max(1 - clock / 70, 1 - now.IntroLeft / 14f));
-        else if (now.Clock < Crossing.Intro + 40 && now.Stage == Stage.Open) dark = Max(dark, 1 - (now.Clock - now.StageAt - Crossing.Intro) / 30f);
+        if (intro) dark = Max(dark, Max(1 - clock / 45, 1 - now.IntroLeft / 12f));
+        else if (now.Clock < Crossing.Intro + 40 && now.Stage == Stage.Open) dark = Max(dark, 1 - (now.Clock - now.StageAt - Crossing.Intro) / 20f);
         if (home) dark = Max(dark, In(clock - now.HomeAt, 120, 180, 24));
         if (lost) dark = Math.Clamp((clock - now.StageAt - 40) / 70, 0, .93f);
         if (dark > 0) _hud.Fill(new(0, 0, w, h), new(0, 0, 0, Math.Clamp(dark, 0, 1)));
@@ -85,16 +84,16 @@ internal sealed class Overlay
         else if (home) Score(game, clock, w, h);
         else if (!intro && now.Cut == 0) Work(scene, game, clock, w, h);
         if (!lost) Radio(now, clock, w, film ? h + 40 : h, !film);
-        if (game.Piloted && !home) Say(w - 40, 34, "AUTOPILOT    X  TAKE OVER", 17, Soft with { W = .8f }, 1, true);
-        else if (intro) Say(w - 40, 34, "SPACE  SKIP", 17, Soft with { W = .7f * In(clock / 60, 1.5f, 99) }, 1, true);
+        if (game.Piloted && !home) Say(w - 40, 34, "DEMO    X  PLAY", 17, Soft with { W = .8f }, 1, true);
+        else if (intro) Say(w - 40, 34, "SPACE  SKIP", 17, Soft with { W = .7f * In(clock / 60, .8f, 99) }, 1, true);
         _hud.AppendTo(scene);
     }
 
     private void Titles(float t, float w, float h)
     {
-        float a = In(t, .9f, 3.6f, .55f);
+        float a = In(t, .5f, 2.7f, .4f);
         Say(w / 2, h * .36f, "THE STORM", 96 + 2.5f * t, White with { W = a }, .5f, true);
-        Say(w / 2, h * .36f + 122, "MV PETREL, RELIEF CARGO FOR NORTH HAVEN", 21, Soft with { W = a * In(t, 1.4f, 9) }, .5f, true);
+        Say(w / 2, h * .36f + 122, "MV PETREL, RELIEF CARGO FOR NORTH HAVEN", 21, Soft with { W = a * In(t, .8f, 9) }, .5f, true);
     }
 
     private void Radio(in Crossing now, float clock, float w, float h, bool shade)
@@ -147,72 +146,83 @@ internal sealed class Overlay
             _hud.Fill(new(84, y + 40, 140, 7), new(0, 0, 0, .5f));
             _hud.Fill(new(84, y + 40, 140 * Math.Clamp(now.Hull / 100, 0, 1), 7), now.Hull > 45 ? White : Red);
         }
-        if (now.Walker.AtHelm && now.Power) Course(game, w);
-        if (!now.Power) Errand(scene, game, clock, w, h);
+        Stacks(game, clock, y + (now.Hull < 99.5f ? 66 : 34));
+        Errand(scene, game, w, h);
         Prompt(game, clock, w, h);
         // The point that the captain looks at.
-        if (!now.Walker.AtHelm) _hud.Ring(new(w / 2, h / 2), 2.2f, 1.6f, White with { W = .5f });
+        _hud.Ring(new(w / 2, h / 2), 2.2f, 1.6f, White with { W = .5f });
     }
 
-    /// <summary>A strip of bearings around the bow, with the course and what comes.</summary>
-    private void Course(ProjectGame game, float w)
+    /// <summary>The ship from above with her bow to the right: how well the stacks are tied, what burns, and where the captain is.</summary>
+    private void Stacks(ProjectGame game, float clock, float top)
     {
         ref readonly var now = ref game.Now;
-        float heading = now.Ship.Heading, middle = w / 2, y = 44, half = 250, scale = half / 1.05f;
-        float At(float bearing) => middle + Sea.Wrap(bearing) * scale;
-        for (int d = 0; d < 360; d += 5)
+        const float Left = 34, Step = 23, Cell = 3.1f, Middle = 23;
+        float beat = .62f + .38f * Sin(clock * .16f), y = top + 8 + Middle;
+        float X(float x) => Left + 4 + (x + 82) / 14.2f * Step;
+        float Y(float z) => y + z / 2.5f * Cell;
+        _hud.Panel(new(26, top, X(103) - 26 + 12, Middle * 2 + 16), new(new(0, .01f, .015f, .46f), Radius: 8));
+        _hud.Polygon([new(X(-82), Y(-15.5f)), new(X(70), Y(-15.5f)), new(X(92), Y(-8)), new(X(102), y), new(X(92), Y(8)), new(X(70), Y(15.5f)), new(X(-82), Y(15.5f))], new(.09f, .12f, .14f, .8f));
+        _hud.Fill(new(X(-76), Y(-14), X(-62) - X(-76), Y(14) - Y(-14)), Soft with { W = .35f });
+        for (int b = 0; b < Plan.Bays; b++)
+            for (int r = 0; r < Plan.Rows; r++)
+            {
+                int up = game.Cargo.Top(b, r);
+                var at = new HudRect(X(Plan.Bay(b)) - Step * .42f, Y(Plan.Row(r)) - Cell * .42f, Step * .84f, Cell * .84f);
+                if (up < 0) { _hud.Fill(at, new(0, 0, 0, .55f)); continue; }
+                float tied = game.Cargo.Lashing[b * Plan.Rows + r];
+                var color = tied > ProjectGame.Slack ? Vector4.Lerp(Amber, Green, Math.Clamp((tied - ProjectGame.Slack) / .2f, 0, 1)) * .8f : Vector4.Lerp(Red, Amber, Math.Clamp((tied - .2f) / .3f, 0, 1));
+                _hud.Fill(at, color with { W = tied < .3f ? beat : .85f });
+            }
+        for (int i = 0; i < Fires.Count; i++)
         {
-            float off = Sea.Wrap(d * PI / 180 - heading);
-            if (Abs(off) > 1.05f) continue;
-            float a = 1 - Pow(Abs(off) / 1.05f, 3), x = At(off);
-            bool big = d % 15 == 0;
-            _hud.Fill(new(x - .8f, y, 1.6f, big ? 9 : 5), White with { W = a * (big ? .8f : .4f) });
-            // The chart counts from north, and the route runs east.
-            if (big) Say(x, y + 11, $"{(d + 90) % 360:000}", 14, Soft with { W = a * .9f }, .5f);
+            ref readonly var fire = ref now.Fires[i];
+            if (fire.Heat <= 0) continue;
+            float x = X(fire.Place.X), z = Y(fire.Place.Z), size = 5 + 3 * fire.Heat;
+            _hud.Polygon([new(x, z - size), new(x + size * .7f, z + size * .6f), new(x - size * .7f, z + size * .6f)], new Vector4(1, .42f, .08f, .7f + .3f * beat));
         }
-        _hud.Polygon([new(middle - 6, y - 12), new(middle + 6, y - 12), new(middle, y - 3)], White);
-        // The way to go: the route some hundred meters ahead, and near the island the harbour mouth.
-        var place = now.Ship.Place;
-        float ahead = place.X + 340;
-        var goal = ahead > 3900 ? new Vector2(Max(Harbour.Gate, place.X + 120), 0) : new Vector2(ahead, Harbour.Route(ahead));
-        float course = Math.Clamp(Sea.Wrap(Sea.Angle(goal.Y - place.Y, goal.X - place.X) - heading), -1.02f, 1.02f), cx = At(course);
-        _hud.Polygon([new(cx, y - 14), new(cx + 7, y - 7), new(cx, y), new(cx - 7, y - 7)], Green);
-        Say(cx, y - 34, ahead > 3900 ? "HARBOUR" : "COURSE", 13, Green, .5f, true);
-        float wall = game.WallBearing;
-        if (float.IsFinite(wall))
-        {
-            float beat = .65f + .35f * Sin(now.Clock * .2f), wx = At(Math.Clamp(wall, -1.02f, 1.02f));
-            _hud.Fill(new(wx - 26, y - 5, 52, 5), Red with { W = beat });
-            Say(wx, y + 30, "BIG WAVE", 17, Red with { W = beat }, .5f, true);
-        }
+        if (!now.Power) _hud.Ring(new(X(Walker.Breaker.X), Y(Walker.Breaker.Z)), 5, 2, Amber with { W = beat });
+        // The captain.
+        float px = X(now.Walker.Feet.X), py = Y(now.Walker.Feet.Z), c = Cos(now.Walker.Yaw), n = Sin(now.Walker.Yaw);
+        _hud.Polygon([new(px + c * 8, py + n * 8), new(px - c * 5 - n * 5, py - n * 5 + c * 5), new(px - c * 2, py - n * 2), new(px - c * 5 + n * 5, py - n * 5 - c * 5)], White);
     }
 
-    /// <summary>In the dark: where to go, marked in the picture.</summary>
-    private void Errand(Scene scene, ProjectGame game, float clock, float w, float h)
+    /// <summary>Where to go next, marked in the picture.</summary>
+    private void Errand(Scene scene, ProjectGame game, float w, float h)
     {
         ref readonly var now = ref game.Now;
-        if (now.Walker.AtHelm) return;
-        bool deck = now.Walker.OnDeck;
         var feet = now.Walker.Feet;
-        Vector3 to = Walker.Breaker + new Vector3(0, 1.4f, 0);
-        string name = "BREAKER";
-        if (!deck) (to, name) = (Walker.WingDoor + new Vector3(0, 1.3f, feet.Z < -2 ? -2 * Walker.WingDoor.Z : 0), "DOOR TO THE DECK");
-        else if (feet.Z > 8)
+        Vector3 to;
+        string name;
+        var color = Amber;
+        if (!now.Walker.OnDeck) (to, name) = (Walker.WingDoor + new Vector3(0, 1.3f, feet.Z < -2 ? -2 * Walker.WingDoor.Z : 0), "OUT ON DECK");
+        else
         {
-            // The walk ahead is closed. The way leads through the gap before it.
-            to = new(Plan.Bay(2) + 7.1f, Plan.Deck + 1.4f, 11.5f);
-            name = "CROSS OVER";
+            var (bay, side, reach) = Pilot.Job(game);
+            if (reach == ProjectGame.Reach.Nothing) return;
+            to = reach switch { ProjectGame.Reach.Breaker => Walker.Breaker + new Vector3(0, 1.4f, 0), ProjectGame.Reach.Fire => new(Plan.Bay(bay) + 2.4f, 11.6f, 13.5f * side), _ => new(Plan.Bay(bay), 12.1f, 13.2f * side) };
+            name = reach switch { ProjectGame.Reach.Breaker => "BREAKER", ProjectGame.Reach.Fire => "FIRE", _ => "LOOSE LASHINGS" };
+            if (reach != ProjectGame.Reach.Lashing || game.Cargo.Weakest(bay, side) < .3f) color = Red;
+            if (game.Within == reach && Vector3.Distance(feet, to) < 6) return;
+            // The other side is reached through the gaps between the bays.
+            if (feet.Z * side < 0)
+            {
+                var way = Pilot.Way(new(feet.X, feet.Z), new(to.X, to.Z), now.StruckAt > 0);
+                (to, name) = (new(way.X, Plan.Deck + 1.5f, way.Y), "CROSS OVER");
+                if (Vector2.Distance(way, new(feet.X, feet.Z)) < 1.2f) return;
+            }
         }
-        else if (Abs(feet.Z) <= 13) to = new(feet.X, Plan.Deck + 1.4f, -13.7f);
-        if (deck && feet.Z is <= 8 and > -13) name = "PORT SIDE";
         var at = Vector4.Transform(new Vector4(now.Ship.World(to), 1), scene.ViewProjection);
-        float distance = Vector3.Distance(feet, to);
-        if (at.W < .5f || distance < 1.8f) return;
-        float x = (at.X / at.W * .5f + .5f) * w, y = (.5f - at.Y / at.W * .5f) * h;
-        x = Math.Clamp(x, 60, w - 60);
-        y = Math.Clamp(y, 90, h - 210);
-        _hud.Polygon([new(x, y - 7), new(x + 7, y), new(x, y + 7), new(x - 7, y)], Amber);
-        Say(x, y - 32, name, 15, Amber, .5f, true);
+        float distance = Vector3.Distance(feet, to), x, y;
+        if (at.W > .3f)
+        {
+            x = Math.Clamp((at.X / at.W * .5f + .5f) * w, 70, w - 70);
+            y = Math.Clamp((.5f - at.Y / at.W * .5f) * h, 150, h - 210);
+        }
+        // What lies behind the captain shows at the edge.
+        else (x, y) = (at.X > 0 ? w - 70 : 70, h * .5f);
+        _hud.Polygon([new(x, y - 7), new(x + 7, y), new(x, y + 7), new(x - 7, y)], color);
+        Say(x, y - 32, name, 15, color, .5f, true);
         Say(x, y + 10, $"{distance:0} M", 15, Soft, .5f, true);
     }
 
@@ -220,48 +230,41 @@ internal sealed class Overlay
     {
         ref readonly var now = ref game.Now;
         float y = h * .63f;
-        void Key(string key, string text, Vector4 color, float at, float high = 48)
+        void Key(string key, string text, Vector4 color, float at, float done = -1)
         {
             float wide = 22 + key.Length * 11;
             float all = wide + 12 + TextWidth(text, 21), x = w / 2 - all / 2;
-            _hud.Panel(new(x - 16, at - 9, all + 32, high), new(new(0, .01f, .015f, .50f), Radius: 8));
+            _hud.Panel(new(x - 16, at - 9, all + 32, done < 0 ? 48 : 66), new(new(0, .01f, .015f, .50f), Radius: 8));
             _hud.Panel(new(x, at, wide, 30), new(new(.02f, .03f, .035f, .72f), color, 1.5f, 5));
             Say(x + wide / 2, at + 3, key, 20, color, .5f, true);
             Say(x + wide + 12, at + 2, text, 21, White, 0, true);
+            if (done < 0) return;
+            _hud.Fill(new(w / 2 - 110, at + 42, 220, 5), new(0, 0, 0, .5f));
+            _hud.Fill(new(w / 2 - 110, at + 42, 220 * Math.Clamp(done, 0, 1), 5), color);
         }
-        if (now.Walker.OnDeck && game.WaveIn is < 3.4f and > -1.2f && now.Walker.Down <= 0 && !now.Power)
+        if (now.Walker.OnDeck && game.WaveIn is < 3.4f and > -1.2f && now.Walker.Down <= 0)
         {
-            // It comes. The ring closes as the wave gets near.
+            // It comes. The bar gets shorter as the wave gets near.
             float left = Math.Clamp(game.WaveIn / 3.4f, 0, 1);
             var color = now.Walker.Holding ? Green : Red;
             Say(w / 2, h * .30f, now.Walker.Holding ? "HOLD ON" : "WAVE", 46, color, .5f, true);
-            _hud.Fill(new(w / 2 - 110, h * .30f + 62, 220 * left, 5), color);
+            _hud.Fill(new(w / 2 - 110 * left, h * .30f + 62, 220 * left, 5), color);
             if (!now.Walker.Holding) Key("SPACE", "HOLD THE RAIL", Red, h * .30f + 78);
             return;
         }
         switch (game.Within)
         {
-            case ProjectGame.Reach.Leave: Key("E", "LEAVE THE WHEEL", Amber, y); return;
-            case ProjectGame.Reach.Wheel: Key("E", "TAKE THE WHEEL", Amber, y); return;
             case ProjectGame.Reach.GoOut: Key("E", "GO OUT ON DECK", Amber, y); return;
             case ProjectGame.Reach.GoIn: Key("E", "GO INSIDE", Amber, y); return;
-            case ProjectGame.Reach.Breaker:
-                Key("E", "HOLD TO CLOSE THE BREAKER", Amber, y, 66);
-                _hud.Fill(new(w / 2 - 110, y + 42, 220, 5), new(0, 0, 0, .5f));
-                _hud.Fill(new(w / 2 - 110, y + 42, 220 * Math.Clamp(now.Breaker / 1.4f, 0, 1), 5), Amber);
-                return;
+            case ProjectGame.Reach.Breaker: Key("E", "HOLD TO CLOSE THE BREAKER", Amber, y, now.Breaker / ProjectGame.Close); return;
+            case ProjectGame.Reach.Lashing: Key("E", "HOLD TO TIGHTEN THE LASHINGS", Amber, y, now.Winch / ProjectGame.Pull); return;
+            case ProjectGame.Reach.Fire: Key("E", "HOLD TO PUT OUT THE FIRE", Red, y, 1 - now.Fires[game.Burning].Heat); return;
         }
         // The controls, once.
         float since = clock / 60 - Crossing.Intro / 60f;
-        if (now.Stage == Stage.Open && now.Walker.AtHelm && !game.Piloted && since is > .5f and < 13)
-        {
-            Hints(w / 2, h * .66f, In(since, .5f, 13), ("A D", "WHEEL"), ("W S", "ENGINE"), ("MOUSE", "LOOK"), ("X", "AUTOPILOT"));
-        }
-        if (now.Walker.OnDeck && !now.Power && (clock - now.StageAt) / 60 < 40 && now.Waves == 0)
-            Hints(w / 2, h * .66f, 1, ("W A S D", "WALK"), ("SHIFT", "RUN"), ("SPACE", "HOLD THE RAIL"));
-        // The first mate points at the wave until the bow does.
-        float wall = game.WallBearing;
-        if (now.Walker.AtHelm && !game.Piloted && float.IsFinite(wall) && Abs(wall) > .16f) Key(wall > 0 ? "D" : "A", "TURN INTO THE WAVE", Red, h * .30f);
+        if (game.Piloted || now.Stage != Stage.Open) return;
+        if (!now.Walker.OnDeck && since > .4f) Hints(w / 2, h * .66f, In(since, .4f, 99), ("W A S D", "WALK"), ("MOUSE", "LOOK"), ("SHIFT", "RUN"), ("E", "USE"));
+        else if (now.Walker.OnDeck && now.Waves == 0) Hints(w / 2, h * .66f, 1, ("E", "TIGHTEN LASHINGS"), ("SPACE", "HOLD THE RAIL"), ("SHIFT", "RUN"));
     }
 
     /// <summary>A row of keys and what they do.</summary>
@@ -313,8 +316,9 @@ internal sealed class Overlay
         }
         Row(0, "TIME AT SEA", $"{now.HomeAt / 3600}:{now.HomeAt / 60 % 60:00}");
         Row(1, "HULL", $"{Max(now.Hull, 0):0}%");
-        Row(2, "SWEPT OFF YOUR FEET", now.Falls == 0 ? "never" : now.Falls == 1 ? "once" : $"{now.Falls} times");
-        if (!game.Piloted) Say(x, y + 264, "R   SAIL AGAIN", 18, Amber with { W = b }, 0, true);
+        Row(2, "LASHINGS TIGHTENED", $"{now.Fastened}");
+        Row(3, "SWEPT OFF YOUR FEET", now.Swept == 0 ? "never" : now.Swept == 1 ? "once" : $"{now.Swept} times");
+        if (!game.Piloted) Say(x, y + 291, "R   SAIL AGAIN", 18, Amber with { W = b }, 0, true);
     }
 
     private void Loss(in Crossing now, float clock, float w, float h)
@@ -322,12 +326,12 @@ internal sealed class Overlay
         float a = Math.Clamp((clock - now.StageAt - 80) / 40, 0, 1);
         var (title, why) = now.Ending switch
         {
-            Ending.Capsized => ("CAPSIZED", "The waves caught her from the side. Keep the bow into them."),
+            Ending.Capsized => ("CAPSIZED", "The waves caught her from the side. Without power nobody holds her bow into them."),
             Ending.Aground => ("WRECKED", "The Petrel ran into something harder than herself."),
             Ending.Overboard => ("LOST AT SEA", "The deck belongs to the waves. Hold the rail before they arrive."),
-            Ending.Empty => ("NOTHING LEFT", "The last container is in the sea. Keep the bow into the waves."),
-            Ending.Astray => ("OFF COURSE", "The island is still waiting. Follow the green mark on the compass."),
-            _ => ("SUNK", "Too many holes in the hull. Steer clear of floating containers and burning oil.")
+            Ending.Empty => ("NOTHING LEFT", "The last container is in the sea. Tighten the lashings that show red on the plan."),
+            Ending.Astray => ("OFF COURSE", "The island is still waiting. Close the breaker, so that the autopilot can steer."),
+            _ => ("SUNK", "Too many holes in the hull.")
         };
         Say(w / 2, h * .36f, title, 84, White with { W = a }, .5f, true);
         Say(w / 2, h * .36f + 108, why, 25, Soft with { W = a }, .5f);

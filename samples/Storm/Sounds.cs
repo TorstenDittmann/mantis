@@ -81,7 +81,10 @@ public sealed partial class ProjectGame
             case "wall": return new(Clips.Pick("warning"), now.Ship.World(new(-68, 40, 0)), .40f, 90, 600) { Priority = 9, LowPass = Outside ? 0 : 1500 };
             case "radio": return new(Any("squelch"), null, .22f, Group: AudioGroup.Dialogue) { Priority = 9 };
             case "door": return new(Clips.Pick("door"), null, .8f) { Priority = 7 };
-            case "took" or "left": return new(Any("floor"), null, .5f, Pitch: .85f);
+            case "winch": return new(Any("clank"), null, .42f, Pitch: 1.05f + .3f * Clamp01(now.Winch / Pull)) { Priority = 5 };
+            case "fast": return new(Any("bang"), null, .34f, Pitch: 1.35f) { Priority = 6 };
+            case "ignite": return new(Any("bang"), Now.Ship.World(new(Plan.Bay(int.Parse(item.ObjectId!.AsSpan(4)) - 1), 13, 13 * Side)), .75f, 40, 300, Pitch: .75f) { Priority = 6, LowPass = dull };
+            case "hit": return new(Any("bang"), null, .8f, Pitch: .8f) { Priority = 9 };
             case "step": return new(Any(item.ObjectId == "deck" ? "deck" : "floor"), null, item.ObjectId == "deck" ? .40f : .30f, Pitch: .9f + .2f * Plan.Chance((int)(now.Walker.Stride * 2), 7));
             case "power": return new(Clips.Pick("power"), null, .9f) { Priority = 9 };
             case "home": return new(Clips.Pick("horn"), now.Ship.World(new(-68, 36, 0)), .5f, 120, 900) { Priority = 9 };
@@ -152,7 +155,7 @@ public sealed partial class ProjectGame
             Bed("beeps", outside ? .06f : .8f, 1, outside ? 900 : 0);
             if (!outside && now.Clock < now.StruckAt + 60 * 20) Bed("alarm", .5f);
         }
-        else if (float.IsFinite(WallBearing) && now.Walker.AtHelm) Bed("alarm", .32f);
+        else if (float.IsFinite(WallBearing) && !now.Walker.OnDeck && now.IntroLeft <= 0) Bed("alarm", .32f);
 
         // Walls of water roar before they arrive.
         float roar = 0, dread = 0;
@@ -167,6 +170,10 @@ public sealed partial class ProjectGame
         Bed("roar", roar * roar * (outside ? .9f : .7f), .9f, outside ? 0 : 900, "wall");
         if (x is > 600 and < 2500)
             loops.Add("fire", new(Clips.Pick("fire"), new Vector3(Tanker.Place.X, 14, Tanker.Place.Y), .9f * under, 130, 900, AudioGroup.Ambience) { LowPass = outside ? 0 : 1200 });
+        for (int i = 0; i < Fires.Count; i++)
+            if (now.Fires[i].Heat > 0) loops.Add($"deck fire {i}", new(Clips.Pick("fire"), now.Ship.World(now.Fires[i].Place), (.45f + .5f * now.Fires[i].Heat) * under, 7, 70, AudioGroup.Ambience, 1.1f) { LowPass = outside ? 0 : 1200, StartOffset = 3 * i });
+        // The jet of the extinguisher.
+        if (now.Spraying) loops.Add("jet", new(Clips.Pick("rain"), null, .62f, Group: AudioGroup.Ambience, Pitch: 1.6f));
         if (now.Stage == Stage.Spouts)
         {
             float near = 9999;

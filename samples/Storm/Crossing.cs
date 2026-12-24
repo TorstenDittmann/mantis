@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace MantisProject;
 
@@ -10,13 +11,29 @@ public enum Ending : byte { None, Sunk, Capsized, Aground, Overboard, Empty, Ast
 /// <summary>What somebody says over the radio, and the marks that make sure it is said once.</summary>
 public enum Line : byte
 {
-    None, Island, Cargo, Wheel, FirstWall, AfterWall, Contacts, Mayday, Blast, Oil, Spouts, Strike, Rail, WaveNow, Blocked, Power, SecondWall, Heads, Welcome, Beam, Lashings, Course
+    None, Island, Deck, Rail, FirstWall, AfterWall, Contacts, Mayday, Blast, Fire, Spouts, Strike, WaveNow, Blocked, Power, Short, SecondWall, Heads, Welcome, Lashings, Out
+}
+
+/// <summary>Something that burns beside the walk: the bay, the side of the ship and how hot it is. A heat of 1 costs containers.</summary>
+public struct Fire
+{
+    public int Bay, Side, At;
+    public float Heat;
+    /// <summary>The place of the flames, in the ship's meters.</summary>
+    public readonly Vector3 Place => new(Plan.Bay(Bay) + 2.4f, Plan.Deck + .15f, 13.5f * Side);
+}
+
+[InlineArray(Fires.Count)]
+public struct Fires
+{
+    public const int Count = 3;
+    private Fire _first;
 }
 
 /// <summary>Everything that changes during the crossing except the containers. A copy is a checkpoint.</summary>
 public struct Crossing
 {
-    public const int Intro = 660;
+    public const int Intro = 300;
     public int Clock, StageAt, IntroLeft;
     public Stage Stage;
     public Ending Ending;
@@ -26,12 +43,18 @@ public struct Crossing
     /// <summary>Clock when each wall was sighted, 0 for none.</summary>
     public int FirstAt, SecondAt;
     public float Hull;
-    /// <summary>Order on the engine lever and the wheel.</summary>
-    public float Lever, Wheel;
+    /// <summary>What the autopilot asks for: the engine lever, the wheel and the heading.</summary>
+    public float Lever, Wheel, Course;
     /// <summary>0 in the dark, 1 with light.</summary>
     public bool Power;
     /// <summary>Seconds that the breaker has been held.</summary>
     public float Breaker;
+    /// <summary>Seconds that the captain has pulled at the lashings here, and how many were made fast so far.</summary>
+    public float Winch;
+    public int Fastened;
+    public Fires Fires;
+    /// <summary>The captain empties the extinguisher right now.</summary>
+    public bool Spraying;
     /// <summary>Clock of the lightning in the mast, the return of the power, the blast, its arrival at the ship and the end of the way. 0 for not yet.</summary>
     public int StruckAt, PowerAt, BlastAt, ShockAt, HomeAt;
     /// <summary>Water on the windows or in the captain's eyes, 0 to 1.</summary>
@@ -45,7 +68,8 @@ public struct Crossing
     public bool Green;
     /// <summary>Clock when a wave last broke over the rail beside the captain.</summary>
     public int RailAt;
-    public int Falls, Waves, NextWave;
+    /// <summary>Falls since the last checkpoint and in all, waves over the rail, and the clock of the next one.</summary>
+    public int Falls, Swept, Waves, NextWave;
     /// <summary>Ticks until a black cut is over. The captain moves at its middle.</summary>
     public int Cut;
     public CutTo To;
@@ -62,11 +86,11 @@ public struct Crossing
     public float Drift;
 }
 
-public enum MarkKind : byte { Slam, Front, Side, Splash, Snap, Bang, Hull, Rail, Blast }
+public enum MarkKind : byte { Slam, Side, Splash, Snap, Bang, Hull, Rail, Blast }
 /// <summary>Something that the view shows with particles, and the clock when it happened.</summary>
 public readonly record struct Mark(int Id, int Clock, MarkKind Kind, Vector3 At, Vector3 Way, float Size);
 
-public enum CutTo : byte { None, Deck, Bridge, Helm }
+public enum CutTo : byte { None, Deck, Bridge }
 
 /// <summary>The burning tanker and its oil.</summary>
 public static class Tanker

@@ -15,7 +15,7 @@ public struct Box
     public int Body;
     public Vector3 At, Speed;
     public Quaternion Turn;
-    /// <summary>Seconds since it broke loose or fell into the water.</summary>
+    /// <summary>Seconds since it broke loose or fell into the water. Its speed is that on deck, and later that on the map.</summary>
     public float Age;
     /// <summary>The ship has already hit it.</summary>
     public bool Struck;
@@ -62,7 +62,14 @@ public sealed class Cargo
     public void Load()
     {
         Array.Clear(Boxes);
-        Array.Fill(Lashing, 1);
+        // The storm has worked on the lashings since the last port.
+        for (int i = 0; i < Lashing.Length; i++)
+        {
+            int bay = i / Plan.Rows, side = i % Plan.Rows * 2 / Plan.Rows;
+            // A few of them, first close to the door and then farther ahead, need a hand right away.
+            bool slack = (bay, side) is (0, 1) or (1, 1) or (3, 1) or (4, 0) or (6, 0) or (2, 0);
+            Lashing[i] = (slack ? .34f : .64f) + (slack ? .22f : .36f) * Plan.Chance(i, 72);
+        }
         Loaded = 0;
         for (int b = 0; b < Plan.Bays; b++)
             for (int r = 0; r < Plan.Rows; r++)
@@ -135,7 +142,28 @@ public sealed class Cargo
         Float(ship, pose, sea);
     }
 
-    private int Top(int bay, int row)
+    /// <summary>The weakest lashing that the walk on one side of a bay reaches, or 1 where nothing is left to hold.</summary>
+    public float Weakest(int bay, int side)
+    {
+        float least = 1;
+        for (int r = 0; r < Plan.Rows / 2; r++)
+            if (Top(bay, side < 0 ? r : Plan.Rows - 1 - r) >= 0) least = MathF.Min(least, Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)]);
+        return least;
+    }
+
+    /// <summary>Somebody makes the lashings on one side of a bay fast again.</summary>
+    public void Fasten(int bay, int side)
+    {
+        for (int r = 0; r < Plan.Rows / 2; r++) Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)] = 1;
+    }
+
+    /// <summary>Fire eats the lashings of the outer stacks.</summary>
+    public void Burn(int bay, int side)
+    {
+        for (int r = 0; r < 2; r++) Lashing[bay * Plan.Rows + (side < 0 ? r : Plan.Rows - 1 - r)] = 0;
+    }
+
+    public int Top(int bay, int row)
     {
         for (int t = Plan.Tiers - 1; t >= 0; t--)
             if (Boxes[Slot(bay, row, t)].Hold == Hold.Stowed) return t;
@@ -188,7 +216,10 @@ public sealed class Cargo
             box.Turn = body.Orientation;
             var jolt = body.Velocity - _before[i];
             if (jolt.LengthSquared() > 7 && box.Age > .1f) Blows.Add(new(ship.World(box.At), Math.Clamp(jolt.Length() / 9, .2f, 1), BlowKind.Bang));
-            _before[i] = body.Velocity;
+            _before[i] = box.Speed = body.Velocity;
+            // The sea takes what has come to rest on the walk.
+            if (box.Age > 4 && body.Velocity.LengthSquared() < 1 && (int)(box.Age / 1.5f) != (int)((box.Age - Step) / 1.5f))
+                _world.SetVelocity(box.Body, new(0, 2.4f, MathF.Sign(box.At.Z) * 4.5f), new(MathF.Sign(box.At.Z) * .8f, 0, 0));
             var at = ship.World(box.At);
             bool outside = MathF.Abs(box.At.Z) > Plan.Half + .3f || box.At.X is < Plan.Stern or > Plan.Stem;
             if (outside && at.Y < Sea.Height(new(at.X, at.Z), sea) + .6f || box.At.Y < -30)

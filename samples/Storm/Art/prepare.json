@@ -179,9 +179,24 @@
         "billows": "3d"
       }
     },
-    "spray": {
+    "splash": {
+      "source": "spray.glsl",
+      "vertex": "spray.glsl",
+      "lighting": "unlit",
+      "defines": [
+        "SPLASH"
+      ],
+      "textures": {
+        "paths": "2d",
+        "clumps": "2d"
+      }
+    },
+    "veil": {
       "source": "spray.glsl",
       "lighting": "unlit",
+      "defines": [
+        "VEIL"
+      ],
       "textures": {
         "billows": "3d"
       }

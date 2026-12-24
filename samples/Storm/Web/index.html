@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#05090c">
   <title>The Storm</title>
-  <meta name="description" content="Bring a container ship through a hurricane at night.">
+  <meta name="description" content="Keep 376 containers on a ship that sails through a hurricane at night.">
   <meta property="og:title" content="The Storm">
-  <meta property="og:description" content="Bring a container ship through a hurricane at night.">
+  <meta property="og:description" content="Keep 376 containers on a ship that sails through a hurricane at night.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230b141b'/%3E%3Cpath fill='%23e9f1f5' d='M18 3 8 17h7l-2 9L24 12h-7z'/%3E%3Cpath fill='none' stroke='%233f7f95' stroke-width='2.4' d='M2 27q4-4 7 0t7 0 7 0 7 0'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="./style.css">
@@ -28,11 +28,10 @@
     <div class="board">
       <button id="start">Set sail</button>
       <dl>
-        <div><dt>A D</dt><dd>Wheel</dd></div>
-        <div><dt>W S</dt><dd>Engine</dd></div>
-        <div><dt>E</dt><dd>Use</dd></div>
+        <div><dt>W A S D</dt><dd>Walk</dd></div>
+        <div><dt>Shift</dt><dd>Run</dd></div>
+        <div><dt>E</dt><dd>Hold to work</dd></div>
         <div><dt>Space</dt><dd>Hold the rail</dd></div>
-        <div><dt>X</dt><dd>Autopilot</dd></div>
       </dl>
     </div>
     <div class="touch">
@@ -42,10 +41,10 @@
       <button data-input="east" aria-label="Right"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
     </div>
     <div class="touch act">
-      <button data-command="Use">Pilot</button>
       <button data-command="Reload">Again</button>
-      <button data-command="Interact">Use</button>
-      <button data-command="Jump">Hold</button>
+      <button data-command="Sprint">Run</button>
+      <button data-command="Interact">Work</button>
+      <button data-command="Jump">Rail</button>
     </div>
   </main>
   <svg hidden>
@@ -53,17 +52,6 @@
     <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
     <symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
   </svg>
-  <!-- The engine's page script expects its own controls. They stay out of sight. -->
-  <div hidden>
-    <header><h1></h1><button id="keys"></button><div class="views"><button id="flat"></button><button id="depth"></button></div></header>
-    <div class="camera"><button id="left"></button><button id="right"></button></div>
-    <footer>
-      <span id="action"></span><span id="orbit-hint"></span><span id="jump-key"></span><span id="interact-key"></span><span id="check"></span>
-      <button data-input="use"></button><button id="restart"></button><button id="play"><svg><use/></svg></button><button id="step"></button>
-      <output id="mode"></output><input type="range" id="seek"><span id="tick"></span><button id="switch"><svg><use/></svg><span></span></button>
-    </footer>
-    <dialog id="bindings"><div id="binding-players"></div><button id="keyboard"></button><button id="controller-tab"></button><div id="binding-list"></div><span id="binding-message"></span><button id="swap"></button><button id="cancel-swap"></button><button id="reset-bindings"></button></dialog>
-  </div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>

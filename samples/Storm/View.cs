@@ -129,16 +129,17 @@ internal sealed class View
 
         var lamps = new List<LocalLight>();
         _ocean.Append(scene, camera.Eye, sea);
+        if (globals["wash"].Z > .03f) _ocean.Walkway(scene, globals["wash"].X, globals["wash"].Y, at);
         DrawShip(scene, at, t, now.Power);
         DrawCargo(scene, game, at);
         Lamps(lamps, game, at, t, grid, camera, forward);
         if (search > .01f) lamps.Add(LocalLight.Spot(beam, new Vector3(1, .97f, .90f) * (45000 * search), 900, beamway, .02f, .055f, shadows: false) with { Scatter = 0 });
         _around.Append(scene, lamps, game, at, sea, camera.Eye, t);
         if (inside || now.IntroLeft > 0) Room(scene, lamps, game, at, mood, t, grid, blend);
-        _effects.Append(scene, lamps, game, camera.Eye, forward, inside, bolts, sea, t);
+        _effects.Append(scene, lamps, game, at, camera.Eye, forward, inside, bolts, sea, t);
         Vector3 rain = new Vector3(-17 * mood.Wind, -9, 3) - new Vector3(now.Ship.Way.X, 0, now.Ship.Way.Y) * now.Ship.Ahead;
         Pane(scene, _air, camera, .3f, aspect, new(rain, inside ? .55f * mood.Rain : 0), new(.34f * grid, Min(flash, 2) * .10f, 0, 0));
-        if (now.Walker.OnDeck && now.IntroLeft <= 0) Pane(scene, _eyes, camera, .128f, aspect, new(.5f * mood.Rain, 0, Splash(now, clock, out float age), 0), new(.10f, .13f, .14f, 100 + age));
+        if (now.Walker.OnDeck && now.IntroLeft <= 0) Pane(scene, _eyes, camera, .128f, aspect, new(.5f * mood.Rain, 0, Splash(now, clock, out float age), 0), new(.10f, .13f, .14f, 100 + age * 1.7f));
         scene.LocalLights = [.. lamps];
         scene.SortTransparent(camera.Eye);
         _overlay.Draw(scene, game, aspect, blend);
@@ -156,7 +157,7 @@ internal sealed class View
     private static int Shot(ProjectGame game)
     {
         ref readonly var now = ref game.Now;
-        if (now.IntroLeft > 0) return 1 + (Crossing.Intro - now.IntroLeft) / 220;
+        if (now.IntroLeft > 0) return Crossing.Intro - now.IntroLeft < 165 ? 1 : 2;
         if (now.Stage == Stage.Home && now.Clock > now.HomeAt + 150) return 20 + (now.Clock - now.HomeAt - 150) / 480;
         return now.Walker.OnDeck ? 11 : 10;
     }
@@ -173,15 +174,9 @@ internal sealed class View
         if (now.IntroLeft > 0)
         {
             float s = (Crossing.Intro - now.IntroLeft + blend) / 60;
-            if (s < 3.67f)
-                return new(Dry(p - ahead * (250 - 9 * s) + side * (95 - 6 * s) + new Vector3(0, 52, 0)), p + ahead * 60 + new Vector3(0, 6, 0), .80f, .03f);
-            if (s < 7.33f)
-            {
-                float k = Sea.Smooth(0, 3.67f, s - 3.67f);
-                return new(Vector3.Transform(Vector3.Lerp(new(40, 34, 14), new(-44, 30.6f, .5f), k), at), Vector3.Transform(new Vector3(-66, 29.6f, 0), at), .85f, 0);
-            }
+            if (s < 2.75f) return new(Dry(p - ahead * (215 - 10 * s) + side * (92 - 7 * s) + new Vector3(0, 46, 0)), p + ahead * 60 + new Vector3(0, 8, 0), .80f, .03f);
             // Close to the bow when it falls into the next wave.
-            return new(Dry(p with { Y = 0 } + ahead * (166 - 7 * (s - 7.33f)) + side * 66 + new Vector3(0, 25, 0), 7), p with { Y = 0 } + ahead * 78 + new Vector3(0, 13, 0), .80f, -.04f);
+            return new(Dry(p with { Y = 0 } + ahead * (150 - 7 * (s - 2.75f)) + side * 62 + new Vector3(0, 24, 0), 7), p with { Y = 0 } + ahead * 74 + new Vector3(0, 14, 0), .84f, -.04f);
         }
         if (now.Stage == Stage.Home && now.Clock > now.HomeAt + 150)
         {
@@ -193,7 +188,7 @@ internal sealed class View
 
         var walker = now.Walker;
         var before = game.Before.Walker;
-        bool jumped = before.OnDeck != walker.OnDeck || before.AtHelm != walker.AtHelm;
+        bool jumped = before.OnDeck != walker.OnDeck;
         var eye = jumped ? walker.Eye : Vector3.Lerp(before.Eye, walker.Eye, blend);
         float yaw = walker.Yaw, pitch = walker.Pitch, stride = walker.Stride, down = walker.Down;
         if (!jumped)
@@ -203,8 +198,7 @@ internal sealed class View
         }
         // Steps rock the head a little.
         stride *= 4.1f;
-        if (!walker.AtHelm) eye += new Vector3(0, .028f * Sin(stride * 2), .018f * Sin(stride) * Cos(yaw));
-        if (walker.AtHelm) eye += new Vector3(.10f, .16f, 0);
+        eye += new Vector3(0, .028f * Sin(stride * 2), .018f * Sin(stride) * Cos(yaw));
         eye += Vector3.Lerp(game.Before.Unrest.Sway, now.Unrest.Sway, blend);
         float shake = float.Lerp(game.Before.Shake, now.Shake, blend);
         shake *= shake;
@@ -212,12 +206,14 @@ internal sealed class View
         pitch += shake * .040f * (Sin(t * 53 + 2) + .6f * Sin(t * 83));
         Vector3 to = new(Cos(pitch) * Cos(yaw), Sin(pitch), Cos(pitch) * Sin(yaw));
         var forward = Vector3.TransformNormal(to, at);
+        // Every pull at the lashings goes through the body.
+        if (now.Winch > 0) forward = Vector3.Normalize(forward - new Vector3(0, .035f * Pow(Abs(Sin(now.Winch * 4 * PI)), 3), 0));
         // The body takes up part of the roll.
         var up = Vector3.Normalize(Vector3.Lerp(Vector3.TransformNormal(Vector3.UnitY, at), Vector3.UnitY, .15f));
         var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
         float roll = Asin(Math.Clamp(Vector3.Dot(right, up), -1, 1)) + down * .22f + shake * .03f * Sin(t * 61);
         var place = Vector3.Transform(eye, at);
-        return new(place, place + forward, walker.AtHelm ? .98f : 1.2f, roll);
+        return new(place, place + forward, 1.2f, roll);
     }
 
     // The ship
@@ -309,10 +305,10 @@ internal sealed class View
             lamps.Add(LocalLight.Point(L(near.X, 12.0f, near.Z - .4f), new Vector3(1, .55f, .12f) * (3.2f * beat * used), 8));
         }
         // The captain has a torch.
-        if (!now.Power && now.IntroLeft <= 0)
+        if ((!now.Power || now.Walker.OnDeck) && now.IntroLeft <= 0)
         {
             var right = Vector3.Normalize(Vector3.Cross(forward, Vector3.UnitY));
-            lamps.Add(LocalLight.Spot(camera.Eye + right * .22f - Vector3.UnitY * .25f + forward * .2f, new Vector3(1, .93f, .80f) * (46 * used * used), 48, Vector3.Normalize(forward + right * -.01f), .02f, .42f) with { Scatter = .5f });
+            lamps.Add(LocalLight.Spot(camera.Eye + right * .22f - Vector3.UnitY * .25f + forward * .2f, new Vector3(1, .93f, .80f) * (now.Power ? 13 : 46 * used * used), 48, Vector3.Normalize(forward + right * -.01f), .02f, now.Power ? .60f : .42f) with { Scatter = .5f });
         }
     }
 

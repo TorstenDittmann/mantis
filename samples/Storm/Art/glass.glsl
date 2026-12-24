@@ -135,6 +135,8 @@ void unlit(inout Unlit u, SurfaceInput i) {
     }
     bend += vec2(0., .15) * smear * (noise2(vec2(p.y * 160., 1.)) - .5);
     float cover = clamp(max(max(drop, sheet), max(smear * .5, white)), 0., 1.);
+    // The picture behind has no water in the air, so before the eye that water has to show through.
+    if (eye) cover *= mix(.42, 1., clamp(white, 0., 1.));
 
     vec2 look = i.screen + vec2(-bend.x, bend.y) * vec2(.05, .08);
     vec3 behind = sceneColor(clamp(look, vec2(.002), vec2(.998)));

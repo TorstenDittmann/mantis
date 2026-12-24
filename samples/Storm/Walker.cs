@@ -14,14 +14,14 @@ public struct Walker
     public float Stride;
     /// <summary>Seconds until the captain stands again after a fall.</summary>
     public float Down;
-    public bool OnDeck, AtHelm, Holding;
+    public bool OnDeck, Holding;
 
     public readonly Vector2 Ahead => new(Sea.Cos(Yaw), Sea.Sin(Yaw));
     /// <summary>The eyes sink when the captain falls.</summary>
     public readonly Vector3 Eye => Feet + new Vector3(0, Eyes - 1.15f * Sea.Smooth(0, .5f, Down), 0);
 
-    /// <summary>Where the captain stands at the wheel, comes out on deck and comes in again.</summary>
-    public static readonly Vector3 Wheel = new(-64.45f, Plan.Bridge, 0), WingDoor = new(-68.3f, Plan.Bridge, 14.4f), DeckDoor = new(-61.2f, Plan.Deck, 11.9f);
+    /// <summary>Where the captain starts, comes out on deck and comes in again.</summary>
+    public static readonly Vector3 Start = new(-65.6f, Plan.Bridge, 6.6f), WingDoor = new(-68.3f, Plan.Bridge, 14.4f), DeckDoor = new(-61.2f, Plan.Deck, 11.9f);
     /// <summary>The breaker is on the port side of the sixth bay.</summary>
     public static readonly Vector3 Breaker = new(Plan.Bay(5) + 2, Plan.Deck, -13.2f);
     /// <summary>Containers that came down with the lightning close the walk in these two gaps.</summary>
@@ -56,7 +56,8 @@ public struct Walker
 
     /// <param name="move">Steps to the right and ahead, up to 1.</param>
     /// <param name="slope">How the ship tips the captain along X and Z, in g.</param>
-    public void Walk(Vector2 move, bool run, bool hold, Vector2 slope)
+    /// <param name="blocked">Containers that came down with the lightning lie on the walk.</param>
+    public void Walk(Vector2 move, bool run, bool hold, Vector2 slope, bool blocked)
     {
         Holding = hold && OnDeck && Down <= 0;
         Down = MathF.Max(0, Down - Step);
@@ -72,7 +73,7 @@ public struct Walker
         var to = from + Speed * Step;
         if (OnDeck) to = Vector2.Clamp(to, new(-61.55f, -15.45f), new(62, 15.45f));
         else to = Vector2.Clamp(to, new(-75.0f, -15.4f), new(-61, 15.4f));
-        foreach (var wall in OnDeck ? Out : Room) to = Clear(to, wall);
+        foreach (var wall in OnDeck ? blocked ? Out : Out.AsSpan(..^Blocks.Length) : Room) to = Clear(to, wall);
         Speed = (to - from) / Step;
         if (Down <= 0) Stride += Vector2.Distance(to, from);
         (Feet.X, Feet.Y, Feet.Z) = (to.X, OnDeck ? Plan.Deck : Plan.Bridge, to.Y);
