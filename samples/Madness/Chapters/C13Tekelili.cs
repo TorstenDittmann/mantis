@@ -9,7 +9,7 @@ namespace MantisProject;
 internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = 4, Mist = .3f };
-    public override string[] Packs => ["masterwork", .. DeepFinish.Packs, "copies", "c12"];
+    public override string[] Packs => ["masterwork", .. DeepFinish.Packs, Matter.Pack("clearice"), "copies", "c12"];
 
     private static readonly Vector3 P = BlindBirds.Polished; private const float Dead = 78, Side = 41, North = 3.14159f;
     private static Path Down => Burrows.Down; private static Path Round => Burrows.Round; private static Path Home => Burrows.Home; private static Path Out => Burrows.Out;
@@ -79,6 +79,8 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     private static IEnumerable<Func<bool>> Run(World w)
     {
         var me = Me(w); w.Be(new Flee()); w.Play("shoggoth", 1); w.Blow(w.Air with { Mist = .16f }, 0); var it = It(w, Down.At(Dead + 16), North); it.Chase(Chase.Along(Down, Down.Near(it.Feet).S, Dead - 3, 2)); (me._lead, me._ahead) = (Down.Back(), 4); w.Speak(Lines13.Hurt);
+        // One of the four came this far.
+        w.Bring(new OldOne("dead-round", w.Level.Floor(Round.At(Marks.Dead) + Round.Right(Marks.Dead) * 1.3f + new Vector3(0, .5f, 0)), 1.1f).Act("headless"));
         w.Aim("Run", Down.At(6), way: Chase.Along(Down, Dead - 5, 8)); yield return () => Down.Near(w.Hero.Feet).S < Side + 13;
         // Something comes down the way back, too. There is a hole in the wall.
         var other = (Shoggoth)w.Bring(new Shoggoth("other", Down.At(12), 0)); other.Go(4.6f, Chase.Along(Down, 12, Side - 7, 2)); w.Say("piping", other.Feet, default, 2, "other"); (me._lead, me._ahead) = (Round, 5); w.Aim("Not back! Through the hole", Round.At(Round.Length - 5), way: [Round.At(1), .. Chase.Along(Round, 2, Round.Length - 6)]);
