@@ -309,7 +309,7 @@ class Car:
                 for l in f.loop_indices:
                     v = me.vertices[me.loops[l].vertex_index].co; h = tree.find_nearest(v)
                     if h[3] < .0016 and h[1].dot(f.normal) > .8:
-                        t = faces[h[2]]; w = poly_3d_calc([co[i] for i in t], h[0]); m = sum((n[i] * a for i, a in zip(t, w)), Vector()); 
+                        t = faces[h[2]]; w = poly_3d_calc([co[i] for i in t], h[0]); m = sum((n[i] * a for i, a in zip(t, w)), Vector());
                         if m.length > .1 and m.normalized().dot(f.normal) > .75: out[l] = m.normalized()
                 break
         me.normals_split_custom_set(out)
