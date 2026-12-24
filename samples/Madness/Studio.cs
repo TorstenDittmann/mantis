@@ -11,7 +11,7 @@ namespace MantisProject;
 ///   MAD_STAGE=show:oldone         look at one thing under lamps, see <see cref="Show"/>
 ///   MAD_RUN=1                     the game plays itself: it follows the goals and presses the buttons. With MAD_STAGE from there
 ///   MAD_EYE=x,y,z:x,y,z:degrees   take the picture from a point toward another one. Several with ";" between them take turns, tick by tick
-///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep
+///   MAD_AIR=snow=1,wind=18,mist=.4  another weather: height, way, wind, gusts, snow, drift, cloud, mist, cold, deep, dark
 ///   MAD_FACTS=walls.coming        what has already happened, separated by commas
 ///   MAD_CUE=crack,step            say these cues in turn, one a second from tick 20, two metres before the player
 ///   MAD_HISTORY=rebellion:2       with MAD_STAGE=walls, begin inside one of the four histories, at one of its stages
@@ -19,6 +19,7 @@ namespace MantisProject;
 ///   MAD_PAGE=text:4               look at a page of the notebook, or at two: draw:4,text:4
 ///   MAD_READ=list@60            read a loose paper from this tick on, see Story/Papers.cs
 ///   MAD_PRESS=pause@60,down@90    press these buttons at these ticks, for four ticks: up, down, left, right, or an action such as interact or pause
+///   MAD_BACK=1200                with MAD_RUN, whoever flees looks over the shoulder for a second from this tick of the beat
 ///   MAD_COUNT=file                write what the scene submits, heaviest first, into a file when the picture is taken
 /// </summary>
 internal static class Studio
@@ -48,6 +49,10 @@ internal static class Studio
         static Vector3 Point(string s) { var n = s.Split(',').Select(Number).ToArray(); return new(n[0], n[1], n[2]); }
         return new(Point(parts[0]), Point(parts[1]), (parts.Length > 2 ? Number(parts[2]) : 60) * MathF.PI / 180);
     }
+
+    private static readonly int s_back = int.TryParse(Read("BACK"), out int back) ? back : int.MaxValue;
+    /// <summary>Whether whoever plays by itself looks over the shoulder now.</summary>
+    public static bool Glances(int tick) => tick >= s_back && tick < s_back + 60;
 
     /// <summary>The weather with the changes of MAD_AIR.</summary>
     public static Air Air(Air air)

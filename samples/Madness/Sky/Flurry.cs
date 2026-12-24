@@ -26,10 +26,11 @@ internal sealed class Flurry
 
     /// <param name="gone">How far the wind has carried the air, in metres.</param>
     /// <param name="amount">How many of the flakes fly, from 0 to 1.</param>
-    public void Snow(Scene scene, in Sight sight, Vector3 wind, Vector3 gone, float amount, float light)
+    /// <param name="free">How many metres around the eye stay without snow, as in a cabin.</param>
+    public void Snow(Scene scene, in Sight sight, Vector3 wind, Vector3 gone, float amount, float light, float free = 0)
     {
         if (amount <= .01f) return; var eye = sight.Eye; Vector3 near = new(9, 7, 9), far = new(34, 18, 34), wide = new(70, 26, 70); Instance A(Vector3 size, float large) => new(Matrix4x4.CreateScale(size), new(large, 0, 0, 0));
-        var look = _flake.With("carry", new Vector4(gone, 1.15f)).With("gust", new Vector4(wind, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, light)).With("mote", new Vector4(0, 0, 0, 0));
+        var look = _flake.With("carry", new Vector4(gone, 1.15f)).With("gust", new Vector4(wind, MathF.Min(amount, 1))).With("gaze", new Vector4(sight.Forward, light)).With("mote", new Vector4(0, free, 0, 0));
         scene.Batches.Add(new(new Mesh(_vertices, _indices) { Shading = look }, amount > .35f ? [A(near, 1), A(near * 1.6f, 1.2f), A(far, 1.9f), A(wide, 3.4f)] : [A(near, 1), A(far, 1.8f)]) { Passes = RenderPass.Transparent, Bounds = new(eye - wide, eye + wide), Id = "flakes" });
     }
     /// <summary>Motes that hang in still air and show where a lamp shines through it.</summary>
@@ -50,7 +51,7 @@ internal sealed class Flurry
         if (land != _land || MathF.Abs(eye.X - _plot.X) > 14 || MathF.Abs(eye.Z - _plot.Y) > 14) Survey(land, eye);
         float under = land.Height(eye.X, eye.Z); if (fog <= 0 && (eye.Y - under > 40 || eye.Y < under - 1)) return;
         var way = Gale.Speed(air) > .01f ? Vector2.Normalize(air.Wind) : Vector2.UnitX; float G(float far) => Gale.Gust(air, seconds, eye + new Vector3(way.X, 0, way.Y) * far);
-        var look = _stream.With("plot", _plot with { W = fog }).With("span", new Vector4(_low, _range, drift, Gale.Speed(air))).With("waves", new Vector4(G(-90), G(-30), G(30), G(90)));
+        var look = _stream.With("plot", _plot with { W = fog }).With("span", new Vector4(_low, _range, drift, Heaven.Still ? 56 : 16)).With("waves", new Vector4(G(-90), G(-30), G(30), G(90)));
         var size = new Vector3(260, 120, 260); scene.Batches.Add(new(new Mesh(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Shading = look }, [new(Matrix4x4.CreateScale(size) * Matrix4x4.CreateTranslation(eye), Vector4.One)]) { Passes = RenderPass.Transparent, Id = "stream" });
     }
     private void Survey(Terrain land, Vector3 eye)

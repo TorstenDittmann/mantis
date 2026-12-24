@@ -19,6 +19,17 @@ internal sealed class Smith
     public int Triangles => _corners.Count / 3;
     public Mesh Done(ShaderMaterial look) => new([.. _points], [.. _corners]) { Shading = look };
 
+    /// <summary>The same, but what <paramref name="cloth"/> gives a name goes into a mesh of its own, with white vertex colors that only get darker with the tone, for a surface of the foundry.</summary>
+    public (Mesh Bare, List<(string Name, Mesh Shape)> Dressed) Split(ShaderMaterial look, Func<Metal, float, string?> cloth, bool along)
+    {
+        var rest = new List<uint>(); var parts = new Dictionary<string, List<uint>>();
+        for (int t = 0; t < _corners.Count; t += 3) { var paint = _points[(int)_corners[t]].Color; var into = cloth((Metal)(int)(paint.X * 16), paint.Z) is not { } name ? rest : parts.TryGetValue(name, out var had) ? had : parts[name] = []; into.AddRange(_corners[t..(t + 3)]); }
+        Mesh Part(List<uint> corners, bool white) { var places = new Dictionary<uint, uint>(); var points = new List<Vertex>(); var order = new uint[corners.Count]; for (int i = 0; i < order.Length; i++) { if (!places.TryGetValue(corners[i], out uint to)) { places[corners[i]] = to = (uint)points.Count; var v = _points[(int)corners[i]]; float light = 1 - .6f * MathF.Min(1, v.Color.Z); points.Add(white ? v with { Color = new(light, light, light, 1) } : v); } order[i] = to; } return new([.. points], order) { Shading = look }; }
+        // Boards of the floor and the roof run from the nose to the tail.
+        Mesh Grain(Mesh from) => new([.. from.Vertices.Select(v => v with { UV = new(v.Position.Z, MathF.Abs(v.Normal.X) > .7f ? v.Position.Y : v.Position.X) })], from.Indices) { Shading = look };
+        return (Part(rest, false), [.. parts.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => (x.Key, along && x.Key == "pine" ? Grain(Part(x.Value, true)) : Matter.Dress(Part(x.Value, true), look)))]);
+    }
+
     /// <param name="tone">What the surface function makes of it: which paint, which dial, how dark.</param>
     private static Vector4 Paint(Metal metal, float worn, float tone) => new(((int)metal + .5f) / 16, worn, tone, 1);
     private uint Point(Vector3 at, Vector3 normal, Vector4 paint, Vector2 uv) { _points.Add(new(Vector3.Transform(at, At), Vector3.Normalize(Vector3.TransformNormal(normal, At)), paint, uv)); return (uint)_points.Count - 1; }

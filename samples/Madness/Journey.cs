@@ -55,7 +55,7 @@ internal sealed class Journey
     private void Go(Phase phase) => (Phase, Age, _shut) = (phase, 0, -1);
     private void Begin(Chapter chapter, Beat beat, IEnumerable<string> facts, bool now) { var known = facts.ToArray(); world.Facts.Clear(); world.Facts.UnionWith(known); world.Enter(chapter, beat, now); if (beat == chapter.Beats[0]) _starts[chapter.Number] = known; _reached = Math.Max(_reached, chapter.Number); _facts = known; _beat = beat.Name; Keep(); }
     /// <summary>Open the page before the chapter.</summary>
-    private void Turn() { Notes.Open($"draw:{Chapter.Number}", $"text:{Chapter.Number}", 1, write: true); Notes.Leave = null; Go(Phase.Page); }
+    private void Turn() { if (Chapter.Number == 5) { Leaflet.Of("torn"); Notes.Open("words:5", "torn:5", 1, write: true); world.Say("drawing", world.Hero.Eye, who: "page"); } else Notes.Open($"draw:{Chapter.Number}", $"text:{Chapter.Number}", 1, write: true); Notes.Leave = null; Go(Phase.Page); }
 
     /// <summary>Start from the first chapter, or from the save.</summary>
     public void Start(bool saved)
