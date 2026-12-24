@@ -15,7 +15,7 @@ internal static class Show
 
     /// <summary>Put a thing on the turntable at the point (0, 0, 0). It is asked to draw itself in every picture.</summary>
     public static void Add(string name, Action<Canvas> draw) => Things[name] = draw;
-    public static Action<Canvas>? Thing => Stage?.StartsWith("show:") == true ? Things.GetValueOrDefault(Stage[5..]) ?? throw new ArgumentException($"There is no show {Stage[5..]}. Known: {string.Join(", ", Things.Keys)}") : null;
+    public static Action<Canvas>? Thing => Stage?.StartsWith("show:") == true ? Things.GetValueOrDefault(Stage[5..].Split('@')[0]) ?? throw new ArgumentException($"There is no show {Stage[5..]}. Known: {string.Join(", ", Things.Keys)}") : null;
 
     public static float Number(string s) => float.Parse(s, CultureInfo.InvariantCulture);
     private static Vector3 Point(string s) { var p = s.Split(','); return new(Number(p[0]), Number(p[1]), Number(p[2])); }
@@ -25,6 +25,8 @@ internal static class Show
     {
         // One line for each piece, so that its things are known: Blade.Things.Show(), and so on.
         Homes.Matter.Shown();
+        DogShape.Shows();
         Add("person", c => c.Person(default, new(0, 0, 1), 0, Canvas.Skin));
+        Great.ApeShow.Show();
     }
 }

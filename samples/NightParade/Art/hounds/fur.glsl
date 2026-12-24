@@ -1,0 +1,29 @@
+// The coat of a dog. Vertex color: x how red, y how many black tips, z a number of the lock or the hair.
+//   instance: x the coat, y how wet it is, z blood, w the bristling back
+vec3 coat(vec3 m, float along, float dice) {
+    vec3 ivory = vec3(.56, .50, .40), red = vec3(.40, .175, .062), tip = vec3(.030, .020, .016);
+    vec3 c = mix(ivory, red, smoothstep(.12, .88, m.x + (dice - .5) * .35));
+    // Wool below is paler and duller than the hairs above it.
+    c = mix(mix(vec3(dot(c, vec3(.3, .5, .2))), c, .7) * .8, c, smoothstep(.1, .7, along));
+    return mix(c, tip, smoothstep(.55, .9, along) * step(1. - m.y * .62, dice) * .9);
+}
+void surface(inout Surface s, SurfaceInput i) {
+#ifdef MATERIAL_SHELL
+    // The height of a shell is in the alpha of the vertex, the shade of a hair in the map.
+    float along = clamp(-.5 * log2(max(i.color.a, .0625)) , 0., 1.), tone = s.baseColor.r / max(i.color.r, .001);
+    if (i.color.r < .002) tone = s.baseColor.b / max(i.color.b, .001);
+    float dice = fract(tone * 23.7);
+#else
+    float along = clamp(i.uv.y, 0., 1.), dice = i.color.z, tone = .80 + .35 * fract(dice * 5.1);
+#endif
+    float shade = mix(.62, 1., smoothstep(0., .7, along));
+    vec3 c = coat(vec3(i.color.xy, i.color.z), along, dice) * tone * shade;
+#ifdef MATERIAL_SHELL
+    // On a shell the third number says how dry and clean the hair is.
+    c *= mix(vec3(.30, .25, .22), vec3(1.), clamp(i.color.z, 0., 1.));
+#endif
+    float wet = i.instance.y; c *= mix(1., .42, wet);
+    c = mix(c, vec3(.10, .006, .004), i.instance.z * step(.4, fract(dice * 7.7)) * .8);
+    s.baseColor = c; s.roughness = mix(.52, .24, wet); s.metallic = 0.;
+    s.occlusion = mix(.40, 1., smoothstep(0., .7, along));
+}
