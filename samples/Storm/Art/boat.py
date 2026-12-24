@@ -360,7 +360,6 @@ red, anti, white = np.array((.30, .018, .012)), np.array((.018, .024, .035)), np
 wave = .035 * (wide - .5)
 C = np.where((Y < .12 + wave)[..., None], anti, red)
 C = np.where(((Y > .12 + wave) & (Y < .27 + wave))[..., None], white, C)
-C = np.where((Y > 1.86)[..., None] & (np.arange(H2) < H2 // 2)[:, None, None], white * .97, C) if False else C
 C = C * (.72 + .5 * fine[..., None]) * (.85 + .3 * wide[..., None])
 # Rust runs down from the freeing ports and wherever paint is gone.
 rust = np.array((.16, .055, .018))
