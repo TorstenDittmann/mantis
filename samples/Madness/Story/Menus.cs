@@ -16,7 +16,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
     private Func<Side>? _page; private readonly Stack<(Func<Side> Page, int Chosen)> _before = new(); private string _left = "title";
 
     private void Show(Func<Side> page, int turn, int chosen = 0) { _page = page; var (left, name, rows, right) = page(); _left = left; book.Open(left, right ?? Write(name, rows), turn, rows: rows, chosen: chosen); }
-    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = _page == Now && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
+    private string Write(string? name, Pick[] rows) { var lines = rows; int corner = (_page == Now || _page == Way) && world.Chapter.Number != 13 ? world.Chapter.Number : 0; return pages.Set("menu", sheet => Pages.Menu(sheet, name, lines, corner)); }
     private void Into(Func<Side> page) { _before.Push((_page!, book.Chosen)); Show(page, 1); book.Leave = Back; }
     private void Back() { var (page, chosen) = _before.Pop(); Show(page, -1, chosen); if (_before.Count == 0) book.Leave = _leave; else book.Leave = Back; }
     private Action? _leave;

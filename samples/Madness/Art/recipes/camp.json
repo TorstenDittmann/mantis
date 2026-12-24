@@ -64,10 +64,6 @@
           1,
           0
         ]
-      },
-      "textures": {
-        "grain": "color",
-        "graindata": "2d"
       }
     }
   },

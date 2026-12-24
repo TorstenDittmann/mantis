@@ -7,5 +7,7 @@ void vertex(inout Vertex v, VertexInput i) {
     float beat = sin(along * 9. - t * 3.1 + v.position.y * 5.) * .6 + sin(along * 17. - t * 5.3 + i.local.x * 7.) * .4;
     // It lifts towards the hidden side, and the side to the wind is pressed on.
     float hidden = .35 + .65 * smoothstep(-.4, .8, dot(normalize(v.normal), way)), lift = min(force * .0075, .13);
-    v.position += loose * hidden * (way * (lift + beat * lift * .42) + vec3(0., 1., 0.) * (lift * .35 + beat * lift * .15));
+    vec3 blown = loose * hidden * (way * (lift + beat * lift * .42) + vec3(0., 1., 0.) * (lift * .35 + beat * lift * .15)), away = normalize(v.normal);
+    // Cloth that is blown at the body slides along it and does not go into it.
+    v.position += blown - away * min(0., dot(blown, away));
 }

@@ -28,7 +28,7 @@ internal static class Range
     static Range()
     {
         using var file = typeof(Range).Assembly.GetManifestResourceStream("city/range.bin")!; using var read = new BinaryReader(file); (Wide, Deep, X0, Z0, Cell) = (read.ReadInt32(), read.ReadInt32(), read.ReadSingle(), read.ReadSingle(), read.ReadSingle()); float low = read.ReadSingle(), step = read.ReadSingle();
-        using var open = new BrotliStream(file, CompressionMode.Decompress); var bytes = new byte[Wide * Deep * 2]; open.ReadExactly(bytes); var code = new ushort[Wide * Deep]; High = new float[code.Length];
+        using var open = new DeflateStream(file, CompressionMode.Decompress); var bytes = new byte[Wide * Deep * 2]; open.ReadExactly(bytes); var code = new ushort[Wide * Deep]; High = new float[code.Length];
         for (int j = 0, n = 0; j < Deep; j++) for (int i = 0; i < Wide; i++, n++) { int zig = bytes[n] << 8 | bytes[code.Length + n], e = zig >> 1 ^ -(zig & 1), a = i > 0 ? code[n - 1] : 0, b = j > 0 ? code[n - Wide] : 0, c = i > 0 && j > 0 ? code[n - Wide - 1] : 0; code[n] = (ushort)(a + b - c + e); High[n] = low + code[n] * step; }
     }
 
