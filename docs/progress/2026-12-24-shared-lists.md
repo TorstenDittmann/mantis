@@ -17,4 +17,4 @@ dotnet run tests/examples-smoke.cs
 dotnet run tools/roadmap.cs -- --check
 ```
 
-The software-rendering and linux jobs run the same 184 commands with the same arguments as before.
+The software-rendering and linux jobs run the same 190 commands with the same arguments as `main` did.
