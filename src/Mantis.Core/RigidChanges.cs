@@ -105,6 +105,7 @@ public sealed partial class RigidWorld
     private static void SetMass(ref Body b, RigidMotion motion)
     {
         b.Motion = motion;
+        b.Load = 0;
         b.InverseMass = motion == RigidMotion.Dynamic ? 1 / b.Mass : 0;
         b.InverseInertia = motion == RigidMotion.Dynamic ? b.FreeInverseInertia : Mat3.Zero;
     }

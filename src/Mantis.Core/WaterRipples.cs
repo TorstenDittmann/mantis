@@ -82,6 +82,8 @@ public sealed class WaterRipples
         Active = true;
     }
 
+    internal bool Holds(float x, float z) => _placed && Index(x, _x0) is int i && i >= 0 && i < _n && Index(z, _z0) is int j && j >= 0 && j < _n;
+
     // First and last cells that a box covers.
     private (int X0, int X1, int Z0, int Z1) Around(float x0, float x1, float z0, float z1) => (Math.Max(0, Index(x0, _x0)),
         Math.Min(_n - 1, Index(x1, _x0)), Math.Max(0, Index(z0, _z0)), Math.Min(_n - 1, Index(z1, _z0)));

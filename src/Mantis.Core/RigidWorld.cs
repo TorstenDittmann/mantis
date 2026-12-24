@@ -999,7 +999,8 @@ public sealed partial class RigidWorld
         public RigidMotion Motion;
         public Vector3 LocalCenter, Center, Velocity, AngularVelocity;
         public Quaternion Rotation;
-        public float Mass, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
+        // Load is the mass of water inside a hull, on top of Mass.
+        public float Mass, Load, InverseMass, Friction, Restitution, MinExtent, MaxExtent, SleepTime;
         // FreeInverseInertia applies when the body is dynamic, whatever it is now.
         public Mat3 InverseInertia, FreeInverseInertia, WorldInverseInertia;
         public bool Sleeping, Solving, Removed, Disabled, Forced;
