@@ -114,17 +114,26 @@ internal sealed class LightTracer
         var lights = new List<(UInt128 Key, LocalLight Light)>();
         foreach (var light in bake.LocalLights)
         {
-            if (light.Intensity == Vector3.Zero) continue;
+            // The walls belong to the default layer.
+            if (light.Intensity == Vector3.Zero || (light.Layers & 1) == 0) continue;
             using var hash = new Hasher();
             hash.Add(light.Position).Add(light.Intensity).Add(light.Range).Add(light.IsSpot ? 1 : 0)
                 .Add(light.Direction).Add(light.InnerAngle).Add(light.OuterAngle);
+            // Older bakes stay valid.
+            if (light.Falloff != 2) hash.Add(light.Falloff);
+            if (light.IsArea) hash.Add(new Vector3(light.Size, 1)).Add(light.Up);
             var key = hash.Finish();
-            lights.Add((key, light));
+            // Four lamps on a quarter of the surface each stand for an area light.
+            var (side, rise) = light.IsArea ? light.Halves() : default;
+            for (int part = 0; part < (light.IsArea ? 4 : 1); part++)
+                lights.Add((key, !light.IsArea ? light : light with
+                {
+                    Position = light.Position + side * ((part & 1) - .5f) + rise * ((part >> 1) - .5f), Intensity = light.Intensity / 4
+                }));
             Contents.Add(new(key, light.Position - new Vector3(light.Range), light.Position + new Vector3(light.Range), true));
         }
-        lights.Sort((a, b) => a.Key.CompareTo(b.Key));
-        _lights = [.. lights.Select(l => (l.Light, l.Light.IsSpot ? Vector3.Normalize(l.Light.Direction) : default,
-            MathF.Cos(l.Light.InnerAngle), MathF.Cos(l.Light.OuterAngle)))];
+        _lights = [.. lights.OrderBy(l => l.Key).Select(l => (l.Light, l.Light.IsAimed ? Vector3.Normalize(l.Light.Direction) : default,
+            l.Light.InnerCosine, l.Light.OuterCosine))];
         Build(token);
     }
 
@@ -487,7 +496,9 @@ internal sealed class LightTracer
             if (nl <= 0) continue;
             float cutoff = MathF.Max(0, 1 - d2 * d2 / (r2 * r2));
             float amount = cutoff * cutoff / MathF.Max(d2, 1e-4f) * nl / MathF.PI;
-            if (light.IsSpot)
+            if (light.Falloff != 2) amount *= MathF.Pow(MathF.Max(d2, 1e-4f), light.OwnFalloff);
+            if (light.IsArea) amount *= MathF.Max(0, -Vector3.Dot(l, entry.Axis));
+            else if (light.IsSpot)
             {
                 float s = Math.Clamp((-Vector3.Dot(l, entry.Axis) - entry.Outer) / (entry.Inner - entry.Outer), 0, 1);
                 amount *= s * s * (3 - 2 * s);

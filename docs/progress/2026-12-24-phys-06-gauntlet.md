@@ -2,8 +2,6 @@
 
 [Gauntlet](../../samples/Gauntlet/README.md) is the demo for [PHYS-06](https://github.com/TorstenDittmann/mantis/issues/548). A crate on a plate lifts a gate, one laser blinks, a block on rails cuts another one, and two blades swing across the way out. All of it runs on triggers, rays, sliders, hinges, welds, a motor and layers.
 
-The [debug view](../debug-drawing.md) of a physics world drew capsules as balls and left out meshes, because it was written beside them. It now draws both, and triggers in orange.
-
 ```sh
 dotnet run tests/gauntlet-smoke.cs
 dotnet run tests/examples-smoke.cs

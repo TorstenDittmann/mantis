@@ -240,7 +240,7 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 - `Sleep(id)` puts a dynamic body to rest at once.
 - `Contact(i)` for `i` below `ContactCount` returns the pairs that touched in the latest tick. `Impulse` is the momentum they exchanged, so a resting body reports its weight. `Speed` is the approach speed before the contact, which tells an impact from a rest. `Friction` is the momentum that friction gave the second body.
 
-[Breakable structures](structures.md) build on these.
+[Breakable structures](structures.md) and [solids that can be cut](cutting.md) build on these.
 
 ### Take bodies out of the world
 

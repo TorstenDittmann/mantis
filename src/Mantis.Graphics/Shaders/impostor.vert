@@ -38,6 +38,7 @@ layout(set=1, binding=0, std140) uniform Camera {
     vec4 pbrThin;
     vec4 pbrScatter;
     vec4 pbrFiber;
+    vec4 pbrLayers;
     // Center of the baked box, then half the width of a tile.
     vec4 impostorCenter;
     // Half the height of the box, columns, rows and the highest elevation in radians.
