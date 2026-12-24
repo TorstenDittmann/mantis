@@ -4,7 +4,7 @@
 
 [![The red bow of a container ship comes out of a wave at night, and water breaks over her deck](../../docs/storm.jpg)](View.cs)
 
-[Play it in the browser](https://brilliant-bird-a0a6.yeet.page), which needs WebGPU.
+[Play it in the browser](https://cool-tree-72cd.yeet.page), which needs WebGPU.
 
 A hurricane keeps every ship out of the harbour of North Haven, and its hospital has no medicine left. You are the captain of the container ship Petrel and have 200 doses on the bridge. A helicopter can pick them up, but only at the bow. Carry the case over 170 m of deck, in first person, in two to five minutes. How many doses arrive whole is your score.
 
@@ -83,7 +83,7 @@ dotnet run -c Release tests/storm-smoke.cs -- --headless
 
 ## Showcase
 
-This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) plays the whole way with the demo and with a player's keys, lets go before every wave, breaks all doses, walks everywhere to look for traps, looks for open places in the plates of the ship, checks that thunder arrives as late as its distance asks, and compares the game with the browser. A review is open.
+This is the scene for [SHOW-06](https://github.com/TorstenDittmann/mantis/issues/316). Its [test](../../tests/storm-smoke.cs) plays the whole way with the demo and with a player's keys, lets go before every wave, breaks all doses, walks everywhere to look for traps, looks for open places in the plates of the ship and for things in the way of the captain's eyes, checks that thunder arrives as late as its distance asks, and compares the game with the browser. A review is open.
 
 ## Known limits
 

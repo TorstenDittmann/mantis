@@ -41,12 +41,12 @@ public static class Route
     /// <summary>The bridge is one room.</summary>
     private static readonly Floor[] Room = [new(-75, -15.4f, -61, 15.4f, Plan.Bridge, Plan.Bridge)];
     private static readonly Block[] Things = [
-        new(-80, 12.9f, -69, 20, 0, 99), new(-80, -20, -69, -12.9f, 0, 99),                    // behind the wings
+        new(-80, 12.9f, -68.88f, 20, 0, 99), new(-80, -20, -68.88f, -12.9f, 0, 99),                    // behind the wings
         new(-63.75f, -.32f, -63.2f, .32f, 0, 99), new(-63.45f, -3.45f, -61, 3.45f, 0, 99),     // the wheel and the console
         new(-62.5f, 3.4f, -61, 15.8f, 0, 99), new(-62.5f, -15.8f, -61, -3.4f, 0, 99),          // shelves
         new(-65.2f, 2.05f, -64.4f, 2.65f, 0, 99), new(-65.2f, -2.65f, -64.4f, -2.05f, 0, 99),  // chairs
         new(-71.1f, 3.0f, -69.7f, 6.2f, 0, 99), new(-70.8f, -6.3f, -70, -2.9f, 0, 99),         // chart table and radios
-        new(-75.4f, -12.2f, -74.75f, -7.9f, 0, 99), new(-75.4f, 8.1f, -74.75f, 12.4f, 0, 99)];
+        new(-75.4f, -12.2f, -74.75f, -7.8f, 0, 99), new(-75.4f, 8.1f, -74.75f, 12.4f, 0, 99)];
 
     private static Floor Flat(float x0, float z0, float x1, float z1, float y) => new(x0, z0, x1, z1, y, y);
     private static readonly Floor[] Outside = [
@@ -78,17 +78,20 @@ public static class Route
         // Under the platforms at the ends of the third bay the way over the hatch is free. Posts of the safe lane stand in the ways of nobody.
         all.Add(new(43.5f, 1.9f, 45.6f, 4.1f, Hatch, Fore + 2));
         foreach (var p in Posts) all.Add(new(p.X - .12f, p.Z - .12f, p.X + .12f, p.Z + .12f, Hatch, Hatch + 2));
-        all.Add(new(Mast.X - .4f, -.4f, Mast.X + .4f, .4f, Fore, Fore + 9));
+        all.Add(new(Mast.X - .55f, -.4f, Mast.X + .4f, .4f, Fore, Fore + 9));
+        foreach (int s in new[] { -1, 1 }) all.Add(new(Mast.X - 2.3f, s * 1.35f - .3f, Mast.X - 1.45f, s * 1.35f + .3f, Fore, Fore + 9));
         foreach (float z in new[] { -4.1f, 4.1f }) all.Add(new(88.2f, z - 1.9f, 91.8f, z + 1.9f, Fore, Fore + 2));
         foreach (var (x, z) in new[] { (79.4f, 7.4f), (99.6f, 0), (93.5f, -7.2f), (79.4f, -6f) }) all.Add(new(x - .3f, z - .3f, x + .3f, z + .3f, Fore, Fore + 1.4f));
         return [.. all];
     }
 
     private static readonly Floor[] Flood = [
-        Flat(28.45f, -8.5f, 30.6f, -6.65f, 4.2f), new(30.5f, -8.5f, 35.4f, -7.5f, 4.2f, 0), Flat(35.2f, -8.6f, 41.6f, -6.9f, 0), Flat(28.4f, -7.0f, 41.6f, 8.5f, 0),
+        Flat(28.45f, -8.3f, 30.6f, -6.65f, 4.2f), new(30.5f, -8.3f, 35.4f, -7.5f, 4.2f, 0), Flat(35.2f, -8.4f, 41.5f, -6.9f, 0), Flat(28.4f, -7.0f, 41.5f, 8.4f, 0),
         Flat(41.4f, 2.5f, 42.6f, 3.5f, 0),
-        Flat(42.4f, -8.5f, 52.6f, 7.0f, 0), Flat(42.4f, 6.8f, 45.6f, 8.6f, 0), new(45.4f, 7.5f, 50.4f, 8.5f, 0, 4.2f), Flat(50.3f, 6.65f, 52.5f, 8.5f, 4.2f)];
-    private static readonly Block[] Frames = [.. Columns.Select(c => new Block(c.X - .2f, c.Z - .2f, c.X + .2f, c.Z + .2f, 0, 9)), new(30.2f, 5, 32.8f, 6.3f, 0, 2)];
+        Flat(42.5f, -8.4f, 52.6f, 7.0f, 0), Flat(42.5f, 6.8f, 45.6f, 8.4f, 0), new(45.4f, 7.5f, 50.4f, 8.3f, 0, 4.2f), Flat(50.3f, 6.65f, 52.5f, 8.3f, 4.2f)];
+    private static readonly Block[] Frames = [.. Columns.Select(c => new Block(c.X - .2f, c.Z - .2f, c.X + .2f, c.Z + .2f, 0, 9)), new(30.2f, 5, 32.8f, 6.3f, 0, 2),
+        // The pipe of the pump, and the legs of both landings.
+        new(32.6f, 5.8f, 33, 8.4f, 0, 3), new(28, -6.5f, 28.3f, -6.3f, 0, 4), new(30.4f, -6.5f, 30.6f, -6.3f, 0, 4), new(50.3f, 6.3f, 50.5f, 6.5f, 0, 4), new(52.7f, 6.3f, 53, 6.5f, 0, 4)];
 
     /// <summary>Moves somebody from one place to another as far as the ship lets them, and sets their height.</summary>
     /// <param name="moving">What stands in the way just now.</param>

@@ -148,8 +148,61 @@ return await Check.Run(async () =>
             var open = new Queue<(int, int, int)>(good);
             while (open.TryDequeue(out var key)) foreach (var before in back.GetValueOrDefault(key) ?? []) if (good.Add(before)) open.Enqueue(before);
             Check.That(places.Count > 1000 && places.Keys.All(good.Contains), (area, places.Count, good.Count, places.FirstOrDefault(p => !good.Contains(p.Key)).Value));
+            Clear(area, places.Values);
         }
         static (int, int, int) Key(Vector3 p) => ((int)MathF.Round(p.X / .15f), (int)MathF.Round(p.Z / .15f), (int)MathF.Round(p.Y / 1.2f));
+    }
+
+    // Wherever the captain stands, nothing that is built into the ship comes so close to the eyes that one looks into it.
+    void Clear(Area area, IEnumerable<Vector3> places)
+    {
+        const float Free = .2f, Cell = .5f;
+        var eyes = places.Select(p => p + new Vector3(0, Walker.Eyes, 0)).ToLookup(Cells);
+        var game = Start();
+        while (game.Now.Walker.Area != area && game.StepCommand(Recorded(game.Tick))) ;
+        for (int i = 0; i < 30; i++) game.StepCommand(Recorded(game.Tick));
+        Check.Equal(area, game.Now.Walker.Area);
+        var pose = game.Now.Ship.Pose;
+        Matrix4x4.Invert(Matrix4x4.CreateFromQuaternion(pose.Rotation) * Matrix4x4.CreateTranslation(pose.Position), out var back);
+        int near = 0;
+        foreach (var batch in game.Draw(true, 16f / 9, 0, 1).Batches)
+        {
+            if ((batch.Passes & RenderPass.Color) == 0 || batch.Mesh.Shading?.Shader.Name is not (null or "hull")) continue;
+            foreach (var instance in batch.Instances)
+            {
+                // What stands still on the ship has no place of its own.
+                var model = instance.Model * back;
+                if (model.Translation.Length() > .05f || MathF.Abs(model.M11 - 1) + MathF.Abs(model.M33 - 1) > .01f) continue;
+                for (int i = 0; i < batch.Mesh.Indices.Length; i += 3)
+                {
+                    var (a, b, c) = (Corner(i), Corner(i + 1), Corner(i + 2));
+                    var (low, high) = (Cells(Vector3.Min(a, Vector3.Min(b, c)) - new Vector3(Free)), Cells(Vector3.Max(a, Vector3.Max(b, c)) + new Vector3(Free)));
+                    for (int x = low.X; x <= high.X; x++)
+                        for (int y = low.Y; y <= high.Y; y++)
+                            for (int z = low.Z; z <= high.Z; z++)
+                                foreach (var eye in eyes[(x, y, z)])
+                                {
+                                    near++;
+                                    Check.That(Vector3.Distance(eye, Nearest(eye, a, b, c)) > Free, (area, eye, Nearest(eye, a, b, c), "is in the way of the eyes"));
+                                }
+                }
+                Vector3 Corner(int i) => batch.Mesh.Vertices[batch.Mesh.Indices[i]].Position;
+            }
+        }
+        Check.That(near > 1000, (area, near));
+        static (int X, int Y, int Z) Cells(Vector3 p) => ((int)MathF.Floor(p.X / Cell), (int)MathF.Floor(p.Y / Cell), (int)MathF.Floor(p.Z / Cell));
+    }
+
+    static Vector3 Nearest(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    {
+        var n = Vector3.Cross(b - a, c - a);
+        if (n.LengthSquared() > 1e-12f)
+        {
+            var on = p - n * (Vector3.Dot(p - a, n) / n.LengthSquared());
+            if (Vector3.Dot(Vector3.Cross(b - a, on - a), n) >= 0 && Vector3.Dot(Vector3.Cross(c - b, on - b), n) >= 0 && Vector3.Dot(Vector3.Cross(a - c, on - c), n) >= 0) return on;
+        }
+        return new[] { Side(a, b), Side(b, c), Side(c, a) }.MinBy(q => Vector3.DistanceSquared(p, q));
+        Vector3 Side(Vector3 from, Vector3 to) => from + (to - from) * Math.Clamp(Vector3.Dot(p - from, to - from) / MathF.Max(1e-12f, (to - from).LengthSquared()), 0, 1);
     }
 
     // Seen from the sea, the plates of the ship face the viewer. With their backs to them they are not drawn, and she has no body.

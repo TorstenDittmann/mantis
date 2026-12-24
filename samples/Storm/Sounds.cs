@@ -219,7 +219,10 @@ public sealed partial class ProjectGame
         Score("score-hope", .62f * light);
     }
 
-    /// <summary>The recordings that Art/sounds.py builds. Each one loads when it is first heard.</summary>
+    /// <summary>Gets every recording ready, so that no thunder stops the game when it is first heard.</summary>
+    public override IEnumerable<float> Loading() => Clips.Load();
+
+    /// <summary>The recordings that Art/sounds.py builds. The game loads them before it starts, and tools when they are first heard.</summary>
     private static class Clips
     {
         private static readonly Dictionary<string, Lazy<SoundClip[]>> Kinds = new (string Kind, int Count)[]
@@ -236,7 +239,21 @@ public sealed partial class ProjectGame
         private static SoundClip Read(string name)
         {
             using var file = Models.Open($"Sounds/{name}.ogg", "sounds");
-            return SoundClip.Load(file);
+            var data = new byte[file.Length];
+            file.ReadExactly(data);
+            // A long recording decodes in small pieces while it plays, so it neither takes time at its start nor holds all its samples.
+            var clip = SoundClip.Load(data);
+            return clip.Streamed || clip.Duration < 3 ? clip : SoundClip.Load(data, true);
+        }
+
+        public static IEnumerable<float> Load()
+        {
+            SoundClip[] all = [.. Kinds.Values.SelectMany(kind => kind.Value)];
+            for (int i = 0; i < all.Length; i++)
+            {
+                all[i].Preload();
+                yield return (i + 1f) / all.Length;
+            }
         }
     }
 }

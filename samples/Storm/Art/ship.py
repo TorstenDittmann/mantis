@@ -112,7 +112,8 @@ for k, c in enumerate(BAYS):
         if k == 8: continue
         for v in (-5.9, 5.9):
             m.box('white', (c + v, 11.2, s * 14.6), (.34, 2.4, .34), None, .03, .7)
-            m.box('white', (c + v, 12.4, s * 13.7), (.4, .22, 2.6), None, .03, .7)
+            # One beam stands further forward, over the foot of the stairs to port.
+            m.box('white', (c + v + (.3 if k == 3 and v > 0 > s else 0), 12.4, s * 13.7), (.4, .22, 2.6), None, .03, .7)
             m.box('steel', (c + v, 10.06, s * 14.6), (.6, .12, .6), None, .02, .6)
             for h in (.35, .75): m.box('yellow', (c + v, DECK + h, s * 14.6), (.36, .16, .36), None, .02, .8)
         # A tread plate along the walk.
@@ -142,8 +143,12 @@ for s in (1, -1):
     a, b = np.array((86.2, FORE, 0.)), np.array((80.4, FORE, 11.6 * s))
     # It leaves a way around its end to starboard.
     p = np.array([[a + (b - a) * u + (.9 * h, 2.3 * h * (1 - .25 * u), 0) for u in np.linspace(0, .76 if s > 0 else 1, 9)] for h in (1, 0)])
-    m.grid('white', p, np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s < 0)
-    m.grid('white', p - (.06, 0, 0), np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s > 0)
+    m.grid('white', p, np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s > 0)
+    m.grid('white', p - (.06, 0, 0), np.stack([p[..., 2], p[..., 1]], -1) / 3.4, .6, flip=s < 0)
+    # Its upper edge and its ends.
+    for edge in (p[0], p[:, 0], p[:, -1]):
+        rim = np.stack([edge, edge - (.06, 0, 0)])
+        for side in (True, False): m.grid('white', rim, rim[..., [2, 1]] / 3.4, .6, flip=side)
     for u in np.linspace(.06, .72 if s > 0 else .94, 6):
         q = a + (b - a) * u
         m.bar('white', q + (-1.4, 0, 0), q + (.6, 1.7, 0), .06, .14, .01, .5)

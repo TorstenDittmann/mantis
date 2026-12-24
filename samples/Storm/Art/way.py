@@ -222,10 +222,15 @@ for x, z, way in ((28.12, -7.6, 1), (52.88, 7.6, -1)):
     h.ring('steel', (x + way * .1, 5.3, z), (way, 0, 0), .17, .018, 1, 20, 8)
 sign(h, 0, (52.88, 6.55, 7.6), (0, 0, .72), .24, (-1, 0, 0))
 # Pipes, trays with cables, and a pump that has drowned.
-for s, y, r, tint in ((1, 3.4, .16, .9), (1, 3.85, .09, .7), (-1, 6.4, .22, .9), (-1, 6.9, .10, .7)):
+# Those to starboard climb before the stairs, so that they pass over the captain's head there.
+for s, low, high, bend, r, tint in ((1, 3.4, 7.3, 43.5, .16, .9), (1, 3.85, 7.72, 43.0, .09, .7), (-1, 6.75, 6.75, 0, .22, .9), (-1, 7.25, 7.25, 0, .10, .7)):
     z = s * (W - .75)
-    h.tube('pipe', [(X0, y, z), (X1, y, z)], r, 14, tint)
+    way = [(X0, low, z), (X1, high, z)]
+    if bend: way[1:1] = [(bend - .3, low, z), (bend - .09, low + .09, z), (bend, low + .3, z), (bend, high - .3, z), (bend + .09, high - .09, z), (bend + .3, high, z)]
+    h.tube('pipe', way, r, 14, tint)
     for u in np.arange(X0 + 1.7, X1, 3.2):
+        if abs(u - bend) < 1.2: continue
+        y = low if u < bend else high
         h.lathe('pipe', np.array((u, y, z)), [(r, -.06), (r * 1.5, -.06), (r * 1.5, .06), (r, .06)], 16, .8, axis=(1, 0, 0))
         h.box('steel', (u + .8, y, z + s * .3), (.08, .1, .6), None, .01, .7)
 for z in (-1.4, 1.6): h.box('steel', ((X0 + X1) / 2, TOP - .62, z), (X1 - X0, .1, .45), None, .01, .6)
