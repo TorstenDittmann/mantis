@@ -115,6 +115,8 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
         var plane = Plane; var ground = world.Level.Ground; Air.Tick(world); (_wasAt, _wasTurn) = (plane.At, plane.Turn);
         if (Yours) Hold(world, command); else Lead(world);
         plane.Tick(ground, !Yours); Plumes.Tick(world, Air, plane.At); Cockpit.Tick(world, this); Follow(); Weather(world);
+        // A hose from the engines keeps the cabin just warm enough, as long as they run.
+        world.Needs.Warm(.22f * plane.Give);
         // The head turns in the cabin, and the cabin turns in the world.
         _yaw = Math.Clamp(command.AbsoluteLook ? command.LookX - plane.Heading : _yaw + command.LookX, -2.6, 2.6); _pitch = Math.Clamp(command.AbsoluteLook ? command.LookY : _pitch + command.LookY, -1.2, 1.2); See(world);
         while (_done < Along.Length && Share >= Along[_done].Share) Along[_done++].Do(world, this);
