@@ -23,6 +23,8 @@ internal sealed class ShoggothFlesh
     public Vector2 Pain { get; set; }
     /// <summary>Added to where the skin sticks. Zero sticks to the walls. Out in the open it moves with the body.</summary>
     public Vector3 Slip { get; set; }
+    /// <summary>1 for flesh that is seen in daylight: it hides what is behind it. 0 leaves it dim, as the shoggoth is in its tunnels.</summary>
+    public float Solid { get; init; }
     /// <summary>How far the front has rolled on, in doublings of its bubbles.</summary>
     public float Flow { get; set; }
 
@@ -196,7 +198,7 @@ internal sealed class ShoggothFlesh
     public void Draw(Scene scene, string id = "shoggoth")
     {
         _skin ??= Stock.Of("shoggoth").Surface("shoggoth_flesh").CreateMaterial(new PbrMaterial(Vector4.One, .7f, .2f));
-        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, 0));
+        var skin = _skin.With("gaze", Gaze).With("bulk", Shape).With("look", new Vector4(Look, Pain.X, Pain.Y)).With("slip", new Vector4(Slip, Solid));
         void Put(Mesh mesh, Instance[] pieces, Vector4[] data, string part) { if (pieces.Length > 0) scene.Batches.Add(new(new Mesh(mesh.Vertices, mesh.Indices) { Shading = skin }, pieces) { Data = data, Passes = RenderPass.Color, Id = id + part }); }
         if (_any) Put(Front, [_front], [_frontData], "-front"); Put(Body, [.. _body], [.. _bodyData], "-body"); Put(Arm, [.. _arms], [.. _armData], "-arms");
         if (_prints.Count > 0) scene.Batches.Add(new(new Mesh(Splat.Vertices, Splat.Indices) { Shading = Burrows.Rock }, [.. _prints]) { Data = Wet[.._prints.Count], Passes = RenderPass.Color, Id = id + "-prints" });
