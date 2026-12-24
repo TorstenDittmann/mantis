@@ -118,6 +118,7 @@ public abstract class Game(int eventCapacity = 32) : Simulation<GameInput, JsonO
         }
         draw.BeginFrame();
         var scene = Draw(is3D, aspect, yaw, blend);
+        draw.Canvas = scene.Canvas;
         draw.Lights(scene);
         DebugFinder.Sounds(this, draw);
         DrawDebug(draw);

@@ -21,7 +21,8 @@ internal sealed class DebugFinder
     private static readonly HashSet<Type> Known =
     [
         typeof(RigidWorld), typeof(PhysicsBox), typeof(MovingBox), typeof(PhysicsBody), typeof(CharacterMotor), typeof(WalkRamp),
-        typeof(NavMesh), typeof(NavCrowd), typeof(NavPath), typeof(Noise)
+        typeof(NavMesh), typeof(NavCrowd), typeof(NavPath), typeof(Noise),
+        typeof(World2D), typeof(CharacterMotor2D)
     ];
 
     private readonly DebugDraw _draw;
@@ -72,6 +73,8 @@ internal sealed class DebugFinder
             case PhysicsBox box: if (box.HalfSize != default && _boxes.Add(box)) _draw.Collider(box); return;
             case MovingBox lift: if (lift.Bounds.HalfSize != default) _draw.Collider(lift); return;
             case PhysicsBody body: if (body.Mass > 0) _draw.Collider(body); return;
+            case World2D flat: _draw.World(flat); return;
+            case CharacterMotor2D walker: _draw.Collider(walker); return;
             case CharacterMotor motor: _draw.Collider(motor); return;
             case WalkRamp ramp: if (ramp != default && _ramps.Add(ramp)) _draw.Collider(ramp); return;
             case NavMesh mesh: _draw.Surfaces(mesh); return;

@@ -25,6 +25,7 @@ New to Mantis? [Install the beta](beta-start.md), then read [Build your own game
 
 ## Rendering
 
+- [2D games](2d.md) with tile maps, sprite clips, 2D physics, lamps with shadows, a camera for pixel art, and imports from Aseprite, Tiled and LDtk
 - Shared [WebGPU renderer](render-graph.md) for desktop and browser, with 2D sprites, 3D meshes and instancing
 - [Camera rigs](cameras.md) with follow and aim constraints, wall avoidance, blends and cuts
 - [Cinematic timeline](timeline.md) for cutscenes with shots, character clips, sound and effects that can be paused and skipped
