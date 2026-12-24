@@ -10,6 +10,8 @@ The owner, Torsten, asked for:
 
 > genre is should be like horror/action
 
+> atmosphere is also very important
+
 He also said earlier, about other games: no cinematic, it must be gameplay; models "top top notch"; mechanics "on aaa quality"; "only ever use cc0 assets or build them yourself"; sounds that are only computed are "really really really bad", so start from real recordings.
 
 ## The story, and what we add
@@ -51,7 +53,38 @@ On 24 December Torsten said about Hush, our last horror game: **"graphics look n
 6. **Something is at stake that you like.** Men and dogs who fall stay dead for the rest of the game, and people talk about it. Rounds, paper, batteries and warmth go with you into the next chapter. Yet a new try starts within ten seconds.
 7. **A new idea every two minutes.** `Art/play.cs` prints the longest stretch in which nothing happened but walking. More than 20 seconds need a reason.
 
-When you merge a beat, answer four questions in the pull request: What does the player decide? What can go wrong? What changes halfway? What does a good player do differently? If an answer is weak, change the beat before you polish it.
+When you merge a beat, answer five questions in the pull request: What should the player feel? What does he decide? What can go wrong? What changes halfway? What does a good player do differently? If an answer is weak, change the beat before you polish it.
+
+## Atmosphere
+
+The dread of this book is not a monster that jumps. It is cold, distance, age, and the slow certainty that something has been here before you and is still here. Atmosphere is not a layer that Sky and Sound add at the end. Whoever owns a beat owns its mood, and names it before building.
+
+- **One mood for each chapter,** from the table below. Light, weather, sound, colour, words and what the player does all pull the same way. If a detail pulls elsewhere, take it out.
+- **Alone and small.** Everything is too large, too old, or made for other bodies. Let the player see how far away the last warm light is.
+- **Always something at the edge.** A flap that moves, a tone in the wind, a shadow that is gone, a dog that looks at nothing, tracks that end. About one in three means danger, so nobody ever knows. None of them is explained.
+- **The wrong detail.** Each room has one thing that is not right, and the game does not point at it.
+- **The place is never still.** Snow creeps along the ground, cloth beats, ice cracks far off, dust falls, breath hangs, light wanders. And then, before something happens, all of it stops.
+- **The body feels it.** Breath, heartbeat, shaking hands, frost on the glass, a voice that whispers without being told to.
+- **Fights belong to the mood.** Snow, dark, wind and one's own breath are part of them, and after each one there is a minute in which it is too quiet.
+- **Nothing breaks the spell:** no floating markers, no bars, no cheerful beeps, no loading screens, no jokes at the wrong moment. Goals are lines in a notebook.
+- **It works without a foe.** Stand still for ten seconds anywhere in the game, look and listen. If you do not feel uneasy or in awe, the place is not done.
+
+| # | Mood | Light and colour | What you hear |
+| --- | --- | --- | --- |
+| 1 | Bright adventure with something under it | gold on blue ice | oars, dogs, men who sing, a groan below the floe |
+| 2 | Pride and hurry | white noon, black holes | the drill, cracks that run for miles |
+| 3 | Wonder that turns to awe | lamp in white stone and bone | drops, your own breath, a stone that falls too long |
+| 4 | A warm tent, then none | lamplight, then grey nothing | cloth, wind that grows, dogs, no dogs |
+| 5 | Worry, far from everybody | copper sky, a black mirage | static, engines, a whistle that answers |
+| 6 | Grief and disgust | flat and shadowless | wire that hums, a loose door, nothing alive |
+| 7 | Thin air, too high | deep blue to black | engines that starve, caves that pipe |
+| 8 | Being watched | low red sun, long blue alleys | your steps come back late, and once too often |
+| 9 | Reverence, then guilt | two torches, relief in raking light | rooms that are larger than their echo |
+| 10 | Someone lives here | a smell of petrol, a brown dusk | a tin that rolls |
+| 11 | Homesick | colours no man has seen | a choir of pipes, then only yours |
+| 12 | Blind and warm | white bodies in mist | soft feet, a far roar, birds that fall silent |
+| 13 | Panic | torch, green slime, its own glow | the word |
+| 14 | Relief that does not hold | violet, the last red | engines, wind, a man who cannot stop |
 
 ## The look
 
