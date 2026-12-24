@@ -368,35 +368,8 @@ public sealed class ParticleEmitter
         var color = _values[slot].Color;
         float life = m.M24, age = time - m.M14;
         if (!(age >= 0 && age < life)) return null;
-        float k = Effect.Drag, contact = m.M34;
-        var p0 = new Vector3(m.M11, m.M12, m.M13);
-        var v0 = new Vector3(m.M21, m.M22, m.M23);
-        var a = new Vector3(m.M31, m.M32, m.M33);
-        Vector3 p, velocity;
-        if (age < contact)
-        {
-            var (e, f) = DragFactors(k, age);
-            p = p0 + v0 * e + a * f;
-            velocity = v0 * MathF.Exp(-k * age) + a * e;
-        }
-        else
-        {
-            var (ce, cf) = DragFactors(k, contact);
-            float after = age - contact;
-            var (e, f) = DragFactors(k, after);
-            var vb = new Vector3(m.M41, m.M42, m.M43);
-            p = p0 + v0 * ce + a * cf + vb * e + a * f;
-            velocity = vb * MathF.Exp(-k * after) + a * e;
-            if (Effect.Collision is { Kill: false } plane)
-            {
-                float below = Vector3.Dot(plane.Normal, p) - plane.Offset;
-                if (below < 0)
-                {
-                    p -= plane.Normal * below;
-                    velocity -= plane.Normal * MathF.Min(Vector3.Dot(plane.Normal, velocity), 0);
-                }
-            }
-        }
+        var ground = Effect.Collision is { Kill: false } plane ? new Vector4(plane.Normal, plane.Offset) : Vector4.Zero;
+        var p = PositionAt(m, age, Effect.Drag, ground, out var velocity);
         float t = age / life;
         float size = color.W * Effect.SizeCurve.Evaluate(t);
         float opacity = Math.Clamp(Effect.Opacity.Evaluate(t), 0, 1);
@@ -404,6 +377,52 @@ public sealed class ParticleEmitter
         var start = new Vector3(color.X, color.Y, color.Z);
         return new ParticleSample(p, velocity, size, Vector3.Lerp(start, UnpackColor(m.M44), t), opacity, age);
     }
+
+    // The closed form of motion.glsl for one instance.
+    internal static Vector3 PositionAt(in Matrix4x4 m, float age, float drag, Vector4 ground, out Vector3 velocity)
+    {
+        float contact = m.M34;
+        var p0 = new Vector3(m.M11, m.M12, m.M13);
+        var v0 = new Vector3(m.M21, m.M22, m.M23);
+        var a = new Vector3(m.M31, m.M32, m.M33);
+        if (age < contact)
+        {
+            var (e, f) = DragFactors(drag, age);
+            velocity = v0 * MathF.Exp(-drag * age) + a * e;
+            return p0 + v0 * e + a * f;
+        }
+        var (ce, cf) = DragFactors(drag, contact);
+        float after = age - contact;
+        var (ae, af) = DragFactors(drag, after);
+        var vb = new Vector3(m.M41, m.M42, m.M43);
+        var p = p0 + v0 * ce + a * cf + vb * ae + a * af;
+        velocity = vb * MathF.Exp(-drag * after) + a * ae;
+        var normal = new Vector3(ground.X, ground.Y, ground.Z);
+        float below = Vector3.Dot(normal, p) - ground.W;
+        if (below < 0)
+        {
+            p -= normal * below;
+            velocity -= normal * MathF.Min(Vector3.Dot(normal, velocity), 0);
+        }
+        return p;
+    }
+
+    // particleCurve in motion.glsl.
+    internal static float Curve(Vector4 keys, float t)
+    {
+        float x = Math.Clamp(t, 0, 1) * 3;
+        int segment = Math.Min((int)x, 2);
+        return float.Lerp(keys[segment], keys[segment + 1], x - segment);
+    }
+
+    // The packed heat curve of a puff at a share of its life, as in puff.glsl.
+    internal static float HeatAt(float packed, float t)
+    {
+        uint bits = (uint)packed;
+        return bits == 0 ? 0 : Curve(new Vector4(bits & 63, bits >> 6 & 63, bits >> 12 & 63, bits >> 18 & 63) / 63, t);
+    }
+
+    internal static bool IsPuff(SurfaceShader shader) => LazyPuff.IsValueCreated && ReferenceEquals(shader, LazyPuff.Value);
 
     /// <summary>Every live particle at <paramref name="time"/>.</summary>
     public IEnumerable<ParticleSample> Particles(float time)

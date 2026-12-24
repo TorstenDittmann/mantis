@@ -93,6 +93,7 @@ dotnet run tests/ornithopter-smoke.cs -- artifacts/ornithopter
 dotnet run tests/local-lights-smoke.cs
 dotnet run tests/many-lights-smoke.cs
 dotnet run tests/area-lights-smoke.cs
+dotnet run tests/air-shadows-smoke.cs
 dotnet run tests/shadow-pool-smoke.cs
 dotnet run tests/light-route-smoke.cs
 dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export web --project samples/Lamplighter --out artifacts/lamplighter

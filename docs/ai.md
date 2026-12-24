@@ -1,8 +1,8 @@
 # Behavior trees, perception and decision traces
 
-[Engine overview](../README.md) · [Watchpost sample](../samples/Watchpost) · [Tests](../tests/Mantis.Tests/BehaviorTests.cs)
+[Engine overview](../README.md) · [Watchpost sample](../samples/Watchpost) · [Tests](../tests/Mantis.Tests/BehaviorTests.cs) · [Hearing tests](../tests/Mantis.Tests/SoundRoomsTests.cs)
 
-`Mantis.Core` gives game AI three deterministic pieces: a behavior tree that picks an action every tick, sight and hearing checks against the same `PhysicsBox` geometry used for collisions, and a decision trace that records the rule and observations behind each change of action. All three run inside `OnTick` and only read their arguments, so a replay reproduces every decision and `mantis inspect` can explain one without rerunning the game.
+`Mantis.Core` gives game AI three deterministic pieces: a behavior tree that picks an action every tick, sight and hearing checks against the same `PhysicsBox` geometry used for collisions or the rooms of the level, and a decision trace that records the rule and observations behind each change of action. All three run inside `OnTick` and only read their arguments, so a replay reproduces every decision and `mantis inspect` can explain one without rerunning the game.
 
 ![A guard hears a can, chases the intruder, loses sight at the east wall and resumes its patrol](watchpost.jpg)
 
@@ -43,6 +43,25 @@ var heard = Perception.Listen(ear, new Noise(position, radius: 16, Tick), walls,
 
 `Listen` counts the boxes between the noise and the listener. Each one multiplies the noise radius by `muffling`. Loudness falls from 1 at the source to 0 at the muffled radius. `TargetMemory` is a value type that remembers where and when a target was last seen. `Recalls(tick, ticks)` is a convenient rule for "still searching".
 
+## Hear around corners
+
+Describe the rooms of a level and the doors, windows and arches between them. Sound then takes the loudest way to the listener, through any number of openings:
+
+```csharp
+var rooms = new SoundRooms();
+int hall = rooms.AddRoom(new(-6, 0, -4), new(-.1f, 3, 4));
+int store = rooms.AddRoom(new(.1f, 0, -4), new(6, 3, 4));
+int door = rooms.AddPortal(new(0, 1, 0), hall, store, open: 0);
+
+rooms.SetOpen(door, swing); // 0 shut, 1 wide open
+var heard = Perception.Listen(ear, noise, rooms);
+if (heard.Heard) guard.Investigate(heard.Apparent);
+```
+
+`Distance` is the length of the way around the corners. `Apparent` is the last opening on it, so a guard walks to the door and not straight to a source it cannot place. A closed door leaves 0.4 of the noise's radius, a wall 0.25 and an open portal 0.95. Set `DoorMuffling`, `WallMuffling` and `PortalMuffling` to change that. Everything outside the rooms is `SoundRooms.Outdoors`. Give a wide opening a half size, so that sound passes at the closest point instead of the center.
+
+A game with an [`AudioEnvironment`](audio.md#rooms-portals-and-reverb) already has the rooms. Pass its `Sound`, and guards hear through the same doors as the player.
+
 ## Read decisions on a replay
 
 `tree.Transition` holds the last change of action:
@@ -73,4 +92,4 @@ mantis inspect --project samples/Watchpost watchpost.json decision --tick 500
 
 ## Limits
 
-Sight and hearing use straight lines against axis-aligned boxes. Hearing does not route sound around corners. Agents in the sample steer straight at their goal and slide along walls. To find a way around obstacles, use a [navigation mesh and crowd](navigation.md).
+Sight uses straight lines against axis-aligned boxes. So does hearing, unless it gets rooms. Rooms are axis-aligned boxes too, and furniture inside a room does not muffle sound. A noise and a listener in the same room hear each other in a straight line. To send agents around obstacles, use a [navigation mesh and crowd](navigation.md).
