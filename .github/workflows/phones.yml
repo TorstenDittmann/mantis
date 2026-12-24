@@ -51,6 +51,10 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           export JAVA_HOME=$JAVA_HOME_21_X64
+          # avdmanager and the emulator look in different folders unless this names one.
+          export ANDROID_AVD_HOME=$HOME/.android/avd
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          mkdir -p "$ANDROID_AVD_HOME"
           dotnet workload install android
           tools=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | sort -V | tail -1)
           yes | "$tools/sdkmanager" --licenses > /dev/null || true
@@ -68,7 +72,9 @@ jobs:
       - run: dotnet build src/Mantis.Cli -c Release
       - name: Wait for the emulator
         run: |
-          timeout 420 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+          sleep 5
+          pgrep -f 'avd mantis' > /dev/null || { cat artifacts/android/emulator.txt; exit 1; }
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done' || { cat artifacts/android/emulator.txt; exit 1; }
           "$ANDROID_HOME/platform-tools/adb" shell settings put global window_animation_scale 0
           "$ANDROID_HOME/platform-tools/adb" shell settings put secure immersive_mode_confirmations confirmed
       - name: Play a game on Android
@@ -95,10 +101,10 @@ jobs:
           key: wgpu-phones-${{ runner.os }}-${{ hashFiles('src/Mantis.Gpu/Mantis.Gpu.csproj') }}
       - name: Install the iOS workload
         run: |
-          ls -d /Applications/Xcode*.app
-          xcodebuild -version
-          xcrun simctl list runtimes
           dotnet workload install ios
+          # The workload names its Xcode, such as Microsoft.iOS.Sdk.net11.0_27.3. The runner starts with another one.
+          version=$(ls -d "$MISE_DOTNET_ROOT"/packs/Microsoft.iOS.Sdk.net*_* | sed 's/.*_//' | sort -V | tail -1)
+          echo "DEVELOPER_DIR=/Applications/Xcode_$version.app/Contents/Developer" >> "$GITHUB_ENV"
       - run: dotnet build src/Mantis.Cli -c Release
       - name: Play a game on iOS
         run: dotnet run tests/ios-smoke.cs -- --out artifacts/ios

@@ -72,7 +72,8 @@ internal static class Phones
                 "Sdkmanager installs a missing platform, for example 'sdkmanager \"platforms;android-37\" \"build-tools;37.0.0\"'.";
         if (platform == "ios" && Says("requires Xcode"))
             return "The installed iOS workload needs another version of Xcode. " +
-                log.Split('\n').First(line => line.Contains("requires Xcode", StringComparison.OrdinalIgnoreCase)).Trim();
+                log.Split('\n').First(line => line.Contains("requires Xcode", StringComparison.OrdinalIgnoreCase)).Split(" error : ")[^1].Split(" [")[0].Trim() +
+                " DEVELOPER_DIR chooses another installed one.";
         return null;
     }
 }
