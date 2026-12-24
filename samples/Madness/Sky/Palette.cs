@@ -17,7 +17,7 @@ internal readonly record struct Palette(float Stops, float Warm, float Tint, flo
         new(-.10f, -.01f, -.012f, 1.14f, .80f, new(.003f, .004f, .005f), new(1.00f, 1.00f, .99f), .36f, .60f),    //  4 lamplight, then grey nothing
         new(-.05f, .08f, .01f, 1.10f, .88f, new(.005f, .004f, .005f), new(1.03f, .995f, .95f), .32f, .30f),  //  5 copper sky
         new(-.05f, -.05f, 0, .96f, .66f, new(.010f, .012f, .014f), new(.98f, 1.00f, 1.00f), .30f, .45f),     //  6 flat and shadowless
-        new(-.15f, -.01f, -.012f, 1.12f, .82f, new(.000f, .002f, .004f), new(1.00f, 1.00f, 1.00f), .34f, .50f),  //  7 cold grey to black
+        new(-.15f, -.02f, 0, 1.12f, .74f, new(.002f, .003f, .006f), new(1.01f, 1.00f, 1.00f), .34f, .50f),  //  7 deep blue to black
         new(-.15f, .05f, .03f, 1.12f, 1.04f, new(.003f, .003f, .012f), new(1.05f, .98f, .95f), .36f, .30f),  //  8 low red sun, long blue alleys
         new(.00f, .04f, 0, 1.10f, .95f, new(.002f, .003f, .005f), new(1.03f, 1.00f, .95f), .42f, .05f),      //  9 two torches, raking light
         new(.00f, .10f, 0, 1.06f, .84f, new(.006f, .004f, .002f), new(1.04f, .99f, .90f), .40f, 0),          // 10 brown dusk

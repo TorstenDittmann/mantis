@@ -9,9 +9,22 @@ float line(vec2 p) {
     if (pick.w == 0.) return 0.; vec4 k = pick * 1200.; float t = (p.x - k.x) / (k.y - k.x); if (t < -.01 || t > 1.02) return 0.; float a = abs(p.y - k.z - 5. * sin(t * 3.) - 3. * noise2(vec2(p.x * .02, 1.)) + t * 6.), b = abs(p.y - k.z - 9. + 9. * t - 4. * noise2(vec2(p.x * .025, 9.)));
     return max(smoothstep(4.2, 1.6, a), .8 * smoothstep(3.6, 1.2, b) * step(.12, t) * step(t, .93));
 }
+// Snowflakes that land on the open page, lie a while, melt into a drop and dry. x: ice, y: water.
+vec2 flakes(vec2 cm, float snow, float clock) {
+    vec2 all = vec2(0.);
+    for (int k = 0; k < 3; k++) {
+        vec2 q = cm * (k == 0 ? .75 : k == 1 ? 1.05 : 1.7) + float(k) * vec2(3.7, 8.1), cell = floor(q); float own = hash2(cell + float(k) * 17.), life = 5. + 6. * own, turn = clock / life + own * 9., age = fract(turn), go = floor(turn);
+        vec2 r = vec2(hash2(cell + go * 1.7), hash2(cell + go * 2.3 + 41.)); if (hash2(cell + go * 3.1 + 7.) > snow * (.16 + .40 * noise2(cell * .37 + go))) continue;
+        vec2 d = fract(q) - .2 - .6 * r; d /= k == 0 ? .75 : k == 1 ? 1.05 : 1.7; float size = .045 + .125 * r.x * r.x, far = length(d), a = atan(d.y, d.x) + r.y * 6.; a = abs(mod(a, 1.0472) - .5236); vec2 arm = far * vec2(cos(a), sin(a));
+        float star = max(smoothstep(.016, .006, arm.y) * step(arm.x, size), max(smoothstep(.014, .004, abs(abs(arm.y) - (arm.x - size * .45) * .6)) * step(size * .45, arm.x) * step(arm.x, size * .8), smoothstep(size * .30, size * .22, arm.x)));
+        if (hash2(cell + go * 5.3) < .55) star = smoothstep(size * .55, size * .30, far + .05 * noise2(d * 40. + own * 9.)) * .8;
+        float melt = smoothstep(.30, .55, age), drop = smoothstep(size * .75, size * .55, far + .012 * noise2(cm * 14.)); all = max(all, vec2(star * (1. - melt), drop * melt * (1. - smoothstep(.72, 1., age))));
+    }
+    return all;
+}
 void surface(inout Surface s, SurfaceInput i) {
     vec2 uv = i.uv, cm = uv * vec2(12.5, 18.75); float seed = leaf.x;
-    vec4 ink = texture(marks, uv);
+    vec4 ink = texture(marks, uv); float snow = floor(leaf.y) * .1, wet = fract(leaf.y); vec4 lay = vec4(lies.xyz, sqrt(max(0., 1. - dot(lies.xyz, lies.xyz))));
     // Paper: fibres, a warm middle, brown edges, a few spots of age.
     float tooth = noise2(cm * 62.) * .6 + noise2(cm * 145. + 3.) * .4, grain = fibres(cm * 9. + seed);
     vec3 paper = mix(vec3(.63, .535, .385), vec3(.72, .635, .48), noise2(cm * .35 + seed * 3.) * .6 + grain * .4);
@@ -29,7 +42,7 @@ void surface(inout Surface s, SurfaceInput i) {
     vec2 g = abs(fract(cm * 2. + .5) - .5), w = fwidth(cm * 2.); vec2 l = 1. - smoothstep(w * .5 + .012, w * 1.5 + .014, g); float grid = max(l.x, l.y) * (.55 + .45 * noise2(cm * 3.)) * smoothstep(.45, .6, edge.x) * smoothstep(1.1, 1.2, uv.y * 18.75) * smoothstep(.45, .6, edge.y);
     paper = mix(paper, paper * vec3(.74, .83, .90), grid * .55);
     // Water that dried: a pale field with a dark line around it.
-    if (leaf.y > 0.) { float b = blot(cm / 12.5, vec2(fract(seed * .37) * .9, .25 + fract(seed * .71) * 1.1), .22 + .16 * fract(seed * .53)); paper *= 1. - leaf.y * (.16 * smoothstep(.10, .0, abs(b - 1.)) * vec3(.6, .8, 1.) + .07 * step(b, 1.) * vec3(.5, .8, 1.)); }
+    if (wet > 0.) { float b = blot(cm / 12.5, vec2(fract(seed * .37) * .9, .25 + fract(seed * .71) * 1.1), .22 + .16 * fract(seed * .53)); paper *= 1. - wet * (.16 * smoothstep(.10, .0, abs(b - 1.)) * vec3(.6, .8, 1.) + .07 * step(b, 1.) * vec3(.5, .8, 1.)); }
     // What is written so far.
     float when = ink.a * 255., there = when < .5 ? 1. : when > 253.5 ? written.y : 1. - smoothstep(written.x * 254. - 1.5, written.x * 254. + .5, when);
     vec3 m = ink.rgb * there; m.r = max(m.r, line(uv * vec2(1200., 1800.)) );
@@ -38,12 +51,18 @@ void surface(inout Surface s, SurfaceInput i) {
     paper = mix(paper, vec3(.040, .039, .043), lead * .95); paper = mix(paper, vec3(.36, .035, .02), red * .85);
     // Frost that grows in from the corners.
     float ice = 0.; if (leaf.z > 0.) { float reach = min(edge.x, edge.y) + 1.8 * noise2(cm * .8 + seed) + .5 * noise2(cm * 5.) + .25 * noise2(cm * 17.); ice = smoothstep(leaf.z * 3.4, leaf.z * 3.4 - .9, reach); paper = mix(paper, vec3(.80, .85, .90), ice * (.35 + .5 * noise2(cm * 55.))); }
-    // Held up in the open, the pencil throws a shadow that no shadow map is fine enough for.
-    if (written.w > 0.) { bool hand = written.z > 5.; float turn = hand ? 1.38 : 1.60, high = hand ? .35 : .15; vec2 way = vec2(sin(turn), cos(turn)), d = cm - (vec2(written.z - (hand ? 10. : 0.), written.w) * vec2(12.5, 18.75) + vec2(-.04, .20) * (1. + high)); float t = dot(d, way), off = abs(d.x * way.y - d.y * way.x), wide = .12 + min(t, 1.8) * .14, soft = .10 + max(t, 0.) * .035 + high * .4; paper *= 1. - .52 * smoothstep(-.1, .5, t) * smoothstep(wide + soft, wide - soft, off); }
-    s.baseColor = paper * i.instance.rgb; s.roughness = mix(mix(.86, .48, lead * .8), .35, ice * .6); s.specular = mix(.45, .8, max(lead, ice));
+    vec2 fallen = vec2(0.); if (snow > 0.) { fallen = flakes(cm, snow, lies.w); paper *= 1. - .16 * fallen.y; paper = mix(paper, vec3(.86, .90, .95), fallen.x * .9); }
+    // The pencil lies on the page. No shadow map is fine enough for the dark line where it touches, and for the soft shadow beside it.
+    if (written.w > 0.)
+    {
+        float u = written.z, turn = 1.62 - .95 * smoothstep(.5, .75, u); vec2 way = vec2(sin(turn), cos(turn)), d = cm - vec2(u, written.w) * vec2(12.5, 18.75);
+        float t = dot(d, way), off = abs(d.x * way.y - d.y * way.x), wide = clamp((t - .1) / 1.7, 0., 1.) * .37; paper *= 1. - .62 * smoothstep(.3, 1.5, t) * smoothstep(7.25, 6.95, t) * exp(-max(off - wide, 0.) * 9.);
+        d -= vec2(-.05, .24); t = dot(d, way); off = abs(d.x * way.y - d.y * way.x); paper *= 1. - .50 * smoothstep(-.05, .5, t) * smoothstep(7.4, 6.9, t) * smoothstep(wide + .22, wide - .10, off);
+    }
+    s.baseColor = paper * i.instance.rgb; s.roughness = mix(mix(mix(.86, .48, lead * .8), .35, ice * .6), .12, fallen.y); s.specular = mix(.45, .8, max(lead, ice));
     // The tooth of the paper, the dents of the pencil and slow waves of damp.
-    float h = tooth * .0000022 - lead * .000007 + noise2(cm * 1.1 + seed) * .00012 + ice * noise2(cm * 38.) * .00003;
+    float h = tooth * .0000022 - lead * .000007 + noise2(cm * 1.1 + seed) * .00012 + ice * noise2(cm * 38.) * .00003 + fallen.x * .00006 + fallen.y * .00009;
     // Millimetres disappear in the coordinates of a wide land, so the slope comes from the place on the page and from how the book is turned.
-    vec3 across = vec3(1., 0., 0.) + 2. * cross(lies.xyz, cross(lies.xyz, vec3(1., 0., 0.)) + lies.w * vec3(1., 0., 0.)), along = vec3(0., 0., 1.) + 2. * cross(lies.xyz, cross(lies.xyz, vec3(0., 0., 1.)) + lies.w * vec3(0., 0., 1.)); vec2 ux = dFdx(uv), uy = dFdy(uv);
+    vec3 across = vec3(1., 0., 0.) + 2. * cross(lay.xyz, cross(lay.xyz, vec3(1., 0., 0.)) + lay.w * vec3(1., 0., 0.)), along = vec3(0., 0., 1.) + 2. * cross(lay.xyz, cross(lay.xyz, vec3(0., 0., 1.)) + lay.w * vec3(0., 0., 1.)); vec2 ux = dFdx(uv), uy = dFdy(uv);
     vec3 dx = across * ux.x * .125 + along * ux.y * .1875, dy = across * uy.x * .125 + along * uy.y * .1875, n = i.normal, r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); s.normal = normalize(abs(det) * n - slope);
 }

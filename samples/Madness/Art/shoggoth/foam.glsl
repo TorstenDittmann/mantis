@@ -20,8 +20,7 @@ float pustule(vec3 id, float age) { return step(.72, fract(id.z * 3.3)) * step(l
 // One layer of bubbles around q. The hull point is q - n * high. Heights in the vertex function, distances in the fragment.
 void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, float seed, float full, float soft, float time, bool heights) {
     if (full < .02) return;
-    // Bubbles are pulled down onto the skin, so look a little above it for their cells.
-    vec3 g = askew * (q + n * (size * .14 - high) - origin) / size, base = floor(g - .5);
+    vec3 g = askew * (q - origin) / size, base = floor(g - .5);
     for (int i = 0; i < 8; i++) {
         vec3 cell = base + vec3(i & 1, (i >> 1) & 1, i >> 2), h = hash33(mod(cell, 289.) + seed);
         vec3 c = origin + (cell + .5 + (h - .5) * .44) * askew * size;
@@ -31,12 +30,12 @@ void layer(inout Foam f, vec3 q, vec3 n, float high, vec3 origin, float size, fl
         r *= 1. - smoothstep(.02, .62, up / size);
         if (r < .01) continue;
         // It never leaves the skin, or it would stand on a stalk.
-        float drop = max(up - mix(.05, .5, h.z * h.z) * r, 0.); c -= n * drop; up -= drop; r *= 1. - smoothstep(.22, .46, drop / size); if (r < .01) continue;
+        float drop = max(up - mix(.05, .5, h.z * h.z) * r, 0.); c -= n * drop; up -= drop; r *= 1. - smoothstep(.10, .34, drop / size); if (r < .01) continue;
         vec3 d = q - c; float value;
         if (heights) { float flat2 = max(dot(d, d) - (up - high) * (up - high), 0.) / (r * r); value = up + r * (sqrt(max(1. - flat2, 0.)) - 2.5 * max(flat2 - 1., 0.)); }
         else value = r - length(d);
         // A cell comes into view and leaves it only while its bubble does not matter, or bubbles would be cut off.
-        vec3 off = abs(g - .5 - cell); value -= r * 2. * smoothstep(.60, .98, max(off.x, max(off.y, off.z)));
+        vec3 off = abs(g - .5 - cell); off = 1. - smoothstep(.80, .99, off); value -= r * 1.2 * (1. - off.x * off.y * off.z);
         float w = exp(clamp(value / soft, -30., 30.)); f.sum += w;
         if (!heights) { f.way += normalize(d) * w; f.tone += h.z * w; f.lamp = max(f.lamp, pustule(h, beat) * smoothstep(-.35, 0., value * softness / soft) * min(1., r * 6.)); if (value <= f.best) f.second = max(f.second, value); else { f.second = f.best; f.best = value; f.centre = c; f.radius = r; f.id = h; f.age = beat; } }
     }

@@ -9,7 +9,6 @@
 | `Art/story/desk/compass` | [Seadogs Compass](https://polyhaven.com/a/seadogs_compass), Poly Haven | CC0 |
 | `Art/story/desk/watch` | [Vintage Pocket Watch](https://polyhaven.com/a/vintage_pocket_watch), Poly Haven | CC0 |
 | `Art/story/desk/glasses` | [Round Spectacles](https://polyhaven.com/a/round_spectacles), Poly Haven. Without the vertex colours | CC0 |
-| `Art/story/desk/table` | [Wood Table Worn](https://polyhaven.com/a/wood_table_worn), Poly Haven, on one plate | CC0 |
 | `Art/story/sketches`, the shaders, the pencil, the book, the slips, the frost | Made for this game by `Art/story/sketch.cs` and `Story/` | MIT |
 
 The pictures are smaller copies of the originals.
