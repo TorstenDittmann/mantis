@@ -38,6 +38,7 @@ bridge.Damage(new(-2.7f, 1, 0), radius: 1.5f, amount: 3, speed: 5);
 - **Load.** Each piece is rigid and each bond is an elastic seam that resists stretching, sliding, bending and twisting. After a change, the solver balances gravity over the part that changed. `Stress(piece)` is the share of its strength that the worst bond uses. The seam breaks at one. Pressure adds friction, so a pressed joint slides later.
 - **Damage.** `Damage` weakens the bonds around a point and throws loose pieces outward. `Break` cuts one piece free. `Remove` takes it out of the world, for example to clear rubble.
 - **Impacts.** A body that hits a standing piece faster than 1 unit/s weakens its bonds by the momentum per area over the material's `Toughness`. Falling pieces damage what they land on in the same way. Resting weight does no damage.
+- **Hits that break a piece.** With [`Rubble`](cutting.md#break-the-pieces-of-a-structure), a hard hit also breaks the piece itself into shards.
 
 One round of breaking runs per tick, worst bonds first, so a collapse spreads over several ticks. A group that no longer reaches the ground falls as a welded cluster. Its welds break when it lands hard.
 
@@ -88,7 +89,7 @@ A solve runs only in ticks that follow a change, and only for the connected part
 - The solver carries the structure's own weight. People, vehicles and resting debris add no load.
 - Every material is equally stiff. A steel frame does not draw load away from a stone wall.
 - Loads are static. Swaying, wind and the momentum of a sagging roof are not included, except for impacts.
-- Pieces do not break into smaller ones. Divide them in the design.
+- Pieces break into smaller ones only with a [`Rubble`](cutting.md#break-the-pieces-of-a-structure). The shards carry no load.
 - Two structures do not bond to each other. Use one design for connected buildings.
 
 ## Verify a change

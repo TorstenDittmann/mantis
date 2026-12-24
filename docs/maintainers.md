@@ -79,6 +79,7 @@ Use the smallest relevant C# test while iterating, for example `dotnet test test
 | Physics, traversal or streaming | [Contact regressions](physics.md#verify-a-change), `dotnet run tests/physics-web-smoke.cs`, `dotnet run tests/rigid-stress-web-smoke.cs` and [district replay](../tests/Mantis.Tests/VoxelEditTests.cs) |
 | Behavior trees or perception | [AI guide](ai.md), `BehaviorTests` and the Watchpost block of `dotnet run tests/examples-smoke.cs` |
 | Breakable structures | [Structure guide](structures.md), `StructureTests`, `RigidChangeTests`, the Keystone block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/keystone-smoke.cs` |
+| Cutting and breaking solids | [Cutting guide](cutting.md), `BreakablesTests`, `StructureTests` and `dotnet run tests/cutting-smoke.cs` for the same bits in the browser |
 | Vehicles | [Vehicle guide](physics.md#drive-a-vehicle), `VehicleTests`, the Overland block of `dotnet run tests/examples-smoke.cs` and `dotnet run tests/overland-smoke.cs` |
 | The Bridge Wakes or Spanbreaker | `dotnet run tests/bridge-wakes.cs` and `dotnet run tests/spanbreaker-smoke.cs`. The race compiles the film's source. |
 | Navigation meshes or crowds | [Navigation guide](navigation.md), `NavMeshTests` and the Shortcut block of `dotnet run tests/examples-smoke.cs` |
