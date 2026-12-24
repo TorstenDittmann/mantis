@@ -8,7 +8,8 @@ using Mantis.Game;
 using Mantis.Graphics;
 using Mantis.Native;
 using Mantis.Rendering;
-using MantisProject;
+// Only this name, so that a type of the game called Task or Program does not hide one that the host uses.
+using ProjectGame = MantisProject.ProjectGame;
 
 CrashReporter? crashes = null;
 try
@@ -84,8 +85,10 @@ try
     if (mode == "capture")
     {
         path = Path.GetFullPath(Take("--out") ?? throw new ArgumentException("Expected --out FILE.png."));
-        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || Path.Exists(path) || Path.Exists(path + ".json"))
-            throw new ArgumentException("Choose a new PNG path for --out.");
+        if (!path.EndsWith(".png", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("Expected --out FILE.png.");
+        // Name the file in the way. After a picture is deleted, its receipt is easily overlooked.
+        foreach (string file in new[] { path, path + ".json" })
+            if (Path.Exists(file)) throw new ArgumentException($"Choose a new PNG path for --out. {Path.GetFileName(file)} already exists.");
     }
 
     int stride = 1, until = -1;

@@ -26,6 +26,15 @@ internal sealed record PlaytestFault(string Code, string Severity, int? Tick, st
     /// <summary>Minutes and seconds of a tick, as the sheet shows them.</summary>
     public static string Time(int tick) => FormattableString.Invariant($"{tick / 3600}:{tick / 60 % 60:00}.{tick % 60 / 6}");
 
+    /// <summary>An error while the game loads, which the headless and the desktop part can both meet.</summary>
+    public static PlaytestFault Loading(Exception error)
+    {
+        var cause = error.GetBaseException();
+        return new("loadingCrash", Fault, 0, $"The game fails while it loads, with {cause.GetType().Name}: {cause.Message}",
+            "Players see only this error. Captures skip this step, so test it with mantis play. Check Loading, Looks and the first scene.",
+            new() { ["stack"] = List((cause.StackTrace ?? "").Split('\n').Take(12).Select(l => l.Trim())) });
+    }
+
     public static JsonArray List<T>(IEnumerable<T> items) => new([.. items.Select(Node)]);
 
     // Games built ahead of time have no serializer to ask, so name the types that lists hold.

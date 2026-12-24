@@ -261,10 +261,7 @@ public static class PlaytestPictures
         }
         catch (Exception e)
         {
-            var cause = e.GetBaseException();
-            faults.Add(new("loadingCrash", PlaytestFault.Fault, 0, $"The game fails while it loads, with {cause.GetType().Name}: {cause.Message}",
-                "Players see only this error. Captures skip this step, so test it with mantis play. Check Loading, Looks and the first scene.",
-                new() { ["stack"] = PlaytestFault.List((cause.StackTrace ?? "").Split('\n').Take(12).Select(l => l.Trim())) }));
+            faults.Add(PlaytestFault.Loading(e));
         }
         return clock.Elapsed.TotalMilliseconds;
     }
