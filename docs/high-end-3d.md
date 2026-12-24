@@ -103,7 +103,7 @@ Start with a small courtyard door containing glass, painted timber and a brass h
 
 Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LAND-01`](https://github.com/TorstenDittmann/mantis/issues/281) · [`LAND-02`](https://github.com/TorstenDittmann/mantis/issues/282) · [`LAND-03`](https://github.com/TorstenDittmann/mantis/issues/283) · [`LAND-04`](https://github.com/TorstenDittmann/mantis/issues/420)
 
-[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its grass, shrubs and pines are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks.
+[Ridgeway](../samples/Ridgeway) is the reference for [heightmap terrain](terrain.md). A courier walks over seeded hills, through a cut that the player digs, and finds it unchanged after the ground was evicted. Its road, riverbed and rock faces are [blended materials](terrain.md#blend-ground-materials) that gameplay can read too. Its trees, flowers and grass are [scattered from a seed](terrain.md#scatter-plants), and the courier walks around the trunks. The errand takes a [year](seasons.md), with blossom, falling leaves and snow.
 
 #### Atmosphere and weather
 
@@ -180,7 +180,9 @@ Issues: [`SHOW-01`](https://github.com/TorstenDittmann/mantis/issues/311) · [`S
 
 [The Wilderness](../samples/Wilderness) is the scene for SHOW-03. One recorded walk leads through forest and a clearing to a mountain ridge and back while the ground loads around it. Its [test](../tests/wilderness-smoke.cs) checks the streaming budget, that the trailhead returns unchanged and that a loading tile does not show. Times on real hardware and a review are open.
 
-[The Expedition](../samples/Expedition) is the scene for SHOW-05. A clothed climber walks up a ridge, climbs a scanned cliff and stands above the clouds in a close-up that the player can take over at any moment. Its [test](../tests/expedition-smoke.cs) measures foot and hand contact, cloth, expressions, camera steps and seven takeovers. Times on real hardware are open.
+[The Expedition](../samples/Expedition) is the scene for SHOW-05. A clothed climber walks up a ridge, climbs a scanned cliff and stands above the clouds in a close-up that the player can take over at any moment. Its [test](../tests/expedition-smoke.cs) measures foot and hand contact, cloth, expressions, camera steps, seven takeovers and four more lines up the cliff. Times on real hardware are open.
+
+[The Storm](../samples/Storm) is the scene for SHOW-06. A fishing boat passes a pier that lightning sets on fire, and the pier falls into the channel. Its [test](../tests/storm-smoke.cs) checks buoyancy, that thunder arrives as late as its distance asks, and that a repeated strike moves every body the same way. Times on real hardware and a review are open.
 
 #### Evidence for each showcase
 

@@ -31,7 +31,9 @@ public sealed class WaterGeometryTests
             foreach (var instance in batch.Instances)
             {
                 float size = instance.Model.M11;
-                if (size == 0) continue;
+                // The audit rejects a size of zero, so empty places only have a tiny one.
+                Assert.NotEqual(0, instance.Model.GetDeterminant());
+                if (size < 1) continue;
                 var corner = new Vector2(instance.Model.M41, instance.Model.M43);
                 var edge = new HashSet<Vector2>();
                 foreach (uint index in batch.Mesh.Indices)
@@ -64,14 +66,14 @@ public sealed class WaterGeometryTests
         var geometry = new WaterGeometry(new Water(0, bed: bed)) { Distance = 100 };
         var scene = Look(new(0, 2, 0));
         geometry.Append(scene);
-        var placed = Tiles(scene).SelectMany(b => b.Instances).Where(i => i.Model.M11 > 0).ToArray();
+        var placed = Tiles(scene).SelectMany(b => b.Instances).Where(i => i.Model.M11 >= 1).ToArray();
         Assert.NotEmpty(placed);
         // The bed is tested in blocks of eight samples, which are 16 units here.
         Assert.All(placed, i => Assert.True(i.Model.M41 + i.Model.M11 > -17, $"{i.Model.M41}"));
 
         var ahead = Look(new(0, 2, 0), new CameraPose(new(0, 2, 0), new(10, 1, 0), 1).ViewProjection(1.6f));
         geometry.Append(ahead);
-        Assert.True(Tiles(ahead).SelectMany(b => b.Instances).Count(i => i.Model.M11 > 0) < placed.Length);
+        Assert.True(Tiles(ahead).SelectMany(b => b.Instances).Count(i => i.Model.M11 >= 1) < placed.Length);
     }
 
     [Theory]
