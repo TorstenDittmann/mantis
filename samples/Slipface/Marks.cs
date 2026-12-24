@@ -14,7 +14,9 @@ internal sealed class Marks
     /// <summary>A step of a tire: the middle of the print, half its width to the left and how firm it is. A gap starts a new trail.</summary>
     public readonly record struct Step(Vector3 At, Vector3 Side, float Firm, float Along, Kind Kind, bool Gap);
 
-    private const int Longest = 420;
+    /// <summary>The oldest steps go away this many at a time, and the view draws them in pieces of that size.</summary>
+    public const int Piece = 60;
+    private const int Longest = 7 * Piece;
 
     public readonly List<Puff> Puffs = [];
     public readonly List<Step>[] Trails = [[], []];
@@ -88,7 +90,7 @@ internal sealed class Marks
         }
         float firm = kind switch { Kind.Smoke => 0, Kind.Sand => .75f, _ => 1 } * Math.Clamp(spot.Pressed * 8 + .35f, 0, 1);
         list.Add(new(at, Vector3.Cross(Vector3.UnitY, flat) * (game.Pressure.Width * .5f), firm, along, kind, false));
-        if (list.Count > Longest) list.RemoveRange(0, 60);
+        if (list.Count > Longest) list.RemoveRange(0, Piece);
         Changes++;
     }
 

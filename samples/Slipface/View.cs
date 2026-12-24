@@ -27,13 +27,16 @@ internal sealed class View : IDisposable
     private readonly Scene _scene = new();
     private readonly HashSet<TerrainTile> _ready = [];
     private readonly List<Batch> _still = [];
+    private readonly Stones[] _stones;
     private readonly (string Id, Mesh Mesh, RenderPass Passes)[] _body, _wheel, _axle;
     private readonly Mesh _lampOn, _puff, _flakes;
     private readonly ShaderMaterial _tread;
     private readonly Instruments _instruments = new();
-    private Mesh? _prints;
-    private int _printed = -1;
-    private readonly Dictionary<Vector3, Vertex[]> _laid = [];
+    // The prints in pieces, by their first step, how many they have and whether they fade at their beginning.
+    private Dictionary<(Vector3, int, bool), Mesh> _prints = [], _printsBefore = [];
+    private readonly List<Mesh> _printed = [];
+    private int _changes = -1;
+    private readonly List<(Instance Card, Vector4 Data)> _puffs = [];
 
     public static float Hour(float progress) => 15.35f + 1.9f * Land.Smooth(progress * .98f + .02f * progress);
 
@@ -113,11 +116,11 @@ internal sealed class View : IDisposable
             float z = 268 + 390 * SeededNoise.At(i, 1, 9), side = SeededNoise.At(i, 2, 9) * 2 - 1, x = Land.Center(z) + side * MathF.Abs(side) * 60, size = .03f + .15f * Pow(SeededNoise.At(i, 3, 9), 4);
             if (Land.Height(x, z) is var y) pebbles[i % 4].Add(new(CreateScale(size) * CreateRotationY(i) * CreateTranslation(x, y + size * .1f, z), Tone(z, i % 6)));
         }
-        for (int i = 0; i < 4; i++)
+        _stones = [.. Enumerable.Range(0, 4).Select(i =>
         {
-            _still.Add(new(Shade(Scenes.Part("camp", $"stone{i}0-rock"), stone), [.. stones[i]]) { Id = "stones" });
-            _still.Add(new(Shade(Scenes.Part("camp", $"stone{i}1-rock"), stone), [.. pebbles[i]]) { Passes = RenderPass.Color, Id = "pebbles" });
-        }
+            var coarse = Scenes.Part("camp", $"stone{i}1-rock");
+            return new Stones([.. new[] { Scenes.Part("camp", $"stone{i}0-rock"), coarse, MeshReducer.Simplify(coarse, 130), MeshReducer.Simplify(coarse, 40) }.Select(m => Shade(m, stone))], [.. stones[i]], [.. pebbles[i]]);
+        })];
 
         _still.Add(new(Country(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f)).With("recede", new Vector4(Land.Radius - 62, Land.Radius - 18, 0, 0))), [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "country" });
         _puff = Card(assets.Surface("puff").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.5f, .5f, .5f), ScatterDepth = 1 }));
@@ -179,6 +182,7 @@ internal sealed class View : IDisposable
         _ground.AppendVisible(_scene, width, 1080);
         Prepare(game.Terrain, LodProjection.Create(_scene.ViewProjection, width, 1080, _scene.LodPixelError));
         _scene.Batches.AddRange(_still);
+        foreach (var kind in _stones) kind.Append(_scene.Batches, camera.Eye);
         _globals["sunward"] = new(sky.SunDirection, 0);
         _globals["heart"] = new(game.Vehicle.Body.Position, 0);
         Truck(game, blend, sky);
@@ -250,45 +254,57 @@ internal sealed class View : IDisposable
         _scene.LocalLights = [.. lights];
     }
 
-    // The prints of the rear tires as one strip along the bottom of each rut.
+    // The prints of the rear tires as strips along the bottom of each rut. A strip comes in pieces, and only the piece with the newest steps
+    // changes, because the ground under a print stays as it is once the truck has gone on.
     private void Prints(ProjectGame game)
     {
         var marks = game.Marks;
-        if (_printed != marks.Changes)
+        if (_changes != marks.Changes)
         {
-            _printed = marks.Changes;
-            // The ground under a print stays as it is once the truck has gone on, so only the newest ones ask for it again.
-            if (_laid.Count > 2000) _laid.Clear();
-            var vertices = new List<Vertex>();
-            var indices = new List<uint>();
+            _changes = marks.Changes;
+            _printed.Clear();
+            (_prints, _printsBefore) = (_printsBefore, _prints);
+            _prints.Clear();
             foreach (var trail in marks.Trails)
-                for (int i = 0; i < trail.Count; i++)
+                for (int first = 0; first < trail.Count - 1; first += Marks.Piece)
                 {
-                    var step = trail[i];
-                    if (i >= trail.Count - 6 || !_laid.TryGetValue(step.At, out var print)) _laid[step.At] = print = Lay(game.Loose.Surface, step);
-                    uint first = (uint)vertices.Count;
-                    float worn = Math.Clamp(i / 40f, 0, 1);
-                    foreach (var vertex in print) vertices.Add(vertex with { Color = vertex.Color with { W = vertex.Color.W * worn } });
-                    if (i == 0 || trail[i - 1].Gap) continue;
-                    for (uint k = 0; k < 4; k++) indices.AddRange([first + k - 5, first + k - 4, first + k + 1, first + k - 5, first + k + 1, first + k]);
+                    int count = Math.Min(Marks.Piece + 1, trail.Count - first);
+                    var key = (trail[first].At, count, first == 0);
+                    if (first + count > trail.Count - 6 || !_printsBefore.TryGetValue(key, out var mesh)) mesh = Strip(game.Loose.Surface, trail, first, count);
+                    if (mesh == null) continue;
+                    _prints[key] = mesh;
+                    _printed.Add(mesh);
                 }
-            _prints = indices.Count == 0 ? null : new([.. vertices], [.. indices]) { Shading = _tread };
         }
-        if (_prints == null) return;
-        _scene.Batches.Add(new(_prints, [new(Identity, Vector4.One)]) { Passes = RenderPass.Transparent, Id = "prints" });
+        foreach (var mesh in _printed) _scene.Batches.Add(new(mesh, _here) { Passes = RenderPass.Transparent, Id = "prints", StaticTransforms = true });
     }
 
-    private static Vertex[] Lay(Terrain ground, Marks.Step step)
+    private static readonly Instance[] _here = [new(Identity, Vector4.One)];
+
+    private Mesh? Strip(Terrain ground, List<Marks.Step> trail, int first, int count)
+    {
+        var vertices = new Vertex[count * 5];
+        var indices = new List<uint>(count * 24);
+        for (int i = 0; i < count; i++)
+        {
+            float worn = Math.Clamp((first + i) / 40f, 0, 1);
+            Lay(ground, trail[first + i], worn, vertices.AsSpan(i * 5, 5));
+            if (i == 0 || trail[first + i - 1].Gap) continue;
+            uint at = (uint)i * 5;
+            for (uint k = 0; k < 4; k++) indices.AddRange([at + k - 5, at + k - 4, at + k + 1, at + k - 5, at + k + 1, at + k]);
+        }
+        return indices.Count == 0 ? null : new(vertices, [.. indices]) { Shading = _tread };
+    }
+
+    private static void Lay(Terrain ground, Marks.Step step, float worn, Span<Vertex> row)
     {
         var way = Vector3.Normalize(Vector3.Cross(step.Side, Vector3.UnitY));
-        var row = new Vertex[5];
         for (int k = -2; k <= 2; k++)
         {
             var at = step.At + step.Side * (k * .46f);
             at.Y = ground.Height(at.X, at.Z) + .006f;
-            row[k + 2] = new(at, Normal(ground, at), new(way.X * .5f + .5f, way.Z * .5f + .5f, (int)step.Kind / 3f, step.Firm), new(k * .5f, step.Along));
+            row[k + 2] = new(at, Normal(ground, at), new(way.X * .5f + .5f, way.Z * .5f + .5f, (int)step.Kind / 3f, step.Firm * worn), new(k * .5f, step.Along));
         }
-        return row;
     }
 
     private static Vector3 Normal(Terrain ground, Vector3 p) =>
@@ -306,7 +322,8 @@ internal sealed class View : IDisposable
         _globals["cold"] = new(cold, .22f * still + .35f * cold, 0, 0);
         _scene.Batches.Add(new(_flakes, [new(Identity, Vector4.One)]) { Bounds = new(eye - new Vector3(12, 5, 12), eye + new Vector3(12, 5, 12)), Passes = RenderPass.Transparent, Id = "flakes" });
 
-        var puffs = new List<(Instance Card, Vector4 Data)>();
+        var puffs = _puffs;
+        puffs.Clear();
         void Add(Vector3 at, Vector2 size, float thick, float torn, float own, float stream, Vector3 color, float clod = 0) =>
             puffs.Add((new(CreateScale(size.X, size.Y, 1) * CreateTranslation(at), new(thick, torn, own, stream)), new(color, clod)));
         foreach (var p in game.Marks.Puffs)
@@ -335,14 +352,15 @@ internal sealed class View : IDisposable
             float beat = seconds * 1.5f + i / 9f, age = beat - Floor(beat);
             Add(mouth + new Vector3(.15f, .9f - .3f * age, .9f) * age * 1.1f - game.Vehicle.Body.Velocity * (age * .35f), new(.07f + .42f * age), (.10f + .22f * pedal) * (1 - age) * Math.Clamp(age * 9, 0, 1), .7f, i * .11f + Floor(beat) * .37f % 1, 0, Vector3.Lerp(new(.55f), new(.12f), pedal * .8f));
         }
-        // Sand and snow stream low over the ground, each streak in its own cell of the air around the camera.
+        // Sand and snow stream low over the ground, each streak in its own cell of the air around the camera. They ask the hard ground for its
+        // height, because the loose one is only in memory around the truck.
         const float Room = 60;
         for (int i = 0; i < 60; i++)
         {
             float a = SeededNoise.At(i, 11), b = SeededNoise.At(i, 12), c = SeededNoise.At(i, 13), speed = .75f + .4f * c;
             float x = eye.X + Mod(a * Room + carried.X * speed - eye.X) - Room / 2, z = eye.Z + Mod(b * Room + carried.Z * speed - eye.Z) - Room / 2;
             float off = MathF.Max(Abs(x - eye.X), Abs(z - eye.Z)), rim = 1 - Math.Clamp((off / (Room / 2) - .6f) / .4f, 0, 1), high = .25f + .5f * c * c;
-            float loose = z < 272 ? 1 : z < 425 ? .15f : .9f, ground = game.Loose.Surface.Height(x, z), crest = Math.Clamp((ground - game.Loose.Surface.Height(x, z + 5)) * .35f, 0, 1);
+            float loose = z < 272 ? 1 : z < 425 ? .15f : .9f, ground = game.Terrain.Height(x, z), crest = Math.Clamp((ground - game.Terrain.Height(x, z + 5)) * .35f, 0, 1);
             if (rim * loose < .05f || off < 3) continue;
             // Where the ground falls away behind a crest the wind lifts a plume.
             Add(new(x, ground + high * (.4f + 1.3f * crest), z), new(1.6f + 2.2f * b + 2 * crest, high * (1 + 1.6f * crest)), .34f * rim * loose * (.35f + .65f * a) * (.55f + crest), .9f, a, 1, z < 420 ? Dust[0] : Dust[2]);
@@ -356,8 +374,15 @@ internal sealed class View : IDisposable
                 Add(stove + new Vector3(.5f * age + (k - .5f) * age, 2.6f * Sqrt(age), 8.5f * age * age + 1.2f * age), new(.14f + 1.5f * age), .42f * (1 - age) * Math.Clamp(age * 20, 0, 1), .8f, k, 0, new(.62f, .63f, .66f));
             }
         if (puffs.Count == 0) return;
-        puffs.Sort((p, q) => Vector3.DistanceSquared(q.Card.Model.Translation, eye).CompareTo(Vector3.DistanceSquared(p.Card.Model.Translation, eye)));
-        _scene.Batches.Add(new(_puff, [.. puffs.Select(p => p.Card)]) { Data = [.. puffs.Select(p => p.Data)], Passes = RenderPass.Transparent, SoftDistance = .3f, Id = "puffs" });
+        // The farthest first.
+        var away = new float[puffs.Count];
+        var order = new int[puffs.Count];
+        for (int i = 0; i < order.Length; i++) (away[i], order[i]) = (-Vector3.DistanceSquared(puffs[i].Card.Model.Translation, eye), i);
+        Array.Sort(away, order);
+        var cards = new Instance[order.Length];
+        var data = new Vector4[order.Length];
+        for (int i = 0; i < order.Length; i++) (cards[i], data[i]) = puffs[order[i]];
+        _scene.Batches.Add(new(_puff, cards) { Data = data, Passes = RenderPass.Transparent, SoftDistance = .3f, Id = "puffs" });
 
         static float Mod(float x) => x - Floor(x / Room) * Room;
     }

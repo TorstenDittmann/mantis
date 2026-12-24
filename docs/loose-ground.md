@@ -73,7 +73,7 @@ var geometry = new LooseGeometry(ground, tiles);
 geometry.AppendVisible(scene, width, height);
 ```
 
-Tiles of the terrain that nothing touched are drawn as before. The others get finer squares near the camera and coarser ones far away, so tracks stay in sight across a valley. They use the terrain's own material, blend and [surface shader](surface-shaders.md).
+Tiles of the terrain that nothing touched are drawn as before. The others get finer squares near the camera and coarser ones far away, so tracks stay in sight across a valley. They use the terrain's own material, blend and [surface shader](surface-shaders.md). Effects far from the player should take their height from the terrain below: `ground.Surface` creates the fine ground wherever it is asked.
 
 A third argument sets the vertex color from the terrain's color and what lies there. A surface shader reads it as `i.color`. Without it, pressed ground is darker.
 
