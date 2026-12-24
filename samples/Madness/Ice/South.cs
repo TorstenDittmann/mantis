@@ -59,7 +59,9 @@ internal static class South
     {
         // The beach is a strip of black gravel. To the right the volcano's foot comes down to the sea.
         float beach = -15 + 6 * Smooth(110, 30, z) + 9.6f * Smooth(12, -38, z - 20 * Smooth(-60, -120, x) + 78 * Smooth(-120, -200, x) + 14 * Smooth(70, 200, x)) + 2.2f * Smooth(-44, -112, z), rough = .5f * SeededNoise.Fractal(new Vector2(x, z) / 9, 3, 8), rock = Smooth(130, 520, x) * (70 * SeededNoise.Fractal(new Vector2(x, z) / 160, 4, 9) + 30) * Smooth(30, -120, z);
-        float low = beach + rough * Smooth(-4, 1, beach) + rock, edge = Edge(x); if (z > edge + 13) return low; var (middle, half) = Gully(z); if (z > edge - 1.5f + (MathF.Max(.3f, float.Lerp(1, .42f, Inner(x, Front)) * (WallShape.Foot(x) - 3 * Inner(x, Front))) - .3f) * Smooth(half + 1, half + 9, MathF.Abs(x - middle))) return low;
+        float low = beach + rough * Smooth(-4, 1, beach) + rock, edge = Edge(x); var (middle, half) = Gully(z);
+        // The snow already rises toward the entrance of the gully, so that there is no step in front of it.
+        if (z < -108) low = MathF.Max(low, float.Lerp(low, Slope(z) + .1f, Smooth(half + 14, half + 3, MathF.Abs(x - middle)))); if (z > edge + 13) return low; if (z > edge - 1.5f + (MathF.Max(.3f, float.Lerp(1, .42f, Inner(x, Front)) * (WallShape.Foot(x) - 3 * Inner(x, Front))) - .3f) * Smooth(half + 1, half + 9, MathF.Abs(x - middle))) return low;
         float inside = 1 - Smooth(half - 1, half + 1.5f, MathF.Abs(x - middle)), top = Plateau(x, z);
         return MathF.Max(low, float.Lerp(top, MathF.Min(top, Slope(z) + Kick(z + .12f * x, -186) + Kick(z - .10f * x, -248) + Kick(z + .05f * x, -346) + .35f * SeededNoise.Fractal(new Vector2(x, z) / 5, 2, 10)), inside));
     }
