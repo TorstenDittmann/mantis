@@ -135,7 +135,15 @@ public sealed class UiInput
 
 /// <summary>A widget's panel and text color in each state.</summary>
 public sealed record WidgetLook(PanelStyle Normal, PanelStyle Hover, PanelStyle Pressed, PanelStyle Disabled,
-    Vector4 Text, Vector4 DisabledText);
+    Vector4 Text, Vector4 DisabledText)
+{
+    /// <summary>Text color under the pointer. Null keeps <see cref="Text"/>.</summary>
+    public Vector4? HoverText { get; init; }
+    /// <summary>Text color of the widget that keys or a controller are on. Null keeps <see cref="Text"/>.</summary>
+    public Vector4? FocusText { get; init; }
+    /// <summary>Text color while pressed. Null keeps the color for hover or focus.</summary>
+    public Vector4? PressedText { get; init; }
+}
 
 /// <summary>Colors, panels and text shared across screens. Widgets read their screen's theme when they draw and measure.</summary>
 public sealed record UiTheme(TextStyle Text)
