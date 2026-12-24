@@ -71,16 +71,16 @@ internal sealed class Body
     // ---- One man
 
     public string Id { get; }
-    private readonly SkinPose?[] _poses = new SkinPose?[3]; private readonly SkinnedModel _full; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
+    private readonly SkinPose?[] _poses = new SkinPose?[4]; private readonly SkinnedModel _full; private readonly FaceRig _rig; private readonly Mantis.Rendering.Face _face; private readonly float _own;
     private readonly Bone[] _bones = new Bone[Wardrobe.Rest.Length], _other = new Bone[Wardrobe.Rest.Length]; private readonly Matrix4x4[] _world = new Matrix4x4[Wardrobe.Rest.Length]; private readonly float[] _shape; private readonly Dictionary<string, float> _named = [];
-    private readonly (Vector3 L, Vector3 R) _eyes;
+    private readonly (Vector3 L, Vector3 R) _eyes; private readonly int _brow;
     // What changes from tick to tick, as it was and as it is.
-    private record struct State(float Time, float Phase, float Speed, float Trudge, float Hug, float Dread, float Mix, float ActTime, float LastTime, float Moving, float Yaw, float Pitch, float EyeYaw, float EyePitch, float Turn, Vector3 Wind, float Frost);
-    private State _was, _is; private Move? _now, _last; private string? _act; private bool _fresh = true; private float _yaw; private Line? _line; private MotionClip? _mouth; private float _mouthTime; private Bearing _at;
+    private record struct State(float Time, float Phase, float Speed, float Trudge, float Hug, float Dread, float Mix, float ActTime, float LastTime, float Moving, float Yaw, float Pitch, float EyeYaw, float EyePitch, float Turn, Vector3 Wind, float Frost, float Voice);
+    private State _was, _is; private Move? _now, _last; private string? _act; private bool _fresh = true; private float _yaw; private Line? _line; private MotionClip? _mouth; private Lips? _lips; private float _mouthTime; private Bearing _at;
 
     public Body(string id)
     {
-        Id = id; _full = Wardrobe.Cut(id, 0); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; var head = Stock.Core.Rig("people_head_" + Outfit.Of(id).Face);
+        Id = id; _full = Wardrobe.Cut(id, 0); _rig = new(_full, Faces); _own = Hash(id); _face = _rig.CreateFace(new("blink", 3.4f + 2 * _own, (int)(_own * 1000))); _shape = new float[_full.Morphs.Count]; _brow = _full.FindMorph("browInnerUp"); var head = Stock.Core.Rig("people_head_" + Outfit.Of(id).Face);
         _eyes = (head.Bones[head.FindBone("eye_l")].Translation, head.Bones[head.FindBone("eye_r")].Translation);
     }
     private static float Hash(string id) { uint h = 2166136261; foreach (char c in id) h = (h ^ c) * 16777619; return (h >> 8 & 0xffff) / 65535f; }
@@ -105,11 +105,10 @@ internal sealed class Body
         float dart = Floor(s.Time * 1.7f + _own * 9), jitter = at.Look == null ? .16f : .03f; float dx = (Frac(Sin(dart * 12.9898f + _own) * 43758.5f) - .5f) * jitter, dy = (Frac(Sin(dart * 78.233f + _own) * 12543.1f) - .5f) * jitter * .6f;
         s.EyeYaw += (Math.Clamp((yaw - s.Yaw) * (free > 0 ? 1 : 0) + dx, -.52f, .52f) - s.EyeYaw) * .35f; s.EyePitch += (Math.Clamp((pitch - s.Pitch) * (free > 0 ? 1 : 0) + dy, -.35f, .35f) - s.EyePitch) * .35f;
         // His face. Words move the mouth, and the rest shows how he is.
-        if (at.Says != _line) { _line = at.Says; _mouth = _line == null ? null : _rig.Speak(_line.Id, MouthCues.FromText(Spoken(_line.Text), _line.Seconds)); } _mouthTime = at.SaysSince * World.Dt;
+        if (at.Says != _line) { _line = at.Says; _lips = _line == null ? null : new(_line); _mouth = _lips == null ? null : _rig.Speak(_line!.Id, _lips.Cues); } _mouthTime = at.SaysSince * World.Dt; s.Voice += ((_lips?.At(_mouthTime) ?? 0) - s.Voice) * .16f;
         string mood = _now?.Face ?? (at.Act == "whistle" ? "whistle" : s.Dread > .5f ? "fear" : s.Trudge > .4f ? "wind" : run > .5f ? "breath" : "cold"); _face.Express(mood, mood == "aim" ? .8f : 1, .25f); _face.Update(World.Dt);
         _is = s; if (_fresh) (_was, _fresh) = (s, false);
     }
-    private static string Spoken(string text) { while (text.IndexOf('(') is >= 0 and var a && text.IndexOf(')', a) is > 0 and var b) text = text.Remove(a, b - a + 1); return text.Any(char.IsLetter) ? text : "mm"; }
     private static float Smooth(float t) { t = Math.Clamp(t, 0, 1); return t * t * (3 - 2 * t); }
     private static float Frac(float x) => x - Floor(x);
 
@@ -155,13 +154,29 @@ internal sealed class Body
         if (_last != null && mix < 1) Lay(_last, last, 1 - mix, moving); if (_now != null) Lay(_now, act, _last != null && mix < 1 ? mix : mix, moving);
         // He leans into a turn and into the wind.
         float lean = Math.Clamp(L(_was.Turn, _is.Turn) * speed * .035f, -.16f, .16f); if (lean != 0) Spin(Pelvis, Quaternion.CreateFromAxisAngle(Vector3.UnitZ, lean));
-        float yaw = L(_was.Yaw, _is.Yaw), pitch = L(_was.Pitch, _is.Pitch); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw * .42f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pitch * .4f); Spin(Neck, turn); Spin(Head, turn);
+        float yaw = L(_was.Yaw, _is.Yaw), pitch = L(_was.Pitch, _is.Pitch) - .13f * Max(0, L(_was.Voice, _is.Voice) - .3f); var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -yaw * .42f) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -pitch * .4f); Spin(Neck, turn); Spin(Head, turn);
         var eye = Quaternion.CreateFromAxisAngle(Vector3.UnitY, -L(_was.EyeYaw, _is.EyeYaw)) * Quaternion.CreateFromAxisAngle(Vector3.UnitX, -L(_was.EyePitch, _is.EyePitch)); _bones[EyeL] = _bones[EyeL] with { Translation = _eyes.L }; _bones[EyeR] = _bones[EyeR] with { Translation = _eyes.R }; Look(EyeL, eye); Look(EyeR, eye);
         Wardrobe.Worlds(_bones, _world); return _bones;
         // Eyes turn against the head, not against the world.
         void Look(int bone, Quaternion by) { var bind = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(Bind[Head])); _bones[bone] = _bones[bone] with { Rotation = Quaternion.Normalize(Quaternion.Conjugate(bind) * by * bind * Wardrobe.Rest[bone].Rotation) }; }
     }
     private static readonly Matrix4x4[] Bind = Wardrobe.Worlds(Wardrobe.Rest);
+
+    /// <summary>What his left and right fist must close around, in the world, or null.</summary>
+    public (Vector3 Left, Vector3 Right)? Grips { get; set; }
+    private static readonly int[] ArmL = [.. new[] { "upperarm_l", "lowerarm_l", "hand_l", "middle_01_l", "middle_03_l" }.Select(Wardrobe.Bone)], ArmR = [.. new[] { "upperarm_r", "lowerarm_r", "hand_r", "middle_01_r", "middle_03_r" }.Select(Wardrobe.Bone)];
+    // Bend the arms until the fists are there. The hands keep the turn that the clip gave them.
+    private void Reach(in Matrix4x4 place)
+    {
+        if (Grips is not { } grips || !Matrix4x4.Invert(place, out var back)) return; Arm(ArmL, Vector3.Transform(grips.Left, back)); Arm(ArmR, Vector3.Transform(grips.Right, back)); Wardrobe.Worlds(_bones, _world);
+        void Arm(int[] arm, Vector3 to)
+        {
+            Vector3 shoulder = At(arm[0]), elbow = At(arm[1]), wrist = At(arm[2]), fist = (At(arm[3]) + At(arm[4])) / 2; var goal = to - (fist - wrist); var bent = TwoBonePose.Solve(shoulder, goal, elbow - (shoulder + wrist) / 2, Vector3.Distance(shoulder, elbow), Vector3.Distance(elbow, wrist));
+            var one = Arc(elbow - shoulder, bent.Joint - shoulder); var two = Arc(Vector3.Transform(wrist - elbow, one), bent.End - bent.Joint); Spin(arm[0], one); Spin(arm[1], two); Spin(arm[2], Quaternion.Conjugate(Quaternion.Normalize(two * one)));
+        }
+        Vector3 At(int bone) => _world[bone].Translation;
+        static Quaternion Arc(Vector3 a, Vector3 b) { a = Vector3.Normalize(a); b = Vector3.Normalize(b); float d = Vector3.Dot(a, b); return d < -.9999f ? Quaternion.Identity : Quaternion.Normalize(new Quaternion(Vector3.Cross(a, b), 1 + d)); }
+    }
 
     /// <summary>Where his rig stands in the world.</summary>
     public Matrix4x4 Place(Vector3 feet, float yaw) => Matrix4x4.CreateScale(Outfit.Of(Id).Tall) * Matrix4x4.CreateRotationY(PI - yaw) * Matrix4x4.CreateTranslation(feet);
@@ -173,10 +188,10 @@ internal sealed class Body
     /// <param name="far">Metres from the eye.</param>
     public void Draw(Scene scene, in Matrix4x4 place, float blend, float far, string? name = null)
     {
-        int level = far < 3.6f ? 0 : far < 20 ? 1 : 2; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend);
-        if (level < 2)
+        int level = far < 1.7f ? 0 : far < 2.1f ? 1 : far < 18 ? 2 : 3; var model = Wardrobe.Cut(Id, level); var pose = _poses[level] ??= model.CreatePose(SkinningMode.Gpu); Solve(blend); Reach(place);
+        if (level < 3)
         {
-            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (level == 0) pose.SetLocal(_bones, _shape);
+            for (int i = 0; i < _shape.Length; i++) _shape[i] = 0; _face.Evaluate(_shape); _mouth?.SampleMorphs(_shape, Min(_mouthTime + blend * World.Dt, _mouth.Duration), false); if (_brow >= 0 && _mouth != null) _shape[_brow] = Min(1, _shape[_brow] + .45f * Max(0, float.Lerp(_was.Voice, _is.Voice, blend) - .35f)); if (level < 2) pose.SetLocal(_bones, _shape);
             else { Span<float> few = stackalloc float[model.Morphs.Count]; for (int i = 0; i < few.Length; i++) few[i] = _shape[_full.FindMorph(model.Morphs[i])]; pose.SetLocal(_bones, few); }
         }
         else pose.SetLocal(_bones);

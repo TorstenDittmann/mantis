@@ -12,7 +12,8 @@ internal enum Leaves { Squared, Ruled, Plain }
 /// <param name="Text">The prompt, such as "Read Lake's list".</param>
 /// <param name="Wide">Its width in metres. It is half as high again.</param>
 /// <param name="After">What the player says when it goes down again.</param>
-internal sealed record Paper(string Id, string Text, float Wide, Leaves Stock, float Damp, Action<Sheet> Write, Line? After = null)
+/// <param name="Ripped">It was torn out of a book, along its left side.</param>
+internal sealed record Paper(string Id, string Text, float Wide, Leaves Stock, float Damp, Action<Sheet> Write, Line? After = null, bool Ripped = false)
 {
     public float Tall => Wide * 1.5f;
 
@@ -49,7 +50,43 @@ internal sealed record Paper(string Id, string Text, float Wide, Leaves Stock, f
         Say("There is a note in it. Four tones, up and down, always the same four. The caves up there would do that, like blowing across a bottle."); Say("3.40.  Wind dropped to nothing. One minute by the watch."); y += 8; Say("The note did not stop.", 66);
     }, Lines04.WindPage);
 
-    public static readonly Paper[] All = [List, Dogs, Wind];
+    /// <summary>
+    /// The page after chapter 4, before the one of chapter 5. Lake breaks off in the middle of a word, and somebody else goes on with his pencil. Whoever that
+    /// is draws a man as they are made themselves, with five ends, and counts them in dots. No hand shakes there.
+    /// </summary>
+    public static readonly Paper Torn = new("torn", "", .112f, Leaves.Squared, .7f, sheet =>
+    {
+        const float x = 150, size = 52; var hand = Pages.Hand; float y = 96; void Say(string text) => y = sheet.Write(text, hand, x, y, size, 940, pace: 0, line: 1.42f, slope: -.005f) + 6;
+        Say("No. 4, contd.  3.50 a.m."); Say("Five lobes. A nerve to everything."); Say("No blood. It will not set."); Say("G. says that it is warm."); Say("That is the sto"); float end = x + Sheet.Width("That is the sto", hand, size);
+        sheet.Line([new(end - 6, y - 32), new(end + 60, y - 26), new(end + 190, y + 6), new(end + 330, y + 74), new(end + 420, y + 150)], 6, strong: 1, pace: 0, shake: 5);
+        // The other one. First where the man ends, then the five lines, then the cut, then the count.
+        const float left = 225, top = 700, wide = 790; if (Drawing.Of("man") is { } man) sheet.Sketch(man, left, top, wide, 6.5f, 2.2f);
+        Vector2 middle = new(left + wide * .5f, top + wide * .485f); Vector2 To(Vector2 from, float r, int k) { var (s, c) = SinCos(k * Tau / 5); return from + new Vector2(s, -c) * r; }
+        for (int k = 0; k < 5; k++) sheet.Line([To(middle, wide * .545f, k), To(middle, wide * .545f, k + 1)], 2.4f, strong: .75f, pace: .28f, shake: 0);
+        sheet.Line([middle + new Vector2(0, -150), middle + new Vector2(0, 62)], 4.5f, strong: 1, pace: .5f, shake: 0); for (int k = 0; k < 5; k++) { float at = -128 + k * 42; sheet.Line([middle + new Vector2(-21, at), middle + new Vector2(21, at)], 3, strong: 1, pace: .07f, shake: 0); }
+        void Dot(Vector2 at) => sheet.Line([at, at + new Vector2(1.5f, 0)], 13, strong: 1, pace: .11f, shake: 0);
+        for (int k = 0; k < 5; k++) { var at = To(middle, wide * .625f, k); var (s, c) = SinCos(k * Tau / 5); for (int n = 0; n <= k; n++) Dot(at + new Vector2(c, s) * (n - k * .5f) * 25); }
+        // Beside him, smaller, how it ought to be.
+        var own = new Vector2(1045, 1650); var star = new Vector2[11]; for (int k = 0; k < 11; k++) star[k] = To(own, 0, 0) + (k % 2 == 0 ? To(default, 80, k / 2) : new Vector2(SinCos((k / 2 + .5f) * Tau / 5).Sin, -SinCos((k / 2 + .5f) * Tau / 5).Cos) * 29); sheet.Line(star, 4.5f, strong: 1, pace: 1.1f, shake: 0); Dot(own);
+    }, Ripped: true);
+
+    /// <summary>
+    /// Lake's list once more, as it lies in the city in chapter 12. One of those that it counts has read it. The numbers are crossed out, and in their place stands
+    /// what each of them is called. Below the question who touched No. 11, No. 11 has signed.
+    /// </summary>
+    public static readonly Paper Names = new("names", "Read what lies there", .150f, Leaves.Plain, 1, sheet =>
+    {
+        List!.Write(sheet); const float x = 120; void Dot(float px, float py, float wide) => sheet.Line([new(px, py), new(px + 1.5f, py)], wide, strong: 1, pace: 0, shake: 0);
+        // A name is three to five signs, and each sign one to five dots around a middle. The same number always gives the same name.
+        void Name(int who, float px, float py, float size = 1) { int signs = 3 + who * 7 % 3; for (int s = 0; s < signs; s++) { int dots = 1 + (who * who * 3 + s * s * 2 + who * s * 7 + s + 2) % 5; for (int d = 0; d < dots; d++) { var (sin, cos) = SinCos(d * Tau / 5); float r = dots == 1 ? 0 : 15 * size; Dot(px + s * 50 * size + sin * r, py - cos * r, 12 * size); } } }
+        void Out(float px, float py, float wide) => sheet.Line([new(px, py), new(px + wide, py)], 4.5f, strong: 1, pace: 0, shake: 0);
+        Out(x - 8, 322, 150); for (int k = 0; k < 8; k++) { float y = 402 + k * 82 + 36; Out(x - 8, y, 62); Name(k + 7, k == 4 ? 1012 : 860, y, k == 4 ? .60f : 1); }
+        // The six that were broken stand together, below a star. That is how one buries them.
+        var star = new Vector2[11]; for (int k = 0; k < 11; k++) { var (sin, cos) = SinCos(k * PI / 5); star[k] = new Vector2(970, 1118) + new Vector2(sin, -cos) * (k % 2 == 0 ? 26 : 10); } sheet.Line(star, 3.5f, strong: 1, pace: 0, shake: 0); for (int k = 0; k < 6; k++) Name(k + 1, 820 + k % 2 * 185, 1185 + k / 2 * 62, .72f);
+        Name(11, x + 20, 1590, 1.15f);
+    }, Lines12.Names);
+
+    public static readonly Paper[] All = [List, Dogs, Wind, Torn, Names];
     public static Paper Of(string id) => All.First(p => p.Id == id);
 }
 
@@ -80,7 +117,7 @@ internal sealed class Papers(params Papers.Left[] lies) : Place
 /// <summary>One loose sheet as a shape and a picture. It has been folded twice, so it never lies quite flat.</summary>
 internal sealed class Leaflet
 {
-    private const int Across = 24, Along = 36; private readonly Paper _paper; private readonly Task<Sheet> _sheet; private ShaderMaterial? _look; private Mesh? _flat; private readonly Vertex[] _air = new Vertex[(Across + 1) * (Along + 1)]; private static readonly uint[] Faces = Weave();
+    private const int Across = 24, Along = 120; private readonly Paper _paper; private readonly Task<Sheet> _sheet; private ShaderMaterial? _look; private Mesh? _flat; private readonly Vertex[] _air = new Vertex[(Across + 1) * (Along + 1)]; private static readonly uint[] Faces = Weave();
     public Leaflet(Paper paper) { _paper = paper; Sheet Do() { var sheet = new Sheet(); paper.Write(sheet); return sheet.Finish(); } _sheet = OperatingSystem.IsBrowser() ? Task.FromResult(Do()) : Task.Run(Do); }
     public bool Ready => _sheet.IsCompleted;
     private static readonly Dictionary<string, Leaflet> Kept = [];
@@ -89,31 +126,37 @@ internal sealed class Leaflet
 
     private static uint[] Weave() { var ids = new List<uint>(); for (uint j = 0; j < Along; j++) for (uint i = 0; i < Across; i++) { uint a = j * (Across + 1) + i, b = a + 1, c = a + Across + 1, d = c + 1; ids.AddRange([a, c, b, b, c, d, a, b, c, b, d, c]); } return [.. ids]; }
 
-    private ShaderMaterial Look(in Quaternion turn, float damp, float frost, float snow, float seconds)
+    private ShaderMaterial Look(in Quaternion turn, float damp, float frost, float snow, float seconds, float written = 1e6f)
     {
         if (_look == null) { var marks = new Atlas(Sheet.Wide, Sheet.Tall, new byte[Sheet.Wide * Sheet.Tall * 4]); _sheet.GetAwaiter().GetResult().Pixels.CopyTo(marks.Pixels, 0); marks.MarkPixelsChanged(); _look = Stock.Core.Surface("story_paper").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("marks", new TextureMap(marks, WrapS: 33071, WrapT: 33071, Anisotropy: 8)); }
-        var q = turn.W < 0 ? -turn : turn; return _look.With("leaf", new Vector4(11 + _paper.Id.GetHashCodeStable() % 80 + 1000 * (1 + (int)_paper.Stock), Math.Clamp(damp, 0, .99f) + Floor(Math.Clamp(snow, 0, 1) * 10), frost, 1)).With("written", new Vector4(1.1f, 1, 0, 0)).With("pick", default(Vector4)).With("lies", new Vector4(q.X, q.Y, q.Z, seconds % 600));
+        var q = turn.W < 0 ? -turn : turn; return _look.With("leaf", new Vector4(11 + _paper.Id.GetHashCodeStable() % 80 + 1000 * (1 + (int)_paper.Stock), Math.Clamp(damp, 0, .99f) + Floor(Math.Clamp(snow, 0, 1) * 10), frost, 1)).With("written", written > 1e5f ? new Vector4(1.1f, 1, 0, 0) : Progress(written)).With("pick", default(Vector4)).With("lies", new Vector4(q.X, q.Y, q.Z, seconds % 600));
     }
 
     // Folded across and along: each quarter bows a little, and the corners stand up.
-    private void Shape(Vertex[] v, float curl, float wind, float seconds)
+    private void Shape(Vertex[] v, float curl, float wind, float seconds, Func<Vector2, float>? ground = null)
     {
+        // A torn edge wanders, in long bites and in short ones.
+        float Tear(float b) => _paper.Ripped ? .012f + .050f * Sheet.Noise(b * 5.1f, 3) + .022f * Sheet.Noise(b * 19, 7) + .009f * Sheet.Noise(b * 61, 11) : 0;
         float w = _paper.Wide, t = _paper.Tall; Vector3 Point(float a, float b)
         {
             float x = a - .5f, z = b - .5f, fold = -.0016f * (Exp(-Abs(x) * 26) + .7f * Exp(-Abs(z) * 30)), bow = .0022f * Sin(Abs(x) * 2 * PI) + .0016f * Sin(Abs(z) * 2 * PI), corner = Pow(Abs(x) * 2, 4) * Pow(Abs(z) * 2, 4) * .006f;
-            float free = z < 0 ? Pow(-z * 2, 1.6f) : Pow(z * 2, 3) * .25f, beat = .5f + .5f * Sin(seconds * 21 + x * 5) * Sin(seconds * 6.7f); return new(x * w, fold + bow + corner + curl * x * x * w + wind * free * (.004f + .012f * beat), z * t);
+            float free = z < 0 ? Pow(-z * 2, 1.6f) : Pow(z * 2, 3) * .25f, beat = .5f + .5f * Sin(seconds * 21 + x * 5) * Sin(seconds * 6.7f); return new(x * w, fold + bow + corner + curl * x * x * w + wind * free * (.004f + .012f * beat) + (ground?.Invoke(new(x * w, z * t)) ?? 0), z * t);
         }
         for (int j = 0; j <= Along; j++) for (int i = 0; i <= Across; i++)
         {
-            float a = i / (float)Across, b = j / (float)Along; const float e = .01f; var normal = Vector3.Normalize(Vector3.Cross(Point(a, b + e) - Point(a, b - e), Point(a + e, b) - Point(a - e, b))); v[j * (Across + 1) + i] = new(Point(a, b), normal, Vector4.One, new(a, b));
+            float b = j / (float)Along, a = Tear(b); a += (1 - a) * i / Across; const float e = .01f; var normal = Vector3.Normalize(Vector3.Cross(Point(a, b + e) - Point(a, b - e), Point(a + e, b) - Point(a - e, b))); v[j * (Across + 1) + i] = new(Point(a, b), normal, Vector4.One, new(a, b));
         }
     }
 
+    private Vector4 Progress(float seconds) => new(Math.Clamp(seconds / Max(.1f, _sheet.GetAwaiter().GetResult().Seconds), 0, 1) * 1.02f, 0, 0, 0);
+
     /// <summary>It lies on something.</summary>
-    public void Lie(Scene scene, in Matrix4x4 at)
+    /// <param name="written">Seconds since somebody began to write on it.</param>
+    /// <param name="ground">How high it lies there at a place of the sheet, if that is not flat.</param>
+    public void Lie(Scene scene, in Matrix4x4 at, float written = 1e6f, Func<Vector2, float>? ground = null)
     {
-        if (!Ready) return; if (_flat == null) { var v = new Vertex[_air.Length]; Shape(v, 0, 0, 0); _flat = new Mesh(v, Faces); }
-        scene.Add(new Mesh(_flat.Vertices, Faces) { Shading = Look(Quaternion.CreateFromRotationMatrix(at), _paper.Damp, 0, 0, 0) }, [new Instance(at, Vector4.One)]);
+        if (!Ready && ground == null) return; if (_flat == null) { var v = new Vertex[_air.Length]; Shape(v, 0, 0, 0, ground); _flat = new Mesh(v, Faces); }
+        scene.Add(new Mesh(_flat.Vertices, Faces) { Shading = Look(Quaternion.CreateFromRotationMatrix(at), _paper.Damp, 0, 0, 0, written) }, [new Instance(at, Vector4.One)]);
     }
     /// <summary>Somebody holds it before the eyes. Its lower edge is in the hands, the upper one belongs to the wind.</summary>
     public void Rise(Scene scene, in Matrix4x4 at, float wind, float frost, float snow, float seconds, float tone)

@@ -96,7 +96,18 @@ static class Things
         book.Takes("engine_coughs", 5, (k, d) => { var y = Dsp.New(1.6); double at = 0; int n = 3 + d.Pick(4); for (int i = 0; i < n; i++) { y.Mix(T(437810, 10 + 2 * i + k, .13).Fade(.004, .05).Even(), at, d.Between(.4, 1)).Mix(T(162363, 0, .3).Speed(d.Between(1.1, 1.5)).Low(1700).Even(), at, d.Between(.2, .7)); at += d.Between(.07, .3); } return y; }, -14);
         book.Takes("engine_dies", 2, (k, d) => { var tape = T(437810, 10 + 6 * k, 9); double s = 5; return Pipes.Play(tape, 0, s, t => -22 * Pow(t / s, 1.6)).Shape(t => (1 - .7 * t / s) * (t > 1.6 ? .52 + .48 * Tanh(3 * Sin(Tau * (8 - 1.1 * t) * t)) : 1)).Low(3500).Fade(.05, .8); }, -16);
         // The wind on the wires, when the engines are out.
-        book.Bed("wing_wind", 1, d => Loop(T(234537, 6, 22).High(120), 3), -20, 3);
+// The pass. The mouths of the caves in one wall, before the wind comes out of them: bottles and a real whistling wind, on steps of the old scale. The game bends it upward.
+        book.Bed("cave_pipes", 1, d =>
+        {
+            const double Long = 13; var y = Dsp.New(Long); foreach (var (step, gain, seed) in new[] { (0.0, 1.0, 0), (7.2, .8, 1), (4.8, .5, 2), (-4.8, .6, 3), (12.0, .35, 4) }) { var tone = seed % 2 == 0 ? T(447750, 1.2, 2.8) : Pipes.Bamboo.Read(); double own = seed % 2 == 0 ? 79.8 : 59.9; var drift = Dsp.Drift(Long + 1, .7, d); double note = Pipes.Home + 12 + step; y.Mix(Pipes.Play(tone, own, Long, t => note + .3 * drift[(int)(t * Dsp.Rate)], d.Unit()).Even(), 0, gain * (seed % 2 == 0 ? .6 : 1)); }
+            var breath = Dsp.Drift(Long, 2.2, d); y = y.Shape(t => 1 + .35 * breath[Min(breath.Length - 1, (int)(t * Dsp.Rate))]); return Loop(y.Mix(T(45642, .3, 10.8).High(300).Even(), 0, .9).Mix(T(45642, .3, 10.8).Speed(.83).High(260).Even(), 0, .7), 1.5);
+        }, -17, 4);
+        // The blow, with the frame that takes it, and the end of a wing that goes along the rock.
+        book.Bed("gust_frame", 1, d => Loop(T(146914, 4, 15).Low(700).Even().Mix(T(500008, .8, 14).Speed(1.05).High(70).Even(), 0, .8).Mix(T(360656, 6.2, 7.6).High(200).Even(), 0, .3).Mix(T(360656, 6.2, 7.6).Speed(.9).High(200).Even(), 7, .3), 2), -13, 4);
+        book.Bed("scrape_metal", 1, d => { var y = T(552026, 6.4, 2.2).Speed(.42).Even(); y.Mix(T(552026, 2.1, 1.3).Speed(.5).Even(), .6, .8).Mix(T(552026, .1, 1.5).Speed(.45).Even(), 2.4, .7); for (int k = 0; k < 8; k++) y.Mix(T(340499, .28, .3).Speed(d.Between(.5, .8)).Even(), k * .6 + d.Between(0, .25), d.Between(.5, .9)); return Loop(y.Mix(T(569743, 0, 4.2).Even(), .3, .4), .8); }, -13, 4);
+        // Nobody writes, and still a pencil draws: one slow line without a breath.
+        book.Takes("drawing", 1, (k, d) => { var line = T(620030, .15, 4.0).Speed(.62).High(160).Even(); var y = Dsp.New(11.4); for (int i = 0; i < 3; i++) y.Mix(line.Swell(i == 0 ? .3 : .9, .9), i * 5.4, .8); return y.Fade(.2, .25); }, -24);
+                book.Bed("wing_wind", 1, d => Loop(T(234537, 6, 22).High(120), 3), -20, 3);
         book.Takes("shudders", 4, (k, d) => { var y = Dsp.New(1.4); double at = 0; for (int i = 0; i < 9; i++) { y.Mix(Tapes.Hits(487080, 6, 0, 12.4)[d.Pick(6)].Speed(d.Between(1, 1.5)).Even(), at, d.Between(.3, .8)); at += d.Between(.05, .16); } return y.Mix(T(501012, .3 * k, 1.2).Speed(.6).Even(), 0, .6); }, -17);
         book.Takes("crash", 2, (k, d) => Rows(4.5, (T(258195, 0, 2).Even(), 1, 0), (T(592042, 0, 1).Speed(.6).Even(), .8, .05), (T(481105, 1.02, .8).Speed(.6).Even(), 1, .1), (T(172628, 0, 1.2).Speed(.6).Even(), .7, .3), (T(620195, 0, 3.5).Swell(.05, 2).Even(), .8, .2), (T(163025, .3, 1).Even(), .4, .15)), -9, 5);
         // The drill of chapter 2: a motor, a chain and rock that is ground to flour.

@@ -11,6 +11,8 @@ internal static class Lines12
         Sound = Of("c12.sound", ("danforth", "[rigid] What was that?"), ("dyer", "[almost laughing] A penguin."), ("danforth", "Down here?")),
         Penguin = Of("c12.penguin", ("danforth", "It's as tall as I am."), ("danforth", "It's got no eyes."), ("dyer", "It never needed them.")),
         Birds = Of("c12.birds", ("dyer", "[low] Watch the birds. They hear it before we do.")),
+        /// <summary>Lake's list again. Beside each number there is a small pattern of dots.</summary>
+        Names = Of("c12.names", ("danforth", "Lake gave them numbers."), ("danforth", "[slowly] They've put in the names."), ("dyer", "[after a long silence] Lay it back.")),
         Vault = Of("c12.vault", ("dyer", "There. Just where they carved it.")),
         Warm = Of("c12.warm", ("danforth", "The air's warm."), ("danforth", "It comes and goes."), ("dyer", "Don't.")),
         Floor = Of("c12.floor", ("dyer", "No dust. No rubble."), ("danforth", "Who sweeps it?")),

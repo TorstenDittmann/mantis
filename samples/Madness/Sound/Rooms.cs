@@ -17,7 +17,7 @@ internal sealed class Rooms
     {
         ["open"] = new(.35f, .95f, .012f, .9f, 0, "tail_open"), ["tent"] = new(.12f, .95f, .05f, .02f, 0, "tail_open", .45f), ["cabin"] = new(.18f, .7f, .10f, .02f, 0, "tail_room", .75f),
         ["cave"] = new(.74f, .35f, .22f, .11f, .10f, "tail_room", .86f), ["hall"] = new(.90f, .30f, .25f, .24f, .16f, "tail_hall", .95f), ["vault"] = new(.97f, .28f, .30f, .42f, .22f, "tail_hall", .97f),
-        ["tunnel"] = new(.86f, .42f, .27f, .16f, .20f, "tail_hall", .96f), ["tower"] = new(.94f, .5f, .24f, .52f, .24f, "tail_hall", .55f), ["alley"] = new(.62f, .45f, .13f, .31f, .20f, "tail_open", .35f),
+        ["tunnel"] = new(.82f, .5f, .18f, .16f, .12f, "tail_hall", .96f), ["tower"] = new(.94f, .5f, .24f, .52f, .24f, "tail_hall", .55f), ["alley"] = new(.62f, .45f, .13f, .31f, .20f, "tail_open", .35f),
     };
     private readonly Reverb _verb = new() { Dry = 0, Wet = 0 }; private readonly Delay _back = new() { Dry = 1, Wet = 0, Feedback = .22f }; private readonly AudioBus _room;
     private Echo _now = Echoes["open"]; private float _share;
