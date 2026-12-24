@@ -2,6 +2,7 @@
 // picture, one at blend 1 must match a whole-tick capture, and one at .5 must differ from both while anything moves.
 // Usage: dotnet run tests/smooth-motion-smoke.cs [-- Sample ...]
 #:project Support/Mantis.TestSupport.csproj
+#:project ../src/Mantis.Transport/Mantis.Transport.csproj
 #:property PublishAot=false
 using System.Collections.Concurrent;
 using System.Numerics;
