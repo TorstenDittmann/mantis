@@ -20,6 +20,8 @@ vec3 hull(vec2 way, float a, VertexInput i) {
     float deep = i.data.y, s = sin(min(a, 1.) * 1.5708), z = a < 1. ? deep * cos(a * 1.5708) : -(a - 1.) * 1.6; vec2 flat2 = rim * s * mix(1., c.z, max(a - 1., 0.));
     float grow = exp2(fract(flow)); vec3 p = vec3(rim * s, 0.) / grow; float e = smoothstep(0., 1., fract(flow));
     float heave = mix(swell3(p * 1.1 + floor(flow) * 5.3), swell3(p * 2.2 + floor(flow) * 5.3 + 5.3), e), slow = swell3(vec3(rim * s * .55, i.time * .35 + i.data.w * 7.));
+    // Light and fire make the middle of it shrink back and boil.
+    z -= look.z * (1.1 + .5 * swell3(vec3(rim * 1.7, i.time * 3.))) * s * step(a, 1.) * (1. - s * .4);
     float edge = smoothstep(.45, .95, s) * (1. - smoothstep(1., 1.6, a)), low = .5 - .5 * way.y;
     z += (heave - .45) * 1.7 * s * (1. - max(a - 1., 0.)) + (slow - .5) * 2.2 * (1. - max(a - 1., 0.)); z += edge * bulk.w * (.25 + .75 * low) * smoothstep(.35, .8, swell3(vec3(way * 1.9, flow * .5 + i.time * .2)));
     float loose = swell3(vec3(way * 1.4 + 3., i.time * .3 + flow * .4)); return vec3(flat2 * (1. - (.04 + .16 * loose * smoothstep(1.4, .7, a)) * s), z);
@@ -39,5 +41,8 @@ void vertex(inout Vertex v, VertexInput i) {
     vec3 focus = i.origin - m[2] * 1.1; float fore = front ? 1. - smoothstep(.95, 1.7, a) : 0., soft = .035 * i.data.w;
     Foam f = foam(p, n, 0., focus, i.data.z, fore, i.data.w, slip.xyz, i.time, true); float high = soft * log(f.sum) * (front ? 1. : 1.);
     if (front) high *= 1. - smoothstep(1.7, 2., a) * .3;
-    v.position = p + n * high; v.normal = n; v.color = vec4(focus, high);
+    p += n * high;
+    // The rock presses the bubbles at the rim flat.
+    if (front) { vec3 at = transpose(m) * (p - i.origin); vec2 on = abs(at.xy) / bulk.xy; float far = pow(pow(on.x, bulk.z) + pow(on.y, bulk.z), 1. / bulk.z), most = .985; if (far > .9) at.xy *= (.9 + (most - .9) * (1. - exp(-(far - .9) / (most - .9)))) / far; p = i.origin + m * at; }
+    v.position = p; v.normal = n; v.color = vec4(focus, high);
 }

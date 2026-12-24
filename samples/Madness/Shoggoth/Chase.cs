@@ -124,9 +124,9 @@ internal sealed class Dazzle(Shoggoth it, Being? friend) : Role
     public override void Tick(World world, in PlayerCommand command)
     {
         _age++; _legs.Tick(world, command with { Held = command.Held & ~PlayerButtons.Sprint, Pressed = command.Pressed & ~PlayerButtons.Crouch }); var hero = world.Hero; var to = Knot - hero.Eye; float far = Length(to), along = Dot(to, hero.Forward);
-        On = hero.Lit && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
+        On = hero.Lit && Length(it.Feet - hero.Feet) < 11 && along > 0 && Length(to - Scale(hero.Forward, along)) < .55f + far * .045f; Blind = Math.Clamp(Blind + World.Dt * (On ? friend != null ? 1 / 5.5f : 1 / 9f : -1 / 10f), 0, 1); it.Glare = Blind; if (On && _age % 20 == 0) world.Say("sear", Knot, default, Blind, it.Id);
         // It shrinks from the light and comes on without it.
-        var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On ? "recoil" : "hunt"); if (On ? gap < 7 : true) { float step = (On ? .9f : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
+        var way = it.Feet - hero.Feet; way.Y = 0; float gap = Length(way); it.Act(On && gap < 7.5f ? "recoil" : "hunt"); if (!On || gap < 4.6f || gap > 5.4f) { float step = (On ? gap < 5 ? .9f : -MathF.Min(4.5f, gap - 5) : -(1.7f + .8f * (1 - Blind))) * World.Dt; var s = Burrows.Out.Near(it.Feet).S; it.Slide(Burrows.Out.At(s - step)); }
         if (gap < 2.5f) world.Lose("caught");
     }
     public override CameraPose Eyes(World world) => _legs.Eyes(world);

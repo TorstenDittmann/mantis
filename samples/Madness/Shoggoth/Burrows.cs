@@ -79,11 +79,15 @@ internal sealed class Burrows : Place
     // ---- The rock
 
     private const float Cell = .4f; private const int Block = 8;
-    private readonly record struct Bit(Vector3 A, Vector3 B);
+    private readonly record struct Bit(Vector3 A, Vector3 B, int Path);
     private readonly record struct Triangle(int A, int B, int C);
     private sealed class Carved { public readonly List<Vector3> Points = []; public readonly List<Vector3> Normals = []; public readonly List<int> Order = []; }
     private static Carved? s_carved; private static TriangleMesh? s_solid;
 
+    private static float Beside(Vector3 p, in Bit b)
+    {
+        float x = b.B.X - b.A.X, z = b.B.Z - b.A.Z, t = Math.Clamp(((p.X - b.A.X) * x + (p.Z - b.A.Z) * z) / MathF.Max(1e-6f, x * x + z * z), 0, 1), ox = p.X - b.A.X - x * t, oz = p.Z - b.A.Z - z * t; return ox * ox + oz * oz;
+    }
     private static float Bore(Vector3 p, in Bit b)
     {
         float x = b.B.X - b.A.X, z = b.B.Z - b.A.Z, t = Math.Clamp(((p.X - b.A.X) * x + (p.Z - b.A.Z) * z) / MathF.Max(1e-6f, x * x + z * z), 0, 1), ox = p.X - b.A.X - x * t, oz = p.Z - b.A.Z - z * t;
@@ -97,14 +101,20 @@ internal sealed class Burrows : Place
     }
     private static float Field(Vector3 p, List<Bit> bits)
     {
-        float d = Hall(p, P + new Vector3(0, 3.5f, 0), new(7.6f, 3.5f, 11.4f), 1.2f); foreach (var bit in bits) d = MathF.Min(d, Bore(p, bit));
+        float d = Hall(p, P + new Vector3(0, 3.5f, 0), new(7.6f, 3.5f, 11.4f), 1.2f); 
+        // Only the closest piece of each path counts, or every slope would be a staircase of overlapping ends.
+        for (int i = 0; i < bits.Count;)
+        {
+            int path = bits[i].Path, best = i; float off = 1e9f; for (; i < bits.Count && bits[i].Path == path; i++) { float o = Beside(p, bits[i]); if (o < off) (off, best) = (o, i); }
+            d = MathF.Min(d, Bore(p, bits[best]));
+        }
         foreach (var fork in Forks) d = MathF.Min(d, Hall(p, fork + new Vector3(0, 2.6f, 0), new(4.2f, 2.6f, 4.2f), 2.4f));
         return d;
     }
 
     private static Carved Carve()
     {
-        if (s_carved != null) return s_carved; var all = new List<Bit>(); foreach (var path in All) for (int i = 0; i + 1 < path.Points.Length; i++) all.Add(new(path.Points[i], path.Points[i + 1]));
+        if (s_carved != null) return s_carved; var all = new List<Bit>(); int number = 0; foreach (var path in All) { for (int i = 0; i + 1 < path.Points.Length; i++) all.Add(new(path.Points[i], path.Points[i + 1], number)); number++; }
         var low = new Vector3(1e9f); var high = new Vector3(-1e9f); foreach (var bit in all) { low = Vector3.Min(low, Vector3.Min(bit.A, bit.B)); high = Vector3.Max(high, Vector3.Max(bit.A, bit.B)); } low -= new Vector3(9, 4, 13); high += new Vector3(9, 10, 6);
         const float wide = Cell * Block; int nx = (int)((high.X - low.X) / wide) + 1, ny = (int)((high.Y - low.Y) / wide) + 1, nz = (int)((high.Z - low.Z) / wide) + 1; var carved = new Carved(); var found = new Dictionary<(int, int, int), int>(); var bits = new List<Bit>();
         const int size = Block + 2; var values = new float[size * size * size]; var inside = new Vector3(wide / 2); const float reach = wide * .87f + Cell * 2;

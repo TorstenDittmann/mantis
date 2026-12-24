@@ -21,17 +21,20 @@ void surface(inout Surface s, SurfaceInput i) {
     vec3 glow = green * (murk * .05 + grain * .05 * (.3 + .7 * pulse) + rim * rim * .016) * inside * look.y;
     // What burns inside it shows between the bubbles.
     glow += green * .045 * look.y * (1. - top) * (.4 + .6 * pulse) * (1. - .7 * inside);
+    // Waves of light run over it from the middle outward. They give the black its shape from far away.
+    float wave = noise2(q.xy * .55 + vec2(0., i.time * .5)) * .6 + noise2(q.zy * .9 - i.time * .35) * .4; wave = smoothstep(.42, .75, wave);
+    glow += green * look.y * (.010 + .075 * wave * wave) * (.35 + .65 * inside) * (.4 + .6 * facing);
     vec3 tint = film(.55 + rim * 1.5 + noise2(q.xy * 2.1 + q.z) * .9 + f.id.z * .8);
     // Black that is wet: a dark body under a film of slime, in which every lamp breaks into colours.
-    vec3 jelly = mix(vec3(.050, .062, .044), vec3(.115, .092, .060), noise2(q.xz * 3.1 + q.y * 2.3));
-    s.baseColor = mix(jelly, tint * vec3(.30, .34, .36), .35 + .5 * rim); s.metallic = .45 + .35 * rim; s.roughness = mix(.16, .42, noise2(q.xz * 6. + q.y * 5.)); s.specular = 1.;
+    vec3 jelly = mix(vec3(.105, .125, .090), vec3(.235, .185, .125), noise2(q.xz * 3.1 + q.y * 2.3));
+    s.baseColor = mix(jelly, tint * vec3(.30, .34, .36), .22 + .6 * rim); s.metallic = .12 + .45 * rim; s.roughness = mix(.16, .42, noise2(q.xz * 6. + q.y * 5.)); s.specular = 1.;
     s.occlusion = open; s.baseColor *= mix(.35, 1., open); s.normal = bump;
     // An eye. It opens, looks for you, and is gone.
     float eye = step(f.id.y, look.x) * step(.055 * i.data.w, r) * step(.0, f.best + .03), wake = smoothstep(.30, .55, f.age) * smoothstep(-.35, .1, dot(f.centre - (q - n * high), n) / r + .3);
     if (eye * wake > .01) {
         vec3 to = normalize(gaze.xyz - f.centre), stray = (hash33(floor(vec3(i.time * (.7 + f.id.x) + f.id.z * 9., f.id.xy * 60.))) - .5); to = normalize(to + stray * (1. - gaze.w) * 1.6 + stray * .10);
         // The lids are part of the skin and draw back.
-        float off = acos(clamp(dot(dir, normalize(to + n * .35)), -1., 1.)), lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare = 1. - smoothstep(lid - .10, lid, off);
+        float off = acos(clamp(dot(dir, normalize(to + n * .35)), -1., 1.)), lid = wake * mix(.45, 1.05, fract(f.id.z * 5.1)), bare; lid *= 1. - .7 * look.z * (1. - look.w) * smoothstep(.15, .6, fract(f.id.x * 17.)); lid = mix(lid, 1.25, look.w); bare = (1. - smoothstep(lid - .10, lid, off)) * smoothstep(.02, .2, lid);
         // The ball behind the clear skin.
         float br = r * .80; vec3 o = q - f.centre; float b = dot(o, into), c = dot(o, o) - br * br, d = b * b - c; vec3 e = d > 0. ? normalize(o + into * (-b - sqrt(d))) : dir;
         float a = acos(clamp(dot(e, to), -1., 1.)); vec3 u = normalize(cross(to, vec3(.12, 1., .07))), w = cross(u, to); vec2 on = vec2(dot(e, u), dot(e, w)); float angle = atan(on.y, on.x);
@@ -41,8 +44,9 @@ void surface(inout Surface s, SurfaceInput i) {
         vec3 warm = mix(vec3(.75, .85, .28), vec3(.62, .30, .06), step(.72, fract(f.id.y * 9.1 + f.id.x * 3.))); vec3 bright = mix(green * .7, warm, smoothstep(wide, size, a)) * (.12 + 1.1 * fibre * fibre) * mix(.35, 1.2, fract(f.id.x * 11.)) * smoothstep(wide + .02, wide - .16, a);
         float hole = smoothstep(size - .015, size + .03, pupil); vec3 light = bright * hole * iris;
         glow = mix(glow, light * .55 * look.y * wake + ball * .02, bare); s.baseColor = mix(s.baseColor, mix(ball, bright * .3 * hole, iris), bare); s.metallic = mix(s.metallic, 0., bare); s.roughness = mix(s.roughness, .05, bare); s.normal = mix(s.normal, dir, bare); s.occlusion = mix(s.occlusion, 1., bare * .7);
+        float white = smoothstep(.5, 1., look.w); glow += bare * (look.w * (light * 4. + ball * .6) + white * vec3(.9, 1., .55) * (.25 + 1.6 * iris * hole));
         // A bright, wet edge where the lid ends.
         glow += green * .05 * look.y * smoothstep(.09, 0., abs(off - lid)) * wake;
     }
-    s.emissive = glow * mix(.3, 1., open);
+    s.emissive = glow * mix(.3, 1., open) * (1. + look.z * .8);
 }
