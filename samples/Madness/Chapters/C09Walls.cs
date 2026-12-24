@@ -5,7 +5,6 @@ namespace MantisProject;
 /// <summary>Chapter 9, by Deep, with Carvings. The walls are covered with the history of the Old Ones, and where the torch falls on it, it begins to move.</summary>
 internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Inside the city. 26 January 1931")
 {
-    public override string Page => "We tore paper and left it behind us, so that we should find the way out. The rooms were thirty feet square, and there was no hand's breadth of wall that did not tell of those who had made it.";
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -18, Mist = .05f };
     public override string[] Packs => ["deep", "c09"];
 

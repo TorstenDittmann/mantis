@@ -3,9 +3,8 @@ using System.Numerics;
 namespace MantisProject;
 
 /// <summary>Chapter 3, by Camp. Gedney flies west with Lake, is forced down below mountains that no map has, and falls into a cave of bones.</summary>
-internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15′ South, 113° 10′ East. 23 January 1931")
+internal sealed class Cave() : Chapter(3, "cave", "The Cave", "76° 15' South, 113° 10' East. 23 January 1931")
 {
-    public override string Page => "The start was made January 22nd at four in the morning. Two hours later came the first wireless message, and by evening Lake was past all advice. It was young Gedney who found the cave. I have often tried to think what he saw.";
     public override string Eyes => "gedney";
     public override Air Air => new() { SunHeight = 12, SunWay = 100, Wind = new(9, 3), Gusts = .5f, Drift = .4f, Cloud = .35f, Cold = -26 };
 

@@ -30,7 +30,7 @@ internal sealed class Overlay
         {
             case Phase.Title: Write("At the Mountains of Madness", w / 2, h * .34f, 13, Bone); Write("press any key", w / 2, h * .62f, 5, Dim, true); break;
             case Phase.Page:
-                float y = Write($"{journey.Chapter.Number}", w / 2, h * .22f, 7, Dim); y = Write(journey.Chapter.Title, w / 2, y + 2, 12, Bone); y = Write(journey.Chapter.Caption, w / 2, y + 2, 5, Dim, true); Write(journey.Chapter.Page, w / 2, y + 8, 5, Bone, false, w * .55f); if (journey.Age > 90) Write("go on", w / 2, h * .88f, 5, Dim, true); break;
+                float y = Write($"{journey.Chapter.Number}", w / 2, h * .22f, 7, Dim); y = Write(journey.Chapter.Title, w / 2, y + 2, 12, Bone); y = Write(journey.Chapter.Caption, w / 2, y + 2, 5, Dim, true); Write(Script.Page(journey.Chapter.Number).Text, w / 2, y + 8, 5, Bone, false, w * .55f); if (journey.Age > 90) Write("go on", w / 2, h * .88f, 5, Dim, true); break;
             case Phase.Over: Write("The end", w / 2, h * .42f, 13, Bone); break;
             case Phase.Play:
                 if (world.Goal is { } goal) Write(goal.Text, 5, 5, 4.4f, Bone with { W = .85f }, true, w * .4f, false);
