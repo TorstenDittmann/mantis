@@ -36,6 +36,7 @@ public sealed partial class ProjectGame
 
     private void Prowl()
     {
+        if (Deep >= 0) { Pierced(); return; }
         SmellTicks++;
         var now = Unit(Flat(Ape.Feet)); float far = Length(Flat(Ape.Feet)); var old = Ape.Feet;
         // Not from where you expect it, and not the same way round in the next hunt.
