@@ -31,7 +31,7 @@ internal static class CapsuleCollision
             return Length(q - p) - a.Shape.Radius - b.Shape.Radius;
         }
         var near = RigidDistance.Between(b.Points, a.Points);
-        return (near.Distance > Crossing ? near.Distance : Depth(a, b, out _, out _)) - a.Shape.Radius;
+        return (near.Distance > Crossing ? near.Distance : Depth(a.Points, b, out _, out _)) - a.Shape.Radius;
     }
 
     // Nearest points of two cores, each a point or a segment.
@@ -97,7 +97,7 @@ internal static class CapsuleCollision
         normal = near.Normal;
         if (distance - radius > margin) return 0;
         var on = near.OnA;
-        if (distance <= Crossing) distance = Depth(capsule, hullPart, out normal, out on);
+        if (distance <= Crossing) distance = Depth(capsule.Points, hullPart, out normal, out on);
 
         // A capsule that lies on a face touches it along a line.
         int face = 0;
@@ -144,9 +144,9 @@ internal static class CapsuleCollision
     }
 
     // How deep the core lies inside a hull, as a negative distance along the shortest way out.
-    private static float Depth(RigidPart capsule, RigidPart hullPart, out Vector3 normal, out Vector3 surface)
+    internal static float Depth(ReadOnlySpan<Vector3> core, RigidPart hullPart, out Vector3 normal, out Vector3 surface)
     {
-        Vector3 p = capsule.Points[0], q = capsule.Points[1], along = q - p;
+        Vector3 p = core[0], q = core[1], along = q - p;
         float most = float.NegativeInfinity;
         (normal, surface) = (Vector3.UnitY, p);
         for (int f = 0; f < hullPart.Normals.Length; f++)
