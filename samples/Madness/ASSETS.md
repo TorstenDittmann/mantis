@@ -69,3 +69,7 @@ Scans, models and surfaces from [Poly Haven](https://polyhaven.com/license), all
 | File | Source | License |
 | --- | --- | --- |
 | `Art/creatures/hide-*.jpg` | [Leather030](https://ambientcg.com/a/Leather030), ambientCG | CC0 |
+
+## Story
+
+The notebook, its typefaces and the things on the table are listed in [Story/ASSETS.md](Story/ASSETS.md).
