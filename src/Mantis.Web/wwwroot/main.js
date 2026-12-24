@@ -571,9 +571,10 @@ async function prepareLooks(game, resize) {
     let total = 0, left;
     // What the game builds itself. Fast steps share a turn of the page.
     for (let done, shown = performance.now(); (done = game.LoadStep?.() ?? -1) >= 0;) {
-        if (performance.now() - shown < 30) continue;
+        if (performance.now() - shown < 50) continue;
         progress(`${$('#loaded').dataset.preparing ?? 'Building'} ${Math.round(done * 100)}%`);
-        await pause(0);
+        // A timer waits at least 4 ms each time.
+        await (globalThis.scheduler?.yield?.() ?? pause(0));
         shown = performance.now();
     }
     while ((left = game.PrepareLook?.(true, Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight)) ?? -1) >= 0) {

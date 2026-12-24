@@ -15,3 +15,7 @@
 - `mantis prepare` stretches images to whole blocks. A scene with an uneven prepared texture is packed again, others stay.
 
 See [Build the world in steps](../pipeline-cache.md#build-the-world-in-steps).
+
+## Measured
+
+In The Wilderness on a Windows laptop with Edge and Intel graphics, the longest freeze while loading fell from 2.0–2.3 s to 0.45–0.53 s, and the longest frame in the first ten seconds from 0.3 s to 0.2 s. A later visit was ready 0.6–0.7 s later than before, partly because the page now waits for the graphics card. What is left in one piece is reading `forest.glb` and the first upload.
