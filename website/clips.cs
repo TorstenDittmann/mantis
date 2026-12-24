@@ -17,8 +17,8 @@ Clip[] clips =
         Castle("pass", "6,-7,156:10,8,30:50>4,-4,138:10,9,30:46"),
         Castle("bridge", "9,9,106:1,7,38:50>5,9,84:0,7,38:50"),
         Castle("walls", "-21,13,29:-19,12,-10:52>-20,13.5,18:-17,12,-20:52"),
-        Castle("chapel", "0,3,-11:0,5,-40:58>0,3.2,-18:0,5.4,-40:56"),
-        Castle("hall", "-1.2,3.4,-45:3,7.2,-70:54>-.6,3,-50:1,7.6,-75:52")),
+        Castle("chapel", "0,3,-14:0,5,-40:58>0,3.2,-18:0,5.4,-40:56"),
+        Castle("hall", "-1.2,3.4,-45:3,7.2,-70:54>-1.5,3.6,-47.4:1.5,7.4,-72:53")),
     new("pillar", "Oathbreaker", 30, "16M", new Shot(0, 300) { With = new() { ["OATH_STAGE"] = "hall", ["OATH_STILL"] = "0", ["OATH_BREAK"] = "3", ["OATH_EYE"] = "2.5,2.4,-51.5:9,6.4,-64:50" } }),
     // The start, a slipstream, a charge cell, the broken bridge, the last lap and the leap.
     new("race", "Spanbreaker", 30, "16M", new(345, 555), new(1412, 1562), new(3010, 3130), new(6205, 6415), new(8950, 9130), new(9130, 9330)),
