@@ -36,6 +36,12 @@ public readonly record struct SpatialSound(SoundClip Clip, Vector3? Position = n
     /// </summary>
     public int Priority { get; init; }
 
+    /// <summary>
+    /// Keep the pitch while <see cref="AudioMixer.Speed"/> slows the rest of the game, for example for the player's own
+    /// heartbeat. Music and UI sounds always do.
+    /// </summary>
+    public bool KeepSpeed { get; init; }
+
     /// <summary>The name of a bus from <see cref="AudioMixer.AddBus"/>. Null routes to the Group's bus.</summary>
     public string? Bus { get; init; }
 
@@ -111,7 +117,7 @@ public sealed class AudioMixer
     public const int DefaultVoiceLimit = AudioPlayer.VoiceLimit;
     private readonly float[] _groups = [1, 1, 1, 1, 1];
     private readonly List<AudioBus> _buses = [];
-    private float _master = 1, _speed = 343;
+    private float _master = 1, _speed = 343, _pace = 1;
     private int _voiceLimit = DefaultVoiceLimit;
 
     public AudioMixer()
@@ -142,6 +148,23 @@ public sealed class AudioMixer
         set => _voiceLimit = value is >= 1 and <= AudioPlayer.MaxVoices ? value
             : throw new ArgumentOutOfRangeException(nameof(value), $"Voice limit must be between 1 and {AudioPlayer.MaxVoices}.");
     }
+
+    /// <summary>
+    /// How fast the game's time passes, from 0 to 8. It multiplies the pitch of effects, ambience and dialogue, also of
+    /// voices that already play, so slow motion sounds slow. Music, UI and sounds with <see cref="SpatialSound.KeepSpeed"/>
+    /// stay as they are, and no voice goes below the lowest pitch of 1/8. Set it in every tick from
+    /// <see cref="Mantis.Core.GameClock.SoundSpeed"/>, so a seek sets it too.
+    /// </summary>
+    public float Speed
+    {
+        get => _pace;
+        set => _pace = value is >= 0 and <= 8 ? value : throw new ArgumentOutOfRangeException(nameof(value), "Speed must be between 0 and 8.");
+    }
+
+    // The speed of a slow instant replay, on top of the game's own.
+    internal float Replaying = 1;
+
+    internal static bool KeepsSpeed(SpatialSound sound) => sound.KeepSpeed || sound.Group is AudioGroup.Music or AudioGroup.UI;
 
     /// <summary>Units per second, for Doppler. Defaults to 343, metres per second in air.</summary>
     public float SpeedOfSound
@@ -216,6 +239,8 @@ public sealed class AudioMixer
     {
         var (left, right) = Gains(sound, listener);
         float pitch = Pitch(sound), cutoff = Check(sound.LowPass, 0, float.MaxValue, "Low-pass cutoff");
+        float pace = _pace * Replaying;
+        if (pace != 1 && !KeepsSpeed(sound)) pitch = Math.Clamp(pitch * pace, SpatialSound.MinPitch, SpatialSound.MaxPitch);
         float occlusion = Check(sound.Occlusion, 0, 1, "Occlusion");
         float doppler = Check(sound.Doppler, 0, 10, "Doppler");
         Check(sound.DistanceLowPass, 0, float.MaxValue, "Distance low-pass");
@@ -291,7 +316,7 @@ public sealed class AudioMixer
 /// stopped, and fades a voice out on Stop. Every command derives from game state and events, so
 /// the same replay sends the same commands in the same order.
 /// </summary>
-public sealed class AudioPlayer
+public sealed partial class AudioPlayer
 {
     /// <summary>The default one-shot voice limit. Games change it with <see cref="AudioMixer.VoiceLimit"/>.</summary>
     public const int VoiceLimit = 64;

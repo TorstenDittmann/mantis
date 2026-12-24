@@ -152,6 +152,9 @@ jobs:
       - name: Compare a photo scan in parts with its source on both backends and find its credits in an export
         if: matrix.shard == 'geometry'
         run: dotnet run tests/scan-smoke.cs
+      - name: Compare a photo scan drawn as clusters with every triangle of it on both backends
+        if: matrix.shard == 'geometry'
+        run: dotnet run tests/clusters-smoke.cs
       - name: Compare hierarchical visibility with full geometry on both backends
         if: matrix.shard == 'geometry'
         run: dotnet run tests/hierarchy-smoke.cs
@@ -179,6 +182,9 @@ jobs:
       - name: Blow a flag, a coat and a net, teleport the coat, seek, and match the flag to the last bit on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/cloth-smoke.cs
+      - name: Turn and teleport a head with long hair and a cape, seek, let them rest, and match them to the last bit on Vulkan and WebGPU
+        if: matrix.shard == 'materials'
+        run: dotnet run tests/hair-motion-smoke.cs
       - name: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
         if: matrix.shard == 'materials'
         run: dotnet run tests/unlit-smoke.cs
@@ -263,6 +269,12 @@ jobs:
       - name: Match 117 clustered lamps with the analytic sum
         if: matrix.shard == 'lighting'
         run: dotnet run tests/many-lights-smoke.cs
+      - name: Compare area lights with a sum of small lamps and check light layers
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/area-lights-smoke.cs
+      - name: Compare lamp shadows in fog and smoke shadows with exact rays, and check a lamp in the next room
+        if: matrix.shard == 'lighting'
+        run: dotnet run tests/air-shadows-smoke.cs
       - name: Keep, fade and redraw the shadows of 30 street lamps and match a fresh seek
         if: matrix.shard == 'lighting'
         run: dotnet run tests/shadow-pool-smoke.cs
@@ -296,6 +308,9 @@ jobs:
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
+      - name: Pour a lake through a dam, sink a holed boat and send in a swimmer at several frame rates on Vulkan and WebGPU
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/flood-smoke.cs
       - name: Check image-based lighting across polished, rough and matte surfaces
         if: matrix.shard == 'lighting'
         run: dotnet run tests/environment-smoke.cs
@@ -341,6 +356,9 @@ jobs:
       - name: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
         if: matrix.shard == 'scenes'
         run: dotnet run tests/debug-smoke.cs
+      - name: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
+        if: matrix.shard == 'scenes'
+        run: dotnet run tests/debug-draw-smoke.cs
       - name: Compare live pose revisions and shared instance uploads
         if: matrix.shard == 'motion'
         run: dotnet run tests/pose-smoke.cs
@@ -353,12 +371,27 @@ jobs:
       - name: Repeat fast moving contacts in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/physics-web-smoke.cs
+      - name: Build every shape in WebAssembly and roll a ball down a swept gutter
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/solids-smoke.cs
+      - name: Repeat random numbers, noise, slow motion and shake in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/game-feel-web-smoke.cs
+      - name: Repeat rewinds and replays in WebAssembly and rewind a live game in the browser
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/rewind-web-smoke.cs
+      - name: Repeat a talk in WebAssembly while the language on screen changes
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/dialogue-web-smoke.cs
       - name: Replay every rigid-body stress scene in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/rigid-stress-web-smoke.cs
       - name: Collapse Keystone in WebAssembly and stream the ruin out and back
         if: matrix.shard == 'motion'
         run: dotnet run tests/keystone-smoke.cs
+      - name: Cut and break solids in WebAssembly with the same bits and find the material inside
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/cutting-smoke.cs
       - name: Drive Overland at several frame rates and in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/overland-smoke.cs
@@ -377,6 +410,9 @@ jobs:
       - name: Export a project and take over its recorded run
         if: matrix.shard == 'web'
         run: dotnet run tests/project-web-smoke.cs
+      - name: Play a round of Boules online with two browser pages and a desktop window over TLS, delay and loss
+        if: matrix.shard == 'web'
+        run: dotnet run tests/online-smoke.cs
       - name: Load separate asset files and packs in the browser and match the embedded export
         if: matrix.shard == 'web'
         run: dotnet run tests/packs-web-smoke.cs

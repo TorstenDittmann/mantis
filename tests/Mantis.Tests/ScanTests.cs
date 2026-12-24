@@ -25,7 +25,7 @@ public sealed class ScanTests : IDisposable
     private static readonly byte[] Png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAABUlEQVR4nGNgEEBjomEAAAAKSURBVFaz9IkHAAKgAR4O7cnFAAAAAElFTkSuQmCC");
 
     // A closed lumpy stone, unwrapped with a seam from pole to pole like most scans have somewhere.
-    private static Mesh Stone(int around = 96, int up = 48)
+    internal static Mesh Stone(int around = 96, int up = 48)
     {
         var vertices = new Vertex[(around + 1) * (up + 1)];
         for (int y = 0; y <= up; y++)
@@ -110,7 +110,7 @@ public sealed class ScanTests : IDisposable
     }
 
     // Distance to a triangle, by clamping to its plane or to the nearest edge.
-    private static float Away(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
+    internal static float Away(Vector3 p, Vector3 a, Vector3 b, Vector3 c)
     {
         var n = Vector3.Normalize(Vector3.Cross(b - a, c - a));
         bool Inside(Vector3 u, Vector3 v) => Vector3.Dot(Vector3.Cross(v - u, p - u), n) >= 0;

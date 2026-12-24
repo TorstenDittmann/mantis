@@ -77,8 +77,8 @@ internal static partial class Program
         scene.Batches.Add(new(Paint, _tiles ??= Tiles()));
         Put(scene, new(-2.9f, 1, .4f), new(.25f, 2, .25f), .4f);
         Put(scene, new(2.9f, 1, .4f), new(.25f, 2, .25f), .4f);
-        if (step.Kind is "behind" or "through" or "before")
-            Put(scene, new(-1.6f, .9f, step.Kind == "behind" ? -.9f : step.Kind == "through" ? 0 : .9f), new(2, 1.8f, .06f), .3f);
+        if (step.Kind is "behind" or "placed" or "through" or "before")
+            Put(scene, new(-1.6f, .9f, step.Kind is "behind" or "placed" ? -.9f : step.Kind == "through" ? 0 : .9f), new(2, 1.8f, .06f), .3f);
         _stats = $"{{\"kind\":\"{step.Kind}\",\"time\":{time}";
         if (!step.Draw) return scene;
 
@@ -108,11 +108,30 @@ internal static partial class Program
             lights.AddRange(set.Lights());
             alive += set.Stats().Particles;
         }
+        void Field(Puff puff)
+        {
+            var field = new PuffField(4, new PuffStyle { Erosion = 0 });
+            field.Add(puff);
+            field.Draw(scene);
+            alive++;
+        }
         switch (step.Kind)
         {
             case "fire": Lasting(Fire, 1, new(-1.6f, 0, 0)); Lasting(Fire, 2, new(1.6f, 0, 0)); break;
             case "smoke": Lasting(Steam, 1, new(-2.6f, 0, 0)); Lasting(Oil, 2, new(-1, 0, 0)); Lasting(Steam, 3, new(1, 0, 0)); Lasting(Oil, 4, new(2.6f, 0, 0)); break;
             case "behind" or "through" or "before": Loose(Still, 5, new(-1.6f, .9f, 0), 0); break;
+            case "placed":
+                // The numbers the emitter gives its only puff, handed to a field.
+                var source = new ParticleEmitter(Still, 5, new(-1.6f, .9f, 0), 0);
+                source.Advance(time);
+                for (int i = 0; i < source.Capacity; i++)
+                    if (source.Sample(i, time) is { } p)
+                    {
+                        var data = source.Batch.Data![i];
+                        Field(new Puff(p.Position, p.Size, Vector3.One, p.Opacity, data.Z, Wear: p.Age / data.Y, Start: data.X));
+                    }
+                break;
+            case "rim": Field(new Puff(new(0, 1.35f, 0), 2, new(.5f, .05f, .05f), 1, time / 6)); break;
             case "haze": Loose(Haze, 1, new(-1.6f, 0, 0)); Loose(Haze, 2, new(1.6f, 0, 0)); break;
             case "blast": Blast(Explosion, new Vector3(0, 0, 0)); break;
             case "sparks": Blast(Sparks, new(-1.5f, .6f, 0), new(1.5f, .6f, 0)); break;

@@ -42,7 +42,7 @@ Fewer `Samples` or a smaller `Size` shorten a bake.
 
 ## What the card shows
 
-Three textures hold sRGB color and coverage, the normal, depth and thinness, and occlusion, roughness and metallic. A pixel looks up the nearest one to three views, follows the depth to the point where its line of sight meets the tree, and lights that point with the ordinary lit program. The card therefore takes:
+Three textures hold sRGB color and coverage, the normal, depth and thinness, and occlusion, roughness and metallic. A pixel looks up the nearest one to three views, follows the depth to the point where its line of sight meets the tree, and lights that point with the ordinary lit program. It also writes that point's depth, so crowns that touch grow into each other, and a wall inside a hedge hides only the leaves behind it. The card therefore takes:
 
 - the sun, [local lights](local-lights.md), the environment, shadows and [light through leaves](materials.md#let-light-through-leaves-and-cloth)
 - wetness, snow, lightning and haze from the [weather](weather.md)
@@ -83,7 +83,7 @@ A software renderer pays most for pixels. These numbers compare the three with e
 
 ## Limits
 
-- The card's depth is flat. Trees that touch cut each other along a straight line, and ambient occlusion and contact shadows see a flat card.
+- The card knows the depth of the outermost leaves. What stands between them and the stem shows only through gaps in the crown. With parallel rays, as in an orthographic view, the card's depth is flat and trees that touch cut each other along a straight line.
 - The card draws only in `RenderPass.Color`. Another pass stops with an error.
 - Emission and normal maps are left out. So are skinned, blended and glass meshes.
 - Averages of many leaf normals look a little smoother than single leaves. In the test, sunlit trees are 7 of 255 brighter than their meshes. Other views differ by less than 4. To make up for it, snow also settles on steeper parts of the card than of a mesh.

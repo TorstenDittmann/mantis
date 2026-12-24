@@ -1,6 +1,14 @@
 using System.Numerics;
+using Mantis.Core;
 
 namespace Mantis.Rendering;
+
+/// <summary>One rig of a saved <see cref="CameraDirector"/>.</summary>
+public sealed record CameraRunState(CameraRig Rig, float Yaw, float Pitch, Vector3 Pivot, Vector3 Aim, float Reach, CameraPose Pose);
+
+/// <summary>Everything a <see cref="CameraDirector"/> remembers, for a checkpoint. Save the fields as they are.</summary>
+public sealed record CameraDirectorState(CameraRunState Active, CameraRunState? From, CameraPose Frozen, float BlendTime,
+    float BlendSeconds, CameraEase Ease, CameraFocus Focus, int Shot, CameraPose Pose, CameraPose PreviousPose);
 
 /// <summary>
 /// Runs <see cref="CameraRig"/>s on the fixed tick: smoothing, aim, collision avoidance, blends and cuts.
@@ -167,6 +175,22 @@ public sealed class CameraDirector
         Shot++;
     }
 
+    public CameraDirectorState Capture() => new(_active.Capture(), _from?.Capture(), _frozen, _blendTime, _blendSeconds, _ease,
+        _focus, Shot, Pose, PreviousPose);
+
+    /// <summary>Continue from a saved state. <see cref="Obstacles"/> stay as they are.</summary>
+    public void Restore(CameraDirectorState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        state.Active.Rig.Validate();
+        state.From?.Rig.Validate();
+        Check(state.Focus);
+        _active = Run.From(state.Active);
+        _from = state.From is { } from ? Run.From(from) : null;
+        (_frozen, _blendTime, _blendSeconds, _ease, _focus) = (state.Frozen, state.BlendTime, state.BlendSeconds, state.Ease, state.Focus);
+        (Shot, Pose, PreviousPose) = (state.Shot, state.Pose, state.PreviousPose);
+    }
+
     /// <summary>The camera part of the way from the previous tick to the last one, for interpolated Draw.</summary>
     public CameraPose PoseAt(float blend) =>
         blend >= 1 ? Pose : blend <= 0 ? PreviousPose : CameraPose.Lerp(PreviousPose, Pose, blend);
@@ -175,10 +199,21 @@ public sealed class CameraDirector
     /// Point the scene's camera: ViewProjection from <see cref="PoseAt"/>, <see cref="Scene.CameraShot"/>
     /// from <see cref="Shot"/>, and the eye in Lighting when the scene is lit. Returns the pose it drew.
     /// </summary>
-    public CameraPose Apply(Scene scene, float aspect, float blend = 1)
+    public CameraPose Apply(Scene scene, float aspect, float blend = 1) => Point(scene, aspect, PoseAt(blend));
+
+    /// <summary>
+    /// Point the scene's camera with a shake on top. The rig underneath does not feel it, so aim and collision
+    /// avoidance stay steady. <paramref name="amount"/> is the player's setting, from 0, off, to 1.
+    /// </summary>
+    public CameraPose Apply(Scene scene, float aspect, float blend, CameraShake shake, float amount = 1)
+    {
+        ArgumentNullException.ThrowIfNull(shake);
+        return Point(scene, aspect, shake.Apply(PoseAt(blend), blend, amount));
+    }
+
+    private CameraPose Point(Scene scene, float aspect, CameraPose pose)
     {
         ArgumentNullException.ThrowIfNull(scene);
-        var pose = PoseAt(blend);
         scene.ViewProjection = pose.ViewProjection(aspect, Rig.Near, Rig.Far);
         scene.CameraShot = Shot;
         if (scene.Lighting is { } lighting)
@@ -194,6 +229,23 @@ public sealed class CameraDirector
             CameraEase.Smooth => t * t * (3 - 2 * t),
             CameraEase.In => t * t,
             CameraEase.Out => t * (2 - t),
+            CameraEase.Smoother => Easing.Smoother(t),
+            CameraEase.InOut => Easing.InOutQuad(t),
+            CameraEase.InCubic => Easing.InCubic(t),
+            CameraEase.OutCubic => Easing.OutCubic(t),
+            CameraEase.InOutCubic => Easing.InOutCubic(t),
+            CameraEase.InExpo => Easing.InExpo(t),
+            CameraEase.OutExpo => Easing.OutExpo(t),
+            CameraEase.InOutExpo => Easing.InOutExpo(t),
+            CameraEase.InBack => Easing.InBack(t),
+            CameraEase.OutBack => Easing.OutBack(t),
+            CameraEase.InOutBack => Easing.InOutBack(t),
+            CameraEase.InElastic => Easing.InElastic(t),
+            CameraEase.OutElastic => Easing.OutElastic(t),
+            CameraEase.InOutElastic => Easing.InOutElastic(t),
+            CameraEase.InBounce => Easing.InBounce(t),
+            CameraEase.OutBounce => Easing.OutBounce(t),
+            CameraEase.InOutBounce => Easing.InOutBounce(t),
             _ => t
         };
     }
@@ -252,6 +304,11 @@ public sealed class CameraDirector
         public Vector3 Pivot, Aim;
         public float Reach;
         public CameraPose Pose;
+
+        public CameraRunState Capture() => new(Rig, Yaw, Pitch, Pivot, Aim, Reach, Pose);
+
+        public static Run From(CameraRunState s) =>
+            new(s.Rig, 0, 0) { Yaw = s.Yaw, Pitch = s.Pitch, Pivot = s.Pivot, Aim = s.Aim, Reach = s.Reach, Pose = s.Pose };
 
         public void Look(float yaw, float pitch)
         {

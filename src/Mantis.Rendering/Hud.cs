@@ -20,6 +20,9 @@ public readonly record struct HudRect(float X, float Y, float Width, float Heigh
 /// <summary>A rounded interface panel: fill, an inner border and a corner radius, all in logical units.</summary>
 public readonly record struct PanelStyle(Vector4 Fill, Vector4 Border = default, float BorderWidth = 0, float Radius = 0)
 {
+    internal PanelStyle Faded(float opacity) =>
+        opacity >= 1 ? this : this with { Fill = Fill with { W = Fill.W * opacity }, Border = Border with { W = Border.W * opacity } };
+
     internal void Check()
     {
         Hud.CheckColor(Fill);
@@ -220,14 +223,25 @@ public sealed partial class Hud
         _items.Add(new(Rows(
             Corners(area.X, area.Y, area.X + area.Width, area.Y + area.Height),
             new(from.X / image.Width, from.Y / image.Height, (from.X + from.Width) / image.Width, (from.Y + from.Height) / image.Height),
-            new(-2, 0, 0, 0), ClipRect), color));
+            // A view's texture decodes its display colors when sampled. The program encodes them again.
+            new(-2, image.Feed != null ? 1 : 0, 0, 0), ClipRect), color));
     }
+
+    /// <summary>
+    /// Draw what a <see cref="CameraView"/> sees, such as a minimap, a mirror or a security camera. The picture is opaque
+    /// apart from the tint. The view belongs in <see cref="Scene.Views"/> on every frame that should update it.
+    /// </summary>
+    public void Image(HudRect area, RenderTexture view, HudRect? source = null, Vector4? tint = null) =>
+        Image(area, UiTexture.FromView(view), source, tint);
 
     /// <summary>
     /// Draw laid-out font text with its top-left corner at (x, y). Tint multiplies every glyph's color,
     /// for example to fade text out. Glyphs rasterize into <see cref="Glyphs"/> on first use.
     /// </summary>
-    public void Text(TextLayout layout, float x, float y, Vector4? tint = null)
+    public void Text(TextLayout layout, float x, float y, Vector4? tint = null) => Text(layout, x, y, tint, int.MaxValue);
+
+    /// <summary>The same with only the characters before an index, for text that appears bit by bit in its final place.</summary>
+    public void Text(TextLayout layout, float x, float y, Vector4? tint, int characters)
     {
         ArgumentNullException.ThrowIfNull(layout);
         if (!float.IsFinite(x) || !float.IsFinite(y)) throw new ArgumentException("Expected a finite text position.");
@@ -238,6 +252,7 @@ public sealed partial class Hud
         float bias = Glyphs.EmSize / 40f, slant = .2f * Height / Width;
         foreach (var glyph in layout.Glyphs)
         {
+            if (glyph.Index >= characters) break;
             var color = glyph.Color * multiply;
             if (color.W <= 0) continue;
             var slot = Glyphs.Get(glyph.Font, glyph.Glyph);

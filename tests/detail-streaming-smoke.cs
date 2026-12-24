@@ -1,7 +1,7 @@
 // Walk along a lane whose fine meshes and texture levels stay in storage, and back, on both backends.
 // Wherever the camera rests, the picture must match one drawn with everything in memory, within the memory budgets.
 // Usage: dotnet run tests/detail-streaming-smoke.cs -- [--native] [--out NEW_DIRECTORY]
-// Add --measure instead for the time with standbys, the memory, the uploads and the worst frames of the walk.
+// Add --measure [WIDTH HEIGHT] instead for the time with standbys, the memory, the uploads and the worst frames of the walk.
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;
@@ -12,13 +12,13 @@ string[] modes = ["plain", "wait", "stream", "tight", "cut", "failed"];
 
 return await Check.Run(async () =>
 {
-    if (args is ["--measure"])
+    if (args is ["--measure", ..])
     {
         using var folder = new RenderProbe.Scratch("mantis-detail-streaming-");
         string probe = Path.Combine(folder.Path, "native");
         RenderProbe.Build(probe, "detail-streaming", web: false);
         foreach (var mode in new[] { "plain", "stream", "tight" })
-            Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(3), "measure", mode));
+            Console.Write(RenderProbe.Native(probe, TimeSpan.FromMinutes(3), ["measure", mode, .. args[1..]]));
         return;
     }
     bool nativeOnly = args.Contains("--native");

@@ -9,7 +9,10 @@ namespace Mantis.Core;
 /// </summary>
 public sealed class ConvexHull
 {
-    /// <summary>The most vertices a hull keeps. Collision cost grows with the edge count squared.</summary>
+    /// <summary>
+    /// The most vertices a hull starts with, and the most that one face can have. Cutting can add a few more. Collision
+    /// cost grows with the edge count squared.
+    /// </summary>
     public const int MaxVertices = 64;
 
     internal readonly Vector3[] Vertices;
@@ -23,10 +26,16 @@ public sealed class ConvexHull
     internal readonly Vector3 Centroid;
     // Second moment ∫ r rᵀ dV about the centroid, at unit density.
     internal readonly Mat3 Covariance;
+    // Which faces a cut made, or null when none did.
+    private readonly bool[]? _inner;
+    private readonly Plane[] _cuts = [];
 
-    private ConvexHull(Vector3[] vertices, List<int[]> faces)
+    private ConvexHull(Vector3[] vertices, List<int[]> faces, bool[]? inner = null, Plane[]? cuts = null, Vector3 offset = default)
     {
         Vertices = vertices;
+        _inner = inner;
+        _cuts = cuts ?? [];
+        Offset = offset;
         Normals = new Vector3[faces.Count];
         Offsets = new float[faces.Count];
         FaceStart = new int[faces.Count + 1];
@@ -46,10 +55,10 @@ public sealed class ConvexHull
                 normal += new Vector3((a.Y - b.Y) * (a.Z + b.Z), (a.Z - b.Z) * (a.X + b.X), (a.X - b.X) * (a.Y + b.Y));
             }
             normal = Normalize(normal);
-            float offset = float.NegativeInfinity;
-            foreach (var v in face) offset = MathF.Max(offset, Dot(normal, vertices[v]));
+            float reach = float.NegativeInfinity;
+            foreach (var v in face) reach = MathF.Max(reach, Dot(normal, vertices[v]));
             Normals[f] = normal;
-            Offsets[f] = offset;
+            Offsets[f] = reach;
             for (int i = 0; i < face.Length; i++)
             {
                 int a = face[i], b = face[(i + 1) % face.Length];
@@ -112,6 +121,18 @@ public sealed class ConvexHull
         return FaceVertices.AsSpan(FaceStart[index], FaceStart[index + 1] - FaceStart[index]);
     }
 
+    /// <summary>Whether a face was inside the solid until a cut opened it.</summary>
+    public bool IsInside(int face) => _inner is not null && _inner[face];
+
+    /// <summary>
+    /// The planes that cut this hull out of a larger solid, in the frame of that solid. Their normals point away
+    /// from what is left. Empty for a hull that is still whole.
+    /// </summary>
+    public ReadOnlySpan<Plane> Cuts => _cuts;
+
+    /// <summary>Where this hull's origin lay in the solid it was cut from. Add it to a point to get its place in that solid.</summary>
+    public Vector3 Offset { get; }
+
     public int EdgeCount => Edges.Length;
 
     /// <summary>A box centered on the origin.</summary>
@@ -125,6 +146,93 @@ public sealed class ConvexHull
                 (i & 4) == 0 ? -halfSize.Z : halfSize.Z);
         int[][] faces = [[0, 4, 6, 2], [1, 3, 7, 5], [0, 1, 5, 4], [2, 6, 7, 3], [0, 2, 3, 1], [4, 5, 7, 6]];
         return new ConvexHull(corners.ToArray(), [.. faces]);
+    }
+
+    /// <summary>A cylinder with 24 flat sides around the Y axis, centered on the origin. Its corners lie on the true circle.</summary>
+    public static ConvexHull Cylinder(float halfHeight, float radius)
+    {
+        const int sides = 24;
+        if (!float.IsFinite(halfHeight) || halfHeight <= 0) throw new ArgumentOutOfRangeException(nameof(halfHeight));
+        if (!float.IsFinite(radius) || radius <= 0) throw new ArgumentOutOfRangeException(nameof(radius));
+        var corners = new Vector3[2 * sides];
+        int[] top = new int[sides], bottom = new int[sides];
+        var faces = new List<int[]>(sides + 2);
+        for (int i = 0; i < sides; i++)
+        {
+            // Turn is exact enough within half a turn, and MathF.Sin differs between platforms.
+            var at = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - sides / 2) / sides), new(radius, 0, 0));
+            corners[i] = new(at.X, halfHeight, at.Z);
+            corners[sides + i] = new(at.X, -halfHeight, at.Z);
+            top[i] = i;
+            bottom[i] = 2 * sides - 1 - i;
+            int next = (i + 1) % sides;
+            faces.Add([i, sides + i, sides + next, next]);
+        }
+        faces.Add(top);
+        faces.Add(bottom);
+        return new ConvexHull(corners, faces);
+    }
+
+    /// <summary>
+    /// An ellipsoid centered on the origin, or a ball when the three radii are equal. It has 72 faces and the volume of
+    /// the smooth one, so its corners lie about 4% outside and the middles of its faces a little inside.
+    /// </summary>
+    public static ConvexHull Ellipsoid(Vector3 radii)
+    {
+        if (!Physics3D.Finite(radii) || radii.X <= 0 || radii.Y <= 0 || radii.Z <= 0) throw new ArgumentOutOfRangeException(nameof(radii));
+        const int sides = 12, rings = 5;
+        ConvexHull Build(Vector3 r)
+        {
+            var corners = new Vector3[sides * rings + 2];
+            int top = corners.Length - 2, bottom = corners.Length - 1;
+            for (int ring = 0; ring < rings; ring++)
+            {
+                // From the top down. Turn differs from MathF.Sin in that every platform agrees.
+                var rise = Rotate(Turn(Vector3.UnitZ, MathF.PI * (rings - 1 - 2 * ring) / (2 * (rings + 1))), Vector3.UnitX);
+                for (int i = 0; i < sides; i++)
+                {
+                    var way = Rotate(Turn(Vector3.UnitY, 2 * MathF.PI * (i - sides / 2) / sides), Vector3.UnitX);
+                    corners[ring * sides + i] = new(r.X * rise.X * way.X, r.Y * rise.Y, r.Z * rise.X * way.Z);
+                }
+            }
+            corners[top] = new(0, r.Y, 0);
+            corners[bottom] = new(0, -r.Y, 0);
+            var faces = new List<int[]>();
+            for (int i = 0; i < sides; i++)
+            {
+                int next = (i + 1) % sides;
+                faces.Add([top, i, next]);
+                for (int ring = 0; ring + 1 < rings; ring++)
+                    faces.Add([ring * sides + i, (ring + 1) * sides + i, (ring + 1) * sides + next, ring * sides + next]);
+                faces.Add([bottom, (rings - 1) * sides + next, (rings - 1) * sides + i]);
+            }
+            return new ConvexHull(corners, faces);
+        }
+        return Build(Scale(radii, CubeRoot(4f / 3 * MathF.PI / Build(Vector3.One).Volume)));
+    }
+
+    // A capsule along Y with eight sides and three rings at each end, widened to the volume of a round one.
+    internal static ConvexHull Capsule(float halfLength, float radius)
+    {
+        ConvexHull Build(float r)
+        {
+            var points = new List<Vector3>(34);
+            float slant = r * .70710678f;
+            for (int end = -1; end <= 1; end += 2)
+            {
+                for (int i = 0; i < 8; i++)
+                {
+                    var way = Rotate(Turn(Vector3.UnitY, .25f * MathF.PI * (i - 4)), Vector3.UnitX);
+                    points.Add(new(r * way.X, end * halfLength, r * way.Z));
+                    points.Add(new(slant * way.X, end * (halfLength + slant), slant * way.Z));
+                }
+                points.Add(new(0, end * (halfLength + r), 0));
+            }
+            return FromPoints(points.ToArray());
+        }
+        float volume = MathF.PI * radius * radius * (2 * halfLength + 4f / 3 * radius);
+        // The volume grows between the square and the cube of the radius, so this comes within a percent. MathF.Pow differs between platforms.
+        return Build(radius * (1 + .4f * (volume / Build(radius).Volume - 1)));
     }
 
     /// <summary>
@@ -274,7 +382,7 @@ public sealed class ConvexHull
     {
         var faces = new List<int[]>(FaceCount);
         for (int f = 0; f < FaceCount; f++) faces.Add(Face(f, out _).ToArray());
-        return new ConvexHull([.. Vertices.Select(v => v + by)], faces);
+        return new ConvexHull([.. Vertices.Select(v => v + by)], faces, _inner, _cuts, Offset - by);
     }
 
     /// <summary>
@@ -312,6 +420,7 @@ public sealed class ConvexHull
             return crossings[(inside, outside)] = vertices.Count - 1;
         }
         var faces = new List<int[]>();
+        var inner = new List<bool>();
         var rim = new Dictionary<int, int>();
         for (int f = 0; f < FaceCount; f++)
         {
@@ -332,13 +441,16 @@ public sealed class ConvexHull
             }
             if (leave >= 0 && enter >= 0 && leave != enter) rim[enter] = leave;
             if (loop.Count > 1 && loop[0] == loop[^1]) loop.RemoveAt(loop.Count - 1);
-            if (loop.Count >= 3) faces.Add([.. loop]);
+            if (loop.Count < 3) continue;
+            faces.Add([.. loop]);
+            inner.Add(IsInside(f));
         }
         if (rim.Count < 3) return null;
         int start = rim.Keys.Min();
         var cap = new List<int> { start };
         for (int v = rim[start]; v != start && cap.Count <= rim.Count; v = rim[v]) cap.Add(v);
         faces.Add([.. cap]);
+        inner.Add(true);
         // Drop vertices that only touched the plane from outside of every face.
         var used = faces.SelectMany(f => f).Distinct().Order().ToArray();
         if (used.Length < vertices.Count)
@@ -347,16 +459,76 @@ public sealed class ConvexHull
             vertices = [.. used.Select(v => vertices[v])];
             faces = [.. faces.Select(f => f.Select(v => renumber[v]).ToArray())];
         }
-        return new ConvexHull([.. vertices], faces);
+        return new ConvexHull([.. vertices], faces, [.. inner], [.. _cuts, new Plane(normal, -(offset + Dot(normal, Offset)))], Offset);
+    }
+
+    // Everything the constructor needs, so a loaded hull has the same bits.
+    internal void Write(BinaryWriter writer)
+    {
+        writer.Write(Vertices.Length);
+        foreach (var v in Vertices) Put(v);
+        writer.Write(FaceCount);
+        for (int f = 0; f < FaceCount; f++)
+        {
+            var face = Face(f, out _);
+            writer.Write(IsInside(f));
+            writer.Write(face.Length);
+            foreach (int v in face) writer.Write(v);
+        }
+        writer.Write(_cuts.Length);
+        foreach (var cut in _cuts)
+        {
+            Put(cut.Normal);
+            writer.Write(cut.D);
+        }
+        Put(Offset);
+
+        void Put(Vector3 v)
+        {
+            writer.Write(v.X);
+            writer.Write(v.Y);
+            writer.Write(v.Z);
+        }
+    }
+
+    internal static ConvexHull Read(BinaryReader reader)
+    {
+        Vector3 Vector() => new(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        var vertices = new Vector3[reader.ReadInt32()];
+        for (int i = 0; i < vertices.Length; i++) vertices[i] = Vector();
+        int count = reader.ReadInt32();
+        var faces = new List<int[]>(count);
+        var inner = new bool[count];
+        for (int f = 0; f < count; f++)
+        {
+            inner[f] = reader.ReadBoolean();
+            var face = new int[reader.ReadInt32()];
+            for (int i = 0; i < face.Length; i++) face[i] = reader.ReadInt32();
+            faces.Add(face);
+        }
+        var cuts = new Plane[reader.ReadInt32()];
+        for (int i = 0; i < cuts.Length; i++) cuts[i] = new(Vector(), reader.ReadSingle());
+        return new ConvexHull(vertices, faces, inner, cuts, Vector());
     }
 
     private static float LengthSquared(Vector3 v) => Dot(v, v);
 }
 
-/// <summary>A collision shape on a rigid body: a sphere or a convex hull at a local offset and rotation.</summary>
+public enum RigidShapeKind
+{
+    Sphere,
+    /// <summary>A box, a cylinder or any other <see cref="ConvexHull"/>.</summary>
+    Hull,
+    /// <summary>A segment along the shape's Y axis with a round skin.</summary>
+    Capsule,
+    /// <summary>A <see cref="TriangleMesh"/>. Only static bodies can have one.</summary>
+    Mesh
+}
+
+/// <summary>A collision shape on a rigid body: a sphere, a capsule, a convex hull or a mesh at a local offset and rotation.</summary>
 public readonly struct RigidShape
 {
-    private RigidShape(ConvexHull? hull, float radius, Vector3 position, Quaternion rotation, float density)
+    private RigidShape(ConvexHull? hull, float radius, Vector3 position, Quaternion rotation, float density, RigidShapeKind kind = RigidShapeKind.Hull)
     {
         if (!Physics3D.Finite(position)) throw new ArgumentOutOfRangeException(nameof(position));
         if (!RigidMath.Finite(rotation) || !(rotation.LengthSquared() > 0)) throw new ArgumentOutOfRangeException(nameof(rotation));
@@ -366,18 +538,27 @@ public readonly struct RigidShape
         Position = position;
         Rotation = RigidMath.Normalize(rotation);
         Density = density;
+        Kind = kind;
     }
 
-    /// <summary>The hull, or null for a sphere.</summary>
+    public RigidShapeKind Kind { get; }
+
+    /// <summary>The hull, or null for the other kinds.</summary>
     public ConvexHull? Hull { get; }
 
-    /// <summary>Sphere radius. Zero for a hull.</summary>
+    /// <summary>The mesh, or null for the other kinds.</summary>
+    public TriangleMesh? Mesh { get; private init; }
+
+    /// <summary>Radius of a sphere or capsule. Zero for the other kinds.</summary>
     public float Radius { get; }
+
+    /// <summary>Half the straight part of a capsule, without its round ends. Zero for the other kinds.</summary>
+    public float HalfLength { get; private init; }
 
     /// <summary>Offset from the body origin, in the body frame.</summary>
     public Vector3 Position { get; }
 
-    public Quaternion Rotation { get; }
+    public Quaternion Rotation { get; private init; }
 
     /// <summary>Mass per cubic world unit.</summary>
     public float Density { get; }
@@ -385,7 +566,7 @@ public readonly struct RigidShape
     public static RigidShape Sphere(float radius, Vector3 position = default, float density = 1)
     {
         if (!float.IsFinite(radius) || radius <= 0) throw new ArgumentOutOfRangeException(nameof(radius));
-        return new(null, radius, position, Quaternion.Identity, density);
+        return new(null, radius, position, Quaternion.Identity, density, RigidShapeKind.Sphere);
     }
 
     public static RigidShape Box(Vector3 halfSize, Vector3 position = default, Quaternion? rotation = null, float density = 1) =>
@@ -397,17 +578,58 @@ public readonly struct RigidShape
         return new(hull, 0, position, rotation ?? Quaternion.Identity, density);
     }
 
+    /// <summary>
+    /// A capsule that stands along Y. Its straight part is twice <paramref name="halfLength"/> long, and each end adds half a
+    /// ball, so the whole is 2 · (halfLength + radius) tall.
+    /// </summary>
+    public static RigidShape Capsule(float halfLength, float radius, Vector3 position = default, Quaternion? rotation = null, float density = 1)
+    {
+        if (!float.IsFinite(halfLength) || halfLength <= 0) throw new ArgumentOutOfRangeException(nameof(halfLength));
+        if (!float.IsFinite(radius) || radius <= 0) throw new ArgumentOutOfRangeException(nameof(radius));
+        return new(null, radius, position, rotation ?? Quaternion.Identity, density, RigidShapeKind.Capsule) { HalfLength = halfLength };
+    }
+
+    /// <summary>
+    /// A cylinder that stands along Y, as a hull with 24 sides. The sides lie less than 1% of the radius inside
+    /// the true circle, so a drum of up to half a unit rolls within the <see cref="RigidWorld.LinearSlop"/> of a round one.
+    /// </summary>
+    public static RigidShape Cylinder(float halfHeight, float radius, Vector3 position = default, Quaternion? rotation = null, float density = 1) =>
+        Convex(ConvexHull.Cylinder(halfHeight, radius), position, rotation, density);
+
+    /// <summary>A triangle mesh for a static body. It has no mass, and a body behind its triangles passes through them.</summary>
+    public static RigidShape Triangles(TriangleMesh mesh, Vector3 position = default, Quaternion? rotation = null)
+    {
+        ArgumentNullException.ThrowIfNull(mesh);
+        return new(null, 0, position, rotation ?? Quaternion.Identity, 1, RigidShapeKind.Mesh) { Mesh = mesh };
+    }
+
+    /// <summary>The same shape at another place on its body.</summary>
+    public RigidShape At(Vector3 position, Quaternion rotation) =>
+        new(Hull, Radius, position, rotation, Density, Kind) { HalfLength = HalfLength, Mesh = Mesh };
+
+    // Every factory normalizes the rotation, which can change its last bit. A loaded shape needs the bits it had.
+    internal RigidShape Turned(Quaternion exact) => this with { Rotation = exact };
+
     // Mass, center and inertia about the center, in the body frame.
     internal (float Mass, Vector3 Center, Mat3 Inertia) MassProperties()
     {
-        if (Hull is null)
+        if (Kind == RigidShapeKind.Sphere)
         {
             float mass = Density * 4f / 3 * MathF.PI * Radius * Radius * Radius;
             float i = .4f * mass * Radius * Radius;
             return (mass, Position, Mat3.Diagonal(i, i, i));
         }
+        if (Kind == RigidShapeKind.Capsule)
+        {
+            // A cylinder and two half balls.
+            float r = Radius * Radius, h = HalfLength;
+            float middle = Density * MathF.PI * r * 2 * h, ends = Density * 4f / 3 * MathF.PI * r * Radius;
+            float along = middle * .5f * r + ends * .4f * r;
+            float across = middle * (.25f * r + h * h / 3) + ends * (.4f * r + h * h + .75f * h * Radius);
+            return (middle + ends, Position, Mat3.Diagonal(across, along, across).Rotated(Mat3.FromQuaternion(Rotation)));
+        }
         var rotation = Mat3.FromQuaternion(Rotation);
-        var covariance = Hull.Covariance.Rotated(rotation) * Density;
+        var covariance = Hull!.Covariance.Rotated(rotation) * Density;
         var inertia = Mat3.Identity * covariance.Trace - covariance;
         return (Hull.Volume * Density, Position + RigidMath.Rotate(Rotation, Hull.Centroid), inertia);
     }

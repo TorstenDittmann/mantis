@@ -4,7 +4,8 @@ namespace Mantis.Rendering;
 
 /// <summary>
 /// A color image drawn on the GPU by a <see cref="CameraView"/>. Show it through a
-/// <see cref="TextureMap"/> of <see cref="Image"/>, normally the base color or emissive slot.
+/// <see cref="TextureMap"/> of <see cref="Image"/>, normally the base color or emissive slot, or on the screen with
+/// <see cref="Hud.Image(HudRect, RenderTexture, HudRect?, Vector4?)"/>.
 /// A new texture is black. It keeps its last image on frames where no view draws it.
 /// </summary>
 public sealed class RenderTexture
@@ -31,6 +32,9 @@ public sealed class RenderTexture
     /// The image holds display colors, so sample it in an sRGB slot such as BaseColor or Emissive.
     /// </summary>
     public Atlas Image { get; }
+
+    // UiTexture.FromView.
+    internal UiTexture? Interface;
 }
 
 /// <summary>
@@ -116,6 +120,8 @@ public sealed record CameraView(RenderTexture Target, Matrix4x4 ViewProjection, 
         if (Tint is { } tint && !(tint.X is >= 0 and <= 1 && tint.Y is >= 0 and <= 1 && tint.Z is >= 0 and <= 1))
             throw new ArgumentOutOfRangeException(nameof(Tint), "Expected finite RGB values in [0, 1].");
         Lens?.Validate();
+        if (Lens?.Screen is { } screen && screen.Samples(Target))
+            throw new ArgumentException("The screen effect of a camera view cannot sample the view's own texture.");
     }
 
     private static bool Finite(in Matrix4x4 m) =>

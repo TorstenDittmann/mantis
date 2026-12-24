@@ -40,6 +40,7 @@ Each part of each instance draws the coarsest level whose error stays within `Sc
 | `triangles` | The most triangles in one part, 256 to 262,144. The default is 16,384. Small parts load in smaller steps and follow the camera more closely, but cost more draws. |
 | `lod` | One to four decreasing fractions of the source triangles. The default is `[0.25, 0.06]`. |
 | `collision` | Keep a mesh for ray queries, off by default. It is the finest level with at most 250,000 triangles. The report names its error. |
+| `clusters` | Add the data to draw the scan [as clusters](clusters.md) (experimental), off by default. It makes the file larger. |
 
 The [`textures`](preparation.md#prepare-large-textures) section applies to scans too. Without one they use its defaults. Scenes and scans from the same file share their textures.
 
@@ -103,4 +104,4 @@ Mantis cannot check whether a license allows your use. Read its terms.
 
 Frames that load are no slower than the same frames afterwards. The software renderer shares the four cores with the loads, which makes the times with a standby long. The cliff's largest error is the worst of all its 94 parts, and each part switches by its own.
 
-A graphics card has not been measured.
+On an RTX 5050 laptop at 1620 × 1080 the boulder showed a standby for at most 121 ms with room for everything and 1.15 s with the tight budget, and no frame after the start took longer than 14 ms. The [hardware record](hardware/windows-webgpu-2026-12-24.md#detail-streaming) has the rest. The cliff has not been measured on a graphics card.

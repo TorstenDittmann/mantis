@@ -24,11 +24,8 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
     private readonly bool[] _active;
     private readonly TokenBucket[] _requests;
     private readonly byte[] _hello;
-    private readonly TcpListener _listener;
-    private readonly CancellationTokenSource _shutdown = new();
-    private readonly Task _run;
-    private int _disposed;
-    private long _full, _throttled, _auth, _denied, _busy, _protocol, _limited, _timeouts, _disconnects;
+    private readonly Ingress _ingress;
+    private long _auth, _denied, _busy, _protocol, _limited, _timeouts, _disconnects;
 
     public TlsAuthority(IPEndPoint bind, TransportPolicy policy, X509Certificate2 identity, X509Certificate2 trustedRoot,
         IEnumerable<ClientGrant> grants, T initial, int slots, NetworkStep<T> step, IStateCodec<T> codec, int window = 32)
@@ -50,14 +47,12 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         }
         if (_grants.Count == 0) throw new ArgumentException("No client grants.", nameof(grants));
         _hello = Frames.Hello(policy.BuildId);
-        _listener = new(bind);
-        _listener.Start(policy.MaxSessions);
-        EndPoint = (IPEndPoint)_listener.LocalEndpoint;
-        _run = AcceptAsync();
+        _ingress = new(bind, policy, ServeAsync);
+        _ingress.Start();
     }
 
-    public IPEndPoint EndPoint { get; }
-    public Task Completion => _run;
+    public IPEndPoint EndPoint => _ingress.EndPoint;
+    public Task Completion => _ingress.Completion;
     public int Tick { get { lock (_gate) return _room.Tick; } }
     public T State { get { lock (_gate) return _room.State; } }
 
@@ -66,7 +61,7 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         get
         {
             lock (_gate)
-                return new(_active.Count(x => x), Interlocked.Read(ref _full), Interlocked.Read(ref _throttled),
+                return new(_active.Count(x => x), _ingress.Full, _ingress.Throttled,
                     Interlocked.Read(ref _auth), Interlocked.Read(ref _denied), _busy, Interlocked.Read(ref _protocol),
                     Interlocked.Read(ref _limited), Interlocked.Read(ref _timeouts), _disconnects, _room.Stats);
         }
@@ -74,43 +69,8 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
 
     public void Step()
     {
-        ObjectDisposedException.ThrowIf(_disposed != 0, this);
+        ObjectDisposedException.ThrowIf(_ingress.Disposed, this);
         lock (_gate) _room.Step();
-    }
-
-    private async Task AcceptAsync()
-    {
-        var tasks = new Task[_policy.MaxSessions];
-        Array.Fill(tasks, Task.CompletedTask);
-        var admissions = new TokenBucket(_policy.AdmissionsPerSecond);
-        try
-        {
-            while (!_shutdown.IsCancellationRequested)
-            {
-                var socket = await _listener.AcceptTcpClientAsync(_shutdown.Token).ConfigureAwait(false);
-                int free = Array.FindIndex(tasks, task => task.IsCompleted);
-                if (free < 0 || !admissions.Take())
-                {
-                    if (free < 0) Interlocked.Increment(ref _full);
-                    else Interlocked.Increment(ref _throttled);
-                    socket.Dispose();
-                    continue;
-                }
-                if (tasks[free].IsFaulted)
-                {
-                    socket.Dispose();
-                    await tasks[free].ConfigureAwait(false);
-                }
-                tasks[free] = ServeAsync(socket);
-            }
-        }
-        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested) { }
-        finally
-        {
-            _shutdown.Cancel();
-            _listener.Stop();
-            await Task.WhenAll(tasks).ConfigureAwait(false);
-        }
     }
 
     private async Task ServeAsync(TcpClient socket)
@@ -118,7 +78,7 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         NetworkPeer peer = default;
         using var owned = socket;
         using var lifetime = new CancellationTokenSource();
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token, lifetime.Token);
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(_ingress.Shutdown, lifetime.Token);
         var token = limit.Token;
         try
         {
@@ -188,7 +148,7 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         catch (AuthenticationException) { Interlocked.Increment(ref _auth); }
         catch (OperationCanceledException)
         {
-            if (!_shutdown.IsCancellationRequested) Interlocked.Increment(ref _timeouts);
+            if (!_ingress.Shutdown.IsCancellationRequested) Interlocked.Increment(ref _timeouts);
         }
         catch (IOException) { } // A peer closed or reset the stream.
         catch (SocketException) { }
@@ -204,15 +164,5 @@ public sealed class TlsAuthority<T> : IAsyncDisposable where T : struct
         }
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-        {
-            await _run.ConfigureAwait(false);
-            return;
-        }
-        _shutdown.Cancel();
-        try { await _run.ConfigureAwait(false); }
-        finally { _shutdown.Dispose(); }
-    }
+    public ValueTask DisposeAsync() => _ingress.DisposeAsync();
 }

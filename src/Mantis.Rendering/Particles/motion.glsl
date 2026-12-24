@@ -7,7 +7,8 @@
 //   2: constant acceleration (gravity plus drag times wind), age at the first contact
 //   3: velocity after the contact, end color packed as three squared bytes
 // i.instance: start color and size.
-// drift: drag per second, opacity exponent, stretch seconds and lighting (0 glows, 1 is lit). Puffs and haze
+// drift: drag per second, opacity exponent (negative in a PuffField, whose puffs never bounce and keep their cover
+// in column 3), stretch seconds and lighting (0 glows, 1 is lit). Puffs and haze
 // (puff.glsl, haze.glsl) read noise cells across a puff in place of the lighting.
 // ground: unit normal and offset of the collision plane, zero without a collision.
 // grow, wane: size and opacity multipliers at ages 0, 1/3, 2/3 and 1 of the lifetime.
@@ -66,6 +67,13 @@ void vertex(inout Vertex v, VertexInput i) {
     uint packed = uint(s[3].w);
     vec3 end = vec3(uvec3(packed, packed >> 8u, packed >> 16u) & uvec3(255u)) / 255.;
     vec3 color = mix(i.instance.rgb, end * end * 16., t);
+#ifdef MATERIAL_PUFF
+    // PuffField gives each puff its own cover and one color.
+    if (drift.y < 0.) {
+        opacity = s[3].x;
+        color = i.instance.rgb;
+    }
+#endif
 
     // Face the eye. Stretched particles lengthen along their motion as seen from it.
     vec3 forward = p - i.eye;

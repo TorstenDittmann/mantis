@@ -10,6 +10,8 @@ public partial class GpuHost
     // One program per prepared screen function and output: the RGBA8 screen or an sRGB view
     // texture. Programs unused for EvictionFrames are released, like surface programs.
     private readonly Dictionary<(ScreenShader Shader, bool View), (nint Handle, long Frame)> _screenPipelines = [];
+    // The world, the bloom chain and the automatic exposure. A screen function's own textures follow.
+    private const uint PostSamplers = 3;
     private readonly List<(ScreenShader, bool)> _staleScreens = [];
     // Eight parameters, then Lens.Time. Reused so a frame allocates nothing.
     private readonly Vector4[] _screenUniforms = new Vector4[ScreenShader.ParameterLimit + 1];
@@ -25,7 +27,7 @@ public partial class GpuHost
             _screenPipelines[key] = entry with { Frame = _surfaceFrame };
             return entry.Handle;
         }
-        nint handle = CreatePipeline("post", 3, post: true, format: view ? SrgbColor : null, screen: shader);
+        nint handle = CreatePipeline("post", PostSamplers + (uint)shader.Textures.Count, post: true, format: view ? SrgbColor : null, screen: shader);
         _screenPipelines.Add(key, (handle, _surfaceFrame));
         return handle;
     }
@@ -60,7 +62,10 @@ public partial class GpuHost
     private nint ScreenFragment(ScreenShader screen)
     {
         byte[] code = System.Text.Encoding.UTF8.GetBytes(screen.Wgsl);
-        try { return Shader(code, GPUShaderStage.Fragment, 3, 1); }
+        uint volumes = 0;
+        for (int i = 0; i < screen.Textures.Count; i++)
+            if (screen.Textures[i].Kind == MaterialTextureKind.Volume) volumes |= 1u << (int)(PostSamplers + i);
+        try { return Shader(code, GPUShaderStage.Fragment, PostSamplers + (uint)screen.Textures.Count, 1, volumes: volumes); }
         catch (InvalidOperationException e)
         {
             throw new InvalidOperationException($"Screen shader '{screen.Name}' failed to load. {e.Message}", e);

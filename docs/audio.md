@@ -79,7 +79,7 @@ public override void Loops(AudioLoops loops)
 
 `SoundClip.Hum` builds a tone and filtered noise whose end meets its start. Any clip loops, but a clip with a fade-in or fade-out will pulse. `AudioMixer.CrossFade` returns equal-power gains, so a mix of two similar beds keeps its loudness through the change. Add up to 16 loops per tick, each with a unique key. Use constant strings for keys. A different clip under the same key restarts that loop. The [Outpost sample](../samples/Outpost/Game.cs) fades wind into the hangar hum as the shutter opens and spins up the extraction pad's fan after the pickup.
 
-Read game state in `Loops` and never change it. A loop is a function of the current tick, so replays, seeks and restarts play the same loops at the same volume and pitch, and the [same replay sends the same commands](../tests/Mantis.Tests/LoopingAudioTests.cs). The position within a loop's cycle is not part of that contract. Loops are silent while playback holds a tick, such as when paused, stepping or finished. The next played tick starts them again. Muting stops loops too. They return on the first tick after the sound comes back.
+Read game state in `Loops` and never change it. A loop is a function of the current tick, so replays, seeks and restarts play the same loops at the same volume and pitch, and the [same replay sends the same commands](../tests/Mantis.Tests/LoopingAudioTests.cs). The position within a loop's cycle is not part of that contract, except after a [rewind](rewind.md#sound). Loops are silent while playback holds a tick, such as when paused, stepping or finished. The next played tick starts them again. Muting stops loops too. They return on the first tick after the sound comes back.
 
 ## Start partway through a clip
 
@@ -95,6 +95,8 @@ public override void Loops(AudioLoops loops) =>
 ```
 
 The offset is in clip time, so `Pitch` does not move it. A loop wraps it into one cycle and applies it each time its voice starts, including after a mute or a hold. Changing it while the loop plays has no effect until the loop restarts. A one-shot uses the same offset and stays silent when it would start past its end. `SoundClip.Duration` gives the clip length in seconds. A negative or non-finite offset throws. Hosts built with the older `StartVoice` callback ignore the offset and start every voice at the top.
+
+To slow sound down with the game, set [`Audio.Speed`](game-feel.md#sound) in every tick.
 
 For dialogue and music that stay in step with a cutscene through pauses and skips, use [`TimelineSounds`](timeline.md#sound).
 
@@ -201,7 +203,7 @@ public override void Loops(AudioLoops loops) =>
 
 `Place` returns the sound to play. A sound in the listener's own space is unchanged apart from its bus. A sound in another space searches up to three portals for the most open path. With no open path it gets `WallOcclusion`, 1 by default: half the gain and a 600 Hz low-pass. Through open portals the occlusion falls to `PortalLoss` per portal, 0.15 by default, and the sound moves so that it arrives from the first portal on the listener's side, at the length of the path around the walls. A half-open door sits between the two. The stronger of the sound's own `Occlusion` and the computed one applies, a sound with its own `Bus` keeps it, and a sound without a position passes through untouched, so non-diegetic music stays dry. `Trace` returns the same path, distance and occlusion for a HUD, a test or the game's state.
 
-Everything here is a function of the rooms, the portals' openness and the positions, so replays send the same commands. The environment adds one bus and changes its reverb's settings, which glide within a block. Up to 32 rooms and 64 portals fit. Rooms are axis-aligned boxes. Give a curved or diagonal space several boxes, with open portals between them.
+Everything here is a function of the rooms, the portals' openness and the positions, so replays send the same commands. The environment adds one bus and changes its reverb's settings, which glide within a block. Up to 32 rooms and 64 portals fit. `Sound` holds the same rooms and portals for the [hearing of an AI](ai.md#hear-around-corners). Rooms are axis-aligned boxes. Give a curved or diagonal space several boxes, with open portals between them.
 
 ## Underruns
 

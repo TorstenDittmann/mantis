@@ -124,15 +124,33 @@ internal static partial class Program
     public static void ResetHistory() => Renderer.ResetHistory();
 #endif
 
+    private static Mantis.Rendering.DebugLayers _layers;
+
+    /// <summary>Show views such as "colliders,routes" over the picture. Call it before the game is configured.</summary>
     [JSExport]
-    public static int ConfigureLive(int seed)
+    public static void ShowDebugDraw(string names) => _layers = Mantis.Rendering.DebugDraw.ParseLayers(names);
+
+    private static Mantis.Rendering.DebugDraw? Shapes() => _layers == 0 ? null : new(_layers);
+
+    /// <summary>Start for a player. An invitation joins an online room. Without one the game plays offline.</summary>
+    [JSExport]
+    public static int ConfigureLive(int seed, string invitation)
     {
-        Mantis.Game.Game game = new ProjectGame();
+        Mantis.Game.Game game = new ProjectGame { DebugDraw = Shapes() };
+        if (invitation.Length != 0)
+        {
+            if (game is not IOnlineGame online) throw new InvalidOperationException($"{game.Title} does not play online.");
+            online.Join(invitation);
+        }
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
         return _session.LastTick;
     }
+
+    /// <summary>The online room as JSON, or empty while the game plays offline.</summary>
+    [JSExport]
+    public static string Room() => (_session.Game as IOnlineGame)?.Room?.ToJson().ToJsonString() ?? "";
 
     [JSExport]
     public static void CloseProfile()
@@ -143,7 +161,7 @@ internal static partial class Program
     [JSExport]
     public static int Configure(int seed, string trace)
     {
-        var game = new ProjectGame();
+        var game = new ProjectGame { DebugDraw = Shapes() };
         _session = trace.Length == 0 ? new GameSession(game, seed) : GameSession.Verify(game, trace);
         return _session.LastTick;
     }
@@ -167,6 +185,7 @@ internal static partial class Program
         var (game, next) = Named(() =>
         {
             var game = (Mantis.Game.Game)Activator.CreateInstance(assembly.GetType(typeof(ProjectGame).FullName!, throwOnError: true)!)!;
+            game.DebugDraw = Shapes();
             return (game, new GameSession(game, _session?.Game.Seed ?? seed));
         });
         if (_session?.Game is { } running)
@@ -203,7 +222,7 @@ internal static partial class Program
         var next = _next!;
         _next = null;
         next.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        var scene = next.Game.Draw(is3D, (float)aspect, (float)yaw, 1);
+        var scene = next.Game.DrawFrame(is3D, (float)aspect, (float)yaw, 1);
         Renderer.ResetHistory();
         Renderer.Render(scene);
         (_session, _code) = (next, _nextCode);
@@ -376,12 +395,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
+            {
+                AudioHold();
                 break;
+            }
             PlayEvents();
             if (action > 0)
                 action = (int)GameInput.None;
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     [JSExport]
@@ -401,11 +423,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
-            if (!_session.StepCommand(command)) break;
+            if (!_session.StepCommand(command))
+            {
+                AudioHold();
+                break;
+            }
             if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     // Count the steps in the frame trace. What follows until the draw is the page's own time.
@@ -440,7 +466,8 @@ internal static partial class Program
     private static void PlayEvents()
     {
         var game = _session.Game;
-        _player?.Advance(game);
+        _player?.Advance(_session);
+        if (!_session.Played) return;
         foreach (var item in game.Events)
             if (game.RumbleFor(item) is { } rumble)
                 Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
@@ -552,7 +579,7 @@ internal static partial class Program
     }
 
     [JSExport]
-    public static bool Completed() => _session.Game.IsComplete;
+    public static bool Completed() => _session.Finished;
 
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
@@ -582,13 +609,21 @@ internal static partial class Program
     [JSExport]
     public static int BuildLooks() => Renderer.Host.BuildPrepared();
 
+    private static int _cuts;
+
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        float at = (float)Math.Clamp(blend, 0, 1);
+        float at = _session.Blend((float)Math.Clamp(blend, 0, 1));
+        if (_cuts != _session.Game.TimeControl.Cuts)
+        {
+            // An instant replay started or ended.
+            _cuts = _session.Game.TimeControl.Cuts;
+            Renderer.ResetHistory();
+        }
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
-        Renderer.Render(_session.Game.Draw(is3D, (float)aspect, (float)yaw, at));
+        Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
     }
 }

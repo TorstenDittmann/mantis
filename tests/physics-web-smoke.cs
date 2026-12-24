@@ -1,4 +1,5 @@
-// WORLD-07. Check fast swept contacts analytically, then replay every tick in WebAssembly.
+// WORLD-07 and AI-03. Check fast swept contacts analytically, and a chase over jumps, climbs and drops. Then replay
+// every tick of both in WebAssembly.
 // Usage: dotnet run tests/physics-web-smoke.cs
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
@@ -8,12 +9,23 @@ using Mantis.TestSupport;
 
 return await Check.Run(async () =>
 {
+    await Play("FastContacts", "physics-web-fixture.cs", 60, frames =>
+    {
+        foreach (var frame in frames.Skip(1))
+            CheckContacts(frame!);
+        Console.WriteLine("Passed 180 high-speed contacts on the CPU.");
+    });
+    await Play("RooftopLinks", "links-web-fixture.cs", 1500, CheckChase);
+});
+
+static async Task Play(string name, string fixture, int ticks, Action<JsonArray> check)
+{
     using var scratch = new RenderProbe.Scratch("mantis-contacts-");
-    var project = Path.Combine(scratch.Path, "FastContacts");
+    var project = Path.Combine(scratch.Path, name);
     Directory.CreateDirectory(project);
     File.Copy(Path.Combine(Repo.Root, "templates", "game", "Game.csproj"), Path.Combine(project, "Game.csproj"));
     CopyTree(Path.Combine(Repo.Root, "templates", "game", "Assets"), Path.Combine(project, "Assets"));
-    File.Copy(Path.Combine(Repo.Tests, "physics-web-fixture.cs"), Path.Combine(project, "Game.cs"));
+    File.Copy(Path.Combine(Repo.Tests, fixture), Path.Combine(project, "Game.cs"));
     JsonNode Cli(params object[] options)
     {
         var result = Command.Run("dotnet", [Repo.Cli, .. options, "--project", project],
@@ -26,21 +38,36 @@ return await Check.Run(async () =>
     Directory.CreateDirectory(site);
     var recording = Path.Combine(site, "run.json");
     var run = Cli("run", "--verify", "--expect-complete", "--save", recording);
-    Check.That((bool)run["verified"]! && (bool)run["succeeded"]! && (int)run["tick"]! == 60, run);
+    Check.That((bool)run["verified"]! && (bool)run["succeeded"]! && (int)run["tick"]! == ticks, run);
     var data = File.ReadAllBytes(recording);
     var frames = JsonNode.Parse(data)!["frames"]!.AsArray();
-    Check.That(frames.Select(f => (int)f!["tick"]!).SequenceEqual(Enumerable.Range(0, 61)));
-    foreach (var frame in frames.Skip(1))
-        CheckContacts(frame!);
-    Console.WriteLine("Passed 180 high-speed contacts on the CPU.");
+    Check.That(frames.Select(f => (int)f!["tick"]!).SequenceEqual(Enumerable.Range(0, ticks + 1)));
+    check(frames);
 
     var trace = Path.Combine(site, Convert.ToHexStringLower(SHA256.HashData(data)) + ".json");
     File.Move(recording, trace);
     Cli("export", "web", "--out", Path.Combine(site, "play"));
     await using var server = await StaticSite.Start(site);
     await Replay($"{server.Url}play/?tick=0&trace=../{Path.GetFileName(trace)}", frames);
-    Console.WriteLine("Matched ticks 0 through 60 exactly in Chromium WebAssembly.");
-});
+    Console.WriteLine($"Matched ticks 0 through {ticks} of {name} exactly in Chromium WebAssembly.");
+}
+
+static void CheckChase(JsonArray frames)
+{
+    var states = frames.Select(f => f!["state"]!).ToArray();
+    var kinds = states.SelectMany(s => new[] { (string?)s["runner"]!["link"], (string?)s["pursuer"]!["link"] }).OfType<string>().Distinct().Order();
+    Check.Equal("Climb, Drop, Jump", string.Join(", ", kinds));
+    Check.That(states.Any(s => (string?)s["courier"]!["link"] == "Jump") && states.Any(s => (string?)s["courier"]!["link"] == "Climb"));
+    var last = states[^1]["chase"]!;
+    Check.That((int)last["links"]! >= 6 && (int)last["debris"]! > 0, last.ToJsonString());
+    // Nobody falls off the roofs.
+    Check.That(states.All(s => (double)s["runner"]!["y"]! > 4.5 && (double)s["pursuer"]!["y"]! > 4.5));
+    // The bell always rings at the same place. It is quieter while the door is closed.
+    var heard = states.Skip(1).Select(s => (Open: (double)s["guard"]!["open"]!, Bell: (double)s["guard"]!["bell"]!)).ToArray();
+    double closed = heard.Where(h => h.Open == 0).Max(h => h.Bell), open = heard.Where(h => h.Open == 1).Min(h => h.Bell);
+    Check.That(closed > 0 && closed < open, (closed, open));
+    Console.WriteLine($"Passed a chase over {last["links"]} links on the CPU.");
+}
 
 static void CheckContacts(JsonNode frame)
 {

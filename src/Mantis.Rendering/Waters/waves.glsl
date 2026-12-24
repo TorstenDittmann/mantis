@@ -4,6 +4,8 @@
 //   crest  sharpness, spread, level of the sea, seconds between the scene's clock and the water's
 //   seabed corner of the bed map in X and Z, its size, its lowest height
 //   finish height range of the bed map or zero without one, foam, caustics, turbidity
+// Calm water that pours over a lip has an amplitude of -1 instead, with the unit vector out over the lip in X and Z and its
+// offset in place of the direction and wavelength, and the middle and half length along the lip in place of the first two of crest.
 // The instance color holds the corner of the ripple map in X and Z, its size and 1 while it moves.
 const float RIPPLE_LIMIT = .8;
 
@@ -56,6 +58,13 @@ Sea waves(vec2 p, float seconds, float finest) {
     WAVE(.085, .7, .47, 0.)
 #undef WAVE
     return sea;
+}
+
+// Whether a point lies just beyond the lip, where the bed map is too coarse to end the lake.
+bool lipCut(vec2 p) {
+    if (seaway.w >= 0.) return false;
+    float beyond = dot(p, seaway.xy) - seaway.z;
+    return beyond > 0. && beyond < 6. && abs(dot(p, vec2(-seaway.y, seaway.x)) - crest.x) < crest.y;
 }
 
 vec3 seaNormal(Sea sea) {

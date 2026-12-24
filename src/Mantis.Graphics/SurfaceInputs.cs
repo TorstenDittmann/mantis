@@ -57,6 +57,23 @@ public partial class GpuHost
         if (!preload && batch.Data == null) _zeroNeeded = Math.Max(_zeroNeeded, batch.Instances.Length);
     }
 
+    // Register the images of a screen function for this frame.
+    private void KeepScreen(ScreenEffect? effect)
+    {
+        if (effect == null) return;
+        var slots = effect.Shader.Textures;
+        for (int i = 0; i < slots.Count; i++)
+        {
+            if (slots[i].Kind == MaterialTextureKind.Volume)
+            {
+                var volume = effect.TextureAt(i) as VolumeTexture ?? VolumeTexture.White;
+                _neededVolumes.Add(volume);
+                _neededSamplers.Add(VolumeSampler(volume));
+            }
+            else KeepImage(effect.TextureAt(i) as TextureMap ?? White, slots[i].Kind == MaterialTextureKind.Color);
+        }
+    }
+
     private void KeepGlobals(MaterialGlobals? globals)
     {
         if (globals == null) return;
@@ -133,6 +150,22 @@ public partial class GpuHost
             bindings[5 + i] = _globals?.TextureAt(i) is { } map ? ImageBinding(map, _globals.IsColor(i)) : white;
         if (mapped) BindGPUFragmentSamplers(pass, GlobalTextureSlot, bindings[5..], 2);
         else BindGPUFragmentSamplers(pass, SceneColorSlot, bindings, 7);
+    }
+
+    // A screen function's textures follow the three images of the post pass.
+    private void BindScreenTextures(nint pass, ScreenEffect effect)
+    {
+        var slots = effect.Shader.Textures;
+        if (slots.Count == 0) return;
+        Span<GPUTextureSamplerBinding> bindings = stackalloc GPUTextureSamplerBinding[ScreenShader.TextureLimit];
+        for (int i = 0; i < slots.Count; i++)
+            if (slots[i].Kind == MaterialTextureKind.Volume)
+            {
+                var volume = effect.TextureAt(i) as VolumeTexture ?? VolumeTexture.White;
+                bindings[i] = new() { Texture = _volumes[volume], Sampler = _samplers[VolumeSampler(volume)] };
+            }
+            else bindings[i] = ImageBinding(effect.TextureAt(i) as TextureMap ?? White, slots[i].Kind == MaterialTextureKind.Color);
+        BindGPUFragmentSamplers(pass, PostSamplers, bindings, (uint)slots.Count);
     }
 
     // Bind the 2D textures a vertex function reads. Every pass that moves the mesh needs them, shadows included.

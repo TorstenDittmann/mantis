@@ -35,15 +35,25 @@ public readonly record struct Noise(Vector3 Position, float Radius, int Tick);
 
 /// <summary>
 /// The observation behind a hearing check. Loudness falls linearly from 1 at the source to 0 at the
-/// muffled radius. Walls counts the boxes crossed by the straight line from the source to the listener.
+/// muffled radius. Walls counts the boxes crossed by the straight line from the source to the listener. With
+/// <see cref="SoundRooms"/>, Distance is the length of the way that the sound took and Walls counts the walls on it.
 /// </summary>
-public readonly record struct Hearing(bool Heard, float Distance, float Loudness, int Walls);
+public readonly record struct Hearing(bool Heard, float Distance, float Loudness, int Walls)
+{
+    /// <summary>The number of portals that the sound came through.</summary>
+    public int Portals { get; init; }
+
+    /// <summary>
+    /// Where the sound seems to come from: the last portal on its way, or the noise itself. An agent can walk here to look.
+    /// </summary>
+    public Vector3 Apparent { get; init; }
+}
 
 /// <summary>
 /// Deterministic sight and hearing against axis-aligned boxes, for game AI inside a fixed tick.
 /// These checks only read their arguments, so a replay reproduces every observation.
 /// </summary>
-public static class Perception
+public static partial class Perception
 {
     /// <summary>
     /// Check whether an eye facing forward sees a target point: within range, inside the cone and with no
@@ -51,6 +61,13 @@ public static class Perception
     /// </summary>
     public static Sighting Look(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target,
         ReadOnlySpan<PhysicsBox> occluders)
+    {
+        var sighting = Check(eye, forward, cone, target, occluders);
+        Observer?.Looked(eye, forward, cone, target, sighting);
+        return sighting;
+    }
+
+    private static Sighting Check(Vector3 eye, Vector3 forward, SightCone cone, Vector3 target, ReadOnlySpan<PhysicsBox> occluders)
     {
         if (!Physics3D.Finite(eye) || !Physics3D.Finite(target) || !Physics3D.Finite(forward) || forward == Vector3.Zero)
             throw new ArgumentException("Expected a finite eye, target and non-zero forward direction.");
@@ -78,7 +95,23 @@ public static class Perception
         int walls = Crossings(noise.Position, ear, occluders);
         float reach = noise.Radius * MathF.Pow(muffling, walls);
         float loudness = reach > 0 ? MathF.Max(0, 1 - distance / reach) : 0;
-        return new(loudness > 0, distance, loudness, walls);
+        var hearing = new Hearing(loudness > 0, distance, loudness, walls) { Apparent = noise.Position };
+        Observer?.Listened(ear, noise, hearing);
+        return hearing;
+    }
+
+    /// <summary>
+    /// Check whether a listener hears a noise through the rooms of a level. The sound takes the loudest way: around
+    /// corners through any number of portals, or straight through the walls.
+    /// </summary>
+    public static Hearing Listen(Vector3 ear, Noise noise, SoundRooms rooms)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        if (!(noise.Radius >= 0) || !float.IsFinite(noise.Radius)) throw new ArgumentOutOfRangeException(nameof(noise));
+        if (!Physics3D.Finite(ear) || !Physics3D.Finite(noise.Position)) throw new ArgumentException("Expected finite positions.");
+        var hearing = rooms.Listen(ear, noise);
+        Observer?.Listened(ear, noise, hearing);
+        return hearing;
     }
 
     /// <summary>

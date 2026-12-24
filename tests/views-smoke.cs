@@ -5,9 +5,9 @@
 using System.Text.Json.Nodes;
 using Mantis.TestSupport;
 
-const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6, Lit = 7;
+const int Plain = 0, Lensed = 1, Keep = 2, MainLens = 3, Self = 4, Empty = 5, Hdr = 6, Lit = 7, Picture = 8;
 const int Left = 32, Top = 16, Size = 64;
-int[] frames = [Plain, Plain, Lensed, Keep, MainLens, Self, Empty, Hdr, Hdr, Lit, Plain];
+int[] frames = [Plain, Plain, Lensed, Keep, MainLens, Self, Empty, Hdr, Hdr, Lit, Picture, Picture, Plain];
 int[][] quadrants = [[200, 40, 30], [30, 180, 60], [40, 70, 210], [230, 170, 40]];
 double[] blue = [0, 0, 255], magenta = [255, 0, 255];
 
@@ -96,6 +96,13 @@ double[] Expected(int x, int y, int mode)
         var inside = Left <= x && x < Left + Size && Top <= y && y < Top + Size;
         return [.. Expected(x, y, Plain).Select(c => inside ? Graded(Math.Round(Graded(c))) : Graded(c))];
     }
+    if (mode == Picture)
+    {
+        // The view keeps its own grade, because its lens pass tone maps. The interface shows it as it is.
+        if (x is >= 104 and < 168 && y is >= 16 and < 80) return [.. Texel((x - 104) / 4, (y - 16) / 4).Select(Graded)];
+        if (x is >= 8 and < 40 && y is >= 60 and < 92) return [.. Texel((x - 8 + 32) / 4, (y - 60 + 32) / 4).Select(c => Graded(c) / 2)];
+        return [.. blue.Select(Graded)];
+    }
     if (mode == MainLens)
     {
         int sx = x / 16 * 16 + 8, sy = y / 16 * 16 + 8;
@@ -116,7 +123,7 @@ double Pixels(Rgb image, int mode, string host)
             var (r, g, b) = image.Pixel(x, y);
             var error = new[] { Math.Abs(want[0] - r), Math.Abs(want[1] - g), Math.Abs(want[2] - b) }.Max();
             worst = Math.Max(worst, error);
-            Check.That(error <= (mode == Hdr ? 4 : 3), (host, mode, x, y, string.Join(",", want.Select(c => c.ToString("0.0"))), (r, g, b)));
+            Check.That(error <= (mode is Hdr or Picture ? 4 : 3), (host, mode, x, y, string.Join(",", want.Select(c => c.ToString("0.0"))), (r, g, b)));
         }
     return worst;
 }
