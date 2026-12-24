@@ -14,6 +14,8 @@ internal static class CampLook
     private static readonly Dictionary<(Finish, bool, bool), ShaderMaterial> Made = [];
 
     /// <summary>What a chapter names in its <see cref="Chapter.Packs"/> when it shows the camp.</summary>
+    /// <summary>What the mountains above the camp need as well.</summary>
+    public static string[] Wide => [.. Packs, "land", Matter.Pack("slate"), Matter.Pack("glacier")];
     public static readonly string[] Packs = ["c03", Matter.Pack("canvas"), Matter.Pack("blanket"), Matter.Pack("rope"), Matter.Pack("pine"), Matter.Pack("tin"), Matter.Pack("gunsteel"), Matter.Pack("brass"), Matter.Pack("paint"), Matter.Pack("leather"), Matter.Pack("paper"), Matter.Pack("glacier")];
     /// <summary>One over the mean colour of a shared surface, so that the tint of a thing decides its colour, and how much its contrast grows.</summary>
     private static Vector4 Even(string name) => name switch { "canvas" => new(1 / .532f, 1 / .462f, 1 / .321f, 2), "blanket" => new(1 / .136f, 1 / .117f, 1 / .087f, 1.6f), "rope" => new(1 / .283f, 1 / .197f, 1 / .087f, 1.3f), "pine" => new(.70f / .301f, .74f / .229f, .84f / .151f, 1.35f), "tin" => new(1 / .381f, 1 / .395f, 1 / .399f, 2.5f), "gunsteel" => new(1 / .068f, 1 / .073f, 1 / .084f, 1.6f), "brass" => new(1 / .405f, 1 / .25f, 1 / .065f, 1.5f), "paint" => new(1 / .659f, 1 / .632f, 1 / .569f, 1.8f), "leather" => new(1 / .053f, 1 / .021f, 1 / .008f, 1.4f), _ => new(1 / .655f, 1 / .569f, 1 / .413f, 2) };
@@ -92,13 +94,13 @@ internal sealed class Maker
 
     /// <summary>A sheet of cloth. <paramref name="at"/> gives the place for U and V from 0 to 1, and the cloth says how loose it is and where it is gone.</summary>
     /// <param name="size">Metres along U and V, for the weave.</param>
-    public Maker Sheet(Finish finish, Func<float, float, Vector3> at, Vector2 size, int columns, int rows, Vector3 tone, Func<float, float, float>? loose = null, Func<float, float, bool>? gone = null)
+    public Maker Sheet(Finish finish, Func<float, float, Vector3> at, Vector2 size, int columns, int rows, Vector3 tone, Func<float, float, float>? loose = null, Func<float, float, bool>? gone = null, Func<float, float, Vector2>? weave = null)
     {
         var (points, corners) = Part(finish); uint first = (uint)points.Count; const float e = .004f; float shift = Hash((int)(at(0, 0).X * 31), (int)(at(1, 1).Z * 57)) * 9;
         for (int y = 0; y <= rows; y++) for (int x = 0; x <= columns; x++)
         {
             float u = x / (float)columns, v = y / (float)rows; var normal = Vector3.Cross(at(u + e, v) - at(u - e, v), at(u, v + e) - at(u, v - e)); float n = normal.Length();
-            points.Add(new(at(u, v), n > 1e-9f ? normal / n : Vector3.UnitY, new(tone, loose?.Invoke(u, v) ?? 0), new Vector2(u * size.X, v * size.Y) + new Vector2(shift)));
+            points.Add(new(at(u, v), n > 1e-9f ? normal / n : Vector3.UnitY, new(tone, loose?.Invoke(u, v) ?? 0), (weave?.Invoke(u, v) ?? new Vector2(u * size.X, v * size.Y)) + new Vector2(shift)));
         }
         for (int y = 0; y < rows; y++) for (int x = 0; x < columns; x++)
         {

@@ -17,31 +17,29 @@ vec3 beads(vec2 p, float share, float seed) {
     return vec3(d / size * smoothstep(1., .55, r) * 1.3, 1.) * on;
 }
 
-// One hand of the writing: how thick the slime lies, its slope, and where it has touched the wall at all. Every cell holds a group of two to six dots, and some of them run.
-vec4 writing(vec2 at, vec2 unit, float seed, float reach) {
+// One hand of the writing: how thick the slime lies, its slope, and where it has touched the wall at all. Every cell holds a group of two to six dots, pressed in by one
+// finger, and a few of them run. The page is that many metres wide to each side of the middle, and goes that far down and up.
+vec4 writing(vec2 at, vec2 unit, float seed, vec3 page) {
     vec4 best = vec4(0.);
     // No edge of it is round.
-    at += (vec2(noise2(at * 34. + seed), noise2(at * 34. + seed + 50.)) - .5) * .026;
+    at += (vec2(noise2(at * 34. + seed), noise2(at * 34. + seed + 50.)) - .5) * .014;
     for (int above = 0; above < 2; above++) {
         vec2 cell = floor(at / unit) + vec2(0., float(above)), q = at - (cell + .5) * unit;
-        float k0 = hash21(cell + seed);
-        if (k0 < .10 + .8 * smoothstep(.55, 1.1, reach)) continue;
-        float count = 2. + floor(hash21(cell + seed + 17.) * 5.), lean = k0 * 9., big = mix(.62, 1.35, hash21(cell + seed + 29.));
+        vec2 middle = (cell + .5) * unit;
+        float k0 = hash21(cell + seed), reach = max(abs(middle.x) / page.x, middle.y > 0. ? middle.y / page.z : -middle.y / page.y);
+        // It is a page: whole groups are there or not, and nothing hangs over its edge.
+        if (k0 < .08 || reach > 1.) continue;
+        float count = 2. + floor(hash21(cell + seed + 17.) * 5.), lean = k0 * 9., big = mix(.80, 1.12, hash21(cell + seed + 29.));
         for (int k = 0; k < 6; k++) {
             if (float(k) >= count) break;
-            float h = hash21(cell * 1.7 + seed + float(k) * 7.), turn = float(k) * 6.2832 / max(count - 1., 2.) + lean, r = (.022 + .022 * h) * big;
+            float h = hash21(cell * 1.7 + seed + float(k) * 7.), turn = float(k) * 6.2832 / max(count - 1., 2.) + lean, r = .034 * big * (.95 + .1 * h);
             // The first one lies in the middle, and the others around it, as in a flower.
-            vec2 c = k == 0 && count > 3. ? vec2(0.) : vec2(sin(turn), cos(turn)) * unit * (.17 + .05 * h) * (.55 + .6 * big), d = q - c;
+            vec2 c = k == 0 && count > 3. ? vec2(0.) : vec2(sin(turn), cos(turn)) * unit * .245 * (.95 + .1 * h), d = q - c;
             d.y *= d.y < 0. ? .82 : 1.;
             float x = length(d) / r;
             best.w = max(best.w, step(x, 1.5));
-            if (x < 1.) { float high = sqrt(1. - x * x); if (high > best.x) best.xyz = vec3(high, -d / r * min(1. / (high + .25), 1.7)); }
-            // It has dragged from one dot to the next.
-            float next = float(k + 1) * 6.2832 / max(count - 1., 2.) + lean;
-            vec2 way = vec2(sin(next), cos(next)) * unit * .19 * (.55 + .6 * big) - c;
-            float part = clamp(dot(q - c, way) / max(dot(way, way), 1e-5), 0., 1.), web = length(q - c - way * part) / (r * mix(.62, .30, part));
-            if (web < 1. && h > .55) { float high = .38 * sqrt(1. - web * web); if (high > best.x) best.xyz = vec3(high, -normalize(q - c - way * part + 1e-5) * web * .7); }
-            float run = step(.45, h) * (.06 + .42 * h * h * hash21(cell + float(k) + seed + 3.));
+            if (x < 1.) { float high = sqrt(1. - x * x); if (high > best.x) best.xyz = vec3(high * mix(.45, 1., smoothstep(.1, .75, x)), d / r * mix(1.1, -min(1. / (high + .25), 1.9), smoothstep(.45, .72, x))); }
+            float run = step(.78, h) * (.05 + .30 * h * h * hash21(cell + float(k) + seed + 3.));
             if (d.y < 0. && d.y > -run - .02) {
                 float along = -d.y / max(run, .01), wide = mix(.012, .0055, clamp(along * 1.6, 0., 1.)) + .0065 * smoothstep(.12, .0, abs(along - .97)), side = (q.x - c.x + .004 * sin(at.y * 37. + h * 9.)) / wide;
                 best.w = max(best.w, step(abs(side), 1.8));
@@ -156,23 +154,25 @@ void surface(inout Surface s, SurfaceInput i) {
     // It has a light of its own, so weak that only the dark shows it. It wakes when the one that left it is near.
     float wake = trail.w * smoothstep(26., 4., distance(p, trail.xyz));
     vec3 glow = vec3(.10, .42, .13) * slime * (.25 + .75 * body) * smoothstep(.35, .75, cloud(o * vec2(5., 9.) + vec2(0., i.time * .05))) * (.010 + wake * (.09 + .05 * sin(i.time * 2.1 + o.x * 1.7)));
-    if (dots.w > 0. && uv.y > 0.) {
+    if (dots.w > 0. && uv.y > 0. && distance(p, dots.xyz) < 6.) {
         // Something has copied the writing of the Old Ones with its own slime, and did not understand it: too many groups, over each other, up the wall and round the
-        // corner of the roof. The middle lies a metre and a half over the floor, which is 3.27 m around.
-        vec2 at = vec2(dot(p - dots.xyz, t), uv.y - 3.27);
-        float ragged = .5 * (cloud(at * 2.1 + 4.) - .5), reach = max(abs(at.x) / (dots.w * 1.25), at.y > 0. ? at.y / 2.9 : -at.y / 1.15) + ragged;
-        if (reach < 1.15) {
-            vec4 best = writing(at, vec2(.36, .33), 3., reach), more = writing(at + vec2(.17, .11), vec2(.47, .40), 41., reach + .25);
+        // corner of the roof. Its middle is 82 m down the path and a metre and a half over the floor, which is 3.27 m around.
+        vec2 at = vec2(uv.x - 82., uv.y - 3.27);
+        if (abs(at.x) < 2. && at.y > -1.4 && at.y < 3.) {
+            // Written twice, the second time across the first and only over a part of it.
+            vec4 best = writing(at, vec2(.31, .29), 3., vec3(1.30, .78, 2.05)), more = writing(at + vec2(.14, .10), vec2(.31, .29), 41., vec3(.80, .45, 1.10));
             if (more.x > best.x) best = more;
-            float thick_ = best.x, mark = smoothstep(.02, .22, thick_), skin_ = cloud(uv * 31.);
-            // Thick as tar, and one looks a little way into it.
-            color = mix(color, vec3(.006, .011, .006) + vec3(.015, .022, .011) * (1. - thick_) * (.6 + .8 * skin_), mark);
-            rough = mix(rough, .07 + .06 * skin_, mark);
-            slope = mix(slope, best.yz + (vec2(noise2(uv * 47.), noise2(uv * 47. + 9.)) - .5) * .22, mark);
+            float thick_ = best.x, mark = smoothstep(.02, .16, thick_), skin_ = cloud(uv * 31.);
+            // Black, and only where the light strikes it flat there is colour in it, as in oil.
+            vec3 bent = normalize(n - t * best.y - v * best.z);
+            float flat_ = pow(1. - clamp(dot(bent, i.view), 0., 1.), 1.6);
+            color = mix(color, vec3(.0035, .0045, .004) + film(.35 + 1.4 * flat_ + .5 * skin_) * vec3(.030, .040, .036) * flat_, mark);
+            rough = mix(rough, .09 + .10 * skin_, mark);
+            slope = mix(slope, best.yz + (vec2(noise2(uv * 47.), noise2(uv * 47. + 9.)) - .5) * .15, mark);
             drops *= 1. - mark;
             // Around it the wall is wet with it.
             color *= 1. - .35 * smoothstep(.0, .02, best.w) * (1. - mark);
-            glow += vec3(.10, .42, .13) * mark * (.012 + .035 * thick_ * (.5 + .5 * sin(i.time * 1.3 + at.x * 2.7 + at.y * 1.9)) + wake * .06);
+            glow += vec3(.10, .42, .13) * mark * (.003 + .010 * flat_ * (.5 + .5 * sin(i.time * 1.3 + at.x * 2.7 + at.y * 1.9)) + wake * .04 * (.3 + flat_));
         }
     }
 

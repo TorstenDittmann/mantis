@@ -24,7 +24,7 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     public Action<World, string>? Lost { get; init; }
     /// <summary>Where the sledge stands and points at the start, or null for the player's place.</summary>
     public (Vector3 At, float Yaw)? From { get; init; }
-    private double _last; private int _lift, _whip = 999; private float _dip, _high; private readonly SledgeLook _look = new();
+    private double _last; private int _lift, _whip = 999, _cut = 999; private float _dip, _high, _brakes; private readonly Musher _hands = new(); private readonly SledgeLook _look = new();
     /// <summary>Ticks since the whip.</summary>
     public int Whipped => _whip;
 
@@ -35,10 +35,13 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     }
     private void Drop(World world) { if (Team.Loads.Count == 0) return; string load = Team.Loads[^1]; Team.Loads.RemoveAt(Team.Loads.Count - 1); _look.Fallen.Add((Team.At, Team.Yaw + 1.1f, load)); world.Say("drop", Team.At, who: "sledge", what: load); Lost?.Invoke(world, load); }
 
+    private static readonly RigidFilter Solid = new() { Dynamic = false };
     private void Stand(World world)
     {
-        var hero = world.Hero; var way = Team.Way(Team.Yaw); hero.Feet = Team.At - Scale(way, 1.25f); hero.Speed = Team.Speed; hero.Grounded = !Team.Flies; float want = Team.At.Y + (Team.Down ? .75f : 1.62f) - Team.Pitch * 1.25f; _high += (want - _high) * (world.Cut ? 1 : .28f); _dip *= .88f;
-        var (s, c) = SinCos(Team.Tilt * .55f); var right = new Vector3(-way.Z, 0, way.X); hero.Eye = new Vector3(hero.Feet.X, _high - _dip, hero.Feet.Z) + Scale(right, s * .8f); hero.Roll = Team.Down ? .22f * MathF.Sign(Team.Tilt) : Team.Tilt * .42f;
+        var hero = world.Hero; var way = Team.Way(Team.Yaw); hero.Feet = Team.At - Scale(way, 2.10f + .07f * _brakes); hero.Speed = Team.Speed; hero.Grounded = !Team.Flies; float want = Team.At.Y + (Team.Down ? .75f : 1.62f - .05f * _brakes) - Team.Pitch * 2.10f; _high += (want - _high) * (world.Cut ? 1 : .28f); _dip *= .88f;
+        var (s, c) = SinCos(Team.Tilt * .55f); var right = new Vector3(-way.Z, 0, way.X); hero.Eye = new Vector3(hero.Feet.X, _high - _dip, hero.Feet.Z) + Scale(right, s * .8f);
+        // No head inside of the ice that she scrapes along.
+        var chest = Team.At + new Vector3(0, 1.6f, 0) + Scale(right, s * .8f); if (world.Level.Rigid.CastRay(chest, hero.Eye, out var ice, Solid) && ice.Fraction > .05f) hero.Eye = Lerp(chest, hero.Eye, ice.Fraction - .05f); hero.Roll = Team.Down ? .22f * MathF.Sign(Team.Tilt) : Team.Tilt * .42f;
     }
 
     public override void Tick(World world, in PlayerCommand command)
@@ -47,11 +50,12 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
         else
         {
             Team.Steer = (float)Math.Round(Math.Clamp(command.MoveX, -1, 1), 4); Team.Drive = command.MoveY < -.1 ? 0 : (float)Math.Round(command.MoveY > .1 ? 1 : .62, 3); Team.Sprint = (command.Held & PlayerButtons.Sprint) != 0; Team.Brake = (command.Held & PlayerButtons.Jump) != 0 || command.MoveY < -.1;
-            if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45) { _whip = 0; Team.Whip(world); } if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
+            if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _whip > 45 && _cut > 45) _whip = 0; if ((command.Pressed & PlayerButtons.Crouch) != 0 && Team.Loads.Count > 0 && _cut > 45 && _whip > 45) _cut = 0;
+            if (_whip == Musher.Crack) Team.Whip(world); if (_cut == Musher.Through) { world.Say("cut", Team.At, who: "hero"); Drop(world); }
         }
-        _whip++; bool flew = Team.Flies; float fall = Team.Move.Y; Team.Tick(world); if (flew && !Team.Flies) _dip = MathF.Min(.45f, -fall * .06f);
+        _brakes += ((Team.Brake && !Team.Down && Team.Speed > .5f ? 1 : 0) - _brakes) * .12f; bool flew = Team.Flies; float fall = Team.Move.Y; Team.Tick(world); if (flew && !Team.Flies) _dip = MathF.Min(.45f, -fall * .06f);
         // The head goes with the sledge.
-        double turned = Team.Yaw - _last; _last = Team.Yaw; if (!Team.Down) { if (!command.AbsoluteLook) hero.Yaw += turned; Turn(world, command); } Stand(world); if (hero.Flat(end) < 6) { hero.Feet = world.Level.Floor(hero.Feet, 3, 6); world.Be(new Walk()); }
+        double turned = Team.Yaw - _last; _last = Team.Yaw; if (!Team.Down) { if (!command.AbsoluteLook) hero.Yaw += turned; Turn(world, command); } Stand(world); _hands.Tick(world, Team.Pose(1), _whip, _cut, Team.Down ? _lift / 80f : -1, _brakes); _whip++; _cut++; if (hero.Flat(end) < 6) { hero.Feet = world.Level.Floor(hero.Feet, 3, 6); world.Be(new Walk()); }
     }
 
     public override IEnumerable<(string, string)> Prompts(World world)
@@ -68,5 +72,5 @@ internal sealed class Sledge(Vector3 end, float speed = 6) : Role
     }
     private bool _sprints;
 
-    public override void Draw(Scene scene, World world, in Sight sight) => _look.Draw(scene, world, this, sight);
+    public override void Draw(Scene scene, World world, in Sight sight) { _look.Draw(scene, world, this, sight); _hands.Draw(scene, world, sight); }
 }
