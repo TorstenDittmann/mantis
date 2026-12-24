@@ -56,15 +56,21 @@ internal static partial class Program
         var lamp = LocalLight.Point(at, new(24), 6, shadows: !shot.Contains("open"));
         if (shot.Contains("spot")) lamp = LocalLight.Spot(at, new(48), 7, new(1, -.1f, 0), .5f, .7f, shadows: true);
         if (shot.Contains("area")) lamp = LocalLight.Area(at, new(48), 7, Vector3.UnitX, .1f, .1f, shadows: true);
+        // Lights with a wide face and no shadow: a window seen from the side and from the front, and a long tube.
+        if (shot is "fog-window") lamp = LocalLight.Area(at, new(16), 7, Vector3.UnitX, 1.4f, 1.8f) with { Specular = 0 };
+        if (shot is "fog-front") lamp = LocalLight.Area(new(-1.5f, 1.5f, -1), new(16), 7, new(.4f, 0, 1), 1.4f, 1.8f) with { Specular = 0 };
+        if (shot is "fog-tube") lamp = LocalLight.Area(new(-1.2f, 1.6f, 1), new(16), 7, new(.5f, -1, .5f), .06f, 2.4f, new(1, .2f, 0)) with { Specular = 0 };
         scene.LocalLights = shot.Contains("dark") ? [] : [lamp];
         return scene;
     }
 
     // Balls of black smoke 3 to 5 units above a floor, seen straight from above. The eye is far up, so the balls look the
     // same from there as from the sun behind it. A near plane below the smoke hides it and leaves its shadow.
-    internal static Puff[] Cloud(bool single)
+    internal static Puff[] Cloud(string which)
     {
-        if (single) return [new(new(1, 4, .5f), 3, Vector3.Zero, .8f, .3f)];
+        // Two flat banks and a tall column.
+        if (which == "wide") return [new(new(-3.5f, 3, 0), 4, Vector3.Zero, .8f, .3f, Height: 1), new(new(1, 3.5f, 2), 3, Vector3.Zero, .6f, .7f, Height: 1.2f), new(new(3, 3, -2), 1.2f, Vector3.Zero, .8f, .5f, Height: 3)];
+        if (which == "one") return [new(new(1, 4, .5f), 3, Vector3.Zero, .8f, .3f)];
         var random = new Random(7);
         float Next(float a, float b) => a + (b - a) * random.NextSingle();
         return [.. Enumerable.Range(0, 160).Select(_ => new Puff(new(Next(-3.5f, 3.5f), Next(3, 5), Next(-2, 2)), Next(.8f, 1.8f),
@@ -92,7 +98,7 @@ internal static partial class Program
         if (lamp) scene.LocalLights = [LocalLight.Point(new(0, 7, 0), new(60), 16, shadows: true)];
         var puffs = side
             ? Enumerable.Range(0, 60).Select(i => new Puff(new(.3f * MathF.Sin(i * 2.4f), .6f + .08f * i, .3f * MathF.Cos(i * 2.4f)), 1.2f, new(.6f), .5f, i * .618f % 1)).ToArray()
-            : Cloud(shot.Contains("one"));
+            : Cloud(shot.Contains("wide") ? "wide" : shot.Contains("one") ? "one" : "all");
         var field = new PuffField(200, new PuffStyle { Translucency = 0, Erosion = .6f });
         foreach (var puff in puffs) field.Add(puff);
         field.Draw(scene);
@@ -110,10 +116,10 @@ internal static partial class Program
 #else
     public static void Main(string[] args)
     {
-        if (args is ["puffs", var single])
+        if (args is ["puffs", var which])
         {
-            foreach (var p in Cloud(single == "one"))
-                Console.WriteLine(FormattableString.Invariant($"[{p.Position.X},{p.Position.Y},{p.Position.Z},{p.Size},{p.Cover},{p.Wear * .6f}]"));
+            foreach (var p in Cloud(which))
+                Console.WriteLine(FormattableString.Invariant($"[{p.Position.X},{p.Position.Y},{p.Position.Z},{p.Size},{p.Cover},{p.Wear * .6f},{(p.Height > 0 ? p.Height / p.Size : 1)}]"));
             return;
         }
         using var host = new NativeHost(Width, Height, true, "Air shadows", "standard");

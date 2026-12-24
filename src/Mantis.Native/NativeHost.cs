@@ -28,6 +28,9 @@ public sealed partial class NativeHost : GpuHost
         if (double.TryParse(Environment.GetEnvironmentVariable("MANTIS_MAX_FPS"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out double rate) && rate > 0)
             MaxFrameRate = rate;
+        // Likewise MANTIS_HDR=1 and MANTIS_SMOOTH_EDGES=1.
+        if (Environment.GetEnvironmentVariable("MANTIS_HDR") == "1") HdrOutput = new();
+        if (Environment.GetEnvironmentVariable("MANTIS_SMOOTH_EDGES") == "1") SmoothEdges = true;
     }
 
     /// <summary>
@@ -59,6 +62,13 @@ public sealed partial class NativeHost : GpuHost
             window.PixelSize is var (w, h) && w > 0 && h > 0 ? ((uint)w, (uint)h) : (0, 0);
 
         public double? RefreshRate => !window.Disposed && window.Monitor is { Current.RefreshRate: > 0 } monitor ? monitor.Current.RefreshRate : null;
+
+        public HdrScreen? HdrScreen => window.Hdr is { } hdr ? new(hdr.Active, hdr.White, hdr.Headroom) : null;
+
+        public void ShowHdr(bool hdr)
+        {
+            if (!window.Disposed) window.ShowHdr(hdr);
+        }
 
         // The native handles behind the window, for the WebGPU surface.
         public SurfaceSource Surface()

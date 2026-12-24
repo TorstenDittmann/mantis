@@ -7,7 +7,7 @@ struct ImpostorPoint {
 }
 
 struct Card {
-    cameraData: array<vec4<f32>, 20>,
+    cameraData: array<vec4<f32>, 23>,
     impostorCenter: vec4<f32>,
     impostorShape: vec4<f32>,
     impostorTile: vec4<f32>,

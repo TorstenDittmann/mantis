@@ -136,7 +136,7 @@ public static unsafe partial class Api
                 "metal" => N.BackendType.Metal,
                 "d3d12" => N.BackendType.D3D12,
                 "gl" or "opengl" => N.BackendType.OpenGL,
-                // Windows prefers Vulkan: Direct3D 12 differs from the reference captures (docs/progress/2026-12-19-webgpu-desktop.md).
+                // Windows prefers Vulkan: Direct3D 12 starts slower, takes more GPU time and draws differently (docs/progress/2026-12-24-direct3d-12-and-gpu-gaps.md).
                 _ when OperatingSystem.IsWindows() => N.BackendType.Vulkan,
                 _ => N.BackendType.Undefined
             };
@@ -180,7 +180,7 @@ public static unsafe partial class Api
             device.MaxUniformBinding = limits.MaxUniformBufferBindingSize;
             device.MaxTextureSize = limits.MaxTextureDimension2D;
             device.MaxStorageBinding = StorageBinding(limits.MaxStorageBufferBindingSize, limits.MaxBufferSize);
-            Span<N.FeatureName> features = stackalloc N.FeatureName[3];
+            Span<N.FeatureName> features = stackalloc N.FeatureName[4];
             int count = 0;
             if (W.AdapterHasFeature(device.Adapter, N.FeatureName.TextureCompressionBC) != 0)
             {
@@ -196,6 +196,11 @@ public static unsafe partial class Api
             {
                 features[count++] = N.FeatureName.TimestampQuery;
                 device.Timestamps = true;
+            }
+            if (W.AdapterHasFeature(device.Adapter, N.FeatureName.IndirectFirstInstance) != 0)
+            {
+                features[count++] = N.FeatureName.IndirectFirstInstance;
+                device.IndirectFirstInstance = true;
             }
 
             device.Self = GCHandle.Alloc(device, GCHandleType.Weak);
@@ -261,8 +266,12 @@ public static unsafe partial class Api
         device.MaxStorageBinding = StorageBinding(N.Browser.Limit("maxStorageBufferBindingSize"), N.Browser.Limit("maxBufferSize"));
         device.Bc = N.Browser.HasFeature("texture-compression-bc");
         device.Astc = N.Browser.HasFeature("texture-compression-astc");
+        device.IndirectFirstInstance = N.Browser.HasFeature("indirect-first-instance");
         return Handle(device);
     }
+
+    /// <summary>Whether a compute pass may write a first instance into the arguments of an indirect draw.</summary>
+    public static bool GPUIndirectFirstInstance(nint device) => Get<Device>(device).IndirectFirstInstance;
 
     /// <summary>The adapter's backend, such as vulkan or metal.</summary>
     public static string GetGPUDeviceDriver(nint device) => Get<Device>(device).Backend;

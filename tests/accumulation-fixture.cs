@@ -18,7 +18,10 @@ namespace Mantis.Probe;
 // a prepared vertex function moves it back, by a distance it reads from the eye, and doubles it.
 internal static partial class Program
 {
-    private const int Plain = 0, Accumulated = 1, Hdr = 2;
+    private const int Plain = 0, Accumulated = 1, Hdr = 2, Fog = 3, Fogged = 4, HalfFogged = 5;
+    // Even fog that only the sky lights, so that the reference has a closed form.
+    private const float Density = .5f;
+    private static readonly Vector3 Lit = new(.6f, .4f, .2f);
     private static ResolveShader? _shader;
     private static SurfaceShader? _mover;
     // Where the first splat's instance sits before its vertex function moves it, and its value scale.
@@ -55,9 +58,16 @@ internal static partial class Program
         };
         var wall = Matrix4x4.CreateScale(4, 4.8f, 1) * Matrix4x4.CreateTranslation(2, 0, 0);
         scene.Batches.Add(new Batch(Wall, [new(wall, Vector4.One)]) { Passes = RenderPass.Both });
-        if (mode == Plain) return scene;
+        if (mode >= Fog)
+            scene.Atmosphere = new Atmosphere
+            {
+                Density = Density, Falloff = 0, Albedo = Vector3.One, Ambient = Lit, SunIntensity = 0, HalfResolution = mode == HalfFogged
+            };
+        if (mode is Plain or Fog) return scene;
         if (mode == Hdr) scene.HdrExposure = 0;
         var effect = _shader!.CreateEffect().With("gain", new Vector4(gain));
+        // The third channel stands for the weighted distance here, and the fourth for the weight.
+        if (mode >= Fogged) effect = effect.AtDistance(2, 3).With("gain", new Vector4(gain));
         scene.Resolve = effect;
         var moved = new Mesh(Corners, [0, 1, 2, 0, 2, 3])
         {
@@ -79,8 +89,8 @@ internal static partial class Program
 
     // The expected frame as four numbers per pixel: the color the resolve adds in 0 to 255, then the
     // share of the plain frame that stays. Keep is -1 where the 0.01 layer cutoff is too close to call.
-    // The test computes want = add + plain * keep for each host.
-    private static float[] Reference(float[] gain, float time, int width, int height)
+    // The test computes want = add + plain * keep for each host. In fog the splats take the fog in front of them.
+    private static float[] Reference(float[] gain, float time, int width, int height, bool fogged)
     {
         const double scale = 20, eye = 8;
         var result = new float[width * height * 4];
@@ -88,6 +98,12 @@ internal static partial class Program
             for (int x = 0; x < width; x++)
             {
                 var o = result.AsSpan((y * width + x) * 4, 4);
+                if (fogged && y is < 8 or >= 88)
+                {
+                    // The bands show no distance.
+                    o[3] = -1;
+                    continue;
+                }
                 if (y < 8)
                 {
                     // Probe band: sky on the left, the wall on the right, and consistent geometry everywhere.
@@ -126,7 +142,9 @@ internal static partial class Program
                     continue;
                 }
                 float alpha = x < 40 ? 1 : gain[3];
-                for (int c = 0; c < 3; c++) o[c] = (float)(255 * total[c] * gain[0]);
+                double clear = fogged ? Math.Exp(-Density * total[2] / total[3]) : 1;
+                for (int c = 0; c < 3; c++)
+                    o[c] = (float)(255 * (clear * total[c] * gain[0] + alpha * (1 - clear) * (1.055 * Math.Pow(Lit[c], 1 / 2.4) - .055)));
                 o[3] = 1 - alpha;
             }
         return result;
@@ -166,7 +184,8 @@ internal static partial class Program
                 host.Draw(Load(resolve, surface, gain, time, int.Parse(args[i])), $"{i}.png");
                 draws = Math.Max(draws, host.AccumulationDraws);
             }
-            File.WriteAllText("reference.json", JsonSerializer.Serialize(Reference(gain, time, 160, 96)));
+            File.WriteAllText("reference.json", JsonSerializer.Serialize(Reference(gain, time, 160, 96, fogged: false)));
+            File.WriteAllText("fogged.json", JsonSerializer.Serialize(Reference(gain, time, 160, 96, fogged: true)));
             Console.WriteLine(JsonSerializer.Serialize(new { resolvePipelines = host.ResolvePipelines, accumulationDraws = draws }));
         }
     }

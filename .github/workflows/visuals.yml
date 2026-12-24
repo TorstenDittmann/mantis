@@ -51,7 +51,7 @@ jobs:
 
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
-    # about 40 minutes for all of them. Ten shards run side by side;
+    # about 40 minutes for all of them. Eleven shards run side by side;
     # each spends about a minute on setup and a build, then runs the checks that name it at the top of their files.
     # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
     # recent run when a shard grows past about 12 minutes.
@@ -68,7 +68,8 @@ jobs:
         # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
         # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
         # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
-        # motion: WebAssembly physics, wall impacts, fire and smoke, poses, skinning, animation, hair and cloth.
+        # motion: fire and smoke, poses, skinning, animation, hair, cloth and games replayed in WebAssembly.
+        # physics: rigid and soft bodies, solids, cuts and wall impacts in WebAssembly.
         # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.

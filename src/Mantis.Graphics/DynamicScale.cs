@@ -15,10 +15,12 @@ public partial class GpuHost
     // A new output size or new settings still start again.
     private bool _keepHistory, _outputResized;
 
-    // At scale 1 the world's own color and depth targets are the output.
+    // At scale 1 the world's own color and depth targets are the output, unless edge smoothing or an HDR screen needs
+    // another one.
+    private bool Scaled => RenderWidth != Width || RenderHeight != Height;
     private nint Output => _output != 0 ? _output : _color;
     private nint OutputDepth => _outputDepth != 0 ? _outputDepth : _depth;
-    private long OutputBytes => _output != 0 ? 8L * Width * Height : 0;
+    private long OutputBytes => _output != 0 ? ((_outputFormat == FloatColor ? 8L : 4) + (_outputDepth != 0 ? 4 : 0)) * Width * Height : 0;
 
     /// <summary>
     /// The frame budget and scale limits. Windows with the auto preset on a hardware device aim for 60 fps between
@@ -97,18 +99,19 @@ public partial class GpuHost
     // True while the scale can still drop, so a slow window gives up resolution before multisampling.
     private bool ResolutionCanDrop => _resolution.Settings.Adapts && _resolution.Scale > _resolution.Settings.MinScale + 1e-4f;
 
-    // Keep a separate output only while the world is smaller than the window.
+    // Keep a separate output only while the world is smaller than the window, or while the picture still changes after
+    // the world is done.
     private void ResizeOutput()
     {
-        bool scaled = RenderWidth != Width || RenderHeight != Height;
-        if (_output != 0 && (!scaled || _outputShape != (Width, Height))) ReleaseOutput();
-        if (!scaled || _output != 0) return;
-        _output = Target(Width, Height, Rgba, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
-        _outputDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
-        _outputShape = (Width, Height);
+        bool apart = Scaled || SmoothEdges || _outputFormat != Rgba;
+        if (_output != 0 && (!apart || _outputShape != (Width, Height, _outputFormat, Scaled))) ReleaseOutput();
+        if (!apart || _output != 0) return;
+        _output = Target(Width, Height, _outputFormat, GPUTextureUsageFlags.ColorTarget | GPUTextureUsageFlags.Sampler);
+        if (Scaled) _outputDepth = Target(Width, Height, Depth, GPUTextureUsageFlags.DepthStencilTarget);
+        _outputShape = (Width, Height, _outputFormat, Scaled);
     }
 
-    private (int Width, int Height) _outputShape;
+    private (int Width, int Height, GPUTextureFormat Format, bool Scaled) _outputShape;
 
     private void ReleaseOutput()
     {
@@ -117,16 +120,17 @@ public partial class GpuHost
         _output = _outputDepth = 0;
     }
 
-    // Stretch the finished world over the output with bilinear filtering. Returns true when done.
+    // Bring the finished world to the output, stretched with bilinear filtering when it is smaller. Returns true when done.
     private bool Upscale(nint commands)
     {
-        if (_output == 0) return true;
+        SmoothPicture(commands);
+        if (_picture == Output) return true;
         BlitGPUTexture(commands, new GPUBlitInfo
         {
-            Source = new() { Texture = _color, W = (uint)RenderWidth, H = (uint)RenderHeight },
+            Source = new() { Texture = _picture, W = (uint)RenderWidth, H = (uint)RenderHeight },
             Destination = new() { Texture = _output, W = (uint)Width, H = (uint)Height },
             LoadOp = GPULoadOp.DontCare,
-            Filter = GPUFilter.Linear
+            Filter = Scaled ? GPUFilter.Linear : GPUFilter.Nearest
         });
         return true;
     }

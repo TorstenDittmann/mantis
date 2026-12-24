@@ -10,7 +10,7 @@ public partial class GpuHost
     // The engine programs a prepared surface can replace. Color and Transparent swap the fragment
     // stage, and the vertex stage too when the surface has a vertex function. Shadow (sun, local
     // lights and camera depth) and Motion exist only for a vertex function, so a moved vertex lands
-    // in the same place in every pass. Others keep the shared depth and motion programs.
+    // in the same place in every pass, and for a material that culls faces. Others keep the shared depth and motion programs.
     // Prepass is the depth program for the camera depth that the opaque pass reuses, reversed and at the lit sample count.
     // Accumulate is the vertex function in the accumulation layer, for RenderPass.Accumulate batches.
     private enum SurfaceProgram { Color, Transparent, Shadow, Prepass, Motion, Accumulate }
@@ -21,7 +21,7 @@ public partial class GpuHost
     // sample count changes, or the host closes. Brief culling never forces a recompile, and the pool keeps
     // evicted programs for when they are drawn again.
     private const int EvictionFrames = 300;
-    // The material state and cull mode are part of the key for the color, transparent and prepass programs.
+    // The material state and cull mode are part of the key for the color, transparent, prepass and motion programs.
     private readonly Dictionary<(SurfaceShader Shader, SurfaceProgram Program, bool Mapped, MaterialState State, GPUCullMode Cull),
         (nint Handle, long Frame)> _surfacePipelines = [];
     private readonly List<(SurfaceShader, SurfaceProgram, bool, MaterialState, GPUCullMode)> _staleSurfaces = [];
@@ -68,7 +68,7 @@ public partial class GpuHost
         // Only the fields that change a pipeline belong to the key. Shadows and motion keep the shared state.
         state = program is SurfaceProgram.Color or SurfaceProgram.Transparent
             ? state with { Fog = true, Order = 0, Cull = MaterialCull.None } : default;
-        if (program is SurfaceProgram.Motion or SurfaceProgram.Accumulate) cull = GPUCullMode.None;
+        if (program is SurfaceProgram.Accumulate) cull = GPUCullMode.None;
         var key = (shader, program, mapped, state, cull);
         if (_surfacePipelines.TryGetValue(key, out var entry))
         {
@@ -76,8 +76,8 @@ public partial class GpuHost
             return entry.Handle;
         }
         var vertex = shader.Vertex;
-        if (vertex == null && (program is SurfaceProgram.Motion or SurfaceProgram.Accumulate
-            || program is SurfaceProgram.Shadow or SurfaceProgram.Prepass && cull == GPUCullMode.None))
+        if (vertex == null && (program is SurfaceProgram.Accumulate
+            || program is SurfaceProgram.Shadow or SurfaceProgram.Prepass or SurfaceProgram.Motion && cull == GPUCullMode.None))
             throw new InvalidOperationException($"Surface '{shader.Name}' has no vertex function.");
         var samples = LitSampleCount;
         nint handle;
@@ -89,7 +89,7 @@ public partial class GpuHost
                     vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true, camera: true,
                     samples: samples, vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
-                SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion, shader.Name),
+                SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex?.MappedMotion : vertex?.Motion, shader.Name, cull: cull),
                 SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate, shader.Name),
                 _ => CreatePipeline(mapped ? "mapped" : "custom", SurfaceSamplers,
                     samples: samples, transparent: program == SurfaceProgram.Transparent, surface: shader,

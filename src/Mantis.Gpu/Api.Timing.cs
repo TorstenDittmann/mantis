@@ -34,6 +34,8 @@ public static unsafe partial class Api
         public readonly bool[] Known = new bool[GPUTimingSlotCount];
         public readonly long[] Incomplete = new long[GPUTimingSlotCount];
         public long Read;
+        // Ticks between the passes of the newest frame that had every timestamp.
+        public ulong? LatestBetween;
         public bool Have;
         public long LatestSubmit;
         // Calibration: CPU submit time and first GPU tick of recent frames, oldest first.
@@ -246,6 +248,13 @@ public static unsafe partial class Api
         return true;
     }
 
+    /// <summary>
+    /// GPU milliseconds between the start of the first timed pass and the end of the last one in which no timed pass ran,
+    /// for the newest frame with every timestamp. NaN before the first such frame and before the tick is calibrated.
+    /// </summary>
+    public static double GetGPUTimeBetweenPasses(nint device) =>
+        Get<Device>(device).Timing is { LatestBetween: { } between, TickNanoseconds: > 0 and var tick } ? between * tick / 1e6 : double.NaN;
+
     /// <summary>Share of the frames read so far, from 0 to 1, in which a pass of the slot lacked a timestamp.</summary>
     public static double GetGPUTimingLoss(nint device, int slot) =>
         Get<Device>(device).Timing is { Read: > 0 } timing ? (double)timing.Incomplete[slot] / timing.Read : 0;
@@ -284,6 +293,7 @@ public static unsafe partial class Api
                     timing.Known[slot] = true;
                 }
                 timing.Have = true;
+                if (whole) timing.LatestBetween = IdleTicks(new ReadOnlySpan<ulong>(ticks, 2 * frame.Count));
                 // For the same reason a frame's own total needs all of them.
                 if (frame.Number >= 0 && whole)
                 {
@@ -336,6 +346,21 @@ public static unsafe partial class Api
             done = Math.Max(done, end);
         }
         return first;
+    }
+
+    /// <summary>
+    /// Ticks from the first begin to the last end that no pass covers, from begin and end timestamps of passes in
+    /// submission order. Copies, barriers and waits run there.
+    /// </summary>
+    internal static ulong IdleTicks(ReadOnlySpan<ulong> ticks)
+    {
+        ulong idle = 0, done = ulong.MaxValue;
+        for (int i = 0; i + 1 < ticks.Length; i += 2)
+        {
+            if (ticks[i] > done) idle += ticks[i] - done;
+            done = done == ulong.MaxValue ? ticks[i + 1] : Math.Max(done, ticks[i + 1]);
+        }
+        return idle;
     }
 
     /// <summary>

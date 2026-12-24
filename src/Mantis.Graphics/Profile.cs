@@ -55,6 +55,7 @@ public partial class GpuHost
             json.WriteNumber("pinnedBytes", PinnedBytes);
             json.WriteNumber("streamedBytes", StreamedBytes);
             json.WriteBoolean("motionInDepthPass", MotionInDepthPass);
+            if (SeparateMotion != null) json.WriteString("separateMotion", SeparateMotion);
             json.WriteNumber("drawCalls", DrawCalls);
             json.WriteNumber("triangles", Triangles);
             json.WriteNumber("culledInstances", CulledInstances);
@@ -93,6 +94,7 @@ public partial class GpuHost
                 if (GpuStageMs(stage) is double ms) json.WriteNumber(key, ms); else json.WriteNull(key);
             }
             json.WriteEndObject();
+            if (GpuBetweenPassesMs is double between) json.WriteNumber("gpuBetweenMs", between); else json.WriteNull("gpuBetweenMs");
             json.WriteStartObject("passes");
             Pass(json, "shadow", FrameStage.Shadow, t.ShadowMs);
             Pass(json, "depth", FrameStage.Depth, t.DepthMs);
@@ -117,6 +119,9 @@ public partial class GpuHost
             json.WriteString("worldFormat", WorldFormat);
             json.WriteString("hdrStatus", HdrStatus);
             if (HdrReason is null) json.WriteNull("hdrReason"); else json.WriteString("hdrReason", HdrReason);
+            json.WriteString("hdrOutput", HdrOutputStatus);
+            if (HdrOutputReason is null) json.WriteNull("hdrOutputReason"); else json.WriteString("hdrOutputReason", HdrOutputReason);
+            json.WriteNumber("hdrHeadroom", HdrHeadroom);
             json.WriteNumber("bloomLevels", BloomLevels);
             json.WriteString("temporalStatus", TemporalStatus);
             json.WriteNumber("temporalResets", TemporalResets);

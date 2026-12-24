@@ -581,14 +581,18 @@ public static unsafe partial class Api
             firstInstance + pass.BaseInstance);
     }
 
-    /// <summary>Draw with five 32-bit indexed arguments written by a preceding compute pass.</summary>
-    public static void DrawGPUIndexedPrimitivesIndirect(nint renderPass, nint arguments, uint offset)
+    /// <summary>
+    /// Draw with five 32-bit indexed arguments written by a preceding compute pass. Pass the start that they hold, from
+    /// <see cref="GPUBufferElement"/>: the draw then finds its bound buffers inside the larger ones they share, which stay
+    /// bound for the next draw.
+    /// </summary>
+    public static void DrawGPUIndexedPrimitivesIndirect(nint renderPass, nint arguments, uint offset, GPUIndirectStart start = default)
     {
         var pass = Get<RenderPass>(renderPass);
         var buffer = Get<Buffer>(arguments);
         if ((offset & 3) != 0 || (ulong)offset + 20 > buffer.Size) throw new ArgumentOutOfRangeException(nameof(offset));
         if (!Flush(pass)) return;
-        FlushBuffers(pass, direct: false);
+        FlushBuffers(pass, direct: false, start);
         W.RenderPassEncoderDrawIndexedIndirect(pass.Handle, buffer.Handle, offset);
     }
 

@@ -127,7 +127,7 @@ public partial class GpuHost
         _motionActive = plan.Has(FrameStage.Motion);
         _temporalActive = _motionActive && scene.Temporal.HasValue;
         TemporalUpscalingActive = false;
-        _reconstruct = TemporalUpscaling && _temporalActive && _output != 0 &&
+        _reconstruct = TemporalUpscaling && _temporalActive && Scaled &&
             scene.AutoExposure == null && scene.DepthOfField == null && scene.MotionBlur == null;
         if (!_motionActive)
         {
@@ -308,14 +308,15 @@ public partial class GpuHost
         return _buffers[current].Handle;
     }
 
-    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null, string? surface = null, bool impostor = false)
+    private nint CreateMotionPipeline(bool mapped, string? vertexCode = null, string? surface = null, bool impostor = false,
+        GPUCullMode cull = GPUCullMode.None)
     {
         string program = impostor ? "impostormotion" : mapped ? "motionmapped" : "motion";
-        return Pooled(new(program, VertexCode: vertexCode), () => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor));
+        return Pooled(new(program, VertexCode: vertexCode, Cull: cull), () => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor, cull));
     }
 
     private nint BuildMotionPipeline(string program, bool mapped, string? vertexCode, string? surface, bool impostor,
-        ShaderVariant variant = default)
+        GPUCullMode cull, ShaderVariant variant = default)
     {
         var vertex = vertexCode == null ? Shader($"{program}.vert", GPUShaderStage.Vertex, variant: variant)
             : VertexFunction(vertexCode, variant.Dissolve);
@@ -325,14 +326,14 @@ public partial class GpuHost
             fragment = Shader($"{program}.frag", GPUShaderStage.Fragment, impostor ? 2u : mapped ? 1u : 0u, variant: variant);
             var info = new GPUGraphicsPipelineCreateInfo
             {
-                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null, features: FeatureNames(variant)),
+                Name = ProgramName(program, surface, GPUSampleCount.SampleCount1, null, cull: cull, features: FeatureNames(variant)),
                 AtFirstDraw = variant != default,
                 VertexShader = vertex,
                 FragmentShader = fragment,
                 PrimitiveType = GPUPrimitiveType.TriangleList,
                 RasterizerState = new()
                 {
-                    CullMode = GPUCullMode.None, EnableDepthClip = true, FrontFace = GPUFrontFace.CounterClockwise
+                    CullMode = cull, EnableDepthClip = true, FrontFace = GPUFrontFace.CounterClockwise
                 },
                 MultisampleState = new() { SampleCount = GPUSampleCount.SampleCount1 },
                 DepthStencilState = new()
@@ -370,7 +371,7 @@ public partial class GpuHost
             ReadOnlySpan<GPUColorTargetDescription> targets = [new() { Format = FloatColor }];
             nint pipeline = Require(CreateGPUGraphicsPipeline(_device, info, buffers, attributes, targets));
             if (variant == default)
-                RegisterSpecializable(pipeline, copy => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor, copy));
+                RegisterSpecializable(pipeline, copy => BuildMotionPipeline(program, mapped, vertexCode, surface, impostor, cull, copy));
             return pipeline;
         }
         finally
@@ -485,7 +486,10 @@ public partial class GpuHost
                     continue;
                 }
                 var moved = mesh.Shading?.Shader.Vertex != null ? mesh.Shading : null;
-                nint wanted = moved != null ? SurfacePipeline(moved.Shader, SurfaceProgram.Motion, maps != null)
+                // Skip the same faces as the color pass, so that the inside of a dome does not take the vectors of its outside.
+                var faces = mesh.Shading is { } shading && scene.Lighting.HasValue ? MaterialFaces(batch, shading.State) : GPUCullMode.None;
+                nint wanted = moved != null || faces != GPUCullMode.None
+                    ? SurfacePipeline(mesh.Shading!.Shader, SurfaceProgram.Motion, maps != null, cull: faces)
                     : maps != null ? _mappedMotionPipeline
                     : mesh.Impostor == null ? _motionPipeline
                     : _impostorMotionPipeline = _impostorMotionPipeline != 0 ? _impostorMotionPipeline : CreateMotionPipeline(false, impostor: true);

@@ -1,7 +1,7 @@
 // PHYS-08. Cut a pillar, a figure and a melon with one blade, cut them again, and break the stones of a wall with a ball. The web
 // export must repeat every tick with the same bits. Then draw the pieces and look for the material inside.
 // Usage: dotnet run tests/cutting-smoke.cs [-- --out DIR]
-// CI motion: Cut and break solids in WebAssembly with the same bits and find the material inside
+// CI physics: Cut and break solids in WebAssembly with the same bits and find the material inside
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

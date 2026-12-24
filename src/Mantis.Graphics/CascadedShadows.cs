@@ -233,6 +233,11 @@ public partial class GpuHost
         var order = CollectionsMarshal.AsSpan(_casterOrder);
         CasterEntry? entry = (uint)next < (uint)order.Length && order[next].Key.Same(key) ? order[next] : null;
         if (entry == null && !_casterEntries.TryGetValue(key, out entry)) _casterEntries.Add(key, entry = new(key));
+        return EntryOf(entry, ref next);
+    }
+
+    private CasterEntry EntryOf(CasterEntry entry, ref int next)
+    {
         next = entry.Order + 1;
         _nextOrder.Add(entry);
         return entry;
@@ -284,6 +289,34 @@ public partial class GpuHost
     public StageStats CachedCascadeStats(int cascade) => cascade is >= 0 and < SunShadows.MaxCascades
         ? _cachedStats[cascade] : throw new ArgumentOutOfRangeException(nameof(cascade));
 
+    // The cascades that each batch of the scene can draw into, one bit each, then the batches of each cascade and those of
+    // any other pass. Pages of a ResidentScene stay in the scene to keep their buffers, also far outside the shadows.
+    private readonly List<int> _sunReach = [], _shownBatches = [];
+    private readonly List<int>[] _cascadeCasters = [.. Enumerable.Range(0, SunShadows.MaxCascades).Select(static _ => new List<int>())];
+
+    private void ReachCascades(Scene scene)
+    {
+        _sunReach.Clear();
+        _shownBatches.Clear();
+        foreach (var list in _cascadeCasters) list.Clear();
+        // Planning looks at the whole scene, since the camera may turn to any of it.
+        bool cull = CullInstances && !_preparing;
+        var batches = CollectionsMarshal.AsSpan(scene.Batches);
+        for (int i = 0; i < batches.Length; i++)
+        {
+            ref readonly var batch = ref batches[i];
+            if ((batch.Passes & ~RenderPass.Shadow) != 0) _shownBatches.Add(i);
+            int reach = (batch.Passes & RenderPass.Shadow) == 0 ? 0 : batch.ShadowCascades & ((1 << _cascades.Count) - 1);
+            for (int c = 0; reach >> c != 0; c++)
+            {
+                if ((reach & (1 << c)) == 0) continue;
+                if (cull && batch.Resident is { } page && !page.Intersects(_cascades.Matrix(c))) reach &= ~(1 << c);
+                else _cascadeCasters[c].Add(i);
+            }
+            _sunReach.Add(reach);
+        }
+    }
+
     // A caster normally joins after two consecutive frames with the same arrays.
     // Only known static transforms can join immediately on a cut from a held view.
     // False draws every caster every frame.
@@ -314,24 +347,23 @@ public partial class GpuHost
             bool casts = enabled && CastsSunShadow(batch);
             if (casts && CanCache(batch, tiles))
             {
-                var mesh = batch.Mesh;
-                bool mapped = mesh.Maps != null;
-                var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
-                bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
-                var data = DataInstances.Reads(batch) ? batch.Data : null;
-                var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
-                    mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
-                    vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
-                    CasterSeason(scene, vertex), data, data == null ? 0 : InstanceData.RevisionOf(data));
-                var entry = EntryOf(key, ref next);
-                _nextCasters.Add(entry);
-                if ((cut && batch.StaticTransforms) || (moving ? _cachedCasters : _seenCasters).Contains(entry))
+                if (KnownPage(batch, tiles, next) is { } known) Keep(EntryOf(known, ref next), batch.StaticTransforms, ref cached);
+                else
                 {
-                    cached = true;
-                    _keptCasters.Add(entry);
+                    var mesh = batch.Mesh;
+                    bool mapped = mesh.Maps != null;
+                    var vertex = mesh.Shading?.Shader.Vertex == null ? null : mesh.Shading;
+                    bool ranged = batch.Resident is { UsesDistance: true } || vertex != null && batch.ShadowMotion == ShadowVertexMotion.Eye;
+                    var data = DataInstances.Reads(batch) ? batch.Data : null;
+                    var key = new StaticCaster(mesh.VertexStore, mesh.IndexStore, batch.Instances, mesh.Maps, mapped ? mesh.Uv1 : null,
+                        mapped ? mesh.Material : null, mapped && mesh.Shading != null, batch.ShadowCascades & Batch.AllCascades,
+                        vertex, ranged ? eye : null, tiles ? CasterBounds(batch) : null, CasterImages(mesh, vertex, scene.Globals),
+                        CasterSeason(scene, vertex), data, data == null ? 0 : InstanceData.RevisionOf(data));
+                    Keep(EntryOf(key, ref next), batch.StaticTransforms, ref cached);
                 }
             }
-            if (casts && !cached) _movingCasters = true;
+            // A caster outside every cascade draws nothing, whatever it does there.
+            if (casts && !cached && _sunReach[_batchCached.Count] != 0) _movingCasters = true;
             _batchCached.Add(cached);
         }
         (_seenCasters, _nextCasters) = (_nextCasters, _seenCasters);
@@ -386,7 +418,22 @@ public partial class GpuHost
         for (int i = 0; i < _cascades.Count; i++)
             if ((_staticRedraws & (1 << i)) == 0) _cachedStats[i] = _staticStats[i];
         return true;
+
+        void Keep(CasterEntry entry, bool still, ref bool cached)
+        {
+            _nextCasters.Add(entry);
+            if (!(cut && still) && !(moving ? _cachedCasters : _seenCasters).Contains(entry)) return;
+            cached = true;
+            _keptCasters.Add(entry);
+        }
     }
+
+    // The entry of the last scene at the same place when it describes this page. What a page draws never changes, so a plain
+    // one needs no other comparison.
+    private CasterEntry? KnownPage(in Batch batch, bool tiles, int next) =>
+        batch.Resident is { UsesDistance: false } && batch.Mesh is { Maps: null, Shading: null } && (uint)next < (uint)_casterOrder.Count
+        && _casterOrder[next] is var entry && ReferenceEquals(entry.Key.Instances, batch.Instances) && entry.Key.Bounds.HasValue == tiles
+        && entry.Key.Cascades == (batch.ShadowCascades & Batch.AllCascades) ? entry : null;
 
     // Revisions only grow, so their sum changes when any image that shapes this caster's shadow does:
     // the alpha of a cutout and the textures a vertex function may read.
