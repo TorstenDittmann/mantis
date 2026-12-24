@@ -54,7 +54,7 @@ void snow(inout Surface s, SurfaceInput i, float amount, float hard) {
     if (pick > .965 && away < 60.) {
         vec2 turn = vec2(hash21(cell + 17.3), hash21(cell + 41.9)) - .5; vec2 in_ = fract(p.xz / size) - .5;
         float grain = smoothstep(.5, .25, length(in_)) * (1. - creep) * (1. - shade) * (1. - smoothstep(25., 60., away));
-        n = normalize(n + vec3(turn.x, 0., turn.y) * 1.5 * grain); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
+        vec3 face = normalize(n + vec3(turn.x, 0., turn.y) * 1.5), glance = normalize(sunward.xyz + i.view); grain *= smoothstep(.90, .985, dot(face, glance)); n = normalize(mix(n, face, grain)); rough = mix(rough, .16, grain); gleam = mix(gleam, 1., grain);
     }
     // Blood sinks in, darkest where most of it fell, and freezes to a dull gloss.
     if (t.z > .004) { float soak = clamp(t.z * 1.25, 0., 1.); c = mix(c, c * vec3(.80, .16, .13), smoothstep(0., .35, soak)); c = mix(c, vec3(.17, .010, .010), smoothstep(.3, .95, soak)); rough = mix(rough, .38, soak); }

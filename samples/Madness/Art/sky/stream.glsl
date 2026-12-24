@@ -1,19 +1,33 @@
-// Snow that the wind drives along the ground, walked through ray by ray. plot: middle and width of the picture of the land. span: its lowest point,
-// its range, how much snow flies and the speed of the wind. waves: the strength of the gust 90 and 30 metres up the wind and down the wind.
+// Snow that the wind drives along the ground, walked through ray by ray. plot: middle and width of the picture of the land and how hard it snows. span: its lowest
+// point, its range, how much snow flies and the speed of the wind. waves: the strength of the gust 90 and 30 metres up the wind and down the wind.
 float landAt(vec2 p) { vec2 q = textureLod(heights, (p - plot.xy) / plot.z + .5, 0.).rg; return span.x + (q.x * 65280. + q.y * 255.) / 65535. * span.y; }
-float gustAt(vec2 p) { float a = dot(p - cameraPosition().xz, breeze.xy); return a < -30. ? mix(waves.x, waves.y, clamp((a + 90.) / 60., 0., 1.)) : a < 30. ? mix(waves.y, waves.z, (a + 30.) / 60.) : mix(waves.z, waves.w, clamp((a - 30.) / 60., 0., 1.)); }
-float streamAt(vec3 p) {
-    float up = p.y - landAt(p.xz), g = clamp(gustAt(p.xz), .2, 1.8), tall = mix(.10, .85, span.z * span.z) * g; if (up > tall * 6.) return 0.;
-    vec2 q = p.xz - gale.xz; vec2 w = vec2(dot(q, breeze.xy), dot(q, vec2(-breeze.y, breeze.x)));
-    // Long threads that wander, in waves that come and go, with torn tops.
-    float slow = noise2(w * vec2(.045, .10)), thread = noise2(vec2(w.x * .22, w.y * 1.25 + slow * 5.)), fine = noise2(vec2(w.x * .85 + slow * 3., w.y * 3.6 + up * 2.));
-    float d = smoothstep(.36, .92, slow * .42 + thread * .40 + fine * .26 + .16 * (g - 1.)); return d * exp(-max(up, 0.) / tall) * g * smoothstep(-.6, -.05, up);
+float gustAt(vec2 p) { float a = dot(p - cameraPosition().xz, breeze.xy); return clamp(a < -30. ? mix(waves.x, waves.y, clamp((a + 90.) / 60., 0., 1.)) : a < 30. ? mix(waves.y, waves.z, (a + 30.) / 60.) : mix(waves.z, waves.w, clamp((a - 30.) / 60., 0., 1.)), .2, 1.8); }
+// How much of a layer that thins out upward lies between two heights above the ground.
+float between(float a, float b, float tall) { float x = max(a, 0.) / tall, y = max(b, 0.) / tall, d = y - x; float e = exp(-min(x, y)); return abs(d) < .01 ? e : (exp(-x) - exp(-y)) / d; }
+// Long threads that wander, in waves that come and go, with torn tops. Threads finer than a step can hold melt into their mean.
+float threads(vec2 w, float g, float up, float far) {
+    float slow = noise2(w * vec2(.045, .10)), thread = mix(noise2(vec2(w.x * .22, w.y * 1.25 + slow * 5.)), .5, smoothstep(25., 75., far)), fine = mix(noise2(vec2(w.x * .85 + slow * 3., w.y * 3.6 + up * 2.)), .5, smoothstep(8., 26., far));
+    return smoothstep(.36, .92, slow * .42 + thread * .40 + fine * .26 + .16 * (g - 1.));
 }
+// Falling snow comes in curtains that walk past, leaning with the wind. About 1 in the mean.
+float curtain(vec2 w, float up) { float a = noise2(vec2(w.x - up * .8, w.y) * vec2(.11, .06)), b = noise2(vec2(w.x - up * 1.1, w.y + a * 9.) * vec2(.21, .12) + 40.), c = noise2(vec2(w.x - up * 1.4, w.y + b * 3.) * vec2(.62, .33)); return mix(1., .10 + 3.6 * smoothstep(.42, .76, a * .52 + b * .32 + c * .16), exp(-up / 30.)); }
 void unlit(inout Unlit u, SurfaceInput i) {
-    u.color = vec3(0.); u.alpha = 0.; vec3 from = cameraPosition(), way = -i.view; float end = min(sceneDistance(i.screen), 95.), high = span.x + span.y + 5.;
-    float start = .5; if (from.y > high) { if (way.y > -1e-3) return; start = (high - from.y) / way.y; } else if (way.y > 1e-3) end = min(end, (high - from.y) / way.y); if (way.y > .35 || start >= end) return;
-    const int N = 16; float jump = fract(52.9829189 * fract(dot(floor(i.screen * vec2(1920., 1080.)), vec2(.06711056, .00583715))) + fract(i.time * 7.77)), clear = 1.; float ratio = pow(end / start, 1. / float(N)), at = start;
-    for (int k = 0; k < N; k++) { float next = at * ratio, l = next - at; vec3 p = from + way * (at + l * jump); clear *= exp(-streamAt(p) * span.z * .55 * l); at = next; }
-    float toward = max(dot(way, sunward.xyz), 0.), haze = 1. - smoothstep(60., 95., end) * .6; u.alpha = (1. - clear) * .94;
-    u.color = (skylight.rgb * .92 + sunshine.rgb * (.20 + .75 * pow(toward, 5.) + .8 * pow(toward, 24.))) * u.alpha;
+    vec2 pixel = floor(i.screen / vec2(abs(dFdx(i.screen.x)), abs(dFdy(i.screen.y))));
+    u.color = vec3(0.); u.alpha = 0.; float fog = plot.w; bool storm = fog > 0.; vec3 from = cameraPosition(), way = -i.view; float all = sceneDistance(i.screen), end = min(all, 95.), high = span.x + span.y + 5., start = storm ? .3 : .5;
+    if (!storm) { if (from.y > high) { if (way.y > -1e-3) return; start = (high - from.y) / way.y; } else if (way.y > 1e-3) end = min(end, (high - from.y) / way.y); if (way.y > .35 || start >= end) return; }
+    // Most of the drift hugs the ground, so the steps go to the end of a ray that meets it.
+    float low = mix(.10, .85, span.z * span.z); if (!storm && way.y < -.004 && end < 94.) start = max(start, end - low * 7. / -way.y);
+    const int N = 16; float jump = fract(52.9829189 * fract(dot(pixel, vec2(.06711056, .00583715))) + fract(i.time * 7.77)), clear = 1.; float mild = max(start, end * .04), ratio = pow(end / mild, 1. / float(N)), at = start;
+    float toward = max(dot(way, sunward.xyz), 0.), gold = .20 + .75 * pow(toward, 5.) + .8 * pow(toward, 24.), sun = 1., before = from.y + way.y * at - landAt(from.xz + way.xz * at); vec3 light = vec3(0.), sky = skylight.rgb * mix(.80, 1.02, smoothstep(-.2, .7, way.y));
+    for (int k = 0; k < N; k++) {
+        float next = max(at, mild) * ratio, l = next - at, here = at + l * jump; vec3 p = from + way * here, q = from + way * next; float after = q.y - landAt(q.xz), up = max(mix(before, after, jump), 0.);
+        float g = gustAt(p.xz), tall = low * g; vec2 r = p.xz - gale.xz, w = vec2(dot(r, breeze.xy), dot(r, vec2(-breeze.y, breeze.x)));
+        float near = between(before, after, tall), thick = near < .004 ? 0. : threads(w, g, up, here) * near * g * span.z * .55, veil = storm ? curtain(w, up) : 0.;
+        if (k % 5 == 1) sun = cascadedVisibility(p, vec3(0.), vec3(0.), vec3(0.));
+        // A thick curtain keeps the light from its own heart.
+        float falling = fog * veil * (.35 + .65 * g), lost = 1. - exp(-(thick + falling) * l); vec3 lit = storm ? sky * mix(1.28, .52, clamp(veil * .32, 0., 1.)) : skylight.rgb * .92;
+        light += clear * lost * (lit + sunshine.rgb * gold * sun); clear *= 1. - lost; at = next; before = after;
+    }
+    if (storm && all > end) { float lost = 1. - exp(-fog * min(all - end, 4000.)); light += clear * lost * (sky + sunshine.rgb * gold); clear *= 1. - lost; }
+    float most = storm ? 1. : .94; u.alpha = (1. - clear) * most; u.color = light * most;
 }
