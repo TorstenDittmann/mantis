@@ -58,10 +58,11 @@ void surface(inout Surface s, SurfaceInput i) {
     float number = floor(uv.x / 2.7 + .5), hand = step(0., uv.y);
     float fray = (cloud(vec2(o.y * 1.3, number * 9.)) - .5) * .10 + (noise2(uv * 11.) - .5) * .022, bay = abs(fract(uv.x / 2.7 + .5) - .5) * 2.7 + fray;
     float kept = smoothstep(.16, .42, cloud(vec2(o.y * .55, number * 5.3 + 2.)) + .10 * (d.z - .45) + .12 * (hash21(vec2(number, 4.)) - .3));
-    float arch = smoothstep(.335, .300, bay) * kept * step(.001, soak.w), part = round / (.62 + .25 * hash21(vec2(number, 8.))) + .5 + number * .37;
-    float wedge = abs(fract(part) - .5) * .74, cut = max(smoothstep(.009, .001, wedge + (noise2(uv * 17.) - .5) * .010), .7 * smoothstep(.014, .002, abs(bay - .325))) * arch * smoothstep(.30, .55, cloud(o * 1.7 + 3.));
+    kept *= smoothstep(.30, .56, cloud(o * vec2(2.6, 1.5) + 61.) + .22 * (d.z - .4) + .16 * smoothstep(.6, 2., up));
+    float arch = smoothstep(.340, .270, bay + .05 * (f.z - .5)) * kept * mix(.45, 1., smoothstep(.15, 1.1, up)) * step(.001, soak.w), part = round / (.62 + .25 * hash21(vec2(number, 8.))) + .5 + number * .37;
+    float wedge = abs(fract(part) - .5) * .74, cut = max(smoothstep(.009, .001, wedge + (noise2(uv * 17.) - .5) * .010), .7 * smoothstep(.014, .002, abs(bay - .325)) * step(.8, up)) * arch * smoothstep(.30, .55, cloud(o * 1.7 + 3.));
     vec2 stone_ = vec2(floor(part), number + 31. * hand);
-    vec3 hard = vec3(.112, .116, .106) * (.55 + 1.0 * d.z) * (.62 + .7 * hash21(stone_)) * (.65 + .7 * cloud(o * vec2(2.1, 3.7) + hash21(stone_) * 40.));
+    vec3 hard = vec3(.088, .094, .088) * (.55 + 1.0 * d.z) * (.82 + .3 * hash21(stone_)) * (.65 + .7 * cloud(o * vec2(2.1, 3.7) + hash21(stone_) * 40.));
     // Soot-dark water has run over it from the roof, and rust has bled out of the joints.
     hard *= mix(1., .45, smoothstep(.45, .75, noise2(vec2(uv.x * 7., up * .5 + number)) * smoothstep(.3, 3., up)));
     hard = mix(hard, vec3(.075, .046, .026), .45 * smoothstep(.10, .0, wedge) * smoothstep(.45, .7, cloud(o * 3.1 + 17.)));
@@ -80,8 +81,13 @@ void surface(inout Surface s, SurfaceInput i) {
     color = mix(color, vec3(.21, .215, .20), lime * .35 * (.6 + .6 * f.z));
     rough += lime * .14;
 
+    // Wet slate is nearly black. What one sees of it is what it mirrors, so the light keeps to the edges and the ripples.
+    float shade = dot(color, vec3(.3, .6, .1));
+    color = mix(vec3(shade), color, 1.25) * mix(.40, .66, smoothstep(.03, .16, shade));
+    rough = mix(rough, rough * .72, polish);
+
     // Water. It stands in the hollows of the floor, hangs in beads on the walls, and runs down in threads.
-    float stand = level * soak.x * smoothstep(3.5, -2.5, high - mix(6., 20., smoothstep(.30, .66, cloud(o * .42 + 3.))));
+    float stand = level * soak.x * smoothstep(3.5, -2.5, high - mix(9., 24., smoothstep(.30, .66, cloud(o * .42 + 3.))));
     float thread = smoothstep(.70, .80, noise2(vec2(uv.x * 9. + (cloud(vec2(o.x * 2., up * 1.3)) - .5) * 2.4, up * .22 + 9.))) * (1. - level) * smoothstep(.1, .8, up) * soak.y;
     float skin = clamp(max(thread, soak.y * smoothstep(.42, .66, cloud(o * .7 + 23.)) * .75), 0., 1.) * (1. - level * .5);
     vec2 bead = vec2(0.);

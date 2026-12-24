@@ -103,7 +103,7 @@ internal sealed class Bore(Path path, float from, float to)
         // What the torch lights shines back from everything that is wet.
         if (world.Hero.Lit && _parts.Count > 0 && world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * 26, out var hit))
         {
-            float far = hit.Fraction * 26; sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * .25f, new Vector3(1, .82f, .60f) * (MathF.Min(1, far / 4) * 260 / (12 + far * far)), 16) with { Specular = 1, Scatter = 0 });
+            float far = hit.Fraction * 26; sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * MathF.Min(1.1f, .2f + far * .12f), new Vector3(1, .82f, .60f) * (MathF.Min(1, far / 4) * 640 / (12 + far * far)), 20) with { Specular = 1, Scatter = 0 });
         }
         if (_threads is { } threads) scene.Batches.Add(threads);
         foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = look } }); }
