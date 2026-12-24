@@ -335,7 +335,9 @@ export const compileState = () => ({ started: compiling.started, finished: compi
 // createRenderPipelineAsync before .NET starts, and hands it out when C# asks for the same recipe. The recipe is
 // the key, so an edited shader never matches a stale entry; entries no session uses again are pruned. A changed
 // adapter description, browser version or recipe format discards the whole cache. Records live in IndexedDB.
-const CACHE_FORMAT = 1;
+// The WGSL lies beside the records, one entry per text, because all of it together is megabytes: a page that finds one
+// new shader during play then writes that one.
+const CACHE_FORMAT = 2;
 const cache = {
     enabled: false, store: null, keep: 4, invalidated: null, error: null,
     loaded: 0, pruned: 0, warmed: 0, warmMs: 0, hits: 0, compiled: 0, modulesReused: 0, modulesCompiled: 0,
@@ -345,6 +347,8 @@ const cache = {
     entries: new Map(), modules: new Map(), warm: new Map(),
     // Recipe JSON of warmed pipelines the page asked for, at least once.
     served: new Set(),
+    // Hashes of the WGSL in the database.
+    stored: new Set(),
     key: '', driver: '', dirty: false, saving: null,
 };
 // Shader module -> hash of its WGSL; bind group layout -> entries; pipeline layout -> its groups' entries.
@@ -383,10 +387,24 @@ const databaseRequest = request => new Promise((resolve, reject) => {
 });
 
 const openDatabase = () => {
-    const request = indexedDB.open('mantis-pipelines', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('adapters');
-    return databaseRequest(request);
+    const request = indexedDB.open('mantis-pipelines', CACHE_FORMAT);
+    request.onupgradeneeded = () => {
+        const store = request.result;
+        for (const name of [...store.objectStoreNames]) store.deleteObjectStore(name);
+        store.createObjectStore('adapters');
+        // Keyed by adapter and hash.
+        store.createObjectStore('shaders');
+    };
+    return databaseRequest(request).then(store => {
+        // A page with a newer format in another tab may replace the database. This page then stops recording.
+        store.onversionchange = () => {
+            cache.enabled = false;
+            store.close();
+        };
+        return store;
+    });
 };
+const shadersOf = key => IDBKeyRange.bound([key], [key, []]);
 
 const adapterKey = () => {
     const info = adapter.info ?? {};
@@ -400,7 +418,14 @@ async function openCache(keep, defer) {
     cache.keep = keep;
     try {
         cache.store = await openDatabase();
-        const record = await databaseRequest(cache.store.transaction('adapters').objectStore('adapters').get(cache.key));
+        const read = cache.store.transaction(['adapters', 'shaders']);
+        const [record, names, texts] = await Promise.all([
+            databaseRequest(read.objectStore('adapters').get(cache.key)),
+            databaseRequest(read.objectStore('shaders').getAllKeys(shadersOf(cache.key))),
+            databaseRequest(read.objectStore('shaders').getAll(shadersOf(cache.key))),
+        ]);
+        const stored = new Map(names.map(([, h], i) => [h, texts[i]]));
+        for (const h of stored.keys()) cache.stored.add(h);
         if (record && record.format !== CACHE_FORMAT) cache.invalidated = 'format';
         else if (record && record.driver !== cache.driver) cache.invalidated = 'driver';
         else if (record) {
@@ -408,7 +433,7 @@ async function openCache(keep, defer) {
             cache.loaded = cache.entries.size;
             for (const [key, idle] of cache.entries) {
                 const recipe = JSON.parse(key);
-                const missing = [recipe.vertex.module, recipe.fragment?.module].some(h => h && record.modules[h] === undefined);
+                const missing = [recipe.vertex.module, recipe.fragment?.module].some(h => h && !stored.has(h));
                 if (idle + 1 > keep || missing) {
                     cache.entries.delete(key);
                     cache.pruned++;
@@ -418,9 +443,9 @@ async function openCache(keep, defer) {
                 const recipe = JSON.parse(key);
                 for (const h of [recipe.vertex.module, recipe.fragment?.module])
                     if (h && !cache.modules.has(h)) {
-                        const module = new ShaderSource(record.modules[h]);
+                        const module = new ShaderSource(stored.get(h));
                         recipes.set(module, h);
-                        cache.modules.set(h, { code: record.modules[h], module });
+                        cache.modules.set(h, { code: stored.get(h), module });
                     }
             }
         }
@@ -460,23 +485,37 @@ async function openCache(keep, defer) {
     if (!defer) await warming;
 }
 
-// Write the record when pipelines were recorded or used since the last write. Only one write runs at a time.
+// Write the record and the shaders it does not have yet when pipelines were recorded or used since the last write, and
+// drop shaders that no entry uses. Only one write runs at a time.
 function saveCache() {
     if (!cache.enabled || !cache.dirty || cache.saving) return cache.saving;
     cache.dirty = false;
-    const modules = {};
+    const used = new Set();
     for (const key of cache.entries.keys()) {
         const recipe = JSON.parse(key);
         for (const h of [recipe.vertex.module, recipe.fragment?.module])
-            if (h) modules[h] = cache.modules.get(h).code;
+            if (h) used.add(h);
     }
-    const record = { format: CACHE_FORMAT, driver: cache.driver, entries: [...cache.entries], modules };
-    const transaction = cache.store.transaction('adapters', 'readwrite');
+    const record = { format: CACHE_FORMAT, driver: cache.driver, entries: [...cache.entries] };
+    const transaction = cache.store.transaction(['adapters', 'shaders'], 'readwrite');
     transaction.objectStore('adapters').put(record, cache.key);
+    const shaders = transaction.objectStore('shaders');
+    for (const h of used)
+        if (!cache.stored.has(h)) {
+            shaders.put(cache.modules.get(h).code, [cache.key, h]);
+            cache.stored.add(h);
+        }
+    for (const h of cache.stored)
+        if (!used.has(h)) {
+            shaders.delete([cache.key, h]);
+            cache.stored.delete(h);
+        }
     cache.saving = new Promise(resolve => {
         transaction.oncomplete = resolve;
         transaction.onerror = transaction.onabort = () => {
             cache.error = String(transaction.error?.message ?? 'write failed');
+            // Nothing of it was kept. The next write brings every shader again.
+            cache.stored.clear();
             resolve();
         };
     }).then(() => {
@@ -494,8 +533,9 @@ export async function flushPipelineCache() {
 /** Drop the stored pipeline cache of every adapter, for example to measure a cold start. */
 export async function clearPipelineCache() {
     const store = await openDatabase();
-    const transaction = store.transaction('adapters', 'readwrite');
+    const transaction = store.transaction(['adapters', 'shaders'], 'readwrite');
     transaction.objectStore('adapters').clear();
+    transaction.objectStore('shaders').clear();
     await new Promise(resolve => { transaction.oncomplete = resolve; });
     store.close();
 }
@@ -795,7 +835,7 @@ const imports = {
 };
 
 // Open an adapter and a device on it, or leave both unset when the browser has none.
-async function openDevice() {
+async function connect() {
     const found = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance', ...loss.options });
     if (!found) return false;
     const requiredFeatures = ['texture-compression-bc', 'texture-compression-astc', 'float32-filterable']
@@ -827,7 +867,7 @@ async function recover(info) {
     // A driver that restarts has no adapter for a moment.
     for (let wait = 100; loss.times.length < 3 && !opened && wait <= 6400; wait *= 2) {
         await new Promise(resolve => setTimeout(resolve, wait));
-        try { opened = await openDevice(); }
+        try { opened = await connect(); }
         catch (error) { console.warn('WebGPU: no new device yet:', error.message); }
     }
     errors.length = 0;
@@ -853,7 +893,8 @@ export const restored = () => loss.lost ? new Promise(resolve => loss.restored.p
 export const currentDevice = () => device;
 
 /**
- * Open the adapter and device before .NET starts, then register the imports. Call once per page.
+ * Open the adapter and device before .NET draws, then register the imports. Call once per page. A page may call
+ * openDevice with the same options first, so that the device opens and recorded pipelines compile while it downloads.
  * pipelineCache: false turns the pipeline cache off; { keep: n } prunes entries unused for n page loads (default 4).
  * With the cache on, every pipeline an earlier load recorded is compiled before this returns, unless
  * { defer: true } lets them compile in the background while the page starts.
@@ -861,14 +902,24 @@ export const currentDevice = () => device;
  * compiled() resolves, whenever compileState().held is true. Without it a frame waits for its pipelines.
  * Returns the device, or null when the browser has no WebGPU.
  */
-export async function install(dotnetRuntime, target, { pipelineCache = true, background = false, ...options } = {}) {
-    compiling.background = background;
+export async function install(dotnetRuntime, target, options) {
     runtime = dotnetRuntime;
     canvas = target;
-    loss.options = options;
-    if (await openDevice() && pipelineCache && typeof indexedDB !== 'undefined')
-        await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4, pipelineCache.defer === true);
+    await (opening ?? open(options));
+    opening = null;
     runtime.setModuleImports('mantis-gpu', imports);
+    return device ?? null;
+}
+
+let opening = null;
+/** The first half of install, which needs no runtime. Resolves to the device, or null without WebGPU. */
+export const openDevice = options => opening ??= open(options);
+
+async function open({ pipelineCache = true, background = false, ...options } = {}) {
+    compiling.background = background;
+    loss.options = options;
+    if (await connect() && pipelineCache && typeof indexedDB !== 'undefined')
+        await openCache(Number.isInteger(pipelineCache.keep) ? pipelineCache.keep : 4, pipelineCache.defer === true);
     return device ?? null;
 }
 

@@ -279,6 +279,7 @@ FEATURE(7, NO_PROBES)
 FEATURE(8, NO_TRANSMISSION)
 FEATURE(9, NO_DEBUG_VIEWS)
 FEATURE(10, NO_BAKED_LIGHT)
+FEATURE(13, NO_SMOKE_SHADOWS)
 // These two follow the material instead of the pass.
 FEATURE(11, NO_SCATTER)
 FEATURE(12, NO_FIBER)
@@ -519,7 +520,7 @@ float smokePass(vec4 smokeNear, vec4 smokeFar, float at) {
     return exp(-mix(before, smokeAfter, at - float(k)));
 }
 float smokeSun(vec3 p) {
-    if (smokeMap[3].z < .5) return 1.;
+    if (NO_SMOKE_SHADOWS || smokeMap[3].z < .5) return 1.;
     float at = dot(smokeMap[2], vec4(p, 1.));
     vec2 uv = vec2(dot(smokeMap[0], vec4(p, 1.)), dot(smokeMap[1], vec4(p, 1.)));
     // The outermost texels are empty.
@@ -1731,7 +1732,7 @@ vec4 physicalColor() {
         float seen = 1.;
         if (settings.y > .5) seen = localVisibility(settings.y, spot, source.xyz, toward, sqrt(d2), shadowSpread);
         // A lamp with smoke in its reach keeps more texels too, and the last of the first one names its smoke map.
-        if (lampMore.w > .5) seen *= smokeLamp(i, int(lampMore.w) - 1, world + smokeBall.xyz + smokeBall.w * toward - source.xyz);
+        seen *= NO_SMOKE_SHADOWS || lampMore.w <= .5 ? 1. : smokeLamp(i, int(lampMore.w) - 1, world + smokeBall.xyz + smokeBall.w * toward - source.xyz);
         attenuation *= seen;
         vec3 lampHighlight = vec3(0.);
         if (isArea) {

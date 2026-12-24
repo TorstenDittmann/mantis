@@ -65,6 +65,7 @@ internal static class Hosts
             string entry = platform == "web" ? "index.html" : OperatingSystem.IsWindows() ? executable + ".exe" : executable;
             if (!File.Exists(Path.Combine(source.FullName, entry)))
                 throw new IOException($"Publish produced no {entry}.");
+            if (platform == "web") SizeRuntime(Path.Combine(source.FullName, "_framework"));
             finish?.Invoke(source.FullName);
             var files = source.GetFiles("*", SearchOption.AllDirectories);
             long size = files.Sum(f => f.Length);
@@ -81,6 +82,21 @@ internal static class Hosts
             Directory.Delete(stage, recursive: true);
         }
         return 0;
+    }
+
+    // The boot config names the size of every module, for the page's loading bar, except that of a relinked runtime.
+    // After an ahead-of-time build that one is most of the download.
+    internal static void SizeRuntime(string framework)
+    {
+        string config = Path.Combine(framework, "dotnet.js");
+        if (!File.Exists(config)) return;
+        string text = File.ReadAllText(config), sized = System.Text.RegularExpressions.Regex.Replace(text,
+            @"(""wasmNative"":\s*\[\s*\{)(\s*)(?=""name"":\s*""(?<name>[^""]+)"")", m =>
+            {
+                var module = new FileInfo(Path.Combine(framework, m.Groups["name"].Value));
+                return module.Exists ? $"{m.Groups[1].Value}{m.Groups[2].Value}\"payloadSize\": {module.Length},{m.Groups[2].Value}" : m.Value;
+            });
+        if (sized != text) File.WriteAllText(config, sized);
     }
 
     // AOT relinks the runtime with the compiled game and strips the IL bodies it replaced (the SDK default).

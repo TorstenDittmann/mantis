@@ -1,7 +1,7 @@
 // PHYS-07. Climb Holdfast's collapsing tower on the CPU, then again in the web export.
 // Every tick must have the same state, which holds digests of the climber and of every body.
 // Usage: dotnet run tests/holdfast-smoke.cs [-- --headless | --out DIR]
-// CI post: Climb Holdfast's collapsing tower and match every tick in WebAssembly
+// CI post (Holdfast): Climb Holdfast's collapsing tower and match every tick in WebAssembly
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

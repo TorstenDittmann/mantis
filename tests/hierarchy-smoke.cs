@@ -1,5 +1,5 @@
 // dotnet run tests/hierarchy-smoke.cs
-// CI geometry: Compare hierarchical visibility with full geometry on both backends
+// CI scenes: Compare hierarchical visibility with full geometry on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

@@ -25,6 +25,7 @@ internal enum UnusedFeatures
     Transmission = 1 << 8,
     DebugViews = 1 << 9,
     BakedLight = 1 << 10,
+    SmokeShadows = 1 << 13,
     // These two depend on the material of a draw instead of the pass.
     Scatter = 1 << 11,
     Fiber = 1 << 12
@@ -130,6 +131,8 @@ public partial class GpuHost
         // A start or a cut has nothing to reflect for one frame. The programs of the next frame draw it too.
         if (data[reflections + 13] < .5f && !_awaitsHistory) unused |= UnusedFeatures.ScreenReflections;
         if (data[reflections + 48 + 2] < .5f) unused |= UnusedFeatures.BakedLight;
+        // The setting decides, not the number of puffs, so a first puff needs no other program.
+        if (!_localLights.Smoke.Active) unused |= UnusedFeatures.SmokeShadows;
         // A lamp out of view now can enter it later. The program with lamps also draws a view without them.
         if (_preparing && _anyLocalLights) unused &= ~UnusedFeatures.LocalLights;
         if (_debug == DebugView.None) unused |= UnusedFeatures.DebugViews;
@@ -163,7 +166,7 @@ public partial class GpuHost
         // branches already test the frame uniforms. Only reuse in the richer -> simpler
         // direction and keep the exact binding layout, including the sun's array dimension.
         var disabled = variant.Unused & (UnusedFeatures.Weather | UnusedFeatures.LocalLights | UnusedFeatures.ScreenReflections | UnusedFeatures.ContactShadows |
-            UnusedFeatures.Transmission);
+            UnusedFeatures.Transmission | UnusedFeatures.SmokeShadows);
         for (var subset = disabled; subset != 0; subset = (subset - 1) & disabled)
         {
             var richer = variant with { Unused = variant.Unused & ~subset };
