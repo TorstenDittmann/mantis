@@ -46,6 +46,8 @@ public sealed class NetworkAuthority<TState> where TState : struct
     private readonly Guid[] _peers;
     private readonly NetworkCommand[] _queue;
     private readonly PlayerCommand[] _inputs;
+    private readonly PlayerCommand[]? _carried;
+    private readonly int[] _newest;
     private int _queued, _peak;
     private long _accepted, _wrongPeer, _late, _early, _invalid, _duplicates, _missing, _discarded;
     public int Slots => _peers.Length;
@@ -57,7 +59,11 @@ public sealed class NetworkAuthority<TState> where TState : struct
     public NetworkAuthorityStats Stats => new(_accepted, _wrongPeer, _late, _early, _invalid,
         _duplicates, _missing, _discarded, _queued, _peak, _queue.Length);
 
-    public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32)
+    /// <param name="carryLate">
+    /// Apply button presses, releases and relative look of commands that arrive too late together with the player's next
+    /// command. Without it they are lost. Movement and held buttons of a late command never count.
+    /// </param>
+    public NetworkAuthority(TState initial, int slots, NetworkStep<TState> step, int window = 32, bool carryLate = false)
     {
         NetworkLimits.Check(slots, window);
         _step = step ?? throw new ArgumentNullException(nameof(step));
@@ -66,6 +72,8 @@ public sealed class NetworkAuthority<TState> where TState : struct
         _peers = new Guid[slots];
         _queue = new NetworkCommand[slots * window];
         _inputs = new PlayerCommand[slots];
+        _newest = new int[slots];
+        if (carryLate) _carried = new PlayerCommand[slots];
     }
 
     public NetworkPeer Join(int slot)
@@ -85,6 +93,8 @@ public sealed class NetworkAuthority<TState> where TState : struct
         foreach (ref readonly var entry in entries)
             if (entry.Tick > Tick) { _queued--; _discarded++; }
         entries.Clear();
+        _newest[peer.Slot] = 0;
+        if (_carried != null) _carried[peer.Slot] = default;
         return true;
     }
 
@@ -100,15 +110,37 @@ public sealed class NetworkAuthority<TState> where TState : struct
     public CommandReceipt Submit(NetworkPeer sender, in NetworkCommand command)
     {
         if (!Active(sender) || command.Peer != sender) { _wrongPeer++; return CommandReceipt.WrongPeer; }
-        if (command.Tick <= Tick) { _late++; return CommandReceipt.Late; }
+        if (command.Tick <= Tick)
+        {
+            _late++;
+            // Only a tick that this player never sent before, so that nothing counts twice.
+            if (_carried != null && command.Tick > _newest[sender.Slot] && NetworkCommand.Valid(command.Input))
+            {
+                _newest[sender.Slot] = command.Tick;
+                _carried[sender.Slot] = Once(_carried[sender.Slot], command.Input, default);
+            }
+            return CommandReceipt.Late;
+        }
         if (command.Tick - Tick > Window) { _early++; return CommandReceipt.TooEarly; }
         if (!NetworkCommand.Valid(command.Input)) { _invalid++; return CommandReceipt.Invalid; }
         ref var slot = ref _queue[sender.Slot * Window + command.Tick % Window];
         if (slot.Tick == command.Tick) { _duplicates++; return CommandReceipt.Duplicate; }
         slot = command;
+        _newest[sender.Slot] = Math.Max(_newest[sender.Slot], command.Tick);
         _accepted++;
         _peak = Math.Max(_peak, ++_queued);
         return CommandReceipt.Accepted;
+    }
+
+    // What counts once of both commands, on top of the rest of a third.
+    private static PlayerCommand Once(in PlayerCommand a, in PlayerCommand b, in PlayerCommand rest)
+    {
+        var sum = rest with { Pressed = a.Pressed | b.Pressed, Released = a.Released | b.Released };
+        // An absolute direction replaces every movement before it.
+        if (rest.AbsoluteLook) return sum;
+        double x = (a.AbsoluteLook ? 0 : a.LookX) + (b.AbsoluteLook ? 0 : b.LookX);
+        double y = (a.AbsoluteLook ? 0 : a.LookY) + (b.AbsoluteLook ? 0 : b.LookY);
+        return sum with { LookX = Math.Clamp(x, -Math.Tau, Math.Tau), LookY = Math.Clamp(y, -Math.Tau, Math.Tau) };
     }
 
     /// <summary>First accepted command wins. Missing and disconnected slots are neutral, in fixed slot order.</summary>
@@ -121,7 +153,15 @@ public sealed class NetworkAuthority<TState> where TState : struct
         {
             ref var queued = ref _queue[i * Window + next % Window];
             _inputs[i] = queued.Tick == next ? queued.Input : default;
-            if (queued.Tick == next) consumed++;
+            if (queued.Tick == next)
+            {
+                consumed++;
+                if (_carried != null)
+                {
+                    _inputs[i] = Once(_carried[i], queued.Input, queued.Input);
+                    _carried[i] = default;
+                }
+            }
             else if (_peers[i] != Guid.Empty) missing |= 1UL << i;
         }
         State = _step(State, next, _inputs);

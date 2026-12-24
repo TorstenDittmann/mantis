@@ -67,7 +67,7 @@ The page and the window show the state of the connection. Pausing, rewinding and
 
 A WebSocket runs over TCP, which resends what gets lost. A lost packet therefore never leaves a hole. It delays everything behind it.
 
-- The client sends each input a few ticks before the authority needs it. The authority reports how much time was left, and the client moves closer or further ahead to match. Inputs that arrive too late are dropped, and other players see that player let go for a moment.
+- The client sends each input a few ticks before the authority needs it. The authority reports how much time was left, and the client moves closer or further ahead to match. When an input arrives too late, its movement and held buttons are dropped, and other players see that player let go for a moment. Its button presses, releases and mouse movement still count, a few ticks later.
 - The authority sends the whole state 20 times per second. A slow player gets fewer states, never a growing queue.
 - After a broken connection the client tries again up to eight times with growing pauses and returns to its slot with the same ticket. A wrong ticket or another build is final.
 - A browser stops ticking a page in the background. After `FrameMs` the authority frees its slot, and the page joins again when it is back in front.
