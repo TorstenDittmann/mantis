@@ -5,13 +5,13 @@ namespace MantisProject;
 
 /// <summary>
 /// The regular cave mouths in the walls of the pass, square ones and round ones, with the ramparts and cubes that somebody built around them.
-/// The wind that comes out of them carries snow, and it pipes when the plane goes by.
+/// The wind that comes out of them carries snow. When they pipe is the business of whoever makes the wind.
 /// </summary>
 /// <param name="origin">The point of the range that is the origin of the chapter.</param>
 internal sealed class Mouths(Vector3 origin) : Place
 {
     private const int Shapes = 6; private const float Course = 3.3f, Long = 6.4f;
-    private Mesh[]? _meshes; private Instance[][] _all = []; private readonly HashSet<int> _piped = [];
+    private Mesh[]? _meshes; private Instance[][] _all = [];
     /// <summary>The middle of each mouth in the coordinates of the chapter, and the way out of it.</summary>
     public (Vector3 At, Vector3 Out, float Wide)[] All { get => field ??= [.. Plan().Select(p => (p.At - origin + new Vector3(0, 13 * p.Size, 0), p.Out, 15 * p.Size))]; }
 
@@ -88,17 +88,12 @@ internal sealed class Mouths(Vector3 origin) : Place
         return ([.. v], [.. o]);
     }
 
-    public override void Lay(World world, Level level) => _piped.Clear();
+    public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world) { Raise(); yield return 1; }
     private void Raise()
     {
         var look = Megalopolis.Wall(origin); _meshes = [.. Enumerable.Range(0, Shapes).AsParallel().AsOrdered().Select(Build).ToArray().Select(m => new Mesh(m.Vertices, m.Order) { Shading = look })]; var plan = Plan();
         _all = [.. Enumerable.Range(0, Shapes).Select(s => plan.Where(p => p.Shape == s).Select(p => new Instance(Matrix4x4.CreateScale(p.Size) * Matrix4x4.CreateRotationY(MathF.Atan2(p.Out.X, p.Out.Z)) * Matrix4x4.CreateTranslation(p.At - origin), Vector4.One)).ToArray())];
-    }
-    public override void Tick(World world)
-    {
-        // Each of them has its own note, and one hears it when one is before it.
-        var feet = world.Hero.Feet; for (int i = 0; i < All.Length; i++) { var to = All[i].At - feet; if (Vector3.Dot(to, to) < 420 * 420 && MathF.Abs(to.Z) < 60 && _piped.Add(i) && i % 2 == 0) world.Say("piping", All[i].At, All[i].Out, 1.6f, "mouth"); }
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
