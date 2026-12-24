@@ -1,0 +1,111 @@
+using System.Numerics;
+using Mantis.Core;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// A stretch of a polished tunnel in full detail, along a <see cref="Path"/>: slate as smooth as a sill that ten thousand sleeves have rubbed, wet, with
+/// what is left of the masons' blocks in it. It follows the shape of <see cref="Burrows"/> to within three centimetres, which has the solids.
+/// Texture coordinates are metres along the tunnel and around it from the middle of the floor.
+/// </summary>
+internal sealed class Bore(Path path, float from, float to)
+{
+    private const float Half = Burrows.Half, Round = 1.25f, Side = 2 * (Half - Round), Turn = MathF.PI / 2 * Round, Around = 4 * (Side + Turn);
+    /// <summary>The way around is stretched a little to this length, so that the pictures meet at the roof.</summary>
+    private const float Whole = 16;
+    private readonly List<(Batch Batch, Vector3 Low, Vector3 High)> _parts = [];
+
+    /// <summary>Whether a point of the plain rock is hidden behind this.</summary>
+    public bool Covers(Vector3 p) { var (s, _) = path.Near(p); var off = p - path.At(s); return s > from + .5f && s < to - .5f && MathF.Abs(Vector3.Dot(off, path.Right(s))) < Half + .3f && off.Y is > -.3f and < Half * 2 + .3f; }
+
+    // A point of the outline, by metres around from the middle of the floor: to the side and up, and the way out of the rock.
+    private static (Vector2 At, Vector2 In) Rim(float w)
+    {
+        float sign = w < 0 ? -1 : 1; w = MathF.Abs(w); float x, y, nx, ny;
+        if (w < Side / 2) (x, y, nx, ny) = (w, 0, 0, 1);
+        else if ((w -= Side / 2) < Turn) { var (s, c) = MathF.SinCos(w / Round); (x, y, nx, ny) = (Side / 2 + Round * s, Round - Round * c, -s, c); }
+        else if ((w -= Turn) < Side) (x, y, nx, ny) = (Half, Round + w, -1, 0);
+        else if ((w -= Side) < Turn) { var (s, c) = MathF.SinCos(w / Round); (x, y, nx, ny) = (Side / 2 + Round * c, Round + Side + Round * s, -c, -s); }
+        else (x, y, nx, ny) = (MathF.Max(0, Side / 2 - (w - Turn)), Half * 2, 0, -1);
+        return (new(x * sign, y), new(nx * sign, ny));
+    }
+
+    // Long shallow swellings, as a river leaves them in its bed. The floor has less of them.
+    private static float Swell(float s, float w)
+    {
+        // Meets itself in the middle of the roof.
+        var (sin, cos) = MathF.SinCos(w / Around * MathF.Tau); var ring = new Vector3(sin * 2.6f, cos * 2.6f, 0); float low = SeededNoise.Fractal(ring + new Vector3(0, 0, s * .30f), 2, 501), mid = SeededNoise.Fractal(ring * 2.4f + new Vector3(0, 0, s * .75f), 2, 502), floor = MathF.Abs(w) < Side / 2 ? .45f : 1; return (low * .030f + mid * .018f) * floor - .004f + Rib(s, w);
+    }
+    /// <summary>Metres from one arch of harder stone to the next.</summary>
+    public const float Bay = 2.7f;
+    // The masons set an arch in every bay. It was a foot high once. What is left is a soft ridge, gone in places.
+    private static float Rib(float s, float w)
+    {
+        float number = MathF.Round(s / Bay), off = MathF.Abs(s - number * Bay) + SeededNoise.Fractal(new Vector2(w * .8f, number * 7), 2, 503) * .035f; if (off > .5f) return 0; float edge = Math.Clamp((.30f - off) / .13f, 0, 1); edge = edge * edge * (3 - 2 * edge);
+        float left = Math.Clamp(.80f + SeededNoise.Fractal(new Vector2(w * .42f, number * 3.3f), 2, 504) * 1.3f, .12f, 1), floor = Math.Clamp((MathF.Abs(w) - Side / 2) / Turn, .06f, 1); return edge * left * floor * .068f;
+    }
+    private Vector3 Point(float s, float w) { var (at, into) = Rim(w); float swell = Swell(s, w) * MathF.Min(1, MathF.Min(s - from, to - s) / 1.5f); at += into * swell; return path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y; }
+
+    public IEnumerable<float> Load()
+    {
+        const float Step = .08f; int rows = (int)MathF.Ceiling((to - from) / Step), columns = (int)MathF.Ceiling(Around / Step); const int Piece = 30; var look = Material();
+        for (int start = 0; start < rows; start += Piece)
+        {
+            int count = Math.Min(Piece, rows - start) + 1; var points = new Vertex[count * (columns + 1)]; var order = new List<uint>(); var (low, high) = (new Vector3(1e9f), new Vector3(-1e9f));
+            for (int r = 0; r < count; r++)
+            {
+                float s = from + (start + r) * (to - from) / rows; float base_ = path.At(s).Y;
+                for (int c = 0; c <= columns; c++)
+                {
+                    float w = (c / (float)columns - .5f) * Around; const float E = .02f; var p = Point(s, w); var along = Point(s + E, w) - Point(s - E, w); var side = Point(s, MathF.Min(w + E, Around / 2)) - Point(s, MathF.Max(w - E, -Around / 2)); var n = Vector3.Normalize(Vector3.Cross(side, along)); if (Vector3.Dot(n, path.At(s) + new Vector3(0, Half, 0) - p) < 0) n = -n;
+                    float up = p.Y - base_, corner = 1 - MathF.Min(1, MathF.Abs(MathF.Abs(w) - (Side * 1.5f + Turn * 1.5f)) / 1.1f), foot = 1 - MathF.Min(1, MathF.Abs(MathF.Abs(w) - (Side * .5f + Turn * .5f)) / .7f); float shelter = MathF.Max(corner, foot * .45f); (low, high) = (Vector3.Min(low, p), Vector3.Max(high, p));
+                    points[r * (columns + 1) + c] = new(p, n, new(1 - corner * .35f, Math.Clamp(up / 5, 0, 1), shelter, 1), new(s, w * Whole / Around));
+                    if (r + 1 < count && c < columns) { uint a = (uint)(r * (columns + 1) + c), b = a + 1, d = a + (uint)columns + 1; order.AddRange([a, b, d + 1, a, d + 1, d]); }
+                }
+                if (r % 6 == 5) yield return (start + r) / (float)rows;
+            }
+            // The tunnel is seen from inside.
+            var (i, j, k) = (points[order[0]], points[order[1]], points[order[2]]); if (Vector3.Dot(Vector3.Cross(j.Position - i.Position, k.Position - i.Position), i.Normal) < 0) for (int t = 0; t < order.Count; t += 3) (order[t + 1], order[t + 2]) = (order[t + 2], order[t + 1]);
+            _parts.Add((new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "bore", StaticTransforms = true }, low, high)); yield return (start + count) / (float)rows;
+        }
+        Hang();
+    }
+
+    // Slime hangs from the roof in threads, most of them where an arch gives it an edge to hang from.
+    private Batch? _threads;
+    private void Hang()
+    {
+        var random = new Mason(733); var all = new List<Instance>();
+        for (int i = 0; i < (int)((to - from) * 14); i++)
+        {
+            float s = from + random.Next() * (to - from), w = (random.Next() - .5f) * 6.4f + Around / 2; if (random.Next() < .72f) s = MathF.Round(s / Bay) * Bay + random.Next(.12f, .34f) * (random.Next() < .5f ? -1 : 1); if (s < from + 1 || s > to - 1) continue; if (w > Around / 2) w -= Around;
+            if (SeededNoise.Fractal(new Vector2(s * .8f, w * .5f), 2, 505) < -.12f) continue; float long_ = .05f + .75f * MathF.Pow(random.Next(), 5), thick = .012f + .014f * random.Next(); var p = Point(s, w) + new Vector3(0, .008f, 0); all.Add(new(Matrix4x4.CreateScale(thick, long_, thick) * Matrix4x4.CreateRotationY(random.Next() * 6) * Matrix4x4.CreateTranslation(p), new(.9f + .2f * random.Next(), 1, 1, 1)));
+        }
+        // From the root down: wide, thin, and a drop at the end. The unit is one long.
+        (float Y, float R)[] shape = [(.02f, 2.1f), (-.02f, 1.25f), (-.07f, .74f), (-.17f, .42f), (-.36f, .26f), (-.62f, .18f), (-.84f, .17f), (-.93f, .27f), (-.97f, .42f), (-.99f, .34f), (-1, 0)]; const int Sides = 9; var points = new List<Vertex>(); var order = new List<uint>();
+        for (int r = 0; r < shape.Length; r++) for (int k = 0; k <= Sides; k++) { var (sin, cos) = MathF.SinCos(k * MathF.Tau / Sides); points.Add(new(new(sin * shape[r].R, shape[r].Y, cos * shape[r].R), Vector3.Normalize(new Vector3(sin, r < 3 ? -.7f : r > 8 ? -.9f : 0, cos)), Vector4.One, new(k / (float)Sides, r / 10f))); if (r + 1 < shape.Length && k < Sides) { uint a = (uint)(r * (Sides + 1) + k), b = a + (uint)Sides + 1; order.AddRange([a, b, a + 1, a + 1, b, b + 1]); } }
+        _threads = new(new Mesh([.. points], [.. order]) { Material = new PbrMaterial(new(.075f, .085f, .055f, 1), 0, .05f) { Translucency = new(.07f, .08f, .045f) } }, [.. all]) { Id = "slime-threads", Passes = RenderPass.Color, StaticTransforms = true };
+    }
+
+    /// <summary>The slate of the tunnels. Set "dots" and "trail" as in <see cref="Burrows"/>.</summary>
+    public static ShaderMaterial Material()
+    {
+        var scene = Stock.Of("deep").Scene("deep_bore"); SurfaceMaps Of(string name) => scene.Primitives.First(p => p.MaterialName == name).Mesh.Maps!; TextureMap Sharp(TextureMap map) => map with { Anisotropy = 8 };
+        return Stock.Of("deep").Surface("deep_bore_slate").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f), new MaterialState { Blend = MaterialBlend.Opaque, Cull = MaterialCull.Back })
+            .With("stone", Sharp(Of("bore").BaseColor!)).With("stonedata", Sharp(Of("bore").MetallicRoughness!)).With("worn", Sharp(Of("borewear").MetallicRoughness!)).With("fine", Sharp(Of("borefine").MetallicRoughness!));
+    }
+
+    public void Draw(Scene scene, World world, in Sight sight, Vector4 dots, Vector4 trail)
+    {
+        // The walls cast no shadow on each other: the lamp is where the eyes are, and on stone this smooth its shadows would only be specks.
+        if (_parts.Count > 0) scene.Reflections ??= new ScreenReflections(1, 9, 0, .5f, .42f);
+        // What the torch lights shines back from everything that is wet.
+        if (world.Hero.Lit && _parts.Count > 0 && world.Level.Rigid.CastRay(sight.Eye, sight.Eye + sight.Forward * 26, out var hit))
+        {
+            float far = hit.Fraction * 26; sight.Lights.Add(LocalLight.Point(hit.Point + hit.Normal * .25f, new Vector3(1, .82f, .60f) * (MathF.Min(1, far / 4) * 260 / (12 + far * far)), 16) with { Specular = 1, Scatter = 0 });
+        }
+        if (_threads is { } threads) scene.Batches.Add(threads);
+        foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = look } }); }
+    }
+}

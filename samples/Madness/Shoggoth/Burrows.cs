@@ -162,12 +162,15 @@ internal sealed class Burrows : Place
     // ---- The picture
 
     private readonly List<(Batch Batch, Vector3 Middle)> _parts = [];
+    /// <summary>The first stretch of the way down in full detail, by Deep.</summary>
+    private readonly Bore _bore = new(Down, 3.2f, 38);
     private static readonly PbrMaterial Rock = new(new(.085f, .088f, .09f, 1), 0, .34f);
     public override IEnumerable<float> Load(World world)
     {
         // Pieces of twelve metres, so that what lies behind the next bend is left out.
         var rock = Carve(); var pieces = new Dictionary<(int, int), List<int>>();
-        for (int i = 0; i < rock.Order.Count; i += 3) { var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
+        foreach (float part in _bore.Load()) yield return part * .5f;
+        for (int i = 0; i < rock.Order.Count; i += 3) { if (_bore.Covers(rock.Points[rock.Order[i]]) && _bore.Covers(rock.Points[rock.Order[i + 1]]) && _bore.Covers(rock.Points[rock.Order[i + 2]])) continue; var p = rock.Points[rock.Order[i]]; var key = ((int)MathF.Floor(p.X / 12), (int)MathF.Floor(p.Z / 12)); if (!pieces.TryGetValue(key, out var list)) pieces[key] = list = []; list.Add(i); }
         int done = 0;
         foreach (var list in pieces.Values)
         {
@@ -182,6 +185,7 @@ internal sealed class Burrows : Place
     }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
+        var it = world.Find<Shoggoth>("it"); _bore.Draw(scene, world, sight, default, it != null ? new Vector4(it.Feet + new Vector3(0, 2, 0), 1) : default);
         foreach (var (batch, middle) in _parts) { var to = middle - sight.Eye; float far = to.Length(); if (far < 14 || far < 60 && Vector3.Dot(to, sight.Forward) > -2) scene.Batches.Add(batch); }
     }
 }
