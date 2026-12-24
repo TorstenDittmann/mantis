@@ -47,7 +47,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
     public override void Tick(World w)
     {
         if (_lead != null) Lead(w, _lead, _ahead); _each?.Invoke(w);
-        for (int i = 0; i < w.Beings.Count; i++) if (w.Beings[i] is Shoggoth it) { if (it.Caught(w)) w.Lose("caught"); else if (_down > 0 && it.Foe && Exact.Length(it.Feet - Danforth(w).Feet) < 2.6f) w.Lose("danforth"); }
+        for (int i = 0; i < w.Beings.Count; i++) if (w.Beings[i] is Shoggoth it) { if (it.Caught(w)) Chase.Of(w).Take(w, it); else if (_down > 0 && it.Foe && Exact.Length(it.Feet - Danforth(w).Feet) < 2.6f) w.Lose("danforth"); }
     }
     private static Tekelili Me(World w) => (Tekelili)w.Chapter;
     /// <summary>The one that hunts them: the same as in the beat before, or a new one after a fall.</summary>
@@ -68,7 +68,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         var wall = Down.At(Dead + 4) + Down.Right(Dead + 4) * 2.1f + new Vector3(0, 1.5f, 0); ((Burrows)w.Level.Places.First(p => p is Burrows)).Dots = new(wall, 1.7f); w.Level.Add(new("dots", wall, "Hold the light to the wall") { Hold = .7f, Reach = 3 }); w.Speak(Lines13.Slime); w.Aim("What is on the wall?", handle: "dots"); yield return w.Done("dots"); yield return w.Hush();
         // It answers him.
         var it = It(w, Down.At(Down.Length - 2), North); it.Go(2.2f, Chase.Along(Down, Down.Length - 2, Dead, 3)); w.Say("piping", it.Feet, default, 2, "it"); w.Blow(w.Air with { Mist = .5f }, 5); w.Speak(Lines13.Voice); w.Play("shoggoth", 1);
-        he.Stop().Act("frozen"); w.Level.Add(new("friend", he.Head, "Take his arm") { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Get him away from here", handle: "friend"); yield return () => { if (Exact.Length(it.Feet - w.Hero.Feet) < 5) w.Lose("caught"); return w.Done("friend")(); };
+        he.Stop().Act("frozen"); w.Level.Add(new("friend", he.Head, "Take his arm") { Hold = .35f, Grip = "pull", Reach = 3 }); w.Aim("Get him away from here", handle: "friend"); yield return () => { if (Exact.Length(it.Feet - w.Hero.Feet) < 5) Chase.Of(w).Take(w, it); return w.Done("friend")(); };
     }
 
     private static IEnumerable<Func<bool>> Run(World w)
@@ -78,7 +78,7 @@ internal sealed class Tekelili() : Chapter(13, "chase", "Tekeli-li", "Below the 
         // Something comes down the way back, too. There is a hole in the wall.
         var other = (Shoggoth)w.Bring(new Shoggoth("other", Down.At(12), 0)); other.Go(4.6f, Chase.Along(Down, 12, Side - 7, 2)); w.Say("piping", other.Feet, default, 2, "other"); (me._lead, me._ahead) = (Round, 5); w.Aim("Not back! Through the hole", Round.At(Round.Length - 5), way: [Round.At(1), .. Chase.Along(Round, 2, Round.Length - 6)]);
         (float At, string Kind)[] arms = [(24, "low"), (39, "high"), (54, "left"), (74, "right"), (86, "low"), (92, "high"), (106, "left"), (112, "right"), (128, "high"), (134, "low")]; foreach (var (at, kind) in arms) Chase.Bar(w, Round, at, kind);
-        yield return () => { if (Exact.Length(other.Feet - w.Hero.Feet) < 3) w.Lose("caught"); return Round.Near(w.Hero.Feet) is { S: > 14, Off: < 3 }; }; w.Beings.Remove(other);
+        yield return () => { if (Exact.Length(other.Feet - w.Hero.Feet) < 3) Chase.Of(w).Take(w, other); return Round.Near(w.Hero.Feet) is { S: > 14, Off: < 3 }; }; w.Beings.Remove(other);
         yield return () => Round.Near(w.Hero.Feet).S > 60; me.Trip(w);
         // From here on the arms wait longer before they show themselves.
         yield return () => Round.Near(w.Hero.Feet).S > 82; Chase.Of(w).Early = 7.2f; w.Say("piping", it.Feet, default, 2, "it"); yield return w.Near(Round.At(Round.Length - 6), 3);
