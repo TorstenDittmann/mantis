@@ -24,7 +24,7 @@ vec2 flakes(vec2 cm, float snow, float clock) {
 }
 void surface(inout Surface s, SurfaceInput i) {
     vec2 uv = i.uv, cm = uv * vec2(12.5, 18.75); float kind = floor(leaf.x / 1000.), seed = mod(leaf.x, 1000.); // 0 is a page of the book. Loose sheets: 1 squared, 2 ruled, 3 plain
-    vec4 ink = texture(marks, uv); float snow = floor(leaf.y) * .1, wet = fract(leaf.y); vec4 lay = vec4(lies.xyz, sqrt(max(0., 1. - dot(lies.xyz, lies.xyz))));
+    vec4 ink = texture(marks, uv); float snow = floor(mod(leaf.y, 100.)) * .1, wet = fract(leaf.y); vec4 lay = vec4(lies.xyz, sqrt(max(0., 1. - dot(lies.xyz, lies.xyz))));
     // Paper: fibres, a warm middle, brown edges, a few spots of age.
     float tooth = noise2(cm * 62.) * .6 + noise2(cm * 145. + 3.) * .4, grain = fibres(cm * 9. + seed);
     vec3 paper = mix(vec3(.63, .535, .385), vec3(.72, .635, .48), noise2(cm * .35 + seed * 3.) * .6 + grain * .4);
@@ -55,6 +55,8 @@ void surface(inout Surface s, SurfaceInput i) {
     // Frost that grows in from the corners.
     float ice = 0.; if (leaf.z > 0.) { float reach = min(edge.x, edge.y) + 1.8 * noise2(cm * .8 + seed) + .5 * noise2(cm * 5.) + .25 * noise2(cm * 17.); ice = smoothstep(leaf.z * 3.4, leaf.z * 3.4 - .9, reach); paper = mix(paper, vec3(.80, .85, .90), ice * (.35 + .5 * noise2(cm * 55.))); }
     vec2 fallen = vec2(0.); if (snow > 0.) { fallen = flakes(cm, snow, lies.w); paper *= 1. - .16 * fallen.y; paper = mix(paper, vec3(.86, .90, .95), fallen.x * .9); }
+    // A thumb in a mitten lies on the outer margin, and presses a hollow of shade into it.
+    if (leaf.y >= 100.) { vec2 d = vec2(leaf.w > .5 ? cm.x : 12.5 - cm.x, cm.y) - vec2(-1., 15.1), to = vec2(2.5, -.25); float far = length(d - to * clamp(dot(d, to) / dot(to, to), 0., 1.)); paper *= 1. - .62 * smoothstep(2.5, 1.2, far) - .16 * smoothstep(4.2, 1.6, far); }
     // The pencil lies on the page. No shadow map is fine enough for the dark line where it touches, and for the soft shadow beside it.
     if (written.w > 0.)
     {
