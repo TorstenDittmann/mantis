@@ -27,6 +27,6 @@ dotnet run tests/expedition-smoke.cs -- --headless
 dotnet run tests/expedition-smoke.cs
 ```
 
-Passed on Linux x64 with Lavapipe and Chromium's SwiftShader. The browser has the same state as the desktop at both compared ticks, except that cloth in the wind drifts by a few centimeters because the browser rounds the animation's sines differently. The pictures differ by 1.04/255 on the ridge and 0.74/255 in the close-up on average.
+Passed on Linux x64 with Lavapipe and Chromium's SwiftShader. The browser has the same state as the desktop at both compared ticks, except that cloth in the wind drifts by a few centimeters because the browser rounds the animation's sines differently. The pictures differ by 1.78/255 on the ridge and 1.07/255 in the close-up on average.
 
 Open: frame times on real hardware with the [route check](../../tools/routes/expedition.json), and a review of the look.

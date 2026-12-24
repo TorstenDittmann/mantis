@@ -29,6 +29,8 @@ internal sealed class View
     private readonly (ClothMesh Cut, Mesh Mesh)[] _cloths;
     private readonly (ClothMesh Cut, Mesh Mesh) _flag;
     private readonly Mesh _hair, _hairFar, _line;
+    private readonly (string Name, Mesh[] Levels, List<Instance> Places, float Radius)[] _outcrops;
+    private readonly (Mesh Mesh, Vector3 Low, Vector3 High)[] _land;
     private readonly Mesh _print, _puff, _flakes;
     private readonly Matrix4x4 _headAtRest;
     private readonly Hud _hud = new();
@@ -64,9 +66,9 @@ internal sealed class View
             return (levels, levels[3].Vertices.Min(v => v.Position.X), levels[3].Vertices.Max(v => v.Position.X));
         })];
         // Outcrops: the largest boulders, set deep into the ground.
-        Mesh crag = Rock("crag-0", loose), slab = Rock("slab-0", loose);
-        var size = Extent(crag);
-        var flat = Extent(slab);
+        Mesh[] crag = [.. Enumerable.Range(0, 3).Select(i => Rock($"crag-{i}", loose))], slab = [.. Enumerable.Range(0, 3).Select(i => Rock($"slab-{i}", loose))];
+        var size = Extent(crag[0]);
+        var flat = Extent(slab[0]);
         var crags = new List<Instance>();
         var slabs = new List<Instance>();
         foreach (var (x, z, wide, high, turn) in ((float, float, float, float, float)[])
@@ -78,10 +80,17 @@ internal sealed class View
             [(-3.5f, 2.9f, 1.5f, .8f, .4f), (4.2f, 3.2f, 1.7f, .7f, 2.1f), (-7.5f, 11, 2.2f, 1.2f, 3.3f), (7.6f, 16, 2.4f, 1.1f, 5), (-8.2f, 28, 2.6f, 1.3f, 1.2f), (6.9f, 35, 2, 1.1f, 4.1f), (-6.6f, 46, 2, 1, 2.9f), (7.4f, 5, 2.2f, 1.2f, 1.1f),
              (5.0f, -2.6f, 1.6f, 1.2f, 2.6f), (-5.5f, -5, 1.6f, .8f, .8f), (8, -8.5f, 2.2f, 1, 3.9f), (-6.9f, -14, 2.4f, 1, 2.2f), (7.9f, -24, 2.2f, 1, 5.5f), (-2.6f, -30, 1.8f, .8f, .2f)])
             slabs.Add(new(CreateScale(wide / flat.X) * CreateScale(1, Math.Clamp(high / flat.Y / (wide / flat.X), .8f, 1.3f), 1) * CreateRotationX(.2f * Sin(turn * 5)) * CreateRotationY(turn) * CreateTranslation(x, Peak.Height(x, z) - .12f * high, z), Vector4.One));
-        _still.Add(new(crag, [.. crags]) { Id = "crags" });
-        _still.Add(new(slab, [.. slabs]) { Id = "slabs" });
-        foreach (var part in Range.Build(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f)).With("strata", Scenes.Ground("strata"))))
-            _still.Add(new(part, [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "land" });
+        _outcrops = [("crags", crag, crags, size.Length() / 2), ("slabs", slab, slabs, flat.Length() / 2)];
+        // Their coarsest mesh is fine enough for a shadow, and one level below the finest for the shadows of the cliff.
+        _still.Add(new(crag[2], [.. crags]) { Passes = RenderPass.Shadow, Id = "crags' shadows" });
+        _still.Add(new(slab[2], [.. slabs]) { Passes = RenderPass.Shadow, Id = "slabs' shadows" });
+        foreach (var (levels, _, _) in _walls) _still.Add(new(levels[1], [new(CreateTranslation(0, Peak.Rock, 0), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "wall's shadow" });
+        _land = [.. Range.Build(assets.Surface("land").CreateMaterial(new PbrMaterial(Vector4.One, 0, .95f)).With("strata", Scenes.Ground("strata"))).Select(part =>
+        {
+            Vector3 low = new(float.MaxValue), high = new(float.MinValue);
+            foreach (var v in part.Vertices) (low, high) = (Vector3.Min(low, v.Position), Vector3.Max(high, v.Position));
+            return (part, low, high);
+        })];
         _still.Add(new(Sea(assets.Surface("cloud").CreateMaterial(new PbrMaterial(Vector4.One, 0, 1) { Scatter = new(.5f, .5f, .5f), ScatterDepth = 2 })), [new(CreateTranslation(0, Peak.Clouds, 0), Vector4.One)]) { Passes = RenderPass.Color, Id = "clouds" });
         _still.Add(Cairn(Rock("slab-1", bare)));
 
@@ -153,6 +162,18 @@ internal sealed class View
         _scene.Lighting = new(Lighting.DirectionalShadow(camera.Eye, sky.LightDirection, 60), new(camera.Eye, seconds), new(sky.LightDirection, 1), default, new(Haze(1), .000055f));
         _scene.HazeAway = Haze(-1);
 
+        // Whether any corner of a box may be in the picture: not all of them are outside of the same side.
+        bool Seen(Vector3 low, Vector3 high)
+        {
+            int all = 31;
+            for (int i = 0; i < 8 && all != 0; i++)
+            {
+                var p = Vector4.Transform(new Vector3((i & 1) == 0 ? low.X : high.X, (i & 2) == 0 ? low.Y : high.Y, (i & 4) == 0 ? low.Z : high.Z), _scene.ViewProjection);
+                all &= (p.X < -p.W ? 1 : 0) | (p.X > p.W ? 2 : 0) | (p.Y < -p.W ? 4 : 0) | (p.Y > p.W ? 8 : 0) | (p.W < 0 ? 16 : 0);
+            }
+            return all == 0;
+        }
+
         // The air takes the color of the sky above the horizon, on the side of the sun and across from it.
         Vector3 Haze(float side)
         {
@@ -182,7 +203,21 @@ internal sealed class View
         {
             var eye = camera.Eye - new Vector3(0, Peak.Rock, 0);
             float near = Vector3.Distance(eye, new(Math.Clamp(eye.X, from, to), Math.Clamp(eye.Y, 0, 10), Wall.Body(Math.Clamp((from + to) / 2, -10, 10), 5)));
-            _scene.Batches.Add(new(levels[near < 6 ? 0 : near < 16 ? 1 : near < 40 ? 2 : 3], [new(CreateTranslation(0, Peak.Rock, 0), Vector4.One)]) { Id = "wall" });
+            if (Seen(new(from - .3f, Peak.Rock - 4, -4), new(to + .3f, Peak.Rock + 12, 3)))
+                _scene.Batches.Add(new(levels[near < 6 ? 0 : near < 16 ? 1 : near < 40 ? 2 : 3], [new(CreateTranslation(0, Peak.Rock, 0), Vector4.One)]) { Passes = RenderPass.Color, Id = "wall" });
+        }
+        foreach (var (part, low, high) in _land)
+            if (Seen(low, high)) _scene.Batches.Add(new(part, [new(Identity, Vector4.One)]) { Passes = RenderPass.Color, Id = "land" });
+        foreach (var (name, levels, places, radius) in _outcrops)
+        {
+            var near = new List<Instance>[] { [], [], [] };
+            foreach (var place in places)
+            {
+                var at = place.Model.Translation;
+                float wide = radius * 1.3f * new Vector3(place.Model.M11, place.Model.M12, place.Model.M13).Length(), far = Vector3.Distance(camera.Eye, at) - wide;
+                if (Seen(at - new Vector3(wide), at + new Vector3(wide))) near[far < 5 ? 0 : far < 22 ? 1 : 2].Add(place);
+            }
+            for (int i = 0; i < 3; i++) if (near[i].Count > 0) _scene.Batches.Add(new(levels[i], [.. near[i]]) { Passes = RenderPass.Color, Id = name });
         }
         _globals["sunward"] = new(sky.SunDirection, 0);
         _scene.Batches.AddRange(_still);
@@ -394,7 +429,7 @@ internal sealed class View
 
     private static Mesh Sea(ShaderMaterial shading)
     {
-        const int Turns = 768, Rings = 420;
+        const int Turns = 576, Rings = 300;
         var points = new Vector3[(Turns + 1) * Rings];
         for (int j = 0; j < Rings; j++)
             for (int i = 0; i <= Turns; i++)
