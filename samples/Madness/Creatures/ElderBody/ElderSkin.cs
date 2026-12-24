@@ -15,15 +15,17 @@ internal static class ElderSkin
     private static Vector4 Paint(float tissue, float open, float thin = 0, float worn = 0) => new(tissue, Math.Clamp(open, 0, 1), thin, worn);
 
     /// <summary>One amount of detail. 1 is for a body that you stand next to.</summary>
-    public static SkinnedModel Build(ShaderMaterial flesh, ShaderMaterial hair, float detail)
+    public static SkinnedModel Build(ShaderMaterial flesh, ShaderMaterial hair, float detail) => Sip.Whole(Steps(flesh, hair, detail));
+    /// <summary>The same, a little at a time. The last step is the model.</summary>
+    public static IEnumerable<SkinnedModel?> Steps(ShaderMaterial flesh, ShaderMaterial hair, float detail)
     {
         int N(int n, int least = 3) => Math.Max(least, (int)Round(n * detail));
-        var body = new ElderFlesh(); Barrel(body, N(260, 40), N(170, 24)); Neck1(body, N(250, 25), N(20, 4)); Bulb(body, N(120, 20), N(40, 8)); Head(body, N(150, 30), N(44, 10)); for (int s = 0; s < Sides; s++) { EyeOf(body, s, N(20, 6), N(12, 4)); MouthOf(body, s, N(14, 5), N(16, 4)); LegOf(body, s, N(26, 7), N(52, 10)); }
+        var body = new ElderFlesh(); Barrel(body, N(260, 40), N(170, 24)); yield return null; Neck1(body, N(250, 25), N(20, 4)); yield return null; Bulb(body, N(120, 20), N(40, 8)); yield return null; Head(body, N(150, 30), N(44, 10)); yield return null; for (int s = 0; s < Sides; s++) { EyeOf(body, s, N(20, 6), N(12, 4)); MouthOf(body, s, N(14, 5), N(16, 4)); LegOf(body, s, N(26, 7), N(52, 10)); }
         var parts = new List<SkinPart> { body.Part("body", flesh, Bind) };
-        for (int s = 0; s < Sides; s++) { var arm = new ElderFlesh(); ArmOf(arm, s, detail); parts.Add(arm.Part($"arm{s}", flesh, Bind)); }
-        var sails = new ElderFlesh(); for (int s = 0; s < Sides; s++) Sails(sails, s, N(9, 2), N(44, 6), N(8, 4)); parts.Add(sails.Part("wings", flesh, Bind));
-        if (detail > .3f) { var fur = new ElderFlesh(); Wires(fur, detail); parts.Add(fur.Part("cilia", hair, Bind)); }
-        return new([.. parts], Rest, []);
+        for (int s = 0; s < Sides; s++) { var arm = new ElderFlesh(); ArmOf(arm, s, detail); yield return null; parts.Add(arm.Part($"arm{s}", flesh, Bind)); yield return null; }
+        var sails = new ElderFlesh(); for (int s = 0; s < Sides; s++) { Sails(sails, s, N(9, 2), N(44, 6), N(8, 4)); yield return null; } parts.Add(sails.Part("wings", flesh, Bind)); yield return null;
+        if (detail > .3f) { var fur = new ElderFlesh(); Wires(fur, detail); yield return null; parts.Add(fur.Part("cilia", hair, Bind)); }
+        yield return new([.. parts], Rest, []);
     }
     /// <summary>The bones of the bind pose.</summary>
     public static readonly Bone[] Rest = [.. Enumerable.Range(0, Bones).Select(i => { Matrix4x4.Decompose(Bind(i), out _, out var turn, out var at); return new Bone($"b{i}", -1, at, turn, Vector3.One); })];
