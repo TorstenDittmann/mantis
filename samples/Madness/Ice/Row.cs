@@ -41,6 +41,7 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
             _held = use ? _held + 1 : Math.Max(0, _held - 2); Share = handle.Hold > 0 ? Math.Min(1, _held / (handle.Hold * 60)) : use ? 1 : 0; if (use && _held % 24 == 1) world.Say("haul", handle.At, Vector3.UnitY, Share, "hero"); if (Share >= 1) { handle.Used = true; (_held, Share) = (0, 0); world.Say("use", handle.At, who: handle.Id, what: handle.Grip); handle.Use?.Invoke(world); }
         }
         else { (_held, Share) = (0, 0); if ((command.Pressed & PlayerButtons.Interact) != 0 && Hooked > 50) Hook(world); }
+        _hands.Tick(world, boat, Hooked, _held > 0 && Reach is { } man ? man.At : null);
         if (boat.Full >= 1) world.Lose("sunk");
     }
 
@@ -68,5 +69,6 @@ internal sealed class Row(Whaleboat boat, Sea sea) : Role
         else if (MathF.Abs(boat.Speed) < .15f && world.Tick % 160 > 100) pull = -1;
         if (ship) hold |= PlayerButtons.Jump; if (world.Goal?.Text.Contains("hard", StringComparison.OrdinalIgnoreCase) == true && boat.Wind > .1f) hold |= PlayerButtons.Sprint; return Walk.Toward(world, look) with { MoveY = Math.Round(pull, 3), MoveX = Math.Round(steer, 3), Held = hold, Pressed = press };
     }
-    public override void Draw(Scene scene, World world, in Sight sight) { }
+    public override void Draw(Scene scene, World world, in Sight sight) => _hands.Draw(scene, world, sight);
+    private readonly Boatman _hands = new();
 }

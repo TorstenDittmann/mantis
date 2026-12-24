@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 const float X0 = -32000, Z0 = -33000, Foot = .3048f, Sea = 12000 * Foot, Peaks = 34600 * Foot - Sea, Plateau = 20000 * Foot - Sea, GapY = 23570 * Foot - Sea, GapX = 2400, GapZ = -21000;
 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 // The glacier that leads up to the pass and down on the other side: X, Z, the height of its bed and how wide it is to each side. Flight circles in its valley.
-(float X, float Z, float Y, float Wide)[] way = [(200, -4500, 150, 500), (500, -7500, 560, 800), (900, -10000, 1250, 950), (1500, -13500, 1900, 950), (2050, -17000, 2420, 850), (2330, -20200, GapY - 185, 520), (GapX, GapZ, GapY - 160, 430), (2450, -21700, GapY - 200, 470), (2550, -23000, 2860, 800), (2750, -25500, Plateau + 160, 1100), (3000, -28700, Plateau + 62, 1400), (3250, -30600, Plateau + 8, 1500)];
+(float X, float Z, float Y, float Wide)[] way = [(200, -4500, 150, 500), (500, -7500, 560, 800), (900, -10000, 1250, 950), (1500, -13500, 1900, 950), (2050, -17000, 2420, 850), (2330, -20200, GapY - 185, 520), (GapX, GapZ, GapY - 160, 430), (2450, -21650, GapY - 195, 470), (2520, -22700, Plateau + 520, 620), (2700, -23900, Plateau + 170, 950), (3000, -25200, Plateau + 62, 1250), (3150, -26700, Plateau + 3, 1500)];
 
 float[] high = []; int w = 0, d = 0; float cell = 0;
 foreach (var (size, rounds) in new[] { (160f, 420), (80f, 70), (40f, 22) })
@@ -32,7 +32,9 @@ Parallel.For(0, d, j =>
         float bed = 260 + 60 * Rough(x / 9000, z / 9000, 2, 40), tilt = h + x * .03f + 220 * Rough(x / 4200, z / 4200, 3, 41), at = tilt / bed, step = MathF.Floor(at), part = at - step; float hard = .28f * Smooth(500, 1500, h - floor);
         h += ((step + Smooth(.18f, .82f, part)) * bed - tilt) * hard;
         // The trough of the glacier through the pass.
-        var (away, bedY, half, left) = Trough(x, z); float wide = MathF.Max(0, away - half - 120 * Rough(x / 1500, z / 1500, 3, 42)) / 520, wallY = bedY + 9 * Rough(x / 300, z / 300, 3, 43) + 900 * wide * wide; h = SoftLeast(h, wallY, 90);
+        var (away, bedY, half, left) = Trough(x, z); float wide = MathF.Max(0, away - half - 120 * Rough(x / 1500, z / 1500, 3, 42)) / 520, wallY = bedY + 9 * Rough(x / 300, z / 300, 3, 43) + 900 * wide * wide; h = SoftLeast(h, wallY, 90); h = float.Lerp(h, MathF.Max(h, bedY + 9 * Rough(x / 300, z / 300, 3, 43)), Smooth(half + 260, half - 60, away));
+        // Nothing beside the pass is lower than the pass.
+        h = MathF.Max(h, float.Lerp(h, bedY + MathF.Max(0, away - half) * .4f + 60 * Rough(x / 240, z / 240, 4, 46), Smooth(1900, 700, MathF.Abs(z - GapZ - 100)) * Smooth(3200, 1800, away)));
         // The left wall of the pass is a sheer cliff.
         if (left) { float near = Smooth(1900, 1100, MathF.Abs(z - GapZ)) * Smooth(1700, 1000, away); h = float.Lerp(h, MathF.Max(h, bedY - 250 + (1050 + 500 * Rough(x / 500, z / 500, 4, 44)) * Smooth(545 + 60 * Rough(x / 260, z / 260, 3, 45), 660, away)), near); }
         high[j * w + i] = h;
@@ -49,11 +51,11 @@ Console.WriteLine($"{new FileInfo(to).Length / 1024} KB in City/range.bin, {stop
 if (args.Length > 0) { using var picture = File.Create(args[0]); picture.Write(System.Text.Encoding.ASCII.GetBytes($"P5 {w} {d} 255\n")); for (int j = 0; j < d; j++) for (int i = 0; i < w; i++) { int l = Math.Max(0, i - 1), u = Math.Max(0, j - 1); float sx = (high[j * w + i] - high[j * w + l]) / cell, sz = (high[j * w + i] - high[u * w + i]) / cell; picture.WriteByte((byte)Math.Clamp(255 * (.15f + .75f * (.5f * sx + .5f * sz + .7f) / MathF.Sqrt(1 + sx * sx + sz * sz)), 0, 255)); } }
 
 // The land without mountains: a plain that rises from the camp, and the plateau behind.
-float Floor(float x, float z) => float.Lerp(520 * Smooth(-1800, -11000, z), Plateau, Smooth(-17000, -27500, z));
+float Floor(float x, float z) => float.Lerp(520 * Smooth(-1800, -11000, z), Plateau, Smooth(-15000, -24000, z));
 // How much the land rises: a wall of massifs, with lower saddles between them.
 float Wall(float x, float z)
 {
-    float bend = 1500 * Rough(x / 11000, .5f, 3, 11), middle = GapZ + 1500 + bend * Smooth(2500, 7000, MathF.Abs(x - GapX)), across = (z - middle) / (z > middle ? 9500 : 6400);
+    float bend = 1500 * Rough(x / 11000, .5f, 3, 11), middle = GapZ + 1500 + bend * Smooth(2500, 7000, MathF.Abs(x - GapX)), across = (z - middle) / (z > middle ? 9500 : 4600);
     float ridge = MathF.Max(0, 1 - across * across); float massif = .85f + .8f * Rough(x / 6500, z / 9000, 3, 12);
     // Two mountains guard the pass like pylons, and it is the lowest place far and wide.
     float a = (x - GapX + 3300) / 2300, b = (x - GapX - 3500) / 2500, side = MathF.Exp(-a * a) + MathF.Exp(-b * b), gap = (x - GapX) / 1700; float deep = (z + 20000) / 6500;

@@ -3,7 +3,7 @@ using Mantis.Rendering;
 namespace MantisProject;
 
 /// <summary>Where the notebook lies: how much of the light is the lamp's and how much the day's, and what weather has done to the paper. All from 0 to 1.</summary>
-internal readonly record struct Mood(float Lamp, float Day, float Damp, float Frost);
+internal readonly record struct Mood(float Lamp, float Day, float Damp, float Frost, float Snow = 0);
 
 /// <summary>What stands on the pages of the notebook. A name such as "text:4" or "draw:4" is a page, and it is written when somebody opens it.</summary>
 internal sealed class Pages

@@ -238,6 +238,7 @@ internal static class ArmLook
                 if (name == "torch") { var m = Matrix4x4.CreateFromQuaternion(side.Turn); m.Translation = side.At; DrawTorch(scene, TorchAt * m * at, 1, 0, false); }
             }, .40f);
         }
+        Show.Add("lantern", (scene, tick) => Lantern.Draw(scene, new(0, .36f, 0), 1, .5f, near: false), .40f);
         Mitts[]? pair = null; Show.Add("wheel", (scene, tick) =>
         {
             pair ??= [new(true), new(false), new(false, new(.45f, .62f, .80f))]; var bar = Bar(.015f, .62f);

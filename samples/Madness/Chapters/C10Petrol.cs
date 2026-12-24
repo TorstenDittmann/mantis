@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Petrol() : Chapter(10, "petrol", "Petrol", "Inside the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -16, Mist = .1f };
-    public override string[] Packs => ["deep", "c10"];
+    public override string[] Packs => ["deep", "carvings", "c10"];
 
     // The round tower is 200 feet wide and open to the sky. Its ramp winds up 60 feet to the ice.
     public static readonly Vector3 Tower = new(-26, 0, -110); public const float Round = 30.5f;

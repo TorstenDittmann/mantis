@@ -17,7 +17,7 @@ internal static class Stock
     /// <summary>Begin to load what a chapter needs, and forget the rest. Returns whether all of it is there.</summary>
     public static bool Fetch(string[] groups, bool wait)
     {
-        foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) Core.Unload(old);
+        foreach (string old in Core.LoadedGroups.ToArray()) if (!groups.Contains(old)) { Core.Unload(old); Relief.Forget(); }
         bool ready = true; foreach (string group in groups) if (Core.Groups.Contains(group)) { var load = Core.LoadGroup(group); if (wait) load.Wait(); ready &= load.IsCompleted; }
         return ready;
     }
