@@ -117,16 +117,23 @@ internal sealed class WhiteSouth() : Chapter(1, "south", "The White South", "Ros
     {
         foreach (var (who, x, z) in (ReadOnlySpan<(string, float, float)>)[("lake", -4.5f, -34), ("gedney", -11, -34), ("pabodie", 2.5f, -47)]) if (w.Find<Person>(who) is { } man) { man.Put(w.Level.On(x, z), MathF.PI); man.Act("stand"); }
         var at = new Vector3(-10.5f, 0, -20); w.Speak(Lines01.Landing); w.Say("crack", at, Vector3.UnitY, 1.6f, "shelf"); w.Be(new Haul(_cargo, _sea)); _cargo.Drifts = true; w.Speak(Lines01.Shelf); w.Aim("Save the loads from the ice", at);
-        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0;
+        var fish = Swim(w, "orca-1", new(-12, -3, 8)); int start = w.Tick, strikes = 0, passed = 0; float lane = 0;
         yield return () =>
         {
             float t = (w.Tick - start) / 60f; bool any = false; foreach (var load in _cargo.Loads) any |= load.Now is not (Cargo.State.Saved or Cargo.State.Sunk);
             // Gedney runs along the edge to be where the player is, Lake stays.
             if (w.Find<Person>("gedney") is { } man && w.Tick % 20 == 0) { var to = w.Level.On(Math.Clamp(w.Hero.Feet.X, -17, -7), -33); if (MathF.Abs(to.X - man.Feet.X) > 1) man.Go(3.4f, to); else man.Face(() => w.Hero.Eye); }
-            if (strikes < 2 && t > 34 + strikes * 22) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(strikes == 1 ? Lines01.Orcas : Lines01.Floe); w.Play("danger", .7f); fish.Strike(aim); } }
+            int out_ = _cargo.Loads.Count(l => l.Now is Cargo.State.Ice or Cargo.State.Hands or Cargo.State.Air);
+            if (strikes < 1 && passed == 0 && t > 26) { strikes++; Floe? aim = null; foreach (var load in _cargo.Loads) if (load is { Now: Cargo.State.Ice, On: { Gone: false } on } && on.At.Z > -23 && (aim == null || on.At.Z > aim.At.Z)) aim = on; if (aim != null) { w.Speak(Lines01.Orcas); w.Play("danger", .7f); fish.Strike(aim); } }
+            // Then the orca goes, and the water between the floes turns dark from one side to the other, for as long as it takes. Nobody says a word.
+            if (passed == 0 && (t > 42 || t > 14 && out_ < 4) && _sea.Under(w.Hero.Feet) != null) { passed = w.Tick; lane = Math.Clamp(w.Hero.Feet.Z + 2.9f, -17, 4); fish.Leave(); w.Play("", 0); }
+            if (passed > 0)
+            {
+                float gone = (w.Tick - passed) / 60f; if (gone > 3 && gone < 27) { float x = -46 + (gone - 3) * 3.4f; var middle = new Vector3(x, 0, lane + .8f * MathF.Sin(x * .12f)); _sea.Bulk = .24f; _sea.Below = (middle with { Y = MathF.Max(-1.05f, South.Height(x, middle.Z) + .8f) }, Vector3.UnitX); if (w.Tick % 7 == 0) _sea.Water.Ripples!.Splash(new(x + 17 - 40 * ((w.Tick * 37 % 100) / 100f), middle.Z), 1.5f, .07f); } else _sea.Below = null;
+            }
             return !any || t > 130;
         };
-        fish.Leave(); w.Play("", 0); int kept = _cargo.Loads.Count(l => l.Now == Cargo.State.Saved); if (kept == _cargo.Loads.Count) w.Know("load.all"); w.Be(new Walk()); w.Speak(kept > 3 ? Lines01.Kept : Lines01.Sunk); if (w.Find<Person>("gedney") is { } g) g.Go(3.4f, w.Level.On(3, -54)); w.Aim("Go to the sledge", Sled); yield return w.Near(Sled, 3);
+        fish.Leave(); _sea.Below = null; _sea.Bulk = 1; w.Play("", 0); int kept = _cargo.Loads.Count(l => l.Now == Cargo.State.Saved); if (kept == _cargo.Loads.Count) w.Know("load.all"); w.Be(new Walk()); w.Speak(kept > 3 ? Lines01.Kept : Lines01.Sunk); if (w.Find<Person>("gedney") is { } g) g.Go(3.4f, w.Level.On(3, -54)); w.Aim("Go to the sledge", Sled); yield return w.Near(Sled, 3);
     }
 
     // ---- Up through the barrier

@@ -24,6 +24,7 @@ public sealed class ProjectGame : CommandGame, IProfileGame
     private readonly World _world = new();
     private readonly Journey _journey;
     private readonly Soundscape _sound;
+    private readonly Motors _motors = new();
     private readonly CameraDirector _camera = new(CameraRig.FirstPerson(), new(Vector3.Zero));
     internal World World => _world;
     internal Journey Journey => _journey;
@@ -39,10 +40,12 @@ public sealed class ProjectGame : CommandGame, IProfileGame
         _sound.Tick(_world, _journey, _camera.Pose.Eye);
         for (int i = 0; i < _world.Cues.Count; i++) Emit(new(_world.Cues[i].Name, i.ToString(), _world.Cues[i].Who));
         for (int i = 0; i < _sound.Now.Count; i++) Emit(new("sound", i.ToString()));
+        _motors.Tick(_world); if (_motors.Now != null) Emit(new("shake", "pad"));
     }
 
     public override AudioListener Listener => new(_camera.Pose.Eye, Vector3.Normalize(Vector3.Cross(_camera.Pose.Target - _camera.Pose.Eye, Vector3.UnitY)));
     public override SpatialSound? SpatialSoundFor(GameEvent item) => item.Kind == "sound" && int.TryParse(item.ObjectId, out int i) && i < _sound.Now.Count ? _sound.Now[i] : null;
+    public override Rumble? RumbleFor(GameEvent item) => item.Kind == "shake" ? _motors.Now : null;
     public override void Loops(AudioLoops loops) => _sound.Loops(_world, loops);
 
     private static double Q(float v) => Math.Round(v, 3);

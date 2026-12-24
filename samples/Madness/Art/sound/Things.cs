@@ -117,7 +117,7 @@ static class Things
     private static void Body(Book book)
     {
         // The arm of the Old Ones is no gun: it shakes what holds a thing together. A note that is drawn tight, a push that the chest feels, and nothing that burns.
-        book.Takes("disturb", 5, (k, d) => Rows(1.6, (Pipes.Play(Pipes.Jar.Read(), 42.4, 1.2, t => 38 + 26 * Exp(-t * 9)).Even().Swell(.004, .8), 1, 0), (Pipes.Play(T(498468, .75, .9), 65.4, .9, t => 86 - 30 * t + d.Unit()).Even().Swell(.003, .6), .35, 0), (T(258195, 0, 1).Low(170).Even(), .9, .01), (T(422512, .05, .3).Speed(.5).Even(), .5, .02)).Drive(1.2), -11, 5);
+        book.Takes("disturb", 5, (k, d) => Rows(1.6, (Pipes.Play(Pipes.Jar.Read(), 42.4, 1.2, t => 38 + 26 * Exp(-t * 9)).Even().Swell(.004, .8), 1, 0), (Pipes.Play(T(498468, .75, .9), 65.4, .9, t => 86 - 30 * t + d.Unit()).Even().Swell(.003, .6), .35, 0), (T(258195, 0, 1).Low(170).Even(), .9, .01), (T(422512, .05, .3).Speed(.5).Even(), .5, .02)).Shape(t => Exp(-Max(0, t - .1) * 3.4)).Drive(1.2), -11, 5);
         book.Takes("static", 6, (k, d) => T(583364, 1 + 1.3 * k, 1.1).High(300).Low(3400).Swell(.01, .1), -24);
         // The heart is felt more than heard, so it has a click for small speakers.
         book.Takes("heart", 4, (k, d) => Rows(.7, (T(540985, 0, .32).Speed(d.Between(.85, .92)).Low(220).Even(), 1, 0), (T(540985, .33, .3).Speed(d.Between(.88, .95)).Low(190).Even(), .7, .30), (T(483985, 0, .2).Speed(.7).Band(420, 1).Even(), .12, 0)), -22);

@@ -46,7 +46,7 @@ internal sealed class Menus(World world, Journey journey, Notebook book, Pages p
         return new(_left, "Settings",
         [
             Amount("Music", Set.Music, v => Set.Music = v), Amount("Voices", Set.Voices, v => Set.Voices = v), Amount("Sounds", Set.Effects, v => Set.Effects = v), Switch("Subtitles", Set.Subtitles, v => Set.Subtitles = v), Amount("Brightness", Set.Bright, v => Set.Bright = v),
-            Choice("Picture", Set.Detail, ["plain", "fine", "finest"], v => Set.Detail = v), Amount("Turning", Set.Turning / 2, v => Set.Turning = Math.Max(.1f, v * 2)), Switch("Up is down", Set.Upside, v => Set.Upside = v),
+            Choice("Picture", Set.Detail, ["plain", "fine", "finest"], v => Set.Detail = v), Amount("Turning", Set.Turning / 2, v => Set.Turning = Math.Max(.1f, v * 2)), Switch("Up is down", Set.Upside, v => Set.Upside = v), Amount("Width of view", (Set.Field - .9f) / .5f, v => Set.Field = .9f + .5f * v), Amount("Unsteady view", Set.Shake, v => Set.Shake = v), Amount("Gamepad shakes", Set.Rumble, v => Set.Rumble = v),
             Choice("The fight", Set.Hard, ["mild", "hard", "merciless"], v => Set.Hard = v), .. (Pick[])(OperatingSystem.IsBrowser() ? [] : [Switch("Whole screen", Set.Full, v => Set.Full = v)]), new("Back", Back),
         ]);
     }
