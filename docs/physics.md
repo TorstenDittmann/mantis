@@ -121,6 +121,8 @@ world.Overlap(RigidShape.Sphere(4), blast, near, filter: new() { Static = false 
 - `Overlap` lists the bodies that a shape reaches into, and `Overlaps` says whether there is one. Touching is not overlapping: shapes count once they are `RigidWorld.LinearSlop` (0.005) deep.
 - A `RigidFilter` picks what a query sees: `Static`, `Kinematic`, `Dynamic` and `Triggers`, the `Layers`, and one body to leave out with `Except`. Triggers are left out unless you ask for them. Write `new() { … }`, because `default(RigidFilter)` sees nothing.
 
+[Gauntlet](../samples/Gauntlet) builds plates, lasers and blades from these queries, triggers and joints.
+
 Hits come nearest first, and bodies at the same distance come in the order of their ids. Lists of overlaps are in the order of the ids. The search structure never affects the answer, so every machine gives the same results in the same order. Queries see the current poses, change nothing and do not wake anything. `hit.Shape` is the index of the shape in its body.
 
 In a world of 4,000 boxes, a ray through the whole scene takes about 5 µs on a shared cloud vCPU, a capsule cast 26 µs and a sphere overlap less than 1 µs.

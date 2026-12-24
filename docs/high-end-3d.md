@@ -107,9 +107,11 @@ Issues: [`ENV-01`](https://github.com/TorstenDittmann/mantis/issues/280) · [`LA
 
 #### Atmosphere and weather
 
-Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286)
+Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SKY-01`](https://github.com/TorstenDittmann/mantis/issues/285) · [`SKY-02`](https://github.com/TorstenDittmann/mantis/issues/286) · [`SKY-03`](https://github.com/TorstenDittmann/mantis/issues/544)
 
 [Day and night](day-night.md) covers ENV-02. Its [yard test](../tests/daynight-smoke.cs) seeks between dawn, noon, dusk and night and compares sky, light, exposure and shadow direction with the CPU model.
+
+[Clouds](atmosphere.md#clouds) with depth cover SKY-03. They follow the day, the wind and the storms of the weather timeline, and their shadows match them. The [cloud test](../tests/clouds-smoke.cs) checks noon, sunset and a storm on the desktop and in the browser.
 
 #### Water
 
@@ -158,6 +160,10 @@ Use [Pelagic](../samples/Pelagic) as the small CPU skinning reference. [Drillyar
 [Crosstown](../samples/Crosstown) is the reference for [street traffic](traffic.md). 84 cars and 190 people share a town with signals and crossings, and a car brakes for the courier who steps onto the road.
 
 [Haymaker](../samples/Haymaker) is the reference for [shake, hit stop, slow motion, easing and random numbers](game-feel.md). One sword cut is shown plain and then with every effect.
+
+[Nightcap](../samples/Nightcap) is the reference for [dialogue, subtitles and translations](dialogue.md). An innkeeper talks in English, German or Japanese, and the player changes the language in the middle of a line.
+
+[Switchback](../samples/Switchback) is the reference for [rewind, instant replays, ghosts and photo mode](rewind.md). In a stunt race the player goes back after a missed jump, watches it again from the trackside and races the best run so far.
 
 [Halves](../samples/Halves) is the reference for [cutting solids](cutting.md). One blade slices fruit, statues and pillars, and the score compares the volumes on both sides.
 

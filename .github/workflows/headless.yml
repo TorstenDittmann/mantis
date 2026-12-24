@@ -96,6 +96,8 @@ jobs:
         run: dotnet run tests/drillyard-smoke.cs
       - name: Match a puppet's lips to its words and seek into them
         run: dotnet run tests/footlight-smoke.cs
+      - name: Talk to an innkeeper in three languages and compare the state
+        run: dotnet run tests/nightcap-smoke.cs
       - name: Check foot and hand contacts on stairs, rubble and a ladder
         run: dotnet run tests/scramble-smoke.cs
       - name: Fall down stairs, interrupt the recovery and check who touches the world

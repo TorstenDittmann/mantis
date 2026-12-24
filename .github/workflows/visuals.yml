@@ -305,6 +305,9 @@ jobs:
       - name: Seek between dawn, noon, dusk and night and compare sky, light, exposure and shadows on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/daynight-smoke.cs
+      - name: Draw clouds at noon, at sunset and in a storm, and compare their shadows with the view from the sun on both backends
+        if: matrix.shard == 'weather'
+        run: dotnet run tests/clouds-smoke.cs
       - name: Compare a beach at low and high tide, a river, the view under water and floating bodies at several frame rates on Vulkan and WebGL
         if: matrix.shard == 'weather'
         run: dotnet run tests/water-smoke.cs
@@ -395,6 +398,9 @@ jobs:
       - name: Drive Overland at several frame rates and in WebAssembly
         if: matrix.shard == 'motion'
         run: dotnet run tests/overland-smoke.cs
+      - name: Cross Gauntlet's lasers and blades and match every tick in WebAssembly
+        if: matrix.shard == 'motion'
+        run: dotnet run tests/gauntlet-smoke.cs
       - name: Cross Crosstown's traffic on foot and match every tick in WebAssembly
         if: matrix.shard == 'post'
         run: dotnet run tests/crosstown-smoke.cs
