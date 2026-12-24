@@ -1,0 +1,91 @@
+using System.Collections.Concurrent;
+using System.Numerics;
+using Mantis.Rendering;
+
+namespace MantisProject;
+
+/// <summary>
+/// The mountains and the plateau of <see cref="Range"/> as a picture, from any place and height, with 30 kilometres in view. Add it to the places of a chapter
+/// that sees them, and "land" to its <see cref="Chapter.Packs"/>. It builds no solids. A chapter that is played on foot lays its own ground with
+/// <see cref="Level.Land"/> from the same heights and says where, so that the coarser land sinks away below it.
+/// </summary>
+/// <param name="origin">The point of the range that is the origin of the chapter.</param>
+/// <param name="walked">The ground that the chapter draws by itself, as least X, least Z, most X and most Z in coordinates of the chapter.</param>
+/// <param name="wide">Let the mountains cast shadows on each other over kilometres. For flights: everything close by gets softer shadows.</param>
+internal sealed class Mountains(Vector3 origin = default, Vector4? walked = null, bool wide = false) : Place
+{
+    // Squares of 64 by 64 cells. The finest have cells of five metres, and each next size covers twice as much.
+    private const int Side = 64, Levels = 7; private const float Finest = 5, Reach = 230;
+    private sealed class Square { public required Vector3 Low, High; public required Mesh Mesh; public Batch[] Batch = []; }
+    private readonly ConcurrentDictionary<(int, int, int), Task<Square>> _squares = new(); private ShaderMaterial? _look; private readonly List<(int L, int I, int J)> _shown = []; private Batch[]? _casters;
+    private static readonly uint[] Order = [.. Enumerable.Range(0, Side * Side).SelectMany(n => { uint a = (uint)(n / Side * (Side + 1) + n % Side), b = a + 1, c = a + Side + 1, d = c + 1; return (n % Side + n / Side) % 2 == 0 ? new[] { a, c, b, b, c, d } : [a, c, d, a, d, b]; })];
+
+    private float High(float x, float z)
+    {
+        float high = Range.Height(x, z) - origin.Y; if (walked is not { } w) return high; x -= origin.X; z -= origin.Z;
+        float inside = MathF.Min(MathF.Min(x - w.X, w.Z - x), MathF.Min(z - w.Y, w.W - z)); return high - 12 * Range.Smooth(4, 30, inside);
+    }
+
+    private Square Build(int level, int i, int j)
+    {
+        float cell = Finest * (1 << level), size = cell * Side, x0 = i * size, z0 = j * size; const int W = Side + 5; var high = new float[W * W]; for (int b = 0; b < W; b++) for (int a = 0; a < W; a++) high[b * W + a] = High(x0 + (a - 2) * cell, z0 + (b - 2) * cell);
+        float H(int a, int b) => high[(b + 2) * W + a + 2]; var vertices = new Vertex[(Side + 1) * (Side + 1)]; var (low, most) = (float.MaxValue, float.MinValue);
+        for (int b = 0, n = 0; b <= Side; b++) for (int a = 0; a <= Side; a++, n++)
+        {
+            float h = H(a, b); var normal = Vector3.Normalize(new Vector3(H(a - 1, b) - H(a + 1, b), 2 * cell, H(a, b - 1) - H(a, b + 1)));
+            // The surface of the next coarser square at this point, with its diagonals.
+            int p = a & ~1, q = b & ~1; float coarse = (a & 1, b & 1) switch { (0, 0) => h, (1, 0) => (H(p, q) + H(p + 2, q)) / 2, (0, 1) => (H(p, q) + H(p, q + 2)) / 2, _ => (i * Side + p + j * Side + q) / 2 % 2 == 0 ? (H(p, q + 2) + H(p + 2, q)) / 2 : (H(p, q) + H(p + 2, q + 2)) / 2 };
+            Vector3 Wider(int c, int d) => Vector3.Normalize(new Vector3(H(c - 2, d) - H(c + 2, d), 4 * cell, H(c, d - 2) - H(c, d + 2))); var next = (a & 1, b & 1) switch { (0, 0) => Wider(p, q), (1, 0) => Wider(p, q) + Wider(Math.Min(p + 2, Side), q), (0, 1) => Wider(p, q) + Wider(p, Math.Min(q + 2, Side)), _ => Wider(p, q) + Wider(Math.Min(p + 2, Side), Math.Min(q + 2, Side)) }; next = Vector3.Normalize(next);
+            var light = RangeLight.At(x0 + a * cell, z0 + b * cell); vertices[n] = new(new(a * cell, h, b * cell), normal, new(coarse, next.X, next.Z, light.X), light); low = MathF.Min(low, MathF.Min(h, coarse)); most = MathF.Max(most, MathF.Max(h, coarse));
+        }
+        var corner = new Vector3(x0 - origin.X, 0, z0 - origin.Z); var mesh = new Mesh(vertices, Order) { Shading = _look };
+        var (min, max) = (corner + new Vector3(0, low, 0), corner + new Vector3(size, most, size)); return new() { Low = min, High = max, Mesh = mesh, Batch = [new(mesh, [new(Matrix4x4.CreateTranslation(corner), new(cell, level == Levels - 1 ? 0 : 1, 0, 0))]) { Passes = RenderPass.Color, Id = "land", Bounds = new(min, max) }] };
+    }
+    private Task<Square> Get(int l, int i, int j, bool now) => _squares.GetOrAdd((l, i, j), k => { if (!now) return Task.Run(() => Build(k.Item1, k.Item2, k.Item3)); var task = new Task<Square>(() => Build(k.Item1, k.Item2, k.Item3)); task.RunSynchronously(); return task; });
+
+    // Choose the squares for an eye. A square splits when all four quarters are there, or now if the picture must be complete.
+    private void Choose(Vector3 eye, bool now, Scene? scene)
+    {
+        _shown.Clear(); float size = Finest * (1 << Levels - 1) * Side; int x = (int)MathF.Floor((eye.X + origin.X) / size), z = (int)MathF.Floor((eye.Z + origin.Z) / size);
+        var want = new List<(int, int, int)>(); for (int j = z - 4; j <= z + 4; j++) for (int i = x - 4; i <= x + 4; i++) want.Add((Levels - 1, i, j));
+        while (want.Count > 0)
+        {
+            if (now) Parallel.ForEach(want.Where(k => !_squares.ContainsKey(k)).ToArray(), k => Get(k.Item1, k.Item2, k.Item3, true)); var next = new List<(int, int, int)>();
+            foreach (var (l, i, j) in want)
+            {
+                var task = Get(l, i, j, now); if (!task.IsCompletedSuccessfully) { if (l == Levels - 1 || now) task.Wait(); else continue; } var square = task.Result; if (scene != null && !Geometry.Visible(square.Low, square.High, scene.ViewProjection)) continue;
+                if (l > 0 && Vector3.Distance(Vector3.Clamp(eye, square.Low, square.High), eye) < Reach * Finest * (1 << l - 1))
+                {
+                    bool there = true; for (int c = 0; c < 4; c++) there &= now || Get(l - 1, i * 2 + (c & 1), j * 2 + (c >> 1), false).IsCompletedSuccessfully;
+                    if (there) { for (int c = 0; c < 4; c++) next.Add((l - 1, i * 2 + (c & 1), j * 2 + (c >> 1))); continue; }
+                }
+                _shown.Add((l, i, j));
+            }
+            want = next;
+        }
+    }
+
+    private void Prepare() => _look ??= Stock.Of("land").Surface("land_range").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("cdhome", new Vector4(origin, Range.Snowline)).With("cdspan", new Vector4(Reach * 10, 0, 0, 0)).With("cdcliff", Stone.Map("cliff")).With("cdsnow", Stone.Map("snow"));
+
+    public override void Lay(World world, Level level) { if (walked == null) level.GroundDrawn = true; }
+    public override IEnumerable<float> Load(World world)
+    {
+        Prepare(); yield return .1f; RangeLight.At(0, 0); yield return .3f; Choose(world.Beat.Feet + new Vector3(0, 20, 0), true, null); yield return .8f; if (wide) Cast(); yield return 1;
+    }
+
+    // Coarse land for the sun alone, a little below what is drawn.
+    private void Cast()
+    {
+        const int Level = 3; float size = Finest * (1 << Level) * Side; var list = new List<(int I, int J)>(); for (int j = (int)(-33000 / size); j <= 0; j++) for (int i = (int)(-26000 / size); i <= (int)(28000 / size); i++) list.Add((i, j));
+        _casters = [.. list.AsParallel().AsOrdered().Select(k => { var s = Build(Level, k.I, k.J); return new Batch(new Mesh(s.Mesh.Vertices, Order) { Material = new PbrMaterial(Vector4.One, 0, 1) }, [new(Matrix4x4.CreateTranslation(s.Batch[0].Instances[0].Model.Translation - new Vector3(0, 10, 0)), Vector4.One)]) { Passes = RenderPass.Shadow, Id = "land shadow" }; })];
+    }
+
+    public override void Draw(Scene scene, World world, in Sight sight)
+    {
+        Prepare(); Choose(sight.Eye, sight.Blend == 1, scene); foreach (var (l, i, j) in _shown) scene.Batches.Add(_squares[(l, i, j)].Result.Batch[0]);
+        if (wide && world.Air.Deep < .5f) { if (_casters == null) Cast(); scene.Batches.AddRange(_casters!); scene.SunShadows = new SunShadows { Distance = 24000, Resolution = 2048, CasterReach = 9000, SplitBlend = .8f, Softness = .5f, ContactLength = 0 }; }
+        if (_squares.Count > 1400) Forget(sight.Eye);
+    }
+    // Let go of what lies far behind.
+    private void Forget(Vector3 eye) { foreach (var (key, task) in _squares) if (key.Item1 < Levels - 1 && task.IsCompletedSuccessfully) { var s = task.Result; if (Vector3.Distance(Vector3.Clamp(eye, s.Low, s.High), eye) > 2.5f * Reach * Finest * (1 << key.Item1)) _squares.TryRemove(key, out _); } }
+}
