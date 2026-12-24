@@ -44,6 +44,9 @@ internal static class CityPlan
     private static readonly (float X, float Z, float Size)[] Giants = [(3950, -28350, 1.75f), (1150, -29300, 1.15f), (6500, -29400, 1.35f), (-1500, -31800, 1.7f), (2750, -34200, 1.9f), (9900, -30800, 1.3f), (6300, -38500, 2.3f), (-5600, -38000, 2.1f), (12000, -38000, 2.2f), (900, -45000, 2.7f)];
     // Two rows of towers stand along the road from the pass to the first street, and the first ones are higher than whoever comes through the gap.
     private static readonly (int Kind, float X, float Z, float Wide, float High)[] Guards = [(3, 2075, -22420, 4.0f, 14.5f), (18, 3010, -22420, 4.4f, 17), (12, 1820, -22960, 3.4f, 12), (30, 3260, -23060, 4.2f, 17), (0, 2020, -23700, 4.4f, 15), (21, 3420, -23820, 3.6f, 11), (39, 2330, -24480, 3.2f, 12), (9, 3560, -24700, 4.2f, 13), (12, 2520, -25500, 3.2f, 10), (3, 3480, -25680, 3.4f, 13), (18, 2690, -26450, 3, 12), (0, 3330, -26560, 3.2f, 11)];
+    /// <summary>How many towers stand beside the road. Each is a kind of its own, after the bridge.</summary>
+    public static int Watching => Guards.Length;
+    public static (Vertex[] Vertices, uint[] Order) Guard(int i, int level) { var g = Guards[i]; float at = Range.Height(g.X, g.Z) - 12; return Masonry.Tower(g.Kind, g.Wide, g.High, level, i * 31 + 5, (x, z) => Range.Height(g.X + x, g.Z + z) - at); }
     private static bool Among(float x, float z, float wider) { foreach (var g in Guards) if (Vector2.Distance(new(x, z), new(g.X, g.Z)) < 26 * g.Wide + wider) return true; foreach (var g in Giants) if (Vector2.Distance(new(x, z), new(g.X, g.Z)) < 540 * g.Size + wider) return true; return false; }
     private static List<House> Rulers()
     {
@@ -62,7 +65,7 @@ internal static class CityPlan
                 }
             }
         }
-        foreach (var g in Guards) list.Add(new(g.Kind, new(g.X, Range.Height(g.X, g.Z) - 12, g.Z), g.X * .01f, new(g.Wide, g.High, g.Wide), (int)(g.X % 1000)));
+        for (int i = 0; i < Guards.Length; i++) { var g = Guards[i]; list.Add(new(Bridge + 1 + i, new(g.X, Range.Height(g.X, g.Z) - 12, g.Z), 0, Vector3.One, (int)(g.X % 1000))); }
         return list;
     }
     /// <summary>The number of the kind that is a bridge: one metre long, wide and high, along X.</summary>
@@ -125,8 +128,8 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
     {
         if (_look == null || _of != origin || _kinds == null)
         {
-            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; var made = Task.Run(() => Enumerable.Range(0, (Masonry.Kinds + 1) * Levels).AsParallel().AsOrdered().Select(i => i / Levels == Masonry.Kinds ? Span() : Masonry.Build(Masonry.Kind(i / Levels), i % Levels)).ToArray()); while (!made.IsCompleted) { made.Wait(20); yield return .3f; }
-            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made.Result[k * Levels + l].Vertices, made.Result[k * Levels + l].Order) { Shading = _look }).ToArray())];
+            (_look, _of) = (Wall(origin), origin); yield return .05f; const int Levels = 5; var made = Task.Run(() => Enumerable.Range(0, (Masonry.Kinds + 1 + CityPlan.Watching) * Levels).AsParallel().AsOrdered().Select(i => i / Levels == Masonry.Kinds ? Span() : i / Levels > Masonry.Kinds ? CityPlan.Guard(i / Levels - Masonry.Kinds - 1, i % Levels) : Masonry.Build(Masonry.Kind(i / Levels), i % Levels)).ToArray()); while (!made.IsCompleted) { made.Wait(20); yield return .3f; }
+            _kinds = [.. Enumerable.Range(0, Masonry.Kinds + 1 + CityPlan.Watching).Select(k => Enumerable.Range(0, Levels).Select(l => new Mesh(made.Result[k * Levels + l].Vertices, made.Result[k * Levels + l].Order) { Shading = _look }).ToArray())];
         }
         yield return .5f; var plan = Task.Run(() => CityPlan.Houses(-14000, -66000, 20000, CityPlan.Edge + 4800)); while (!plan.IsCompleted) { plan.Wait(20); yield return .6f; }
         var houses = plan.Result; if (own is { } o) houses.RemoveAll(h => h.At.X - origin.X > o.X && h.At.X - origin.X < o.Z && h.At.Z - origin.Z > o.Y && h.At.Z - origin.Z < o.W); yield return .7f; if (Environment.GetEnvironmentVariable("MAD_COUNT") != null) Console.Error.WriteLine($"{houses.Count} houses");
@@ -140,7 +143,7 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         Instance Of(CityPlan.House h) => new(Matrix4x4.CreateScale(h.Size) * Matrix4x4.CreateRotationY(h.Turn) * Matrix4x4.CreateTranslation(h.At - origin), new(h.Seed / 1000f, 0, 0, 1));
         var list = houses.OrderBy(h => Weave(h.At.X, h.At.Z)).ToArray(); Instance[] all = [.. list.Select(Of)]; var levels = _kinds![kind]; var box = Box(levels[0]);
         if (kind == CityPlan.Bridge) { town.Add(new Batch(levels[0], all) { Id = "city bridges" }); return; }
-        for (int l = 0; l < levels.Length; l++) town.Add(new Batch(levels[l], all) { Passes = RenderPass.Color, Id = "city" }, [ResidentRange.Detail(box, Masonry.Error[l], l + 1 < levels.Length ? Masonry.Error[l + 1] : float.PositiveInfinity, perInstance: true)]);
+        float rough = kind > CityPlan.Bridge ? 2.6f : 1; for (int l = 0; l < levels.Length; l++) town.Add(new Batch(levels[l], all) { Passes = RenderPass.Color, Id = "city" }, [ResidentRange.Detail(box, Masonry.Error[l] * rough, l + 1 < levels.Length ? Masonry.Error[l + 1] * rough : float.PositiveInfinity, perInstance: true)]);
         foreach (var tile in list.GroupBy(h => ((int)MathF.Floor(h.At.X / 2000), (int)MathF.Floor(h.At.Z / 2000)))) town.Add(new Batch(levels[3], [.. tile.Select(Of)]) { Passes = RenderPass.Shadow, Id = "city shadow" }, until: 9000);
     }
     // A bridge of the unit size: a road with a parapet over a flat arch.
@@ -158,9 +161,11 @@ internal sealed class Megalopolis(Vector3 origin = default, Vector4? own = null)
         // Frost smoke lies between the houses, and the great ones stand out of it.
         // Clouds lie over it. They are closed for whoever comes through the gap, and open when the plane has passed the lip.
         if (scene.Atmosphere is not { } air || world.Air.Deep >= .5f || air.Density >= .0015f) return; float north = sight.Eye.Z + origin.Z, near = Range.Smooth(-15500, -20300, north); if (near <= 0) return; float plateau = Range.Plateau - origin.Y, passed = Range.Smooth(-20900, -21500, north);
+        // Whoever stands in the haze looks through its whole depth at once. A thicker, thinner haze that ends earlier keeps the sky free of grain.
+        float down = Range.Smooth(700, 150, sight.Eye.Y - plateau);
         scene.Atmosphere = air with
         {
-            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / 95f, near), Density = float.Lerp(air.Density, .0005f, near), Distance = 45000, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
+            Height = float.Lerp(air.Height, plateau + 45, near), Falloff = float.Lerp(air.Falloff, 1 / float.Lerp(95, 420, down), near), Density = float.Lerp(air.Density, float.Lerp(.0005f, .00016f, down), near), Distance = float.Lerp(45000, 9000, down), HalfResolution = true, Anisotropy = .4f, Ambient = air.Ambient * (1 - .5f * near), SunIntensity = air.SunIntensity * (1 + 1.3f * near),
             Clouds = new CloudLayer { Coverage = (.72f - .28f * passed) * near, Base = plateau + 240, Thickness = 460, Density = .03f, FeatureSize = 1500, Towers = .9f, Travel = new(1250 - origin.X, 500 - origin.Z), Shadow = .6f },
         };
     }
