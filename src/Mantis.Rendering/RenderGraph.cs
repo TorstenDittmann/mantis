@@ -396,7 +396,7 @@ public static class RenderGraph
             bool accumulate = batch.Passes == RenderPass.Accumulate;
             if (accumulate)
             {
-                if (scene.Resolve == null)
+                if (scene.Resolve == null && !scene.Debugged)
                     throw new ArgumentException("RenderPass.Accumulate requires Scene.Resolve to read the layer.");
                 if (batch.Mesh.Maps != null)
                     throw new ArgumentException("An accumulation draw takes plain vertices. Remove SurfaceMaps.");

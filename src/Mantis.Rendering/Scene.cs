@@ -641,6 +641,8 @@ public sealed class Scene
     /// own entry each frame until the swap that draws them.
     /// </summary>
     internal Dictionary<object, List<Batch>> Upcoming { get; } = [];
+    // A debug frame has no resolve function, so its accumulation draws wait.
+    internal bool Debugged { get; set; }
     public void Add(Mesh mesh, Instance[] instances) => Batches.Add(new(mesh, instances));
     public void Add(Mesh mesh, Matrix4x4 model, Vector4 color) => Add(mesh, [new Instance(model, color)]);
     /// <summary>
