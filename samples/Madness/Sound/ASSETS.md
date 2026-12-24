@@ -8,11 +8,18 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [bigbottle6](https://freesound.org/s/31629/) | UncleSigmund |
 | [whislingwind](https://freesound.org/s/45642/) | stomachache |
 | [Lion loud](https://freesound.org/s/69570/) | Bidone |
+| [bicycle pump](https://freesound.org/s/124035/) | Sempoo |
+| [Leather](https://freesound.org/s/127555/) | romulofs |
 | [StormKloud Sled Dogs](https://freesound.org/s/128240/) | be-steele |
+| [FOL PULL STRETCH LEATHER RODENTG3 JACKMENHORN](https://freesound.org/s/136493/) | KomradeJack |
+| [Low E Guitar String Vibration Interrupted by Packaging Paper](https://freesound.org/s/140695/) | afleetingspeck |
+| [Rope Cracking](https://freesound.org/s/145786/) | bahaish |
 | [Strong wind blowing and howling in the middle of the desert of Atacama, in the "moon valley" (Chile)](https://freesound.org/s/146914/) | felix.blume |
 | [Wind blowing and howling in a barbed fence on the ground (Desert, Chile)](https://freesound.org/s/147777/) | felix.blume |
 | [.22 ricochet](https://freesound.org/s/148827/) | cedarstudios |
 | [Big Far Explosion](https://freesound.org/s/156500/) | unfa |
+| [Propane Lantern](https://freesound.org/s/159386/) | clairinski |
+| [Dog's Yelping 5](https://freesound.org/s/160474/) | unfa |
 | [Wooden picnic bench dragged on stone outside](https://freesound.org/s/161227/) | lolamadeus |
 | [Distant Explosion of Propelled Grenade](https://freesound.org/s/162363/) | qubodup |
 | [Bottle Smash FF128](https://freesound.org/s/163025/) | martinimeniscus |
@@ -23,8 +30,10 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [RippingCloth6](https://freesound.org/s/172628/) | klangkonserve |
 | [Ice Crack 9](https://freesound.org/s/177223/) | ecfike |
 | [Sniper Shots & Reload](https://freesound.org/s/184360/) | qubodup |
+| [The Big Squeak (3) Wooden Crate](https://freesound.org/s/214871/) | Fantozzi |
 | [Impact with gore 9](https://freesound.org/s/217328/) | JarredGibb |
 | [Large Dog Panting and Barking](https://freesound.org/s/220902/) | rhostik |
+| [hamp rope creaks](https://freesound.org/s/231438/) | 6polnic |
 | [Goose - Horn 1 - 96kHz](https://freesound.org/s/233099/) | JarredGibb |
 | [Breaking Glass #2](https://freesound.org/s/233606/) | abstraktgeneriert |
 | [Wind Tunnel](https://freesound.org/s/234537/) | Electroviolence |
@@ -34,7 +43,9 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Dynamite explosion in the mountain](https://freesound.org/s/251401/) | felix.blume |
 | [Deep Explosion](https://freesound.org/s/258195/) | Kodack |
 | [Young boy, fast breathing for running](https://freesound.org/s/260187/) | SpliceSound |
+| [metal shovel into icy snow](https://freesound.org/s/268056/) | jobel0092 |
 | [Didgeridoo](https://freesound.org/s/272165/) | dethrok |
+| [Rope Knots - Nudos Cuerda](https://freesound.org/s/273530/) | Raulitoto |
 | [small-shot-glass-breaking](https://freesound.org/s/320167/) | joshs |
 | [Rough Breathing](https://freesound.org/s/320258/) | nicktermer |
 | [Cloth Flapping On A Clothesline Thickly](https://freesound.org/s/330638/) | leonelmail |
@@ -48,6 +59,8 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Mosin Nagant Bolt Action Cycle](https://freesound.org/s/370345/) | Zott820 |
 | [Pencil writing on paper](https://freesound.org/s/370789/) | Thomas Radio |
 | [Rifle Gun Tikka T3 Tactical Shot 05](https://freesound.org/s/371575/) | MATRIXXX\_ |
+| [Cracks & Crunches -of Celery](https://freesound.org/s/382258/) | GJOS |
+| [flag flap 3](https://freesound.org/s/386796/) | RichieMcMullen |
 | [kHz V](https://freesound.org/s/387110/) | blackvomit |
 | [PAGES TURNING](https://freesound.org/s/388782/) | ThatMisfit |
 | [Tearing Cotton Cloth](https://freesound.org/s/389805/) | krnash |
@@ -56,6 +69,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Fumfumfum whistled](https://freesound.org/s/413381/) | jperezjacome |
 | [Swinging staff whoosh (strong) 10](https://freesound.org/s/422512/) | Nightflame |
 | [Breaking ice](https://freesound.org/s/422621/) | Aurelon |
+| [gas stove](https://freesound.org/s/426225/) | derjuli |
 | [Metal To Glass01](https://freesound.org/s/427787/) | FullMetalJedi |
 | [Slapping beating human flesh](https://freesound.org/s/432278/) | BhaveshShaha |
 | [Slime 27](https://freesound.org/s/433840/) | Archos |
@@ -74,6 +88,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [flare fire full cool-sounding with tail](https://freesound.org/s/450835/) | kyles |
 | [flare fire real dull crack slap](https://freesound.org/s/450837/) | kyles |
 | [sled inuit drag across snow](https://freesound.org/s/450847/) | kyles |
+| [footsteps heavy rubber boots forest semideep semipacked snow medium speed and stop start](https://freesound.org/s/451984/) | kyles |
 | [The Famished Bubbling Roars of My Grumbling Stomach](https://freesound.org/s/455551/) | bbonaparte1993 |
 | [Hot Bubbling Mud](https://freesound.org/s/456806/) | Breviceps |
 | [MaleDeepGrunt2](https://freesound.org/s/464678/) | BranndyBottle |
@@ -93,8 +108,10 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [MetalImpactAgainstRock07](https://freesound.org/s/489924/) | falcospizaetus |
 | [HOR Gore Celeri 03](https://freesound.org/s/493510/) | Globbie |
 | [HOR Gore Celeri 09](https://freesound.org/s/493518/) | Globbie |
+| [Quickly pulling a plastic tarp off something](https://freesound.org/s/495400/) | DrDufus |
 | [Wing Flap Flutter](https://freesound.org/s/498180/) | clgood |
 | [bowed glass](https://freesound.org/s/498468/) | PhonosUPF |
+| [Water dripping on metal surface](https://freesound.org/s/499569/) | Hope-Sounds |
 | [shakuhachi sequence 4](https://freesound.org/s/499721/) | PhonosUPF |
 | [shakuhachi blow 22](https://freesound.org/s/500763/) | PhonosUPF |
 | [Leather Stress 4 (Long)](https://freesound.org/s/501012/) | Crinkem |
@@ -110,8 +127,10 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [Bullet - Metal Hit (1)](https://freesound.org/s/522510/) | FilmmakersManual |
 | [Semi Auto Pistol - Pistol Firing Single Shot (5)](https://freesound.org/s/522533/) | FilmmakersManual |
 | [Glass Smash 4](https://freesound.org/s/529144/) | magnuswaker |
+| [Leather Creak / Stretching](https://freesound.org/s/536187/) | IENBA |
 | [GruntF](https://freesound.org/s/536750/) | egomassive |
 | [Weapon Revolver DryFire Mono](https://freesound.org/s/540066/) | Nox\_Sound |
+| [Handheld Hacksaw](https://freesound.org/s/540143/) | aidansamuel |
 | [Tentacle Slime Sounds](https://freesound.org/s/540301/) | bicyclemark |
 | [DELCLAUD Antoine 2020 2021 Breath](https://freesound.org/s/540800/) | univ\_lyon3 |
 | [Heartbeat (Dumpf-Dumpf)](https://freesound.org/s/540985/) | magnuswaker |
@@ -120,10 +139,14 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [kettlebell on concrete rock stone metal drag impact](https://freesound.org/s/545544/) | rsellick |
 | [Voice AdultMale PainGrunts 17](https://freesound.org/s/547196/) | MrFossy |
 | [Voice AdultMale PainGrunts 03](https://freesound.org/s/547201/) | MrFossy |
+| [rubber glove](https://freesound.org/s/547665/) | DuranBurrus |
 | [Rope under tension](https://freesound.org/s/547862/) | gear\_clinkz |
 | [Ambiance Atmosphere Cave Loop](https://freesound.org/s/553080/) | Nox\_Sound |
+| [Barking dog](https://freesound.org/s/555351/) | Soojay |
 | [Match Only 1](https://freesound.org/s/556211/) | cookies+policy |
+| [Scalpel](https://freesound.org/s/557762/) | Andres\_18 |
 | [Footsteps MountainBoots Rock Long Mono](https://freesound.org/s/558812/) | Nox\_Sound |
+| [scratching a scalpel](https://freesound.org/s/559697/) | juanpabloagredo |
 | [Stone Impact Rubble Debris 6](https://freesound.org/s/569502/) | Sheyvan |
 | [Stone Impact Rubble Debris 7](https://freesound.org/s/569503/) | Sheyvan |
 | [Stone Impact Rubble Debris 11](https://freesound.org/s/569507/) | Sheyvan |
@@ -134,6 +157,7 @@ Every recording was published on [Freesound](https://freesound.org) by its autho
 | [cave dripping](https://freesound.org/s/580931/) | RoyalReaper\_yt |
 | [Goose Panting And Screaming](https://freesound.org/s/581155/) | ChunaawChika09 |
 | [Shortwave radio static & tones](https://freesound.org/s/583364/) | nakkivene66 |
+| [styrofoam long](https://freesound.org/s/586066/) | piwikiwi |
 | [gore hit 3](https://freesound.org/s/587269/) | rubberduckie |
 | [SFX SQUELCH impulse 33](https://freesound.org/s/589425/) | MrFossy |
 | [SFX SQUELCH squeeze medium 01](https://freesound.org/s/589538/) | MrFossy |

@@ -55,7 +55,7 @@ void surface(inout Surface s, SurfaceInput i) {
     // The pencil lies on the page. No shadow map is fine enough for the dark line where it touches, and for the soft shadow beside it.
     if (written.w > 0.)
     {
-        float u = written.z, turn = 1.62 - .95 * smoothstep(.5, .75, u); vec2 way = vec2(sin(turn), cos(turn)), d = cm - vec2(u, written.w) * vec2(12.5, 18.75);
+        float u = written.z, turn = 1.62 - 1.47 * smoothstep(.5, .8, u); vec2 way = vec2(sin(turn), cos(turn)), d = cm - vec2(u, written.w) * vec2(12.5, 18.75);
         float t = dot(d, way), off = abs(d.x * way.y - d.y * way.x), wide = clamp((t - .1) / 1.7, 0., 1.) * .37; paper *= 1. - .62 * smoothstep(.3, 1.5, t) * smoothstep(7.25, 6.95, t) * exp(-max(off - wide, 0.) * 9.);
         d -= vec2(-.05, .24); t = dot(d, way); off = abs(d.x * way.y - d.y * way.x); paper *= 1. - .50 * smoothstep(-.05, .5, t) * smoothstep(7.4, 6.9, t) * smoothstep(wide + .22, wide - .10, off);
     }
