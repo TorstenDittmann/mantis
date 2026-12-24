@@ -17,10 +17,11 @@ public sealed partial class ProjectGame
     private CameraPose _camera, _cameraBefore;
     private Vector3 _interest;
     private Vector3 _stand;
-    private float _glide, _lean, _zoom, _shake, _kick, _rumble;
+    private readonly CameraShake _shake = new();
+    private float _glide, _lean, _zoom, _kick, _rumble;
     private int _watchUntil;
 
-    internal CameraPose Camera(float blend) => CameraPose.Lerp(_cameraBefore, _camera, blend);
+    internal CameraPose Camera(float blend) => _shake.Apply(CameraPose.Lerp(_cameraBefore, _camera, blend), blend);
     internal float Recoil => _kick;
     /// <summary>The player is at the gun, so the arc and the power gauge are of use.</summary>
     internal bool Aiming => Ready && _lean < .35f && _glide >= 1;
@@ -41,7 +42,8 @@ public sealed partial class ProjectGame
         _interest = _level.Focus;
         _stand = _level.Stand ?? _level.Eye;
         _glide = retry ? 1 : 0;
-        _lean = _zoom = _shake = _kick = _rumble = 0;
+        _lean = _zoom = _kick = _rumble = 0;
+        _shake.Clear();
         _watchUntil = 0;
         _poses.Clear();
         ReadPoses();
@@ -82,9 +84,9 @@ public sealed partial class ProjectGame
         _lean += ((Tick < _watchUntil ? 1 : 0) - _lean) * (Tick < _watchUntil ? .03f : .13f);
         _zoom += (((input.Held & PlayerButtons.Aim) != 0 ? 1 : 0) - _zoom) * .16f;
         _kick *= .88f;
-        _shake *= .9f;
+        _shake.Tick();
         for (int i = _history.Count - 1; i >= 0 && _history[i].Tick == Tick; i--)
-            if (_history[i].Kind == Struck.Powder) _shake = .32f;
+            if (_history[i].Kind == Struck.Powder) _shake.AddAt(Shake.Blast, _history[i].Point, _camera.Eye, 160);
         // Falling masonry rumbles as long as it keeps moving.
         float falling = 0;
         foreach (var piece in _level.Pieces)
@@ -123,11 +125,6 @@ public sealed partial class ProjectGame
             pose = CameraPose.Lerp(new(_level.Eye, _level.Focus, .9f), pose, e);
             // From behind the works the way back to the gun goes over them, not through.
             if (_level.Eye.Z < 0) pose = pose with { Eye = pose.Eye + new Vector3(0, 48 * e * (1 - e), 0) };
-        }
-        if (_shake > .004f)
-        {
-            var jolt = new Vector3(MathF.Sin(Tick * 2.9f), MathF.Sin(Tick * 3.7f + 1), 0) * (_shake * .5f);
-            pose = pose with { Eye = pose.Eye + jolt, Target = pose.Target - jolt };
         }
         return pose;
     }
