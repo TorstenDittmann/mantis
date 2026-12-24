@@ -7,7 +7,8 @@ namespace MantisProject;
 /// The rock on both sides of the pass, as one sees it from a plane that goes by at a stone's throw: beds of broken slate, terraces, buttresses and clefts,
 /// and snow on every ledge. It stands in front of the steep slopes of <see cref="Mountains"/>. What hands have built into it is not made here.
 /// </summary>
-internal sealed class Cliffs : Place
+/// <param name="gap">Where the middle of the pass lies in the coordinates of the chapter.</param>
+internal sealed class Cliffs(Vector3 gap = default) : Place
 {
     /// <summary>One wall: the line that it follows over the ground, with the way out of the rock, and how far the slope behind it lies back at each height.</summary>
     internal sealed class Wall
@@ -15,6 +16,8 @@ internal sealed class Cliffs : Place
         public required Vector3[] Foot; public required Vector2[] Out; public required float[][] Back; public required int Seed; public required float Low, High, Size;
         /// <summary>The line has a point every so many metres.</summary>
         public const float Step = 5; public const float Rise = 25;
+        /// <summary>Where the slope lies farther back than this there is no wall any more.</summary>
+        public float Reach => Size < 1.5f ? 130 : 420;
         public float Long => (Foot.Length - 1) * Step;
         /// <summary>The slope behind the wall at a length along it and a height.</summary>
         public float Behind(float s, float y) { float u = Math.Clamp(s / Step, 0, Foot.Length - 1.001f), v = Math.Clamp((y - Low) / Rise, 0, Back[0].Length - 1.001f); int i = (int)u, j = (int)v; u -= i; v -= j; return (Back[i][j] * (1 - u) + Back[i + 1][j] * u) * (1 - v) + (Back[i][j + 1] * (1 - u) + Back[i + 1][j + 1] * u) * v; }
@@ -87,7 +90,7 @@ internal sealed class Cliffs : Place
         // Snow rests at its angle: from the edge of each ledge it climbs to the foot of the next face. Close to the edge the wind takes it.
         for (int i = 0; i < w; i++) { float s = Math.Clamp(from + (i - 1) * cell, 0, wall.Long), rests = float.MinValue; for (int j = 0; j < h; j++) { float y = wall.Low + j * cell, back = wall.Behind(s, y), bare = rock[i, j] - back; rests = MathF.Max(rests - cell * (1.05f + .35f * Aloft.Noise(s / 31, y / 40, 71)), bare - .9f); snow[i, j] = MathF.Max(0, rests - bare); } }
         for (int round = 0; round < (cell < 2 ? 3 : 1); round++) { var was = (float[,])snow.Clone(); for (int i = 1; i < w - 1; i++) for (int j = 0; j < h; j++) snow[i, j] = MathF.Max(0, was[i, j] > .05f ? (was[i - 1, j] + 2 * was[i, j] + was[i + 1, j]) / 4 : was[i, j]); }
-        for (int i = 0; i < w; i++) { float s = Math.Clamp(from + (i - 1) * cell, 0, wall.Long); for (int j = 0; j < h; j++) { float y = wall.Low + j * cell, back = wall.Behind(s, y); place[i, j] = wall.Point(s, y, rock[i, j] + snow[i, j]); good[i, j] = back < 130 && back - wall.Behind(s, y - 60) < 50 && s > 3 && s < wall.Long - 3; } }
+        for (int i = 0; i < w; i++) { float s = Math.Clamp(from + (i - 1) * cell, 0, wall.Long); for (int j = 0; j < h; j++) { float y = wall.Low + j * cell, back = wall.Behind(s, y); place[i, j] = wall.Point(s, y, rock[i, j] + snow[i, j]); good[i, j] = back < wall.Reach && back - wall.Behind(s, y - 60) < wall.Reach * .38f && s > 3 && s < wall.Long - 3; } }
         var points = new Vertex[w * h]; var order = new List<uint>(); for (int j = 0; j < h; j++) for (int i = 0; i < w; i++)
         {
             float s = Math.Clamp(from + (i - 1) * cell, 0, wall.Long), y = wall.Low + j * cell; int a = Math.Max(i - 1, 0), b = Math.Min(i + 1, w - 1), c = Math.Max(j - 1, 0), d = Math.Min(j + 1, h - 1); var n = Vector3.Normalize(Vector3.Cross(place[b, j] - place[a, j], place[i, d] - place[i, c])); float bed = y - wall.Fold(s);
@@ -104,13 +107,13 @@ internal sealed class Cliffs : Place
 
     // ---- The place
 
-    private static readonly Lazy<Wall> Left = new(() => Trace(new(-545, -1250), 100, 3300, -200, 760, 5, 1));
+    private static readonly Lazy<Wall> Left = new(() => Trace(new(-535, -1470), 100, 3500, -300, 760, 5, 1));
     /// <summary>The wall on the left, which one flies along.</summary>
     internal static Wall LeftWall => Left.Value;
-    private static readonly Lazy<Wall> Right = new(() => Trace(new(1560, 2100), 420, 3400, 180, 1250, 17, 1.9f));
+    private static readonly Lazy<Wall> Right = new(() => Trace(new(1560, 2100), 420, 5200, 180, 1250, 17, 1.9f));
 
     /// <summary>Whether this rock stands at a point of the range, so that nothing else has to.</summary>
-    public static bool Holds(float x, float y, float z) { var o = Flights.Middle; x -= o.X; y -= o.Y; z -= o.Z; return x is > -1000 and < -380 && z is > -1230 and < 1500 && y < 740 || x is > 1150 and < 2150 && z is > -1200 and < 2080 && y is > 200 and < 1230; }
+    public static bool Holds(float x, float y, float z) { var o = Flights.Middle; x -= o.X; y -= o.Y; z -= o.Z; return x is > -1000 and < -380 && z is > -1440 and < 1500 && y < 740 || x is > 1150 and < 2150 && z is > -1900 and < 2080 && y is > 200 and < 1230; }
     /// <summary>Whether a point of the chapter lies inside this rock.</summary>
     public static bool Within(Vector3 p)
     {
@@ -118,18 +121,18 @@ internal sealed class Cliffs : Place
         {
             if (p.Y < wall.Low || p.Y > wall.High) continue; int best = 0; float far = float.MaxValue; void Look(int i) { float x = wall.Foot[i].X - p.X, z = wall.Foot[i].Z - p.Z, d = x * x + z * z; if (d < far) (best, far) = (i, d); }
             for (int i = 0; i < wall.Foot.Length; i += 8) Look(i); int near = best; for (int i = Math.Max(0, near - 7); i < Math.Min(wall.Foot.Length, near + 8); i++) Look(i); if (best < 2 || best > wall.Foot.Length - 3 || far > 250000) continue;
-            float s = best * Wall.Step, back = wall.Behind(s, p.Y), out_ = (p.X - wall.Foot[best].X) * wall.Out[best].X + (p.Z - wall.Foot[best].Z) * wall.Out[best].Y; if (back < 130 && out_ < 110 - back && out_ > -60 - back && out_ < Front(wall, s, p.Y) - back) return true;
+            float s = best * Wall.Step, back = wall.Behind(s, p.Y), out_ = (p.X - wall.Foot[best].X) * wall.Out[best].X + (p.Z - wall.Foot[best].Z) * wall.Out[best].Y; if (back < wall.Reach && out_ < 110 - back && out_ > -60 - back && out_ < Front(wall, s, p.Y) - back) return true;
         }
         return false;
     }
     public override void Lay(World world, Level level) { }
     public override IEnumerable<float> Load(World world) { var work = Task.Run(Raise); while (!work.IsCompleted) { work.Wait(20); yield return .5f; } _pieces = work.Result; yield return 1; }
     private const float Long = 150;
-    private static Piece[] Raise()
+    private Piece[] Raise()
     {
         var jobs = new[] { Left.Value, Right.Value }.SelectMany(wall => Enumerable.Range(0, (int)(wall.Long / Long)).Select(i => (Wall: wall, From: i * Long))).ToArray(); var look = Look(); return [.. jobs.AsParallel().AsOrdered().Select(j =>
         {
-            Batch? Make(float cell, RenderPass passes) { var (points, order) = Build(j.Wall, j.From, j.From + Long, cell); return order.Length == 0 ? null : new Batch(new Mesh(points, order) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Passes = passes, Id = "cliffs" }; }
+            Batch? Make(float cell, RenderPass passes) { var (points, order) = Build(j.Wall, j.From, j.From + Long, cell); return order.Length == 0 ? null : new Batch(new Mesh(points, order) { Shading = look }, [new(Matrix4x4.CreateTranslation(gap), Vector4.One)]) { Passes = passes, Id = "cliffs" }; }
             bool close = j.Wall.Size < 1.5f; var steps = (close ? new[] { 1.5f, 3, 7.5f } : [5f, 10]).Select(c => Make(c, RenderPass.Color)).OfType<Batch>().ToArray(); if (steps.Length == 0) return null; var shade = new Batch(steps[^1].Mesh, steps[^1].Instances) { Passes = RenderPass.Shadow, Id = "cliff shadow" };
             var (low, high) = (new Vector3(float.MaxValue), new Vector3(float.MinValue)); var mesh = steps[^1].Mesh; foreach (uint i in mesh.Indices) { low = Vector3.Min(low, mesh.Vertices[i].Position); high = Vector3.Max(high, mesh.Vertices[i].Position); } return new Piece { Steps = steps, Shade = shade, Low = low, High = high };
         }).OfType<Piece>()];
@@ -137,6 +140,6 @@ internal sealed class Cliffs : Place
     private static ShaderMaterial Look() => Stock.Core.Surface("flight_cliff").CreateMaterial(new PbrMaterial(Vector4.One, 0, .85f)).With("cliff", Matter.Pictures("slate").Facts).With("bank", Matter.Pictures("glacier").Facts);
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        _pieces ??= Raise(); foreach (var p in _pieces) { float d = Vector3.Distance(Vector3.Clamp(sight.Eye, p.Low, p.High), sight.Eye); int step = p.Steps.Length == 3 ? d < 260 ? 0 : d < 800 ? 1 : 2 : d < 1700 ? 0 : 1; scene.Batches.Add(p.Steps[Math.Min(step, p.Steps.Length - 1)]); scene.Batches.Add(p.Shade); }
+        _pieces ??= Raise(); foreach (var p in _pieces) { var eye = sight.Eye - gap; float d = Vector3.Distance(Vector3.Clamp(eye, p.Low, p.High), eye); int step = p.Steps.Length == 3 ? d < 260 ? 0 : d < 800 ? 1 : 2 : d < 1700 ? 0 : 1; scene.Batches.Add(p.Steps[Math.Min(step, p.Steps.Length - 1)]); scene.Batches.Add(p.Shade); }
     }
 }
