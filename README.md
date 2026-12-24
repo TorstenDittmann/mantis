@@ -57,6 +57,10 @@ The [documentation](docs/README.md) has a guide for each of these. All of them a
 
 [Hush](samples/Hush) is a first-person stealth game in a dark house. A blind hunter feels the light on your skin and hears every step.
 
+[![A climber in a long coat walks up a stormy ridge, climbs a cliff at sunrise and stands above the clouds](docs/expedition.jpg)](samples/Expedition)
+
+[The Expedition](samples/Expedition) is a climb through a snowstorm, up a scanned cliff and to a flag above the clouds. Her coat, scarf and every hold are simulated.
+
 ## Quickstart
 
 Install the [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0). [Download the developer beta](https://github.com/TorstenDittmann/mantis/releases/tag/v0.4.0-beta.12), [verify the ZIP](docs/beta-start.md#install-the-local-tool) and run these commands in the extracted folder.
