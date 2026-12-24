@@ -109,6 +109,9 @@ internal static class Looks
     public static ShaderMaterial Ice => Of("ice", () => Stock.Of("c01").Surface("ice_ice").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f)).With("grain", Matter.Pictures("glacier").Color).With("within", Within));
     /// <summary>Floes and what broke off them. The picture of their inside is made while the chapter loads.</summary>
     public static ShaderMaterial Floe => Of("floe", () => Stock.Of("c01").Surface("ice_floe").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.10f, .14f, .18f), ScatterDepth = .02f }).With("within", Within));
+    /// <summary>A wall that is climbed, see <see cref="IceFace"/>. It belongs to no chapter.</summary>
+    public static ShaderMaterial Climb => Of("climb", () => Stock.Of("climb").Surface("ice_climb").CreateMaterial(new PbrMaterial(Vector4.One, 0, .3f)).With("within", Within));
+    public static TextureMap Inside => Within;
     private static TextureMap? _inside; private static TextureMap Within => _inside ??= new(FloeShape.Inside(1024), Anisotropy: 8);
     /// <summary>The barrier: larger patterns, and layers that can be counted from the ship.</summary>
     public static ShaderMaterial Cliff => Of("cliff", () => Stock.Of("c01").Surface("ice_wall").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f) { Scatter = new(.04f, .07f, .10f), ScatterDepth = .05f }).With("grain", Matter.Pictures("glacier").Color).With("within", Within));
