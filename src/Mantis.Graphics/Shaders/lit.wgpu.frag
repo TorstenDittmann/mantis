@@ -1485,12 +1485,21 @@ vec4 liveReflection(vec3 n, vec3 r, float roughness) {
                 float beyond = liveTexel(area, cos(hi + texel) * side + sin(hi + texel) * across, 0).a;
                 rayRun = away * sin(hi) / max(sin(rayArc - hi), 1e-5);
                 at = cos(hi - texel) * side + sin(hi - texel) * across;
-                if (liveTexel(area, at, 0).a > .85 * beyond) {
+                float before = liveTexel(area, at, 0).a;
+                bool jump = before <= .85 * beyond;
+                if (!jump && before < .97 * beyond) {
+                    // A face in front of a car close behind it is a small jump. On a surface seen at an angle, the distance
+                    // changes as much on both sides.
+                    float further = liveTexel(area, cos(hi + 2. * texel) * side + sin(hi + 2. * texel) * across, 0).a;
+                    float earlier = liveTexel(area, cos(hi - 2. * texel) * side + sin(hi - 2. * texel) * across, 0).a;
+                    jump = beyond - before > 3. * max(abs(further - beyond), abs(before - earlier));
+                }
+                if (!jump) {
                     at = cos(hi) * side + sin(hi) * across;
                     hit = rayRun;
                     break;
                 }
-                // With a jump in distance the ray goes behind an edge.
+                // With a jump the ray goes behind an edge.
                 open = false;
                 edge = hi;
                 edgeFar = 1. / max(beyond, 1e-4);
