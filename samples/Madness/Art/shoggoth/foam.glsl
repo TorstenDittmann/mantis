@@ -7,6 +7,8 @@ vec3 hash33(vec3 p) {
 // The grid stands askew to every wall, so that no rows show.
 const mat3 askew = mat3(.8138, .4698, -.3420, -.5438, .8232, -.1632, .2049, .3188, .9254);
 const float softness = .05;
+// An arm is muscle under a tight skin. Only the biggest bubbles come through it.
+const float sinew = .20;
 // The flesh between the bubbles: strands that the flow draws out from the middle of the front. Metres above the hull.
 float tissue(vec3 p, vec3 focus, float front, float flow, vec3 stick) {
     vec3 to = p - focus; float r = length(to) + .01, along = log2(r) - flow, high = 0.; const vec3 k = vec3(.79, .41, .45), l = vec3(-.38, .87, -.31);
