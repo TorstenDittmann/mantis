@@ -1,0 +1,130 @@
+{
+  "jsonVersion": "1.5.3",
+  "worldLayout": "Free",
+  "defaultGridSize": 8,
+  "bgColor": "#40465B",
+  "externalLevels": true,
+  "defs": {
+    "layers": [
+      {
+        "identifier": "Things",
+        "type": "Entities",
+        "uid": 1,
+        "gridSize": 8,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "intGridValues": []
+      },
+      {
+        "identifier": "Walls",
+        "type": "IntGrid",
+        "uid": 2,
+        "gridSize": 8,
+        "parallaxFactorX": 0,
+        "parallaxFactorY": 0,
+        "intGridValues": [
+          {
+            "value": 1,
+            "identifier": "walls",
+            "color": "#FFFFFF"
+          },
+          {
+            "value": 2,
+            "identifier": "water",
+            "color": "#0000FF"
+          }
+        ]
+      },
+      {
+        "identifier": "Sky",
+        "type": "Tiles",
+        "uid": 3,
+        "gridSize": 8,
+        "parallaxFactorX": 0.5,
+        "parallaxFactorY": 0,
+        "intGridValues": []
+      }
+    ],
+    "entities": [],
+    "tilesets": [
+      {
+        "identifier": "Stone",
+        "uid": 4,
+        "relPath": "stone.png",
+        "pxWid": 32,
+        "pxHei": 16,
+        "tileGridSize": 8,
+        "spacing": 0,
+        "padding": 0,
+        "enumTags": [
+          {
+            "enumValueId": "Solid",
+            "tileIds": [
+              0,
+              1,
+              2
+            ]
+          }
+        ],
+        "customData": []
+      }
+    ],
+    "enums": [],
+    "externalEnums": [],
+    "levelFields": []
+  },
+  "levels": [
+    {
+      "identifier": "Level_A",
+      "iid": "level-30",
+      "uid": 30,
+      "worldX": 0,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 120,
+      "pxHei": 112,
+      "__bgColor": "#1A1B2C",
+      "bgRelPath": null,
+      "__bgPos": null,
+      "externalRelPath": "apart/Level_A.ldtkl",
+      "fieldInstances": [],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "Level_B",
+      "iid": "level-31",
+      "uid": 31,
+      "worldX": 136,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 120,
+      "pxHei": 112,
+      "__bgColor": "#1A1B2C",
+      "bgRelPath": null,
+      "__bgPos": null,
+      "externalRelPath": "apart/Level_B.ldtkl",
+      "fieldInstances": [],
+      "layerInstances": null,
+      "__neighbours": []
+    },
+    {
+      "identifier": "Level_C",
+      "iid": "level-32",
+      "uid": 32,
+      "worldX": 272,
+      "worldY": 0,
+      "worldDepth": 0,
+      "pxWid": 120,
+      "pxHei": 112,
+      "__bgColor": "#1A1B2C",
+      "bgRelPath": null,
+      "__bgPos": null,
+      "externalRelPath": "apart/Level_C.ldtkl",
+      "fieldInstances": [],
+      "layerInstances": null,
+      "__neighbours": []
+    }
+  ],
+  "worlds": []
+}

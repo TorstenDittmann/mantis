@@ -17,7 +17,7 @@ return await Check.Run(async () =>
     File.Copy(Path.Combine(Repo.Tests, "flat-fixture.cs"), Path.Combine(project, "Game.cs"));
     foreach (var kind in new[] { "tiled", "ldtk", "aseprite" }) CopyTree(Path.Combine(Repo.Tests, "fixtures", kind), Path.Combine(project, "Art", kind));
     File.WriteAllText(Path.Combine(project, "Art", "prepare.json"), """
-        {"sheets":{"hero":"aseprite/player.aseprite"},"maps":{"cave":"tiled/cave.tmx","endless":"tiled/endless.tmj","world":"ldtk/SeparateLevelFiles.ldtk"},"license":"See tests/fixtures"}
+        {"sheets":{"hero":"aseprite/player.aseprite"},"maps":{"cave":"tiled/cave.tmx","endless":"tiled/endless.tmj","world":"ldtk/apart.ldtk"},"license":"See tests/fixtures"}
         """);
     JsonNode Cli(params object[] options)
     {

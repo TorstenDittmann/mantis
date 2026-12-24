@@ -6,7 +6,7 @@ using Mantis.Rendering;
 
 namespace MantisProject;
 
-// A character, falling shapes, a lift, breaking tiles and sprite clips in levels that Tiled, LDtk and Aseprite saved.
+// A character, falling shapes, a lift, breaking tiles and sprite clips in levels from Tiled and LDtk and a sheet from Aseprite.
 // Every tick digests the bits of all of them.
 public sealed class ProjectGame : Game
 {

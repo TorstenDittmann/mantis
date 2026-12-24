@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Mantis.Tests;
 
-/// <summary>Files that Aseprite, Tiled and LDtk saved. The fixtures' READMEs say where they come from.</summary>
+/// <summary>Files from Tiled, and files in the formats of Aseprite and LDtk. The fixtures' READMEs say how they were made.</summary>
 public sealed class FlatImportTests
 {
     internal static string Fixture(string path) => Path.Combine(AppContext.BaseDirectory, path);
@@ -22,8 +22,6 @@ public sealed class FlatImportTests
 
     private static IReadOnlyList<TileArt> Maps(string name, Func<string, byte[], byte[]>? change = null) => MapFile.Load(name, path =>
     {
-        // The project came without its tile set, whose size is all that matters here.
-        if (path.EndsWith("Cavernas_by_Adam_Saltsman.png", StringComparison.Ordinal)) return new MemoryStream(PngWriter.Encode(96, 256, new byte[96 * 256 * 4]));
         string file = Fixture(path);
         if (!File.Exists(file)) return null;
         byte[] bytes = File.ReadAllBytes(file);
@@ -58,48 +56,61 @@ public sealed class FlatImportTests
         Assert.Equal((2, 400), (player.Clips["idle"].Frames.Length, player.Clips["idle"].Milliseconds));
         Assert.Equal((ClipDirection.PingPong, 1), (player.Clips["walk-right"].Direction, player.Clips["walk-right"].Repeat));
         Assert.Equal(ClipDirection.PingPongReverse, Sheet("ball.aseprite").Clips["squash"].Direction);
-        Assert.Equal(6, Sheet("issue_4_2.aseprite").Clips["idle"].Frames.Length);
-        Assert.Equal(["Tag 1", "Tag 2", "Tag 3", "all"], Sheet("tags.aseprite").Clips.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["all", "rest", "squash"], Sheet("ball.aseprite").Clips.Keys.Order());
+        // The cel's text names the events, also in a frame that shares its picture with another.
+        Assert.Equal(["step", "dust"], player.Clips["walk-right"].Frames[2].Events);
+        Assert.Empty(player.Clips["walk-right"].Frames[1].Events);
+        Assert.Equal(["step", "dust"], player.Clips["walk-up"].Frames[2].Events);
+        Assert.Equal(Pixel(player, 10, 8, 20), Pixel(player, 12, 8, 20));
+        Assert.Equal(1, Pixel(player, 12, 12, 8).W);
     }
 
     [Fact]
     public void AsepriteFilesGiveSlicesAndPivots()
     {
-        var ghosts = Sheet("ghost_slices.aseprite");
-        Assert.Equal(new ImageRegion(2, 3, 12, 18), ghosts.Slices["ghost_blue"].Area);
-        Assert.Null(ghosts.Slices["ghost_blue"].Pivot);
-        Assert.Equal(new Vector2(24, 21), ghosts.Slices["ghost_red"].Pivot);
-        Assert.Equal(new Vector2(16, 32), ghosts.Pivot);
+        var sheet = Sheet("slices.aseprite");
+        Assert.Equal(new ImageRegion(2, 3, 12, 18), sheet.Slices["body"].Area);
+        Assert.Null(sheet.Slices["body"].Pivot);
+        Assert.Equal(new Vector2(24, 21), sheet.Slices["sword"].Pivot);
+        Assert.Equal(new Vector2(16, 32), sheet.Pivot);
+    }
+
+    [Theory]
+    // (200, 100, 50) with (128, 255, 0) over it, worked out by hand from the formula of each mode.
+    [InlineData(0, 200, 100, 50)]
+    [InlineData(1, 100, 100, 0)]
+    [InlineData(2, 228, 255, 50)]
+    [InlineData(3, 128, 100, 0)]
+    [InlineData(4, 255, 255, 50)]
+    [InlineData(5, 72, 0, 50)]
+    [InlineData(6, 164, 177, 25)]
+    public void AsepriteLayersMixWithTheirBlendModes(int x, int r, int g, int b)
+    {
+        var sheet = Sheet("blend.aseprite");
+        var seen = Pixel(sheet, 0, x, 4) * 255;
+        Assert.InRange(Vector4.Distance(new(r, g, b, 255), seen), 0, 1.5f);
+        // Hidden and reference layers cover this column, and nothing else does.
+        Assert.Equal(0, Pixel(sheet, 0, 7, 4).W);
     }
 
     [Fact]
-    public void AnAsepriteFileLooksLikeItsExportedPicture()
+    public void AsepriteTileMapsPalettesAndGraysAreFlattened()
     {
-        var sheet = Sheet("boonga.ase");
-        var picture = Png("aseprite/boonga.png");
-        for (int i = 0; i < sheet.Pictures.Length; i++)
-            for (int y = 0; y < sheet.Height; y++)
-                for (int x = 0; x < sheet.Width; x++)
-                {
-                    var expected = Texel(picture, i * sheet.Width + x, y);
-                    var actual = Pixel(sheet, i, x, y);
-                    if (expected.W == 0) Assert.Equal(0, actual.W);
-                    else Assert.Equal(expected, actual);
-                }
-    }
-
-    [Fact]
-    public void AsepriteTileMapsPalettesAndBlendModesAreFlattened()
-    {
-        // A tile map layer: sand around water.
+        // The corner of the tile, and the pixel to its right, in each of the mirrored tiles.
         var tiles = Sheet("tiles.aseprite");
-        Assert.Equal(1, Pixel(tiles, 0, 24, 24).W);
-        Assert.True(Pixel(tiles, 0, 24, 24).X < Pixel(tiles, 0, 24, 1).X);
-        // Three dots from a palette on nothing.
+        Vector4 gold = new Vector4(255, 192, 64, 255) / 255, blue = new Vector4(64, 192, 255, 255) / 255;
+        Assert.Equal((gold, blue, gold), (Pixel(tiles, 0, 0, 0), Pixel(tiles, 0, 1, 0), Pixel(tiles, 0, 0, 1)));
+        Assert.Equal((gold, blue, gold), (Pixel(tiles, 0, 7, 0), Pixel(tiles, 0, 6, 0), Pixel(tiles, 0, 7, 1)));
+        Assert.Equal((gold, blue, gold), (Pixel(tiles, 0, 8, 3), Pixel(tiles, 0, 9, 3), Pixel(tiles, 0, 8, 2)));
+        Assert.Equal((gold, gold, blue), (Pixel(tiles, 0, 12, 0), Pixel(tiles, 0, 13, 0), Pixel(tiles, 0, 12, 1)));
+        Assert.Equal((0, 1, 0), (Pixel(tiles, 0, 0, 4).W, Pixel(tiles, 0, 4, 4).W, Pixel(tiles, 0, 8, 4).W));
+        // Dots from a palette. Color 2 stands for nothing.
         var indexed = Sheet("indexed.aseprite");
-        Assert.Equal(0, Pixel(indexed, 0, 0, 0).W);
-        Assert.Equal(new Vector4(172, 50, 50, 255) / 255, Pixel(indexed, 0, 14, 13));
-        Assert.Equal(1, Pixel(Sheet("combine.aseprite"), 0, 64, 64).W);
+        Assert.Equal((0, 0), (Pixel(indexed, 0, 0, 0).W, Pixel(indexed, 0, 1, 2).W));
+        Assert.Equal(new Vector4(172, 50, 50, 255) / 255, Pixel(indexed, 0, 2, 2));
+        Assert.Equal(new Vector4(55, 148, 110, 255) / 255, Pixel(indexed, 0, 1, 1));
+        // The first column lies outside of the picture.
+        Assert.Equal(new Vector4(50, 50, 50, 128) / 255, Pixel(Sheet("gray.aseprite"), 0, 0, 0));
     }
 
     [Fact]
@@ -251,30 +262,34 @@ public sealed class FlatImportTests
     [Fact]
     public void LdtkProjectsGiveLayersNumbersAndEntities()
     {
-        var art = Assert.Single(Maps("ldtk/game_1-1-3.ldtk"));
+        var art = Assert.Single(Maps("ldtk/room.ldtk"));
         var map = art.Map;
-        Assert.Equal((46, 36, 8f), (map.Width, map.Height, map.TileWidth));
+        Assert.Equal((20, 12, 8f), (map.Width, map.Height, map.TileWidth));
         Assert.Equal(new Vector4(0x1a, 0x1b, 0x2c, 255) / 255, map.Background);
         // The sky lies behind, and the walls have their numbers beside the tiles that the rules placed.
         Assert.Equal("Sky", map.Layers[0].Name);
-        var walls = map.Tiles("IntGrid");
+        var walls = map.Tiles("Walls");
         Assert.NotNull(walls.Values);
-        Assert.Contains(walls.Values!, v => v != 0);
-        int placed = map.Layers.OfType<TileLayer>().Where(l => l.Name == "IntGrid").Sum(l => Enumerable.Range(0, l.Width * l.Height).Count(i => !l[i % l.Width, i / l.Width].IsEmpty));
-        Assert.Equal(961, placed);
+        Assert.Equal((1, 2, 0), (walls.Value(0, 0), walls.Value(3, 10), walls.Value(3, 3)));
+        int placed = map.Layers.OfType<TileLayer>().Where(l => l.Name == "Walls").Sum(l => Enumerable.Range(0, l.Width * l.Height).Count(i => !l[i % l.Width, i / l.Width].IsEmpty));
+        Assert.Equal(walls.Values!.Count(v => v == 1), placed);
+        Assert.Equal(TileFlip.X, walls[19, 4].Flip);
+        Assert.Equal(new Vector2(.5f, 1), map.Layers[0].Parallax);
         var birds = map.Objects.Where(o => o.Class == "Bird").ToArray();
-        Assert.Equal(new Vector2(272, 16), birds[0].Position);
+        Assert.Equal(new Vector2(40, 16), birds[0].Position);
         Assert.Equal("#EA0CCC", birds[0].Properties.Text("color"));
-        Assert.Contains("1.0 or later", Assert.Throws<InvalidDataException>(() => Maps("ldtk/game_1-1-3.ldtk", (_, bytes) =>
-            Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\"jsonVersion\": \"1.1.3\"", "\"jsonVersion\": \"0.9.3\"")))).Message);
+        // The player stands on its pivot.
+        Assert.Equal(new Vector2(16, 72), map.Objects.Single(o => o.Class == "Player").Position);
+        Assert.Contains("1.0 or later", Assert.Throws<InvalidDataException>(() => Maps("ldtk/room.ldtk", (_, bytes) =>
+            Encoding.UTF8.GetBytes(Encoding.UTF8.GetString(bytes).Replace("\"jsonVersion\": \"1.5.3\"", "\"jsonVersion\": \"0.9.3\"")))).Message);
     }
 
     [Fact]
     public void LdtkLevelsInTheirOwnFilesAreFound()
     {
-        var levels = Maps("ldtk/SeparateLevelFiles.ldtk");
+        var levels = Maps("ldtk/apart.ldtk");
         Assert.Equal(["Level_A", "Level_B", "Level_C"], levels.Select(l => l.Map.Name));
-        var walls = levels[0].Map.Tiles("IntGrid");
+        var walls = levels[0].Map.Tiles("Walls");
         Assert.Equal(1, walls.Properties.Whole("walls"));
         var collider = new TileCollider([walls], (layer, x, y) => layer.Value(x, y) == 1 ? TileShape.Solid : null);
         Assert.Contains(Enumerable.Range(0, walls.Width * walls.Height), i => collider[i % walls.Width, i / walls.Width] == TileShape.Solid);
@@ -368,7 +383,7 @@ public sealed class FlatImportTests
     [Fact]
     public void TheManifestGivesSheetsAndFreshMaps()
     {
-        const string manifest = """{"sheets":{"hero":"aseprite/player.aseprite"},"maps":{"cave":"tiled/cave.tmx","world":"ldtk/SeparateLevelFiles.ldtk"}}""";
+        const string manifest = """{"sheets":{"hero":"aseprite/player.aseprite"},"maps":{"cave":"tiled/cave.tmx","world":"ldtk/apart.ldtk"}}""";
         var assets = Assets.Load(new MemoryStream(Encoding.UTF8.GetBytes(manifest)), path => File.Exists(Fixture(path)) ? File.OpenRead(Fixture(path)) : null);
         Assert.Equal(14, assets.Sheet("hero").Pictures.Length);
         var art = assets.Map("cave");
