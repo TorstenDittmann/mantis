@@ -1,0 +1,38 @@
+using System.Text.Json;
+using static System.Math;
+
+/// <summary>
+/// The lines of the actors. voices/chosen.json says which take of each line was kept; the takes lie beside the recordings, in voice/ID.TAKE.wav. Here each gets
+/// the place where it is said: the cloth of a tent close around it, the open plain that gives nothing back, or a storm that somebody shouts through.
+/// </summary>
+static class Speech
+{
+    private enum Place { Page, Tent, Open, Storm }
+    /// <param name="Loud">What the ear hears: a whisper lies ten decibels below a shout, not forty as in life.</param>
+    private readonly record struct Way(Place Place, double Loud);
+    private static readonly Dictionary<string, Way> Ways = new()
+    {
+        ["c04.page"] = new(Place.Page, -21), ["c04.knife"] = new(Place.Tent, -21), ["c04.brain"] = new(Place.Tent, -23), ["c04.alive"] = new(Place.Tent, -22), ["c04.flinch"] = new(Place.Tent, -20), ["c04.quiet"] = new(Place.Tent, -21), ["c04.fewer"] = new(Place.Open, -22),
+        ["c04.wind"] = new(Place.Open, -16), ["c04.barking"] = new(Place.Storm, -16), ["c04.rope"] = new(Place.Storm, -16), ["c04.empty"] = new(Place.Open, -22), ["c04.they"] = new(Place.Open, -22), ["c04.they.2"] = new(Place.Open, -13), ["c04.lake"] = new(Place.Open, -20), ["c04.last"] = new(Place.Open, -24), ["c04.dogs.3"] = new(Place.Open, -17),
+    };
+
+    public static void Make(Book book, string here)
+    {
+        string list = Path.Combine(here, "voices", "chosen.json"), takes = Path.Combine(Tapes.Folder, "..", "voice"); if (!File.Exists(list)) return;
+        foreach (var (id, take) in JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(list))!)
+        {
+            string path = Path.Combine(takes, $"{id}.{take}.wav"); if (!File.Exists(path)) continue; string scene = id; while (!Ways.ContainsKey(scene) && scene.Count(c => c == '.') > 1) scene = scene[..scene.LastIndexOf('.')];
+            var way = Ways.GetValueOrDefault(scene, new(Place.Open, -20)); book.Said($"say_{id}", d => Put(Trim(Tapes.File(path)), way.Place, d), way.Loud, 5, 32000);
+        }
+    }
+
+    private static Stereo Put(double[] x, Place place, Dice dice)
+    {
+        // The warmth of a close microphone, a little less of what hisses, and a hand that holds the loud words.
+        x.High(70).Bell(210, .9, 1.5).Bell(3100, .8, 1.5).Bell(7200, 1.6, -3); var y = new Stereo(x, x).Calm(-20, 1.8, .006, .12).L;
+        if (place == Place.Tent) y = y.Walls(dice, .16, .003, .014, 8, 2600);
+        if (place == Place.Storm) { y.High(260).Low(3100).Drive(1.3); var slap = ((double[])y.Clone()).Low(1500); y = Dsp.New((double)y.Length / Dsp.Rate + .5).Mix(y).Mix(slap, .19, .16).Mix(slap, .37, .07); double p = 0; var gust = Dsp.Drift((double)y.Length / Dsp.Rate + .1, 1.4, dice); y.Shape(t => { p = gust[Min(gust.Length - 1, (int)(t * Dsp.Rate))]; return .75 + .25 * p; }); }
+        return new(y, y);
+    }
+    private static double[] Trim(double[] x) { double top = x.Peak() * .012; int a = 0, b = x.Length; while (a < b && Abs(x[a]) < top) a++; while (b > a && Abs(x[b - 1]) < top * .6) b--; a = Max(0, a - (int)(.05 * Dsp.Rate)); b = Min(x.Length, b + (int)(.12 * Dsp.Rate)); return x[a..b].Fade(.01, .05); }
+}
