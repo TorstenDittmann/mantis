@@ -7,7 +7,11 @@ vec3 leaning(vec4 a, vec4 b, vec4 c, vec3 w) {
     return vec3(0., u.y, u.x) * w.x + vec3(v.x, 0., -v.y) * w.y + vec3(t.x, t.y, 0.) * w.z;
 }
 // How light the snow is, and how it leans along x and z.
-vec3 cups(vec2 at) { vec4 a = texture(cdsnow, at); return vec3(clamp(.5 + (a.a - .86) * 3., 0., 1.), a.r, 1. - a.g); }
+// Two pictures of it, one turned and larger, take turns, so that no eye finds the same place twice.
+vec3 cups(vec2 at) {
+    const mat2 turn = mat2(.788, -.616, .616, .788); vec2 to = at + .22 * vec2(noise2(at * .63), noise2(at * .63 + 9.)); vec4 a = texture(cdsnow, to), b = texture(cdsnow, turn * to * .61 + .37); float which = smoothstep(.40, .60, noise2(at * .47 + 3.));
+    vec2 one = vec2(a.r, 1. - a.g) - .5, two = (vec2(b.r, 1. - b.g) - .5) * turn; return vec3(clamp(.5 + (mix(a.a, b.a, which) - .86) * 3., 0., 1.), mix(one, two, which) + .5);
+}
 #define AROUND(map, mid, gain, at, tone, much) { vec3 o_ = (at) * vec3(1., -1., 1.); vec4 a_ = texture(map, o_.zy), b_ = texture(map, o_.xz), c_ = texture(map, o_.xy); lean += (much) * leaning(a_, b_, c_, w); tone = clamp(.5 + (dot(vec3(a_.a, b_.a, c_.a), w) - (mid)) * (gain), 0., 1.); }
 
 void surface(inout Surface s, SurfaceInput i) {
@@ -27,7 +31,7 @@ void surface(inout Surface s, SurfaceInput i) {
     float line = 1. - smoothstep(-260., 260., height - cdhome.w + (broad - .5) * 700. - open * 60.); float hold = mix(.93, .62, line) + .10 * clamp(over, -1., 1.) - .07 * (broad - .5);
     float cover = smoothstep(hold - .05, hold + .06, flatness + (fine - .5) * .10); cover = max(cover, smoothstep(.90, .955, n.y + (tone - .5) * .05)); cover = max(cover, smoothstep(.76, .84, n.y + (tone - .5) * .04) * smoothstep(2650., 2950., height) * smoothstep(3900., 3700., height));
     vec2 along_ = vec2(dot(p.xz, vec2(.94, .34)) / 5.5, dot(p.xz, vec2(-.34, .94))); float ice = smoothstep(.50, .80, noise2(along_ / 34. + 4.) * .45 + noise2(along_ / 11.) * .35 + noise2(p.xz / 700.) * .3) * smoothstep(.90, .97, n.y) * smoothstep(300., 900., height) * .8;
-    vec3 white = mix(vec3(.86, .85, .82), vec3(.91, .89, .86), broad), drift = cups(p.xz / 3.1), drifts = cups(p.zx / 41.); white *= mix(1., .55 + drift.r * .9, exp(-away / 60.)); white = mix(white, vec3(.46, .56, .62), ice);
+    vec3 white = mix(vec3(.86, .85, .82), vec3(.91, .89, .86), broad), drift = cups(p.xz / 3.1), drifts = cups(p.zx / 41.); float calm = mix(.25, 1., smoothstep(.35, .65, noise2(p.xz / 26. + 40.))); drift = mix(vec3(.5), drift, calm); white *= mix(1., .55 + drift.r * .9, exp(-away / 60.)); white = mix(white, vec3(.46, .56, .62), ice);
     vec3 roll = vec3(drifts.g - .5, 0., drifts.b - .5) * .5 + vec3(drift.g - .5, 0., drift.b - .5) * .8 * exp(-away / 60.);
 
     // The glacier in the pass: great cups that the wind has cut, bands of old dirt along the flow, and crevasses across it.
