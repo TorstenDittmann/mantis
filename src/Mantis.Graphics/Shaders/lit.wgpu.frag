@@ -302,9 +302,8 @@ float pastOccluder(float gap) {
     return gap <= 0. ? 1. : exp(-gap / max(lightDepth, 1e-6));
 }
 
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 
 float hash21(vec2 p) {
     vec3 a = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
@@ -442,12 +441,12 @@ float contactShadow(vec3 p, vec3 n, vec3 l, vec3 dpdx, vec3 dpdy, vec2 depthSlop
         vec2 center = uv * 2. - 1.;
         uv.y = 1. - uv.y;
         float d = textureLod(sceneDepth, uv, 0.).r;
-        if (d >= ndc.z) continue;
+        if (d <= ndc.z) continue;
         // Rasterized depth is affine over a triangle even after clipping. Reject
         // its own samples before unprojection can magnify depth rounding errors.
         vec2 offset = uv * size - gl_FragCoord.xy;
         float expected = gl_FragCoord.z + dot(depthSlope, offset);
-        if (abs(d - expected) <= 4.e-7 * (1. + abs(offset.x) + abs(offset.y))) continue;
+        if (abs(d - expected) <= (1.e-7 + 2.e-6 * gl_FragCoord.z) * (1. + abs(offset.x) + abs(offset.y))) continue;
         vec4 hit = cameraInverse * vec4(center, d, 1.);
         hit.xyz /= hit.w;
         if (dot(hit.xyz - p, plane) <= clearance) continue;
@@ -468,7 +467,7 @@ float softEdge() {
     vec2 uv = ndc * .5 + .5;
     uv.y = 1. - uv.y;
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= SKY_DEPTH) return 1.;
+    if (d <= SKY_DEPTH) return 1.;
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     hit.xyz /= hit.w;
     // Both points lie on this pixel's view ray, perspective or orthographic.
@@ -785,7 +784,7 @@ float snowShelter(vec3 p) { return max(shelterCover(p), mapCover(p, vec3(0., 1.,
 float sceneDistance(vec2 uv) {
     if (mantisInputs.x < .5) return 1e9;
     float d = textureLod(sceneDepth, clamp(uv, 0., 1.), 0.).r;
-    if (d >= SKY_DEPTH) return 1e9;
+    if (d <= SKY_DEPTH) return 1e9;
     vec2 ndc = vec2(uv.x * 2. - 1., 1. - uv.y * 2.);
     vec4 hit = cameraInverse * vec4(ndc, d, 1.);
     return distance(hit.xyz / hit.w, camera.xyz);
@@ -1200,9 +1199,9 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
         vec4 clip = origin + along * t;
         if (clip.w <= 0.) break;
         vec3 ndc = clip.xyz / clip.w;
-        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z > 1.) break;
+        if (any(greaterThan(abs(ndc.xy), vec2(1.))) || ndc.z < 0.) break;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
-        if (d < SKY_DEPTH && d < ndc.z) {
+        if (d > SKY_DEPTH && d > ndc.z) {
             vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
             float gap = distance(camera.xyz, start + r * t) - distance(camera.xyz, h.xyz / h.w);
             if (gap < thickness + (t - last)) {
@@ -1220,13 +1219,13 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
         vec4 clip = origin + along * mid;
         vec3 ndc = clip.xyz / clip.w;
         float d = textureLod(sceneDepth, historyUV(ndc), 0.).r;
-        if (d < ndc.z) hi = mid; else lo = mid;
+        if (d > ndc.z) hi = mid; else lo = mid;
     }
     vec4 clip = origin + along * hi;
     vec3 ndc = clip.xyz / clip.w;
     vec2 uv = historyUV(ndc);
     float d = textureLod(sceneDepth, uv, 0.).r;
-    if (d >= SKY_DEPTH) return vec4(0.);
+    if (d <= SKY_DEPTH) return vec4(0.);
     vec4 h = reflectionMatrices[1] * vec4(ndc.xy, d, 1.);
     vec3 hit = h.xyz / h.w;
 
@@ -1238,7 +1237,7 @@ vec4 screenReflection(vec3 n, vec3 v, float roughness) {
     if (any(greaterThan(abs(previous.xy), vec2(1.)))) return vec4(0.);
     vec2 back = historyUV(previous);
     float pd = textureLod(previousDepth, back, 0.).r;
-    if (pd >= SKY_DEPTH) return vec4(0.);
+    if (pd <= SKY_DEPTH) return vec4(0.);
     vec4 ph = reflectionMatrices[3] * vec4(previous.xy, pd, 1.);
     float tolerance = max(.5 * thickness, .02 * distance(camera.xyz, hit));
     if (distance(ph.xyz / ph.w, hit) > tolerance) return vec4(0.);

@@ -115,6 +115,17 @@ internal static partial class Program
         scene.Add(leftPose, leftGroup);
         Draw(blue, green); // Reuse formerly empty slots in reverse draw order.
         scene.Batches.Clear();
+
+        // Five millimetres between two surfaces half a kilometre away, seen past a near plane that a hand may come close
+        // to. The one behind comes last, so it would win wherever both land on one depth.
+        scene.ViewProjection = Matrix4x4.CreatePerspective(.01f, .01f, .005f, 4000);
+        scene.Add(Far(leftPose, 500, new(0, 0, 1, 1)), leftGroup);
+        scene.Add(Far(leftPose, 500.005f, new(1, 0, 0, 1)), leftGroup);
+        scene.Add(Far(rightPose, 500, new(0, 1, 0, 1)), rightGroup);
+        scene.Add(Far(rightPose, 500.005f, new(1, 0, 0, 1)), rightGroup);
+        Draw(blue, green);
+        scene.ViewProjection = Matrix4x4.Identity;
+        scene.Batches.Clear();
         Draw();
 
 #if WEB
@@ -218,6 +229,9 @@ internal static partial class Program
             new(new(x + .4f, -.75f, .5f), default, color, default),
             new(new(x, .75f, .5f), default, color, default)
         ], triangle);
+
+        Mesh Far(Mesh pose, float distance, Vector4 color) =>
+            new([.. pose.Vertices.Select(v => v with { Position = new(v.Position.X * 500, v.Position.Y * 500, -distance), Color = color })], triangle);
 
         void Draw(int left = -1, int right = -1)
         {

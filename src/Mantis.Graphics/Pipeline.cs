@@ -106,22 +106,24 @@ public partial class GpuHost
     // depth and the refraction copy after it.
     private const uint LitSamplers = 9, MappedSamplers = 14;
 
+    // "camera" separates the camera's depth, which is reversed, from the depth maps of lights.
     private nint CreatePipeline(string program, uint samplers, bool depthOnly = false,
         GPUSampleCount samples = GPUSampleCount.SampleCount1, bool transparent = false, bool post = false,
         SurfaceShader? surface = null, GPUTextureFormat? format = null, bool fog = false, ScreenShader? screen = null,
-        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, MaterialState? material = null)
+        string? vertexCode = null, GPUCullMode cull = GPUCullMode.None, MaterialState? material = null, bool camera = false)
     {
+        camera |= !depthOnly;
         var output = format ?? (program is "lit" or "mapped" or "custom" or "impostor" ? _worldFormat : Rgba);
         var key = new ProgramKey(program, samples, depthOnly ? default : output, (object?)surface ?? screen, vertexCode,
-            transparent, cull, material, depthOnly, _debug == DebugView.Overdraw, samplers, post, fog);
+            transparent, cull, material, depthOnly, _debug == DebugView.Overdraw, samplers, post, fog, camera);
         return Pooled(key, () => BuildPipeline(program, samplers, depthOnly, samples, transparent, post, surface,
-            output, fog, screen, vertexCode, cull, default, material));
+            output, fog, screen, vertexCode, cull, default, material, camera));
     }
 
     // Compile a general program or one of its specialized copies, which belong to it and are kept with it.
     private nint BuildPipeline(string program, uint samplers, bool depthOnly, GPUSampleCount samples, bool transparent,
         bool post, SurfaceShader? surface, GPUTextureFormat format, bool fog, ScreenShader? screen,
-        string? vertexCode, GPUCullMode cull, ShaderVariant variant, MaterialState? material)
+        string? vertexCode, GPUCullMode cull, ShaderVariant variant, MaterialState? material, bool camera)
     {
         // A project vertex function replaces the engine's vertex stage and reads its parameters too. A shaded
         // mapped mesh without one uses the engine's mapped stage that also passes the instance data.
@@ -172,7 +174,7 @@ public partial class GpuHost
                 {
                     EnableDepthTest = depthTest,
                     EnableDepthWrite = depthWrite,
-                    CompareOp = GPUCompareOp.LessOrEqual
+                    CompareOp = camera ? GPUCompareOp.GreaterOrEqual : GPUCompareOp.LessOrEqual
                 },
                 TargetInfo = new() { HasDepthStencilTarget = !post, DepthStencilFormat = post ? default : Depth },
                 FirstLayout = post || program == "scene" ? default : WorldLayout
@@ -238,7 +240,7 @@ public partial class GpuHost
             if (variant == default && screen == null &&
                 program is "scene" or "lit" or "mapped" or "custom" or "impostor" or "fog" or "shadow" or "cutout" or "impostordepth")
                 RegisterSpecializable(pipeline, features => BuildPipeline(program, samplers, depthOnly, samples,
-                    transparent, post, surface, format, fog, screen, vertexCode, cull, features, material));
+                    transparent, post, surface, format, fog, screen, vertexCode, cull, features, material, camera));
             return pipeline;
         }
         finally

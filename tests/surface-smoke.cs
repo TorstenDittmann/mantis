@@ -111,7 +111,7 @@ byte[] Prepare(string root)
     var surface = Path.Combine(folder, "Assets", (string)manifest["surfaces"]!["test"]!);
     var data = JsonNode.Parse(File.ReadAllText(surface))!;
     var names = data["parameters"]!.AsArray().Select(p => (string)p!["name"]!).ToArray();
-    Check.That((string?)data["format"] == "mantis.surface/2" && names.SequenceEqual(parameters.Select(p => p.Name)), ((string?)data["format"], string.Join(",", names)));
+    Check.That((string?)data["format"] == "mantis.surface/3" && names.SequenceEqual(parameters.Select(p => p.Name)), ((string?)data["format"], string.Join(",", names)));
     Check.That(((string)data["wgsl"]!).Contains("fn main(") && ((string)data["mappedWgsl"]!).Contains("fn main("), "wgsl entry points");
     Check.Json("[0.3, 1, 0, 0]", data["parameters"]![1]!["default"]);
 

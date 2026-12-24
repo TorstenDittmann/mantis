@@ -6,7 +6,7 @@ public partial class GpuHost
 {
     /// <summary>True when this camera split depth to cull resident detail against current occluders.</summary>
     public bool HierarchicalDepthActive { get; private set; }
-    /// <summary>Bytes of maximum depth levels, already included in ResidentScratchBytes.</summary>
+    /// <summary>Bytes of farthest depth levels, already included in ResidentScratchBytes.</summary>
     public long HierarchicalDepthBytes { get; private set; }
     private nint _hierarchy;
     private readonly nint[] _depthKernels = new nint[4];

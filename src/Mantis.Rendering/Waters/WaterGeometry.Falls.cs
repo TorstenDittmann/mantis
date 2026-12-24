@@ -123,11 +123,13 @@ public sealed partial class WaterGeometry
         public int Append(Scene scene, ShaderMaterial veil, ShaderMaterial boil, double seconds, float blend, Vector4 map, float sway)
         {
             int triangles = 0;
-            // All patterns repeat after 64 seconds.
+            // All patterns repeat after 64 seconds. The instances carry the clock, so water that falls the same way as
+            // in the last frame uploads nothing.
             float phase = (float)(seconds % 64), time = Water.FallSeconds, end = time + .35f / MathF.Max(Water.ImpactSpeed, 1);
             var vertices = _sheet.Vertices;
             Vector3 min = new(float.PositiveInfinity), max = new(float.NegativeInfinity);
-            bool any = false;
+            for (int i = 0; i < _layers.Count; i++) _layers[i] = new(Matrix4x4.Identity, new(i, 1, phase, 1));
+            bool any = false, changed = false;
             // Where no water falls yet or any more, the mesh goes on along the path of the water next to the gap.
             for (int column = 0; column <= _columns; column++)
             {
@@ -162,15 +164,17 @@ public sealed partial class WaterGeometry
                     if (Vector3.Dot(outer, Water.Outward + Vector3.UnitY) < 0) outer = -outer;
                     var place = at + outer * (.5f * thickness) + new Vector3(0, head / 3 * bow, 0) - Water.Outward * back;
                     float side = MathF.Min(across, 1 - across) * Water.Width;
-                    vertices[v] = new(place, outer, new(thickness, MathF.Max(Water.Left.Y - at.Y, 0), velocity.Length(), side), new(across * Water.Width, phase - t + back / MathF.Max(speed, .5f)));
+                    Vertex vertex = new(place, outer, new(thickness, MathF.Max(Water.Left.Y - at.Y, 0), velocity.Length(), side), new(across * Water.Width, back / MathF.Max(speed, .5f) - t));
+                    changed |= vertices[v] != vertex;
+                    vertices[v] = vertex;
                     any |= thickness > 0;
                     (min, max) = (Vector3.Min(min, place), Vector3.Max(max, place));
                 }
             }
+            if (changed) _sheet.MarkVerticesChanged();
             if (any && Geometry.Visible(min - new Vector3(1), max + new Vector3(1), scene.ViewProjection))
             {
-                _sheet.MarkVerticesChanged();
-                scene.Batches.Add(_layers.Bind(new(vertices, _sheet.Indices) { Shading = veil }, RenderPass.Transparent) with { Bounds = new(min - new Vector3(1), max + new Vector3(1)) });
+                                scene.Batches.Add(_layers.Bind(new(vertices, _sheet.Indices) { Shading = veil }, RenderPass.Transparent) with { Bounds = new(min - new Vector3(1), max + new Vector3(1)) });
                 triangles += _sheet.Indices.Length;
             }
             if (Water.Churn > .02f)

@@ -68,9 +68,8 @@ layout(location=0) out vec4 pixel;
 #define CLOUD_FLASH fogData[52]
 layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
 const float pi = 3.141592653589793;
-// The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
-// lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
-const float SKY_DEPTH = .9999998;
+// The camera's depth runs from 1 at the near plane to 0 at the far one, where the sky stays.
+const float SKY_DEPTH = 0.;
 // Share of the light around it that a streak sends toward the eye at its full width.
 const float STREAK = .3;
 
@@ -788,7 +787,7 @@ void main() {
     vec2 position = PASS == 1 ? vec2(texel) + 1. : gl_FragCoord.xy;
     vec2 ndc = ndcAt(position, size);
     float d = texelFetch(sceneDepth, texel, 0).r;
-    bool sky = d >= SKY_DEPTH;
+    bool sky = d <= SKY_DEPTH;
     vec4 hit = fogMatrices[0] * vec4(ndc, d, 1.);
     vec3 eye = EYE.xyz, l = unitOr(SUN.xyz, vec3(0.));
     // Indoor scenes may have no sun. A zero direction then scatters no sunlight.

@@ -66,7 +66,7 @@ public sealed class AccumulationTests
         using var file = new MemoryStream();
         shader.Save(file);
         var bytes = file.ToArray();
-        Assert.Contains("mantis.resolve/1", Encoding.UTF8.GetString(bytes));
+        Assert.Contains("mantis.resolve/2", Encoding.UTF8.GetString(bytes));
         using var manifest = new MemoryStream("""{"resolves":{"falls":"Prepared/a.resolve","rapids":"Prepared/a.resolve"}}"""u8.ToArray());
         var assets = Assets.Load(manifest, _ => new MemoryStream(bytes));
         var loaded = assets.Resolve("falls");

@@ -11,7 +11,7 @@ public partial class GpuHost
     // stage, and the vertex stage too when the surface has a vertex function. Shadow (sun, local
     // lights and camera depth) and Motion exist only for a vertex function, so a moved vertex lands
     // in the same place in every pass. Others keep the shared depth and motion programs.
-    // Prepass is the depth program at the lit sample count, for the camera depth that the opaque pass reuses.
+    // Prepass is the depth program for the camera depth that the opaque pass reuses, reversed and at the lit sample count.
     // Accumulate is the vertex function in the accumulation layer, for RenderPass.Accumulate batches.
     private enum SurfaceProgram { Color, Transparent, Shadow, Prepass, Motion, Accumulate }
 
@@ -65,8 +65,6 @@ public partial class GpuHost
     private nint SurfacePipeline(SurfaceShader shader, SurfaceProgram program, bool mapped,
         MaterialState state = default, GPUCullMode cull = GPUCullMode.None)
     {
-        // Single-sampled, the shadow program already matches the camera depth target.
-        if (program == SurfaceProgram.Prepass && LitSamples <= 1) program = SurfaceProgram.Shadow;
         // Only the fields that change a pipeline belong to the key. Shadows and motion keep the shared state.
         state = program is SurfaceProgram.Color or SurfaceProgram.Transparent
             ? state with { Fog = true, Order = 0, Cull = MaterialCull.None } : default;
@@ -94,7 +92,7 @@ public partial class GpuHost
             {
                 SurfaceProgram.Shadow => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
                     vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
-                SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true,
+                SurfaceProgram.Prepass => CreatePipeline(mapped ? "cutout" : "shadow", mapped ? 1u : 0u, depthOnly: true, camera: true,
                     samples: samples, vertexCode: mapped ? vertex?.Cutout : vertex?.Shadow, cull: cull),
                 SurfaceProgram.Motion => CreateMotionPipeline(mapped, mapped ? vertex!.MappedMotion : vertex!.Motion, shader.Name),
                 SurfaceProgram.Accumulate => AccumulatePipeline(vertex!.Accumulate, shader.Name),

@@ -85,52 +85,51 @@ fn main_1() {
     unnamed_1.gl_Position = (_e116 * vec4<f32>(_e117.x, _e117.y, _e117.z, 1f));
     let _e126 = unnamed.material[0u];
     if (_e126 == 7f) {
-        let _e130 = unnamed_1.gl_Position[3u];
-        unnamed_1.gl_Position[2u] = _e130;
+        unnamed_1.gl_Position[2u] = 0f;
     }
     n = vec3<f32>(0f, 1f, 0f);
-    let _e133 = normal_1;
-    let _e134 = normal_1;
-    if (dot(_e133, _e134) > 0.0001f) {
-        let _e137 = model0_1;
-        let _e138 = model1_1;
-        let _e139 = model2_1;
-        let _e140 = model3_1;
-        let _e161 = mat4x4<f32>(vec4<f32>(_e137.x, _e137.y, _e137.z, _e137.w), vec4<f32>(_e138.x, _e138.y, _e138.z, _e138.w), vec4<f32>(_e139.x, _e139.y, _e139.z, _e139.w), vec4<f32>(_e140.x, _e140.y, _e140.z, _e140.w));
-        m = mat3x3<f32>(_e161[0].xyz, _e161[1].xyz, _e161[2].xyz);
-        let _e170 = m[0];
-        let _e172 = m[0];
-        let _e175 = m[1];
-        let _e177 = m[1];
-        let _e180 = m[2];
-        let _e182 = m[2];
-        lengths = vec3<f32>(dot(_e170, _e172), dot(_e175, _e177), dot(_e180, _e182));
-        let _e185 = m;
-        let _e186 = normal_1;
-        let _e187 = lengths;
-        n = normalize((_e185 * (_e186 / max(_e187, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
+    let _e130 = normal_1;
+    let _e131 = normal_1;
+    if (dot(_e130, _e131) > 0.0001f) {
+        let _e134 = model0_1;
+        let _e135 = model1_1;
+        let _e136 = model2_1;
+        let _e137 = model3_1;
+        let _e158 = mat4x4<f32>(vec4<f32>(_e134.x, _e134.y, _e134.z, _e134.w), vec4<f32>(_e135.x, _e135.y, _e135.z, _e135.w), vec4<f32>(_e136.x, _e136.y, _e136.z, _e136.w), vec4<f32>(_e137.x, _e137.y, _e137.z, _e137.w));
+        m = mat3x3<f32>(_e158[0].xyz, _e158[1].xyz, _e158[2].xyz);
+        let _e167 = m[0];
+        let _e169 = m[0];
+        let _e172 = m[1];
+        let _e174 = m[1];
+        let _e177 = m[2];
+        let _e179 = m[2];
+        lengths = vec3<f32>(dot(_e167, _e169), dot(_e172, _e174), dot(_e177, _e179));
+        let _e182 = m;
+        let _e183 = normal_1;
+        let _e184 = lengths;
+        n = normalize((_e182 * (_e183 / max(_e184, vec3<f32>(0.0000001f, 0.0000001f, 0.0000001f)))));
     }
-    let _e192 = p;
-    world = _e192;
-    let _e193 = n;
-    surfaceNormal = _e193;
-    let _e195 = lightmapCharts_1[0u];
-    if (_e195 < 0f) {
+    let _e189 = p;
+    world = _e189;
+    let _e190 = n;
+    surfaceNormal = _e190;
+    let _e192 = lightmapCharts_1[0u];
+    if (_e192 < 0f) {
         local = vec3<f32>(0f, 0f, -1f);
     } else {
-        let _e197 = lightmapUV_1;
-        let _e198 = _e197.xy;
-        let _e200 = lightmapUV_1[2u];
-        let _e202 = lightmapCharts_1[0u];
-        local = vec3<f32>(_e198.x, _e198.y, (_e200 + _e202));
+        let _e194 = lightmapUV_1;
+        let _e195 = _e194.xy;
+        let _e197 = lightmapUV_1[2u];
+        let _e199 = lightmapCharts_1[0u];
+        local = vec3<f32>(_e195.x, _e195.y, (_e197 + _e199));
     }
-    let _e207 = local;
-    lightmapCoord = _e207;
-    let _e208 = color_1;
-    let _e209 = tint_1;
-    albedo = (_e208 * _e209);
-    let _e211 = uv_1;
-    coord = _e211;
+    let _e204 = local;
+    lightmapCoord = _e204;
+    let _e205 = color_1;
+    let _e206 = tint_1;
+    albedo = (_e205 * _e206);
+    let _e208 = uv_1;
+    coord = _e208;
     return;
 }
 

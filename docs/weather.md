@@ -142,8 +142,6 @@ var rain = new RainMap(256) { Lookup = path => _town.HighestHit(path.At(100), pa
 rain.Invalidate(new BatchBounds(min, max));   // the wall that fell
 ```
 
-A surface shader from an older SDK draws as before without a map. With one it stops with an error that asks for `mantis prepare`.
-
 ### Draw your own drops
 
 Set `Streaks` or `Flakes` to zero when a game draws its own. The haze, the slant under shelters and the rings still follow `Rain` and `Snow`. To have rings without any other rain, leave `Rain` at zero and set `Ripples`.

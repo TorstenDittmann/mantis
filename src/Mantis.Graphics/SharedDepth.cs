@@ -53,19 +53,19 @@ public partial class GpuHost
         _ => GPUSampleCount.SampleCount1
     };
 
-    // The opaque pass draws every surface the prepass drew, plus any it skipped, with LessOrEqual.
+    // The opaque pass draws every surface the prepass drew, plus any it skipped, with GreaterOrEqual.
     // Matching surfaces pass with equal depth, so each covered pixel is shaded once.
     private void DrawSceneDepth(nint commands, Scene scene)
     {
         var samples = LitSampleCount;
-        if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, samples: samples);
+        if (!MotionInDepthPass && _prepassPipeline == 0) _prepassPipeline = CreatePipeline("shadow", 0, depthOnly: true, camera: true, samples: samples);
         if (!MotionInDepthPass && _prepassCutoutPipeline == 0 && HasMappedWorld(scene))
-            _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, samples: samples);
+            _prepassCutoutPipeline = CreatePipeline("cutout", 1, depthOnly: true, camera: true, samples: samples);
         if (!MotionInDepthPass && _prepassImpostorPipeline == 0 && _impostors)
-            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, samples: samples);
+            _prepassImpostorPipeline = CreatePipeline("impostordepth", 2, depthOnly: true, camera: true, samples: samples);
         var depth = new GPUDepthStencilTargetInfo
         {
-            Texture = WorldDepth, ClearDepth = 1, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
+            Texture = WorldDepth, ClearDepth = 0, LoadOp = GPULoadOp.Clear, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         DrawDepth(false);
@@ -120,7 +120,7 @@ public partial class GpuHost
         if (_depthResolvePipeline == 0) _depthResolvePipeline = CreateDepthResolve();
         var target = new GPUDepthStencilTargetInfo
         {
-            Texture = kept, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
+            Texture = kept, ClearDepth = 0, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));

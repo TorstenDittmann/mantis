@@ -61,7 +61,7 @@ fn take(group: vec3u) -> vec2u {
 }
 
 // Only reject a box if every overlapping tile is strictly nearer than the nearest possible
-// box depth. Work with (w-z)/w to retain precision for distant objects. A box intersecting
+// box depth. The stored depth is (w-z)/w of the camera, 0 at the far plane. A box intersecting
 // the near plane or crossing the eye is always kept.
 fn hidden(c: vec3f, r: vec3f) -> bool {
     let near = camera(4u);
@@ -72,7 +72,7 @@ fn hidden(c: vec3f, r: vec3f) -> bool {
     let wr = dot(abs(w.xyz), r);
     let wMin = wc - wr;
     if (wMin <= 0.0001 || dot(near, point) <= dot(abs(near.xyz), r)) { return false; }
-    let nearest = 1.0 - (dot(far, point) + dot(abs(far.xyz), r)) / wMin;
+    let nearest = (dot(far, point) + dot(abs(far.xyz), r)) / wMin;
     let x = (camera(0u) - camera(1u)) * 0.5;
     let y = (camera(3u) - camera(2u)) * 0.5;
     let center = vec2f(dot(x, point), dot(y, point)) / wc;
@@ -90,7 +90,8 @@ fn hidden(c: vec3f, r: vec3f) -> bool {
     let levelInfo = pyramid.levels[level];
     for (var j = first.y; j <= last.y; j++) {
         for (var i = first.x; i <= last.x; i++) {
-            if (!(pyramid.depths[levelInfo.x + j * levelInfo.y + i] + 0.000002 < nearest)) { return false; }
+            let occluder = pyramid.depths[levelInfo.x + j * levelInfo.y + i];
+            if (!(occluder - 0.0000001 - occluder * 0.00001 > nearest)) { return false; }
         }
     }
     return true;
