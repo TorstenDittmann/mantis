@@ -1,0 +1,5 @@
+{
+  "sheets": { "keeper": "keeper.aseprite", "things": "things.aseprite" },
+  "maps": { "mine": "maps/mine.tmx" },
+  "license": "Original Mantis Emberdeep art, MIT"
+}
