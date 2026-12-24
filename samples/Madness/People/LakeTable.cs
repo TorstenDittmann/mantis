@@ -34,7 +34,7 @@ internal static class LakeTable
         // What he looks at: the work, the lamp, Gedney.
         static Vector3? Glance(int t) => (t / 150 % 4) switch { 0 => new(.05f, 1.66f, -1.2f), 1 => new(.1f, .95f, -.55f), 2 => new(-.42f, 1.42f, -.72f), _ => new(.1f, .95f, -.45f) };
         // Where his lines of that night fall.
-        static (int At, Line Line)[] Lines() => [(330, Said0("c04.knife")), (770, Said0("c04.knife.2")), (1020, Said0("c04.brain")), (1230, Said0("c04.brain.2")), (1400, Said0("c04.brain.4"))];
+        static (int At, Line Line)[] Lines() => [(330, Said0("c04.knife")), (770, Said0("c04.knife.3")), (1020, Said0("c04.brain")), (1400, Said0("c04.brain.3"))];
         static Line Said0(string id) => Lines04.Knife.All.Concat(Lines04.Brain.All).First(l => l.Id == id);
         static Line? Said(int t) => Lines().LastOrDefault(l => l.At <= t && t < l.At + l.Line.Seconds * 60).Line; static int From(int t) => Lines().LastOrDefault(l => l.At <= t).At;
     }

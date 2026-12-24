@@ -18,6 +18,8 @@ internal static class Lines09
         Shunned = Of("c09.shunned", ("danforth", "They never finished this one."), ("danforth", "Mountains. And everybody's looking away.")),
         Snow = Of("c09.snow", ("dyer", "[softly] It's snowing in the pictures.")),
         Down = Of("c09.down", ("dyer", "They didn't die out. They moved."), ("danforth", "Where to?"), ("dyer", "Down. There's a sea.")),
+        /// <summary>A tin from the camp stands in a dish of stone, where nobody of the camp has ever been.</summary>
+        Shelf = Of("c09.shelf", ("danforth", "That's one of ours."), ("dyer", "Lake never came this far."), ("danforth", "[slowly] No. He didn't.")),
         Map = Of("c09.map", ("danforth", "That's us. That's the tunnel."), ("dyer", "Copy it.")),
         Abyss = Of("c09.abyss", ("dyer", "A mile, and steep."), ("danforth", "We've light for four hours."), ("dyer", "One torch at a time, then."), ("danforth", "You're not going to say we should turn back?"), ("dyer", "Are you?"));
     public static readonly Line[] Before = [Bands, Slaves, Enemies, Snow];
