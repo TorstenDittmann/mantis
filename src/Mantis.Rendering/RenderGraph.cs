@@ -178,11 +178,12 @@ public static class RenderGraph
             if (light.Shadows) shadows++;
         if (scene.LocalLights.Length != 0 && !scene.Lighting.HasValue)
             throw new ArgumentException("Local lights require Scene.Lighting.");
-        bool dulled = false;
+        bool dulled = false, extended = false;
         foreach (ref readonly var light in scene.LocalLights.AsSpan())
         {
             light.Validate();
             dulled |= light.Specular != 1;
+            extended |= light.Extended;
         }
         if (scene.LocalShadowBudget < 0)
             throw new ArgumentOutOfRangeException(nameof(scene.LocalShadowBudget), "Expected a nonnegative shadow budget.");
@@ -352,6 +353,8 @@ public static class RenderGraph
                         "PbrMaterial.Scatter and Hair. Run mantis prepare with the current SDK.");
             }
             batch.Lightmap?.Validate(batch);
+            if ((batch.Layers & ~LocalLight.AllLayers) != 0)
+                throw new ArgumentException("Expected Batch.Layers in bits 0 to 15.");
             if (batch.Mesh.Impostor != null && (batch.Passes & ~RenderPass.Color) != 0)
                 throw new ArgumentException("An impostor's card draws only in RenderPass.Color. Cast its shadow with Impostor.Shadow.");
             if ((scene.BakedLight != null || scene.LiveLight != null) && batch.Mesh.Shading is { Shader: { Unlit: false } lit } && scene.Lighting.HasValue
@@ -362,6 +365,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0 && !colored.ReadsSunLight)
                 throw new ArgumentException($"Surface '{colored.Name}' was prepared before surface shaders could read " +
                     "Scene.SunLight. Run mantis prepare with the current SDK.");
+            if (extended && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsLightLayers: false } unlayered }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{unlayered.Name}' was prepared before local lights could have layers, a " +
+                    "falloff or an area. Run mantis prepare with the current SDK.");
             if (pooled && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsShadowPool: false } fixedAtlas }
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{fixedAtlas.Name}' was prepared before more than four local " +
