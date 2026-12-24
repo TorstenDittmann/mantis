@@ -180,6 +180,7 @@ internal sealed class Desk
 
     // ---- The end
 
+    private Album? _album; private void Prints(Scene scene, in OpenPages spread, in Matrix4x4 at, float frost) { if (spread.Left.StartsWith("plates:")) _album?.Lie(scene, spread.Left, at, new(Wide, Tall), Rise, frost); }
     private readonly Mitts _stranger = new(false, new(.45f, .62f, .80f)); private Mesh? _leftBoard, _rightBoard, _spine;
     /// <summary>Half the thickness of the closed book, and with it the height at which one half turns over onto the other.</summary>
     private static readonly float Hinge = Enumerable.Range(0, 41).Max(i => Rise(i / 40f)) + .0004f;
@@ -188,13 +189,15 @@ internal sealed class Desk
     /// <summary>The last page. When it is written, frost creeps over it, because the book is far away by then. A hand that is not Dyer's closes it.</summary>
     /// <param name="gone">Seconds since the last word.</param>
     /// <param name="shut">Seconds since the hand came.</param>
-    public void End(Scene scene, float aspect, float seconds, in OpenPages spread, float gone, float shut)
+    public void End(Scene scene, float aspect, float seconds, in OpenPages spread, float gone, float shut, Album album)
     {
+        _album = album;
         float cold = Ease((gone - 2.5f) / 7), lamp = 1 - Ease((shut - 4.2f) / .12f); lamp *= 1 - cold * (.25f + .30f * Max(0, Q(seconds * 5.3f, 9) * 2)); var mood = new Mood(lamp, 1 + .7f * cold, .5f, .75f * cold, .8f * Ease((gone - 5) / 4)); Light(scene, aspect, seconds, mood);
         float turn = shut <= 0 ? 0 : Ease((shut - .75f) / 1.05f); turn = PI * turn * (.35f + .65f * turn); var here = new Place(Matrix4x4.Identity, mood, Seconds: seconds); if (turn <= 0) { Put(scene, here, spread, null); if (shut > 0) Close(scene, 0, shut); return; }
         var over = Matrix4x4.CreateTranslation(0, -Hinge, 0) * Matrix4x4.CreateRotationZ(turn) * Matrix4x4.CreateTranslation(0, Hinge, 0); Instance[] lies = [new(Matrix4x4.Identity, Vector4.One)], moves = [new(over, Vector4.One)]; var there = here with { Matrix = over };
         scene.Add(new Mesh((_leftBoard ??= Board(-1)).Vertices, _leftBoard.Indices) { Shading = _leather.With("lies", here.Turn) }, lies); scene.Add(new Mesh((_rightBoard ??= Board(1)).Vertices, _rightBoard.Indices) { Shading = _leather.With("lies", there.Turn) }, moves);
         scene.Add(_leftStack, lies); scene.Add(_rightStack, moves); Page(scene, here, _leftFace, spread.Left, true, spread.Written, spread); Page(scene, there, _rightFace, spread.Right, false, spread.Written, spread);
+        Prints(scene, spread, Matrix4x4.Identity, mood.Frost);
         // The back of the book opens out between the two boards.
         float r = Hinge + .0016f; Vector2 to = new(Sin(turn) * r, Hinge - Cos(turn) * r), from = new(0, -.0016f), way = to - from; float wide = way.Length(); if (wide > .001f)
             scene.Add(_spine ??= new Mesh([.. Solid.RoundedBox(new(1, .0030f, Tall + .009f), .0004f).Mesh.Vertices.Select(v => v with { Color = new(.35f, 0, 0, 1), UV = new(v.Position.X * .02f, v.Position.Z) })], Solid.RoundedBox(new(1, .0030f, Tall + .009f), .0004f).Mesh.Indices) { Shading = _leather }, [new(Matrix4x4.CreateScale(wide + .003f, 1, 1) * Matrix4x4.CreateRotationZ(Atan2(way.Y, way.X)) * Matrix4x4.CreateTranslation((from.X + to.X) / 2 + .0008f, (from.Y + to.Y) / 2, 0), Vector4.One)]);
@@ -252,6 +255,7 @@ internal sealed class Desk
             Page(scene, at, _leftFace, spread.Back ? spread.Left : spread.WasLeft, true, 0, spread); Page(scene, at, _rightFace, spread.Back ? spread.WasRight! : spread.Right, false, 0, spread);
             Page(scene, at, _frontFace, spread.Back ? spread.Right : spread.WasRight!, false, 0, spread); Page(scene, at, _backFace, spread.Back ? spread.WasLeft : spread.Left, true, 0, spread);
         }
+        Prints(scene, spread, at.Matrix, at.Mood.Frost);
         // A page that was torn out of another book lies between these leaves.
         if (spread.Right.StartsWith("torn")) { const float x = .0660f, z = -.003f; Leaflet.Of("torn").Lie(scene, Matrix4x4.CreateRotationY(Askew) * Matrix4x4.CreateTranslation(x, .0026f, z) * at.Matrix, spread.Written - .6f, p => Rise(Math.Clamp((x + p.X * Cos(Askew) + p.Y * Sin(Askew)) / Wide, 0, 1))); }
         // The pencil lies on the page and points at what is chosen, or beside the book.

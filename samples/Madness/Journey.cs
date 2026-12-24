@@ -15,6 +15,8 @@ internal sealed class Journey
     /// <summary>What lies over the picture in play, and since when.</summary>
     public Hints Hints { get; } = new();
     public Pages Pages { get; } = new();
+    /// <summary>The map of the way.</summary>
+    public Survey Survey { get; } = new();
     private readonly Menus _menus;
     /// <summary>How long a page stays at least, and how long the picture is dark after a fall.</summary>
     private const int Least = 40, Dark = 110;
@@ -115,7 +117,7 @@ internal sealed class Journey
                 break;
             case Phase.Play:
                 if ((command.Pressed & (PlayerButtons.Pause | PlayerButtons.Inventory)) != 0) { Reading = null; Go(Phase.Book); _menus.Pause(); world.Say("page", world.Hero.Eye, who: "book"); break; }
-                Notes.Watch(command); world.Advance(command); Hints.Tick(world);
+                Notes.Watch(command); world.Advance(command); Survey.Tick(world); Hints.Tick(world);
                 if (Studio.Paper is { } look && Age == look.At) world.Say("read", world.Hero.Eye, who: look.Paper);
                 foreach (var cue in world.Cues) if (cue is { Name: "read", Who: { } paper }) { Reading = paper; Go(Phase.Book); world.Say("page", world.Hero.Eye, who: "book"); return; }
                 if (world.Lost != null) { Falls++; Go(Phase.Fallen); }
@@ -133,7 +135,7 @@ internal sealed class Journey
 
     private void Next()
     {
-        if (Chapter.Number >= Book.Count) { bool honest = world.Facts.Contains("graves.honest"); _writes = Pages.Last(honest); Notes.Open("blank", honest ? "last:1" : "last:0", 0, write: true); Notes.Leave = null; Go(Phase.Over); return; }
+        if (Chapter.Number >= Book.Count) { bool honest = world.Facts.Contains("graves.honest"); _writes = Pages.Last(honest); Notes.Open(Album.Page(world), honest ? "last:1" : "last:0", 0, write: true); Notes.Leave = null; Go(Phase.Over); return; }
         var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Turn();
     }
 
