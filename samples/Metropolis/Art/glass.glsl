@@ -22,6 +22,8 @@ void surface(inout Surface s, SurfaceInput i) {
     float turned = shop ? 0. : 3.1415927 * floor(seed * 7.99) / 4., c = cos(turned), q = sin(turned);
     way = vec3(way.x * c + way.z * q, way.y, way.z * c - way.x * q);
     vec3 inside = look(room, way, clamp(log2(dist * .16), 0., 5.));
+    // Lamps in bars are warm, but the photographs make them orange.
+    inside = mix(inside, vec3(dot(inside, vec3(.3, .5, .2))) * vec3(1.08, .98, .82), .55 * smoothstep(.35, .8, (inside.r - inside.b) / (inside.r + .02)));
     inside *= inside * .55 + .55;
     // Homes and offices are lit one after another. Shops are open.
     float when = hash21(vec2(seed * 71., room)), lit = shop ? 1. : smoothstep(when * 1.5 - .35, when * 1.5 - .25, dusk.x + .32);

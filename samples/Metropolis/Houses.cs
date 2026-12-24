@@ -550,13 +550,28 @@ internal static class Houses
             // A big store is several departments side by side.
             int parts = Math.Max(1, (int)Round(w / 7.5f));
             float part = w / parts;
+            bool tall = head > 4.4f;
+            int[] stores = [2, 3, 0, 7];
+            if (tall)
+            {
+                k.Box("steel", a, 2.95f, -.5f, b, 3.3f, z + .1f, Dark, "bt");
+                k.Box("steel", a, 3.08f, z + .1f, b, 3.17f, z + .13f, Light, "bt");
+            }
             for (int i = 0; i < leaves; i++)
             {
                 float left = a + i * step;
                 int bay = Math.Min(parts - 1, (int)((left + step / 2 - x0) / part));
-                int sight = parts == 1 ? room : (room + bay * 3) % 8;
-                Window(k, left, .16f, left + step, Min(head, 2.55f), z, 1, sight, seed + 2, x0 + bay * part, 0, part, Min(head + .3f, 5.6f), Dark, false);
-                if (head > 2.9f) Window(k, left, 2.55f, left + step, head, z, 1, sight, seed + 2, x0 + bay * part, 0, part, Min(head + .3f, 5.6f), Dark, false);
+                float start = x0 + bay * part;
+                // Two sales floors with a slab between them where the glass is high enough.
+                float lid = tall ? 3.05f : Min(head + .3f, 3.6f);
+                Window(k, left, .16f, left + step, Min(head, 2.55f), z, 1, tall ? stores[(room + bay) % 3] : room, seed + 2, start, 0, part, lid, Dark, false);
+                if (tall)
+                {
+                    int above = stores[(room + bay * 2 + 1) % 4];
+                    Window(k, left, 2.55f, left + step, 2.95f, z, 1, stores[(room + bay) % 3], seed + 2, start, 0, part, lid, Dark, false);
+                    Window(k, left, 3.3f, left + step, head, z, 1, above, seed + 2, start, 3.3f, part, Min(head - 3.3f + .2f, 3.4f), Dark, false);
+                }
+                else if (head > 2.9f) Window(k, left, 2.55f, left + step, head, z, 1, room, seed + 2, start, 0, part, lid, Dark, false);
                 if (i == door)
                 {
                     k.Pipe("duct", new(left + step - .16f, .85f, z + .11f), new(left + step - .16f, 1.45f, z + .11f), .018f, Light);
@@ -568,8 +583,8 @@ internal static class Houses
                     k.Picture(new(p, y, z + .02f), new(p + wideP, y, z + .02f), new(p + wideP, y + wideP * 4 / 3, z + .02f), new(p, y + wideP * 4 / 3, z + .02f), Vector3.UnitZ, Kit.Poster(r.Next(14)), .7f, seed, 2);
                 }
             }
-            var glow = room switch { 1 or 6 => new Vector3(1, .6f, .27f), 5 => new(1, .55f, .3f), 2 or 7 => new(.85f, .95f, 1), _ => new Vector3(1, .82f, .6f) };
-            for (float x = x0 + 2; x < x1 - 1; x += 4.5f) k.Lamp(new(x, 2.3f, 1.7f), glow * (big ? 52 : 36), big ? 13 : 10);
+            var glow = tall ? new Vector3(1, .9f, .76f) : room switch { 1 or 6 => new Vector3(1, .6f, .27f), 5 => new(1, .55f, .3f), 2 or 7 => new(.85f, .95f, 1), _ => new Vector3(1, .82f, .6f) };
+            for (float x = x0 + 2; x < x1 - 1; x += 4.5f) k.Lamp(new(x, 2.3f, 1.7f), glow * (big ? 34 : 30), big ? 13 : 10);
         }
         if (kind is 1 or 4)
         {
@@ -583,12 +598,12 @@ internal static class Houses
             }
             if (k.Fine) for (float x = x0 + .15f; x < x1 - .2f; x += .3f) k.Box("cloth", x, head - .72f, 1.13f, Min(x + .29f, x1 - .15f), head - .42f, 1.15f, (int)(x * 3.334f) % 2 == 0 ? cloth : new(.8f, .76f, .68f, 1), "");
         }
-        else if (kind is 2 or 5 && k.Fine)
+        else if (kind == 2 && k.Fine && !big)
         {
             // Short curtains over the door of a place to eat.
             float from = a + .3f, until = Min(b, from + 2.8f);
             k.Pipe("steel", new(from - .1f, 2.42f, z + .2f), new(until + .1f, 2.42f, z + .2f), .016f, Dark, 4);
-            for (float x = from; x < until - .3f; x += .5f) k.Box("cloth", x, 1.72f, z + .19f, x + .47f, 2.42f, z + .21f, kind == 2 ? new(.05f, .07f, .2f, 1) : new(.5f, .06f, .04f, 1), "");
+            for (float x = from; x < until - .3f; x += .5f) k.Box("cloth", x, 1.72f, z + .19f, x + .47f, 2.42f, z + .21f, new(.02f, .03f, .085f, 1), "");
         }
         // Things on the pavement, close to the wall.
         float Along() => x0 + .7f + r.NextSingle() * Max(.1f, w - 1.4f);
