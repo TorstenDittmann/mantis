@@ -1,0 +1,36 @@
+// A leaf of a field notebook: old squared paper with what is written on it. The ink texture holds pencil, print and red pencil,
+// and in alpha when each mark is set. written.x is how far the hand has come, written.y whether the last marks are there.
+float fibres(vec2 p) { return noise2(p * vec2(1., 5.)) * .5 + noise2(p * vec2(6., 1.3) + 7.) * .5; }
+float blot(vec2 p, vec2 at, float size) { vec2 d = p - at; float a = noise2(p * 26. + at * 9.) * .3 + noise2(p * 80.) * .08; return (length(d) / size + a - .17); }
+// The line under what is chosen, drawn twice in a hurry.
+float line(vec2 p) {
+    if (pick.w == 0.) return 0.; vec4 k = pick * 1200.; float t = (p.x - k.x) / (k.y - k.x); if (t < -.01 || t > 1.02) return 0.; float a = abs(p.y - k.z - 5. * sin(t * 3.) - 3. * noise2(vec2(p.x * .02, 1.)) + t * 6.), b = abs(p.y - k.z - 9. + 9. * t - 4. * noise2(vec2(p.x * .025, 9.)));
+    return max(smoothstep(4.2, 1.6, a), .8 * smoothstep(3.6, 1.2, b) * step(.12, t) * step(t, .93));
+}
+void surface(inout Surface s, SurfaceInput i) {
+    vec2 uv = i.uv, cm = uv * vec2(12.5, 18.75); float seed = leaf.x;
+    vec4 ink = texture(marks, uv);
+    // Paper: fibres, a warm middle, brown edges, a few spots of age.
+    float tooth = noise2(cm * 62.) * .6 + noise2(cm * 145. + 3.) * .4, grain = fibres(cm * 9. + seed);
+    vec3 paper = mix(vec3(.63, .535, .385), vec3(.72, .635, .48), noise2(cm * .35 + seed * 3.) * .6 + grain * .4);
+    vec2 edge = min(uv, 1. - uv) * vec2(12.5, 18.75); float rim = min(edge.x + (uv.x < .5 ? 0. : 9.) * leaf.w + (uv.x > .5 ? 0. : 9.) * (1. - leaf.w), edge.y) + noise2(cm * 1.7 + seed) * .7;
+    paper *= mix(vec3(.62, .49, .33), vec3(1.), smoothstep(-.1, 1.5, rim));
+    float fox = smoothstep(.62, .80, noise2(cm * 2.3 + seed * 11.) * .55 + noise2(cm * 5.1 + 2.) * .3 + noise2(cm * 17.) * .15) * smoothstep(.45, .8, noise2(cm * .5 + seed)); paper *= 1. - fox * vec3(.08, .17, .28);
+    // Squares of half a centimetre, printed pale blue.
+    vec2 g = abs(fract(cm * 2. + .5) - .5), w = fwidth(cm * 2.); vec2 l = 1. - smoothstep(w * .5 + .012, w * 1.5 + .014, g); float grid = max(l.x, l.y) * (.55 + .45 * noise2(cm * 3.)) * smoothstep(.45, .6, edge.x) * smoothstep(1.1, 1.2, uv.y * 18.75) * smoothstep(.45, .6, edge.y);
+    paper = mix(paper, paper * vec3(.74, .83, .90), grid * .55);
+    // Water that dried: a pale field with a dark line around it.
+    if (leaf.y > 0.) { float b = blot(cm / 12.5, vec2(fract(seed * .37) * .9, .25 + fract(seed * .71) * 1.1), .22 + .16 * fract(seed * .53)); paper *= 1. - leaf.y * (.16 * smoothstep(.10, .0, abs(b - 1.)) * vec3(.6, .8, 1.) + .07 * step(b, 1.) * vec3(.5, .8, 1.)); }
+    // What is written so far.
+    float when = ink.a * 255., there = when < .5 ? 1. : when > 253.5 ? written.y : 1. - smoothstep(written.x * 254. - 1.5, written.x * 254. + .5, when);
+    vec3 m = ink.rgb * there; m.r = max(m.r, line(uv * vec2(1200., 1800.)) );
+    float lead = clamp(m.r * 1.55 - (1. - m.r) * (tooth - .40) * .8 * step(.01, m.r), 0., 1.), red = clamp(m.b * 1.1 - tooth * .35 * step(.01, m.b), 0., 1.);
+    paper = mix(paper, paper * vec3(.50, .43, .38), m.g * .85 * (.8 + .3 * noise2(cm * 40.)));
+    paper = mix(paper, vec3(.055, .053, .056), lead * .93); paper = mix(paper, vec3(.36, .035, .02), red * .85);
+    // Frost that grows in from the corners.
+    float ice = 0.; if (leaf.z > 0.) { float reach = min(edge.x, edge.y) + 1.8 * noise2(cm * .8 + seed) + .5 * noise2(cm * 5.) + .25 * noise2(cm * 17.); ice = smoothstep(leaf.z * 3.4, leaf.z * 3.4 - .9, reach); paper = mix(paper, vec3(.80, .85, .90), ice * (.35 + .5 * noise2(cm * 55.))); }
+    s.baseColor = paper * i.instance.rgb; s.roughness = mix(mix(.86, .48, lead * .8), .35, ice * .6); s.specular = mix(.55, 1., max(lead, ice));
+    // The tooth of the paper, the dents of the pencil and slow waves of damp.
+    float h = tooth * .0000022 - lead * .000007 + noise2(cm * 1.1 + seed) * .00012 + ice * noise2(cm * 38.) * .00003;
+    vec3 dx = dFdx(i.position), dy = dFdy(i.position), n = i.normal, r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1); vec3 slope = sign(det) * (dFdx(h) * r1 + dFdy(h) * r2); s.normal = normalize(abs(det) * n - slope);
+}

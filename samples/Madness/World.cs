@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text.Json.Nodes;
 using Mantis.Core;
 using Mantis.Game;
 using Mantis.Rendering;
@@ -201,4 +202,15 @@ internal sealed class Settings
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
     public bool Upside { get; set; }
+    /// <summary>From 0 to 1. Half is the picture as it was made.</summary>
+    public float Bright { get; set; } = .5f;
+    /// <summary>How hard the fights are: 0 mild, 1 hard, 2 merciless.</summary>
+    public int Hard { get; set; } = 1;
+
+    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard };
+    public void Read(JsonObject? from)
+    {
+        float Part(string name, float now, float most = 1) => from?[name] is JsonValue v && v.TryGetValue(out float n) && float.IsFinite(n) ? Math.Clamp(n, 0, most) : now; bool Is(string name, bool now) => from?[name] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
+        (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
+    }
 }
