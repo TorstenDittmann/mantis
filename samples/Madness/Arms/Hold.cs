@@ -47,6 +47,7 @@ internal sealed class Hold
         "revolver" => (P(.185f, -.175f, -.46f, 2, 3, -3), P(0, -.0925f, -.44f), P(.06f, -.13f, -.36f, 24, 22, -14)),
         "flare" => (P(.185f, -.18f, -.44f, 3, 3, -3), P(0, -.098f, -.42f), P(.06f, -.14f, -.36f, 22, 24, -14)),
         "rifle" => (P(.15f, -.20f, -.26f, 1, 2, -4), P(0, -.0962f, -.33f), P(.09f, -.16f, -.28f, 14, 14, -22)),
+        "lamp" => (P(.24f, -.10f, -.56f, 4, -6, 0), P(.24f, -.10f, -.56f, 4, -6, 0), default),
         "axe" => (P(.24f, -.30f, -.42f, 28, -8, 12), P(.10f, -.12f, -.40f, 12, 62, 58), default),
         "disturber" => (P(0, -.22f, -.48f), P(0, -.16f, -.42f), P(0, -.25f, -.44f, 20)),
         _ => (P(.20f, -.19f, -.42f, 8, -6, 0), P(.20f, -.19f, -.42f, 8, -6, 0), P(.12f, -.30f, -.30f)),
@@ -76,6 +77,7 @@ internal sealed class Hold
             case Act.Open: return Pose.Mix(rest, load, Smooth(0, .55f, t)) + (shells ? P(0, .03f * Bump(.5f, .72f, 1, t), 0, 26 * Bump(.45f, .74f, 1, t)) : default);
             case Act.Insert: return load + P(0, -.004f * Bump(.6f, .78f, 1, t), 0, -1.5f * Bump(.6f, .78f, 1, t), 0, 1.2f * Bump(.6f, .8f, 1, t));
             case Act.Close: return Pose.Mix(load, rest, Smooth(.35f, 1, t)) + P(0, .02f * Bump(.05f, .3f, .7f, t), 0, 9 * Bump(.05f, .32f, .7f, t), 0, 0);
+            case Act.Butt: return Along([new(0, rest), new(.20f, P(.24f, -.02f, -.16f, 52, 34, 30)), new(.36f, P(-.02f, -.10f, -.46f, 8, 98, 74)), new(.52f, P(-.12f, -.16f, -.42f, 2, 112, 80)), new(1, rest)], t);
             case Act.Raise: return Pose.Mix(hip, _arms.Left ? P(-.26f, .06f, -.34f, 74, 40, 50) : P(.30f, .10f, -.32f, 78, -14, -24), Smooth(0, 15, age));
             case Act.Swing: case Act.Heavy:
                 bool heavy = _arms.Act == Act.Heavy, left = !_arms.Left; float hit = heavy ? .41f : .37f; var from = left ? P(-.26f, .06f, -.34f, 74, 40, 50) : P(.30f, .10f, -.32f, 78, -14, -24); if (heavy) from = P(.08f, .20f, -.26f, 100, 0, 0);
@@ -83,6 +85,7 @@ internal sealed class Hold
                 return Along([new(0, from), new(hit * .45f, from + P(0, .02f, .03f, 8)), new(hit, through), new(hit + .14f, through + P(0, -.03f, .01f, -6)), new(1, hip)], t);
             case Act.Guard: return Pose.Mix(hip, sights, Smooth(0, 8, age));
             case Act.Light: return rest + P(-.10f * Bump(0, .5f, 1.4f, t), .03f * Bump(0, .5f, 1.4f, t), .06f * Bump(0, .5f, 1.4f, t), 0, 18 * Bump(0, .5f, 1.4f, t), 0);
+            case Act.Lit when weapon.Id == "lamp": return Pose.Mix(rest, P(.30f, .05f, -.58f, 12, -8, -8), Smooth(0, 16, age));
             case Act.Lit: return Pose.Mix(rest, P(.28f, .02f, -.26f, 46, -10, -14), Smooth(0, 16, age));
             case Act.Throw: return Along([new(0, P(.28f, .02f, -.26f, 46, -10, -14)), new(.2f, P(.10f, .02f, -.62f, -50, 0, 0)), new(1, Below)], t);
             default: return rest;
@@ -134,9 +137,9 @@ internal sealed class Hold
             }
             case "axe": { var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), "shaft", 1); bool two = _arms.Act is Act.Heavy or Act.Guard; return (two ? On(w, new(0, .30f, 0), new(-.8f, 0, .5f), new(.5f, 0, -1), "shaft", _arms.Act == Act.Guard ? Smooth(0, 8, age) : 1 - Smooth(.7f, 1, t)) : free, right); }
             case "disturber": return (On(w, new(-.12f, 0, 0), new(-1, .2f, 0), new(.2f, .1f, -1), "cup", 1), On(w, new(.12f, 0, 0), new(1, .2f, 0), new(-.2f, .1f, -1), "cup", 1));
-            case "dynamite": case "bottle":
+            case "dynamite": case "bottle": case "lamp":
             {
-                var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), weapon.Id == "bottle" ? "bottle" : "stick", _arms.Act == Act.Throw ? 1 - Smooth(.5f, 1, t) : 1); if (_arms.Act != Act.Light) return (free, right);
+                var right = On(w, default, new(.9f, 0, .3f), new(-.35f, 0, -1), weapon.Id == "bottle" ? "bottle" : weapon.Id == "lamp" ? "shaft" : "stick", _arms.Act == Act.Throw ? 1 - Smooth(.5f, 1, t) : 1); if (_arms.Act != Act.Light || weapon.Id == "lamp") return (free, right);
                 var tip = On(w, new(-.02f, .16f, 0), new(-.8f, .3f, .3f), new(.6f, .1f, -1), "pinch", 1); return (Mix(Pocket, tip, Smooth(.05f, .55f, t)), right);
             }
         }
