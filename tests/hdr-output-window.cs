@@ -3,7 +3,6 @@
 // desktop's own. The lower row is light of .05 to 64 times white: with HDR the right end keeps getting brighter.
 // Usage: dotnet run tests/hdr-output-window.cs -- [--seconds 12] [--brightness 1] [--peak 4] [--hold]
 // It turns HDR off and on every 3 seconds unless --hold keeps it on.
-#:project Support/Mantis.TestSupport.csproj
 #:project ../src/Mantis.Native/Mantis.Native.csproj
 #:property PublishAot=false
 using System.Diagnostics;
