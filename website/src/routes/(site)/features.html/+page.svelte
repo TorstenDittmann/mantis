@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { features, groups } from "$lib/site";
+  import { groups } from "$lib/site";
   import Cta from "$lib/site/Cta.svelte";
   import Head from "$lib/site/Head.svelte";
   import Media from "$lib/site/Media.svelte";
@@ -20,7 +20,7 @@
 
 <Head
   title="Features"
-  lead="{features.length} features in six groups. Each one links to its guide."
+  lead="Each feature links to its guide."
 />
 <main>
   <div class="w fx">

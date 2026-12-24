@@ -24,7 +24,7 @@
 
 <Head
   title="Made with Mantis"
-  lead="{games.length} games, scenes and samples. Each one comes with its source."
+  lead="Games, films, scenes and samples. Each one comes with its source."
 />
 <main>
   <div class="w">
