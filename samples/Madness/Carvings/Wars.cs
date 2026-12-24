@@ -35,7 +35,7 @@ internal sealed partial class Wars(Vector3 origin) : History(origin)
 
     protected override void Set(World world, int stage)
     {
-        _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
+        if (stage != 4) _halfway = null; _spawn.Clear(); _winged.Clear(); _slabs.Clear(); (_rest, _mark, _wave, _pause, _seed, _city, _flash, _fail, _below, _fallen) = (0, null, 0, 0, 31 + stage, 1, -999, -1, -14, 0); int many = stage switch { 0 => 4, 2 => Math.Max(3, _left), 4 => 0, _ => Math.Max(2, _left) };
         Hang(world, stage switch { 0 => new(0, 14, 16), 1 => new(0, 4, 0), 2 => new(0, 30, 20), _ => new(0, 12, 0) }, 0, stage == 1 ? 1.1 : stage == 3 ? 1 : 0); _wings.Clear(); for (int i = 0; i < many; i++) _wings.Add(new() { Point = i + 1, At = world.Hero.Eye - O + new Vector3((i - 1.5f) * 3, 0, 4), Before = world.Hero.Eye - O });
         switch (stage)
         {
