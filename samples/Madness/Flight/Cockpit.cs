@@ -87,7 +87,7 @@ internal sealed class Cockpit
             if (a0.X == 0 && b0.X == 0 && e < 0) continue; Vector3 a = a0 with { X = a0.X * e }, b = b0 with { X = b0.X * e }, way = Vector3.Normalize(b - a), into = middle - (a + b) / 2; into = Vector3.Normalize(into - way * Vector3.Dot(into, way)); var side = Vector3.Cross(way, into); float length = Vector3.Distance(a, b);
             foreach (var (from, to) in new[] { (a, b), (b, a) }) { if (!joints.TryGetValue(from, out var list)) joints[from] = list = []; list.Add((to, r)); }
             var turn = Quaternion.CreateFromRotationMatrix(new(side.X, side.Y, side.Z, 0, way.X, way.Y, way.Z, 0, into.X, into.Y, into.Z, 0, 0, 0, 0, 1)); var face = (a + b) / 2 + into * (r + .003f);
-            s.Slab(Metal.Smooth, face, new(.044f, length - .07f, .007f), turn, .0022f, .35f, 2); foreach (float k in (float[])[-1, 1]) s.Rod(Metal.Rubber, a + side * k * .0265f + into * (r - .004f), b + side * k * .0265f + into * (r - .004f), .0075f, 10);
+            s.Slab(Metal.Smooth, face, new(.044f, length - .07f, .007f), turn, .0022f, .10f, 2); foreach (float k in (float[])[-1, 1]) s.Rod(Metal.Rubber, a + side * k * .0265f + into * (r - .004f), b + side * k * .0265f + into * (r - .004f), .0075f, 10);
             int many = (int)((length - .16f) / .088f); for (int k = 0; k <= many; k++)
             {
                 var at = a + way * (.08f + (length - .16f) * k / Math.Max(1, many)) + into * (r + .0065f); s.Lathe(Metal.Iron, at, into, [new(.0062f, 0), new(.0058f, .0016f), new(.0034f, .0030f), new(0, .0034f)], 12, .85f); float cut = k * 2.4f + length * 9; s.Slab(Metal.Rubber, at + into * .0030f, new(.0088f, .0012f, .0012f), turn * Quaternion.CreateFromAxisAngle(Vector3.UnitZ, cut), .0002f);

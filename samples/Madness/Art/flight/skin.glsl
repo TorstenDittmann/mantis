@@ -36,7 +36,7 @@ void surface(inout Surface s, SurfaceInput i) {
     } else if (kind == 1) {
         // Sheet: tone 0 bare, about .5 worn cast metal, 2 dark green paint that is scratched to the metal.
         float scratch = smoothstep(.70, .76, cloud(uv * vec2(150., 60.)) * .55 + .3 * noise2(uv * vec2(420., 26.)) + .15 * lump + .36 * worn - .10); color = bare * (.85 + .25 * lump); rough = .30 + .3 * fine; metal = 1.;
-        if (tone > 1.5) { float paint = 1. - scratch; color = mix(color, vec3(.055, .075, .065) * (.8 + .5 * lump), paint); rough = mix(rough, .48, paint); metal = 1. - paint; } else color *= 1. - .3 * tone;
+        if (tone > 1.5) { float paint = 1. - scratch; color = mix(color * .62, vec3(.055, .075, .065) * (.8 + .5 * lump), paint); rough = mix(rough, .48, paint); metal = 1. - paint; } else color *= 1. - .3 * tone;
         vec2 cell = vec2(abs(fract(uv.x / .5) - .5) * .5, (fract(uv.y / .04) - .5) * .04); float rivet = smoothstep(.0055, .003, length(vec2(cell.x - .008, cell.y))) * clamp(1. - f / .004, 0., 1.); if (tone < .3) { color *= 1. - .3 * line(cell.x, .001, f); color *= 1. + .2 * rivet; bump.y += rivet * .3; }
     } else if (kind == 2) { color = mix(vec3(.10, .10, .105), vec3(.42, .41, .40), clamp(worn * .7 * smoothstep(.35, .75, fine + worn * .4), 0., 1.)) * (.7 + .5 * lump); rough = .42 + .3 * fine; metal = .9; }
     else if (kind == 3) { color = mix(vec3(.30, .20, .09), vec3(.78, .55, .25), clamp(worn + .8 * lump - .3, 0., 1.)); rough = .28 + .35 * fine; metal = 1.; }

@@ -202,9 +202,10 @@ internal sealed partial class Fly(Vector3[] route, float speed = 60, bool pilot 
     public override IEnumerable<(string, string)> Prompts(World world)
     {
         if (!Yours) yield break; if (Grab > 0) { yield return ("interact", "Hold him off with one hand"); yield break; }
-        if (Sights.Length > 0) yield return ("use", _shutter > 0 ? "Wind the plate on" : "Take a photograph"); else if (Thrown < Loose.Length) yield return ("use", $"Throw out {Loose[Thrown].Name}, to fly higher");
+        if (Sights.Length > 0) yield return ("use", _shutter > 0 ? "Wind the plate on" : "Take a photograph"); else if (Thrown < Loose.Length && Plane.At.Y < _route[^1].Y - 60 && (Plane.At.Z - _route[^1].Z) is < 4500) yield return ("use", $"Throw out {Loose[Thrown].Name}, to fly higher");
         if (Dead >= 0) yield return ("interact", _primes ? $"Pump, and let go in time  {(int)(_prime * 100)} %" : "Hold to pump fuel to the dead engine"); else if (Plane.Ice > .3f) yield return ("move", Black ? "Throw the wheel left and right to shake it off" : "Throw the wheel left and right to break the ice off");
-        if (world.Tick < 900) { yield return ("move", "Pull back to climb, lean to turn"); yield return ("sprint", "More power"); yield return ("crouch", "Less power"); }
+        // One hint after the other, and only in the first flight.
+        else if (world.Chapter.Number == 5 && world.Tick < 1500) yield return (world.Tick / 300 % 3) switch { 0 => ("move", "Pull back to climb, lean to turn"), 1 => ("sprint", "More power"), _ => ("crouch", "Less power") };
     }
 
     // ---- The way
