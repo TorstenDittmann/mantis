@@ -51,11 +51,11 @@ internal static class Night
 
     private static EnvironmentMap Bake(Func<Vector3, Vector3> light)
     {
-        const int width = 64, height = 32;
+        const int size = 96, width = size * 2, height = size;
         var pixels = new Vector3[width * height];
         for (int v = 0; v < height; v++)
         for (int u = 0; u < width; u++) pixels[v * width + u] = light(Toward((u + .5f) / width, (v + .5f) / height));
-        return EnvironmentMap.Bake(width, height, pixels, size: 32, samples: 64);
+        return EnvironmentMap.Bake(width, height, pixels, size, samples: 64);
     }
 
     public static EnvironmentMap Around(bool dawn) => Bake(n => n.Y < 0 ? dawn ? new(.09f, .08f, .06f) : new(.004f, .005f, .006f) : Heaven(n, dawn));

@@ -136,6 +136,14 @@ public sealed partial class ProjectGame : CommandGame
         Gather();
     }
 
+    /// <summary>For the checks in Art/rules.cs: stand somewhere, look somewhere.</summary>
+    internal void Put(Vector3 feet, double yaw, double pitch = 0)
+    {
+        Place();
+        _motor = new(feet, new(.2f, StandHeight / 2, .2f));
+        (_height, _yaw, _pitch) = (feet.Y, yaw, pitch);
+    }
+
     private void HideKeys(int seed)
     {
         for (int i = 0; i < Keys.Length; i++)

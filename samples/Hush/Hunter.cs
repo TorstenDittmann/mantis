@@ -106,6 +106,17 @@ internal sealed class Hunter(ProjectGame game)
         game.Storm.Call(game.Tick + 190, 1);
     }
 
+    /// <summary>For the checks in Art/rules.cs: stand on the floor somewhere, looking along a way.</summary>
+    internal void Put(Vector3 feet, Vector3 ahead, Mood mood = Mood.Search)
+    {
+        Awake = true;
+        (Feet, Up, Ahead, Speed, Doubt, Knows) = (Stand(feet), Vector3.UnitY, ahead, 0, 0, false);
+        Remember();
+        Turn(mood);
+        _spots.Clear();
+        (_goal, _planned) = (Feet, game.Tick + 100000);
+    }
+
     /// <summary>After it has fed it goes back up under the roof.</summary>
     public void Retreat()
     {
