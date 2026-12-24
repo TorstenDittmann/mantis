@@ -37,6 +37,6 @@ internal static class LakeTable
     }
     /// <summary>Weak light from everywhere: white night through canvas above, and lamplight thrown back from the snow and the table.</summary>
     private static readonly EnvironmentMap Tent = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 3 ? new Vector3(.050f, .055f, .062f) : i / 16 < 5 ? new(.034f, .028f, .022f) : new(.030f, .021f, .013f))]);
-    /// <summary>What he does so many ticks after he began, for "dissect": the beat of chapter 4.</summary>
-    public static (string Act, int Since) Work(int t) { (int At, string Act)[] plan = [(0, "lake-cut"), (400, "lake-lamp"), (592, "lake-cut"), (720, "lake-tug"), (984, "lake-marvel"), (1300, "lake-look"), (1540, "lake-wipe"), (1732, "lake-cut"), (1900, "lake-still")]; var now = plan.Last(p => p.At <= t); return (now.Act, t - now.At); }
+    /// <summary>What he does so many ticks after he began, for "dissect".</summary>
+    public static (string Act, int Since) Work(int t) { (int At, string Act)[] plan = [(0, "lake-cut"), (400, "lake-lamp"), (592, "lake-cut"), (720, "lake-tug"), (984, "lake-marvel"), (1300, "lake-look"), (1540, "lake-wipe"), (1732, "lake-cut")]; var now = plan.Last(p => p.At <= t); return (now.Act, t - now.At); }
 }

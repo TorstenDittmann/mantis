@@ -101,7 +101,7 @@ internal sealed class World
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
         Beings.Clear(); Cues.Clear(); Heard.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
-        Level = new(chapter.Places()); Level.Lay(this, now);
+        Hero.Empty(); Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
     }
@@ -126,7 +126,7 @@ internal sealed class World
     {
         Tick++; Cut = false;
         if (_since < _length) { float t = ++_since / (float)_length; Air = Air.Mix(_from, _to, t * t * (3 - 2 * t)); }
-        Role.Tick(this, command); Level.Step();
+        Role.Tick(this, command); Level.Step(); Level.Toys.Tick(this); Hero.Tick(this);
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
         Fray.Tick(this); Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell(); Heard.Clear(); Heard.AddRange(Cues);
@@ -146,7 +146,7 @@ internal sealed class World
     public void Speak(params ReadOnlySpan<Line> lines) { foreach (var line in lines) Talk.Add(this, line); }
 
     public void Play(string theme, float press = .5f) => Score = (theme, press);
-    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); Say("goal", Hero.Feet); }
+    public void Aim(string text, Vector3? at = null, string? handle = null, params Vector3[] way) { bool same = Goal?.Text == text; Goal = new(text, at ?? (handle != null ? Level.Handle(handle)?.At : null), handle, way.Length > 0 ? way : null); if (!same) Say("goal", Hero.Feet); }
     public void Rest() => Goal = null;
     public void Know(string fact) { if (Facts.Add(fact)) Say("fact", Hero.Feet, what: fact); }
 
@@ -215,15 +215,19 @@ internal sealed class Settings
     public int Detail { get; set; } = 1;
     public float Turning { get; set; } = 1;
     public bool Upside { get; set; }
+    /// <summary>How much steps, wind and blows shake the view, from 0 to 1.</summary>
+    public float Shake { get; set; } = 1;
+    /// <summary>The height of the picture in radians, from .9 to 1.4.</summary>
+    public float Field { get; set; } = 1.15f;
     /// <summary>From 0 to 1. Half is the picture as it was made.</summary>
     public float Bright { get; set; } = .5f;
     /// <summary>How hard the fights are: 0 mild, 1 hard, 2 merciless.</summary>
     public int Hard { get; set; } = 1;
 
-    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard };
+    public JsonObject Write() => new() { ["music"] = Music, ["voices"] = Voices, ["effects"] = Effects, ["subtitles"] = Subtitles, ["full"] = Full, ["detail"] = Detail, ["turning"] = Turning, ["upside"] = Upside, ["bright"] = Bright, ["hard"] = Hard, ["shake"] = Shake, ["field"] = Field };
     public void Read(JsonObject? from)
     {
         float Part(string name, float now, float most = 1) => from?[name] is JsonValue v && v.TryGetValue(out float n) && float.IsFinite(n) ? Math.Clamp(n, 0, most) : now; bool Is(string name, bool now) => from?[name] is JsonValue v && v.TryGetValue(out bool b) ? b : now;
-        (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
+        (Shake, Field) = (Part("shake", Shake), MathF.Max(.9f, Part("field", Field, 1.4f))); (Music, Voices, Effects, Turning, Bright) = (Part("music", Music), Part("voices", Voices), Part("effects", Effects), Part("turning", Turning, 2), Part("bright", Bright)); (Detail, Hard) = ((int)Part("detail", Detail, 2), (int)Part("hard", Hard, 2)); (Subtitles, Full, Upside) = (Is("subtitles", Subtitles), Is("full", Full), Is("upside", Upside));
     }
 }

@@ -193,12 +193,15 @@ def grip(p, s, along, face, curl, thumb=.35):
     hand = f'hand_{s}'
     delta = frame(along, face) @ frame(aim(hand), palm(s)).inverted()
     p.q[hand] = delta @ turn[hand]
+    along = along.normalized(); flat = (face - along * face.dot(along)).normalized(); side = along.cross(flat)
     for k, f in enumerate(('index', 'middle', 'ring', 'pinky')):
+        # A finger that bends comes together with its neighbours, and a stretched one stays apart.
+        c = curl[k] if isinstance(curl, (tuple, list)) else curl; way = delta @ (head[f'{f}_02_{s}'] - head[f'{f}_01_{s}']); apart = math.atan2(way.dot(side), way.dot(along)); close = Quaternion().slerp((along * math.cos(apart) + side * math.sin(apart)).rotation_difference(along), min(1, c * .85))
         bent = 0
         for i in (1, 2, 3):
             bent += (curl[k] if isinstance(curl, (tuple, list)) else curl) * (.75, 1.1, .8)[i - 1]
             axis = along.normalized().cross(face.normalized())
-            p.q[f'{f}_0{i}_{s}'] = Quaternion(axis, bent) @ delta @ turn[f'{f}_0{i}_{s}']
+            p.q[f'{f}_0{i}_{s}'] = Quaternion(axis, bent) @ close @ delta @ turn[f'{f}_0{i}_{s}']
     for i in (1, 2, 3): p.q[f'thumb_0{i}_{s}'] = Quaternion(along.normalized().cross(face.normalized()), thumb * i) @ delta @ turn[f'thumb_0{i}_{s}']
 
 

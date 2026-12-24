@@ -15,7 +15,7 @@ import finish, math
 
 # ---- Channels. Each holds numbers over time, in seconds, and runs softly through them.
 
-PEN, PINCH, OPEN, FIST = (.42, .62, 1.05, 1.15), (.55, .70, 1.0, 1.1), (.22, .25, .32, .42), (1.25, 1.35, 1.4, 1.4)
+PEN, PINCH, OPEN, FIST = (.27, .42, 1.12, 1.30), (.33, .50, 1.10, 1.28), (.22, .25, .32, .42), (1.25, 1.35, 1.4, 1.4)
 # How he stands over his work: hips, lean, twist, nod of the head, turn and tilt of the head, shoulders. Then each hand: place, where the fingers point, where the palm looks, curls, thumb.
 BASE = dict(hips=(0, .945, -.02), lean=.34, twist=0, nod=.62, turn=0, tilt=0, shrug=0,
             l=(.125, 1.155, .440), lway=(-.62, -.42, .70), lface=(-.45, -.80, -.25), lcurl=PINCH, lthumb=.30, lpinch=1.0,

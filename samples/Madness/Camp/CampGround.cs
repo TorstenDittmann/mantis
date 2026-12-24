@@ -30,7 +30,7 @@ internal sealed class CampGround : Place
         for (int i = 0; i < 4; i++) { var at = On(Plan.Plane(i)); level.Stub(at + new Vector3(-1, 0, -6), at + new Vector3(1, 2.8f, 7), Stuff.Metal); level.Stub(at + new Vector3(-9, 2.6f, -2.5f), at + new Vector3(9, 2.8f, .5f), Stuff.Metal); }
         foreach (var (_, at, half, turn) in Stacks()) level.Solid([RigidShape.Box(half)], On(at) + new Vector3(0, half.Y, 0), Exact.Turn(Vector3.UnitY, turn), Stuff.Wood);
         // The table in the middle of Lake's tent, and the stove and the table of the mess.
-        level.Box(On(Plan.Lab) + new Vector3(-.55f, 0, -1.3f), On(Plan.Lab) + new Vector3(.55f, .92f, 1.3f), Stuff.Wood); level.Box(On(Plan.Mess) + new Vector3(-3.6f, 0, -.45f), On(Plan.Mess) + new Vector3(-1.9f, .8f, .45f), Stuff.Wood);
+        level.Box(On(Plan.Lab) + new Vector3(-.55f, 0, -1.3f), On(Plan.Lab) + new Vector3(.55f, Plan.Bench, 1.3f), Stuff.Wood); level.Box(On(Plan.Mess) + new Vector3(-3.6f, 0, -.45f), On(Plan.Mess) + new Vector3(-1.9f, .8f, .45f), Stuff.Wood);
     }
     private Vector3 On(Vector3 at) => _level.On(at.X, at.Z) + new Vector3(0, at.Y, 0);
     private bool Flat(int bunk) => _after && bunk is 1 or 2 && _after;
@@ -207,9 +207,9 @@ internal sealed class CampGround : Place
 
     private void Furnish()
     {
-        var lab = On(Plan.Lab); var mess = On(Plan.Mess); var radio = On(Plan.Wireless); var up = new Vector3(0, .92f, 0); var made = new Maker();
+        var lab = On(Plan.Lab); var mess = On(Plan.Mess); var radio = On(Plan.Wireless); var up = new Vector3(0, Plan.Bench, 0); var made = new Maker();
         // Lake's table is boards on trestles. The things that he used are gone afterwards.
-        for (int i = 0; i < 5; i++) made.Beam(Finish.Planks, lab + new Vector3(-.44f + i * .22f, .89f, -1.3f), lab + new Vector3(-.44f + i * .22f, .89f, 1.3f), .212f, .045f, Pole * 1.1f, 0); foreach (float z in (ReadOnlySpan<float>)[-.95f, .95f]) foreach (float x in (ReadOnlySpan<float>)[-1, 1]) made.Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z - .2f), lab + new Vector3(x * .38f, .87f, z), .06f, .06f, Pole).Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z + .2f), lab + new Vector3(x * .38f, .87f, z), .06f, .06f, Pole);
+        for (int i = 0; i < 5; i++) made.Beam(Finish.Planks, lab + new Vector3(-.44f + i * .22f, Plan.Bench - .03f, -1.3f), lab + new Vector3(-.44f + i * .22f, Plan.Bench - .03f, 1.3f), .212f, .045f, Pole * 1.1f, 0); foreach (float z in (ReadOnlySpan<float>)[-.95f, .95f]) foreach (float x in (ReadOnlySpan<float>)[-1, 1]) made.Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z - .2f), lab + new Vector3(x * .38f, Plan.Bench - .05f, z), .06f, .06f, Pole).Beam(Finish.Timber, lab + new Vector3(x * .5f, 0, z + .2f), lab + new Vector3(x * .38f, Plan.Bench - .05f, z), .06f, .06f, Pole);
         _standing.Thing("stool", Set("stool", lab + new Vector3(-1.5f, 0, -.6f), .4f, .5f)); _standing.Thing("microscope", Set("microscope", lab + new Vector3(-1.75f, .72f, 1.95f), 2.2f, .36f)); _standing.Thing("books", Set("books", lab + new Vector3(-1.6f, .72f, 2.35f), 1.4f, .5f));
         _standing.Thing("table", Fit("table", new(.85f, .4f, .45f)) * Matrix4x4.CreateTranslation(mess + new Vector3(-2.75f, 0, 0)), Fit("table", new(.6f, .38f, .35f)) * Matrix4x4.CreateRotationY(MathF.PI / 2) * Matrix4x4.CreateTranslation(radio + new Vector3(-1.1f, 0, 0)));
         _standing.Thing("wireless", Set("wireless", radio + new Vector3(-1.12f, .77f, 0), MathF.PI / 2, .5f)); if (_after) _standing.Thing("stove", Set("stove", mess + new Vector3(1.2f, 0, -1.5f), .3f, .95f)); else _standing.Thing("stove", Set("stove", mess + new Vector3(1.2f, 0, -1.5f), .3f, .95f), Set("stove", lab + new Vector3(1.6f, 0, -1.9f), -.8f, .8f));

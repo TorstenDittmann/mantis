@@ -8,6 +8,8 @@ namespace MantisProject;
 /// </summary>
 internal static class Plan
 {
+    /// <summary>How high the boards of Lake's table are. What lies on it is a metre thick, and he has to reach over it.</summary>
+    public const float Bench = .5f;
     public static readonly Vector3 Lab = new(-14, 0, -20), Mess = new(0, 0, -17), Wireless = new(-20, 0, -6), Stores = new(8, 0, -6), Fuel = new(24, 0, 34), Corral = new(34, 0, 14), Cairn = new(-30, 0, -14), Flag = new(-2, 0, 0);
     public const float CorralRadius = 7;
     /// <summary>The men sleep in these four.</summary>
