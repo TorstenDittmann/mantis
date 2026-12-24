@@ -73,6 +73,8 @@ To let a person follow your work in a browser, call `live` with `{"note":"What c
 
 MCP does not watch files. When a person is playing with `mantis play --watch`, an agent can edit `Art/` instead of calling `prepare`. Read the [hot reload](hot-reload.md) JSON lines for `reloaded` or `rejected` and the error line. Add `--reload-captures DIR` to see the first frame after each outcome without the window.
 
+For [dialogue and translations](dialogue.md), read `texts` in the result of `check` or `prepare`. `missing` counts the texts each language lacks and `problems` names the first 200 things a translator should look at. A dialogue that uses an unknown text, node or variable fails with the place of the step.
+
 For [baked indirect light](baked-light.md), call `bake` with `{"check":true}` to see whether the stored light is `current`, `stale` or `missing`, and with `{}` to trace what changed. Compare `blocksTraced` with `blocks`, and check that few `invalidProbes` sit where characters walk. Bake again after moving static geometry or the sun. `check` reports the same states under `bakedLight`. The same command draws a game's [impostors](impostors.md#bake-ahead-of-time) and lists them under `impostors`.
 
 For [prepared static meshes](mesh-details.md), read `meshesBaked` to see which IDs triggered conversion. In the next `check`, compare each mesh's `Levels` and `CollisionTriangles` with the expected budgets. Protected edges can limit reductions. Use `audit` at the same tick and camera to confirm the actual camera triangle count. Verify a gameplay ray on either side of each detail switch.
@@ -116,7 +118,7 @@ Substitute the actual IDs for A and B. The server stores traces, image receipts,
 
 ## Continuous movement and long runs
 
-The [command guide](commands.md) defines replay JSON for simultaneous actions. Start MCP with `--project samples/Outpost` from the engine root. Call `check` to see `format` and `replayTicks`. Use `run` with `{"segmented":true,"verify":true,"expectComplete":true}`. For the resulting run ID, `step` from tick 188 by 37. The case pickup and jump appear in order. The destination input reports jump and sprint together.
+The [command guide](commands.md) defines replay JSON for simultaneous actions, and [split screen](split-screen.md#record-and-replay) that of several players. Start MCP with `--project samples/Outpost` from the engine root. Call `check` to see `format` and `replayTicks`. Use `run` with `{"segmented":true,"verify":true,"expectComplete":true}`. For the resulting run ID, `step` from tick 188 by 37. The case pickup and jump appear in order. The destination input reports jump and sprint together.
 
 The server writes archives to `artifacts/agent/runs/<runId>.segments/`. They support `inspect`, `step`, `compare`, `capture` and `sequence` to tick 216,000. For a standalone browser review use an ordinary run up to tick 36,000. Input files for projects may contain up to 64 MiB. The built-in puzzle accepts 4 MiB.
 

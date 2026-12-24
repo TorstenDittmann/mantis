@@ -46,13 +46,18 @@ public static class GameRunner
                 var localLights = new Dictionary<string, object>();
                 var environment = new Dictionary<string, object?>();
                 var liveLight = new Dictionary<string, object?>();
+                var canvas = new Dictionary<string, object?>();
                 foreach (bool depth in new[] { false, true })
                 {
                     var scene = game.Draw(depth, 16f / 9f, 0);
-                    if (scene.Texture.Pixels.LongLength != 4L * scene.Texture.Width * scene.Texture.Height
-                        || scene.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
-                            || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
-                        throw new InvalidDataException("Invalid scene texture or mesh indices.");
+                    scene.CheckPanes();
+                    foreach (var part in scene.Panes.Select(p => p.Scene).Prepend(scene))
+                        if (part.Texture.Pixels.LongLength != 4L * part.Texture.Width * part.Texture.Height
+                            || part.Batches.Any(b => b.Mesh.IndexCount % 3 != 0
+                                || !b.Mesh.CpuCopyDropped && b.Mesh.Indices.Any(i => i >= b.Mesh.VertexCount)))
+                            throw new InvalidDataException("Invalid scene texture or mesh indices.");
+                    // The report describes one view: the first player's in a split screen.
+                    scene = scene.Shown.First();
                     var view = depth ? "3d" : "2d";
                     renderGraph[view] = RenderGraph.ForScene(scene).Nodes.ToArray().Select(node => new
                     {
@@ -103,6 +108,11 @@ public static class GameRunner
                         } : null,
                         motionBlur = scene.MotionBlur is { } blur ? new { shutter = blur.Shutter } : null
                     };
+                    canvas[view] = scene.Canvas is { } flat ? new
+                    {
+                        width = flat.View.Width, height = flat.View.Height, fit = JsonNamingPolicy.CamelCase.ConvertName(flat.View.Fit.ToString()), smooth = flat.View.Smooth,
+                        sprites = flat.Count, lamps = flat.Lamps
+                    } : null;
                     liveLight[view] = scene.LiveLight is { } live ? LiveStatus(live, scene) : null;
                     environment[view] = scene.Environment is { } env ? new
                     {
@@ -112,11 +122,13 @@ public static class GameRunner
                     } : null;
                     localLights[view] = scene.LocalLights.Select(l => new
                     {
-                        kind = l.IsSpot ? "spot" : "point",
+                        kind = l.IsArea ? "area" : l.IsSpot ? "spot" : "point",
                         position = new[] { l.Position.X, l.Position.Y, l.Position.Z },
                         intensity = new[] { l.Intensity.X, l.Intensity.Y, l.Intensity.Z },
                         range = l.Range, shadows = l.Shadows, scatter = l.Scatter, specular = l.Specular,
-                        direction = l.IsSpot ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
+                        layers = l.Layers, shadowLayers = l.ShadowLayers, falloff = l.Falloff,
+                        size = l.IsArea ? new[] { l.Size.X, l.Size.Y } : null,
+                        direction = l.IsSpot || l.IsArea ? new[] { l.Direction.X, l.Direction.Y, l.Direction.Z } : null,
                         innerAngle = l.IsSpot ? l.InnerAngle : (float?)null,
                         outerAngle = l.IsSpot ? l.OuterAngle : (float?)null
                     }).ToArray();
@@ -131,8 +143,10 @@ public static class GameRunner
                 static string[] Resources(FrameResource mask) => Enum.GetValues<FrameResource>()
                     .Where(r => (mask & r) != 0)
                     .Select(r => JsonNamingPolicy.CamelCase.ConvertName(r.ToString())).ToArray();
-                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game),
-                    assets = assets.Metadata.Concat(assets.LoadAllGroups().SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
+                Assets[] sets = [assets, .. assets.LoadAllGroups()];
+                foreach (string warning in TextReport.Warnings(sets)) Console.Error.WriteLine(warning);
+                output.WriteLine(JsonSerializer.Serialize(new { scenario = game.Title, build = game.Build, renderGraph, pbr, mappedMaterials, shaderMaterials, hdrExposure, bloom, temporal, postEffects, reflections, localLights, environment, liveLight, canvas, bakedLight = BakeCommand.Status(game, assets), impostors = BakeCommand.ImpostorStatus(game), texts = TextReport.Of(sets) is { } report ? JsonSerializer.SerializeToNode(report, JsonSerializerOptions.Web) : null,
+                    assets = assets.Metadata.Concat(sets.Skip(1).SelectMany(g => g.Metadata.Select(m => m with { Group = g.Group }))).ToArray(), replayTicks = session.LastTick, format = TraceData.FormatFor(game), objects = game.State.Select(p => p.Key) }));
                 return 0;
             }
             if (args.Length == 0 || args[0] != "run")
@@ -154,6 +168,7 @@ public static class GameRunner
         Expectation? expectation = null;
         Replay<GameInput>? replay = null;
         Replay<PlayerCommand>? commands = null;
+        Replay<PartyCommand>? party = null;
         CrashInputs? crash = null;
         var flags = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
@@ -169,7 +184,7 @@ public static class GameRunner
                 case "--seed": seed = Number(); break;
                 case "--until": until = Number(); break;
                 case "--replay":
-                    (replay, commands, crash) = ReadInputs(Next(), game is CommandGame);
+                    (replay, commands, party, crash) = ReadInputs(Next(), game);
                     break;
                 case "--stop": stop = Next(); break;
                 case "--save": save = Next(); break;
@@ -188,7 +203,7 @@ public static class GameRunner
             if (crash.TextHidden)
                 error.WriteLine("The report hides typed text, so the crash may differ if the text mattered.");
         }
-        var session = new GameSession(game, seed, replay, commands);
+        var session = new GameSession(game, seed, replay, commands, party);
         // The report knows how far the game got, even when it was idle at the end.
         int end = until ?? crash?.Tick ?? session.LastTick;
         if (segments != null && (trace || save != null))
@@ -198,7 +213,7 @@ public static class GameRunner
             throw new ArgumentException($"Expected 0..{maxTick} ticks. Use --segments DIR for long recordings.");
         using var writer = segments != null ? new TraceWriter(segments) : null;
 
-        var second = verify ? new GameSession(create(), seed, replay, commands) : null;
+        var second = verify ? new GameSession(create(), seed, replay, commands, party) : null;
         var frames = trace || save != null ? new JsonArray() : null;
         var recent = new Queue<(int Tick, GameEvent Event)>(16);
         bool stopped = false;
@@ -390,7 +405,8 @@ public static class GameRunner
     private sealed record CrashInputs(int Seed, int Tick, string? Build, bool TextHidden);
 
     // A plain array of inputs, or a crash report that holds the array with its seed and last tick.
-    private static (Replay<GameInput>?, Replay<PlayerCommand>?, CrashInputs?) ReadInputs(string path, bool commandGame)
+    private static (Replay<GameInput>?, Replay<PlayerCommand>?, Replay<PartyCommand>?, CrashInputs?) ReadInputs(
+        string path, Project game)
     {
         using var stream = File.OpenRead(path);
         if (stream.Length > 64 * 1024 * 1024) throw new InvalidDataException("Replay exceeds 64 MiB.");
@@ -405,7 +421,7 @@ public static class GameRunner
             if (root["replay"] is not JsonObject recorded) throw new InvalidDataException("This crash report holds no inputs.");
             if (!TraceData.Required<bool>(recorded["complete"], "complete"))
                 throw new InvalidDataException("This crash report holds only the last inputs of a long run, so it cannot be played from the start.");
-            string expected = commandGame ? TraceData.CommandFormat : TraceData.Format;
+            string expected = TraceData.FormatFor(game);
             if (TraceData.Required<string>(recorded["format"], "format") != expected)
                 throw new InvalidDataException($"The crash report's inputs are for another kind of game. Expected {expected}.");
             crash = new(TraceData.Required<int>(recorded["seed"], "seed"), TraceData.Required<int>(recorded["tick"], "tick"),
@@ -416,15 +432,22 @@ public static class GameRunner
             throw new InvalidDataException($"Expected a JSON array with at most {TraceArchive.MaxTick} inputs.");
         var inputs = new List<ScheduledInput<GameInput>>();
         var commands = new List<ScheduledInput<PlayerCommand>>();
+        var party = new List<ScheduledInput<PartyCommand>>();
         foreach (var element in array.EnumerateArray())
         {
             if (element.ValueKind != JsonValueKind.Object || JsonObject.Create(element) is not { } item || item.Count != 2)
                 throw new InvalidDataException("A replay entry needs tick and input.");
             int tick = TraceData.Required<int>(item["tick"], "tick");
             if (tick > TraceArchive.MaxTick) throw new InvalidDataException($"Replay exceeds {TraceArchive.MaxTick} ticks.");
-            if (commandGame) commands.Add(new(tick, PlayerCommand.Parse(item["input"])));
+            if (game is PartyGame) party.Add(new(tick, PartyCommand.Parse(item["input"])));
+            else if (game is CommandGame) commands.Add(new(tick, PlayerCommand.Parse(item["input"])));
             else inputs.Add(new(tick, TraceData.Input(item["input"])));
         }
-        return commandGame ? (null, new(commands.ToArray()), crash) : (new(inputs.ToArray()), null, crash);
+        return game switch
+        {
+            PartyGame => (null, null, new(party.ToArray()), crash),
+            CommandGame => (null, new(commands.ToArray()), null, crash),
+            _ => (new(inputs.ToArray()), null, null, crash)
+        };
     }
 }

@@ -3,6 +3,7 @@
 precision highp float;
 precision highp int;
 precision highp sampler2D;
+precision highp sampler3D;
 #define SAMPLER(n)
 #else
 #define SAMPLER(n) layout(set=2, binding=n)
@@ -16,6 +17,10 @@ SAMPLER(1) uniform sampler2D shadowMap;
 SAMPLER(2) uniform sampler2D localLightData;
 // Scattered light and transmittance of one ray for each 2x2 pixels, for the blend pass.
 SAMPLER(3) uniform sampler2D marched;
+SAMPLER(4) uniform sampler2D localShadowMap;
+// The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
+SAMPLER(5) uniform sampler2D cloudImage;
+SAMPLER(6) uniform sampler3D cloudNoise;
 #ifdef WEB
 uniform vec4 localLights[3];
 uniform mat4 cascadeMatrices[4];
@@ -24,9 +29,12 @@ uniform vec4 cascadeTexels;
 uniform vec4 cascadeDepths;
 uniform vec4 cascadeView;
 uniform mat4 fogMatrices[2];
-uniform vec4 fogData[49];
+uniform vec4 fogData[53];
+uniform vec4 cloudLayer;
+uniform vec4 cloudMap;
 uniform vec4 weatherData[22];
 uniform vec4 rainMap[3];
+uniform vec4 smokeMap[4];
 #else
 // The same block as lit.frag. This program skips the fields it does not name below.
 layout(set=3, binding=0, std140) uniform LocalLighting {
@@ -41,7 +49,7 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 cascadeView;
     vec4 cascadeSettings;
     vec4 cloudLayer;
-    vec4 cloudMotion;
+    vec4 cloudMap;
     vec4 weatherData[22];
     mat4 reflectionMatrices[4];
     vec4 reflectionData[12];
@@ -49,11 +57,12 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 skyLight[2];
     vec4 hazeColors[2];
     vec4 rainMap[3];
+    vec4 smokeMap[4];
 };
 // Matches AtmosphereBuffer.
 layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
-    vec4 fogData[49];
+    vec4 fogData[53];
 };
 #endif
 layout(location=0) out vec4 pixel;
@@ -74,9 +83,14 @@ layout(location=0) out vec4 pixel;
 #define VOLUME(v, field) fogData[8 + 5 * (v) + (field)]
 #define SUN_LIGHT fogData[48].rgb
 // 0 marches and blends every pixel, 1 marches one ray for each 2x2 pixels, 2 blends those over the world.
-#define PASS int(fogData[48].w)
+#define PASS int(fogData[52].w)
 // Moves the first sample of every ray while temporal anti-aliasing averages frames, in eighths of a step.
-#define PHASE fract(fogData[48].w)
+#define PHASE fract(fogData[52].w)
+// How clouds grow, how far they traveled and how far they reach, then where they stand, and lightning.
+#define CLOUD_SHAPE fogData[49]
+#define CLOUD_FIELD fogData[50]
+#define CLOUD_FLASH fogData[52]
+layout(constant_id=2) const bool NO_CLOUD_SHADOWS = false;
 const float pi = 3.141592653589793;
 // The sky pins its depth to w, the far plane. Rasterizers may land that one or two ulps below 1:
 // lavapipe from Mesa 26 divides as z * (1 / w). Anything this deep is sky.
@@ -96,19 +110,27 @@ float noise2(vec2 p) {
                mix(hash21(q+vec2(0,1)),hash21(q+vec2(1,1)),f.x),f.y);
 }
 
-// Shared with lit.frag: cloud cover over the ground plane and the sun's transmittance through it.
-float cloudCover(vec2 xz, float time, vec4 layer, vec4 motion) {
-    vec2 p = (xz - motion.xy * time) / motion.z;
-    float n = .5 * noise2(p) + .3 * noise2(p * 2.03 + 7.1) + .2 * noise2(p * 4.11 + 2.3);
-    return smoothstep(1. - layer.z - .12, 1. - layer.z + .12, n);
-}
-float cloudProfile(float h) { return smoothstep(0., .25, h) * smoothstep(1., .55, h); }
-float cloudShadow(vec3 p, vec3 l, float time, vec4 layer, vec4 motion) {
-    if (layer.y <= 0. || motion.w <= 0. || l.y <= .01) return 1.;
-    float t = (layer.x + .5 * layer.y - p.y) / l.y;
-    if (t <= 0.) return 1.;
-    float depth = cloudCover(p.xz + l.xz * t, time, layer, motion) * layer.w * layer.y * .6 / l.y;
-    return mix(1., exp(-depth), motion.w);
+// Shared with lit.frag: the sun's light that passes the clouds on its way to a point. clouds.frag sums the optical depth
+// along the light above four heights of the layer. The map lies on the base of the layer, beside the light records.
+// The layer holds its base, its thickness and the corner of the map, and the map its texels per unit, its first
+// column, the light that passes beyond its edge and the strength of the shadow.
+float cloudShadow(vec3 p, vec3 l, vec4 layer, vec4 map) {
+    if (layer.y <= 0. || map.w <= 0. || l.y <= .01) return 1.;
+    float h = max((p.y - layer.x) / layer.y, 0.);
+    if (h >= 1.) return 1.;
+    vec2 at = (p.xz + l.xz * ((layer.x - p.y) / l.y) - layer.zw) * map.x - .5;
+    vec2 side = abs(at / 127.5 - 1.);
+    float inside = 1. - smoothstep(.85, .99, max(side.x, side.y));
+    float light = map.z;
+    if (inside > 0.) {
+        ivec2 texel = ivec2(at) + ivec2(int(map.y), 0);
+        vec2 f = fract(at);
+        vec4 depth = mix(mix(texelFetch(localLightData, texel, 0), texelFetch(localLightData, texel + ivec2(1, 0), 0), f.x),
+            mix(texelFetch(localLightData, texel + ivec2(0, 1), 0), texelFetch(localLightData, texel + ivec2(1, 1), 0), f.x), f.y);
+        int part = int(4. * h);
+        light = mix(light, exp(-mix(depth[part], part < 3 ? depth[part + 1] : 0., fract(4. * h))), inside);
+    }
+    return mix(1., light, map.w);
 }
 
 // Weather, shared with lit.frag. See WeatherBuffer.
@@ -235,7 +257,99 @@ vec4 lightTexel(int index) {
     return texelFetch(localLightData, ivec2(index & 255, index >> 8), 0);
 }
 
-// Unshadowed local lights listed for this pixel's tile and the sample's distance slice.
+// What LocalLight.Falloff changes at a squared distance. Lights with their own keep it ahead of the cluster ranges.
+float ownFalloff(int i, float kind, float d2) {
+    if (abs(kind - .5) < 1.) return 1.;
+    float power = lightTexel(int(localLights[1].w) + 3 * (i - int(localLights[0].x))).y;
+    return power == 0. ? 1. : pow(max(d2, .0001), power);
+}
+
+// Shared by lit.frag and fog.frag: how much light passes the smoke on its way to a point. Mantis.Rendering.SmokeShadowBuffer
+// sums the optical depth of every puff along the light up to eight planes, and keeps the eight sums of a texel in two
+// neighboring texels of localLightData.
+float smokePass(vec4 smokeNear, vec4 smokeFar, float at) {
+    at = clamp(at, 0., 8.);
+    int k = min(int(at), 7);
+    float before = k == 0 ? 0. : k <= 4 ? smokeNear[k - 1] : smokeFar[k - 5];
+    float smokeAfter = k < 4 ? smokeNear[k] : smokeFar[k - 4];
+    return exp(-mix(before, smokeAfter, at - float(k)));
+}
+float smokeSun(vec3 p) {
+    if (smokeMap[3].z < .5) return 1.;
+    float at = dot(smokeMap[2], vec4(p, 1.));
+    vec2 uv = vec2(dot(smokeMap[0], vec4(p, 1.)), dot(smokeMap[1], vec4(p, 1.)));
+    // The outermost texels are empty.
+    if (at <= 0. || any(lessThan(uv, vec2(0.))) || any(greaterThanEqual(uv, vec2(smokeMap[3].y - 1.)))) return 1.;
+    ivec2 a = ivec2(uv), side = ivec2(2, 1), corner = ivec2(int(smokeMap[3].x), 0) + a * side;
+    vec2 f = uv - vec2(a);
+    vec4 smokeNear = vec4(0.), smokeFar = vec4(0.);
+    for (int n = 0; n < 4; n++) {
+        ivec2 smokeStep = ivec2(n & 1, n >> 1), texel = corner + smokeStep * side;
+        float share = (smokeStep.x == 1 ? f.x : 1. - f.x) * (smokeStep.y == 1 ? f.y : 1. - f.y);
+        smokeNear += share * texelFetch(localLightData, texel, 0);
+        smokeFar += share * texelFetch(localLightData, texel + ivec2(1, 0), 0);
+    }
+    return smokePass(smokeNear, smokeFar, at);
+}
+// The smoke around a lamp, on an octahedron of 64 x 64 directions. The planes are spheres around the lamp, and the lamp's
+// other two extra texels say where the first one lies and how many fit into one unit.
+float smokeLamp(int i, int smokeSlot, vec3 ray) {
+    int smokeMore = int(localLights[1].w) + 3 * (i - int(localLights[0].x));
+    float at = (length(ray) - lightTexel(smokeMore + 1).w) * lightTexel(smokeMore + 2).w;
+    if (at <= 0.) return 1.;
+    vec3 o = ray / max(abs(ray.x) + abs(ray.y) + abs(ray.z), 1e-9);
+    vec2 q = o.z >= 0. ? o.xy : (1. - abs(o.yx)) * vec2(o.x >= 0. ? 1. : -1., o.y >= 0. ? 1. : -1.);
+    vec2 uv = (.5 * q + .5) * 64. - .5, first = floor(uv), f = uv - first;
+    ivec2 origin = ivec2(int(smokeMap[3].x) + 128 * (smokeSlot % 2), int(smokeMap[3].y) + 64 * (smokeSlot / 2));
+    vec4 smokeNear = vec4(0.), smokeFar = vec4(0.);
+    for (int n = 0; n < 4; n++) {
+        ivec2 smokeStep = ivec2(n & 1, n >> 1), texel = ivec2(first) + smokeStep;
+        float share = (smokeStep.x == 1 ? f.x : 1. - f.x) * (smokeStep.y == 1 ? f.y : 1. - f.y);
+        // Past an edge of the octahedron the map continues on the same edge, mirrored.
+        if (texel.x < 0 || texel.x > 63) texel = ivec2(clamp(texel.x, 0, 63), 63 - texel.y);
+        if (texel.y < 0 || texel.y > 63) texel = ivec2(63 - texel.x, clamp(texel.y, 0, 63));
+        texel = origin + clamp(texel, ivec2(0), ivec2(63)) * ivec2(2, 1);
+        smokeNear += share * texelFetch(localLightData, texel, 0);
+        smokeFar += share * texelFetch(localLightData, texel + ivec2(1, 0), 0);
+    }
+    return smokePass(smokeNear, smokeFar, at);
+}
+
+// Shared with lit.frag: point lights use +X, -X, +Y, -Y, +Z, -Z.
+int pointFace(vec3 ray) {
+    vec3 a = abs(ray);
+    if (a.x >= a.y && a.x >= a.z) return ray.x >= 0. ? 0 : 1;
+    if (a.y >= a.z) return ray.y >= 0. ? 2 : 3;
+    return ray.z >= 0. ? 4 : 5;
+}
+
+// The part of a lamp's light that reaches a point in the air: its shadow map, then the smoke on the way. The setting
+// holds the light's place in the atlas and the faded part of its shadow, see localVisibility in lit.frag. One tap does,
+// because the samples along a ray blur the edge.
+float lampVisibility(int i, float setting, float kind, vec3 position, vec3 p) {
+    vec4 more = abs(kind - .5) > 1. ? lightTexel(int(localLights[1].w) + 3 * (i - int(localLights[0].x))) : vec4(0.);
+    float seen = more.w > .5 ? smokeLamp(i, int(more.w) - 1, p - position) : 1.;
+    if (setting <= .5) return seen;
+    ivec2 size = textureSize(localShadowMap, 0);
+    int edge = size.x / 6, slot = int(setting) - 1, rows = size.y / edge;
+    // Area lights have the six faces of a point light.
+    int face = kind > .5 && more.z <= 0. ? 0 : pointFace(p - position);
+    ivec2 cell = ivec2(slot / rows + face, slot % rows);
+    int at = 4 * int(localLights[0].x) + 4 * (6 * cell.y + cell.x);
+    vec4 clip = mat4(lightTexel(at), lightTexel(at + 1), lightTexel(at + 2), lightTexel(at + 3)) * vec4(p, 1.);
+    if (clip.w <= 0.) return seen;
+    vec3 q = clip.xyz / clip.w;
+    if (q.z < 0. || q.z > 1. || any(greaterThan(abs(q.xy), vec2(1.00001)))) return seen;
+    vec2 uv = .5 * q.xy + .5;
+#ifndef WEB
+    uv.y = 1. - uv.y;
+#endif
+    ivec2 texel = clamp(ivec2(uv * float(edge)), ivec2(0), ivec2(edge - 1));
+    float lit = step(q.z, texelFetch(localShadowMap, edge * cell + texel, 0).r);
+    return seen * mix(lit, 1., fract(setting));
+}
+
+// Local lights listed for this pixel's tile and the sample's distance slice.
 vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
     if (localLights[0].x < .5) return vec3(0.);
     vec4 grid = localLights[1], slices = localLights[2];
@@ -257,7 +371,7 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
         vec3 toward = delta * inversesqrt(d2);
         float ratio = d2 / r2;
         float cutoff = max(0., 1. - ratio * ratio);
-        float attenuation = cutoff * cutoff / max(d2, .01);
+        float attenuation = cutoff * cutoff / max(d2, .01) * ownFalloff(i, intensity.w, d2);
         // The cosine of the inner cone, then LocalLight.Scatter in z.
         vec4 settings = lightTexel(4 * i + 3);
         if (intensity.w > .5) {
@@ -266,7 +380,9 @@ vec3 localScatter(vec3 p, float range, ivec2 tile, vec3 ray, float g) {
             if (angle <= cone.w) continue;
             if (settings.x > cone.w) attenuation *= smoothstep(cone.w, settings.x, angle);
         }
-        sum += intensity.rgb * settings.z * attenuation * phase(g, dot(ray, toward));
+        attenuation *= settings.z * phase(g, dot(ray, toward));
+        if (attenuation > 0. && settings.y > .5) attenuation *= lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+        sum += intensity.rgb * attenuation;
     }
     return sum;
 }
@@ -321,8 +437,8 @@ vec3 dropLight(vec3 p, float t, vec3 ray, vec3 l, float time, ivec2 tile, bool c
     vec3 sky = pi * AMBIENT.rgb + WEATHER_COVER.z * WEATHER_FLASH.rgb;
     if (FOG_LIGHT.y > 0.) sky += FOG_LIGHT.y * 4. * localScatter(p, t, tile, ray, 0.);
     float lit = .5 * max(l.y, 0.);
-    if (lit > 0.) lit *= sunShadow(p);
-    if (clouds && lit > 0.) lit *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
+    if (lit > 0.) lit *= sunShadow(p) * smokeSun(p);
+    if (clouds && lit > 0.) lit *= cloudShadow(p, l, cloudLayer, cloudMap);
     return WEATHER_DROPS.rgb * (sky + sun * lit * SUN_LIGHT);
 }
 
@@ -427,7 +543,9 @@ vec2 clipCone(vec2 span, vec3 from, vec3 ray, vec3 axis, float cosine) {
 // at which it sees the ray, where inverse-square light is even, so five samples do and leave no pattern.
 // The hazes are the extinction of rain and snow in the open. Early and late hold what haze and volumes add to the
 // extinction from the eye to each eighth of the ray.
-vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float snowHaze, vec2 cover, vec4 early, vec4 late) {
+// Shadows have edges that five samples would miss. A lamp with a shadow takes more, spread evenly over the same angle
+// and moved by the offset, and only for the lit share of its light. So a lamp that nothing blocks stays smooth.
+vec3 lampGlow(vec3 eye, vec3 ray, float limit, float offset, ivec2 tile, float rainHaze, float snowHaze, vec2 cover, vec4 early, vec4 late) {
     const float at[5] = float[5](-.9061798, -.5384693, 0., .5384693, .9061798);
     const float share[5] = float[5](.2369269, .4786287, .5688889, .4786287, .2369269);
     vec4 grid = localLights[1], slices = localLights[2];
@@ -436,6 +554,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
     float k = FOG_SHAPE.y, low = eye.y - FOG_SHAPE.x;
     float below = low > 0. ? (1. - exp(-k * low)) / k : low;
     vec3 sum = vec3(0.);
+    int taps = clamp(4 + int(FOG_LIGHT.z) / 2, 8, 40);
     // A few lamps are faster to test once each than to look up in the list of every slice along the ray.
     bool few = localLights[0].x < 64.5;
     for (int slice = 0; slice < (few ? 1 : int(grid.z)); slice++) {
@@ -468,6 +587,7 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             vec4 settings = lightTexel(4 * i + 3), intensity = lightTexel(4 * i + 1), cone = vec4(0.);
             if (settings.z <= 0.) continue;
             bool spot = intensity.w > .5;
+            float own = abs(intensity.w - .5) > 1. ? lightTexel(int(grid.w) + 3 * (i - int(localLights[0].x))).y : 0.;
             if (spot) {
                 cone = lightTexel(4 * i + 2);
                 if (cone.w > 0.) span = clipCone(span, from, ray, cone.xyz, cone.w);
@@ -479,13 +599,16 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
             // The samples lie in pairs around the middle, so the sum rule for tangents needs three of them, not five.
             float center = tan(.5 * (a + b));
             vec2 sides = tan(.5 * (b - a) * vec2(at[3], at[4]));
-            float total = 0.;
-            for (int n = 0; n < 5; n++) {
+            float total = 0., whole = 0., lit = 0.;
+            int last = settings.y > .5 ? 5 + taps : 5;
+            for (int n = 0; n < last; n++) {
                 float side = n == 2 ? 0. : n == 0 ? -sides.y : n == 1 ? -sides.x : n == 3 ? sides.x : sides.y;
+                if (n >= 5) side = tan((b - a) * ((float(n - 5) + offset) / float(taps) - .5));
                 float x = h * (center + side) / (1. - center * side), t = middle + x;
                 float d2 = max(near2 + x * x, 1e-8), ratio = min(d2 / r2, 1.), cosine = -x * inversesqrt(d2);
                 vec3 p = eye + ray * t;
                 float light = (1. - ratio * ratio) * (1. - ratio * ratio) * (h * h + x * x) / (h * max(d2, .01));
+                if (own != 0.) light *= pow(max(d2, .0001), own);
                 if (spot) {
                     float angle = dot(cone.xyz, p - source.xyz) * inversesqrt(d2);
                     light *= settings.x > cone.w ? smoothstep(cone.w, settings.x, angle) : step(cone.w, angle);
@@ -501,8 +624,14 @@ vec3 lampGlow(vec3 eye, vec3 ray, float limit, ivec2 tile, float rainHaze, float
                 float before = part == 0 ? 0. : part <= 4 ? early[part - 1] : late[part - 5];
                 float after = part < 4 ? early[part] : late[part - 4];
                 float thicker = mix(before, after, fract(eighth));
-                total += share[n] * light * fog * exp(-depth - thicker) * phase(g, cosine);
+                light *= fog * exp(-depth - thicker) * phase(g, cosine);
+                if (n < 5) total += share[n] * light;
+                else if (light > 0.) {
+                    whole += light;
+                    lit += light * lampVisibility(i, settings.y, intensity.w, source.xyz, p);
+                }
             }
+            if (whole > 0.) total *= lit / whole;
             sum += intensity.rgb * settings.z * total * .5 * (b - a);
         }
     }
@@ -526,7 +655,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         float haze = rainHaze + snowHaze;
         transmittance = exp(-fogDepth(eye, ray, limit) - haze * limit);
         scattered = FOG_COLOR.rgb * AMBIENT.rgb * (1. - transmittance);
-        if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, cover,
+        if (halos) scattered += lampGlow(eye, ray, limit, offset, tile, rainHaze, snowHaze, cover,
             haze * limit * vec4(.125, .25, .375, .5), haze * limit * vec4(.625, .75, .875, 1.));
         return;
     }
@@ -570,7 +699,8 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         }
         if (extinction <= 1e-7) continue;
         float sun = sunlit ? sunShadow(p) : 0.;
-        if (clouds && sun > 0.) sun *= cloudShadow(p, l, time, CLOUD_LAYER, CLOUD_MOTION);
+        if (sun > 0.) sun *= smokeSun(p);
+        if (clouds && sun > 0.) sun *= cloudShadow(p, l, cloudLayer, cloudMap);
         vec3 light = sunPhase * sun * SUN_LIGHT + AMBIENT.rgb;
         vec3 source = (FOG_COLOR.rgb * fog + smoke) * light;
         // Lamps light the volumes here. Their glow in the fog itself comes from lampGlow.
@@ -584,7 +714,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
         early = mix(early, vec4(thicker), greaterThanEqual(limit * vec4(.125, .25, .375, .5), passed));
         late = mix(late, vec4(thicker), greaterThanEqual(limit * vec4(.625, .75, .875, 2.), passed));
     }
-    if (halos) scattered += lampGlow(eye, ray, limit, tile, rainHaze, snowHaze, cover, early, late);
+    if (halos) scattered += lampGlow(eye, ray, limit, offset, tile, rainHaze, snowHaze, cover, early, late);
 }
 
 vec2 ndcAt(vec2 position, ivec2 size) {
@@ -669,6 +799,20 @@ bool blendMarched(ivec2 texel, ivec2 size, vec3 eye, vec3 ray, float limit, out 
     return true;
 }
 
+vec2 cloudSpan(vec3 eye, vec3 ray);
+vec4 marchClouds(vec3 eye, vec3 ray, vec2 span, float offset);
+
+// The clouds of a pixel from four blended taps, which stand for a cubic B-spline over 4 x 4 rays. It evens out the
+// noise between their steps.
+vec4 cloudPicture(vec2 uv) {
+    vec2 size = vec2(textureSize(cloudImage, 0)), at = uv * size - .5, f = fract(at);
+    at -= f;
+    vec2 g = 1. - f, a = g * g * g / 6., b = 2. / 3. - .5 * f * f * (2. - f), d = f * f * f / 6., c = 1. - a - b - d;
+    vec2 low = a + b, high = c + d, first = (at - .5 + b / low) / size, second = (at + 1.5 + d / high) / size;
+    return low.y * (low.x * textureLod(cloudImage, first, 0.) + high.x * textureLod(cloudImage, vec2(second.x, first.y), 0.))
+        + high.y * (low.x * textureLod(cloudImage, vec2(first.x, second.y), 0.) + high.x * textureLod(cloudImage, second, 0.));
+}
+
 void main() {
     ivec2 size = textureSize(sceneDepth, 0);
     // A pixel of the smaller image covers four. Its ray passes between them and ends at the depth of the first.
@@ -715,35 +859,18 @@ void main() {
         return;
     }
     float clearing = transmittance;
-    if (sky && clouds && ray.y > .01) {
-        // March the cloud slab behind the fog, fading toward the horizon.
-        float lo = (CLOUD_LAYER.x - eye.y) / ray.y, hi = (CLOUD_LAYER.x + CLOUD_LAYER.y - eye.y) / ray.y;
-        float start = max(min(lo, hi), 0.), end = min(max(lo, hi), start + 4. * CLOUD_LAYER.y / max(ray.y, .2));
-        float horizon = smoothstep(.01, .12, ray.y);
-        if (end > start && horizon > 0.) {
-            int cloudSteps = max(steps / 2, 4);
-            float ct = (end - start) / float(cloudSteps);
-            float cloudPhase = pi * sunScale * (.12 + phase(.5, dot(ray, l)));
-            vec3 cloudLight = vec3(0.);
-            float cloudTransmittance = 1.;
-            for (int k = 0; k < 128; k++) {
-                if (k >= cloudSteps) break;
-                vec3 p = eye + ray * (start + (float(k) + offset) * ct);
-                float h = (p.y - CLOUD_LAYER.x) / CLOUD_LAYER.y;
-                float cover = cloudCover(p.xz, time, CLOUD_LAYER, CLOUD_MOTION);
-                float density = horizon * cover * cloudProfile(h) * CLOUD_LAYER.w;
-                if (density <= 1e-7) continue;
-                // Sunlight crosses the rest of the slab above this sample. Keep some light to
-                // stand in for multiple scattering inside thick clouds.
-                float above = cover * CLOUD_LAYER.w * CLOUD_LAYER.y * max(1. - h, 0.) * .6 / max(l.y, .05);
-                float sunlit = max(exp(-above), .3 * exp(-.25 * above)) * step(0., l.y);
-                vec3 light = cloudPhase * sunlit * SUN_LIGHT + 3. * AMBIENT.rgb;
-                float s = exp(-density * ct);
-                cloudLight += cloudTransmittance * light * (1. - s);
-                cloudTransmittance *= s;
-            }
-            scattered += transmittance * cloudLight;
-            transmittance *= cloudTransmittance;
+    bool layer = CLOUD_LAYER.y > 0.;
+    if (NO_CLOUD_SHADOWS) layer = false;
+    if (layer) {
+        vec2 span = cloudSpan(eye, ray);
+        if (!sky) span.y = min(span.y, dist);
+        if (span.y > span.x) {
+            vec4 cloud = vec4(0., 0., 0., -1.);
+            // A pixel that sees through the whole layer can share the smaller picture. Mountains inside a cloud cannot.
+            if (CLOUD_SHAPE.w > .5 && (sky || dist > span.y)) cloud = cloudPicture(gl_FragCoord.xy / vec2(size));
+            if (cloud.a < 0.) cloud = marchClouds(eye, ray, span, offset);
+            scattered += transmittance * cloud.rgb;
+            transmittance *= cloud.a;
         }
     }
     // Drops in front of the fog catch sky light, sunlight, nearby lamps and lightning.

@@ -14,6 +14,7 @@ Closes [DEV-11](https://github.com/TorstenDittmann/mantis/issues/550).
 - Hosts now call `Game.DrawFrame`, which wraps `Draw`. A custom host that calls `Draw` keeps working without the shapes.
 - With drawing on, a backward seek replays from the start. A checkpoint cannot bring back shapes that earlier ticks drew.
 - SwiftShader's multisampled depth is up to 1.3% too near on a few silhouette pixels, so a line that runs along such an edge can be faint there in the software browser. The test allows for it.
+- Capsules, triangle meshes, triggers and sliders came to `RigidWorld` in the same hour. The views draw them since the follow-up change.
 
 **Verification**
 

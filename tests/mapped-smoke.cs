@@ -1,5 +1,6 @@
 // Check PBR maps, per-map sampling, alpha and shadow coverage on SDL and the web.
 // Usage: dotnet run tests/mapped-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Compare independent samplers, UV channels, alpha coverage and image retirement
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

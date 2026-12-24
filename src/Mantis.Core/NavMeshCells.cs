@@ -14,6 +14,7 @@ public sealed partial class NavMesh
         public readonly Patch? Patch = patch;
         public Link[] Links = [];
         public int Mark;
+        public NavLeap[]? Leaps; // Links that start here. Null until a search asks for them.
 
         public float Height(double x, double z) => (float)(Patch?.Height(x, z) ?? y + (x - px) * Gx + (z - pz) * Gz);
         public bool Contains(double x, double z) => x >= X0 && x <= X1 && z >= Z0 && z <= Z1;
@@ -45,9 +46,11 @@ public sealed partial class NavMesh
             .OrderBy(i => solids[i].Max.Y).ToArray();
         var floors = new List<Rect>();
         var blocked = new List<Rect>();
+        var levels = new float[solids.Count]; // The height at which one stands on each solid.
 
         for (int i = 0; i < order.Length;)
         {
+            int start = i;
             // Floors within the contact tolerance count as one, at the highest of them.
             floors.Clear();
             blocked.Clear();
@@ -57,6 +60,7 @@ public sealed partial class NavMesh
                 height = solids[order[i]].Max.Y;
                 floors.Add(grown[order[i]].Clip(tile));
             }
+            foreach (int j in order.AsSpan(start, i - start)) levels[j] = height;
             if (patch is not null)
                 foreach (var floor in floors)
                     Separate(patch, height, height, floor, null, blocked);
@@ -74,8 +78,9 @@ public sealed partial class NavMesh
             var area = Footprint(ramp).Clip(tile);
             if (area.Empty) continue;
             floors.Add(area);
+            // The edge must be the same as that of the floor on top of the solid, or a gap would part them.
             foreach (int j in order)
-                Add(blocked, HeightBand(ramp, grown[j].Clip(area), solids[j].Min.Y - tall + Tolerance, solids[j].Max.Y));
+                Add(blocked, HeightBand(ramp, grown[j].Clip(area), solids[j].Min.Y - tall + Tolerance, levels[j]));
             foreach (var other in ramps)
             {
                 var shared = Footprint(other).Clip(area);

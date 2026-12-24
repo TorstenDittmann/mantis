@@ -1,6 +1,6 @@
 # Authenticated multiplayer transport
 
-[`Mantis.Transport`](../src/Mantis.Transport) is an optional .NET 11 library for native clients and headless authorities. It uses TCP with mutual TLS 1.3 through `SslStream`. Reference its project from the host that needs it. The game library, single-player hosts and static browser player have no dependency on it. Browsers would need a separate transport.
+[`Mantis.Transport`](../src/Mantis.Transport) is an optional .NET 11 library for native clients and headless authorities. It uses TCP with mutual TLS 1.3 through `SslStream`. Reference its project from the host that needs it. The game library, single-player hosts and static browser player have no dependency on it. For players in browsers, the same library has an [encrypted WebSocket transport](online.md) with tickets instead of client certificates. This page covers the mutual TLS transport.
 
 ## Run the local integration test
 

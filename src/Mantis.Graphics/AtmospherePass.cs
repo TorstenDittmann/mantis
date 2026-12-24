@@ -10,13 +10,16 @@ public partial class GpuHost
     private readonly AtmosphereBuffer _atmosphere = new();
     private readonly WeatherBuffer _weather = new();
     private nint _fogPipeline, _fogMarchPipeline;
+    // Clouds are the only feature that the fog program can leave out.
+    private const UnusedFeatures AllFeatures = (UnusedFeatures)((1 << 13) - 1);
     // Scattered light and transmittance of one ray for each 2 x 2 pixels. See Atmosphere.HalfResolution.
     private nint _marchedFog;
     private (int Width, int Height) _marchedShape;
-    // Camera depth, the sun's depth map, the local light records and the marched rays.
-    private const uint FogSamplers = 4;
+    // Camera depth, the sun's depth map, the local light records, the marched rays, the depth maps of the lamps, the
+    // picture of the clouds and their noise.
+    private const uint FogSamplers = 7;
 
-    private long AtmosphereBytes => _marchedFog != 0 ? 8L * _marchedShape.Width * _marchedShape.Height : 0;
+    private long AtmosphereBytes => (_marchedFog != 0 ? 8L * _marchedShape.Width * _marchedShape.Height : 0) + CloudBytes;
 
     /// <summary>Samples per pixel along each view ray in the last atmosphere pass, zero without one.</summary>
     public int AtmosphereSteps => _atmosphere.Active ? (int)_atmosphere.Data[AtmosphereBuffer.StepsOffset] : 0;
@@ -29,6 +32,7 @@ public partial class GpuHost
         _atmosphere.Update(scene);
         _atmosphere.Configure(Quality, _worldFormat == FloatColor);
         PrepareMarchedFog(_atmosphere.Active && scene.Atmosphere!.HalfResolution);
+        PrepareClouds();
         _weather.Update(scene);
         new Vector4(scene.SunLight, 0).CopyTo(_skyLight);
         new Vector4(scene.LiveLight != null ? Vector3.One : scene.BakedLightTint, 0).CopyTo(_skyLight, 4);
@@ -49,6 +53,7 @@ public partial class GpuHost
     // One full-screen triangle blended over the resolved world: dst * transmittance + scattered light.
     private void DrawAtmosphere(nint commands)
     {
+        DrawClouds(commands);
         if (_fogPipeline == 0) _fogPipeline = CreatePipeline("fog", FogSamplers, post: true, fog: true, format: _worldFormat);
         if (_marchedFog != 0)
         {
@@ -64,14 +69,17 @@ public partial class GpuHost
         var pass = Require(BeginGPURenderPass(commands, colors, 1, nint.Zero));
         try
         {
-            _variant = new(UnusedFeatures.None, MovingSunDepth);
+            _variant = new(_atmosphere.HasClouds || !Specialize ? UnusedFeatures.None : AllFeatures, MovingSunDepth);
             BindGPUGraphicsPipeline(pass, Specialized(pipeline));
             ReadOnlySpan<GPUTextureSamplerBinding> textures =
             [
                 SceneDepthBinding,
                 new() { Texture = _shadowMap, Sampler = _sampler },
                 LightData,
-                step == 2 ? new() { Texture = _marchedFog, Sampler = _sampler } : LightData
+                step == 2 ? new() { Texture = _marchedFog, Sampler = _sampler } : LightData,
+                new() { Texture = _localAtlas == 0 ? _shadowMap : _localAtlas, Sampler = _sampler },
+                new() { Texture = CloudPicture, Sampler = CloudSampler },
+                CloudNoiseBinding
             ];
             BindGPUFragmentSamplers(pass, 0, textures, FogSamplers);
             var lighting = FragmentUniforms();
@@ -99,5 +107,6 @@ public partial class GpuHost
         if (_fogMarchPipeline != 0) ReleasePipeline(_fogMarchPipeline);
         _fogPipeline = _fogMarchPipeline = 0;
         ReleaseMarchedFog();
+        ReleaseClouds();
     }
 }

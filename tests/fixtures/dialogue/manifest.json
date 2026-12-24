@@ -1,0 +1,6 @@
+{
+  "fonts": { "body": "body.ttf" },
+  "texts": { "en": "en.json", "ru": "ru.json" },
+  "dialogues": { "inn": "inn.json" },
+  "captions": { "radio": "radio.vtt" }
+}

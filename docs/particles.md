@@ -31,7 +31,7 @@ emitter.Advance(seconds);
 emitter.Draw(scene);
 ```
 
-`Advance` spawns every particle due by that time and `Draw` adds one transparent or accumulation batch while any particle may be alive. Particles that spawn between two `Advance` calls start on the line between the two positions the emitter had, so a moving emitter leaves an even trail. `Wind` applies to particles spawned from then on. Going back in time starts the emitter again from its start, so a stationary emitter rebuilds exactly after a seek. `Stop(seconds)` ends continuous spawning early, and `Finished(seconds)` turns true once nothing will spawn and every particle has died.
+`Advance` spawns every particle due by that time and `Draw` adds one transparent or accumulation batch while any particle may be alive. Particles that spawn between two `Advance` calls start on the line between the two positions the emitter had, so a moving emitter leaves an even trail. `Wind` applies to particles spawned from then on. Going back in time starts the emitter again from its start, so a stationary emitter rebuilds exactly after a seek. A moving one needs [`Memory` and `Return`](rewind.md#particles-and-other-effects). `Stop(seconds)` ends continuous spawning early, and `Finished(seconds)` turns true once nothing will spawn and every particle has died.
 
 The emitter's batch carries `Batch.Bounds`, a world box around every live particle's whole path and quad. Hosts test that box in each pass instead of the instance transforms, which hold particle data rather than placements, and skip emitters outside the view.
 

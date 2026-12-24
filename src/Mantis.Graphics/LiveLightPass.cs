@@ -35,7 +35,8 @@ public partial class GpuHost
         public Vector3 Intensity;
         public float Spot;
         public Vector3 Axis;
-        public float Inner, Outer, Pad0, Pad1, Pad2;
+        // The exponent of the squared distance that LocalLight.Falloff adds to the inverse square.
+        public float Inner, Outer, Falloff, Pad1, Pad2;
     }
 
     /// <summary>A storage buffer that grows.</summary>
@@ -82,7 +83,7 @@ public partial class GpuHost
         ReadOnlySpan<string> names = ["trace", "blend", "publish"];
         for (int i = 0; i < names.Length; i++)
             if (_liveKernels[i] == 0)
-                _liveKernels[i] = Require(CreateGPUComputePipeline(_device, ShaderText("livelight.comp"), names[i], 5, 3));
+                _liveKernels[i] = Kernel(ShaderText("livelight.comp"), names[i], 5, 3);
         if (_preparing) return;
 
         var (width, height) = light.Size;
@@ -175,14 +176,15 @@ public partial class GpuHost
         (_liveLamps, _liveLampsBefore) = (_liveLampsBefore, _liveLamps);
         foreach (ref readonly var lamp in scene.LocalLights.AsSpan())
         {
-            if (lamp.Intensity == Vector3.Zero) continue;
+            // The walls belong to the default layer.
+            if (lamp.Intensity == Vector3.Zero || (lamp.Layers & 1) == 0) continue;
             var closest = Vector3.Clamp(lamp.Position, low, high);
             if (Vector3.DistanceSquared(closest, lamp.Position) >= lamp.Range * lamp.Range) continue;
             _liveLamps[count++] = new()
             {
-                Position = lamp.Position, Range = lamp.Range, Intensity = lamp.Intensity, Spot = lamp.IsSpot ? 1 : 0,
-                Axis = lamp.IsSpot ? Vector3.Normalize(lamp.Direction) : default,
-                Inner = lamp.IsSpot ? MathF.Cos(lamp.InnerAngle) : 0, Outer = lamp.IsSpot ? MathF.Cos(lamp.OuterAngle) : 0
+                Position = lamp.Position, Range = lamp.Range, Intensity = lamp.Intensity, Spot = lamp.IsAimed ? 1 : 0,
+                Axis = lamp.IsAimed ? Vector3.Normalize(lamp.Direction) : default,
+                Inner = lamp.InnerCosine, Outer = lamp.OuterCosine, Falloff = lamp.OwnFalloff
             };
         }
         var (sin, cos) = MathF.SinCos(scene.Environment?.Rotation ?? 0);
@@ -207,7 +209,7 @@ public partial class GpuHost
             ref readonly var b = ref _liveLamps[i];
             share = MathF.Max(share, MathF.Max(Part(a.Intensity, b.Intensity), 2 * Vector3.Distance(a.Position, b.Position) / b.Range));
             share = MathF.Max(share, MathF.Max(MathF.Abs(a.Range - b.Range) / b.Range, 2 * Vector3.Distance(a.Axis, b.Axis)
-                + MathF.Abs(a.Inner - b.Inner) + MathF.Abs(a.Outer - b.Outer) + MathF.Abs(a.Spot - b.Spot)));
+                + MathF.Abs(a.Inner - b.Inner) + MathF.Abs(a.Outer - b.Outer) + MathF.Abs(a.Spot - b.Spot) + MathF.Abs(a.Falloff - b.Falloff)));
         }
         _liveFrame = frame;
         return share >= .5f ? LightChange.Sudden : share > 0 ? LightChange.Gradual : LightChange.None;

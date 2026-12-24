@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<template><tileset firstgid="1" source="things.tsx"/><object name="crate" gid="4" width="16" height="9"><properties><property name="weight" type="int" value="3"/><property name="loot" value="coin"/></properties></object></template>

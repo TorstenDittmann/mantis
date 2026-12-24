@@ -1,6 +1,7 @@
 // Play Outpost's replay in the browser and check its looping beds, fan pitch and pause release
 // through the shared C# mixer, and that mixed samples reach the page's AudioWorklet.
 // Usage: dotnet run tests/loops-web-smoke.cs
+// CI web: Cross-fade and bend looping sounds in the browser
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

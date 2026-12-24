@@ -139,6 +139,19 @@ public sealed class ImpactEffects
         return true;
     }
 
+    /// <summary>
+    /// Forget the events that <paramref name="gone"/> selects and return how many there were. Call it when the game goes
+    /// back to an earlier tick, for the events it recorded after that tick.
+    /// </summary>
+    public int RemoveWhere(Predicate<ImpactEvent> gone)
+    {
+        ArgumentNullException.ThrowIfNull(gone);
+        int before = _events.Count;
+        foreach (var running in _order.ToArray())
+            if (gone(running.Event)) Remove(running.Event.Id);
+        return before - _events.Count;
+    }
+
     /// <summary>Forget every event and decal.</summary>
     public void Clear()
     {

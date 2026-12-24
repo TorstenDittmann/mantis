@@ -1,6 +1,7 @@
 // Prepare an unlit function, then compare every blend, depth, culling and fog combination with a
 // scalar reference on the desktop and in the browser.
 // Usage: dotnet run tests/unlit-smoke.cs -- [--out NEW_DIRECTORY]
+// CI materials: Prepare an unlit function and compare every blend, depth, culling and fog combination with a reference on Vulkan and WebGPU
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

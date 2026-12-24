@@ -6,6 +6,7 @@
 // colliders, contacts and route of a game without code for them, and checks that replays, traces and ordinary captures
 // do not notice. Needs Lavapipe and Chromium.
 // Usage: dotnet run tests/debug-draw-smoke.cs -- [--out NEW_DIRECTORY]
+// CI scenes: Compare debug drawing on desktop and browser and capture a project's colliders, contacts and routes
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

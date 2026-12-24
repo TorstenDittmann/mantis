@@ -5,6 +5,7 @@
 // normals of a new project through the CLI, finds the panel whose normals face away from the camera and
 // names its OBJ file and draw from one pixel. Needs Lavapipe and Chromium.
 // Usage: dotnet run tests/debug-smoke.cs -- [--out NEW_DIRECTORY]
+// CI scenes: Compare every debug capture pass with a reference and trace reversed normals to their OBJ file
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

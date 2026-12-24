@@ -5,6 +5,8 @@ const inputs = ['none', 'north', 'east', 'south', 'west', 'use'];
 // Set by live.js on a `mantis live` page, which follows the replay and hands its tick to the next build.
 const live = window.mantisLive;
 const capturing = params.get('capture') === '1';
+// An invitation to an online room, as #join=wss%3A%2F%2F... Browsers never send this part of the address to a server.
+const invitation = new URLSearchParams(location.hash.slice(1)).get('join') ?? '';
 
 function fail(error) {
     console.error(error);
@@ -645,12 +647,13 @@ async function start() {
     const resume = await live?.resume;
     const setting = game.Seed ? number('seed', 0, -2147483648, 2147483647) : number('delay', 0, 1, 1000000);
     const standalone = !live && !trace && !params.has('tick') && params.get('replay') !== '1';
-    // Rumble the controller the commands follow, where the Gamepad API offers dual-rumble.
+    if (invitation && (!standalone || !game.Room)) throw new Error('An invitation opens a live game. Remove the replay from the address.');
+    // Rumble a player's controller, counted from 1, where the Gamepad API offers dual-rumble. 0 is the one the commands follow.
     runtime.setModuleImports('gamepad', {
-        rumble(strong, weak, duration) {
+        rumble(index, strong, weak, duration) {
             if (!navigator.getGamepads || document.hidden) return;
             try {
-                const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard');
+                const pad = navigator.getGamepads().find(p => p?.connected && p.mapping === 'standard' && (!index || p.index === index - 1));
                 pad?.vibrationActuator?.playEffect('dual-rumble', {
                     duration, strongMagnitude: Math.min(1, Math.max(0, strong)), weakMagnitude: Math.min(1, Math.max(0, weak))
                 }).catch(() => {});
@@ -686,7 +689,7 @@ async function start() {
         live.started(update, error);
     }
     last ??= standalone && game.ConfigureLive
-        ? game.ConfigureLive(setting) : game.Configure(setting, trace ?? '');
+        ? game.ConfigureLive(setting, invitation) : game.Configure(setting, trace ?? '');
     if (game.Seed) {
         const seed = game.Seed();
         if (params.has('seed') && seed !== setting)
@@ -768,6 +771,10 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
             return true;
         }
     });
+    // An authority owns an online game, so a player cannot pause, rewind or restart it.
+    const room = () => { const json = game.Room?.(); return json ? JSON.parse(json) : null; };
+    window.mantisRoom = room;
+    if (invitation) document.body.classList.add('online');
     if (commands) {
         document.body.classList.add('commands');
         canvas.setAttribute('aria-label', title + '. Click to look, Escape to release. Open Controls for bindings.');
@@ -796,7 +803,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         $('#switch span').textContent = live ? 'Watch replay' : 'Take control';
         $('#switch use').setAttribute('href', live ? '#triangle' : '#controller');
         const outcome = completed && game.Succeeded && !game.Succeeded() ? 'Defeat' : 'Cleared';
-        $('#mode').textContent = completed ? outcome : live ? 'Live' : 'Replay';
+        $('#mode').textContent = completed ? outcome : invitation ? connection() : live ? 'Live' : 'Replay';
 
         params.set('view', is3D ? '3d' : '2d');
         params.set('yaw', yaw.toFixed(4));
@@ -805,7 +812,19 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         if (!resume) history.replaceState(null, '', url);
     }
 
+    function connection() {
+        const { status, slot, problem } = room();
+        switch (status) {
+            case 'playing': return `Online · Player ${slot + 1}`;
+            case 'connecting': return 'Connecting';
+            case 'reconnecting': return 'Reconnecting';
+            case 'left': return 'Left the room';
+            default: return problem ?? 'No connection';
+        }
+    }
+
     function rewind(target, asPlayer, resume) {
+        if (invitation) return;
         commands?.clear(true);
         sounds?.stop();
         if (!asPlayer) game.CloseProfile?.();
@@ -818,6 +837,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     }
 
     function togglePlay() {
+        if (invitation) return;
         if (completed || (!live && tick === end)) return rewind(0, live, true);
         playing = !playing;
         previous = 0;
@@ -825,6 +845,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
     }
 
     function step() {
+        if (invitation) return;
         if (completed || (!live && tick === end)) return;
         playing = false;
         previous = remainder = 0;
@@ -920,6 +941,7 @@ async function play(game, runtime, trace, anchor, last, yaw, title, controls, re
         dirty = renderer.held;
     }
 
+    if (invitation) setInterval(() => { if (!completed) $('#mode').textContent = connection(); }, 250);
     if (resume) window.mantisLive.state = () => ({ tick, yaw, flat: !is3D, paused: !playing });
     if (tick !== anchor && !resume) throw new Error(`Replay ended at tick ${tick}, before requested tick ${anchor}.`);
     await present(game, renderer, draw, capturing, () => { dirty = true; });

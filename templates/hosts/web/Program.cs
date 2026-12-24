@@ -132,15 +132,25 @@ internal static partial class Program
 
     private static Mantis.Rendering.DebugDraw? Shapes() => _layers == 0 ? null : new(_layers);
 
+    /// <summary>Start for a player. An invitation joins an online room. Without one the game plays offline.</summary>
     [JSExport]
-    public static int ConfigureLive(int seed)
+    public static int ConfigureLive(int seed, string invitation)
     {
         Mantis.Game.Game game = new ProjectGame { DebugDraw = Shapes() };
+        if (invitation.Length != 0)
+        {
+            if (game is not IOnlineGame online) throw new InvalidOperationException($"{game.Title} does not play online.");
+            online.Join(invitation);
+        }
         if (!game.Cinematic && game is IProfileGame player)
             player.Profile.OpenBrowser(ReadProfile, WriteProfile);
         _session = new GameSession(game, seed);
         return _session.LastTick;
     }
+
+    /// <summary>The online room as JSON, or empty while the game plays offline.</summary>
+    [JSExport]
+    public static string Room() => (_session.Game as IOnlineGame)?.Room?.ToJson().ToJsonString() ?? "";
 
     [JSExport]
     public static void CloseProfile()
@@ -302,10 +312,17 @@ internal static partial class Program
         foreach (var button in Enum.GetValues<PlayerButtons>()) buttons[button.ToString()] = (int)button;
         var choices = new JsonArray();
         foreach (string code in CommandBindings.Codes) choices.Add((JsonNode)code);
+        var players = new JsonArray();
+        int count = game is PartyGame party ? party.MaxPlayers : 1;
+        for (int i = 0; i < count; i++)
+            players.Add((JsonNode)new JsonObject
+            {
+                ["storage"] = CommandBindings.StorageKey(game.BindingId, i), ["defaults"] = DefaultBindings(i).ToJson()
+            });
         return new JsonObject
         {
-            ["storage"] = CommandBindings.StorageKey(game.BindingId),
-            ["defaults"] = game.Bindings.ToJson(),
+            ["players"] = players,
+            ["party"] = game is PartyGame,
             ["buttons"] = buttons,
             ["choices"] = choices,
             ["escapePauses"] = game.EscapePauses
@@ -313,10 +330,79 @@ internal static partial class Program
     }
 
     [JSExport]
-    public static string ChangeBindings(string current, string from, string to, bool swap)
+    public static string ChangeBindings(int player, string current, string from, string to, bool swap)
     {
-        var bindings = CommandBindings.Parse(current);
+        var bindings = CommandBindings.Parse(current, DefaultBindings(player));
         return (from.Length == 0 ? bindings : bindings.Remap(from, to, swap)).ToJson();
+    }
+
+    private static CommandBindings DefaultBindings(int player) =>
+        _session.Game is PartyGame party ? party.BindingsFor(player) : ((CommandGame)_session.Game).Bindings;
+
+    // Several players on this page. commands.js reports what every device does, and C# decides whose input it is.
+    private static readonly Dictionary<int, CommandBindings> OwnBindings = [];
+    private static PartyGame? _seated;
+    private static PartyControls _party = null!;
+
+    // An update of the page's game brings new seats.
+    private static PartyControls Party(out PartyGame game)
+    {
+        game = (PartyGame)_session.Game;
+        if (_seated == game) return _party;
+        var defaults = game;
+        _seated = game;
+        return _party = new PartyControls(game, [.. Enumerable.Range(0, game.MaxPlayers).Select(i =>
+            OwnBindings.GetValueOrDefault(i) ?? defaults.BindingsFor(i))]);
+    }
+
+    /// <summary>Use a player's own bindings from now on.</summary>
+    [JSExport]
+    public static void PartyBind(int player, string bindings)
+    {
+        OwnBindings[player] = CommandBindings.Parse(bindings, DefaultBindings(player));
+        Party(out _).Bind(player, OwnBindings[player]);
+    }
+
+    /// <summary>A key, button or stick changed. The keyboard and mouse are device 0, touch buttons -1 and controllers count from 1.</summary>
+    [JSExport]
+    public static bool PartyControl(int device, string control, double value) => Party(out var game).Set(game, device, control, value);
+
+    /// <summary>Whether a control does something for a player or could seat one.</summary>
+    [JSExport]
+    public static bool PartyKnows(string control) => Party(out _).Knows(control);
+
+    [JSExport]
+    public static void PartyMotion(double x, double y) => Party(out var game).Move(game, x, y);
+
+    [JSExport]
+    public static void PartyDisconnect(int device) => Party(out _).Disconnect(device);
+
+    /// <summary>Let go of every control. With <paramref name="restart"/> the game goes to another tick and everyone sits down again.</summary>
+    [JSExport]
+    public static void PartyRelease(bool restart)
+    {
+        if (restart) Party(out _).Restart();
+        else Party(out _).Release();
+    }
+
+    [JSExport]
+    public static int AdvanceParty(int ticks)
+    {
+        var controls = Party(out var game);
+        int before = game.Tick;
+        Renderer.Trace?.Enter(FramePhase.Simulation);
+        for (int i = 0; i < ticks; i++)
+        {
+            bool editing = WantsTextInput();
+            if (!_session.StepParty(controls.Take(game, editing)))
+            {
+                AudioHold();
+                break;
+            }
+            if (editing && !WantsTextInput()) controls.Text.Clear();
+            PlayEvents();
+        }
+        return Stepped(Math.Max(0, game.Tick - before));
     }
 
     [JSExport]
@@ -356,7 +442,8 @@ internal static partial class Program
         return _session.Seek(tick);
     }
 
-    private static readonly TextInputQueue Text = new();
+    private static readonly TextInputQueue OwnText = new();
+    private static TextInputQueue Text => _session.Game is PartyGame ? Party(out _).Text : OwnText;
 
     [JSExport]
     public static bool WantsTextInput() => _session.Game is CommandGame { WantsTextInput: true, IsComplete: false };
@@ -385,12 +472,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             if (!_session.Step(action < 0 ? null : (GameInput)action))
+            {
+                AudioHold();
                 break;
+            }
             PlayEvents();
             if (action > 0)
                 action = (int)GameInput.None;
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     [JSExport]
@@ -410,11 +500,15 @@ internal static partial class Program
         for (int i = 0; i < ticks; i++)
         {
             var command = WantsTextInput() ? new PlayerCommand { Text = Text.Take() } : i == 0 ? first : continuous;
-            if (!_session.StepCommand(command)) break;
+            if (!_session.StepCommand(command))
+            {
+                AudioHold();
+                break;
+            }
             if (command.Text.Value != 0 && !WantsTextInput()) Text.Clear();
             PlayEvents();
         }
-        return Stepped(_session.Game.Tick - before);
+        return Stepped(Math.Max(0, _session.Game.Tick - before));
     }
 
     // Count the steps in the frame trace. What follows until the draw is the page's own time.
@@ -444,15 +538,25 @@ internal static partial class Program
     private static float _peak;
 
     [JSImport("rumble", "gamepad")]
-    private static partial void Rumble(float strong, float weak, int milliseconds);
+    private static partial void Rumble(int pad, float strong, float weak, int milliseconds);
 
     private static void PlayEvents()
     {
         var game = _session.Game;
-        _player?.Advance(game);
+        _player?.Advance(_session);
+        if (!_session.Played) return;
         foreach (var item in game.Events)
-            if (game.RumbleFor(item) is { } rumble)
-                Rumble(rumble.Strong, rumble.Weak, rumble.Milliseconds);
+        {
+            if (game.RumbleFor(item) is not { } rumble) continue;
+            // Zero is the controller of a game for one player.
+            int pad = 0;
+            if (game is PartyGame party && party.PlayerFor(item) is { } player)
+            {
+                if (_seated != party || _party.DeviceOf(player) is not (> 0 and var device)) continue;
+                pad = device;
+            }
+            Rumble(pad, rumble.Strong, rumble.Weak, rumble.Milliseconds);
+        }
     }
 
     [JSExport]
@@ -561,7 +665,7 @@ internal static partial class Program
     }
 
     [JSExport]
-    public static bool Completed() => _session.Game.IsComplete;
+    public static bool Completed() => _session.Finished;
 
     [JSExport]
     public static bool Succeeded() => _session.Game.Succeeded;
@@ -591,11 +695,19 @@ internal static partial class Program
     [JSExport]
     public static int BuildLooks() => Renderer.Host.BuildPrepared();
 
+    private static int _cuts;
+
     [JSExport]
     public static void Draw(bool is3D, double aspect, double yaw, double blend)
     {
         _session.Game.Output = new(Renderer.OutputWidth, Renderer.OutputHeight);
-        float at = (float)Math.Clamp(blend, 0, 1);
+        float at = _session.Blend((float)Math.Clamp(blend, 0, 1));
+        if (_cuts != _session.Game.TimeControl.Cuts)
+        {
+            // An instant replay started or ended.
+            _cuts = _session.Game.TimeControl.Cuts;
+            Renderer.ResetHistory();
+        }
         Renderer.Trace?.Blended(at);
         Renderer.Trace?.Enter(FramePhase.Scene);
         Renderer.Render(_session.Game.DrawFrame(is3D, (float)aspect, (float)yaw, at));
