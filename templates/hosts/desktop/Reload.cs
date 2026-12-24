@@ -131,7 +131,7 @@ internal sealed class Reloader(string signal, string? captures, string? profiles
     {
         var (is3D, aspect, yaw) = view();
         session.Game.Output = new(host.Width, host.Height);
-        host.Draw(session.Game.Draw(is3D, aspect, yaw, blend), capture);
+        host.Draw(session.Game.DrawFrame(is3D, aspect, yaw, blend), capture);
     }
 
     private Outcome Rejected(long revision, string error) => new()

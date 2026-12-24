@@ -22,6 +22,9 @@ public sealed class Water
     // The level at the end of the latest step and of the one before.
     private float _settled, _previousLevel;
     private readonly Func<double, double, double>? _depth;
+    // Water that arrived or left and has not moved the level yet, as a height.
+    private double _owed;
+    private readonly List<Waterfall> _falls = [], _drains = [];
 
     /// <param name="level">Rest height of the sea, or null for rivers alone.</param>
     /// <param name="waves">Waves on the sea, or null for a lake.</param>
@@ -41,6 +44,67 @@ public sealed class Water
     public WaterWaves? Waves { get; }
     public WaterBed? Bed { get; }
     public IReadOnlyList<River> Rivers { get; }
+
+    /// <summary>Waterfalls that land in this water.</summary>
+    public IReadOnlyList<Waterfall> Falls => _falls;
+    // Without the allocation of an enumerator behind an interface.
+    internal List<Waterfall> FallList => _falls;
+
+    /// <summary>
+    /// Surface area of a closed lake, pool or lock. Water that falls in or drains out then moves <see cref="Level"/>.
+    /// It is infinite for a sea, whose level only you move.
+    /// </summary>
+    public float Area { get; init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value)); } = float.PositiveInfinity;
+
+    /// <summary>
+    /// Let this water pour over a level lip into lower water, or into the sea below its own river. Step the upper water
+    /// first. The lower one advances, saves and digests the fall.
+    /// </summary>
+    /// <param name="lower">Water under the lip.</param>
+    /// <param name="left">End of the lip on the left of someone who looks downstream. For a river, end its path here.</param>
+    /// <param name="right">The other end, at the same height.</param>
+    /// <param name="gate">How far a sluice is open, from 0 to 1.</param>
+    public Waterfall PourInto(Water lower, Vector3 left, Vector3 right, float gate = 1)
+    {
+        ArgumentNullException.ThrowIfNull(lower);
+        var fall = new Waterfall(this, lower, left, right, gate);
+        _drains.Add(fall);
+        lower._falls.Add(fall);
+        return fall;
+    }
+
+    // Volume that enters, or leaves when negative. It shows from the next step on.
+    internal void Exchange(float volume)
+    {
+        if (HasSea && float.IsFinite(Area)) _owed += (double)volume / Area;
+    }
+
+    // The surface below a waterfall.
+    internal bool Under(Waterfall fall, float x, float z, out float height)
+    {
+        height = float.NegativeInfinity;
+        if (HasSea && (Bed is not { } bed || bed.Height(x, z) < _settled)) height = _settled;
+        foreach (var river in Rivers)
+            if (!fall.Drains(river, x, z) && river.Sample(x, z, out float at, out _, out _)) height = MathF.Max(height, at);
+        return height > float.NegativeInfinity;
+    }
+
+    // A lake ends at the lip over which it pours. The sea under a waterfall of its own river does not.
+    private bool Ended(float x, float z)
+    {
+        foreach (var fall in _drains)
+            if (fall.OfLake && fall.Past(x, z)) return true;
+        return false;
+    }
+
+    internal List<Waterfall> Drains => _drains;
+
+    private bool Drained(River river, float x, float z)
+    {
+        foreach (var fall in _drains)
+            if (fall.Drains(river, x, z)) return true;
+        return false;
+    }
 
     /// <summary>Ripples and wakes around their focus, or null for none.</summary>
     public WaterRipples? Ripples { get; init; }
@@ -67,9 +131,17 @@ public sealed class Water
     public void Step()
     {
         Tick++;
+        if (_owed != 0)
+        {
+            // Keep what the level is too coarse to show.
+            float before = Level;
+            Level = (float)(Level + _owed);
+            _owed -= (double)Level - before;
+        }
         TideVelocity = (Level - _settled) * 60;
         _previousLevel = _settled;
         _settled = Level;
+        foreach (var fall in _falls) fall.Step();
         Ripples?.Step(this);
     }
 
@@ -96,7 +168,7 @@ public sealed class Water
     {
         sample = default;
         bool found = false;
-        if (HasSea)
+        if (HasSea && !Ended(x, z))
         {
             double offset = 0;
             Vector3 normal = Vector3.UnitY, velocity = default;
@@ -111,7 +183,7 @@ public sealed class Water
         }
         foreach (var river in Rivers)
         {
-            if (!river.Sample(x, z, out float height, out var current, out float rough)) continue;
+            if (!river.Sample(x, z, out float height, out var current, out float rough) || Drained(river, x, z)) continue;
             river.Path.Find(x, z, out var at);
             if (found && height <= sample.Height)
             {
@@ -128,6 +200,8 @@ public sealed class Water
                 river.Path.Depth * (1 - across * across) - river.Freeboard, rough);
             found = true;
         }
+        if (found)
+            foreach (var fall in _falls) fall.Stir(x, z, ref sample);
         return found;
     }
 
@@ -135,15 +209,17 @@ public sealed class Water
     internal float Highest => Rivers.Count > 0 ? float.PositiveInfinity
         : Level + (Waves?.Reach ?? 0) + (Ripples != null ? WaterRipples.Limit : 0);
 
-    private const uint Magic = 0x3157574D; // "MWW1"
+    // The second form adds waterfalls and what a closed lake is owed. Water without either keeps the first.
+    private const uint Magic = 0x3157574D, FallsMagic = 0x3257574D; // "MWW1" and "MWW2"
 
-    /// <summary>Save the tick, the tide and the ripples. The rest comes from the constructor.</summary>
+    /// <summary>Save the tick, the tide, the ripples and the waterfalls that land here. The rest comes from the constructor.</summary>
     public byte[] Save()
     {
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream))
         {
-            writer.Write(Magic);
+            bool falls = _falls.Count > 0 || float.IsFinite(Area);
+            writer.Write(falls ? FallsMagic : Magic);
             writer.Write(Tick);
             writer.Write(Level);
             writer.Write(_settled);
@@ -151,6 +227,12 @@ public sealed class Water
             writer.Write(TideVelocity);
             writer.Write(Ripples != null);
             Ripples?.Write(writer);
+            if (falls)
+            {
+                writer.Write(_owed);
+                writer.Write(_falls.Count);
+                foreach (var fall in _falls) fall.Write(writer);
+            }
         }
         return stream.ToArray();
     }
@@ -161,14 +243,21 @@ public sealed class Water
         using var reader = new BinaryReader(new MemoryStream(save.ToArray()));
         try
         {
-            if (reader.ReadUInt32() != Magic) throw new InvalidDataException("This is not a water save.");
+            uint magic = reader.ReadUInt32();
+            if (magic is not (Magic or FallsMagic)) throw new InvalidDataException("This is not a water save.");
             long tick = reader.ReadInt64();
             float level = reader.ReadSingle(), settled = reader.ReadSingle(), previous = reader.ReadSingle(), tide = reader.ReadSingle();
             if (tick < 0 || !float.IsFinite(level) || !float.IsFinite(settled) || !float.IsFinite(previous) || !float.IsFinite(tide))
                 throw new InvalidDataException("The water save is damaged.");
             if (reader.ReadBoolean() != (Ripples != null)) throw new InvalidDataException("The save belongs to water with other ripples.");
             Ripples?.Read(reader);
-            (Tick, Level, _settled, _previousLevel, TideVelocity) = (tick, level, settled, previous, tide);
+            double owed = magic == FallsMagic ? reader.ReadDouble() : 0;
+            if (!double.IsFinite(owed)) throw new InvalidDataException("The water save is damaged.");
+            if ((magic == FallsMagic ? reader.ReadInt32() : 0) != _falls.Count) throw new InvalidDataException("The save belongs to water with other waterfalls.");
+            var falls = new Action[_falls.Count];
+            for (int i = 0; i < falls.Length; i++) falls[i] = _falls[i].Read(reader);
+            (Tick, Level, _settled, _previousLevel, TideVelocity, _owed) = (tick, level, settled, previous, tide, owed);
+            foreach (var apply in falls) apply();
         }
         catch (EndOfStreamException e)
         {
@@ -176,7 +265,7 @@ public sealed class Water
         }
     }
 
-    /// <summary>FNV-1a over the tick, the tide and the ripples.</summary>
+    /// <summary>FNV-1a over everything that <see cref="Save"/> holds.</summary>
     public ulong Digest()
     {
         ulong hash = 14695981039346656037;

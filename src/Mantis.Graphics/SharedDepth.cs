@@ -104,21 +104,23 @@ public partial class GpuHost
     }
 
     // Copy a single-sample world depth, or resolve a multisampled one to its nearest sample.
-    private void KeepSceneDepth(nint commands)
+    private void KeepSceneDepth(nint commands) => KeepDepth(commands, _sceneDepth);
+
+    private void KeepDepth(nint commands, nint kept)
     {
-        if (_sceneDepth == 0) return;
+        if (kept == 0) return;
         if (_multisampleDepth == 0)
         {
             var copier = Require(BeginGPUCopyPass(commands));
             CopyGPUTextureToTexture(copier, new GPUTextureLocation { Texture = _depth },
-                new GPUTextureLocation { Texture = _sceneDepth }, (uint)RenderWidth, (uint)RenderHeight, 1, false);
+                new GPUTextureLocation { Texture = kept }, (uint)RenderWidth, (uint)RenderHeight, 1, false);
             EndGPUCopyPass(copier);
             return;
         }
         if (_depthResolvePipeline == 0) _depthResolvePipeline = CreateDepthResolve();
         var target = new GPUDepthStencilTargetInfo
         {
-            Texture = _sceneDepth, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
+            Texture = kept, ClearDepth = 1, LoadOp = GPULoadOp.DontCare, StoreOp = GPUStoreOp.Store,
             StencilLoadOp = GPULoadOp.DontCare, StencilStoreOp = GPUStoreOp.DontCare
         };
         var pass = Require(BeginGPURenderPass(commands, nint.Zero, 0, target));

@@ -70,7 +70,7 @@ Pass solids and platforms in the same order every tick, because a hold refers to
 
 ## Rigid bodies
 
-`RigidWorld` simulates spheres, convex hulls and compound bodies made of several shapes. Each `Step` advances one fixed tick. Bodies are static, kinematic or dynamic. Mass, center of mass and inertia follow from the shapes and their densities. [Tumbledown](../samples/Tumbledown) is a playable example: eight demolition puzzles built from loose stones, ropes and hinges.
+`RigidWorld` simulates spheres, capsules, cylinders, convex hulls and compound bodies made of several shapes. Fixed scenery can also be a triangle mesh. Each `Step` advances one fixed tick. Bodies are static, kinematic or dynamic. Mass, center of mass and inertia follow from the shapes and their densities. [Tumbledown](../samples/Tumbledown) is a playable example: eight demolition puzzles built from loose stones, ropes and hinges.
 
 ```csharp
 var world = new RigidWorld();
@@ -89,6 +89,61 @@ var pose = world[crate]; // Position, Orientation, Velocity, Sleeping...
 - Speculative contacts cover each body's motion up to half its thinnest shape. A body that moves farther is swept from its start pose to its end pose against everything except other fast bodies and stopped at the first touch. A body that already touches a surface sweeps a small sphere at its centroid, so a spinning plank cannot pass through a thin wall. Two fast bodies crossing each other within one tick are not swept against each other. A vehicle and what moves with it are swept by their relative motion.
 - Touching dynamic bodies form islands. An island sleeps after every member has stayed below `SleepVelocity` for `SleepSeconds`. An impulse, a new velocity, a teleport, a moving kinematic body or an awake body in contact wakes the whole island.
 - The solver uses scalar arithmetic in a fixed order and avoids trigonometry. The same inputs give bit-identical results in .NET on Linux, Windows and macOS and in WebAssembly. `Digest()` hashes every pose and velocity for replay checks. `Stats` reports pairs, contact points and the deepest overlap found at the start of the tick.
+
+### Choose a shape
+
+| Shape | Use it for |
+| --- | --- |
+| `RigidShape.Sphere(radius)` | Balls. The cheapest shape. |
+| `RigidShape.Capsule(halfLength, radius)` | Limbs, pipes, logs and beams. A cylinder along Y with round ends beyond `halfLength`. It rolls smoothly. |
+| `RigidShape.Cylinder(halfHeight, radius)` | Drums, coins and pillars. A hull with 24 sides and flat ends, so it stands. A capsule rolls more evenly. |
+| `RigidShape.Box(halfExtents)`, `RigidShape.Convex(hull)` | Anything without dents. Combine several for the rest. |
+| `RigidShape.Triangles(mesh)` | Levels, caves and other fixed scenery, on static bodies only. |
+
+```csharp
+var ramp = new TriangleMesh([new(-2, 0, 0), new(-2, 1, 4), new(2, 1, 4), new(2, 0, 0)], [0, 1, 2, 0, 2, 3]);
+world.Add(RigidMotion.Static, [RigidShape.Triangles(ramp)], new(0, 0, 5));
+```
+
+Every shape takes a position and a rotation in its body, and a density. A `TriangleMesh` is solid on the side from which its triangles run counter-clockwise, and open from behind. Corners at the same place are joined, so bodies slide across the seams between triangles as if the surface were one piece. A mesh has no inside, so a body that starts below the surface is not pushed out. Build closed walls with some thickness, and share one mesh between bodies.
+
+### Ask the world
+
+```csharp
+if (world.CastRay(eye, eye + look * 50, out var hit)) Spark(hit.Point, hit.Normal, hit.Body);
+bool fits = !world.Overlaps(RigidShape.Capsule(.5f, .3f), standing);
+var near = new List<int>();
+world.Overlap(RigidShape.Sphere(4), blast, near, filter: new() { Static = false });
+```
+
+- `CastRay` finds the first surface between two points. `CastRayAll` finds the first surface of every body on the way.
+- `CastShape` and `CastShapeAll` move a sphere, capsule, cylinder or hull in a straight line, without turning it, and report where it first touches something. `Fraction` says how far it gets. A shape that already touches a surface can slide along it or leave it. One that starts deep inside reports fraction zero.
+- `Overlap` lists the bodies that a shape reaches into, and `Overlaps` says whether there is one. Touching is not overlapping: shapes count once they are `RigidWorld.LinearSlop` (0.005) deep.
+- A `RigidFilter` picks what a query sees: `Static`, `Kinematic`, `Dynamic` and `Triggers`, the `Layers`, and one body to leave out with `Except`. Triggers are left out unless you ask for them. Write `new() { … }`, because `default(RigidFilter)` sees nothing.
+
+Hits come nearest first, and bodies at the same distance come in the order of their ids. Lists of overlaps are in the order of the ids. The search structure never affects the answer, so every machine gives the same results in the same order. Queries see the current poses, change nothing and do not wake anything. `hit.Shape` is the index of the shape in its body.
+
+In a world of 4,000 boxes, a ray through the whole scene takes about 5 µs on a shared cloud vCPU, a capsule cast 26 µs and a sphere overlap less than 1 µs.
+
+### Watch an area
+
+```csharp
+int plate = world.AddTrigger([RigidShape.Box(new(1, .1f, 1))], new(0, .1f, 0));
+world.Step();
+foreach (var e in world.TriggerEvents)
+    if (e.Trigger == plate && e.Entered) OpenGate(e.Body);
+```
+
+A trigger touches nothing. After each `Step`, `TriggerEvents` lists who entered and who left in that tick, ordered by trigger and then by body. `IsInside` and `Inside` tell who is in there now. Dynamic and kinematic bodies count, asleep or awake. Static bodies and other triggers do not.
+
+- A fast body that crosses a thin trigger within one tick enters and leaves in the same tick, so a bullet cannot skip a laser beam.
+- A body that is removed or disabled leaves on the next tick.
+- Triggers are static or kinematic. A kinematic one moves with its velocity.
+- Who is inside is part of the save and the digest. A replay and a restored world therefore report the same events.
+
+### Sort bodies into layers
+
+Every body is on one of 32 layers, and all layers meet at first. `SetLayersMeet(a, b, false)` lets the bodies of two layers pass through each other, also when `a` and `b` are the same. Triggers follow the same rule. Give the layer to `Add` or `AddTrigger`, or change it with `SetLayer`. Both changes wake whoever they affect. A query is on no layer. It sees the layers in its filter: `new() { Layers = RigidFilter.Only(2, 5) }`.
 
 ### Push and float
 
@@ -132,6 +187,10 @@ if (state.BrokenTick == world.Tick) world.RepairJoint(hinge);
 - **Drive.** `DriveJoint` pulls a hinge or ball joint toward a pose like a muscle, as a damped spring that never exceeds `maxTorque`. The rotation is body B's orientation in body A's frame. Zero hertz only resists motion, and zero torque lets the joint hang.
 - **Spring.** Pulls toward `restLength` with a frequency and a damping ratio, so the response does not depend on mass. A hanging load sags by `g / (2π · hertz)²`. `minLength` and `maxLength` are hard stops.
 - **Rope.** Limits the distance between two anchors and is slack below it. A rope that bends is a chain of small bodies connected by ropes.
+- **Slider.** `AddSlider` lets body B slide along an axis without turning, like a lift, a drawer or a piston. `Length` is the position, and `lower` and `upper` are the ends.
+- **Run at a speed.** `RunJoint` turns a hinge or moves a slider at a steady speed with up to the given torque or force. `DriveSlider` pulls a slider toward a position.
+- **Weld.** `AddWeld` fixes two bodies to each other. Put the anchor where they meet, since `breakForce` and `breakTorque` are measured there. A load that arrives at once swings to about 1.6 times its weight before it settles.
+- **Motor.** `AddMotor` pulls body B toward a pose in body A's frame with a limited force and torque, like a hand carrying a crate. Set the pose with `MoveMotor`. Obstacles and heavy loads hold it up.
 - **Load and breakage.** `Force` and `Torque` are the mean reaction over the latest tick in mass · units/s² and mass · units²/s². A joint breaks at the end of a tick in which they exceed `breakForce` or `breakTorque`. `BreakJoint` cuts one directly. A joint keeps its id when it breaks.
 - **Repair.** `RepairJoint` reconnects the original anchors. Bodies that moved apart return at up to `MaxJointCorrection` (4 units/s). `Reseating` is true until the error falls below 0.01, and the joint cannot break during that time.
 - **Sleep.** Joined bodies sleep and wake as one island. Moving or teleporting a static or kinematic anchor wakes what hangs from it.
@@ -183,15 +242,15 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 
 ### Take bodies out of the world
 
-`SetEnabled(id, false)` removes a body from collisions and frees its joints without changing any id. What rested on it wakes. Put it back with `true`, usually after `SetPose` and `SetVelocity`. `Ignore(a, b)` turns off contacts between two bodies for good, such as limbs that overlap by design. `CastStatic(from, to, out hit)` finds the first static surface between two points. [Ragdolls](animation.md#ragdolls) are built from these.
+`SetEnabled(id, false)` removes a body from collisions and frees its joints without changing any id. What rested on it wakes. Put it back with `true`, usually after `SetPose` and `SetVelocity`. `Ignore(a, b)` turns off contacts between two bodies for good, such as limbs that overlap by design. `CastStatic(from, to, out hit)` finds the first static surface between two points, like [`CastRay`](#ask-the-world) with a filter. [Ragdolls](animation.md#ragdolls) are built from these.
 
 ### Save and rewind
 
-`Save()` returns the poses, velocities, motion types, removed and disabled bodies, ignored pairs, sleep, gravity, tick, contact impulses and every joint with its definition, drive, load and breakage. `Restore(bytes)` continues bit for bit. Shapes and terrain are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime. Saves from earlier versions still load.
+`Save()` returns the poses, velocities, motion types, removed and disabled bodies, ignored pairs, sleep, gravity, tick, contact impulses, layers, who is inside which trigger and every joint with its definition, drive, load and breakage. `Restore(bytes)` continues bit for bit. Shapes and terrain are not in the save, so a new process first adds the same bodies in the same order with the same world settings. Joints come from the save, so do not add them first. A restore in the running world removes bodies and joints added since the save. Damaged data or a different world throws `InvalidDataException` and changes nothing. The bytes are the same on every runtime. Saves from earlier versions still load, and bodies keep the layers that they were added with.
 
 ### Stress scenes
 
-`RigidStress.Create(name)` builds one of eleven repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save.
+`RigidStress.Create(name)` builds one of twelve repeatable scenes and measures it every tick. `Report()` returns the deepest penetration, the number of bodies that passed through a solid, the tick from which every body stayed asleep, the drift of resting bodies, the largest joint error and the digest. `RigidStress.Resume` continues a scene from a save. `Answers` is a hash of the trigger events and query results of the last tick.
 
 | Scene | Content | Penetration (max) | Tunneled | Settled at tick | .NET x64 mean / p95 ms | Chromium WebAssembly AOT mean / p95 ms |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -206,8 +265,9 @@ A round wheel is a ball in the physics. It has no flat sides, so a stone beside 
 | `hills` | 60 boxes, balls, rocks and brackets thrown onto rough terrain, with a pit dug under them later | 0.083 | 0 | 914 | 0.85 / 2.4 | 1.8 / 4.0 |
 | `trail` | A truck in a slalom over rough terrain and through a pile of crates, then braking, reversing and parking | 0.23 | 0 | 1331 | 0.13 / 0.51 | 0.36 / 1.0 |
 | `water` | 30 crates, balls, planks and boats dropped into a rough [sea](water.md) in front of a beach | 0.118 | 0 | — | 0.48 / 0.57 | 0.84 / 1.2 |
+| `traps` | 48 capsules, drums, hulls and hammers in a bowl of triangles with a blade, a piston, a crane, beams and plates, with five queries each tick | 0.151 | 0 | 1404 | 0.66 / 1.7 | 1.4 / 3.0 |
 
-Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The truck reaches it when a wheel rolls over a crate that weighs a seventieth of it. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
+Penetration is in world units, measured before each solve. The pile scenes reach it briefly when tumbling bodies land on an edge. The bullet scene reaches it when a plank spinning at over 180 rad/s strikes the wall. The trap room reaches it when a layer that passed through itself becomes solid. The truck reaches it when a wheel rolls over a crate that weighs a seventieth of it. The column and the pyramid never overlap by more than 0.01 units. The column drifts less than 0.01 units and the pyramid less than 0.003. Times are per tick on a shared cloud Linux x64 vCPU and in headless Chromium on the same machine, which rounds `performance.now()` to 0.1 ms. The pyramid's p95 reflects the first second, before it sleeps. The desktop player uses the same .NET runtime as the headless host.
 
 | Scene | Joint drift (max, units) | Hinge misalignment or overshoot (max, rad) | Error at the end | Broken under load | Recovered |
 | --- | --- | --- | --- | --- | --- |
@@ -227,6 +287,6 @@ dotnet run -c Release --project benchmarks/Mantis.PhysicsBench -- --check
 dotnet run tests/rigid-stress-web-smoke.cs
 ```
 
-The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [vehicle tests](../tests/Mantis.Tests/VehicleTests.cs) compare acceleration, braking distance and turning radius with the formulas, and cover springs, curbs, crates, rough ground, lost wheels and saves. The [Overland check](../tests/overland-smoke.cs) repeats a drive at four frame rates and in Chromium. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 11,520 ticks on the CPU, replays them in Chromium, compares every tick's digest and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
+The [stress tests](../tests/Mantis.Tests/RigidStressTests.cs) bound penetration, settling and drift in every scene and compare each final digest with one recorded on Linux x64, so the Windows and macOS runs in CI prove identical results. The [joint tests](../tests/Mantis.Tests/RigidJointTests.cs) check limits, spring frequency, breakage and repair, and restore saves into newly built worlds. The [benchmark](../benchmarks/Mantis.PhysicsBench/Program.cs) prints the metrics and CPU cost for the current runtime as JSON lines and fails if a scene tunnels or a repeat differs. The [terrain tests](../tests/Mantis.Tests/RigidTerrainTests.cs) cover seams, slopes, ledges, rough ground, fast impacts, digging, streaming and saves. The [ball joint tests](../tests/Mantis.Tests/RigidBallTests.cs) cover cones, twist, drives, disabled bodies, rays and saves. The [query tests](../tests/Mantis.Tests/RigidQueryTests.cs) compare rays, casts and overlaps with a march along the ray, with separating directions and with a search over every body on random worlds. The [shape tests](../tests/Mantis.Tests/RigidShapeTests.cs) cover capsules, cylinders and meshes, their seams and fast impacts. The [trigger tests](../tests/Mantis.Tests/RigidTriggerTests.cs) cover events, layers and saves, and the [slider, weld and motor tests](../tests/Mantis.Tests/RigidHeldTests.cs) compare loads and speeds with the formulas. The [vehicle tests](../tests/Mantis.Tests/VehicleTests.cs) compare acceleration, braking distance and turning radius with the formulas, and cover springs, curbs, crates, rough ground, lost wheels and saves. The [Overland check](../tests/overland-smoke.cs) repeats a drive at four frame rates and in Chromium. The [WebAssembly check](../tests/rigid-stress-web-smoke.cs) records all 13,020 ticks on the CPU, replays them in Chromium, compares every tick's digest, trigger events and query results and each scene's save and prints the browser cost per scene. A change to the solver that alters results must update the recorded digests.
 
 The [C# tests](../tests/Mantis.Tests/TraversalTests.cs) include 1,800 units/s relative impacts, elevator reversals, insufficient headroom and uphill and downhill walking. The [climbing tests](../tests/Mantis.Tests/ClimbingTests.cs) repeat successful, blocked, cancelled and interrupted mantles on a rising and sliding block twice and require identical traces. The [WebAssembly probe](../tests/physics-web-smoke.cs) repeats three analytic cases along six signed axes at ten offsets. It checks positions and velocities to an absolute tolerance of 0.00001 on the CPU and compares every browser snapshot against that recording. See the [browser setup](testing.md#visual-checks-without-hardware-acceleration).

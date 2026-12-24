@@ -125,7 +125,7 @@ A collision plane is solved once on the CPU when the particle spawns. A particle
 
 - **Glow** draws soft round discs in the transparent pass that emit their color. In an HDR scene, colors above 1 bloom.
 - **Lit** draws the same discs lit by the sun, local lights and the environment, with a rounded normal so they shade like small puffs.
-- **Puff** draws balls of noisy, lit gas with thickness, for [smoke and fire](fire-and-smoke.md#make-your-own).
+- **Puff** draws balls of noisy, lit gas with thickness, for [smoke and fire](fire-and-smoke.md#make-your-own). To move the puffs from your own simulation, use a [`PuffField`](fire-and-smoke.md#place-the-puffs-yourself).
 - **Haze** bends the opaque world behind it, for [hot air](fire-and-smoke.md#make-your-own). It draws before other transparent layers when you call `Scene.SortTransparent`.
 - **Accumulate** splats into the [accumulation layer](accumulation.md) instead. Each particle adds its color times its opacity to RGB and its opacity to alpha, weighted by the footprint. The scene needs a resolve function, for example:
 

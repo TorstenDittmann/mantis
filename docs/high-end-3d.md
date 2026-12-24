@@ -113,9 +113,9 @@ Issues: [`ENV-02`](https://github.com/TorstenDittmann/mantis/issues/284) · [`SK
 
 #### Water
 
-[Water](water.md) covers ENV-03 and WATER-01. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
+[Water](water.md) covers ENV-03, WATER-01 and WATER-02. The [flood test](../tests/flood-smoke.cs) pours a lake through a dam, sinks a boat through a hole and sends in a swimmer, with the same result at every frame rate. [Tidewater](../samples/Tidewater) sends crates down a river into a cove, where the tide lifts a boat and the camera crosses the waterline. Its [test](../tests/water-smoke.cs) compares low and high tide, the view under water, and the tracks of a crate, a boat and a splash across frame rates. [First Light](../samples/FirstLight#water-and-spray) shows breaking waves at a plunge pool with its own shaders.
 
-Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288)
+Issues: [`ENV-03`](https://github.com/TorstenDittmann/mantis/issues/287) · [`WATER-01`](https://github.com/TorstenDittmann/mantis/issues/288) · [`WATER-02`](https://github.com/TorstenDittmann/mantis/issues/541)
 
 #### Reusable effects
 

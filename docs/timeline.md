@@ -138,13 +138,24 @@ Any other type works in a `TimelineTrack<T>`. `cutscene.Sample(track, blend)` re
 foreach (var title in cutscene.Sample(Titles, blend)) DrawTitle(title.Item, opacity: title.Weight);
 ```
 
+## Slow motion
+
+Pass a [`GameClock`](game-feel.md#stop-and-slow-time) to play the cutscene at the clock's speed. Advance the clock first, and call this once in every tick:
+
+```csharp
+world.Advance();
+cutscene.Advance(world);
+```
+
+Cues arrive on whole ticks of the timeline, each once. The camera, curves, clips and effects move smoothly between them when they are read at `cutscene.At(blend)`. `TimelineSounds` slow down with the picture, music on the timeline included, and pause below an eighth of the normal speed.
+
 ## Checkpoints
 
-If the game implements `ICheckpointableGame`, save `Capture()` and pass it to `Restore` with the same timeline. The position is four plain values. Other games need nothing, because a replay seek plays the ticks again.
+If the game implements `ICheckpointableGame`, save `Capture()` and pass it to `Restore` with the same timeline. The position is five plain values. Other games need nothing, because a replay seek plays the ticks again.
 
 ## Limits
 
-- A timeline runs in ticks at normal speed. There is no slow motion or reverse play.
+- A timeline cannot play in reverse.
 - A voice runs on the audio clock once it has started. On a machine that cannot keep up 60 ticks per second, the sound gets ahead of the picture until the next jump or pause.
 - There is no file format or editor. A timeline is C#, and [hot reload](hot-reload.md) covers assets only.
 

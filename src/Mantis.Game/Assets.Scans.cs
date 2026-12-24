@@ -63,7 +63,21 @@ public sealed class Scan
             foreach (var level in levels) level.Describe(new(id, $"part {i}", name));
         }
         Meshes = meshes;
+        _clusters = new Mesh[geometry.Clusters.Count];
+        for (int i = 0; i < _clusters.Length; i++)
+        {
+            var surface = geometry.Clusters[i];
+            if (surface.Material >= materials.Length) throw new InvalidDataException($"Clusters need material {surface.Material} of {materials.Length}.");
+            var (name, factors, maps) = materials[surface.Material];
+            _clusters[i] = new(surface.Coarse.Vertices, surface.Coarse.Indices)
+            {
+                Material = factors, Maps = maps, Uv1 = surface.Coarse.VertexCount <= unused.Length ? unused : new Vector2[surface.Coarse.VertexCount]
+            };
+            _clusters[i].Describe(new(id, "clusters", name));
+        }
     }
+
+    private readonly Mesh[] _clusters;
 
     public string Id { get; }
     public ScanGeometry Geometry { get; }
@@ -94,6 +108,18 @@ public sealed class Scan
             }
         }
         return [.. handles];
+    }
+
+    /// <summary>
+    /// Place the scan as clusters (experimental), for recipes with <c>"clusters": true</c>. The ordinary levels stand by for
+    /// hosts that do not draw clusters. See docs/clusters.md.
+    /// </summary>
+    public void AddTo(ClusterScene scene, Instance[] instances, RenderPass passes = RenderPass.Both)
+    {
+        ArgumentNullException.ThrowIfNull(scene);
+        if (_clusters.Length == 0) throw new InvalidOperationException($"Scan '{Id}' has no clusters. Set \"clusters\": true in Art/prepare.json.");
+        for (int i = 0; i < _clusters.Length; i++) scene.Add(Geometry.Clusters[i], _clusters[i], instances, passes, Id);
+        AddTo(scene.Fallback, instances, passes);
     }
 
     /// <summary>One copy at a place.</summary>

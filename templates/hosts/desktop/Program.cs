@@ -66,6 +66,11 @@ try
     var debug = mode is "capture" or "sequence" && Take("--pass") is { } pass ? RenderDebug.Parse(pass) : DebugView.None;
     if (mode == "sequence" && debug == DebugView.Motion)
         throw new ArgumentException("Capture motion one tick at a time. A sequence accepts the other debug passes.");
+    // Colliders, routes, sight cones and the game's own shapes over the picture. See docs/debug-drawing.md.
+    var shapes = mode is "play" or "capture" or "sequence" && Take("--draw") is { } views
+        ? new DebugDraw(DebugDraw.ParseLayers(views)) : null;
+    if (shapes != null && debug != DebugView.None)
+        throw new ArgumentException("Use --draw or --pass. A pass keeps every pixel to its own channel.");
     int pixelX = mode == "capture" ? Number("--x", -1, 0, 4095) : -1;
     int pixelY = mode == "capture" ? Number("--y", -1, 0, 4095) : -1;
     if ((pixelX < 0) != (pixelY < 0)) throw new ArgumentException("Use --x and --y together.");
@@ -113,7 +118,7 @@ try
     var assembly = typeof(ProjectGame).Assembly;
     if (mode == "play")
         crashes = new CrashReporter(assembly.GetCustomAttribute<AssemblyProductAttribute>()?.Product ?? "Game", assembly);
-    Mantis.Game.Game game = new ProjectGame();
+    Mantis.Game.Game game = new ProjectGame { DebugDraw = shapes };
     if (crashes != null) crashes.Title = game.Title;
     bool commands = mode == "play" && !game.Cinematic && game is CommandGame;
     // An invitation to an online room. The authority then owns the game's state. See docs/online.md.
@@ -214,12 +219,20 @@ try
         game.Output = new(width, height);
         if (first < tick && game.Tick == first)
         {
-            host.Draw(game.Draw(is3D, (float)width / height, yaw));
+            host.Draw(game.DrawFrame(is3D, (float)width / height, yaw));
             if (session.Seek(tick) != tick)
                 throw new ArgumentException($"Game ended at tick {game.Tick}, before requested tick {tick}.");
         }
-        drawn = game.Draw(is3D, (float)width / height, yaw);
+        drawn = game.DrawFrame(is3D, (float)width / height, yaw);
         host.Draw(drawn, png);
+    }
+    // What the last frame's debug shapes show. Without --draw, receipts keep their shape.
+    void AddShapes(JsonObject receipt)
+    {
+        if (shapes == null) return;
+        var found = new JsonObject();
+        foreach (var (name, count) in shapes.Found) found[name] = count;
+        receipt["draw"] = new JsonObject { ["found"] = found, ["shapes"] = shapes.Count, ["dropped"] = shapes.Dropped };
     }
     // The draw table of an object ID capture and the draw under the requested pixel.
     JsonObject? Inspection()
@@ -282,7 +295,7 @@ try
         game.Output = new(width, height);
         host.Trace.Blended(blend);
         host.Trace.Enter(FramePhase.Scene);
-        var scene = game.Draw(is3D, (float)width / height, yaw, blend);
+        var scene = game.DrawFrame(is3D, (float)width / height, yaw, blend);
         host.Draw(scene);
     }
     // Build and upload what the game says it will show behind a loading bar, so its first appearance does not stall play.
@@ -351,7 +364,7 @@ try
             if (host.LastFrameLit) RecordLitFrame();
             count++;
         }
-        string receipt = new JsonObject
+        var summary = new JsonObject
         {
             ["scenario"] = game.Title, ["path"] = path, ["width"] = width, ["height"] = height, ["seed"] = game.Seed,
             ["runId"] = runId, ["build"] = game.Build,
@@ -375,7 +388,9 @@ try
             ["staticCascadeBypassed"] = host.StaticCascadeBypassed,
             ["staticCascadeCopyBytes"] = host.StaticCascadeCopyBytes,
             ["stages"] = Stages(), ["targetCount"] = host.TargetCount, ["targetReleases"] = host.TargetReleases
-        }.ToJsonString();
+        };
+        AddShapes(summary);
+        string receipt = summary.ToJsonString();
         File.WriteAllText(Path.Combine(path!, "sequence.json"), receipt + Environment.NewLine);
         output.WriteLine(receipt);
         return 0;
@@ -388,7 +403,13 @@ try
     if (audio != null) Play(audio);
     else if (windowed) Play(null);
     JsonObject? measurements = windowed ? null : mode == "benchmark" ? Measure() : startupFrames > 0 ? StartupRun() : null;
-    string Receipt() => new JsonObject
+    string Receipt()
+    {
+        var receipt = Facts();
+        AddShapes(receipt);
+        return receipt.ToJsonString();
+    }
+    JsonObject Facts() => new()
     {
         ["scenario"] = game.Title, ["path"] = path, ["view"] = is3D ? "3d" : "2d", ["yaw"] = yaw, ["width"] = width,
         ["height"] = height,
@@ -411,7 +432,7 @@ try
         ["audio"] = audio == null ? null : new JsonObject { ["driver"] = audio.Driver, ["muted"] = audio.Muted,
         ["sampleRate"] = audio.SampleRate, ["clipsQueued"] = audio.ClipsQueued, ["loopsStarted"] = audio.LoopsStarted,
         ["underruns"] = audio.Underruns, ["faults"] = audio.Faults }
-    }.ToJsonString();
+    };
     if (tracePath != null) File.WriteAllText(tracePath, host.TraceJson() + Environment.NewLine);
     output.WriteLine(path == null ? Receipt() : Capture(path, Receipt, Draw));
     return 0;
