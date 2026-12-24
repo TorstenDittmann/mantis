@@ -132,6 +132,7 @@ internal sealed class Ape : Foe
         if (Marked > 0) Marked--;
         if (_evades > 0) _evades--;
         if (_steady > 0) _steady--;
+        if (_ache > 0 && --_ache == Aches - 9) _game.Cue("tread", Feet, 1.3f);
         Balance = MathF.Max(0, Balance - .16f);
         var old = Feet;
         var to = Flat(Hunter.Feet - Feet);
@@ -142,7 +143,7 @@ internal sealed class Ape : Foe
             case Mood.Stalk: Stalk(toward, far); break;
             case Mood.Approach:
                 Face(toward, .06f);
-                Move(Ahead, (Lame ? 2.7f : 4.3f) * (Rage ? 1.15f : 1));
+                Move(Ahead, (Lame ? 2.7f : 4.3f) * (Rage ? 1.15f : 1) * (_ache > 0 ? .45f : 1));
                 // A boulder between you stops its feet, not the beast. It goes over.
                 _wedged = Far(old, Feet) < .02f ? _wedged + 1 : Math.Max(0, _wedged - 1);
                 if (_wedged > 24) { _wedged = 0; Begin(Blow.Leap); }
@@ -155,9 +156,10 @@ internal sealed class Ape : Foe
             case Mood.Laugh: if (Ticks > _until) Go(Mood.Stalk); break;
             case Mood.Harried: Face(Unit(Flat(_game.Dog.Feet - Feet) is var d && Length(d) > .1f ? d : Ahead), .05f); if (Ticks > _until) { _game.Dog.Shaken(); Go(Mood.Stalk); } break;
             case Mood.Evade:
-                Move(_back ? Scale(toward, -1) : Scale(Right(Ahead), _side), Ticks < 15 ? 10.5f : 0);
+                // Away from a blade that hurt, it first stands on the leg that carries it, and then throws itself back.
+                if (_back) Move(Scale(toward, -1), Ticks < 9 ? 1.4f : Ticks < 23 ? 11 : 0); else Move(Scale(Right(Ahead), _side), Ticks < 15 ? 10.5f : 0);
                 Face(toward, .12f);
-                if (Ticks > 20 && _back) Go(Mood.Stalk);
+                if (_back) { if (Ticks > 28) Go(Mood.Stalk); }
                 else if (Ticks > 20) { if (far < 3.4f) { _combo = 1; Begin(_side > 0 ? Blow.HookLeft : Blow.HookRight); } else Go(Mood.Stalk); }
                 break;
             case Mood.Flee: Flee(); break;
@@ -184,7 +186,7 @@ internal sealed class Ape : Foe
         Face(toward, .055f);
         float want = 4.4f + (_side > 0 ? .3f : 0);
         var way = Scale(Right(toward), _side * (Lame ? 1.1f : 1.9f)) + Scale(toward, Math.Clamp((far - want) * 1.6f, -2.4f, 3.4f));
-        Move(Unit(way), Length(way));
+        Move(Unit(way), Length(way) * (_ache > 0 ? .30f : 1));
         if (Ticks % 97 == 0 && _random.Chance(.6f)) _side = -_side;
         // It hears a thought before the hand moves. Only what nobody planned reaches it.
         if (_nature.Hears && Hunter.JustSwung && far < 4 && _evades == 0)
@@ -441,6 +443,7 @@ internal sealed class Ape : Foe
         else if (Open) d *= 1.3f;
         bool lame = Lame, right = Maimed(true), left = Maimed(false);
         Hurt[(int)part] += d;
+        if (how == "blade") _ache = Aches;
         Flinch(part, at, d); if (how != "stone") Motion.Open(part, at, d);
         Health = MathF.Max(Floor, Health - d);
         _game.Cue("flesh", at, MathF.Min(1.3f, .6f + d / 20));
@@ -526,6 +529,9 @@ internal sealed class Ape : Foe
     }
 
     private int _hurtSide = 1;
+    /// <summary>Ticks in which it still carries the last cut: one heavy step, before it is quick again.</summary>
+    private int _ache;
+    private const int Aches = 22;
 
     private void Pose(float ease)
     {
@@ -627,6 +633,11 @@ internal sealed class Ape : Foe
                 if (b.Right) right = hand;
                 if (b.Left) left = hand with { X = -hand.X };
                 break;
+        }
+        if (_ache > 0 && Mood is (Mood.Stalk or Mood.Approach or Mood.Evade))
+        {
+            // The weight falls on the leg of the other side, the back rounds and the shoulder draws in.
+            float k = Easing.Smooth(_ache / (float)Aches); crouch += .42f * k; lean += .22f * k; chin -= .45f * k; sway -= .15f * _hurtSide * k; twist += .30f * _hurtSide * k; quick = MathF.Max(quick, .2f);
         }
         if (Maimed(true) && Mood is Mood.Stalk) right = new(.55f, .45f, .2f);
         if (Maimed(false) && Mood is Mood.Stalk) left = new(-.55f, .45f, .2f);
