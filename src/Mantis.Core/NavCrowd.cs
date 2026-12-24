@@ -28,11 +28,12 @@ public sealed partial class NavCrowd(NavMesh mesh)
 
     private struct Member
     {
-        public bool Used, Arrived, Stale, Outside;
+        public bool Used, Arrived, Outside;
+        public bool Stale; // The path needs a new plan, because it is blocked or a change of the mesh can affect it.
         public Vector3 Position, Velocity, Foot;
         public Vector3? Goal;
         public NavPath? Path;
-        public int Next, Version;
+        public int Next;
         public float Speed, Radius;
         public Vector2 Wanted, Chosen;
         public bool Fenced;
@@ -53,7 +54,9 @@ public sealed partial class NavCrowd(NavMesh mesh)
     private readonly List<(float X, int Index)> _order = []; // Sorted by X to find neighbors.
     private readonly List<(float Distance, int Index)> _near = [];
     private readonly List<HalfPlane> _planes = [];
+    private readonly List<NavMesh.Rect> _changes = []; // Changes of the mesh that the paths have not been checked against.
     private int _planner, _steps, _firm; // The first planes hold even in a crush.
+    private int _version = mesh?.Version ?? 0; // The mesh that the paths have been checked against.
 
     public NavMesh Mesh { get; } = mesh ?? throw new ArgumentNullException(nameof(mesh));
 
@@ -233,17 +236,34 @@ public sealed partial class NavCrowd(NavMesh mesh)
         return ref CollectionsMarshal.AsSpan(_members)[id];
     }
 
-    // Plan for agents with a new goal, a changed mesh or a blocked path, taking turns when there are many.
+    // Keep the paths that the latest changes of the mesh cannot affect.
+    private void Check(Span<Member> members)
+    {
+        int version = Mesh.Version;
+        if (version == _version && _changes.Count == 0) return;
+        bool known = Mesh.ChangesSince(_version, _changes);
+        for (int i = 0; i < members.Length; i++)
+        {
+            ref var m = ref members[i];
+            if (m.Path is { } path && !m.Stale)
+                m.Stale = !known || m.Outside || OffMesh(ref m) || !NavMesh.StillShortest(path, m.Next, m.Position, _changes);
+        }
+        _changes.Clear();
+        _version = version;
+    }
+
+    // Plan for agents without a path or with a stale one, taking turns when there are many.
     private void Plan(Span<Member> members)
     {
-        int left = Math.Max(1, PlansPerTick), version = Mesh.Version;
+        Check(members);
+        int left = Math.Max(1, PlansPerTick);
         for (int n = 0; n < members.Length && left > 0; n++)
         {
             int i = (_planner + n) % members.Length;
             ref var m = ref members[i];
-            if (!m.Used || OffMesh(ref m) || m.Goal is not { } goal || (m.Path is not null && m.Version == version && !m.Stale)) continue;
+            if (!m.Used || OffMesh(ref m) || m.Goal is not { } goal || (m.Path is not null && !m.Stale)) continue;
             m.Path = Mesh.FindPath(m.Position, goal, m.Links);
-            (m.Next, m.Version, m.Stale) = (1, version, false);
+            (m.Next, m.Stale) = (1, false);
             if (--left == 0) _planner = i + 1;
         }
     }

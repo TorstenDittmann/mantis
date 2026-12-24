@@ -214,7 +214,7 @@ public sealed partial class NavMesh : IDisposable
     }
 
     /// <summary>An XZ rectangle. The exact float edges are shared by neighboring cells.</summary>
-    private readonly record struct Rect(float X0, float Z0, float X1, float Z1)
+    internal readonly record struct Rect(float X0, float Z0, float X1, float Z1)
     {
         public bool Empty => !(X0 < X1 && Z0 < Z1);
         public Rect Pad(float by) => new(X0 - by, Z0 - by, X1 + by, Z1 + by);
@@ -227,6 +227,7 @@ public sealed partial class NavMesh : IDisposable
         public readonly List<WalkRamp> Ramps = [];
         public Patch? Patch;
         public Cell[] Cells = [];
+        public ulong Hash;
     }
 
     // The same expressions as the motor's sweep, so contact positions lie exactly on the edges.
@@ -286,6 +287,7 @@ public sealed partial class NavMesh : IDisposable
     {
         if (_dirty.Count == 0) return;
         var relink = new HashSet<(int X, int Z)>();
+        var changed = new List<(int X, int Z)>();
         foreach (var key in _dirty)
         {
             var bounds = new Rect(key.X * TileSize, key.Z * TileSize, (key.X + 1) * TileSize, (key.Z + 1) * TileSize);
@@ -294,6 +296,9 @@ public sealed partial class NavMesh : IDisposable
             var patch = _terrain is null ? null : Patch.Read(_terrain, bounds);
             if (tile is null && extra.Count == 0 && patch is null) continue;
             tile ??= TileAt(key);
+            ulong hash = Hash(key, tile, extra, patch);
+            _content += hash - tile.Hash;
+            tile.Hash = hash;
             var cells = Decompose(bounds, [.. tile.Solids, .. extra], tile.Ramps, patch);
             _tilesBuilt++;
             bool same = cells.Length == tile.Cells.Length && (patch?.Same(tile.Patch) ?? tile.Patch is null);
@@ -301,20 +306,24 @@ public sealed partial class NavMesh : IDisposable
             if (same) continue;
             tile.Patch = patch;
             tile.Cells = cells;
+            changed.Add(key);
             foreach (var (x, z) in Around) relink.Add((key.X + x, key.Z + z));
         }
         foreach (var key in _dirty)
             if (_tiles.TryGetValue(key, out var tile) && tile.Solids.Count == 0 && tile.Ramps.Count == 0 && tile.Cells.Length == 0)
+            {
+                _content -= tile.Hash;
                 _tiles.Remove(key);
+            }
         if (Linked) ForgetLinksAround(_dirty);
-        _dirty.Clear();
-        if (relink.Count == 0)
+        if (relink.Count > 0 || Linked)
         {
-            if (Linked) _version++;
-            return;
+            _version++;
+            if (Linked) Remember(_dirty, LinkReach * TileSize);
+            else Remember(changed, 0);
         }
+        _dirty.Clear();
         foreach (var key in relink)
             if (_tiles.TryGetValue(key, out var tile)) Connect(key, tile);
-        _version++;
     }
 }
