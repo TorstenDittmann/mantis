@@ -43,6 +43,8 @@ internal sealed class MillersDaughter : Hunt
     public static string Suzu(ProjectGame w)
     {
         if (w.Fact("hunt.mill") is "asked" or "signs") w.Facts["mill.manners"] = "1";
+        // By her the walker on the road is known. She tells it once the pond is quiet, and only as long as nobody has let it pass.
+        if (w.Fact("hunt.mill") is "bound" or "settled" && w.Fact("walker") == "" && w.Fact("suzu.road") != "1") { w.Facts["suzu.road"] = "1"; return "“When it goes clack behind you on the road at night, step aside and say: after you. It is only polite. It will not ask.”"; }
         return w.Fact("hunt.mill") switch
         {
             "killed" => "She looks at the water and does not answer.",

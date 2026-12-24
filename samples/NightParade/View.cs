@@ -62,6 +62,7 @@ public sealed partial class ProjectGame
             if (Vector3.Distance(pose.Eye, Valley.Den) < 420) Hunt(title);
             if (game.Chapter == Chapter.Free)
             {
+                Yokai.WalkerPicture.Draw(game, _canvas);
                 foreach (var soul in game.Souls) if (soul.Here && _canvas.Sees(soul.Feet, 2, 120)) _canvas.Person(_canvas.Between(soul.Before, soul.Feet), soul.Ahead, MathF.Sin(time * 7) * Math.Clamp(Exact.Far(soul.Before, soul.Feet) * 50, 0, 1), Canvas.Skin);
                 foreach (var foe in game.Foes) if (foe != game.Ape) foe.Draw(_canvas);
                 game.Running?.Draw(game, _canvas);
@@ -82,8 +83,7 @@ public sealed partial class ProjectGame
         {
             float flicker = 1 + .08f * MathF.Sin(time * 11) + .05f * MathF.Sin(time * 23);
             if (game.Hunter.SinceParry < 6) _canvas.Lights.Add(LocalLight.Point(game.Hunter.Eyes + front * .6f, new Vector3(1, .78f, .5f) * (.09f - game.Hunter.SinceParry * .014f), 6) with { Scatter = .25f });
-            if (game.Chapter == Chapter.Litter || !Air.Dark(game)) return;
-            _canvas.Lights.Add(LocalLight.Point(feet + new Vector3(0, .80f, 0) - right * .70f - new Vector3(front.X, 0, front.Z) * .25f, new Vector3(1, .54f, .2f) * .30f * flicker, 9, shadows: true) with { Scatter = .35f });
+            Yokai.LampPicture.Draw(_canvas, game, Air.Dark(game));
         }
 
         /// <summary>What belongs to the first hunt.</summary>
@@ -94,8 +94,7 @@ public sealed partial class ProjectGame
             {
                 // In the litter the lantern stands outside, where the bearers dropped it.
                 var lamp = Ground.On(new(.6f, 0, -4.2f), .4f);
-                _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f });
-                _canvas.Glow(lamp, .11f);
+                _canvas.Lights.Add(LocalLight.Point(lamp + new Vector3(0, .13f, 0), new Vector3(1, .62f, .3f) * 1.1f * flicker, 14, shadows: true) with { Scatter = .5f, Layers = LocalLight.AllLayers & ~Yokai.LanternShape.Own });
                 // A lamp that glows would keep its own light in, so the light sits just above it. A small paper lamp stands at the knees of the bride. What bends down to the slats is lit from below, with their shadows on its face.
                 float ember = 1 + .10f * MathF.Sin(time * 3.1f) + .06f * MathF.Sin(time * 7.7f); var small = Ground.On(new(.16f, 0, -.30f), .30f);
                 _canvas.Lights.Add(LocalLight.Point(small, new Vector3(1, .60f, .28f) * .13f * ember, 7, shadows: true)); _canvas.Glow(Matrix4x4.CreateScale(.028f, .045f, .028f) * Matrix4x4.CreateTranslation(small - new Vector3(0, .065f, 0)));

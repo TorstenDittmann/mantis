@@ -69,10 +69,12 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         return game.Chapter == Chapter.Free && game.Running != null ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
+    private Yokai.WalkerGuide? _road;
     private PlayerCommand Choose()
     {
         if (game.Stage == Stage.Title) return Press(game.Tick == 30 ? Jump : None);
         if (Drill.On) return Drill.Press(game.Tick);
+        if (Show.Stage?.StartsWith("walker:") == true) return (_road ??= new(Show.Stage[7..].Split('@')[0])).Press(game);
         if (_wait > 0) _wait--;
         if (game.Reading) return Leaf();
         if (game.Chapter == Chapter.Page) return Press(game.Since == 260 && game.Hunt < 99 ? Further ? Interact : Reload : None);

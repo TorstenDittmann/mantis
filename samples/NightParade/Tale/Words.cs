@@ -50,7 +50,7 @@ internal sealed class Words(ProjectGame game, Scene scene)
             if (fight && ape.Here && game.Pictures > 0 && game.Called == 0) have.Add("R  Let the picture out");
             float x = w - 24;
             foreach (string s in have.AsEnumerable().Reverse()) { var t = TextLayout.Create(s, small); x -= t.Width; _hud.Text(t, x, l - 28); x -= 16; }
-            string ask = game.Near is { Look: "camp" } ? "E  Search the camp" : game.Near != null ? "E  Look closer" : game.Offer is { } offer ? "E  " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "E  Pet the dog" : "";
+            string ask = game.Near is { Look: "camp" } ? "E  Search the camp" : game.Near != null ? "E  Look closer" : h.Lamp.Near && game.Chapter != Chapter.Clearing ? "E  Take up the lantern" : game.Offer is { } offer ? "E  " + offer.Text : game.Petting && h.Noise < .1f && game.Dog.Mood is Dogs.Heel or Dogs.Point ? "E  Pet the dog" : "";
             if (game.Chapter == Chapter.Judge && game.Since > 90) Ends(w, l);
             else if (ask != "") Middle(l * .6f, ask, new(_ui, 10) { Color = white });
         }

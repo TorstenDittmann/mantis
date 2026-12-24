@@ -20,6 +20,8 @@ public sealed partial class ProjectGame
     /// <summary>The place where the hunter is, or null between two of them.</summary>
     internal Place? Here { get; private set; }
     internal Handle? Offer { get; private set; }
+    /// <summary>Who walks behind you on the mill road.</summary>
+    internal readonly Yokai.Walker Walker = new();
     internal Soul[] Souls = [];
     private IEnumerator<Func<bool>>? _story;
     private int _stage;
@@ -72,7 +74,8 @@ public sealed partial class ProjectGame
             if (here != null && here != Here && Facts.TryAdd("seen." + here.Id, "1")) { Tell(here.Name, 200); Cue("bell", Hunter.Eyes, .2f); }
             Here = here;
         }
-        Offer = Rival != null ? null : Reach();
+        Walker.Tick(this);
+        Offer = Rival != null ? null : Reach() ?? Walker.Offer(this);
         Follow();
         if (Since % 1800 == 1799 && Rival == null && Running == null) _check = Spot();
     }
@@ -152,6 +155,7 @@ public sealed partial class ProjectGame
             case "place": var place = Isle.Of(words[1]); at = place.At + new Vector3(0, 0, place.Radius * 1.05f); break;
             case "at": var p = words[1].Split(','); at = new(Show.Number(p[0]), 0, Show.Number(p[1])); yaw = -Show.Number(p[2]) * Math.PI / 180; break;
             case "hunt" when MantisProject.Hunt.Of(words[1]) is { } hunt: at = hunt.Where.At + new Vector3(0, 0, hunt.Where.Radius * .8f); contract = hunt.Id; Facts["hunt." + hunt.Id] = words.Length > 2 ? words[2] : hunt.Steps[0].Name; break;
+            case "walker": at = Yokai.WalkerGuide.Start; break;
             case "show": at = default; break;
             case "drill": at = new(5.5f, 0, 9); yaw = .5; break;
             default: throw new ArgumentException($"NIGHT_STAGE={stage} is not a stage.");

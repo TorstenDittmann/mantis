@@ -46,7 +46,8 @@ internal static class LanternBody
         return float.Lerp(.12f + .62f * teeth * teeth + .34f * slow, .5f, back);
     }
 
-    public static SkinnedModel Build(ShaderMaterial look)
+    /// <param name="torn">With a mouth, eyes and a tongue. Without them it is a lantern that one can buy.</param>
+    public static SkinnedModel Build(ShaderMaterial look, bool torn = true)
     {
         const int around = 144; var flesh = new Flesh(); Hold On(int bone) => new(bone, 1);
         for (int gap = 0; gap < Gaps; gap++)
@@ -55,12 +56,12 @@ internal static class LanternBody
             // The paper sags a little between two hoops. Its middle hangs on a bone of its own, which goes in when the hoops come close.
             Vector3 At(float a, float s, float curl = 0) { float t = (g + s) / Gaps; return Around(a, Wide(t) - .0036f * Sin(s * PI) + .0009f * Sin(a * 9 + g * 2.3f) * Sin(s * PI) + curl, (g + s) * Rise); }
             Hold Held(float s) { float k = Clay.Smooth(0, .5f, s < .5f ? s : 1 - s); return new(s < .5f ? Hoop + g : Hoop + g + 1, 1.0001f - k, Fold + g, k + 1e-5f); }
-            if (gap != Tear)
+            if (gap != Tear || !torn)
             {
                 // Where the coals have burnt their holes the net is finer, and its points run to the edge of the hole.
-                bool burnt = gap is >= 11 and <= 14; int wide = burnt ? around * 2 : around, tall = burnt ? 9 : 6;
+                bool burnt = torn && gap is >= 11 and <= 14; int wide = burnt ? around * 2 : around, tall = burnt ? 9 : 6;
                 (float A, float S) Edge(float a, float s) { if (!burnt) return (a, s); for (int n = 0; n < 2; n++) { float y = (g + s) * Rise, d = Hole(a, y); if (Abs(d) > .0021f || s is < .02f or > .98f) break; float x = (Hole(a + .008f, y) - d) / (.008f * .165f), z = (Hole(a, y + .001f) - d) / .001f, l = x * x + z * z + 1e-6f; a -= d * x / l / .165f * .8f; s = Math.Clamp(s - d * z / l / Rise * .8f, .001f, .999f); } return (a, s); }
-                flesh.Sheet(wide, tall, (u, v) => { var (a, s) = Edge((u - .5f) * Tau, v); return At(a, s); }, (_, v) => Held(v), (u, v, _) => new(u - .5f, (g + v) * Rise, v, Paper), (u, v) => new(1, Math.Clamp(Hole((u - .5f) * Tau, (g + v) * Rise) / .04f, 0, 1)), false, burnt ? p => Hole(Atan2(p.X, -p.Z), p.Y) < 0 : null); continue;
+                flesh.Sheet(wide, tall, (u, v) => { var (a, s) = Edge((u - .5f) * Tau, v); return At(a, s); }, (_, v) => Held(v), (u, v, _) => new(u - .5f, (g + v) * Rise, v, Paper), (u, v) => new(1, !torn ? 1 : Math.Clamp(Hole((u - .5f) * Tau, (g + v) * Rise) / .04f, 0, 1)), false, burnt ? p => Hole(Atan2(p.X, -p.Z), p.Y) < 0 : null); continue;
             }
             for (int lip = 0; lip < 2; lip++)
             {
@@ -93,6 +94,7 @@ internal static class LanternBody
                 var (s, c) = SinCos(u * Tau); return line(t) + (x * c + z * s) * r * end * (thick?.Invoke(t) ?? 1);
             }, (_, _) => On(bone), (u, v, p) => new(u, v, kind < 4 ? 0 : p.Y, kind), (_, _) => new(1, 0));
         }
+        if (!torn) return new([flesh.Part("lantern", look, Bind)], Rest, []);
         // Teeth: where the paper tore, hoops sprang and split.
         for (int lip = 0; lip < 2; lip++) for (int n = 0; n < 13; n++)
         {

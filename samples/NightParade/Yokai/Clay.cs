@@ -180,6 +180,8 @@ internal sealed class Flesh
     }
 
     public SkinPart Part(string name, ShaderMaterial? look, (Vector3 At, Quaternion Turn)[] bind) => Part(name, look, bind, new Mesh([.. _vertices], [.. _indices]), [.. _joints], [.. _weights]);
+    /// <summary>The same as one stiff thing.</summary>
+    public Mesh Net(ShaderMaterial look) => new([.. _vertices], [.. _indices]) { Shading = look };
     /// <summary>A finished net on bones that stand as in <paramref name="bind"/>.</summary>
     public static SkinPart Part(string name, ShaderMaterial? look, (Vector3 At, Quaternion Turn)[] bind, Mesh mesh, int[] joints, SkinWeights[] weights)
     {

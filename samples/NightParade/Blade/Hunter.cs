@@ -29,6 +29,8 @@ internal sealed class Hunter(ProjectGame game)
     public Vector3 Point => Sword.Point;
     /// <summary>What only the picture shows: how the body moves under the sword.</summary>
     public readonly Gait Gait = new();
+    /// <summary>Your lantern, see <see cref="MantisProject.Lamp"/>.</summary>
+    public readonly Lamp Lamp = new(game);
     /// <summary>How much blood is on the steel.</summary>
     public float Blood;
     /// <summary>The last blows that landed, the newest at the end.</summary>
@@ -63,7 +65,7 @@ internal sealed class Hunter(ProjectGame game)
         Yaw = YawBefore = Math.Round(Math.Atan2(-look.X, -look.Z), 4); Pitch = PitchBefore = 0;
         (Act, Ticks, Health, Guard, _broken, _dodge, _push, _dash) = (Act.Ready, 0, 100, 100, 0, 0, default, default);
         (Guarding, _next, Seated) = (false, false, false);
-        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); Stand();
+        (Sword, _speed, Blood, _flick, _calm, Shed) = (Strokes.Low, default, 0, -1, 0, null); Stand(); Lamp.Reset();
     }
 
     /// <summary>Nothing moves in this tick.</summary>

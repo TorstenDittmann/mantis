@@ -8,7 +8,7 @@ using static MantisProject.Exact;
 namespace MantisProject.Hounds;
 
 /// <summary>What a mark on the ground is. The numbers are those of the surface.</summary>
-internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Pool, Bare }
+internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Pool, Bare, Geta }
 
 /// <summary>
 /// Prints and blood that lie on the land. Each one is a small piece of cloth over the ground, and a surface presses the shape into it.
@@ -17,7 +17,7 @@ internal enum Mark { Foot, Knuckles, Paw, Hoof, Sandal, Scuff, Drops, Smear, Poo
 internal sealed class Marks
 {
     private const float Square = 20, Seen = 46;
-    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .23f, .26f, .36f, .19f];
+    private static readonly float[] Half = [.27f, .20f, .055f, .085f, .20f, .32f, .23f, .26f, .36f, .19f, .17f];
     private static ShaderMaterial Look => field ??= Assets.Load(typeof(Marks).Assembly).Surface("hounds_mark").CreateMaterial(new PbrMaterial(Vector4.One, 0, .8f), new MaterialState { Blend = MaterialBlend.Mix, Order = -10 });
 
     private sealed class Sheet { public readonly List<Vertex> Points = []; public readonly List<uint> Faces = []; public Batch? Done; }
