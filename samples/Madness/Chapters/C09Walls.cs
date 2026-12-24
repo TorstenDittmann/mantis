@@ -6,7 +6,7 @@ namespace MantisProject;
 internal sealed class Walls() : Chapter(9, "walls", "The Walls Remember", "Inside the city. 26 January 1931")
 {
     public override Air Air => new() { Deep = 1, Wind = default, Gusts = 0, Drift = 0, Cold = -18, Mist = .05f };
-    public override string[] Packs => ["deep", "carvings", "c09"];
+    public override string[] Packs => [.. DeepFinish.Packs, "carvings", "c09"];
 
     // Rooms ten metres square and six high in a row to the north, a ramp down, and the school: 200 feet square and 60 high.
     private const float Wide = 9.2f, High = 6.1f; private static readonly string[] Histories = ["coming", "rebellion", "wars", "cold"];

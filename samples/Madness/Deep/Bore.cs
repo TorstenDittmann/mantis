@@ -9,7 +9,7 @@ namespace MantisProject;
 /// what is left of the masons' blocks in it. It follows the shape of <see cref="Burrows"/> to within three centimetres, which has the solids.
 /// Texture coordinates are metres along the tunnel and around it from the middle of the floor.
 /// </summary>
-internal sealed class Bore(Path path, float from, float to)
+internal sealed class Bore(Path path, float from, float to, params (float From, string Kind)[] bands)
 {
     private const float Half = Burrows.Half, Round = 1.25f, Side = 2 * (Half - Round), Turn = MathF.PI / 2 * Round, Around = 4 * (Side + Turn);
     /// <summary>The way around is stretched a little to this length, so that the pictures meet at the roof.</summary>
@@ -37,6 +37,27 @@ internal sealed class Bore(Path path, float from, float to)
         // Meets itself in the middle of the roof.
         var (sin, cos) = MathF.SinCos(w / Around * MathF.Tau); var ring = new Vector3(sin * 2.6f, cos * 2.6f, 0); float low = SeededNoise.Fractal(ring + new Vector3(0, 0, s * .30f), 2, 501), mid = SeededNoise.Fractal(ring * 2.4f + new Vector3(0, 0, s * .75f), 2, 502), floor = MathF.Abs(w) < Side / 2 ? .45f : 1; return (low * .030f + mid * .018f) * floor - .004f + Rib(s, w);
     }
+    // Something was carved here before the walls were polished. It lies in a shallow bed on the left side of whoever walks down, on the straight part of the wall.
+    private const float Foot = Side / 2 + Turn + .02f;
+    private static float Ease(float x) { x = Math.Clamp(x, 0, 1); return x * x * (3 - 2 * x); }
+    private float Inside(float s, float w) { float best = -9; foreach (var (start, _) in bands) best = MathF.Max(best, MathF.Min(MathF.Min(s - start, start + Relief.Row - s), MathF.Min(-w - Foot, Foot + Relief.Course + w))); return best; }
+    // How far the arches keep away from it, and how deep its bed is. The rock covers the first centimetres of its edges, not everywhere alike.
+    private float Cut(float s, float w) => bands.Length == 0 ? 0 : Ease((Inside(s, w) + .45f) / .4f);
+    private float Pit(float s, float w) { float inside = bands.Length == 0 ? -1 : Inside(s, w); return inside < -.1f ? 0 : Ease((inside + .02f - .05f * (SeededNoise.Fractal(new Vector2(s * 3.1f, w * 3.1f), 2, 506) + .4f)) / .09f); }
+    private readonly List<Batch> _carved = [];
+    private void Carve()
+    {
+        foreach (var (start, kind) in bands)
+        {
+            if (Relief.Band(kind, 0, Relief.Row) is not { } look) continue; const int Wide = 48; var points = new Vertex[(Wide + 1) * 2]; var order = new List<uint>();
+            for (int i = 0; i <= Wide; i++) for (int k = 0; k < 2; k++)
+            {
+                float u = i * Relief.Row / Wide, s = start + u, w = -Foot - k * Relief.Course; var (at, into) = Rim(w); points[i * 2 + k] = new(path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y, path.Right(s), new(.085f, .088f, .084f, 1), new(u, k * Relief.Course)); if (i < Wide && k == 0) { uint a = (uint)i * 2; order.AddRange([a, a + 2, a + 3, a, a + 3, a + 1]); }
+            }
+            _carved.Add(new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "carved-" + kind, StaticTransforms = true });
+        }
+    }
+
     /// <summary>Metres from one arch of harder stone to the next.</summary>
     public const float Bay = 2.7f;
     // The masons set an arch in every bay. It was a foot high once. What is left is a soft ridge, gone in places.
@@ -45,7 +66,7 @@ internal sealed class Bore(Path path, float from, float to)
         float number = MathF.Round(s / Bay), off = MathF.Abs(s - number * Bay) + SeededNoise.Fractal(new Vector2(w * .8f, number * 7), 2, 503) * .035f; if (off > .5f) return 0; float edge = Math.Clamp((.30f - off) / .13f, 0, 1); edge = edge * edge * (3 - 2 * edge);
         float left = Math.Clamp(.80f + SeededNoise.Fractal(new Vector2(w * .42f, number * 3.3f), 2, 504) * 1.3f, .12f, 1), floor = Math.Clamp((MathF.Abs(w) - Side / 2) / Turn, .06f, 1); return edge * left * floor * .068f;
     }
-    private Vector3 Point(float s, float w) { var (at, into) = Rim(w); float end = MathF.Min(s - from, to - s); /* It comes out of the plain rock at both ends. */ float swell = Swell(s, w) * Math.Clamp((end - .6f) / 1.5f, 0, 1) - .03f + .045f * Math.Clamp(end / .45f, 0, 1); at += into * swell; return path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y; }
+    private Vector3 Point(float s, float w) { var (at, into) = Rim(w); float end = MathF.Min(s - from, to - s); /* It comes out of the plain rock at both ends. */ float cut = Cut(s, w), swell = (Swell(s, w) * (1 - cut) + .018f * cut - .06f * Pit(s, w)) * Math.Clamp((end - .6f) / 1.5f, 0, 1) - .03f + .045f * Math.Clamp(end / .45f, 0, 1); at += into * swell; return path.At(s) + path.Right(s) * at.X + Vector3.UnitY * at.Y; }
 
     public IEnumerable<float> Load()
     {
@@ -69,7 +90,7 @@ internal sealed class Bore(Path path, float from, float to)
             var (i, j, k) = (points[order[0]], points[order[1]], points[order[2]]); if (Vector3.Dot(Vector3.Cross(j.Position - i.Position, k.Position - i.Position), i.Normal) < 0) for (int t = 0; t < order.Count; t += 3) (order[t + 1], order[t + 2]) = (order[t + 2], order[t + 1]);
             _parts.Add((new(new([.. points], [.. order]) { Shading = look }, [new(Matrix4x4.Identity, Vector4.One)]) { Id = "bore", StaticTransforms = true }, low, high)); yield return (start + count) / (float)rows;
         }
-        Hang();
+        Hang(); Carve();
     }
 
     // Slime hangs from the roof in threads, most of them where an arch gives it an edge to hang from.
@@ -117,7 +138,7 @@ internal sealed class Bore(Path path, float from, float to)
     {
         // The walls cast no shadow on each other: the lamp is where the eyes are, and on stone this smooth its shadows would only be specks.
         if (_parts.Count > 0) scene.Reflections ??= new ScreenReflections(1, 9, 0, .5f, .42f);
-        if (_threads is { } threads) scene.Batches.Add(threads);
+        if (_threads is { } threads) scene.Batches.Add(threads); foreach (var band in _carved) scene.Batches.Add(band);
         foreach (var (batch, low, high) in _parts) if (Geometry.Visible(low, high, scene.ViewProjection)) { var look = batch.Mesh.Shading!.With("dots", dots).With("trail", trail); scene.Batches.Add(batch with { Passes = RenderPass.Color, Mesh = new Mesh(batch.Mesh.Vertices, batch.Mesh.Indices) { Shading = look } }); }
     }
 }
