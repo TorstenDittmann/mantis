@@ -22,6 +22,10 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
     public Vector3? Target { get; set; }
     /// <summary>What its nearest eyes follow. Without it they watch the player who comes near.</summary>
     public Vector3? Watch { get; set; }
+    /// <summary>For the act "cut": 0 lies as Lake left it, and 1 to 5 are a little different, each worse than the one before. Change it only while it is dark, because it jumps. See <see cref="ElderActs.Stray"/>.</summary>
+    public int Stray { get => _motion.Stray; set => _motion.Stray = value; }
+    /// <summary>How high the table is that it lies on with "cut" and gets up from with "rise", in metres above its feet.</summary>
+    public float Bench { get => _motion.Bench; set => _motion.Bench = value; }
     /// <summary>How much frost lies on it, from 0 to 1. A specimen in the ice begins with it.</summary>
     public float Frost { get; set; } = -1;
     /// <summary>The way of side 0, in radians clockwise from north. Its eyes and arms are numbered from there, clockwise from above.</summary>
@@ -35,6 +39,7 @@ internal sealed class OldOne(string id, Vector3 feet, float yaw = 0) : Being(id,
         base.Tick(world); if (!Awake) { if (Since < 2) Turned = Yaw; }
         else { double part = Math.Tau / 5, off = Yaw - Turned; off -= Math.Round(off / part) * part; Turned += Math.Round(Math.Clamp(off * .03, -.02, .02), 5); }
         Move(world);
+        if (Dead && Doing == "dead" && Since == (int)(ElderActs.Falls * 60)) world.Say("slam", Feet, Vector3.UnitY, 1, Id, "body");
         // It got up behind the table. From now on it is there for the rules too.
         if (Doing == "rise" && Since >= (int)(ElderActs.Rising * 60) && !Dead) { var (s, c) = SinCos(Turned); var at = Feet - Scale(new((float)s, 0, -(float)c), ElderActs.Behind); Put(new(at.X, Feet.Y, at.Z), Yaw); Act("listen"); _motion.Rebase(Feet); }
     }
