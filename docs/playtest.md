@@ -57,7 +57,7 @@ Some findings can be meant. Lightning flickers, a story can be quiet, and a came
 
 ## What each part needs
 
-The first part needs only the .NET SDK. It plays the replay twice, listens to it through the game's own mixer and looks at the surfaces on the processor.
+The first part needs only the .NET SDK. It runs `Loading` as the hosts do, plays the replay twice, listens to it through the game's own mixer and looks at the surfaces on the processor.
 
 The pictures need a graphics device. In a container without a graphics card, Mesa's software Vulkan driver works. Times from a software renderer say nothing about a real graphics card. The report says so in `measurements.pictures.frameMs.renderer`, and it then only compares the moments of the game with each other.
 
