@@ -87,6 +87,8 @@ var torch = LocalLight.Spot(chest, new Vector3(9, 8, 6), 45, ahead, .12f, .4f, s
 
 Two is the default. At 1 the light at 40 meters is 1/40 of that at one meter instead of 1/1600, and at 0 the beam stays even until the range fades it out. The light one unit from the source is the same for all, so lower `Falloff` first and leave the intensity alone. The fog and bounced light follow it.
 
+A shadowed light hundreds of units away needs `Near`, the distance below which nothing casts its shadow. Set it just short of the first caster, so that the shadow stays fine enough in depth. [Lightning bolts](weather.md#lightning-bolts) do this.
+
 ## Choose what a light reaches
 
 `Batch.Layers` puts a batch in one or more of sixteen layers, one bit each. Layer 1 is the default. `LocalLight.Layers` says which layers the light reaches, and `LocalLight.ShadowLayers` which layers cast into its shadow. Both are all layers by default.

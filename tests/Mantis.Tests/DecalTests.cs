@@ -424,11 +424,9 @@ public sealed class DecalTests
 
         using var release = new ManualResetEventSlim();
         groups.Replace(wall, () => { release.Wait(); return Part(new Vector3(1, 0, 0)); });
-        // The replacement runs on the thread pool, which other tests can keep busy for seconds.
-        var clock = System.Diagnostics.Stopwatch.StartNew();
         for (int i = 0; ; i++)
         {
-            Assert.True(clock.Elapsed < TimeSpan.FromSeconds(60), "The replacement never showed.");
+            Assert.True(i < 5000);
             var frame = Lit();
             groups.Update(frame, wait: false);
             color.AppendTo(frame);
