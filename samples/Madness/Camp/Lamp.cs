@@ -50,14 +50,20 @@ internal sealed class Lamp(OldOne body) : Role
         else if (--_next <= 0 && Share < .93f) { int part = (Moves * 2 + 1) % Parts.Length; for (int i = 0; i < Parts.Length && Light(world, Part(part)) > 0; i++) part = (part + 1) % Parts.Length; (Stirs, Since) = (part, 0); Moves++; }
         // While he looks away or down at the pump, something leans on the roof. The player only ever finds the mark.
         if (Share > .5f && CampGround.Of(world) is { Marked: false } camp && new Vector3(Plan.Lab.X - 1.3f, body.Feet.Y + 2.5f, Plan.Lab.Z - .95f) - world.Hero.Eye is var there && (pumps && Flame > .3f || Dot(there, world.Hero.Forward) < .74f * Length(there))) { camp.Marked = true; world.Say("creak", world.Hero.Eye + there, who: "tent", what: "cloth"); }
-        if (Share >= 1) world.Be(new Walk());
+        Hands(world, pumps); if (Share >= 1) world.Be(new Walk());
+    }
+    // The left hand carries it by its ring, a little higher when Lake needs it. The right one shades the eyes from it, or works the pump.
+    private void Hands(World world, bool pumps)
+    {
+        var limbs = world.Hero.Limbs; float t = world.Tick / 60f, tired = .012f * SinCos(t * 1.9).Sin + .02f * (1 - Flame); limbs.Grip(true, new(-.255f, .035f - tired, -.60f), new(1, 0, -.15f), new(-.1f, .85f, .5f), "bar");
+        if (pumps) limbs.Reach(false, new(-.195f, -.190f + .028f * SinCos(world.Tick * Math.Tau / 26).Sin, -.55f), new(-.9f, -.1f, -.4f), new(.3f, .9f, .2f), "pinch", 3); else if (Stirs >= 0 && Since > 14) limbs.Reach(false, new(.20f, -.21f, -.34f), new(-.5f, .6f, -.6f), new(.4f, .1f, .9f), "open", 2);
     }
     private void Still(World world) { Stirs = -1; _next = (int)(60 * (9.5f - 4 * Share)); }
 
     public override CameraPose Eyes(World world) { var hero = world.Hero; return new(hero.Eye, hero.Eye + hero.Forward, 1.0f, 0); }
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat; var ahead = sight.Forward; _hand = sight.Eye + ahead * .25f + new Vector3(0, -.12f, 0);
+        float beat = 1 + .06f * MathF.Sin(sight.Seconds * 11) + .05f * MathF.Sin(sight.Seconds * 27), power = MathF.Min(1, Flame * 2.2f) * beat; var ahead = sight.Forward; var ring = Vector3.Transform(new(0, -.02f, 0), world.Hero.Limbs.Hand(world, true, sight)); Lantern.Draw(scene, ring, power); _hand = Lantern.Mantle(ring) + ahead * .09f; world.Hero.Limbs.Draw(scene, world, sight);
         sight.Lights.Add(LocalLight.Spot(_hand, new Vector3(1, .66f, .34f) * (10 * power), 7, ahead, .03f, .52f, shadows: true));
     }
     public override IEnumerable<(string, string)> Prompts(World world) { if (Flame < .4f) yield return ("interact", "Pump the lamp"); else if (Share < .06f) yield return ("look", "Hold the light where Lake cuts"); }
