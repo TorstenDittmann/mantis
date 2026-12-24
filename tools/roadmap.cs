@@ -117,6 +117,11 @@ static partial class Roadmap
         ];
         foreach (var path in guides)
             ValidateLinks(root, path, Read(path));
+        // One file per area of the engine, for the same reason as the handoffs.
+        var areas = Path.Combine(docs, "areas");
+        if (Directory.Exists(areas))
+            foreach (var path in Directory.GetFiles(areas, "*.md").Order(StringComparer.Ordinal))
+                ValidateLinks(root, path, Read(path));
         var handoffs = 0;
         foreach (var path in Directory.GetFiles(Path.Combine(docs, "progress")).Order(StringComparer.Ordinal))
         {

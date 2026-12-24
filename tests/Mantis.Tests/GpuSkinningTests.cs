@@ -80,6 +80,8 @@ public sealed class GpuSkinningTests
             Assert.Equal(model.Parts[part].Mesh.Material, mesh.Material);
             Assert.Same(mesh.Vertices, mesh.Skin!.Bind);
             Assert.Equal(model.Parts[part].Palette.Count, mesh.Skin.Palette.Length);
+            Assert.Equal(mesh.Vertices.Length, model.Parts[part].Influences.Count);
+            Assert.All(model.Parts[part].Influences, w => Assert.Equal(1, w.Weights.X + w.Weights.Y + w.Weights.Z + w.Weights.W, 3));
             Assert.Null(cpu.Meshes[part].Skin);
             Assert.Equal(1ul, mesh.Skin.Revision);
         }

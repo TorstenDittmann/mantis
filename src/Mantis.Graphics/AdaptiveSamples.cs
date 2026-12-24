@@ -53,7 +53,8 @@ public partial class GpuHost
         if (last == 0) return;
         double interval = Stopwatch.GetElapsedTime(last, now).TotalMilliseconds;
         TrackResolution(interval);
-        if (!AdaptSamples || LitSamples <= 1 || !LastFrameLit) return;
+        int samples = ShownSamples;
+        if (!AdaptSamples || samples <= 1 || !LastFrameLit) return;
         if (interval > PauseMs)
         {
             // A hidden window, a debugger or a load is not a rendering cost.
@@ -77,10 +78,10 @@ public partial class GpuHost
         double budget = _resolution.Settings.Adapts
             ? _resolution.EffectiveBudgetMs * DynamicResolution.OverBudget : FrameBudgetMs;
         if (median <= budget || ResolutionCanDrop) return;
-        _pendingCap = LitSamples > 2 && GPUTextureSupportsSampleCount(_device, _worldFormat, GPUSampleCount.SampleCount2)
+        _pendingCap = samples > 2 && GPUTextureSupportsSampleCount(_device, _panes.Count > 0 ? _panes[0]._worldFormat : _worldFormat, GPUSampleCount.SampleCount2)
             && GPUTextureSupportsSampleCount(_device, Depth, GPUSampleCount.SampleCount2) ? 2 : 1;
         _settle = SettleFrames;
         Console.Error.WriteLine(FormattableString.Invariant(
-            $"Mantis native host: frames took {median:0.0} ms, so multisampling drops from {LitSamples}x to {(_pendingCap > 1 ? $"{_pendingCap}x" : "none")}."));
+            $"Mantis native host: frames took {median:0.0} ms, so multisampling drops from {samples}x to {(_pendingCap > 1 ? $"{_pendingCap}x" : "none")}."));
     }
 }

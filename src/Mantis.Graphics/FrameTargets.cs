@@ -58,7 +58,7 @@ public partial class GpuHost
                 + (_multisampleColor != 0 ? LitSamples * colorBytes : 0) + (_multisampleDepth != 0 ? LitSamples * 4 : 0);
             return _spareBytes + pixels * bytesPerPixel + ViewBytes + SunTargetBytes + BloomBytes + TemporalBytes + EffectBytes + ReflectionBytes
                 + AccumulationBytes + OutputBytes + AtmosphereBytes
-                + LocalAtlasBytes;
+                + LocalAtlasBytes + _panes.Sum(static pane => pane.TargetBytes);
         }
     }
 

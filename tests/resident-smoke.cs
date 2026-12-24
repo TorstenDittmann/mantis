@@ -1,5 +1,6 @@
 // Compare resident GPU compaction against direct CPU runs, including camera and shadow passes,
 // picking IDs, motion, edits, a held camera, eviction and re-entry. Run with dotnet run tests/resident-smoke.cs.
+// CI geometry: Compare resident direct and indirect draws on both backends
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

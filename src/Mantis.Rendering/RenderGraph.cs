@@ -386,6 +386,10 @@ public static class RenderGraph
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
                 throw new ArgumentException($"Surface '{clear.Name}' was prepared before surface shaders could read " +
                     "Scene.SmokeShadows. Run mantis prepare with the current SDK.");
+            if (scene.Atmosphere?.Clouds is { Shadow: > 0, Coverage: > 0 } && batch.Mesh.Shading is { Shader: { Unlit: false, ReadsCloudMap: false } flat }
+                && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
+                throw new ArgumentException($"Surface '{flat.Name}' was prepared before clouds had a shape and cannot show " +
+                    "their shadows. Run mantis prepare with the current SDK.");
             if ((hazed || dulled) && batch.Mesh.Shading is { Shader.ReadsHazeColors: false } fixedLook
                 && (batch.Passes & (RenderPass.Color | RenderPass.Transparent)) != 0)
             {

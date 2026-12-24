@@ -9,8 +9,21 @@ namespace MantisProject;
 /// <see cref="FaceRig"/> finds the expressions and mouth shapes without a table. Skin, teeth, tongue, lids and brows
 /// are separate parts that share those names. Metres, Y up, facing +Z, with the character's left toward +X.
 /// </summary>
-internal static class Puppet
+internal sealed class Puppet
 {
+    /// <summary>The colors and clothes that tell one puppet from another. Display colors, as a picker shows them.</summary>
+    internal sealed record Look
+    {
+        public Vector4 Wool { get; init; } = Rgb(.62f, .2f, .12f);
+        public Vector4 Trim { get; init; } = Rgb(.8f, .66f, .46f);
+        public Vector4 Jumper { get; init; } = Rgb(.13f, .22f, .32f);
+        public Vector4 Hair { get; init; } = Rgb(.36f, .26f, .2f);
+        public Vector4 Iris { get; init; } = Rgb(.2f, .5f, .56f);
+        /// <summary>Wear the cap. Without it, the hat or hair comes from the parts passed to <see cref="Build(Look, SkinPart[], Func{Bone[], MotionClip}[])"/>.</summary>
+        public bool Cap { get; init; } = true;
+    }
+
+
     public const int Root = 0, Chest = 1, Neck = 2, Head = 3, EyeL = 4, EyeR = 5;
     private const float Eye = .031f;
     private static readonly Vector3 Skull = new(0, .12f, 0), EyeAt = new(.037f, .148f, .062f), Hinge = new(0, .105f, -.02f);
@@ -20,11 +33,14 @@ internal static class Puppet
     private const int Around = 112, Rings = 60, Inside = 9;
 
     private static readonly Vector4 Skin = Rgb(.86f, .62f, .5f), Flush = Rgb(.83f, .43f, .36f), Lip = Rgb(.72f, .36f, .33f),
-        Throat = Rgb(.2f, .05f, .06f), Wool = Rgb(.62f, .2f, .12f), Trim = Rgb(.8f, .66f, .46f), Jumper = Rgb(.13f, .22f, .32f),
-        Hair = Rgb(.36f, .26f, .2f), Tooth = Rgb(.93f, .89f, .8f), Tongue = Rgb(.72f, .3f, .31f);
+        Throat = Rgb(.2f, .05f, .06f), Tooth = Rgb(.93f, .89f, .8f), Tongue = Rgb(.72f, .3f, .31f);
+
+    private readonly Vector4 Wool, Trim, Jumper, Hair, Iris;
+
+    private Puppet(Look look) => (Wool, Trim, Jumper, Hair, Iris) = (look.Wool, look.Trim, look.Jumper, look.Hair, look.Iris);
 
     // Display colors, as a picker shows them. Vertex colors of a physical material are linear.
-    private static Vector4 Rgb(float r, float g, float b) => new(Pow(r, 2.2f), Pow(g, 2.2f), Pow(b, 2.2f), 1);
+    internal static Vector4 Rgb(float r, float g, float b) => new(Pow(r, 2.2f), Pow(g, 2.2f), Pow(b, 2.2f), 1);
     private static float Bell(float x, float width) => Exp(-x * x / (width * width));
     private static float Ramp(float from, float to, float x)
     {
@@ -32,7 +48,11 @@ internal static class Puppet
         return x * x * (3 - 2 * x);
     }
 
-    public static SkinnedModel Build(params Func<Bone[], MotionClip>[] clips)
+    public static SkinnedModel Build(params Func<Bone[], MotionClip>[] clips) => Build(new(), [], clips);
+
+    public static SkinnedModel Build(Look look, SkinPart[] more, params Func<Bone[], MotionClip>[] clips) => new Puppet(look).Assemble(look.Cap, more, clips);
+
+    private SkinnedModel Assemble(bool capped, SkinPart[] more, Func<Bone[], MotionClip>[] clips)
     {
         Bone B(string name, int parent, float x, float y, float z) => new(name, parent, new(x, y, z), Quaternion.Identity, Vector3.One);
         Bone[] bones = [B("root", -1, 0, 0, 0), B("chest", 0, 0, 1.12f, 0), B("neck", 1, 0, .16f, -.01f), B("head", 2, 0, .045f, .012f),
@@ -57,10 +77,11 @@ internal static class Puppet
         var tilt = Matrix4x4.CreateRotationX(-.2f, new(0, .22f, .06f));
         for (int i = 0; i < cap.Vertices.Length; i++)
             cap.Vertices[i] = cap.Vertices[i] with { Position = Vector3.Transform(cap.Vertices[i].Position, tilt), Normal = Vector3.TransformNormal(cap.Vertices[i].Normal, tilt) };
-        parts.Add(SkinPart.Rigid("cap", cap, Head));
+        if (capped) parts.Add(SkinPart.Rigid("cap", cap, Head));
         parts.Add(SkinPart.Rigid("jumper", Body(), Chest));
         parts.Add(SkinPart.Rigid("collar", Collar(), Neck));
         parts.Add(SkinPart.Rigid("throat", Ball(new(0, .06f, .004f), new(.046f, .1f, .046f), Skin, .5f), Neck));
+        parts.AddRange(more);
         return new SkinnedModel([.. parts], bones, [.. clips.Select(c => c(bones))]);
     }
 
@@ -196,7 +217,7 @@ internal static class Puppet
     }
 
     // A patch of a sphere just outside the eyeball. Rows run from its hidden rim to the edge that meets the other lid.
-    private static SkinPart Lid(string name, int side, bool upper)
+    private SkinPart Lid(string name, int side, bool upper)
     {
         const int Columns = 28, Rows = 12;
         const float Degree = PI / 180;
@@ -233,7 +254,7 @@ internal static class Puppet
         return SkinPart.Rigid(name, Smooth(positions, colors, indices, .5f), Head, shapes);
     }
 
-    private static SkinPart Brow(string name, int side)
+    private SkinPart Brow(string name, int side)
     {
         const int Along = 18, Around = 10;
         var positions = new List<Vector3>();
@@ -288,7 +309,7 @@ internal static class Puppet
         return upper ? SkinPart.Rigid(name, mesh, Head) : SkinPart.Rigid(name, mesh, Head, Shape("jawOpen", mesh, Drop));
     }
 
-    private static Mesh Eyeball()
+    private Mesh Eyeball()
     {
         const int Rows = 40, Columns = 48;
         var positions = new List<Vector3>();
@@ -301,7 +322,7 @@ internal static class Puppet
             float angle = PI * Pow(row / (float)Rows, 1.6f), around = Tau * k / Columns;
             positions.Add(Eye * new Vector3(Sin(angle) * Cos(around), Sin(angle) * Sin(around), Cos(angle)));
             float streak = .85f + .15f * Sin(around * 12);
-            colors.Add(angle < .2f ? Rgb(.02f, .02f, .025f) : angle < .4f ? Rgb(.2f, .5f, .56f) * new Vector4(new(streak), 1)
+            colors.Add(angle < .2f ? Rgb(.02f, .02f, .025f) : angle < .4f ? Iris * new Vector4(new(streak), 1)
                 : angle < .46f ? Rgb(.07f, .13f, .16f) : Rgb(.92f, .9f, .86f));
             if (row == Rows) continue;
             uint a = (uint)(row * Columns + k), b = (uint)(row * Columns + (k + 1) % Columns);
@@ -313,7 +334,7 @@ internal static class Puppet
     }
 
     // A closed surface of turned rings: each has a height, two radii and a color.
-    private static Mesh Turned(IReadOnlyList<(Vector3 Center, float X, float Z, Vector4 Color)> rings, float rough, float ribs = 0, int count = 0)
+    internal static Mesh Turned(IReadOnlyList<(Vector3 Center, float X, float Z, Vector4 Color)> rings, float rough, float ribs = 0, int count = 0)
     {
         const int Columns = 160;
         var positions = new List<Vector3>();
@@ -333,7 +354,7 @@ internal static class Puppet
         return Smooth([.. positions], [.. colors], indices, rough);
     }
 
-    private static Mesh Cap()
+    private Mesh Cap()
     {
         var rings = new List<(Vector3, float, float, Vector4)>();
         // The turned-up brim, then the crown.
@@ -350,7 +371,7 @@ internal static class Puppet
         return Turned(rings, .95f, .012f, 40);
     }
 
-    private static Mesh Collar()
+    private Mesh Collar()
     {
         var rings = new List<(Vector3, float, float, Vector4)> { (new(0, -.07f, 0), .05f, .05f, Jumper) };
         for (int fold = 0; fold < 3; fold++)
@@ -360,7 +381,7 @@ internal static class Puppet
         return Turned(rings, .95f, .014f, 32);
     }
 
-    private static Mesh Body()
+    private Mesh Body()
     {
         var rings = new List<(Vector3, float, float, Vector4)>();
         for (int i = 0; i <= 40; i++)
@@ -371,7 +392,7 @@ internal static class Puppet
         return Turned(rings, .95f, .006f, 80);
     }
 
-    private static Mesh Ball(Vector3 center, Vector3 radii, Vector4 color, float rough)
+    internal static Mesh Ball(Vector3 center, Vector3 radii, Vector4 color, float rough)
     {
         var rings = new List<(Vector3, float, float, Vector4)>();
         for (int i = 0; i <= 20; i++)
@@ -382,8 +403,10 @@ internal static class Puppet
         return Turned(rings, rough);
     }
 
-    private static Mesh Smooth(Vector3[] positions, Vector4[] colors, List<uint> indices, float rough)
+    internal static Mesh Smooth(Vector3[] positions, Vector4[] colors, List<uint> indices, float rough)
     {
+        // Rows that end in a point leave triangles without an area.
+        indices = [.. indices.Chunk(3).Where(t => Vector3.Cross(positions[t[1]] - positions[t[0]], positions[t[2]] - positions[t[0]]) != Vector3.Zero).SelectMany(t => t)];
         var normals = new Vector3[positions.Length];
         for (int i = 0; i < indices.Count; i += 3)
         {

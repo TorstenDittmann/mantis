@@ -16,10 +16,16 @@
     <Compile Include="../../samples/Tumble/Figure.cs" Link="Tumble/Figure.cs" />
     <!-- The city that the traffic and crowd tests drive through. -->
     <Compile Include="../../samples/Crosstown/City.cs" Link="Crosstown/City.cs" />
+    <!-- The castles that LevelTests walks through. -->
+    <Compile Include="../../samples/Castellan/Castle.cs" Link="Castellan/Castle.cs" />
     <!-- A relay with delay and loss, shared with the browser test of an online room. -->
     <Compile Include="../Support/RigidStress.cs" Link="Support/RigidStress.cs" />
     <Compile Include="../Support/SlowLink.cs" Link="Support/SlowLink.cs" />
     <None Include="../fixtures/fonts/*" LinkBase="fonts" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Support/PngWriter.cs" Link="Support/PngWriter.cs" />
+    <None Include="../fixtures/aseprite/*" LinkBase="aseprite" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/tiled/*" LinkBase="tiled" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../fixtures/ldtk/**" LinkBase="ldtk" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fixtures/jpeg/*" LinkBase="jpeg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

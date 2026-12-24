@@ -95,6 +95,8 @@ public static partial class Api
         public uint VolumeSlots;
         /// <summary>Bit n samples all layers of a 2D depth array in slot n. Ordinary 2D slots see layer zero.</summary>
         public uint DepthArraySlots;
+        /// <summary>Compile the text when the first pipeline needs it, for a program that a run may never draw.</summary>
+        public bool AtFirstUse;
     }
 
     public struct GPUVertexBufferDescription

@@ -9,7 +9,7 @@ const stick = v => clamp(Math.sign(v) * Math.max(0, Math.abs(v) - .18) / .82);
 
 export function bindCommands(canvas, game, host) {
     const keys = new Set(), touches = new Map(), padDown = new Set(), down = new Set();
-    const { buttons, current, escapePauses, render } = settings(game);
+    const { buttons, current, escapePauses, party, render } = settings(game);
     const hint = document.querySelector('#look-hint');
     const help = document.querySelector('#bindings');
     const editor = document.createElement('input');
@@ -26,9 +26,31 @@ export function bindCommands(canvas, game, host) {
     let x = 0, y = 0, yaw = 0, pitch = 0;
     let focused = document.hasFocus(), requesting = false, resume = false;
 
+    // What each connected controller last reported, for a game with several players. C# decides who uses it.
+    const pads = new Map();
+    const keyboard = 0, touchscreen = -1;
+
     // Enter confirms a menu, as Space does.
     const enter = code => code === 'Enter' || code === 'NumpadEnter';
-    const bound = code => current[code] ?? (enter(code) ? 'Jump' : undefined);
+    const bound = code => party ? game.PartyKnows(code) : current[code] ?? (enter(code) ? 'Jump' : undefined);
+
+    function hold(code) {
+        if (keys.has(code)) return;
+        keys.add(code);
+        if (party) game.PartyControl(keyboard, code, 1);
+        else merge();
+    }
+
+    function letGo(code) {
+        if (!keys.delete(code)) return;
+        if (party) game.PartyControl(keyboard, code, 0);
+        else merge();
+    }
+
+    function pause() {
+        if (!party) pressed |= buttons.Pause;
+        else for (const value of [1, 0]) game.PartyControl(keyboard, 'Escape', value);
+    }
 
     // Merge sources before detecting edges. Releasing one of two bindings for
     // crouch must not release the logical button while the other is still down.
@@ -44,12 +66,16 @@ export function bindCommands(canvas, game, host) {
         held = next;
     }
 
-    function clear(reset = false) {
+    function clear(reset = false, restart = reset) {
         keys.clear();
         touches.clear();
         drag = null;
         padDown.clear();
         mouseX = mouseY = x = y = yaw = pitch = 0;
+        if (party) {
+            // A button that is still down counts again only after its release.
+            game.PartyRelease(restart);
+        }
         merge();
         pressed = 0;
         if (reset) released = 0;
@@ -61,7 +87,7 @@ export function bindCommands(canvas, game, host) {
     function syncText() {
         const editing = host.active() && game.WantsTextInput();
         if (editing === !editor.hidden) return;
-        clear(true);
+        clear(true, false);
         game.InputText('clear', '');
         editor.value = '';
         editor.hidden = !editing;
@@ -82,8 +108,38 @@ export function bindCommands(canvas, game, host) {
         if (!e.repeat || e.key === 'Backspace') game.InputText(e.key, '');
     };
 
+    // Report what changed on every controller, and which ones are gone.
+    function pollAll() {
+        let list = [];
+        try { if (gamepads) list = navigator.getGamepads(); }
+        catch { gamepads = false; }
+        const connected = new Set();
+        for (const pad of list) {
+            if (!pad?.connected || pad.mapping !== 'standard') continue;
+            const device = pad.index + 1;
+            connected.add(device);
+            // Another window has the controllers now. They stay with their players.
+            if (!focused || document.hidden) continue;
+            let last = pads.get(device);
+            if (!last) pads.set(device, last = new Map());
+            const report = (control, value) => {
+                if ((last.get(control) ?? 0) === value) return;
+                last.set(control, value);
+                game.PartyControl(device, control, value);
+            };
+            padKeys.forEach((control, i) => report(control, (pad.buttons[i]?.value ?? 0) >= .5 ? 1 : 0));
+            ['PadLeftX', 'PadLeftY', 'PadRightX', 'PadRightY'].forEach((control, i) => report(control, pad.axes[i] ?? 0));
+        }
+        for (const device of pads.keys()) {
+            if (connected.has(device)) continue;
+            pads.delete(device);
+            game.PartyDisconnect(device);
+        }
+    }
+
     function poll() {
         if (!editor.hidden) return;
+        if (party) return pollAll();
         let pad;
         if (focused && !document.hidden && gamepads) {
             // The embedding page may disallow the gamepad API.
@@ -105,6 +161,11 @@ export function bindCommands(canvas, game, host) {
 
     const key = action => Number(down.has(action));
     function advance(ticks) {
+        if (party) {
+            const tick = game.AdvanceParty(ticks);
+            syncText();
+            return tick;
+        }
         const tick = game.AdvanceCommands(ticks,
             clamp(x + key('Right') - key('Left')),
             clamp(y + key('Forward') - key('Backward')),
@@ -120,7 +181,7 @@ export function bindCommands(canvas, game, host) {
         const code = e.code;
         if (code === 'Escape') {
             clear();
-            if (escapePauses && host.active()) pressed |= buttons.Pause;
+            if (escapePauses && host.active()) pause();
             else canvas.blur();
             return;
         }
@@ -129,10 +190,7 @@ export function bindCommands(canvas, game, host) {
         if (e.target.matches('input') && code.startsWith('Arrow')) return;
         if (code === 'Tab' && e.target !== canvas) return;
         if (bound(code)) {
-            if (!e.repeat && host.activate()) {
-                keys.add(code);
-                merge();
-            }
+            if (!e.repeat && host.activate()) hold(code);
         } else if (code === 'KeyP') {
             if (!e.repeat) host.pause();
         } else if (code === 'Backspace') {
@@ -142,7 +200,7 @@ export function bindCommands(canvas, game, host) {
         else return;
         e.preventDefault();
     });
-    document.addEventListener('keyup', e => { if (keys.delete(e.code)) merge(); });
+    document.addEventListener('keyup', e => letGo(e.code));
     window.addEventListener('blur', () => {
         focused = false;
         clear();
@@ -152,6 +210,7 @@ export function bindCommands(canvas, game, host) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) clear(); });
 
     function look(dx, dy) {
+        if (party) return game.PartyMotion(dx, dy);
         mouseX += dx * .002;
         mouseY -= dy * .002;
     }
@@ -167,7 +226,7 @@ export function bindCommands(canvas, game, host) {
         if (!locked()) {
             clear();
             // The browser takes Escape for itself while it holds the pointer, so losing the pointer means Escape.
-            if (escapePauses && host.active()) pressed |= buttons.Pause;
+            if (escapePauses && host.active()) pause();
         }
         else if (!host.active()) document.exitPointerLock();
         hint.textContent = locked() ? 'Esc to release' : 'Click to look';
@@ -181,15 +240,14 @@ export function bindCommands(canvas, game, host) {
         }
         if ((e.button !== 0 && e.button !== 2) || !host.activate()) return;
         e.preventDefault();
-        if (current['Mouse' + e.button]) keys.add('Mouse' + e.button);
-        merge();
+        if (bound('Mouse' + e.button)) hold('Mouse' + e.button);
         if (locked() || requesting) return;
         if (!canvas.requestPointerLock) return denied();
         requesting = true;
         try { canvas.requestPointerLock()?.catch(denied); }
         catch { denied(); }
     };
-    window.addEventListener('mouseup', e => { if (keys.delete('Mouse' + e.button)) merge(); });
+    window.addEventListener('mouseup', e => letGo('Mouse' + e.button));
     window.addEventListener('mousemove', e => {
         if (locked() || ((e.buttons & 3) && e.target === canvas) || keys.has('Mouse0') || keys.has('Mouse2'))
             look(e.movementX, e.movementY);
@@ -214,10 +272,17 @@ export function bindCommands(canvas, game, host) {
             if (!editor.hidden || !host.activate()) return;
             e.preventDefault();
             button.setPointerCapture(e.pointerId);
-            touches.set(e.pointerId, button.dataset.command || direction[button.dataset.input]);
-            merge();
+            const action = button.dataset.command || direction[button.dataset.input];
+            touches.set(e.pointerId, action);
+            if (party) game.PartyControl(touchscreen, action, 1);
+            else merge();
         };
-        button.onlostpointercapture = e => { touches.delete(e.pointerId); merge(); };
+        button.onlostpointercapture = e => {
+            const action = touches.get(e.pointerId);
+            if (!touches.delete(e.pointerId)) return;
+            if (!party) merge();
+            else if (![...touches.values()].includes(action)) game.PartyControl(touchscreen, action, 0);
+        };
     }
 
     document.querySelector('#keys').onclick = () => {
@@ -232,7 +297,9 @@ export function bindCommands(canvas, game, host) {
 }
 
 function settings(game) {
-    const { storage, defaults, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
+    const { players, party, choices, buttons, escapePauses } = JSON.parse(game.CommandOptions());
+    // The player whose bindings the dialog shows.
+    let player = 0;
     const get = id => document.getElementById(id);
     const list = get('binding-list'), message = get('binding-message');
     const current = Object.create(null);
@@ -245,7 +312,7 @@ function settings(game) {
         PadLeftTrigger: 'LT', PadRightTrigger: 'RT'
     };
     const label = code => names[code] ?? code.replace(/^(Pad|Key)/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
-    let controller = false, saved = defaults;
+    let controller = false, saved;
 
     function status(text, pending = false) {
         message.textContent = text || 'Scroll for more actions.';
@@ -255,6 +322,7 @@ function settings(game) {
 
     function apply(data) {
         saved = data;
+        if (party) game.PartyBind(player, data);
         for (const code in current) delete current[code];
         Object.assign(current, JSON.parse(data));
         const key = action => label(Object.keys(current).find(code => !isPad(code) && current[code] === action));
@@ -265,6 +333,7 @@ function settings(game) {
 
     function commit(data) {
         apply(data);
+        const { storage, defaults } = players[player];
         try {
             if (data === defaults) localStorage.removeItem(storage);
             else localStorage.setItem(storage, data);
@@ -277,7 +346,7 @@ function settings(game) {
         if (from === to) return;
         select.value = from;
         const change = swap => {
-            commit(game.ChangeBindings(saved, from, to, swap));
+            commit(game.ChangeBindings(player, saved, from, to, swap));
             list.querySelector('[data-control="' + to + '"]').focus();
         };
         if (!current[to]) return change(false);
@@ -316,15 +385,32 @@ function settings(game) {
 
     get('keyboard').onclick = () => { controller = false; status(''); render(); };
     get('controller-tab').onclick = () => { controller = true; status(''); render(); };
-    get('reset-bindings').onclick = () => commit(defaults);
+    get('reset-bindings').onclick = () => commit(players[player].defaults);
     get('bindings').addEventListener('close', () => status(''));
-    status('');
-    try {
-        const data = localStorage.getItem(storage);
-        apply(data === null ? defaults : game.ChangeBindings(data, '', '', false));
-    } catch {
-        apply(defaults);
-        status('Could not read saved controls. Using project defaults.');
+    function load(index) {
+        player = index;
+        const { storage, defaults } = players[player];
+        status('');
+        try {
+            const data = localStorage.getItem(storage);
+            apply(data === null ? defaults : game.ChangeBindings(player, data, '', '', false));
+        } catch {
+            apply(defaults);
+            status('Could not read saved controls. Using project defaults.');
+        }
+        for (const [i, tab] of [...get('binding-players').children].entries()) tab.setAttribute('aria-pressed', i === player);
     }
-    return { current, buttons, escapePauses, render };
+
+    if (players.length > 1) {
+        get('binding-players').hidden = false;
+        get('binding-players').append(...players.map((_, i) => {
+            const tab = document.createElement('button');
+            tab.textContent = 'Player ' + (i + 1);
+            tab.onclick = () => load(i);
+            return tab;
+        }));
+    }
+    // The hints on the page name the first player's keys, so that player comes last.
+    for (let i = players.length - 1; i >= 0; i--) load(i);
+    return { current, buttons, escapePauses, party, render };
 }

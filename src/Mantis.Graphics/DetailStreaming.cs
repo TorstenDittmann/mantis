@@ -143,7 +143,7 @@ public partial class GpuHost
                 : fresh || detail.Known == 0 ? MeshBytes(detail.Stored) + detail.Uvs.Count * 8L * detail.Stored.VertexCount : detail.Known;
             _detailOrder.Add(detail);
         }
-        DetailEntry.Choose(_detailOrder, stream.GpuBytes, fresh);
+        DetailEntry.Choose(_detailOrder, DetailBudget(stream), fresh);
         foreach (var detail in _details.Values)
         {
             if (detail.Wanted) detail.Used = _detailFrame;
@@ -290,6 +290,9 @@ public partial class GpuHost
         area.Dispose();
     }
 
+    // Panes load on their own, so they share the budget.
+    private long DetailBudget(DetailStream stream) => stream.GpuBytes / _sharers;
+
     private long DetailCpu()
     {
         _stopping.RemoveAll(static s => s.Load.IsCompleted);
@@ -364,24 +367,24 @@ public partial class GpuHost
             if (!detail.Wanted || detail.Urgency >= DetailUrgency.Keep || detail.Load != null || detail.Next != null || Satisfied(detail, now: false)) continue;
             // Sharper levels than needed only go back when there is room, or the two sizes would replace each other.
             if (detail.Packed is { } packed && (packed.Levels == detail.Levels
-                || packed.Levels > detail.Levels && DetailGpu() + packed.GpuBytes <= stream.GpuBytes))
+                || packed.Levels > detail.Levels && DetailGpu() + packed.GpuBytes <= DetailBudget(stream)))
             {
-                if (!MakeRoom(detail, stream.GpuBytes)) break;
+                if (!MakeRoom(detail, DetailBudget(stream))) break;
                 Send(detail, packed, urgent: false);
                 continue;
             }
             if (busy >= limit) break;
             long cost = LoadCost(detail, detail.Levels);
             // Nearer detail first, so nothing smaller may pass one that waits for memory.
-            if (!TrimDetails(Math.Max(0, stream.CpuBytes - cost)) && DetailCpu() != 0 || !MakeRoom(detail, stream.GpuBytes)) break;
+            if (!TrimDetails(Math.Max(0, (stream.CpuBytes / _sharers) - cost)) && DetailCpu() != 0 || !MakeRoom(detail, DetailBudget(stream))) break;
             Read(detail, detail.Levels, cost);
             busy++;
         }
-        TrimDetails(stream.CpuBytes);
+        TrimDetails((stream.CpuBytes / _sharers));
         // A smaller budget takes effect at once.
         foreach (var entry in _details.Values.Where(d => d.Shown != null && !d.Wanted).OrderBy(static d => d.Used).ToArray())
         {
-            if (DetailGpu() <= stream.GpuBytes) break;
+            if (DetailGpu() <= DetailBudget(stream)) break;
             Evict(entry);
         }
     }
@@ -393,7 +396,7 @@ public partial class GpuHost
         // What the budget excludes must not show because an earlier frame had room for it.
         foreach (var detail in _details.Values)
             if (detail is { Shown: not null, Stored: null, Wanted: false } && detail.Urgency <= DetailUrgency.Near) Evict(detail);
-        foreach (var detail in needed) MakeRoom(detail, stream.GpuBytes);
+        foreach (var detail in needed) MakeRoom(detail, DetailBudget(stream));
         foreach (var batch in needed.Chunk(OperatingSystem.IsBrowser() ? 1 : Math.Max(stream.Loads, 4)))
         {
             foreach (var detail in batch)
@@ -415,7 +418,7 @@ public partial class GpuHost
                 Send(detail, payload, urgent: true);
             }
         }
-        TrimDetails(stream.CpuBytes);
+        TrimDetails((stream.CpuBytes / _sharers));
     }
 
     private long LoadCost(StoredDetail detail, int levels) => detail.Stored is { } stored
