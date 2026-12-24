@@ -99,6 +99,13 @@ internal static class Show
 
     private static readonly EnvironmentMap Room = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 3 ? new Vector3(.55f, .60f, .68f) : new(.10f, .10f, .11f))]);
     private static readonly Mesh Floor = new(Geometry.Cube.Vertices, Geometry.Cube.Indices) { Material = new PbrMaterial(new(.16f, .165f, .17f, 1), 0, .8f) };
+    // Still air and snow that nobody has walked on, for surfaces that let snow lie on them.
+    private static MaterialGlobals Calm(Vector3 toSun)
+    {
+        if (_calm == null) { _calm = Stock.Core.CreateGlobals(); _calm.SetTexture("crust", new TextureMap(Weave.Crust(512), Anisotropy: 8)); _calm.SetTexture("tread", new TextureMap(new Atlas(1, 1, [0, 0, 0, 0]))); _calm["sunshine"] = new(1, .96f, .9f, 0); _calm["skylight"] = new(.5f, .56f, .64f, .6f); _calm["breeze"] = new(1, 0, 1, 1); }
+        _calm["sunward"] = new(toSun, 1); return _calm;
+    }
+    private static MaterialGlobals? _calm;
     public static Scene Draw(string name, float tick, float aspect)
     {
         if (!Things.TryGetValue(name, out var thing)) throw new ArgumentException($"MAD_STAGE=show:{name}: there are {string.Join(", ", Things.Keys)}.");
@@ -106,7 +113,7 @@ internal static class Show
         var scene = new Scene
         {
             ViewProjection = (Studio.Eye ?? new CameraPose(eye, middle, .72f)).ViewProjection(aspect, .02f, 200), Lighting = new(Lighting.DirectionalShadow(middle, key, size * 3), new(Studio.Eye?.Eye ?? eye, tick / 60), new(key, 1), default, default), SunLight = new Vector3(1, .95f, .88f) * 2.6f,
-            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = -.7f, ClearColor = new(.10f, .105f, .11f, 1), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
+            SunShadows = new SunShadows { Distance = size * 6 }, Environment = new EnvironmentLighting(Room), HdrExposure = -.7f, ClearColor = new(.10f, .105f, .11f, 1), Globals = Calm(key), AmbientOcclusion = new AmbientOcclusion(.8f, size * .3f),
         };
         scene.Add(Floor, [new Instance(Matrix4x4.CreateScale(size * 12, .1f, size * 12) * Matrix4x4.CreateTranslation(0, -.05f, 0), Vector4.One)]); thing.Draw(scene, tick); return scene;
     }

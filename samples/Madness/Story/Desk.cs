@@ -23,7 +23,7 @@ internal sealed class Desk
     internal readonly record struct Tip(Vector2 At, bool Hand, float Under = 0, float From = 0, float To = 0);
     /// <summary>The size of a page in metres, and how thick the leaves of one side are.</summary>
     public const float Wide = .125f, Tall = .1875f, Thick = .0085f;
-    private const int Across = 44, Along = 16;
+    private const int Across = 64, Along = 24;
     private sealed class Leaf(ShaderMaterial plain)
     {
         public readonly Atlas Marks = new(Sheet.Wide, Sheet.Tall, new byte[Sheet.Wide * Sheet.Tall * 4]); public string Name = ""; public Sheet? Sheet; public ShaderMaterial Paper = plain; public float Seed;
@@ -50,6 +50,8 @@ internal sealed class Desk
 
     /// <summary>How high the open book is at a distance from its spine, from 0 to 1 of a page.</summary>
     private static float Rise(float u) => Thick * (1 - Exp(-u * 16)) * (1 - .10f * u) + .0042f * Sin(PI * Pow(u, .72f)) - .0008f * u;
+    /// <summary>Half the height of a leaf at a distance from the spine: its outer corners are round.</summary>
+    private static float Half(float u) { const float r = .0062f; float d = r - (1 - u) * Wide; return Tall / 2 - (d > 0 ? r - Sqrt(r * r - d * d) : 0); }
     private static Vertex[] Face() { var v = new Vertex[(Across + 1) * (Along + 1)]; for (int j = 0; j <= Along; j++) for (int i = 0; i <= Across; i++) v[j * (Across + 1) + i] = new(default, Vector3.UnitY, Vector4.One, default); return v; }
     private static uint[] Weave(bool flip)
     {
@@ -71,26 +73,28 @@ internal sealed class Desk
         {
             // The left page runs from its outer edge to the spine, so that both read from left to right.
             int s = left ? Across - i : i; float v = j / (float)Along; var p = line[s]; var a = line[Math.Max(0, s - 1)]; var b = line[Math.Min(Across, s + 1)]; var way = Vector2.Normalize(b - a); var up = left ? new Vector2(way.Y, -way.X) : new Vector2(-way.Y, way.X);
-            float curl = rests ? 0 : .010f * Sin(PI * turn) * (v - .5f) * (s / (float)Across); face[j * (Across + 1) + i] = new(new(p.X, p.Y + curl, (v - .5f) * Tall), new(up.X, up.Y, 0), Vector4.One, new(i / (float)Across, v));
+            float curl = rests ? 0 : .010f * Sin(PI * turn) * (v - .5f) * (s / (float)Across); float far = s / (float)Across, z = (v - .5f) * 2 * Half(far), worn = rests ? .0022f * Pow(far, 9) * Pow(Abs(2 * v - 1), 7) * (v > .5f ? 1 : .4f) : 0;
+            face[j * (Across + 1) + i] = new(new(p.X, p.Y + curl + worn, z), new(up.X, up.Y, 0), Vector4.One, new(i / (float)Across, z / Tall + .5f));
         }
     }
 
     private static Mesh Stack(bool left)
     {
-        // The cut edges of all the leaves below.
-        var v = new List<Vertex>(); var ids = new List<uint>(); float side = left ? -1 : 1; var tone = new Vector4(1);
-        void Quad(Vector3 a, Vector3 b, Vector3 c, Vector3 d) { var n = Vector3.Normalize(Vector3.Cross(b - a, d - a)); if (n.Y < -.5f) n = -n; uint o = (uint)v.Count; v.Add(new(a, n, tone, default)); v.Add(new(b, n, tone, default)); v.Add(new(c, n, tone, default)); v.Add(new(d, n, tone, default)); ids.AddRange([o, o + 1, o + 2, o, o + 2, o + 3]); }
-        const int leaves = 9; float half = Tall / 2;
-        for (int n = 0; n < leaves; n++)
+        // The leaves below, in bundles that never lie quite on top of each other. The lower ones stand out a little, because the book is open.
+        var v = new List<Vertex>(); var ids = new List<uint>(); float side = left ? -1 : 1; const int bundles = 13;
+        for (int n = 0; n < bundles; n++)
         {
-            float low = n / (float)leaves, high = (n + .86f) / leaves, slip = .0007f * Sin(n * 2.3f) + .0010f * (1 - low); var random = Sheet.Noise(n * 3.1f, left ? 4 : 9);
-            for (int i = 0; i < Across; i++)
+            float low = n / (float)bundles, high = (n + .92f) / bundles, out1 = .0021f * (1 - low) + .0011f * (Sheet.Noise(n * 3.1f, left ? 4 : 9) - .5f), down = .0016f * (1 - low) + .0012f * (Sheet.Noise(n * 2.3f, left ? 14 : 19) - .5f), shade = .78f + .3f * Sheet.Noise(n * 1.7f, left ? 1 : 2); var tone = new Vector4(shade, shade * (.97f + .03f * low), shade * (.90f + .1f * low), 1);
+            // Around the edge: down one side, along the front and up the other one. At each point a lip on top, and the cut below it.
+            var rim = new List<(Vector2 At, Vector2 Out, float U)>(); for (int i = 0; i <= Across; i++) { float u = i / (float)Across; rim.Add((new(side * u * (Wide + out1), Half(u) + down), new(side * Math.Clamp((u - .95f) * 20, 0, 1), 1), u)); } for (int i = Across; i >= 0; i--) { float u = i / (float)Across; rim.Add((new(side * u * (Wide + out1), -Half(u) - down), new(side * Math.Clamp((u - .95f) * 20, 0, 1), -1), u)); }
+            uint o = (uint)v.Count; foreach (var (at, way, u) in rim)
             {
-                float a = i / (float)Across, b = (i + 1f) / Across; foreach (float z in (float[])[half, -half]) { float zz = z + Sign(z) * (random - .8f) * .0009f; Quad(new(side * a * Wide, Rise(a) * low, zz), new(side * b * Wide, Rise(b) * low, zz), new(side * b * Wide, Rise(b) * high, zz), new(side * a * Wide, Rise(a) * high, zz)); }
+                var outward = Vector2.Normalize(way); float top = Rise(u) * high, foot = Rise(u) * low, fray = .0002f * (Sheet.Noise(at.X * 900 + n * 7, at.Y * 900) - .5f); var edge = at + outward * fray; var back = at - outward * .004f; if (u < .04f) back.X = at.X; var normal = new Vector3(outward.X, .25f, outward.Y);
+                v.Add(new(new(back.X, top - .00002f, back.Y), Vector3.UnitY, tone, default)); v.Add(new(new(edge.X, top - .00002f, edge.Y), Vector3.UnitY, tone, default)); v.Add(new(new(edge.X, top - .00002f, edge.Y), Vector3.Normalize(normal), tone * new Vector4(.86f, .82f, .76f, 1), default)); v.Add(new(new(edge.X, foot, edge.Y), Vector3.Normalize(normal), tone * new Vector4(.55f, .50f, .44f, 1), default));
             }
-            float x = side * (Wide + slip - .0012f), top = Rise(1); Quad(new(x, top * low, half), new(x, top * low, -half), new(x, top * high, -half), new(x, top * high, half));
+            for (int i = 0; i < rim.Count - 1; i++) { uint k = o + (uint)i * 4, m = k + 4; foreach (uint q in (uint[])[0, 2]) if (left) ids.AddRange([k + q, k + q + 1, m + q, k + q + 1, m + q + 1, m + q]); else ids.AddRange([k + q, m + q, k + q + 1, k + q + 1, m + q, m + q + 1]); }
         }
-        return new([.. v], [.. ids]) { Material = new PbrMaterial(new(.50f, .42f, .30f, 1), 0, .9f) };
+        return new([.. v], [.. ids]) { Material = new PbrMaterial(new(.66f, .575f, .43f, 1), 0, .9f) };
     }
 
     private static Mesh Cover(ShaderMaterial leather)
@@ -115,11 +119,17 @@ internal sealed class Desk
     {
         var v = new List<Vertex>(); var ids = new List<uint>(); const float r = .0037f;
         Vector4 lead = new(.05f, .05f, .055f, 1), cut = new(.56f, .36f, .19f, 1), paint = new(.155f, .030f, .016f, 1), brass = new(.55f, .40f, .16f, 1), rubber = new(.45f, .16f, .13f, 1);
-        (float Z, float R, Vector4 Tone, bool Six)[] rings = [(0, .0001f, lead, false), (.0045f, .0010f, lead, false), (.0045f, .0010f, cut, false), (.0180f, r * .94f, cut, false), (.0185f, r, paint, true), (.128f, r, paint, true), (.128f, r * 1.05f, brass, false), (.139f, r * 1.05f, brass, false), (.139f, r * .95f, rubber, false), (.146f, r * .92f, rubber, false), (.1475f, .0005f, rubber, false)]; const int n = 24;
+        (float Z, float R, Vector4 Tone, bool Six)[] rings =
+        [(0, .0001f, lead, false), (.0045f, .0010f, lead, false), (.0045f, .0010f, cut, false), (.0180f, r * .94f, cut, false), .. Enumerable.Range(0, 46).Select(k => (.0185f + k * .1095f / 45, r, paint, true)), (.128f, r * 1.05f, brass, false), (.139f, r * 1.05f, brass, false), (.139f, r * .95f, rubber, false), (.146f, r * .92f, rubber, false), (.1475f, .0005f, rubber, false)]; const int n = 36;
         for (int k = 0; k < rings.Length; k++) for (int i = 0; i <= n; i++)
         {
             var (z, rad, tone, six) = rings[k]; float a = i / (float)n * Tau, part = (a / (PI / 3)) % 1 - .5f, shape = six ? Cos(PI / 6) / Cos(part * PI / 3) * 1.06f : 1, facet = six ? (Floor(a / (PI / 3) % 6) + .5f) * PI / 3 : a; facet = six ? a + (facet - a) * .8f : a;
-            float slope = k is > 0 and <= 3 ? .24f : 0; if (k == 3 || k == 4) tone = Vector4.Lerp(tone, tone, 1); float scallop = k == 4 ? .0016f * Cos(a * 6) : 0; v.Add(new(new(Cos(a) * rad * shape, Sin(a) * rad * shape + r, z + scallop), Vector3.Normalize(new(Cos(facet), Sin(facet), -slope)), tone, default));
+            float slope = k is > 0 and <= 3 ? .24f : 0; if (tone == paint)
+            {
+                // Paint chips off at the ridges and where teeth have been, and time has made it uneven.
+                float ridge = 1 - Abs(part) * 2, chew = Exp(-Pow((z - .112f) / .013f, 2)); ridge = 1 - ridge; float chip = Sheet.Noise(a * 5.3f + 3, z * 330) * .6f + Sheet.Noise(a * 11, z * 810) * .4f + .10f * ridge + .17f * chew; tone = Vector4.Lerp(paint * (.8f + .4f * Sheet.Noise(a * 3, z * 90)), cut * new Vector4(.72f, .72f, .72f, 1), Math.Clamp((chip - .88f) * 9, 0, 1)); tone.W = 1; rad -= .00035f * chew * Sheet.Noise(a * 5, z * 420);
+            }
+            float scallop = k == 4 ? .0016f * Cos(a * 6) : 0; v.Add(new(new(Cos(a) * rad * shape, Sin(a) * rad * shape + r, z + scallop), Vector3.Normalize(new(Cos(facet), Sin(facet), -slope)), tone, default));
         }
         for (int k = 0; k < rings.Length - 1; k++) for (int i = 0; i < n; i++) { uint a = (uint)(k * (n + 1) + i), b = a + 1, c = a + n + 1, d = c + 1; ids.AddRange([a, b, c, b, d, c]); }
         return new([.. v], [.. ids]) { Material = new PbrMaterial(Vector4.One, 0, .38f) };
@@ -168,7 +178,8 @@ internal sealed class Desk
     /// <param name="wind">How hard the wind pulls at the upper leaves, from 0 to 1.</param>
     private void Put(Scene scene, in Place at, in OpenPages spread, Tip? tip, float wind = 0, float seconds = 0)
     {
-        Instance[] here = [new Instance(at.Matrix, Vector4.One)]; scene.Add(new Mesh(_cover.Vertices, _cover.Indices) { Shading = _leather.With("lies", at.Turn) }, here); scene.Add(_leftStack, here); scene.Add(_rightStack, here);
+        // Shadow maps are far too coarse for a page in the hand. Its own shadows are in its surface.
+        int first = scene.Batches.Count; Instance[] here = [new Instance(at.Matrix, Vector4.One)]; scene.Add(new Mesh(_cover.Vertices, _cover.Indices) { Shading = _leather.With("lies", at.Turn) }, here); scene.Add(_leftStack, here); scene.Add(_rightStack, here);
         if (spread.Turn >= 1 || spread.WasLeft == null)
         {
             var (left, right) = (_leftFace, _rightFace); if (wind > .01f) { Flutter(_leftFlies, _leftFace, wind, seconds, 0); Flutter(_rightFlies, _rightFace, wind, seconds, 7); (left, right) = (_leftFlies, _rightFlies); }
@@ -185,7 +196,28 @@ internal sealed class Desk
         // The pencil lies on the page and points at what is chosen, or beside the book.
         var rest = Matrix4x4.CreateRotationY(-.20f) * Matrix4x4.CreateTranslation(.158f, -.0032f, -.012f);
         if (tip is { } on) { float x = on.At.X / Sheet.Wide, z = (on.At.Y / Sheet.Tall - .5f) * Tall; rest = Matrix4x4.CreateRotationX(on.Hand ? -.07f : -.035f) * Matrix4x4.CreateRotationY(on.Hand ? 1.38f : 1.60f) * Matrix4x4.CreateTranslation(x * Wide, Rise(Math.Clamp(Abs(x), 0, 1)) + (on.Hand ? .0035f : .0015f), z); }
-        if (tip != null || at.Matrix.IsIdentity) scene.Add(_pencil, [new Instance(rest * at.Matrix, Vector4.One)]);
+        if (tip != null || at.Matrix.IsIdentity) scene.Add(_pencil, [new Instance(rest * at.Matrix, new Vector4(at.Tone, at.Tone, at.Tone, 1))]);
+        if (spread.Turn >= 1) { Ribbon(wind, seconds); scene.Add(new Mesh(_ribbon, _ribbonFaces) { Material = new PbrMaterial(new(.30f, .042f, .022f, 1), 0, .72f) }, [new Instance(at.Matrix, new Vector4(at.Tone, at.Tone, at.Tone, 1))]); }
+        if (at.Held) for (int i = first; i < scene.Batches.Count; i++) scene.Batches[i] = scene.Batches[i] with { Passes = RenderPass.Color };
+    }
+
+    // A silk ribbon that marks the page: down the gutter, over the lower edge, and from there it hangs and swings.
+    private const int Links = 40; private readonly Vertex[] _ribbon = new Vertex[(Links + 1) * 4]; private static readonly uint[] _ribbonFaces = Woven();
+    private static uint[] Woven() { var ids = new List<uint>(); for (uint k = 0; k < Links; k++) { uint a = k * 4, b = a + 4; ids.AddRange([a, b, a + 1, a + 1, b, b + 1, a + 2, a + 3, b + 2, a + 3, b + 3, b + 2]); } return [.. ids]; }
+    private void Ribbon(float wind, float seconds)
+    {
+        Span<Vector3> line = stackalloc Vector3[Links + 1]; const float half = Tall / 2, hang = .046f;
+        for (int k = 0; k <= Links; k++)
+        {
+            float t = k / (float)Links, z = -half - .001f + t * (Tall + hang), over = Math.Clamp((z - half + .003f) / hang, 0, 1), x = .0040f + .0011f * Sin(z * 31 + 1) + .0006f * Sin(z * 67), y = Rise(Math.Clamp(x / Wide, 0, 1)) + .0011f;
+            // Over the edge it falls behind the book, and the wind takes it to the side.
+            y -= .050f * over * over * (1 - .5f * wind); x += over * over * (.006f + .034f * wind * (.7f + .5f * Sin(seconds * 6.1f - over * 3) * Sin(seconds * 2.3f)) + .003f * Sin(seconds * 1.3f)); z -= .010f * over * over * wind; line[k] = new(x, y, z);
+        }
+        for (int k = 0; k <= Links; k++)
+        {
+            var way = Vector3.Normalize(line[Math.Min(Links, k + 1)] - line[Math.Max(0, k - 1)]); float over = Math.Clamp((line[k].Z - half) / hang, 0, 1); var side = Vector3.Normalize(new Vector3(1, .08f * (1 - over) + .5f * Sin(seconds * 3.1f + k * .3f) * over * wind, 0)); side = Vector3.Normalize(side - way * Vector3.Dot(side, way)); var up = Vector3.Normalize(Vector3.Cross(way, side));
+            if (up.Y < 0) up = -up; float wide = .0015f; for (int s = 0; s < 2; s++) { var at = line[k] + side * (s == 0 ? -wide : wide); float tone = .75f + .5f * Sheet.Noise(k * .9f, s * 3); if (k == Links && s == 1) at -= way * .004f; _ribbon[k * 4 + s] = new(at, up, new(tone, tone, tone, 1), default); _ribbon[k * 4 + 2 + s] = new(at - up * .00025f, -up, new(tone, tone, tone, 1), default); }
+        }
     }
 
     // The outer half of a page lifts and shivers. Close to the spine and where a thumb lies on it, it keeps still.
