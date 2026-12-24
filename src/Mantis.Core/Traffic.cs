@@ -42,7 +42,7 @@ public readonly record struct TrafficVehicle(Vector3 Position, Vector3 Forward, 
 /// signals, take turns at junctions and stop for people. A vehicle enters a junction only when the turn is free and there
 /// is room behind it. Vehicles are processed in the order they were added, so the same calls give the same traffic.
 /// </summary>
-public sealed class Traffic
+public sealed partial class Traffic
 {
     /// <summary>The strongest braking, in units per second squared.</summary>
     public const float HardBraking = 8;

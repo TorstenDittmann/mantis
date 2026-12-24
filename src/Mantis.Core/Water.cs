@@ -266,10 +266,5 @@ public sealed class Water
     }
 
     /// <summary>FNV-1a over everything that <see cref="Save"/> holds.</summary>
-    public ulong Digest()
-    {
-        ulong hash = 14695981039346656037;
-        foreach (byte b in Save()) hash = (hash ^ b) * 1099511628211;
-        return hash;
-    }
+    public ulong Digest() => Fnv.Of(Save());
 }

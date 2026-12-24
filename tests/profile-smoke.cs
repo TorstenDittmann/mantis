@@ -118,7 +118,12 @@ async Task NativePlayer(string work)
     Check.Json("""{"count": 2, "enabled": true, "recovered": false, "saved": false}""", await Play());
     File.WriteAllText(primary, "damaged");
     Check.Json("""{"count": 2, "enabled": true, "recovered": true, "saved": true}""", await Play("space"));
+    // Without a readable copy the game starts over, and the damaged files stay beside the new ones.
     string[] pair = [primary, primary + ".bak"];
+    foreach (string copy in pair) File.WriteAllText(copy, "damaged");
+    Check.Json("""{"count": 1, "enabled": true, "recovered": false, "saved": true}""", await Play("space"));
+    Check.That(pair.All(copy => File.ReadAllText(copy + ".damaged") == "damaged"));
+    Check.Json("""{"count": 2, "enabled": true, "recovered": false, "saved": true}""", await Play("space"));
     var before = pair.Select(File.ReadAllBytes).ToList();
     Check.Json(Detached, await Play("p"));
     Check.That(pair.Select(File.ReadAllBytes).Zip(before).All(p => p.First.SequenceEqual(p.Second)));
@@ -173,6 +178,10 @@ async Task BrowserPlayer(string folder)
     Check.Json("""{"count": 2, "enabled": true, "recovered": false, "saved": false}""", await Start());
     await page.EvaluateAsync("localStorage.setItem('mantis.profile.profile-probe', 'damaged!')");
     Check.Json("""{"count": 1, "enabled": true, "recovered": true, "saved": false}""", await Start());
+    await Save(2);
+    await page.EvaluateAsync("for (const end of ['', '.bak']) localStorage.setItem('mantis.profile.profile-probe' + end, 'damaged!')");
+    Check.Json("""{"count": 0, "enabled": true, "recovered": false, "saved": false}""", await Start());
+    await Save(1);
     await Save(2);
     var stored = await page.EvaluateAsync<string>("JSON.stringify(localStorage)");
     await page.Locator("#switch").ClickAsync();

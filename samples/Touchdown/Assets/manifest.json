@@ -1,0 +1,85 @@
+{
+  "surfaces": {
+    "air": "Prepared/ea5eae7596cafc3e1b0d0857ef255e2a191394963cfca1b45718d43984355e19.surface",
+    "arc": "Prepared/adfe54afee67598769eebffc2ed9fd4bd3f1e6c91b754a78eda7ee67f6674fa2.surface",
+    "bead": "Prepared/aa1cd35dfe1cc45c33d699bccf93206931a2141ec29befc1fc51e0ca4911f5df.surface",
+    "clear": "Prepared/2017024430f53aac9d16ed1151b26d11f8cb571bcdb9fb6f1ef683ca44787f10.surface",
+    "flood": "Prepared/c150c7b54bc3e3093df66518cba32724f1708612bfdec004ae50b7845d34d20c.surface",
+    "lamp": "Prepared/f1faf14e3ad55067c5cb32764f703bb2c4fbdcee38ee4173ce763fa7c9502d3d.surface",
+    "land": "Prepared/2132ebd7589413ea8b4ab6942e75826c8880192fedb37cf27ca5834be38e0e89.surface",
+    "leaf": "Prepared/d01a1737953ff9a5aecc4b5331ee6586e2c27e32c77de4e4975d04af4330e49d.surface",
+    "pane": "Prepared/e8e4a445ced11b6fb745d184fdf0c842500ab5e3129c128f83051b85524363cc.surface",
+    "prop": "Prepared/388cb22ff0fc7aae828e42d04ddbaaa141202b354822b27c90d767ddc9c905c5.surface",
+    "puff": "Prepared/f0b95cfd201f16fbebf4e13da3f9e5f7858f0c12b0839fb9c75ce9e440d48ee5.surface",
+    "rain": "Prepared/c455d9b763bebdaddd2c5b682fda7fd40acc2b45ca25399e01fe6cd3fd136345.surface",
+    "scrap": "Prepared/7dbb9e32d45bf53dbf1dda2acad3b8bc12c23cef60fae072d39fbe96728525d8.surface",
+    "sheet": "Prepared/48cfd0f2b15eae8ce70d2bc4543045584d298b4d4035a2e3a7dc57b7168520fa.surface",
+    "sign": "Prepared/3e50b0c08b3448f27e459442677777c0ff73c7ef5877b284e44fd1d0dab5228e.surface",
+    "sky": "Prepared/e02e09e9747b831a22a0d7c2a0ca6465817351d1d7be6e8a6f41f6f97b23580e.surface",
+    "solid": "Prepared/64794791d1f5f650333a792a7f41221dc42abedb39bd3c56243c9fd8d16abd24.surface",
+    "spark": "Prepared/82feca74f018028d6d1406744736a71c63b1bb64188bdc4eeae2555e4ac477f9.surface"
+  },
+  "globals": {
+    "vortex": [
+      0,
+      -700,
+      60,
+      -40
+    ],
+    "storm": [
+      110,
+      260,
+      78,
+      520
+    ],
+    "windclock": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "dust": [
+      62,
+      1,
+      0,
+      0
+    ],
+    "sunward": [
+      -0.7,
+      0.35,
+      -0.6,
+      1
+    ],
+    "suncolor": [
+      0.52,
+      0.5,
+      0.46,
+      0
+    ],
+    "hazecolor": [
+      0.3,
+      0.345,
+      0.37,
+      0.00035
+    ],
+    "dustcolor": [
+      0.34,
+      0.25,
+      0.18,
+      0
+    ],
+    "bolt": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "soaked": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "grunge": "2d"
+  }
+}

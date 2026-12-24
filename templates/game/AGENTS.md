@@ -4,7 +4,7 @@ Use the same Mantis version as the project owner. Run `mantis --version` and `ma
 
 ## Prove a gameplay change on a CPU
 
-1. Read `Game.cs` for simulation, inputs and replay. Read `Harbor.cs` for visuals. Keep logic at 60 ticks per second, independent of rendering and elapsed wall time.
+1. Read `Game.cs` for simulation, inputs and replay. Read `Harbor.cs` for visuals. Keep logic at 60 ticks per second, independent of rendering and elapsed wall time. For values that a tick keeps, use `PortableMath.Lerp` and `PortableMath.Transform` instead of `float.Lerp`, `Vector3.Lerp` and `Vector3.Transform` with a matrix, and avoid `MathF.Sin`, `Cos` and `Atan2`, because their last bits differ between the desktop and the browser.
 2. Use the configured MCP server or launch `mantis mcp --project .` through the client's stdio configuration. Use `doctor` and `check` with empty arguments. Keep the server running while editing files with your workspace tools.
 3. Call `run` with `{"seed":17,"verify":true,"expectComplete":true}`. Save the returned run ID. Call `inspect` with the run ID, an object ID and a tick. The unmodified starter finishes at tick 210.
 4. Edit the source. Rebuild with `run` using the same inputs. Omit `noBuild` after edits. A compiler error leaves the earlier run available. Fix the reported line and retry.

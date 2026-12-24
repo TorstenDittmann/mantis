@@ -5,7 +5,7 @@ namespace Mantis.Platform.Windows;
 /// <summary>
 /// Shared-mode WASAPI on the default render endpoint, event driven, with the engine converting the float stream
 /// to the mix format (AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM). COM interfaces are called through their vtables.
-/// Playback stops silently if the device is removed; the next AudioDevice.Open picks the new default.
+/// The output reports itself lost when its device is removed or another one becomes the default, and AudioDevice opens the new one.
 /// </summary>
 internal sealed unsafe partial class WasapiOutput : AudioOutput
 {
@@ -27,24 +27,27 @@ internal sealed unsafe partial class WasapiOutput : AudioOutput
 
     [LibraryImport("ole32.dll")] private static partial int CoInitializeEx(nint reserved, uint model);
     [LibraryImport("ole32.dll")] private static partial void CoUninitialize();
+    [LibraryImport("ole32.dll")] private static partial void CoTaskMemFree(nint memory);
     [LibraryImport("ole32.dll")] private static partial int CoCreateInstance(Guid* clsid, nint outer, uint context, Guid* iid, nint* instance);
     [LibraryImport("kernel32.dll")] private static partial nint CreateEventW(nint attributes, int manualReset, int initialState, nint name);
     [LibraryImport("kernel32.dll")] private static partial uint WaitForSingleObject(nint handle, uint milliseconds);
     [LibraryImport("kernel32.dll")] private static partial int CloseHandle(nint handle);
 
+    private readonly Action _lost;
     private readonly Thread _thread;
     private readonly ManualResetEventSlim _ready = new();
     private volatile bool _stopping;
-    private bool _started;
+    private bool _started, _gone;
 
-    private WasapiOutput(int sampleRate, int channels, AudioMixer mixer) : base(sampleRate, channels, mixer)
+    private WasapiOutput(int sampleRate, int channels, AudioMixer mixer, Action lost) : base(sampleRate, channels, mixer)
     {
+        _lost = lost;
         _thread = new Thread(Run) { IsBackground = true, Name = "Mantis WASAPI", Priority = ThreadPriority.Highest };
     }
 
-    public static WasapiOutput? Create(int sampleRate, int channels, AudioMixer mixer)
+    public static WasapiOutput? Create(int sampleRate, int channels, AudioMixer mixer, Action lost)
     {
-        var output = new WasapiOutput(sampleRate, channels, mixer);
+        var output = new WasapiOutput(sampleRate, channels, mixer, lost);
         output._thread.Start();
         output._ready.Wait();
         if (output._started) return output;
@@ -99,10 +102,18 @@ internal sealed unsafe partial class WasapiOutput : AudioOutput
             if (!Feed(feed) || ((delegate* unmanaged[Stdcall]<nint, int>)Method(client, 10))(client) < 0) return;
             _started = true;
             _ready.Set();
+            string? name = IdOf(device);
+            long check = Environment.TickCount64 + 1000;
             while (!_stopping)
             {
                 WaitForSingleObject(wake, 200);
-                if (!_stopping && !Feed(feed)) break; // AUDCLNT_E_DEVICE_INVALIDATED and other fatal errors
+                if (_stopping) break;
+                // AUDCLNT_E_DEVICE_INVALIDATED and other fatal errors
+                if (_gone = !Feed(feed)) break;
+                // A stream stays on its device when the player picks another one or plugs in headphones.
+                if (Environment.TickCount64 < check) continue;
+                check = Environment.TickCount64 + 1000;
+                if (_gone = DefaultId(enumerator) is { } current && name != null && current != name) break;
             }
             ((delegate* unmanaged[Stdcall]<nint, int>)Method(client, 11))(client);
         }
@@ -116,6 +127,26 @@ internal sealed unsafe partial class WasapiOutput : AudioOutput
             if (com) CoUninitialize();
             _ready.Set();
         }
+        if (_gone) _lost();
+    }
+
+    // IMMDevice::GetId
+    private static string? IdOf(nint device)
+    {
+        nint text;
+        if (((delegate* unmanaged[Stdcall]<nint, nint*, int>)Method(device, 5))(device, &text) < 0) return null;
+        string? id = Marshal.PtrToStringUni(text);
+        CoTaskMemFree(text);
+        return id;
+    }
+
+    private static string? DefaultId(nint enumerator)
+    {
+        nint device;
+        if (((delegate* unmanaged[Stdcall]<nint, int, int, nint*, int>)Method(enumerator, 4))(enumerator, 0, 0, &device) < 0) return null;
+        string? id = IdOf(device);
+        Release(device);
+        return id;
     }
 
     private struct Feeder

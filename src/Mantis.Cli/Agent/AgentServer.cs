@@ -8,21 +8,19 @@ internal static class AgentServer
 {
     private const string CurrentVersion = "2025-11-25";
 
-    public static int Serve(TextReader input, TextWriter output, TextWriter error) =>
-        Serve(input, output, error, Directory.GetCurrentDirectory());
-
-    internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace, bool project = false)
+    internal static int Serve(TextReader input, TextWriter output, TextWriter error, string workspace)
     {
-        var tools = new AgentTools(Path.GetFullPath(workspace), project);
+        var tools = new AgentTools(Path.GetFullPath(workspace));
         string? version = null;
         var writeLock = new object();
-        using var inbox = project ? new ProjectInbox() : null;
+        using var inbox = new ProjectInbox();
         while (input.ReadLine() is { } line)
         {
             try
             {
                 var request = JsonNode.Parse(line, documentOptions: new() { AllowDuplicateProperties = false });
-                if (inbox == null) Dispatch(request, default);
+                // A client asks for a sign of life while a tool runs, which can take minutes. Answer at once.
+                if (request is JsonObject { } message && Text(message["method"]) == "ping") Dispatch(request, default);
                 else inbox.Submit(request, Dispatch, WriteError);
             }
             // Escaped strings are decoded lazily. An invalid surrogate can fail

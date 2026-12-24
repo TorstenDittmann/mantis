@@ -164,6 +164,7 @@ public partial class GpuHost
             Triangles += pane.Triangles;
             CulledInstances += pane.CulledInstances;
             UploadedBytes += pane.UploadedBytes;
+            SplatsDrawn += pane.SplatsDrawn;
             for (int i = 0; i < _stats.Length; i++)
                 _stats[i] = new(_stats[i].DrawCalls + pane._stats[i].DrawCalls, _stats[i].Triangles + pane._stats[i].Triangles);
         }

@@ -2,7 +2,7 @@
 // including a checksum over each stone and bond. Then draw the hall before the collapse, as a ruin, streamed out and
 // streamed in again. Sunlight must reach the floor once the roof is gone, and the ruin must look the same after the return.
 // Usage: dotnet run tests/keystone-smoke.cs [-- --out DIR]
-// CI motion: Collapse Keystone in WebAssembly and stream the ruin out and back
+// CI motion (Keystone): Collapse Keystone in WebAssembly and stream the ruin out and back
 #:project Support/Mantis.TestSupport.csproj
 #:property PublishAot=false
 using System.Text.Json.Nodes;

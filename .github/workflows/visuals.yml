@@ -16,15 +16,36 @@ permissions:
 # DOTNET_ROOT a runner image may set, so mise never writes into a system directory.
 env:
   MISE_DOTNET_ROOT: ${{ github.workspace }}/../.mise-dotnet
+  # The checkout of a pull request is its merge with main, so the first parent is main. release.yml rehearses everything.
+  SINCE: ${{ github.event_name == 'pull_request' && github.workflow != 'Release' && '--since HEAD^1' || '' }}
 
-# A newer commit on the same PR cancels the older run. Runs on main and tagged
-# releases are never cancelled. The literal prefix keeps the
-# two workflows apart when release.yml calls both in one run.
+# A newer commit on the same PR cancels the older run. Main runs one commit at a time: a run that
+# has started always finishes, and only the newest merge waits behind it. Tagged releases are never cancelled.
+# The literal prefix keeps the two workflows apart when release.yml calls both in one run.
 concurrency:
-  group: visuals-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  group: visuals-${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref == 'refs/heads/main' && github.event_name == 'push' && 'main push' || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A pull request runs only what its files can affect. Everything runs on main and for a release.
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      software-rendering: ${{ steps.plan.outputs.software-rendering }}
+      sculta: ${{ steps.plan.outputs.sculta }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: dotnet
+      - name: Choose the jobs
+        id: plan
+        run: dotnet run tests/ci.cs -- --plan $SINCE
+
   software-rendering:
     # Every render check also runs its browser half since the WebGPU move, and one runner took
     # about 40 minutes for all of them. Ten shards run side by side;
@@ -32,26 +53,31 @@ jobs:
     # The same shard can take half as long again on a slower runner. Rebalance with the times in the summary of a
     # recent run when a shard grows past about 12 minutes.
     name: software-rendering (${{ matrix.shard }})
+    needs: plan
+    if: needs.plan.outputs.shards != '[]'
     runs-on: ubuntu-26.04
     # Shards take 6 to 15 minutes. On a bad day the Ubuntu mirror adds up to 18 for the packages.
     timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
+        # tests/ci.cs lists the shards and chooses those that a pull request needs.
         # input: native frames, MCP sequences, command replay, input devices, menus, windows and profiles.
         # export: cross-platform export, world budgets, the standalone desktop player and route regression checks.
-        # web: browser hosts, recorded-run takeover, asset packs, looping sounds and detached bundles.
-        # motion: WebAssembly physics, wall impacts, fire and smoke, poses, skinning and animation.
-        # geometry: eviction, terrain, impostors, residency, visibility, mesh memory and the render graph.
+        # web: browser hosts, recorded-run takeover, asset packs, looping sounds, detached bundles, mesh memory and streamed detail.
+        # motion: WebAssembly physics, wall impacts, fire and smoke, poses, skinning, animation, hair and cloth.
+        # geometry: eviction, terrain, scans, clusters, residency, the Wilderness, the render graph and splats.
         # materials: PBR, prepared surface, vertex, unlit, input, screen and resolve functions, particles,
         #   hot reload, samplers, glass, decals and soft edges.
-        # post: HDR, bloom, TAA, reflections, grading, fonts and dynamic resolution.
-        # scenes: the routes of The Courtyard, After the Rain and Gaslight, a forest, debug passes and audits.
+        # post: HDR, bloom, TAA, reflections, grading, fonts, dynamic resolution and live light that changes.
+        # scenes: the routes of The Courtyard, After the Rain and Gaslight, a forest, impostors, visibility, debug passes and audits.
         # lighting: the pipeline cache, local and clustered lights, the shadow pool and IBL.
         # weather: fog, boxes of dust, rain, snow, day and night, rivers and sea, sun shadows, baked light and shader stalls.
-        shard: [input, export, web, motion, geometry, materials, post, scenes, lighting, weather]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: jdx/mise-action@v5
         with:
           install_args: dotnet rust cargo:naga-cli
@@ -72,44 +98,30 @@ jobs:
       - name: Install Weston for the Wayland window check
         if: matrix.shard == 'input'
         run: sudo apt-get install -y weston
-      - name: Install Pillow for the JPEG textures of the photo scan
+      - name: Install Pillow and numpy for the photo scan
         if: matrix.shard == 'geometry'
         run: |
-          sudo apt-get install -y python3-pil
-          python3 -I -c "import PIL"
+          sudo apt-get install -y python3-pil python3-numpy
+          python3 -I -c "import PIL, numpy"
+      # The steps after the build do not need each other, so all of them run and one run shows every failure.
       - run: dotnet build -c Release
+        id: build
       # Every check names its shard in a "// CI" comment at the top of its own file. Do not add a step for a new check here.
       - name: Run the checks of this shard
-        run: dotnet run tests/ci.cs -- ${{ matrix.shard }}
+        run: dotnet run tests/ci.cs -- ${{ matrix.shard }} $SINCE
+      - name: Compile the engine's shaders and compare them with the committed ones
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'materials' && needs.plan.outputs.software-rendering == 'true' }}
+        run: |
+          sh src/Mantis.Graphics/Shaders/compile.sh
+          git diff --exit-code -- src/Mantis.Graphics/Shaders
       - name: Exercise world traversal and repeated edits within the software budgets
-        if: matrix.shard == 'export'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         env:
           LP_NUM_THREADS: '2'
           DOTNET_PROCESSOR_COUNT: '2'
         run: |
           dotnet build benchmarks/Mantis.WorldBench -c Release
           dotnet benchmarks/Mantis.WorldBench/bin/Release/net11.0/Mantis.WorldBench.dll --smoke
-      - name: Prepare Oathbreaker, verify its replay and check that it moves smoothly between ticks and starts in any order
-        if: matrix.shard == 'motion'
-        run: |
-          dotnet run samples/Oathbreaker/Art/recipes.cs
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Oathbreaker
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll run --project samples/Oathbreaker --verify
-          dotnet run tests/smooth-motion-smoke.cs -- Oathbreaker
-          dotnet run -c Release samples/Oathbreaker/Art/starts.cs
-      - name: Play Oathbreaker from its title to both endings with a player's buttons, and go on from every place that it saves
-        if: matrix.shard == 'motion'
-        run: |
-          dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- down-brisk
-          dotnet run -c Release samples/Oathbreaker/Art/story/walk.cs -- up-brisk .95 3
-      - name: Prepare Hush, play its recorded night, check its rules, and check that it moves smoothly between ticks and starts in any order
-        if: matrix.shard == 'motion'
-        run: |
-          dotnet run samples/Hush/Art/forge.cs -- samples/Hush/Art
-          dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll prepare --project samples/Hush
-          dotnet run tests/hush-smoke.cs -- --headless
-          dotnet run tests/smooth-motion-smoke.cs -- Hush
-          dotnet run -c Release samples/Hush/Art/starts.cs
       - name: Keep the route records and comparisons
         if: always() && matrix.shard == 'export'
         uses: actions/upload-artifact@v7
@@ -120,7 +132,7 @@ jobs:
             artifacts/route-check/comparisons
           if-no-files-found: ignore
       - name: Check the self-contained desktop player
-        if: matrix.shard == 'export'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet src/Mantis.Cli/bin/Release/net11.0/mantis.dll export desktop --project samples/Breakwater --out artifacts/standalone-desktop
           artifacts/standalone-desktop/Desktop capture --tick 121 --out artifacts/native-frame.png
@@ -130,7 +142,7 @@ jobs:
           test -s artifacts/standalone-desktop/licenses/wgpu-native-third-party.txt
           test -s artifacts/standalone-desktop/licenses/brotli.txt
       - name: Compare two captures from the standalone player on software Vulkan
-        if: matrix.shard == 'export'
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.shard == 'export' && needs.plan.outputs.software-rendering == 'true' }}
         run: |
           dotnet run tests/hardware-reference.cs
           dotnet run tests/route-check.cs
@@ -144,6 +156,8 @@ jobs:
             --diagnostic 0 0 0 0 --out artifacts/ref-diff
 
   sculta:
+    needs: plan
+    if: needs.plan.outputs.sculta == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:

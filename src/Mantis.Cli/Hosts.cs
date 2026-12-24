@@ -1,137 +1,11 @@
 using System.Diagnostics;
-using System.Globalization;
 using System.Text.Json;
-using Mantis.Core;
-using Mantis.Desktop;
-using Mantis.LockedGate;
 
 namespace Mantis.Cli;
 
-/// <summary>Development hosts are built on demand. Plain runs and trace inspection have no GPU or WASM dependencies.</summary>
+/// <summary>Publishes games and starts the .NET SDK. Hosts are built on demand, so runs and trace inspection need no GPU or WASM tools.</summary>
 internal static class Hosts
 {
-    public static int Execute(string[] args, TextWriter output, TextWriter? error = null)
-    {
-        if (args[0] == "export")
-        {
-            bool? aot = AotOption(ref args);
-            if (args is not ["export", "web", "--out", var destination])
-                throw new ArgumentException("Expected export web --out DIR [--aot|--no-aot].");
-            return Export("web", destination, output, Project("Mantis.Web"), aot: aot, error: error);
-        }
-
-        var request = Parse(args, out var trace);
-        string project = Project("Mantis.Desktop");
-        Dotnet(["build", project, "-c", "Release", "--nologo", "-v:q"]);
-        string dll = Path.Combine(project, "bin", "Release", GameProject.Framework, "Mantis.Desktop.dll");
-        string result = Dotnet([dll, "--request"], JsonSerializer.Serialize(request));
-
-        if (request.Png is not null)
-        {
-            using var data = JsonDocument.Parse(result);
-            var root = data.RootElement;
-            var receipt = new
-            {
-                scenario = request.Scene,
-                path = request.Png,
-                request.View,
-                request.Yaw,
-                request.Width,
-                request.Height,
-                request.Delay,
-                tick = root.GetProperty("tick").GetInt32(),
-                state = root.GetProperty("state").Deserialize<GateState?>(),
-                driver = root.GetProperty("driver").GetString(),
-                rendererBuild = root.GetProperty("rendererBuild").GetString(),
-                build = trace?.Build ?? Headless.Build,
-                trace?.RunId,
-                breach = root.GetProperty("breach")
-            };
-            result = JsonSerializer.Serialize(receipt, Command.Json);
-            using var sidecar = new StreamWriter(new FileStream(request.Png + ".json", FileMode.CreateNew));
-            sidecar.WriteLine(result);
-        }
-        output.WriteLine(result.Trim());
-        return 0;
-    }
-
-    internal static HostRequest Parse(string[] args, out RunResult? trace)
-    {
-        string mode = args[0];
-        bool hasScene = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal);
-        string scene = hasScene ? args[1] : Headless.Scenario;
-        if (scene is not ("locked-gate" or "breach" or "tiles") || scene == "tiles" && mode != "benchmark")
-            throw new ArgumentException("Expected locked-gate or breach, or tiles for benchmarking.");
-
-        var options = new Dictionary<string, string>();
-        for (int i = hasScene ? 2 : 1; i < args.Length; i++)
-        {
-            var key = args[i];
-            string value = key == "--breached" ? "true"
-                : ++i < args.Length && !args[i].StartsWith("--", StringComparison.Ordinal) ? args[i]
-                : throw new ArgumentException($"Expected a value for {key}.");
-            if (!options.TryAdd(key, value))
-                throw new ArgumentException($"Repeated option '{key}'.");
-        }
-
-        string? Take(string key) => options.Remove(key, out var value) ? value : null;
-        int Number(string key, int fallback, int min, int max)
-        {
-            if (Take(key) is not string value) return fallback;
-            if (int.TryParse(value, out int n) && n >= min && n <= max) return n;
-            throw new ArgumentException($"{key} expects an integer from {min} to {max}.");
-        }
-
-        string view = Take("--view") ?? "3d";
-        if (view is not ("2d" or "3d") || scene == "breach" && view != "3d")
-            throw new ArgumentException("Expected 2d or 3d. Breach supports 3d only.");
-        float yaw = 0;
-        if (Take("--yaw") is { } angle &&
-            (!float.TryParse(angle, CultureInfo.InvariantCulture, out yaw) || !float.IsFinite(yaw)))
-            throw new ArgumentException("--yaw expects a finite angle in radians.");
-
-        string? png = null;
-        if (mode == "capture")
-        {
-            png = Path.GetFullPath(Take("--out") ?? throw new ArgumentException("Expected --out FILE.png."));
-            if (!png.EndsWith(".png", StringComparison.OrdinalIgnoreCase) || File.Exists(png) || File.Exists(png + ".json"))
-                throw new ArgumentException("Choose a new PNG path for --out.");
-        }
-
-        trace = null;
-        string? traceFile = null;
-        ScheduledInput<GateInput>[]? inputs = null;
-        int tick = 0, delay = GateGame.DefaultDelay;
-        if (scene == Headless.Scenario)
-        {
-            if (Take("--from") is { } path)
-            {
-                trace = Command.ReadRun(path);
-                delay = trace.Delay;
-                traceFile = Path.GetFullPath(path);
-            }
-            else
-            {
-                delay = Number("--delay", delay, 1, 1_000_000);
-                if (Take("--replay") is { } replay)
-                    inputs = Command.ReadReplay(replay).Inputs.ToArray();
-            }
-            tick = Number("--tick", mode == "capture" ? trace?.Tick ?? 0 : 0, 0, trace?.Tick ?? Headless.MaxTick);
-        }
-
-        int actors = scene == "tiles" ? Number("--actors", 100, 100, 1000) : 100;
-        if (actors is not (100 or 1000)) throw new ArgumentException("Expected 100 or 1000 actors.");
-        var request = new HostRequest(mode, scene, view,
-            Number("--width", 1280, 320, 4096), Number("--height", 720, 180, 4096), tick, delay,
-            scene == "breach" ? Number("--scale", 1, 1, 8) : 1,
-            scene == "breach" && mode != "benchmark" && Take("--breached") != null, yaw,
-            mode == "benchmark" ? Number("--frames", 120, 3, 36000) : 0, actors,
-            png, inputs, trace?.Frames![tick].State, traceFile);
-        if (options.Count != 0)
-            throw new ArgumentException($"Unsupported option '{options.First().Key}' for {mode} {scene}.");
-        return request;
-    }
-
     /// <summary>
     /// Remove a trailing --aot or --no-aot from a web export. Null keeps the default: compile ahead of time
     /// when the wasm-tools workload is installed and interpret IL otherwise.
@@ -220,14 +94,6 @@ internal static class Hosts
     // NETSDK1147 names the workloads a project needs. Only a missing wasm-tools workload falls back.
     internal static bool MissingWasmTools(string log) =>
         log.Contains("NETSDK1147", StringComparison.Ordinal) && log.Contains("wasm-tools", StringComparison.Ordinal);
-
-    private static string Project(string name)
-    {
-        var path = Path.GetFullPath(Path.Combine("src", name));
-        if (!File.Exists(Path.Combine(path, name + ".csproj")) || !File.Exists("Mantis.slnx"))
-            throw new ArgumentException($"Run this command from the Mantis source root with the .NET 11 SDK ({name}).");
-        return path;
-    }
 
     internal static string Dotnet(string[] args, string? input = null, CancellationToken token = default)
     {

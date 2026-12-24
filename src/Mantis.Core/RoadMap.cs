@@ -278,6 +278,45 @@ public sealed class RoadMap
     private RoadLane Lane(int id, string name) => id >= 0 && id < _lanes.Count ? _lanes[id] : throw new ArgumentOutOfRangeException(name);
     private static float Speed(float limit) => limit > 0 && float.IsFinite(limit) ? limit : throw new ArgumentOutOfRangeException(nameof(limit));
 
+    /// <summary>A hash of the lanes, crossings and signals, which tells whether a save belongs to this map.</summary>
+    internal ulong Content => _content ??= Hash();
+    private ulong? _content;
+
+    private ulong Hash()
+    {
+        var hash = new Fnv();
+        hash.Add(Clearance);
+        foreach (var lane in _lanes)
+        {
+            foreach (var point in lane.Points) Point(ref hash, point);
+            hash.Add(lane.SpeedLimit);
+            hash.Add(lane.Weight);
+            foreach (int value in (ReadOnlySpan<int>)[lane.Id, lane.From, lane.To, lane.Priority]) hash.Add((uint)value);
+            Signal(ref hash, lane.Signal);
+        }
+        foreach (var crossing in _crossings)
+        {
+            Point(ref hash, crossing.From);
+            Point(ref hash, crossing.To);
+            hash.Add(crossing.Width);
+            Signal(ref hash, crossing.Signal);
+        }
+        return hash.Value;
+
+        static void Point(ref Fnv hash, Vector3 p)
+        {
+            hash.Add(p.X);
+            hash.Add(p.Y);
+            hash.Add(p.Z);
+        }
+
+        static void Signal(ref Fnv hash, RoadSignal? signal)
+        {
+            var s = signal.GetValueOrDefault();
+            foreach (int value in (ReadOnlySpan<int>)[s.Cycle, s.Start, s.Green, s.Amber]) hash.Add((uint)value);
+        }
+    }
+
     internal void Close()
     {
         if (_closed) return;

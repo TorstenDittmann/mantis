@@ -40,4 +40,29 @@ public static class Command
         }
         return (process.ExitCode, output.Result, error.Result);
     }
+
+    /// <summary>
+    /// Run one command line from the repository root and let it write straight to this program's output, so a command that
+    /// hangs still shows how far it came. Returns its exit code.
+    /// </summary>
+    public static int Live(params string[] line)
+    {
+        Console.Out.Flush();
+        var start = new ProcessStartInfo(line[0], line[1..]) { WorkingDirectory = Repo.Root };
+        foreach (var name in new[] { "MSBuildExtensionsPath", "MSBuildSDKsPath", "MSBUILD_EXE_PATH", "MSBuildLoadMicrosoftTargetsReadOnly" })
+            start.Environment.Remove(name);
+        using var process = Process.Start(start)!;
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+
+    /// <summary>Run command lines one after another with <see cref="Live"/>, split at spaces, and stop at the first that fails.</summary>
+    public static void Steps(params string[] lines)
+    {
+        foreach (var line in lines)
+        {
+            Console.WriteLine($"> {line}");
+            Check.That(Live(line.Split(' ')) == 0, line);
+        }
+    }
 }

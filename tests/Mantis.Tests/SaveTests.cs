@@ -180,4 +180,125 @@ public sealed class SaveTests
         }
         finally { folder.Delete(recursive: true); }
     }
+
+    [Fact]
+    public void AProfileWithoutAReadableCopyStartsEmptyAndKeepsTheDamagedFiles()
+    {
+        var folder = Directory.CreateTempSubdirectory("mantis-saves-");
+        try
+        {
+            // A power cut during the first save can leave a file of zeros and no backup.
+            string path = Path.Combine(folder.FullName, "mantis-hero.sav");
+            File.WriteAllBytes(path, new byte[200]);
+            GameProfile Start()
+            {
+                var profile = new GameProfile("hero", 1);
+                profile.OpenFiles(folder.FullName);
+                return profile;
+            }
+            var game = Start();
+            Assert.True(game.Damaged);
+            Assert.Null(game.Current);
+            Assert.True(game.Save(Profile(1)));
+            Assert.Equal(new byte[200], File.ReadAllBytes(path + ".damaged"));
+            Assert.Equal((false, 1), (Start().Damaged, (int)Start().Current!.Data["score"]!));
+
+            Start().Save(Profile(2));
+            File.WriteAllBytes(path, [1]);
+            File.WriteAllBytes(path + ".bak", [2]);
+            Assert.True(Start().Damaged);
+            Assert.Equal([1, 2], [.. File.ReadAllBytes(path + ".damaged"), .. File.ReadAllBytes(path + ".bak.damaged")]);
+            Assert.Null(Start().Current);
+
+            // A save of a newer version is not damaged. It stays, and an older game does not start over it.
+            new SaveStore(2, new Dictionary<int, Func<JsonObject, JsonObject>> { [1] = d => d }, folder.FullName).Save("hero", Profile(3));
+            byte[] newer = File.ReadAllBytes(path);
+            Assert.Throws<NotSupportedException>(() => Start());
+            Assert.Equal(newer, File.ReadAllBytes(path));
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    [Fact]
+    public void ABrowserProfileWithoutAReadableCopyStartsEmpty()
+    {
+        var storage = new Dictionary<string, string> { ["mantis.profile.hero"] = "damaged!", ["mantis.profile.hero.bak"] = "AAAA" };
+        var game = Browser(storage);
+        Assert.True(game.Damaged);
+        Assert.Null(game.Current);
+        Assert.Equal("damaged!", storage["mantis.profile.hero"]);
+        game.Save(Profile(1));
+        game.Save(Profile(2));
+        var next = Browser(storage);
+        Assert.Equal((false, 2), (next.Damaged, (int)next.Current!.Data["score"]!));
+        storage["mantis.profile.hero"] = "damaged!";
+        Assert.Equal(1, (int)Browser(storage).Current!.Data["score"]!);
+    }
+
+    [Fact]
+    public void ALargeProfileFitsIntoABrowser()
+    {
+        // About five million characters are all a site may store. Two plain copies of this take more.
+        var storage = new Dictionary<string, string>();
+        var cells = new JsonArray();
+        var random = new Random(4);
+        for (int i = 0; i < 90_000; i++) cells.Add(new JsonObject { ["x"] = random.Next(500), ["kind"] = "wall" });
+        var game = Browser(storage);
+        game.Save(new() { ["cells"] = cells, ["score"] = 1 });
+        game.Save(new() { ["cells"] = cells.DeepClone(), ["score"] = 2 });
+        Assert.InRange(storage.Sum(pair => pair.Key.Length + pair.Value.Length), 1, 2_000_000);
+        Assert.Equal(90_000, Browser(storage).Current!.Data["cells"]!.AsArray().Count);
+        // One lost character is noticed, as in a small profile.
+        string whole = storage["mantis.profile.hero"];
+        storage["mantis.profile.hero"] = whole[..^40];
+        var older = Browser(storage).Current!;
+        Assert.Equal((true, 1), (older.Recovered, (int)older.Data["score"]!));
+    }
+
+    [Fact]
+    public void ABackgroundSaveNeverWaitsForTheDiskAndTheNewestOneWins()
+    {
+        var folder = Directory.CreateTempSubdirectory("mantis-saves-");
+        try
+        {
+            var game = new GameProfile("hero", 1);
+            Assert.False(game.SaveInBackground(Profile(1)));
+            game.OpenFiles(folder.FullName);
+            string path = Path.Combine(folder.FullName, "mantis-hero.sav");
+            var data = Profile(1);
+            for (int i = 1; i <= 50; i++)
+            {
+                data["score"] = i;
+                Assert.True(game.SaveInBackground(data));
+            }
+            data["score"] = 99; // The game goes on with its own object.
+            Assert.Equal(50, (int)game.Current!.Data["score"]!);
+            // A save in the foreground comes after those that still wait.
+            Assert.True(game.Save(Profile(51)));
+            Assert.Equal(51, Stored());
+            game.SaveInBackground(Profile(52));
+            game.Close();
+            Assert.Equal(52, Stored());
+
+            game.OpenFiles(folder.FullName);
+            using (File.Open(path + ".lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                game.SaveInBackground(Profile(53));
+                Assert.True(SpinWait.SpinUntil(() => game.SaveError is IOException, TimeSpan.FromSeconds(30)));
+            }
+            game.SaveInBackground(Profile(54));
+            Assert.True(SpinWait.SpinUntil(() => game.SaveError == null, TimeSpan.FromSeconds(30)));
+            Assert.Equal(54, Stored());
+
+            int Stored() => (int)new SaveStore(1, directory: folder.FullName).Load("hero")!.Data["score"]!;
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
+    private static GameProfile Browser(Dictionary<string, string> storage)
+    {
+        var profile = new GameProfile("hero", 1);
+        profile.OpenBrowser(key => storage.GetValueOrDefault(key), (key, value) => storage[key] = value);
+        return profile;
+    }
 }

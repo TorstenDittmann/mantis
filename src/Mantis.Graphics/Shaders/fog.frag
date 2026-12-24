@@ -1,13 +1,5 @@
 #version 450
-#ifdef WEB
-precision highp float;
-precision highp int;
-precision highp sampler2D;
-precision highp sampler3D;
-#define SAMPLER(n)
-#else
 #define SAMPLER(n) layout(set=2, binding=n)
-#endif
 
 // Volumetric fog, smoke, light shafts and clouds. One full-screen triangle marches each view ray
 // from the eye to the camera depth prepass, then blends over the world: dst * alpha + rgb.
@@ -21,21 +13,6 @@ SAMPLER(4) uniform sampler2D localShadowMap;
 // The clouds at half resolution and the noise that shapes them, for the pixels which that picture leaves out.
 SAMPLER(5) uniform sampler2D cloudImage;
 SAMPLER(6) uniform sampler3D cloudNoise;
-#ifdef WEB
-uniform vec4 localLights[3];
-uniform mat4 cascadeMatrices[4];
-uniform vec4 cascadeSplits;
-uniform vec4 cascadeTexels;
-uniform vec4 cascadeDepths;
-uniform vec4 cascadeView;
-uniform mat4 fogMatrices[2];
-uniform vec4 fogData[53];
-uniform vec4 cloudLayer;
-uniform vec4 cloudMap;
-uniform vec4 weatherData[22];
-uniform vec4 rainMap[3];
-uniform vec4 smokeMap[4];
-#else
 // The same block as lit.frag. This program skips the fields it does not name below.
 layout(set=3, binding=0, std140) uniform LocalLighting {
     vec4 localLights[3];
@@ -64,7 +41,6 @@ layout(set=3, binding=1, std140) uniform Fog {
     mat4 fogMatrices[2];
     vec4 fogData[53];
 };
-#endif
 layout(location=0) out vec4 pixel;
 
 // fogMatrices: inverse camera, single sun map. fogData: eye and time, sun and exposure,
@@ -231,9 +207,7 @@ float sunShadow(vec3 p) {
         vec4 c = fogMatrices[1] * vec4(p, 1.);
         vec3 q = c.xyz / c.w;
         vec2 uv = q.xy * .5 + .5;
-#ifndef WEB
         uv.y = 1. - uv.y;
-#endif
         if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.))) || q.z > 1.) return 1.;
         return step(q.z - .0015, textureLod(shadowMap, uv, 0.).r);
     }
@@ -243,9 +217,7 @@ float sunShadow(vec3 p) {
         if (depth > cascadeSplits[i]) continue;
         vec4 c = cascadeMatrices[i] * vec4(p, 1.);
         vec2 uv = c.xy * .5 + .5;
-#ifndef WEB
         uv.y = 1. - uv.y;
-#endif
         if (any(lessThan(uv, vec2(0.))) || any(greaterThan(uv, vec2(1.))) || c.z > 1.) return 1.;
         float z = c.z - 1.5 * cascadeTexels[i] / cascadeDepths[i];
         return step(z, textureLod(shadowMap, vec2((float(i) + uv.x) / float(count), uv.y), 0.).r);
@@ -341,9 +313,7 @@ float lampVisibility(int i, float setting, float kind, vec3 position, vec3 p) {
     vec3 q = clip.xyz / clip.w;
     if (q.z < 0. || q.z > 1. || any(greaterThan(abs(q.xy), vec2(1.00001)))) return seen;
     vec2 uv = .5 * q.xy + .5;
-#ifndef WEB
     uv.y = 1. - uv.y;
-#endif
     ivec2 texel = clamp(ivec2(uv * float(edge)), ivec2(0), ivec2(edge - 1));
     float lit = step(q.z, texelFetch(localShadowMap, edge * cell + texel, 0).r);
     return seen * mix(lit, 1., fract(setting));
@@ -719,9 +689,7 @@ void march(vec3 eye, vec3 ray, vec3 l, float limit, float offset, ivec2 tile,
 
 vec2 ndcAt(vec2 position, ivec2 size) {
     vec2 ndc = position / vec2(size) * 2. - 1.;
-#ifndef WEB
     ndc.y = -ndc.y;
-#endif
     return ndc;
 }
 
@@ -835,12 +803,10 @@ void main() {
     float time = EYE.w;
     float limit = min(dist, FOG_SHAPE.w);
     int steps = max(int(FOG_LIGHT.z), 1);
-    // Count rows from the bottom on both hosts so SDL and WebGL march the same offsets.
+    // Count rows from the bottom.
     // The smaller image counts its own pixels, because the noise only covers the steps between direct neighbors.
     vec2 rows = gl_FragCoord.xy;
-#ifndef WEB
     rows.y = float(PASS == 1 ? (size.y + 1) / 2 : size.y) - rows.y;
-#endif
     float offset = fract(dither(rows) + PHASE);
     vec4 grid = localLights[1];
     ivec2 tile = ivec2(clamp(floor((.5 * ndc + .5) * grid.xy), vec2(0.), max(grid.xy - 1., vec2(0.))));

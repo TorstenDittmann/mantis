@@ -4,7 +4,6 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Mantis.Game;
-using Mantis.LockedGate;
 
 namespace Mantis.Cli;
 
@@ -13,13 +12,9 @@ internal static class ReviewPage
     private const string Marker = "<!doctype html>\n<!-- Mantis replay review -->\n";
     private sealed record Capture(int Tick, string View, string Build, string Driver, JsonObject State,
         string? RendererBuild = null, string? RunId = null, float Yaw = 0,
-        int? Delay = null, string? Scenario = null, int? Seed = null, bool? Completed = null);
+        string? Scenario = null, int? Seed = null, bool? Completed = null);
 
-    public static int Execute(string[] args, TextWriter output) => Export(args, output, project: false);
-
-    public static int ExecuteProject(string[] args, TextWriter output) => Export(args, output, project: true);
-
-    private static int Export(string[] args, TextWriter output, bool project)
+    public static int Execute(string[] args, TextWriter output)
     {
         if (args.Length < 4 || args.Length % 2 != 0)
             throw new ArgumentException("Expected review BEFORE.json AFTER.json --out DIR [options].");
@@ -36,45 +31,16 @@ internal static class ReviewPage
         if (!options.TryGetValue("--out", out var destination))
             throw new ArgumentException("Review requires --out DIR.");
 
-        string? beforeImage = options.GetValueOrDefault("--before-png");
-        string? afterImage = options.GetValueOrDefault("--after-png");
-        if (!project && (options.ContainsKey("--before-pick") || options.ContainsKey("--after-pick") || options.ContainsKey("--cameras")))
-            throw new ArgumentException("Pick maps and camera bookmarks require project traces.");
-        object left, right;
-        int end;
-        Capture? first, second;
-        PickMap? beforePick = null, afterPick = null;
-        JsonObject? difference;
-        string[]? map = null;
-        if (project)
-        {
-            if (Directory.Exists(args[0]) || Directory.Exists(args[1]))
-                throw new ArgumentException("Web reviews embed complete JSON traces. Use inspect, step, compare or sequence for segmented recordings.");
-            var a = ProjectTrace.Read(args[0]);
-            var b = ProjectTrace.Read(args[1]);
-            difference = ProjectTrace.Difference(a, b);
-            first = ReadCapture(beforeImage, a);
-            second = ReadCapture(afterImage, b);
-            beforePick = ReadPick(options.GetValueOrDefault("--before-pick"), a);
-            afterPick = ReadPick(options.GetValueOrDefault("--after-pick"), b);
-            left = a.Data;
-            right = b.Data;
-            end = Math.Max(a.Tick, b.Tick);
-        }
-        else
-        {
-            var a = Command.ReadRun(args[0]);
-            var b = Command.ReadRun(args[1]);
-            difference = JsonSerializer.SerializeToNode(Comparison.FirstDifference(a.Frames!, b.Frames!), Command.Json)?.AsObject();
-            first = ReadCapture(beforeImage, a);
-            second = ReadCapture(afterImage, b);
-            left = a;
-            right = b;
-            end = Math.Max(a.Tick, b.Tick);
-            map = Enumerable.Range(0, GateMap.Height)
-                .Select(y => new string(Enumerable.Range(0, GateMap.Width).Select(x => GateMap.TileAt(x, y)).ToArray()))
-                .ToArray();
-        }
+        if (Directory.Exists(args[0]) || Directory.Exists(args[1]))
+            throw new ArgumentException("Web reviews embed complete JSON traces. Use inspect, step, compare or sequence for segmented recordings.");
+        var left = ProjectTrace.Read(args[0]);
+        var right = ProjectTrace.Read(args[1]);
+        var difference = ProjectTrace.Difference(left, right);
+        var first = ReadCapture(options.GetValueOrDefault("--before-png"), left);
+        var second = ReadCapture(options.GetValueOrDefault("--after-png"), right);
+        var beforePick = ReadPick(options.GetValueOrDefault("--before-pick"), left);
+        var afterPick = ReadPick(options.GetValueOrDefault("--after-pick"), right);
+        int end = Math.Max(left.Tick, right.Tick);
 
         int tick = first?.Tick ?? second?.Tick ?? beforePick?.Tick ?? afterPick?.Tick ?? difference?["tick"]?.GetValue<int>() ?? end;
         if (options.TryGetValue("--tick", out var requested)
@@ -115,8 +81,8 @@ internal static class ReviewPage
             return name;
         }
 
-        string before = Add(JsonSerializer.SerializeToUtf8Bytes(left, Command.Json), ".json");
-        string after = Add(JsonSerializer.SerializeToUtf8Bytes(right, Command.Json), ".json");
+        string before = Add(JsonSerializer.SerializeToUtf8Bytes(left.Data, Command.Json), ".json");
+        string after = Add(JsonSerializer.SerializeToUtf8Bytes(right.Data, Command.Json), ".json");
         string? web = options.TryGetValue("--web", out var folder) ? AddWeb(folder, files) : null;
         string? beforeWeb = options.TryGetValue("--before-web", out var older) ? AddWeb(older, files) : web;
 
@@ -126,16 +92,15 @@ internal static class ReviewPage
             tick,
             view,
             yaw,
-            map,
             web,
             beforeWeb,
             difference,
             cameras,
             runs = new[]
             {
-                new { trace = before, run = left, capture = first, image = first != null ? AddPng("--before-png") : null,
+                new { trace = before, run = left.Data, capture = first, image = first != null ? AddPng("--before-png") : null,
                     pick = beforePick != null ? AddPick(beforePick) : null },
-                new { trace = after, run = right, capture = second, image = second != null ? AddPng("--after-png") : null,
+                new { trace = after, run = right.Data, capture = second, image = second != null ? AddPng("--after-png") : null,
                     pick = afterPick != null ? AddPick(afterPick) : null }
             }
         }, Command.Json);
@@ -217,16 +182,7 @@ internal static class ReviewPage
             map["width"]!.GetValue<int>(), map["height"]!.GetValue<int>(), Encoding.UTF8.GetBytes(map.ToJsonString()));
     }
 
-    private static Capture? ReadCapture(string? path, RunResult run) =>
-        ReadCapture(path, run.Tick, run.Build, run.RunId, c => c.Delay == run.Delay
-            && JsonNode.DeepEquals(c.State, JsonSerializer.SerializeToNode(run.Frames![c.Tick].State, Command.Json)));
-
-    private static Capture? ReadCapture(string? path, ProjectTrace run) =>
-        ReadCapture(path, run.Tick, run.Build, run.RunId, c => c.Scenario == run.Scenario && c.Seed == run.Seed
-            && (c.Completed == null || c.Completed == run.Frame(c.Tick)["completed"]!.GetValue<bool>())
-            && JsonNode.DeepEquals(c.State, run.Frame(c.Tick)["state"]));
-
-    private static Capture? ReadCapture(string? path, int lastTick, string build, string? runId, Func<Capture, bool> matches)
+    private static Capture? ReadCapture(string? path, ProjectTrace run)
     {
         if (path == null) return null;
         using var stream = File.OpenRead(path + ".json");
@@ -234,9 +190,11 @@ internal static class ReviewPage
         {
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip
         });
-        if (capture == null || string.IsNullOrWhiteSpace(capture.Driver) || capture.Build != build
-            || capture.RunId != null && capture.RunId != runId
-            || capture.Tick < 0 || capture.Tick > lastTick || !matches(capture))
+        if (capture == null || string.IsNullOrWhiteSpace(capture.Driver) || capture.Build != run.Build
+            || capture.RunId != null && capture.RunId != run.RunId
+            || capture.Tick < 0 || capture.Tick > run.Tick || capture.Scenario != run.Scenario || capture.Seed != run.Seed
+            || capture.Completed != null && capture.Completed != run.Frame(capture.Tick)["completed"]!.GetValue<bool>()
+            || !JsonNode.DeepEquals(capture.State, run.Frame(capture.Tick)["state"]))
             throw new ArgumentException($"Native capture metadata does not match the trace for '{path}'.");
         return capture;
     }
