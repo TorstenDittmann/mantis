@@ -61,7 +61,7 @@ if (args is ["walker"])
         var w = new ProjectGame { Staged = "walker:" + how + "@22" }; w.Reset(); w.StepCommand(new(Held: PlayerButtons.Jump, Pressed: PlayerButtons.Jump)); var guide = new MantisProject.Yokai.WalkerGuide(how);
         for (int i = 0; i < 60 * 80; i++) w.StepCommand(guide.Press(w));
         string fact = w.Fact("walker"); bool right = guide.Came > 300 && guide.Late is 1 or 2 && guide.Nearest > 1.5f && fact == (how == "bow" ? "let" : how) && guide.Passed == (how is "let" or "bow"); if (!right) bad++;
-        Console.WriteLine($"{(right ? "yes" : "NO ")} {(how == "" ? "take no notice" : how),-15} behind you for {guide.Came / 60} s, never nearer than {guide.Nearest:F1} m, {guide.Late} steps after you stopped, passed {guide.Passed}, fact '{fact}' at '{w.Fact("walker.at")}', health {w.Hunter.Health:F0}");
+        Console.WriteLine($"{(right ? "yes" : "NO ")} {(how == "" ? "take no notice" : how),-15} behind you for {guide.Came / 60} s, never nearer than {guide.Nearest:F1} m, {guide.Late} steps after you stopped, passed {guide.Passed}, fact '{fact}' at {MantisProject.Yokai.Walker.Left(w)?.At:F2}, health {w.Hunter.Health:F0}");
     }
     Console.WriteLine($"{bad} mistakes"); return bad > 0 ? 1 : 0;
 }

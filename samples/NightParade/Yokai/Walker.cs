@@ -17,7 +17,7 @@ internal sealed class Walker
     public WalkerMood Mood { get; private set; } public int Ticks { get; private set; }
     public Vector3 Feet, Ahead;
     public readonly record struct Print(Vector3 At, Vector3 Ahead, bool Left);
-    /// <summary>Its steps on the road, the oldest first. They are never taken back while it is there.</summary>
+    /// <summary>Its steps on the road, the oldest first. They stay until it comes again.</summary>
     public readonly List<Print> Prints = [];
     /// <summary>You have stepped off the road and stand still, so there is room.</summary>
     public bool Room { get; private set; }
@@ -38,7 +38,7 @@ internal sealed class Walker
     /// <summary>Where it walks: out of sight of the town, and before the mill.</summary>
     private static bool Stretch(float s) => s > 68 && s < On(Isle.Of("mill").At).S - 26;
 
-    public void Reset() { Mood = WalkerMood.None; Ticks = 0; Prints.Clear(); _trail.Clear(); Array.Clear(_pace); (_gap, _walked, _since, _still, _bow, _rest, Room) = (0, 0, 0, 0, 0, 0, false); }
+    public void Reset() { Mood = WalkerMood.None; Ticks = 0; _trail.Clear(); Array.Clear(_pace); (_gap, _walked, _since, _still, _bow, _rest, Room) = (0, 0, 0, 0, 0, 0, false); }
 
     public void Tick(ProjectGame w)
     {
@@ -50,7 +50,7 @@ internal sealed class Walker
         switch (Mood)
         {
             case WalkerMood.None:
-                _walked = Stretch(s) && off < 4 ? _walked + moved : 0; if (_walked > 14 && _trail.Count > 36) { Go(WalkerMood.Behind); _gap = 8.5f; Feet = Back(_gap); Ahead = Unit(Flat(h.Feet - Feet)); }
+                _walked = Stretch(s) && off < 4 ? _walked + moved : 0; if (_walked > 14 && _trail.Count > 36) { Go(WalkerMood.Behind); Prints.Clear(); _gap = 8.5f; Feet = Back(_gap); Ahead = Unit(Flat(h.Feet - Feet)); }
                 break;
             case WalkerMood.Behind:
                 // Whoever looks round sees nobody, and hears nobody.

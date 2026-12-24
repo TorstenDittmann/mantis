@@ -66,7 +66,7 @@ internal sealed class Pilot(ProjectGame game, int seed, float skill, Verdict wis
         (_yaw, _pitch) = (0, 0);
         var c = Choose();
         // Right is positive for the mouse and negative for the yaw.
-        return game.Chapter == Chapter.Free && game.Running != null ? c : c with { LookX = -_yaw, LookY = _pitch };
+        return game.Chapter == Chapter.Free && (game.Running != null || _road != null) ? c : c with { LookX = -_yaw, LookY = _pitch };
     }
 
     private Yokai.WalkerGuide? _road;

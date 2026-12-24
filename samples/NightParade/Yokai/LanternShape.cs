@@ -36,7 +36,7 @@ internal sealed class LanternShape
         _bones[bone] = _bones[bone] with { Translation = Sized(f.At), Rotation = Quaternion.Normalize(Quaternion.CreateFromRotationMatrix(new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1))), Scale = new Vector3(wide, high, wide) * _size };
     }
 
-    public void Draw(Canvas canvas, in LanternJoints before, in LanternJoints now, float own = 0, bool plain = false, float size = 1, bool light = true)
+    public void Draw(Canvas canvas, in LanternJoints before, in LanternJoints now, float own = 0, bool plain = false, float size = 1, bool light = true, float bright = 2.2f)
     {
         _size = size;
         var j = LanternJoints.Between(before, now, canvas.Blend); var scene = canvas.Scene; _about = j.HandleAt.At + j.HandleAt.Up * .118f;
@@ -56,7 +56,7 @@ internal sealed class LanternShape
             var gaze = new LanternJoints.Frame { At = at - back * .010f, Right = right, Up = Vector3.Cross(back, right) }; float glow = .55f + .45f * j.Awake; Put(Eye + s, gaze, glow, glow);
         }
         // Without a light of its own it throws no shadow, or it would shut in the light that the caller hangs in it.
-        var pose = plain ? _plain ??= LanternLook.Plain.CreatePose(SkinningMode.Gpu) : _pose ??= LanternLook.Model.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(light ? j.Flame : j.Flame * 2.2f, j.ShadeTurn, j.Shade + 2 * MathF.Round(j.Reach * 100), j.Awake + 2 * MathF.Round(own * 100)), light ? RenderPass.Both : RenderPass.Color, light ? 1 : Own);
+        var pose = plain ? _plain ??= LanternLook.Plain.CreatePose(SkinningMode.Gpu) : _pose ??= LanternLook.Model.CreatePose(SkinningMode.Gpu); pose.SetLocal(_bones); pose.AddTo(scene, Matrix4x4.Identity, new(light ? j.Flame : j.Flame * bright, j.ShadeTurn, j.Shade + 2 * MathF.Round(j.Reach * 100), j.Awake + 2 * MathF.Round(own * 100)), light ? RenderPass.Both : RenderPass.Color, light ? 1 : Own);
         if (j.Flame < .03f) return;
         var root = Sized(j.Fire - j.Hoop[0].Up * .034f); var to = canvas.Eye - root; to.Y = 0; to = Vector3.Normalize(to); var side = Vector3.Cross(Vector3.UnitY, to); float tall = (.055f + .060f * Sqrt(j.Flame)) * size, wide = tall * .62f; var rise = Vector3.Normalize(Vector3.UnitY + (j.Fire - (before.Fire + (now.Fire - before.Fire) * (canvas.Blend + 3))) * 4);
         scene.Batches.Add(new(LanternLook.Flame, [new(new Matrix4x4(side.X * wide, side.Y * wide, side.Z * wide, 0, rise.X * tall, rise.Y * tall, rise.Z * tall, 0, to.X, to.Y, to.Z, 0, root.X, root.Y, root.Z, 1), new(j.Flame, own, 0, 0))]));
