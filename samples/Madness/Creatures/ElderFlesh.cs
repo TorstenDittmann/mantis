@@ -8,7 +8,7 @@ namespace MantisProject;
 /// Builds the bodies of creatures: sheets of skin from functions, bent by bones that all hang from nothing. Every bone is where the creature's
 /// pose puts it, so a limb can stretch, and nobody has to undo the turns of its parents.
 /// </summary>
-internal sealed class Flesh
+internal sealed class ElderFlesh
 {
     private readonly List<Vertex> _vertices = []; private readonly List<uint> _indices = []; private readonly List<SkinWeights> _weights = [];
     private readonly Dictionary<int, int> _palette = []; private readonly List<int> _joints = [];
