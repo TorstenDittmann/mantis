@@ -378,7 +378,7 @@ public partial class GpuHost
         {
             // Nothing is kept, so one pass draws what stands and what moves.
             (target.Color, target.Depth, target.Load, _liveKeeps) = (work.Color, work.Depth, false, false);
-            bool blends = _preparing || scene.Batches.Exists(b => (b.Passes & RenderPass.Transparent) != 0 && LiveDraws(b) && (b.Layers & faces.Probe.Layers) != 0);
+            bool blends = scene.Batches.Exists(b => (b.Passes & RenderPass.Transparent) != 0 && LiveDraws(b) && (b.Layers & faces.Probe.Layers) != 0);
             Render(commands, scene, RenderPass.Color, retainForAlpha: blends, keepDepth: true);
             target.Load = true;
             if (blends) Render(commands, scene, RenderPass.Transparent, keepDepth: true);

@@ -144,6 +144,8 @@ internal static partial class Program
         using var host = new NativeHost(_study.Width, _study.Height, true, "Live reflections", args[0]);
         for (int i = 0; i < _study.Shots.Length; i++)
         {
+            // Games look for their programs behind a loading screen.
+            if (i == 0) host.Prepare(Frame(Array.FindIndex(_study.Shots, s => s.Mirror)));
             if (_study.Shots[i].Seek) host.ResetHistory();
             host.Draw(Frame(i), $"{i}.png");
             Console.WriteLine(host.ProfileJson());
