@@ -133,7 +133,7 @@ if (args.Length == 0)
     "materials":[{{Thing(0, "bore", $"\"baseColorTexture\":{Picture(0)},\"metallicRoughnessTexture\":{Picture(1)}")}},{{Thing(1, "borewear", $"\"metallicRoughnessTexture\":{Picture(2)}")}},{{Thing(2, "borefine", $"\"metallicRoughnessTexture\":{Picture(3)}")}}],
     "textures":[{"source":0,"sampler":0},{"source":1,"sampler":0},{"source":2,"sampler":0},{"source":3,"sampler":0}],"samplers":[{"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497}],
     "images":[{"uri":"textures/bore-color.jpg"},{"uri":"textures/bore-data.jpg"},{"uri":"textures/bore-wear.jpg"},{"uri":"textures/bore-fine.jpg"}],
-    "buffers":[{"byteLength":108,"uri":"surfaces.bin"}],"bufferViews":[{"buffer":0,"byteLength":108}],
+    "buffers":[{"byteLength":108,"uri":"bore.bin"}],"bufferViews":[{"buffer":0,"byteLength":108}],
     "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[0.01,0.01,0]},{"bufferView":0,"byteOffset":36,"componentType":5126,"count":3,"type":"VEC3"},{"bufferView":0,"byteOffset":72,"componentType":5126,"count":3,"type":"VEC2"}]}
 
     """);
