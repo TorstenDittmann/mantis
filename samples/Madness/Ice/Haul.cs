@@ -59,7 +59,7 @@ internal sealed class Cargo(Sea sea) : Place
 /// <summary>On foot with a load in the arms. A heavy one slows down. Hold the fire button and let go to throw it.</summary>
 internal sealed class Haul(Cargo cargo, Sea sea) : Role
 {
-    private readonly Walk _walk = new(); private float _swing; private int _wet;
+    private readonly Walk _walk = new(); private readonly Porter _arms = new(); private float _swing; private int _wet;
     public Cargo.Piece? Carried { get; private set; }
     public float Swing => _swing;
     public override void Begin(World world) => _walk.Begin(world);
@@ -70,14 +70,15 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
         var hero = world.Hero; var c = command; if (Carried is { } load) { float slow = 1 - load.Heavy; c = c with { MoveX = c.MoveX * slow, MoveY = c.MoveY * slow, Held = load.Heavy > .35f ? c.Held & ~PlayerButtons.Sprint : c.Held }; } _walk.Tick(world, c with { Pressed = c.Pressed & ~(PlayerButtons.Fire | PlayerButtons.Interact), Held = c.Held & ~PlayerButtons.Interact });
         // A man of ninety kilograms tilts a floe.
         if (sea.Under(hero.Feet) is { Held: false } floe && hero.Feet.Y > -.5f) world.Level.Rigid.ApplyForce(floe.Body, new(0, -.09f * 9.81f * (Carried != null ? 1.4f : 1), 0), hero.Feet);
-        else if (hero.Feet.Y < -1.15f && ++_wet > 24) { _wet = 0; if (Carried != null) { Carried.At = hero.Eye; Carried.Move = default; Carried.Now = Cargo.State.Air; Carried = null; } world.Say("splash", hero.Eye, Vector3.UnitY, 1.2f, "hero"); world.Wound(.42f, hero.Eye); world.Needs.Warmth -= .3f; hero.Place(world, Cargo.Shore(hero.Feet) with { Y = 1.5f }, hero.Yaw); _walk.Begin(world); return; }
+        else if (hero.Feet.Y < -1.15f && ++_wet > 24) { _wet = 0; if (Carried != null) { _arms.Lose(0); Carried.At = hero.Eye; Carried.Move = default; Carried.Now = Cargo.State.Air; Carried = null; } world.Say("splash", hero.Eye, Vector3.UnitY, 1.2f, "hero"); world.Wound(.42f, hero.Eye); world.Needs.Warmth -= .3f; hero.Place(world, Cargo.Shore(hero.Feet) with { Y = 1.5f }, hero.Yaw); _walk.Begin(world); return; }
         if (Carried is { } held)
         {
             held.At = hero.Eye + hero.Forward * .55f - new Vector3(0, .45f, 0); held.Turn = -(float)hero.Yaw; if ((c.Held & PlayerButtons.Fire) != 0) _swing = MathF.Min(1, _swing + World.Dt / .7f);
-            else if (_swing > 0) { float hard = 3.4f + 5.4f * _swing * (1 - held.Heavy * .45f); held.Move = Direction(hero.Yaw, Math.Clamp(hero.Pitch, -.3, .9) + .42) * hard; held.Now = Cargo.State.Air; world.Say("throw", held.At, held.Move, _swing, "hero", held.Name); Carried = null; _swing = 0; hero.Held = null; return; }
-            foreach (string who in cargo.Catchers) if (world.Find<Person>(who) is { } man && hero.Flat(man.Feet) < 1.9f) { Cargo.Save(world, held, who); Carried = null; _swing = 0; hero.Held = null; return; }
+            else if (_swing > 0) { float hard = 3.4f + 5.4f * _swing * (1 - held.Heavy * .45f); held.Move = Direction(hero.Yaw, Math.Clamp(hero.Pitch, -.3, .9) + .42) * hard; held.Now = Cargo.State.Air; world.Say("throw", held.At, held.Move, _swing, "hero", held.Name); _arms.Lose(.35f + .65f * _swing); Carried = null; _swing = 0; hero.Held = null; }
+            if (Carried != null) foreach (string who in cargo.Catchers) if (world.Find<Person>(who) is { } man && hero.Flat(man.Feet) < 1.9f) { Cargo.Save(world, held, who); _arms.Lose(0); Carried = null; _swing = 0; hero.Held = null; break; }
         }
-        else if ((c.Pressed & PlayerButtons.Interact) != 0 && Near(world) is { } take) { take.Now = Cargo.State.Hands; Carried = take; hero.Held = take.Name; world.Say("use", take.At, who: take.Name, what: "take"); }
+        else if ((c.Pressed & PlayerButtons.Interact) != 0 && Near(world) is { } take) { _arms.Take(take.Name, take.At, take.Turn); take.Now = Cargo.State.Hands; Carried = take; hero.Held = take.Name; world.Say("use", take.At, who: take.Name, what: "take"); }
+        _arms.Tick(world, Carried?.Heavy ?? 0, _swing); hero.Eye -= new Vector3(0, _arms.Dip, 0);
     }
     private Cargo.Piece? Near(World world) { var hero = world.Hero; Cargo.Piece? best = null; float most = .6f; foreach (var load in cargo.Loads) { if (load.Now is not (Cargo.State.Ice or Cargo.State.Beach)) continue; var way = load.At + new Vector3(0, .2f, 0) - hero.Eye; float far = Length(way); if (far > 2.5f) continue; float fit = Dot(way, hero.Forward) / far; if (fit > most) (most, best) = (fit, load); } return best; }
 
@@ -86,7 +87,7 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
     public static string Word(string load) => load switch { "fuel" => "petrol", "rifle" => "rifle case", "food" => "dogs' food", "rope" => "ropes", _ => load };
     public override void Draw(Scene scene, World world, in Sight sight)
     {
-        if (Carried is { } load) { var flat = Direction(world.Hero.Yaw, 0); var at = sight.Eye + flat * (.62f + .1f * load.Heavy - .25f * _swing) - new Vector3(0, .62f - .12f * _swing, 0); SledgeLook.Good(scene, load.Name, Matrix4x4.CreateRotationY(-(float)world.Hero.Yaw + (load.Name == "rifle" ? 1.4f : 0)) * Matrix4x4.CreateTranslation(at)); } else _walk.Draw(scene, world, sight);
+        if (_arms.Busy) _arms.Draw(scene, world, sight); else _walk.Draw(scene, world, sight);
     }
 
     public override PlayerCommand Guide(World world)
@@ -105,7 +106,8 @@ internal sealed class Haul(Cargo cargo, Sea sea) : Role
 /// Several men on one rope. Somebody calls, and who pulls with the call gets it up. Pull at the wrong time and it slips.
 /// </summary>
 /// <param name="done">Called with the share that is done, from 0 to 1, on each tick.</param>
-internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.7f, Action<World, float>? done = null) : Role
+/// <param name="rig">What hangs on the rope, if the player's hands should be on it.</param>
+internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.7f, Action<World, float>? done = null, Aerial? rig = null) : Role
 {
     public float Share { get; private set; }
     private float _shown; private int _beat, _since = 999; private bool _good; private float Turn_ => _beat / (every * 60);
@@ -117,7 +119,34 @@ internal sealed class Heave(string text, Vector3 at, int pulls, float every = 1.
         Turn(world, command); _since++; if (++_beat >= every * 60) { _beat = 0; if (!_good && Share > 0) Share = MathF.Max(0, Share - .25f / pulls); _good = false; } if (_beat == (int)(every * 60 * .62f)) world.Say("heave", at, Vector3.UnitY, 1, "men");
         if ((command.Pressed & (PlayerButtons.Interact | PlayerButtons.Fire)) != 0 && _since > 20) { _since = 0; if (Now && !_good) { _good = true; Share = MathF.Min(1, Share + 1f / pulls); world.Say("haul", at, Vector3.UnitY, Share, "hero"); } else { Share = MathF.Max(0, Share - .6f / pulls); world.Say("slip", at, -Vector3.UnitY, .6f, "hero"); } }
         _shown += (Share - _shown) * .09f; done?.Invoke(world, _shown); if (Share >= 1 && _shown > .985f) { done?.Invoke(world, 1); world.Be(new Walk()); }
+        if (rig != null) Hands(world, rig);
     }
+
+    // Both hands on the rope. With the call the whole body goes back and down, and then one hand after the other goes forward for the next pull.
+    private Vector3? _stand; private readonly float[] _drawn = new float[2]; private readonly Vector3[] _grip = new Vector3[2], _wasGrip = new Vector3[2]; private float _back;
+    private void Hands(World world, Aerial rig)
+    {
+        var hero = world.Hero; var stand = _stand ??= hero.Eye; var from = stand - new Vector3(0, .21f, 0); var next = world.Find<Person>("gedney") is { } man && Length(man.Feet - at) < 14 ? Hip(man) : rig.Last(_shown); var line = Unit(next - from); var flat = Unit(line with { Y = 0 }); var right = new Vector3(-flat.Z, 0, flat.X); bool pulls = _good && _since < 34, slips = !_good && _since < 24;
+        _back += ((pulls ? 1 : slips ? -.55f : 0) - _back) * (pulls ? .17f : slips ? .3f : .08f); float strain = pulls ? .006f * SinCos(world.Tick * 1.4).Sin : 0; hero.Eye = stand - Scale(flat, .34f * _back) - new Vector3(0, .17f * MathF.Abs(_back) + strain, 0); hero.Roll = -.035f * _back;
+        for (int i = 0; i < 2; i++)
+        {
+            // The right hand lets go first, and the left one waits until it holds again.
+            bool goes = !pulls && (i == 1 || _drawn[1] < .12f); _drawn[i] += ((pulls ? 1 : slips ? -.4f : goes ? 0 : _drawn[i]) - _drawn[i]) * (pulls ? .17f : slips ? .3f : .13f); _wasGrip[i] = _grip[i]; float over = goes && _drawn[i] is > .08f and < .9f ? .05f * MathF.Sin(_drawn[i] * MathF.PI) : 0;
+            _grip[i] = from + Scale(line, i == 0 ? .66f : .38f) + Scale(right, .03f) - Scale(line, .62f * _drawn[i]) - new Vector3(0, .10f * MathF.Max(0, _drawn[i]), 0); if (_wasGrip[i] == default) _wasGrip[i] = _grip[i];
+            hero.Limbs.GripWorld(world, i == 0, _grip[i] + new Vector3(0, over, 0), i == 0 ? line : -line, new Vector3(0, .55f, 0) + Scale(right, i == 0 ? -.8f : .8f), "stick", pulls || slips ? 4 : 2.2f);
+        }
+        rig.Hands = blend => Rope(world, blend);
+    }
+    private Vector3 Hip(Person man) => new Vector3(at.X, man.Feet.Y + 1.0f, man.Feet.Z + .02f);
+    private static Vector3 Unit(Vector3 way) => Scale(way, 1 / MathF.Max(.001f, Length(way)));
+    private IEnumerable<Vector3> Rope(World world, float blend)
+    {
+        // Through the hands of each man, and past his hip to the next one.
+        foreach (string who in (string[])["lake", "gedney"]) if (world.Find<Person>(who) is { } man && Length(man.Feet - at) < 14) { foreach (bool right in (bool[])[false, true]) if (man.Hand(blend, right) is { } hand) yield return hand.Translation; yield return Hip(man); }
+        for (int i = 0; i < 2; i++) yield return Vector3.Lerp(_wasGrip[i], _grip[i], blend);
+    }
+    public override void End(World world) { if (rig == null) return; rig.Hands = null; world.Hero.Roll = 0; if (_stand is { } eye) world.Hero.Eye = eye; }
+    public override void Draw(Scene scene, World world, in Sight sight) => world.Hero.Limbs.Draw(scene, world, sight);
     public override IEnumerable<(string, string)> Prompts(World world) => [("interact", Now ? $"{text}: now!" : $"{text}, with the call")];
     public override PlayerCommand Guide(World world) => Walk.Toward(world, at) with { Pressed = Turn_ > .72f && !_good && _since > 30 ? PlayerButtons.Interact : 0 };
 }

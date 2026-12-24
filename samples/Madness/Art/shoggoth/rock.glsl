@@ -1,5 +1,6 @@
 // The rock of the burrows. A body fifteen feet wide has slid through them for a hundred million years, so it is as smooth as glass, and wet.
 // Vertex colour: r how polished it is. Kind of the instance: 0 rock, 2 slime that an arm has left, 1 a slab with a sign, whose instance colour is (points of its star, seed).
+// In the burrows green is how warm a mouth is, with fresh slime, and blue how much hoarfrost lies there.
 //   dots   where on a wall something has written with slime, and how far that reaches
 //   trail  where the shoggoth is, and how much slime lies there
 // The grid of the noise stands askew to the walls, or it would show as a weave.
@@ -50,9 +51,16 @@ void surface(inout Surface s, SurfaceInput i) {
     }
     // Slime: a thin skin that lies in pools on the floor, hangs from the roof and shimmers like oil.
     float wet = lumps(p * 1.1 + 80.) + .22 * (lumps(p * 2.7 + 11.) - .5) + .10 * abs(n.y), film = smoothstep(.44, .70, wet) * polish * (slab ? .3 : 1.), fresh = trail.w * smoothstep(9., 2., distance(p, trail.xyz)); film = max(film, fresh * smoothstep(.22, .58, wet));
+    float warm = slab ? 0. : i.color.g, cold = slab ? 0. : i.color.b; film = max(film, smoothstep(.34, .44, wet) * warm) * (1. - cold);
     float rim = 1. - max(dot(n, i.view), 0.); vec3 shine = thin(.7 + rim * 1.6 + wet * 2.6);
     color = mix(color, color * .55 + mix(vec3(.5), shine, .45) * vec3(.030, .040, .034), film); rough = mix(rough, .07 + .05 * grain, film); s.metallic = .35 * film; slope *= 1. - .45 * film;
-    vec3 glow = vec3(0.);
+    float ooze = lumps(p * 2.3 + vec3(0., i.time * .06, 0.)), lace = smoothstep(.13, .0, abs(ooze - .5)) * smoothstep(.25, .75, lumps(p * 5.7 + ooze * 4.));
+    vec3 glow = mix(vec3(.16, .30, .13), vec3(.24, .46, .20), lace) * film * warm * (.8 + .4 * sin(i.time * .9 + p.x + p.z)) * (.010 + .16 * lace);
+    if (cold > .01) {
+        // Hoarfrost, in ferns that end in a ragged line.
+        float near2 = 1. - smoothstep(3., 9., distance(p, cameraPosition())), fern = lumps(p * 2.1 + 3.) * .5 + lumps(p * 7.3) * .3 + mix(.5, lumps(p * 29.), near2) * .2, ice = smoothstep(.0, .14 + .2 * (1. - near2), cold * 1.05 - fern * .95);
+        color = mix(color, vec3(.27, .33, .38) * (.25 + 1.1 * smoothstep(.3, .75, fern + .25 * (lumps(p * 3.7 + 7.) - .5))) * (.6 + .8 * mix(.5, lumps(p * 41.), near2)), ice * .93); rough = mix(rough, .55, ice); s.metallic *= 1. - ice; slope += ice * near2 * .55 * vec3(lumps(p * 60.) - .5, lumps(p * 60. + 9.) - .5, lumps(p * 60. + 21.) - .5);
+    }
     if (slab) {
         // Cut a thumb deep. Its upper edge throws a shadow into it, and frost has settled on the slope that looks up.
         vec2 at = i.uv; vec3 right = normalize(cross(vec3(0., 1., 0.), n)); bool face = abs(at.x) < .75 && i.color.g > .5; color *= vec3(.62, .56, .56) * (.8 + .5 * lumps(p * 5.));

@@ -85,4 +85,6 @@ The matrix is a point on the axis of what is held: X along it, +Y to the back of
 
 A role that is not `Walk` shows arms when its `Draw` calls `world.Hero.Limbs.Draw(scene, world, sight)` and its `Tick` says each tick where the hands are, with `Reach`, `Grip`, `Hold` or `GripWorld`. `Camp/LastLoad.cs` holds a bar that leans, `Camp/StormRope.cs` goes hand over hand, and `Boatman` works the steering oar and the hook of a whaleboat.
 
+`Musher` drives the dogs (bar, whip, knife), `Porter` carries, swings and throws a load, `Boatman` steers and hooks. Each is one object with `Tick` and `Draw`, so another role can take it as it is.
+
 `Lantern.Draw(scene, ring, power)` hangs a paraffin lamp from a point. `Lantern.Mantle(ring)` is where its light comes from.

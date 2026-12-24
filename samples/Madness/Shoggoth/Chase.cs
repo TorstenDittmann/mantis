@@ -103,7 +103,7 @@ internal sealed class Chase : Place
     private Instance[]? _signs;
     private static Mesh Lump()
     {
-        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
+        var ball = Geometry.Cube; return new([.. ball.Vertices.Select(v => v with { Color = new(1, 0, 0, 1), Position = v.Position * (.9f + .25f * MathF.Sin(v.Position.X * 9 + v.Position.Y * 5 + v.Position.Z * 7)) })], ball.Indices);
     }
     private static Instance Sign(Path path, float s, float side, int points) { var (at, right, way) = (path.At(s), path.Right(s), path.Way(s)); var face = Vector3.Normalize(-way * .55f - right * side); var x = Vector3.Normalize(Vector3.Cross(Vector3.UnitY, face)); var p = at + right * side * 2.0f + new Vector3(0, 1.85f, 0) + face * .10f; const float big = 1.25f; return new(new(x.X * big, x.Y * big, x.Z * big, 0, 0, big, 0, 0, face.X, face.Y, face.Z, 0, p.X, p.Y, p.Z, 1), new(points, s % 7 + side, 0, 1)); }
 

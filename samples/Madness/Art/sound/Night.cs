@@ -28,6 +28,19 @@ static class Night
             (T(559697, new[] { 1.1, 1.5, 2.1, 2.4, 2.8, 3.1, 3.4 }[k], .22).High(1800).Swell(.05, .1).Even(), .12, .3)), -23);
         // What runs out of it falls into a pan.
         var drops = new Lazy<double[][]>(() => Hits(499569, 10, 0, 11.8, .25, .4));
+        // The lamp by its handle, the small complaint of it whenever somebody moves it.
+        double[] swings = [1.1, 2.6, 4.3, 5.1, 7.2, 8.4, 10.7, 13.8]; book.Takes("handle", 8, (k, d) => Rows(1.1, (T(516739, swings[k], .9).High(400).Swell(.03, .3).Even(), 1, 0), (T(433750, 1.32, .4).Speed(d.Between(.8, 1.05)).Low(5200).Swell(.05, .15).Even(), k % 2 == 0 ? .22 : 0, .12)), -27);
+        // All flames at once: the air takes them, and what is left is tin that cools.
+        // The last page. A stranger's mitten closes the book: oilcloth, all the paper at once, and one soft heavy clap. Then somebody bends over the lamp and blows, and the wick takes a moment.
+        book.Takes("book_shut", 2, (k, d) => Tapes.Rows(1.5, (Tapes.Mono(484936, .3, .7).Speed(.8).High(180).Even().Shape(t => Dsp.Ease(t / .5)), .45, 0), (Tapes.Mono(330638, 4.6 + 3.7 * k, .9).Speed(.75).Even().Shape(t => Dsp.Ease(t / .4)), .4, .1), (Tapes.Mono(483985, 0, .4).Speed(.62).Even(), 1.1, .62), (Tapes.Mono(483999, 0, .4).Speed(.7).Low(2600).Even(), .7, .624), (Tapes.Mono(422621, 1, .5).Speed(.8).Low(1800).Even().Shape(t => Dsp.Ease(t / .02) * Math.Exp(-t * 7)), .35, .64)), -19);
+        book.Takes("lamp_out", 2, (k, d) => Tapes.Rows(2, (Tapes.Mono(540800, .2 + .5 * k, .62).High(260).Low(5200).Even().Shape(t => Dsp.Ease(t / .1) * Dsp.Ease((.6 - t) / .16)), 1, 0), (Tapes.Mono(422621, 1 + .15 * k, .6).Speed(.7).Low(1500).Even().Shape(t => Dsp.Ease(t / .02) * Math.Exp(-t * 6)), .9, .42), (Tapes.Mono(348766, 3, 1).High(1500).Even().Shape(t => Dsp.Ease(t / .1) * Math.Exp(-t * 4)), .12, .55)), -23);
+        // It was not in the room before. It has no gust and no direction, and it is only there because the page is getting cold.
+        book.Takes("frost_wind", 1, (k, d) => { var y = Tapes.Mono(45642, .3, 10.5).Speed(.62).High(220).Low(2600).Even(0, 1); y.Mix(Pipes.Play(Pipes.Bamboo.Read(), 59.9, 15, t => Pipes.Home + .5 * Math.Sin(t * .5) - .04 * t).Low(1200).Even(0, 1), 0, .22).Mix(Tapes.Mono(326300, .8, 2.2).Speed(.5).High(2500).Even(0, .5).Shape(t => Dsp.Ease(t / 2) * Dsp.Ease((4.4 - t) / 2)), 7, .16); return y.Shape(t => Dsp.Ease(t / 6)).Fade(.5, 2.5); }, -33);
+        // Far away, through a wall of snow, it goes on. And then it does not.
+        book.Takes("drill_far", 1, (k, d) => { var x = Tapes.Mono(437810, 12, 14).Speed(1.5).Band(240, .5).Even(0, .5); var g = Tapes.Mono(545544, 1.8, 3.2).Speed(.55).Even(0, .5); var y = Dsp.New(4.1).Mix(x[..(int)(4.1 * Dsp.Rate)], 0, .8).Mix(g, 0, .8).Mix(g, 2.2, .7); return y.Shape(t => 1 + .3 * Math.Sin(Math.Tau * 6 * t)).Low(420).Low(620).Shape(t => Dsp.Ease(t / 1.4)).Fade(.05, .012); }, -27);
+        book.Takes("snuffed", 2, (k, d) => Rows(1.6, (T(567083, 1.55 + .85 * k, .42).Speed(1.15).Low(2600).Swell(.02, .3).Even(), 1, 0), (T(159386, 4, .5).Speed(.6).Low(1500).Swell(.01, .4).Even(), .6, .05), (T(592042, 0, .3).Strike().Speed(1.9).Even(), .10, .62), (T(592042, 0, .3).Strike().Speed(2.1).Even(), .07, 1.05)), -19);
+        // The end on the table. Somebody breathes with what is left of him.
+        (double At, double Long)[] left = [(13.0, 1.1), (14.35, .9), (15.9, 1.2), (18.1, 1.0), (19.4, 1.7), (9.3, 2.3)]; book.Takes("breath_ends", 6, (k, d) => T(582433, left[k].At, left[k].Long).High(180).Low(4200).Speed(.93).Swell(.08, .3), -21);
         book.Takes("pan", 8, (k, d) => Rows(.6, (drops.Value[k % drops.Value.Length].Speed(d.Between(.6, .78)).Low(3200).Even(), 1, 0), (T(217328, .08, .2).Speed(1.3).Even(), .35, 0)), -29);
         double[] steel = [.3, .72, 1.68, 2.13];
         book.Takes("steel", 4, (k, d) => Rows(.7, (T(557762, steel[k], .4).Strike().Even(), 1, 0), (T(592042, 0, .4).Strike().Speed(1.5).Even(), .2, .02)), -24);
@@ -81,7 +94,9 @@ static class Night
         book.Takes("thrum", 6, (k, d) => Rows(3,
             (T(140695, new[] { .28, 4.5, 8.3 }[k % 3], 1.9).Speed(k < 3 ? .42 : .36).Low(700).Shape(t => Dsp.Ease(t / .012) * Exp(-t * 1.25) * (1 + .35 * Sin(2 * PI * 7.3 * t))).Even(), 1, 0),
             (T(547862, new[] { 9.6, 14.5, 30.6, 36.5, 47.5, 31.4 }[k], 1.1).Speed(.6).Swell(.03, .6).Even(), .55, .02)), -19);
-        book.Takes("rope_burns", 3, (k, d) => Rows(1.3, (T(273530, .55 + 1.2 * k, .5).Speed(.8).Swell(.01, .3).Even(), 1, 0), (T(501012, .3 * k, .6).Speed(1.1).Even(), .8, .02), (T(483999, 0, .4).Strike().Speed(.7).Even(), .7, .2)), -15);
+// A pull that runs along the rope from far away. The game plays it four times, each time nearer, and the last one is in the hand.
+        book.Takes("rope_runs", 6, (k, d) => Rows(.7, (T(547862, new[] { 9.8, 14.8, 30.9, 36.8, 47.8, 31.6 }[k], .45).Speed(d.Between(1.05, 1.25)).Swell(.015, .3).Even(), 1, 0), (T(140695, new[] { .28, 4.5, 8.3 }[k % 3], .7).Speed(.6).Low(1100).Shape(t => Exp(-t * 7)).Even(), .8, .01)), -21);
+                book.Takes("rope_burns", 3, (k, d) => Rows(1.3, (T(273530, .55 + 1.2 * k, .5).Speed(.8).Swell(.01, .3).Even(), 1, 0), (T(501012, .3 * k, .6).Speed(1.1).Even(), .8, .02), (T(483999, 0, .4).Strike().Speed(.7).Even(), .7, .2)), -15);
         book.Takes("grip", 4, (k, d) => Rows(1, (T(483999, 0, .3).Strike().Speed(1.1).Even(), 1, 0), (T(547862, new[] { 9.6, 14.5, 30.6, 36.5 }[k], .9).Speed(.9).Swell(.04, .5).Even(), .7, .06)), -18);
         // The first step of something else. Snow that is pressed much too slowly, by much too much; then, one after another, what it has instead of toes.
         var boots = new Lazy<double[][]>(() => Hits(451984, 12, 1, 60, .42, .55));

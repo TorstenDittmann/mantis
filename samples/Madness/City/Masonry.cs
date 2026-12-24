@@ -12,6 +12,8 @@ internal sealed record Tier(int Sides, Vector3 Foot, Vector2 Radius, float Heigh
     /// <summary>Share of blocks that are missing in the wall, and rows of openings.</summary>
     public float Holes { get; init; } = .012f;
     public int Doors { get; init; }
+    /// <summary>How large its blocks are. Above 1 they differ in length and height, the crest is torn, and blocks near it are loose or gone.</summary>
+    public float Stone { get; init; } = 1;
 }
 
 /// <summary>
@@ -61,7 +63,12 @@ internal static class Masonry
     /// <summary>How high the wall still stands at a place of the plan, in courses.</summary>
     private static int Crest(Tier t, float s, int courses)
     {
-        if (t.Ruin <= 0) return courses; s -= MathF.Floor(s); float a = MathF.Tau * s, x = MathF.Cos(a), y = MathF.Sin(a); float broad = Wave(3 + 1.3f * x, t.Seed) * .5f + Wave(9 + 1.3f * y, t.Seed + 1) * .5f, fine = Wave(20 + 5 * x, t.Seed + 2) * .5f + Wave(40 + 5 * y, t.Seed + 3) * .5f;
+        if (t.Ruin <= 0 && t.Stone <= 1) return courses; s -= MathF.Floor(s); float a = MathF.Tau * s, x = MathF.Cos(a), y = MathF.Sin(a); float broad = Wave(3 + 1.3f * x, t.Seed) * .5f + Wave(9 + 1.3f * y, t.Seed + 1) * .5f, fine = Wave(20 + 5 * x, t.Seed + 2) * .5f + Wave(40 + 5 * y, t.Seed + 3) * .5f;
+        if (t.Stone > 1)
+        {
+            // Teeth, notches that run far down, and single blocks that stay when their neighbours are gone.
+            float teeth = Wave(s * t.Radius.X * 6.28f / (Long * t.Stone * 1.6f), t.Seed + 4) - .5f, wide = Wave(s * t.Radius.X * 6.28f / (Long * t.Stone * 6), t.Seed + 5), crack = MathF.Max(0, .24f - wide) * 2.2f; float lost = MathF.Max(.10f, t.Ruin) * Math.Clamp((broad - .3f) * 2f + (fine - .5f) * .7f, 0, 1.1f) + crack * .6f + 3f / courses * (teeth + .5f); return Math.Clamp((int)MathF.Round(courses * (1 - lost)), Math.Min(2, courses), courses);
+        }
         float gone = t.Ruin * Math.Clamp((broad - .3f) * 2.2f + (fine - .5f) * .7f, 0, 1.15f); return Math.Clamp((int)MathF.Round(courses * (1 - gone)), Math.Min(2, courses), courses);
     }
 
@@ -75,26 +82,29 @@ internal static class Masonry
 
     private static void Blocks(Stones stones, Tier tier, bool fine)
     {
-        var plan = new Plan(tier); int courses = Math.Max(1, (int)MathF.Round(tier.Height / Course)); float high = tier.Height / courses; var turn = Matrix4x4.CreateRotationY(tier.Turn); var cuts = new List<float>();
+        // A second wall behind the first one, so that no daylight comes through the joints.
+        if (MathF.Min(tier.Radius.X, tier.Radius.Y) > 6 * tier.Stone) Walls(stones, tier with { Radius = tier.Radius - new Vector2(2.6f * tier.Stone) }, 2, lining: true);
+        float big = tier.Stone; var plan = new Plan(tier); int courses = Math.Max(1, (int)MathF.Round(tier.Height / (Course * big))); float high = tier.Height / courses; var turn = Matrix4x4.CreateRotationY(tier.Turn); var cuts = new List<float>(); int sill = tier.Foot.Y < 0 ? (int)MathF.Round(-tier.Foot.Y / high) : 1;
+        float Bed(int k) => big > 1 && k > 0 && k < courses ? (k + .55f * (Hash(k, tier.Seed, 8) - .5f)) * high : k * high;
         Vector3 On(Vector2 p, float share, float y, Vector2 way, float inward) { var q = p * share - way * inward; return Vector3.Transform(new Vector3(q.X, y, q.Y), turn) + tier.Foot; }
         Vector3 Way(Vector2 way, float up) { var n = Vector3.Normalize(new Vector3(way.X, up, way.Y)); return Vector3.TransformNormal(n, turn); }
-        float Share(int k) => tier.Shape(Math.Clamp((float)k / courses, 0, 1)); int lowest = courses; const float thick = 2.2f;
+        float Share(int k) => tier.Shape(Math.Clamp((float)k / courses, 0, 1)); int lowest = courses; float thick = 2.2f * big;
         for (int k = 0; k < courses; k++)
         {
             // A course leans when the wall leans, and stands upright where the profile jumps.
             float below = Share(k), above = Share(k + 1), jump = MathF.Abs(above - below) * tier.Radius.X; if (jump > high * .85f) above = below; float mean = MathF.Max(.02f, (below + above) / 2), lean = (below - above) * MathF.Min(tier.Radius.X, tier.Radius.Y) / high;
-            int count = Math.Max(3, (int)MathF.Round(plan.Length * mean / Long)); float shift = Hash(k, tier.Seed, 1), y0 = k * high, y1 = y0 + high; float bevel = fine ? .07f : 0, deep = fine ? .09f : 0;
+            int count = Math.Max(3, (int)MathF.Round(plan.Length * mean / (Long * big))); float shift = Hash(k, tier.Seed, 1), y0 = Bed(k), y1 = Bed(k + 1); float bevel = fine ? .07f * big : 0, deep = fine ? .09f * big : 0;
             for (int j = 0; j < count; j++)
             {
-                float s0 = (j - shift) / count, s1 = s0 + 1f / count; if (s0 < 0) { s0 += 1; s1 += 1; } float middle = (s0 + s1) / 2; int crest = Crest(tier, middle, courses); if (crest < lowest) lowest = crest; if (k >= crest) continue; uint mix = Mix(j, k, tier.Seed); bool top = k >= crest - 1, broken = tier.Ruin > 0 && k >= crest - 2, hole = k > 0 && !top && (mix & 1023) < tier.Holes * 1024;
-                bool door = tier.Doors > 0 && k is >= 1 and <= 2 && crest > 4 && (j * tier.Doors / count != (j + 1) * tier.Doors / count); cuts.Clear(); cuts.Add(s0); plan.Corners(s0, s1, cuts); cuts.Add(s1); var uv = new Vector2(j + .001f, k + .001f); float shade = .62f + .38f * MathF.Min(1, (k + .5f) / 5);
+                float Cut(int i) => big > 1 ? (i - shift + .6f * (Hash(i % count, k, tier.Seed + 9) - .5f)) / count : (i - shift) / count; float s0 = Cut(j), s1 = Cut(j + 1); if (s0 < 0) { s0 += 1; s1 += 1; } float middle = (s0 + s1) / 2; int crest = Crest(tier, middle, courses); if (crest < lowest) lowest = crest; if (k >= crest) continue; uint mix = Mix(j, k, tier.Seed); bool top = k >= crest - 1, broken = (tier.Ruin > 0 || big > 1) && k >= crest - (big > 1 ? 5 : 2), loose = big > 1 && k >= crest - 4, hole = loose && k < crest - 1 && (mix >> 5 & 7) == 0 || k > 0 && !top && (mix & 1023) < tier.Holes * 1024;
+                int storey = big > 1 ? (k - sill) % 13 : k - sill; int upper = big > 1 ? (k - sill) / 13 : 0; bool door = tier.Doors > 0 && k >= sill && (storey is 0 or 1 || big <= 1 && storey is 7 && (j & 3) == 0) && crest > k + 2 && (j * tier.Doors / count != (j + 1) * tier.Doors / count) && (upper == 0 || Hash(j * tier.Doors / count, upper, tier.Seed) < .45f), band = k > sill && (big > 1 ? storey == 2 : storey == 2 || storey == 9) && tier.Doors > 0; cuts.Clear(); cuts.Add(s0); plan.Corners(s0, s1, cuts); cuts.Add(s1); var uv = new Vector2(j + .001f, k + .001f); float shade = .62f + .38f * MathF.Min(1, (k + .5f) / 5);
                 if (hole || door)
                 {
-                    var (p, a) = plan.At(s0 + 1e-4f); var (q, b) = plan.At(s1 - 1e-4f); float far = door ? 2.4f : 1.1f; Vector3 A = On(p, below, y0, a, 0), B = On(q, below, y0, b, 0), C = On(q, above, y1, b, 0), D = On(p, above, y1, a, 0), E = On(p, below, y0, a, far), F = On(q, below, y0, b, far), G = On(q, above, y1, b, far), H = On(p, above, y1, a, far);
+                    var (p, a) = plan.At(s0 + 1e-4f); var (q, b) = plan.At(s1 - 1e-4f); float far = (door ? 2.4f : 1.1f) * big; Vector3 A = On(p, below, y0, a, 0), B = On(q, below, y0, b, 0), C = On(q, above, y1, b, 0), D = On(p, above, y1, a, 0), E = On(p, below, y0, a, far), F = On(q, below, y0, b, far), G = On(q, above, y1, b, far), H = On(p, above, y1, a, far);
                     stones.Quad(E, F, G, H, .05f, .5f, uv); stones.Quad(A, B, F, E, .5f, .1f, uv); stones.Quad(H, G, C, D, .2f, 0, uv); stones.Quad(A, E, H, D, .3f, 0, uv); stones.Quad(B, C, G, F, .3f, 0, uv); continue;
                 }
-                float push = fine ? ((mix >> 10 & 255) / 255f - .5f) * .11f + ((mix >> 18 & 63) == 0 ? .16f : 0) : 0, wear = fine ? bevel * (.7f + .9f * ((mix >> 24) / 255f)) : 0; int n = cuts.Count;
-                if (!fine) { int last = -1, lastTop = -1; for (int c = 0; c < n; c++) { bool end = c == n - 1; for (int half = c == 0 || end ? 1 : 0; half < 2; half++) { var (p, w) = plan.At(end || half == 0 ? cuts[c] - 1e-4f : cuts[c] + 1e-4f); float u = (cuts[c] - s0) / (s1 - s0); int a = stones.Add(On(p, below, y0, w, 0), Way(w, lean), shade, 0, uv + new Vector2(u * .998f, 0)), b = stones.Add(On(p, above, y1, w, 0), Way(w, lean), shade, 0, uv + new Vector2(u * .998f, .998f)); if (last >= 0 && half == 0 || end) stones.Face(last, a, b, lastTop); (last, lastTop) = (a, b); } } }
+                float push = (fine ? ((mix >> 10 & 255) / 255f - .5f) * .11f * big + ((mix >> 18 & 63) == 0 ? .16f * big : 0) : 0) + (band && fine ? .32f * MathF.Sqrt(big) : 0) + (loose && fine ? ((mix >> 14 & 255) / 255f - .3f) * .5f * big : 0), wear = fine ? bevel * (.7f + .9f * ((mix >> 24) / 255f)) : 0; int n = cuts.Count;
+                if (!fine) { int last = -1, lastTop = -1; for (int c = 0; c < n; c++) { bool end = c == n - 1; for (int half = c == 0 || end ? 1 : 0; half < 2; half++) { var (p, w) = plan.At(end || half == 0 ? cuts[c] - 1e-4f : cuts[c] + 1e-4f); float u = (cuts[c] - s0) / (s1 - s0); int a = stones.Add(On(p, below, y0, w, -push), Way(w, lean), shade, 0, uv + new Vector2(u * .998f, 0)), b = stones.Add(On(p, above, y1, w, -push), Way(w, lean), shade, 0, uv + new Vector2(u * .998f, .998f)); if (last >= 0 && half == 0 || end) stones.Face(last, a, b, lastTop); (last, lastTop) = (a, b); } } }
                 else
                 {
                     // The face stands out a little, and its worn edges run back to the joints.
@@ -143,10 +153,10 @@ internal static class Masonry
         }
     }
 
-    private static void Walls(Stones stones, Tier tier, int level)
+    private static void Walls(Stones stones, Tier tier, int level, bool lining = false)
     {
         if (level == 4 && tier.Ruin > 0) { float left = 1 - tier.Ruin * .45f; var shape = tier.Shape; tier = tier with { Ruin = 0, Height = tier.Height * left, Shape = t => shape(t * left) }; }
-        var plan = new Plan(tier); int courses = Math.Max(1, (int)MathF.Round(tier.Height / Course)); float high = tier.Height / courses; var turn = Matrix4x4.CreateRotationY(tier.Turn); float grain = level == 2 ? 5 : level == 3 ? 16 : 1000; int round = level == 2 ? 16 : level == 3 ? 8 : 5;
+        var plan = new Plan(tier); int courses = Math.Max(1, (int)MathF.Round(tier.Height / (Course * tier.Stone))); float high = tier.Height / courses; var turn = Matrix4x4.CreateRotationY(tier.Turn); float grain = level == 2 ? 5 * MathF.Sqrt(tier.Stone) : level == 3 ? 16 * MathF.Sqrt(tier.Stone) : 1000; int round = level == 2 ? 16 : level == 3 ? 8 : 5;
         // Upright cuts at the corners and between them, and level ones where the profile bends.
         var cuts = new List<float>(); if (plan.Round) for (int i = 0; i <= Math.Max(round, (int)(plan.Length / grain / 1.5f)); i++) cuts.Add((float)i / Math.Max(round, (int)(plan.Length / grain / 1.5f))); else for (int i = 0; i + 1 < plan.Along.Length; i++) { float a = plan.Along[i], b = plan.Along[i + 1]; int m = tier.Ruin > 0 ? Math.Max(1, (int)((b - a) * plan.Length / grain)) : 1; for (int c = 0; c < m; c++) cuts.Add(a + (b - a) * c / m); if (i + 2 == plan.Along.Length) cuts.Add(1); }
         float allowed = Error[level] * .7f / MathF.Max(1, tier.Radius.X); var rows = new List<int> { 0 }; void Bend(int a, int b) { if (b - a < 2) return; int worst = -1; float most = allowed; for (int k = a + 1; k < b; k++) { float off = MathF.Abs(tier.Shape((float)k / courses) - float.Lerp(tier.Shape((float)a / courses), tier.Shape((float)b / courses), (float)(k - a) / (b - a))); if (off > most) (most, worst) = (off, k); } if (worst < 0) return; Bend(a, worst); rows.Add(worst); Bend(worst, b); } Bend(0, courses); rows.Add(courses);
@@ -156,18 +166,35 @@ internal static class Masonry
             float a = cuts[i], b = cuts[i + 1]; var (p, w0) = plan.At(a + 1e-5f); var (q, w1) = plan.At(b - 1e-5f); int crest = Crest(tier, (a + b) / 2, courses); crest = Math.Max(1, crest); lowest = Math.Min(lowest, crest);
             for (int r = 0; r + 1 < rows.Count; r++)
             {
-                int k0 = rows[r], k1 = Math.Min(rows[r + 1], crest); if (k0 >= k1) break; Vector3 A = On(p, k0), B = On(q, k0), C = On(q, k1), D = On(p, k1); float lean = (tier.Shape((float)k0 / courses) - tier.Shape((float)k1 / courses)) * tier.Radius.X / MathF.Max(.1f, (k1 - k0) * high); lean = MathF.Min(lean, 6); float mean = (tier.Shape((float)k0 / courses) + tier.Shape((float)k1 / courses)) / 2, blocks = plan.Length * mean / Long;
+                int k0 = rows[r], k1 = Math.Min(rows[r + 1], crest); if (k0 >= k1) break; Vector3 A = On(p, k0), B = On(q, k0), C = On(q, k1), D = On(p, k1); float lean = (tier.Shape((float)k0 / courses) - tier.Shape((float)k1 / courses)) * tier.Radius.X / MathF.Max(.1f, (k1 - k0) * high); lean = MathF.Min(lean, 6); float mean = (tier.Shape((float)k0 / courses) + tier.Shape((float)k1 / courses)) / 2, blocks = plan.Length * mean / (Long * tier.Stone);
                 Vector3 N(Vector2 w) => Vector3.TransformNormal(Vector3.Normalize(new Vector3(w.X, lean, w.Y)), turn); float s0 = .62f + .38f * MathF.Min(1, k0 / 5f), s1 = .62f + .38f * MathF.Min(1, k1 / 5f); float kind = lean > 3 ? 1 : 0;
                 stones.Face(stones.Add(A, N(w0), s0, kind, new(a * blocks, k0)), stones.Add(B, N(w1), s0, kind, new(b * blocks, k0)), stones.Add(C, N(w1), s1, kind, new(b * blocks, k1)), stones.Add(D, N(w0), s1, kind, new(a * blocks, k1)));
             }
         }
-        Inside(stones, plan, tier, tier.Ruin > 0 ? lowest : courses, courses, high, turn, round, level == 2 ? 2.2f : 0); if (level == 2 && tier.Ruin > 0) Rim(stones, plan, tier, cuts, courses, high, turn);
+        if (lining) return; Inside(stones, plan, tier, tier.Ruin > 0 ? lowest : courses, courses, high, turn, round, level == 2 ? 2.2f * tier.Stone : 0); if (level == 2 && tier.Ruin > 0) Rim(stones, plan, tier, cuts, courses, high, turn);
     }
 
     // The snow on top of a broken wall, for the level between.
     private static void Rim(Stones stones, Plan plan, Tier tier, List<float> cuts, int courses, float high, Matrix4x4 turn)
     {
         for (int i = 0; i + 1 < cuts.Count; i++) { float a = cuts[i], b = cuts[i + 1]; int crest = Math.Max(1, Crest(tier, (a + b) / 2, courses)); float s = tier.Shape(Math.Clamp((float)crest / courses, 0, 1)); Vector3 On(float at, float inw) { var (p, _) = plan.At(at); float l = p.Length(), r = MathF.Max(0, l * s - inw); p *= r / l; return Vector3.Transform(new Vector3(p.X, crest * high, p.Y), turn) + tier.Foot; } stones.Quad(On(a + 1e-5f, 0), On(b - 1e-5f, 0), On(b - 1e-5f, 2.2f), On(a + 1e-5f, 2.2f), 1, 1, new(a, 0)); }
+    }
+
+    // ---- What stands beside the road
+
+    /// <summary>A tower of its own that stands so close to the eye that one sees each block of it, with what has come down from it at its foot.</summary>
+    /// <param name="ground">How high the ground lies around its foot.</param>
+    public static (Vertex[] Vertices, uint[] Order) Tower(int kind, float wide, float high, int level, int seed, Func<float, float, float> ground)
+    {
+        const float Stone = 2.6f; var stones = new Stones(); foreach (var tier in Kind(kind)) { var own = tier with { Radius = tier.Radius * wide, Height = tier.Height * high, Foot = tier.Foot * new Vector3(wide, high, wide), Stone = Stone, Doors = Math.Max(5, (int)(tier.Radius.X * wide / 7)), Holes = .006f, Seed = tier.Seed + seed }; stones.Tint = Hash(own.Seed, 5, 5); if (level <= 1) Blocks(stones, own, level == 0); else Walls(stones, own, level); }
+        if (level > 2) return ([.. stones.Vertices], [.. stones.Order]);
+        float foot = Kind(kind).Max(t => t.Radius.X) * wide; int all = level == 2 ? 90 : 420; for (int i = 0; i < all; i++)
+        {
+            float H(int k) => Hash(i, seed, 1700 + k); float a = MathF.Tau * (H(0) + .06f * MathF.Floor(H(1) * 4)), far = foot * (.96f + .9f * H(2) * H(2) * H(2)), size = Stone * (.35f + 1.1f * H(3) * H(3)), x = MathF.Sin(a) * far, z = MathF.Cos(a) * far, near = Math.Clamp(1.25f - far / foot, 0, 1); var half = new Vector3(1.3f * (.6f + .7f * H(4)), .75f, .9f * (.7f + .5f * H(5))) * size;
+            var turn = Matrix4x4.CreateFromYawPitchRoll(H(6) * 6.28f, (H(7) - .5f) * 1.1f, (H(8) - .5f) * .8f); var at = new Vector3(x, ground(x, z) + size * .2f + near * 16 * Stone * H(9) * .5f, z); Vector3 P(int u, int v, int t) => Vector3.Transform(new Vector3(u, v, t) * half, turn) + at; var uv = new Vector2(i + .3f, seed + .3f); stones.Tint = H(10);
+            stones.Quad(P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1), .95f, .1f, uv, new(.4f, .4f)); stones.Quad(P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), .7f, 0, uv, new(.4f, .4f)); stones.Quad(P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), .7f, 0, uv, new(.4f, .4f)); stones.Quad(P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), .7f, 0, uv, new(.4f, .4f)); stones.Quad(P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), .7f, 0, uv, new(.4f, .4f));
+        }
+        return ([.. stones.Vertices], [.. stones.Order]);
     }
 
     // ---- The kinds of buildings
