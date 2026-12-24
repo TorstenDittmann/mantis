@@ -56,7 +56,7 @@ dotnet run tools/roadmap.cs -- --check
 
 All pass on Linux with Lavapipe and headless Chromium.
 
-The input probe counted the drawing that the host now makes while it loads as play. It starts with the first frame of play instead: `dotnet run tests/command-native-smoke.cs`.
+Two window tests counted the drawing that the host now makes while it loads as play. They start with the first frame of play instead: `dotnet run tests/command-native-smoke.cs` and `dotnet run tests/playability-smoke.cs`.
 
 `dotnet run benchmarks/web-loading.cs -- BROWSER VISITS SITE [SITE...]` times exported pages in Chrome or Edge on a real graphics card.
 
