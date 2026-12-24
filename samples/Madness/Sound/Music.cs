@@ -17,7 +17,7 @@ internal sealed class Music
 
     public void Tick(World world, Phase phase, float life)
     {
-        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark") _over = true;
+        _tick++; if (world.Score.Theme != _asked.Theme || world.Score.Press > _asked.Press) _over = false; _asked = world.Score; foreach (var cue in world.Cues) if (cue.Name is "silence" or "dark" || cue.Name == "blast" && cue.Who == "charge") _over = true;
         // The music of a fight needs somebody to fight. When the last one is gone it does not end with a chord, it is only not there any more.
         string theme = _asked.Theme; bool fights = theme is "fight" or "danger" or "shoggoth"; _calm = !fights || theme == "shoggoth" || world.Beings.Exists(b => b.Foe && !b.Dead) ? 0 : _calm + 1;
         bool plays = phase == Phase.Play && !_over && !(theme == "shoggoth" && world.Beat.Name == "four") && theme.Length > 0 && _calm < 90; if (plays && !_layers.ContainsKey(theme) && Takes.Get($"music_{theme}") is not null) _layers[theme] = Enumerable.Range(0, 3).Select(_ => (0f, 0f, _tick)).ToArray();
