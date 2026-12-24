@@ -282,4 +282,20 @@ public class DaySkyTests
         scene.SunLight = new(.5f);
         Assert.Contains("mantis prepare", Assert.Throws<ArgumentException>(() => RenderGraph.ForScene(scene)).Message);
     }
+
+    // Every new amount of haze needs tables of its own. A front of 20 seconds used to build them in four frames of play.
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    [InlineData(.25f, .8f)]
+    public void ARainFrontWaitsForNoTables(float from, float to)
+    {
+        var sky = new DaySky();
+        const double Tick = 1 / 3600.0 / 60;
+        double hours = 15;
+        for (int i = 0; i < 600; i++, hours += Tick * 20) sky.At(hours, new(from, from));
+        int start = sky.Waited;
+        for (int i = 0; i <= 1200; i++, hours += Tick * 20) sky.At(hours, new(from, from + (to - from) * i / 1200));
+        Assert.Equal(start, sky.Waited);
+    }
 }

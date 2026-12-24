@@ -109,6 +109,7 @@ public sealed class DaySky
     private readonly SkyTables _tables;
     private double _hours = -1;
     private Vector2 _heights;
+    private float _haze;
     private Table? _sun, _moon;
     private (Table Sun, Table Moon) _imageKey;
     private TextureMap? _high, _low;
@@ -124,6 +125,8 @@ public sealed class DaySky
     }
 
     public DaySkySettings Settings { get; }
+    /// <summary>Tables that a frame had to wait for so far.</summary>
+    internal int Waited => _tables.Waited;
 
     /// <summary>
     /// The season at a time in hours, for <see cref="Scene.Season"/>. It follows the day of the year and, south of the
@@ -147,7 +150,7 @@ public sealed class DaySky
         var sunGlow = Solve(ref _sun, sun, Vector3.One, Settings.SunIntensity, 1);
         // A half moon sends far less than half the light of a full one.
         var moonGlow = Solve(ref _moon, moon, Settings.MoonColor, Settings.MoonIntensity, lit * lit);
-        Ahead(hours, new(Elevation(sun), Elevation(moon)), haze);
+        Ahead(hours, new(Elevation(sun), Elevation(moon)), haze, weather.Haze);
         var light = Balance(sunGlow, moonGlow, weather.Clouds);
         var axis = light.Moonlit ? moon : sun;
 
@@ -241,7 +244,9 @@ public sealed class DaySky
 
     private Table Fill(int step)
     {
-        var parts = _tables.Around(MathF.Max(step * Settings.Step, Darkest), _airHaze);
+        // A light that has gone needs a table too, but nothing of it shows, so any haze will do.
+        bool dark = step * Settings.Step <= Darkest;
+        var parts = _tables.Around(MathF.Max(step * Settings.Step, Darkest), dark ? 0 : _airHaze);
         var air = new Vector3[Columns * Rows];
         var mist = new Vector3[Columns * Rows];
         Vector3 irradiance = default, most = new(1e-12f);
@@ -258,20 +263,22 @@ public sealed class DaySky
         return new(step, _airHaze, air, mist, irradiance, MathF.Max(most.X, MathF.Max(most.Y, most.Z)), parts, SkyTables.Level(parts));
     }
 
-    // While time runs, build what the next elevations need in small pieces. It never changes a result, only when
+    // While time runs, build what the next elevations and amounts of haze need in small pieces. It never changes a result, only when
     // the work happens.
-    private void Ahead(double hours, Vector2 heights, float haze)
+    private void Ahead(double hours, Vector2 heights, float haze, float exact)
     {
         if (hours == _hours) return;
         if (_hours >= 0)
         {
             var moved = Vector2.Abs(heights - _heights);
-            if (heights.X > Darkest - 2) _tables.Prepare(heights.X, heights.X > _heights.X, haze);
-            if (heights.Y > Darkest - 2) _tables.Prepare(heights.Y, heights.Y > _heights.Y, haze);
-            // A table takes about a hundred pieces. A clock that runs fast needs more of them per frame.
-            _tables.Work(2 + (int)MathF.Min(250 * MathF.Max(moved.X, moved.Y), 22));
+            float thicker = exact - _haze;
+            _tables.Prepare(heights.X, heights.X > _heights.X, haze, thicker);
+            _tables.Prepare(heights.Y, heights.Y > _heights.Y, haze, thicker);
+            // A table takes about a hundred pieces. A clock that runs fast needs more of them per frame, and so does haze
+            // that comes fast.
+            _tables.Work(2 + (int)MathF.Min(MathF.Max(250 * MathF.Max(moved.X, moved.Y), 4000 * MathF.Abs(thicker)), 22));
         }
-        (_hours, _heights) = (hours, heights);
+        (_hours, _heights, _haze) = (hours, heights, exact);
     }
 
     private static Vector3 Scatter(in Glow glow, Vector3 d) => glow.Strength == 0 ? default
