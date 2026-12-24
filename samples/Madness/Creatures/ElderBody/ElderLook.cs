@@ -20,10 +20,11 @@ internal static class ElderLook
     internal static void Turntable()
     {
         SkinPose? pose = null; var bones = new Bone[Elderly.Bones]; var body = new ElderPose();
-        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, 0, 0, 1)); }, size);
+        void Add(string name, Func<float, ElderPose> stand, float size = 2.7f) => Show.Add(name, (scene, tick) => { pose ??= Near.CreatePose(SkinningMode.Gpu); ElderSkin.Rest.CopyTo(bones, 0); stand(tick / 60).Solve(bones); pose.SetLocal(bones); pose.AddTo(scene, Matrix4x4.Identity, new(0, 0, 0, 1)); Dim(scene, name); }, size);
         Add("oldone", t => body.Calm(t)); Add("oldone-asleep", t => body.Asleep());
         Add("oldone-wings", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .15f, .25f); return body; }, 4.4f);
         Add("oldone-flight", t => { body.Calm(t); for (int s = 0; s < 5; s++) body.Wings[s] = new(1, 0, .35f * MathF.Sin(t * 4), 1.35f); return body; }, 4.4f);
+        Add("oldone-lamp", t => body.Calm(t)); Add("oldone-dusk", t => body.Calm(t));
         // Every act and every move of a fight, as it runs: MAD_STAGE=show:act-tear and so on. A move takes a second for each of its phases.
         foreach (string act in (string[])["frozen", "lying", "cut", "thaw", "listen", "pipe", "examine", "prowl", "shadow", "tear", "grab", "carve", "warm", "mourn", "recoil", "retreat", "fly", "dead", "headless", "climb"]) Act(act, "none"); foreach (string move in (string[])["lash", "grasp", "slam", "throw", "spread"]) Act(move, "fight");
         Act("glide", "none", 1.1f); Act("rush", "none", 4.6f);
@@ -35,5 +36,14 @@ internal static class ElderLook
                 pose ??= Near.CreatePose(SkinningMode.Gpu); pose.SetLocal(motion.Bones); pose.AddTo(scene, Matrix4x4.Identity, new(name is "frozen" or "lying" ? .75f : 0, 0, motion.Glow, 1));
             }, 3.6f);
         }
+    }
+
+    // ---- Not under even light: a lamp in a hand, and dusk on the snow
+
+    private static readonly EnvironmentMap Night = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 4 ? new Vector3(.010f, .013f, .019f) : new(.006f, .006f, .007f))]), Evening = EnvironmentMap.Bake(16, 8, [.. Enumerable.Range(0, 128).Select(i => i / 16 < 4 ? new Vector3(.075f, .10f, .15f) : new(.05f, .065f, .09f))]);
+    private static void Dim(Scene scene, string name)
+    {
+        if (name.EndsWith("-lamp")) { scene.SunLight = default; scene.Environment = new EnvironmentLighting(Night); scene.ClearColor = new(.004f, .005f, .007f, 1); scene.LocalLights = [LocalLight.Point(new(1.0f, 1.55f, -1.5f), new Vector3(1, .62f, .30f) * 13, 9, true)]; }
+        else if (name.EndsWith("-dusk")) { scene.SunLight = new Vector3(.34f, .30f, .34f); scene.Environment = new EnvironmentLighting(Evening); scene.ClearColor = new(.10f, .13f, .19f, 1); }
     }
 }

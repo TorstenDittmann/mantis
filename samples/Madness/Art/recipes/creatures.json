@@ -20,6 +20,12 @@
     },
     "creatures_cilia": {
       "source": "creatures/cilia.glsl"
+    },
+    "creatures_hound": {
+      "source": "creatures/hound.glsl"
+    },
+    "creatures_houndfur": {
+      "source": "creatures/houndfur.glsl"
     }
   },
   "licenses": {

@@ -1,6 +1,7 @@
 using System.Numerics;
 using Mantis.Core;
 using Mantis.Game;
+using Mantis.Rendering;
 using static MantisProject.Exact;
 
 namespace MantisProject;
@@ -24,13 +25,13 @@ internal sealed class Walk(float eyes = Hero.EyeHeight) : Role
 
     public override void Tick(World world, in PlayerCommand command)
     {
-        var hero = world.Hero; var body = hero.Capsule!; Turn(world, command);
+        var hero = world.Hero; var body = hero.Capsule!; Turn(world, command); var wish = world.Arms.Filter(world, command);
         if ((command.Pressed & PlayerButtons.Crouch) != 0) hero.Crouched = !hero.Crouched;
-        bool runs = (command.Held & PlayerButtons.Sprint) != 0 && command.MoveY > .3 && world.Needs.Breath > .05f; if (runs) hero.Crouched = false;
-        var (s, c) = SinCos(hero.Yaw); float x = (float)command.MoveX, y = (float)command.MoveY, length = MathF.Sqrt(x * x + y * y);
+        bool runs = (wish.Held & PlayerButtons.Sprint) != 0 && command.MoveY > .3 && world.Needs.Breath > .05f; if (runs) hero.Crouched = false;
+        var (s, c) = SinCos(hero.Yaw); float x = (float)wish.MoveX, y = (float)wish.MoveY, length = MathF.Sqrt(x * x + y * y);
         float speed = (hero.Crouched ? Low : runs ? Run : Pace) / MathF.Max(1, length) * (y < 0 ? .75f : 1);
         var before = body.Feet; bool air = !body.Grounded; float fall = body.Velocity.Y;
-        body.Move(new(new((s * y + c * x) * speed, (-c * y + s * x) * speed), (command.Pressed & PlayerButtons.Jump) != 0 && body.Grounded, (command.Held & PlayerButtons.Jump) != 0));
+        body.Move(new(new Vector2((s * y + c * x) * speed, (-c * y + s * x) * speed) + world.Arms.Shove, (wish.Pressed & PlayerButtons.Jump) != 0 && body.Grounded, (wish.Held & PlayerButtons.Jump) != 0));
         hero.Feet = body.Feet; hero.Grounded = body.Grounded; float dx = hero.Feet.X - before.X, dz = hero.Feet.Z - before.Z; hero.Speed = MathF.Sqrt(dx * dx + dz * dz) / World.Dt; hero.Noise *= .95f;
         var stuff = world.Level.Of(body.Ground, hero.Feet);
         if (air && body.Grounded && fall < -2) world.Say("land", hero.Feet, Vector3.UnitY, -fall / 6, "hero", stuff.ToString().ToLowerInvariant());
@@ -39,6 +40,8 @@ internal sealed class Walk(float eyes = Hero.EyeHeight) : Role
         _eye += ((hero.Crouched ? _tall * .63f : _tall) - _eye) * .15f; _height += (hero.Feet.Y - _height) * (body.Grounded ? .3f : 1); hero.Eye = new(hero.Feet.X, _height + _eye, hero.Feet.Z);
         world.Arms.Tick(world, command); if (hero.Feet.Y < -400) world.Lose("fell"); Grasp(world, command);
     }
+
+    public override CameraPose Eyes(World world) { var pose = base.Eyes(world); var (hero, kick) = (world.Hero, world.Arms.Kick); return pose with { Target = pose.Eye + Direction(hero.Yaw + kick.Y, Math.Clamp(hero.Pitch + kick.X, -1.5, 1.5)), FieldOfView = pose.FieldOfView * world.Arms.Zoom, Roll = pose.Roll + kick.Z }; }
 
     private void Grasp(World world, in PlayerCommand command)
     {
@@ -65,18 +68,10 @@ internal sealed class Walk(float eyes = Hero.EyeHeight) : Role
         return new(LookX: Math.Round(Math.Clamp(turn * .2, -.09, .09), 4), LookY: Math.Round(Math.Clamp((pitch - world.Hero.Pitch) * .2, -.06, .06), 4));
     }
 
-    // Shoot at whoever attacks and can be seen, and step back from whoever is close.
-    private static PlayerCommand? Fight(World world)
-    {
-        Being? foe = null; float near = 40; foreach (var being in world.Beings) if (being.Foe) { float far = Length(being.Head - world.Hero.Eye); if (far < near && world.Level.Sees(world.Hero.Eye, being.Feet + new Vector3(0, being.Tall * .6f, 0))) (foe, near) = (being, far); }
-        if (foe == null || world.Arms.Has.Count == 0) return null; var arms = world.Arms; bool dry = arms.Now is { Holds: > 0 } && arms.Rounds is (0, 0), spare = arms.Has.Any(w => w != arms.Now); if (dry && spare && world.Tick % 40 == 0) return new(Pressed: PlayerButtons.Vault);
-        var command = Toward(world, foe.Feet + new Vector3(0, foe.Tall * .6f, 0)); bool on = Math.Abs(command.LookX) < .006 && Math.Abs(command.LookY) < .006; return command with { MoveY = arms.Now!.Holds == 0 ? near > 1.6f ? 1 : 0 : near < 5 ? -1 : 0, MoveX = near < 6 ? world.Tick / 90 % 2 == 0 ? .6 : -.6 : 0, Held = PlayerButtons.Aim, Pressed = on && arms.Wait == 0 ? PlayerButtons.Fire : 0 };
-    }
-
     private Goal? _goal; private Vector3[] _way = []; private int _passed, _stuck; private Vector3 _was;
     public override PlayerCommand Guide(World world)
     {
-        var hero = world.Hero; if (Fight(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default;
+        var hero = world.Hero; if (world.Arms.Guide(world) is { } fight) return fight; if (world.Goal is not { At: { } end } goal) return default;
         if (goal != _goal || _stuck > 240) { (_goal, _passed, _stuck) = (goal, 0, 0); _way = goal.Way ?? Paths.Find(world.Level, hero.Feet, end, goal.Handle != null ? 1.5f : .4f, goal.Handle != null); } var way = _way; while (_passed < way.Length && hero.Flat(way[_passed]) < (_passed + 1 < way.Length ? .45f : .7f)) _passed++;
         bool last = _passed >= way.Length; var at = last ? end : way[_passed]; var handle = goal.Handle is { } id ? world.Level.Handle(id) : null; if (last && handle != null) at = handle.At;
         float stop = handle != null ? handle.Reach * .75f : .4f; var way3 = at - hero.Eye; bool there = last && (handle != null ? Length(way3) < stop : hero.Flat(at) < stop);

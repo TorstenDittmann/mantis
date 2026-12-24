@@ -68,6 +68,8 @@ internal sealed class World
     public List<Being> Beings { get; } = [];
     public Needs Needs { get; } = new();
     public Arms Arms { get; } = new();
+    /// <summary>What belongs to a fight and to no single body: turns to attack, what flies, what burns.</summary>
+    public Fray Fray { get; } = new();
     public Air Air { get => _air; private set => _air = Studio.Weather == null ? value : Studio.Air(value); }
     private Air _air = new();
     public Talk Talk { get; } = new();
@@ -94,7 +96,7 @@ internal sealed class World
     public void Enter(Chapter chapter, Beat beat, bool now)
     {
         (Chapter, Beat, Tick, Goal, Lost, Over, _story, _until) = (chapter, beat, 0, null, null, false, null, null);
-        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Trail.Reset(); Score = ("", 0);
+        Beings.Clear(); Cues.Clear(); Talk.Quiet(); Needs.Reset(); Arms.Reset(); Fray.Reset(this); Trail.Reset(); Score = ("", 0);
         Level = new(chapter.Places()); Level.Lay(this, now);
         Blow(chapter.Air, 0); Hero.Place(this, beat.Feet, beat.Yaw); Be(new Walk());
         chapter.Set(this); Start(beat);
@@ -123,7 +125,7 @@ internal sealed class World
         Role.Tick(this, command); Level.Step();
         foreach (var place in Level.Places) place.Tick(this);
         for (int i = 0; i < Beings.Count; i++) Beings[i].Tick(this);
-        Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
+        Fray.Tick(this); Trail.Tick(this); Needs.Tick(this); Talk.Tick(this); Chapter.Tick(this); Tell();
     }
 
     // ---- What chapters and places call
@@ -149,28 +151,34 @@ internal sealed class World
 
     // ---- Fighting
 
-    /// <summary>Send a blow or a shot on its way. The first body or wall that it meets takes it.</summary>
+    /// <summary>Send a blow or a shot on its way. The first body or wall that it meets takes it. Shots go through cloth.</summary>
     public Being? Strike(Hit hit, float reach)
     {
-        float far = reach; Being? met = null; bool wall = Level.Rigid.CastRay(hit.From, hit.From + Exact.Scale(hit.Way, reach), out var at, Still); if (wall) far = at.Fraction * reach;
+        float far = reach, begun = 0; bool wall = false; RigidRayHit at = default; Stuff stuff = default;
+        for (int i = 0; i < 4; i++)
+        {
+            var from = hit.From + Exact.Scale(hit.Way, begun); wall = Level.Rigid.CastRay(from, hit.From + Exact.Scale(hit.Way, reach), out at, Still); if (!wall) break; far = begun + at.Fraction * (reach - begun); stuff = Level.Of(at.Body, hit.From + Exact.Scale(hit.Way, far));
+            if (stuff != Stuff.Cloth || hit.Kind is not ("bullet" or "disturb")) break; Say("impact", hit.From + Exact.Scale(hit.Way, far), at.Normal, hit.Harm, hit.By, "cloth"); begun = far + .02f; far = reach; wall = false;
+        }
+        Being? met = null; string part = "body";
         foreach (var being in Beings)
         {
             // Friends step aside for now.
-            if (being.Dead || being.Id == hit.By || hit.By == "hero" && !being.Foe) continue; var to = being.Feet - hit.From; float flat = hit.Way.X * hit.Way.X + hit.Way.Z * hit.Way.Z, along = Math.Clamp(flat < 1e-4f ? 0 : (to.X * hit.Way.X + to.Z * hit.Way.Z) / flat, 0, far), wide = being.Girth + (hit.Kind == "axe" ? .5f : 0);
-            float x = hit.Way.X * along - to.X, y = hit.Way.Y * along - to.Y, z = hit.Way.Z * along - to.Z; if (x * x + z * z < wide * wide && y > -.1f && y < being.Tall + .1f) (far, met) = (along, being);
+            if (being.Dead || being.Id == hit.By || !being.Foe && (hit.By == "hero" || being.Ally != null || Find<Being>(hit.By) is { Ally: not null })) continue;
+            if (being.Meets(hit.From, hit.Way, far, hit.Kind == "axe" ? .28f : .02f, out float along, out string where)) (far, met, part) = (along, being, where);
         }
-        var point = hit.From + Exact.Scale(hit.Way, far); if (hit.Kind == "blast") { Blast(point, 6, hit.Harm, hit.By); return met; }
-        if (met != null) met.Hurt(this, hit with { At = point }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, Level.Of(at.Body, point).ToString().ToLowerInvariant()); return met;
+        var point = hit.From + Exact.Scale(hit.Way, far); if (met != null) met.Hurt(this, hit with { At = point, Part = part }); else if (wall) Say("impact", point, at.Normal, hit.Harm, hit.By, (hit.Kind == "axe" ? "axe " : "") + stuff.ToString().ToLowerInvariant()); return met;
     }
-    private static readonly Mantis.Core.RigidFilter Still = new() { Dynamic = false };
+    private static readonly RigidFilter Still = new() { Dynamic = false };
     /// <summary>An explosion. Walls protect from it.</summary>
     public void Blast(Vector3 at, float radius, float harm, string by)
     {
-        Say("blast", at, Vector3.UnitY, harm / 2, by); foreach (var being in Beings.ToArray()) { var way = being.Head - at; float far = Exact.Length(way); if (far < radius && Level.Sees(at + new Vector3(0, .3f, 0), being.Head)) being.Hurt(this, new(at, way / MathF.Max(.1f, far), harm * (1 - far / radius), "blast", by) { At = being.Head }); }
-        float near = Exact.Length(Hero.Eye - at); if (near < radius && Level.Sees(at + new Vector3(0, .3f, 0), Hero.Eye)) Wound(.8f * (1 - near / radius), at);
+        Say("blast", at, Vector3.UnitY, harm / 2, by); Hero.Noise = 200; Fray.Kindle(this, at, radius * .5f); Fray.Kindle(this, at, radius * .5f); Fray.Kindle(this, at, radius * .5f);
+        foreach (var being in Beings.ToArray()) { var way = being.Head - at; float far = Exact.Length(way); if (far < radius && Level.Sees(at + new Vector3(0, .3f, 0), being.Head)) being.Hurt(this, new(at, way / MathF.Max(.1f, far), harm * (1 - far / radius), "blast", by) { At = being.Head, Weight = 3 * (1 - far / radius) + .5f }); }
+        float near = Exact.Length(Hero.Eye - at); if (near < radius && Level.Sees(at + new Vector3(0, .3f, 0), Hero.Eye)) Wound(.8f * (1 - near / radius), at, 9 * (1 - near / radius));
     }
-    /// <summary>Something hurt the player.</summary>
-    public void Wound(float harm, Vector3 from) { Needs.Wound(harm); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0) Lose("killed"); }
+    /// <summary>Something hurt the player, and pushed him with so many metres per second.</summary>
+    public void Wound(float harm, Vector3 from, float push = 2) { Needs.Wound(harm); Arms.Struck(this, harm, from, push); Say("wound", Hero.Eye, Hero.Eye - from, harm, "hero"); if (Needs.Life <= 0) Lose("killed"); }
     /// <summary>Nobody attacks any more.</summary>
     public Func<bool> Won() => () => { foreach (var being in Beings) if (being.Foe) return false; return true; };
 
