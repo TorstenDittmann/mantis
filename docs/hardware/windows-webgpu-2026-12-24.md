@@ -117,7 +117,7 @@ The worst frames of 1,465, 511 and 111 ms were not looked into.
 
 ## Fixed views
 
-22 views from eight games were drawn twice each, and all 22 were identical to the last pixel. Nobody has set tolerances or approved the pictures, so [ART-08](https://github.com/TorstenDittmann/mantis/issues/223) stays open.
+22 views from eight games were drawn twice each, and all 22 were identical to the last pixel. The [sheet](windows-rtx-5050-2026-12-24.jpg) shows them reduced, and the [list](windows-rtx-5050-2026-12-24.sha256) holds the SHA-256 of each full picture. The names end in the seed, for the Courtyard, and the tick. Nobody has set tolerances or approved the pictures, so [ART-08](https://github.com/TorstenDittmann/mantis/issues/223) stays open.
 
 ## Rendering tests
 
