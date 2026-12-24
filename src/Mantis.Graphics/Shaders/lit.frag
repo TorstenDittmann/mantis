@@ -148,6 +148,9 @@ layout(set=3, binding=0, std140) uniform LocalLighting {
     // Matches SmokeShadowBuffer: the sun's smoke map as three rows that give column, row and depth in slices, then its
     // first column in localLightData, texels per side and whether the sun has one.
     vec4 smokeMap[4];
+    // Matches WeatherBuffer.Snow: first texel, spacing and texels per side of the tracks in snow, then the snow renewed
+    // so far, their first column in localLightData, the thickness of a full cover and whether there are tracks.
+    vec4 snowTracks[2];
 };
 #ifdef IMPOSTOR
 // impostor.vert places a card, and impostor.glsl finds the mesh behind each of its pixels.
@@ -650,6 +653,33 @@ vec2 ripples(vec2 xz, float time) {
     return slope * .5;
 }
 
+// Tracks in lying snow at a point: how the pressed depth changes along x and z, in full covers per world unit, and the
+// depth from 0 to 1. See Mantis.Rendering.SnowTracks. Each texel holds the renewed snow at which its track is gone and
+// the height of its ground, two texels side by side in one of localLightData. Nine of them give smooth walls.
+vec3 snowTrack(vec3 p) {
+    float side = snowTracks[0].w;
+    vec2 at = p.xz / snowTracks[0].z, inside = at - snowTracks[0].xy;
+    vec2 border = min(inside, side - inside);
+    if (min(border.x, border.y) < 2.) return vec3(0.);
+    vec2 center = floor(at), f = at - center;
+    // Quadratic B-spline weights and their slopes.
+    vec3 wx = vec3(.5 * (1. - f.x) * (1. - f.x), .5 + f.x - f.x * f.x, .5 * f.x * f.x);
+    vec3 wz = vec3(.5 * (1. - f.y) * (1. - f.y), .5 + f.y - f.y * f.y, .5 * f.y * f.y);
+    vec3 dx = vec3(f.x - 1., 1. - 2. * f.x, f.x), dz = vec3(f.y - 1., 1. - 2. * f.y, f.y);
+    ivec2 first = ivec2(center) - 1;
+    vec3 track = vec3(0.);
+    for (int z = 0; z < 3; z++)
+        for (int x = 0; x < 3; x++) {
+            ivec2 texel = first + ivec2(x, z) & int(side) - 1;
+            vec4 pair = texelFetch(localLightData, ivec2(int(snowTracks[1].y) + (texel.x >> 1), texel.y), 0);
+            vec2 level = (texel.x & 1) == 0 ? pair.xy : pair.zw;
+            if (abs(level.y - p.y) > .6) continue;
+            track += max(level.x - snowTracks[1].x, 0.) * vec3(dx[x] * wz[z], wx[x] * dz[z], wx[x] * wz[z]);
+        }
+    track.xy /= snowTracks[0].z;
+    return track * smoothstep(2., .1 * side, min(border.x, border.y));
+}
+
 // Share of this pixel under snow, which light does not pass through.
 float snowCover = 0.;
 
@@ -699,17 +729,21 @@ void applyWeather(inout vec3 base, inout float metallic, inout float roughness, 
 #else
         float level = smoothstep(.35, .8, up);
 #endif
+        vec3 track = snowTracks[1].w > .5 ? snowTrack(world) : vec3(0.);
+        float thickness = snow * snowTracks[1].z;
+        // A deep track shows the ground. A shallower one leaves pressed snow.
+        snow *= 1. - smoothstep(.75, 1., track.z);
         float lying = level * smoothstep(1. - snow - .1, 1. - snow + .1, 1. - .5 * pattern
             - .5 * noise2(world.xz * 9.1));
         snowCover = lying;
-        base = mix(base, vec3(.88, .9, .93), lying);
+        base = mix(base, vec3(.88, .9, .93) * (1. - .2 * track.z), lying);
         metallic = mix(metallic, 0., lying);
         roughness = mix(roughness, .7, lying);
 #ifdef CUSTOM
         keptSpecular = mix(keptSpecular, 1., lying);
 #endif
-        ao = mix(ao, 1., lying);
-        n = normalize(mix(n, geometric, lying));
+        ao = mix(ao, 1., lying) * (1. - .45 * track.z * level);
+        n = normalize(mix(n, geometric, lying) + level * thickness * vec3(track.x, 0., track.y));
     }
 }
 

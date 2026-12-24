@@ -159,4 +159,77 @@ public sealed class StormEffectTests
         splashes.Draw(Yard(new Weather(), new(0, 1.7f, 0), 14, map));
         Assert.Equal(0, splashes.Edges);
     }
+
+    private static WeatherTimeline Snowy() => new(1, new WeatherRates { SnowSeconds = 60 },
+        new WeatherKey(0) { Temperature = -5, Snow = 1 }, new WeatherKey(1200) { Temperature = -5, Snow = 1 },
+        new WeatherKey(1201) { Temperature = -5 }, new WeatherKey(6000) { Temperature = -5 }, new WeatherKey(6001) { Temperature = -5, Snow = 1 });
+
+    [Fact]
+    public void NewSnowFillsTracks()
+    {
+        var weather = Snowy();
+        Assert.Equal(1200 / 3600.0, weather.SnowRenewed(1200), 1e-3);
+        Assert.Equal(weather.SnowRenewed(1201), weather.SnowRenewed(6000), 1e-9);
+        Assert.Equal(Snowy().SnowRenewed(9000), weather.SnowRenewed(9000));
+        var tracks = new SnowTracks(weather);
+        tracks.Press(new(2000, new(1, 0, 1), new(1, 0, 1.3f), .12f, .8f));
+        var heel = new Vector3(1, 0, 1.1f);
+        Assert.Equal(0, tracks.Depth(heel, 1999));
+        Assert.Equal(.8f, tracks.Depth(heel, 2000), 1e-4f);
+        Assert.Equal(.8f, tracks.Depth(heel, 6000), 1e-4f);
+        Assert.Equal(0, tracks.Depth(new(1.2f, 0, 1.1f), 2000));
+        // The floor above does not show the print.
+        Assert.Equal(0, tracks.Depth(new(1, 3, 1.1f), 2000));
+        // A minute of heavy snow is a full cover, so 24 seconds leave half of it.
+        Assert.Equal(.4f, tracks.Depth(heel, 6001 + 24 * 60), .01f);
+        Assert.Equal(0, tracks.Depth(heel, 6001 + 60 * 60));
+        Assert.Throws<ArgumentException>(() => tracks.Press(new(1999, heel, heel, .1f)));
+        Assert.Throws<ArgumentException>(() => tracks.Press(new(2001, heel, heel, 0)));
+    }
+
+    [Fact]
+    public void TheMapOfTracksDoesNotDependOnThePath()
+    {
+        var weather = Snowy();
+        var tracks = new SnowTracks(weather, 256, .05f);
+        SnowTrack Step(int i) => new(100 + 10 * i, new(.2f * i, 0, i % 2 * .2f), new(.2f * i + .25f, 0, i % 2 * .2f), .1f);
+        for (int i = 0; i < 100; i++)
+        {
+            tracks.Press(Step(i));
+            tracks.Update(100 + 10 * i, new(.2f * i, 1.7f, 0));
+        }
+        var direct = new SnowTracks(weather, 256, .05f);
+        for (int i = 0; i < 60; i++) direct.Press(Step(i));
+        // Seek back to the step 59 and compare with a map that never went further.
+        tracks.Rewind(100 + 590);
+        Assert.Equal(60, tracks.Tracks.Count);
+        tracks.Update(700, new(11, 1.7f, 0));
+        direct.Update(700, new(11, 1.7f, 0));
+        Assert.Equal(direct.Corner, tracks.Corner);
+        Assert.Equal(direct.Levels, tracks.Levels);
+        Assert.Equal(direct.Renewed, tracks.Renewed);
+        // The map and the direct answer agree.
+        int x = (int)MathF.Floor(10.1f / tracks.Spacing), z = 0, mask = tracks.Texels - 1;
+        var at = new Vector3((x + .5f) * tracks.Spacing, 0, (z + .5f) * tracks.Spacing);
+        Assert.True(tracks.Depth(at, 700) > .5f);
+        Assert.Equal(tracks.Depth(at, 700), tracks.Levels[(z & mask) * tracks.Texels + (x & mask)].X - tracks.Renewed, 1e-4f);
+        // Nothing changes, so nothing redraws.
+        long version = tracks.Version;
+        tracks.Update(701, new(11, 1.7f, 0));
+        Assert.Equal(version, tracks.Version);
+    }
+
+    [Fact]
+    public void TracksMeltWithTheSnow()
+    {
+        var weather = new WeatherTimeline(1, new WeatherRates { SnowSeconds = 60, MeltSeconds = 60 },
+            new WeatherKey(0) { Temperature = -5, Snow = 1 }, new WeatherKey(3600) { Temperature = -5, Snow = 1 },
+            new WeatherKey(3601) { Temperature = 5 }, new WeatherKey(9000) { Temperature = 5 }, new WeatherKey(9001) { Temperature = -5, Snow = 1 });
+        var tracks = new SnowTracks(weather);
+        tracks.Press(new(3500, default, default, .2f));
+        Assert.True(tracks.Depth(default, 3600) > .9f);
+        Assert.Equal(0, weather.Surfaces(9000).Snow);
+        // New snow after the thaw starts without the old track.
+        Assert.Equal(0, tracks.Depth(default, 10000));
+    }
 }

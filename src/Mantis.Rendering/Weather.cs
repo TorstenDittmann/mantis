@@ -59,6 +59,9 @@ public sealed record Weather
     /// </summary>
     public RainMap? Map { get; init; }
 
+    /// <summary>Tracks of feet and wheels in the lying snow. <see cref="SnowTracks.Update(Scene, int)"/> sets them.</summary>
+    public SnowTracks? Tracks { get; init; }
+
     // Which slants the picture needs. Wet ground stays dry under a roof after the rain has stopped.
     internal bool UsesRain => Rain > 0 || Streaks > 0 || Ripples > 0 || Wetness > 0 || Puddles > 0 || ShelteredWetness > 0
         || Lightning > 0;
@@ -169,13 +172,23 @@ public sealed class WeatherBuffer
     public bool Active { get; private set; }
     /// <summary>The heights that the last update described, if any are drawn.</summary>
     public RainMap? Map { get; private set; }
+    /// <summary>
+    /// The first texel of <see cref="Weather.Tracks"/>, their spacing and texels per side, then the snow renewed so far,
+    /// the first column, which the host fills in, the thickness of a full cover and whether there are tracks.
+    /// </summary>
+    internal float[] Snow { get; } = new float[SnowFloats];
+    internal const int SnowFloats = 8;
+    /// <summary>The tracks that the last update described, if there is snow to show them.</summary>
+    internal SnowTracks? Tracks { get; private set; }
 
     public void Update(Scene scene)
     {
         Array.Clear(Data);
         Array.Clear(Heights);
         Active = false;
+        Array.Clear(Snow);
         Map = null;
+        Tracks = null;
         if (scene.Weather is not { } w || scene.Lighting is null) return;
         Active = true;
         Write(0, new(w.Wetness, w.Puddles, w.SnowCover, w.Rain));
@@ -189,6 +202,12 @@ public sealed class WeatherBuffer
         }
         Write(Floats - 8, new(w.DropColor, w.Ripples ?? w.Rain));
         Write(Floats - 4, new(w.Streaks ?? w.Rain, w.Flakes ?? w.Snow, 0, 0));
+        if (w.Tracks is { Version: > 0 } tracks && w.SnowCover + w.ShelteredSnow > 0)
+        {
+            Tracks = tracks;
+            new Vector4(tracks.Corner.X, tracks.Corner.Z, tracks.Spacing, tracks.Texels).CopyTo(Snow, 0);
+            new Vector4(tracks.Renewed, 0, tracks.Thickness, 1).CopyTo(Snow, 4);
+        }
         if (w.Map is not { } map || !map.Layers[0].Valid && !map.Layers[1].Valid) return;
         Map = map;
         for (int i = 0; i < 2; i++)

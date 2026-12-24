@@ -1,0 +1,1206 @@
+{
+  "format": "mantis.prepare/1",
+  "fingerprint": "f018a7d8af47752d83d06bfe0273715eb57e80890f44dc3c3355a55c91117d5e",
+  "textureKey": "bf272acd340498def0b0f2c1ff4f161e0ad50c9e55f7d4050b6724c727211248",
+  "atlas": null,
+  "license": "CC0-1.0, see ASSETS.md",
+  "dependencies": {
+    "Models/barrel.glb": {
+      "sha256": "44ff67e24ae94a02eca3e2a765e7a56e4f2f6363104d8f1afc3aca507e4d2c9b",
+      "bytes": 525720,
+      "license": null
+    },
+    "Models/bucket.glb": {
+      "sha256": "995207035003150f1560e00f31a54af9580fd0ac8e3f71e8f32d3d2bb3f9219f",
+      "bytes": 327320,
+      "license": null
+    },
+    "Models/crate.glb": {
+      "sha256": "14ad9586b4c22552cee783aef2e6570397873538c6f1b57603098b4a1226e7a4",
+      "bytes": 258068,
+      "license": null
+    },
+    "Models/lantern.glb": {
+      "sha256": "0e134ad3d332e2487b5337882da881d4f318f6bc17dcf8548010c11569d708da",
+      "bytes": 630596,
+      "license": null
+    },
+    "Models/pick.glb": {
+      "sha256": "a30ea461ebb4badcf7bbc107c2a3516e1a540091936de9a4827231682ebc7284",
+      "bytes": 457528,
+      "license": null
+    },
+    "Models/surfaces.glb": {
+      "sha256": "c306c79d40c913f0b1b98388a15f0734ce9d46a4e8a62e5ceb57d57c8a75da94",
+      "bytes": 2594028,
+      "license": null
+    },
+    "Sounds/bell_0.ogg": {
+      "sha256": "c2b319ce906f435a2606857b3ea46042c4dbfaa85f090e2f796ccd472b452001",
+      "bytes": 10016,
+      "license": null
+    },
+    "Sounds/blast_0.ogg": {
+      "sha256": "63ecafc1ba3249437487f8e145a20cf36fa1815749ed66692a96ac16f80e9612",
+      "bytes": 22344,
+      "license": null
+    },
+    "Sounds/boom_0.ogg": {
+      "sha256": "6cc5ca0a68d901424515afaf9daabc940666764da58f03af416099dc9622c690",
+      "bytes": 32220,
+      "license": null
+    },
+    "Sounds/cave.ogg": {
+      "sha256": "b52eec3105ecb88aac4a2738a9c48c0abaa242e8f40d72cc21da469b23422646",
+      "bytes": 1013557,
+      "license": null
+    },
+    "Sounds/chime_0.ogg": {
+      "sha256": "6f869270846db99486bbcc4969957161945c567fe8b021d5ee66c0e0424947e2",
+      "bytes": 25078,
+      "license": null
+    },
+    "Sounds/clank_0.ogg": {
+      "sha256": "56b8fff08c34d52fb982963ec6b221a85a9cacf14d6b563ee25679502ae88f37",
+      "bytes": 27026,
+      "license": null
+    },
+    "Sounds/cloth_0.ogg": {
+      "sha256": "85b7db814627962369d41afa204fe52409c34ee738ab34262613b246f37adf1d",
+      "bytes": 11987,
+      "license": null
+    },
+    "Sounds/cloth_1.ogg": {
+      "sha256": "a71a10ab6e5ef40dba0a0b4f1b318306a19fb028f75c920a34b1dfb74590b1e0",
+      "bytes": 11678,
+      "license": null
+    },
+    "Sounds/crumble_0.ogg": {
+      "sha256": "44cbe9d4d5568fd5a5b97ac1ab9da7878badad8f74eea5bb38861dbb2d87a9aa",
+      "bytes": 14009,
+      "license": null
+    },
+    "Sounds/crumble_1.ogg": {
+      "sha256": "c542f881a1a92d95dd301ffb2b78e569a53063b684c8eadf01e3d7e8485f4384",
+      "bytes": 12703,
+      "license": null
+    },
+    "Sounds/crumble_2.ogg": {
+      "sha256": "6f8614c2912429983d9c795a0057bbd6d0ca48ba3dc5f06cb372d3e690f95295",
+      "bytes": 13477,
+      "license": null
+    },
+    "Sounds/crumble_3.ogg": {
+      "sha256": "d71f09b0398b54c57490ca2b8f97ab80e613c119e89b2b5d86f9293dbc48202e",
+      "bytes": 12066,
+      "license": null
+    },
+    "Sounds/crumble_4.ogg": {
+      "sha256": "75d0745bce10ee8acd8bf9ee693e882c39bfe0bc54a27343b372901de51d9f2a",
+      "bytes": 11078,
+      "license": null
+    },
+    "Sounds/debris_0.ogg": {
+      "sha256": "b749413108f0dd81bb7aac28d2c283fe9dc4ebafe4f10fc5700123cc9ebe67ca",
+      "bytes": 34391,
+      "license": null
+    },
+    "Sounds/drop_0.ogg": {
+      "sha256": "fbbe5b73f90a68bbd8a263495b6136c7355b794ecfc41cc2d631f16fb421ef18",
+      "bytes": 6713,
+      "license": null
+    },
+    "Sounds/fuse.ogg": {
+      "sha256": "0f78cd1564f519e500cdade907605e7e037b9fc63b39ac5e1cddd4369ad70035",
+      "bytes": 76072,
+      "license": null
+    },
+    "Sounds/glass_0.ogg": {
+      "sha256": "3a74080fbeba1021c8181853d99d66ce7705774cc7eefc00367e74b31167da0f",
+      "bytes": 5899,
+      "license": null
+    },
+    "Sounds/glass_1.ogg": {
+      "sha256": "c352204bfd12e77d78fdc246af2afac7b2a4513cabb716f300440abf486b5e27",
+      "bytes": 5989,
+      "license": null
+    },
+    "Sounds/glass_2.ogg": {
+      "sha256": "43c20092d4f5eb1ec13c61d01ff07d38af76c60201e6fb300971f04eb7e788b4",
+      "bytes": 5856,
+      "license": null
+    },
+    "Sounds/glass_3.ogg": {
+      "sha256": "afead54d066faf249fc3774039a4a702f3ca6773678bc6eb1e6f14a2307f6e58",
+      "bytes": 5854,
+      "license": null
+    },
+    "Sounds/land_0.ogg": {
+      "sha256": "a9b4a0def61b73c06bbdeeb44a5541feb542d52249e406ae6f89204685217edb",
+      "bytes": 6312,
+      "license": null
+    },
+    "Sounds/latch_0.ogg": {
+      "sha256": "df91bc1ca8ff85c34088b4e1c5f1df4f10945d15583e613ca7327b624d2955c8",
+      "bytes": 8056,
+      "license": null
+    },
+    "Sounds/latch_1.ogg": {
+      "sha256": "ac053a3dcbc06ace6498a50f48e1d4d3c890b6c145907c2f29968cfe1b7e4728",
+      "bytes": 10431,
+      "license": null
+    },
+    "Sounds/lurch_0.ogg": {
+      "sha256": "71eb188229101ce4b1696b409cf53567a45c4651bf42bd4ce5b5f8c7e3d28b62",
+      "bytes": 25762,
+      "license": null
+    },
+    "Sounds/motor.ogg": {
+      "sha256": "a54d260ddff0a0d37b87518ad7730c252fd68961b27bdd5def2322002d758583",
+      "bytes": 112645,
+      "license": null
+    },
+    "Sounds/music.ogg": {
+      "sha256": "7c511aacb9507d3d40bedd764cfa2c55b361d9257b973bf28a3e326feec6bb24",
+      "bytes": 1885569,
+      "license": null
+    },
+    "Sounds/pebbles_0.ogg": {
+      "sha256": "6ea8d9f66cce524a8855c95470ac93202203f8e92eaa28e58b8f37ce61ffd610",
+      "bytes": 21329,
+      "license": null
+    },
+    "Sounds/pebbles_1.ogg": {
+      "sha256": "c60bec564ad92a9cd6ef48a73cc2e2878d080c53daa08a076577cb99499e1d0d",
+      "bytes": 20471,
+      "license": null
+    },
+    "Sounds/pick_0.ogg": {
+      "sha256": "a20f0884beb690bd4997256dca2d5da39fabd7e37b3afdc808e91e7f65c03ce5",
+      "bytes": 7474,
+      "license": null
+    },
+    "Sounds/pick_1.ogg": {
+      "sha256": "5aa7dc89ceee3772fab74e5264978a0c6934894eb3d5692d49baf899df083de9",
+      "bytes": 6793,
+      "license": null
+    },
+    "Sounds/pick_2.ogg": {
+      "sha256": "c8b682c5387f5190c383195f18dead067c5e60ffab82899b1d7a27c62bffa121",
+      "bytes": 7152,
+      "license": null
+    },
+    "Sounds/pick_3.ogg": {
+      "sha256": "6a755261f189da426caddbc3cb9ed465ee2107c2025b842e66bef09d7ecf634a",
+      "bytes": 7359,
+      "license": null
+    },
+    "Sounds/pick_4.ogg": {
+      "sha256": "f5b60d1692dcfb45efebfa6f367f74a269e7cfa849c78b204c4d03a1547c65b2",
+      "bytes": 7086,
+      "license": null
+    },
+    "Sounds/pick_5.ogg": {
+      "sha256": "a31ff01aa51ec81be5f66d5dad9a9cfd4d8339f1e64a45b32f591f7b982f8f5b",
+      "bytes": 7562,
+      "license": null
+    },
+    "Sounds/pick_6.ogg": {
+      "sha256": "38d16b158ad656fb760933d8a8e13aa061af5ae8d585d46b109682f380b88239",
+      "bytes": 7520,
+      "license": null
+    },
+    "Sounds/pick_7.ogg": {
+      "sha256": "2fb07c5630649d5a6f643e0ab96debbdd6a1f5a4aade2bef918137c2f4b2cf8e",
+      "bytes": 7248,
+      "license": null
+    },
+    "Sounds/pickhall_0.ogg": {
+      "sha256": "8113a1599bb50c6dfe38c49bc2d7edb461508b24c129f102da5e856651335835",
+      "bytes": 12298,
+      "license": null
+    },
+    "Sounds/pickhall_1.ogg": {
+      "sha256": "e580fb758b61f7c27109f259052e91749eb4932592e061c228acf76022714421",
+      "bytes": 12442,
+      "license": null
+    },
+    "Sounds/pickhall_2.ogg": {
+      "sha256": "ce02166d506b0fb83a8b1341e4dd34709c44f9e4546821e02a6352fdd52e4ddc",
+      "bytes": 12503,
+      "license": null
+    },
+    "Sounds/pickhall_3.ogg": {
+      "sha256": "0c341a1c4bc351bf3f869a0c1abfb1b8f44c024f0731e1bdbccdd801472309e9",
+      "bytes": 12311,
+      "license": null
+    },
+    "Sounds/pickhall_4.ogg": {
+      "sha256": "282a571794e22f8a8453f09df9036d7323ab8fe2b3a6de3737f220d15b11d4d1",
+      "bytes": 9362,
+      "license": null
+    },
+    "Sounds/shatter_0.ogg": {
+      "sha256": "8c4bc734c034615599d4738a4f53596d0a5d66c1bffdff3a9645637779f534da",
+      "bytes": 15215,
+      "license": null
+    },
+    "Sounds/shatter_1.ogg": {
+      "sha256": "91c56ee9bc81ab50386f9424202ef35c2cb2b7e24256432730b32166221f577f",
+      "bytes": 17740,
+      "license": null
+    },
+    "Sounds/shatter_2.ogg": {
+      "sha256": "58e6bdd77b33b48f02579dadb097572de39a6b02c7fedb2d60bdea282e377cf8",
+      "bytes": 16244,
+      "license": null
+    },
+    "Sounds/slide_0.ogg": {
+      "sha256": "53a754bbd848d161ad6fcad9a00a9d5357dd0a49e942ce2e0978cfe70204bce1",
+      "bytes": 33271,
+      "license": null
+    },
+    "Sounds/slide_1.ogg": {
+      "sha256": "278f54e1cdd7a4d04e4941ae7e564a9a20c453e8cd13f4063ac4bccfb6ee1abd",
+      "bytes": 32548,
+      "license": null
+    },
+    "Sounds/slide_2.ogg": {
+      "sha256": "1bb8ce9a6dd1cc2bb52b82fe9bfca79c78ec691a0ff64f411b4bde17f08a8ca3",
+      "bytes": 33398,
+      "license": null
+    },
+    "Sounds/slide_3.ogg": {
+      "sha256": "2d325b690a8d546740d4ce2f3dfc267aaa35b6cce7f2242a84579d7e01ecfd95",
+      "bytes": 23947,
+      "license": null
+    },
+    "Sounds/song.ogg": {
+      "sha256": "b1a76ea09663d14221ea0165d4266311b07ba891a338018ebc5ac9045dfb5587",
+      "bytes": 142962,
+      "license": null
+    },
+    "Sounds/splash_0.ogg": {
+      "sha256": "2b7f5059a86ca7b2a178b6f631124ff8f7aa23d75aa126e46da16d057ab72b77",
+      "bytes": 9208,
+      "license": null
+    },
+    "Sounds/splash_1.ogg": {
+      "sha256": "205f9ded808f561f296ae86a581c7c7102e40243c300f7fa5270c12301b5866b",
+      "bytes": 9514,
+      "license": null
+    },
+    "Sounds/splash_2.ogg": {
+      "sha256": "5adebb0e9ed9ffb39ebeefbb285c402c895c539732972d2c16c80186812291d1",
+      "bytes": 9291,
+      "license": null
+    },
+    "Sounds/splash_3.ogg": {
+      "sha256": "1fd318b6a4d6d9afecee1fbd9720eebdf746f47c003e52a6374a5cd135c492e0",
+      "bytes": 8210,
+      "license": null
+    },
+    "Sounds/step_0.ogg": {
+      "sha256": "adf704b6426133ed151e34ebfe2674ff708eab76558805ad95f832bc8056aae9",
+      "bytes": 6504,
+      "license": null
+    },
+    "Sounds/step_1.ogg": {
+      "sha256": "a05e32e8b24b4d89570ce5355cdc843b7527da182fb19965abe50fdaccd5a984",
+      "bytes": 7325,
+      "license": null
+    },
+    "Sounds/step_2.ogg": {
+      "sha256": "b08b8fb7a4f56b5ba7fb5b878d67373bf0b275dfcc2d2a86e6c61c0b99c24599",
+      "bytes": 7573,
+      "license": null
+    },
+    "Sounds/step_3.ogg": {
+      "sha256": "77f3daefbb2144268d52d62519dc9806d63049a3c72b08e023786fbd34304ac9",
+      "bytes": 6984,
+      "license": null
+    },
+    "Sounds/step_4.ogg": {
+      "sha256": "f853234c34d8d66a4cb718caaace2be1d0b736cb4fa51f44b8dd6477112c3b30",
+      "bytes": 7267,
+      "license": null
+    },
+    "Sounds/step_5.ogg": {
+      "sha256": "943e80e8eb717a823711192985aec64d8b09253a815127039209ee57797fa45d",
+      "bytes": 7231,
+      "license": null
+    },
+    "Sounds/step_6.ogg": {
+      "sha256": "b3b91e7a3ddb9aa6840facaa434b8c8c2c6e2152ed47ef4a4dd943db636bd64f",
+      "bytes": 7665,
+      "license": null
+    },
+    "Sounds/step_7.ogg": {
+      "sha256": "7bf70e484282576ab8f5eaca5343f1e242f882c907caf54d4d77f4772de2b709",
+      "bytes": 8063,
+      "license": null
+    },
+    "Sounds/step_8.ogg": {
+      "sha256": "f1cc0367d824ce18c7ed59fc050839583cc243b755f05e5cb6045cac8044b0e7",
+      "bytes": 8398,
+      "license": null
+    },
+    "Sounds/stone_0.ogg": {
+      "sha256": "95c1593b779f863b3acfae132dbea0979dea99730658c70b8390ef1ef7f1595d",
+      "bytes": 12201,
+      "license": null
+    },
+    "Sounds/stone_1.ogg": {
+      "sha256": "c7f55bcb7758b3a482264c803df60cd9fad61722a2e9645180556a62076462a0",
+      "bytes": 12213,
+      "license": null
+    },
+    "Sounds/stone_2.ogg": {
+      "sha256": "8e9ce984101acfe2659f2c13837f861c79be60b291d7a58d3140d7e8dfab9f87",
+      "bytes": 8194,
+      "license": null
+    },
+    "Sounds/stone_3.ogg": {
+      "sha256": "9e4e7e3f8ac52bd257c8d54284367826b9b2c5b31db67c7ca20b6617489a2480",
+      "bytes": 13943,
+      "license": null
+    },
+    "Sounds/stone_4.ogg": {
+      "sha256": "4244e672aedbb00e3f5212577ca8810168bbee93dad9f8863cb92def231a4281",
+      "bytes": 12201,
+      "license": null
+    },
+    "Sounds/swing_0.ogg": {
+      "sha256": "c8d6b31232ff6257490ffbb82d3a123d948e61be3cd8eaa5291fa95e8f6db16c",
+      "bytes": 7121,
+      "license": null
+    },
+    "Sounds/swing_1.ogg": {
+      "sha256": "f8d60fc810ee922d9d224a57cfbe40617d161fff2de3af3cf5e2fc421dcab4b7",
+      "bytes": 7056,
+      "license": null
+    },
+    "Sounds/swing_2.ogg": {
+      "sha256": "dcf8a6340f96a74cc558c39e467eccb92eff7d689e08e5a338d0088b6cacc143",
+      "bytes": 7128,
+      "license": null
+    },
+    "Sounds/swing_3.ogg": {
+      "sha256": "71c0a42977c537a6daeb5764689474c4daa81be313f25cd7a39b3a7610ddbb4d",
+      "bytes": 7041,
+      "license": null
+    },
+    "Sounds/swing_4.ogg": {
+      "sha256": "48153065b209ab55fc639ec267e6bf40e83639340903d7434782b05610212f6d",
+      "bytes": 7060,
+      "license": null
+    },
+    "Sounds/swing_5.ogg": {
+      "sha256": "15596124212a9760edb95358ec89232260ac48578485a586decffb2e80296234",
+      "bytes": 6983,
+      "license": null
+    },
+    "cap.glsl": {
+      "sha256": "41a70bbc3bc6e8c7448bb9b8910145991fab7e326b2101e8004dfb576da6b620",
+      "bytes": 1305,
+      "license": null
+    },
+    "cave.glsl": {
+      "sha256": "19f0f8f38e5875626df3d0738916dd62fb94dcc51e4591cfcd0fc18d37476df3",
+      "bytes": 7779,
+      "license": null
+    },
+    "crystal.glsl": {
+      "sha256": "2773a33d474cd78504a7f5bd6b528293e4f21d26a68a036d43293bb43175f002",
+      "bytes": 2132,
+      "license": null
+    },
+    "space-grotesk.woff2": {
+      "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+      "bytes": 22288,
+      "license": "OFL-1.1, Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)"
+    },
+    "timber.glsl": {
+      "sha256": "237daf71dde7398d4c9501b58f284615140604d0551c597096d7a06c4ec140c9",
+      "bytes": 1160,
+      "license": null
+    }
+  },
+  "files": {
+    "Prepared/0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d.woff2": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "Prepared/0c341a1c4bc351bf3f869a0c1abfb1b8f44c024f0731e1bdbccdd801472309e9.ogg": "0c341a1c4bc351bf3f869a0c1abfb1b8f44c024f0731e1bdbccdd801472309e9",
+    "Prepared/0d8a59c6b54a2ba11b6eeb8a8d6b25d3873a48b0d5245ee3e3eb68deccec15d1.mtex": "e08878e2b0000201b685440e2c5266dbf8183076bfd7a56ae06aef7a71075a12",
+    "Prepared/0f78cd1564f519e500cdade907605e7e037b9fc63b39ac5e1cddd4369ad70035.ogg": "0f78cd1564f519e500cdade907605e7e037b9fc63b39ac5e1cddd4369ad70035",
+    "Prepared/15596124212a9760edb95358ec89232260ac48578485a586decffb2e80296234.ogg": "15596124212a9760edb95358ec89232260ac48578485a586decffb2e80296234",
+    "Prepared/1bb8ce9a6dd1cc2bb52b82fe9bfca79c78ec691a0ff64f411b4bde17f08a8ca3.ogg": "1bb8ce9a6dd1cc2bb52b82fe9bfca79c78ec691a0ff64f411b4bde17f08a8ca3",
+    "Prepared/1c99a2f1303bfb2cdc8e85b95a5f09f092ca99b72ab669a92f94938c86023454.glb": "1c99a2f1303bfb2cdc8e85b95a5f09f092ca99b72ab669a92f94938c86023454",
+    "Prepared/1fd318b6a4d6d9afecee1fbd9720eebdf746f47c003e52a6374a5cd135c492e0.ogg": "1fd318b6a4d6d9afecee1fbd9720eebdf746f47c003e52a6374a5cd135c492e0",
+    "Prepared/205f9ded808f561f296ae86a581c7c7102e40243c300f7fa5270c12301b5866b.ogg": "205f9ded808f561f296ae86a581c7c7102e40243c300f7fa5270c12301b5866b",
+    "Prepared/21fd47e5a7585b4970366d8c3198b407733dcf34b044917301c9d9fadb8592c1.mtex": "9ddfb58c116f66482993d16420b7b33d23b19104738e8a306c834c2db523d1eb",
+    "Prepared/250c7983921f9a32f3275cdf1ce285c6ac0579f93a2f004e87fcf883370cf39d.glb": "250c7983921f9a32f3275cdf1ce285c6ac0579f93a2f004e87fcf883370cf39d",
+    "Prepared/271ff4a3be502525bb33438243f4b72271dda75b9c4c8bfb0a5c9c2d6ca5ee05.surface": "6fb431374490b6e22f86ce85016a963e87016c61efd62fc3e2b5ae4c870a5d59",
+    "Prepared/278f54e1cdd7a4d04e4941ae7e564a9a20c453e8cd13f4063ac4bccfb6ee1abd.ogg": "278f54e1cdd7a4d04e4941ae7e564a9a20c453e8cd13f4063ac4bccfb6ee1abd",
+    "Prepared/282a571794e22f8a8453f09df9036d7323ab8fe2b3a6de3737f220d15b11d4d1.ogg": "282a571794e22f8a8453f09df9036d7323ab8fe2b3a6de3737f220d15b11d4d1",
+    "Prepared/2b7f5059a86ca7b2a178b6f631124ff8f7aa23d75aa126e46da16d057ab72b77.ogg": "2b7f5059a86ca7b2a178b6f631124ff8f7aa23d75aa126e46da16d057ab72b77",
+    "Prepared/2d316a73bce0f07c086867ad37631ab78f2588c00a7e19e378a96dbaf5c4aa14.mtex": "82502c57e6075a3866c8cfe99ec9f948c52890692e99bea2f23fa7d312839aee",
+    "Prepared/2d325b690a8d546740d4ce2f3dfc267aaa35b6cce7f2242a84579d7e01ecfd95.ogg": "2d325b690a8d546740d4ce2f3dfc267aaa35b6cce7f2242a84579d7e01ecfd95",
+    "Prepared/2fb07c5630649d5a6f643e0ab96debbdd6a1f5a4aade2bef918137c2f4b2cf8e.ogg": "2fb07c5630649d5a6f643e0ab96debbdd6a1f5a4aade2bef918137c2f4b2cf8e",
+    "Prepared/38d16b158ad656fb760933d8a8e13aa061af5ae8d585d46b109682f380b88239.ogg": "38d16b158ad656fb760933d8a8e13aa061af5ae8d585d46b109682f380b88239",
+    "Prepared/3a74080fbeba1021c8181853d99d66ce7705774cc7eefc00367e74b31167da0f.ogg": "3a74080fbeba1021c8181853d99d66ce7705774cc7eefc00367e74b31167da0f",
+    "Prepared/4244e672aedbb00e3f5212577ca8810168bbee93dad9f8863cb92def231a4281.ogg": "4244e672aedbb00e3f5212577ca8810168bbee93dad9f8863cb92def231a4281",
+    "Prepared/43c20092d4f5eb1ec13c61d01ff07d38af76c60201e6fb300971f04eb7e788b4.ogg": "43c20092d4f5eb1ec13c61d01ff07d38af76c60201e6fb300971f04eb7e788b4",
+    "Prepared/441632a424d034e1e4eebab55e9fb2d783ba2747fbcd1abcf2be09b025bf6d19.mtex": "38e298413adc7646735960c2ec512ad5b402dbdb7430803b56b9cc79c2826494",
+    "Prepared/44cbe9d4d5568fd5a5b97ac1ab9da7878badad8f74eea5bb38861dbb2d87a9aa.ogg": "44cbe9d4d5568fd5a5b97ac1ab9da7878badad8f74eea5bb38861dbb2d87a9aa",
+    "Prepared/48153065b209ab55fc639ec267e6bf40e83639340903d7434782b05610212f6d.ogg": "48153065b209ab55fc639ec267e6bf40e83639340903d7434782b05610212f6d",
+    "Prepared/491b2ae4ad2737bc68a0d4876b0a4bb225e7d7679814efe4a8b06545ce314519.mtex": "c779579f591e3e3ec93db4afca608c3e6f49e6d73b52b83e0529281282c0967c",
+    "Prepared/4b7d882e7762998df6288ad1e360063ce3cf5bc02aa25b2f3bb39f1300f351d7.mtex": "7f02bbac5963967c92b820ba781139b0a244f7c3fc885da9aa3c46a6e1ef699b",
+    "Prepared/4e0c32a43a7e5d7378870d2f30547db7bf72f1f8c7a18378889df4ea29b43e6b.glb": "4e0c32a43a7e5d7378870d2f30547db7bf72f1f8c7a18378889df4ea29b43e6b",
+    "Prepared/53a754bbd848d161ad6fcad9a00a9d5357dd0a49e942ce2e0978cfe70204bce1.ogg": "53a754bbd848d161ad6fcad9a00a9d5357dd0a49e942ce2e0978cfe70204bce1",
+    "Prepared/56b8fff08c34d52fb982963ec6b221a85a9cacf14d6b563ee25679502ae88f37.ogg": "56b8fff08c34d52fb982963ec6b221a85a9cacf14d6b563ee25679502ae88f37",
+    "Prepared/58e6bdd77b33b48f02579dadb097572de39a6b02c7fedb2d60bdea282e377cf8.ogg": "58e6bdd77b33b48f02579dadb097572de39a6b02c7fedb2d60bdea282e377cf8",
+    "Prepared/59a3a8a912e037a3722095926187853ed97709cd8c884661bb2b80f5db22d20e.surface": "4e3e4d6460762d54a64ddff5b832a0b5a80af5a32e4bff77a65a0df465e623fb",
+    "Prepared/5aa7dc89ceee3772fab74e5264978a0c6934894eb3d5692d49baf899df083de9.ogg": "5aa7dc89ceee3772fab74e5264978a0c6934894eb3d5692d49baf899df083de9",
+    "Prepared/5adebb0e9ed9ffb39ebeefbb285c402c895c539732972d2c16c80186812291d1.ogg": "5adebb0e9ed9ffb39ebeefbb285c402c895c539732972d2c16c80186812291d1",
+    "Prepared/5b1bf92f7ce5582c48627336ecfc384e2fcc5219132418c73d6add84752c35c7.mtex": "9357e22d60419c8b6e886047c20b422b9d6bc676a9ae2516ad187326e4559f79",
+    "Prepared/63ecafc1ba3249437487f8e145a20cf36fa1815749ed66692a96ac16f80e9612.ogg": "63ecafc1ba3249437487f8e145a20cf36fa1815749ed66692a96ac16f80e9612",
+    "Prepared/6a755261f189da426caddbc3cb9ed465ee2107c2025b842e66bef09d7ecf634a.ogg": "6a755261f189da426caddbc3cb9ed465ee2107c2025b842e66bef09d7ecf634a",
+    "Prepared/6cc5ca0a68d901424515afaf9daabc940666764da58f03af416099dc9622c690.ogg": "6cc5ca0a68d901424515afaf9daabc940666764da58f03af416099dc9622c690",
+    "Prepared/6ea8d9f66cce524a8855c95470ac93202203f8e92eaa28e58b8f37ce61ffd610.ogg": "6ea8d9f66cce524a8855c95470ac93202203f8e92eaa28e58b8f37ce61ffd610",
+    "Prepared/6f8614c2912429983d9c795a0057bbd6d0ca48ba3dc5f06cb372d3e690f95295.ogg": "6f8614c2912429983d9c795a0057bbd6d0ca48ba3dc5f06cb372d3e690f95295",
+    "Prepared/6f869270846db99486bbcc4969957161945c567fe8b021d5ee66c0e0424947e2.ogg": "6f869270846db99486bbcc4969957161945c567fe8b021d5ee66c0e0424947e2",
+    "Prepared/71c0a42977c537a6daeb5764689474c4daa81be313f25cd7a39b3a7610ddbb4d.ogg": "71c0a42977c537a6daeb5764689474c4daa81be313f25cd7a39b3a7610ddbb4d",
+    "Prepared/71eb188229101ce4b1696b409cf53567a45c4651bf42bd4ce5b5f8c7e3d28b62.ogg": "71eb188229101ce4b1696b409cf53567a45c4651bf42bd4ce5b5f8c7e3d28b62",
+    "Prepared/75d0745bce10ee8acd8bf9ee693e882c39bfe0bc54a27343b372901de51d9f2a.ogg": "75d0745bce10ee8acd8bf9ee693e882c39bfe0bc54a27343b372901de51d9f2a",
+    "Prepared/77f3daefbb2144268d52d62519dc9806d63049a3c72b08e023786fbd34304ac9.ogg": "77f3daefbb2144268d52d62519dc9806d63049a3c72b08e023786fbd34304ac9",
+    "Prepared/7bf70e484282576ab8f5eaca5343f1e242f882c907caf54d4d77f4772de2b709.ogg": "7bf70e484282576ab8f5eaca5343f1e242f882c907caf54d4d77f4772de2b709",
+    "Prepared/7c511aacb9507d3d40bedd764cfa2c55b361d9257b973bf28a3e326feec6bb24.ogg": "7c511aacb9507d3d40bedd764cfa2c55b361d9257b973bf28a3e326feec6bb24",
+    "Prepared/8113a1599bb50c6dfe38c49bc2d7edb461508b24c129f102da5e856651335835.ogg": "8113a1599bb50c6dfe38c49bc2d7edb461508b24c129f102da5e856651335835",
+    "Prepared/81905c605fab5b606142d892f576a4859d672a5cff87882177ede642e7cbbadc.mtex": "348250ebeb81979a40d23f57ca4ef200a1eb16354f1b15cbff05294fe8916caf",
+    "Prepared/85b7db814627962369d41afa204fe52409c34ee738ab34262613b246f37adf1d.ogg": "85b7db814627962369d41afa204fe52409c34ee738ab34262613b246f37adf1d",
+    "Prepared/8acbe832ca6e4444035450e8a28de1a26d258d66878ede68bd91af3965aff93c.mtex": "1db59fd7ed7195304c9f377ccb0b9be1c1cf851da7a967499c9ee1d8edef810e",
+    "Prepared/8c4bc734c034615599d4738a4f53596d0a5d66c1bffdff3a9645637779f534da.ogg": "8c4bc734c034615599d4738a4f53596d0a5d66c1bffdff3a9645637779f534da",
+    "Prepared/8c9291fd2b655f7494d9123cd4e8fae51f67e917e2437d86b23c453be4c53936.glb": "8c9291fd2b655f7494d9123cd4e8fae51f67e917e2437d86b23c453be4c53936",
+    "Prepared/8e9ce984101acfe2659f2c13837f861c79be60b291d7a58d3140d7e8dfab9f87.ogg": "8e9ce984101acfe2659f2c13837f861c79be60b291d7a58d3140d7e8dfab9f87",
+    "Prepared/912c5c63eb8da0950e22482cf7421b81b549e0df475f124e635c681a3297e7e5.mtex": "a4bf2c658d8fdf924939924a5dae06240a2cf5c609c6056831863ab9e7465840",
+    "Prepared/91c56ee9bc81ab50386f9424202ef35c2cb2b7e24256432730b32166221f577f.ogg": "91c56ee9bc81ab50386f9424202ef35c2cb2b7e24256432730b32166221f577f",
+    "Prepared/943e80e8eb717a823711192985aec64d8b09253a815127039209ee57797fa45d.ogg": "943e80e8eb717a823711192985aec64d8b09253a815127039209ee57797fa45d",
+    "Prepared/95c1593b779f863b3acfae132dbea0979dea99730658c70b8390ef1ef7f1595d.ogg": "95c1593b779f863b3acfae132dbea0979dea99730658c70b8390ef1ef7f1595d",
+    "Prepared/9a9bf1d3cecb4105559716feb0a426829713d666d613cc04a02fe57a2629a53c.mtex": "419a0035a5e60850d0dee252890050ee1ea6d223e97df28fcdf74afb74ac4bfe",
+    "Prepared/9e4e7e3f8ac52bd257c8d54284367826b9b2c5b31db67c7ca20b6617489a2480.ogg": "9e4e7e3f8ac52bd257c8d54284367826b9b2c5b31db67c7ca20b6617489a2480",
+    "Prepared/a05e32e8b24b4d89570ce5355cdc843b7527da182fb19965abe50fdaccd5a984.ogg": "a05e32e8b24b4d89570ce5355cdc843b7527da182fb19965abe50fdaccd5a984",
+    "Prepared/a20f0884beb690bd4997256dca2d5da39fabd7e37b3afdc808e91e7f65c03ce5.ogg": "a20f0884beb690bd4997256dca2d5da39fabd7e37b3afdc808e91e7f65c03ce5",
+    "Prepared/a31ff01aa51ec81be5f66d5dad9a9cfd4d8339f1e64a45b32f591f7b982f8f5b.ogg": "a31ff01aa51ec81be5f66d5dad9a9cfd4d8339f1e64a45b32f591f7b982f8f5b",
+    "Prepared/a54d260ddff0a0d37b87518ad7730c252fd68961b27bdd5def2322002d758583.ogg": "a54d260ddff0a0d37b87518ad7730c252fd68961b27bdd5def2322002d758583",
+    "Prepared/a71a10ab6e5ef40dba0a0b4f1b318306a19fb028f75c920a34b1dfb74590b1e0.ogg": "a71a10ab6e5ef40dba0a0b4f1b318306a19fb028f75c920a34b1dfb74590b1e0",
+    "Prepared/a71eb25682ee82df06319cc2e228272c22303744fa378e361233182c32bd30b6.surface": "bb29ca33783e969fd5de8af0a0468f97c46c731bfc5549347b431aed5f768768",
+    "Prepared/a9b4a0def61b73c06bbdeeb44a5541feb542d52249e406ae6f89204685217edb.ogg": "a9b4a0def61b73c06bbdeeb44a5541feb542d52249e406ae6f89204685217edb",
+    "Prepared/aa27856d434deba1673069c2f534b38f4e75fdde99086c5ec97671686b0d60d9.mtex": "3ef36e33604b144035de3eb60b49744c2d4827bfbac7d6d638b3795681f6f004",
+    "Prepared/ac053a3dcbc06ace6498a50f48e1d4d3c890b6c145907c2f29968cfe1b7e4728.ogg": "ac053a3dcbc06ace6498a50f48e1d4d3c890b6c145907c2f29968cfe1b7e4728",
+    "Prepared/adf704b6426133ed151e34ebfe2674ff708eab76558805ad95f832bc8056aae9.ogg": "adf704b6426133ed151e34ebfe2674ff708eab76558805ad95f832bc8056aae9",
+    "Prepared/afead54d066faf249fc3774039a4a702f3ca6773678bc6eb1e6f14a2307f6e58.ogg": "afead54d066faf249fc3774039a4a702f3ca6773678bc6eb1e6f14a2307f6e58",
+    "Prepared/b08b8fb7a4f56b5ba7fb5b878d67373bf0b275dfcc2d2a86e6c61c0b99c24599.ogg": "b08b8fb7a4f56b5ba7fb5b878d67373bf0b275dfcc2d2a86e6c61c0b99c24599",
+    "Prepared/b1a76ea09663d14221ea0165d4266311b07ba891a338018ebc5ac9045dfb5587.ogg": "b1a76ea09663d14221ea0165d4266311b07ba891a338018ebc5ac9045dfb5587",
+    "Prepared/b3b91e7a3ddb9aa6840facaa434b8c8c2c6e2152ed47ef4a4dd943db636bd64f.ogg": "b3b91e7a3ddb9aa6840facaa434b8c8c2c6e2152ed47ef4a4dd943db636bd64f",
+    "Prepared/b52eec3105ecb88aac4a2738a9c48c0abaa242e8f40d72cc21da469b23422646.ogg": "b52eec3105ecb88aac4a2738a9c48c0abaa242e8f40d72cc21da469b23422646",
+    "Prepared/b60984292f1166eb9824bcc73fe3a7a0525af1427889e7a0d60c89aebaa5c4df.mtex": "ba13f6672490366536b4259234923405edc5dc644cd4192ea6406a8131ba3fd6",
+    "Prepared/b749413108f0dd81bb7aac28d2c283fe9dc4ebafe4f10fc5700123cc9ebe67ca.ogg": "b749413108f0dd81bb7aac28d2c283fe9dc4ebafe4f10fc5700123cc9ebe67ca",
+    "Prepared/b9330f6982311266501fc2e5edf49d0211aed0eb2f05bf361cf06412af7cc69c.glb": "b9330f6982311266501fc2e5edf49d0211aed0eb2f05bf361cf06412af7cc69c",
+    "Prepared/bdea92025ba5a48f09bcdccbae9318414b8a847a5d6d4f4c822b4e2f27c42ab2.mtex": "c99cbd7d5dda13aec5a6c37683683e8396bc87437890296858a6967325f34dc2",
+    "Prepared/c2b319ce906f435a2606857b3ea46042c4dbfaa85f090e2f796ccd472b452001.ogg": "c2b319ce906f435a2606857b3ea46042c4dbfaa85f090e2f796ccd472b452001",
+    "Prepared/c352204bfd12e77d78fdc246af2afac7b2a4513cabb716f300440abf486b5e27.ogg": "c352204bfd12e77d78fdc246af2afac7b2a4513cabb716f300440abf486b5e27",
+    "Prepared/c4bb66951b245e8efdb38358992693b9a4e70301475288a65582165685023544.mtex": "8a950b5de6d7db2c87f4473b98b4dea02e871465353f589c3a64725af2c5e5c7",
+    "Prepared/c542f881a1a92d95dd301ffb2b78e569a53063b684c8eadf01e3d7e8485f4384.ogg": "c542f881a1a92d95dd301ffb2b78e569a53063b684c8eadf01e3d7e8485f4384",
+    "Prepared/c60bec564ad92a9cd6ef48a73cc2e2878d080c53daa08a076577cb99499e1d0d.ogg": "c60bec564ad92a9cd6ef48a73cc2e2878d080c53daa08a076577cb99499e1d0d",
+    "Prepared/c7f55bcb7758b3a482264c803df60cd9fad61722a2e9645180556a62076462a0.ogg": "c7f55bcb7758b3a482264c803df60cd9fad61722a2e9645180556a62076462a0",
+    "Prepared/c8b682c5387f5190c383195f18dead067c5e60ffab82899b1d7a27c62bffa121.ogg": "c8b682c5387f5190c383195f18dead067c5e60ffab82899b1d7a27c62bffa121",
+    "Prepared/c8d6b31232ff6257490ffbb82d3a123d948e61be3cd8eaa5291fa95e8f6db16c.ogg": "c8d6b31232ff6257490ffbb82d3a123d948e61be3cd8eaa5291fa95e8f6db16c",
+    "Prepared/c93ab9587dc0548c6a1153f6694f1bc2a2e3fdfa3dd75fd197d45c5d6b80c8ad.mtex": "f98ac40456cf415b6022096fcc2098ad217e548abac7073eacc3b54642621e29",
+    "Prepared/ce02166d506b0fb83a8b1341e4dd34709c44f9e4546821e02a6352fdd52e4ddc.ogg": "ce02166d506b0fb83a8b1341e4dd34709c44f9e4546821e02a6352fdd52e4ddc",
+    "Prepared/d116b53ea98dc895be7d083ac5bd0f40a85067a774666226fba132229195a2fe.mtex": "3d1c03e65e9ee75669a16864027851b0463e7629c722df5388c1e21872d5f100",
+    "Prepared/d551b474595733ee12c8fa856e377594b158d3a2234f588ff1e1782ce0f2eee4.mtex": "6ffa8de5ab4bfe2f2446770050b150d233618f63bf90b82cf1cda9f07870abe6",
+    "Prepared/d71f09b0398b54c57490ca2b8f97ab80e613c119e89b2b5d86f9293dbc48202e.ogg": "d71f09b0398b54c57490ca2b8f97ab80e613c119e89b2b5d86f9293dbc48202e",
+    "Prepared/dcf8a6340f96a74cc558c39e467eccb92eff7d689e08e5a338d0088b6cacc143.ogg": "dcf8a6340f96a74cc558c39e467eccb92eff7d689e08e5a338d0088b6cacc143",
+    "Prepared/df91bc1ca8ff85c34088b4e1c5f1df4f10945d15583e613ca7327b624d2955c8.ogg": "df91bc1ca8ff85c34088b4e1c5f1df4f10945d15583e613ca7327b624d2955c8",
+    "Prepared/e085170255dc85ac41296667a24af798716f987990558f63343a4b95f33c7077.mtex": "c73b84597b6d97979100dd3a6a4052cf4eec62ae9c1d764fb50cf30682f0dffe",
+    "Prepared/e580fb758b61f7c27109f259052e91749eb4932592e061c228acf76022714421.ogg": "e580fb758b61f7c27109f259052e91749eb4932592e061c228acf76022714421",
+    "Prepared/e72f92f99a2786933ed2e06033e456f9aa369b6e8f4f64411fbce371131382cc.glb": "e72f92f99a2786933ed2e06033e456f9aa369b6e8f4f64411fbce371131382cc",
+    "Prepared/ecd56b9adfe9b46b1e8da8f88fd01f2d37c04c5e914bfeec9661c2ae8a72a072.mtex": "0983e4326cecacba65a850a71bcfc62ccb4e25e2642810ece961e502d14a51f9",
+    "Prepared/ef8eec2d66d2501644b3f3d79b64d702f7db47a907611c9b55537a3c224ebf58.mtex": "6e3d42943126d70764ca773a3ec4a8dba4979e538a9fff253ca8f1e26c7bfe83",
+    "Prepared/f1cc0367d824ce18c7ed59fc050839583cc243b755f05e5cb6045cac8044b0e7.ogg": "f1cc0367d824ce18c7ed59fc050839583cc243b755f05e5cb6045cac8044b0e7",
+    "Prepared/f5b60d1692dcfb45efebfa6f367f74a269e7cfa849c78b204c4d03a1547c65b2.ogg": "f5b60d1692dcfb45efebfa6f367f74a269e7cfa849c78b204c4d03a1547c65b2",
+    "Prepared/f65a3b6b901de5f07494d4b26886319ef87aa2b8255b9337a760af65d8772c2c.surface": "d2f4e05f9c62541f7c74fbc5b30ef365369130aba6b3daa768bc1a1f84b7dc40",
+    "Prepared/f853234c34d8d66a4cb718caaace2be1d0b736cb4fa51f44b8dd6477112c3b30.ogg": "f853234c34d8d66a4cb718caaace2be1d0b736cb4fa51f44b8dd6477112c3b30",
+    "Prepared/f8d60fc810ee922d9d224a57cfbe40617d161fff2de3af3cf5e2fc421dcab4b7.ogg": "f8d60fc810ee922d9d224a57cfbe40617d161fff2de3af3cf5e2fc421dcab4b7",
+    "Prepared/fbbe5b73f90a68bbd8a263495b6136c7355b794ecfc41cc2d631f16fb421ef18.ogg": "fbbe5b73f90a68bbd8a263495b6136c7355b794ecfc41cc2d631f16fb421ef18",
+    "manifest.json": "cb5fa0a9b70ed4c4c54ae02f3bc409f73438971659dc227a70f8b5bd01a8d1fd"
+  },
+  "scenes": {
+    "Models/barrel.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/barrel.glb"
+      ],
+      "output": "Prepared/1c99a2f1303bfb2cdc8e85b95a5f09f092ca99b72ab669a92f94938c86023454.glb",
+      "textures": [
+        "Prepared/4b7d882e7762998df6288ad1e360063ce3cf5bc02aa25b2f3bb39f1300f351d7.mtex",
+        "Prepared/bdea92025ba5a48f09bcdccbae9318414b8a847a5d6d4f4c822b4e2f27c42ab2.mtex",
+        "Prepared/c4bb66951b245e8efdb38358992693b9a4e70301475288a65582165685023544.mtex"
+      ]
+    },
+    "Models/bucket.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/bucket.glb"
+      ],
+      "output": "Prepared/4e0c32a43a7e5d7378870d2f30547db7bf72f1f8c7a18378889df4ea29b43e6b.glb",
+      "textures": [
+        "Prepared/5b1bf92f7ce5582c48627336ecfc384e2fcc5219132418c73d6add84752c35c7.mtex",
+        "Prepared/912c5c63eb8da0950e22482cf7421b81b549e0df475f124e635c681a3297e7e5.mtex",
+        "Prepared/aa27856d434deba1673069c2f534b38f4e75fdde99086c5ec97671686b0d60d9.mtex"
+      ]
+    },
+    "Models/crate.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/crate.glb"
+      ],
+      "output": "Prepared/8c9291fd2b655f7494d9123cd4e8fae51f67e917e2437d86b23c453be4c53936.glb",
+      "textures": [
+        "Prepared/21fd47e5a7585b4970366d8c3198b407733dcf34b044917301c9d9fadb8592c1.mtex",
+        "Prepared/d116b53ea98dc895be7d083ac5bd0f40a85067a774666226fba132229195a2fe.mtex",
+        "Prepared/ecd56b9adfe9b46b1e8da8f88fd01f2d37c04c5e914bfeec9661c2ae8a72a072.mtex"
+      ]
+    },
+    "Models/lantern.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/lantern.glb"
+      ],
+      "output": "Prepared/e72f92f99a2786933ed2e06033e456f9aa369b6e8f4f64411fbce371131382cc.glb",
+      "textures": [
+        "Prepared/d551b474595733ee12c8fa856e377594b158d3a2234f588ff1e1782ce0f2eee4.mtex",
+        "Prepared/e085170255dc85ac41296667a24af798716f987990558f63343a4b95f33c7077.mtex",
+        "Prepared/ef8eec2d66d2501644b3f3d79b64d702f7db47a907611c9b55537a3c224ebf58.mtex"
+      ]
+    },
+    "Models/pick.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/pick.glb"
+      ],
+      "output": "Prepared/250c7983921f9a32f3275cdf1ce285c6ac0579f93a2f004e87fcf883370cf39d.glb",
+      "textures": [
+        "Prepared/491b2ae4ad2737bc68a0d4876b0a4bb225e7d7679814efe4a8b06545ce314519.mtex",
+        "Prepared/81905c605fab5b606142d892f576a4859d672a5cff87882177ede642e7cbbadc.mtex",
+        "Prepared/8acbe832ca6e4444035450e8a28de1a26d258d66878ede68bd91af3965aff93c.mtex"
+      ]
+    },
+    "Models/surfaces.glb": {
+      "format": "mantis.gltf/1;mantis.texture/1;45ba5a56a49c986897f2df92bb5ff8dce982b0b75b7fa4ee56ce4782a3e908cc",
+      "sources": [
+        "Models/surfaces.glb"
+      ],
+      "output": "Prepared/b9330f6982311266501fc2e5edf49d0211aed0eb2f05bf361cf06412af7cc69c.glb",
+      "textures": [
+        "Prepared/0d8a59c6b54a2ba11b6eeb8a8d6b25d3873a48b0d5245ee3e3eb68deccec15d1.mtex",
+        "Prepared/2d316a73bce0f07c086867ad37631ab78f2588c00a7e19e378a96dbaf5c4aa14.mtex",
+        "Prepared/441632a424d034e1e4eebab55e9fb2d783ba2747fbcd1abcf2be09b025bf6d19.mtex",
+        "Prepared/9a9bf1d3cecb4105559716feb0a426829713d666d613cc04a02fe57a2629a53c.mtex",
+        "Prepared/b60984292f1166eb9824bcc73fe3a7a0525af1427889e7a0d60c89aebaa5c4df.mtex",
+        "Prepared/c93ab9587dc0548c6a1153f6694f1bc2a2e3fdfa3dd75fd197d45c5d6b80c8ad.mtex"
+      ]
+    }
+  },
+  "textures": {
+    "Prepared/0d8a59c6b54a2ba11b6eeb8a8d6b25d3873a48b0d5245ee3e3eb68deccec15d1.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2793712,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/21fd47e5a7585b4970366d8c3198b407733dcf34b044917301c9d9fadb8592c1.mtex": {
+      "scene": "Models/crate.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 667280,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/2d316a73bce0f07c086867ad37631ab78f2588c00a7e19e378a96dbaf5c4aa14.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2810481,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/441632a424d034e1e4eebab55e9fb2d783ba2747fbcd1abcf2be09b025bf6d19.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 4",
+      "role": "data",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 667835,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/491b2ae4ad2737bc68a0d4876b0a4bb225e7d7679814efe4a8b06545ce314519.mtex": {
+      "scene": "Models/pick.glb",
+      "image": "image 2",
+      "role": "normal",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2387037,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/4b7d882e7762998df6288ad1e360063ce3cf5bc02aa25b2f3bb39f1300f351d7.mtex": {
+      "scene": "Models/barrel.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 651630,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/5b1bf92f7ce5582c48627336ecfc384e2fcc5219132418c73d6add84752c35c7.mtex": {
+      "scene": "Models/bucket.glb",
+      "image": "image 2",
+      "role": "normal",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 583101,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/81905c605fab5b606142d892f576a4859d672a5cff87882177ede642e7cbbadc.mtex": {
+      "scene": "Models/pick.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2490796,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/8acbe832ca6e4444035450e8a28de1a26d258d66878ede68bd91af3965aff93c.mtex": {
+      "scene": "Models/pick.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 630837,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/912c5c63eb8da0950e22482cf7421b81b549e0df475f124e635c681a3297e7e5.mtex": {
+      "scene": "Models/bucket.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 669961,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/9a9bf1d3cecb4105559716feb0a426829713d666d613cc04a02fe57a2629a53c.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 3",
+      "role": "color",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2866027,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/aa27856d434deba1673069c2f534b38f4e75fdde99086c5ec97671686b0d60d9.mtex": {
+      "scene": "Models/bucket.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        256,
+        256
+      ],
+      "width": 256,
+      "height": 256,
+      "levels": 9,
+      "anisotropy": 8,
+      "diskBytes": 174852,
+      "downloadBytes": 169916,
+      "fallbackGpuBytes": 349524,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        }
+      ]
+    },
+    "Prepared/b60984292f1166eb9824bcc73fe3a7a0525af1427889e7a0d60c89aebaa5c4df.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 5",
+      "role": "color",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 702419,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/bdea92025ba5a48f09bcdccbae9318414b8a847a5d6d4f4c822b4e2f27c42ab2.mtex": {
+      "scene": "Models/barrel.glb",
+      "image": "image 2",
+      "role": "normal",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 541417,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/c4bb66951b245e8efdb38358992693b9a4e70301475288a65582165685023544.mtex": {
+      "scene": "Models/barrel.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        256,
+        256
+      ],
+      "width": 256,
+      "height": 256,
+      "levels": 9,
+      "anisotropy": 8,
+      "diskBytes": 174852,
+      "downloadBytes": 127332,
+      "fallbackGpuBytes": 349524,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        }
+      ]
+    },
+    "Prepared/c93ab9587dc0548c6a1153f6694f1bc2a2e3fdfa3dd75fd197d45c5d6b80c8ad.mtex": {
+      "scene": "Models/surfaces.glb",
+      "image": "image 2",
+      "role": "data",
+      "source": [
+        1024,
+        1024
+      ],
+      "width": 1024,
+      "height": 1024,
+      "levels": 11,
+      "anisotropy": 8,
+      "diskBytes": 2796292,
+      "downloadBytes": 2865216,
+      "fallbackGpuBytes": 5592404,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 1398128,
+          "gpuBytes": 1398128
+        }
+      ]
+    },
+    "Prepared/d116b53ea98dc895be7d083ac5bd0f40a85067a774666226fba132229195a2fe.mtex": {
+      "scene": "Models/crate.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        256,
+        256
+      ],
+      "width": 256,
+      "height": 256,
+      "levels": 9,
+      "anisotropy": 8,
+      "diskBytes": 174852,
+      "downloadBytes": 170292,
+      "fallbackGpuBytes": 349524,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        }
+      ]
+    },
+    "Prepared/d551b474595733ee12c8fa856e377594b158d3a2234f588ff1e1782ce0f2eee4.mtex": {
+      "scene": "Models/lantern.glb",
+      "image": "image 1",
+      "role": "color",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 547308,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/e085170255dc85ac41296667a24af798716f987990558f63343a4b95f33c7077.mtex": {
+      "scene": "Models/lantern.glb",
+      "image": "image 2",
+      "role": "normal",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 477629,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/ecd56b9adfe9b46b1e8da8f88fd01f2d37c04c5e914bfeec9661c2ae8a72a072.mtex": {
+      "scene": "Models/crate.glb",
+      "image": "image 2",
+      "role": "normal",
+      "source": [
+        512,
+        512
+      ],
+      "width": 512,
+      "height": 512,
+      "levels": 10,
+      "anisotropy": 8,
+      "diskBytes": 699140,
+      "downloadBytes": 420178,
+      "fallbackGpuBytes": 1398100,
+      "formats": [
+        {
+          "format": "bc5",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 349552,
+          "gpuBytes": 349552
+        }
+      ]
+    },
+    "Prepared/ef8eec2d66d2501644b3f3d79b64d702f7db47a907611c9b55537a3c224ebf58.mtex": {
+      "scene": "Models/lantern.glb",
+      "image": "image 0",
+      "role": "data",
+      "source": [
+        256,
+        256
+      ],
+      "width": 256,
+      "height": 256,
+      "levels": 9,
+      "anisotropy": 8,
+      "diskBytes": 174852,
+      "downloadBytes": 160197,
+      "fallbackGpuBytes": 349524,
+      "formats": [
+        {
+          "format": "bc7",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        },
+        {
+          "format": "astc4x4",
+          "bytes": 87408,
+          "gpuBytes": 87408
+        }
+      ]
+    }
+  },
+  "toolVersion": "0.4.0-beta.12",
+  "target": "universal"
+}
