@@ -36,7 +36,7 @@ internal sealed class Journey
         (Phase, Age, Falls, Arrived, Closed, _reached) = (Phase.Title, 0, 0, false, false, 1); _starts.Clear(); world.Facts.Clear(); world.Talk.Forget(); Notes.Reset(); Hints.Reset(); world.Settings.Detail = 1;
         _stage = stage ??= Studio.Stage; if (stage != null)
         {
-            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
+            var parts = stage.Split(':'); var chapter = int.TryParse(parts[0], out int number) ? Book.Open(number) : parts[0] == "yard" ? Book.Open(Book.Yard) : Book.All.FirstOrDefault(c => c.Name == parts[0]) ?? throw new ArgumentException($"MAD_STAGE: no chapter '{parts[0]}'. There are: {string.Join(", ", Book.All.Select(c => c.Name))}.");
             Begin(chapter, parts.Length > 1 ? chapter.Find(parts[1]) : chapter.Beats[0], Known(chapter, parts.Length > 1 ? parts[1] : null).Concat(Studio.Facts), true); Go(Phase.Play);
         }
         else { Recall(); world.Enter(Book.Open(1), Book.Open(1).Beats[0], true); _menus.Title(false); }
@@ -120,7 +120,7 @@ internal sealed class Journey
 
     private void Next()
     {
-        if (Chapter.Number == Book.Count) { Go(Phase.Over); return; }
+        if (Chapter.Number >= Book.Count) { Go(Phase.Over); return; }
         var chapter = Book.Open(Chapter.Number + 1); Begin(chapter, chapter.Beats[0], world.Facts, false); Turn();
     }
 
