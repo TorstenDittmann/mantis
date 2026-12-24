@@ -42,7 +42,7 @@ void Shoot(Func<PlayerCommand> next, CameraPose? from)
     }
     Console.WriteLine($"{path} tick {game.Tick} {game.Now} at {game.Feet:F1} {host.DrawCalls} draws, {host.Triangles / 1000}k triangles, {clock.Elapsed.TotalSeconds:F1} s");
 }
-if (views.Count > 0) for (int i = 0; i < ticks || game.Loading; i++) game.StepCommand(default);
+if (views.Count > 0) for (int i = 0; i < ticks || game.StillLoading; i++) game.StepCommand(default);
 Console.WriteLine($"ready {clock.Elapsed.TotalSeconds:F1} s");
 foreach (var v in views)
 {

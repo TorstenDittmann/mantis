@@ -99,7 +99,7 @@ public sealed partial class ProjectGame : CommandGame, IProfileGame
     internal int Carried => Hearts.Count(h => h.State == HeartState.Carried);
     internal int Placed => Hearts.Count(h => h.State == HeartState.Placed);
     internal bool Grounded => _player.Grounded;
-    internal bool Loading => _queued < _queue.Count;
+    internal bool StillLoading => _queued < _queue.Count;
     internal Vector3 Feet => _player.Feet;
     internal Vector3 Eye => _player.Feet + new Vector3(0, EyeHeight + _eyeOffset, 0);
     internal double Yaw => _yaw;
